@@ -45,6 +45,25 @@ test('a class names its career and its step in it', { tag: '@nodata' }, () => {
   expect(stepOf(GRUNT)).toBe(0)
 })
 
+test('classes 15 and 16 wear the HERO badge, with no pip', { tag: '@nodata' }, () => {
+  // exe: frontend/player-screen.md, 0x4D29EA..0x4D29F2 — the table's rows 15
+  // and 16 are 05 00 01 and 05 00 02: group 5, the HERO's `pcmedal` badge
+  // (0x41D66C reads byte 0 into [0x5119B0 + 4n]), and step 0, which skips the
+  // pip blit (0x41D599, 0x42E376). Byte 2 has no reader.
+  expect([14, 15, 16].map(careerOf)).toEqual(['hero', 'hero', 'hero'])
+  expect([14, 15, 16].map(stepOf)).toEqual([0, 0, 0])
+})
+
+test('past row 16 the readers run on into what follows, all group 0, step 0', { tag: '@nodata' }, () => {
+  // exe: frontend/player-screen.md — both readers index the table at class·3
+  // with no bound (0x41D592, 0x42E36B). Rows 17..23 land on the padding at
+  // 0x4D29F3 and the head of 0x4D29F8, and every one of them reads byte 0 = 0
+  // and byte 1 = 0: a heavy's badge, no pip.
+  for (const rank of [17, 18, 19, 20, 21, 22, 23]) {
+    expect([careerOf(rank), stepOf(rank)], `class ${rank}`).toEqual(['heavy', 0])
+  }
+})
+
 test('a GRUNT has four ways out, one per career, all costing one', { tag: '@nodata' }, () => {
   expect(promotionsFrom(GRUNT)).toEqual([
     { to: 1, cost: 1 },
