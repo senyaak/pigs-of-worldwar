@@ -32,7 +32,7 @@ import type { Lobs } from './lobs'
 import type { Strikes } from './strikes'
 import type { Heals } from './healing'
 import type { Sights } from './sights'
-import type { Point } from './pose'
+import type { Mounted } from './barrel'
 import { isEmplaced } from './barrel'
 import type { Anim } from './anim'
 
@@ -74,13 +74,14 @@ export interface AttackParts {
   sights: Sights
   /**
    * Where this pig's barrel is, when the gun is not in its trotters — the
-   * PILLBOX's two are the building's rather than the pig's, so the round has
-   * to be born outside the box it is sitting in (lib/game/barrel.ts).
+   * five emplaced skills are the mount's rather than the pig's, so the round
+   * is born at the tip of the mount's barrel and passes out through the
+   * mount's own box (lib/game/barrel.ts).
    *
    * Null for a pig on its feet, which is every other shot in the game, and
    * absent in a spec that has no buildings to sit in.
    */
-  mount?: (pig: Pig) => Point | null
+  mount?: (pig: Pig) => Mounted | null
   anim: Anim
   /** How long every clip runs: a planted charge appears at a PHASE of its own
    * laying clip, which is a fraction of that clip's length

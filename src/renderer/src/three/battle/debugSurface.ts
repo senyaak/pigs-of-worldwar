@@ -4,6 +4,9 @@ import * as THREE from 'three'
 import { flingSpeed } from '../../../../lib/game/blast'
 import { lobOf } from '../../../../lib/game/grenade'
 import { flingVelocity } from '../../../../lib/game/tumble'
+import { AIM_UNITS } from '../../../../lib/game/aim'
+import { barrelOfRecord } from '../../../../lib/game/barrel'
+import { MODEL_SCALE } from '../../../../lib/game/scale'
 import { exposeBattleDebug } from '../debug'
 import type { SceneCore } from './core'
 import { warp } from './jumps'
@@ -41,6 +44,7 @@ export const exposeDebug = (core: SceneCore): void => {
     mineGround,
     remainsArt,
     decoyArt,
+    mountArt,
     state
   } = core
   exposeBattleDebug({
@@ -147,6 +151,37 @@ export const exposeDebug = (core: SceneCore): void => {
         return { name, x: world.x, y: world.y, z: world.z }
       }),
     paintLobs: (live) => grenadeArt.show(live),
+    barrel: (id) => {
+      const barrel = mountArt.barrelOf(id)
+      if (!barrel || !barrel.parent) return null
+      const carrier = barrel.parent
+      const row = barrelOfRecord(carrier.name)
+      if (!row) return null
+      root.updateMatrixWorld(true)
+      const world = (node: THREE.Object3D, at: THREE.Vector3): { x: number; y: number; z: number } => {
+        const out = node.localToWorld(at)
+        return { x: out.x, y: out.y, z: out.z }
+      }
+      const game = (at: { x: number; y: number; z: number }): { x: number; y: number; z: number } => {
+        const out = root.worldToLocal(new THREE.Vector3(at.x, at.y, at.z))
+        return { x: out.x, y: out.y, z: out.z }
+      }
+      // The tip is `tip` world units down the barrel's own +x, which inside the
+      // carrier's MODEL_SCALE is that many over the scale (three/mountArt.ts).
+      const tipWorld = world(barrel, new THREE.Vector3(row.tip / MODEL_SCALE, 0, 0))
+      const hingeWorld = world(barrel, new THREE.Vector3(0, 0, 0))
+      // The carrier's +x, read back in game space, is (cos turn, −sin turn).
+      const centre = game(world(carrier, new THREE.Vector3(0, 0, 0)))
+      const ahead = game(world(carrier, new THREE.Vector3(1, 0, 0)))
+      return {
+        turn: Math.atan2(-(ahead.z - centre.z), ahead.x - centre.x),
+        tilt: (-barrel.rotation.z / (2 * Math.PI)) * AIM_UNITS,
+        tip: game(tipWorld),
+        tipWorld,
+        hingeWorld
+      }
+    },
+    paintBarrels: (live) => mountArt.show(live),
     mines: () => mines.at().map((one) => ({ x: one.x, y: one.y, z: one.z, fuse: one.fuse })),
     mineModels: () => mineArt.shown(),
     mineGround: () => mineGround.stamped(),

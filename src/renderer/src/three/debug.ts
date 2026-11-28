@@ -26,6 +26,20 @@ import { skinOf } from '../../../lib/game/nations'
 import type { Squad } from './squad'
 import { skillName } from '../../../lib/game/skills'
 
+/** A barrel as the scene draws it (`DebugParts.barrel`). */
+export interface DrawnBarrel {
+  /** The carrier's yaw, radians — the box's own turn (lib/game/obstacles.ts). */
+  turn: number
+  /** The barrel's tilt, 4096ths of a circle, positive up. */
+  tilt: number
+  /** The drawn tip, game space (Y-down). */
+  tip: { x: number; y: number; z: number }
+  /** …and world space, where a lens stands (`lensFrom`). */
+  tipWorld: { x: number; y: number; z: number }
+  /** The drawn hinge, world space. */
+  hingeWorld: { x: number; y: number; z: number }
+}
+
 export interface DebugParts {
   game: Game
   query: TerrainQuery
@@ -115,6 +129,14 @@ export interface DebugParts {
   /** Take the lobs' meshes off the picture, or put them back, until the next
    * frame: a paint check's with and without (e2e/002/grenade-model.spec.ts). */
   paintLobs: (live: boolean) => void
+  /** The barrel hung on one record's carrier, read off the DRAWN nodes
+   * (three/mountArt.ts): the carrier's yaw and the barrel's tilt as the scene
+   * wears them, and where the drawn tip is, in game space and in world space.
+   * Null where the record carries none. */
+  barrel: (id: number) => DrawnBarrel | null
+  /** Take the barrels off the picture, or put them back — drawn with and
+   * without, as `paintLobs` does for the lobs. */
+  paintBarrels: (live: boolean) => void
   /** Mines that have been trodden on and are counting down. Nothing is DRAWN for
    * a buried one unless somebody can SEE it, so this is the only way a spec can
    * find one at all (lib/game/mines.ts). */
@@ -397,6 +419,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * air is `WE_GRE2`, not the hand's `WE_GREN` (lib/game/ammo.ts). */
       lobMeshes: () => parts.lobMeshes(),
       paintLobs: (live: boolean) => parts.paintLobs(live),
+      barrel: (id: number) => parts.barrel(id),
+      paintBarrels: (live: boolean) => parts.paintBarrels(live),
       /** Every mine counting down under somebody's feet (lib/game/mines.ts). */
       mines: () => parts.mines(),
       /** …and how many mine MODELS are on the scene, which a buried one is not. */

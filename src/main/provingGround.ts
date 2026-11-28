@@ -14,6 +14,7 @@ import { promises as fs } from 'node:fs'
 
 import { parsePtg } from '../lib/formats/ptg'
 import { SPAWNED_MODELS } from '../lib/game/ammo'
+import { barrelModels } from '../lib/game/barrel'
 import { provingGroundObjects, provingGroundSigns } from '../lib/game/provingGround'
 import { provingGroundBlocks } from '../lib/game/provingTerrain'
 import { signBoardArt } from '../lib/game/provingSigns'
@@ -46,7 +47,10 @@ export async function loadProvingGround(resolve: (relPath: string) => string): P
 
   const props: LoadedProp[] = []
   for (const { archive, models } of PROVING_ARCHIVES) {
-    props.push(...(await loadProps(resolve(archive), models.filter((name) => wanted.has(name)))))
+    const carried = models.filter((name) => wanted.has(name))
+    // …and the BARREL each carrier hangs on itself, out of the carrier's own
+    // archive — every shipped one carries all four (lib/game/barrel.ts).
+    props.push(...(await loadProps(resolve(archive), [...carried, ...barrelModels(carried)])))
   }
   // What the engine spawns rather than places — a mine on the ground, a
   // rocket in flight — comes off a map archive too (lib/game/ammo.ts).

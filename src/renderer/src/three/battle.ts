@@ -48,6 +48,7 @@ import { survey } from './battle/survey'
 import { createChase } from './chase'
 import { projectDamage } from './damageNumbers'
 import { createDecoyArt } from './decoyArt'
+import { createMountArt } from './mountArt'
 import { createDropInArt } from './dropIn'
 import { createEffectArt } from './effects'
 import { createFaces } from './faces'
@@ -375,6 +376,9 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   /** …and the DISGUISES — a bush where a hidden pig stands
    * (three/decoyArt.ts). */
   const decoyArt = createDecoyArt(root, (name) => props.spawn(name))
+  /** …and the MOUNTS: a hull driven, a gun turned, and the barrel hung on
+   * each that has one (three/mountArt.ts). */
+  const mountArt = createMountArt(assets.objects, props)
   /**
    * …and everything else the engine moves that has an IDENTITY: what is in the
    * air, what is coming down under a canopy, and the spot a blow left behind
@@ -422,6 +426,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     mineGround,
     remainsArt,
     decoyArt,
+    mountArt,
     tween,
     state
   }
@@ -499,6 +504,9 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     mineArt.draw(mines.at(), mines.laid())
     // …and the disguises, straight off the snapshot (lib/game/hide.ts).
     decoyArt.draw(state.now.decoys)
+    // …and every mount where its box has been driven or turned, its barrel at
+    // its tilt (lib/game/barrel.ts).
+    mountArt.draw(state.now.mounts)
     // **AND WHATEVER STANDS BETWEEN THE CAMERA AND THE PIG GOES SEE-THROUGH.**
     // Play: "здание не просвечивает когда свинья внутри." Indoors the camera has
     // nowhere to swing to — every heading is a wall (lib/game/sightline.ts) — so
@@ -560,6 +568,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       mineGround.dispose()
       remainsArt.dispose()
       decoyArt.dispose()
+      mountArt.dispose()
       airDropArt.dispose()
       weapons.dispose()
       squad.dispose()

@@ -1,4 +1,4 @@
-// THE ACTING PIG PLACED: walked, turned at a gun or carried by a hull, then
+// THE ACTING PIG PLACED: walked, turned with a gun or carried by a hull, then
 // crates collected and mines found underfoot — and how long it has stood still.
 
 import { aimRadians } from '../aim'
@@ -8,9 +8,11 @@ import type { Pig } from '../game'
 import { winded } from '../exertion'
 import { isDead, woundBand } from '../health'
 import { updateLocomotion } from '../locomotion'
+import { buildingTurns } from '../gunTurn'
 import { mountArmed, mountBarrel } from '../mounts'
 import { withPigs } from '../obstacles'
 import type { BattleCore } from './core'
+import { turnGun } from './gun'
 import { driveHull } from './hull'
 import { committed } from './waits'
 
@@ -49,15 +51,15 @@ export const drivePig = (
   // Nobody DRIVES through a door: in, out, or already inside.
   const sheltered =
     indoors.inside(acting) !== null || state.climbing === acting || state.leaving?.pig === acting
-  // **…except at a gun.** A PILLBOX puts a weapon in the hands of whoever is
-  // inside it (lib/game/buildings.ts, `buildingSkills`), and the exe takes
-  // that gun's heading off the PIG rather than off the building — the two
-  // emplaced arms call the ordinary aim helper, where the vehicle's three
-  // read the turret's own angle instead (`weapons/emplaced.md`). So a pig at
-  // a pillbox's gun still turns on the spot. It still does not WALK: there is
-  // nowhere to walk to.
+  // **…and at a gun the keys turn the GUN.** A PILLBOX puts a weapon in the
+  // hands of whoever is inside it (lib/game/buildings.ts, `buildingSkills`),
+  // and left and right turn the whole building, a BIG_GUN's too — the barrel
+  // has no yaw of its own and the pig inside is seated at the building's
+  // heading (lib/game/gunTurn.ts, lib/game/battle/gun.ts). Nobody WALKS in
+  // there: there is nowhere to walk to.
   const housing = indoors.inside(acting)
   const emplaced = housing && mountArmed(housing.mount, housing.kind) ? housing : null
+  const gun = housing?.mount === 'building' && buildingTurns(housing.kind) ? housing : null
   /**
    * …and a VEHICLE is the one mount that goes somewhere. The keys drive the
    * HULL rather than the pig: the walk is the throttle and the turn is the
@@ -69,9 +71,9 @@ export const drivePig = (
    * tank's turret twice that but only upwards (lib/game/mounts.ts). */
   const barrel = emplaced ? mountBarrel(emplaced.mount, emplaced.kind) : null
   const walking = committed(core) || sheltered ? 0 : intent.walk
-  // A pig at a pillbox's gun turns on the spot; one in a VEHICLE does not
-  // turn at all — the hull does, and the pig comes round with it.
-  const turning = committed(core) || driving || (sheltered && !emplaced) ? 0 : intent.turn
+  // A pig inside anything does not turn itself: the GUN turns, or the HULL,
+  // and the pig comes round with it.
+  const turning = committed(core) || sheltered ? 0 : intent.turn
   // The SIGHTS are a different control set, not a locked one. The one thing
   // the aim view does take away is the JUMP: the exe routes input through its
   // own branch while the aim bit is down (0x4928dc).
@@ -160,15 +162,8 @@ export const drivePig = (
     game.moveCurrentPig(state.loco.x, state.loco.y, state.loco.z, state.loco.heading)
   } else if (driving && !committed(core)) {
     driveHull(core, acting, driving, delta)
-  } else if (emplaced) {
-    // …and one at a gun turns where it sits: the heading follows, the
-    // POSITION is the building's and stays exactly where the door put it.
-    game.moveCurrentPig(
-      acting.position.x,
-      acting.position.y,
-      acting.position.z,
-      state.loco.heading
-    )
+  } else if (gun && !committed(core)) {
+    turnGun(core, acting, gun, delta)
   }
   // Walking INTO a crate is how one is collected; there is no button — and a
   // pig standing in a shelter is not walking into anything.

@@ -109,6 +109,17 @@ export interface DebugHooks {
   /** Take the lobs' meshes off the picture, or put them back, until the next
    * frame — drawn with and without, as `paintEffects` does for the effects. */
   paintLobs(live: boolean): void
+  /** The barrel hung on one record's carrier, off the drawn nodes
+   * (three/mountArt.ts), or null where it has none. */
+  barrel(id: number): {
+    turn: number
+    tilt: number
+    tip: { x: number; y: number; z: number }
+    tipWorld: { x: number; y: number; z: number }
+    hingeWorld: { x: number; y: number; z: number }
+  } | null
+  /** Take the barrels off the picture, or put them back. */
+  paintBarrels(live: boolean): void
   /** Mines that have been trodden on and are counting down (lib/game/mines.ts). */
   mines(): { x: number; y: number; z: number; fuse: number }[]
   /** How many mine MODELS are on the scene, trodden and laid (three/mineArt.ts). */

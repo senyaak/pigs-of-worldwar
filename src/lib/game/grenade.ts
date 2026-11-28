@@ -807,6 +807,10 @@ export interface Lobbed {
    * its blast's kills can be tallied against their attacker
    * (lib/game/events.ts, `killed`). A spec-built lob has none. */
   owner?: number
+  /** The box of the mount it was fired from — a tank's three — which it
+   * passes out through (lib/game/barrel.ts, `clearsCarrier`). A lob out of a
+   * pig's own hand has none. */
+  carrier?: number
 }
 
 // A thrown thing does NOT tumble. An end-over-end spin was built here as a

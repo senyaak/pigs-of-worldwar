@@ -807,6 +807,13 @@ export function createEngine(parts: EngineParts): Engine {
         tracked: grenades.head()?.id ?? null,
         crates: airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),
         decoys: hides.decoys().map((one) => ({ ...one })),
+        mounts: indoors.all().map((one) => ({
+          id: one.id,
+          x: one.box.x,
+          z: one.box.z,
+          turn: one.box.turn,
+          tilt: one.tilt
+        })),
         effects: [...effects.all()],
         numbers: [...numbers.all()]
       }

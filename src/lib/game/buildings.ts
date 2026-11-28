@@ -167,10 +167,12 @@ export const buildingArmed = (kind: number): boolean => buildingSkills(kind).len
  * `AIM_LIMIT` is 1023 either way and this is 512. The clamp is the mount's and
  * runs after the weapon's own (lib/game/aim.ts, `clampAim`).
  *
- * The exe keeps the angle on the building, so it stays where the last occupant
- * left it, and a skill whose record byte +0x15 is zero snaps it back to level.
- * Neither survives here: the remake's aim is the pig's, and 45 and 46 are the
- * only two skills that ever reach a barrel. `[deliberate]`.
+ * The exe keeps the angle on the building, and so does the remake: the drawn
+ * barrel's tilt is the mount's (`Building.tilt`, lib/game/indoors.ts), and a
+ * skill that does not aim levels it (lib/game/barrel.ts, `barrelTilt`). What
+ * the AIM starts at when a pig takes a gun up is the weapon's own ready angle
+ * (lib/game/aim.ts, `readyAim`), which is the jump `Pig::ReadyWeapon` makes
+ * (`objects/barrels.md`, 0x46927C).
  */
 const BARREL_RANGE: readonly (readonly [number, number] | null)[] = [
   [0, 512], // 1 BIG_GUN
