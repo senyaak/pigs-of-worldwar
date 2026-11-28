@@ -53,7 +53,10 @@ const CONE = 0xc9
  * 0x489962) — so between once and twice the row's own figure. */
 const SPREAD = 0x80
 
-/** What the age steps a frame, `[child+0x76]` (0x48c118). */
+/** What the age steps a frame, `[child+0x76]`, as the stage spawner sets it
+ * (0x48c118) and as Init sets it for a projectile's trail (0x4892aa). The hoof's
+ * puff takes 20 instead (lib/game/hoofPuff.ts), so the step is the record
+ * array's own and not this file's. */
 export const CLOUD_STEP = 5
 
 /** …and the age it dies at, the same 100 as everything else in the system. */
@@ -135,6 +138,8 @@ export interface Blob {
  * this, stepped and sized by the same laws. */
 export interface CloudRecords {
   age: number
+  /** What `age` steps a frame, `[+0x76]`: the array lives `100 / step` frames. */
+  step: number
   gravity: number
   size: number
   blobs: Blob[]
@@ -202,6 +207,7 @@ export function spawnCloud(
   }
   return {
     age: 0,
+    step: CLOUD_STEP,
     gravity: stage.gravity,
     size: stage.size,
     colour: stage.colour,
@@ -222,7 +228,7 @@ export function advanceCloud(cloud: CloudRecords): void {
     blob.y += blob.dy
     blob.z += blob.dz
   }
-  cloud.age += CLOUD_STEP
+  cloud.age += cloud.step
 }
 
 /** Whether it is done — the draw and the step share this gate (0x489fb5,
