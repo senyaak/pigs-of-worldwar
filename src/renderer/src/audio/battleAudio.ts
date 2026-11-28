@@ -149,9 +149,10 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // The weapon going away with the turn (lib/game/battle.ts, endTurnBeat).
       holstered: () => playCue(bank(), BATTLE_SOUNDS.holster),
       // A round ARRIVING: meat and masonry sound different, thin air is
-      // nothing at all (lib/game/bullets.ts carries the verdict).
+      // nothing at all, and a round the water put out has already made its
+      // noise — `doused`, below (lib/game/bullets.ts carries the verdict).
       shotLanded: ({ hit }) => {
-        if (hit === 'air') return
+        if (hit === 'air' || hit === 'water') return
         playCue(bank(), hit === 'flesh' ? BATTLE_SOUNDS.hitFlesh : BATTLE_SOUNDS.hitHard)
       },
       // A PIG hurting: `pig` is only on the event when the body is one — a
