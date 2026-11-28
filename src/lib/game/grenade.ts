@@ -38,21 +38,22 @@ import { AIM_UNITS } from './aim'
 import { PIG_RADIUS } from './obstacles'
 
 /**
- * What a burst throws out — the shape both scattering destructors share.
+ * What a burst throws out — the shape every scattering destructor shares.
  *
- * They differ in five numbers and nothing else, so they are five fields
- * rather than two branches:
+ * They differ in six numbers and nothing else, so they are six fields
+ * rather than three branches:
  *
- * | | CLUSTER (0x43290E) | MORTAR (0x4339A6) |
- * | - | - | - |
- * | child | bomblet, id 421 | sub-shell, id 399 |
- * | ring | four at 0x3E8 (≈88°) | three at 0x3B6 (83.5°) |
- * | yaw step | 0x400 — a quarter turn | 0x555 — a third |
- * | upright | one more, dead vertical at 0x400 | none |
- * | seeded | no, the loop starts at 0 | yes, off the shell's own yaw |
+ * | | CLUSTER (0x43290E) | MORTAR (0x4339A6) | AIRBURST (0x4333DC) |
+ * | - | - | - | - |
+ * | child | bomblet, id 421 | sub-shell, id 399 | sub-shell, id 399 |
+ * | ring | four at 0x3E8 (≈88°) | three at 0x3B6 (83.5°) | four at 0x3B6 |
+ * | yaw step | 0x400 — a quarter turn | 0x555 — a third | 0x400 |
+ * | upright | one more, dead vertical at 0x400 | none | one more at 0x400 |
+ * | seeded | no, the loop starts at 0 | yes, off the shell's own yaw | yes |
+ * | lift | 40 | 40 | **200** |
  *
- * Both step the spawn HEIGHT by 40 per child so none is born inside the one
- * before it, and both throw at FULL charge.
+ * Each steps the spawn HEIGHT per child so none is born inside the one
+ * before it, and all three throw at FULL charge.
  */
 export interface Scatter {
   /** The pseudo-skill each child flies as — `BOMBLET`, `SUB_SHELL`. */
@@ -202,13 +203,13 @@ export interface Lob {
    * **What the burst THROWS OUT on top of its own blast**, or absent for the
    * rows that only go off.
    *
-   * Two weapons in this table carry one and their destructors are the same
-   * arm written twice — a blast, a sound, then a `ebp += step` loop of
+   * Three weapons in this table carry one and their destructors are the same
+   * arm written three times — a blast, a sound, then a `ebp += step` loop of
    * `new(0xD0)` children at a fixed pitch with the yaw stepped each time
    * (`Scatter` below has the fields). The CLUSTER's is kind 25's at
-   * 0x43290E, the MORTAR's kind 42's at 0x4339A6; both read out of the exe,
-   * `weapons/cluster.md` in the disasm repo. `lobs.ts` throws them at the
-   * one detonation seam.
+   * 0x43290E, the MORTAR's kind 42's at 0x4339A6, the AIRBURST's kind 0's at
+   * 0x4333DC; all read out of the exe, `weapons/cluster.md` in the disasm
+   * repo. `lobs.ts` throws them at the one detonation seam.
    */
   scatter?: Scatter
   /**
@@ -342,6 +343,32 @@ const LOBS: Record<number, Lob> = {
    */
   28: { id: 430, kind: 42, speed: 500, fuse: 0, arming: 0, damage: 6400, blast: 2048, force: 3900, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, effect: 0x58, scatter: { child: 0x101, count: 3, aim: 0x3b6, step: 0x555, upright: 0, seeded: true, lift: 40 } },
   /**
+   * **31 AIRBURST — the PYROTECH's, and it bursts on CONTACT, not in the
+   * air.** Record +0x10 is 388, so it is kind **0**, the first row of the
+   * table (0x4C2030): speed 500, a blast field of **1536**, force 2600,
+   * damage **5120 — forty points**, the 0.0999 material. Arming 0 with
+   * row +0x1C's low byte 0 starts it in state 2, the contact class
+   * (0x43200C); the **125** in its fuse column is transcribed as read and
+   * has no reader — states 1 and 4 are its only consumers and kind 0 enters
+   * neither (`weapons/cluster.md`).
+   *
+   * Its destructor (0x4333DC) draws effect **0x5A** and throws **five
+   * sub-shells** — four at 0x3B6 a quarter turn apart off the shell's own
+   * yaw (`[proj+0x94]` added at 0x433589), then one dead vertical, yaw 0
+   * (0x433646), the camera's (0x433709); heights stepped **200**
+   * (0x4335AF..0x4335C1), full charge, the thrower kept as owner.
+   * 40 + 5×20 = **140 on one body** at the worst.
+   *
+   * Unlike the mortar it HAS the gauge: record +0x14 is 1 (0x4D7CC4) and
+   * 31 is inside the gauge list at 0x493796, so a press fills it and the
+   * release throws (`weapons/fire/gauge.md`).
+   *
+   * The effect id is 0x5A only while the global `[0x51BAB8]` is nil
+   * (0x4333DC); 32 SUPER AIRBURST is its one writer, for its own two
+   * children, and 32 is not built.
+   */
+  31: { id: 388, kind: 0, speed: 500, fuse: 125, arming: 0, damage: 5120, blast: 1536, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, effect: 0x5a, scatter: { child: 0x101, count: 4, aim: 0x3b6, step: 0x400, upright: 0x400, seeded: true, lift: 200 } },
+  /**
    * **THE TANK'S THREE — 47, 48 and 49**, the only weapons in the game a pig
    * cannot carry: model 0 and attack clip -1 in every record, and an arm that
    * does nothing unless the pig is sitting in something (lib/game/barrel.ts,
@@ -439,9 +466,10 @@ export interface Shard {
  * What this burst throws out, HEAD FIRST — or null for a row that only goes
  * off.
  *
- * The head is the one the CAMERA rides, and both destructors re-seat on the
- * LAST child they make (0x432BA8 for the cluster, 0x433C45 for the mortar):
- * the cluster's dead-vertical fifth, the mortar's third round the ring. So
+ * The head is the one the CAMERA rides, and every destructor re-seats on the
+ * LAST child it makes (0x432BA8 for the cluster, 0x433C45 for the mortar,
+ * 0x433709 for the airburst): the dead-vertical fifth of the cluster and the
+ * airburst, the mortar's third round the ring. So
  * the rule is one line — the upright where there is one, the end of the ring
  * where there is not — and `lobs.ts` need only push them in the order given
  * for `head()` to be looking at the right thing.

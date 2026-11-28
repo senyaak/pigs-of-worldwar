@@ -6,9 +6,9 @@
 // has no way into at all.
 //
 // **This is where the unbuilt weapons live.** Classes 0 to 13 answer every
-// key they carry bar one airburst; from the COMMANDO up the kits fill with
-// things that do nothing, and each is written down here by name so building
-// one turns this file red.
+// key they carry; from the COMMANDO up the kits fill with things that do
+// nothing, and each is written down here by name so building one turns this
+// file red.
 
 import { test, expect } from '@playwright/test'
 
@@ -55,16 +55,17 @@ test.describe('COMMANDO — class 4, the one every career leads to', () => {
     for (const borrowed of [11, 55, 17, 37, 29]) expect(skillsOf(COMMANDO)).toContain(borrowed)
   })
 
-  test('TWO of its eleven are inert — the airburst and the jetpack', { tag: '@nodata' }, () => {
+  test('ONE of its eleven is inert — the jetpack', { tag: '@nodata' }, () => {
     expect(routes(COMMANDO)).toEqual({
       '2 knife': 'melee',
       '29 bazooka': 'gauge',
       '9 mgun': 'gun',
       '11 tscopic': 'gun',
       '55 conceal': 'hide',
-      // **Both are read and not built** (docs/todo.md B18). Delete the line
-      // when the weapon lands.
-      '31 aburst': 'inert',
+      // exe: weapons/fire/gauge.md, record +0x14 is 1 for skill 31
+      '31 aburst': 'gauge',
+      // **Read and not built** (docs/todo.md B18). Delete the line when the
+      // weapon lands.
       '50 jetpac': 'inert',
       '20 clusgre1': 'gauge',
       '17 mededart': 'gun',
@@ -91,12 +92,12 @@ test.describe('HERO — class 14, the top of the tree', () => {
     expect(lostOver(HERO, COMMANDO)).toEqual([2, 9])
   })
 
-  test('FIVE of its fourteen do nothing at all', { tag: '@nodata' }, () => {
+  test('FOUR of its fourteen do nothing at all', { tag: '@nodata' }, () => {
     expect(routes(HERO)).toEqual({
       '4 sword': 'melee',
       '29 bazooka': 'gauge',
       '37 tnt': 'lob',
-      '31 aburst': 'inert',
+      '31 aburst': 'gauge',
       '50 jetpac': 'inert',
       '20 clusgre1': 'gauge',
       '10 hvmgun': 'gun',
@@ -139,12 +140,12 @@ test.describe('the two rows past HERO — 15 and ACE', () => {
     expect(kitOf(BETWEEN).find(([skill]) => skill === 50)).toEqual([50, 3])
   })
 
-  test('SIX of 15 thirteen are inert', { tag: '@nodata' }, () => {
+  test('FIVE of 15 thirteen are inert', { tag: '@nodata' }, () => {
     expect(routes(BETWEEN)).toEqual({
       '4 sword': 'melee',
       '29 bazooka': 'gauge',
       '37 tnt': 'lob',
-      '31 aburst': 'inert',
+      '31 aburst': 'gauge',
       '50 jetpac': 'inert',
       '20 clusgre1': 'gauge',
       '10 hvmgun': 'gun',

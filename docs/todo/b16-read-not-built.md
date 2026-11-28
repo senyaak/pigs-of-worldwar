@@ -43,9 +43,9 @@ for 40 and the gas stream for 41 are already read, and 42 is the fire-rain
 droplet `fire.md` has had since 2026-08-24. No class ever holds these skills
 and no shipped crate carries them; `CLASS_KIT` is right to leave them out.
 
-The AIRBURST pair is closer to buildable and bigger than it read: both are
-**CONTACT, not timed** (the constructor's state machine, 0x43200C — the fuse of
-125 in their rows has no reader), 31 scatters five 20-point sub-shells off a
-40-point blast, and 32 fires **two whole airburst shells 180° apart** off its
-own 50-point one — 330 on one body, twelve detonations. Every number is in
-`cluster.md`; what is NOT decoded there is effect parameter rows 1, 3 and 14.
+31 AIRBURST is built ([../facts/weapons/airburst.md](../facts/weapons/airburst.md)).
+32 SUPER AIRBURST is not: it is **CONTACT, not timed** like 31 (the
+constructor's state machine, 0x43200C), and fires **two whole airburst shells
+180° apart** off its own 50-point one — 330 on one body, twelve detonations,
+its children drawing effect row 1 where 31's own draws row 3 (the global
+`[0x51BAB8]`). Every number is in `cluster.md`.

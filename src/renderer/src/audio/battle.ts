@@ -221,12 +221,17 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * 40 and pitch 150 (0x470b0c). The `I_` family is impacts — I_METAL, I_SPLASH,
    * I_STAB — so the name is about what it hits, not about crates.
    *
-   * P_LAND1 is a different moment: it belongs to 0x4aa010, which plays it at
-   * volume 90 and then calls the body's own `TakeDamage` if it is a pig. That
-   * is the impact that HURTS, and this engine does not model fall damage yet,
-   * so nothing here plays it.
+   * P_LAND1 is a different moment: `slammed` below.
    */
   land: { sound: 'I_PICKUP', volume: 40, pitch: 150 },
+  /**
+   * THE IMPACT THAT HURTS. DECODED: fall damage's arm (0x4aa010) plays index
+   * **0x47 = 71 P_LAND1** at volume **0x5A = 90** and pitch 100 (0x4aa089..
+   * 0x4aa08f), only past its gate and before it charges the body
+   * (lib/game/falling.ts; `movement/falling.md`). The flying contact's thud
+   * comes after it, from the impact handler the call site runs next.
+   */
+  slammed: { sound: 'P_LAND1', volume: 90, pitch: 100 },
   /**
    * A FLYING pig meeting the ground, which is the impact handler's and not
    * `Pig::Land`'s: the same 30 I_PICKUP at `100 + (rand() & 63)`, with the volume

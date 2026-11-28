@@ -258,7 +258,9 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
         playCue(bank(), { ...BATTLE_SOUNDS.thud, volume })
         if (surface === null) return
         for (const cue of scuffCues(surface)) playCue(bank(), cue)
-      }
+      },
+      // …and one that came down past the fall damage's gate (lib/game/falling.ts).
+      slammed: () => playCue(bank(), BATTLE_SOUNDS.slammed)
     }),
     chuteOverhead(running) {
       if (!running || chuteHeard) return
