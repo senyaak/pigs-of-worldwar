@@ -19,9 +19,11 @@
 import * as THREE from 'three'
 import { RING_DEAD, RING_SEGMENTS, RING_SWEEP, ringColour } from '../../../lib/game/effects'
 import type { Effect, Particle, Ring } from '../../../lib/game/effects'
-import { cloudChannel, cloudSize } from '../../../lib/game/cloud'
-import type { Blob, Cloud } from '../../../lib/game/cloud'
+import { cloudChannel } from '../../../lib/game/cloud'
+import type { Cloud } from '../../../lib/game/cloud'
 import { MODEL_SCALE } from '../../../lib/game/scale'
+import { BLOB_SCALE, cloudSprite } from './cloudSprite'
+import type { CloudSprite } from './cloudSprite'
 
 /**
  * A ring's sizes ride the model scale, and that halving is the remake's own.
@@ -53,48 +55,24 @@ const VERTS = (RING_SEGMENTS + 1) * 2
 const PUFF_SIZE = 640 * MODEL_SCALE
 const PUFF_GROWTH = 1
 
-/**
- * What one of the fireball's sprites is measured in.
- *
- * `cloudSize` gives the engine's own figure — `(200 - age) * [+0x7e] * 12.5`,
- * so 10000 down to 5250 for row 0 — and **this scalar is the remake's own**: a
- * sixty-fourth, which is the fixed point everything else on the PSX side of this
- * engine uses, and which lands a puff at about half a pig — 156 exe units, 78
- * after the model scale.
- *
- * The exe's own unit is read now, and it is far smaller (`lib/game/cloud.ts`,
- * `cloudWidth`, which the fuse draws by). The fireball has not moved to it: its
- * saturation hangs on size and count (docs/todo/b0-black-smoke.md).
- *
- * The positions and the velocities are NOT in this unit: those go straight
- * onto `[effect+0xa8]`, which is the world's own packed position. They ride
- * `MODEL_SCALE` like a ring, and like a ring's that halving is the remake's own.
- */
-const BLOB_UNIT = 1 / 64
-const BLOB_SCALE = MODEL_SCALE
-
-/**
- * How solid ONE of them is drawn. The remake's own, and it has to be: seventy
- * sprites at full opacity is a painted ball rather than a cloud, and what makes
- * a cloud is many thin layers. The `-1` the exe puts in the sprite struct might
- * be this and might be anything; the draw is the library's.
- */
-const BLOB_ALPHA = 0.4
-/**
- * …and MATTER is THIN layers. It went to 0.8 chasing the original's solid
- * mass and play sent it back — "дым должен быть прозрачнее… не
- * накладываться": the mass comes from many soft blobs overlapping, not from
- * each one being paint. The remake's own, like BLOB_ALPHA.
- */
-const MATTER_ALPHA = 0.5
-
 /** A point in game space, Y-down. */
 type Spot = { x: number; y: number; z: number }
+
+/** One of a fireball's sprites as the last draw left it: where its node stands,
+ * game space under the battle's root, and the cloud it belongs to. */
+export interface DrawnBlob {
+  at: Spot
+  colour: Cloud['colour']
+  age: Cloud['age']
+}
 
 export interface EffectArt {
   /** Shape exactly what the engine says is running, and hide the rest. Once a
    * frame (lib/game/effectField.ts). */
   draw(live: readonly Effect[]): void
+  /** Every fireball sprite the last draw put up: what a paint check needs to
+   * know where to look (e2e/002/black-smoke.spec.ts). */
+  fireball(): readonly DrawnBlob[]
   dispose(): void
 }
 
@@ -190,6 +168,8 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
   /** …and one per sprite of a fireball, of which there are a hundred and
    * forty at once, so these are worth keeping rather than rebuilding. */
   const blobs: THREE.Sprite[] = []
+  /** …and what the last draw put on them. */
+  let drawn: DrawnBlob[] = []
   const puffTexture = buildPuffTexture()
 
   const bandAt = (i: number): Band => {
@@ -219,30 +199,8 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
     return puffs[i]
   }
 
-  /**
-   * One of a fireball's sprites, and WHICH WAY it blends is decided by its own
-   * authored colour.
-   *
-   * The blend mode lives in `wh32LIB.DLL` and cannot be read out of the exe, so
-   * this is the remake's pick — but it is not arbitrary, because row 0's two
-   * clouds sit on opposite sides of any sensible line and each can only have
-   * been meant one way:
-   *
-   * - **(16,0,0)** is a saturated red with nothing else in it. A colour like
-   *   that is LIGHT: added, it is the flash. Laid over the map it is a red
-   *   stain, which play read as a spray of dirt — "граната делает взрыв землёй".
-   * - **(4,3,0)** comes out of the draw's gain as (25,19,0), a near-black. A
-   *   colour like that is SHADOW: added it is invisible, which is why the smoke
-   *   was missing — "чёрного дыма нет на взрыве". Laid over, it is the smoke.
-   *
-   * So a cloud bright enough to read as light is added and a dark one covers.
-   * Row 0 then draws what play describes: a red flash with black smoke rolling
-   * out of it, and no dirt in sight — which matters, because the exe has NO
-   * ground test anywhere in the blast (the destructor's arm is unconditional and
-   * its tail, 0x4357f9, is camera work), so the dirt could only ever have been
-   * the rendering.
-   */
-  const LIT = 8
+  /** One of a fireball's sprites, blending the way its cloud asks
+   * (`three/cloudSprite.ts`, `LIT`). */
   const blobAt = (i: number, lit: boolean): THREE.Sprite => {
     const want = lit ? THREE.AdditiveBlending : THREE.NormalBlending
     while (blobs.length <= i) blobs.push(newSprite(want))
@@ -282,41 +240,19 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
     sprite.material.opacity = 1 - age
   }
 
-  /**
-   * Lay one of a fireball's sprites out.
-   *
-   * The engine's colour law is flat — `c * 400 >> 6` per channel, with nothing
-   * dividing by the age — so unlike a ring a cloud does not flash and does not
-   * fade. What it does is SHRINK, from twice its final size to it. The last
-   * tenth of the life takes the alpha out for the same reason the ring's does:
-   * an additive sprite that never leaves is a smear.
-   */
-  const kindle = (sprite: THREE.Sprite, one: Cloud, blob: Blob, at: Spot): void => {
-    // The OFFSET rides the scale, not the position: where the blast happened
-    // is a world coordinate and stays one, while how far a sprite has flown
-    // from it is what the remake halves. Same split as the ring's radius, and
-    // the reason this is not `blob.x * BLOB_SCALE`.
-    sprite.position.set(
-      at.x + (blob.x - at.x) * BLOB_SCALE,
-      at.y + (blob.y - at.y) * BLOB_SCALE,
-      at.z + (blob.z - at.z) * BLOB_SCALE
-    )
-    const size = cloudSize(one) * BLOB_UNIT * BLOB_SCALE
-    sprite.scale.set(size, size, size)
-    sprite.material.color.setRGB(
-      cloudChannel(one.colour[0]) / 255,
-      cloudChannel(one.colour[1]) / 255,
-      cloudChannel(one.colour[2]) / 255
-    )
-    sprite.material.opacity =
-      (one.matter === true ? MATTER_ALPHA : BLOB_ALPHA) *
-      Math.min(1, (RING_DEAD - one.age) / (RING_DEAD * 0.1))
+  /** Lay one of a fireball's sprites out, as `cloudSprite` has it. */
+  const kindle = (sprite: THREE.Sprite, shown: CloudSprite): void => {
+    sprite.position.set(shown.x, shown.y, shown.z)
+    sprite.scale.set(shown.width, shown.width, shown.width)
+    sprite.material.color.setRGB(...shown.colour)
+    sprite.material.opacity = shown.opacity
   }
 
   const redraw = (live: readonly Effect[]): void => {
     let i = 0
     let p = 0
     let b = 0
+    drawn = []
     for (const effect of live) {
       for (const one of effect.rings) {
         const band = bandAt(i++)
@@ -329,14 +265,13 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
         drape(sprite, one, effect.at)
       }
       for (const cloud of effect.clouds) {
-        // MATTER never glows, whatever its colour — the gas's green is past
-        // the brightness line and added it read as sparks (lib/game/cloud.ts,
-        // `CloudStage.matter`).
-        const lit = cloud.matter !== true && Math.max(...cloud.colour) >= LIT
         for (const blob of cloud.blobs) {
-          const sprite = blobAt(b++, lit)
+          const shown = cloudSprite(cloud, blob, effect.at)
+          const sprite = blobAt(b++, shown.lit)
           sprite.visible = true
-          kindle(sprite, cloud, blob, effect.at)
+          kindle(sprite, shown)
+          const { x, y, z } = sprite.position
+          drawn.push({ at: { x, y, z }, colour: cloud.colour, age: cloud.age })
         }
       }
     }
@@ -347,6 +282,7 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
 
   return {
     draw: redraw,
+    fireball: () => drawn,
     dispose() {
       for (const band of bands) {
         root.remove(band.mesh)
@@ -361,6 +297,7 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
       bands.length = 0
       puffs.length = 0
       blobs.length = 0
+      drawn = []
     }
   }
 }
