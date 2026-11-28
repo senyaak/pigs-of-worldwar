@@ -71,6 +71,11 @@ export const exposeDebug = (core: SceneCore): void => {
       pig.health = 0
       battle.announce({ kind: 'killed', pig: id })
     },
+    poison: (id) => {
+      const pig = game.players.flatMap((player) => player.pigs).find((one) => one.id === id)
+      if (!pig) throw new Error(`no pig ${id} to poison`)
+      engine.poison.afflict(pig)
+    },
     plates: (width, height) =>
       squad.plates(host.camera, width, height, 0, game.players.indexOf(game.currentPlayer), (pig) =>
         engine.poison.poisoned(pig)

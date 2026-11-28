@@ -39,9 +39,31 @@
   poisoned, the cower near a ticking charge, VERY WOUNDED under ten points)
   belongs to empty hands and to state. Still `[gap]` here.
 
-- `[CHECK — remake]` **The drop face is the 004 pair.** An arriving pig wears
-  `eyes004`/`gobs004` out of `Chars/FACES.MTD` — the stare and the scream —
-  from `dropOpened` to `dropLanded` (three/faces.ts). The exe loads that
-  archive unconditionally (0x486030) but HOW it picks a face is undecoded,
-  and which pair is "scared" was judged by looking at the art. Correct it in
-  play; an expression is one name there.
+- **A pig's FACE is two textures out of `Chars/FACES.MTD`, rolled by a
+  picker.** The exe never draws the `eyes000`/`gobs000` a head bakes in on a
+  battle pig: the library swaps them for one of seven eyes and seven mouths,
+  and the picker 0x472A20 chooses the pair. A clip with an arm of its own wins
+  (the parachute, clip 82, is wide eyes over the FLAT mouth, `eyes004` and
+  `gobs002`; the sneeze is shut eyes with a frown or an open mouth); every
+  other clip — run, idle, gormless, aim, the turn's opening — reads health and
+  the poison bit. Over 25 and clean: relaxed eyes and a grin, or the pig's own
+  resting eyes and an open mouth. Over 10 and clean: wide eyes and an open
+  mouth, or its own eyes and any mouth. **Ten or under, or POISONED at any
+  health: half the rolls pained eyes over a frown** (`eyes003`, `gobs003`),
+  half its own eyes and any mouth. There is no green face; the skin keeps its
+  colours. A Commando's mask has only 006 and 007, so he cannot frown; Lard is
+  angry where others are relaxed and gritted where others grin. The resting
+  eyes are a table over the pig's language and voice. `lib/game/face/`,
+  `three/faces.ts`. `[exe]` `anim/faces.md`, 0x472A20, the setters 0x441240
+  and 0x4412D0, the table 0x472860.
+- **The face rolls at every clip start and every blink's end.** One frame in
+  32 shuts the eyes for 3..6 frames and the face rolls again when they open —
+  about every 36 frames, standing still (0x46DC6B, 0x472DA0, 0x46DC9B). The
+  remake rolls off `Math.random`, not the battle's stream: a face decides
+  nothing. `[exe]` `anim/faces.md`.
+- `[gap]` **A speaking pig's face** — the lips flapping through a line, the
+  roll at its end, no roll at a clip start while it talks — and the face a hit
+  sets on the spot are not built: the remake's voice does not say which pig is
+  talking (senyaak/pigs-of-worldwar#261). A Lard pig's resting eyes read the
+  English row its voice speaks, where the exe reads its origin nation's
+  (`[deliberate]`, lib/game/nations.ts).
