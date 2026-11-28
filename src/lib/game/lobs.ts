@@ -27,10 +27,10 @@ import {
   lobOf,
   sinkLob,
   skipOffWater,
-  skipsOnWater,
   shardsOf,
   sunkAway
 } from './grenade'
+import { skipsOnWater } from './waterContact'
 import type { Lobbed } from './grenade'
 import { burst, mend } from './blast'
 import { GAUGE_FULL } from './gauge'
@@ -270,8 +270,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // divergence; play corrected it on sight — "ракеты скачат! как и гранаты! я
       // про потонуть когда нельзя скакать!" The rule was the exe's all along and
       // there is no special case: fast along the surface it skips, and when it
-      // cannot skip it goes DOWN without going off.
-      if (skipsOnWater(shot)) {
+      // cannot skip it goes DOWN without going off. (The kinds the arm douses
+      // whatever the speed are passed in with the row — none of the lobs is one:
+      // lib/game/waterContact.ts.)
+      if (skipsOnWater(row.kind, shot)) {
         bounceLob(
           shot,
           level,

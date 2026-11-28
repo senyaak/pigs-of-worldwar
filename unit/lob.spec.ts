@@ -13,14 +13,11 @@ import { test, expect } from '@playwright/test'
 import { BOUNCE_CUTOFF, TILE_MATERIALS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import {
-  WATER_DOUSE_SPEED,
   WATER_SINK_SECONDS,
   WATER_SINK_SPEED,
   advanceLob,
   douseInWater,
-  dousedByWater,
   skipOffWater,
-  skipsOnWater,
   bounceLob,
   lobBounce,
   lobOf,
@@ -28,6 +25,7 @@ import {
   sinkLob,
   sunkAway
 } from '../src/lib/game/grenade'
+import { WATER_DOUSE_SPEED, dousedByWater, skipsOnWater } from '../src/lib/game/waterContact'
 import type { Lobbed } from '../src/lib/game/grenade'
 
 const GRENADE = 19
@@ -127,7 +125,7 @@ test('thrown FLAT it skips off water — the frog, and it is the engine own', { 
   // a quarter turn: a kick straight UP of a fifth of the speed along the surface.
   // Play insisted this existed and was right; the arm had been skimmed.
   const shot = dropped(0, 4000)
-  expect(skipsOnWater(shot)).toBe(true)
+  expect(skipsOnWater(ROW.kind, shot)).toBe(true)
   skipOffWater(shot)
   // Up (negative here), a fifth of the travel…
   expect(shot.vy).toBeCloseTo(-4000 / 5, 3)
@@ -150,13 +148,13 @@ test('the 150 gate is on the TOTAL speed — 140 along and 190 in all skips', { 
   expect(fall).toBeLessThan(along)
   const skim = dropped(fall, along)
   expect(Math.hypot(skim.vx, skim.vy, skim.vz)).toBeCloseTo(fromExeSpeed(190), 6)
-  expect(skipsOnWater(skim)).toBe(true)
+  expect(skipsOnWater(ROW.kind, skim)).toBe(true)
   // …and the same 140 in the plane with too little fall to reach 150 in all
   // douses, grazing or not (exe: 0x437c8c, under 150 -> douse).
   const slow = dropped(fromExeSpeed(40), along)
   expect(Math.hypot(slow.vx, slow.vy, slow.vz)).toBeLessThan(WATER_DOUSE_SPEED)
-  expect(skipsOnWater(slow)).toBe(false)
-  expect(dousedByWater(slow)).toBe(true)
+  expect(skipsOnWater(ROW.kind, slow)).toBe(false)
+  expect(dousedByWater(ROW.kind, slow)).toBe(true)
 })
 
 test('and dropped straight DOWN it does not — it is PLUNGING', { tag: '@nodata' }, () => {
@@ -165,11 +163,11 @@ test('and dropped straight DOWN it does not — it is PLUNGING', { tag: '@nodata
   // 0x407772). That is what makes a thing falling out of the sky go in while a
   // thing thrown flat skips, which is how play described it.
   const falling = dropped(6000, 0)
-  expect(skipsOnWater(falling)).toBe(false)
-  expect(dousedByWater(falling)).toBe(true)
+  expect(skipsOnWater(ROW.kind, falling)).toBe(false)
+  expect(dousedByWater(ROW.kind, falling)).toBe(true)
   // …and something barely moving along it goes in too.
   const dribbling = dropped(0, WATER_DOUSE_SPEED / 2)
-  expect(skipsOnWater(dribbling)).toBe(false)
+  expect(skipsOnWater(ROW.kind, dribbling)).toBe(false)
 })
 
 test('the hops RUN DOWN, and a spent grenade cannot cross a pond', { tag: '@nodata' }, () => {
@@ -192,7 +190,7 @@ test('the hops RUN DOWN, and a spent grenade cannot cross a pond', { tag: '@noda
   for (let frame = 0; frame < 1600 && hops.length < 40; frame++) {
     advanceLob(shot, STEP_SECONDS)
     if (shot.y < 0) continue
-    if (skipsOnWater(shot)) {
+    if (skipsOnWater(ROW.kind, shot)) {
       bounceLob(shot, 0, UP, 4, false, lobBounce(ROW))
       skipOffWater(shot)
       hops.push(Math.hypot(shot.vx, shot.vz))
@@ -214,7 +212,7 @@ test('once it is in and slow, water DOUSES it — no blast', { tag: '@nodata' },
   // The arm at 0x437bfb sets the projectile's quiet flag, and the destructor's
   // first test then spawns nothing and plays nothing (0x4328c9).
   const sinking = dropped(0, 0)
-  expect(dousedByWater(sinking)).toBe(true)
+  expect(dousedByWater(ROW.kind, sinking)).toBe(true)
 })
 
 test('a doused grenade SINKS for a couple of seconds, then is simply gone', { tag: '@nodata' }, () => {

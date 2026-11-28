@@ -3,20 +3,11 @@
 Found 2026-08-25 while answering play's question about the frog effect, by
 re-reading `Projectile::OnHitLandscape` (0x437c74) and its two arms to their
 last instruction. The SKIP itself is right and is in the brain's dry run too
-(lib/game/evaluate.ts), and so is its gate — 150 on the total speed, the
-plunge refused by the approach class ([../facts/water.md](../facts/water.md)).
-These are the leftovers, both in the ENGINE:
+(lib/game/evaluate.ts), and so are its gates: 150 on the total speed, the
+plunge refused by the approach class, and the kinds that douse whatever the
+speed ([../facts/water.md](../facts/water.md)). These are the leftovers:
 
-1. **The kind exemptions are written down and not applied.** `grenade.ts`
-   records in a comment that kinds 0x0C..0x17 (the bullets), 0x2C..0x2E and
-   `[proj+0xA2]` of 3 or 4 all DOUSE whatever the speed — read at
-   0x437c9d/0x437cad/0x437cbc — and nothing in `lobs.ts` acts on it. So a
-   contact rocket skims here where the exe puts it out. **One thing is still
-   unpinned and should be settled first**: which rows the bazooka actually
-   carries in `+0xA2`, because if it is 3 or 4 then the exe's own "a
-   skipping contact rocket does not detonate" exit (0x437f10) is
-   unreachable, and the two readings cannot both be right.
-2. **The kick is a fifth of the wrong quantity.** The exe kicks by
+1. **The kick is a fifth of the wrong quantity.** The exe kicks by
    `[contact+0x14] / 5` (0x437ed6..0x437f0b) — a fifth of the TOTAL speed,
    the same scalar the gate reads (weapons/fire/contact-speed-and-class.md).
    `skipOffWater` (lib/game/grenade.ts) kicks by a fifth of the IN-PLANE
@@ -28,5 +19,17 @@ These are the leftovers, both in the ENGINE:
    `skipOffWater` does not ask. The payment came from play's "прыжки дают
    будто буст" against a kick that cost nothing, so changing it is a
    question for play as much as for the exe.
+2. **A round never skims.** The two guns whose kind the arm lets skip, 17
+   MEDIC DART (kind 0x24) and 18 TRANQUILLISER DART (kind 0x36), arrive at
+   300 a frame. Fired flat into water, the exe skims them (0x437e5d). Here
+   they stop on the ground under the water as they would on land
+   (lib/game/bullets.ts), because a round flies straight with no skip of its
+   own. Fired steeply they douse, as in the exe.
+3. **A doused round does not sink.** A doused lob sinks for two seconds.
+   That sink is the remake's own, for play's "граната должна реально пару
+   секунд тонуть, как и все прожектайлы" (lib/game/grenade.ts,
+   `WATER_SINK_SECONDS`). A round the water puts out (lib/game/bullets.ts)
+   ends at the water line with its splash. Whether that reads wrong on the
+   15 ROCKET is play's to say.
 
-Neither has been seen in play. Item 1 wants the `+0xA2` read first.
+Neither 1 nor 2 has been seen in play.

@@ -28,6 +28,10 @@ import type { Outcome, Refusal } from './actuator'
  */
 export type PigId = number
 
+/** What stopped a round: a pig, the water that put it out, or anything else
+ * hard — three different impact noises (lib/game/bullets.ts). */
+export type ShotEnd = 'flesh' | 'water' | 'hard'
+
 export type BattleEvent =
   // ——— weapons ———
   /** A gun went off: the report is per weapon. */
@@ -111,11 +115,12 @@ export type BattleEvent =
    * session log that says what the launch actually was settles in one line
    * what three headless probes could not. */
   | { kind: 'flung'; pig: PigId; at: Point; vx: number; vy: number; vz: number }
-  /** A BULLET is done, wherever it ended — a body, the ground, a box, or the
-   * end of its reach (lib/game/bullets.ts). What the beat after a blow hangs
-   * off for a gun: the exe's wait runs after EVERY weapon use, not only the
-   * ones that break something (`turns/aftermath.md`). */
-  | { kind: 'shotLanded'; at: Point; hit: 'flesh' | 'hard' | 'air' }
+  /** A BULLET is done, wherever it ended — a body, the ground, a box, the
+   * water that put it out, or the end of its reach (lib/game/bullets.ts).
+   * What the beat after a blow hangs off for a gun: the exe's wait runs after
+   * EVERY weapon use, not only the ones that break something
+   * (`turns/aftermath.md`). */
+  | { kind: 'shotLanded'; at: Point; hit: ShotEnd | 'air' }
   /** This pig has JUMPED INTO a building, and stops being drawn from here
    * (lib/game/indoors.ts). */
   | { kind: 'wentIn'; pig: PigId; building: number }

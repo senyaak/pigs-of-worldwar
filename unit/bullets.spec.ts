@@ -16,6 +16,7 @@ import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
 import type { Velocity } from '../src/lib/game/tumble'
 import type { BattleEvent } from '../src/lib/game/events'
+import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
 
 const RIFLE = 7
@@ -230,4 +231,80 @@ test('an overkill body has left the world and is not shoved', { tag: '@nodata' }
   })
   fire()
   expect(flung).toHaveLength(0)
+})
+
+const ROCKET = 15
+const PISTOL = 6
+
+/** A shooter at the origin over a flat sheet of WATER (tile flag 0x20 on
+ * terrain type 4, which is what every wet sample of CAMP, BAY and ARCHI
+ * carries), nobody in the way, firing `aim` below the level. */
+function pond(skill: number, aim: number): BattleEvent[] {
+  const events: BattleEvent[] = []
+  const shooter = pigAt(0, 0, 99)
+  shooter.holding = skill
+  const bullets = createBullets(
+    {
+      pigs: () => [shooter],
+      targets: [],
+      present: () => true,
+      training: false,
+      query: terrain(() => 0, () => ({ type: TILE_WATER | 4 })),
+      obstacles: new ObstacleField([]),
+      mines: { tread: () => false },
+      pose: { boneToWorld: () => ({ x: 0, y: -160, z: 0 }) },
+      random: () => 0.5
+    },
+    (event) => events.push(event)
+  )
+  expect(bullets.fire(shooter, aim)).toBe(true)
+  for (let step = 0; step < 240 && bullets.live().length > 0; step++) bullets.update(1 / 60)
+  expect(bullets.live()).toHaveLength(0)
+  return events
+}
+
+/** 0x80 of 4096 is 11.25° down: a round at 300 a frame meets the water fast
+ * and GRAZING — the contact that skims when the kind lets it. */
+const FLAT = -0x80
+/** …and 0x300 is 67.5° down: PLUNGING (exe: 0x437c92). */
+const STEEP = -0x300
+
+const landed = (events: BattleEvent[]): string[] =>
+  events.flatMap((one) => (one.kind === 'shotLanded' ? [one.hit] : []))
+
+test('a 15 ROCKET fired fast and flat into water is put out, not skimmed', { tag: '@nodata' }, () => {
+  // exe: 0x437cb0 — kind 0x2E douses however fast and flat
+  // (weapons/fire/water-skip.md § Which rows skip); the douse plays FT_WATER,
+  // spawns the 0x0E splash and stops the projectile with nothing set off
+  // (0x437cce..0x437d4b) — `doused` on the bus, and the round is over.
+  const events = pond(ROCKET, FLAT)
+  const doused = events.flatMap((one) => (one.kind === 'doused' ? [one.at] : []))
+  expect(doused).toHaveLength(1)
+  // On the water line (the sheet is at 0 here).
+  expect(doused[0].y).toBeCloseTo(0, 6)
+  expect(landed(events)).toEqual(['water'])
+  expect(events.some((one) => one.kind === 'skimmed')).toBe(false)
+})
+
+test('…and so is a round of skill 6, the same way', { tag: '@nodata' }, () => {
+  // exe: 0x437ca3..0x437cab — the pistol's kind 0x0C is inside 0x0C..0x17.
+  const events = pond(PISTOL, FLAT)
+  expect(events.filter((one) => one.kind === 'doused')).toHaveLength(1)
+  expect(landed(events)).toEqual(['water'])
+})
+
+test('UNCHANGED: the medic dart, kind 0x24, is not put out fast and flat', { tag: '@nodata' }, () => {
+  // Kind 0x24 is outside both kind lists with a +0x1C of 0, so the arm would
+  // SKIM it (0x437e5d); a round has no skim yet, and it ends where it always
+  // did, on the ground under the water.
+  const events = pond(MEDIC_DART, FLAT)
+  expect(events.some((one) => one.kind === 'doused')).toBe(false)
+  expect(landed(events)).toEqual(['hard'])
+})
+
+test('…but fired steeply into water, the dart is put out too', { tag: '@nodata' }, () => {
+  // exe: 0x437c92 — a PLUNGING contact douses whatever the kind and the speed.
+  const events = pond(MEDIC_DART, STEEP)
+  expect(events.filter((one) => one.kind === 'doused')).toHaveLength(1)
+  expect(landed(events)).toEqual(['water'])
 })

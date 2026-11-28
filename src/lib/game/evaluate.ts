@@ -39,9 +39,9 @@ import {
   isPlanted,
   lob,
   lobOf,
-  skipOffWater,
-  skipsOnWater
+  skipOffWater
 } from './grenade'
+import { skipsOnWater } from './waterContact'
 import { GAUGE_FULL } from './gauge'
 import { weaponOf } from './weapons'
 import { AIM_LIMIT, AIM_LOB } from './aim'
@@ -339,6 +339,8 @@ const flight = (
   charge: number,
   aim = AIM_LOB
 ): { x: number; z: number; seconds: number; doused: boolean } => {
+  const row = lobOf(skill)
+  if (!row) throw new Error(`flight: skill ${skill} is not a lobbed weapon`)
   const shot = lob(
     skill,
     { x: from.x, y: from.y - THROW_RISE, z: from.z },
@@ -369,7 +371,7 @@ const flight = (
     // which the engine resolves before the kick. On a flat skim the normal
     // approach is a fraction of the travel and the pair costs about two per
     // cent a hop, so the prediction runs a little long and never short.
-    if (skips < SKIP_LIMIT && skipsOnWater(shot)) {
+    if (skips < SKIP_LIMIT && skipsOnWater(row.kind, shot)) {
       skipOffWater(shot)
       skips++
       continue
