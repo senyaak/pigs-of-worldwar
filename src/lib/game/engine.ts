@@ -407,7 +407,7 @@ export function createEngine(parts: EngineParts): Engine {
    * tile under it (lib/game/underfoot.ts) — which is why this is built here,
    * after the scenery, rather than beside the clips. */
   const footsteps = createFootsteps(
-    { pigs, anim, clips: world.clips, query, obstruction: obstacles },
+    { pigs, anim, clips: world.clips, query, obstruction: obstacles, pose },
     bus.emit
   )
   /** Crates that come down under a canopy, because the script says they are

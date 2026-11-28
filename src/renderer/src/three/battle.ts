@@ -53,6 +53,7 @@ import { createEffectArt } from './effects'
 import { createFaces } from './faces'
 import { createGrenadeArt } from './grenades'
 import { createHeldWeapons } from './heldWeapon'
+import { createHoofPuffArt } from './hoofPuffs'
 import { buildMarker } from './marker'
 import { createMineArt } from './mineArt'
 import { createMineGround } from './mineGround'
@@ -276,6 +277,9 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     return y - query.surface(x, z) > 100
   })
   const subject = createSubject()
+  /** …and the puff each hoof throws, heard off the step itself
+   * (three/hoofPuffs.ts). */
+  const hoofPuffArt = createHoofPuffArt(root)
 
   /**
    * The SCENE's subscription: everything the engine announces that has to be
@@ -297,6 +301,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     airDropArt,
     onCollected,
     subject,
+    hoofPuffArt,
     remainsArt: () => remainsArt
   })
   /**
@@ -407,6 +412,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     mines,
     effects,
     effectArt,
+    hoofPuffArt,
     airDrops,
     dropIn,
     weapons,
@@ -508,6 +514,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     weather?.draw(delta)
     fadeBlockers(core)
     effectArt.draw(state.now.effects)
+    hoofPuffArt.draw(delta)
     airDropArt.draw(state.now.crates, (one) => drawnAt(core, `crate:${one.id}`, { x: 0, y: one.y, z: 0 }).y)
   }
   host.onFrame.add(onFrame)
@@ -545,6 +552,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       faces.dispose()
       marker.dispose()
       effectArt.dispose()
+      hoofPuffArt.dispose()
       bulletArt.dispose()
       grenadeArt.dispose()
       mineArt.dispose()
