@@ -65,9 +65,9 @@ export interface Pig {
   health: number
   /**
    * How winded it is: the exe's `[pig+0x1b8]`, nought when it steps in
-   * (0x466b7b). Only a hard landing charges it so far (lib/game/landing.ts);
-   * the rest of what raises and lowers it, and the winded stand it buys at 250,
-   * are #43.
+   * (0x466b7b). Its legs raise and drain it a frame at a time and at 250 it
+   * stands in clip 29 (lib/game/exertion.ts); a hard landing adds 60
+   * (lib/game/landing.ts).
    */
   exertion: number
   /** What it is carrying: up to fifteen skills, in the order they were

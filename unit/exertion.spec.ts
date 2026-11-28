@@ -1,0 +1,226 @@
+// PHASE 002 (domain) — the exertion counter, `[pig+0x1b8]`: what its legs do to
+// it a frame at a time, its clamp, and the winded stand it buys at 250. Pure, no
+// Electron.
+//
+// The writers are `weapons/fire/blast-fatigue-retraction.md`'s list and
+// `movement/walk-speed.md`, "The wound"; the reader is `anim/idle.md`, test 9.
+
+import { test, expect } from '@playwright/test'
+
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { tireEveryone } from '../src/lib/game/battle/exertion'
+import type { BattleCore } from '../src/lib/game/battle/core'
+import {
+  EXERTION_MAX,
+  EXERTION_PER_FRAME,
+  Effort,
+  WINDED_AT,
+  exert,
+  standsWounded,
+  tireAll,
+  winded
+} from '../src/lib/game/exertion'
+import type { Pig } from '../src/lib/game/game'
+import { ANIM, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
+import type { Intent, LocomotionState } from '../src/lib/game/locomotion'
+import type { TerrainQuery } from '../src/lib/game/terrain'
+import { terrain } from './fixture'
+
+const NORTH = 0 // heading 0 is +z
+const FLAT = terrain(() => 0)
+const SEA = terrain(
+  () => 0,
+  () => ({ type: 0x24 })
+)
+/** Ground rising 2 units per unit north of z = 1024, every tile on it a wall —
+ * the face unit/locomotion.spec.ts scrambles up. */
+const FACE = terrain(
+  (_x, z) => Math.max(0, z - 1024) * 2,
+  (_x, z) => (z >= 1024 ? { type: 0x80, slip: 0 } : {})
+)
+
+const FORWARD: Intent = { walk: 1, turn: 0, jump: false }
+const BACK: Intent = { walk: -1, turn: 0, jump: false }
+const STILL: Intent = { walk: 0, turn: 0, jump: false }
+
+const pigAt = (exertion = 0, health = 50): Pig => ({ id: 1, health, exertion }) as unknown as Pig
+
+/** The step one frame of `intent` raises, read the way the pig update reads it. */
+function stepOf(query: TerrainQuery, intent: Intent, at: { x: number; z: number } = { x: 0, z: 0 }): Effort {
+  const legs = createLocomotion(query, at.x, at.z, NORTH)
+  updateLocomotion(legs, query, intent, FRAME_SECONDS)
+  return legs.effort
+}
+
+/** One frame of `pig` on these legs, as the battle runs it. */
+const tire = (pig: Pig, effort: Effort): void => tireAll([pig], () => effort, FRAME_SECONDS)
+
+// ——— the step the legs raise ———
+
+test('a forward step is bit 1, and a frame of it adds one', { tag: '@nodata' }, () => {
+  // exe: movement/walk-speed.md, 0x46ae44 — `Pig::Walk` raises bit 1 forward;
+  // 0x46b254 — `UpdateMovement` adds one for it.
+  expect(stepOf(FLAT, FORWARD)).toBe(Effort.Forward)
+  expect(EXERTION_PER_FRAME[Effort.Forward]).toBe(1)
+  const pig = pigAt(10)
+  tire(pig, Effort.Forward)
+  expect(pig.exertion).toBeCloseTo(11, 9)
+})
+
+test('a backward step is bit 2, and it neither adds nor drains', { tag: '@nodata' }, () => {
+  // exe: 0x46af18 raises bit 2 backwards; 0x46b257 takes its step and jumps past
+  // the counter's write at 0x46b289.
+  expect(stepOf(FLAT, BACK)).toBe(Effort.Back)
+  const pig = pigAt(10)
+  tire(pig, Effort.Back)
+  expect(pig.exertion).toBe(10)
+})
+
+test('swimming, either way, adds two a frame', { tag: '@nodata' }, () => {
+  // exe: 0x46adfe raises bit 0x20 in the water, capped at ±16 so both ways;
+  // 0x46b277..0x46b287 adds two for it (the two set at 0x46b23d).
+  expect(stepOf(SEA, FORWARD)).toBe(Effort.Hard)
+  expect(stepOf(SEA, BACK)).toBe(Effort.Hard)
+  expect(EXERTION_PER_FRAME[Effort.Hard]).toBe(2)
+  const pig = pigAt(10)
+  tire(pig, Effort.Hard)
+  expect(pig.exertion).toBeCloseTo(12, 9)
+})
+
+test('the wall slot adds two a frame, as the water does', { tag: '@nodata' }, () => {
+  // exe: 0x46ae2c raises bit 0x10 for the wall slot; 0x46b267..0x46b287 adds two.
+  expect(stepOf(FACE, FORWARD, { x: 0, z: 1024 + 40 })).toBe(Effort.Hard)
+})
+
+test('nobody walking it, the counter drains by one a frame', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/blast-fatigue-retraction.md, 0x46d563 (the acting pig) and
+  // 0x46d73b (the rest) — no bit up in the movement byte, one off.
+  expect(stepOf(FLAT, STILL)).toBe(Effort.Still)
+  expect(EXERTION_PER_FRAME[Effort.Still]).toBe(-1)
+  const pig = pigAt(10)
+  tire(pig, Effort.Still)
+  expect(pig.exertion).toBeCloseTo(9, 9)
+})
+
+test('in the air nothing is walked, so the counter drains', { tag: '@nodata' }, () => {
+  // exe: 0x46aa32 — `Pig::Walk` returns on state 5 before it raises any bit.
+  const legs = createLocomotion(FLAT, 0, 0, NORTH)
+  legs.y = -2000
+  legs.airborne = { vx: 0, vy: 0, vz: 0, bouncing: false, pushIn: null }
+  updateLocomotion(legs, FLAT, FORWARD, FRAME_SECONDS)
+  expect(legs.airborne, 'still flying').not.toBeNull()
+  expect(legs.effort).toBe(Effort.Still)
+})
+
+test('a frame is the pig update’s: half a frame moves it half as far', { tag: '@nodata' }, () => {
+  const pig = pigAt(10)
+  tireAll([pig], () => Effort.Forward, FRAME_SECONDS / 2)
+  expect(pig.exertion).toBeCloseTo(10.5, 9)
+})
+
+test('a dead pig is not tired', { tag: '@nodata' }, () => {
+  const pig = pigAt(10, -1)
+  tire(pig, Effort.Still)
+  expect(pig.exertion).toBe(10)
+})
+
+// ——— the clamp ———
+
+test('the counter is held between 0 and 300', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/blast-fatigue-retraction.md, 0x46dcb2..0x46dccf — over
+  // 300 it is put back to 300, under nought to nought.
+  expect(EXERTION_MAX).toBe(300)
+  const top = pigAt(299.5)
+  tire(top, Effort.Hard)
+  expect(top.exertion).toBe(300)
+  const bottom = pigAt(0.5)
+  tire(bottom, Effort.Still)
+  expect(bottom.exertion).toBe(0)
+  const charged = pigAt(280)
+  exert(charged, 60)
+  expect(charged.exertion).toBe(300)
+})
+
+// ——— the battle spends the step ———
+
+test('the battle reads the step once: the next frame with no walk drains', { tag: '@nodata' }, () => {
+  const acting = pigAt(100)
+  const bystander = pigAt(100)
+  acting.id = 1
+  bystander.id = 2
+  const loco = createLocomotion(FLAT, 0, 0, NORTH)
+  updateLocomotion(loco, FLAT, FORWARD, FRAME_SECONDS)
+  const core = {
+    game: { currentPig: acting },
+    walkHome: { legs: (): LocomotionState | null => null },
+    everyone: () => [acting, bystander],
+    state: { loco }
+  } as unknown as BattleCore
+  tireEveryone(core, FRAME_SECONDS)
+  // exe: 0x46d550 / 0x46d728 — the byte raised by the last frame's walk is
+  // spent by this frame's update; nobody walked the bystander, so it drains.
+  expect(acting.exertion).toBeCloseTo(101, 9)
+  expect(bystander.exertion).toBeCloseTo(99, 9)
+  tireEveryone(core, FRAME_SECONDS)
+  expect(acting.exertion, 'the step was spent').toBeCloseTo(100, 9)
+})
+
+test('a pig on its way home is tired by its own legs', { tag: '@nodata' }, () => {
+  // exe: terrain/boundary.md — the walk home is the pig's ordinary `Pig::Walk`,
+  // spent by its update at 0x46d734 like anybody's.
+  const walker = pigAt(100)
+  const legs = createLocomotion(SEA, 0, 0, NORTH)
+  updateLocomotion(legs, SEA, FORWARD, FRAME_SECONDS)
+  const core = {
+    game: { currentPig: null },
+    walkHome: { legs: (pig: Pig): LocomotionState | null => (pig === walker ? legs : null) },
+    everyone: () => [walker],
+    state: { loco: createLocomotion(FLAT, 0, 0, NORTH) }
+  } as unknown as BattleCore
+  tireEveryone(core, FRAME_SECONDS)
+  expect(walker.exertion).toBeCloseTo(102, 9)
+})
+
+// ——— winded at 250 ———
+
+test('at 250 a pig is winded, at 249 it is not', { tag: '@nodata' }, () => {
+  // exe: anim/idle.md, 0x472210 — the idle picker's test 9, exertion 250 and up.
+  expect(WINDED_AT).toBe(250)
+  expect(winded(pigAt(250))).toBe(true)
+  expect(winded(pigAt(249.9))).toBe(false)
+  expect(standsWounded(pigAt(250))).toBe(true)
+  expect(standsWounded(pigAt(249.9))).toBe(false)
+  // …the same stand test 8 gives ten points or under.
+  expect(standsWounded(pigAt(0, 10))).toBe(true)
+})
+
+test('a winded acting pig stands in clip 29, unless a weapon is drawn', { tag: '@nodata' }, () => {
+  // exe: anim/idle.md, 0x472210 — test 9 picks clip 29; test 3, a weapon drawn,
+  // precedes it and keeps the ordinary stand.
+  const legs = createLocomotion(FLAT, 0, 0, NORTH)
+  legs.winded = true
+  updateLocomotion(legs, FLAT, STILL, FRAME_SECONDS)
+  expect(legs.clip).toBe(ANIM.WOUNDED)
+  expect(ANIM.WOUNDED).toBe(29)
+  legs.armed = true
+  updateLocomotion(legs, FLAT, STILL, FRAME_SECONDS)
+  expect(legs.clip).toBe(ANIM.IDLE)
+  legs.armed = false
+  legs.winded = false
+  updateLocomotion(legs, FLAT, STILL, FRAME_SECONDS)
+  expect(legs.clip).toBe(ANIM.IDLE)
+})
+
+test('a pig that has run 260 frames stands winded for eleven', { tag: '@nodata' }, () => {
+  // exe: 0x46b254 one a frame running; 0x46d563 one off a frame standing;
+  // 0x472210 winded at 250.
+  const pig = pigAt(0)
+  for (let frame = 0; frame < 260; frame++) tire(pig, Effort.Forward)
+  expect(pig.exertion).toBeCloseTo(260, 6)
+  let standing = 0
+  while (winded(pig)) {
+    tire(pig, Effort.Still)
+    standing++
+  }
+  expect(standing).toBe(11)
+})
