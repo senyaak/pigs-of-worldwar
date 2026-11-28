@@ -131,6 +131,12 @@ export const exposeDebug = (core: SceneCore): void => {
         const at = root.localToWorld(new THREE.Vector3(tip.x, tip.y, tip.z)).project(host.camera)
         return { x: at.x, y: at.y, z: at.z }
       }),
+    lobMeshes: () =>
+      grenadeArt.drawn().map(({ name, at }) => {
+        const world = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
+        return { name, x: world.x, y: world.y, z: world.z }
+      }),
+    paintLobs: (live) => grenadeArt.show(live),
     mines: () => mines.at().map((one) => ({ x: one.x, y: one.y, z: one.z, fuse: one.fuse })),
     mineModels: () => mineArt.shown(),
     mineGround: () => mineGround.stamped(),

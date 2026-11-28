@@ -44,6 +44,13 @@ export interface DrawnCharge {
   base: number
 }
 
+/** A lob's mesh as it was last drawn: the model's name, off the node itself,
+ * and where the node stands in the root's game space. */
+export interface DrawnLob {
+  name: string
+  at: Point
+}
+
 export interface GrenadeArt {
   /** Show exactly these, and lay their smoke. Once a frame. */
   /** `where` is where to DRAW one — between the last two steps
@@ -60,6 +67,12 @@ export interface GrenadeArt {
   /** Where each of those flames sits, in the root's game space: the fuse tip
    * (`tipOf`). What a spec aims at to look at the canvas beside it. */
   tips(): Point[]
+  /** Every lob's mesh on the scene — what a spec reads to know WHICH model is
+   * drawn, since the engine's list only knows the skill. */
+  drawn(): DrawnLob[]
+  /** Take every lob's mesh off the picture, or put it back, until the next
+   * `draw` — a paint check's with and without over one frozen frame. */
+  show(visible: boolean): void
   clear(): void
   dispose(): void
 }
@@ -208,6 +221,7 @@ export function createGrenadeArt(
         // `WE_BAZZ` and the launcher stays with the pig (lib/game/ammo.ts).
         const mesh = meshAt(i, projectileModel(shot.skill) ?? weaponModelName(shot.skill))
         if (!mesh) continue
+        mesh.visible = true
         const at = where(shot)
         // How it SITS in the air. Nothing has been read about a projectile's
         // orientation — the constructor hands the body a yaw and a pitch and
@@ -274,6 +288,13 @@ export function createGrenadeArt(
     trail: () => trails.live(),
     burning: () => flames.burning(),
     tips: () => [...alight.values()],
+    drawn: () =>
+      meshes.flatMap((mesh) =>
+        mesh ? [{ name: mesh.name, at: { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z } }] : []
+      ),
+    show(visible) {
+      for (const mesh of meshes) if (mesh) mesh.visible = visible
+    },
     clear() {
       trails.clear()
       flames.clear()
