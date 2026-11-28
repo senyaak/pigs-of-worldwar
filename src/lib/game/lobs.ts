@@ -33,7 +33,6 @@ import {
 import { skipsOnWater } from './waterContact'
 import type { Lobbed } from './grenade'
 import { burst, mend } from './blast'
-import { GAUGE_FULL } from './gauge'
 import type { Gas } from './gas'
 import type { Mines } from './mines'
 import type { BlastWorld } from './blast'
@@ -151,6 +150,12 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   let named = 0
   /** The one `head()` answers with (see the interface). */
   let tracked: Lobbed | null = null
+  /**
+   * The SUPER AIRBURST's mark, the exe's `[0x51BAB8]` (lib/game/grenade.ts,
+   * `marks`). Nothing in the exe resets it; here it lives as long as the
+   * battle's lobs, and `clear` leaves it alone.
+   */
+  let mark = 0
   /** `shot` is gone: whoever it made takes its seat — `born` is where they
    * begin in `flying` — else the newest left, else nobody. */
   const reseat = (shot: Lobbed, born: number): void => {
@@ -181,14 +186,25 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       )
       return
     }
+    // The SUPER AIRBURST's mark (lib/game/grenade.ts, `marks`): an airburst
+    // that bursts while it is set draws its `marked` effect and counts it
+    // down (0x4333DC); the super's own blast draws its own and then SETS it,
+    // before its children exist (0x4337FF).
+    let effect = row.effect
+    if (row.marked !== undefined && mark > 0) {
+      mark--
+      effect = row.marked
+    }
+    if (row.marks !== undefined) mark = row.marks
     // A SCATTERING burst lets its children go on top of its own blast — the
     // CLUSTER's five bomblets, the MORTAR's three sub-shells, the AIRBURST's
-    // five (lib/game/grenade.ts, `scatter`; the destructor arms 0x43290E,
-    // 0x4339A6 and 0x4333DC read whole). `shardsOf` hands them over HEAD FIRST, which is
+    // five, the SUPER AIRBURST's two whole airbursts (lib/game/grenade.ts,
+    // `scatter`; the destructor arms 0x43290E, 0x4339A6, 0x4333DC and
+    // 0x433763 read whole). `shardsOf` hands them over HEAD FIRST, which is
     // the one the exe's camera re-seats on, so `reseat` puts `head()` on the
     // right thing just by pushing them in order. Each is born its own `rise` above the
     // burst so none is inside the one before it (Y-down: higher is smaller),
-    // flies at FULL charge on its own row, and credits the same thrower.
+    // flies at its row's charge on its own row, and credits the same thrower.
     const shards = shardsOf(row, shot.heading)
     if (shards) {
       const at = { x: shot.x, y: shot.y, z: shot.z }
@@ -198,7 +214,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
           { x: at.x, y: at.y - shard.rise, z: at.z },
           shard.heading,
           shard.aim,
-          GAUGE_FULL,
+          shard.charge,
           world.random
         )
         if (!child) continue
@@ -210,8 +226,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     burst(
       { x: shot.x, y: shot.y, z: shot.z },
       // The row's own effect id where it has one — the bomblet's 0x47 dry
-      // crack; everything else takes the family's 0x54 default.
-      { damage: row.damage, reach: blastRange(row), effect: row.effect, force: row.force },
+      // crack, an airburst's 0x53 on the mark; everything else takes the
+      // family's 0x54 default.
+      { damage: row.damage, reach: blastRange(row), effect, force: row.force },
       world,
       emit,
       shot.owner
