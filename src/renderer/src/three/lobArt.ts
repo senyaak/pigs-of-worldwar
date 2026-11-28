@@ -2,9 +2,10 @@
 // weapon archive, not a stand-in.
 //
 // A projectile is a real object in the original — the body factory even sizes
-// it per kind (`bulletSize` in lib/game/projectile.ts) — and for a grenade the
-// thing you watch arc is the same model the pig was holding a moment ago.
-// `weaponModelName(19)` is `WE_GREN`, out of `Chars/WEAPONS.MAD`, exactly as
+// it per kind (`bulletSize` in lib/game/projectile.ts). What flies is the
+// skill's own projectile model where one is wired (lib/game/ammo.ts, a grenade
+// is `WE_GRE2` out of the MAP's archive), and otherwise the model the pig was
+// holding a moment ago, out of `Chars/WEAPONS.MAD`, exactly as
 // `three/heldWeapon.ts` loads it.
 //
 // The difference from the hand's copy is that this one is FREE: the hand
@@ -55,8 +56,8 @@ export function createLobArt(): LobArt {
     void window.api.loadModel(WEAPON_ARCHIVE, name).then((result) => {
       loading.delete(name)
       if (!result.ok) {
-        // not a failure: three of the names asked for are not in this archive on
-        // a real install (WE_BAZZ, WE_SU_GR, WESUBB, measured in
+        // not a failure: four of the names asked for are not in this archive on
+        // a real install (WE_BAZZ, WE_GRE2, WE_SU_GR, WESUBB, measured in
         // docs/facts/failures.md), and three/grenades.ts asks the map's next.
         console.log(`no ${name} to throw: ${result.error}`)
         art.set(name, null)
