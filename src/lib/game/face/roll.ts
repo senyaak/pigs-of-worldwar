@@ -5,8 +5,8 @@
 //
 // - every clip start: `Pig::SetAnim` (0x471F41) and the repeat of the same
 //   clip (0x4722F2) reach 0x4735C0, which rolls the face;
-// - every blink's end: with no blink up, a frame whose `rand() & 0x1F` is
-//   nought (0x46DC6B) starts one, 0x472DA0 — the eyes shut and `3 + rand&3`
+// - every blink's end: with no blink up, one frame in 32 at random
+//   (0x46DC6B) starts one, 0x472DA0 — the eyes shut and `3 + rand&3`
 //   frames on the counter. The frame that counter runs out, the face rolls
 //   whole (0x46DC9B). So a pig standing still rolls its face again about every
 //   36 frames;
@@ -32,7 +32,7 @@ export interface FaceRoll {
   blink: number
 }
 
-/** One frame in this many starts a blink: `test al, 0x1F` (0x46DC6B). */
+/** One frame in this many starts a blink (0x46DC6B). */
 export const BLINK_ODDS = 32
 
 /** A blink lasts `3 + rand&3` frames (0x472DB1..0x472DBA). */
@@ -48,7 +48,7 @@ export const clipStarted = (roll: FaceRoll, pick: () => Face): FaceRoll => ({ fa
 export function stepFace(roll: FaceRoll, pick: () => Face, random: Random): FaceRoll {
   if (roll.blink === 0) {
     if (below(random, BLINK_ODDS) !== 0) return roll
-    // 0x472DA0: the eyes shut, `[pig+0x3C1] = 1`, and the counter.
+    // 0x472DA0: the eyes shut, the blink up, and the counter.
     return {
       face: { eyes: Eyes.Shut, mouth: roll.face.mouth },
       blink: BLINK_SHORTEST + below(random, BLINK_SPREAD)

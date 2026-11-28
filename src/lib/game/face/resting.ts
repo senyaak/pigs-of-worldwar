@@ -33,7 +33,7 @@ const RESTING: readonly (readonly Eyes[])[] = [
   [R, S, R, W, P, P, A, W, A] // 5 Japanese
 ]
 
-/** How many identities a row holds: the `cmp eax, 8` before each row's jump. */
+/** How many identities a row holds: nine, 0..8 (0x472888). */
 const IDENTITIES = 9
 
 /** The table read straight: relaxed outside it (0x472870, 0x472888). */

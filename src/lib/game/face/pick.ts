@@ -75,7 +75,7 @@ function clipArm(clip: number, random: Random): Face | null {
   // 5, 6 swimming and 82 the parachute: wide eyes, a flat mouth (0x472BC4).
   if (clip === 5 || clip === 6 || clip === 82) return { eyes: Eyes.Wide, mouth: Mouth.Flat }
   // 8..10 the jump: gritted teeth, angry eyes at its start and end and wide
-  // ones in the middle (0x472ABC, `setne` on clip 9).
+  // ones in clip 9, the middle (0x472ABC).
   if (clip >= 8 && clip <= 10) return { eyes: clip === 9 ? Eyes.Wide : Eyes.Angry, mouth: Mouth.Gritted }
   // 11 Scramble (0x472A93).
   if (clip === 11) return { eyes: Eyes.Shut, mouth: Mouth.Gritted }
@@ -90,8 +90,8 @@ function clipArm(clip: number, random: Random): Face | null {
   if ((clip >= 34 && clip <= 36) || clip === 40) {
     return { eyes: Eyes.Angry, mouth: (2 + below(random, 3)) as Mouth }
   }
-  // 37 Sneeze: shut eyes, and `(~rand & 1) | 2` is a frown when the roll is
-  // odd and an open mouth when it is even (0x472AA2).
+  // 37 Sneeze: shut eyes, and a frown when the roll is odd, an open mouth
+  // when it is even (0x472AA2).
   if (clip === 37) return { eyes: Eyes.Shut, mouth: heads(random) ? Mouth.Frown : Mouth.Open }
   // 38, 39 flying, bouncing: the mouth `2 + rand%3`, then the eyes `rand%4`
   // (0x472AD3).

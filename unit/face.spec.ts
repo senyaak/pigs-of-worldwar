@@ -51,7 +51,7 @@ test.describe('the default arm: health and the poison bit', () => {
   })
 
   test('25 is not over 25: the band below begins there', { tag: '@nodata' }, () => {
-    // exe: 0x472BDE `cmp eax, 0xC80; jle` — 0xC80 is 25 in 128ths.
+    // exe: 0x472BDE — health over 0xC80, which is 25 in 128ths; 25 itself is not.
     expect(pickFace(cue({ health: 26 }), scripted(TAILS))).toEqual({ eyes: Eyes.Relaxed, mouth: Mouth.Grin })
     expect(pickFace(cue({ health: 25 }), scripted(mod(1, 5), TAILS))).toEqual({
       eyes: Eyes.Wide,
@@ -69,7 +69,7 @@ test.describe('the default arm: health and the poison bit', () => {
   })
 
   test('ten or under: pained eyes and a frown half the time', { tag: '@nodata' }, () => {
-    // exe: 0x472C0C `cmp eax, 0x500; jle` — 0x500 is 10 — and 0x472C4F.
+    // exe: 0x472C07 — over 0x500, which is 10, or not — and 0x472C4F.
     expect(pickFace(cue({ health: 10 }), scripted(mod(0, 5), TAILS))).toEqual(ILL)
     expect(pickFace(cue({ health: 10 }), scripted(mod(1, 5), HEADS))).toEqual({
       eyes: Eyes.Angry,
@@ -100,7 +100,7 @@ test.describe('a clip with an arm of its own wins, whatever the health', () => {
   const poisoned = (clip: number): FaceCue => cue({ clip, health: 5, poisoned: true })
 
   test('the sneeze: shut eyes, and a frown or an open mouth', { tag: '@nodata' }, () => {
-    // exe: 0x472AA2 — eyes 1, mouth `(~rand & 1) | 2`.
+    // exe: 0x472AA2 — eyes 1; mouth 2 on an odd roll, 3 on an even one.
     expect(pickFace(poisoned(37), scripted(HEADS))).toEqual({ eyes: Eyes.Shut, mouth: Mouth.Frown })
     expect(pickFace(poisoned(37), scripted(TAILS))).toEqual({ eyes: Eyes.Shut, mouth: Mouth.Open })
   })
@@ -116,7 +116,7 @@ test.describe('a clip with an arm of its own wins, whatever the health', () => {
     // exe: anim/faces.md's table of arms; each case's rolls in the arm's order.
     const cases: [number[], number[], Face][] = [
       [[8, 10], [], { eyes: Eyes.Angry, mouth: Mouth.Gritted }], // 0x472ABC
-      [[9], [], { eyes: Eyes.Wide, mouth: Mouth.Gritted }], // 0x472ABC, setne on 9
+      [[9], [], { eyes: Eyes.Wide, mouth: Mouth.Gritted }], // 0x472ABC, wide in clip 9
       [[11], [], { eyes: Eyes.Shut, mouth: Mouth.Gritted }], // 0x472A93
       [[19, 20, 21, 22], [mod(2, 5)], { eyes: Eyes.Angry, mouth: Mouth.Frown }], // 0x472A7A
       [[33], [mod(2, 3), mod(0, 3)], { eyes: Eyes.Pained, mouth: Mouth.Open }], // 0x472AFD
@@ -189,8 +189,8 @@ test.describe('a pig\'s own resting eyes', () => {
   })
 
   test('relaxed outside the table', { tag: '@nodata' }, () => {
-    // exe: `cmp eax, 5; ja` (0x472870) and `cmp eax, 8; ja` (0x472888) skip
-    // to a `ret` with [pig+0x1EA] already cleared (0x47286A).
+    // exe: a language past 5 (0x472870) or an identity past 8 (0x472888)
+    // leaves the resting eyes as cleared at 0x47286A.
     expect(restingEyes(6, 0)).toBe(Eyes.Relaxed)
     expect(restingEyes(0, 9)).toBe(Eyes.Relaxed)
   })
@@ -210,7 +210,7 @@ test.describe('when the face rolls', () => {
   const still: FaceRoll = { face: healthy, blink: 0 }
 
   test('a blink starts on one frame in 32: the eyes shut for 3 + rand&3 frames', { tag: '@nodata' }, () => {
-    // exe: 0x46DC6B `test al, 0x1F`, then 0x472DA0 — eyes 1 and the counter.
+    // exe: 0x46DC6B, one frame in 32, then 0x472DA0 — eyes 1 and the counter.
     const never = (): Face => {
       throw new Error('no roll while a blink is merely starting')
     }
