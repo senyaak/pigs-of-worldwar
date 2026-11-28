@@ -34,15 +34,12 @@ fire key ignores — 0, 16, 32, 34, the artillery 39–44, the emplaced 45–49,
 such a crate is a measurement over the installation and belongs in `e2e/`; the
 table says it can, and `unclaimed.spec.ts` pins the list by name.
 
-Two smaller ones, both written down and neither built:
+A smaller one, written down and not built:
 
 - **38 FIRECRACKER's two tables disagree.** `weaponLayer` puts it in the
   `charge` family through `isPlanted`, so it would get the plant control set —
   but `attack.ts` opens that branch on `isLobbed || isMine` and 38 is neither.
   Latent: no kit and no crate byte reaches it.
-- **`careerOf`/`stepOf` have no row for 15 or 16** — the exe's table at
-  0x4D29C0 stops at HERO — so both answer 'heavy', step 0, by fallback. A badge
-  drawn off that would be WRONG rather than missing.
 
 **What the coverage survey turned up beside it** (a read of every spec in
 `unit/` and `e2e/` against the 36 carried skills), worth picking off in that

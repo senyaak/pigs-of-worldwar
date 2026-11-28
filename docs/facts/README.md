@@ -55,6 +55,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [pig-voices.md](pig-voices.md) — a shot and a swing say one line from one rotation; the swing does not wait for it
 - [pigmap.md](pigmap.md) — territories are grey masks added to the map
 - [proving-ground.md](proving-ground.md) — the remake's own test map: its layout, where its ground, records and models come from
+- [ranks.md](ranks.md) — a class's badge and stripes, the two rows past HERO, and what lies past the table
 - [saves.md](saves.md) — a save is repaired at the parser
 - [scanner.md](scanner.md) — the battle map: the library's scanner, tilt, colours, filtering, who shows, minefields
 - [sky.md](sky.md) — the sky dome, its size, snow and rain
