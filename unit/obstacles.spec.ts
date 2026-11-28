@@ -8,9 +8,10 @@
 // step-up is a step ONTO, anything higher is a wall to scrape along, and a
 // box over the pig's head is walked under.
 //
-// The shapes are the .POG's own collision boxes, including the pig's: all
-// 772 spawn markers carry 5×5×5, so a pig is 640 units on a side and
-// nothing here is a guess about its size.
+// The objects' shapes are the .POG's own collision boxes. The pig's is not
+// one of them: a pig never takes a collider from its record (0x4a61ad), and
+// how near a wall it stands is `PIG_RADIUS`, the exe's own body sphere
+// (lib/game/obstacles.ts), so nothing here is a guess about its width.
 
 import { test, expect } from '@playwright/test'
 

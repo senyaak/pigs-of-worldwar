@@ -18,6 +18,24 @@
   step at a wall tile and walks the decoded step-up envelope instead; that is
   now `[deliberate]`, and the honest replacement is the slippery contact.
 
+- `[exe]` **A pig held against a free-standing object goes ROUND it, however
+  small.** A step that hits an object gets the step-up and then the sidestep,
+  and nothing else: `Pig::TryMove`, dispatch 0x478e78, sidestep
+  0x4790d9..0x47956c (`movement/step.md`). The sidestep probes both right
+  angles at twice the step and scrapes 8 units a frame along whichever side is
+  clear. Nothing on that path reads the object's record type, its size, its
+  health or whether it stands alone; the one question put to what a probe hit
+  is whether it is the landscape. So a pig walked into a training dummy
+  scrapes to its corner and walks on, exactly as it does along a pillbox, and
+  there is no wall-only rule that would stop it at a small box. The wedge
+  counter has no part in it: it runs only while the pig stands on a tile that
+  is not walkable, so a box cannot start it. `sidestep()` in
+  `lib/game/locomotion.ts`; pinned in `unit/obstacles.spec.ts`, where a pig
+  rounds the end of a box 256 thick and carries on. `[play]` saw the same
+  thing in the remake and called it right: "это потому что постепенно сдвиг в
+  бок идёт и обход цели — не проход насквозь." That corrects "passes through"
+  to "goes round"; it does not say the original stops.
+
 - `[exe]` **Landing on blocked ground answers to the full arrival speed.**
   Under 50 exe units a frame the pig is thrown out on the landing frame; at 50 or
   over it bounces off the wall material, keeps its speed along the slope and is
