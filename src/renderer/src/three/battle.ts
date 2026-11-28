@@ -16,7 +16,7 @@ import type { BattleBus } from '../../../lib/game/events'
 import type { Game, Pig } from '../../../lib/game/game'
 import type { Blip, Eye } from '../../../lib/game/scanner'
 import type { Collected } from '../../../lib/game/scenery'
-import { isNight, skyFogFor } from '../../../lib/game/sky'
+import { skyFogFor } from '../../../lib/game/sky'
 import type { TerrainQuery } from '../../../lib/game/terrain'
 import type {
   Bone,
@@ -279,7 +279,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   const subject = createSubject()
   /** …and the puff each hoof throws, heard off the step itself
    * (three/hoofPuffs.ts). */
-  const hoofPuffArt = createHoofPuffArt(root, isNight(map))
+  const hoofPuffArt = createHoofPuffArt(root)
 
   /**
    * The SCENE's subscription: everything the engine announces that has to be

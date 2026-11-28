@@ -12,7 +12,6 @@ import type { Pig } from '../src/lib/game/game'
 import { HOOF_PUFF_DEFAULT, hoofPuffOf, throwHoofPuff } from '../src/lib/game/hoofPuff'
 import { NO_POSE } from '../src/lib/game/pose'
 import type { Point, Pose } from '../src/lib/game/pose'
-import { isNight } from '../src/lib/game/sky'
 
 /** A fixed roll, so a run is the same run every time. */
 const rolling = (): (() => number) => {
@@ -52,7 +51,7 @@ const PER_TYPE: { type: number; id: number; colour: [number, number, number] | n
 test('a step on each ground asks for its own id, and its own cloud or none', { tag: '@nodata' }, () => {
   for (const { type, id, colour } of PER_TYPE) {
     expect(hoofPuffOf(type), `type ${type}'s id`).toBe(id)
-    const cloud = throwHoofPuff(type, false, AT, rolling())
+    const cloud = throwHoofPuff(type, AT, rolling())
     if (colour === null) {
       expect(cloud, `type ${type} throws nothing`).toBeNull()
       continue
@@ -68,7 +67,7 @@ test('a step on each ground asks for its own id, and its own cloud or none', { t
 })
 
 test('the cloud: twenty records in the cone, gravity 10, size 2, five frames', { tag: '@nodata' }, () => {
-  const cloud = throwHoofPuff(7, false, AT, rolling())
+  const cloud = throwHoofPuff(7, AT, rolling())
   expect(cloud).not.toBeNull()
   if (cloud === null) return
   // exe: effects/hoof-puff.md, 0x489268 — `[+0x6E]` = 20 for ids 0x27..0x2B.
@@ -98,19 +97,19 @@ test('the cloud: twenty records in the cone, gravity 10, size 2, five frames', {
   expect(cloudSpent(cloud)).toBe(true)
 })
 
-test('on a night map only the water puffs', { tag: '@nodata' }, () => {
-  // exe: sky/notes.md — moods 2, 3 and 4 are the night ones; BAY is mood 2 and
-  // ROAD mood 6 (the mission records at 0x4D5210, lib/game/sky.ts MAP_SKY).
-  expect(isNight('BAY')).toBe(true)
-  expect(isNight('ROAD')).toBe(false)
-  // exe: effects/hoof-puff.md, 0x48936c..0x489396 — with the mood at 2, 3 or 4
-  // every id but 0x27 is turned away before the fill.
-  for (const { type, id, colour } of PER_TYPE) {
-    const cloud = throwHoofPuff(type, true, AT, rolling())
-    if (colour !== null && id === 0x27) expect(cloud, `type ${type} splashes at night`).not.toBeNull()
-    else expect(cloud, `type ${type} throws nothing at night`).toBeNull()
-  }
-})
+// The night case is NOT BUILT, and this marks it as the open read it is. At
+// night (moods 2..4) the exe fills, sizes and ages only id 0x27, the water's
+// (effects/hoof-puff.md, 0x48936c..0x489396); ids 0x28..0x2B keep their count
+// and records but skip the fill, the size and the age step, and what such an
+// unfilled cloud draws is not read (effects/hoof-puff.md § Open,
+// senyaak/pigs-disasm#81). Until it is, `throwHoofPuff` asks no mood and a night
+// map throws the day's puffs; the spec for the night case is written from that
+// read, not before it.
+test.fixme(
+  'on a night map only the water is filled; what the other grounds draw is open (pigs-disasm#81)',
+  { tag: '@nodata' },
+  () => {}
+)
 
 test('the puff comes off the hoof: bone 11 for foot 1, bone 14 for foot 2, the feet for 0', { tag: '@nodata' }, () => {
   // exe: effects/hoof-puff.md, 0x475293 and 0x475311 — the bone-to-world call

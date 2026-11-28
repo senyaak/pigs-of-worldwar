@@ -201,14 +201,3 @@ export function weatherFor(map: string): 'snow' | 'rain' | null {
   const mood = moodOf(map)
   return mood === 0 ? 'snow' : mood === 5 ? 'rain' : null
 }
-
-/**
- * Whether a map is one of the NIGHT moods, 2, 3 or 4 — the three that wear
- * `night1` (above). The effect system asks it once: a hoof's puff is filled on a
- * night map only when it is the water's (0x48936C..0x489396,
- * `effects/hoof-puff.md`; lib/game/hoofPuff.ts).
- */
-export function isNight(map: string): boolean {
-  const mood = moodOf(map)
-  return mood >= 2 && mood <= 4
-}

@@ -12,7 +12,14 @@
 //
 // So a step on grass, sand, water, snow or ice kicks up twenty little flat
 // sprites in the ground's colour, gone in five frames, and a step on stone or the
-// lava tile throws nothing. On a night map only the water's is filled.
+// lava tile throws nothing.
+//
+// A NIGHT map is not built: the puff is the day's on every map. At night (moods
+// 2..4) the exe fills, sizes and ages only the water's id, 0x27 (0x48936c..
+// 0x489396); ids 0x28..0x2B still get their count and records but skip the
+// fill, the size and the age step, and what such an unfilled cloud draws, and
+// whether it ever goes away, is not read (`effects/hoof-puff.md` § Open,
+// senyaak/pigs-disasm#81).
 //
 // The second register the switch loads (0x0B..0x0D) goes to the controller on a
 // LANDING only (0x47549d, gated on argument 3, which every key-frame step passes
@@ -72,9 +79,6 @@ export const HOOF_PUFF_COLOURS: Readonly<Record<HoofPuffId, Cloud['colour']>> = 
   0x2b: [15, 15, 15]
 }
 
-/** The water's id, the one the night gate lets through (0x489393). */
-export const HOOF_SPLASH: HoofPuffId = 0x27
-
 /**
  * The cloud, the same for every id: twenty records (0x489268), aimed in the 44°
  * cone at up 1 and out 1 with a gravity of 10 (`0x489740(1, 1, 10, colour, 0, 0)`,
@@ -96,18 +100,11 @@ export const HOOF_PUFF_STEP = 20
 
 /**
  * The cloud a step on `surface` throws at `at`, or null for a step that throws
- * none — stone, metal, wood, the lava tile, and on a night map everything but
- * water (0x48936c..0x489396: moods 2, 3 and 4 fill id 0x27 only).
+ * none — stone, metal, wood and the lava tile. The map's mood is not asked: the
+ * night case is the open read above.
  */
-export function throwHoofPuff(
-  surface: Surface,
-  night: boolean,
-  at: Point,
-  random: Random
-): Cloud | null {
-  const id = hoofPuffOf(surface)
-  const colour = HOOF_PUFF_COLOURS[id]
+export function throwHoofPuff(surface: Surface, at: Point, random: Random): Cloud | null {
+  const colour = HOOF_PUFF_COLOURS[hoofPuffOf(surface)]
   if (colour === undefined) return null
-  if (night && id !== HOOF_SPLASH) return null
   return { ...spawnCloud({ ...HOOF_PUFF_CLOUD, colour }, at, random), step: HOOF_PUFF_STEP }
 }

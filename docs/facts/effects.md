@@ -59,8 +59,11 @@
   0x48946F, 0x489475). Grass is dark green (0,4,0) on type 1 and a dusty brown
   (10,8,3) on type 0, sand brown (7,5,0), water a pale blue-white (13,13,16) on
   type 4 and the dusty brown on type 10, snow and ice white; stone, metal, wood
-  and the lava tile throw nothing, and on a night map (moods 2..4) only the water
-  does (0x48936C). `lib/game/hoofPuff.ts` holds the table, `lib/game/footsteps.ts`
+  and the lava tile throw nothing. A NIGHT map is not built, and its puffs are the
+  day's: at night (moods 2..4) the exe fills, sizes and ages only the water's id,
+  0x27 (0x48936C..0x489396), and what the other grounds' unfilled clouds draw is
+  not read (`effects/hoof-puff.md` § Open, senyaak/pigs-disasm#81).
+  `lib/game/hoofPuff.ts` holds the table, `lib/game/footsteps.ts`
   puts the hoof's point on the step, and `three/hoofPuffs.ts` draws each record the
   way every cloud is drawn (`three/cloudSprite.ts`, `LIT` included). The second
   register the switch loads goes to the controller on a landing, never on a walk

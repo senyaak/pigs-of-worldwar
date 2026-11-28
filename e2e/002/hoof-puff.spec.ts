@@ -201,8 +201,10 @@ test.beforeAll(() => {
 test('a walk over sand kicks up brown dust at the hooves', async ({ app }) => {
   test.setTimeout(90_000)
   const { page } = app
-  // OASIS: sand, under a sunset — not a night map, so the dust is filled
-  // (exe: sky/notes.md, OASIS's mood 8; effects/hoof-puff.md, 0x48936c).
+  // OASIS: sand, under a sunset — not a night map, so the dust is the filled
+  // cloud the exe gives by day (exe: sky/notes.md, OASIS's mood 8;
+  // effects/hoof-puff.md, 0x48936c). What a night map's dust draws is open
+  // (effects/hoof-puff.md § Open, senyaak/pigs-disasm#81).
   await openBattle(page)
   expect(await swapMap(page, 'OASIS')).toBe(true)
   const oasis = new TerrainQuery(parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'OASIS.PMG'))))

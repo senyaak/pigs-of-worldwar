@@ -45,11 +45,7 @@ export interface HoofPuffArt {
   dispose(): void
 }
 
-/**
- * `night` is the map's mood (lib/game/sky.ts `isNight`): on a night map only the
- * water puffs (0x48936c..0x489396).
- */
-export function createHoofPuffArt(root: THREE.Object3D, night: boolean): HoofPuffArt {
+export function createHoofPuffArt(root: THREE.Object3D): HoofPuffArt {
   const puffs: Puff[] = []
   const sprites: THREE.Sprite[] = []
   const texture = buildPuffTexture()
@@ -96,7 +92,7 @@ export function createHoofPuffArt(root: THREE.Object3D, night: boolean): HoofPuf
 
   return {
     throw(at, surface) {
-      const cloud = throwHoofPuff(surface, night, at, Math.random)
+      const cloud = throwHoofPuff(surface, at, Math.random)
       if (cloud !== null) puffs.push({ cloud, at: { ...at } })
     },
     draw(delta) {
