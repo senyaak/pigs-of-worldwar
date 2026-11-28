@@ -4,6 +4,12 @@
   walk, a fixed inset of eight tiles. What a map builds on it varies, and 27 maps,
   ESTU among them, build nothing. `terrain/boundary.md`. `WORLD_LIMIT`,
   `lib/game/terrain.ts`.
+- `[exe]` `[play]` **On a map that builds nothing there, the stop is invisible, as in
+  the original.** On ESTU a pig walking out halts in open ground with nothing to show
+  why. Play, asked whether something showed there in the original, 2026-11-28: "так
+  екзе смотреть надо" — it is for the exe to answer, and the exe has nothing there
+  (senyaak/pigs-disasm#32). If part of the edge is left unexplained, the answer is more
+  reading, not a remake invention.
 - `[exe]` **It holds one pig: the acting one, and only until its turn ends.** Every
   ±0x3000 test of a pig's own move sits behind that gate: on foot 0x478D32, in the air
   0x46D57D. In the air that pig is put at ±12256 and stilled, and falls from there
