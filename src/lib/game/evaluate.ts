@@ -39,9 +39,9 @@ import {
   isPlanted,
   lob,
   lobOf,
-  skipOffWater,
-  skipsOnWater
+  skipOffWater
 } from './grenade'
+import { skipsOnWater } from './waterContact'
 import { GAUGE_FULL } from './gauge'
 import { weaponOf } from './weapons'
 import { AIM_LIMIT, AIM_LOB } from './aim'

@@ -27,10 +27,10 @@ import {
   lobOf,
   sinkLob,
   skipOffWater,
-  skipsOnWater,
   shardsOf,
   sunkAway
 } from './grenade'
+import { skipsOnWater } from './waterContact'
 import type { Lobbed } from './grenade'
 import { burst, mend } from './blast'
 import { GAUGE_FULL } from './gauge'

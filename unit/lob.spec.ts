@@ -13,14 +13,11 @@ import { test, expect } from '@playwright/test'
 import { BOUNCE_CUTOFF, TILE_MATERIALS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import {
-  WATER_DOUSE_SPEED,
   WATER_SINK_SECONDS,
   WATER_SINK_SPEED,
   advanceLob,
   douseInWater,
-  dousedByWater,
   skipOffWater,
-  skipsOnWater,
   bounceLob,
   lobBounce,
   lobOf,
@@ -28,6 +25,7 @@ import {
   sinkLob,
   sunkAway
 } from '../src/lib/game/grenade'
+import { WATER_DOUSE_SPEED, dousedByWater, skipsOnWater } from '../src/lib/game/waterContact'
 import type { Lobbed } from '../src/lib/game/grenade'
 
 const GRENADE = 19
