@@ -26,6 +26,8 @@ import { heal, hurt, hurtPig, isDead, maxHealthFor } from './health'
 import { originY } from './body'
 import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
+import { clearsCarrier } from './barrel'
+import type { Mounted } from './barrel'
 import type { Pig } from './game'
 import type { Mines } from './mines'
 import type { Target } from './targets'
@@ -124,11 +126,12 @@ export interface Bullets {
    * 4096-to-the-turn units (lib/game/aim.ts). False when what it holds is not
    * a gun, or when there is no posed hand to fire it from.
    *
-   * `from` overrides the muzzle for a gun that is not IN the hand: an EMPLACED
-   * weapon's barrel belongs to the building, and its round has to be born
-   * outside the box the pig is sitting in (lib/game/barrel.ts).
+   * `mounted` overrides the muzzle for a gun that is not IN the hand: an
+   * EMPLACED weapon's barrel belongs to the mount, its round is born at the
+   * barrel's tip and passes out through the mount's own box
+   * (lib/game/barrel.ts).
    */
-  fire(pig: Pig, aim: number, from?: Point): boolean
+  fire(pig: Pig, aim: number, mounted?: Mounted): boolean
   /** One frame of every bullet in the air. */
   update(delta: number): void
   /** Every bullet still flying — what a renderer draws and the camera rides. */
@@ -237,7 +240,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
      * numbers can now move without silently disarming each other.
      */
     const stopper = world.obstacles.stopper(shot.x, shot.y, shot.z)
-    if (stopper !== null) {
+    if (stopper !== null && !clearsCarrier(shot.carrier, stopper, shot.age)) {
       const at = standing.findIndex((one) => one.id === stopper)
       if (at >= 0 && world.present(stopper)) breakInto(at, shot.skill)
       return 'hard'
@@ -340,7 +343,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       const offset = MUZZLE[skill] ?? { x: 0, y: 0, z: 0 }
       // A gun that cannot find its own barrel does not go off — unless the
       // barrel is not the pig's at all, and the caller has handed one in.
-      const from = mounted ?? world.pose.boneToWorld(pig, HAND_BONE, offset)
+      const from = mounted ? mounted.from : world.pose.boneToWorld(pig, HAND_BONE, offset)
       if (!from) return false
       // ONE press, ONE report — however many pellets it looses.
       emit({ kind: 'fired', skill })
@@ -361,6 +364,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         if (!shot) return false
         shot.id = named++
         shot.owner = pig.id
+        if (mounted) shot.carrier = mounted.carrier
         // **THE MUZZLE IS THE FLIGHT'S FIRST POINT, AND IT IS TESTED.** A
         // pistol's barrel sits ~115 world units past the hand bone and the
         // hand rides forward in the firing pose, so fired point-blank the

@@ -7,9 +7,10 @@
 
 import { test, expect } from '@playwright/test'
 
-import { DRIVE_SPEED, DRIVE_TURN, driveStep, hullTurn } from '../src/lib/game/drive'
+import { DRIVE_SPEED, DRIVE_TURN, DRIVE_TURN_SCALE, driveStep, hullTurn } from '../src/lib/game/drive'
 import { RAM_DAMAGE, RAM_SHOVE, ramOver, ramWasAttack, rammed } from '../src/lib/game/ram'
 import { WALK_SPEED } from '../src/lib/game/movement'
+import { TURN_SPEED } from '../src/lib/game/locomotion'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { Game } from '../src/lib/game/game'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
@@ -63,6 +64,13 @@ test.describe('one frame of driving', () => {
     const at = { x: 0, z: 0, heading: NORTH }
     driveStep(at, nowhere, { walk: 0, turn: 1 }, 1)
     expect(at.heading).toBeCloseTo(DRIVE_TURN)
+  })
+
+  test("a hull turns at HALF a pig's rate, every kind alike", { tag: '@nodata' }, () => {
+    // exe: objects/vehicles.md, 0x49B9E5 — the pig's turn request halved
+    // toward zero, then yawed as 4096ths a frame (0x49BAB7).
+    expect(DRIVE_TURN_SCALE).toBe(1 / 2)
+    expect(DRIVE_TURN).toBeCloseTo(TURN_SPEED / 2)
   })
 
   test('the turn happens BEFORE the step, so it drives where it now points', { tag: '@nodata' }, () => {

@@ -24,6 +24,7 @@ import { parseText } from '../lib/formats/text'
 import { parsePmg } from '../lib/formats/pmg'
 import type { TerrainBlock } from '../lib/formats/pmg'
 import { SPAWNED_MODELS } from '../lib/game/ammo'
+import { barrelModels } from '../lib/game/barrel'
 import { parsePog } from '../lib/formats/pog'
 import type { MapObject } from '../lib/formats/pog'
 import { parsePtg } from '../lib/formats/ptg'
@@ -503,8 +504,11 @@ export async function loadMapObjects(full: string): Promise<LoadedMapObjects> {
   if (!madName) return { objects, props: [] }
   // Every model a RECORD names, plus the handful the ENGINE spawns and no record
   // places — a mine on the ground is `WE_APMIN` out of this same archive and
-  // nothing in the .POG mentions it (lib/game/ammo.ts).
-  const names = [...objects.map((object) => object.name), ...SPAWNED_MODELS]
+  // nothing in the .POG mentions it (lib/game/ammo.ts) — and the BARREL each
+  // carrier hangs on itself, which its constructor builds and no record names
+  // either (lib/game/barrel.ts).
+  const placed = objects.map((object) => object.name)
+  const names = [...placed, ...SPAWNED_MODELS, ...barrelModels(placed)]
   return { objects, props: await loadProps(path.join(dir, madName), names) }
 }
 

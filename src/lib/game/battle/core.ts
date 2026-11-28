@@ -7,7 +7,7 @@ import { createActuator } from '../actuator'
 import type { Actuator } from '../actuator'
 import { createAttack } from '../attack'
 import type { Attack } from '../attack'
-import { barrelMuzzle } from '../barrel'
+import { TIP_LIFT, barrelOf, barrelTip } from '../barrel'
 import type { BattleParts } from '../battle'
 import { localBrain } from '../brainPort'
 import type { BrainPort } from '../brainPort'
@@ -90,12 +90,20 @@ export function createCore(parts: BattleParts): BattleCore {
     sacrifice,
     mines,
     sights,
-    // An EMPLACED gun is the BUILDING's, so its round is born outside the box
-    // the pig is sitting in rather than at the hand bone (lib/game/barrel.ts).
+    // An EMPLACED gun is the MOUNT's, so its round is born at the tip of the
+    // mount's barrel rather than at the hand bone, tilted with the same sights
+    // the shot is aimed by (lib/game/barrel.ts).
     mount: (pig) => {
       const housing = indoors.inside(pig)
       if (!housing || !mountArmed(housing.mount, housing.kind)) return null
-      return barrelMuzzle(housing.box, pig.heading)
+      const row = barrelOf(housing.mount, housing.kind)
+      if (!row) return null
+      const from = barrelTip(housing.box, row, sights.angle())
+      // …and a tip under the ground is put over it (exe: objects/barrels.md,
+      // 0x47A198). Y counts DOWN, so under is the larger number.
+      const ground = query.height(from.x, from.z)
+      if (from.y > ground) from.y = ground - TIP_LIFT
+      return { from, carrier: housing.id }
     },
     anim,
     clips: parts.clips,

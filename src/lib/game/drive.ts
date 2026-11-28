@@ -25,7 +25,8 @@
 //
 // So the SHAPE here is the manual's and the numbers are ours. Speed especially:
 // nothing in the exe states one, and 0x49ED70's `arg * 2` is a scale without a
-// magnitude behind it. `[CHECK — remake]` on every constant in this file.
+// magnitude behind it. `[CHECK — remake]` on the speed; the turn is read
+// (`DRIVE_TURN_SCALE`).
 //
 // Pure, seconds, game space, Y-down — and it knows no pig, the same way
 // `movement.ts` does not.
@@ -45,8 +46,14 @@ import type { TerrainQuery } from './terrain'
  */
 export const DRIVE_SCALE = 1.5
 
-/** …and how much slower it turns. Tracks are not trotters. */
-export const DRIVE_TURN_SCALE = 0.6
+/**
+ * **…and HALF a pig's turn**, every kind alike. `[exe]` `objects/vehicles.md`
+ * § Slot +0x20: 0x49B9E5 halves the pig's turn request toward zero, and the
+ * motion routine yaws the hull by that many 4096ths a frame (0x49BAB7). The
+ * pig's own 4-a-frame ramp is left out here as it is for the pig
+ * (lib/game/locomotion.ts, `TURN_SPEED`). Read, unlike the speed above.
+ */
+export const DRIVE_TURN_SCALE = 1 / 2
 
 export const DRIVE_SPEED = WALK_SPEED * DRIVE_SCALE
 export const DRIVE_TURN = TURN_SPEED * DRIVE_TURN_SCALE

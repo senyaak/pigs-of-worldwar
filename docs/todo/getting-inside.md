@@ -2,14 +2,6 @@
 
 The SHELTER is done end to end. What is left round it:
 
-- ~~**The PILLBOX** wants its own two weapons~~ — **built 2026-09-03.** 45 HEAVY
-  M-GUN and 46 FLAME THROWER are in `buildingSkills`, they fire, and their arms
-  are read (`weapons/emplaced.md`). What is left of this line is the **art**:
-  the GUN_BARRELS group (BIGBAR, BUNKGUN, PILLBAR, AMPHGUN, B_GUN, TANBAR) and
-  how a barrel model is attached to its building, which is not read at all.
-  **So the gun works and nothing shows it** — a pig inside a building is not
-  drawn (that is the exe's own rule), the barrel is not a model here yet, and
-  the round simply appears at the wall and flies. See B27.
 - **The camera has no BARREL CAM.** The exe gives skills 45/46 mode **0x11**
   where a gun takes 0x0E (`three/chase.ts` already carries the note). Down the
   sights in a pillbox the remake uses the gun's, which is the wrong shoulder to

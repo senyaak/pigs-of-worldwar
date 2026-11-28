@@ -30,9 +30,9 @@ sets the motion bits is not in any of those**, and 0x49ED70 — which displaces
 the hull `arg * 2` along its heading — has no caller either. `lib/game/drive.ts`
 carries the whole negative so nobody repeats it.
 
-So **the SPEED is invented**: `DRIVE_SCALE = 1.5` of a pig's walk and
-`DRIVE_TURN_SCALE = 0.6` of its turn. `[CHECK — remake]`, and the first thing
-to judge in play.
+So **the SPEED is invented**: `DRIVE_SCALE = 1.5` of a pig's walk,
+`[CHECK — remake]`, and the first thing to judge in play. The turn is read:
+half a pig's (`objects/vehicles.md`, 0x49B9E5).
 
 The RAM is not invented: **twenty points and a shove of 120 at 45°**, straight
 out of 0x4780BB, and only from a hull that actually MOVED that frame — the
@@ -83,4 +83,3 @@ in one go, so the first pickup cannot end the turn.
   does — and the remake uses the pig for both. `[CHECK — remake]`.
 - **49 TANK MORTAR is the weakest lob in the game**, fifteen points, and 48 is
   the carried BAZOOKA with a softer shove. Only 47 is worth the turret.
-- Nothing on screen turns, and the pig is not drawn — the same B27 hole.

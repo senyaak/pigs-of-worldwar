@@ -109,6 +109,22 @@ export interface DecoyShot {
   health: number
 }
 
+/**
+ * One thing a pig can get into, as it is drawn: where its box has been driven
+ * or turned to, and its barrel's tilt (lib/game/indoors.ts, `Building`). The
+ * record's own art and the barrel's model are the renderer's, built from the
+ * same records; only what moves travels.
+ */
+export interface MountShot {
+  id: number
+  x: number
+  z: number
+  /** The box's yaw, the art's own turn (lib/game/obstacles.ts). */
+  turn: number
+  /** The barrel's tilt in the 4096-unit circle, positive up. */
+  tilt: number
+}
+
 export interface BattleSnapshot {
   /** How many steps the battle has run. What a lockstep peer agrees on, and
    * what tells a renderer whether anything moved since it last looked. */
@@ -155,6 +171,8 @@ export interface BattleSnapshot {
   crates: DescentShot[]
   /** Every disguise standing (lib/game/hide.ts). */
   decoys: DecoyShot[]
+  /** Every building and vehicle, as driven, turned and tilted. */
+  mounts: MountShot[]
   /** The rings, smoke and clouds a blow threw (lib/game/effects.ts) — already
    * plain numbers, so they travel as they are. */
   effects: Effect[]

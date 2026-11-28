@@ -1,33 +1,24 @@
-// Where an EMPLACED gun's round is born.
+// THE BARREL — the gun model hung on a building or a vehicle, and where an
+// EMPLACED gun's round is born.
 //
 // Every other weapon in the game comes out of the pig's own hand: `bullets.ts`
-// asks `pose.boneToWorld(pig, HAND_BONE, MUZZLE[skill])` and the muzzle table
-// at 0x4d0ee0 says how far past the bone the barrel reaches. **The pillbox's
-// two cannot use that**, and not for want of a row — the exe's own byte map at
-// 0x47cf68 is only consulted for `skill − 6` in [0, 0x20], skills 6..38, so 45
-// and 46 have no muzzle offset in the table at all.
-//
-// The reason is the same one that makes this file necessary here: the gun does
-// not belong to the pig. `weapons/emplaced.md` — the record's model field is
-// **0** for all five emplaced skills and the attack clip is **-1**, so nothing
-// goes in the trotters and the pig does not animate the shot. The gun is the
-// building's.
-//
-// And in this engine that is not a nicety. A pig inside a building sits at its
-// box's middle (lib/game/indoors.ts), the box is SOLID (lib/game/obstacles.ts),
-// and `bullets.ts` stops a round on the first box it is inside of — so a shot
-// born at the hand bone would die against the pillbox's own wall on the frame
-// it left. The round has to start OUTSIDE.
-//
-// `[CHECK — remake]`: the exe's emplaced arms take their heading from the pig
-// (0x46a960) and hand the projectile constructor a position this repo has not
-// followed. Where exactly the barrel pokes out is the remake's, chosen so the
-// shot clears the building it is fired from and no further.
+// asks `pose.boneToWorld(pig, HAND_BONE, MUZZLE[skill])`. The five emplaced
+// skills cannot: their records carry model **0** and attack clip **-1**, so
+// nothing goes in the trotters and the pig does not animate the shot
+// (`weapons/emplaced.md`). The gun is the carrier's, and the exe makes it an
+// object of its own — body type 0x1361, built by the carrier's constructor
+// (`objects/barrels.md`, 0x43E500) — with ONE free angle: a tilt in the
+// carrier's own forward-up plane. It has no yaw of its own; left and right
+// turn the whole carrier (lib/game/battle/gun.ts).
 //
 // Pure, game space, Y-down — like the rest of lib/game.
 
+import { aimRadians } from './aim'
+import { buildingKind } from './buildings'
+import type { MountClass } from './mounts'
 import type { Obstacle } from './obstacles'
 import type { Point } from './pose'
+import { vehicleKind } from './vehicles'
 
 /**
  * **The five skills that belong to a mount rather than to a pig** — 45 HEAVY
@@ -46,55 +37,138 @@ export const isEmplaced = (skill: number | null): boolean =>
   skill !== null && EMPLACED.includes(skill)
 
 /**
- * How far past the box's own wall the muzzle sits.
+ * One barrel: its model, where it hangs and where its muzzle is.
  *
- * Far enough that the round's FIRST tested position is already outside — the
- * flight tests after each substep and a substep is a pig's radius long, so
- * anything shorter than that risks the first test landing back in the wall.
+ * `[exe]` `objects/barrels.md`, the six twelve-byte rows at **0x4C2D60**,
+ * indexed by model index − 12 (0x43E571). World units in the carrier's own
+ * frame, its centre the origin: `forward` along the model's +x, `up` along the
+ * world's vertical; the sideways term is zero on all six and is left out. The
+ * tip is `tip` units down the barrel's own +x (0x43ECB9, 0x43ED2C).
  */
-export const BARREL_CLEAR = 64
+export interface BarrelRow {
+  /** The barrel's model, in every shipped map archive (`objects/barrels.py`). */
+  model: string
+  forward: number
+  up: number
+  tip: number
+}
 
 /**
- * Where the slit is, as a fraction of the box's height DOWN from its roof.
- *
- * A pillbox fires from high on the wall rather than from the middle of it, and
- * putting the muzzle at the box's centre would send half the shots into the
- * ground the building stands on.
+ * Who gets which — the constructor's four callers (0x43F574, 0x43F49F,
+ * 0x499BED, 0x499B6E). BUNKGUN and B_GUN are built by nobody and are left out;
+ * every other building and vehicle has no barrel at all (0x43F4AB, 0x499A5A).
  */
-export const BARREL_DROP = 0.25
+const BUILDING_BARRELS: ReadonlyMap<number, BarrelRow> = new Map([
+  [1, { model: 'BIGBAR', forward: -256, up: -96, tip: 819 }], // BIG_GUN, row 0
+  [4, { model: 'PILLBAR', forward: 320, up: 96, tip: 150 }] // PILLBOX, row 2
+])
+const VEHICLE_BARRELS: ReadonlyMap<number, BarrelRow> = new Map([
+  [1, { model: 'AMPHGUN', forward: 96, up: 128, tip: 122 }], // AM_TANK, row 3
+  [3, { model: 'TANBAR', forward: 216, up: 128, tip: 67 }] // TANK, row 5
+])
+
+/** This mount's barrel, or null where it has none. */
+export const barrelOf = (mount: MountClass, kind: number): BarrelRow | null =>
+  (mount === 'vehicle' ? VEHICLE_BARRELS : BUILDING_BARRELS).get(kind) ?? null
 
 /**
- * The point an emplaced gun's round leaves from: out through the box's wall
- * along the way the pig is facing, at the slit's height.
- *
- * The box may be turned, so the wall it exits through is found in the box's
- * OWN frame — the ray from the centre leaves an axis-aligned box at
- * `min(halfX / |dx|, halfZ / |dz|)`, and that distance carries back out
- * unchanged because the turn is a rotation.
+ * The barrel a map record carries, by the record's model name — what the
+ * loader asks so the barrel's art is read beside its carrier's, and what the
+ * scene hangs on the carrier's mesh. A building first, then a vehicle: the
+ * exe's own loader order (lib/game/indoors.ts).
  */
-export function barrelMuzzle(box: Obstacle, heading: number): Point {
-  // Forward is (sin h, cos h), the same as every step a pig takes
-  // (lib/game/movement.ts).
-  const dx = Math.sin(heading)
-  const dz = Math.cos(heading)
-  // Into the box's own frame: its +x runs along (cos turn, −sin turn) and its
-  // +z along (sin turn, cos turn) (lib/game/obstacles.ts, `boxOf`).
-  const cos = Math.cos(box.turn)
-  const sin = Math.sin(box.turn)
-  const localX = dx * cos - dz * sin
-  const localZ = dx * sin + dz * cos
-  // A face is only reached by a direction that has some of that axis in it.
-  const reachX = Math.abs(localX) > 1e-6 ? box.halfX / Math.abs(localX) : Infinity
-  const reachZ = Math.abs(localZ) > 1e-6 ? box.halfZ / Math.abs(localZ) : Infinity
-  // Both infinite means a zero direction, which no heading produces; the box's
-  // own half-width is the honest answer if one ever does.
-  const wall = Math.min(reachX, reachZ)
-  const out = (Number.isFinite(wall) ? wall : Math.max(box.halfX, box.halfZ)) + BARREL_CLEAR
+export function barrelOfRecord(name: string): BarrelRow | null {
+  const built = buildingKind(name)
+  if (built !== null) return barrelOf('building', built)
+  const driven = vehicleKind(name)
+  return driven === null ? null : barrelOf('vehicle', driven)
+}
+
+/** Every barrel model a set of records needs read out of its archive. */
+export const barrelModels = (names: Iterable<string>): string[] => {
+  const models = new Set<string>()
+  for (const name of names) {
+    const row = barrelOfRecord(name)
+    if (row) models.add(row.model)
+  }
+  return [...models]
+}
+
+/**
+ * **Where the barrel's tip is**, in game space: the carrier's centre plus its
+ * own matrix times the hinge and the tilted tip.
+ *
+ * `[exe]` `objects/barrels.md`: attach 0x43E7B0 puts the barrel at the
+ * carrier's position plus the carrier's 3×3 times the row's vector, and turns
+ * it by the tilt `[+0x8C]` about the carrier's sideways axis
+ * (0x43EA16..0x43EAF6), a positive angle lifting it; the tip is the barrel's
+ * position plus its own matrix times `(tip, 0, 0)` (0x43EC90). The carrier's
+ * +x is the model's, which runs along `(cos turn, −sin turn)` in game (x, z)
+ * (lib/game/obstacles.ts), and its centre is the box's middle — the record's
+ * stored centre (`boxOf`).
+ *
+ * `tilt` in the 4096-unit circle, positive up.
+ */
+export function barrelTip(box: Obstacle, row: BarrelRow, tilt: number): Point {
+  const angle = aimRadians(tilt)
+  const along = row.forward + row.tip * Math.cos(angle)
+  const rise = row.up + row.tip * Math.sin(angle)
   return {
-    x: box.x + dx * out,
-    z: box.z + dz * out,
-    // Y counts DOWN, so the roof is the smaller number and the slit is BELOW
-    // it — a positive step from `top` towards `bottom`.
-    y: box.top + (box.bottom - box.top) * BARREL_DROP
+    x: box.x + Math.cos(box.turn) * along,
+    // Y counts DOWN, so a rise is a smaller number.
+    y: (box.top + box.bottom) / 2 - rise,
+    z: box.z - Math.sin(box.turn) * along
   }
 }
+
+/**
+ * **A tip under the ground is put this far over it.** `[exe]`
+ * `objects/barrels.md`: the fire head's two uses of the tip, 0x47A198 and
+ * 0x47A20F.
+ */
+export const TIP_LIFT = 0x40
+
+/**
+ * **How long a fired round passes through its own carrier**, in frames.
+ *
+ * `[exe]` `objects/barrels.md` § What moves the angle: the emplaced fire arms
+ * take the carrier's body out of the physics (`[body+0x44]` bit 0) for the ten
+ * frames of `[pig+0x1A2]`, put back when that timer ends (0x476D0F, 0x46D19A).
+ * The note calls the reason a guess; what it does is plain — a tank's tip is
+ * inside its own hull (67 down a barrel hung 216 forward, in a box 320 long),
+ * and a pillbox tilted up puts its tip inside its own walls, so without this
+ * every such round would stop where it was born.
+ */
+export const CARRIER_CLEAR_FRAMES = 10
+
+/**
+ * Whether a round this many frames old passes through the box it is in: its
+ * own carrier's, inside `CARRIER_CLEAR_FRAMES`. Frames of the clock a round's
+ * own `age` runs on (lib/game/projectile.ts, `advanceShot`).
+ */
+export const clearsCarrier = (
+  carrier: Obstacle['id'] | undefined,
+  box: Obstacle['id'],
+  frames: number
+): boolean => carrier === box && frames < CARRIER_CLEAR_FRAMES
+
+/** What a mounted gun hands the flight: where the round is born, and the box
+ * of the carrier it passes through on its way out (`CARRIER_CLEAR_FRAMES`). */
+export interface Mounted {
+  from: Point
+  carrier: Obstacle['id']
+}
+
+/**
+ * The barrel's tilt, from what the pig inside holds and where it aims.
+ *
+ * `[exe]` `objects/barrels.md` § What moves the angle and
+ * `weapons/emplaced.md` 0x4401D0: the tilt follows the aim of a skill whose
+ * record +0x15 byte is 1 — the five emplaced ones — and anything else levels
+ * it (0x440200), as putting the weapon away does (0x4692AE). Taking one up is
+ * a JUMP, with no tween anywhere: the aim's own ready angle, which is level
+ * for 45 and 46 and 45° up for the tank's three (0x46927C, 0x46922E;
+ * lib/game/aim.ts `readyAim`).
+ */
+export const barrelTilt = (holding: number | null, aim: number): number =>
+  isEmplaced(holding) ? aim : 0

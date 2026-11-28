@@ -45,7 +45,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [b22-what-is-left-to-read.md](todo/b22-what-is-left-to-read.md) — the fire table's build list: 30, 15, 16, 34, 50, and small threads
 - [b23-hero-kit.md](todo/b23-hero-kit.md) — 53 MEDIC, 56 SHOCKWAVE, 57 the airlift, 58/59 the air strikes
 - [b24-blast-throw.md](todo/b24-blast-throw.md) — the blast's throw takes the exe's doubled vertical
-- [b27-pillbox.md](todo/b27-pillbox.md) — the emplaced guns' art and camera, and the BIG_GUN's six shells
+- [b27-pillbox.md](todo/b27-pillbox.md) — the emplaced guns' camera, and the BIG_GUN's six shells
 - [b28-vehicles.md](todo/b28-vehicles.md) — EJECT, the hull's collision, falling, tilt, breaking, amphibious
 - [barrel-sounds-and-grenade-model.md](todo/barrel-sounds-and-grenade-model.md) — whether a thrown grenade makes a report
 - [bigger-things.md](todo/bigger-things.md) — the rest of the battle screen, two menu screens, gun damage rows
@@ -54,7 +54,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) — VOLUME CONTROL, CONTROLLER SETUP, CREDITS, the quit confirms
 - [frontend-particles.md](todo/frontend-particles.md) — steam, sparks and sparkles on the menus
 - [gas-family.md](todo/gas-family.md) — the afflicted stance, the green face, 23/24/25, the swamp, the gas shell, the AI and plumes
-- [getting-inside.md](todo/getting-inside.md) — barrel art, the barrel camera, pigs that start inside, enemy-held buildings
+- [getting-inside.md](todo/getting-inside.md) — the barrel camera, pigs that start inside, enemy-held buildings
 - [objectives-machine.md](todo/objectives-machine.md) — object actions, record links, medals, the four spawned models
 - [sergeant-medals.md](todo/sergeant-medals.md) — the medal economy and the sergeant's lines that hang off it
 - [sound-bank-unwired.md](todo/sound-bank-unwired.md) — the airships, the weapon reports, the night ambience

@@ -10,6 +10,7 @@ import type { SceneSound } from '../../contracts/sound'
 import type { BattleAssets } from '../battle'
 import type { Chase } from '../chase'
 import type { DecoyArt } from '../decoyArt'
+import type { MountArt } from '../mountArt'
 import type { DropInArt } from '../dropIn'
 import type { EffectArt } from '../effects'
 import type { GrenadeArt } from '../grenades'
@@ -68,6 +69,7 @@ export interface SceneCore {
   mineGround: MineGround
   remainsArt: RemainsArt
   decoyArt: DecoyArt
+  mountArt: MountArt
   tween: Tween
   state: SceneState
 }

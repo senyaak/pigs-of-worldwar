@@ -39,6 +39,9 @@ import type { Mines } from './mines'
 import type { BlastWorld } from './blast'
 import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
+import { clearsCarrier } from './barrel'
+import type { Mounted } from './barrel'
+import { FRAME_SECONDS } from './ballistics'
 import type { Random } from './random'
 import type { Pig } from './game'
 import type { Target } from './targets'
@@ -89,7 +92,7 @@ export interface LobWorld extends BlastWorld {
 export interface Lobs {
   /** Throw one from this pig at `aim`, with the gauge's `charge` behind it.
    * False if what it holds is not lobbed, or there is no hand to throw from. */
-  throwOne(pig: Pig, aim: number, charge: number, from?: Point): boolean
+  throwOne(pig: Pig, aim: number, charge: number, mounted?: Mounted): boolean
   /**
    * PUT one down instead: at the pig's own feet, on the ground, not moving.
    *
@@ -320,7 +323,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // normal, so a grenade that goes into one is put back where it came from
     // and bounced off the vertical. Crude, and the same crudeness a bullet's
     // `solid` test has.
-    if (world.obstacles.solid(shot.x, shot.y, shot.z)) {
+    // …except the mount a tank's round was fired from, on its way out of it
+    // (lib/game/barrel.ts, `clearsCarrier`).
+    const stopper = world.obstacles.stopper(shot.x, shot.y, shot.z)
+    if (stopper !== null && !clearsCarrier(shot.carrier, stopper, shot.age / FRAME_SECONDS)) {
       if (row.contact) {
         shot.y = wasY
         return 'burst'
@@ -338,12 +344,13 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // A TANK's three come out of the turret, not the trotters — and they have
       // to, because the pig is sitting in the middle of a solid box
       // (lib/game/barrel.ts).
-      const from = mounted ?? world.pose.boneToWorld(pig, HAND_BONE, THROW_FROM)
+      const from = mounted ? mounted.from : world.pose.boneToWorld(pig, HAND_BONE, THROW_FROM)
       if (!from) return false
       const shot = lob(skill, from, pig.heading, aim, charge, world.random)
       if (!shot) return false
       shot.id = named++
       shot.owner = pig.id
+      if (mounted) shot.carrier = mounted.carrier
       flying.push(shot)
       tracked = shot
       // …and the barrel is heard. Every weapon's fire arm plays a sound of its

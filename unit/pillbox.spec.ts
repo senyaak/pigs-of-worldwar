@@ -13,28 +13,13 @@
 import { test, expect } from '@playwright/test'
 
 import { barrelRange, buildingArmed, buildingSkills } from '../src/lib/game/buildings'
-import { BARREL_CLEAR, barrelMuzzle, isEmplaced } from '../src/lib/game/barrel'
+import { isEmplaced } from '../src/lib/game/barrel'
 import { AIM_LIMIT, clampAim, readyAim } from '../src/lib/game/aim'
 import { DAMAGE_UNIT, damageOf, isGun, projectileOf } from '../src/lib/game/projectile'
 import { weaponLayer } from '../src/lib/game/controls'
 import { skillFromCrate } from '../src/lib/game/skills'
 import { endsTurn } from '../src/lib/game/spend'
 import { press } from './weapons/kit'
-import type { Obstacle } from '../src/lib/game/obstacles'
-
-/** A square pillbox at the origin, 200 a side and 300 tall, unturned. */
-const box = (turn = 0): Obstacle => ({
-  id: 1,
-  x: 0,
-  z: 0,
-  top: -300,
-  bottom: 0,
-  halfX: 100,
-  halfZ: 100,
-  turn,
-  sloped: false,
-  surface: null
-})
 
 test.describe('what the building offers', () => {
   test('the PILLBOX is the only kind with a weapon, and it has two', { tag: '@nodata' }, () => {
@@ -93,47 +78,6 @@ test.describe('the barrel, which belongs to the building and not to the pig', ()
     expect(readyAim(45)).toBe(0)
     expect(readyAim(46)).toBe(0)
     expect(readyAim(19)).toBeGreaterThan(0)
-  })
-})
-
-test.describe('where the round is born', () => {
-  test('OUTSIDE the box, along the way the pig is facing', { tag: '@nodata' }, () => {
-    // Heading 0 is +z (forward is `(sin h, cos h)`, lib/game/movement.ts).
-    const north = barrelMuzzle(box(), 0)
-    expect(north.x).toBeCloseTo(0)
-    expect(north.z).toBeCloseTo(100 + BARREL_CLEAR)
-    // …and a quarter turn puts it out of the other wall.
-    const east = barrelMuzzle(box(), Math.PI / 2)
-    expect(east.x).toBeCloseTo(100 + BARREL_CLEAR)
-    expect(east.z).toBeCloseTo(0)
-  })
-
-  test('…and it clears the wall on the DIAGONAL too', { tag: '@nodata' }, () => {
-    // The corner is the case a plain "half-width forward" gets wrong the other
-    // way: the ray leaves through a FACE, so the distance out is longer than
-    // the half-width, not shorter.
-    const corner = barrelMuzzle(box(), Math.PI / 4)
-    const out = Math.hypot(corner.x, corner.z)
-    expect(out).toBeGreaterThan(100 + BARREL_CLEAR)
-    // Never so far that the gun fires from the next field: a square box's
-    // longest exit is its own diagonal half.
-    expect(out).toBeLessThan(Math.hypot(100, 100) + BARREL_CLEAR + 1)
-  })
-
-  test('a TURNED box is left through its own wall, not the world axes', { tag: '@nodata' }, () => {
-    // Turn the box 45° and fire along +z: that is now the box's own diagonal,
-    // so the round has further to travel than it did through the flat face.
-    const turned = barrelMuzzle(box(Math.PI / 4), 0)
-    const flat = barrelMuzzle(box(), 0)
-    expect(turned.z).toBeGreaterThan(flat.z)
-  })
-
-  test('the muzzle is high on the wall, not in the middle of it', { tag: '@nodata' }, () => {
-    // Y counts DOWN, so the roof is the smaller number: a slit a quarter of the
-    // way down sits above the box's own centre.
-    const at = barrelMuzzle(box(), 0)
-    expect(at.y).toBeGreaterThan(-300)
-    expect(at.y).toBeLessThan(-150)
   })
 })
 

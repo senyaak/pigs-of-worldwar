@@ -29,6 +29,7 @@ import { endingBeat } from './battle/ending'
 import { tireEveryone } from './battle/exertion'
 import { fireButton } from './battle/firing'
 import { fling } from './battle/flight'
+import { tiltBarrel } from './battle/gun'
 import { focus, handOver, openingDrop } from './battle/handover'
 import { advanceHands } from './battle/hands'
 import { listen } from './battle/listeners'
@@ -440,6 +441,7 @@ export function createBattle(parts: BattleParts): Battle {
     const { turning, barrel } = drivePig(core, acting, delta)
     // Then what its hands do, which comes off the HAND bone.
     const weapon = advanceHands(core, acting, delta, turning, barrel)
+    tiltBarrel(core, acting)
     dressActing(core, acting, weapon)
     countStill(core, delta)
   }

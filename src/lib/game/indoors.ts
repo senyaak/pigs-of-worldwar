@@ -52,6 +52,16 @@ export interface Building {
   kind: number
   /** Its footprint, the same box the collision world uses. */
   box: Obstacle
+  /**
+   * Its barrel's tilt, in the 4096-unit circle, positive up — zero for a mount
+   * that has none (lib/game/barrel.ts).
+   *
+   * **The mount's, not the pig's**: `[exe]` the building keeps it at `[+0xE2]`
+   * and the vehicle at `[+0x124]`, and it stays where the last occupant left it
+   * (`objects/barrels.md` § What moves the angle). Written by the battle once a
+   * frame for the mount the acting pig is in (lib/game/battle/gun.ts).
+   */
+  tilt: number
 }
 
 /**
@@ -102,8 +112,9 @@ export interface Indoors {
    */
   board(pig: Pig, building: Building, footing: LocomotionState): boolean
   /**
-   * **Move a mount.** Only a VEHICLE ever does (lib/game/drive.ts), and only
-   * its own footprint copy is moved here — the COLLISION world keeps its own
+   * **Move a mount.** A VEHICLE drives (lib/game/drive.ts) and a BIG_GUN or a
+   * PILLBOX turns where it stands (lib/game/battle/gun.ts), and only its own
+   * footprint copy is moved here — the COLLISION world keeps its own
    * and the caller moves that too (`ObstacleField.moveTo`), because a box that
    * drove without re-bucketing would block the tile it was parked in and pass
    * through everything else.
@@ -150,7 +161,10 @@ export function createIndoors(objects: readonly MapObject[], emit: Emit): Indoor
       id: object.id,
       mount: built === null ? 'vehicle' : 'building',
       kind: built ?? driven!,
-      box: boxOf(object)
+      box: boxOf(object),
+      // The constructor copies the carrier's own angle, which starts at
+      // nothing (`objects/barrels.md`, 0x43E6BB).
+      tilt: 0
     })
   }
   const byId = new Map(buildings.map((one) => [one.id, one]))

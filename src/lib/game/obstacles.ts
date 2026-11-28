@@ -184,9 +184,10 @@ export interface Obstacle {
   /** The POG record's own id, so one can be taken out of the world again —
    * a crate that has been collected. */
   id: number
-  /** Mutable, and only for the one kind of box that moves: a VEHICLE being
-   * driven, through `ObstacleField.moveTo` (lib/game/drive.ts). Everything
-   * else is placed once at load and never touched. */
+  /** Mutable, and only for the boxes that move: a VEHICLE being driven and a
+   * BIG_GUN or PILLBOX being turned, through `ObstacleField.moveTo`
+   * (lib/game/drive.ts, lib/game/gunTurn.ts). Everything else is placed once
+   * at load and never touched. */
   x: number
   z: number
   /** The box's upper face: SMALLER than `bottom`, because Y counts down. */
@@ -478,8 +479,8 @@ export class ObstacleField implements Obstruction {
    * refinement — one tile of driving and a field that only re-pointed the
    * obstacle would be wrong in both directions at once.
    *
-   * Cheap enough at the rate it is called: one vehicle, on the frames a player
-   * is actually driving it. It leaves the box's own dimensions alone and
+   * Cheap enough at the rate it is called: one mount, on the frames a player
+   * is actually driving or turning it. It leaves the box's own dimensions alone and
    * re-files it under the cells its new footprint can reach.
    */
   moveTo(id: number, x: number, z: number, turn: number): void {
