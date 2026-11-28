@@ -83,7 +83,7 @@ wrong. So the same load in a campaign's battle is a failure.
   loaders on 2026-11-05: 128 bank sounds, 30 music clips, 28 speech clips, 1620 pig
   voice lines (nine voices, six languages, every line a rotation reaches), every
   hat, skin and weapon in the hand, and the ground, objects, sky and weather of all
-  61 shipped maps. The exception is the marked one, `three/lobArt.ts`: `WE_BAZZ`,
+  61 shipped maps. The exception is the marked one, `three/lobArt.ts`: `WE_BAZZ`, `WE_GRE2`,
   `WE_SU_GR` and `WESUBB` are not in `Chars/WEAPONS.MAD`. `SGEN2208.wav` does not
   ship either, but only `pow.sarge` can ask for it: a battle plays sections 0, 1,
   2, 3 and 8 (`src/lib/game/sergeant.ts`), and it is section 21's eighth line.

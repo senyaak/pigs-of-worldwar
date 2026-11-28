@@ -111,8 +111,6 @@ test('the ROCKET is its own model, and it is not the launcher', () => {
   // …and it lives in the MAP's archive, so the loader has to be told about it —
   // nothing in the .POG names it.
   expect(SPAWNED_MODELS).toContain('WE_BAZZ')
-  // Every other lob still flies as what it was thrown as.
-  expect(projectileModel(GRENADE)).toBeNull()
 })
 
 test('the REPORT is decoded, not picked', () => {

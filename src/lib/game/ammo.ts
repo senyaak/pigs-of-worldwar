@@ -47,12 +47,15 @@ import { BOMBLET, SUB_SHELL } from './grenade'
 // so they take the same door.
 // …and WESUBB, the MORTAR's SUB-SHELL (row 399) — three of them come out of
 // every shell and no record places one either.
+// …and WE_GRE2, the grenade in flight (rows 412, 413, 417, 420) — in all 61
+// map archives and not in `Chars/WEAPONS.MAD` (objects/name-table.md).
 export const SPAWNED_MODELS = [
   'WE_APMIN',
   'WE_BAZZ',
   'BOOTS',
   'CRATE4',
   'WE_BALL',
+  'WE_GRE2',
   'WE_SU_GR',
   'WESUBB'
 ]
@@ -72,9 +75,12 @@ export const REMAINS_MODEL = 'BOOTS'
  * skill 29 is `bazookr`, the LAUNCHER, so without this a fired rocket flew as a
  * second launcher.
  *
- * The grenade family's own is row 412, **`WE_GRE2`**, and it is deliberately NOT
- * here: it would change how every grenade in the game looks, nothing has asked
- * for it, and it is one line the day something does.
+ * The GRENADE's is row **412, `WE_GRE2`** — and the CLUSTER's 413, HIGH
+ * EXPLOSIVE's 417 and the SUPER GRENADE's 420 are the same name
+ * (objects/name-table.md, the skill records' +0x10 at 0x4D7900 on). What is in
+ * the hand for all four is `WE_GREN` (weapons.ts model 12), so without this a
+ * thrown grenade flew as the hand's copy. The roller's 419 (`WE_ROLL`) and the gas grenades' 414..416
+ * (`WE_SMOK2`) are read in the same table and not wired.
  */
 // The MEDICINE BALL's flight is row **425, `WE_BALL`** — what is in the hand
 // for skill 33 is its own held mesh (weapons.ts row +0x0C = 27), so without
@@ -87,6 +93,10 @@ export const REMAINS_MODEL = 'BOOTS'
 // second mortar. Its three children are row **399, `WESUBB`**, a mesh of
 // their own that nothing else in the game uses.
 export const PROJECTILE_MODEL: Record<number, string> = {
+  19: 'WE_GRE2',
+  20: 'WE_GRE2',
+  21: 'WE_GRE2',
+  27: 'WE_GRE2',
   28: 'WE_BAZZ',
   29: 'WE_BAZZ',
   33: 'WE_BALL',
