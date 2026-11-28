@@ -39,6 +39,28 @@
   The gas's and the heal's records keep the width play ruled on ("чуть побольше"):
   their size is carried into the exe's unit, 67.5 for the 18 they had under the
   remake's old sixty-fourth, and matter stays thin (`MATTER_ALPHA`).
+- **A bazooka's blast is row 1: a black cloud and five jets of grey smoke, no
+  red.** `[exe]` Kind 10's destructor arm (0x433220, off the table at 0x435A6C)
+  spawns effect 0x53 where the grenade's spawns 0x54, and 0x53 reads parameter row
+  1 (`effects/rows.md`, § Row 1: the slot byte at 0x489680, the arm 0x488FAA). Row 1
+  is a seventy-sprite near-black (3,2,0) cloud and a ten-particle grey burst on
+  frame 1, then on frame 3 a four-puff burst and a fan of five smoke jets
+  (`effects/smoke-jets.md`, 0x48C410): round one circle, each leaving at 200 a frame
+  out and half to all of 200 up, gravity 20, three particles of (8,8,8) a jet, size
+  3 + rand % 2, an age step of 2, so fifty frames. A jet particle is drawn
+  `size × 125` world units across, 375 or 500 against a pig of 320 (0x489D01, in
+  the size unit above), its channels `c × 16 × (100 − age) / 256`, 50 of 255 at
+  birth and fading to nothing (0x489CD7..0x489D90), and each frame it is nudged
+  anywhere in ±10 on every axis (`effects/system.md`, § The particle, 0x48a6d6).
+  `lib/game/smokeJets.ts` steps the jets, `three/jetSprite.ts` lays one out, and
+  `e2e/002/bazooka-jets.spec.ts` reads the five on the canvas. Two choices are the
+  remake's own: a jet is laid over the map like every particle it draws, so the
+  exe's fade to black goes onto the opacity; and how far a jet has flown rides the
+  model scale (`BLOB_SCALE`), as every effect's offset does. Not built: the
+  particle's retirement under y −5000 (0x48a75a), an absolute exe height, and the
+  child's flag `[+0xD1]`, whose reader is not traced. The shells' and missiles' ids
+  that read row 1 too (0x44, 0x45, 0x4D, 0x4E, 0x50..0x52) reach it with their
+  weapons.
 - **Every stage goes off on the tick the effect's counter reads `when + 1`.**
   `[exe]` All twelve take one off the counter before comparing, and the counter,
   0 at birth, has already ticked by then: a `when` byte of 0 is the effect's first
