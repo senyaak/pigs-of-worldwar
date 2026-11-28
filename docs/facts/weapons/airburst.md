@@ -17,13 +17,14 @@
 - `[gap]` **A second FIRE press does not burst it in the air.** Row 0's +0x1D
   is 1, the hand-detonate flag (`weapons/missiles.md`, 0x435B90), so the exe
   lets a second press set it off where it flies; `lobs.ts`'s `detonateNow`
-  passes over every contact row.
+  passes over every contact row. [#244](https://github.com/senyaak/pigs-of-worldwar/issues/244)
 - `[gap]` **Its bursts are drawn as a grenade's.** The shell's effect 0x5A is
   parameter row 3 and its children's 0x4A is row 6 (`weapons/cluster.md`);
-  `effectField.ts` draws neither row for those ids and falls to row 0.
+  `effectField.ts` draws neither row for those ids and falls to row 0, and so
+  do the mortar's 0x58 (row 3 too) and its sub-shells. [#245](https://github.com/senyaak/pigs-of-worldwar/issues/245)
 - `[gap]` **It flies as the model in the hand**, `airbrst`: id 388 is
   `WE_SUPAB` in the name table (`objects/name-table.md`), and
-  `lib/game/ammo.ts` does not wire it.
+  `lib/game/ammo.ts` does not wire it. [#246](https://github.com/senyaak/pigs-of-worldwar/issues/246)
 - `[gap]` **Its report is not played.** The fire arm plays index 0x29,
   `L_MORT`, at pitch 95 (0x47AF2A, `weapons/cluster.md`); `BARREL_SOUND` has
-  no line for 31.
+  no line for 31. [#247](https://github.com/senyaak/pigs-of-worldwar/issues/247)
