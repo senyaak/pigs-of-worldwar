@@ -149,7 +149,7 @@ test('an eject restarts the count at 1', { tag: '@nodata' }, () => {
     updateLocomotion(state, WALL_WEST, STILL, FRAME_SECONDS)
   }
   expect(state.airborne?.ejected, 'standing in the wall, it was thrown out').toBe(true)
-  // exe: movement/walls.md, 0x46fc92 — `mov [esi+388h],eax` with eax = 1.
+  // exe: movement/walls.md, 0x46fc92 — the count written back to 1.
   expect(state.wedgedSeconds).toBeCloseTo(FRAME_SECONDS, 9)
 })
 
@@ -190,7 +190,7 @@ test('another pig crushed leaves the acting pig its turn', { tag: '@nodata' }, (
   skimFor(flight, WALL_WEST, 251)
   crush(other, flight)
   // exe: movement/walls.md, 0x46d7af..0x46d7b3 — `Game::EndTurn` only when the pig
-  // is the acting one (`cmp [esp+10h],esi ; jne`). Nothing touches the acting pig:
+  // is the acting one. Nothing touches the acting pig:
   // alive, and its own clock not run out, so `clockBeat` has nothing to end.
   expect(isDead(other)).toBe(true)
   expect(isDead(acting)).toBe(false)
