@@ -8,10 +8,20 @@
 // Pure, seconds and game space (Y-down), like the rest of lib/game.
 
 import { fromExeSpeed } from './ballistics'
-import type { Lobbed } from './grenade'
+import type { Lob, Lobbed } from './grenade'
+import type { Projectile, Shot } from './projectile'
+
+/** The row of the projectile table at 0x4c2030 a thing flies on — the same
+ * column whether a gun fires it (`Projectile.kind`) or a pig throws it
+ * (`Lob.kind`); the exe keeps it at `[proj+0x88]`. */
+export type ProjectileKind = Projectile['kind'] | Lob['kind']
+
+/** What the arm reads off the thing itself: its velocity, game space and
+ * units a second, whether it is a round or a lob. */
+export type Moving = Pick<Shot | Lobbed, 'vx' | 'vy' | 'vz'>
 
 /**
- * …and once it is in and slow, it is DOUSED — and does not go off.
+ * Once it is in and slow, it is DOUSED — and does not go off.
  *
  * Play half-remembered this and was right: "я точно не помню, но по-моему даже
  * не взрываться". `0x437bfb` is the arm, gated on `0x4A6FA0(x, z)` — the map's
@@ -48,13 +58,41 @@ import type { Lobbed } from './grenade'
  *
  * A FAST one (150 or more a frame) takes 0x437e5d instead — a different sound
  * and effect, and the quiet flag is never set, so it carries on and still goes
- * off on its fuse.
+ * off on its fuse — unless its kind is one the arm douses whatever the speed
+ * (`dousedWhateverTheSpeed` below).
  */
 export const WATER_DOUSE_SPEED = fromExeSpeed(0x96)
 
 /**
- * Whether it skips: fast enough IN ALL, and coming in flatter than it is coming
- * down.
+ * The rows whose `+0x1C` low byte is 3 or 4 — the only two of all 55, read by
+ * `weapons/fire/a2-rows.py`: row **34** (3, what 16 GUIDED MISSILE fires) and
+ * row **35** (4, what 34 HOMING MISSILE fires). The constructor copies that
+ * byte to `[proj+0xA2]` and nothing else writes it (0x431FEE..0x431FF4).
+ */
+const STEERED_ROWS: readonly ProjectileKind[] = [34, 35]
+
+/**
+ * **The kinds that water puts out however fast and flat they come.** Past the
+ * speed and the class, the arm makes three more tests before the skip
+ * (0x437C9D..0x437CC8, `weapons/fire/water-skip.md` § Which rows skip): a kind
+ * of **0x0C..0x17**, a kind of **0x2C, 0x2D or 0x2E**, or a projectile whose
+ * `[proj+0xA2]` is **3 or 4** all douse.
+ *
+ * In skills: the rounds of the guns 6..14 (kinds 12..23), the pillbox's 45
+ * HEAVY M-GUN and 46 FLAME THROWER (0x2C, 0x2D), the 15 ROCKET (0x2E), and the
+ * two steered missiles, 16 GUIDED and 34 HOMING. The 29 BAZOOKA is kind 10 with
+ * a `+0x1C` of 0, outside all three, so it reaches the skip like a grenade.
+ */
+export const dousedWhateverTheSpeed = (kind: ProjectileKind): boolean =>
+  (kind >= 0x0c && kind <= 0x17) ||
+  kind === 0x2c ||
+  kind === 0x2d ||
+  kind === 0x2e ||
+  STEERED_ROWS.includes(kind)
+
+/**
+ * Whether it skips: fast enough IN ALL, coming in flatter than it is coming
+ * down, and of a kind the arm lets skip at all.
  *
  * Two separate tests, as the exe makes them. The SPEED is the whole velocity's
  * length against `WATER_DOUSE_SPEED` (0x437c74..0x437c90, `[contact+0x14]`
@@ -63,13 +101,14 @@ export const WATER_DOUSE_SPEED = fromExeSpeed(0x96)
  * (0x407772, read at 0x437c92): a contact whose fall is at least its travel is
  * PLUNGING and douses, whatever its speed. Play saw that second rule before it
  * was read — "щас одна граната под навесом отскочила от воды. я думаю если
- * вертикальная скорость выше горизонтальной — прожектайл тонет."
+ * вертикальная скорость выше горизонтальной — прожектайл тонет." Then the
+ * KIND, which the arm asks only once both have let it through.
  */
-export const skipsOnWater = (shot: Lobbed): boolean => {
+export const skipsOnWater = (kind: ProjectileKind, shot: Moving): boolean => {
   const speed = Math.hypot(shot.vx, shot.vy, shot.vz)
   const along = Math.hypot(shot.vx, shot.vz)
-  return speed >= WATER_DOUSE_SPEED && along > Math.abs(shot.vy)
+  return speed >= WATER_DOUSE_SPEED && along > Math.abs(shot.vy) && !dousedWhateverTheSpeed(kind)
 }
 
 /** …and if it does not, water douses it: no blast, no damage. */
-export const dousedByWater = (shot: Lobbed): boolean => !skipsOnWater(shot)
+export const dousedByWater = (kind: ProjectileKind, shot: Moving): boolean => !skipsOnWater(kind, shot)
