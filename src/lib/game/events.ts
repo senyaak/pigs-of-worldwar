@@ -251,6 +251,9 @@ export type BattleEvent =
    * null on an object because only the landscape's contact has one, and at the
    * hardest speeds the ring of dust. */
   | { kind: 'thudded'; at: Point; volume: number; surface: number | null; dust: boolean }
+  /** …and over the fall damage's gate it SLAMMED: the damage arm plays P_LAND1
+   * before it charges the body (lib/game/falling.ts; 0x4aa08f). */
+  | { kind: 'slammed'; pig: PigId; at: Point }
   /** Every canopy still up goes now: the jump key. */
   | { kind: 'canopiesCut' }
 
