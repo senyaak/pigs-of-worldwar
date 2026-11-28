@@ -19,6 +19,9 @@ import { fromExeSpeed } from '../src/lib/game/ballistics'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
+import { SILENT } from '../src/renderer/src/audio/bank'
+import type { Bank } from '../src/renderer/src/audio/bank'
+import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain } from './fixture'
 
 const STEP = 1 / 60
@@ -106,4 +109,64 @@ test('the gate is the exe\'s 200 a frame, and under it nothing is owed', { tag: 
   expect(state.impact).toBeNull()
   // …and the conversion clock is the exe's 25 frames.
   expect(FLY_AFTER_SECONDS).toBeCloseTo(25 / 15, 6)
+})
+
+// ——— what is heard ———
+
+/** One flying contact at `speed` on tile 7, charged, and everything it emits
+ * played through the real battle audio into a bank that records. */
+function slamAt(speed: number, health = 75) {
+  const pig = pigAt(health)
+  const heard: BattleEvent[] = []
+  const state = createLocomotion(terrain(() => 0), 0, 0, 0)
+  state.impact = { speed, flying: true, onObject: false, surface: 7 }
+  chargeLanding(pig, state, false, (event) => void heard.push(event))
+  const played: { name: string; gain: number; rate: number }[] = []
+  const bank: Bank = {
+    ...SILENT,
+    play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
+  }
+  const audio = createBattleAudio(() => bank)
+  for (const event of heard) audio.listen(event)
+  return { pig, heard: heard.map((one) => one.kind), played }
+}
+
+const OVER_THE_GATE = fromExeSpeed(201)
+
+test('a landing that hurts plays P_LAND1 at 90, ahead of the damage and the thud', { tag: '@nodata' }, () => {
+  const { pig, heard, played } = slamAt(OVER_THE_GATE)
+  // exe: movement/falling.md, 0x4aa010 — Sound::Play(0x47, 0x5A, 0x64) at
+  // 0x4aa089..0x4aa08f, before the TakeDamage call at 0x4aa0a4; the call site
+  // runs the impact handler, the thud's, after it (0x477282, then 0x4772bb).
+  expect(heard).toEqual(['slammed', 'damaged', 'thudded'])
+  expect(pig.health).toBeLessThan(75)
+  // exe: anim/audio-events.md, the bank's indices — 71 (0x47) is P_LAND1.
+  expect(played[0]).toEqual({ name: 'P_LAND1', gain: 0.9, rate: 1 })
+  expect(played.filter((one) => one.name === 'P_LAND1')).toHaveLength(1)
+})
+
+test('a soft landing plays what it played before, and no P_LAND1', { tag: '@nodata' }, () => {
+  // exe: movement/falling.md, 0x4aa02c — `jbe` to the ret at 0x4aa0b9 when the
+  // speed is not over the gate: no sound, no damage, the arm does nothing.
+  const soft = slamAt(FALL_GATE)
+  expect(soft.heard).toEqual(['thudded'])
+  expect(soft.played.map((one) => one.name)).not.toContain('P_LAND1')
+  // …and what it does play is the impact handler's alone, the same as the hard
+  // contact's once the arm and the damage are taken out of it
+  // (movement/landing.md, 0x4711aa, 0x4711b8).
+  const hard = slamAt(OVER_THE_GATE)
+  const handler = (played: { name: string }[]): string[] =>
+    played.map((one) => one.name).filter((name) => name.startsWith('I_') || name.startsWith('FT_'))
+  expect(soft.played.map((one) => one.name)).toEqual(handler(soft.played))
+  expect(handler(hard.played)).toEqual(handler(soft.played))
+  expect(soft.played[0].name).toBe('I_PICKUP')
+})
+
+test('a corpse slammed down makes the noise and pays nothing', { tag: '@nodata' }, () => {
+  // exe: movement/falling.md, 0x4aa08f — the sound is played before the arm
+  // looks at the body at all (0x4aa094); what spares a corpse is TakeDamage's.
+  const { pig, heard, played } = slamAt(OVER_THE_GATE, 0)
+  expect(heard).toEqual(['slammed', 'thudded'])
+  expect(pig.health).toBe(0)
+  expect(played[0]).toEqual({ name: 'P_LAND1', gain: 0.9, rate: 1 })
 })
