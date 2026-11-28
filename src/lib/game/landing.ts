@@ -19,6 +19,7 @@
 
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import type { Emit } from './events'
+import { exert } from './exertion'
 import type { Pig } from './game'
 import type { LocomotionState } from './locomotion'
 
@@ -34,10 +35,9 @@ export const WINDED_SPEED = fromExeSpeed(0x46 + 1)
  * the flying conversion count on too (0x46cbd7). */
 export const THUD_QUIET_SECONDS = 3 * FRAME_SECONDS
 
-/** What that costs: 60 on the counter (0x47132b). */
+/** What that costs: 60 on the counter (0x47132b), held in its clamp
+ * (lib/game/exertion.ts). */
 export const LANDING_EXERTION = 0x3c
-/** The counter's own clamp, 0..300 (0x46DCB2, `movement/walk-speed.md`). */
-export const EXERTION_MAX = 300
 
 /** The thud's loudness: a tenth of the arrival, up to 60 (0x471166..0x471181). */
 export const thudVolume = (speed: number): number =>
@@ -61,6 +61,6 @@ export function answerLanding(
     })
   }
   if (landed.speed >= WINDED_SPEED) {
-    pig.exertion = Math.min(EXERTION_MAX, pig.exertion + LANDING_EXERTION)
+    exert(pig, LANDING_EXERTION)
   }
 }

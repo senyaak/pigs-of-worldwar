@@ -26,6 +26,7 @@ import { doorBeat } from './battle/doors'
 import { dressActing, dressBystanders, startingBeat } from './battle/dress'
 import { countStill, drivePig } from './battle/driving'
 import { endingBeat } from './battle/ending'
+import { tireEveryone } from './battle/exertion'
 import { fireButton } from './battle/firing'
 import { fling } from './battle/flight'
 import { focus, handOver, openingDrop } from './battle/handover'
@@ -371,6 +372,9 @@ export function createBattle(parts: BattleParts): Battle {
         state.loco = loco
       }
     })
+    // …and every pig's legs on its exertion counter, the same way
+    // (lib/game/battle/exertion.ts).
+    tireEveryone(core, delta)
 
     // **THE SCRIPT STEP IS OWED BY THE BATTLE, not by the beat that happened to
     // be running.** It used to be paid inside the `aftermath` branch alone, and

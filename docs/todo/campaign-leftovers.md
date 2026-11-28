@@ -14,9 +14,10 @@ Section 0A of the old work list is closed and its record is
   difficulty choice.
 - **A wet death's boots** land where the sunk body ended, below the bed.
   Noted, not ruled.
-- **The wound, read and not built**: the exertion counter (clip 29 doubles as
-  winded at 250 and up), the gas bypass, the distance-driven animation cursor.
-  The flat 25 fps stays `[play]`.
+- **The wound, read and not built**: the exertion counter's blows, melee and
+  clip events (#254) and its panting over 200 (`anim/audio-events.md`, event
+  25), the gas bypass, the distance-driven animation cursor. The flat 25 fps
+  stays `[play]`.
 - **The debrief's token art**: which art the original page shows is unread.
   The spinning PROPOINT is play's word, `[CHECK — remake]`.
 - **Voice rotations are not saved** with the campaign, so every mission opens

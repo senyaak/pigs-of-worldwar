@@ -13,9 +13,25 @@
   its approach class (built at 0x407772, read at 0x437c92), where a fall at
   least as fast as the travel — steeper than 45° — douses whatever the speed.
   So a skim with 140 in the plane and 190 in all skips.
-  `skipsOnWater` in `lib/game/grenade.ts`. `[exe]`
+  `skipsOnWater` in `lib/game/waterContact.ts`. `[exe]`
   weapons/fire/contact-speed-and-class.md, 0x437c74. What is still off about
   the skip is in [../todo/water-skip-disagreements.md](../todo/water-skip-disagreements.md).
+
+- **Some kinds never skip: water puts them out however fast and flat they
+  come.** Past the speed and the class the arm asks the kind: 0x0C..0x17,
+  0x2C, 0x2D and 0x2E, and the rows whose `+0x1C` low byte is 3 or 4 (rows 34
+  and 35) all douse. In skills: the rounds of 6..14, 45 and 46, the 15 ROCKET,
+  and the 16 GUIDED and 34 HOMING MISSILES. The 29 BAZOOKA (kind 10, `+0x1C`
+  of 0) is not among them and skims like a grenade. `dousedWhateverTheSpeed`
+  in `lib/game/waterContact.ts`. `[exe]` weapons/fire/water-skip.md § Which
+  rows skip, 0x437C9D..0x437CC8.
+
+- **A gun's round meets the water too.** The same arm takes every projectile,
+  so a round the water puts out ends at the water line with the douse's
+  FT_WATER and its 0x0E splash, sets nothing off, and is gone. That covers
+  every gun but 17 MEDIC DART and 18 TRANQUILLISER DART fired flat. Those two
+  douse only when they plunge. `lib/game/bullets.ts`. `[exe]`
+  weapons/fire/water-skip.md, 0x437cce..0x437d4b.
 
 - `[gap]` **Open water is punched, where the original blends it.** The library
   punches water texels only out of MIXED art (kind 1); a kind-2 tile keeps its

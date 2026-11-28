@@ -13,6 +13,7 @@
 // Game space (Y-down) throughout.
 
 import { DAMAGE_UNIT, advanceShot, damageOf, fireShot, projectileOf, spentShot } from './projectile'
+import { dousedByWater } from './waterContact'
 import type { Shot } from './projectile'
 import { PIG_RADIUS } from './obstacles'
 import type { Obstruction } from './obstacles'
@@ -29,7 +30,7 @@ import type { Pig } from './game'
 import type { Mines } from './mines'
 import type { Target } from './targets'
 import type { TerrainQuery } from './terrain'
-import type { Emit } from './events'
+import type { Emit, ShotEnd } from './events'
 
 /**
  * Where the muzzle sits, per weapon: the row of 0x4d0ee0 the shot's own byte
@@ -169,10 +170,32 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     Math.abs(shot.y - body.y) < HIT_RISE
 
   /** Resolve one bullet where it now is: WHAT it ended in, or null for
-   * still flying — 'flesh' is a pig, 'hard' everything else that stops a
-   * round, and the difference is a different impact noise
-   * (audio/battleAudio.ts). */
-  const land = (shot: Shot): 'flesh' | 'hard' | null => {
+   * still flying — 'flesh' is a pig, 'water' a round the water put out,
+   * 'hard' everything else that stops a round, and the difference is a
+   * different impact noise (audio/battleAudio.ts). */
+  const land = (shot: Shot): ShotEnd | null => {
+    // **WATER PUTS A ROUND OUT.** The landscape handler's water arm is the
+    // same one a grenade meets (0x437bfb, lib/game/waterContact.ts), and
+    // every gun's round but the two darts' (17, 18) is a kind it douses
+    // however fast and flat (0x437C9D..0x437CC8): the FT_WATER, the
+    // 0x0E splash, and the projectile stops dead and is gone, with nothing
+    // set off (0x437cce..0x437d4b). A round the arm would let SKIM keeps
+    // today's ending below, at the bed — a round has no skim yet
+    // (docs/todo/water-skip-disagreements.md).
+    if (world.query.isWater(shot.x, shot.z)) {
+      const level = world.query.surface(shot.x, shot.z)
+      const row = projectileOf(shot.skill)
+      if (!row) throw new Error(`a round of skill ${shot.skill} is not a gun's`)
+      if (shot.y >= level && dousedByWater(row.kind, shot)) {
+        // The mine arm comes before the water arm in the same handler
+        // (0x437a50, then 0x437bfb), as it does for a grenade.
+        if (world.mines.tread(shot.x, shot.z)) {
+          emit({ kind: 'mineTripped', at: { x: shot.x, y: level, z: shot.z } })
+        }
+        emit({ kind: 'doused', at: { x: shot.x, y: level, z: shot.z } })
+        return 'water'
+      }
+    }
     // The WORLD first. The exe's projectile update reads the terrain table
     // itself — four sites inside 0x436xxx, the same `[tile] & 0x1F` lookup
     // the walk uses — so a shot is stopped by the ground, and the map's own
@@ -363,7 +386,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         // a rifle covers 4500 units a second and a pig is 320 across.
         const speed = Math.hypot(shot.vx, shot.vy, shot.vz)
         const steps = Math.max(1, Math.ceil((speed * delta) / HIT_RADIUS))
-        let done: 'flesh' | 'hard' | 'air' | null = null
+        let done: ShotEnd | 'air' | null = null
         for (let step = 0; step < steps && !done; step++) {
           advanceShot(shot, delta / steps)
           done = land(shot) ?? (spentShot(shot) ? 'air' : null)
