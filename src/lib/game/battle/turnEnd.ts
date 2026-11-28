@@ -4,9 +4,10 @@
 // lib/game/battle/firing.ts) SKIP TURN.
 
 import { beginAftermath } from '../aftermath'
+import { standsWounded } from '../exertion'
 import type { Pig } from '../game'
 import { isPlanted } from '../grenade'
-import { isDead, woundBand } from '../health'
+import { isDead } from '../health'
 import { ANIM, inWater } from '../locomotion'
 import { CLOCK_WARNING } from '../turns'
 import { beginWalkAway } from '../walkAway'
@@ -73,8 +74,9 @@ export const endTurnBeat = (core: BattleCore): void => {
     // the beat waits for it (`settling`).
     if (isDead(pig) || tumbles.has(pig) || walkHome.walking(pig)) continue
     if (pig === game.currentPig && state.loco.airborne !== null) continue
-    // The wounded stand for the crippled here too — the hand was emptied
-    // at the top of this beat, so the armed exemption cannot apply.
+    // The wounded stand for the crippled and the winded here too — the hand
+    // was emptied at the top of this beat, so the armed exemption cannot
+    // apply.
     // …and a body IN THE WATER wears the swim, never a stand: a blast put
     // it there mid-turn and nothing dresses it again until the shore beat
     // (play: "позу сразу в плаванье надо").
@@ -82,7 +84,7 @@ export const endTurnBeat = (core: BattleCore): void => {
       pig,
       inWater(query, pig.position.x, pig.position.z, pig.position.y)
         ? ANIM.SWIM
-        : woundBand(pig.health) === 2
+        : standsWounded(pig)
           ? ANIM.WOUNDED
           : ANIM.IDLE
     )

@@ -37,6 +37,7 @@ import { FALL_SPEED_FACTOR, STEP_DOWN, WALK_BACK_SPEED, WALK_REQUEST, WALK_SPEED
 import { MODEL_SCALE } from './scale'
 import { WORLD_LIMIT, clampToWorld, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
+import { Effort } from './exertion'
 import { NO_OBSTACLES, STANDING_ON } from './obstacles'
 import type { Obstruction } from './obstacles'
 
@@ -442,6 +443,21 @@ export interface LocomotionState {
    */
   armed: boolean
   /**
+   * Whether the pig is WINDED, 250 and up on its exertion counter — the idle
+   * picker's test 9, which stands it in clip 29 like test 8 (0x472210,
+   * `anim/idle.md`). Test 3 precedes both, so `armed` still wins. Written by
+   * the driver beside `wounded` (lib/game/exertion.ts, `winded`).
+   */
+  winded: boolean
+  /**
+   * The step this state's legs took, as the bit `Pig::Walk` raises in the
+   * movement byte (0x46adfe..0x46af18): the water or the wall slot, forward,
+   * back, or none. Written by every grounded walk; whoever owns the PIG spends it
+   * on the exertion counter and lowers it again, as the pig update spends the
+   * byte (lib/game/exertion.ts) — this state knows no pig.
+   */
+  effort: Effort
+  /**
    * The GROUND CONTACT this frame made, or null — the full arrival speed
    * (the exe's `[hit+0x14]`, the length of the relative velocity), whether
    * the body was FLYING when it hit, whether what it hit was an OBJECT's top
@@ -578,6 +594,8 @@ export function createLocomotion(
     swimming: inWater(query, x, z, y),
     wounded: 0,
     armed: false,
+    winded: false,
+    effort: Effort.Still,
     impact: null,
     heldAtLimit: true,
     goingHome: false
@@ -1030,6 +1048,9 @@ function ground(
   if (intent.walk !== 0) {
     // `Pig::Walk` decides before the step is taken, from where the pig is now.
     const wallSlot = !swimming && inWallSlot(state, query, obstruction, onWalkway, intent.walk)
+    // …and raises one bit for it: the water, then the wall slot, then the
+    // direction (0x46adfe, 0x46ae2c, 0x46ae44, 0x46af18).
+    state.effort = swimming || wallSlot ? Effort.Hard : intent.walk > 0 ? Effort.Forward : Effort.Back
     // Straight ahead, as the original walks. Only the world edge and the
     // step-up envelope refuse; a big enough drop turns the step into a
     // fall; a wall is entered as far as the envelope reaches and scraped
@@ -1093,13 +1114,17 @@ function ground(
       // The wall bit wins over the run cycle (0x46c49a jumps past the health
       // bands, and 0x46c507 turns the bit into clip 11).
       if (wallSlot || pressing) state.clip = ANIM.SCRAMBLE
+      // The pig pressing up the face is the one in the wall slot, so it pays
+      // the slot's two as well.
+      if (pressing) state.effort = Effort.Hard
     }
   } else {
     // A CRIPPLED pig stands in the wounded stance — the idle picker's test 8
-    // (0x472040, health at or under ten points) — unless a weapon is drawn:
-    // test 3 precedes it, so an armed pig stands its ordinary stand at any
-    // health.
-    const stand = state.wounded === 2 && !state.armed ? ANIM.WOUNDED : ANIM.IDLE
+    // (0x472040, health at or under ten points) — and so does a WINDED one,
+    // test 9 (exertion 250 and up), unless a weapon is drawn: test 3 precedes
+    // both, so an armed pig stands its ordinary stand at any health and any
+    // exertion.
+    const stand = (state.wounded === 2 || state.winded) && !state.armed ? ANIM.WOUNDED : ANIM.IDLE
     state.clip = swimming ? ANIM.SWIM : intent.turn !== 0 ? ANIM.TURN : stand
   }
   // The ground, or an object's top where one is close enough under the pig

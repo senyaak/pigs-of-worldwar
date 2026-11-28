@@ -5,6 +5,7 @@ import { aimRadians } from '../aim'
 import { weaponLayer } from '../controls'
 import { advanceCarry } from '../doorway'
 import type { Pig } from '../game'
+import { winded } from '../exertion'
 import { isDead, woundBand } from '../health'
 import { updateLocomotion } from '../locomotion'
 import { mountArmed, mountBarrel } from '../mounts'
@@ -98,6 +99,9 @@ export const drivePig = (
   // every frame because a mine can move the band mid-walk.
   state.loco.wounded = woundBand(acting.health)
   state.loco.armed = state.holding !== null
+  // …and so does the WIND: 250 on the counter stands it in the same clip
+  // (lib/game/exertion.ts).
+  state.loco.winded = winded(acting)
   updateLocomotion(
     state.loco,
     query,

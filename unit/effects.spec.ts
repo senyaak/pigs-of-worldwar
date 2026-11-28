@@ -9,6 +9,7 @@ import { test, expect } from '@playwright/test'
 import { EXE_FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { CLOUD_DEAD, CLOUD_STEP, cloudChannel, cloudSize } from '../src/lib/game/cloud'
 import {
+  BAZOOKA_EFFECT,
   BLAST_EFFECT,
   BOMBLET_EFFECT,
   BREAK_EFFECT,
@@ -62,7 +63,7 @@ interface RowWhens {
 }
 
 /**
- * Out of the table at 0x4D61E8, not out of the remake. Rows 0, 2, 6 and 14 are
+ * Out of the table at 0x4D61E8, not out of the remake. Rows 0, 1, 2, 6 and 14 are
  * `effects/rows.md`, and rows 9 to 12 are `effects/melee-and-breaking.md`;
  * `python effects/row4.py <rows>` prints the bytes of any of them. Row 9's own
  * stage K is left out because the prod's burst is not built here: #179 owns it.
@@ -77,6 +78,16 @@ const ROW_WHENS: RowWhens[] = [
       { when: 1, count: 4 }, // I
       { when: 2, count: 4 }, // J
       { when: 2, count: 6 } // K
+    ]
+  },
+  {
+    name: 'row 1, the bazooka',
+    effect: BAZOOKA_EFFECT,
+    rings: [],
+    clouds: [0], // A
+    bursts: [
+      { when: 2, count: 4 }, // I
+      { when: 0, count: 10 } // K
     ]
   },
   {

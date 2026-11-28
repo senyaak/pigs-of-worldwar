@@ -1,5 +1,5 @@
 // The effects on the map, DRAWN: bands of light thrown off a blow, the smoke
-// after it and the fireball inside it.
+// after it, the fireball inside it and the jets of smoke a fan throws out.
 //
 // The rules are pure and next door (`lib/game/effects.ts`), and so is the LIST
 // of what is running (`lib/game/effectField.ts`) — this file adds the geometry
@@ -24,6 +24,8 @@ import type { Cloud } from '../../../lib/game/cloud'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import { BLOB_SCALE, cloudSprite } from './cloudSprite'
 import type { CloudSprite } from './cloudSprite'
+import { jetSprite } from './jetSprite'
+import type { JetSprite } from './jetSprite'
 
 /**
  * A ring's sizes ride the model scale, and that halving is the remake's own.
@@ -66,6 +68,14 @@ export interface DrawnBlob {
   age: Cloud['age']
 }
 
+/** One of a smoke jet's particles as the last draw left it: where its node
+ * stands, game space under the battle's root, and its authored colour and age. */
+export interface DrawnJet {
+  at: Spot
+  colour: [number, number, number]
+  age: number
+}
+
 export interface EffectArt {
   /** Shape exactly what the engine says is running, and hide the rest. Once a
    * frame (lib/game/effectField.ts). */
@@ -73,6 +83,8 @@ export interface EffectArt {
   /** Every fireball sprite the last draw put up: what a paint check needs to
    * know where to look (e2e/002/black-smoke.spec.ts). */
   fireball(): readonly DrawnBlob[]
+  /** …and every smoke-jet particle it put up (e2e/002/bazooka-jets.spec.ts). */
+  jets(): readonly DrawnJet[]
   dispose(): void
 }
 
@@ -170,6 +182,9 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
   const blobs: THREE.Sprite[] = []
   /** …and what the last draw put on them. */
   let drawn: DrawnBlob[] = []
+  /** …and one per particle of a smoke jet: fifteen a fan, for fifty frames. */
+  const jetPuffs: THREE.Sprite[] = []
+  let drawnJets: DrawnJet[] = []
   const puffTexture = buildPuffTexture()
 
   const bandAt = (i: number): Band => {
@@ -197,6 +212,13 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
   const puffAt = (i: number): THREE.Sprite => {
     while (puffs.length <= i) puffs.push(newSprite(THREE.NormalBlending))
     return puffs[i]
+  }
+
+  /** A jet's particle is smoke laid over the map, as a puff is
+   * (`three/jetSprite.ts`). */
+  const jetAt = (i: number): THREE.Sprite => {
+    while (jetPuffs.length <= i) jetPuffs.push(newSprite(THREE.NormalBlending))
+    return jetPuffs[i]
   }
 
   /** One of a fireball's sprites, blending the way its cloud asks
@@ -248,11 +270,21 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
     sprite.material.opacity = shown.opacity
   }
 
+  /** Lay one jet particle out, as `jetSprite` has it. */
+  const plume = (sprite: THREE.Sprite, shown: JetSprite): void => {
+    sprite.position.set(shown.x, shown.y, shown.z)
+    sprite.scale.set(shown.width, shown.width, shown.width)
+    sprite.material.color.setRGB(...shown.colour)
+    sprite.material.opacity = shown.opacity
+  }
+
   const redraw = (live: readonly Effect[]): void => {
     let i = 0
     let p = 0
     let b = 0
+    let j = 0
     drawn = []
+    drawnJets = []
     for (const effect of live) {
       for (const one of effect.rings) {
         const band = bandAt(i++)
@@ -274,22 +306,31 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
           drawn.push({ at: { x, y, z }, colour: cloud.colour, age: cloud.age })
         }
       }
+      for (const one of effect.jets) {
+        const sprite = jetAt(j++)
+        sprite.visible = true
+        plume(sprite, jetSprite(one, effect.at))
+        const { x, y, z } = sprite.position
+        drawnJets.push({ at: { x, y, z }, colour: one.colour, age: one.age })
+      }
     }
     for (let rest = i; rest < bands.length; rest++) bands[rest].mesh.visible = false
     for (let rest = p; rest < puffs.length; rest++) puffs[rest].visible = false
     for (let rest = b; rest < blobs.length; rest++) blobs[rest].visible = false
+    for (let rest = j; rest < jetPuffs.length; rest++) jetPuffs[rest].visible = false
   }
 
   return {
     draw: redraw,
     fireball: () => drawn,
+    jets: () => drawnJets,
     dispose() {
       for (const band of bands) {
         root.remove(band.mesh)
         band.geometry.dispose()
         band.material.dispose()
       }
-      for (const sprite of [...puffs, ...blobs]) {
+      for (const sprite of [...puffs, ...blobs, ...jetPuffs]) {
         root.remove(sprite)
         sprite.material.dispose()
       }
@@ -297,7 +338,9 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
       bands.length = 0
       puffs.length = 0
       blobs.length = 0
+      jetPuffs.length = 0
       drawn = []
+      drawnJets = []
     }
   }
 }

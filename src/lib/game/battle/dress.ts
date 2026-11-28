@@ -2,8 +2,9 @@
 // stand at the START OF TURN beat, and everybody else's stand, swim or wound.
 
 import { aimPhase, scrubsPose } from '../aim'
+import { standsWounded } from '../exertion'
 import type { Pig } from '../game'
-import { isDead, woundBand } from '../health'
+import { isDead } from '../health'
 import { ANIM, inWater } from '../locomotion'
 import { SKILL } from '../skills'
 import type { Weapon } from '../weapons'
@@ -48,9 +49,9 @@ export const dressBystanders = (core: BattleCore, acting: Pig): void => {
     // (lib/game/reaction.ts); nobody here is being driven, and only a driven
     // pig's gait replaces one.
     if (anim.animating(pig)) continue
-    // A CRIPPLED bystander stands in the wounded stance — the idle
-    // picker's own health test (0x472040 test 8, ≤ 10 points), and nobody
-    // but the acting pig has a weapon drawn to override it.
+    // A CRIPPLED or WINDED bystander stands in the wounded stance — the idle
+    // picker's own tests 8 and 9 (0x472040: ≤ 10 points, exertion 250 and
+    // up), and nobody but the acting pig has a weapon drawn to override it.
     // A bystander IN THE WATER swims instead of standing on it: a blast
     // threw it there this turn, and this loop used to stamp the stand back
     // on every frame until the end-of-turn beat (play: "он сначала стоит
@@ -59,7 +60,7 @@ export const dressBystanders = (core: BattleCore, acting: Pig): void => {
       pig,
       inWater(query, pig.position.x, pig.position.z, pig.position.y)
         ? ANIM.SWIM
-        : woundBand(pig.health) === 2
+        : standsWounded(pig)
           ? ANIM.WOUNDED
           : ANIM.IDLE
     )

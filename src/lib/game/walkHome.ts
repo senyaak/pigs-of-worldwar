@@ -35,6 +35,7 @@
 import { FRAME_SECONDS } from './ballistics'
 import { TILE_STEP, TILE_WALL, TILE_WATER } from '../formats/pmg'
 import type { Emit } from './events'
+import { standsWounded, winded } from './exertion'
 import type { Pig } from './game'
 import { isDead, woundBand } from './health'
 import { ANIM, createLocomotion, inWater, restingY, updateLocomotion } from './locomotion'
@@ -194,6 +195,9 @@ export interface WalkHome {
   struck(pig: Pig['id']): void
   /** Whether this pig is on its way home, which nothing else may dress or move. */
   walking(pig: Pig): boolean
+  /** The legs a pig on its way home walks on, or null while it stands: what
+   * the exertion counter reads its step off (lib/game/exertion.ts). */
+  legs(pig: Pig): LocomotionState | null
   /**
    * How many pigs the turn's end is waiting to see home — `[0x537FC0]`.
    *
@@ -238,7 +242,7 @@ export function createWalkHome(world: {
   /** The stand a pig is left in, the same pick as everybody else's
    * (lib/game/battle/dress.ts). */
   const stand = (pig: Pig): void => {
-    world.wear(pig, woundBand(pig.health) === 2 ? ANIM.WOUNDED : ANIM.IDLE)
+    world.wear(pig, standsWounded(pig) ? ANIM.WOUNDED : ANIM.IDLE)
   }
 
   /**
@@ -334,6 +338,7 @@ export function createWalkHome(world: {
     loco.y = pig.position.y
     loco.z = pig.position.z
     loco.wounded = woundBand(pig.health)
+    loco.winded = winded(pig)
     const inTheWay = withPigs(world.obstacles, others(pig), { ...pig.position })
     updateLocomotion(loco, query, intent, delta, inTheWay)
     const stopped = intent.walk !== 0 && loco.x === pig.position.x && loco.z === pig.position.z
@@ -493,6 +498,10 @@ export function createWalkHome(world: {
     walking(pig) {
       const record = out.get(pig.id)
       return record !== undefined && record.walk !== null
+    },
+    legs(pig) {
+      const record = out.get(pig.id)
+      return record === undefined || record.walk === null ? null : record.walk.loco
     },
     waiting: () => waited
   }
