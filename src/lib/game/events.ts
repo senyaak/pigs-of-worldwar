@@ -80,6 +80,10 @@ export type BattleEvent =
    * (lib/game/health.ts, GIB_BELOW): no dying clip, the body simply goes
    * (lib/game/corpses.ts). */
   | { kind: 'killed'; pig: PigId; by?: PigId; gibbed?: boolean; drowned?: boolean }
+  /** This pig was wedged in a wall past 250 frames and is CRUSHED — the noise
+   * of it, sound 0x0c at the pig (0x46d857); the death is the `killed` that
+   * follows (lib/game/crush.ts). */
+  | { kind: 'crushed'; pig: PigId; at: Point }
   /** …and now — everything at rest, everyone out of the water — its DYING
    * CLIP has started (lib/game/corpses.ts). The moment is the exe's own state
    * 6 → 7 edge: death at `killed` is a state change and a ragdoll, the dying
@@ -301,8 +305,9 @@ export type BattleEvent =
   /** …and something came OUT of it, into the pig's hands. The training
    * ground's script counts these (lib/game/tutorial.ts). */
   | { kind: 'chose'; skill: number }
-  /** The acting pig says a firing line — in ITS OWN voice (`voice`, 1..9)
-   * and its side's tongue, which `player` picks (audio/pigVoice.ts). */
+  /** The acting pig says a firing line — a shot's or a swing's battle cry,
+   * one call in the exe (0x46949C, 0x469444) — in ITS OWN voice (`voice`,
+   * 1..9) and its side's tongue, which `player` picks (audio/pigVoice.ts). */
   | { kind: 'bark'; player: number; voice: number }
   /**
    * THE SERGEANT SAYS SOMETHING — a section and a line of

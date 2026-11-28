@@ -144,6 +144,8 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
           effect === SUICIDE_EFFECT_ID ? BATTLE_SOUNDS.sacrifice : BATTLE_SOUNDS.blast
         )
       },
+      // A pig wedged in a wall past 250 frames (lib/game/crush.ts).
+      crushed: () => playCue(bank(), BATTLE_SOUNDS.crushed),
       // The weapon going away with the turn (lib/game/battle.ts, endTurnBeat).
       holstered: () => playCue(bank(), BATTLE_SOUNDS.holster),
       // A round ARRIVING: meat and masonry sound different, thin air is

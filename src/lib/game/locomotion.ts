@@ -10,7 +10,9 @@
 //   drop hands over to the physics. A pig pressed into a wall KEEPS WALKING
 //   (and climbs the face) while `UpdateGroundState` (0x46fd50) counts the
 //   frames; past 25 the pig update calls `EjectFromWall` (0x46fbd0), which
-//   pushes the pig DOWNHILL and up — and does NOT turn it (see `eject`). The elastic wall material only
+//   pushes the pig DOWNHILL and up — and does NOT turn it (see `eject`); past
+//   250, which only a pig in the air with its feet down can reach, it is
+//   crushed (`crushed`). The elastic wall material only
 //   ever acts on a FALLING pig — a landing where `Map::IsBlocked` says yes
 //   is refused, so a body in a wall bounces until it is out or ejected.
 //
@@ -18,6 +20,7 @@
 
 import {
   BOUNCE_CUTOFF,
+  CRUSH_SECONDS,
   EJECT_CUTOFF,
   EJECT_PITCH,
   EJECT_SECONDS,
@@ -184,6 +187,19 @@ export const WALL_CLIMB = fromExeY(128)
  * (0x46FF91), so the crawl is what the wall ring costs it.
  */
 export const WALL_CRAWL = fromExeSpeed(4)
+/**
+ * How near the landscape the feet are DOWN: `0x479b30` sets `[pig+0x382]` while
+ * the body is under `Pig::GetGroundY` plus 0x20 (`add edi,20h` at 0x479b9f,
+ * `jge` at 0x479bac) — the pig's resting height, so the feet within 32 of the
+ * ground. A deck holds them off it, and so does the air.
+ */
+export const FEET_DOWN = fromExeY(0x20)
+/**
+ * The wedge count is a sum of engine steps, and a sum of steps lands a hair
+ * either side of a whole number of frames; this keeps "past 250" from firing on
+ * the 250th. Far below a step (1/60 s).
+ */
+const COUNT_SLACK = 1e-6
 /**
  * Where the air puts the acting pig that passes the line, on either axis: 12256,
  * stilled (0x46D5B8, 0x46D5FB, 0x46D6C9, 0x46D710, each followed by 0x4A9EE0).
@@ -363,8 +379,8 @@ export interface LocomotionState {
   y: number
   heading: number
   airborne: Airborne | null
-  /** How long the pig has stood in blocked ground (`Map::IsBlocked` at its
-   * own feet) — the original's framesInWall, in seconds. */
+  /** How long the pig has been in blocked ground (`Map::IsBlocked` at its
+   * own feet) with its feet down — the original's framesInWall, in seconds. */
   wedgedSeconds: number
   /** Ground height of the last footing on UNBLOCKED ground — what the
    * step-up allowance is measured from. */
@@ -635,14 +651,44 @@ export function updateLocomotion(
   // it is standing on decides (lib/game/obstacles.ts).
   // …and the walk home is never wedged: `UpdateGroundState` sends state 2 to
   // 0x46FF91, which zeroes the counter (the test at 0x46FE24).
-  const wedged = !state.goingHome && !query.walkable(state.x, state.z) && !standing(state, obstruction)
+  // …and the clock runs only with the FEET DOWN: the routine asks
+  // `Map::IsBlocked` only while `[pig+0x382]` is 1 (0x46fe0b) and zeroes the
+  // count otherwise (0x470149). A pig high in the air is off the clock; one
+  // skimming a wall tile is on it.
+  const wedged =
+    !state.goingHome &&
+    feetDown(state, query) &&
+    !query.walkable(state.x, state.z) &&
+    !standing(state, obstruction)
   if (!wedged) state.wedgedSeconds = 0
   else {
     state.wedgedSeconds += delta
-    if (state.wedgedSeconds >= EJECT_SECONDS) eject(state, query)
+    // The pig update's ladder, in its own order (0x46d79e..0x46d8b9): past 250
+    // frames the pig is CRUSHED (`crushed` below; whoever owns the pig kills
+    // it, lib/game/crush.ts), and only under that is it thrown out past 25 —
+    // and never in the air: the eject is skipped in state 5 (`cmp [esi+2ech],5`
+    // at 0x46d8ae), which every flight is. That gate is the one way the count
+    // climbs past 25 at all.
+    if (!crushed(state) && state.airborne === null && state.wedgedSeconds >= EJECT_SECONDS) {
+      eject(state, query)
+    }
   }
   state.bounciness = easeBounciness(state.bounciness, wedged, state.airborne === null, delta)
 }
+
+/** Whether the feet are DOWN (`FEET_DOWN`): the landscape's, game Y-down, so
+ * how far they are above it is the ground's height less theirs. */
+const feetDown = (state: LocomotionState, query: TerrainQuery): boolean =>
+  query.height(state.x, state.z) - state.y < FEET_DOWN
+
+/**
+ * Whether the wedge clock has run past 250 frames — the pig update's
+ * `cmp eax,0FAh ; jle` at 0x46d7a4 (`movement/walls.md`). The pig is crushed:
+ * this state knows no pig, so it only says so, and the pig's owner kills it
+ * (lib/game/crush.ts) — the same split as `impact`.
+ */
+export const crushed = (state: LocomotionState): boolean =>
+  state.wedgedSeconds > CRUSH_SECONDS + COUNT_SLACK
 
 /**
  * How long a plain fall stays harmless: the exe's conversion counter — 25

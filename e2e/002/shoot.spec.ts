@@ -185,6 +185,16 @@ test('a rifle shot knocks a dummy down from across the yard', async ({ app }) =>
   await beginTurn(page)
   await push(page, 'fire')
   await expect.poll(async () => (await look(page)).dummies, { timeout: 9000 }).toBe(before - 1)
+  // …and the swing went in with a BATTLE CRY: the melee arm of `Pig::Fire`
+  // makes the gun arm's own call on the pig's own counter (0x469444 against
+  // 0x46949C, `speech/pigs.md`), so a fresh pig's first swing says line 1 of
+  // the twelve — category 1 makes it file 02, variant 01 (audio/pigVoice.ts).
+  const cried = (await look(page)).barks
+  expect(cried, 'the pig swung without a word').toHaveLength(1)
+  const folder = /^Speech\/Sku1\/Pig(0\d)\//.exec(cried[0])
+  expect(folder, `not a pig's own line: ${cried[0]}`).not.toBeNull()
+  const voice = folder === null ? '' : folder[1]
+  expect(cried[0]).toBe(`Speech/Sku1/Pig${voice}/${voice}EN0201.wav`)
 
   // The rifle came down under a canopy; walk into it and take it in hand.
   const rifleCrate = pickupsOf(CAMP).find((pickup) => pickup.skill === RIFLE)!
@@ -221,17 +231,19 @@ test('a rifle shot knocks a dummy down from across the yard', async ({ app }) =>
   await expect.poll(async () => (await look(page)).firing, { timeout: 3000 }).toBe('fuse')
   // …and the pig says something as the trigger goes, which is the gun arm of
   // `Pig::Fire`'s other half (audio/pigVoice.ts). It is a file name, so a spec
-  // can say WHICH line without hearing it.
+  // can say WHICH line without hearing it: the NEXT of the same twelve the
+  // swing started on, because both arms step the one `[slot+5]` counter
+  // (0x46949C, 0x469444) — line 2, file 02 variant 02, in the same voice.
   const barks = (await look(page)).barks
-  expect(barks, 'the pig fired without a word').toHaveLength(1)
-  expect(barks[0]).toMatch(/^Speech\/Sku1\/Pig0\d\/0\dEN0[23]0[1-6]\.wav$/)
+  expect(barks, 'the pig fired without a word').toHaveLength(2)
+  expect(barks[1]).toBe(`Speech/Sku1/Pig${voice}/${voice}EN0202.wav`)
 
   // Leaning on the trigger must NOT loose a second bullet: `Pig::MayAct`
   // refuses for the whole window between the press and the shot (0x467a10),
   // which is what stops a rifle behaving like a machine gun.
   for (let again = 0; again < 5; again++) await push(page, 'fire')
   await expect.poll(async () => peakShots(page), { timeout: 9000 }).toBe(1)
-  expect((await look(page)).barks, 'a spammed trigger said more than one line').toHaveLength(1)
+  expect((await look(page)).barks, 'a spammed trigger said more than one line').toHaveLength(2)
 
   await expect.poll(async () => (await look(page)).dummies, { timeout: 9000 }).toBe(standing - 1)
   // …and the sequence lets go once the bullet is gone.

@@ -40,7 +40,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 
 - [ai-after-the-rewrite.md](todo/ai-after-the-rewrite.md) — the freeze, a foe as an obstacle, the plan's cost
 - [ambience.md](todo/ambience.md) — the distant battle and the birds must sound off-screen
-- [b16-read-not-built.md](todo/b16-read-not-built.md) — the fatal fall, 40 MINE SHELL, the airburst pair
+- [b16-read-not-built.md](todo/b16-read-not-built.md) — 40 MINE SHELL, the airburst pair
 - [b18-level2-dead-skills.md](todo/b18-level2-dead-skills.md) — 31/32 AIRBURST, 50 JETPACK, the MG burst, the dart, the suicide camera
 - [b22-what-is-left-to-read.md](todo/b22-what-is-left-to-read.md) — the fire table's build list: 30, 15, 16, 34, 50, and small threads
 - [b23-hero-kit.md](todo/b23-hero-kit.md) — 53 MEDIC, 56 SHOCKWAVE, 57 the airlift, 58/59 the air strikes
@@ -49,7 +49,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [b28-vehicles.md](todo/b28-vehicles.md) — EJECT, the hull's collision, falling, tilt, breaking, amphibious
 - [b3-blast-picture-row1.md](todo/b3-blast-picture-row1.md) — TNT's effect row 1, the smoke-jet fan
 - [barrel-sounds-and-grenade-model.md](todo/barrel-sounds-and-grenade-model.md) — whether a thrown grenade makes a report
-- [bigger-things.md](todo/bigger-things.md) — the rest of the battle screen, two menu screens, fall damage, the melee cry, gun damage rows
+- [bigger-things.md](todo/bigger-things.md) — the rest of the battle screen, two menu screens, fall damage, gun damage rows
 - [campaign-leftovers.md](todo/campaign-leftovers.md) — what the 0A sessions left: AI pass 1, sound name picks, wound extras, saved voice rotations
 - [frontend-open-threads.md](todo/frontend-open-threads.md) — the campaign screens' loose threads
 - [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) — VOLUME CONTROL, CONTROLLER SETUP, CREDITS, the quit confirms
