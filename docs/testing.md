@@ -116,9 +116,12 @@ what the exe does and the owning issue beside it, so the build goes red and flip
 it. `e2e/000/proving-bench-blades.spec.ts` is one case per blade, swung through the
 same door at a dummy stood in front of the pig: its clip, its damage and its throw.
 `e2e/000/proving-bench-lobs.spec.ts` is one case per thrown skill: how fast it leaves
-and when it goes off, then a dummy stood where it goes off and two at the rim. A
-bench's report lives in its own spec; the next benches use `openBench` and its
-verbs.
+and when it goes off, then a dummy stood where it goes off and two at the rim.
+`e2e/000/proving-bench-mines.spec.ts` is one case per way a charge goes off: a mine
+refused at the turn's end with its layer beside it, a mine that planted and is
+trodden on, and TNT, each with its click and fuse off the bus, a dummy at the core
+and two at the rim (`standOff`). A bench's report lives in its own spec; what two
+benches share is in `e2e/bench.ts`.
 
 ## A spec LOADS its starting state — it never walks to it
 

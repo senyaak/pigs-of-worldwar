@@ -1,6 +1,6 @@
 // THE PROVING GROUND — one map to test every weapon and machine on.
 //
-// `[play]`, 2026-11-02 (docs/todo/proving-ground.md): a straight flat strip,
+// `[play]`, 2026-11-02 (docs/facts/proving-ground.md): a straight flat strip,
 // the player's pig at its head, real enemy pigs standing down it as dummies, a
 // row of crates in front of the pig with a signpost by each, vehicles to get
 // into, the two emplacements, and a little relief off to one side.

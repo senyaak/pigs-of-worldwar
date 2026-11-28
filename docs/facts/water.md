@@ -7,6 +7,16 @@
   those holes back. The tile's water BIT is only a prefilter. `lib/game/watermask.ts`,
   `formats/tim.ts`. `[exe]`
 
+- **A thrown thing that meets water skips when it is fast IN ALL and GRAZING,
+  and douses otherwise.** Two separate tests: the contact's speed, the whole
+  velocity's length (built at 0x418310), against 150 a frame (0x437c8c); and
+  its approach class (built at 0x407772, read at 0x437c92), where a fall at
+  least as fast as the travel — steeper than 45° — douses whatever the speed.
+  So a skim with 140 in the plane and 190 in all skips.
+  `skipsOnWater` in `lib/game/grenade.ts`. `[exe]`
+  weapons/fire/contact-speed-and-class.md, 0x437c74. What is still off about
+  the skip is in [../todo/water-skip-disagreements.md](../todo/water-skip-disagreements.md).
+
 - `[gap]` **Open water is punched, where the original blends it.** The library
   punches water texels only out of MIXED art (kind 1); a kind-2 tile keeps its
   texture and is drawn translucent over the water. `three/terrain.ts` cuts
