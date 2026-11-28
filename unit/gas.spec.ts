@@ -13,6 +13,7 @@ import { createPoison } from '../src/lib/game/poison'
 import { blastRange, lobOf } from '../src/lib/game/grenade'
 import type { Lobbed } from '../src/lib/game/grenade'
 import { createLobs } from '../src/lib/game/lobs'
+import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { fromExeFrames } from '../src/lib/game/ballistics'
 import { listen } from '../src/lib/game/battle/listeners'
 import type { BattleCore } from '../src/lib/game/battle/core'
@@ -217,7 +218,7 @@ test('the pop is one last cloud and NO blast', { tag: '@nodata' }, () => {
       present: () => true,
       training: false,
       query: terrain(() => 0),
-      obstacles: { solid: () => false } as never,
+      obstacles: NO_OBSTACLES,
       mines: { tread: () => false } as never,
       gas,
       pose: { boneToWorld: () => ({ x: 0, y: -100, z: 0 }) } as never,
