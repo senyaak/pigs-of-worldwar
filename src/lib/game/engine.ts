@@ -755,6 +755,7 @@ export function createEngine(parts: EngineParts): Engine {
       underCanopy: dropIn.underCanopy(pig),
       sheltered: indoors.inside(pig) !== null,
       hidden: pig.hidden,
+      poisoned: poison.poisoned(pig),
       arriving: dropIn.live().some((one) => one.pig === pig)
     }
   }
