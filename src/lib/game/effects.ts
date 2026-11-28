@@ -14,6 +14,8 @@ import { EXE_FRAME_SECONDS } from './ballistics'
 import type { Random } from './random'
 import { advanceCloud, cloudSpent, spawnCloud } from './cloud'
 import type { Cloud, CloudStage } from './cloud'
+import { advanceJet, jetSpent, spawnJets } from './smokeJets'
+import type { JetPuff, JetStage } from './smokeJets'
 
 /**
  * One ring the parent effect lets go, decoded straight out of its row.
@@ -107,6 +109,8 @@ export interface HitEffect {
   rings: RingStage[]
   bursts?: BurstStage[]
   clouds?: CloudStage[]
+  /** Stages D and E, the fans of smoke jets (`smokeJets.ts`). */
+  jets?: JetStage[]
 }
 
 const ring = (
@@ -230,6 +234,38 @@ export const BREAK_EFFECT: HitEffect = { ...ROW_ZERO, id: 0x3e }
  * kept apart so the caller reads as what it is rather than borrowing the
  * other, which is what `three/grenades.ts` used to do. */
 export const BLAST_EFFECT: HitEffect = { ...ROW_ZERO, id: 0x54 }
+
+/**
+ * **The BAZOOKA's blast is parameter row 1, not row 0.** Its destructor arm
+ * (kind 10's, 0x433220, off the table at 0x435A6C) pushes effect **0x53** where
+ * the grenade's pushes 0x54, and `byte [0x489680 + id − 1]` sends 0x53 to the arm
+ * 0x488FAA, `push 1; call 0x48CCC0` (`effects/rows.md`, § Row 1). The shells and
+ * the missiles read the same row under ids of their own, 0x44, 0x45, 0x4D, 0x4E
+ * and 0x50..0x52, and come with their weapons.
+ *
+ * Four live stages, and **no red fireball**: one near-black cloud on frame 1, the
+ * K burst beside it, and on frame 3 the I burst and a five-way fan of grey smoke
+ * jets thrown out at 200 a frame, each smoking for fifty frames
+ * (`effects/smoke-jets.md`).
+ *
+ * | stage | frame | |
+ * | ----- | ----- | - |
+ * | A | 1 | seventy sprites, (3,2,0) near-black, up 3, out 7, gravity 10, size 4 |
+ * | K | 1 | ten grey particles, up 10, out 10, jitter 35, step 3 |
+ * | D | 3 | five jets, up 200, out 200, gravity 20, (8,8,8), size 3 + rand % 2 |
+ * | I | 3 | four grey puffs, up 10, out 10, jitter 45, step 3 |
+ */
+export const BAZOOKA_EFFECT: HitEffect = {
+  id: 0x53,
+  kind: 1,
+  rings: [],
+  clouds: [{ at: 1, count: 70, colour: [3, 2, 0], up: 3, out: 7, gravity: 10, size: 4 }],
+  jets: [{ at: 3, count: 5, up: 200, out: 200, gravity: 20, colour: [8, 8, 8], size: 3, roll: 2 }],
+  bursts: [
+    { at: 3, count: 4, colour: [16, 16, 16], out: 10, up: 10, jitter: 45, gravity: 0, step: 3 },
+    { at: 1, count: 10, colour: [16, 16, 16], out: 10, up: 10, jitter: 35, gravity: 0, step: 3 }
+  ]
+}
 
 /**
  * **A MINE does NOT go off like a grenade. It is parameter row 14.**
@@ -542,9 +578,11 @@ export interface Effect {
   pending: RingStage[]
   waiting: BurstStage[]
   brewing: CloudStage[]
+  fanning: JetStage[]
   rings: Ring[]
   smoke: Particle[]
   clouds: Cloud[]
+  jets: JetPuff[]
   at: { x: number; y: number; z: number }
 }
 
@@ -556,9 +594,11 @@ export function beginEffect(effect: HitEffect, at: { x: number; y: number; z: nu
     pending: [...effect.rings],
     waiting: [...(effect.bursts ?? [])],
     brewing: [...(effect.clouds ?? [])],
+    fanning: [...(effect.jets ?? [])],
     rings: [],
     smoke: [],
     clouds: [],
+    jets: [],
     at: { ...at }
   }
 }
@@ -568,9 +608,11 @@ export const spent = (effect: Effect): boolean =>
   effect.pending.length === 0 &&
   effect.waiting.length === 0 &&
   effect.brewing.length === 0 &&
+  effect.fanning.length === 0 &&
   effect.rings.length === 0 &&
   effect.smoke.length === 0 &&
-  effect.clouds.length === 0
+  effect.clouds.length === 0 &&
+  effect.jets.length === 0
 
 /**
  * Step it. The engine counts FRAMES, so `delta` is converted and whole frames
@@ -645,6 +687,12 @@ export function advanceEffect(effect: Effect, delta: number, random: Random = Ma
       if (stage.count <= 0) continue
       effect.clouds.push(spawnCloud(stage, effect.at, random))
     }
+    for (let i = effect.fanning.length - 1; i >= 0; i--) {
+      const stage = effect.fanning[i]
+      if (stage.at !== effect.frame) continue
+      effect.fanning.splice(i, 1)
+      effect.jets.push(...spawnJets(stage, effect.at, random))
+    }
     // 0x48a840, in its own order: the age first, then the width, then the
     // radius, and the growth last off its own second difference.
     for (const one of effect.rings) {
@@ -666,6 +714,8 @@ export function advanceEffect(effect: Effect, delta: number, random: Random = Ma
     effect.smoke = effect.smoke.filter((one) => one.age < RING_DEAD)
     for (const one of effect.clouds) advanceCloud(one)
     effect.clouds = effect.clouds.filter((one) => !cloudSpent(one))
+    for (const one of effect.jets) advanceJet(one, random)
+    effect.jets = effect.jets.filter((one) => !jetSpent(one))
   }
 }
 
