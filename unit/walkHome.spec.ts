@@ -13,7 +13,9 @@ import { NO_BODY } from '../src/lib/game/body'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { createBus } from '../src/lib/game/events'
+import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
+import { isDead } from '../src/lib/game/health'
 import { ANIM, GRAVITY, TURN_SPEED, WOUND_SPEED, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import { WALK_SPEED } from '../src/lib/game/movement'
@@ -64,10 +66,64 @@ const columns = (type: (col: number) => number, shape: (x: number, z: number) =>
 
 const everywhere = (): boolean => true
 
+/** An acting pig's own state, on the ground where it stands. */
+const groundState = (query: TerrainQuery, pig: Pig): LocomotionState => {
+  const state = createLocomotion(query, pig.position.x, pig.position.z, pig.heading)
+  state.y = pig.position.y
+  return state
+}
+
+/** The deaths it announced, as (pig, gibbed). */
+const deaths = (heard: BattleEvent[]): { pig: number; gibbed: boolean }[] =>
+  heard.flatMap((event) => (event.kind === 'killed' ? [{ pig: event.pig, gibbed: event.gibbed === true }] : []))
+
+/**
+ * A blast's flight and the line's update together, in the engine's own order: the
+ * battle's frame (where the update runs) first, then the tumbles (lib/game/engine.ts).
+ * Steps until the pig is dead or has landed. `cell` is where the update last filed it:
+ * where it stood when the step before the last one began, since the update runs
+ * before the flight moves it.
+ */
+const thrown = (
+  pig: Pig,
+  speed: number,
+  { training = false, others = [] }: { training?: boolean; others?: Pig[] } = {}
+): { heard: BattleEvent[]; tumbles: ReturnType<typeof createTumbles>; cell: { x: number; z: number }; furthest: number } => {
+  const query = flat()
+  const pigs = [pig, ...others]
+  const heard: BattleEvent[] = []
+  const emit = (event: BattleEvent): void => void heard.push(event)
+  const tumbles = createTumbles({ query, pigs: () => pigs, obstacles: NO_OBSTACLES, training, random: seeded(1) }, emit)
+  const home = createWalkHome({
+    pigs: () => pigs,
+    query,
+    obstacles: NO_OBSTACLES,
+    training,
+    riding: () => false,
+    tumbles,
+    wear: () => {},
+    emit
+  })
+  tumbles.fling(pig, flingVelocity(speed, Math.PI / 2))
+  let cell = { x: pig.position.x, z: pig.position.z }
+  let now = cell
+  let furthest = pig.position.x
+  for (let step = 0; step < 600 && !isDead(pig) && tumbles.has(pig); step++) {
+    cell = now
+    now = { x: pig.position.x, z: pig.position.z }
+    home.update(STEP_SECONDS, { acting: null, walkAway: false, loco: createLocomotion(query, 0, 0, 0), fall: () => {} })
+    tumbles.update(STEP_SECONDS)
+    furthest = Math.max(furthest, pig.position.x)
+  }
+  return { heard, tumbles, cell, furthest }
+}
+
 interface Rig {
   home: ReturnType<typeof createWalkHome>
   worn: Map<number, number>
   adopted: LocomotionState[]
+  /** What it announced. */
+  heard: BattleEvent[]
   /** Run this many of the exe's frames. */
   frames(count: number, where?: { acting?: Pig; walkAway?: boolean }): void
   /** …or of the engine's steps, four to a frame. */
@@ -81,7 +137,8 @@ const rig = (
 ): Rig => {
   const worn = new Map<number, number>()
   const adopted: LocomotionState[] = []
-  const flying = new Set<number>()
+  const heard: BattleEvent[] = []
+  const flying = new Map<number, LocomotionState>()
   const home = createWalkHome({
     pigs: () => pigs,
     query,
@@ -92,18 +149,21 @@ const rig = (
       has: (pig) => flying.has(pig.id),
       aloft: (pig) => flying.has(pig.id),
       adopt: (pig, loco) => {
-        flying.add(pig.id)
+        flying.set(pig.id, loco)
         adopted.push(loco)
-      }
+      },
+      flight: (pig) => flying.get(pig.id),
+      drop: (pig) => flying.delete(pig.id)
     },
-    wear: (pig, clip) => worn.set(pig.id, clip)
+    wear: (pig, clip) => worn.set(pig.id, clip),
+    emit: (event) => void heard.push(event)
   })
   const steps: Rig['steps'] = (count, { acting, walkAway = false } = {}) => {
     for (let step = 0; step < count; step++) {
       home.update(STEP_SECONDS, {
         acting: acting ?? null,
         walkAway,
-        aloft: false,
+        loco: acting === undefined ? createLocomotion(query, 0, 0, 0) : groundState(query, acting),
         fall: (loco) => adopted.push(loco)
       })
     }
@@ -112,6 +172,7 @@ const rig = (
     home,
     worn,
     adopted,
+    heard,
     steps,
     frames: (count, where) => steps(count * PER_FRAME, where)
   }
@@ -177,18 +238,18 @@ test('the acting pig, thrown once its turn is over, goes past too', { tag: '@nod
   expect(state.airborne?.vx).toBeGreaterThan(0)
 })
 
-test('past 15871 the flight is put on the line, until #32 kills it', { tag: '@nodata' }, () => {
+test('the flight itself does not stop at 15871: the pig update does', { tag: '@nodata' }, () => {
   const query = flat()
   const state = createLocomotion(query, THROWN_LIMIT - 5, 200, 0)
   state.heldAtLimit = false
   state.y = -500
   state.airborne = { vx: 900, vy: 0, vz: 0, bouncing: true, pushIn: null, hurled: true }
   updateLocomotion(state, query, { walk: 0, turn: 0, jump: false }, STEP_SECONDS)
-  // exe: 0x46CF10 tests ±0x3DFF; the training ground's arm clamps to ±12288
-  // (0x46D0F1, 0x46400000). Everywhere else that arm is the kill, #32's.
+  // exe: terrain/boundary.md — the ±0x3DFF test is 0x46CF10, in `Pig::Update`'s arm
+  // before the state switch, not in the flight.
   expect(THROWN_LIMIT).toBe(15871)
-  expect(state.x).toBe(12288)
-  expect(state.z).toBe(200)
+  expect(state.x).toBeGreaterThan(THROWN_LIMIT)
+  expect(state.airborne?.vx).toBeGreaterThan(0)
 })
 
 // ---- the search ----
@@ -474,22 +535,161 @@ test('a pig wading on its walk home is not a swimmer of the beat', { tag: '@noda
   expect(pig.position.x).toBe(-13000)
 })
 
-// ---- #32's, for now ----
+// ---- the three ways it never comes back ----
 
-test('no ray finding a tile puts it on the line, until #32 kills it', { tag: '@nodata' }, () => {
+test('no ray finding a tile: it dies on the spot', { tag: '@nodata' }, () => {
   const pig = pigAt(-13000, 300)
   const query = columns((col) => (col === 8 ? 0x80 : 0))
-  const { home, frames } = rig(query, [pig])
+  const { home, frames, heard } = rig(query, [pig])
   frames(50)
-  expect(pig.position.x).toBe(-13000)
+  expect(deaths(heard)).toEqual([])
   frames(1)
-  // exe: terrain/boundary.md, 0x4730D5 is the kill and #32's. The stand-in is the
-  // training ground's arm, 0x46D0B5: x clamped to −12288, and nothing holds the turn.
-  expect(pig.position.x).toBe(-WORLD_LIMIT)
-  expect(pig.position.z).toBe(300)
-  expect(home.waiting()).toBe(0)
+  // exe: terrain/boundary.md, 0x4730D5..0x47320F — the drowning's arm: the kill
+  // tallies (0x4730D5..0x47310D) and the death dispatcher (0x4731F5), where it stands.
+  expect(isDead(pig)).toBe(true)
+  expect(deaths(heard)).toEqual([{ pig: pig.id, gibbed: false }])
+  expect(pig.position).toEqual({ x: -13000, y: 0, z: 300 })
+  expect(home.walking(pig)).toBe(false)
   frames(1)
   expect(home.waiting()).toBe(0)
+  expect(deaths(heard)).toHaveLength(1)
+})
+
+test('no ray finding a tile kills on the training ground too', { tag: '@nodata' }, () => {
+  const pig = pigAt(-13000, 300)
+  // On the training ground a wall is a candidate (0x472F40), so nothing is found only
+  // where the search refuses every tile it reaches.
+  const obstacles: Obstruction = { ...NO_OBSTACLES, blocks: () => true }
+  const { frames, heard } = rig(flat(), [pig], { obstacles, training: true })
+  frames(51)
+  // exe: terrain/boundary.md, 0x4730D5..0x47320F asks nothing of `[0x5207A8]`.
+  expect(isDead(pig)).toBe(true)
+  expect(deaths(heard)).toEqual([{ pig: pig.id, gibbed: false }])
+})
+
+test('thrown past 15871 it dies at once, put back at its own cell', { tag: '@nodata' }, () => {
+  const pig = pigAt(THROWN_LIMIT - 400, 300)
+  pig.position.y = -400
+  const { heard, tumbles, cell, furthest } = thrown(pig, 3000)
+  // exe: terrain/boundary.md, 0x46CF10..0x46CFEC — past ±0x3DFF, in the air as well
+  // (0x46CEB6 lets out states 8, 3 and 4 only).
+  expect(furthest).toBeGreaterThan(THROWN_LIMIT)
+  expect(isDead(pig)).toBe(true)
+  // 0x46D049..0x46D06C the tallies, and 0x46D076 the death dispatcher's kind 3, the
+  // gib's arm (damage/notes.md, 0x467CB1): it comes apart, no dying.
+  expect(deaths(heard)).toEqual([{ pig: pig.id, gibbed: true }])
+  // 0x46CFF2..0x46D023: x and z from [pig+0x2C], [pig+0x2E], which the world step
+  // wrote after its last update (0x4A8AAA..0x4A8ACB): where it was a step ago.
+  expect(pig.position.x).toBe(cell.x)
+  expect(pig.position.z).toBe(cell.z)
+  expect(pig.position.x).toBeLessThanOrEqual(THROWN_LIMIT)
+  // …and nothing flies a body that has left the world.
+  expect(tumbles.has(pig)).toBe(false)
+})
+
+test('standing past 15871 it dies at once too', { tag: '@nodata' }, () => {
+  const pig = pigAt(THROWN_LIMIT + 100, 0)
+  const { frames, heard } = rig(flat(), [pig])
+  frames(1)
+  // exe: terrain/boundary.md, 0x46CF3C — not after fifty frames, nor five hundred.
+  expect(isDead(pig)).toBe(true)
+  expect(deaths(heard)).toEqual([{ pig: pig.id, gibbed: true }])
+})
+
+test('on the training ground past 15871 it is put on the line, alive, flying on', { tag: '@nodata' }, () => {
+  const pig = pigAt(THROWN_LIMIT - 400, 300)
+  pig.position.y = -400
+  const query = flat()
+  const pigs = [pig]
+  const heard: BattleEvent[] = []
+  const emit = (event: BattleEvent): void => void heard.push(event)
+  const tumbles = createTumbles(
+    { query, pigs: () => pigs, obstacles: NO_OBSTACLES, training: true, random: seeded(1) },
+    emit
+  )
+  const home = createWalkHome({
+    pigs: () => pigs,
+    query,
+    obstacles: NO_OBSTACLES,
+    training: true,
+    riding: () => false,
+    tumbles,
+    wear: () => {},
+    emit
+  })
+  tumbles.fling(pig, flingVelocity(3000, Math.PI / 2))
+  let put = false
+  for (let step = 0; step < 600 && !put; step++) {
+    const past = pig.position.x > THROWN_LIMIT
+    home.update(STEP_SECONDS, { acting: null, walkAway: false, loco: createLocomotion(query, 0, 0, 0), fall: () => {} })
+    if (past) {
+      // exe: terrain/boundary.md, 0x46D087..0x46D17C — on the training ground x and z
+      // are clamped to ±12288 (0x46D0F1, 0x46400000), and nothing stills the body.
+      expect(pig.position.x).toBe(WORLD_LIMIT)
+      expect(pig.position.z).toBeCloseTo(300, 0)
+      expect(tumbles.aloft(pig)).toBe(true)
+      expect(tumbles.flight(pig)?.x).toBe(WORLD_LIMIT)
+      expect(tumbles.flight(pig)?.airborne?.vx).toBeGreaterThan(0)
+      put = true
+    }
+    tumbles.update(STEP_SECONDS)
+  }
+  expect(put).toBe(true)
+  expect(isDead(pig)).toBe(false)
+  expect(deaths(heard)).toEqual([])
+})
+
+test('the acting pig past 15871 dies, and its own flight ends', { tag: '@nodata' }, () => {
+  const query = flat()
+  const pig = pigAt(THROWN_LIMIT - 5, 300)
+  pig.position.y = -400
+  const other = pigAt(0, 0, 2)
+  const loco = createLocomotion(query, pig.position.x, pig.position.z, 0)
+  // exe: terrain/boundary.md, 0x467C6B — a blow has already ended its turn, so the
+  // air's clamp is off (0x46D574).
+  loco.heldAtLimit = false
+  loco.y = pig.position.y
+  loco.airborne = { vx: 3000, vy: 0, vz: 0, bouncing: true, pushIn: null, hurled: true }
+  const { home, heard } = rig(query, [pig, other])
+  const where = { acting: pig, walkAway: false, loco, fall: () => {} }
+  // Where the update last filed it: as it found it on the step before the last.
+  let cell = { x: pig.position.x, z: pig.position.z }
+  let now = cell
+  for (let step = 0; step < 20 && !isDead(pig); step++) {
+    cell = now
+    now = { x: pig.position.x, z: pig.position.z }
+    home.update(STEP_SECONDS, where)
+    if (isDead(pig)) break
+    // The battle's own flight, `flyOn` (lib/game/battle/flight.ts).
+    updateLocomotion(loco, query, { walk: 0, turn: 0, jump: false }, STEP_SECONDS)
+    pig.position = { x: loco.x, y: loco.y, z: loco.z }
+  }
+  // exe: terrain/boundary.md, 0x46D02F..0x46D039 — the acting pig: `Game::EndTurn`,
+  // which the battle answers the moment its acting pig is dead (turnEnd.ts,
+  // `clockBeat`); e2e/002/walk-home.spec.ts plays the handover.
+  expect(isDead(pig)).toBe(true)
+  expect(deaths(heard)).toEqual([{ pig: pig.id, gibbed: true }])
+  expect(loco.airborne).toBeNull()
+  expect(loco.x).toBe(cell.x)
+  expect(pig.position.x).toBe(cell.x)
+  expect(isDead(other)).toBe(false)
+})
+
+test('another pig dying past 15871 leaves the acting pig alone', { tag: '@nodata' }, () => {
+  const query = flat()
+  const acting = pigAt(0, 0, 2)
+  const pig = pigAt(THROWN_LIMIT + 100, 0)
+  const loco = groundState(query, acting)
+  const before = { x: loco.x, z: loco.z }
+  const { home, heard } = rig(query, [pig, acting])
+  home.update(STEP_SECONDS, { acting, walkAway: false, loco, fall: () => {} })
+  // exe: terrain/boundary.md, 0x46D02F..0x46D031 — `Game::EndTurn` only when the pig is
+  // the acting one (`cmp ebp,esi`).
+  expect(isDead(pig)).toBe(true)
+  expect(deaths(heard)).toEqual([{ pig: pig.id, gibbed: true }])
+  expect(isDead(acting)).toBe(false)
+  expect(loco.x).toBe(before.x)
+  expect(loco.z).toBe(before.z)
 })
 
 test('an object is sidestepped on the way home', { tag: '@nodata' }, () => {
@@ -517,16 +717,17 @@ test('an object is sidestepped on the way home', { tag: '@nodata' }, () => {
   expect(home.waiting()).toBe(0)
 })
 
-test('still out after 500 frames it is put on the line, until #32 kills it', { tag: '@nodata' }, () => {
+/** A dead end across the only way home: a prop ahead and a wall of them either side, so
+ * it can neither step up nor sidestep, and it looks again and never gets through. */
+const DEAD_END: Obstruction = {
+  ...NO_OBSTACLES,
+  blocks: (x, z) => (x > -12900 && x < -12700) || (x > -13100 && Math.abs(z - ROW) > 5)
+}
+
+test('still out after 500 frames it dies where it stands, walk or no walk', { tag: '@nodata' }, () => {
   const pig = pigAt(-13000, ROW)
   pig.heading = Math.PI / 2
-  // A dead end across the only way home: a prop ahead and a wall of them either side, so
-  // it can neither step up nor sidestep, and it looks again and never gets through.
-  const obstacles: Obstruction = {
-    ...NO_OBSTACLES,
-    blocks: (x, z) => (x > -12900 && x < -12700) || (x > -13100 && Math.abs(z - ROW) > 5)
-  }
-  const { home, frames, steps } = rig(flat(), [pig], { obstacles })
+  const { home, frames, steps, heard } = rig(flat(), [pig], { obstacles: DEAD_END })
   frames(100)
   // exe: terrain/boundary.md, 0x46B8CC..0x46B8DB — `TryMove` returning 1 ends the walk,
   // and the counter, still over 0x32, searches again next frame: so it is seen both ways.
@@ -540,10 +741,34 @@ test('still out after 500 frames it is put on the line, until #32 kills it', { t
   expect(pig.position.x).toBeLessThan(-12700)
   expect(pig.position.x).toBeLessThan(-WORLD_LIMIT)
   expect(home.waiting()).toBe(1)
-  frames(20)
-  // exe: 0x46CEDC against [game+0x4E0], 0x1F4 at 0x48F2F4. The kill is #32's; the arm
-  // here is the training ground's, 0x46D0B5.
+  expect(isDead(pig)).toBe(false)
+  let cell = { x: pig.position.x, z: pig.position.z }
+  for (let step = 0; step < 20 * PER_FRAME && !isDead(pig); step++) {
+    cell = { x: pig.position.x, z: pig.position.z }
+    steps(1)
+  }
+  // exe: terrain/boundary.md, 0x46CEDC against [game+0x4E0], 0x1F4 written at 0x48F2F4:
+  // past 500 frames the same arm as the bound's — put back at its own cell (0x46CFF2),
+  // the tallies, and the gib's kind 3 (0x46D076).
+  expect(isDead(pig)).toBe(true)
+  expect(deaths(heard)).toEqual([{ pig: pig.id, gibbed: true }])
+  expect(pig.position.x).toBe(cell.x)
+  expect(pig.position.x).toBeLessThan(-WORLD_LIMIT)
+  expect(home.walking(pig)).toBe(false)
+  frames(1)
+  expect(home.waiting()).toBe(0)
+})
+
+test('on the training ground, still out after 500 frames, it is put on the line alive', { tag: '@nodata' }, () => {
+  const pig = pigAt(-13000, ROW)
+  pig.heading = Math.PI / 2
+  const { home, frames, heard } = rig(flat(), [pig], { obstacles: DEAD_END, training: true })
+  frames(507)
+  // exe: terrain/boundary.md, 0x46D087..0x46D17C — the same arm, and on the training
+  // ground x is clamped to −12288 (0x46D0B5, 0xC6400000) and the pig lives.
   expect(pig.position.x).toBe(-WORLD_LIMIT)
+  expect(isDead(pig)).toBe(false)
+  expect(deaths(heard)).toEqual([])
   expect(home.waiting()).toBe(0)
 })
 

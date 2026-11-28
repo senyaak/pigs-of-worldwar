@@ -625,7 +625,8 @@ export function createEngine(parts: EngineParts): Engine {
     training,
     riding: (pig) => indoors.inside(pig) !== null,
     tumbles,
-    wear: (pig, clip) => anim.setClip(pig, clip)
+    wear: (pig, clip) => anim.setClip(pig, clip),
+    emit: bus.emit
   })
 
   const battle = createBattle({

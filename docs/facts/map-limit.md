@@ -44,11 +44,23 @@
   home, where the exe's water search starts it after five frames in any mode but the
   acting pig's. `lib/game/walkAway.ts`, which aims at the pig's own offset in the shore
   tile rather than the centre.
-- `[gap]` **The three ways the exe kills it are senyaak/pigs-of-worldwar#32:** past
-  ±15871 at once (0x46CF10), still out after 500 frames (0x46CEDC), no ray finding a
-  tile (0x4730D5). Until then each takes the training ground's arm of the first two: x
-  and z clamped to ±12288 (0x46D0B5..0x46D17C), so the pig is put on the line, alive,
-  and the turn goes on. `putOnTheLine`, `lib/game/walkHome.ts`; `flightStep`,
-  `lib/game/locomotion.ts`.
+- `[exe]` **Past ±15871 it dies at once, flying or not**, and so does a pig **still out
+  after 500 frames**, walk or no walk, about 33 seconds (0x46CF10, 0x46CEDC against
+  `[game+0x4E0]`, 0x1F4 written at 0x48F2F4). It is put back at its own cell first, which
+  is where it stood a frame before, and comes apart there: no dying, the gib's bang
+  (0x46CFF2, 0x46D076, kind 3). It is tallied as killed, and if it was the pig whose turn
+  it was the turn is handed on; anybody else's death leaves the turn alone (0x46D02F..
+  0x46D039). The test sits in the pig's own per-frame update, not in the flight.
+  `offTheMap`, `lib/game/walkHome.ts`; `terrain/boundary.md`.
+- `[exe]` **On the training ground the same arm puts it on the line instead**, x and z
+  clamped to ±12288, alive, and a flight flies on from there (0x46D087..0x46D17C).
+- `[exe]` **A search that finds no tile on any of its eight rays kills it on the spot**,
+  the drowning's own end, with the turn handed on if it was acting (0x4730D5..0x47320F).
+  No training-ground test stands in that arm, so it kills there too. Which dying it gets
+  is not read; it takes the ordinary one, as the swim's no-shore death does.
+  `noWayHome`, `lib/game/walkHome.ts`.
+- `[gap]` **A corpse thrown past ±15871** is killed again by the exe's same arm (it asks
+  no health): tallied a second time and gibbed. Here a dead pig is left out of the test
+  and flies on. The height half of the test (0x8002..0x7FFE) is not built either.
 - **The AI's grid does not move with this.** `lib/game/pathgrid.ts` is derived from the
   line, which is why its plans sit on ±12032: the grid's own corner, not a map edge.
