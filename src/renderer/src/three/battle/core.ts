@@ -14,6 +14,7 @@ import type { DropInArt } from '../dropIn'
 import type { EffectArt } from '../effects'
 import type { GrenadeArt } from '../grenades'
 import type { HeldWeapons } from '../heldWeapon'
+import type { HoofPuffArt } from '../hoofPuffs'
 import type { ActiveMarker } from '../marker'
 import type { MineArt } from '../mineArt'
 import type { MineGround } from '../mineGround'
@@ -57,6 +58,7 @@ export interface SceneCore {
   mines: Engine['mines']
   effects: Engine['effects']
   effectArt: EffectArt
+  hoofPuffArt: HoofPuffArt
   airDrops: Engine['airDrops']
   dropIn: Engine['dropIn']
   weapons: HeldWeapons

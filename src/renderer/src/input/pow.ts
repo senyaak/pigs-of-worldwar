@@ -72,6 +72,12 @@ export interface DebugHooks {
   /** Each of those sprites as last drawn: WORLD space, with its cloud's authored
    * colour and age (three/effects.ts). */
   fireball(): { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+  /** Lay the hooves' puffs out as they are, or as if none were up
+   * (three/hoofPuffs.ts). */
+  paintHoofPuffs(live: boolean): void
+  /** Each of their sprites as last drawn: WORLD space, with its cloud's authored
+   * colour and age (three/hoofPuffs.ts). */
+  hoofPuffs(): { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
   /** What the map script is still holding back, and what is in the air. */
   script(): { absent: number[]; falling: number }
   /** How many bullets are in flight (three/shots.ts). */

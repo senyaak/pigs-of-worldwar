@@ -8,6 +8,7 @@ import type { AirDropArt } from '../airDrop'
 import type { Chase } from '../chase'
 import type { DropInArt } from '../dropIn'
 import type { Faces } from '../faces'
+import type { HoofPuffArt } from '../hoofPuffs'
 import type { MapProps } from '../props'
 import type { RemainsArt } from '../remains'
 import type { Squad } from '../squad'
@@ -25,6 +26,8 @@ export interface SceneListeners {
   airDropArt: AirDropArt
   onCollected: (collected: Collected) => void
   subject: Subject
+  /** The puffs the hooves throw (three/hoofPuffs.ts). */
+  hoofPuffArt: HoofPuffArt
   /** Built after the engine, and asked for only when a death has finished. */
   remainsArt: () => RemainsArt
 }
@@ -40,7 +43,8 @@ export interface SceneListeners {
  * dummies standing on it that the script has not placed yet.
  */
 export const listen = (scene: SceneListeners): void => {
-  const { bus, props, dropInArt, faces, squad, chase, airDropArt, onCollected, subject, remainsArt } = scene
+  const { bus, props, dropInArt, faces, squad, chase, airDropArt, onCollected, subject, hoofPuffArt, remainsArt } =
+    scene
   bus.on(
     handling({
       shown: ({ id, visible }) => props.show(id, visible),
@@ -90,6 +94,9 @@ export const listen = (scene: SceneListeners): void => {
       blasted: ({ at, effect }) => {
         if (effect !== HEAL_EFFECT_ID) chase.shake(at)
       },
+      // A HOOF HAS LANDED, and it throws the ground's puff where it touched
+      // (lib/game/hoofPuff.ts; the sound is the audio's half of the same event).
+      stepped: ({ at, surface }) => hoofPuffArt.throw(at, surface),
       crateSent: ({ id }) => airDropArt.open(id),
       crateLanded: ({ id }) => airDropArt.land(id),
       canopiesCut: () => airDropArt.cutAll(),

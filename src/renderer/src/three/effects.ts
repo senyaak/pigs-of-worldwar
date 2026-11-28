@@ -141,7 +141,7 @@ function shape(band: Band, one: Ring): void {
  * traced. A hard square would read as a box rather than smoke, and this is
  * the cheapest thing that does not.
  */
-function buildPuffTexture(): THREE.CanvasTexture {
+export function buildPuffTexture(): THREE.CanvasTexture {
   const size = 64
   const canvas = document.createElement('canvas')
   canvas.width = size
