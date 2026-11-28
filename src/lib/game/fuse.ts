@@ -18,7 +18,7 @@
 // caller's, because a flame is drawn rather than played and `lib/game` never
 // reaches for `Math.random`.
 
-import { advanceCloud, aimBlob, cloudSpent } from './cloud'
+import { CLOUD_STEP, advanceCloud, aimBlob, cloudSpent } from './cloud'
 import type { Blob, CloudRecords } from './cloud'
 
 /** One channel triple, five bits each, as everywhere in the effect system. */
@@ -89,7 +89,8 @@ export function beginFuse(random: () => number): Fuse {
     blobs.push({ x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 })
     colours.push([red, Math.floor(random() * greens), blue])
   }
-  return { age: 0, gravity, size, blobs, colours, frame: 0 }
+  // The trail's step is Init's 5 (0x4892aa), the same as a stage's cloud.
+  return { age: 0, step: CLOUD_STEP, gravity, size, blobs, colours, frame: 0 }
 }
 
 /**
