@@ -108,6 +108,11 @@ export const exposeDebug = (core: SceneCore): void => {
     paintEffects: (live) => effectArt.draw(live ? state.now.effects : []),
     smoke: () => effects.smoke(),
     fire: () => effects.fire(),
+    fireball: () =>
+      effectArt.fireball().map(({ at, colour, age }) => {
+        const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
+        return { x, y, z, colour, age }
+      }),
     script: () => ({ absent: scenery.waiting(), falling: airDrops.falling() }),
     shots: () => shots.live().length,
     aim: () => battle.aim(),

@@ -495,9 +495,16 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   pistol: { sound: 'L_PISTOL', volume: 100, pitch: 100 },
   rifle: { sound: 'L_RIFLE', volume: 100, pitch: 100 },
-  // …and which barrel makes which noise. Only the two above are decoded, and
-  // they are the two that matter; the rest borrow the rifle's and say so here
-  // rather than in the engine, because a sound NAME is this file's business.
+  /**
+   * The SNIPER RIFLE going off: the rifle's own `L_RIFLE`, played DEEPER. Skill
+   * 11's arm (0x47a4cc, entry 5 of the table at 0x47cf8c) pushes index **0x2B**
+   * at volume 100 and pitch **0x5A = 90** into `Sound::Play` at 0x47a501 — the
+   * same file as the rifle at nine tenths of the rate. `weapons/fire/bazooka.md`.
+   */
+  sniper: { sound: 'L_RIFLE', volume: 100, pitch: 90 },
+  // …and which barrel makes which noise is `BARREL_SOUND` below; a gun it does
+  // not name borrows the rifle's, and says so here rather than in the engine,
+  // because a sound NAME is this file's business.
   /**
    * A canopy opening. DECODED, and it settles a question this field used to
    * carry: `StartParachuting` calls `Sound::Play` directly at 0x471777 with
@@ -578,16 +585,30 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
  * `Sound::Play(0x24, 100, 100)` at 0x47ae9d, and index 36 of `Audio/sfxday.srl`
  * is **L_BAZOO**.
  *
- * The rest of the column, read at the same time and NOT wired, because each one
- * would change a noise nobody has asked about: 6 PISTOL 42 `L_PISTOL`, 7 RIFLE
- * 43 `L_RIFLE`, 11 SNIPER 43 at pitch **90**, 19/20 GRENADE 40 `L_MINETR` (the
- * pin, not a blast), 30 GRENADE LAUNCHER 36 like the bazooka, 37 TNT 35
- * `L_ARTIL`. They are one line each the day they are wanted.
+ * The rest of the column, read at the same time (`weapons/fire/bazooka.md`):
+ * 6 PISTOL 42 `L_PISTOL` (0x47a26f), 7 RIFLE 43 `L_RIFLE` (0x47a32b), 11 SNIPER
+ * 43 at pitch **90** (0x47a501), 30 GRENADE LAUNCHER 36 `L_BAZOO` like the
+ * bazooka (0x47b143) — each a `Sound::Play(index, 100, pitch)` inside its own
+ * arm. 30 has no lob row in this engine yet (lib/game/grenade.ts), so its line
+ * is heard the day the launcher can be fired.
+ *
+ * **19/20 GRENADE is NOT here, and the note's row for it does not hold.** It
+ * gives the hand grenade 40 `L_MINETR` at 0x47b1ca, but that arm, read from its
+ * first instruction to its jump into the shared tail (0x47b2c3), calls
+ * `Sound::Play` nowhere directly, and neither does that tail; its two calls
+ * through the pig's controller and the tail's effect calls are unread. And the
+ * grenade's arming arm (0x4369e3, `[+0xA2]` = 2) is not the one that clicks —
+ * that is index 1's, the mines'. Whether a thrown grenade makes any report is open
+ * (docs/todo/barrel-sounds-and-grenade-model.md); until it is read, it is thrown
+ * in silence, as before.
  */
-export const BARREL_SOUND: Record<number, 'pistol' | 'rifle' | 'bazooka' | 'mortar'> = {
+export const BARREL_SOUND: Record<number, 'pistol' | 'rifle' | 'sniper' | 'bazooka' | 'mortar'> = {
   6: 'pistol',
+  7: 'rifle',
+  11: 'sniper',
   28: 'mortar',
-  29: 'bazooka'
+  29: 'bazooka',
+  30: 'bazooka'
   // **37 TNT is deliberately NOT here.** Its own index is read — 35 `L_ARTIL`,
   // off the same column as the bazooka's — and play refused it: a charge being
   // put on the ground is not a weapon going off, and what it makes is a fuse.

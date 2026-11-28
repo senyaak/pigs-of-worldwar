@@ -113,7 +113,7 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
     listen: handling({
       // ——— weapons ———
       // A barrel this table names, or the rifle's report for any GUN it does not
-      // — the thirteen guns all sound alike enough for one stand-in and say so
+      // — a gun whose own arm is not read yet borrows it, and says so
       // (audio/battle.ts). A LOB with no entry makes no report at all: a grenade
       // leaving the hand is not a gunshot.
       fired: ({ skill }) => {
