@@ -40,8 +40,8 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 
 - [ai-after-the-rewrite.md](todo/ai-after-the-rewrite.md) — the freeze, a foe as an obstacle, the plan's cost
 - [ambience.md](todo/ambience.md) — the distant battle and the birds must sound off-screen
-- [b16-read-not-built.md](todo/b16-read-not-built.md) — 40 MINE SHELL, the super airburst
-- [b18-level2-dead-skills.md](todo/b18-level2-dead-skills.md) — 32 SUPER AIRBURST, 50 JETPACK, the MG burst, the dart, the suicide camera
+- [b16-read-not-built.md](todo/b16-read-not-built.md) — 40 MINE SHELL
+- [b18-level2-dead-skills.md](todo/b18-level2-dead-skills.md) — 50 JETPACK, the MG burst, the dart, the suicide camera
 - [b22-what-is-left-to-read.md](todo/b22-what-is-left-to-read.md) — the fire table's build list: 30, 15, 16, 34, 50, and small threads
 - [b23-hero-kit.md](todo/b23-hero-kit.md) — 53 MEDIC, 56 SHOCKWAVE, 57 the airlift, 58/59 the air strikes
 - [b24-blast-throw.md](todo/b24-blast-throw.md) — the blast's throw takes the exe's doubled vertical
@@ -53,7 +53,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [frontend-open-threads.md](todo/frontend-open-threads.md) — the campaign screens' loose threads
 - [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) — VOLUME CONTROL, CONTROLLER SETUP, CREDITS, the quit confirms
 - [frontend-particles.md](todo/frontend-particles.md) — steam, sparks and sparkles on the menus
-- [gas-family.md](todo/gas-family.md) — the afflicted stance, the green face, 23/24/25, the swamp, the gas shell, the AI and plumes
+- [gas-family.md](todo/gas-family.md) — the afflicted stance, the sick sounds, 23/24/25, the swamp, the gas shell, the AI and plumes
 - [getting-inside.md](todo/getting-inside.md) — the barrel camera, pigs that start inside, enemy-held buildings
 - [objectives-machine.md](todo/objectives-machine.md) — object actions, record links, medals, the four spawned models
 - [sergeant-medals.md](todo/sergeant-medals.md) — the medal economy and the sergeant's lines that hang off it

@@ -181,8 +181,8 @@ export const start = async (
     ? { model: canopyResult.model, textures: canopyResult.textures }
     : null
 
-  // …and the faces a pig's head swaps to on the way down (three/faces.ts).
-  // Failing it costs only the expression: everyone keeps the resting face.
+  // …and the faces every pig's eyes and mouth are drawn in (three/faces.ts).
+  // Failing it costs only the expression: everyone keeps the pair its head bakes in.
   const facesResult = await window.api.loadTims('Chars/FACES.MTD')
   if (!facesResult.ok) reportFailure(`opening ${name} without face art`, facesResult.error)
   const faces = facesResult.ok ? facesResult.images : []

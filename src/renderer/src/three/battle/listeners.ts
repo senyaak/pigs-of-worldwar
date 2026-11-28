@@ -7,7 +7,6 @@ import type { Collected } from '../../../../lib/game/scenery'
 import type { AirDropArt } from '../airDrop'
 import type { Chase } from '../chase'
 import type { DropInArt } from '../dropIn'
-import type { Faces } from '../faces'
 import type { HoofPuffArt } from '../hoofPuffs'
 import type { MapProps } from '../props'
 import type { RemainsArt } from '../remains'
@@ -20,7 +19,6 @@ export interface SceneListeners {
   bus: BattleBus
   props: MapProps
   dropInArt: DropInArt
-  faces: Faces
   squad: Squad
   chase: Chase
   airDropArt: AirDropArt
@@ -43,20 +41,13 @@ export interface SceneListeners {
  * dummies standing on it that the script has not placed yet.
  */
 export const listen = (scene: SceneListeners): void => {
-  const { bus, props, dropInArt, faces, squad, chase, airDropArt, onCollected, subject, hoofPuffArt, remainsArt } =
-    scene
+  const { bus, props, dropInArt, squad, chase, airDropArt, onCollected, subject, hoofPuffArt, remainsArt } = scene
   bus.on(
     handling({
       shown: ({ id, visible }) => props.show(id, visible),
       taken: ({ id }) => props.take(id),
-      dropOpened: ({ pig }) => {
-        dropInArt.open(pig)
-        faces.scare(pig)
-      },
-      // The canopy goes on a CUT and on the ground alike; the face only calms
-      // on landing — a pig falling free has even more to be scared of.
+      dropOpened: ({ pig }) => dropInArt.open(pig),
       dropCut: ({ pig }) => dropInArt.cut(pig),
-      dropLanded: ({ pig }) => faces.calm(pig),
       // A DYING has begun: the camera comes to the pig's FACE for the length
       // of the clip — play's word on the original ("камера на свинью С ЛИЦА,
       // и она умирает"). The exe re-points its subject the same way (mode 16,

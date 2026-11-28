@@ -286,6 +286,8 @@ export interface DebugParts {
    * a paint spec can look at the empty spot from the view it had
    * (e2e/002/proving-dummies.spec.ts). */
   fell: (pig: Pig['id']) => void
+  /** Put the gas's bite on this pig (lib/game/poison.ts). */
+  poison: (pig: Pig['id']) => void
   /** Each living pig's plate, in a view this big and with no lift over the
    * crown (three/squad.ts): where a pig stands on the screen. */
   plates: (width: number, height: number) => PigPlate[]
@@ -313,6 +315,9 @@ export function exposeBattleDebug(parts: DebugParts): void {
       currentHeading: () => game.currentPig.heading,
       flingOther: parts.flingOther,
       fell: parts.fell,
+      poison: parts.poison,
+      faces: () =>
+        squad.members.map((soldier) => ({ id: soldier.pig.id, name: soldier.pig.name, ...soldier.face() })),
       plates: parts.plates,
       // What a hoof landing NOW would sound like — the deck under the pig where
       // there is one and the tile it is over otherwise, which is the footstep's

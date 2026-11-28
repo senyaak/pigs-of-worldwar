@@ -11,9 +11,11 @@ build). Still open, smallest first:
   LOOKING GORMLESS otherwise (0x4721d9, `anim/idle.md`), re-picked one frame in
   eight from the standing state. Here a poisoned pig stands about like anyone,
   because the idle cycle is not modelled at all (`docs/facts/animation.md`).
-- **The GREEN FACE, if there is one** — the FACES.MTD picker past the load at
-  0x486030 is unread; play's memory says a poisoned pig looks sick. `P_COUGH1`
-  and `P_SICK` sit in the banks unwired beside it.
+- **A poisoned pig SOUNDS sick** — `P_SICK` at its turn's opening and in
+  place of its death line; `P_COUGH1` is never played
+  (senyaak/pigs-of-worldwar#206). Its FACE is built (there is no green one,
+  [../facts/animation.md](../facts/animation.md)); a speaking pig's lip flap
+  and the face a hit sets are senyaak/pigs-of-worldwar#261.
 - **24 FREEZE, 25 MADNESS** — rows corrected, statuses not built: both burst
   as plain stand-ins.
 - **23 CONFUSION does nothing when used**, as in the PC exe — play's ruling,

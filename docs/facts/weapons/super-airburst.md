@@ -1,0 +1,36 @@
+# The super airburst (32)
+
+- `[exe]` **A SUPER AIRBURST is the airburst's row with less reach and more
+  bite.** Record 0x4D7D00 has +0x10 = 0x185, id 389, kind 1, and +0x14 low
+  byte 1, the gauge (`weapons/cluster.md`; 32 is in the gauge list at 0x493796,
+  `weapons/fire/gauge.md`). Row 1 (0x4C2058) is row 0 to the dword bar two: a
+  blast field of 1024 against the airburst's 1536, and fifty points against
+  forty. The same contact class (0x43200C), the same unread fuse of 125.
+  `lib/game/grenade.ts`, the row of skill 32. No kit carries it; a crate can
+  (`unit/weapons/unclaimed.spec.ts`).
+- `[exe]` **It bursts for fifty, then lets go TWO WHOLE AIRBURSTS.** Its
+  destructor (0x433763) draws effect 0x5A, then loops twice (0x433986): each
+  child is id 0x184 = 388, the airburst's own shell, at aim 0x3E8 and charge
+  0x9C4, its yaw the shell's own less 0x800 a child (0x4338A6..0x4338B8) — so
+  the two go half a turn apart — and its height 40 above the one before
+  (0x4338D1..0x4338E0). The camera re-seats on the second (0x433907..0x43394C).
+  Each child is then an airburst, forty points and five twenty-point
+  sub-shells ([airburst.md](airburst.md)): one blast and twelve after it,
+  50 + 2 × (40 + 5 × 20) = 330 on one body at the worst. `Lob.scatter` with
+  the airburst as its child, thrown at `lobs.ts`'s detonation seam.
+  `unit/superAirburst.spec.ts` fires one through the real attack.
+- `[exe]` **Its two children draw effect 0x53, parameter row 1, not 0x5A.** The
+  super sets the global `[0x51BAB8]` to 2 after its own blast (0x4337FF), and an
+  airburst that bursts while it is set decrements it and draws 0x53
+  (0x433431..0x43343D) where it would draw 0x5A. The global's address appears
+  four times in the exe (0x4333DD, 0x433433, 0x43343F, 0x433801), none of them a
+  reset, and a doused shell's destructor quits before its arm (0x4328C9): a
+  child that drowns leaves the mark for the next airburst. `lobs.ts` keeps the
+  count (`Lob.marks`, `Lob.marked`) for as long as the battle's lobs live.
+- `[gap]` **The airburst's four gaps are the super's too.** Row 1's +0x1D is 1,
+  so a second FIRE press bursts it in the air ([#244](https://github.com/senyaak/pigs-of-worldwar/issues/244)); its own 0x5A is row 3,
+  drawn here as row 0 ([#245](https://github.com/senyaak/pigs-of-worldwar/issues/245)); id 389 is `WE_SUPAB` in the name table
+  (`objects/name-table.md`), and it flies as the hand's `airbrst` ([#246](https://github.com/senyaak/pigs-of-worldwar/issues/246)); its
+  fire arm is 31's, 0x47AF2A, `L_MORT` at pitch 95, not played
+  ([#247](https://github.com/senyaak/pigs-of-worldwar/issues/247)).
+  [airburst.md](airburst.md) has each in full.

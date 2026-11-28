@@ -9,7 +9,7 @@ already built. Both are in now — read first (`weapons/cluster.md`,
 `weapons/suicide.md`, `weapons/level2.py` in the disasm repo), then built;
 `docs/history/weapons.md` has the session.
 
-**The failure mode they had is worth naming, because two skills still have
+**The failure mode they had is worth naming, because one skill still has
 it.** A skill with no row in any of the four tables falls through `attack.ts`
 to the melee default, which answers `false` for anything without a blade — so
 the fire key did NOTHING, spent no round, ended no turn and said nothing. It
@@ -18,11 +18,6 @@ was reachable in play: the mortar is in two shipped kits. Still like that:
 - **50 JETPACK** (kits 4, 14, 15, 16) — no row anywhere, and its camera mode
   0x0A is read and not built either. Not a projectile at all: it is movement,
   and nothing has been read for how it flies.
-- **32 SUPER AIRBURST** — a 50-point blast that fires two whole 31 AIRBURST
-  shells 180° apart, read and unbuilt; nothing carries it. 31 itself is built
-  ([../facts/weapons/airburst.md](../facts/weapons/airburst.md)), and what it
-  still lacks — the hand-detonate, its two effect rows, its model, its
-  report — is listed there.
 
 And **8 RIFLE BURST / 9 MACHINE GUN still fire one round a press**: the MG
 burst cap (edi=5, first round ×5) is read and unfielded, which leaves 9 strictly

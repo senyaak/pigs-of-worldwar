@@ -24,6 +24,12 @@ export interface DebugHooks {
   flingOther(speed?: number): { pig: number; x: number; z: number } | null
   /** Bring this pig down with nobody's blow behind it, and the turn unspent. */
   fell(pig: Pig['id']): void
+  /** Put the gas's bite on this pig, as a cloud's touch does (lib/game/poison.ts).
+   * Staging, not a move: no spec should have to throw a canister to get one. */
+  poison(pig: Pig['id']): void
+  /** Every drawn pig's FACE: the names of the textures its eyes and mouth groups
+   * wear right now, off the materials themselves (three/faces.ts). */
+  faces(): { id: Pig['id']; name: string; eyes: string[]; gob: string[] }[]
   /** Each living pig's plate in a view this big, with no lift over the crown. */
   plates(width: number, height: number): PigPlate[]
   /** The terrain TYPE the acting pig is standing on — the tile byte's low five

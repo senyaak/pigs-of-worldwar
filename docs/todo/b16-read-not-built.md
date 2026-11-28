@@ -1,4 +1,4 @@
-# B16. READ AND NOT BUILT — a family that changed shape — 2026-08-31
+# B16. READ AND NOT BUILT — 40 MINE SHELL — 2026-08-31
 
 All of it came out of the same session as B14/B15. Each is READ; none is guessed;
 none is built.
@@ -42,10 +42,3 @@ menu merge, the barrel as the muzzle, and six lob rows — the `mines.ts` work
 for 40 and the gas stream for 41 are already read, and 42 is the fire-rain
 droplet `fire.md` has had since 2026-08-24. No class ever holds these skills
 and no shipped crate carries them; `CLASS_KIT` is right to leave them out.
-
-31 AIRBURST is built ([../facts/weapons/airburst.md](../facts/weapons/airburst.md)).
-32 SUPER AIRBURST is not: it is **CONTACT, not timed** like 31 (the
-constructor's state machine, 0x43200C), and fires **two whole airburst shells
-180° apart** off its own 50-point one — 330 on one body, twelve detonations,
-its children drawing effect row 1 where 31's own draws row 3 (the global
-`[0x51BAB8]`). Every number is in `cluster.md`.

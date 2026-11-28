@@ -11,7 +11,7 @@
 // The parts it wires live in `battle/`, sharing one core (`battle/core.ts`).
 
 import type { Battle } from '../../../lib/game/battle'
-import { createEngine } from '../../../lib/game/engine'
+import { createEngine, STEP_SECONDS } from '../../../lib/game/engine'
 import type { BattleBus } from '../../../lib/game/events'
 import type { Game, Pig } from '../../../lib/game/game'
 import type { Blip, Eye } from '../../../lib/game/scanner'
@@ -101,8 +101,8 @@ export interface BattleAssets {
    * under. Null is fine: a map whose squad parachutes simply stands instead
    * of dropping under nothing (three/dropIn.ts). */
   canopy: { model: Model; textures: Texture[] } | null
-  /** `Chars/FACES.MTD` — the alternate eyes and mouths a pig's face swaps to
-   * (three/faces.ts). Empty is fine: every pig keeps its resting face. */
+  /** `Chars/FACES.MTD` — the eyes and mouths every battle pig's face is drawn in
+   * (three/faces.ts). Empty is fine: every pig keeps the pair its head bakes in. */
   faces: TimImage[]
   /** The dome the map stands under, already skinned with its own mood
    * (lib/game/sky.ts). Null is fine: the battle falls back on the flat clear
@@ -262,7 +262,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   // The level opens with whoever the map's markers say drops in. Built after
   // the squad because it LIFTS them off it.
   const dropInArt = createDropInArt(squad, assets.canopy)
-  /** …and the face a pig wears on the way down (three/faces.ts). */
+  /** …and every pig's face, rolled off its clip, health and poison
+   * (three/faces.ts). */
   const faces = createFaces(squad, assets.faces)
   /** The canopy art a descent wears, and the record it lifts (three/airDrop). */
   const airDropArt = createAirDropArt(props, assets.canopy)
@@ -296,7 +297,6 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     bus,
     props,
     dropInArt,
-    faces,
     squad,
     chase,
     airDropArt,
@@ -487,6 +487,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // …and then everything that SHOWS it. Every mixer is brought into line with
     // what the engine now says each pig wears (three/wear.ts).
     wear.apply(state.now.pigs, engine.alpha())
+    faces.draw(state.now.pigs, steps * STEP_SECONDS)
     show(core, delta)
     marker.bob(state.time)
     // …and what the engine says is in the air gets drawn where it now is. Once

@@ -67,6 +67,9 @@ export interface PigShot {
    * `Pig.hidden`, the way `health` mirrors the pig's.
    */
   hidden: boolean
+  /** Carrying the gas's bite (lib/game/poison.ts) — what the face rolls off,
+   * beside the health (lib/game/face/pick.ts). */
+  poisoned: boolean
 }
 
 /** One thing in the air. Bullets and grenades share a shape because what is
