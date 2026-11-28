@@ -105,11 +105,7 @@ test('the cloud: twenty records in the cone, gravity 10, size 2, five frames', {
 // senyaak/pigs-disasm#81). Until it is, `throwHoofPuff` asks no mood and a night
 // map throws the day's puffs; the spec for the night case is written from that
 // read, not before it.
-test.fixme(
-  'on a night map only the water is filled; what the other grounds draw is open (pigs-disasm#81)',
-  { tag: '@nodata' },
-  () => {}
-)
+test.fixme('a night map: only water is filled, the rest is open (pigs-disasm#81)', { tag: '@nodata' }, () => {})
 
 test('the puff comes off the hoof: bone 11 for foot 1, bone 14 for foot 2, the feet for 0', { tag: '@nodata' }, () => {
   // exe: effects/hoof-puff.md, 0x475293 and 0x475311 — the bone-to-world call
