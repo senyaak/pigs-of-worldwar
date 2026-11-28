@@ -40,20 +40,22 @@ import { PIG_RADIUS } from './obstacles'
 /**
  * What a burst throws out — the shape every scattering destructor shares.
  *
- * They differ in six numbers and nothing else, so they are six fields
- * rather than three branches:
+ * They differ in seven numbers and nothing else, so they are seven fields
+ * rather than four branches:
  *
- * | | CLUSTER (0x43290E) | MORTAR (0x4339A6) | AIRBURST (0x4333DC) |
- * | - | - | - | - |
- * | child | bomblet, id 421 | sub-shell, id 399 | sub-shell, id 399 |
- * | ring | four at 0x3E8 (≈88°) | three at 0x3B6 (83.5°) | four at 0x3B6 |
- * | yaw step | 0x400 — a quarter turn | 0x555 — a third | 0x400 |
- * | upright | one more, dead vertical at 0x400 | none | one more at 0x400 |
- * | seeded | no, the loop starts at 0 | yes, off the shell's own yaw | yes |
- * | lift | 40 | 40 | **200** |
+ * | | CLUSTER (0x43290E) | MORTAR (0x4339A6) | AIRBURST (0x4333DC) | SUPER AIRBURST (0x433763) |
+ * | - | - | - | - | - |
+ * | child | bomblet, id 421 | sub-shell, id 399 | sub-shell, id 399 | a whole AIRBURST, id 388 |
+ * | ring | four at 0x3E8 (≈88°) | three at 0x3B6 (83.5°) | four at 0x3B6 | two at 0x3E8 |
+ * | yaw step | 0x400 — a quarter turn | 0x555 — a third | 0x400 | 0x800 — a half |
+ * | upright | one more, dead vertical at 0x400 | none | one more at 0x400 | none |
+ * | seeded | no, the loop starts at 0 | yes, off the shell's own yaw | yes | yes |
+ * | lift | 40 | 40 | **200** | 40 |
+ * | charge | 0xFFF | 0xFFF | 0xFFF | **0x9C4** |
  *
  * Each steps the spawn HEIGHT per child so none is born inside the one
- * before it, and all three throw at FULL charge.
+ * before it. The first three throw at FULL charge; the super's two leave at
+ * 0x9C4, so its children fly at 500 × 0x9C4 >> 12 ≈ 305 a frame.
  */
 export interface Scatter {
   /** The pseudo-skill each child flies as — `BOMBLET`, `SUB_SHELL`. */
@@ -72,6 +74,9 @@ export interface Scatter {
   seeded: boolean
   /** Spawn heights stepped this far apart, in the order the exe makes them. */
   lift: number
+  /** The charge every child is constructed with, on the gauge's own 0..0xFFF
+   * scale (`GAUGE_FULL`): the constructor's speed is `row.speed * charge >> 12`. */
+  charge: number
 }
 
 /** One lobbed weapon's row, read out of 0x4c2030 the same way a gun's is. */
@@ -213,6 +218,22 @@ export interface Lob {
    */
   scatter?: Scatter
   /**
+   * **The SUPER AIRBURST's mark** — how many of the airbursts that burst after
+   * this one draw their `marked` effect instead of their own.
+   *
+   * The exe keeps it in one global, `[0x51BAB8]`, with four references and no
+   * more (0x4333DD, 0x433433, 0x43343F, 0x433801): kind 1's destructor SETS it
+   * to 2 after its own blast and before its two children (0x4337FF), and kind
+   * 0's destructor reads it first — nil draws its own 0x5A, anything else is
+   * decremented and draws 0x53 instead (0x4333DC). Nothing else writes it, so a
+   * child that never bursts (doused) leaves the mark for the next airburst.
+   * `weapons/cluster.md` in the disasm repo. `lobs.ts` keeps the count.
+   */
+  marks?: number
+  /** …and the effect a row with this field draws while the mark is set: 0x53,
+   * parameter row 1, on the AIRBURST. */
+  marked?: number
+  /**
    * **Whether the burst PUTS POINTS ON instead of taking them off.**
    *
    * Kind 37's destructor arm (0x4331D1) spawns effect **0x60** with the row's
@@ -252,7 +273,7 @@ const LOBS: Record<number, Lob> = {
    * **0x46** (0x43290E), which resolves to parameter row 0 like the
    * grenade's 0x54, so the picture is the same and the id is kept for
    * faithfulness' sake. Worst case on one body: 30 + 5×15. */
-  20: { id: 413, kind: 25, speed: 300, fuse: 150, arming: 3, damage: 3840, blast: 1024, force: 2600, friction: 1228 / FIXED, restitution: 3276 / FIXED, contact: false, effect: 0x46, scatter: { child: 0x100, count: 4, aim: 0x3e8, step: 0x400, upright: 0x400, seeded: false, lift: 40 } },
+  20: { id: 413, kind: 25, speed: 300, fuse: 150, arming: 3, damage: 3840, blast: 1024, force: 2600, friction: 1228 / FIXED, restitution: 3276 / FIXED, contact: false, effect: 0x46, scatter: { child: 0x100, count: 4, aim: 0x3e8, step: 0x400, upright: 0x400, seeded: false, lift: 40, charge: 0xfff } },
   /** 21 HIGH EXPLOSIVE — sixty points at the core over a 1536 field: the
    * heaviest thing a pig throws. */
   21: { id: 417, kind: 29, speed: 300, fuse: 150, arming: 3, damage: 7680, blast: 1536, force: 3900, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false },
@@ -341,7 +362,7 @@ const LOBS: Record<number, Lob> = {
    * again (lib/game/ammo.ts) — and the report is index **0x29** at 100/100
    * off the fire arm (0x47ade5).
    */
-  28: { id: 430, kind: 42, speed: 500, fuse: 0, arming: 0, damage: 6400, blast: 2048, force: 3900, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, effect: 0x58, scatter: { child: 0x101, count: 3, aim: 0x3b6, step: 0x555, upright: 0, seeded: true, lift: 40 } },
+  28: { id: 430, kind: 42, speed: 500, fuse: 0, arming: 0, damage: 6400, blast: 2048, force: 3900, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, effect: 0x58, scatter: { child: 0x101, count: 3, aim: 0x3b6, step: 0x555, upright: 0, seeded: true, lift: 40, charge: 0xfff } },
   /**
    * **31 AIRBURST — the PYROTECH's, and it bursts on CONTACT, not in the
    * air.** Record +0x10 is 388, so it is kind **0**, the first row of the
@@ -364,10 +385,32 @@ const LOBS: Record<number, Lob> = {
    * release throws (`weapons/fire/gauge.md`).
    *
    * The effect id is 0x5A only while the global `[0x51BAB8]` is nil
-   * (0x4333DC); 32 SUPER AIRBURST is its one writer, for its own two
-   * children, and 32 is not built.
+   * (0x4333DC); set, it draws **0x53** (parameter row 1) and counts the mark
+   * down (`marked`). 32 SUPER AIRBURST is its one writer, for its own two
+   * children (`marks`).
    */
-  31: { id: 388, kind: 0, speed: 500, fuse: 125, arming: 0, damage: 5120, blast: 1536, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, effect: 0x5a, scatter: { child: 0x101, count: 4, aim: 0x3b6, step: 0x400, upright: 0x400, seeded: true, lift: 200 } },
+  31: { id: 388, kind: 0, speed: 500, fuse: 125, arming: 0, damage: 5120, blast: 1536, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, effect: 0x5a, scatter: { child: 0x101, count: 4, aim: 0x3b6, step: 0x400, upright: 0x400, seeded: true, lift: 200, charge: 0xfff }, marked: 0x53 },
+  /**
+   * **32 SUPER AIRBURST — one blast, then two whole AIRBURSTS.** Record
+   * 0x4D7D00: +0x10 is 0x185 = 389, so kind **1**, the row after 31's
+   * (0x4C2058), and +0x14 is 0x101 — the gauge and the aim, like 31's. The
+   * row is 31's to the dword bar two: a blast field of **1024** where 31 has
+   * 1536, and damage **6400 — fifty points**. Same contact class (arming 0,
+   * a2 0, state 2 at 0x43200C), the same unread fuse of 125, the same
+   * 0.0999 material (`weapons/cluster.md`).
+   *
+   * Its destructor (0x433763) draws its own **0x5A** with no test of the
+   * global, sets the mark to **2** (0x4337FF, `marks`), and loops twice
+   * (0x433986): each child is **id 0x184 = 388 — the AIRBURST's own shell**,
+   * at aim **0x3E8**, yaw the shell's own less 0x800 a child (0x4338A6..
+   * 0x4338B8) — so the two go half a turn apart —, height y + 40 a child
+   * (0x4338D1..0x4338E0), charge **0x9C4** (0x43384E), the thrower kept as
+   * owner (0x4338E9). The camera re-seats on the SECOND, mode 0x0B
+   * (0x433907..0x43394C). Each child is then a whole airburst, five
+   * sub-shells and all, drawing 0x53 on the mark: one blast and twelve after
+   * it, 50 + 2 × (40 + 5 × 20) = **330 on one body** at the worst.
+   */
+  32: { id: 389, kind: 1, speed: 500, fuse: 125, arming: 0, damage: 6400, blast: 1024, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, effect: 0x5a, scatter: { child: 31, count: 2, aim: 0x3e8, step: 0x800, upright: 0, seeded: true, lift: 40, charge: 0x9c4 }, marks: 2 },
   /**
    * **THE TANK'S THREE — 47, 48 and 49**, the only weapons in the game a pig
    * cannot carry: model 0 and attack clip -1 in every record, and an arm that
@@ -460,6 +503,8 @@ export interface Shard {
   /** How far ABOVE the burst it is born: `lift` times its place in the
    * order, so none is inside the one before it. */
   rise: number
+  /** The charge it leaves with, 0..`GAUGE_FULL` (`Scatter.charge`). */
+  charge: number
 }
 
 /**
@@ -468,8 +513,9 @@ export interface Shard {
  *
  * The head is the one the CAMERA rides, and every destructor re-seats on the
  * LAST child it makes (0x432BA8 for the cluster, 0x433C45 for the mortar,
- * 0x433709 for the airburst): the dead-vertical fifth of the cluster and the
- * airburst, the mortar's third round the ring. So
+ * 0x433709 for the airburst, 0x433907 for the super airburst): the
+ * dead-vertical fifth of the cluster and the airburst, the mortar's third
+ * round the ring, the super's second. So
  * the rule is one line — the upright where there is one, the end of the ring
  * where there is not — and `lobs.ts` need only push them in the order given
  * for `head()` to be looking at the right thing.
@@ -479,12 +525,15 @@ export function shardsOf(row: Lob, heading: number): Shard[] | null {
   if (!scatter) return null
   const from = scatter.seeded ? heading : 0
   const ring: Shard[] = []
+  // The super steps its yaw DOWN by 0x800 (0x4338AF `sub`) where the others
+  // step up; half a turn either way is the same place.
   for (let i = 0; i < scatter.count; i++) {
     ring.push({
       skill: scatter.child,
       heading: from + ((i * scatter.step) / AIM_UNITS) * 2 * Math.PI,
       aim: scatter.aim,
-      rise: i * scatter.lift
+      rise: i * scatter.lift,
+      charge: scatter.charge
     })
   }
   if (!scatter.upright) return [ring[ring.length - 1], ...ring.slice(0, -1)]
@@ -492,7 +541,8 @@ export function shardsOf(row: Lob, heading: number): Shard[] | null {
     skill: scatter.child,
     heading: 0,
     aim: scatter.upright,
-    rise: scatter.count * scatter.lift
+    rise: scatter.count * scatter.lift,
+    charge: scatter.charge
   }
   return [up, ...ring]
 }

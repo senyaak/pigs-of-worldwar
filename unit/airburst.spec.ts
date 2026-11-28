@@ -68,8 +68,11 @@ test('five sub-shells: the vertical one first, then four a quarter turn apart of
   // exe: weapons/cluster.md, 0x4335D4 and 0x4336B9 — every child is id 0x18F
   expect(shards.every((one) => one.skill === SUB_SHELL)).toBe(true)
   // exe: weapons/cluster.md, 0x433646/0x43364B — the fifth, the camera's
-  // (0x433709), is yaw 0 at aim 0x400, born 4 × 200 above the burst
-  expect(shards[0]).toEqual({ skill: SUB_SHELL, heading: 0, aim: 0x400, rise: 800 })
+  // (0x433709), is yaw 0 at aim 0x400, born 4 × 200 above the burst, at
+  // full charge 0xFFF (0x43363D)
+  expect(shards[0]).toEqual({ skill: SUB_SHELL, heading: 0, aim: 0x400, rise: 800, charge: 0xfff })
+  // exe: weapons/cluster.md, 0x433531 — the ring at full charge too
+  expect(shards.slice(1).every((one) => one.charge === 0xfff)).toBe(true)
   // exe: weapons/cluster.md, 0x43359D — the ring at aim 0x3B6
   expect(shards.slice(1).every((one) => one.aim === 0x3b6)).toBe(true)
   // exe: weapons/cluster.md, 0x43356F + 0x433589 — the yaw is the shell's own
