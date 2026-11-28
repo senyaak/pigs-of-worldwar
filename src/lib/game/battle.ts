@@ -365,7 +365,7 @@ export function createBattle(parts: BattleParts): Battle {
     parts.walkHome.update(delta, {
       acting: game.currentPig,
       walkAway: state.walkAway !== null,
-      aloft: state.loco.airborne !== null,
+      loco: state.loco,
       fall: (loco) => {
         state.loco = loco
       }

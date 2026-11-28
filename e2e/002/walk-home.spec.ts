@@ -20,11 +20,12 @@ import { ANIM } from '../../src/lib/game/locomotion'
 import { buildQuery, createEngine, STEP_SECONDS } from '../../src/lib/game/engine'
 import type { Engine } from '../../src/lib/game/engine'
 import { createBus } from '../../src/lib/game/events'
-import type { Emit } from '../../src/lib/game/events'
+import type { BattleBus, BattleEvent, Emit } from '../../src/lib/game/events'
 import type { Game, Pig } from '../../src/lib/game/game'
+import { isDead } from '../../src/lib/game/health'
 import { fielded, mapSquads, musterGame } from '../../src/lib/game/muster'
 import { nations } from '../../src/lib/game/teams'
-import { WORLD_LIMIT } from '../../src/lib/game/terrain'
+import { THROWN_LIMIT, WORLD_LIMIT } from '../../src/lib/game/terrain'
 import type { TerrainQuery } from '../../src/lib/game/terrain'
 import { flingVelocity } from '../../src/lib/game/tumble'
 import { homeFrom } from '../../src/lib/game/walkHome'
@@ -59,7 +60,7 @@ test.beforeAll(async () => {
   }
 })
 
-const battle = (): { engine: Engine; game: Game; emit: Emit; acting: Pig; other: Pig } => {
+const battle = (): { engine: Engine; game: Game; emit: Emit; bus: BattleBus; acting: Pig; other: Pig } => {
   const game = musterGame({
     squads: mapSquads(loaded.objects, loaded.teams, []),
     map: 'ESTU',
@@ -88,7 +89,7 @@ const battle = (): { engine: Engine; game: Game; emit: Emit; acting: Pig; other:
   const acting = game.currentPig
   const other = game.players.flatMap((player) => player.pigs).find((pig) => pig !== acting)
   if (other === undefined) throw new Error('ESTU fields one pig')
-  return { engine, game, emit: bus.emit, acting, other }
+  return { engine, game, emit: bus.emit, bus, acting, other }
 }
 
 /**
@@ -253,4 +254,59 @@ test('the acting pig cannot walk or jump past the line', async () => {
   // exe: terrain/boundary.md, 0x478D32 on foot and 0x46D5FB in the air.
   expect(furthest).toBeGreaterThan(WORLD_LIMIT - 100)
   expect(furthest).toBeLessThanOrEqual(WORLD_LIMIT)
+})
+
+// ---- past the bound ----
+
+/** A pig whose death leaves every side with somebody standing, so the battle goes on. */
+const spare = (game: Game, not: Pig): Pig => {
+  for (const player of game.players) {
+    if (player.pigs.length < 2) continue
+    const one = player.pigs.find((pig) => pig !== not)
+    if (one !== undefined) return one
+  }
+  throw new Error('ESTU fields no side of two')
+}
+
+test('the acting pig thrown past 15871 dies, and the turn passes to the next side', async () => {
+  test.skip(!existsSync(path.join(GAME_DIR, 'warhogs_.exe')), `no game install at ${GAME_DIR}`)
+  const { engine, game, emit, bus, acting } = battle()
+  const heard: BattleEvent[] = []
+  bus.on((event) => void heard.push(event))
+  const side = game.players.findIndex((player) => player.pigs.includes(acting))
+  engine.battle.warp(WORLD_LIMIT - 100, openEdge(), EAST)
+  // exe: terrain/boundary.md, 0x467C6B — the blow ends its turn and lets it past the line.
+  emit({ kind: 'damaged', at: { ...acting.position }, amount: 1, pig: acting.id, blow: true })
+  engine.battle.fling(acting, flingVelocity(9000, EAST))
+  let furthest = 0
+  let frames = 0
+  while (game.currentPig === acting && frames++ < 60 * 60) {
+    engine.update(STEP_SECONDS)
+    furthest = Math.max(furthest, Math.abs(acting.position.x))
+  }
+  // exe: terrain/boundary.md, 0x46CF10 the bound, 0x46D076 the gib's kind 3, and
+  // 0x46D039 `Game::EndTurn` for the acting pig.
+  expect(isDead(acting), 'it died out there').toBe(true)
+  expect(heard).toContainEqual({ kind: 'killed', pig: acting.id, gibbed: true })
+  expect(furthest, 'the throw carried it past the bound').toBeGreaterThan(THROWN_LIMIT)
+  // 0x46CFF2: put back at its own cell, where it stood a frame before.
+  expect(Math.abs(acting.position.x)).toBeLessThanOrEqual(THROWN_LIMIT)
+  expect(game.currentPig, 'the turn did pass').not.toBe(acting)
+  expect(game.players.findIndex((player) => player.pigs.includes(game.currentPig))).not.toBe(side)
+})
+
+test('another pig dying past 15871 leaves the acting pig its turn', async () => {
+  test.skip(!existsSync(path.join(GAME_DIR, 'warhogs_.exe')), `no game install at ${GAME_DIR}`)
+  const { engine, game, bus, acting } = battle()
+  const heard: BattleEvent[] = []
+  bus.on((event) => void heard.push(event))
+  const other = spare(game, acting)
+  place(other, THROWN_LIMIT + 100, openEdge())
+  for (let step = 0; step < 60 * PER_FRAME; step++) engine.update(STEP_SECONDS)
+  // exe: terrain/boundary.md, 0x46CF3C, and 0x46D02F..0x46D031 — `Game::EndTurn` only
+  // for the acting pig.
+  expect(isDead(other)).toBe(true)
+  expect(heard).toContainEqual({ kind: 'killed', pig: other.id, gibbed: true })
+  expect(game.currentPig, 'the turn stays').toBe(acting)
+  expect(engine.battle.view().walkAway, 'nothing has ended it').toBeNull()
 })

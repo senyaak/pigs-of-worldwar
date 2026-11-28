@@ -101,6 +101,14 @@ export interface Tumbles {
    */
   adopt(pig: Pig, state: LocomotionState): void
   /**
+   * The state a flight is stepping, or undefined when this pig is not being thrown:
+   * what the line's arm moves when it puts a body back (lib/game/walkHome.ts).
+   */
+  flight(pig: Pig): LocomotionState | undefined
+  /** This flight is over where it stands: the body has left the world, killed past
+   * the map's bound (lib/game/walkHome.ts). */
+  drop(pig: Pig): void
+  /**
    * A body in the air has moved — knock over whatever it has just run into.
    *
    * Called for this module's own flights by `update`, and by the battle for
@@ -423,6 +431,10 @@ export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
     },
     adopt(pig, state) {
       flying.set(pig.id, state)
+    },
+    flight: (pig) => flying.get(pig.id),
+    drop(pig) {
+      flying.delete(pig.id)
     },
     at: () =>
       [...flying].map(([pig, state]) => ({

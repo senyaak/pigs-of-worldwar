@@ -1,12 +1,13 @@
-# B16. READ AND NOT BUILT — two closers and a family that changed shape — 2026-08-31
+# B16. READ AND NOT BUILT — a closer and a family that changed shape — 2026-08-31
 
 All of it came out of the same session as B14/B15. Each is READ; none is guessed;
 none is built. They are small apart from the last, which got BIGGER on reading.
 
-**Two ways the exe ends a turn that the remake has no equivalent for.** The
+**One way the exe ends a turn that the remake has no equivalent for.** The
 big one — a BLOW on the acting pig — is built (`turns.md`, the `blow` flag), and
-so is the training-ground floor ([turns.md](../facts/turns.md)). These are the
-leftovers of the same read:
+so are the training-ground floor ([turns.md](../facts/turns.md)) and the map
+bound ([../facts/map-limit.md](../facts/map-limit.md)). This is the leftover of
+the same read:
 
 - **The fatal fall, 0x46d7bb.** `[pig+0x388]` is a FRAME COUNT of the fall, set
   to 1 at 0x46fc92 and incremented at 0x46fe8a. Past 25 the drop becomes the
@@ -14,15 +15,9 @@ leftovers of the same read:
   ten seconds of continuous falling at 25 Hz, the pig is dead: effect 12, the
   scoreboard, and EndTurn if it was acting. That is falling out of the world,
   not off a ledge.
-- **The map bound, 0x46d039.** `|x|` or `|z|` past **15871** and the pig is
-  snapped back to its own cell and tallied dead — again with the handover if it
-  was acting.
 
-The first is not reachable in the remake today, which is the honest reason it is
-unbuilt rather than an oversight: nothing lets a pig fall for ten seconds. The
-second is, now that a blast throws a pig past the line
-([../facts/map-limit.md](../facts/map-limit.md)), and it is
-senyaak/pigs-of-worldwar#32.
+It is not reachable in the remake today, which is the honest reason it is
+unbuilt rather than an oversight: nothing lets a pig fall for ten seconds.
 
 **And 40 ARTILLERY CLUSTER is not the job it looked like.** `weapons/cluster.md`
 was read whole this session and its skim corrected three times over. The one
