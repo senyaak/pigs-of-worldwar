@@ -10,7 +10,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { BOUNCE_CUTOFF, TILE_MATERIALS } from '../src/lib/game/ballistics'
+import { BOUNCE_CUTOFF, TILE_MATERIALS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import {
   WATER_DOUSE_SPEED,
@@ -139,10 +139,31 @@ test('thrown FLAT it skips off water — the frog, and it is the engine own', { 
   expect(shot.vx).toBeCloseTo(4000 * 0.8, 3)
 })
 
-test('and dropped straight DOWN it does not — nothing is in the plane', { tag: '@nodata' }, () => {
-  // The gate is the speed ALONG the water, not the total. That is what makes a
-  // thing falling out of the sky go in while a thing thrown flat skips, which is
-  // how play described it and the only reading that produces both.
+test('the 150 gate is on the TOTAL speed — 140 along and 190 in all skips', { tag: '@nodata' }, () => {
+  // exe: 0x437c74 — `[contact+0x14]` against 150 is the velocity's whole length,
+  // built at 0x418310; the flat-or-steep test is the separate class byte
+  // (0x407772, read at 0x437c92). weapons/fire/contact-speed-and-class.md.
+  const along = fromExeSpeed(140)
+  // 190 in all with 140 of it in the plane leaves about 128 falling: a hair
+  // shallower than 45°, so GRAZING, and fast enough in all.
+  const fall = Math.sqrt(fromExeSpeed(190) ** 2 - along ** 2)
+  expect(fall).toBeLessThan(along)
+  const skim = dropped(fall, along)
+  expect(Math.hypot(skim.vx, skim.vy, skim.vz)).toBeCloseTo(fromExeSpeed(190), 6)
+  expect(skipsOnWater(skim)).toBe(true)
+  // …and the same 140 in the plane with too little fall to reach 150 in all
+  // douses, grazing or not (exe: 0x437c8c, under 150 -> douse).
+  const slow = dropped(fromExeSpeed(40), along)
+  expect(Math.hypot(slow.vx, slow.vy, slow.vz)).toBeLessThan(WATER_DOUSE_SPEED)
+  expect(skipsOnWater(slow)).toBe(false)
+  expect(dousedByWater(slow)).toBe(true)
+})
+
+test('and dropped straight DOWN it does not — it is PLUNGING', { tag: '@nodata' }, () => {
+  // Fast in all, but the approach class is PLUNGING (fall at least the travel),
+  // and that douses whatever the speed (exe: 0x437c92, the class byte built at
+  // 0x407772). That is what makes a thing falling out of the sky go in while a
+  // thing thrown flat skips, which is how play described it.
   const falling = dropped(6000, 0)
   expect(skipsOnWater(falling)).toBe(false)
   expect(dousedByWater(falling)).toBe(true)

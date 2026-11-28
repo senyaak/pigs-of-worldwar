@@ -65,7 +65,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [tutorial.md](tutorial.md) — clip 22's building is no building in particular
 - [wall-art.md](wall-art.md) — a wall piece's corner stones, and what its joints fought over
 - [walls-and-slopes.md](walls-and-slopes.md) — walls, the wall envelope, hillsides, the scrabble clip
-- [water.md](water.md) — water is see-through art, and how it is drawn
+- [water.md](water.md) — water is see-through art, how it is drawn, and when a thrown thing skips off it
 - [weapons/blast.md](weapons/blast.md) — what a blast does to a pig, and where the remake is short of it
 - [weapons/gas.md](weapons/gas.md) — the poison gas streams
 - [weapons/hide-and-pickpocket.md](weapons/hide-and-pickpocket.md) — the bush and the whole stolen slot
