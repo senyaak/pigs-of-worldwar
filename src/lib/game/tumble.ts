@@ -24,6 +24,7 @@
 import { createLocomotion, updateLocomotion } from './locomotion'
 import type { LocomotionState } from './locomotion'
 import { chargeLanding } from './falling'
+import { crushWedged } from './crush'
 import { fromExeSpeed } from './ballistics'
 import { PIG_RADIUS, bodiesOverlap } from './obstacles'
 import type { Obstruction } from './obstacles'
@@ -403,6 +404,9 @@ export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
         // A hard arrival costs its flat four — a thrown pig is FLYING and the
         // ground charges it per qualifying contact (lib/game/falling.ts).
         chargeLanding(pig, state, world.training, emit)
+        // …and a body skimming a wall tile with its feet down runs the wedge
+        // clock, which can crush it (lib/game/crush.ts).
+        crushWedged(pig, state, emit)
         // A dead pig still flies — it is a body, and the exe throws corpses about
         // as happily as anything else — but it must not be told to stand up out of
         // its own dying clip.
