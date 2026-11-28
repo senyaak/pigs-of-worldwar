@@ -1,8 +1,7 @@
 # The proving ground — the remake's own map
 
 - `[play]` **One map to test every weapon and machine on**, asked for on
-  2026-11-02 ([../todo/proving-ground.md](../todo/proving-ground.md)). The
-  original has no such thing, so **its LAYOUT is the remake's own**; everything
+  2026-11-02. The original has no such thing, so **its LAYOUT is the remake's own**; everything
   that HAPPENS on it is the original's, and nothing on it bypasses a rule the
   campaign uses. Opened by the PROVING GROUND bar on the ONE PLAYER screen
   ([menu.md](menu.md)), which needs no campaign save and writes none, and from
@@ -152,6 +151,7 @@
   `turnStarted` in `lib/game/scenery.ts`, asked by `handOver` in
   `lib/game/battle/handover.ts`.
 
-- `[gap]` **What is still open** is listed in
-  [../todo/proving-ground.md](../todo/proving-ground.md): the bench, the automated
-  specs that compare each skill on this map with the numbers read from the exe.
+- **It is also the bench**: automated specs that fire, swing, throw and lay each
+  skill at a dummy on this map and compare what it did with the numbers read
+  from the exe, so play only has to judge what a number cannot show
+  ([../testing.md](../testing.md), § The bench).

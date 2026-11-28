@@ -29,7 +29,7 @@
 
 import { expect, test } from '@playwright/test'
 
-import { OFF_THE_LINE_Z, benchInstalled, inHand, openBench, standAt, stepUntil } from '../bench'
+import { OFF_THE_LINE_Z, benchInstalled, inHand, openBench, standAt, standOff, stepUntil } from '../bench'
 import type { Bench } from '../bench'
 import { GAME_DIR } from '../launch'
 import { AIM_LOB } from '../../src/lib/game/aim'
@@ -272,25 +272,6 @@ async function atTheCore(
     }
   )
   return reportOn(bench, target)
-}
-
-/** How far this spot is from the nearest of what goes off. */
-const nearest = (from: Point[], x: number, y: number, z: number): number =>
-  Math.min(...from.map((at) => Math.hypot(x - at.x, y - at.y, z - at.z)))
-
-/**
- * Stand a dummy off to one side of `end`, as far along z as keeps its body's centre
- * this far from the nearest of `from`, on whatever ground is there.
- */
-function standOff(bench: Bench, dummy: Pig, from: Point[], end: Point, side: number, distance: number): void {
-  const { engine } = bench
-  const away = (off: number): number => {
-    const z = end.z + side * off
-    return nearest(from, end.x, originY(restingY(engine.query, end.x, z), dummy.body), z)
-  }
-  let off = 0
-  while (away(off + 1) <= distance) off += 1
-  standAt(bench, dummy, end.x, end.z + side * off)
 }
 
 /** One dummy a unit inside this rim, and one a unit outside it, at the first burst. */

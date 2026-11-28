@@ -1,5 +1,5 @@
 // THE BENCH — a skill fired at a dummy through the real attack, and what came of
-// it: the proving ground's automated half (docs/todo/proving-ground.md).
+// it: the proving ground's automated half (docs/facts/proving-ground.md, docs/testing.md).
 //
 // The real map and the real engine with nothing else up, built the way the app
 // builds them (e2e/000/proving-ground-headless.spec.ts): `loadProvingGround` →
@@ -20,7 +20,7 @@ import { GAME_DIR } from './launch'
 import { loadClips, loadGameText, loadModel } from '../src/main/assets'
 import { loadProvingGround } from '../src/main/provingGround'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
-import { bodyExtent } from '../src/lib/game/body'
+import { bodyExtent, originY } from '../src/lib/game/body'
 import { STEP_SECONDS, buildQuery, createEngine } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
@@ -29,6 +29,7 @@ import type { Game, Pig } from '../src/lib/game/game'
 import { give } from '../src/lib/game/inventory'
 import { restingY } from '../src/lib/game/locomotion'
 import { fielded, mapSquads, musterGame } from '../src/lib/game/muster'
+import type { Point } from '../src/lib/game/pose'
 import { PROVING_GROUND } from '../src/lib/game/provingGround'
 import { nations } from '../src/lib/game/teams'
 
@@ -144,6 +145,26 @@ export function pressFire({ engine }: Bench): void {
 /** Stand a dummy at (x, z) on the ground there. */
 export function standAt({ engine }: Bench, dummy: Pig, x: number, z: number): void {
   dummy.position = { x, y: restingY(engine.query, x, z), z }
+}
+
+/** How far this spot is from the nearest of what goes off. */
+const nearest = (from: Point[], x: number, y: number, z: number): number =>
+  Math.min(...from.map((at) => Math.hypot(x - at.x, y - at.y, z - at.z)))
+
+/**
+ * Stand a dummy off to one side of `end`, as far along z as keeps its body's centre
+ * this far from the nearest of `from`, on whatever ground is there: how a bench puts
+ * one just inside a blast's rim and one just outside it.
+ */
+export function standOff(bench: Bench, dummy: Pig, from: Point[], end: Point, side: number, distance: number): void {
+  const { engine } = bench
+  const away = (off: number): number => {
+    const z = end.z + side * off
+    return nearest(from, end.x, originY(restingY(engine.query, end.x, z), dummy.body), z)
+  }
+  let off = 0
+  while (away(off + 1) <= distance) off += 1
+  standAt(bench, dummy, end.x, end.z + side * off)
 }
 
 const firedAny = (heard: BattleEvent[]): boolean => heard.some((event) => event.kind === 'fired')

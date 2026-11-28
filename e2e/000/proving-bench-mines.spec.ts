@@ -1,0 +1,336 @@
+// PHASE 000 (continued) — THE MINE BENCH: the three charges a pig PUTS DOWN, laid on
+// the proving ground through the real attack (e2e/bench.ts) beside a dummy, and what
+// each does against the numbers read from the exe.
+//
+// Three things every case asserts, and where each is read:
+//
+// - **The fuse**, from the bus: when it clicks, when it goes off. Every count takes
+//   `rand & 7` on top of its row's +0x18 (weapons/fire/projectile-class.md; the state
+//   machine at 0x436A62, weapons/cluster.md).
+// - **Damage at the core and at the rim**: row +0x0C over 128, whole inside 512 units
+//   (weapons/fire/damage.md, 0x48CC33), and a dummy a unit inside the remake's rim and
+//   one past it.
+// - **The throw of the dummy**: row +0x08 over a pig's mass of 30
+//   (weapons/fire/phantom-sweep.md, 0x40A500), as a speed in exe units a frame. The
+//   mine destructors read the row by the projectile's kind (0x433CF4, 0x433D3F:
+//   +0x04, +0x08, +0x0C), so it is the row of what went off.
+//
+// **Whether the charge moves once it is laid is not asserted**, because it is not read.
+// None of the three has the power gauge, but the fire routine raises every charge to
+// 0x400 before its arm hands it on (weapons/fire/gauge.md, 0x493e63; the arms 0x493eb7
+// for 35 and 36, 0x493f3c for 37), so the constructor's `speed * charge >> 12` is 128 a
+// frame for a mine and 12 for TNT, not 0. What that speed does to a charge on the
+// ground is gauge.md § What is still open (0x436aa8, 0x436c61, the plant arm 0x43699d),
+// senyaak/pigs-disasm#66. Every case measures from where the remake has the charge.
+//
+// A mine goes off two ways, and both are here. **Refused**: a pig within 512 of it when
+// the turn's clock runs out, and the layer counts against his own, so it blows where it
+// lies on its own row, 38 or 39 (weapons/mines.md, 0x4374E4). **Trodden**: nobody near
+// at the turn's end, so it becomes the tile's bit, and a pig standing on the tile later
+// sets off row 40 or 41 at the tile's centre (0x46C00C, 0x46C0E3).
+//
+// **A case that says DIFFERS pins what the remake does today, with what the exe does
+// beside it and the issue that owns the gap.** When that issue lands the case goes red,
+// and whoever landed it writes the exe's number in.
+//
+// A dummy stands with far more points than a grunt has, as on the lob bench: what is on
+// trial is what a blast takes off, not who survives it.
+//
+// Run with `npm run e2e:locked -- e2e/000/proving-bench-mines.spec.ts`: it needs the
+// installed game and no window.
+
+import { expect, test } from '@playwright/test'
+
+import { OFF_THE_LINE_Z, benchInstalled, inHand, openBench, pressFire, standAt, standOff, stepUntil } from '../bench'
+import type { Bench } from '../bench'
+import { GAME_DIR } from '../launch'
+import { EXE_FRAME_SECONDS, fromExeSpeed } from '../../src/lib/game/ballistics'
+import { STEP_SECONDS } from '../../src/lib/game/engine'
+import type { BattleEvent } from '../../src/lib/game/events'
+import type { Pig } from '../../src/lib/game/game'
+import type { Point } from '../../src/lib/game/pose'
+
+const MINE = 35
+const AP_MINE = 36
+const TNT = 37
+
+/** The points a dummy stands with, far past anything laid here. */
+const STOUT = 1000
+/** The remake's rim, the row's +0x04 and a pig's 85: 1024 for all four mine rows
+ * (weapons/mines.md, 0x4C2624, 0x4C264C, 0x4C2674, 0x4C269C), 2048 for TNT (0x4C287C).
+ * That the two add is the lob bench's inference: the sweep's fine test is not read. */
+const MINE_RIM = 1024 + 85
+const TNT_RIM = 2048 + 85
+/** Far enough behind the head of the strip that the layer stands clear of his own
+ * charge: past the 512 a mine's plant asks about, and past TNT's rim. */
+const CLEAR_OF_A_MINE = 1000
+const CLEAR_OF_TNT = 3000
+
+/** A skill, as a pig holds it. */
+type Skill = NonNullable<Pig['holding']>
+type Kind = BattleEvent['kind']
+
+/** What a dummy went through. */
+interface Struck {
+  /** Each blow's points off it, in order. */
+  damage: number[]
+  /** The speed of each throw, in exe units a frame. */
+  throws: number[]
+  health: number
+}
+
+/** The three it is stood beside a charge with, and the one put out of the way. */
+interface Line {
+  target: Pig
+  inside: Pig
+  outside: Pig
+}
+
+const heardOf = ({ heard }: Bench, kind: Kind): number => heard.filter((event) => event.kind === kind).length
+
+/** Steps on until the bus says `kind` once more than it has: how many steps that took,
+ * as exe frames, the step it came on counted. */
+function framesTo(bench: Bench, kind: Kind, what: string): number {
+  const before = heardOf(bench, kind)
+  let steps = 0
+  stepUntil(bench, () => heardOf(bench, kind) > before, what, () => (steps += 1))
+  return (steps * STEP_SECONDS) / EXE_FRAME_SECONDS
+}
+
+/** …and from a step something was born on, where it came on that step. */
+function framesFrom(bench: Bench, kind: Kind, what: string): number {
+  return framesTo(bench, kind, what) + STEP_SECONDS / EXE_FRAME_SECONDS
+}
+
+/** What the bus says this dummy went through. */
+function reportOn({ heard }: Bench, dummy: Pig): Struck {
+  return {
+    damage: heard.flatMap((event) =>
+      event.kind === 'damaged' && event.pig === dummy.id && event.blow === true ? [event.amount] : []
+    ),
+    throws: heard.flatMap((event) =>
+      event.kind === 'flung' && event.pig === dummy.id ? [Math.hypot(event.vx, event.vy, event.vz) / fromExeSpeed(1)] : []
+    ),
+    health: dummy.health
+  }
+}
+
+/** One dummy on `core`, one a unit inside `rim` and one past it, the last out of the
+ * way, every one of them stout. */
+function lineUp(bench: Bench, core: Point, rim: number): Line {
+  const [target, inside, outside, ...rest] = bench.dummies
+  for (const dummy of rest) standAt(bench, dummy, dummy.position.x, OFF_THE_LINE_Z)
+  standAt(bench, target, core.x, core.z)
+  standOff(bench, inside, [core], core, 1, rim - 1)
+  standOff(bench, outside, [core], core, -1, rim + 2)
+  for (const dummy of [target, inside, outside]) dummy.health = STOUT
+  return { target, inside, outside }
+}
+
+/** A mine in hand and the fire key pressed, on until the laying clip has put it down:
+ * the battle, the mine, and how long it took to click. */
+async function layMine(skill: Skill): Promise<{ bench: Bench; mine: Point; armed: number }> {
+  const bench = await openBench()
+  const { engine } = bench
+  inHand(bench, skill)
+  pressFire(bench)
+  stepUntil(bench, () => engine.mines.laid().length > 0, `skill ${skill} is laid`)
+  const [laid] = engine.mines.laid()
+  const mine = { x: laid.x, y: laid.y, z: laid.z }
+  const armed = framesFrom(bench, 'mineArmed', `skill ${skill} clicks`)
+  return { bench, mine, armed }
+}
+
+/** Laid with the layer standing over it, the dummies lined up on it: the turn's end
+ * refuses it, and it blows where it lies. */
+async function refused(skill: Skill): Promise<{ armed: number; fuse: number; line: Record<keyof Line, Struck> }> {
+  const { bench, mine, armed } = await layMine(skill)
+  const { engine, pig } = bench
+  const line = lineUp(bench, mine, MINE_RIM)
+  // The layer stays where he laid it, a hand's reach behind, which is what refuses it.
+  pig.health = STOUT
+  stepUntil(bench, () => heardOf(bench, 'mineTripped') > 0, `the turn ends on skill ${skill}`)
+  expect(engine.mines.laid(), 'the turn end took the mine').toHaveLength(0)
+  expect(engine.mines.buried(mine.x, mine.z), 'a refused mine is not in the ground').toBe(false)
+  const fuse = framesFrom(bench, 'blasted', `the refused skill ${skill} goes off`)
+  return {
+    armed,
+    fuse,
+    line: { target: reportOn(bench, line.target), inside: reportOn(bench, line.inside), outside: reportOn(bench, line.outside) }
+  }
+}
+
+/** Laid with nobody near at the turn's end, so it becomes the ground; then a dummy
+ * stands on its tile. */
+async function trodden(skill: Skill): Promise<{ fuse: number; line: Record<keyof Line, Struck> }> {
+  const { bench, mine } = await layMine(skill)
+  const { engine, pig } = bench
+  for (const dummy of bench.dummies) standAt(bench, dummy, dummy.position.x, OFF_THE_LINE_Z)
+  standAt(bench, pig, pig.position.x - CLEAR_OF_A_MINE, pig.position.z)
+  stepUntil(bench, () => engine.mines.laid().length === 0, `the turn ends on skill ${skill}`)
+  expect(heardOf(bench, 'mineTripped'), 'nobody was near: it planted').toBe(0)
+  expect(engine.mines.buried(mine.x, mine.z), 'it is the ground now').toBe(true)
+
+  // exe: weapons/mines.md, 0x46C048: the blast is at the tile's centre, on the ground.
+  const tile = engine.query.tileCentre(mine.x, mine.z)
+  if (tile === null) throw new Error(`skill ${skill} was laid off the map`)
+  const centre = { x: tile.x, y: engine.query.height(tile.x, tile.z), z: tile.z }
+  const line = lineUp(bench, centre, MINE_RIM)
+  stepUntil(bench, () => heardOf(bench, 'mineTripped') > 0, `a dummy treads on skill ${skill}`)
+  const fuse = framesFrom(bench, 'blasted', `the trodden skill ${skill} goes off`)
+  const blasts = bench.heard.flatMap((event) => (event.kind === 'blasted' ? [event.at] : []))
+  expect(blasts).toHaveLength(1)
+  expect(blasts[0].x).toBeCloseTo(centre.x, 6)
+  expect(blasts[0].z).toBeCloseTo(centre.z, 6)
+  return {
+    fuse,
+    line: { target: reportOn(bench, line.target), inside: reportOn(bench, line.inside), outside: reportOn(bench, line.outside) }
+  }
+}
+
+test.beforeEach(() => {
+  test.skip(!benchInstalled(), `no game install at ${GAME_DIR}`)
+})
+
+test('35 MINE refused: clicks in 25 frames, blows 25 frames after the turn, 20 points over a 1024 field', async () => {
+  const { armed, fuse, line } = await refused(MINE)
+  // exe: weapons/mines.md, 0x4C2634: row 38's arming 25, then arm 1's click (0x43699d).
+  expect(armed).toBeCloseTo(25, 0)
+  // exe: weapons/mines.md, 0x43759d: refused, it runs row 38's fuse, 0x4C2638 = 25,
+  // and `rand & 7` on top.
+  expect(fuse).toBeGreaterThanOrEqual(25 - 1e-9)
+  expect(fuse).toBeLessThan(25 + 8)
+
+  // exe: weapons/mines.md, 0x4C262C: row 38's 2560 is 20 points, whole inside 512 units
+  // (weapons/fire/damage.md, 0x48CC33).
+  expect(line.target.damage).toEqual([20])
+  expect(STOUT - line.target.health).toBe(20)
+  // DIFFERS, #213: the remake's throw keeps the damage's core, so this is the whole
+  // 3900 / 30. exe: weapons/mines.md, 0x4C2628: force 3900; weapons/fire/phantom-sweep.md,
+  // 0x40A500: 1 - 3d/4R with R 1024, so 117.3 from the 133.5 to the body's centre.
+  expect(line.target.throws).toHaveLength(1)
+  expect(line.target.throws[0]).toBeCloseTo(3900 / 30, 3)
+
+  // DIFFERS, #212: the remake's divisor is 1024 + 85 - 512, and it rounds. exe:
+  // weapons/fire/blast-range-and-rim.md, 0x48CC46, 0x405710: a pig's term is 147, so
+  // 659; 0x477C4A: the points are cut, so 6 at this distance.
+  expect(line.inside.damage).toEqual([5])
+  // DIFFERS, #213: the same falloff as the core's. exe: weapons/fire/phantom-sweep.md,
+  // 0x40A500: 24.5 at this distance.
+  expect(line.inside.throws).toHaveLength(1)
+  expect(line.inside.throws[0]).toBeCloseTo(32.7, 0)
+  // The remake's rim. exe: weapons/fire/phantom-sweep.md, 0x409EF0: a sphere of the row's
+  // radius; weapons/fire/blast-range-and-rim.md, 0x405710: a pig is 85 across its axes.
+  expect(line.outside.damage).toEqual([])
+  expect(line.outside.throws).toEqual([])
+})
+
+test('35 MINE trodden: it plants at the turn end, and a foot on its tile sets off 20 points in 12 frames', async () => {
+  const { fuse, line } = await trodden(MINE)
+  // exe: weapons/mines.md, 0x4C2684: row 40's arming 0 sends it straight to the fuse,
+  // 0x4C2688 = 12, and `rand & 7` on top.
+  expect(fuse).toBeGreaterThanOrEqual(12 - 1e-9)
+  expect(fuse).toBeLessThan(12 + 8)
+
+  // exe: weapons/mines.md, 0x4C267C: row 40's 2560 is 20 points.
+  expect(line.target.damage).toEqual([20])
+  expect(STOUT - line.target.health).toBe(20)
+  // DIFFERS, #213: the whole 3900 / 30. exe: weapons/mines.md, 0x4C2678: force 3900;
+  // weapons/fire/phantom-sweep.md, 0x40A500: 117.3 from the 133.5 to the body's centre.
+  expect(line.target.throws).toHaveLength(1)
+  expect(line.target.throws[0]).toBeCloseTo(3900 / 30, 3)
+
+  // DIFFERS, #212: as the refused one. exe: weapons/fire/blast-range-and-rim.md,
+  // 0x48CC46: 6 at this distance.
+  expect(line.inside.damage).toEqual([5])
+  expect(line.outside.damage).toEqual([])
+  expect(line.outside.throws).toEqual([])
+})
+
+test('36 ANTI-PERSONNEL refused: the same clicks, 25 points where a trodden tile is 20', async () => {
+  const { armed, fuse, line } = await refused(AP_MINE)
+  // exe: weapons/mines.md, 0x4C265C: row 39's arming 25, then the click (0x43699d).
+  expect(armed).toBeCloseTo(25, 0)
+  // exe: weapons/mines.md, 0x43759d: row 39's fuse, 0x4C2660 = 25, and `rand & 7`.
+  expect(fuse).toBeGreaterThanOrEqual(25 - 1e-9)
+  expect(fuse).toBeLessThan(25 + 8)
+
+  // exe: weapons/mines.md, 0x4C2654: row 39's 3200 is 25 points; the destructor table
+  // sends 39 to 0x433D1F, which reads the row by kind.
+  expect(line.target.damage).toEqual([25])
+  expect(STOUT - line.target.health).toBe(25)
+  // DIFFERS, #213: the whole 3900 / 30. exe: weapons/mines.md, 0x4C2650: force 3900;
+  // weapons/fire/phantom-sweep.md, 0x40A500: 117.3 from the 133.5 to the body's centre.
+  expect(line.target.throws).toHaveLength(1)
+  expect(line.target.throws[0]).toBeCloseTo(3900 / 30, 3)
+
+  // DIFFERS, #212: the remake's divisor is 1024 + 85 - 512, and it rounds. exe:
+  // weapons/fire/blast-range-and-rim.md, 0x48CC46: 659, cut, so 8 at this distance.
+  expect(line.inside.damage).toEqual([6])
+  expect(line.outside.damage).toEqual([])
+  expect(line.outside.throws).toEqual([])
+})
+
+test('36 ANTI-PERSONNEL trodden: its own flavour of tile, 20 points, and a softer throw in the exe (#226)', async () => {
+  const { fuse, line } = await trodden(AP_MINE)
+  // exe: weapons/mines.md, 0x46C0E3: the flavour bit sets off row 41; its arming 0
+  // (0x4C26AC), its fuse 12 (0x4C26B0), and `rand & 7` on top.
+  expect(fuse).toBeGreaterThanOrEqual(12 - 1e-9)
+  expect(fuse).toBeLessThan(12 + 8)
+
+  // exe: weapons/mines.md, 0x4C26A4: row 41's 2560 is 20 points, as row 40's.
+  expect(line.target.damage).toEqual([20])
+  expect(STOUT - line.target.health).toBe(20)
+  // DIFFERS, #226: the remake throws every trodden tile with 3900. exe:
+  // weapons/mines.md, 0x4C26A0: row 41's force is 2600, read by kind at 0x433D52, so
+  // 2600 / 30 = 86.7 with the remake's whole core (#213), 78.2 with the exe's falloff.
+  expect(line.target.throws).toHaveLength(1)
+  expect(line.target.throws[0]).toBeCloseTo(3900 / 30, 3)
+
+  // DIFFERS, #212: as 35. exe: weapons/fire/blast-range-and-rim.md, 0x48CC46: 6.
+  expect(line.inside.damage).toEqual([5])
+  expect(line.outside.damage).toEqual([])
+  expect(line.outside.throws).toEqual([])
+})
+
+test('37 TNT: a 175-frame fuse, 50 points over a 2048 field', async () => {
+  const bench = await openBench()
+  const { engine, pig } = bench
+  inHand(bench, TNT)
+  pressFire(bench)
+  stepUntil(bench, () => engine.grenades.all().length > 0, 'the TNT is put down')
+  const [charge] = engine.grenades.all()
+  // exe: weapons/mines.md, 0x4C288C: arming 50 + fuse 125 (0x4C2890) + `rand & 7`.
+  const frames = (charge.fuse + charge.age) / EXE_FRAME_SECONDS
+  expect(frames).toBeGreaterThanOrEqual(175)
+  expect(frames).toBeLessThanOrEqual(182)
+
+  const core = { x: charge.x, y: charge.y, z: charge.z }
+  const line = lineUp(bench, core, TNT_RIM)
+  // The layer runs: out of its reach, the way the four seconds it hands back are for.
+  standAt(bench, pig, pig.position.x - CLEAR_OF_TNT, pig.position.z)
+  stepUntil(bench, () => heardOf(bench, 'blasted') > 0, 'the TNT goes off')
+  const target = reportOn(bench, line.target)
+  const inside = reportOn(bench, line.inside)
+  const outside = reportOn(bench, line.outside)
+
+  // exe: weapons/mines.md, 0x4C2884: row 53's 6400 is 50 points, whole inside 512 units
+  // (weapons/fire/damage.md, 0x48CC33).
+  expect(target.damage).toEqual([50])
+  expect(STOUT - target.health).toBe(50)
+  // DIFFERS, #213: the whole 5200 / 30. exe: weapons/mines.md, 0x4C2880: force 5200
+  // (weapons/fire/phantom-sweep.md's table); 0x40A500: 1 - 3d/4R with R 2048, so 164.9
+  // from the 133.5 to the body's centre.
+  expect(target.throws).toHaveLength(1)
+  expect(target.throws[0]).toBeCloseTo(5200 / 30, 3)
+
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC46: 2048 + 147 - 512 is 1683, so 13
+  // here; the remake's 1621, rounded, comes to the same 13.
+  expect(inside.damage).toEqual([13])
+  // DIFFERS, #213: the remake's falloff for the throw too. exe:
+  // weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R from the burst, 38.0 here.
+  expect(inside.throws).toHaveLength(1)
+  expect(inside.throws[0]).toBeCloseTo(43.4, 0)
+  expect(outside.damage).toEqual([])
+  expect(outside.throws).toEqual([])
+})
