@@ -32,7 +32,7 @@ import {
 import type { Bounciness } from './ballistics'
 import { FALL_SPEED_FACTOR, STEP_DOWN, WALK_BACK_SPEED, WALK_REQUEST, WALK_SPEED, step } from './movement'
 import { MODEL_SCALE } from './scale'
-import { THROWN_LIMIT, WORLD_LIMIT, clampToWorld, fromExeY } from './terrain'
+import { WORLD_LIMIT, clampToWorld, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import { NO_OBSTACLES, STANDING_ON } from './obstacles'
 import type { Obstruction } from './obstacles'
@@ -668,17 +668,13 @@ export const isFlying = (a: Airborne): boolean =>
  *
  * **NOT HELD**: nothing stops it. No pig but the acting one is ever held, and the
  * blow that throws the acting one has ended its turn (`terrain/boundary.md`).
- *
- * Past ±0x3DFF the exe kills it (0x46CF10), and that kill is senyaak/pigs-of-worldwar#32.
- * Until then it takes the training ground's arm of the same test: x and z clamped
- * to ±12288, the body flying on (0x46D0B5..0x46D17C).
+ * What happens past ±0x3DFF is the pig's per-frame update's, not the flight's
+ * (0x46CF10, lib/game/walkHome.ts).
  */
 function flightStep(state: LocomotionState, a: Airborne, delta: number): { x: number; z: number } {
   const x = state.x + a.vx * delta
   const z = state.z + a.vz * delta
-  if (!state.heldAtLimit) {
-    return Math.abs(x) > THROWN_LIMIT || Math.abs(z) > THROWN_LIMIT ? clampToWorld(x, z) : { x, z }
-  }
+  if (!state.heldAtLimit) return { x, z }
   if (Math.abs(x) <= WORLD_LIMIT && Math.abs(z) <= WORLD_LIMIT) return { x, z }
   const hold = (at: number): number => (Math.abs(at) > WORLD_LIMIT ? Math.sign(at) * AIR_HOLD : at)
   a.vx = 0

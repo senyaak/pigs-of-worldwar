@@ -18,24 +18,30 @@
 // of its own and takes the same step the driven pig does (lib/game/locomotion.ts,
 // `goingHome`), which is what the exe's `Pig::Walk` amounts to.
 //
-// **THE KILL IS NOT HERE.** Past ±0x3DFF, still out after 500 frames, or no ray
-// finding a tile: the exe kills the pig, and that is senyaak/pigs-of-worldwar#32.
-// Until it lands, all three take the training ground's arm of the same test (x and
-// z clamped to ±12288, 0x46D0B5..0x46D17C), so that no pig is left out there with
-// the turn waiting on it. `putOnTheLine` below; the flight's half is `flightStep`
-// in lib/game/locomotion.ts.
+// **AND THE THREE WAYS IT NEVER COMES BACK** (`terrain/boundary.md`):
 //
-// Pure: pigs, a terrain query and a clock in, positions out.
+// - past ±0x3DFF on x or z, at once, flying or not (0x46CF10), and
+// - still out after 500 frames, walk or no walk (0x46CEDC):
+//   the pig is put back at its own cell — `[pig+0x2C]`, where the world step filed it
+//   at the end of the last frame — and comes apart there, tallied as killed, the turn
+//   handed on if it was the acting pig (0x46CFF2..0x46D076). On the training ground
+//   the same arm clamps x and z to ±12288 instead and the pig lives (0x46D087).
+//   `offTheMap` below.
+// - no ray of the search finding a tile, the drowning's arm: dead on the spot
+//   (0x4730D5..0x47320F). `setOff` below.
+//
+// Pure: pigs, a terrain query and a clock in, positions and deaths out.
 
 import { FRAME_SECONDS } from './ballistics'
 import { TILE_STEP, TILE_WALL, TILE_WATER } from '../formats/pmg'
+import type { Emit } from './events'
 import type { Pig } from './game'
 import { isDead, woundBand } from './health'
 import { ANIM, createLocomotion, inWater, restingY, updateLocomotion } from './locomotion'
 import type { Intent, LocomotionState } from './locomotion'
 import { withPigs } from './obstacles'
 import type { Obstruction } from './obstacles'
-import { WORLD_LIMIT, clampToWorld } from './terrain'
+import { THROWN_LIMIT, WORLD_LIMIT, clampToWorld } from './terrain'
 import type { TerrainQuery } from './terrain'
 import type { Tumbles } from './tumble'
 import { RAYS, RAY_TILES } from './walkAway'
@@ -75,6 +81,14 @@ export const insideTheBox = (x: number, z: number): boolean =>
  */
 const clearOfTheLine = (x: number, z: number): boolean =>
   Math.abs(x) < WORLD_LIMIT && Math.abs(z) < WORLD_LIMIT
+
+/**
+ * Past the map's bound: x or z beyond ±0x3DFF (`cmp ax,0xC201` / `cmp ax,0x3DFF`,
+ * 0x46CF10..0x46CFEC). The same arm also tests the height against 0x8002..0x7FFE,
+ * and that half is not built.
+ */
+export const pastTheBound = (x: number, z: number): boolean =>
+  Math.abs(x) > THROWN_LIMIT || Math.abs(z) > THROWN_LIMIT
 
 /**
  * `Pig::MakeForShore` (0x472DD0, `water/notes.md`, `terrain/boundary.md`): the tile
@@ -162,16 +176,16 @@ export interface WalkHome {
    * One step, over every pig on the map, in every mode.
    *
    * `acting` is the pig whose turn it is, `walkAway` is mode 13, the only mode that
-   * pig goes home in (0x46CE8D..0x46CE9F), and `aloft` is whether it is in the air.
-   * `fall` takes the state of an acting pig that has walked off an edge: its flight
-   * is the battle's, where everybody else's goes to the tumbles.
+   * pig goes home in (0x46CE8D..0x46CE9F), and `loco` is its own state, which its
+   * flight runs on. `fall` takes the state of an acting pig that has walked off an
+   * edge: its flight is the battle's, where everybody else's goes to the tumbles.
    */
   update(
     delta: number,
     where: {
       acting: Pig | null
       walkAway: boolean
-      aloft: boolean
+      loco: LocomotionState
       fall: (loco: LocomotionState) => void
     }
   ): void
@@ -198,12 +212,22 @@ export function createWalkHome(world: {
   training: boolean
   /** A pig inside a mount is riding, states 3 and 4 (0x46CE70): not out at all. */
   riding: (pig: Pig) => boolean
-  tumbles: Pick<Tumbles, 'has' | 'aloft' | 'adopt'>
+  tumbles: Pick<Tumbles, 'has' | 'aloft' | 'adopt' | 'flight' | 'drop'>
   /** Put a clip on a pig. */
   wear: (pig: Pig, clip: number) => void
+  /** Where a death is announced: the corpse, the tally and the turn hear `killed`. */
+  emit: Emit
 }): WalkHome {
   const { query } = world
   const out = new Map<Pig['id'], Out>()
+  /**
+   * `[pig+0x2C]`, `[pig+0x2E]`: where each pig stood at the end of its last update.
+   * The world step writes the body's x and z there after every object's own update
+   * (0x4A8AAA..0x4A8ACB, or 0x4A7D72..0x4A7D97 through 0x4A7730 when the tile
+   * changed), after the physics has already moved it (0x4A8930 -> 0x4166A0), so
+   * inside the update it is still the last frame's.
+   */
+  const cells = new Map<Pig['id'], { x: number; z: number }>()
   let waited = 0
 
   const others = (pig: Pig): { x: number; y: number; z: number }[] =>
@@ -217,12 +241,52 @@ export function createWalkHome(world: {
     world.wear(pig, woundBand(pig.health) === 2 ? ANIM.WOUNDED : ANIM.IDLE)
   }
 
-  /** `#32`'s stand-in: see the top of this file. */
-  const putOnTheLine = (pig: Pig): void => {
-    const { x, z } = clampToWorld(pig.position.x, pig.position.z)
-    pig.position = { x, y: restingY(query, x, z), z }
+  /**
+   * Past the bound, or out too long: 0x46CFF2..0x46D17C. The pig is put back at its own
+   * cell first, on every map. Then, off the training ground, it is dead: `Game::EndTurn`
+   * if it was acting (0x46D039), the kill tallies (0x46D049..0x46D06C), and the death
+   * dispatcher's kind 3 (0x46D076), the gib's arm (`damage/notes.md`, 0x467CB1), so the
+   * body comes apart where it was put. The turn is the battle's to hand on, the moment it
+   * sees its acting pig dead (lib/game/battle/turnEnd.ts).
+   *
+   * On the training ground x and z are clamped to ±12288 (0x46D087..0x46D17C) and the pig
+   * lives. Nothing there stills the body, so a flight flies on from the line.
+   *
+   * `flight` is the state stepping this pig through the air, if anything is.
+   */
+  const offTheMap = (pig: Pig, flight: LocomotionState | undefined, flies: () => void): void => {
+    const cell = cells.get(pig.id) ?? { x: pig.position.x, z: pig.position.z }
     out.delete(pig.id)
-    stand(pig)
+    const at = world.training ? clampToWorld(cell.x, cell.z) : cell
+    const aloft = flight !== undefined && flight.airborne !== null
+    // Only x and z are written; a body on the ground is kept on it.
+    const y = aloft || !world.training ? pig.position.y : restingY(query, at.x, at.z)
+    pig.position = { x: at.x, y, z: at.z }
+    if (flight !== undefined) {
+      flight.x = at.x
+      flight.y = y
+      flight.z = at.z
+    }
+    if (world.training) {
+      if (!aloft) stand(pig)
+      return
+    }
+    flies()
+    pig.health = 0
+    world.emit({ kind: 'killed', pig: pig.id, gibbed: true })
+  }
+
+  /**
+   * No ray found a tile: `Pig::MakeForShore`'s own end, the drowning's arm
+   * (0x4730D5..0x47320F) — the kill tallies, the death dispatcher, and `Game::EndTurn` if
+   * it was the acting pig. No training-ground test stands in that arm. Which dying its
+   * kind picks is not read, so it takes the ordinary one, as the swim's own no-shore death
+   * does (lib/game/walkAway.ts).
+   */
+  const noWayHome = (pig: Pig): void => {
+    out.delete(pig.id)
+    pig.health = 0
+    world.emit({ kind: 'killed', pig: pig.id })
   }
 
   /** The search: `accepts` is 0x478B80, a pig's body clear of the map's objects and
@@ -237,7 +301,7 @@ export function createWalkHome(world: {
       world.training
     )
     if (target === null) {
-      putOnTheLine(pig)
+      noWayHome(pig)
       return
     }
     const loco = createLocomotion(query, pig.position.x, pig.position.z, pig.heading, {
@@ -336,18 +400,28 @@ export function createWalkHome(world: {
   }
 
   return {
-    update(delta, { acting, walkAway, aloft, fall: actingFalls }) {
+    update(delta, { acting, walkAway, loco, fall: actingFalls }) {
       waited = 0
-      for (const pig of world.pigs()) {
+      const step = (pig: Pig): void => {
         const fall =
-          pig === acting ? actingFalls : (loco: LocomotionState): void => world.tumbles.adopt(pig, loco)
-        const inTheAir = pig === acting ? aloft : world.tumbles.aloft(pig)
-        // Dead, riding, off the field or in the air, the counter is at zero
-        // (0x46CE66..0x46CEAA), and a walk the physics has taken back is over
-        // (0x46DCEB).
-        if (isDead(pig) || pig.gone || world.riding(pig) || inTheAir) {
+          pig === acting ? actingFalls : (state: LocomotionState): void => world.tumbles.adopt(pig, state)
+        const flight = pig === acting ? loco : world.tumbles.flight(pig)
+        const inTheAir = pig === acting ? loco.airborne !== null : world.tumbles.aloft(pig)
+        // The flight ends with the body: the battle's own for the acting pig, the
+        // tumbles' for everybody else.
+        const flies = (): void => {
+          if (pig !== acting) {
+            world.tumbles.drop(pig)
+            return
+          }
+          loco.airborne = null
+          loco.getUp = 0
+        }
+        // Dead, riding or off the field, the counter is at zero (0x46CE66..0x46CEAA),
+        // and riding or gone none of the rest is asked (0x46CEB6..0x46CECB).
+        if (isDead(pig) || pig.gone || world.riding(pig)) {
           out.delete(pig.id)
-          continue
+          return
         }
         const held = out.get(pig.id)
         const { x, y, z } = pig.position
@@ -355,7 +429,19 @@ export function createWalkHome(world: {
         // already under way runs to its own end (0x46CE26, then the state switch).
         if (insideTheBox(x, z) && (held === undefined || held.walk === null)) {
           out.delete(pig.id)
-          continue
+          return
+        }
+        // Past the bound it is over at once, in the air or not: state 5 is not among
+        // the states 0x46CEB6 lets out.
+        if (pastTheBound(x, z)) {
+          offTheMap(pig, flight, flies)
+          return
+        }
+        // In the air the counter is at zero (0x46CEAA), and a walk the physics has
+        // taken back is over (0x46DCEB).
+        if (inTheAir) {
+          out.delete(pig.id)
+          return
         }
         const record: Out = held ?? { seconds: 0, health: pig.health, walk: null }
         out.set(pig.id, record)
@@ -363,18 +449,18 @@ export function createWalkHome(world: {
         record.health = pig.health
         record.seconds = insideTheBox(x, z) ? 0 : record.seconds + delta
         // A get-up is the flight's last act, and the tumbles still own the body.
-        if (world.tumbles.has(pig)) continue
+        if (world.tumbles.has(pig)) return
         // Standing in the water out there the bite restarts the counter every frame
         // (0x467BF4), and it is the water's own search that gets it out, in the beat
         // at the end of the turn (lib/game/walkAway.ts). That beat waits for it itself.
         if (record.walk === null && inWater(query, x, z, y)) {
           record.seconds = 0
-          continue
+          return
         }
         if (pig !== acting || walkAway) waited++
         if (record.seconds > OUT_TOO_LONG) {
-          putOnTheLine(pig)
-          continue
+          offTheMap(pig, flight, flies)
+          return
         }
         if (
           record.walk === null &&
@@ -384,6 +470,11 @@ export function createWalkHome(world: {
           setOff(pig, record)
         }
         if (record.walk !== null) walkOn(pig, record, record.walk, delta, fall)
+      }
+      for (const pig of world.pigs()) {
+        step(pig)
+        // …and the world step files where it now stands (0x4A8AAA).
+        cells.set(pig.id, { x: pig.position.x, z: pig.position.z })
       }
     },
     struck(id) {
