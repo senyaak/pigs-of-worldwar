@@ -11,9 +11,8 @@
   are not the exe's: the cloud stage's gentle rise and sprite size are
   `[CHECK — remake]` (the exe's type-0x20 particle is not this effect
   system's shape), the brain's two-turn poison horizon (`POISON_WORTH`,
-  evaluate.ts) is `[deliberate]`, and 23 CONFUSION — in the PC exe LITERALLY
-  the same projectile, id 416 — is deliberately left a plain burst until
-  play rules whether that identity is the game or a port accident.
+  evaluate.ts) is `[deliberate]`. 23 CONFUSION shares the projectile id 416
+  in the PC exe and is not this weapon: below.
 - `[exe]` **The touch is a weapon's hit.** Its fifteen pass cause 0 (0x477b54,
   `weapons/gas.md`), so on the pig being played they end its turn at any health
   (0x467c56, `turns/notes.md`); `lib/game/gas.ts`. The poison's own ten a turn
@@ -27,3 +26,10 @@
   pig sneezes at the end of each of its turns. The rest of that pass is not
   built: the brushoff of a pig hurt with no bit up (kinds 0..3, 0x4723BA), and
   the camera's visit to whoever it finds (modes 15..17).
+- `[exe]` `[play]` **23 CONFUSION GAS does nothing when used.** Neither of the PC
+  exe's two fire dispatchers has an arm for it (weapons/fire/hero-five.md,
+  0x469580). Play, asked whether it did anything in the original, 2026-11-28: "я
+  даже не в курсе что за газ)" — no memory of it, so the exe decides
+  (senyaak/pigs-disasm#26). What a press of it still shows — the clip, the slot,
+  the turn — is being read, senyaak/pigs-disasm#61. `[gap]` The remake bursts it
+  as a stand-in (row 23, `lib/game/grenade.ts`) until #222.

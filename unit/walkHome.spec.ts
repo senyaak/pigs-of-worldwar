@@ -551,7 +551,7 @@ test('still out after 500 frames it is put on the line, until #32 kills it', { t
 
 test("the AI's grid does not move with this", { tag: '@nodata' }, () => {
   // pathgrid.ts is derived from the line, ±0x3000 in steps of 128, and a plan never
-  // leaves it (docs/todo/map-bounds.md).
+  // leaves it (docs/facts/map-limit.md).
   expect(GRID_STEP).toBe(128)
   expect(SIDE).toBe(Math.floor((2 * 0x3000) / 128) + 1)
 })
