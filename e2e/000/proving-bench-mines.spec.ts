@@ -2,11 +2,8 @@
 // the proving ground through the real attack (e2e/bench.ts) beside a dummy, and what
 // each does against the numbers read from the exe.
 //
-// Four things every case asserts, and where each is read:
+// Three things every case asserts, and where each is read:
 //
-// - **The throw of the thing itself**: none. None of the three has the power gauge, so
-//   the press hands over a charge of one and `speed * charge >> 12` is nothing: it goes
-//   down where the hand puts it (weapons/mines.md § Laying one, § TNT; 0x493a98).
 // - **The fuse**, from the bus: when it clicks, when it goes off. Every count takes
 //   `rand & 7` on top of its row's +0x18 (weapons/fire/projectile-class.md; the state
 //   machine at 0x436A62, weapons/cluster.md).
@@ -17,6 +14,14 @@
 //   (weapons/fire/phantom-sweep.md, 0x40A500), as a speed in exe units a frame. The
 //   mine destructors read the row by the projectile's kind (0x433CF4, 0x433D3F:
 //   +0x04, +0x08, +0x0C), so it is the row of what went off.
+//
+// **Whether the charge moves once it is laid is not asserted**, because it is not read.
+// None of the three has the power gauge, but the fire routine raises every charge to
+// 0x400 before its arm hands it on (weapons/fire/gauge.md, 0x493e63; the arms 0x493eb7
+// for 35 and 36, 0x493f3c for 37), so the constructor's `speed * charge >> 12` is 128 a
+// frame for a mine and 12 for TNT, not 0. What that speed does to a charge on the
+// ground is gauge.md § What is still open (0x436aa8, 0x436c61, the plant arm 0x43699d),
+// senyaak/pigs-disasm#66. Every case measures from where the remake has the charge.
 //
 // A mine goes off two ways, and both are here. **Refused**: a pig within 512 of it when
 // the turn's clock runs out, and the layer counts against his own, so it blows where it
@@ -138,10 +143,9 @@ async function layMine(skill: Skill): Promise<{ bench: Bench; mine: Point; armed
 
 /** Laid with the layer standing over it, the dummies lined up on it: the turn's end
  * refuses it, and it blows where it lies. */
-async function refused(skill: Skill): Promise<{ armed: number; fuse: number; line: Record<keyof Line, Struck>; onTheGround: boolean }> {
+async function refused(skill: Skill): Promise<{ armed: number; fuse: number; line: Record<keyof Line, Struck> }> {
   const { bench, mine, armed } = await layMine(skill)
   const { engine, pig } = bench
-  const onTheGround = mine.y === engine.query.height(mine.x, mine.z)
   const line = lineUp(bench, mine, MINE_RIM)
   // The layer stays where he laid it, a hand's reach behind, which is what refuses it.
   pig.health = STOUT
@@ -152,8 +156,7 @@ async function refused(skill: Skill): Promise<{ armed: number; fuse: number; lin
   return {
     armed,
     fuse,
-    line: { target: reportOn(bench, line.target), inside: reportOn(bench, line.inside), outside: reportOn(bench, line.outside) },
-    onTheGround
+    line: { target: reportOn(bench, line.target), inside: reportOn(bench, line.inside), outside: reportOn(bench, line.outside) }
   }
 }
 
@@ -190,9 +193,7 @@ test.beforeEach(() => {
 })
 
 test('35 MINE refused: clicks in 25 frames, blows 25 frames after the turn, 20 points over a 1024 field', async () => {
-  const { armed, fuse, line, onTheGround } = await refused(MINE)
-  // exe: weapons/mines.md § Laying one: row 38's speed 512 × a charge of 1 >> 12 is 0.
-  expect(onTheGround).toBe(true)
+  const { armed, fuse, line } = await refused(MINE)
   // exe: weapons/mines.md, 0x4C2634: row 38's arming 25, then arm 1's click (0x43699d).
   expect(armed).toBeCloseTo(25, 0)
   // exe: weapons/mines.md, 0x43759d: refused, it runs row 38's fuse, 0x4C2638 = 25,
@@ -226,7 +227,7 @@ test('35 MINE refused: clicks in 25 frames, blows 25 frames after the turn, 20 p
 
 test('35 MINE trodden: it plants at the turn end, and a foot on its tile sets off 20 points in 12 frames', async () => {
   const { fuse, line } = await trodden(MINE)
-  // exe: weapons/mines.md, 0x4C2688: row 40's arming 0 sends it straight to the fuse,
+  // exe: weapons/mines.md, 0x4C2684: row 40's arming 0 sends it straight to the fuse,
   // 0x4C2688 = 12, and `rand & 7` on top.
   expect(fuse).toBeGreaterThanOrEqual(12 - 1e-9)
   expect(fuse).toBeLessThan(12 + 8)
@@ -247,9 +248,7 @@ test('35 MINE trodden: it plants at the turn end, and a foot on its tile sets of
 })
 
 test('36 ANTI-PERSONNEL refused: the same clicks, 25 points where a trodden tile is 20', async () => {
-  const { armed, fuse, line, onTheGround } = await refused(AP_MINE)
-  // exe: weapons/mines.md § Laying one: row 39's speed 512 × a charge of 1 >> 12 is 0.
-  expect(onTheGround).toBe(true)
+  const { armed, fuse, line } = await refused(AP_MINE)
   // exe: weapons/mines.md, 0x4C265C: row 39's arming 25, then the click (0x43699d).
   expect(armed).toBeCloseTo(25, 0)
   // exe: weapons/mines.md, 0x43759d: row 39's fuse, 0x4C2660 = 25, and `rand & 7`.
@@ -274,8 +273,8 @@ test('36 ANTI-PERSONNEL refused: the same clicks, 25 points where a trodden tile
 
 test('36 ANTI-PERSONNEL trodden: its own flavour of tile, 20 points, and a softer throw in the exe (#226)', async () => {
   const { fuse, line } = await trodden(AP_MINE)
-  // exe: weapons/mines.md, 0x46C0E3: the flavour bit sets off row 41; 0x4C26B0: its fuse
-  // 12, its arming 0, and `rand & 7` on top.
+  // exe: weapons/mines.md, 0x46C0E3: the flavour bit sets off row 41; its arming 0
+  // (0x4C26AC), its fuse 12 (0x4C26B0), and `rand & 7` on top.
   expect(fuse).toBeGreaterThanOrEqual(12 - 1e-9)
   expect(fuse).toBeLessThan(12 + 8)
 
@@ -294,15 +293,13 @@ test('36 ANTI-PERSONNEL trodden: its own flavour of tile, 20 points, and a softe
   expect(line.outside.throws).toEqual([])
 })
 
-test('37 TNT: put down where it is laid, a 175-frame fuse, 50 points over a 2048 field', async () => {
+test('37 TNT: a 175-frame fuse, 50 points over a 2048 field', async () => {
   const bench = await openBench()
   const { engine, pig } = bench
   inHand(bench, TNT)
   pressFire(bench)
   stepUntil(bench, () => engine.grenades.all().length > 0, 'the TNT is put down')
   const [charge] = engine.grenades.all()
-  // exe: weapons/mines.md § TNT: row 53's speed 50 × a charge of 1 >> 12 is 0.
-  expect(Math.hypot(charge.vx, charge.vy, charge.vz)).toBe(0)
   // exe: weapons/mines.md, 0x4C288C: arming 50 + fuse 125 (0x4C2890) + `rand & 7`.
   const frames = (charge.fuse + charge.age) / EXE_FRAME_SECONDS
   expect(frames).toBeGreaterThanOrEqual(175)
