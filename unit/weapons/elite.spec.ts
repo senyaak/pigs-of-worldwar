@@ -124,12 +124,11 @@ test.describe('the two rows past HERO — 15 and ACE', () => {
       expect(promotionsFrom(rank).some((one) => one.to >= BETWEEN)).toBe(false)
   })
 
-  test('…and `ranks.ts` has no career for them, so they fall back', { tag: '@nodata' }, () => {
-    // Worth pinning as a FALLBACK rather than a fact: the exe's table at
-    // 0x4D29C0 stops at HERO, and `careerOf` answers 'heavy' for anything
-    // past it. A badge drawn off this would be wrong, not missing.
-    expect(careerOf(BETWEEN)).toBe('heavy')
-    expect(careerOf(ACE)).toBe('heavy')
+  test('…but they wear the HERO badge, at its step', { tag: '@nodata' }, () => {
+    // exe: frontend/player-screen.md, 0x4D29EA..0x4D29F2 — the badge table's
+    // rows 15 and 16 are group 5, step 0, the HERO's own.
+    expect([careerOf(BETWEEN), stepOf(BETWEEN)]).toEqual(['hero', 0])
+    expect([careerOf(ACE), stepOf(ACE)]).toEqual(['hero', 0])
     expect([maxHealthFor(BETWEEN), maxHealthFor(ACE)]).toEqual([150, 200])
   })
 

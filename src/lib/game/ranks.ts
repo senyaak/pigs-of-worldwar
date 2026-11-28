@@ -24,7 +24,9 @@ export type Career = (typeof CAREERS)[number]
 /**
  * Class → its career and its step in it, out of the table at **0x4D29C0**:
  * three bytes a class, the first the career and the second the step, 0..2.
- * (The third is used only by the two rows past HERO, which nothing reaches.)
+ * Seventeen rows, 0..16: the two past HERO share its career and its step 0.
+ * Their third byte is 1 and 2 (every other row's is 0) and nothing reads it —
+ * the readers take bytes 0 and 1 only (0x41D599/0x41D66C, 0x42E370/0x42E3A0).
  *
  * The multiplayer screen has a table of its own at 0x4D29F8; it differs only
  * in flattening the steps, so it is not carried here.
@@ -44,17 +46,31 @@ const TABLE: readonly (readonly [number, number])[] = [
   [3, 0], // 11 ORDERLY
   [3, 1], // 12 MEDIC
   [3, 2], // 13 SURGEON
-  [5, 0] //  14 HERO
+  [5, 0], // 14 HERO
+  [5, 0], // 15
+  [5, 0] //  16
 ]
+
+/**
+ * What a class past row 16 reads. The readers index the table at class·3 with
+ * no bound (0x41D592, 0x42E36B), so rows 17..23 land on the padding at
+ * 0x4D29F3 and the head of 0x4D29F8 — and every one of them reads career 0,
+ * step 0.
+ */
+const PAST_THE_END = [0, 0] as const
+
+function rowOf(rank: number): readonly [number, number] {
+  return rank < TABLE.length ? TABLE[rank] : PAST_THE_END
+}
 
 /** Which career a class belongs to. */
 export function careerOf(rank: number): Career {
-  return CAREERS[TABLE[rank]?.[0] ?? 0] ?? 'heavy'
+  return CAREERS[rowOf(rank)[0]]
 }
 
 /** Which step of that career it is: 0 wears no stripes, 1 and 2 wear one each. */
 export function stepOf(rank: number): number {
-  return TABLE[rank]?.[1] ?? 0
+  return rowOf(rank)[1]
 }
 
 /** Where a rank's name is in `fetext`. */
