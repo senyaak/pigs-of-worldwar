@@ -1,0 +1,196 @@
+// PHASE 002 (domain) — the AIRBURST, skill 31, the PYROTECH's. Pure.
+//
+// Read out of the exe (weapons/cluster.md in the disasm repo, "31 AIRBURST
+// and 32 SUPER"): record +0x10 is 388, so it is kind 0, the first row of the
+// table at 0x4C2030 — speed 500, a blast field of 1536, force 2600, forty
+// points. Arming 0 with a2 0 is state 2, so it is a CONTACT shell, and the
+// fuse of 125 in its row has no reader (0x43200C). Its destructor (0x4333DC)
+// draws effect 0x5A and throws FIVE sub-shells: four at 0x3B6 a quarter turn
+// apart off the shell's own yaw, then one dead vertical, heights 200 apart,
+// every one the mortar's id 399, kind 11 — twenty points over 1024, bursting
+// as effect 0x4A.
+//
+// And unlike the mortar its record's +0x14 is 1: the press fills a gauge and
+// the release (or the top) throws it.
+
+import { test, expect } from '@playwright/test'
+
+import { createAttack } from '../src/lib/game/attack'
+import { createLobs } from '../src/lib/game/lobs'
+import { SUB_SHELL, blastRange, lobOf, shardsOf, BLAST_CORE } from '../src/lib/game/grenade'
+import { AIM_UNITS } from '../src/lib/game/aim'
+import { weaponOf } from '../src/lib/game/weapons'
+import { DAMAGE_UNIT } from '../src/lib/game/projectile'
+import { ObstacleField } from '../src/lib/game/obstacles'
+import type { Bullets } from '../src/lib/game/bullets'
+import type { Strikes } from '../src/lib/game/strikes'
+import type { Heals } from '../src/lib/game/healing'
+import type { Sights } from '../src/lib/game/sights'
+import type { Anim } from '../src/lib/game/anim'
+import type { Target } from '../src/lib/game/targets'
+import type { BattleEvent } from '../src/lib/game/events'
+import { terrain } from './fixture'
+import { pigOf } from './weapons/kit'
+
+const AIRBURST = 31
+const PYROTECH = 3
+
+test('the airburst row is the read: kind 0, forty over 1536, on CONTACT', { tag: '@nodata' }, () => {
+  const row = lobOf(AIRBURST)!
+  // exe: weapons/cluster.md, record 0x4D7300 + 31·80, +0x10 = 0x184 — id 388, kind 0
+  expect(row.id).toBe(388)
+  expect(row.kind).toBe(0)
+  // exe: weapons/cluster.md, row 0 at 0x4C2030 — speed 500, range 1536, 2600, 5120
+  expect(row.speed).toBe(500)
+  expect(row.blast).toBe(1536)
+  expect(row.force).toBe(2600)
+  expect(row.damage).toBe(40 * DAMAGE_UNIT)
+  // exe: weapons/cluster.md, 0x43200C — row+0x14 nil and a2 nil start it in
+  // state 2, the contact class; the fuse of 125 has no reader
+  expect(row.arming).toBe(0)
+  expect(row.contact).toBe(true)
+  // exe: weapons/cluster.md, 0x4333DC — `[0x51BAB8]` nil draws effect 0x5A
+  expect(row.effect).toBe(0x5a)
+})
+
+test('IT HAS THE GAUGE — record +0x14 is 1, where the mortar has none', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/gauge.md, 0x4D7300 + 31·80 + 0x14 — 31 is in the gauge
+  // list (29–34) and 28 is not
+  expect(weaponOf(AIRBURST).power).toBe(true)
+  expect(weaponOf(28).power).toBe(false)
+})
+
+test('five sub-shells: the vertical one first, then four a quarter turn apart off the shell', { tag: '@nodata' }, () => {
+  const row = lobOf(AIRBURST)!
+  const heading = Math.PI / 3
+  const shards = shardsOf(row, heading)!
+  expect(shards).toHaveLength(5)
+  // exe: weapons/cluster.md, 0x4335D4 and 0x4336B9 — every child is id 0x18F
+  expect(shards.every((one) => one.skill === SUB_SHELL)).toBe(true)
+  // exe: weapons/cluster.md, 0x433646/0x43364B — the fifth, the camera's
+  // (0x433709), is yaw 0 at aim 0x400, born 4 × 200 above the burst
+  expect(shards[0]).toEqual({ skill: SUB_SHELL, heading: 0, aim: 0x400, rise: 800 })
+  // exe: weapons/cluster.md, 0x43359D — the ring at aim 0x3B6
+  expect(shards.slice(1).every((one) => one.aim === 0x3b6)).toBe(true)
+  // exe: weapons/cluster.md, 0x43356F + 0x433589 — the yaw is the shell's own
+  // `[proj+0x94]` plus 0x400 a child
+  const quarter = (0x400 / AIM_UNITS) * 2 * Math.PI
+  const offsets = shards.slice(1).map((one) => one.heading - heading)
+  ;[0, quarter, 2 * quarter, 3 * quarter].forEach((want, i) => expect(offsets[i]).toBeCloseTo(want, 9))
+  // exe: weapons/cluster.md, 0x4335AF..0x4335C1 — y + 200 per child
+  expect(shards.slice(1).map((one) => one.rise)).toEqual([0, 200, 400, 600])
+})
+
+/**
+ * A PYROTECH on flat ground firing its airburst through the REAL attack and
+ * the REAL lobs, with a dummy stood at every burst the moment it goes off:
+ * one at its core, one at the very rim of its reach, one just past it.
+ */
+function fireOne(aim: number): {
+  blasts: { effect: number; at: { x: number; y: number; z: number }; core: number; rim: number; past: number }[]
+  gaugeBefore: number | null
+  gaugeAtPress: number | null
+  settled: boolean
+} {
+  const events: BattleEvent[] = []
+  const targets: Target[] = []
+  const blasts: ReturnType<typeof fireOne>['blasts'] = []
+  let named = 1000
+  const dummy = (x: number, y: number, z: number): Target => ({
+    id: named++,
+    x,
+    y,
+    z,
+    health: 100000,
+    structure: false,
+    metal: false
+  })
+  let stood: { core: Target; rim: Target; past: Target } | null = null
+  const lobs = createLobs(
+    {
+      pigs: () => [],
+      targets,
+      present: () => true,
+      training: false,
+      query: terrain(() => 0),
+      obstacles: new ObstacleField([]),
+      mines: { tread: () => false } as never,
+      pose: { boneToWorld: () => ({ x: 0, y: -300, z: 0 }) },
+      random: () => 0
+    },
+    (event) => {
+      events.push(event)
+      if (event.kind === 'blasted') {
+        // The blast is announced before it is dealt (lib/game/blast.ts
+        // `burst`), so the dummies stood here now are what it hits.
+        const row = lobOf(event.effect === 0x5a ? AIRBURST : SUB_SHELL)!
+        const rim = BLAST_CORE + blastRange(row)
+        const { x, y, z } = event.at
+        stood = { core: dummy(x, y, z), rim: dummy(x + rim, y, z), past: dummy(x + rim + 8, y, z) }
+        targets.length = 0
+        targets.push(stood.core, stood.rim, stood.past)
+        blasts.push({ effect: event.effect, at: event.at, core: 0, rim: 0, past: 0 })
+      }
+      if (event.kind === 'damaged' && stood && blasts.length > 0) {
+        const last = blasts[blasts.length - 1]
+        if (event.at === stood.core) last.core = event.amount
+        if (event.at === stood.rim) last.rim = event.amount
+        if (event.at === stood.past) last.past = event.amount
+      }
+    }
+  )
+  const attack = createAttack({
+    shots: { live: () => [] } as unknown as Bullets,
+    grenades: lobs,
+    swings: { begin: () => false } as unknown as Strikes,
+    heals: { begin: () => false } as unknown as Heals,
+    pockets: { begin: () => false },
+    hides: { begin: () => false },
+    sacrifice: { begin: () => false },
+    mines: { lay: () => false },
+    sights: { refuse: () => {}, angle: () => aim } as unknown as Sights,
+    anim: { playOnce: () => {} } as unknown as Anim,
+    clips: [],
+    bark: () => {}
+  })
+  const pig = pigOf(PYROTECH)
+  pig.holding = AIRBURST
+  const gaugeBefore = attack.gauge(AIRBURST)
+  attack.press()
+  attack.hold(true)
+  expect(attack.begin(pig, AIRBURST)).toBe('used')
+  const gaugeAtPress = attack.gauge(AIRBURST)
+  expect(attack.charging()).toBe(true)
+  // Held down the whole way: the gauge tops out and throws by itself, so
+  // the press cannot hang on a gauge that never fills.
+  let settled = false
+  for (let i = 0; i < 1200 && !settled; i++) {
+    attack.update(1 / 60, pig, AIRBURST)
+    lobs.update(1 / 60)
+    settled = attack.settled()
+  }
+  return { blasts, gaugeBefore, gaugeAtPress, settled }
+}
+
+test('fired through the real attack, it bursts on CONTACT for 40 and its five children for 20 each', { tag: '@nodata' }, () => {
+  const { blasts, gaugeBefore, gaugeAtPress, settled } = fireOne(0x300)
+  // The gauge is shown empty in the hand and fills from the press on.
+  expect(gaugeBefore).toBe(0)
+  expect(gaugeAtPress).toBe(0)
+  // exe: weapons/cluster.md, 0x4333DC — the shell's own 0x5A, then five 0x4A
+  // cracks of the kind-11 sub-shell (0x433249)
+  expect(blasts.map((one) => one.effect)).toEqual([0x5a, 0x4a, 0x4a, 0x4a, 0x4a, 0x4a])
+  // exe: weapons/cluster.md, 0x437F2C — state 2 turns to 6 on the landscape:
+  // it went off ON the ground (y 0 here), not in the air
+  expect(blasts[0].at.y).toBeCloseTo(0, 9)
+  // exe: weapons/cluster.md, row 0 damage 5120 = 40, row 11 damage 2560 = 20
+  expect(blasts.map((one) => one.core)).toEqual([40, 20, 20, 20, 20, 20])
+  // exe: weapons/fire/damage.md, 0x48CC25 — a quarter of the core
+  // at the rim of the row's own reach (1536 for the shell, 1024 for a child)…
+  expect(blasts.map((one) => one.rim)).toEqual([10, 5, 5, 5, 5, 5])
+  // …and nothing past it
+  expect(blasts.map((one) => one.past)).toEqual([0, 0, 0, 0, 0, 0])
+  // The sequence ends once the last child is down.
+  expect(settled).toBe(true)
+})
+

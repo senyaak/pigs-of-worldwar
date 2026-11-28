@@ -182,9 +182,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       return
     }
     // A SCATTERING burst lets its children go on top of its own blast — the
-    // CLUSTER's five bomblets, the MORTAR's three sub-shells
-    // (lib/game/grenade.ts, `scatter`; the destructor arms 0x43290E and
-    // 0x4339A6 read whole). `shardsOf` hands them over HEAD FIRST, which is
+    // CLUSTER's five bomblets, the MORTAR's three sub-shells, the AIRBURST's
+    // five (lib/game/grenade.ts, `scatter`; the destructor arms 0x43290E,
+    // 0x4339A6 and 0x4333DC read whole). `shardsOf` hands them over HEAD FIRST, which is
     // the one the exe's camera re-seats on, so `reseat` puts `head()` on the
     // right thing just by pushing them in order. Each is born its own `rise` above the
     // burst so none is inside the one before it (Y-down: higher is smaller),
