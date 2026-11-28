@@ -193,7 +193,8 @@ export interface Lob {
   gas?: boolean
   /**
    * The EFFECT id this row's destructor spawns, when it is not the grenade
-   * family's own 0x54 — the bomblet's 0x47 (parameter row 6). Absent means
+   * family's own 0x54 — the bomblet's 0x47 (parameter row 6), the bazooka's
+   * 0x53 (row 1, `effects/rows.md`, § Row 1). Absent means
    * 0x54 (lib/game/blast.ts, `Charge.effect`).
    */
   effect?: number
@@ -306,8 +307,13 @@ const LOBS: Record<number, Lob> = {
    * archive like every other spawned model (lib/game/ammo.ts) — and the report
    * is index **0x24 `L_BAZOO`** at 100/100, straight off the fire arm
    * (0x47ae9d..0x47aea3).
+   *
+   * It goes off as effect **0x53**, not the grenades' 0x54: kind 10's destructor
+   * arm (0x433220, off the table at 0x435A6C) pushes it, and it reads parameter
+   * row 1 — a near-black cloud and five jets of grey smoke, no red fireball
+   * (`effects/rows.md`, § Row 1; lib/game/effects.ts, `BAZOOKA_EFFECT`).
    */
-  29: { id: 398, kind: 10, speed: 500, fuse: 0, arming: 0, damage: 5120, blast: 2048, force: 3900, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true },
+  29: { id: 398, kind: 10, speed: 500, fuse: 0, arming: 0, damage: 5120, blast: 2048, force: 3900, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, effect: 0x53 },
   /**
    * **28 MORTAR — the BOMBARDIER's own weapon, and it is an AIRBURST that is
    * thrown rather than a grenade.** Kind **42** (record +0x10 is 430), read

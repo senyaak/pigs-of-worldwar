@@ -72,6 +72,9 @@ export interface DebugHooks {
   /** Each of those sprites as last drawn: WORLD space, with its cloud's authored
    * colour and age (three/effects.ts). */
   fireball(): { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+  /** …and each smoke-jet particle as last drawn: WORLD space, with its jet's
+   * authored colour and age (three/effects.ts). */
+  jets(): { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
   /** Lay the hooves' puffs out as they are, or as if none were up
    * (three/hoofPuffs.ts). */
   paintHoofPuffs(live: boolean): void

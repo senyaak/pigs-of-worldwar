@@ -157,8 +157,9 @@ export interface Cloud extends CloudRecords {
 const angleOf = (n: number): number => ((n * 5) / 8192) * 2 * Math.PI
 
 /** A sine or cosine in 256ths, truncated exactly where the engine truncates
- * it — `ftol(f * 4096)` then `sar 4`. */
-const fixed = (f: number): number => Math.trunc(f * 4096) >> 4
+ * it — `ftol(f * 4096)` then `sar 4`. The smoke jets take theirs the same way
+ * (`smokeJets.ts`, 0x48c557..0x48c55c). */
+export const fixed =(f: number): number => Math.trunc(f * 4096) >> 4
 
 /**
  * Aim one record: `0x489890`, a yaw round the whole turn, a pitch inside the

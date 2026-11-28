@@ -81,6 +81,9 @@ export interface DebugParts {
    * authored colour and age: what a paint check needs to know where to look
    * (e2e/002/black-smoke.spec.ts). */
   fireball: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+  /** …and where each smoke-jet particle was last drawn, WORLD space, with its
+   * jet's authored colour and age (e2e/002/bazooka-jets.spec.ts). */
+  jets: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
   /** Lay the hooves' puffs out as they are, or as if none were up: in a pause,
    * the same frozen world with them and without them (three/hoofPuffs.ts). */
   paintHoofPuffs: (live: boolean) => void
@@ -362,6 +365,9 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * peak, over two clouds a frame apart (lib/game/cloud.ts). */
       fire: () => parts.fire(),
       fireball: () => parts.fireball(),
+      /** The particles of the smoke jets: fifteen a fan of five, for fifty
+       * frames (lib/game/smokeJets.ts). */
+      jets: () => parts.jets(),
       /** The puffs the hooves throw: twenty sprites a step on grass, sand,
        * water, snow or ice, for five frames (lib/game/hoofPuff.ts). */
       paintHoofPuffs: (live) => parts.paintHoofPuffs(live),

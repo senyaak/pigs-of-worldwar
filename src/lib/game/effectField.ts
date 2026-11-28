@@ -10,6 +10,7 @@
 // Nothing here draws. A renderer reads `all()` once a frame and shapes it.
 
 import {
+  BAZOOKA_EFFECT,
   BLAST_EFFECT,
   BOMBLET_EFFECT,
   BREAK_EFFECT,
@@ -24,7 +25,7 @@ import {
   hitEffectOf,
   spent
 } from './effects'
-import type { Effect } from './effects'
+import type { Effect, HitEffect } from './effects'
 import type { Point } from './pose'
 import type { Random } from './random'
 
@@ -41,8 +42,9 @@ export interface EffectField {
    * A GRENADE's 0x54 shares row 0 with a breaking crate, and that is the exe's
    * own doing: both ids land on the same init arm. A MINE's 0x4c does not — it
    * reads row 14, which is one dim fireball, a slowing ring and eighteen puffs
-   * thrown straight up (lib/game/effects.ts). Anything else falls back to the
-   * grenade's.
+   * thrown straight up (lib/game/effects.ts), and a BAZOOKA's 0x53 reads row 1,
+   * a near-black cloud and five jets of grey smoke. Anything else falls back to
+   * the grenade's.
    */
   blast(at: Point, effect: number): void
   /** …and something heavy LANDED here. Row 0's smoke without its fire, so a
@@ -82,6 +84,9 @@ export interface EffectField {
   clear(): void
 }
 
+/** The blasts with a row of their own, by the effect id that reads it. */
+const BLASTS: readonly HitEffect[] = [MINE_EFFECT, HEAL_EFFECT, BOMBLET_EFFECT, BAZOOKA_EFFECT]
+
 export function createEffectField(random: Random = Math.random): EffectField {
   const live: Effect[] = []
 
@@ -93,22 +98,12 @@ export function createEffectField(random: Random = Math.random): EffectField {
     },
     broke: (at) => void live.push(beginEffect(BREAK_EFFECT, at)),
     // …the MEDICINE BALL's 0x60 reads row 4 — the slow blue ring and motes
-    // of a heal — and a BOMBLET's 0x47 row 6, the dry crack. Everything
-    // else (the cluster's own 0x46 included — it reads row 0 too) falls to
-    // the grenade's picture (lib/game/effects.ts).
+    // of a heal — a BOMBLET's 0x47 row 6, the dry crack, and the BAZOOKA's 0x53
+    // row 1, the black cloud and its five smoke jets. Everything else (the
+    // cluster's own 0x46 included — it reads row 0 too) falls to the grenade's
+    // picture (lib/game/effects.ts).
     blast: (at, effect) =>
-      void live.push(
-        beginEffect(
-          effect === MINE_EFFECT.id
-            ? MINE_EFFECT
-            : effect === HEAL_EFFECT.id
-              ? HEAL_EFFECT
-              : effect === BOMBLET_EFFECT.id
-                ? BOMBLET_EFFECT
-                : BLAST_EFFECT,
-          at
-        )
-      ),
+      void live.push(beginEffect(BLASTS.find((one) => one.id === effect) ?? BLAST_EFFECT, at)),
     dust: (at) => void live.push(beginEffect(DUST_EFFECT, at)),
     landingDust: (at) => void live.push(beginEffect(LANDING_DUST_EFFECT, at)),
     gas: (at) => void live.push(beginEffect(GAS_EFFECT, at)),
