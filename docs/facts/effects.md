@@ -26,9 +26,19 @@
   number meaning the same against the terrain, while this flame is measured against
   the pig, so a rise of 64 is a fifth of a pig in both worlds and through `fromExeY`
   it would be a tenth.
-- **A cloud's sprite has an exe size the fireball does not use yet.** `cloudWidth`
-  (`lib/game/cloud.ts`) is the reading above; the fireball keeps its own
-  `BLOB_UNIT` until [b0-black-smoke.md](../todo/b0-black-smoke.md).
+- **A blast's fireball is specks, and its black smoke shows between the red ones.**
+  `[exe]` Every cloud record is drawn at `cloudWidth`, the reading above: row 0's
+  are 21 units across at birth and 11 at the end, against a pig of 320
+  (`library/notes.md`, § The SIZE unit; `effects/cloud.md`, 0x489FA0). A record is a
+  flat quad in its own colour with nothing to thin it (0x489FED), so a cloud that is
+  not matter is drawn whole, opacity 1 (`three/cloudSprite.ts`). At that size
+  seventy red records no longer pile into a ball, and the near-black cloud, laid
+  over rather than added (`LIT`, the remake's split), shows dark among them from
+  its first frames (`e2e/002/black-smoke.spec.ts`). How far a record has flown is
+  still halved by the model scale, and that is the remake's own (`BLOB_SCALE`).
+  The gas's and the heal's records keep the width play ruled on ("чуть побольше"):
+  their size is carried into the exe's unit, 67.5 for the 18 they had under the
+  remake's old sixty-fourth, and matter stays thin (`MATTER_ALPHA`).
 - **Every stage goes off on the tick the effect's counter reads `when + 1`.**
   `[exe]` All twelve take one off the counter before comparing, and the counter,
   0 at birth, has already ticked by then: a `when` byte of 0 is the effect's first

@@ -378,19 +378,23 @@ export const SPLASH_EFFECT: HitEffect = {
  * type-0x20 particle and a little over (play: "чуть побольше"); `up` 1 is
  * a whisper of rise so a standing plume breathes; `matter` keeps it a cloud
  * rather than a light — drawn additive its green SPARKLED — and matter's
- * own alpha is THIN (three/effects.ts, MATTER_ALPHA), because a cloud is
- * layers, not paint. `[CHECK — remake]` for the rise and the staging; the
- * total, the colour and the stillness are the read.
+ * own alpha is THIN (three/cloudSprite.ts, MATTER_ALPHA), because a cloud is
+ * layers, not paint. The size is in the exe's own unit now, 480 of them to a
+ * world unit (`cloudWidth`, lib/game/cloud.ts): 67.5 is the 18 play saw drawn
+ * under the remake's old one (a sixty-fourth, halved by the model scale),
+ * carried over so the drawn width play approved stays what it was.
+ * `[CHECK — remake]` for the rise and the staging; the total, the colour and
+ * the stillness are the read.
  */
 export const GAS_EFFECT: HitEffect = {
   id: 0x5e,
   kind: 28,
   rings: [],
   clouds: [
-    { at: 1, count: 8, colour: [2, 22, 0], up: 1, out: 1, gravity: 0, size: 18, matter: true },
-    { at: 6, count: 8, colour: [2, 22, 0], up: 1, out: 1, gravity: 0, size: 18, matter: true },
-    { at: 11, count: 8, colour: [2, 22, 0], up: 1, out: 1, gravity: 0, size: 18, matter: true },
-    { at: 16, count: 8, colour: [2, 22, 0], up: 1, out: 1, gravity: 0, size: 18, matter: true }
+    { at: 1, count: 8, colour: [2, 22, 0], up: 1, out: 1, gravity: 0, size: 67.5, matter: true },
+    { at: 6, count: 8, colour: [2, 22, 0], up: 1, out: 1, gravity: 0, size: 67.5, matter: true },
+    { at: 11, count: 8, colour: [2, 22, 0], up: 1, out: 1, gravity: 0, size: 67.5, matter: true },
+    { at: 16, count: 8, colour: [2, 22, 0], up: 1, out: 1, gravity: 0, size: 67.5, matter: true }
   ]
 }
 
@@ -421,7 +425,8 @@ export const GAS_EFFECT: HitEffect = {
  * stage is dropped and the burst gets the gas's own cloud grammar
  * (`GAS_EFFECT`): four stages of eight blobs five frames apart, MATTER, in
  * the row's own blue-violet, spread `out` 40 so that over a cloud's twenty
- * frames the blobs reach 800..1600 — the heal field, not the map. The two
+ * frames the blobs reach 800..1600 — the heal field, not the map — at the gas's
+ * own size, carried to the exe's unit the same way (67.5). The two
  * mote bursts are the read and stay. `[CHECK — remake]` for the cloud's
  * numbers; `[play]` for there being one.
  */
@@ -430,10 +435,10 @@ export const HEAL_EFFECT: HitEffect = {
   kind: 4,
   rings: [],
   clouds: [
-    { at: 1, count: 8, colour: [12, 8, 28], up: 4, out: 40, gravity: 0, size: 18, matter: true },
-    { at: 6, count: 8, colour: [12, 8, 28], up: 4, out: 40, gravity: 0, size: 18, matter: true },
-    { at: 11, count: 8, colour: [12, 8, 28], up: 4, out: 40, gravity: 0, size: 18, matter: true },
-    { at: 16, count: 8, colour: [12, 8, 28], up: 4, out: 40, gravity: 0, size: 18, matter: true }
+    { at: 1, count: 8, colour: [12, 8, 28], up: 4, out: 40, gravity: 0, size: 67.5, matter: true },
+    { at: 6, count: 8, colour: [12, 8, 28], up: 4, out: 40, gravity: 0, size: 67.5, matter: true },
+    { at: 11, count: 8, colour: [12, 8, 28], up: 4, out: 40, gravity: 0, size: 67.5, matter: true },
+    { at: 16, count: 8, colour: [12, 8, 28], up: 4, out: 40, gravity: 0, size: 67.5, matter: true }
   ],
   bursts: [
     { at: 1, count: 10, colour: [4, 1, 16], out: 10, up: 10, jitter: 15, gravity: 2, step: 1 },

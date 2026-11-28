@@ -112,7 +112,7 @@ export interface CloudStage {
   /**
    * This cloud is MATTER, never light: drawn covering whatever its colour,
    * where the fireball's bright-colour-is-light rule would add it
-   * (three/effects.ts, `LIT`). The gas is the case that forced the field —
+   * (three/cloudSprite.ts, `LIT`). The gas is the case that forced the field —
    * its saturated green is brighter than the rule's line, and drawn additive
    * it read as sparks: "там какие-то искры - а должно быть облако".
    */

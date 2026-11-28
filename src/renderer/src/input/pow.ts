@@ -69,6 +69,9 @@ export interface DebugHooks {
   smoke(): number
   /** …and how many sprites its fireball has (three/effects.ts). */
   fire(): number
+  /** Each of those sprites as last drawn: WORLD space, with its cloud's authored
+   * colour and age (three/effects.ts). */
+  fireball(): { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
   /** What the map script is still holding back, and what is in the air. */
   script(): { absent: number[]; falling: number }
   /** How many bullets are in flight (three/shots.ts). */

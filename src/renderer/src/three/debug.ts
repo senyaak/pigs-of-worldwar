@@ -77,6 +77,10 @@ export interface DebugParts {
   smoke: () => number
   /** …and how many sprites its FIREBALL has. */
   fire: () => number
+  /** …and where each of them was last drawn, WORLD space, with its cloud's
+   * authored colour and age: what a paint check needs to know where to look
+   * (e2e/002/black-smoke.spec.ts). */
+  fireball: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
   /** What the map SCRIPT is still holding back, and what is in the air. */
   script: () => { absent: number[]; falling: number }
   /** How many bullets are in flight. */
@@ -345,6 +349,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       /** …and how many sprites the FIREBALL has: a hundred and forty at the
        * peak, over two clouds a frame apart (lib/game/cloud.ts). */
       fire: () => parts.fire(),
+      fireball: () => parts.fireball(),
       /** The records still off the map, and how many crates are coming down
        * under a canopy right now (lib/game/script.ts). */
       script: () => parts.script(),
