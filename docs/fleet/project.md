@@ -119,7 +119,7 @@ The owner's order, until the owner changes it:
    [disasm-notes-cleanup.md](../todo/disasm-notes-cleanup.md), because a
    reader in a note past 500 lines collides with every other reader in it. It
    may run alongside the proving ground's reads and builds.
-1. The proving ground ([proving-ground.md](../todo/proving-ground.md)) — it is
+1. The proving ground ([proving-ground.md](../facts/proving-ground.md)) — it is
    where everything after it gets tested.
 2. What the campaign meets, in campaign order: a weapon, building or vehicle a
    player can reach on an early map comes before one reached late.
