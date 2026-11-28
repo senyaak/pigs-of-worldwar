@@ -108,26 +108,25 @@ test.describe('PYROTECH — class 3, heavy step 2', () => {
     ])
   })
 
-  test('THE AIRBURST IS INERT — the one thing in this career that is not built', { tag: '@nodata' }, () => {
+  test('every skill in the kit answers the fire key, the AIRBURST too', { tag: '@nodata' }, () => {
     expect(routes(PYROTECH)).toEqual({
       '1 trotter': 'melee',
       '6 pistol': 'gun',
       '29 bazooka': 'gauge',
       '28 morter': 'lob',
       '14 fthrowr': 'gun',
-      // **Delete this line when 31 lands** (docs/todo.md B18). It has no row
-      // in any of the four tables, so the press falls through the ladder to
-      // the melee default and NOTHING happens: no round, no turn, no sound.
-      '31 aburst': 'inert'
+      // exe: weapons/fire/gauge.md, record +0x14 — 1 for skill 31, so the
+      // press starts the gauge filling and the release throws
+      '31 aburst': 'gauge'
     })
   })
 
-  test('…and worse than inert: it draws a gauge that can never fill', { tag: '@nodata' }, () => {
-    // `weapons.ts` gives it the heavy weapons' record, gauge and all, but the
-    // gauge is only ever STARTED for a lob or a mine (lib/game/attack.ts), so
-    // the HUD shows an empty one for as long as it is in the hand.
+  test('…and the gauge it shows is one that fills and throws', { tag: '@nodata' }, () => {
+    // exe: weapons/cluster.md — record +0x10 is 388, kind 0, so it has a lob
+    // row, and the gauge the record asks for is started by the press
+    // (lib/game/attack.ts). unit/airburst.spec.ts fires one.
     expect(weaponOf(31).power).toBe(true)
-    expect(lobOf(31)).toBeNull()
+    expect(lobOf(31)).not.toBeNull()
   })
 
   test('the FLAMETHROWER fires as a gun, at six points a lick', { tag: '@nodata' }, () => {
