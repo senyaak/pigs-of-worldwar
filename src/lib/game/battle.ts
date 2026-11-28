@@ -47,6 +47,7 @@ import type { EffectField } from './effectField'
 import type { EndOfGame } from './endOfGame'
 import type { BattleBus, Emit } from './events'
 import { chargeLanding } from './falling'
+import { crushWedged } from './crush'
 import type { Game, Pig } from './game'
 import type { Heals } from './healing'
 import type { Hides } from './hide'
@@ -396,6 +397,9 @@ export function createBattle(parts: BattleParts): Battle {
     // flight: the contact sits on `loco` from last frame's fly and is
     // cleared by the charge (or by the next locomotion frame).
     chargeLanding(game.currentPig, state.loco, parts.training, emit)
+    // …and its wedge clock, past 250 frames: crushed, which ends its turn the
+    // way any death of the acting pig does (lib/game/crush.ts).
+    crushWedged(game.currentPig, state.loco, emit)
 
     // The beat at the end of a turn (mode 13), then the sergeant's remark.
     if (walkAwayBeat(core, delta)) return

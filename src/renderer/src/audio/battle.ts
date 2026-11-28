@@ -541,6 +541,13 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   blast: { sound: 'E_1', volume: 100, pitch: 100 },
   /**
+   * A pig CRUSHED in a wall (lib/game/crush.ts). Decoded, mix and all: the pig
+   * update's crush arm plays index **0x0C at 100/100** at the pig (0x46d851..
+   * 0x46d857, `movement/walls.md`) — the same 12, `E_1`, a grenade goes off
+   * with.
+   */
+  crushed: { sound: 'E_1', volume: 100, pitch: 100 },
+  /**
    * A MINE found by a foot. DECODED, mix and all, and the bank NAMES it: the
    * trigger plays index **0x28 at 100/100** (0x46c072, and the same call from the
    * two other things that set one off), and index 40 of `Audio/sfxday.srl` is
