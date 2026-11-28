@@ -15,7 +15,8 @@
 // (threshold 250). Read to its ret: the impact speed — `[hit+0x14]`, the full
 // length of the relative velocity per frame — is only the GATE; the damage is
 // FLAT, `threshold/50` points (200·1/50 = 4, snapped to 508/128ths by a
-// divide-through-127 dance), kind 4, with sound 0x47 over it. Water tiles and
+// divide-through-127 dance), kind 4, with sound 0x47 — 71, P_LAND1, at volume
+// 90 — played ahead of it (`slammed`; audio/battle.ts). Water tiles and
 // a handful of object types are skipped at the call sites. So: a qualifying
 // contact costs four points, a soft one nothing, and a chain of hard bounces
 // is charged per bounce.
@@ -78,6 +79,10 @@ export function chargeLanding(
 
 function chargeFall(pig: Pig, speed: number, training: boolean, emit: Emit): void {
   if (speed <= FALL_GATE) return
+  // The arm's own noise comes first, P_LAND1 (0x4aa08f): behind the gate, and
+  // ahead of both the test of what the body is (0x4aa094) and the TakeDamage
+  // call, so the arm asks nothing about the body's life before it sounds.
+  emit({ kind: 'slammed', pig: pig.id, at: { ...pig.position } })
   // A corpse slamming down is not hurt again — it has nothing to lose, and
   // the exe's own arm goes through TakeDamage, which a dead pig's death path
   // has already run.

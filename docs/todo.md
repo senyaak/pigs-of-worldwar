@@ -49,7 +49,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [b28-vehicles.md](todo/b28-vehicles.md) — EJECT, the hull's collision, falling, tilt, breaking, amphibious
 - [b3-blast-picture-row1.md](todo/b3-blast-picture-row1.md) — TNT's effect row 1, the smoke-jet fan
 - [barrel-sounds-and-grenade-model.md](todo/barrel-sounds-and-grenade-model.md) — whether a thrown grenade makes a report
-- [bigger-things.md](todo/bigger-things.md) — the rest of the battle screen, two menu screens, fall damage, the hoof's puff, gun damage rows
+- [bigger-things.md](todo/bigger-things.md) — the rest of the battle screen, two menu screens, the hoof's puff, gun damage rows
 - [campaign-leftovers.md](todo/campaign-leftovers.md) — what the 0A sessions left: AI pass 1, sound name picks, wound extras, saved voice rotations
 - [frontend-open-threads.md](todo/frontend-open-threads.md) — the campaign screens' loose threads
 - [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) — VOLUME CONTROL, CONTROLLER SETUP, CREDITS, the quit confirms

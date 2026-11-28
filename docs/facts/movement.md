@@ -23,6 +23,15 @@
   from the landscape (0x4772b7) and 0 from an object (0x4777de): a landing on a
   roof or a deck has the thud, the dust, the fork and the fatigue, and no scuff
   and no eject.
+- `[exe]` **Past 200 a flying contact HURTS, and sounds like it**
+  (`movement/falling.md`, `lib/game/falling.ts`): the damage arm (0x4aa010) is
+  gated on the same truncated speed, and over it plays P_LAND1 at volume 90
+  (0x4aa08f) before it charges the flat four points (0x4aa0a4); the ladder
+  above runs after it. At 200 or under the arm does nothing at all, so a soft
+  landing has only the ladder's thud.
+- `[gap]` **The fall gate is not truncated here.** `FALL_GATE` compares the
+  full speed, where the arm truncates it first (0x4aa01e), so an arrival
+  between 200 and 201 hurts, and sounds, here and not in the original.
 - `[gap]` **The counter wraps in the original.** That byte wraps at 256, which
   shuts the gate for three frames in each lap. Not kept: a countdown stands in.
 - `[gap]` **Nothing reads the exertion counter yet.** Only the landing charges it;
