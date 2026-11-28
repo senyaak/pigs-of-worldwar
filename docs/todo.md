@@ -31,7 +31,6 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [play/2026-09-01.md](todo/play/2026-09-01.md) — TRENCH: tents, mortar, suicide, the grenade camera, the blast throw, super TNT, the crates
 - [play/2026-09-06.md](todo/play/2026-09-06.md) — the mine plant pass, the second pig opening, the throw's release, the cluster camera, the flight frame, the medicine ball, G with any hand, the refused heal, the freeze watchdog
 - [play/2026-09-07.md](todo/play/2026-09-07.md) — the brain in its own process, the cluster's first victim, the minimap blink, the AI's gun
-- [b24-blast-throw.md](todo/b24-blast-throw.md) — the blast throw is the exe's now; is it too short
 
 ## New, from play — 2026-11-02
 
@@ -46,6 +45,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [b18-level2-dead-skills.md](todo/b18-level2-dead-skills.md) — 31/32 AIRBURST, 50 JETPACK, the MG burst, the dart, the suicide camera
 - [b22-what-is-left-to-read.md](todo/b22-what-is-left-to-read.md) — the fire table's build list: 30, 15, 16, 34, 50, and small threads
 - [b23-hero-kit.md](todo/b23-hero-kit.md) — 53 MEDIC, 56 SHOCKWAVE, 57 the airlift, 58/59 the air strikes
+- [b24-blast-throw.md](todo/b24-blast-throw.md) — the blast's throw takes the exe's doubled vertical
 - [b27-pillbox.md](todo/b27-pillbox.md) — the emplaced guns' art and camera, and the BIG_GUN's six shells
 - [b28-vehicles.md](todo/b28-vehicles.md) — EJECT, the hull's collision, falling, tilt, breaking, amphibious
 - [b3-blast-picture-row1.md](todo/b3-blast-picture-row1.md) — TNT's effect row 1, the smoke-jet fan
@@ -57,7 +57,6 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [frontend-particles.md](todo/frontend-particles.md) — steam, sparks and sparkles on the menus
 - [gas-family.md](todo/gas-family.md) — the afflicted stance, the green face, 23/24/25, the swamp, the gas shell, the AI and plumes
 - [getting-inside.md](todo/getting-inside.md) — barrel art, the barrel camera, pigs that start inside, enemy-held buildings
-- [map-bounds.md](todo/map-bounds.md) — what the remake should do on a map that builds no barrier at the line: the owner's call
 - [objectives-machine.md](todo/objectives-machine.md) — object actions, record links, medals, the four spawned models
 - [sergeant-medals.md](todo/sergeant-medals.md) — the medal economy and the sergeant's lines that hang off it
 - [sound-bank-unwired.md](todo/sound-bank-unwired.md) — the airships, the weapon reports, the night ambience
@@ -67,15 +66,14 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 
 - [frontend-other-screens.md](todo/frontend-other-screens.md) — fifty-two menu records, MULTI-PLAYER first
 - [loose-ends-2026-08-11-sweep.md](todo/loose-ends-2026-08-11-sweep.md) — five threads touched and not pulled
+- [mine-layer-sees-its-mine.md](todo/mine-layer-sees-its-mine.md) — a mine's layer sees the laid mine: how it is drawn, and to whom
 
 ## Bugs and questions from play
 
-- [a4-which-building.md](todo/a4-which-building.md) — where tutorial clip 22 sends the pig
 - [ai-grenade-from-riverbank.md](todo/ai-grenade-from-riverbank.md) — the grenade half of the report is unreproduced
 - [b13-newspaper-tint.md](todo/b13-newspaper-tint.md) — the page is tinted the wrong side's colour, and maybe not at all
 - [b4b-alt-tab.md](todo/b4b-alt-tab.md) — the sergeant talks on while the battle is stopped
 - [b7-thrown-pig-spins.md](todo/b7-thrown-pig-spins.md) — a thrown pig spins about its own axis
-- [b8-dummy-shoulder.md](todo/b8-dummy-shoulder.md) — walking into a dummy shoulders the pig past it
 - [b9-mine-exclamation.md](todo/b9-mine-exclamation.md) — the exclamation mark over a trodden mine
 - [house-stone-fin.md](todo/house-stone-fin.md) — the house's corner stones reach past the wall
 
@@ -104,7 +102,7 @@ above; closed ones are records in [history/worklist/](history/worklist/).
 | 0 | closed: `history/worklist/campaign-spine.md`, `propoint-tokens.md`, `what-gates-what.md`; open: [objectives-machine.md](todo/objectives-machine.md), [frontend-open-threads.md](todo/frontend-open-threads.md), [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) |
 | 0A | closed: `history/worklist/campaign-0a.md`; open: [campaign-leftovers.md](todo/campaign-leftovers.md), [ai-grenade-from-riverbank.md](todo/ai-grenade-from-riverbank.md), [frontend-particles.md](todo/frontend-particles.md) |
 | A1, A2, A3 | closed: `history/worklist/tutorial-a1-a3.md` |
-| A4 | [a4-which-building.md](todo/a4-which-building.md) |
+| A4 | closed: [facts/tutorial.md](facts/tutorial.md) |
 | A0 | [play/2026-08-11.md](todo/play/2026-08-11.md) |
 | B00, B1, B2, B4, B5, B14, B15, B20, B21, B25, B26 | closed: `history/worklist/b*.md` |
 | B0, B3, B4b, B6..B13, B16..B19, B22..B24, B27, B28 | the `b*` files above |

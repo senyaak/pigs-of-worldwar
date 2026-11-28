@@ -158,11 +158,22 @@ expires.**
   **before the page runs**: uncaught renderer errors (`pageerror`),
   `console.error` output, and the main process's stdout/stderr. A dead
   renderer keeps its static markup, so assertions on markup can pass happily —
-  the `errors` array is what tells the difference.
-- Every test asserts the errors are empty at the end (and after any step it
-  suspects) — `expect(app.errors()).toEqual([])`, or `launched.errors` in the
-  specs that launch for themselves. `toEqual([])` rather than a length check,
-  so a failure prints the actual error messages.
+  the reports are what tell the difference.
+- **The first report nobody named ends the test at once**, with the report as
+  the reason (`e2e/reports.ts`): a renderer `console.error` or uncaught error,
+  or a line the main process's reporter writes to stderr as `[failure] …`
+  (`src/main/failures.ts`). It is thrown from outside the test's flow, so
+  Playwright fails the running test with it and stops whatever it was waiting
+  on; the worker is replaced, and the specs after it get a fresh app.
+  `e2e/harness.spec.ts` proves it on planted reports, run in a Playwright run of
+  their own (`e2e/planted/`).
+- **A spec that provokes a report names it at launch**, as narrowly as the text
+  it expects: `launchApp({ …, expected: [/^\[failure\] reading the save BROKEN: /] })`.
+  The shared app names none, so a spec that provokes one launches its own
+  (`e2e/failures.spec.ts`). `errors` still holds every renderer report, the
+  named ones too, so a spec can wait for the one it provoked.
+- The `expect(app.errors()).toEqual([])` many specs end with predates this; it
+  is never reached with a report in it now, and a new spec needs none.
 - **The app is launched once for the whole run.** `e2e/app.ts` is a
   worker-scoped fixture: a spec that takes `{ app }` gets a page already back
   on the main menu, and an `errors()` scoped to that spec rather than the

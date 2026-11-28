@@ -1,8 +1,9 @@
 // The MAIN PROCESS's one reporter (.claude/rules/failures.md).
 //
 // A report goes to the session log and to stderr, and crosses to the page,
-// whose reporter puts it on the screen and into `console.error`, where a spec
-// fails on it (renderer/src/failures/report.ts).
+// whose reporter puts it on the screen and into `console.error`
+// (renderer/src/failures/report.ts). A spec fails at once on either, the
+// stderr line by its `[failure]` marker (e2e/reports.ts).
 
 import type { WebContents } from 'electron'
 
