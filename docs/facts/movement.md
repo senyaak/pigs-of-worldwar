@@ -34,8 +34,22 @@
   between 200 and 201 hurts, and sounds, here and not in the original.
 - `[gap]` **The counter wraps in the original.** That byte wraps at 256, which
   shuts the gate for three frames in each lap. Not kept: a countdown stands in.
-- `[gap]` **Nothing reads the exertion counter yet.** Only the landing charges it;
-  the rest of it, and the winded stand at 250, are #43.
+- `[exe]` **A pig's legs wind it, a frame at a time** (`movement/walk-speed.md`,
+  `weapons/fire/blast-fatigue-retraction.md`, `lib/game/exertion.ts`). Every
+  pig-update frame, every pig: a forward step adds 1 (0x46b254), a step in the
+  water or the wall slot adds 2 (0x46b287), a backward step neither adds nor
+  drains (0x46b257), and a pig nobody walked — standing, or in the air, where
+  `Pig::Walk` raises nothing (0x46aa32) — loses 1 (0x46d563, 0x46d73b). The
+  counter is held between 0 and 300 (0x46dcb2), and a hard landing's 60 rides
+  on it. A pig running from rest is winded after 250 frames of it.
+- `[exe]` **At 250 and up an unarmed pig stands WINDED**: clip 29, the stand ten
+  points or under also buys — the idle picker's tests 9 and 8 (0x472210,
+  `anim/idle.md`). A weapon drawn wins, test 3 before both. Standing drains it,
+  so a pig that ran to 260 stands winded for eleven frames. The exe re-picks its
+  idle one frame in eight and plays the clip it picks; here the stand is worn
+  for as long as the test holds, as test 8's always was.
+- `[gap]` **The counter's other writers are not built**: a blow's twice its
+  damage, the melee's knockback and the key-frame events 22 and 36 — #254.
 - `[gap]` **The turn ramp is not modelled.** The original accelerates a turn
   over eight frames to the 32/4096-of-a-circle cap that `TURN_SPEED` now is;
   here the cap applies from the first frame. A tenth of a second.
