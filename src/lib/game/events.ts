@@ -260,7 +260,9 @@ export type BattleEvent =
    * and plays one of the bank's thirteen `FT_*` (audio/battle.ts).
    *
    * The mix is on the event because the exe authors it per row: `foot` 0/1/2
-   * is which hoof and pitches it, `soft` is the quiet arm.
+   * is which hoof and pitches it, `soft` is the quiet arm. `at` is the hoof
+   * itself, where the exe plays the sound and throws the puff
+   * (lib/game/hoofPuff.ts).
    */
   | { kind: 'stepped'; at: Point; surface: number; foot: number; soft: boolean }
   /** Put the camera behind the pig NOW — it teleports rather than flying. */

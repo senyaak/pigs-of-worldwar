@@ -30,6 +30,11 @@
 // carry no wooden tile at all, so a deck sounding like a deck is the remake's
 // own line — the whole of it is `lib/game/underfoot.ts`.
 //
+// WHERE the hoof is goes on the event too, because the exe puts both the sound
+// and the puff a step throws there (lib/game/hoofPuff.ts): hoof 1 is bone 11
+// and hoof 2 bone 14, each at the bone's own origin (0x475293, 0x475311), and a
+// whole-body scuff is the feet (0x4751da..0x475270).
+//
 // Pure, like the rest of lib/game: clips and a terrain query in, events out.
 
 import type { Anim } from './anim'
@@ -39,6 +44,7 @@ import type { Emit } from './events'
 import type { Pig } from './game'
 import { PHASE_UNITS } from './melee'
 import type { Obstruction } from './obstacles'
+import type { Point, Pose } from './pose'
 import type { TerrainQuery } from './terrain'
 
 /** One authored footfall: where in the clip, which hoof, and how hard. */
@@ -166,6 +172,30 @@ interface Parts {
   query: TerrainQuery
   /** What is under the hoof when the ground is not: a bridge. */
   obstruction: Obstruction
+  /** Where the hooves are (lib/game/pose.ts). */
+  pose: Pose
+}
+
+/**
+ * The bone each hoof is: the footstep routine hands bone 11 for foot 1
+ * (0x475293) and bone 14 for foot 2 (0x475311) to the bone-to-world call
+ * 0x440fb0, with an offset of nothing (the words zeroed at 0x4750b3..0x4750bd).
+ * Foot 0 has no bone: it is the whole body.
+ */
+export const HOOF_BONES: Readonly<Record<Footfall['foot'], number>> = { 1: 11, 2: 14 }
+
+/**
+ * WHERE a hoof landed: its bone's origin as the pig is posed now, or the pig's
+ * own position for foot 0 — the routine's body position less the shape's foot
+ * offset (0x4751da..0x475270), which is the feet, and the feet are where the
+ * remake stands a pig. A pig with no posed body to ask (`NO_POSE`, a battle
+ * nobody draws) answers with its feet as well.
+ */
+export const hoofAt = (pose: Pose, pig: Pig, foot: Footfall['foot']): Point => {
+  const bone = HOOF_BONES[foot]
+  const feet = { ...pig.position }
+  if (bone === undefined) return feet
+  return pose.boneToWorld(pig, bone, { x: 0, y: 0, z: 0 }) ?? feet
 }
 
 /**
@@ -190,7 +220,7 @@ export const surfaceUnder = (
  * two that already carry their own phase (the charge, the doorway).
  */
 export function createFootsteps(
-  { pigs, anim, clips, query, obstruction }: Parts,
+  { pigs, anim, clips, query, obstruction, pose }: Parts,
   emit: Emit
 ): Footsteps {
   /** Where each pig's clip cursor was last frame, in absolute phase — and
@@ -233,7 +263,7 @@ export function createFootsteps(
       if (at <= from) continue
       emit({
         kind: 'stepped',
-        at: { ...pig.position },
+        at: hoofAt(pose, pig, fall.foot),
         surface,
         foot: fall.foot,
         soft: fall.soft

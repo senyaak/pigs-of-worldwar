@@ -50,6 +50,27 @@
   the two bursts, since the heal's clouds are the `[play]` staging
   ([heal.md](heal.md)), and row 9's burst is not built
   ([#179](https://github.com/senyaak/pigs-of-worldwar/issues/179)).
+- **Every hoof that lands throws a little puff in the ground's colour.** `[exe]`
+  The footstep routine ends by building one effect at the hoof — bone 11 for foot
+  1, bone 14 for foot 2, the feet for a whole-body scuff — and the ground's switch
+  picks its id, 0x27..0x2D (`effects/hoof-puff.md`, 0x475421). The id reads no row;
+  what it has is Init's trail cloud: twenty records in the 44° cone at up 1 and out
+  1, gravity 10, size 2, an age step of 20, so five frames (0x489268, 0x4892DF,
+  0x48946F, 0x489475). Grass is dark green (0,4,0) on type 1 and a dusty brown
+  (10,8,3) on type 0, sand brown (7,5,0), water a pale blue-white (13,13,16) on
+  type 4 and the dusty brown on type 10, snow and ice white; stone, metal, wood
+  and the lava tile throw nothing, and on a night map (moods 2..4) only the water
+  does (0x48936C). `lib/game/hoofPuff.ts` holds the table, `lib/game/footsteps.ts`
+  puts the hoof's point on the step, and `three/hoofPuffs.ts` draws each record the
+  way every cloud is drawn (`three/cloudSprite.ts`, `LIT` included). The second
+  register the switch loads goes to the controller on a landing, never on a walk
+  (0x47549D), and is not built. Two choices are the remake's own, neither of them
+  something the player sees: the puffs live beside the scene rather than in the
+  engine's effect field, so nothing that waits on `busy()` waits on a step, and
+  they roll `Math.random` the way the fuse does, off the battle's seeded stream.
+  On a BRIDGE the puff follows the step's surface, which is the remake's wooden
+  deck ([bridges-and-ramps.md](bridges-and-ramps.md), `[CHECK — remake]`), so a
+  bridge throws none where the exe throws what is under it.
 - **An effect's collider is a sphere of radius 35** (0x4a8f42, via
   `jmp [eax*4+0x4a90CC]` at 0x4a8ece where `eax = type - 0x1357`, built by
   `0x407AF0` at 0x4a9044). It does not need to grow — that idea was invented to

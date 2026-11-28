@@ -1,0 +1,237 @@
+// PHASE 002 (app) — A WALK OVER SAND KICKS UP DUST, AND IT IS ON THE CANVAS.
+//
+// Every step builds the ground's effect at the hoof, and on sand that is effect
+// 0x29: twenty flat brown sprites for five frames (exe: effects/hoof-puff.md,
+// 0x475421, 0x489268, 0x4892DF). The table and the cloud are pinned in
+// unit/hoofPuff.spec.ts; a debug read says what the view thinks and the canvas
+// says what was laid down (docs/testing.md), so here a pig walks over OASIS's sand
+// and the canvas is read.
+//
+// The puff lives five frames, so the battle is frozen on it. Frozen, nothing else
+// moves, and the same look drawn with the puffs and without them differs by the
+// puffs and by nothing else.
+
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+
+import { parsePmg } from '../../src/lib/formats/pmg'
+import { HOOF_PUFF_COLOURS } from '../../src/lib/game/hoofPuff'
+import { TerrainQuery, WORLD_LIMIT } from '../../src/lib/game/terrain'
+import { expect, test } from '../app'
+import { swapMap, warp } from '../controller'
+import { GAME_DIR, PHASE_ENV } from '../launch'
+import { openBattle } from '../load'
+
+type Page = import('@playwright/test').Page
+type Rgb = [number, number, number]
+type Pixel = [number, number]
+
+interface Spot {
+  x: number
+  y: number
+  z: number
+}
+
+/** Terrain type 7, sand: `FT_SAND` and effect 0x29 (exe: anim/audio-events.md,
+ * the arm at 0x475140). */
+const SAND = 7
+
+/** exe: effects/hoof-puff.md, 0x4892e5..0x48934d — id 0x29 wears 0x1CA0, which
+ * is (7,5,0) at five bits a channel. */
+const SAND_PUFF = HOOF_PUFF_COLOURS[0x29]
+
+/** A walkable point on sand with sand for a stride ahead of it and the ground
+ * level enough that the pig runs rather than scrambles. */
+const sandWalk = (query: TerrainQuery): { at: { x: number; z: number }; heading: number } => {
+  const reach = WORLD_LIMIT - 2048
+  const headings = [0, Math.PI / 2, Math.PI, -Math.PI / 2]
+  for (let x = -reach; x < reach; x += 128) {
+    for (let z = -reach; z < reach; z += 128) {
+      for (const heading of headings) {
+        const clear = [0, 256, 512, 768, 1024].every((far) => {
+          const ax = x + Math.sin(heading) * far
+          const az = z + Math.cos(heading) * far
+          return (
+            query.tileType(ax, az) === SAND &&
+            query.walkable(ax, az) &&
+            Math.abs(query.height(ax, az) - query.height(x, z)) < 64
+          )
+        })
+        if (clear) return { at: { x, z }, heading }
+      }
+    }
+  }
+  throw new Error('OASIS has no level stretch of sand')
+}
+
+/** Walk forward, wait in the page for a sand puff and freeze the battle on it.
+ * Polling from the test would miss a thing that lives five frames. */
+const freezeOnAPuff = (page: Page, colour: Rgb): Promise<void> =>
+  page.evaluate(
+    (colour) =>
+      new Promise<void>((resolve, reject) => {
+        const { pow } = window
+        if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
+        const { debug, battle } = pow
+        const controller = (window as unknown as { pow: { controller: { press(a: string): void; release(a: string): void } } })
+          .pow.controller
+        controller.press('walkForward')
+        const deadline = performance.now() + 15_000
+        const sample = (): void => {
+          const sand = debug.hoofPuffs().filter((one) => one.colour.every((c, i) => c === colour[i]))
+          // A few frames into it, so the records have left the hoof and spread.
+          if (sand.length > 0 && sand[0].age >= 20) {
+            battle.pause(true)
+            controller.release('walkForward')
+            resolve()
+          } else if (performance.now() >= deadline) {
+            controller.release('walkForward')
+            reject(new Error('the walk over sand threw no sand puff'))
+          } else {
+            requestAnimationFrame(sample)
+          }
+        }
+        requestAnimationFrame(sample)
+      }),
+    colour
+  )
+
+/** The four looks at the frozen puff: from each side, 200 out and 60 up, World
+ * space (Y up). The walking pig's own body hides the hooves from some of them, so
+ * the check takes the side it does not. */
+const SIDES: [number, number][] = [
+  [200, 0],
+  [-200, 0],
+  [0, 200],
+  [0, -200]
+]
+
+/** Where the frozen sand puff's sprites are on the canvas, from one side. */
+const lookAtThePuff = (
+  page: Page,
+  colour: Rgb,
+  side: [number, number]
+): Promise<{ eye: Spot; at: Spot; spots: Pixel[] }> =>
+  page.evaluate(
+    ({ colour, side }) => {
+      const { pow } = window
+      if (!pow || !pow.debug) throw new Error('no battle scene is up')
+      const { debug } = pow
+      const sprites = debug.hoofPuffs().filter((one) => one.colour.every((c, i) => c === colour[i]))
+      if (sprites.length === 0) throw new Error('the frozen puff has gone')
+      const n = sprites.length
+      const at = {
+        x: sprites.reduce((s, one) => s + one.x, 0) / n,
+        y: sprites.reduce((s, one) => s + one.y, 0) / n,
+        z: sprites.reduce((s, one) => s + one.z, 0) / n
+      }
+      const eye = { x: at.x + side[0], y: at.y + 60, z: at.z + side[1] }
+      const { view, projection, width, height } = debug.lensFrom(eye, at)
+      const through = (m: number[], v: number[]): number[] =>
+        [0, 1, 2, 3].map((row) => m[row] * v[0] + m[row + 4] * v[1] + m[row + 8] * v[2] + m[row + 12] * v[3])
+      const spots: Pixel[] = []
+      for (const sprite of sprites) {
+        const clip = through(projection, through(view, [sprite.x, sprite.y, sprite.z, 1]))
+        if (clip[3] <= 0) continue
+        const x = Math.floor(((clip[0] / clip[3] + 1) / 2) * width)
+        const y = Math.floor(((1 - clip[1] / clip[3]) / 2) * height)
+        if (x >= 0 && y >= 0 && x < width && y < height) spots.push([x, y])
+      }
+      return { eye, at, spots }
+    },
+    { colour, side }
+  )
+
+/** The same look over the same frozen world, drawn with the puffs and without,
+ * with no frame between the two. */
+const withAndWithout = (page: Page, eye: Spot, at: Spot, spots: Pixel[]): Promise<{ lit: Rgb[]; bare: Rgb[] }> =>
+  page.evaluate(
+    ({ eye, at, spots }) => {
+      const { pow } = window
+      if (!pow || !pow.debug) throw new Error('no battle scene is up')
+      const { debug } = pow
+      debug.paintHoofPuffs(true)
+      const lit = debug.pixelsFrom(eye, at, spots)
+      debug.paintHoofPuffs(false)
+      const bare = debug.pixelsFrom(eye, at, spots)
+      debug.paintHoofPuffs(true)
+      return { lit, bare }
+    },
+    { eye, at, spots }
+  )
+
+const pause = (page: Page, wanted: boolean): Promise<void> =>
+  page.evaluate((wanted) => {
+    const { pow } = window
+    if (!pow || !pow.battle) throw new Error('no battle scene is up')
+    pow.battle.pause(wanted)
+  }, wanted)
+
+const puffsUp = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const { pow } = window
+    if (!pow || !pow.debug) throw new Error('no battle scene is up')
+    return pow.debug.hoofPuffs().length
+  })
+
+/** Sand puff sprites that must show on the sand. Twenty are thrown; the pig's own
+ * legs hide some from any look, and two records can land on one pixel. */
+const SHOWN_FLOOR = 4
+
+/** How far a pixel must move for a sprite to count as on it, summed over the
+ * channels. The two draws are otherwise the same to the last bit. */
+const MOVED = 15
+
+/**
+ * Whether the dust is what moved a pixel: it changed, and toward the dust's own
+ * cast — more red over blue than the ground had, because the puff is (7,5,0) and
+ * adds no blue at all (exe: effects/hoof-puff.md, 0x1CA0). Brighter or darker is
+ * the map's light, not the puff's: OASIS's sunset sand draws darker than the dust.
+ */
+const dusty = (lit: Rgb, bare: Rgb): boolean =>
+  Math.abs(lit[0] - bare[0]) + Math.abs(lit[1] - bare[1]) + Math.abs(lit[2] - bare[2]) >= MOVED &&
+  lit[0] - lit[2] > bare[0] - bare[2]
+
+test.beforeAll(() => {
+  if (!existsSync(PHASE_ENV)) {
+    throw new Error('phase 002 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
+  }
+})
+
+test('a walk over sand kicks up brown dust at the hooves', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  // OASIS: sand, under a sunset — not a night map, so the dust is filled
+  // (exe: sky/notes.md, OASIS's mood 8; effects/hoof-puff.md, 0x48936c).
+  await openBattle(page)
+  expect(await swapMap(page, 'OASIS')).toBe(true)
+  const oasis = new TerrainQuery(parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'OASIS.PMG'))))
+  const walk = sandWalk(oasis)
+  await warp(page, walk.at.x, walk.at.z, walk.heading)
+
+  await freezeOnAPuff(page, SAND_PUFF)
+  let best: { look: { eye: Spot; at: Spot; spots: Pixel[] }; shown: number } | null = null
+  for (const side of SIDES) {
+    const look = await lookAtThePuff(page, SAND_PUFF, side)
+    const shot = await withAndWithout(page, look.eye, look.at, look.spots)
+    const shown = shot.lit.filter((pixel, i) => dusty(pixel, shot.bare[i])).length
+    console.log(`from ${side}: ${look.spots.length} sprites in the picture, ${shown} show dust`)
+    console.log(`  lit ${JSON.stringify(shot.lit)}`)
+    console.log(`  bare ${JSON.stringify(shot.bare)}`)
+    if (best === null || shown > best.shown) best = { look, shown }
+  }
+  if (best === null) throw new Error('no look was taken')
+  const { look } = best
+  expect(best.shown, 'the dust is not on the canvas from any side').toBeGreaterThanOrEqual(SHOWN_FLOOR)
+
+  // Five frames and every puff is gone, from the list and from the picture.
+  await pause(page, false)
+  await expect.poll(() => puffsUp(page), { message: 'a puff outlived its five frames' }).toBe(0)
+  await pause(page, true)
+  const gone = await withAndWithout(page, look.eye, look.at, look.spots)
+  expect(gone.lit, 'the puffs have left the list and not the canvas').toEqual(gone.bare)
+  await pause(page, false)
+
+  expect(await swapMap(page, 'CAMP')).toBe(true)
+  expect(app.errors()).toEqual([])
+})
