@@ -1,8 +1,8 @@
 // The RENDERER's one reporter (.claude/rules/failures.md).
 //
 // A report goes on the screen (./strip.ts), into the session log, and into the
-// console: `console.error` for a failure, which `e2e/launch.ts` collects and a
-// spec fails on, `console.info` for a refusal.
+// console: `console.error` for a failure, which `e2e/reports.ts` watches and a
+// spec fails on at once, `console.info` for a refusal.
 
 import { ReportKind, lineOf, reportOf } from '../../../lib/failures'
 import type { FailureReport } from '../../../lib/failures'

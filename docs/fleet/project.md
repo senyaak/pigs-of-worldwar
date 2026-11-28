@@ -193,12 +193,14 @@ npm run e2e:locked -- <each e2e spec the change touches or adds> > _tmp/e2e.log 
 - **The unit suite never runs beside an e2e run in the same slot**:
   `e2e/scratch.ts` clears `_tmp/saves` and `_tmp/profile` at the start and
   end of every Playwright run, so a unit run beside it fails on the profile.
-- **The harness** (`.claude/rules/testing.md`): `e2e/launch.ts` collects the
-  renderer's uncaught errors and `console.error` into `errors`, and a spec
-  checks them at its end — not yet at the moment one happens. Gestures are
-  not actions yet: a spec waits on what it can observe. Both are
-  [failures-and-actions.md](../todo/failures-and-actions.md). **The queue** is
-  `npm run e2e:locked`.
+- **The harness** (`.claude/rules/testing.md`): `e2e/reports.ts` watches
+  every launch, and the first report a spec did not name at launch — a
+  renderer `console.error` or uncaught error, or a main-process `[failure]`
+  line — ends the test at once with that report as the reason
+  ([../testing.md](../testing.md) § Fail fast). Gestures are not actions yet:
+  a spec waits on what it can observe
+  ([failures-and-actions.md](../todo/failures-and-actions.md)). **The queue**
+  is `npm run e2e:locked`.
 - **The guard over the catches** is `npm run catches` (`scripts/catches.mjs`):
   it names every catch in `src/` that neither hands on, reports nor is marked,
   and fails when the count of `new UnknownFailure` is not its `CEILING`.

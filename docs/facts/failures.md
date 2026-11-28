@@ -11,8 +11,9 @@ the rule is.
   line away; the newest five stay; a line already showing is not shown twice.
 - **The session log.** `_tmp/telemetry-<start>.log`, as `[failure] <what>: <why>`
   or `[refusal] …` (`src/main/telemetry.ts`).
-- **The console.** `console.error` with that same line, which `e2e/launch.ts`
-  collects into `errors`, so a spec fails on it. A refusal is `console.info`
+- **The console.** `console.error` with that same line, which `e2e/reports.ts`
+  watches, so a spec that did not name it fails on it at once; the main
+  process's own stderr line is watched the same way. A refusal is `console.info`
   instead: shown the same, and not an error. A refusal's line goes when the person
   answers it, as well as on a click (`clearRefusals`).
 
