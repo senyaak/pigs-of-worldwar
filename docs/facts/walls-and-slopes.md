@@ -45,6 +45,21 @@
   landscape's contact alone (0x470fee): a roof over a blocked tile is landed on
   like any other.
 
+- `[exe]` **Wedged past 250 frames, a pig is CRUSHED.** `movement/walls.md`, §
+  Wedged in a wall. The wedge count runs only while the pig's own point is in a
+  wall AND its feet are down — within 0x20 of its resting height (0x479b30,
+  tested at 0x46fe0b) — and is zeroed otherwise (0x46ff52, 0x470149). The pig
+  update reads it in this order (0x46d79e): past 250 (0x46d7a4) the pig dies —
+  `Game::EndTurn` first if it is the acting pig (0x46d7bb), sound 12 `E_1` at
+  100/100 (0x46d857), the scoreboard with no attacker (0x46d85f) and the turn's
+  kill counters; only under that, past 25 and NOT in the air (state 5, 0x46d8ae),
+  is it thrown out. An eject puts the count back to 1 (0x46fc92). So a pig on
+  the ground is always thrown out long before 250, and the crush is for a body
+  in the air with its feet down — skimming a wall tile — for 250 frames running;
+  no blow, no number, and the proving ground crushes too (the arm has no
+  training test). `crushed` in `lib/game/locomotion.ts`, the death in
+  `lib/game/crush.ts`; pinned in `unit/crush.spec.ts`.
+
 - `[play]` **A hillside is walked DOWN, and only a face past WALK_OFF_GRADE
   (60°) is fallen off — and that number is PLAY'S DIAL.** The first build's
   fall test was a slope test at 13.0°, under CAMP's median slope of 14°, so

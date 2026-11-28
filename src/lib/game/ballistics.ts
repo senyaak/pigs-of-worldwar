@@ -7,7 +7,8 @@
 // calls `Pig::EjectFromWall` (0x46fbd0): lift 100 units, face away from the
 // wall, hop out, and fall. Landing on 0.85 bounciness instead of the usual
 // 0.65 is what makes that read as coming off the wall with a bounce rather
-// than a step. Stay wedged for 250 frames and the pig dies, crushed.
+// than a step. Stay wedged past 250 frames — which only a pig in the air, its
+// feet still down, can, because the eject skips that state — and it dies, crushed.
 //
 // Derivation and addresses: movement/notes.md.
 
@@ -126,8 +127,9 @@ export const RESTITUTION_MIN = 0xcc / FIXED
 export const FRAME_SECONDS = 1 / 15
 /** Frames wedged in a wall before the pig is thrown out (exe `cmp eax,19h`). */
 export const EJECT_SECONDS = 25 * FRAME_SECONDS
-/** …and before it is crushed instead (exe `cmp eax,0FAh`). Not modelled yet:
- * there is no damage system to kill it with. */
+/** …and before it is crushed instead (exe `cmp eax,0FAh`, 0x46d7a4): past this
+ * the pig dies (`crushed`, lib/game/locomotion.ts; lib/game/crush.ts). Only a
+ * pig in the air can stay that long — the eject skips state 5 (0x46d8ae). */
 export const CRUSH_SECONDS = 250 * FRAME_SECONDS
 
 /**
