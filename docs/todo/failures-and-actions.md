@@ -11,10 +11,11 @@ have yet:
   failure a run hits gets a class and a message of its own, and a `Refusal` where
   the remake says no by its own rules. The guard does not see an `{ ok: false }`
   answer, so a new path that takes one has to be written to the rule by hand.
-- **Tests that fail at once.** `e2e/launch.ts` already collects the renderer's
-  uncaught errors and `console.error` into `errors`; a spec reads them at its
-  end. The rule wants the first unexpected report to end the test with that
-  report as the reason, and the main process's failures watched the same way.
+- **Tests that fail at once.** The first report a spec did not name ends it
+  at once, the main process's `[failure]` lines included (`e2e/reports.ts`).
+  Not watched yet is a dead process: the app exiting, or its renderer
+  crashing, while a spec did not ask for it. The `expect(…errors…).toEqual([])`
+  most specs end with is now never reached with a report in it, and can go.
 - **Actions.** Every gesture a spec touches (a menu bar, a key the controller
   takes, a shot) runs as an action with an end — done, refused or failed —
   and a budget, on one stream the spec waits on instead of a guessed timeout.

@@ -15,7 +15,6 @@ import path from 'node:path'
 
 import { tap } from './controller'
 import { GAME_DIR, TMP, launchApp, openAssets } from './launch'
-import type { Launched } from './launch'
 import { openBattle } from './load'
 import { FIRST_ARMY, choose, nameTeam } from './menu'
 
@@ -28,13 +27,12 @@ const LOG_DIR = TMP
 /** What the fabricated install costs the main menu, which every launch opens. */
 const NO_MENU_ART = /^\[failure\] loading the menu art: /
 const NO_SOUND_BANK = /^\[failure\] loading the sound bank: /
+/** Every launch on the fabricated install expects those two, and names what
+ * else it provokes; any other report ends the test (e2e/reports.ts). */
+const FAKE = [NO_MENU_ART, NO_SOUND_BANK]
 
 const line = (page: Page, text: string | RegExp) =>
   page.locator('#failures .failure-line').filter({ hasText: text })
-
-/** The errors a test did not provoke. */
-const others = (launched: Launched, ...expected: RegExp[]): string[] =>
-  launched.errors.filter((error) => !expected.some((pattern) => pattern.test(error)))
 
 /** Every session log written since `started`. A log is named by the second its
  * session began, so a name does not say which launch wrote it; the time it was
@@ -88,7 +86,7 @@ test.afterAll(() => {
 })
 
 test('a renderer failure is on the screen, in the console and goes away on a click', async () => {
-  const launched = await launchApp({ envFile: ENV_FILE })
+  const launched = await launchApp({ envFile: ENV_FILE, expected: FAKE })
   try {
     // ui/barScreen.ts: the main menu has no art on this install.
     const report = line(launched.page, 'loading the menu art')
@@ -96,7 +94,6 @@ test('a renderer failure is on the screen, in the console and goes away on a cli
     await expect.poll(() => launched.errors.filter((e) => NO_MENU_ART.test(e)).length).toBeGreaterThan(0)
     // audio/bank.ts: an { ok: false } answer, and the menu goes on silent.
     await expect(line(launched.page, 'loading the sound bank: FESounds/Fesounds.srl')).toBeVisible()
-    expect(others(launched, NO_MENU_ART, NO_SOUND_BANK)).toEqual([])
 
     // The mouse works every overlay (.claude/rules/code.md), and the app goes on
     // underneath: the file list is still reachable.
@@ -110,7 +107,7 @@ test('a renderer failure is on the screen, in the console and goes away on a cli
 })
 
 test('the same failure twice is one line on the strip', async () => {
-  const launched = await launchApp({ envFile: ENV_FILE })
+  const launched = await launchApp({ envFile: ENV_FILE, expected: [...FAKE, /^the same one$/] })
   try {
     await expect(line(launched.page, 'loading the menu art')).toBeVisible()
     await launched.page.evaluate(() => {
@@ -134,16 +131,15 @@ test('a main-process failure reaches the screen, the console, stderr and the log
   mkdirSync(path.join(SAVES, 'BROKEN.json'), { recursive: true })
   writeFileSync(path.join(SAVES, 'GOOD.json'), '{}')
   const started = Math.floor(Date.now() / 1000) * 1000
-  const launched = await launchApp({ envFile: ENV_FILE, saveDir: SAVES })
+  const expected = /^\[failure\] reading the save BROKEN: /
+  const launched = await launchApp({ envFile: ENV_FILE, saveDir: SAVES, expected: [...FAKE, expected] })
   try {
     const listed = await launched.page.evaluate(() => window.api.listSaves())
     expect(listed.ok && listed.saves.map((save) => save.name)).toEqual(['GOOD'])
 
-    const expected = /^\[failure\] reading the save BROKEN: /
     await expect(line(launched.page, 'reading the save BROKEN')).toBeVisible()
     await expect.poll(() => launched.errors.filter((e) => expected.test(e)).length).toBe(1)
     await expect.poll(() => launched.log.filter((l) => expected.test(l)).length).toBe(1)
-    expect(others(launched, NO_MENU_ART, NO_SOUND_BANK, expected)).toEqual([])
 
     expect(sessionLogs(started)).toContain('[failure] reading the save BROKEN: ')
   } finally {
@@ -152,7 +148,15 @@ test('a main-process failure reaches the screen, the console, stderr and the log
 })
 
 test('what no catch took is on the screen too', async () => {
-  const launched = await launchApp({ envFile: ENV_FILE })
+  const launched = await launchApp({
+    envFile: ENV_FILE,
+    expected: [
+      ...FAKE,
+      /^nobody waits on this$/,
+      /^nobody catches this$/,
+      /^\[failure\] a promise nobody was waiting on: nothing waits in main$/
+    ]
+  })
   try {
     await expect(line(launched.page, 'loading the menu art')).toBeVisible()
     await launched.page.evaluate(() => {
@@ -179,7 +183,7 @@ test('what no catch took is on the screen too', async () => {
 test('only "the file is not there" is the empty answer about saves', async () => {
   // failures.md: test for exactly ENOENT; anything else goes on.
   const missing = path.join(ROOT, 'no-such-folder')
-  const launched = await launchApp({ envFile: ENV_FILE, saveDir: missing })
+  const launched = await launchApp({ envFile: ENV_FILE, saveDir: missing, expected: FAKE })
   try {
     const answers = await launched.page.evaluate(async () => ({
       list: await window.api.listSaves(),
@@ -201,7 +205,7 @@ test('only "the file is not there" is the empty answer about saves', async () =>
   // A "folder" that is a file cannot be listed.
   const file = path.join(ROOT, 'a-file')
   writeFileSync(file, 'not a folder')
-  const blocked = await launchApp({ envFile: ENV_FILE, saveDir: file })
+  const blocked = await launchApp({ envFile: ENV_FILE, saveDir: file, expected: FAKE })
   try {
     const list = await blocked.page.evaluate(() => window.api.listSaves())
     expect(list.ok).toBe(false)
@@ -212,7 +216,7 @@ test('only "the file is not there" is the empty answer about saves', async () =>
   // A "save" that is a folder can be neither read nor deleted.
   const folders = path.join(ROOT, 'saves-folder')
   mkdirSync(path.join(folders, 'BROKEN.json'), { recursive: true })
-  const stuck = await launchApp({ envFile: ENV_FILE, saveDir: folders })
+  const stuck = await launchApp({ envFile: ENV_FILE, saveDir: folders, expected: FAKE })
   try {
     const answers = await stuck.page.evaluate(async () => ({
       read: await window.api.readSave('BROKEN'),
@@ -234,16 +238,15 @@ test('a save list that could not be read leaves an existing save untouched', asy
   // A "folder" that is a file cannot be listed, so NEW GAME's listing fails.
   const saves = path.join(ROOT, 'saves-unlistable')
   writeFileSync(saves, 'not a folder')
-  const launched = await launchApp({ envFile: realEnv, saveDir: saves })
+  const expected = /^\[failure\] listing the saves, so this campaign is not being saved: /
+  const launched = await launchApp({ envFile: realEnv, saveDir: saves, expected: [expected] })
   try {
     const { page } = launched
     await raiseCampaign(page, 'KEPT')
 
     // The player is told, and plays on.
-    const expected = /^\[failure\] listing the saves, so this campaign is not being saved: /
     await expect(line(page, 'listing the saves, so this campaign is not being saved')).toBeVisible()
     await expect.poll(() => launched.errors.filter((e) => expected.test(e)).length).toBe(1)
-    expect(others(launched, expected)).toEqual([])
 
     // The folder is readable again and holds the save the listing could not
     // see, in the first slot, the one an empty listing would pick.
@@ -269,7 +272,8 @@ test('a save that will not write reaches the strip, and the game goes on', async
   writeFileSync(realEnv, `GAME_DIR=${GAME_DIR}\n`)
   const saves = path.join(ROOT, 'saves-unwritable')
   mkdirSync(saves)
-  const launched = await launchApp({ envFile: realEnv, saveDir: saves })
+  const expected = /^\[failure\] saving the campaign, so your progress is not being kept: /
+  const launched = await launchApp({ envFile: realEnv, saveDir: saves, expected: [expected] })
   try {
     const { page } = launched
     await raiseCampaign(page, 'LOST')
@@ -282,10 +286,8 @@ test('a save that will not write reaches the strip, and the game goes on', async
     writeFileSync(saves, 'not a folder')
     await declineTraining(page)
 
-    const expected = /^\[failure\] saving the campaign, so your progress is not being kept: /
     await expect(line(page, 'saving the campaign, so your progress is not being kept')).toBeVisible()
     await expect.poll(() => launched.errors.filter((e) => expected.test(e)).length).toBe(1)
-    expect(others(launched, expected)).toEqual([])
   } finally {
     await launched.app.close()
   }
@@ -295,7 +297,8 @@ test('a game folder that will not do is a Refusal by name, and goes once it is a
   // failures.md, "A refusal is not a failure": shown like one, logged as a
   // refusal, not an error, and a test expects it by name.
   const started = Math.floor(Date.now() / 1000) * 1000
-  const launched = await launchApp({ envFile: path.join(ROOT, 'nothing-saved.env') })
+  // The fabricated install, once it is taken, costs the menu what it always does.
+  const launched = await launchApp({ envFile: path.join(ROOT, 'nothing-saved.env'), expected: FAKE })
   try {
     const { page } = launched
     const said: string[] = []

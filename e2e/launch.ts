@@ -9,6 +9,7 @@ import type { ElectronApplication, Page } from '@playwright/test'
 import path from 'node:path'
 
 import { tap } from './controller'
+import { Reports } from './reports'
 
 /** Repo root — the folder holding package.json. */
 export const REPO_ROOT = path.dirname(__dirname)
@@ -51,10 +52,10 @@ export const PROFILE_DIR = path.join(TMP, 'profile')
 export interface Launched {
   app: ElectronApplication
   page: Page
-  /** Uncaught renderer errors and console.error output, in order. */
-  errors: string[]
+  /** Uncaught renderer errors and console.error output, in order (./reports.ts). */
+  errors: Reports['errors']
   /** Main-process stdout/stderr, line by line. */
-  log: string[]
+  log: Reports['log']
 }
 
 export interface LaunchOptions {
@@ -69,6 +70,13 @@ export interface LaunchOptions {
    * screen; the one spec that checks the real fullscreen launch sets false.
    */
   windowed?: boolean
+  /**
+   * The reports this spec provokes on purpose, each as narrowly as the text
+   * it expects. Any other report — a renderer `console.error` or uncaught
+   * error, or a main-process failure — ends the running test at once, with
+   * the report as the reason.
+   */
+  expected?: RegExp[]
 }
 
 /**
@@ -108,19 +116,10 @@ export async function launchApp(options: LaunchOptions): Promise<Launched> {
       POW_MUTE: process.env['POW_MUTE'] ?? '1'
     } as Record<string, string>
   })
-  const errors: string[] = []
-  const log: string[] = []
-  const collect = (chunk: Buffer | string): void => {
-    for (const line of String(chunk).split(/\r?\n/)) if (line.trim()) log.push(line)
-  }
-  app.process().stdout?.on('data', collect)
-  app.process().stderr?.on('data', collect)
-
+  const reports = new Reports(options.expected ?? [])
+  reports.watchMain(app)
   const page = await app.firstWindow()
-  page.on('pageerror', (error) => errors.push(error.message))
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text())
-  })
+  reports.watchRenderer(page)
   await page.waitForLoadState('domcontentloaded')
-  return { app, page, errors, log }
+  return { app, page, errors: reports.errors, log: reports.log }
 }
