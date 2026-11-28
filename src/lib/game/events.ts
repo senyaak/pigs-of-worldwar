@@ -80,6 +80,10 @@ export type BattleEvent =
    * (lib/game/health.ts, GIB_BELOW): no dying clip, the body simply goes
    * (lib/game/corpses.ts). */
   | { kind: 'killed'; pig: PigId; by?: PigId; gibbed?: boolean; drowned?: boolean }
+  /** This pig was wedged in a wall past 250 frames and is CRUSHED — the noise
+   * of it, sound 0x0c at the pig (0x46d857); the death is the `killed` that
+   * follows (lib/game/crush.ts). */
+  | { kind: 'crushed'; pig: PigId; at: Point }
   /** …and now — everything at rest, everyone out of the water — its DYING
    * CLIP has started (lib/game/corpses.ts). The moment is the exe's own state
    * 6 → 7 edge: death at `killed` is a state change and a ragdoll, the dying
