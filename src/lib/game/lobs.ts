@@ -259,11 +259,12 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // The splash happens either way — the handler does it before it looks at
       // the speed at all.
       emit({ kind: 'splashed', at: on })
-      // FAST ALONG THE SURFACE: it SKIPS. The engine resolves the contact with
-      // the tile's own material and then kicks the thing up by a fifth of the
-      // in-plane speed (0x4A9260 at an angle of 0x400 — a quarter turn, straight
-      // up), which is a stone off a pond, and the fifth is paid for out of the
-      // travel so the hops run down (lib/game/grenade.ts).
+      // FAST AND GRAZING: it SKIPS — 150 or more in all, and flatter than 45°
+      // (0x437c8c, 0x437c92). The engine resolves the contact with the tile's
+      // own material and then kicks the thing straight up (0x4A9260 at an angle
+      // of 0x400 — a quarter turn), which is a stone off a pond; here the kick
+      // is a fifth of the travel and is paid for out of it, so the hops run
+      // down (lib/game/grenade.ts).
       // **A ROCKET SKIPS LIKE ANYTHING ELSE.** A first pass read play's "важно в
       // воде не взрывается, а тонет" as "a rocket never skims" and made it a
       // divergence; play corrected it on sight — "ракеты скачат! как и гранаты! я

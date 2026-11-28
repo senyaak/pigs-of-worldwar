@@ -810,20 +810,17 @@ export function lob(
  * 437d4b  0x4A9E50 ; 0x4A9EE0         ; ...and out of the world
  * ```
  *
- * **WHAT `[contact+0x14]` IS, is not settled, and this used to claim it was.**
- * What is read: `0x4377d0` is the projectile's `OnHitLandscape(contact)` — vtable
- * slot **+0x50**, called from the world's contact loop at 0x4a8b41 and only when
- * the other body's owner is the world itself; and `[contact+0x14]` is a scalar
- * filled at contact construction (0x409ca0 and the out-of-line 0x409af9), from
- * the creator's own argument, sitting between the contact's two three-float
- * vectors at +0x08..0x10 and +0x18..0x20. At least one creation site passes it
- * **zero** (0x407844).
- *
- * So calling it "the arrival speed" was a guess dressed as a transcription. It is
- * a scalar on a contact compared against 150, which is in the family of this
- * engine's per-frame speeds — and that is all that has been earned. The remake
- * uses the total speed because that is the only quantity it has that fits;
- * `dousedByWater` is therefore **half read and half inference**, and says so.
+ * **`[contact+0x14]` is the TOTAL speed, and it is transcribed.** `0x4377d0` is
+ * the projectile's `OnHitLandscape(contact)` — vtable slot **+0x50**, called from
+ * the world's contact loop at 0x4a8b41 and only when the other body's owner is
+ * the world itself. The contact is made by `0x409C20`, whose third argument lands
+ * at `+0x14`; the live creation site (0x407851, in the collision test 0x406bb0)
+ * passes `0x418310(&v)` there — the LENGTH of the body's own velocity, all three
+ * axes — and beside it, as the fourth argument, the approach CLASS it worked out
+ * from the same vector (0x407772): rising, grazing, or plunging steeper than 45°.
+ * The water arm tests the two separately: the speed against 150 at 0x437c8c, and
+ * the class at 0x437c92, where a PLUNGING contact douses however fast it is
+ * (weapons/fire/contact-speed-and-class.md).
  *
  * And `[proj+0x84]` is the first thing the destructor tests — `4328c9 if (al)
  * jmp 0x4357F9` — the branch that spawns **no effects and plays no sound at
@@ -867,33 +864,34 @@ export const WATER_DOUSE_SPEED = fromExeSpeed(0x96)
  * of the contact scalar, on top of the travel it keeps. That is a skipping stone,
  * and it decays by five each hop until it drops under the 150 and is doused.
  *
- * **And this is what settles which component `[contact+0x14]` is.** Play
- * described the behaviour exactly: "если падает сверху быстро — нет отпрыга;
- * если летит от свиньи как камень — прыгает по воде." A thing dropped straight
- * down has all the approach in the NORMAL and none in the plane; a thing thrown
- * flat has it the other way about. Only the **in-plane** reading makes the first
- * douse and the second skip, so that is what the scalar is taken to be. The
- * field's own identity is still not transcribed — see the note above — but the
- * behaviour it has to produce is not in doubt.
+ * Play described the behaviour exactly: "если падает сверху быстро — нет
+ * отпрыга; если летит от свиньи как камень — прыгает по воде." What makes the
+ * drop go in is not the speed at all but the approach CLASS beside it — a
+ * plunge douses however hard it arrives (0x437c92, `skipsOnWater` below).
+ *
+ * The kick itself is a fifth of that same `[contact+0x14]`, the TOTAL speed;
+ * `skipOffWater` still takes a fifth of the travel along the surface, which is
+ * an open disagreement (docs/todo/water-skip-disagreements.md).
  */
 export const WATER_SKIP_KICK = 5
 
 /**
- * How fast it has to be travelling ALONG the water to skip off it — **and it has
- * to be going along faster than it is going down.**
+ * Whether it skips: fast enough IN ALL, and coming in flatter than it is coming
+ * down.
  *
- * The second half is play's, from watching one skip that should not have: "щас
- * одна граната под навесом отскочила от воды. я думаю если вертикальная скорость
- * выше горизонтальной — прожектайл тонет." It is the same reading as above rather
- * than a new rule — the scalar the engine gates on is taken to be the IN-PLANE
- * speed, and a thing coming down steeply has its speed in the NORMAL — but the
- * in-plane test alone lets a fast, steep throw skip, because 150 in the plane is
- * cheap when the fall has twice that in it. The comparison is what play's own
- * description of the original always said: a stone SKIMS, a bomb goes in.
+ * Two separate tests, as the exe makes them. The SPEED is the whole velocity's
+ * length against `WATER_DOUSE_SPEED` (0x437c74..0x437c90, `[contact+0x14]`
+ * built at 0x418310); a skim a hair shallower than 45° with 140 in the plane
+ * still brings 190 in all, and skips. The CLASS is the contact's own byte
+ * (0x407772, read at 0x437c92): a contact whose fall is at least its travel is
+ * PLUNGING and douses, whatever its speed. Play saw that second rule before it
+ * was read — "щас одна граната под навесом отскочила от воды. я думаю если
+ * вертикальная скорость выше горизонтальной — прожектайл тонет."
  */
 export const skipsOnWater = (shot: Lobbed): boolean => {
+  const speed = Math.hypot(shot.vx, shot.vy, shot.vz)
   const along = Math.hypot(shot.vx, shot.vz)
-  return along >= WATER_DOUSE_SPEED && along > Math.abs(shot.vy)
+  return speed >= WATER_DOUSE_SPEED && along > Math.abs(shot.vy)
 }
 
 /** …and if it does not, water douses it: no blast, no damage. */
@@ -914,7 +912,7 @@ export const dousedByWater = (shot: Lobbed): boolean => !skipsOnWater(shot)
  * a free upward kick every time it touched.
  *
  * Paying for it costs a fifth of the travel a hop, so four or five hops, each
- * shorter and lower than the last, and then the travel is under
+ * shorter and lower than the last, and then the speed is under
  * `WATER_DOUSE_SPEED` and the next contact douses it. Which is a stone off a
  * pond, and it is also what this repo's own note has claimed the behaviour is
  * since the arm was found — "it decays by five each hop until it drops under the
