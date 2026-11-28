@@ -5,8 +5,6 @@
   not.
 
 - **Fall damage** (`P_LAND1` is the impact that hurts, and nothing plays it).
-- **The melee's own battle cry** — the same `0x43af70` call, not yet wired to a
-  swing.
 - **The puff a hoof throws.** The footstep handler loads three registers per
   surface and only the first is the sound (lib/game/footsteps.ts, done): the
   other two — 0x0B..0x0D and 0x27..0x2D — go to a 0xE4-byte object built at

@@ -6,9 +6,10 @@
 // frame used to carry all five and the branching between them.
 //
 // WHICH weapon answers is `Pig::Fire`'s own switch (0x469415 against 0x46946d)
-// and the arms are decoded in `weapons/fire.md`: a blade swings, a gun starts a
-// sequence, a lobbed weapon charges instead of going off, and a live grenade
-// answers the button before any of them.
+// and the arms are decoded in `weapons/fire.md`: a blade swings (with a battle
+// cry, `weapons/melee.md`), a gun starts a sequence, a lobbed weapon charges
+// instead of going off, and a live grenade answers the button before any of
+// them.
 
 import { GAUGE_FULL, beginGauge, chargeGauge, gaugeFraction } from './gauge'
 import type { Gauge } from './gauge'
@@ -85,7 +86,8 @@ export interface AttackParts {
    * laying clip, which is a fraction of that clip's length
    * (lib/game/grenade.ts `PLANT_PHASE`). */
   clips: ClipTiming[]
-  /** The pig says a line — the gun arm of `Pig::Fire` does it every shot. */
+  /** The pig says a line — `Pig::Fire` does it every shot AND every swing,
+   * one call and one rotation for both (0x46949C, 0x469444). */
   bark: () => void
 }
 
@@ -279,7 +281,15 @@ export function createAttack(parts: AttackParts): Attack {
       }
       // A blade, and it is the one that can refuse on its own account: a swing
       // already running, or nothing in hand that swings.
-      return swings.begin(acting) ? 'used' : 'none'
+      if (!swings.begin(acting)) return 'none'
+      // …and THE BATTLE CRY, at the press and not at the strike: the melee arm
+      // of `Pig::Fire` makes the very call the gun arm makes — category 1, the
+      // pig's own `[slot+5]` counter plus one, stepped and wrapped past 11
+      // after it (0x469444 against 0x46949C, `speech/pigs.md`). So a swing and
+      // a shot walk ONE rotation of twelve lines, and the swing does not wait
+      // for its line: the ten-frame wind-up is the swing's own fuse.
+      parts.bark()
+      return 'used'
     },
     update(delta, acting, holding) {
       if (gauge) {

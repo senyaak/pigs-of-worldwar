@@ -92,7 +92,7 @@ export function createBattleSound(
   /** …and the war beyond the map's edge, which is a CLOCK rather than a
    * listener: nothing on the field causes it (audio/ambience.ts). */
   const ambience = createAmbience(() => bank)
-  /** The pigs' own barks. The gun arm of `Pig::Fire` says one every shot,
+  /** The pigs' own barks. `Pig::Fire` says one every shot and every swing,
    * walking twelve lines in rotation (audio/pigVoice.ts) — and a pig DIES on
    * a line too: the exe speaks category 04/05 the moment the dying clip
    * starts (0x46f947, the state 6→7 edge — exactly what `dying` announces),

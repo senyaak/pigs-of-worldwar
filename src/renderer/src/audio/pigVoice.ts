@@ -56,7 +56,9 @@ const VARIANTS = 6
 /**
  * The line numbers `Pig::Fire` walks for a gun: twelve, one a shot, in order.
  * Its own arm passes `category = 1`, which is what puts them in files 02 and
- * 03 (0x46946d).
+ * 03 (0x46946d). The MELEE arm makes the identical call on the identical
+ * counter (0x469444), so a swing's battle cry is the next line of the same
+ * twelve — one rotation for both (lib/game/attack.ts).
  */
 export const FIRE_LINES = 12
 const FIRE_CATEGORY = 1
@@ -113,8 +115,9 @@ export const VOICES = 9
 export const voiceFor = (identity: number): number => (Math.max(0, identity) % VOICES) + 1
 
 export interface PigVoice {
-  /** Say this pig's next firing line. `voice` is its own 1..9 (the battle
-   * carries it, lib/game/game.ts) and `language` its side's row. */
+  /** Say this pig's next firing line — a shot's or a swing's, the one
+   * rotation. `voice` is its own 1..9 (the battle carries it,
+   * lib/game/game.ts) and `language` its side's row. */
   fire(voice: number, language?: string): void
   /**
    * …and the line at the TOP OF A TURN, which the pig's own health picks.
