@@ -2,10 +2,17 @@
 //
 // The exe draws a battle pig's eyes and mouth out of `Chars/FACES.MTD`, never
 // the pair its head bakes in, and picks them afresh at every clip start and
-// every blink's end (`anim/faces.md` in the disasm repo). Which face is
-// lib/game/face/pick.ts, when it rolls lib/game/face/roll.ts, which two files
-// lib/game/face/art.ts; this module keeps each pig's roll and hands the two
-// textures to its soldier.
+// every blink's end, flaps a speaking pig's lips and lets a hit set the face
+// (`anim/faces.md` in the disasm repo). Which face is lib/game/face/pick.ts,
+// when it changes lib/game/face/roll.ts, a hit's lib/game/face/hit.ts, which
+// two files lib/game/face/art.ts; this module keeps each pig's roll and hands
+// the two textures to its soldier.
+//
+// WHO is speaking is sound's to say (contracts/sound.ts, `speakers`), handed
+// in once a frame; a HIT comes off the bus (three/battle/listeners.ts) and is
+// held until the frame's draw, where it lands after the clip's own roll, as
+// the exe's two hit routines set the face after the clip they start
+// (lib/game/face/hit.ts).
 //
 // The rolls come from `Math.random`, not the battle's stream: a face changes
 // nothing in the battle, and a roll taken out of the seeded stream would shift
@@ -16,11 +23,14 @@ import * as THREE from 'three'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { FACE_FILES, faceFiles, wearerOf } from '../../../lib/game/face/art'
 import type { Wearer } from '../../../lib/game/face/art'
+import { wasHit } from '../../../lib/game/face/hit'
+import type { HitBy } from '../../../lib/game/face/hit'
 import { pickFace } from '../../../lib/game/face/pick'
 import type { Eyes } from '../../../lib/game/face/pick'
 import { restingEyesOf } from '../../../lib/game/face/resting'
-import { clipStarted, stepFace } from '../../../lib/game/face/roll'
-import type { FaceRoll } from '../../../lib/game/face/roll'
+import { clipStarted, firstRoll, stepFace } from '../../../lib/game/face/roll'
+import type { FaceFrame, FaceRoll } from '../../../lib/game/face/roll'
+import type { PigId } from '../../../lib/game/events'
 import { skinOf } from '../../../lib/game/nations'
 import type { Random } from '../../../lib/game/random'
 import type { PigShot } from '../../../lib/game/snapshot'
@@ -29,13 +39,16 @@ import type { Squad } from './squad'
 
 export interface Faces {
   /** Roll and draw every pig's face; `seconds` of battle time ran since the
-   * last call. Once a frame, after the snapshot is read. */
-  draw(pigs: readonly PigShot[], seconds: number): void
+   * last call, and `speakers` are the pigs with a line of their own in the
+   * air. Once a frame, after the snapshot is read. */
+  draw(pigs: readonly PigShot[], seconds: number, speakers: ReadonlySet<PigId>): void
+  /** A blow landed on this pig (lib/game/events.ts, `hit`). */
+  hit(pig: PigId, by: HitBy): void
   dispose(): void
 }
 
 /** No face art in the install: every pig keeps the face its head bakes in. */
-const NOTHING: Faces = { draw: () => {}, dispose: () => {} }
+const NOTHING: Faces = { draw: () => {}, hit: () => {}, dispose: () => {} }
 
 /** The same upload the model's own skins get (three/modelMesh.ts) — the
  * alternates are drop-in replacements at identical sizes, so the UVs hold.
@@ -77,11 +90,13 @@ export function createFaces(squad: Squad, art: readonly TimImage[], random: Rand
   }
 
   const kept = new Map<PigShot['id'], Kept>()
+  /** The blows since the last draw, in the order they landed. */
+  const hits: { pig: PigId; by: HitBy }[] = []
   /** Battle time not yet a whole frame. */
   let carry = 0
 
   return {
-    draw(pigs, seconds) {
+    draw(pigs, seconds, speakers) {
       carry += seconds
       const frames = Math.floor(carry / FRAME_SECONDS)
       carry -= frames * FRAME_SECONDS
@@ -90,12 +105,15 @@ export function createFaces(squad: Squad, art: readonly TimImage[], random: Rand
         if (!soldier) continue
         let pig = kept.get(one.id)
         const resting = pig ? pig.resting : restingEyesOf(soldier.pig.voice, skinOf(soldier.nation))
-        const pick = () =>
-          pickFace({ clip: one.clip, health: one.health, poisoned: one.poisoned, resting }, random)
+        const frame: FaceFrame = {
+          pick: () => pickFace({ clip: one.clip, health: one.health, poisoned: one.poisoned, resting }, random),
+          resting,
+          speaking: speakers.has(one.id)
+        }
         if (!pig) {
           // Its first clip is its first roll, as the exe's spawn sets one.
           pig = {
-            roll: { face: pick(), blink: 0 },
+            roll: firstRoll(frame.pick()),
             wearer: wearerOf(soldier.pig.pigClass, skinOf(soldier.nation)),
             resting,
             clip: one.clip,
@@ -104,14 +122,20 @@ export function createFaces(squad: Squad, art: readonly TimImage[], random: Rand
           kept.set(one.id, pig)
         } else if (one.clip !== pig.clip || one.clipElapsed < pig.elapsed) {
           // A different clip, or the same one asked for again (lib/game/anim.ts).
-          pig.roll = clipStarted(pig.roll, pick)
+          pig.roll = clipStarted(pig.roll, frame)
         }
         pig.clip = one.clip
         pig.elapsed = one.clipElapsed
-        for (let frame = 0; frame < frames; frame++) pig.roll = stepFace(pig.roll, pick, random)
+        // …then the blows, which set the face after the clip they start.
+        for (const blow of hits) if (blow.pig === one.id) pig.roll = wasHit(pig.roll, blow.by, random)
+        for (let step = 0; step < frames; step++) pig.roll = stepFace(pig.roll, frame, random)
         const files = faceFiles(pig.roll.face, pig.wearer)
         soldier.wearFace(texture(files.eyes), texture(files.mouth))
       }
+      hits.length = 0
+    },
+    hit(pig, by) {
+      hits.push({ pig, by })
     },
     dispose() {
       for (const one of textures.values()) one.dispose()

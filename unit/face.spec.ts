@@ -1,5 +1,6 @@
 // PHASE 002 (domain) — the pig's FACE: which one the picker rolls, which two
-// files it is drawn in, and when it rolls. Pure, no Electron.
+// files it is drawn in, when it rolls, how a speaking pig's lips flap and what
+// a hit sets. Pure, no Electron.
 //
 // Every expectation is the exe's (`anim/faces.md` in the disasm repo, the
 // picker 0x472A20; `anim/faces.py art` is what the files were described from).
@@ -12,8 +13,10 @@ import { faceFiles, wearerOf } from '../src/lib/game/face/art'
 import { Eyes, Mouth, pickFace } from '../src/lib/game/face/pick'
 import type { Face, FaceCue } from '../src/lib/game/face/pick'
 import { restingEyes, restingEyesOf } from '../src/lib/game/face/resting'
-import { BLINK_ODDS, clipStarted, stepFace } from '../src/lib/game/face/roll'
-import type { FaceRoll } from '../src/lib/game/face/roll'
+import { hitFace, HitBy, wasHit } from '../src/lib/game/face/hit'
+import { pickLips } from '../src/lib/game/face/lips'
+import { BLINK_ODDS, clipStarted, firstRoll, stepFace } from '../src/lib/game/face/roll'
+import type { FaceFrame, FaceRoll } from '../src/lib/game/face/roll'
 import { LARD } from '../src/lib/game/nations'
 import { seeded } from '../src/lib/game/random'
 import type { Random } from '../src/lib/game/random'
@@ -207,42 +210,45 @@ test.describe('a pig\'s own resting eyes', () => {
 
 test.describe('when the face rolls', () => {
   const healthy: Face = { eyes: Eyes.Relaxed, mouth: Mouth.Grin }
-  const still: FaceRoll = { face: healthy, blink: 0 }
+  const still: FaceRoll = firstRoll(healthy)
+  const never = (): Face => {
+    throw new Error('no roll here')
+  }
+  /** A silent pig whose rolls come from `pick`. */
+  const silent = (pick: () => Face = never): FaceFrame => ({ pick, resting: Eyes.Angry, speaking: false })
 
   test('a blink starts on one frame in 32: the eyes shut for 3 + rand&3 frames', { tag: '@nodata' }, () => {
     // exe: 0x46DC6B, one frame in 32, then 0x472DA0 — eyes 1 and the counter.
-    const never = (): Face => {
-      throw new Error('no roll while a blink is merely starting')
-    }
-    expect(stepFace(still, never, scripted(mod(1, BLINK_ODDS)))).toBe(still)
-    expect(stepFace(still, never, scripted(mod(0, BLINK_ODDS), mod(3, 4)))).toEqual({
+    expect(stepFace(still, silent(), scripted(mod(1, BLINK_ODDS)))).toEqual(still)
+    expect(stepFace(still, silent(), scripted(mod(0, BLINK_ODDS), mod(3, 4)))).toEqual({
       face: { eyes: Eyes.Shut, mouth: Mouth.Grin },
-      blink: 6
+      blink: 6,
+      lips: null
     })
   })
 
   test('the frame the blink runs out, the face rolls whole', { tag: '@nodata' }, () => {
     // exe: 0x46DC78..0x46DC9B — the counter falls to nought, the blink is down
     // and a silent pig's picker runs.
-    const blinking: FaceRoll = { face: { eyes: Eyes.Shut, mouth: Mouth.Grin }, blink: 3 }
+    const blinking: FaceRoll = { face: { eyes: Eyes.Shut, mouth: Mouth.Grin }, blink: 3, lips: null }
     const rolled = { eyes: Eyes.Pained, mouth: Mouth.Frown }
     let rolls = 0
-    const pick = (): Face => {
+    const frame = silent(() => {
       rolls++
       return rolled
-    }
-    const one = stepFace(blinking, pick, scripted())
-    const two = stepFace(one, pick, scripted())
-    expect(two).toEqual({ face: blinking.face, blink: 1 })
+    })
+    const one = stepFace(blinking, frame, scripted())
+    const two = stepFace(one, frame, scripted())
+    expect(two).toEqual({ face: blinking.face, blink: 1, lips: null })
     expect(rolls).toBe(0)
-    expect(stepFace(two, pick, scripted())).toEqual({ face: rolled, blink: 0 })
+    expect(stepFace(two, frame, scripted())).toEqual({ face: rolled, blink: 0, lips: null })
     expect(rolls).toBe(1)
   })
 
   test('a clip start rolls the face and leaves a blink running', { tag: '@nodata' }, () => {
     // exe: 0x4735C0 calls the picker; the blink's counter [pig+0x3C3] is not its.
-    const blinking: FaceRoll = { face: { eyes: Eyes.Shut, mouth: Mouth.Grin }, blink: 2 }
-    expect(clipStarted(blinking, () => ILL)).toEqual({ face: ILL, blink: 2 })
+    const blinking: FaceRoll = { face: { eyes: Eyes.Shut, mouth: Mouth.Grin }, blink: 2, lips: null }
+    expect(clipStarted(blinking, silent(() => ILL))).toEqual({ face: ILL, blink: 2, lips: null })
   })
 
   test('standing still, a poisoned pig looks ill on about half its rolls, a roll every 36 frames or so', { tag: '@nodata' }, () => {
@@ -250,25 +256,163 @@ test.describe('when the face rolls', () => {
     // the bottom arm's coin (0x472C46).
     const random = seeded(64)
     const sick = cue({ poisoned: true })
-    let roll: FaceRoll = { face: pickFace(sick, random), blink: 0 }
+    let roll: FaceRoll = firstRoll(pickFace(sick, random))
     let rolls = 0
     let ill = 0
+    const frame = silent(() => {
+      rolls++
+      const face = pickFace(sick, random)
+      if (face.eyes === Eyes.Pained && face.mouth === Mouth.Frown) ill++
+      return face
+    })
     const frames = 200_000
-    for (let frame = 0; frame < frames; frame++) {
-      roll = stepFace(
-        roll,
-        () => {
-          rolls++
-          const face = pickFace(sick, random)
-          if (face.eyes === Eyes.Pained && face.mouth === Mouth.Frown) ill++
-          return face
-        },
-        random
-      )
-    }
+    for (let step = 0; step < frames; step++) roll = stepFace(roll, frame, random)
     expect(frames / rolls).toBeGreaterThan(34)
     expect(frames / rolls).toBeLessThan(39)
     expect(ill / rolls).toBeGreaterThan(0.45)
     expect(ill / rolls).toBeLessThan(0.55)
+  })
+})
+
+test.describe('a speaking pig: the lips flap', () => {
+  const never = (): Face => {
+    throw new Error('no roll while the pig is talking')
+  }
+  /** A speaking pig with angry resting eyes. */
+  const talking: FaceFrame = { pick: never, resting: Eyes.Angry, speaking: true }
+  /** A blink roll that starts no blink. */
+  const NO_BLINK = mod(1, BLINK_ODDS)
+
+  test('after a grin or an open mouth: the frown for two frames, or the open mouth for 2..5', { tag: '@nodata' }, () => {
+    // exe: anim/faces.md, the lip picker 0x472D00 — mouth 0 or 3 (0x472D0A,
+    // 0x472D0F), its coin at 0x472D83: even is mouth 2 held 2 (0x472D68), odd
+    // mouth 3 held `2 + rand&3` (0x472D22..0x472D2E).
+    for (const mouth of [Mouth.Grin, Mouth.Open]) {
+      expect(pickLips(mouth, scripted(TAILS))).toEqual({ mouth: Mouth.Frown, frames: 2 })
+      expect(pickLips(mouth, scripted(HEADS, mod(0, 4)))).toEqual({ mouth: Mouth.Open, frames: 2 })
+      expect(pickLips(mouth, scripted(HEADS, mod(3, 4)))).toEqual({ mouth: Mouth.Open, frames: 5 })
+    }
+  })
+
+  test('after any other mouth: the flat mouth for 2..5 frames, or gritted teeth for two', { tag: '@nodata' }, () => {
+    // exe: 0x472D00, the coin at 0x472D19 — even is mouth 1 held `2 + rand&3`,
+    // odd mouth 4 held 2 (0x472D43..0x472D68).
+    for (const mouth of [Mouth.Flat, Mouth.Frown, Mouth.Gritted]) {
+      expect(pickLips(mouth, scripted(TAILS, mod(1, 4)))).toEqual({ mouth: Mouth.Flat, frames: 3 })
+      expect(pickLips(mouth, scripted(HEADS))).toEqual({ mouth: Mouth.Gritted, frames: 2 })
+    }
+  })
+
+  test('the first change comes on the third frame of the line, and the eyes go back to rest', { tag: '@nodata' }, () => {
+    // exe: 0x46DBFA — a line not yet counted (0xFF) starts the counter at 3,
+    // and it falls one a frame (0x46DC0B); at nought the eyes go to the
+    // resting eyes, no blink being up (0x46DC2A), and 0x472D00 sets the mouth.
+    let roll = firstRoll({ eyes: Eyes.Relaxed, mouth: Mouth.Grin })
+    roll = stepFace(roll, talking, scripted(NO_BLINK))
+    expect(roll).toEqual({ face: { eyes: Eyes.Relaxed, mouth: Mouth.Grin }, blink: 0, lips: 2 })
+    roll = stepFace(roll, talking, scripted(NO_BLINK))
+    expect(roll.lips).toBe(1)
+    roll = stepFace(roll, talking, scripted(TAILS, NO_BLINK))
+    expect(roll).toEqual({ face: { eyes: Eyes.Angry, mouth: Mouth.Frown }, blink: 0, lips: 2 })
+  })
+
+  test('a lip change keeps a blink\'s shut eyes, and takes the blink down', { tag: '@nodata' }, () => {
+    // exe: the eyes are left alone while `[pig+0x3C1]` is up (0x46DC1D), and
+    // the lip picker clears that flag on every arm (0x472D39, 0x472D5B,
+    // 0x472D74) — so the blink never runs out into a roll.
+    const blinking: FaceRoll = { face: { eyes: Eyes.Shut, mouth: Mouth.Flat }, blink: 3, lips: 1 }
+    expect(stepFace(blinking, talking, scripted(HEADS, NO_BLINK))).toEqual({
+      face: { eyes: Eyes.Shut, mouth: Mouth.Gritted },
+      blink: 0,
+      lips: 2
+    })
+  })
+
+  test('a blink\'s end gives a speaking pig its resting eyes instead of a roll', { tag: '@nodata' }, () => {
+    // exe: 0x46DC8F — the speech handle is up, so the resting eyes (0x46DCAD)
+    // and not the picker.
+    const blinking: FaceRoll = { face: { eyes: Eyes.Shut, mouth: Mouth.Open }, blink: 1, lips: 4 }
+    expect(stepFace(blinking, talking, scripted())).toEqual({
+      face: { eyes: Eyes.Angry, mouth: Mouth.Open },
+      blink: 0,
+      lips: 3
+    })
+  })
+
+  test('a clip that starts while the pig speaks does not roll its face', { tag: '@nodata' }, () => {
+    // exe: the picker is called only while no line is up (0x4735D7).
+    const roll: FaceRoll = { face: { eyes: Eyes.Angry, mouth: Mouth.Flat }, blink: 0, lips: 2 }
+    expect(clipStarted(roll, talking)).toEqual(roll)
+  })
+
+  test('at the end of the line the face rolls, then the flat mouth goes on top', { tag: '@nodata' }, () => {
+    // exe: 0x46DC38 — no speech handle and the counter still up: the picker
+    // (0x46DC47), mouth 1 (0x46DC50), the counter back to 0xFF (0x46DC55).
+    const roll: FaceRoll = { face: { eyes: Eyes.Angry, mouth: Mouth.Gritted }, blink: 0, lips: 2 }
+    const ended: FaceFrame = { pick: () => ILL, resting: Eyes.Angry, speaking: false }
+    expect(stepFace(roll, ended, scripted(NO_BLINK))).toEqual({
+      face: { eyes: Eyes.Pained, mouth: Mouth.Flat },
+      blink: 0,
+      lips: null
+    })
+  })
+
+  test('through a long line the mouth changes every 2..5 frames and never grins', { tag: '@nodata' }, () => {
+    // exe: 0x472D00 never sets mouth 0, every hold it sets is 2..5 frames, and
+    // after mouths 1, 2 and 4 it sets only 1 or 4 (0x472D14..0x472D74).
+    const random = seeded(261)
+    let roll = firstRoll({ eyes: Eyes.Relaxed, mouth: Mouth.Grin })
+    let since = 0
+    let changes = 0
+    const holds = new Set<number>()
+    const mouths = new Set<Mouth>()
+    for (let frame = 0; frame < 10_000; frame++) {
+      const before = roll.lips
+      roll = stepFace(roll, talking, random)
+      since++
+      if (before !== null && roll.lips !== null && roll.lips > before) {
+        if (changes > 0) holds.add(since)
+        changes++
+        since = 0
+      }
+      if (frame >= 2) mouths.add(roll.face.mouth)
+    }
+    expect([...holds].sort()).toEqual([2, 3, 4, 5])
+    // Once out of the grin and the open mouth it never comes back to them: a
+    // long line is the flat mouth and gritted teeth, turn about.
+    expect(mouths.has(Mouth.Grin)).toBe(false)
+    expect(mouths.has(Mouth.Flat) && mouths.has(Mouth.Gritted)).toBe(true)
+    expect(changes).toBeGreaterThan(10_000 / 5)
+  })
+})
+
+test.describe('a hit sets the face on the spot', () => {
+  test('hand to hand: shut eyes, and the mouth 2 + rand%3', { tag: '@nodata' }, () => {
+    // exe: the tail of Pig::HitByHandToHand — shut eyes (0x4786D1), then the
+    // mouth 2 + rand%3 (0x4786E9).
+    expect(hitFace(HitBy.HandToHand, scripted(mod(0, 3)))).toEqual({ eyes: Eyes.Shut, mouth: Mouth.Frown })
+    expect(hitFace(HitBy.HandToHand, scripted(mod(2, 3)))).toEqual({ eyes: Eyes.Shut, mouth: Mouth.Gritted })
+  })
+
+  test('a round: the eyes rand%5, then the mouth 2 + rand%3', { tag: '@nodata' }, () => {
+    // exe: the tail of Pig::HitByProjectile — the eyes rand%5 (0x478AD9), then
+    // the mouth 2 + rand%3 (0x478AF1).
+    expect(hitFace(HitBy.Projectile, scripted(mod(3, 5), mod(1, 3)))).toEqual({ eyes: Eyes.Wide, mouth: Mouth.Open })
+    expect(hitFace(HitBy.Projectile, scripted(mod(0, 5), mod(0, 3)))).toEqual({
+      eyes: Eyes.Relaxed,
+      mouth: Mouth.Frown
+    })
+  })
+
+  test('the blow leaves the blink and the lips running, and holds until the blink ends', { tag: '@nodata' }, () => {
+    // exe: the two setters write the face and nothing else (0x441240,
+    // 0x4412D0); the next silent roll is the blink's end (0x46DC9B).
+    const blinking: FaceRoll = { face: { eyes: Eyes.Shut, mouth: Mouth.Grin }, blink: 2, lips: null }
+    const struck = wasHit(blinking, HitBy.HandToHand, scripted(mod(1, 3)))
+    expect(struck).toEqual({ face: { eyes: Eyes.Shut, mouth: Mouth.Open }, blink: 2, lips: null })
+    const frame: FaceFrame = { pick: () => ILL, resting: Eyes.Angry, speaking: false }
+    const held = stepFace(struck, frame, scripted())
+    expect(held.face).toEqual(struck.face)
+    expect(stepFace(held, frame, scripted()).face).toEqual(ILL)
   })
 })

@@ -11,10 +11,6 @@ build). Still open, smallest first:
   LOOKING GORMLESS otherwise (0x4721d9, `anim/idle.md`), re-picked one frame in
   eight from the standing state. Here a poisoned pig stands about like anyone,
   because the idle cycle is not modelled at all (`docs/facts/animation.md`).
-- **A speaking pig's lip flap and the face a hit sets** —
-  senyaak/pigs-of-worldwar#261. A poisoned pig's FACE is built (there is no
-  green one, [../facts/animation.md](../facts/animation.md)), and so is its
-  SOUND ([../facts/pig-voices.md](../facts/pig-voices.md)).
 - **24 FREEZE, 25 MADNESS** — rows corrected, statuses not built: both burst
   as plain stand-ins.
 - **23 CONFUSION does nothing when used**, as in the PC exe — play's ruling,

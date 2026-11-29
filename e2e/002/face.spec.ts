@@ -3,10 +3,12 @@
 // The exe draws every battle pig's eyes and mouth out of `Chars/FACES.MTD` and
 // rolls them at each clip start and each blink's end (`anim/faces.md` in the
 // disasm repo, the picker 0x472A20). The picker's arms are pinned in
-// unit/face.spec.ts; here the textures the pig's face groups are drawn in are
-// read off its materials (`pow.debug.faces`), on the shipped maps' own pigs.
+// unit/face.spec.ts, and so are a speaking pig's lips (0x472D00); here the
+// textures the pig's face groups are drawn in are read off its materials
+// (`pow.debug.faces`), on the shipped maps' own pigs.
 
 import { expect, test } from '../app'
+import { skipTurn } from '../controller'
 import { openBattle, Opening } from '../load'
 
 type Page = import('@playwright/test').Page
@@ -105,4 +107,58 @@ test('a poisoned pig looks ill: pained eyes over a frown, and its skin stays its
   // skin's colours, its own CLUT; no other texture goes on (anim/faces.md: "No
   // green").
   for (const pair of seen) expect(pair, 'a face out of FACES.MTD').toMatch(/^(eyes00[1-5]\/?)+ (gobs00[1-5]\/?)+$/)
+})
+
+test('a pig speaking its turn line has its lips flap', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  // A map with a side the machine plays: its pig SPEAKS its line at the top of
+  // its turn (lib/game/battle/handover.ts, audio/battleSound.ts).
+  await openBattle(page, 'ESTU')
+  // Watched in the page, every frame, from before the handover: whose turn it
+  // is, how many lines the pigs have asked for, and every pig's drawn mouth.
+  await page.evaluate(() => {
+    const log: { acting: string; lines: number; gobs: Record<string, string> }[] = []
+    ;(window as unknown as { faceLog: typeof log }).faceLog = log
+    const look = (): void => {
+      const debug = window.pow!.debug!
+      const gobs: Record<string, string> = {}
+      for (const one of debug.faces()) gobs[one.name] = one.gob.join('/')
+      log.push({ acting: debug.hud().pig, lines: debug.barks().length, gobs })
+      if (log.length < 60 * 30) requestAnimationFrame(look)
+    }
+    look()
+  })
+  const before = (await page.evaluate(() => window.pow!.debug!.barks())).length
+  await skipTurn(page)
+  // The turn line is category 01 (audio/pigVoice.ts, `TURN_CATEGORY`).
+  await expect
+    .poll(async () => (await page.evaluate(() => window.pow!.debug!.barks())).slice(before), { timeout: 30_000 })
+    .toContainEqual(expect.stringMatching(/\d\d[A-Z]{2}01\d\d\.wav$/))
+  // …and a few seconds of it are watched.
+  await page.waitForTimeout(4000)
+  const log = await page.evaluate(
+    () => (window as unknown as { faceLog: { acting: string; lines: number; gobs: Record<string, string> }[] }).faceLog
+  )
+  const asked = log.findIndex((frame) => frame.lines > before)
+  expect(asked, 'the line was asked for while the page watched').toBeGreaterThanOrEqual(0)
+  const speaker = log[asked].acting
+  const squads = await page.evaluate(() => window.pow!.debug!.squads())
+  const side = squads.find((one) => one.pigs.some((pig) => pig.name === speaker))
+  const pig = side?.pigs.find((one) => one.name === speaker)
+  if (!side || !pig) throw new Error(`${speaker} is in no squad`)
+  expect(side.skin !== 6 && pig.pigClass !== 4, `${speaker} wears a face file for file`).toBe(true)
+  const mouths = log.slice(asked).map((frame) => frame.gobs[speaker])
+  // exe: anim/faces.md, the lip picker 0x472D00 — while the line is up the
+  // mouth changes every 2..5 frames, to the frown or the open mouth after a
+  // grin, then the flat mouth and gritted teeth, turn about; and at the
+  // line's end the flat mouth goes on (0x46DC50). A healthy pig that is not
+  // talking rolls only the grin or the open mouth in the clips a turn opens on
+  // (0x472BFA, 0x472C00): gobs001 and gobs004. So the turns into gobs002,
+  // gobs003 and gobs005 are the lips.
+  let flaps = 0
+  for (let at = 1; at < mouths.length; at++) {
+    if (mouths[at] !== mouths[at - 1] && ['gobs002', 'gobs003', 'gobs005'].includes(mouths[at])) flaps++
+  }
+  expect(flaps, `${speaker}'s mouths: ${[...new Set(mouths)].join(', ')}`).toBeGreaterThanOrEqual(3)
 })

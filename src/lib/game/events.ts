@@ -17,6 +17,7 @@ import type { Point } from './pose'
 import type { Order } from './orders'
 import type { Thought } from './ai'
 import type { Outcome, Refusal } from './actuator'
+import type { HitBy } from './face/hit'
 
 /**
  * A pig, as it travels: its id and nothing else (lib/game/game.ts).
@@ -47,6 +48,10 @@ export type BattleEvent =
   /** …and a swing that caught NOTHING — the blade's own miss, which is what
    * `I_SWMISS` is (audio/battle.ts). `at` is where the swinger stands. */
   | { kind: 'swungWide'; at: { x: number; z: number } }
+  /** A blow LANDED ON THIS PIG through one of the exe's two hit routines — a
+   * blade's or a round's, the dart and an absorbed pellet included — whose
+   * tails set the pig's face (lib/game/face/hit.ts). A blast is neither. */
+  | { kind: 'hit'; pig: PigId; by: HitBy }
   /** Something took points here — the number that floats off it. `pig` is
    * present when the body is a PIG — the hurt noise is his; a dummy or a
    * prop takes its points in silence (audio/battleAudio.ts). */
@@ -317,8 +322,10 @@ export type BattleEvent =
   | { kind: 'chose'; skill: number }
   /** The acting pig says a firing line — a shot's or a swing's battle cry,
    * one call in the exe (0x46949C, 0x469444) — in ITS OWN voice (`voice`,
-   * 1..9) and its side's tongue, which `player` picks (audio/pigVoice.ts). */
-  | { kind: 'bark'; player: number; voice: number }
+   * 1..9) and its side's tongue, which `player` picks (audio/pigVoice.ts).
+   * `pig` is who says it: its lips flap while the line is up
+   * (lib/game/face/roll.ts). */
+  | { kind: 'bark'; pig: PigId; player: number; voice: number }
   /**
    * THE SERGEANT SAYS SOMETHING — a section and a line of
    * `Speech/Sku1/Sarge/` (lib/game/sergeant.ts).
@@ -347,6 +354,8 @@ export type BattleEvent =
    */
   | {
       kind: 'turnBegan'
+      /** The acting pig: whoever speaks the line, lips and all. */
+      pig: PigId
       player: number
       computer: boolean
       health: number

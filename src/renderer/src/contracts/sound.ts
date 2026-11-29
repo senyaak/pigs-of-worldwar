@@ -9,6 +9,7 @@
 // or anything at all — which is what lets `npm run boundaries` forbid
 // `three/ → audio/` outright.
 
+import type { PigId } from '../../../lib/game/events'
 import type { LocomotionState } from '../../../lib/game/locomotion'
 
 export interface SceneSound {
@@ -67,6 +68,12 @@ export interface SceneSound {
    * battle once a frame; nothing here knows what a battle is.
    */
   saying(): boolean
+  /**
+   * …and WHICH pigs have a line of their own in the air — a poll the FACES
+   * read, not the rules: a speaking pig's lips flap and its clips do not roll
+   * its face (three/faces.ts, lib/game/face/roll.ts).
+   */
+  speakers(): ReadonlySet<PigId>
   /**
    * …and whether the SERGEANT is, which is the other poll the RULES read: the
    * beat between the walk away and the handover lasts exactly as long as his

@@ -43,7 +43,7 @@ every breach the repo has had compiled cleanly.
   error. Opening a battle straight onto a map (`pow.open`) is the first.
 - `src/renderer/src/contracts/` — the shapes two domains share, importing
   nobody: `overlay.ts` what the scene projects for the dashboard, `sound.ts`
-  the two polls the scene owes sound.
+  the polls the scene owes sound, the speaking pigs among them.
 - `src/main/` — `index.ts` lifecycle only, `gameDir.ts` locating the install,
   `assets.ts` loading through the readers, `saves.ts` the campaign saves,
   `ipc.ts` the IPC surface, `brainHost.ts` forking the AI's process and
