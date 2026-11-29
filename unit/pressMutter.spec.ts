@@ -109,7 +109,7 @@ test('the mutter is P_MUTTER at 100/100', { tag: '@nodata' }, () => {
     play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
   }
   createBattleAudio(() => bank).listen({ kind: 'muttered', pig: 1, at: { x: 0, y: 0, z: 0 } })
-  // exe: weapons/fire/hero-five.md, 0x469547 — Sound::Play(0x4E, 100, 100);
+  // exe: weapons/fire/hero-five.md, 0x469547 — sound 0x4E at volume 100, pitch 100;
   // index 78 of Audio/sfxday.srl is P_MUTTER (e2e/002/audio.spec.ts reads it
   // off the installed bank).
   expect(played).toEqual([{ name: 'P_MUTTER', gain: 1, rate: 1 }])
