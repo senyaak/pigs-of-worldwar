@@ -1,8 +1,8 @@
 # Vehicles
 
-A TANK, CARRY or AMLAUNCH a pig drives: what its hull is against the map.
-`lib/game/hullBody.ts`, `lib/game/drive.ts`, `lib/game/battle/hull.ts`; spec
-`unit/drive.spec.ts`.
+A TANK, CARRY or AMLAUNCH a pig drives: what its hull is against the map, and
+the carrier's EJECT. `lib/game/hullBody.ts`, `lib/game/drive.ts`,
+`lib/game/battle/hull.ts`; spec `unit/drive.spec.ts`.
 
 A player meets one on three campaign maps: six TANKs on OASIS, two CARRYs on
 SNAKE, one AMLAUNCH on BAY (`lib/game/vehicles.ts`, measured over the 61
@@ -36,6 +36,36 @@ shipped POGs).
   `ObstacleField` and `hullTouches`; the nearest, SNAKE's CARRY #27, has 304
   of clear travel behind it).
 
+## A troop carrier's EJECT
+
+`lib/game/ejectPig.ts`; spec `unit/ejectPig.spec.ts`.
+
+- `[exe]` **The two carriers, AMLAUNCH and CARRY, offer one cell: 62 EJECT
+  PIG** (`skills/menu.md` § A vehicle's magazine, 0x499C15, 0x499C1F). Its
+  count is the number of pigs aboard besides the first (0x49A324..0x49A339,
+  0x49A3E3..0x49A3FD). A tank does not offer it. EJECT is not a weapon, so a
+  carrier is still unarmed: it has no barrel and nothing to aim.
+- `[exe]` **With nobody else aboard the cell is there and cannot be
+  chosen**: a cell whose count is 0 is listed and SELECT refuses it
+  (0x493333). The menu stays up and nothing changes hands. This holds for any
+  empty cell (`ui/skillMenu.ts`, `selectable`).
+- `[exe]` **Used, it puts the last pig that got in back out**, unless that is
+  the pig using it; then it puts out the pig that got in just before that one
+  (`Pig::Attack`'s arm 0x46A3FD..0x46A458). The pig at the wheel stays aboard.
+  The passenger goes out by the vehicle's own door (clip 7, 1024 units off the
+  hull's side, stood on the ground, `objects/getting-inside.md` § The four door
+  arms), and the count goes down by one.
+- `[exe]` **The sound is bank index 46, `P_BOUNCE`**, at volume 60 or 76 and
+  pitch 100 or 116 (0x46A485..0x46A4A3; the name is measured off
+  `Audio/sfxday.srl`).
+- `[exe]` **It costs nothing and keeps the turn**: the spend leaves 62's cell
+  alone (0x46982B), and record 62 is one of the thirteen that do not end a turn
+  (`lib/game/spend.ts`). The remake does not count it as the turn's one blow
+  either, the same as the healing hands and the pick-pocket, so a driver can
+  put out one passenger after another.
+- The remake does not hand the turn over while a passenger is still gliding
+  out (`lib/game/battle/waits.ts`, `settling`).
+
 ## Not built yet
 
 - `[gap]` **The hull keeps its parked height while it drives.** The exe sets
@@ -47,3 +77,13 @@ shipped POGs).
   exe's are**: a pig does not stop a hull (the ram knocks it from the box
   instead), a crate is not solid at all, and another vehicle is its record's
   box rather than its ellipsoid — #312.
+- `[gap]` **A passenger EJECT puts out onto a wall tile is not hopped off
+  it.** The vehicle OUT arm starts the wedge clock at 26 frames for a pig it
+  stands on a wall (0x47CA1E, `lib/game/doorway.ts` `wedgeOnLeaving`), but only
+  the acting pig has a wedge clock in the remake — #320.
+- `[gap]` **A mount's menu does not add the pig's own air strikes and special
+  ops** (57, 58, 59), which the exe lists after the mount's cells
+  (`skills/menu.md` § The builder, 0x468D81..0x468EBE) — #321.
+- `[gap]` **A tank's cells are the remake's three weapons, unlimited**, where
+  the exe's are two with counts (TANK {47, 1}, {48, unlimited}; AM_TANK {48,
+  unlimited}, {49, 1}) — #292.

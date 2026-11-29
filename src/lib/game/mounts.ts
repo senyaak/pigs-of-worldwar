@@ -16,6 +16,7 @@
 import { barrelRange, buildingHeal, buildingRoom, buildingSkills } from './buildings'
 import type { BuildingHeal } from './buildings'
 import { turretRange, vehicleRoom, vehicleSkills } from './vehicles'
+import { SKILL } from './skills'
 
 /** Which of the exe's two classes a mount is. */
 export type MountClass = 'building' | 'vehicle'
@@ -28,9 +29,15 @@ export const mountRoom = (mount: MountClass, kind: number): number =>
 export const mountSkills = (mount: MountClass, kind: number): number[] =>
   mount === 'vehicle' ? vehicleSkills(kind) : buildingSkills(kind)
 
-/** Whether it puts a weapon in their trotters at all. */
+/**
+ * Whether it puts a weapon in their trotters at all.
+ *
+ * A troop carrier's one cell is 62 EJECT PIG, which is no weapon: it has no
+ * arm in `Pig::Shoot`'s fire table (`skills/menu.md` § 62 EJECT PIG), no barrel
+ * and nothing to aim (lib/game/ejectPig.ts).
+ */
 export const mountArmed = (mount: MountClass, kind: number): boolean =>
-  mountSkills(mount, kind).length > 0
+  mountSkills(mount, kind).some((skill) => skill !== SKILL.EJECT_PIG)
 
 /**
  * How far its own gun elevates, or null where it has none.

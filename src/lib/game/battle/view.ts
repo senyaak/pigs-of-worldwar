@@ -8,6 +8,7 @@ import { committed } from './waits'
 
 export const viewOf = (core: BattleCore): BattleView => {
   const { game, indoors, dropIn, intent, sights, attack, state } = core
+  const inside = indoors.inside(game.currentPig)
   return {
     loco: state.loco,
     aimAngle: sights.angle(),
@@ -25,7 +26,8 @@ export const viewOf = (core: BattleCore): BattleView => {
     // talking about rather than snapping to the next turn's.
     sergeant: state.sarge !== null,
     ending: state.ending,
-    inside: indoors.inside(game.currentPig),
+    inside,
+    aboard: inside === null ? 0 : indoors.occupants(inside.id),
     doorway: indoors.reachable(game.currentPig)
   }
 }

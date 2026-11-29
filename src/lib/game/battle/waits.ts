@@ -75,8 +75,13 @@ export const settling = ({
   airDrops,
   walkHome,
   jetpack,
+  ejects,
   state
 }: BattleCore): boolean =>
+  // …and a passenger still on his way out of a carrier (lib/game/ejectPig.ts):
+  // the door's glide is the pig's own, and a turn handed to him mid-air would
+  // start from wherever it had got to.
+  ejects.live() > 0 ||
   // …and a JETPACK still up: a pack in the air, a pilot on its canopy
   // (lib/game/jetpack.ts).
   jetpack.live() ||
