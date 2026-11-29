@@ -508,10 +508,9 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
   /**
    * **A PASSENGER PUT OUT of a troop carrier** — 62 EJECT PIG. DECODED: the arm
    * plays bank index **46** (0x46A4A3; `skills/menu.md` § 62 EJECT PIG), which
-   * `Audio/sfxday.srl` names `P_BOUNCE`, at a volume of `0x3C + (rand & 0x10)`
-   * and a pitch of `0x64 + (rand & 0x10)` (0x46A485..0x46A49D): 60 or 76, and
-   * 100 or 116, each a coin of its own. These are the low ends; the listener
-   * adds the coins (audio/battleAudio.ts).
+   * `Audio/sfxday.srl` names `P_BOUNCE`, at volume 60 or 76 and pitch 100 or
+   * 116, each a coin of its own (0x46A485..0x46A49D). These are the low ends;
+   * the listener adds the coins (audio/battleAudio.ts).
    */
   passengerOut: { sound: 'P_BOUNCE', volume: 60, pitch: 100 },
   /**

@@ -80,9 +80,10 @@ shipped POGs).
 - `[gap]` **A passenger EJECT puts out onto a wall tile is not hopped off
   it.** The vehicle OUT arm starts the wedge clock at 26 frames for a pig it
   stands on a wall (0x47CA1E, `lib/game/doorway.ts` `wedgeOnLeaving`), but only
-  the acting pig has a wedge clock in the remake.
+  the acting pig has a wedge clock in the remake — #320.
 - `[gap]` **A mount's menu does not add the pig's own air strikes and special
   ops** (57, 58, 59), which the exe lists after the mount's cells
-  (`skills/menu.md` § The builder, 0x468D81..0x468EBE), and a tank's cells are
-  the remake's three weapons, unlimited, where the exe's are two with counts
-  (TANK {47, 1}, {48, unlimited}; AM_TANK {48, unlimited}, {49, 1}).
+  (`skills/menu.md` § The builder, 0x468D81..0x468EBE) — #321.
+- `[gap]` **A tank's cells are the remake's three weapons, unlimited**, where
+  the exe's are two with counts (TANK {47, 1}, {48, unlimited}; AM_TANK {48,
+  unlimited}, {49, 1}) — #292.

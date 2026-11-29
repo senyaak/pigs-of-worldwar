@@ -62,8 +62,8 @@ export const FUSE_LAST = 0.5
 /** The gas's hiss, back to back: `BG_GAS` is 0.38 s, so one every 0.4 keeps
  * it continuous without piling copies. */
 export const HISS_TICK = 0.4
-/** What `rand() & 0x10` adds to EJECT's sound, when it adds anything
- * (0x46A48A, 0x46A49A). */
+/** What a coin adds to EJECT's volume and to its pitch, when it adds anything:
+ * 16, or nothing, each coin of its own (0x46A48A, 0x46A49A). */
 export const EJECT_COIN = 0x10
 
 /**
