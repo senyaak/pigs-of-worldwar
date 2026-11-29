@@ -350,8 +350,8 @@ const LOBS: Record<number, Lob> = {
    *
    * The LAUNCH is the bazooka's. Record 0x4D7C60 has the gauge and the aim
    * (+0x14, +0x15) and the bazooka's aim and ready clips with no attack clip
-   * (lib/game/weapons.ts), and the arm plays the bazooka's own
-   * `Sound::Play(0x24, 100, 100)` at 0x47B143 (audio/battle.ts,
+   * (lib/game/weapons.ts), and the arm plays the bazooka's own report,
+   * `L_BAZOO`, at full volume and pitch (0x47B143; audio/battle.ts,
    * `BARREL_SOUND`). It flies at **500** a frame at full charge, the bazooka's
    * speed, where a hand grenade has 300.
    *

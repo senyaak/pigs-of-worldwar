@@ -2,9 +2,9 @@
 //
 // Read out of the exe (weapons/fire/fire-table-sized.md in the disasm repo,
 // § 30 GRENADE LAUNCHER): the fire arm 0x47B10E is the bazooka's shape — the
-// gauge, aim clip 26, the bazooka's own `Sound::Play(0x24, 100, 100)` — and
+// gauge, aim clip 26, the bazooka's own report `L_BAZOO` at full volume — and
 // what it fires is id 418, kind 30: speed 500 like the bazooka's rocket, but
-// TIMED like a grenade (arming 3, fuse 150 + rand & 7, a2 2, never contact),
+// TIMED like a grenade (arming 3, a fuse of 150 frames and up to seven more at random, never contact),
 // thirty points over 1024, a 0.5/0.8 material, and the grenade's own 0x54
 // burst out of its destructor 0x432DDE. "A bazooka that throws a grenade."
 
@@ -84,7 +84,7 @@ test('the LAUNCH is the bazooka’s: gauge, aim, clips, speed and report', { tag
   expect(launcher).toEqual({ aimClip: 26, readyClip: 15, attackClip: -1, aims: true, power: true })
   // exe: weapons/fire/fire-table-sized.md, row 0x4C24E0 — 500, the bazooka's row-10 number
   expect(lobOf(LAUNCHER)!.speed).toBe(lobOf(BAZOOKA)!.speed)
-  // exe: weapons/fire/bazooka.md, Sound::Play(0x24, 100, 100) at 0x47B143 against 29's at 0x47AE9D
+  // exe: weapons/fire/bazooka.md, the bazooka's report L_BAZOO at full volume and pitch, 0x47B143 against 29's 0x47AE9D
   expect(BARREL_SOUND[LAUNCHER]).toBe(BARREL_SOUND[BAZOOKA])
   // …and the press goes through the ladder's lobbed door and starts the gauge.
   expect(weaponLayer(LAUNCHER)).toBe('lob')
@@ -259,8 +259,8 @@ test('fired through the real attack: it leaves at the bazooka’s speed and burs
   // the rocket goes off the frame it lands, the launcher's grenade lands and keeps going.
   expect(launcher.touched).toBe(true)
   expect(bazooka.touched).toBe(false)
-  // THE FUSE. exe: weapons/fire/fire-table-sized.md — arming 3 then fuse 150 + (rand & 7),
-  // rand pinned at 0 here: 153 engine frames from the frame it left.
+  // THE FUSE. exe: weapons/fire/fire-table-sized.md — arming 3 then a fuse of 150 and up to
+  // seven more at random, the random part pinned at 0 here: 153 engine frames from the frame it left.
   expect(launcher.burstAfter).not.toBeNull()
   expect(Math.abs(launcher.burstAfter! - fromExeFrames(3 + 150))).toBeLessThanOrEqual(STEP + 1e-9)
   // THE BURST. exe: weapons/fire/fire-table-sized.md, destructor 0x432DDE — effect 0x54

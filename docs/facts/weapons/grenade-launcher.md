@@ -3,13 +3,13 @@
 - `[exe]` **It is launched like the bazooka.** The fire arm 0x47B10E has the
   power gauge and the aim (record 0x4D7C60, +0x14 and +0x15), the bazooka's
   aim clip 26 and ready clip 15 with no attack clip, and plays the bazooka's
-  own `Sound::Play(0x24, 100, 100)`, `L_BAZOO`, at 0x47B143
+  own report, `L_BAZOO`, at full volume and pitch (0x47B143)
   (`weapons/fire/fire-table-sized.md`, § 30 GRENADE LAUNCHER). What it fires
   leaves at **500** a frame at full charge, the bazooka's speed, where a hand
   grenade has 300. `src/lib/game/grenade.ts`, the row of skill 30;
   `BARREL_SOUND` in `src/renderer/src/audio/battle.ts`.
 - `[exe]` **What leaves it is a grenade.** Record +0x10 is 0x1A2 = 418,
-  kind 30 (row 0x4C24E0): arming 3 under a fuse of 150 + (rand & 7), row
+  kind 30 (row 0x4C24E0): arming 3 under a fuse of 150 frames and up to seven more at random, row
   +0x1C's low byte 2, so it is timed and never goes off on contact
   (0x43200C). Thirty points over a field of 1024 with a force of 2600, the
   plain grenade's figures, and its destructor 0x432DDE spawns the grenade's
@@ -33,6 +33,8 @@
 - `[gap]` **Nothing is drawn in the hand.** Record +0x0C is model 28, and
   `Chars/WEAPONS.MAD` stops at 27 (`WEAPON_MODEL` in
   `src/lib/game/weapons.ts`), the same gap the rocket's model 29 has.
+  Owned by [#327](https://github.com/senyaak/pigs-of-worldwar/issues/327).
 - `[gap]` **The dashboard lens is drawn half full.** `library/lens.md` has the
   launcher among the skills whose lens is the full red disc; `lensFor`
   (`src/renderer/src/ui/battle/lines.ts`) fills it only for a contact weapon.
+  Owned by [#326](https://github.com/senyaak/pigs-of-worldwar/issues/326).
