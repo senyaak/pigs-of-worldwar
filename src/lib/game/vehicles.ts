@@ -12,13 +12,14 @@
 // shared is here: which names are vehicles, how much they take, how many they
 // hold, and which of them has a gun.
 //
-// The behaviour the manual states and this file does not have yet — driving,
-// ramming, the troop carriers picking up whoever they drive into, and the
-// EJECT skill that puts one back out — is in `docs/todo.md` B28. What is built
-// is the half a parked tank already is: **a mount you get into and shoot from**,
-// which is the pillbox's own machinery with a different table behind it.
+// Driving and ramming are `drive.ts` and `ram.ts`; the carrier's EJECT is
+// `ejectPig.ts`. What is here is the half a parked tank already is: **a mount
+// you get into and shoot from**, which is the pillbox's own machinery with a
+// different table behind it.
 //
 // Pure data, no state. Game space, Y-down.
+
+import { SKILL } from './skills'
 
 /**
  * The exe's VEHICLES group, in its own order — object name table 0x4D9680,
@@ -113,17 +114,18 @@ export const vehicleRoom = (kind: number): number => VEHICLE_ROW[kind]?.[1] ?? 1
  * and a BOAT is a hull. The three skills are the icon names' own claim as well:
  * `tankairb`, `tankbazo`, `tankmort` (lib/game/skills.ts, `SKILL_ICON`).
  *
- * The carriers offer nothing here YET and that is a hole, not a reading: the
- * manual gives them the **EJECT** skill, which is skill 62 and has no fire arm
- * at all — it lives in the inventory-select table instead (`weapons/
- * emplaced.md`). B28.
+ * **The two carriers offer 62 EJECT PIG**, and nothing else: `[exe]` the
+ * constructor fills the first cell of kinds 0 and 4 with {62, 0} (0x499C15,
+ * 0x499C1F) and sets the count to one (0x499C27), `skills/menu.md` § A
+ * vehicle's magazine. It is no weapon — `Pig::Shoot`'s fire table stops at 61 —
+ * and what it does is `ejectPig.ts`.
  */
 const VEHICLE_SKILLS: readonly (readonly number[])[] = [
-  [], // 0 AMLAUNCH — a carrier; wants EJECT
+  [SKILL.EJECT_PIG], // 0 AMLAUNCH — a carrier
   [47, 48, 49], // 1 AM_TANK
   [], // 2 BOAT
   [47, 48, 49], // 3 TANK
-  [], // 4 CARRY — a carrier; wants EJECT
+  [SKILL.EJECT_PIG], // 4 CARRY — a carrier
   [], // 5 AIRSHIP1 — not something a pig gets into
   [] // 6 PP1
 ]

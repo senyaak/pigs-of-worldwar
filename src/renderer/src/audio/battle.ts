@@ -506,6 +506,14 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
   squeal2: { sound: 'P_SQUEA2', volume: 70, pitch: 100 },
   drown: { sound: 'P_DROWN', volume: 100, pitch: 90 },
   /**
+   * **A PASSENGER PUT OUT of a troop carrier** — 62 EJECT PIG. DECODED: the arm
+   * plays bank index **46** (0x46A4A3; `skills/menu.md` § 62 EJECT PIG), which
+   * `Audio/sfxday.srl` names `P_BOUNCE`, at volume 60 or 76 and pitch 100 or
+   * 116, each a coin of its own (0x46A485..0x46A49D). These are the low ends;
+   * the listener adds the coins (audio/battleAudio.ts).
+   */
+  passengerOut: { sound: 'P_BOUNCE', volume: 60, pitch: 100 },
+  /**
    * …and a POISONED pig dying dry: **82 P_SICK** at volume 0x64 and pitch
    * 0x64, IN PLACE OF the death line — the arm jumps past the line's call and
    * its counter (0x46F881 → 0x46F920 → 0x46F965, `anim/faces.md`). The
