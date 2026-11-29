@@ -41,6 +41,7 @@ export const exposeDebug = (core: SceneCore): void => {
     dropIn,
     grenadeArt,
     mineArt,
+    markArt,
     mineGround,
     remainsArt,
     decoyArt,
@@ -152,6 +153,12 @@ export const exposeDebug = (core: SceneCore): void => {
         return { name, x: world.x, y: world.y, z: world.z }
       }),
     paintLobs: (live) => grenadeArt.show(live),
+    marks: () =>
+      markArt.drawn().map(({ text, at }) => {
+        const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
+        return { text, x, y, z }
+      }),
+    paintMarks: (live) => markArt.show(live),
     barrel: (id) => {
       const barrel = mountArt.barrelOf(id)
       if (!barrel || !barrel.parent) return null

@@ -30,7 +30,7 @@ import type {
   Texture,
   TimImage
 } from '../api'
-import type { FloatingNumber, PigPlate } from '../contracts/overlay'
+import type { FloatingNumber, MarkLetters, PigPlate } from '../contracts/overlay'
 import type { SceneSound } from '../contracts/sound'
 import { createAirDropArt } from './airDrop'
 import { createBrainLink, remoteBrainFor } from './battle/brainLink'
@@ -57,6 +57,7 @@ import { createHeldWeapons } from './heldWeapon'
 import { createHoofPuffArt } from './hoofPuffs'
 import { buildMarker } from './marker'
 import { createMineArt } from './mineArt'
+import { createMarkArt } from './projectileMarks'
 import { createMineGround } from './mineGround'
 import { buildMapProps } from './props'
 import { createRemainsArt } from './remains'
@@ -196,6 +197,8 @@ export interface BattleSceneParts {
   /** The battle's own bus, already carrying whatever else listens. */
   bus: BattleBus
   sound: SceneSound
+  /** The marks' letters, which are the dashboard's (contracts/overlay.ts). */
+  letters: MarkLetters
   /**
    * Whether the battle is the view yet. The scene is BUILT before it is
    * shown — that is exactly what the briefing's loading bar waits on — so
@@ -227,6 +230,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     onCollected,
     bus,
     sound: sounds,
+    letters,
     running,
     paused
   } = parts
@@ -372,6 +376,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   const mineArt = createMineArt(root, (name) => props.spawn(name))
   /** …and the ground a detector sees the buried ones in (three/mineGround.ts). */
   const mineGround = createMineGround(root, terrain, assets.mineGround)
+  /** …and the "!" and the countdowns hung over them (three/projectileMarks.ts). */
+  const markArt = createMarkArt(root, letters)
   /** …and the boots a finished death leaves on the spot (three/remains.ts). */
   const remainsArt = createRemainsArt(root, (name) => props.spawn(name))
   /** …and the DISGUISES — a bush where a hidden pig stands
@@ -424,6 +430,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     openFov,
     grenadeArt,
     mineArt,
+    markArt,
     mineGround,
     remainsArt,
     decoyArt,
@@ -503,6 +510,9 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // itself the moment a foot finds it, and by then it is nobody's secret. Those
     // are the ENGINE's own art and get its model (`WE_APMIN`).
     mineArt.draw(mines.at(), mines.laid())
+    // …and the mark over each of them that wears one, over a lob where the lob
+    // is drawn (lib/game/projectileMark.ts).
+    markArt.draw(state.now.marks, (mark) => (mark.lob === null ? mark : drawnAt(core, `lob:${mark.lob}`, mark)))
     // …and the disguises, straight off the snapshot (lib/game/hide.ts).
     decoyArt.draw(state.now.decoys)
     // …and every mount where its box has been driven or turned, its barrel at
@@ -566,6 +576,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       bulletArt.dispose()
       grenadeArt.dispose()
       mineArt.dispose()
+      markArt.dispose()
       mineGround.dispose()
       remainsArt.dispose()
       decoyArt.dispose()

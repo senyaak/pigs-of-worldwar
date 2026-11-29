@@ -109,6 +109,12 @@ export interface DebugHooks {
   /** Take the lobs' meshes off the picture, or put them back, until the next
    * frame — drawn with and without, as `paintEffects` does for the effects. */
   paintLobs(live: boolean): void
+  /** Every mark hung over a projectile — the "!" over a laid mine, the
+   * countdown over a fuse — what it reads and its anchor, world space
+   * (three/projectileMarks.ts). */
+  marks(): { text: string; x: number; y: number; z: number }[]
+  /** Take the marks off the picture, or put them back, until the next frame. */
+  paintMarks(live: boolean): void
   /** The barrel hung on one record's carrier, off the drawn nodes
    * (three/mountArt.ts), or null where it has none. */
   barrel(id: number): {

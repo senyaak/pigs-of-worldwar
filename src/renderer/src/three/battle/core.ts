@@ -18,6 +18,7 @@ import type { HeldWeapons } from '../heldWeapon'
 import type { HoofPuffArt } from '../hoofPuffs'
 import type { ActiveMarker } from '../marker'
 import type { MineArt } from '../mineArt'
+import type { MarkArt } from '../projectileMarks'
 import type { MineGround } from '../mineGround'
 import type { MapProps } from '../props'
 import type { RemainsArt } from '../remains'
@@ -66,6 +67,7 @@ export interface SceneCore {
   openFov: number
   grenadeArt: GrenadeArt
   mineArt: MineArt
+  markArt: MarkArt
   mineGround: MineGround
   remainsArt: RemainsArt
   decoyArt: DecoyArt

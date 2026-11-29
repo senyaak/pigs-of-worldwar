@@ -1,0 +1,185 @@
+// The MARK over a projectile, HUNG in the world: the "!" over a laid mine and the
+// countdown over a burning fuse. Which projectile wears which, and what it reads,
+// is the engine's (lib/game/projectileMark.ts); the letters are the dashboard's
+// (contracts/overlay.ts, `MarkLetters`). This file is where it is drawn and how
+// big — the dll's side, read in weapons/fire/mark-over-projectile.md § How big it
+// is and what hides it:
+//
+// - **One size on screen.** The projected arm of `afDrawText` builds every glyph
+//   from the pen in screen pixels and nothing in its loop reads the depth, so a
+//   glyph is 24 pixels tall on the 480-line battle screen near or far, the "!" 4
+//   wide and a digit 5 to 8 — and the sniper's zoom moves the anchor but does not
+//   enlarge the glyph.
+// - **Hung, not centred.** The pen starts 8 pixels above the anchor's projection
+//   (the extra −8.0 at dll 0x1000DE2C) and runs right from it.
+// - **Hidden by what stands in front.** The text is a flat quad at its anchor's
+//   depth, depth-tested against a z-buffer already holding the scene, so a wall
+//   or a pig between the camera and the anchor covers it pixel by pixel; an
+//   anchor behind the eye draws nothing (dll 0x1000DDF2).
+//
+// A screen-sized SPRITE at the anchor is all three at once: three.js keeps a
+// sprite without size attenuation one size in the view and stands its quad at
+// the depth of its centre, and a sprite behind the camera is clipped away.
+//
+// Game space (Y-down), under the battle's converted root.
+
+import * as THREE from 'three'
+import { MARK_LIFT } from '../../../lib/game/projectileMark'
+import type { ProjectileMark } from '../../../lib/game/projectileMark'
+import type { Point } from '../../../lib/game/pose'
+import type { MarkLetters } from '../contracts/overlay'
+
+/** The lines of the battle screen the exe's sizes are in: 640×480
+ * (`library/notes.md`), so a glyph of 24 is a twentieth of the view's height. */
+export const MARK_SCREEN_LINES = 480
+
+/** How far above the anchor's projection the glyph's top edge is, in those
+ * lines: the extra −8.0 in the projected arm's y (dll 0x1000DE2C). */
+export const MARK_PEN_RISE = 8
+
+/**
+ * A sprite's scale that draws `lines` of the 480-line screen, under a
+ * projection whose y focal factor is `focal` (`projectionMatrix.elements[5]`).
+ *
+ * Without size attenuation three.js multiplies the scale by the depth before
+ * projecting, so what lands on the screen is `scale × focal` of the two units
+ * the view spans top to bottom — the same along x, the aspect cancelling. Read
+ * off the camera drawing it, so a zoom that narrows the view does not grow the
+ * glyph.
+ */
+export const markScale = (lines: number, focal: number): number =>
+  (2 * lines) / (MARK_SCREEN_LINES * focal)
+
+/**
+ * Where the anchor sits in the sprite, as three's `center` (0..1 from the
+ * bottom-left): on its LEFT edge, `MARK_PEN_RISE` lines below its top.
+ */
+export const markCentre = (height: number): { x: number; y: number } => ({
+  x: 0,
+  y: 1 - MARK_PEN_RISE / height
+})
+
+/** One mark as it was last drawn: what it reads and its anchor, game space. */
+export interface DrawnMark {
+  text: string
+  at: Point
+}
+
+export interface MarkArt {
+  /** Show exactly these, once a frame. `where` is where a lob is DRAWN
+   * (three/tween.ts) — the mark hangs over the lob the picture shows. */
+  draw(marks: readonly ProjectileMark[], where: (mark: ProjectileMark) => Point): void
+  /** Every mark on the scene, with its anchor — what a spec aims a paint check
+   * at. */
+  drawn(): DrawnMark[]
+  /** Take every mark off the picture, or put it back, until the next `draw` —
+   * a paint check's with and without over one frozen frame. */
+  show(visible: boolean): void
+  dispose(): void
+}
+
+interface Lettering {
+  texture: THREE.CanvasTexture
+  width: number
+  height: number
+}
+
+export function createMarkArt(root: THREE.Object3D, letters: MarkLetters): MarkArt {
+  /** One texture per text: there are a dozen of them in a battle at most. */
+  const lettering = new Map<string, Lettering>()
+  const pool: THREE.Sprite[] = []
+  /** What each sprite of the pool wears, by the same index. */
+  const wearing: Lettering[] = []
+  const shown: DrawnMark[] = []
+
+  const letteringOf = (text: string): Lettering | null => {
+    const had = lettering.get(text)
+    if (had) return had
+    const canvas = letters(text)
+    // The letters are still loading: nothing this frame, and asked again next.
+    if (canvas === null) return null
+    const texture = new THREE.CanvasTexture(canvas)
+    // The glyph's own pixels, enlarged rather than smeared: the 480-line screen
+    // is drawn on whatever the view is.
+    texture.magFilter = THREE.NearestFilter
+    texture.minFilter = THREE.NearestFilter
+    texture.generateMipmaps = false
+    texture.colorSpace = THREE.SRGBColorSpace
+    const made = { texture, width: canvas.width, height: canvas.height }
+    lettering.set(text, made)
+    return made
+  }
+
+  const spriteAt = (i: number): THREE.Sprite => {
+    const had = pool[i]
+    if (had) return had
+    const material = new THREE.SpriteMaterial({
+      sizeAttenuation: false,
+      transparent: true,
+      depthTest: true,
+      // Blended over what is behind it, and tested against it, but it writes
+      // no depth of its own: nothing is drawn after it that it should hide.
+      depthWrite: false,
+      fog: false,
+      // White is the texel times 0xFF (0x45E2A8), not a tone-mapped white.
+      toneMapped: false
+    })
+    const sprite = new THREE.Sprite(material)
+    // Its size is the camera's to say (`markScale`), and the camera drawing it
+    // is not always the battle's own — a spec's lens is another. Set here, just
+    // before its matrices are taken for this draw.
+    sprite.onBeforeRender = (_renderer, _scene, camera) => {
+      const art = wearing[i]
+      const focal = camera.projectionMatrix.elements[5]
+      sprite.scale.set(markScale(art.width, focal), markScale(art.height, focal), 1)
+      sprite.updateMatrixWorld()
+    }
+    root.add(sprite)
+    pool[i] = sprite
+    return sprite
+  }
+
+  const shrink = (to: number): void => {
+    for (let i = to; i < pool.length; i++) {
+      root.remove(pool[i])
+      pool[i].material.dispose()
+    }
+    pool.length = Math.min(pool.length, to)
+    wearing.length = Math.min(wearing.length, to)
+  }
+
+  return {
+    draw(marks, where) {
+      shown.length = 0
+      let used = 0
+      for (const mark of marks) {
+        const art = letteringOf(mark.text)
+        if (art === null) continue
+        wearing[used] = art
+        const sprite = spriteAt(used++)
+        if (sprite.material.map !== art.texture) {
+          sprite.material.map = art.texture
+          sprite.material.needsUpdate = true
+        }
+        const centre = markCentre(art.height)
+        sprite.center.set(centre.x, centre.y)
+        // The point MARK_LIFT above the projectile; up is a smaller y.
+        const under = where(mark)
+        const at = { x: under.x, y: under.y - MARK_LIFT, z: under.z }
+        sprite.position.set(at.x, at.y, at.z)
+        sprite.visible = true
+        shown.push({ text: mark.text, at })
+      }
+      shrink(used)
+    },
+    drawn: () => shown.map((one) => ({ text: one.text, at: { ...one.at } })),
+    show(visible) {
+      for (const sprite of pool) sprite.visible = visible
+    },
+    dispose() {
+      shrink(0)
+      for (const { texture } of lettering.values()) texture.dispose()
+      lettering.clear()
+    }
+  }
+}
