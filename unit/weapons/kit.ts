@@ -22,7 +22,7 @@ import { createAttack } from '../../src/lib/game/attack'
 import { meleeOf } from '../../src/lib/game/melee'
 import { isGun } from '../../src/lib/game/projectile'
 import { CLASS_KIT, outfit } from '../../src/lib/game/kits'
-import { SKILL_ICON } from '../../src/lib/game/skills'
+import { SKILL, SKILL_ICON } from '../../src/lib/game/skills'
 import { amountOf } from '../../src/lib/game/inventory'
 import type { Bullets } from '../../src/lib/game/bullets'
 import type { Lobs } from '../../src/lib/game/lobs'
@@ -81,6 +81,8 @@ export type Route =
   | 'steal'
   | 'hide'
   | 'sacrifice'
+  /** The JETPACK: the press lit the fuse, and the take-off is at its end. */
+  | 'ride'
   /** SKIP TURN, which is always in the hands. */
   | 'skip'
   /** **Nothing happened.** No round, no turn, no sound. */
@@ -132,6 +134,9 @@ export function press(pigClass: number, skill: number, seated = false): Route {
     pockets: { begin: took('steal') },
     hides: { begin: took('hide') },
     sacrifice: { begin: took('sacrifice') },
+    // Never reached from a press: the take-off is at the END of the fuse
+    // (lib/game/attack.ts), which this harness does not run.
+    jetpack: { begin: took('ride'), bailable: () => false, bail: () => false, live: () => false },
     mines: { lay: () => true },
     sights: { refuse: () => {} } as unknown as Sights,
     // A barrel to fire from, when the pig is meant to be sitting at one. The
@@ -158,7 +163,7 @@ export function press(pigClass: number, skill: number, seated = false): Route {
   if (!barked) return 'inert'
   // Which of the two armed it is a LABEL, not a verdict: the verdict — that
   // the press was answered at all — is already in `answered`.
-  return isGun(skill) ? 'gun' : 'lob'
+  return isGun(skill) ? 'gun' : skill === SKILL.JETPACK ? 'ride' : 'lob'
 }
 
 /** What a class carries, as `[skill, amount]` — the kit as the exe's record

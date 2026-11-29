@@ -70,8 +70,12 @@ export const settling = ({
   corpses,
   airDrops,
   walkHome,
+  jetpack,
   state
 }: BattleCore): boolean =>
+  // …and a JETPACK still up: a pack in the air, a pilot on its canopy
+  // (lib/game/jetpack.ts).
+  jetpack.live() ||
   // …and first of all a pig outside the line, standing or on its way home:
   // `[0x537FC0]`, the first test of the wait (0x495288, lib/game/walkHome.ts).
   walkHome.waiting() > 0 ||
@@ -144,9 +148,11 @@ export const stageStill = ({
   tumbles,
   airDrops,
   walkHome,
+  jetpack,
   state
 }: BattleCore): boolean =>
   walkHome.waiting() === 0 &&
+  !jetpack.live() &&
   !shots.busy() &&
   grenades.live() === 0 &&
   mines.live() === 0 &&

@@ -7,6 +7,7 @@ import type { Pig } from '../game'
 import { ANIM } from '../locomotion'
 import type { BattleCore } from './core'
 import { flyOn } from './flight'
+import { syncRider } from './ride'
 import { settling } from './waits'
 
 /**
@@ -80,6 +81,9 @@ export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boo
     // Frozen here, a pig hung in the air for the length of the beat and only
     // then moved, which is what play watched: "сначала взрыв… а потом толчёк."
     flyOn(core, delta)
+    // …and a JETPACK's pilot still on its canopy when the pack it let go of
+    // comes down (lib/game/battle/ride.ts).
+    syncRider(core)
     // The shot that caused all this ends here rather than a frame late.
     attack.settled()
     // …and the step it owes, now that everything it was waiting on has had

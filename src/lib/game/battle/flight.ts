@@ -4,6 +4,7 @@
 
 import type { Pig } from '../game'
 import { updateLocomotion } from '../locomotion'
+import type { Point } from '../pose'
 import type { Velocity } from '../tumble'
 import type { BattleCore } from './core'
 
@@ -67,7 +68,11 @@ export const fling = (
   pig: Pig,
   velocity: Velocity,
   ejected = false,
-  struck = false
+  struck = false,
+  /** Where the flight STARTS, when the pig was put somewhere the walk did not
+   * take it — the jetpack's pilot thrown off the top of its pack
+   * (lib/game/jetpack.ts). */
+  from?: Point
 ): void => {
   const { game, tumbles, emit, state } = core
   emit({
@@ -86,6 +91,11 @@ export const fling = (
   // clip chain it was thrown rather than jumped (lib/game/locomotion.ts);
   // `struck` starts it already touched, the bullet's own knockdown clip.
   const { vx, vy, vz } = velocity
+  if (from) {
+    state.loco.x = from.x
+    state.loco.y = from.y
+    state.loco.z = from.z
+  }
   // `hurled` — a thrown body is FLYING and the ground can hurt it on
   // arrival, the acting pig no less than anyone (lib/game/falling.ts).
   state.loco.airborne = {
