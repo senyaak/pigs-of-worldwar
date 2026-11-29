@@ -1,0 +1,42 @@
+# The mark over a projectile: "!" while a laid mine waits, a countdown while a fuse burns
+
+- `[exe]` **The projectile prints over itself in two of its states and in no
+  other.** The projectile's arm of the object draw (0x45E110, read to its
+  `ret`) splits on the projectile's state (0x45E281..0x45E290): state 3,
+  parked, prints a bare "!" (0x4D018C, 0x45E299); state 1, the fuse, prints
+  `(fuse − timer) / 25 + 1` (0x45E2D5, the divide at 0x45E2E3..0x45E2EA) —
+  whole seconds left, never 0 (`weapons/fire/mark-over-projectile.md`).
+  `lib/game/projectileMark.ts`; `unit/projectileMark.spec.ts`.
+- `[exe]` **Who wears which, off the rows.** The "!" is over a mine laid by
+  skills 35/36 (kinds 38/39) from the click 25 frames after the lay (0x4369C6)
+  until it plants at the turn's end. The countdown is over the grenade family,
+  the medicine ball, both TNTs, a trodden mine (which reads 1 throughout) and a
+  laid mine the plant refused (0x43759D, 2 then 1). A grenade reads 7 for one
+  to eight frames, then 6 down to 1 a second each; TNT 6 for a moment, then 5
+  down to 1; nothing at all during the arming count before either. Bullets,
+  rockets and contact shells carry nothing (the same note, § Which projectiles
+  are in state 1 or state 3).
+- `[exe]` **It is drawn for everybody.** The draw reads no side, class, pig on
+  turn or viewer (`weapons/laid-mine-draw.md`, 0x45E110): the other side sees
+  the "!" over a mine laid in front of it.
+- `[exe]` **White, in the plate's letters, one size on screen.** SMALL at its
+  battle stretch, the colour bytes all 0xFF (0x45E2A8), anchored at the point
+  100 units over the projectile (0x45E2CE, 0x430E90) — 50 in the remake's
+  heights, through `fromExeY`. The glyph is built in screen pixels and its size
+  never reads the depth: 24 of the 480 lines tall near or far, the "!" 4 wide
+  and a digit 5 to 8, and the scope's zoom does not enlarge it. Its top edge is
+  8 lines above the anchor's projection and its left edge on it (dll
+  0x1000DE2C). `three/projectileMarks.ts`, letters from
+  `ui/hud/markLetters.ts`; `e2e/002/projectile-mark.spec.ts`.
+- `[exe]` **What stands in front hides it.** The mark is a flat quad at its
+  anchor's depth, tested against the depth of the scene, so a wall or a pig
+  between the camera and the anchor covers it pixel by pixel, and an anchor
+  behind the camera draws nothing (dll 0x1000DDF2, the same note § The order).
+  `e2e/002/projectile-mark.spec.ts` covers it with the pig that laid a charge.
+- `[gap]` **A doused lob shows nothing.** The exe's text test reads the state
+  alone, not the sink flag; whether state 1 keeps counting under the water is
+  not read. The remake's douse stops the fuse (`lib/game/lobs.ts`), so its
+  mark goes with it.
+- `[gap]` **The anchor's half-width shift is left out.** The exe's alignment
+  moves the anchor w/2 world units along world −x (2 to 4 units, the note's
+  § Where the anchor is); it is not built.
