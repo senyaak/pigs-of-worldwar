@@ -46,6 +46,7 @@ import { THROWN_LIMIT, WORLD_LIMIT, clampToWorld } from './terrain'
 import type { TerrainQuery } from './terrain'
 import type { Tumbles } from './tumble'
 import { RAYS, RAY_TILES } from './walkAway'
+import { walkGrantFor } from './walkGrant'
 
 /** How long a pig stands outside before it looks for home: past this many frames
  * of the counter (`cmp [pig+0x1A8],0x32`, 0x46CE84). */
@@ -338,6 +339,7 @@ export function createWalkHome(world: {
     loco.y = pig.position.y
     loco.z = pig.position.z
     loco.wounded = woundBand(pig.health)
+    loco.walkGrant = walkGrantFor(pig.record)
     loco.winded = winded(pig)
     const inTheWay = withPigs(world.obstacles, others(pig), { ...pig.position })
     updateLocomotion(loco, query, intent, delta, inTheWay)

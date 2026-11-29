@@ -6,7 +6,9 @@ import { drowns } from '../drowning'
 import type { Pig } from '../game'
 import { blastRange, lobOf } from '../grenade'
 import { isDead, maxHealthFor } from '../health'
+import { walkSpeed } from '../movement'
 import { SKILL } from '../skills'
+import { walkGrantFor } from '../walkGrant'
 import type { BattleCore } from './core'
 
 /** What the machine is told when it is asked. */
@@ -53,6 +55,7 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
         aim: sights.angle(),
         health: acting.health,
         maxHealth: maxHealthFor(acting.record),
+        walkSpeed: walkSpeed(walkGrantFor(acting.record)),
         holding: acting.holding,
         carrying: acting.carrying.map((slot) => ({ ...slot }))
       },

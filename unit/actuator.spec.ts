@@ -2,16 +2,20 @@
 //
 // The actuator turns one order into the player's own inputs, frame by frame
 // (lib/game/actuator.ts). The bench below is a toy pig that answers those
-// inputs the way the engine would — turn at TURN_SPEED, walk at WALK_SPEED
+// inputs the way the engine would — turn at TURN_SPEED, walk at its own walk
 // along the heading, fill a gauge while fire is held — so what is pinned is
 // the steering, not the world.
 
 import { test, expect } from '@playwright/test'
 
-import { ARRIVE_WITHIN, AIM_WITHIN, STUCK_SECONDS, createActuator } from '../src/lib/game/actuator'
+import { ARRIVE_WITHIN, AIM_WITHIN, STUCK_SECONDS, createActuator, turnRadius } from '../src/lib/game/actuator'
 import type { Order } from '../src/lib/game/orders'
 import { TURN_SPEED } from '../src/lib/game/locomotion'
-import { WALK_SPEED } from '../src/lib/game/movement'
+import { walkSpeed } from '../src/lib/game/movement'
+import { GRUNT_WALK_GRANT } from '../src/lib/game/walkGrant'
+
+/** The pig under test is a grunt: its record grants 13 (lib/game/walkGrant.ts). */
+const WALK_SPEED = walkSpeed(GRUNT_WALK_GRANT)
 
 const STEP = 1 / 60
 
@@ -22,6 +26,8 @@ function bench(
     gaugeRate?: number
     wet?: (x: number, z: number) => boolean
     swims?: boolean
+    /** How fast the toy pig walks — a grunt's unless a test says otherwise. */
+    walk?: number
   } = {}
 ) {
   const pig = { x: 0, z: 0, heading: 0 }
@@ -35,6 +41,7 @@ function bench(
     at: () => ({ ...pig }),
     wet: options.wet ?? (() => false),
     swims: () => options.swims ?? false,
+    walkSpeed: () => options.walk ?? WALK_SPEED,
     aim: () => aim,
     gauge: () => gauge,
     intent(walk, turn) {
@@ -59,8 +66,8 @@ function bench(
     actuator.step(STEP)
     if (options.frozen) return
     pig.heading += last.turn * TURN_SPEED * STEP
-    pig.x += Math.sin(pig.heading) * last.walk * WALK_SPEED * STEP
-    pig.z += Math.cos(pig.heading) * last.walk * WALK_SPEED * STEP
+    pig.x += Math.sin(pig.heading) * last.walk * (options.walk ?? WALK_SPEED) * STEP
+    pig.z += Math.cos(pig.heading) * last.walk * (options.walk ?? WALK_SPEED) * STEP
     aim = Math.max(options.aimFloor ?? -1023, Math.min(1023, aim + last.aim * 8))
     if (gauge !== null && fires.at(-1)?.held) {
       gauge = Math.min(1, gauge + (options.gaugeRate ?? 0.25))
@@ -94,6 +101,31 @@ test('walkTo turns onto the bearing, walks, and arrives stilled', { tag: '@nodat
   expect(Math.hypot(b.pig.x - 500, b.pig.z)).toBeLessThanOrEqual(ARRIVE_WITHIN)
   // Arrival lets go of the controls: nothing keeps walking into the point.
   expect(b.last).toMatchObject({ walk: 0, turn: 0 })
+})
+
+test('the arc a walking turn rides is the ACTING pig’s own, as wide as its walk', { tag: '@nodata' }, () => {
+  // #322: a pig walks at its record's grant, and a walking turn rides a circle
+  // of walk / TURN_SPEED — a commando's 15 a wider one than a grunt's 13. A
+  // bend 50° off, at a distance a grunt's arc reaches and a commando's does
+  // not (the arc misses exactly when d < 2R·sin|off|): the grunt steers
+  // through it, the commando turns on the spot first, and both arrive.
+  const off = (50 * Math.PI) / 180
+  const reach = (walk: number): number => 2 * turnRadius(walk) * Math.sin(off)
+  const d = (reach(WALK_SPEED) + reach(walkSpeed(15))) / 2
+  const order = { kind: 'walkTo', x: d * Math.sin(off), z: d * Math.cos(off) } as const
+  const grunt = bench()
+  grunt.actuator.take(order)
+  grunt.tick()
+  expect(grunt.last, 'a grunt steers through').toMatchObject({ walk: 1 })
+  const commando = bench({ walk: walkSpeed(15) })
+  commando.actuator.take(order)
+  commando.tick()
+  expect(commando.last, 'a commando turns first').toMatchObject({ walk: 0, turn: 1 })
+  for (const b of [grunt, commando]) {
+    let ticks = 0
+    while (!b.actuator.idle() && ticks++ < 2000) b.tick()
+    expect(b.actuator.outcome()).toBe('done')
+  }
 })
 
 test('a walk that stops progressing finishes blocked', { tag: '@nodata' }, () => {

@@ -27,7 +27,6 @@
 import type { AiWorld, Seen } from './ai'
 import type { Option, Walked } from './evaluate'
 import { crateErrand, crateFallback, elect, marchOption } from './evaluate'
-import { WALK_SPEED } from './movement'
 
 /**
  * The seconds an errand must LEAVE ON THE CLOCK past its own walking — the
@@ -39,7 +38,7 @@ export const ERRAND_SPARE = 12
 
 /**
  * **AND THE ERRAND HAS TO BE ON THE WAY.** The clock alone is not a bound:
- * a first-map turn is 99 seconds and `WALK_SPEED` covers four maps in one,
+ * a first-map turn is 99 seconds and a grunt's walk covers four maps in one,
  * so "does it fit" said yes to everything. Play watched the result on
  * 2026-08-25 — DEN's own plan line reads `-> -1792,5376 (errand) walk
  * 24931`, which is the whole island for one health crate, and NOBBY ran
@@ -135,7 +134,7 @@ export function makePlan(
   skip?: (crate: { x: number; z: number }) => boolean
 ): Plan | null {
   // ONE flood, and every mark the sweep asks about is a lookup off it.
-  const ground = world.reach(WALK_SPEED * world.turnSeconds * PLAN_TURNS)
+  const ground = world.reach(world.acting.walkSpeed * world.turnSeconds * PLAN_TURNS)
   const walked: Walked | undefined = ground ? (to) => ground.walk(to) : undefined
 
   // The two halves of the election, kept apart because they are not
@@ -173,7 +172,7 @@ export function makePlan(
    * ground both asked.
    *
    * The clock alone was never a bound: a first-map turn is 99 seconds and
-   * `WALK_SPEED` covers four maps in one, so "does it fit" said yes to
+   * a grunt's walk covers four maps in one, so "does it fit" said yes to
    * everything, and play watched DEN's own plan line read `-> -1792,5376
    * (errand) walk 24931` for one health crate. So the DETOUR is what is
    * measured — there and onward, LESS the walk the turn was going to make
@@ -188,7 +187,7 @@ export function makePlan(
     const detour = together - after.walk
     return (
       detour <= after.walk * ERRAND_DETOUR + ERRAND_REACH &&
-      together / WALK_SPEED + ERRAND_SPARE <= world.timeLeft
+      together / world.acting.walkSpeed + ERRAND_SPARE <= world.timeLeft
     )
   }
 

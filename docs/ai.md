@@ -48,6 +48,15 @@ DECIDES and what the engine RESOLVES are two different things — the brain
 decides off its own (deliberately imperfect) estimates, the world answers
 with what actually happened, and an honest miss is born in that gap.
 
+**The estimates are measured in the acting pig's own walk.** A pig walks at
+its record's grant ([class-records.md](facts/class-records.md)), so the facts carry the
+acting pig's `walkSpeed`, and the turns a walk takes (`evaluate.ts`), the
+errand's clock and the flood's budget (`plan.ts`) and the arc a walking turn
+rides (`actuator.ts`, `turnRadius`) are all reckoned in it: a commando's 15
+covers more of a turn than a grunt's 13. The route's water price is a
+swimmer's walk, because only the swimmers ever wade a route and every one of
+them walks at 15 (`pathgrid.ts`, `SWIM_COST`).
+
 **Not the renderer's `Controller`.** It is the same five verbs wearing key
 names — giving it to the AI adds nothing and drags the brain into the
 presentation layer, which breaks the thing the seat was built for: headless
@@ -116,8 +125,8 @@ score: enumerate pairs of **(kit item × target or point)** and take the best
   "если умеет плавать — можно плыть, но в воде делать нечего. максимум
   сократить путь," and the second half of the ruling prices it: "через
   воду намного медленнее." The route's currency is TIME: a wet step costs
-  `SWIM_COST` (≈4.3 — `WALK_SPEED / SWIM_SPEED`, the engine's own two
-  speeds) of a dry one, so the water is crossed exactly when crossing
+  `SWIM_COST` (5 — a swimmer's walk over `SWIM_SPEED`, the engine's own two
+  speeds; every class that swims walks at 15) of a dry one, so the water is crossed exactly when crossing
   saves time, never merely distance (lib/game/pathfind.ts). What the brain
   adds is the other half: no order but a walk is ever given mid-swim (the
   engine empties swimming hands), and every standing goal — the shy mark a
@@ -255,10 +264,10 @@ and works worse against a veteran, exactly like against a human.
 **Built** (`lib/game/pathgrid.ts` for the grid model, `lib/game/pathfind.ts`
 for the two searches); the original's is unread. A coarse A* on
 `walkable`/`standOn` — and the cost model is the engine's own: TIME, with
-one speed on land. A step costs its distance on any slope (`WALK_SPEED` is
+one speed on land. A step costs its distance on any slope (the walk is
 flat; only a wounded pig slows, and that is the pig's property, not the
 ground's), and the ONE exception is the engine's too: a swimmer's wet step
-costs `SWIM_COST` (≈4.3) of a dry one, because the stroke is that much
+costs `SWIM_COST` (5) of a dry one, because the stroke is that much
 slower than the stride. The world is otherwise BINARY — walkable, forbidden
 (wall, void, known mine), lethal (water for a non-swimmer) — with one real
 subtlety: the graph is DIRECTED. A drop of any
