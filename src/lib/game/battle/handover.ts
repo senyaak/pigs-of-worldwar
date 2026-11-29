@@ -28,6 +28,7 @@ export const announceTurn = (core: BattleCore): void => {
   const { game, emit, computerTurn, state, poison, indoors } = core
   emit({
     kind: 'turnBegan',
+    pig: game.currentPig.id,
     player: game.players.indexOf(game.currentPlayer),
     // The exe splits on whose CONTROLLER the pig has (`cmp eax,2` at
     // 0x4724e5), and this is that split: whoever is not on the keyboard.

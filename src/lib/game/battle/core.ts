@@ -110,6 +110,7 @@ export function createCore(parts: BattleParts): BattleCore {
     bark: () =>
       emit({
         kind: 'bark',
+        pig: game.currentPig.id,
         player: game.players.indexOf(game.currentPlayer),
         voice: game.currentPig.voice
       })

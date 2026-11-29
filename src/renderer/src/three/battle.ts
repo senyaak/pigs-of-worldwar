@@ -303,6 +303,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     onCollected,
     subject,
     hoofPuffArt,
+    faces,
     remainsArt: () => remainsArt
   })
   /**
@@ -487,7 +488,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // …and then everything that SHOWS it. Every mixer is brought into line with
     // what the engine now says each pig wears (three/wear.ts).
     wear.apply(state.now.pigs, engine.alpha())
-    faces.draw(state.now.pigs, steps * STEP_SECONDS)
+    faces.draw(state.now.pigs, steps * STEP_SECONDS, sounds.speakers())
     show(core, delta)
     marker.bob(state.time)
     // …and what the engine says is in the air gets drawn where it now is. Once

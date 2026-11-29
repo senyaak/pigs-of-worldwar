@@ -106,9 +106,9 @@ export function createBattleSound(
   const tongue = (player: number): string => speechOf(nations[player] ?? player)
   bus.on(
     handling({
-      bark: ({ player, voice: who }) => voice.fire(who, tongue(player)),
+      bark: ({ pig, player, voice: who }) => voice.fire(pig, who, tongue(player)),
       dying: (death) => {
-        if (deathNoise(death).speaks) voice.death(death.voice, tongue(death.player))
+        if (deathNoise(death).speaks) voice.death(death.pig, death.voice, tongue(death.player))
       }
     })
   )
@@ -152,9 +152,9 @@ export function createBattleSound(
   bus.on(
     handling({
       turnBegan: (turn) => {
-        const { player, computer, health, voice: who } = turn
+        const { pig, player, computer, health, voice: who } = turn
         const noise = turnNoise(turn)
-        if (noise.speaks) voice.turn(who, health, tongue(player))
+        if (noise.speaks) voice.turn(pig, who, health, tongue(player))
         else cue(noise.cue)
         if (computer) return
         // The side's set is its nation's SKIN — read 2026-08-24
@@ -204,6 +204,7 @@ export function createBattleSound(
     /** Every line of his played, in order — a spec's only ear on him. */
     sargeSpoken: () => sarge.spoken(),
     saying: () => voice.saying(),
+    speakers: () => voice.speakers(),
     dispose() {
       // STOPPED, not disposed: he outlives the battle, and the console keeps
       // him between missions.
