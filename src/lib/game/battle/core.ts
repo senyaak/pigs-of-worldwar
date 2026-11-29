@@ -60,7 +60,8 @@ export function createCore(parts: BattleParts): BattleCore {
     heals,
     pockets,
     hides,
-    sacrifice
+    sacrifice,
+    jetpack
   } = parts
   const emit = parts.bus.emit
 
@@ -88,6 +89,7 @@ export function createCore(parts: BattleParts): BattleCore {
     pockets,
     hides,
     sacrifice,
+    jetpack,
     mines,
     sights,
     // An EMPLACED gun is the MOUNT's, so its round is born at the tip of the
