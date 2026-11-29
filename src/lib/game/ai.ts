@@ -163,6 +163,13 @@ export interface AiFacts {
      * stopped DEN crossing the map for a second one at hp100 (play,
      * 2026-08-25). */
     maxHealth: number
+    /** …and how fast it WALKS, world units a second: its record's grant
+     * (lib/game/walkGrant.ts, `walkSpeed`), sound and forward. What every
+     * estimate of how long a walk takes is measured in — the price list's
+     * turns away (lib/game/evaluate.ts) and the errand's clock
+     * (lib/game/plan.ts) — because a commando's 15 covers more of a turn
+     * than a grunt's 13. */
+    walkSpeed: number
     holding: number | null
     carrying: Slot[]
   }

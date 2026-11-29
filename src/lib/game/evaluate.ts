@@ -45,7 +45,6 @@ import { skipsOnWater } from './waterContact'
 import { GAUGE_FULL } from './gauge'
 import { weaponOf } from './weapons'
 import { AIM_LIMIT, AIM_LOB } from './aim'
-import { WALK_SPEED } from './movement'
 import { POISON_PER_TURN } from './poison'
 
 /**
@@ -150,7 +149,7 @@ export type Walked = (to: { x: number; z: number }) => number
  *
  * It used to count WHOLE turns: nothing at all while the walk still fit
  * inside the clock, then a cliff. On the first maps a turn is 99 seconds
- * and `WALK_SPEED` covers the whole island inside it, so every walk was
+ * and a grunt's walk covers the whole island inside it, so every walk was
  * free and a crate 39 tiles off kept its entire worth — which is exactly
  * what play watched ("прошёл мимо кучи свиней за аптечкой, потом через
  * пол-карты за второй"). Play's correction, 2026-08-24: a walk that eats
@@ -167,7 +166,7 @@ export type Walked = (to: { x: number; z: number }) => number
  */
 const turnsAway = (world: AiWorld, walk: number): number => {
   if (walk <= 0) return 0
-  const seconds = walk / WALK_SPEED + BLOW_SPARE
+  const seconds = walk / world.acting.walkSpeed + BLOW_SPARE
   return seconds / Math.max(1, world.turnSeconds)
 }
 

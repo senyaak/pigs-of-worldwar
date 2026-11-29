@@ -16,7 +16,6 @@
 
 import type { Order } from './orders'
 import { TURN_SPEED } from './locomotion'
-import { WALK_SPEED } from './movement'
 
 /** How an order ended: carried out, or the world refused it. */
 export type Outcome = 'done' | 'blocked'
@@ -42,6 +41,11 @@ export interface Rig {
    * (lib/game/drowning.ts). The water guard stands down for one that does:
    * for a swimmer the water is a road (docs/ai.md). */
   swims(): boolean
+  /** How fast THIS pig walks, world units a second — its record's grant
+   * (lib/game/movement.ts, `walkSpeed`), what a player learns from watching
+   * their own pig. The arc a walking turn rides is as wide as it
+   * (`turnRadius`). */
+  walkSpeed(): number
   /** The weapon's pitch, aim units (lib/game/sights.ts). */
   aim(): number
   /** The power gauge, 0..1 while one is filling, null otherwise. */
@@ -131,7 +135,7 @@ const AIM_STUCK_SECONDS = 0.5
  * the move (that half is fixed in lib/game/plan.ts).
  *
  * So the band goes to SIXTY DEGREES, and no further, and the geometry is
- * what sets the ceiling rather than taste: the legs cover 1040 units a
+ * what sets the ceiling rather than taste: a grunt's legs cover 1040 units a
  * second and the turn rate is 32/4096 of a circle a frame, which is 42° a
  * second, so a bend taken on the move carves an arc about 1400 units
  * across. At 60° that is a wide corner; at 90° it is a loop that would miss
@@ -144,10 +148,11 @@ const REALIGN = Math.PI / 3
 
 /**
  * The circle a pig walking flat out and turning flat out travels: the legs
- * over the swing, `WALK_SPEED / TURN_SPEED`, about 1400 units — the same arc
- * the band above is reasoned from, written down instead of quoted.
+ * over the swing, `walk / TURN_SPEED` — about 1400 units for a grunt, the
+ * same arc the band above is reasoned from, written down instead of quoted,
+ * and wider for a pig whose record walks it faster.
  */
-export const TURN_RADIUS = WALK_SPEED / TURN_SPEED
+export const turnRadius = (walk: number): number => walk / TURN_SPEED
 
 
 
@@ -233,7 +238,7 @@ export function createActuator(rig: Rig): Actuator {
         // много усилий — а мы это не используем."
         //
         // We can, in closed form. A pig that walks and steers at once rides a
-        // circle of `TURN_RADIUS` whose centre C sits R off the beam on the
+        // circle of `turnRadius` whose centre C sits R off the beam on the
         // side it is turning to, so the distance from C to the target is
         // `√(d² + R² − 2dR·sin|off|)` and the nearest the arc EVER passes the
         // target is `| |CT| − R |`. The arc therefore reaches the order's own
@@ -247,12 +252,11 @@ export function createActuator(rig: Rig): Actuator {
         // stall would end the order eventually, but the brain would order the
         // same leg again and the circle would start over — which is what was
         // on the screen, twice.
+        const radius = turnRadius(rig.walkSpeed())
         const centre = Math.sqrt(
-          distance * distance +
-            TURN_RADIUS * TURN_RADIUS -
-            2 * distance * TURN_RADIUS * Math.abs(Math.sin(off))
+          distance * distance + radius * radius - 2 * distance * radius * Math.abs(Math.sin(off))
         )
-        const reaches = centre >= TURN_RADIUS - within
+        const reaches = centre >= radius - within
         if (Math.abs(off) <= REALIGN && reaches) aligned = true
         else if (aligned) aligned = false
         if (!aligned) {

@@ -9,7 +9,8 @@ import { test, expect } from '@playwright/test'
 
 import { DRIVE_SPEED, DRIVE_TURN, DRIVE_TURN_SCALE, driveStep, hullTurn } from '../src/lib/game/drive'
 import { RAM_DAMAGE, RAM_SHOVE, ramOver, ramWasAttack, rammed } from '../src/lib/game/ram'
-import { WALK_SPEED } from '../src/lib/game/movement'
+import { walkSpeed } from '../src/lib/game/movement'
+import { GRUNT_WALK_GRANT } from '../src/lib/game/walkGrant'
 import { TURN_SPEED } from '../src/lib/game/locomotion'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { HULL_SHAPES, hullBlocked, hullTouches } from '../src/lib/game/hullBody'
@@ -21,6 +22,9 @@ import type { Velocity } from '../src/lib/game/tumble'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { MapObject } from '../src/lib/formats/pog'
 import type { Pig } from '../src/lib/game/game'
+
+/** The pig under test is a grunt: its record grants 13 (lib/game/walkGrant.ts). */
+const WALK_SPEED = walkSpeed(GRUNT_WALK_GRANT)
 
 const flat = (): ReturnType<typeof terrain> => terrain(() => 0)
 

@@ -18,7 +18,8 @@ import type { Pig } from '../src/lib/game/game'
 import { isDead } from '../src/lib/game/health'
 import { ANIM, GRAVITY, TURN_SPEED, WOUND_SPEED, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
-import { WALK_SPEED } from '../src/lib/game/movement'
+import { walkSpeed } from '../src/lib/game/movement'
+import { GRUNT_WALK_GRANT } from '../src/lib/game/walkGrant'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
 import { GRID_STEP, SIDE } from '../src/lib/game/pathgrid'
@@ -29,6 +30,9 @@ import { createTumbles, flingVelocity } from '../src/lib/game/tumble'
 import { beginWalkAway, shoreFrom } from '../src/lib/game/walkAway'
 import { createWalkHome, homeFrom } from '../src/lib/game/walkHome'
 import { terrain } from './fixture'
+
+/** The pig under test is a grunt: its record grants 13 (lib/game/walkGrant.ts). */
+const WALK_SPEED = walkSpeed(GRUNT_WALK_GRANT)
 
 /** Steps of the engine in one of the exe's frames. */
 const PER_FRAME = Math.round(FRAME_SECONDS / STEP_SECONDS)
@@ -375,6 +379,21 @@ test('it runs at its own speed, wounds and all', { tag: '@nodata' }, () => {
     expect(pig.position.x - from).toBeCloseTo(WALK_SPEED * WOUND_SPEED[band], -1)
     expect(worn.get(pig.id)).toBe(clip)
   }
+})
+
+test('it runs at its record’s grant: a commando at 15', { tag: '@nodata' }, () => {
+  const pig = pigAt(-15000, ROW)
+  pig.pigClass = 4
+  pig.record = 4
+  pig.heading = Math.PI / 2
+  const { frames } = rig(flat(), [pig])
+  frames(52)
+  const from = pig.position.x
+  frames(15)
+  // exe: skills/class-records.md, 0x466AE8 — a campaign COMMANDO's record grants
+  // 15, and `Pig::Walk` scales the walk home's 0x40 by it (0x46AD0D)
+  expect(pig.position.x - from).toBeCloseTo(walkSpeed(15), -1)
+  expect(walkSpeed(15) - WALK_SPEED).toBeGreaterThan(100)
 })
 
 test('it stops on the first step back on dry clear ground', { tag: '@nodata' }, () => {

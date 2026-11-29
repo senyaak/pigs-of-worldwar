@@ -38,13 +38,19 @@ import {
   updateLocomotion
 } from '../src/lib/game/locomotion'
 import type { Intent, LocomotionState } from '../src/lib/game/locomotion'
-import { WALK_BACK_SPEED, WALK_SCALE, WALK_SPEED } from '../src/lib/game/movement'
+import { WALK_SCALE, walkBackSpeed, walkSpeed } from '../src/lib/game/movement'
+import { recordFor } from '../src/lib/game/classRecords'
+import { GRUNT_WALK_GRANT, walkGrantFor } from '../src/lib/game/walkGrant'
 import { EJECT_SECONDS, FRAME_SECONDS, RESTITUTION_FREE } from '../src/lib/game/ballistics'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 
 const NORTH = 0 // heading 0 is +z; forward is (sin h, cos h)
+
+/** A state nobody drives is a grunt's: its record grants 13 (lib/game/walkGrant.ts). */
+const WALK_SPEED = walkSpeed(GRUNT_WALK_GRANT)
+const WALK_BACK_SPEED = walkBackSpeed(GRUNT_WALK_GRANT)
 
 /** Drive the state at the original's frame rate; returns frames run. */
 function run(
@@ -134,6 +140,81 @@ test('the walking speeds are the exe’s: 52 units a frame, half that back', { t
   updateLocomotion(s, flat, { walk: -1, turn: 0, jump: false }, FRAME_SECONDS)
   expect(s.z).toBeCloseTo((52 - 26) * WALK_SCALE, 6)
   expect(s.clip).toBe(ANIM.WALK_BACK)
+})
+
+// R1 (#322): a pig walks at its RECORD's grant, not a grunt's. The frame's step
+// is the request times the grant over 16 (0x46AD0D), forward from 64 and back
+// from the -32 the clamp leaves (0x46AA1A) — spelled out per grant here.
+test('a pig walks at its own grant: 13, 14 and 15 forward and back', { tag: '@nodata' }, () => {
+  const flat = terrain(() => 0)
+  for (const [grant, forward, back] of [
+    // exe: movement.ts / 0x46AD0D — 64 * 13 / 16 = 52, and 32 * 13 / 16 = 26
+    [13, 52, 26],
+    // exe: 0x46AD0D — 64 * 14 / 16 = 56, 32 * 14 / 16 = 28
+    [14, 56, 28],
+    // exe: 0x46AD0D — 64 * 15 / 16 = 60, 32 * 15 / 16 = 30
+    [15, 60, 30]
+  ] as const) {
+    const s = createLocomotion(flat, 0, 0, NORTH)
+    s.walkGrant = grant
+    updateLocomotion(s, flat, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
+    expect(s.z / WALK_SCALE, `grant ${grant} forward`).toBeCloseTo(forward, 6)
+    updateLocomotion(s, flat, { walk: -1, turn: 0, jump: false }, FRAME_SECONDS)
+    // exe: movement.ts, `walkBackSpeed` — half its own forward request, scaled by its own grant
+    expect(s.z / WALK_SCALE, `grant ${grant} back`).toBeCloseTo(forward - back, 6)
+    expect(walkBackSpeed(grant) * 2).toBeCloseTo(walkSpeed(grant), 6)
+  }
+})
+
+test('a campaign COMMANDO covers 15/13 of a grunt’s ground in the same time', { tag: '@nodata' }, () => {
+  const flat = terrain(() => 0)
+  const ground = (pigClass: number): number => {
+    const s = createLocomotion(flat, 0, 0, NORTH)
+    // The driver's write: the record's grant (lib/game/battle/driving.ts).
+    s.walkGrant = walkGrantFor(recordFor(pigClass, 1))
+    run(s, flat, { walk: 1 }, 1)
+    return s.z
+  }
+  // exe: skills/class-records.md, 0x466AE8 — one player, the class's own grant: 15 against 13
+  expect(ground(4) / ground(0)).toBeCloseTo(15 / 13, 6)
+})
+
+test('a two-player GRUNT walks at 13, a medic-family pig at 15', { tag: '@nodata' }, () => {
+  const flat = terrain(() => 0)
+  const frame = (pigClass: number): number => {
+    const s = createLocomotion(flat, 0, 0, NORTH)
+    s.walkGrant = walkGrantFor(recordFor(pigClass, 2))
+    updateLocomotion(s, flat, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
+    return s.z / WALK_SCALE
+  }
+  // exe: skills/class-records.md, 0x466AFF — record 17 grants 13: 64 * 13 / 16
+  expect(frame(0)).toBeCloseTo(52, 6)
+  // exe: 0x466AFF — record 21 (the medics, 11..13) grants 15: 64 * 15 / 16
+  expect(frame(12)).toBeCloseTo(60, 6)
+})
+
+test('the swim and the wound bands are the same at any grant', { tag: '@nodata' }, () => {
+  // exe: locomotion.ts SWIM_SPEED, 0x46ADE8 / 0x46AEC8 — the water cap of 16
+  // swallows a 15's 60 forward and 30 back alike.
+  const sea = terrain(() => 0, () => ({ type: 0x24 }))
+  for (const walk of [1, -1]) {
+    const s = createLocomotion(sea, 0, 0, NORTH)
+    s.walkGrant = 15
+    run(s, sea, { walk }, 1)
+    expect(Math.abs(s.z)).toBeCloseTo(SWIM_SPEED, 0)
+  }
+  // exe: 0x46AD38 — the wound scales the step the grant made, forward only
+  const flat = terrain(() => 0)
+  const gone = (band: 0 | 1 | 2): number => {
+    const s = createLocomotion(flat, 0, 0, NORTH)
+    s.walkGrant = 15
+    s.wounded = band
+    run(s, flat, { walk: 1 }, 1)
+    return s.z
+  }
+  expect(gone(0)).toBeCloseTo(walkSpeed(15), 0)
+  expect(gone(1) / gone(0)).toBeCloseTo(2 / 3, 2)
+  expect(gone(2) / gone(0)).toBeCloseTo(1 / 3, 2)
 })
 
 test('walking up a wall wears clip 11: the wall slot, not the ground', { tag: '@nodata' }, () => {
