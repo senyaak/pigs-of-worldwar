@@ -27,12 +27,16 @@
   own speeds — and pellets STACK.** `Pig::HitByProjectile` ADDS (0x4A9260
   fadds, never sets) 48 along the projectile's own pitch — kind 0x12 adds 6
   a pellet (`Projectile.shove`), so a full shotgun volley accumulates to 60.
+  `[exe]` That 6 is kind 0x12's alone (`weapons/fire/hit-by-projectile.md`,
+  0x478A92): the super shotgun, skill 13, is kind 0x13 and adds the ordinary
+  48 a pellet, so its full volley accumulates to 480.
   Built literally the along-the-aim push dies on the first substep and the
   body only twitches ("отброс сразу же гасится … тупо дёргается на месте"),
   so the SHAPE is play's: 45° up along the bullet's bearing
   (`flingVelocity`), each hit flinging the volley's running total
   (`bullets.land`). The exe's knock ladder is real and holds here: melee
-  per-weapon 75..200 (knife 125, `melee.ts`), shotgun volley up to 60,
+  per-weapon 75..200 (knife 125, `melee.ts`), super shotgun volley up to
+  480, shotgun volley up to 60,
   single bullet 48 — "нож сильнее дробовика" is the original's own
   arithmetic, not a bug. Do not resurrect the level shove, and do not make
   a pellet's fling replace the total.

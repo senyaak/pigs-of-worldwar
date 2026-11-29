@@ -114,6 +114,16 @@
   two rows**. Choosing it needs no campaign save and writes none; leaving that
   battle lands on the main menu, as a skirmish does (`ui/onePlayer.ts`,
   [proving-ground.md](proving-ground.md)).
+- `[gap]` **NAME ENTRY's grid is ten letters across and five rows down, and
+  the three keys are an eleventh column**: the DELETE icon, the SPACE icon and
+  the word OK. `frontend/name-entry.md`, the shape at 0x4313B6..0x431409 and
+  the keys' column at 0x431520. The remake's seven by six, `[play]` in
+  `ui/nameScreen.ts`, was taken off a screenshot of the PS1 version, which
+  lays the same 42 characters out in another shape. The owner put the PC
+  screenshot beside it and settled it for the exe on 2026-11-29
+  (senyaak/pigs-disasm#75): "а вот второй с пк) и там всё верно) так что
+  екзешник прав". senyaak/pigs-of-worldwar#106 builds it and retires the old
+  comment.
 - `[deliberate]` **A name is judged and kept TRIMMED.** The exe's ENTER tests
   the buffer's first byte alone (0x42AF50), so a team called one SPACE passes;
   `press` in `lib/game/nameEntry.ts` trims before it refuses and hands the

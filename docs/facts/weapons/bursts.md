@@ -47,6 +47,9 @@
   TakeDamage` clears the burst flag (0x467BD6, `damage/notes.md`); nothing in
   the remake stops a burst but its own last frame.
 - `[gap]` **A round landing on a later frame re-throws the body with the
-  burst's running total of knock** (lib/game/bullets.ts), which equals the
-  exe's ADD (0x4A9260) only for rounds landing in one frame; across frames the
-  exe adds to the speed the body has by then.
+  burst's running total of knock** — the volley's rule
+  ([../knock-and-throw.md](../knock-and-throw.md), `bullets.land`), which
+  equals the exe's ADD (0x4A9260) only for rounds landing in one frame; across
+  the frames of a burst the exe adds 48 to the speed the body has by then. On
+  the gun bench the machine gun throws the dummy clear after four rounds, at a
+  running total of 192, so it takes 20 of the 44 a whole burst could pay.

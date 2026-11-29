@@ -24,9 +24,7 @@ And **10 HEAVY M-GUN and 14 FLAME THROWER still fire one round a press**
 rule (`weapons/fire/burst.md`, 0x479BD0), and the remake looses one at the row's
 own figure. 8 RIFLE BURST and 9 MACHINE GUN loose theirs now
 ([../facts/weapons/bursts.md](../facts/weapons/bursts.md)), and `Projectile.cadence`
-is where 10 and 14 go. And **13 SUPER SHOTGUN wears the shotgun's knock of 6 a pellet** (#202),
-where the 6 is kind 0x12's alone and 13 adds 48 (0x478A92,
-`weapons/fire/hit-by-projectile.md`). The gun bench pins all of them
+is where 10 and 14 go. The gun bench pins all of them
 (`e2e/000/proving-bench-guns.spec.ts`). `18 TRANQUILLISER DART` flies and hurts like a rifle round
 with no tranquillising behind it — there is no stun status in the engine, only
 `poison.ts`.

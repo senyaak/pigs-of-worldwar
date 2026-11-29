@@ -104,7 +104,8 @@ export interface Projectile {
   /**
    * ONE pellet's knock, in exe units a frame — the figure `Pig::
    * HitByProjectile` hands `0x4A9260` for this kind: 6 for the shotgun
-   * (0x478A99), where every other projectile passes the literal 0x30.
+   * (0x478A99), where every other projectile — the super shotgun's kind
+   * 0x13 among them — passes the literal 0x30.
    * **0x4A9260 is an ADD** (it fadds onto the body's velocity), so a
    * volley's pellets STACK: ten shotgun pellets into one pig add up to
    * 60, half again the single bullet's 48 — which is the read behind
@@ -174,11 +175,13 @@ const GUNS: Record<number, Projectile> = {
   /** 12 SHOTGUN, 13 SUPER SHOTGUN — gtext 108/109 against `SKILL_LINE`;
    * the repo's older "RIFLE BELL" reading was the icon's name, not the
    * weapon's. TEN pellets a press, jittered ±16, the first hit prepaying
-   * five, each landed pellet ADDING its 6 to the knock
-   * (`pellets`/`spread`/`burst`/`shove` above — all four read out of the
-   * exe). */
+   * five, each landed pellet ADDING its knock (`pellets`/`spread`/`burst`/
+   * `shove` above — all four read out of the exe). The knock is where the
+   * two part: 6 a pellet is kind 0x12's alone (`cmp ebp, 0x12` at
+   * 0x478A92), so the super shotgun, kind 0x13, adds the ordinary 0x30 a
+   * pellet — a full volley 480 (weapons/fire/hit-by-projectile.md). */
   12: { id: 406, kind: 18, speed: 300, life: 15, damage: 384, blast: 0, pellets: 10, spread: 16, burst: 5, shove: 6 },
-  13: { id: 407, kind: 19, speed: 300, life: 15, damage: 384, blast: 0, pellets: 10, spread: 16, burst: 5, shove: 6 },
+  13: { id: 407, kind: 19, speed: 300, life: 15, damage: 384, blast: 0, pellets: 10, spread: 16, burst: 5 },
   14: { id: 411, kind: 23, speed: 150, life: 20, damage: 768, blast: 0 },
   15: { id: 434, kind: 46, speed: 300, life: 1000, damage: 6400, blast: 3900 },
   /**
