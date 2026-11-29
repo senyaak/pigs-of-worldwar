@@ -329,8 +329,8 @@ test.describe('a speaking pig: the lips flap', () => {
   })
 
   test('a blink\'s end gives a speaking pig its resting eyes instead of a roll', { tag: '@nodata' }, () => {
-    // exe: 0x46DC8F — the speech handle is up, so 0x441240 with `[pig+0x1EA]`
-    // (0x46DCAD) and not the picker.
+    // exe: 0x46DC8F — the speech handle is up, so the resting eyes (0x46DCAD)
+    // and not the picker.
     const blinking: FaceRoll = { face: { eyes: Eyes.Shut, mouth: Mouth.Open }, blink: 1, lips: 4 }
     expect(stepFace(blinking, talking, scripted())).toEqual({
       face: { eyes: Eyes.Angry, mouth: Mouth.Open },
@@ -340,7 +340,7 @@ test.describe('a speaking pig: the lips flap', () => {
   })
 
   test('a clip that starts while the pig speaks does not roll its face', { tag: '@nodata' }, () => {
-    // exe: 0x4735D7 — the picker is called only while `[pig+0x24]` is -1.
+    // exe: the picker is called only while no line is up (0x4735D7).
     const roll: FaceRoll = { face: { eyes: Eyes.Angry, mouth: Mouth.Flat }, blink: 0, lips: 2 }
     expect(clipStarted(roll, talking)).toEqual(roll)
   })
@@ -388,15 +388,15 @@ test.describe('a speaking pig: the lips flap', () => {
 
 test.describe('a hit sets the face on the spot', () => {
   test('hand to hand: shut eyes, and the mouth 2 + rand%3', { tag: '@nodata' }, () => {
-    // exe: the tail of Pig::HitByHandToHand — 0x441240(1) at 0x4786D1, then
-    // 0x4412D0(rand%3 + 2) at 0x4786E9.
+    // exe: the tail of Pig::HitByHandToHand — shut eyes (0x4786D1), then the
+    // mouth 2 + rand%3 (0x4786E9).
     expect(hitFace(HitBy.HandToHand, scripted(mod(0, 3)))).toEqual({ eyes: Eyes.Shut, mouth: Mouth.Frown })
     expect(hitFace(HitBy.HandToHand, scripted(mod(2, 3)))).toEqual({ eyes: Eyes.Shut, mouth: Mouth.Gritted })
   })
 
   test('a round: the eyes rand%5, then the mouth 2 + rand%3', { tag: '@nodata' }, () => {
-    // exe: the tail of Pig::HitByProjectile — 0x441240(rand%5) at 0x478AD9,
-    // then 0x4412D0(rand%3 + 2) at 0x478AF1.
+    // exe: the tail of Pig::HitByProjectile — the eyes rand%5 (0x478AD9), then
+    // the mouth 2 + rand%3 (0x478AF1).
     expect(hitFace(HitBy.Projectile, scripted(mod(3, 5), mod(1, 3)))).toEqual({ eyes: Eyes.Wide, mouth: Mouth.Open })
     expect(hitFace(HitBy.Projectile, scripted(mod(0, 5), mod(0, 3)))).toEqual({
       eyes: Eyes.Relaxed,

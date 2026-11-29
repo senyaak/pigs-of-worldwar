@@ -6,7 +6,7 @@
 //
 // - every clip start: `Pig::SetAnim` (0x471F41) and the repeat of the same
 //   clip (0x4722F2) reach 0x4735C0, which rolls the face — unless the pig is
-//   speaking (`[pig+0x24] != -1`, 0x4735D7);
+//   speaking, while its speech handle is up (0x4735D7);
 // - every blink's end: with no blink up, one frame in 32 at random
 //   (0x46DC6B) starts one, 0x472DA0 — the eyes shut and `3 + rand&3`
 //   frames on the counter. The frame that counter runs out, a silent pig's
@@ -53,7 +53,7 @@ export interface FaceFrame {
   pick: () => Face
   /** Its own resting eyes (./resting.ts). */
   resting: Eyes
-  /** Whether a line of its own is in the air, the exe's `[pig+0x24] != -1`. */
+  /** Whether a line of its own is in the air: its speech handle is up (0x4735D7). */
   speaking: boolean
 }
 

@@ -25,7 +25,7 @@ export interface Lips {
   frames: number
 }
 
-/** The short hold, `mov byte [pig+0x3C2], 2` (0x472D68). */
+/** The short hold, two frames (0x472D68). */
 export const LIPS_SHORT = 2
 /** …and the long one, `2 + rand&3` (0x472D22..0x472D2A). */
 export const LIPS_SHORTEST = 2
@@ -33,7 +33,7 @@ export const LIPS_SPREAD = 4
 
 /** The lip picker 0x472D00: the mouth after `mouth`, and how long it holds. */
 export function pickLips(mouth: Mouth, random: Random): Lips {
-  // `rand() & 1`: the arm's coin, drawn before the hold.
+  // A coin (0x472D19, 0x472D83), drawn before the hold.
   const odd = below(random, 2) === 1
   const long = (next: Mouth): Lips => ({ mouth: next, frames: LIPS_SHORTEST + below(random, LIPS_SPREAD) })
   if (mouth === Mouth.Grin || mouth === Mouth.Open) {
