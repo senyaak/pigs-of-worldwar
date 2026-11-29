@@ -268,6 +268,7 @@ test('the press ARMS like a gun, and the take-off is at the end of the fuse', { 
     pockets: { begin: () => false },
     hides: { begin: () => false },
     sacrifice: { begin: () => false },
+    firstAid: { begin: () => false },
     jetpack: {
       begin: (who, aim) => {
         took.push([who, aim])

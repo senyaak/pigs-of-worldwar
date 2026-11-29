@@ -3,10 +3,8 @@
 The block B22 priced at 323 bytes, taken. `weapons/fire.md` has all of it; what
 follows is what it means for the build.
 
-- **53 MEDIC is a first-aid kit.** `min(deficit, 50)` on the pig ITSELF, no cone
-  and no target search — and it runs at FULL health whenever the status byte is
-  set, which is the same gate the medicine ball carries and is what cures the
-  poison. Buildable today: it is `healing.ts`'s arithmetic pointed at the user.
+- ~~**53 MEDIC is a first-aid kit.**~~ Built (#55): `lib/game/firstAid.ts`,
+  [../facts/heal.md](../facts/heal.md).
 - **56 SHOCKWAVE is a PUSH.** Fifteen points over 2048 — but a FORCE of 9750
   against TNT's 6500, the largest in the game. And it does NOT take the pig out
   of the world the way the suicide arm does, so **it throws and hurts its own

@@ -81,6 +81,9 @@ export type Route =
   | 'steal'
   | 'hide'
   | 'sacrifice'
+  /** The first-aid kit, which lights a fuse of its own and heals the pig
+   * itself at the end of its clip. */
+  | 'firstAid'
   /** The JETPACK: the press lit the fuse, and the take-off is at its end. */
   | 'ride'
   /** SKIP TURN, which is always in the hands. */
@@ -134,6 +137,7 @@ export function press(pigClass: number, skill: number, seated = false): Route {
     pockets: { begin: took('steal') },
     hides: { begin: took('hide') },
     sacrifice: { begin: took('sacrifice') },
+    firstAid: { begin: took('firstAid') },
     // Never reached from a press: the take-off is at the END of the fuse
     // (lib/game/attack.ts), which this harness does not run.
     jetpack: { begin: took('ride'), bailable: () => false, bail: () => false, live: () => false },
