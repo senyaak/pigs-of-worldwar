@@ -112,7 +112,9 @@ export interface Cue {
  * P_BUSH    walking through bushes
  * P_CHUTE1  something tearing
  * P_CLAP    clapping its trotters
- * P_COUGH1  a cough — poisoned?
+ * P_COUGH1  a cough — and NEVER PLAYED: its one site is a key-frame event no
+ *           clip carries (`anim/faces.md`, 0x473A1B). A poisoned pig makes
+ *           P_SICK instead (`sick` below, audio/pigNoise.ts)
  * P_COWER1  a groan
  * P_COWER2  …another
  * P_COWER3  …another
@@ -215,6 +217,18 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * all. Every OTHER side's pig speaks instead (audio/pigVoice.ts).
    */
   ready: { sound: 'P_HMMM', volume: 60, pitch: 90, jitter: 15 },
+  /**
+   * THE TOP OF A POISONED PIG'S TURN. DECODED: with the gas's bit up,
+   * `Pig::React(7)` plays **82 P_SICK** in place of whatever the pig would
+   * have said — its voice line, or the P_HMMM above — at volume 0x5A and a
+   * pitch of `0x5A + (rand & 0xF)` (0x47262C, `anim/faces.md`). The rotation
+   * of turn lines is not stepped (audio/pigNoise.ts).
+   */
+  sick: { sound: 'P_SICK', volume: 90, pitch: 90, jitter: 15 },
+  /** …and the same noise from inside a vehicle or a building, quieter: volume
+   * 0x3C, the same pitch (0x4725B4). Only the arm that would have SPOKEN
+   * tests the shelter; the one that would have hummed is 0x5A wherever. */
+  sickSheltered: { sound: 'P_SICK', volume: 60, pitch: 90, jitter: 15 },
   /**
    * Coming to rest after a jump or a short fall. DECODED, and it is NOT the
    * file called P_LAND1: `Pig::Land` (0x470910) plays **30 I_PICKUP** at volume
@@ -491,6 +505,14 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
   squeal: { sound: 'P_SQUEA1', volume: 70, pitch: 100 },
   squeal2: { sound: 'P_SQUEA2', volume: 70, pitch: 100 },
   drown: { sound: 'P_DROWN', volume: 100, pitch: 90 },
+  /**
+   * …and a POISONED pig dying dry: **82 P_SICK** at volume 0x64 and pitch
+   * 0x64, IN PLACE OF the death line — the arm jumps past the line's call and
+   * its counter (0x46F881 → 0x46F920 → 0x46F965, `anim/faces.md`). The
+   * drown's arm comes first and skips the test, so a poisoned pig that drowns
+   * only gurgles (audio/pigNoise.ts).
+   */
+  sickDying: { sound: 'P_SICK', volume: 100, pitch: 100 },
   /**
    * A gun going off. DECODED, and it is the pair that proves the shot's
    * per-weapon jump table is indexed by `weapon − 6`: its first arm plays

@@ -1,0 +1,52 @@
+// WHAT A PIG SOUNDS LIKE at the two moments its own voice can be replaced by
+// a noise: the TOP OF ITS TURN and its DEATH.
+//
+// Both moments are one arm of the exe that tests a few bits before it asks
+// for a voice line (audio/pigVoice.ts), and a bit up means a bank sound
+// (audio/battle.ts) is played INSTEAD — never both, and the line's rotation
+// is not stepped when it is skipped:
+//
+// - the turn's opening, `Pig::React(7)` (0x4724DA, `anim/idle.md`): the arm
+//   that hums plays P_HMMM, the arm that speaks says a line off the pig's
+//   health — and with the gas's bit up, either plays **P_SICK** instead
+//   (0x47262C at 90, or 0x4725B4 at 60 when the speaking arm's pig is inside
+//   a vehicle or a building);
+// - the dying arm (0x46F840..0x46F965): a pig dying in the water gurgles
+//   P_DROWN (0x46f854) and skips the rest; otherwise the gas's bit (0x46F881)
+//   plays **P_SICK** (0x46F920) and jumps past the death line.
+//
+// So a poisoned pig does not cough: `P_COUGH1` is on no clip and never plays
+// (`anim/faces.md`, 0x473A1B). Pure: which noise, not the playing of it.
+
+import { BATTLE_SOUNDS } from './battle'
+import type { Cue } from './battle'
+import type { BattleEvent } from '../../../lib/game/events'
+
+type TurnBegan = Extract<BattleEvent, { kind: 'turnBegan' }>
+type Dying = Extract<BattleEvent, { kind: 'dying' }>
+
+/** Either the pig SPEAKS its own line (audio/pigVoice.ts), or a bank sound
+ * is played in its place. */
+export type PigNoise = { speaks: true } | { speaks: false; cue: Cue }
+
+const SPEAKS: PigNoise = { speaks: true }
+const instead = (cue: Cue): PigNoise => ({ speaks: false, cue })
+
+/**
+ * The top of a turn. `computer` is the battle's split between the arm that
+ * speaks and the arm that hums (lib/game/events.ts, `turnBegan`); the poison
+ * overrides both, and only the speaking arm tests the shelter (0x4724FE).
+ * The table is read at the call, so a `pow.sfx` rebind is heard.
+ */
+export function turnNoise(turn: Pick<TurnBegan, 'computer' | 'poisoned' | 'sheltered'>): PigNoise {
+  if (!turn.computer) return instead(turn.poisoned ? BATTLE_SOUNDS.sick : BATTLE_SOUNDS.ready)
+  if (!turn.poisoned) return SPEAKS
+  return instead(turn.sheltered ? BATTLE_SOUNDS.sickSheltered : BATTLE_SOUNDS.sick)
+}
+
+/** The dying clip starting: the drown first, then the poison, then the line. */
+export function deathNoise(death: Pick<Dying, 'wet' | 'poisoned'>): PigNoise {
+  if (death.wet) return instead(BATTLE_SOUNDS.drown)
+  if (death.poisoned) return instead(BATTLE_SOUNDS.sickDying)
+  return SPEAKS
+}

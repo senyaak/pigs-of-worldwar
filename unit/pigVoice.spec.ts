@@ -6,6 +6,9 @@
 // its row in the nation's name table, name k speaking Pig{k+1} — and the
 // language is `Team::SkinOf(nation)`. Both used to be the SIDE's index, which
 // is why every nation sounded English.
+//
+// …and WHEN a noise speaks in the voice's place: a poisoned pig's turn and
+// death are P_SICK, never P_COUGH1 (`anim/faces.md`, audio/pigNoise.ts).
 
 import { test, expect } from '@playwright/test'
 
@@ -14,6 +17,11 @@ import { SKIN_SPEECH, speechOf, LARD } from '../src/lib/game/nations'
 import { mapSquads } from '../src/lib/game/muster'
 import type { Team } from '../src/lib/game/teams'
 import type { MapObject } from '../src/lib/formats/pog'
+import type { BattleEvent } from '../src/lib/game/events'
+import { deathNoise, turnNoise } from '../src/renderer/src/audio/pigNoise'
+import { SILENT } from '../src/renderer/src/audio/bank'
+import type { Bank } from '../src/renderer/src/audio/bank'
+import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 
 test('a NAME keeps its voice, whoever fields it', { tag: '@nodata' }, () => {
   // The identity is 0-based and the folder 1-based: row 0 speaks Pig01.
@@ -115,4 +123,79 @@ test('a DRAFTED pig, whose name is nobody\'s row, takes its slot', { tag: '@noda
     ]
   })
   expect(squads[0].pigVoices).toEqual([1, 3])
+})
+
+// ——— a POISONED pig: P_SICK in place of its voice, and never a cough ———
+
+const turn = (computer: boolean, poisoned: boolean, sheltered = false) =>
+  turnNoise({ computer, poisoned, sheltered })
+
+test('a poisoned pig\'s turn opens on P_SICK, the speaking arm\'s and the hum\'s', { tag: '@nodata' }, () => {
+  // Unpoisoned, unchanged: the speaking arm says its line, the other hums
+  // P_HMMM at 60 (exe: anim/idle.md, Pig::React(7) 0x4724DA; 0x4725FF).
+  expect(turn(true, false)).toEqual({ speaks: true })
+  expect(turn(false, false)).toEqual({
+    speaks: false,
+    cue: { sound: 'P_HMMM', volume: 60, pitch: 90, jitter: 15 }
+  })
+  // exe: anim/faces.md, 0x47262C — sound 0x52 P_SICK at 0x5A, pitch
+  // 0x5A + (rand & 0xF), in place of the line, in the open…
+  const sick = { speaks: false, cue: { sound: 'P_SICK', volume: 90, pitch: 90, jitter: 15 } }
+  expect(turn(true, true)).toEqual(sick)
+  // …and in place of the hum (the 0x4725CE test lands on the same call)…
+  expect(turn(false, true)).toEqual(sick)
+  // …which does not ask about a shelter: only the speaking arm does (0x4724FE).
+  expect(turn(false, true, true)).toEqual(sick)
+  // exe: anim/faces.md, 0x4725B4 — the speaking arm's pig inside a vehicle or
+  // a building plays it at 0x3C.
+  expect(turn(true, true, true)).toEqual({
+    speaks: false,
+    cue: { sound: 'P_SICK', volume: 60, pitch: 90, jitter: 15 }
+  })
+  // exe: anim/faces.md, 0x473A1B — P_COUGH1's only site is on no clip.
+  for (const computer of [true, false])
+    for (const poisoned of [true, false])
+      for (const sheltered of [true, false]) {
+        const noise = turn(computer, poisoned, sheltered)
+        if (!noise.speaks) expect(noise.cue.sound).not.toBe('P_COUGH1')
+      }
+})
+
+test('a poisoned pig dies on P_SICK, not its line; a drowned one only gurgles', { tag: '@nodata' }, () => {
+  // Unpoisoned and dry, unchanged: the death line (exe: speech/pigs.md, 0x46F947).
+  expect(deathNoise({ wet: false, poisoned: false })).toEqual({ speaks: true })
+  // exe: anim/faces.md, 0x46F881 → 0x46F920 — sound 0x52 at 0x64, pitch 0x64,
+  // then a jump past the line's call (0x46F925 → 0x46F965).
+  expect(deathNoise({ wet: false, poisoned: true })).toEqual({
+    speaks: false,
+    cue: { sound: 'P_SICK', volume: 100, pitch: 100 }
+  })
+  // exe: 0x46f854 — the drown's P_DROWN at pitch 0x5A jumps to 0x46F965 before
+  // the poison is tested, so the gurgle wins (anim/faces.md's dying arm).
+  const drown = { speaks: false, cue: { sound: 'P_DROWN', volume: 100, pitch: 90 } }
+  expect(deathNoise({ wet: true, poisoned: false })).toEqual(drown)
+  expect(deathNoise({ wet: true, poisoned: true })).toEqual(drown)
+})
+
+test('the dying is HEARD: P_SICK for the poisoned body, nothing from the bank for a dry one', { tag: '@nodata' }, () => {
+  const played: { name: string; gain: number; rate: number }[] = []
+  const bank: Bank = {
+    ...SILENT,
+    play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
+  }
+  const audio = createBattleAudio(() => bank)
+  const dying = (poisoned: boolean): BattleEvent => ({
+    kind: 'dying',
+    pig: 1,
+    player: 0,
+    voice: 1,
+    wet: false,
+    poisoned
+  })
+  // A dry, healthy death is the voice's business, not the bank's.
+  audio.listen(dying(false))
+  expect(played).toEqual([])
+  // exe: anim/faces.md, 0x46F920 — P_SICK at volume 0x64, pitch 0x64.
+  audio.listen(dying(true))
+  expect(played).toEqual([{ name: 'P_SICK', gain: 1, rate: 1 }])
 })
