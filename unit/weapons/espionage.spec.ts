@@ -59,9 +59,9 @@ test.describe('SCOUT — class 8, espionage step 0', () => {
   })
 
   test('and a machine-side one is hidden before the first turn', { tag: '@nodata' }, () => {
-    expect(startsHidden(holder(SCOUT), true)).toBe(true)
+    expect(startsHidden(holder(SCOUT), true, false)).toBe(true)
     // The player's own is not — side 0 is always ours (lib/game/spawns.ts).
-    expect(startsHidden(holder(SCOUT), false)).toBe(false)
+    expect(startsHidden(holder(SCOUT), false, false)).toBe(false)
   })
 })
 

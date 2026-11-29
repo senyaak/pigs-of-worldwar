@@ -120,6 +120,16 @@ export interface Indoors {
    */
   board(pig: Pig, building: Building, footing: LocomotionState): boolean
   /**
+   * Put a pig in a NAMED mount with no test at all: the map loader's own
+   * boarding, for a pig that opens the level inside (lib/game/startInside.ts).
+   *
+   * `[exe]` `objects/getting-inside.md` § The sweep: the loader calls the
+   * class's `AddOccupant` (0x43F7F0, 0x49A320) straight, and neither reads the
+   * capacity — only the door scan does (0x46CA50) — nor the side. Nothing is
+   * announced either: there is no clip and no glide, the pig is simply in.
+   */
+  seat(pig: Pig, building: Building, footing: LocomotionState): void
+  /**
    * **Move a mount.** A VEHICLE drives (lib/game/drive.ts) and a BIG_GUN or a
    * PILLBOX turns where it stands (lib/game/battle/gun.ts), and only its own
    * footprint copy is moved here — the COLLISION world keeps its own
@@ -250,11 +260,16 @@ export function createIndoors(
     board(pig, building, footing) {
       if (held.has(pig.id)) return false
       if (countIn(building.id) >= mountRoom(building.mount, building.kind)) return false
-      held.set(pig.id, { building: building.id, footing: copyLocomotion(footing), side: sideOf(pig) })
-      pig.position.x = building.box.x
-      pig.position.z = building.box.z
+      this.seat(pig, building, footing)
       emit({ kind: 'wentIn', pig: pig.id, building: building.id })
       return true
+    },
+    seat(pig, building, footing) {
+      held.set(pig.id, { building: building.id, footing: copyLocomotion(footing), side: sideOf(pig) })
+      // At the mount's own middle — where the exe's building update seats an
+      // occupant (0x4400B0), and where a carrier's passenger rides.
+      pig.position.x = building.box.x
+      pig.position.z = building.box.z
     },
     driveTo(building, x, z, turn, everyone) {
       building.box.x = x

@@ -12,6 +12,7 @@
 import { Game } from './game'
 import type { PigSpawn } from './game'
 import { battleSides } from './spawns'
+import type { SpawnPoint } from './spawns'
 import type { Team } from './teams'
 import { turnSecondsFor } from './turns'
 import { restingY } from './locomotion'
@@ -95,6 +96,30 @@ export function fielded(objects: MapObject[], players: number = PLAYERS): MapObj
 }
 
 /**
+ * How a pig opens the level: under a canopy, inside something, or standing.
+ *
+ * A marker that puts its pig INSIDE (lib/game/startInside.ts) keeps it off the
+ * canopy whatever the rest of the battle does: `[exe]` no shipped marker carries
+ * both bit 5 of field 28 and the parachute bit (`objects/getting-inside.md`,
+ * `start-inside.py`), and a pig that is in a pillbox from the first frame has
+ * nothing to fall from. The player's own marker carries the bit on GUNS and
+ * LIBERATE, two of the maps the `[play]` rule in `mapSquads` drops everyone on.
+ *
+ * The player's markers keep the bit as well as the machine's: in a game of one
+ * player, on a map under the `GEN` sets, the exe's pass hands it to whichever
+ * pig was put on that marker (0x4A6759, 0x4A6768). The cases where it does not
+ * — two or more players (0x4A644C), a `GEN` map (0x4A6322), DEMO MODE
+ * (0x4A5D5A) — the remake does not have.
+ */
+const opening = (
+  at: SpawnPoint,
+  parachutes: boolean
+): { parachutes: boolean; startsInside: boolean } => ({
+  parachutes: parachutes && !at.startsInside,
+  startsInside: at.startsInside
+})
+
+/**
  * The squads for a map, and ONLY what the map has: one side per set of spawn
  * markers, each pig standing on the marker that named its class.
  *
@@ -149,7 +174,7 @@ export function mapSquads(
           // The CLASS is the pig's own rank, not the marker's: the marker
           // said where to stand, the roster says what is standing there.
           pigClass: own.pigs[slot].pigClass,
-          parachutes
+          ...opening(at, parachutes)
         }))
       }
     }
@@ -166,7 +191,7 @@ export function mapSquads(
         z: at.z,
         heading: at.heading,
         pigClass: at.pigClass,
-        parachutes
+        ...opening(at, parachutes)
       }))
     }
   })
