@@ -57,11 +57,13 @@ in one go, so the first pickup cannot end the turn.
   weapon. Until it exists a passenger a carrier picked up can only get out by
   the ordinary door, on its own turn — the two carriers still offer an EMPTY
   menu.
-- **The hull is a POINT against the collision world.** `driveStep` asks
-  `stopper` at the hull's centre, so a tank can push its nose into a wall
-  before it stops. The exe has two bodies and a contact solver.
-- **A vehicle refuses to drive off a drop** rather than falling, because a
-  tumbling hull is a physics problem this engine has no answer for.
+- **Pigs, crates and other hulls as bodies to a hull.** The hull's own
+  ellipsoid stops it at the map's solid boxes now
+  ([../facts/vehicles.md](../facts/vehicles.md)); a pig, a crate and another
+  vehicle's ellipsoid are not yet among them — #HULL-BODIES.
+- **A vehicle refuses to drive off a drop**, and keeps its parked height on
+  any slope. The exe sets the hull down every frame on the highest of five
+  ground probes, so it never falls (`objects/vehicle-collision.md`) — #74.
 - **Nothing tilts.** The exe's own per-frame (0x49E610) differences four corner
   heights into a pitch and a roll clamped to ±120. Read, not built.
 - **Breaking one.** 150 points in the table, read and not applied, exactly as a

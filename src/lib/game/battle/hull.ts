@@ -2,6 +2,7 @@
 // and a moving hull runs over whoever it meets (lib/game/ram.ts).
 
 import { driveStep, hullTurn } from '../drive'
+import { HULL_SHAPES, hullBlocked } from '../hullBody'
 import type { Pig } from '../game'
 import type { Building } from '../indoors'
 import { createLocomotion } from '../locomotion'
@@ -27,16 +28,21 @@ export const driveHull = (
     // engine walks along — `hullTurn` is the pair of them.
     heading: driving.box.turn + Math.PI / 2
   }
+  // The hull's BODY, an ellipsoid round the middle of its box, against
+  // anything solid that is not the hull itself (lib/game/hullBody.ts).
+  const shape = HULL_SHAPES[driving.kind]
+  const centre = (driving.box.top + driving.box.bottom) / 2
   const went = driveStep(
     hull,
     {
       query,
-      // Anything solid that is not the hull itself. A point test where the
-      // exe has a body, which is the first pass and not the last.
-      blocked: (x, z) => {
-        const hit = scenery.obstacles.stopper(x, acting.position.y, z)
-        return hit !== null && hit !== driving.id
-      }
+      blocked: (x, z, heading) =>
+        hullBlocked(scenery.obstacles, driving.id, shape, {
+          x,
+          y: centre,
+          z,
+          turn: hullTurn(heading)
+        })
     },
     { walk: intent.walk, turn: intent.turn },
     delta
