@@ -282,7 +282,8 @@ export interface Shot {
  *
  * `from` is the muzzle — the exe builds it off BONE 5 and the weapon's row of
  * the table at 0x4d0ee0, the same bone and the same table the bayonet's blade
- * comes out of, so the scene hands it in. `heading` is the pig's, `aim` the
+ * comes out of, so the scene hands it in. `heading` is the pig's — or, for a
+ * mount's gun, the carrier's (lib/game/barrel.ts, `carrierHeading`) — `aim` the
  * angle in the engine's 4096-to-the-turn units, positive UP.
  *
  * The exe scales the speed by the power charge (`row.speed * charge >> 12`),

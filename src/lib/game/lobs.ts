@@ -38,7 +38,7 @@ import type { Mines } from './mines'
 import type { BlastWorld } from './blast'
 import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
-import { clearsCarrier } from './barrel'
+import { clearsCarrier, shotHeading } from './barrel'
 import type { Mounted } from './barrel'
 import { FRAME_SECONDS } from './ballistics'
 import type { Random } from './random'
@@ -363,7 +363,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // (lib/game/barrel.ts).
       const from = mounted ? mounted.from : world.pose.boneToWorld(pig, HAND_BONE, THROW_FROM)
       if (!from) return false
-      const shot = lob(skill, from, pig.heading, aim, charge, world.random)
+      // …and it leaves the way the CARRIER points, not the pig (lib/game/barrel.ts).
+      const shot = lob(skill, from, shotHeading(pig, mounted), aim, charge, world.random)
       if (!shot) return false
       shot.id = named++
       shot.owner = pig.id

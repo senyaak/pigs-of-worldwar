@@ -78,8 +78,5 @@ in one go, so the first pickup cannot end the turn.
   harder than anything but a blade or a blast.
 - **A parked tank is harmless.** Standing in front of a stationary hull does
   nothing at all; it has to be moving.
-- **The turret follows the PIG.** In the exe a tank's gun points where the
-  TURRET points (`[[pig+0x170]+0xA0]`), where a pillbox's points where the pig
-  does — and the remake uses the pig for both. `[CHECK — remake]`.
 - **49 TANK MORTAR is the weakest lob in the game**, fifteen points, and 48 is
   the carried BAZOOKA with a softer shove. Only 47 is worth the turret.

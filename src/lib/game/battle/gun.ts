@@ -16,8 +16,9 @@ import type { BattleCore } from './core'
  * as a driven hull's does (lib/game/battle/hull.ts), and **the pig is seated
  * at the building's own heading**: `[exe]` `objects/buildings.md`, 0x4400B0
  * runs every frame out of the building's update (0x43FE43) and puts each pig
- * inside at the building's position and its negated yaw (0x4401AB). So the
- * round, which takes the pig's heading, leaves the way the barrel points.
+ * inside at the building's position and its negated yaw (0x4401AB). The round
+ * does not ask the pig: it leaves along the building's own heading
+ * (lib/game/barrel.ts, `carrierHeading`), so the two always agree.
  */
 export const turnGun = (core: BattleCore, acting: Pig, gun: Building, delta: number): void => {
   const { game, scenery, indoors, everyone, intent } = core

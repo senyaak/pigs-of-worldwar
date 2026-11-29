@@ -14,10 +14,13 @@ import {
   barrelOfRecord,
   barrelTilt,
   barrelTip,
-  clearsCarrier
+  carrierHeading,
+  clearsCarrier,
+  shotHeading
 } from '../src/lib/game/barrel'
 import type { BarrelRow } from '../src/lib/game/barrel'
 import { createBullets } from '../src/lib/game/bullets'
+import { createLobs } from '../src/lib/game/lobs'
 import { GUN_TURN, GUN_TURN_SCALE, buildingTurns, gunTurnStep } from '../src/lib/game/gunTurn'
 import { TURN_SPEED } from '../src/lib/game/locomotion'
 import { readyAim } from '../src/lib/game/aim'
@@ -218,7 +221,7 @@ test.describe('the round leaves through its own carrier', () => {
       },
       (event) => events.push(event)
     )
-    expect(bullets.fire(gunner, 0x200, { from, carrier })).toBe(true)
+    expect(bullets.fire(gunner, 0x200, { from, heading: carrierHeading(field), carrier })).toBe(true)
     const live = bullets.live().length
     for (let step = 0; step < 30 && bullets.live().length > 0; step++) bullets.update(1 / 60)
     const last = bullets.live()[0]
@@ -245,5 +248,110 @@ test.describe('the round leaves through its own carrier', () => {
     const shot = fireFromPillbox(-1)
     expect(shot.live).toBe(0)
     expect(shot.events.find((one) => one.kind === 'shotLanded')).toMatchObject({ hit: 'hard' })
+  })
+})
+
+test.describe('the round leaves the way the CARRIER points, not the pig', () => {
+  /** The (x, z) direction a heading walks along (lib/game/projectile.ts, `fireShot`). */
+  const along = (heading: number): { x: number; z: number } => ({ x: Math.sin(heading), z: Math.cos(heading) })
+  /** The unit (x, z) direction of a velocity. */
+  const flat = (vx: number, vz: number): { x: number; z: number } => {
+    const length = Math.hypot(vx, vz)
+    return { x: vx / length, z: vz / length }
+  }
+  /** A pig seated in `field`, facing a quarter turn away from it. */
+  const seated = (field: Obstacle, holding: number): Pig =>
+    ({
+      id: 99,
+      position: { x: field.x, y: (field.top + field.bottom) / 2, z: field.z },
+      body: NO_BODY,
+      heading: carrierHeading(field) + Math.PI / 2,
+      holding,
+      health: 100
+    }) as unknown as Pig
+
+  test("the carrier's heading runs along its box's +x, the way its barrel hangs", { tag: '@nodata' }, () => {
+    // exe: objects/barrels.md — the barrel has no yaw of its own and hangs
+    // along the carrier's +x, which is (cos turn, −sin turn) in game (x, z)
+    // (lib/game/obstacles.ts); 0x43EB70 at 0x43EC39 turns the matrix's yaw
+    // back into the bearing the round is fired along.
+    for (const turn of [0, 1, -Math.PI / 2, 2.5]) {
+      const way = along(carrierHeading(box(turn)))
+      expect(way.x, `turn ${turn}`).toBeCloseTo(Math.cos(turn))
+      expect(way.z, `turn ${turn}`).toBeCloseTo(-Math.sin(turn))
+    }
+  })
+
+  test("a TANK's round leaves along its hull and barrel, with the pig facing elsewhere", { tag: '@nodata' }, () => {
+    // exe: weapons/emplaced.md and objects/barrels.md § The round, 0x47B7D2 —
+    // the tank's arms take the bearing off the barrel object,
+    // `0x43EB70` against `[[pig+0x170]+0xA0]`; objects/vehicles.md § The
+    // turret, 0x49B6E0 — the barrel does not swing on the hull. The pig's own
+    // facing is read by none of it.
+    const tank = record('TANK')
+    const field = boxOf(tank)
+    const pig = seated(field, 47)
+    const lobs = createLobs(
+      {
+        pigs: () => [],
+        targets: [],
+        present: () => true,
+        training: false,
+        query: terrain(() => 0),
+        obstacles: new ObstacleField([tank]),
+        mines: { tread: () => false } as never,
+        pose: { boneToWorld: () => null },
+        random: () => 0
+      },
+      () => {}
+    )
+    const from = barrelTip(field, rowOf(barrelOf('vehicle', 3)), 0x200)
+    expect(lobs.throwOne(pig, 0x200, 0xfff, { from, heading: carrierHeading(field), carrier: tank.id })).toBe(true)
+    const round = lobs.all()[0]
+    const went = flat(round.vx, round.vz)
+    const hull = along(carrierHeading(field))
+    expect(went.x).toBeCloseTo(hull.x)
+    expect(went.z).toBeCloseTo(hull.z)
+    const facing = along(pig.heading)
+    expect(went.x * facing.x + went.z * facing.z, 'not where the pig faces').toBeCloseTo(0)
+  })
+
+  test("a PILLBOX's does not change: it leaves along the building's heading", { tag: '@nodata' }, () => {
+    // exe: objects/barrels.md § The round and weapons/emplaced.md — the pillbox's
+    // two take the building's own yaw, negated (0x47A156..0x47A16F); the pig is
+    // seated at that heading (objects/buildings.md, 0x4400B0), so the round
+    // left along it before and still does.
+    const pillbox = record('PILLBOX')
+    const field = boxOf(pillbox)
+    const bullets = createBullets(
+      {
+        pigs: () => [],
+        targets: [],
+        present: () => true,
+        training: false,
+        query: terrain(() => 0),
+        obstacles: new ObstacleField([pillbox]),
+        mines: { tread: () => false },
+        pose: { boneToWorld: () => null },
+        random: () => 0.5
+      },
+      () => {}
+    )
+    const from = barrelTip(field, rowOf(barrelOf('building', 4)), 0)
+    const pig = seated(field, 45)
+    expect(bullets.fire(pig, 0, { from, heading: carrierHeading(field), carrier: pillbox.id })).toBe(true)
+    const round = bullets.live()[0]
+    const went = flat(round.vx, round.vz)
+    const building = along(carrierHeading(field))
+    expect(went.x).toBeCloseTo(building.x)
+    expect(went.z).toBeCloseTo(building.z)
+  })
+
+  test('a pig on its feet still shoots where it faces', { tag: '@nodata' }, () => {
+    // Every other weapon comes out of the pig's own hand (weapons/emplaced.md:
+    // only the five emplaced records carry model 0 and attack clip -1).
+    const pig = { heading: 1.25 } as unknown as Pig
+    expect(shotHeading(pig, undefined)).toBe(1.25)
+    expect(shotHeading(pig, { from: { x: 0, y: 0, z: 0 }, heading: -2, carrier: 1 })).toBe(-2)
   })
 })
