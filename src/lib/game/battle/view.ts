@@ -19,6 +19,10 @@ export const viewOf = (core: BattleCore): BattleView => {
     holding: state.holding,
     still: state.still,
     driving: intent.walk !== 0 || intent.turn !== 0,
+    // The press view, until the sergeant's beat: that one puts the camera in
+    // a mode of its own, 3, on the pig that earned the remark
+    // (lib/game/sergeant.ts) — the end of a MEDIC's or a HIDE's hold.
+    pressing: state.press !== null && state.sarge === null,
     firing: attack.firing(),
     aftermath: state.aftermath,
     walkAway: state.walkAway === null ? null : { swimming: state.walkAway.swimming() },

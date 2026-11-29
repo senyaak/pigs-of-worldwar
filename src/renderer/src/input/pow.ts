@@ -120,6 +120,9 @@ export interface DebugHooks {
   } | null
   /** Take the barrels off the picture, or put them back. */
   paintBarrels(live: boolean): void
+  /** Take the acting pig off the picture, or put it back — until the next
+   * frame, which draws it as the battle says (three/battle/watch.ts). */
+  paintActing(live: boolean): void
   /** The weapon in the acting pig's hand, off the drawn node (three/heldWeapon.ts):
    * its model's name and the centre and radius of its bounds, world space; null
    * when the hand is empty. */
@@ -213,7 +216,7 @@ export interface DebugHooks {
   /** Where it is LOOKING, as a unit vector — the rig eases its position and
    * not its aim, so a shake in the view lives here (three/debug.ts). */
   facing(): { x: number; y: number; z: number }
-  /** WHICH of the rig's views put it there: `chase`, `face`, `melee`, `scope`,
+  /** WHICH of the rig's views put it there: `chase`, `face`, `melee`, `scope`, `press`,
    * the two a thrown weapon gets — `lob` and `throw` — or `ride`, which is the
    * camera off the pig altogether (three/chase.ts). */
   view(): string
