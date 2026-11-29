@@ -1,4 +1,4 @@
-# The pigs' own lines: the attack's, and the poisoned pig's noise
+# The pigs' own lines: the attack's, the press's mutter, and the poisoned pig's noise
 
 What a pig SAYS when it attacks — not the sergeant, the pig itself, in its own
 voice and its side's tongue. The file-name builder, the voices and the turn
@@ -30,6 +30,25 @@ and death lines are written up where they are built,
 - **A line already playing does not stop a new one.** The head of 0x43AF70
   refuses while a line is up; the remake speaks every one it is asked for.
   `[gap]` `speech/pigs.md`.
+
+## The press of 51, 52 and 53 mutters, and says no line
+
+- **Pressing fire with a SUICIDE, the HEALING HANDS or the first-aid kit
+  makes the pig mutter at once — `P_MUTTER` at volume 100 and pitch 100, at
+  the pig — and it says no battle cry.** `Pig::Fire` sends the three skills to
+  one arm, and that arm sets the camera's mode and plays sound 0x4E, nothing
+  else; index 78 of `Audio/sfxday.srl` is `P_MUTTER`. It comes before the clip,
+  before the first-aid kit's fuse, and before the healing hands look for
+  anyone, so a heal that finds nobody in its cone still mutters; a press the
+  pig is too busy to take (its gesture already running) does not. `[exe]`
+  `weapons/fire/hero-five.md` (the switch table) and
+  `weapons/fire/pig-fire-does-not-fire.md`, 0x469518, the sound 0x469547.
+  Code: `src/lib/game/pressMutter.ts`, the `muttered` event, the cue
+  `pressMutter` in `src/renderer/src/audio/battle.ts`. Spec:
+  `unit/pressMutter.spec.ts`; the index off the installed bank in
+  `e2e/002/audio.spec.ts`.
+- **The camera mode the same arm sets, 0x10 (0x469522), is not built**: what
+  that mode does is unread. `[gap]` senyaak/pigs-disasm#145.
 
 ## A poisoned pig sounds sick, and never coughs
 

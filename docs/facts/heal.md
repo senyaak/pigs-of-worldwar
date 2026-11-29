@@ -3,8 +3,8 @@
 - `[exe]` **The MEDIC kit (53) heals the pig that uses it: up to fifty points,
   never past its ceiling, and at full health it still runs when a status is
   on the pig — which takes the poison off.** No cone and no target. A kit used
-  at full health with nothing on the pig is spent and only makes the P_HEAL
-  sound. It lands at the END of clip 81, after the ten-frame fuse, and the
+  at full health with nothing on the pig is spent and only makes its sounds:
+  the press's mutter ([pig-voices.md](pig-voices.md)) and P_HEAL. It lands at the END of clip 81, after the ten-frame fuse, and the
   kit is spent when the clip goes on. `weapons/fire/hero-five.md`, 0x47BF48
   (the cap 0x47BF8A, the status gate 0x47BF7C); the spend `skills/notes.md`,
   0x469751; the clip's end `weapons/espionage.md`, 0x473638.

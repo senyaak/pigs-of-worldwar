@@ -224,6 +224,12 @@ export type BattleEvent =
    * gate (0x47BF66) — so a kit wasted at full health makes it too
    * (lib/game/firstAid.ts). */
   | { kind: 'healBegan'; pig: PigId; at: Point }
+  /** The PRESS of 51 SUICIDE, 52 HEALING HANDS or 53 MEDIC: `Pig::Fire`'s
+   * arm for the three says no battle cry and plays sound 0x4E at 100/100 at
+   * the pig instead (0x469547, `weapons/fire/hero-five.md`) — before the
+   * clip and whatever the skill's own arm then finds (lib/game/pressMutter.ts).
+   * `at` is the pig. */
+  | { kind: 'muttered'; pig: PigId; at: Point }
   /**
    * …and a press with nothing to lay on. `reason` is which of the two: no
    * body in the cone at all, or the nearest one already at its ceiling
