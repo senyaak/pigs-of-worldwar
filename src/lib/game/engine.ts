@@ -530,6 +530,9 @@ export function createEngine(parts: EngineParts): Engine {
       cleared: () => battle.stageStill(),
       roll: random,
       sideOf: (pig) => game.players.findIndex((player) => player.pigs.includes(pig)),
+      // The poison is built below, and only asked once a body's dying starts —
+      // the same late binding as `cleared`.
+      poisoned: (pig) => poison.poisoned(pig),
       // The corpse's bang is a REAL blast — the exe's own damage and range
       // (lib/game/corpses.ts carries the read). It goes through the same
       // `burst` a grenade does, so the falloff, the fling and the picture

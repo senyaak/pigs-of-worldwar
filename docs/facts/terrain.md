@@ -28,14 +28,19 @@
   4×4 checkerboard of near-black and yellow. `[measured]` Clearing a trodden
   mine's bit does not unstamp its tile in the exe, so it stays lit until the
   detector's next restore; here the ground goes back at once. `[gap]`
-- **A mine's layer who is not a detector sees plain ground, and the mine itself.**
-  The ground: the reveal's test asks the pig's class and the tile's bit, and the bit
-  has no owner (`scanner/visibility.md`, 0x4768ED, 0x476A49, 0x476B4A). `[exe]` The
-  mine: play, asked whether a GRUNT that laid one sees the yellow-and-black ground,
-  2026-11-28: "нет - он видит мину саму" (senyaak/pigs-disasm#45). `[play]` How a
-  laid mine is drawn, and to whom, is being read before it is built,
-  senyaak/pigs-disasm#62; the item is
-  [../todo/mine-layer-sees-its-mine.md](../todo/mine-layer-sees-its-mine.md).
+- **A mine's layer who is not a detector sees plain ground.** The reveal's test
+  asks the pig's class and the tile's bit, and the bit has no owner
+  (`scanner/visibility.md`, 0x4768ED, 0x476A49, 0x476B4A). `[exe]`
+- **A laid mine is seen by everyone while its turn runs, and by nobody after.**
+  Until the turn's end plants it, the mine is an ordinary drawn object, the
+  `WE_APMIN` model with a shadow, and its draw asks no side, class or pig on turn;
+  once planted, the object is deleted and nothing records who laid it, so the
+  layer sees its tile as plain ground like anyone who is not a detector.
+  `weapons/laid-mine-draw.md`, 0x4321E6, 0x45E110, 0x4A8985..0x4A899F. `[exe]`
+  This replaces play's "нет - он видит мину саму" of 2026-11-28
+  (senyaak/pigs-disasm#45), which holds for the laying turn only: until rc1 the
+  exe answers ([../fleet/project.md](../fleet/project.md) § Sources). The model is
+  not built yet: [../todo/mine-layer-sees-its-mine.md](../todo/mine-layer-sees-its-mine.md). `[gap]`
 - **A tile is two triangles**, split along (col+1,row)–(col,row+1) — the same
   diagonal the mesh uses, so collision and visuals are one surface.
   `TerrainQuery.patch`. `[exe]`

@@ -53,7 +53,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [frontend-open-threads.md](todo/frontend-open-threads.md) — the campaign screens' loose threads
 - [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) — VOLUME CONTROL, CONTROLLER SETUP, CREDITS, the quit confirms
 - [frontend-particles.md](todo/frontend-particles.md) — steam, sparks and sparkles on the menus
-- [gas-family.md](todo/gas-family.md) — the afflicted stance, the sick sounds, 23/24/25, the swamp, the gas shell, the AI and plumes
+- [gas-family.md](todo/gas-family.md) — the afflicted stance, the lip flap, 23/24/25, the swamp, the gas shell, the AI and plumes
 - [getting-inside.md](todo/getting-inside.md) — the barrel camera, pigs that start inside, enemy-held buildings
 - [objectives-machine.md](todo/objectives-machine.md) — object actions, record links, medals, the four spawned models
 - [sergeant-medals.md](todo/sergeant-medals.md) — the medal economy and the sergeant's lines that hang off it
@@ -64,7 +64,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 
 - [frontend-other-screens.md](todo/frontend-other-screens.md) — fifty-two menu records, MULTI-PLAYER first
 - [loose-ends-2026-08-11-sweep.md](todo/loose-ends-2026-08-11-sweep.md) — five threads touched and not pulled
-- [mine-layer-sees-its-mine.md](todo/mine-layer-sees-its-mine.md) — a mine's layer sees the laid mine: how it is drawn, and to whom
+- [mine-layer-sees-its-mine.md](todo/mine-layer-sees-its-mine.md) — a laid mine lies as WE_APMIN, seen by all until it plants
 
 ## Bugs and questions from play
 

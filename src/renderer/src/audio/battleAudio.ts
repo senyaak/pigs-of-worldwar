@@ -17,6 +17,7 @@ import { isGun } from '../../../lib/game/projectile'
 import { HEAL_EFFECT_ID, SUICIDE_EFFECT_ID } from '../../../lib/game/blast'
 import { BARREL_SOUND, BATTLE_SOUNDS, playCue, scuffCues, stepCue, underlayCue } from './battle'
 import type { Bank } from './bank'
+import { deathNoise } from './pigNoise'
 
 export interface BattleAudio {
   /** Subscribe this to the battle's bus. */
@@ -175,10 +176,12 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       },
       // The dying CLIP starting — everything at rest, the body about to go
       // down for good (lib/game/corpses.ts). The wet arm is where the drown
-      // sample belongs (0x46f854 plays it exactly here, pitch 90); the dry
-      // one SPEAKS instead — the death line, audio/battleSound.ts.
-      dying: ({ wet }) => {
-        if (wet) playCue(bank(), BATTLE_SOUNDS.drown)
+      // sample belongs (0x46f854 plays it exactly here, pitch 90), a poisoned
+      // body's is P_SICK (0x46F920); any other SPEAKS instead — the death
+      // line, audio/battleSound.ts. Which is audio/pigNoise.ts's to say.
+      dying: (death) => {
+        const noise = deathNoise(death)
+        if (!noise.speaks) playCue(bank(), noise.cue)
       },
       // The CLICK under the foot. It is the only warning there is — a minefield
       // has nothing standing on it — and the bang is four tenths of a second

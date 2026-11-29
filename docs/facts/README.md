@@ -53,7 +53,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [movement.md](movement.md) — contact softening and the turn ramp, both unmodelled; a flying pig's landing ladder
 - [nations.md](nations.md) — nation against skin, the enemy's nation, hats, repaints
 - [pause.md](pause.md) — the pause, its flying camera, its menu and font, ABORT, a battle stepping only once shown
-- [pig-voices.md](pig-voices.md) — a shot and a swing say one line from one rotation; the swing does not wait for it
+- [pig-voices.md](pig-voices.md) — a shot and a swing say one line from one rotation; the swing does not wait for it; a poisoned pig makes P_SICK, never a cough
 - [pigmap.md](pigmap.md) — territories are grey masks added to the map
 - [proving-ground.md](proving-ground.md) — the remake's own test map: its layout, where its ground, records and models come from
 - [ranks.md](ranks.md) — a class's badge and stripes, the two rows past HERO, and what lies past the table
@@ -78,6 +78,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/mines.md](weapons/mines.md) — what a projectile does to a mine in the ground
 - [weapons/mortar.md](weapons/mortar.md) — a lob with no gauge fires at full charge
 - [weapons/projectile-models.md](weapons/projectile-models.md) — a thrown grenade is drawn as `WE_GRE2`, off the map
+- [weapons/reachable.md](weapons/reachable.md) — which skills a player can get, and where: kits, crates, mounts and every drop
 - [weapons/shotgun.md](weapons/shotgun.md) — ten pellets, capped and multiplied
 - [weapons/suicide.md](weapons/suicide.md) — the suicide is seen before it lands
 - [weapons/super-airburst.md](weapons/super-airburst.md) — the super airburst bursts and throws two whole airbursts

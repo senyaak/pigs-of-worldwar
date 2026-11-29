@@ -266,7 +266,13 @@ test('the dummies skip their turns: each one comes up and passes, never moved, a
   for (let round = 0; round < dummies.length; round++) {
     passOurTurn(battle)
     stepUntil(battle, () => game.currentPlayer === game.players[1], 'the dummy side gets its turn')
-    expect(turnsBegun(heard).at(-1), 'a dummy turn begins').toMatchObject({ player: 1, computer: true })
+    // …and nobody has been gassed, so the card says no poison: the dummy's
+    // turn opens on its line, not P_SICK (audio/pigNoise.ts).
+    expect(turnsBegun(heard).at(-1), 'a dummy turn begins').toMatchObject({
+      player: 1,
+      computer: true,
+      poisoned: false
+    })
     whose.add(game.currentPig.id)
 
     const usedBefore = heard.filter((event) => event.kind === 'skillUsed').length
@@ -324,9 +330,14 @@ test('a dummy is still hurt on its own turn: the poison bites and the turn ends 
   const bitten = game.currentPig
   expect(bitten.health).toBe(healthy - POISON_PER_TURN)
   expect(heard).toContainEqual(expect.objectContaining({ kind: 'damaged', pig: bitten.id, amount: POISON_PER_TURN }))
+  // …and it says the pig is POISONED, which is what turns the opening line
+  // into P_SICK: `Pig::React(7)` tests the bit (exe: anim/faces.md, 0x472512,
+  // 0x47262C; audio/pigNoise.ts). A dummy stands in the open.
   expect(turnsBegun(heard).at(-1), 'the card reads the health the turn starts on').toMatchObject({
     player: 1,
-    health: healthy - POISON_PER_TURN
+    health: healthy - POISON_PER_TURN,
+    poisoned: true,
+    sheltered: false
   })
   // …and its turn ends in the pass.
   stepUntil(battle, () => game.currentPlayer === game.players[0], 'the bitten dummy passes')

@@ -28,18 +28,19 @@ So **every class a campaign can reach below the COMMANDO is finished**, and
 everything unbuilt lives from the PYROTECH up.
 
 **And the suite found one thing nobody had asked**: a CRATE reaches further
-than any kit. `skillFromCrate` (0x4D9DC8) can hand over **sixteen** skills the
-fire key ignores — 0, 16, 32, 34, the artillery 39–44, the emplaced 45–49, and
-31 — of which only 31 is also in a kit. Whether a shipped map actually PLACES
-such a crate is a measurement over the installation and belongs in `e2e/`; the
-table says it can, and `unclaimed.spec.ts` pins the list by name.
+than any kit. Which skills the shipped maps really hand over is now measured
+([../facts/weapons/reachable.md](../facts/weapons/reachable.md)). Of the
+inert skills, 16, 31, 32 and 34 come in crates on campaign maps. The artillery
+39–44, the pillbox's 45–46 and the tank's 47–48 are fired from a mount a
+campaign map places. 49 is skirmish only.
 
 A smaller one, written down and not built:
 
-- **38 FIRECRACKER's two tables disagree.** `weaponLayer` puts it in the
+- **38 SUPER TNT's two tables disagree.** `weaponLayer` puts it in the
   `charge` family through `isPlanted`, so it would get the plant control set —
   but `attack.ts` opens that branch on `isLobbed || isMine` and 38 is neither.
-  Latent: no kit and no crate byte reaches it.
+  It is not latent: crates on TWIN, GUNS and DESVAL and the objective drops on
+  MASHED and MEDIX hand it over in the campaign.
 
 **What the coverage survey turned up beside it** (a read of every spec in
 `unit/` and `e2e/` against the 36 carried skills), worth picking off in that

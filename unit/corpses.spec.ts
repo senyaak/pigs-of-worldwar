@@ -120,6 +120,7 @@ test('a death on land: the ride, THEN the clip, then the bang, then the boots', 
       cleared: () => still,
       roll: () => 0,
       sideOf: () => 0,
+      poisoned: () => false,
       blast: bang.blast
     },
     (event) => events.push(event)
@@ -203,6 +204,7 @@ test('the falls are ROLLED off the battle stream — seventeen, exe range', { ta
       cleared: () => true,
       roll: () => rolls[handed++ % rolls.length],
       sideOf: () => 0,
+      poisoned: () => false,
       blast: () => {}
     },
     () => {}
@@ -229,6 +231,7 @@ test('an overkill skips the CLIP — and its bang is wider and weaker', { tag: '
       cleared: () => true,
       roll: () => 0,
       sideOf: () => 0,
+      poisoned: () => false,
       blast: bang.blast
     },
     (event) => events.push(event)
@@ -270,6 +273,7 @@ test('a death in the water sinks WHILE the clip plays and goes off down there', 
       cleared: () => true,
       roll: () => 0,
       sideOf: () => 0,
+      poisoned: () => false,
       blast: bang.blast
     },
     (event) => events.push(event)
@@ -306,4 +310,34 @@ test('a death in the water sinks WHILE the clip plays and goes off down there', 
     }
   ])
   expect(pig.gone).toBe(true)
+})
+
+test('the dying carries the gas bit, for the noise it dies on', { tag: '@nodata' }, () => {
+  // exe: anim/faces.md, 0x46F881 — the dying arm tests the poison bit at the
+  // dying clip's start, so the bit is the body's at THAT moment, not the blow's.
+  const events: BattleEvent[] = []
+  const sick = pigAt(0, 0, 0, 1)
+  const well = pigAt(100, 0, 0, 2)
+  const corpses = createCorpses(
+    {
+      anim: stubAnim(),
+      query: terrain(() => 0),
+      tumbling: () => false,
+      cleared: () => true,
+      roll: () => 0,
+      sideOf: () => 0,
+      poisoned: (pig) => pig === sick,
+      blast: () => {}
+    },
+    (event) => events.push(event)
+  )
+  corpses.claim(sick, false)
+  corpses.claim(well, false)
+  for (let step = 0; step < QUIET_STEPS; step++) corpses.update(STEP_SECONDS)
+  const dying = events.filter(
+    (event): event is Extract<BattleEvent, { kind: 'dying' }> => event.kind === 'dying'
+  )
+  expect(dying).toHaveLength(2)
+  expect(dying.find((event) => event.pig === sick.id)).toMatchObject({ poisoned: true })
+  expect(dying.find((event) => event.pig === well.id)).toMatchObject({ poisoned: false })
 })
