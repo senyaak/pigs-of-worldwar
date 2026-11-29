@@ -37,6 +37,10 @@ export type BattleEvent =
   // ——— weapons ———
   /** A gun went off: the report is per weapon. */
   | { kind: 'fired'; skill: number }
+  /** A BURST made its own noise, apart from its rounds' reports — on the
+   * frames `Cadence.noise` names (lib/game/projectile.ts); the sound is per
+   * weapon (audio/battle.ts, `BURST_SOUND`). */
+  | { kind: 'burstNoise'; skill: number }
   /** The weapon went AWAY — the turn's end holsters whatever was still in
    * hand (lib/game/battle.ts, `endTurnBeat`). The sound is S_UNHOLS
    * (audio/battle.ts). */

@@ -34,7 +34,5 @@
   `Chars/WEAPONS.MAD` stops at 27 (`WEAPON_MODEL` in
   `src/lib/game/weapons.ts`), the same gap the rocket's model 29 has.
   Owned by [#327](https://github.com/senyaak/pigs-of-worldwar/issues/327).
-- `[gap]` **The dashboard lens is drawn half full.** `library/lens.md` has the
-  launcher among the skills whose lens is the full red disc; `lensFor`
-  (`src/renderer/src/ui/battle/lines.ts`) fills it only for a contact weapon.
-  Owned by [#326](https://github.com/senyaak/pigs-of-worldwar/issues/326).
+- `[exe]` **Its gauge wears the whole red lens**, as the bazooka's does
+  ([../hud.md](../hud.md), `library/lens.md`).

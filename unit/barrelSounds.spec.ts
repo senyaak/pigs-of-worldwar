@@ -6,13 +6,14 @@
 // `skill - 6`, and every arm that makes a report plays it with
 // `Sound::Play(index, volume, pitch)` — both of the last two percentages of
 // nominal (anim/audio-events.md). Index to file is `Audio/sfxday.srl`'s own
-// order: 36 L_BAZOO, 41 L_MORT, 42 L_PISTOL, 43 L_RIFLE.
+// order: 36 L_BAZOO, 37 L_FLAME, 38 L_HVYMG, 41 L_MORT, 42 L_PISTOL, 43 L_RIFLE.
 
 import { test, expect } from '@playwright/test'
 
 import { SILENT } from '../src/renderer/src/audio/bank'
 import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
+import type { BattleEvent } from '../src/lib/game/events'
 
 interface Heard {
   name: string
@@ -20,16 +21,19 @@ interface Heard {
   rate: number
 }
 
-/** The sounds one `fired` of `skill` asks the bank for. */
-const report = (skill: number): Heard[] => {
+/** The sounds one event asks the bank for. */
+const heard = (event: BattleEvent): Heard[] => {
   const played: Heard[] = []
   const bank: Bank = {
     ...SILENT,
     play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
   }
-  createBattleAudio(() => bank).listen({ kind: 'fired', skill })
+  createBattleAudio(() => bank).listen(event)
   return played
 }
+
+/** The sounds one `fired` of `skill` asks the bank for. */
+const report = (skill: number): Heard[] => heard({ kind: 'fired', skill })
 
 test('the RIFLE is L_RIFLE, flat', { tag: '@nodata' }, () => {
   // exe: weapons/fire/bazooka.md, skill 7's arm 0x47a2f6 — Sound::Play(0x2B, 100, 100) at 0x47a32b; 43 is L_RIFLE
@@ -39,6 +43,18 @@ test('the RIFLE is L_RIFLE, flat', { tag: '@nodata' }, () => {
 test('the SNIPER RIFLE is the rifle’s report played deeper, at pitch 90', { tag: '@nodata' }, () => {
   // exe: weapons/fire/bazooka.md, skill 11's arm 0x47a4cc — Sound::Play(0x2B, 100, 0x5A) at 0x47a501
   expect(report(11)).toEqual([{ name: 'L_RIFLE', gain: 1, rate: 0.9 }])
+})
+
+test('the HEAVY M-GUN is its own L_HVYMG, at pitch 85, every round', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/burst.md, skill 10's arm 0x47A67D — Sound::Play(0x26, 100, 0x55) at 0x47A6B2; 38 is L_HVYMG
+  expect(report(10)).toEqual([{ name: 'L_HVYMG', gain: 1, rate: 0.85 }])
+})
+
+test('a FLAME THROWER round makes no report; its burst plays L_FLAME', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/burst.md, skill 14's arm 0x47A951..0x47AA0F calls Sound::Play nowhere
+  expect(report(14)).toEqual([])
+  // exe: weapons/fire/burst.md, the burst routine's Sound::Play(0x25, 100, 100) at 0x479E3C; 37 is L_FLAME
+  expect(heard({ kind: 'burstNoise', skill: 14 })).toEqual([{ name: 'L_FLAME', gain: 1, rate: 1 }])
 })
 
 test('the GRENADE LAUNCHER is the bazooka’s L_BAZOO', { tag: '@nodata' }, () => {
