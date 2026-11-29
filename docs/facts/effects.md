@@ -61,6 +61,21 @@
   child's flag `[+0xD1]`, whose reader is not traced. The shells' and missiles' ids
   that read row 1 too (0x44, 0x45, 0x4D, 0x4E, 0x50..0x52) reach it with their
   weapons.
+- **TNT and the SUPER TNT go off as row 15: a dim cloud under three rising rings,
+  no red.** `[exe]` Rows 53 and 52 share the destructor arm 0x4340c6, which spawns
+  effect 0x59 where a grenade's spawns 0x54 (`weapons/mines.md`), and 0x59 is the
+  one id that reads parameter row 15 (`effects/parameters.md`, the slot map at
+  0x489680; `effects/rows.md`, § Row 15). On frame 1 a seventy-sprite (5,2,0)
+  cloud, up 5, out 3, gravity 30; a ring 100 over the charge, growth 140 slowing
+  by 3 a frame, spread 55, in a warm (15,13,7), living ten frames; and five grey
+  puffs shot straight up (up 90, out 0, gravity 32). On frame 3 two (13,13,6)
+  puffs, on frame 4 four grey ones, and on frames 5 and 9 the second and third
+  rings, the same but 300 and 600 up and shorter-lived (steps 12 and 15). So a
+  column of shockwaves climbs over the blast where a grenade throws a red
+  fireball. `TNT_EFFECT` in `lib/game/effects.ts` carries it, `unit/tntBurst.spec.ts`
+  holds it to the row and `e2e/002/tnt-burst.spec.ts` reads the rings on the
+  canvas. What the charges do is unchanged: damage, reach and force are their rows'
+  (`lib/game/grenade.ts`).
 - **Every stage goes off on the tick the effect's counter reads `when + 1`.**
   `[exe]` All twelve take one off the counter before comparing, and the counter,
   0 at birth, has already ticked by then: a `when` byte of 0 is the effect's first
