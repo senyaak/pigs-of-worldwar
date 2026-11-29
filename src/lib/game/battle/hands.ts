@@ -17,7 +17,8 @@ export const advanceHands = (
   turning: number,
   barrel: readonly [number, number] | null
 ): Weapon => {
-  const { anim, swings, heals, pockets, hides, sacrifice, emit, sights, attack, state } = core
+  const { anim, swings, heals, pockets, hides, sacrifice, firstAid, emit, sights, attack, state } =
+    core
   // The swing, after the pig has been placed: the blade's own points come off
   // the HAND bone, so where the pig is standing has to be settled first. It
   // may put the weapon away on the way out — the last bayonet.
@@ -35,6 +36,9 @@ export const advanceHands = (
   // actor: the pig it is spending is the one it was begun with, and by the
   // time this lands the turn may already have moved on.
   sacrifice.update(delta)
+  // …and the first-aid kit's fuse and clip, whose end is where the points go
+  // back on (lib/game/firstAid.ts).
+  firstAid.update(delta)
 
   // The gauge and the fuse, after the pig has been placed for the same reason
   // a swing is: the muzzle comes off the HAND bone (lib/game/attack.ts).
