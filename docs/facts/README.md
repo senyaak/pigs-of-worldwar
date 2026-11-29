@@ -76,6 +76,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/mines.md](weapons/mines.md) — what a projectile does to a mine in the ground
 - [weapons/mortar.md](weapons/mortar.md) — a lob with no gauge fires at full charge
 - [weapons/projectile-models.md](weapons/projectile-models.md) — a thrown grenade is drawn as `WE_GRE2`, off the map
+- [weapons/reachable.md](weapons/reachable.md) — which skills a player can get, and where: kits, crates, mounts and every drop
 - [weapons/shotgun.md](weapons/shotgun.md) — ten pellets, capped and multiplied
 - [weapons/suicide.md](weapons/suicide.md) — the suicide is seen before it lands
 - [weapons/super-airburst.md](weapons/super-airburst.md) — the super airburst bursts and throws two whole airbursts

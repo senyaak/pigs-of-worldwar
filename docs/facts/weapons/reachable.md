@@ -1,0 +1,85 @@
+# Which skills a player can get, and where
+
+The owner's order of 2026-11-29: nothing is built for a skill a player cannot
+meet. `e2e/000/skill-sources.spec.ts` measures it over the 61 shipped POGs and
+the 17 class kits and pins one row per skill. Its table is the reference; this
+file says what it found.
+
+## The verdicts
+
+- `[exe]` `[measured]` **CAMPAIGN** — the player can have it in the campaign:
+  1..21, 26..29, 31..48, 50..55, 57..59 and 65.
+- `[exe]` `[measured]` **CAMPAIGN-ENEMY — 56 SHOCKWAVE.** Only the ACE carries
+  it (class 16's kit, exe 0x4d02e0), and the only marker naming class 16 is an
+  enemy `AC_ME` on FINAL. The player meets it used against them, and can have
+  it only by stealing it (54 PICK POCKET) or from the crates the ACE spills
+  when it dies. The random drop also holds it, off the campaign.
+- `[exe]` `[measured]` **SKIRMISH only** — **22 ROLLER GRENADE, 24 FREEZE GAS,
+  25 MADNESS GAS, 49 MORTAR (the AM_TANK's).** No kit holds them and no
+  campaign map places them. FREEZE: crates on DVAL (6), ICE, DVAL2 (6).
+  MADNESS: crates on DBOWL (12), CMASS (9), DEMO2. Both are on the random
+  drop's list and the generated level's table too. 49 is in the AM_TANK's
+  magazine, and only the six `GEN*` sets place an AM_TANK.
+- `[exe]` `[measured]` **NOWHERE** — **0 NONE, 23 CONFUSION GAS, 30 GRENADE
+  LAUNCHER, and 60..64 and 66** (VEHICLE INOUT, BUILDING INOUT, EJECT PIG, MAP
+  VIEW, BINOCULARS, SURRENDER). Nothing below hands them over. For 60..64 and
+  66 this does not mean the player never has them. They are controls, and
+  what puts them on a pig's menu has not been read yet. The routes searched
+  are the ones listed below.
+
+## The routes, and where each was read
+
+- `[exe]` **The class kits.** `CLASS_KIT` (0x4d02e0, `lib/game/kits.ts`). A
+  kit counts for every class the promotion tree reaches from the GRUNT
+  (0..14, the pair table 0x4D2980, `lib/game/ranks.ts`), and for a class
+  outside it only on the maps whose markers name it (`lib/game/spawns.ts`).
+- `[exe]` `[measured]` **Placed crates.** A record with field 14 = 19, whose
+  contents go through the table 0x4D9DC8 (read at 0x4A5B7A, `Map::Load`
+  builds the crate at 0x4A5C0C).
+- `[exe]` `[measured]` **Objective drops.** A record whose command makes a
+  crate when its object is finished: field 14 = 1 or 13, run by 0x4AA170 (a
+  dummy broken, a crate taken, a pig, building or vehicle gone), or 7, run by
+  0x4A7730 when the object is re-filed on the ground. The loader turns field
+  15's high byte into a skill through 0x4D9DC8 for exactly these three
+  opcodes (0x4A624A), and 0xFF is health. Field 14 = 2, 8 and 14 make a
+  medal, not a skill. Disasm: `skills/crate-makers.md`.
+- `[exe]` `[measured]` **Mounts.** A pig inside fires from the mount's own
+  magazine: BIG_GUN 39..44 (`weapons/artillery.md`, 0x43F4B1), PILLBOX 45 and
+  46 (`weapons/emplaced.md`, 0x43F439), TANK 47 and 48 (0x499B09), AM_TANK 48
+  and 49 (0x499B90).
+- `[exe]` **The airship's wreck.** 57, 58 or 59 at `rand % 3`, on any map but
+  the training ground, while fewer than five crates are on the field
+  (`objects/airship.md`, 0x49AD7C).
+- `[exe]` **The random drop.** Only in a game of two or more players: the
+  battle's setup arms it on that branch alone (0x4307B0, 0x430862). A skill
+  crate rolls one of 31 skills, one in 31 each: 5, 6, 8, 9, 10, 14..18, 20,
+  21, 22, 24, 25, 26, 28, 29, 31..38, 50, 56..59 (GiveSkill, the table
+  0x465A28). It rolls 1, 2 or 3 of it at 7, 2 and 1 in ten.
+- `[exe]` **The generated level's crates.** Only on a generated level (map
+  id 0x35 and up, 0x453F8A): up to ten crates from a 19-row weighted table,
+  holding 10, 11, 13, 15, 16, 18, 21, 24, 25, 26, 28, 31, 32, 34, 38, 50, 54,
+  58, 59 (0x4532B0).
+- `[exe]` **The skip-turn ladder — the AI's alone.** An AI pig that ends turn
+  after turn with SKIP TURN is handed a crate at its feet: an unlimited 29
+  after four, two 57 after three more, an unlimited 50 after three more, five
+  58 after two more (0x496FDD..0x4972CA; the team test at 0x496ED6).
+- `[exe]` **A pig's death** spills its first four filled slots as crates
+  (`damage/remains.md`, 0x4684F7). **54 PICK POCKET** takes a whole slot from
+  any pig (`lib/game/pickpocket.ts`). Neither adds a skill that no pig on the
+  field already carries.
+- `[exe]` **65 SKIP TURN is always on the menu.** The menu builder writes it
+  as the last cell, unlimited, whatever the pig carries (`skills/notes.md`,
+  0x468F13).
+
+## Counted, and not counted
+
+- `[exe]` A record counts only if the loader builds it for that many players
+  (0x4a58cb, `existsForPlayers`): one player on a campaign map, any of one to
+  four elsewhere.
+- `[measured]` EASY and HILLBASE are shipped POGs that no map id names (the
+  table 0x4D1990), so nothing can load them and they count for nothing.
+- `[gap]` "Skirmish" means a map id past the campaign (26..58). Which of those
+  the level select actually offers has not been read.
+- `[exe]` A mode set through `[0x51ABC8]` swaps 23..26, 34 and 57..59 for 16,
+  and 20 for 10, in every crate it makes or opens (0x464309, 0x4655CC). Which
+  mode of play that is has not been read.
