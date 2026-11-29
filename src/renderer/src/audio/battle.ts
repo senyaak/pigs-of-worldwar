@@ -592,6 +592,13 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   crushed: { sound: 'E_1', volume: 100, pitch: 100 },
   /**
+   * A pig a turning gun swings into (lib/game/gunSweep.ts). Decoded, mix and
+   * all: the building's turn plays index **0x5A at 100/100** at the pig
+   * (0x44052B..0x440531, `objects/buildings.md`), P_SQUEA2 — the louder twin
+   * of the pain squeal, and the bat's only noise, standing pig or flying.
+   */
+  batted: { sound: 'P_SQUEA2', volume: 100, pitch: 100 },
+  /**
    * A MINE found by a foot. DECODED, mix and all, and the bank NAMES it: the
    * trigger plays index **0x28 at 100/100** (0x46c072, and the same call from the
    * two other things that set one off), and index 40 of `Audio/sfxday.srl` is

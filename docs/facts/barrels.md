@@ -63,10 +63,17 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   for the ten frames of `[pig+0x1A2]` (0x476D0F). The remake does it for the
   round alone (`clearsCarrier`), which is all the physics a round meets.
 
-- `[gap]` **A turning gun bats away the pigs it swings into**, twenty points to
-  one standing, and any other object stops the turn (`objects/buildings.md`,
-  0x4403F0..0x440571). Here a pig in the way is not touched and nothing stops
-  the turn: [#264](https://github.com/senyaak/pigs-of-worldwar/issues/264).
+- `[exe]` **A turning gun bats away the pigs it swings into, and anything else
+  stops it** (`objects/buildings.md` § It turns whole, 0x4403F0..0x440571). The
+  box is swept at its new yaw: a pig in it that is not already flying loses
+  twenty points (0x44044E), and every pig in it is thrown 64 a frame at 45° up
+  along the line from the gun's centre (0x44050C) with P_SQUEA2 at 100/100
+  (0x440531). A prop, a crate, a vehicle or another building in it keeps the old
+  yaw (0x44053F, 0x440571); the pigs it threw stay thrown, every one of them,
+  since the blocker does not stop the walk (0x440544..0x440554). A pig inside a
+  mount or in disguise is out of the physics and never swept (0x406AEA). Built
+  in `lib/game/gunSweep.ts`. A dead pig is not swept, as no blast or ram sweeps
+  one here.
 
 - `[gap]` **The turn runs a tank-engine loop** that rises in pitch while it
   moves and fades over 25 frames after (`objects/buildings.md` § The motor).

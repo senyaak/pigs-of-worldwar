@@ -76,6 +76,9 @@ export type BattleEvent =
       /** A METAL thing took it — a gun, a machine, a drum — which is what
        * `I_METAL` is (play: "взрыв по танку, пушке и прочему"). */
       metal?: boolean
+      /** The arm that dealt it plays a sound of its OWN in place of the pain
+       * squeal — a turning gun's bat (`batted`, 0x440531). */
+      ownSound?: boolean
     }
   /** The training ground's floor caught this pig: it fell under one point and
    * was left on one (lib/game/health.ts, `hurtPig`). No cause is named because
@@ -93,6 +96,10 @@ export type BattleEvent =
    * of it, sound 0x0c at the pig (0x46d857); the death is the `killed` that
    * follows (lib/game/crush.ts). */
   | { kind: 'crushed'; pig: PigId; at: Point }
+  /** A turning BIG_GUN or PILLBOX swung into this pig and threw it — P_SQUEA2
+   * at volume and pitch 100 at the pig, standing or flying (0x440531,
+   * lib/game/gunSweep.ts). */
+  | { kind: 'batted'; pig: PigId; at: Point }
   /** …and now — everything at rest, everyone out of the water — its DYING
    * CLIP has started (lib/game/corpses.ts). The moment is the exe's own state
    * 6 → 7 edge: death at `killed` is a state change and a ragdoll, the dying
