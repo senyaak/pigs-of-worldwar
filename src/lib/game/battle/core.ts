@@ -137,6 +137,8 @@ export function createCore(parts: BattleParts): BattleCore {
       // …and it leaves the way the carrier points, whatever the pig faces.
       return { from, heading: carrierHeading(housing.box), carrier: housing.id }
     },
+    // …and the round comes out of the mount's own magazine (lib/game/magazine.ts).
+    magazine: (pig) => indoors.inside(pig)?.magazine ?? null,
     anim,
     clips: parts.clips,
     bark: () =>

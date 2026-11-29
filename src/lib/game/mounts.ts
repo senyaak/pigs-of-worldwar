@@ -15,7 +15,9 @@
 
 import { barrelRange, buildingHeal, buildingRoom, buildingSkills } from './buildings'
 import type { BuildingHeal } from './buildings'
-import { turretRange, vehicleRoom, vehicleSkills } from './vehicles'
+import { turretRange, vehicleMagazine, vehicleRoom, vehicleSkills } from './vehicles'
+import { UNLIMITED } from './inventory'
+import type { Slot } from './inventory'
 import { SKILL } from './skills'
 
 /** Which of the exe's two classes a mount is. */
@@ -28,6 +30,20 @@ export const mountRoom = (mount: MountClass, kind: number): number =>
 /** What the skill menu offers whoever is inside it. */
 export const mountSkills = (mount: MountClass, kind: number): number[] =>
   mount === 'vehicle' ? vehicleSkills(kind) : buildingSkills(kind)
+
+/**
+ * A fresh, full magazine for a mount of this class and kind — the cells its
+ * constructor fills, with their amounts (lib/game/magazine.ts spends them).
+ *
+ * A vehicle's carry the exe's amounts (lib/game/vehicles.ts,
+ * `vehicleMagazine`). A building's are unlimited here: their amounts are not
+ * built yet (the BIG_GUN's shells are #79's; the PILLBOX's three rounds each
+ * are `weapons/emplaced.md`, 0x43F439).
+ */
+export const mountMagazine = (mount: MountClass, kind: number): Slot[] =>
+  mount === 'vehicle'
+    ? vehicleMagazine(kind)
+    : buildingSkills(kind).map((skill) => ({ skill, amount: UNLIMITED }))
 
 /**
  * Whether it puts a weapon in their trotters at all.

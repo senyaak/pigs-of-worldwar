@@ -105,7 +105,8 @@ test.describe('a mount is a mount, whichever class it is', () => {
     // Kind 3 means M_TENT2 to a building and TANK to a vehicle — the bug this
     // dispatch exists to prevent.
     expect(mountSkills('building', 3)).toEqual([])
-    expect(mountSkills('vehicle', 3)).toEqual([47, 48, 49])
+    // exe: skills/crate-makers.md § The vehicles' magazines, 0x499B09 — a TANK's two.
+    expect(mountSkills('vehicle', 3)).toEqual([47, 48])
     expect(mountRoom('building', 3)).toBe(4)
     expect(mountRoom('vehicle', 3)).toBe(1)
     expect(mountBarrel('building', 3)).toBeNull()

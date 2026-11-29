@@ -19,6 +19,8 @@
 //
 // Pure data, no state. Game space, Y-down.
 
+import { UNLIMITED } from './inventory'
+import type { Slot } from './inventory'
 import { SKILL } from './skills'
 
 /**
@@ -114,23 +116,50 @@ export const vehicleRoom = (kind: number): number => VEHICLE_ROW[kind]?.[1] ?? 1
  * and a BOAT is a hull. The three skills are the icon names' own claim as well:
  * `tankairb`, `tankbazo`, `tankmort` (lib/game/skills.ts, `SKILL_ICON`).
  *
+ * **But no tank has all three.** `[exe]` the constructor fills a two-slot
+ * magazine at `[veh+0x84]` on the kind, `skills/crate-makers.md` § The
+ * vehicles' magazines and `skills/menu.md` § A vehicle's magazine:
+ *
+ * - kind 3 TANK (0x499B09): 47 TANK AIRBURST with ONE round, 48 TANK BAZOOKA
+ *   unlimited;
+ * - kind 1 AM_TANK (0x499B90): 48 unlimited, 49 TANK MORTAR with ONE round.
+ *
+ * Unlimited is the constructor's −1 (`ebp`, set at 0x4999EC). The rounds are
+ * the VEHICLE's, not the pig's, so they outlast whoever is inside: each
+ * mount carries its own copy (lib/game/indoors.ts, `Building.magazine`).
+ *
  * **The two carriers offer 62 EJECT PIG**, and nothing else: `[exe]` the
  * constructor fills the first cell of kinds 0 and 4 with {62, 0} (0x499C15,
  * 0x499C1F) and sets the count to one (0x499C27), `skills/menu.md` § A
  * vehicle's magazine. It is no weapon — `Pig::Shoot`'s fire table stops at 61 —
- * and what it does is `ejectPig.ts`.
+ * and what it does is `ejectPig.ts`; its amount is kept at the passengers by
+ * `ejectAmount`, not by this table.
+ *
+ * BOAT, AIRSHIP1 and PP1 get no magazine at all.
  */
-const VEHICLE_SKILLS: readonly (readonly number[])[] = [
-  [SKILL.EJECT_PIG], // 0 AMLAUNCH — a carrier
-  [47, 48, 49], // 1 AM_TANK
+const VEHICLE_MAGAZINE: readonly (readonly Slot[])[] = [
+  [{ skill: SKILL.EJECT_PIG, amount: 0 }], // 0 AMLAUNCH — a carrier
+  [
+    { skill: SKILL.TANK_BAZOOKA, amount: UNLIMITED },
+    { skill: SKILL.TANK_MORTAR, amount: 1 }
+  ], // 1 AM_TANK
   [], // 2 BOAT
-  [47, 48, 49], // 3 TANK
-  [SKILL.EJECT_PIG], // 4 CARRY — a carrier
+  [
+    { skill: SKILL.TANK_AIRBURST, amount: 1 },
+    { skill: SKILL.TANK_BAZOOKA, amount: UNLIMITED }
+  ], // 3 TANK
+  [{ skill: SKILL.EJECT_PIG, amount: 0 }], // 4 CARRY — a carrier
   [], // 5 AIRSHIP1 — not something a pig gets into
   [] // 6 PP1
 ]
 
-export const vehicleSkills = (kind: number): number[] => [...(VEHICLE_SKILLS[kind] ?? [])]
+/** A fresh, full magazine for a vehicle of this kind, in the exe's cell order. */
+export const vehicleMagazine = (kind: number): Slot[] =>
+  (VEHICLE_MAGAZINE[kind] ?? []).map((slot) => ({ ...slot }))
+
+/** The skills a vehicle of this kind offers, full or not. */
+export const vehicleSkills = (kind: number): number[] =>
+  vehicleMagazine(kind).map((slot) => slot.skill)
 
 /**
  * How far the TURRET elevates, in the 4096-unit circle — `[0, 0x400]` for the
