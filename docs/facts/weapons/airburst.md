@@ -24,6 +24,19 @@
   tank's airburst (47, row 48) has it set and goes the same way.
   `Lob.handDetonate` in `lib/game/grenade.ts`, read by `lobs.ts`'s
   `detonateNow`; `unit/handDetonate.spec.ts`.
+- `[exe]` **The press is the pig's own, and reaches its last shot and the
+  chain behind it.** It goes to `[pig+0x16C]`, the shot the pressing pig
+  last fired (0x494829), and 0x435B90 passes it on to the next shot in that
+  one's chain before finishing it (0x435E6F), up to the first without the
+  flag. A burst chains the children it makes behind itself, in the order
+  made; a shot's end hands the pointer to its previous, else its next, else
+  nobody — and to nobody at once when its arm clears the tail's flag, as
+  the airburst's does (0x4357F4, 0x43588F..0x4358EE; `weapons/missiles.md`
+  § Which shots one press reaches). So once an airburst has burst the next
+  press reaches none of its sub-shells, which have no flag anyway; after a
+  cluster has burst it reaches every bomblet, and after one bomblet has gone
+  off on its own, the one made before it and those after. `lib/game/shotChain.ts`,
+  kept by `lobs.ts`; `unit/handDetonate.spec.ts`, `unit/cluster.spec.ts`.
 - `[gap]` **Its bursts are drawn as a grenade's.** The shell's effect 0x5A is
   parameter row 3 and its children's 0x4A is row 6 (`weapons/cluster.md`);
   `effectField.ts` draws neither row for those ids and falls to row 0, and so

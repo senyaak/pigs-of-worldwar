@@ -8,13 +8,20 @@
 // +0x1D, copied by the constructor (0x4320CB). It is its own byte, not the
 // contact class: the two AIRBURSTS are contact shells and carry it, the
 // bazooka's rocket and the mortar's shell are contact shells and do not.
+//
+// WHICH shots it reaches is § Which shots one press reaches, beside it: the
+// pig's own parked shot `[pig+0x16C]` (0x494829) and every shot chained behind
+// it that passes 0x435B90's entry (the recursion at 0x435E6F). A burst chains
+// its children behind itself, and the destructor's tail hands the pointer to
+// the ended shot's previous, else its next — or to nobody after the arms that
+// clear its flag, the AIRBURST's among them (0x4357F4, 0x43588F..0x4358EE).
 
 import { test, expect } from '@playwright/test'
 
 import { createAttack } from '../src/lib/game/attack'
 import { createLobs } from '../src/lib/game/lobs'
 import type { Lobs } from '../src/lib/game/lobs'
-import { lobOf } from '../src/lib/game/grenade'
+import { BOMBLET, lobOf } from '../src/lib/game/grenade'
 import { SKILL } from '../src/lib/game/skills'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Bullets } from '../src/lib/game/bullets'
@@ -31,6 +38,7 @@ const SUPER = 32
 const BAZOOKA = 29
 const MORTAR = 28
 const GRENADE = 19
+const CLUSTER = 20
 const PYROTECH = 3
 const STEP = 1 / 60
 /** Frames the gauge is held before the release throws: a short lob, long
@@ -92,10 +100,11 @@ interface Burst {
 
 /**
  * A PYROTECH on flat ground at zero firing `skill` through the REAL attack and
- * the REAL lobs, a second press `PRESS_AFTER` frames after it leaves; a body is
- * stood at the core of every burst the moment it is announced.
+ * the REAL lobs, pressing again `presses` frames after it leaves; a body is
+ * stood at the core of every burst the moment it is announced. `second` is
+ * what the first of those presses answered.
  */
-function fireAndPress(skill: number): { second: string; bursts: Burst[] } {
+function fireAndPress(skill: number, presses: number[] = [PRESS_AFTER]): { second: string; bursts: Burst[] } {
   const bursts: Burst[] = []
   const body: Target = { id: 1000, x: 0, y: 0, z: 0, health: 100000, structure: false, metal: false }
   const targets: Target[] = [body]
@@ -153,9 +162,10 @@ function fireAndPress(skill: number): { second: string; bursts: Burst[] } {
   let settled = false
   for (; frame < 2400 && !settled; frame++) {
     if (frame === HELD_FRAMES) attack.hold(false)
-    if (leftAt !== null && frame - leftAt === PRESS_AFTER) {
+    if (leftAt !== null && presses.includes(frame - leftAt)) {
       attack.press()
-      second = attack.begin(pig, skill)
+      const answer = attack.begin(pig, skill)
+      if (second === 'not pressed') second = answer
     }
     attack.update(STEP, pig, skill)
     lobs.update(STEP)
@@ -197,6 +207,107 @@ test('R1: …and a 32 SUPER AIRBURST the same, for its fifty', { tag: '@nodata' 
   expect(bursts.filter((one) => one.effect === 0x53)).toHaveLength(2)
 })
 
+test('a press after a 32 SUPER AIRBURST has burst bursts both its airbursts where they fly', { tag: '@nodata' }, () => {
+  const AGAIN = PRESS_AFTER + 10
+  const { bursts } = fireAndPress(SUPER, [PRESS_AFTER, AGAIN])
+  expect(bursts[0].effect).toBe(0x5a)
+  expect(bursts[0].after).toBe(PRESS_AFTER)
+  // exe: weapons/missiles.md § Which shots one press reaches — the super's arm
+  // chains its two airbursts behind itself and reaches the tail with its flag
+  // set (0x433995..0x4339A1), so the tail parks the FIRST on the pig
+  // (0x4358CA..0x4358D9); the press goes to it, and 0x435B90 recurses into the
+  // second (0x435E6F). Both rows carry +0x1D = 1 and both start in state 2.
+  // So both go off at that press, in the air, each on the mark (0x53, 0x4333DC)
+  const second = bursts.filter((one) => one.after === AGAIN)
+  expect(second.map((one) => one.effect)).toEqual([0x53, 0x53])
+  for (const one of second) expect(one.y).toBeLessThan(-100)
+  // …and each lets its five sub-shells go (0x4333DC): ten 0x4A after them.
+  expect(bursts.filter((one) => one.effect === 0x4a)).toHaveLength(10)
+})
+
+test('a press after a 31 AIRBURST has burst reaches none of its sub-shells', { tag: '@nodata' }, () => {
+  const AGAIN = PRESS_AFTER + 10
+  const { bursts } = fireAndPress(AIRBURST, [PRESS_AFTER, AGAIN])
+  expect(bursts[0].after).toBe(PRESS_AFTER)
+  // exe: weapons/missiles.md § Which shots one press reaches — the AIRBURST's
+  // arm ends at 0x4357F4 (0x433755, 0x43375E), which clears the tail's flag, so
+  // its end leaves the pig's pointer nil (0x4358BB): the second press reaches
+  // no shot, and the five sub-shells (row 11, +0x1D = 0) fly on to the ground
+  expect(bursts.filter((one) => one.after === AGAIN)).toHaveLength(0)
+  const shells = bursts.slice(1)
+  expect(shells.map((one) => one.effect)).toEqual([0x4a, 0x4a, 0x4a, 0x4a, 0x4a])
+  for (const one of shells) {
+    expect(one.after).toBeGreaterThan(AGAIN)
+    expect(one.y).toBeCloseTo(0, 6)
+  }
+})
+
+/** Bare lobs on flat ground with a scripted random stream, the press driven by
+ * hand: `rolls` are handed out first, then 0.99 for ever. */
+function bareLobs(rolls: number[] = []): { lobs: Lobs; blasts: number[] } {
+  const blasts: number[] = []
+  const queue = [...rolls]
+  const lobs = createLobs(
+    {
+      pigs: () => [],
+      targets: [],
+      present: () => true,
+      training: false,
+      query: terrain(() => 0),
+      obstacles: new ObstacleField([]),
+      mines: { tread: () => false } as never,
+      pose: { boneToWorld: () => ({ x: 0, y: -300, z: 0 }) },
+      random: () => queue.shift() ?? 0.99
+    },
+    (event) => {
+      if (event.kind === 'blasted') blasts.push(event.effect)
+    }
+  )
+  return { lobs, blasts }
+}
+
+test('a bomblet that goes off on its own moves the press to the one made before it', { tag: '@nodata' }, () => {
+  // The canister's fuse roll, then the five bomblets' in the order they are
+  // pushed — the vertical, then the four of the ring. The ring's THIRD rolls 0
+  // and the rest 0.99: seven frames of fuse fewer (grenade.ts, `FUSE_JITTER`),
+  // so it goes first.
+  const { lobs, blasts } = bareLobs([0, 0.99, 0.99, 0.99, 0, 0.99])
+  const pig = pigOf(PYROTECH)
+  pig.holding = CLUSTER
+  expect(lobs.throwOne(pig, AIM, 0x800)).toBe(true)
+  lobs.detonateNow(pig.id)
+  const [vertical, ring1, ring2, ring3, ring4] = lobs.all()
+  expect(lobs.all().every((one) => one.skill === BOMBLET)).toBe(true)
+  for (let frame = 0; frame < 2400 && lobs.all().length === 5; frame++) lobs.update(STEP)
+  expect(lobs.all()).not.toContain(ring3)
+  blasts.length = 0
+  lobs.detonateNow(pig.id)
+  // exe: weapons/missiles.md § Which shots one press reaches — the cluster
+  // makes the ring first and the vertical last (0x4329B0) and chains them in
+  // that order behind the canister (0x43290E); a bomblet's end (kind 33's arm,
+  // its flag set) cuts it out and parks the one BEFORE it (0x4358C3..0x4358D9).
+  // So the press goes to the ring's second and runs on through the fourth and
+  // the vertical (0x435E6F); the ring's first, before it, is not reached
+  expect(blasts).toEqual([0x47, 0x47, 0x47])
+  expect(lobs.all()).toEqual([ring1])
+  for (const gone of [vertical, ring2, ring4]) expect(lobs.all()).not.toContain(gone)
+})
+
+test("a press reaches only the pressing pig's own shot", { tag: '@nodata' }, () => {
+  const { lobs, blasts } = bareLobs()
+  const thrower = pigOf(PYROTECH)
+  const other = pigOf(PYROTECH)
+  other.id = thrower.id + 1
+  thrower.holding = GRENADE
+  expect(lobs.throwOne(thrower, AIM, 0x800)).toBe(true)
+  // exe: weapons/missiles.md, 0x494829 — the press goes to the pressing pig's
+  // own `[pig+0x16C]`, and nothing is parked on this one
+  lobs.detonateNow(other.id)
+  expect(blasts).toEqual([])
+  lobs.detonateNow(thrower.id)
+  expect(blasts).toEqual([0x54])
+})
+
 test('UNCHANGED: a 29 BAZOOKA rocket flies on to the ground through a second press', { tag: '@nodata' }, () => {
   const { second, bursts } = fireAndPress(BAZOOKA)
   expect(second).toBe('none')
@@ -218,31 +329,16 @@ test('UNCHANGED: a 28 MORTAR shell flies on to the ground through a second press
 })
 
 test('a planted TNT lying beside a thrown grenade is not set off by the press', { tag: '@nodata' }, () => {
-  const blasts: number[] = []
-  const lobs = createLobs(
-    {
-      pigs: () => [],
-      targets: [],
-      present: () => true,
-      training: false,
-      query: terrain(() => 0),
-      obstacles: new ObstacleField([]),
-      mines: { tread: () => false } as never,
-      pose: { boneToWorld: () => ({ x: 0, y: -300, z: 0 }) },
-      random: () => 0
-    },
-    (event) => {
-      if (event.kind === 'blasted') blasts.push(event.effect)
-    }
-  )
+  const { lobs, blasts } = bareLobs()
   const pig = pigOf(PYROTECH)
   pig.holding = SKILL.TNT
   expect(lobs.plant(pig)).toBe(true)
   pig.holding = GRENADE
   expect(lobs.throwOne(pig, AIM, 0x800)).toBe(true)
-  lobs.detonateNow()
-  // exe: weapons/missiles.md, 0x435B90 — row 24 (the grenade) has +0x1D = 1,
-  // row 53 (TNT) has 0: the grenade's 0x54 goes, the charge stays where it lies
+  lobs.detonateNow(pig.id)
+  // exe: weapons/missiles.md, 0x435B90 — the throw parks the grenade on the pig
+  // over the charge (0x494829), row 24 (the grenade) has +0x1D = 1 and nothing
+  // is chained behind it: the grenade's 0x54 goes, the charge stays where it lies
   expect(blasts).toEqual([0x54])
   expect(lobs.all().map((one) => one.skill)).toEqual([SKILL.TNT])
 })

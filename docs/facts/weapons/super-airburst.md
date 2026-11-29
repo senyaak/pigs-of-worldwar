@@ -31,6 +31,14 @@
   airburst: row 1's +0x1D is 1 (`weapons/missiles.md`, 0x435B90). Its fifty
   go off in the air and its two airbursts leave from there.
   `unit/handDetonate.spec.ts`.
+- `[exe]` **A press after it has burst bursts both its airbursts where they
+  fly.** Its arm chains the two behind itself and hands the pig's pointer on
+  (0x433995..0x4339A1, 0x4358CA..0x4358D9): the press goes to the first and
+  passes on to the second (0x435E6F), and both carry the flag
+  (`weapons/missiles.md` § Which shots one press reaches). Once the first has
+  burst on its own the pointer is nobody's ([airburst.md](airburst.md)) until
+  its five sub-shells are gone too, and then it is the second's.
+  `lib/game/shotChain.ts`; `unit/handDetonate.spec.ts`.
 - `[gap]` **The airburst's other three gaps are the super's too.** Its own 0x5A is row 3,
   drawn here as row 0 ([#245](https://github.com/senyaak/pigs-of-worldwar/issues/245)); id 389 is `WE_SUPAB` in the name table
   (`objects/name-table.md`), and it flies as the hand's `airbrst` ([#246](https://github.com/senyaak/pigs-of-worldwar/issues/246)); its

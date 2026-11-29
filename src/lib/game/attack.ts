@@ -200,13 +200,15 @@ export function createAttack(parts: AttackParts): Attack {
       if (!requested) return 'none'
       requested = false
       // A grenade already in the air answers the button before anything else
-      // does: a fresh press goes to the shot in the air, and one whose row
-      // carries the hand-detonate flag goes off where it is (0x494839,
-      // `weapons/missiles.md`; which rows do is `Lob.handDetonate`). THROWN ones
+      // does: a fresh press goes to the shot this pig last fired, `[pig+0x16C]`,
+      // and one whose row carries the hand-detonate flag goes off where it is,
+      // with the shots chained behind it (0x494829, 0x494839,
+      // `weapons/missiles.md`; which rows do is `Lob.handDetonate`, which shots
+      // lib/game/shotChain.ts). THROWN ones
       // only: a charge lying where the pig planted it is not something a second
       // press blows up — both TNTs' rows have the flag clear.
       if (grenades.thrown() > 0) {
-        grenades.detonateNow()
+        grenades.detonateNow(acting.id)
         return 'none'
       }
       // …and so does a JETPACK being ridden: the press while it is up goes to
