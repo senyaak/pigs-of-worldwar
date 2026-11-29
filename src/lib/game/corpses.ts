@@ -127,6 +127,15 @@ export interface Corpses {
    */
   playing(): number
   /**
+   * Whether THIS pig's dying is on: the exe's state 7. The state-6 arm takes
+   * the body out of the physics on its way there, `[body+0x44] |= 1` at
+   * 0x46F6F4, once the body is at rest (0x46F638..0x46F6E9) and just before it
+   * writes the 7 (0x46F732), and a body out of the physics is never among a
+   * sweep's candidates (`movement/sweep.md` § The candidates,
+   * 0x406A3C..0x406A42). A corpse still riding its blow (state 6) is in it.
+   */
+  playingOut(pig: Pig): boolean
+  /**
    * The body whose DYING is on right now — where it lies THIS step, or null
    * while nobody's clip plays. The exe's mode 16, WATCHING DYING PIG: the
    * battle mirrors this onto the aftermath camera every frame, the way it
@@ -327,6 +336,7 @@ export function createCorpses(
 
     live: () => dying.length,
     playing: () => dying.reduce((count, one) => count + (one.riding ? 0 : 1), 0),
+    playingOut: (pig) => dying.some((one) => one.pig === pig && !one.riding),
     watching: () => {
       const one = dying.find((corpse) => !corpse.riding)
       return one
