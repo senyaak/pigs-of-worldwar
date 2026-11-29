@@ -146,7 +146,7 @@ test('12 SHOTGUN: ten pellets, 4500 of reach, 30 points and a knock climbing by 
   expectKnock(knock, [6, 12, 18, 24, 30, 36, 42, 48, 54, 60])
 })
 
-test('13 SUPER SHOTGUN: ten pellets, 4500 of reach and 30 points, its knock DIFFERS from the exe (#202)', async () => {
+test('13 SUPER SHOTGUN: ten pellets, 4500 of reach, 30 points and a knock climbing by 48 to 480', async () => {
   const { rounds, reach, damage, lost, knock } = await fireAtDummy(SUPER_SHOTGUN)
   // exe: weapons/fire/shotgun.md, 0x47A7B0: the one arm of 12 and 13, ten projectiles.
   expect(rounds).toBe(10)
@@ -156,10 +156,10 @@ test('13 SUPER SHOTGUN: ten pellets, 4500 of reach and 30 points, its knock DIFF
   // 0x47878F: kind 0x13 has `edi` 5: the first pellet 15, four absorbed, five at 3.
   expect(damage).toEqual([15, 3, 3, 3, 3, 3])
   expect(lost).toBe(30)
-  // DIFFERS, #202: the remake's row 13 carries the shotgun's 6 a pellet. exe:
-  // weapons/fire/hit-by-projectile.md, 0x478A92: the 6 is for kind 0x12 ALONE, and
-  // this is kind 0x13, so each pellet adds the literal 0x30: 48, 96 .. 480.
-  expectKnock(knock, [6, 12, 18, 24, 30, 36, 42, 48, 54, 60])
+  // exe: weapons/fire/hit-by-projectile.md, 0x478A92: the 6 is for kind 0x12 ALONE;
+  // this is kind 0x13, so each pellet adds the literal 0x30 (0x478A9D), and
+  // 0x4A9260 is an ADD, so ten pellets stack: 48, 96 .. 480.
+  expectKnock(knock, [48, 96, 144, 192, 240, 288, 336, 384, 432, 480])
 })
 
 test('14 FLAME THROWER: 3000 of reach and a knock of 48, KNOWN SHORT of its seventeen rounds and its first round ×5 (#201)', async () => {

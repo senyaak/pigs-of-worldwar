@@ -80,9 +80,10 @@ const HIT_RISE = 320
  * же гасится … тупо дёргается на месте." So the knock wears the ENGINE'S
  * OWN throw instead: 45° up along the bullet's bearing (`flingVelocity` —
  * pitch 0x200, the same shape the melee, the body shove and the blast all
- * use) at the read speeds. The exe's own ladder holds: knife 125 > a full
- * shotgun volley 60 > this 48. It is the same 0x30 the jump's own push uses
- * (`JUMP_PUSH`).
+ * use) at the read speeds. The exe's own ladder holds: a full super shotgun
+ * volley 480 (kind 0x13 is not 0x12, so its pellets add the 48 — 0x478A92)
+ * > knife 125 > a full shotgun volley 60 > this 48. It is the same 0x30 the
+ * jump's own push uses (`JUMP_PUSH`).
  */
 export const SHOT_SHOVE = fromExeSpeed(0x30)
 
@@ -312,8 +313,8 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // `0x4A9260` is an ADD, so a volley's pellets STACK — each hit flings
       // with the volley's whole accumulated speed (`fling` REPLACES, so
       // re-flinging with the running total is the same arithmetic): the
-      // shotgun climbs 6, 12, … 60 across its ten pellets, a single bullet
-      // is its one 48. After the kill is announced, because the exe's one
+      // shotgun climbs 6, 12, … 60 across its ten pellets, the super shotgun
+      // 48, 96, … 480, a single bullet is its one 48. After the kill is announced, because the exe's one
       // gate is the body being GONE (state 8, 0x4789EF) — a fresh corpse is
       // thrown as happily as a live pig.
       if (!pig.gone) {
