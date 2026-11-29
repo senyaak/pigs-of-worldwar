@@ -25,6 +25,8 @@ import type { ClipTiming } from './clips'
 import { layerFires, weaponLayer } from './controls'
 import { SKILL } from './skills'
 import { spend } from './inventory'
+import type { Slot } from './inventory'
+import { spendMagazine } from './magazine'
 import { EXE_FRAME_SECONDS } from './ballistics'
 import type { Pig } from './game'
 import type { Bullets } from './bullets'
@@ -92,6 +94,13 @@ export interface AttackParts {
    * absent in a spec that has no buildings to sit in.
    */
   mount?: (pig: Pig) => Mounted | null
+  /**
+   * The magazine of whatever this pig sits in — the cells a shot from its
+   * seat is paid out of when the pig's own slots hold nothing of it
+   * (lib/game/magazine.ts). Null for a pig on its feet, and absent in a spec
+   * that has no mounts.
+   */
+  magazine?: (pig: Pig) => Slot[] | null
   anim: Anim
   /** How long every clip runs: a planted charge appears at a PHASE of its own
    * laying clip, which is a fraction of that clip's length
@@ -434,13 +443,21 @@ export function createAttack(parts: AttackParts): Attack {
             // off the slot the shot really came out of. Unlimited slots never
             // run down (lib/game/inventory.ts).
             //
+            // …and IN A SEAT it is the mount that pays: `[exe]` the spend walks
+            // the pig's own slots first and only then the object it sits in
+            // (0x46975E..0x4697E7, lib/game/magazine.ts) — a tank's one 47
+            // comes off the tank.
+            //
             // NO HOLSTER HERE, unlike the melee's: every skill that reaches
             // this branch ends the turn (lib/game/spend.ts — the exceptions are
             // the planted family and the tools), so `endTurnBeat` puts the
             // weapon away a beat later. Emptying the hand at this instant would
             // take the DETONATOR's fire key with it while the grenade is still
             // in the air.
-            spend(acting.carrying, holding ?? -1)
+            if (!spend(acting.carrying, holding ?? -1)) {
+              const seat = parts.magazine?.(acting) ?? null
+              if (seat !== null) spendMagazine(seat, holding ?? -1)
+            }
             // `Pig::Attack` puts the weapon's own attack clip on at the same
             // moment (0x46971a), the way a swing's does — for a GUN, which has
             // none; a throw's has been running since the fuse ran out.

@@ -105,6 +105,11 @@ export const SKILL = {
   /** The BOMBARDIER's thrown shell, which bursts into three more
    * (lib/game/grenade.ts, `scatter`). */
   MORTAR: 28,
+  /** The tanks' three, fired only from a seat (lib/game/vehicles.ts,
+   * `vehicleMagazine`): a TANK holds 47 and 48, an AM_TANK 48 and 49. */
+  TANK_AIRBURST: 47,
+  TANK_BAZOOKA: 48,
+  TANK_MORTAR: 49,
   /** The COMMANDO's and the HERO's ride (lib/game/jetpack.ts). */
   JETPACK: 50,
   /** The ENGINEER's, the SABOTEUR's and the SNIPER's last resort: the pig

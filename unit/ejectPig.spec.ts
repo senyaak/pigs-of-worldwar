@@ -162,11 +162,16 @@ test.describe('the carrier\'s cell', () => {
     expect(menu.selectable()).toBe(true)
   })
 
-  test('…where a tank\'s cells stay unlimited, with no EJECT among them', { tag: '@nodata' }, () => {
+  test('…where a tank\'s cells are its own rounds, with no EJECT among them', { tag: '@nodata' }, () => {
     const tank = createIndoors([record('TANK')], () => {}, () => 0).all()[0]
     const cells = choosableIn([], tank, 1)
     expect(cells.map((cell) => cell.skill)).not.toContain(SKILL.EJECT_PIG)
-    expect(cells.every((cell) => cell.amount === UNLIMITED)).toBe(true)
+    // exe: skills/crate-makers.md § The vehicles' magazines, 0x499B09 — {47, 1},
+    // {48, −1}; the passengers' count is the carriers' alone (unit/tankMagazine.spec.ts).
+    expect(cells).toEqual([
+      { skill: 47, amount: 1 },
+      { skill: 48, amount: UNLIMITED }
+    ])
   })
 
   test('FIRE with it in hand goes to EJECT, and to nothing else', { tag: '@nodata' }, () => {
