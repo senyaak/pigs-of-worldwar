@@ -71,9 +71,17 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   (0x440531). A prop, a crate, a vehicle or another building in it keeps the old
   yaw (0x44053F, 0x440571); the pigs it threw stay thrown, every one of them,
   since the blocker does not stop the walk (0x440544..0x440554). A pig inside a
-  mount or in disguise is out of the physics and never swept (0x406AEA). Built
-  in `lib/game/gunSweep.ts`. A dead pig is not swept, as no blast or ram sweeps
-  one here.
+  building or a vehicle, the gunner among them, and a pig in disguise are
+  neither thrown nor in the way: the turn hands the sweep no list of its own,
+  and the list it builds drops every body out of the physics
+  (`movement/sweep.md` § The candidates, 0x406A3C..0x406A42). Built in
+  `lib/game/gunSweep.ts`.
+
+- `[CHECK — remake]` **A dead pig is not swept**, as no blast or ram sweeps one
+  here. Whether the exe's turn throws a corpse is not read; nor is the
+  candidate builder's second skip, a body with bit 1 of `[body+0x44]` when the
+  sweeper's `[body+0x46]` has 0x80 (`objects/buildings.md` § Open), so a pig it
+  leaves out of the turn is not ruled out.
 
 - `[gap]` **The turn runs a tank-engine loop** that rises in pitch while it
   moves and fades over 25 frames after (`objects/buildings.md` § The motor).

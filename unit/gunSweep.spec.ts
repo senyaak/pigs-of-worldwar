@@ -153,7 +153,9 @@ test.describe('R1 the bat', () => {
     turnGun(core, gun, DELTA)
     // exe: objects/buildings.md, 0x44045B — TakeDamage(0xA00): 2560 128ths, twenty points.
     expect(target.health).toBeCloseTo(health - 20, 9)
-    // exe: 0x406AEA (movement/sweep.md) — the pig inside is out of the physics.
+    // exe: 0x406A3C..0x406A42 (movement/sweep.md § The candidates, objects/buildings.md
+    // § It turns whole) — the pig inside carries [body+0x44] bit 0 (0x46A3F4), and the
+    // candidate builder leaves it out of the turn's sweep.
     expect(gunner.health, 'the gunner untouched').toBe(gunnerHealth)
     expect(flung.map((one) => one.pig)).toEqual([target.id])
     expectThrownAway(flung[0].velocity, gun.box, target)
@@ -198,8 +200,9 @@ test.describe('R1 the bat', () => {
     target.hidden = true
     const health = target.health
     turnGun(core, gun, DELTA)
-    // exe: 0x406AEA (movement/sweep.md, weapons/espionage.md) — a hidden pig's
-    // body has `[body+0x44] & 1` set and the sweep answers nothing for it.
+    // exe: 0x406A3C..0x406A42 (movement/sweep.md § The candidates, weapons/espionage.md)
+    // — a hidden pig's body has `[body+0x44] & 1` set (0x47D3B0), and the candidate
+    // builder of the turn's sweep drops it.
     expect(target.health).toBe(health)
     expect(flung).toEqual([])
   })

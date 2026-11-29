@@ -46,9 +46,11 @@ export interface GunSweepWorld {
   pigs: () => readonly Pig[]
   /**
    * Whether this pig's body is OUT of the physics, so the sweep never finds
-   * it: `[body+0x44] & 1`, the first test of 0x406AD0 (0x406AEA,
-   * `movement/sweep.md`) — a pig inside a building or a vehicle, and one
-   * hidden under a disguise.
+   * it: the turn hands 0x406AD0 no list of its own (0x4403BD..0x4403C6), so
+   * the candidates come from 0x406660, which drops every body with
+   * `[body+0x44] & 1` (0x406A3C..0x406A42, `movement/sweep.md` § The
+   * candidates) — a pig inside a building or a vehicle (0x46A3F4, 0x46A0ED),
+   * the gunner among them, and one hidden under a disguise (0x47D3B0).
    */
   outOfReach: (pig: Pig) => boolean
   /** Whether this pig is already flying — `[body+0x46] & 0x2000` and a
@@ -106,7 +108,8 @@ export function sweepTurn(swept: Obstacle, world: GunSweepWorld, emit: Emit): Ba
     if (world.outOfReach(pig) || !batReaches(swept, pig)) continue
     // A dead pig is not hurt again: TakeDamage returns at once in state 6..8
     // (`damage/notes.md`, 0x467AC9). It is not swept either, as no blast or
-    // ram sweeps one here (lib/game/blast.ts, lib/game/ram.ts).
+    // ram sweeps one here (lib/game/blast.ts, lib/game/ram.ts): the remake's
+    // own rule, since whether the exe's turn throws a corpse is not read.
     if (isDead(pig)) continue
     const at = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
     if (!world.flying(pig)) {

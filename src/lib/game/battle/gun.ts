@@ -36,8 +36,9 @@ export const turnGun = (core: BattleCore, gun: Building, delta: number): void =>
     swept,
     {
       pigs: everyone,
-      // Out of the physics, so never in the sweep (0x406AEA): a pig inside a
-      // mount — the one turning this gun among them — and a pig in disguise.
+      // Out of the physics, so never among the sweep's candidates (0x406A3C,
+      // `movement/sweep.md` § The candidates): a pig inside a mount — the one
+      // turning this gun among them — and a pig in disguise.
       outOfReach: (pig) => indoors.inside(pig) !== null || pig.hidden,
       flying: (pig) => tumbles.aloft(pig),
       // The map's boxes — props, vehicles, the other buildings — and the
