@@ -107,6 +107,18 @@ This replaces, for fleet work until rc1, the line in
 [../../CLAUDE.md](../../CLAUDE.md) that play's memory beats an ambiguous
 reading.
 
+**Reachable before it is worked.** Before a skill or feature is read or built,
+show that a player can meet it in the shipped game, and cite where in the
+issue's `## Source`:
+
+- a skill: a class kit holds it (`lib/game/kits.ts`), a crate on one of the 61
+  shipped maps gives it, or a drop table does;
+- a feature: a map, a script or a menu reaches it.
+
+A subject nothing yet shows reachable waits on that measurement (`blocked`). A
+subject the measurement finds nowhere is not worked: the planner lists it for
+the owner at the end of the run, and the fleet does not close it.
+
 ## Decisions
 
 An owner answer becomes a `[play]` statement in the `docs/facts/` file that
