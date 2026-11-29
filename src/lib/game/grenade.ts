@@ -181,6 +181,23 @@ export interface Lob {
    */
   contact: boolean
   /**
+   * **Whether a second FIRE press sets it off where it is** — row +0x1D, the
+   * hand-detonate flag.
+   *
+   * The constructor copies it to the shot (0x4320CB), and the battle input
+   * handler, on a fresh FIRE press, hands the shot the fire arm parked to the
+   * hand-detonate routine 0x435B90 when it is set (0x494839); that routine
+   * finishes the shot this frame, so its destructor's blast runs where it
+   * flies. It is its own byte, not the contact class: over the 55 rows it is
+   * 1 on the two AIRBURSTS (kinds 0, 1), the grenade family 24..34, kind 37
+   * and the tank's airburst (48), and 0 on the rocket (10), the mortar (42)
+   * and its sub-shell (11), the tank's bazooka and mortar (49, 51) and both
+   * TNTs (52, 53) — `weapons/missiles.md` § The HAND-DETONATE, re-read off
+   * 0x4C2030 + kind·40 + 0x1D for every row here. So the airburst, a contact
+   * shell, has it, and a contact rocket does not.
+   */
+  handDetonate: boolean
+  /**
    * **Whether it STREAMS the poison cloud instead of bursting.**
    *
    * The projectile update's every-5th-frame dispatcher (0x4365a2, byte map
@@ -269,35 +286,35 @@ export interface Lob {
 const LOBS: Record<number, Lob> = {
   /** 19 GRENADE — the plain one. Friction 0.30, restitution 0.80, so 0.12 and
    * 0.32 against grass: a few hops and then a long roll. */
-  19: { id: 412, kind: 24, speed: 300, fuse: 150, arming: 3, damage: 3840, blast: 1024, force: 2600, friction: 1228 / FIXED, restitution: 3276 / FIXED, contact: false },
+  19: { id: 412, kind: 24, speed: 300, fuse: 150, arming: 3, damage: 3840, blast: 1024, force: 2600, friction: 1228 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true },
   /** 20 CLUSTER GRENADE — a grenade's own flight and blast, plus the five
    * bomblets its destructor lets go (`scatter` above). Its own pop is effect
    * **0x46** (0x43290E), which resolves to parameter row 0 like the
    * grenade's 0x54, so the picture is the same and the id is kept for
    * faithfulness' sake. Worst case on one body: 30 + 5×15. */
-  20: { id: 413, kind: 25, speed: 300, fuse: 150, arming: 3, damage: 3840, blast: 1024, force: 2600, friction: 1228 / FIXED, restitution: 3276 / FIXED, contact: false, effect: 0x46, scatter: { child: 0x100, count: 4, aim: 0x3e8, step: 0x400, upright: 0x400, seeded: false, lift: 40, charge: 0xfff } },
+  20: { id: 413, kind: 25, speed: 300, fuse: 150, arming: 3, damage: 3840, blast: 1024, force: 2600, friction: 1228 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, effect: 0x46, scatter: { child: 0x100, count: 4, aim: 0x3e8, step: 0x400, upright: 0x400, seeded: false, lift: 40, charge: 0xfff } },
   /** 21 HIGH EXPLOSIVE — sixty points at the core over a 1536 field: the
    * heaviest thing a pig throws. */
-  21: { id: 417, kind: 29, speed: 300, fuse: 150, arming: 3, damage: 7680, blast: 1536, force: 3900, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false },
+  21: { id: 417, kind: 29, speed: 300, fuse: 150, arming: 3, damage: 7680, blast: 1536, force: 3900, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true },
   /** 22 ROLLER — a grenade's forty points on a material of 0.001/0.001:
    * nothing bounces and nothing slows, so it ROLLS, which is the weapon. */
-  22: { id: 419, kind: 31, speed: 300, fuse: 150, arming: 3, damage: 5120, blast: 1024, force: 2600, friction: 4 / FIXED, restitution: 4 / FIXED, contact: false },
+  22: { id: 419, kind: 31, speed: 300, fuse: 150, arming: 3, damage: 5120, blast: 1024, force: 2600, friction: 4 / FIXED, restitution: 4 / FIXED, contact: false, handDetonate: true },
   /** 23 CONFUSION — id 416, the SAME projectile as 26 POISON (the status is
    * not built; until it is, this bursts as a stand-in). */
-  23: { id: 416, kind: 28, speed: 300, fuse: 150, arming: 3, damage: 1920, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false },
-  24: { id: 414, kind: 26, speed: 300, fuse: 150, arming: 3, damage: 2560, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false },
-  25: { id: 415, kind: 27, speed: 300, fuse: 150, arming: 3, damage: 1920, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false },
+  23: { id: 416, kind: 28, speed: 300, fuse: 150, arming: 3, damage: 1920, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true },
+  24: { id: 414, kind: 26, speed: 300, fuse: 150, arming: 3, damage: 2560, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true },
+  25: { id: 415, kind: 27, speed: 300, fuse: 150, arming: 3, damage: 1920, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true },
   /** 26 POISON — the canister that STREAMS (`gas` above): fifteen flat at the
    * touch, the poison bit after, and no blast at the pop. */
-  26: { id: 416, kind: 28, speed: 300, fuse: 150, arming: 3, damage: 1920, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, gas: true },
-  27: { id: 420, kind: 32, speed: 300, fuse: 150, arming: 3, damage: 3840, blast: 1024, force: 2600, friction: 1228 / FIXED, restitution: 3276 / FIXED, contact: false },
+  26: { id: 416, kind: 28, speed: 300, fuse: 150, arming: 3, damage: 1920, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, gas: true },
+  27: { id: 420, kind: 32, speed: 300, fuse: 150, arming: 3, damage: 3840, blast: 1024, force: 2600, friction: 1228 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true },
   /** 33 MEDICINE BALL — the MEDIC's thrown AREA heal, every field read out of
    * the exe's own row (kind 37, VA 0x4C25F8, 2026-08-28): a grenade's throw
    * (gauge, clip 19) on a BOUNCIER material (0.5/0.8 against the grenade's
    * 0.3/0.8), arming 2 under the same 150-frame fuse, and forty points over a
    * 2048 field that HEAL (`heals` above) — full inside the 512 core, down to
    * a quarter at the rim, clamped to each body's own deficit. */
-  33: { id: 425, kind: 37, speed: 300, fuse: 150, arming: 2, damage: 5120, blast: 2048, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, heals: true },
+  33: { id: 425, kind: 37, speed: 300, fuse: 150, arming: 2, damage: 5120, blast: 2048, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, heals: true },
   /**
    * **37 TNT — PLANTED, not thrown**, and its row says so in three places: a
    * speed of 50 where a grenade has 300 and no power gauge to multiply it by, so
@@ -317,7 +334,7 @@ const LOBS: Record<number, Lob> = {
    * rows 53 and 52 share the destructor arm 0x4340c6 (`weapons/mines.md`), and
    * 0x59 is the one id that reads row 15 (lib/game/effects.ts, `TNT_EFFECT`).
    */
-  37: { id: 441, kind: 53, speed: 50, fuse: 125, arming: 50, damage: 6400, blast: 2048, force: 5200, friction: 409 / FIXED, restitution: 409 / FIXED, contact: false, effect: 0x59 },
+  37: { id: 441, kind: 53, speed: 50, fuse: 125, arming: 50, damage: 6400, blast: 2048, force: 5200, friction: 409 / FIXED, restitution: 409 / FIXED, contact: false, handDetonate: false, effect: 0x59 },
   /**
    * **29 BAZOOKA — the one thing here that goes off on TOUCH.** Play asked for
    * it whole: "продектайл со своей анимацией, звук выстрела, урон при касании —
@@ -341,7 +358,7 @@ const LOBS: Record<number, Lob> = {
    * row 1 — a near-black cloud and five jets of grey smoke, no red fireball
    * (`effects/rows.md`, § Row 1; lib/game/effects.ts, `BAZOOKA_EFFECT`).
    */
-  29: { id: 398, kind: 10, speed: 500, fuse: 0, arming: 0, damage: 5120, blast: 2048, force: 3900, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, effect: 0x53 },
+  29: { id: 398, kind: 10, speed: 500, fuse: 0, arming: 0, damage: 5120, blast: 2048, force: 3900, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: false, effect: 0x53 },
   /**
    * **30 GRENADE LAUNCHER — a bazooka that throws a GRENADE**
    * (`weapons/fire/fire-table-sized.md`, § 30 GRENADE LAUNCHER, the fire arm
@@ -366,7 +383,7 @@ const LOBS: Record<number, Lob> = {
    *
    * It flies as **`WE_ROLL`**, name-table row 418 (lib/game/ammo.ts).
    */
-  30: { id: 418, kind: 30, speed: 500, fuse: 150, arming: 3, damage: 3840, blast: 1024, force: 2600, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false },
+  30: { id: 418, kind: 30, speed: 500, fuse: 150, arming: 3, damage: 3840, blast: 1024, force: 2600, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true },
   /**
    * **28 MORTAR — the BOMBARDIER's own weapon, and it is an AIRBURST that is
    * thrown rather than a grenade.** Kind **42** (record +0x10 is 430), read
@@ -393,7 +410,7 @@ const LOBS: Record<number, Lob> = {
    * again (lib/game/ammo.ts) — and the report is index **0x29** at 100/100
    * off the fire arm (0x47ade5).
    */
-  28: { id: 430, kind: 42, speed: 500, fuse: 0, arming: 0, damage: 6400, blast: 2048, force: 3900, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, effect: 0x58, scatter: { child: 0x101, count: 3, aim: 0x3b6, step: 0x555, upright: 0, seeded: true, lift: 40, charge: 0xfff } },
+  28: { id: 430, kind: 42, speed: 500, fuse: 0, arming: 0, damage: 6400, blast: 2048, force: 3900, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: false, effect: 0x58, scatter: { child: 0x101, count: 3, aim: 0x3b6, step: 0x555, upright: 0, seeded: true, lift: 40, charge: 0xfff } },
   /**
    * **31 AIRBURST — the PYROTECH's, and it bursts on CONTACT, not in the
    * air.** Record +0x10 is 388, so it is kind **0**, the first row of the
@@ -420,7 +437,7 @@ const LOBS: Record<number, Lob> = {
    * down (`marked`). 32 SUPER AIRBURST is its one writer, for its own two
    * children (`marks`).
    */
-  31: { id: 388, kind: 0, speed: 500, fuse: 125, arming: 0, damage: 5120, blast: 1536, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, effect: 0x5a, scatter: { child: 0x101, count: 4, aim: 0x3b6, step: 0x400, upright: 0x400, seeded: true, lift: 200, charge: 0xfff }, marked: 0x53 },
+  31: { id: 388, kind: 0, speed: 500, fuse: 125, arming: 0, damage: 5120, blast: 1536, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: true, effect: 0x5a, scatter: { child: 0x101, count: 4, aim: 0x3b6, step: 0x400, upright: 0x400, seeded: true, lift: 200, charge: 0xfff }, marked: 0x53 },
   /**
    * **32 SUPER AIRBURST — one blast, then two whole AIRBURSTS.** Record
    * 0x4D7D00: +0x10 is 0x185 = 389, so kind **1**, the row after 31's
@@ -441,7 +458,7 @@ const LOBS: Record<number, Lob> = {
    * sub-shells and all, drawing 0x53 on the mark: one blast and twelve after
    * it, 50 + 2 × (40 + 5 × 20) = **330 on one body** at the worst.
    */
-  32: { id: 389, kind: 1, speed: 500, fuse: 125, arming: 0, damage: 6400, blast: 1024, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, effect: 0x5a, scatter: { child: 31, count: 2, aim: 0x3e8, step: 0x800, upright: 0, seeded: true, lift: 40, charge: 0x9c4 }, marks: 2 },
+  32: { id: 389, kind: 1, speed: 500, fuse: 125, arming: 0, damage: 6400, blast: 1024, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: true, effect: 0x5a, scatter: { child: 31, count: 2, aim: 0x3e8, step: 0x800, upright: 0, seeded: true, lift: 40, charge: 0x9c4 }, marks: 2 },
   /**
    * **THE TANK'S THREE — 47, 48 and 49**, the only weapons in the game a pig
    * cannot carry: model 0 and attack clip -1 in every record, and an arm that
@@ -462,9 +479,9 @@ const LOBS: Record<number, Lob> = {
    * (lib/game/vehicles.ts) — six of them on OASIS and nowhere else in the
    * campaign.
    */
-  47: { id: 436, kind: 48, speed: 500, fuse: 125, arming: 0, damage: 5120, blast: 1024, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true },
-  48: { id: 437, kind: 49, speed: 500, fuse: 0, arming: 0, damage: 5120, blast: 2048, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true },
-  49: { id: 439, kind: 51, speed: 500, fuse: 0, arming: 0, damage: 1920, blast: 1024, force: 1300, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true },
+  47: { id: 436, kind: 48, speed: 500, fuse: 125, arming: 0, damage: 5120, blast: 1024, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: true },
+  48: { id: 437, kind: 49, speed: 500, fuse: 0, arming: 0, damage: 5120, blast: 2048, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: false },
+  49: { id: 439, kind: 51, speed: 500, fuse: 0, arming: 0, damage: 1920, blast: 1024, force: 1300, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: false },
   /**
    * **38 SUPER TNT — the biggest thing in the game, and the exe's own name for
    * it.** The repo called it FIRECRACKER for months off its ART name
@@ -490,17 +507,17 @@ const LOBS: Record<number, Lob> = {
    * it is a complete weapon with no door, in the original as much as here.
    * `pow.give(38)` is the only way to hold one.
    */
-  38: { id: 440, kind: 52, speed: 50, fuse: 125, arming: 50, damage: 25600, blast: 2048, force: 6500, friction: 409 / FIXED, restitution: 409 / FIXED, contact: false, effect: 0x59 },
+  38: { id: 440, kind: 52, speed: 50, fuse: 125, arming: 50, damage: 25600, blast: 2048, force: 6500, friction: 409 / FIXED, restitution: 409 / FIXED, contact: false, handDetonate: false, effect: 0x59 },
   /** The CLUSTER's bomblet, keyed by the `BOMBLET` pseudo-skill (0x100,
    * declared below the table — a literal key because the table comes first).
    * Kind 33's own row: fifteen points over 1300, a 0.40/0.80 material. */
-  0x100: { id: 421, kind: 33, speed: 250, fuse: 150, arming: 3, damage: 1920, blast: 1300, force: 1300, friction: 1638 / FIXED, restitution: 3276 / FIXED, contact: false, effect: 0x47 },
+  0x100: { id: 421, kind: 33, speed: 250, fuse: 150, arming: 3, damage: 1920, blast: 1300, force: 1300, friction: 1638 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, effect: 0x47 },
   /** …and the MORTAR's sub-shell, `SUB_SHELL` (0x101), on kind **11**'s row:
    * twenty points over 1024, the same 0.0999 material as the shell that made
    * it, and ONE frame of arming under no fuse at all — so it goes off on
    * whatever it touches from the second frame of its own flight. Effect
    * **0x4A** (0x433249), the dry crack the bomblet draws. */
-  0x101: { id: 399, kind: 11, speed: 250, fuse: 0, arming: 1, damage: 2560, blast: 1024, force: 1300, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, effect: 0x4a }
+  0x101: { id: 399, kind: 11, speed: 250, fuse: 0, arming: 1, damage: 2560, blast: 1024, force: 1300, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: false, effect: 0x4a }
 }
 
 /**

@@ -18,6 +18,8 @@ import type { BattleEvent } from '../src/lib/game/events'
 import { terrain } from './fixture'
 
 const CLUSTER = 20
+/** The pig that throws it, whose press it is. */
+const THROWER = 9
 
 function field(): {
   throwIt: () => void
@@ -26,7 +28,7 @@ function field(): {
 } {
   const events: BattleEvent[] = []
   const thrower = {
-    id: 9,
+    id: THROWER,
     holding: CLUSTER,
     heading: 0,
     position: { x: 0, y: 0, z: 0 }
@@ -68,7 +70,7 @@ test('a cluster bursts into its own pop and five bomblets, vertical first', { ta
   const { throwIt, lobs, events } = field()
   throwIt()
   // The hand-detonator cuts the canister's fuse where it flies.
-  lobs.detonateNow()
+  lobs.detonateNow(THROWER)
   const pops = events.flatMap((one) => (one.kind === 'blasted' ? [one.effect] : []))
   expect(pops).toEqual([0x46])
   // Five children in the air, all the bomblet's own pseudo-skill — and the
@@ -95,7 +97,7 @@ test("the camera's seat is the canister, then the vertical bomblet, then nobody"
   // What left the hand is what the camera rides…
   const canister = lobs.head()!
   expect(canister.skill).toBe(CLUSTER)
-  lobs.detonateNow()
+  lobs.detonateNow(THROWER)
   // …and the burst hands the seat to the head shard, the vertical one — NOT
   // to whichever was pushed last. Play caught the renderer taking the tail
   // and the camera parking on the burst (three/battle.ts).
@@ -104,17 +106,20 @@ test("the camera's seat is the canister, then the vertical bomblet, then nobody"
   expect(seat).toBe(lobs.all()[0])
   expect(Math.abs(seat.vx) + Math.abs(seat.vz)).toBeLessThan(1e-6)
   // A childless burst leaves nothing to ride.
-  lobs.detonateNow()
+  lobs.detonateNow(THROWER)
   expect(lobs.head()).toBeNull()
 })
 
 test('each bomblet then bursts as its own 0x47 crack', { tag: '@nodata' }, () => {
   const { throwIt, lobs, events } = field()
   throwIt()
-  lobs.detonateNow()
+  lobs.detonateNow(THROWER)
   events.length = 0
-  // A second press cuts the five's fuses the same way.
-  lobs.detonateNow()
+  // A second press reaches all five: the burst parks the first bomblet made
+  // on the thrower and chains the rest behind it, each with the flag
+  // (weapons/missiles.md § Which shots one press reaches: 0x4358C3..0x4358D9,
+  // 0x43290E's links, the recursion 0x435E6F; row 33 +0x1D = 1).
+  lobs.detonateNow(THROWER)
   const pops = events.flatMap((one) => (one.kind === 'blasted' ? [one.effect] : []))
   expect(pops).toEqual([0x47, 0x47, 0x47, 0x47, 0x47])
   expect(lobs.all()).toHaveLength(0)
