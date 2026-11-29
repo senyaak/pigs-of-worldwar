@@ -31,6 +31,9 @@ export interface PigSpawn {
   /** Whether the pig drops into the level under a canopy instead of
    * standing on the marker from the first frame (lib/game/parachute.ts). */
   parachutes?: boolean
+  /** Whether the pig opens the level inside the nearest building or vehicle
+   * (lib/game/startInside.ts). */
+  startsInside?: boolean
 }
 
 export const GRUNT = 0
@@ -228,6 +231,14 @@ export const TURN_START_FLOOR_SECONDS = 1
 export class Game {
   readonly players: Player[]
   readonly turnSeconds: number
+  /**
+   * The pigs whose markers asked for them to open the level inside the nearest
+   * building or vehicle — the exe's `[pig+0x3C0]` set to 1. Read while the
+   * battle is built (lib/game/startInside.ts, and the spies' disguise in
+   * lib/game/hide.ts) and by nothing after, which is the exe's own count of
+   * its readers (`objects/getting-inside.md` § Who reads `[pig+0x3C0]`).
+   */
+  readonly startingInside: ReadonlySet<Pig['id']>
   private currentPlayerIndex = 0
   private turnNumber = 1
   private timeLeftSeconds: number
@@ -246,6 +257,7 @@ export class Game {
     }
     let spawn = 0
     let id = 0
+    const inside = new Set<Pig['id']>()
     this.players = config.players.map((player, side) => {
       if (player.pigNames.length === 0) throw new Error(`${player.name} has no pigs`)
       return {
@@ -257,6 +269,7 @@ export class Game {
         pigs: player.pigNames.map((name, index) => {
           const at = config.spawns[spawn++]
           const pigClass = at.pigClass ?? GRUNT
+          if (at.startsInside === true) inside.add(id)
           return {
             id: id++,
             name,
@@ -277,6 +290,7 @@ export class Game {
         })
       }
     })
+    this.startingInside = inside
   }
 
   get turn(): number {

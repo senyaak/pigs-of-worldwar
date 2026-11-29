@@ -64,6 +64,32 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   left higher than 0x20 over the ground is not asked, and a building's toggle has no
   such test.
   `wedgeOnLeaving` in `lib/game/doorway.ts`.
+- `[exe]` **Some pigs open the level inside**, `objects/getting-inside.md` § Some
+  pigs start inside. A spawn marker's field 28 bit 5 (0x4A5D0F) becomes the pig's
+  `[+0x3C0]`, and the loader's tail (0x4A6842) calls 0x47D4E0, which puts each such
+  pig in the nearest mount nearer than 4096 (0x47D584), the buildings asked before
+  the vehicles and only a strictly nearer one replacing the best (0x47D633,
+  0x47D702), measured as the door scan measures (0x44E850). No capacity test, no
+  side test, no clip and no glide: the pig is simply in from the first frame, not
+  drawn, at the mount's middle. Nothing in range and it stays on its marker
+  (0x47D767). `lib/game/startInside.ts`, `indoors.seat`, `unit/startInside.spec.ts`.
+- `[measured]` **Twenty pigs on eight campaign maps start inside**, every one in a
+  building of its own and none in a vehicle (`objects/start-inside.py` over all 61
+  POGs): BRIDGE's four commandos in the M_TENT1s, gunners in the PILLBOXes of FJORDS
+  and FINAL and the BIG_GUNs of GUNS and KEEP, KEEP's hero in its SHELTER, SNAKE's
+  pyrotechnic and TWIN's two grunts in PILLBOXes, and the player's own pig on two
+  maps, in an M_TENT2 on GUNS and a SHELTER on LIBERATE — whichever of the squad is
+  put on that marker. `e2e/002/start-inside.spec.ts`.
+- `[exe]` **A pig that starts inside is never disguised at the start and never
+  drops in.** The machine's load-time disguise (0x47D790) skips a pig with
+  `[+0x3C0]` set (0x47D7AB), which keeps BRIDGE's commandos and KEEP's hero, who
+  carry HIDE, out of it (`lib/game/hide.ts`, `startsHidden`). No marker with the
+  bit carries the parachute bit (`start-inside.py`), so the `[play]` rule that drops
+  a whole battle when one marker flags it (`lib/game/muster.ts`) leaves these pigs
+  on their markers.
+- `[exe]` Not built, because the remake has none of them: in the exe the player's
+  markers lose the bit in a game of two or more players (0x4A644C), on a `GEN` map
+  (0x4A6322) and in DEMO MODE (0x4A5D5A); the machine's keep it in all three.
 - `[gap]` Not built: the angle a pig sits at inside (0x47CB98, 0x47CAE4). A vehicle
   stored at any other yaw is turned by the yaw negated (0x499C76), where `boxOf` turns
   every record by the yaw itself; no shipped map has one.

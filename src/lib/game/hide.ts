@@ -300,7 +300,11 @@ export function createHide(world: HideWorld, emit: Emit): Hides {
 }
 
 /** Whether this pig would start the battle hidden — the exe's Map::Load tail
- * sweep (0x47D790): a MACHINE side's pig holding HIDE. Asked by the engine
+ * sweep (0x47D790): a MACHINE side's pig holding HIDE, unless its marker puts
+ * it INSIDE something (`startsInside`, lib/game/startInside.ts): the sweep skips
+ * a pig whose `[+0x3C0]` is set (0x47D7AB), and it runs before the boarding, so
+ * a marked pig is never disguised whether or not it finds a mount
+ * (`objects/getting-inside.md` § Who reads `[pig+0x3C0]`). Asked by the engine
  * at build, once per pig. */
-export const startsHidden = (pig: Pig, machineSide: boolean): boolean =>
-  machineSide && amountOf(pig.carrying, SKILL.HIDE) !== 0
+export const startsHidden = (pig: Pig, machineSide: boolean, startsInside: boolean): boolean =>
+  machineSide && !startsInside && amountOf(pig.carrying, SKILL.HIDE) !== 0
