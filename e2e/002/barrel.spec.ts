@@ -174,9 +174,12 @@ test('in a pillbox the aim tilts the barrel and the turn keys turn the whole pil
   const pillbox = record('PILLBOX')
   const box = boxOf(pillbox)
   const row = rowOf('PILLBOX')
-  // Up against its face, the way the shelter spec reaches a door.
+  // Up against its face, facing in, the way the shelter spec reaches a door: the
+  // door scan wants a pig outside the 256 square round the middle to face it
+  // within 45° (objects/door-scan.md, 0x46CB09). Forward is (sin h, cos h).
   const reach = box.halfX + 40
-  await warp(page, box.x + Math.cos(box.turn) * reach, box.z - Math.sin(box.turn) * reach, 0)
+  const at = { x: box.x + Math.cos(box.turn) * reach, z: box.z - Math.sin(box.turn) * reach }
+  await warp(page, at.x, at.z, Math.atan2(box.x - at.x, box.z - at.z))
   await expect.poll(() => doorway(page), { timeout: 4000 }).toBe(pillbox.id)
   await tap(page, 'enter')
   await expect.poll(() => inside(page), { timeout: 6000, message: 'he never got in' }).toBe(pillbox.id)

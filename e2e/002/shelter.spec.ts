@@ -41,7 +41,6 @@ import { parsePmg } from '../../src/lib/formats/pmg'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import {
   BUILDING_NAMES,
-  ENTER_REACH,
   INOUT_CLIP,
   buildingHealth,
   buildingKind,
@@ -49,6 +48,7 @@ import {
   buildingSkills
 } from '../../src/lib/game/buildings'
 import { choosableIn, createIndoors } from '../../src/lib/game/indoors'
+import { SCAN_RANGE } from '../../src/lib/game/doorScan'
 import {
   DOOR_FRAMES,
   DOOR_FROM,
@@ -73,6 +73,22 @@ type Page = import('@playwright/test').Page
 
 const CAMP = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.POG')))
 const SHELTER = CAMP.find((one) => one.name.toUpperCase() === 'SHELTER')!
+
+/** One side: the door scan asks whose side a pig is on, and these specs field one. */
+const ONE_SIDE = (): number => 0
+
+/**
+ * A spot just outside the shelter's long face, and the heading that faces its
+ * middle from there. The door scan wants a pig outside the 256 square round the
+ * middle to FACE it within 45° (`objects/door-scan.md`, 0x46CB09); forward is
+ * (sin h, cos h).
+ */
+const atTheWall = (): { x: number; z: number; heading: number } => {
+  const box = boxOf(SHELTER)
+  const x = box.x + Math.cos(box.turn) * (box.halfX + 40)
+  const z = box.z - Math.sin(box.turn) * (box.halfX + 40)
+  return { x, z, heading: Math.atan2(box.x - x, box.z - z) }
+}
 
 const campQuery = (): TerrainQuery =>
   new TerrainQuery(parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.PMG'))))
@@ -139,53 +155,47 @@ test("the SHELTER is a BUILDING, and a building carries its own health and room"
   expect(buildingSkills(4)).toEqual([45, 46])
 })
 
-test("a pig at the shelter's wall can get in, and one a tile away cannot", () => {
+test("a pig at the shelter's wall can get in, and one walked off cannot", () => {
   const query = campQuery()
-  // Standing right against its long face, in the box's own frame.
-  const box = boxOf(SHELTER)
-  const at = {
-    x: box.x + Math.cos(box.turn) * (box.halfX + 40),
-    z: box.z - Math.sin(box.turn) * (box.halfX + 40)
-  }
+  // Standing right against its long face, in the box's own frame, facing in.
+  const at = atTheWall()
   const game = new Game({
     players: [{ name: 'Tommy', pigNames: ['Nobby'] }],
-    spawns: [{ x: at.x, z: at.z, y: query.height(at.x, at.z), body: NO_BODY }]
+    spawns: [{ x: at.x, z: at.z, y: query.height(at.x, at.z), heading: at.heading, body: NO_BODY }]
   })
   const heard: BattleEvent[] = []
   const bus = createBus()
   bus.on((event) => heard.push(event))
-  const indoors = createIndoors(CAMP, bus.emit)
+  const indoors = createIndoors(CAMP, bus.emit, ONE_SIDE)
   const pig = game.currentPig
 
   expect(indoors.all().length, 'CAMP has its one shelter').toBe(1)
   expect(indoors.reachable(pig)?.id, 'standing at the wall').toBe(SHELTER.id)
 
-  // …and one that has walked off is not: the slack is the exe's own 0x100 round
-  // the footprint, so a tile away is well past it.
-  pig.position.x += ENTER_REACH * 4
-  expect(indoors.reachable(pig), 'a tile away').toBeNull()
+  // …and one that has walked off is not: nothing 1024 or further from the middle
+  // is taken (objects/door-scan.md, 0x46C90B).
+  pig.position.x += SCAN_RANGE * 2
+  expect(indoors.reachable(pig), 'walked off').toBeNull()
 })
 
 test('…and going in takes the pig off the map, while coming out puts it back', () => {
   const query = campQuery()
   const box = boxOf(SHELTER)
-  const at = {
-    x: box.x + Math.cos(box.turn) * (box.halfX + 40),
-    z: box.z - Math.sin(box.turn) * (box.halfX + 40)
-  }
+  const at = atTheWall()
   const game = new Game({
     players: [{ name: 'Tommy', pigNames: ['Nobby', 'Percy', 'Ginger', 'Den'] }],
     spawns: Array.from({ length: 4 }, () => ({
       x: at.x,
       z: at.z,
       y: query.height(at.x, at.z),
+      heading: at.heading,
       body: NO_BODY
     }))
   })
   const heard: BattleEvent[] = []
   const bus = createBus()
   bus.on((event) => heard.push(event))
-  const indoors = createIndoors(CAMP, bus.emit)
+  const indoors = createIndoors(CAMP, bus.emit, ONE_SIDE)
   const [one, two, three, four] = game.players[0].pigs
   const doorstep = { ...one.position }
   // The FOOTING goes in with the pig, and comes back out with it — that is what
@@ -227,7 +237,7 @@ test('…and going in takes the pig off the map, while coming out puts it back',
 })
 
 test('the menu INSIDE is the building\'s, and a shelter offers only SKIP TURN', () => {
-  const indoors = createIndoors(CAMP, createBus().emit)
+  const indoors = createIndoors(CAMP, createBus().emit, ONE_SIDE)
   const carrying = [
     { skill: SKILL.GRENADE, amount: 3 },
     { skill: SKILL.TNT, amount: 1 }
@@ -287,7 +297,7 @@ test('the CLIP says when he leaves the ground: nothing moves for the first half'
   expect(DOOR_FROM / PHASE_UNITS).toBeGreaterThan(0.45)
 
   const query = campQuery()
-  const building = createIndoors(CAMP, () => {}).all()[0]
+  const building = createIndoors(CAMP, () => {}, ONE_SIDE).all()[0]
   const from = { x: SHELTER.x + 900, y: query.height(SHELTER.x + 900, SHELTER.z), z: SHELTER.z }
   const whole = 2 // seconds of clip, round for the arithmetic
   const one = carryIn(building, from, whole, false)
@@ -330,14 +340,11 @@ test('IN THE APP: the pig jumps into the shelter and is gone from the picture', 
   const { page } = app
   await openBattle(page)
 
-  // Up against its long face. A warp is how a spec reaches a spot without
-  // testing the walk on the way (docs/testing.md).
+  // Up against its long face, facing in. A warp is how a spec reaches a spot
+  // without testing the walk on the way (docs/testing.md).
   const box = boxOf(SHELTER)
-  const at = {
-    x: box.x + Math.cos(box.turn) * (box.halfX + 40),
-    z: box.z - Math.sin(box.turn) * (box.halfX + 40)
-  }
-  await warp(page, at.x, at.z, 0)
+  const at = atTheWall()
+  await warp(page, at.x, at.z, at.heading)
   const turnBefore = (await hud(page)).turn
   await expect.poll(async () => (await shelter(page)).doorway, { timeout: 4000 }).not.toBeNull()
   expect((await shelter(page)).inside, 'not in it yet').toBeNull()
@@ -436,7 +443,7 @@ test('IN THE APP: the pig jumps into the shelter and is gone from the picture', 
   const out = await debugState(page)
   // exe: objects/getting-inside.md, 0x46A123 on 0x43F3A3 — he comes out turned off
   // the building's own yaw, not the way he walked in.
-  const facing = exitHeading(createIndoors(CAMP, () => {}).all()[0])
+  const facing = exitHeading(createIndoors(CAMP, () => {}, ONE_SIDE).all()[0])
   expect(Math.sin(out.heading), 'the way he faces coming out').toBeCloseTo(Math.sin(facing), 3)
   expect(Math.cos(out.heading), 'the way he faces coming out').toBeCloseTo(Math.cos(facing), 3)
   // …rising. Game space is Y-DOWN, so going up is the number going DOWN. POLLED
