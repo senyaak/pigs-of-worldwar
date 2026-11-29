@@ -338,6 +338,49 @@ export const MINE_EFFECT: HitEffect = {
 }
 
 /**
+ * **TNT and the SUPER TNT go off on parameter row 15**, effect id **0x59**.
+ *
+ * Their two rows, 53 and 52, share one destructor arm, 0x4340c6, and it spawns
+ * 0x59 where a grenade's spawns 0x54 (`weapons/mines.md`). Through the slot map
+ * at 0x489680 that id reads row **15**, and only it does — stages A F G H I J K
+ * (`effects/parameters.md`; `effects/rows.md`, § Row 15).
+ *
+ * Built like the mine's row 14, and more of it: one dim cloud, and THREE warm
+ * rings stacked one over the other, each born four frames after the last and
+ * higher up — lifts +100, +300 and +600, +y up, so a rising column of
+ * shockwaves (flipped on the way in, as `MINE_EFFECT`'s is). Every ring slows
+ * (drift −3), and each is shorter-lived than the one under it — steps 10, 12 and
+ * 15 — though the first is still up when the third is born. The smoke goes
+ * straight up like a mine's (out 0), harder and falling harder, the K burst in a
+ * pale (13,13,6).
+ *
+ * | stage | frame | |
+ * | ----- | ----- | - |
+ * | A | 1 | seventy sprites, (5,2,0), up 5, out 3, gravity 30, size 4 |
+ * | F | 1 | ring, growth 140, drift −3, spread 55, step 10, (15,13,7), lift +100 |
+ * | I | 1 | five grey puffs, up 90, out 0, jitter 45, gravity 32, step 13 |
+ * | K | 3 | two (13,13,6) puffs, up 90, out 0, jitter 45, gravity 32, step 12 |
+ * | J | 4 | four grey puffs, up 90, out 0, jitter 45, gravity 32, step 12 |
+ * | G | 5 | ring, as F but step 12, lift +300 |
+ * | H | 9 | ring, as F but step 15, lift +600 |
+ */
+export const TNT_EFFECT: HitEffect = {
+  id: 0x59,
+  kind: 15,
+  rings: [
+    { at: 1, radius: 0, growth: 140, drift: -3, width: 0, spread: 55, step: 10, colour: [15, 13, 7], lift: -100 },
+    { at: 5, radius: 0, growth: 140, drift: -3, width: 0, spread: 55, step: 12, colour: [15, 13, 7], lift: -300 },
+    { at: 9, radius: 0, growth: 140, drift: -3, width: 0, spread: 55, step: 15, colour: [15, 13, 7], lift: -600 }
+  ],
+  clouds: [{ at: 1, count: 70, colour: [5, 2, 0], up: 5, out: 3, gravity: 30, size: 4 }],
+  bursts: [
+    { at: 1, count: 5, colour: [16, 16, 16], out: 0, up: 90, jitter: 45, gravity: 32, step: 13 },
+    { at: 4, count: 4, colour: [16, 16, 16], out: 0, up: 90, jitter: 45, gravity: 32, step: 12 },
+    { at: 3, count: 2, colour: [13, 13, 6], out: 0, up: 90, jitter: 45, gravity: 32, step: 12 }
+  ]
+}
+
+/**
  * What a CRATE arriving under its canopy kicks up: row 0's smoke, and none of
  * its fire.
  *

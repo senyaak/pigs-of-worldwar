@@ -53,6 +53,7 @@ import type { Point } from '../../src/lib/game/pose'
 const MINE = 35
 const AP_MINE = 36
 const TNT = 37
+const SUPER_TNT = 38
 
 /** The points a dummy stands with, far past anything laid here. */
 const STOUT = 1000
@@ -310,6 +311,10 @@ test('37 TNT: a 175-frame fuse, 50 points over a 2048 field', async () => {
   // The layer runs: out of its reach, the way the four seconds it hands back are for.
   standAt(bench, pig, pig.position.x - CLEAR_OF_TNT, pig.position.z)
   stepUntil(bench, () => heardOf(bench, 'blasted') > 0, 'the TNT goes off')
+  // exe: weapons/mines.md, 0x4340c6 — TNT's destructor arm spawns effect 0x59, which
+  // reads parameter row 15 (effects/parameters.md, the slot map at 0x489680), not the
+  // grenade's 0x54 on row 0.
+  expect(bench.heard.filter((event) => event.kind === 'blasted')).toMatchObject([{ effect: 0x59 }])
   const target = reportOn(bench, line.target)
   const inside = reportOn(bench, line.inside)
   const outside = reportOn(bench, line.outside)
@@ -333,4 +338,20 @@ test('37 TNT: a 175-frame fuse, 50 points over a 2048 field', async () => {
   expect(inside.throws[0]).toBeCloseTo(43.4, 0)
   expect(outside.damage).toEqual([])
   expect(outside.throws).toEqual([])
+})
+
+test('38 SUPER TNT: goes off with TNT\'s own effect, 0x59', async () => {
+  const bench = await openBench()
+  const { engine, pig } = bench
+  inHand(bench, SUPER_TNT)
+  pressFire(bench)
+  stepUntil(bench, () => engine.grenades.all().length > 0, 'the SUPER TNT is put down')
+  // Everybody out of its reach: two hundred points at the core is not on trial here.
+  for (const dummy of bench.dummies) standAt(bench, dummy, dummy.position.x, OFF_THE_LINE_Z)
+  standAt(bench, pig, pig.position.x - CLEAR_OF_TNT, pig.position.z)
+  stepUntil(bench, () => heardOf(bench, 'blasted') > 0, 'the SUPER TNT goes off')
+  // exe: weapons/mines.md, 0x4340c6 — rows 53 and 52 share the destructor arm, and it
+  // spawns effect 0x59, parameter row 15 (effects/parameters.md, the slot map at
+  // 0x489680).
+  expect(bench.heard.filter((event) => event.kind === 'blasted')).toMatchObject([{ effect: 0x59 }])
 })
