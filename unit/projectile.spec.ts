@@ -14,7 +14,9 @@ import {
   isGun,
   projectileOf,
   rangeOf,
-  spentShot
+  roundsOf,
+  spentShot,
+  volleyDamageOf
 } from '../src/lib/game/projectile'
 
 test('a gun is a gun and a grenade is not', { tag: '@nodata' }, () => {
@@ -72,4 +74,33 @@ test('a long frame does not let a bullet outlive its range', { tag: '@nodata' },
 
 test('nothing that is not a gun fires', { tag: '@nodata' }, () => {
   expect(fireShot(3, { x: 0, y: 0, z: 0 }, 0, 0)).toBeNull()
+})
+
+test('8 RIFLE BURST looses three rounds a press, worth 45 to one body', { tag: '@nodata' }, () => {
+  const row = projectileOf(8)
+  if (!row) throw new Error('8 is a gun')
+  // exe: weapons/fire/burst.md, 0x479BF6 / 0x479C97 — interval 10, last frame
+  // 20, firing from frame 0: frames 0, 10 and 20.
+  expect(roundsOf(row)).toBe(3)
+  // exe: weapons/fire/burst.md — kind 0x0E has `edi` 1 (below the byte map at
+  // 0x47875F), so each of the three pays the row's 15 (+0x0C 1920).
+  expect(volleyDamageOf(8)).toBe(45)
+})
+
+test('9 MACHINE GUN looses eleven rounds a press, worth 44 to one body', { tag: '@nodata' }, () => {
+  const row = projectileOf(9)
+  if (!row) throw new Error('9 is a gun')
+  // exe: weapons/fire/burst.md, 0x479C09 / 0x479CC7 — interval 4, last frame
+  // 60, and nothing under frame 20: frames 20, 24 .. 60.
+  expect(roundsOf(row)).toBe(11)
+  // exe: weapons/fire/burst.md — kind 0x10 has `edi` 5 (byte map 0x478B18): the
+  // first round 4 × 5 = 20, four absorbed, six at the row's 4 (+0x0C 512).
+  expect(volleyDamageOf(9)).toBe(44)
+})
+
+test('UNCHANGED: a single round and the shotgun price as before', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/damage.md — the rifle's row is 20, one round a press.
+  expect(volleyDamageOf(7)).toBe(20)
+  // exe: weapons/fire/shotgun.md, 0x47A7B0 — ten pellets, `edi` 5: 3 × max(5, 10).
+  expect(volleyDamageOf(12)).toBe(30)
 })

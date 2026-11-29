@@ -116,7 +116,7 @@ export function press(pigClass: number, skill: number, seated = false): Route {
   }
   let barked = false
   const attack = createAttack({
-    shots: { live: () => [] } as unknown as Bullets,
+    shots: { live: () => [], busy: () => false, bursting: () => false } as unknown as Bullets,
     // Nothing is in the air: a live grenade answers the button before the
     // ladder does, and that is a different test.
     grenades: { thrown: () => 0 } as unknown as Lobs,

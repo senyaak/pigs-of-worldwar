@@ -12,12 +12,12 @@
 //
 // Game space (Y-down) throughout.
 
-import { DAMAGE_UNIT, advanceShot, damageOf, fireShot, projectileOf, spentShot } from './projectile'
+import { DAMAGE_UNIT, advanceShot, damageOf, fireShot, firesOn, projectileOf, spentShot } from './projectile'
 import { dousedByWater } from './waterContact'
-import type { Shot } from './projectile'
+import type { Cadence, Shot } from './projectile'
 import { PIG_RADIUS } from './obstacles'
 import type { Obstruction } from './obstacles'
-import { fromExeSpeed } from './ballistics'
+import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { AIM_UNITS } from './aim'
 import { flingVelocity } from './tumble'
 import type { Random } from './random'
@@ -132,10 +132,22 @@ export interface Bullets {
    * (lib/game/barrel.ts).
    */
   fire(pig: Pig, aim: number, mounted?: Mounted): boolean
-  /** One frame of every bullet in the air. */
+  /** One frame of every bullet in the air — and the next round of a burst,
+   * on the frame it is owed. */
   update(delta: number): void
   /** Every bullet still flying — what a renderer draws and the camera rides. */
   live(): readonly Shot[]
+  /**
+   * Whether the gun is still doing anything: a bullet in the air, or a BURST
+   * with rounds still to loose (`Projectile.cadence`). Every wait that asks
+   * whether the shooting is over asks this rather than `live()`, which is
+   * empty between two rounds of a burst.
+   */
+  busy(): boolean
+  /** Whether a burst still OWES a round — one of its frames still to come
+   * fires. The beat after a blow waits for the burst's last round, not its
+   * first, to land. */
+  bursting(): boolean
   /** Where the newest one is, for the camera to ride — null when none is up. */
   head(): Shot | null
   clear(): void
@@ -150,6 +162,21 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
    * `Projectile.burst`'s counter, the remake's `[pig+0x1B1]`. Cleared as the
    * next trigger is pulled; only one pig is ever firing at once. */
   const volley = new Map<number, number>()
+  /**
+   * The BURST under way, or null: who fires it, along what, and how far into
+   * it the count has got (`Projectile.cadence`). `clock` is the seconds since
+   * the fuse ran out and `frame` the last of the exe's frames already acted
+   * on — 0 the moment it starts, which is the frame the fuse ran out on.
+   */
+  let burst: {
+    pig: Pig
+    skill: number
+    cadence: Cadence
+    aim: number
+    mounted: Mounted | undefined
+    clock: number
+    frame: number
+  } | null = null
   const standing = world.targets
 
   /** Take a shot's damage off the target at `at`, and knock it down if that
@@ -335,55 +362,110 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     return null
   }
 
+  /** Where this pig's barrel is now — or null when it cannot be found. A
+   * burst asks again for every round: the exe works the muzzle out of bone 5
+   * on every call of the fire routine (`weapons/fire/shot-and-muzzle.md`). */
+  const muzzleOf = (pig: Pig, skill: number, mounted: Mounted | undefined): Point | null => {
+    // A gun that cannot find its own barrel does not go off — unless the
+    // barrel is not the pig's at all, and the caller has handed one in.
+    if (mounted) return mounted.from
+    return world.pose.boneToWorld(pig, HAND_BONE, MUZZLE[skill] ?? { x: 0, y: 0, z: 0 })
+  }
+
+  /**
+   * ONE call of the fire routine: one report, and the round — or a fan's
+   * pellets — out of the muzzle at `from`. A burst makes one of these per
+   * round, so each round is its own report (`weapons/fire/burst.md`: the
+   * arms of 8 and 9 each play their sound and build one projectile).
+   */
+  const loose = (pig: Pig, skill: number, from: Point, aim: number, mounted: Mounted | undefined): void => {
+    const row = projectileOf(skill)
+    if (!row) throw new Error(`skill ${skill} is not a gun`)
+    // ONE call, ONE report — however many pellets it looses.
+    emit({ kind: 'fired', skill })
+    const count = row.pellets ?? 1
+    const spread = row.spread ?? 0
+    // The exe's own jitter, fresh per pellet per axis: `(rand & 0x1F) - 0x10`
+    // — a uniform ±spread in the 4096-to-the-turn units, yaw rolled first,
+    // then aim (0x47a803..0x47a82c). Integer, like the exe's.
+    const jitter = (): number => (spread ? Math.floor(world.random() * spread * 2) - spread : 0)
+    for (let pellet = 0; pellet < count; pellet++) {
+      const shot = fireShot(
+        skill,
+        from,
+        pig.heading + (jitter() / AIM_UNITS) * 2 * Math.PI,
+        aim + jitter()
+      )
+      if (!shot) throw new Error(`skill ${skill} is not a gun`)
+      shot.id = named++
+      shot.owner = pig.id
+      if (mounted) shot.carrier = mounted.carrier
+      // **THE MUZZLE IS THE FLIGHT'S FIRST POINT, AND IT IS TESTED.** A
+      // pistol's barrel sits ~115 world units past the hand bone and the
+      // hand rides forward in the firing pose, so fired point-blank the
+      // round is BORN inside the target's own box — sometimes at its far
+      // wall. The update below only ever tests positions AFTER a substep,
+      // and a substep is HIT_RADIUS long, so everything deeper than the
+      // first 75-odd units used to be a dead zone the shot sailed clean
+      // through (play, mission 2: "пистолет в плотную использованый както
+      // мимо стрельнул").
+      const landed = land(shot)
+      if (landed) {
+        emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: landed })
+      } else {
+        flying.push(shot)
+      }
+    }
+  }
+
   return {
     fire(pig, aim, mounted) {
       const skill = pig.holding
       const row = skill === null ? null : projectileOf(skill)
       if (skill === null || !row) return false
-      const offset = MUZZLE[skill] ?? { x: 0, y: 0, z: 0 }
-      // A gun that cannot find its own barrel does not go off — unless the
-      // barrel is not the pig's at all, and the caller has handed one in.
-      const from = mounted ? mounted.from : world.pose.boneToWorld(pig, HAND_BONE, offset)
+      const from = muzzleOf(pig, skill, mounted)
       if (!from) return false
-      // ONE press, ONE report — however many pellets it looses.
-      emit({ kind: 'fired', skill })
+      // A fresh press, a fresh hit counter — and only a fresh press: a
+      // burst's later rounds count on into the same one, since 0x479BD0
+      // never goes back through 0x469610, which zeroes it
+      // (`weapons/fire/burst.md`, "One burst, one hit counter").
       volley.clear()
-      const count = row.pellets ?? 1
-      const spread = row.spread ?? 0
-      // The exe's own jitter, fresh per pellet per axis: `(rand & 0x1F) - 0x10`
-      // — a uniform ±spread in the 4096-to-the-turn units, yaw rolled first,
-      // then aim (0x47a803..0x47a82c). Integer, like the exe's.
-      const jitter = (): number => (spread ? Math.floor(world.random() * spread * 2) - spread : 0)
-      for (let pellet = 0; pellet < count; pellet++) {
-        const shot = fireShot(
-          skill,
-          from,
-          pig.heading + (jitter() / AIM_UNITS) * 2 * Math.PI,
-          aim + jitter()
-        )
-        if (!shot) return false
-        shot.id = named++
-        shot.owner = pig.id
-        if (mounted) shot.carrier = mounted.carrier
-        // **THE MUZZLE IS THE FLIGHT'S FIRST POINT, AND IT IS TESTED.** A
-        // pistol's barrel sits ~115 world units past the hand bone and the
-        // hand rides forward in the firing pose, so fired point-blank the
-        // round is BORN inside the target's own box — sometimes at its far
-        // wall. The update below only ever tests positions AFTER a substep,
-        // and a substep is HIT_RADIUS long, so everything deeper than the
-        // first 75-odd units used to be a dead zone the shot sailed clean
-        // through (play, mission 2: "пистолет в плотную использованый както
-        // мимо стрельнул").
-        const landed = land(shot)
-        if (landed) {
-          emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: landed })
-        } else {
-          flying.push(shot)
-        }
+      const cadence = row.cadence
+      if (!cadence) {
+        loose(pig, skill, from, aim, mounted)
+        return true
       }
+      // A BURST: the press looses only what frame 0 owes — the rifle burst's
+      // first round, nothing at all for a machine gun winding up — and
+      // `update` looses the rest on their frames.
+      burst = { pig, skill, cadence, aim, mounted, clock: 0, frame: 0 }
+      if (firesOn(cadence, 0)) loose(pig, skill, from, aim, mounted)
       return true
     },
     update(delta) {
+      // The burst first, so a round loosed now flies this update the way the
+      // press's own round does (it leaves in the battle's frame, before this).
+      if (burst) {
+        const { cadence } = burst
+        burst.clock += delta
+        // The exe's frames, on the fuse's own clock (lib/game/shot.ts); the
+        // nudge keeps a sum of steps from landing a hair short of a frame.
+        const due = Math.floor(burst.clock / FRAME_SECONDS + 1e-6)
+        while (burst && burst.frame < due) {
+          burst.frame++
+          // The count past the last frame is the end of it (0x479E41).
+          if (burst.frame > cadence.last) {
+            burst = null
+            break
+          }
+          if (!firesOn(cadence, burst.frame)) continue
+          const { pig, skill, aim, mounted } = burst
+          const from = muzzleOf(pig, skill, mounted)
+          // A round whose barrel cannot be found this frame is not loosed;
+          // the burst goes on counting.
+          if (from) loose(pig, skill, from, aim, mounted)
+        }
+      }
       for (let i = flying.length - 1; i >= 0; i--) {
         const shot = flying[i]
         // Substep so a slow frame cannot carry a bullet clean THROUGH a body:
@@ -405,9 +487,18 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       }
     },
     live: () => flying,
+    busy: () => flying.length > 0 || burst !== null,
+    bursting() {
+      if (!burst) return false
+      for (let frame = burst.frame + 1; frame <= burst.cadence.last; frame++) {
+        if (firesOn(burst.cadence, frame)) return true
+      }
+      return false
+    },
     head: () => flying[0] ?? null,
     clear() {
       flying.length = 0
+      burst = null
     }
   }
 }

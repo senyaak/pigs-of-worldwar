@@ -71,35 +71,42 @@ test('7 RIFLE: one round, 9000 of reach, 20 points and a knock of 48', async () 
   expectKnock(knock, [48])
 })
 
-test('8 RIFLE BURST: 9000 of reach, 15 points a round and a knock of 48, KNOWN SHORT of its three rounds (#48)', async () => {
+test('8 RIFLE BURST: three rounds, 9000 of reach and 15 points a round, its knock DIFFERS across the burst', async () => {
   const { rounds, reach, damage, lost, knock } = await fireAtDummy(RIFLE_BURST)
-  // KNOWN SHORT, #48: the remake looses one round a press. exe:
-  // weapons/fire/burst.md, 0x479C97: three rounds, at frames 0, 10 and 20.
-  expect(rounds).toBe(1)
+  // exe: weapons/fire/burst.md, 0x479C97: three rounds a press, at frames 0, 10 and
+  // 20, each a whole call of the fire routine.
+  expect(rounds).toBe(3)
   // exe: weapons/fire/projectile-class.md, 0x4320D5: kind 14, speed 300 for 30 frames.
   expect(reach).toBeCloseTo(300 * 30, 3)
   // exe: weapons/fire/damage.md: row +0x0C 1920; 0x478796: kind 0x0E has `edi` 1,
-  // so each round pays its own. KNOWN SHORT, #48: three landing are [15, 15, 15].
-  expect(damage).toEqual([15])
-  expect(lost).toBe(15)
-  // exe: weapons/fire/hit-by-projectile.md, 0x478A9D: the literal 0x30, per round.
-  expectKnock(knock, [48])
+  // so each round that lands pays its own 15 — and all three land here.
+  expect(damage).toEqual([15, 15, 15])
+  expect(lost).toBe(45)
+  // DIFFERS (docs/facts/weapons/bursts.md, Divergences): each landing round re-throws
+  // the dummy with the burst's running total, 48 a round. exe:
+  // weapons/fire/hit-by-projectile.md, 0x478A9D: the literal 0x30 a round, and
+  // 0x4A9260 ADDS it to the speed the body has by then, ten frames on.
+  expectKnock(knock, [48, 96, 144])
 })
 
-test('9 MACHINE GUN: 7500 of reach and a knock of 48, KNOWN SHORT of its eleven rounds and its first round ×5 (#48)', async () => {
+test('9 MACHINE GUN: eleven rounds, 7500 of reach and the first round ×5, its knock DIFFERS across the burst', async () => {
   const { rounds, reach, damage, lost, knock } = await fireAtDummy(MACHINE_GUN)
-  // KNOWN SHORT, #48: the remake looses one round a press. exe:
-  // weapons/fire/burst.md, 0x479CC7: eleven rounds, frames 20 to 60 every 4.
-  expect(rounds).toBe(1)
+  // exe: weapons/fire/burst.md, 0x479CC7: eleven rounds a press, frames 20 to 60
+  // every 4, each a whole call of the fire routine.
+  expect(rounds).toBe(11)
   // exe: weapons/fire/projectile-class.md, 0x4320D5: kind 16, speed 300 for 25 frames.
   expect(reach).toBeCloseTo(300 * 25, 3)
-  // KNOWN SHORT, #48: the row's own 4. exe: weapons/fire/damage.md: row +0x0C 512;
-  // weapons/fire/hit-by-projectile.md, 0x47878F: kind 0x10 has `edi` 5, so the first
-  // round is 20, the next four are absorbed, and the sixth on pay 4 each.
-  expect(damage).toEqual([4])
-  expect(lost).toBe(4)
-  // exe: weapons/fire/hit-by-projectile.md, 0x478A9D: the literal 0x30, per round.
-  expectKnock(knock, [48])
+  // exe: weapons/fire/damage.md: row +0x0C 512; weapons/fire/hit-by-projectile.md,
+  // 0x47878F: kind 0x10 has `edi` 5, so the first round is 20 and the next four are
+  // absorbed. Four land here (the knocks below), so the 20 is all the dummy takes:
+  // it is thrown clear before the sixth, which would pay 4.
+  expect(damage).toEqual([20])
+  expect(lost).toBe(20)
+  // DIFFERS (docs/facts/weapons/bursts.md, Divergences): each landing round re-throws
+  // the dummy with the burst's running total, 48 a round. exe:
+  // weapons/fire/hit-by-projectile.md, 0x478A9D: the literal 0x30 a round, and
+  // 0x4A9260 ADDS it to the speed the body has by then, four frames on.
+  expectKnock(knock, [48, 96, 144, 192])
 })
 
 test('10 HEAVY M-GUN: 7500 of reach and a knock of 48, KNOWN SHORT of its eleven rounds and its first round ×5 (#201)', async () => {

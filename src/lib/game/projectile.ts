@@ -113,7 +113,37 @@ export interface Projectile {
    * means the ordinary 0x30 (`SHOT_SHOVE`, lib/game/bullets.ts).
    */
   shove?: number
+  /**
+   * The frames ONE press's rounds leave on, for a gun that looses a BURST —
+   * absent on every gun that fires once (or once a pellet fan) at the fuse.
+   *
+   * `[exe]` (`weapons/fire/burst.md`): the after-fire switch sends 8, 9, 10
+   * and 14 to an arm that fires nothing and starts a counter (0x4699E4);
+   * 0x479BD0 then counts it up once an update, on the fuse's own clock, from
+   * 0 on the update the fuse runs out, and calls the whole fire routine —
+   * one report, one flash, one projectile — on every frame that is a
+   * multiple of `every`, no sooner than `first`, until the count passes
+   * `last` (set-up table 0x479EE0, firing table 0x479F20).
+   */
+  cadence?: Cadence
 }
+
+/** When a burst's rounds leave, in the exe's frames counted from the update
+ * the fuse runs out (`Projectile.cadence`). */
+export interface Cadence {
+  /** The interval: a round on every multiple of it (`ecx` of the set-up arm). */
+  every: number
+  /** The first frame a round may leave on — 0 for the rifle burst, 20 for the
+   * machine guns' wind-up (0x479CD6). */
+  first: number
+  /** The last frame of the burst (`ebx` of the set-up arm); one past it, the
+   * burst is over (0x479E41). */
+  last: number
+}
+
+/** Whether a round of this burst leaves on frame `frame` of it. */
+export const firesOn = (cadence: Cadence, frame: number): boolean =>
+  frame >= cadence.first && frame <= cadence.last && frame % cadence.every === 0
 
 /**
  * Skill -> what it throws. Only the GUNS are here; everything with a power
@@ -125,8 +155,18 @@ const GUNS: Record<number, Projectile> = {
   6: { id: 400, kind: 12, speed: 300, life: 20, damage: 2560, blast: 0 },
   /** 7 RIFLE — the training ground's second weapon. */
   7: { id: 401, kind: 13, speed: 300, life: 30, damage: 2560, blast: 0 },
-  8: { id: 402, kind: 14, speed: 300, life: 30, damage: 1920, blast: 0 },
-  9: { id: 404, kind: 16, speed: 300, life: 25, damage: 512, blast: 0 },
+  /** 8 RIFLE BURST — THREE rounds a press, ten frames apart from the fuse's
+   * own frame (0, 10, 20: set-up arm 0x479BF6, firing arm 0x479C97), and kind
+   * 0x0E has `edi` 1, so each round pays its own 15
+   * (`weapons/fire/burst.md`). */
+  8: { id: 402, kind: 14, speed: 300, life: 30, damage: 1920, blast: 0, cadence: { every: 10, first: 0, last: 20 } },
+  /** 9 MACHINE GUN — a twenty-frame wind-up and then ELEVEN rounds, four
+   * frames apart (20, 24 .. 60: set-up arm 0x479C09, firing arm 0x479CC7),
+   * on the shotguns' first-hit rule: kind 0x10 has `edi` 5 (byte map
+   * 0x478B18), so the first round a body takes is 20, the next four are
+   * absorbed and the rest pay 4 — 44 when all eleven land
+   * (`weapons/fire/burst.md`). */
+  9: { id: 404, kind: 16, speed: 300, life: 25, damage: 512, blast: 0, burst: 5, cadence: { every: 4, first: 20, last: 60 } },
   10: { id: 405, kind: 17, speed: 300, life: 25, damage: 1024, blast: 0 },
   /** 11 SNIPER RIFLE — the same speed and THREE times the reach, which is the
    * only thing separating it from the rifle in either table. */
@@ -180,19 +220,31 @@ export const DAMAGE_UNIT = 128
 export const damageOf = (skill: number | null): number =>
   Math.round((projectileOf(skill)?.damage ?? 0) / DAMAGE_UNIT)
 
+/** How many rounds ONE press looses: a fan's pellets, a burst's frames, or
+ * the one round of every other gun. */
+export const roundsOf = (row: Projectile): number => {
+  if (row.pellets) return row.pellets
+  const cadence = row.cadence
+  if (!cadence) return 1
+  let rounds = 0
+  for (let frame = 0; frame <= cadence.last; frame++) if (firesOn(cadence, frame)) rounds++
+  return rounds
+}
+
 /**
  * What ONE trigger pull can take off ONE body at its worst — the number a
- * brain prices a gun by (lib/game/evaluate.ts). A plain gun is its one
- * round; a fanned gun is `damage × max(burst, pellets)` — the first hit
- * prepays `burst` rounds and everything past them pays its own — so the
- * shotguns come out at 3 × max(5, 10) = 30.
+ * brain prices a gun by (lib/game/evaluate.ts). A plain gun is its rounds;
+ * a gun with the first-hit rule is `damage × max(burst, rounds)` — the
+ * first hit prepays `burst` rounds and everything past them pays its own —
+ * so the shotguns come out at 3 × max(5, 10) = 30, the rifle burst at
+ * 15 × 3 = 45 and the machine gun at 4 × max(5, 11) = 44.
  */
 export const volleyDamageOf = (skill: number | null): number => {
   const row = projectileOf(skill)
   if (!row) return 0
   const round = damageOf(skill)
-  if (!row.burst) return round * (row.pellets ?? 1)
-  return round * Math.max(row.burst, row.pellets ?? 1)
+  if (!row.burst) return round * roundsOf(row)
+  return round * Math.max(row.burst, roundsOf(row))
 }
 
 /** A bullet in flight. Position is game space (Y-down); velocity is units a
