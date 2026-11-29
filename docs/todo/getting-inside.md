@@ -13,6 +13,3 @@ The SHELTER is done end to end. What is left round it:
   object list for every pig whose `[+0x3c0]` is 1, and boards the nearest thing
   within **4096** units. Which marker bit fills `[+0x3c0]` is not decoded (the
   loader takes it from a stack table at `[esp + (flags & 0x40) + 0xc8]`, 0x4a6768).
-- Two more for the day a pillbox is worth entering: the exe refuses a building the
-  OTHER SIDE is holding (`0x43f910` against `[+0x194]`), and its own reach test
-  differences a pair of words out of `0x44e850` that have not been transcribed.

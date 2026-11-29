@@ -512,6 +512,8 @@ export function createEngine(parts: EngineParts): Engine {
     query.normal(x, z)
   const fling = (pig: Pig, velocity: Velocity, ejected?: boolean, struck?: boolean): void =>
     battle.fling(pig, velocity, ejected, struck)
+  /** Which side fields a pig: the index of the player whose squad it is in. */
+  const sideOf = (pig: Pig): number => game.players.findIndex((player) => player.pigs.includes(pig))
   /** What becomes of a body once it is killed: the dying clip, the corpse
    * blast, the boots (lib/game/corpses.ts). After the tumbles, because a body
    * a blast threw finishes its flight before it finishes its death. */
@@ -525,7 +527,7 @@ export function createEngine(parts: EngineParts): Engine {
       // swimmers included — which is what the dying clip waits behind.
       cleared: () => battle.stageStill(),
       roll: random,
-      sideOf: (pig) => game.players.findIndex((player) => player.pigs.includes(pig)),
+      sideOf,
       // The poison is built below, and only asked once a body's dying starts —
       // the same late binding as `cleared`.
       poisoned: (pig) => poison.poisoned(pig),
@@ -617,7 +619,7 @@ export function createEngine(parts: EngineParts): Engine {
 
   /** The BUILDINGS on the map and who is standing in one — a shelter a pig can
    * jump into (lib/game/indoors.ts). */
-  const indoors = createIndoors(world.objects, bus.emit)
+  const indoors = createIndoors(world.objects, bus.emit, sideOf)
 
   /** Who is past the line, and on the way back (lib/game/walkHome.ts). Nobody's
    * turn in particular either: every pig, every frame, in every mode. */

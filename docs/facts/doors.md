@@ -5,6 +5,24 @@ Getting into and out of a building or a vehicle. The arms are in
 OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
 `lib/game/battle/doors.ts`, `unit/doorway.spec.ts`.
 
+- `[exe]` **Which one a pig may get into is the door scan**, `objects/door-scan.md`:
+  the building scan 0x46C8F0 and the vehicle scan 0x46C680, one routine over two
+  lists. A mount is a candidate when it is nearer than 1024 centre to centre, height
+  included (0x46C90B, 0x44E850), not full (0x46CA50), and either less than 256 from
+  the pig on both flat axes (0x46CA7F, 0x46CAA8) or within 45° of the way the pig
+  faces (0x46CB09). The nearest candidate wins (0x46CB10). The 256 is positions on
+  positions; the scan never reads a box. `lib/game/doorScan.ts`, `indoors.reachable`,
+  `unit/doorScan.spec.ts`.
+- `[exe]` **A building or vehicle the other side is in is refused**, however much
+  room it has: 0x43F910 answers the side of the first pig in it, or nothing when it is
+  empty, and the scan skips it when that is not the scanning pig's own (0x46CA6B; the
+  vehicle's at 0x46C80C). An empty one, or a friend's with room, is taken.
+- `[exe]` Two simplifications of the scan: the remake runs ONE scan over buildings and
+  vehicles together, where the exe keeps a candidate of each class (`[pig+0x314]`,
+  `[pig+0x310]`) for its two door skills, 61 and 60; and the height in the distance is
+  the remake's own, the body's origin against the mount's middle, with the vertical
+  scale the open `HEIGHT_SCALE` question ([space-and-scale.md](space-and-scale.md)).
+  `[gap]` The vehicle scan skips a vehicle of kind 6 (0x46C742); not built.
 - `[exe]` **The glide runs between clip 7's events 68 and 69**, phases 1950 and
   3300 (0x4734B0; the test at 0x46E148). The same for all four arms.
 - `[exe]` **Each step is a seventeenth of the way, and eighteen of them land.** The

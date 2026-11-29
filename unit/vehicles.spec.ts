@@ -134,7 +134,7 @@ test.describe('a mount is a mount, whichever class it is', () => {
 
 test.describe('a vehicle is something to get into', () => {
   test('the loader picks a TANK up the way it picks a shelter up', { tag: '@nodata' }, () => {
-    const indoors = createIndoors(mapWith('TANK'), () => {})
+    const indoors = createIndoors(mapWith('TANK'), () => {}, () => 0)
     const all = indoors.all()
     expect(all).toHaveLength(1)
     expect(all[0].mount).toBe('vehicle')
@@ -142,14 +142,14 @@ test.describe('a vehicle is something to get into', () => {
   })
 
   test('…and a SHELTER still comes out a building', { tag: '@nodata' }, () => {
-    const all = createIndoors(mapWith('SHELTER'), () => {}).all()
+    const all = createIndoors(mapWith('SHELTER'), () => {}, () => 0).all()
     expect(all).toHaveLength(1)
     expect(all[0].mount).toBe('building')
     expect(all[0].kind).toBe(buildingKind('SHELTER'))
   })
 
   test('a CARRY holds ten where a tank holds one', { tag: '@nodata' }, () => {
-    const carrier = createIndoors(mapWith('CARRY'), () => {}).all()[0]
+    const carrier = createIndoors(mapWith('CARRY'), () => {}, () => 0).all()[0]
     expect(mountRoom(carrier.mount, carrier.kind)).toBe(10)
   })
 })
