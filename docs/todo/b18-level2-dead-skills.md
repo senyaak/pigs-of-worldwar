@@ -13,11 +13,21 @@ already built. Both are in now — read first (`weapons/cluster.md`,
 it.** A skill with no row in any of the four tables falls through `attack.ts`
 to the melee default, which answers `false` for anything without a blade — so
 the fire key did NOTHING, spent no round, ended no turn and said nothing. It
-was reachable in play: the mortar is in two shipped kits. Still like that:
+was reachable in play: the mortar is in two shipped kits. Nothing in the four
+kits is like that any more.
 
-- **50 JETPACK** (kits 4, 14, 15, 16) — no row anywhere, and its camera mode
-  0x0A is read and not built either. Not a projectile at all: it is movement,
-  and nothing has been read for how it flies.
+**50 JETPACK** (kits 4, 14, 15, 16) answers now — the ride, the landing and
+the canopy are in the engine
+([../facts/weapons/jetpack.md](../facts/weapons/jetpack.md)) — and what is left
+of it is what the SCREEN shows: camera mode **0x0A** (5000 at 45° above and 45°
+round, `three/chase.ts`) on the pig for the ride and mode 2 on the burst; the
+pack drawn once it is let go, with the rocket's trail (effect 0x14), and the
+parented exhaust (0x21); the launch puff (effect 6); the burst's own effect
+0x52 (parameter row 1) and E_1000P; L_ROC at the take-off and P_CHUTE on the
+canopy; and a paint check with the rider in view (`weapons/jetpack.md`). Two
+of its contacts wait on a read: a box, a building or a pig in the pack's way
+(senyaak/pigs-disasm#118), and the pilot of a pack the water puts out
+(senyaak/pigs-disasm#119; `weapons/jetpack.md` § Still open).
 
 And **10 HEAVY M-GUN and 14 FLAME THROWER still fire one round a press**
 (#201): a press looses eleven and seventeen rounds on the machine gun's first-hit

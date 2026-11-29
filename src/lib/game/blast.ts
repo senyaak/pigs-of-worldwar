@@ -65,6 +65,9 @@ export const HEAL_EFFECT_ID = 0x60
  * projectile and therefore no row, so its id lives here beside the mine's
  * (lib/game/suicide.ts carries the damage and the range). */
 export const SUICIDE_EFFECT_ID = 0x56
+/** …and the JETPACK's pack coming down (0x434F91) — parameter row 1, the
+ * shells' row. Its numbers are its row's (lib/game/jetpack.ts). */
+export const JETPACK_EFFECT_ID = 0x52
 // The CLUSTER's own pop (0x46), its bomblet's (0x47), the MORTAR's (0x58) and
 // its sub-shell's (0x4A) stood here too and are on their ROWS now
 // (lib/game/grenade.ts, `Lob.effect`) — one home per id, beside the numbers

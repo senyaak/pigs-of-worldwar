@@ -31,7 +31,7 @@ export const viewOf = (core: BattleCore): BattleView => {
 }
 
 export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> => {
-  const { game, grenades, dropIn, computerTurn, sights, attack, state } = core
+  const { game, grenades, jetpack, dropIn, computerTurn, sights, attack, state } = core
   return {
     // Over everything: a mission that has ended has ended.
     ending: state.ending !== null,
@@ -45,7 +45,8 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
     charging: attack.charging(),
     // Something is still LIVE, and a second press of fire sets it off where
     // it lies — "пока граната летит, не могу взорвать её."
-    armed: grenades.thrown() > 0,
+    // …and so does a JETPACK being ridden: the press lets go of it.
+    armed: grenades.thrown() > 0 || jetpack.bailable(),
     // …and the beat at the END of a turn takes control away too: mode 13 is
     // not a mode anybody drives in (lib/game/walkAway.ts). So does a turn a
     // weapon has SPENT: the blow is over, the handover has not happened yet,

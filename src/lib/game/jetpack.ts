@@ -1,0 +1,390 @@
+// 50 JETPACK — the pig rides a rocket along a fixed line, and either rides it
+// down to the bang or lets go under a parachute.
+//
+// Read whole in `weapons/jetpack.md` (the disasm repo): the fire arm 0x47C70A,
+// the pack's constructor, its per-frame arm 0x436349, the destructor 0x434E48
+// and the hand-cut, kind 47's arm of 0x435B90. What the player sees:
+//
+// - the pig takes off from where it stands along the aim (never under 45°,
+//   lib/game/aim.ts) and its own heading, **weightless, speeding up**, for
+//   sixty frames;
+// - then the thrust stops and gravity takes the pack, the pig still on it,
+//   until the pack meets the ground: a TWENTY-POINT BLAST under the pilot,
+//   who is thrown off the top of it, and the turn is over;
+// - or the player presses FIRE once the pack has armed: the pig drops under a
+//   canopy and floats straight down, and the pack turns round and flies off
+//   on its own to burst wherever it lands.
+//
+// The pack is a projectile in the exe, stepped once a frame by the projectile
+// update and the physics world, so it is stepped here in whole frames of the
+// remake's own flight clock, `FRAME_SECONDS` — the clock every flight
+// distance rides (`shot.age`, lib/game/projectile.ts) — and every per-frame
+// number below is the exe's own. A sub-frame of motion is not something the
+// exe has; the renderer tweens between steps anyway.
+//
+// Pure, game space (Y-down), like the rest of lib/game. Only the PILOT's
+// position is written onto the pig; what the battle keeps for a pig it drives
+// is the battle's to bring up to date (lib/game/battle/ride.ts).
+
+import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
+import { JETPACK_EFFECT_ID, burst } from './blast'
+import type { BlastWorld } from './blast'
+import { originY } from './body'
+import { AIM_UNITS } from './aim'
+import { GAUGE_FULL } from './gauge'
+import { blastReach } from './grenade'
+import { ANIM, restingY } from './locomotion'
+import { updateDrop } from './parachute'
+import type { DropState } from './parachute'
+import { WORLD_LIMIT, fromExeY } from './terrain'
+import type { TerrainQuery } from './terrain'
+import { skipsOnWater } from './waterContact'
+import type { Mines } from './mines'
+import type { Pig } from './game'
+import type { Emit } from './events'
+
+/** The pack is projectile kind 47; its row of the projectile table is at
+ * 0x4C2788, read whole. */
+export const JETPACK_KIND = 47
+/** The row's speed, 35 (0x4C2788). */
+export const JETPACK_ROW_SPEED = 35
+/**
+ * The launch speed, a distance a frame: the row's speed scaled by the charge
+ * out of 4096, and the charge is the full 0xFFF that the fire routine hands
+ * `Pig::Fire` for 28, 49 and 50 (0x493f25, `weapons/fire/gauge.md`). 34.
+ */
+export const LAUNCH_SPEED = Math.floor((JETPACK_ROW_SPEED * GAUGE_FULL) / 4096)
+/** …and the THRUST: a seventh of it added along the launch angles every
+ * frame, the signed divide at 0x43638C..0x43639F. 4 a frame squared. */
+export const THRUST = Math.trunc(LAUNCH_SPEED / 7)
+/** The pack's lifetime, sixty frames for kind 47 (the constructor's lifetime
+ * switch, `weapons/missiles.md`): thrust on ages 1..59, gravity on at 60
+ * (0x436367, 0x436374). */
+export const THRUST_FRAMES = 60
+/** The row's arming, 5: the pack sits in state 0 until its state timer is
+ * past this, and only then can a press let go of it or the ground set it off
+ * (0x436961, 0x435BBC). */
+export const ARMING_FRAMES = 5
+/** Plain gravity, ten a frame squared, attached at the sixtieth frame by the
+ * physics world's attach-a-force routine (0x436367, `movement/physics.md`).
+ * No drag: the integrator skips it for the projectile's body type outright. */
+export const PACK_GRAVITY = 10
+/**
+ * Born at least 0x100 over the ground under the launch point (0x47C790 ..
+ * 0x47C7C0) — a height, so it goes through `fromExeY` like every vertical
+ * the exe hands over (lib/game/terrain.ts).
+ */
+export const LAUNCH_CLEARANCE = fromExeY(0x100)
+/** The box the pack holds its own x and z inside (0x436412..0x436498): the
+ * walk's own line, 0x3000. */
+export const RIDE_LIMIT = WORLD_LIMIT
+
+/** The burst at 0x434F91: effect 0x52, radius 1024, force 2600, twenty
+ * points (2560) — the row's own radius, force and damage. */
+export const PACK_BLAST = 1024
+export const PACK_FORCE = 2600
+export const PACK_DAMAGE = 2560
+/** The pilot is lifted 180 off the pack before it is thrown (0x434F2D). */
+export const THROW_LIFT = fromExeY(180)
+
+/** Letting go (0x435CD3..0x435DAB): the pack turns round, jumps 356 along
+ * the new heading and is SET going at half its launch speed. */
+export const LET_GO_JUMP = 356
+export const LET_GO_SPEED = Math.trunc(LAUNCH_SPEED / 2)
+/** …and its state timer is set back to half the arming, two, so it arms
+ * again once that has run past five, four frames on (0x435DC9..0x435DDD). */
+export const LET_GO_TIMER = Math.trunc(ARMING_FRAMES / 2)
+
+export interface JetpackWorld extends BlastWorld {
+  query: TerrainQuery
+  /** Put the pilot into an ordinary FLIGHT from where it now is — the exe's
+   * FLYING entry (0x470C70), which sets no velocity of its own: the blast
+   * that follows is what throws it (lib/game/battle.ts `fling`). */
+  knock: (pig: Pig) => void
+  /** Whatever is buried under a landing, set off as any projectile's landing
+   * sets it off (0x437A50, lib/game/mines.ts). */
+  mines: Pick<Mines, 'tread'>
+}
+
+/** The pack in the air. Game space; velocities are distances a FRAME. */
+interface Pack {
+  x: number
+  y: number
+  z: number
+  vx: number
+  vy: number
+  vz: number
+  /** Radians: the aim it was launched at, positive up, and its heading. */
+  pitch: number
+  heading: number
+  /** Frames since launch, counted up first thing each frame (0x436352). */
+  age: number
+  /** The state timer (0x436938), and the state: 0 arming, 2 live. */
+  timer: number
+  live: boolean
+  /** Whether a press still lets go of it (the hand-detonate flag the input
+   * handler asks, `weapons/missiles.md`). Cleared by doing so (0x435DC3). */
+  cuttable: boolean
+  gravity: boolean
+  /** Who rides it, or null once let go. */
+  pilot: Pig | null
+  /** Who launched it, for the kill it makes. */
+  by: number
+}
+
+/** A pilot under the canopy. */
+interface Canopy {
+  pig: Pig
+  drop: DropState
+}
+
+/** Where the jetpack has its pilot. */
+export enum PilotPhase {
+  /** On the pack. */
+  Riding = 'riding',
+  /** Let go, under the canopy. */
+  Canopy = 'canopy'
+}
+
+export interface JetpackState {
+  pack: { x: number; y: number; z: number; age: number; live: boolean } | null
+  pilot: { pig: Pig['id']; phase: PilotPhase } | null
+}
+
+export interface Jetpack {
+  /** Take off — the fire arm, at the end of the shot's fuse. False while a
+   * pack of this battle is still up. `aim` is the sights', game units. */
+  begin(pig: Pig, aim: number): boolean
+  /** Whether a press would LET GO now: somebody is riding, and the pack has
+   * armed and not been let go of before. */
+  bailable(): boolean
+  /** The press. True when it let go. */
+  bail(): boolean
+  /** Whether the jetpack has this pig — on the pack, or under its canopy. */
+  holds(pig: Pig): boolean
+  /** Whether anything of it is still going: a pack in the air, a pilot on a
+   * canopy. What the turn waits on. */
+  live(): boolean
+  update(delta: number): void
+  state(): JetpackState
+  /** A turn handed over, or a warp: everything of it is dropped where it is. */
+  reset(): void
+}
+
+/** The pilot's feet, for a hip at `y` (the pack rides at the hip, which is
+ * the pig's body origin and bone 0 — lib/game/body.ts). */
+const feetUnder = (pig: Pig, hip: number): number => hip + pig.body.footOffset
+
+export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
+  let pack: Pack | null = null
+  let canopy: Canopy | null = null
+  /** Real time not yet stepped, against `FRAME_SECONDS`. */
+  let carry = 0
+
+  /** Set the pack going along these angles at `speed` a frame — the physics'
+   * set-velocity routine, at the launch (0x43238E) and the letting go
+   * (0x435DAB). */
+  const aim = (one: Pack, speed: number): void => {
+    const flat = Math.cos(one.pitch) * speed
+    one.vx = Math.sin(one.heading) * flat
+    one.vy = -Math.sin(one.pitch) * speed
+    one.vz = Math.cos(one.heading) * flat
+  }
+
+  /** The pilot sits where the pack is (0x43649B..0x436545). */
+  const seat = (one: Pack): void => {
+    if (!one.pilot) return
+    one.pilot.position = { x: one.x, y: feetUnder(one.pilot, one.y), z: one.z }
+  }
+
+  /** The destructor, kind 47's arm (0x434E48): the pilot thrown off the top,
+   * then the twenty points. A doused pack is `quiet` and does none of it. */
+  const end = (one: Pack, quiet: boolean): void => {
+    pack = null
+    if (quiet) {
+      // The common tail lets go of the owner and nothing more (0x4358A9).
+      // What then happens to a pilot is not read (`weapons/jetpack.md`,
+      // § Still open); it is handed back to the battle where it is.
+      if (one.pilot) seat(one)
+      return
+    }
+    if (one.pilot) {
+      const pig = one.pilot
+      pig.position = { x: one.x, y: feetUnder(pig, one.y - THROW_LIFT), z: one.z }
+      emit({ kind: 'clip', pig: pig.id, index: ANIM.EJECTED, once: false })
+      world.knock(pig)
+    }
+    burst(
+      { x: one.x, y: one.y, z: one.z },
+      { damage: PACK_DAMAGE, reach: blastReach(PACK_BLAST), effect: JETPACK_EFFECT_ID, force: PACK_FORCE },
+      world,
+      emit,
+      one.by
+    )
+  }
+
+  /** One exe frame of the pack: the kind's own arm, the state machine, the
+   * physics step, and what it lands on. */
+  const step = (one: Pack): void => {
+    one.age += 1
+    if (one.age === THRUST_FRAMES) one.gravity = true
+    else if (one.age < THRUST_FRAMES) {
+      // The thrust is ADDED (0x436382) — along the angles it was launched (or
+      // turned round) with, whoever is on it.
+      const flat = Math.cos(one.pitch) * THRUST
+      one.vx += Math.sin(one.heading) * flat
+      one.vy -= Math.sin(one.pitch) * THRUST
+      one.vz += Math.cos(one.heading) * flat
+    }
+    one.timer += 1
+    if (!one.live && one.timer > ARMING_FRAMES) one.live = true
+    // The integrator: the position from the old velocity, then the force.
+    one.x += one.vx
+    one.y += one.vy
+    one.z += one.vz
+    if (one.gravity) one.vy += PACK_GRAVITY
+    if (one.pilot) {
+      one.x = Math.max(-RIDE_LIMIT, Math.min(RIDE_LIMIT, one.x))
+      one.z = Math.max(-RIDE_LIMIT, Math.min(RIDE_LIMIT, one.z))
+    }
+    // WATER first, the landscape handler's own order (0x437BFB before the
+    // landing at 0x437F31): fast and flat it skips, kicked straight up by a
+    // fifth of its speed; otherwise it is doused (lib/game/waterContact.ts).
+    const { query } = world
+    if (query.isWater(one.x, one.z) && one.y >= query.surface(one.x, one.z)) {
+      const level = query.surface(one.x, one.z)
+      const moving = {
+        vx: fromExeSpeed(one.vx),
+        vy: fromExeSpeed(one.vy),
+        vz: fromExeSpeed(one.vz)
+      }
+      if (skipsOnWater(JETPACK_KIND, moving)) {
+        one.y = level
+        one.vy -= Math.hypot(one.vx, one.vy, one.vz) / 5
+        seat(one)
+        return
+      }
+      end(one, true)
+      return
+    }
+    const ground = query.height(one.x, one.z)
+    if (one.y >= ground) {
+      one.y = ground
+      if (world.mines.tread(one.x, one.z)) {
+        emit({ kind: 'mineTripped', at: { x: one.x, y: ground, z: one.z } })
+      }
+      // Still arming, a landing is only a landing. Born a clearance over the
+      // ground and climbing at 45° or more, a pack never meets it this soon.
+      if (one.live) {
+        end(one, false)
+        return
+      }
+      if (one.vy > 0) one.vy = 0
+    }
+    seat(one)
+  }
+
+  /** The canopy coming down — the parachute force the drop-in rides
+   * (lib/game/parachute.ts), and the landing it ends in. */
+  const descend = (delta: number): void => {
+    if (!canopy) return
+    const { pig, drop } = canopy
+    const { x, z } = pig.position
+    updateDrop(drop, restingY(world.query, x, z), delta)
+    pig.position = { x, y: drop.y, z }
+    if (!drop.landed) return
+    // The touchdown is the drop-in's own routine (0x4717D0): the canopy goes
+    // and the pig gets up, clip 10 once.
+    canopy = null
+    emit({ kind: 'dropCut', pig: pig.id })
+    emit({ kind: 'clip', pig: pig.id, index: ANIM.LAND, once: true })
+    emit({ kind: 'dropLanded', pig: pig.id })
+  }
+
+  return {
+    begin(pig, angle) {
+      if (pack || canopy) return false
+      const { x, z } = pig.position
+      // From the root bone with no offset, which is the hip (0x47C745).
+      let hip = originY(pig.position.y, pig.body)
+      const floor = world.query.height(x, z) - LAUNCH_CLEARANCE
+      if (hip > floor) hip = floor
+      pack = {
+        x,
+        y: hip,
+        z,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        pitch: (angle / AIM_UNITS) * 2 * Math.PI,
+        heading: pig.heading,
+        age: 0,
+        timer: 0,
+        live: false,
+        cuttable: true,
+        gravity: false,
+        pilot: pig,
+        by: pig.id
+      }
+      aim(pack, LAUNCH_SPEED)
+      carry = 0
+      seat(pack)
+      // Clip 38, the FLYING pose, for the whole ride (0x47C89C).
+      emit({ kind: 'clip', pig: pig.id, index: ANIM.EJECTED, once: false })
+      return true
+    },
+    bailable: () => pack !== null && pack.pilot !== null && pack.cuttable && pack.live,
+    bail() {
+      if (!pack || !pack.pilot || !pack.cuttable || !pack.live) return false
+      const pig = pack.pilot
+      // The pack: round, back 356, half speed, falling, arming again.
+      pack.heading += Math.PI
+      pack.x += Math.sin(pack.heading) * LET_GO_JUMP
+      pack.z += Math.cos(pack.heading) * LET_GO_JUMP
+      aim(pack, LET_GO_SPEED)
+      pack.gravity = true
+      pack.pilot = null
+      pack.cuttable = false
+      pack.timer = LET_GO_TIMER
+      pack.live = false
+      // The pilot: `Pig::StartParachuting` (0x4716C0) — the velocity zeroed,
+      // the parachute's force on, clip 82, the canopy on its back.
+      canopy = { pig, drop: { y: pig.position.y, vy: 0, chute: true, landed: false } }
+      emit({ kind: 'dropOpened', pig: pig.id })
+      emit({ kind: 'clip', pig: pig.id, index: ANIM.PARACHUTE, once: false })
+      return true
+    },
+    holds: (pig) => (pack !== null && pack.pilot === pig) || (canopy !== null && canopy.pig === pig),
+    live: () => pack !== null || canopy !== null,
+    update(delta) {
+      descend(delta)
+      if (!pack) {
+        carry = 0
+        return
+      }
+      carry += delta
+      while (pack && carry >= FRAME_SECONDS) {
+        carry -= FRAME_SECONDS
+        step(pack)
+      }
+    },
+    state() {
+      if (pack === null) {
+        return { pack: null, pilot: canopy ? { pig: canopy.pig.id, phase: PilotPhase.Canopy } : null }
+      }
+      return {
+        pack: { x: pack.x, y: pack.y, z: pack.z, age: pack.age, live: pack.live },
+        pilot: pack.pilot
+          ? { pig: pack.pilot.id, phase: PilotPhase.Riding }
+          : canopy
+            ? { pig: canopy.pig.id, phase: PilotPhase.Canopy }
+            : null
+      }
+    },
+    reset() {
+      pack = null
+      canopy = null
+      carry = 0
+    }
+  }
+}

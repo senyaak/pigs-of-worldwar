@@ -105,6 +105,8 @@ export const SKILL = {
   /** The BOMBARDIER's thrown shell, which bursts into three more
    * (lib/game/grenade.ts, `scatter`). */
   MORTAR: 28,
+  /** The COMMANDO's and the HERO's ride (lib/game/jetpack.ts). */
+  JETPACK: 50,
   /** The ENGINEER's, the SABOTEUR's and the SNIPER's last resort: the pig
    * spends itself (lib/game/suicide.ts). */
   SUICIDE: 51,
