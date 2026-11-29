@@ -4,9 +4,10 @@
 // has turned (0x4402B0), the overlap sweep 0x406AD0 runs round its own collision
 // box at the new yaw (0x4403F0), and every body it finds is one of three:
 //
-// - a PIG (0x1357): one not already flying takes twenty points (0x44044E); every
-//   one is thrown 0x40 a frame at 0x200 along the bearing from the building
-//   (0x44050C), and squeals, P_SQUEA2 at volume and pitch 100 (0x440531);
+// - a PIG (0x1357): one not already flying takes twenty points (0x44044E),
+//   which a corpse does not feel (0x467AC9); every one is thrown 0x40 a frame
+//   at 0x200 along the bearing from the building (0x44050C), and squeals,
+//   P_SQUEA2 at volume and pitch 100 (0x440531);
 // - a projectile (0x135D) or the world's own body (0x440411): nothing;
 // - anything else: the turn is BLOCKED (0x44053F), and the old yaw is put back
 //   (0x440571).
@@ -50,7 +51,9 @@ export interface GunSweepWorld {
    * the candidates come from 0x406660, which drops every body with
    * `[body+0x44] & 1` (0x406A3C..0x406A42, `movement/sweep.md` § The
    * candidates) — a pig inside a building or a vehicle (0x46A3F4, 0x46A0ED),
-   * the gunner among them, and one hidden under a disguise (0x47D3B0).
+   * the gunner among them, one hidden under a disguise (0x47D3B0), a corpse
+   * whose dying plays (state 7, set on the way in at 0x46F6F4) and a pig gone
+   * from the map (state 8, 0x4682D5).
    */
   outOfReach: (pig: Pig) => boolean
   /** Whether this pig is already flying — `[body+0x46] & 0x2000` and a
@@ -106,13 +109,12 @@ export function sweepTurn(swept: Obstacle, world: GunSweepWorld, emit: Emit): Ba
   const out: BatOutcome = { batted: [], blocked: false }
   for (const pig of world.pigs()) {
     if (world.outOfReach(pig) || !batReaches(swept, pig)) continue
-    // A dead pig is not hurt again: TakeDamage returns at once in state 6..8
-    // (`damage/notes.md`, 0x467AC9). It is not swept either, as no blast or
-    // ram sweeps one here (lib/game/blast.ts, lib/game/ram.ts): the remake's
-    // own rule, since whether the exe's turn throws a corpse is not read.
-    if (isDead(pig)) continue
     const at = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
-    if (!world.flying(pig)) {
+    // A corpse still riding its blow (state 6) is in the sweep like any pig —
+    // the loop tests no state — but loses nothing: TakeDamage returns at once
+    // in states 6..8 (`damage/notes.md`, 0x467AC9), so it is thrown and
+    // squeals, and no number rises.
+    if (!world.flying(pig) && !isDead(pig)) {
       const points = BAT_DAMAGE / 128
       const outcome = hurtPig(pig, points, world.training, emit)
       // TakeDamage's second argument is 0 (0x440459), a blow; the squeal is

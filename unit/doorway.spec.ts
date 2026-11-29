@@ -471,6 +471,7 @@ test.describe('sitting INSIDE', () => {
       game: { currentPig: pig },
       scenery: { ...core.scenery, remaining: () => [] },
       tumbles: { aloft: () => false, fling: () => {} },
+      corpses: { playingOut: () => false },
       emit: () => {},
       training: false,
       intent: { turn: 1 }

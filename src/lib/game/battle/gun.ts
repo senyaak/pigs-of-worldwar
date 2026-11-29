@@ -25,7 +25,7 @@ import type { BattleCore } from './core'
  * `carrierHeading`), so the two always agree.
  */
 export const turnGun = (core: BattleCore, gun: Building, delta: number): void => {
-  const { game, scenery, indoors, tumbles, everyone, intent, emit } = core
+  const { game, scenery, indoors, tumbles, corpses, everyone, intent, emit } = core
   // Re-bucketing the collision world is only worth doing when it turned.
   if (intent.turn === 0) return
   // The box's yaw is the model's, a quarter turn off the heading this engine
@@ -38,8 +38,11 @@ export const turnGun = (core: BattleCore, gun: Building, delta: number): void =>
       pigs: everyone,
       // Out of the physics, so never among the sweep's candidates (0x406A3C,
       // `movement/sweep.md` § The candidates): a pig inside a mount — the one
-      // turning this gun among them — and a pig in disguise.
-      outOfReach: (pig) => indoors.inside(pig) !== null || pig.hidden,
+      // turning this gun among them — a pig in disguise, a corpse whose dying
+      // plays (state 7, 0x46F6F4) and a pig gone from the map (state 8,
+      // 0x4682D5). A corpse still riding its blow is not out.
+      outOfReach: (pig) =>
+        indoors.inside(pig) !== null || pig.hidden || pig.gone || corpses.playingOut(pig),
       flying: (pig) => tumbles.aloft(pig),
       // The map's boxes — props, vehicles, the other buildings — and the
       // crates, which a pig walks through but the exe's sweep meets.

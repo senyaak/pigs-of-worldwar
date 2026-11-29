@@ -12,6 +12,9 @@ import { test, expect } from '@playwright/test'
 import { turnGun } from '../src/lib/game/battle/gun'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import type { Anim } from '../src/lib/game/anim'
+import { DEATH_QUIET, createCorpses } from '../src/lib/game/corpses'
+import type { Corpses } from '../src/lib/game/corpses'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
@@ -80,6 +83,7 @@ interface Scene {
   heard: BattleEvent[]
   flung: { pig: Pig['id']; velocity: Velocity; struck: boolean }[]
   flying: Set<Pig['id']>
+  corpses: Corpses
 }
 
 /**
@@ -112,11 +116,32 @@ const scene = (more: (spot: { x: number; z: number }) => MapObject[] = () => [])
   const flung: Scene['flung'] = []
   const flying = new Set<Pig['id']>()
   const pickups = pickupsOf(objects)
+  // The real deaths (lib/game/corpses.ts), on a still stage, with a dying clip
+  // that never runs out: what state a corpse is in is theirs to say.
+  const corpses = createCorpses(
+    {
+      anim: {
+        setClip: () => {},
+        overlay: () => {},
+        playOnce: () => {},
+        animating: () => true
+      } as unknown as Anim,
+      query,
+      tumbling: () => false,
+      cleared: () => true,
+      roll: () => 0,
+      sideOf: () => 0,
+      poisoned: () => false,
+      blast: () => {}
+    },
+    () => {}
+  )
   const core = {
     game,
     query,
     scenery: { obstacles: new ObstacleField(objects), remaining: () => pickups },
     indoors,
+    corpses,
     tumbles: {
       aloft: (pig: Pig) => flying.has(pig.id),
       fling: (pig: Pig, velocity: Velocity, _ejected: boolean, struck: boolean) =>
@@ -127,7 +152,7 @@ const scene = (more: (spot: { x: number; z: number }) => MapObject[] = () => [])
     emit: (event: BattleEvent) => void heard.push(event),
     training: false
   } as unknown as BattleCore
-  return { core, gun, gunner, target, heard, flung, flying }
+  return { core, gun, gunner, target, heard, flung, flying, corpses }
 }
 
 /** The throw the note gives: 0x40 a frame at 0x200 (45° up), along the
@@ -205,6 +230,52 @@ test.describe('R1 the bat', () => {
     // builder of the turn's sweep drops it.
     expect(target.health).toBe(health)
     expect(flung).toEqual([])
+  })
+})
+
+test.describe('R1 the bat, on the dead', () => {
+  test('a corpse still riding its blow is thrown and squeals, and loses nothing', { tag: '@nodata' }, () => {
+    const { core, gun, target, heard, flung, corpses } = scene()
+    target.health = 0
+    // Killed and not yet at rest: the exe's state 6 (lib/game/corpses.ts).
+    corpses.claim(target, false)
+    expect(corpses.playingOut(target), 'still riding').toBe(false)
+    turnGun(core, gun, DELTA)
+    // exe: objects/buildings.md § It turns whole, damage/notes.md — TakeDamage
+    // returns at once in states 6..8 (0x467AC9): no points off, no number.
+    expect(target.health).toBe(0)
+    expect(heard.some((event) => event.kind === 'damaged' || event.kind === 'killed')).toBe(false)
+    // exe: 0x440405..0x440554 — the loop tests no state, so it is thrown
+    // (0x44050C) and squeals (0x440531) like any pig.
+    expect(flung.map((one) => one.pig)).toEqual([target.id])
+    expectThrownAway(flung[0].velocity, gun.box, target)
+    expect(heard).toContainEqual(expect.objectContaining({ kind: 'batted', pig: target.id }))
+  })
+
+  test('a corpse at rest whose dying plays is out of the physics and not swept', { tag: '@nodata' }, () => {
+    const { core, gun, target, heard, flung, corpses } = scene()
+    target.health = 0
+    corpses.claim(target, false)
+    // The stage is still, so one DEATH_QUIET on, the dying starts: state 7.
+    corpses.update(DEATH_QUIET)
+    expect(corpses.playingOut(target), 'its dying plays').toBe(true)
+    turnGun(core, gun, DELTA)
+    // exe: objects/buildings.md § It turns whole — the state-6 arm sets
+    // [body+0x44] bit 0 at 0x46F6F4 before it writes state 7 (0x46F732), and
+    // the candidate builder drops such a body (0x406A3C..0x406A42).
+    expect(flung).toEqual([])
+    expect(heard.some((event) => event.kind === 'batted')).toBe(false)
+  })
+
+  test('a pig gone from the map is not swept', { tag: '@nodata' }, () => {
+    const { core, gun, target, heard, flung } = scene()
+    target.health = 0
+    target.gone = true
+    turnGun(core, gun, DELTA)
+    // exe: damage/remains.md — the death dispatcher sets [body+0x44] bit 0 as
+    // it writes state 8 (0x4682D5, 0x468232); the builder drops it (0x406A3C).
+    expect(flung).toEqual([])
+    expect(heard.some((event) => event.kind === 'batted')).toBe(false)
   })
 })
 
