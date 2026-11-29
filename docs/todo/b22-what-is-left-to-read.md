@@ -1,11 +1,9 @@
 # B22. WHAT IS LEFT OF THE FIRE TABLE'S BUILD LIST
 
 The fire table is read to its last arm (`weapons/fire.md`'s sized list carries
-a pointer per row), and 15 ROCKET and 50 JETPACK are built from it (the
-jetpack's screen half is B18's). What is still to build:
+a pointer per row), and 15 ROCKET, 30 GRENADE LAUNCHER and 50 JETPACK are
+built from it (the jetpack's screen half is B18's). What is still to build:
 
-- **30 GRENADE LAUNCHER** — a bazooka that throws a grenade (`fire.md`);
-  senyaak/pigs-of-worldwar#50.
 - **16 GUIDED MISSILE** — flown by the pad for thirty seconds at 5.6° a frame
   with camera mode 4 on it, and blown up by hand (`weapons/missiles.md`);
   senyaak/pigs-of-worldwar#51.
