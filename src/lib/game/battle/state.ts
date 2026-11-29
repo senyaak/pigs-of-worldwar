@@ -10,6 +10,7 @@ import { createLocomotion } from '../locomotion'
 import type { LocomotionState } from '../locomotion'
 import type { MountClass } from '../mounts'
 import type { Order } from '../orders'
+import type { PressView } from '../pressView'
 import { noTally } from '../sergeant'
 import type { TurnTally } from '../sergeant'
 import type { TerrainQuery } from '../terrain'
@@ -152,6 +153,10 @@ export interface BattleState {
   /** Seconds the BOOTS still hold the end-of-turn beat — set by `remains`,
    * play's own second (see the handler below). */
   bootsFor: number
+  /** The PRESS VIEW, camera mode 0x10, while it holds: a mine, a charge or a
+   * hero or scout skill pressed, and the pig acting it out
+   * (lib/game/pressView.ts). Null otherwise. */
+  press: PressView | null
 }
 
 export const createState = (
@@ -191,5 +196,6 @@ export const createState = (
   sarge: null,
   sargeSpeaking: false,
   riding: false,
-  bootsFor: 0
+  bootsFor: 0,
+  press: null
 })

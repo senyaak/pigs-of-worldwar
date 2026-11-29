@@ -162,6 +162,10 @@ export interface BattleSnapshot {
   ending: EndOfGame | null
   /** Whether a hand-to-hand swing is running — the camera goes side-on for it. */
   swinging: boolean
+  /** Whether the PRESS VIEW is up: fire pressed with a mine, a charge or a
+   * hero or scout skill, and the camera low round the acting pig
+   * (lib/game/pressView.ts, lib/game/pressCamera.ts). */
+  pressing: boolean
   /** Whether the level's opening drop is still going: nothing else runs while
    * it is. */
   dropping: boolean

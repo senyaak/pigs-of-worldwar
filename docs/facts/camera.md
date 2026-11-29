@@ -1,5 +1,48 @@
 # The battle camera
 
+- `[exe]` **THE PRESS VIEW, mode 0x10.** Pressing fire with a mine, TNT,
+  SUPER TNT, SUICIDE, HEALING HANDS, MEDIC, PICK POCKET, HIDE or SHOCKWAVE
+  (35..38, 51..56) slides the camera round to a low three-quarter view of
+  the acting pig: about 1450 out on the flat and 768 above the ground —
+  28° down on open ground — 113° round from the way the pig faces, looking
+  straight at it. It closes a sixth of the gap a frame on the flat and a
+  fifth in height and stops within 20; it climbs to see over ground rising
+  between it and the pig, never steeper than 67.5° down; inside a building
+  or vehicle it keeps twice the distance; it swings with the pig if the pig
+  turns; the old view's look above the pig fades out a third a frame.
+  `weapons/fire/press-camera.md`, the handler 0x4A3620, its branch
+  0x4A3895..0x4A3A10, § Where it settles. Code: `lib/game/pressCamera.ts`,
+  `three/chase.ts` `press`; specs `unit/pressCamera.spec.ts`,
+  `e2e/002/press-camera.spec.ts`.
+- `[exe]` **It holds through the ten-frame fuse and the skill's clip**:
+  35..38 clip 77, 28 frames; 51, 53, 55, 56 clip 81, 53 frames; 52 clip 78,
+  74 frames; 54 clip 79, 51 frames (§ How long it lasts). Then 51 and 56
+  hand on to the blast camera, mode 2 (0x47CC67, 0x47CD26); 53 and 55 keep
+  it until everything has stopped (mode 13, 0x494632) — here, until the
+  sergeant's beat or the handover; 35..38, 52 and 54 go back to the
+  weapon-in-hand view. The fuse is the remake's own `FIRE_FUSE` and the
+  clip's frames go at the engine's frame (`fromExeFrames`, `time.md`).
+  `lib/game/pressView.ts`, `unit/pressView.spec.ts`.
+- `[deliberate]` **Which side of the pig it ends on** is not in the read
+  (§ Still open, 0x4A3971: the handedness of the library's world). The
+  remake takes the handedness its world already uses for the melee view
+  (`MELEE_TURN`, `three/chase.ts`): the exe's "heading less 0x300" is the
+  remake's heading plus 67.5°.
+- `[deliberate]` **What the view looks at is the pig's body origin**, the
+  hip (`lib/game/body.ts`); how high the exe's body origin sits was not read
+  (§ Still open), and the settle numbers above assume it on the ground.
+- **Known gaps**, each the note's § Still open: the turn clock running out
+  can put this mode on the pig's last shot or laid charge (0x49009D; reach
+  unread, senyaak/pigs-disasm#153), not built; the 0x4000 button in mode 11
+  may hand the view to the map view (senyaak/pigs-disasm#154), not built;
+  the snap branch (0x4A36C0..0x4A3894) no caller is seen taking, not built.
+  A press the remake refuses on its own — a HEALING HANDS with nobody in the
+  cone, which plays no clip here (`lib/game/healing.ts`) — raises no press
+  view, though in the exe `Pig::Fire` has already asked for it
+  (senyaak/pigs-of-worldwar#341). 56
+  SHOCKWAVE itself is not built yet, so its press view waits for it
+  (`docs/todo/b23-hero-kit.md`).
+
 - `[play]` **A FLIGHT is kept inside the middle 60% of the frame.** Mode
   0x0D's aim point is the exe's (a sixth a frame toward a third of the
   flight's height) and has no vertical bound of its own, so a rocket or a

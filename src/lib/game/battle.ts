@@ -28,6 +28,7 @@ import { countStill, drivePig } from './battle/driving'
 import { endingBeat } from './battle/ending'
 import { tireEveryone } from './battle/exertion'
 import { fireButton } from './battle/firing'
+import { pressTicks } from './pressView'
 import { fling } from './battle/flight'
 import { tiltBarrel } from './battle/gun'
 import { focus, handOver, openingDrop } from './battle/handover'
@@ -182,6 +183,9 @@ export interface BattleView {
   still: number
   /** Whether the player is driving — what the camera stops holding for. */
   driving: boolean
+  /** Whether the PRESS VIEW is up — camera mode 0x10 on the acting pig
+   * (lib/game/pressView.ts, lib/game/pressCamera.ts). */
+  pressing: boolean
   /** The shot in progress, or null. */
   firing: Firing | null
   /** The beat after a blow, and the spot it is watching. */
@@ -410,6 +414,9 @@ export function createBattle(parts: BattleParts): Battle {
     // holds — a death long before the turn's end has spent its second by the
     // time the walk-away asks.
     state.bootsFor = Math.max(0, state.bootsFor - delta)
+    // …and so does the press view's hold: the beats below return early, and a
+    // MEDIC's or a HIDE's view is held through the end-of-turn one.
+    state.press = pressTicks(state.press, delta)
 
     // The ACTING pig's last ground contact, charged if it qualifies — a
     // flying arrival over the gate costs its flat four (lib/game/falling.ts).
