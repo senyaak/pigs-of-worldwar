@@ -36,6 +36,30 @@ shipped POGs).
   `ObstacleField` and `hullTouches`; the nearest, SNAKE's CARRY #27, has 304
   of clear travel behind it).
 
+## A tank's magazine
+
+`lib/game/vehicles.ts` (`vehicleMagazine`), `lib/game/magazine.ts`; spec
+`unit/tankMagazine.spec.ts`.
+
+- `[exe]` **A TANK is built with two cells: 47 TANK AIRBURST with one round
+  and 48 TANK BAZOOKA unlimited** (`skills/crate-makers.md` § The vehicles'
+  magazines, 0x499B09). It never offers 49.
+- `[exe]` **An AM_TANK is built with 48 unlimited and 49 TANK MORTAR with one
+  round** (0x499B90). It never offers 47.
+- `[exe]` **The rounds are the vehicle's, not the pig's.** Sat in a tank, a
+  pig's menu is the tank's cells in that order (`skills/menu.md` § The
+  builder, 0x468C26). A shot from the seat is paid by the pig's own slot of
+  that skill if it has one, and otherwise by the tank's cell
+  (`Pig::Attack`'s spend, 0x46975E..0x469855). So once the one 47 is fired,
+  it is spent for every pig that climbs into that tank for the rest of the
+  battle; another tank still has its own.
+- `[exe]` **A spent cell stays on the menu with nothing in it**, and SELECT
+  refuses it: the vehicle's cell goes down by one and is not emptied
+  (0x469830), where a pig's own slot is emptied and the rest re-sorted
+  (0x4697B3). A cell of count 0 is listed and cannot be chosen (0x468C74,
+  0x493333).
+- The carriers' one cell is EJECT (below); the BOAT has no magazine.
+
 ## A troop carrier's EJECT
 
 `lib/game/ejectPig.ts`; spec `unit/ejectPig.spec.ts`.
@@ -84,6 +108,3 @@ shipped POGs).
 - `[gap]` **A mount's menu does not add the pig's own air strikes and special
   ops** (57, 58, 59), which the exe lists after the mount's cells
   (`skills/menu.md` § The builder, 0x468D81..0x468EBE) — #321.
-- `[gap]` **A tank's cells are the remake's three weapons, unlimited**, where
-  the exe's are two with counts (TANK {47, 1}, {48, unlimited}; AM_TANK {48,
-  unlimited}, {49, 1}) — #292.

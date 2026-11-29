@@ -7,8 +7,9 @@ IS a pillbox with a different table, and that table is now read
 touched, plus the stat table at 0x4D94A0 that nothing had found).
 
 **What works.** A TANK, CARRY or AMLAUNCH record is a thing a pig gets into,
-with the shelter's own door and glide. A tank offers its three weapons —
-47 TANK AIRBURST, 48 TANK BAZOOKA, 49 TANK MORTAR — and the turret elevates
+with the shelter's own door and glide. A tank offers its own magazine — a
+TANK 47 TANK AIRBURST once and 48 TANK BAZOOKA unlimited, an AM_TANK 48 and
+49 TANK MORTAR once (`docs/facts/vehicles.md`) — and the turret elevates
 **0..1024**, twice a pillbox's reach and with no depression at all. `indoors.ts`
 holds both classes now and `mounts.ts` is the dispatch, so nothing can read a
 vehicle kind off the building table (kind 3 means M_TENT2 to one and TANK to

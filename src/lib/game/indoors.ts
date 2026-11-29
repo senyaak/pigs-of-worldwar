@@ -24,11 +24,11 @@
 import { TENT_BOOST, buildingKind } from './buildings'
 import { SCAN_RANGE, inReach, scanDistance } from './doorScan'
 import { middleOf, seatHeading } from './doorway'
-import { mountHeal, mountRoom, mountSkills } from './mounts'
+import { mountHeal, mountMagazine, mountRoom } from './mounts'
 import type { MountClass } from './mounts'
 import { vehicleKind } from './vehicles'
 import { ejectAmount } from './ejectPig'
-import { UNLIMITED } from './inventory'
+import type { Slot } from './inventory'
 import { SKILL } from './skills'
 import { heal, maxHealthFor } from './health'
 import { originY } from './body'
@@ -67,6 +67,16 @@ export interface Building {
    * frame for the mount the acting pig is in (lib/game/battle/gun.ts).
    */
   tilt: number
+  /**
+   * Its own rounds, cell by cell — what the skill menu lists inside it and
+   * what a shot fired from its seat is paid out of (lib/game/magazine.ts).
+   *
+   * **The mount's, not the pig's**: `[exe]` the constructor fills it at
+   * `[+0x84]` once (`skills/menu.md` § A vehicle's magazine, 0x499AF9..0x499C27;
+   * § A building's magazine), so a round fired is gone for every pig that
+   * climbs in after, for the rest of the battle.
+   */
+  magazine: Slot[]
 }
 
 /**
@@ -192,15 +202,19 @@ export function createIndoors(
     // through).
     const built = buildingKind(object.name)
     const driven = built === null ? vehicleKind(object.name) : null
-    if (built === null && driven === null) continue
+    const kind = built ?? driven
+    if (kind === null) continue
+    const mount: MountClass = built === null ? 'vehicle' : 'building'
     buildings.push({
       id: object.id,
-      mount: built === null ? 'vehicle' : 'building',
-      kind: built ?? driven!,
+      mount,
+      kind,
       box: boxOf(object),
       // The constructor copies the carrier's own angle, which starts at
       // nothing (`objects/barrels.md`, 0x43E6BB).
-      tilt: 0
+      tilt: 0,
+      // …and fills its own magazine, full (lib/game/mounts.ts).
+      magazine: mountMagazine(mount, kind)
     })
   }
   const byId = new Map(buildings.map((one) => [one.id, one]))
@@ -358,18 +372,23 @@ export function createIndoors(
  * building's own list instead, which for a SHELTER is nothing at all: so the menu
  * comes up with one entry in it and that entry is SKIP TURN.
  *
+ * Inside, the mount's own MAGAZINE, cell by cell with what is left in it
+ * (`skills/menu.md` § The builder, 0x468C26 / 0x468CA0): a TANK's 47 with its
+ * one round and 48 unlimited, and after the 47 is fired, 47 at nothing —
+ * listed, and refused by SELECT (`ui/skillMenu.ts`, `selectable`).
+ *
  * A troop carrier's one cell is 62 EJECT PIG, and its amount is the pigs aboard
  * besides the first (`aboard` counts every pig in it, the asking one included;
- * lib/game/ejectPig.ts). Every other mount's cell is unlimited here.
+ * lib/game/ejectPig.ts).
  */
 export const choosableIn = (
-  carrying: readonly { skill: number; amount: number }[],
+  carrying: readonly Slot[],
   inside: Building | null,
   aboard: number
-): { skill: number; amount: number }[] =>
+): Slot[] =>
   inside === null
     ? [...carrying]
-    : mountSkills(inside.mount, inside.kind).map((skill) => ({
-        skill,
-        amount: skill === SKILL.EJECT_PIG ? ejectAmount(aboard) : UNLIMITED
+    : inside.magazine.map((cell) => ({
+        skill: cell.skill,
+        amount: cell.skill === SKILL.EJECT_PIG ? ejectAmount(aboard) : cell.amount
       }))
