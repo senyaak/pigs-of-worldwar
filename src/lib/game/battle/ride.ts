@@ -39,8 +39,8 @@ export const syncRider = (core: BattleCore): void => {
 
 /**
  * The jetpack's frame: true while it has the acting pig, and then nothing
- * after it runs — no walk, no hands. The pig is out of the physics for the
- * ride (`[[pig+0x18]+0x44] |= 1`, 0x47C872) and under the parachute force on
+ * after it runs — no walk, no hands. The pig is taken out of the physics for
+ * the ride (0x47C872) and is under the parachute force on
  * the canopy, and neither is the walk's to drive.
  */
 export const rideBeat = (core: BattleCore, acting: Pig): boolean => {

@@ -43,29 +43,31 @@ import type { Mines } from './mines'
 import type { Pig } from './game'
 import type { Emit } from './events'
 
-/** The pack's row, kind 47 at 0x4C2030 + 47·40 (0x4C2788, read whole). */
+/** The pack is projectile kind 47; its row of the projectile table is at
+ * 0x4C2788, read whole. */
 export const JETPACK_KIND = 47
-/** Row +0x00, 0x23. */
+/** The row's speed, 35 (0x4C2788). */
 export const JETPACK_ROW_SPEED = 35
 /**
- * The launch speed, a distance a frame: `row.speed * charge >> 12` with the
- * charge the immediate 0xFFF that the fire routine's arm for 28, 49 and 50
- * hands `Pig::Fire` (0x493f25, `weapons/fire/gauge.md`). 34.
+ * The launch speed, a distance a frame: the row's speed scaled by the charge
+ * out of 4096, and the charge is the full 0xFFF that the fire routine hands
+ * `Pig::Fire` for 28, 49 and 50 (0x493f25, `weapons/fire/gauge.md`). 34.
  */
 export const LAUNCH_SPEED = Math.floor((JETPACK_ROW_SPEED * GAUGE_FULL) / 4096)
 /** …and the THRUST: a seventh of it added along the launch angles every
  * frame, the signed divide at 0x43638C..0x43639F. 4 a frame squared. */
 export const THRUST = Math.trunc(LAUNCH_SPEED / 7)
-/** `[+0xAC]` for kind 47, the constructor's lifetime switch: thrust on ages
- * 1..59, gravity on at 60 (0x436367, 0x436374). */
+/** The pack's lifetime, sixty frames for kind 47 (the constructor's lifetime
+ * switch, `weapons/missiles.md`): thrust on ages 1..59, gravity on at 60
+ * (0x436367, 0x436374). */
 export const THRUST_FRAMES = 60
-/** Row +0x14: the pack sits in state 0 until its state timer is past this,
- * and only then can a press let go of it or the ground set it off
+/** The row's arming, 5: the pack sits in state 0 until its state timer is
+ * past this, and only then can a press let go of it or the ground set it off
  * (0x436961, 0x435BBC). */
 export const ARMING_FRAMES = 5
-/** Plain gravity, ten a frame squared, attached at the sixtieth frame by
- * `0x4AA0D0` (`movement/physics.md`). No drag: the integrator skips it for
- * the projectile's body type outright. */
+/** Plain gravity, ten a frame squared, attached at the sixtieth frame by the
+ * physics world's attach-a-force routine (0x436367, `movement/physics.md`).
+ * No drag: the integrator skips it for the projectile's body type outright. */
 export const PACK_GRAVITY = 10
 /**
  * Born at least 0x100 over the ground under the launch point (0x47C790 ..
@@ -77,8 +79,8 @@ export const LAUNCH_CLEARANCE = fromExeY(0x100)
  * walk's own line, 0x3000. */
 export const RIDE_LIMIT = WORLD_LIMIT
 
-/** The destructor's blast, `0x487AD0(x, z, 0x52, 1024, 1, 2600, 2560)` —
- * the row's own +0x04, +0x08 and +0x0C: radius, force, twenty points. */
+/** The burst at 0x434F91: effect 0x52, radius 1024, force 2600, twenty
+ * points (2560) — the row's own radius, force and damage. */
 export const PACK_BLAST = 1024
 export const PACK_FORCE = 2600
 export const PACK_DAMAGE = 2560
@@ -89,14 +91,14 @@ export const THROW_LIFT = fromExeY(180)
  * the new heading and is SET going at half its launch speed. */
 export const LET_GO_JUMP = 356
 export const LET_GO_SPEED = Math.trunc(LAUNCH_SPEED / 2)
-/** …and its state timer is set to half the arming, `[+0xBC] >> 1`, so it
- * arms again once that has run past five (0x435DD5). */
-export const LET_GO_TIMER = ARMING_FRAMES >> 1
+/** …and its state timer is set back to half the arming, two, so it arms
+ * again once that has run past five, four frames on (0x435DC9..0x435DDD). */
+export const LET_GO_TIMER = Math.trunc(ARMING_FRAMES / 2)
 
 export interface JetpackWorld extends BlastWorld {
   query: TerrainQuery
   /** Put the pilot into an ordinary FLIGHT from where it now is — the exe's
-   * `0x470C70`, the FLYING entry, which sets no velocity of its own: the blast
+   * FLYING entry (0x470C70), which sets no velocity of its own: the blast
    * that follows is what throws it (lib/game/battle.ts `fling`). */
   knock: (pig: Pig) => void
   /** Whatever is buried under a landing, set off as any projectile's landing
@@ -115,12 +117,13 @@ interface Pack {
   /** Radians: the aim it was launched at, positive up, and its heading. */
   pitch: number
   heading: number
-  /** `[+0xA4]`, frames since launch. */
+  /** Frames since launch, counted up first thing each frame (0x436352). */
   age: number
-  /** `[+0xA8]`, the state timer, and the state: 0 arming, 2 live. */
+  /** The state timer (0x436938), and the state: 0 arming, 2 live. */
   timer: number
   live: boolean
-  /** `[+0xA3]`: a press still lets go of it. Cleared by doing so. */
+  /** Whether a press still lets go of it (the hand-detonate flag the input
+   * handler asks, `weapons/missiles.md`). Cleared by doing so (0x435DC3). */
   cuttable: boolean
   gravity: boolean
   /** Who rides it, or null once let go. */
@@ -178,7 +181,9 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
   /** Real time not yet stepped, against `FRAME_SECONDS`. */
   let carry = 0
 
-  /** Set the pack going along these angles at `speed` a frame — `0x4A9100`. */
+  /** Set the pack going along these angles at `speed` a frame — the physics'
+   * set-velocity routine, at the launch (0x43238E) and the letting go
+   * (0x435DAB). */
   const aim = (one: Pack, speed: number): void => {
     const flat = Math.cos(one.pitch) * speed
     one.vx = Math.sin(one.heading) * flat
@@ -224,8 +229,8 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
     one.age += 1
     if (one.age === THRUST_FRAMES) one.gravity = true
     else if (one.age < THRUST_FRAMES) {
-      // `0x4A9260`, the ADD — along the angles it was launched (or turned
-      // round) with, whoever is on it.
+      // The thrust is ADDED (0x436382) — along the angles it was launched (or
+      // turned round) with, whoever is on it.
       const flat = Math.cos(one.pitch) * THRUST
       one.vx += Math.sin(one.heading) * flat
       one.vy -= Math.sin(one.pitch) * THRUST
@@ -300,7 +305,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
     begin(pig, angle) {
       if (pack || canopy) return false
       const { x, z } = pig.position
-      // The root bone, row 0 of 0x4D0EE0 being (0, 0, 0): the hip.
+      // From the root bone with no offset, which is the hip (0x47C745).
       let hip = originY(pig.position.y, pig.body)
       const floor = world.query.height(x, z) - LAUNCH_CLEARANCE
       if (hip > floor) hip = floor

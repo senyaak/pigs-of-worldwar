@@ -79,19 +79,21 @@ const rig = (pigs: Pig[]) => {
 }
 
 test('the numbers are the row and the arms', { tag: '@nodata' }, () => {
-  // exe: weapons/jetpack.md, row 47 at 0x4C2788 — speed 35, and the charge
-  // the fire routine hands it is the immediate 0xFFF (0x493f25): 35·0xFFF>>12.
+  // exe: weapons/jetpack.md, row 47 at 0x4C2788 — speed 35, scaled by the
+  // full charge 0xFFF out of 4096 that the fire routine hands it (0x493f25).
   expect(LAUNCH_SPEED).toBe(34)
   // exe: 0x43638C..0x43639F — a seventh of it, by a signed divide.
   expect(THRUST).toBe(4)
-  // exe: `[+0xAC]` = 60 for kind 47, and row +0x14 = 5.
+  // exe: kind 47 lives sixty frames (the constructor's lifetime switch), and
+  // row 47's arming is 5 (0x4C2788).
   expect(THRUST_FRAMES).toBe(60)
   expect(ARMING_FRAMES).toBe(5)
-  // exe: 0x434F91 — `0x487AD0(x, z, 0x52, 1024, 1, 2600, 2560)`.
+  // exe: 0x434F91 — the burst: effect 0x52, radius 1024, force 2600, twenty
+  // points (2560).
   expect([PACK_BLAST, PACK_FORCE, PACK_DAMAGE, JETPACK_EFFECT_ID]).toEqual([1024, 2600, 2560, 0x52])
   // exe: 0x435CFA and 0x435D96..0x435DA5 — 356 back, at 34 / 2.
   expect([LET_GO_JUMP, LET_GO_SPEED]).toEqual([356, 17])
-  // exe: 0x436412..0x436498 — the ±0x3000 box.
+  // exe: 0x436412..0x436498 — the box of ±12288 (0x3000).
   expect(RIDE_LIMIT).toBe(12288)
 })
 
@@ -120,9 +122,10 @@ test('SIXTY frames of thrust along a straight line, weightless', { tag: '@nodata
     const now = jetpack.state().pack!
     const dz = now.z - last.z
     const up = last.y - now.y
-    // exe: 0x436382 — `0x4A9260([+0x8C]/7, …)` on ages 1..59, and no
-    // gravity (row +0x24 = 0, 0x4A8E4B): every frame covers four more than the
-    // last along the launch line, and the line does not bend.
+    // exe: 0x436382 — a seventh of the launch speed added every frame on
+    // ages 1..59, and no gravity at birth (row 47 asks for none, 0x4A8E4B):
+    // every frame covers four more than the last along the launch line, and
+    // the line does not bend.
     const along = LAUNCH_SPEED + THRUST * Math.min(k, THRUST_FRAMES - 1)
     expect(Math.hypot(dz, up), `frame ${k}`).toBeCloseTo(along, 6)
     expect(up / dz, `frame ${k} bent`).toBeCloseTo(1, 9)
@@ -131,9 +134,9 @@ test('SIXTY frames of thrust along a straight line, weightless', { tag: '@nodata
     expect(pig.position).toEqual({ x: now.x, y: now.y + pig.body.footOffset, z: now.z })
     last = now
   }
-  // exe: 0x436367 — at the sixtieth frame `0x4AA0D0` puts plain gravity on,
-  // ten a frame squared, and the thrust is over: the climb now slows by ten
-  // a frame.
+  // exe: 0x436367 — at the sixtieth frame the attach-a-force routine puts
+  // plain gravity on, ten a frame squared, and the thrust is over: the climb
+  // now slows by ten a frame.
   frame()
   const after = jetpack.state().pack!
   const climbed = last.y - after.y
@@ -185,9 +188,9 @@ test('ridden down: the pilot is thrown off the top and the pack bursts for twent
   expect(blast.at.z).toBe(RIDE_LIMIT)
   // …and the pilot 90 over it is in its core: the whole twenty (2560 / 128).
   expect(pig.health).toBe(health - 20)
-  // exe: turns/notes.md — skill 50's record raises +0x1C, so using it ends
-  // the turn; the destructor hands it on itself when the pilot is the acting
-  // pig (0x434F81).
+  // exe: turns/notes.md — skill 50's record marks it as ending the turn; the
+  // destructor hands the turn on itself when the pilot is the acting pig
+  // (0x434F81).
   expect(endsTurn(SKILL.JETPACK)).toBe(true)
 })
 
@@ -216,7 +219,8 @@ test('a press lets go once the pack has armed — and not before', { tag: '@noda
   const cut = jetpack.state().pack!
   expect(cut.z).toBeCloseTo(before.z - LET_GO_JUMP, 6)
   expect(cut.y).toBeCloseTo(before.y, 9)
-  // exe: 0x435DC3 — `[+0xA3] = 0`: a second press lets go of nothing.
+  // exe: 0x435DC3 — letting go clears the hand-detonate flag: a second press
+  // lets go of nothing.
   expect(jetpack.bailable()).toBe(false)
   expect(jetpack.bail()).toBe(false)
   // exe: 0x435DAB — SET going at 17 along the launch pitch and the reversed

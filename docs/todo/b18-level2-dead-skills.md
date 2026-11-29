@@ -25,8 +25,9 @@ pack drawn once it is let go, with the rocket's trail (effect 0x14), and the
 parented exhaust (0x21); the launch puff (effect 6); the burst's own effect
 0x52 (parameter row 1) and E_1000P; L_ROC at the take-off and P_CHUTE on the
 canopy; and a paint check with the rider in view (`weapons/jetpack.md`). Two
-of its contacts wait on a read: a box, a building or a pig in the pack's way,
-and the pilot of a pack the water puts out (`weapons/jetpack.md` § Still open).
+of its contacts wait on a read: a box, a building or a pig in the pack's way
+(senyaak/pigs-disasm#118), and the pilot of a pack the water puts out
+(senyaak/pigs-disasm#119; `weapons/jetpack.md` § Still open).
 
 And **10 HEAVY M-GUN and 14 FLAME THROWER still fire one round a press**
 (#201): a press looses eleven and seventeen rounds on the machine gun's first-hit
