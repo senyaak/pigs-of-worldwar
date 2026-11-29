@@ -23,7 +23,7 @@
 
 import { TENT_BOOST, buildingKind } from './buildings'
 import { SCAN_RANGE, inReach, scanDistance } from './doorScan'
-import { middleOf } from './doorway'
+import { middleOf, seatHeading } from './doorway'
 import { mountHeal, mountRoom, mountSkills } from './mounts'
 import type { MountClass } from './mounts'
 import { vehicleKind } from './vehicles'
@@ -112,7 +112,7 @@ export interface Indoors {
   aboard(id: number): Pig['id'][]
   /**
    * Put the pig in, if it can go: what `reachable` answers. True when it went. The pig is moved to the mount's own middle, which is where the glide
-   * in aimed it (lib/game/doorway.ts).
+   * in aimed it, and faces the mount's heading (lib/game/doorway.ts, `seatHeading`).
    *
    * `footing` is what it was standing on at the door, kept whole so that
    * leaving can put it back rather than derive a new one.
@@ -146,7 +146,8 @@ export interface Indoors {
    * drove without re-bucketing would block the tile it was parked in and pass
    * through everything else.
    *
-   * Whoever is inside rides along: their position is the hull's.
+   * Whoever is inside rides along: their position is the hull's, and they face
+   * its new heading (`seatIn`).
    */
   driveTo(
     building: Building,
@@ -222,6 +223,21 @@ export function createIndoors(
     return null
   }
 
+  /**
+   * **Seated**: at the mount's own middle, facing its own heading. `[exe]` the
+   * mount's update does this to every pig inside, every frame — a building's
+   * 0x4400B0 (from 0x43FE43, the angle at 0x4401AB) and a vehicle's 0x49A490 (from
+   * 0x49DF50, the angle at 0x49A659), `objects/getting-inside.md` § The angle a pig
+   * sits at. The angle the clip's end gave it (0x47CB98, 0x47CAE4) never outlives
+   * that. Here a mount moves only through `driveTo`, so seating on the way in and
+   * on every move is the same thing.
+   */
+  const seatIn = (pig: Pig, building: Building): void => {
+    pig.position.x = building.box.x
+    pig.position.z = building.box.z
+    pig.heading = seatHeading(building)
+  }
+
   const insideOf = (pig: Pig): Building | null => {
     const step = held.get(pig.id)
     return step ? (byId.get(step.building) ?? null) : null
@@ -266,8 +282,7 @@ export function createIndoors(
       // here, so where exactly hardly shows —
       // but the CAMERA still watches this point, and the middle is what reads as
       // "he is in there".
-      pig.position.x = building.box.x
-      pig.position.z = building.box.z
+      seatIn(pig, building)
       emit({ kind: 'wentIn', pig: pig.id, building: building.id })
       return true
     },
@@ -282,8 +297,7 @@ export function createIndoors(
       held.set(pig.id, { building: building.id, footing: copyLocomotion(footing), side: sideOf(pig) })
       // At the mount's own middle — where the exe's building update seats an
       // occupant (0x4400B0), and where a carrier's passenger rides.
-      pig.position.x = building.box.x
-      pig.position.z = building.box.z
+      seatIn(pig, building)
     },
     driveTo(building, x, z, turn, everyone) {
       building.box.x = x
@@ -292,8 +306,7 @@ export function createIndoors(
       for (const rider of everyone) {
         const step = held.get(rider.id)
         if (!step || step.building !== building.id) continue
-        rider.position.x = x
-        rider.position.z = z
+        seatIn(rider, building)
       }
     },
     leave(pig) {

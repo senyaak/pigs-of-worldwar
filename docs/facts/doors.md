@@ -90,9 +90,19 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
 - `[exe]` Not built, because the remake has none of them: in the exe the player's
   markers lose the bit in a game of two or more players (0x4A644C), on a `GEN` map
   (0x4A6322) and in DEMO MODE (0x4A5D5A); the machine's keep it in all three.
-- `[gap]` Not built: the angle a pig sits at inside (0x47CB98, 0x47CAE4). A vehicle
-  stored at any other yaw is turned by the yaw negated (0x499C76), where `boxOf` turns
-  every record by the yaw itself; no shipped map has one.
+- `[exe]` **A pig inside faces the way its mount points**, `objects/getting-inside.md`
+  § The angle a pig sits at. The clip's end gives it the mount's matrix yaw (building
+  0x47CB98, vehicle 0x47CAE4), but the mount's own update seats every pig inside at
+  that yaw negated, every frame: a building's 0x4400B0 (0x4401AB) and a ground
+  vehicle's 0x49A490 (0x49A659), the driver and the passengers alike. So the clip's
+  angle lasts until the mount's next update, at most a frame in which the pig is
+  not drawn, and what stays is the bearing the mount's round leaves along. A gun or
+  a hull turned with a pig in it turns the pig with it. `seatHeading` in
+  `lib/game/doorway.ts`, set by `indoors` on the way in and on every move of the
+  mount; `unit/doorway.spec.ts` § sitting INSIDE.
+- `[gap]` A vehicle stored at any yaw but zero is turned by the yaw negated
+  (0x499C76), where `boxOf` turns every record by the yaw itself; no shipped map has
+  one.
 - `[exe]` Four simplifications of what is known: the steps are not truncated to whole
   units, a pig coming out starts from the mount's exact middle rather than the
   seventeenth past it the glide in left it at, the glide moves the pig's soles
