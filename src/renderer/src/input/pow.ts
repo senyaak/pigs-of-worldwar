@@ -120,6 +120,12 @@ export interface DebugHooks {
   } | null
   /** Take the barrels off the picture, or put them back. */
   paintBarrels(live: boolean): void
+  /** The weapon in the acting pig's hand, off the drawn node (three/heldWeapon.ts):
+   * its model's name and the centre and radius of its bounds, world space; null
+   * when the hand is empty. */
+  heldWeapon(): { name: string; x: number; y: number; z: number; radius: number; bone: number } | null
+  /** Take the held weapons off the picture, or put them back. */
+  paintHeld(live: boolean): void
   /** Mines that have been trodden on and are counting down (lib/game/mines.ts). */
   mines(): { x: number; y: number; z: number; fuse: number }[]
   /** How many mine MODELS are on the scene, trodden and laid (three/mineArt.ts). */

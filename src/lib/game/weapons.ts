@@ -22,9 +22,11 @@
  * uses — `WE_PARA` is 24, which is what `Pig::StartParachuting` writes
  * (three/parachute.ts).
  *
- * The archive stops at 27 and the table asks for 28 and 29 as well (the
- * rocket, the guided missile, the grenade launcher): those come from
- * somewhere this repo has not found, so a pig holding one holds nothing.
+ * All 29 of the archive's models, in file order: the exe's loader stores
+ * exactly 29, one per VTX/NO2/FAC triple, and the 28th and 29th are the two
+ * launchers — `grenlau` for 30 GRENADE LAUNCHER, `rocklau` for 15 ROCKET,
+ * 16 GUIDED MISSILE and 34 HOMING MISSILE (`weapons/hand-models.md`,
+ * 0x4863C1..0x4864AD; measured by `weapons/hand-models.py`).
  */
 export const WEAPON_MODEL = [
   '',
@@ -54,7 +56,9 @@ export const WEAPON_MODEL = [
   'WE_PARA',
   'RPACK',
   'WE_BANG',
-  'WE_BALL'
+  'WE_BALL',
+  'grenlau',
+  'rocklau'
 ]
 
 export interface Weapon {

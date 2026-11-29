@@ -26,9 +26,9 @@
 // the accumulated bone offsets the model loader adds have to come back off
 // again, which is what `unresolve` does.
 //
-// A weapon whose model the archive does not carry — the rocket, the guided
-// missile, the grenade launcher all ask for entries past its end — simply
-// shows nothing.
+// Every model a skill names is in the archive: it holds 29, the 28th and 29th
+// being the two launchers, `grenlau` and `rocklau` (`weapons/hand-models.md`),
+// and they hang on bone 5 like the rest.
 
 import * as THREE from 'three'
 import type { Model, Texture } from '../api'
@@ -87,6 +87,12 @@ export interface HeldWeapons {
    * a hand that changed its mind in the meantime is left alone.
    */
   show(pig: PigMesh, name: string | null): void
+  /** The mesh in this pig's hand as the scene wears it, or null when the hand
+   * is empty — the drawn node, for a paint check to find. */
+  inHand(pig: PigMesh): THREE.Mesh | null
+  /** Draw the held meshes, or leave them off the picture until put back: a
+   * paint check's with and without (e2e/002/launcher-hand.spec.ts). */
+  paint(live: boolean): void
   dispose(): void
 }
 
@@ -151,6 +157,8 @@ export function createHeldWeapons(): HeldWeapons {
   /** What each pig should be holding, and what it actually is. */
   const wanted = new Map<PigMesh, string | null>()
   const held = new Map<PigMesh, { name: string; mesh: THREE.Mesh }>()
+  /** Whether the held meshes are drawn at all — only a paint check turns it off. */
+  let painted = true
 
   const build = (model: Model, textures: Texture[], bones: THREE.Bone[]): Art => {
     const geometry = buildModelGeometry(model, textures)
@@ -193,6 +201,7 @@ export function createHeldWeapons(): HeldWeapons {
     const mesh = new THREE.Mesh(ready.geometry, ready.materials)
     mesh.name = name
     mesh.rotation.y = TURNED
+    mesh.visible = painted
     ;(pig.bones[HAND] ?? pig.bones[0]).add(mesh)
     held.set(pig, { name, mesh })
   }
@@ -202,6 +211,14 @@ export function createHeldWeapons(): HeldWeapons {
       if ((wanted.get(pig) ?? null) === name) return
       wanted.set(pig, name)
       apply(pig)
+    },
+    inHand(pig) {
+      const one = held.get(pig)
+      return one === undefined ? null : one.mesh
+    },
+    paint(live) {
+      painted = live
+      for (const { mesh } of held.values()) mesh.visible = live
     },
     dispose() {
       for (const { mesh } of held.values()) mesh.removeFromParent()
