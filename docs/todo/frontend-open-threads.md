@@ -11,9 +11,9 @@ threads that record leaves open. Each one is small and none blocks play.
   15's raw box folds to (206, 55) 300 and play moved it to (170, 29), centred
   on the screen's middle. The `.data` tables are not in doubt; the fold from
   them to pixels is. PLAYER's (161, 45) is suspect too.
-- **NAME ENTRY's grid spread** is the remake's own `INNER`. The arm 0x43148C is
-  read and disagrees with play's seven columns; which box the text object is
-  handed is the next read.
+- **NAME ENTRY's grid** is still the remake's seven by six. The exe's ten by
+  five, the keys as an eleventh column, is read and settled by the owner
+  ([menu.md](../facts/menu.md)); senyaak/pigs-of-worldwar#106 builds it.
 - **The help line's markup**: `fetext` 770 carries `/Z(131,62)` and `/N`/`/S`
   escapes nothing parses yet. The escape list is in [low.md](low.md), the
   text-object entry.
