@@ -183,6 +183,10 @@ export const exposeDebug = (core: SceneCore): void => {
       }
     },
     paintBarrels: (live) => mountArt.show(live),
+    paintActing: (live) => {
+      const soldier = squad.of(game.currentPig.id)
+      if (soldier) soldier.node.visible = live
+    },
     heldWeapon: () => {
       const soldier = squad.of(game.currentPig.id)
       if (!soldier) return null

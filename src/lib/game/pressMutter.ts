@@ -10,8 +10,8 @@
 //
 // Which file that index names is the presentation's to say
 // (audio/battle.ts, `pressMutter`); this module is only the moment. The
-// camera half — mode 0x10, set at 0x469522 — is not built here, because what
-// that mode does has not been read yet: senyaak/pigs-disasm#145 reads it.
+// camera half — mode 0x10, set at 0x469522 — is the press view
+// (lib/game/pressView.ts, lib/game/pressCamera.ts).
 //
 // Pure, like the rest of lib/game.
 

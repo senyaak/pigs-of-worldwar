@@ -2,6 +2,7 @@
 // whether its own model is drawn while it is.
 
 import { aimRadians } from '../../../../lib/game/aim'
+import { originY } from '../../../../lib/game/body'
 import { weaponLayer } from '../../../../lib/game/controls'
 import { DYING_DRIFT, DYING_DRIFT_MAX } from '../chase'
 import type { View } from '../chase'
@@ -75,6 +76,25 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
     chase.ride(drawnAt(core, 'aftermath', state.now.aftermath.at), soldier.pig.heading, delta)
     soldier.node.visible = true
     state.lastView = 'ride'
+    return
+  }
+  // THE PRESS VIEW: fire pressed with a mine, a charge or a hero or scout
+  // skill, and the camera low round the acting pig while it acts the skill
+  // out — the exe's mode 0x10, on the pig, looking at its body origin
+  // (lib/game/pressView.ts says how long, three/chase.ts `press` where).
+  // A blast, a death or a body thrown takes the camera off it, above.
+  if (acting && state.now.pressing) {
+    const stance = drawnStance(core, soldier)
+    const shot = pigShot(core, soldier.pig.id)
+    chase.press(
+      { x: stance.x, y: originY(stance.y, soldier.pig.body), z: stance.z },
+      stance.heading,
+      shot !== undefined && shot.sheltered,
+      delta
+    )
+    // A pig in a shelter or under a disguise is not drawn, here as anywhere.
+    soldier.node.visible = shot === undefined || !(shot.sheltered || shot.hidden)
+    state.lastView = 'press'
     return
   }
   // A THROWN weapon has a camera of its own, and two of them — BOTH the exe's

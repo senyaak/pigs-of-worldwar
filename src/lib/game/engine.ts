@@ -852,6 +852,7 @@ export function createEngine(parts: EngineParts): Engine {
         // battle and a snapshot is data (lib/game/endOfGame.ts).
         ending: view.ending === null ? null : { ...view.ending },
         swinging: swings.running(),
+        pressing: view.pressing,
         dropping: dropIn.running(),
         bullets: shots.live().map(flightOf),
         lobs: grenades.all().map(flightOf),

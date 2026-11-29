@@ -47,8 +47,8 @@ and death lines are written up where they are built,
   `pressMutter` in `src/renderer/src/audio/battle.ts`. Spec:
   `unit/pressMutter.spec.ts`; the index off the installed bank in
   `e2e/002/audio.spec.ts`.
-- **The camera mode the same arm sets, 0x10 (0x469522), is not built**: what
-  that mode does is unread. `[gap]` senyaak/pigs-disasm#145.
+- **The camera mode the same arm sets, 0x10 (0x469522), is the press view**
+  ([camera.md](camera.md)). `[exe]` `weapons/fire/press-camera.md`.
 
 ## A poisoned pig sounds sick, and never coughs
 

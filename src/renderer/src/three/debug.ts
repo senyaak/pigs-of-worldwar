@@ -150,6 +150,10 @@ export interface DebugParts {
   /** Take the barrels off the picture, or put them back — drawn with and
    * without, as `paintLobs` does for the lobs. */
   paintBarrels: (live: boolean) => void
+  /** Take the ACTING pig's model off the picture, or put it back: drawn with
+   * and without, as `paintLobs` does for the lobs. The next frame puts back
+   * whatever the battle says (three/battle/watch.ts). */
+  paintActing: (live: boolean) => void
   /** The weapon in the acting pig's hand, off the DRAWN node (three/heldWeapon.ts):
    * the model's name, the centre and radius of its bounds, world space, and the
    * bone it hangs off. Null when the hand is empty. */
@@ -441,6 +445,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       paintLobs: (live: boolean) => parts.paintLobs(live),
       barrel: (id: number) => parts.barrel(id),
       paintBarrels: (live: boolean) => parts.paintBarrels(live),
+      paintActing: (live: boolean) => parts.paintActing(live),
       /** What is in the acting pig's hand, read off the node the scene draws:
        * `rocklau` for the rocket, `grenlau` for the grenade launcher
        * (lib/game/weapons.ts). */
