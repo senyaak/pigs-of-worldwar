@@ -95,8 +95,9 @@ export const REMAINS_MODEL = 'BOOTS'
 // The GRENADE LAUNCHER's is row **418, `WE_ROLL`** (`objects/name-table.md`;
 // record +0x10 at 0x4D7C70 is 0x1A2) — the roller's own mesh, which
 // `Chars/WEAPONS.MAD` carries, so it needs no spawned-model entry. What is in
-// the hand for skill 30 is model 28, past the end of that archive, so without
-// this the launched grenade was drawn as nothing at all.
+// the hand for skill 30 is model 28, `grenlau`, the LAUNCHER
+// (`weapons/hand-models.md`), so without this a launched grenade would fly as a
+// second launcher.
 export const PROJECTILE_MODEL: Record<number, string> = {
   19: 'WE_GRE2',
   20: 'WE_GRE2',

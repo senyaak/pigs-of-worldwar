@@ -30,9 +30,8 @@
   timed lob (`src/renderer/src/three/grenades.ts`).
 - `[exe]` **Two players or more only**: the family records hand it out, no
   kit, crate, mount or drop does ([reachable.md](reachable.md)).
-- `[gap]` **Nothing is drawn in the hand.** Record +0x0C is model 28, and
-  `Chars/WEAPONS.MAD` stops at 27 (`WEAPON_MODEL` in
-  `src/lib/game/weapons.ts`), the same gap the rocket's model 29 has.
-  Owned by [#327](https://github.com/senyaak/pigs-of-worldwar/issues/327).
+- `[exe]` **It is held as `grenlau`.** Record +0x0C is model 28, the 28th
+  model of `Chars/WEAPONS.MAD`, on the hand bone like the rifle
+  ([hand-models.md](hand-models.md), `weapons/hand-models.md`).
 - `[exe]` **Its gauge wears the whole red lens**, as the bazooka's does
   ([../hud.md](../hud.md), `library/lens.md`).

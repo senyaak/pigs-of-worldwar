@@ -26,6 +26,19 @@ import { skinOf } from '../../../lib/game/nations'
 import type { Squad } from './squad'
 import { skillName } from '../../../lib/game/skills'
 
+/** A held weapon as the scene draws it (`DebugParts.heldWeapon`), world space. */
+export interface DrawnHeld {
+  /** The node's own name: the `Chars/WEAPONS.MAD` model it was built from. */
+  name: string
+  x: number
+  y: number
+  z: number
+  /** The radius of the sphere round its bounds. */
+  radius: number
+  /** Which of the pig's bones it hangs off, HIR order; −1 if none of them. */
+  bone: number
+}
+
 /** A barrel as the scene draws it (`DebugParts.barrel`). */
 export interface DrawnBarrel {
   /** The carrier's yaw, radians — the box's own turn (lib/game/obstacles.ts). */
@@ -141,6 +154,13 @@ export interface DebugParts {
    * and without, as `paintLobs` does for the lobs. The next frame puts back
    * whatever the battle says (three/battle/watch.ts). */
   paintActing: (live: boolean) => void
+  /** The weapon in the acting pig's hand, off the DRAWN node (three/heldWeapon.ts):
+   * the model's name, the centre and radius of its bounds, world space, and the
+   * bone it hangs off. Null when the hand is empty. */
+  heldWeapon: () => DrawnHeld | null
+  /** Take the held weapons off the picture, or put them back — drawn with and
+   * without, as `paintLobs` does for the lobs. */
+  paintHeld: (live: boolean) => void
   /** Mines that have been trodden on and are counting down. Nothing is DRAWN for
    * a buried one unless somebody can SEE it, so this is the only way a spec can
    * find one at all (lib/game/mines.ts). */
@@ -426,6 +446,11 @@ export function exposeBattleDebug(parts: DebugParts): void {
       barrel: (id: number) => parts.barrel(id),
       paintBarrels: (live: boolean) => parts.paintBarrels(live),
       paintActing: (live: boolean) => parts.paintActing(live),
+      /** What is in the acting pig's hand, read off the node the scene draws:
+       * `rocklau` for the rocket, `grenlau` for the grenade launcher
+       * (lib/game/weapons.ts). */
+      heldWeapon: () => parts.heldWeapon(),
+      paintHeld: (live: boolean) => parts.paintHeld(live),
       /** Every mine counting down under somebody's feet (lib/game/mines.ts). */
       mines: () => parts.mines(),
       /** …and how many mine MODELS are on the scene, which a buried one is not. */

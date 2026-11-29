@@ -161,6 +161,8 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       },
       // A pig wedged in a wall past 250 frames (lib/game/crush.ts).
       crushed: () => playCue(bank(), BATTLE_SOUNDS.crushed),
+      // A turning gun swinging into a pig (lib/game/gunSweep.ts).
+      batted: () => playCue(bank(), BATTLE_SOUNDS.batted),
       // The weapon going away with the turn (lib/game/battle.ts, endTurnBeat).
       holstered: () => playCue(bank(), BATTLE_SOUNDS.holster),
       // A round ARRIVING: meat and masonry sound different, thin air is
@@ -178,7 +180,7 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // which is fine out here: sound is presentation, not the battle.
       // A death adds NOTHING at the blow — the kill's hit still squeals
       // through this same event, and the words come later, with the clip.
-      damaged: ({ pig, metal }) => {
+      damaged: ({ pig, metal, ownSound }) => {
         // …and a thing of METAL rings instead of squealing: a gun, a
         // machine, a drum (lib/game/breakable.ts, `isMetal`). Play's own
         // reading of I_METAL — "взрыв по танку, пушке и прочему".
@@ -186,6 +188,9 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
           if (metal) playCue(bank(), BATTLE_SOUNDS.metal)
           return
         }
+        // …unless the arm that hurt it makes a noise of its own: the gun's bat
+        // is P_SQUEA2 at full volume, heard off `batted`.
+        if (ownSound === true) return
         playCue(bank(), Math.random() < 0.5 ? BATTLE_SOUNDS.squeal : BATTLE_SOUNDS.squeal2)
       },
       // The dying CLIP starting — everything at rest, the body about to go
