@@ -22,7 +22,8 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   `[pig+0x310]`) for its two door skills, 61 and 60; and the height in the distance is
   the remake's own, the body's origin against the mount's middle, with the vertical
   scale the open `HEIGHT_SCALE` question ([space-and-scale.md](space-and-scale.md)).
-  `[gap]` The vehicle scan skips a vehicle of kind 6 (0x46C742); not built.
+  `[gap]` The vehicle scan skips a vehicle of kind 6 (0x46C742); not built. Which
+  vehicle kind 6 is: senyaak/pigs-disasm#120.
 - `[exe]` **The glide runs between clip 7's events 68 and 69**, phases 1950 and
   3300 (0x4734B0; the test at 0x46E148). The same for all four arms.
 - `[exe]` **Each step is a seventeenth of the way, and eighteen of them land.** The
