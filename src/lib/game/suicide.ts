@@ -40,6 +40,7 @@ import { SKILL } from './skills'
 import { weaponOf } from './weapons'
 import type { Pig } from './game'
 import type { Emit } from './events'
+import { pressMutter } from './pressMutter'
 
 /**
  * **Fifty points at the core** — `0x1900` = 6400 in 128ths, the same figure
@@ -119,6 +120,8 @@ export function createSacrifice(world: SacrificeWorld, emit: Emit): Sacrifice {
   return {
     begin(pig) {
       if (pending) return false
+      // The press mutters first (lib/game/pressMutter.ts, 0x469547).
+      pressMutter(pig, emit)
       spend(pig.carrying, SKILL.SUICIDE)
       // Clip **81** is the record's own attack clip for skill 51, and the
       // archive's name for it is "Hari Kiri" (`weapons/mines.md` has the

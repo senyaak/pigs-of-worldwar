@@ -27,6 +27,9 @@ import { middleOf } from './doorway'
 import { mountHeal, mountRoom, mountSkills } from './mounts'
 import type { MountClass } from './mounts'
 import { vehicleKind } from './vehicles'
+import { ejectAmount } from './ejectPig'
+import { UNLIMITED } from './inventory'
+import { SKILL } from './skills'
 import { heal, maxHealthFor } from './health'
 import { originY } from './body'
 import { copyLocomotion } from './locomotion'
@@ -101,6 +104,12 @@ export interface Indoors {
   inside(pig: Pig): Building | null
   /** How many pigs are in this one. */
   occupants(id: number): number
+  /**
+   * Who is in this one, by pig id, in the order they got in — the exe's occupant
+   * list, which `AddOccupant` appends at its tail (0x49A382..0x49A3A8,
+   * `skills/menu.md`). A pig that leaves and comes back is at the end again.
+   */
+  aboard(id: number): Pig['id'][]
   /**
    * Put the pig in, if it can go: what `reachable` answers. True when it went. The pig is moved to the mount's own middle, which is where the glide
    * in aimed it (lib/game/doorway.ts).
@@ -221,6 +230,11 @@ export function createIndoors(
   return {
     all: () => buildings,
     occupants: countIn,
+    aboard(id) {
+      const ids: Pig['id'][] = []
+      for (const [pig, step] of held) if (step.building === id) ids.push(pig)
+      return ids
+    },
     inside: insideOf,
     reachable(pig) {
       if (held.has(pig.id)) return null
@@ -330,11 +344,19 @@ export function createIndoors(
  * empty hands still has that (`ui/skillMenu.ts`). Inside a building, the
  * building's own list instead, which for a SHELTER is nothing at all: so the menu
  * comes up with one entry in it and that entry is SKIP TURN.
+ *
+ * A troop carrier's one cell is 62 EJECT PIG, and its amount is the pigs aboard
+ * besides the first (`aboard` counts every pig in it, the asking one included;
+ * lib/game/ejectPig.ts). Every other mount's cell is unlimited here.
  */
 export const choosableIn = (
   carrying: readonly { skill: number; amount: number }[],
-  inside: Building | null
+  inside: Building | null,
+  aboard: number
 ): { skill: number; amount: number }[] =>
   inside === null
     ? [...carrying]
-    : mountSkills(inside.mount, inside.kind).map((skill) => ({ skill, amount: -1 }))
+    : mountSkills(inside.mount, inside.kind).map((skill) => ({
+        skill,
+        amount: skill === SKILL.EJECT_PIG ? ejectAmount(aboard) : UNLIMITED
+      }))

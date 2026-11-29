@@ -12,10 +12,13 @@ import type { BattleParts } from '../battle'
 import { localBrain } from '../brainPort'
 import type { BrainPort } from '../brainPort'
 import { drowns } from '../drowning'
+import { createEjects } from '../ejectPig'
+import type { Ejects } from '../ejectPig'
 import type { Emit } from '../events'
 import type { Pig } from '../game'
 import { createGruntBrain } from '../grunt'
 import { mountArmed } from '../mounts'
+import { withPigs } from '../obstacles'
 import { createWaterMemo } from '../pathfind'
 import { createProvingDummies } from '../provingDummies'
 import type { ProvingDummies } from '../provingDummies'
@@ -40,6 +43,8 @@ export interface BattleCore extends BattleParts {
   attack: Attack
   actuator: Actuator
   brain: BrainPort
+  /** Passengers a troop carrier's EJECT is putting out (lib/game/ejectPig.ts). */
+  ejects: Ejects
   /** The proving ground's dummies, and each one's place on the strip
    * (lib/game/provingDummies.ts). */
   dummies: ProvingDummies
@@ -80,6 +85,27 @@ export function createCore(parts: BattleParts): BattleCore {
   /** Where the weapon points, the tremor that rides it and the sniper's zoom —
    * one thing, because they only ever move together (lib/game/sights.ts). */
   const sights = createSights(parts.random)
+  /** The troop carrier's EJECT: the passenger goes out by the vehicle's own door,
+   * raised over everything still in the world but itself — the same way out the
+   * door beat builds for the acting pig (lib/game/battle/doors.ts). */
+  const ejects = createEjects(
+    {
+      indoors,
+      pigs: everyone,
+      query,
+      way: (leaving) =>
+        withPigs(
+          scenery.obstacles,
+          everyone()
+            .filter((pig) => pig !== leaving && indoors.inside(pig) === null)
+            .map((pig) => ({ ...pig.position }))
+        ),
+      anim,
+      clips: parts.clips,
+      tumbles: parts.tumbles
+    },
+    emit
+  )
   /** The fire button and everything one press sets going: the gauge, the fuse
    * and which weapon answers (lib/game/attack.ts). */
   const attack = createAttack({
@@ -93,6 +119,7 @@ export function createCore(parts: BattleParts): BattleCore {
     firstAid,
     jetpack,
     mines,
+    ejects,
     sights,
     // An EMPLACED gun is the MOUNT's, so its round is born at the tip of the
     // mount's barrel rather than at the hand bone, tilted with the same sights
@@ -212,6 +239,7 @@ export function createCore(parts: BattleParts): BattleCore {
     attack,
     actuator,
     brain,
+    ejects,
     dummies: createProvingDummies(
       { game, anim, tumbles: parts.tumbles, poison: parts.poison },
       emit

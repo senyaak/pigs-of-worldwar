@@ -93,12 +93,13 @@ test('the pig heals ITSELF at the end of the clip, and the kit is spent', { tag:
   // nothing is spent and no clip is on before it runs out.
   aid.update(FIRE_FUSE / 2)
   expect(amountOf(pig.carrying, SKILL.MEDIC)).toBe(1)
-  expect(events).toEqual([])
+  // exe: weapons/fire/hero-five.md, 0x469547 — only the press's mutter so far.
+  expect(events.map((one) => one.kind)).toEqual(['muttered'])
   // exe: skills/notes.md, 0x469751 — `Pig::Attack` spends it (only 52 is exempt)
   // and puts clip 81 on.
   aid.update(FIRE_FUSE / 2 + 0.001)
   expect(amountOf(pig.carrying, SKILL.MEDIC)).toBe(0)
-  expect(events).toEqual([{ kind: 'clip', pig: pig.id, index: 81, once: true }])
+  expect(events.slice(1)).toEqual([{ kind: 'clip', pig: pig.id, index: 81, once: true }])
   expect(pig.health).toBe(max - 80)
   expect(aid.running()).toBe(true)
   // exe: weapons/espionage.md, 0x473638 — 53 is handed to the fire arm when
@@ -109,8 +110,8 @@ test('the pig heals ITSELF at the end of the clip, and the kit is spent', { tag:
   expect(pig.health).toBe(max - 30)
   const kinds = events.map((one) => one.kind)
   // exe: 0x47BF66 — P_HEAL first, then `Pig::Heal` (0x47BF9B).
-  expect(kinds).toEqual(['clip', 'healBegan', 'healed'])
-  expect(events[2]).toMatchObject({ kind: 'healed', amount: 50, pig: pig.id })
+  expect(kinds).toEqual(['muttered', 'clip', 'healBegan', 'healed'])
+  expect(events[3]).toMatchObject({ kind: 'healed', amount: 50, pig: pig.id })
   // exe: weapons/melee.md, 0x46E3EE — the last one puts the hands away.
   expect(pig.holding).toBeNull()
 })

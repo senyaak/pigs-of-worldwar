@@ -54,7 +54,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [movement.md](movement.md) — contact softening and the turn ramp, both unmodelled; a flying pig's landing ladder
 - [nations.md](nations.md) — nation against skin, the enemy's nation, hats, repaints
 - [pause.md](pause.md) — the pause, its flying camera, its menu and font, ABORT, a battle stepping only once shown
-- [pig-voices.md](pig-voices.md) — a shot and a swing say one line from one rotation; the swing does not wait for it; a poisoned pig makes P_SICK, never a cough
+- [pig-voices.md](pig-voices.md) — a shot and a swing say one line from one rotation; the swing does not wait for it; the press of 51..53 mutters; a poisoned pig makes P_SICK, never a cough
 - [pigmap.md](pigmap.md) — territories are grey masks added to the map
 - [proving-ground.md](proving-ground.md) — the remake's own test map: its layout, where its ground, records and models come from
 - [ranks.md](ranks.md) — a class's badge and stripes, the two rows past HERO, and what lies past the table
@@ -67,7 +67,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [time.md](time.md) — the frame rate, the exe's step, 25 Hz
 - [turns.md](turns.md) — the second pig opens, two sides fielded, everyone drops in
 - [tutorial.md](tutorial.md) — clip 22's building is no building in particular
-- [vehicles.md](vehicles.md) — a hull's one ellipsoid, a contact takes the frame back, the ground never stops it
+- [vehicles.md](vehicles.md) — a hull's one ellipsoid, a contact takes the frame back, the ground never stops it, a carrier's EJECT puts its last passenger out
 - [wall-art.md](wall-art.md) — a wall piece's corner stones, and what its joints fought over
 - [walls-and-slopes.md](walls-and-slopes.md) — walls, the wall envelope, hillsides, the scrabble clip
 - [water.md](water.md) — water is see-through art, how it is drawn, and when a thrown thing skips off it

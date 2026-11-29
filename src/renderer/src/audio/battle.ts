@@ -415,6 +415,15 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   healHands: { sound: 'P_HEAL', volume: 100, pitch: 100 },
   healRefused: { sound: 'P_OWW', volume: 100, pitch: 100 },
+  /**
+   * The PRESS of 51 SUICIDE, 52 HEALING HANDS and 53 MEDIC. Decoded, mix and
+   * all: `Pig::Fire`'s arm for the three (0x469518) plays index **0x4E at
+   * 100/100** at the pig (0x469547) in place of a battle cry
+   * (`weapons/fire/hero-five.md`), and index 78 of `Audio/sfxday.srl` is
+   * **P_MUTTER**, "swearing under its breath" — the same sample the idle
+   * cycle's mutter names for that index (`anim/idle.md`).
+   */
+  pressMutter: { sound: 'P_MUTTER', volume: 100, pitch: 100 },
   /** The skill menu driving in. A name pick, like the movement ones: the
    * bank's own S_OPEN sits beside S_SELECT and S_CLOCK, which is the family
    * of interface noises, and the exe's menu mode is not decoded far enough
@@ -505,6 +514,14 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
   squeal: { sound: 'P_SQUEA1', volume: 70, pitch: 100 },
   squeal2: { sound: 'P_SQUEA2', volume: 70, pitch: 100 },
   drown: { sound: 'P_DROWN', volume: 100, pitch: 90 },
+  /**
+   * **A PASSENGER PUT OUT of a troop carrier** — 62 EJECT PIG. DECODED: the arm
+   * plays bank index **46** (0x46A4A3; `skills/menu.md` § 62 EJECT PIG), which
+   * `Audio/sfxday.srl` names `P_BOUNCE`, at volume 60 or 76 and pitch 100 or
+   * 116, each a coin of its own (0x46A485..0x46A49D). These are the low ends;
+   * the listener adds the coins (audio/battleAudio.ts).
+   */
+  passengerOut: { sound: 'P_BOUNCE', volume: 60, pitch: 100 },
   /**
    * …and a POISONED pig dying dry: **82 P_SICK** at volume 0x64 and pitch
    * 0x64, IN PLACE OF the death line — the arm jumps past the line's call and

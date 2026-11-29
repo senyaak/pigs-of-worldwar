@@ -37,6 +37,7 @@ import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
 import type { Pig } from './game'
 import type { Emit } from './events'
+import { pressMutter } from './pressMutter'
 
 /**
  * What one kit puts back, at most: `0x1900` = 6400 in 128ths, FIFTY points
@@ -124,6 +125,8 @@ export function createFirstAid(world: FirstAidWorld, emit: Emit): FirstAid {
   return {
     begin(pig) {
       if (pending) return false
+      // The press mutters at once, ahead of the fuse (lib/game/pressMutter.ts).
+      pressMutter(pig, emit)
       pending = { pig, stage: 'fuse', left: FIRE_FUSE }
       return true
     },

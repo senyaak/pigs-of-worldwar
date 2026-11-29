@@ -1,8 +1,8 @@
 // VEHICLES — the other class a pig climbs into.
 //
 // A parked tank is a pillbox with a different table behind it, and this file
-// pins the table. What it does NOT cover is driving: nothing here moves, rams
-// or picks anybody up, and `docs/todo.md` B28 says so in full.
+// pins the table. Driving, ramming and EJECT have specs of their own
+// (`drive.spec.ts`, `ejectPig.spec.ts`).
 //
 // The reading is `weapons/emplaced.md` plus the vehicle table at 0x4D94A0,
 // which nothing had opened before 2026-09-03.
@@ -122,11 +122,12 @@ test.describe('a mount is a mount, whichever class it is', () => {
     expect(mountHeal('building', 3)).toBe('full')
   })
 
-  test('only the two tanks are ARMED, and a carrier offers nothing yet', { tag: '@nodata' }, () => {
+  test('only the two tanks are ARMED; a carrier offers EJECT, which is no weapon', { tag: '@nodata' }, () => {
     expect(mountArmed('vehicle', TANK)).toBe(true)
     expect(mountArmed('vehicle', AM_TANK)).toBe(true)
-    // `[gap]`, not a reading: the manual gives a carrier the EJECT skill, which
-    // is 62 and has no fire arm at all (docs/todo.md B28).
+    // exe: skills/menu.md § A vehicle's magazine, 0x499C15 — the carriers' one
+    // cell is 62 EJECT PIG, which has no arm in the fire table (unit/ejectPig.spec.ts).
+    expect(mountSkills('vehicle', CARRY)).toEqual([62])
     expect(mountArmed('vehicle', CARRY)).toBe(false)
     expect(mountArmed('vehicle', AMLAUNCH)).toBe(false)
   })
