@@ -21,6 +21,11 @@ record a pig is built from depends on how many players the game is for.
   (`skills/class-records.py`). A family pig's ceiling, the one the healing
   hands, a medicine dart, a heal blast and a hospital fill up to, is that
   health (`[pig+0x3B8]`; the pig's `record`, `maxHealthFor`).
+- `[gap]` **The walk grant does not follow the record yet.** In the exe a
+  family pig's walk grant is taken from its family record too, with more than
+  one player (0x466AFF, `skills/class-records.md`). Here every pig still walks
+  at a grunt's 13 (`PIG_CLASS_SPEED` in `src/lib/game/movement.ts`). Not
+  built: #322.
 - `[exe]` **Record 23 never reaches a pig.** Its arm needs a flag that is only
   ever written 0 (`skills/class-records.md` § The flag at 0x5207A6 is never
   set).
@@ -28,3 +33,7 @@ record a pig is built from depends on how many players the game is for.
   the screen that is not OFF, since the game's own words count a computer side
   as a player ("UP TO 4 HUMAN OR COMPUTER PLAYERS", fetext 782). Today that is
   two, both PLAYER (`src/renderer/src/ui/multiPlayer.ts`, `playersFielded`).
+  This is the remake's rule, read off the screen's words, until the exe's own
+  count is read: what the exe counts for a computer slot is the open read
+  senyaak/pigs-disasm#142. With two PLAYER slots the outcome is the same
+  either way.
