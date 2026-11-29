@@ -92,6 +92,11 @@ export const REMAINS_MODEL = 'BOOTS'
 // skill 28 is `mortr`, the TUBE, so without this a fired shell flew as a
 // second mortar. Its three children are row **399, `WESUBB`**, a mesh of
 // their own that nothing else in the game uses.
+// The GRENADE LAUNCHER's is row **418, `WE_ROLL`** (`objects/name-table.md`;
+// record +0x10 at 0x4D7C70 is 0x1A2) — the roller's own mesh, which
+// `Chars/WEAPONS.MAD` carries, so it needs no spawned-model entry. What is in
+// the hand for skill 30 is model 28, past the end of that archive, so without
+// this the launched grenade was drawn as nothing at all.
 export const PROJECTILE_MODEL: Record<number, string> = {
   19: 'WE_GRE2',
   20: 'WE_GRE2',
@@ -99,6 +104,7 @@ export const PROJECTILE_MODEL: Record<number, string> = {
   27: 'WE_GRE2',
   28: 'WE_BAZZ',
   29: 'WE_BAZZ',
+  30: 'WE_ROLL',
   33: 'WE_BALL',
   [BOMBLET]: 'WE_SU_GR',
   [SUB_SHELL]: 'WESUBB'

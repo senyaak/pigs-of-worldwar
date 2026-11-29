@@ -262,8 +262,9 @@ export interface Lob {
  * one (60 points over half again a grenade's field), the 0.001/0.001
  * material is the ROLLER's — near-zero friction is WHY it rolls for ever —
  * and CONFUSION and POISON are the SAME projectile, id 416: same flight,
- * same cloud, apart only in text and icon. Kind 30 (the family's one
- * speed-500 row) is id 418, which no skill claims.
+ * same cloud, apart only in text and icon. Kind 30, the family's one
+ * speed-500 row, is id 418, and skill 30 GRENADE LAUNCHER claims it (its
+ * record's +0x10 at 0x4D7C70 is 0x1A2).
  */
 const LOBS: Record<number, Lob> = {
   /** 19 GRENADE — the plain one. Friction 0.30, restitution 0.80, so 0.12 and
@@ -341,6 +342,31 @@ const LOBS: Record<number, Lob> = {
    * (`effects/rows.md`, § Row 1; lib/game/effects.ts, `BAZOOKA_EFFECT`).
    */
   29: { id: 398, kind: 10, speed: 500, fuse: 0, arming: 0, damage: 5120, blast: 2048, force: 3900, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, effect: 0x53 },
+  /**
+   * **30 GRENADE LAUNCHER — a bazooka that throws a GRENADE**
+   * (`weapons/fire/fire-table-sized.md`, § 30 GRENADE LAUNCHER, the fire arm
+   * 0x47B10E). Two players or more only: the family records carry it
+   * (docs/facts/weapons/reachable.md).
+   *
+   * The LAUNCH is the bazooka's. Record 0x4D7C60 has the gauge and the aim
+   * (+0x14, +0x15) and the bazooka's aim and ready clips with no attack clip
+   * (lib/game/weapons.ts), and the arm plays the bazooka's own
+   * `Sound::Play(0x24, 100, 100)` at 0x47B143 (audio/battle.ts,
+   * `BARREL_SOUND`). It flies at **500** a frame at full charge, the bazooka's
+   * speed, where a hand grenade has 300.
+   *
+   * What LEAVES is the grenade's. Record +0x10 is 0x1A2 = 418, kind **30**
+   * (row 0x4C24E0): arming **3** under a fuse of **150**, row +0x1C's low byte
+   * **2**, so the constructor starts it in state 0 and it is TIMED, never
+   * contact (0x43200C). Thirty points (3840) over a field of 1024 with a force
+   * of 2600 — the plain grenade's three to the unit. The material is
+   * **2048/3276** (0.5/0.8) where the grenade's is 1228/3276, so it rolls
+   * further. Its destructor (0x432DDE) is the grenade's 0x54, the default
+   * here, with the row's own range, force and damage.
+   *
+   * It flies as **`WE_ROLL`**, name-table row 418 (lib/game/ammo.ts).
+   */
+  30: { id: 418, kind: 30, speed: 500, fuse: 150, arming: 3, damage: 3840, blast: 1024, force: 2600, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false },
   /**
    * **28 MORTAR — the BOMBARDIER's own weapon, and it is an AIRBURST that is
    * thrown rather than a grenade.** Kind **42** (record +0x10 is 430), read

@@ -623,8 +623,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
  * 6 PISTOL 42 `L_PISTOL` (0x47a26f), 7 RIFLE 43 `L_RIFLE` (0x47a32b), 11 SNIPER
  * 43 at pitch **90** (0x47a501), 30 GRENADE LAUNCHER 36 `L_BAZOO` like the
  * bazooka (0x47b143) — each a `Sound::Play(index, 100, pitch)` inside its own
- * arm. 30 has no lob row in this engine yet (lib/game/grenade.ts), so its line
- * is heard the day the launcher can be fired.
+ * arm. 30 is heard when its lob leaves (lib/game/lobs.ts emits `fired`).
  *
  * **19/20 GRENADE is NOT here, and the note's row for it does not hold.** It
  * gives the hand grenade 40 `L_MINETR` at 0x47b1ca, but that arm, read from its
