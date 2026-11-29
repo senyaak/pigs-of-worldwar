@@ -11,6 +11,7 @@ import { createAnim } from '../src/lib/game/anim'
 import { doorBeat } from '../src/lib/game/battle/doors'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import type { BattleState } from '../src/lib/game/battle/state'
+import { EJECT_SECONDS, FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { INOUT_CLIP } from '../src/lib/game/buildings'
 import {
   DOOR_FRAMES,
@@ -26,18 +27,21 @@ import {
   clearHeight,
   exitHeading,
   exitSpot,
+  EXIT_WEDGE_FRAMES,
   heightOnLeaving,
-  middleOf
+  middleOf,
+  wedgeOnLeaving
 } from '../src/lib/game/doorway'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { createIndoors } from '../src/lib/game/indoors'
 import type { Building } from '../src/lib/game/indoors'
-import { createLocomotion } from '../src/lib/game/locomotion'
+import { createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import { PHASE_UNITS } from '../src/lib/game/melee'
 import { NO_OBSTACLES, ObstacleField } from '../src/lib/game/obstacles'
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
+import type { TerrainTile } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
 
 const FRAME = 1 / 25
@@ -66,9 +70,15 @@ interface Scene {
 }
 
 /** A pig already inside one mount on flat ground, at the door beat's mercy. */
-const inside = (name: string, yaw: number, x = 0, z = 0): Scene => {
+const inside = (
+  name: string,
+  yaw: number,
+  x = 0,
+  z = 0,
+  tile: (x: number, z: number) => Partial<TerrainTile> = () => ({})
+): Scene => {
   const objects = [record(1, name, x, z, yaw)]
-  const query = terrain(() => 0)
+  const query = terrain(() => 0, tile)
   const obstacles = new ObstacleField(objects)
   const game = new Game({
     players: [{ name: 'A', pigNames: ['one'] }],
@@ -337,6 +347,57 @@ test.describe('coming OUT of a VEHICLE', () => {
     const heading = exitHeading(mount)
     expect(Math.sin(heading)).toBeCloseTo(1, 9)
     expect(Math.cos(heading)).toBeCloseTo(0, 9)
+  })
+})
+
+/** A whole-tile wall from x = 1024 east: the tank at the origin puts its pig on it. */
+const WALL_EAST = (x: number): Partial<TerrainTile> =>
+  x >= 1024 ? { type: 0x80, slip: 0 } : {}
+
+test.describe('coming OUT of a VEHICLE onto a WALL tile', () => {
+  test('is on the wedge clock already, at 26 frames', { tag: '@nodata' }, () => {
+    const scene = inside('TANK', 0, 0, 0, WALL_EAST)
+    pressDoor(scene)
+    run(scene, CLIP_SECONDS)
+    expect(scene.state.leaving).toBeNull()
+    expect(scene.core.query.walkable(scene.state.loco.x, scene.state.loco.z), 'on the wall').toBe(false)
+    // exe: objects/getting-inside.md, 0x47CA0E..0x47CA1E — IsBlocked at the spot, and
+    // the wedge counter [pig+0x388] written 0x1A.
+    expect(EXIT_WEDGE_FRAMES).toBe(26)
+    expect(scene.state.loco.wedgedSeconds).toBeCloseTo(26 * FRAME_SECONDS, 9)
+    expect(scene.state.loco.airborne).toBeNull()
+  })
+
+  test('…and is thrown off it on the next frame', { tag: '@nodata' }, () => {
+    const scene = inside('TANK', 0, 0, 0, WALL_EAST)
+    pressDoor(scene)
+    run(scene, CLIP_SECONDS)
+    updateLocomotion(scene.state.loco, scene.core.query, { walk: 0, turn: 0, jump: false }, FRAME)
+    // exe: objects/getting-inside.md, 0x46D799..0x46D901 — the next update counts him
+    // still wedged (27), past 25 and not flying: Pig::EjectFromWall, the hop out.
+    expect(scene.state.loco.airborne?.ejected).toBe(true)
+    expect(scene.state.loco.airborne?.vy, 'up').toBeLessThan(0)
+    // exe: movement/walls.md, 0x46FC92 — the eject puts the count back to 1.
+    expect(scene.state.loco.wedgedSeconds).toBeCloseTo(FRAME_SECONDS, 9)
+  })
+
+  test('a pig that walked in waits the 25 frames', { tag: '@nodata' }, () => {
+    // The contrast the 26 makes: off open ground, the clock starts at nothing.
+    const scene = inside('TANK', 0)
+    pressDoor(scene)
+    run(scene, CLIP_SECONDS)
+    expect(scene.state.loco.wedgedSeconds).toBe(0)
+    expect(EJECT_SECONDS).toBeCloseTo(25 * FRAME_SECONDS, 9)
+  })
+
+  test('…only for a pig the toggle stood on the ground, and never out of a building', { tag: '@nodata' }, () => {
+    // exe: objects/getting-inside.md, 0x47C95A — the IsBlocked test sits inside the
+    // branch that stands him on the ground; the building's toggle (0x47CB13) has neither.
+    expect(wedgeOnLeaving('vehicle', 0, -15, true)).toBeCloseTo(26 * FRAME_SECONDS, 9)
+    expect(wedgeOnLeaving('vehicle', 0, 30, true), 'under it').toBeCloseTo(26 * FRAME_SECONDS, 9)
+    expect(wedgeOnLeaving('vehicle', 0, -17, true), 'on something higher').toBe(0)
+    expect(wedgeOnLeaving('vehicle', 0, -15, false), 'open ground').toBe(0)
+    expect(wedgeOnLeaving('building', 0, 0, true), 'a building').toBe(0)
   })
 })
 

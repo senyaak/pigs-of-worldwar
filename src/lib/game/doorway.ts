@@ -43,6 +43,7 @@
 // Pure, game space (Y-DOWN) like the rest of lib/game: up is −y, so the higher of
 // two heights is the SMALLER number.
 
+import { FRAME_SECONDS } from './ballistics'
 import type { Building } from './indoors'
 import type { LocomotionState } from './locomotion'
 import type { MountClass } from './mounts'
@@ -198,13 +199,39 @@ export function doorwayStart(building: Building, footing: LocomotionState): Loco
   return footing
 }
 
+/** Whether the clip's end stands him on the ground: a vehicle's toggle does if he
+ * has come within reach of it or gone under it (0x47C94D, 0x47C958). A building's
+ * has no such test. */
+const stoodOnLeaving = (mount: MountClass, ground: number, y: number): boolean =>
+  mount === 'vehicle' && y > ground - GROUND_SNAP
+
 /**
  * The height the clip's end leaves him at. A vehicle's arm stands him on the
  * ground if he has come within reach of it or gone under it, which the seventeenth
  * past makes the ordinary case (0x47C94D..0x47C9C1). A building's has no such test.
  */
 export const heightOnLeaving = (mount: MountClass, ground: number, y: number): number =>
-  mount === 'vehicle' && y > ground - GROUND_SNAP ? ground : y
+  stoodOnLeaving(mount, ground, y) ? ground : y
+
+/** The wedge count a vehicle's toggle writes for a pig it has stood on a wall tile
+ * (0x47CA1E): one past the 25 the pig update throws a pig out of a wall at
+ * (0x46D8A9). */
+export const EXIT_WEDGE_FRAMES = 0x1a
+
+/**
+ * The wedge clock the clip's end leaves him on.
+ *
+ * Inside the same test that stands him on the ground, a vehicle's toggle asks
+ * `Map::IsBlocked` about the spot (0x47CA0E) and, on a wall, sets the wedge count
+ * to 26 (0x47CA1E). The next frame's count is past 25 with him still in the wall,
+ * and the pig update throws him off it (0x46D8A9, `Pig::EjectFromWall`), so he gets
+ * at once the hop a pig that walked in gets after 25 frames (`objects/getting-inside.md`).
+ * A pig left in the air, and every pig out of a building, starts on nothing.
+ *
+ * @param blocked whether a pig may not BE at the spot (`TerrainQuery.walkable`).
+ */
+export const wedgeOnLeaving = (mount: MountClass, ground: number, y: number, blocked: boolean): number =>
+  stoodOnLeaving(mount, ground, y) && blocked ? EXIT_WEDGE_FRAMES * FRAME_SECONDS : 0
 
 /**
  * One frame of it. Moves the carry along and writes it onto the footing, which
