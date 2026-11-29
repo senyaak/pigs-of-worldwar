@@ -200,7 +200,8 @@ export interface Lob {
   /**
    * The EFFECT id this row's destructor spawns, when it is not the grenade
    * family's own 0x54 — the bomblet's 0x47 (parameter row 6), the bazooka's
-   * 0x53 (row 1, `effects/rows.md`, § Row 1). Absent means
+   * 0x53 (row 1, `effects/rows.md`, § Row 1), both TNTs' 0x59 (row 15,
+   * `weapons/mines.md`, 0x4340c6). Absent means
    * 0x54 (lib/game/blast.ts, `Charge.effect`).
    */
   effect?: number
@@ -310,8 +311,12 @@ const LOBS: Record<number, Lob> = {
    *
    * Fifty points at the core over 2048 of blast — twice a grenade's reach, and
    * enough to kill a grunt outright where a grenade takes thirty off it.
+   *
+   * It goes off as effect **0x59**, parameter row 15, not the grenade's 0x54:
+   * rows 53 and 52 share the destructor arm 0x4340c6 (`weapons/mines.md`), and
+   * 0x59 is the one id that reads row 15 (lib/game/effects.ts, `TNT_EFFECT`).
    */
-  37: { id: 441, kind: 53, speed: 50, fuse: 125, arming: 50, damage: 6400, blast: 2048, force: 5200, friction: 409 / FIXED, restitution: 409 / FIXED, contact: false },
+  37: { id: 441, kind: 53, speed: 50, fuse: 125, arming: 50, damage: 6400, blast: 2048, force: 5200, friction: 409 / FIXED, restitution: 409 / FIXED, contact: false, effect: 0x59 },
   /**
    * **29 BAZOOKA — the one thing here that goes off on TOUCH.** Play asked for
    * it whole: "продектайл со своей анимацией, звук выстрела, урон при касании —
@@ -459,7 +464,7 @@ const LOBS: Record<number, Lob> = {
    * it is a complete weapon with no door, in the original as much as here.
    * `pow.give(38)` is the only way to hold one.
    */
-  38: { id: 440, kind: 52, speed: 50, fuse: 125, arming: 50, damage: 25600, blast: 2048, force: 6500, friction: 409 / FIXED, restitution: 409 / FIXED, contact: false },
+  38: { id: 440, kind: 52, speed: 50, fuse: 125, arming: 50, damage: 25600, blast: 2048, force: 6500, friction: 409 / FIXED, restitution: 409 / FIXED, contact: false, effect: 0x59 },
   /** The CLUSTER's bomblet, keyed by the `BOMBLET` pseudo-skill (0x100,
    * declared below the table — a literal key because the table comes first).
    * Kind 33's own row: fifteen points over 1300, a 0.40/0.80 material. */
