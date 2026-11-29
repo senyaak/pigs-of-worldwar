@@ -45,6 +45,7 @@ export const exposeDebug = (core: SceneCore): void => {
     remainsArt,
     decoyArt,
     mountArt,
+    weapons,
     state
   } = core
   exposeBattleDebug({
@@ -182,6 +183,18 @@ export const exposeDebug = (core: SceneCore): void => {
       }
     },
     paintBarrels: (live) => mountArt.show(live),
+    heldWeapon: () => {
+      const soldier = squad.of(game.currentPig.id)
+      if (!soldier) return null
+      const mesh = weapons.inHand(soldier.mesh)
+      if (!mesh) return null
+      root.updateMatrixWorld(true)
+      const bounds = new THREE.Box3().setFromObject(mesh).getBoundingSphere(new THREE.Sphere())
+      const { x, y, z } = bounds.center
+      const bone = soldier.mesh.bones.findIndex((one) => one === mesh.parent)
+      return { name: mesh.name, x, y, z, radius: bounds.radius, bone }
+    },
+    paintHeld: (live) => weapons.paint(live),
     mines: () => mines.at().map((one) => ({ x: one.x, y: one.y, z: one.z, fuse: one.fuse })),
     mineModels: () => mineArt.shown(),
     mineGround: () => mineGround.stamped(),
