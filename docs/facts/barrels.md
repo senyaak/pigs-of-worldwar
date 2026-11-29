@@ -63,10 +63,35 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   for the ten frames of `[pig+0x1A2]` (0x476D0F). The remake does it for the
   round alone (`clearsCarrier`), which is all the physics a round meets.
 
-- `[gap]` **A turning gun bats away the pigs it swings into**, twenty points to
-  one standing, and any other object stops the turn (`objects/buildings.md`,
-  0x4403F0..0x440571). Here a pig in the way is not touched and nothing stops
-  the turn: [#264](https://github.com/senyaak/pigs-of-worldwar/issues/264).
+- `[exe]` **A turning gun bats away the pigs it swings into, and anything else
+  stops it** (`objects/buildings.md` § It turns whole, 0x4403F0..0x440571). The
+  box is swept at its new yaw: a pig in it that is not already flying loses
+  twenty points (0x44044E), and every pig in it is thrown 64 a frame at 45° up
+  along the line from the gun's centre (0x44050C) with P_SQUEA2 at 100/100
+  (0x440531). A prop, a crate, a vehicle or another building in it keeps the old
+  yaw (0x44053F, 0x440571); the pigs it threw stay thrown, every one of them,
+  since the blocker does not stop the walk (0x440544..0x440554). A pig inside a
+  building or a vehicle, the gunner among them, and a pig in disguise are
+  neither thrown nor in the way: the turn hands the sweep no list of its own,
+  and the list it builds drops every body out of the physics
+  (`movement/sweep.md` § The candidates, 0x406A3C..0x406A42). Built in
+  `lib/game/gunSweep.ts`.
+
+- `[exe]` **A corpse still riding its blow is batted but not hurt; one whose
+  dying plays, or that is gone, is not swept** (`objects/buildings.md` § It
+  turns whole). The sweep's loop tests no state (0x440405..0x440554), so a pig
+  that has died but not yet come to rest (state 6) is thrown and squeals like
+  any other, and loses nothing, since TakeDamage
+  returns at once in states 6..8 (`damage/notes.md`, 0x467AC9). Once the body is
+  at rest the state-6 arm takes it out of the physics, `[body+0x44] |= 1` at
+  0x46F6F4, just before it writes state 7 (0x46F732); the death dispatcher does
+  it again with state 8 (`damage/remains.md`, 0x4682D5). From then on the
+  candidate builder drops it (0x406A3C..0x406A42). In the remake that is a
+  corpse whose dying clip plays (`playingOut`, `lib/game/corpses.ts`) and a pig
+  that is `gone`. Open: the builder's second skip, a body with bit 1 of
+  `[body+0x44]` when the sweeper's `[body+0x46]` has 0x80 (0x406A44..0x406A5A,
+  `objects/buildings.md` § Open), is not read, so a pig it leaves out of the
+  turn is not ruled out.
 
 - `[gap]` **The turn runs a tank-engine loop** that rises in pitch while it
   moves and fades over 25 frames after (`objects/buildings.md` § The motor).
