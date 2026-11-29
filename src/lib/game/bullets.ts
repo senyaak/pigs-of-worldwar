@@ -33,6 +33,7 @@ import type { Mines } from './mines'
 import type { Target } from './targets'
 import type { TerrainQuery } from './terrain'
 import type { Emit, ShotEnd } from './events'
+import { HitBy } from './face/hit'
 
 /**
  * Where the muzzle sits, per weapon: the row of 0x4d0ee0 the shot's own byte
@@ -300,6 +301,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         )
         heal(pig, amount)
         emit({ kind: 'healed', at: body, amount, pig: pig.id })
+        // …and the dart is a round like any other to the routine's tail,
+        // which sets the face (0x478AD9, lib/game/face/hit.ts).
+        emit({ kind: 'hit', pig: pig.id, by: HitBy.Projectile })
         return 'flesh'
       }
       // `Projectile.burst` — the exe's `edi`, and the FIRST hit PREPAYS the
@@ -347,6 +351,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       if (!pig.gone) {
         const unit = row?.shove !== undefined ? fromExeSpeed(row.shove) : SHOT_SHOVE
         world.fling?.(pig, flingVelocity(unit * (struck + 1), Math.atan2(shot.vx, shot.vz)))
+        // The routine's tail, behind the same gate: the round sets the face,
+        // an absorbed pellet's too (0x478AD9, 0x478AF1; lib/game/face/hit.ts).
+        emit({ kind: 'hit', pig: pig.id, by: HitBy.Projectile })
       }
       return 'flesh'
     }

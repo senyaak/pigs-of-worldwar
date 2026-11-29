@@ -46,6 +46,7 @@
 
 import { context, speechOut, wakeAudio } from './bank'
 import { SKIN_SPEECH } from '../../../lib/game/nations'
+import type { PigId } from '../../../lib/game/events'
 import { reportFailure } from '../failures/report'
 
 /** What a pig speaks where nothing says otherwise — the British row. */
@@ -117,9 +118,9 @@ export const voiceFor = (identity: number): number => (Math.max(0, identity) % V
 
 export interface PigVoice {
   /** Say this pig's next firing line — a shot's or a swing's, the one
-   * rotation. `voice` is its own 1..9 (the battle carries it,
-   * lib/game/game.ts) and `language` its side's row. */
-  fire(voice: number, language?: string): void
+   * rotation. `pig` is who says it, `voice` its own 1..9 (the battle carries
+   * it, lib/game/game.ts) and `language` its side's row. */
+  fire(pig: PigId, voice: number, language?: string): void
   /**
    * …and the line at the TOP OF A TURN, which the pig's own health picks.
    *
@@ -128,16 +129,20 @@ export interface PigVoice {
    * pig gets a plain grunt instead, which is the bank's business rather than
    * the voice's (audio/battleSound.ts).
    */
-  turn(voice: number, health: number, language?: string): void
+  turn(pig: PigId, voice: number, health: number, language?: string): void
   /** …and the DEATH line, spoken as the dying clip starts (the `dying`
    * event, lib/game/corpses.ts) — never at the blow, and never for a
    * drowned or a poisoned pig, whose noise is the gurgle or P_SICK
    * (audio/pigNoise.ts). */
-  death(voice: number, language?: string): void
+  death(pig: PigId, voice: number, language?: string): void
   /** Every file played, in order: the only way a spec can hear this. */
   spoken(): string[]
   /** Whether a line is still going. The SHOT waits for it (lib/game/shot.ts). */
   saying(): boolean
+  /** The pigs with a line of their own still going — the exe's speech handle
+   * `[pig+0x24]`, held from the line's start (0x43C059) to its end
+   * (0x43DE26), which is what flaps a pig's lips (lib/game/face/roll.ts). */
+  speakers(): ReadonlySet<PigId>
   dispose(): void
 }
 
@@ -190,12 +195,21 @@ export function createPigVoice(): PigVoice {
    * through in that window is the very race this closes.
    */
   let saying = 0
+  /** …and the same count, pig by pig: whose lips are moving. */
+  const talking = new Map<PigId, number>()
+  /** A line is over, or never got going: one fewer in the air. */
+  const ended = (pig: PigId): void => {
+    saying = Math.max(0, saying - 1)
+    const left = (talking.get(pig) ?? 0) - 1
+    if (left > 0) talking.set(pig, left)
+    else talking.delete(pig)
+  }
 
-  const start = (path: string): void => {
+  const start = (path: string, pig: PigId): void => {
     const ctx = context()
     const buffer = buffers.get(path)
     if (!ctx || !buffer || disposed) {
-      saying = Math.max(0, saying - 1)
+      ended(pig)
       return
     }
     // Through the pause-aware wake (audio/bank.ts): a cue must not un-mute a pause.
@@ -203,9 +217,7 @@ export function createPigVoice(): PigVoice {
     const playing = ctx.createBufferSource()
     playing.buffer = buffer
     playing.connect(speechOut() ?? ctx.destination)
-    playing.onended = (): void => {
-      saying = Math.max(0, saying - 1)
-    }
+    playing.onended = (): void => ended(pig)
     playing.start()
   }
 
@@ -230,41 +242,44 @@ export function createPigVoice(): PigVoice {
   }
 
   /** Ask for one file: counted as speech from the ASK, loaded if new. */
-  const speak = (path: string): void => {
+  const speak = (path: string, pig: PigId): void => {
     heard.push(path)
     saying++
-    if (buffers.has(path)) start(path)
-    else void load(path).then(() => start(path))
+    talking.set(pig, (talking.get(pig) ?? 0) + 1)
+    if (buffers.has(path)) start(path, pig)
+    else void load(path).then(() => start(path, pig))
   }
 
   return {
-    fire(voice, language = DEFAULT_LANGUAGE) {
+    fire(pig, voice, language = DEFAULT_LANGUAGE) {
       if (disposed) return
       const who = `${voice}${language}`
       const at = counters.get(who) ?? 0
       counters.set(who, at + 1 > FIRE_LINES - 1 ? 0 : at + 1)
-      speak(voiceFile(voice, at + 1, FIRE_CATEGORY, language))
+      speak(voiceFile(voice, at + 1, FIRE_CATEGORY, language), pig)
     },
-    turn(voice, health, language = DEFAULT_LANGUAGE) {
+    turn(pig, voice, health, language = DEFAULT_LANGUAGE) {
       if (disposed) return
       const who = `${voice}${language}`
       const at = turnCounters.get(who) ?? 0
       turnCounters.set(who, at + 1 > TURN_LINES - 1 ? 0 : at + 1)
       const band = health > TURN_HEALTHY ? 0 : health > TURN_HURT ? 2 : 4
-      speak(voiceFile(voice, at + 1 + band, TURN_CATEGORY, language))
+      speak(voiceFile(voice, at + 1 + band, TURN_CATEGORY, language), pig)
     },
-    death(voice, language = DEFAULT_LANGUAGE) {
+    death(pig, voice, language = DEFAULT_LANGUAGE) {
       if (disposed) return
       const who = `${voice}${language}`
       const at = deathCounters.get(who) ?? 0
       deathCounters.set(who, at + 1 > DEATH_LINES - 1 ? 0 : at + 1)
-      speak(voiceFile(voice, at + 1, DEATH_CATEGORY, language))
+      speak(voiceFile(voice, at + 1, DEATH_CATEGORY, language), pig)
     },
     spoken: () => [...heard],
     saying: () => saying > 0,
+    speakers: () => new Set(talking.keys()),
     dispose() {
       disposed = true
       saying = 0
+      talking.clear()
       buffers.clear()
     }
   }

@@ -27,6 +27,7 @@ import { reached } from './targets'
 import type { Target } from './targets'
 import type { Pig } from './game'
 import type { Emit } from './events'
+import { HitBy } from './face/hit'
 
 /**
  * What the last strike actually measured — the ONE thing a miss cannot be
@@ -198,6 +199,9 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
       const dz = body.z - from.z
       const away = Math.hypot(dx, dz) < 1 ? target.heading : Math.atan2(dx, dz)
       world.fling?.(target, flingVelocity(fromExeSpeed(weapon.knockback), away), true)
+      // …and the routine's tail sets the face: shut eyes, a yelp's mouth
+      // (0x4786D1, 0x4786E9; lib/game/face/hit.ts).
+      emit({ kind: 'hit', pig: target.id, by: HitBy.HandToHand })
       if (outcome === 'died' || outcome === 'gibbed') {
         emit({ kind: 'killed', pig: target.id, by: attacker.id, gibbed: outcome === 'gibbed' })
       }

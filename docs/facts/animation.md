@@ -61,9 +61,24 @@
   about every 36 frames, standing still (0x46DC6B, 0x472DA0, 0x46DC9B). The
   remake rolls off `Math.random`, not the battle's stream: a face decides
   nothing. `[exe]` `anim/faces.md`.
-- `[gap]` **A speaking pig's face** — the lips flapping through a line, the
-  roll at its end, no roll at a clip start while it talks — and the face a hit
-  sets on the spot are not built: the remake's voice does not say which pig is
-  talking (senyaak/pigs-of-worldwar#261). A Lard pig's resting eyes read the
-  English row its voice speaks, where the exe reads its origin nation's
-  (`[deliberate]`, lib/game/nations.ts).
+- **A speaking pig's lips flap.** While a line of its own is up, the mouth
+  changes on the line's third frame and then every 2..5 frames: after a grin
+  or an open mouth, the frown for two frames or the open mouth for 2..5; after
+  any other, the flat mouth for 2..5 or gritted teeth for two — so a talking
+  pig never grins, and a long line is flat and gritted turn about. At each
+  change the eyes go back to its resting eyes unless it is blinking, and the
+  change takes the blink down. A blink's end gives a talking pig its resting
+  eyes instead of a roll, and a clip that starts while it talks does not roll
+  its face. At the line's end the face rolls and the flat mouth goes on top.
+  Which pig is talking is the voice's to say (`audio/pigVoice.ts`,
+  `speakers`), handed to the faces as a poll (`contracts/sound.ts`).
+  `lib/game/face/lips.ts`, `roll.ts`. `[exe]` `anim/faces.md`, the speech arm
+  0x46DBEC..0x46DC55, the lip picker 0x472D00, the clip-start gate 0x4735D7.
+- **A hit sets the face on the spot.** Hand to hand: shut eyes and the mouth
+  `2 + rand%3`. A round — a pellet the volley absorbed and the medic's dart
+  included: the eyes `rand%5` and the mouth `2 + rand%3`. Set after the clip
+  the blow starts has rolled, it holds until the next blink ends; a blast sets
+  no face of its own. `lib/game/face/hit.ts`, the `hit` event. `[exe]`
+  `anim/faces.md`, 0x4786D1, 0x4786E9; 0x478AD9, 0x478AF1.
+- A Lard pig's resting eyes read the English row its voice speaks, where the
+  exe reads its origin nation's (`[deliberate]`, lib/game/nations.ts).
