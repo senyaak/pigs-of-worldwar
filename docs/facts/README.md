@@ -74,6 +74,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/bursts.md](weapons/bursts.md) — the rifle burst and the machine gun loose a burst a press
 - [weapons/gas.md](weapons/gas.md) — the poison gas streams
 - [weapons/hide-and-pickpocket.md](weapons/hide-and-pickpocket.md) — the bush and the whole stolen slot
+- [weapons/homing-missile.md](weapons/homing-missile.md) — the homing missile's target snaps onto a pig, and the missile steers onto the point
 - [weapons/jetpack.md](weapons/jetpack.md) — the jetpack rides a straight line, falls, and bursts or lets go
 - [weapons/mines.md](weapons/mines.md) — what a projectile does to a mine in the ground
 - [weapons/mortar.md](weapons/mortar.md) — a lob with no gauge fires at full charge
