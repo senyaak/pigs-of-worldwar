@@ -21,6 +21,7 @@ import { terrain } from './fixture'
 
 const RIFLE = 7
 const SHOTGUN = 12
+const SUPER_SHOTGUN = 13
 const MEDIC_DART = 17
 
 const pigAt = (x: number, z: number, id = 1, health = 100): Pig =>
@@ -128,6 +129,21 @@ test('the shotgun looses ten pellets — the first prepays five, one report, a s
   const last = flung[9].velocity
   expect(Math.hypot(last.vx, last.vy, last.vz)).toBeCloseTo(fromExeSpeed(60), 5)
   expect(last.vy).toBeLessThan(0)
+})
+
+test('the super shotgun knocks 48 a pellet — the 6 is the shotgun\'s alone', { tag: '@nodata' }, () => {
+  // Skill 13 throws kind 0x13 (weapons/fire/projectile-class.md). Its ten
+  // pellets land like the shotgun's, but the knock is not the shotgun's.
+  const victim = pigAt(0, 512)
+  const { fire, flung } = range(victim, undefined, SUPER_SHOTGUN)
+  fire()
+  expect(flung).toHaveLength(10)
+  // exe: weapons/fire/hit-by-projectile.md, 0x478A92 — `cmp ebp, 0x12` picks
+  // the 6 for kind 0x12 ALONE; kind 0x13 falls to the literal 0x30 at
+  // 0x478A9D, 48 a pellet. 0x4A9260 is an ADD, so ten pellets stack to 480.
+  const speeds = flung.map(({ velocity: { vx, vy, vz } }) => Math.hypot(vx, vy, vz))
+  speeds.forEach((speed, pellet) => expect(speed).toBeCloseTo(fromExeSpeed(48 * (pellet + 1)), 5))
+  expect(speeds[9]).toBeCloseTo(fromExeSpeed(480), 5)
 })
 
 test('a killing hit still shoves — a fresh corpse is a body', { tag: '@nodata' }, () => {
