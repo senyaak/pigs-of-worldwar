@@ -75,10 +75,10 @@ export interface DriveIntent {
 export interface DriveWorld {
   query: TerrainQuery
   /**
-   * Whether the hull cannot be at (x, z) — the collision world, minus the
-   * vehicle's own box, which the caller has taken out while it is driven.
+   * Whether the hull's BODY, standing at (x, z) and pointing along `heading`,
+   * touches anything solid but itself (lib/game/hullBody.ts, `hullBlocked`).
    */
-  blocked(x: number, z: number): boolean
+  blocked(x: number, z: number, heading: number): boolean
 }
 
 /** What one frame of driving came to. */
@@ -98,10 +98,17 @@ export interface DriveResult {
  * player has just pointed it rather than a frame behind — the same order the
  * pig's own frame uses.
  *
- * **A vehicle does not drive off a cliff.** `step` reports `falling` when the
- * ground gives way ahead, and a pig hands that to ballistics; here it is a
- * refusal. A tank tipping into a ravine is a physics problem this engine has
- * no answer for, and standing at the lip is the better wrong answer.
+ * **Touching anything solid takes the WHOLE frame back** — the move and the
+ * turn both, with no slide along it. `[exe]` objects/vehicle-collision.md
+ * § Where it runs: the hull's ellipsoid is swept after it moves, and a contact
+ * with anything that is not the ground puts back its position and its
+ * rotation (0x49E7CE, 0x49E82A; saved at 0x49BA54, restored at 0x49BE25).
+ *
+ * **A vehicle does not drive off a cliff** here, nor past the world's edge:
+ * `step` reports `falling` or `limit`, and a pig hands the first to
+ * ballistics; here the step is refused and the turn still goes ahead. That is
+ * the remake's, not the read's — the ground never stops a hull in the exe —
+ * and it is #74's to replace.
  */
 export function driveStep(
   state: DriveState,
@@ -109,18 +116,24 @@ export function driveStep(
   intent: DriveIntent,
   delta: number
 ): DriveResult {
-  state.heading += intent.turn * DRIVE_TURN * delta
   const wetNow = (): boolean => world.query.isWater(state.x, state.z)
-  if (intent.walk === 0) return { moved: false, wet: wetNow() }
-
-  const distance = intent.walk * DRIVE_SPEED * delta
-  const gone = step(world.query, state.x, state.z, state.heading, distance)
-  // `limit` is the world's edge and `falling` a drop — neither moves the hull.
-  if (gone.outcome !== 'moved') return { moved: false, wet: wetNow() }
-  if (world.blocked(gone.x, gone.z)) return { moved: false, wet: wetNow() }
-  state.x = gone.x
-  state.z = gone.z
-  return { moved: true, wet: wetNow() }
+  if (intent.walk === 0 && intent.turn === 0) return { moved: false, wet: wetNow() }
+  const heading = state.heading + intent.turn * DRIVE_TURN * delta
+  let x = state.x
+  let z = state.z
+  if (intent.walk !== 0) {
+    const gone = step(world.query, x, z, heading, intent.walk * DRIVE_SPEED * delta)
+    if (gone.outcome === 'moved') {
+      x = gone.x
+      z = gone.z
+    }
+  }
+  if (world.blocked(x, z, heading)) return { moved: false, wet: wetNow() }
+  const moved = x !== state.x || z !== state.z
+  state.heading = heading
+  state.x = x
+  state.z = z
+  return { moved, wet: wetNow() }
 }
 
 /**
