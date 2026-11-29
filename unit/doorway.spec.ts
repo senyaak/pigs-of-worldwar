@@ -464,7 +464,18 @@ test.describe('sitting INSIDE', () => {
     const scene = inside('BIG_GUN', YAW)
     const { core, pig, mount } = scene
     const before = mount.box.turn
-    const turning = { ...core, intent: { turn: 1 } } as unknown as BattleCore
+    // Nothing else on the map, so the sweep round the turned box meets nobody
+    // (lib/game/gunSweep.ts).
+    const turning = {
+      ...core,
+      game: { currentPig: pig },
+      scenery: { ...core.scenery, remaining: () => [] },
+      tumbles: { aloft: () => false, fling: () => {} },
+      corpses: { playingOut: () => false },
+      emit: () => {},
+      training: false,
+      intent: { turn: 1 }
+    } as unknown as BattleCore
     for (let frame = 0; frame < 25; frame++) turnGun(turning, mount, FRAME)
     // exe: objects/buildings.md, 0x4402B0 — the key turns the building's own matrix.
     expect(Math.abs(mount.box.turn - before), 'the gun turned').toBeGreaterThan(0.05)
