@@ -35,6 +35,7 @@ const pigAt = (x: number, z: number, id = 1): Pig =>
     body: NO_BODY,
     heading: 1.2,
     pigClass: 8,
+    record: 8,
     gone: false,
     hidden: false,
     parachutes: false

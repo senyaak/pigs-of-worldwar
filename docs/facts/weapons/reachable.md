@@ -49,7 +49,8 @@ table is the reference; this file says what it found.
   (`skills/class-records.md`, 0x4669DE..0x466A65 and 0x466CB7; the respawn
   0x467220 picks the same). The picker has no team test. Every band holds a
   class of the tree, so all six count. Record 23 never reaches a pig: its arm
-  needs a flag that is only ever written 0.
+  needs a flag that is only ever written 0. Built: `FAMILY_KIT`
+  (`lib/game/kits.ts`), [../class-records.md](../class-records.md).
 - `[exe]` `[measured]` **Placed crates.** A record with field 14 = 19, whose
   contents go through the table 0x4D9DC8 (read at 0x4A5B7A, `Map::Load`
   builds the crate at 0x4A5C0C).

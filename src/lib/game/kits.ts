@@ -1,4 +1,5 @@
-// What a pig carries onto the field: its class's own kit.
+// What a pig carries onto the field: its record's kit — its class's own in a
+// game of one player, its family's in a game of more (lib/game/classRecords.ts).
 //
 // The 128-byte record per class at 0x4d02e0 does not stop at health (+0x00,
 // lib/game/health.ts) and the walk grant (+0x04, lib/game/movement.ts): from
@@ -13,22 +14,25 @@
 // The rows below were read whole out of `warhogs_.exe` on 2026-08-19 — all
 // twenty-four records, where the notes' table had stopped at class 11 and had
 // cut class 4's row short. Classes 15 and 16 continue the hero family — 16 is
-// the ACE the `AC_ME` marker names (lib/game/spawns.ts) — and rows 17..23 are
-// real records whose reader is not found: no marker names those classes, so
-// they are not carried here.
+// the ACE the `AC_ME` marker names (lib/game/spawns.ts). Records 17..22 are
+// the FAMILIES, which the pig constructor hands out in every game of more
+// than one player (`FAMILY_KIT`); record 23 never reaches a pig
+// (`skills/class-records.md`).
 //
-// Pure: a table, and the slots a class starts with.
+// Pure: the tables, and the slots a record starts a pig with.
 
+import type { ClassRecord } from './classRecords'
 import { give, UNLIMITED } from './inventory'
 import type { Slot } from './inventory'
 
 const INF = UNLIMITED
 
-/** One class's kit: `[skill, amount]` pairs in the record's own order,
+/** One record's kit: `[skill, amount]` pairs in the record's own order,
  * skill ids named in lib/game/skills.ts. */
 type Kit = readonly (readonly [number, number])[]
 
-/** What each class starts with (exe 0x4d02e0, record +0x08). */
+/** What each class starts with in a game of one player (exe 0x4d02e0,
+ * record +0x08). */
 export const CLASS_KIT: readonly Kit[] = [
   // 0 GRUNT — bayonet, rifle, three grenades
   [[3, INF], [7, INF], [19, 3]],
@@ -76,13 +80,40 @@ export const CLASS_KIT: readonly Kit[] = [
 ]
 
 /**
- * The slots a pig of `pigClass` starts the battle with, given through the
- * inventory's own rules. A class off the end of the table is a grunt — the
- * same fallback its health and its art take.
+ * What each FAMILY record starts a pig with — records 17..22 of the same
+ * table, the kit of every pig in a game of more than one player. Read whole
+ * by `skills/class-records.py`; the constructor copies it at 0x466CB7
+ * (`skills/class-records.md`).
  */
-export function outfit(pigClass: number): Slot[] {
+export const FAMILY_KIT: ReadonlyMap<ClassRecord, Kit> = new Map<ClassRecord, Kit>([
+  // 17 — the GRUNT's: bayonet, a grenade launcher, five high explosives, rifle,
+  // three cluster grenades
+  [17, [[3, INF], [30, INF], [21, 5], [7, INF], [20, 3]]],
+  // 18 — the gunners' (1..3): trotter, bazooka, three mortars, pistol, one
+  // flame thrower
+  [18, [[1, INF], [29, INF], [28, 3], [6, INF], [14, 1]]],
+  // 19 — the engineers' (5..7): trotter, a grenade launcher, three TNT,
+  // shotgun, three super grenades
+  [19, [[1, INF], [30, INF], [37, 3], [12, INF], [27, 3]]],
+  // 20 — the spies' (8..10): knife, a grenade launcher, hide, sniper rifle,
+  // three poison gas
+  [20, [[2, INF], [30, INF], [55, INF], [11, INF], [26, 3]]],
+  // 21 — the medics' (11..13): knife, a grenade launcher, healing hands,
+  // rifle burst, three tranquilliser darts
+  [21, [[2, INF], [30, INF], [52, INF], [8, INF], [18, 3]]],
+  // 22 — the commando's and the heroes' (4, 14 up): cattle prod, bazooka,
+  // three jetpacks, machine gun
+  [22, [[5, INF], [29, INF], [50, 3], [9, INF]]]
+])
+
+/**
+ * The slots a pig built from `record` starts the battle with, given through
+ * the inventory's own rules. A record off the end of the table is a grunt —
+ * the same fallback its health and its art take.
+ */
+export function outfit(record: ClassRecord): Slot[] {
   const slots: Slot[] = []
-  for (const [skill, amount] of CLASS_KIT[pigClass] ?? CLASS_KIT[0]) {
+  for (const [skill, amount] of CLASS_KIT[record] ?? FAMILY_KIT.get(record) ?? CLASS_KIT[0]) {
     give(slots, skill, amount)
   }
   return slots

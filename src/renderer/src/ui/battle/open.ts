@@ -8,7 +8,7 @@ import { createBus } from '../../../../lib/game/events'
 import { mapRaster } from '../../../../lib/game/mapRaster'
 import { MINE_GROUND_ART } from '../../../../lib/game/mines'
 import { PAUSE_SOUND } from '../../../../lib/game/pauseMenu'
-import { fielded, mapSquads, musterGame } from '../../../../lib/game/muster'
+import { PLAYERS, fielded, mapSquads, musterGame } from '../../../../lib/game/muster'
 import type { OwnSquad } from '../../../../lib/game/muster'
 import {
   HAT_ARCHIVE,
@@ -64,7 +64,8 @@ export const start = async (
   name: string,
   drop: boolean,
   wearing: readonly number[] = [],
-  own?: OwnSquad
+  own?: OwnSquad,
+  players: number = PLAYERS
 ): Promise<boolean> => {
   const { canvasHost, hud, speech, input, state } = core
   // A battle that cannot load stays unopened and says why on the strip: a file
@@ -215,13 +216,18 @@ export const start = async (
   // the MEASUREMENT — how big a pig of this class is, off its own art
   // (lib/game/body.ts), which used to be the mesh's alone and is what made
   // every blow ask the renderer where a pig was.
-  state.game = musterGame({
-    squads,
-    map: name,
-    ground: state.query,
-    bodyOf: (pigClass) =>
-      bodyExtent((soldiers.find((one) => one.base === classArt(pigClass)) ?? soldiers[0]).model.positions)
-  })
+  // `players` picks the record every pig is built from — its family's kit and
+  // health in a game of more than one (lib/game/classRecords.ts).
+  state.game = musterGame(
+    {
+      squads,
+      map: name,
+      ground: state.query,
+      bodyOf: (pigClass) =>
+        bodyExtent((soldiers.find((one) => one.base === classArt(pigClass)) ?? soldiers[0]).model.positions)
+    },
+    players
+  )
 
   state.scene?.dispose()
   // The poll rides the scene's frame, ahead of the game's step — a Set, so

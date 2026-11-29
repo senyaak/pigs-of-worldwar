@@ -67,9 +67,18 @@ const DEFAULT_MAP = 'LIBERATE'
 
 export type MultiPlayerScreen = BarScreen
 
+/**
+ * How many PLAYERS a battle off this screen is for: every slot that is not
+ * OFF. The game's own words count a computer side as a player too — "UP TO 4
+ * HUMAN OR COMPUTER PLAYERS" (fetext 782). Two today, both PLAYER. It is the
+ * count the pig constructor asks (lib/game/classRecords.ts): with more than
+ * one, every pig is built from its family's record.
+ */
+export const playersFielded = (): number => SLOTS.filter((slot) => slot !== 'off').length
+
 export function initMultiPlayer(handlers: {
-  /** Start the battle on a map. */
-  onStart: (map: string) => void
+  /** Start the battle on a map, for this many players. */
+  onStart: (map: string, players: number) => void
   /** Back to the main menu. */
   onBack: () => void
 }): MultiPlayerScreen {
@@ -94,7 +103,7 @@ export function initMultiPlayer(handlers: {
       {
         label: () => feText(DONE_TEXT),
         enabled: () => true,
-        choose: () => handlers.onStart(DEFAULT_MAP)
+        choose: () => handlers.onStart(DEFAULT_MAP, playersFielded())
       }
     ]
   })

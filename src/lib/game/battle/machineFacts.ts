@@ -52,7 +52,7 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
         heading: acting.heading,
         aim: sights.angle(),
         health: acting.health,
-        maxHealth: maxHealthFor(acting.pigClass),
+        maxHealth: maxHealthFor(acting.record),
         holding: acting.holding,
         carrying: acting.carrying.map((slot) => ({ ...slot }))
       },

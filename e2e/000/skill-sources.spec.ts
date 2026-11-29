@@ -14,7 +14,8 @@
 //   lib/game/ranks.ts), or for a class a spawn marker names (lib/game/spawns.ts).
 //   That is the record a pig gets in a ONE-player game.
 // - FAMILY — records 17..22 of the same table, the kit every pig gets in a
-//   game of TWO OR MORE players (`FAMILY_KIT` below).
+//   game of TWO OR MORE players (`FAMILY_KIT`, lib/game/kits.ts; the picker
+//   that hands them out is lib/game/classRecords.ts).
 // - CRATE — a POG record with field 14 = 19, its contents through 0x4D9DC8
 //   (lib/game/pickups.ts, read at 0x4A5B7A; `Map::Load` builds it at 0x4A5C0C).
 // - OBJECTIVE — a record whose COMMAND makes a crate: field 14 = 1 or 13 run by
@@ -41,38 +42,12 @@ import { GAME_DIR } from '../launch'
 import { loadGameText } from '../../src/main/assets'
 import { MOST_PLAYERS, existsForPlayers, parsePog } from '../../src/lib/formats/pog'
 import type { MapObject } from '../../src/lib/formats/pog'
-import { CLASS_KIT } from '../../src/lib/game/kits'
+import { CLASS_KIT, FAMILY_KIT } from '../../src/lib/game/kits'
 import { CAMPAIGN, MAP_NAMES } from '../../src/lib/game/missions'
 import { pickupsOf } from '../../src/lib/game/pickups'
 import { promotionsFrom } from '../../src/lib/game/ranks'
 import { SKILL_COUNT, skillFromCrate, skillName } from '../../src/lib/game/skills'
 import { mapSpawns } from '../../src/lib/game/spawns'
-
-/**
- * exe: skills/class-records.md, the picker 0x4669DE..0x466A65 in `Pig::Pig` —
- * in a game of more than one player (`[0x5206F0] != 1`) every pig's record is
- * its class's FAMILY, and the kit is copied from that record (0x466CB7), the
- * class's own row unread. The picker has no team test, so the player's pigs
- * get it as well as the computer's. Each record's skills, in its own order
- * (skills/class-records.py, the table 0x4D02E0 + record × 128 + 8):
- * - 17 — class 0;
- * - 18 — classes 1..3;
- * - 19 — classes 5..7;
- * - 20 — classes 8..10;
- * - 21 — classes 11..13;
- * - 22 — class 4, and 14 up.
- * Every band holds a class of the promotion tree, so each record is met in any
- * such game. Record 23 is not here: its arm needs a flag that is only ever
- * written 0 (skills/class-records.md § The flag at 0x5207A6 is never set).
- */
-const FAMILY_KIT: ReadonlyMap<number, readonly number[]> = new Map([
-  [17, [3, 30, 21, 7, 20]],
-  [18, [1, 29, 28, 6, 14]],
-  [19, [1, 30, 37, 12, 27]],
-  [20, [2, 30, 55, 11, 26]],
-  [21, [2, 30, 52, 8, 18]],
-  [22, [5, 29, 50, 9]]
-])
 
 /** exe: objects/airship.md, 0x49AD7C — `rand % 3` picks 57, 58 or 59, on any
  * map but the training ground, while fewer than five crates are alive. */
@@ -270,7 +245,7 @@ function measure(maps: GameMap[], strings: string[]): Row[] {
     )
     const kit = holders.filter((pigClass) => tree.has(pigClass))
     const family = [...FAMILY_KIT]
-      .filter(([, skills]) => skills.includes(skill))
+      .filter(([, held]) => held.some(([one]) => one === skill))
       .map(([record]) => record)
     const marked = holders
       .filter((pigClass) => !tree.has(pigClass))

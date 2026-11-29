@@ -52,9 +52,9 @@ export const HEAL_ARC = (0x200 / 4096) * 2 * Math.PI
 export const HEAL_POINTS = 20
 
 /** What the hands can put back on this body. Zero is a refusal: a body at
- * its class's own ceiling gives the arm nothing to do. */
+ * its own ceiling gives the arm nothing to do. */
 export const healableAmount = (target: Pig): number =>
-  Math.max(0, Math.min(HEAL_POINTS, maxHealthFor(target.pigClass) - target.health))
+  Math.max(0, Math.min(HEAL_POINTS, maxHealthFor(target.record) - target.health))
 
 /**
  * What the last press measured — the reason a heal that did nothing can be

@@ -41,12 +41,17 @@ export interface BattleView {
    * `drop` is whether the level opens with its squads coming down under
    * canopies, as every level does; false stands them on their markers at once,
    * which is what `pow.open` asks for.
+   *
+   * `players` is how many the game is for (lib/game/game.ts, `playerCount`):
+   * the MULTI-PLAYER screen's count for a skirmish. Left out, it is the
+   * campaign's one.
    */
   open(
     name: string | undefined,
     drop: boolean,
     wearing?: readonly number[],
-    own?: OwnSquad
+    own?: OwnSquad,
+    players?: number
   ): Promise<boolean>
   close(): void
   /** Whether the dashboard has finished arriving over the battle — what the
@@ -155,7 +160,8 @@ export function initBattle(
     // MULTI-PLAYER screen made a MENU action change it, and then ONE PLAYER
     // opened CAMP's squad on LIBERATE's terrain. It cost a spec three phases
     // away — the pig walked into water it should never have been near.
-    open: (name, drop, wearing, own) => start(core, name ?? DEFAULT_MAP, drop, wearing, own),
+    open: (name, drop, wearing, own, players) =>
+      start(core, name ?? DEFAULT_MAP, drop, wearing, own, players),
     arrived: () => hud.arrived(),
     close() {
       state.scene?.dispose()
