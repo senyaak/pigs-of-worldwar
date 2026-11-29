@@ -164,7 +164,7 @@ export const drivePig = (
   } else if (driving && !committed(core)) {
     driveHull(core, acting, driving, delta)
   } else if (gun && !committed(core)) {
-    turnGun(core, acting, gun, delta)
+    turnGun(core, gun, delta)
   }
   // Walking INTO a crate is how one is collected; there is no button — and a
   // pig standing in a shelter is not walking into anything.

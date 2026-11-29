@@ -48,9 +48,11 @@ export const driveHull = (
     delta
   )
   const turned = hullTurn(hull.heading)
+  // Whoever is inside, the driver too, is seated at the hull's new middle and
+  // heading by the move (lib/game/indoors.ts, `driveTo`): the exe's per-frame
+  // seat 0x49A490.
   indoors.driveTo(driving, hull.x, hull.z, turned, everyone())
   scenery.obstacles.moveTo(driving.id, hull.x, hull.z, turned)
-  game.moveCurrentPig(hull.x, acting.position.y, hull.z, hull.heading)
   // **Only a MOVING hull touches anybody** — the exe's own rule, and it is
   // one instruction there: the ram arm bails unless `[veh+0xC0]` is
   // non-zero (lib/game/ram.ts).
