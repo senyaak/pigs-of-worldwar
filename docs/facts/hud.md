@@ -18,6 +18,21 @@
   the heart being a blinking font glyph coloured by status) is
   text/notes.md in the disasm repo.
 
+- `[exe]` **The gauge's red lens is whole or absent, never half.** It is the
+  `pcpie4` sprite the gauge routine draws (0x457FB0), behind two gates: the
+  gauge is on screen (0x457FF5), which it is only for a weapon whose record
+  has the gauge byte +0x14 set, and the skill in hand is outside 19..26
+  (0x458155..0x458168) (`library/lens.md`). `[measured]` the gauge byte is
+  set on exactly 19..27, 29..34, 39..44, 47 and 48
+  (`library/hand-skill-sites.py --lens`). So the whole red disc shows for
+  27, 29..34, 39..44, 47 and 48; the eight grenades 19..26 bring the gauge
+  up dark; every other skill, and empty hands, has no gauge and so no lens.
+  The `[play]` "half-filled circle" was the weapon port's own art: the exe
+  has no half state. `lensFor` in `src/renderer/src/ui/battle/lines.ts`,
+  drawn in `src/renderer/src/ui/hud/instruments.ts`; its place on the gauge
+  (`LAYOUT.gauge.lens`) is still play's eyework. `unit/lens.spec.ts`,
+  `e2e/002/weapon-lens.spec.ts`.
+
 - `[CHECK — remake]` **Two numbers on the dashboard are the remake's own**,
   and each says so where it lives: the GREEN the dial's face is filled in (the
   archive ships the beaded RIM and no disc behind it, so the face is a filled

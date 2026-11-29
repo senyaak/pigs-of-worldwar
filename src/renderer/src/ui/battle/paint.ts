@@ -72,8 +72,8 @@ export const paint = (core: UiCore, now: number): void => {
     // acts on, and the remake's door is a key of its own (play asked for that),
     // so putting 61 in the pig's hands would arm a weapon nobody chose.
     holding: state.scene.battle.view().inside ? SKILL.BUILDING_INOUT : state.game.currentPig.holding,
-    // …and how full the port's red lens is, which says what the thing in hand
-    // DOES rather than how charged it is (ui/hud.ts, `DIAL.slot.lens`).
+    // …and whether the gauge's red lens is lit for the thing in hand
+    // (`lensFor`, library/lens.md).
     lens: lensFor(state.game.currentPig.holding),
     scope: state.scene.scoped(),
     // The map is centred on the camera and turned by it, and it shows what

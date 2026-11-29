@@ -94,13 +94,10 @@ export interface HudState {
    * the dial. Null leaves the slot empty. */
   holding: number | null
   /**
-   * How full the port's red LENS is, 0..1 — or null for an empty port.
-   *
-   * Not the charge: it is what the weapon DOES. Half for an ordinary one and
-   * whole for one that goes off on contact, which is what play describes of the
-   * bazooka's (`DIAL.slot.lens`, and lib/game/grenade.ts for the class).
+   * The red LENS at the gauge's left end: 1 for the whole disc, null for none.
+   * There is no half state (`lensFor` in ui/battle/lines.ts, `library/lens.md`).
    */
-  lens: number | null
+  lens: 1 | null
   /** How full the power gauge is, 0..1, or null when nothing is charging —
    * which is when the gauge is not drawn at all (lib/game/gauge.ts). */
   charge: number | null

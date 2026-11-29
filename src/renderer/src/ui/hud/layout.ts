@@ -154,29 +154,15 @@ export const LAYOUT = {
      */
     slider: { width: 24, height: 36, art: { x: 7, width: 10 } },
     /**
-     * **The LENS at the gauge's left end — `pcpie4`, and how full it is says
-     * what the weapon DOES.**
+     * **The LENS at the gauge's left end — `pcpie4`, a red disc in a brass
+     * ring, 32×32.** Drawn whole or not at all: which skills light it is the
+     * exe's (`library/lens.md`, and `lensFor` in ui/battle/lines.ts).
      *
-     * Play put it here in as many words: "надо в низу левее нуля шкалы — там
-     * есть полузалитый круг", after a first pass hung it behind the weapon slot
-     * on the dial. Zero is `track.from`, so this sits in the ornament before it.
-     *
-     * `pcpie4` is the only pie in the whole install — one 32×32 image, a red
-     * disc in a brass ring — so the fraction cannot be frames. It is CLIPPED,
-     * from the bottom. Nothing in the exe has been traced to the sprite at all,
-     * so the direction, the amount and this position are eyework and live here
-     * for the console.
-     *
-     * `disc` is MEASURED off the art rather than assumed: red-dominant texels
-     * run from row **2 to row 29** of the 32, so a fill against the tile's own
-     * height would leave two dead rows top and bottom. The fraction is taken
-     * against the disc, which is what "half" is meant to be half of.
-     *
-     * Play: "красный индикатор гранаты заполнен на 3 четверти — должен быть на
-     * половину." `fill` is the number to move for that, live:
-     * `pow.hud.layout.gauge.lens.fill = 0.4`.
+     * The PLACE is play's and eyework: "надо в низу левее нуля шкалы", after a
+     * first pass hung it behind the weapon slot on the dial. Zero is
+     * `track.from`, so this sits in the ornament before it.
      */
-    lens: { x: 50, y: 4, width: 32, height: 32, disc: { top: 2, bottom: 29 }, fill: 1 },
+    lens: { x: 50, y: 4 },
     /** The pair above the left end, `newpow1` then `newpow2`. */
     cap: { x: 0, y: -18 }
   },
