@@ -286,6 +286,7 @@ export const start = async (
     onCollected: (one) => collected(core, one),
     bus,
     sound: state.sound,
+    letters: hud.markLetters,
     running: () => isRunning(core),
     paused: () => state.paused
   })

@@ -142,6 +142,12 @@ export interface DebugParts {
   /** Take the lobs' meshes off the picture, or put them back, until the next
    * frame: a paint check's with and without (e2e/002/grenade-model.spec.ts). */
   paintLobs: (live: boolean) => void
+  /** Every mark hung over a projectile — what it reads and its anchor, WORLD
+   * space (three/projectileMarks.ts). */
+  marks: () => { text: string; x: number; y: number; z: number }[]
+  /** Take the marks off the picture, or put them back — drawn with and
+   * without, as `paintLobs` does for the lobs. */
+  paintMarks: (live: boolean) => void
   /** The barrel hung on one record's carrier, read off the DRAWN nodes
    * (three/mountArt.ts): the carrier's yaw and the barrel's tilt as the scene
    * wears them, and where the drawn tip is, in game space and in world space.
@@ -443,6 +449,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * air is `WE_GRE2`, not the hand's `WE_GREN` (lib/game/ammo.ts). */
       lobMeshes: () => parts.lobMeshes(),
       paintLobs: (live: boolean) => parts.paintLobs(live),
+      marks: () => parts.marks(),
+      paintMarks: (live: boolean) => parts.paintMarks(live),
       barrel: (id: number) => parts.barrel(id),
       paintBarrels: (live: boolean) => parts.paintBarrels(live),
       paintActing: (live: boolean) => parts.paintActing(live),

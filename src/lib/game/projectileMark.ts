@@ -1,0 +1,142 @@
+// THE MARK OVER A PROJECTILE: a "!" while a laid mine waits, a countdown while a
+// fuse burns.
+//
+// The exe prints it from the projectile's arm of the object draw, 0x45E110, read
+// to its `ret` (weapons/fire/mark-over-projectile.md): it splits on the
+// projectile's STATE `[proj+0xB4]` (0x45E281..0x45E290) and prints in two of
+// them and nothing in any other —
+//
+// - state 3, PARKED: a bare "!" (the string at 0x4D018C, 0x45E299);
+// - state 1, the FUSE: "%d" of `(fuse − timer) / 25 + 1` (0x45E2D5, the divide
+//   at 0x45E2E3..0x45E2EA) — whole seconds left, never 0.
+//
+// Which projectiles are ever in those states is off the rows (the note's
+// § Which projectiles are in state 1 or state 3); this engine does not hold a
+// projectile's state number, so it is answered here from what the engine does
+// hold — a lob's row, its age and its fuse, a laid mine's arming, a trodden
+// one's fuse. How it is DRAWN — one size on screen, hung on the point and hidden
+// by what stands in front of it — is the scene's (three/projectileMarks.ts).
+//
+// Pure, seconds and game space (Y-DOWN), like the rest of lib/game.
+
+import { EXE_FRAME_SECONDS, fromExeFrames } from './ballistics'
+import { lobOf } from './grenade'
+import type { Lobbed } from './grenade'
+import type { Laid, Tripped } from './mines'
+import { fromExeY } from './terrain'
+
+/**
+ * The kinds whose row puts them in state 1, the FUSE, and so under the
+ * countdown: `[+0xA2]` = 2, entered at 0x4369ED once the arming count runs out
+ * (or at once, 0x43203C). The grenade family 24..33, kinds 3, 21, 22 and 37,
+ * the trodden mine 40/41, and TNT and SUPER TNT 52/53 (the same section of the
+ * same note). A contact round sits in state 2 and a rocket in 4: neither is
+ * here, and neither carries text.
+ */
+export const FUSED_KINDS: ReadonlySet<number> = new Set([
+  3, 21, 22, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 37, 40, 41, 52, 53
+])
+
+/** What the parked state prints: the string at 0x4D018C is `21 00`, a bare
+ * "!" (0x45E299). */
+export const PARKED_MARK = '!'
+
+/** The countdown's divisor: `mul 0x51EB851F` then `shr edx, 3`, a divide by
+ * 25 (0x45E2E3..0x45E2EA). */
+export const MARK_DIVISOR = 25
+
+/**
+ * How far above the projectile the mark is anchored: `y + 100` (0x45E2CE,
+ * 0x45E324) handed to the text's 3D anchor (0x430E90). A height lifted out of
+ * the exe, so it goes through `fromExeY` like every other (lib/game/terrain.ts);
+ * game space is Y-DOWN, so above is a SMALLER y.
+ */
+export const MARK_LIFT = fromExeY(100)
+
+/**
+ * The figure a fuse with `seconds` left prints: `(fuse − timer) / 25 + 1`
+ * (0x45E2D5..0x45E2EA). `fuse − timer` is the frames state 1 has left, which is
+ * what every fuse in this engine counts down in seconds; the divide is a whole
+ * one, so the figure never reaches 0.
+ */
+export function countdownFigure(seconds: number): number {
+  // Frames left as the exe's counter holds them: it steps once a frame and
+  // holds its value through that frame, so a fuse entered with 150 left reads
+  // 150 until a whole frame has passed — up, not down. (The hair taken off is a
+  // float's drift after many steps, not a frame.)
+  const frames = Math.max(0, Math.ceil(seconds / EXE_FRAME_SECONDS - 1e-6))
+  return Math.floor(frames / MARK_DIVISOR) + 1
+}
+
+/**
+ * What a lob prints, or null for nothing.
+ *
+ * A kind in state 1 prints its countdown once its arming count is over — state
+ * 0 prints nothing (0x45E290 sends every other state past the text) — and a
+ * contact round or a rocket never prints. A DOUSED one has stopped: its fuse no
+ * longer burns in this engine (lib/game/lobs.ts), so it prints nothing either.
+ */
+export function lobMark(shot: Lobbed): string | null {
+  const row = lobOf(shot.skill)
+  if (row === null) {
+    console.warn(`projectileMark: a lob of skill ${shot.skill} has no row`)
+    return null
+  }
+  if (shot.doused) return null
+  if (!FUSED_KINDS.has(row.kind)) return null
+  if (shot.age < fromExeFrames(row.arming)) return null
+  return String(countdownFigure(shot.fuse))
+}
+
+/**
+ * What a laid mine prints. It is the one projectile here in state 3: kinds 38
+ * and 39, the mine laid by skills 35/36, carry `[+0xA2]` = 1 (the note's § Which
+ * projectiles are in state 1 or state 3, off 0x4C2030). Nothing while its arming
+ * count of 25 runs (state 0), then a "!" — state 3 from 0x4369C6, right after
+ * the L_MINETR click — until it plants at the turn's end. (The MINE SHELL's
+ * children, the same kinds, are not built.)
+ */
+export const laidMark = (mine: Laid): string | null => (mine.arming > 0 ? null : PARKED_MARK)
+
+/**
+ * What a counting mine prints — trodden on (kinds 40/41, no arming: straight
+ * into state 1, 0x43203C) or laid and refused its tile (state 1 at 0x43759D):
+ * its countdown.
+ */
+export const trippedMark = (mine: Tripped): string => String(countdownFigure(mine.fuse))
+
+/** One mark the battle shows, over the projectile at (x, y, z) — its own
+ * position, not yet lifted by `MARK_LIFT`. */
+export interface ProjectileMark {
+  /** The lob it hangs over, by id, so it is drawn where that lob is drawn; null
+   * over a mine, which does not move. */
+  lob: Lobbed['id'] | null
+  x: number
+  y: number
+  z: number
+  /** What it prints: `PARKED_MARK` or a figure. */
+  text: string
+}
+
+/** Every mark the battle shows this frame: the lobs', the laid mines' and the
+ * counting mines'. The draw asks no side, class or pig on turn
+ * (weapons/laid-mine-draw.md, 0x45E110), so neither does this. */
+export function projectileMarks(
+  lobs: readonly Lobbed[],
+  laid: readonly Laid[],
+  tripped: readonly Tripped[]
+): ProjectileMark[] {
+  const out: ProjectileMark[] = []
+  for (const shot of lobs) {
+    const text = lobMark(shot)
+    if (text !== null) out.push({ lob: shot.id, x: shot.x, y: shot.y, z: shot.z, text })
+  }
+  for (const mine of laid) {
+    const text = laidMark(mine)
+    if (text !== null) out.push({ lob: null, x: mine.x, y: mine.y, z: mine.z, text })
+  }
+  for (const mine of tripped) {
+    out.push({ lob: null, x: mine.x, y: mine.y, z: mine.z, text: trippedMark(mine) })
+  }
+  return out
+}

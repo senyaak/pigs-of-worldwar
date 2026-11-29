@@ -56,6 +56,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [gas-family.md](todo/gas-family.md) — the afflicted stance, 23/24/25, the swamp, the gas shell, the AI and plumes
 - [getting-inside.md](todo/getting-inside.md) — the barrel camera, driving and EJECT
 - [objectives-machine.md](todo/objectives-machine.md) — object actions, record links, medals, the four spawned models
+- [projectile-mark-anchor-shift.md](todo/projectile-mark-anchor-shift.md) — the mark's anchor moved half the glyph's width along world −x
 - [sergeant-medals.md](todo/sergeant-medals.md) — the medal economy and the sergeant's lines that hang off it
 - [sound-bank-unwired.md](todo/sound-bank-unwired.md) — the airships, the weapon reports, the night ambience
 - [water-skip-disagreements.md](todo/water-skip-disagreements.md) — the kick on total speed, a round that never skims or sinks
@@ -65,6 +66,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [frontend-other-screens.md](todo/frontend-other-screens.md) — fifty-two menu records, MULTI-PLAYER first
 - [loose-ends-2026-08-11-sweep.md](todo/loose-ends-2026-08-11-sweep.md) — five threads touched and not pulled
 - [mine-layer-sees-its-mine.md](todo/mine-layer-sees-its-mine.md) — a laid mine lies as WE_APMIN, seen by all until it plants
+- [projectile-mark-doused-lob.md](todo/projectile-mark-doused-lob.md) — whether a doused lob's countdown goes on under the water
 
 ## Bugs and questions from play
 
@@ -72,7 +74,6 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [b13-newspaper-tint.md](todo/b13-newspaper-tint.md) — the page is tinted the wrong side's colour, and maybe not at all
 - [b4b-alt-tab.md](todo/b4b-alt-tab.md) — the sergeant talks on while the battle is stopped
 - [b7-thrown-pig-spins.md](todo/b7-thrown-pig-spins.md) — a thrown pig spins about its own axis
-- [b9-mine-exclamation.md](todo/b9-mine-exclamation.md) — the exclamation mark over a trodden mine
 - [house-stone-fin.md](todo/house-stone-fin.md) — the house's corner stones reach past the wall
 
 ## Tests

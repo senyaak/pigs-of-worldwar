@@ -27,7 +27,7 @@
 import type { MapRaster } from '../../../lib/game/mapRaster'
 import type { PauseState } from '../../../lib/game/pauseMenu'
 import type { Blip, Eye } from '../../../lib/game/scanner'
-import type { FloatingNumber, PigPlate } from '../contracts/overlay'
+import type { FloatingNumber, MarkLetters, PigPlate } from '../contracts/overlay'
 import { createBattleMap } from './battleMap'
 import { createBriefingBar } from './briefingBar'
 import { BATTLE_STRETCH, loadFont } from './font'
@@ -44,6 +44,7 @@ import {
   TEXT_FONT,
   offerLayout
 } from './hud/layout'
+import { markLettersOf } from './hud/markLetters'
 import { drawNumbers } from './hud/numbers'
 import { drawPlates } from './hud/plates'
 import { drawScope } from './hud/scope'
@@ -122,6 +123,9 @@ export interface Hud {
   /** Hand the map the level's picture, built once when the battle opens
    * (lib/game/mapRaster.ts). Null blanks it. */
   ground(raster: MapRaster | null): Promise<void>
+  /** The mark over a projectile in the battle's letters, for the scene to
+   * hang in the world (ui/hud/markLetters.ts). */
+  markLetters: MarkLetters
   /** The skill menu, which the battle opens and drives (ui/skillMenu.ts). */
   readonly skills: SkillMenu
   /** Whether the bar still has anything to say. */
@@ -230,6 +234,7 @@ export function createHud(canvas: HTMLCanvasElement): Hud {
 
     say: (text) => bar.say(text),
     ground: (raster) => battleMap.ground(raster),
+    markLetters: markLettersOf(dash),
     skills,
     speaking: () => bar.busy(),
     arrived: () => battleMap.arrived(),

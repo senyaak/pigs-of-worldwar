@@ -28,6 +28,7 @@ import type { EndOfGame } from './endOfGame'
 import type { LocomotionState } from './locomotion'
 import type { Effect } from './effects'
 import type { FloatingDamage } from './damage'
+import type { ProjectileMark } from './projectileMark'
 
 /** One pig, as it is drawn. */
 export interface PigShot {
@@ -185,4 +186,7 @@ export interface BattleSnapshot {
   effects: Effect[]
   /** The damage floating off whatever was hit. */
   numbers: FloatingDamage[]
+  /** The "!" over a laid mine and the countdown over a burning fuse
+   * (lib/game/projectileMark.ts). */
+  marks: ProjectileMark[]
 }

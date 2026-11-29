@@ -43,3 +43,14 @@ export interface FloatingNumber {
    * team, a heal a fixed pink and a heart beside it (lib/game/damage.ts). */
   style: 'damage' | 'heal'
 }
+
+/**
+ * A projectile's mark (lib/game/projectileMark.ts) set in the battle's own
+ * letters, for the scene to hang in the world (three/projectileMarks.ts).
+ *
+ * The scene owns the camera and the depth the mark is tested against; the HUD
+ * owns the letters. So the HUD paints and the scene hangs: the canvas is the
+ * text in SMALL at its battle stretch, white, one pixel of it one line of the
+ * 480-line battle screen. Null while the letters are still loading.
+ */
+export type MarkLetters = (text: string) => HTMLCanvasElement | null
