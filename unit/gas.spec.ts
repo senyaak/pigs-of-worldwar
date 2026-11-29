@@ -230,7 +230,7 @@ test('the pop is one last cloud and NO blast', { tag: '@nodata' }, () => {
   expect(lobs.throwOne(thrower, 0, 0)).toBe(true)
   lobs.update(0.1)
   // The hand detonator: the canister ends the way the fuse would end it.
-  lobs.detonateNow()
+  lobs.detonateNow(thrower.id)
   expect(count(heard, 'gasPopped')).toBe(1)
   expect(count(heard, 'gasPuffed')).toBe(1)
   expect(count(heard, 'blasted')).toBe(0)

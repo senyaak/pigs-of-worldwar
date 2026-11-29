@@ -14,10 +14,37 @@
   mortar's twenty-point sub-shell, id 399. 40 + 5 × 20 = 140 on one body at
   the worst. `Lob.scatter`, thrown at `lobs.ts`'s detonation seam.
   `unit/airburst.spec.ts` fires one through the real attack.
-- `[gap]` **A second FIRE press does not burst it in the air.** Row 0's +0x1D
-  is 1, the hand-detonate flag (`weapons/missiles.md`, 0x435B90), so the exe
-  lets a second press set it off where it flies; `lobs.ts`'s `detonateNow`
-  passes over every contact row. [#244](https://github.com/senyaak/pigs-of-worldwar/issues/244)
+- `[exe]` **A second FIRE press bursts it where it flies.** Row 0's +0x1D is
+  1, the hand-detonate flag: the constructor copies it to the shot (0x4320CB)
+  and a fresh FIRE press while it flies goes to 0x435B90, which finishes it
+  that frame (0x494839, `weapons/missiles.md`). Its forty and its five
+  sub-shells go off in the air. The flag is its own byte, not the contact
+  class: the bazooka's rocket (row 10), the mortar's shell (row 42) and both
+  TNTs (rows 52, 53) have it clear and are not set off by the press; the
+  tank's airburst (47, row 48) has it set and goes the same way.
+  `Lob.handDetonate` in `lib/game/grenade.ts`, read by `lobs.ts`'s
+  `detonateNow`; `unit/handDetonate.spec.ts`.
+- `[exe]` **The press is the pig's own, and reaches its last shot and the
+  chain behind it.** It goes to `[pig+0x16C]`, the shot the pressing pig
+  last fired (0x494829), and 0x435B90 passes it on to the next shot in that
+  one's chain before finishing it (0x435E6F), up to the first without the
+  flag. A burst chains the children it makes behind itself, in the order
+  made; a shot's end hands the pointer to its previous, else its next, else
+  nobody — and to nobody at once when its arm clears the tail's flag, as
+  ten kinds' do: 0 the airburst's, 32 the super grenade's
+  ([super-grenade.md](super-grenade.md)), 42 the mortar's, 48 and 51 the
+  tank's airburst and mortar, and 3, 5, 7, 39 and 41, which no row here
+  carries (0x4357F4, 0x43588F..0x4358EE; `weapons/missiles.md` § Which shots
+  one press reaches; `CLEARS_SEAT` in `lobs.ts`). So once an airburst has burst the next
+  press reaches none of its sub-shells, which have no flag anyway; after a
+  cluster has burst it reaches every bomblet, and after one bomblet has gone
+  off on its own, the one made before it and those after. `lib/game/shotChain.ts`,
+  kept by `lobs.ts`; `unit/handDetonate.spec.ts`, `unit/cluster.spec.ts`.
+- `[gap]` **A press does not turn away a shot still arming.** 0x435B90's
+  entry turns away a shot in state 0, its arming frames (0x435BB3..0x435BC0;
+  `weapons/missiles.md` § The HAND-DETONATE), so a press in a grenade's or a
+  bomblet's first frames should neither set it off nor pass on down its
+  chain. `detonateNow` in `lobs.ts` has no such test and takes it.
 - `[gap]` **Its bursts are drawn as a grenade's.** The shell's effect 0x5A is
   parameter row 3 and its children's 0x4A is row 6 (`weapons/cluster.md`);
   `effectField.ts` draws neither row for those ids and falls to row 0, and so

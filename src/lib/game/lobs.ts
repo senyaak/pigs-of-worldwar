@@ -32,7 +32,8 @@ import {
 } from './grenade'
 import { skipsOnWater } from './waterContact'
 import { touchedPig } from './bodyTouch'
-import type { Lobbed } from './grenade'
+import type { Lob, Lobbed } from './grenade'
+import { createShotChain } from './shotChain'
 import { burst, mend } from './blast'
 import type { Gas } from './gas'
 import type { Mines } from './mines'
@@ -106,14 +107,18 @@ export interface Lobs {
   /** One frame of every grenade in the air or rolling. */
   update(delta: number): void
   /**
-   * Set off everything that is live, now.
+   * `pig`'s second FIRE press: set off the shot it last fired and those
+   * chained behind it, now.
    *
-   * Play's: "при повторном нажатии f граната должна взрываться." Nothing in
-   * the exe has been read for it — the fire handler's own branch on a live
-   * projectile has not been found — so the trigger is the remake's while the
-   * blast it runs is the same one the fuse runs.
+   * The exe's hand-detonate: the battle input handler hands the pig's parked
+   * shot `[pig+0x16C]` to 0x435B90 on a fresh FIRE press when its row's +0x1D
+   * is set (0x494839, `weapons/missiles.md`), and that finishes it this frame —
+   * the same blast the fuse or the touch runs (lib/game/grenade.ts,
+   * `Lob.handDetonate`) — after passing the press on to the next shot in its
+   * chain (0x435E6F). Which shot is parked once one has burst, and what the
+   * chain holds, is lib/game/shotChain.ts.
    */
-  detonateNow(): void
+  detonateNow(pig: Pig['id']): void
   /**
    * How many are LIVE — which a sinking one is not. It cannot be set off, it
    * cannot hurt anybody, and it must not hold the turn: this is what keeps the
@@ -148,6 +153,32 @@ export interface Lobs {
   clear(): void
 }
 
+/**
+ * The destructor arms that CLEAR the tail's flag `[esp+0x13]` — they jump to
+ * 0x4357F4 rather than 0x4357F9 — so a shot that ends in one leaves its
+ * owner's pointer nil instead of handing it on (lib/game/shotChain.ts): kind 0
+ * the AIRBURST (0x433755), 32 the SUPER GRENADE (its arm leaves at 0x433033
+ * into the airburst's after-loop stores, 0x433755 and 0x43375E), 42 the mortar
+ * (0x433CC5), 48 the tank's airburst (0x435313) and 51 the tank's mortar
+ * (0x4357EF); and 3 (0x4344EF, then 0x43485A and 0x434860), 5, 7, 39 and 41,
+ * which no row here carries (`weapons/missiles.md` § Which shots one press
+ * reaches; the switch is 0x4328DE over the table at 0x435A6C). Every other
+ * arm, the CLUSTER's and the SUPER AIRBURST's among them, hands it on.
+ * Exported for its spec, which walks it against the exe's list.
+ */
+export const CLEARS_SEAT: ReadonlySet<Lob['kind']> = new Set([0, 3, 5, 7, 32, 39, 41, 42, 48, 51])
+
+/**
+ * The children of a burst in the order the destructor MADE them. `shardsOf`
+ * hands the camera's one first, and the exe makes that one LAST: the cluster's
+ * vertical on the fifth pass (0x4329B0), the super's second airburst
+ * (0x433907), the mortar's third shell (0x433C45) — so the order made is the
+ * head moved to the end (`weapons/missiles.md` § Which shots one press
+ * reaches).
+ */
+const inOrderMade = (children: readonly Lobbed[]): Lobbed[] =>
+  children.length > 1 ? [...children.slice(1), children[0]] : [...children]
+
 export function createLobs(world: LobWorld, emit: Emit): Lobs {
   const flying: Lobbed[] = []
   /** Named in the order they were thrown (lib/game/bullets.ts). */
@@ -160,6 +191,20 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * battle's lobs, and `clear` leaves it alone.
    */
   let mark = 0
+  /** Which shot each pig's press goes to, and the chains behind them
+   * (lib/game/shotChain.ts). */
+  const chain = createShotChain<Lobbed>()
+  /**
+   * `shot` has left the list: the destructor's tail (0x4357F9). A DOUSED one
+   * goes there straight from the quiet flag's test (0x4328C9), past every arm,
+   * so it always hands on.
+   */
+  const ended = (shot: Lobbed): void => {
+    const row = lobOf(shot.skill)
+    if (row === null) console.warn(`lobs: an ended shot of skill ${shot.skill} has no row`)
+    const handsOn = shot.doused || (row !== null && !CLEARS_SEAT.has(row.kind))
+    chain.retire(shot, shot.owner, handsOn)
+  }
   /** `shot` is gone: whoever it made takes its seat — `born` is where they
    * begin in `flying` — else the newest left, else nobody. */
   const reseat = (shot: Lobbed, born: number): void => {
@@ -211,6 +256,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // flies at its row's charge on its own row, and credits the same thrower.
     const shards = shardsOf(row, shot.heading)
     if (shards) {
+      const made: Lobbed[] = []
       const at = { x: shot.x, y: shot.y, z: shot.z }
       for (const shard of shards) {
         const child = lob(
@@ -225,7 +271,11 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         child.id = named++
         child.owner = shot.owner
         flying.push(child)
+        made.push(child)
       }
+      // …and into the shot's chain, behind it, in the order made: what a later
+      // press reaches through it (lib/game/shotChain.ts).
+      chain.insertAfter(shot, inOrderMade(made))
     }
     burst(
       { x: shot.x, y: shot.y, z: shot.z },
@@ -376,6 +426,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       if (mounted) shot.carrier = mounted.carrier
       flying.push(shot)
       tracked = shot
+      chain.park(pig.id, shot)
       // …and the barrel is heard. Every weapon's fire arm plays a sound of its
       // own — the bazooka's is decoded (audio/battle.ts) — and a lob whose sound
       // nobody has read simply makes none.
@@ -411,6 +462,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       shot.resting = true
       flying.push(shot)
       tracked = shot
+      chain.park(pig.id, shot)
       // **AND IT IS NOT A WEAPON FIRING.** `fired` was emitted here for one
       // commit and play threw it out on sight — "какой ещё файред на динамит".
       // Right: nothing is loosed, nothing reports, and the noise a charge makes
@@ -431,7 +483,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
           // flag's own arm (0x437d3b): no stream, and never a pop.
           world.gas?.quench(shot)
           sinkLob(shot, delta)
-          if (sunkAway(shot)) flying.splice(i, 1)
+          if (sunkAway(shot)) {
+            flying.splice(i, 1)
+            ended(shot)
+          }
           continue
         }
         // A live canister STREAMS — from frame 15 of the flight, rolling or
@@ -453,6 +508,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
           if (shot.fuse <= 0) {
             detonate(shot)
             flying.splice(i, 1)
+            ended(shot)
           }
           continue
         }
@@ -476,28 +532,45 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         detonate(shot)
         flying.splice(i, 1)
         reseat(shot, born)
+        ended(shot)
       }
     },
-    detonateNow() {
-      // A DOUSED one is not set off by anything, ever: the engine's quiet flag is
-      // the first thing the destructor tests and that branch has no blast in it
-      // (0x4328c9). Play caught the hand-detonate going through it — "взрывать
-      // руками когда граната тонет ещё можно" — and it goes on sinking instead.
-      for (let i = flying.length - 1; i >= 0; i--) {
-        if (flying[i].doused) continue
-        // **A CONTACT ROCKET HAS NO FUSE TO CUT SHORT.** Play, twice: "всё ещё
-        // при нажатии огонь снаряд базуки взрывается до касания с чем-то." Right,
-        // and it is the exe's own shape rather than a rule of ours: row +0x14
-        // nil is the contact class, and such a projectile starts in state 2 —
-        // one of the two update arms that do nothing at all — with nothing
-        // counting it down. What ends it is touching something (0x437F2C). A
-        // hand-detonator is the FUSE being cut, and this one has none.
-        if (lobOf(flying[i].skill)?.contact) continue
-        const shot = flying[i]
+    detonateNow(pig) {
+      // The press reaches the pig's parked shot and the run chained behind it,
+      // all of it gathered before any goes off — the exe sets each one's state
+      // in the recursion and their destructors run after (0x435E6F, 0x435E7B) —
+      // so the children those bursts make are not part of this press.
+      const reached = chain.reach(pig, (shot) => {
+        // A DOUSED one is not set off by anything, ever: the douse clears its
+        // `[+0xA3]` (0x437D44), so the press does not take it and a run ends at
+        // it. Play caught the hand-detonate going through one — "взрывать руками
+        // когда граната тонет ещё можно" — and it goes on sinking instead.
+        if (shot.doused) return false
+        // (0x435B90's turning away of a shot still arming, 0x435BB3..0x435BC0,
+        // is not built: a `[gap]` in docs/facts/weapons/airburst.md.)
+        // **THE ROW SAYS WHETHER A PRESS SETS IT OFF**, its own byte +0x1D and
+        // not the contact class (`weapons/missiles.md` § The HAND-DETONATE,
+        // 0x435B90): the AIRBURSTS burst where they fly on it though they are
+        // contact shells, and the bazooka's rocket and the mortar's shell fly
+        // on to what they touch because theirs is 0. Both TNTs' is 0 too.
+        const row = lobOf(shot.skill)
+        if (row === null) {
+          console.warn(`lobs: a live shot of skill ${shot.skill} has no row`)
+          return false
+        }
+        return row.handDetonate
+      })
+      for (const shot of reached) {
+        const i = flying.indexOf(shot)
+        if (i < 0) {
+          console.warn(`lobs: a reached shot of skill ${shot.skill} is not in the air`)
+          continue
+        }
         const born = flying.length - 1
         detonate(shot)
         flying.splice(i, 1)
         reseat(shot, born)
+        ended(shot)
       }
     },
     live: () => flying.filter((one) => !one.doused).length,
@@ -508,6 +581,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     clear() {
       flying.length = 0
       tracked = null
+      chain.clear()
     }
   }
 }
