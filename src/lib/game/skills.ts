@@ -112,6 +112,9 @@ export const SKILL = {
   SUICIDE: 51,
   /** The medic careers' contact heal (lib/game/healing.ts). */
   HEALING_HANDS: 52,
+  /** …and the hero careers' first-aid kit, laid on the pig itself
+   * (lib/game/firstAid.ts). */
+  MEDIC: 53,
   /** The espionage careers' theft (lib/game/pickpocket.ts). */
   PICK_POCKET: 54,
   /** …and their disguise — the icon calls it CONCEAL, gtext says HIDE

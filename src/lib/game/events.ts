@@ -218,7 +218,11 @@ export type BattleEvent =
   /** The HEALING HANDS going ON — the act itself, before any points move.
    * The exe plays P_HEAL here, at the charge's own decrement (0x47be0f);
    * the points land later, at the clip's own beat (lib/game/healing.ts,
-   * HEAL_PHASE). `at` is the healer. */
+   * HEAL_PHASE). `at` is the healer.
+   *
+   * The MEDIC kit's arm plays the same P_HEAL at 100/100, before its own
+   * gate (0x47BF66) — so a kit wasted at full health makes it too
+   * (lib/game/firstAid.ts). */
   | { kind: 'healBegan'; pig: PigId; at: Point }
   /**
    * …and a press with nothing to lay on. `reason` is which of the two: no

@@ -69,6 +69,7 @@ import type { Scenery } from './scenery'
 import type { Firing } from './shot'
 import type { Strikes } from './strikes'
 import type { Sacrifice } from './suicide'
+import type { FirstAid } from './firstAid'
 import type { TerrainQuery } from './terrain'
 import type { Tumbles, Velocity } from './tumble'
 import type { WalkHome } from './walkHome'
@@ -100,6 +101,8 @@ export interface BattleParts {
   /** …and the last resort the engineer and sniper careers carry
    * (lib/game/suicide.ts). */
   sacrifice: Sacrifice
+  /** …and the first-aid kit the hero careers carry (lib/game/firstAid.ts). */
+  firstAid: FirstAid
   /** …and the ride the commando careers carry (lib/game/jetpack.ts). */
   jetpack: Jetpack
   /** Pigs a blast has THROWN — every pig but the one being driven
@@ -332,6 +335,7 @@ export function createBattle(parts: BattleParts): Battle {
     pockets,
     hides,
     sacrifice,
+    firstAid,
     effects,
     tumbles,
     drowning,
@@ -525,6 +529,7 @@ export function createBattle(parts: BattleParts): Battle {
       pockets.reset(game.currentPig)
       hides.reset(game.currentPig)
     sacrifice.reset()
+      firstAid.reset()
       core.jetpack.reset()
       state.riding = false
       effects.clear()
