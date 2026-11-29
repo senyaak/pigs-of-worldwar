@@ -46,4 +46,4 @@ shipped POGs).
 - `[gap]` **Pigs, crates and other hulls are not bodies to it the way the
   exe's are**: a pig does not stop a hull (the ram knocks it from the box
   instead), a crate is not solid at all, and another vehicle is its record's
-  box rather than its ellipsoid — #HULL-BODIES.
+  box rather than its ellipsoid — #312.
