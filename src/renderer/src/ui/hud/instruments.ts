@@ -28,7 +28,7 @@ export const drawClock = (core: HudCore, frame: DashFrame): void => {
 // running along them, which is what the gauge actually is: `powg1` moves,
 // nothing fills.
 export const drawGauge = (core: HudCore, frame: DashFrame): void => {
-  const { context, scale, viewWidth, state, art, blit } = frame
+  const { viewWidth, state, art, blit } = frame
   const { gauge: GAUGE } = LAYOUT
   if (state.charge !== null) {
     const gaugeX = Math.round((viewWidth - GAUGE.width) / 2)
@@ -46,35 +46,10 @@ export const drawGauge = (core: HudCore, frame: DashFrame): void => {
       gaugeX + track.from - marker.x + travel * along,
       gaugeY + track.y
     )
-    // …and the LENS at its left end, before the scale's own zero. Play
-    // pointed at it twice: "надо внизу, левее нуля шкалы — там есть
-    // полузалитый круг." How full it is is the weapon's CLASS and not its
-    // charge (`GAUGE.lens`, and lib/game/grenade.ts for the class).
-    if (state.lens !== null) {
-      const lens = art.get('pcpie4')
-      const box = GAUGE.lens
-      const shows = Math.min(1, Math.max(0, state.lens * box.fill))
-      // Against the DISC's own rows, not the tile's: the red runs 2..29 of
-      // the 32 (measured off `pcpie4` itself), so a half taken over the tile
-      // is not a half of the thing anybody is looking at.
-      const disc = box.disc.bottom - box.disc.top + 1
-      const rows = Math.max(0, Math.round(disc * shows))
-      // …and the fill is measured up from the disc's own bottom edge.
-      const from = box.disc.bottom + 1 - rows
-      if (rows > 0) {
-        context.drawImage(
-          lens.image,
-          0,
-          from,
-          lens.width,
-          rows,
-          Math.round((gaugeX + box.x) * scale),
-          Math.round((gaugeY + box.y + from) * scale),
-          Math.round(box.width * scale),
-          Math.round(rows * scale)
-        )
-      }
-    }
+    // …and the LENS at its left end, before the scale's own zero: the whole
+    // `pcpie4`, or nothing — the exe has no half state (`library/lens.md`;
+    // ui/battle/lines.ts `lensFor` for which skills light it).
+    if (state.lens !== null) blit(art.get('pcpie4'), gaugeX + GAUGE.lens.x, gaugeY + GAUGE.lens.y)
   }
 }
 

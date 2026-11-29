@@ -2,7 +2,7 @@
 // literal strings the exe prints, the remake's own two, and the weapon port's
 // lens.
 
-import { lobOf } from '../../../../lib/game/grenade'
+import { weaponOf } from '../../../../lib/game/weapons'
 
 /** `gtext 227`, "USE SHIFT BUTTON TO JUMP THE GAP." — a real tutorial line,
  * and a long enough one to scroll, which is what `pow.say()` shows. */
@@ -45,20 +45,28 @@ export const HEAL_ALREADY_WELL = 'This pig is in the pink already....nothing to 
 export const GET_READY = 168
 
 /**
- * How full the weapon port's red lens is — null for an empty port.
- *
- * Play, of the bazooka's: "индикатор красный на панели силы полностью закрашен —
- * как оружие которое детонирует при контакте", and of the ordinary one "на
- * половину залитого круга". So it is the CLASS: whole for anything that goes off
- * on touch (`Lob.contact`, read off the projectile's state machine in
- * lib/game/grenade.ts) and half for everything else.
- *
- * The half is play's word rather than a reading, like the position it is drawn
- * at — nothing in the exe has been traced to `pcpie4` at all.
+ * The skills whose gauge comes up DARK: the eight ordinary grenades. The gauge
+ * routine skips the lens for a skill in hand inside 19..26 (exe 0x458155..
+ * 0x458168, `library/lens.md`), gauge or no gauge.
  */
-export const LENS_ORDINARY = 0.5
-export const lensFor = (holding: number | null): number | null =>
-  holding === null ? null : lobOf(holding)?.contact ? 1 : LENS_ORDINARY
+const LENS_DARK = { from: 19, to: 26 }
+
+/**
+ * The weapon port's red lens — `pcpie4` at the gauge's left end — and it is
+ * either the whole disc (1) or not there at all (null). The exe has no half
+ * state: off is the sprite absent (`library/lens.md` § The off state).
+ *
+ * Two gates, both the gauge routine's own (0x457FB0, `library/lens.md`): the
+ * gauge is on screen (0x457FF5), which it is only for a weapon whose record has
+ * the gauge byte +0x14 set (`Weapon.power`, lib/game/weapons.ts); and the skill
+ * in hand is outside `LENS_DARK`. What is left is 27, 29..34, 39..44, 47 and 48.
+ */
+export const lensFor = (holding: number | null): 1 | null => {
+  if (holding === null) return null
+  if (!weaponOf(holding).power) return null
+  if (holding >= LENS_DARK.from && holding <= LENS_DARK.to) return null
+  return 1
+}
 
 /** ">S MISSES A TURN!" — `gtext 167`, what SKIP TURN says. Also the game's own,
  * and also a line an invented one stood in for. */
