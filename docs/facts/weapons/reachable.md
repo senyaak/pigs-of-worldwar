@@ -1,9 +1,9 @@
 # Which skills a player can get, and where
 
 The owner's order of 2026-11-29: nothing is built for a skill a player cannot
-meet. `e2e/000/skill-sources.spec.ts` measures it over the 61 shipped POGs and
-the 17 class kits and pins one row per skill. Its table is the reference; this
-file says what it found.
+meet. `e2e/000/skill-sources.spec.ts` measures it over the 61 shipped POGs,
+the 17 class kits and the six family records, and pins one row per skill. Its
+table is the reference; this file says what it found.
 
 ## The verdicts
 
@@ -20,9 +20,16 @@ file says what it found.
   MADNESS: crates on DBOWL (12), CMASS (9), DEMO2. Both are on the random
   drop's list and the generated level's table too. 49 is in the AM_TANK's
   magazine, and only the six `GEN*` sets place an AM_TANK.
-- `[exe]` `[measured]` **NOWHERE** — **0 NONE, 23 CONFUSION GAS, 30 GRENADE
-  LAUNCHER, and 60..64 and 66** (VEHICLE INOUT, BUILDING INOUT, EJECT PIG, MAP
-  VIEW, BINOCULARS, SURRENDER). Nothing below hands them over. For 60..64 and
+- `[exe]` `[measured]` **TWO OR MORE PLAYERS only — 30 GRENADE LAUNCHER.**
+  No class's own kit holds it, and no map, mount or drop gives it, but the
+  family records 17, 19, 20 and 21 carry it unlimited. So in a game of two or
+  more players a pig of class 0 or 5..13, the player's as well as the
+  computer's, has it from the first turn (`skills/class-records.md`,
+  0x4669DE..0x466A65, the kit copied at 0x466CB7). The campaign is a
+  one-player game, so it never meets it.
+- `[exe]` `[measured]` **NOWHERE** — **0 NONE, 23 CONFUSION GAS, and 60..64
+  and 66** (VEHICLE INOUT, BUILDING INOUT, EJECT PIG, MAP VIEW, BINOCULARS,
+  SURRENDER). Nothing below hands them over. For 60..64 and
   66 this does not mean the player never has them. They are controls, and
   what puts them on a pig's menu has not been read yet
   ([senyaak/pigs-disasm#113](https://github.com/senyaak/pigs-disasm/issues/113)).
@@ -34,6 +41,15 @@ file says what it found.
   kit counts for every class the promotion tree reaches from the GRUNT
   (0..14, the pair table 0x4D2980, `lib/game/ranks.ts`), and for a class
   outside it only on the maps whose markers name it (`lib/game/spawns.ts`).
+  This is the kit of a one-player game.
+- `[exe]` **The family records — two or more players.** In a game of more
+  than one player `Pig::Pig` gives every pig its family's record of the same
+  table instead of its class's, and copies the kit from it: 17 for class 0,
+  18 for 1..3, 19 for 5..7, 20 for 8..10, 21 for 11..13, 22 for 4 and 14 up
+  (`skills/class-records.md`, 0x4669DE..0x466A65 and 0x466CB7; the respawn
+  0x467220 picks the same). The picker has no team test. Every band holds a
+  class of the tree, so all six count. Record 23 never reaches a pig: its arm
+  needs a flag that is only ever written 0.
 - `[exe]` `[measured]` **Placed crates.** A record with field 14 = 19, whose
   contents go through the table 0x4D9DC8 (read at 0x4A5B7A, `Map::Load`
   builds the crate at 0x4A5C0C).
