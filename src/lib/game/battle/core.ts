@@ -7,7 +7,7 @@ import { createActuator } from '../actuator'
 import type { Actuator } from '../actuator'
 import { createAttack } from '../attack'
 import type { Attack } from '../attack'
-import { TIP_LIFT, barrelOf, barrelTip } from '../barrel'
+import { TIP_LIFT, barrelOf, barrelTip, carrierHeading } from '../barrel'
 import type { BattleParts } from '../battle'
 import { localBrain } from '../brainPort'
 import type { BrainPort } from '../brainPort'
@@ -105,7 +105,8 @@ export function createCore(parts: BattleParts): BattleCore {
       // 0x47A198). Y counts DOWN, so under is the larger number.
       const ground = query.height(from.x, from.z)
       if (from.y > ground) from.y = ground - TIP_LIFT
-      return { from, carrier: housing.id }
+      // …and it leaves the way the carrier points, whatever the pig faces.
+      return { from, heading: carrierHeading(housing.box), carrier: housing.id }
     },
     anim,
     clips: parts.clips,

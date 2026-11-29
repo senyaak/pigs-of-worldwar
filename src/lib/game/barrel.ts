@@ -15,6 +15,7 @@
 
 import { aimRadians } from './aim'
 import { buildingKind } from './buildings'
+import type { Pig } from './game'
 import type { MountClass } from './mounts'
 import type { Obstacle } from './obstacles'
 import type { Point } from './pose'
@@ -152,12 +153,39 @@ export const clearsCarrier = (
   frames: number
 ): boolean => carrier === box && frames < CARRIER_CLEAR_FRAMES
 
-/** What a mounted gun hands the flight: where the round is born, and the box
- * of the carrier it passes through on its way out (`CARRIER_CLEAR_FRAMES`). */
+/** What a mounted gun hands the flight: where the round is born, the way it
+ * leaves (`carrierHeading`), and the box of the carrier it passes through on
+ * its way out (`CARRIER_CLEAR_FRAMES`). */
 export interface Mounted {
   from: Point
+  heading: Pig['heading']
   carrier: Obstacle['id']
 }
+
+/**
+ * **The way a mounted gun's round leaves: where the CARRIER points, never the
+ * pig inside it.** A heading in this engine's walking sense, from the box's yaw.
+ *
+ * `[exe]` A tank's three arms read the shot's bearing (and its elevation) off
+ * the barrel object, `0x43EB70` against `[[pig+0x170]+0xA0]`
+ * (`weapons/emplaced.md`, `objects/barrels.md` § The round, 0x47B7D2); the
+ * barrel has no yaw of its own and turns with the hull (`objects/vehicles.md`
+ * § The turret, 0x49B6E0), so its bearing is the hull's. A pillbox's two take
+ * the building's own yaw, negated (0x47A156..0x47A16F). Neither reads the
+ * pig's facing. The box's +x runs along `(cos turn, −sin turn)` in game (x, z)
+ * (lib/game/obstacles.ts), which a heading a quarter turn on walks along
+ * (lib/game/drive.ts, `hullTurn` is the inverse).
+ *
+ * The exe's vehicle path also carries the hull's own tilt; nothing tilts here
+ * yet (docs/todo/b28-vehicles.md), so on the level hull this engine has the
+ * two agree.
+ */
+export const carrierHeading = (box: Obstacle): Pig['heading'] => box.turn + Math.PI / 2
+
+/** The heading a round from this pig leaves along: its carrier's when the gun
+ * is a mount's, its own otherwise. */
+export const shotHeading = (pig: Pig, mounted: Mounted | undefined): Pig['heading'] =>
+  mounted ? mounted.heading : pig.heading
 
 /**
  * The barrel's tilt, from what the pig inside holds and where it aims.
