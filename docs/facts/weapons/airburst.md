@@ -31,12 +31,20 @@
   flag. A burst chains the children it makes behind itself, in the order
   made; a shot's end hands the pointer to its previous, else its next, else
   nobody — and to nobody at once when its arm clears the tail's flag, as
-  the airburst's does (0x4357F4, 0x43588F..0x4358EE; `weapons/missiles.md`
-  § Which shots one press reaches). So once an airburst has burst the next
+  ten kinds' do: 0 the airburst's, 32 the super grenade's
+  ([super-grenade.md](super-grenade.md)), 42 the mortar's, 48 and 51 the
+  tank's airburst and mortar, and 3, 5, 7, 39 and 41, which no row here
+  carries (0x4357F4, 0x43588F..0x4358EE; `weapons/missiles.md` § Which shots
+  one press reaches; `CLEARS_SEAT` in `lobs.ts`). So once an airburst has burst the next
   press reaches none of its sub-shells, which have no flag anyway; after a
   cluster has burst it reaches every bomblet, and after one bomblet has gone
   off on its own, the one made before it and those after. `lib/game/shotChain.ts`,
   kept by `lobs.ts`; `unit/handDetonate.spec.ts`, `unit/cluster.spec.ts`.
+- `[gap]` **A press does not turn away a shot still arming.** 0x435B90's
+  entry turns away a shot in state 0, its arming frames (0x435BB3..0x435BC0;
+  `weapons/missiles.md` § The HAND-DETONATE), so a press in a grenade's or a
+  bomblet's first frames should neither set it off nor pass on down its
+  chain. `detonateNow` in `lobs.ts` has no such test and takes it.
 - `[gap]` **Its bursts are drawn as a grenade's.** The shell's effect 0x5A is
   parameter row 3 and its children's 0x4A is row 6 (`weapons/cluster.md`);
   `effectField.ts` draws neither row for those ids and falls to row 0, and so

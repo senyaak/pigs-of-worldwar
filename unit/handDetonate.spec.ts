@@ -14,12 +14,13 @@
 // it that passes 0x435B90's entry (the recursion at 0x435E6F). A burst chains
 // its children behind itself, and the destructor's tail hands the pointer to
 // the ended shot's previous, else its next — or to nobody after the arms that
-// clear its flag, the AIRBURST's among them (0x4357F4, 0x43588F..0x4358EE).
+// clear its flag, the AIRBURST's and the SUPER GRENADE's among them (0x4357F4,
+// 0x43588F..0x4358EE).
 
 import { test, expect } from '@playwright/test'
 
 import { createAttack } from '../src/lib/game/attack'
-import { createLobs } from '../src/lib/game/lobs'
+import { CLEARS_SEAT, createLobs } from '../src/lib/game/lobs'
 import type { Lobs } from '../src/lib/game/lobs'
 import { BOMBLET, lobOf } from '../src/lib/game/grenade'
 import { SKILL } from '../src/lib/game/skills'
@@ -240,6 +241,27 @@ test('a press after a 31 AIRBURST has burst reaches none of its sub-shells', { t
     expect(one.after).toBeGreaterThan(AGAIN)
     expect(one.y).toBeCloseTo(0, 6)
   }
+})
+
+test('a 27 SUPER GRENADE that ends leaves the pig with no shot to press, as the exe’s ten kinds do', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles.md § Which shots one press reaches — the destructor's
+  // switch (0x4328DE, 55 arms in the table at 0x435A6C), each arm walked to the
+  // tail: ten reach 0x4357F4 only, which clears the tail's flag (0x4357F4), so
+  // the shot's end leaves its owner's pointer nil (0x4358BB) instead of handing
+  // it to a chain neighbour. Kind 32 (row 27, the SUPER GRENADE, id 420 =
+  // 388 + 32) leaves its arm at 0x433033 into the airburst's after-loop stores,
+  // both ways on to 0x4357F4 (0x433755, 0x43375E); kind 3 leaves at 0x4344EF,
+  // both ways on to it (0x43485A, 0x434860 by 0x4357F1). Every other arm hands on.
+  const clears = [0, 3, 5, 7, 32, 39, 41, 42, 48, 51]
+  for (let kind = 0; kind <= 54; kind++) {
+    expect(CLEARS_SEAT.has(kind), `kind ${kind}`).toBe(clears.includes(kind))
+  }
+  const row = lobOf(27)
+  expect(row).not.toBeNull()
+  if (row === null) return
+  // exe: objects/name-table.md — 27 SUPER GRENADE is id 420, `WE_GRE2`
+  expect(row.id - 388).toBe(32)
+  expect(CLEARS_SEAT.has(row.kind)).toBe(true)
 })
 
 /** Bare lobs on flat ground with a scripted random stream, the press driven by

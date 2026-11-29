@@ -157,12 +157,16 @@ export interface Lobs {
  * The destructor arms that CLEAR the tail's flag `[esp+0x13]` — they jump to
  * 0x4357F4 rather than 0x4357F9 — so a shot that ends in one leaves its
  * owner's pointer nil instead of handing it on (lib/game/shotChain.ts): kind 0
- * the AIRBURST (0x433755), 42 the mortar (0x433CC5), 48 the tank's airburst
- * (0x435313) and 51 the tank's mortar (0x4357EF); and 5, 7, 39 and 41, which
- * no row here carries (`weapons/missiles.md` § Which shots one press reaches).
- * Every other arm, the CLUSTER's and the SUPER's among them, hands it on.
+ * the AIRBURST (0x433755), 32 the SUPER GRENADE (its arm leaves at 0x433033
+ * into the airburst's after-loop stores, 0x433755 and 0x43375E), 42 the mortar
+ * (0x433CC5), 48 the tank's airburst (0x435313) and 51 the tank's mortar
+ * (0x4357EF); and 3 (0x4344EF, then 0x43485A and 0x434860), 5, 7, 39 and 41,
+ * which no row here carries (`weapons/missiles.md` § Which shots one press
+ * reaches; the switch is 0x4328DE over the table at 0x435A6C). Every other
+ * arm, the CLUSTER's and the SUPER AIRBURST's among them, hands it on.
+ * Exported for its spec, which walks it against the exe's list.
  */
-const CLEARS_SEAT: ReadonlySet<Lob['kind']> = new Set([0, 5, 7, 39, 41, 42, 48, 51])
+export const CLEARS_SEAT: ReadonlySet<Lob['kind']> = new Set([0, 3, 5, 7, 32, 39, 41, 42, 48, 51])
 
 /**
  * The children of a burst in the order the destructor MADE them. `shardsOf`
@@ -542,9 +546,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         // it. Play caught the hand-detonate going through one — "взрывать руками
         // когда граната тонет ещё можно" — and it goes on sinking instead.
         if (shot.doused) return false
-        // (0x435B90 also turns away a shot still in state 0, its arming frames
-        // — 0x435BB3..0x435BC0. That entry test is not built here: a press in a
-        // grenade's or a bomblet's first frames still takes it.)
+        // (0x435B90's turning away of a shot still arming, 0x435BB3..0x435BC0,
+        // is not built: a `[gap]` in docs/facts/weapons/airburst.md.)
         // **THE ROW SAYS WHETHER A PRESS SETS IT OFF**, its own byte +0x1D and
         // not the contact class (`weapons/missiles.md` § The HAND-DETONATE,
         // 0x435B90): the AIRBURSTS burst where they fly on it though they are
