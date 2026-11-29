@@ -80,6 +80,13 @@ export interface SkillMenu {
   /** The skill under the cursor, or null when the menu is down. */
   chosen(): number | null
   /**
+   * Whether SELECT takes the cell under the cursor: a cell whose amount is 0 is
+   * listed and refused. `[exe]` `skills/menu.md`, the builder writes a cell's
+   * state as 1 when its amount is 0 and 2 otherwise (0x468CEE), and SELECT takes
+   * only a state above 1 (0x493333) — unlimited ones included.
+   */
+  selectable(): boolean
+  /**
    * A skill's icon out of the menu's own art, for anything else that wants
    * to show one — the dashboard's weapon slot does. Null before the archive
    * has decoded, for a skill with no art, and for `null` itself.
@@ -158,6 +165,8 @@ export function createSkillMenu(): SkillMenu {
     },
 
     chosen: () => (up && slots.length > 0 ? slots[cursor].skill : null),
+
+    selectable: () => up && slots.length > 0 && slots[cursor].amount !== 0,
 
     icon: (skill) => (art && skill !== null ? iconFor(art, skill) : null),
 

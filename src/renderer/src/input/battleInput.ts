@@ -248,7 +248,10 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
   const choosable = (): { skill: number; amount: number }[] => {
     const game = host.game()
     if (!game) return []
-    return choosableIn(game.currentPig.carrying, host.battle()?.view().inside ?? null)
+    const battle = host.battle()
+    if (!battle) return choosableIn(game.currentPig.carrying, null, 0)
+    const { inside, aboard } = battle.view()
+    return choosableIn(game.currentPig.carrying, inside, aboard)
   }
 
   /** What a one-shot key DOES, which is the mode's to say: SPACE is a jump in
@@ -288,6 +291,12 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
           // Everything the pig reaches for and HOLDS (three/battle.ts) — SKIP
           // TURN included, which is the correction play asked for: "пропуск хода
           // должен применяться на стрелять, а не на выборе". Nothing fires here.
+          //
+          // A cell with nothing left in it is listed and cannot be taken: the
+          // menu stays up and the hands are left as they were (`[exe]`
+          // `weapons/skill-in-hand.md`, the SELECT's state test 0x493333). A
+          // carrier's EJECT with nobody else aboard is the one that shows.
+          if (!host.skills.selectable()) return
           const skill = host.skills.chosen()
           game.currentPig.holding = skill
           host.skills.close()

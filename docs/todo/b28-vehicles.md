@@ -45,18 +45,16 @@ team-mates" against the tank's "friend or foe".
 way firing does — which had to be stated explicitly, because nothing about a
 ram goes through `attack.ts`: no skill in hand, no `used` answer, and the fire
 ladder never runs. `ram.ts`'s `ramWasAttack` is the rule and `battle.ts` reads
-it. **Picking a chum up is NOT a blow**, on the manual's own word: "picking up
+it.
+
+**EJECT is built** ([../facts/vehicles.md](../facts/vehicles.md) § A troop
+carrier's EJECT): the carrier's one cell, counted, and the last passenger put
+out by the vehicle's own door. **Picking a chum up is NOT a blow**, on the manual's own word: "picking up
 a group of your chums and driving them all across the map in one go" — a group,
 in one go, so the first pickup cannot end the turn.
 
 **What is still NOT built:**
 
-- **EJECT, skill 62.** The manual's way of getting a passenger back out of a
-  carrier. It has no fire-table entry at all, so it lives in the
-  inventory-SELECT table at 0x4935EC and is a different mechanism from every
-  weapon. Until it exists a passenger a carrier picked up can only get out by
-  the ordinary door, on its own turn — the two carriers still offer an EMPTY
-  menu.
 - **Pigs, crates and other hulls as bodies to a hull.** The hull's own
   ellipsoid stops it at the map's solid boxes now
   ([../facts/vehicles.md](../facts/vehicles.md)); a pig, a crate and another
