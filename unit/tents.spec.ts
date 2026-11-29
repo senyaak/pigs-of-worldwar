@@ -49,7 +49,7 @@ const field = (
   })
   const pig = game.players[0].pigs[0]
   pig.health = health
-  const indoors = createIndoors(mapWith(name), (event) => events.push(event))
+  const indoors = createIndoors(mapWith(name), (event) => events.push(event), () => 0)
   return { pig, indoors, events }
 }
 

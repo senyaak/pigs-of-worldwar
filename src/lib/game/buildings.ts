@@ -229,16 +229,3 @@ export const barrelRange = (kind: number): readonly [number, number] | null =>
  * and their arms in the fire table are the toggles (0x47C8A6, 0x47CB13).
  */
 export const INOUT_CLIP = 7
-
-/**
- * How far outside its own box a pig may be and still get in — the remake's, and
- * it is the exe's number applied to a different shape.
- *
- * `0x46ca7f` takes the pig against the building on both horizontal axes and wants
- * `|Δ| < 0x100` on each, or else the two BEARINGS within `0x200` of 4096 — 45°.
- * But the pair it differences comes back out of `0x44e850` and what those two
- * words are is not transcribed, so the 256 is borrowed and not the whole rule:
- * here it is slack around the building's own footprint, which is a shape the
- * remake already has and can be stood against.
- */
-export const ENTER_REACH = 0x100
