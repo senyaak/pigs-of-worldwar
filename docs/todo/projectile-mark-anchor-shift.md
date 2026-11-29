@@ -1,6 +1,6 @@
 # THE MARK'S ANCHOR: the half-width shift along world −x
 
-Left out by senyaak/pigs-of-worldwar#269
+Left out by senyaak/pigs-of-worldwar#269, built in senyaak/pigs-of-worldwar#352
 ([../facts/weapons/projectile-mark.md](../facts/weapons/projectile-mark.md)).
 Before the dll projects the mark, the exe's alignment moves its anchor by half
 the glyph's width in WORLD units along world −x

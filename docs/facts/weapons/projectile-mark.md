@@ -36,9 +36,9 @@
 - `[gap]` **A doused lob shows nothing.** The exe's text test reads the state
   alone, not the sink flag; whether state 1 keeps counting under the water is
   not read. The remake's douse stops the fuse (`lib/game/lobs.ts`), so its
-  mark goes with it. The reading:
+  mark goes with it. The reading: senyaak/pigs-disasm#166,
   [../../todo/projectile-mark-doused-lob.md](../../todo/projectile-mark-doused-lob.md).
 - `[gap]` **The anchor's half-width shift is left out.** The exe's alignment
   moves the anchor w/2 world units along world −x (2 to 4 units, the note's
-  § Where the anchor is); it is not built:
+  § Where the anchor is); it is not built: #352,
   [../../todo/projectile-mark-anchor-shift.md](../../todo/projectile-mark-anchor-shift.md).

@@ -1,6 +1,6 @@
 # A DOUSED LOB'S MARK: does the countdown go on under the water?
 
-Left open by senyaak/pigs-of-worldwar#269
+Left open by senyaak/pigs-of-worldwar#269, read in senyaak/pigs-disasm#166
 ([../facts/weapons/projectile-mark.md](../facts/weapons/projectile-mark.md)).
 The exe prints the countdown over a projectile in state 1 and asks nothing
 else (`weapons/fire/mark-over-projectile.md`, 0x45E281..0x45E290); its douse
