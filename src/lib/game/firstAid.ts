@@ -55,7 +55,7 @@ export const FIRST_AID_POINTS = 50
  * (0x467FF1), so the figure here never goes below zero.
  */
 export function firstAidAmount(pig: Pig, afflicted: boolean): number | null {
-  const deficit = maxHealthFor(pig.pigClass) - pig.health
+  const deficit = maxHealthFor(pig.record) - pig.health
   if (deficit <= 0 && !afflicted) return null
   return Math.max(0, Math.min(deficit, FIRST_AID_POINTS))
 }
