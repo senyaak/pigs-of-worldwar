@@ -14,6 +14,7 @@
 //
 // Pure: numbers in, numbers out, and `hurtPig`'s one announcement.
 
+import type { ClassRecord } from './classRecords'
 import type { Emit, PigId } from './events'
 
 /**
@@ -39,8 +40,8 @@ import type { Emit, PigId } from './events'
  * earlier; this half of the record was missed then.
  *
  * 15 is the ACE - the same 150 as a HERO - and 16 the LEGEND, the 200 that
- * only the final mission fields. Rows 17..23 are real records with no
- * reader found (kits.ts says the same), so they stop here.
+ * only the final mission fields. These are a one-player game's; in a game of
+ * more than one player a pig's health is its family's (`FAMILY_HEALTH`).
  */
 export const CLASS_HEALTH = [
   50, // 0  GRUNT
@@ -62,10 +63,26 @@ export const CLASS_HEALTH = [
   200 // 16 LEGEND
 ]
 
-/** What a pig of this class starts and tops out at. A class off the end of
- * the table is a grunt, the same fallback its art takes (three/soldiers.ts). */
-export const maxHealthFor = (pigClass: number): number =>
-  CLASS_HEALTH[pigClass] ?? CLASS_HEALTH[0]
+/**
+ * The FAMILY records' health, 17..22 — what every pig starts with in a game
+ * of more than one player, whatever its rank inside the family. The
+ * constructor takes it from the picked record in such a game (0x466A8C;
+ * `skills/class-records.md`, read whole by `skills/class-records.py`).
+ */
+export const FAMILY_HEALTH: ReadonlyMap<ClassRecord, number> = new Map<ClassRecord, number>([
+  [17, 60], // the GRUNT
+  [18, 70], // the gunners, 1..3
+  [19, 75], // the engineers, 5..7
+  [20, 70], // the spies, 8..10
+  [21, 70], // the medics, 11..13
+  [22, 65] // the commando and the heroes, 4 and 14 up
+])
+
+/** What a pig built from this record starts and tops out at — the exe's
+ * `[pig+0x3B8]`. A record off the end of the table is a grunt, the same
+ * fallback its art takes (three/soldiers.ts). */
+export const maxHealthFor = (record: ClassRecord): number =>
+  CLASS_HEALTH[record] ?? FAMILY_HEALTH.get(record) ?? CLASS_HEALTH[0]
 
 /**
  * How far past dead a pig comes apart (0x467cb1: `< -0x1e00`, −7680 in

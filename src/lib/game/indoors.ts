@@ -316,7 +316,7 @@ export function createIndoors(
       // less what it has left. A pig already topped up is healed by nothing,
       // and the exe's two `jl` guards say the same: a deficit under zero is
       // not a wound to close.
-      const deficit = maxHealthFor(pig.pigClass) - pig.health
+      const deficit = maxHealthFor(pig.record) - pig.health
       const amount = worth === 'full' ? deficit : Math.min(deficit, TENT_BOOST)
       if (amount <= 0) return
       heal(pig, amount)

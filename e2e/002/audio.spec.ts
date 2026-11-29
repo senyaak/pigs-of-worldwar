@@ -77,6 +77,10 @@ test('the sound banks are numbered lists of files', () => {
   for (const sound of [...Object.values(SURFACE_SOUNDS), SURFACE_DEFAULT, STEP_UNDERLAY])
     expect(names.has(sound), sound).toBe(true)
 
+  // A cue the exe names by NUMBER is the bank's entry at that number.
+  // exe: weapons/fire/hero-five.md, 0x469547 — the press of 51..53 plays 0x4E.
+  expect(battle.entries[0x4e].name).toBe(BATTLE_SOUNDS.pressMutter.sound)
+
   // The night bank ships too and is the same list — the PC release has no
   // separate night set, whatever the two file names promise.
   expect(bank('Audio/sfxnight.srl').entries).toEqual(battle.entries)

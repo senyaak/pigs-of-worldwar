@@ -25,6 +25,7 @@ import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
 import type { Pig } from './game'
 import type { Emit } from './events'
+import { pressMutter } from './pressMutter'
 
 /**
  * How far the hands reach: the search starts its nearest-so-far at 0x100000
@@ -51,9 +52,9 @@ export const HEAL_ARC = (0x200 / 4096) * 2 * Math.PI
 export const HEAL_POINTS = 20
 
 /** What the hands can put back on this body. Zero is a refusal: a body at
- * its class's own ceiling gives the arm nothing to do. */
+ * its own ceiling gives the arm nothing to do. */
 export const healableAmount = (target: Pig): number =>
-  Math.max(0, Math.min(HEAL_POINTS, maxHealthFor(target.pigClass) - target.health))
+  Math.max(0, Math.min(HEAL_POINTS, maxHealthFor(target.record) - target.health))
 
 /**
  * What the last press measured — the reason a heal that did nothing can be
@@ -189,6 +190,10 @@ export function createHealing(world: HealWorld, emit: Emit): Heals {
   return {
     begin(pig) {
       if (playing > 0) return false
+      // The press mutters before anything is looked for: it is `Pig::Fire`'s,
+      // and the cone is searched only by the skill's own arm after it, so a
+      // press that finds nobody mutters too (lib/game/pressMutter.ts).
+      pressMutter(pig, emit)
       const { chosen, candidates } = healTarget(pig, world.pigs())
       const amount = chosen ? healableAmount(chosen) : 0
       report = {

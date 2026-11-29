@@ -13,6 +13,9 @@
 import { existsSync } from 'node:fs'
 
 import { PHASE_ENV } from '../launch'
+import { recordFor } from '../../src/lib/game/classRecords'
+import { FAMILY_HEALTH } from '../../src/lib/game/health'
+import { FAMILY_KIT } from '../../src/lib/game/kits'
 import { expect, leaveBattle, test } from '../app'
 import { tap } from '../controller'
 import { choose, labels, nudge, selection, values } from '../menu'
@@ -119,6 +122,49 @@ test('DONE opens a battle with two real squads in it', async ({ app }) => {
   )
   expect(squads.length, 'a two-sided map').toBe(2)
   for (const squad of squads) expect(squad.pigs.length).toBeGreaterThan(0)
+
+  await leaveBattle(page)
+  await expect(page.locator('#menu')).toBeVisible()
+  expect(app.errors()).toEqual([])
+})
+
+test('DONE s battle is for two players: every pig is built from its family', async ({ app }) => {
+  const { page } = app
+  await open(page)
+  await choose(page, 'DONE', 'multiPlayer')
+  await expect(page.locator('#battle')).toBeVisible()
+
+  // exe: skills/class-records.md, `Pig::Pig` 0x4669DE..0x466A65 — in a game of
+  // more than one player every pig's record is its class's family, 17..22, and
+  // its kit (0x466CB7) and health (0x466A8C) are that record's. The picker has
+  // no team test, so both squads are dressed so. Two slots read PLAYER, so the
+  // battle is for two (ui/multiPlayer.ts, `playersFielded`).
+  const squads = await page.evaluate(() =>
+    (window as unknown as {
+      pow: {
+        debug: {
+          squads(): {
+            pigs: {
+              pigClass: number
+              record: number
+              health: number
+              carrying: { skill: number; amount: number }[]
+            }[]
+          }[]
+        }
+      }
+    }).pow.debug.squads()
+  )
+  const pigs = squads.flatMap((squad) => squad.pigs)
+  expect(pigs.length).toBeGreaterThan(0)
+  for (const pig of pigs) {
+    const family = recordFor(pig.pigClass, 2)
+    expect(pig.record, `class ${pig.pigClass}`).toBe(family)
+    expect(pig.health, `class ${pig.pigClass}`).toBe(FAMILY_HEALTH.get(family))
+    expect(pig.carrying, `class ${pig.pigClass}`).toEqual(
+      (FAMILY_KIT.get(family) ?? []).map(([skill, amount]) => ({ skill, amount }))
+    )
+  }
 
   await leaveBattle(page)
   await expect(page.locator('#menu')).toBeVisible()

@@ -37,6 +37,7 @@ import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
 import type { Pig } from './game'
 import type { Emit } from './events'
+import { pressMutter } from './pressMutter'
 
 /**
  * What one kit puts back, at most: `0x1900` = 6400 in 128ths, FIFTY points
@@ -55,7 +56,7 @@ export const FIRST_AID_POINTS = 50
  * (0x467FF1), so the figure here never goes below zero.
  */
 export function firstAidAmount(pig: Pig, afflicted: boolean): number | null {
-  const deficit = maxHealthFor(pig.pigClass) - pig.health
+  const deficit = maxHealthFor(pig.record) - pig.health
   if (deficit <= 0 && !afflicted) return null
   return Math.max(0, Math.min(deficit, FIRST_AID_POINTS))
 }
@@ -124,6 +125,8 @@ export function createFirstAid(world: FirstAidWorld, emit: Emit): FirstAid {
   return {
     begin(pig) {
       if (pending) return false
+      // The press mutters at once, ahead of the fuse (lib/game/pressMutter.ts).
+      pressMutter(pig, emit)
       pending = { pig, stage: 'fuse', left: FIRE_FUSE }
       return true
     },

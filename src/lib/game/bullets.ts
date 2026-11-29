@@ -297,7 +297,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         if (pig.hidden) return 'hard'
         const amount = Math.min(
           row.heal / DAMAGE_UNIT,
-          Math.max(0, maxHealthFor(pig.pigClass) - pig.health)
+          Math.max(0, maxHealthFor(pig.record) - pig.health)
         )
         heal(pig, amount)
         emit({ kind: 'healed', at: body, amount, pig: pig.id })

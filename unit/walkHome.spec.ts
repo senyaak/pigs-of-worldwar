@@ -54,6 +54,7 @@ const pigAt = (x: number, z: number, id = 1): Pig =>
     body: NO_BODY,
     heading: 0,
     pigClass: 0,
+    record: 0,
     gone: false,
     parachutes: false
   }) as unknown as Pig

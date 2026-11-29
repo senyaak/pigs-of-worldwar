@@ -39,6 +39,7 @@ const pigAt = (health = 75): Pig =>
     body: NO_BODY,
     heading: 0,
     pigClass: 8,
+    record: 8,
     gone: false,
     parachutes: false
   }) as unknown as Pig
