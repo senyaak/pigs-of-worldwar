@@ -68,6 +68,8 @@ export interface AttackParts {
   /** …and the last resort, which spends the pig itself
    * (lib/game/suicide.ts). */
   sacrifice: { begin(pig: Pig): boolean }
+  /** …and the first-aid kit, laid on the pig itself (lib/game/firstAid.ts). */
+  firstAid: { begin(pig: Pig): boolean }
   /** The JETPACK (lib/game/jetpack.ts): it takes off at the end of the
    * shot's fuse the way a round leaves, and a press while somebody rides it
    * lets go of it. */
@@ -239,6 +241,12 @@ export function createAttack(parts: AttackParts): Attack {
       // `begin` turns down.
       if (acting.holding === SKILL.SUICIDE) {
         return parts.sacrifice.begin(acting) ? 'used' : 'none'
+      }
+      // The MEDIC kit lights its own fuse: no gauge, no flight, no battle cry
+      // — `Pig::Fire`'s arm for 51..53 makes none — and the points go back on
+      // the pig itself when clip 81 has run (lib/game/firstAid.ts).
+      if (acting.holding === SKILL.MEDIC) {
+        return parts.firstAid.begin(acting) ? 'used' : 'none'
       }
       // The JETPACK goes through `Pig::Fire` like a gun: no gauge — the fire
       // routine's arm for 28, 49 and 50 hands it the full charge (0x493f25,

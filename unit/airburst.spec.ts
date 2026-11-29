@@ -150,6 +150,7 @@ function fireOne(aim: number): {
     pockets: { begin: () => false },
     hides: { begin: () => false },
     sacrifice: { begin: () => false },
+    firstAid: { begin: () => false },
     jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
     mines: { lay: () => false },
     sights: { refuse: () => {}, angle: () => aim } as unknown as Sights,

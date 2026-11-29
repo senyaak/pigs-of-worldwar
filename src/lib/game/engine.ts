@@ -39,6 +39,7 @@ import { createPockets } from './pickpocket'
 import type { Pockets } from './pickpocket'
 import { createHide, startsHidden } from './hide'
 import { createSacrifice } from './suicide'
+import { createFirstAid } from './firstAid'
 import { createJetpack } from './jetpack'
 import type { Jetpack } from './jetpack'
 import type { Hides } from './hide'
@@ -613,6 +614,12 @@ export function createEngine(parts: EngineParts): Engine {
     { pigs, targets, present, training, fling, groundNormal, soak, clips: world.clips },
     bus.emit
   )
+  /** …and the MEDIC kit, which heals the pig that uses it — and cures it at
+   * full health, the medicine ball's gate (lib/game/firstAid.ts). */
+  const firstAid = createFirstAid(
+    { clips: world.clips, afflicted: (pig) => poison.poisoned(pig) },
+    bus.emit
+  )
 
   /** …and the JETPACK, whose pack comes down as a blast of its own and whose
    * pilot is the battle's acting pig: thrown off the top, it takes the
@@ -685,6 +692,7 @@ export function createEngine(parts: EngineParts): Engine {
     pockets,
     hides,
     sacrifice,
+    firstAid,
     jetpack,
     tumbles,
     corpses,
