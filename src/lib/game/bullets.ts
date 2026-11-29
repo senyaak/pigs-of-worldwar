@@ -26,7 +26,7 @@ import { heal, hurt, hurtPig, isDead, maxHealthFor } from './health'
 import { originY } from './body'
 import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
-import { clearsCarrier } from './barrel'
+import { clearsCarrier, shotHeading } from './barrel'
 import type { Mounted } from './barrel'
 import type { Pig } from './game'
 import type { Mines } from './mines'
@@ -401,7 +401,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       const shot = fireShot(
         skill,
         from,
-        pig.heading + (jitter() / AIM_UNITS) * 2 * Math.PI,
+        shotHeading(pig, mounted) + (jitter() / AIM_UNITS) * 2 * Math.PI,
         aim + jitter()
       )
       if (!shot) throw new Error(`skill ${skill} is not a gun`)

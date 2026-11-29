@@ -41,8 +41,19 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   (`objects/buildings.md`, 0x4402B0, the request over four at 0x4402DD); only
   those two of the six buildings turn (0x4402CC). A hull turns at half a pig's
   turn, every kind alike (`objects/vehicles.md`, 0x49B9E5). The pig inside a
-  building is seated at the building's heading every frame (0x4400B0), so the
-  round, which takes the pig's heading, leaves the way the barrel points.
+  building is seated at the building's heading every frame (0x4400B0).
+
+- `[exe]` **The round leaves the way the carrier points, never the way the pig
+  inside faces.** A tank's three arms take the shot's bearing off the barrel
+  object (`0x43EB70` against `[[pig+0x170]+0xA0]`, 0x47B7D2), which turns with
+  the hull; a pillbox's two take the building's own yaw, negated
+  (0x47A156..0x47A16F) (`objects/barrels.md` § The round,
+  `weapons/emplaced.md`). So the gun points along the hull or the building
+  whatever the pig's heading is (`lib/game/barrel.ts` `carrierHeading`). A
+  tank has no turret that turns on its own: left and right turn the hull, and
+  aiming at something means pointing the hull at it. The exe's vehicle bearing
+  also carries the hull's tilt; nothing tilts here yet
+  ([b28-vehicles.md](../todo/b28-vehicles.md)).
 
 - `[exe]` **The round leaves from the barrel's tip** — the hinge plus the tip
   down the tilted barrel (0x43EC90) — and a tip under the ground is put 64 over
