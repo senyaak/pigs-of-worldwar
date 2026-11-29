@@ -46,7 +46,9 @@ export const committed = ({
   // THROWN, not planted: a charge lying at the pig's feet is exactly what it
   // has to be able to run away from (lib/game/lobs.ts `thrown`).
   grenades.thrown() > 0 ||
-  shots.live().length > 0
+  // …and a gun still shooting: a round in the air, or a burst between two
+  // rounds (lib/game/bullets.ts `busy`).
+  shots.busy()
 
 /**
  * Whether the WORLD is still doing something — what every one of the exe's
@@ -74,7 +76,7 @@ export const settling = ({
   // `[0x537FC0]`, the first test of the wait (0x495288, lib/game/walkHome.ts).
   walkHome.waiting() > 0 ||
   effects.busy() ||
-  shots.live().length > 0 ||
+  shots.busy() ||
   grenades.live() > 0 ||
   // A mine that has been trodden on and has not gone off yet: four tenths of a
   // second, and nothing may hand the turn over inside it (lib/game/mines.ts).
@@ -145,7 +147,7 @@ export const stageStill = ({
   state
 }: BattleCore): boolean =>
   walkHome.waiting() === 0 &&
-  shots.live().length === 0 &&
+  !shots.busy() &&
   grenades.live() === 0 &&
   mines.live() === 0 &&
   tumbles.live() === 0 &&

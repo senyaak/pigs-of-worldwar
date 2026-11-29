@@ -407,7 +407,8 @@ export function createAttack(parts: AttackParts): Attack {
     firing: () => firing,
     settled() {
       if (firing?.phase !== 'flight') return false
-      if (shots.live().length > 0 || grenades.live() > 0) return false
+      // `busy`, not `live`: a burst is not over between two of its rounds.
+      if (shots.busy() || grenades.live() > 0) return false
       firing = null
       return true
     },

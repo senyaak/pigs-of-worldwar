@@ -47,7 +47,7 @@ const rig = (): { attack: ReturnType<typeof createAttack>; barks: () => number }
   let barks = 0
   let swinging = false
   const parts: AttackParts = {
-    shots: { live: () => [] } as unknown as Bullets,
+    shots: { live: () => [], busy: () => false, bursting: () => false } as unknown as Bullets,
     grenades: { thrown: () => 0 } as unknown as Lobs,
     swings: {
       begin: (pig: Pig) => {
