@@ -35,10 +35,10 @@ wired into the battle yet, so in play the fire key still does not answer it
 - `[gap]` **Not built yet** (senyaak/pigs-of-worldwar#52): the targeting view
   itself — the camera over the field, the cursor the arrow keys move
   (`weapons/targeting.md` has the read), where the view settles
-  (senyaak/pigs-disasm#TBD-mode9) — the presses wired into the fire ladder,
+  (senyaak/pigs-disasm#133) — the presses wired into the fire ladder,
   the marker the placement leaves (effect 5) and the squeal, and the missile
   on screen: its model, trail, launch and burst sounds, and camera mode 0x0A
   riding it.
 - `[gap]` **It meets only the landscape and water**: a building, a vehicle
   or a pig body in its path is flown through; what kind 35 does on such a
-  contact is not read (senyaak/pigs-disasm#TBD-contact).
+  contact is not read (senyaak/pigs-disasm#134).
