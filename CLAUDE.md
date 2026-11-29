@@ -59,7 +59,8 @@ the exe, and before saying anything is not there. An arm of a routine is read
 from its first instruction to its last.
 
 **Play's memory of the original beats an ambiguous reading.** Record it
-verbatim and tag it `[play]`. `[deliberate]` and `[CHECK — remake]` are open
+verbatim and tag it `[play]`. Not for the fleet until rc1: there the exe
+answers everything ([docs/fleet/project.md](docs/fleet/project.md) § Sources). `[deliberate]` and `[CHECK — remake]` are open
 questions, not decisions (the legend is in
 [docs/facts/](docs/facts/README.md)).
 

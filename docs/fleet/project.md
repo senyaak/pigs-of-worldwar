@@ -35,8 +35,8 @@ Two facts shape everything below:
 | may contain | anything read out of the exe: listings, pseudocode, the reasoning | behaviour in words, the numbers the code needs, citations (a disasm path and an address), at most one instruction quoted as evidence |
 
 - A `needs-owner` question goes in `senyaak/pigs-disasm`, from its template
-  `.github/ISSUE_TEMPLATE/needs-owner.md`, because it usually turns on how the
-  exe reads.
+  `.github/ISSUE_TEMPLATE/needs-owner.md`. A question about how the original
+  behaves is never one: it is a `read` (§ Sources).
 - A dependency across the two is written in full, `senyaak/pigs-disasm#12`,
   so it links. Work that spans both has one PR in each, the code PR saying
   `Pairs with senyaak/pigs-disasm#<n>`.
@@ -89,10 +89,23 @@ pop at half volume`. A `[CHECK — remake]` invention is not allowed in new
 work; an existing `[deliberate]` or `[CHECK — remake]` built on is re-read
 first, because most of them turned out to be misreadings.
 
-**What only the owner can settle**: how the original LOOKED or FELT when a
-reading is ambiguous, or a change to something already ruled `[play]`.
-"Follow the exe or keep ours?" is never a question — follow the exe, unless
-the remake's behaviour is a `[play]` ruling.
+**Until rc1, the exe answers everything.** The remake is built from the exe
+first, all of it; rc1 is cut when that is done, and only then does the owner
+play it and say where it departs. Until then, in fleet work:
+
+- A question about how the original behaves, looks or sounds is a `read`
+  issue, never a `needs-owner` one. A reading that is hard or ambiguous gets
+  more reading, not the owner's memory.
+- Where the exe contradicts a `[play]` ruling, the exe wins: the build follows
+  it and the `[play]` line is replaced by the reading. A screenshot or a
+  memory may be of another platform, such as the PS1; the PC exe is the spec.
+- "Follow the exe or keep ours?" is never a question: follow the exe.
+- `needs-owner` is left for what no source holds: what the remake does where
+  the original has nothing, and scope.
+
+This replaces, for fleet work until rc1, the line in
+[../../CLAUDE.md](../../CLAUDE.md) that play's memory beats an ambiguous
+reading.
 
 ## Decisions
 
