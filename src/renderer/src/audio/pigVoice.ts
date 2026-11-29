@@ -98,7 +98,8 @@ export const TURN_HURT = 10
  * [squad+6]+1, …)` — category 3, twelve lines, walked in strict rotation on
  * the squad's OWN byte 6 (wraps past 11 at 0x46f95c), the third counter
  * beside the shot's and the turn's. A DROWNED pig plays `P_DROWN` instead
- * and a gassed one `P_SICK` — the phrase is the dry, unpoisoned death's.
+ * and a gassed one `P_SICK` (0x46F920) — the phrase is the dry, unpoisoned
+ * death's, and which it is is audio/pigNoise.ts's to say.
  */
 export const DEATH_LINES = 12
 const DEATH_CATEGORY = 3
@@ -130,7 +131,8 @@ export interface PigVoice {
   turn(voice: number, health: number, language?: string): void
   /** …and the DEATH line, spoken as the dying clip starts (the `dying`
    * event, lib/game/corpses.ts) — never at the blow, and never for a
-   * drowned pig, whose noise is the gurgle (audio/battleAudio.ts). */
+   * drowned or a poisoned pig, whose noise is the gurgle or P_SICK
+   * (audio/pigNoise.ts). */
   death(voice: number, language?: string): void
   /** Every file played, in order: the only way a spec can hear this. */
   spoken(): string[]

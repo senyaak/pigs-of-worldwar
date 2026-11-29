@@ -36,11 +36,20 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
 - `[exe]` **Going in or out is settled when the clip ends**: 60 and 61 go from the
   end of the sequence (0x46E3E9, 0x473600) to the toggles in the fire table (0x47C8A6,
   0x47CB13). That is where a pig going in stops being drawn (0x47CAB0, 0x47CB64).
-- `[gap]` Not built: the angle a pig sits at inside (0x47CB98, 0x47CAE4), and what a
-  vehicle's toggle does to a pig that comes out on a wall tile (0x47CA0E). A vehicle
+- `[exe]` **Stood on a wall tile, a pig is thrown off it on the next frame**: inside the
+  same test that stands him on the ground, the vehicle's toggle asks whether the spot
+  is wall (0x47CA0E) and sets the wedge count to 26 (0x47CA1E), one past the 25 the
+  pig update throws at (0x46D8A9). So he gets at once the hop off a wall that a pig
+  walking in gets after 25 frames ([walls-and-slopes.md](walls-and-slopes.md)). A pig
+  left higher than 0x20 over the ground is not asked, and a building's toggle has no
+  such test.
+  `wedgeOnLeaving` in `lib/game/doorway.ts`.
+- `[gap]` Not built: the angle a pig sits at inside (0x47CB98, 0x47CAE4). A vehicle
   stored at any other yaw is turned by the yaw negated (0x499C76), where `boxOf` turns
   every record by the yaw itself; no shipped map has one.
-- `[exe]` Three simplifications of what is known: the steps are not truncated to whole
+- `[exe]` Four simplifications of what is known: the steps are not truncated to whole
   units, a pig coming out starts from the mount's exact middle rather than the
-  seventeenth past it the glide in left it at, and the glide moves the pig's soles
-  where the exe moves its body's origin.
+  seventeenth past it the glide in left it at, the glide moves the pig's soles
+  where the exe moves its body's origin, and the wall-tile exit's "something changed"
+  flag (0x47CA17, the one every wedged frame raises, 0x46FE83) is not raised: the
+  remake's waits do not count a wedged frame, and see the hop from the frame after.

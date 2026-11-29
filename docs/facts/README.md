@@ -53,7 +53,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [movement.md](movement.md) — contact softening and the turn ramp, both unmodelled; a flying pig's landing ladder
 - [nations.md](nations.md) — nation against skin, the enemy's nation, hats, repaints
 - [pause.md](pause.md) — the pause, its flying camera, its menu and font, ABORT, a battle stepping only once shown
-- [pig-voices.md](pig-voices.md) — a shot and a swing say one line from one rotation; the swing does not wait for it
+- [pig-voices.md](pig-voices.md) — a shot and a swing say one line from one rotation; the swing does not wait for it; a poisoned pig makes P_SICK, never a cough
 - [pigmap.md](pigmap.md) — territories are grey masks added to the map
 - [proving-ground.md](proving-ground.md) — the remake's own test map: its layout, where its ground, records and models come from
 - [ranks.md](ranks.md) — a class's badge and stripes, the two rows past HERO, and what lies past the table
@@ -71,6 +71,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [water.md](water.md) — water is see-through art, how it is drawn, and when a thrown thing skips off it
 - [weapons/airburst.md](weapons/airburst.md) — the airburst bursts on contact and throws five sub-shells
 - [weapons/blast.md](weapons/blast.md) — what a blast does to a pig, and where the remake is short of it
+- [weapons/bursts.md](weapons/bursts.md) — the rifle burst and the machine gun loose a burst a press
 - [weapons/gas.md](weapons/gas.md) — the poison gas streams
 - [weapons/hide-and-pickpocket.md](weapons/hide-and-pickpocket.md) — the bush and the whole stolen slot
 - [weapons/mines.md](weapons/mines.md) — what a projectile does to a mine in the ground

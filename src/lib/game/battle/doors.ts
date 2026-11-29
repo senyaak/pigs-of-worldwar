@@ -11,7 +11,8 @@ import {
   doorwayStart,
   exitHeading,
   exitSpot,
-  heightOnLeaving
+  heightOnLeaving,
+  wedgeOnLeaving
 } from '../doorway'
 import type { Pig } from '../game'
 import { copyLocomotion, createLocomotion } from '../locomotion'
@@ -120,8 +121,12 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
     const { x, z, heading } = state.loco
     const ground = query.height(x, z)
     const y = heightOnLeaving(mount, ground, state.loco.y)
+    // …and stood on a wall tile, he is on the wedge clock already, past the throw:
+    // the next frame hops him off it (0x47CA0E..0x47CA1E).
+    const wedged = wedgeOnLeaving(mount, ground, state.loco.y, !query.walkable(x, z))
     state.loco = createLocomotion(query, x, z, heading, { y, obstruction: scenery.obstacles })
     state.loco.y = y
+    state.loco.wedgedSeconds = wedged
     if (y !== ground) state.loco.airborne = { vx: 0, vy: 0, vz: 0, bouncing: false, pushIn: null }
     return true
   }

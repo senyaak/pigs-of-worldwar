@@ -132,7 +132,7 @@ function fireSuper(): {
     }
   )
   const attack = createAttack({
-    shots: { live: () => [] } as unknown as Bullets,
+    shots: { live: () => [], busy: () => false, bursting: () => false } as unknown as Bullets,
     grenades: lobs,
     swings: { begin: () => false } as unknown as Strikes,
     heals: { begin: () => false } as unknown as Heals,
