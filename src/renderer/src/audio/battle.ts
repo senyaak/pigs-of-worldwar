@@ -415,6 +415,15 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   healHands: { sound: 'P_HEAL', volume: 100, pitch: 100 },
   healRefused: { sound: 'P_OWW', volume: 100, pitch: 100 },
+  /**
+   * The PRESS of 51 SUICIDE, 52 HEALING HANDS and 53 MEDIC. Decoded, mix and
+   * all: `Pig::Fire`'s arm for the three (0x469518) plays index **0x4E at
+   * 100/100** at the pig (0x469547) in place of a battle cry
+   * (`weapons/fire/hero-five.md`), and index 78 of `Audio/sfxday.srl` is
+   * **P_MUTTER**, "swearing under its breath" — the same sample the idle
+   * cycle's mutter names for that index (`anim/idle.md`).
+   */
+  pressMutter: { sound: 'P_MUTTER', volume: 100, pitch: 100 },
   /** The skill menu driving in. A name pick, like the movement ones: the
    * bank's own S_OPEN sits beside S_SELECT and S_CLOCK, which is the family
    * of interface noises, and the exe's menu mode is not decoded far enough

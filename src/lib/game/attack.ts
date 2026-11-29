@@ -243,7 +243,8 @@ export function createAttack(parts: AttackParts): Attack {
         return parts.sacrifice.begin(acting) ? 'used' : 'none'
       }
       // The MEDIC kit lights its own fuse: no gauge, no flight, no battle cry
-      // — `Pig::Fire`'s arm for 51..53 makes none — and the points go back on
+      // — `Pig::Fire`'s arm for 51..53 makes none, it mutters instead
+      // (lib/game/pressMutter.ts) — and the points go back on
       // the pig itself when clip 81 has run (lib/game/firstAid.ts).
       if (acting.holding === SKILL.MEDIC) {
         return parts.firstAid.begin(acting) ? 'used' : 'none'

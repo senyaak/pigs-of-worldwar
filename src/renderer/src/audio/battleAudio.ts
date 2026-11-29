@@ -224,6 +224,9 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // which address that came from and why it is not the heal's).
       healBegan: () => playCue(bank(), BATTLE_SOUNDS.healHands),
       healFailed: () => playCue(bank(), BATTLE_SOUNDS.healRefused),
+      // The press of 51..53 mutters, at once and whatever the skill then
+      // finds — `Pig::Fire`'s own arm for the three (audio/battle.ts).
+      muttered: () => playCue(bank(), BATTLE_SOUNDS.pressMutter),
       // The pocket picked: the thief sniggers — the exe's own rand%3 over
       // P_LAUGH1-3 at 60 — and a whiff complains with P_OWW, both of the
       // arm's failure exits alike (weapons/espionage.md in the disasm repo).
