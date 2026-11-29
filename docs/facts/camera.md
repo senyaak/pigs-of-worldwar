@@ -38,7 +38,8 @@
   the snap branch (0x4A36C0..0x4A3894) no caller is seen taking, not built.
   A press the remake refuses on its own — a HEALING HANDS with nobody in the
   cone, which plays no clip here (`lib/game/healing.ts`) — raises no press
-  view, though in the exe `Pig::Fire` has already asked for it. 56
+  view, though in the exe `Pig::Fire` has already asked for it
+  (senyaak/pigs-of-worldwar#341). 56
   SHOCKWAVE itself is not built yet, so its press view waits for it
   (`docs/todo/b23-hero-kit.md`).
 
