@@ -299,7 +299,7 @@ export function mend(at: Point, charge: Charge, world: BlastWorld, emit: Emit): 
     const reach = shareAt(body.x - at.x, body.y - at.y, body.z - at.z)
     // Out of the field entirely: not even the cure reaches it.
     if (reach <= 0) continue
-    const amount = Math.min(reach, Math.max(0, maxHealthFor(pig.pigClass) - pig.health))
+    const amount = Math.min(reach, Math.max(0, maxHealthFor(pig.record) - pig.health))
     if (amount <= 0 && !world.afflicted?.(pig)) continue
     heal(pig, amount)
     emit({ kind: 'healed', at: body, amount, pig: pig.id })

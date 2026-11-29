@@ -32,7 +32,7 @@ import type { Pig, Player } from '../src/lib/game/game'
 import { LARD } from '../src/lib/game/nations'
 
 const pig = (name: string, pigClass: number, x = 0, z = 0, health = 50): Pig =>
-  ({ id: name.length, name, index: 0, health, carrying: [], holding: null, position: { x, y: 0, z }, heading: 0, pigClass, parachutes: false }) as unknown as Pig
+  ({ id: name.length, name, index: 0, health, carrying: [], holding: null, position: { x, y: 0, z }, heading: 0, pigClass, record: pigClass, parachutes: false }) as unknown as Pig
 
 const team = (name: string, pigs: Pig[], activePig = 0, nation = 0): Player => ({ name, nation, pigs, activePig })
 

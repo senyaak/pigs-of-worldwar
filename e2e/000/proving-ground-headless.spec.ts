@@ -435,8 +435,8 @@ test('a dummy killed by a real blow dies its whole death, and at the next turn i
   expect(isDead(victim)).toBe(false)
   expect(victim.gone).toBe(false)
   // exe: the class table at 0x4d02e0 (lib/game/health.ts, lib/game/kits.ts).
-  expect(victim.health).toBe(maxHealthFor(victim.pigClass))
-  expect(victim.carrying).toEqual(outfit(victim.pigClass))
+  expect(victim.health).toBe(maxHealthFor(victim.record))
+  expect(victim.carrying).toEqual(outfit(victim.record))
   expect(victim.holding).toBeNull()
   expect(victim.hidden).toBe(false)
   // [play]: the facts' "its own place on the strip", not where the charge left it.
@@ -460,7 +460,7 @@ test('all four killed in one turn: the battle carries on, and all four are up at
   toNextTurn(battle, 'the turn is handed over')
   expect(heard.filter((event) => event.kind === 'missionOver')).toEqual([])
   expect(battle.engine.battle.view().ending).toBeNull()
-  expect(dummies.map((dummy) => dummy.health)).toEqual(dummies.map((dummy) => maxHealthFor(dummy.pigClass)))
+  expect(dummies.map((dummy) => dummy.health)).toEqual(dummies.map((dummy) => maxHealthFor(dummy.record)))
   expect(dummies.map(standing)).toEqual(started)
   expect(turnsBegun(heard).at(-1), "it is a dummy's turn").toMatchObject({ player: 1, computer: true })
 })
@@ -536,7 +536,7 @@ test('a dummy that fell poisoned does not take the bite on the turn it comes bac
   expect(bites(first)).toBe(1)
   expect(turnsBegun(heard).at(-1), 'the card reads a full health').toMatchObject({
     player: 1,
-    health: maxHealthFor(first.pigClass)
+    health: maxHealthFor(first.record)
   })
 })
 
@@ -564,7 +564,7 @@ test('a dummy only wounded keeps its wounds and stays where the blow left it', a
     'the turn is handed over'
   )
 
-  expect(health, 'it was hurt').toBeLessThan(maxHealthFor(victim.pigClass))
+  expect(health, 'it was hurt').toBeLessThan(maxHealthFor(victim.record))
   expect(isDead(victim), 'not killed').toBe(false)
   expect(left).not.toEqual(started)
   expect(victim.health, 'over the handover').toBe(health)

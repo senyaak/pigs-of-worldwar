@@ -634,9 +634,9 @@ async function startCampaign(name: string, nation: number): Promise<void> {
 }
 
 const multiPlayer = initMultiPlayer({
-  onStart: (map) => {
+  onStart: (map, players) => {
     campaignBattle = false
-    void battle.open(map, true).then((ok) => ok && show('battle'))
+    void battle.open(map, true, [], undefined, players).then((ok) => ok && show('battle'))
   },
   onBack: () => show('menu')
 })

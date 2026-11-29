@@ -61,8 +61,8 @@ export function createProvingDummies(world: DummyWorld, emit: Emit): ProvingDumm
   const raise = (pig: Pig, at: Pig['position'], heading: number): void => {
     pig.position = { ...at }
     pig.heading = heading
-    pig.health = maxHealthFor(pig.pigClass)
-    pig.carrying = outfit(pig.pigClass)
+    pig.health = maxHealthFor(pig.record)
+    pig.carrying = outfit(pig.record)
     pig.holding = null
     pig.gone = false
     poison.cure(pig.id)

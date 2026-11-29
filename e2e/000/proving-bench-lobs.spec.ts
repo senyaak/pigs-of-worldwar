@@ -640,7 +640,7 @@ test('33 MEDICINE BALL: 300 a frame, a 152-frame fuse, 40 points put back and no
 
   // Five points short: the clamp to what is missing.
   const bench = await openBench()
-  const ceiling = maxHealthFor(bench.dummies[0].pigClass)
+  const ceiling = maxHealthFor(bench.dummies[0].record)
   const nearlyWhole = await atTheCore(MEDICINE_BALL, flight, ceiling - 5)
   // exe: weapons/medic.md, 0x4778C6: min(missing, falloff).
   expect(nearlyWhole.healed).toEqual([5])

@@ -476,7 +476,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * so this is what it asserts on instead. */
       sounds: () => parts.sounds(),
       /** The squads as they were fielded — where each pig started, what class
-       * the map called it, and which art it actually wears. */
+       * the map called it, which record it was built from, what it carries,
+       * and which art it actually wears. */
       squads: () =>
         game.players.map((player) => ({
           name: player.name,
@@ -485,6 +486,9 @@ export function exposeBattleDebug(parts: DebugParts): void {
           pigs: player.pigs.map((pig) => ({
             name: pig.name,
             pigClass: pig.pigClass,
+            record: pig.record,
+            health: pig.health,
+            carrying: pig.carrying.map((slot) => ({ skill: slot.skill, amount: slot.amount })),
             art: squad.of(pig.id)?.art ?? '',
             hat: squad.of(pig.id)?.hat ?? false,
             x: pig.position.x,

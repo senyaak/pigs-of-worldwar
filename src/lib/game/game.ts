@@ -6,6 +6,8 @@
 // player fields their pigs in order — every time a player's turn comes up,
 // the next pig of that squad is the one that acts.
 
+import { ONE_PLAYER, recordFor } from './classRecords'
+import type { ClassRecord } from './classRecords'
 import type { Slot } from './inventory'
 import { outfit } from './kits'
 import { isDead, maxHealthFor } from './health'
@@ -60,7 +62,7 @@ export interface Pig {
    */
   voice: number
   /**
-   * Points, and its CLASS says how many it started with — a grunt fifty, a
+   * Points, and its RECORD says how many it started with — a grunt fifty, a
    * heavy a hundred and twenty (lib/game/health.ts). At or below zero the pig
    * is dead; nothing here caps it above, because the original's heal does
    * not either.
@@ -75,7 +77,7 @@ export interface Pig {
   exertion: number
   /** What it is carrying: up to fifteen skills, in the order they were
    * picked up (lib/game/inventory.ts). A pig steps in already holding its
-   * class's own kit (lib/game/kits.ts); the crates top it up. */
+   * record's kit (lib/game/kits.ts); the crates top it up. */
   carrying: Slot[]
   /** The skill chosen out of the menu, or null for empty hands. The pig
    * takes its model in hand and aims it (lib/game/weapons.ts, aim.ts);
@@ -98,6 +100,13 @@ export interface Pig {
   heading: number
   /** Class index — what the pig is, before it is anywhere. */
   pigClass: number
+  /**
+   * Which record of the class table it was built from: its class in a game of
+   * one player, its family 17..22 in a game of more (lib/game/classRecords.ts).
+   * Its kit came from it and its health ceiling is it (lib/game/health.ts,
+   * `maxHealthFor`) — the exe keeps the ceiling it worked out at `[pig+0x3B8]`.
+   */
+  record: ClassRecord
   /**
    * The body is OFF the map: its death has finished playing out and only the
    * boots are left (lib/game/corpses.ts) — the exe's state 8 against DEAD's 6
@@ -244,8 +253,17 @@ export class Game {
   private timeLeftSeconds: number
   /** Seconds left of the pause at the top of the turn (TURN_START_SECONDS). */
   private startingFor = TURN_START_SECONDS
+  /**
+   * How many PLAYERS the game is for — the exe's `[0x5206F0]`, not how many
+   * sides stand on the map: the campaign is one player against two sides
+   * (lib/game/muster.ts, `PLAYERS`), and a MULTI-PLAYER battle is as many as
+   * its screen fields (ui/multiPlayer.ts). It picks the record every pig is
+   * built from (lib/game/classRecords.ts).
+   */
+  readonly playerCount: number
 
-  constructor(config: GameConfig) {
+  constructor(config: GameConfig, players: number = ONE_PLAYER) {
+    this.playerCount = players
     // One is allowed: the training ground fields a single pig, and the turn
     // rotation over one player is simply that pig, turn after turn.
     if (config.players.length < 1) throw new Error('a game needs a player')
@@ -269,20 +287,24 @@ export class Game {
         pigs: player.pigNames.map((name, index) => {
           const at = config.spawns[spawn++]
           const pigClass = at.pigClass ?? GRUNT
+          // The record the kit and the health come from: the class itself with
+          // one player, its family with more (`Pig::Pig` 0x4669DE..0x466A65).
+          const record = recordFor(pigClass, players)
           if (at.startsInside === true) inside.add(id)
           return {
             id: id++,
             name,
             index,
             voice: player.pigVoices?.[index] ?? (index % VOICE_COUNT) + 1,
-            health: maxHealthFor(pigClass),
+            health: maxHealthFor(record),
             exertion: 0,
-            carrying: outfit(pigClass),
+            carrying: outfit(record),
             holding: null,
             position: { x: at.x, y: at.y ?? 0, z: at.z },
             body: at.body ?? NO_BODY,
             heading: at.heading ?? 0,
             pigClass,
+            record,
             gone: false,
             hidden: false,
             parachutes: at.parachutes ?? false
