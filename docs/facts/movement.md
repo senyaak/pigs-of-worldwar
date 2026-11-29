@@ -56,4 +56,4 @@
 - `[gap]` **The edge look-ahead is a grunt's step.** A pig walks at its
   record's grant ([class-records.md](class-records.md)), but the test one
   step ahead (`TryMove`) still looks a grunt's 52 out (`LOOK_AHEAD` in
-  `src/lib/game/movement.ts`), where a 15's step is 60.
+  `src/lib/game/movement.ts`), where a 15's step is 60 — #348.
