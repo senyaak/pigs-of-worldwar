@@ -22,6 +22,13 @@
   0x47A5BD, 0x47A6B2). `weapons/fire/burst.md`, "One round, one call". So
   `fired` goes out once a round, where the shotgun's ten pellets are one call
   and one report.
+- `[exe]` **What a burst sounds like.** 10's round is its own `L_HVYMG` (index
+  0x26) at volume 100 and pitch 85 (0x47A6B2). 14's round makes no sound at
+  all; the BURST plays `L_FLAME` (index 0x25) at 100/100 on frames 20 and 60
+  (0x479D0C..0x479E3C), so a flame thrower's press is heard as two sounds,
+  not seventeen. `weapons/fire/burst.md`. Built as `BARREL_SOUND` and
+  `BURST_SOUND` (`src/renderer/src/audio/battle.ts`), the burst's frames as
+  `Cadence.noise` and the `burstNoise` event (lib/game/bullets.ts).
 - `[exe]` **The press spends one round of the slot; the burst's rounds spend
   none** (0x469795, `weapons/fire/burst.md`). `attack.ts` spends at the press,
   as for every gun.

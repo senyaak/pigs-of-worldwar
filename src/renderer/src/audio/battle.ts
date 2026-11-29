@@ -546,6 +546,21 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * same file as the rifle at nine tenths of the rate. `weapons/fire/bazooka.md`.
    */
   sniper: { sound: 'L_RIFLE', volume: 100, pitch: 90 },
+  /**
+   * The HEAVY M-GUN going off, once a ROUND of its burst. Skill 10's arm
+   * (0x47A67D, entry 0x47CF9C of the table at 0x47cf8c) plays index **0x26**
+   * at volume 100 and pitch **0x55 = 85** at 0x47A6B2 — and index 38 of
+   * `Audio/sfxday.srl` is **`L_HVYMG`**. `weapons/fire/burst.md`.
+   */
+  heavyMg: { sound: 'L_HVYMG', volume: 100, pitch: 85 },
+  /**
+   * The FLAME THROWER's burst — the BURST's noise, not a round's: its arm plays
+   * nothing a round (0x47A951..0x47AA0F), and the burst routine plays index
+   * **0x25** at 100/100 on frames 20 and 60 of it (0x479D0C, 0x479DA4, the call
+   * at 0x479E3C); index 37 of `Audio/sfxday.srl` is **`L_FLAME`**.
+   * `weapons/fire/burst.md`.
+   */
+  flame: { sound: 'L_FLAME', volume: 100, pitch: 100 },
   // …and which barrel makes which noise is `BARREL_SOUND` below; a gun it does
   // not name borrows the rifle's, and says so here rather than in the engine,
   // because a sound NAME is this file's business.
@@ -641,6 +656,9 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
  * 43 at pitch **90** (0x47a501), 30 GRENADE LAUNCHER 36 `L_BAZOO` like the
  * bazooka (0x47b143) — each a `Sound::Play(index, 100, pitch)` inside its own
  * arm. 30 is heard when its lob leaves (lib/game/lobs.ts emits `fired`).
+ * And two of the bursts, read for #201 (`weapons/fire/burst.md`): 10 HEAVY
+ * M-GUN 38 `L_HVYMG` at pitch **85** a round (0x47A6B2), and 14 FLAME THROWER
+ * no report a round at all.
  *
  * **19/20 GRENADE is NOT here, and the note's row for it does not hold.** It
  * gives the hand grenade 40 `L_MINETR` at 0x47b1ca, but that arm, read from its
@@ -652,16 +670,31 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
  * (docs/todo/barrel-sounds-and-grenade-model.md); until it is read, it is thrown
  * in silence, as before.
  */
-export const BARREL_SOUND: Record<number, 'pistol' | 'rifle' | 'sniper' | 'bazooka' | 'mortar'> = {
+export const BARREL_SOUND: Record<number, 'pistol' | 'rifle' | 'sniper' | 'heavyMg' | 'bazooka' | 'mortar' | null> = {
   6: 'pistol',
   7: 'rifle',
+  10: 'heavyMg',
   11: 'sniper',
+  // **14 FLAME THROWER makes no report a round**: its arm calls `Sound::Play`
+  // nowhere (0x47A951..0x47AA0F), so its rounds are heard as nothing and
+  // `BURST_SOUND` carries the gun.
+  14: null,
   28: 'mortar',
   29: 'bazooka',
   30: 'bazooka'
   // **37 TNT is deliberately NOT here.** Its own index is read — 35 `L_ARTIL`,
   // off the same column as the bazooka's — and play refused it: a charge being
   // put on the ground is not a weapon going off, and what it makes is a fuse.
+}
+
+/**
+ * Which BURST makes a noise of its own, by skill, on the frames its cadence
+ * names (`Cadence.noise`, lib/game/projectile.ts) — apart from its rounds'
+ * reports, which are `BARREL_SOUND`'s. Only the flame thrower's does
+ * (0x479D0C: the test is for 14 and the pillbox's 46).
+ */
+export const BURST_SOUND: Record<number, 'flame'> = {
+  14: 'flame'
 }
 
 /**

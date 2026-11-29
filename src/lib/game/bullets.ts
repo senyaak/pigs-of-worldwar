@@ -449,6 +449,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // `update` looses the rest on their frames.
       burst = { pig, skill, cadence, aim, mounted, clock: 0, frame: 0 }
       if (firesOn(cadence, 0)) loose(pig, skill, from, aim, mounted)
+      if (cadence.noise.includes(0)) emit({ kind: 'burstNoise', skill })
       return true
     },
     update(delta) {
@@ -467,12 +468,16 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
             burst = null
             break
           }
-          if (!firesOn(cadence, burst.frame)) continue
-          const { pig, skill, aim, mounted } = burst
-          const from = muzzleOf(pig, skill, mounted)
-          // A round whose barrel cannot be found this frame is not loosed;
-          // the burst goes on counting.
-          if (from) loose(pig, skill, from, aim, mounted)
+          const { pig, skill, aim, mounted, frame } = burst
+          if (firesOn(cadence, frame)) {
+            const from = muzzleOf(pig, skill, mounted)
+            // A round whose barrel cannot be found this frame is not loosed;
+            // the burst goes on counting.
+            if (from) loose(pig, skill, from, aim, mounted)
+          }
+          // The burst's own noise is a test of its own, on the frame alone,
+          // after the round's (0x479D0C, past the fire call at 0x479CDE).
+          if (cadence.noise.includes(frame)) emit({ kind: 'burstNoise', skill })
         }
       }
       for (let i = flying.length - 1; i >= 0; i--) {

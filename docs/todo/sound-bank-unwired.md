@@ -74,5 +74,6 @@ doing:
   none**: "дережабли летают на картах - их кстати щас нет вроде". That is a
   missing PROP before it is a missing sound.
 - The weapon reports we do not field yet — `L_ARTIL`, `L_MORT`, `L_ROC`,
-  `L_SHOTG`, `L_HVYMG`, `L_MGUN`, `L_FLAME` — one line each the day their
-  weapon lands (`BARREL_SOUND`).
+  `L_SHOTG`, `L_MGUN` — one line each the day their weapon lands
+  (`BARREL_SOUND`). `L_HVYMG` (10's rounds) and `L_FLAME` (14's burst) are
+  wired ([../facts/weapons/bursts.md](../facts/weapons/bursts.md)).

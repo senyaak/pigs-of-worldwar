@@ -156,15 +156,19 @@ test('the super shotgun knocks 48 a pellet — the 6 is the shotgun\'s alone', {
 const STEPS_A_FRAME = 4
 
 /** One press of a burst gun at a victim a tile down +z, stepped until the gun
- * is done: the exe frame each report went off on, the damage each round did,
- * and the knocks — the victim is not moved by them, so every round lands.
+ * is done: the exe frame each round went off on, the frames the burst made its
+ * own noise on, the damage each round did, and the knocks — the victim is not moved by them, so every round lands.
  * `health` is enough to live through the whole burst. */
-function burstAt(skill: number, health = 100): { frames: number[]; amounts: number[]; flung: number; victim: Pig } {
+function burstAt(
+  skill: number,
+  health = 100
+): { frames: number[]; noises: number[]; amounts: number[]; flung: number; victim: Pig } {
   const victim = pigAt(0, 512, 1, health)
   const events: BattleEvent[] = []
   let flung = 0
   let step = 0
   const frames: number[] = []
+  const noises: number[] = []
   const shooter = pigAt(0, 0, 99)
   shooter.holding = skill
   const bullets = createBullets(
@@ -183,13 +187,14 @@ function burstAt(skill: number, health = 100): { frames: number[]; amounts: numb
     (event) => {
       events.push(event)
       if (event.kind === 'fired') frames.push(step / STEPS_A_FRAME)
+      if (event.kind === 'burstNoise') noises.push(step / STEPS_A_FRAME)
     }
   )
   expect(bullets.fire(shooter, 0)).toBe(true)
   for (step = 1; step < 600 && bullets.busy(); step++) bullets.update(1 / (15 * STEPS_A_FRAME))
   expect(bullets.busy()).toBe(false)
   const amounts = events.flatMap((one) => (one.kind === 'damaged' ? [one.amount] : []))
-  return { frames, amounts, flung, victim }
+  return { frames, noises, amounts, flung, victim }
 }
 
 test('8 RIFLE BURST: one press, three rounds ten frames apart, 15 each', { tag: '@nodata' }, () => {
@@ -225,12 +230,15 @@ test('9 MACHINE GUN: a twenty-frame wind-up, then eleven rounds, the first ×5',
 })
 
 test('10 HEAVY M-GUN: the machine gun\'s wind-up and eleven rounds, the first ×5', { tag: '@nodata' }, () => {
-  const { frames, amounts, flung, victim } = burstAt(HEAVY_M_GUN)
+  const { frames, noises, amounts, flung, victim } = burstAt(HEAVY_M_GUN)
   // exe: weapons/fire/burst.md, 0x479CC7 — 10 takes 9's set-up arm 0x479C09 (byte
   // map 0x479EF8): a round when the count is a multiple of 4 (0x479C1A) and at
   // least 20 (0x479CD6), through the last frame 60 (0x479C1F); each round one
   // projectile (fire arm 0x47A67D).
   expect(frames).toEqual([20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60])
+  // exe: weapons/fire/burst.md, 0x479D0C — the burst's own sound is for 14 and 46
+  // only; 10's noise is its rounds' reports (0x47A6B2).
+  expect(noises).toEqual([])
   // exe: weapons/fire/burst.md — kind 0x11 has `edi` 5 (byte map 0x478B18) on one
   // hit counter: the first round 8 × 5 (0x47882F), rounds 2..5 absorbed
   // (0x478893), the six after pay the row's 8 (0x4788AC; +0x0C 1024,
@@ -244,11 +252,15 @@ test('10 HEAVY M-GUN: the machine gun\'s wind-up and eleven rounds, the first ×
 
 test('14 FLAME THROWER: a twenty-frame wind-up, then seventeen rounds five frames apart, the first ×5', { tag: '@nodata' }, () => {
   // 150 points, so the dummy lives through all 102 and takes every round.
-  const { frames, amounts, flung, victim } = burstAt(FLAME_THROWER, 150)
+  const { frames, noises, amounts, flung, victim } = burstAt(FLAME_THROWER, 150)
   // exe: weapons/fire/burst.md, 0x479CC7 — set-up arm 0x479C26: a round when the
   // count is a multiple of 5 (0x479C53) and at least 20 (0x479CD6), through the
   // last frame 100 (0x479C58); each round one projectile (fire arm 0x47A951).
   expect(frames).toEqual([20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100])
+  // exe: weapons/fire/burst.md, 0x479D0C..0x479E3C — the burst of 14 plays its own
+  // sound on frames 20 (0x479D20) and 60 (0x479DA4), and its rounds none
+  // (0x47A951..0x47AA0F).
+  expect(noises).toEqual([20, 60])
   // exe: weapons/fire/burst.md — kind 0x17 has `edi` 5 (byte map 0x478B18) on one
   // hit counter: the first round 6 × 5 (0x47882F), rounds 2..5 absorbed
   // (0x478893), the twelve after pay the row's 6 (0x4788AC; +0x0C 768,
