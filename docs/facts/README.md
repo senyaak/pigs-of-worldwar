@@ -71,6 +71,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [water.md](water.md) — water is see-through art, how it is drawn, and when a thrown thing skips off it
 - [weapons/airburst.md](weapons/airburst.md) — the airburst bursts on contact and throws five sub-shells
 - [weapons/blast.md](weapons/blast.md) — what a blast does to a pig, and where the remake is short of it
+- [weapons/bursts.md](weapons/bursts.md) — the rifle burst and the machine gun loose a burst a press
 - [weapons/gas.md](weapons/gas.md) — the poison gas streams
 - [weapons/hide-and-pickpocket.md](weapons/hide-and-pickpocket.md) — the bush and the whole stolen slot
 - [weapons/mines.md](weapons/mines.md) — what a projectile does to a mine in the ground

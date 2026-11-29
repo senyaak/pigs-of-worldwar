@@ -97,7 +97,13 @@ export const listen = (core: BattleCore): void => {
       // the ones that break something (`turns/aftermath.md`); without this a
       // rifle shot snapped straight back to the shooter, and play named it:
       // "выстрел должен держать камеру после попадания".
+      //
+      // …the LAST round of a burst, that is, not the first: the wait comes
+      // after the weapon's use, and a burst is one use — one press, one
+      // round of the slot (`weapons/fire/burst.md`) — whose rounds go on
+      // leaving after the first has landed (lib/game/bullets.ts `bursting`).
       shotLanded: ({ at }) => {
+        if (core.shots.bursting()) return
         if (!state.aftermath) state.aftermath = beginAftermath(at)
       },
       // **WATCHING DYING PIG — the exe's mode 16.** The dying clip starting

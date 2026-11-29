@@ -1,0 +1,55 @@
+# The bursts: 8 RIFLE BURST and 9 MACHINE GUN
+
+- `[exe]` **One press looses a BURST, not a round.** The after-fire switch sends
+  8 and 9 to an arm that fires nothing and starts a counter (0x4699E4); the
+  pig's update then counts it up once an update, on the fuse's own clock, from 0
+  on the update the fuse runs out, and calls the whole fire routine on the
+  frames the gun's cadence names (0x479BD0, set-up table 0x479EE0, firing table
+  0x479F20). `weapons/fire/burst.md`.
+  - **8 RIFLE BURST: three rounds, on frames 0, 10 and 20** — the first on the
+    fuse's frame, where every single-shot gun fires.
+  - **9 MACHINE GUN: nothing for twenty frames, then eleven rounds, frames
+    20, 24 .. 60.**
+
+  Built as `Projectile.cadence` (lib/game/projectile.ts) and the burst in
+  `createBullets` (lib/game/bullets.ts), which looses the press's own frame and
+  then the rest in `update`.
+- `[exe]` **Each round is a whole shot: its own report, its own flash, one
+  projectile.** The arms of 8 (0x47A3EA) and 9 (0x47A588) do not loop; each
+  plays its sound (0x47A41F, 0x47A5BD) and builds one projectile.
+  `weapons/fire/burst.md`, "One round, one call". So `fired` goes out once a
+  round, where the shotgun's ten pellets are one call and one report.
+- `[exe]` **The press spends one round of the slot; the burst's rounds spend
+  none** (0x469795, `weapons/fire/burst.md`). `attack.ts` spends at the press,
+  as for every gun.
+- `[exe]` **One burst, one hit counter.** The counter of hits a body has taken
+  is zeroed at the press (0x46965E) and the burst never goes back there, so
+  the first-hit rule runs across the whole burst. 9 is kind 0x10, `edi` 5
+  (byte map 0x478B18): the first round a body takes pays 4 × 5 = 20, the next
+  four are absorbed, the rest pay 4 — **44 when all eleven land**. 8 is kind
+  0x0E, `edi` 1: **15 a round, 45 for three**. `weapons/fire/burst.md`,
+  `weapons/fire/hit-by-projectile.md`. The AI prices them so
+  (`volleyDamageOf`).
+- **The beat after a blow waits for the burst's last round**, not its first:
+  the wait comes after the weapon's use and a burst is one use. Every wait that
+  asks whether the shooting is over asks `Bullets.busy()`, which counts a burst
+  between two rounds.
+
+## Divergences
+
+- `[gap]` **Where the rounds go after the first.** Each round leaves along the
+  sights and the pig's heading as they stand. The exe calls `Pig::Aim` with 16
+  after each round of 8 (0x479CBD), past a gate not read for a burst, and turns
+  something through `[vtbl+0x20]` every frame of 9's burst (0x479CF5); neither
+  is read through (`weapons/fire/burst.md`, "What is still open"), so neither is
+  built.
+- `[gap]` **A hit on the shooter does not cut its burst short.** `Pig::
+  TakeDamage` clears the burst flag (0x467BD6, `damage/notes.md`); nothing in
+  the remake stops a burst but its own last frame.
+- `[gap]` **A round landing on a later frame re-throws the body with the
+  burst's running total of knock** — the volley's rule
+  ([../knock-and-throw.md](../knock-and-throw.md), `bullets.land`), which
+  equals the exe's ADD (0x4A9260) only for rounds landing in one frame; across
+  the frames of a burst the exe adds 48 to the speed the body has by then. On
+  the gun bench the machine gun throws the dummy clear after four rounds, at a
+  running total of 192, so it takes 20 of the 44 a whole burst could pay.

@@ -19,12 +19,12 @@ was reachable in play: the mortar is in two shipped kits. Still like that:
   0x0A is read and not built either. Not a projectile at all: it is movement,
   and nothing has been read for how it flies.
 
-And **8 RIFLE BURST / 9 MACHINE GUN still fire one round a press**: the MG
-burst cap (edi=5, first round ×5) is read and unfielded, which leaves 9 strictly
-worse than the rifle. **10 HEAVY M-GUN and 14 FLAME THROWER are short the same
-way** (#201): a press looses eleven and seventeen rounds on that same cap
-(`weapons/fire/burst.md`, 0x479BD0), and the remake looses one at the row's own
-figure. The gun bench pins all of them
+And **10 HEAVY M-GUN and 14 FLAME THROWER still fire one round a press**
+(#201): a press looses eleven and seventeen rounds on the machine gun's first-hit
+rule (`weapons/fire/burst.md`, 0x479BD0), and the remake looses one at the row's
+own figure. 8 RIFLE BURST and 9 MACHINE GUN loose theirs now
+([../facts/weapons/bursts.md](../facts/weapons/bursts.md)), and `Projectile.cadence`
+is where 10 and 14 go. The gun bench pins all of them
 (`e2e/000/proving-bench-guns.spec.ts`). `18 TRANQUILLISER DART` flies and hurts like a rifle round
 with no tranquillising behind it — there is no stun status in the engine, only
 `poison.ts`.

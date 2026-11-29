@@ -20,6 +20,8 @@ import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
 
 const RIFLE = 7
+const RIFLE_BURST = 8
+const MACHINE_GUN = 9
 const SHOTGUN = 12
 const SUPER_SHOTGUN = 13
 const MEDIC_DART = 17
@@ -75,7 +77,7 @@ function range(
   return {
     fire: () => {
       expect(bullets.fire(shooter, 0)).toBe(true)
-      for (let step = 0; step < 240 && bullets.live().length > 0; step++) bullets.update(1 / 60)
+      for (let step = 0; step < 240 && bullets.busy(); step++) bullets.update(1 / 60)
     },
     flung,
     events
@@ -144,6 +146,116 @@ test('the super shotgun knocks 48 a pellet — the 6 is the shotgun\'s alone', {
   const speeds = flung.map(({ velocity: { vx, vy, vz } }) => Math.hypot(vx, vy, vz))
   speeds.forEach((speed, pellet) => expect(speed).toBeCloseTo(fromExeSpeed(48 * (pellet + 1)), 5))
   expect(speeds[9]).toBeCloseTo(fromExeSpeed(480), 5)
+})
+
+/** The engine's step, a quarter of the exe's frame (lib/game/engine.ts
+ * `STEP_SECONDS`, lib/game/ballistics.ts `FRAME_SECONDS`). */
+const STEPS_A_FRAME = 4
+
+/** One press of a burst gun at a victim a tile down +z, stepped until the gun
+ * is done: the exe frame each report went off on, the damage each round did,
+ * and the knocks — the victim is not moved by them, so every round lands. */
+function burstAt(skill: number): { frames: number[]; amounts: number[]; flung: number; victim: Pig } {
+  const victim = pigAt(0, 512)
+  const events: BattleEvent[] = []
+  let flung = 0
+  let step = 0
+  const frames: number[] = []
+  const shooter = pigAt(0, 0, 99)
+  shooter.holding = skill
+  const bullets = createBullets(
+    {
+      pigs: () => [victim],
+      targets: [],
+      present: () => true,
+      training: false,
+      query: terrain(() => 0),
+      obstacles: new ObstacleField([]),
+      mines: { tread: () => false },
+      pose: { boneToWorld: () => ({ x: 0, y: -160, z: 0 }) },
+      random: () => 0.5,
+      fling: () => flung++
+    },
+    (event) => {
+      events.push(event)
+      if (event.kind === 'fired') frames.push(step / STEPS_A_FRAME)
+    }
+  )
+  expect(bullets.fire(shooter, 0)).toBe(true)
+  for (step = 1; step < 600 && bullets.busy(); step++) bullets.update(1 / (15 * STEPS_A_FRAME))
+  expect(bullets.busy()).toBe(false)
+  const amounts = events.flatMap((one) => (one.kind === 'damaged' ? [one.amount] : []))
+  return { frames, amounts, flung, victim }
+}
+
+test('8 RIFLE BURST: one press, three rounds ten frames apart, 15 each', { tag: '@nodata' }, () => {
+  const { frames, amounts, flung, victim } = burstAt(RIFLE_BURST)
+  // exe: weapons/fire/burst.md, 0x479C97 — a round when the count is a multiple
+  // of 10 (0x479BFD), from frame 0, through the last frame 20 (0x479C02); each
+  // round a whole call of the fire routine, its own report (0x47A41F).
+  expect(frames).toEqual([0, 10, 20])
+  // exe: weapons/fire/burst.md — kind 0x0E has `edi` 1, so the first-hit rule is
+  // not this gun's and each round pays the row's 15 (+0x0C 1920,
+  // weapons/fire/damage.md).
+  expect(amounts).toEqual([15, 15, 15])
+  expect(victim.health).toBe(100 - 45)
+  // exe: weapons/fire/hit-by-projectile.md, 0x478AA1 — every landing round knocks.
+  expect(flung).toBe(3)
+})
+
+test('9 MACHINE GUN: a twenty-frame wind-up, then eleven rounds, the first ×5', { tag: '@nodata' }, () => {
+  const { frames, amounts, flung, victim } = burstAt(MACHINE_GUN)
+  // exe: weapons/fire/burst.md, 0x479CC7 — a round when the count is a multiple
+  // of 4 (0x479C1A) and at least 20 (0x479CD6), through the last frame 60
+  // (0x479C1F): nothing at the press, then 20, 24 .. 60, each its own report
+  // (0x47A5BD).
+  expect(frames).toEqual([20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60])
+  // exe: weapons/fire/burst.md — kind 0x10 has `edi` 5 (byte map 0x478B18) and
+  // the burst runs on one hit counter: the first round 4 × 5 (0x47882F), rounds
+  // 2..5 absorbed (0x478893), the six after pay the row's 4 (0x4788AC).
+  expect(amounts).toEqual([20, 4, 4, 4, 4, 4, 4])
+  expect(victim.health).toBe(100 - 44)
+  // exe: weapons/fire/hit-by-projectile.md, 0x47896A / 0x478AA1 — absorbed rounds
+  // still count and still knock.
+  expect(flung).toBe(11)
+})
+
+test('a burst is not over between its rounds, nor until its last frame has passed', { tag: '@nodata' }, () => {
+  // The rifle burst's first round lands at once on a body at the muzzle, and
+  // the gun is still busy until its last frame has passed (0x479E41).
+  const victim = pigAt(0, 100)
+  const shooter = pigAt(0, 0, 99)
+  shooter.holding = RIFLE_BURST
+  const bullets = createBullets(
+    {
+      pigs: () => [victim],
+      targets: [],
+      present: () => true,
+      training: false,
+      query: terrain(() => 0),
+      obstacles: new ObstacleField([]),
+      mines: { tread: () => false },
+      pose: { boneToWorld: () => ({ x: 0, y: -160, z: 60 }) },
+      random: () => 0.5
+    },
+    () => {}
+  )
+  expect(bullets.fire(shooter, 0)).toBe(true)
+  expect(bullets.live()).toHaveLength(0)
+  expect(bullets.busy()).toBe(true)
+  expect(bullets.bursting()).toBe(true)
+  // Up to frame 20, the third round's (0x479C97): from there the burst owes
+  // nothing — the beat after a blow may begin on that round's landing — but it
+  // is not over until the count passes its last frame (0x479E41).
+  for (let step = 0; step < 20 * STEPS_A_FRAME; step++) bullets.update(1 / (15 * STEPS_A_FRAME))
+  expect(bullets.bursting()).toBe(false)
+  expect(bullets.busy()).toBe(true)
+  for (let step = 0; step < STEPS_A_FRAME; step++) bullets.update(1 / (15 * STEPS_A_FRAME))
+  expect(bullets.busy()).toBe(false)
+  // …and a fresh battle forgets a burst part-way through.
+  expect(bullets.fire(shooter, 0)).toBe(true)
+  bullets.clear()
+  expect(bullets.busy()).toBe(false)
 })
 
 test('a killing hit still shoves — a fresh corpse is a body', { tag: '@nodata' }, () => {

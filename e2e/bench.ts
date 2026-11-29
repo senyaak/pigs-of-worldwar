@@ -30,6 +30,8 @@ import { give } from '../src/lib/game/inventory'
 import { restingY } from '../src/lib/game/locomotion'
 import { fielded, mapSquads, musterGame } from '../src/lib/game/muster'
 import type { Point } from '../src/lib/game/pose'
+import { spentShot } from '../src/lib/game/projectile'
+import type { Shot } from '../src/lib/game/projectile'
 import { PROVING_GROUND } from '../src/lib/game/provingGround'
 import { nations } from '../src/lib/game/teams'
 
@@ -188,12 +190,21 @@ async function flightOf(skill: Skill): Promise<{ rounds: number; reach: number; 
   pressFire(bench)
 
   let line: Line | null = null
+  /** Every round that flew, by its id, with where it left from: a burst's rounds
+   * leave over many frames, each from wherever the muzzle is by then. */
+  const flown = new Map<Shot['id'], { shot: Shot; from: Point }>()
   stepUntil(
     bench,
-    () => firedAny(heard) && engine.shots.live().length === 0,
+    () => firedAny(heard) && !engine.shots.busy(),
     `skill ${skill} goes off and its rounds come down`,
     () => {
       const live = engine.shots.live()
+      for (const shot of live) {
+        if (flown.has(shot.id)) continue
+        // Back along its own flight to where it left: `age` is in the exe's frames.
+        const ago = shot.age * FRAME_SECONDS
+        flown.set(shot.id, { shot, from: { x: shot.x - shot.vx * ago, y: shot.y - shot.vy * ago, z: shot.z - shot.vz * ago } })
+      }
       if (line !== null || live.length === 0) return
       // Back along its own flight to where it left: `age` is in the exe's frames.
       const [first] = live
@@ -212,13 +223,15 @@ async function flightOf(skill: Skill): Promise<{ rounds: number; reach: number; 
     }
   )
   if (line === null) throw new Error(`skill ${skill} loosed nothing that flew`)
-  const { x, y, z }: Line = line
   const landed = heard.flatMap((event) => (event.kind === 'shotLanded' ? [event] : []))
-  // The end of its reach is the round that ended in thin air: a fan's low pellet
-  // can meet the ground first.
-  const spent = landed.filter((event) => event.hit === 'air')
+  // The end of its reach is a round that ran out in thin air, measured from where
+  // THAT round left: a fan's low pellet can meet the ground first. A spent round
+  // keeps the place it stopped at.
+  const spent = [...flown.values()].filter(({ shot }) => spentShot(shot))
   expect(spent.length, `a round of skill ${skill} flew its whole reach`).toBeGreaterThan(0)
-  const reach = Math.max(...spent.map(({ at }) => Math.hypot(at.x - x, at.y - y, at.z - z)))
+  const reach = Math.max(
+    ...spent.map(({ shot, from }) => Math.hypot(shot.x - from.x, shot.y - from.y, shot.z - from.z))
+  )
   return { rounds: landed.length, reach, line }
 }
 
@@ -236,7 +249,7 @@ async function blowOf(skill: Skill, line: Line): Promise<{ damage: number[]; kno
   pressFire(bench)
   stepUntil(
     bench,
-    () => firedAny(heard) && engine.shots.live().length === 0,
+    () => firedAny(heard) && !engine.shots.busy(),
     `skill ${skill} goes off and its rounds come down`
   )
   return {
