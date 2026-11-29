@@ -1,0 +1,287 @@
+// 34 HOMING MISSILE in the air — it flies off like any shot, then turns onto
+// the point the player placed and bursts when it gets there.
+//
+// Read whole in `weapons/missiles.md` (the disasm repo): kind 35's row at
+// 0x4C25A8, the state machine's arming arm 0x436961 and its exit 0x436A2D,
+// the seeking state 0x436ADD, the landscape handler's contact block
+// 0x437F37..0x437F45 and the destructor 0x433182. What the player sees:
+//
+// - the missile leaves along the aim and the pig's heading at the gauge's
+//   charge, and for twelve frames it is an ordinary shot, falling;
+// - then it stops falling and steers: each frame it turns at most 0x40 of a
+//   turn (5.6°) on both axes toward the TARGET — a fixed point, never a pig
+//   that moves (lib/game/targeting.ts places it) — and flies straight along
+//   the result at its launch speed;
+// - it bursts when it is within 512 of the point on every axis, when 250
+//   frames (and up to seven more) of seeking run out, or when it touches the
+//   ground; in water it goes out without a burst. Forty points over a field
+//   of 2048, the burst's own effect 0x49.
+//
+// Stepped in whole frames of the remake's flight clock, `FRAME_SECONDS`, as
+// the jetpack is and for its reason (lib/game/jetpack.ts): every per-frame
+// number below is the exe's own. Velocities are distances a frame, and the
+// three axes are taken one-for-one the way every flight here takes them.
+//
+// Not built yet, all of it #52: the targeting view the target is placed
+// through, the press wiring into the fire ladder, and the missile on screen
+// (its model, trail, sounds and camera mode 0x0A).
+//
+// Pure, game space (Y-down), like the rest of lib/game.
+
+import { FRAME_SECONDS } from './ballistics'
+import { HOMING_EFFECT_ID, burst } from './blast'
+import type { BlastWorld } from './blast'
+import { blastReach } from './grenade'
+import type { TerrainQuery } from './terrain'
+import type { Mines } from './mines'
+import type { Random } from './random'
+import type { Point } from './pose'
+import type { Pig } from './game'
+import type { Emit } from './events'
+import { ANGLE_UNITS, bearingOf, yawOfHeading } from './targeting'
+
+/** Kind 35, id 423 — record +0x10 of skill 34, less 388. */
+export const HOMING_KIND = 35
+/** Row 35 at 0x4C25A8: speed 400 at full charge. */
+export const HOMING_ROW_SPEED = 400
+/** …+0x04, the burst's range: 2048. */
+export const HOMING_BLAST = 2048
+/** …+0x08, its force: 3900. */
+export const HOMING_FORCE = 3900
+/** …+0x0C, its damage: 5120, forty points. */
+export const HOMING_DAMAGE = 5120
+/** …+0x14, the arming: twelve frames in state 0 before the seek. */
+export const ARMING_FRAMES = 12
+/** …+0x18, the fuse: 250 frames of seeking, plus a random nought to seven
+ * drawn once in the constructor. */
+export const SEEK_FRAMES = 250
+export const SEEK_JITTER = 7
+/** The seek's two turning steps, 0x40 and 0x20 of a turn (0x436BAF..0x436BD6). */
+export const TURN_FAR = 0x40
+export const TURN_NEAR = 0x20
+/** The arrival box: under 0x200 from the target on every axis (0x436C91). */
+export const ARRIVE = 0x200
+/** Row +0x24 is 1, so the body is born with plain gravity, ten a frame
+ * squared (0x4AA0D0, `movement/physics.md`) — removed when the seek starts
+ * (0x4AA100 at 0x436A36). */
+export const ARMING_GRAVITY = 10
+
+/** Whole angle units, wrapped to one turn. */
+const wrap = (angle: number): number => angle & (ANGLE_UNITS - 1)
+
+/**
+ * One frame's turn of one angle toward a bearing — 0x436B90 for the pitch,
+ * 0x436BDF for the yaw, both in 4096ths.
+ *
+ * The difference `angle − toward`, wrapped to 0..0xFFF, is never made
+ * absolute: past half a turn the angle always goes UP by the whole 0x40, even
+ * a few units short of the bearing, and overshoots; under it, it comes down
+ * 0x40 while the difference is over 0x40, 0x20 while it is over 0x20, and
+ * stops. So the missile weaves onto its bearing and settles within 0x20 of it.
+ */
+export function turnToward(angle: number, toward: number): number {
+  const d = wrap(angle - toward)
+  if (d > ANGLE_UNITS / 2) return wrap(angle + TURN_FAR)
+  if (d > TURN_FAR) return wrap(angle - TURN_FAR)
+  if (d > TURN_NEAR) return wrap(angle - TURN_NEAR)
+  return wrap(angle)
+}
+
+export interface HomingWorld extends BlastWorld {
+  query: TerrainQuery
+  /** Whatever is buried under a landing, set off as any projectile's landing
+   * sets it off (0x437A50, lib/game/mines.ts). */
+  mines: Pick<Mines, 'tread'>
+  /** The battle's own stream: the fuse's jitter is drawn from it. */
+  random: Random
+}
+
+/** The missile in the air. Game space; velocities are distances a frame. */
+interface Missile {
+  x: number
+  y: number
+  z: number
+  vx: number
+  vy: number
+  vz: number
+  /** The missile's own pitch (up-positive) and yaw (forward
+   * `(cos a, sin a)`), whole 4096ths. */
+  pitch: number
+  yaw: number
+  /** The launch speed, kept for the whole seek. */
+  speed: number
+  /** The state timer, counted up first thing every frame (0x436944). */
+  timer: number
+  /** Whether it is seeking (state 5) rather than arming (state 0). */
+  seeking: boolean
+  /** The frames of seeking it has. */
+  fuse: number
+  /** Where it is going: the pig's target, copied in by the fire arm
+   * (0x47B0BE). */
+  target: Point
+  /** Who fired it, for the kills it makes. */
+  by: Pig['id']
+}
+
+export interface HomingState {
+  missile: { x: number; y: number; z: number; pitch: number; yaw: number; seeking: boolean; timer: number } | null
+}
+
+export interface Homing {
+  /**
+   * Fire one from `from` along the pig's heading at `aim` (the sights' angle,
+   * in the same 4096ths) with the gauge's `charge`, at `target`. False while
+   * one is still up.
+   */
+  launch(pig: Pig, from: Point, aim: number, charge: number, target: Point): boolean
+  /** Whether one is in the air — what the turn waits on. */
+  live(): boolean
+  update(delta: number): void
+  state(): HomingState
+  /** A turn handed over, or a warp: the missile is dropped where it is. */
+  reset(): void
+}
+
+/** The speed the constructor gives it: the row's speed scaled by the charge
+ * out of 4096, rounded down — the constructor's own sum (lib/game/grenade.ts,
+ * `lob`). */
+export const launchSpeed = (charge: number): number => Math.floor((HOMING_ROW_SPEED * charge) / ANGLE_UNITS)
+
+export function createHoming(world: HomingWorld, emit: Emit): Homing {
+  let missile: Missile | null = null
+  /** Real time not yet stepped, against `FRAME_SECONDS`. */
+  let carry = 0
+
+  /** Set it going along its own angles at its speed — the physics'
+   * set-velocity routine, at the launch and every frame of the seek
+   * (0x436C61). */
+  const aim = (one: Missile): void => {
+    const pitch = (one.pitch * 2 * Math.PI) / ANGLE_UNITS
+    const yaw = (one.yaw * 2 * Math.PI) / ANGLE_UNITS
+    const flat = Math.cos(pitch) * one.speed
+    one.vx = Math.cos(yaw) * flat
+    one.vy = -Math.sin(pitch) * one.speed
+    one.vz = Math.sin(yaw) * flat
+  }
+
+  /** The destructor, kind 35's arm (0x433182): effect 0x49 with the row's
+   * range, force and damage. */
+  const blow = (one: Missile): void => {
+    missile = null
+    burst(
+      { x: one.x, y: one.y, z: one.z },
+      { damage: HOMING_DAMAGE, reach: blastReach(HOMING_BLAST), effect: HOMING_EFFECT_ID, force: HOMING_FORCE },
+      world,
+      emit,
+      one.by
+    )
+  }
+
+  /** One exe frame: the state machine, the physics step, what it lands on. */
+  const step = (one: Missile): void => {
+    one.timer += 1
+    if (!one.seeking) {
+      // State 0 counts the arming out, then 0x436A2D: gravity off, the timer
+      // back to zero, state 5 from the next frame.
+      if (one.timer > ARMING_FRAMES) {
+        one.seeking = true
+        one.timer = 0
+      }
+    } else {
+      const from = { x: Math.trunc(one.x), y: Math.trunc(one.y), z: Math.trunc(one.z) }
+      const toward = bearingOf(from, one.target)
+      one.pitch = turnToward(one.pitch, toward.pitch)
+      one.yaw = turnToward(one.yaw, toward.yaw)
+      aim(one)
+      // The fuse, then the arrival, against where it was at the frame's start.
+      const arrived =
+        Math.abs(from.x - Math.trunc(one.target.x)) < ARRIVE &&
+        Math.abs(from.y - Math.trunc(one.target.y)) < ARRIVE &&
+        Math.abs(from.z - Math.trunc(one.target.z)) < ARRIVE
+      if (one.timer > one.fuse || arrived) {
+        blow(one)
+        return
+      }
+    }
+    // The integrator: the position from the old velocity, then the force.
+    one.x += one.vx
+    one.y += one.vy
+    one.z += one.vz
+    if (!one.seeking) one.vy += ARMING_GRAVITY
+    // WATER first, the landscape handler's own order: row +0x1C's low byte is
+    // 4, and the water arm douses 3 and 4 whatever the speed (0x437CBC) —
+    // out, with no burst (lib/game/waterContact.ts). The splash comes first
+    // either way, as every projectile's does (lib/game/lobs.ts).
+    const { query } = world
+    if (query.isWater(one.x, one.z) && one.y >= query.surface(one.x, one.z)) {
+      const on = { x: one.x, y: query.surface(one.x, one.z), z: one.z }
+      emit({ kind: 'splashed', at: on })
+      emit({ kind: 'doused', at: on })
+      missile = null
+      return
+    }
+    // …then the ground: the same byte sets state 6 in any state (0x437F45).
+    const ground = query.height(one.x, one.z)
+    if (one.y >= ground) {
+      one.y = ground
+      if (world.mines.tread(one.x, one.z)) {
+        emit({ kind: 'mineTripped', at: { x: one.x, y: ground, z: one.z } })
+      }
+      blow(one)
+    }
+  }
+
+  return {
+    launch(pig, from, angle, charge, target) {
+      if (missile) return false
+      missile = {
+        x: from.x,
+        y: from.y,
+        z: from.z,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        pitch: wrap(Math.round(angle)),
+        yaw: yawOfHeading(pig.heading),
+        speed: launchSpeed(charge),
+        timer: 0,
+        seeking: false,
+        fuse: SEEK_FRAMES + Math.floor(world.random() * (SEEK_JITTER + 1)),
+        target: { x: target.x, y: target.y, z: target.z },
+        by: pig.id
+      }
+      aim(missile)
+      carry = 0
+      return true
+    },
+    live: () => missile !== null,
+    update(delta) {
+      if (!missile) {
+        carry = 0
+        return
+      }
+      carry += delta
+      while (missile && carry >= FRAME_SECONDS) {
+        carry -= FRAME_SECONDS
+        step(missile)
+      }
+    },
+    state: () => ({
+      missile: missile
+        ? {
+            x: missile.x,
+            y: missile.y,
+            z: missile.z,
+            pitch: missile.pitch,
+            yaw: missile.yaw,
+            seeking: missile.seeking,
+            timer: missile.timer
+          }
+        : null
+    }),
+    reset() {
+      missile = null
+      carry = 0
+    }
+  }
+}
