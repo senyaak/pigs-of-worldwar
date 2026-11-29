@@ -31,6 +31,7 @@ import {
   sunkAway
 } from './grenade'
 import { skipsOnWater } from './waterContact'
+import { touchedPig } from './bodyTouch'
 import type { Lobbed } from './grenade'
 import { burst, mend } from './blast'
 import type { Gas } from './gas'
@@ -242,8 +243,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * What a contact did to the thing that made it.
    *
    * `'burst'` is the rocket's: state 2 goes straight to state 6 on a landscape
-   * contact and the destructor is where the blast is (lib/game/grenade.ts,
-   * `Lob.contact`). Everything else either bounced, skipped or sank, and the
+   * contact (lib/game/grenade.ts, `Lob.contact`) or a body's (0x438462,
+   * lib/game/bodyTouch.ts), and the destructor is where the blast is. Everything else either bounced, skipped or sank, and the
    * caller has nothing more to do about it.
    */
   type Landing = 'none' | 'settled' | 'burst'
@@ -351,6 +352,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       bounceLob(shot, wasY, { x: 0, y: -1, z: 0 }, 0, true, lobBounce(row))
       return 'settled'
     }
+    // …and a PIG: a contact round goes off on the body it touches, where it
+    // touches it (0x438462, lib/game/bodyTouch.ts). A grenade on a fuse is not
+    // stopped by one here, as before.
+    if (touchedPig(shot, row, world.pigs()) !== null) return 'burst'
     return 'none'
   }
 

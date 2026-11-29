@@ -65,6 +65,10 @@ const MORTAR_AIM = 888
 /** 4096 to a turn, the engine's angle (weapons/cluster.md, 0x433A48). */
 const TURN = 4096
 
+/** How near a body's centre a round goes off on it: a pig's semi-axis and a round's.
+ * exe: movement/sweep.md, 0x4A8F02 (0xAA) and 0x4A8ED5 (0x23), each halved by 0x405710. */
+const TOUCH = 0xaa / 2 + 0x23 / 2
+
 /** The points a dummy stands with, far past anything thrown here. */
 const STOUT = 1000
 
@@ -564,7 +568,7 @@ test('28 MORTAR: no gauge, 45° at its floor, 50 points at the core, then three 
   expect(outside.throws).toEqual([])
 })
 
-test('28 MORTAR and 29 BAZOOKA go through a dummy in the way, DIFFERS from the exe (#214)', async () => {
+test('28 MORTAR and 29 BAZOOKA go off on a dummy in the way', async () => {
   for (const skill of [MORTAR, BAZOOKA]) {
     const flight = await flightOf(skill)
     const landed = flight.bursts[0].at
@@ -579,12 +583,18 @@ test('28 MORTAR and 29 BAZOOKA go through a dummy in the way, DIFFERS from the e
     throwIt(bench, HALF_GAUGE)
     stepUntil(bench, () => blastsHeard(bench).length > 0, `skill ${skill} goes off`)
     const [burst] = blastsHeard(bench)
-    // DIFFERS, #214: the remake's round meets only the ground, so it lands where it
-    // lands with nobody there. exe: weapons/cluster.md, 0x438462: state 2 goes to 6 on
-    // touching a body, unless that is a projectile or an effect.
-    expect(burst.at.x).toBeCloseTo(landed.x, 3)
-    expect(burst.at.y).toBeCloseTo(landed.y, 3)
-    expect(burst.at.z).toBeCloseTo(landed.z, 3)
+    const centre = { x: target.position.x, y: originY(target.position.y, target.body), z: target.position.z }
+    // exe: weapons/cluster.md, 0x438462: state 2 goes to 6 on touching a body that is
+    // not a projectile or an effect. The touch is the two bodies' semi-axes end to end:
+    // movement/sweep.md, 0x4A8F02 a pig's 0xAA, 0x4A8ED5 a round's 0x23, each halved by
+    // 0x405710. The remake tests a round at most every 35 units (`LOB_STEP`).
+    const off = Math.hypot(burst.at.x - centre.x, burst.at.y - centre.y, burst.at.z - centre.z)
+    expect(off).toBeLessThanOrEqual(TOUCH)
+    expect(off).toBeGreaterThan(TOUCH - 35)
+    // …short of where it lands with nobody there.
+    const comeFrom = bench.pig.position
+    const along = (at: Point): number => Math.hypot(at.x - comeFrom.x, at.z - comeFrom.z)
+    expect(along(burst.at)).toBeLessThan(along(landed))
   }
 })
 
