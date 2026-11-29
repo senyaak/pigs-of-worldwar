@@ -35,6 +35,7 @@ import type { Sights } from './sights'
 import type { Mounted } from './barrel'
 import { isEmplaced } from './barrel'
 import type { Anim } from './anim'
+import type { Jetpack } from './jetpack'
 
 /** What answering the button came to. */
 export type Answered =
@@ -67,6 +68,10 @@ export interface AttackParts {
   /** …and the last resort, which spends the pig itself
    * (lib/game/suicide.ts). */
   sacrifice: { begin(pig: Pig): boolean }
+  /** The JETPACK (lib/game/jetpack.ts): it takes off at the end of the
+   * shot's fuse the way a round leaves, and a press while somebody rides it
+   * lets go of it. */
+  jetpack: Pick<Jetpack, 'begin' | 'bailable' | 'bail' | 'live'>
   /** Where a LAID mine goes — the sapper's plant, called at the lay clip's
    * own key-frame the way a charge's is (lib/game/mines.ts). */
   mines: { lay(pig: Pig, skill: number): boolean }
@@ -198,6 +203,13 @@ export function createAttack(parts: AttackParts): Attack {
         grenades.detonateNow()
         return 'none'
       }
+      // …and so does a JETPACK being ridden: the press while it is up goes to
+      // the shot the camera rides, and kind 47's arm of 0x435B90 lets go of it
+      // (lib/game/jetpack.ts). Not a fresh use of anything either.
+      if (parts.jetpack.bailable()) {
+        parts.jetpack.bail()
+        return 'none'
+      }
       // …asked of the PIG rather than of the cached `holding`, which is only
       // synced further down the frame and is therefore a frame stale here.
       if (acting.holding === SKILL.SKIP_TURN) return 'skip'
@@ -227,6 +239,16 @@ export function createAttack(parts: AttackParts): Attack {
       // `begin` turns down.
       if (acting.holding === SKILL.SUICIDE) {
         return parts.sacrifice.begin(acting) ? 'used' : 'none'
+      }
+      // The JETPACK goes through `Pig::Fire` like a gun: no gauge — the fire
+      // routine's arm for 28, 49 and 50 hands it the full charge (0x493f25,
+      // `weapons/fire/gauge.md`) — the battle cry, the ten-frame fuse, and the
+      // take-off is the fire arm 0x47C70A at its end (`update` below). A
+      // press while one is still up starts nothing.
+      if (acting.holding === SKILL.JETPACK) {
+        if (firing || parts.jetpack.live()) return 'none'
+        arm()
+        return 'used'
       }
       // A MINE takes the lobbed family's door: it is `isPlanted` like TNT,
       // has no gauge (record +0x14 is 0), and its charge goes down at the
@@ -371,7 +393,9 @@ export function createAttack(parts: AttackParts): Attack {
                 thrownWith,
                 parts.mount?.(acting) ?? undefined
               )
-            : shots.fire(acting, sights.angle(), parts.mount?.(acting) ?? undefined)
+            : holding === SKILL.JETPACK
+              ? parts.jetpack.begin(acting, sights.angle())
+              : shots.fire(acting, sights.angle(), parts.mount?.(acting) ?? undefined)
           if (!away) firing = null
           else {
             // **THE ROUND IS SPENT AS IT LEAVES THE HAND** — play, 2026-08-25:
@@ -408,7 +432,8 @@ export function createAttack(parts: AttackParts): Attack {
     settled() {
       if (firing?.phase !== 'flight') return false
       // `busy`, not `live`: a burst is not over between two of its rounds.
-      if (shots.busy() || grenades.live() > 0) return false
+      // …and a jetpack is over when its pilot is down and its pack has gone.
+      if (shots.busy() || grenades.live() > 0 || parts.jetpack.live()) return false
       firing = null
       return true
     },

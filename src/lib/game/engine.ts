@@ -39,6 +39,8 @@ import { createPockets } from './pickpocket'
 import type { Pockets } from './pickpocket'
 import { createHide, startsHidden } from './hide'
 import { createSacrifice } from './suicide'
+import { createJetpack } from './jetpack'
+import type { Jetpack } from './jetpack'
 import type { Hides } from './hide'
 import { createBullets } from './bullets'
 import type { Bullets } from './bullets'
@@ -271,6 +273,8 @@ export interface Engine {
   readonly pockets: Pockets
   /** The disguise, and who stands behind which bush (lib/game/hide.ts). */
   readonly hides: Hides
+  /** The jetpack's pack and pilot (lib/game/jetpack.ts). */
+  readonly jetpack: Jetpack
   readonly effects: EffectField
   readonly numbers: DamageNumbers
   readonly airDrops: AirDrops
@@ -512,6 +516,8 @@ export function createEngine(parts: EngineParts): Engine {
     query.normal(x, z)
   const fling = (pig: Pig, velocity: Velocity, ejected?: boolean, struck?: boolean): void =>
     battle.fling(pig, velocity, ejected, struck)
+  /** Which side fields a pig: the index of the player whose squad it is in. */
+  const sideOf = (pig: Pig): number => game.players.findIndex((player) => player.pigs.includes(pig))
   /** What becomes of a body once it is killed: the dying clip, the corpse
    * blast, the boots (lib/game/corpses.ts). After the tumbles, because a body
    * a blast threw finishes its flight before it finishes its death. */
@@ -525,7 +531,7 @@ export function createEngine(parts: EngineParts): Engine {
       // swimmers included — which is what the dying clip waits behind.
       cleared: () => battle.stageStill(),
       roll: random,
-      sideOf: (pig) => game.players.findIndex((player) => player.pigs.includes(pig)),
+      sideOf,
       // The poison is built below, and only asked once a body's dying starts —
       // the same late binding as `cleared`.
       poisoned: (pig) => poison.poisoned(pig),
@@ -606,6 +612,25 @@ export function createEngine(parts: EngineParts): Engine {
     bus.emit
   )
 
+  /** …and the JETPACK, whose pack comes down as a blast of its own and whose
+   * pilot is the battle's acting pig: thrown off the top, it takes the
+   * battle's own flight from where the pack left it (lib/game/jetpack.ts). */
+  const jetpack = createJetpack(
+    {
+      pigs,
+      targets,
+      present,
+      training,
+      fling,
+      groundNormal,
+      soak,
+      query,
+      mines,
+      knock: (pig) => battle.fling(pig, { vx: 0, vy: 0, vz: 0 }, false, false, pig.position)
+    },
+    bus.emit
+  )
+
   /** The level's opening. A map whose squad has no canopy stands on its markers
    * instead, which is what `NO_DROP_IN` is. */
   const dropIn = world.parachutes ? createDropIn(pigs(), query, bus.emit, random) : NO_DROP_IN
@@ -617,7 +642,7 @@ export function createEngine(parts: EngineParts): Engine {
 
   /** The BUILDINGS on the map and who is standing in one — a shelter a pig can
    * jump into (lib/game/indoors.ts). */
-  const indoors = createIndoors(world.objects, bus.emit)
+  const indoors = createIndoors(world.objects, bus.emit, sideOf)
 
   /** Who is past the line, and on the way back (lib/game/walkHome.ts). Nobody's
    * turn in particular either: every pig, every frame, in every mode. */
@@ -649,6 +674,7 @@ export function createEngine(parts: EngineParts): Engine {
     pockets,
     hides,
     sacrifice,
+    jetpack,
     tumbles,
     corpses,
     effects,
@@ -694,6 +720,9 @@ export function createEngine(parts: EngineParts): Engine {
     effects.update(STEP_SECONDS)
     shots.update(STEP_SECONDS)
     grenades.update(STEP_SECONDS)
+    // …and the jetpack's pack and pilot, which the battle reads back next
+    // step (lib/game/battle/ride.ts).
+    jetpack.update(STEP_SECONDS)
     mines.update(STEP_SECONDS)
     // …and every pig a blast threw, which is a flight of its own for each of them
     // (lib/game/tumble.ts). After the mines, because a mine going off this step is
@@ -835,6 +864,7 @@ export function createEngine(parts: EngineParts): Engine {
     poison,
     pockets,
     hides,
+    jetpack,
     tumbles,
     walkHome,
     effects,

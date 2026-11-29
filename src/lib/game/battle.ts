@@ -32,6 +32,7 @@ import { fling } from './battle/flight'
 import { tiltBarrel } from './battle/gun'
 import { focus, handOver, openingDrop } from './battle/handover'
 import { advanceHands } from './battle/hands'
+import { rideBeat } from './battle/ride'
 import { listen } from './battle/listeners'
 import { machineStep } from './battle/machine'
 import { sargeBeat } from './battle/sargeBeat'
@@ -54,10 +55,12 @@ import type { Game, Pig } from './game'
 import type { Heals } from './healing'
 import type { Hides } from './hide'
 import type { Building, Indoors } from './indoors'
+import type { Jetpack } from './jetpack'
 import type { Lobs } from './lobs'
 import { createLocomotion } from './locomotion'
 import type { LocomotionState } from './locomotion'
 import type { Mines } from './mines'
+import type { Point } from './pose'
 import type { Pockets } from './pickpocket'
 import type { Poison } from './poison'
 import type { Reaction } from './reaction'
@@ -97,6 +100,8 @@ export interface BattleParts {
   /** …and the last resort the engineer and sniper careers carry
    * (lib/game/suicide.ts). */
   sacrifice: Sacrifice
+  /** …and the ride the commando careers carry (lib/game/jetpack.ts). */
+  jetpack: Jetpack
   /** Pigs a blast has THROWN — every pig but the one being driven
    * (lib/game/tumble.ts). */
   tumbles: Tumbles
@@ -302,7 +307,7 @@ export interface Battle {
    * own (lib/game/tumble.ts). Two states over one pig would fight over its
    * position, and this is the seam that keeps there being one.
    */
-  fling(pig: Pig, velocity: Velocity, ejected?: boolean, struck?: boolean): void
+  fling(pig: Pig, velocity: Velocity, ejected?: boolean, struck?: boolean, from?: Point): void
   /**
    * Whether this pig is OFF THE GROUND — for anybody but the acting one that is
    * `tumbles.has`, and for the acting one it is the flight the battle drives
@@ -437,6 +442,8 @@ export function createBattle(parts: BattleParts): Battle {
     // The door of a building, then the fire button.
     if (doorBeat(core, acting)) return
     if (fireButton(core, acting)) return
+    // A pig on a JETPACK, or under its canopy, is the jetpack's to move.
+    if (rideBeat(core, acting)) return
     // The pig placed: walked, driven or turned at a gun; crates and mines found.
     const { turning, barrel } = drivePig(core, acting, delta)
     // Then what its hands do, which comes off the HAND bone.
@@ -505,13 +512,15 @@ export function createBattle(parts: BattleParts): Battle {
     },
     announce: emit,
     aloft: (pig) => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.has(pig)),
-    fling: (pig, velocity, ejected, struck) => fling(core, pig, velocity, ejected, struck),
+    fling: (pig, velocity, ejected, struck, from) => fling(core, pig, velocity, ejected, struck, from),
     warp(x, z, heading) {
       swings.reset()
       heals.reset()
       pockets.reset(game.currentPig)
       hides.reset(game.currentPig)
     sacrifice.reset()
+      core.jetpack.reset()
+      state.riding = false
       effects.clear()
       state.loco = createLocomotion(query, x, z, heading)
       game.moveCurrentPig(x, state.loco.y, z, heading)

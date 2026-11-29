@@ -78,7 +78,7 @@ test.describe('THE CRATE HOLE — what a pickup can put in a hand that does noth
   // pillbox and the vehicle, and 16/34 are rows with no arm here (32 SUPER
   // AIRBURST left when it was built, unit/superAirburst.spec.ts).
   const HOLE = [
-    0, 16, 30, 34, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 53, 56, 57, 58, 59,
+    0, 16, 30, 34, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 53, 56, 57, 58, 59,
     // …and the tools, which answer somewhere else or nowhere yet.
     60, 61, 62, 63, 64, 66,
     // 68..72 are what indices 46..50 hand over: past the skill list entirely,
@@ -86,19 +86,19 @@ test.describe('THE CRATE HOLE — what a pickup can put in a hand that does noth
     68, 69, 70, 71, 72
   ]
 
-  test('a crate can hand over thirty-two things the fire key ignores', { tag: '@nodata' }, () => {
+  test('a crate can hand over thirty-one things the fire key ignores', { tag: '@nodata' }, () => {
     const inert = FROM_CRATE.filter((skill) => routeOf(skill) === 'inert')
     // Named, not counted: when one is built this fails with the list, and
     // whoever built it deletes a number.
     expect(inert.map(skillLabel)).toEqual(HOLE.map(skillLabel))
   })
 
-  test('and SIX of them are in somebody kit too', { tag: '@nodata' }, () => {
+  test('and FIVE of them are in somebody kit too', { tag: '@nodata' }, () => {
     // The short table made this list one long. With the whole of it, the
-    // JETPACK and the HERO's four unbuilt skills are crate-reachable as well
-    // as carried (docs/todo.md B18, B23). 31 AIRBURST left it when it was
-    // built (unit/airburst.spec.ts).
-    expect(HOLE.filter((skill) => CARRIED.includes(skill))).toEqual([50, 53, 56, 57, 58, 59])
+    // HERO's four unbuilt skills are crate-reachable as well as carried
+    // (docs/todo.md B23). 31 AIRBURST left it when it was built
+    // (unit/airburst.spec.ts), and 50 JETPACK when it was (unit/jetpack.spec.ts).
+    expect(HOLE.filter((skill) => CARRIED.includes(skill))).toEqual([53, 56, 57, 58, 59])
   })
 
   test('THE TABLE IS 72 LONG, and the five that look skipped are at its END', { tag: '@nodata' }, () => {

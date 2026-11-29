@@ -139,6 +139,7 @@ function fireSuper(): {
     pockets: { begin: () => false },
     hides: { begin: () => false },
     sacrifice: { begin: () => false },
+    jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
     mines: { lay: () => false },
     sights: { refuse: () => {}, angle: () => 0x300 } as unknown as Sights,
     anim: { playOnce: () => {} } as unknown as Anim,

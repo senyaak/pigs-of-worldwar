@@ -11,7 +11,7 @@ import { endTurnBeat } from './turnEnd'
 
 /** The press answered; true when it was SKIP TURN and the turn is ending. */
 export const fireButton = (core: BattleCore, acting: Pig): boolean => {
-  const { game, grenades, emit, attack, state } = core
+  const { game, grenades, jetpack, emit, attack, state } = core
   // ONE BLOW A TURN: a pig that has already used a weapon answers the fire key
   // with nothing at all. Everything that ENDS the turn takes care of itself —
   // the beat is running by then and swallows the press anyway — so this is here
@@ -34,7 +34,9 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
     // A pocket picked is not a blow either — the exe's record keeps the
     // turn whole (lib/game/pickpocket.ts).
     acting.holding !== SKILL.PICK_POCKET &&
-    grenades.thrown() === 0
+    grenades.thrown() === 0 &&
+    // …and letting go of a JETPACK is the end of the ride, not a second blow.
+    !jetpack.bailable()
   ) {
     attack.swallow()
   }

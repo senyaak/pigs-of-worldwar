@@ -146,6 +146,9 @@ export interface BattleState {
   /** Whether the SERGEANT is still talking — the scene's poll, the same road
    * the firing bark's takes (contracts/sound.ts). */
   sargeSpeaking: boolean
+  /** Whether the JETPACK had the acting pig as of the last frame — the frame
+   * it stops is the frame the walk gets it back (lib/game/battle/ride.ts). */
+  riding: boolean
   /** Seconds the BOOTS still hold the end-of-turn beat — set by `remains`,
    * play's own second (see the handler below). */
   bootsFor: number
@@ -187,5 +190,6 @@ export const createState = (
   sargeLines: new Map<number, number>(),
   sarge: null,
   sargeSpeaking: false,
+  riding: false,
   bootsFor: 0
 })

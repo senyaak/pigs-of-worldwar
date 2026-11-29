@@ -82,10 +82,12 @@ const inside = (
   const obstacles = new ObstacleField(objects)
   const game = new Game({
     players: [{ name: 'A', pigNames: ['one'] }],
-    spawns: [{ x: x + 400, z, heading: 0 }]
+    // Facing the mount, which the door scan wants of a pig outside its 256 square
+    // (objects/door-scan.md, 0x46CB09); forward is (sin h, cos h).
+    spawns: [{ x: x + 400, z, heading: -Math.PI / 2 }]
   })
   const pig = game.players[0].pigs[0]
-  const indoors = createIndoors(objects, () => {})
+  const indoors = createIndoors(objects, () => {}, () => 0)
   const clips = [] as unknown as BattleCore['clips']
   clips[INOUT_CLIP] = { frameCount: 54 } as BattleCore['clips'][number]
   const anim = createAnim(clips as never)

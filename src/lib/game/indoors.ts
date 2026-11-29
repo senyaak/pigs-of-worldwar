@@ -21,7 +21,9 @@
 //
 // Pure, and game space (Y-down) like the rest of lib/game.
 
-import { ENTER_REACH, TENT_BOOST, buildingKind } from './buildings'
+import { TENT_BOOST, buildingKind } from './buildings'
+import { SCAN_RANGE, inReach, scanDistance } from './doorScan'
+import { middleOf } from './doorway'
 import { mountHeal, mountRoom, mountSkills } from './mounts'
 import type { MountClass } from './mounts'
 import { vehicleKind } from './vehicles'
@@ -81,20 +83,26 @@ export interface Building {
 interface Doorstep {
   building: number
   footing: LocomotionState
+  /** Whose side the pig fights for: a mount is HELD by the side of the first pig
+   * in it (0x43F910, `objects/door-scan.md`). */
+  side: number
 }
 
 export interface Indoors {
   /** Every building on the map, in record order. */
   all(): readonly Building[]
-  /** The one this pig could get into from where it stands, or null. */
+  /**
+   * The one this pig could get into from where it stands, or null: the exe's door
+   * scan (lib/game/doorScan.ts) — the nearest in reach, not full, and not held by
+   * another side.
+   */
   reachable(pig: Pig): Building | null
   /** Which building this pig is in, or null. */
   inside(pig: Pig): Building | null
   /** How many pigs are in this one. */
   occupants(id: number): number
   /**
-   * Put the pig in, if it can go: something in reach with room in it. True when
-   * it went. The pig is moved to the mount's own middle, which is where the glide
+   * Put the pig in, if it can go: what `reachable` answers. True when it went. The pig is moved to the mount's own middle, which is where the glide
    * in aimed it (lib/game/doorway.ts).
    *
    * `footing` is what it was standing on at the door, kept whole so that
@@ -147,7 +155,15 @@ export interface Indoors {
   clear(pig?: Pig): void
 }
 
-export function createIndoors(objects: readonly MapObject[], emit: Emit): Indoors {
+/**
+ * @param sideOf which side fields a pig — the exe's `[pig+0x194]`, the team the
+ *   door scan compares (0x46CA73).
+ */
+export function createIndoors(
+  objects: readonly MapObject[],
+  emit: Emit,
+  sideOf: (pig: Pig) => number
+): Indoors {
   const buildings: Building[] = []
   for (const object of objects) {
     // A building first, then a vehicle: the two name lists do not overlap, and
@@ -178,22 +194,13 @@ export function createIndoors(objects: readonly MapObject[], emit: Emit): Indoor
   }
 
   /**
-   * How far this pig is from the building's own footprint, on the flat.
-   *
-   * In the box's OWN frame, so a shelter turned three quarters round is the same
-   * test as one that is not — the same reduction `obstacles.ts` makes.
+   * The side holding this one: the first pig in's, or null when it is empty. The
+   * exe answers the head of the occupant list, which `AddOccupant` appends to
+   * (0x43F910, 0x43F7F0) — the pig inside longest; a Map keeps the same order.
    */
-  const gapTo = (building: Building, pig: Pig): number => {
-    const box = building.box
-    const dx = pig.position.x - box.x
-    const dz = pig.position.z - box.z
-    const cos = Math.cos(box.turn)
-    const sin = Math.sin(box.turn)
-    const local = { x: dx * cos - dz * sin, z: dx * sin + dz * cos }
-    return Math.max(
-      Math.abs(local.x) - box.halfX,
-      Math.abs(local.z) - box.halfZ
-    )
+  const holder = (id: number): number | null => {
+    for (const step of held.values()) if (step.building === id) return step.side
+    return null
   }
 
   const insideOf = (pig: Pig): Building | null => {
@@ -207,13 +214,22 @@ export function createIndoors(objects: readonly MapObject[], emit: Emit): Indoor
     inside: insideOf,
     reachable(pig) {
       if (held.has(pig.id)) return null
+      // The pig's own body origin, which is what the exe's position is (0x46C936).
+      const from = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
+      const side = sideOf(pig)
       let best: Building | null = null
-      let nearest = ENTER_REACH
+      let nearest = SCAN_RANGE
       for (const building of buildings) {
+        const to = middleOf(building)
+        const distance = scanDistance(from, to)
+        if (distance >= nearest) continue
         if (countIn(building.id) >= mountRoom(building.mount, building.kind)) continue
-        const gap = gapTo(building, pig)
-        if (gap > nearest) continue
-        nearest = gap
+        // **HELD BY THE OTHER SIDE**: refused however much room is left
+        // (0x46CA6B). Empty, or a friend's, it is not.
+        const holding = holder(building.id)
+        if (holding !== null && holding !== side) continue
+        if (!inReach(from, pig.heading, to)) continue
+        nearest = distance
         best = building
       }
       return best
@@ -221,7 +237,7 @@ export function createIndoors(objects: readonly MapObject[], emit: Emit): Indoor
     enter(pig, footing) {
       const building = this.reachable(pig)
       if (!building) return false
-      held.set(pig.id, { building: building.id, footing: copyLocomotion(footing) })
+      held.set(pig.id, { building: building.id, footing: copyLocomotion(footing), side: sideOf(pig) })
       // Into the middle of it, where the glide aimed him. He is not drawn from
       // here, so where exactly hardly shows —
       // but the CAMERA still watches this point, and the middle is what reads as
@@ -234,7 +250,7 @@ export function createIndoors(objects: readonly MapObject[], emit: Emit): Indoor
     board(pig, building, footing) {
       if (held.has(pig.id)) return false
       if (countIn(building.id) >= mountRoom(building.mount, building.kind)) return false
-      held.set(pig.id, { building: building.id, footing: copyLocomotion(footing) })
+      held.set(pig.id, { building: building.id, footing: copyLocomotion(footing), side: sideOf(pig) })
       pig.position.x = building.box.x
       pig.position.z = building.box.z
       emit({ kind: 'wentIn', pig: pig.id, building: building.id })
