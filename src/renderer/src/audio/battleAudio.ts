@@ -15,7 +15,7 @@ import type { Emit } from '../../../lib/game/events'
 import { meleeOf } from '../../../lib/game/melee'
 import { isGun } from '../../../lib/game/projectile'
 import { HEAL_EFFECT_ID, SUICIDE_EFFECT_ID } from '../../../lib/game/blast'
-import { BARREL_SOUND, BATTLE_SOUNDS, playCue, scuffCues, stepCue, underlayCue } from './battle'
+import { BARREL_SOUND, BATTLE_SOUNDS, BURST_SOUND, playCue, scuffCues, stepCue, underlayCue } from './battle'
 import type { Bank } from './bank'
 import { deathNoise } from './pigNoise'
 
@@ -116,13 +116,24 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
     },
     listen: handling({
       // ——— weapons ———
-      // A barrel this table names, or the rifle's report for any GUN it does not
-      // — a gun whose own arm is not read yet borrows it, and says so
-      // (audio/battle.ts). A LOB with no entry makes no report at all: a grenade
-      // leaving the hand is not a gunshot.
+      // A barrel this table names — a null there is a gun whose rounds are
+      // silent — or the rifle's report for any GUN it does not name: a gun
+      // whose own arm is not read yet borrows it, and says so (audio/battle.ts).
+      // A LOB with no entry makes no report at all: a grenade leaving the hand
+      // is not a gunshot.
       fired: ({ skill }) => {
-        const barrel = BARREL_SOUND[skill] ?? (isGun(skill) ? 'rifle' : null)
+        const named = BARREL_SOUND[skill]
+        const barrel = named === undefined ? (isGun(skill) ? 'rifle' : null) : named
         if (barrel) playCue(bank(), BATTLE_SOUNDS[barrel])
+      },
+      // A burst's own noise, on its frames (lib/game/bullets.ts).
+      burstNoise: ({ skill }) => {
+        const noise = BURST_SOUND[skill]
+        if (noise === undefined) {
+          console.warn(`a burst of skill ${skill} made a noise that has no sound`)
+          return
+        }
+        playCue(bank(), BATTLE_SOUNDS[noise])
       },
       whoosh: () => playCue(bank(), BATTLE_SOUNDS.whoosh),
       // A blade that caught nothing (lib/game/strikes.ts) — the sample's own

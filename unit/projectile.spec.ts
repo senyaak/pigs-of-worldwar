@@ -98,6 +98,28 @@ test('9 MACHINE GUN looses eleven rounds a press, worth 44 to one body', { tag: 
   expect(volleyDamageOf(9)).toBe(44)
 })
 
+test('10 HEAVY M-GUN looses eleven rounds a press, worth 88 to one body', { tag: '@nodata' }, () => {
+  const row = projectileOf(10)
+  if (!row) throw new Error('10 is a gun')
+  // exe: weapons/fire/burst.md, 0x479C09 / 0x479CC7 — 9's set-up arm (byte map
+  // 0x479EF8), interval 4, last frame 60, nothing under frame 20: 20, 24 .. 60.
+  expect(roundsOf(row)).toBe(11)
+  // exe: weapons/fire/burst.md — kind 0x11 has `edi` 5 (byte map 0x478B18): the
+  // first round 8 × 5 = 40, four absorbed, six at the row's 8 (+0x0C 1024).
+  expect(volleyDamageOf(10)).toBe(88)
+})
+
+test('14 FLAME THROWER looses seventeen rounds a press, worth 102 to one body', { tag: '@nodata' }, () => {
+  const row = projectileOf(14)
+  if (!row) throw new Error('14 is a gun')
+  // exe: weapons/fire/burst.md, 0x479C26 / 0x479CC7 — interval 5, last frame
+  // 100, nothing under frame 20: frames 20, 25 .. 100.
+  expect(roundsOf(row)).toBe(17)
+  // exe: weapons/fire/burst.md — kind 0x17 has `edi` 5 (byte map 0x478B18): the
+  // first round 6 × 5 = 30, four absorbed, twelve at the row's 6 (+0x0C 768).
+  expect(volleyDamageOf(14)).toBe(102)
+})
+
 test('UNCHANGED: a single round and the shotgun price as before', { tag: '@nodata' }, () => {
   // exe: weapons/fire/damage.md — the rifle's row is 20, one round a press.
   expect(volleyDamageOf(7)).toBe(20)

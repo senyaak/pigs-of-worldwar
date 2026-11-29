@@ -29,15 +29,12 @@ of its contacts wait on a read: a box, a building or a pig in the pack's way
 (senyaak/pigs-disasm#118), and the pilot of a pack the water puts out
 (senyaak/pigs-disasm#119; `weapons/jetpack.md` § Still open).
 
-And **10 HEAVY M-GUN and 14 FLAME THROWER still fire one round a press**
-(#201): a press looses eleven and seventeen rounds on the machine gun's first-hit
-rule (`weapons/fire/burst.md`, 0x479BD0), and the remake looses one at the row's
-own figure. 8 RIFLE BURST and 9 MACHINE GUN loose theirs now
-([../facts/weapons/bursts.md](../facts/weapons/bursts.md)), and `Projectile.cadence`
-is where 10 and 14 go. The gun bench pins all of them
-(`e2e/000/proving-bench-guns.spec.ts`). `18 TRANQUILLISER DART` flies and hurts like a rifle round
-with no tranquillising behind it — there is no stun status in the engine, only
-`poison.ts`.
+The four burst guns, 8 RIFLE BURST, 9 MACHINE GUN, 10 HEAVY M-GUN and 14 FLAME
+THROWER, loose their bursts now
+([../facts/weapons/bursts.md](../facts/weapons/bursts.md)), and the gun bench
+pins them (`e2e/000/proving-bench-guns.spec.ts`). `18 TRANQUILLISER DART` flies
+and hurts like a rifle round with no tranquillising behind it — there is no stun
+status in the engine, only `poison.ts`.
 
 **Two things this left open on purpose.** SUICIDE's camera mode **2** (7500,
 level) is still not built, so blowing yourself up moves nothing but the shake —
