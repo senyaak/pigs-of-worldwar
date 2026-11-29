@@ -44,6 +44,7 @@
 // two heights is the SMALLER number.
 
 import { FRAME_SECONDS } from './ballistics'
+import type { Pig } from './game'
 import type { Building } from './indoors'
 import type { LocomotionState } from './locomotion'
 import type { MountClass } from './mounts'
@@ -184,6 +185,23 @@ export function exitSpot(mount: Building, from: Point): { x: number; z: number }
  * π/2 − a, and the quarter cancels.
  */
 export const exitHeading = (mount: Building): number => -mount.box.turn
+
+/**
+ * Which way the pig faces INSIDE: the mount's own heading, the way its barrel
+ * points, for as long as it is in there.
+ *
+ * Two writes in the exe, and the second one wins. The clip's end hands the pig the
+ * mount's angle with no quarter (building 0x47CB98, vehicle 0x47CAE4). Then the
+ * mount's own update seats every pig inside at that angle NEGATED, every frame:
+ * a building's 0x4400B0 (0x4401AB) and a vehicle's 0x49A490 (0x49A659). So the
+ * clip's angle lasts until the mount's next update, at most a frame, and the pig
+ * is not drawn from the clip's end on. Only the negated one is ever seen.
+ *
+ * The exe angle −a is a heading of π/2 + a (see `exitHeading`), which is the
+ * bearing the mount's round leaves along (lib/game/barrel.ts, `carrierHeading`):
+ * both are the negated yaw of the mount's matrix.
+ */
+export const seatHeading = (mount: Building): Pig['heading'] => mount.box.turn + Math.PI / 2
 
 /**
  * Where a pig leaving one starts: the mount's own middle, on the footing it had,
