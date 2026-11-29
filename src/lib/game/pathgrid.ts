@@ -30,17 +30,27 @@
 
 import { WORLD_LIMIT } from './terrain'
 import { SWIM_SPEED, WALL_CLIMB } from './locomotion'
-import { WALK_SPEED } from './movement'
+import { walkSpeed } from './movement'
+import { SWIMMERS } from './drowning'
+import { walkGrantFor } from './walkGrant'
 import { WATER_PROBE } from './actuator'
 
 /**
+ * The walk of a pig that SWIMS — the only kind whose route ever wades. The
+ * swimmers are the commando and the top of the tree (`SWIMMERS`,
+ * lib/game/drowning.ts), and every one of their records grants 15
+ * (lib/game/walkGrant.ts), so one walk is every swimmer's.
+ */
+const SWIMMER_WALK = walkSpeed(walkGrantFor([...SWIMMERS][0]))
+
+/**
  * What one swum unit costs in walked ones — the engine's own two speeds,
- * nothing tuned: the walk covers ~4.3 units in the time a stroke covers one
- * (`WALK_SPEED`, `SWIM_SPEED`). This is what makes the water a SHORTCUT
+ * nothing tuned: a swimmer's walk covers 5 units in the time a stroke covers
+ * one (`walkSpeed`, `SWIM_SPEED`). This is what makes the water a SHORTCUT
  * only when it truly is one: a swimmer crosses when the dry way round costs
  * more time, and walks round when it does not.
  */
-export const SWIM_COST = WALK_SPEED / SWIM_SPEED
+export const SWIM_COST = SWIMMER_WALK / SWIM_SPEED
 
 /** What the route asks of the landscape — the shape `TerrainQuery` already
  * has, and a spec fakes in ten lines. */

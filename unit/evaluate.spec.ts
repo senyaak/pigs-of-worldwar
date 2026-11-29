@@ -16,12 +16,16 @@ import {
   FAR_FLOOR,
   TURN_DISCOUNT
 } from '../src/lib/game/evaluate'
-import { WALK_SPEED } from '../src/lib/game/movement'
+import { walkSpeed } from '../src/lib/game/movement'
+import { GRUNT_WALK_GRANT } from '../src/lib/game/walkGrant'
 import type { AiWorld, Seen } from '../src/lib/game/ai'
 import { SKILL } from '../src/lib/game/skills'
 import { UNLIMITED } from '../src/lib/game/inventory'
 import { damageOf } from '../src/lib/game/projectile'
 import { blastRange, lobOf } from '../src/lib/game/grenade'
+
+/** The pig under test is a grunt: its record grants 13 (lib/game/walkGrant.ts). */
+const WALK_SPEED = walkSpeed(GRUNT_WALK_GRANT)
 
 const foe = (over: Partial<Seen> = {}): Seen => ({ x: 0, y: 0, z: 800, health: 50, ...over })
 
@@ -62,6 +66,7 @@ const world = (over: {
   friends?: Seen[]
   health?: number
   maxHealth?: number
+  walkSpeed?: number
   crates?: AiWorld['crates']
   wits?: number
   wet?: AiWorld['wet']
@@ -85,6 +90,7 @@ const world = (over: {
     health: over.health ?? 50,
     // Room to heal: what a health crate is worth is what it PUTS BACK.
     maxHealth: over.maxHealth ?? 500,
+    walkSpeed: over.walkSpeed ?? WALK_SPEED,
     holding: null,
     carrying: over.carrying ?? [{ skill: SKILL.RIFLE, amount: UNLIMITED }]
   },
@@ -401,6 +407,21 @@ test('DISTANCE is priced in TURNS, CONTINUOUSLY, and the price list has no opini
   // …and the wits change none of it.
   const sharp = priceKit(world({ carrying: kit, foes: [far], wits: 1 }))!
   expect(sharp.score).toBeCloseTo(priced.score, 5)
+})
+
+test('the turns a walk takes are counted in the ACTING pig’s own walk', { tag: '@nodata' }, () => {
+  // #322: a pig walks at its record's grant, so a commando's 15 spends less of
+  // a turn on the same ground than a grunt's 13 — the remake's estimate, in
+  // the engine's own speed (lib/game/movement.ts, `walkSpeed`).
+  const kit = [{ skill: SKILL.RIFLE, amount: UNLIMITED }]
+  const worth = damageOf(SKILL.RIFLE)
+  const far = foe({ z: 12_000 })
+  const grunt = priceKit(world({ carrying: kit, foes: [far] }))!
+  const commando = priceKit(world({ carrying: kit, foes: [far], walkSpeed: walkSpeed(15) }))!
+  expect(commando.walk).toBeCloseTo(grunt.walk, 5)
+  expect(commando.score).toBeGreaterThan(grunt.score)
+  const turns = (walk: number, legs: number): number => (walk / legs + BLOW_SPARE) / 45
+  expect(commando.score).toBeCloseTo(worth * TURN_DISCOUNT ** turns(commando.walk, walkSpeed(15)), 5)
 })
 test('a foe already in REACH is never charged for the clock', { tag: '@nodata' }, () => {
   // The turns are counted for the WALK. A pig standing in range with three

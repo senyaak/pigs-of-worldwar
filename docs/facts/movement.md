@@ -53,3 +53,7 @@
 - `[gap]` **The turn ramp is not modelled.** The original accelerates a turn
   over eight frames to the 32/4096-of-a-circle cap that `TURN_SPEED` now is;
   here the cap applies from the first frame. A tenth of a second.
+- `[gap]` **The edge look-ahead is a grunt's step.** A pig walks at its
+  record's grant ([class-records.md](class-records.md)), but the test one
+  step ahead (`TryMove`) still looks a grunt's 52 out (`LOOK_AHEAD` in
+  `src/lib/game/movement.ts`), where a 15's step is 60.

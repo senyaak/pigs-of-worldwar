@@ -15,6 +15,7 @@ import type { BattleCore } from './core'
 import { turnGun } from './gun'
 import { driveHull } from './hull'
 import { committed } from './waits'
+import { walkGrantFor } from '../walkGrant'
 
 /** The pig moved for this frame; answers the turn and the barrel the sights need. */
 export const drivePig = (
@@ -101,6 +102,9 @@ export const drivePig = (
   // stand all key on it (lib/game/locomotion.ts, WOUND_SPEED). Written
   // every frame because a mine can move the band mid-walk.
   state.loco.wounded = woundBand(acting.health)
+  // …and so does the GRANT, the record's share of the walk
+  // (lib/game/walkGrant.ts): one state serves every pig of the turn.
+  state.loco.walkGrant = walkGrantFor(acting.record)
   state.loco.armed = state.holding !== null
   // …and so does the WIND: 250 on the counter stands it in the same clip
   // (lib/game/exertion.ts).

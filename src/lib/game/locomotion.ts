@@ -33,18 +33,20 @@ import {
   groundMaterial
 } from './ballistics'
 import type { Bounciness } from './ballistics'
-import { FALL_SPEED_FACTOR, STEP_DOWN, WALK_BACK_SPEED, WALK_REQUEST, WALK_SPEED, step } from './movement'
+import { FALL_SPEED_FACTOR, STEP_DOWN, WALK_REQUEST, step, walkBackSpeed, walkSpeed } from './movement'
 import { MODEL_SCALE } from './scale'
 import { WORLD_LIMIT, clampToWorld, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import { Effort } from './exertion'
 import { NO_OBSTACLES, STANDING_ON } from './obstacles'
 import type { Obstruction } from './obstacles'
+import { GRUNT_WALK_GRANT } from './walkGrant'
+import type { WalkGrant } from './walkGrant'
 
 /**
  * Swimming is a CAP, not a fraction of walking: `Pig::Walk`'s water branch
  * clamps the step to 16 units a logic frame forwards (0x46ade8) and -16
- * backwards (0x46aec8) whatever the class scaled it to, so every pig swims
+ * backwards (0x46aec8) whatever the grant scaled it to, so every pig swims
  * at one speed. The branch is taken on tile type 4 or 11 with `IsInWater`
  * agreeing — the same per-texel verdict the rest of the water reads.
  */
@@ -437,6 +439,16 @@ export interface LocomotionState {
    */
   wounded: 0 | 1 | 2
   /**
+   * The pig's WALK GRANT — the sixteenths of the request its legs cover, its
+   * record's (`walkGrantFor`, lib/game/walkGrant.ts; the exe's `[pig+0x3BC]`,
+   * copied in by the pig constructor at 0x466AE8 / 0x466AFF). Written by the
+   * driver beside `wounded`, because this state knows no pig; a state nobody
+   * drives carries a grunt's. It scales the walk both ways (`walkSpeed`,
+   * `walkBackSpeed`) and, through the stride, the running jump and the fall
+   * off an edge; the swim's cap swallows it.
+   */
+  walkGrant: WalkGrant
+  /**
    * Whether a weapon is DRAWN — the idle picker's test 3 precedes its
    * health test 8, so an armed pig stands its ordinary stand at any health.
    * Written by the driver beside `wounded`.
@@ -593,6 +605,7 @@ export function createLocomotion(
     // above is this question asked in a second place).
     swimming: inWater(query, x, z, y),
     wounded: 0,
+    walkGrant: GRUNT_WALK_GRANT,
     armed: false,
     winded: false,
     effort: Effort.Still,
@@ -1003,15 +1016,15 @@ function ground(
   const swimming = !onWalkway && query.isWater(state.x, state.z)
   state.swimming = swimming
   // Backwards is half as fast on land and the same in water, because the
-  // exe's clamp lands differently either side of it: -32 scaled by the class
-  // is 26 walking, and the water cap of 16 swallows both directions.
-  // Forward alone carries the wound (`WOUND_SPEED` — backwards and the swim
-  // are the exe's own exemptions).
+  // exe's clamp lands differently either side of it: -32 scaled by the grant
+  // is 26 to 30 walking, and the water cap of 16 swallows both directions
+  // whatever the grant. Forward alone carries the wound (`WOUND_SPEED` —
+  // backwards and the swim are the exe's own exemptions).
   const speed = swimming
     ? SWIM_SPEED
     : intent.walk < 0
-      ? WALK_BACK_SPEED
-      : WALK_SPEED * WOUND_SPEED[state.wounded]
+      ? walkBackSpeed(state.walkGrant)
+      : walkSpeed(state.walkGrant) * WOUND_SPEED[state.wounded]
   const forwardX = Math.sin(state.heading)
   const forwardZ = Math.cos(state.heading)
 

@@ -16,7 +16,8 @@
 import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { WALK_SPEED } from '../src/lib/game/movement'
+import { walkSpeed } from '../src/lib/game/movement'
+import { GRUNT_WALK_GRANT } from '../src/lib/game/walkGrant'
 import {
   SIDESTEP_SPEED,
   WALL_CLIMB,
@@ -37,6 +38,9 @@ import type { TerrainQuery } from '../src/lib/game/terrain'
 import { WOOD } from '../src/lib/game/underfoot'
 import type { Obstruction } from '../src/lib/game/obstacles'
 import { terrain } from './fixture'
+
+/** The pig under test is a grunt: its record grants 13 (lib/game/walkGrant.ts). */
+const WALK_SPEED = walkSpeed(GRUNT_WALK_GRANT)
 
 const NORTH = 0 // heading 0 is +z; forward is (sin h, cos h)
 

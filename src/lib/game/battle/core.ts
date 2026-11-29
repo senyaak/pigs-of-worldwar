@@ -18,6 +18,7 @@ import type { Emit } from '../events'
 import type { Pig } from '../game'
 import { createGruntBrain } from '../grunt'
 import { mountArmed } from '../mounts'
+import { walkSpeed } from '../movement'
 import { withPigs } from '../obstacles'
 import { createWaterMemo } from '../pathfind'
 import { createProvingDummies } from '../provingDummies'
@@ -25,6 +26,7 @@ import type { ProvingDummies } from '../provingDummies'
 import { DEFAULT_SEED, seeded } from '../random'
 import { createSights } from '../sights'
 import type { Sights } from '../sights'
+import { walkGrantFor } from '../walkGrant'
 import { createState } from './state'
 import type { BattleState } from './state'
 
@@ -196,6 +198,7 @@ export function createCore(parts: BattleParts): BattleCore {
     }),
     wet: swimAt,
     swims: () => !drowns(game.currentPig.pigClass),
+    walkSpeed: () => walkSpeed(walkGrantFor(game.currentPig.record)),
     aim: () => sights.angle(),
     gauge: () => attack.gauge(game.currentPig.holding),
     intent(walk, turn) {

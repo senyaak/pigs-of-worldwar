@@ -31,16 +31,18 @@
 // Pure, seconds, game space, Y-down — and it knows no pig, the same way
 // `movement.ts` does not.
 
-import { WALK_SPEED, step } from './movement'
+import { step, walkSpeed } from './movement'
 import { TURN_SPEED } from './locomotion'
 import type { TerrainQuery } from './terrain'
+import { GRUNT_WALK_GRANT } from './walkGrant'
 
 /**
  * **How much faster than a pig a vehicle is.** `[CHECK — remake]`.
  *
  * A tank that moved at a walk would be pointless and one that crossed the map
  * in a turn would be the whole game, so this is the first honest guess between
- * them: half again a pig's walk. The manual's own claim for the carriers —
+ * them: half again a GRUNT's walk, whoever drives (the guess was made against
+ * that walk, before a pig's walk followed its record). The manual's own claim for the carriers —
  * "picking up a group of your chums and driving them all across the map in one
  * go" — argues for the upper end, and play is what settles it.
  */
@@ -55,7 +57,7 @@ export const DRIVE_SCALE = 1.5
  */
 export const DRIVE_TURN_SCALE = 1 / 2
 
-export const DRIVE_SPEED = WALK_SPEED * DRIVE_SCALE
+export const DRIVE_SPEED = walkSpeed(GRUNT_WALK_GRANT) * DRIVE_SCALE
 export const DRIVE_TURN = TURN_SPEED * DRIVE_TURN_SCALE
 
 /** Where a vehicle is and which way it points. Game space. */

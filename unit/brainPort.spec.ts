@@ -29,6 +29,7 @@ const FACTS = {
     aim: 0,
     health: 50,
     maxHealth: 100,
+    walkSpeed: 1040,
     holding: null,
     carrying: []
   },

@@ -21,11 +21,17 @@ record a pig is built from depends on how many players the game is for.
   (`skills/class-records.py`). A family pig's ceiling, the one the healing
   hands, a medicine dart, a heal blast and a hospital fill up to, is that
   health (`[pig+0x3B8]`; the pig's `record`, `maxHealthFor`).
-- `[gap]` **The walk grant does not follow the record yet.** In the exe a
-  family pig's walk grant is taken from its family record too, with more than
-  one player (0x466AFF, `skills/class-records.md`). Here every pig still walks
-  at a grunt's 13 (`PIG_CLASS_SPEED` in `src/lib/game/movement.ts`). Not
-  built: #322.
+- `[exe]` **A pig walks at its record's walk grant**, the sixteenths of the
+  walk request it covers (`+0x04`, copied to `[pig+0x3BC]` at 0x466AF1 and
+  0x466B04): from the class in a game of one player (0x466AE8), from the
+  family record in a game of more (0x466AFF). The classes 0..16 carry 13, 13,
+  13, 13, 15, 13, 13, 13, 13, 14, 14, 13, 13, 13, 15, 15, 15; the families
+  17..22 carry 13, 13, 14, 14, 15, 15 (`skills/class-records.py`). A grunt's 13
+  covers 52 units an exe frame, a 15 covers 60; backwards is half each
+  (0x46AD0D, 0x46AA1A). The water's cap of 16 swallows every grant, so all
+  pigs swim alike. Code: `walkGrantFor` in `src/lib/game/walkGrant.ts`,
+  `walkSpeed` and `walkBackSpeed` in `src/lib/game/movement.ts`, the driver's
+  `walkGrant` on the locomotion state.
 - `[exe]` **Record 23 never reaches a pig.** Its arm needs a flag that is only
   ever written 0 (`skills/class-records.md` § The flag at 0x5207A6 is never
   set).

@@ -48,7 +48,7 @@ test('water stops a walker and carries a swimmer', { tag: '@nodata' }, () => {
 
 test('for a swimmer the water is a SHORTCUT: across the bay, not round it', { tag: '@nodata' }, () => {
   // A bay spans the world except for a far land bridge at x >= 1280. The
-  // cost is TIME (docs/ai.md): a wet step costs SWIM_COST (~4.3) of a dry
+  // cost is TIME (docs/ai.md): a wet step costs SWIM_COST (5) of a dry
   // one, and here even at that price the crossing beats the long way
   // round — so the swimmer crosses and the walker detours.
   const ground = flat({ isWater: (x, z) => x < 1280 && z >= 256 && z <= 512 })

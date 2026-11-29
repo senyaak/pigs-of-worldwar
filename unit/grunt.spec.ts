@@ -23,6 +23,8 @@ import { CLOSE_TO, MELEE_NEAR, SHELTER_FROM, SHELTER_NEAR, STAND_RINGS } from '.
 import { BLAST_CORE } from '../src/lib/game/grenade'
 import type { AiWorld, Seen } from '../src/lib/game/ai'
 import { SKILL } from '../src/lib/game/skills'
+import { walkSpeed } from '../src/lib/game/movement'
+import { GRUNT_WALK_GRANT } from '../src/lib/game/walkGrant'
 import { UNLIMITED } from '../src/lib/game/inventory'
 import { damageOf, projectileOf, rangeOf } from '../src/lib/game/projectile'
 
@@ -100,6 +102,8 @@ const world = (over: {
     health: 50,
     // Room to heal: what a health crate is worth is what it PUTS BACK.
     maxHealth: over.maxHealth ?? 500,
+    // A grunt's legs: its record grants 13 (lib/game/walkGrant.ts).
+    walkSpeed: walkSpeed(GRUNT_WALK_GRANT),
     holding: over.holding ?? null,
     carrying: over.carrying ?? [{ skill: SKILL.RIFLE, amount: UNLIMITED }]
   },
