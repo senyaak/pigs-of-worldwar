@@ -60,6 +60,7 @@ import { burst } from './blast'
 import { createEffectField } from './effectField'
 import type { EffectField } from './effectField'
 import { createDamageNumbers } from './damage'
+import { projectileMarks } from './projectileMark'
 import { createDrowning } from './drowning'
 import { createWalkHome } from './walkHome'
 import type { WalkHome } from './walkHome'
@@ -867,7 +868,8 @@ export function createEngine(parts: EngineParts): Engine {
           tilt: one.tilt
         })),
         effects: [...effects.all()],
-        numbers: [...numbers.all()]
+        numbers: [...numbers.all()],
+        marks: projectileMarks(grenades.all(), mines.laid(), mines.at())
       }
     },
     battle,
