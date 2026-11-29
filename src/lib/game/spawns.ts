@@ -47,6 +47,9 @@ export interface SpawnPoint {
    * ground — flags bit 6, and on a campaign map it is the player's side
    * that carries it (lib/formats/pog.ts, lib/game/parachute.ts). */
   parachutes: boolean
+  /** Whether this marker's pig opens the level INSIDE the nearest building or
+   * vehicle — field 28's bit 5 (lib/game/startInside.ts). */
+  startsInside: boolean
 }
 
 /** A record is a spawn marker exactly when its name ends this way — and
@@ -66,6 +69,20 @@ const SCRIPTED_FIELD = 28
  * `pog->w[0x58] & 1`, tested at 0x4A5D2A before the side bits are looked at.
  */
 export const isPlayerSpawn = (object: MapObject): boolean => (object.fields[SCRIPTED_FIELD] & 1) !== 0
+
+/** Field 28's bit that says the marker's pig starts inside something. */
+const STARTS_INSIDE = 0x20
+
+/**
+ * Whether a marker's pig starts the level inside the nearest building or
+ * vehicle — `[exe]` `objects/getting-inside.md`: `Map::Load` saves bit 5 of
+ * the same field 28 (0x4A5D0F) and it becomes the pig's `[+0x3C0]`, for the
+ * machine's markers through the pig's constructor (0x466B14) and for the
+ * player's through the pass at 0x4A6768. Twenty markers on eight shipped maps
+ * carry it (`start-inside.py`).
+ */
+export const startsInsideAt = (object: MapObject): boolean =>
+  (object.fields[SCRIPTED_FIELD] & STARTS_INSIDE) !== 0
 
 /** Which side a marker belongs to, or -1 if it names none. */
 export function spawnTeam(object: MapObject): number {
@@ -108,7 +125,8 @@ export function mapSpawns(objects: MapObject[]): SpawnPoint[] {
       player: isPlayerSpawn(object),
       pigClass: object.type,
       marker: object.name,
-      parachutes: parachutesIn(object)
+      parachutes: parachutesIn(object),
+      startsInside: startsInsideAt(object)
     })
   }
   return spawns

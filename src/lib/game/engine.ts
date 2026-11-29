@@ -64,6 +64,7 @@ import { createWalkHome } from './walkHome'
 import type { WalkHome } from './walkHome'
 import type { DamageNumbers } from './damage'
 import { createIndoors } from './indoors'
+import { seatAtStart } from './startInside'
 import { createBattle } from './battle'
 import type { Battle } from './battle'
 import { witsFor } from './wits'
@@ -81,7 +82,7 @@ import type { ObstacleField } from './obstacles'
 import type { MapObject } from '../formats/pog'
 import type { TerrainBlock } from '../formats/pmg'
 import type { ClipTiming } from './clips'
-import { ANIM } from './locomotion'
+import { ANIM, createLocomotion } from './locomotion'
 import type { Game, Pig } from './game'
 
 /** The map, as data. Every field of it comes out of `lib/formats`. */
@@ -483,7 +484,8 @@ export function createEngine(parts: EngineParts): Engine {
   // before the first turn. Side 0 is the player's, always (lib/game/spawns.ts).
   for (const [side, player] of game.players.entries()) {
     if (side === 0) continue
-    for (const one of player.pigs) if (startsHidden(one, true)) hides.concealNow(one)
+    for (const one of player.pigs)
+      if (startsHidden(one, true, game.startingInside.has(one.id))) hides.concealNow(one)
   }
   /**
    * Pigs a blast has THROWN (lib/game/tumble.ts) — and the seam that decides
@@ -643,6 +645,15 @@ export function createEngine(parts: EngineParts): Engine {
   /** The BUILDINGS on the map and who is standing in one — a shelter a pig can
    * jump into (lib/game/indoors.ts). */
   const indoors = createIndoors(world.objects, bus.emit, sideOf)
+  // …and the pigs that open the level already inside one, after the disguise
+  // above, as the exe orders the two (0x4A6837, 0x4A6842; lib/game/startInside.ts).
+  // What each stands on at its marker is what a door hands back.
+  seatAtStart(pigs(), game.startingInside, indoors, (pig) =>
+    createLocomotion(query, pig.position.x, pig.position.z, pig.heading, {
+      y: pig.position.y,
+      obstruction: obstacles
+    })
+  )
 
   /** Who is past the line, and on the way back (lib/game/walkHome.ts). Nobody's
    * turn in particular either: every pig, every frame, in every mode. */
