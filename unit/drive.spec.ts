@@ -12,6 +12,7 @@ import { RAM_DAMAGE, RAM_SHOVE, ramOver, ramWasAttack, rammed } from '../src/lib
 import { WALK_SPEED } from '../src/lib/game/movement'
 import { TURN_SPEED } from '../src/lib/game/locomotion'
 import { ObstacleField } from '../src/lib/game/obstacles'
+import { HULL_SHAPES, hullBlocked, hullTouches } from '../src/lib/game/hullBody'
 import { Game } from '../src/lib/game/game'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { terrain } from './fixture'
@@ -81,16 +82,37 @@ test.describe('one frame of driving', () => {
     expect(Math.abs(at.x)).toBeGreaterThan(0)
   })
 
-  test('SOLID GROUND REFUSES IT, and the hull stays put', { tag: '@nodata' }, () => {
+  test('A CONTACT TAKES BACK THE WHOLE FRAME — the move and the turn', { tag: '@nodata' }, () => {
+    // exe: objects/vehicle-collision.md § Where it runs, 0x49E7CE / 0x49E82A —
+    // a solid contact puts back the position and the rotation saved when the
+    // motion routine began (0x49BA54, restored at 0x49BE25). No slide.
     const at = { x: 0, z: 0, heading: NORTH }
+    const asked: number[] = []
     const went = driveStep(
       at,
-      { query: flat(), blocked: () => true },
-      { walk: 1, turn: 0 },
+      {
+        query: flat(),
+        blocked: (_x, _z, heading) => {
+          asked.push(heading)
+          return true
+        }
+      },
+      { walk: 1, turn: 1 },
       1
     )
     expect(went.moved).toBe(false)
-    expect(at.z).toBe(0)
+    expect(at).toEqual({ x: 0, z: 0, heading: NORTH })
+    // The body was asked about the TURNED pose, not the old one.
+    expect(asked).toEqual([DRIVE_TURN])
+  })
+
+  test('…and a turn alone is a move the body can refuse', { tag: '@nodata' }, () => {
+    // exe: the same undo restores the rotation (0x49BE25..0x49BEAC), so a
+    // hull wedged beside a wall cannot swing its nose into it either.
+    const at = { x: 0, z: 0, heading: NORTH }
+    const went = driveStep(at, { query: flat(), blocked: () => true }, { walk: 0, turn: 1 }, 1)
+    expect(went.moved).toBe(false)
+    expect(at.heading).toBe(NORTH)
   })
 
   test('a still frame is not a move, and still reports the water', { tag: '@nodata' }, () => {
@@ -134,6 +156,112 @@ test.describe('a box that moves', () => {
     field.moveTo(7, 4096, 0, 0)
     expect(field.stopper(0, -100, 0)).toBeNull()
     expect(field.stopper(4096, -100, 0)).toBe(7)
+  })
+})
+
+test.describe('THE HULL IS A BODY — one ellipsoid against the world', () => {
+  // exe: objects/vehicle-collision.md § The body and its ellipsoid — a TANK
+  // (kind 3, 0x499D1F) has semi-axes 352 along its x, 192 up, 192 across.
+  const TANK = 3
+  const tank = HULL_SHAPES[TANK]
+  /** An upright box: a wall, a prop, a building. */
+  const wall = (over: Partial<Obstacle>): Obstacle => ({
+    id: 99,
+    x: 0,
+    z: 0,
+    top: -640,
+    bottom: 0,
+    halfX: 32,
+    halfZ: 32,
+    turn: 0,
+    sloped: false,
+    surface: null,
+    ...over
+  })
+  /** A TANK level on the ground, its centre 192 up (Y-down), long axis on +x. */
+  const level = { x: 0, y: -192, z: 0, turn: 0 }
+
+  test("a TANK's ellipsoid is 352 long, 192 wide and 192 high", { tag: '@nodata' }, () => {
+    // exe: objects/vehicle-collision.md, 0x499D1F — semi-axes 352 / 192 / 192.
+    expect(tank).toEqual({ along: 352, up: 192, across: 192 })
+    // …and a CARRY's 384 / 192 / 256 (0x499D3D), the one other kind a
+    // campaign map places a hull of that a player drives on SNAKE.
+    expect(HULL_SHAPES[4]).toEqual({ along: 384, up: 192, across: 256 })
+  })
+
+  test('the NOSE reaches 352 ahead and the side 192 across', { tag: '@nodata' }, () => {
+    // A thin wall standing across the hull's axis: just inside the nose's
+    // reach it touches, just outside it does not.
+    expect(hullTouches(level, tank, wall({ x: 352 + 32 - 1, halfZ: 600 })), 'nose inside').toBe(true)
+    expect(hullTouches(level, tank, wall({ x: 352 + 32 + 1, halfZ: 600 })), 'nose clear').toBe(false)
+    expect(hullTouches(level, tank, wall({ z: 192 + 32 - 1, halfX: 600 })), 'side inside').toBe(true)
+    expect(hullTouches(level, tank, wall({ z: 192 + 32 + 1, halfX: 600 })), 'side clear').toBe(false)
+    // The same spot, the hull turned a quarter: now it is the side that faces it.
+    const turned = { ...level, turn: Math.PI / 2 }
+    expect(hullTouches(turned, tank, wall({ x: 300, halfZ: 600 }))).toBe(false)
+  })
+
+  test('an ELLIPSOID, not a box: its corners are rounded off', { tag: '@nodata' }, () => {
+    // A small post whose nearest corner is at (310, 160): inside the 352 × 192
+    // rectangle, outside the ellipse — (310/352)² + (160/192)² is 1.47.
+    expect(hullTouches(level, tank, wall({ x: 300 + 20, z: 150 + 20, halfX: 10, halfZ: 10 }))).toBe(false)
+    expect(hullTouches(level, tank, wall({ x: 200, z: 0, halfX: 10, halfZ: 10 }))).toBe(true)
+  })
+
+  test('something above its top or below its bottom is not touched', { tag: '@nodata' }, () => {
+    // exe: 192 up (0x499D1F). The centre is at −192, so the top is at −384.
+    expect(hullTouches(level, tank, wall({ top: -900, bottom: -390 }))).toBe(false)
+    expect(hullTouches(level, tank, wall({ top: -900, bottom: -370 }))).toBe(true)
+  })
+
+  test('a HULL DRIVEN AT A WALL STOPS WITH ITS NOSE AT IT', { tag: '@nodata' }, () => {
+    // exe: objects/vehicle-collision.md § What the player sees — a TANK driven
+    // straight at a flat face stops at its last clear position, its centre
+    // one ellipsoid nose (352) short of the face, less at most one frame's move.
+    const record = (id: number, name: string, x: number, z: number, box: MapObject['box']): MapObject =>
+      ({ id, name, x, y: 0, z, yaw: 0, shape: 0, box, contents: null }) as unknown as MapObject
+    // The TANK record at the origin, and a long wall across its way north
+    // whose near face is at z = 2000. At yaw 0 a record's own x runs along
+    // the world's z (`modelRotationY`), so the wall's 128 is its thickness.
+    const FACE = 2000
+    const field = new ObstacleField([
+      record(7, 'TANK', 0, 0, { x: 640, y: 384, z: 384 }),
+      record(8, 'WALL', 0, FACE + 64, { x: 128, y: 640, z: 2048 })
+    ])
+    const self = field.obstacles.find((box) => box.id === 7)!
+    const at = { x: 0, z: 0, heading: NORTH }
+    const world = {
+      query: flat(),
+      blocked: (x: number, z: number, heading: number): boolean =>
+        hullBlocked(field, 7, tank, { x, y: (self.top + self.bottom) / 2, z, turn: hullTurn(heading) })
+    }
+    const frame = 1 / 25
+    let stopped = false
+    for (let i = 0; i < 2000 && !stopped; i++) {
+      stopped = !driveStep(at, world, { walk: 1, turn: 0 }, frame).moved
+    }
+    expect(stopped).toBe(true)
+    // The NOSE stopped it, not the centre: the old point test let the centre
+    // run right up to the face.
+    expect(at.z).toBeLessThanOrEqual(FACE - 352)
+    expect(at.z).toBeGreaterThan(FACE - 352 - DRIVE_SPEED * frame)
+    // …and it stays stopped: the next frame is taken back too.
+    const before = { ...at }
+    driveStep(at, world, { walk: 1, turn: 0 }, frame)
+    expect(at).toEqual(before)
+    // Backing away is free — only a contact undoes a frame.
+    expect(driveStep(at, world, { walk: -1, turn: 0 }, frame).moved).toBe(true)
+  })
+
+  test('the hull does not stop at ITSELF, nor at a box far from its centre cell', { tag: '@nodata' }, () => {
+    const record = (id: number, name: string, x: number, z: number): MapObject =>
+      ({ id, name, x, y: 0, z, yaw: 0, shape: 0, box: { x: 640, y: 384, z: 384 }, contents: null }) as unknown as MapObject
+    const field = new ObstacleField([record(7, 'TANK', 0, 0), record(8, 'TANK', 0, 1100)])
+    // Its own box is everywhere under it and never counts.
+    expect(hullBlocked(field, 7, tank, { ...level, turn: hullTurn(NORTH) })).toBe(false)
+    // A box filed in cells the hull's centre is not in still meets its nose
+    // (`around` gathers every cell the reach covers).
+    expect(hullBlocked(field, 7, tank, { ...level, z: 450, turn: hullTurn(NORTH) })).toBe(true)
   })
 })
 

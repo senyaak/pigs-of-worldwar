@@ -442,6 +442,25 @@ export class ObstacleField implements Obstruction {
     return this.gone.size === 0 ? here : here.filter((box) => !this.gone.has(box.id))
   }
 
+  /**
+   * Every live box filed anywhere within `reach` of (x, z), each once — for a
+   * body bigger than a cell, which a driven HULL is (lib/game/hullBody.ts):
+   * its nose can be in a cell its centre is not.
+   */
+  around(x: number, z: number, reach: number): Obstacle[] {
+    const from = this.cell(x - reach, z - reach)
+    const to = this.cell(x + reach, z + reach)
+    const found = new Set<Obstacle>()
+    for (let col = from.col; col <= to.col; col++) {
+      for (let row = from.row; row <= to.row; row++) {
+        for (const box of this.buckets.get(col * 65536 + row) ?? []) {
+          if (!this.gone.has(box.id)) found.add(box)
+        }
+      }
+    }
+    return [...found]
+  }
+
   /** Take a record out of the collision world until something `restore`s it. */
   remove(id: number): void {
     this.gone.add(id)
