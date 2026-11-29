@@ -14,10 +14,16 @@
   mortar's twenty-point sub-shell, id 399. 40 + 5 × 20 = 140 on one body at
   the worst. `Lob.scatter`, thrown at `lobs.ts`'s detonation seam.
   `unit/airburst.spec.ts` fires one through the real attack.
-- `[gap]` **A second FIRE press does not burst it in the air.** Row 0's +0x1D
-  is 1, the hand-detonate flag (`weapons/missiles.md`, 0x435B90), so the exe
-  lets a second press set it off where it flies; `lobs.ts`'s `detonateNow`
-  passes over every contact row. [#244](https://github.com/senyaak/pigs-of-worldwar/issues/244)
+- `[exe]` **A second FIRE press bursts it where it flies.** Row 0's +0x1D is
+  1, the hand-detonate flag: the constructor copies it to the shot (0x4320CB)
+  and a fresh FIRE press while it flies goes to 0x435B90, which finishes it
+  that frame (0x494839, `weapons/missiles.md`). Its forty and its five
+  sub-shells go off in the air. The flag is its own byte, not the contact
+  class: the bazooka's rocket (row 10), the mortar's shell (row 42) and both
+  TNTs (rows 52, 53) have it clear and are not set off by the press; the
+  tank's airburst (47, row 48) has it set and goes the same way.
+  `Lob.handDetonate` in `lib/game/grenade.ts`, read by `lobs.ts`'s
+  `detonateNow`; `unit/handDetonate.spec.ts`.
 - `[gap]` **Its bursts are drawn as a grenade's.** The shell's effect 0x5A is
   parameter row 3 and its children's 0x4A is row 6 (`weapons/cluster.md`);
   `effectField.ts` draws neither row for those ids and falls to row 0, and so

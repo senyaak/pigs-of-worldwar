@@ -106,12 +106,12 @@ export interface Lobs {
   /** One frame of every grenade in the air or rolling. */
   update(delta: number): void
   /**
-   * Set off everything that is live, now.
+   * Set off everything live whose row lets a second FIRE press do it, now.
    *
-   * Play's: "при повторном нажатии f граната должна взрываться." Nothing in
-   * the exe has been read for it — the fire handler's own branch on a live
-   * projectile has not been found — so the trigger is the remake's while the
-   * blast it runs is the same one the fuse runs.
+   * The exe's hand-detonate: the battle input handler hands the shot to
+   * 0x435B90 on a fresh FIRE press when its row's +0x1D is set (0x494839,
+   * `weapons/missiles.md`), and that finishes it this frame — the same blast
+   * the fuse or the touch runs (lib/game/grenade.ts, `Lob.handDetonate`).
    */
   detonateNow(): void
   /**
@@ -485,14 +485,17 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // руками когда граната тонет ещё можно" — and it goes on sinking instead.
       for (let i = flying.length - 1; i >= 0; i--) {
         if (flying[i].doused) continue
-        // **A CONTACT ROCKET HAS NO FUSE TO CUT SHORT.** Play, twice: "всё ещё
-        // при нажатии огонь снаряд базуки взрывается до касания с чем-то." Right,
-        // and it is the exe's own shape rather than a rule of ours: row +0x14
-        // nil is the contact class, and such a projectile starts in state 2 —
-        // one of the two update arms that do nothing at all — with nothing
-        // counting it down. What ends it is touching something (0x437F2C). A
-        // hand-detonator is the FUSE being cut, and this one has none.
-        if (lobOf(flying[i].skill)?.contact) continue
+        // **THE ROW SAYS WHETHER A PRESS SETS IT OFF**, its own byte +0x1D and
+        // not the contact class (`weapons/missiles.md` § The HAND-DETONATE,
+        // 0x435B90): the AIRBURSTS burst where they fly on it though they are
+        // contact shells, and the bazooka's rocket and the mortar's shell fly
+        // on to what they touch because theirs is 0. Both TNTs' is 0 too.
+        const row = lobOf(flying[i].skill)
+        if (row === null) {
+          console.warn(`lobs: a live shot of skill ${flying[i].skill} has no row`)
+          continue
+        }
+        if (!row.handDetonate) continue
         const shot = flying[i]
         const born = flying.length - 1
         detonate(shot)

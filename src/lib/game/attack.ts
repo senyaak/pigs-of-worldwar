@@ -200,10 +200,11 @@ export function createAttack(parts: AttackParts): Attack {
       if (!requested) return 'none'
       requested = false
       // A grenade already in the air answers the button before anything else
-      // does: a second press sets it off where it lies. Play's — nothing in the
-      // exe's fire handler has been read for it. THROWN ones only: a charge lying
-      // where the pig planted it is not something a second press blows up, or
-      // "plant it and run" would be one button away from suicide.
+      // does: a fresh press goes to the shot in the air, and one whose row
+      // carries the hand-detonate flag goes off where it is (0x494839,
+      // `weapons/missiles.md`; which rows do is `Lob.handDetonate`). THROWN ones
+      // only: a charge lying where the pig planted it is not something a second
+      // press blows up — both TNTs' rows have the flag clear.
       if (grenades.thrown() > 0) {
         grenades.detonateNow()
         return 'none'

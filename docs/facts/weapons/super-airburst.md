@@ -27,8 +27,11 @@
   reset, and a doused shell's destructor quits before its arm (0x4328C9): a
   child that drowns leaves the mark for the next airburst. `lobs.ts` keeps the
   count (`Lob.marks`, `Lob.marked`) for as long as the battle's lobs live.
-- `[gap]` **The airburst's four gaps are the super's too.** Row 1's +0x1D is 1,
-  so a second FIRE press bursts it in the air ([#244](https://github.com/senyaak/pigs-of-worldwar/issues/244)); its own 0x5A is row 3,
+- `[exe]` **A second FIRE press bursts it where it flies**, as it does the
+  airburst: row 1's +0x1D is 1 (`weapons/missiles.md`, 0x435B90). Its fifty
+  go off in the air and its two airbursts leave from there.
+  `unit/handDetonate.spec.ts`.
+- `[gap]` **The airburst's other three gaps are the super's too.** Its own 0x5A is row 3,
   drawn here as row 0 ([#245](https://github.com/senyaak/pigs-of-worldwar/issues/245)); id 389 is `WE_SUPAB` in the name table
   (`objects/name-table.md`), and it flies as the hand's `airbrst` ([#246](https://github.com/senyaak/pigs-of-worldwar/issues/246)); its
   fire arm is 31's, 0x47AF2A, `L_MORT` at pitch 95, not played
