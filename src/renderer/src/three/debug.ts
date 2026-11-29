@@ -137,6 +137,10 @@ export interface DebugParts {
   /** Take the barrels off the picture, or put them back — drawn with and
    * without, as `paintLobs` does for the lobs. */
   paintBarrels: (live: boolean) => void
+  /** Take the ACTING pig's model off the picture, or put it back: drawn with
+   * and without, as `paintLobs` does for the lobs. The next frame puts back
+   * whatever the battle says (three/battle/watch.ts). */
+  paintActing: (live: boolean) => void
   /** Mines that have been trodden on and are counting down. Nothing is DRAWN for
    * a buried one unless somebody can SEE it, so this is the only way a spec can
    * find one at all (lib/game/mines.ts). */
@@ -421,6 +425,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       paintLobs: (live: boolean) => parts.paintLobs(live),
       barrel: (id: number) => parts.barrel(id),
       paintBarrels: (live: boolean) => parts.paintBarrels(live),
+      paintActing: (live: boolean) => parts.paintActing(live),
       /** Every mine counting down under somebody's feet (lib/game/mines.ts). */
       mines: () => parts.mines(),
       /** …and how many mine MODELS are on the scene, which a buried one is not. */

@@ -4,6 +4,7 @@
 
 import type { Pig } from '../game'
 import { isMine } from '../mines'
+import { pressBegins } from '../pressView'
 import { SKILL } from '../skills'
 import { MINE_HURRY_SECONDS, endsTurn, hurryFor } from '../spend'
 import type { BattleCore } from './core'
@@ -47,6 +48,9 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
   // What the fire button set going — the whole of it, including WHICH weapon
   // answers (lib/game/attack.ts). SKIP TURN is the one answer this frame has
   // to act on itself, because ending a turn is the battle's business.
+  // The skill pressed, asked BEFORE the press is answered: a heal can spend
+  // the last charge and empty the hand inside it.
+  const pressed = acting.holding
   const answered = attack.begin(acting, state.holding)
   if (answered === 'skip') {
     emit({ kind: 'skillUsed' })
@@ -61,6 +65,10 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
   // `holding`, which is only synced further down the frame and is a frame stale
   // here.
   if (answered === 'used') {
+    // The PRESS VIEW goes up on the press of a mine, a charge or a hero or
+    // scout skill: `Pig::Fire` asks for camera mode 0x10 before anything its
+    // arms do (lib/game/pressView.ts). Nothing for anything else.
+    state.press = pressBegins(pressed)
     // HEALING HANDS is the one use that is not a BLOW: the turn is not spent
     // (lib/game/spend.ts), and it does not take the turn's one strike either —
     // heal, walk on, and the rifle still answers. What it cannot do twice is

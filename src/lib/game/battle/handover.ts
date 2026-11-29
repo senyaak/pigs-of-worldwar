@@ -186,6 +186,9 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   state.spent = false
   state.struck = false
   state.minesLaid = 0
+  // …and the press view belongs to the pig that pressed: a MEDIC or a HIDE
+  // keeps it until the turn moves on (lib/game/pressView.ts).
+  state.press = null
   sights.setHeld(false)
   swings.reset()
   heals.reset()

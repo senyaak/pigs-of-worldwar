@@ -182,6 +182,10 @@ export const exposeDebug = (core: SceneCore): void => {
       }
     },
     paintBarrels: (live) => mountArt.show(live),
+    paintActing: (live) => {
+      const soldier = squad.of(game.currentPig.id)
+      if (soldier) soldier.node.visible = live
+    },
     mines: () => mines.at().map((one) => ({ x: one.x, y: one.y, z: one.z, fuse: one.fuse })),
     mineModels: () => mineArt.shown(),
     mineGround: () => mineGround.stamped(),

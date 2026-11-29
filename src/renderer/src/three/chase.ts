@@ -11,6 +11,8 @@ import { EXE_FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { TerrainQuery } from '../../../lib/game/terrain'
 import { clearHeading } from '../../../lib/game/sightline'
 import type { Blocked } from '../../../lib/game/sightline'
+import { pressEase, pressLookFades, pressSpot } from '../../../lib/game/pressCamera'
+import type { Spot } from '../../../lib/game/pressCamera'
 
 /** After a flight the camera stays put this long before gliding back behind
  * the pig — resuming the chase the instant of landing is a jolt. */
@@ -834,6 +836,19 @@ export interface Chase {
    */
   ride(at: { x: number; y: number; z: number }, heading: number, delta: number | null): void
   /**
+   * **THE PRESS VIEW**, camera mode 0x10: fire pressed with a mine, a charge
+   * or a hero or scout skill, and the camera slides round to a low
+   * three-quarter view of the pig acting it out. Where it goes and how it
+   * glides are lib/game/pressCamera.ts; this only carries them into the
+   * scene's axes and frames.
+   *
+   * `at` is the pig's ORIGIN in game space — the point the exe's mode looks
+   * at, its body position (lib/game/body.ts) — `heading` the pig's, and
+   * `inside` whether it is in a building or vehicle, which doubles the
+   * distance.
+   */
+  press(at: { x: number; y: number; z: number }, heading: number, inside: boolean, delta: number | null): void
+  /**
    * The chase's own wait, once a frame: parked through involuntary flight and
    * a beat beyond it, cleared the instant the player drives.
    *
@@ -881,6 +896,11 @@ export function createChase(
   const aim = new THREE.Vector3()
   /** How hard the lens is still shaking, world units (`SHAKE_REACH`). */
   let shaking = 0
+  /** Whether the press view had the camera last frame, and the look above the
+   * pig the view it took over from left behind, radians — which fades out
+   * (lib/game/pressCamera.ts, `pressLookFades`). */
+  let pressing = false
+  let tilt = 0
 
   /**
    * **KEEP THE LENS OFF THE SUBJECT, BY GOING UP** (`NEAR_KEEP`). Applied to
@@ -1034,6 +1054,7 @@ export function createChase(
   return {
     follow(stance, nodeY, rise, delta, view, aim = 0, yaw = 0, eye = null, pull = 1) {
       chasing = false
+      pressing = false
       const { position, target } = want(stance, nodeY, rise, view, aim, yaw, eye, pull)
       // The scope SNAPS. Easing a first-person view is motion sickness: the
       // whole point of it is that the barrel and the frame are the same thing.
@@ -1049,6 +1070,7 @@ export function createChase(
     },
     watch(point, delta = null) {
       chasing = false
+      pressing = false
       // Mode 1 in full: the position is left alone — `at` is not touched, so
       // whatever view the throw was made from is still standing there and the
       // next `follow` carries on from it — and only the aim moves.
@@ -1066,6 +1088,7 @@ export function createChase(
       camera.lookAt(look)
     },
     pursue(point, heading, delta) {
+      pressing = false
       // Where the camera stands round the thing, and how far. `bearing` runs
       // from the SUBJECT out to the camera, which is the sense `0x44E620` is
       // called in (0x4a3e04); the flight's own heading is where the camera
@@ -1153,6 +1176,7 @@ export function createChase(
     },
     ride(point, heading, delta) {
       chasing = false
+      pressing = false
       // Swing round whatever is in the way. THE REMAKE'S OWN — the original
       // has no line-of-sight test anywhere in its camera code, which was
       // checked (lib/game/sightline.ts says where) — and play asked for it
@@ -1179,6 +1203,51 @@ export function createChase(
       }
       camera.position.copy(at)
       rattle(delta)
+      camera.lookAt(target)
+    },
+    press(point, heading, inside, delta) {
+      chasing = false
+      // The press view's own frame is the game's ground plane with height UP;
+      // the scene's is three's, z the game's negated (the root's half turn).
+      const look: Spot = { x: point.x, y: -point.y, z: point.z }
+      const ground = (x: number, z: number): number => -query.surface(x, z)
+      const next = (from: Spot, frames: number): Spot =>
+        pressEase(from, pressSpot(from, look, heading, ground, inside), frames)
+      let eye: Spot = { x: at.x, y: at.y, z: -at.z }
+      if (delta === null || !snapped) {
+        // Nowhere to glide from — a new pig, a warp: put it where the glide
+        // would come to rest.
+        eye = { x: look.x, y: look.y, z: look.z - 1 }
+        for (let frame = 0; frame < 200; frame++) {
+          const moved = next(eye, 1)
+          if (moved.x === eye.x && moved.y === eye.y && moved.z === eye.z) break
+          eye = moved
+        }
+        tilt = 0
+      } else {
+        if (!pressing) {
+          // The look above the pig the old view left: the angle between where
+          // the lens points now and the pig, kept and faded.
+          const forward = camera.getWorldDirection(new THREE.Vector3())
+          const flat = Math.hypot(look.x - at.x, look.z + at.z)
+          tilt = Math.asin(forward.y) - Math.atan2(look.y - at.y, flat)
+        }
+        const frames = delta / EXE_FRAME_SECONDS
+        eye = next(eye, frames)
+        tilt = pressLookFades(tilt, frames)
+      }
+      pressing = true
+      at.set(eye.x, eye.y, -eye.z)
+      snapped = true
+      camera.position.copy(at)
+      rattle(delta)
+      // Aimed at the pig, with what is left of the old view's look above it.
+      const flat = Math.hypot(look.x - at.x, look.z + at.z)
+      const target = new THREE.Vector3(
+        look.x,
+        at.y + flat * Math.tan(Math.atan2(look.y - at.y, flat) + tilt),
+        -look.z
+      )
       camera.lookAt(target)
     },
     /**
@@ -1218,6 +1287,7 @@ export function createChase(
       wait = 0
       snapped = false
       chasing = false
+      pressing = false
     }
   }
 }

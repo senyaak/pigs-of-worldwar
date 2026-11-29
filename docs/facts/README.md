@@ -37,7 +37,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [barrels.md](barrels.md) — the gun hung on a big gun, a pillbox and a tank: its hinge, its tilt, the carrier's turn, the round from its tip
 - [bridges-and-ramps.md](bridges-and-ramps.md) — tilted ramps, walking them, bridges, their sound, the arch bridges, CAMP's gap
 - [buildings.md](buildings.md) — the two hospitals among the six buildings
-- [camera.md](camera.md) — a flight is kept inside the middle 60% of the frame
+- [camera.md](camera.md) — the press view of 35..38 and 51..56, a flight kept inside the middle 60% of the frame
 - [class-records.md](class-records.md) — which record of the class table a pig is built from: its class with one player, its family 17..22 with more
 - [code-layout.md](code-layout.md) — the domains, fixed steps and one random stream, the brain's process, the snapshot, the bus
 - [debrief.md](debrief.md) — who the debrief lists, the training ground's debrief, the roster's deaths

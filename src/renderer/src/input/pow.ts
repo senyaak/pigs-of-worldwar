@@ -120,6 +120,9 @@ export interface DebugHooks {
   } | null
   /** Take the barrels off the picture, or put them back. */
   paintBarrels(live: boolean): void
+  /** Take the acting pig off the picture, or put it back — until the next
+   * frame, which draws it as the battle says (three/battle/watch.ts). */
+  paintActing(live: boolean): void
   /** Mines that have been trodden on and are counting down (lib/game/mines.ts). */
   mines(): { x: number; y: number; z: number; fuse: number }[]
   /** How many mine MODELS are on the scene, trodden and laid (three/mineArt.ts). */
@@ -207,7 +210,7 @@ export interface DebugHooks {
   /** Where it is LOOKING, as a unit vector — the rig eases its position and
    * not its aim, so a shake in the view lives here (three/debug.ts). */
   facing(): { x: number; y: number; z: number }
-  /** WHICH of the rig's views put it there: `chase`, `face`, `melee`, `scope`,
+  /** WHICH of the rig's views put it there: `chase`, `face`, `melee`, `scope`, `press`,
    * the two a thrown weapon gets — `lob` and `throw` — or `ride`, which is the
    * camera off the pig altogether (three/chase.ts). */
   view(): string
