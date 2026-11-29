@@ -24,8 +24,9 @@ file says what it found.
   LAUNCHER, and 60..64 and 66** (VEHICLE INOUT, BUILDING INOUT, EJECT PIG, MAP
   VIEW, BINOCULARS, SURRENDER). Nothing below hands them over. For 60..64 and
   66 this does not mean the player never has them. They are controls, and
-  what puts them on a pig's menu has not been read yet. The routes searched
-  are the ones listed below.
+  what puts them on a pig's menu has not been read yet
+  ([senyaak/pigs-disasm#113](https://github.com/senyaak/pigs-disasm/issues/113)).
+  The routes searched are the ones listed below.
 
 ## The routes, and where each was read
 
@@ -79,7 +80,10 @@ file says what it found.
 - `[measured]` EASY and HILLBASE are shipped POGs that no map id names (the
   table 0x4D1990), so nothing can load them and they count for nothing.
 - `[gap]` "Skirmish" means a map id past the campaign (26..58). Which of those
-  the level select actually offers has not been read.
+  the level select actually offers has not been read
+  ([senyaak/pigs-disasm#115](https://github.com/senyaak/pigs-disasm/issues/115)).
 - `[exe]` A mode set through `[0x51ABC8]` swaps 23..26, 34 and 57..59 for 16,
   and 20 for 10, in every crate it makes or opens (0x464309, 0x4655CC). Which
-  mode of play that is has not been read.
+  mode of play that is has not been read
+  ([senyaak/pigs-disasm#114](https://github.com/senyaak/pigs-disasm/issues/114),
+  which also owns the same flag in `objects/airship.md` § Open).

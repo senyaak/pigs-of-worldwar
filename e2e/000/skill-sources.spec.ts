@@ -361,7 +361,7 @@ test('the skills found nowhere', () => {
 })
 
 /** measured: the skills that no route above reaches. */
-const NOWHERE = [0,  23,  30,  60,  61,  62,  63,  64,  66]
+const NOWHERE = [0, 23, 30, 60, 61, 62, 63, 64, 66]
 
 /** measured: the table, as the first run over the install printed it. */
 const PINNED = [
