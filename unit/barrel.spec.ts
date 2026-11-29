@@ -202,7 +202,7 @@ test.describe('the round leaves through its own carrier', () => {
       id: 99,
       position: { x: field.x, y: (field.top + field.bottom) / 2, z: field.z },
       body: NO_BODY,
-      // The pig is seated at the building's own heading (lib/game/battle/gun.ts).
+      // The pig is seated at the building's own heading (lib/game/indoors.ts).
       heading: field.turn + Math.PI / 2,
       holding: 45,
       health: 100

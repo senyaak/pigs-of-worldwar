@@ -9,6 +9,8 @@ import { test, expect } from '@playwright/test'
 
 import { createAnim } from '../src/lib/game/anim'
 import { doorBeat } from '../src/lib/game/battle/doors'
+import { turnGun } from '../src/lib/game/battle/gun'
+import { carrierHeading } from '../src/lib/game/barrel'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import type { BattleState } from '../src/lib/game/battle/state'
 import { EJECT_SECONDS, FRAME_SECONDS } from '../src/lib/game/ballistics'
@@ -414,5 +416,89 @@ test.describe('the clip', () => {
     anim.playOnce(pig, 0, PHASE_UNITS / 2)
     expect(anim.wornBy(pig).elapsed).toBeCloseTo(CLIP_SECONDS / 2, 9)
     expect(anim.wornBy(pig).left).toBeCloseTo(CLIP_SECONDS / 2, 9)
+  })
+})
+
+test.describe('sitting INSIDE', () => {
+  /**
+   * The (x, z) a pig at exe angle `a` walks along, `(cos a, sin a)` (0x478CC6),
+   * against the one a remake heading walks along, `(sin h, cos h)`.
+   */
+  const expectFacing = (heading: number, a: number, what: string): void => {
+    expect(Math.sin(heading), what).toBeCloseTo(Math.cos(a), 9)
+    expect(Math.cos(heading), what).toBeCloseTo(Math.sin(a), 9)
+  }
+  // Not a quarter, so the clip's angle and the seat's are told apart.
+  const YAW = 1
+
+  test('a pig that goes into a building faces its matrix yaw negated', { tag: '@nodata' }, () => {
+    const { pig } = inside('SHELTER', YAW)
+    // exe: objects/getting-inside.md § The angle a pig sits at — the building's
+    // update seats each pig inside at its matrix yaw negated, every frame
+    // (0x4400B0 from 0x43FE43, the angle at 0x4401AB), and the matrix yaw is the
+    // record's less a quarter (0x43F3A3).
+    const matrix = YAW - Math.PI / 2
+    expectFacing(pig.heading, -matrix, 'the seat')
+    // exe: 0x47CB98 — the clip's end gave it the matrix yaw itself, which the
+    // building's next update overwrites; it is never what the pig is left at.
+    expect(Math.cos(pig.heading) - Math.sin(matrix), 'not the clip\'s angle').not.toBeCloseTo(0, 3)
+  })
+
+  test('…which is the way its round leaves', { tag: '@nodata' }, () => {
+    const { pig, mount } = inside('PILLBOX', YAW)
+    // exe: objects/barrels.md § The round, 0x47A156 — a building's round leaves
+    // along the same negated yaw of its matrix.
+    expect(Math.cos(pig.heading - carrierHeading(mount.box))).toBeCloseTo(1, 9)
+  })
+
+  test('a pig that goes into a vehicle faces the hull the same way', { tag: '@nodata' }, () => {
+    const { pig } = inside('TANK', 0)
+    // exe: objects/getting-inside.md § The angle a pig sits at — the vehicle's
+    // update seats each pig inside at the bearing of its matrix's first row,
+    // negated (0x49A490 from 0x49DF50, the angle at 0x49A659), and a hull stored
+    // at yaw zero has a matrix yaw of −0x400 (0x499C76).
+    expectFacing(pig.heading, Math.PI / 2, 'the seat')
+  })
+
+  test('a pig in a BIG_GUN comes round when the gun is turned', { tag: '@nodata' }, () => {
+    const scene = inside('BIG_GUN', YAW)
+    const { core, pig, mount } = scene
+    const before = mount.box.turn
+    const turning = { ...core, intent: { turn: 1 } } as unknown as BattleCore
+    for (let frame = 0; frame < 25; frame++) turnGun(turning, mount, FRAME)
+    // exe: objects/buildings.md, 0x4402B0 — the key turns the building's own matrix.
+    expect(Math.abs(mount.box.turn - before), 'the gun turned').toBeGreaterThan(0.05)
+    // exe: objects/getting-inside.md, 0x4401AB — and its update seats the pig at the
+    // new yaw negated, every frame, so the pig never stays at the angle it went in at.
+    expectFacing(pig.heading, -mount.box.turn, 'seated at the turned gun')
+  })
+
+  test('every pig in a carrier is seated when it moves, not just the driver', { tag: '@nodata' }, () => {
+    const objects = [record(1, 'CARRY', 0, 0, 0)]
+    const query = terrain(() => 0)
+    const game = new Game({
+      players: [{ name: 'A', pigNames: ['one', 'two'] }],
+      spawns: [
+        { x: 400, z: 0, heading: 0 },
+        { x: -400, z: 0, heading: 2 }
+      ]
+    })
+    const pigs = game.players[0].pigs
+    const indoors = createIndoors(objects, () => {}, () => 0)
+    const carrier = indoors.all()[0]
+    for (const pig of pigs) {
+      expect(indoors.board(pig, carrier, createLocomotion(query, pig.position.x, pig.position.z, pig.heading))).toBe(
+        true
+      )
+    }
+    indoors.driveTo(carrier, 300, 200, 0.7, pigs)
+    // exe: objects/getting-inside.md § The angle a pig sits at — 0x49A490 walks the
+    // vehicle's whole occupant list (0x49A583) and seats every pig in it
+    // (0x49A59B), the driver or not.
+    for (const pig of pigs) {
+      expectFacing(pig.heading, -0.7, `pig ${pig.id}`)
+      expect(pig.position.x).toBe(300)
+      expect(pig.position.z).toBe(200)
+    }
   })
 })
