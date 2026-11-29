@@ -122,7 +122,7 @@ export interface Projectile {
    * and 14 to an arm that fires nothing and starts a counter (0x4699E4);
    * 0x479BD0 then counts it up once an update, on the fuse's own clock, from
    * 0 on the update the fuse runs out, and calls the whole fire routine —
-   * one report, one flash, one projectile — on every frame that is a
+   * one flash, one projectile — on every frame that is a
    * multiple of `every`, no sooner than `first`, until the count passes
    * `last` (set-up table 0x479EE0, firing table 0x479F20).
    */
@@ -168,7 +168,12 @@ const GUNS: Record<number, Projectile> = {
    * absorbed and the rest pay 4 — 44 when all eleven land
    * (`weapons/fire/burst.md`). */
   9: { id: 404, kind: 16, speed: 300, life: 25, damage: 512, blast: 0, burst: 5, cadence: { every: 4, first: 20, last: 60 } },
-  10: { id: 405, kind: 17, speed: 300, life: 25, damage: 1024, blast: 0 },
+  /** 10 HEAVY M-GUN — the machine gun's cadence (set-up arm 0x479C09 is 9's
+   * and 10's both), so the same wind-up and ELEVEN rounds; kind 0x11 has
+   * `edi` 5 (byte map 0x478B18), so the first round a body takes is 40, the
+   * next four are absorbed and the rest pay 8 — 88 when all eleven land
+   * (`weapons/fire/burst.md`). */
+  10: { id: 405, kind: 17, speed: 300, life: 25, damage: 1024, blast: 0, burst: 5, cadence: { every: 4, first: 20, last: 60 } },
   /** 11 SNIPER RIFLE — the same speed and THREE times the reach, which is the
    * only thing separating it from the rifle in either table. */
   11: { id: 403, kind: 15, speed: 300, life: 90, damage: 5120, blast: 0 },
@@ -182,7 +187,12 @@ const GUNS: Record<number, Projectile> = {
    * pellet — a full volley 480 (weapons/fire/hit-by-projectile.md). */
   12: { id: 406, kind: 18, speed: 300, life: 15, damage: 384, blast: 0, pellets: 10, spread: 16, burst: 5, shove: 6 },
   13: { id: 407, kind: 19, speed: 300, life: 15, damage: 384, blast: 0, pellets: 10, spread: 16, burst: 5 },
-  14: { id: 411, kind: 23, speed: 150, life: 20, damage: 768, blast: 0 },
+  /** 14 FLAME THROWER — the machine guns' twenty-frame wind-up and then
+   * SEVENTEEN rounds, five frames apart (20, 25 .. 100: set-up arm 0x479C26,
+   * firing arm 0x479CC7); kind 0x17 has `edi` 5 (byte map 0x478B18), so the
+   * first round a body takes is 30, the next four are absorbed and the rest
+   * pay 6 — 102 when all seventeen land (`weapons/fire/burst.md`). */
+  14: { id: 411, kind: 23, speed: 150, life: 20, damage: 768, blast: 0, burst: 5, cadence: { every: 5, first: 20, last: 100 } },
   15: { id: 434, kind: 46, speed: 300, life: 1000, damage: 6400, blast: 3900 },
   /**
    * **45 HEAVY M-GUN and 46 FLAME THROWER — the PILLBOX's own two**, and they
@@ -240,7 +250,8 @@ export const roundsOf = (row: Projectile): number => {
  * a gun with the first-hit rule is `damage × max(burst, rounds)` — the
  * first hit prepays `burst` rounds and everything past them pays its own —
  * so the shotguns come out at 3 × max(5, 10) = 30, the rifle burst at
- * 15 × 3 = 45 and the machine gun at 4 × max(5, 11) = 44.
+ * 15 × 3 = 45, the machine gun at 4 × max(5, 11) = 44, the heavy M-gun at
+ * 8 × max(5, 11) = 88 and the flame thrower at 6 × max(5, 17) = 102.
  */
 export const volleyDamageOf = (skill: number | null): number => {
   const row = projectileOf(skill)

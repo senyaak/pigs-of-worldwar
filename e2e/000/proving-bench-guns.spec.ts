@@ -109,20 +109,24 @@ test('9 MACHINE GUN: eleven rounds, 7500 of reach and the first round ×5, its k
   expectKnock(knock, [48, 96, 144, 192])
 })
 
-test('10 HEAVY M-GUN: 7500 of reach and a knock of 48, KNOWN SHORT of its eleven rounds and its first round ×5 (#201)', async () => {
+test('10 HEAVY M-GUN: eleven rounds, 7500 of reach and the first round ×5, its knock DIFFERS across the burst', async () => {
   const { rounds, reach, damage, lost, knock } = await fireAtDummy(HEAVY_M_GUN)
-  // KNOWN SHORT, #201: the remake looses one round a press. exe:
-  // weapons/fire/burst.md, 0x479CC7: eleven rounds, frames 20 to 60 every 4.
-  expect(rounds).toBe(1)
+  // exe: weapons/fire/burst.md, 0x479CC7: eleven rounds a press, frames 20 to 60
+  // every 4 (9's set-up arm 0x479C09), each one projectile (fire arm 0x47A67D).
+  expect(rounds).toBe(11)
   // exe: weapons/fire/projectile-class.md, 0x4320D5: kind 17, speed 300 for 25 frames.
   expect(reach).toBeCloseTo(300 * 25, 3)
-  // KNOWN SHORT, #201: the row's own 8. exe: weapons/fire/damage.md: row +0x0C
-  // 1024; weapons/fire/hit-by-projectile.md, 0x47878F: kind 0x11 has `edi` 5, so the
-  // first round is 40, the next four are absorbed, and the sixth on pay 8 each.
-  expect(damage).toEqual([8])
-  expect(lost).toBe(8)
-  // exe: weapons/fire/hit-by-projectile.md, 0x478A9D: the literal 0x30, per round.
-  expectKnock(knock, [48])
+  // exe: weapons/fire/damage.md: row +0x0C 1024; weapons/fire/hit-by-projectile.md,
+  // 0x47878F: kind 0x11 has `edi` 5, so the first round is 40 and the next four are
+  // absorbed. Four land here (the knocks below), so the 40 is all the dummy takes:
+  // it is thrown clear before the sixth, which would pay 8.
+  expect(damage).toEqual([40])
+  expect(lost).toBe(40)
+  // DIFFERS (docs/facts/weapons/bursts.md, Divergences): each landing round re-throws
+  // the dummy with the burst's running total, 48 a round. exe:
+  // weapons/fire/hit-by-projectile.md, 0x478A9D: the literal 0x30 a round, and
+  // 0x4A9260 ADDS it to the speed the body has by then, four frames on.
+  expectKnock(knock, [48, 96, 144, 192])
 })
 
 test('11 SNIPER RIFLE: one round, 27000 of reach, 40 points and a knock of 48', async () => {
@@ -169,20 +173,24 @@ test('13 SUPER SHOTGUN: ten pellets, 4500 of reach, 30 points and a knock climbi
   expectKnock(knock, [48, 96, 144, 192, 240, 288, 336, 384, 432, 480])
 })
 
-test('14 FLAME THROWER: 3000 of reach and a knock of 48, KNOWN SHORT of its seventeen rounds and its first round ×5 (#201)', async () => {
+test('14 FLAME THROWER: seventeen rounds, 3000 of reach and the first round ×5, its knock DIFFERS across the burst', async () => {
   const { rounds, reach, damage, lost, knock } = await fireAtDummy(FLAME_THROWER)
-  // KNOWN SHORT, #201: the remake looses one round a press. exe:
-  // weapons/fire/burst.md, 0x479CC7: seventeen rounds, frames 20 to 100 every 5.
-  expect(rounds).toBe(1)
+  // exe: weapons/fire/burst.md, 0x479CC7: seventeen rounds a press, frames 20 to 100
+  // every 5 (set-up arm 0x479C26), each one projectile (fire arm 0x47A951).
+  expect(rounds).toBe(17)
   // exe: weapons/fire/projectile-class.md, 0x4320D5: kind 23, speed 150 for 20 frames.
   expect(reach).toBeCloseTo(150 * 20, 3)
-  // KNOWN SHORT, #201: the row's own 6. exe: weapons/fire/damage.md: row +0x0C
-  // 768; weapons/fire/hit-by-projectile.md, 0x478788: kind 0x17 has `edi` 5, so the
-  // first round is 30, the next four are absorbed, and the sixth on pay 6 each.
-  expect(damage).toEqual([6])
-  expect(lost).toBe(6)
-  // exe: weapons/fire/hit-by-projectile.md, 0x478A9D: the literal 0x30, per round.
-  expectKnock(knock, [48])
+  // exe: weapons/fire/damage.md: row +0x0C 768; weapons/fire/hit-by-projectile.md,
+  // 0x478788: kind 0x17 has `edi` 5, so the first round is 30 and the next four are
+  // absorbed. Three land here (the knocks below), so the 30 is all the dummy takes:
+  // it is thrown clear before the sixth, which would pay 6.
+  expect(damage).toEqual([30])
+  expect(lost).toBe(30)
+  // DIFFERS (docs/facts/weapons/bursts.md, Divergences): each landing round re-throws
+  // the dummy with the burst's running total, 48 a round. exe:
+  // weapons/fire/hit-by-projectile.md, 0x478A9D: the literal 0x30 a round, and
+  // 0x4A9260 ADDS it to the speed the body has by then, five frames on.
+  expectKnock(knock, [48, 96, 144])
 })
 
 test('18 TRANQUILLISER DART: one round, 9000 of reach, 20 points and a knock of 48, its status not built (#49)', async () => {

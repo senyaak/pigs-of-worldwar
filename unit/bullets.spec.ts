@@ -22,8 +22,10 @@ import { terrain } from './fixture'
 const RIFLE = 7
 const RIFLE_BURST = 8
 const MACHINE_GUN = 9
+const HEAVY_M_GUN = 10
 const SHOTGUN = 12
 const SUPER_SHOTGUN = 13
+const FLAME_THROWER = 14
 const MEDIC_DART = 17
 
 const pigAt = (x: number, z: number, id = 1, health = 100): Pig =>
@@ -155,9 +157,10 @@ const STEPS_A_FRAME = 4
 
 /** One press of a burst gun at a victim a tile down +z, stepped until the gun
  * is done: the exe frame each report went off on, the damage each round did,
- * and the knocks — the victim is not moved by them, so every round lands. */
-function burstAt(skill: number): { frames: number[]; amounts: number[]; flung: number; victim: Pig } {
-  const victim = pigAt(0, 512)
+ * and the knocks — the victim is not moved by them, so every round lands.
+ * `health` is enough to live through the whole burst. */
+function burstAt(skill: number, health = 100): { frames: number[]; amounts: number[]; flung: number; victim: Pig } {
+  const victim = pigAt(0, 512, 1, health)
   const events: BattleEvent[] = []
   let flung = 0
   let step = 0
@@ -219,6 +222,42 @@ test('9 MACHINE GUN: a twenty-frame wind-up, then eleven rounds, the first ×5',
   // exe: weapons/fire/hit-by-projectile.md, 0x47896A / 0x478AA1 — absorbed rounds
   // still count and still knock.
   expect(flung).toBe(11)
+})
+
+test('10 HEAVY M-GUN: the machine gun\'s wind-up and eleven rounds, the first ×5', { tag: '@nodata' }, () => {
+  const { frames, amounts, flung, victim } = burstAt(HEAVY_M_GUN)
+  // exe: weapons/fire/burst.md, 0x479CC7 — 10 takes 9's set-up arm 0x479C09 (byte
+  // map 0x479EF8): a round when the count is a multiple of 4 (0x479C1A) and at
+  // least 20 (0x479CD6), through the last frame 60 (0x479C1F); each round one
+  // projectile (fire arm 0x47A67D).
+  expect(frames).toEqual([20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60])
+  // exe: weapons/fire/burst.md — kind 0x11 has `edi` 5 (byte map 0x478B18) on one
+  // hit counter: the first round 8 × 5 (0x47882F), rounds 2..5 absorbed
+  // (0x478893), the six after pay the row's 8 (0x4788AC; +0x0C 1024,
+  // weapons/fire/damage.md).
+  expect(amounts).toEqual([40, 8, 8, 8, 8, 8, 8])
+  expect(victim.health).toBe(100 - 88)
+  // exe: weapons/fire/hit-by-projectile.md, 0x47896A / 0x478AA1 — absorbed rounds
+  // still count and still knock.
+  expect(flung).toBe(11)
+})
+
+test('14 FLAME THROWER: a twenty-frame wind-up, then seventeen rounds five frames apart, the first ×5', { tag: '@nodata' }, () => {
+  // 150 points, so the dummy lives through all 102 and takes every round.
+  const { frames, amounts, flung, victim } = burstAt(FLAME_THROWER, 150)
+  // exe: weapons/fire/burst.md, 0x479CC7 — set-up arm 0x479C26: a round when the
+  // count is a multiple of 5 (0x479C53) and at least 20 (0x479CD6), through the
+  // last frame 100 (0x479C58); each round one projectile (fire arm 0x47A951).
+  expect(frames).toEqual([20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100])
+  // exe: weapons/fire/burst.md — kind 0x17 has `edi` 5 (byte map 0x478B18) on one
+  // hit counter: the first round 6 × 5 (0x47882F), rounds 2..5 absorbed
+  // (0x478893), the twelve after pay the row's 6 (0x4788AC; +0x0C 768,
+  // weapons/fire/damage.md).
+  expect(amounts).toEqual([30, ...Array<number>(12).fill(6)])
+  expect(victim.health).toBe(150 - 102)
+  // exe: weapons/fire/hit-by-projectile.md, 0x47896A / 0x478AA1 — absorbed rounds
+  // still count and still knock.
+  expect(flung).toBe(17)
 })
 
 test('a burst is not over between its rounds, nor until its last frame has passed', { tag: '@nodata' }, () => {

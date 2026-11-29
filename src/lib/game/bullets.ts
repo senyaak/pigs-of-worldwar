@@ -383,8 +383,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   /**
    * ONE call of the fire routine: one report, and the round — or a fan's
    * pellets — out of the muzzle at `from`. A burst makes one of these per
-   * round, so each round is its own report (`weapons/fire/burst.md`: the
-   * arms of 8 and 9 each play their sound and build one projectile).
+   * round, so each round is its own `fired` (`weapons/fire/burst.md`: the
+   * arms of 8, 9, 10 and 14 each build one projectile, and all but 14's play
+   * their sound).
    */
   const loose = (pig: Pig, skill: number, from: Point, aim: number, mounted: Mounted | undefined): void => {
     const row = projectileOf(skill)
