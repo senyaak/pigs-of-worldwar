@@ -1,0 +1,83 @@
+// Which pig a CONTACT round touches, if any.
+//
+// A projectile in state 2 — the contact class, armed — turns to state 6 and
+// bursts on touching any body that is not a projectile or an effect
+// (`weapons/cluster.md`, 0x438462; `weapons/jetpack.md` § The pack's side reads
+// the whole handler, 0x4381F0). A pig is type 0x1357 and goes straight there
+// (0x4382D6). The boxes, buildings and props the map's obstacles stand for are
+// the same arm and are met in `lobs.ts` already; this is the pig.
+//
+// What the round meets other projectiles and effects with is nothing: the lobs
+// are not bodies to one another here, which is the exe's refusal of 0x135D and
+// 0x135E at the same address.
+//
+// Game space (Y-down) throughout.
+
+import { originY } from './body'
+import { fromExeFrames } from './ballistics'
+import { PIG_RADIUS } from './obstacles'
+import type { Lob, Lobbed } from './grenade'
+import type { Pig } from './game'
+
+/**
+ * How big a round's own body is: the semi-axis its shape keeps.
+ *
+ * The body factory hands a projectile 0x23 for every kind but 12 and 40
+ * (0x4A8ED5, `bulletSize` in lib/game/projectile.ts) and builds it in the
+ * sphere class, `edx = 2` (0x4A8EDB), whose constructor halves what it is
+ * handed into the semi-axes it keeps (0x405710, `[0x4BC08C]` = 0.5;
+ * `movement/sweep.md` § What is IN the list). So 17.5 — the same halving that
+ * makes a pig's 0xAA the 85 of `PIG_RADIUS`. Every lob is a kind other than
+ * 12 and 40.
+ */
+export const ROUND_RADIUS = 0x23 * 0.5
+
+/**
+ * How near a pig's centre a round has to come to touch it: the two semi-axes
+ * end to end. Both shapes keep three equal ones, so the touch is the same in
+ * every direction. The fine test the pair goes through (0x406BB0's shape vtable)
+ * has not been followed; two round bodies of these sizes touching at their sum
+ * is what the semi-axes give.
+ */
+export const TOUCH_REACH = PIG_RADIUS + ROUND_RADIUS
+
+/**
+ * The THROWER's launch hold, in the engine's frames.
+ *
+ * Every fire arm writes 0x0A to the firer's `[pig+0x1A2]` and sets bit 0 of
+ * its body's `[+0x44]` — its body out of the world — and Update drains the
+ * count at 0x46D18F; 0x476CE0 puts the body back
+ * (`weapons/fire/blast-third-pass-phantom-sphere.md`). Read in the arms of the
+ * mortar (0x47ADB9), the bazooka (0x47AE75), the two airbursts (0x47AF31) and
+ * the grenade family (0x47B1CD). So a round cannot touch its own thrower for
+ * ten frames, and after them it can (`weapons/missiles.md`, 0x47AFED).
+ *
+ * The round's own first contact puts the body back early (0x43828C); a contact
+ * round that touches anything but water has burst by then, and an early skip
+ * off water is not carried over.
+ */
+export const LAUNCH_HOLD = 10
+
+/** Whether this round is in state 2 yet: row +0x14 frames of arming in state 0
+ * first, and 0x438462 takes only state 2 (`weapons/cluster.md`, 0x43200C). */
+export const armed = (shot: Lobbed, row: Lob): boolean => shot.age >= fromExeFrames(row.arming)
+
+/**
+ * The pig this contact round is touching now, or null.
+ *
+ * A pig that is `gone` has left only its boots and is no body; a dead one is a
+ * corpse still in the world (lib/game/corpses.ts) and is touched like any pig.
+ */
+export function touchedPig(shot: Lobbed, row: Lob, pigs: readonly Pig[]): Pig | null {
+  if (!row.contact || !armed(shot, row)) return null
+  const held = shot.age < fromExeFrames(LAUNCH_HOLD)
+  for (const pig of pigs) {
+    if (pig.gone) continue
+    if (held && pig.id === shot.owner) continue
+    const dx = shot.x - pig.position.x
+    const dy = shot.y - originY(pig.position.y, pig.body)
+    const dz = shot.z - pig.position.z
+    if (dx * dx + dy * dy + dz * dz <= TOUCH_REACH * TOUCH_REACH) return pig
+  }
+  return null
+}
