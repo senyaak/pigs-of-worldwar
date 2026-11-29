@@ -81,6 +81,9 @@ export type Route =
   | 'steal'
   | 'hide'
   | 'sacrifice'
+  /** A troop carrier's EJECT: a passenger put out at the press
+   * (lib/game/ejectPig.ts). */
+  | 'eject'
   /** The JETPACK: the press lit the fuse, and the take-off is at its end. */
   | 'ride'
   /** SKIP TURN, which is always in the hands. */
@@ -138,6 +141,7 @@ export function press(pigClass: number, skill: number, seated = false): Route {
     // (lib/game/attack.ts), which this harness does not run.
     jetpack: { begin: took('ride'), bailable: () => false, bail: () => false, live: () => false },
     mines: { lay: () => true },
+    ejects: { begin: took('eject') },
     sights: { refuse: () => {} } as unknown as Sights,
     // A barrel to fire from, when the pig is meant to be sitting at one. The
     // POINT and the HEADING are never used here — the ladder only asks whether

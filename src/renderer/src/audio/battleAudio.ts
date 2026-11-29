@@ -62,6 +62,9 @@ export const FUSE_LAST = 0.5
 /** The gas's hiss, back to back: `BG_GAS` is 0.38 s, so one every 0.4 keeps
  * it continuous without piling copies. */
 export const HISS_TICK = 0.4
+/** What `rand() & 0x10` adds to EJECT's sound, when it adds anything
+ * (0x46A48A, 0x46A49A). */
+export const EJECT_COIN = 0x10
 
 /**
  * `bank` is asked for rather than held: it loads beside the scene and the
@@ -232,6 +235,13 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
         playCue(bank(), laugh[Math.floor(Math.random() * laugh.length)])
       },
       stealFailed: () => playCue(bank(), BATTLE_SOUNDS.tooMany),
+      // A carrier's EJECT putting a passenger out: P_BOUNCE, with the arm's
+      // two coins of sixteen on the volume and on the pitch (audio/battle.ts).
+      pigEjected: () => {
+        const coin = (): number => (Math.random() < 0.5 ? 0 : EJECT_COIN)
+        const cue = BATTLE_SOUNDS.passengerOut
+        playCue(bank(), { ...cue, volume: cue.volume + coin(), pitch: cue.pitch + coin() })
+      },
       // …and the tiptoe clip's own keyframe: the innocent whistle, P_WHIST1
       // at phase 640 (lib/game/pickpocket.ts).
       whistled: () => playCue(bank(), BATTLE_SOUNDS.whistle),

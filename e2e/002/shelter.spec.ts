@@ -244,11 +244,11 @@ test('the menu INSIDE is the building\'s, and a shelter offers only SKIP TURN', 
   ]
   // Outside, what the pig carries — the menu adds SKIP TURN itself
   // (ui/skillMenu.ts), which is why it is not in this list.
-  expect(choosableIn(carrying, null)).toEqual(carrying)
+  expect(choosableIn(carrying, null, 0)).toEqual(carrying)
   // Inside, nothing of the pig's at all. The menu's own SKIP TURN is then the
   // whole of it, which is what play asked for.
   const building = indoors.all()[0]
-  expect(choosableIn(carrying, building)).toEqual([])
+  expect(choosableIn(carrying, building, 1)).toEqual([])
 })
 
 test('the way IN is CLIP 7, and the archive says it is a climb', () => {

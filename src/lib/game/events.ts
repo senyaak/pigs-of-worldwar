@@ -133,6 +133,10 @@ export type BattleEvent =
   | { kind: 'wentIn'; pig: PigId; building: number }
   /** …and back out onto the spot it jumped from. */
   | { kind: 'cameOut'; pig: PigId; building: number }
+  /** …and a passenger PUT out of a troop carrier by the pig at its wheel, with
+   * 62 EJECT PIG: the exe plays bank index 46 as it goes (0x46A4A3,
+   * lib/game/ejectPig.ts). */
+  | { kind: 'pigEjected'; pig: PigId; building: number }
   /** A pig has just found a MINE with its foot. The CLICK, not the bang — the
    * blast is four tenths of a second behind it and arrives as `blasted` like any
    * other (lib/game/mines.ts). */

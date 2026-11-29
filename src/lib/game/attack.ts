@@ -75,6 +75,9 @@ export interface AttackParts {
   /** Where a LAID mine goes — the sapper's plant, called at the lay clip's
    * own key-frame the way a charge's is (lib/game/mines.ts). */
   mines: { lay(pig: Pig, skill: number): boolean }
+  /** A troop carrier's EJECT: a passenger put out at the press
+   * (lib/game/ejectPig.ts). Absent in a spec that has no vehicles. */
+  ejects?: { begin(pig: Pig): boolean }
   /** Firing drops the sights, and the aim it leaves is what the shot takes. */
   sights: Sights
   /**
@@ -239,6 +242,12 @@ export function createAttack(parts: AttackParts): Attack {
       // `begin` turns down.
       if (acting.holding === SKILL.SUICIDE) {
         return parts.sacrifice.begin(acting) ? 'used' : 'none'
+      }
+      // EJECT PIG answers it too, and on another pig: the carrier's last
+      // passenger goes out by the door (lib/game/ejectPig.ts). Nobody else
+      // aboard, nobody goes, and the press comes to nothing.
+      if (acting.holding === SKILL.EJECT_PIG) {
+        return parts.ejects !== undefined && parts.ejects.begin(acting) ? 'used' : 'none'
       }
       // The JETPACK goes through `Pig::Fire` like a gun: no gauge — the fire
       // routine's arm for 28, 49 and 50 hands it the full charge (0x493f25,

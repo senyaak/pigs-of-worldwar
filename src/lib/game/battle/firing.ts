@@ -34,6 +34,9 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
     // A pocket picked is not a blow either — the exe's record keeps the
     // turn whole (lib/game/pickpocket.ts).
     acting.holding !== SKILL.PICK_POCKET &&
+    // …and neither is putting a passenger out of a carrier: 62 keeps the turn
+    // and costs nothing of its own (lib/game/spend.ts, lib/game/ejectPig.ts).
+    acting.holding !== SKILL.EJECT_PIG &&
     grenades.thrown() === 0 &&
     // …and letting go of a JETPACK is the end of the ride, not a second blow.
     !jetpack.bailable()
@@ -67,6 +70,7 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
     if (
       acting.holding !== SKILL.HEALING_HANDS &&
       acting.holding !== SKILL.PICK_POCKET &&
+      acting.holding !== SKILL.EJECT_PIG &&
       !isMine(acting.holding)
     )
       state.struck = true

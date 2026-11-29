@@ -121,6 +121,9 @@ export const SKILL = {
    * what the slot beside the dial carries while it is in there
    * (lib/game/buildings.ts; 60 is the VEHICLE's own). */
   BUILDING_INOUT: 61,
+  /** A troop carrier's own cell: the pig at the wheel puts a passenger back
+   * out (lib/game/ejectPig.ts). */
+  EJECT_PIG: 62,
   /** Always in the menu, whatever the pig is carrying. */
   SKIP_TURN: 65,
   SURRENDER: 66

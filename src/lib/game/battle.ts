@@ -196,6 +196,9 @@ export interface BattleView {
   /** The building the acting pig is standing in, or null. A pig inside one is
    * NOT DRAWN — the exe's own rule (lib/game/indoors.ts). */
   inside: Building | null
+  /** How many pigs are in that one, the acting pig included — what a troop
+   * carrier's EJECT cell counts (lib/game/ejectPig.ts). Nought on foot. */
+  aboard: number
   /** …and the one it could jump into from where it stands, which is what a
    * prompt would be drawn off. Null while it is already in one. */
   doorway: Building | null
@@ -381,6 +384,9 @@ export function createBattle(parts: BattleParts): Battle {
     // …and every pig's legs on its exertion counter, the same way
     // (lib/game/battle/exertion.ts).
     tireEveryone(core, delta)
+    // …and a passenger a carrier's EJECT put out glides off its side in every
+    // mode, the turn's end included (lib/game/ejectPig.ts).
+    core.ejects.update(delta)
 
     // **THE SCRIPT STEP IS OWED BY THE BATTLE, not by the beat that happened to
     // be running.** It used to be paid inside the `aftermath` branch alone, and
