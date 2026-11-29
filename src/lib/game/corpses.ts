@@ -156,6 +156,10 @@ export function createCorpses(
     /** Which side fields this pig — what the `dying` event carries so the
      * voice bank can speak with the squad's own voice. */
     sideOf: (pig: Pig) => number
+    /** Whether the gas's bit is still up on this body — the dying arm tests
+     * it (0x46F881, `anim/faces.md`) and the `dying` event carries it, so the
+     * sound can play `P_SICK` in place of the death line. */
+    poisoned: (pig: Pig) => boolean
     /**
      * Set the corpse's own bang off — a REAL blast, damage and all
      * (lib/game/blast.ts, `burst`, which emits the picture itself).
@@ -289,7 +293,8 @@ export function createCorpses(
             pig: pig.id,
             player: world.sideOf(pig),
             voice: pig.voice,
-            wet: one.wet
+            wet: one.wet,
+            poisoned: world.poisoned(pig)
           })
           // Which fall this pig takes is ROLLED off the battle's own stream —
           // seventeen of them, the exe's `rand() % 0x11 + 0x39` at the same

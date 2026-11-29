@@ -94,8 +94,10 @@ export type BattleEvent =
    * is played out here, later. `wet` is the sink-and-drown arm — what the
    * audio hangs the drown gurgle on. The DEATH LINE is the pig's OWN
    * (`voice`), spoken in the tongue `player` picks — the same pair `bark`
-   * carries (audio/pigVoice.ts). */
-  | { kind: 'dying'; pig: PigId; player: number; voice: number; wet: boolean }
+   * carries (audio/pigVoice.ts). `poisoned` is the gas's bit, still up on the
+   * body: the dying arm tests it (0x46F881) and a poisoned pig makes the
+   * `P_SICK` noise in place of its line (audio/pigNoise.ts). */
+  | { kind: 'dying'; pig: PigId; player: number; voice: number; wet: boolean; poisoned: boolean }
   /** …and its body is DONE: the corpse has blown up (or been overkilled away)
    * and what is left on the spot is a pair of boots (lib/game/corpses.ts).
    * `at` is the soles, `heading` the way the pig faced — where and which way
@@ -337,8 +339,21 @@ export type BattleEvent =
    *
    * `computer` is that split — whoever is not on the keyboard this turn — and
    * `health` is the acting pig's, which is what chooses the line.
+   *
+   * `poisoned` is the gas's bit on the acting pig and `sheltered` whether it
+   * is inside a vehicle or a building — the two things `Pig::React(7)` tests
+   * before it speaks (0x472512, 0x4724FE): a poisoned pig makes the `P_SICK`
+   * noise instead, quieter inside (audio/pigNoise.ts).
    */
-  | { kind: 'turnBegan'; player: number; computer: boolean; health: number; voice: number }
+  | {
+      kind: 'turnBegan'
+      player: number
+      computer: boolean
+      health: number
+      voice: number
+      poisoned: boolean
+      sheltered: boolean
+    }
   /**
    * THE MACHINE DECIDED SOMETHING — the AI seat's one announcement, made per
    * decision (about once a second, lib/game/battle.ts's machine block).

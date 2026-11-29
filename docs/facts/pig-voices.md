@@ -1,4 +1,4 @@
-# The pigs' own lines: the attack's
+# The pigs' own lines: the attack's, and the poisoned pig's noise
 
 What a pig SAYS when it attacks — not the sergeant, the pig itself, in its own
 voice and its side's tongue. The file-name builder, the voices and the turn
@@ -30,3 +30,26 @@ and death lines are written up where they are built,
 - **A line already playing does not stop a new one.** The head of 0x43AF70
   refuses while a line is up; the remake speaks every one it is asked for.
   `[gap]` `speech/pigs.md`.
+
+## A poisoned pig sounds sick, and never coughs
+
+- **It never plays `P_COUGH1`.** The cough's one call site is event 18 of the
+  key-frame switch, and no clip of the shipped game carries event 18. `[exe]`
+  `anim/faces.md`, 0x473A1B.
+- **Its turn opens on `P_SICK` instead of its line.** With the gas's bit up,
+  `Pig::React(7)` plays sound 82 `P_SICK` in place of the voice line, at
+  volume 90 in the open and 60 inside a vehicle or a building, at a pitch of
+  90 plus a random 0..15. The arm that hums `P_HMMM` instead of speaking plays
+  the same `P_SICK` at 90, wherever its pig is. The turn line's rotation is
+  not stepped, so the line skipped is the one the pig says on its next
+  healthy turn. `[exe]` `anim/faces.md` and `anim/idle.md`, 0x47262C,
+  0x4725B4, 0x4725CE. Code: `src/renderer/src/audio/pigNoise.ts`
+  (`turnNoise`), off the `turnBegan` event's `poisoned` and `sheltered`.
+  Spec: `unit/pigVoice.spec.ts`; the event's bit, end to end in
+  `e2e/000/proving-ground-headless.spec.ts`.
+- **It dies on `P_SICK` instead of its death line**, at volume 100 and pitch
+  100, and the death line's rotation is not stepped. A pig that dies in the
+  water gurgles `P_DROWN` and nothing else, poisoned or not: the drown's arm
+  comes first. `[exe]` `anim/faces.md`, 0x46F881, 0x46F920, 0x46f854. Code:
+  `pigNoise.ts` (`deathNoise`), off the `dying` event's `poisoned`. Spec:
+  `unit/pigVoice.spec.ts`, `unit/corpses.spec.ts`.

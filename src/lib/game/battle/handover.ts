@@ -25,7 +25,7 @@ import { standing } from './sargeBeat'
  * the frame the opening drop lands.
  */
 export const announceTurn = (core: BattleCore): void => {
-  const { game, emit, computerTurn, state } = core
+  const { game, emit, computerTurn, state, poison, indoors } = core
   emit({
     kind: 'turnBegan',
     player: game.players.indexOf(game.currentPlayer),
@@ -33,7 +33,12 @@ export const announceTurn = (core: BattleCore): void => {
     // 0x4724e5), and this is that split: whoever is not on the keyboard.
     computer: computerTurn(),
     health: game.currentPig.health,
-    voice: game.currentPig.voice
+    voice: game.currentPig.voice,
+    // …and what `Pig::React(7)` tests before it speaks: the gas's bit
+    // (0x472512, 0x4725CE) and whether the pig is inside a vehicle or a
+    // building (0x4724FE, `[pig+0x2ec]` 3 or 4) — `anim/idle.md`.
+    poisoned: poison.poisoned(game.currentPig),
+    sheltered: indoors.inside(game.currentPig) !== null
   })
   // …and the SERGEANT's own remark on the top of a turn (0x497F80): the goad
   // when the enemy is behind, the challenge when they are ahead, one turn in

@@ -22,7 +22,8 @@ import { createSoundConsole } from './console'
 import { createAmbience } from './ambience'
 import { createMusic, eventClip, trackFor, END_CLIP } from './music'
 import type { Music } from './music'
-import { BATTLE_SOUNDS, playCue } from './battle'
+import { playCue } from './battle'
+import { deathNoise, turnNoise } from './pigNoise'
 import type { Cue } from './battle'
 import { handling } from '../../../lib/game/events'
 import type { BattleBus } from '../../../lib/game/events'
@@ -96,7 +97,8 @@ export function createBattleSound(
    * walking twelve lines in rotation (audio/pigVoice.ts) — and a pig DIES on
    * a line too: the exe speaks category 04/05 the moment the dying clip
    * starts (0x46f947, the state 6→7 edge — exactly what `dying` announces),
-   * unless it drowned, whose noise is the gurgle (audio/battleAudio.ts). */
+   * unless it drowned or was poisoned, whose noise is the gurgle or P_SICK
+   * instead (audio/pigNoise.ts, played by audio/battleAudio.ts). */
   const voice: PigVoice = createPigVoice()
   /** What this side SPEAKS — its nation's skin's row, read 2026-08-24
    * (lib/game/nations.ts, `SKIN_SPEECH`). A battle with no nations handed in
@@ -105,8 +107,8 @@ export function createBattleSound(
   bus.on(
     handling({
       bark: ({ player, voice: who }) => voice.fire(who, tongue(player)),
-      dying: ({ player, voice: who, wet }) => {
-        if (!wet) voice.death(who, tongue(player))
+      dying: (death) => {
+        if (deathNoise(death).speaks) voice.death(death.voice, tongue(death.player))
       }
     })
   )
@@ -141,15 +143,20 @@ export function createBattleSound(
    * hear on theirs is a pig. Play expected the other way round ("only the
    * player's own side says one") and the arm is not ambiguous, so this follows
    * the arm — the report to play says which.
+   *
+   * **A POISONED pig makes neither noise**: P_SICK in place of the line or
+   * the grunt (0x47262C, 0x4725B4), and its line's rotation is not stepped
+   * (audio/pigNoise.ts). The music is the mode's, not the pig's, and steps
+   * all the same.
    */
   bus.on(
     handling({
-      turnBegan: ({ player, computer, health, voice: who }) => {
-        if (computer) {
-          voice.turn(who, health, tongue(player))
-          return
-        }
-        cue(BATTLE_SOUNDS.ready)
+      turnBegan: (turn) => {
+        const { player, computer, health, voice: who } = turn
+        const noise = turnNoise(turn)
+        if (noise.speaks) voice.turn(who, health, tongue(player))
+        else cue(noise.cue)
+        if (computer) return
         // The side's set is its nation's SKIN — read 2026-08-24
         // (audio/music.ts, `setFor`): the theme YOUR turn opens on is your
         // own nation's.
