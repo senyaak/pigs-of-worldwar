@@ -38,6 +38,7 @@ import type { Mounted } from './barrel'
 import { isEmplaced } from './barrel'
 import type { Anim } from './anim'
 import type { Jetpack } from './jetpack'
+import type { Guided } from './guided'
 
 /** What answering the button came to. */
 export type Answered =
@@ -79,6 +80,9 @@ export interface AttackParts {
    * shot's fuse the way a round leaves, and a press while somebody rides it
    * lets go of it. */
   jetpack: Pick<Jetpack, 'begin' | 'bailable' | 'bail' | 'live'>
+  /** The GUIDED MISSILE (lib/game/guided.ts): it leaves at the end of the
+   * shot's fuse like a round, and a press while it flies blows it up. */
+  guided: Pick<Guided, 'launch' | 'detonate' | 'live'>
   /** Where a LAID mine goes — the sapper's plant, called at the lay clip's
    * own key-frame the way a charge's is (lib/game/mines.ts). */
   mines: { lay(pig: Pig, skill: number): boolean }
@@ -231,6 +235,13 @@ export function createAttack(parts: AttackParts): Attack {
         parts.jetpack.bail()
         return 'none'
       }
+      // …and so does a GUIDED MISSILE in flight: row 34 carries the flag, and
+      // its state 4 is never one the hand-detonate's entry turns away
+      // (0x494839, 0x435BB3..0x435BCD; lib/game/guided.ts).
+      if (parts.guided.live()) {
+        parts.guided.detonate()
+        return 'none'
+      }
       // …asked of the PIG rather than of the cached `holding`, which is only
       // synced further down the frame and is therefore a frame stale here.
       if (acting.holding === SKILL.SKIP_TURN) return 'skip'
@@ -288,6 +299,15 @@ export function createAttack(parts: AttackParts): Attack {
       // press while one is still up starts nothing.
       if (acting.holding === SKILL.JETPACK) {
         if (firing || parts.jetpack.live()) return 'none'
+        arm()
+        return 'used'
+      }
+      // The GUIDED MISSILE goes through `Pig::Fire` like a gun as well: no
+      // gauge (its record's +0x14 is 0, and the routine hands every skill 6..18
+      // a full 0xFFF, 0x493EEC), the battle cry, the ten-frame fuse, and the
+      // launch is the fire arm 0x47AB08 at its end (`update` below).
+      if (acting.holding === SKILL.GUIDED_MISSILE) {
+        if (firing) return 'none'
         arm()
         return 'used'
       }
@@ -439,7 +459,9 @@ export function createAttack(parts: AttackParts): Attack {
               )
             : holding === SKILL.JETPACK
               ? parts.jetpack.begin(acting, sights.angle())
-              : shots.fire(acting, sights.angle(), parts.mount?.(acting) ?? undefined)
+              : holding === SKILL.GUIDED_MISSILE
+                ? parts.guided.launch(acting, sights.angle())
+                : shots.fire(acting, sights.angle(), parts.mount?.(acting) ?? undefined)
           if (!away) firing = null
           else {
             // **THE ROUND IS SPENT AS IT LEAVES THE HAND** — play, 2026-08-25:
@@ -485,7 +507,8 @@ export function createAttack(parts: AttackParts): Attack {
       if (firing?.phase !== 'flight') return false
       // `busy`, not `live`: a burst is not over between two of its rounds.
       // …and a jetpack is over when its pilot is down and its pack has gone.
-      if (shots.busy() || grenades.live() > 0 || parts.jetpack.live()) return false
+      // …and a guided missile is over when it has gone off or gone out.
+      if (shots.busy() || grenades.live() > 0 || parts.jetpack.live() || parts.guided.live()) return false
       firing = null
       return true
     },

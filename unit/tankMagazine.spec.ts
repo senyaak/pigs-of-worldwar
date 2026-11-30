@@ -75,6 +75,7 @@ function fireFrom(seat: Building, skill: number, carrying: { skill: number; amou
     firstAid: { begin: () => false },
     shockwave: { begin: () => false },
     jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
+    guided: { launch: () => false, detonate: () => false, live: () => false },
     mines: { lay: () => false },
     sights: { refuse: () => {}, angle: () => 0x200 } as unknown as Sights,
     // The pig is sat in the tank: the barrel is there (the gate on 45..49) and

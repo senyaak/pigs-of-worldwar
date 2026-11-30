@@ -23,6 +23,7 @@ const at = (over: Partial<Situation> = {}): Situation => ({
   inventory: false,
   locked: false,
   charging: false,
+  steering: false,
   armed: false,
   sighting: false,
   ...over

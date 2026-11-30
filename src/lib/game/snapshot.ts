@@ -183,6 +183,9 @@ export interface BattleSnapshot {
    * `head`). Not the array's tail: a cluster's burst hands the seat to its
    * vertical bomblet, which is pushed FIRST of the five. */
   tracked: number | null
+  /** The GUIDED MISSILE the player is flying, or null — the camera rides it
+   * (lib/game/guided.ts). */
+  missile: FlightShot | null
   crates: DescentShot[]
   /** Every disguise standing (lib/game/hide.ts). */
   decoys: DecoyShot[]

@@ -135,6 +135,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     starting: false,
     locked: false,
     charging: false,
+    steering: false,
     armed: false,
     sights: false,
     computerTurn: false

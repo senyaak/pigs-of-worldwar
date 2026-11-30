@@ -34,6 +34,7 @@ import { tiltBarrel } from './battle/gun'
 import { focus, handOver, openingDrop } from './battle/handover'
 import { advanceHands } from './battle/hands'
 import { rideBeat } from './battle/ride'
+import { steerMissile } from './battle/steer'
 import { leanHulls } from './battle/lean'
 import { listen } from './battle/listeners'
 import { machineStep } from './battle/machine'
@@ -58,6 +59,7 @@ import type { Heals } from './healing'
 import type { Hides } from './hide'
 import type { Building, Indoors } from './indoors'
 import type { Jetpack } from './jetpack'
+import type { Guided } from './guided'
 import type { Lobs } from './lobs'
 import { createLocomotion } from './locomotion'
 import type { LocomotionState } from './locomotion'
@@ -110,6 +112,8 @@ export interface BattleParts {
   shockwave: Shockwave
   /** …and the ride the commando careers carry (lib/game/jetpack.ts). */
   jetpack: Jetpack
+  /** …and the missile the player flies (lib/game/guided.ts). */
+  guided: Guided
   /** Pigs a blast has THROWN — every pig but the one being driven
    * (lib/game/tumble.ts). */
   tumbles: Tumbles
@@ -275,6 +279,8 @@ export interface Battle {
     starting: boolean
     locked: boolean
     charging: boolean
+    /** A GUIDED MISSILE is in the air, and the walk keys fly it. */
+    steering: boolean
     armed: boolean
     sights: boolean
     /** The machine is playing this turn: input must drive nothing
@@ -466,6 +472,8 @@ export function createBattle(parts: BattleParts): Battle {
     // The door of a building, then the fire button.
     if (doorBeat(core, acting)) return
     if (fireButton(core, acting)) return
+    // A GUIDED MISSILE in the air takes the walk keys.
+    steerMissile(core)
     // A pig on a JETPACK, or under its canopy, is the jetpack's to move.
     if (rideBeat(core, acting)) return
     // The pig placed: walked, driven or turned at a gun; crates and mines found.
@@ -546,6 +554,7 @@ export function createBattle(parts: BattleParts): Battle {
       firstAid.reset()
       shockwave.reset()
       core.jetpack.reset()
+      core.guided.reset()
       state.riding = false
       effects.clear()
       state.loco = createLocomotion(query, x, z, heading)

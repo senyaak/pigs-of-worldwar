@@ -78,9 +78,12 @@ export const settling = ({
   airDrops,
   walkHome,
   jetpack,
+  guided,
   ejects,
   state
 }: BattleCore): boolean =>
+  // …and a GUIDED MISSILE still up (lib/game/guided.ts).
+  guided.live() ||
   // …and a passenger still on his way out of a carrier (lib/game/ejectPig.ts):
   // the door's glide is the pig's own, and a turn handed to him mid-air would
   // start from wherever it had got to.
@@ -161,10 +164,12 @@ export const stageStill = ({
   airDrops,
   walkHome,
   jetpack,
+  guided,
   state
 }: BattleCore): boolean =>
   walkHome.waiting() === 0 &&
   !jetpack.live() &&
+  !guided.live() &&
   !shots.busy() &&
   grenades.live() === 0 &&
   mines.live() === 0 &&

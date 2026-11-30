@@ -32,6 +32,7 @@ export type ControlMode =
   | 'battle'
   | 'sights'
   | 'charging'
+  | 'steering'
   | 'armed'
   | 'inventory'
   | 'locked'
@@ -115,6 +116,13 @@ export interface Situation {
   locked: boolean
   /** A power gauge is filling — the fire key went down and has not come up. */
   charging: boolean
+  /**
+   * A GUIDED MISSILE is in the air. Its own set, because the walk keys FLY
+   * it — the exe's battle input handler steers the shot parked on the pig
+   * instead of driving the pig (0x494829) — and FIRE blows it up, as it does
+   * anything else in the air (lib/game/guided.ts).
+   */
+  steering: boolean
   /** Something the pig threw is still LIVE. Its own set, because a second press
    * of the fire key is what sets it off where it lies — and being locked used to
    * swallow that press, so a grenade in the air could not be detonated. */
@@ -209,6 +217,7 @@ export function modeOf(situation: Situation): ControlMode {
   if (situation.starting) return 'starting'
   if (situation.inventory) return 'inventory'
   if (situation.charging) return 'charging'
+  if (situation.steering) return 'steering'
   if (situation.armed) return 'armed'
   if (situation.locked) return 'locked'
   if (situation.sighting) return 'sights'
@@ -300,6 +309,12 @@ export function readControls(mode: ControlMode, held: Held): Intent {
   if (mode === 'charging' || mode === 'armed') {
     return { ...STILL, sighting: held.sighting, firing: held.firing, fired: held.fired }
   }
+  // …and the missile's, which takes the WALK keys as well: they fly it, not
+  // the pig (lib/game/battle/steer.ts). No aim and no aim view — the camera
+  // is riding the missile.
+  if (mode === 'steering') {
+    return { ...STILL, walk: held.walk, turn: held.turn, firing: held.firing, fired: held.fired }
+  }
   // …and `ending` beside them for the same reason `starting` is there: any input
   // resolves the beat and the axes are never asked for in it.
   if (
@@ -376,7 +391,7 @@ export function verbOf(mode: ControlMode, action: string): Verb | null {
     if (action === 'skills') return 'closeInventory'
     return null
   }
-  if (mode === 'locked' || mode === 'charging' || mode === 'armed') {
+  if (mode === 'locked' || mode === 'charging' || mode === 'steering' || mode === 'armed') {
     // The one thing either of them answers, and it is the level's opening drop:
     // the jump key cuts the canopy and brings the crate down now.
     if (action === 'jump') return 'cutChute'
