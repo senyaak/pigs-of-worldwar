@@ -1,4 +1,4 @@
-# What a thrown grenade is drawn as
+# What a thrown grenade, roller or gas grenade is drawn as
 
 - `[exe]` **A grenade in the air is `WE_GRE2`, not the `WE_GREN` that was in
   the hand.** A projectile's id indexes the object name table at 0x4D9680, and
@@ -19,6 +19,26 @@
   bone. A lying grenade is still lifted by the remake's `MESH_LIFT` (35 model
   units, `three/grenades.ts`) rather than by the model's 56, so by that
   arithmetic its lower fifth is under the ground — unchecked on the screen.
-- `[gap]` **The roller and the gas grenades have models of their own** in the
-  same table — 22 ROLLER's 419 is `WE_ROLL`, the four gas grenades' 414..416
-  are `WE_SMOK2` — and still fly as what was in the hand.
+- `[exe]` **The roller flies as `WE_ROLL` and the gas grenades as
+  `WE_SMOK2`.** In the same table 22 ROLLER's id 419 is `WE_ROLL`, and the gas
+  grenades' ids — 414 for 24, 415 for 25, 416 for 23 and 26 — are all
+  `WE_SMOK2` (`objects/name-table.md`). The hand holds `WE_ROLL` for 22 and
+  `WE_SMOKE` for 23..26. `PROJECTILE_MODEL` in `src/lib/game/ammo.ts`.
+- `[exe]` **Every one of them is the MAP's copy.** The model builder 0x45E3A0
+  finds a projectile's model through the map's own table (0x45E3D3 →
+  0x4A6D00) and builds nothing when the map lacks it (0x45E44E;
+  `weapons/laid-mine-draw.md`). So `three/grenades.ts` takes a model the name
+  table gives from the map's archive only, even when `Chars/WEAPONS.MAD` holds
+  one of the same name; only a skill with no model read yet still flies as
+  what was in the hand.
+- `[measured]` **`WE_SMOK2` is in every one of the 61 `Maps/*.MAD` and not in
+  `Chars/WEAPONS.MAD`; `WE_ROLL` is in all 61 AND in `Chars/WEAPONS.MAD`, as
+  a different mesh.** The map's `WE_ROLL` is centred across x and z (x −83..83,
+  y −161..113, z −96..96 in `CAMP.MAD`); the weapon archive's hangs off the −x
+  side (x −157..−27) to sit on a bone, which is what a thrown roller and a
+  launched grenade (30, also `WE_ROLL`) flew as before. Both names are in
+  `SPAWNED_MODELS`. Measured by `e2e/002/grenade-model.spec.ts`, which also
+  finds the map's copy on the canvas for 22 and 24.
+- `[measured]` **The medicine ball is the same case.** 33's `WE_BALL` is in
+  `Chars/WEAPONS.MAD` (y 16..154, the hand's) and in the maps (y −72..65,
+  centred), so taking the map's copy moved it as well.

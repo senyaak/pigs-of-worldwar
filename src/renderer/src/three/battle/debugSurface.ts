@@ -148,9 +148,9 @@ export const exposeDebug = (core: SceneCore): void => {
         return { x: at.x, y: at.y, z: at.z }
       }),
     lobMeshes: () =>
-      grenadeArt.drawn().map(({ name, at }) => {
+      grenadeArt.drawn().map(({ name, at, box }) => {
         const world = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
-        return { name, x: world.x, y: world.y, z: world.z }
+        return { name, x: world.x, y: world.y, z: world.z, box }
       }),
     paintLobs: (live) => grenadeArt.show(live),
     marks: () =>

@@ -25,6 +25,14 @@
 // it: nothing in the .POG names it, so the loader's "one model per placed
 // record" pass walks straight past.
 //
+// **And it is the map's copy even where `Chars/WEAPONS.MAD` has one of the same
+// name.** The model builder of every drawable object, 0x45E3A0, finds a
+// projectile's model through the MAP's own table (0x45E3D3 → 0x4A6D00), and a
+// map without the entry gets no model at all (0x45E44E;
+// `weapons/laid-mine-draw.md`). `WE_ROLL` and `WE_BALL` are in both archives,
+// and the two copies are different meshes: the hand's hangs off its origin to
+// sit on a bone, the map's is centred on it (docs/facts/weapons/projectile-models.md).
+//
 // Pure: names only (plus the one pseudo-skill key the bomblet brings).
 
 import { BOMBLET, SUB_SHELL } from './grenade'
@@ -49,6 +57,10 @@ import { BOMBLET, SUB_SHELL } from './grenade'
 // every shell and no record places one either.
 // …and WE_GRE2, the grenade in flight (rows 412, 413, 417, 420) — in all 61
 // map archives and not in `Chars/WEAPONS.MAD` (objects/name-table.md).
+// …and WE_ROLL, the roller and the launched grenade in flight (rows 418, 419),
+// and WE_SMOK2, the gas grenades' (rows 414..416) — both in all 61 map
+// archives; `WE_ROLL` is in `Chars/WEAPONS.MAD` as well, but that copy is the
+// hand's, not the one the engine flies (measured, #273).
 export const SPAWNED_MODELS = [
   'WE_APMIN',
   'WE_BAZZ',
@@ -56,6 +68,8 @@ export const SPAWNED_MODELS = [
   'CRATE4',
   'WE_BALL',
   'WE_GRE2',
+  'WE_ROLL',
+  'WE_SMOK2',
   'WE_SU_GR',
   'WESUBB'
 ]
@@ -79,8 +93,14 @@ export const REMAINS_MODEL = 'BOOTS'
  * EXPLOSIVE's 417 and the SUPER GRENADE's 420 are the same name
  * (objects/name-table.md, the skill records' +0x10 at 0x4D7900 on). What is in
  * the hand for all four is `WE_GREN` (weapons.ts model 12), so without this a
- * thrown grenade flew as the hand's copy. The roller's 419 (`WE_ROLL`) and the gas grenades' 414..416
- * (`WE_SMOK2`) are read in the same table and not wired.
+ * thrown grenade flew as the hand's copy.
+ *
+ * The ROLLER's is row **419, `WE_ROLL`**, the name of what is in its hand as
+ * well (weapons.ts model 14) — but the hand's is `Chars/WEAPONS.MAD`'s copy and
+ * the flying one is the map's (the builder above). The gas grenades' are rows
+ * **414..416, all `WE_SMOK2`**: 24 is 414, 25 is 415, and 23 and 26 share 416
+ * (objects/name-table.md, record +0x10 at 0x4D7900 + 0x50·(skill − 19)). What
+ * is in the hand for all four is `WE_SMOKE` (weapons.ts model 16).
  */
 // The MEDICINE BALL's flight is row **425, `WE_BALL`** — what is in the hand
 // for skill 33 is its own held mesh (weapons.ts row +0x0C = 27), so without
@@ -93,8 +113,8 @@ export const REMAINS_MODEL = 'BOOTS'
 // second mortar. Its three children are row **399, `WESUBB`**, a mesh of
 // their own that nothing else in the game uses.
 // The GRENADE LAUNCHER's is row **418, `WE_ROLL`** (`objects/name-table.md`;
-// record +0x10 at 0x4D7C70 is 0x1A2) — the roller's own mesh, which
-// `Chars/WEAPONS.MAD` carries, so it needs no spawned-model entry. What is in
+// record +0x10 at 0x4D7C70 is 0x1A2) — the roller's own mesh, the map's copy
+// like every projectile's. What is in
 // the hand for skill 30 is model 28, `grenlau`, the LAUNCHER
 // (`weapons/hand-models.md`), so without this a launched grenade would fly as a
 // second launcher.
@@ -102,6 +122,11 @@ export const PROJECTILE_MODEL: Record<number, string> = {
   19: 'WE_GRE2',
   20: 'WE_GRE2',
   21: 'WE_GRE2',
+  22: 'WE_ROLL',
+  23: 'WE_SMOK2',
+  24: 'WE_SMOK2',
+  25: 'WE_SMOK2',
+  26: 'WE_SMOK2',
   27: 'WE_GRE2',
   28: 'WE_BAZZ',
   29: 'WE_BAZZ',
@@ -111,8 +136,8 @@ export const PROJECTILE_MODEL: Record<number, string> = {
   [SUB_SHELL]: 'WESUBB'
 }
 
-/** What flies when this skill is fired, or null to fall back to the held model
- * (lib/game/weapons.ts). */
+/** What flies when this skill is fired, out of the MAP's archive, or null to
+ * fall back to the held model (lib/game/weapons.ts). */
 export const projectileModel = (skill: number | null): string | null =>
   skill === null ? null : (PROJECTILE_MODEL[skill] ?? null)
 

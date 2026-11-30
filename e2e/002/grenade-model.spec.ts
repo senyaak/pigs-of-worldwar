@@ -1,10 +1,16 @@
-// PHASE 002 — a thrown grenade flies as its OWN model, `WE_GRE2`, and not as
-// the `WE_GREN` that was in the hand.
+// PHASE 002 — a thrown grenade, roller or gas grenade flies as its OWN model,
+// out of the MAP's archive, and not as the model that was in the hand.
 //
 // exe: objects/name-table.md, 0x4D9680 — a projectile's id indexes the object
-// name table, and the grenade's id is 412 (skill record +0x10, 0x4D7900), which
-// is the pointer at 0x4D9CF0 to the string `WE_GRE2` at 0x4D9F64. The cluster's
-// 413, high explosive's 417 and the super grenade's 420 point at the same one.
+// name table (skill record +0x10, 0x4D7900 + 0x50·(skill − 19)):
+// - the grenade's id is 412, the pointer at 0x4D9CF0 to the string `WE_GRE2`
+//   at 0x4D9F64; the cluster's 413, high explosive's 417 and the super
+//   grenade's 420 point at the same one;
+// - the roller's is 419, `WE_ROLL`;
+// - the gas grenades' are 414..416, all `WE_SMOK2`.
+// exe: weapons/laid-mine-draw.md — the model builder 0x45E3A0 finds the name in
+// the MAP's own table (0x45E3D3 → 0x4A6D00) and builds nothing when the map
+// lacks it.
 //
 // Read off the DRAWN node, and then on the canvas (docs/testing.md: a debug
 // read is not a paint check): the same frozen frame drawn with the lob's mesh
@@ -16,16 +22,23 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
-import { beginTurn, holding, press, release, warp } from '../controller'
+import { beginTurn, holding, nextTurn, press, release, warp } from '../controller'
 import { openBattle } from '../load'
 import { parseArchive } from '../../src/lib/formats/mad'
+import { parseModel } from '../../src/lib/formats/model'
 import { parsePog } from '../../src/lib/formats/pog'
 import { DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
 import { SPAWNED_MODELS, projectileModel } from '../../src/lib/game/ammo'
 import { weaponModelName } from '../../src/lib/game/weapons'
 
 const GRENADE = 19
-const MODEL = 'WE_GRE2'
+const ROLLER = 22
+/** FREEZE — reachable in skirmish off map crates (docs/facts/weapons/reachable.md),
+ * and one of the four `WE_SMOK2` skills. */
+const FREEZE_GAS = 24
+
+const WEAPONS_MAD = path.join(GAME_DIR, 'Chars', 'WEAPONS.MAD')
+const CAMP_MAD = path.join(GAME_DIR, 'Maps', 'CAMP.MAD')
 
 /** The model names an archive holds, upper-cased, one per model. */
 const modelsIn = (file: string): Set<string> =>
@@ -35,22 +48,86 @@ const modelsIn = (file: string): Set<string> =>
       .map((entry) => entry.name.replace(/\.vtx$/i, '').toUpperCase())
   )
 
+interface Extent {
+  min: { x: number; y: number; z: number }
+  max: { x: number; y: number; z: number }
+}
+
+/** The extent of one model of an archive as the repo's own reader builds it —
+ * the corners the drawn geometry is made of, in model units. */
+const extentIn = (file: string, model: string): Extent => {
+  const data = readFileSync(file)
+  const { entries } = parseArchive(data)
+  const part = (ext: string): Uint8Array => {
+    const entry = entries.find((e) => e.name.toUpperCase() === `${model}.${ext}`)
+    if (!entry) throw new Error(`${model}.${ext} is not in ${file}`)
+    return data.subarray(entry.offset, entry.offset + entry.size)
+  }
+  const { positions } = parseModel(part('VTX'), part('NO2'), part('FAC'))
+  const min = { x: Infinity, y: Infinity, z: Infinity }
+  const max = { x: -Infinity, y: -Infinity, z: -Infinity }
+  for (let i = 0; i < positions.length; i += 3) {
+    min.x = Math.min(min.x, positions[i])
+    min.y = Math.min(min.y, positions[i + 1])
+    min.z = Math.min(min.z, positions[i + 2])
+    max.x = Math.max(max.x, positions[i])
+    max.y = Math.max(max.y, positions[i + 1])
+    max.z = Math.max(max.z, positions[i + 2])
+  }
+  return { min, max }
+}
+
+/** Every `Maps/*.MAD` that lacks the model. */
+const mapsWithout = (model: string): string[] => {
+  const maps = readdirSync(path.join(GAME_DIR, 'Maps')).filter((name) => /\.mad$/i.test(name))
+  expect(maps).toHaveLength(61)
+  return maps.filter((name) => !modelsIn(path.join(GAME_DIR, 'Maps', name)).has(model))
+}
+
 test('the grenade family flies as WE_GRE2, out of every map’s own archive', () => {
   // exe: objects/name-table.md — ids 412, 413, 417 and 420 (skills 19, 20, 21,
   // 27, record +0x10 at 0x4D7900 + 0x50·(skill − 19)) are all `WE_GRE2`.
-  for (const skill of [19, 20, 21, 27]) expect(projectileModel(skill), `skill ${skill}`).toBe(MODEL)
+  for (const skill of [19, 20, 21, 27]) expect(projectileModel(skill), `skill ${skill}`).toBe('WE_GRE2')
   // …and what is in the HAND is a different model, which is the whole point.
   expect(weaponModelName(GRENADE)).toBe('WE_GREN')
 
   // measured: it is in all 61 `Maps/*.MAD` and not in `Chars/WEAPONS.MAD`
   // (objects/name-table.md), so the map loader has to be told about it and no
   // shipped map falls back on anything.
-  expect(SPAWNED_MODELS, 'the map loader has to be told').toContain(MODEL)
-  const maps = readdirSync(path.join(GAME_DIR, 'Maps')).filter((name) => /\.mad$/i.test(name))
-  expect(maps).toHaveLength(61)
-  const without = maps.filter((name) => !modelsIn(path.join(GAME_DIR, 'Maps', name)).has(MODEL))
-  expect(without).toEqual([])
-  expect(modelsIn(path.join(GAME_DIR, 'Chars', 'WEAPONS.MAD')).has(MODEL)).toBe(false)
+  expect(SPAWNED_MODELS, 'the map loader has to be told').toContain('WE_GRE2')
+  expect(mapsWithout('WE_GRE2')).toEqual([])
+  expect(modelsIn(WEAPONS_MAD).has('WE_GRE2')).toBe(false)
+})
+
+test('the gas grenades fly as WE_SMOK2, out of every map’s own archive', () => {
+  // exe: objects/name-table.md — ids 414..416 (skills 24, 25, and 23 and 26)
+  // are all `WE_SMOK2`; the hand holds `WE_SMOKE`.
+  for (const skill of [23, 24, 25, 26]) expect(projectileModel(skill), `skill ${skill}`).toBe('WE_SMOK2')
+  expect(weaponModelName(FREEZE_GAS)).toBe('WE_SMOKE')
+
+  // measured (#273): in all 61 `Maps/*.MAD`, not in `Chars/WEAPONS.MAD`.
+  expect(SPAWNED_MODELS, 'the map loader has to be told').toContain('WE_SMOK2')
+  expect(mapsWithout('WE_SMOK2')).toEqual([])
+  expect(modelsIn(WEAPONS_MAD).has('WE_SMOK2')).toBe(false)
+})
+
+test('the roller flies as the MAP’s WE_ROLL, which is not the hand’s', () => {
+  // exe: objects/name-table.md — id 419 (skill 22) is `WE_ROLL`, and so is
+  // what the hand holds (WEAPON_MODEL 14).
+  expect(projectileModel(ROLLER)).toBe('WE_ROLL')
+  expect(weaponModelName(ROLLER)).toBe('WE_ROLL')
+
+  // measured (#273): in all 61 `Maps/*.MAD`, AND in `Chars/WEAPONS.MAD` — but
+  // the two are different meshes. The map's is centred on its origin across x
+  // and z; the hand's hangs off to one side of it, to sit on a bone. The
+  // builder takes the map's (weapons/laid-mine-draw.md, 0x4A6D00).
+  expect(SPAWNED_MODELS, 'the map loader has to be told').toContain('WE_ROLL')
+  expect(mapsWithout('WE_ROLL')).toEqual([])
+  expect(modelsIn(WEAPONS_MAD).has('WE_ROLL')).toBe(true)
+  const map = extentIn(CAMP_MAD, 'WE_ROLL')
+  const hand = extentIn(WEAPONS_MAD, 'WE_ROLL')
+  expect(map).toEqual({ min: { x: -83, y: -161, z: -96 }, max: { x: 83, y: 113, z: 96 } })
+  expect(hand.max.x, 'the hand’s copy lies wholly on the −x side').toBeLessThan(0)
 })
 
 const CAMP = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.POG')))
@@ -63,6 +140,7 @@ interface Lob {
   x: number
   y: number
   z: number
+  box: Extent
 }
 
 const lobMeshes = (page: Page): Promise<Lob[]> =>
@@ -72,7 +150,7 @@ const lobMeshes = (page: Page): Promise<Lob[]> =>
     return pow.debug.lobMeshes()
   })
 
-/** How far the one live grenade is from the pig that threw it, on the ground. */
+/** How far the one live lob is from the pig that threw it, on the ground. */
 const outFromPig = (page: Page): Promise<number> =>
   page.evaluate(() => {
     const { pow } = window
@@ -99,7 +177,7 @@ const pause = (page: Page, wanted: boolean): Promise<void> =>
     pow.battle.pause(wanted)
   }, wanted)
 
-/** The frozen frame from just above and beyond the grenade, looking back at it
+/** The frozen frame from just above and beyond the lob, looking back at it
  * over its own shoulder — the pig is behind it, not in front — drawn with its
  * mesh and without, at a grid of pixels around where its centre projects. */
 const withAndWithout = (
@@ -139,49 +217,81 @@ const withAndWithout = (
     return { spots: spots.length, changed }
   }, lob)
 
-test('a thrown grenade is drawn as WE_GRE2, and its mesh is on the canvas', async ({ app }) => {
-  test.setTimeout(60_000)
-  const { page } = app
-  await openBattle(page)
+/** Throw `skill` at a third of the gauge on CAMP from 900 short of its first
+ * dummy, on a turn already begun; freeze the frame once it is clear of the
+ * pig, and hand back what is drawn for it and what that changes on the
+ * canvas. */
+const throwAndLook = async (
+  page: Page,
+  skill: number
+): Promise<{ drawn: Lob[]; seen: { spots: number; changed: number } }> => {
   await warp(page, FIRST.x, FIRST.z - 900, 0)
-  await beginTurn(page)
   expect(
-    await page.evaluate(
-      (skill) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(skill),
-      GRENADE
-    )
+    await page.evaluate((skill) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(skill), skill)
   ).toBe(true)
-  await expect
-    .poll(() => holding(page))
-    .toBe(GRENADE)
+  await expect.poll(() => holding(page)).toBe(skill)
 
   // A third of the gauge: out of the pig's reach, short of the dummy.
   await press(page, 'fire')
   try {
-    await expect
-      .poll(() => charging(page), { timeout: 4000 })
-      .toBeGreaterThan(0.3)
+    await expect.poll(() => charging(page), { timeout: 4000 }).toBeGreaterThan(0.3)
   } finally {
     await release(page, 'fire')
   }
   await expect
-    .poll(() => outFromPig(page), { timeout: 5000, message: 'the grenade to get clear of the pig' })
+    .poll(() => outFromPig(page), { timeout: 5000, message: 'the lob to get clear of the pig' })
     .toBeGreaterThan(250)
   await pause(page, true)
   try {
     const drawn = await lobMeshes(page)
     expect(drawn, 'one lob on the scene').toHaveLength(1)
-    // The NODE's own name — what was handed to the scene, not what the rules ask for.
-    expect(drawn[0].name).toBe(MODEL)
-
-    // Of the 81 pixels in a 17-pixel square on its centre, most are the mesh: it is
-    // 112 model units across (objects/name-table.md), 56 in the world, a few dozen
-    // pixels from 300 units off.
-    const seen = await withAndWithout(page, drawn[0])
-    expect(seen.changed, `pixels the mesh changes, of ${seen.spots}`).toBeGreaterThan(seen.spots / 2)
+    return { drawn, seen: await withAndWithout(page, drawn[0]) }
   } finally {
     await pause(page, false)
   }
+}
 
+test('a thrown grenade is drawn as WE_GRE2, and its mesh is on the canvas', async ({ app }) => {
+  test.setTimeout(60_000)
+  await openBattle(app.page)
+  await beginTurn(app.page)
+  const { drawn, seen } = await throwAndLook(app.page, GRENADE)
+  // The NODE's own name — what was handed to the scene, not what the rules ask for.
+  expect(drawn[0].name).toBe('WE_GRE2')
+  // Of the 81 pixels in a 17-pixel square on its centre, most are the mesh: it is
+  // 112 model units across (objects/name-table.md), 56 in the world, a few dozen
+  // pixels from 300 units off.
+  expect(seen.changed, `pixels the mesh changes, of ${seen.spots}`).toBeGreaterThan(seen.spots / 2)
+  expect(app.errors()).toEqual([])
+})
+
+test('a thrown roller is drawn as the map’s WE_ROLL, and its mesh is on the canvas', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  await openBattle(page)
+  await beginTurn(page)
+  // TWICE: the weapon archive's copy loads only once something asks for it, so
+  // a lookup that tried `Chars/WEAPONS.MAD` first would still hand the FIRST
+  // throw the map's copy, and only the second the hand's.
+  for (const throwing of ['first', 'second']) {
+    const { drawn, seen } = await throwAndLook(page, ROLLER)
+    expect(drawn[0].name, throwing).toBe('WE_ROLL')
+    // measured: the geometry on the scene is CAMP.MAD's copy, not WEAPONS.MAD's
+    // — the builder takes the map's (weapons/laid-mine-draw.md, 0x4A6D00).
+    expect(drawn[0].box, throwing).toEqual(extentIn(CAMP_MAD, 'WE_ROLL'))
+    expect(seen.changed, `${throwing}: pixels the mesh changes, of ${seen.spots}`).toBeGreaterThan(seen.spots / 2)
+    if (throwing === 'first') await nextTurn(page)
+  }
+  expect(app.errors()).toEqual([])
+})
+
+test('a thrown gas grenade is drawn as WE_SMOK2, and its mesh is on the canvas', async ({ app }) => {
+  test.setTimeout(60_000)
+  await openBattle(app.page)
+  await beginTurn(app.page)
+  const { drawn, seen } = await throwAndLook(app.page, FREEZE_GAS)
+  expect(drawn[0].name).toBe('WE_SMOK2')
+  expect(drawn[0].box).toEqual(extentIn(CAMP_MAD, 'WE_SMOK2'))
+  expect(seen.changed, `pixels the mesh changes, of ${seen.spots}`).toBeGreaterThan(seen.spots / 2)
   expect(app.errors()).toEqual([])
 })
