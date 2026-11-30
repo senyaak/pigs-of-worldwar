@@ -11,7 +11,7 @@
 // instead of going off, and a live grenade answers the button before any of
 // them.
 
-import { GAUGE_FULL, beginGauge, chargeGauge, gaugeFraction } from './gauge'
+import { GAUGE_FULL, NO_GAUGE, beginGauge, chargeGauge, gaugeFraction, leavesWith } from './gauge'
 import type { Gauge } from './gauge'
 import { advanceFiring, advanceWind, beginFiring, windUp } from './shot'
 import type { Firing } from './shot'
@@ -165,8 +165,9 @@ export function createAttack(parts: AttackParts): Attack {
   let held = false
   /** The power gauge, while one is filling (lib/game/gauge.ts). */
   let gauge: Gauge | null = null
-  /** What it read when the button came up — the fuse carries it to the throw,
-   * the way `Pig::Fire` parks it at `[pig+0x300]` (0x469371). */
+  /** What it read when the button came up, as the fire routine hands it on
+   * (`leavesWith`) — the fuse carries it to the throw, the way `Pig::Fire`
+   * parks it at `[pig+0x300]` (0x469371). */
   let thrownWith = 0
   /** The ten-frame fuse and then the flight. */
   let firing: Firing | null = null
@@ -292,18 +293,18 @@ export function createAttack(parts: AttackParts): Attack {
         // **A GAUGE IS THE WEAPON'S, not the throw's.** The record's +0x14 is
         // what says whether one fills (`weapons/fire.md`, and it is 1 on the
         // grenades and 0 on TNT), and the split at 0x493796 goes by that byte:
-        // no gauge means the press writes a charge of ONE and fires now. Which
-        // for a planted charge is the whole point — `speed * charge >> 12` is
-        // nothing, so it goes down at the pig's feet (lib/game/grenade.ts).
+        // no gauge means the press writes a charge of ONE and fires now.
         if (!weaponOf(holding).power) {
-          // **…and a no-gauge weapon that FLIES takes the full charge
-          // instead.** The exe's one is the MORTAR, and its arithmetic cannot
-          // be what happens: `speed * 1 >> 12` of 500 is nothing, so the shell
-          // would land on the pig's own trotters. `weapons/fire.md` carries
-          // the identical hole for every no-gauge GUN and answers it the same
-          // way — the row's own speed — and this is the lobbed half of it.
-          // Where the 1 becomes 0xFFF is still unfound. `[play]`.
-          thrownWith = isPlanted(holding) ? 1 : GAUGE_FULL
+          // …and the fire routine then decides what that 1 becomes
+          // (`weapons/fire/gauge.md` § 2). The MORTARS' arm replaces it with a
+          // full 0xFFF (0x493f25); the planted charges' arms hand it on, after
+          // the routine's floor has raised it to a quarter (0x493e63).
+          //
+          // The planted quarter is the exe's charge, but `plant` does not
+          // launch with it yet: the constructor starts TNT at 12 a frame
+          // (`weapons/mines.md`), and what the charge then does on the ground
+          // is not read — so it is still put down at rest (lib/game/lobs.ts).
+          thrownWith = isPlanted(holding) ? leavesWith(NO_GAUGE) : GAUGE_FULL
           arm()
           return 'used'
         }
@@ -348,7 +349,10 @@ export function createAttack(parts: AttackParts): Attack {
       if (gauge) {
         const topped = chargeGauge(gauge, delta / EXE_FRAME_SECONDS)
         if (topped || !held) {
-          thrownWith = gauge.power
+          // Let go early, it still leaves at a quarter: the fire routine
+          // floors the charge before the throw's arm hands it on (0x493e63,
+          // lib/game/gauge.ts `GAUGE_FLOOR`).
+          thrownWith = leavesWith(gauge.power)
           gauge = null
           arm()
         }

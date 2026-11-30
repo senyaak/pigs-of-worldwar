@@ -305,11 +305,10 @@ export interface Shot {
  * angle in the engine's 4096-to-the-turn units, positive UP.
  *
  * The exe scales the speed by the power charge (`row.speed * charge >> 12`),
- * and for a weapon with no gauge that charge is 1 — which would make every
- * gun's speed zero and every one of the authored lifetimes meaningless. So the
- * multiply is read as the GAUGE's own and a gun takes the row's speed whole.
- * Written up in `weapons/fire.md`; correct it if the
- * missing line turns up.
+ * and a gun's charge is not the 1 its press writes: the fire routine's arm
+ * for every gun hands `Pig::Fire` a full 0xFFF (0x493eec,
+ * `weapons/fire/gauge.md` § 2). So a gun takes the row's speed — whole here,
+ * where the exe's rounding leaves it one short (299 of a 300 row).
  */
 export function fireShot(
   skill: number,
