@@ -7,12 +7,14 @@ built from it (the jetpack's screen half is B18's). What is still to build:
 - **16 GUIDED MISSILE** — flown by the pad for thirty seconds at 5.6° a frame
   with camera mode 4 on it, and blown up by hand (`weapons/missiles.md`);
   senyaak/pigs-of-worldwar#51.
-- **34 HOMING MISSILE** — the target and the flight are built
-  (`lib/game/targeting.ts`, `lib/game/homing.ts`,
+- **34 HOMING MISSILE** — the target, the flight and the targeting view
+  are built (`lib/game/targeting.ts`, `lib/game/homing.ts`,
+  `lib/game/targetView.ts`,
   [docs/facts/weapons/homing-missile.md](../facts/weapons/homing-missile.md));
-  the targeting view, the wiring into the fire ladder and the missile on
-  screen are left, senyaak/pigs-of-worldwar#52. The view needs where camera
-  mode 9 settles read first (`weapons/targeting.md` § Still open).
+  left, senyaak/pigs-of-worldwar#52: the battle opening the view and routing
+  the pad to it, the renderer's camera taking its pose, the presses wired
+  into the fire ladder with the squeal and the effect-5 marker, and the
+  missile on screen.
 - **23 CONFUSION GAS** has no arm at all — its entry points at the fire
   routine's shared tail — so what it does when fired is
   senyaak/pigs-of-worldwar#222.

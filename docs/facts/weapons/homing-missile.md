@@ -2,8 +2,8 @@
 
 Skill 34. No class kit holds it; placed crates hand it over (crate byte 31,
 `weapons/reachable.md`). The engine half is `lib/game/targeting.ts` (the
-target and the presses) and `lib/game/homing.ts` (the flight); neither is
-wired into the battle yet, so in play the fire key still does not answer it
+target and the presses), `lib/game/homing.ts` (the flight) and
+`lib/game/targetView.ts` (the view); none is wired into the battle yet, so in play the fire key still does not answer it
 (senyaak/pigs-of-worldwar#52).
 
 - `[exe]` **Taking it in hand opens a targeting view** — the camera goes up
@@ -32,13 +32,15 @@ wired into the battle yet, so in play the fire key still does not answer it
   points over 2048, force 3900, effect 0x49 (0x436C80, 0x436C66, 0x437F45,
   0x433182). Into water it goes out without a burst (0x437CBC). It chases
   the POINT, never a pig that has moved.
-- `[gap]` **Not built yet** (senyaak/pigs-of-worldwar#52): the targeting view
-  itself — the camera over the field, the cursor the arrow keys move
-  (`weapons/targeting.md` has the read), where the view settles
-  (senyaak/pigs-disasm#133) — the presses wired into the fire ladder,
-  the marker the placement leaves (effect 5) and the squeal, and the missile
-  on screen: its model, trail, launch and burst sounds, and camera mode 0x0A
-  riding it.
+- `[exe]` **The view itself** — where the camera comes to rest, the cursor
+  the pad moves and the point the placing press takes — is the targeting
+  view of [../camera.md](../camera.md), built as `lib/game/targetView.ts`.
+- `[gap]` **Not built yet** (senyaak/pigs-of-worldwar#52): the battle
+  opening the view when 34 comes into the trotters, the renderer taking its
+  pose and the pad routed to it while it is up; the presses wired into the
+  fire ladder (place, then charge, then fire); the marker the placement
+  leaves (effect 5) and the squeal; and the missile on screen: its model,
+  trail, launch and burst sounds, and camera mode 0x0A riding it.
 - `[gap]` **It meets only the landscape and water**: a building, a vehicle
   or a pig body in its path is flown through; what kind 35 does on such a
   contact is not read (senyaak/pigs-disasm#134).

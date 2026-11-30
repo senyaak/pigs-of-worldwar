@@ -22,9 +22,10 @@
 // number below is the exe's own. Velocities are distances a frame, and the
 // three axes are taken one-for-one the way every flight here takes them.
 //
-// Not built yet, all of it #52: the targeting view the target is placed
-// through, the press wiring into the fire ladder, and the missile on screen
-// (its model, trail, sounds and camera mode 0x0A).
+// Not built yet, all of it #52: the targeting view wired into the battle
+// (lib/game/targetView.ts is its engine half), the press wiring into the fire
+// ladder, and the missile on screen (its model, trail, sounds and camera
+// mode 0x0A).
 //
 // Pure, game space (Y-down), like the rest of lib/game.
 
