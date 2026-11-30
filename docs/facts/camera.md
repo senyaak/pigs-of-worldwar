@@ -39,9 +39,7 @@
   A press the remake refuses on its own — a HEALING HANDS with nobody in the
   cone, which plays no clip here (`lib/game/healing.ts`) — raises no press
   view, though in the exe `Pig::Fire` has already asked for it
-  (senyaak/pigs-of-worldwar#341). 56
-  SHOCKWAVE itself is not built yet, so its press view waits for it
-  (`docs/todo/b23-hero-kit.md`).
+  (senyaak/pigs-of-worldwar#341).
 
 - `[exe]` **THE TARGETING VIEW, mode 9**, which 34 HOMING MISSILE opens
   the moment it comes into the trotters. The camera pulls back and up from

@@ -153,6 +153,7 @@ export const focus = (core: BattleCore, pig: Pig): void => {
     hides,
     sacrifice,
     firstAid,
+    shockwave,
     jetpack,
     emit,
     computer,
@@ -196,6 +197,7 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   hides.reset(game.currentPig)
   sacrifice.reset()
   firstAid.reset()
+  shockwave.reset()
   // …and a jetpack belongs to the pig that took off on it.
   jetpack.reset()
   state.riding = false

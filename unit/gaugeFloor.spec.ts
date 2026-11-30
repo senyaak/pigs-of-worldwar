@@ -67,6 +67,7 @@ function throwAfter(skill: number, frames: number): Thrown | null {
     hides: { begin: () => false },
     sacrifice: { begin: () => false },
     firstAid: { begin: () => false },
+    shockwave: { begin: () => false },
     jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
     mines: { lay: () => false },
     sights: { refuse: () => {}, angle: () => AIM } as unknown as Sights,

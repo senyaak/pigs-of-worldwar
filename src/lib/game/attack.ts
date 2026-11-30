@@ -72,6 +72,9 @@ export interface AttackParts {
   sacrifice: { begin(pig: Pig): boolean }
   /** …and the first-aid kit, laid on the pig itself (lib/game/firstAid.ts). */
   firstAid: { begin(pig: Pig): boolean }
+  /** …and the ACE's shockwave, whose burst sweeps everyone near the pig
+   * that set it off but that pig (lib/game/shockwave.ts). */
+  shockwave: { begin(pig: Pig): boolean }
   /** The JETPACK (lib/game/jetpack.ts): it takes off at the end of the
    * shot's fuse the way a round leaves, and a press while somebody rides it
    * lets go of it. */
@@ -270,6 +273,13 @@ export function createAttack(parts: AttackParts): Attack {
       // the pig itself when clip 81 has run (lib/game/firstAid.ts).
       if (acting.holding === SKILL.MEDIC) {
         return parts.firstAid.begin(acting) ? 'used' : 'none'
+      }
+      // The SHOCKWAVE lights the same fuse and runs the same clip, but its
+      // press is silent — `Pig::Fire`'s arm 0x469501 only asks for the press
+      // view — and at the clip's end it bursts on the pig itself
+      // (lib/game/shockwave.ts).
+      if (acting.holding === SKILL.SHOCKWAVE) {
+        return parts.shockwave.begin(acting) ? 'used' : 'none'
       }
       // The JETPACK goes through `Pig::Fire` like a gun: no gauge — the fire
       // routine's arm for 28, 49 and 50 hands it the full charge (0x493f25,

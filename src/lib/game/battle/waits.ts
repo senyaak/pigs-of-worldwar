@@ -29,6 +29,7 @@ export const committed = ({
   hides,
   sacrifice,
   firstAid,
+  shockwave,
   attack
 }: BattleCore): boolean =>
   attack.busy() ||
@@ -47,6 +48,8 @@ export const committed = ({
   // …and the first-aid kit's, whose end is where it heals
   // (lib/game/firstAid.ts).
   firstAid.running() ||
+  // …and the shockwave's (lib/game/shockwave.ts).
+  shockwave.running() ||
   // THROWN, not planted: a charge lying at the pig's feet is exactly what it
   // has to be able to run away from (lib/game/lobs.ts `thrown`).
   grenades.thrown() > 0 ||
