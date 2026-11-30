@@ -32,8 +32,10 @@ import path from 'node:path'
 import type { Page } from '@playwright/test'
 
 import { parsePmg } from '../../src/lib/formats/pmg'
+import { parsePtg } from '../../src/lib/formats/ptg'
 import { ANIM } from '../../src/lib/game/locomotion'
 import { SWAMP_TILE, TerrainQuery, WORLD_LIMIT } from '../../src/lib/game/terrain'
+import { buildWaterMask } from '../../src/lib/game/watermask'
 import { expect, test } from '../app'
 import { beginTurn, swapMap, warp } from '../controller'
 import { GAME_DIR } from '../launch'
@@ -69,8 +71,13 @@ const campWallPoint = (query: TerrainQuery): { x: number; z: number } => {
   throw new Error('CAMP has no blocked point on tile 43,17')
 }
 
-/** Dry type-11 ground with more of it ahead, the middle of a bank's walk. */
-const artgunBankPoint = (query: TerrainQuery): { at: { x: number; z: number }; heading: number } => {
+/** Dry type-11 ground with more of it ahead, the middle of a bank's walk: dry
+ * by its ART, since the swamp swims where its texels are wet (water/mask.md,
+ * 0x46ad90), so the query asking must carry the map's water mask. FINAL, not
+ * ARTGUN: ARTGUN's swamp is nearly all wet art, and its longest dry, walkable,
+ * level stretch of type 11 is 96 units, where FINAL's runs past 2048 (a
+ * throwaway count over the five maps that carry type 11). */
+const finalBankPoint = (query: TerrainQuery): { at: { x: number; z: number }; heading: number } => {
   const headings = [0, Math.PI / 2, Math.PI, -Math.PI / 2]
   for (const at of points()) {
     for (const heading of headings) {
@@ -80,13 +87,14 @@ const artgunBankPoint = (query: TerrainQuery): { at: { x: number; z: number }; h
         return (
           query.tileType(x, z) === SWAMP_TILE &&
           query.walkable(x, z) &&
+          !query.isWater(x, z) &&
           Math.abs(query.height(x, z) - query.height(at.x, at.z)) < 128
         )
       })
       if (clear) return { at, heading }
     }
   }
-  throw new Error('ARTGUN has no walkable stretch of type 11')
+  throw new Error('FINAL has no dry, walkable stretch of type 11')
 }
 
 test('walking moves the bones, in the sampler and on the mesh alike', async ({ app }) => {
@@ -198,7 +206,7 @@ const walkFrom = async (
   }
 }
 
-test('walking up a wall scrambles on CAMP; walking a swamp bank on ARTGUN runs', async ({ app }) => {
+test('walking up a wall scrambles on CAMP; walking a swamp bank on FINAL runs', async ({ app }) => {
   const { page } = app
   await openBattle(page)
   await beginTurn(page)
@@ -216,12 +224,14 @@ test('walking up a wall scrambles on CAMP; walking a swamp bank on ARTGUN runs',
   expect(up.clips, 'the walk in a wall').toContain(ANIM.SCRAMBLE)
   expect(up.drawn, 'and the mesh wears it').toBeGreaterThan(0.01)
 
-  // ARTGUN's type-11 ground, the old "climbing" tiles, with no wall flag: it is
+  // FINAL's type-11 ground, the old "climbing" tiles, with no wall flag: it is
   // not the ground that scrambles (exe: movement/clips.md, "Not terrain type 11").
-  expect(await swapMap(page, 'ARTGUN')).toBe(true)
+  expect(await swapMap(page, 'FINAL')).toBe(true)
   await beginTurn(page)
-  const artgun = new TerrainQuery(parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'ARTGUN.PMG'))))
-  const bank = artgunBankPoint(artgun)
+  const finalBlocks = parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'FINAL.PMG')))
+  const finalArt = parsePtg(readFileSync(path.join(GAME_DIR, 'Maps', 'FINAL.PTG')))
+  const final = new TerrainQuery(finalBlocks, buildWaterMask(finalBlocks, finalArt))
+  const bank = finalBankPoint(final)
   const onBank = await walkFrom(page, bank.at, bank.heading)
   console.log('on a swamp bank', onBank.clips)
   expect(onBank.clips, 'the run cycle').toContain(ANIM.RUN)

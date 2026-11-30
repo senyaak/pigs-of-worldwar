@@ -5,6 +5,28 @@
   Measured over the shipped maps the same day: 1865 tiles carry type 11, and
   **not one of them is 0x0b** — 1857 are 0x2b and 8 are 0xab. An unmasked
   `=== 11` matches nothing at all. `[measured]`
+- **Water is type 4 or 11 under the water bit, and then the art.** A pig swims
+  only where the masked type is 4 (open water) or 11 (the swamp), the tile
+  carries the water bit, and the texels under it are wet (`Pig::Walk`
+  0x46ad8b..0x46ad93, then `IsInWater` 0x4a6fa0, `water/mask.md`). So the swamp
+  swims where its art is wet and is walked where it is dry, like any shore,
+  and a water-flagged tile of any other type is walked however wet its art.
+  `TerrainQuery.isWater`, `WATER_TYPES` in `lib/game/terrain.ts`;
+  `lib/game/watermask.ts` is `IsInWater`, which asks no type. `[exe]`
+  Over the 61 shipped maps, all 1865 type-11 tiles carry the bit and wear art
+  with wet texels (1281 all-wet, 584 mixed); of the 7625 water-flagged tiles of
+  other types, 216 wear wet art and 3934 name a texture past the end of their
+  map's PTG. `[measured]` `e2e/002/tiles.spec.ts`, "the shipped maps: what the
+  swamp wears, and the water bit on other types".
+- `[gap]` **The water's bite on those 216 tiles.** The exe's water damage and
+  its walk to shore ask `IsInWater` alone (0x46fff3, `water/notes.md`), so a pig
+  on the wet art of one of them walks but still takes the water's bite; here
+  the tick follows `isWater`, which says dry.
+  [#375](https://github.com/senyaak/pigs-of-worldwar/issues/375)
+- `[gap]` **The swamp's water level and its drawing are not read** ("Fitting
+  water." 0x451b20 seeds from type-11 vertices, `water/drawing.md`): its tiles
+  are not open water here, and a pig swims there at the ground's own height.
+  [senyaak/pigs-disasm#184](https://github.com/senyaak/pigs-disasm/issues/184)
 - **A block's world position is its PLACE in the file, and a file row runs −z.**
   `parsePmg` mirrors the row once so every consumer keeps "vertices run +x with
   the column and +z with the row". Proof: 0 of 4096 cells disagree with

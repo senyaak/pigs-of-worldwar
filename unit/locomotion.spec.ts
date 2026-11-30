@@ -236,8 +236,10 @@ test('walking up a wall wears clip 11: the wall slot, not the ground', { tag: '@
 
 test('type 11 is not the wall slot: no scramble on the old climbing ground', { tag: '@nodata' }, () => {
   // exe: movement/clips.md, "Not terrain type 11" — the masked type reaches the
-  // swamp's poison (0x470085) and the swim (0x46ad90), never the picker.
-  const bank = terrain((_x, z) => Math.max(0, z), () => ({ type: 0x2b }))
+  // swamp's poison (0x470085) and the swim (0x46ad90), never the picker. The
+  // water bit is off so the bank is dry: with it, and no art to say otherwise,
+  // the swamp is water and swims (unit/swampWater.spec.ts).
+  const bank = terrain((_x, z) => Math.max(0, z), () => ({ type: 0x0b }))
   const s = createLocomotion(bank, 0, 200, NORTH)
   run(s, bank, {}, 0.2)
   expect(s.clip, 'standing').toBe(ANIM.IDLE)
@@ -245,8 +247,9 @@ test('type 11 is not the wall slot: no scramble on the old climbing ground', { t
   expect(s.clip, 'turning').toBe(ANIM.TURN)
   run(s, bank, { walk: 1 }, 0.2)
   expect(s.clip, 'walking, uphill at that').toBe(ANIM.RUN)
-  // A wall bit on top of the same type (0xab ships on 8 tiles) is what does it.
-  const walled = terrain((_x, z) => Math.max(0, z), () => ({ type: 0xab, slip: 0 }))
+  // A wall bit on top of the same type (0xab ships on 8 tiles; the water bit is
+  // off here, as above) is what does it.
+  const walled = terrain((_x, z) => Math.max(0, z), () => ({ type: 0x8b, slip: 0 }))
   const t = createLocomotion(walled, 0, 200, NORTH)
   updateLocomotion(t, walled, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
   expect(t.clip, 'the wall, not the 11').toBe(ANIM.SCRAMBLE)
