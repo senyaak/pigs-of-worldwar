@@ -69,6 +69,7 @@ export function createCore(parts: BattleParts): BattleCore {
     hides,
     sacrifice,
     firstAid,
+    shockwave,
     jetpack
   } = parts
   const emit = parts.bus.emit
@@ -119,6 +120,7 @@ export function createCore(parts: BattleParts): BattleCore {
     hides,
     sacrifice,
     firstAid,
+    shockwave,
     jetpack,
     mines,
     ejects,
