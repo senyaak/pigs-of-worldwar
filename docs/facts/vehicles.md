@@ -133,13 +133,16 @@ shipped POGs).
   any slope and drop and never falls; the remake refuses a drop instead —
   #74.
 - `[gap]` **A leaning hull still collides as a level one**: the ellipsoid
-  `hullBlocked` sweeps is not turned by the lean, where the exe's collider
-  rides the body's whole rotation.
+  `hullBlocked` sweeps is not turned by the lean. Whether the exe's is turned
+  by the body's rotation when it is swept is not read: its ground probes go
+  through that rotation (`objects/vehicle-collision.md`, 0x49E4D4), but no
+  note says the sweep's ellipsoid does (senyaak/pigs-disasm#171; the build,
+  senyaak/pigs-of-worldwar#364).
 - `[gap]` **A tank's round leaves level however its hull leans**: the exe
   takes the shot's bearing and elevation off the barrel's matrix, which
   carries the hull's lean (`objects/barrels.md` § The round, 0x43EB70); the
   remake draws the barrel leaning and fires along the box's yaw and the
-  barrel's own tilt ([barrels.md](barrels.md)).
+  barrel's own tilt ([barrels.md](barrels.md)) — senyaak/pigs-of-worldwar#363.
 - `[gap]` **Pigs, crates and other hulls are not bodies to it the way the
   exe's are**: a pig does not stop a hull (the ram knocks it from the box
   instead), a crate is not solid at all, and another vehicle is its record's

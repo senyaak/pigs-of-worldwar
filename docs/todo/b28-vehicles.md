@@ -68,10 +68,13 @@ in one go, so the first pickup cannot end the turn.
   ground) and its barrel is drawn leaning with it, but the exe takes the shot's
   bearing and elevation off the barrel's matrix, lean included
   (`objects/barrels.md` § The round, 0x43EB70), and the remake still fires
-  along the box's yaw and the barrel's own tilt.
+  along the box's yaw and the barrel's own tilt — senyaak/pigs-of-worldwar#363.
 - **A leaning hull collides as a level one.** The ellipsoid `hullBlocked`
-  sweeps is not turned by the lean; the exe's collider rides the body's whole
-  rotation.
+  sweeps is not turned by the lean. Whether the exe's ellipsoid is turned by
+  the body's rotation when it is swept is not read yet: the probes go through
+  that rotation (`objects/vehicle-collision.md`, 0x49E4D4), but no note says
+  the sweep's ellipsoid does — senyaak/pigs-disasm#171, then the build,
+  senyaak/pigs-of-worldwar#364.
 - **Breaking one.** 150 points in the table, read and not applied, exactly as a
   building's is. The manual: "it's best to abandon a vehicle before it is
   destroyed. Its death throes can cause you a large amount of damage."
