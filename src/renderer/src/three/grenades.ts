@@ -45,10 +45,13 @@ export interface DrawnCharge {
 }
 
 /** A lob's mesh as it was last drawn: the model's name, off the node itself,
- * and where the node stands in the root's game space. */
+ * where the node stands in the root's game space, and the extent of its
+ * geometry in MODEL units — which tells two models of one name apart, as the
+ * map's `WE_ROLL` and the hand's are (lib/game/ammo.ts). */
 export interface DrawnLob {
   name: string
   at: Point
+  box: { min: Point; max: Point }
 }
 
 export interface GrenadeArt {
@@ -184,15 +187,27 @@ export function createGrenadeArt(
    * own origin rather than off the lob's ground point — the lift is counted once. */
   const alight = new Map<number, { x: number; y: number; z: number }>()
 
-  /** The mesh for the i-th live grenade, made on demand out of the weapon's
-   * own model. Null until that model has arrived. */
-  const meshAt = (i: number, name: string | null): THREE.Mesh | null => {
+  /** A fresh mesh of what flies for this skill. A projectile model the name
+   * table gives comes off the MAP's archive and nowhere else, as the engine's
+   * model builder takes it (0x45E3A0 → 0x4A6D00, lib/game/ammo.ts): a map
+   * without it draws nothing, never the hand's copy of the same name. A skill
+   * with none read yet still flies as what was in the hand, out of the weapon
+   * archive — and the map's if that has never heard of the name: `take` caches
+   * its miss, so this asks WEAPONS.MAD once and the map after. */
+  const flying = (skill: number | null): THREE.Mesh | null => {
+    const own = projectileModel(skill)
+    if (own !== null) return spawn?.(own) ?? null
+    const held = weaponModelName(skill)
+    if (!held) return null
+    return art.take(held) ?? spawn?.(held) ?? null
+  }
+
+  /** The mesh for the i-th live grenade, made on demand. Null until its model
+   * has arrived. */
+  const meshAt = (i: number, skill: number | null): THREE.Mesh | null => {
     while (meshes.length <= i) meshes.push(null)
     if (meshes[i]) return meshes[i]
-    if (!name) return null
-    // The weapon archive first, and the MAP's if it has never heard of the name:
-    // `take` caches its miss, so this asks WEAPONS.MAD once and the map after.
-    const mesh = art.take(name) ?? spawn?.(name) ?? null
+    const mesh = flying(skill)
     if (!mesh) return null
     mesh.scale.setScalar(MODEL_SCALE)
     root.add(mesh)
@@ -219,7 +234,7 @@ export function createGrenadeArt(
         const shot = live[i]
         // What FLIES is not always what was in the hand — a bazooka's rocket is
         // `WE_BAZZ` and the launcher stays with the pig (lib/game/ammo.ts).
-        const mesh = meshAt(i, projectileModel(shot.skill) ?? weaponModelName(shot.skill))
+        const mesh = meshAt(i, shot.skill)
         if (!mesh) continue
         mesh.visible = true
         const at = where(shot)
@@ -289,9 +304,21 @@ export function createGrenadeArt(
     burning: () => flames.burning(),
     tips: () => [...alight.values()],
     drawn: () =>
-      meshes.flatMap((mesh) =>
-        mesh ? [{ name: mesh.name, at: { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z } }] : []
-      ),
+      meshes.flatMap((mesh) => {
+        if (!mesh) return []
+        // Shared geometry, so it is measured once and kept.
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
+        const extent = mesh.geometry.boundingBox
+        if (!extent) return []
+        const { min, max } = extent
+        return [
+          {
+            name: mesh.name,
+            at: { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z },
+            box: { min: { x: min.x, y: min.y, z: min.z }, max: { x: max.x, y: max.y, z: max.z } }
+          }
+        ]
+      }),
     show(visible) {
       for (const mesh of meshes) if (mesh) mesh.visible = visible
     },

@@ -19,8 +19,9 @@
   sets it off where it is. `unit/grenadeLauncher.spec.ts` fires one through
   the real attack.
 - `[exe]` **It flies as `WE_ROLL`**, name-table row 418
-  (`objects/name-table.md`), the roller's own mesh, out of
-  `Chars/WEAPONS.MAD`. `PROJECTILE_MODEL` in `src/lib/game/ammo.ts`. It
+  (`objects/name-table.md`), the roller's own mesh, out of the MAP's archive
+  like every projectile's ([projectile-models.md](projectile-models.md)).
+  `PROJECTILE_MODEL` in `src/lib/game/ammo.ts`. It
   does not turn to face its flight (row +0x26 is 0).
 - `[exe]` **It lays the grenade's trail.** The constructor's dispatch takes
   kind 30 to the grenade family's arm 0x43247B (map 0x4326E8, entry 9 is 2),
