@@ -180,5 +180,5 @@ export const stageStill = ({
   // сразу же после попадания").
   !swings.running() &&
   !anim.animating(game.currentPig) &&
-  state.pending === null &&
+  state.pending.length === 0 &&
   (state.walkAway === null || state.walkAway.swimming() === 0)

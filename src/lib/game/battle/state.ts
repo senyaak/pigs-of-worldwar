@@ -65,9 +65,15 @@ export interface BattleState {
   cheeredPigs: Set<number>
   /** A key pressed during the ending, latched for the step the way the jump is. */
   leaveRequested: boolean
-  /** A script step owed to something that has broken, and not run until it has
-   * finished breaking. One animation at a time. */
-  pending: { id: number; y: number } | null
+  /** The script steps owed to what has broken, in the order it broke, and not
+   * run until it has finished breaking. One animation at a time.
+   *
+   * A LIST, because one blast can break several things, and the exe runs every
+   * one's command from its own break handler (0x48d972) — a single slot kept
+   * the last of them and dropped the rest, which left a group such as MASHED's
+   * five bridge pieces waiting on partners that were already gone
+   * (lib/game/script.ts). */
+  pending: { id: number; y: number }[]
   /** The pig on its way back OUT of a mount, playing the last of the clip going
    * in plays whole (lib/game/doorway.ts), and which class of mount: the two let go
    * of it differently. */
@@ -179,7 +185,7 @@ export const createState = (
   ended: false,
   cheeredPigs: new Set<number>(),
   leaveRequested: false,
-  pending: null,
+  pending: [],
   leaving: null,
   carry: null,
   doorstep: null,

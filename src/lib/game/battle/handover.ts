@@ -183,7 +183,7 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   // must not throw for whoever comes next.
   attack.reset()
   state.aftermath = null
-  state.pending = null
+  state.pending.length = 0
   state.spent = false
   state.struck = false
   state.minesLaid = 0

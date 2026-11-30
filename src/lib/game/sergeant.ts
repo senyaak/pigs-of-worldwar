@@ -31,10 +31,11 @@
  * Which SECTION each moment passes — the argument, not the file number. The
  * file's category is `section + 1` (see `sargeFile`).
  *
- * Only the two this module decides are named. The other nineteen are decoded,
- * HEARD (play, 2026-08-20) and not built: 1 and 3 are this same pair at the
- * START of a turn, 4..9 are an OBJECT being finished — a MEDAL economy, one of
- * them taking a medal back off `[pig+0x1DE]` — 10 and 11 are one-shot
+ * Only the two this module decides are named. The others are decoded and
+ * HEARD (play, 2026-08-20): 1 and 3 are this same pair at the START of a turn,
+ * 4..9 are an OBJECT being finished — 4 and 5 the supply and medical crate,
+ * built in lib/game/scriptDrop.ts, the rest a MEDAL economy, one of them
+ * taking a medal back off `[pig+0x1DE]` — 10 and 11 are one-shot
  * hints latched per battle, 12 is the "hurry up" pool of SIXTEEN that spans
  * files 13 and 14, 14..20 are the MULTIPLAYER pair chosen by the pig's own
  * nation, and 21 is the medal ceremony after a mission. The call sites are in

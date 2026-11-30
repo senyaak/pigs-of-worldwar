@@ -220,6 +220,12 @@ export type BattleEvent =
    * else (lib/game/tutorial.ts); `shown`/`crateSent` say the same moment for
    * the art. */
   | { kind: 'placed'; id: number; skill: number | null; amount: number }
+  /** …or MADE one that no record placed: an object of opcode 1 or 13 finished
+   * (lib/game/scriptDrop.ts). `id` is the crate's own, past every record's;
+   * `name` its model out of the map's archive, CRATE1 or CRATE2; `at` the
+   * centre of its box, standing on the ground. From here on it is a crate like
+   * any other — `taken` when it is collected. */
+  | { kind: 'crateMade'; id: number; name: string; at: Point }
   /** A crate the pig walked into — `given` is what it actually got. */
   | { kind: 'collected'; skill: number | null; amount: number; given: number; pig: PigId }
   /** …and points went BACK in: the number floats off the pig and it sighs.
@@ -355,9 +361,10 @@ export type BattleEvent =
    * THE SERGEANT SAYS SOMETHING — a section and a line of
    * `Speech/Sku1/Sarge/` (lib/game/sergeant.ts).
    *
-   * The one this engine emits is the end-of-turn remark: well done for a KILL
-   * while your side leads, commiserations for a LOSS while it trails. The
-   * other nineteen sections are decoded and unbuilt.
+   * The ones this engine emits: the end-of-turn remark (well done for a KILL
+   * while your side leads, commiserations for a LOSS while it trails), the
+   * goad at the top of a turn, and the supply or medical drop a finished
+   * object makes (lib/game/scriptDrop.ts).
    */
   | { kind: 'sergeant'; section: number; line: number }
   /**

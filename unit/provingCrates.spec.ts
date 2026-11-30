@@ -48,6 +48,12 @@ const bench = (returning: boolean): Bench => {
     () => {
       throw new Error('nothing drops in on the proving ground')
     },
+    () => {
+      throw new Error('no proving-ground record makes a crate')
+    },
+    () => {
+      throw new Error('nothing rolls while a crate is collected')
+    },
     (event) => heard.push(event)
   )
   const crate = scenery.remaining().find((one) => one.skill === SKILL_IN_CRATE)

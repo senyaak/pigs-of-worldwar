@@ -55,7 +55,7 @@ test('a dummy signals, and what waits on it comes on', () => {
   expect(script.absent(at(7).id)).toBe(true)
   expect(script.absent(at(10).id)).toBe(true)
 
-  const placed = script.finish(first.id)
+  const placed = script.finish(first.id).placed
   const rising = (a: number, b: number): number => a - b
   expect(placed.map((one) => one.id).sort(rising)).toEqual(
     [at(7).id, at(10).id, at(11).id].sort(rising)
@@ -75,7 +75,7 @@ test('killing the FIRST dummy drops a crate in, and it holds the rifle', () => {
 
   const script = createScript(CAMP)
   expect(script.absent(rifle.id)).toBe(true)
-  const placed = script.finish(at(0).id)
+  const placed = script.finish(at(0).id).placed
   const crate = placed.find((one) => one.id === rifle.id)
   expect(crate, 'breaking the first dummy places the rifle crate').toBeDefined()
   // A pickup, and the placer drops those from 0xC00 up rather than switching
@@ -100,8 +100,8 @@ test('a PAIR must both fall — the sniper rifle waits for the second dummy', ()
   // rifle crate waits on 2 as well, and only breaking the first dummy takes
   // it out of the reckoning.
   script.finish(at(0).id)
-  expect(script.finish(at(7).id), 'one of a pair placed something on its own').toEqual([])
-  const placed = script.finish(at(10).id)
+  expect(script.finish(at(7).id).placed, 'one of a pair placed something on its own').toEqual([])
+  const placed = script.finish(at(10).id).placed
   expect(placed.length, 'the second of the pair placed nothing either').toBeGreaterThan(0)
 
   // …and what it places is the sniper rifle, under a canopy — #9 waits on 3
@@ -123,12 +123,12 @@ test('a placed DUMMY keeps its script; a placed CRATE loses it', () => {
   // #7 and #10 were just placed, and they still signal — proved by the pair
   // above going on to drop the sniper. The crate placed alongside them does
   // not: collecting it puts nothing on the map.
-  expect(script.finish(at(11).id)).toEqual([])
+  expect(script.finish(at(11).id).placed).toEqual([])
 })
 
 test('a record with no command finishes quietly', () => {
   const plain = CAMP.find((one) => one.fields[14] === 0)!
   expect(commandOf(plain)).toBeNull()
-  expect(createScript(CAMP).finish(plain.id)).toEqual([])
+  expect(createScript(CAMP).finish(plain.id).placed).toEqual([])
   expect(byId(plain.id)).toBeDefined()
 })

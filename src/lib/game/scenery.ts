@@ -15,6 +15,8 @@
 import { pickupsOf, reached, worthOf } from './pickups'
 import type { Pickup } from './pickups'
 import { createScript } from './script'
+import { SARGE_DROP_LINES, crateRecord } from './scriptDrop'
+import type { CrateDrop } from './scriptDrop'
 import { ObstacleField } from './obstacles'
 import { amountOf, clearSlots, give } from './inventory'
 import type { GiveResult } from './inventory'
@@ -127,6 +129,12 @@ export function createScenery(
    * A domain call rather than an event: the descent is part of the game, and
    * the battle waits on it. */
   drop: (id: number, fromY: number) => void,
+  /** The ground at a point, game space — `Map::SampleHeight`'s answer, where a
+   * crate the script MAKES is put (lib/game/scriptDrop.ts). */
+  groundAt: (x: number, z: number) => number,
+  /** The battle's one random stream, in [0, 1) (lib/game/random.ts) — the
+   * sergeant's line over a made crate is a roll. */
+  roll: () => number,
   emit: Emit
 ): Scenery {
   const obstacles = new ObstacleField(objects)
@@ -144,6 +152,28 @@ export function createScenery(
   const away: Pickup[] = []
   /** Promotion points taken this battle. */
   let points = 0
+  /** The id the next crate the script MAKES takes — past every record's, so
+   * its art and its pickup are told apart from the map's own. */
+  let nextId = objects.reduce((most, one) => Math.max(most, one.id), 0) + 1
+
+  /**
+   * A crate the script has just MADE (lib/game/scriptDrop.ts): a record of its
+   * own, stood on the ground at its tile, on the ground for the taking — and
+   * the sergeant says what it is.
+   *
+   * The exe goes on to say the line only when he is not already talking
+   * (`0x43BB10() == 3` skips it, 0x4AA5DB) and that half is not here, for the
+   * reason `weaponUses` gives in lib/game/battle/state.ts: the engine has no
+   * speech.
+   */
+  const make = (drop: CrateDrop): void => {
+    const record = crateRecord(drop, nextId++, groundAt(drop.x, drop.z))
+    const place = restingPlaceOf(record)
+    places.set(record.id, place)
+    pickups.push(...pickupsOf([record]))
+    emit({ kind: 'crateMade', id: record.id, name: record.name, at: place })
+    emit({ kind: 'sergeant', section: drop.section, line: 1 + Math.floor(roll() * SARGE_DROP_LINES) })
+  }
 
   /** A pig has just walked this one out of `pickups`. */
   const takeOff = (index: number, pickup: Pickup): void => {
@@ -171,7 +201,8 @@ export function createScenery(
   }
 
   const advance = (id: number, fromY: number): void => {
-    const placed = script.finish(id)
+    const { placed, drop: made } = script.finish(id)
+    if (made) make(made)
     // Putting a CRATE down takes everything off the acting pig: the exe calls
     // `Pig::ClearInventory` (0x468f50) from the placement arms — but only on
     // the pickup branch, the one that drops the thing in under a canopy
