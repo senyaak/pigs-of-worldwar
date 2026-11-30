@@ -23,7 +23,9 @@
 // floors the charge at a quarter (`GAUGE_FLOOR` below) and then lets each
 // skill's arm hand it on — or replace it: the guns, the pillbox's two, both
 // mortars and the jetpack get a full 0xFFF whatever the press wrote
-// (`weapons/fire/gauge.md` § 2).
+// (`weapons/fire/gauge.md` § 2). And the floor stops at `Pig::Fire`: the
+// laid charges' shot arms make their projectile with a charge of their own,
+// `LAID_CHARGE` below.
 //
 // Pure, in seconds. `weapons/fire.md`.
 
@@ -82,11 +84,18 @@ export function chargeGauge(gauge: Gauge, frames: number): boolean {
 export const gaugeFraction = (gauge: Gauge): number => gauge.power / GAUGE_FULL
 
 /**
- * What a weapon with NO gauge has in `[game+0x4e4]` when it fires: the press
- * writes 1 and fires in the same breath (0x493a98). It is never what leaves —
- * `leavesWith` raises it to `GAUGE_FLOOR` first.
+ * What a LAID charge is made with — the MINE, the AP MINE, TNT and 38 — and
+ * it is nothing at all.
+ *
+ * The fire routine's floor (below) does reach `Pig::Fire` for them, but the
+ * shot routine's arms for 35/36 and 37/38 hand the projectile constructor a
+ * literal 0 in place of the parked charge, and a pitch of 0 with it
+ * (`weapons/laid-charge-rest.md`, 0x47B336 and 0x47B3EC; the pitch 0x47B33D
+ * and 0x47B3F3). So `row.speed * 0 >> 12` is 0 (0x432159..0x432173): all four
+ * are born with no speed, drop and stop where they first touch, and never
+ * slide or roll.
  */
-export const NO_GAUGE = 1
+export const LAID_CHARGE = 0
 
 /**
  * The least charge that ever leaves the fire routine: a QUARTER.

@@ -15,13 +15,11 @@
 //   mine destructors read the row by the projectile's kind (0x433CF4, 0x433D3F:
 //   +0x04, +0x08, +0x0C), so it is the row of what went off.
 //
-// **Whether the charge moves once it is laid is not asserted**, because it is not read.
-// None of the three has the power gauge, but the fire routine raises every charge to
-// 0x400 before its arm hands it on (weapons/fire/gauge.md, 0x493e63; the arms 0x493eb7
-// for 35 and 36, 0x493f3c for 37), so the constructor's `speed * charge >> 12` is 128 a
-// frame for a mine and 12 for TNT, not 0. What that speed does to a charge on the
-// ground is gauge.md § What is still open (0x436aa8, 0x436c61, the plant arm 0x43699d),
-// senyaak/pigs-disasm#66. Every case measures from where the remake has the charge.
+// **A laid charge does not move, and this bench does not assert it**: the shot arms
+// make all three with a charge of 0 and a pitch of 0, so each is born with no speed
+// and is stilled where it first touches (weapons/laid-charge-rest.md, 0x47B336 for 35
+// and 36, 0x47B3EC for 37) — unit/gaugeFloor.spec.ts holds that. Where it is born and
+// what it lands on is #368's; every case measures from where the remake has the charge.
 //
 // A mine goes off two ways, and both are here. **Refused**: a pig within 512 of it when
 // the turn's clock runs out, and the layer counts against his own, so it blows where it

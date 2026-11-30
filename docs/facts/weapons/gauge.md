@@ -15,14 +15,17 @@
   immediate 0xFFF (0x493eec for 6..18, 45 and 46; 0x493f25 for 28, 49 and
   50), so for them the floor never shows. 60..62 and 65 are handed 0
   (`weapons/fire/gauge.md` § 2).
-- `[exe]` **A NO-GAUGE WEAPON THAT HANDS ITS CHARGE ON LEAVES AT A
-  QUARTER.** The press writes 1 (0x493a98) and the floor raises it to 0x400;
-  the arms for the mines (35, 36), TNT and SUPER TNT (37, 38) pass it on, so
-  the constructor starts TNT at `50 * 0x400 >> 12` = 12 a frame and a mine at
-  128 (`weapons/mines.md`). `[gap]` The remake hands the planted charges the
-  quarter (`src/lib/game/attack.ts`) but still puts them down at rest
-  (`plant` in `src/lib/game/lobs.ts`): what that speed then does to a charge
-  on the ground is not read — senyaak/pigs-disasm#66, then the build, #272.
+- `[exe]` **A LAID CHARGE IS MADE WITH A CHARGE OF 0, AND IS BORN WITH NO
+  SPEED.** The press writes 1 (0x493a98) and the floor raises it to 0x400 for
+  `Pig::Fire`, but the shot routine's arms for the mines (35, 36, 0x47B2C8)
+  and TNT and 38 (37, 38, 0x47B3B1) hand the projectile constructor a literal
+  charge of 0 (0x47B336, 0x47B3EC) and a pitch of 0 (0x47B33D, 0x47B3F3), not
+  the parked charge. So `row.speed * 0 >> 12` = 0 (0x432159..0x432173), and
+  the launch 0x4A9100 sets no velocity (0x4A910B): all four drop where they
+  are made and stop dead where they first touch, never sliding or rolling
+  (`weapons/laid-charge-rest.md`). `LAID_CHARGE` in `src/lib/game/gauge.ts`,
+  handed by `src/lib/game/attack.ts` to `plant` in `src/lib/game/lobs.ts`,
+  which puts the charge down at rest; `unit/gaugeFloor.spec.ts`.
 - `[exe]` **The speed is the constructor's `row.speed * charge >> 12`**
   (0x432159). `[gap]` The remake divides by 0xFFF instead of shifting
   by 12 (`lob` in `src/lib/game/grenade.ts`), so a lob leaves a fraction of a

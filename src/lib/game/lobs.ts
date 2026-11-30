@@ -98,14 +98,14 @@ export interface Lobs {
    * PUT one down instead: at the pig's own feet, on the ground, not moving.
    *
    * A charge is not a throw with the gauge left alone — it leaves the pig at a
-   * different PLACE, at the laying clip's own event (lib/game/grenade.ts). The
-   * exe does start it moving — the fire routine floors its charge at a quarter,
-   * so TNT's constructor gives it `50 * 0x400 >> 12` = 12 a frame
-   * (`weapons/mines.md`) — but what that speed does to a charge on the ground
-   * is not read, so it is put down at rest until it is.
+   * different PLACE, at the laying clip's own event (lib/game/grenade.ts) —
+   * and it is made with the `charge` the attack hands it, which for every
+   * laid charge is `LAID_CHARGE`, nothing (lib/game/gauge.ts): the exe's shot
+   * arm makes TNT and 38 with a charge of 0 and a pitch of 0, so they are born
+   * with no speed (`weapons/laid-charge-rest.md`, 0x47B3EC, 0x47B3F3).
    * False when what it holds is not something a pig plants.
    */
-  plant(pig: Pig): boolean
+  plant(pig: Pig, charge: number): boolean
   /** One frame of every grenade in the air or rolling. */
   update(delta: number): void
   /**
@@ -435,7 +435,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       emit({ kind: 'fired', skill })
       return true
     },
-    plant(pig) {
+    plant(pig, charge) {
       const skill = pig.holding
       if (skill === null || !isPlanted(skill) || !lobOf(skill)) return false
       // **IN FRONT, and by the HAND rather than by a number.** Play: "динамит
@@ -455,7 +455,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // then it is the feet as before.
       const hand = world.pose.boneToWorld(pig, HAND_BONE, THROW_FROM)
       const at = hand ? { x: hand.x, y: pig.position.y, z: hand.z } : pig.position
-      const shot = lob(skill, at, pig.heading, 0, 0, world.random)
+      // Pitch 0 and the charge the shot arm hands it (0x47B3F3, 0x47B3EC):
+      // the constructor's `row.speed * charge >> 12` gives a laid charge no
+      // speed at all.
+      const shot = lob(skill, at, pig.heading, 0, charge, world.random)
       if (!shot) return false
       shot.id = named++
       shot.owner = pig.id
@@ -502,9 +505,11 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         // as long as its fuse lasted.
         //
         // Nothing has to fall for a charge to be PUT somewhere (`plant` above), so
-        // its fuse is the only thing about it that runs. The exe has a REST state
-        // for a body and it is not decoded (`movement/notes.md`); this is that
-        // state for the one thing that is born in it.
+        // its fuse is the only thing about it that runs. The exe agrees: a laid
+        // charge is born with no speed (0x47B3EC), and the ground's landing arm
+        // zeroes its velocity, takes it off the world's list and seats it level
+        // where it first touches (0x437FA5..0x438048), so it never slides or
+        // rolls, on a slope either (`weapons/laid-charge-rest.md`).
         if (shot.resting) {
           shot.fuse -= delta
           if (shot.fuse <= 0) {

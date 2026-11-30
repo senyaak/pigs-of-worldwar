@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test'
 import { NO_POSE } from '../src/lib/game/pose'
 
 import { fromExeFrames } from '../src/lib/game/ballistics'
-import { GAUGE_FULL } from '../src/lib/game/gauge'
+import { GAUGE_FULL, LAID_CHARGE } from '../src/lib/game/gauge'
 import { lobOf } from '../src/lib/game/grenade'
 import { createLobs } from '../src/lib/game/lobs'
 import {
@@ -114,7 +114,7 @@ const thrown = (skill: number, random: Random) => {
   const { lobs, mines } = world(random)
   const pig = pigAt(0, 0)
   pig.holding = skill
-  const put = skill === TNT ? lobs.plant(pig) : lobs.throwOne(pig, 512, GAUGE_FULL / 4)
+  const put = skill === TNT ? lobs.plant(pig, LAID_CHARGE) : lobs.throwOne(pig, 512, GAUGE_FULL / 4)
   expect(put).toBe(true)
   return runsOf(
     () => {
