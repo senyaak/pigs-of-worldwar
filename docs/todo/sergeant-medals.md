@@ -22,8 +22,8 @@ the section, which is one lower and is what the exe's call sites pass.
 | 03 | end of turn, you KILLED, ahead | **built** — you and your boys have no equal |
 | 02 | START of a turn that is not yours, THEY are behind | **built** — "will you really let these amateurs beat you?" |
 | 04 | START of a turn that is not yours, THEY are ahead | **built** — "a victory of legendary proportions" |
-| 05 | an OBJECT finished, action kind 13, value byte not 0xFF | a SUPPLY drop — useful equipment, use it wisely |
-| 06 | the same, value byte 0xFF | MEDICAL supplies — bandages cost money, do not waste them |
+| 05 | an OBJECT finished, action kind 1 or 13, value byte not 0xFF | **built** — a SUPPLY drop, useful equipment, use it wisely |
+| 06 | the same, value byte 0xFF | **built** — MEDICAL supplies, bandages cost money, do not waste them |
 | 07 | action kind 2 or 14 — a medal dropped at the record's own spot | "I am so impressed I am dropping you a medal" |
 | 08 | action kind 4 or 16 — `[pig+0x1DE] -= value`, one instruction | a MEDAL TAKEN BACK — "I told you not to blow that up" |
 | 09 | an object finished and its LINK partner found (0x4A7600) | the DROP POINT reached — "here are some toys". **Built on the PROPOINT** `[CHECK — remake]` |
@@ -59,12 +59,13 @@ where the code is.
 
 **What is left, and what each one is really blocked on:**
 
-- **05..10 — the CRATES, and this is the real item.** Not blocked on the
+- **07..10 — the MEDALS, and this is the real item** (05 and 06, the supply
+  and medical crates, are built: `lib/game/scriptDrop.ts`). Not blocked on the
   sergeant at all: the remake has no medals and no pickup TYPE, only a crate.
   The exe's shape is now known end to end — a pickup carries a type word and a
   value byte, the pig carries the tally at `[pig+0x1DE]`, and file 08's own
   call site is the instruction that SUBTRACTS one from the other. Build the
-  economy and six of his categories fall out of it.
+  economy and four more of his categories fall out of it.
 - **22 — the ceremony after a mission**, which needs the medals above before
   there is anything to award.
 - **11 and 12** — one latch each per battle, but their gates are the medal

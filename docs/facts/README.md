@@ -53,6 +53,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [menu.md](menu.md) — the bar machine's layout and motion, the mouse, names
 - [movement.md](movement.md) — contact softening and the turn ramp, both unmodelled; a flying pig's landing ladder
 - [nations.md](nations.md) — nation against skin, the enemy's nation, hats, repaints
+- [objectives.md](objectives.md) — a finished object's command: opcodes 1 and 13 make a supply or medical crate at its tile, and the sergeant says so
 - [pause.md](pause.md) — the pause, its flying camera, its menu and font, ABORT, a battle stepping only once shown
 - [pig-voices.md](pig-voices.md) — a shot and a swing say one line from one rotation; the swing does not wait for it; the press of 51..53 mutters; a poisoned pig makes P_SICK, never a cough
 - [pigmap.md](pigmap.md) — territories are grey masks added to the map

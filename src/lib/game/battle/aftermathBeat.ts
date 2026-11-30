@@ -21,10 +21,9 @@ import { settling } from './waits'
  */
 export const payScriptStep = (core: BattleCore): void => {
   const { game, scenery, anim, swings, effects, state } = core
-  if (!state.pending) return
+  if (state.pending.length === 0) return
   if (swings.running() || anim.animating(game.currentPig) || effects.busy()) return
-  scenery.advance(state.pending.id, state.pending.y)
-  state.pending = null
+  for (const owed of state.pending.splice(0)) scenery.advance(owed.id, owed.y)
 }
 
 /** The beat after a blow, while it runs; true while it has the frame. */
@@ -94,7 +93,7 @@ export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boo
     // step it owes, the blow's own animation, and the pig playing it out. A pig
     // swimming for the shore is on the exe's list too and is not modelled —
     // nothing knocks one into the water yet.
-    const held = state.pending !== null || swings.running() || anim.animating(acting) || settling(core)
+    const held = state.pending.length > 0 || swings.running() || anim.animating(acting) || settling(core)
     if (advanceAftermath(state.aftermath, delta, held)) {
       // **THE CAMERA NEVER GOES BACK TO THE SHOOTER.** The exe's wait exits
       // straight into WALK AWAY (0x495316 → 0x494570), and play remembers no

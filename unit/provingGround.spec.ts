@@ -90,6 +90,12 @@ test('every record exists in a one-player game and stands from the first frame',
       throw new Error('nobody acts while the map is built')
     },
     () => {},
+    () => {
+      throw new Error('nothing is made while the map is built')
+    },
+    () => {
+      throw new Error('nothing rolls while the map is built')
+    },
     () => {}
   )
   expect(scenery.waiting()).toEqual([])

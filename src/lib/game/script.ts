@@ -7,11 +7,19 @@
 // handler does) or a crate being collected (0x464633). So the script is a chain
 // of "and then", one link per object.
 //
+// WHAT it runs is the opcode's, through the 23-entry byte table at 0x4aa814:
+// 20..23 PLACE whatever waits on this object's signal (the chain, below), 1
+// and 13 MAKE a crate (lib/game/scriptDrop.ts), and the rest are either the
+// medal arms nobody has built (2, 4, 14, 16 — `docs/todo/sergeant-medals.md`)
+// or nothing at all (3, 5..12, 15, 17..19).
+//
 // `script/notes.md` is the read.
 //
 // Pure: records in, verdicts out. WHEN something finishes is the battle's.
 
 import { isPickup } from './obstacles'
+import { GUARDED_SUPPLY_OPCODE, SUPPLY_OPCODE, crateDropOf } from './scriptDrop'
+import type { CrateDrop } from './scriptDrop'
 import type { MapObject } from '../formats/pog'
 
 /** Field 14 on a record that hands something over — `formats/pog.ts` calls it
@@ -43,6 +51,15 @@ export const ABSENT_OPCODES = [21, 23]
  */
 export const GUARDED_OPCODES = [22, 23]
 
+/**
+ * The opcodes whose arm PLACES — 20 and 21 through 0x4aa619, 22 and 23 through
+ * 0x4aa6e7 (the byte table at 0x4aa814). Only these read the high byte of
+ * field 15 as a label to signal; on opcodes 1, 7 and 13 the same byte is a
+ * crate's contents (lib/game/scriptDrop.ts), and the other arms never look at
+ * it as a label at all.
+ */
+export const PLACING_OPCODES = [20, 21, 22, 23]
+
 export interface Command {
   /** The record's own id. */
   id: number
@@ -53,7 +70,8 @@ export interface Command {
   waits: number
   /**
    * The label it SIGNALS when it is finished — field 15's HIGH byte at
-   * `[cmd+3]` (0x4aa63c).
+   * `[cmd+3]` (0x4aa63c), on the four opcodes whose arm places
+   * (`PLACING_OPCODES`). Zero on every other.
    *
    * **Zero on a crate**, and that is the exe and not a simplification: the
    * crate arm of the loader builds `0x4a7130(21, lowByte, 0, …)` and never
@@ -81,7 +99,7 @@ export function commandOf(object: MapObject): Command | null {
     id: object.id,
     opcode,
     waits: label & 0xff,
-    signals: opcode === CRATE ? 0 : (label >> 8) & 0xff,
+    signals: PLACING_OPCODES.includes(opcode) ? (label >> 8) & 0xff : 0,
     parachute: isPickup(object)
   }
 }
@@ -108,6 +126,16 @@ export interface Placement {
   parachute: boolean
 }
 
+/** What finishing one object did. */
+export interface Finished {
+  /** What it put on the map — every absent object waiting on its signal. */
+  placed: Placement[]
+  /** The crate it made, or null: opcodes 1 and 13 (lib/game/scriptDrop.ts). */
+  drop: CrateDrop | null
+}
+
+const quiet = (): Finished => ({ placed: [], drop: null })
+
 export interface MapScript {
   /** Whether this record is still off the map. */
   absent(id: number): boolean
@@ -116,20 +144,22 @@ export interface MapScript {
   /**
    * Object `id` has finished — it broke, or it was collected. Returns what
    * that puts on the map, which is every absent object waiting on the label
-   * this one signals.
+   * this one signals, and the crate it makes if its opcode is one that does.
    *
    * The exe walks the whole object list and places EVERY match rather than
    * the first, which is how CAMP's second bridge arrives — seven records, all
    * waiting on the same 6 (`script/notes.md`).
    *
-   * Empty is a perfectly ordinary answer: an object whose arm is guarded and
-   * whose partners are still standing places nothing at all.
+   * Nothing is a perfectly ordinary answer: an object whose arm is guarded
+   * and whose partners are still standing places nothing and makes nothing.
    */
-  finish(id: number): Placement[]
+  finish(id: number): Finished
 }
 
 export function createScript(objects: MapObject[]): MapScript {
   const commands = new Map<number, Command>()
+  /** The crate each record of opcode 1 or 13 makes when it is finished. */
+  const drops = new Map<number, CrateDrop>()
   const absent = new Set<number>()
   /**
    * Objects whose command no longer counts — the exe's `[obj+0x48] == 0`.
@@ -145,6 +175,8 @@ export function createScript(objects: MapObject[]): MapScript {
   for (const object of objects) {
     const command = commandOf(object)
     if (command) commands.set(object.id, command)
+    const drop = crateDropOf(object)
+    if (drop) drops.set(object.id, drop)
     if (startsAbsent(object)) absent.add(object.id)
   }
 
@@ -162,14 +194,25 @@ export function createScript(objects: MapObject[]): MapScript {
     waiting: () => [...absent],
     finish(id) {
       const command = commands.get(id)
-      // A label of zero signals nothing. Every crate is one of those, and so
-      // is any record the loader gave no command at all.
-      if (!command || command.signals === 0) return []
-      // Gone, whatever else happens: a broken dummy is off the list before
+      // No command, or one already spent: a placed crate's, or an object
+      // finished once already.
+      if (!command || spent.has(id)) return quiet()
+      // Gone, whatever else happens: a finished object is off the list before
       // the next one asks who is left.
       spent.add(id)
+      if (command.opcode === SUPPLY_OPCODE) return { placed: [], drop: drops.get(id) ?? null }
+      // The head the arms of 13..18 share (0x4aa369): any OTHER live command
+      // waiting on the label this one waited on, and the arm does nothing —
+      // the same "a group is one step" rule the placer's guarded arm keeps.
+      if (command.opcode === GUARDED_SUPPLY_OPCODE) {
+        if (partnered(id, command)) return quiet()
+        return { placed: [], drop: drops.get(id) ?? null }
+      }
+      // A label of zero signals nothing. Every crate is one of those, and so
+      // is every opcode whose arm does not place.
+      if (!PLACING_OPCODES.includes(command.opcode) || command.signals === 0) return quiet()
       // …and the guarded arm waits for the rest of its own group.
-      if (GUARDED_OPCODES.includes(command.opcode) && partnered(id, command)) return []
+      if (GUARDED_OPCODES.includes(command.opcode) && partnered(id, command)) return quiet()
       const placed: Placement[] = []
       for (const [other, waiting] of commands) {
         if (!absent.has(other)) continue
@@ -179,7 +222,7 @@ export function createScript(objects: MapObject[]): MapScript {
         if (waiting.parachute) spent.add(other)
         placed.push({ id: other, parachute: waiting.parachute })
       }
-      return placed
+      return { placed, drop: null }
     }
   }
 }
