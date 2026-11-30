@@ -2,10 +2,11 @@
 // each carrier that has one (lib/game/barrel.ts).
 //
 // The carrier's art is the map record's own mesh (three/props.ts); this module
-// moves it to where the engine says its box now is (`BattleSnapshot.mounts`)
-// and hangs the barrel's model on it as a child, so the barrel goes round with
-// the carrier and tilts about its own hinge. Game space (Y-down), under the
-// battle's converted root.
+// moves it to where the engine says its box now is (`BattleSnapshot.mounts`),
+// leans a hull the way the engine says it lies on the ground
+// (lib/game/hullLean.ts), and hangs the barrel's model on it as a child, so the
+// barrel goes round and leans with the carrier and tilts about its own hinge.
+// Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
 import type { MapObject } from '../api'
@@ -15,8 +16,11 @@ import { MODEL_SCALE } from '../../../lib/game/scale'
 import type { MountShot } from '../../../lib/game/snapshot'
 import type { MapProps } from './props'
 
-/** The vertical a carrier's yaw turns about. */
+/** The vertical a carrier's yaw turns about… */
 const UP = new THREE.Vector3(0, 1, 0)
+/** …and the hull's own z and x its lean turns about, after the yaw. */
+const ACROSS = new THREE.Vector3(0, 0, 1)
+const ALONG = new THREE.Vector3(1, 0, 0)
 
 export interface MountArt {
   /** Put every mount where the engine says it is. Once a frame. */
@@ -27,6 +31,9 @@ export interface MountArt {
   /** Take every barrel off the picture, or put them back — a paint check
    * draws with and without (three/debug.ts). */
   show(live: boolean): void
+  /** Draw every hull level, or leaning again, at once and until it is put
+   * back — a paint check draws with and without (three/debug.ts). */
+  showLean(live: boolean): void
   dispose(): void
 }
 
@@ -57,26 +64,48 @@ export function createMountArt(objects: readonly MapObject[], props: MapProps): 
     barrels.set(object.id, barrel)
   }
 
+  /** What was drawn last, so a paint check's level frame can be put back. */
+  let drawn: readonly MountShot[] = []
+  /** False while a paint check draws the hulls level. */
+  let leaning = true
+  const yaw = new THREE.Quaternion()
+  const pitch = new THREE.Quaternion()
+  const roll = new THREE.Quaternion()
+
+  const place = (mounts: readonly MountShot[]): void => {
+    for (const mount of mounts) {
+      const carrier = props.meshOf(mount.id)
+      if (!carrier) continue
+      carrier.position.x = mount.x
+      carrier.position.z = mount.z
+      // The same turn the box carries, which is the art's own
+      // (lib/game/obstacles.ts, `boxOf`)…
+      yaw.setFromAxisAngle(UP, mount.turn)
+      // …then the hull's lean about its own z and x, in the order the engine
+      // composes them (lib/game/hullLean.ts, `leanBasis`).
+      pitch.setFromAxisAngle(ACROSS, leaning ? aimRadians(mount.pitch) : 0)
+      roll.setFromAxisAngle(ALONG, leaning ? aimRadians(mount.roll) : 0)
+      carrier.quaternion.copy(yaw).multiply(pitch).multiply(roll)
+      const barrel = barrels.get(mount.id)
+      // A positive tilt LIFTS the tip, which in Y-down space is a turn about
+      // the carrier's z the other way: (cos a, −sin a) down the barrel's +x
+      // (`objects/barrels.md`, attach 0x43E7B0).
+      if (barrel) barrel.rotation.z = -aimRadians(mount.tilt)
+    }
+  }
+
   return {
     draw(mounts) {
-      for (const mount of mounts) {
-        const carrier = props.meshOf(mount.id)
-        if (!carrier) continue
-        carrier.position.x = mount.x
-        carrier.position.z = mount.z
-        // The same turn the box carries, which is the art's own
-        // (lib/game/obstacles.ts, `boxOf`).
-        carrier.quaternion.setFromAxisAngle(UP, mount.turn)
-        const barrel = barrels.get(mount.id)
-        // A positive tilt LIFTS the tip, which in Y-down space is a turn about
-        // the carrier's z the other way: (cos a, −sin a) down the barrel's +x
-        // (`objects/barrels.md`, attach 0x43E7B0).
-        if (barrel) barrel.rotation.z = -aimRadians(mount.tilt)
-      }
+      drawn = mounts
+      place(mounts)
     },
     barrelOf: (id) => barrels.get(id) ?? null,
     show(live) {
       for (const barrel of barrels.values()) barrel.visible = live
+    },
+    showLean(live) {
+      leaning = live
+      place(drawn)
     },
     dispose() {
       // The geometry and materials are the map's shared ones (three/props.ts
