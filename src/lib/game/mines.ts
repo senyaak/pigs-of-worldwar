@@ -388,7 +388,9 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
       if (query.tileCentre(x, z) === null) return false
       // The HEIGHT is the ground under it: a charge rests on what is beneath
       // it, and the hand is holding it above that (lib/game/lobs.ts `plant`
-      // argues the same for TNT).
+      // argues the same for TNT). Straight below, too: the exe's shot arm makes
+      // a mine with a charge of 0 and a pitch of 0, so it is born with no speed
+      // and drops where it appears (`weapons/laid-charge-rest.md`, 0x47B336).
       laid.push({ x, y: query.height(x, z), z, skill, arming: fromExeFrames(ARM_FRAMES) })
       return true
     },

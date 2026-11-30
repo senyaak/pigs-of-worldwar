@@ -11,7 +11,7 @@
 // instead of going off, and a live grenade answers the button before any of
 // them.
 
-import { GAUGE_FULL, NO_GAUGE, beginGauge, chargeGauge, gaugeFraction, leavesWith } from './gauge'
+import { GAUGE_FULL, LAID_CHARGE, beginGauge, chargeGauge, gaugeFraction, leavesWith } from './gauge'
 import type { Gauge } from './gauge'
 import { advanceFiring, advanceWind, beginFiring, windUp } from './shot'
 import type { Firing } from './shot'
@@ -172,9 +172,12 @@ export function createAttack(parts: AttackParts): Attack {
   let held = false
   /** The power gauge, while one is filling (lib/game/gauge.ts). */
   let gauge: Gauge | null = null
-  /** What it read when the button came up, as the fire routine hands it on
-   * (`leavesWith`) — the fuse carries it to the throw, the way `Pig::Fire`
-   * parks it at `[pig+0x300]` (0x469371). */
+  /** The charge the shot is made with: what the gauge read when the button
+   * came up, as the fire routine hands it on (`leavesWith`), or what a
+   * weapon's arm puts in its place — a full 0xFFF for the mortars, nothing for
+   * a laid charge. The fuse carries it to the throw, the way `Pig::Fire` parks
+   * it at `[pig+0x300]` (0x469371), and the laying clip's event to the charge
+   * it puts down. */
   let thrownWith = 0
   /** The ten-frame fuse and then the flight. */
   let firing: Firing | null = null
@@ -325,16 +328,14 @@ export function createAttack(parts: AttackParts): Attack {
         // grenades and 0 on TNT), and the split at 0x493796 goes by that byte:
         // no gauge means the press writes a charge of ONE and fires now.
         if (!weaponOf(holding).power) {
-          // …and the fire routine then decides what that 1 becomes
-          // (`weapons/fire/gauge.md` § 2). The MORTARS' arm replaces it with a
-          // full 0xFFF (0x493f25); the planted charges' arms hand it on, after
-          // the routine's floor has raised it to a quarter (0x493e63).
-          //
-          // The planted quarter is the exe's charge, but `plant` does not
-          // launch with it yet: the constructor starts TNT at 12 a frame
-          // (`weapons/mines.md`), and what the charge then does on the ground
-          // is not read — so it is still put down at rest (lib/game/lobs.ts).
-          thrownWith = isPlanted(holding) ? leavesWith(NO_GAUGE) : GAUGE_FULL
+          // …and what the shot is made with is not that 1. The MORTARS' arm
+          // of the fire routine replaces it with a full 0xFFF (0x493f25,
+          // `weapons/fire/gauge.md` § 2). A LAID charge is made with nothing:
+          // the routine's floor raises its 1 to a quarter for `Pig::Fire`, but
+          // the shot arms for 35..38 hand the constructor a literal 0 instead
+          // (`weapons/laid-charge-rest.md`, 0x47B336 and 0x47B3EC), so it is
+          // born with no speed (lib/game/gauge.ts `LAID_CHARGE`).
+          thrownWith = isPlanted(holding) ? LAID_CHARGE : GAUGE_FULL
           arm()
           return 'used'
         }
@@ -400,7 +401,7 @@ export function createAttack(parts: AttackParts): Attack {
           laying.untilDown <= 0 &&
           (isMine(holding)
             ? parts.mines.lay(acting, holding ?? 35)
-            : grenades.plant(acting))
+            : grenades.plant(acting, thrownWith))
         ) {
           // **AND THE HANDS ARE EMPTY.** Play: "когда поставил тнт — руки после
           // пустые — а ты ещё держишь тнт." A charge is not a weapon you keep: it
