@@ -39,7 +39,8 @@ shipped POGs).
 ## The hull is set down on the ground; it never falls
 
 `lib/game/hullSetDown.ts`, `lib/game/hullProbes.ts`, `lib/game/drive.ts`;
-specs `unit/hullSetDown.spec.ts`, `unit/drive.spec.ts` (R1 off a drop),
+specs `unit/hullSetDown.spec.ts`, `unit/drive.spec.ts` (R1 off a drop, the
+settle frame, the world's edge),
 `e2e/002/hull-lean.spec.ts`.
 
 - `[exe]` **Five probes under the hull, and it stands on the highest ground
@@ -60,11 +61,21 @@ specs `unit/hullSetDown.spec.ts`, `unit/drive.spec.ts` (R1 off a drop),
 - `[exe]` **When**: as it is built, after its four leans (0x49E241); on every
   frame it is driven and nothing solid undid, before that frame's lean
   (0x49E7FC, then 0x49E808); and on every frame of the settle after a stop,
-  before that frame's lean (0x49D5FA..0x49D716).
+  before that frame's lean (0x49D649, then 0x49D655; `lib/game/battle/lean.ts`).
 - `[exe]` **Something solid where it is set down undoes the frame too**: the
   hull's ellipsoid is tested where it moved to before the set-down (0x49E7CE)
   and again after (0x49E82A), and a contact either time puts back its position,
   its height and its rotation (0x49BE25..0x49BEAC).
+- `[exe]` **…and so does a settle frame's**: after it is set down and leaned,
+  the hull is tested again (0x49D679), and a solid contact (0x49D67E) puts back
+  its x and z, the height and the rotation it began the frame with
+  (0x49D68C..0x49D711). Whether the settle goes on is the lean's answer alone,
+  taken before the test (0x49D661) and not put back.
+- `[exe]` **The world's edge holds each coordinate on its own**
+  (`objects/vehicles.md` § The motion routine, 0x49BC3D..0x49BC8C): the new x
+  and the new z are each written back only while inside (−0x3000, 0x3000),
+  the line a pig's own feet stop at. A hull driven slantwise into the edge
+  runs along it; the turn goes ahead whatever the step does.
 - `[exe]` **Whoever is inside goes down or up with it**: the vehicle's
   per-frame seat puts each pig at the hull's position on every axis
   (`objects/getting-inside.md`, 0x49A5F2..0x49A64D). The remake carries the
@@ -73,11 +84,14 @@ specs `unit/hullSetDown.spec.ts`, `unit/drive.spec.ts` (R1 off a drop),
   the exe draws the art against the body is not read (the note's Open). Over
   the 61 shipped POGs, every one of the 21 ground vehicles placed on flat
   ground (12 of them) has its record's box bottom exactly on the ground: 96
-  under the set-down body, which is the probes' depth. So the remake stands
-  the box, and the art drawn at its middle, with its bottom there; the
-  placements on a slope move by up to 37 as they are built — OASIS's TANK #11
-  rises 37, #9 sinks 16 (a throwaway script over `parsePog`, `boxOf` and the
-  set-down).
+  under the set-down body, which is the probes' depth
+  (`e2e/002/hull-lean.spec.ts`, "every shipped hull on flat ground…"). So the
+  remake stands the box, and the art drawn at its middle, with its bottom
+  there; the placements on a slope move as they are built — OASIS's TANK #11
+  rises 37, #9 sinks 16 (the same spec).
+- `[measured]` **No shipped hull touches a solid box once it is built and set
+  down**: all 21, built with their four leans and set down, against their
+  map's collision world (the same spec).
 - The exe writes the height back as a whole number (0x49E767..0x49E788); the
   remake keeps the fraction.
 

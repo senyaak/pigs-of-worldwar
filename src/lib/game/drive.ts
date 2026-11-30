@@ -31,8 +31,9 @@
 // Pure, seconds, game space, Y-down — and it knows no pig, the same way
 // `movement.ts` does not.
 
-import { step, walkSpeed } from './movement'
+import { walkSpeed } from './movement'
 import { TURN_SPEED } from './locomotion'
+import { WORLD_LIMIT } from './terrain'
 import type { TerrainQuery } from './terrain'
 import { GRUNT_WALK_GRANT } from './walkGrant'
 
@@ -127,10 +128,13 @@ export interface DriveResult {
  * the ground either time puts back its position, its height and its rotation
  * (saved at 0x49BA54, restored at 0x49BE25).
  *
- * The world's EDGE still refuses the step and lets the turn go ahead
- * (`step`'s `limit`). That is the remake's: the exe writes each of x and z
- * back only while it is inside ±0x3000 (`objects/vehicles.md` § The motion
- * routine, 0x49BC3D), which is not built here.
+ * **The world's EDGE holds each coordinate on its own.** `[exe]`
+ * `objects/vehicles.md` § The motion routine, 0x49BC3D..0x49BC8C: the new x
+ * and the new z are each written back only while it is inside (−0x3000,
+ * 0x3000) — the line a pig's own feet stop at, `WORLD_LIMIT` — so a hull
+ * driven slantwise into the edge runs along it, and the turn goes ahead
+ * whatever the step does. The bound is the same on both sides, so the exe's
+ * z sign does not matter here.
  */
 export function driveStep(
   state: DriveState,
@@ -144,13 +148,13 @@ export function driveStep(
   let x = state.x
   let z = state.z
   if (intent.walk !== 0) {
-    const gone = step(world.query, x, z, heading, intent.walk * DRIVE_SPEED * delta)
-    // A pig's `falling` is a hull's ordinary move: the ground under the far
-    // side of a ledge is simply where it is set down.
-    if (gone.outcome !== 'limit') {
-      x = gone.x
-      z = gone.z
-    }
+    // Nothing about the ground refuses it: the far side of a ledge is simply
+    // where it is set down.
+    const distance = intent.walk * DRIVE_SPEED * delta
+    const toX = x + Math.sin(heading) * distance
+    const toZ = z + Math.cos(heading) * distance
+    if (Math.abs(toX) < WORLD_LIMIT) x = toX
+    if (Math.abs(toZ) < WORLD_LIMIT) z = toZ
   }
   if (world.blocked(x, state.y, z, heading)) return { moved: false, undone: true, wet: wetNow() }
   const y = world.setDown(x, z, heading)
