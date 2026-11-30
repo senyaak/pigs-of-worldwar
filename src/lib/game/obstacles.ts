@@ -184,8 +184,9 @@ export interface Obstacle {
   /** The POG record's own id, so one can be taken out of the world again —
    * a crate that has been collected. */
   id: number
-  /** Mutable, and only for the boxes that move: a VEHICLE being driven and a
-   * BIG_GUN or PILLBOX being turned, through `ObstacleField.moveTo`
+  /** Mutable, and only for the boxes that move: a VEHICLE being driven, and
+   * set down on the ground under it (lib/game/hullSetDown.ts), and a BIG_GUN
+   * or PILLBOX being turned, through `ObstacleField.moveTo`
    * (lib/game/drive.ts, lib/game/gunTurn.ts). Everything else is placed once
    * at load and never touched. */
   x: number
@@ -212,6 +213,10 @@ export interface Obstacle {
    */
   surface: number | null
 }
+
+/** Where a box that moves is now: across the ground, its turn, and how high —
+ * a hull's height follows the ground it is set down on. */
+export type ObstaclePose = Pick<Obstacle, 'x' | 'z' | 'turn' | 'top' | 'bottom'>
 
 /** What locomotion asks about the things in its way. */
 export interface Obstruction {
@@ -477,13 +482,13 @@ export class ObstacleField implements Obstruction {
    */
   changes(): {
     gone: number[]
-    moved: { id: number; x: number; z: number; turn: number }[]
+    moved: ({ id: number } & ObstaclePose)[]
   } {
     return {
       gone: [...this.gone],
       moved: [...this.shifted].flatMap((id) => {
         const box = this.obstacles.find((one) => one.id === id)
-        return box ? [{ id, x: box.x, z: box.z, turn: box.turn }] : []
+        return box ? [{ id, x: box.x, z: box.z, turn: box.turn, top: box.top, bottom: box.bottom }] : []
       })
     }
   }
@@ -501,8 +506,12 @@ export class ObstacleField implements Obstruction {
    * Cheap enough at the rate it is called: one mount, on the frames a player
    * is actually driving or turning it. It leaves the box's own dimensions alone and
    * re-files it under the cells its new footprint can reach.
+   *
+   * The HEIGHT moves with it: a hull is set down on the ground under it every
+   * frame it drives (lib/game/hullSetDown.ts), and a pig walking up to one, or
+   * another hull, meets it where it now stands.
    */
-  moveTo(id: number, x: number, z: number, turn: number): void {
+  moveTo(id: number, pose: ObstaclePose): void {
     const box = this.obstacles.find((one) => one.id === id)
     if (!box) return
     for (const [key, list] of this.buckets) {
@@ -513,9 +522,11 @@ export class ObstacleField implements Obstruction {
         this.buckets.set(key, kept)
       }
     }
-    box.x = x
-    box.z = z
-    box.turn = turn
+    box.x = pose.x
+    box.z = pose.z
+    box.turn = pose.turn
+    box.top = pose.top
+    box.bottom = pose.bottom
     this.shifted.add(id)
     const span = Math.hypot(box.halfX, box.halfZ) + PIG_RADIUS
     const from = this.cell(box.x - span, box.z - span)

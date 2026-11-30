@@ -1,16 +1,51 @@
 // EVERY HULL SETTLES onto the ground it stopped on, every frame, in every mode
 // (lib/game/hullLean.ts). The exe runs it in each vehicle's own per-frame
-// (0x49D5FA, inside 0x49D4C0), which is nobody's turn in particular.
+// (0x49D5FA, inside 0x49D4C0), which is nobody's turn in particular: set down,
+// then leaned (lib/game/hullSetDown.ts), then tested for a solid contact, which
+// takes the frame back (lib/game/hullBody.ts).
 
-import { HULL_SHAPES } from '../hullBody'
-import { leanSettle, leans } from '../hullLean'
+import { HULL_SHAPES, hullBlocked } from '../hullBody'
+import { leanSettle, leans, settlesNow } from '../hullLean'
+import { setDownInPlace } from '../hullSetDown'
+import type { Building } from '../indoors'
+import type { ObstaclePose } from '../obstacles'
 import type { BattleCore } from './core'
 
 /** One frame of the settle, for every hull on the map. */
 export const leanHulls = (core: BattleCore, delta: number): void => {
-  const { indoors, query } = core
+  const { indoors, query, scenery, everyone } = core
   const ground = (x: number, z: number): number => query.height(x, z)
+  // The hull's box, in the collision world too, and whoever is inside it with
+  // it (lib/game/indoors.ts, `driveTo`).
+  const standAt = (one: Building, pose: ObstaclePose): void => {
+    indoors.driveTo(one, pose, everyone())
+    scenery.obstacles.moveTo(one.id, one.box)
+  }
   for (const one of indoors.all()) {
-    if (leans(one)) leanSettle(one.lean, one.box, HULL_SHAPES[one.kind], ground, delta)
+    if (!leans(one)) continue
+    const shape = HULL_SHAPES[one.kind]
+    if (!settlesNow(one.lean)) {
+      leanSettle(one.lean, one.box, shape, ground, delta)
+      continue
+    }
+    // `[exe]` objects/vehicle-collision.md § Where it runs: a settle frame
+    // keeps the rotation (0x49D608) and the height (0x49D62E) it starts with,
+    // sets the hull down (0x49D649) and leans it (0x49D655)…
+    const before: ObstaclePose = { ...one.box }
+    const { pitch, roll } = one.lean
+    standAt(one, setDownInPlace(one, ground))
+    leanSettle(one.lean, one.box, shape, ground, delta)
+    // …then gathers again (0x49D679), and a SOLID contact (`[+0x19C]`,
+    // 0x49D67E) puts back x and z, the height and the rotation
+    // (0x49D68C..0x49D711): the whole frame, as the drive's undo does. The
+    // x and z it puts back (`[+0x2C]`, `[+0x2E]`) are the hull's own, which
+    // the settle never moves. Whether the settle goes on is the lean's
+    // answer alone, cleared before the test (0x49D661) and not put back.
+    const { x, z, turn, top, bottom } = one.box
+    if (hullBlocked(scenery.obstacles, one.id, shape, { x, y: (top + bottom) / 2, z, turn })) {
+      standAt(one, before)
+      one.lean.pitch = pitch
+      one.lean.roll = roll
+    }
   }
 }

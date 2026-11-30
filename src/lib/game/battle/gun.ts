@@ -60,8 +60,8 @@ export const turnGun = (core: BattleCore, gun: Building, delta: number): void =>
   )
   // Blocked, the old yaw stands (0x440571) — and the pigs thrown stay thrown.
   if (blocked) return
-  indoors.driveTo(gun, gun.box.x, gun.box.z, turned, everyone())
-  scenery.obstacles.moveTo(gun.id, gun.box.x, gun.box.z, turned)
+  indoors.driveTo(gun, { ...gun.box, turn: turned }, everyone())
+  scenery.obstacles.moveTo(gun.id, gun.box)
 }
 
 /**

@@ -77,6 +77,9 @@ export function createMountArt(objects: readonly MapObject[], props: MapProps): 
       const carrier = props.meshOf(mount.id)
       if (!carrier) continue
       carrier.position.x = mount.x
+      // …at the height the engine set it down at — the box's middle, which is
+      // where the art was placed to begin with (three/props.ts, `boxOf`).
+      carrier.position.y = mount.y
       carrier.position.z = mount.z
       // The same turn the box carries, which is the art's own
       // (lib/game/obstacles.ts, `boxOf`)…

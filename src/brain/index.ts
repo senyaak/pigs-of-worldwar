@@ -114,7 +114,7 @@ async function seat(setup: Extract<BrainRequest, { kind: 'battle' }>): Promise<v
 function answer(ask: Extract<BrainRequest, { kind: 'ask' }>, seat: Seated): void {
   for (const id of ask.scenery.gone) seat.ground.obstacles.remove(id)
   for (const box of ask.scenery.moved) {
-    seat.ground.obstacles.moveTo(box.id, box.x, box.z, box.turn)
+    seat.ground.obstacles.moveTo(box.id, box)
   }
   const order = seat.brain.decide({
     ...ask.facts,
