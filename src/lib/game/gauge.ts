@@ -19,8 +19,11 @@
 // `row.speed * charge >> 12` (0x432159 onward). So the gauge is a fraction of
 // the weapon's own top speed and nothing else.
 //
-// Which is also why a gun cannot be reading it: a gun's charge is 1, and
-// `300 * 1 >> 12` is zero. `lib/game/projectile.ts` says so at `fireShot`.
+// Between the press and `Pig::Fire` sits the fire routine 0x493e40, which
+// floors the charge at a quarter (`GAUGE_FLOOR` below) and then lets each
+// skill's arm hand it on — or replace it: the guns, the pillbox's two, both
+// mortars and the jetpack get a full 0xFFF whatever the press wrote
+// (`weapons/fire/gauge.md` § 2).
 //
 // Pure, in seconds. `weapons/fire.md`.
 
@@ -79,10 +82,24 @@ export function chargeGauge(gauge: Gauge, frames: number): boolean {
 export const gaugeFraction = (gauge: Gauge): number => gauge.power / GAUGE_FULL
 
 /**
- * What a weapon with NO gauge throws with.
- *
- * The exe writes 1 and means "now", not "one four-thousandth of the speed" —
- * see the note in `projectile.ts`. Kept here so the two halves of the split
- * are one file apart rather than one guess apart.
+ * What a weapon with NO gauge has in `[game+0x4e4]` when it fires: the press
+ * writes 1 and fires in the same breath (0x493a98). It is never what leaves —
+ * `leavesWith` raises it to `GAUGE_FLOOR` first.
  */
 export const NO_GAUGE = 1
+
+/**
+ * The least charge that ever leaves the fire routine: a QUARTER.
+ *
+ * The routine 0x493e40 opens with `if (charge < 0x400) charge = 0x400`
+ * (0x493e58..0x493e6b, unsigned) before any of its arms looks at the charge
+ * (`weapons/fire/gauge.md` § 2). So a gauge let go the frame it started
+ * throws at a quarter of the weapon's top speed, not onto the thrower's
+ * trotters, and a no-gauge press's 1 is raised to the same quarter.
+ */
+export const GAUGE_FLOOR = 0x400
+
+/** The charge as the fire routine hands it on: floored at `GAUGE_FLOOR`,
+ * and untouched above it. */
+export const leavesWith = (charge: number): number =>
+  charge < GAUGE_FLOOR ? GAUGE_FLOOR : charge

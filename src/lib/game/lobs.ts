@@ -98,9 +98,11 @@ export interface Lobs {
    * PUT one down instead: at the pig's own feet, on the ground, not moving.
    *
    * A charge is not a throw with the gauge left alone — it leaves the pig at a
-   * different PLACE. The exe gets there by arithmetic (`speed * charge >> 12` of
-   * 50 and a charge of one is nothing) and by the laying clip's own event, and
-   * both come out as "it is where the pig is standing" (lib/game/grenade.ts).
+   * different PLACE, at the laying clip's own event (lib/game/grenade.ts). The
+   * exe does start it moving — the fire routine floors its charge at a quarter,
+   * so TNT's constructor gives it `50 * 0x400 >> 12` = 12 a frame
+   * (`weapons/mines.md`) — but what that speed does to a charge on the ground
+   * is not read, so it is put down at rest until it is.
    * False when what it holds is not something a pig plants.
    */
   plant(pig: Pig): boolean
