@@ -318,11 +318,11 @@ const LOBS: Record<number, Lob> = {
   /**
    * **37 TNT — PLANTED, not thrown**, and its row says so in three places: a
    * speed of 50 where a grenade has 300 and no power gauge to multiply it by —
-   * though not to nothing: the press's charge of 1 is floored at a quarter by
-   * the fire routine (lib/game/gauge.ts `GAUGE_FLOOR`), so the constructor
-   * starts it at `50 * 0x400 >> 12` = 12 a frame (`weapons/mines.md`). What
-   * that does on the ground is not read, and `plant` still puts it down at rest.
-   * A material of 0.0999 on both halves, so it does not roll off. And fifty
+   * and nothing to multiply it by at all: the shot arm makes it with a charge
+   * of 0, so it is born with no speed (lib/game/gauge.ts `LAID_CHARGE`,
+   * `weapons/laid-charge-rest.md`, 0x47B3EC). A material of 0.0999 on both
+   * halves, which never gets to act: the landing stills it (`plant` puts it
+   * down at rest). And fifty
    * frames of arming under a 125-frame fuse: **175 frames, which is seven
    * seconds at the engine's 25 Hz**, against the four the turn gives you to get
    * clear (lib/game/spend.ts). Do not write that as a number of seconds

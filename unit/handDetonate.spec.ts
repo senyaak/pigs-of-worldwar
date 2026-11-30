@@ -24,6 +24,7 @@ import { CLEARS_SEAT, createLobs } from '../src/lib/game/lobs'
 import type { Lobs } from '../src/lib/game/lobs'
 import { BOMBLET, lobOf } from '../src/lib/game/grenade'
 import { SKILL } from '../src/lib/game/skills'
+import { LAID_CHARGE } from '../src/lib/game/gauge'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Bullets } from '../src/lib/game/bullets'
 import type { Strikes } from '../src/lib/game/strikes'
@@ -356,7 +357,7 @@ test('a planted TNT lying beside a thrown grenade is not set off by the press', 
   const { lobs, blasts } = bareLobs()
   const pig = pigOf(PYROTECH)
   pig.holding = SKILL.TNT
-  expect(lobs.plant(pig)).toBe(true)
+  expect(lobs.plant(pig, LAID_CHARGE)).toBe(true)
   pig.holding = GRENADE
   expect(lobs.throwOne(pig, AIM, 0x800)).toBe(true)
   lobs.detonateNow(pig.id)
