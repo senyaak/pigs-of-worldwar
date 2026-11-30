@@ -125,6 +125,9 @@ export const SKILL = {
   /** …and their disguise — the icon calls it CONCEAL, gtext says HIDE
    * (lib/game/hide.ts). */
   HIDE: 55,
+  /** The ACE's unlimited push, which throws the pig that uses it too
+   * (lib/game/shockwave.ts). */
+  SHOCKWAVE: 56,
   /** The door of a BUILDING — what a pig uses to get in and out of one, and
    * what the slot beside the dial carries while it is in there
    * (lib/game/buildings.ts; 60 is the VEHICLE's own). */

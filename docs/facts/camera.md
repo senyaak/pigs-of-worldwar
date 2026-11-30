@@ -39,9 +39,7 @@
   A press the remake refuses on its own — a HEALING HANDS with nobody in the
   cone, which plays no clip here (`lib/game/healing.ts`) — raises no press
   view, though in the exe `Pig::Fire` has already asked for it
-  (senyaak/pigs-of-worldwar#341). 56
-  SHOCKWAVE itself is not built yet, so its press view waits for it
-  (`docs/todo/b23-hero-kit.md`).
+  (senyaak/pigs-of-worldwar#341).
 
 - `[play]` **A FLIGHT is kept inside the middle 60% of the frame.** Mode
   0x0D's aim point is the exe's (a sixth a frame toward a third of the

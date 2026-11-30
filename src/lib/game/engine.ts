@@ -40,6 +40,7 @@ import type { Pockets } from './pickpocket'
 import { createHide, startsHidden } from './hide'
 import { createSacrifice } from './suicide'
 import { createFirstAid } from './firstAid'
+import { createShockwave } from './shockwave'
 import { createJetpack } from './jetpack'
 import type { Jetpack } from './jetpack'
 import type { Hides } from './hide'
@@ -622,6 +623,12 @@ export function createEngine(parts: EngineParts): Engine {
     { clips: world.clips, afflicted: (pig) => poison.poisoned(pig) },
     bus.emit
   )
+  /** …and the ACE's SHOCKWAVE, a blast with no projectile like the suicide's,
+   * whose burst sweeps the pig that set it off (lib/game/shockwave.ts). */
+  const shockwave = createShockwave(
+    { pigs, targets, present, training, fling, groundNormal, soak, clips: world.clips },
+    bus.emit
+  )
 
   /** …and the JETPACK, whose pack comes down as a blast of its own and whose
    * pilot is the battle's acting pig: thrown off the top, it takes the
@@ -698,6 +705,7 @@ export function createEngine(parts: EngineParts): Engine {
     hides,
     sacrifice,
     firstAid,
+    shockwave,
     jetpack,
     tumbles,
     corpses,

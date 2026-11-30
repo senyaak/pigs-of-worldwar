@@ -1,0 +1,141 @@
+// SHOCKWAVE — skill 56, the ACE's unlimited push.
+//
+// Only class 16, the ACE, carries it (lib/game/kits.ts), and the ACE is an
+// enemy on FINAL; a player gets one by stealing it, from the ACE's death
+// spill or off the random drop (docs/facts/weapons/reachable.md). Read in
+// `weapons/fire/hero-five.md`, the arm **0x47CCA0** off the fire table at
+// 0x47CF8C, and it is the SUICIDE's arm (lib/game/suicide.ts) with the pig
+// left standing:
+//
+// - the same sound first, E_1000P (0x47CCBE), and the same burst id 0x56 —
+//   so it looks and sounds like the suicide's (`SUICIDE_EFFECT_ID`);
+// - **fifteen points over a field of 2048, at a FORCE of 9750**, the hardest
+//   throw in the game (0x47CD06) — literals in the instruction stream, as the
+//   suicide's are, so they live here and not on a row;
+// - and none of the suicide's three removal calls: the pig is still in the
+//   world when its own burst sweeps it, so **the shockwave hurts and throws
+//   the pig that used it**, from the core — fifteen points and straight up.
+//
+// WHEN it lands is the exe's shape, the same as the MEDIC kit's
+// (lib/game/firstAid.ts): the press is `Pig::Fire`'s arm 0x469501, which asks
+// for the press view and nothing else (no mutter, `weapons/fire/
+// press-camera.md`); the ten-frame fuse; `Pig::Attack` spends the slot and
+// puts clip 81 on (0x469751, `skills/notes.md`); and the arm runs when the
+// clip has played out, through the end-of-sequence byte map that hands 56 to
+// the fire dispatcher (0x473638, `weapons/espionage.md`).
+//
+// Pure, seconds, game space — like the rest of lib/game.
+
+import { SUICIDE_EFFECT_ID, burst } from './blast'
+import type { BlastWorld } from './blast'
+import { blastReach } from './grenade'
+import { originY } from './body'
+import { amountOf, spend } from './inventory'
+import { SKILL } from './skills'
+import { weaponOf } from './weapons'
+import { FIRE_FUSE } from './shot'
+import { clipSeconds } from './clips'
+import type { ClipTiming } from './clips'
+import type { Pig } from './game'
+import type { Emit } from './events'
+
+/** **Fifteen points at the core** — `0x780` = 1920 in 128ths, the last
+ * argument the arm hands the burst (0x47CD06). */
+export const SHOCKWAVE_DAMAGE = 1920
+
+/** …over the suicide's own field, `0x800` = 2048 — argument 4, the one the
+ * repo counts as the RANGE (lib/game/suicide.ts, `SACRIFICE_BLAST`). */
+export const SHOCKWAVE_BLAST = 2048
+
+/** …and how hard it THROWS: `0x2616` = **9750**, argument 6, the FORCE — the
+ * largest in the game, against SUPER TNT's 6500 (lib/game/blast.ts,
+ * `flingSpeed`). */
+export const SHOCKWAVE_FORCE = 9750
+
+export interface ShockwaveWorld extends BlastWorld {
+  /** How long every clip runs — the burst lands at the end of clip 81. */
+  clips: ClipTiming[]
+}
+
+export interface Shockwave {
+  /** The fire key, with skill 56 in hand. False while one is already under
+   * way; otherwise the fuse is lit, and it never refuses — there is no
+   * target to miss. */
+  begin(pig: Pig): boolean
+  /** Whether a use is under way — the fuse or the clip. The pig is committed
+   * for the whole of it. */
+  running(): boolean
+  /** Count the fuse and the clip down, and set the burst off at the end. */
+  update(delta: number): void
+  /** A new turn, or a warp. A use cut short still goes off: the press was
+   * answered, the rule the other gestures follow (lib/game/suicide.ts). */
+  reset(): void
+}
+
+export function createShockwave(world: ShockwaveWorld, emit: Emit): Shockwave {
+  /** The pig using it, which stage it is in, and the seconds left of that. */
+  let pending: { pig: Pig; stage: 'fuse' | 'clip'; left: number } | null = null
+
+  /** The fuse is out: `Pig::Attack` spends the slot and puts clip 81 on. */
+  const attack = (pig: Pig): number => {
+    spend(pig.carrying, SKILL.SHOCKWAVE)
+    const clip = weaponOf(SKILL.SHOCKWAVE).attackClip
+    emit({ kind: 'clip', pig: pig.id, index: clip, once: true })
+    return clipSeconds(world.clips[clip])
+  }
+
+  /** The clip is out: the arm. The burst is centred on the pig, which is
+   * still in the world — so it takes the core's fifteen and the core's throw
+   * like anything else in reach. */
+  const land = (pig: Pig): void => {
+    const at = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
+    burst(
+      at,
+      {
+        damage: SHOCKWAVE_DAMAGE,
+        reach: blastReach(SHOCKWAVE_BLAST),
+        effect: SUICIDE_EFFECT_ID,
+        force: SHOCKWAVE_FORCE
+      },
+      world,
+      emit,
+      pig.id
+    )
+    // A slot a crate handed over runs out; the last one puts the hands away
+    // when the clip ends (0x46E3EE, `weapons/melee.md`), as the MEDIC's does.
+    if (amountOf(pig.carrying, SKILL.SHOCKWAVE) === 0) pig.holding = null
+  }
+
+  /** Run whatever is left, at once. */
+  const finish = (): void => {
+    if (!pending) return
+    const { pig, stage } = pending
+    pending = null
+    if (stage === 'fuse') attack(pig)
+    land(pig)
+  }
+
+  return {
+    begin(pig) {
+      if (pending) return false
+      pending = { pig, stage: 'fuse', left: FIRE_FUSE }
+      return true
+    },
+    running: () => pending !== null,
+    update(delta) {
+      if (!pending) return
+      pending.left -= delta
+      if (pending.left > 0) return
+      if (pending.stage === 'fuse') {
+        // What overran the fuse comes off the clip, so the two add up.
+        const over = -pending.left
+        pending.stage = 'clip'
+        pending.left = attack(pending.pig) - over
+        // A world with no clips to time (a bare spec) has no clip to wait for.
+        if (pending.left > 0) return
+      }
+      finish()
+    },
+    reset: finish
+  }
+}

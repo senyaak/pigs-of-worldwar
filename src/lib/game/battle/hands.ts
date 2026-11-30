@@ -17,7 +17,7 @@ export const advanceHands = (
   turning: number,
   barrel: readonly [number, number] | null
 ): Weapon => {
-  const { anim, swings, heals, pockets, hides, sacrifice, firstAid, emit, sights, attack, state } =
+  const { anim, swings, heals, pockets, hides, sacrifice, firstAid, shockwave, emit, sights, attack, state } =
     core
   // The swing, after the pig has been placed: the blade's own points come off
   // the HAND bone, so where the pig is standing has to be settled first. It
@@ -39,6 +39,9 @@ export const advanceHands = (
   // …and the first-aid kit's fuse and clip, whose end is where the points go
   // back on (lib/game/firstAid.ts).
   firstAid.update(delta)
+  // …and the shockwave's, whose end is where it bursts on the pig
+  // (lib/game/shockwave.ts).
+  shockwave.update(delta)
 
   // The gauge and the fuse, after the pig has been placed for the same reason
   // a swing is: the muzzle comes off the HAND bone (lib/game/attack.ts).

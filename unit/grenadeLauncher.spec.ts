@@ -211,6 +211,7 @@ function fire(skill: number, detonateAfter: number | null = null): Shot {
     hides: { begin: () => false },
     sacrifice: { begin: () => false },
     firstAid: { begin: () => false },
+    shockwave: { begin: () => false },
     jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
     mines: { lay: () => false },
     sights: { refuse: () => {}, angle: () => AIM } as unknown as Sights,

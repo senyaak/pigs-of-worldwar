@@ -3,14 +3,6 @@
 The block B22 priced at 323 bytes, taken. `weapons/fire.md` has all of it; what
 follows is what it means for the build.
 
-- ~~**53 MEDIC is a first-aid kit.**~~ Built (#55): `lib/game/firstAid.ts`,
-  [../facts/heal.md](../facts/heal.md).
-- **56 SHOCKWAVE is a PUSH.** Fifteen points over 2048 — but a FORCE of 9750
-  against TNT's 6500, the largest in the game. And it does NOT take the pig out
-  of the world the way the suicide arm does, so **it throws and hurts its own
-  user**. That asymmetry is the design, and the remake's `burst` already has
-  every piece: it is one call with the right numbers and no `isDead` shortcut
-  in front of it.
 - **58 AIR STRIKE and 59 CLUSTER AIR STRIKE send a VEHICLE.** Both call one
   general routine with kind 5 = `AIRSHIP1` (name row 450), placed 16384 units
   back along the pig's own aiming bearing at the map ceiling + 2048. They differ
