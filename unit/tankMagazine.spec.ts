@@ -73,6 +73,7 @@ function fireFrom(seat: Building, skill: number, carrying: { skill: number; amou
     hides: { begin: () => false },
     sacrifice: { begin: () => false },
     firstAid: { begin: () => false },
+    shockwave: { begin: () => false },
     jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
     mines: { lay: () => false },
     sights: { refuse: () => {}, angle: () => 0x200 } as unknown as Sights,

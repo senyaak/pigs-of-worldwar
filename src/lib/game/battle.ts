@@ -72,6 +72,7 @@ import type { Firing } from './shot'
 import type { Strikes } from './strikes'
 import type { Sacrifice } from './suicide'
 import type { FirstAid } from './firstAid'
+import type { Shockwave } from './shockwave'
 import type { TerrainQuery } from './terrain'
 import type { Tumbles, Velocity } from './tumble'
 import type { WalkHome } from './walkHome'
@@ -105,6 +106,8 @@ export interface BattleParts {
   sacrifice: Sacrifice
   /** …and the first-aid kit the hero careers carry (lib/game/firstAid.ts). */
   firstAid: FirstAid
+  /** …and the ACE's shockwave (lib/game/shockwave.ts). */
+  shockwave: Shockwave
   /** …and the ride the commando careers carry (lib/game/jetpack.ts). */
   jetpack: Jetpack
   /** Pigs a blast has THROWN — every pig but the one being driven
@@ -341,6 +344,7 @@ export function createBattle(parts: BattleParts): Battle {
     hides,
     sacrifice,
     firstAid,
+    shockwave,
     effects,
     tumbles,
     drowning,
@@ -540,6 +544,7 @@ export function createBattle(parts: BattleParts): Battle {
       hides.reset(game.currentPig)
     sacrifice.reset()
       firstAid.reset()
+      shockwave.reset()
       core.jetpack.reset()
       state.riding = false
       effects.clear()

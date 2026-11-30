@@ -157,10 +157,12 @@ test.describe('the two rows past HERO — 15 and ACE', () => {
     })
   })
 
-  test('ACE is 15 plus an unlimited SHOCKWAVE, and that is inert too', { tag: '@nodata' }, () => {
+  test('ACE is 15 plus an unlimited SHOCKWAVE, and the shockwave answers', { tag: '@nodata' }, () => {
     expect(gainedOver(ACE, BETWEEN)).toEqual([56])
     expect(lostOver(ACE, BETWEEN)).toEqual([])
     expect(kitOf(ACE).find(([skill]) => skill === 56)).toEqual([56, UNLIMITED])
-    expect(routes(ACE)['56 shokwav']).toBe('inert')
+    // exe: weapons/fire/hero-five.md, 0x47CCA0 — 56 has an arm of its own
+    // (lib/game/shockwave.ts, unit/shockwave.spec.ts).
+    expect(routes(ACE)['56 shokwav']).toBe('shockwave')
   })
 })
