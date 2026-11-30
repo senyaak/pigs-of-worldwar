@@ -60,9 +60,6 @@ in one go, so the first pickup cannot end the turn.
   ellipsoid stops it at the map's solid boxes now
   ([../facts/vehicles.md](../facts/vehicles.md)); a pig, a crate and another
   vehicle's ellipsoid are not yet among them — #312.
-- **A vehicle refuses to drive off a drop**, and keeps its parked height on
-  any slope. The exe sets the hull down every frame on the highest of five
-  ground probes, so it never falls (`objects/vehicle-collision.md`) — #74.
 - **A leaning hull's round leaves level.** The hull leans with the ground now
   ([../facts/vehicles.md](../facts/vehicles.md) § The hull leans with the
   ground) and its barrel is drawn leaning with it, but the exe takes the shot's

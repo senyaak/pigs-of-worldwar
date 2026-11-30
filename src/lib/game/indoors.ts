@@ -37,7 +37,7 @@ import { originY } from './body'
 import { copyLocomotion } from './locomotion'
 import type { LocomotionState } from './locomotion'
 import { boxOf } from './obstacles'
-import type { Obstacle } from './obstacles'
+import type { Obstacle, ObstaclePose } from './obstacles'
 import type { MapObject } from '../formats/pog'
 import type { Pig } from './game'
 import type { Emit } from './events'
@@ -167,15 +167,13 @@ export interface Indoors {
    * through everything else.
    *
    * Whoever is inside rides along: their position is the hull's, and they face
-   * its new heading (`seatIn`).
+   * its new heading (`seatIn`). A hull set down lower or higher (a drop, a
+   * hill: lib/game/hullSetDown.ts) carries them down or up by as much — `[exe]`
+   * the vehicle's per-frame seat puts each pig at the hull's position, every
+   * axis (`objects/getting-inside.md` § The angle a pig sits at, 0x49A5F2..
+   * 0x49A64D).
    */
-  driveTo(
-    building: Building,
-    x: number,
-    z: number,
-    turn: number,
-    everyone: readonly Pig[]
-  ): void
+  driveTo(building: Building, to: ObstaclePose, everyone: readonly Pig[]): void
   /** …and back out, onto the footing it came from — which is handed back, so
    * the battle can stand on it again. Null when the pig was not inside. */
   leave(pig: Pig): LocomotionState | null
@@ -325,14 +323,18 @@ export function createIndoors(
       // occupant (0x4400B0), and where a carrier's passenger rides.
       seatIn(pig, building)
     },
-    driveTo(building, x, z, turn, everyone) {
-      building.box.x = x
-      building.box.z = z
-      building.box.turn = turn
+    driveTo(building, to, everyone) {
+      const lowered = to.bottom - building.box.bottom
+      building.box.x = to.x
+      building.box.z = to.z
+      building.box.turn = to.turn
+      building.box.top = to.top
+      building.box.bottom = to.bottom
       for (const rider of everyone) {
         const step = held.get(rider.id)
         if (!step || step.building !== building.id) continue
         seatIn(rider, building)
+        rider.position.y += lowered
       }
     },
     leave(pig) {
