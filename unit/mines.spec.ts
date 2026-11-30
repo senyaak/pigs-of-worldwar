@@ -438,8 +438,9 @@ test('a grenade that lands on a mine tile sets it off, and flies on over one tha
 test('a WET mine tile goes off under the grenade that then sinks in it', { tag: '@nodata' }, () => {
   // exe: weapons/fire/water-one-handler-no-depth.md -- the mine arm 0x437a50
   // comes before the water arms 0x437bfb in the one handler, and 197 tiles of
-  // the 61 shipped maps carry both bits (a throwaway count over the PMGs).
-  const { mines, lobs, heard, shooter } = minefield(TILE_MINE | TILE_WATER, { x: 200, y: -300, z: 200 })
+  // the 61 shipped maps carry both bits (a throwaway count over the PMGs). Type 4:
+  // the water arm asks it as well as IsInWater (exe: weapons/mines.md, 0x4372cf).
+  const { mines, lobs, heard, shooter } = minefield(TILE_MINE | TILE_WATER | 4, { x: 200, y: -300, z: 200 })
   shooter.holding = GRENADE
   expect(lobs.throwOne(shooter, DOWN, GAUGE_FULL)).toBe(true)
   for (let step = 0; step < 60; step++) lobs.update(1 / 60)

@@ -79,11 +79,13 @@ enum Cause {
 
 /** What each cause does on the training ground, through the module that deals it. */
 const CAUSES: Record<Cause, (pig: Pig, emit: Emit) => void> = {
-  // exe: `water/notes.md`, 0x4700e5 — cause 1.
+  // exe: `water/notes.md`, 0x4700e5 — cause 1. Type 4 under the water bit, the
+  // shipped maps' open water: the only kind a pig swims in besides the swamp
+  // (exe: water/mask.md, 0x46ad8b).
   [Cause.Water]: (pig, emit) => {
     const query = terrain(
       () => 0,
-      () => ({ type: TILE_WATER })
+      () => ({ type: TILE_WATER | 4 })
     )
     const drowning = createDrowning({ pigs: () => [pig], query, training: true }, emit)
     for (let frame = 0; frame < SOAK_FRAMES; frame++) {
