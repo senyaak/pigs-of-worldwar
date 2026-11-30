@@ -34,6 +34,7 @@ import { tiltBarrel } from './battle/gun'
 import { focus, handOver, openingDrop } from './battle/handover'
 import { advanceHands } from './battle/hands'
 import { rideBeat } from './battle/ride'
+import { leanHulls } from './battle/lean'
 import { listen } from './battle/listeners'
 import { machineStep } from './battle/machine'
 import { sargeBeat } from './battle/sargeBeat'
@@ -395,6 +396,8 @@ export function createBattle(parts: BattleParts): Battle {
     // …and a passenger a carrier's EJECT put out glides off its side in every
     // mode, the turn's end included (lib/game/ejectPig.ts).
     core.ejects.update(delta)
+    // …and every hull settles onto the ground it stopped on (lib/game/hullLean.ts).
+    leanHulls(core, delta)
 
     // **THE SCRIPT STEP IS OWED BY THE BATTLE, not by the beat that happened to
     // be running.** It used to be paid inside the `aftermath` branch alone, and

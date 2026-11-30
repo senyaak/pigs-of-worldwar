@@ -66,6 +66,7 @@ import { createWalkHome } from './walkHome'
 import type { WalkHome } from './walkHome'
 import type { DamageNumbers } from './damage'
 import { createIndoors } from './indoors'
+import { leanBuilt } from './hullLean'
 import { seatAtStart } from './startInside'
 import { createBattle } from './battle'
 import type { Battle } from './battle'
@@ -653,6 +654,9 @@ export function createEngine(parts: EngineParts): Engine {
   /** The BUILDINGS on the map and who is standing in one — a shelter a pig can
    * jump into (lib/game/indoors.ts). */
   const indoors = createIndoors(world.objects, bus.emit, sideOf)
+  // Every hull leans onto the ground it was placed on, as it is built
+  // (lib/game/hullLean.ts).
+  leanBuilt(indoors.all(), (x, z) => query.height(x, z))
   // …and the pigs that open the level already inside one, after the disguise
   // above, as the exe orders the two (0x4A6837, 0x4A6842; lib/game/startInside.ts).
   // What each stands on at its marker is what a door hands back.
@@ -865,7 +869,9 @@ export function createEngine(parts: EngineParts): Engine {
           x: one.box.x,
           z: one.box.z,
           turn: one.box.turn,
-          tilt: one.tilt
+          tilt: one.tilt,
+          pitch: one.lean.pitch,
+          roll: one.lean.roll
         })),
         effects: [...effects.all()],
         numbers: [...numbers.all()],

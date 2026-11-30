@@ -1,8 +1,8 @@
 # Vehicles
 
-A TANK, CARRY or AMLAUNCH a pig drives: what its hull is against the map, and
-the carrier's EJECT. `lib/game/hullBody.ts`, `lib/game/drive.ts`,
-`lib/game/battle/hull.ts`; spec `unit/drive.spec.ts`.
+A TANK, CARRY or AMLAUNCH a pig drives: what its hull is against the map, how
+it leans with the ground, and the carrier's EJECT. `lib/game/hullBody.ts`,
+`lib/game/drive.ts`, `lib/game/battle/hull.ts`; spec `unit/drive.spec.ts`.
 
 A player meets one on three campaign maps: six TANKs on OASIS, two CARRYs on
 SNAKE, one AMLAUNCH on BAY (`lib/game/vehicles.ts`, measured over the 61
@@ -35,6 +35,42 @@ shipped POGs).
   position and turn, touches no other solid box (a throwaway script over
   `ObstacleField` and `hullTouches`; the nearest, SNAKE's CARRY #27, has 304
   of clear travel behind it).
+
+## The hull leans with the ground
+
+`lib/game/hullLean.ts`, `lib/game/battle/lean.ts`, drawn by
+`three/mountArt.ts`; specs `unit/hullLean.spec.ts`,
+`e2e/002/hull-lean.spec.ts`.
+
+- `[exe]` **Four probes under the hull give it a pitch and a roll**
+  (`objects/vehicle-collision.md` § Setting the hull down, 0x49E610). They
+  stand at the corners of a patch half the hull's size turned a quarter round
+  — a TANK's 96 ahead and behind and 176 to each side, half its depth below
+  its middle — and ride the hull's own rotation. Their clearances over the
+  ground are differenced into a slope along the hull and one across it.
+- `[exe]` **Each frame's turn is 64 4096ths of a circle per unit of slope, at
+  most 120 on each axis, cut toward zero** (0x4BD588, 0x4BD58C / 0x4BD590,
+  0x4AE390). Since the probes lean with the hull, each turn takes off part of
+  what is left: the hull settles onto the ground over several frames, about
+  ten and a half degrees a frame at most, and a slope under 1/64 never leans
+  it at all.
+- `[exe]` **It leans four times when it is built** (0x49E200), **on every
+  frame it is driven** unless something solid undid the frame (0x49E7A0, the
+  lean at 0x49E808 after the undo at 0x49E7CE), and **after it stops, every
+  frame until the turn it measures is small** — `a² + b²` under 1000, about 31
+  4096ths (0x49D65A). So a hull stopped on a steep slope is left short of
+  lying flat on it.
+- `[exe]` **The two flyers never lean** (0x49A82C).
+- The remake keeps the lean as a pitch and a roll beside the box's yaw, each
+  turn added to its angle, where the exe multiplies its rotation matrix; the
+  frame's turn runs on the drive's own clock, `FRAME_SECONDS`, so a hull
+  leans as far per unit driven as the original's.
+- `[measured]` **Parked, OASIS's tanks lean only a little**: after the four
+  build-time leans, two lean 11 4096ths along and 8 across, one 26 across,
+  and three not at all, against the remake's ground at `HEIGHT_SCALE` 1
+  ([space-and-scale.md](space-and-scale.md)) — a throwaway script over the
+  shipped POGs and `leanAtBuild`. The other shipped vehicles: BAY's AMLAUNCH 25 across, the
+  `GEN*` templates' up to 25, SNAKE's two CARRYs none.
 
 ## A tank's magazine
 
@@ -96,7 +132,17 @@ shipped POGs).
   it down every frame on the highest of five ground probes, so it rides over
   any slope and drop and never falls; the remake refuses a drop instead —
   #74.
-- `[gap]` **It does not lean with the ground** — #75.
+- `[gap]` **A leaning hull still collides as a level one**: the ellipsoid
+  `hullBlocked` sweeps is not turned by the lean. Whether the exe's is turned
+  by the body's rotation when it is swept is not read: its ground probes go
+  through that rotation (`objects/vehicle-collision.md`, 0x49E4D4), but no
+  note says the sweep's ellipsoid does (senyaak/pigs-disasm#171; the build,
+  senyaak/pigs-of-worldwar#364).
+- `[gap]` **A tank's round leaves level however its hull leans**: the exe
+  takes the shot's bearing and elevation off the barrel's matrix, which
+  carries the hull's lean (`objects/barrels.md` § The round, 0x43EB70); the
+  remake draws the barrel leaning and fires along the box's yaw and the
+  barrel's own tilt ([barrels.md](barrels.md)) — senyaak/pigs-of-worldwar#363.
 - `[gap]` **Pigs, crates and other hulls are not bodies to it the way the
   exe's are**: a pig does not stop a hull (the ram knocks it from the box
   instead), a crate is not solid at all, and another vehicle is its record's

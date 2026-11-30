@@ -190,6 +190,29 @@ export const exposeDebug = (core: SceneCore): void => {
       }
     },
     paintBarrels: (live) => mountArt.show(live),
+    hull: (id) => {
+      const carrier = props.meshOf(id)
+      if (!carrier) return null
+      root.updateMatrixWorld(true)
+      // The carrier's own axes, read back in game space: the difference of two
+      // of its points, made a unit — its MODEL_SCALE is not the question.
+      const game = (local: THREE.Vector3): THREE.Vector3 =>
+        root.worldToLocal(carrier.localToWorld(local))
+      const centre = game(new THREE.Vector3(0, 0, 0))
+      const axis = (local: THREE.Vector3): { x: number; y: number; z: number } => {
+        const d = game(local).sub(centre).normalize()
+        return { x: d.x, y: d.y, z: d.z }
+      }
+      const world = carrier.localToWorld(new THREE.Vector3(0, 0, 0))
+      const ahead = carrier.localToWorld(new THREE.Vector3(1, 0, 0)).sub(world).normalize()
+      return {
+        along: axis(new THREE.Vector3(1, 0, 0)),
+        across: axis(new THREE.Vector3(0, 0, 1)),
+        alongWorld: { x: ahead.x, y: ahead.y, z: ahead.z },
+        centreWorld: { x: world.x, y: world.y, z: world.z }
+      }
+    },
+    paintLean: (live) => mountArt.showLean(live),
     paintActing: (live) => {
       const soldier = squad.of(game.currentPig.id)
       if (soldier) soldier.node.visible = live

@@ -39,6 +39,19 @@ export interface DrawnHeld {
   bone: number
 }
 
+/** A hull as the scene draws it (`DebugParts.hull`): which way its own axes
+ * point, read off the drawn node. */
+export interface DrawnHull {
+  /** The model's +x (its length) and +z (its width), unit vectors, game space
+   * (Y-down): a level hull's are both flat. */
+  along: { x: number; y: number; z: number }
+  across: { x: number; y: number; z: number }
+  /** …its length again in world space, where a lens stands (`lensFrom`)… */
+  alongWorld: { x: number; y: number; z: number }
+  /** …and its origin, world space, where a lens looks. */
+  centreWorld: { x: number; y: number; z: number }
+}
+
 /** A barrel as the scene draws it (`DebugParts.barrel`). */
 export interface DrawnBarrel {
   /** The carrier's yaw, radians — the box's own turn (lib/game/obstacles.ts). */
@@ -156,6 +169,12 @@ export interface DebugParts {
   /** Take the barrels off the picture, or put them back — drawn with and
    * without, as `paintLobs` does for the lobs. */
   paintBarrels: (live: boolean) => void
+  /** A vehicle record's hull as the scene draws it (three/mountArt.ts), or null
+   * where the record is not drawn. */
+  hull: (id: number) => DrawnHull | null
+  /** Draw every hull level, or leaning again — drawn with and without, until
+   * it is put back. */
+  paintLean: (live: boolean) => void
   /** Take the ACTING pig's model off the picture, or put it back: drawn with
    * and without, as `paintLobs` does for the lobs. The next frame puts back
    * whatever the battle says (three/battle/watch.ts). */
@@ -453,6 +472,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
       paintMarks: (live: boolean) => parts.paintMarks(live),
       barrel: (id: number) => parts.barrel(id),
       paintBarrels: (live: boolean) => parts.paintBarrels(live),
+      hull: (id: number) => parts.hull(id),
+      paintLean: (live: boolean) => parts.paintLean(live),
       paintActing: (live: boolean) => parts.paintActing(live),
       /** What is in the acting pig's hand, read off the node the scene draws:
        * `rocklau` for the rocket, `grenlau` for the grenade launcher

@@ -3,6 +3,7 @@
 
 import { driveStep, hullTurn } from '../drive'
 import { HULL_SHAPES, hullBlocked } from '../hullBody'
+import { leanDriven } from '../hullLean'
 import type { Pig } from '../game'
 import type { Building } from '../indoors'
 import { createLocomotion } from '../locomotion'
@@ -53,6 +54,12 @@ export const driveHull = (
   // seat 0x49A490.
   indoors.driveTo(driving, hull.x, hull.z, turned, everyone())
   scenery.obstacles.moveTo(driving.id, hull.x, hull.z, turned)
+  // …and it LEANS with the ground where it now stands, unless something solid
+  // took the frame back (lib/game/hullLean.ts). A frame with a key down is a
+  // frame the drive ran, moved or not: the exe's motion register.
+  if (intent.walk !== 0 || intent.turn !== 0) {
+    leanDriven(driving.lean, driving.box, shape, (x, z) => query.height(x, z), delta, went.undone)
+  }
   // **Only a MOVING hull touches anybody** — the exe's own rule, and it is
   // one instruction there: the ram arm bails unless `[veh+0xC0]` is
   // non-zero (lib/game/ram.ts).

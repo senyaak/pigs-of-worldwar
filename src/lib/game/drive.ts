@@ -87,6 +87,9 @@ export interface DriveWorld {
 export interface DriveResult {
   /** True when the hull actually went somewhere. */
   moved: boolean
+  /** True when the hull touched something solid and the whole frame was
+   * taken back (`DriveWorld.blocked`) — the exe's 0x49E7A0 answering 1. */
+  undone: boolean
   /** …and whether it is now over water, which is the manual's one warning
    * about where a vehicle may go. Reported, not enforced: which kinds are
    * amphibious is only their NAMES saying so (lib/game/vehicles.ts). */
@@ -119,7 +122,7 @@ export function driveStep(
   delta: number
 ): DriveResult {
   const wetNow = (): boolean => world.query.isWater(state.x, state.z)
-  if (intent.walk === 0 && intent.turn === 0) return { moved: false, wet: wetNow() }
+  if (intent.walk === 0 && intent.turn === 0) return { moved: false, undone: false, wet: wetNow() }
   const heading = state.heading + intent.turn * DRIVE_TURN * delta
   let x = state.x
   let z = state.z
@@ -130,12 +133,12 @@ export function driveStep(
       z = gone.z
     }
   }
-  if (world.blocked(x, z, heading)) return { moved: false, wet: wetNow() }
+  if (world.blocked(x, z, heading)) return { moved: false, undone: true, wet: wetNow() }
   const moved = x !== state.x || z !== state.z
   state.heading = heading
   state.x = x
   state.z = z
-  return { moved, wet: wetNow() }
+  return { moved, undone: false, wet: wetNow() }
 }
 
 /**
