@@ -31,6 +31,12 @@ export interface BulletArt {
   /** How many puffs its trails have up (lib/game/trail.ts) — a spec cannot see a
    * transparent quad. */
   trail(): number
+  /** Whether anything of it is drawn at all — the debug surface's paint
+   * check takes it off and puts it back (three/battle/debugSurface.ts). */
+  show(live: boolean): void
+  /** Where each sphere drawn this frame is, WORLD space — what a paint check
+   * projects through a lens. */
+  drawn(): Point[]
   dispose(): void
 }
 
@@ -47,6 +53,8 @@ export function createBulletArt(root: THREE.Object3D): BulletArt {
    * the projectile is thrown or fired.
    */
   const trails = createLobTrails(root)
+  /** `show`'s switch. */
+  let shown = true
 
   const meshAt = (i: number): THREE.Mesh => {
     while (meshes.length <= i) {
@@ -69,13 +77,24 @@ export function createBulletArt(root: THREE.Object3D): BulletArt {
         const mesh = meshAt(i++)
         const kind = projectileOf(shot.skill)
         const at = where(shot)
-        mesh.visible = true
+        mesh.visible = shown
         mesh.position.set(at.x, at.y, at.z)
         mesh.scale.setScalar((kind ? bulletSize(kind) : 35) * MODEL_SCALE)
       }
       for (let rest = i; rest < meshes.length; rest++) meshes[rest].visible = false
     },
     trail: () => trails.live(),
+    drawn: () =>
+      meshes
+        .filter((mesh) => mesh.visible)
+        .map((mesh) => {
+          const at = mesh.getWorldPosition(new THREE.Vector3())
+          return { x: at.x, y: at.y, z: at.z }
+        }),
+    show(live) {
+      shown = live
+      for (const mesh of meshes) if (!live) mesh.visible = false
+    },
     dispose() {
       trails.dispose()
       for (const mesh of meshes) root.remove(mesh)

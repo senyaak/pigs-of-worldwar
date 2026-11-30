@@ -14,6 +14,7 @@ import type { MountArt } from '../mountArt'
 import type { DropInArt } from '../dropIn'
 import type { EffectArt } from '../effects'
 import type { GrenadeArt } from '../grenades'
+import type { BulletArt } from '../shots'
 import type { HeldWeapons } from '../heldWeapon'
 import type { HoofPuffArt } from '../hoofPuffs'
 import type { ActiveMarker } from '../marker'
@@ -66,6 +67,8 @@ export interface SceneCore {
   weapons: HeldWeapons
   openFov: number
   grenadeArt: GrenadeArt
+  /** The guided missile the player is flying (lib/game/guided.ts). */
+  missileArt: BulletArt
   mineArt: MineArt
   markArt: MarkArt
   mineGround: MineGround

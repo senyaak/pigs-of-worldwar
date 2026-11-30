@@ -41,6 +41,8 @@ export const marks = (core: SceneCore): [unknown, Point][] => {
   const out: [unknown, Point][] = []
   for (const shot of at.bullets) out.push([`shot:${shot.id}`, shot])
   for (const lob of at.lobs) out.push([`lob:${lob.id}`, lob])
+  // There is only ever one guided missile, so it needs no number either.
+  if (at.missile) out.push(['missile', at.missile])
   // A crate only moves DOWN, and `raise` is the only thing that reads it.
   for (const one of at.crates) out.push([`crate:${one.id}`, { x: 0, y: one.y, z: 0 }])
   for (const one of at.pigs) if (one.arriving) out.push([`drop:${one.id}`, one])
