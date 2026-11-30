@@ -75,6 +75,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/blast.md](weapons/blast.md) — what a blast does to a pig, and where the remake is short of it
 - [weapons/bursts.md](weapons/bursts.md) — the rifle burst, the machine guns and the flame thrower loose a burst a press
 - [weapons/gas.md](weapons/gas.md) — the poison gas streams
+- [weapons/gauge.md](weapons/gauge.md) — nothing leaves at less than a quarter; what leaves at full
 - [weapons/grenade-launcher.md](weapons/grenade-launcher.md) — the grenade launcher launches like the bazooka and throws a grenade
 - [weapons/hand-models.md](weapons/hand-models.md) — what a pig holds: 29 models, the last two the launchers
 - [weapons/hide-and-pickpocket.md](weapons/hide-and-pickpocket.md) — the bush and the whole stolen slot
