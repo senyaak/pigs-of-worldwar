@@ -12,7 +12,7 @@
 // exact: the exe's "dead at `<= 0x7f`" is 127 of 128 — anything below one
 // whole point — which over whole points is simply `<= 0`.
 //
-// Pure: numbers in, numbers out, and `hurtPig`'s one announcement.
+// Pure: numbers in, numbers out, and `hurtPig`'s two announcements.
 
 import type { ClassRecord } from './classRecords'
 import type { Emit, PigId } from './events'
@@ -161,6 +161,12 @@ export function hurt(body: Body, damage: number, training: boolean): HitOutcome 
  * pig comes through here, whatever caused it, and the battle hears `spared`
  * (lib/game/battle/listeners.ts). A training dummy has no turn to lose and
  * takes plain `hurt`.
+ *
+ * Any amount but none is also `hurt`, announced first: the exe's arm that
+ * cancels an attack — the burst among it — runs on every call with a non-zero
+ * amount, whatever the cause, before the subtraction and the floor
+ * (0x467BD6; an amount of exactly 0 jumps past it at 0x467B7F;
+ * `damage/hit-cancels-attack.md`).
  */
 export function hurtPig(
   pig: Body & { id: PigId },
@@ -168,6 +174,7 @@ export function hurtPig(
   training: boolean,
   emit: Emit
 ): HitOutcome {
+  if (damage !== 0) emit({ kind: 'hurt', pig: pig.id })
   const outcome = hurt(pig, damage, training)
   if (outcome === 'spared') emit({ kind: 'spared', pig: pig.id })
   return outcome

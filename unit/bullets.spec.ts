@@ -11,6 +11,7 @@ import { test, expect } from '@playwright/test'
 
 import { createBullets, SHOT_SHOVE } from '../src/lib/game/bullets'
 import { fromExeSpeed } from '../src/lib/game/ballistics'
+import { hurtPig } from '../src/lib/game/health'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
@@ -308,6 +309,62 @@ test('a burst is not over between its rounds, nor until its last frame has passe
   expect(bullets.fire(shooter, 0)).toBe(true)
   bullets.clear()
   expect(bullets.busy()).toBe(false)
+})
+
+/** A machine gun's burst at a victim a tile down +z, with the shooter taking
+ * `damage` points through the pig's one damage path (`hurtPig`) on exe frame
+ * 26 — after the rounds of frames 20 and 24, before the one of 28. The hurt is
+ * routed to `cut` the way the engine routes it (lib/game/engine.ts). Returns
+ * the frames the rounds went off on. */
+function burstHitOnFrame26(damage: number): { frames: number[]; shooter: Pig } {
+  const victim = pigAt(0, 512, 1, 100)
+  const shooter = pigAt(0, 0, 99)
+  shooter.holding = MACHINE_GUN
+  const frames: number[] = []
+  let step = 0
+  const emit = (event: BattleEvent): void => {
+    if (event.kind === 'fired') frames.push(step / STEPS_A_FRAME)
+    if (event.kind === 'hurt') bullets.cut(event.pig)
+  }
+  const bullets = createBullets(
+    {
+      pigs: () => [victim],
+      targets: [],
+      present: () => true,
+      training: false,
+      query: terrain(() => 0),
+      obstacles: new ObstacleField([]),
+      mines: { tread: () => false },
+      pose: { boneToWorld: () => ({ x: 0, y: -160, z: 0 }) },
+      random: () => 0.5
+    },
+    emit
+  )
+  expect(bullets.fire(shooter, 0)).toBe(true)
+  for (step = 1; step < 600 && bullets.busy(); step++) {
+    bullets.update(1 / (15 * STEPS_A_FRAME))
+    if (step === 26 * STEPS_A_FRAME) hurtPig(shooter, damage, false, emit)
+  }
+  expect(bullets.busy()).toBe(false)
+  return { frames, shooter }
+}
+
+test('R1: a hit on the shooter on frame 26 stops its burst — no round on 28 or after', { tag: '@nodata' }, () => {
+  const { frames, shooter } = burstHitOnFrame26(5)
+  // exe: damage/hit-cancels-attack.md, 0x467BD6 — `Pig::TakeDamage` clears the
+  // burst flag [pig+0x228], and the pig's update calls the burst routine
+  // 0x479BD0 only while it is set (0x46E112, 0x46E42D): the rounds of 20 and 24
+  // are out, the nine still owed never leave.
+  expect(frames).toEqual([20, 24])
+  expect(shooter.health).toBe(100 - 5)
+})
+
+test('R1: a hit for 0 damage leaves the burst running — all eleven rounds', { tag: '@nodata' }, () => {
+  const { frames } = burstHitOnFrame26(0)
+  // exe: damage/hit-cancels-attack.md, 0x467B7F — an amount of exactly 0 jumps
+  // to 0x467C70, past the arm at 0x467BD6, so nothing is cancelled; the burst
+  // fires on as weapons/fire/burst.md, 0x479CC7 has it: 20, 24 .. 60.
+  expect(frames).toEqual([20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60])
 })
 
 test('a killing hit still shoves — a fresh corpse is a body', { tag: '@nodata' }, () => {

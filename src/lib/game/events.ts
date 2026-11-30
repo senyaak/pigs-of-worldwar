@@ -88,6 +88,12 @@ export type BattleEvent =
    * was left on one (lib/game/health.ts, `hurtPig`). No cause is named because
    * the exe's arm does not ask for one (0x467c76). */
   | { kind: 'spared'; pig: PigId }
+  /** This pig took damage — any amount but none, from any cause: the remake's
+   * `Pig::TakeDamage` past its zero test (0x467B7F), where the arm that
+   * CANCELS AN ATTACK runs (0x467BD6, `damage/hit-cancels-attack.md` in the
+   * disasm repo). What it stops is the pig's own burst
+   * (lib/game/bullets.ts, `cut`). */
+  | { kind: 'hurt'; pig: PigId }
   /** This pig has just gone down. `by` is the pig whose weapon did it — the
    * bullet's firer, the lob's thrower, the blade's swinger — the same attacker
    * the exe's damage handler tallies kills against (0x467c30, 0x467E11).

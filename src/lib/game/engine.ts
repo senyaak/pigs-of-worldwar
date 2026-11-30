@@ -379,6 +379,9 @@ export function createEngine(parts: EngineParts): Engine {
         if (pig !== undefined) hides.reveal(pig)
         if (pig !== undefined && amount > 0) reaction.hurt(pig)
       },
+      // A pig that takes damage, from anything, stops its burst: the exe's
+      // TakeDamage clears the burst flag (0x467BD6, lib/game/bullets.ts `cut`).
+      hurt: ({ pig }) => shots.cut(pig),
       // A heal shows the same number a hit does — one spawner, one style
       // argument apart (lib/game/scenery.ts) — **and it CURES**: the tail of
       // `Pig::Heal` zeroes the status word (0x4680a6), so any heal in the
