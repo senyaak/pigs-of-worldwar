@@ -84,7 +84,7 @@ export const listen = (core: BattleCore): void => {
         // does (0x48d972). This is what drops the next crate in — but NOT YET:
         // the dummy has to finish coming apart before the crate starts coming
         // down, which is how the whole game is paced.
-        state.pending = { id: target, y: at.y }
+        state.pending.push({ id: target, y: at.y })
       },
       // Stay on the spot for the beat the blow's own wait gives it, which is
       // what makes the burst visible at all: the camera leaves the grenade the
