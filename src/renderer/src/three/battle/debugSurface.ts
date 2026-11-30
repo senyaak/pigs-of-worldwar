@@ -208,6 +208,7 @@ export const exposeDebug = (core: SceneCore): void => {
       return {
         along: axis(new THREE.Vector3(1, 0, 0)),
         across: axis(new THREE.Vector3(0, 0, 1)),
+        centre: { x: centre.x, y: centre.y, z: centre.z },
         alongWorld: { x: ahead.x, y: ahead.y, z: ahead.z },
         centreWorld: { x: world.x, y: world.y, z: world.z }
       }

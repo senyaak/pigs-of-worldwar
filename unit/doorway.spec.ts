@@ -502,7 +502,7 @@ test.describe('sitting INSIDE', () => {
         true
       )
     }
-    indoors.driveTo(carrier, 300, 200, 0.7, pigs)
+    indoors.driveTo(carrier, { ...carrier.box, x: 300, z: 200, turn: 0.7 }, pigs)
     // exe: objects/getting-inside.md § The angle a pig sits at — 0x49A490 walks the
     // vehicle's whole occupant list (0x49A583) and seats every pig in it
     // (0x49A59B), the driver or not.
