@@ -37,6 +37,7 @@
 import type { AiFacts, Brain, Thought } from './ai'
 import type { AiGround } from './aiGround'
 import { oraclesFor } from './aiGround'
+import type { ObstaclePose } from './obstacles'
 import type { Order } from './orders'
 import type { MapObject } from '../formats/pog'
 
@@ -128,8 +129,9 @@ export interface SceneryDelta {
   /** Records taken out of it — a crate collected, a barrel burst. */
   gone: number[]
   /** …and the ones that have MOVED: a driven vehicle is a solid box that
-   * drives (lib/game/drive.ts), so its bucket membership follows it. */
-  moved: { id: number; x: number; z: number; turn: number }[]
+   * drives (lib/game/drive.ts), so its bucket membership follows it, and is
+   * set down on the ground under it (lib/game/hullSetDown.ts). */
+  moved: ({ id: number } & ObstaclePose)[]
 }
 
 /** What the seat sends the far brain. */

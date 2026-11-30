@@ -46,6 +46,9 @@ export interface DrawnHull {
    * (Y-down): a level hull's are both flat. */
   along: { x: number; y: number; z: number }
   across: { x: number; y: number; z: number }
+  /** …its origin in game space: where the engine stood it, its height the
+   * ground it was set down on (lib/game/hullSetDown.ts)… */
+  centre: { x: number; y: number; z: number }
   /** …its length again in world space, where a lens stands (`lensFrom`)… */
   alongWorld: { x: number; y: number; z: number }
   /** …and its origin, world space, where a lens looks. */

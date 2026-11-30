@@ -31,8 +31,9 @@
 // Pure, seconds, game space, Y-down — and it knows no pig, the same way
 // `movement.ts` does not.
 
-import { step, walkSpeed } from './movement'
+import { walkSpeed } from './movement'
 import { TURN_SPEED } from './locomotion'
+import { WORLD_LIMIT } from './terrain'
 import type { TerrainQuery } from './terrain'
 import { GRUNT_WALK_GRANT } from './walkGrant'
 
@@ -63,6 +64,9 @@ export const DRIVE_TURN = TURN_SPEED * DRIVE_TURN_SCALE
 /** Where a vehicle is and which way it points. Game space. */
 export interface DriveState {
   x: number
+  /** The middle of its box, Y-down: how high it stands
+   * (lib/game/hullSetDown.ts). */
+  y: number
   z: number
   /** Radians; forward is `(sin h, cos h)`, as everywhere else. */
   heading: number
@@ -77,10 +81,17 @@ export interface DriveIntent {
 export interface DriveWorld {
   query: TerrainQuery
   /**
-   * Whether the hull's BODY, standing at (x, z) and pointing along `heading`,
-   * touches anything solid but itself (lib/game/hullBody.ts, `hullBlocked`).
+   * Whether the hull's BODY, its middle at (x, y, z) and pointing along
+   * `heading`, touches anything solid but itself (lib/game/hullBody.ts,
+   * `hullBlocked`).
    */
-  blocked(x: number, z: number, heading: number): boolean
+  blocked(x: number, y: number, z: number, heading: number): boolean
+  /**
+   * The middle of the hull's box, Y-down, once it is SET DOWN at (x, z)
+   * pointing along `heading`: on the highest ground under its five probes,
+   * however far that is from where it stands (lib/game/hullSetDown.ts).
+   */
+  setDown(x: number, z: number, heading: number): number
 }
 
 /** What one frame of driving came to. */
@@ -103,17 +114,27 @@ export interface DriveResult {
  * player has just pointed it rather than a frame behind — the same order the
  * pig's own frame uses.
  *
- * **Touching anything solid takes the WHOLE frame back** — the move and the
- * turn both, with no slide along it. `[exe]` objects/vehicle-collision.md
- * § Where it runs: the hull's ellipsoid is swept after it moves, and a contact
- * with anything that is not the ground puts back its position and its
- * rotation (0x49E7CE, 0x49E82A; saved at 0x49BA54, restored at 0x49BE25).
+ * **The hull is SET DOWN on the ground where it now stands**, and that is
+ * all the ground does to it. `[exe]` objects/vehicle-collision.md § Does a
+ * hull fall?: the drive moves x and z and `0x49E720` puts the hull on its
+ * probes' highest ground in the same frame, however far below or above — no
+ * velocity, no fall, no damage, nothing refused. Driven off a ledge, it is at
+ * the bottom on the next frame; driven up a hill, it rides up it.
  *
- * **A vehicle does not drive off a cliff** here, nor past the world's edge:
- * `step` reports `falling` or `limit`, and a pig hands the first to
- * ballistics; here the step is refused and the turn still goes ahead. That is
- * the remake's, not the read's — the ground never stops a hull in the exe —
- * and it is #74's to replace.
+ * **Touching anything solid takes the WHOLE frame back** — the move, the turn
+ * and the height, with no slide along it. `[exe]` § Where it runs, 0x49E7A0:
+ * the hull's ellipsoid is swept where it moved to, before it is set down
+ * (0x49E7CE), and again after (0x49E82A); a contact with anything that is not
+ * the ground either time puts back its position, its height and its rotation
+ * (saved at 0x49BA54, restored at 0x49BE25).
+ *
+ * **The world's EDGE holds each coordinate on its own.** `[exe]`
+ * `objects/vehicles.md` § The motion routine, 0x49BC3D..0x49BC8C: the new x
+ * and the new z are each written back only while it is inside (−0x3000,
+ * 0x3000) — the line a pig's own feet stop at, `WORLD_LIMIT` — so a hull
+ * driven slantwise into the edge runs along it, and the turn goes ahead
+ * whatever the step does. The bound is the same on both sides, so the exe's
+ * z sign does not matter here.
  */
 export function driveStep(
   state: DriveState,
@@ -127,16 +148,21 @@ export function driveStep(
   let x = state.x
   let z = state.z
   if (intent.walk !== 0) {
-    const gone = step(world.query, x, z, heading, intent.walk * DRIVE_SPEED * delta)
-    if (gone.outcome === 'moved') {
-      x = gone.x
-      z = gone.z
-    }
+    // Nothing about the ground refuses it: the far side of a ledge is simply
+    // where it is set down.
+    const distance = intent.walk * DRIVE_SPEED * delta
+    const toX = x + Math.sin(heading) * distance
+    const toZ = z + Math.cos(heading) * distance
+    if (Math.abs(toX) < WORLD_LIMIT) x = toX
+    if (Math.abs(toZ) < WORLD_LIMIT) z = toZ
   }
-  if (world.blocked(x, z, heading)) return { moved: false, undone: true, wet: wetNow() }
+  if (world.blocked(x, state.y, z, heading)) return { moved: false, undone: true, wet: wetNow() }
+  const y = world.setDown(x, z, heading)
+  if (world.blocked(x, y, z, heading)) return { moved: false, undone: true, wet: wetNow() }
   const moved = x !== state.x || z !== state.z
   state.heading = heading
   state.x = x
+  state.y = y
   state.z = z
   return { moved, undone: false, wet: wetNow() }
 }

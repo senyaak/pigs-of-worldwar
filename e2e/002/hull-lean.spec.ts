@@ -2,24 +2,27 @@
 //
 // `[exe]` objects/vehicle-collision.md § Setting the hull down: 0x49E610 turns
 // a hull toward the ground under four corner probes, and the constructor runs
-// it four times as the hull is built (0x49E200). The numbers are pinned
-// headless (unit/hullLean.spec.ts); this is what the player sees: OASIS's
+// it four times as the hull is built (0x49E200), then sets it down on its
+// probes (0x49E241). The numbers are pinned headless (unit/hullLean.spec.ts,
+// unit/hullSetDown.spec.ts); this is what the player sees: OASIS's
 // parked TANKs, the first a campaign puts in reach (mission 8), read off the
 // DRAWN nodes and checked on the canvas (docs/testing.md § A debug read is not
 // a paint check).
 
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { parsePog } from '../../src/lib/formats/pog'
-import { HULL_SHAPES } from '../../src/lib/game/hullBody'
-import { leanAtBuild, leanBasis, levelLean } from '../../src/lib/game/hullLean'
+import { HULL_SHAPES, hullBlocked } from '../../src/lib/game/hullBody'
+import { leanAtBuild, leanBasis, leansWithGround, levelLean } from '../../src/lib/game/hullLean'
+import { hullProbes } from '../../src/lib/game/hullProbes'
+import { setDownBody, setDownInPlace } from '../../src/lib/game/hullSetDown'
 import type { HullLean } from '../../src/lib/game/hullLean'
-import { boxOf } from '../../src/lib/game/obstacles'
+import { ObstacleField, boxOf } from '../../src/lib/game/obstacles'
 import type { Obstacle } from '../../src/lib/game/obstacles'
 import { TerrainQuery } from '../../src/lib/game/terrain'
-import { VEHICLE_NAMES } from '../../src/lib/game/vehicles'
+import { VEHICLE_NAMES, vehicleKind } from '../../src/lib/game/vehicles'
 import { expect, test } from '../app'
 import { swapMap } from '../controller'
 import { GAME_DIR, PHASE_ENV } from '../launch'
@@ -38,6 +41,7 @@ interface Spot {
 interface Drawn {
   along: Spot
   across: Spot
+  centre: Spot
   alongWorld: Spot
   centreWorld: Spot
 }
@@ -59,6 +63,8 @@ interface Parked {
   id: number
   box: Obstacle
   lean: HullLean
+  /** The middle of its box once it is set down after those leans, Y-down. */
+  standsAt: number
   /** How much higher the ground is under its +z side than under its −z side,
    * and under its nose than its tail, at its corner probes (Y-down, so a
    * positive rise is a smaller height). */
@@ -81,10 +87,12 @@ const parked = (): Parked[] => {
         const p = level(local)
         return ground(box.x + p.x, box.z + p.z)
       }
+      const set = setDownInPlace({ box, kind: TANK, lean }, ground)
       return {
         id: one.id,
         box,
         lean,
+        standsAt: (set.top + set.bottom) / 2,
         rise: {
           across: at({ x: 0, y: 0, z: -shape.along / 2 }) - at({ x: 0, y: 0, z: shape.along / 2 }),
           along: at({ x: -shape.across / 2, y: 0, z: 0 }) - at({ x: shape.across / 2, y: 0, z: 0 })
@@ -155,6 +163,80 @@ test.beforeAll(() => {
   }
 })
 
+test('every shipped hull on flat ground has its box’s bottom at the probes’ depth, and none is built touching a solid', () => {
+  // measured: where the exe draws the art against the body is not read
+  // (objects/vehicle-collision.md, the Open), so the remake stands the box —
+  // and the art drawn at its middle — with its bottom at the probes' depth
+  // under the set-down body (lib/game/hullSetDown.ts). This is the measurement
+  // that says so: over the 61 shipped POGs, every ground vehicle placed on flat
+  // ground has its record's box bottom on that ground, and the build leaves it
+  // where the map put it.
+  const maps = path.join(GAME_DIR, 'Maps')
+  const pogs = readdirSync(maps).filter((name) => /\.pog$/i.test(name))
+  expect(pogs).toHaveLength(61)
+  const hulls: string[] = []
+  const flat: string[] = []
+  const touching: string[] = []
+  /** How far each one's box moves as it is built, Y-down. */
+  const moved = new Map<string, number>()
+  for (const file of pogs) {
+    const records = parsePog(readFileSync(path.join(maps, file)))
+    const vehicles = records.filter((one) => {
+      const kind = vehicleKind(one.name)
+      return kind !== null && leansWithGround(kind)
+    })
+    if (vehicles.length === 0) continue
+    const query = new TerrainQuery(parsePmg(readFileSync(path.join(maps, file.replace(/\.pog$/i, '.PMG')))))
+    const ground = (x: number, z: number): number => query.height(x, z)
+    const field = new ObstacleField(records)
+    for (const one of vehicles) {
+      const kind = vehicleKind(one.name)
+      if (kind === null) continue
+      const name = `${file} ${one.name} #${one.id}`
+      hulls.push(name)
+      const shape = HULL_SHAPES[kind]
+      const box = boxOf(one)
+      // Built as the engine builds it: four leans, then set down
+      // (exe: objects/vehicle-collision.md, 0x49E200, the set-down 0x49E241).
+      const lean = levelLean()
+      leanAtBuild(lean, box, shape, ground)
+      const set = setDownInPlace({ box, kind, lean }, ground)
+      moved.set(name, set.bottom - box.bottom)
+      // Not touching anything solid once it stands there (lib/game/hullBody.ts).
+      field.moveTo(one.id, set)
+      const pose = { x: set.x, y: (set.top + set.bottom) / 2, z: set.z, turn: set.turn }
+      if (hullBlocked(field, one.id, shape, pose)) touching.push(name)
+      // On flat ground: the same height under all five probes, level.
+      const level = leanBasis(box.turn, levelLean())
+      const under = hullProbes(shape).map((local) => {
+        const p = level(local)
+        return ground(box.x + p.x, box.z + p.z)
+      })
+      if (under.some((height) => Math.abs(height - under[0]) > 1e-9)) continue
+      flat.push(name)
+      // The record's box bottom is ON the ground…
+      expect(box.bottom, `${name} bottom`).toBeCloseTo(under[0], 6)
+      // …which is the probes' depth, half the body's height, under the body
+      // the set-down gives it (exe: 0x49E720) — 96 for every ground kind.
+      expect(box.bottom - setDownBody(box, levelLean(), shape, ground), `${name} depth`).toBeCloseTo(shape.up / 2, 6)
+      expect(shape.up / 2).toBe(96)
+      // …so the build leaves it exactly where the map put it.
+      expect(lean, `${name} lean`).toEqual(levelLean())
+      expect(set.bottom, `${name} built`).toBeCloseTo(box.bottom, 6)
+      expect(set.top, `${name} built`).toBeCloseTo(box.top, 6)
+    }
+  }
+  // 21 ground vehicles in all, 12 of them on flat ground; the six on OASIS,
+  // two on SNAKE and one on BAY are among them (lib/game/vehicles.ts).
+  expect(hulls).toHaveLength(21)
+  expect(flat).toHaveLength(12)
+  expect(touching).toEqual([])
+  // The placements on a slope move as they are built: OASIS's TANK #11 rises
+  // 37 (Y-down, so its bottom goes up by that), #9 sinks 16.
+  expect(moved.get('OASIS.POG TANK #11')).toBeCloseTo(-37.137, 2)
+  expect(moved.get('OASIS.POG TANK #9')).toBeCloseTo(16.345, 2)
+})
+
 test("OASIS's tanks are drawn leaning the way the ground under them does", async ({ app }) => {
   const { page } = app
   await openBattle(page)
@@ -184,6 +266,13 @@ test("OASIS's tanks are drawn leaning the way the ground under them does", async
     // exe: 0x49E610 turns away what is left between the hull and the ground.
     if (tank.lean.roll !== 0) expect(Math.sign(-drawn.across.y)).toBe(Math.sign(tank.rise.across))
     if (tank.lean.pitch !== 0) expect(Math.sign(-drawn.along.y)).toBe(Math.sign(tank.rise.along))
+    // …and it is drawn where it was SET DOWN after those leans: on the
+    // highest ground under its five probes, its box's bottom at their depth.
+    // exe: objects/vehicle-collision.md, 0x49E241 — the build sets it down
+    // (0x49E720) after the four leans.
+    expect(Math.abs(drawn.centre.x - tank.box.x), `TANK #${tank.id} x`).toBeLessThan(1e-3)
+    expect(Math.abs(drawn.centre.z - tank.box.z), `TANK #${tank.id} z`).toBeLessThan(1e-3)
+    expect(Math.abs(drawn.centre.y - tank.standsAt), `TANK #${tank.id} height`).toBeLessThan(1e-3)
   }
 
   // At least one of them stands on a slope it leans on — the one this map is
