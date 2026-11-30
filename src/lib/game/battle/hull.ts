@@ -25,6 +25,7 @@ export const driveHull = (
   // (lib/game/obstacles.ts, `moveTo`).
   const centre = (driving.box.top + driving.box.bottom) / 2
   const hull = {
+    kind: driving.kind,
     x: driving.box.x,
     y: centre,
     z: driving.box.z,

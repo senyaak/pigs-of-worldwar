@@ -1,12 +1,53 @@
 # Vehicles
 
-A TANK, CARRY or AMLAUNCH a pig drives: what its hull is against the map, how
-it stands on and leans with the ground, and the carrier's EJECT. `lib/game/hullBody.ts`,
+A TANK, CARRY or AMLAUNCH a pig drives: how fast it drives, what its hull is
+against the map, how it stands on and leans with the ground, and the carrier's
+EJECT. `lib/game/hullBody.ts`,
 `lib/game/drive.ts`, `lib/game/battle/hull.ts`; spec `unit/drive.spec.ts`.
 
 A player meets one on three campaign maps: six TANKs on OASIS, two CARRYs on
 SNAKE, one AMLAUNCH on BAY (`lib/game/vehicles.ts`, measured over the 61
 shipped POGs).
+
+## How fast it drives
+
+`driveRequest`, `drivesWet` and `driveStep` in `lib/game/drive.ts`; spec
+`unit/drive.spec.ts` ("THE SPEEDS").
+
+- `[exe]` **The walk keys drive the hull**: `Pig::Walk` and `Pig::Turn` hand a
+  driver's request to the hull's own slots before any of the pig's arithmetic
+  (`objects/vehicles.md` § Where the input reaches it, 0x46AA48, 0x46AF4C). So
+  a pig's class and its wounds do not change a hull's speed.
+- `[exe]` **In world units a frame** (`objects/vehicles.md` § The speeds):
+
+  | | forward | back | on water |
+  | - | - | - | - |
+  | TANK, AM_TANK | 32 | 16 | 16 / 8 |
+  | AMLAUNCH, CARRY, BOAT | 64 | 32 | 32 / 16 |
+
+  The keys ask for 64 (0x492BCC), and backwards the pig's own cap of −32
+  (0x46AA1A); a TANK's or AM_TANK's drive slot halves it (0x49B7C5), and water
+  halves any kind's again (0x49B97C..0x49B991). The motion routine moves the
+  hull exactly that far along its heading, with no scale or acceleration
+  (0x49BB04..0x49BC0C). A frame is `FRAME_SECONDS` ([time.md](time.md)), so a
+  TANK drives 480 a second and a CARRY 960.
+- `[exe]` **The water it asks about is one unit ahead**, where the hull stood
+  before the frame's turn: the drive slot probes the hull's position plus one
+  unit along the way it drives, each coordinate falling back to the hull's own
+  past the world's edge (0x49B7DE..0x49B8E5), and halves on type 4 or 0xB under
+  the water bit with `IsInWater` agreeing (0x49B949..0x49B991) —
+  `TerrainQuery.isWater`'s three questions ([terrain.md](terrain.md)).
+- `[exe]` **Let go of the key and it stops dead**: the motion register and its
+  magnitudes are cleared at the end of every frame (0x49DF1B..0x49DF47), so a
+  request lasts one frame. No momentum.
+- **Against a pig on foot**, the exe's tank is about three fifths of a grunt's
+  52 a frame and its carrier a quarter again. The remake's pig walks at play's
+  `WALK_SCALE` of 4/3 over that ([time.md](time.md)), which a hull does not
+  carry, so here a TANK is under half a grunt's walk and a CARRY a little
+  slower than a grunt (960 a second against 1040).
+- The exe writes the new x and z back as whole numbers, each step component
+  cut toward zero (0x4AE390 at 0x49BBF9..0x49BC36); the remake keeps the
+  fraction.
 
 ## The hull against the world
 
@@ -186,6 +227,13 @@ settle frame, the world's edge),
   out (`lib/game/battle/waits.ts`, `settling`).
 
 ## Not built yet
+
+- `[gap]` **A leaning hull steps as far as a level one.** The exe moves the
+  hull by `(v, 0, 0)` through the body's whole 3×3 (copied from `[body+0x20]`
+  at 0x49BB31..0x49BB40), which the leans write too
+  (`objects/vehicle-collision.md` § The yaw, 0x4A83EE, 0x4A850E), and keeps
+  only its x and z: a hull pitched on a slope covers less ground than `v`. The
+  remake steps `v` along its heading whatever the lean.
 
 - `[gap]` **A leaning hull still collides as a level one**: the ellipsoid
   `hullBlocked` sweeps is not turned by the lean. Whether the exe's is turned

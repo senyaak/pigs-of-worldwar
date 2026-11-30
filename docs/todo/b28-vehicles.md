@@ -21,19 +21,12 @@ the other — that is the bug the dispatch exists to stop).
 and BOAT, AIRSHIP1 and PP1 are on no map at all. So the first tank a player
 meets is on OASIS and there is nothing before it.
 
-**They DRIVE, as of the same day** — and the honest note is that the drive's
-shape is the manual's rather than the exe's. What was searched and not found:
-every call from the pig's region into the vehicle class, every non-pig caller
-of it, every read and write of `[veh+0xC0]`, `[+0xEC]` and `[+0xF0]`, and the
-whole riding arm of the pig's state machine (0x46E112, which turns out to be
-the door glide and the animation player and nothing else). **Where the input
-sets the motion bits is not in any of those**, and 0x49ED70 — which displaces
-the hull `arg * 2` along its heading — has no caller either. `lib/game/drive.ts`
-carries the whole negative so nobody repeats it.
-
-So **the SPEED is invented**: `DRIVE_SCALE = 1.5` of a pig's walk,
-`[CHECK — remake]`, and the first thing to judge in play. The turn is read:
-half a pig's (`objects/vehicles.md`, 0x49B9E5).
+**They DRIVE, at the exe's speeds**: a TANK or AM_TANK 32 a frame forward
+and 16 back, the carriers and the BOAT 64 and 32, half on water, and nothing
+once the key is let go ([../facts/vehicles.md](../facts/vehicles.md) § How
+fast it drives). The input reaches the hull through the pig's own walk and
+turn slots (`objects/vehicles.md` § Where the input reaches it); the turn is
+half a pig's (0x49B9E5).
 
 The RAM is not invented: **twenty points and a shove of 120 at 45°**, straight
 out of 0x4780BB, and only from a hull that actually MOVED that frame — the
@@ -56,6 +49,15 @@ in one go, so the first pickup cannot end the turn.
 
 **What is still NOT built:**
 
+- **A leaning hull steps as far as a level one.** The exe moves it through the
+  body's whole rotation, lean included, so a hull pitched on a slope covers
+  less ground than its request; the remake steps the request level
+  ([../facts/vehicles.md](../facts/vehicles.md) § Not built yet).
+- **A carrier is not faster than a pig here.** In the exe it is a quarter
+  again a grunt's walk (64 against 52 a frame); the remake's pig walks at
+  play's `WALK_SCALE` of 4/3 ([../facts/time.md](../facts/time.md)) and a hull does not, so a
+  CARRY is a little slower than a grunt and a TANK under half. Whether a hull
+  takes the same scale is the owner's, not a reading.
 - **Pigs, crates and other hulls as bodies to a hull.** The hull's own
   ellipsoid stops it at the map's solid boxes now
   ([../facts/vehicles.md](../facts/vehicles.md)); a pig, a crate and another
@@ -81,6 +83,8 @@ in one go, so the first pickup cannot end the turn.
 
 **What reads as a bug and is not:**
 
+- **A tank is slower than a pig on foot**, and backs up at half its forward
+  speed: 32 a frame against a grunt's 52 in the exe.
 - **A tank cannot shoot downhill.** The turret's minimum is a hard zero.
 - **Being run over hurts as much as being shot** — twenty points — and throws
   harder than anything but a blade or a blast.
