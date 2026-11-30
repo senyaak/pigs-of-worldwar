@@ -32,7 +32,7 @@ import type { Pig } from './game'
 import type { Mines } from './mines'
 import type { Target } from './targets'
 import type { TerrainQuery } from './terrain'
-import type { Emit, ShotEnd } from './events'
+import type { Emit, PigId, ShotEnd } from './events'
 import { HitBy } from './face/hit'
 
 /**
@@ -158,6 +158,15 @@ export interface Bullets {
    * fires. The beat after a blow waits for the burst's last round, not its
    * first, to land. */
   bursting(): boolean
+  /**
+   * This pig took damage: if it is firing a burst, the burst is over and the
+   * rounds it still owes never leave — nor its own noises, which are the
+   * burst's too. `Pig::TakeDamage` clears the burst flag (0x467BD6), and the
+   * pig's update calls the burst routine 0x479BD0 only while it is set
+   * (`damage/hit-cancels-attack.md`). Rounds already loosed fly on: the arm
+   * touches no projectile.
+   */
+  cut(pig: PigId): void
   /** Where the newest one is, for the camera to ride — null when none is up. */
   head(): Shot | null
   clear(): void
@@ -516,6 +525,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         if (firesOn(burst.cadence, frame)) return true
       }
       return false
+    },
+    cut(pig) {
+      if (burst && burst.pig.id === pig) burst = null
     },
     head: () => flying[0] ?? null,
     clear() {

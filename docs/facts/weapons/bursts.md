@@ -42,6 +42,16 @@
   for three**. `weapons/fire/burst.md`,
   `weapons/fire/hit-by-projectile.md`. The AI prices them so
   (`volleyDamageOf`).
+- `[exe]` **A hit on the shooter cuts its burst short.** `Pig::TakeDamage`
+  clears the burst flag (0x467BD6) on every call with an amount that is not
+  zero, whatever the cause — a blow, water, poison, a fall — and the pig's
+  update calls the burst routine only while the flag is set, so a pig hurt
+  while its burst still owes rounds fires none of them, nor the burst's own
+  noises; the rounds already out fly on. A hit for exactly 0 jumps past the
+  arm (0x467B7F) and the burst runs on. `damage/hit-cancels-attack.md`. Built
+  as the `hurt` event `hurtPig` announces for any amount but none
+  (lib/game/health.ts) and `Bullets.cut` (lib/game/bullets.ts), wired in
+  lib/game/engine.ts.
 - **The beat after a blow waits for the burst's last round**, not its first:
   the wait comes after the weapon's use and a burst is one use. Every wait that
   asks whether the shooting is over asks `Bullets.busy()`, which counts a burst
@@ -56,9 +66,6 @@
   (0x479CF5); neither
   is read through (`weapons/fire/burst.md`, "What is still open"), so neither is
   built.
-- `[gap]` **A hit on the shooter does not cut its burst short.** `Pig::
-  TakeDamage` clears the burst flag (0x467BD6, `damage/notes.md`); nothing in
-  the remake stops a burst but its own last frame.
 - `[gap]` **A round landing on a later frame re-throws the body with the
   burst's running total of knock** — the volley's rule
   ([../knock-and-throw.md](../knock-and-throw.md), `bullets.land`), which
