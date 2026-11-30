@@ -1,0 +1,309 @@
+// THE TARGETING VIEW of 34 HOMING MISSILE: the camera that goes up over the
+// pig, the cursor the pad moves under it, and the ground point the placing
+// press puts the target on (lib/game/targeting.ts).
+//
+// Camera mode 9, read whole in `weapons/fire/targeting-camera.md` (the
+// handler 0x4A27B0, its approach 0x4A2AF4..0x4A2D74 and its settled branch
+// 0x4A2D79) and `weapons/targeting.md` (the pad's arm 0x49620A, the cursor
+// slots 0x49EF50 / 0x49F130 and the ground point 0x4A0380). What the player
+// sees:
+//
+// - the camera pulls back and up from wherever it was, closing a third of
+//   the distance gap and a sixth of the climb a frame, and comes to rest in 15
+//   to 17 frames about 15000 from the pig, looking down at 83–84°, on the
+//   side the old camera was — it never swings round;
+// - until it has arrived the pad does nothing; after, the pad moves a cursor
+//   over the ground, 16 on the first frame and faster the longer it is held,
+//   up to 512 a frame, and the camera slides flat after it a third of the gap
+//   a frame;
+// - the placing press takes the point the view looks at: a walk down the
+//   camera's line of sight from the cursor, bisected onto the ground.
+//
+// The exe's own arithmetic throughout, because the frame the camera settles
+// on and where it settles hang on it: positions are signed words, every float
+// going back to an integer is TRUNCATED (`ftol` 0x4AE390), angles are 4096ths
+// read off the exe's cos/sin tables. Stepped one exe frame per call.
+//
+// Its own frame, the press view's (lib/game/pressCamera.ts): x and z are the
+// game's ground plane, **y is HEIGHT, up-positive**, the exe's sense. Yaw is
+// the exe's, forward `(cos a, sin a)` (lib/game/targeting.ts `headingOfYaw`
+// maps it to this engine's heading). Pure: numbers in, numbers out.
+//
+// Not wired yet (senyaak/pigs-of-worldwar#52): the battle opening it when 34
+// comes into the trotters, the renderer putting its camera where this one is,
+// and the pad routed to it while it is up.
+
+import type { GroundAt, Spot } from './pressCamera'
+
+/** The double at 0x4BC710 the tables are filled with (0x44E131). */
+const TWO_PI_EXE = 6.2831852
+/** 4096 / 2π, 0x4BC720: radians to 4096ths in 0x44E8A0. */
+const TO_UNITS = 651.8986469044033
+
+/** The exe's tables at `[0x51C4F8]`: cos at +0, sin at +0x8000. */
+const COS = Array.from({ length: 4096 }, (_, i) => Math.cos((i * TWO_PI_EXE) / 4096))
+const SIN = Array.from({ length: 4096 }, (_, i) => Math.sin((i * TWO_PI_EXE) / 4096))
+
+/** `ftol` 0x4AE390: the rounding field set to 11, so toward zero. */
+const ftol = (v: number): number => Math.trunc(v)
+/** A position kept in a signed word. */
+const word = (v: number): number => (((v + 0x8000) & 0xffff) - 0x8000)
+/** An angle kept to one turn. */
+const turn = (a: number): number => a & 0xfff
+
+/** Row 9 of the mode table, 0x4D955E, column 0: the distance the camera is
+ * pulled to — `[cam+0x7A]` adds nothing, it is 0 when 34 comes into the hand
+ * (`weapons/fire/targeting-camera.md`). */
+export const TARGET_RANGE = 15000
+/** …column 1: the elevation it climbs to, 50 short of straight down. */
+export const TARGET_ELEVATION = 50
+/** The distance spring's dead zone: an error of 5 or less moves nothing
+ * (0x4A09EB). */
+export const SPRING_SLACK = 5
+/** The spring's share, the float 0x3EAA7EFA pushed at 0x4A2B73. */
+export const SPRING_SHARE = 0.33299997448921204
+/** The climb's share, the double 0x4BD6C0 (0x4A2BB9). */
+export const CLIMB_SHARE = 0.166667
+/** The look-above's share and the settled slide's, the double 0x4BD6C8
+ * (0x4A2CA0, 0x4A2D8A). */
+export const SLIDE_SHARE = 0.333
+/** It has arrived when the climb's step is under 5 (0x4A2BF3). */
+export const SETTLE_STEP = 5
+/** The look above the pig stops easing within 3 (0x4A2C35). */
+export const TILT_STILL = 3
+/** The cursor's bounds, `[cam+0x80]` / `[cam+0x82]` = 0xD000 / 0x3000
+ * (0x49F77A, 0x49F783): ±12288 for 34. */
+export const CURSOR_BOUND = 0x3000
+/** The pad's ramp: a fresh press moves one step, every held frame one more,
+ * at most 0x20 (0x496216, 0x49623C)… */
+export const PAD_RAMP = 0x20
+/** …and a step is 16 (`shl edx, 4`, 0x496294, 0x496332). */
+export const PAD_STEP = 16
+
+/** The camera of mode 9. */
+export interface TargetView {
+  /** Where the camera stands, whole units. */
+  camera: Spot
+  /** Its yaw and pitch, 4096ths (`[cam+0x8C]`, `[cam+0x88]`). The pitch is
+   * the exe's: 0x400 added to it, 0 looks straight down and 0x400 level. */
+  yaw: number
+  pitch: number
+  /** How far above the subject it still looks, 4096ths, easing to none
+   * (`[cam+0x6C]`). */
+  tilt: number
+  /** Whether it has arrived (`[cam+0x5C]`). */
+  settled: boolean
+  /** The cursor on the ground plane (`[cam+0x64]`, `[cam+0x68]`). */
+  cursor: { x: number; z: number }
+  /** The pad's two ramps, left–right and up–down (`[game+0x304]`,
+   * `[game+0x300]`), and which bits were down last frame (`[game+0x448]`). */
+  across: number
+  along: number
+  held: Pad
+}
+
+/** The pad as the view reads it, this frame. */
+export interface Pad {
+  left: boolean
+  right: boolean
+  up: boolean
+  down: boolean
+}
+
+const NO_PAD: Pad = { left: false, right: false, up: false, down: false }
+
+/** 0x44E8A0: atan2 in 4096ths, truncated, 0 when both are. */
+const angleOf = (b: number, a: number): number => (a === 0 && b === 0 ? 0 : turn(ftol(Math.atan2(b, a) * TO_UNITS)))
+
+/** 0x44E8E0: the bearing and the pitch of `to` seen from `from`. */
+const bearingPitch = (from: Spot, to: Spot): { yaw: number; pitch: number } => {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  const dz = to.z - from.z
+  const yaw = dx === 0 && dz === 0 ? 0 : angleOf(dz, dx)
+  const flat = Math.sqrt(dx * dx + dz * dz)
+  if (flat === 0 && dy === 0) return { yaw, pitch: 0 }
+  return { yaw, pitch: angleOf(ftol(dy), ftol(flat)) }
+}
+
+/** 0x44E850: the distance, truncated. */
+const distance = (a: Spot, b: Spot): number => ftol(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z))
+
+/** 0x44E620: `d` along an angle, each axis truncated. */
+const along = (d: number, angle: number): { x: number; z: number } => ({
+  x: ftol(d * COS[turn(angle)]),
+  z: ftol(d * SIN[turn(angle)])
+})
+
+/** 0x44E660: turn `p` about `about` by `angle` in one plane — 1 the ground's
+ * x–z, 2 the vertical x–y. */
+const rotate = (p: Spot, about: Spot, angle: number, plane: 1 | 2): Spot => {
+  const a = turn(angle)
+  let x = p.x - about.x
+  let y = p.y - about.y
+  let z = p.z - about.z
+  if (plane === 2) [x, y] = [ftol(ftol(x * COS[a]) - y * SIN[a]), ftol(y * COS[a] + ftol(x * SIN[a]))]
+  else [x, z] = [ftol(ftol(x * COS[a]) - z * SIN[a]), ftol(z * COS[a] + ftol(x * SIN[a]))]
+  return { x: word(x + about.x), y: word(y + about.y), z: word(z + about.z) }
+}
+
+/** 0x44E800: swing `p` about `about` by `amount` in the vertical plane that
+ * runs along `yaw` — into the ground plane's frame, round, and back. */
+const swing = (p: Spot, about: Spot, yaw: number, amount: number): Spot =>
+  rotate(rotate(rotate(p, about, -yaw, 1), about, amount, 2), about, yaw, 1)
+
+/** 0x4A0960 for mode 9: a third of the error against `TARGET_RANGE` along
+ * the bearing to the pig, twice its share of the pitch in height. */
+const spring = (camera: Spot, subject: Spot): Spot => {
+  const { yaw, pitch } = bearingPitch(camera, subject)
+  const error = word(distance(camera, subject) - TARGET_RANGE)
+  if (Math.abs(error) <= SPRING_SLACK) return camera
+  const step = ftol(error * SPRING_SHARE)
+  return {
+    x: word(camera.x + ftol(step * COS[yaw])),
+    y: word(ftol(2 * step * SIN[pitch] + camera.y)),
+    z: word(camera.z + ftol(step * SIN[yaw]))
+  }
+}
+
+/**
+ * `Camera::SetMode(9, 0)` (0x49F740, mode 9's arm 0x49FC22): the view opens
+ * from the camera as it stands — its position, yaw and pitch — and the look
+ * above the pig the old mode had (`[cam+0x6C]` takes the old `[cam+0x7C]`,
+ * 0x49F78C). The cursor's first value is the subject's x and z (0x49FC5C,
+ * 0x49FCAA), which the arrival overwrites. Then the handler runs once inside
+ * `SetMode` (0x49FDC7): the first frame of the approach is the opening's own.
+ */
+export function openTargetView(
+  camera: Spot,
+  look: { yaw: number; pitch: number },
+  tilt: number,
+  subject: Spot
+): TargetView {
+  const view: TargetView = {
+    camera: { x: ftol(camera.x), y: ftol(camera.y), z: ftol(camera.z) },
+    yaw: turn(look.yaw),
+    pitch: turn(look.pitch),
+    tilt,
+    settled: false,
+    cursor: { x: ftol(subject.x), z: ftol(subject.z) },
+    across: 0,
+    along: 0,
+    held: NO_PAD
+  }
+  stepTargetView(view, subject)
+  return view
+}
+
+/**
+ * One frame of the handler 0x4A27B0 on its `[cam+0x60] == 0` path.
+ *
+ * Arriving (0x4A2AF4): the distance spring, then the climb — a sixth of the
+ * gap between the look and `TARGET_ELEVATION`, swung round the pig in the
+ * vertical plane through both (0x4A2BB9, 0x4A2BE7) — and the frame its step
+ * is under 5 the view has arrived and the cursor is put where the CAMERA
+ * stands (0x4A2C04..0x4A2C16). Then the look above the pig eases a third of
+ * the way to none and the camera is aimed (0x4A2C1A..0x4A2D32).
+ *
+ * Arrived (0x4A2D79): height, pitch and yaw stay; x and z close a third of
+ * the gap to the cursor.
+ */
+export function stepTargetView(view: TargetView, subject: Spot): void {
+  const s = { x: ftol(subject.x), y: ftol(subject.y), z: ftol(subject.z) }
+  if (view.settled) {
+    view.camera = {
+      x: word(view.camera.x + ftol((view.cursor.x - view.camera.x) * SLIDE_SHARE)),
+      y: view.camera.y,
+      z: word(view.camera.z + ftol((view.cursor.z - view.camera.z) * SLIDE_SHARE))
+    }
+    return
+  }
+  let c = spring(view.camera, s)
+  const step = ftol((turn(view.pitch + 0x400) - TARGET_ELEVATION) * CLIMB_SHARE)
+  if (step !== 0) c = swing(c, s, view.yaw, -step)
+  if (Math.abs(step) < SETTLE_STEP) {
+    view.settled = true
+    view.cursor = { x: c.x, z: c.z }
+  }
+  let look = s
+  const gap = 0 - view.tilt
+  if (Math.abs(gap) > TILT_STILL) {
+    view.tilt = word(view.tilt + ftol(gap * SLIDE_SHARE))
+    look = swing(s, c, bearingPitch(c, s).yaw, view.tilt)
+  }
+  const aim = bearingPitch(c, look)
+  view.yaw = aim.yaw
+  view.pitch = aim.pitch
+  view.camera = c
+}
+
+/**
+ * 0x4A0380, the point the view looks at: the camera's sight line walked from
+ * its own height down to 0, starting over the CURSOR, and bisected onto the
+ * ground — `t` from 100 (per cent of the way down) by 75, halving, until the
+ * step is under 5. At each `t` the line's height is `h − t·h·0.01` and it is
+ * `t·reach·0.01` out along the yaw, `reach` being `h·sin(pitch + 0x400)`; a
+ * line still above the ground goes on, one under it comes back.
+ */
+export function groundPoint(view: TargetView, ground: GroundAt): Spot {
+  const hundredth = Math.fround(0.01)
+  const h = word(ftol(view.camera.y))
+  const reach = ftol(h * SIN[turn(view.pitch + 0x400)])
+  let t = 100
+  let step = 75
+  for (;;) {
+    const y = ftol(h - t * h * hundredth)
+    const out = along(ftol(t * reach * hundredth), view.yaw)
+    const x = word(out.x + view.cursor.x)
+    const z = word(out.z + view.cursor.z)
+    const at = word(ftol(ground(x, z)))
+    if (step < 5) return { x, y: at, z }
+    t = Math.fround(y > at ? t + step : t - step)
+    step = Math.fround(step * 0.5)
+  }
+}
+
+/**
+ * One cursor slot, 0x49EF50 (across, the yaw less 0x400) and 0x49F130
+ * (along, the yaw): nothing unless `d` is not 0 and the view has arrived;
+ * else `d` along the angle is added to the cursor, each axis held so the
+ * ground point less the camera plus the cursor stays inside ±`CURSOR_BOUND`.
+ */
+const slot = (view: TargetView, d: number, angle: number, ground: GroundAt): void => {
+  if (d === 0 || !view.settled) return
+  const g = groundPoint(view, ground)
+  const by = along(d, angle)
+  const offX = g.x - view.camera.x
+  const offZ = g.z - view.camera.z
+  const hold = (by: number, off: number, cursor: number): number => {
+    const bound = by > 0 ? CURSOR_BOUND : -CURSOR_BOUND
+    const past = by > 0 ? off + by + cursor >= bound : off + by + cursor <= bound
+    return word(past ? bound - off : cursor + by)
+  }
+  view.cursor = { x: hold(by.x, offX, view.cursor.x), z: hold(by.z, offZ, view.cursor.z) }
+}
+
+/** A pair's ramp: 1 on a fresh press, one more each frame it stays down, at
+ * most `PAD_RAMP` (0x49621D..0x496240). */
+const ramp = (now: number, fresh: boolean): number => (fresh ? 1 : Math.min(now + 1, PAD_RAMP))
+
+/**
+ * The pad, one frame — the targeting input arm 0x49620A. LEFT before RIGHT
+ * and UP before DOWN, one of each pair a frame: left and down step by minus
+ * the ramp times `PAD_STEP`, right and up by plus. Left–right goes to the
+ * across slot, up–down to the along one.
+ */
+export function padTargetView(view: TargetView, pad: Pad, ground: GroundAt): void {
+  const was = view.held
+  if (pad.left || pad.right) {
+    const left = pad.left
+    view.across = ramp(view.across, left ? !was.left : !was.right)
+    slot(view, (left ? -view.across : view.across) * PAD_STEP, view.yaw - 0x400, ground)
+  }
+  if (pad.up || pad.down) {
+    const up = pad.up
+    view.along = ramp(view.along, up ? !was.up : !was.down)
+    slot(view, (up ? view.along : -view.along) * PAD_STEP, view.yaw, ground)
+  }
+  view.held = { ...pad }
+}
