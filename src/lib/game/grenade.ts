@@ -317,9 +317,11 @@ const LOBS: Record<number, Lob> = {
   33: { id: 425, kind: 37, speed: 300, fuse: 150, arming: 2, damage: 5120, blast: 2048, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, heals: true },
   /**
    * **37 TNT — PLANTED, not thrown**, and its row says so in three places: a
-   * speed of 50 where a grenade has 300 and no power gauge to multiply it by, so
-   * `speed * charge >> 12` with the charge of 1 a press hands over
-   * (`weapons/fire.md`) is nothing at all — it goes down at the pig's own feet.
+   * speed of 50 where a grenade has 300 and no power gauge to multiply it by —
+   * though not to nothing: the press's charge of 1 is floored at a quarter by
+   * the fire routine (lib/game/gauge.ts `GAUGE_FLOOR`), so the constructor
+   * starts it at `50 * 0x400 >> 12` = 12 a frame (`weapons/mines.md`). What
+   * that does on the ground is not read, and `plant` still puts it down at rest.
    * A material of 0.0999 on both halves, so it does not roll off. And fifty
    * frames of arming under a 125-frame fuse: **175 frames, which is seven
    * seconds at the engine's 25 Hz**, against the four the turn gives you to get
@@ -399,12 +401,10 @@ const LOBS: Record<number, Lob> = {
    * **It has NO POWER GAUGE**: record +0x14 is 0 and skill 28 is absent from
    * the gauge list at 0x493796, so the press fires it at once — the ANGLE is
    * the whole of the aim, and it cannot be pointed below 45° (`FLOOR_LOB` in
-   * lib/game/aim.ts). What charge the exe then flies it at is the one open
-   * number: the no-gauge branch writes 1, and `speed * 1 >> 12` is nothing,
-   * so a mortar would drop at the pig's trotters. It does not in the game,
-   * and `weapons/fire.md` already carries the same hole for every gun; the
-   * remake fires a no-gauge lob that is NOT planted at FULL charge
-   * (lib/game/attack.ts). `[play]` over the reading, the way the guns are.
+   * lib/game/aim.ts). The no-gauge press writes a charge of 1, and the fire
+   * routine's arm for 28, 49 and 50 throws it away and hands `Pig::Fire` a
+   * full 0xFFF (0x493f25, `weapons/fire/gauge.md` § 2) — so a no-gauge lob
+   * that is NOT planted leaves at FULL charge (lib/game/attack.ts).
    *
    * The shell wears **`WE_BAZZ`** — name-table row 430, the rocket's own mesh
    * again (lib/game/ammo.ts) — and the report is index **0x29** at 100/100

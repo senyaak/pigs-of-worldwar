@@ -4,5 +4,4 @@
 - **The two unbuilt menu screens** — MULTI-PLAYER leads somewhere, OPTIONS does
   not.
 
-- **A gun's DAMAGE for the weapons with no row**, and where a no-gauge weapon's
-  charge becomes 0xFFF.
+- **A gun's DAMAGE for the weapons with no row.**
