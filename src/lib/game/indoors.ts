@@ -27,6 +27,8 @@ import { middleOf, seatHeading } from './doorway'
 import { mountHeal, mountMagazine, mountRoom } from './mounts'
 import type { MountClass } from './mounts'
 import { vehicleKind } from './vehicles'
+import { levelLean } from './hullLean'
+import type { HullLean } from './hullLean'
 import { ejectAmount } from './ejectPig'
 import type { Slot } from './inventory'
 import { SKILL } from './skills'
@@ -67,6 +69,14 @@ export interface Building {
    * frame for the mount the acting pig is in (lib/game/battle/gun.ts).
    */
   tilt: number
+  /**
+   * How its hull leans with the ground under it (lib/game/hullLean.ts) — level
+   * for a building and for the two flyers, which never lean.
+   *
+   * **The mount's**: `[exe]` the vehicle's own rotation, turned by 0x49E610
+   * (`objects/vehicle-collision.md` § Setting the hull down).
+   */
+  lean: HullLean
   /**
    * Its own rounds, cell by cell — what the skill menu lists inside it and
    * what a shot fired from its seat is paid out of (lib/game/magazine.ts).
@@ -213,6 +223,8 @@ export function createIndoors(
       // The constructor copies the carrier's own angle, which starts at
       // nothing (`objects/barrels.md`, 0x43E6BB).
       tilt: 0,
+      // Level until something leans it (lib/game/hullLean.ts).
+      lean: levelLean(),
       // …and fills its own magazine, full (lib/game/mounts.ts).
       magazine: mountMagazine(mount, kind)
     })
