@@ -233,8 +233,7 @@ settle frame, the world's edge),
   at 0x49BB31..0x49BB40), which the leans write too
   (`objects/vehicle-collision.md` § The yaw, 0x4A83EE, 0x4A850E), and keeps
   only its x and z: a hull pitched on a slope covers less ground than `v`. The
-  remake steps `v` along its heading whatever the lean.
-
+  remake steps `v` along its heading whatever the lean — #381.
 - `[gap]` **A leaning hull still collides as a level one**: the ellipsoid
   `hullBlocked` sweeps is not turned by the lean. Whether the exe's is turned
   by the body's rotation when it is swept is not read: its ground probes go
