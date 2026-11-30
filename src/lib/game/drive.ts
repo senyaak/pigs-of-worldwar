@@ -1,68 +1,101 @@
 // DRIVING — moving the thing the pig is sitting in.
 //
-// **This is the remake's, and the search that says so is worth keeping**,
-// because the next person to look will otherwise repeat it. The exe drives
-// vehicles — the manual is explicit ("be careful who you drive into when you
-// are in a tank", "driving them all across the map in one go") — and the
-// machinery is half visible:
-//
-// - `[veh+0xC0]` is a MOTION REGISTER. `Vehicle::ChangeAim` ORs the turret's
-//   two bits into it (0x10 up, 0x20 down) and 0x49B9E0 ORs a direction's two
-//   (8 forward, 4 back) off a signed argument, parking the magnitude at
-//   `[+0xF0]` or `[+0xEC]`.
-// - The RAM refuses outright unless that register is non-zero (0x478092), so a
-//   parked vehicle touches nobody — which makes the register the exe's own
-//   definition of "is it moving".
-// - `0x49ED70` displaces the hull `arg * 2` along its heading through the
-//   standard 0x44E620.
-//
-// What was NOT found, after sweeping every call from the pig's region into the
-// vehicle class, every non-pig caller of it, every read and write of `[+0xC0]`,
-// `[+0xEC]` and `[+0xF0]`, and the whole riding arm of the pig's state machine
-// (0x46E112 — which turns out to be the door glide and the animation player,
-// and nothing else): **where the input sets bits 4 and 8.** `0x49ED70` has no
-// caller either. `objects/vehicles.md` records the negative in full.
-//
-// So the SHAPE here is the manual's and the numbers are ours. Speed especially:
-// nothing in the exe states one, and 0x49ED70's `arg * 2` is a scale without a
-// magnitude behind it. `[CHECK — remake]` on the speed; the turn is read
-// (`DRIVE_TURN_SCALE`).
+// `[exe]` `objects/vehicles.md` § The motion register: the pig's own walk and
+// turn slots hand a driver's request straight to the hull (`Pig::Walk`,
+// 0x46AA48, into the hull's slot +0x04; `Pig::Turn`, 0x46AF4C, into slot
+// +0x20). These are virtual calls, which is why a search for direct calls from
+// the pig into the vehicle class once came up empty. The hull's slots park the
+// request in the motion register `[veh+0xC0]` and its magnitude beside it, and
+// the motion routine 0x49BA10 spends both in the same frame: the turn first,
+// then the step along the hull's new heading (§ The motion routine). At the end
+// of every frame the register is cleared (0x49DF1B..0x49DF47), so a request
+// lasts one frame — a held key is what keeps a hull moving.
 //
 // Pure, seconds, game space, Y-down — and it knows no pig, the same way
 // `movement.ts` does not.
 
-import { walkSpeed } from './movement'
+import { fromExeSpeed } from './ballistics'
+import { WALK_REQUEST } from './movement'
 import { TURN_SPEED } from './locomotion'
 import { WORLD_LIMIT } from './terrain'
 import type { TerrainQuery } from './terrain'
-import { GRUNT_WALK_GRANT } from './walkGrant'
+import type { Building } from './indoors'
 
 /**
- * **How much faster than a pig a vehicle is.** `[CHECK — remake]`.
- *
- * A tank that moved at a walk would be pointless and one that crossed the map
- * in a turn would be the whole game, so this is the first honest guess between
- * them: half again a GRUNT's walk, whoever drives (the guess was made against
- * that walk, before a pig's walk followed its record). The manual's own claim for the carriers —
- * "picking up a group of your chums and driving them all across the map in one
- * go" — argues for the upper end, and play is what settles it.
+ * **What backing up asks a hull for**, exe units a frame. The walk keys push
+ * −64 (0x492BDF), and `Pig::Walk` caps a request at −32 (0x46AA1A) BEFORE it
+ * hands a driver's on (0x46AA48), so a hull is asked for −32 — the same cap a
+ * pig on foot backs up under (lib/game/movement.ts, `walkBackSpeed`). Forward
+ * is `WALK_REQUEST`, 64 (0x492BCC). `[exe]` `objects/vehicles.md` § Where the
+ * input reaches it.
  */
-export const DRIVE_SCALE = 1.5
+export const DRIVE_BACK_REQUEST = -32
+
+/**
+ * **The kinds that are asked for HALF**: 1 AM_TANK and 3 TANK
+ * (lib/game/vehicles.ts), whose drive slot halves the request toward zero
+ * (0x49B7C5). The carriers and the BOAT take it whole. `[exe]`
+ * `objects/vehicles.md` § Slot +0x04.
+ */
+export const HALF_DRIVE_KINDS: ReadonlySet<Building['kind']> = new Set([1, 3])
 
 /**
  * **…and HALF a pig's turn**, every kind alike. `[exe]` `objects/vehicles.md`
  * § Slot +0x20: 0x49B9E5 halves the pig's turn request toward zero, and the
  * motion routine yaws the hull by that many 4096ths a frame (0x49BAB7). The
  * pig's own 4-a-frame ramp is left out here as it is for the pig
- * (lib/game/locomotion.ts, `TURN_SPEED`). Read, unlike the speed above.
+ * (lib/game/locomotion.ts, `TURN_SPEED`).
  */
 export const DRIVE_TURN_SCALE = 1 / 2
 
-export const DRIVE_SPEED = walkSpeed(GRUNT_WALK_GRANT) * DRIVE_SCALE
 export const DRIVE_TURN = TURN_SPEED * DRIVE_TURN_SCALE
 
-/** Where a vehicle is and which way it points. Game space. */
+/**
+ * **How far a hull goes in one frame**, exe world units — which is the
+ * request as its drive slot leaves it, since the motion routine moves the hull
+ * exactly that far along its heading, with no scale, delta or acceleration
+ * (0x49BB04..0x49BC0C). `[exe]` `objects/vehicles.md` § Slot +0x04 and
+ * § The speeds:
+ *
+ * - forward 64, back −32 (`DRIVE_BACK_REQUEST`);
+ * - a TANK or an AM_TANK halved (0x49B7C5): 32 and −16;
+ * - on water, any kind halved again (0x49B97C..0x49B991): a tank 16 and −8,
+ *   a carrier 32 and −16.
+ *
+ * Both halvings are integer ones toward zero, and none of these numbers has a
+ * remainder. `wet` is whether the point the drive slot probes is water
+ * (`drivesWet`).
+ */
+export function driveRequest(kind: Building['kind'], walk: DriveIntent['walk'], wet: boolean): number {
+  if (walk === 0) return 0
+  let request = walk > 0 ? WALK_REQUEST : DRIVE_BACK_REQUEST
+  if (HALF_DRIVE_KINDS.has(kind)) request = Math.trunc(request / 2)
+  if (wet) request = Math.trunc(request / 2)
+  return request
+}
+
+/**
+ * **Whether the drive is asked for half on water.** The drive slot probes one
+ * world unit ahead along the hull's x axis — the way it drives — from where it
+ * stands before this frame's turn, each coordinate falling back to the hull's
+ * own outside the world's edge (0x49B7DE..0x49B8E5), and asks the tile there
+ * for type 4 or 0xB under the water bit with `IsInWater` agreeing
+ * (0x49B949..0x49B991): `TerrainQuery.isWater`'s three questions.
+ * `[exe]` `objects/vehicles.md` § Slot +0x04.
+ */
+export function drivesWet(state: DriveState, query: TerrainQuery): boolean {
+  const aheadX = state.x + Math.sin(state.heading)
+  const aheadZ = state.z + Math.cos(state.heading)
+  const x = Math.abs(aheadX) <= WORLD_LIMIT ? aheadX : state.x
+  const z = Math.abs(aheadZ) <= WORLD_LIMIT ? aheadZ : state.z
+  return query.isWater(x, z)
+}
+
+/** Which vehicle it is, where it is and which way it points. Game space. */
 export interface DriveState {
+  /** The vehicle's kind (lib/game/vehicles.ts): what its drive is asked for
+   * (`driveRequest`). */
+  readonly kind: Building['kind']
   x: number
   /** The middle of its box, Y-down: how high it stands
    * (lib/game/hullSetDown.ts). */
@@ -114,6 +147,11 @@ export interface DriveResult {
  * player has just pointed it rather than a frame behind — the same order the
  * pig's own frame uses.
  *
+ * **The step is the kind's request, in world units a frame** (`driveRequest`),
+ * asked for half on water where the hull stands before the turn (`drivesWet`):
+ * the request is made by the input before the motion routine turns the hull.
+ * With no key held nothing is asked and nothing moves — no momentum.
+ *
  * **The hull is SET DOWN on the ground where it now stands**, and that is
  * all the ground does to it. `[exe]` objects/vehicle-collision.md § Does a
  * hull fall?: the drive moves x and z and `0x49E720` puts the hull on its
@@ -144,13 +182,14 @@ export function driveStep(
 ): DriveResult {
   const wetNow = (): boolean => world.query.isWater(state.x, state.z)
   if (intent.walk === 0 && intent.turn === 0) return { moved: false, undone: false, wet: wetNow() }
+  const request = driveRequest(state.kind, intent.walk, drivesWet(state, world.query))
   const heading = state.heading + intent.turn * DRIVE_TURN * delta
   let x = state.x
   let z = state.z
-  if (intent.walk !== 0) {
+  if (request !== 0) {
     // Nothing about the ground refuses it: the far side of a ledge is simply
     // where it is set down.
-    const distance = intent.walk * DRIVE_SPEED * delta
+    const distance = fromExeSpeed(request) * delta
     const toX = x + Math.sin(heading) * distance
     const toZ = z + Math.cos(heading) * distance
     if (Math.abs(toX) < WORLD_LIMIT) x = toX
