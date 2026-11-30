@@ -100,8 +100,18 @@ play it and say where it departs. Until then, in fleet work:
   it and the `[play]` line is replaced by the reading. A screenshot or a
   memory may be of another platform, such as the PS1; the PC exe is the spec.
 - "Follow the exe or keep ours?" is never a question: follow the exe.
+- Scope is the exe's too. What the exe does is built the way it does it, and
+  what it does not do is not built. A remake departure already on master — a
+  play-only factor such as `WALK_SCALE`, an input or a screen the exe lacks —
+  is removed; a feature the exe has, such as a pad's analog steering, is
+  built. Neither is put to the owner.
+- The enemy AI is read from the exe like the rest: [../ai.md](../ai.md)'s
+  "our own brain" waits until after rc1.
+- The PC release's computer pigs stand still where they should walk `[play]`.
+  Why is a `read`; what the remake does about it is the owner's ruling once
+  that read is merged.
 - `needs-owner` is left for what no source holds: what the remake does where
-  the original has nothing, and scope.
+  the original has nothing.
 
 This replaces, for fleet work until rc1, the line in
 [../../CLAUDE.md](../../CLAUDE.md) that play's memory beats an ambiguous
