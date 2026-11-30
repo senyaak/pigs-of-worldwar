@@ -52,8 +52,9 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   whatever the pig's heading is (`lib/game/barrel.ts` `carrierHeading`). A
   tank has no turret that turns on its own: left and right turn the hull, and
   aiming at something means pointing the hull at it. The exe's vehicle bearing
-  also carries the hull's tilt; nothing tilts here yet
-  ([b28-vehicles.md](../todo/b28-vehicles.md)).
+  also carries the hull's lean; here the barrel is drawn leaning with its hull
+  ([vehicles.md](vehicles.md) § The hull leans with the ground) but the round
+  still leaves level ([b28-vehicles.md](../todo/b28-vehicles.md)).
 
 - `[exe]` **The round leaves from the barrel's tip** — the hinge plus the tip
   down the tilted barrel (0x43EC90) — and a tip under the ground is put 64 over

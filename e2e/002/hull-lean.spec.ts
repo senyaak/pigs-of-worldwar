@@ -1,0 +1,205 @@
+// PHASE 002 (app) — A HULL ON A SLOPE IS DRAWN LEANING WITH THE GROUND.
+//
+// `[exe]` objects/vehicle-collision.md § Setting the hull down: 0x49E610 turns
+// a hull toward the ground under four corner probes, and the constructor runs
+// it four times as the hull is built (0x49E200). The numbers are pinned
+// headless (unit/hullLean.spec.ts); this is what the player sees: OASIS's
+// parked TANKs, the first a campaign puts in reach (mission 8), read off the
+// DRAWN nodes and checked on the canvas (docs/testing.md § A debug read is not
+// a paint check).
+
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+
+import { parsePmg } from '../../src/lib/formats/pmg'
+import { parsePog } from '../../src/lib/formats/pog'
+import { HULL_SHAPES } from '../../src/lib/game/hullBody'
+import { leanAtBuild, leanBasis, levelLean } from '../../src/lib/game/hullLean'
+import type { HullLean } from '../../src/lib/game/hullLean'
+import { boxOf } from '../../src/lib/game/obstacles'
+import type { Obstacle } from '../../src/lib/game/obstacles'
+import { TerrainQuery } from '../../src/lib/game/terrain'
+import { VEHICLE_NAMES } from '../../src/lib/game/vehicles'
+import { expect, test } from '../app'
+import { swapMap } from '../controller'
+import { GAME_DIR, PHASE_ENV } from '../launch'
+import { openBattle } from '../load'
+
+type Page = import('@playwright/test').Page
+type Rgb = [number, number, number]
+
+interface Spot {
+  x: number
+  y: number
+  z: number
+}
+
+/** A hull as the scene draws it (three/debug.ts, `DrawnHull`). */
+interface Drawn {
+  along: Spot
+  across: Spot
+  alongWorld: Spot
+  centreWorld: Spot
+}
+
+/** What this spec asks of the debug surface: the app's own `pow.debug`. */
+interface HullDebug {
+  hull(id: number): Drawn | null
+  paintLean(live: boolean): void
+  lensFrom(eye: Spot, at: Spot): { width: number; height: number }
+  pixelsFrom(eye: Spot, at: Spot, spots: readonly (readonly [number, number])[]): Rgb[]
+}
+
+const MAP = 'OASIS'
+const TANK = VEHICLE_NAMES.indexOf('TANK')
+
+/** One of OASIS's tanks, with the lean the engine gives it as it is built —
+ * worked out here from the map's own files, not read back from the app. */
+interface Parked {
+  id: number
+  box: Obstacle
+  lean: HullLean
+  /** How much higher the ground is under its +z side than under its −z side,
+   * and under its nose than its tail, at its corner probes (Y-down, so a
+   * positive rise is a smaller height). */
+  rise: { across: number; along: number }
+}
+
+const parked = (): Parked[] => {
+  const maps = path.join(GAME_DIR, 'Maps')
+  const query = new TerrainQuery(parsePmg(readFileSync(path.join(maps, `${MAP}.PMG`))))
+  const ground = (x: number, z: number): number => query.height(x, z)
+  const shape = HULL_SHAPES[TANK]
+  return parsePog(readFileSync(path.join(maps, `${MAP}.POG`)))
+    .filter((one) => one.name.toUpperCase() === 'TANK')
+    .map((one) => {
+      const box = boxOf(one)
+      const lean = levelLean()
+      leanAtBuild(lean, box, shape, ground)
+      const level = leanBasis(box.turn, levelLean())
+      const at = (local: Spot): number => {
+        const p = level(local)
+        return ground(box.x + p.x, box.z + p.z)
+      }
+      return {
+        id: one.id,
+        box,
+        lean,
+        rise: {
+          across: at({ x: 0, y: 0, z: -shape.along / 2 }) - at({ x: 0, y: 0, z: shape.along / 2 }),
+          along: at({ x: -shape.across / 2, y: 0, z: 0 }) - at({ x: shape.across / 2, y: 0, z: 0 })
+        }
+      }
+    })
+}
+
+const drawnHull = (page: Page, id: number): Promise<Drawn | null> =>
+  page.evaluate((id) => (window as unknown as { pow: { debug: HullDebug } }).pow.debug.hull(id), id)
+
+/**
+ * What a lens 1300 out along the hull's length and 400 above it sees, looking
+ * back at its middle: a grid over the middle of the frame, drawn leaning, drawn
+ * level, and drawn leaning again — the last is the control, the same look with
+ * nothing changed.
+ */
+const leaningAndLevel = (page: Page, drawn: Drawn): Promise<{ leaning: Rgb[]; level: Rgb[]; again: Rgb[] }> =>
+  page.evaluate(
+    (drawn) => {
+      const { debug } = (window as unknown as { pow: { debug: HullDebug } }).pow
+      const at = drawn.centreWorld
+      const eye = {
+        x: at.x + drawn.alongWorld.x * 1300,
+        y: at.y + drawn.alongWorld.y * 1300 + 400,
+        z: at.z + drawn.alongWorld.z * 1300
+      }
+      const { width, height } = debug.lensFrom(eye, at)
+      const spots: [number, number][] = []
+      for (let across = -30; across <= 30; across++) {
+        for (let down = -30; down <= 30; down++) {
+          spots.push([
+            Math.floor(width / 2 + (across * width) / 150),
+            Math.floor(height / 2 + (down * height) / 150)
+          ])
+        }
+      }
+      const leaning = debug.pixelsFrom(eye, at, spots)
+      debug.paintLean(false)
+      const level = debug.pixelsFrom(eye, at, spots)
+      debug.paintLean(true)
+      const again = debug.pixelsFrom(eye, at, spots)
+      return { leaning, level, again }
+    },
+    drawn
+  )
+
+/** How far apart two pixels may be, over the three channels, and still be the
+ * same thing drawn. */
+const SAME = 24
+
+/** How many of two frames' spots show something else. */
+const differing = (a: readonly Rgb[], b: readonly Rgb[]): number =>
+  a.filter(
+    (pixel, index) =>
+      Math.abs(pixel[0] - b[index][0]) + Math.abs(pixel[1] - b[index][1]) + Math.abs(pixel[2] - b[index][2]) > SAME
+  ).length
+
+/** The two axes a lean gives, in game space. */
+const axes = (box: Obstacle, lean: HullLean): { along: Spot; across: Spot } => {
+  const basis = leanBasis(box.turn, lean)
+  return { along: basis({ x: 1, y: 0, z: 0 }), across: basis({ x: 0, y: 0, z: 1 }) }
+}
+
+test.beforeAll(() => {
+  if (!existsSync(PHASE_ENV)) {
+    throw new Error('phase 002 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
+  }
+})
+
+test("OASIS's tanks are drawn leaning the way the ground under them does", async ({ app }) => {
+  const { page } = app
+  await openBattle(page)
+  expect(await swapMap(page, MAP)).toBe(true)
+
+  // Six TANKs on OASIS (lib/game/vehicles.ts, measured over the 61 POGs).
+  const tanks = parked()
+  expect(tanks.length).toBe(6)
+
+  for (const tank of tanks) {
+    const drawn = await drawnHull(page, tank.id)
+    expect(drawn, `TANK #${tank.id} is not drawn`).not.toBeNull()
+    if (!drawn) continue
+    // The drawn node wears the lean four builds give it.
+    // exe: objects/vehicle-collision.md, 0x49E200 — four leans as it is built.
+    const want = axes(tank.box, tank.lean)
+    for (const [name, got, expected] of [
+      ['along', drawn.along, want.along],
+      ['across', drawn.across, want.across]
+    ] as const) {
+      expect(Math.abs(got.x - expected.x), `TANK #${tank.id} ${name} x`).toBeLessThan(1e-3)
+      expect(Math.abs(got.y - expected.y), `TANK #${tank.id} ${name} y`).toBeLessThan(1e-3)
+      expect(Math.abs(got.z - expected.z), `TANK #${tank.id} ${name} z`).toBeLessThan(1e-3)
+    }
+    // …and it leans TOWARD the higher ground, never away: the side over the
+    // higher ground is drawn higher (Y-down, so its y is smaller).
+    // exe: 0x49E610 turns away what is left between the hull and the ground.
+    if (tank.lean.roll !== 0) expect(Math.sign(-drawn.across.y)).toBe(Math.sign(tank.rise.across))
+    if (tank.lean.pitch !== 0) expect(Math.sign(-drawn.along.y)).toBe(Math.sign(tank.rise.along))
+  }
+
+  // At least one of them stands on a slope it leans on — the one this map is
+  // in the spec for.
+  const steepest = [...tanks].sort(
+    (a, b) => Math.hypot(b.lean.pitch, b.lean.roll) - Math.hypot(a.lean.pitch, a.lean.roll)
+  )[0]
+  expect(Math.hypot(steepest.lean.pitch, steepest.lean.roll), 'no OASIS tank leans').toBeGreaterThan(16)
+
+  // On the canvas: looked at down its length, the leaning hull and the same
+  // hull drawn level cover different pixels; the same look twice does not.
+  const drawn = await drawnHull(page, steepest.id)
+  if (!drawn) throw new Error('the steepest tank is not drawn')
+  const frames = await leaningAndLevel(page, drawn)
+  expect(differing(frames.leaning, frames.again), 'the look is not still').toBe(0)
+  expect(differing(frames.leaning, frames.level), 'the lean is not on the canvas').toBeGreaterThan(100)
+
+  expect(app.errors()).toEqual([])
+})

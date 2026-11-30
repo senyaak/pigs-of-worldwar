@@ -127,6 +127,10 @@ export interface MountShot {
   turn: number
   /** The barrel's tilt in the 4096-unit circle, positive up. */
   tilt: number
+  /** How the hull leans, 4096ths about its own z and x after the yaw — level
+   * for anything but a hull (lib/game/hullLean.ts, `HullLean`). */
+  pitch: number
+  roll: number
 }
 
 export interface BattleSnapshot {
