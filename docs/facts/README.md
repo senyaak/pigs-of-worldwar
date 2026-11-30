@@ -86,7 +86,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/projectile-mark.md](weapons/projectile-mark.md) — a white "!" over a laid mine, a countdown over a burning fuse
 - [weapons/projectile-models.md](weapons/projectile-models.md) — a thrown grenade is drawn as `WE_GRE2`, a roller as `WE_ROLL`, a gas grenade as `WE_SMOK2`, all off the map
 - [weapons/reachable.md](weapons/reachable.md) — which skills a player can get, and where: kits, crates, mounts and every drop
-- [weapons/shockwave.md](weapons/shockwave.md) — the ace's shockwave throws everything near it, the ace too
+- [weapons/shockwave.md](weapons/shockwave.md) — the ace's shockwave throws every pig near it, never the ace
 - [weapons/shotgun.md](weapons/shotgun.md) — ten pellets, capped and multiplied
 - [weapons/suicide.md](weapons/suicide.md) — the suicide is seen before it lands
 - [weapons/super-airburst.md](weapons/super-airburst.md) — the super airburst bursts and throws two whole airbursts

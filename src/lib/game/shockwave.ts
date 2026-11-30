@@ -12,9 +12,14 @@
 // - **fifteen points over a field of 2048, at a FORCE of 9750**, the hardest
 //   throw in the game (0x47CD06) — literals in the instruction stream, as the
 //   suicide's are, so they live here and not on a row;
-// - and none of the suicide's three removal calls: the pig is still in the
-//   world when its own burst sweeps it, so **the shockwave hurts and throws
-//   the pig that used it**, from the core — fifteen points and straight up.
+// - and none of the suicide's three removal calls — the pig stays in the
+//   world — yet **the shockwave neither hurts nor throws the pig that used
+//   it**. Just before the burst the arm sets the user's flash timer to 2
+//   (0x47CCC8) and takes its body out of the physics (0x47CCD6); the burst
+//   sweeps once, on its first update, which comes with that timer at 2 or 1,
+//   never at the 0 that puts the body back, and the sweep's candidate builder
+//   skips a body out of the physics (0x406A3F). Everyone else in reach takes
+//   the share and the throw.
 //
 // WHEN it lands is the exe's shape, the same as the MEDIC kit's
 // (lib/game/firstAid.ts): the press is `Pig::Fire`'s arm 0x469501, which asks
@@ -84,11 +89,13 @@ export function createShockwave(world: ShockwaveWorld, emit: Emit): Shockwave {
     return clipSeconds(world.clips[clip])
   }
 
-  /** The clip is out: the arm. The burst is centred on the pig, which is
-   * still in the world — so it takes the core's fifteen and the core's throw
-   * like anything else in reach. */
+  /** The clip is out: the arm. The burst is centred on the pig, and the pig
+   * is out of its sweep — its body is out of the physics for the whole of the
+   * burst's one sweep (`weapons/fire/hero-five.md` § 56, 0x47CCC8, 0x47CCD6,
+   * 0x406A3F) — so it hurts and throws everybody in reach but the user. */
   const land = (pig: Pig): void => {
     const at = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
+    const others = (): Pig[] => world.pigs().filter((other) => other !== pig)
     burst(
       at,
       {
@@ -97,7 +104,7 @@ export function createShockwave(world: ShockwaveWorld, emit: Emit): Shockwave {
         effect: SUICIDE_EFFECT_ID,
         force: SHOCKWAVE_FORCE
       },
-      world,
+      { ...world, pigs: others },
       emit,
       pig.id
     )

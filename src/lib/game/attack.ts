@@ -72,8 +72,8 @@ export interface AttackParts {
   sacrifice: { begin(pig: Pig): boolean }
   /** …and the first-aid kit, laid on the pig itself (lib/game/firstAid.ts). */
   firstAid: { begin(pig: Pig): boolean }
-  /** …and the ACE's shockwave, whose burst sweeps the pig that set it off
-   * (lib/game/shockwave.ts). */
+  /** …and the ACE's shockwave, whose burst sweeps everyone near the pig
+   * that set it off but that pig (lib/game/shockwave.ts). */
   shockwave: { begin(pig: Pig): boolean }
   /** The JETPACK (lib/game/jetpack.ts): it takes off at the end of the
    * shot's fuse the way a round leaves, and a press while somebody rides it

@@ -2,10 +2,12 @@
 //
 // The arm is 0x47CCA0 (`weapons/fire/hero-five.md` in the disasm repo): the
 // suicide's arm with the pig left standing — `0x487AD0(x, z, 0x56, 0x800, 1,
-// 0x2616, 0x780)`, fifteen points over a field of 2048 at a force of 9750,
-// and none of the suicide's three removal calls, so the burst sweeps the pig
-// that set it off as well. It runs at the END of clip 81, after the ten-frame
-// fuse (the end-of-sequence byte map 0x473638, `weapons/espionage.md`).
+// 0x2616, 0x780)`, fifteen points over a field of 2048 at a force of 9750.
+// The pig stays in the world, but out of its own burst: the arm's flash
+// timer of 2 keeps its body out of the physics through the burst's one sweep
+// (§ 56, 0x47CCC8, 0x47CCD6, 0x406A3F). It runs at the END of clip 81, after
+// the ten-frame fuse (the end-of-sequence byte map 0x473638,
+// `weapons/espionage.md`).
 // lib/game/shockwave.ts.
 
 import { test, expect } from '@playwright/test'
@@ -18,9 +20,8 @@ import {
   createShockwave
 } from '../src/lib/game/shockwave'
 import { SACRIFICE_BLAST } from '../src/lib/game/suicide'
-import { SUICIDE_EFFECT_ID, flingSpeed } from '../src/lib/game/blast'
+import { SUICIDE_EFFECT_ID } from '../src/lib/game/blast'
 import { BLAST_CORE, blastReach, lobOf } from '../src/lib/game/grenade'
-import { isDead } from '../src/lib/game/health'
 import { amountOf, give, UNLIMITED } from '../src/lib/game/inventory'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { SKILL } from '../src/lib/game/skills'
@@ -116,25 +117,23 @@ test('fifteen points over 2048, at a force of 9750', { tag: '@nodata' }, () => {
   expect(SHOCKWAVE_FORCE).toBeGreaterThan(lobOf(38)!.force)
 })
 
-test('the user is hurt and thrown by its own burst, and lives', { tag: '@nodata' }, () => {
-  const [ace] = squad([])
-  const world = field([ace])
+test('the user is neither hurt nor thrown by its own burst', { tag: '@nodata' }, () => {
+  const [ace, near] = squad([{ x: 1000, z: 0 }])
+  const world = field([ace, near])
   const before = ace.health
   use(world, ace)
-  // exe: 0x47CCA0 — none of the suicide's removal calls (0x4A8BA0 /
-  // 0x4A9EE0 / 0x4A9E50), so the pig is in its own sweep, at the core:
-  // the whole fifteen…
-  expect(ace.health).toBe(before - 15)
-  expect(isDead(ace)).toBe(false)
-  const hit = world.events.find((event) => event.kind === 'damaged' && event.pig === ace.id)
-  expect(hit).toMatchObject({ amount: 15, blow: true })
-  // …and the whole force, straight up — a burst inside the footprint goes up
-  // (lib/game/tumble.ts, `hurlVelocity`); up is negative y in game space.
-  const flung = world.thrown.get(ace.id)
-  expect(flung).toBeDefined()
-  expect(flung!.vx).toBe(0)
-  expect(flung!.vz).toBe(0)
-  expect(flung!.vy).toBeCloseTo(-flingSpeed(SHOCKWAVE_FORCE, 1), 6)
+  // The burst went off, centred on the ACE, and found the pig beside it…
+  expect(world.events.filter((event) => event.kind === 'blasted')).toHaveLength(1)
+  expect(world.thrown.has(near.id)).toBe(true)
+  // exe: weapons/fire/hero-five.md § 56 — the arm sets the user's flash
+  // timer to 2 (0x47CCC8) and raises its body's out-of-the-physics bit
+  // (0x47CCD6); the burst's one sweep (0x48A587) comes with the timer at 2 or
+  // 1, before 0x476CE0 lowers the bit, and the candidate builder skips that
+  // body (0x406A3F). So the ACE takes none of the fifteen…
+  expect(ace.health).toBe(before)
+  expect(world.events.some((event) => event.kind === 'damaged' && event.pig === ace.id)).toBe(false)
+  // …and none of the throw.
+  expect(world.thrown.has(ace.id)).toBe(false)
 })
 
 test('everything in reach is thrown with it, and it is the suicide burst', { tag: '@nodata' }, () => {
@@ -177,11 +176,12 @@ test('nothing lands before the fuse and the clip have run', { tag: '@nodata' }, 
   expect(world.events).toContainEqual({ kind: 'clip', pig: ace.id, index: 81, once: true })
   expect(world.wave.running()).toBe(true)
   expect(ace.health).toBe(before)
+  expect(world.events.some((event) => event.kind === 'blasted')).toBe(false)
   // exe: the end-of-sequence byte map 0x473638 hands 56 to the fire
   // dispatcher — the burst is at the clip's end.
   world.wave.update(CLIP_FRAMES / CLIP_FPS)
   expect(world.wave.running()).toBe(false)
-  expect(ace.health).toBe(before - 15)
+  expect(world.events.filter((event) => event.kind === 'blasted')).toHaveLength(1)
 })
 
 test('the ACE keeps it, and a crate-given one is spent and put away', { tag: '@nodata' }, () => {
@@ -202,5 +202,6 @@ test('the ACE keeps it, and a crate-given one is spent and put away', { tag: '@n
   use(field([grunt]), grunt)
   expect(amountOf(grunt.carrying, SKILL.SHOCKWAVE)).toBe(0)
   expect(grunt.holding).toBeNull()
-  expect(grunt.health).toBe(before - 15)
+  // exe: § 56 — whoever uses it is out of its own burst (0x47CCD6, 0x406A3F).
+  expect(grunt.health).toBe(before)
 })
