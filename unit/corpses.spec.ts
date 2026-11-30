@@ -258,10 +258,11 @@ test('an overkill skips the CLIP — and its bang is wider and weaker', { tag: '
 test('a death in the water sinks WHILE the clip plays and goes off down there', { tag: '@nodata' }, () => {
   // Flat water at elevation zero — the shipped shape: the bed sits AT the
   // waterline, so the descent deliberately has no floor (lib/game/corpses.ts,
-  // SINK_SPEED).
+  // SINK_SPEED). Type 4 under the water bit: the wet death is that type in
+  // the water (exe: damage/remains.md, 0x46fac3), and the swim's (0x46ad8b).
   const query = terrain(
     () => 0,
-    () => ({ type: 0x20 })
+    () => ({ type: 0x24 })
   )
   const anim = stubAnim()
   const events: BattleEvent[] = []

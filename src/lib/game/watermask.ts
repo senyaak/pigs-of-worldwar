@@ -52,7 +52,6 @@ import {
   tileUvs
 } from '../formats/pmg'
 import type { TerrainBlock } from '../formats/pmg'
-import { SWAMP_TILE } from './terrain'
 import type { WaterMask } from './terrain'
 
 /** The slice of a decoded texture the mask needs: which colour every texel
@@ -120,7 +119,7 @@ function cellGrid(blocks: TerrainBlock[]): { cells: Cell[][]; minX: number; minZ
       cells[rowBase + Math.floor(tile / TILES_PER_SIDE)][colBase + (tile % TILES_PER_SIDE)] = {
         texture: t.texture,
         rotateFlip: t.rotateFlip,
-        water: (t.type & TILE_WATER) !== 0 && (t.type & 0x1f) !== SWAMP_TILE
+        water: (t.type & TILE_WATER) !== 0
       }
     }
   }
@@ -148,8 +147,9 @@ const PROBES = [
 
 /**
  * Build the mask, or null when the map has nothing to answer with.
- * `wet(x, z)` answers for a world point; callers gate it behind the tile's
- * own water flag too (TerrainQuery.isWater does).
+ * `wet(x, z)` answers for a world point as `IsInWater` (0x4a6fa0) does: the
+ * tile's water bit, then the art, and no type — the swim's type test is
+ * `TerrainQuery.isWater`'s.
  */
 export function buildWaterMask(blocks: TerrainBlock[], textures: TerrainArt[]): WaterMask | null {
   const kinds = textures.map((art) => textureKind(art.palette))

@@ -42,7 +42,7 @@ import { ANIM, createLocomotion, inWater, restingY, updateLocomotion } from './l
 import type { Intent, LocomotionState } from './locomotion'
 import { withPigs } from './obstacles'
 import type { Obstruction } from './obstacles'
-import { THROWN_LIMIT, WORLD_LIMIT, clampToWorld } from './terrain'
+import { THROWN_LIMIT, WATER_TYPES, WORLD_LIMIT, clampToWorld } from './terrain'
 import type { TerrainQuery } from './terrain'
 import type { Tumbles } from './tumble'
 import { RAYS, RAY_TILES } from './walkAway'
@@ -66,9 +66,6 @@ export const ARRIVED = 0x4c
 
 /** The tiles a target may be on: 8..0x37 on either axis (0x472EC9). */
 const inTheBox = (tile: number): boolean => tile >= 8 && tile < 0x38
-
-/** The two masked types water is passed over on (0x472F65..0x472F6F). */
-const WATER_TYPES = new Set([4, 11])
 
 /**
  * The box test of the counter: ±0x3000 inclusive is inside (`jl`/`jg`,

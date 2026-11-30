@@ -44,13 +44,23 @@ export const HEIGHT_SCALE = 1
 export const fromExeY = (units: number): number => (units * HEIGHT_SCALE) / 2
 
 /**
- * The swamp bank's terrain type. Nothing about it makes a pig scramble: that is
- * the walk in a wall (`ANIM.SCRAMBLE`, lib/game/locomotion.ts). A wet point of
- * it poisons in the water tail of `UpdateGroundState` (0x470085..0x4700de,
- * `movement/clips.md`), which is not built; it is also the grippiest entry in
- * the material table — friction 0.90 against 0.10 for the slipperiest.
+ * The swamp's terrain type. Nothing about it makes a pig scramble: that is
+ * the walk in a wall (`ANIM.SCRAMBLE`, lib/game/locomotion.ts). It is one of
+ * the two types a pig swims in (`WATER_TYPES`), where its art is wet. A wet
+ * point of it poisons in the water tail of `UpdateGroundState`
+ * (0x470085..0x4700de, `movement/clips.md`), which is not built; it is also
+ * the grippiest entry in the material table — friction 0.90 against 0.10 for
+ * the slipperiest.
  */
 export const SWAMP_TILE = 11
+
+/**
+ * The masked terrain types water is, given the tile's water bit: 4, the open
+ * water, and 11, the swamp. `Pig::Walk` takes its swim slot only on these two
+ * (`cmp eax,4` / `cmp eax,0Bh`, 0x46ad8b..0x46ad93, water/mask.md), and the
+ * shore search passes over them (0x472F65..0x472F6F, water/notes.md).
+ */
+export const WATER_TYPES: ReadonlySet<number> = new Set([4, SWAMP_TILE])
 
 /**
  * THE LINE: where a pig's own feet stop (exe 0x3000, an immediate compiled into
@@ -128,8 +138,11 @@ export function fitWaterElevation(blocks: TerrainBlock[]): number | null {
  * animated water grid where the ground now is not. The texel analysis is
  * not reproduced; the stand-in classes a tile open water when it CARRIES
  * the water flag and LIES at or under the water level — which is what a
- * fully-watery texture sits on — and never for the swamp type, whose
- * mud banks are land whatever the flag says.
+ * fully-watery texture sits on — and never for the swamp type. That is
+ * the drawing only, and a gap: a pig swims the swamp's wet art
+ * (`TerrainQuery.isWater`), but how the exe fits and draws water over
+ * type 11 ("Fitting water." seeds from type-11 vertices, 0x451b20,
+ * water/drawing.md) is not read through, so its tiles stay ground here.
  */
 export function isOpenWaterTile(
   block: TerrainBlock,
@@ -560,19 +573,20 @@ export class TerrainQuery {
   /**
    * Is (x, z) water — swimming, not walking?
    *
-   * The bit is only a PREFILTER in the original: `IsInWater` (0x4a6fa0)
-   * tests bit 5 and then asks `afIsPointWatery` (_d3d.dll 0x10010210),
-   * which answers from the ART — the texel under the point must be a
-   * water colour. That is how a pig stands on the painted dry half of a
-   * shore tile and swims one step on. With a mask attached
-   * (lib/game/watermask, learnt from the map's own pure-water art) this
-   * does the same; without one the flag decides alone. The swamp type stays
-   * out of the water wholesale either way.
+   * Three questions, the ones `Pig::Walk` asks before its swim slot
+   * (0x46ad87..0x46ade6, water/mask.md): the masked type is one of
+   * `WATER_TYPES`, 4 or 11; the tile carries the water bit; and the ART
+   * says wet. The last two are `IsInWater` (0x4a6fa0), which asks no type:
+   * the bit is only a PREFILTER, and `afIsPointWatery` (_d3d.dll
+   * 0x10010210) answers from the texels under the point. That is how a pig
+   * stands on the painted dry half of a shore or a swamp and swims one step
+   * on. With a mask attached (lib/game/watermask) this does the same;
+   * without one the bit decides alone.
    */
   isWater(x: number, z: number): boolean {
     const tile = this.tileAt(x, z)
     if (tile === null || (tile.type & TILE_WATER) === 0) return false
-    if ((tile.type & 0x1f) === SWAMP_TILE) return false
+    if (!WATER_TYPES.has(tile.type & 0x1f)) return false
     return this.waterMask === null ? true : this.waterMask.wet(x, z)
   }
 
