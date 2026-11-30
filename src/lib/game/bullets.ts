@@ -51,9 +51,17 @@ const MUZZLE: Record<number, Point> = {
   13: { x: 28, y: 36, z: 376 },
   14: { x: 82, y: 24, z: 470 },
   15: { x: 146, y: -28, z: 256 },
+  /** 16 GUIDED MISSILE is the ROCKET's row 1 as well: the byte map gives index
+   * 10 the byte 7, whose arm 0x47A076 picks row 1 (`weapons/missiles.md`). It
+   * is fired by lib/game/guided.ts, not here. */
+  16: { x: 146, y: -28, z: 256 },
   17: { x: 44, y: 36, z: 350 },
   18: { x: 44, y: 36, z: 350 }
 }
+
+/** Where this skill's muzzle sits off the HAND bone (`MUZZLE`), or null for
+ * a skill whose row is not transcribed. */
+export const muzzleOffset = (skill: number): Point | null => MUZZLE[skill] ?? null
 
 /**
  * How near a bullet has to pass A PIG. The exe gives every gun's projectile a

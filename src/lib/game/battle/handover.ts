@@ -155,6 +155,7 @@ export const focus = (core: BattleCore, pig: Pig): void => {
     firstAid,
     shockwave,
     jetpack,
+    guided,
     emit,
     computer,
     sights,
@@ -200,6 +201,8 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   shockwave.reset()
   // …and a jetpack belongs to the pig that took off on it.
   jetpack.reset()
+  // …and a guided missile to the pig that fired it.
+  guided.reset()
   state.riding = false
   // A turn is a fresh start for the machine too (lib/game/ai.ts) — and the
   // moment its SEAT is decided (`machineTurn` above). The hands let go of

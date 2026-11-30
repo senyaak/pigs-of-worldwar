@@ -63,6 +63,7 @@ const rig = (): { attack: ReturnType<typeof createAttack>; barks: () => number }
     firstAid: { begin: () => false },
     shockwave: { begin: () => false },
     jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
+    guided: { launch: () => false, detonate: () => false, live: () => false },
     mines: { lay: () => false },
     sights: { refuse: () => {} } as unknown as Sights,
     anim: {} as unknown as Anim,

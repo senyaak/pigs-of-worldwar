@@ -93,6 +93,8 @@ export const SKILL = {
   BAYONET: 3,
   RIFLE: 7,
   SNIPER_RIFLE: 11,
+  /** The missile the player flies by hand (lib/game/guided.ts). */
+  GUIDED_MISSILE: 16,
   GRENADE: 19,
   BAZOOKA: 29,
   TNT: 37,

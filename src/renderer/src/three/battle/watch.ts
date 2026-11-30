@@ -21,6 +21,27 @@ import { inFlight } from './subject'
 export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): void => {
   const { dropInArt, chase, subject, state } = core
   const acting = soldier.pig.id === state.now.acting
+  // THE GUIDED MISSILE is RIDDEN: the fire arm hands the camera the missile
+  // in mode 4 (0x47ABF3, `weapons/missiles.md`), the weapon-in-hand chase, on
+  // the missile rather than the pig — behind it along its own heading, back
+  // and raised and looking past it, as the 'lob' view is behind a pig with a
+  // thrown weapon out (three/chase.ts). Which of mode 4's two stamps the row
+  // carries is whatever the last take-in-hand left (0x49F6F0), and the
+  // thrown one is the one drawn here.
+  const missile = state.now.missile
+  if (missile && acting) {
+    const at = drawnAt(core, 'missile', missile)
+    chase.follow(
+      { x: at.x, y: at.y, z: at.z, heading: Math.atan2(missile.vx, missile.vz), swimming: false },
+      at.y,
+      0,
+      delta,
+      'lob'
+    )
+    soldier.node.visible = true
+    state.lastView = 'missile'
+    return
+  }
   const bullet = inFlight(core)
   if (bullet && acting) {
     const at = drawnAt(core, `${state.now.bullets.length > 0 ? 'shot' : 'lob'}:${bullet.id}`, bullet)

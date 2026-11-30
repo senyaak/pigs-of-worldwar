@@ -153,6 +153,9 @@ export const exposeDebug = (core: SceneCore): void => {
         return { name, x: world.x, y: world.y, z: world.z, box }
       }),
     paintLobs: (live) => grenadeArt.show(live),
+    missile: () => engine.guided.state().missile,
+    paintMissile: (live) => core.missileArt.show(live),
+    missileDrawn: () => core.missileArt.drawn()[0] ?? null,
     marks: () =>
       markArt.drawn().map(({ text, at }) => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))

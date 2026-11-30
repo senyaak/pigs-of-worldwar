@@ -1,0 +1,49 @@
+# GUIDED MISSILE
+
+Skill 16. No class kit holds it; placed crates hand it over (crate value 15,
+[reachable.md](reachable.md)). Built: `lib/game/guided.ts` (the flight),
+the fire ladder (`lib/game/attack.ts`), the `steering` control set
+(`lib/game/controls.ts`, `lib/game/battle/steer.ts`) and the camera riding
+it (`three/battle/watch.ts`).
+
+- `[exe]` **It goes through the fire key like a gun**: no gauge, the battle
+  cry, the ten-frame fuse, and the launch at the fuse's end, at the guns'
+  full charge (`weapons/fire/gauge.md`, 0x493EEC; `weapons/missiles.md`,
+  the fire arm 0x47AB08). It spends the turn.
+- `[exe]` **It leaves** from the rocket's muzzle, row 1 of 0x4D0EE0 off the
+  hand (`weapons/missiles.md`, 0x47CF68 → 0x47A076), along the aim — never
+  under 45° (0x46A86D) — and the pig's heading, at **249 a frame**, and flies
+  straight at that speed: its velocity is set along its own angles every
+  frame (0x436AAB), so it neither falls nor slows.
+- `[exe]` **The walk keys fly it**, 0x40 of a turn (5.6°) a frame on each
+  axis while held: forward (the pad's UP) noses it DOWN, back noses it up,
+  left and right turn it the way they turn a pig (0x494888..0x4948E9). The
+  nose never reaches straight up or straight down: a turn that would take it
+  there is refused (0x435EB0). The yaw is free (0x435EF0). While it flies the
+  pig is not driven at all.
+- `[exe]` **It goes off** on the ground, a box or a pig — on any contact, in
+  both handlers (0x437F37, 0x438481) — or by itself after 750 frames and up
+  to seven more (0x436AB0), thirty seconds at the exe's frame: seventy-five
+  points at the core over 2048, force 5200, effect 0x48 (0x433133). Its
+  firer is out of the world for the ten-frame launch hold (0x47A241). Into
+  water it goes out without a burst (0x437CC2).
+- `[exe]` **A second FIRE press blows it up where it is**, from its first
+  frame: row 34 carries the hand-detonate flag and its flight state is never
+  one the routine turns away (0x494839, 0x435BB3..0x435BCD).
+- `[exe]` **The camera rides it** in mode 4 (0x47ABF3): drawn with the
+  remake's mode-4 rig, the `lob` view, behind the missile along its heading.
+  The launch is `L_ROC` at volume 100, pitch 110 (0x47AB08).
+- `[gap]` **Which of mode 4's two stamps it rides with** — 3500 and the look
+  1536 past it, or 1500 and the look on it — is whatever the last
+  take-in-hand of a thrown weapon or a blade left in the row (0x49F6F0);
+  16's own take-in-hand stamps nothing. The remake draws the thrown one
+  ([#382](https://github.com/senyaak/pigs-of-worldwar/issues/382)).
+- `[gap]` **What is drawn** is a sphere of the kind's body size, 35
+  (0x4A8ED5), as the 15 ROCKET's round is, not the `WE_ROCKT` model both
+  rows name ([#383](https://github.com/senyaak/pigs-of-worldwar/issues/383));
+  and its burst is drawn with the grenade's picture, as effect 0x48's row 16
+  has no picture of its own yet (lib/game/effectField.ts;
+  [#384](https://github.com/senyaak/pigs-of-worldwar/issues/384)).
+- `[gap]` The pad's analog halves (0x4948FB..0x494938) are not built: the
+  remake's controls have no analog stick
+  ([#385](https://github.com/senyaak/pigs-of-worldwar/issues/385)).

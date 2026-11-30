@@ -280,6 +280,7 @@ test('the press ARMS like a gun, and the take-off is at the end of the fuse', { 
       bail: () => false,
       live: () => up
     },
+    guided: { launch: () => false, detonate: () => false, live: () => false },
     mines: { lay: () => false },
     sights: { refuse: () => {}, angle: () => AIM_45 } as unknown as Sights,
     anim: { playOnce: () => {} } as unknown as Anim,

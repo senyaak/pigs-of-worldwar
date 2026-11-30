@@ -37,7 +37,7 @@ export const viewOf = (core: BattleCore): BattleView => {
 }
 
 export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> => {
-  const { game, grenades, jetpack, dropIn, computerTurn, sights, attack, state } = core
+  const { game, grenades, jetpack, guided, dropIn, computerTurn, sights, attack, state } = core
   return {
     // Over everything: a mission that has ended has ended.
     ending: state.ending !== null,
@@ -49,6 +49,9 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
     // A gauge filling is its OWN control set rather than a hole in the lock,
     // which is what it was for a commit and what play corrected.
     charging: attack.charging(),
+    // A GUIDED MISSILE in flight: the walk keys fly it and FIRE blows it up
+    // (0x494829, lib/game/guided.ts).
+    steering: guided.live(),
     // Something is still LIVE, and a second press of fire sets it off where
     // it lies — "пока граната летит, не могу взорвать её."
     // …and so does a JETPACK being ridden: the press lets go of it.

@@ -70,13 +70,26 @@ export const armed = (shot: Lobbed, row: Lob): boolean => shot.age >= fromExeFra
  */
 export function touchedPig(shot: Lobbed, row: Lob, pigs: readonly Pig[]): Pig | null {
   if (!row.contact || !armed(shot, row)) return null
-  const held = shot.age < fromExeFrames(LAUNCH_HOLD)
+  return pigTouching(shot, shot.owner, shot.age < fromExeFrames(LAUNCH_HOLD), pigs)
+}
+
+/**
+ * The pig a round's body touches at `at`, or null — whatever the round, once
+ * it is in a state that bursts on a touch. `owner` is passed over while
+ * `held` is up: its thrower is out of the world for the launch hold.
+ */
+export function pigTouching(
+  at: { x: number; y: number; z: number },
+  owner: number | undefined,
+  held: boolean,
+  pigs: readonly Pig[]
+): Pig | null {
   for (const pig of pigs) {
     if (pig.gone) continue
-    if (held && pig.id === shot.owner) continue
-    const dx = shot.x - pig.position.x
-    const dy = shot.y - originY(pig.position.y, pig.body)
-    const dz = shot.z - pig.position.z
+    if (held && pig.id === owner) continue
+    const dx = at.x - pig.position.x
+    const dy = at.y - originY(pig.position.y, pig.body)
+    const dz = at.z - pig.position.z
     if (dx * dx + dy * dy + dz * dz <= TOUCH_REACH * TOUCH_REACH) return pig
   }
   return null

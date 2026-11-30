@@ -4,6 +4,7 @@
 // every view hangs its own part off it.
 
 import type { Pig } from '../../../lib/game/game'
+import type { GuidedState } from '../../../lib/game/guided'
 import type { ActionEnd } from '../actions/actions'
 import type { PigPlate } from '../contracts/overlay'
 import type { Controller } from './controller'
@@ -110,6 +111,14 @@ export interface DebugHooks {
   /** Take the lobs' meshes off the picture, or put them back, until the next
    * frame — drawn with and without, as `paintEffects` does for the effects. */
   paintLobs(live: boolean): void
+  /** The GUIDED MISSILE as the engine has it — game space, its angles in
+   * 4096ths — or null when none is up (lib/game/guided.ts). */
+  missile(): GuidedState['missile']
+  /** Take its sphere off the picture, or put it back; it stays until put
+   * back (three/shots.ts `show`). */
+  paintMissile(live: boolean): void
+  /** …and where its sphere is drawn, world space, or null when none is. */
+  missileDrawn(): { x: number; y: number; z: number } | null
   /** Every mark hung over a projectile — the "!" over a laid mine, the
    * countdown over a fuse — what it reads and its anchor, world space
    * (three/projectileMarks.ts). */

@@ -1,0 +1,358 @@
+// PHASE 002 (domain) — 16 GUIDED MISSILE: flown by the player. Pure.
+//
+// Read whole in `weapons/missiles.md` (the disasm repo): kind 34's row at
+// 0x4C2580, the powered state 4 (0x436A87), the pad's steering of the shot
+// parked on the pig (0x494829 → 0x435EB0 / 0x435EF0), the hand-detonate
+// 0x435B90, the a2 tests of both contact handlers (0x437F37, 0x438481) and
+// the destructor 0x433133. Every number asserted here says where it was
+// read; the frame-by-frame ones are the exe's per-frame arithmetic, stepped
+// once per `FRAME_SECONDS` (lib/game/jetpack.ts says why that clock).
+
+import { test, expect } from '@playwright/test'
+
+import { createAttack } from '../src/lib/game/attack'
+import type { AttackParts } from '../src/lib/game/attack'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { GUIDED_EFFECT_ID } from '../src/lib/game/blast'
+import { Game } from '../src/lib/game/game'
+import type { Pig } from '../src/lib/game/game'
+import {
+  FUSE_FRAMES,
+  FUSE_JITTER,
+  GUIDED_BLAST,
+  GUIDED_DAMAGE,
+  GUIDED_FORCE,
+  GUIDED_KIND,
+  LAUNCH_SPEED,
+  STEER,
+  createGuided,
+  padTurn,
+  pitchBy,
+  yawBy
+} from '../src/lib/game/guided'
+import { modeOf, readControls } from '../src/lib/game/controls'
+import type { Held, Situation } from '../src/lib/game/controls'
+import { NO_OBSTACLES } from '../src/lib/game/obstacles'
+import { SKILL } from '../src/lib/game/skills'
+import { endsTurn } from '../src/lib/game/spend'
+import { yawOfHeading } from '../src/lib/game/targeting'
+import { TILE_WATER } from '../src/lib/formats/pmg'
+import type { BattleEvent } from '../src/lib/game/events'
+import type { Bullets } from '../src/lib/game/bullets'
+import type { Lobs } from '../src/lib/game/lobs'
+import type { Strikes } from '../src/lib/game/strikes'
+import type { Heals } from '../src/lib/game/healing'
+import type { Sights } from '../src/lib/game/sights'
+import type { Anim } from '../src/lib/game/anim'
+import { BARREL_SOUND, BATTLE_SOUNDS } from '../src/renderer/src/audio/battle'
+import { terrain } from './fixture'
+import { press } from './weapons/kit'
+
+/** 45° up in the aim's own units — the floor skill 16 is aimed from
+ * (0x46A86D, lib/game/aim.ts). */
+const AIM_45 = 512
+/** Pigs standing at these points, on flat ground, heading 0. */
+const field = (...at: { x: number; z: number }[]): Pig[] => {
+  const game = new Game({
+    players: [{ name: 'A', pigNames: at.map((_, i) => `pig${i}`) }],
+    spawns: at.map(({ x, z }) => ({ x, z, heading: 0, pigClass: 0 }))
+  })
+  return game.players.flatMap((player) => player.pigs)
+}
+
+/** How high over the ground the stub hand holds the muzzle. */
+const HAND = 300
+
+/** A guided missile over ground at height 0 (or water), recording what it
+ * says. `roll` is the battle's stream, pinned; the hand is `HAND` over the
+ * pig's feet. */
+const rig = (pigs: Pig[], { roll = 0, wet = false } = {}) => {
+  const events: BattleEvent[] = []
+  const guided = createGuided(
+    {
+      pigs: () => pigs,
+      targets: [],
+      present: () => true,
+      training: false,
+      query: wet ? terrain(() => 0, () => ({ type: TILE_WATER | 4 })) : terrain(() => 0),
+      obstacles: NO_OBSTACLES,
+      mines: { tread: () => false },
+      random: () => roll,
+      pose: { boneToWorld: (pig) => ({ x: pig.position.x, y: pig.position.y - HAND, z: pig.position.z }) }
+    },
+    (event) => events.push(event)
+  )
+  /** One exe frame. */
+  const frame = (): void => guided.update(FRAME_SECONDS)
+  const blasts = (): BattleEvent[] => events.filter((event) => event.kind === 'blasted')
+  return { guided, events, frame, blasts }
+}
+
+/** Frames until it is gone, at most `limit`. */
+const flyOut = (frame: () => void, live: () => boolean, limit: number): number => {
+  let frames = 0
+  while (live() && frames < limit) {
+    frame()
+    frames++
+  }
+  return frames
+}
+
+test('the row: kind 34, 249 a frame, seventy-five points over 2048, thirty seconds of fuse', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles.md, row 34 at 0x4C2580 — speed 250, +0x04 2048,
+  // +0x08 5200, +0x0C 9600, +0x18 750; the fuse's jitter is `rand & 7`.
+  expect(GUIDED_KIND).toBe(34)
+  expect([GUIDED_BLAST, GUIDED_FORCE, GUIDED_DAMAGE]).toEqual([2048, 5200, 9600])
+  expect(GUIDED_DAMAGE / 128).toBe(75)
+  expect([FUSE_FRAMES, FUSE_JITTER]).toEqual([750, 7])
+  // exe: weapons/fire/gauge.md, 0x493EEC — the guns' charge 0xFFF, and
+  // 250 · 0xFFF >> 12 rounds toward zero to 249 (weapons/missiles.md).
+  expect(LAUNCH_SPEED).toBe(249)
+  // exe: weapons/missiles.md, 0x49489D..0x4948DE — 0x40 a frame, 5.6°.
+  expect(STEER).toBe(0x40)
+})
+
+test('unsteered it flies STRAIGHT at 249 a frame, along the aim and the heading', { tag: '@nodata' }, () => {
+  const [pig] = field({ x: 0, z: 0 })
+  const { guided, frame } = rig([pig])
+  expect(guided.launch(pig, AIM_45)).toBe(true)
+  // A second one while it is up is refused.
+  expect(guided.launch(pig, AIM_45)).toBe(false)
+  const start = guided.state().missile!
+  expect([start.x, start.y, start.z]).toEqual([0, -HAND, 0])
+  // exe: weapons/missiles.md, 0x431F00's arguments — the aim [pig+0x304] is
+  // the pitch, the pig's yaw the yaw.
+  expect(start.pitch).toBe(AIM_45)
+  expect(start.yaw).toBe(yawOfHeading(pig.heading))
+  let last = start
+  for (let k = 0; k < 20; k++) {
+    frame()
+    const now = guided.state().missile!
+    // exe: 0x436AAB — the velocity SET at [+0x8C] along its own angles every
+    // frame: no gravity shows, no speed is lost.
+    expect(Math.hypot(now.x - last.x, now.y - last.y, now.z - last.z)).toBeCloseTo(LAUNCH_SPEED, 6)
+    expect(now.pitch).toBe(AIM_45)
+    // 45° up: as much up (y down) as along.
+    expect(last.y - now.y).toBeCloseTo(Math.hypot(now.x - last.x, now.z - last.z), 6)
+    last = now
+  }
+})
+
+test('the walk keys fly it 0x40 a frame: UP noses it down, LEFT adds to the yaw', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles.md, 0x494888..0x4948E9 — bit 1 (up) pitches −0x40,
+  // bit 2 (down) +0x40, bit 4 (left) yaws +0x40, bit 8 (right) −0x40.
+  expect(padTurn(1, 0)).toEqual({ pitch: -0x40, yaw: 0 })
+  expect(padTurn(-1, 0)).toEqual({ pitch: 0x40, yaw: 0 })
+  expect(padTurn(0, -1)).toEqual({ pitch: 0, yaw: 0x40 })
+  expect(padTurn(0, 1)).toEqual({ pitch: 0, yaw: -0x40 })
+  expect(padTurn(0, 0)).toEqual({ pitch: 0, yaw: 0 })
+
+  const [pig] = field({ x: 0, z: 0 })
+  const { guided, frame } = rig([pig])
+  guided.launch(pig, AIM_45)
+  const yaw0 = guided.state().missile!.yaw
+  guided.steer(1, -1)
+  for (let k = 1; k <= 4; k++) {
+    frame()
+    const now = guided.state().missile!
+    expect(now.pitch).toBe(AIM_45 - k * STEER)
+    expect(now.yaw).toBe((yaw0 + k * STEER) & 0xfff)
+  }
+  // Let go, and it holds the line it was turned onto.
+  guided.steer(0, 0)
+  const held = guided.state().missile!
+  frame()
+  expect(guided.state().missile!.pitch).toBe(held.pitch)
+  expect(guided.state().missile!.yaw).toBe(held.yaw)
+})
+
+test('the nose never goes vertical: the turn that would take it there is refused', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles.md, 0x435EB0 — the sum is stored when it is past
+  // 0xC00 or under 0x400, and the old pitch kept inside 0x400..0xC00.
+  expect(pitchBy(0x380, 0x40)).toBe(0x3c0)
+  expect(pitchBy(0x3c0, 0x40)).toBe(0x3c0)
+  expect(pitchBy(0xc40, -0x40)).toBe(0xc40)
+  expect(pitchBy(0xc80, -0x40)).toBe(0xc40)
+  // …and it is tested before it is wrapped: through level both ways.
+  expect(pitchBy(0x10, -0x40)).toBe(0xfd0)
+  expect(pitchBy(0xff0, 0x40)).toBe(0x30)
+  // exe: 0x435EF0 — the yaw is free, wrapped.
+  expect(yawBy(0xfe0, 0x40)).toBe(0x20)
+  expect(yawBy(0x20, -0x40)).toBe(0xfe0)
+})
+
+test('it goes off by itself after 750 frames — and up to seven more', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles.md, 0x436AB0 — state 6 once the timer is past
+  // [+0xB8], row +0x18 plus `rand & 7`.
+  for (const [roll, jitter] of [
+    [0, 0],
+    [0.999, FUSE_JITTER]
+  ]) {
+    const [pig] = field({ x: 0, z: 0 })
+    const { guided, frame, blasts } = rig([pig], { roll })
+    guided.launch(pig, AIM_45)
+    const frames = flyOut(frame, () => guided.live(), 2000)
+    expect(frames).toBe(FUSE_FRAMES + jitter + 1)
+    // exe: 0x433133 — effect 0x48.
+    expect(blasts()).toEqual([expect.objectContaining({ effect: GUIDED_EFFECT_ID })])
+  }
+})
+
+test('a second FIRE blows it up where it is, from its first frame', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles.md, 0x494839 → 0x435B90 — row 34's +0x1D is 1, and
+  // state 4 passes the entry's 0-and-6 test from the start.
+  const pigs = field({ x: 0, z: 0 }, { x: 0, z: 600 })
+  const [pig, near] = pigs
+  const { guided, frame, events, blasts } = rig(pigs)
+  expect(guided.detonate()).toBe(false)
+  guided.launch(pig, AIM_45)
+  frame()
+  const at = guided.state().missile!
+  expect(guided.detonate()).toBe(true)
+  expect(guided.live()).toBe(false)
+  expect(blasts()).toEqual([
+    { kind: 'blasted', at: { x: at.x, y: at.y, z: at.z }, effect: GUIDED_EFFECT_ID }
+  ])
+  // …and it HURTS: the burst's falloff, a pig a few hundred off taking some
+  // of the seventy-five.
+  const hurt = events.filter((event) => event.kind === 'damaged' && event.pig === near.id)
+  expect(hurt).toHaveLength(1)
+})
+
+test('flown into the ground it goes off; into water it goes out', { tag: '@nodata' }, () => {
+  for (const wet of [false, true]) {
+    const [pig] = field({ x: 0, z: 0 })
+    const { guided, frame, events, blasts } = rig([pig], { wet })
+    guided.launch(pig, AIM_45)
+    // Nose it down, hard.
+    guided.steer(1, 0)
+    flyOut(frame, () => guided.live(), 200)
+    expect(guided.live()).toBe(false)
+    if (wet) {
+      // exe: weapons/missiles.md, 0x437CC2 — a2 3 douses whatever the speed.
+      expect(blasts()).toEqual([])
+      expect(events.some((event) => event.kind === 'doused')).toBe(true)
+    } else {
+      // exe: 0x437F37 — a2 3 sets state 6 on any landscape contact.
+      expect(blasts()).toHaveLength(1)
+      expect((blasts()[0] as { at: { y: number } }).at.y).toBeCloseTo(0, 6)
+    }
+  }
+})
+
+test('it goes off on the pig it meets — but not on its firer at launch', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles.md, 0x438481 — a2 3 sets state 6 on any body; the
+  // firer's body is out of the world for its ten-frame hold (0x47A241).
+  // Fired level along the firer's own heading (z), straight at a pig 2000 on.
+  const pigs = field({ x: 0, z: 0 }, { x: 0, z: 2000 })
+  const [pig, target] = pigs
+  // Bodies whose origin is the hand's height, so the level shot meets the
+  // target's square on.
+  for (const one of pigs) one.body = { ...one.body, footOffset: HAND }
+  const { guided, frame, blasts } = rig(pigs)
+  guided.launch(pig, 0)
+  // Born inside its firer's body, and not set off by it.
+  frame()
+  expect(guided.live()).toBe(true)
+  const frames = flyOut(frame, () => guided.live(), 40)
+  expect(blasts()).toHaveLength(1)
+  const at = (blasts()[0] as { at: { z: number } }).at
+  // At the target's body, not past it.
+  expect(Math.abs(at.z - target.position.z)).toBeLessThan(120)
+  expect(frames).toBeLessThan(10)
+})
+
+test('the press ARMS like a gun, the launch is at the end of the fuse, and a press in flight blows it', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/gauge.md, 0x493EEC — 16 goes through `Pig::Fire` with
+  // the guns' full charge: the battle cry and the ten-frame fuse first, the
+  // fire arm 0x47AB08 at its end (weapons/missiles.md).
+  const [pig] = field({ x: 0, z: 0 })
+  pig.holding = SKILL.GUIDED_MISSILE
+  const launched: [Pig, number][] = []
+  let barks = 0
+  let up = false
+  let blown = 0
+  const parts: AttackParts = {
+    shots: { live: () => [], busy: () => false, bursting: () => false } as unknown as Bullets,
+    grenades: { thrown: () => 0, live: () => 0 } as unknown as Lobs,
+    swings: { begin: () => false } as unknown as Strikes,
+    heals: { begin: () => false } as unknown as Heals,
+    pockets: { begin: () => false },
+    hides: { begin: () => false },
+    sacrifice: { begin: () => false },
+    firstAid: { begin: () => false },
+    shockwave: { begin: () => false },
+    jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
+    guided: {
+      launch: (who, aim) => {
+        launched.push([who, aim])
+        up = true
+        return true
+      },
+      detonate: () => {
+        blown++
+        up = false
+        return true
+      },
+      live: () => up
+    },
+    mines: { lay: () => false },
+    sights: { refuse: () => {}, angle: () => AIM_45 } as unknown as Sights,
+    anim: { playOnce: () => {} } as unknown as Anim,
+    clips: [],
+    bark: () => {
+      barks++
+    }
+  }
+  const attack = createAttack(parts)
+  attack.press()
+  expect(attack.begin(pig, SKILL.GUIDED_MISSILE)).toBe('used')
+  expect(barks).toBe(1)
+  expect(launched).toEqual([])
+  for (let k = 0; k < 40 && launched.length === 0; k++) attack.update(FRAME_SECONDS / 2, pig, SKILL.GUIDED_MISSILE)
+  expect(launched).toEqual([[pig, AIM_45]])
+  // The shot is not over while it flies, so the turn's clock stands.
+  expect(attack.settled()).toBe(false)
+  // …and the next press is the hand-detonate, not a fresh use.
+  attack.press()
+  expect(attack.begin(pig, SKILL.GUIDED_MISSILE)).toBe('none')
+  expect(blown).toBe(1)
+  expect(attack.settled()).toBe(true)
+  // The real ladder's door, and it spends the turn like any gun.
+  expect(press(0, SKILL.GUIDED_MISSILE)).toBe('missile')
+  expect(endsTurn(SKILL.GUIDED_MISSILE)).toBe(true)
+})
+
+test('while it flies the walk keys are its own control set, and FIRE still answers', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles.md, 0x494829 — the input handler steers the parked
+  // shot and runs none of the pig's own controls.
+  const situation: Situation = {
+    ending: false,
+    dropping: false,
+    starting: false,
+    inventory: false,
+    locked: true,
+    charging: false,
+    steering: true,
+    armed: false,
+    sighting: false
+  }
+  expect(modeOf(situation)).toBe('steering')
+  const held: Held = { walk: 1, turn: -1, aim: 1, sighting: true, firing: true, fired: true }
+  expect(readControls('steering', held)).toEqual({
+    walk: 1,
+    turn: -1,
+    aim: 0,
+    sighting: false,
+    firing: true,
+    fired: true,
+    cursor: { x: 0, y: 0 }
+  })
+})
+
+test('it leaves with the ROCKET sample a tenth higher', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles.md, the fire arm 0x47AB08 — Sound::Play(0x2C, 100,
+  // 110), index 44 of Audio/sfxday.srl, L_ROC.
+  expect(BARREL_SOUND[SKILL.GUIDED_MISSILE]).toBe('guided')
+  expect(BATTLE_SOUNDS.guided).toEqual({ sound: 'L_ROC', volume: 100, pitch: 110 })
+})

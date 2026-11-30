@@ -43,6 +43,10 @@ import { createFirstAid } from './firstAid'
 import { createShockwave } from './shockwave'
 import { createJetpack } from './jetpack'
 import type { Jetpack } from './jetpack'
+import { createGuided } from './guided'
+import type { Guided, GuidedState } from './guided'
+import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
+import { SKILL } from './skills'
 import type { Hides } from './hide'
 import { createBullets } from './bullets'
 import type { Bullets } from './bullets'
@@ -281,6 +285,8 @@ export interface Engine {
   readonly hides: Hides
   /** The jetpack's pack and pilot (lib/game/jetpack.ts). */
   readonly jetpack: Jetpack
+  /** The missile the player flies (lib/game/guided.ts). */
+  readonly guided: Guided
   readonly effects: EffectField
   readonly numbers: DamageNumbers
   readonly airDrops: AirDrops
@@ -652,6 +658,13 @@ export function createEngine(parts: EngineParts): Engine {
     bus.emit
   )
 
+  /** …and the GUIDED MISSILE, flown off the acting pig's muzzle and steered by
+   * the battle's own walk keys (lib/game/guided.ts). */
+  const guided = createGuided(
+    { pigs, targets, present, training, fling, groundNormal, soak, query, obstacles, mines, random, pose },
+    bus.emit
+  )
+
   /** The level's opening. A map whose squad has no canopy stands on its markers
    * instead, which is what `NO_DROP_IN` is. */
   const dropIn = world.parachutes ? createDropIn(pigs(), query, bus.emit, random) : NO_DROP_IN
@@ -718,6 +731,7 @@ export function createEngine(parts: EngineParts): Engine {
     firstAid,
     shockwave,
     jetpack,
+    guided,
     tumbles,
     corpses,
     effects,
@@ -766,6 +780,8 @@ export function createEngine(parts: EngineParts): Engine {
     // …and the jetpack's pack and pilot, which the battle reads back next
     // step (lib/game/battle/ride.ts).
     jetpack.update(STEP_SECONDS)
+    // …and the guided missile, on the keys the battle handed it above.
+    guided.update(STEP_SECONDS)
     mines.update(STEP_SECONDS)
     // …and every pig a blast threw, which is a flight of its own for each of them
     // (lib/game/tumble.ts). After the mines, because a mine going off this step is
@@ -781,6 +797,24 @@ export function createEngine(parts: EngineParts): Engine {
   let carry = 0
   /** How many steps have run. The number a lockstep peer agrees on. */
   let stepped = 0
+
+  /** The guided missile as it is drawn: a flight like any other, whose
+   * velocity goes over in units a SECOND as a bullet's does, and whose fuse is
+   * what is left of its flight (lib/game/guided.ts). */
+  const missileOf = (one: GuidedState['missile']): FlightShot | null =>
+    one === null
+      ? null
+      : {
+          id: 0,
+          skill: SKILL.GUIDED_MISSILE,
+          fuse: Math.max(0, one.fuse - one.timer) * FRAME_SECONDS,
+          x: one.x,
+          y: one.y,
+          z: one.z,
+          vx: fromExeSpeed(one.vx),
+          vy: fromExeSpeed(one.vy),
+          vz: fromExeSpeed(one.vz)
+        }
 
   const flightOf = (one: {
     id: number
@@ -881,6 +915,7 @@ export function createEngine(parts: EngineParts): Engine {
         bullets: shots.live().map(flightOf),
         lobs: grenades.all().map(flightOf),
         tracked: grenades.head()?.id ?? null,
+        missile: missileOf(guided.state().missile),
         crates: airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),
         decoys: hides.decoys().map((one) => ({ ...one })),
         mounts: indoors.all().map((one) => ({
@@ -913,6 +948,7 @@ export function createEngine(parts: EngineParts): Engine {
     pockets,
     hides,
     jetpack,
+    guided,
     tumbles,
     walkHome,
     effects,

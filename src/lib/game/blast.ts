@@ -71,6 +71,9 @@ export const JETPACK_EFFECT_ID = 0x52
 /** …and the HOMING MISSILE's burst (0x433182) — parameter row 16, the fan of
  * smoke jets. Its numbers are its row's (lib/game/homing.ts). */
 export const HOMING_EFFECT_ID = 0x49
+/** …and the GUIDED MISSILE's (0x433133) — parameter row 16 as well. Its
+ * numbers are its row's (lib/game/guided.ts). */
+export const GUIDED_EFFECT_ID = 0x48
 // The CLUSTER's own pop (0x46), its bomblet's (0x47), the MORTAR's (0x58) and
 // its sub-shell's (0x4A) stood here too and are on their ROWS now
 // (lib/game/grenade.ts, `Lob.effect`) — one home per id, beside the numbers

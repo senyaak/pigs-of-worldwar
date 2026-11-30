@@ -12,6 +12,7 @@
 
 import type * as THREE from 'three'
 import type { Game, Pig } from '../../../lib/game/game'
+import type { GuidedState } from '../../../lib/game/guided'
 import type { PigPlate } from '../contracts/overlay'
 import type { TerrainQuery } from '../../../lib/game/terrain'
 import { controller } from '../input/controller'
@@ -159,6 +160,14 @@ export interface DebugParts {
   /** Take the lobs' meshes off the picture, or put them back, until the next
    * frame: a paint check's with and without (e2e/002/grenade-model.spec.ts). */
   paintLobs: (live: boolean) => void
+  /** The GUIDED MISSILE as the engine has it — game space, its angles in
+   * 4096ths — or null when none is up (lib/game/guided.ts). */
+  missile: () => GuidedState['missile']
+  /** Take its sphere off the picture, or put it back: a paint check's with
+   * and without (three/shots.ts `show`). Stays until put back. */
+  paintMissile: (live: boolean) => void
+  /** …and where its sphere is drawn, WORLD space, or null when none is. */
+  missileDrawn: () => { x: number; y: number; z: number } | null
   /** Every mark hung over a projectile — what it reads and its anchor, WORLD
    * space (three/projectileMarks.ts). */
   marks: () => { text: string; x: number; y: number; z: number }[]
@@ -472,6 +481,9 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * air is `WE_GRE2`, not the hand's `WE_GREN` (lib/game/ammo.ts). */
       lobMeshes: () => parts.lobMeshes(),
       paintLobs: (live: boolean) => parts.paintLobs(live),
+      missile: () => parts.missile(),
+      paintMissile: (live: boolean) => parts.paintMissile(live),
+      missileDrawn: () => parts.missileDrawn(),
       marks: () => parts.marks(),
       paintMarks: (live: boolean) => parts.paintMarks(live),
       barrel: (id: number) => parts.barrel(id),

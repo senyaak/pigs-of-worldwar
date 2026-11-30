@@ -1,0 +1,344 @@
+// 16 GUIDED MISSILE in the air — the one shot the player FLIES.
+//
+// Read whole in `weapons/missiles.md` (the disasm repo): kind 34's row at
+// 0x4C2580, the powered state 4 (0x436A87), the pad's steering of the shot
+// parked on the pig (0x494829) through `Projectile::Pitch` and
+// `Projectile::Yaw` (0x435EB0, 0x435EF0), the hand-detonate (0x435B90), both
+// contact handlers' a2 tests (0x438481, 0x437F37) and the destructor 0x433133.
+// What the player sees:
+//
+// - it leaves the launcher along the aim (never under 45°, lib/game/aim.ts)
+//   and the pig's heading at 249 a frame, and flies straight at that speed
+//   for as long as nothing turns it;
+// - the walk keys fly it, 0x40 of a turn (5.6°) a frame on either axis: UP
+//   noses it down, DOWN noses it up, LEFT and RIGHT turn it. Its nose never
+//   goes vertical (`pitchBy`);
+// - it goes off on whatever it touches — the ground, a pig, a box — after 750
+//   frames and up to seven more of flight, or the moment FIRE is pressed
+//   again: 75 points at the core over a field of 2048, effect 0x48. In water
+//   it goes out without a burst.
+//
+// Stepped in whole frames of the remake's flight clock, `FRAME_SECONDS`, as
+// the jetpack and the homing missile are and for their reason
+// (lib/game/jetpack.ts): every per-frame number below is the exe's own.
+// Velocities are distances a frame.
+//
+// Pure, game space (Y-down), like the rest of lib/game.
+
+import { FRAME_SECONDS } from './ballistics'
+import { GUIDED_EFFECT_ID, burst } from './blast'
+import type { BlastWorld } from './blast'
+import { LAUNCH_HOLD, pigTouching } from './bodyTouch'
+import { muzzleOffset } from './bullets'
+import { GAUGE_FULL } from './gauge'
+import { blastReach } from './grenade'
+import { LOB_STEP } from './lobs'
+import { HAND_BONE } from './pose'
+import type { Point, Pose } from './pose'
+import type { Obstruction } from './obstacles'
+import type { TerrainQuery } from './terrain'
+import type { Mines } from './mines'
+import type { Random } from './random'
+import type { Pig } from './game'
+import type { Emit } from './events'
+import { SKILL } from './skills'
+import { ANGLE_UNITS, yawOfHeading } from './targeting'
+
+/** Kind 34, id 422 — record +0x10 of skill 16, less 388. */
+export const GUIDED_KIND = 34
+/** Row 34 at 0x4C2580: speed 250. */
+export const GUIDED_ROW_SPEED = 250
+/** …+0x04, the burst's range: 2048. */
+export const GUIDED_BLAST = 2048
+/** …+0x08, its force: 5200. */
+export const GUIDED_FORCE = 5200
+/** …+0x0C, its damage: 9600, seventy-five points — the heaviest warhead a
+ * pig carries by hand. */
+export const GUIDED_DAMAGE = 9600
+/** …+0x18, the fuse: 750 frames of flight, plus a random nought to seven
+ * drawn once in the constructor — thirty seconds at the exe's frame. */
+export const FUSE_FRAMES = 750
+export const FUSE_JITTER = 7
+/**
+ * The launch speed, a distance a frame: the row's speed scaled by the charge
+ * out of 4096, rounded toward zero, and the charge is the guns' full 0xFFF
+ * (`weapons/fire/gauge.md`, 0x493EEC). 249.
+ */
+export const LAUNCH_SPEED = Math.floor((GUIDED_ROW_SPEED * GAUGE_FULL) / ANGLE_UNITS)
+/** What one frame of a held key turns it: 0x40 of 4096 on either axis
+ * (0x49489D, 0x4948A5, 0x4948C7, 0x4948DE). */
+export const STEER = 0x40
+/** The band the nose may not enter: from straight up to straight down, over
+ * the top (0x435ECA..0x435ED6). */
+export const PITCH_UP = 0x400
+export const PITCH_DOWN = 0xc00
+
+/** Whole angle units, wrapped to one turn. */
+const wrap = (angle: number): number => angle & (ANGLE_UNITS - 1)
+
+/**
+ * `Projectile::Pitch` (0x435EB0): the turn is taken when it leaves the nose
+ * short of straight up or straight down, and refused — the pitch stays —
+ * when it would carry it to either or over the top. The sum is tested before
+ * it is wrapped, so the nose dips through level freely.
+ */
+export function pitchBy(pitch: number, turn: number): number {
+  const sum = wrap(pitch) + turn
+  if (sum > PITCH_DOWN || sum < PITCH_UP) return wrap(sum)
+  return wrap(pitch)
+}
+
+/** `Projectile::Yaw` (0x435EF0): free, wrapped. */
+export const yawBy = (yaw: number, turn: number): number => wrap(yaw + turn)
+
+/**
+ * What the walk keys do to the missile in one frame, from the axes the
+ * control set hands over (lib/game/controls.ts): `walk` +1 is the pad's UP
+ * (bit 1), which pitches it −0x40, nose DOWN, and −1 its DOWN (bit 2), +0x40;
+ * `turn` −1 is LEFT (bit 4), +0x40 on the yaw, and +1 RIGHT (bit 8), −0x40
+ * (0x494888..0x4948E9). An axis at rest — both of a pair down cancels to
+ * that — turns nothing.
+ */
+export function padTurn(walk: number, turn: number): { pitch: number; yaw: number } {
+  return {
+    pitch: walk > 0 ? -STEER : walk < 0 ? STEER : 0,
+    yaw: turn < 0 ? STEER : turn > 0 ? -STEER : 0
+  }
+}
+
+export interface GuidedWorld extends BlastWorld {
+  query: TerrainQuery
+  /** The map's boxes: touching one is a contact like any other (0x438481). */
+  obstacles: Obstruction
+  /** Whatever is buried under a landing, set off as any projectile's landing
+   * sets it off (0x437A50, lib/game/mines.ts). */
+  mines: Pick<Mines, 'tread'>
+  /** The battle's own stream: the fuse's jitter is drawn from it. */
+  random: Random
+  /** Where the hand is: the missile leaves from the muzzle off it. */
+  pose: Pose
+}
+
+/** The missile in the air. Game space; velocities are distances a frame. */
+interface Missile {
+  x: number
+  y: number
+  z: number
+  vx: number
+  vy: number
+  vz: number
+  /** Its own pitch (up-positive) and yaw (forward `(cos a, sin a)`), whole
+   * 4096ths — `[+0x90]` and `[+0x94]`. */
+  pitch: number
+  yaw: number
+  /** The state timer, counted up first thing every frame (0x436944). */
+  timer: number
+  /** The frames of flight it has, `[+0xB8]`. */
+  fuse: number
+  /** Who fired it, for the kills it makes and the launch hold. */
+  by: Pig['id']
+}
+
+export interface GuidedState {
+  missile: {
+    x: number
+    y: number
+    z: number
+    vx: number
+    vy: number
+    vz: number
+    pitch: number
+    yaw: number
+    timer: number
+    fuse: number
+  } | null
+}
+
+export interface Guided {
+  /** Fire one from the pig's muzzle at `aim` (the sights' angle, 4096ths) along
+   * its heading. False while one is still up, or when the hand cannot be
+   * posed. */
+  launch(pig: Pig, aim: number): boolean
+  /** The walk keys as they are held now — what the next frames turn it by
+   * (`padTurn`). */
+  steer(walk: number, turn: number): void
+  /** A fresh FIRE press: it goes off where it is. True when there was one to
+   * set off — state 4 is never 0 or 6, so the hand-detonate's entry lets it
+   * through from its first frame (0x435BB3..0x435BCD). */
+  detonate(): boolean
+  /** Whether one is in the air — what the turn waits on. */
+  live(): boolean
+  update(delta: number): void
+  state(): GuidedState
+  /** A turn handed over, or a warp: the missile is dropped where it is. */
+  reset(): void
+}
+
+export function createGuided(world: GuidedWorld, emit: Emit): Guided {
+  let missile: Missile | null = null
+  /** The keys, as last handed over. */
+  let held = { walk: 0, turn: 0 }
+  /** Real time not yet stepped, against `FRAME_SECONDS`. */
+  let carry = 0
+
+  /** Set it going along its own angles at the launch speed — the physics'
+   * set-velocity routine, every frame of state 4 (0x436AAB). The body is born
+   * with gravity (row +0x24 = 1) and nothing removes it, but the integrator
+   * takes the position from the velocity before the force is added, and the
+   * velocity is set again the next frame: the pull never shows. */
+  const aim = (one: Missile): void => {
+    const pitch = (one.pitch * 2 * Math.PI) / ANGLE_UNITS
+    const yaw = (one.yaw * 2 * Math.PI) / ANGLE_UNITS
+    const flat = Math.cos(pitch) * LAUNCH_SPEED
+    one.vx = Math.cos(yaw) * flat
+    one.vy = -Math.sin(pitch) * LAUNCH_SPEED
+    one.vz = Math.sin(yaw) * flat
+  }
+
+  /** The destructor, kind 34's arm (0x433133): effect 0x48 with the row's
+   * range, force and damage. */
+  const blow = (one: Missile): void => {
+    missile = null
+    burst(
+      { x: one.x, y: one.y, z: one.z },
+      { damage: GUIDED_DAMAGE, reach: blastReach(GUIDED_BLAST), effect: GUIDED_EFFECT_ID, force: GUIDED_FORCE },
+      world,
+      emit,
+      one.by
+    )
+  }
+
+  /**
+   * What it is touching where it now is: water first, the landscape handler's
+   * own order, then the ground, a box and a pig. Every one of them but the
+   * water turns it to state 6 — the row's a2 of 3 is the whole test, in both
+   * handlers (0x437F37, 0x438481). True when it has ended.
+   */
+  const touch = (one: Missile): boolean => {
+    const { query } = world
+    // Row +0x1C's low byte is 3, and the water arm douses 3 whatever the speed
+    // (0x437CBC, lib/game/waterContact.ts): out, with no burst.
+    if (query.isWater(one.x, one.z) && one.y >= query.surface(one.x, one.z)) {
+      const on = { x: one.x, y: query.surface(one.x, one.z), z: one.z }
+      emit({ kind: 'splashed', at: on })
+      emit({ kind: 'doused', at: on })
+      missile = null
+      return true
+    }
+    const ground = query.height(one.x, one.z)
+    if (one.y >= ground) {
+      one.y = ground
+      if (world.mines.tread(one.x, one.z)) {
+        emit({ kind: 'mineTripped', at: { x: one.x, y: ground, z: one.z } })
+      }
+      blow(one)
+      return true
+    }
+    // The firer is out of the world for its launch hold (0x47A241), and
+    // a body like any other after it (`weapons/missiles.md`).
+    const hold = one.timer <= LAUNCH_HOLD
+    if (
+      world.obstacles.stopper(one.x, one.y, one.z) !== null ||
+      pigTouching(one, one.by, hold, world.pigs()) !== null
+    ) {
+      blow(one)
+      return true
+    }
+    return false
+  }
+
+  /** One exe frame: the pad, state 4, the physics step and what it meets. */
+  const step = (one: Missile): void => {
+    one.timer += 1
+    const turn = padTurn(held.walk, held.turn)
+    if (turn.pitch !== 0) one.pitch = pitchBy(one.pitch, turn.pitch)
+    if (turn.yaw !== 0) one.yaw = yawBy(one.yaw, turn.yaw)
+    aim(one)
+    // The fuse (0x436AB0).
+    if (one.timer > one.fuse) {
+      blow(one)
+      return
+    }
+    // The integrator, in pieces no longer than a lob's so a frame of 249
+    // cannot carry it through a pig or a wall (lib/game/lobs.ts, `LOB_STEP`).
+    const pieces = Math.max(1, Math.ceil(LAUNCH_SPEED / LOB_STEP))
+    for (let piece = 0; piece < pieces; piece++) {
+      one.x += one.vx / pieces
+      one.y += one.vy / pieces
+      one.z += one.vz / pieces
+      if (touch(one)) return
+    }
+  }
+
+  return {
+    launch(pig, angle) {
+      if (missile) return false
+      const offset = muzzleOffset(SKILL.GUIDED_MISSILE)
+      if (offset === null) {
+        console.warn('guided: skill 16 has no muzzle row')
+        return false
+      }
+      const from: Point | null = world.pose.boneToWorld(pig, HAND_BONE, offset)
+      if (from === null) return false
+      missile = {
+        x: from.x,
+        y: from.y,
+        z: from.z,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        pitch: wrap(Math.round(angle)),
+        yaw: yawOfHeading(pig.heading),
+        timer: 0,
+        fuse: FUSE_FRAMES + Math.floor(world.random() * (FUSE_JITTER + 1)),
+        by: pig.id
+      }
+      aim(missile)
+      held = { walk: 0, turn: 0 }
+      carry = 0
+      emit({ kind: 'fired', skill: SKILL.GUIDED_MISSILE })
+      return true
+    },
+    steer(walk, turn) {
+      held = { walk, turn }
+    },
+    detonate() {
+      if (!missile) return false
+      blow(missile)
+      return true
+    },
+    live: () => missile !== null,
+    update(delta) {
+      if (!missile) {
+        carry = 0
+        return
+      }
+      carry += delta
+      while (missile && carry >= FRAME_SECONDS) {
+        carry -= FRAME_SECONDS
+        step(missile)
+      }
+    },
+    state: () => ({
+      missile: missile
+        ? {
+            x: missile.x,
+            y: missile.y,
+            z: missile.z,
+            vx: missile.vx,
+            vy: missile.vy,
+            vz: missile.vz,
+            pitch: missile.pitch,
+            yaw: missile.yaw,
+            timer: missile.timer,
+            fuse: missile.fuse
+          }
+        : null
+    }),
+    reset() {
+      missile = null
+      held = { walk: 0, turn: 0 }
+      carry = 0
+    }
+  }
+}

@@ -2,11 +2,10 @@
 
 The fire table is read to its last arm (`weapons/fire.md`'s sized list carries
 a pointer per row), and 15 ROCKET, 30 GRENADE LAUNCHER and 50 JETPACK are
-built from it (the jetpack's screen half is B18's). What is still to build:
+built from it (the jetpack's screen half is B18's), and so is 16 GUIDED
+MISSILE ([docs/facts/weapons/guided-missile.md](../facts/weapons/guided-missile.md)).
+What is still to build:
 
-- **16 GUIDED MISSILE** — flown by the pad for thirty seconds at 5.6° a frame
-  with camera mode 4 on it, and blown up by hand (`weapons/missiles.md`);
-  senyaak/pigs-of-worldwar#51.
 - **34 HOMING MISSILE** — the target, the flight and the targeting view
   are built (`lib/game/targeting.ts`, `lib/game/homing.ts`,
   `lib/game/targetView.ts`,

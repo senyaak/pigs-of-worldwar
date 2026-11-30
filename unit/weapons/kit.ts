@@ -92,6 +92,9 @@ export type Route =
   | 'shockwave'
   /** The JETPACK: the press lit the fuse, and the take-off is at its end. */
   | 'ride'
+  /** The GUIDED MISSILE: the press lit the fuse, and the launch is at its
+   * end (lib/game/guided.ts). */
+  | 'missile'
   /** SKIP TURN, which is always in the hands. */
   | 'skip'
   /** **Nothing happened.** No round, no turn, no sound. */
@@ -148,6 +151,8 @@ export function press(pigClass: number, skill: number, seated = false): Route {
     // Never reached from a press: the take-off is at the END of the fuse
     // (lib/game/attack.ts), which this harness does not run.
     jetpack: { begin: took('ride'), bailable: () => false, bail: () => false, live: () => false },
+    // Never reached from a press either: the launch is at the END of the fuse.
+    guided: { launch: took('missile'), detonate: () => false, live: () => false },
     mines: { lay: () => true },
     ejects: { begin: took('eject') },
     sights: { refuse: () => {} } as unknown as Sights,
@@ -176,7 +181,9 @@ export function press(pigClass: number, skill: number, seated = false): Route {
   if (!barked) return 'inert'
   // Which of the two armed it is a LABEL, not a verdict: the verdict — that
   // the press was answered at all — is already in `answered`.
-  return isGun(skill) ? 'gun' : skill === SKILL.JETPACK ? 'ride' : 'lob'
+  if (isGun(skill)) return 'gun'
+  if (skill === SKILL.JETPACK) return 'ride'
+  return skill === SKILL.GUIDED_MISSILE ? 'missile' : 'lob'
 }
 
 /** What a class carries, as `[skill, amount]` — the kit as the exe's record
