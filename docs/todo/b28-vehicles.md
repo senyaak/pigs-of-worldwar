@@ -63,8 +63,15 @@ in one go, so the first pickup cannot end the turn.
 - **A vehicle refuses to drive off a drop**, and keeps its parked height on
   any slope. The exe sets the hull down every frame on the highest of five
   ground probes, so it never falls (`objects/vehicle-collision.md`) — #74.
-- **Nothing tilts.** The exe's own per-frame (0x49E610) differences four corner
-  heights into a pitch and a roll clamped to ±120. Read, not built.
+- **A leaning hull's round leaves level.** The hull leans with the ground now
+  ([../facts/vehicles.md](../facts/vehicles.md) § The hull leans with the
+  ground) and its barrel is drawn leaning with it, but the exe takes the shot's
+  bearing and elevation off the barrel's matrix, lean included
+  (`objects/barrels.md` § The round, 0x43EB70), and the remake still fires
+  along the box's yaw and the barrel's own tilt.
+- **A leaning hull collides as a level one.** The ellipsoid `hullBlocked`
+  sweeps is not turned by the lean; the exe's collider rides the body's whole
+  rotation.
 - **Breaking one.** 150 points in the table, read and not applied, exactly as a
   building's is. The manual: "it's best to abandon a vehicle before it is
   destroyed. Its death throes can cause you a large amount of damage."
