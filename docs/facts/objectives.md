@@ -41,13 +41,16 @@ waits on a signal — CAMP's dummies, bridge and crates, opcodes 20..23 — is
   BIG_GUN, RUMBLE's HV_ME marker and GENMUD's five (a medical crate of 25);
   opcode 1 on ARTGUN's four dummies, BOOM's ten walls, FINAL's four SW2ARM,
   FJORDS's five PILLBOX, LIBERATE's M1S_WD01 and HV_ME, RUMBLE's SN_ME and
-  SUPLINE's five CO_ME. In the remake only the breakable scenery among them
-  finishes today; a building, a vehicle and a pig dying run their command in
-  the exe (0x43F68A, 0x49A1BA, 0x468AE5) and not yet here
-  ([objectives-machine.md](../todo/objectives-machine.md)). `[measured]`
+  SUPLINE's five CO_ME. `[measured]`, `e2e/002/objective-drop.spec.ts`
+  asserts the list.
+
+- `[gap]` **Only the breakable scenery among those carriers finishes today.** A
+  building, a vehicle and a pig dying run their command in the exe (0x43F68A,
+  0x49A1BA, 0x468AE5) and not yet here — [#379](https://github.com/senyaak/pigs-of-worldwar/issues/379).
 
 - `[gap]` **Not shown yet**: the camera going to look at the made crate (the
   "just placed" byte it is built with, read by 0x4661A0), the sound and canopy
   of its switch-on (0x466010), the settle beat (0x495420), and the sergeant
   keeping quiet while he is already talking (`0x43BB10() == 3`, 0x4AA5DB) —
   the engine has no speech (`lib/game/battle/state.ts`, `weaponUses`).
+  [#378](https://github.com/senyaak/pigs-of-worldwar/issues/378).

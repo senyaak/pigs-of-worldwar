@@ -57,6 +57,49 @@ test('every crate a map places is one of two records — the ones a made crate c
   expect([...(seen.get('CRATE2') ?? [])]).toEqual([JSON.stringify([medical.type, ...medical.box, 0])])
 })
 
+test('which shipped records carry opcode 1 or 13 — the carriers of a made crate', () => {
+  // [measured] over all 61 shipped POGs, every record whose field 14 is 1 or 13
+  // (docs/facts/objectives.md cites this): map, opcode, model and how many.
+  const maps = path.join(GAME_DIR, 'Maps')
+  const pogs = readdirSync(maps).filter((name) => /\.pog$/i.test(name))
+  expect(pogs.length).toBe(61)
+  const counted = new Map<string, number>()
+  for (const name of pogs) {
+    const map = name.replace(/\.pog$/i, '').toUpperCase()
+    for (const one of parsePog(readFileSync(path.join(maps, name)))) {
+      const opcode = one.fields[14]
+      if (opcode !== 1 && opcode !== 13) continue
+      const key = `${map} ${opcode} ${one.name.toUpperCase()}`
+      counted.set(key, (counted.get(key) ?? 0) + 1)
+    }
+  }
+  const found = [...counted].map(([key, n]) => `${key} x${n}`).sort()
+  expect(found).toEqual(
+    [
+      // opcode 13
+      'BHILL 13 BIG_GUN x1',
+      'GENMUD 13 AM_TANK x1',
+      'GENMUD 13 BIG_GUN x1',
+      'GENMUD 13 BUSH1 x1',
+      'GENMUD 13 PILLBOX x1',
+      'GENMUD 13 TANK x1',
+      'MASHED 13 BRIDGE_C x4',
+      'MASHED 13 BRIDG_C2 x1',
+      'RUMBLE 13 HV_ME x1',
+      'TRENCH 13 TENT_S x2',
+      // opcode 1
+      'ARTGUN 1 DUMMY x4',
+      'BOOM 1 S1W01PPP x10',
+      'FINAL 1 SW2ARM x4',
+      'FJORDS 1 PILLBOX x5',
+      'LIBERATE 1 HV_ME x1',
+      'LIBERATE 1 M1S_WD01 x1',
+      'RUMBLE 1 SN_ME x1',
+      'SUPLINE 1 CO_ME x5'
+    ].sort()
+  )
+})
+
 test("blowing up MASHED's bridge drops the SUPER TNT crate, and the sergeant says file 05", async () => {
   if (!existsSync(path.join(GAME_DIR, 'warhogs_.exe'))) {
     test.skip(true, `no game install at ${GAME_DIR}`)

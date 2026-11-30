@@ -27,11 +27,12 @@ opcodes 1 and 13, the supply and medical crate with the sergeant's files 05 and
   vehicle destroyed (0x49A1BA) or the marker's pig dies (0x468AE5). The remake
   destroys none of the first two and does not run a dead pig's marker command,
   so only the breakable scenery among them drops today (MASHED's bridge, BOOM's
-  walls, ARTGUN's dummies).
+  walls, ARTGUN's dummies). [#379](https://github.com/senyaak/pigs-of-worldwar/issues/379).
 - **What the made crate does not show yet**: the camera going to look at it
   (0x4661A0 on its "just placed" byte), the switch-on's sound 0x46 and canopy
   (0x466010), the settle beat 0x495420, its blip on the battle map, and the
   sergeant keeping quiet while a line of his is still playing (0x43BB10).
+  [#378](https://github.com/senyaak/pigs-of-worldwar/issues/378).
 - **A crate off the training ground has no command in the exe** (0x4A62B2 needs
   the training flag and a non-zero wait byte); `commandOf` gives every crate
   one. Nothing reads the difference yet but the opcode-13 guard, and only for a
