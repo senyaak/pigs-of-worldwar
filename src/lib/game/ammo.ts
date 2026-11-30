@@ -61,10 +61,16 @@ import { BOMBLET, SUB_SHELL } from './grenade'
 // and WE_SMOK2, the gas grenades' (rows 414..416) — both in all 61 map
 // archives; `WE_ROLL` is in `Chars/WEAPONS.MAD` as well, but that copy is the
 // hand's, not the one the engine flies (measured, #273).
+// …and CRATE1 and CRATE2, the crates the map script MAKES (lib/game/scriptDrop.ts:
+// models 0x14 and 0x15, rows 20 and 21 of the name table) — every one of the 61
+// map archives ships both (measured, `grep -l` over `Maps/*.MAD`), and a map
+// that places neither would otherwise make one with no art.
 export const SPAWNED_MODELS = [
   'WE_APMIN',
   'WE_BAZZ',
   'BOOTS',
+  'CRATE1',
+  'CRATE2',
   'CRATE4',
   'WE_BALL',
   'WE_GRE2',

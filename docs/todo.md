@@ -55,7 +55,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [frontend-particles.md](todo/frontend-particles.md) — steam, sparks and sparkles on the menus
 - [gas-family.md](todo/gas-family.md) — the afflicted stance, 23/24/25, the swamp, the gas shell, the AI and plumes
 - [getting-inside.md](todo/getting-inside.md) — the barrel camera, driving and EJECT
-- [objectives-machine.md](todo/objectives-machine.md) — object actions, record links, medals, the four spawned models
+- [objectives-machine.md](todo/objectives-machine.md) — the medal arms, opcode 7, record links, carriers that cannot finish yet
 - [sergeant-medals.md](todo/sergeant-medals.md) — the medal economy and the sergeant's lines that hang off it
 - [sound-bank-unwired.md](todo/sound-bank-unwired.md) — the airships, the weapon reports, the night ambience
 - [water-skip-disagreements.md](todo/water-skip-disagreements.md) — the kick on total speed, a round that never skims or sinks

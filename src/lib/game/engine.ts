@@ -406,6 +406,8 @@ export function createEngine(parts: EngineParts): Engine {
     isProvingGround(world.map),
     () => game.currentPig,
     (id, fromY) => airDrops.send(id, fromY),
+    (x, z) => query.height(x, z),
+    random,
     bus.emit
   )
   const obstacles = scenery.obstacles
