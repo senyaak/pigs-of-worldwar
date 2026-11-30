@@ -215,6 +215,16 @@ settle frame, the world's edge),
   The passenger goes out by the vehicle's own door (clip 7, 1024 units off the
   hull's side, stood on the ground, `objects/getting-inside.md` § The four door
   arms), and the count goes down by one.
+- `[exe]` **A passenger put out onto a wall tile is hopped off it at once**,
+  the frame after the door's clip ends, as the pig at the wheel is when it
+  leaves a vehicle onto a wall. The vehicle's toggle asks about the spot it
+  stands any pig on and starts its wedge clock at 26 frames there (0x47CA0E,
+  0x47CA1E), one past the 25 the pig update throws a pig out of a wall at
+  (0x46D8A9, `Pig::EjectFromWall`), so he lands where a pig may stand
+  (`objects/getting-inside.md`). Stood on open ground he stays standing, and
+  one left higher over something in the way falls from there with no clock
+  running. The remake hands such a passenger to the thrown pigs' flights
+  (`lib/game/tumble.ts`), which throw him on their first frame.
 - `[exe]` **The sound is bank index 46, `P_BOUNCE`**, at volume 60 or 76 and
   pitch 100 or 116 (0x46A485..0x46A4A3; the name is measured off
   `Audio/sfxday.srl`).
@@ -249,10 +259,6 @@ settle frame, the world's edge),
   exe's are**: a pig does not stop a hull (the ram knocks it from the box
   instead), a crate is not solid at all, and another vehicle is its record's
   box rather than its ellipsoid — #312.
-- `[gap]` **A passenger EJECT puts out onto a wall tile is not hopped off
-  it.** The vehicle OUT arm starts the wedge clock at 26 frames for a pig it
-  stands on a wall (0x47CA1E, `lib/game/doorway.ts` `wedgeOnLeaving`), but only
-  the acting pig has a wedge clock in the remake — #320.
 - `[gap]` **A mount's menu does not add the pig's own air strikes and special
   ops** (57, 58, 59), which the exe lists after the mount's cells
   (`skills/menu.md` § The builder, 0x468D81..0x468EBE) — #321.

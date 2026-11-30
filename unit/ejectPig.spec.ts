@@ -10,7 +10,7 @@ import { test, expect } from '@playwright/test'
 import { createAnim } from '../src/lib/game/anim'
 import { INOUT_CLIP } from '../src/lib/game/buildings'
 import type { ClipTiming } from '../src/lib/game/clips'
-import { DOOR_FRAMES, DOOR_FROM, DOOR_STEPS, VEHICLE_EXIT } from '../src/lib/game/doorway'
+import { DOOR_FRAMES, DOOR_FROM, DOOR_STEPS, EXIT_WEDGE_FRAMES, VEHICLE_EXIT } from '../src/lib/game/doorway'
 import { createEjects, ejectAmount, ejectWho } from '../src/lib/game/ejectPig'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
@@ -18,15 +18,20 @@ import type { Pig } from '../src/lib/game/game'
 import { choosableIn, createIndoors } from '../src/lib/game/indoors'
 import type { Indoors } from '../src/lib/game/indoors'
 import { UNLIMITED } from '../src/lib/game/inventory'
+import { EJECT_SECONDS, FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { createLocomotion } from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import { PHASE_UNITS } from '../src/lib/game/melee'
 import { mountArmed, mountSkills } from '../src/lib/game/mounts'
 import { ObstacleField } from '../src/lib/game/obstacles'
+import { seeded } from '../src/lib/game/random'
 import { SKILL } from '../src/lib/game/skills'
 import { endsTurn } from '../src/lib/game/spend'
+import type { TerrainQuery } from '../src/lib/game/terrain'
+import { createTumbles } from '../src/lib/game/tumble'
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
+import type { TerrainTile } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
 import { press } from './weapons/kit'
 import { createSkillMenu } from '../src/renderer/src/ui/skillMenu'
@@ -61,13 +66,22 @@ interface Scene {
   anim: ReturnType<typeof createAnim>
   heard: BattleEvent[]
   adopted: { pig: Pig; state: LocomotionState }[]
+  query: TerrainQuery
+  /** The flights the glide hands a passenger to, stepped after everything else
+   * the way the engine's step does (lib/game/engine.ts). */
+  tumbles: ReturnType<typeof createTumbles>
 }
 
-/** A CARRY at the origin with `aboard` of the squad in it, in squad order. */
-const carrier = (aboard: number): Scene => {
+/** A CARRY at the origin with `aboard` of the squad in it, in squad order, on
+ * flat ground whose tiles are `tile`, with `others` of the map's objects about. */
+const carrier = (
+  aboard: number,
+  tile: (x: number, z: number) => Partial<TerrainTile> = () => ({}),
+  others: MapObject[] = []
+): Scene => {
   const objects = [record('CARRY')]
-  const query = terrain(() => 0)
-  const obstacles = new ObstacleField(objects)
+  const query = terrain(() => 0, tile)
+  const obstacles = new ObstacleField([...objects, ...others])
   const game = new Game({
     players: [{ name: 'A', pigNames: ['one', 'two', 'three', 'four'] }],
     spawns: [0, 1, 2, 3].map((i) => ({ x: 3000 + i * 300, z: 0, heading: 0 }))
@@ -82,6 +96,13 @@ const carrier = (aboard: number): Scene => {
   clips[INOUT_CLIP] = { frameCount: 54 }
   const anim = createAnim(clips as never)
   const adopted: Scene['adopted'] = []
+  const emit = (event: BattleEvent): void => {
+    heard.push(event)
+  }
+  const tumbles = createTumbles(
+    { query, pigs: () => pigs, obstacles, training: false, random: seeded(1) },
+    emit
+  )
   const ejects = createEjects(
     {
       indoors,
@@ -90,18 +111,27 @@ const carrier = (aboard: number): Scene => {
       way: () => obstacles,
       anim,
       clips,
-      tumbles: { adopt: (pig, state) => adopted.push({ pig, state }) }
+      tumbles: {
+        adopt: (pig, state) => {
+          adopted.push({ pig, state })
+          tumbles.adopt(pig, state)
+        }
+      }
     },
-    (event) => heard.push(event)
+    emit
   )
-  return { pigs, indoors, ejects, anim, heard, adopted }
+  return { pigs, indoors, ejects, anim, heard, adopted, query, tumbles }
 }
 
-const run = ({ ejects, anim }: Scene, seconds: number): void => {
-  for (let t = 0; t < seconds; t += FRAME) {
-    ejects.update(FRAME)
-    anim.update(FRAME)
-  }
+/** One engine step: the battle's part, the clips, then the flights. */
+const step = ({ ejects, anim, tumbles }: Scene): void => {
+  ejects.update(FRAME)
+  anim.update(FRAME)
+  tumbles.update(FRAME)
+}
+
+const run = (scene: Scene, seconds: number): void => {
+  for (let t = 0; t < seconds; t += FRAME) step(scene)
 }
 
 test.describe('the carrier\'s cell', () => {
@@ -272,5 +302,93 @@ test.describe('the passenger goes out by the vehicle\'s own door', () => {
     expect(scene.indoors.inside(fourth)).toBeNull()
     expect(scene.indoors.inside(third)).toBeNull()
     expect(scene.indoors.inside(second)).not.toBeNull()
+  })
+})
+
+/** A whole-tile wall band where the carrier's exit lands, 1024 off its +x side,
+ * with open ground either side of it. */
+const WALL_AT_EXIT = (x: number): Partial<TerrainTile> =>
+  x >= 1024 && x < 1536 ? { type: 0x80, slip: 0 } : {}
+/** Where the glide ends: 1024 along +x, and a seventeenth over (the spec above). */
+const EXIT_X = (VEHICLE_EXIT * DOOR_FRAMES) / DOOR_STEPS
+
+/** Steps until the passenger's clip 7 has run out, which is when the vehicle's
+ * toggle stands him down. */
+const toClipEnd = (scene: Scene, out: Pig): void => {
+  for (let i = 0; i < 1000 && scene.anim.animating(out); i++) step(scene)
+  expect(scene.anim.animating(out)).toBe(false)
+}
+
+test.describe('put out onto a WALL tile', () => {
+  test('is thrown off it on the frame after the clip ends', { tag: '@nodata' }, () => {
+    const scene = carrier(2, WALL_AT_EXIT)
+    expect(scene.query.walkable(EXIT_X, 0), 'the exit is on the wall').toBe(false)
+    const out = scene.pigs[1]
+    scene.ejects.begin(scene.pigs[0])
+    toClipEnd(scene, out)
+    // The clip ran out in the step just taken — the moment the exe's toggle stands
+    // him down — and nobody is in the air yet.
+    expect(scene.tumbles.aloft(out)).toBe(false)
+    step(scene)
+    expect(scene.ejects.live()).toBe(0)
+    // exe: objects/getting-inside.md, 0x47CA0E..0x47CA1E — the toggle asks IsBlocked
+    // at the spot it stood him on and writes the wedge counter 26, one past the 25 a
+    // pig that walked in waits (0x46D8A9); so the next frame's pig update throws him
+    // off at once, Pig::EjectFromWall (0x46D901 → 0x46FBD0), up and out.
+    expect(EXIT_WEDGE_FRAMES * FRAME_SECONDS).toBeGreaterThan(EJECT_SECONDS)
+    expect(scene.tumbles.aloft(out)).toBe(true)
+    const flight = scene.tumbles.flight(out)
+    expect(flight?.airborne?.ejected).toBe(true)
+    expect(flight?.airborne?.vy, 'up').toBeLessThan(0)
+    // exe: movement/walls.md, 0x46FC92 — the throw puts the count back to 1.
+    expect(flight?.wedgedSeconds).toBeCloseTo(FRAME_SECONDS, 9)
+  })
+
+  test('…and comes down on a tile a pig may stand on', { tag: '@nodata' }, () => {
+    const scene = carrier(2, WALL_AT_EXIT)
+    const out = scene.pigs[1]
+    scene.ejects.begin(scene.pigs[0])
+    toClipEnd(scene, out)
+    step(scene)
+    for (let i = 0; i < 2000 && scene.tumbles.has(out); i++) step(scene)
+    expect(scene.tumbles.has(out), 'down and up again').toBe(false)
+    // exe: movement/walls.md, 0x46FBD0 — the hop is what takes a pig out of a wall.
+    expect(scene.query.walkable(out.position.x, out.position.z)).toBe(true)
+    expect(out.position.y).toBeCloseTo(0, 6)
+  })
+})
+
+test.describe('put out where he is not thrown', () => {
+  test('onto open ground he stays standing', { tag: '@nodata' }, () => {
+    const scene = carrier(2)
+    const out = scene.pigs[1]
+    scene.ejects.begin(scene.pigs[0])
+    toClipEnd(scene, out)
+    step(scene)
+    const at = { ...out.position }
+    run(scene, 2)
+    // exe: objects/getting-inside.md, 0x47CA15 — IsBlocked says no and the counter
+    // is left alone: nothing moves him.
+    expect(scene.tumbles.has(out)).toBe(false)
+    expect(out.position).toEqual(at)
+  })
+
+  test('left above the ground over a wall, he falls from there off the clock', { tag: '@nodata' }, () => {
+    // A box where the exit lands raises him over it (0x479690), so the toggle does
+    // not stand him on the ground.
+    const crate = { ...record('CRATE'), id: 2, x: EXIT_X } as MapObject
+    const scene = carrier(2, WALL_AT_EXIT, [crate])
+    const out = scene.pigs[1]
+    scene.ejects.begin(scene.pigs[0])
+    toClipEnd(scene, out)
+    step(scene)
+    expect(scene.adopted).toHaveLength(1)
+    const { state } = scene.adopted[0]
+    expect(state.y, 'above the ground').toBeLessThan(0)
+    // exe: objects/getting-inside.md, 0x47C95A — higher than 0x20 over the ground the
+    // whole branch is jumped, IsBlocked included: no wedge count.
+    expect(state.wedgedSeconds).toBe(0)
+    expect(state.airborne).not.toBeNull()
+    expect(state.airborne?.ejected).toBeFalsy()
   })
 })
