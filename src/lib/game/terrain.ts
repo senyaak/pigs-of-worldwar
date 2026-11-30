@@ -143,6 +143,7 @@ export function fitWaterElevation(blocks: TerrainBlock[]): number | null {
  * (`TerrainQuery.isWater`), but how the exe fits and draws water over
  * type 11 ("Fitting water." seeds from type-11 vertices, 0x451b20,
  * water/drawing.md) is not read through, so its tiles stay ground here.
+ * The read is https://github.com/senyaak/pigs-disasm/issues/184.
  */
 export function isOpenWaterTile(
   block: TerrainBlock,

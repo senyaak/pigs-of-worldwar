@@ -16,16 +16,16 @@
 // shore (unit/swampWater.spec.ts drives the art). With no art to ask, as
 // here, the bit decides.
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 import { test, expect } from '@playwright/test'
 
 import { GAME_DIR } from '../launch'
 import { SWAMP_TILE, TerrainQuery } from '../../src/lib/game/terrain'
-import { parsePmg } from '../../src/lib/formats/pmg'
+import { TILE_WATER, parsePmg } from '../../src/lib/formats/pmg'
 import { parsePtg } from '../../src/lib/formats/ptg'
-import { buildWaterMask } from '../../src/lib/game/watermask'
+import { WATER_KIND, buildWaterMask, texelIsWater, textureKind } from '../../src/lib/game/watermask'
 import { terrain } from '../../unit/fixture'
 
 test('tileType is the low 5 bits; the raw byte stays readable for debugging', () => {
@@ -77,11 +77,54 @@ test('ARTGUN: the mask finds the swamp the byte hid', () => {
   expect(swamp).toBeGreaterThan(100)
 })
 
+test('the shipped maps: what the swamp wears, and the water bit on other types', () => {
+  // Over every map in Maps/ with its PTG: the type-11 tiles and the art they
+  // wear, and the water-flagged tiles whose type is neither 4 nor 11, which the
+  // swim skips (exe: water/mask.md, 0x46ad8b..0x46ad93) and `IsInWater` does not
+  // (0x4a6fa0, water/notes.md 0x46fff3) — docs/facts/terrain.md cites this.
+  const tally = { maps: 0, swamp: 0, swampFlagged: 0, swampAllWet: 0, swampMixedWet: 0, other: 0, otherWet: 0, otherNoArt: 0 }
+  for (const file of readdirSync(path.join(GAME_DIR, 'Maps')).filter((one) => one.endsWith('.PMG'))) {
+    const name = file.slice(0, -4)
+    const blocks = parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', file)))
+    const art = parsePtg(readFileSync(path.join(GAME_DIR, 'Maps', `${name}.PTG`)))
+    tally.maps++
+    const kinds = art.map((one) => textureKind(one.palette))
+    const anyWet = art.map((one) => one.indices.some((_index, i) => texelIsWater(one, i)))
+    const wetArt = (texture: number): boolean =>
+      kinds[texture] === WATER_KIND || (kinds[texture] === 1 && anyWet[texture])
+    for (const block of blocks) {
+      for (const tile of block.tiles) {
+        const type = tile.type & 0x1f
+        const flagged = (tile.type & TILE_WATER) !== 0
+        if (type === SWAMP_TILE) {
+          tally.swamp++
+          if (flagged) tally.swampFlagged++
+          if (flagged && kinds[tile.texture] === WATER_KIND) tally.swampAllWet++
+          if (flagged && kinds[tile.texture] === 1 && anyWet[tile.texture]) tally.swampMixedWet++
+        } else if (flagged && type !== 4) {
+          tally.other++
+          if (wetArt(tile.texture)) tally.otherWet++
+          if (art[tile.texture] === undefined) tally.otherNoArt++
+        }
+      }
+    }
+  }
+  console.log('shipped water tiles', JSON.stringify(tally))
+  expect(tally.maps).toBe(61)
+  expect(tally.swamp, 'type-11 tiles').toBe(1865)
+  expect(tally.swampFlagged, 'every one under the water bit').toBe(1865)
+  expect(tally.swampAllWet, 'all-wet art: swims whole').toBe(1281)
+  expect(tally.swampMixedWet, 'mixed art with wet texels: swims in part').toBe(584)
+  expect(tally.other, 'water-flagged, neither 4 nor 11').toBe(7625)
+  expect(tally.otherWet, 'of those, wearing wet art').toBe(216)
+  expect(tally.otherNoArt, 'and naming a texture past the end of the PTG').toBe(3934)
+})
+
 test('ARTGUN: its swamp swims where the art is wet and is walked where it is dry', () => {
-  // Every one of the shipped maps' 1865 type-11 tiles carries the water bit and
-  // wears art with wet texels — 1281 all-wet, 584 mixed (a throwaway count over
-  // the 61 PMGs and PTGs). So on the shipped swamp the ART is the whole answer:
-  // exe water/mask.md, 0x46ad90 (type 11 swims) and dll 0x10010210 (the texels).
+  // Every type-11 tile on the shipped maps carries the water bit and wears art
+  // with wet texels (the count above). So on the shipped swamp the ART is the
+  // whole answer: exe water/mask.md, 0x46ad90 (type 11 swims) and dll
+  // 0x10010210 (the texels).
   const blocks = parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'ARTGUN.PMG')))
   const art = parsePtg(readFileSync(path.join(GAME_DIR, 'Maps', 'ARTGUN.PTG')))
   const query = new TerrainQuery(blocks, buildWaterMask(blocks, art))
