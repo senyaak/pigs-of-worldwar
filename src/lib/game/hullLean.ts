@@ -37,6 +37,8 @@
 import { FRAME_SECONDS } from './ballistics'
 import { HULL_SHAPES } from './hullBody'
 import type { HullShape } from './hullBody'
+import { cornerProbes } from './hullProbes'
+import type { HullPoint } from './hullProbes'
 import type { Building } from './indoors'
 import type { Obstacle } from './obstacles'
 
@@ -94,12 +96,6 @@ export type Ground = (x: number, z: number) => number
  * (lib/game/obstacles.ts — the model's +x along `(cos turn, −sin turn)`). */
 export type HullFootprint = Pick<Obstacle, 'x' | 'z' | 'turn'>
 
-interface Vec {
-  x: number
-  y: number
-  z: number
-}
-
 const radians = (units: number): number => (units / CIRCLE) * 2 * Math.PI
 
 /**
@@ -108,7 +104,7 @@ const radians = (units: number): number => (units / CIRCLE) * 2 * Math.PI
  * sends the model's +x to `(cos turn, 0, −sin turn)`; the renderer composes the
  * same three in the same order (three/mountArt.ts).
  */
-export function leanBasis(turn: number, lean: Pick<HullLean, 'pitch' | 'roll'>): (local: Vec) => Vec {
+export function leanBasis(turn: number, lean: Pick<HullLean, 'pitch' | 'roll'>): (local: HullPoint) => HullPoint {
   const cy = Math.cos(turn)
   const sy = Math.sin(turn)
   const cp = Math.cos(radians(lean.pitch))
@@ -126,25 +122,6 @@ export function leanBasis(turn: number, lean: Pick<HullLean, 'pitch' | 'roll'>):
     return { x: x2 * cy + z1 * sy, y: y2, z: -x2 * sy + z1 * cy }
   }
 }
-
-/**
- * The four corner probes, in the hull's own frame and in the exe's order
- * (the table at 0x4D94F8 after its centre: (−,−) (−,+) (+,−) (+,+)).
- *
- * `[exe]` the probe loop (0x49E378..0x49E4D4) halves `[+0x190]`, `[+0x194]`,
- * `[+0x198]` and puts the probes at (±half.x, −half.y, ±half.z) — `[+0x190]`
- * being the extent the collider puts ACROSS the hull and `[+0x198]` the one
- * along it, so the patch is turned a quarter round: a TANK's corners stand 96
- * ahead and behind and 176 to each side. −half.y is BELOW the centre in the
- * exe's Y-up space, which is +half.y here.
- */
-const probes = (shape: HullShape): Vec[] =>
-  [
-    [-1, -1],
-    [-1, 1],
-    [1, -1],
-    [1, 1]
-  ].map(([sx, sz]) => ({ x: (sx * shape.across) / 2, y: shape.up / 2, z: (sz * shape.along) / 2 }))
 
 const clampStep = (turn: number): number => Math.max(-LEAN_STEP, Math.min(LEAN_STEP, turn))
 
@@ -169,7 +146,7 @@ export function leanStep(
   // A probe's CLEARANCE: how far it stands above the ground under it. Its
   // height is the hull's centre plus the turned offset, and the centre drops
   // out of every difference below, so only the offset is kept.
-  const clear = probes(shape).map((local) => {
+  const clear = cornerProbes(shape).map((local) => {
     const p = rotate(local)
     return ground(at.x + p.x, at.z + p.z) - p.y
   })
