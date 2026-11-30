@@ -2,8 +2,9 @@
 //
 // `[exe]` objects/vehicle-collision.md § Setting the hull down: 0x49E610 turns
 // a hull toward the ground under four corner probes, and the constructor runs
-// it four times as the hull is built (0x49E200). The numbers are pinned
-// headless (unit/hullLean.spec.ts); this is what the player sees: OASIS's
+// it four times as the hull is built (0x49E200), then sets it down on its
+// probes (0x49E241). The numbers are pinned headless (unit/hullLean.spec.ts,
+// unit/hullSetDown.spec.ts); this is what the player sees: OASIS's
 // parked TANKs, the first a campaign puts in reach (mission 8), read off the
 // DRAWN nodes and checked on the canvas (docs/testing.md § A debug read is not
 // a paint check).
@@ -15,6 +16,7 @@ import { parsePmg } from '../../src/lib/formats/pmg'
 import { parsePog } from '../../src/lib/formats/pog'
 import { HULL_SHAPES } from '../../src/lib/game/hullBody'
 import { leanAtBuild, leanBasis, levelLean } from '../../src/lib/game/hullLean'
+import { setDownInPlace } from '../../src/lib/game/hullSetDown'
 import type { HullLean } from '../../src/lib/game/hullLean'
 import { boxOf } from '../../src/lib/game/obstacles'
 import type { Obstacle } from '../../src/lib/game/obstacles'
@@ -38,6 +40,7 @@ interface Spot {
 interface Drawn {
   along: Spot
   across: Spot
+  centre: Spot
   alongWorld: Spot
   centreWorld: Spot
 }
@@ -59,6 +62,8 @@ interface Parked {
   id: number
   box: Obstacle
   lean: HullLean
+  /** The middle of its box once it is set down after those leans, Y-down. */
+  standsAt: number
   /** How much higher the ground is under its +z side than under its −z side,
    * and under its nose than its tail, at its corner probes (Y-down, so a
    * positive rise is a smaller height). */
@@ -81,10 +86,12 @@ const parked = (): Parked[] => {
         const p = level(local)
         return ground(box.x + p.x, box.z + p.z)
       }
+      const set = setDownInPlace({ box, kind: TANK, lean }, ground)
       return {
         id: one.id,
         box,
         lean,
+        standsAt: (set.top + set.bottom) / 2,
         rise: {
           across: at({ x: 0, y: 0, z: -shape.along / 2 }) - at({ x: 0, y: 0, z: shape.along / 2 }),
           along: at({ x: -shape.across / 2, y: 0, z: 0 }) - at({ x: shape.across / 2, y: 0, z: 0 })
@@ -184,6 +191,13 @@ test("OASIS's tanks are drawn leaning the way the ground under them does", async
     // exe: 0x49E610 turns away what is left between the hull and the ground.
     if (tank.lean.roll !== 0) expect(Math.sign(-drawn.across.y)).toBe(Math.sign(tank.rise.across))
     if (tank.lean.pitch !== 0) expect(Math.sign(-drawn.along.y)).toBe(Math.sign(tank.rise.along))
+    // …and it is drawn where it was SET DOWN after those leans: on the
+    // highest ground under its five probes, its box's bottom at their depth.
+    // exe: objects/vehicle-collision.md, 0x49E241 — the build sets it down
+    // (0x49E720) after the four leans.
+    expect(Math.abs(drawn.centre.x - tank.box.x), `TANK #${tank.id} x`).toBeLessThan(1e-3)
+    expect(Math.abs(drawn.centre.z - tank.box.z), `TANK #${tank.id} z`).toBeLessThan(1e-3)
+    expect(Math.abs(drawn.centre.y - tank.standsAt), `TANK #${tank.id} height`).toBeLessThan(1e-3)
   }
 
   // At least one of them stands on a slope it leans on — the one this map is

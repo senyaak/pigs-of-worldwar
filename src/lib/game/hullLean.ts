@@ -202,6 +202,11 @@ export function leanDriven(
   if (!undone) leanStep(lean, at, shape, ground, delta / FRAME_SECONDS)
 }
 
+/** Whether `leanSettle` leans this frame: a frame after the drive's, while the
+ * settle holds — the frames the exe also sets the hull down on (0x49D5FA,
+ * lib/game/hullSetDown.ts). */
+export const settlesNow = (lean: Pick<HullLean, 'drove' | 'settling'>): boolean => !lean.drove && lean.settling
+
 /**
  * **Every hull, every frame**: the settle after a stop (0x49D5FA..0x49D716).
  * A frame the drive had is its own and is only cleared here; one after it

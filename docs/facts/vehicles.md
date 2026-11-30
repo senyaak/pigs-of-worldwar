@@ -1,7 +1,7 @@
 # Vehicles
 
 A TANK, CARRY or AMLAUNCH a pig drives: what its hull is against the map, how
-it leans with the ground, and the carrier's EJECT. `lib/game/hullBody.ts`,
+it stands on and leans with the ground, and the carrier's EJECT. `lib/game/hullBody.ts`,
 `lib/game/drive.ts`, `lib/game/battle/hull.ts`; spec `unit/drive.spec.ts`.
 
 A player meets one on three campaign maps: six TANKs on OASIS, two CARRYs on
@@ -35,6 +35,51 @@ shipped POGs).
   position and turn, touches no other solid box (a throwaway script over
   `ObstacleField` and `hullTouches`; the nearest, SNAKE's CARRY #27, has 304
   of clear travel behind it).
+
+## The hull is set down on the ground; it never falls
+
+`lib/game/hullSetDown.ts`, `lib/game/hullProbes.ts`, `lib/game/drive.ts`;
+specs `unit/hullSetDown.spec.ts`, `unit/drive.spec.ts` (R1 off a drop),
+`e2e/002/hull-lean.spec.ts`.
+
+- `[exe]` **Five probes under the hull, and it stands on the highest ground
+  under any of them** (`objects/vehicle-collision.md` § Setting the hull down,
+  0x49E720). The probes are its centre and the four corners of the lean's patch
+  (below), half its depth under its middle, turned by its yaw and lean. The
+  least clearance among them is taken off, so the body's middle ends half its
+  depth — 96 on every ground kind — above the highest of the five ground
+  heights.
+- `[exe]` **Nothing limits the move, and nothing refuses it** (§ Does a hull
+  fall?). The drive moves x and z (0x49BC3D..0x49BC8C) and the set-down puts
+  the hull on its probes in the same frame: no velocity, no fall, no bounce,
+  no damage to it or to whoever is inside, and no caller of `Map::IsBlocked`
+  in the vehicle class. Driven off a ledge, it is at the bottom on the next
+  frame; driven up a hill, it rides up it. The nose and tail can hang over a
+  drop or dip into a rise without moving it, since the probes reach only 96
+  along a TANK and 176 across it.
+- `[exe]` **When**: as it is built, after its four leans (0x49E241); on every
+  frame it is driven and nothing solid undid, before that frame's lean
+  (0x49E7FC, then 0x49E808); and on every frame of the settle after a stop,
+  before that frame's lean (0x49D5FA..0x49D716).
+- `[exe]` **Something solid where it is set down undoes the frame too**: the
+  hull's ellipsoid is tested where it moved to before the set-down (0x49E7CE)
+  and again after (0x49E82A), and a contact either time puts back its position,
+  its height and its rotation (0x49BE25..0x49BEAC).
+- `[exe]` **Whoever is inside goes down or up with it**: the vehicle's
+  per-frame seat puts each pig at the hull's position on every axis
+  (`objects/getting-inside.md`, 0x49A5F2..0x49A64D). The remake carries the
+  pig's height by as much as the hull moved.
+- `[measured]` **The box stands with its bottom at the probes' depth.** Where
+  the exe draws the art against the body is not read (the note's Open). Over
+  the 61 shipped POGs, every one of the 21 ground vehicles placed on flat
+  ground (12 of them) has its record's box bottom exactly on the ground: 96
+  under the set-down body, which is the probes' depth. So the remake stands
+  the box, and the art drawn at its middle, with its bottom there; the
+  placements on a slope move by up to 37 as they are built — OASIS's TANK #11
+  rises 37, #9 sinks 16 (a throwaway script over `parsePog`, `boxOf` and the
+  set-down).
+- The exe writes the height back as a whole number (0x49E767..0x49E788); the
+  remake keeps the fraction.
 
 ## The hull leans with the ground
 
@@ -128,10 +173,6 @@ shipped POGs).
 
 ## Not built yet
 
-- `[gap]` **The hull keeps its parked height while it drives.** The exe sets
-  it down every frame on the highest of five ground probes, so it rides over
-  any slope and drop and never falls; the remake refuses a drop instead —
-  #74.
 - `[gap]` **A leaning hull still collides as a level one**: the ellipsoid
   `hullBlocked` sweeps is not turned by the lean. Whether the exe's is turned
   by the body's rotation when it is swept is not read: its ground probes go
