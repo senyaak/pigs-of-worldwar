@@ -36,6 +36,7 @@ const ROLLER = 22
 /** FREEZE — reachable in skirmish off map crates (docs/facts/weapons/reachable.md),
  * and one of the four `WE_SMOK2` skills. */
 const FREEZE_GAS = 24
+const MEDICINE_BALL = 33
 
 const WEAPONS_MAD = path.join(GAME_DIR, 'Chars', 'WEAPONS.MAD')
 const CAMP_MAD = path.join(GAME_DIR, 'Maps', 'CAMP.MAD')
@@ -128,6 +129,25 @@ test('the roller flies as the MAP’s WE_ROLL, which is not the hand’s', () =>
   const hand = extentIn(WEAPONS_MAD, 'WE_ROLL')
   expect(map).toEqual({ min: { x: -83, y: -161, z: -96 }, max: { x: 83, y: 113, z: 96 } })
   expect(hand.max.x, 'the hand’s copy lies wholly on the −x side').toBeLessThan(0)
+})
+
+test('the medicine ball flies as the MAP’s WE_BALL, which is not the hand’s', () => {
+  // exe: objects/name-table.md — id 425 (skill 33, record +0x10 at
+  // 0x4D7310 + 0x50·33 = 0x1A9) is `WE_BALL`, and so is what the hand holds
+  // (WEAPON_MODEL 27).
+  expect(projectileModel(MEDICINE_BALL)).toBe('WE_BALL')
+  expect(weaponModelName(MEDICINE_BALL)).toBe('WE_BALL')
+
+  // measured (#273): in all 61 `Maps/*.MAD`, AND in `Chars/WEAPONS.MAD` — two
+  // different meshes, as for the roller. The map's is centred on its origin;
+  // the hand's sits above it (y 16..154), to hang from a bone. The builder
+  // takes the map's (weapons/laid-mine-draw.md, 0x4A6D00), so a thrown ball
+  // draws CAMP.MAD's copy.
+  expect(SPAWNED_MODELS, 'the map loader has to be told').toContain('WE_BALL')
+  expect(mapsWithout('WE_BALL')).toEqual([])
+  expect(modelsIn(WEAPONS_MAD).has('WE_BALL')).toBe(true)
+  expect(extentIn(CAMP_MAD, 'WE_BALL')).toEqual({ min: { x: -65, y: -72, z: -62 }, max: { x: 65, y: 65, z: 62 } })
+  expect(extentIn(WEAPONS_MAD, 'WE_BALL')).toEqual({ min: { x: -65, y: 16, z: -109 }, max: { x: 65, y: 154, z: 15 } })
 })
 
 const CAMP = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.POG')))

@@ -40,5 +40,8 @@
   `SPAWNED_MODELS`. Measured by `e2e/002/grenade-model.spec.ts`, which also
   finds the map's copy on the canvas for 22 and 24.
 - `[measured]` **The medicine ball is the same case.** 33's `WE_BALL` is in
-  `Chars/WEAPONS.MAD` (y 16..154, the hand's) and in the maps (y −72..65,
-  centred), so taking the map's copy moved it as well.
+  all 61 `Maps/*.MAD` and in `Chars/WEAPONS.MAD`, as a different mesh: the
+  map's is centred (x −65..65, y −72..65, z −62..62 in `CAMP.MAD`), the weapon
+  archive's sits above its origin (x −65..65, y 16..154, z −109..15), the
+  hand's. So taking the map's copy moved a thrown ball as well. Measured by
+  `e2e/002/grenade-model.spec.ts`.
