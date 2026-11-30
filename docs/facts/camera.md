@@ -43,6 +43,25 @@
   SHOCKWAVE itself is not built yet, so its press view waits for it
   (`docs/todo/b23-hero-kit.md`).
 
+- `[exe]` **THE TARGETING VIEW, mode 9**, which 34 HOMING MISSILE opens
+  the moment it comes into the trotters. The camera pulls back and up from
+  wherever it was — a third of the distance gap and a sixth of the climb a
+  frame — and arrives in 15 to 17 frames (17 from the chase, 15 from a
+  thrown weapon's view) about 15000 from the pig, 14903–14904 above it and
+  1645–1650 back on the old camera's side, looking down at 83–84°; it never
+  swings round, and the old look above the pig fades out a third a frame.
+  On arriving the cursor is put where the camera stands; from then on the
+  camera keeps its height and angles and slides flat after the cursor, a
+  third of the gap a frame. The pad does nothing until it has arrived, then
+  moves the cursor 16 on a fresh press and 16 more each held frame up to
+  512, and the point the view looks at cannot leave the world (±12288).
+  That point is the camera's sight line from the cursor, bisected onto the
+  ground: on arrival it is on the pig. `weapons/fire/targeting-camera.md`
+  (0x4A27B0, § Where it settles), `weapons/targeting.md` (0x49620A,
+  0x49EF50, 0x4A0380). Code: `lib/game/targetView.ts`, spec
+  `unit/targetView.spec.ts`. Not on screen yet: the battle does not open it
+  and `three/chase.ts` does not take its pose (senyaak/pigs-of-worldwar#52).
+
 - `[play]` **A FLIGHT is kept inside the middle 60% of the frame.** Mode
   0x0D's aim point is the exe's (a sixth a frame toward a third of the
   flight's height) and has no vertical bound of its own, so a rocket or a

@@ -6,8 +6,10 @@
 // the fire switch's arm 0x493EA3 and the snap 0x497B40. What the player sees:
 //
 // - the moment the missile comes into the trotters a targeting view opens
-//   (the camera goes up over the field; that view is not built yet, #52);
-// - the first FIRE press puts the target down where the view looks — onto a
+//   (the camera goes up over the field, lib/game/targetView.ts; not wired
+//   into the battle yet, #52);
+// - the first FIRE press puts the target down where the view looks
+//   (`groundPoint`, lib/game/targetView.ts) — onto a
 //   pig if one stands within 1024 of it, measured flat — turns the pig to face
 //   it, and closes the view;
 // - the press after that is an ordinary gauge press, and its release fires
