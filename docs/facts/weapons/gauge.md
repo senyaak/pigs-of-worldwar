@@ -22,9 +22,11 @@
   128 (`weapons/mines.md`). `[gap]` The remake hands the planted charges the
   quarter (`src/lib/game/attack.ts`) but still puts them down at rest
   (`plant` in `src/lib/game/lobs.ts`): what that speed then does to a charge
-  on the ground is not read.
+  on the ground is not read — senyaak/pigs-disasm#66, then the build, #272.
 - `[exe]` **The speed is the constructor's `row.speed * charge >> 12`**
   (0x432159). `[gap]` The remake divides by 0xFFF instead of shifting
   by 12 (`lob` in `src/lib/game/grenade.ts`), so a lob leaves a fraction of a
   unit faster than the exe's, and at full charge at the row's speed where the
-  exe's rounding leaves it one short.
+  exe's rounding leaves it one short. A gun's shot is the same: the remake
+  gives it the row's speed whole (`fireShot` in `src/lib/game/projectile.ts`),
+  where the exe's `300 * 0xFFF >> 12` flies a 300 row at 299 — #359.

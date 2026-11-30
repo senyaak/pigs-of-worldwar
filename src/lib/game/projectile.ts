@@ -308,7 +308,8 @@ export interface Shot {
  * and a gun's charge is not the 1 its press writes: the fire routine's arm
  * for every gun hands `Pig::Fire` a full 0xFFF (0x493eec,
  * `weapons/fire/gauge.md` § 2). So a gun takes the row's speed — whole here,
- * where the exe's rounding leaves it one short (299 of a 300 row).
+ * where the exe's rounding leaves it one short (299 of a 300 row) —
+ * senyaak/pigs-of-worldwar#359.
  */
 export function fireShot(
   skill: number,
