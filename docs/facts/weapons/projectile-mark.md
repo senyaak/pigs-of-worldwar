@@ -28,6 +28,15 @@
   8 lines above the anchor's projection and its left edge on it (dll
   0x1000DE2C). `three/projectileMarks.ts`, letters from
   `ui/hud/markLetters.ts`; `e2e/002/projectile-mark.spec.ts`.
+- `[exe]` **The anchor sits half the glyph's width along world −x of that
+  point.** The text's centring subtracts half the measured width — a whole
+  divide — from the anchor's WORLD x before it is projected (0x43103E..0x431054
+  on the x put there at 0x431B5A, carried into the 3D anchor at 0x431115; the
+  note's § Where the anchor is), so it moves the point, not the glyph: 2 world
+  units for the "!", 2 for a "1", 3 for a "2", "3" or "7", 4 for a "4" to "6"
+  (SMALL's widths, the note's script). The exe's horizontal units are the
+  remake's. `markShift` in `three/projectileMarks.ts`;
+  `unit/projectileMark.spec.ts`.
 - `[exe]` **What stands in front hides it.** The mark is a flat quad at its
   anchor's depth, tested against the depth of the scene, so a wall or a pig
   between the camera and the anchor covers it pixel by pixel, and an anchor
@@ -38,7 +47,3 @@
   not read. The remake's douse stops the fuse (`lib/game/lobs.ts`), so its
   mark goes with it. The reading: senyaak/pigs-disasm#166,
   [../../todo/projectile-mark-doused-lob.md](../../todo/projectile-mark-doused-lob.md).
-- `[gap]` **The anchor's half-width shift is left out.** The exe's alignment
-  moves the anchor w/2 world units along world −x (2 to 4 units, the note's
-  § Where the anchor is); it is not built: #352,
-  [../../todo/projectile-mark-anchor-shift.md](../../todo/projectile-mark-anchor-shift.md).
