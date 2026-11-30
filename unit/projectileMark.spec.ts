@@ -32,7 +32,15 @@ import { fromExeY } from '../src/lib/game/terrain'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
 import type { Random } from '../src/lib/game/random'
-import { MARK_PEN_RISE, MARK_SCREEN_LINES, markCentre, markScale } from '../src/renderer/src/three/projectileMarks'
+import { Group } from 'three'
+import {
+  MARK_PEN_RISE,
+  MARK_SCREEN_LINES,
+  createMarkArt,
+  markCentre,
+  markScale,
+  markShift
+} from '../src/renderer/src/three/projectileMarks'
 import { terrain } from './fixture'
 
 const GRENADE = 19
@@ -294,4 +302,56 @@ test('R4: a glyph is 24 lines of 480 tall near or far, and under any zoom', { ta
   // left edge on it.
   expect(MARK_PEN_RISE).toBe(8)
   expect(markCentre(24)).toEqual({ x: 0, y: 1 - 8 / 24 })
+})
+
+/** SMALL's widths, in lines of the 480-line screen — measured: the note's script
+ * weapons/fire/mark-over-projectile.py reads FEText/SMALL.tab. */
+const SMALL_WIDTHS: ReadonlyMap<string, number> = new Map([
+  ['!', 4],
+  ['1', 5],
+  ['2', 7],
+  ['3', 7],
+  ['4', 8],
+  ['5', 8],
+  ['6', 8],
+  ['7', 7]
+])
+
+const widthOf = (text: string): number => {
+  const width = SMALL_WIDTHS.get(text)
+  if (width === undefined) throw new Error(`no measured width for ${text}`)
+  return width
+}
+
+test('R1: the anchor moves half its glyph\'s width along world −x', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/mark-over-projectile.md § Where the anchor is, 0x43103E..
+  // 0x431054 on the world x 0x431B5A put there — w/2 world units, a whole
+  // divide (0x43104B..0x43104E); horizontal exe units are the remake's
+  // (lib/game/terrain.ts). The "!" (4 wide): 2.
+  expect(markShift(widthOf('!'))).toBe(2)
+  // A digit, 5 to 8 wide: 2 to 4. The odd widths lose their half.
+  expect(markShift(widthOf('1'))).toBe(2)
+  expect(markShift(widthOf('7'))).toBe(3)
+  expect(markShift(widthOf('4'))).toBe(4)
+})
+
+test('R1: the scene hangs each mark from its shifted anchor', { tag: '@nodata' }, () => {
+  const root = new Group()
+  // A lettering of the measured size; the scene reads only its width and height.
+  const art = createMarkArt(root, (text) => ({ width: widthOf(text), height: 24 }) as HTMLCanvasElement)
+  const over = (x: number, z: number, text: string): ProjectileMark => ({ lob: null, x, y: -30, z, text })
+  art.draw([over(1000, 2000, '!'), over(-500, 700, '3')], (mark) => ({ x: mark.x, y: mark.y, z: mark.z }))
+  // exe: weapons/fire/mark-over-projectile.md, 0x431B5A / 0x431115 — the point
+  // 100 units over the projectile (0x45E2CE), 2 along −x under a "!" and 3
+  // under a "3" (7 wide); y and z untouched.
+  expect(art.drawn()).toEqual([
+    { text: '!', at: { x: 998, y: -30 - MARK_LIFT, z: 2000 } },
+    { text: '3', at: { x: -503, y: -30 - MARK_LIFT, z: 700 } }
+  ])
+  // …and the sprite stands there, not only the record of it.
+  expect(root.children.map((one) => one.position.toArray())).toEqual([
+    [998, -30 - MARK_LIFT, 2000],
+    [-503, -30 - MARK_LIFT, 700]
+  ])
+  art.dispose()
 })

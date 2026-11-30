@@ -12,6 +12,9 @@
 //   enlarge the glyph.
 // - **Hung, not centred.** The pen starts 8 pixels above the anchor's projection
 //   (the extra −8.0 at dll 0x1000DE2C) and runs right from it.
+// - **The anchor moved half a glyph along world −x first.** The exe's centring
+//   subtracts half the measured width from the anchor's WORLD x before the dll
+//   projects it (`markShift`), so it moves the point, not the glyph.
 // - **Hidden by what stands in front.** The text is a flat quad at its anchor's
 //   depth, depth-tested against a z-buffer already holding the scene, so a wall
 //   or a pig between the camera and the anchor covers it pixel by pixel; an
@@ -58,6 +61,23 @@ export const markCentre = (height: number): { x: number; y: number } => ({
   x: 0,
   y: 1 - MARK_PEN_RISE / height
 })
+
+/**
+ * How far the anchor moves along world −x, in world units, for a mark `width`
+ * lines wide: half of it, divided whole and toward zero (0x43104B..0x43104E).
+ *
+ * Alignment 4, which the anchor setter picks (0x430E90), subtracts half the
+ * measured width from `[+0x58]` (0x43103E..0x431054). In a 2D print that is a
+ * screen offset, but the 3D setter has put the anchor's world x there
+ * (0x431B5A), and that word becomes the record's 3D anchor (0x431115) — so the
+ * width, in glyph pixels, is taken off a world coordinate
+ * (weapons/fire/mark-over-projectile.md § Where the anchor is, before the dll
+ * sees it). The measure is the glyphs' widths summed, with no tracking in a
+ * mission (ui/font.ts): the width of the lettering `ui/hud/markLetters.ts`
+ * paints. The exe's horizontal units are the remake's (lib/game/terrain.ts,
+ * "everything horizontal … is unaffected"), and game x is the exe's x.
+ */
+export const markShift = (width: number): number => Math.trunc(width / 2)
 
 /** One mark as it was last drawn: what it reads and its anchor, game space. */
 export interface DrawnMark {
@@ -163,9 +183,10 @@ export function createMarkArt(root: THREE.Object3D, letters: MarkLetters): MarkA
         }
         const centre = markCentre(art.height)
         sprite.center.set(centre.x, centre.y)
-        // The point MARK_LIFT above the projectile; up is a smaller y.
+        // The point MARK_LIFT above the projectile (up is a smaller y), moved
+        // half the glyph's width along −x (`markShift`).
         const under = where(mark)
-        const at = { x: under.x, y: under.y - MARK_LIFT, z: under.z }
+        const at = { x: under.x - markShift(art.width), y: under.y - MARK_LIFT, z: under.z }
         sprite.position.set(at.x, at.y, at.z)
         sprite.visible = true
         shown.push({ text: mark.text, at })
