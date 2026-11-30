@@ -99,6 +99,8 @@ export interface Tumbles {
   /**
    * Take over a flight somebody else started: a pig on its way home that has walked
    * off an edge (lib/game/walkHome.ts). It is not a throw, so it is not `hurled`.
+   * Or one about to start: a passenger a carrier stood on a wall tile, on the wedge
+   * clock past the throw, which the first frame here throws (lib/game/ejectPig.ts).
    */
   adopt(pig: Pig, state: LocomotionState): void
   /**
