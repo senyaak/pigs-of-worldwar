@@ -1,0 +1,140 @@
+// AN OBJECT FINISHED THAT MAKES A CRATE — the supply and the medical drop.
+//
+// `Object::RunScript` (0x4AA170) runs a record's command when the object is
+// finished, on the command's own opcode through the 23-entry byte table at
+// 0x4AA814. Two of its arms make a pickup out of nothing (`script/notes.md`,
+// "Running one" and "Still open"; `skills/crate-makers.md`):
+//
+// - opcode **1** (0x4AA1BD), straight away;
+// - opcode **13** (0x4AA4C8), behind the head the arms of 13..18 share
+//   (0x4AA369): nothing at all while ANOTHER live command waits on the same
+//   label — `lib/game/script.ts`'s to answer, since it knows who is still
+//   standing.
+//
+// Both build the crate the same way. `[cmd+3]` — field 15's high byte — is
+// tested against 0xFF (0x4AA1DD, 0x4AA4E8): 0xFF makes model **0x15** with the
+// amount `[cmd+4]` and no skill, anything else model **0x14** with `[cmd+3]`
+// as its skill and `[cmd+4]` as the count (0x464150's third and fourth
+// arguments). 0x14 and 0x15 are rows 20 and 21 of the object name table,
+// CRATE1 and CRATE2 (`objects/name-table.md`) — the weapon crate and the
+// health crate a map places. Where: the command's own TILE, `tile << 9 −
+// 0x3F00` on both axes, at the height `Map::SampleHeight` (0x4A5140) gives
+// there. And then the sergeant, one tail for both opcodes (0x4AA5EB):
+// section **5** after a health crate, **4** after the other — files 06
+// (medical supplies) and 05 (a supply drop).
+//
+// **The value byte is a CRATE byte, not a skill id**: the loader replaces it
+// through 0x4D9DC8 for opcodes 1, 7 and 13 unless it is 0xFF (0x4A624A..0x4A627E),
+// the same table a placed crate's contents go through. So the crate made here
+// is exactly the record a map would have placed — field 14 = 19, field 15's
+// high byte the contents, field 16 the count — and the remake's one crate path
+// reads it (lib/game/pickups.ts).
+//
+// Pure: a record in, a crate record out.
+
+import { FIELD_COUNT, objectFromFields } from '../formats/pog'
+import type { MapObject } from '../formats/pog'
+import { HEIGHT_SCALE } from './terrain'
+
+/** Field 14 on a record that hands something over (`formats/pog.ts`,
+ * CARRIES). */
+const CARRIES = 19
+
+/** The two opcodes whose arm makes a crate (0x4AA814: 1 → 0x4AA1BD; 13 →
+ * the shared head 0x4AA369, then 0x4AA4C8). */
+export const SUPPLY_OPCODE = 1
+export const GUARDED_SUPPLY_OPCODE = 13
+
+/** The value byte that means a HEALTH crate (0x4AA1DD, 0x4AA4E8). */
+export const HEALTH_BYTE = 0xff
+
+/** The sergeant's sections the tail passes (0x4AA5FB, 0x4AA60D) — one lower
+ * than the file's number (lib/game/sergeant.ts, `sargeFile`). */
+export const SARGE_SUPPLY = 4
+export const SARGE_MEDICAL = 5
+
+/** How many lines his remark is drawn from: the tail calls `0x43B850(section,
+ * 1, 8, 100, 0)`, and the builder rolls `rand() % (hi − lo + 1) + lo` for any
+ * range that is not −1 (0x43B8EE..0x43B902). */
+export const SARGE_DROP_LINES = 8
+
+/**
+ * The two crates the arm can make, as every shipped map places them.
+ *
+ * `[measured]` over all 61 POGs (`e2e/002/objective-drop.spec.ts` counts them
+ * again): every one of the 411 CRATE1 records is object type 67 with box counts
+ * (4, 3, 3) in fields 8..10, and every one of the 129 CRATE2 records type 68
+ * with (4, 2, 2). The exe takes the made crate's body off the model (0x464150);
+ * the remake takes it off those records, which name the same art.
+ */
+export const CRATE_RECORDS = {
+  supply: { name: 'CRATE1', type: 67, box: [4, 3, 3] },
+  medical: { name: 'CRATE2', type: 68, box: [4, 2, 2] }
+} as const
+
+/**
+ * A command's tile back to a world coordinate: `tile << 9 − 0x3F00`
+ * (0x4AA1CB..0x4AA1D7), the centre of the 512-unit tile the loader quantised
+ * field 25 or 27 into with `(field + 0x4000) >> 9` (0x4A7130). The file's
+ * x and z are the world's as they stand (`formats/pog.ts`).
+ */
+export function tileCentre(field: number): number {
+  return ((field + 0x4000) >> 9) * 512 - 0x3f00
+}
+
+/** What finishing a record makes, before it has an id or a height. */
+export interface CrateDrop {
+  /** The section he speaks (`SARGE_SUPPLY` or `SARGE_MEDICAL`). */
+  section: number
+  /** Where it goes, world x and z. */
+  x: number
+  z: number
+  /** The model, CRATE1 or CRATE2. */
+  name: string
+  /** The crate's fields as a map would store them, id and height still 0. */
+  fields: Int16Array
+}
+
+/** The crate a record of opcode 1 or 13 makes when it is finished, or null for
+ * every other record. The opcode-13 guard is the caller's (lib/game/script.ts). */
+export function crateDropOf(object: MapObject): CrateDrop | null {
+  const opcode = object.fields[14]
+  if (opcode !== SUPPLY_OPCODE && opcode !== GUARDED_SUPPLY_OPCODE) return null
+  const value = (object.fields[15] >> 8) & 0xff
+  const medical = value === HEALTH_BYTE
+  const crate = medical ? CRATE_RECORDS.medical : CRATE_RECORDS.supply
+  const x = tileCentre(object.fields[25])
+  const z = tileCentre(object.fields[27])
+  const fields = new Int16Array(FIELD_COUNT)
+  fields[0] = x
+  fields[2] = z
+  fields[7] = crate.type
+  ;[fields[8], fields[9], fields[10]] = crate.box
+  fields[14] = CARRIES
+  // High byte the contents, low byte the wait label — none: a made crate
+  // waits on nothing and signals nothing.
+  fields[15] = value << 8
+  // `[cmd+4]` is field 16's LOW byte (0x4A7130 is handed `lo16`).
+  fields[16] = object.fields[16] & 0xff
+  return { section: medical ? SARGE_MEDICAL : SARGE_SUPPLY, x, z, name: crate.name, fields }
+}
+
+/**
+ * The made crate as a record, standing on `ground` (game space, Y-down).
+ *
+ * The exe hands the constructor the height `Map::SampleHeight` gives at the
+ * tile (0x4AA219), and the body settles from there. The remake's records are
+ * stood by their box: a POG y is the CENTRE of the record's own box, with the
+ * box's bottom on the terrain — `[measured]` over 5456 shape-0 records,
+ * `objects/placement.md` — so the made crate is put the same way, its box's
+ * bottom on the ground.
+ */
+export function crateRecord(drop: CrateDrop, id: number, ground: number): MapObject {
+  const fields = drop.fields.slice()
+  fields[3] = id
+  const record = objectFromFields(drop.name, fields)
+  // Centre = ground − half the box (Y-down), and the stored y is an elevation
+  // in the PMG's height space (lib/game/scenery.ts, `restingPlaceOf`).
+  fields[1] = Math.round(-(ground - record.box.y / 2) / HEIGHT_SCALE)
+  return objectFromFields(drop.name, fields)
+}

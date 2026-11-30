@@ -50,6 +50,9 @@ export const listen = (scene: SceneListeners): void => {
     handling({
       shown: ({ id, visible }) => props.show(id, visible),
       taken: ({ id }) => props.take(id),
+      // A crate the script MADE out of nothing (lib/game/scriptDrop.ts): stood
+      // like a record, and taken like one.
+      crateMade: ({ id, name, at }) => props.add(id, name, at),
       dropOpened: ({ pig }) => dropInArt.open(pig),
       dropCut: ({ pig }) => dropInArt.cut(pig),
       // A DYING has begun: the camera comes to the pig's FACE for the length

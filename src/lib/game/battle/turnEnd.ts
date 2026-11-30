@@ -140,7 +140,7 @@ export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
     // in the very frame they landed.
     const done = state.walkAway.update(
       delta,
-      settling(core) || state.pending !== null || corpses.live() > 0 || state.bootsFor > 0
+      settling(core) || state.pending.length > 0 || corpses.live() > 0 || state.bootsFor > 0
     )
     // A pig thrown by the charge it planted is still in the air, and the beat is
     // waiting for it (`settling`). Its flight owns its position for as long as it

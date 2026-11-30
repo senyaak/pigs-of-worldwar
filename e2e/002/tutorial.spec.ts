@@ -210,7 +210,7 @@ test('BLOWING THE DOOR drops the bazooka, and the sergeant says so', async ({ ap
   // else waits on, and signals **7** — which the BAZOOKA crate (#19), the
   // health×25 crate (#56) and two more dummies all wait for. So the whole rest of
   // the tutorial hangs off this one break.
-  const door = createScript(CAMP).finish(DOOR).map((one) => one.id)
+  const door = createScript(CAMP).finish(DOOR).placed.map((one) => one.id)
   expect(door, 'the door places the bazooka crate').toContain(BAZOOKA_CRATE)
 
   const before = await script(page)
