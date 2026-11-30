@@ -18,7 +18,7 @@ import type { BattleCore } from '../src/lib/game/battle/core'
 import { createIndoors } from '../src/lib/game/indoors'
 import type { Building } from '../src/lib/game/indoors'
 import { boxHeight, setDownBox, setDownInPlace } from '../src/lib/game/hullSetDown'
-import { HULL_SHAPES, hullBlocked, hullTouches } from '../src/lib/game/hullBody'
+import { HULL_SHAPES, hullBlocked, hullReach, hullTouches } from '../src/lib/game/hullBody'
 import { Game } from '../src/lib/game/game'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { terrain } from './fixture'
@@ -273,9 +273,11 @@ test.describe('a box that moves', () => {
   })
 })
 
-test.describe('THE HULL IS A BODY — one ellipsoid against the world', () => {
-  // exe: objects/vehicle-collision.md § The body and its ellipsoid — a TANK
-  // (kind 3, 0x499D1F) has semi-axes 352 along its x, 192 up, 192 across.
+test.describe('THE HULL IS A BODY — one box against the world', () => {
+  // exe: objects/vehicle-collision.md § The body and its box — a TANK (kind 3,
+  // 0x499D1F) has half-extents 352 along its x, 192 up, 192 across, and the
+  // box class 0x4BC070 meets the world with faces, edges and corners
+  // (movement/collision-box.md, 0x401227..0x401291).
   const tank = HULL_SHAPES[TANK]
   /** An upright box: a wall, a prop, a building. */
   const wall = (over: Partial<Obstacle>): Obstacle => ({
@@ -292,10 +294,14 @@ test.describe('THE HULL IS A BODY — one ellipsoid against the world', () => {
     ...over
   })
   /** A TANK level on the ground, its centre 192 up (Y-down), long axis on +x. */
-  const level = { x: 0, y: -192, z: 0, turn: 0 }
+  const level = { x: 0, y: -192, z: 0, turn: 0, pitch: 0, roll: 0 }
+  /** 10° in the lean's 4096ths of a circle; a negative pitch lifts the nose
+   * (lib/game/hullFrame.ts). */
+  const NOSE_UP_10 = -(10 / 360) * 4096
+  const degrees = (angle: number): number => (angle / 180) * Math.PI
 
-  test("a TANK's ellipsoid is 352 long, 192 wide and 192 high", { tag: '@nodata' }, () => {
-    // exe: objects/vehicle-collision.md, 0x499D1F — semi-axes 352 / 192 / 192.
+  test("a TANK's box is 352 long, 192 wide and 192 high", { tag: '@nodata' }, () => {
+    // exe: objects/vehicle-collision.md, 0x499D1F — half-extents 352 / 192 / 192.
     expect(tank).toEqual({ along: 352, up: 192, across: 192 })
     // …and a CARRY's 384 / 192 / 256 (0x499D3D), the one other kind a
     // campaign map places a hull of that a player drives on SNAKE.
@@ -314,11 +320,73 @@ test.describe('THE HULL IS A BODY — one ellipsoid against the world', () => {
     expect(hullTouches(turned, tank, wall({ x: 300, halfZ: 600 }))).toBe(false)
   })
 
-  test('an ELLIPSOID, not a box: its corners are rounded off', { tag: '@nodata' }, () => {
-    // A small post whose nearest corner is at (310, 160): inside the 352 × 192
-    // rectangle, outside the ellipse — (310/352)² + (160/192)² is 1.47.
-    expect(hullTouches(level, tank, wall({ x: 300 + 20, z: 150 + 20, halfX: 10, halfZ: 10 }))).toBe(false)
-    expect(hullTouches(level, tank, wall({ x: 200, z: 0, halfX: 10, halfZ: 10 }))).toBe(true)
+  test('R1: a BOX, not an ellipsoid — its corners are square', { tag: '@nodata' }, () => {
+    // exe: movement/collision-box.md, 0x401227..0x401291 — a face test, not a
+    // quadric. A small post whose nearest corner is at (310, 160): inside the
+    // 352 × 192 footprint, so it is touched (an ellipse of those semi-axes
+    // would miss it: (310/352)² + (160/192)² is 1.47).
+    expect(hullTouches(level, tank, wall({ x: 300 + 20, z: 150 + 20, halfX: 10, halfZ: 10 }))).toBe(true)
+    // …and one just past the corner, at (353, 193), is not.
+    expect(hullTouches(level, tank, wall({ x: 353 + 10, z: 193 + 10, halfX: 10, halfZ: 10 }))).toBe(false)
+  })
+
+  test('R1: driven at a wall on a slant, the FRONT CORNER meets it', { tag: '@nodata' }, () => {
+    // exe: objects/vehicle-collision.md § What the player sees, 0x402610 — on
+    // a slant ψ the front corner leads, 352·cos ψ + 192·sin ψ ahead of the
+    // centre; the corner itself is sqrt(352² + 192²) = 401 from it.
+    expect(Math.hypot(352, 192)).toBeCloseTo(401, 0)
+    for (const slant of [degrees(45), Math.atan2(192, 352)]) {
+      const reach = 352 * Math.cos(slant) + 192 * Math.sin(slant)
+      // The box's yaw turns +x to (cos, −sin): −ψ swings the nose to +x, +z.
+      const turned = { ...level, turn: -slant }
+      expect(hullTouches(turned, tank, wall({ x: reach + 32 - 1, halfZ: 600 })), `${slant} inside`).toBe(true)
+      expect(hullTouches(turned, tank, wall({ x: reach + 32 + 1, halfZ: 600 })), `${slant} clear`).toBe(false)
+    }
+    // At 45° that is 385 ahead, where an ellipsoid's surface is 284: the box
+    // is what is met.
+    expect(352 * Math.cos(degrees(45)) + 192 * Math.sin(degrees(45))).toBeCloseTo(384.67, 2)
+    // …and at the corner's own slant, the corner's whole 401.
+    const atCorner = Math.atan2(192, 352)
+    expect(352 * Math.cos(atCorner) + 192 * Math.sin(atCorner)).toBeCloseTo(Math.hypot(352, 192), 9)
+  })
+
+  test('R2: nosed up 10°, the LOWER FRONT EDGE reaches 380 ahead', { tag: '@nodata' }, () => {
+    // exe: objects/vehicle-collision.md § The box turns with the hull — the
+    // lean writes the box's 3×3 (0x4A83EE, 0x4A850E) and the sweep tests the
+    // box through it (0x40275E; the ground's corners, 0x40E786): pitched by
+    // φ, the lower front edge comes to 352·cos φ + 192·sin φ ahead, 380 at 10°.
+    const reach = 352 * Math.cos(degrees(10)) + 192 * Math.sin(degrees(10))
+    expect(reach).toBeCloseTo(380, 0)
+    const nosedUp = { ...level, pitch: NOSE_UP_10 }
+    expect(hullTouches(nosedUp, tank, wall({ x: reach + 32 - 1, halfZ: 600 })), 'edge inside').toBe(true)
+    expect(hullTouches(nosedUp, tank, wall({ x: reach + 32 + 1, halfZ: 600 })), 'edge clear').toBe(false)
+    // A level one is clear of the same wall: the leaning hull meets it SOONER.
+    expect(hullTouches(level, tank, wall({ x: reach + 32 - 1, halfZ: 600 })), 'level clear').toBe(false)
+    // It is the LOWER edge: a face that does not come down to it is not met
+    // there. The edge stands 192·cos 10° − 352·sin 10° — 128 — under the
+    // centre, at y = −64; a wall whose bottom is at −200 stops above it.
+    expect(hullTouches(nosedUp, tank, wall({ x: reach + 32 - 1, halfZ: 600, bottom: -200 }))).toBe(false)
+    // Rolled, the same happens across it: 192·cos ψ + 192·sin ψ to a side.
+    const side = 192 * Math.cos(degrees(10)) + 192 * Math.sin(degrees(10))
+    const rolled = { ...level, roll: (10 / 360) * 4096 }
+    expect(hullTouches(rolled, tank, wall({ z: side + 32 - 1, halfX: 600 })), 'side inside').toBe(true)
+    expect(hullTouches(rolled, tank, wall({ z: side + 32 + 1, halfX: 600 })), 'side clear').toBe(false)
+  })
+
+  test("the broad phase asks as far round as the box's CORNER RADIUS", { tag: '@nodata' }, () => {
+    // exe: movement/collision-box.md, [shape+0x0C] = sqrt(a² + b² + c²)
+    // (0x4056E2), the sweep's pre-test (0x4073AF..0x4074B7) — a TANK's about 445.
+    expect(hullReach(tank)).toBeCloseTo(Math.sqrt(352 ** 2 + 192 ** 2 + 192 ** 2), 9)
+    expect(hullReach(tank)).toBeCloseTo(445, 0)
+    const asked: number[] = []
+    const world = {
+      around: (_x: number, _z: number, reach: number): Obstacle[] => {
+        asked.push(reach)
+        return []
+      }
+    }
+    hullBlocked(world, 7, tank, level)
+    expect(asked).toEqual([hullReach(tank)])
   })
 
   test('something above its top or below its bottom is not touched', { tag: '@nodata' }, () => {
@@ -327,10 +395,50 @@ test.describe('THE HULL IS A BODY — one ellipsoid against the world', () => {
     expect(hullTouches(level, tank, wall({ top: -900, bottom: -370 }))).toBe(true)
   })
 
+  /** Drives a TANK north at a long wall whose near face is at `FACE`, the
+   * hull leaned by `pitch` the whole way, and answers where it stopped. */
+  const driveAtWall = (FACE: number, pitch: number): number => {
+    const record = (id: number, name: string, x: number, z: number, box: MapObject['box']): MapObject =>
+      ({ id, name, x, y: 0, z, yaw: 0, shape: 0, box, contents: null }) as unknown as MapObject
+    const field = new ObstacleField([
+      record(7, 'TANK', 0, 0, { x: 640, y: 384, z: 384 }),
+      record(8, 'WALL', 0, FACE + 64, { x: 128, y: 640, z: 2048 })
+    ])
+    const self = field.obstacles.find((box) => box.id === 7)!
+    const at = { kind: TANK, x: 0, y: (self.top + self.bottom) / 2, z: 0, heading: NORTH }
+    const world = {
+      query: flat(),
+      blocked: (x: number, y: number, z: number, heading: number): boolean =>
+        hullBlocked(field, 7, tank, { x, y, z, turn: hullTurn(heading), pitch, roll: 0 }),
+      setDown: (): number => at.y
+    }
+    let stopped = false
+    for (let i = 0; i < 2000 && !stopped; i++) {
+      stopped = !driveStep(at, world, { walk: 1, turn: 0 }, 1 / 25).moved
+    }
+    expect(stopped).toBe(true)
+    return at.z
+  }
+
+  test('R2: a TANK NOSED UP 10° stops with its lower front edge 380 short of a wall', { tag: '@nodata' }, () => {
+    // exe: objects/vehicle-collision.md § What the player sees — "a tank
+    // nosing up a slope meets a wall ahead SOONER than a level one": its
+    // centre stops about 380 short of the face (0x4A83EE, 0x40E786), less at
+    // most one frame's move (32, 0x49BB04).
+    const FACE = 2000
+    const step = fromExeSpeed(32) / 25
+    const edge = 352 * Math.cos(degrees(10)) + 192 * Math.sin(degrees(10))
+    const leaned = driveAtWall(FACE, NOSE_UP_10)
+    expect(leaned).toBeLessThanOrEqual(FACE - edge)
+    expect(leaned).toBeGreaterThan(FACE - edge - step)
+    // A level one goes on to its face's 352.
+    expect(driveAtWall(FACE, 0)).toBeGreaterThan(FACE - 352 - step)
+  })
+
   test('a HULL DRIVEN AT A WALL STOPS WITH ITS NOSE AT IT', { tag: '@nodata' }, () => {
     // exe: objects/vehicle-collision.md § What the player sees — a TANK driven
     // straight at a flat face stops at its last clear position, its centre
-    // one ellipsoid nose (352) short of the face, less at most one frame's move.
+    // its front face's 352 short of the face, less at most one frame's move.
     const record = (id: number, name: string, x: number, z: number, box: MapObject['box']): MapObject =>
       ({ id, name, x, y: 0, z, yaw: 0, shape: 0, box, contents: null }) as unknown as MapObject
     // The TANK record at the origin, and a long wall across its way north
@@ -346,7 +454,7 @@ test.describe('THE HULL IS A BODY — one ellipsoid against the world', () => {
     const world = {
       query: flat(),
       blocked: (x: number, y: number, z: number, heading: number): boolean =>
-        hullBlocked(field, 7, tank, { x, y, z, turn: hullTurn(heading) }),
+        hullBlocked(field, 7, tank, { x, y, z, turn: hullTurn(heading), pitch: 0, roll: 0 }),
       setDown: (): number => at.y
     }
     const frame = 1 / 25
@@ -905,8 +1013,9 @@ test.describe('THE SETTLE FRAME — set down, leaned, and undone by a solid cont
     const slab = obstacles.obstacles.find((box) => box.id === 8)
     expect(slab).toBeDefined()
     if (!slab) return
-    expect(hullBlocked(obstacles, tank.id, shape, { x: 0, y: -1192, z: 0, turn: stopped.turn })).toBe(false)
-    expect(hullBlocked(obstacles, tank.id, shape, { x: 0, y: -24 - 192, z: 0, turn: stopped.turn })).toBe(true)
+    const pose = { x: 0, z: 0, turn: stopped.turn, pitch: 0, roll: 0 }
+    expect(hullBlocked(obstacles, tank.id, shape, { ...pose, y: -1192 })).toBe(false)
+    expect(hullBlocked(obstacles, tank.id, shape, { ...pose, y: -24 - 192 })).toBe(true)
     leanHulls(core, FRAME_SECONDS)
     // exe: 0x49D68C..0x49D711 — x, z, the height and the rotation put back.
     expect({ ...tank.box }).toEqual({ ...tank.box, ...stopped })

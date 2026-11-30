@@ -33,8 +33,9 @@ export const driveHull = (
     // engine walks along — `hullTurn` is the pair of them.
     heading: driving.box.turn + Math.PI / 2
   }
-  // The hull's BODY, an ellipsoid round the middle of its box, against
-  // anything solid that is not the hull itself (lib/game/hullBody.ts)…
+  // The hull's BODY, a box round the middle of its own, turned by the yaw it
+  // is tested at and the lean it has so far, against anything solid that is
+  // not the hull itself (lib/game/hullBody.ts)…
   const shape = HULL_SHAPES[driving.kind]
   const height = boxHeight(driving.box)
   const ground = (x: number, z: number): number => query.height(x, z)
@@ -43,7 +44,14 @@ export const driveHull = (
     {
       query,
       blocked: (x, y, z, heading) =>
-        hullBlocked(scenery.obstacles, driving.id, shape, { x, y, z, turn: hullTurn(heading) }),
+        hullBlocked(scenery.obstacles, driving.id, shape, {
+          x,
+          y,
+          z,
+          turn: hullTurn(heading),
+          pitch: driving.lean.pitch,
+          roll: driving.lean.roll
+        }),
       // …and SET DOWN on the ground under its five probes, turned by its yaw
       // and the lean it has so far: the exe sets it down before that frame's
       // lean (0x49E7FC, then 0x49E808; lib/game/hullSetDown.ts).

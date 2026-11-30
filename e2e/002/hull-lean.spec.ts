@@ -203,9 +203,17 @@ test('every shipped hull on flat ground has its box’s bottom at the probes’ 
       leanAtBuild(lean, box, shape, ground)
       const set = setDownInPlace({ box, kind, lean }, ground)
       moved.set(name, set.bottom - box.bottom)
-      // Not touching anything solid once it stands there (lib/game/hullBody.ts).
+      // Not touching anything solid once it stands there, its box leaned as
+      // it was built (lib/game/hullBody.ts).
       field.moveTo(one.id, set)
-      const pose = { x: set.x, y: (set.top + set.bottom) / 2, z: set.z, turn: set.turn }
+      const pose = {
+        x: set.x,
+        y: (set.top + set.bottom) / 2,
+        z: set.z,
+        turn: set.turn,
+        pitch: lean.pitch,
+        roll: lean.roll
+      }
       if (hullBlocked(field, one.id, shape, pose)) touching.push(name)
       // On flat ground: the same height under all five probes, level.
       const level = leanBasis(box.turn, levelLean())

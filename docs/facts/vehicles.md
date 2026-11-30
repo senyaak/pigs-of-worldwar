@@ -51,12 +51,32 @@ shipped POGs).
 
 ## The hull against the world
 
-- `[exe]` **A hull is one body with one ellipsoid collider, centred on it**
-  (`objects/vehicle-collision.md` § The body and its ellipsoid, the per-kind
-  resize 0x499CB7..0x499D88). Its semi-axes, in world units, along the hull's
-  length / up / across: AMLAUNCH 384 / 192 / 192, AM_TANK 320 / 192 / 192,
-  BOAT 512 / 192 / 256, TANK 352 / 192 / 192, CARRY 384 / 192 / 256
-  (`HULL_SHAPES`). The remake centres it on the middle of the vehicle's box.
+- `[exe]` **A hull is one body with one collider, an oriented box, centred
+  on it** (`objects/vehicle-collision.md` § The body and its box, the per-kind
+  resize 0x499CB7..0x499D88, the box class 0x4BC070). Its half-extents, in
+  world units, along the hull's length / up / across: AMLAUNCH 384 / 192 / 192,
+  AM_TANK 320 / 192 / 192, BOAT 512 / 192 / 256, TANK 352 / 192 / 192, CARRY
+  384 / 192 / 256 (`HULL_SHAPES`). The remake centres it on the middle of the
+  vehicle's box (`lib/game/hullBody.ts`; spec `unit/drive.spec.ts`).
+- `[exe]` **It meets the world with flat faces and square corners**
+  (`movement/collision-box.md`: every pair test works on faces, edges and
+  corners, 0x401227..0x401291, 0x404200, 0x40E6D0). A TANK driven straight at
+  a wall meets it with its front face, 352 ahead of its centre; on a slant ψ
+  its front corner leads, `352·cos ψ + 192·sin ψ` ahead, up to the corner's
+  401. How far round it the world is asked is its corner radius,
+  `sqrt(a² + b² + c²)`, about 445 on a TANK (0x4056E2; the sweep's pre-test
+  0x4073AF..0x4074B7).
+- `[exe]` **The box turns and leans with the hull**
+  (`objects/vehicle-collision.md` § The box turns with the hull): the sweep
+  takes it through the hull's own rotation in every arm (0x40275E, 0x404290,
+  0x40851E, 0x40E786), and the yaw (0x4A847E) and both leans (0x4A83EE,
+  0x4A850E) write that rotation. So its long side lies along the heading, and
+  a tank nosing up a slope meets a wall ahead SOONER than a level one: its
+  lower front edge reaches `352·cos φ + 192·sin φ` ahead, 380 at 10°. A roll
+  widens it to the side the same way. The remake takes the world box into the
+  hull's turned frame exactly; the exe composes the two turns in a fixed order
+  (0x402960), which differs for a leaning hull against a turned box —
+  senyaak/pigs-disasm#178.
 
 - `[exe]` **Touching anything solid takes the whole frame back**: the move and
   the turn both, with no slide, push or bounce (`objects/vehicle-collision.md`
@@ -72,10 +92,9 @@ shipped POGs).
   pieces among the solids a hull stops at. A ramp counts as its whole box.
 
 - `[measured]` **No shipped vehicle is parked touching anything**: over all
-  61 POGs, each of the 21 vehicle records' ellipsoid, at its own record's
-  position and turn, touches no other solid box (a throwaway script over
-  `ObstacleField` and `hullTouches`; the nearest, SNAKE's CARRY #27, has 304
-  of clear travel behind it).
+  61 POGs, each of the 21 ground vehicles' box, built where its record puts
+  it — leaned four times and set down — touches no other solid box
+  (`e2e/002/hull-lean.spec.ts`, "every shipped hull on flat ground…").
 
 ## The hull is set down on the ground; it never falls
 
@@ -104,7 +123,7 @@ settle frame, the world's edge),
   (0x49E7FC, then 0x49E808); and on every frame of the settle after a stop,
   before that frame's lean (0x49D649, then 0x49D655; `lib/game/battle/lean.ts`).
 - `[exe]` **Something solid where it is set down undoes the frame too**: the
-  hull's ellipsoid is tested where it moved to before the set-down (0x49E7CE)
+  hull's box is tested where it moved to before the set-down (0x49E7CE)
   and again after (0x49E82A), and a contact either time puts back its position,
   its height and its rotation (0x49BE25..0x49BEAC).
 - `[exe]` **…and so does a settle frame's**: after it is set down and leaned,
@@ -234,12 +253,6 @@ settle frame, the world's edge),
   (`objects/vehicle-collision.md` § The yaw, 0x4A83EE, 0x4A850E), and keeps
   only its x and z: a hull pitched on a slope covers less ground than `v`. The
   remake steps `v` along its heading whatever the lean — #381.
-- `[gap]` **A leaning hull still collides as a level one**: the ellipsoid
-  `hullBlocked` sweeps is not turned by the lean. Whether the exe's is turned
-  by the body's rotation when it is swept is not read: its ground probes go
-  through that rotation (`objects/vehicle-collision.md`, 0x49E4D4), but no
-  note says the sweep's ellipsoid does (senyaak/pigs-disasm#171; the build,
-  senyaak/pigs-of-worldwar#364).
 - `[gap]` **A tank's round leaves level however its hull leans**: the exe
   takes the shot's bearing and elevation off the barrel's matrix, which
   carries the hull's lean (`objects/barrels.md` § The round, 0x43EB70); the
@@ -248,7 +261,7 @@ settle frame, the world's edge),
 - `[gap]` **Pigs, crates and other hulls are not bodies to it the way the
   exe's are**: a pig does not stop a hull (the ram knocks it from the box
   instead), a crate is not solid at all, and another vehicle is its record's
-  box rather than its ellipsoid — #312.
+  box rather than its own kind's — #312.
 - `[gap]` **A passenger EJECT puts out onto a wall tile is not hopped off
   it.** The vehicle OUT arm starts the wedge clock at 26 frames for a pig it
   stands on a wall (0x47CA1E, `lib/game/doorway.ts` `wedgeOnLeaving`), but only
