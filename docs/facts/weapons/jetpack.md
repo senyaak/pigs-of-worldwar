@@ -33,9 +33,31 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
 - `[gap]` **What a doused pack's pilot does is not read** (`weapons/jetpack.md`,
   § Still open; senyaak/pigs-disasm#119); the battle gives it back to the walk
   where it is.
-- `[gap]` **The pack meets only the landscape**: a box, a building or another
-  pig is flown through. Its contact with an object or a pig body is not read
-  (`weapons/jetpack.md`, § Still open; senyaak/pigs-disasm#118).
+- `[exe]` **Once armed, it bursts on any body it touches**: a pig, a building,
+  a vehicle, a prop or a crate sends it to the same burst as a landing — the
+  boom, the pilot lifted and thrown, the twenty points, the turn ended
+  (`weapons/jetpack.md` § Meeting a box, a building or a pig: the pack's
+  contact slot 0x4381F0, a pig at 0x4382D6 and every other body at 0x4382EB →
+  0x438330, both to 0x438462). In its first five frames and the four after a
+  let-go it is not armed (0x435DC9..0x435DDD), and a body met then does
+  nothing. The engine tests the map's boxes and the crates as points and a
+  pig at the two bodies' semi-axes end to end, 85 + 17.5
+  (`lib/game/bodyTouch.ts`), along the frame's move in `LOB_STEP` pieces.
+- `[exe]` **Only the pack touches**: the pilot's body is out of the physics
+  for the ride (0x47C877), so a pig sunk into the rider is not met, and the
+  pack never meets its own pilot.
+- `[exe]` **The touch itself does nothing to what it meets**: a standing pig
+  (0x478052 turns kind 47 away), a vehicle (0x49C650), a building (0x4406B0)
+  and a crate on the ground take only the blast. A crate still under its
+  canopy loses it at the touch and drops (the pickup class's slot 0x4664F0,
+  0x4665B1..0x46664E; `lib/game/airDrop.ts`, `touched`).
+- `[gap]` **A blast does not set it off yet.** The pack's handler bursts it
+  on a combat effect, id 0x41..0x63, in any state (0x4383E6..0x4383F6), but
+  whether a blast's sweep reaches a flying pack at all is not read
+  (senyaak/pigs-disasm#126), so the engine's bursts pass it by.
+- `[gap]` What the physics does to an UNARMED pack that meets a body — slide,
+  stop or bounce — is not read (senyaak/pigs-disasm#125); the engine flies it
+  on through.
 - `[gap]` Not drawn yet: camera mode 0x0A, the pack once let go and its
   trail, the exhaust, the launch puff, and the launch, burst and canopy
   sounds (`docs/todo/b18-level2-dead-skills.md`,

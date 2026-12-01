@@ -287,6 +287,9 @@ export type BattleEvent =
   | { kind: 'crateSent'; id: number }
   /** …its canopy opened, a beat behind the plane. */
   | { kind: 'crateChuted'; id: number }
+  /** …its canopy gone before the ground: something touched it on the way
+   * down, and it drops (lib/game/airDrop.ts, `touched`). */
+  | { kind: 'crateCut'; id: number }
   /** …and it is down. */
   | { kind: 'crateLanded'; id: number; at: Point }
   /** A pig arrives by parachute: hang one over it. */

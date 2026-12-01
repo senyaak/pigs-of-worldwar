@@ -11,6 +11,10 @@
 // - then the thrust stops and gravity takes the pack, the pig still on it,
 //   until the pack meets the ground: a TWENTY-POINT BLAST under the pilot,
 //   who is thrown off the top of it, and the turn is over;
+// - once armed, the same burst the moment the pack itself — not its rider —
+//   touches a pig, a building, a vehicle, a prop or a crate (the pack's
+//   contact slot 0x4381F0, `weapons/jetpack.md` § Meeting a box, a building
+//   or a pig);
 // - or the player presses FIRE once the pack has armed: the pig drops under a
 //   canopy and floats straight down, and the pack turns round and flies off
 //   on its own to burst wherever it lands.
@@ -39,6 +43,11 @@ import type { DropState } from './parachute'
 import { WORLD_LIMIT, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import { skipsOnWater } from './waterContact'
+import { pigTouching } from './bodyTouch'
+import { LOB_STEP } from './lobs'
+import type { Obstruction } from './obstacles'
+import type { Pickup } from './pickups'
+import type { Point } from './pose'
 import type { Mines } from './mines'
 import type { Pig } from './game'
 import type { Emit } from './events'
@@ -104,6 +113,21 @@ export interface JetpackWorld extends BlastWorld {
   /** Whatever is buried under a landing, set off as any projectile's landing
    * sets it off (0x437A50, lib/game/mines.ts). */
   mines: Pick<Mines, 'tread'>
+  /** The map's boxes — a building, a vehicle, a prop: touching one is a
+   * contact like a pig's (0x4382EB → 0x438330 → 0x438462). */
+  obstacles: Pick<Obstruction, 'stopper'>
+  /** …and the crates, which this engine keeps out of its collision world. */
+  crates: JetpackCrates
+}
+
+/** The crates as the pack meets them. */
+export interface JetpackCrates {
+  /** The crate the pack's point is in, on the ground or still coming down
+   * (lib/game/bodyTouch.ts, `crateTouching`), or null. */
+  touching(at: Point): Pickup['id'] | null
+  /** The crate's own side of the touch: one still under its canopy loses it
+   * and drops (0x4665B1..0x46664E, lib/game/airDrop.ts `touched`). */
+  touched(id: Pickup['id']): void
 }
 
 /** The pack in the air. Game space; velocities are distances a FRAME. */
@@ -223,8 +247,61 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
     )
   }
 
+  /**
+   * Whether the pack's own body meets a BODY at `at` — a pig, a box (a
+   * building, a vehicle, a prop) or a crate — and the other side's half of
+   * it. Only the pack touches: the pilot's body is out of the physics for the
+   * ride (0x47C877), so its own pilot is never a body to it, and a pig sunk
+   * into the RIDER is touched by nothing (`weapons/jetpack.md` § Meeting a box,
+   * a building or a pig). A pig, a box or a crate on the ground takes nothing
+   * from the touch (0x478052, 0x49C650, 0x4406B0, 0x48EE12); a crate still
+   * under its canopy drops (0x4665B1..0x46664E).
+   */
+  const meets = (one: Pack, at: Point): boolean => {
+    if (world.obstacles.stopper(at.x, at.y, at.z) !== null) return true
+    const crate = world.crates.touching(at)
+    if (crate !== null) {
+      world.crates.touched(crate)
+      return true
+    }
+    const pilot = one.pilot
+    return pigTouching(at, pilot === null ? undefined : pilot.id, pilot !== null, world.pigs()) !== null
+  }
+
+  /**
+   * The bodies along this frame's move, from `from` to where the pack now
+   * is, in pieces no longer than a lob's so a pack doing 270 a frame cannot
+   * pass through a pig or a wall between two tests (lib/game/lobs.ts,
+   * `LOB_STEP`; lib/game/guided.ts does the same). The first piece under the
+   * ground or the water stops the walk: there the landscape is met first,
+   * and the frame's own landing below takes it. True when a body was met,
+   * and the pack is then where it met it.
+   */
+  const sweep = (one: Pack, from: Point): boolean => {
+    const dx = one.x - from.x
+    const dy = one.y - from.y
+    const dz = one.z - from.z
+    const pieces = Math.max(1, Math.ceil(Math.hypot(dx, dy, dz) / LOB_STEP))
+    const { query } = world
+    for (let piece = 1; piece <= pieces; piece++) {
+      const at = {
+        x: from.x + (dx * piece) / pieces,
+        y: from.y + (dy * piece) / pieces,
+        z: from.z + (dz * piece) / pieces
+      }
+      if (query.isWater(at.x, at.z) && at.y >= query.surface(at.x, at.z)) return false
+      if (at.y >= query.height(at.x, at.z)) return false
+      if (!meets(one, at)) continue
+      one.x = at.x
+      one.y = at.y
+      one.z = at.z
+      return true
+    }
+    return false
+  }
+
   /** One exe frame of the pack: the kind's own arm, the state machine, the
-   * physics step, and what it lands on. */
+   * physics step, and what it meets. */
   const step = (one: Pack): void => {
     one.age += 1
     if (one.age === THRUST_FRAMES) one.gravity = true
@@ -239,6 +316,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
     one.timer += 1
     if (!one.live && one.timer > ARMING_FRAMES) one.live = true
     // The integrator: the position from the old velocity, then the force.
+    const from = { x: one.x, y: one.y, z: one.z }
     one.x += one.vx
     one.y += one.vy
     one.z += one.vz
@@ -246,6 +324,18 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
     if (one.pilot) {
       one.x = Math.max(-RIDE_LIMIT, Math.min(RIDE_LIMIT, one.x))
       one.z = Math.max(-RIDE_LIMIT, Math.min(RIDE_LIMIT, one.z))
+    }
+    // A BODY on the way: in state 2 — armed — a pig, a box or a crate sends
+    // the pack to state 6, the same burst as a landing (0x4382D6 for a pig,
+    // 0x4382EB → 0x438330 for the rest, both to 0x438462). In state 0, its
+    // first five frames and the four after a let-go, the touch leaves the
+    // state alone and it flies on (0x438462 asks for state 2;
+    // 0x435DC9..0x435DDD). What the physics then does to an unarmed pack's
+    // body — slide, stop or bounce — is not read (senyaak/pigs-disasm#125);
+    // here it passes through.
+    if (one.live && sweep(one, from)) {
+      end(one, false)
+      return
     }
     // WATER first, the landscape handler's own order (0x437BFB before the
     // landing at 0x437F31): fast and flat it skips, kicked straight up by a

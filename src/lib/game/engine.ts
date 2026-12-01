@@ -42,6 +42,7 @@ import { createSacrifice } from './suicide'
 import { createFirstAid } from './firstAid'
 import { createShockwave } from './shockwave'
 import { createJetpack } from './jetpack'
+import { crateTouching } from './bodyTouch'
 import type { Jetpack } from './jetpack'
 import { createGuided } from './guided'
 import type { Guided, GuidedState } from './guided'
@@ -660,7 +661,19 @@ export function createEngine(parts: EngineParts): Engine {
       soak,
       query,
       mines,
-      knock: (pig) => battle.fling(pig, { vx: 0, vy: 0, vz: 0 }, false, false, pig.position)
+      knock: (pig) => battle.fling(pig, { vx: 0, vy: 0, vz: 0 }, false, false, pig.position),
+      obstacles,
+      crates: {
+        // A crate still coming down is met where its descent has it.
+        touching: (at) =>
+          crateTouching(at, scenery.remaining(), (id) => {
+            const descent = airDrops.live().find((one) => one.id === id)
+            return descent === undefined ? 0 : descent.drop.y - descent.ground
+          }),
+        touched: (id) => {
+          airDrops.touched(id)
+        }
+      }
     },
     bus.emit
   )
