@@ -1,11 +1,13 @@
-// Which pig — or crate — a CONTACT round touches, if any.
+// Which pig — or crate, or box — a CONTACT round touches, if any.
 //
 // A projectile in state 2 — the contact class, armed — turns to state 6 and
 // bursts on touching any body that is not a projectile or an effect
 // (`weapons/cluster.md`, 0x438462; `weapons/jetpack.md` § The pack's side reads
 // the whole handler, 0x4381F0). A pig is type 0x1357 and goes straight there
 // (0x4382D6). The boxes, buildings and props the map's obstacles stand for are
-// the same arm and are met in `lobs.ts` already; this is the pig.
+// the same arm; the lobs meet them in `lobs.ts`, and the rounds that fly
+// themselves — the jetpack, the two missiles — ask all three at once here
+// (`bodyMet`).
 //
 // What the round meets other projectiles and effects with is nothing: the lobs
 // are not bodies to one another here, which is the exe's refusal of 0x135D and
@@ -16,6 +18,7 @@
 import { originY } from './body'
 import { fromExeFrames } from './ballistics'
 import { PIG_RADIUS, penetrates } from './obstacles'
+import type { Obstruction } from './obstacles'
 import type { Lob, Lobbed } from './grenade'
 import type { Pig } from './game'
 import type { Pickup } from './pickups'
@@ -120,4 +123,49 @@ export function crateTouching(
     if (penetrates(crate.body, at.x, at.z, 0)) return crate.id
   }
   return null
+}
+
+/** The crates as a flying round meets them. */
+export interface CrateContact {
+  /** The crate the round's point is in, on the ground or still coming down
+   * (`crateTouching`), or null. */
+  touching(at: Point): Pickup['id'] | null
+  /** The crate's own side of the touch: one still under its canopy loses it
+   * and drops (0x4665B1..0x46664E, lib/game/airDrop.ts `touched`). */
+  touched(id: Pickup['id']): void
+}
+
+/** Every BODY a flying round can meet: the map's boxes, the crates and the
+ * pigs. */
+export interface Bodies {
+  /** The map's boxes — a building, a vehicle, a prop: touching one is a
+   * contact like a pig's (0x4382EB → 0x438330 → 0x438462). */
+  obstacles: Pick<Obstruction, 'stopper'>
+  /** …and the crates, which this engine keeps out of its collision world. */
+  crates: CrateContact
+  pigs: () => readonly Pig[]
+}
+
+/**
+ * Whether a round's body at `at` meets a BODY — a box (a building, a vehicle,
+ * a prop), a crate or a pig — and the other side's half of it. `owner` is
+ * passed over while `held` is up (`pigTouching`).
+ *
+ * The other side takes nothing from the touch itself: a standing pig, a
+ * vehicle, a building, a prop at rest and a crate on the ground answer a
+ * projectile toucher with nothing (0x478052, 0x49C650, 0x4406B0, 0x48EE12,
+ * 0x46679E; `weapons/jetpack.md` § The other side). A crate still under its
+ * canopy drops (0x4665B1..0x46664E).
+ *
+ * A gun's BARREL is no body to meet: it is out of the physics for good
+ * (`objects/barrels.md`, 0x43E5F9), and a round meets its carrier's box.
+ */
+export function bodyMet(at: Point, bodies: Bodies, owner: Pig['id'] | undefined, held: boolean): boolean {
+  if (bodies.obstacles.stopper(at.x, at.y, at.z) !== null) return true
+  const crate = bodies.crates.touching(at)
+  if (crate !== null) {
+    bodies.crates.touched(crate)
+    return true
+  }
+  return pigTouching(at, owner, held, bodies.pigs()) !== null
 }

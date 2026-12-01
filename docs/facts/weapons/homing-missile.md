@@ -28,10 +28,27 @@ target and the presses), `lib/game/homing.ts` (the flight) and
   0x40 and overshoots, from the other it eases in by 0x40 and 0x20, so it
   weaves onto its line (0x436B90).
 - `[exe]` **It bursts** within 512 of the target on every axis, after 250 to
-  257 frames of steering, or on touching the ground at any time — forty
-  points over 2048, force 3900, effect 0x49 (0x436C80, 0x436C66, 0x437F45,
-  0x433182). Into water it goes out without a burst (0x437CBC). It chases
-  the POINT, never a pig that has moved.
+  257 frames of steering, or on touching anything — forty points over 2048,
+  force 3900, effect 0x49 (0x436C80, 0x436C66, 0x433182). It chases the
+  POINT, never a pig that has moved.
+- `[exe]` **It bursts on whatever it touches**, in the twelve falling frames
+  and in the seek alike: the ground, a pig, a building, a vehicle, a prop or
+  a crate. Both contact handlers ask only the row's a2 of 4 — the
+  landscape's at 0x437F37, the object's at 0x438481 — with no test of the
+  state (`weapons/missiles.md` § Meeting the ground, a body or a blast). Into
+  water it goes out without a burst (0x437CC2). The engine tests the map's
+  boxes and the crates as points and a pig at the two bodies' semi-axes end
+  to end, along the frame's move in `LOB_STEP` pieces
+  (`lib/game/bodyTouch.ts`, `bodyMet`).
+- `[exe]` **The touch itself does nothing to what it meets**: a pig turns
+  kind 35 away (0x478735..0x478756), and a vehicle, a building, a prop at
+  rest and a crate on the ground answer a projectile with nothing; it takes
+  only the blast. A crate still under its canopy loses it at the touch and
+  drops (0x4665B1..0x46664E). A gun's barrel is out of the physics
+  (`objects/barrels.md`, 0x43E5F9) and is met as its carrier's box.
+- `[exe]` **Its firer is no body to it for the ten-frame launch hold** — the
+  fire arm takes the pig's body out of the world (0x47AFED,
+  0x47AFF6..0x47AFFC) — and a pig like any other after it.
 - `[exe]` **Its burst is row 16**, the guided missile's: effect 0x49 reads the
   same row as 0x48 (`effects/rows.md`, § Row 16), so seven rust smoke jets,
   six puffs and six dark particles, and no fireball
@@ -45,6 +62,8 @@ target and the presses), `lib/game/homing.ts` (the flight) and
   fire ladder (place, then charge, then fire); the marker the placement
   leaves (effect 5) and the squeal; and the missile on screen: its model,
   trail, launch and burst sounds, and camera mode 0x0A riding it.
-- `[gap]` **It meets only the landscape and water**: a building, a vehicle
-  or a pig body in its path is flown through; what kind 35 does on such a
-  contact is not read (senyaak/pigs-disasm#134).
+- `[gap]` **A blast or another projectile does not set it off yet.** Its
+  object handler bursts it on a combat effect's sphere and on another
+  projectile (0x4383E6, 0x438401), but whether a blast's sweep reaches a
+  flying projectile at all is not read (senyaak/pigs-disasm#126 asks it of
+  the jetpack), so the engine's bursts pass it by.
