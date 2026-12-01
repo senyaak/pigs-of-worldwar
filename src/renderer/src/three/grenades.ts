@@ -18,6 +18,7 @@ import { projectileModel } from '../../../lib/game/ammo'
 import { isPlanted, lobOf } from '../../../lib/game/grenade'
 import { SKILL } from '../../../lib/game/skills'
 import { createLobArt } from './lobArt'
+import { noseAlong } from './noseAlong'
 import { createFuseFlames } from './fuse'
 import { createLobTrails } from './lobTrail'
 import { LOB_TRAIL, ROCKET_TRAIL } from '../../../lib/game/trail'
@@ -105,25 +106,6 @@ const pose = new THREE.Matrix4()
 /** The model's fuse axis, before the pose turns it into a world direction. */
 const FUSE_AXIS = new THREE.Vector3(-1, 0, 0)
 const facing = new THREE.Vector3()
-
-/**
- * **WHICH WAY A ROCKET POINTS, measured off its own model.** Play: "прожектайл
- * кривой при выстреле базуки", twice.
- *
- * The old pose was a yaw and a pitch that assumed the nose ran along +Z, which
- * was a guess and a wrong one — `WE_TNT`'s long axis turned out to be −X and
- * `WE_BAZZ`'s is neither. Measured out of the MAP's own archive, which is where
- * a fired rocket's art comes from (lib/game/ammo.ts): thirteen vertices, long
- * axis **Y** (−196..191), with **one** vertex at the −196 end against **six** at
- * +191 — an apex over a hexagonal body. A single vertex at one end of a rocket
- * is the nose, so the nose is model **−Y**.
- *
- * Turning that onto the velocity is the whole pose, and it is right for a ball
- * as well: `WE_GRE2` is symmetric about every axis, so spinning it costs
- * nothing.
- */
-const NOSE_AXIS = new THREE.Vector3(0, -1, 0)
-const heading = new THREE.Vector3()
 
 /**
  * How far to lift THIS mesh so it sits ON the ground rather than half in it — a
@@ -243,18 +225,14 @@ export function createGrenadeArt(
         // the drawing half is not decoded — so both poses are the remake's.
         // A charge that was PUT somewhere has no velocity to point along: it
         // stands on its end instead (`STAND`). A ROCKET points its nose
-        // along its flight (`NOSE_AXIS` — measured, the apex vertex).
+        // along its flight (three/noseAlong.ts — measured, the apex vertex).
         // Everything else flies UNTURNED — a tumble was built and play threw
         // it out ("граната по сути шар", lib/game/grenade.ts has the note) —
         // and the identity is WRITTEN, not assumed, because the meshes are a
         // pool and the slot may have worn another pose last frame.
         if (isPlanted(shot.skill)) mesh.rotation.z = STAND
-        else if (shot.skill === SKILL.BAZOOKA) {
-          heading.set(shot.vx, shot.vy, shot.vz)
-          if (heading.lengthSq() > 1e-6) {
-            mesh.quaternion.setFromUnitVectors(NOSE_AXIS, heading.normalize())
-          }
-        } else {
+        else if (shot.skill === SKILL.BAZOOKA) noseAlong(mesh, shot.vx, shot.vy, shot.vz)
+        else {
           mesh.quaternion.identity()
         }
         // …and the lift comes after the pose, because it is measured FROM it.
