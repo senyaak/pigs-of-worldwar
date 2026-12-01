@@ -2,7 +2,7 @@
 // picked up when it comes back, and the hands working the order into the same
 // inputs the player's keys write (lib/game/ai.ts, lib/game/brainPort.ts).
 
-import { AI_FUSE_SECONDS, AI_MULL_SECONDS, AI_START_SECONDS } from '../ai'
+import { AI_FUSE_SECONDS, AI_MULL_SECONDS, AI_START_SECONDS, lateInTurn } from '../ai'
 import type { Pig } from '../game'
 import { isDead } from '../health'
 import { passOrder } from '../orders'
@@ -97,6 +97,20 @@ export const machineStep = (core: BattleCore, acting: Pig, delta: number): void 
     brain.drop()
     state.mullSeconds = 0
   } else if (!actuator.idle()) {
+    // **LATE IN THE TURN A WALK IS DROPPED.** The exe's input routine checks
+    // the clock on every step a plan is being carried out, and with 500
+    // hundredths or less left (800 inside) it drops the plan, a walk still
+    // going included, for a heal or nothing (`ai/walk.md` § The turn,
+    // 0x44165C..0x441689). The brain hears of it at the next ask
+    // (lib/game/grunt.ts, the late rung).
+    if (
+      (state.lastOrder === 'walkPath' || state.lastOrder === 'walkTo') &&
+      grenades.thrown() === 0 &&
+      lateInTurn(game.timeLeft, core.indoors.inside(acting) !== null)
+    ) {
+      actuator.reset()
+      return
+    }
     actuator.step(delta)
     state.mullSeconds = 0
   } else if (core.proving) {
@@ -129,7 +143,8 @@ export const machineStep = (core: BattleCore, acting: Pig, delta: number): void 
       ? AI_FUSE_SECONDS
       : // A route is ONE plan: a walk that ended well chains into the
         // next corner with no mull at all (see `lastOrder`).
-        state.lastOrder === 'walkTo' && actuator.outcome() === 'done'
+        (state.lastOrder === 'walkTo' || state.lastOrder === 'walkPath') &&
+          actuator.outcome() === 'done'
         ? 0
         : AI_MULL_SECONDS)
   ) {

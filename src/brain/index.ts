@@ -96,7 +96,8 @@ async function seat(setup: Extract<BrainRequest, { kind: 'battle' }>): Promise<v
     ground: {
       query: buildQuery(blocks, textures),
       obstacles: new ObstacleField(setup.objects),
-      water: createWaterMemo()
+      water: createWaterMemo(),
+      objects: setup.objects
     },
     roll: seeded(setup.seed)
   }

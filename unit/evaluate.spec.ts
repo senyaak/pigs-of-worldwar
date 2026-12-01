@@ -91,6 +91,9 @@ const world = (over: {
     // Room to heal: what a health crate is worth is what it PUTS BACK.
     maxHealth: over.maxHealth ?? 500,
     walkSpeed: over.walkSpeed ?? WALK_SPEED,
+    walkStep: 52,
+    rank: 0,
+    inside: null,
     holding: null,
     carrying: over.carrying ?? [{ skill: SKILL.RIFLE, amount: UNLIMITED }]
   },
@@ -103,6 +106,12 @@ const world = (over: {
   wet: over.wet ?? (() => false),
   swimming: false,
   swims: false,
+  players: 1,
+  // The price list never walks: the walk to shoot is the brain's
+  // (lib/game/shotWalk.ts, unit/grunt.spec.ts).
+  pathObject: () => {
+    throw new Error('the price list asked for a path')
+  },
   thrown: null,
   planted: null,
   crates: over.crates ?? []

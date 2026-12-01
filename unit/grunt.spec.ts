@@ -27,10 +27,30 @@ import { walkSpeed } from '../src/lib/game/movement'
 import { GRUNT_WALK_GRANT } from '../src/lib/game/walkGrant'
 import { UNLIMITED } from '../src/lib/game/inventory'
 import { damageOf, projectileOf, rangeOf } from '../src/lib/game/projectile'
+import { GRID_OFFSET, buildGrid } from '../src/lib/game/searchGrid'
+import { createPathObject } from '../src/lib/game/pathSearch'
+import type { PathObject } from '../src/lib/game/pathSearch'
+import { PIG_CORNER } from '../src/lib/game/searchMarks'
+import { SHOT_RANGE } from '../src/lib/game/shotWalk'
+
+/** The computer's path object on an OPEN FIELD round the acting pig at the
+ * origin: no tile flags, no objects, nobody ringed — the exe's own grid
+ * build and search (lib/game/searchGrid.ts, lib/game/pathSearch.ts) with
+ * nothing to go round. */
+const openField = (rank: number, players: number): PathObject => {
+  const start = { x: GRID_OFFSET, z: GRID_OFFSET }
+  const grid = buildGrid(() => 0, [], { ...start, y: 0, size: PIG_CORNER, rank, inVehicle: false }, players)
+  return createPathObject(grid, start, () => [])
+}
 
 const RANGE = rangeOf(projectileOf(SKILL.RIFLE)!)
 
-const foe = (over: Partial<Seen> = {}): Seen => ({ x: 0, y: 0, z: RANGE * 0.5, health: 50, ...over })
+/** Where a foe stands unless a test says otherwise: in the rifle's reach and
+ * inside 4096 — near enough that a shot is fired from where the pig stands,
+ * with no walk first (lib/game/shotWalk.ts, `SHOT_RANGE`). */
+const NEAR = SHOT_RANGE - 96
+
+const foe = (over: Partial<Seen> = {}): Seen => ({ x: 0, y: 0, z: NEAR, health: 50, ...over })
 
 /** The spec's stand-in for the battle's FLOOD (lib/game/pathfind.ts): the
  * walk's own length measured along whatever route the world hands out, from
@@ -82,6 +102,9 @@ const world = (over: {
   roll?: AiWorld['roll']
   timeLeft?: number
   maxHealth?: number
+  rank?: number
+  players?: number
+  inside?: AiWorld['acting']['inside']
 }): AiWorld => {
   // An open field unless a test says otherwise: the route is the goal.
   const legs = over.route ?? ((to: { x: number; z: number }) => [to])
@@ -104,6 +127,10 @@ const world = (over: {
     maxHealth: over.maxHealth ?? 500,
     // A grunt's legs: its record grants 13 (lib/game/walkGrant.ts).
     walkSpeed: walkSpeed(GRUNT_WALK_GRANT),
+    // A healthy grunt's stride, 64 × 13 / 16 (lib/game/computerWalk.ts).
+    walkStep: 52,
+    rank: over.rank ?? 0,
+    inside: over.inside ?? null,
     holding: over.holding ?? null,
     carrying: over.carrying ?? [{ skill: SKILL.RIFLE, amount: UNLIMITED }]
   },
@@ -115,6 +142,15 @@ const world = (over: {
   wet: over.wet ?? (() => false),
   swimming: over.swimming ?? false,
   swims: over.swims ?? false,
+  players: over.players ?? 1,
+  // One per decision, the way the exe builds one per think.
+  pathObject: (() => {
+    let paths: PathObject | null = null
+    return () => {
+      if (paths === null) paths = openField(over.rank ?? 0, over.players ?? 1)
+      return paths
+    }
+  })(),
   thrown: over.thrown ?? null,
   planted: over.planted ?? null,
   crates: over.crates ?? []
@@ -228,57 +264,99 @@ test('the crate comes FIRST when the clock affords both — the errand', { tag: 
   // Collected (gone from the world), the same turn falls through to the
   // fight — no memory needed.
   expect(brain.decide(world({ holding: SKILL.RIFLE, wits: 1 })).kind).toBe('fire')
-  // …and with five seconds left there is no time for both: the shot comes
-  // first and the crate is let go (ERRAND_SPARE).
+  // …and with ten seconds left there is no time for both: the shot comes
+  // first and the crate is let go (ERRAND_SPARE). Ten, not five: at five the
+  // turn is late and the plan is given up (`LATE_SECONDS`, below).
   expect(
-    createGruntBrain().decide(world({ holding: SKILL.RIFLE, wits: 1, crates, timeLeft: 5 })).kind
+    createGruntBrain().decide(world({ holding: SKILL.RIFLE, wits: 1, crates, timeLeft: 10 })).kind
   ).toBe('fire')
 })
 
-test('too far: walk at the target, stopping shy of the range', { tag: '@nodata' }, () => {
+test('too far: the walk to shoot goes a third of the way along the path', { tag: '@nodata' }, () => {
   const brain = createGruntBrain()
-  const distant = foe({ z: RANGE * 2 })
+  const distant = foe({ z: 9000 })
   const order = brain.decide(world({ holding: SKILL.RIFLE, foes: [distant] }))
-  expect(order.kind).toBe('walkTo')
-  if (order.kind !== 'walkTo') return
-  // On the line to the foe, and short of it by the outermost ring the
-  // firing-mark search looks on (lib/game/evaluate.ts, STAND_RINGS) — over
-  // open ground the nearest mark is the one straight back toward the pig.
-  expect(order.x).toBeCloseTo(0, 5)
-  expect(distant.z - order.z).toBeCloseTo(RANGE * CLOSE_TO * STAND_RINGS[0], 5)
+  // exe: ai/walk.md § The choosers, 0x447DC0 — a path of one leg (the open
+  // field's straight line, 0x463683) gives `target − (target − pig) × 2 × ⅓`
+  // (0x447EE8..0x447F35, the float 1/3 at 0x4BC6EC): 9000 − 6000. The walk's
+  // own search to it is the straight line again, from the pig itself, and the
+  // radius of a walk to shoot is 1 (0x447D0D..0x447D41).
+  expect(order).toEqual({
+    kind: 'walkPath',
+    points: [
+      { x: 0, z: 0 },
+      { x: 0, z: 3000 }
+    ],
+    radius: 1,
+    step: 52
+  })
+  // Walked, the shot is fired from wherever the walk ended — out of the
+  // rifle's reach or not (0x447D48..0x447D81): no second walk this plan.
+  expect(brain.decide(world({ holding: SKILL.RIFLE, previous: 'done', foes: [distant] })).kind).toBe('fire')
 })
 
-test('a bending route is walked by its NEXT corner, not the crow line', { tag: '@nodata' }, () => {
-  const brain = createGruntBrain()
-  const corner = { x: 600, z: 600 }
-  const order = brain.decide(
-    world({
-      holding: SKILL.RIFLE,
-      foes: [foe({ z: RANGE * 2 })],
-      route: () => [corner, { x: 0, z: RANGE * 1.2 }]
-    })
-  )
-  // A corner with another behind it is a WAYPOINT: its zone is the same
-  // stride the brain hands it over on.
-  expect(order).toEqual({ kind: 'walkTo', ...corner, within: TURN_IN })
+test('within 4096 the shot is fired from where the pig stands', { tag: '@nodata' }, () => {
+  // exe: ai/walk.md § The shot's walk, the range test 0x447C02..0x447C0B —
+  // any shot that is not lobbed at a target within 0x1000 chooses no point.
+  expect(
+    createGruntBrain().decide(world({ holding: SKILL.RIFLE, foes: [foe({ z: SHOT_RANGE - 1 })] })).kind
+  ).toBe('fire')
+  expect(
+    createGruntBrain().decide(world({ holding: SKILL.RIFLE, foes: [foe({ z: SHOT_RANGE + 1 })] })).kind
+  ).toBe('walkPath')
 })
 
-test('a route already walked out is GROUNDED: no reach, so a pass', { tag: '@nodata' }, () => {
-  // The pathfinder answers best-effort with nothing left to walk — the foe
-  // is beyond reach across something uncrossable — and the grunt passes
-  // rather than volleying into the void.
-  const brain = createGruntBrain()
-  const order = brain.decide(
-    world({ holding: SKILL.RIFLE, foes: [foe({ z: RANGE * 2 })], route: () => [] })
+test('the heavy-weapons family never walks to shoot in a game of one player', { tag: '@nodata' }, () => {
+  const distant = [foe({ z: 9000 })]
+  // exe: ai/walk.md § The shot's walk, the flag at 0x44586F..0x4458A7 —
+  // ranks 1..3 (GUNNER, BOMBARDIER, PYROTECH) on foot with [0x5206F0] = 1.
+  for (const rank of [1, 2, 3]) {
+    expect(createGruntBrain().decide(world({ holding: SKILL.RIFLE, rank, foes: distant })).kind).toBe('fire')
+    // …and in a game of two they walk like anybody.
+    expect(
+      createGruntBrain().decide(world({ holding: SKILL.RIFLE, rank, players: 2, foes: distant })).kind
+    ).toBe('walkPath')
+  }
+  // A grunt (0) and a commando (4) walk in the campaign.
+  for (const rank of [0, 4]) {
+    expect(createGruntBrain().decide(world({ holding: SKILL.RIFLE, rank, foes: distant })).kind).toBe(
+      'walkPath'
+    )
+  }
+})
+
+test('from inside a building a shot never walks', { tag: '@nodata' }, () => {
+  // exe: ai/walk.md § The shot's walk — `[pig+0x2EC]` not 4 (0x445B53).
+  const order = createGruntBrain().decide(
+    world({ holding: SKILL.RIFLE, inside: { id: 9, mount: 'building' }, foes: [foe({ z: 9000 })] })
   )
-  expect(order).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+  expect(order.kind).toBe('fire')
+})
+
+test('LATE in the turn the plan is given up for nothing', { tag: '@nodata' }, () => {
+  // exe: ai/walk.md § The turn, 0x44165C..0x441689 — 500 hundredths or less
+  // left, 800 inside a vehicle or a building, and the plan is dropped for a
+  // re-think on heals of its own side, which this brain does not price.
+  expect(createGruntBrain().decide(world({ holding: SKILL.RIFLE, timeLeft: 5 }))).toEqual({ kind: 'watch' })
+  expect(createGruntBrain().decide(world({ holding: SKILL.RIFLE, timeLeft: 5.1 })).kind).toBe('fire')
+  expect(
+    createGruntBrain().decide(
+      world({ holding: SKILL.RIFLE, timeLeft: 8, inside: { id: 9, mount: 'vehicle' } })
+    )
+  ).toEqual({ kind: 'watch' })
+  // Once given up, the turn stays given up; a new turn forgets it.
+  const brain = createGruntBrain()
+  brain.decide(world({ holding: SKILL.RIFLE, timeLeft: 5 }))
+  expect(brain.decide(world({ holding: SKILL.RIFLE, timeLeft: 30 }))).toEqual({ kind: 'watch' })
+  brain.reset()
+  expect(brain.decide(world({ holding: SKILL.RIFLE })).kind).toBe('fire')
 })
 
 test('in range but facing away: turn onto the bearing first', { tag: '@nodata' }, () => {
   const brain = createGruntBrain()
   // The foe stands square to the RIGHT (+x): bearing π/2 off heading 0.
   const order = brain.decide(
-    world({ holding: SKILL.RIFLE, foes: [foe({ x: RANGE * 0.5, z: 0 })] })
+    world({ holding: SKILL.RIFLE, foes: [foe({ x: NEAR, z: 0 })] })
   )
   expect(order.kind).toBe('turnTo')
   if (order.kind !== 'turnTo') return
@@ -323,26 +401,14 @@ test('a foe the shot would FINISH outbids a nearer healthy one — at full wits'
   expect(dull.kind).toBe('turnTo')
 })
 
-test('SHELTER: a smart pig ends its turn shoulder to shoulder, a dumb one fires where it stands', { tag: '@nodata' }, () => {
-  // Play's ruling on self-preservation (2026-08-24): the move is not to run
-  // away, it is to stand so close to one of THEIRS that shelling you costs
-  // them their own — "встать к нашему свину — так это только умные должны
-  // делать". A foe two tiles off, well inside the rifle's range: the dumb
-  // pig simply fires, the smart one closes first.
+test('a foe two tiles off is shot from where the pig stands, smart or dumb', { tag: '@nodata' }, () => {
+  // The price list's SHELTER mark (lib/game/evaluate.ts) still prices the
+  // option, but a SHOT walks the exe's way now (lib/game/shotWalk.ts): within
+  // 4096 it is fired from where the pig stands (exe: ai/walk.md § The shot's
+  // walk, 0x447C0B).
   const near = foe({ z: 2 * 512 })
-  const dull = createGruntBrain().decide(world({ holding: SKILL.RIFLE, foes: [near] }))
-  expect(dull.kind).toBe('fire')
-
-  const sharp = createGruntBrain().decide(
-    world({ holding: SKILL.RIFLE, wits: 1, foes: [near] })
-  )
-  expect(sharp.kind).toBe('walkTo')
-  if (sharp.kind !== 'walkTo') return
-  // …to a spot beside him, not on top of him: SHELTER_NEAR off, and the
-  // approach's own shy fraction inside that.
-  const gap = Math.hypot(sharp.x - near.x, sharp.z - near.z)
-  expect(gap).toBeLessThanOrEqual(SHELTER_NEAR)
-  expect(gap).toBeGreaterThan(0)
+  expect(createGruntBrain().decide(world({ holding: SKILL.RIFLE, foes: [near] })).kind).toBe('fire')
+  expect(createGruntBrain().decide(world({ holding: SKILL.RIFLE, wits: 1, foes: [near] })).kind).toBe('fire')
 })
 
 test('SHELTER is BOUNDED: a far foe is shot from the weapon\'s own mark', { tag: '@nodata' }, () => {
@@ -550,41 +616,13 @@ test('a SWIMMING pig has one thought — the nearest shore', { tag: '@nodata' },
   expect(brain.decide(world({ swimming: true, wet: () => true }))).toEqual({ kind: 'watch' })
 })
 
-test('a SWIMMER mid-crossing keeps swimming for the foe, not the shore', { tag: '@nodata' }, () => {
-  // Water everywhere south of the far bank; the pig is crossing it and the
-  // foe stands on dry land beyond rifle reach. Transit only: the order is
-  // the walk toward the foe's DRY approach point — never a hold or a fire,
-  // because swimming hands are empty.
-  const brain = createGruntBrain()
-  const bank = RANGE * 1.3
-  const order = brain.decide(
-    world({
-      swims: true,
-      swimming: true,
-      wet: (_x, z) => z < bank,
-      foes: [foe({ z: RANGE * 2 })]
-    })
+test('a SWIMMER mid-crossing with a far foe walks to shoot the way the exe does', { tag: '@nodata' }, () => {
+  // The walk to shoot is the exe's wherever the pig is (lib/game/shotWalk.ts):
+  // the advance's point a third of the way to the target, wet or dry.
+  const order = createGruntBrain().decide(
+    world({ swims: true, swimming: true, wet: (_x, z) => z < 3000, foes: [foe({ z: 9000 })] })
   )
-  expect(order.kind).toBe('walkTo')
-  if (order.kind !== 'walkTo') return
-  // The shy mark itself (z = 2R − 0.8·reach) is already on dry land, so the
-  // goal is the same one a dry pig would walk to — and it is dry.
-  expect(order.x).toBeCloseTo(0, 5)
-  expect(order.z).toBeGreaterThan(bank)
-})
-
-test('a SWIMMER never fights from the water — the goal it swims to is DRY', { tag: '@nodata' }, () => {
-  // The foe is within reach, but the shy mark falls in the water: the pig
-  // presses on toward the target until the ground is dry instead of
-  // stopping to fight where its hands are empty.
-  const brain = createGruntBrain()
-  const wet = (_x: number, z: number): boolean => z < RANGE * 0.45
-  const order = brain.decide(
-    world({ swims: true, swimming: true, wet, foes: [foe({ z: RANGE * 0.7 })] })
-  )
-  expect(order.kind).toBe('walkTo')
-  if (order.kind !== 'walkTo') return
-  expect(wet(order.x, order.z)).toBe(false)
+  expect(order.kind).toBe('walkPath')
 })
 
 test('a SWIMMER with nothing to swim FOR makes for the shore like anybody', { tag: '@nodata' }, () => {
@@ -640,30 +678,10 @@ test('blocked in range: shoot from where it stands', { tag: '@nodata' }, () => {
   // wall does not, and the second plan is made from where the pig now
   // stands. TWO is the world saying no: stop closing in and fire.
   const brain = createGruntBrain()
-  const near = [foe({ z: RANGE * 0.9 })]
+  const near = [foe()]
   brain.decide(world({ holding: SKILL.RIFLE, previous: 'blocked', foes: near }))
   const order = brain.decide(world({ holding: SKILL.RIFLE, previous: 'blocked', foes: near }))
   expect(order).toEqual({ kind: 'fire' })
-})
-test('blocked and out of reach: a pass, not a blind volley', { tag: '@nodata' }, () => {
-  const brain = createGruntBrain()
-  const distant = [foe({ z: RANGE * 2 })]
-  brain.decide(world({ holding: SKILL.RIFLE, previous: 'blocked', foes: distant }))
-  const order = brain.decide(world({ holding: SKILL.RIFLE, previous: 'blocked', foes: distant }))
-  expect(order).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
-})
-test('blocked is REMEMBERED for the turn, and a reset forgets it', { tag: '@nodata' }, () => {
-  const brain = createGruntBrain()
-  const distant = [foe({ z: RANGE * 2 })]
-  brain.decide(world({ holding: SKILL.RIFLE, previous: 'blocked', foes: distant }))
-  brain.decide(world({ holding: SKILL.RIFLE, previous: 'blocked', foes: distant }))
-  // Asked again with no fresh refusal, it still does not try to walk.
-  expect(brain.decide(world({ holding: SKILL.RIFLE, foes: distant }))).toEqual({
-    kind: 'hold',
-    skill: SKILL.SKIP_TURN
-  })
-  brain.reset()
-  expect(brain.decide(world({ holding: SKILL.RIFLE, foes: distant })).kind).toBe('walkTo')
 })
 test('THE DUMB EYE: at wits 0 the nearest thing is the target, at wits 1 the arithmetic is', { tag: '@nodata' }, () => {
   // Play's model, 2026-08-24: "я тупой = что ближе всего - ящик/свин - это
@@ -703,9 +721,10 @@ test('NOTHING IN REACH: the dumb pig goes for the crate, and the sharp one weigh
   const sharp = createGruntBrain()
   const order = sharp.decide(world({ ...scene, wits: 1 }))
   expect(sharp.explain?.()?.plan?.errand).toBe(false)
-  expect(order.kind).toBe('walkTo')
-  if (order.kind !== 'walkTo') return
-  expect(order.z).toBeGreaterThan(200)
+  // …and the walk at the foe is the walk to shoot (lib/game/shotWalk.ts).
+  expect(order.kind).toBe('walkPath')
+  if (order.kind !== 'walkPath') return
+  expect(order.points[order.points.length - 1].z).toBeGreaterThan(200)
 })
 test('A THREE-YEAR-OLD MIGHT TAKE THE CRATE OR MIGHT JUST SHOOT — the roll decides', { tag: '@nodata' }, () => {
   // Play's ruling, 2026-08-25, after two readings of "вижу стреляю" that

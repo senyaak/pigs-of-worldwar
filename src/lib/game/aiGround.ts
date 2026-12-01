@@ -19,6 +19,11 @@ import type { RouteAsk, WaterMemo } from './pathgrid'
 import type { TerrainQuery } from './terrain'
 import type { ObstacleField } from './obstacles'
 import type { AiFacts, AiOracles } from './ai'
+import type { MapObject } from '../formats/pog'
+import { GRID_OFFSET, TILE, buildGrid } from './searchGrid'
+import { createPathObject } from './pathSearch'
+import type { PathObject } from './pathSearch'
+import { PIG_CORNER, gridMarks, searchRings } from './searchMarks'
 
 /**
  * One battle's world model, as the searches need it.
@@ -32,6 +37,60 @@ export interface AiGround {
   query: TerrainQuery
   obstacles: ObstacleField
   water: WaterMemo
+  /** The map's records — what the computer's path grid is built from
+   * (lib/game/searchMarks.ts). The collision world's changes say which are
+   * gone and which have moved. */
+  objects: readonly MapObject[]
+}
+
+/**
+ * **The computer's path object, built round the acting pig** (0x461A40,
+ * `ai/path-search.md` § Building it): the records still on the map, where
+ * they now stand; the map's tile flags; the pig's rank, the player count and
+ * the vehicle it sits in.
+ *
+ * The pig's height is its body's, in the records' up-positive units: the
+ * remake's soles are half the exe's height and count down
+ * (lib/game/terrain.ts, `fromExeY`), and the body's centre is half its 170
+ * box above them (`movement/collision-box.md`).
+ */
+export function pathObjectFor(ground: AiGround, facts: AiFacts): PathObject {
+  const { gone, moved } = ground.obstacles.changes()
+  const away = new Set(gone)
+  const now = new Map(moved.map((one) => [one.id, one]))
+  const objects = ground.objects
+    .filter((one) => !away.has(one.id))
+    .map((one) => {
+      const pose = now.get(one.id)
+      return pose === undefined ? one : { ...one, x: Math.trunc(pose.x), z: Math.trunc(pose.z) }
+    })
+  const me = facts.acting
+  const start = { x: Math.trunc(me.x) + GRID_OFFSET, z: Math.trunc(me.z) + GRID_OFFSET }
+  const flags = (tx: number, tz: number): number => {
+    const tile = ground.query.tileAddress(tx * TILE - GRID_OFFSET + TILE / 2, tz * TILE - GRID_OFFSET + TILE / 2)
+    return tile === null ? 0 : tile.type
+  }
+  const grid = buildGrid(
+    flags,
+    gridMarks(objects),
+    {
+      ...start,
+      y: -2 * Math.trunc(me.y) + 85,
+      size: PIG_CORNER,
+      rank: me.rank,
+      inVehicle: me.inside !== null && me.inside.mount === 'vehicle'
+    },
+    facts.players
+  )
+  const pigs = [...facts.foes, ...facts.friends]
+  const inside = me.inside === null ? null : me.inside.id
+  return createPathObject(grid, start, (keep) =>
+    searchRings(
+      objects,
+      pigs.filter((pig) => keep === null || pig.id !== keep),
+      inside
+    )
+  )
 }
 
 /**
@@ -80,6 +139,7 @@ export function oraclesFor(ground: AiGround, facts: AiFacts, roll: () => number)
     water: ground.water,
     bodies: facts.friends.map((one) => ({ x: one.x, z: one.z }))
   })
+  let paths: PathObject | null = null
   return {
     roll,
     route: (to) => route(ask(), here(), to),
@@ -91,6 +151,12 @@ export function oraclesFor(ground: AiGround, facts: AiFacts, roll: () => number)
     // the bay every turn for a simulated hour.
     groundAt: (x, z) =>
       ground.query.isWater(x, z) ? ground.query.surface(x, z) : ground.query.height(x, z),
-    wet: (x, z) => swimAtOn(ground, x, z)
+    wet: (x, z) => swimAtOn(ground, x, z),
+    // Built once a decision, on the first ask: every search of the decision
+    // shares its grid, as the exe's do (lib/game/pathSearch.ts).
+    pathObject: () => {
+      if (paths === null) paths = pathObjectFor(ground, facts)
+      return paths
+    }
   }
 }
