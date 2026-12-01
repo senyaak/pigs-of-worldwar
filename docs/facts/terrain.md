@@ -61,8 +61,15 @@
   `weapons/laid-mine-draw.md`, 0x4321E6, 0x45E110, 0x4A8985..0x4A899F. `[exe]`
   This replaces play's "нет - он видит мину саму" of 2026-11-28
   (senyaak/pigs-disasm#45), which holds for the laying turn only: until rc1 the
-  exe answers ([../fleet/project.md](../fleet/project.md) § Sources). The model is
-  not built yet: [../todo/mine-layer-sees-its-mine.md](../todo/mine-layer-sees-its-mine.md). `[gap]`
+  exe answers ([../fleet/project.md](../fleet/project.md) § Sources).
+- **A laid mine lies as `WE_APMIN`, out of the map's own archive.** Skills 35
+  and 36 spawn kinds 38 and 39, whose ids, kind + 0x184, are 426 and 427, and
+  the object name table points both at `WE_APMIN`, the model a trodden mine
+  wears too; the builder takes it from the map's archive, and all 61 maps carry
+  it. `weapons/laid-mine-draw.md`, 0x431F8A, 0x4D9680, 0x45E3D3;
+  `lib/game/ammo.ts` `PROJECTILE_MODEL`, `three/mineArt.ts`. `[exe]` Its shadow
+  is not drawn: the remake has no shadow under a pig, a pickup or a projectile
+  yet ([../todo/object-shadow.md](../todo/object-shadow.md)). `[gap]`
 - **A tile is two triangles**, split along (col+1,row)–(col,row+1) — the same
   diagonal the mesh uses, so collision and visuals are one surface.
   `TerrainQuery.patch`. `[exe]`

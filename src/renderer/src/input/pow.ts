@@ -178,6 +178,12 @@ export interface DebugHooks {
   mines(): { x: number; y: number; z: number; fuse: number }[]
   /** How many mine MODELS are on the scene, trodden and laid (three/mineArt.ts). */
   mineModels(): number
+  /** Every laid mine's mesh on the scene: the model's name off the drawn node,
+   * where the node is, world space, and its geometry's extent in model units
+   * (three/mineArt.ts). */
+  laidMines(): { name: string; x: number; y: number; z: number; box: { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } }[]
+  /** Take the laid mines' meshes off the picture, or put them back. */
+  paintLaid(live: boolean): void
   /** The tiles wearing the mine ground for the side whose turn it is — only a
    * nearby pig of the right class lights one (three/mineGround.ts). */
   mineGround(): { col: number; row: number }[]

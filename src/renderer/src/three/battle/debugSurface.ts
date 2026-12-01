@@ -260,6 +260,12 @@ export const exposeDebug = (core: SceneCore): void => {
     paintHeld: (live) => weapons.paint(live),
     mines: () => mines.at().map((one) => ({ x: one.x, y: one.y, z: one.z, fuse: one.fuse })),
     mineModels: () => mineArt.shown(),
+    laidMines: () =>
+      mineArt.laid().map(({ name, at, box }) => {
+        const world = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
+        return { name, x: world.x, y: world.y, z: world.z, box }
+      }),
+    paintLaid: (live) => mineArt.showLaid(live),
     mineGround: () => mineGround.stamped(),
     tileOnScreen: (col, row) => {
       const corners = mineGround.corners(col, row)
