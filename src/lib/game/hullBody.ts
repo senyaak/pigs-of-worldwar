@@ -1,27 +1,41 @@
 // THE HULL'S BODY — what a driven vehicle is against the map's solid things.
 //
-// `[exe]` objects/vehicle-collision.md: a ground vehicle has ONE body and ONE
-// collider, an ELLIPSOID centred on the body (the per-kind resize, 0x499CB7..
-// 0x499D88 through `Object::MakeCollider` 0x4AA830), and nothing that pushes it
-// out of what it touches. Every frame it moves, the ellipsoid is swept against
-// the world; if it touches anything that is not the ground, the whole frame's
-// move AND turn are taken back (0x49E7CE, 0x49E82A). No slide, no push, no
-// bounce.
+// `[exe]` objects/vehicle-collision.md § The body and its box: a ground
+// vehicle has ONE body and ONE collider, an ORIENTED BOX centred on the body
+// (the class 0x4BC070, sized per kind by 0x499CB7..0x499D88 through
+// `Object::MakeCollider` 0x4AA830, its sizes halved by 0x405650), and nothing
+// that pushes it out of what it touches. Every frame it moves, the box is
+// swept against the world; if it touches anything that is not the ground, the
+// whole frame's move AND turn are taken back (0x49E7CE, 0x49E82A). No slide,
+// no push, no bounce.
 //
-// So the NOSE is what meets a wall: a TANK's ellipsoid reaches 352 ahead of its
-// centre, and it stops at the last position that was clear.
+// `[exe]` movement/collision-box.md: every pair test the box takes part in
+// works on faces, edges and corners — the face crossings of 0x401000
+// (0x401227..0x401291), the box against a sphere 0x404200, against the ground
+// 0x40E6D0 — none on a quadric. So the hull meets a wall with its flat FRONT
+// FACE, and on a slant with its CORNER, which reaches farther than the face.
+//
+// `[exe]` objects/vehicle-collision.md § The box turns with the hull: the
+// sweep (0x49E890 → 0x406AD0, no move) takes the box through the hull's own
+// 3×3 in every arm (0x40275E against a box, 0x404290 a sphere, 0x40851E a
+// point, 0x40E786 the ground), and the yaw (0x4A847E) and both leans
+// (0x4A83EE, 0x4A850E) write that matrix: the box lies along the heading and
+// LEANS with the hull (lib/game/hullFrame.ts).
 //
 // What is a "thing" here is the remake's collision world (lib/game/obstacles.ts)
-// — the map's solid records as boxes, walkways included, which the read also
-// names as solid to a hull ("a prop, a bridge or step piece, a building, another
-// vehicle"). The ground is not one of them: the landscape never stops a hull.
+// — the map's solid records as upright boxes, walkways included, which the
+// read also names as solid to a hull ("a prop, a bridge or step piece, a
+// building, another vehicle"). The ground is not one of them: the landscape
+// never stops a hull.
 //
 // Pure, game space, Y-down.
 
+import { leanBasis } from './hullFrame'
+import type { HullTilt } from './hullFrame'
 import type { Obstacle } from './obstacles'
 
 /**
- * **One kind's ellipsoid, as three semi-axes in world units.**
+ * **One kind's box, as three half-extents in world units.**
  *
  * `along` is the hull's own x — the axis the drive moves it along (0x49BB04) and
  * the model's long one — `across` its z, `up` the vertical.
@@ -33,9 +47,9 @@ export interface HullShape {
 }
 
 /**
- * `[exe]` objects/vehicle-collision.md § The body and its ellipsoid: the three
- * semi-axes each kind's resize leaves on its collider (the jump table at
- * 0x499EFC; the extents are halved by 0x405650).
+ * `[exe]` objects/vehicle-collision.md § The body and its box: the three
+ * half-extents each kind's resize leaves on its collider (the jump table at
+ * 0x499EFC; the sizes are halved by 0x405650 into `[shape+0x20..+0x28]`).
  *
  * World units as read: the five ground probes use the same three numbers and
  * add them to the hull's world position (0x49E4D4), and a TANK's 192 across
@@ -54,81 +68,120 @@ export const HULL_SHAPES: readonly HullShape[] = [
   { along: 384, up: 256, across: 512 } // 6 PP1, 0x499D79
 ]
 
-/** Where the hull's body is: its centre (game Y-down) and its BOX turn — the
- * model's own, whose +x points along `(cos turn, −sin turn)` (lib/game/obstacles.ts). */
-export interface HullPose {
+/** Where the hull's body is: its centre (game Y-down), its BOX yaw — the
+ * model's own, whose +x points along `(cos turn, −sin turn)`
+ * (lib/game/obstacles.ts) — and its lean (lib/game/hullLean.ts). */
+export interface HullPose extends HullTilt {
   x: number
   y: number
   z: number
   turn: number
 }
 
-/** Furthest any part of this ellipsoid reaches from its centre across the ground. */
-export const hullReach = (shape: HullShape): number => Math.max(shape.along, shape.across)
+/**
+ * **The box's corner radius**: the farthest any part of it reaches from its
+ * centre, whichever way it is turned or leaned — the circumscribed sphere,
+ * `sqrt(a² + b² + c²)` (`[exe]` movement/collision-box.md, `[shape+0x0C]`
+ * written at 0x4056E2). It is the sweep's own pre-test (0x4073AF..0x4074B7),
+ * and here how far round the hull the collision world is asked.
+ */
+export const hullReach = (shape: HullShape): number =>
+  Math.hypot(shape.along, shape.up, shape.across)
+
+interface Vec {
+  x: number
+  y: number
+  z: number
+}
+
+const dot = (a: Vec, b: Vec): number => a.x * b.x + a.y * b.y + a.z * b.z
+
+const cross = (a: Vec, b: Vec): Vec => ({
+  x: a.y * b.z - a.z * b.y,
+  y: a.z * b.x - a.x * b.z,
+  z: a.x * b.y - a.y * b.x
+})
+
+/** A box as its centre, its three unit axes and its half-extent along each. */
+interface Oriented {
+  centre: Vec
+  axes: readonly [Vec, Vec, Vec]
+  half: readonly [number, number, number]
+}
+
+/** Cross products shorter than this are two axes lying (almost) the same way,
+ * which separate nothing the faces' own axes do not. */
+const PARALLEL = 1e-9
+
+/** How far the box reaches from its centre along `axis`. */
+const radiusAlong = (box: Oriented, axis: Vec): number =>
+  box.half[0] * Math.abs(dot(box.axes[0], axis)) +
+  box.half[1] * Math.abs(dot(box.axes[1], axis)) +
+  box.half[2] * Math.abs(dot(box.axes[2], axis))
 
 /**
- * Whether the hull's ellipsoid and this box share any point.
+ * Whether two boxes share an inner point. Two convex solids are apart exactly
+ * when some axis separates them, and for two boxes it is one of their six face
+ * normals or one of the nine crosses of an edge of each; a pair that only
+ * touches is apart.
+ */
+function overlap(a: Oriented, b: Oriented): boolean {
+  const between = { x: b.centre.x - a.centre.x, y: b.centre.y - a.centre.y, z: b.centre.z - a.centre.z }
+  const candidates: Vec[] = [...a.axes, ...b.axes]
+  for (const u of a.axes) for (const v of b.axes) candidates.push(cross(u, v))
+  for (const axis of candidates) {
+    const length = Math.sqrt(dot(axis, axis))
+    if (length < PARALLEL) continue
+    const unit = { x: axis.x / length, y: axis.y / length, z: axis.z / length }
+    if (Math.abs(dot(between, unit)) >= radiusAlong(a, unit) + radiusAlong(b, unit)) return false
+  }
+  return true
+}
+
+/** The hull's box in the world: its half-extents along its own axes, turned
+ * by its yaw and lean. */
+const hullBox = (pose: HullPose, shape: HullShape): Oriented => {
+  const rotate = leanBasis(pose.turn, pose)
+  return {
+    centre: { x: pose.x, y: pose.y, z: pose.z },
+    axes: [rotate({ x: 1, y: 0, z: 0 }), rotate({ x: 0, y: 1, z: 0 }), rotate({ x: 0, y: 0, z: 1 })],
+    half: [shape.along, shape.up, shape.across]
+  }
+}
+
+/** One of the collision world's boxes: upright, turned about the vertical, its
+ * +x along `(cos turn, −sin turn)` and its +z along `(sin turn, cos turn)`. */
+const worldBox = (box: Obstacle): Oriented => {
+  const c = Math.cos(box.turn)
+  const s = Math.sin(box.turn)
+  return {
+    centre: { x: box.x, y: (box.top + box.bottom) / 2, z: box.z },
+    axes: [
+      { x: c, y: 0, z: -s },
+      { x: 0, y: 1, z: 0 },
+      { x: s, y: 0, z: c }
+    ],
+    half: [box.halfX, (box.bottom - box.top) / 2, box.halfZ]
+  }
+}
+
+/**
+ * Whether the hull's box and this one share any point.
  *
- * Exact for a level hull against an upright box: the box is a prism, so the
- * ellipsoid's widest slice inside the box's height range decides it, and that
- * slice against the footprint is an ellipse against a rectangle — a unit circle
- * against a parallelogram once the hull's frame is scaled by the slice's axes.
+ * The frame change is the exact one, the world box taken into the hull's
+ * turned frame. The exe composes the two turns in a fixed order instead
+ * (objects/vehicle-collision.md § The box turns with the hull, 0x402960),
+ * which differs in two cases: a leaning hull against a yawed body, and a
+ * yawed hull against a body tilted out of the vertical (the kind-1 pieces
+ * from name index 110 up, 0x4AAB4A). Every box `worldBox` builds is upright,
+ * turned about the vertical only, so against the remake's world only the
+ * first can arise — how often it shows is senyaak/pigs-disasm#178.
  *
  * A RAMP counts as its whole box: its slope is a walking surface for a pig, and
  * to a hull the piece is a solid like any other (the read's own words).
  */
-export function hullTouches(pose: HullPose, shape: HullShape, box: Obstacle): boolean {
-  // Y counts down: the box spans top (smaller) .. bottom.
-  const nearestY = Math.max(box.top, Math.min(box.bottom, pose.y))
-  const rise = (nearestY - pose.y) / shape.up
-  if (rise * rise >= 1) return false
-  const slice = Math.sqrt(1 - rise * rise)
-  const a = shape.along * slice
-  const b = shape.across * slice
-  // The box's four corners, in the world and then in the hull's scaled frame.
-  const hullCos = Math.cos(pose.turn)
-  const hullSin = Math.sin(pose.turn)
-  const boxCos = Math.cos(box.turn)
-  const boxSin = Math.sin(box.turn)
-  const corners: { x: number; z: number }[] = []
-  for (const [sx, sz] of [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1]
-  ]) {
-    const cx = sx * box.halfX
-    const cz = sz * box.halfZ
-    const dx = box.x + cx * boxCos + cz * boxSin - pose.x
-    const dz = box.z - cx * boxSin + cz * boxCos - pose.z
-    corners.push({ x: (dx * hullCos - dz * hullSin) / a, z: (dx * hullSin + dz * hullCos) / b })
-  }
-  return insideOrNear(corners)
-}
-
-/** Whether the unit circle at the origin reaches this convex quadrilateral. */
-function insideOrNear(corners: { x: number; z: number }[]): boolean {
-  let positive = 0
-  let negative = 0
-  for (let i = 0; i < corners.length; i++) {
-    const p = corners[i]
-    const q = corners[(i + 1) % corners.length]
-    const ex = q.x - p.x
-    const ez = q.z - p.z
-    // Which side of this edge the origin is on…
-    const side = ex * -p.z - ez * -p.x
-    if (side > 0) positive++
-    else if (side < 0) negative++
-    // …and how near the edge comes to it.
-    const length = ex * ex + ez * ez
-    const t = length === 0 ? 0 : Math.max(0, Math.min(1, -(p.x * ex + p.z * ez) / length))
-    const nx = p.x + ex * t
-    const nz = p.z + ez * t
-    if (nx * nx + nz * nz < 1) return true
-  }
-  // The origin on one side of every edge is the origin inside.
-  return positive === 0 || negative === 0
-}
+export const hullTouches = (pose: HullPose, shape: HullShape, box: Obstacle): boolean =>
+  overlap(hullBox(pose, shape), worldBox(box))
 
 /** The part of the collision world a hull asks about: every live box near a spot. */
 export interface HullWorld {

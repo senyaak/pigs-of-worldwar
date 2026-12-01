@@ -35,8 +35,9 @@
 
 import { HULL_SHAPES } from './hullBody'
 import type { HullShape } from './hullBody'
-import type { Ground, HullFootprint, HullLean } from './hullLean'
-import { leanBasis } from './hullLean'
+import { leanBasis } from './hullFrame'
+import type { HullTilt } from './hullFrame'
+import type { Ground, HullFootprint } from './hullLean'
 import { hullProbes } from './hullProbes'
 import type { Building } from './indoors'
 import type { Obstacle, ObstaclePose } from './obstacles'
@@ -46,7 +47,7 @@ import type { Obstacle, ObstaclePose } from './obstacles'
  * the hull's yaw and lean. */
 export function setDownBody(
   at: HullFootprint,
-  lean: Pick<HullLean, 'pitch' | 'roll'>,
+  lean: HullTilt,
   shape: HullShape,
   ground: Ground
 ): number {
@@ -66,7 +67,7 @@ export function setDownBody(
  * probes' depth under the body, its own height kept. */
 export function setDownBox(
   at: HullFootprint,
-  lean: Pick<HullLean, 'pitch' | 'roll'>,
+  lean: HullTilt,
   shape: HullShape,
   height: number,
   ground: Ground

@@ -85,7 +85,7 @@ export function createMountArt(objects: readonly MapObject[], props: MapProps): 
       // (lib/game/obstacles.ts, `boxOf`)…
       yaw.setFromAxisAngle(UP, mount.turn)
       // …then the hull's lean about its own z and x, in the order the engine
-      // composes them (lib/game/hullLean.ts, `leanBasis`).
+      // composes them (lib/game/hullFrame.ts, `leanBasis`).
       pitch.setFromAxisAngle(ACROSS, leaning ? aimRadians(mount.pitch) : 0)
       roll.setFromAxisAngle(ALONG, leaning ? aimRadians(mount.roll) : 0)
       carrier.quaternion.copy(yaw).multiply(pitch).multiply(roll)

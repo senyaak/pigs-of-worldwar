@@ -161,7 +161,7 @@ export interface DriveResult {
  *
  * **Touching anything solid takes the WHOLE frame back** — the move, the turn
  * and the height, with no slide along it. `[exe]` § Where it runs, 0x49E7A0:
- * the hull's ellipsoid is swept where it moved to, before it is set down
+ * the hull's box is swept where it moved to, before it is set down
  * (0x49E7CE), and again after (0x49E82A); a contact with anything that is not
  * the ground either time puts back its position, its height and its rotation
  * (saved at 0x49BA54, restored at 0x49BE25).

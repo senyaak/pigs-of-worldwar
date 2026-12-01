@@ -37,8 +37,9 @@
 import { FRAME_SECONDS } from './ballistics'
 import { HULL_SHAPES } from './hullBody'
 import type { HullShape } from './hullBody'
+import { leanBasis } from './hullFrame'
+import type { HullTilt } from './hullFrame'
 import { cornerProbes } from './hullProbes'
-import type { HullPoint } from './hullProbes'
 import type { Building } from './indoors'
 import type { Obstacle } from './obstacles'
 
@@ -54,9 +55,6 @@ export const LEAN_SETTLED = 1000
 /** `[exe]` 0x49E207: a hull is leaned four times when it is built. */
 export const LEAN_AT_BUILD = 4
 
-/** The 4096ths of a circle a lean is counted in, the yaw's own unit (0x417D20). */
-const CIRCLE = 4096
-
 /**
  * The two vehicle kinds that fly: AIRSHIP1 and PP1 (lib/game/vehicles.ts).
  * Their per-frame never reaches the drive or the settle (0x49A82C), and the
@@ -68,15 +66,10 @@ const FIRST_FLYER = 5
 export const leansWithGround = (kind: number): boolean => kind < FIRST_FLYER
 
 /**
- * A hull's lean, and the two flags the exe keeps for it.
- *
- * `pitch` and `roll` are 4096ths of a circle, in game space (Y-down), about the
- * hull's own z and x after its yaw: a NEGATIVE pitch lifts the nose (the
- * model's +x), a POSITIVE roll lifts its +z side (`leanBasis`).
+ * A hull's lean (lib/game/hullFrame.ts, `HullTilt`), and the two flags the exe
+ * keeps for it.
  */
-export interface HullLean {
-  pitch: number
-  roll: number
+export interface HullLean extends HullTilt {
   /** `[exe]` `[+0x1A4]`: set by every frame the drive ran (0x49D5EB), cleared
    * once the settle comes under `LEAN_SETTLED` (0x49D661). */
   settling: boolean
@@ -95,33 +88,6 @@ export type Ground = (x: number, z: number) => number
 /** Where the hull stands across the ground: its centre and its box's yaw
  * (lib/game/obstacles.ts — the model's +x along `(cos turn, −sin turn)`). */
 export type HullFootprint = Pick<Obstacle, 'x' | 'z' | 'turn'>
-
-const radians = (units: number): number => (units / CIRCLE) * 2 * Math.PI
-
-/**
- * **The hull's rotation**, `Ry(turn) · Rz(pitch) · Rx(roll)` in game space:
- * where a point of the hull's own frame ends up. The yaw is the box's, which
- * sends the model's +x to `(cos turn, 0, −sin turn)`; the renderer composes the
- * same three in the same order (three/mountArt.ts).
- */
-export function leanBasis(turn: number, lean: Pick<HullLean, 'pitch' | 'roll'>): (local: HullPoint) => HullPoint {
-  const cy = Math.cos(turn)
-  const sy = Math.sin(turn)
-  const cp = Math.cos(radians(lean.pitch))
-  const sp = Math.sin(radians(lean.pitch))
-  const cr = Math.cos(radians(lean.roll))
-  const sr = Math.sin(radians(lean.roll))
-  return ({ x, y, z }) => {
-    // Roll about x…
-    const y1 = y * cr - z * sr
-    const z1 = y * sr + z * cr
-    // …pitch about z…
-    const x2 = x * cp - y1 * sp
-    const y2 = x * sp + y1 * cp
-    // …and the yaw about the vertical.
-    return { x: x2 * cy + z1 * sy, y: y2, z: -x2 * sy + z1 * cy }
-  }
-}
 
 const clampStep = (turn: number): number => Math.max(-LEAN_STEP, Math.min(LEAN_STEP, turn))
 
