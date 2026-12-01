@@ -22,6 +22,8 @@ import type { Point } from './pose'
 import type { Pig } from './game'
 import type { Target } from './targets'
 import type { Emit } from './events'
+import { hurtsBuildings, wreckCharge } from './wreck'
+import type { Wreckable, Wrecks } from './wreck'
 
 /** What a blast is, once everything about WHERE it came from is forgotten. */
 export interface Charge {
@@ -51,6 +53,12 @@ export interface Charge {
    * it out.
    */
   force?: number
+  /**
+   * Whatever raised it has made its own noise already, so the blast is silent
+   * (`blasted.quiet`): a building's dead arm plays E_1 itself and the effect it
+   * raises plays nothing (lib/game/wreck.ts, `wreckCharge`).
+   */
+  quiet?: true
 }
 
 /** What a GRENADE's destructor spawns (0x432e75) — parameter row 0. */
@@ -122,6 +130,12 @@ export interface BlastWorld {
    * reads it; a world without one simply never cures at full health.
    */
   afflicted?: (pig: Pig) => boolean
+  /**
+   * The BUILDINGS a blast can break, and which pigs sit out of its reach inside
+   * a building or a vehicle (lib/game/wreck.ts). Optional the way `fling` is: the
+   * pure specs that measure a blast on pigs have no buildings.
+   */
+  buildings?: Wrecks
 }
 
 /**
@@ -205,15 +219,20 @@ export const flingSpeed = (force: number, share: number): number =>
  * map's own.
  */
 export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, by?: number): void {
-  emit({
-    kind: 'blasted',
-    at: { x: at.x, y: at.y, z: at.z },
-    effect: charge.effect ?? LOB_EFFECT_ID
-  })
+  const effect = charge.effect ?? LOB_EFFECT_ID
+  emit(
+    charge.quiet === true
+      ? { kind: 'blasted', at: { x: at.x, y: at.y, z: at.z }, effect, quiet: true }
+      : { kind: 'blasted', at: { x: at.x, y: at.y, z: at.z }, effect }
+  )
+  const buildings = world.buildings
   const took = (dx: number, dy: number, dz: number): number =>
     Math.round((charge.damage * blastShare(Math.hypot(dx, dy, dz), charge.reach)) / DAMAGE_UNIT)
   for (const pig of world.pigs()) {
     if (isDead(pig)) continue
+    // A pig INSIDE a building or a vehicle is out of every blast's sweep
+    // (lib/game/wreck.ts, `Wrecks.sheltered`).
+    if (buildings !== undefined && buildings.sheltered(pig)) continue
     const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
     const dx = body.x - at.x
     const dy = body.y - at.y
@@ -263,6 +282,32 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
       standing.splice(i, 1)
       emit({ kind: 'broke', target: dummy.id, at: { x: dummy.x, y: dummy.y, z: dummy.z } })
     }
+  }
+  if (buildings === undefined || !hurtsBuildings(effect)) return
+  // …and the BUILDINGS, through their own contact handler (lib/game/wreck.ts):
+  // the same falloff, the number over it, and a gun's clang on half the blows.
+  const fallen: Wreckable[] = []
+  for (let i = buildings.standing.length - 1; i >= 0; i--) {
+    const building = buildings.standing[i]
+    const amount = took(building.x - at.x, building.y - at.y, building.z - at.z)
+    if (amount <= 0) continue
+    building.health -= amount
+    const spot = { x: building.x, y: building.y, z: building.z }
+    emit({ kind: 'damaged', at: spot, amount, structure: true, metal: buildings.rings(building.kind) })
+    // Under a point left is dead (0x43F7A8).
+    if (building.health >= 1) continue
+    building.health = 0
+    buildings.standing.splice(i, 1)
+    fallen.push(building)
+  }
+  // Each one that went: off the map, its pigs put out, and THEN its own blast,
+  // which catches them (`objects/buildings.md` § The order). Nobody's weapon,
+  // so it credits nobody, like a mine's.
+  for (const building of fallen) {
+    const spot = { x: building.x, y: building.y, z: building.z }
+    emit({ kind: 'wrecked', building: building.id, at: spot })
+    buildings.finish(building)
+    burst(spot, wreckCharge(building.kind), world, emit)
   }
 }
 
