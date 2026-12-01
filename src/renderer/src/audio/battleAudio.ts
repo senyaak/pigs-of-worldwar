@@ -156,7 +156,9 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // …and a body burning in the SWAMP (0x42, lib/game/corpses.ts) is not
       // the bang either: the dispatcher's kind-2 arm plays L_FLAME and a
       // squeal, and no E_1 (0x468A01, 0x468AA3).
-      blasted: ({ effect }) => {
+      // …and a building's own blast is silent: its bang is `wrecked`'s, below.
+      blasted: ({ effect, quiet }) => {
+        if (quiet === true) return
         if (effect === HEAL_EFFECT_ID) return
         if (effect === SWAMP_DEATH_EFFECT) {
           playCue(bank(), BATTLE_SOUNDS.swampFlame)
@@ -170,6 +172,8 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       },
       // A pig wedged in a wall past 250 frames (lib/game/crush.ts).
       crushed: () => playCue(bank(), BATTLE_SOUNDS.crushed),
+      // A building going up (lib/game/wreck.ts).
+      wrecked: () => playCue(bank(), BATTLE_SOUNDS.wreck),
       // A turning gun swinging into a pig (lib/game/gunSweep.ts).
       batted: () => playCue(bank(), BATTLE_SOUNDS.batted),
       // The weapon going away with the turn (lib/game/battle.ts, endTurnBeat).

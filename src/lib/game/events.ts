@@ -130,8 +130,10 @@ export type BattleEvent =
    * the way it faces. The boots stay where they were left. */
   | { kind: 'stoodUp'; pig: PigId; at: Point; heading: number }
   /** Something went off here, and WHICH effect id it spawns: a grenade and a
-   * mine do not look alike (lib/game/blast.ts, `Charge.effect`). */
-  | { kind: 'blasted'; at: Point; effect: number }
+   * mine do not look alike (lib/game/blast.ts, `Charge.effect`). `quiet` when
+   * whatever raised it has already made the noise — a building going up plays
+   * its own bang (`wrecked`, lib/game/wreck.ts). */
+  | { kind: 'blasted'; at: Point; effect: number; quiet?: true }
   /** A pig was THROWN — a blast's, a melee's or an eject's fling, with the
    * velocity it left at (game space, up is −Y). Announced at the one seam
    * every throw crosses (lib/game/battle.ts `fling`), and put on the bus for
@@ -216,6 +218,10 @@ export type BattleEvent =
   // ——— the map ———
   /** Something on it has been knocked down. */
   | { kind: 'broke'; target: number; at: Point }
+  /** A BUILDING has run out of health and goes (lib/game/wreck.ts): `at` is
+   * its own position, where its blast goes off right after this. Its art and its
+   * box come off the map, its record's command runs, and its pigs are put out. */
+  | { kind: 'wrecked'; building: number; at: Point }
   /** Whether a record's art is on the map at all. */
   | { kind: 'shown'; id: number; visible: boolean }
   /** …and this one is gone for good: collected, on a map whose crates do not

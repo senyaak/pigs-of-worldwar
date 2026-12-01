@@ -52,9 +52,10 @@ doing:
   re-read the sample**: it is not "inside" anything, it is a blast **ON
   METAL** — "взрыв по танку, пушке и прочему" — which the engine can answer
   where the other reading could not, because what a blow lands on is a
-  named model (`isMetal`, lib/game/breakable.ts). The TANK and the BIG GUN
-  themselves still wait on the BUILDING class (0x4bc5d0), which nothing in
-  the remake breaks; everything metal that already breaks rings now.
+  named model (`isMetal`, lib/game/breakable.ts). The BIG GUN and the
+  PILLBOX ring on the exe's own word now, on half the blasts
+  (lib/game/wreck.ts, 0x44070A); the TANK waits on a vehicle being broken
+  (#77).
 - ~~**`I_SWMISS`** is a swing that MISSED~~ **WIRED 2026-08-24** —
   `swungWide` off lib/game/strikes.ts, beside the throw's own whoosh; two
   moments, one sample, at slightly different pitches.

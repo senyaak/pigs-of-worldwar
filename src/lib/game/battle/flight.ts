@@ -83,7 +83,8 @@ export const fling = (
   struck = false,
   /** Where the flight STARTS, when the pig was put somewhere the walk did not
    * take it — the jetpack's pilot thrown off the top of its pack
-   * (lib/game/jetpack.ts). */
+   * (lib/game/jetpack.ts), a pig put out of a broken building
+   * (lib/game/wreck.ts). */
   from?: Point
 ): void => {
   const { game, tumbles, emit, state } = core
@@ -107,6 +108,11 @@ export const fling = (
     state.loco.x = from.x
     state.loco.y = from.y
     state.loco.z = from.z
+    // …facing the way it was put: the flight writes its own heading back onto
+    // the pig every frame (`flyOn`), so the pig's alone would not last. A pig put
+    // out of a wreck faces the way it was moved (lib/game/wreck.ts); the
+    // jetpack's pilot is put where it already faces.
+    state.loco.heading = pig.heading
   }
   // `hurled` — a thrown body is FLYING and the ground can hurt it on
   // arrival, the acting pig no less than anyone (lib/game/falling.ts).

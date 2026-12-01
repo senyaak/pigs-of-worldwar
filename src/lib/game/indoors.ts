@@ -191,6 +191,15 @@ export interface Indoors {
   /** Whatever the pig is standing in, gone — a pig that just died, or a battle
    * being torn down. */
   clear(pig?: Pig): void
+  /**
+   * **A building BROKEN**: off the list, so nothing can get into it, turn it or
+   * draw it again — and everybody in it out, by pig id in the order they got in.
+   *
+   * No door and no doorstep: `[exe]` the building's finish puts each occupant out
+   * where it sits (0x43F68F → 0x46A5B0, `objects/buildings.md` § The finish), and
+   * where that is, is lib/game/wreck.ts's (`setOutSpot`). Nothing is announced.
+   */
+  remove(id: Building['id']): Pig['id'][]
 }
 
 /**
@@ -374,6 +383,15 @@ export function createIndoors(
     clear(pig) {
       if (pig) held.delete(pig.id)
       else held.clear()
+    },
+    remove(id) {
+      const at = buildings.findIndex((one) => one.id === id)
+      if (at >= 0) buildings.splice(at, 1)
+      byId.delete(id)
+      const out: Pig['id'][] = []
+      for (const [pig, step] of held) if (step.building === id) out.push(pig)
+      for (const pig of out) held.delete(pig)
+      return out
     }
   }
 }

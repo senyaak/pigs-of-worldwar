@@ -73,6 +73,7 @@ import { createWalkHome } from './walkHome'
 import type { WalkHome } from './walkHome'
 import type { DamageNumbers } from './damage'
 import { createIndoors } from './indoors'
+import { createWrecks } from './wreck'
 import { leanBuilt, leans } from './hullLean'
 import { setDownInPlace } from './hullSetDown'
 import { seatAtStart } from './startInside'
@@ -468,6 +469,25 @@ export function createEngine(parts: EngineParts): Engine {
    * strike tests `[obj+0x30]`, the placed flag, before it will hit one
    * (0x476319). */
   const present = (id: number): boolean => !scenery.absent(id)
+  /**
+   * …and the BUILDINGS a blast can break, beside them (lib/game/wreck.ts) — with
+   * who sits out of a blast inside one. `indoors` and `battle` are built further
+   * down and only asked inside a step, by which time both exist.
+   */
+  const buildings = createWrecks({
+    objects,
+    pigs,
+    random,
+    inside: (pig) => indoors.inside(pig) !== null,
+    evict: (id) => indoors.remove(id),
+    // Put out where the exe puts it, awake and free to fall: a throw with
+    // nothing in it, from that spot (lib/game/battle/flight.ts).
+    setDown: (pig, origin) => {
+      const soles = { x: origin.x, y: origin.y + pig.body.footOffset, z: origin.z }
+      pig.position = { ...soles }
+      battle.fling(pig, { vx: 0, vy: 0, vz: 0 }, false, false, soles)
+    }
+  })
 
   /** What a bayonet does when the fire key goes down, blade and all. */
   const swings = createStrikes(
@@ -561,7 +581,7 @@ export function createEngine(parts: EngineParts): Engine {
       // are one path; nobody is credited with the kill, because the exe
       // credits nobody either.
       blast: (at, charge) =>
-        burst(at, charge, { pigs, targets, present, training, fling, groundNormal, soak }, bus.emit)
+        burst(at, charge, { pigs, targets, present, training, fling, groundNormal, soak, buildings }, bus.emit)
     },
     bus.emit
   )
@@ -570,7 +590,7 @@ export function createEngine(parts: EngineParts): Engine {
    * the guns and the grenades, because a bullet or a thrown thing sets one off
    * the same way a foot does. */
   const mines = createMines(
-    { pigs, targets, present, query, training, random, fling, groundNormal, soak, pose },
+    { pigs, targets, present, query, training, random, fling, groundNormal, soak, pose, buildings },
     bus.emit
   )
   /** What a GUN does: the flight, the substepping and every verdict about what
@@ -622,6 +642,7 @@ export function createEngine(parts: EngineParts): Engine {
       fling,
       groundNormal,
       soak,
+      buildings,
       // The medicine ball's zero-amount cure gate: a pig at its ceiling is
       // healed anyway when a status is on it (lib/game/blast.ts, `mend`).
       afflicted: (pig) => poison.poisoned(pig)
@@ -632,7 +653,7 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and SUICIDE, which is a blast rather than a projectile and so is built
    * with the blast's own world (lib/game/suicide.ts). */
   const sacrifice = createSacrifice(
-    { pigs, targets, present, training, fling, groundNormal, soak, clips: world.clips },
+    { pigs, targets, present, training, fling, groundNormal, soak, buildings, clips: world.clips },
     bus.emit
   )
   /** …and the MEDIC kit, which heals the pig that uses it — and cures it at
@@ -644,7 +665,7 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the ACE's SHOCKWAVE, a blast with no projectile like the suicide's,
    * whose burst sweeps the pig that set it off (lib/game/shockwave.ts). */
   const shockwave = createShockwave(
-    { pigs, targets, present, training, fling, groundNormal, soak, clips: world.clips },
+    { pigs, targets, present, training, fling, groundNormal, soak, buildings, clips: world.clips },
     bus.emit
   )
 
@@ -674,6 +695,7 @@ export function createEngine(parts: EngineParts): Engine {
       fling,
       groundNormal,
       soak,
+      buildings,
       query,
       mines,
       knock: (pig) => battle.fling(pig, { vx: 0, vy: 0, vz: 0 }, false, false, pig.position),
@@ -686,7 +708,7 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the GUIDED MISSILE, flown off the acting pig's muzzle and steered by
    * the battle's own walk keys (lib/game/guided.ts). */
   const guided = createGuided(
-    { pigs, targets, present, training, fling, groundNormal, soak, query, obstacles, crates, mines, random, pose },
+    { pigs, targets, present, training, fling, groundNormal, soak, buildings, query, obstacles, crates, mines, random, pose },
     bus.emit
   )
 

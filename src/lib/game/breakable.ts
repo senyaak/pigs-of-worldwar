@@ -31,9 +31,8 @@
 //
 // **BUILDINGS are a different class and are not here.** Indices 1..6 — BIG_GUN,
 // M_TENT1, M_TENT2, PILLBOX, SHELTER, TENT_S — go to the class at 0x4bc5d0 (body
-// type 0x1359), which has its own OnHit (0x4406b0) and, when it goes, sweeps up
-// every pig around it and throws each one (0x4402b0). CAMP carries one SHELTER,
-// and it is still not breakable in the remake.
+// type 0x1359), which has its own OnHit (0x4406b0), its own health row, and its
+// own way of going: lib/game/wreck.ts.
 //
 // Pure data. No formats, no state.
 
@@ -181,9 +180,10 @@ export const isStructure = (name: string): boolean =>
  * hits is a named model. `[play]` for the reading, and the list is a name
  * pick like the rest of the bank: correct it by ear.
  *
- * The TANK and the BIG GUN themselves are not here, and cannot be yet: they
- * are the BUILDING class (0x4bc5d0, body type 0x1359, its own OnHit) and
- * nothing in the remake breaks one. They join the day that class does.
+ * The BIG GUN and the PILLBOX are not here: they are the BUILDING class
+ * (0x4bc5d0, its own OnHit), which rings on the exe's own word rather than
+ * by name (lib/game/wreck.ts, `ringsMetal`). The TANK is a vehicle, and
+ * nothing in the remake breaks one yet.
  */
 // Every name here must also be in the health table above — a metal name
 // that nothing builds a target for is a sound that can never play, which
