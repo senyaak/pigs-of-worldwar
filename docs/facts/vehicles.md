@@ -40,11 +40,9 @@ shipped POGs).
 - `[exe]` **Let go of the key and it stops dead**: the motion register and its
   magnitudes are cleared at the end of every frame (0x49DF1B..0x49DF47), so a
   request lasts one frame. No momentum.
-- **Against a pig on foot**, the exe's tank is about three fifths of a grunt's
-  52 a frame and its carrier a quarter again. The remake's pig walks at play's
-  `WALK_SCALE` of 4/3 over that ([time.md](time.md)), which a hull does not
-  carry, so here a TANK is under half a grunt's walk and a CARRY a little
-  slower than a grunt (960 a second against 1040).
+- `[exe]` **Against a pig on foot**, a TANK is about three fifths of a grunt's
+  52 a frame and a CARRY a quarter again (64): 480 and 960 a second against
+  the grunt's 780 ([time.md](time.md)).
 - The exe writes the new x and z back as whole numbers, each step component
   cut toward zero (0x4AE390 at 0x49BBF9..0x49BC36); the remake keeps the
   fraction.

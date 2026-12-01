@@ -81,7 +81,7 @@ export interface Actuator {
 
 /**
  * Close enough to a walk target to call it arrival when the order names no
- * zone of its own — over one 60 Hz stride (~17 units), so the last step
+ * zone of its own — over one 60 Hz stride (~13 units), so the last step
  * cannot step across it.
  *
  * **It is a FLOOR, not the rule.** An order carries its own zone
@@ -89,7 +89,7 @@ export interface Actuator {
  * stand: a route corner is a waypoint, a crate has to be walked over. This
  * number alone was what play watched twice — "третий свин опять бегал вокруг
  * точки" — because a pig steering onto a point can only ever pass NEAR it: at
- * 1040 units a second and 42° a second the tightest arc it can fly is 1400
+ * 780 units a second and 42° a second the tightest arc it can fly is 1060
  * across, so an approach that comes in at an angle sails past twenty-four
  * units by a hundred, turns, and comes back round for another pass.
  */
@@ -139,9 +139,9 @@ const AIM_STUCK_SECONDS = 0.5
  * the move (that half is fixed in lib/game/plan.ts).
  *
  * So the band goes to SIXTY DEGREES, and no further, and the geometry is
- * what sets the ceiling rather than taste: a grunt's legs cover 1040 units a
+ * what sets the ceiling rather than taste: a grunt's legs cover 780 units a
  * second and the turn rate is 32/4096 of a circle a frame, which is 42° a
- * second, so a bend taken on the move carves an arc about 1400 units
+ * second, so a bend taken on the move carves an arc about 1060 units
  * across. At 60° that is a wide corner; at 90° it is a loop that would miss
  * whatever the corner was there to avoid. Sharper than 60° is a reversal
  * and is still taken on the spot. The brain hands the next corner over a
@@ -152,7 +152,7 @@ const REALIGN = Math.PI / 3
 
 /**
  * The circle a pig walking flat out and turning flat out travels: the legs
- * over the swing, `walk / TURN_SPEED` — about 1400 units for a grunt, the
+ * over the swing, `walk / TURN_SPEED` — about 1060 units for a grunt, the
  * same arc the band above is reasoned from, written down instead of quoted,
  * and wider for a pig whose record walks it faster.
  */

@@ -43,6 +43,7 @@ import { createFirstAid } from './firstAid'
 import { createShockwave } from './shockwave'
 import { createJetpack } from './jetpack'
 import { crateTouching } from './bodyTouch'
+import type { CrateContact } from './bodyTouch'
 import type { Jetpack } from './jetpack'
 import { createGuided } from './guided'
 import type { Guided, GuidedState } from './guided'
@@ -647,6 +648,20 @@ export function createEngine(parts: EngineParts): Engine {
     bus.emit
   )
 
+  /** The crates as a flying round meets them: a crate still coming down is
+   * met where its descent has it, and told it was touched
+   * (lib/game/bodyTouch.ts, `bodyMet`). */
+  const crates: CrateContact = {
+    touching: (at) =>
+      crateTouching(at, scenery.remaining(), (id) => {
+        const descent = airDrops.live().find((one) => one.id === id)
+        return descent === undefined ? 0 : descent.drop.y - descent.ground
+      }),
+    touched: (id) => {
+      airDrops.touched(id)
+    }
+  }
+
   /** …and the JETPACK, whose pack comes down as a blast of its own and whose
    * pilot is the battle's acting pig: thrown off the top, it takes the
    * battle's own flight from where the pack left it (lib/game/jetpack.ts). */
@@ -663,17 +678,7 @@ export function createEngine(parts: EngineParts): Engine {
       mines,
       knock: (pig) => battle.fling(pig, { vx: 0, vy: 0, vz: 0 }, false, false, pig.position),
       obstacles,
-      crates: {
-        // A crate still coming down is met where its descent has it.
-        touching: (at) =>
-          crateTouching(at, scenery.remaining(), (id) => {
-            const descent = airDrops.live().find((one) => one.id === id)
-            return descent === undefined ? 0 : descent.drop.y - descent.ground
-          }),
-        touched: (id) => {
-          airDrops.touched(id)
-        }
-      }
+      crates
     },
     bus.emit
   )
@@ -681,7 +686,7 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the GUIDED MISSILE, flown off the acting pig's muzzle and steered by
    * the battle's own walk keys (lib/game/guided.ts). */
   const guided = createGuided(
-    { pigs, targets, present, training, fling, groundNormal, soak, query, obstacles, mines, random, pose },
+    { pigs, targets, present, training, fling, groundNormal, soak, query, obstacles, crates, mines, random, pose },
     bus.emit
   )
 

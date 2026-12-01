@@ -43,33 +43,6 @@ import type { WalkGrant } from './walkGrant'
 export const WALK_REQUEST = 64
 
 /**
- * How much quicker than that a pig actually walks here — the remake's own, and
- * the ONLY thing in the chain that is.
- *
- * Play asked for a slightly faster walk, and the obvious lever was the wrong
- * one: `FRAME_SECONDS` is the rate of everything counted in frames, so turning
- * it up took the turn, the jump's hang, the swing's wind-up, the aim's ramp and
- * the parachute with it — "и вообще сама игра будто быстрее стала — это не что
- * надо было". Both ends of that were tried in play (1/20 and 1/25) and both
- * came back wrong for the same reason. A walk-only factor is what was actually
- * asked for.
- *
- * The value is by eye and nothing else: 52 units a frame at 1/15 is 780 a
- * second, and 4/3 makes it 1040 — two tiles. Play walked the two candidates and
- * settled here: 5/3 (1300, the same walk the 1/25 experiment had, tried once the
- * rest of the game was no longer coming along for the ride) went back down to
- * this one. **Both ends of it have now been seen in play, so do not re-propose
- * either** — 1/15 with a walk-only 4/3 is the answer, arrived at four ways.
- *
- * The exe's own 52 is untouched underneath, and so is every relation that hangs
- * off the stride: the running jump leaves faster because `Pig::Walk`'s own
- * `|nDist|/2` says it does — apex 271 against a pig 320 tall, where 5/3 put it
- * at a full 326 — and `LOOK_AHEAD` grows with the step because the original
- * checks one step ahead.
- */
-export const WALK_SCALE = 4 / 3
-
-/**
  * How fast a pig of this walk GRANT walks, world units per second — the exe's,
  * not a taste.
  *
@@ -83,9 +56,12 @@ export const WALK_SCALE = 4 / 3
  * 13 covers `64 * 13 / 16` = 52 units a frame, a commando's 15 covers 60.
  * Health is absolute, not a fraction: the bands bite at 25 and 10 points
  * whatever the pig started with (lib/game/locomotion.ts, `WOUND_SPEED`).
+ * Nothing stands over that distance: the frame's step is the exe's, and so
+ * is everything taken off it — `LOOK_AHEAD`, the running jump, the fall's
+ * 1.5 (`movement/walk-speed.md`).
  */
 export const walkSpeed = (grant: WalkGrant): number =>
-  fromExeSpeed((WALK_REQUEST * grant) / 16) * WALK_SCALE
+  fromExeSpeed((WALK_REQUEST * grant) / 16)
 
 /**
  * Backwards is exactly half, and it is not the grant that halves it:
@@ -93,7 +69,7 @@ export const walkSpeed = (grant: WalkGrant): number =>
  * BEFORE the grant scales it, so the -64 the player asks for arrives as
  * -32 and a grunt backs up at 26 units a frame, a commando at 30.
  */
-export const walkBackSpeed = (grant: WalkGrant): number => fromExeSpeed((32 * grant) / 16) * WALK_SCALE
+export const walkBackSpeed = (grant: WalkGrant): number => fromExeSpeed((32 * grant) / 16)
 
 /** Drop the feet this far looking for ground before declaring a fall
  * (exe 0x4bd340, in its own vertical scale — see `fromExeY`). */
