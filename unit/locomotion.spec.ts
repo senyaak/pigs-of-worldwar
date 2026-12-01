@@ -38,7 +38,7 @@ import {
   updateLocomotion
 } from '../src/lib/game/locomotion'
 import type { Intent, LocomotionState } from '../src/lib/game/locomotion'
-import { WALK_SCALE, walkBackSpeed, walkSpeed } from '../src/lib/game/movement'
+import { LOOK_AHEAD, walkBackSpeed, walkSpeed } from '../src/lib/game/movement'
 import { recordFor } from '../src/lib/game/classRecords'
 import { GRUNT_WALK_GRANT, walkGrantFor } from '../src/lib/game/walkGrant'
 import { EJECT_SECONDS, FRAME_SECONDS, RESTITUTION_FREE } from '../src/lib/game/ballistics'
@@ -83,7 +83,7 @@ const wallFace = (): TerrainQuery =>
  * The face rises 2 units per unit of z, so the reachable band is `WALL_CLIMB`
  * over 2 — 32 units deep — and a pig that steps clean over it is refused and
  * never wedges at all. That is not a rate to hard-code a start position
- * against: `WALK_SCALE` and `FRAME_SECONDS` both move the stride, and the tell
+ * against: the pig's grant and `FRAME_SECONDS` both move the stride, and the tell
  * was two wedge specs going quiet the moment the walk sped up.
  */
 const lipOf = (): number => 1024 - WALK_SPEED * FRAME_SECONDS + WALL_CLIMB / 4
@@ -119,27 +119,51 @@ test('walking DOWNHILL is kinematic too — a grade is not a cliff', { tag: '@no
   expect(s.clip).toBe(ANIM.RUN)
 })
 
-// The exe's own numbers, spelled out rather than recomputed from the
-// constants they came from: 64 units a frame asked for, 13/16 of it granted
-// to a grunt, and the backward request clamped to -32 before that scale.
+// R1 (#388): the exe's own numbers, spelled out rather than recomputed from
+// the constants they came from: 64 units a frame asked for, 13/16 of it
+// granted to a grunt, and the backward request clamped to -32 before that
+// scale. No factor stands over them.
 test('the walking speeds are the exe’s: 52 units a frame, half that back', { tag: '@nodata' }, () => {
   const flat = terrain(() => 0)
-  // The exe's own two numbers are still exactly there — under one declared
-  // factor that is play's and says so (`WALK_SCALE` in game/movement.ts). Take
-  // it back out and the frame's step is 52 forward and 26 back.
-  expect((WALK_SPEED * FRAME_SECONDS) / WALK_SCALE).toBeCloseTo(52, 6)
-  expect((WALK_BACK_SPEED * FRAME_SECONDS) / WALK_SCALE).toBeCloseTo(26, 6)
-  // …and back is exactly half of forward however the factor moves.
-  expect(WALK_BACK_SPEED * 2).toBeCloseTo(WALK_SPEED, 6)
+  // exe: movement/walk-speed.md, 0x46ad0d — 64 * 13 / 16 = 52 a frame forward
+  expect(WALK_SPEED * FRAME_SECONDS).toBeCloseTo(52, 6)
+  // exe: movement/walk-speed.md, 0x46aa1a — the request clamped to -32 first: 32 * 13 / 16 = 26
+  expect(WALK_BACK_SPEED * FRAME_SECONDS).toBeCloseTo(26, 6)
 
   const s = createLocomotion(flat, 0, 0, NORTH)
   updateLocomotion(s, flat, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
-  expect(s.z).toBeCloseTo(52 * WALK_SCALE, 6)
+  // exe: movement/walk-speed.md, 0x46ad0d — one frame forward is 52, not 52 * 4/3
+  expect(s.z).toBeCloseTo(52, 6)
   expect(s.clip).toBe(ANIM.RUN)
 
   updateLocomotion(s, flat, { walk: -1, turn: 0, jump: false }, FRAME_SECONDS)
-  expect(s.z).toBeCloseTo((52 - 26) * WALK_SCALE, 6)
+  // exe: movement/walk-speed.md, 0x46aa1a — one frame back is 26
+  expect(s.z).toBeCloseTo(52 - 26, 6)
   expect(s.clip).toBe(ANIM.WALK_BACK)
+
+  const commando = createLocomotion(flat, 0, 0, NORTH)
+  commando.walkGrant = 15
+  updateLocomotion(commando, flat, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
+  // exe: movement/walk-speed.md, 0x46ad0d — a commando's grant 15: 64 * 15 / 16 = 60
+  expect(commando.z).toBeCloseTo(60, 6)
+})
+
+// R2 (#388): what hangs off the stride is taken off the exe's own step, with
+// no scaled copy of it anywhere.
+test('what hangs off the stride is the exe’s step: look-ahead, running jump, fall', { tag: '@nodata' }, () => {
+  // exe: movement/step.md, step 6 (0x47956f) — the ground is tested one `nDist`
+  // on, and a grunt's `nDist` is 52 (movement/walk-speed.md, 0x46ad0d)
+  expect(LOOK_AHEAD).toBeCloseTo(52, 6)
+  const flat = terrain(() => 0)
+  const runUp = createLocomotion(flat, 0, 0, NORTH)
+  updateLocomotion(runUp, flat, { walk: 1, turn: 0, jump: true }, FRAME_SECONDS)
+  // exe: movement/jump.md, 0x46c1e7 — |nDist| / 2 + 0x30: 26 + 48 = 74 a frame straight up
+  expect(-runUp.airborne!.vy * FRAME_SECONDS).toBeCloseTo(74, 6)
+  const cliff = terrain((_x, z) => (z > 512 ? -4000 : 0))
+  const over = createLocomotion(cliff, 0, 400, NORTH)
+  run(over, cliff, { walk: 1 }, 2, (t) => t.airborne !== null)
+  // exe: movement/step.md, 0x46b8e6 — off a ledge at |nDist| * 3 / 2: 52 * 1.5 = 78 a frame
+  expect(over.airborne!.vz * FRAME_SECONDS).toBeCloseTo(78, 6)
 })
 
 // R1 (#322): a pig walks at its RECORD's grant, not a grunt's. The frame's step
@@ -158,10 +182,10 @@ test('a pig walks at its own grant: 13, 14 and 15 forward and back', { tag: '@no
     const s = createLocomotion(flat, 0, 0, NORTH)
     s.walkGrant = grant
     updateLocomotion(s, flat, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
-    expect(s.z / WALK_SCALE, `grant ${grant} forward`).toBeCloseTo(forward, 6)
+    expect(s.z, `grant ${grant} forward`).toBeCloseTo(forward, 6)
     updateLocomotion(s, flat, { walk: -1, turn: 0, jump: false }, FRAME_SECONDS)
-    // exe: movement.ts, `walkBackSpeed` — half its own forward request, scaled by its own grant
-    expect(s.z / WALK_SCALE, `grant ${grant} back`).toBeCloseTo(forward - back, 6)
+    // exe: movement/walk-speed.md, 0x46aa1a — half its own forward request, scaled by its own grant
+    expect(s.z, `grant ${grant} back`).toBeCloseTo(forward - back, 6)
     expect(walkBackSpeed(grant) * 2).toBeCloseTo(walkSpeed(grant), 6)
   }
 })
@@ -185,7 +209,7 @@ test('a two-player GRUNT walks at 13, a medic-family pig at 15', { tag: '@nodata
     const s = createLocomotion(flat, 0, 0, NORTH)
     s.walkGrant = walkGrantFor(recordFor(pigClass, 2))
     updateLocomotion(s, flat, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
-    return s.z / WALK_SCALE
+    return s.z
   }
   // exe: skills/class-records.md, 0x466AFF — record 17 grants 13: 64 * 13 / 16
   expect(frame(0)).toBeCloseTo(52, 6)

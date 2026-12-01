@@ -222,8 +222,8 @@ test('a pig walks up the ramp and onto the deck', () => {
   expect(near(-state.y, -query.height(foot.x, foot.z), ART), 'starts on the ground').toBe(true)
 
   // Driven by DISTANCE, not by a clock: the two ramps are 1024 of run and the
-  // deck 512 more, and how long that takes is `WALK_SPEED`'s business — which
-  // play moves. Stop on the deck rather than walking off the plateau behind it.
+  // deck 512 more, and how long that takes is the walk's business, not this
+  // spec's. Stop on the deck rather than walking off the plateau behind it.
   let highest = state.y
   for (let i = 0; i < 4000; i++) {
     updateLocomotion(state, query, { walk: 1, turn: 0, jump: false }, STEP_SECONDS, field)
