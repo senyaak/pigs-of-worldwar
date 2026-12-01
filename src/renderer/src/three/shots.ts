@@ -4,6 +4,10 @@
 // this file owns a pool of spheres and nothing else. It used to own the flight
 // too, which meant a shot could not be resolved anywhere a scene graph was not.
 //
+// A round with a model of its own — the 15 ROCKET's `WE_ROCKT`, and the GUIDED
+// MISSILE's, drawn through a pool of its own — gets no sphere here, only its
+// smoke (three/rocketArt.ts).
+//
 // The bullet has a real body: `0x4a8ed5` is the only place a projectile's size
 // is decided and it reads the KIND — 35 model units for every gun but the
 // pistol's 100 — so this is a sized sphere rather than a streak. The colour is
@@ -17,6 +21,7 @@ import { bulletSize, projectileOf } from '../../../lib/game/projectile'
 import type { FlightShot } from '../../../lib/game/snapshot'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import type { Point } from '../../../lib/game/pose'
+import { projectileModel } from '../../../lib/game/ammo'
 import { createLobTrails } from './lobTrail'
 
 export interface BulletArt {
@@ -74,6 +79,10 @@ export function createBulletArt(root: THREE.Object3D): BulletArt {
       trails.update(delta)
       let i = 0
       for (const shot of live) {
+        // A round that wears a model of its own is drawn as that, nose and
+        // all (three/rocketArt.ts) — the sphere is for the rest. Its smoke
+        // is still laid above.
+        if (projectileModel(shot.skill) !== null) continue
         const mesh = meshAt(i++)
         const kind = projectileOf(shot.skill)
         const at = where(shot)

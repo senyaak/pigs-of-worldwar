@@ -38,10 +38,24 @@ it (`three/battle/watch.ts`).
   take-in-hand of a thrown weapon or a blade left in the row (0x49F6F0);
   16's own take-in-hand stamps nothing. The remake draws the thrown one
   ([#382](https://github.com/senyaak/pigs-of-worldwar/issues/382)).
-- `[gap]` **What is drawn** is a sphere of the kind's body size, 35
-  (0x4A8ED5), as the 15 ROCKET's round is, not the `WE_ROCKT` model both
-  rows name ([#383](https://github.com/senyaak/pigs-of-worldwar/issues/383));
-  and its burst is drawn with the grenade's picture, as effect 0x48's row 16
+- `[exe]` **What is drawn** is `WE_ROCKT`, the model both its row and the
+  15 ROCKET's name (`weapons/missiles.md`, the rows table;
+  `objects/name-table.md`, row 422 of 0x4D9680), out of the map's archive
+  (`three/rocketArt.ts`, [projectile-models.md](projectile-models.md)).
+- `[exe]` **It flies nose first, and turns as it is steered.** Its row's
+  +0x26 is 1, so every frame it moves, its body — and the model the draw
+  places by it — is turned to that frame's movement
+  (`weapons/fire/projectile-pose.md`, 0x4361F2..0x436297; the draw
+  0x45E1FA..0x45E246). `lib/game/flightFacing.ts`, `three/noseAlong.ts`.
+- `[gap]` **Its path trails the steering by a frame.** The exe's frame turns
+  the angles first (the pad, 0x494888..0x4948E9), then moves the missile by
+  the velocity the last frame set, and sets the new one last (0x4A8930,
+  0x436A87; `weapons/fire/projectile-pose.md` § The order within a frame), so
+  while a walk key is held its path, and the nose that follows it, is one
+  frame's turn (5.6°) behind the steering. The remake's flight moves it along
+  the angles it has just turned to (`lib/game/guided.ts`, `step`)
+  ([#409](https://github.com/senyaak/pigs-of-worldwar/issues/409)).
+- `[gap]` Its burst is drawn with the grenade's picture, as effect 0x48's row 16
   has no picture of its own yet (lib/game/effectField.ts;
   [#384](https://github.com/senyaak/pigs-of-worldwar/issues/384)).
 - `[gap]` The pad's analog halves (0x4948FB..0x494938) are not built: the
