@@ -58,7 +58,8 @@ export function buildingKind(name: string): number | null {
   return at < 0 ? null : at + 1
 }
 
-/** How much a building takes before it goes, in the engine's 128ths. */
+/** How much a building takes before it goes, in the engine's 128ths — unless
+ * its record carries its own (lib/game/wreck.ts, `wreckablesOf`). */
 export const buildingHealth = (kind: number): number => BUILDING_ROW[kind - 1][0]
 
 /** …and how many pigs fit in it. */

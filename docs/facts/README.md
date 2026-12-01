@@ -39,7 +39,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [animation.md](animation.md) — the library, clip indices from call sites, clip events, the slide, the idle cycle, the face
 - [barrels.md](barrels.md) — the gun hung on a big gun, a pillbox and a tank: its hinge, its tilt, the carrier's turn, the round from its tip
 - [bridges-and-ramps.md](bridges-and-ramps.md) — tilted ramps, walking them, bridges, their sound, the arch bridges, CAMP's gap
-- [buildings.md](buildings.md) — the two hospitals among the six buildings, a pillbox's magazine (45 and 46, three rounds each)
+- [buildings.md](buildings.md) — the two hospitals among the six buildings, a pillbox's magazine (45 and 46, three rounds each), a building broken by a blast: its pigs put out, then its own blast
 - [camera.md](camera.md) — the press view of 35..38 and 51..56, a flight kept inside the middle 60% of the frame
 - [class-records.md](class-records.md) — which record of the class table a pig is built from: its class with one player, its family 17..22 with more
 - [code-layout.md](code-layout.md) — the domains, fixed steps and one random stream, the brain's process, the snapshot, the bus

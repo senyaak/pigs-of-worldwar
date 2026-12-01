@@ -555,6 +555,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       /** True while the turn is held on what the blow left behind — the clock
        * is stopped and the camera is off the pig (lib/game/aftermath.ts). */
       shelter: () => parts.shelter(),
+      propDrawn: (id: number) => props.drawn(id),
       sky: () => parts.sky(),
       weather: () => parts.weather(),
       frame: () => parts.frame(),

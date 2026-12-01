@@ -278,6 +278,10 @@ export interface DebugHooks {
   /** Which building the acting pig is in and which it could jump into, by record
    * id, plus whether its model is drawn (three/battle.ts). */
   shelter(): { inside: number | null; doorway: number | null; drawn: boolean }
+  /** Whether one map record's art is on the map right now (three/props.ts,
+   * `drawn`): false once it is taken off — a building that went up
+   * (lib/game/wreck.ts) — or while the script holds it back. */
+  propDrawn(id: number): boolean
   /** The sky dome: which mood loaded, how big it is, and how far its centre
    * has drifted off the camera — which is meant to be nothing (three/sky.ts).
    * Null on a map whose dome would not load. */

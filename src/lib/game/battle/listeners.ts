@@ -86,6 +86,15 @@ export const listen = (core: BattleCore): void => {
         // down, which is how the whole game is paced.
         state.pending.push({ id: target, y: at.y })
       },
+      // **A BUILDING GOING UP** (lib/game/wreck.ts): its art and its box off the
+      // map, the camera on the spot like any break, and its record's command
+      // owed — the building's finish runs it (0x43F68A), as the dummy's does.
+      // Its blast and its pigs are the blast's own business, right after this.
+      wrecked: ({ building, at }) => {
+        scenery.remove(building)
+        state.aftermath = beginAftermath(at)
+        state.pending.push({ id: building, y: at.y })
+      },
       // Stay on the spot for the beat the blow's own wait gives it, which is
       // what makes the burst visible at all: the camera leaves the grenade the
       // frame it stops existing.

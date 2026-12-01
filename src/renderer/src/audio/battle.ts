@@ -488,9 +488,10 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * question nothing in the engine can answer. Play read the sample the
    * other way — "взрыв по танку, пушке и прочему" — and that one the engine
    * answers easily, because what a blow lands on is a named model
-   * (lib/game/breakable.ts, `isMetal`). The TANK and the BIG GUN themselves
-   * arrive with the building class; everything metal that already breaks
-   * rings now.
+   * (lib/game/breakable.ts, `isMetal`). Everything metal that already breaks
+   * rings now — and so do the BIG_GUN and the PILLBOX, on the exe's own
+   * word: their contact handler plays this index, 0x1D, on half the blasts
+   * (0x44070A..0x4407BA, lib/game/wreck.ts `ringsMetal`).
    */
   metal: { sound: 'I_METAL', volume: 90, pitch: 100, jitter: 15 },
   /**
@@ -624,6 +625,13 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * with.
    */
   crushed: { sound: 'E_1', volume: 100, pitch: 100 },
+  /**
+   * A BUILDING going up (lib/game/wreck.ts). Decoded, mix and all: the
+   * building's dead arm plays index **0x0C at volume 100, pitch 90**
+   * (0x43FED3..0x43FEE5, `objects/buildings.md`) — the grenade's `E_1`, a
+   * tenth lower — and the blast it raises plays nothing of its own.
+   */
+  wreck: { sound: 'E_1', volume: 100, pitch: 90 },
   /**
    * A pig a turning gun swings into (lib/game/gunSweep.ts). Decoded, mix and
    * all: the building's turn plays index **0x5A at 100/100** at the pig

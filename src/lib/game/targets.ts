@@ -108,7 +108,7 @@ export function targetsOf(objects: MapObject[]): Target[] {
  * into `[+0xa8]`, the maximum, as well. 0xFF means "use the table", and 5479 of
  * the 6322 shipped records say exactly that.
  */
-const ownHealth = (object: MapObject): number | null => {
+export const ownHealth = (object: MapObject): number | null => {
   const stored = object.fields[12]
   return stored === 0xff || stored <= 0 ? null : stored
 }
