@@ -15,10 +15,12 @@
 // (docs/facts/exe-fixes.md). `passesBounds` is that test the right way round,
 // and nothing else is changed.
 //
-// The exe also stops a search when 80 ms of real time have gone
-// (`ai/path-search.md` § The budget). This search runs to its end, as the
-// port it is checked against does (`ai/path-search.py`): the brain never
-// reads the wall clock (docs/ai.md), and the depth and leg limits bound it.
+// The exe also stops a search when 71 to 80 ms of the machine's real time
+// have gone (`ai/path-search.md` § The budget), so how far it gets depends on
+// the machine. This search runs to its end, as the exe's does on a fast enough
+// machine and as the port it is checked against does (`ai/path-search.py`):
+// the brain never reads the wall clock (docs/ai.md), and the depth and leg
+// limits bound it (docs/facts/computer-walk.md, the `[gap]`).
 //
 // Pure: a grid in, waypoints out — and the grid changed the way the exe's
 // search changes it, because the next search on the same grid (the retry,

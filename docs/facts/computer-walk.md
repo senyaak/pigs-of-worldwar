@@ -45,12 +45,23 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
 - `[exe-fix]` The bounds test before the search is the exe's turned the right
   way round, so every goal inside the map is searched
   ([exe-fixes.md](exe-fixes.md)).
-- `[gap]` The exe stops a search after 80 ms of real time (`ai/path-search.md`
-  § The budget). What that changes for a player is not read yet: it hangs on
-  how 0x481140 turns the real time into the clock's hundredths and whether it
-  re-stamps `[host+0x490]`, which `scale/frame-rate.md` lists as not read.
-  Until then the remake's search runs to its end, as the port it is checked
-  against does.
+- `[exe]` The exe ends a search once 71 to 80 ms of the machine's real time
+  have passed: the search gets 8 hundredths of the battle clock, and every
+  cell it enters moves the clock by the real time since the last, at most
+  200 ms, so a cell under 10 ms still counts; only the first cell can count
+  again time the battle driver's pass had already added (`ai/path-search.md`
+  § The budget, 0x461B1E..0x461B27, 0x481140..0x4811A0, 0x4638C6..0x4638D3,
+  0x47FA42..0x47FAA6). Whether that ends a search is the speed of the machine
+  the exe runs on: the line test run at every cell steps one world unit at a
+  time, and the longest opening search takes about 3.6 million steps on ESTU
+  and 19 million on OASIS (`ai/path-search.py`), past the budget on a machine
+  of a few hundred million instructions a second and inside it on a fast one.
+- `[gap]` The remake's brain never reads the wall clock
+  ([../ai.md](../ai.md) § The frame), so its search runs to its end, as the
+  exe's does on a fast enough machine, and as the port it is checked against
+  does. Whether the remake models a slower machine, a search cut after a set
+  amount of work, is open:
+  [senyaak/pigs-disasm#219](https://github.com/senyaak/pigs-disasm/issues/219).
 
 ## The walk to shoot
 
@@ -73,8 +84,9 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   waits on a reading of the state it switches on: who counts `[ai+0x4FC]`
   up, every writer of `[pig+0x7C]` and `[pig+0x80]`, whether 0x448570 sets
   `[pig+0x7C]` when it finds no path, and what `[ai+0x116]` holds before a
-  side's first aim. 0x448440, 0x448250 and 0x447FD0 are
-  senyaak/pigs-of-worldwar#419.
+  side's first aim: [senyaak/pigs-disasm#218](https://github.com/senyaak/pigs-disasm/issues/218).
+  0x448440, 0x448250 and 0x447FD0 are
+  [#419](https://github.com/senyaak/pigs-of-worldwar/issues/419).
 
 ## The walk
 
