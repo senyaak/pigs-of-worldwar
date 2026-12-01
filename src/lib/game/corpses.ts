@@ -13,7 +13,8 @@
 // counts as still is the battle's answer (`stageStill`, lib/game/battle.ts —
 // the walk-away's swimmers included). Then the clip runs through, the corpse
 // explodes, and only the boots are left — a death in the water sinks while
-// its clip plays and goes off under the surface; an overkill (`gibbed`,
+// its clip plays and goes off under the surface, one in the swamp's wet
+// burns (`DeathKind.Swamp`); an overkill (`gibbed`,
 // lib/game/health.ts) skips all of it, the body simply goes.
 //
 // Pure, like the rest of lib/game: pigs, the clips' state and a terrain query
@@ -28,6 +29,7 @@ import type { Point } from './pose'
 import type { Anim } from './anim'
 import type { Emit } from './events'
 import type { Pig } from './game'
+import { SWAMP_TILE } from './terrain'
 import type { TerrainQuery } from './terrain'
 
 /**
@@ -63,6 +65,77 @@ export const DEATH_EFFECT = 0x56
 export const WET_DEATH_EFFECT = 0x5b
 
 /**
+ * **THE SWAMP'S DEATH** — the dispatcher's kind 2, a body that ends in the
+ * wet of a type-11 tile (`damage/remains.md`, 0x46FB26..0x46FB80). It BURNS:
+ * the arm at 0x468967 (table 0x468B78) sets off id **0x42** at the corpse,
+ * range 0x800, force 0xFA0, damage 0x500 (0x4689A3) — the wet death's damage
+ * and reach, the gib's force. 0x42 reads parameter row 0 (`effects/
+ * parameters.md`), the grenade's own picture, which is what the effect
+ * field falls back on. Its noises are the arm's, not the blast's: `L_FLAME`
+ * and a squeal, no `E_1` (audio/battleAudio.ts, off this id).
+ *
+ * The arm's second effect, id 3 (0x4689DD), is not built: its Init arm
+ * spawns a handful of id-2 effects whose picture is not read.
+ */
+export const SWAMP_DEATH_EFFECT = 0x42
+export const SWAMP_DEATH_DAMAGE = 0x500
+export const SWAMP_DEATH_RANGE = 0x800
+export const SWAMP_DEATH_FORCE = 0xfa0
+
+/**
+ * The death dispatcher's KIND, 0x4680E0's one argument, numbered as the exe
+ * numbers it (`damage/remains.md`, the arm table at 0x468B78). Kind 4, the
+ * silent one, has no caller here.
+ */
+export enum DeathKind {
+  Land = 0,
+  Water = 1,
+  Swamp = 2,
+  Gibbed = 3
+}
+
+/**
+ * Which kind a whole body's death takes, by the ground it ENDED on — the
+ * state-7 arm's test: kind 1 where the masked type is 4 and the point is in
+ * the water (0x46FAC3 → 0x46FB1C), kind 2 where it is 0x0B and in the water
+ * (0x46FB26 → 0x46FB80), kind 0 for anything else (0x46FB84), so the dry half
+ * of a shore or a swamp is a land death. `wet` is the remake's own
+ * in-the-water answer (`inWater`, lib/game/locomotion.ts: the type, the bit
+ * and the art, and the feet at or under the surface), and the swamp is its
+ * type-11 half.
+ */
+export const deathKind = (query: TerrainQuery, x: number, z: number, wet: boolean): DeathKind =>
+  !wet ? DeathKind.Land : query.tileType(x, z) === SWAMP_TILE ? DeathKind.Swamp : DeathKind.Water
+
+/** Each kind's own bang, the numbers above (`finish` carries the read). */
+export const DEATH_CHARGES: Readonly<Record<DeathKind, Charge>> = {
+  [DeathKind.Land]: {
+    damage: LAND_DEATH_DAMAGE,
+    reach: blastReach(LAND_DEATH_RANGE),
+    effect: DEATH_EFFECT,
+    force: LAND_DEATH_FORCE
+  },
+  [DeathKind.Water]: {
+    damage: WET_DEATH_DAMAGE,
+    reach: blastReach(WET_DEATH_RANGE),
+    effect: WET_DEATH_EFFECT,
+    force: WET_DEATH_FORCE
+  },
+  [DeathKind.Swamp]: {
+    damage: SWAMP_DEATH_DAMAGE,
+    reach: blastReach(SWAMP_DEATH_RANGE),
+    effect: SWAMP_DEATH_EFFECT,
+    force: SWAMP_DEATH_FORCE
+  },
+  [DeathKind.Gibbed]: {
+    damage: WET_DEATH_DAMAGE,
+    reach: blastReach(WET_DEATH_RANGE),
+    effect: DEATH_EFFECT,
+    force: WET_DEATH_FORCE
+  }
+}
+
+/**
  * How fast a dead pig goes under, game units a second. `[CHECK — remake]`:
  * nothing about the sink was read out of the exe — the number is sized so a
  * body of ~320 units is gone in about two seconds. Correct it in play.
@@ -96,6 +169,8 @@ interface Corpse {
    * the moment the dying starts, not the moment of death: a blast throws
    * bodies, and where one ENDS is what it drowns or lies in. */
   wet: boolean
+  /** Which arm its bang takes (`deathKind`), decided with `wet`. */
+  kind: DeathKind
   /** Still riding the blow out — the exe's state 6. The dying clip has not
    * started; the body wears the WOUNDED pose and the world has yet to
    * settle. */
@@ -198,6 +273,7 @@ export function createCorpses(
    * | ----- | -- | ----- | ------ |
    * | on land (`0x4688ad`) | 0x56 | 0x400 | 0xA00 — twenty points |
    * | in water (`0x468927`) | 0x5B | 0x800 | 0x500 — ten |
+   * | in the swamp (`0x4689a3`) | 0x42 | 0x800 | 0x500 — ten |
    * | GIBBED (`0x468a5f`) | 0x56 | 0x800 | 0x500 — ten |
    *
    * The id is what makes it hurt: Effect::Init's tail (`0x489493`) gates on
@@ -217,38 +293,15 @@ export function createCorpses(
    * stays the grenade's row: 0x56 reads parameter row 7 and 0x5B row 8,
    * neither transcribed, so `effectField` falls back on row 0.
    */
-  const finish = (pig: Pig, how: 'land' | 'water' | 'gibbed' | null): void => {
-    if (how !== null) {
-      // Centred on the body rather than its soles. Underwater it goes off
-      // underwater, which the see-through sheet shows (three/terrain.ts).
-      const at: Point = {
-        x: pig.position.x,
-        y: originY(pig.position.y, pig.body),
-        z: pig.position.z
-      }
-      const charge: Charge =
-        how === 'land'
-          ? {
-              damage: LAND_DEATH_DAMAGE,
-              reach: blastReach(LAND_DEATH_RANGE),
-              effect: DEATH_EFFECT,
-              force: LAND_DEATH_FORCE
-            }
-          : how === 'water'
-            ? {
-                damage: WET_DEATH_DAMAGE,
-                reach: blastReach(WET_DEATH_RANGE),
-                effect: WET_DEATH_EFFECT,
-                force: WET_DEATH_FORCE
-              }
-            : {
-                damage: WET_DEATH_DAMAGE,
-                reach: blastReach(WET_DEATH_RANGE),
-                effect: DEATH_EFFECT,
-                force: WET_DEATH_FORCE
-              }
-      world.blast(at, charge)
+  const finish = (pig: Pig, kind: DeathKind): void => {
+    // Centred on the body rather than its soles. Underwater it goes off
+    // underwater, which the see-through sheet shows (three/terrain.ts).
+    const at: Point = {
+      x: pig.position.x,
+      y: originY(pig.position.y, pig.body),
+      z: pig.position.z
     }
+    world.blast(at, DEATH_CHARGES[kind])
     pig.gone = true
     emit({ kind: 'remains', pig: pig.id, at: { ...pig.position }, heading: pig.heading })
   }
@@ -263,7 +316,7 @@ export function createCorpses(
         // 0x800 for 0x500, ten points over twice a grenade's reach). That
         // arm used to be written off as "what its scatterer spawns is not
         // read"; it is read now, and the blast is the readable half.
-        finish(pig, 'gibbed')
+        finish(pig, DeathKind.Gibbed)
         return
       }
       // The aiming ARMS come down with the pig: the weapon overlay owns the
@@ -274,7 +327,7 @@ export function createCorpses(
       // blow does to it in the WOUNDED pose (the exe's state 6, clip 29),
       // and the dying starts in `update`, once the stage is still.
       world.anim.setClip(pig, ANIM.WOUNDED)
-      dying.push({ pig, wet: false, riding: true, quiet: DEATH_QUIET })
+      dying.push({ pig, wet: false, kind: DeathKind.Land, riding: true, quiet: DEATH_QUIET })
     },
 
     update(delta) {
@@ -297,6 +350,10 @@ export function createCorpses(
           // WHERE it ended is what it dies in: a body thrown off a deck
           // drowns in the bay, not on the bridge it was hit on.
           one.wet = inWater(world.query, pig.position.x, pig.position.z, pig.position.y)
+          // …and which arm its bang takes: the tile under it, read where it
+          // lies — x and z do not move while the clip plays, so this is the
+          // tile the exe's state-7 arm reads at the clip's end.
+          one.kind = deathKind(world.query, pig.position.x, pig.position.z, one.wet)
           emit({
             kind: 'dying',
             pig: pig.id,
@@ -328,8 +385,9 @@ export function createCorpses(
         if (world.anim.animating(pig) || world.tumbling(pig)) continue
         // The bang, where the body ENDED — under the surface for a drowned
         // one, which the see-through sheet shows, and the exe gives that one
-        // its own weaker-but-wider charge (see `finish`).
-        finish(pig, one.wet ? 'water' : 'land')
+        // its own weaker-but-wider charge, and one in the swamp burns
+        // (see `finish`).
+        finish(pig, one.kind)
         dying.splice(i, 1)
       }
     },
