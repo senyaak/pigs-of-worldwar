@@ -250,24 +250,23 @@ test('a box is oriented, so its long side stops a pig its short side lets by', {
   // walking step of the face and never past it.
   const stride = WALK_SPEED * FRAME_SECONDS
   /**
-   * How long the approach takes, in DISTANCE rather than in seconds.
-   *
-   * `FRAME_SECONDS` is the one free number in the speed chain and play moves
-   * it: every wall-clock figure written here went stale the first time it did,
-   * and the tell was this spec passing a pig that had already scraped round the
-   * corner it was supposed to be stopped at.
+   * How long a walk of this DISTANCE takes — every drive here is sized by the
+   * ground it covers, never by a wall-clock figure.
    */
-  const APPROACH = 2048 / WALK_SPEED
-  /** …and the scrape it takes to round the turned box: 128 of box plus a pig. */
+  const walking = (distance: number): number => distance / WALK_SPEED
+  /** The scrape it takes to round the turned box: 128 of box plus a pig. */
   const AROUND = (128 + PIG_RADIUS) / SIDESTEP_SPEED
   const stopsAt = (yaw: number, face: number): void => {
-    // Long enough to arrive and be refused, and nowhere near long enough to
-    // scrape round the end.
-    const state = walk(yaw, APPROACH + AROUND / 4)
-    // The refusal lands on a FRAME boundary, and a frame now carries the pig
-    // twice as far (ballistics.ts, FRAME_SECONDS), so the last step before
-    // the stop can leave it a shade inside its own radius.
-    expect(state.z).toBeLessThanOrEqual(face + stride / 2)
+    // Long enough to walk to the face and be refused, and a quarter of the
+    // scrape round the end on top — nowhere near long enough to round it.
+    // The walk is counted to the FACE: any slack past it would be spent
+    // scraping at the sidestep's own 8 a frame, so a budget written in walking
+    // time held only while the walk stood in one ratio to the scrape.
+    const state = walk(yaw, walking(face) + AROUND / 4)
+    // A step that hits an object is not taken: the pig scrapes 8 sideways from
+    // where it stood (exe: movement/step.md, TryMove steps 3-5, 0x4790d9), so
+    // it stops short of the face, never past it, and within one stride of it.
+    expect(state.z).toBeLessThanOrEqual(face)
     expect(state.z).toBeGreaterThan(face - stride)
   }
   stopsAt(UNTURNED, 2048 - 128 - PIG_RADIUS)
@@ -276,7 +275,7 @@ test('a box is oriented, so its long side stops a pig its short side lets by', {
   // And a stop is not the end of it: the sidestep scrapes along until the
   // box runs out, and the turned one is only 256 thick — so given the approach,
   // the scrape and a walk on top, the pig rounds its end and carries on north.
-  expect(walk(QUARTER, APPROACH * 2 + AROUND * 2).z).toBeGreaterThan(2048)
+  expect(walk(QUARTER, walking(2048) * 2 + AROUND * 2).z).toBeGreaterThan(2048)
 })
 
 test('a pig is in the way of another pig', { tag: '@nodata' }, () => {
