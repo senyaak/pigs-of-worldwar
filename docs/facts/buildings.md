@@ -60,5 +60,5 @@
   It is nobody's weapon and credits nobody.
 - Not built: the second, non-combat effect the wreck raises (id 2, 0x44000D)
   and the camera mode 0x0A it hands the camera when the building was its
-  subject (0x440068) — neither is read. The camera holds on the spot like any
-  break.
+  subject (0x440068) — neither is read (senyaak/pigs-disasm#214). The camera
+  holds on the spot like any break.
