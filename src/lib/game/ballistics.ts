@@ -119,7 +119,7 @@ export const RESTITUTION_MIN = 0xcc / FIXED
  * rate of EVERYTHING counted in frames. Turning it up takes the turn, the
  * jump's hang, the swing's wind-up, the aim's ramp, the parachute and the
  * wedge counter with it. What play wanted was a slightly quicker WALK, and
- * that has its own knob now — `WALK_SCALE` in `lib/game/movement.ts`.
+ * the walk is its own number — the exe's (`walkSpeed` in `lib/game/movement.ts`).
  *
  * So: leave this alone. If a per-frame duration reads wrong, it is that
  * duration's own number that is wrong.

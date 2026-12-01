@@ -53,11 +53,6 @@ in one go, so the first pickup cannot end the turn.
   body's whole rotation, lean included, so a hull pitched on a slope covers
   less ground than its request; the remake steps the request level
   ([../facts/vehicles.md](../facts/vehicles.md) § Not built yet) — #381.
-- **A carrier is not faster than a pig here.** In the exe it is a quarter
-  again a grunt's walk (64 against 52 a frame); the remake's pig walks at
-  play's `WALK_SCALE` of 4/3 ([../facts/time.md](../facts/time.md)) and a hull does not, so a
-  CARRY is a little slower than a grunt and a TANK under half. Whether a hull
-  takes the same scale is the owner's, not a reading.
 - **Pigs, crates and other hulls as bodies to a hull.** The hull's own
   box stops it at the map's solid boxes now
   ([../facts/vehicles.md](../facts/vehicles.md)); a pig, a crate and another
