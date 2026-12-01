@@ -27,8 +27,13 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   `unit/corpses.spec.ts`. Reachable: all 1865 type-11 tiles of
   the shipped maps carry the water bit and wet art ([terrain.md](terrain.md)).
 - `[gap]` **Kind 2's second effect, id 3** (0x4689DD), is not built: its Init
-  arm spawns a handful of id-2 effects whose picture is not read.
+  arm spawns a handful of id-2 effects whose picture is not read. The read is
+  senyaak/pigs-disasm#200; the build stays with
+  [#377](https://github.com/senyaak/pigs-of-worldwar/issues/377).
 - `[gap]` **The other bangs' noises.** The land death and the gib share id
   0x56 with the suicide (`SUICIDE_EFFECT_ID`, `lib/game/blast.ts`), so both
-  are heard as `E_1000P`; the wet death plays no `I_SPLASH`; the gib's force
-  is 0xA28 here, not 0xFA0. Only kind 2's are built to the table above.
+  are heard as `E_1000P`, and the wet death plays no `I_SPLASH`
+  ([#401](https://github.com/senyaak/pigs-of-worldwar/issues/401)); the gib's
+  force is 0xA28 here, not 0xFA0
+  ([#402](https://github.com/senyaak/pigs-of-worldwar/issues/402)). Only
+  kind 2's are built to the table above.

@@ -75,7 +75,8 @@ export const WET_DEATH_EFFECT = 0x5b
  * and a squeal, no `E_1` (audio/battleAudio.ts, off this id).
  *
  * The arm's second effect, id 3 (0x4689DD), is not built: its Init arm
- * spawns a handful of id-2 effects whose picture is not read.
+ * spawns a handful of id-2 effects whose picture is not read: the read is
+ * senyaak/pigs-disasm#200, the build stays with #377.
  */
 export const SWAMP_DEATH_EFFECT = 0x42
 export const SWAMP_DEATH_DAMAGE = 0x500
