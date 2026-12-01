@@ -1,4 +1,5 @@
-// Which way a ROCKET points: its nose along its flight.
+// Which way a ROCKET points — the bazooka's, the 15 ROCKET's round, the GUIDED
+// MISSILE: its nose along its flight.
 //
 // Nothing has been read about how the exe poses a projectile's mesh — the
 // constructor hands the body a yaw and a pitch and the drawing half is not
@@ -12,6 +13,10 @@
 //   thirteen vertices, long axis **Y** (−196..191), with **one** vertex at the
 //   −196 end against **six** at +191 — an apex over a hexagonal body. A single
 //   vertex at one end of a rocket is the nose.
+// - `WE_ROCKT` (15 ROCKET's round and 16 GUIDED MISSILE's), the map's too:
+//   long axis **Y** (−370..372), one vertex on the axis at −370 and three fins
+//   at the +Y end (docs/facts/weapons/projectile-models.md, measured by
+//   e2e/002/rocket-model.spec.ts).
 //
 // Turning that onto the velocity is the whole pose, and it is right for a ball
 // as well: `WE_GRE2` is symmetric about every axis, so spinning it costs

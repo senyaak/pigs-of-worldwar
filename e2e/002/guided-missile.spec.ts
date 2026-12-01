@@ -9,7 +9,8 @@
 // rides behind the missile with it in the picture, the controller's own walk
 // keys turn it, and FIRE ends it.
 //
-// A PAINT check (docs/testing.md): the missile's sphere is in the picture
+// A PAINT check (docs/testing.md): the missile's body, `WE_ROCKT`
+// (e2e/002/rocket-model.spec.ts), is in the picture
 // the lens takes — the pixels where it projects differ with it drawn and with
 // it taken off.
 

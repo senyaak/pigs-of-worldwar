@@ -114,11 +114,28 @@ export interface DebugHooks {
   /** The GUIDED MISSILE as the engine has it — game space, its angles in
    * 4096ths — or null when none is up (lib/game/guided.ts). */
   missile(): GuidedState['missile']
-  /** Take its sphere off the picture, or put it back; it stays until put
-   * back (three/shots.ts `show`). */
+  /** Take its body off the picture, or put it back; it stays until put
+   * back (three/rocketArt.ts `show`). */
   paintMissile(live: boolean): void
-  /** …and where its sphere is drawn, world space, or null when none is. */
+  /** …and where its body is drawn, world space, or null when none is. */
   missileDrawn(): { x: number; y: number; z: number } | null
+  /** Every rocket's mesh on the scene — the ROCKET's rounds and the GUIDED
+   * MISSILE: the model's name off the drawn node, where the node is and where
+   * its nose points, world space, and its geometry's extent in model units
+   * (three/rocketArt.ts). */
+  rocketMeshes(): {
+    name: string
+    x: number
+    y: number
+    z: number
+    nose: { x: number; y: number; z: number }
+    box: { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } }
+  }[]
+  /** Take the rockets' meshes off the picture, or put them back; they stay
+   * until put back. */
+  paintRockets(live: boolean): void
+  /** Where every shot's sphere is drawn, world space (three/shots.ts). */
+  shotSpheres(): { x: number; y: number; z: number }[]
   /** Every mark hung over a projectile — the "!" over a laid mine, the
    * countdown over a fuse — what it reads and its anchor, world space
    * (three/projectileMarks.ts). */

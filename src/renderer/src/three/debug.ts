@@ -163,11 +163,29 @@ export interface DebugParts {
   /** The GUIDED MISSILE as the engine has it — game space, its angles in
    * 4096ths — or null when none is up (lib/game/guided.ts). */
   missile: () => GuidedState['missile']
-  /** Take its sphere off the picture, or put it back: a paint check's with
-   * and without (three/shots.ts `show`). Stays until put back. */
+  /** Take its body off the picture, or put it back: a paint check's with
+   * and without (three/rocketArt.ts `show`). Stays until put back. */
   paintMissile: (live: boolean) => void
-  /** …and where its sphere is drawn, WORLD space, or null when none is. */
+  /** …and where its body is drawn, WORLD space, or null when none is. */
   missileDrawn: () => { x: number; y: number; z: number } | null
+  /** Every rocket's MESH on the scene, the ROCKET's rounds and the GUIDED
+   * MISSILE: the model's name off the drawn node, where the node is and where
+   * its nose points, WORLD space, and its geometry's extent in model units
+   * (three/rocketArt.ts). */
+  rocketMeshes: () => {
+    name: string
+    x: number
+    y: number
+    z: number
+    nose: { x: number; y: number; z: number }
+    box: { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } }
+  }[]
+  /** Take the rockets' meshes off the picture, or put them back: a paint
+   * check's with and without. Stays until put back. */
+  paintRockets: (live: boolean) => void
+  /** Where every shot's SPHERE is drawn, WORLD space (three/shots.ts) — a
+   * round that wears a model has none. */
+  shotSpheres: () => { x: number; y: number; z: number }[]
   /** Every mark hung over a projectile — what it reads and its anchor, WORLD
    * space (three/projectileMarks.ts). */
   marks: () => { text: string; x: number; y: number; z: number }[]
@@ -484,6 +502,11 @@ export function exposeBattleDebug(parts: DebugParts): void {
       missile: () => parts.missile(),
       paintMissile: (live: boolean) => parts.paintMissile(live),
       missileDrawn: () => parts.missileDrawn(),
+      /** Which MODEL each rocket is drawn as and which way its nose points:
+       * `WE_ROCKT` for 15 and 16 (lib/game/ammo.ts). */
+      rocketMeshes: () => parts.rocketMeshes(),
+      paintRockets: (live: boolean) => parts.paintRockets(live),
+      shotSpheres: () => parts.shotSpheres(),
       marks: () => parts.marks(),
       paintMarks: (live: boolean) => parts.paintMarks(live),
       barrel: (id: number) => parts.barrel(id),

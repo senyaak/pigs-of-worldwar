@@ -1,4 +1,4 @@
-# What a thrown grenade, roller or gas grenade is drawn as
+# What a thrown grenade, roller, gas grenade or fired rocket is drawn as
 
 - `[exe]` **A grenade in the air is `WE_GRE2`, not the `WE_GREN` that was in
   the hand.** A projectile's id indexes the object name table at 0x4D9680, and
@@ -45,3 +45,22 @@
   archive's sits above its origin (x −65..65, y 16..154, z −109..15), the
   hand's. So taking the map's copy moved a thrown ball as well. Measured by
   `e2e/002/grenade-model.spec.ts`.
+- `[exe]` **The 15 ROCKET's round and the 16 GUIDED MISSILE fly as
+  `WE_ROCKT`.** Their object ids are 434 and 422 (`weapons/missiles.md`, the
+  rows table), and both rows of the name table at 0x4D9680 are `WE_ROCKT`
+  (`objects/name-table.md`). The hand holds the launcher, `rocklau`, for
+  both. `PROJECTILE_MODEL` in `src/lib/game/ammo.ts`; `three/rocketArt.ts`
+  draws it, and `three/shots.ts` draws no sphere for a round that has one.
+- `[measured]` **`WE_ROCKT` is in every one of the 61 `Maps/*.MAD`, the same
+  bytes in each, and not in `Chars/WEAPONS.MAD`**, so it is in
+  `SPAWNED_MODELS` and no shipped map draws the rocket as nothing. Measured by
+  `e2e/002/rocket-model.spec.ts`.
+- `[measured]` **Its nose is model −Y**, the axis `WE_BAZZ`'s nose is on
+  (`three/noseAlong.ts`): 23 vertices, long axis y −370..372 (x −141..143,
+  z −101..159 in `CAMP.MAD`). The −Y end is one vertex on the axis, 244 ahead
+  of the hexagon at y −126 it closes; the +Y end is a flat hexagon with its
+  centre at y 312, and past it three vertices at y 369..372 stand 160 off the
+  axis, the fins. The model is centred along its length, so it is drawn on
+  the shot's own point with no lift. Measured by
+  `e2e/002/rocket-model.spec.ts`, which also finds it on the canvas, nose
+  along the flight, for 15 and for 16 after a turn.

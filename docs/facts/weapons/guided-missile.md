@@ -38,10 +38,12 @@ it (`three/battle/watch.ts`).
   take-in-hand of a thrown weapon or a blade left in the row (0x49F6F0);
   16's own take-in-hand stamps nothing. The remake draws the thrown one
   ([#382](https://github.com/senyaak/pigs-of-worldwar/issues/382)).
-- `[gap]` **What is drawn** is a sphere of the kind's body size, 35
-  (0x4A8ED5), as the 15 ROCKET's round is, not the `WE_ROCKT` model both
-  rows name ([#383](https://github.com/senyaak/pigs-of-worldwar/issues/383));
-  and its burst is drawn with the grenade's picture, as effect 0x48's row 16
+- `[exe]` **What is drawn** is `WE_ROCKT`, the model both its row and the
+  15 ROCKET's name (`weapons/missiles.md`, the rows table;
+  `objects/name-table.md`, row 422 of 0x4D9680), out of the map's archive,
+  its nose along its heading as it is steered (`three/rocketArt.ts`,
+  [projectile-models.md](projectile-models.md)).
+- `[gap]` Its burst is drawn with the grenade's picture, as effect 0x48's row 16
   has no picture of its own yet (lib/game/effectField.ts;
   [#384](https://github.com/senyaak/pigs-of-worldwar/issues/384)).
 - `[gap]` The pad's analog halves (0x4948FB..0x494938) are not built: the
