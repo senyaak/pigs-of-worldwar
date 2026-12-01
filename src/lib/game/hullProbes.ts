@@ -5,7 +5,7 @@
 // (sx, sz) of the table at 0x4D94F8 — (0,0) (−1,−1) (−1,1) (1,−1) (1,1) —
 // puts a probe at (half.x·sx, −half.y, half.z·sz) through the hull's rotation.
 // `[+0x190]` is the extent the collider puts ACROSS the hull and `[+0x198]`
-// the one along it, so the patch is turned a quarter round from the ellipsoid:
+// the one along it, so the patch is turned a quarter round from the box:
 // a TANK's corners stand 96 ahead and behind and 176 to each side. −half.y is
 // BELOW the centre in the exe's Y-up space, which is +half.y here.
 //
