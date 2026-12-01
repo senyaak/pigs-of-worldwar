@@ -51,10 +51,24 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   `weapons/emplaced.md`). So the gun points along the hull or the building
   whatever the pig's heading is (`lib/game/barrel.ts` `carrierHeading`). A
   tank has no turret that turns on its own: left and right turn the hull, and
-  aiming at something means pointing the hull at it. The exe's vehicle bearing
-  also carries the hull's lean; here the barrel is drawn leaning with its hull
-  ([vehicles.md](vehicles.md) § The hull leans with the ground) but the round
-  still leaves level ([b28-vehicles.md](../todo/b28-vehicles.md)).
+  aiming at something means pointing the hull at it.
+
+- `[exe]` **A tank's round leaves along its barrel, the hull's lean and all**
+  (`objects/barrels.md` § The round, 0x43EB70 at 0x47B7D2). A vehicle's three
+  arms take both the heading and the elevation from the barrel's matrix times
+  (4096, 0, 0): the hull's 3×3, which its lean writes
+  ([vehicles.md](vehicles.md) § The hull leans with the ground), times the
+  barrel's tilt (attach 0x43E7B0). The elevation is the arctangent of that
+  line's height over its level part, the heading the level part's own. So a
+  hull pitched nose-up by p fires a barrel at e at e + p along the hull; one
+  rolled swings a raised barrel toward its low side and lowers it; and a
+  barrel tilted past the vertical by a pitch fires back over the hull. A
+  building never leans: its heading is its yaw and its elevation its own
+  angle (0x47A156..0x47A16F, 0x46A960). `lib/game/barrel.ts`
+  `barrelBearing`, the same line the barrel is drawn along
+  (`three/mountArt.ts`); the exe's whole-number cuts are not kept. The tip
+  the round is born at does not lean yet ([vehicles.md](vehicles.md) § Not
+  built yet).
 
 - `[exe]` **The round leaves from the barrel's tip** — the hinge plus the tip
   down the tilted barrel (0x43EC90) — and a tip under the ground is put 64 over

@@ -13,9 +13,11 @@
 //
 // Pure, game space, Y-down — like the rest of lib/game.
 
-import { aimRadians } from './aim'
+import { AIM_UNITS, aimRadians } from './aim'
 import { buildingKind } from './buildings'
 import type { Pig } from './game'
+import { leanBasis } from './hullFrame'
+import type { HullTilt } from './hullFrame'
 import type { MountClass } from './mounts'
 import type { Obstacle } from './obstacles'
 import type { Point } from './pose'
@@ -153,39 +155,83 @@ export const clearsCarrier = (
   frames: number
 ): boolean => carrier === box && frames < CARRIER_CLEAR_FRAMES
 
-/** What a mounted gun hands the flight: where the round is born, the way it
- * leaves (`carrierHeading`), and the box of the carrier it passes through on
- * its way out (`CARRIER_CLEAR_FRAMES`). */
-export interface Mounted {
-  from: Point
+/** The way a mounted gun's round leaves (`barrelBearing`): a heading in this
+ * engine's walking sense, and an elevation in the aim's 4096-to-the-turn
+ * units, positive up (lib/game/aim.ts). */
+export interface Bearing {
   heading: Pig['heading']
+  aim: number
+}
+
+/** What a mounted gun hands the flight: where the round is born, the way it
+ * leaves (`barrelBearing`), and the box of the carrier it passes through on
+ * its way out (`CARRIER_CLEAR_FRAMES`). */
+export interface Mounted extends Bearing {
+  from: Point
   carrier: Obstacle['id']
 }
 
 /**
- * **The way a mounted gun's round leaves: where the CARRIER points, never the
- * pig inside it.** A heading in this engine's walking sense, from the box's yaw.
+ * **The way a level carrier points, never the pig inside it.** A heading in
+ * this engine's walking sense, from the box's yaw.
  *
- * `[exe]` A tank's three arms read the shot's bearing (and its elevation) off
- * the barrel object, `0x43EB70` against `[[pig+0x170]+0xA0]`
- * (`weapons/emplaced.md`, `objects/barrels.md` § The round, 0x47B7D2); the
- * barrel has no yaw of its own and turns with the hull (`objects/vehicles.md`
- * § The turret, 0x49B6E0), so its bearing is the hull's. A pillbox's two take
- * the building's own yaw, negated (0x47A156..0x47A16F). Neither reads the
- * pig's facing. The box's +x runs along `(cos turn, −sin turn)` in game (x, z)
+ * `[exe]` A pillbox's two arms take the building's own yaw, negated
+ * (0x47A156..0x47A16F, `objects/barrels.md` § The round,
+ * `weapons/emplaced.md`); the pig's facing is read by none of the five. The
+ * box's +x runs along `(cos turn, −sin turn)` in game (x, z)
  * (lib/game/obstacles.ts), which a heading a quarter turn on walks along
- * (lib/game/drive.ts, `hullTurn` is the inverse).
- *
- * The exe's vehicle path also carries the hull's own tilt; nothing tilts here
- * yet (docs/todo/b28-vehicles.md), so on the level hull this engine has the
- * two agree.
+ * (lib/game/drive.ts, `hullTurn` is the inverse). A level hull's barrel gives
+ * the same bearing (`barrelBearing`); a leaning one's does not.
  */
 export const carrierHeading = (box: Obstacle): Pig['heading'] => box.turn + Math.PI / 2
 
-/** The heading a round from this pig leaves along: its carrier's when the gun
- * is a mount's, its own otherwise. */
+/**
+ * **The way a mounted gun's round leaves**, its heading and its elevation.
+ *
+ * `[exe]` `objects/barrels.md` § The round:
+ * - **a building** takes its heading from its own yaw, negated
+ *   (0x47A156..0x47A16F, `carrierHeading`), and its elevation from the
+ *   carrier's own angle (0x46A960) — the tilt. A building never leans.
+ * - **a vehicle** takes both from the barrel object, `0x43EB70` (0x47B7D2):
+ *   the barrel's matrix times (4096, 0, 0), cut back into a yaw and an
+ *   elevation over the length of its level part. The barrel's matrix is the
+ *   hull's 3×3 times its own tilt (attach 0x43E7B0, 0x43EAF6), and the hull's
+ *   3×3 carries its lean (`objects/vehicle-collision.md` § The yaw, 0x4A83EE,
+ *   0x4A850E; lib/game/hullLean.ts). So a hull pitched nose-up adds its pitch
+ *   to the barrel's elevation, and one rolled turns the barrel's line both
+ *   sideways and up or down.
+ *
+ * The barrel's own +x, tilted (`barrelTip`, the drawn barrel of
+ * three/mountArt.ts), goes through the hull's rotation (lib/game/hullFrame.ts,
+ * `leanBasis`) — the same line the barrel is drawn along. The exe cuts the
+ * vector and both angles to whole numbers; the remake keeps the fractions, as
+ * its heading always has, so a level hull's round leaves as before, to the
+float's last digits.
+ * Past straight up, the level part points back over the hull and the heading
+ * turns round with it, as the exe's arctangent does.
+ *
+ * `tilt` and the lean in 4096ths of a circle.
+ */
+export function barrelBearing(mount: MountClass, box: Obstacle, tilt: number, lean: HullTilt): Bearing {
+  if (mount === 'building') return { heading: carrierHeading(box), aim: tilt }
+  const angle = aimRadians(tilt)
+  // Y counts DOWN, so a tilt up is a smaller y.
+  const line = leanBasis(box.turn, lean)({ x: Math.cos(angle), y: -Math.sin(angle), z: 0 })
+  return {
+    // A heading walks along (sin h, cos h) (lib/game/projectile.ts, `fireShot`).
+    heading: Math.atan2(line.x, line.z),
+    aim: (Math.atan2(-line.y, Math.hypot(line.x, line.z)) / (2 * Math.PI)) * AIM_UNITS
+  }
+}
+
+/** The heading a round from this pig leaves along: its mount's barrel's when
+ * the gun is a mount's, its own otherwise. */
 export const shotHeading = (pig: Pig, mounted: Mounted | undefined): Pig['heading'] =>
   mounted ? mounted.heading : pig.heading
+
+/** The elevation a round leaves at: its mount's barrel's when the gun is a
+ * mount's (`barrelBearing`), the sights' `aim` otherwise. */
+export const shotAim = (aim: number, mounted: Mounted | undefined): number => (mounted ? mounted.aim : aim)
 
 /**
  * The barrel's tilt, from what the pig inside holds and where it aims.

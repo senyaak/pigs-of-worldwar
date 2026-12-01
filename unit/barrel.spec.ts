@@ -9,6 +9,7 @@ import { test, expect } from '@playwright/test'
 
 import {
   CARRIER_CLEAR_FRAMES,
+  barrelBearing,
   barrelModels,
   barrelOf,
   barrelOfRecord,
@@ -16,6 +17,7 @@ import {
   barrelTip,
   carrierHeading,
   clearsCarrier,
+  shotAim,
   shotHeading
 } from '../src/lib/game/barrel'
 import type { BarrelRow } from '../src/lib/game/barrel'
@@ -23,7 +25,8 @@ import { createBullets } from '../src/lib/game/bullets'
 import { createLobs } from '../src/lib/game/lobs'
 import { GUN_TURN, GUN_TURN_SCALE, buildingTurns, gunTurnStep } from '../src/lib/game/gunTurn'
 import { TURN_SPEED } from '../src/lib/game/locomotion'
-import { readyAim } from '../src/lib/game/aim'
+import { AIM_UNITS, readyAim } from '../src/lib/game/aim'
+import type { HullTilt } from '../src/lib/game/hullFrame'
 import { ObstacleField, boxOf } from '../src/lib/game/obstacles'
 import type { Obstacle } from '../src/lib/game/obstacles'
 import { provingGroundObjects } from '../src/lib/game/provingGround'
@@ -46,6 +49,9 @@ const box = (turn = 0): Obstacle => ({
   sloped: false,
   surface: null
 })
+
+/** A hull that does not lean: every building, and a hull on flat ground. */
+const LEVEL: HullTilt = { pitch: 0, roll: 0 }
 
 /** The row, or the spec fails on the carrier having none. */
 const rowOf = (row: BarrelRow | null): BarrelRow => {
@@ -221,7 +227,7 @@ test.describe('the round leaves through its own carrier', () => {
       },
       (event) => events.push(event)
     )
-    expect(bullets.fire(gunner, 0x200, { from, heading: carrierHeading(field), carrier })).toBe(true)
+    expect(bullets.fire(gunner, 0x200, { from, ...barrelBearing('building', field, 0x200, LEVEL), carrier })).toBe(true)
     const live = bullets.live().length
     for (let step = 0; step < 30 && bullets.live().length > 0; step++) bullets.update(1 / 60)
     const last = bullets.live()[0]
@@ -306,7 +312,9 @@ test.describe('the round leaves the way the CARRIER points, not the pig', () => 
       () => {}
     )
     const from = barrelTip(field, rowOf(barrelOf('vehicle', 3)), 0x200)
-    expect(lobs.throwOne(pig, 0x200, 0xfff, { from, heading: carrierHeading(field), carrier: tank.id })).toBe(true)
+    expect(
+      lobs.throwOne(pig, 0x200, 0xfff, { from, ...barrelBearing('vehicle', field, 0x200, LEVEL), carrier: tank.id })
+    ).toBe(true)
     const round = lobs.all()[0]
     const went = flat(round.vx, round.vz)
     const hull = along(carrierHeading(field))
@@ -339,7 +347,7 @@ test.describe('the round leaves the way the CARRIER points, not the pig', () => 
     )
     const from = barrelTip(field, rowOf(barrelOf('building', 4)), 0)
     const pig = seated(field, 45)
-    expect(bullets.fire(pig, 0, { from, heading: carrierHeading(field), carrier: pillbox.id })).toBe(true)
+    expect(bullets.fire(pig, 0, { from, ...barrelBearing('building', field, 0, LEVEL), carrier: pillbox.id })).toBe(true)
     const round = bullets.live()[0]
     const went = flat(round.vx, round.vz)
     const building = along(carrierHeading(field))
@@ -352,6 +360,138 @@ test.describe('the round leaves the way the CARRIER points, not the pig', () => 
     // only the five emplaced records carry model 0 and attack clip -1).
     const pig = { heading: 1.25 } as unknown as Pig
     expect(shotHeading(pig, undefined)).toBe(1.25)
-    expect(shotHeading(pig, { from: { x: 0, y: 0, z: 0 }, heading: -2, carrier: 1 })).toBe(-2)
+    expect(shotHeading(pig, { from: { x: 0, y: 0, z: 0 }, heading: -2, aim: 300, carrier: 1 })).toBe(-2)
+    expect(shotAim(0x100, undefined)).toBe(0x100)
+    expect(shotAim(0x100, { from: { x: 0, y: 0, z: 0 }, heading: -2, aim: 300, carrier: 1 })).toBe(300)
+  })
+})
+
+test.describe("a leaning hull's round leaves along its leaning barrel", () => {
+  /** 4096ths of a circle to radians. */
+  const rad = (units: number): number => (units / AIM_UNITS) * 2 * Math.PI
+  /** The same angle back in 4096ths. */
+  const units = (radians: number): number => (radians / (2 * Math.PI)) * AIM_UNITS
+  /** How far apart two headings are, the long way round folded away. */
+  const apart = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
+
+  test('a hull pitched nose-up adds its pitch to the elevation, along the same heading', { tag: '@nodata' }, () => {
+    // exe: objects/barrels.md § The round, 0x47B7D2 — a vehicle's arms take
+    // the elevation and the heading from 0x43EB70: the barrel's matrix times
+    // (4096, 0, 0), cut back into a yaw and an elevation. The barrel's matrix
+    // is the hull's 3×3 times its tilt (attach 0x43E7B0, 0x43EAF6), and the
+    // hull's 3×3 carries its lean (objects/vehicle-collision.md § The yaw,
+    // 0x4A83EE, 0x4A850E). A pitch about the hull's own sideways axis is a turn
+    // in the barrel's own plane, so a nose-up pitch p on a barrel at e is e + p,
+    // along the hull. Two leans: 26, the most a parked OASIS tank keeps
+    // (docs/facts/vehicles.md, measured), and 300.
+    for (const p of [26, 300]) {
+      for (const e of [0, 0x100, 0x200]) {
+        for (const turn of [0, 1, -2.5]) {
+          // A NEGATIVE pitch lifts the nose (lib/game/hullFrame.ts).
+          const shot = barrelBearing('vehicle', box(turn), e, { pitch: -p, roll: 0 })
+          const what = `p ${p}, e ${e}, turn ${turn}`
+          expect(shot.aim, what).toBeCloseTo(e + p, 9)
+          expect(apart(shot.heading, carrierHeading(box(turn))), what).toBeCloseTo(0, 9)
+        }
+      }
+    }
+  })
+
+  test('past straight up, the round leaves back over the hull', { tag: '@nodata' }, () => {
+    // exe: 0x43EB70 — the elevation is the arctangent of the vector's height
+    // over the length of its level part, so it never passes 90°, and the yaw
+    // is read off that level part, which now points back over the hull. A
+    // tank's barrel at 90° (its clamp, lib/game/vehicles.ts `turretRange`) on
+    // a hull 100 nose-up points 100 past the vertical.
+    const shot = barrelBearing('vehicle', box(1), 0x400, { pitch: -100, roll: 0 })
+    expect(shot.aim).toBeCloseTo(0x400 - 100, 9)
+    expect(apart(shot.heading, carrierHeading(box(1)) + Math.PI)).toBeCloseTo(0, 9)
+  })
+
+  test('a rolled hull turns the barrel both sideways and down', { tag: '@nodata' }, () => {
+    // exe: 0x43EB70 against the barrel's matrix, the hull's roll in it
+    // (0x4A850E). The barrel lies along the hull's length at e up; a roll r
+    // about that length that lifts the hull's +z side (lib/game/hullFrame.ts)
+    // carries its rise of sin e over: sin e·cos r stays up and sin e·sin r
+    // swings to the −z side, while cos e stays along the hull. Cut back into
+    // a yaw and an elevation, the elevation is atan2(sin e·cos r, the level
+    // part's length) and the heading turns by atan2(sin e·sin r, cos e),
+    // toward the side the roll put down.
+    const e = 0x200
+    for (const r of [26, 200]) {
+      for (const turn of [0, 0.7, -2.5]) {
+        const shot = barrelBearing('vehicle', box(turn), e, { pitch: 0, roll: r })
+        const level = barrelBearing('vehicle', box(turn), e, LEVEL)
+        const rise = Math.sin(rad(e)) * Math.cos(rad(r))
+        const aside = Math.sin(rad(e)) * Math.sin(rad(r))
+        const ahead = Math.cos(rad(e))
+        const what = `r ${r}, turn ${turn}`
+        expect(shot.aim, what).toBeCloseTo(units(Math.atan2(rise, Math.hypot(ahead, aside))), 9)
+        expect(Math.sin(shot.heading - carrierHeading(box(turn))), what).toBeCloseTo(
+          Math.sin(Math.atan2(aside, ahead)),
+          9
+        )
+        expect(Math.cos(shot.heading - carrierHeading(box(turn))), what).toBeCloseTo(
+          Math.cos(Math.atan2(aside, ahead)),
+          9
+        )
+        // …so both differ from the level hull's.
+        expect(level.aim - shot.aim, what).toBeGreaterThan(0)
+        expect(apart(shot.heading, level.heading), what).toBeGreaterThan(0.01)
+      }
+    }
+  })
+
+  test("a TANK's 48 off a hull pitched nose-up flies at the barrel's elevation plus the pitch", { tag: '@nodata' }, () => {
+    // exe: objects/barrels.md § The round, 0x47B7D2 — the round takes 0x43EB70's
+    // elevation and heading, not the sights'; e + p on a hull pitched p.
+    const tank = record('TANK')
+    const field = boxOf(tank)
+    const pig = {
+      id: 99,
+      position: { x: field.x, y: (field.top + field.bottom) / 2, z: field.z },
+      body: NO_BODY,
+      heading: carrierHeading(field) + Math.PI / 2,
+      holding: 48,
+      health: 100
+    } as unknown as Pig
+    const lobs = createLobs(
+      {
+        pigs: () => [],
+        targets: [],
+        present: () => true,
+        training: false,
+        query: terrain(() => 0),
+        obstacles: new ObstacleField([tank]),
+        mines: { tread: () => false } as never,
+        pose: { boneToWorld: () => null },
+        random: () => 0
+      },
+      () => {}
+    )
+    const e = 0x200
+    const p = 120
+    const from = barrelTip(field, rowOf(barrelOf('vehicle', 3)), e)
+    const mounted = { from, ...barrelBearing('vehicle', field, e, { pitch: -p, roll: 0 }), carrier: tank.id }
+    // The sights' own angle is `e`: the round does not take it.
+    expect(lobs.throwOne(pig, e, 0xfff, mounted)).toBe(true)
+    const round = lobs.all()[0]
+    expect(units(Math.atan2(-round.vy, Math.hypot(round.vx, round.vz)))).toBeCloseTo(e + p, 6)
+    expect(apart(Math.atan2(round.vx, round.vz), carrierHeading(field))).toBeCloseTo(0, 6)
+  })
+
+  test("a level hull's round and a building's are as they were", { tag: '@nodata' }, () => {
+    // exe: objects/barrels.md § The round — a level hull's barrel matrix is
+    // its yaw times its tilt, which 0x43EB70 cuts back into that yaw, negated
+    // (0x43EC39), and that tilt; a building takes its own yaw, negated
+    // (0x47A156..0x47A16F), and its own angle (0x46A960), and never leans.
+    for (const turn of [0, 1, -Math.PI / 2, 2.5]) {
+      for (const e of [-0x200, 0, 0x200, 0x3ff]) {
+        const hull = barrelBearing('vehicle', box(turn), e, LEVEL)
+        expect(hull.aim, `hull, turn ${turn}, e ${e}`).toBeCloseTo(e, 9)
+        expect(apart(hull.heading, carrierHeading(box(turn))), `hull, turn ${turn}, e ${e}`).toBeCloseTo(0, 9)
+        expect(barrelBearing('building', box(turn), e, LEVEL)).toEqual({ heading: carrierHeading(box(turn)), aim: e })
+      }
+    }
   })
 })

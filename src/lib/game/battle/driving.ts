@@ -65,8 +65,8 @@ export const drivePig = (
    * …and a VEHICLE is the one mount that goes somewhere. The keys drive the
    * HULL rather than the pig: the walk is the throttle and the turn is the
    * tracks, and the pig's own heading follows the hull (lib/game/drive.ts).
-   * The gun does not ask the pig: it points where the hull and its barrel do
-   * (lib/game/barrel.ts, `carrierHeading`).
+   * The gun does not ask the pig: it points where the hull and its barrel do,
+   * the hull's lean included (lib/game/barrel.ts, `barrelBearing`).
    */
   const driving = housing?.mount === 'vehicle' ? housing : null
   /** How far this mount's gun elevates — half a pig's in a pillbox, and a
