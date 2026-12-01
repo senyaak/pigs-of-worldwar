@@ -414,7 +414,7 @@ const KEPT_INSIDE: ReadonlySet<Slot['skill']> = new Set([
  * The exe walks the pig's slots twice, the ones not just handed over first and
  * then the ones that were; the remake keeps no such mark on a slot
  * (lib/game/inventory.ts), so the three follow the pig's slot order — the gap
- * is in docs/facts/vehicles.md.
+ * is in docs/facts/vehicles.md, owned by #407.
  */
 export const choosableIn = (
   carrying: readonly Slot[],

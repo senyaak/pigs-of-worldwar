@@ -296,4 +296,7 @@ settle frame, the world's edge),
   the exe lists first those not just handed over and then those that were
   (`skills/menu.md` § The builder, 0x468D81 and 0x468E4A, the byte at slot
   +8 that `Pig::GiveSkill` sets), and the remake keeps no such mark on a slot
-  (`lib/game/inventory.ts`). The same mark orders the menu on foot.
+  (`lib/game/inventory.ts`). The same mark orders the menu on foot (slots
+  under 50, then 50 and up, then every slot just handed over; 0x468D17,
+  0x468D81, 0x468E4A), where the remake lists the slots in plain order too —
+  #407.
