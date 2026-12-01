@@ -10,10 +10,17 @@ table is the reference; this file says what it found.
 - `[exe]` `[measured]` **CAMPAIGN** — the player can have it in the campaign:
   1..21, 26..29, 31..48, 50..55, 57..59 and 65.
 - `[exe]` `[measured]` **CAMPAIGN-ENEMY — 56 SHOCKWAVE.** Only the ACE carries
-  it (class 16's kit, exe 0x4d02e0), and the only marker naming class 16 is an
-  enemy `AC_ME` on FINAL. The player meets it used against them, and can have
-  it only by stealing it (54 PICK POCKET) or from the crates the ACE spills
-  when it dies. The random drop also holds it, off the campaign.
+  it (class 16's kit, exe 0x4d02e0, its last pair 56 ∞ at 0x4D0B50), and the
+  only marker naming class 16 is an enemy `AC_ME` on FINAL. The ACE never
+  fires it: no computer pig ever chooses 56 (`ai/skill-choice.md`,
+  [senyaak/pigs-disasm#177](https://github.com/senyaak/pigs-disasm/issues/177)),
+  so the player never meets it used against them. The player can hold it only
+  by stealing it from FINAL's ACE with 54 PICK POCKET, which takes one of the
+  victim's filled slots at random: 1 in 14 against an ACE that has used
+  nothing (`skills/shockwave-held.md`, 0x47C4F6..0x47C504), and the thief
+  gets 56 unlimited (0x47C623..0x47C629). Killing the ACE never drops it: 56
+  is a kit slot, and a death spills none (the routes, below). The random drop
+  also holds it, off the campaign.
 - `[exe]` `[measured]` **SKIRMISH only** — **22 ROLLER GRENADE, 24 FREEZE GAS,
   25 MADNESS GAS, 49 MORTAR (the AM_TANK's).** No kit holds them and no
   campaign map places them. FREEZE: crates on DVAL (6), ICE, DVAL2 (6).
@@ -81,10 +88,17 @@ table is the reference; this file says what it found.
   after turn with SKIP TURN is handed a crate at its feet: an unlimited 29
   after four, two 57 after three more, an unlimited 50 after three more, five
   58 after two more (0x496FDD..0x4972CA; the team test at 0x496ED6).
-- `[exe]` **A pig's death** spills its first four filled slots as crates
-  (`damage/remains.md`, 0x4684F7). **54 PICK POCKET** takes a whole slot from
-  any pig (`lib/game/pickpocket.ts`). Neither adds a skill that no pig on the
-  field already carries.
+- `[exe]` **A pig's death** spills as crates the first four slots it filled
+  in the battle, never its kit. The spill makes a crate only of a slot whose
+  byte +8 is 1 (`damage/remains.md` § Kind 0, 0x468477), which only a new slot
+  from a crate (0x4657B6) or from a theft (0x47C63A) gets; the kit copy writes
+  it 0 (0x466CD7). The bearing moves only after a crate is made (0x468504), so
+  the four are the first four such slots in slot order
+  (`skills/shockwave-held.md`). **54 PICK POCKET** takes a whole slot from
+  any pig (`lib/game/pickpocket.ts`; 0x47C4F6..0x47C504). Neither adds a skill
+  that is not already on the field: the spill gives back only what the pig
+  took from a crate or another pig, and the theft moves a slot another pig
+  holds.
 - `[exe]` **65 SKIP TURN is always on the menu.** The menu builder writes it
   as the last cell, unlimited, whatever the pig carries (`skills/notes.md`,
   0x468F13).
