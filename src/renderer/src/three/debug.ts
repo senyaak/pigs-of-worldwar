@@ -224,6 +224,13 @@ export interface DebugParts {
   mines: () => { x: number; y: number; z: number; fuse: number }[]
   /** How many mine MODELS are on the scene, trodden and laid (three/mineArt.ts). */
   mineModels: () => number
+  /** Every LAID mine's mesh on the scene: the model's name off the drawn node,
+   * where the node is, world space, and its geometry's extent in model units
+   * (three/mineArt.ts). */
+  laidMines: () => { name: string; x: number; y: number; z: number; box: { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } }[]
+  /** Take the laid mines' meshes off the picture, or put them back; it stays
+   * until put back (e2e/002/laid-mine-model.spec.ts). */
+  paintLaid: (live: boolean) => void
   /** The tiles wearing the mine ground: what the side whose turn it is can see of
    * the field (three/mineGround.ts). */
   mineGround: () => { col: number; row: number }[]
@@ -524,6 +531,10 @@ export function exposeBattleDebug(parts: DebugParts): void {
       mines: () => parts.mines(),
       /** …and how many mine MODELS are on the scene, which a buried one is not. */
       mineModels: () => parts.mineModels(),
+      /** Which MODEL each laid mine lies as, read off the node: `WE_APMIN`, not
+       * the hand's `WE_MINE` (lib/game/ammo.ts). */
+      laidMines: () => parts.laidMines(),
+      paintLaid: (live: boolean) => parts.paintLaid(live),
       /** …and the tiles wearing the mine ground for the side whose turn it is: a
        * mine is hidden unless a pig near it has the class to see one. */
       mineGround: () => parts.mineGround(),

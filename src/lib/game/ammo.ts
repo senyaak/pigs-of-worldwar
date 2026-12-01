@@ -133,6 +133,12 @@ export const REMAINS_MODEL = 'BOOTS'
 // 0x4D9680) — one rocket mesh for the three missiles. What is in the hand for
 // both is model 29, `rocklau`, the LAUNCHER, so without this the round was a
 // sphere of its kind's body size (three/shots.ts).
+// The two mines a pig LAYS, 35 and 36, are rows **426 and 427**, both
+// `WE_APMIN`: the laying projectile is kind 38 or 39 and its id is the kind
+// plus 0x184 (`weapons/laid-mine-draw.md`, 0x431F8A), which the name table
+// points at the same string as the trodden 428 and 429. What lies on the
+// ground until the turn's end plants it is that model, never the hand's
+// `WE_MINE` (three/mineArt.ts).
 export const PROJECTILE_MODEL: Record<number, string> = {
   15: 'WE_ROCKT',
   16: 'WE_ROCKT',
@@ -149,6 +155,8 @@ export const PROJECTILE_MODEL: Record<number, string> = {
   29: 'WE_BAZZ',
   30: 'WE_ROLL',
   33: 'WE_BALL',
+  35: 'WE_APMIN',
+  36: 'WE_APMIN',
   [BOMBLET]: 'WE_SU_GR',
   [SUB_SHELL]: 'WESUBB'
 }
