@@ -55,12 +55,23 @@
   bytes in each, and not in `Chars/WEAPONS.MAD`**, so it is in
   `SPAWNED_MODELS` and no shipped map draws the rocket as nothing. Measured by
   `e2e/002/rocket-model.spec.ts`.
-- `[measured]` **Its nose is model −Y**, the axis `WE_BAZZ`'s nose is on
-  (`three/noseAlong.ts`): 23 vertices, long axis y −370..372 (x −141..143,
-  z −101..159 in `CAMP.MAD`). The −Y end is one vertex on the axis, 244 ahead
-  of the hexagon at y −126 it closes; the +Y end is a flat hexagon with its
-  centre at y 312, and past it three vertices at y 369..372 stand 160 off the
-  axis, the fins. The model is centred along its length, so it is drawn on
-  the shot's own point with no lift. Measured by
-  `e2e/002/rocket-model.spec.ts`, which also finds it on the canvas, nose
-  along the flight, for 15 and for 16 after a turn.
+- `[measured]` **Its nose is model −Y**, the axis `WE_BAZZ`'s nose is on:
+  23 vertices, long axis y −370..372 (x −141..143, z −101..159 in
+  `CAMP.MAD`). The −Y end is one vertex on the axis, 244 ahead of the hexagon
+  at y −126 it closes; the +Y end is a flat hexagon with its centre at y 312,
+  and past it three vertices at y 369..372 stand 160 off the axis, the fins.
+  The model is centred along its length. Measured by
+  `e2e/002/rocket-model.spec.ts`.
+- `[exe]` **A rocket flies nose first.** The draw places a projectile's
+  model at its body's position and by its body's 3×3 (0x45E1FA..0x45E246),
+  and a row whose +0x26 is 1 has that 3×3 turned, every frame it moves, to
+  `Ry(yaw) · Rz(tilt)` of that frame's movement (0x4361F2..0x436297). With
+  the model built Y-flipped (0x45E3F5), its file −y end, the nose, points
+  along the movement, and the fins stand as that turn stands them: tilted
+  over from upright, then swung round to the heading
+  (`weapons/fire/projectile-pose.md`). +0x26 is 1 on 15's kind 46 and 16's
+  kind 34, and on the bazooka's kind 10. `lib/game/flightFacing.ts` works out
+  the two angles, `three/noseAlong.ts` turns the mesh; the bazooka's
+  `WE_BAZZ` goes through it too. `e2e/002/rocket-model.spec.ts` finds the
+  rocket on the canvas with its nose and its fins so, for 15 and for 16 after
+  a turn.

@@ -220,12 +220,11 @@ export function createGrenadeArt(
         if (!mesh) continue
         mesh.visible = true
         const at = where(shot)
-        // How it SITS in the air. Nothing has been read about a projectile's
-        // orientation — the constructor hands the body a yaw and a pitch and
-        // the drawing half is not decoded — so both poses are the remake's.
-        // A charge that was PUT somewhere has no velocity to point along: it
-        // stands on its end instead (`STAND`). A ROCKET points its nose
-        // along its flight (three/noseAlong.ts — measured, the apex vertex).
+        // How it SITS in the air. A ROCKET is turned to its movement every
+        // frame, as the exe turns a row with +0x26 set (three/noseAlong.ts;
+        // `weapons/fire/projectile-pose.md`). The other two poses are the
+        // remake's: a charge that was PUT somewhere has no velocity to point
+        // along, so it stands on its end instead (`STAND`).
         // Everything else flies UNTURNED — a tumble was built and play threw
         // it out ("граната по сути шар", lib/game/grenade.ts has the note) —
         // and the identity is WRITTEN, not assumed, because the meshes are a

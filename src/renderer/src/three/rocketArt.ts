@@ -22,12 +22,14 @@ import { projectileModel } from '../../../lib/game/ammo'
 import { NOSE_AXIS, noseAlong } from './noseAlong'
 
 /** A rocket's mesh as it was last drawn: the model's name, off the node
- * itself; where the node stands and where its nose points, both in the root's
- * game space; and the extent of its geometry in MODEL units. */
+ * itself; where the node stands, where its nose points and where its own +x
+ * points (how it stands round the nose), all in the root's game space; and the
+ * extent of its geometry in MODEL units. */
 export interface DrawnRocket {
   name: string
   at: Point
   nose: Point
+  side: Point
   box: { min: Point; max: Point }
 }
 
@@ -47,6 +49,9 @@ export interface RocketArt {
 
 /** Scratch, reused: reading a pose back must not allocate per mesh. */
 const nose = new THREE.Vector3()
+const side = new THREE.Vector3()
+/** The model's own +x. */
+const SIDE_AXIS = new THREE.Vector3(1, 0, 0)
 
 export function createRocketArt(
   root: THREE.Object3D,
@@ -95,12 +100,14 @@ export function createRocketArt(
         const extent = mesh.geometry.boundingBox
         if (!extent) return []
         nose.copy(NOSE_AXIS).applyQuaternion(mesh.quaternion)
+        side.copy(SIDE_AXIS).applyQuaternion(mesh.quaternion)
         const { min, max } = extent
         return [
           {
             name: mesh.name,
             at: { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z },
             nose: { x: nose.x, y: nose.y, z: nose.z },
+            side: { x: side.x, y: side.y, z: side.z },
             box: { min: { x: min.x, y: min.y, z: min.z }, max: { x: max.x, y: max.y, z: max.z } }
           }
         ]

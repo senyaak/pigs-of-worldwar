@@ -8,6 +8,12 @@
 // 0x45E3A0 finds the name in the MAP's own table (0x45E3D3 → 0x4A6D00) and
 // builds nothing when the map lacks it.
 //
+// exe: weapons/fire/projectile-pose.md — the draw places the model by the
+// body's own 3×3 (0x45E1FA..0x45E246), and both rows carry +0x26 = 1, so the
+// update turns the body to each frame's movement (0x4361F2..0x436297): the
+// nose along the way it moved, and the rest of the model stood round it as
+// Ry(yaw) · Rz(tilt) of that movement stands it.
+//
 // measured: which archives carry `WE_ROCKT` and which way its nose points,
 // read off the installed game's own files with the repo's archive reader —
 // the first test below; docs/facts/weapons/projectile-models.md cites it.
@@ -32,6 +38,7 @@ import { SPAWNED_MODELS, projectileModel } from '../../src/lib/game/ammo'
 import { weaponModelName } from '../../src/lib/game/weapons'
 import { PROVING_GROUND } from '../../src/lib/game/provingGround'
 import { MODEL_SCALE } from '../../src/lib/game/scale'
+import { facingRadians, flightFacing } from '../../src/lib/game/flightFacing'
 
 const ROCKET = 15
 const GUIDED_MISSILE = 16
@@ -152,7 +159,27 @@ interface Rocket {
   y: number
   z: number
   nose: Spot
+  side: Spot
   box: Extent
+}
+
+/**
+ * Where the exe puts the model's own +x for a body that moved along `world`
+ * (a direction in WORLD space): it turns the body by Ry(yaw) · Rz(tilt) of
+ * the movement in its y-up world (weapons/fire/projectile-pose.md,
+ * 0x4361F2..0x436297, through slot +0x48 = 0x4A95A0), whose first column is
+ * (cos yaw · cos tilt, sin tilt, −sin yaw · cos tilt); the builder's Y flip
+ * leaves the model's x alone (0x45E3F5).
+ */
+const exeSide = (world: Spot): Spot => {
+  // Game space is the world with y and z negated (docs/facts/space-and-scale.md).
+  const facing = flightFacing(world.x, -world.y, -world.z)
+  if (facing === null) throw new Error('no movement to turn to')
+  const yaw = facingRadians(facing.yaw)
+  const tilt = facingRadians(facing.tilt)
+  // The exe's world is the game's with y negated, so the world's x, y and z
+  // are the exe's x, y and −z.
+  return { x: Math.cos(yaw) * Math.cos(tilt), y: Math.sin(tilt), z: Math.sin(yaw) * Math.cos(tilt) }
 }
 
 const pause = (page: Page, wanted: boolean): Promise<void> =>
@@ -313,6 +340,9 @@ test('R1: a fired ROCKET is drawn as WE_ROCKT, nose along its flight, with no sp
     const length = Math.hypot(moved.x, moved.y, moved.z)
     const along = dot(then.nose, { x: moved.x / length, y: moved.y / length, z: moved.z / length })
     expect(along, 'the nose is not along the flight').toBeGreaterThan(0.99)
+    // …and the rest of it stands round the nose as the exe turns it: tilted
+    // over from upright, then swung round to the heading.
+    expect(dot(then.side, exeSide(moved)), 'the rocket is rolled round its nose').toBeGreaterThan(0.99)
     // ON THE CANVAS, from beside it: most of the spots laid over its body.
     const seen = await withAndWithout(page, then)
     expect(seen.changed, `pixels the mesh changes, of ${seen.spots}:\n${seen.grid}`).toBeGreaterThan(seen.spots / 2)
@@ -399,7 +429,10 @@ test('R2: a flown GUIDED MISSILE is drawn as WE_ROCKT, nose along its heading af
     // Its heading is its own angles — the velocity is set along them every
     // frame (weapons/missiles.md, 0x436AAB; lib/game/guided.ts): pitch up-
     // positive, yaw forward (cos, sin) on game x and z. World space is the
-    // game's with y and z negated.
+    // game's with y and z negated. The exe turns the body to the frame's
+    // MOVEMENT (weapons/fire/projectile-pose.md), and the remake's step moves
+    // it along the angles it has just turned to (lib/game/guided.ts), so the
+    // movement is the heading.
     const pitch = (missile.pitch * 2 * Math.PI) / TURN
     const yaw = (missile.yaw * 2 * Math.PI) / TURN
     const heading = {
@@ -408,6 +441,7 @@ test('R2: a flown GUIDED MISSILE is drawn as WE_ROCKT, nose along its heading af
       z: -Math.cos(pitch) * Math.sin(yaw)
     }
     expect(dot(rocket.nose, heading), 'the nose is not along the heading after the turn').toBeGreaterThan(0.999)
+    expect(dot(rocket.side, exeSide(heading)), 'the missile is rolled round its nose').toBeGreaterThan(0.999)
     // ON THE CANVAS, from beside it.
     const seen = await withAndWithout(page, rocket)
     expect(seen.changed, `pixels the mesh changes, of ${seen.spots}:\n${seen.grid}`).toBeGreaterThan(seen.spots / 2)

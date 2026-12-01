@@ -121,7 +121,7 @@ export interface DebugHooks {
   missileDrawn(): { x: number; y: number; z: number } | null
   /** Every rocket's mesh on the scene — the ROCKET's rounds and the GUIDED
    * MISSILE: the model's name off the drawn node, where the node is and where
-   * its nose points, world space, and its geometry's extent in model units
+   * its nose and its own +x point, world space, and its geometry's extent in model units
    * (three/rocketArt.ts). */
   rocketMeshes(): {
     name: string
@@ -129,6 +129,7 @@ export interface DebugHooks {
     y: number
     z: number
     nose: { x: number; y: number; z: number }
+    side: { x: number; y: number; z: number }
     box: { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } }
   }[]
   /** Take the rockets' meshes off the picture, or put them back; they stay
