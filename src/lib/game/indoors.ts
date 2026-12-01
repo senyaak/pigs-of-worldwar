@@ -378,13 +378,22 @@ export function createIndoors(
   }
 }
 
+/** The pig's own skills a mount's menu still lists (`skills/menu.md`,
+ * 0x468DEF..0x468DFC and 0x468EAF..0x468EBE). */
+const KEPT_INSIDE: ReadonlySet<Slot['skill']> = new Set([
+  SKILL.SPECIAL_OPS,
+  SKILL.AIR_STRIKE,
+  SKILL.CLUSTER_AIR_STRIKE
+])
+
 /**
  * **What the skill menu offers this pig.**
  *
  * Outside, what it is carrying — the menu adds SKIP TURN itself, since a pig with
  * empty hands still has that (`ui/skillMenu.ts`). Inside a building, the
- * building's own list instead, which for a SHELTER is nothing at all: so the menu
- * comes up with one entry in it and that entry is SKIP TURN.
+ * building's own list instead, which for a SHELTER is nothing at all: so for a
+ * pig with none of 57..59 (below) the menu comes up with one entry in it and
+ * that entry is SKIP TURN.
  *
  * Inside, the mount's own MAGAZINE, cell by cell with what is left in it
  * (`skills/menu.md` § The builder, 0x468C26 / 0x468CA0): a TANK's 47 with its
@@ -394,6 +403,18 @@ export function createIndoors(
  * A troop carrier's one cell is 62 EJECT PIG, and its amount is the pigs aboard
  * besides the first (`aboard` counts every pig in it, the asking one included;
  * lib/game/ejectPig.ts).
+ *
+ * **After the mount's cells, the pig's own 57 SPECIAL OPS, 58 AIR STRIKE and
+ * 59 CLUSTER AIR STRIKE**, and nothing else of what it carries (`skills/menu.md`
+ * § The builder: in a vehicle or a building the builder skips its first pass
+ * and keeps only those three in the other two, 0x468DEF..0x468DFC and
+ * 0x468EAF..0x468EBE). Each with its own amount, as on foot: an amount of 0 is
+ * listed and SELECT refuses it (0x468DE5 / 0x468EA5, 0x493333).
+ *
+ * The exe walks the pig's slots twice, the ones not just handed over first and
+ * then the ones that were; the remake keeps no such mark on a slot
+ * (lib/game/inventory.ts), so the three follow the pig's slot order — the gap
+ * is in docs/facts/vehicles.md.
  */
 export const choosableIn = (
   carrying: readonly Slot[],
@@ -402,7 +423,11 @@ export const choosableIn = (
 ): Slot[] =>
   inside === null
     ? [...carrying]
-    : inside.magazine.map((cell) => ({
-        skill: cell.skill,
-        amount: cell.skill === SKILL.EJECT_PIG ? ejectAmount(aboard) : cell.amount
-      }))
+    : [
+        ...inside.magazine.map((cell) => ({
+          skill: cell.skill,
+          amount: cell.skill === SKILL.EJECT_PIG ? ejectAmount(aboard) : cell.amount
+        })),
+        ...carrying.filter((slot) => KEPT_INSIDE.has(slot.skill)).map((slot) => ({ ...slot }))
+      ]
+

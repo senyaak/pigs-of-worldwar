@@ -119,7 +119,8 @@ export const TENT_BOOST = 0x1900 / 128
  *
  * Play: "в инвентаре скилы только постройки, и у бомбоубежища это только
  * пропустить ход." So the menu indoors is not what the pig carries — it is what
- * the BUILDING offers, and a shelter offers nothing but sitting there.
+ * the BUILDING offers, and a shelter offers nothing but sitting there. The exe
+ * adds only the pig's own 57..59 after it (lib/game/indoors.ts, `choosableIn`).
  *
  * **The PILLBOX's two are filled in now**, and the exe never states the pairing
  * as a table — it states it three times as a fact about the kind. `weapons/

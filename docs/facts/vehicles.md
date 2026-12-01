@@ -210,6 +210,15 @@ settle frame, the world's edge),
   (0x469830), where a pig's own slot is emptied and the rest re-sorted
   (0x4697B3). A cell of count 0 is listed and cannot be chosen (0x468C74,
   0x493333).
+- `[exe]` **After the mount's cells, the pig's own 57 SPECIAL OPS, 58 AIR
+  STRIKE and 59 CLUSTER AIR STRIKE, and nothing else it carries**, then SKIP
+  TURN: in a vehicle or a building the menu's builder skips the pass that
+  lists a pig's weapons and keeps only those three in the other two
+  (`skills/menu.md` § The builder, 0x468DEF..0x468DFC, 0x468EAF..0x468EBE;
+  SKIP TURN last, 0x468F13). So a pig with an AIR STRIKE in a TANK sees 47,
+  48, 58, SKIP TURN; in a carrier, EJECT PIG, 58, SKIP TURN. Each keeps its
+  own count, and one at nothing is listed and refused as above.
+  `lib/game/indoors.ts` `choosableIn`; spec `unit/mountMenu.spec.ts`.
 - The carriers' one cell is EJECT (below); the BOAT has no magazine.
 
 ## A troop carrier's EJECT
@@ -283,6 +292,8 @@ settle frame, the world's edge),
   (`lib/game/hullBody.ts` `hullTouches`); its world boxes are all upright
   (`worldBox`), so only the first case could show. Which bodies a hull meets
   carry a turned rotation was not read — senyaak/pigs-disasm#178.
-- `[gap]` **A mount's menu does not add the pig's own air strikes and special
-  ops** (57, 58, 59), which the exe lists after the mount's cells
-  (`skills/menu.md` § The builder, 0x468D81..0x468EBE) — #321.
+- `[gap]` **The pig's own 57..59 in a mount's menu follow its slot order**:
+  the exe lists first those not just handed over and then those that were
+  (`skills/menu.md` § The builder, 0x468D81 and 0x468E4A, the byte at slot
+  +8 that `Pig::GiveSkill` sets), and the remake keeps no such mark on a slot
+  (`lib/game/inventory.ts`). The same mark orders the menu on foot.
