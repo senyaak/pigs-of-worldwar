@@ -64,7 +64,7 @@ test.describe('set down', () => {
   })
 
   test('the patch is turned a quarter round from the hull: 176 across, not along', { tag: '@nodata' }, () => {
-    // exe: objects/vehicle-collision.md § The body and its ellipsoid — the
+    // exe: objects/vehicle-collision.md § The body and its box — the
     // probes use [+0x190] for x and [+0x198] for z, the other way round from
     // the collider. A rise 176 along the hull's x is under no probe.
     expect(setDownBody(here, level, tank, bumps(0, -50, [[176, 96]]))).toBe(-96)

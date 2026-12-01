@@ -41,8 +41,10 @@ export const leanHulls = (core: BattleCore, delta: number): void => {
     // x and z it puts back (`[+0x2C]`, `[+0x2E]`) are the hull's own, which
     // the settle never moves. Whether the settle goes on is the lean's
     // answer alone, cleared before the test (0x49D661) and not put back.
+    // The box is tested as it now leans (0x49D679 comes after the lean).
     const { x, z, turn, top, bottom } = one.box
-    if (hullBlocked(scenery.obstacles, one.id, shape, { x, y: (top + bottom) / 2, z, turn })) {
+    const leaned = { pitch: one.lean.pitch, roll: one.lean.roll }
+    if (hullBlocked(scenery.obstacles, one.id, shape, { x, y: (top + bottom) / 2, z, turn, ...leaned })) {
       standAt(one, before)
       one.lean.pitch = pitch
       one.lean.roll = roll

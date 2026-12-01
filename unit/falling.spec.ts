@@ -129,7 +129,11 @@ function slamAt(speed: number, health = 75) {
   }
   const audio = createBattleAudio(() => bank)
   for (const event of heard) audio.listen(event)
-  return { pig, heard: heard.map((one) => one.kind), played }
+  // What these specs order is what is HEARD and SHOWN — the landing's sound,
+  // the floating number, the thud. `hurt` is neither: it is TakeDamage's arm
+  // that cancels an attack (lib/game/health.ts `hurtPig`), which the exe runs
+  // inside the same call as the number, so it is left out of the order here.
+  return { pig, heard: heard.map((one) => one.kind).filter((kind) => kind !== 'hurt'), played }
 }
 
 const OVER_THE_GATE = fromExeSpeed(201)

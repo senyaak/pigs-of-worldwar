@@ -68,7 +68,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [time.md](time.md) — the frame rate, the exe's step, 25 Hz
 - [turns.md](turns.md) — the second pig opens, two sides fielded, everyone drops in
 - [tutorial.md](tutorial.md) — clip 22's building is no building in particular
-- [vehicles.md](vehicles.md) — a tank drives 32 a frame and a carrier 64, half on water, a hull's one ellipsoid, a contact takes the frame back, the ground never stops it, a tank's magazine (47 once and 48, or 48 and 49 once), a carrier's EJECT puts its last passenger out
+- [vehicles.md](vehicles.md) — a tank drives 32 a frame and a carrier 64, half on water, a hull's one box, turned and leaned with it, a contact takes the frame back, the ground never stops it, a tank's magazine (47 once and 48, or 48 and 49 once), a carrier's EJECT puts its last passenger out
 - [wall-art.md](wall-art.md) — a wall piece's corner stones, and what its joints fought over
 - [walls-and-slopes.md](walls-and-slopes.md) — walls, the wall envelope, hillsides, the scrabble clip
 - [water.md](water.md) — water is see-through art, how it is drawn, and when a thrown thing skips off it
