@@ -8,29 +8,54 @@
 // carries, and this file used to draw the carried one for want of a path to the
 // other.
 //
+// **A LAID mine is the laying projectile's own art**, rows 426/427 — `WE_APMIN`
+// as well (`projectileModel`, lib/game/ammo.ts). The exe draws it like any other
+// object from the frame it appears to the turn's end, and its draw asks no
+// side, class, camera or pig on turn (`weapons/laid-mine-draw.md`, 0x45E110), so
+// neither does this: everybody watching the battle sees it. Once the turn's end
+// plants it the object is deleted (0x4A8985..0x4A899F) and the engine's list no
+// longer holds it, so nothing is drawn of it here either.
+//
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
 import { MODEL_SCALE } from '../../../lib/game/scale'
-import { TRIPPED_MINE_MODEL } from '../../../lib/game/ammo'
+import { TRIPPED_MINE_MODEL, projectileModel } from '../../../lib/game/ammo'
+import type { Laid } from '../../../lib/game/mines'
+import type { Point } from '../../../lib/game/pose'
 
 /** Where a fresh mesh of one of the MAP's models comes from (three/props.ts). */
 export type SpawnModel = (name: string) => THREE.Mesh | null
 
+/** A laid mine's mesh as it was last drawn: the model's name off the node,
+ * where the node stands in the root's game space, and its geometry's extent in
+ * MODEL units — which tells the map's copy of a model from any other. */
+export interface DrawnMine {
+  name: string
+  at: Point
+  box: { min: Point; max: Point }
+}
+
 export interface MineArt {
   /** Show exactly these and nothing else. Once a frame. */
   draw(
-    tripped: readonly { x: number; y: number; z: number }[],
-    /** The sapper's mines still lying ON the ground — furniture EVERYBODY
-     * sees, in the original too (lib/game/mines.ts, `laid`). The map's own
-     * `WE_APMIN`, like the trodden ones. */
-    laid?: readonly { x: number; y: number; z: number }[]
+    tripped: readonly Point[],
+    /** The sapper's mines still lying ON the ground — the engine's whole list,
+     * not filtered by anybody's side: the exe's draw has no gate
+     * (lib/game/mines.ts, `laid`). */
+    laid?: readonly Pick<Laid, 'x' | 'y' | 'z' | 'skill'>[]
   ): void
   /** How many are on the scene, both kinds — what a spec counts, since a model
    * is art and a screenshot cannot tell one from a stone. */
   shown(): number
   /** …and how many of those are TRODDEN ones, wearing the engine's own model. */
   tripped(): number
+  /** Every LAID mine's mesh on the scene — what a spec reads to know WHICH
+   * model lies there, since the engine's list only knows the skill. */
+  laid(): DrawnMine[]
+  /** Take the laid mines' meshes off the picture, or put them back; it stays
+   * until put back — a paint check's with and without over one frozen frame. */
+  showLaid(visible: boolean): void
   clear(): void
   dispose(): void
 }
@@ -40,26 +65,35 @@ export function createMineArt(root: THREE.Object3D, spawn?: SpawnModel): MineArt
   const live: THREE.Mesh[] = []
   /** …and the sapper's, lying on the ground before they bed in. */
   const lying: THREE.Mesh[] = []
+  /** `showLaid`'s switch, which a mesh made later follows too. */
+  let laidShown = true
 
   const shrink = (pool: THREE.Mesh[], to: number): void => {
     for (let i = to; i < pool.length; i++) root.remove(pool[i])
     pool.length = Math.max(to, 0)
   }
 
-  /** Put one pool's meshes where the list says. `lift` is in MODEL units. */
-  const place = (
+  /** Put one pool's meshes where the list says, each wearing the model its
+   * entry names. `lift` is in MODEL units. */
+  const place = <T extends Point>(
     pool: THREE.Mesh[],
-    at: readonly { x: number; y: number; z: number }[],
-    make: () => THREE.Mesh | null,
+    at: readonly T[],
+    modelOf: (one: T) => string | null,
     lift: number
   ): void => {
     // Grown and shrunk to fit, the way the grenades' pool is: a marker has no
     // identity worth tracking and there are never many in range.
     for (let i = 0; i < at.length; i++) {
-      if (!pool[i]) {
-        const mesh = make()
+      const name = modelOf(at[i])
+      if (name === null) return
+      if (!pool[i] || pool[i].name !== name) {
+        // A map whose archive has none simply shows nothing rather than
+        // borrowing the carried model back, as the exe's builder draws nothing
+        // for a map without the entry (0x45E44E).
+        const mesh = spawn?.(name) ?? null
         if (!mesh) return
         mesh.scale.setScalar(MODEL_SCALE)
+        if (pool[i]) root.remove(pool[i])
         root.add(mesh)
         pool[i] = mesh
       }
@@ -73,17 +107,35 @@ export function createMineArt(root: THREE.Object3D, spawn?: SpawnModel): MineArt
     draw(tripped, laid = []) {
       if (live.length > tripped.length) shrink(live, tripped.length)
       if (lying.length > laid.length) shrink(lying, laid.length)
-      // The trodden ones off the MAP, which is where `WE_APMIN` is. A map
-      // whose archive has none simply shows nothing rather than borrowing the
-      // carried model back: a stand-in that outlives its excuse is the thing
-      // this file just stopped doing.
-      place(live, tripped, () => spawn?.(TRIPPED_MINE_MODEL) ?? null, APMIN_LIFT)
-      // The laid ones wear the same map model — in the exe they ARE that
-      // projectile, lying where the sapper put them until everyone leaves.
-      place(lying, laid, () => spawn?.(TRIPPED_MINE_MODEL) ?? null, APMIN_LIFT)
+      // The trodden ones off the MAP, which is where `WE_APMIN` is.
+      place(live, tripped, () => TRIPPED_MINE_MODEL, APMIN_LIFT)
+      // The laid ones wear their own projectile row's model — in the exe they
+      // ARE that projectile, lying where the sapper put them until the turn
+      // ends.
+      place(lying, laid, (one) => projectileModel(one.skill), APMIN_LIFT)
+      for (const mesh of lying) mesh.visible = laidShown
     },
     shown: () => live.length + lying.length,
     tripped: () => live.length,
+    laid: () =>
+      lying.flatMap((mesh) => {
+        // Shared geometry, so it is measured once and kept.
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
+        const extent = mesh.geometry.boundingBox
+        if (!extent) return []
+        const { min, max } = extent
+        return [
+          {
+            name: mesh.name,
+            at: { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z },
+            box: { min: { x: min.x, y: min.y, z: min.z }, max: { x: max.x, y: max.y, z: max.z } }
+          }
+        ]
+      }),
+    showLaid(visible) {
+      laidShown = visible
+      for (const mesh of lying) mesh.visible = visible
+    },
     clear() {
       shrink(live, 0)
       shrink(lying, 0)
