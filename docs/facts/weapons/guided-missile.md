@@ -40,10 +40,12 @@ it (`three/battle/watch.ts`).
   ([#382](https://github.com/senyaak/pigs-of-worldwar/issues/382)).
 - `[gap]` **What is drawn** is a sphere of the kind's body size, 35
   (0x4A8ED5), as the 15 ROCKET's round is, not the `WE_ROCKT` model both
-  rows name ([#383](https://github.com/senyaak/pigs-of-worldwar/issues/383));
-  and its burst is drawn with the grenade's picture, as effect 0x48's row 16
-  has no picture of its own yet (lib/game/effectField.ts;
-  [#384](https://github.com/senyaak/pigs-of-worldwar/issues/384)).
+  rows name ([#383](https://github.com/senyaak/pigs-of-worldwar/issues/383)).
+- `[exe]` **Its burst is row 16**, not the grenade's fireball: effect 0x48
+  (0x433133) reads parameter row 16, a fan of seven rust smoke jets on the
+  first frame, six puffs on the third and six dark particles on the ninth
+  (`effects/rows.md`, § Row 16; [../effects.md](../effects.md)).
+  `GUIDED_EFFECT` in `lib/game/effects.ts`, `unit/missileBursts.spec.ts`.
 - `[gap]` The pad's analog halves (0x4948FB..0x494938) are not built: the
   remake's controls have no analog stick
   ([#385](https://github.com/senyaak/pigs-of-worldwar/issues/385)).

@@ -61,6 +61,19 @@
   child's flag `[+0xD1]`, whose reader is not traced. The shells' and missiles' ids
   that read row 1 too (0x44, 0x45, 0x4D, 0x4E, 0x50..0x52) reach it with their
   weapons.
+- **The guided and homing missiles go off as row 16: seven rust smoke jets, no
+  fire.** `[exe]` Kind 34's destructor arm (0x433133, 16 GUIDED) spawns effect
+  0x48 and kind 35's (0x433182, 34 HOMING) 0x49, and both ids read parameter row
+  16 (`weapons/missiles.md`, § Destructors; `effects/rows.md`, § Row 16). On frame
+  1 a fan of seven smoke jets (`effects/smoke-jets.md`, § Where they are on): up
+  200, out 200, gravity 20, colour (17,8,3), size 3 + rand % 2. On frame 3 six
+  puffs in the burst spawner's grey, up 20, out 20, jitter 45, gravity 18, step
+  11; on frame 9 six particles of (5,5,5), up 30, out 10, jitter 35, gravity 4,
+  step 2. The row's A cloud, E fan and C block are authored with their enable
+  bytes at 0, so there is no fireball. `GUIDED_EFFECT` and `HOMING_EFFECT` in
+  `lib/game/effects.ts` carry it, and `unit/missileBursts.spec.ts` holds both ids
+  to the row. Not built: the jet child's flag `[+0xD1]`, 1 in this row, whose
+  reader is not traced (`effects/smoke-jets.md`, § Open).
 - **TNT and the SUPER TNT go off as row 15: a dim cloud under three rising rings,
   no red.** `[exe]` Rows 53 and 52 share the destructor arm 0x4340c6, which spawns
   effect 0x59 where a grenade's spawns 0x54 (`weapons/mines.md`), and 0x59 is the

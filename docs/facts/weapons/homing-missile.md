@@ -32,6 +32,10 @@ target and the presses), `lib/game/homing.ts` (the flight) and
   points over 2048, force 3900, effect 0x49 (0x436C80, 0x436C66, 0x437F45,
   0x433182). Into water it goes out without a burst (0x437CBC). It chases
   the POINT, never a pig that has moved.
+- `[exe]` **Its burst is row 16**, the guided missile's: effect 0x49 reads the
+  same row as 0x48 (`effects/rows.md`, § Row 16), so seven rust smoke jets,
+  six puffs and six dark particles, and no fireball
+  ([../effects.md](../effects.md)). `HOMING_EFFECT` in `lib/game/effects.ts`.
 - `[exe]` **The view itself** — where the camera comes to rest, the cursor
   the pad moves and the point the placing press takes — is the targeting
   view of [../camera.md](../camera.md), built as `lib/game/targetView.ts`.
