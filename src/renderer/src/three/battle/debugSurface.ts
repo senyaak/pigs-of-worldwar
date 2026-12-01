@@ -154,8 +154,33 @@ export const exposeDebug = (core: SceneCore): void => {
       }),
     paintLobs: (live) => grenadeArt.show(live),
     missile: () => engine.guided.state().missile,
-    paintMissile: (live) => core.missileArt.show(live),
-    missileDrawn: () => core.missileArt.drawn()[0] ?? null,
+    paintMissile: (live) => core.missileRocket.show(live),
+    missileDrawn: () => {
+      const [drawn] = core.missileRocket.drawn()
+      if (drawn === undefined) return null
+      const { x, y, z } = root.localToWorld(new THREE.Vector3(drawn.at.x, drawn.at.y, drawn.at.z))
+      return { x, y, z }
+    },
+    rocketMeshes: () =>
+      [...core.rocketArt.drawn(), ...core.missileRocket.drawn()].map(({ name, at, nose, side, box }) => {
+        const world = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
+        const pointing = new THREE.Vector3(nose.x, nose.y, nose.z).transformDirection(root.matrixWorld)
+        const across = new THREE.Vector3(side.x, side.y, side.z).transformDirection(root.matrixWorld)
+        return {
+          name,
+          x: world.x,
+          y: world.y,
+          z: world.z,
+          nose: { x: pointing.x, y: pointing.y, z: pointing.z },
+          side: { x: across.x, y: across.y, z: across.z },
+          box
+        }
+      }),
+    paintRockets: (live) => {
+      core.rocketArt.show(live)
+      core.missileRocket.show(live)
+    },
+    shotSpheres: () => [...core.bulletArt.drawn(), ...core.missileArt.drawn()],
     marks: () =>
       markArt.drawn().map(({ text, at }) => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))

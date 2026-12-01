@@ -1,4 +1,5 @@
-// PHASE 002 (domain) — what the ROLLER and the gas grenades fly as. Pure.
+// PHASE 002 (domain) — what the ROLLER, the gas grenades and the two hand-fired
+// rockets fly as. Pure.
 //
 // exe: objects/name-table.md — a projectile's id (skill record +0x10 at
 // 0x4D7900 + 0x50·(skill − 19)) indexes the object name table at 0x4D9680, and
@@ -10,6 +11,7 @@ import { test, expect } from '@playwright/test'
 
 import { PROJECTILE_MODEL, SPAWNED_MODELS, projectileModel } from '../src/lib/game/ammo'
 import { lobOf } from '../src/lib/game/grenade'
+import { projectileOf } from '../src/lib/game/projectile'
 import { weaponModelName } from '../src/lib/game/weapons'
 
 const ROLLER = 22
@@ -41,4 +43,20 @@ test('both come off the map, so the map loader is told about both', { tag: '@nod
   expect(SPAWNED_MODELS).toContain('WE_SMOK2')
   // The grenade family's entries are untouched (#39).
   for (const skill of [19, 20, 21, 27]) expect(PROJECTILE_MODEL[skill], `skill ${skill}`).toBe('WE_GRE2')
+})
+
+test('the ROCKET and the GUIDED MISSILE fly as WE_ROCKT, rows 434 and 422', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles.md, the rows table — 15 ROCKET is object id 434
+  // (kind 46), 16 GUIDED MISSILE id 422 (kind 34), and both name `WE_ROCKT`;
+  // objects/name-table.md, rows 434 and 422 of 0x4D9680.
+  expect(projectileOf(15)).toMatchObject({ id: 434 })
+  expect(projectileModel(15)).toBe('WE_ROCKT')
+  expect(projectileModel(16)).toBe('WE_ROCKT')
+  // …and what is in the HAND for both is the launcher, `rocklau`
+  // (weapons/hand-models.md, WEAPON_MODEL 29), which is the point of the entry.
+  expect(weaponModelName(15)).toBe('rocklau')
+  expect(weaponModelName(16)).toBe('rocklau')
+  // It comes off the map, like every projectile's (weapons/laid-mine-draw.md,
+  // 0x45E3D3 → 0x4A6D00); no POG record places one.
+  expect(SPAWNED_MODELS).toContain('WE_ROCKT')
 })

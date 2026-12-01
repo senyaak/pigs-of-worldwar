@@ -65,6 +65,9 @@ import { BOMBLET, SUB_SHELL } from './grenade'
 // models 0x14 and 0x15, rows 20 and 21 of the name table) — every one of the 61
 // map archives ships both (measured, `grep -l` over `Maps/*.MAD`), and a map
 // that places neither would otherwise make one with no art.
+// …and WE_ROCKT, the 15 ROCKET's round and the 16 GUIDED MISSILE (rows 434
+// and 422) — in all 61 map archives and not in `Chars/WEAPONS.MAD`
+// (measured, e2e/002/rocket-model.spec.ts).
 export const SPAWNED_MODELS = [
   'WE_APMIN',
   'WE_BAZZ',
@@ -74,6 +77,7 @@ export const SPAWNED_MODELS = [
   'CRATE4',
   'WE_BALL',
   'WE_GRE2',
+  'WE_ROCKT',
   'WE_ROLL',
   'WE_SMOK2',
   'WE_SU_GR',
@@ -124,7 +128,14 @@ export const REMAINS_MODEL = 'BOOTS'
 // the hand for skill 30 is model 28, `grenlau`, the LAUNCHER
 // (`weapons/hand-models.md`), so without this a launched grenade would fly as a
 // second launcher.
+// The ROCKET's round is row **434** and the GUIDED MISSILE row **422**, both
+// `WE_ROCKT` (`weapons/missiles.md`, the rows table; `objects/name-table.md`,
+// 0x4D9680) — one rocket mesh for the three missiles. What is in the hand for
+// both is model 29, `rocklau`, the LAUNCHER, so without this the round was a
+// sphere of its kind's body size (three/shots.ts).
 export const PROJECTILE_MODEL: Record<number, string> = {
+  15: 'WE_ROCKT',
+  16: 'WE_ROCKT',
   19: 'WE_GRE2',
   20: 'WE_GRE2',
   21: 'WE_GRE2',

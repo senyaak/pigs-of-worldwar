@@ -15,6 +15,7 @@ import type { DropInArt } from '../dropIn'
 import type { EffectArt } from '../effects'
 import type { GrenadeArt } from '../grenades'
 import type { BulletArt } from '../shots'
+import type { RocketArt } from '../rocketArt'
 import type { HeldWeapons } from '../heldWeapon'
 import type { HoofPuffArt } from '../hoofPuffs'
 import type { ActiveMarker } from '../marker'
@@ -66,9 +67,16 @@ export interface SceneCore {
   dropIn: Engine['dropIn']
   weapons: HeldWeapons
   openFov: number
+  /** The bullets' spheres and smoke (three/shots.ts)… */
+  bulletArt: BulletArt
+  /** …and the rounds that wear a model, `WE_ROCKT` (three/rocketArt.ts). */
+  rocketArt: RocketArt
   grenadeArt: GrenadeArt
-  /** The guided missile the player is flying (lib/game/guided.ts). */
+  /** The guided missile the player is flying (lib/game/guided.ts): its
+   * smoke… */
   missileArt: BulletArt
+  /** …and its body, `WE_ROCKT` (three/rocketArt.ts). */
+  missileRocket: RocketArt
   mineArt: MineArt
   markArt: MarkArt
   mineGround: MineGround

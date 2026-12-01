@@ -63,6 +63,7 @@ import { buildMapProps } from './props'
 import { createRemainsArt } from './remains'
 import type { SceneHost } from './scene'
 import { createBulletArt } from './shots'
+import { createRocketArt } from './rocketArt'
 import { buildSky } from './sky'
 import { fieldSquad } from './squad'
 import type { SoldierArt } from './squad'
@@ -371,10 +372,13 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   const bulletArt = createBulletArt(root)
   /** The grenade models and the smoke behind them (three/grenades.ts). */
   const grenadeArt = createGrenadeArt(root, (name) => props.spawn(name))
-  /** …and the GUIDED MISSILE, drawn the way the 15 ROCKET's round is: a sphere
-   * of its kind's body size, 35 (0x4A8ED5, lib/game/projectile.ts
-   * `bulletSize`), smoking like any shot (lib/game/guided.ts). */
+  /** …and the rounds that wear a model of their own, the 15 ROCKET's
+   * `WE_ROCKT`, nose along the flight (three/rocketArt.ts). */
+  const rocketArt = createRocketArt(root, (name) => props.spawn(name))
+  /** …and the GUIDED MISSILE: its smoke, like any shot's (three/shots.ts)… */
   const missileArt = createBulletArt(root)
+  /** …and its body, `WE_ROCKT` like the ROCKET's round (three/rocketArt.ts). */
+  const missileRocket = createRocketArt(root, (name) => props.spawn(name))
   /** …and the trodden mines and the laid ones, which wear the MAP's own
    * `WE_APMIN` (three/mineArt.ts). */
   const mineArt = createMineArt(root, (name) => props.spawn(name))
@@ -432,8 +436,11 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     dropIn,
     weapons,
     openFov,
+    bulletArt,
+    rocketArt,
     grenadeArt,
     missileArt,
+    missileRocket,
     mineArt,
     markArt,
     mineGround,
@@ -506,8 +513,10 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // …and what the engine says is in the air gets drawn where it now is. Once
     // a frame, after everything that could have moved or spent one.
     bulletArt.draw(state.now.bullets, delta, (shot) => drawnAt(core, `shot:${shot.id}`, shot))
+    rocketArt.draw(state.now.bullets, (shot) => drawnAt(core, `shot:${shot.id}`, shot))
     grenadeArt.draw(state.now.lobs, delta, (lob) => drawnAt(core, `lob:${lob.id}`, lob))
     missileArt.draw(state.now.missile ? [state.now.missile] : [], delta, (one) => drawnAt(core, 'missile', one))
+    missileRocket.draw(state.now.missile ? [state.now.missile] : [], (one) => drawnAt(core, 'missile', one))
     // The minefield, through the eyes of whoever's turn it is: a buried mine is
     // shown to the side that has somebody near it who can see one, and to nobody
     // else, in the ground itself (lib/game/mines.ts).
@@ -582,6 +591,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       bulletArt.dispose()
       grenadeArt.dispose()
       missileArt.dispose()
+      missileRocket.dispose()
+      rocketArt.dispose()
       mineArt.dispose()
       markArt.dispose()
       mineGround.dispose()
