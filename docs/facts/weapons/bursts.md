@@ -44,7 +44,8 @@
   (`volleyDamageOf`).
 - `[exe]` **Each round's knock adds to the speed the body has when it
   lands.** `Pig::HitByProjectile` hands its 48 to 0x4A9260, which ADDS it to
-  the body's velocity (0x478AA1, `weapons/fire/hit-by-projectile.md`), so a
+  the body's velocity along the round's own launch pitch and bearing
+  (0x478AA1, `weapons/fire/hit-by-projectile.md`), so a
   burst's later round puts its 48 on top of whatever the flight has made of
   the earlier ones by then, four frames on for 9 and 10, five for 14, ten for
   8 — not a fresh throw of the burst's running total. Built as `Knock` in
@@ -53,10 +54,12 @@
   frame between them, sum the same way
   ([../knock-and-throw.md](../knock-and-throw.md)).
 - `[measured]` **What the gun bench's dummy takes**
-  (`e2e/000/proving-bench-guns.spec.ts`, under the remake's 45° throw): 8
-  lands all three rounds, 45; 9 all eleven, the whole 44; 10 seven, the
+  (`e2e/000/proving-bench-guns.spec.ts`, every round level, so every knock a
+  level add that skims the dummy along the strip): 8 lands all three rounds,
+  45; 9 all eleven, the whole 44, the dummy still moving when each later
+  round adds its 48 (it leaves at 75, 88 … 150 a frame); 10 seven, the
   third that pays finding 2 of the grunt's 50 left, so the dummy dies on
-  it; 14 three, 30, the throws taking the dummy off the rounds' path before
+  it; 14 four, 30, the throws taking the dummy off the rounds' path before
   the sixth.
 - `[exe]` **A hit on the shooter cuts its burst short.** `Pig::TakeDamage`
   clears the burst flag (0x467BD6) on every call with an amount that is not

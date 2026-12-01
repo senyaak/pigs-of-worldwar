@@ -11,8 +11,10 @@
 //   `edi` (0x478796, 0x47878F, weapons/fire/hit-by-projectile.md).
 // - **Knock**: the literal at 0x478A99/0x478A9D, 0x30 for every kind but 0x12, in
 //   exe units a frame, which 0x4A9260 ADDS to the speed the body has when the round
-//   lands: `knock` is what each round added. That is the SPEED; the throw's 45° is
-//   `[play]`, not asserted here (`SHOT_SHOVE`, lib/game/bullets.ts).
+//   lands: `knock` is what each round added. That is the SPEED; its line, the
+//   projectile's own launch pitch and bearing (0x478AA1), is unit/bullets.spec.ts's
+//   (`SHOT_SHOVE`, lib/game/bullets.ts). Every round here flies level, so every add
+//   is level and the dummy skims along the strip.
 //
 // **A case that says KNOWN SHORT pins what the remake does today, with what the exe
 // does beside it and the issue that owns the gap.** When that issue lands the case
@@ -37,7 +39,7 @@ const SUPER_SHOTGUN = 13
 const FLAME_THROWER = 14
 const TRANQUILLISER_DART = 18
 
-/** Each throw of the dummy against the exe's: the speeds are floats off a 45°. */
+/** Each throw of the dummy against the exe's: the speeds are floats off a vector sum. */
 const expectKnock = (knock: number[], exe: number[]): void => {
   expect(knock.map((speed) => Math.round(speed * 1000) / 1000)).toEqual(exe)
 }
@@ -166,8 +168,12 @@ test('13 SUPER SHOTGUN: ten pellets, 4500 of reach, 30 points and a knock climbi
   expect(reach).toBeCloseTo(300 * 15, 3)
   // exe: weapons/fire/damage.md: row +0x0C 384; weapons/fire/hit-by-projectile.md,
   // 0x47878F: kind 0x13 has `edi` 5: the first pellet 15, four absorbed, five at 3.
-  expect(damage).toEqual([15, 3, 3, 3, 3, 3])
-  expect(lost).toBe(30)
+  // Then the ground: the knock leaves the dummy FLYING at 480 a frame, level, and
+  // its first contact is over the landscape's 200, so it takes the fall arm's flat
+  // 508/128 (movement/falling.md, 0x477282; FALL_POINTS, lib/game/falling.ts),
+  // shown rounded as 4.
+  expect(damage).toEqual([15, 3, 3, 3, 3, 3, 4])
+  expect(lost).toBeCloseTo(30 + 508 / 128, 5)
   // exe: weapons/fire/hit-by-projectile.md, 0x478A92: the 6 is for kind 0x12 ALONE;
   // this is kind 0x13, so each pellet adds the literal 0x30 (0x478A9D), and
   // 0x4A9260 is an ADD, so ten pellets stack to 480, a hair under for their lines'
@@ -185,13 +191,14 @@ test('14 FLAME THROWER: seventeen rounds, 3000 of reach, the first round ×5 and
   expect(reach).toBeCloseTo(150 * 20, 3)
   // exe: weapons/fire/damage.md: row +0x0C 768; weapons/fire/hit-by-projectile.md,
   // 0x478788: kind 0x17 has `edi` 5, so the first round is 30 and the next four are
-  // absorbed. Three land here (the knocks below): the throws take the dummy off the
-  // rounds' path before the sixth, which would pay 6, so the 30 is all it takes.
+  // absorbed. Four land here (the knocks below): the throws take the dummy off the
+  // rounds' path after the fourth, so the sixth, which would pay 6, never lands and
+  // the 30 is all it takes.
   expect(damage).toEqual([30])
   expect(lost).toBe(30)
   // exe: weapons/fire/hit-by-projectile.md, 0x478A9D: the literal 0x30 a round, and
   // 0x4A9260 ADDS it to the speed the body has by then, five frames on.
-  expectKnock(knock, [48, 48, 48])
+  expectKnock(knock, [48, 48, 48, 48])
 })
 
 test('18 TRANQUILLISER DART: one round, 9000 of reach, 20 points and a knock of 48, its status not built (#49)', async () => {

@@ -101,21 +101,55 @@ function range(
   }
 }
 
-test('a hit knocks the body 45° up along the bullet line, at the exe\'s 0x30', { tag: '@nodata' }, () => {
+test('a hit knocks the body along the bullet\'s own line, at the exe\'s 0x30', { tag: '@nodata' }, () => {
   const victim = pigAt(0, 512)
   const { fire, flung, events } = range(victim)
   fire()
   expect(events.some((one) => one.kind === 'damaged')).toBe(true)
   expect(flung).toHaveLength(1)
   const { vx, vy, vz } = flung[0].velocity
-  // The engine's own throw: the exe's level add died on the first substep
-  // (play: "отброс сразу же гасится … тупо дёргается на месте"), so the
-  // knock is the 45°-up fling every other pig-throw uses, at the exe's
-  // speed, pointed along the shot — here +z.
-  expect(Math.hypot(vx, vy, vz)).toBeCloseTo(SHOT_SHOVE, 5)
-  expect(vz).toBeCloseTo(SHOT_SHOVE * Math.SQRT1_2, 5)
-  expect(vy).toBeCloseTo(-SHOT_SHOVE * Math.SQRT1_2, 5)
-  expect(Math.abs(vx)).toBeLessThan(SHOT_SHOVE * 0.1)
+  // exe: weapons/fire/hit-by-projectile.md, 0x478AA1 — 0x4A9260(0x30,
+  // [proj+0x90], [proj+0x94], 0): 48 a frame (0x478A9D) along the projectile's
+  // own launch pitch and bearing. This round is fired level (aim 0) down +z, so
+  // the knock is level down +z, with nothing up.
+  expect(vz).toBeCloseTo(SHOT_SHOVE, 5)
+  expect(vy).toBeCloseTo(0, 5)
+  expect(vx).toBeCloseTo(0, 5)
+})
+
+test('a round fired upwards knocks along its own pitch', { tag: '@nodata' }, () => {
+  const victim = pigAt(0, 512)
+  // An eighth of a quarter turn up (aim in 4096ths, lib/game/aim.ts): shallow
+  // enough that the climbing round still meets the body a tile away.
+  const flung: Velocity[] = []
+  const shooter = pigAt(0, 0, 99)
+  shooter.holding = RIFLE
+  const bullets = createBullets(
+    {
+      pigs: () => [victim],
+      targets: [],
+      present: () => true,
+      training: false,
+      query: terrain(() => 0),
+      obstacles: new ObstacleField([]),
+      mines: { tread: () => false },
+      pose: { boneToWorld: () => ({ x: 0, y: -160, z: 0 }) },
+      random: () => 0.5,
+      knock: { moving: () => STILL, fling: (_pig, velocity) => flung.push(velocity) }
+    },
+    () => {}
+  )
+  const PITCH = 0x80
+  expect(bullets.fire(shooter, PITCH)).toBe(true)
+  for (let step = 0; step < 600 && flung.length === 0; step++) bullets.update(1 / (15 * STEPS_A_FRAME))
+  expect(flung).toHaveLength(1)
+  // exe: weapons/fire/hit-by-projectile.md, 0x478AA1 — the add is along the
+  // projectile's launch pitch [proj+0x90] as well as its bearing: 48 a frame,
+  // 0x80 of 4096 up (game space, up is −y), down +z.
+  const angle = (PITCH / 4096) * 2 * Math.PI
+  expect(flung[0].vz).toBeCloseTo(SHOT_SHOVE * Math.cos(angle), 5)
+  expect(flung[0].vy).toBeCloseTo(-SHOT_SHOVE * Math.sin(angle), 5)
+  expect(flung[0].vx).toBeCloseTo(0, 5)
 })
 
 test('the shotgun looses ten pellets — the first prepays five, one report, a soft shove', { tag: '@nodata' }, () => {
@@ -139,15 +173,19 @@ test('the shotgun looses ten pellets — the first prepays five, one report, a s
   // Every pellet stops in the body and knocks it — the four ABSORBED ones
   // included — and the adds STACK, because the exe's 0x4A9260 is an ADD:
   // each pellet puts its 6 (0x478A99) on top of the speed the one before it
-  // gave, with no frame between them to change it, so the last one leaves the pig with the full 60 — half again a rifle
-  // bullet's 48, and still under the knife's 125, which is the exe's own
-  // ladder ("нож сильнее чем дробовик" is the read, not a bug).
+  // gave, with no frame between them to change it, so the last one leaves the
+  // pig with the full 60 — half again a rifle bullet's 48, and still under the
+  // knife's 125, which is the exe's own ladder ("нож сильнее чем дробовик" is
+  // the read, not a bug).
   expect(flung).toHaveLength(10)
   const first = flung[0].velocity
   expect(Math.hypot(first.vx, first.vy, first.vz)).toBeCloseTo(fromExeSpeed(6), 5)
   const last = flung[9].velocity
   expect(Math.hypot(last.vx, last.vy, last.vz)).toBeCloseTo(fromExeSpeed(60), 5)
-  expect(last.vy).toBeLessThan(0)
+  // exe: 0x478AA1 — along the pellets' own line ([proj+0x90], [proj+0x94]),
+  // which with the jitter rolled to zero here is the level aim down +z.
+  expect(last.vz).toBeCloseTo(fromExeSpeed(60), 5)
+  expect(last.vy).toBeCloseTo(0, 5)
 })
 
 test('the super shotgun knocks 48 a pellet — the 6 is the shotgun\'s alone', { tag: '@nodata' }, () => {
@@ -425,12 +463,13 @@ test('R1: the machine gun\'s round of frame 24 adds its 48 to the speed the body
   // exe: weapons/fire/hit-by-projectile.md, 0x478AA1 — 0x4A9260(0x30, …) ADDS 48
   // (0x478A9D) to the body's velocity (fadds, 0x4A9386..0x4A939E): the second
   // round's knock goes on top of the speed the body has when it lands, not a fresh
-  // throw of the burst's running total 96. The 45° along the bullet line is the
-  // remake's shape (`SHOT_SHOVE`), here +z.
+  // throw of the burst's running total 96. The 48 goes along the round's own
+  // launch pitch and bearing ([proj+0x90], [proj+0x94]): this burst is fired
+  // level (aim 0) down +z, so all of it lands on vz.
   const { vx, vy, vz } = flung[1].velocity
   expect(vx).toBeCloseTo(byThen.vx, 5)
-  expect(vy).toBeCloseTo(byThen.vy - SHOT_SHOVE * Math.SQRT1_2, 5)
-  expect(vz).toBeCloseTo(byThen.vz + SHOT_SHOVE * Math.SQRT1_2, 5)
+  expect(vy).toBeCloseTo(byThen.vy, 5)
+  expect(vz).toBeCloseTo(byThen.vz + SHOT_SHOVE, 5)
   expect(Math.hypot(vx, vy, vz)).not.toBeCloseTo(fromExeSpeed(96), 1)
 })
 
