@@ -16,7 +16,6 @@ import type { Building } from '../src/lib/game/indoors'
 import { UNLIMITED } from '../src/lib/game/inventory'
 import type { Lobs } from '../src/lib/game/lobs'
 import { spendMagazine } from '../src/lib/game/magazine'
-import { mountMagazine } from '../src/lib/game/mounts'
 import type { Sights } from '../src/lib/game/sights'
 import { SKILL } from '../src/lib/game/skills'
 import type { Strikes } from '../src/lib/game/strikes'
@@ -175,7 +174,7 @@ test.describe('R2 an AM_TANK: 48 without limit and 49 once, never 47', () => {
     ])
   })
 
-  test('UNCHANGED: the carriers hold EJECT alone, the boat nothing, a pillbox its two', { tag: '@nodata' }, () => {
+  test('UNCHANGED: the carriers hold EJECT alone, the boat nothing', { tag: '@nodata' }, () => {
     // exe: skills/menu.md § A vehicle's magazine, 0x499C15 / 0x499C1F / 0x499C27
     // — the carriers' one cell {62, 0}; BOAT, AIRSHIP1 and PP1 get none.
     expect(vehicleMagazine(AMLAUNCH)).toEqual([{ skill: SKILL.EJECT_PIG, amount: 0 }])
@@ -183,12 +182,7 @@ test.describe('R2 an AM_TANK: 48 without limit and 49 once, never 47', () => {
     expect(vehicleMagazine(BOAT)).toEqual([])
     expect(vehicleMagazine(5)).toEqual([])
     expect(vehicleMagazine(6)).toEqual([])
-    // The buildings' amounts are not this issue's: a PILLBOX's 45 and 46 stay
-    // as they were (weapons/emplaced.md, 0x43F439 — the skills).
-    expect(mountMagazine('building', 4)).toEqual([
-      { skill: 45, amount: UNLIMITED },
-      { skill: 46, amount: UNLIMITED }
-    ])
+    // A PILLBOX's three rounds each are unit/pillboxMagazine.spec.ts.
   })
 })
 
