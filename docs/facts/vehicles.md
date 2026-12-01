@@ -275,7 +275,7 @@ settle frame, the world's edge),
   tip leans with the hull; the remake's tip (`lib/game/barrel.ts`
   `barrelTip`) turns by the hull's yaw alone, so on a leaning hull it is off
   the drawn muzzle by the lean. The round's way out is the leaning barrel's
-  ([barrels.md](barrels.md)).
+  ([barrels.md](barrels.md)) — #423.
 - `[gap]` **Pigs, crates and other hulls are not bodies to it the way the
   exe's are**: a pig does not stop a hull (the ram knocks it from the box
   instead), a crate is not solid at all, and another vehicle is its record's
