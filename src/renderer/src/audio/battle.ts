@@ -561,6 +561,17 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * `weapons/fire/burst.md`.
    */
   flame: { sound: 'L_FLAME', volume: 100, pitch: 100 },
+  /**
+   * A body BURNING in the swamp — the death dispatcher's kind 2, the arm at
+   * 0x468967 (`damage/remains.md`). DECODED, mix and all: index **37
+   * `L_FLAME` at 100/110** (0x468A01), then **89 or 90, `P_SQUEA1` or
+   * `P_SQUEA2` by `rand() & 1`, at 90/120** (0x468AA3). No `E_1`: the arm
+   * plays only these two. Heard off the swamp death's blast id
+   * (audio/battleAudio.ts).
+   */
+  swampFlame: { sound: 'L_FLAME', volume: 100, pitch: 110 },
+  swampSqueal: { sound: 'P_SQUEA1', volume: 90, pitch: 120 },
+  swampSqueal2: { sound: 'P_SQUEA2', volume: 90, pitch: 120 },
   // …and which barrel makes which noise is `BARREL_SOUND` below; a gun it does
   // not name borrows the rifle's, and says so here rather than in the engine,
   // because a sound NAME is this file's business.

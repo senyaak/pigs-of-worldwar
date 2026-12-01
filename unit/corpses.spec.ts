@@ -14,6 +14,9 @@ import { test, expect } from '@playwright/test'
 import {
   createCorpses,
   DEATH_EFFECT,
+  DeathKind,
+  deathKind,
+  SWAMP_DEATH_EFFECT,
   DEATH_QUIET,
   LAND_DEATH_DAMAGE,
   LAND_DEATH_FORCE,
@@ -33,7 +36,13 @@ import { STEP_SECONDS } from '../src/lib/game/engine'
 import type { Anim } from '../src/lib/game/anim'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
-import { terrain } from './fixture'
+import { TerrainQuery } from '../src/lib/game/terrain'
+import { buildWaterMask } from '../src/lib/game/watermask'
+import type { TerrainArt } from '../src/lib/game/watermask'
+import { SILENT } from '../src/renderer/src/audio/bank'
+import type { Bank } from '../src/renderer/src/audio/bank'
+import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
+import { terrain, terrainBlocks } from './fixture'
 
 /** The calls corpses makes of the clip state, and a hand on the answer. */
 function stubAnim(): Anim & {
@@ -342,4 +351,135 @@ test('the dying carries the gas bit, for the noise it dies on', { tag: '@nodata'
   expect(dying).toHaveLength(2)
   expect(dying.find((event) => event.pig === sick.id)).toMatchObject({ poisoned: true })
   expect(dying.find((event) => event.pig === well.id)).toMatchObject({ poisoned: false })
+})
+
+/** A 2×2 texture: the palette's top bit is what makes a texel wet. */
+const art = (colours: number[], texels: number[] = [0, 0, 0, 0]): TerrainArt => ({
+  width: 2,
+  height: 2,
+  rgba: new Uint8Array(2 * 2 * 4),
+  palette: Uint16Array.from(colours),
+  indices: Uint8Array.from(texels)
+})
+const WET = 0x8000 | 0x1234
+const DRY = 0x1234
+
+/**
+ * One kind of water-flagged tile over the north of the map, the way
+ * unit/swampWater.spec.ts lays it out: a row of SHORE art at z 512..1024 —
+ * water on the low-x half, bank on the high — and all-wet art beyond it. The
+ * south is plain ground.
+ */
+const watered = (type: number): TerrainQuery => {
+  const blocks = terrainBlocks(
+    () => 0,
+    (_x, z) => (z > 512 ? { type, texture: 0 } : z > 0 ? { type, texture: 1 } : {})
+  )
+  return new TerrainQuery(blocks, buildWaterMask(blocks, [art([WET]), art([WET, DRY], [0, 1, 0, 1])]))
+}
+// 0x2b: type 11 + the water bit, what 1857 of the shipped maps' 1865 type-11
+// tiles are; 0x24 is open water, type 4 + the bit (docs/facts/terrain.md).
+const SWAMP = 0x2b
+const OPEN_WATER = 0x24
+
+test('the kind of a death by the tile it ends on: type 4 wet, type 11 wet, else land', { tag: '@nodata' }, () => {
+  const swamp = watered(SWAMP)
+  const water = watered(OPEN_WATER)
+  const kindAt = (query: TerrainQuery, x: number, z: number): DeathKind =>
+    deathKind(query, x, z, query.isWater(x, z))
+  // exe: damage/remains.md, 0x46FB26 → 0x46FB80 — type 0x0B and IsInWater: kind 2.
+  expect(kindAt(swamp, 256, 1500), 'the all-wet swamp').toBe(DeathKind.Swamp)
+  expect(kindAt(swamp, 100, 768), 'the swamp tile’s wet half').toBe(DeathKind.Swamp)
+  // exe: damage/remains.md, 0x46FB84 — IsInWater says no on the dry half: kind 0.
+  expect(kindAt(swamp, 400, 768), 'the swamp tile’s dry half').toBe(DeathKind.Land)
+  // exe: damage/remains.md, 0x46FAC3 → 0x46FB1C — type 4 and IsInWater: kind 1.
+  expect(kindAt(water, 256, 1500), 'open water').toBe(DeathKind.Water)
+  expect(kindAt(water, 400, 768), 'a shore’s dry half').toBe(DeathKind.Land)
+  expect(kindAt(swamp, 256, -500), 'plain ground').toBe(DeathKind.Land)
+})
+
+/** A corpse set going on `query`, with every blast it asks for recorded. */
+const dieOn = (
+  query: TerrainQuery,
+  pig: Pig
+): { anim: ReturnType<typeof stubAnim>; events: BattleEvent[]; charges: Charge[]; finish: () => void } => {
+  const anim = stubAnim()
+  const events: BattleEvent[] = []
+  const bang = blaster(events)
+  const corpses = createCorpses(
+    {
+      anim,
+      query,
+      tumbling: () => false,
+      cleared: () => true,
+      roll: () => 0,
+      sideOf: () => 0,
+      poisoned: () => false,
+      blast: bang.blast
+    },
+    (event) => events.push(event)
+  )
+  corpses.claim(pig, false)
+  for (let step = 0; step < QUIET_STEPS; step++) corpses.update(STEP_SECONDS)
+  return {
+    anim,
+    events,
+    charges: bang.charges,
+    finish: () => {
+      anim.busy = false
+      corpses.update(STEP_SECONDS)
+    }
+  }
+}
+
+test('a pig that dies in the wet of the swamp BURNS: its own blast, not the splash', { tag: '@nodata' }, () => {
+  const pig = pigAt(256, 0, 1500)
+  const death = dieOn(watered(SWAMP), pig)
+  // Its dying is the water's, as before: the swamp is one of the swim's two
+  // types (exe: water/mask.md, 0x46ad90), so the drown clip and its sink.
+  expect(death.anim.played).toEqual([ANIM.DROWNING])
+  expect(death.events[0]).toMatchObject({ kind: 'dying', wet: true })
+  death.finish()
+  expect(death.events.map((one) => one.kind)).toEqual(['dying', 'blasted', 'remains'])
+  // exe: damage/remains.md, 0x468967 (table 0x468B78), the blast at 0x4689A3 —
+  // id 0x42, range 0x800, force 0xFA0, damage 0x500.
+  expect(death.charges).toEqual([{ damage: 0x500, reach: blastReach(0x800), effect: 0x42, force: 0xfa0 }])
+  expect(death.events[1]).toMatchObject({ kind: 'blasted', effect: SWAMP_DEATH_EFFECT })
+  expect(pig.gone).toBe(true)
+})
+
+test('a pig that dies on the dry half of a swamp tile takes the land death', { tag: '@nodata' }, () => {
+  const death = dieOn(watered(SWAMP), pigAt(400, 0, 768))
+  expect(death.anim.played).toEqual([ANIM.DEATHS[0]])
+  expect(death.events[0]).toMatchObject({ kind: 'dying', wet: false })
+  death.finish()
+  // exe: damage/remains.md, 0x46FB84 → kind 0, the arm at 0x4688AD: id 0x56,
+  // range 0x400, force 0xCB2, damage 0xA00.
+  expect(death.charges).toEqual([{ damage: 0xa00, reach: blastReach(0x400), effect: 0x56, force: 0xcb2 }])
+})
+
+test('a pig that dies in open water still takes the wet death', { tag: '@nodata' }, () => {
+  const death = dieOn(watered(OPEN_WATER), pigAt(256, 0, 1500))
+  death.finish()
+  // exe: damage/remains.md, 0x46FB1C → kind 1, the arm at 0x468927: id 0x5B,
+  // range 0x800, force 0xA28, damage 0x500.
+  expect(death.charges).toEqual([{ damage: 0x500, reach: blastReach(0x800), effect: 0x5b, force: 0xa28 }])
+})
+
+test('the swamp death is heard as a flame and a squeal, and no bang', { tag: '@nodata' }, () => {
+  const played: { name: string; gain: number; rate: number }[] = []
+  const bank: Bank = {
+    ...SILENT,
+    play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
+  }
+  createBattleAudio(() => bank).listen({ kind: 'blasted', at: { x: 0, y: 0, z: 0 }, effect: SWAMP_DEATH_EFFECT })
+  expect(played).toHaveLength(2)
+  // exe: damage/remains.md, 0x468A01 — Sound::Play(37 L_FLAME, 100, 110).
+  expect(played[0]).toEqual({ name: 'L_FLAME', gain: 1, rate: 1.1 })
+  // exe: damage/remains.md, 0x468AA3 — 89 + (rand & 1), P_SQUEA1 or P_SQUEA2, at 90, 120.
+  expect(['P_SQUEA1', 'P_SQUEA2']).toContain(played[1].name)
+  expect(played[1].gain).toBeCloseTo(0.9, 6)
+  expect(played[1].rate).toBeCloseTo(1.2, 6)
+  // …and the kind-2 arm plays no E_1 (0x468967..0x468AA3): no bang of its own.
+  expect(played.map((one) => one.name)).not.toContain('E_1')
 })
