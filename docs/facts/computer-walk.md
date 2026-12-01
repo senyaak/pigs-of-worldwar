@@ -30,7 +30,8 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
 - `[exe]` A bridge piece under the pig's feet makes its tile ground; the end
   and middle pieces still fence a ring; an end or middle piece more than the
   pig's corner radius over its body is no obstacle (`ai/path-search.md`
-  § What marks a cell, 0x461D43, 0x461D82).
+  § What marks a cell, 0x461D43, 0x461D82). `unit/searchGrid.spec.ts`, on a
+  river with one piece over it.
 - `[exe]` The search tries the straight line first; when it is blocked, a
   depth-first search of steps of two tiles (one beside a run of three deck
   tiles), at most 31 cells deep, for a route of at most two runs along the
@@ -45,9 +46,11 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   way round, so every goal inside the map is searched
   ([exe-fixes.md](exe-fixes.md)).
 - `[gap]` The exe stops a search after 80 ms of real time (`ai/path-search.md`
-  § The budget). The remake's runs to its end, as the port it is checked
-  against does: the brain never reads the wall clock
-  ([../ai.md](../ai.md)), and the depth and leg limits bound it.
+  § The budget). What that changes for a player is not read yet: it hangs on
+  how 0x481140 turns the real time into the clock's hundredths and whether it
+  re-stamps `[host+0x490]`, which `scale/frame-rate.md` lists as not read.
+  Until then the remake's search runs to its end, as the port it is checked
+  against does.
 
 ## The walk to shoot
 
@@ -63,10 +66,15 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   0x447DC0; `advancePoint`). It then turns to face the target and fires from
   wherever the walk ended, whatever the range.
 - `[gap]` The exe tries the point along the line of its last shot (0x448570)
-  before the advance, and the map script's point (0x448440), the high
-  ground (0x448250) and the lobbed shot's spot (0x447FD0) in their turns
-  (`ai/walk.md` § The shot's walk). Built here is the advance alone; the
-  others are senyaak/pigs-of-worldwar#419.
+  always first, then the map script's point (0x448440), then the range test,
+  and beyond 4096 the advance only on the class table's turn, the high
+  ground (0x448250) on others (`ai/walk.md` § The shot's walk,
+  0x447B7D..0x447CFF). Built here is the advance for every rank. The order
+  waits on a reading of the state it switches on: who counts `[ai+0x4FC]`
+  up, every writer of `[pig+0x7C]` and `[pig+0x80]`, whether 0x448570 sets
+  `[pig+0x7C]` when it finds no path, and what `[ai+0x116]` holds before a
+  side's first aim. 0x448440, 0x448250 and 0x447FD0 are
+  senyaak/pigs-of-worldwar#419.
 
 ## The walk
 
