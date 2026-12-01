@@ -107,9 +107,12 @@ play it and say where it departs. Until then, in fleet work:
   built. Neither is put to the owner.
 - The enemy AI is read from the exe like the rest: [../ai.md](../ai.md)'s
   "our own brain" waits until after rc1.
-- The PC release's computer pigs stand still where they should walk `[play]`.
-  Why is a `read`; what the remake does about it is the owner's ruling once
-  that read is merged.
+- The one departure before rc1: the computer walks. On the PC release its pigs
+  never do, because the path search's bounds test refuses every goal the
+  clamp hands it (`ai/walk.md` § The refusal, 0x461AD8..0x461B0F). The owner
+  ruled that rc1 fixes it: the remake builds the exe's own walk with that test
+  the right way round, `[deliberate]`, citing the note. Everything else about
+  the walk is the exe's.
 - `needs-owner` is left for what no source holds: what the remake does where
   the original has nothing.
 
