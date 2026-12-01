@@ -55,9 +55,11 @@ it (`three/battle/watch.ts`).
   frame's turn (5.6°) behind the steering. The remake's flight moves it along
   the angles it has just turned to (`lib/game/guided.ts`, `step`)
   ([#409](https://github.com/senyaak/pigs-of-worldwar/issues/409)).
-- `[gap]` Its burst is drawn with the grenade's picture, as effect 0x48's row 16
-  has no picture of its own yet (lib/game/effectField.ts;
-  [#384](https://github.com/senyaak/pigs-of-worldwar/issues/384)).
+- `[exe]` **Its burst is row 16**, not the grenade's fireball: effect 0x48
+  (0x433133) reads parameter row 16, a fan of seven rust smoke jets on the
+  first frame, six puffs on the third and six dark particles on the ninth
+  (`effects/rows.md`, § Row 16; [../effects.md](../effects.md)).
+  `GUIDED_EFFECT` in `lib/game/effects.ts`, `unit/missileBursts.spec.ts`.
 - `[gap]` The pad's analog halves (0x4948FB..0x494938) are not built: the
   remake's controls have no analog stick
   ([#385](https://github.com/senyaak/pigs-of-worldwar/issues/385)).

@@ -17,7 +17,9 @@ import {
   DUST_EFFECT,
   LANDING_DUST_EFFECT,
   GAS_EFFECT,
+  GUIDED_EFFECT,
   HEAL_EFFECT,
+  HOMING_EFFECT,
   MINE_EFFECT,
   SPLASH_EFFECT,
   TNT_EFFECT,
@@ -45,8 +47,9 @@ export interface EffectField {
    * reads row 14, which is one dim fireball, a slowing ring and eighteen puffs
    * thrown straight up (lib/game/effects.ts), and a BAZOOKA's 0x53 reads row 1,
    * a near-black cloud and five jets of grey smoke, and both TNTs' 0x59 reads
-   * row 15, a dim cloud under three rising rings. Anything else falls back to
-   * the grenade's.
+   * row 15, a dim cloud under three rising rings, and the GUIDED and HOMING
+   * MISSILES' 0x48 and 0x49 read row 16, seven rust smoke jets and two bursts.
+   * Anything else falls back to the grenade's.
    */
   blast(at: Point, effect: number): void
   /** …and something heavy LANDED here. Row 0's smoke without its fire, so a
@@ -87,7 +90,15 @@ export interface EffectField {
 }
 
 /** The blasts with a row of their own, by the effect id that reads it. */
-const BLASTS: readonly HitEffect[] = [MINE_EFFECT, HEAL_EFFECT, BOMBLET_EFFECT, BAZOOKA_EFFECT, TNT_EFFECT]
+const BLASTS: readonly HitEffect[] = [
+  MINE_EFFECT,
+  HEAL_EFFECT,
+  BOMBLET_EFFECT,
+  BAZOOKA_EFFECT,
+  TNT_EFFECT,
+  GUIDED_EFFECT,
+  HOMING_EFFECT
+]
 
 export function createEffectField(random: Random = Math.random): EffectField {
   const live: Effect[] = []
@@ -102,7 +113,8 @@ export function createEffectField(random: Random = Math.random): EffectField {
     // …the MEDICINE BALL's 0x60 reads row 4 — the slow blue ring and motes
     // of a heal — a BOMBLET's 0x47 row 6, the dry crack, and the BAZOOKA's 0x53
     // row 1, the black cloud and its five smoke jets, and the TNTs' 0x59 row 15,
-    // three rings stacked over a dim cloud. Everything else (the
+    // three rings stacked over a dim cloud, and the missiles' 0x48 and 0x49 row
+    // 16, a fan of seven rust smoke jets. Everything else (the
     // cluster's own 0x46 included — it reads row 0 too) falls to the grenade's
     // picture (lib/game/effects.ts).
     blast: (at, effect) =>

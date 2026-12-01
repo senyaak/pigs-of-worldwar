@@ -268,6 +268,39 @@ export const BAZOOKA_EFFECT: HitEffect = {
 }
 
 /**
+ * **The GUIDED MISSILE's burst is parameter row 16.** Its destructor arm (kind
+ * 34's, 0x433133, off the table at 0x435A6C) spawns effect **0x48**, and the
+ * HOMING MISSILE's (kind 35's, 0x433182) spawns **0x49**; both ids read row 16
+ * (`weapons/missiles.md`, § Destructors; `effects/rows.md`, § Row 16).
+ *
+ * Three live stages, and **no fireball at all**: a seven-way fan of rust smoke
+ * jets on the first frame, six grey puffs on the third and six dark particles on
+ * the ninth (`effects/smoke-jets.md`, § Where they are on).
+ *
+ * | stage | frame | |
+ * | ----- | ----- | - |
+ * | D | 1 | seven jets, up 200, out 200, gravity 20, (17,8,3), size 3 + rand % 2 |
+ * | I | 3 | six puffs in 0x48c160's grey, up 20, out 20, jitter 45, gravity 18, step 11 |
+ * | K | 9 | six particles, up 30, out 10, jitter 35, gravity 4, step 2, (5,5,5) |
+ *
+ * The row also carries an A cloud, an E fan and a C block, each with its enable
+ * byte at 0, so none of them is drawn.
+ */
+export const GUIDED_EFFECT: HitEffect = {
+  id: 0x48,
+  kind: 16,
+  rings: [],
+  jets: [{ at: 1, count: 7, up: 200, out: 200, gravity: 20, colour: [17, 8, 3], size: 3, roll: 2 }],
+  bursts: [
+    { at: 3, count: 6, colour: [16, 16, 16], out: 20, up: 20, jitter: 45, gravity: 18, step: 11 },
+    { at: 9, count: 6, colour: [5, 5, 5], out: 10, up: 30, jitter: 35, gravity: 4, step: 2 }
+  ]
+}
+
+/** …and the HOMING MISSILE's: the same row under its own destructor's id. */
+export const HOMING_EFFECT: HitEffect = { ...GUIDED_EFFECT, id: 0x49 }
+
+/**
  * **A MINE does NOT go off like a grenade. It is parameter row 14.**
  *
  * The remake blew every charge up with row 0, which is what a grenade and a
