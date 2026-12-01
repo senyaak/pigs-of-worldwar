@@ -15,6 +15,7 @@ import type { Emit } from '../../../lib/game/events'
 import { meleeOf } from '../../../lib/game/melee'
 import { isGun } from '../../../lib/game/projectile'
 import { HEAL_EFFECT_ID, SUICIDE_EFFECT_ID } from '../../../lib/game/blast'
+import { SWAMP_DEATH_EFFECT } from '../../../lib/game/corpses'
 import { BARREL_SOUND, BATTLE_SOUNDS, BURST_SOUND, playCue, scuffCues, stepCue, underlayCue } from './battle'
 import type { Bank } from './bank'
 import { deathNoise } from './pigNoise'
@@ -152,8 +153,16 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // played `E_1000P` before it ever spawned the effect, and the effect
       // carries no sound of its own (lib/game/suicide.ts), so the blast id is
       // what tells the two apart here.
+      // …and a body burning in the SWAMP (0x42, lib/game/corpses.ts) is not
+      // the bang either: the dispatcher's kind-2 arm plays L_FLAME and a
+      // squeal, and no E_1 (0x468A01, 0x468AA3).
       blasted: ({ effect }) => {
         if (effect === HEAL_EFFECT_ID) return
+        if (effect === SWAMP_DEATH_EFFECT) {
+          playCue(bank(), BATTLE_SOUNDS.swampFlame)
+          playCue(bank(), Math.random() < 0.5 ? BATTLE_SOUNDS.swampSqueal : BATTLE_SOUNDS.swampSqueal2)
+          return
+        }
         playCue(
           bank(),
           effect === SUICIDE_EFFECT_ID ? BATTLE_SOUNDS.sacrifice : BATTLE_SOUNDS.blast
