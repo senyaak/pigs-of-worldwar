@@ -24,10 +24,12 @@ round, `three/chase.ts`) on the pig for the ride and mode 2 on the burst; the
 pack drawn once it is let go, with the rocket's trail (effect 0x14), and the
 parented exhaust (0x21); the launch puff (effect 6); the burst's own effect
 0x52 (parameter row 1) and E_1000P; L_ROC at the take-off and P_CHUTE on the
-canopy; and a paint check with the rider in view (`weapons/jetpack.md`). Two
-of its contacts wait on a read: a box, a building or a pig in the pack's way
-(senyaak/pigs-disasm#118), and the pilot of a pack the water puts out
-(senyaak/pigs-disasm#119; `weapons/jetpack.md` § Still open).
+canopy; and a paint check with the rider in view (`weapons/jetpack.md`). The
+pack bursts on a box, a building, a vehicle, a crate or a pig in its way now; a blast
+setting it off waits on a read (senyaak/pigs-disasm#126), and so does what an
+unarmed pack does on meeting a body (senyaak/pigs-disasm#125). The pilot of a
+pack the water puts out is read (senyaak/pigs-disasm#119;
+`weapons/jetpack-doused.md`) and not built yet.
 
 The four burst guns, 8 RIFLE BURST, 9 MACHINE GUN, 10 HEAVY M-GUN and 14 FLAME
 THROWER, loose their bursts now

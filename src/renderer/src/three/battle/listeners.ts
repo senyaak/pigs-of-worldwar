@@ -99,6 +99,7 @@ export const listen = (scene: SceneListeners): void => {
       hit: ({ pig, by }) => faces.hit(pig, by),
       crateSent: ({ id }) => airDropArt.open(id),
       crateLanded: ({ id }) => airDropArt.land(id),
+      crateCut: ({ id }) => airDropArt.cut(id),
       canopiesCut: () => airDropArt.cutAll(),
       cameraReset: () => chase.reset(),
       collected: (one) => onCollected({ ...one, result: 'taken' }),

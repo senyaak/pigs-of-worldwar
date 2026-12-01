@@ -1,4 +1,4 @@
-// Which pig a CONTACT round touches, if any.
+// Which pig — or crate — a CONTACT round touches, if any.
 //
 // A projectile in state 2 — the contact class, armed — turns to state 6 and
 // bursts on touching any body that is not a projectile or an effect
@@ -15,9 +15,11 @@
 
 import { originY } from './body'
 import { fromExeFrames } from './ballistics'
-import { PIG_RADIUS } from './obstacles'
+import { PIG_RADIUS, penetrates } from './obstacles'
 import type { Lob, Lobbed } from './grenade'
 import type { Pig } from './game'
+import type { Pickup } from './pickups'
+import type { Point } from './pose'
 
 /**
  * How big a round's own body is: the semi-axis its shape keeps.
@@ -91,6 +93,31 @@ export function pigTouching(
     const dy = at.y - originY(pig.position.y, pig.body)
     const dz = at.z - pig.position.z
     if (dx * dx + dy * dy + dz * dz <= TOUCH_REACH * TOUCH_REACH) return pig
+  }
+  return null
+}
+
+/**
+ * The crate a round's point is inside, or null — the CRATES, which are bodies
+ * in the exe (the pickup class, type 0x135B) but not in this engine's
+ * collision world (lib/game/obstacles.ts, `CRATE_TYPES` says why), so they are
+ * asked here beside the pig.
+ *
+ * Each is its own box out of its record (`Pickup.body`) at its resting place,
+ * met as `ObstacleField.stopper` meets a box: a point, with no radius of its
+ * own. `lift` is how far a crate still coming down is from that place — its
+ * descent's height less its ground (lib/game/airDrop.ts), 0 for one on the
+ * ground — so the box is met where the crate now is.
+ */
+export function crateTouching(
+  at: Point,
+  crates: readonly Pickup[],
+  lift: (id: Pickup['id']) => number
+): Pickup['id'] | null {
+  for (const crate of crates) {
+    const y = at.y - lift(crate.id)
+    if (y < crate.body.top || y > crate.body.bottom) continue
+    if (penetrates(crate.body, at.x, at.z, 0)) return crate.id
   }
   return null
 }
