@@ -57,12 +57,11 @@ in one go, so the first pickup cannot end the turn.
   box stops it at the map's solid boxes now
   ([../facts/vehicles.md](../facts/vehicles.md)); a pig, a crate and another
   vehicle's own box are not yet among them — #312.
-- **A leaning hull's round leaves level.** The hull leans with the ground now
-  ([../facts/vehicles.md](../facts/vehicles.md) § The hull leans with the
-  ground) and its barrel is drawn leaning with it, but the exe takes the shot's
-  bearing and elevation off the barrel's matrix, lean included
-  (`objects/barrels.md` § The round, 0x43EB70), and the remake still fires
-  along the box's yaw and the barrel's own tilt — senyaak/pigs-of-worldwar#363.
+- **A leaning hull's round is born at a level tip.** The round leaves along
+  the leaning barrel now, but the tip it is born at is the hull's yaw times
+  the hinge and the tilted tip, without the lean (`objects/barrels.md`,
+  attach 0x43E7B0, the tip 0x43EC90;
+  [../facts/vehicles.md](../facts/vehicles.md) § Not built yet) — #423.
 - **Breaking one.** 150 points in the table, read and not applied, exactly as a
   building's is. The manual: "it's best to abandon a vehicle before it is
   destroyed. Its death throes can cause you a large amount of damage."

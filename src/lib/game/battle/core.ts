@@ -7,7 +7,7 @@ import { createActuator } from '../actuator'
 import type { Actuator } from '../actuator'
 import { createAttack } from '../attack'
 import type { Attack } from '../attack'
-import { TIP_LIFT, barrelOf, barrelTip, carrierHeading } from '../barrel'
+import { TIP_LIFT, barrelBearing, barrelOf, barrelTip } from '../barrel'
 import type { BattleParts } from '../battle'
 import { localBrain } from '../brainPort'
 import type { BrainPort } from '../brainPort'
@@ -135,13 +135,15 @@ export function createCore(parts: BattleParts): BattleCore {
       if (!housing || !mountArmed(housing.mount, housing.kind)) return null
       const row = barrelOf(housing.mount, housing.kind)
       if (!row) return null
-      const from = barrelTip(housing.box, row, sights.angle())
+      const tilt = sights.angle()
+      const from = barrelTip(housing.box, row, tilt)
       // …and a tip under the ground is put over it (exe: objects/barrels.md,
       // 0x47A198). Y counts DOWN, so under is the larger number.
       const ground = query.height(from.x, from.z)
       if (from.y > ground) from.y = ground - TIP_LIFT
-      // …and it leaves the way the carrier points, whatever the pig faces.
-      return { from, heading: carrierHeading(housing.box), carrier: housing.id }
+      // …and it leaves the way the barrel points, a hull's lean and all,
+      // whatever the pig faces.
+      return { from, ...barrelBearing(housing.mount, housing.box, tilt, housing.lean), carrier: housing.id }
     },
     // …and the round comes out of the mount's own magazine (lib/game/magazine.ts).
     magazine: (pig) => indoors.inside(pig)?.magazine ?? null,

@@ -198,8 +198,9 @@ export const exitHeading = (mount: Building): number => -mount.box.turn
  * is not drawn from the clip's end on. Only the negated one is ever seen.
  *
  * The exe angle −a is a heading of π/2 + a (see `exitHeading`), which is the
- * bearing the mount's round leaves along (lib/game/barrel.ts, `carrierHeading`):
- * both are the negated yaw of the mount's matrix.
+ * bearing a building's round, or a level hull's, leaves along
+ * (lib/game/barrel.ts, `carrierHeading`): both are the negated yaw of the
+ * mount's matrix.
  */
 export const seatHeading = (mount: Building): Pig['heading'] => mount.box.turn + Math.PI / 2
 

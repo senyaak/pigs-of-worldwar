@@ -113,7 +113,7 @@ function fireFrom({ indoors, pillbox }: Scene, pig: Pig, skill: number): void {
     mines: { lay: () => false },
     sights: { refuse: () => {}, angle: () => 0 } as unknown as Sights,
     // Sat in the pillbox: the barrel is there (the gate on 45..49).
-    mount: () => ({ from: { x: 0, y: 0, z: 0 }, heading: 0, carrier: pillbox.id }),
+    mount: () => ({ from: { x: 0, y: 0, z: 0 }, heading: 0, aim: 0, carrier: pillbox.id }),
     magazine: (who) => indoors.inside(who)?.magazine ?? null,
     anim: { playOnce: () => {} } as unknown as Anim,
     clips: [],

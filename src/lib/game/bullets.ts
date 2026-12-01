@@ -25,7 +25,7 @@ import { heal, hurt, hurtPig, isDead, maxHealthFor } from './health'
 import { originY } from './body'
 import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
-import { clearsCarrier, shotHeading } from './barrel'
+import { clearsCarrier, shotAim, shotHeading } from './barrel'
 import type { Mounted } from './barrel'
 import type { Pig } from './game'
 import type { Mines } from './mines'
@@ -155,7 +155,8 @@ export interface Bullets {
    *
    * `mounted` overrides the muzzle for a gun that is not IN the hand: an
    * EMPLACED weapon's barrel belongs to the mount, its round is born at the
-   * barrel's tip and passes out through the mount's own box
+   * barrel's tip, leaves along the barrel's heading and elevation rather than
+   * the pig's and `aim`, and passes out through the mount's own box
    * (lib/game/barrel.ts).
    */
   fire(pig: Pig, aim: number, mounted?: Mounted): boolean
@@ -448,7 +449,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         skill,
         from,
         shotHeading(pig, mounted) + (jitter() / AIM_UNITS) * 2 * Math.PI,
-        aim + jitter()
+        shotAim(aim, mounted) + jitter()
       )
       if (!shot) throw new Error(`skill ${skill} is not a gun`)
       shot.id = named++

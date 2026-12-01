@@ -79,7 +79,7 @@ function fireFrom(seat: Building, skill: number, carrying: { skill: number; amou
     sights: { refuse: () => {}, angle: () => 0x200 } as unknown as Sights,
     // The pig is sat in the tank: the barrel is there (the gate on 45..49) and
     // the magazine is the tank's own.
-    mount: () => ({ from: { x: 0, y: 0, z: 0 }, heading: 0, carrier: seat.id }),
+    mount: () => ({ from: { x: 0, y: 0, z: 0 }, heading: 0, aim: 0x200, carrier: seat.id }),
     magazine: (who) => (who === pig ? seat.magazine : null),
     anim: { playOnce: () => {} } as unknown as Anim,
     clips: [],

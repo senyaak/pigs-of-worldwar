@@ -267,11 +267,13 @@ settle frame, the world's edge),
   (`objects/vehicle-collision.md` § The yaw, 0x4A83EE, 0x4A850E), and keeps
   only its x and z: a hull pitched on a slope covers less ground than `v`. The
   remake steps `v` along its heading whatever the lean — #381.
-- `[gap]` **A tank's round leaves level however its hull leans**: the exe
-  takes the shot's bearing and elevation off the barrel's matrix, which
-  carries the hull's lean (`objects/barrels.md` § The round, 0x43EB70); the
-  remake draws the barrel leaning and fires along the box's yaw and the
-  barrel's own tilt ([barrels.md](barrels.md)) — senyaak/pigs-of-worldwar#363.
+- `[gap]` **A leaning tank's round is born at a level tip.** The exe hangs the
+  barrel at the hull's 3×3 times its row and puts the tip down the barrel's
+  own matrix (`objects/barrels.md`, attach 0x43E7B0, the tip 0x43EC90), so the
+  tip leans with the hull; the remake's tip (`lib/game/barrel.ts`
+  `barrelTip`) turns by the hull's yaw alone, so on a leaning hull it is off
+  the drawn muzzle by the lean. The round's way out is the leaning barrel's
+  ([barrels.md](barrels.md)) — #423.
 - `[gap]` **Pigs, crates and other hulls are not bodies to it the way the
   exe's are**: a pig does not stop a hull (the ram knocks it from the box
   instead), a crate is not solid at all, and another vehicle is its record's

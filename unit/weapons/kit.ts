@@ -157,9 +157,9 @@ export function press(pigClass: number, skill: number, seated = false): Route {
     ejects: { begin: took('eject') },
     sights: { refuse: () => {} } as unknown as Sights,
     // A barrel to fire from, when the pig is meant to be sitting at one. The
-    // POINT and the HEADING are never used here — the ladder only asks whether
-    // there is one.
-    mount: () => (seated ? { from: { x: 0, y: 0, z: 0 }, heading: 0, carrier: 0 } : null),
+    // POINT, the HEADING and the AIM are never used here — the ladder only asks
+    // whether there is one.
+    mount: () => (seated ? { from: { x: 0, y: 0, z: 0 }, heading: 0, aim: 0, carrier: 0 } : null),
     anim: {} as unknown as Anim,
     clips: [],
     bark: () => {
