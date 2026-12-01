@@ -3,10 +3,11 @@
 // Read whole in `weapons/missiles.md` (the disasm repo): kind 34's row at
 // 0x4C2580, the powered state 4 (0x436A87), the pad's steering of the shot
 // parked on the pig (0x494829 → 0x435EB0 / 0x435EF0), the hand-detonate
-// 0x435B90, the a2 tests of both contact handlers (0x437F37, 0x438481) and
-// the destructor 0x433133. Every number asserted here says where it was
-// read; the frame-by-frame ones are the exe's per-frame arithmetic, stepped
-// once per `FRAME_SECONDS` (lib/game/jetpack.ts says why that clock).
+// 0x435B90, the a2 tests of both contact handlers (0x437F37, 0x438481; §
+// Meeting the ground, a body or a blast) and the destructor 0x433133. Every
+// number asserted here says where it was read; the frame-by-frame ones are
+// the exe's per-frame arithmetic, stepped once per `FRAME_SECONDS`
+// (lib/game/jetpack.ts says why that clock).
 
 import { test, expect } from '@playwright/test'
 
@@ -33,6 +34,8 @@ import {
 import { modeOf, readControls } from '../src/lib/game/controls'
 import type { Held, Situation } from '../src/lib/game/controls'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
+import { LAUNCH_HOLD } from '../src/lib/game/bodyTouch'
+import type { Bodies } from '../src/lib/game/bodyTouch'
 import { SKILL } from '../src/lib/game/skills'
 import { endsTurn } from '../src/lib/game/spend'
 import { yawOfHeading } from '../src/lib/game/targeting'
@@ -63,10 +66,24 @@ const field = (...at: { x: number; z: number }[]): Pig[] => {
 /** How high over the ground the stub hand holds the muzzle. */
 const HAND = 300
 
+/** No crate anywhere. */
+const NO_CRATES: Bodies['crates'] = { touching: () => null, touched: () => {} }
+
+interface RigOptions {
+  roll?: number
+  wet?: boolean
+  obstacles?: Bodies['obstacles']
+  crates?: Bodies['crates']
+}
+
 /** A guided missile over ground at height 0 (or water), recording what it
  * says. `roll` is the battle's stream, pinned; the hand is `HAND` over the
- * pig's feet. */
-const rig = (pigs: Pig[], { roll = 0, wet = false } = {}) => {
+ * pig's feet; the map's boxes and crates are none unless a spec hands some
+ * in. */
+const rig = (
+  pigs: Pig[],
+  { roll = 0, wet = false, obstacles = NO_OBSTACLES, crates = NO_CRATES }: RigOptions = {}
+) => {
   const events: BattleEvent[] = []
   const guided = createGuided(
     {
@@ -75,7 +92,8 @@ const rig = (pigs: Pig[], { roll = 0, wet = false } = {}) => {
       present: () => true,
       training: false,
       query: wet ? terrain(() => 0, () => ({ type: TILE_WATER | 4 })) : terrain(() => 0),
-      obstacles: NO_OBSTACLES,
+      obstacles,
+      crates,
       mines: { tread: () => false },
       random: () => roll,
       pose: { boneToWorld: (pig) => ({ x: pig.position.x, y: pig.position.y - HAND, z: pig.position.z }) }
@@ -355,4 +373,129 @@ test('it leaves with the ROCKET sample a tenth higher', { tag: '@nodata' }, () =
   // 110), index 44 of Audio/sfxday.srl, L_ROC.
   expect(BARREL_SOUND[SKILL.GUIDED_MISSILE]).toBe('guided')
   expect(BATTLE_SOUNDS.guided).toEqual({ sound: 'L_ROC', volume: 100, pitch: 110 })
+})
+
+// ——— What it MEETS besides the ground: both contact handlers ask only the
+// row's a2 of 3 (`weapons/missiles.md` § Meeting the ground, a body or a
+// blast: 0x437F37, 0x438481), and kind 34 is in state 4 for its whole
+// flight. ———
+
+/** Where an unsteered missile fired at 45° from a pig at the origin is
+ * after each frame, nothing in its way: entry k is after frame k + 1. */
+const flight = (frames: number): { x: number; y: number; z: number }[] => {
+  const [pig] = field({ x: 0, z: 0 })
+  const { guided, frame } = rig([pig])
+  guided.launch(pig, AIM_45)
+  const at: { x: number; y: number; z: number }[] = []
+  for (let k = 0; k < frames; k++) {
+    frame()
+    const one = guided.state().missile
+    if (one === null) throw new Error(`the twin missile ended on frame ${k + 1}`)
+    at.push({ x: one.x, y: one.y, z: one.z })
+  }
+  return at
+}
+
+/** Stand `pig` with its body's centre at `at` (a body with no art has its
+ * origin at its feet, lib/game/body.ts). */
+const standAt = (pig: Pig, at: { x: number; y: number; z: number }): void => {
+  pig.position = { x: at.x, y: at.y + pig.body.footOffset, z: at.z }
+}
+
+/** The frame the specs below put something in its way on: well past the
+ * launch hold, well short of the ground. */
+const MEET = 15
+
+test('R1 a box — a building, a vehicle, a prop — bursts it', { tag: '@nodata' }, () => {
+  const on = flight(MEET)[MEET - 1]
+  // A wall across the flight, just short of where it is on that frame.
+  const wall = on.z - 100
+  const [pig] = field({ x: 0, z: 0 })
+  const { guided, frame, blasts } = rig([pig], { obstacles: { stopper: (_x, _y, z) => (z > wall ? 1 : null) } })
+  guided.launch(pig, AIM_45)
+  // exe: weapons/missiles.md, 0x4382EB → 0x438330 → 0x438462 → 0x438481 —
+  // any body that is not a pig, a projectile or an effect.
+  expect(flyOut(frame, () => guided.live(), 60)).toBe(MEET)
+  expect(blasts()).toEqual([expect.objectContaining({ effect: GUIDED_EFFECT_ID })])
+})
+
+test('R1 a crate bursts it, and the crate is told it was touched', { tag: '@nodata' }, () => {
+  const on = flight(MEET)[MEET - 1]
+  const CRATE = 7
+  const touched: number[] = []
+  const [pig] = field({ x: 0, z: 0 })
+  const { guided, frame, blasts } = rig([pig], {
+    crates: {
+      touching: (at) => (Math.hypot(at.x - on.x, at.y - on.y, at.z - on.z) < 100 ? CRATE : null),
+      touched: (id) => {
+        touched.push(id)
+      }
+    }
+  })
+  guided.launch(pig, AIM_45)
+  // exe: 0x4382EB → 0x438462 → 0x438481 for the missile (a crate is type
+  // 0x135B); the pickup class's own slot 0x4664F0 for the crate, which drops
+  // if it is still under its canopy (0x4665B1..0x46664E).
+  expect(flyOut(frame, () => guided.live(), 60)).toBe(MEET)
+  expect(blasts()).toHaveLength(1)
+  expect(touched).toEqual([CRATE])
+})
+
+test('R1 the pig it bursts on takes the blast, and nothing from the touch', { tag: '@nodata' }, () => {
+  const on = flight(MEET)[MEET - 1]
+  const pigs = field({ x: 0, z: 0 }, { x: -9000, z: -9000 })
+  const [pig, other] = pigs
+  standAt(other, on)
+  const { guided, frame, blasts, events } = rig(pigs)
+  guided.launch(pig, AIM_45)
+  // exe: 0x4382D6 → 0x438462 → 0x438481 — a pig is type 0x1357.
+  expect(flyOut(frame, () => guided.live(), 60)).toBe(MEET)
+  expect(blasts()).toHaveLength(1)
+  // exe: 0x478735..0x478756 — `Pig::HitByProjectile` turns kind 0x22 away,
+  // so the touch gives nothing: all the pig takes is the blast's, inside its
+  // core the whole seventy-five, 9600 / 128 (0x433133, row 34 +0x0C).
+  const took = events.flatMap((event) => (event.kind === 'damaged' && event.pig === other.id ? [event.amount] : []))
+  expect(took).toEqual([GUIDED_DAMAGE / 128])
+})
+
+test('R3 its firer is no body to it for exactly the ten-frame launch hold', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles.md § The fire arms, the common shape — 16's arm
+  // writes 0x0A to the firer's hold (0x47AB14) and takes its body out of the
+  // world (0x47AB1E).
+  expect(LAUNCH_HOLD).toBe(10)
+  const at = flight(LAUNCH_HOLD + 1)
+  const last = at[LAUNCH_HOLD - 1]
+  const after = at[LAUNCH_HOLD]
+
+  // On the hold's last frame it flies through its firer…
+  {
+    const pigs = field({ x: 0, z: 0 })
+    const [pig] = pigs
+    const { guided, frame, blasts } = rig(pigs)
+    guided.launch(pig, AIM_45)
+    standAt(pig, last)
+    for (let k = 0; k < LAUNCH_HOLD; k++) frame()
+    expect(guided.live()).toBe(true)
+    expect(blasts()).toEqual([])
+  }
+  // …which any other pig there would have burst it on…
+  {
+    const pigs = field({ x: 0, z: 0 }, { x: -9000, z: -9000 })
+    const [pig, other] = pigs
+    standAt(other, last)
+    const { guided, frame, blasts } = rig(pigs)
+    guided.launch(pig, AIM_45)
+    expect(flyOut(frame, () => guided.live(), 60)).toBe(LAUNCH_HOLD)
+    expect(blasts()).toHaveLength(1)
+  }
+  // …and on the frame after it, its firer is a pig like any other.
+  {
+    const pigs = field({ x: 0, z: 0 })
+    const [pig] = pigs
+    const { guided, frame, blasts } = rig(pigs)
+    guided.launch(pig, AIM_45)
+    standAt(pig, after)
+    expect(flyOut(frame, () => guided.live(), 60)).toBe(LAUNCH_HOLD + 1)
+    expect(blasts()).toHaveLength(1)
+  }
 })

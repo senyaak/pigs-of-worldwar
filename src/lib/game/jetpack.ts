@@ -43,10 +43,9 @@ import type { DropState } from './parachute'
 import { WORLD_LIMIT, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import { skipsOnWater } from './waterContact'
-import { pigTouching } from './bodyTouch'
+import { bodyMet } from './bodyTouch'
+import type { Bodies } from './bodyTouch'
 import { LOB_STEP } from './lobs'
-import type { Obstruction } from './obstacles'
-import type { Pickup } from './pickups'
 import type { Point } from './pose'
 import type { Mines } from './mines'
 import type { Pig } from './game'
@@ -113,21 +112,10 @@ export interface JetpackWorld extends BlastWorld {
   /** Whatever is buried under a landing, set off as any projectile's landing
    * sets it off (0x437A50, lib/game/mines.ts). */
   mines: Pick<Mines, 'tread'>
-  /** The map's boxes — a building, a vehicle, a prop: touching one is a
-   * contact like a pig's (0x4382EB → 0x438330 → 0x438462). */
-  obstacles: Pick<Obstruction, 'stopper'>
-  /** …and the crates, which this engine keeps out of its collision world. */
-  crates: JetpackCrates
-}
-
-/** The crates as the pack meets them. */
-export interface JetpackCrates {
-  /** The crate the pack's point is in, on the ground or still coming down
-   * (lib/game/bodyTouch.ts, `crateTouching`), or null. */
-  touching(at: Point): Pickup['id'] | null
-  /** The crate's own side of the touch: one still under its canopy loses it
-   * and drops (0x4665B1..0x46664E, lib/game/airDrop.ts `touched`). */
-  touched(id: Pickup['id']): void
+  /** The map's boxes and its crates — what the pack meets besides the pigs
+   * (lib/game/bodyTouch.ts, `bodyMet`). */
+  obstacles: Bodies['obstacles']
+  crates: Bodies['crates']
 }
 
 /** The pack in the air. Game space; velocities are distances a FRAME. */
@@ -258,14 +246,8 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
    * under its canopy drops (0x4665B1..0x46664E).
    */
   const meets = (one: Pack, at: Point): boolean => {
-    if (world.obstacles.stopper(at.x, at.y, at.z) !== null) return true
-    const crate = world.crates.touching(at)
-    if (crate !== null) {
-      world.crates.touched(crate)
-      return true
-    }
     const pilot = one.pilot
-    return pigTouching(at, pilot === null ? undefined : pilot.id, pilot !== null, world.pigs()) !== null
+    return bodyMet(at, world, pilot === null ? undefined : pilot.id, pilot !== null)
   }
 
   /**

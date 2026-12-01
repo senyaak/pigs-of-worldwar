@@ -3,8 +3,9 @@
 //
 // Read whole in `weapons/missiles.md` (the disasm repo): kind 35's row at
 // 0x4C25A8, the state machine's arming arm 0x436961 and its exit 0x436A2D,
-// the seeking state 0x436ADD, the landscape handler's contact block
-// 0x437F37..0x437F45 and the destructor 0x433182. What the player sees:
+// the seeking state 0x436ADD, both contact handlers' a2 tests — the
+// landscape's 0x437F37..0x437F45 and the object's 0x438481 — and the
+// destructor 0x433182. What the player sees:
 //
 // - the missile leaves along the aim and the pig's heading at the gauge's
 //   charge, and for twelve frames it is an ordinary shot, falling;
@@ -13,9 +14,12 @@
 //   that moves (lib/game/targeting.ts places it) — and flies straight along
 //   the result at its launch speed;
 // - it bursts when it is within 512 of the point on every axis, when 250
-//   frames (and up to seven more) of seeking run out, or when it touches the
-//   ground; in water it goes out without a burst. Forty points over a field
-//   of 2048, the burst's own effect 0x49.
+//   frames (and up to seven more) of seeking run out, or when it touches
+//   anything — the ground, a pig, a box (a building, a vehicle, a prop) or a
+//   crate — falling or seeking alike; in water it goes out without a burst.
+//   Forty points over a field of 2048, the burst's own effect 0x49. The touch
+//   itself hurts nothing. Its own firer is no body to it for the ten-frame
+//   launch hold, and one like any other after it.
 //
 // Stepped in whole frames of the remake's flight clock, `FRAME_SECONDS`, as
 // the jetpack is and for its reason (lib/game/jetpack.ts): every per-frame
@@ -25,14 +29,17 @@
 // Not built yet, all of it #52: the targeting view wired into the battle
 // (lib/game/targetView.ts is its engine half), the press wiring into the fire
 // ladder, and the missile on screen (its model, trail, sounds and camera
-// mode 0x0A).
+// mode 0x0A). So nothing in the engine constructs one yet.
 //
 // Pure, game space (Y-down), like the rest of lib/game.
 
 import { FRAME_SECONDS } from './ballistics'
 import { HOMING_EFFECT_ID, burst } from './blast'
 import type { BlastWorld } from './blast'
+import { LAUNCH_HOLD, bodyMet } from './bodyTouch'
+import type { Bodies } from './bodyTouch'
 import { blastReach } from './grenade'
+import { LOB_STEP } from './lobs'
 import type { TerrainQuery } from './terrain'
 import type { Mines } from './mines'
 import type { Random } from './random'
@@ -93,6 +100,10 @@ export interface HomingWorld extends BlastWorld {
   /** Whatever is buried under a landing, set off as any projectile's landing
    * sets it off (0x437A50, lib/game/mines.ts). */
   mines: Pick<Mines, 'tread'>
+  /** The map's boxes and its crates: touching one is a contact like any
+   * other (0x438481; lib/game/bodyTouch.ts, `bodyMet`). */
+  obstacles: Bodies['obstacles']
+  crates: Bodies['crates']
   /** The battle's own stream: the fuse's jitter is drawn from it. */
   random: Random
 }
@@ -113,6 +124,9 @@ interface Missile {
   speed: number
   /** The state timer, counted up first thing every frame (0x436944). */
   timer: number
+  /** The frames since the launch, which the seek does not zero: what the
+   * firer's launch hold is counted against. */
+  age: number
   /** Whether it is seeking (state 5) rather than arming (state 0). */
   seeking: boolean
   /** The frames of seeking it has. */
@@ -178,8 +192,48 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     )
   }
 
-  /** One exe frame: the state machine, the physics step, what it lands on. */
+  /**
+   * What it is touching where it now is: water first, the landscape handler's
+   * own order, then the ground, a box, a crate and a pig. Every one of them
+   * but the water turns it to state 6 in either state, the arming fall or the
+   * seek — row +0x1C's 4 is the whole test, in both handlers (0x437F37,
+   * 0x438481). True when it has ended.
+   */
+  const touch = (one: Missile): boolean => {
+    // WATER first: the water arm douses a2 3 and 4 whatever the speed
+    // (0x437CBC) — out, with no burst (lib/game/waterContact.ts). The splash
+    // comes first either way, as every projectile's does (lib/game/lobs.ts).
+    const { query } = world
+    if (query.isWater(one.x, one.z) && one.y >= query.surface(one.x, one.z)) {
+      const on = { x: one.x, y: query.surface(one.x, one.z), z: one.z }
+      emit({ kind: 'splashed', at: on })
+      emit({ kind: 'doused', at: on })
+      missile = null
+      return true
+    }
+    // …then the ground (0x437F45).
+    const ground = query.height(one.x, one.z)
+    if (one.y >= ground) {
+      one.y = ground
+      if (world.mines.tread(one.x, one.z)) {
+        emit({ kind: 'mineTripped', at: { x: one.x, y: ground, z: one.z } })
+      }
+      blow(one)
+      return true
+    }
+    // …then a body (0x438481). The firer is out of the world for the launch
+    // hold its fire arm sets, ten frames (0x47AFED), and a body like any
+    // other after it.
+    if (bodyMet(one, world, one.by, one.age <= LAUNCH_HOLD)) {
+      blow(one)
+      return true
+    }
+    return false
+  }
+
+  /** One exe frame: the state machine, the physics step, what it meets. */
   const step = (one: Missile): void => {
+    one.age += 1
     one.timer += 1
     if (!one.seeking) {
       // State 0 counts the arming out, then 0x436A2D: gravity off, the timer
@@ -204,32 +258,18 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
         return
       }
     }
-    // The integrator: the position from the old velocity, then the force.
-    one.x += one.vx
-    one.y += one.vy
-    one.z += one.vz
+    // The integrator: the position from the old velocity, then the force —
+    // the move in pieces no longer than a lob's, so a frame of up to 399
+    // cannot carry it through a pig or a wall (lib/game/lobs.ts, `LOB_STEP`;
+    // lib/game/guided.ts does the same).
+    const pieces = Math.max(1, Math.ceil(Math.hypot(one.vx, one.vy, one.vz) / LOB_STEP))
+    for (let piece = 0; piece < pieces; piece++) {
+      one.x += one.vx / pieces
+      one.y += one.vy / pieces
+      one.z += one.vz / pieces
+      if (touch(one)) return
+    }
     if (!one.seeking) one.vy += ARMING_GRAVITY
-    // WATER first, the landscape handler's own order: row +0x1C's low byte is
-    // 4, and the water arm douses 3 and 4 whatever the speed (0x437CBC) —
-    // out, with no burst (lib/game/waterContact.ts). The splash comes first
-    // either way, as every projectile's does (lib/game/lobs.ts).
-    const { query } = world
-    if (query.isWater(one.x, one.z) && one.y >= query.surface(one.x, one.z)) {
-      const on = { x: one.x, y: query.surface(one.x, one.z), z: one.z }
-      emit({ kind: 'splashed', at: on })
-      emit({ kind: 'doused', at: on })
-      missile = null
-      return
-    }
-    // …then the ground: the same byte sets state 6 in any state (0x437F45).
-    const ground = query.height(one.x, one.z)
-    if (one.y >= ground) {
-      one.y = ground
-      if (world.mines.tread(one.x, one.z)) {
-        emit({ kind: 'mineTripped', at: { x: one.x, y: ground, z: one.z } })
-      }
-      blow(one)
-    }
   }
 
   return {
@@ -246,6 +286,7 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
         yaw: yawOfHeading(pig.heading),
         speed: launchSpeed(charge),
         timer: 0,
+        age: 0,
         seeking: false,
         fuse: SEEK_FRAMES + Math.floor(world.random() * (SEEK_JITTER + 1)),
         target: { x: target.x, y: target.y, z: target.z },

@@ -3,7 +3,9 @@
 // Read whole in `weapons/targeting.md` and `weapons/missiles.md` (the disasm
 // repo): the weapon-in-hand handler 0x493BB0, the placement press
 // 0x4938C0..0x493A89, the snap 0x497B40, kind 35's row at 0x4C25A8, the
-// arming arm 0x436961 / 0x436A2D and the seeking state 0x436ADD. Every number
+// arming arm 0x436961 / 0x436A2D, the seeking state 0x436ADD and both
+// contact handlers, 0x4377D0 and 0x4381F0 (§ Meeting the ground, a body or a
+// blast). Every number
 // asserted here says where it was read; the frame-by-frame ones are the exe's
 // per-frame arithmetic, stepped once per `FRAME_SECONDS` (lib/game/jetpack.ts
 // says why that clock).
@@ -14,6 +16,9 @@ import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { HOMING_EFFECT_ID } from '../src/lib/game/blast'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import { LAUNCH_HOLD, TOUCH_REACH } from '../src/lib/game/bodyTouch'
+import type { Bodies } from '../src/lib/game/bodyTouch'
+import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import {
   ARMING_FRAMES,
   ARMING_GRAVITY,
@@ -60,9 +65,23 @@ const field = (...at: { x: number; z: number }[]): Pig[] => {
   return game.players.flatMap((player) => player.pigs)
 }
 
+/** No crate anywhere. */
+const NO_CRATES: Bodies['crates'] = { touching: () => null, touched: () => {} }
+
+interface RigOptions {
+  roll?: number
+  wet?: boolean
+  obstacles?: Bodies['obstacles']
+  crates?: Bodies['crates']
+}
+
 /** A homing missile over ground at height 0 (or water), recording what it
- * says. `roll` is the battle's stream, pinned. */
-const rig = (pigs: Pig[], { roll = 0, wet = false } = {}) => {
+ * says. `roll` is the battle's stream, pinned; the map's boxes and crates are
+ * none unless a spec hands some in. */
+const rig = (
+  pigs: Pig[],
+  { roll = 0, wet = false, obstacles = NO_OBSTACLES, crates = NO_CRATES }: RigOptions = {}
+) => {
   const events: BattleEvent[] = []
   const homing = createHoming(
     {
@@ -72,6 +91,8 @@ const rig = (pigs: Pig[], { roll = 0, wet = false } = {}) => {
       training: false,
       query: wet ? terrain(() => 0, () => ({ type: TILE_WATER | 4 })) : terrain(() => 0),
       mines: { tread: () => false },
+      obstacles,
+      crates,
       random: () => roll
     },
     (event) => events.push(event)
@@ -334,4 +355,225 @@ test.describe('the flight', () => {
     expect(homing.launch(pig, { x: 0, y: -500, z: 0 }, AIM_45, GAUGE_FULL, { x: 8000, y: 0, z: 0 })).toBe(true)
     expect(homing.launch(pig, { x: 0, y: -500, z: 0 }, AIM_45, GAUGE_FULL, { x: 8000, y: 0, z: 0 })).toBe(false)
   })
+})
+
+// ——— What it MEETS: both contact handlers, read to their last `ret`
+// (`weapons/missiles.md` § Meeting the ground, a body or a blast). Kind 35 is
+// in state 0, the twelve falling frames, or state 5, the seek, whenever it
+// touches anything, and both handlers ask only the row's a2 of 4. ———
+
+/** Where it flies from, what it is fired at and where it is going: launched
+ * along heading 0 (+z here) and falling that way for twelve frames, then
+ * turning onto a point far off along +x. */
+const FROM = { x: 0, y: -500, z: 0 }
+const TARGET = { x: 30000, y: -500, z: 0 }
+
+interface Sample {
+  at: Point
+  seeking: boolean
+}
+
+/** The flight frame by frame with nothing in its way: entry k is where it is
+ * after frame k + 1, and whether it is seeking then. */
+const flight = (frames: number, target: Point = TARGET): Sample[] => {
+  const [pig] = field({ x: 0, z: 0 })
+  const { homing, frame } = rig([pig])
+  homing.launch(pig, FROM, AIM_45, GAUGE_FULL, target)
+  const samples: Sample[] = []
+  for (let k = 0; k < frames; k++) {
+    frame()
+    const one = homing.state().missile
+    if (one === null) throw new Error(`the twin missile ended on frame ${k + 1}`)
+    samples.push({ at: { x: one.x, y: one.y, z: one.z }, seeking: one.seeking })
+  }
+  return samples
+}
+
+/** Stand `pig` with its body's centre at `at` (a body with no art has its
+ * origin at its feet, lib/game/body.ts). */
+const standAt = (pig: Pig, at: Point): void => {
+  pig.position = { x: at.x, y: at.y + pig.body.footOffset, z: at.z }
+}
+
+/** The firer at the origin and one other pig, far off until a spec stands it
+ * somewhere. */
+const firerAndOne = (): { pig: Pig; other: Pig; pigs: Pig[] } => {
+  const pigs = field({ x: 0, z: 0 }, { x: -9000, z: -9000 })
+  return { pig: pigs[0], other: pigs[1], pigs }
+}
+
+/** Fly it until it is gone or `limit` frames have passed: how many frames it
+ * flew, and whether it was seeking on its last frame alive. */
+const flyOut = (
+  homing: ReturnType<typeof createHoming>,
+  frame: () => void,
+  limit: number
+): { frames: number; seeking: boolean } => {
+  let frames = 0
+  let seeking = false
+  while (homing.live() && frames < limit) {
+    const one = homing.state().missile
+    seeking = one !== null && one.seeking
+    frame()
+    frames++
+  }
+  return { frames, seeking }
+}
+
+/** Which frame of the twin flight is the first one seeking. */
+const FIRST_SEEK = ARMING_FRAMES + 1
+
+test('the twin flight: falling along +z for twelve frames, then seeking', { tag: '@nodata' }, () => {
+  const samples = flight(30)
+  // exe: weapons/missiles.md, 0x436961 / 0x436A2D — state 0 until the timer
+  // is past 12, state 5 from the next frame.
+  expect(samples.slice(0, ARMING_FRAMES).every((one) => !one.seeking)).toBe(true)
+  expect(samples[FIRST_SEEK - 1].seeking).toBe(true)
+  // Far from every other point the specs below stand something on.
+  expect(samples[4].at.z).toBeGreaterThan(1000)
+})
+
+for (const [state, frame] of [
+  ['falling', 5],
+  ['seeking', 40]
+] as const) {
+  test(`R1 ${state}, it bursts on the pig it touches, and the touch itself hurts nothing`, { tag: '@nodata' }, () => {
+    const on = flight(frame)[frame - 1]
+    expect(on.seeking).toBe(state === 'seeking')
+    const { pig, other, pigs } = firerAndOne()
+    standAt(other, on.at)
+    const { homing, frame: step, blasts, events } = rig(pigs)
+    homing.launch(pig, FROM, AIM_45, GAUGE_FULL, TARGET)
+    const flown = flyOut(homing, step, 60)
+    // exe: weapons/missiles.md, 0x4382D6 → 0x438462 → 0x438481 — a pig is
+    // type 0x1357, and a2 4 sets state 6 in either state.
+    expect(homing.live()).toBe(false)
+    expect(flown.frames).toBe(frame)
+    expect(flown.seeking).toBe(state === 'seeking')
+    expect(blasts()).toHaveLength(1)
+    const [blast] = blasts()
+    // exe: 0x43614C → 0x433182 — the destructor's burst, effect 0x49, where
+    // it met the pig: the two bodies' semi-axes end to end
+    // (lib/game/bodyTouch.ts).
+    expect(blast.effect).toBe(HOMING_EFFECT_ID)
+    expect(Math.hypot(blast.at.x - on.at.x, blast.at.y - on.at.y, blast.at.z - on.at.z)).toBeLessThanOrEqual(
+      TOUCH_REACH
+    )
+    // exe: 0x478735..0x478756 — `Pig::HitByProjectile` turns kind 0x23 away,
+    // so the touch gives nothing: all the pig takes is the blast's, inside
+    // its core the whole forty, 5120 / 128 (0x433182, row 35 +0x0C).
+    const took = events.flatMap((one) => (one.kind === 'damaged' && one.pig === other.id ? [one.amount] : []))
+    expect(took).toEqual([HOMING_DAMAGE / 128])
+  })
+
+  test(`R1 ${state}, a box — a building, a vehicle, a prop — bursts it`, { tag: '@nodata' }, () => {
+    const on = flight(frame)[frame - 1]
+    // A wall across the flight just short of where it is on that frame: a
+    // plane of z while it falls along +z, of x once it turns onto +x.
+    const wall = state === 'falling' ? on.at.z - 100 : on.at.x - 100
+    const inWall = (x: number, z: number): boolean => (state === 'falling' ? z > wall : x > wall)
+    const [pig] = field({ x: 0, z: 0 })
+    const { homing, frame: step, blasts } = rig([pig], {
+      obstacles: { stopper: (x, _y, z) => (inWall(x, z) ? 1 : null) }
+    })
+    homing.launch(pig, FROM, AIM_45, GAUGE_FULL, TARGET)
+    const flown = flyOut(homing, step, 60)
+    // exe: 0x4382EB → 0x438330 → 0x438462 → 0x438481 — any body that is not a
+    // pig, a projectile or an effect, in either state.
+    expect(homing.live()).toBe(false)
+    expect(flown.frames).toBe(frame)
+    expect(flown.seeking).toBe(state === 'seeking')
+    expect(blasts()).toHaveLength(1)
+    expect(blasts()[0].effect).toBe(HOMING_EFFECT_ID)
+  })
+
+  test(`R1 ${state}, a crate bursts it, and the crate is told it was touched`, { tag: '@nodata' }, () => {
+    const on = flight(frame)[frame - 1]
+    const CRATE = 7
+    const touched: number[] = []
+    const [pig] = field({ x: 0, z: 0 })
+    const { homing, frame: step, blasts } = rig([pig], {
+      crates: {
+        touching: (at) => (Math.hypot(at.x - on.at.x, at.y - on.at.y, at.z - on.at.z) < 100 ? CRATE : null),
+        touched: (id) => {
+          touched.push(id)
+        }
+      }
+    })
+    homing.launch(pig, FROM, AIM_45, GAUGE_FULL, TARGET)
+    const flown = flyOut(homing, step, 60)
+    // exe: 0x4382EB → 0x438462 → 0x438481 for the missile (a crate is type
+    // 0x135B); the pickup class's own slot 0x4664F0 for the crate, which
+    // drops if it is still under its canopy (0x4665B1..0x46664E).
+    expect(homing.live()).toBe(false)
+    expect(flown.frames).toBe(frame)
+    expect(flown.seeking).toBe(state === 'seeking')
+    expect(blasts()).toHaveLength(1)
+    expect(touched).toEqual([CRATE])
+  })
+}
+
+test('R1 seeking, the ground bursts it as well', { tag: '@nodata' }, () => {
+  // A point under the ground: the seek dives at it.
+  const [pig] = field({ x: 0, z: 0 })
+  const { homing, frame, blasts } = rig([pig])
+  homing.launch(pig, FROM, AIM_45, GAUGE_FULL, { x: 3000, y: 3000, z: 3000 })
+  const flown = flyOut(homing, frame, 200)
+  // exe: weapons/missiles.md, 0x437F37..0x437F45 — a2 4 sets state 6 on
+  // the landscape, with no state test.
+  expect(homing.live()).toBe(false)
+  expect(flown.seeking).toBe(true)
+  expect(blasts()).toHaveLength(1)
+  expect(blasts()[0].at.y).toBeCloseTo(0, 6)
+})
+
+test('R2 seeking, into water it goes out without a burst', { tag: '@nodata' }, () => {
+  const [pig] = field({ x: 0, z: 0 })
+  const { homing, frame, blasts, events } = rig([pig], { wet: true })
+  homing.launch(pig, FROM, AIM_45, GAUGE_FULL, { x: 3000, y: 3000, z: 3000 })
+  const flown = flyOut(homing, frame, 200)
+  // exe: weapons/missiles.md, 0x437CC2 — a2 4 is doused whatever the speed
+  // and the state: no burst.
+  expect(homing.live()).toBe(false)
+  expect(flown.seeking).toBe(true)
+  expect(blasts()).toHaveLength(0)
+  expect(events.some((one) => one.kind === 'doused')).toBe(true)
+})
+
+test('R3 its firer is no body to it for exactly the ten-frame launch hold', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles.md, 0x47AFED — the fire arm writes 0x0A to the
+  // firer's hold and takes its body out of the world (0x47AFF6..0x47AFFC).
+  expect(LAUNCH_HOLD).toBe(10)
+  const samples = flight(LAUNCH_HOLD + 1)
+  const last = samples[LAUNCH_HOLD - 1]
+  const after = samples[LAUNCH_HOLD]
+
+  // On the hold's last frame it flies through its firer…
+  {
+    const { pig, pigs } = firerAndOne()
+    const { homing, frame, blasts } = rig(pigs)
+    homing.launch(pig, FROM, AIM_45, GAUGE_FULL, TARGET)
+    standAt(pig, last.at)
+    for (let k = 0; k < LAUNCH_HOLD; k++) frame()
+    expect(homing.live()).toBe(true)
+    expect(blasts()).toEqual([])
+  }
+  // …which any other pig there would have burst it on…
+  {
+    const { pig, other, pigs } = firerAndOne()
+    standAt(other, last.at)
+    const { homing, frame, blasts } = rig(pigs)
+    homing.launch(pig, FROM, AIM_45, GAUGE_FULL, TARGET)
+    expect(flyOut(homing, frame, 60).frames).toBe(LAUNCH_HOLD)
+    expect(blasts()).toHaveLength(1)
+  }
+  // …and on the frame after it, its firer is a pig like any other.
+  {
+    const { pig, pigs } = firerAndOne()
+    const { homing, frame, blasts } = rig(pigs)
+    homing.launch(pig, FROM, AIM_45, GAUGE_FULL, TARGET)
+    standAt(pig, after.at)
+    expect(flyOut(homing, frame, 60).frames).toBe(LAUNCH_HOLD + 1)
+    expect(blasts()).toHaveLength(1)
+  }
 })

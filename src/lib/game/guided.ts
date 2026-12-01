@@ -13,10 +13,12 @@
 // - the walk keys fly it, 0x40 of a turn (5.6°) a frame on either axis: UP
 //   noses it down, DOWN noses it up, LEFT and RIGHT turn it. Its nose never
 //   goes vertical (`pitchBy`);
-// - it goes off on whatever it touches — the ground, a pig, a box — after 750
-//   frames and up to seven more of flight, or the moment FIRE is pressed
-//   again: 75 points at the core over a field of 2048, effect 0x48. In water
-//   it goes out without a burst.
+// - it goes off on whatever it touches — the ground, a pig, a box, a crate —
+//   after 750 frames and up to seven more of flight, or the moment FIRE is
+//   pressed again: 75 points at the core over a field of 2048, effect 0x48.
+//   The touch itself hurts nothing; the burst does. Its own firer is no body
+//   to it for the ten-frame launch hold, and one like any other after it. In
+//   water it goes out without a burst.
 //
 // Stepped in whole frames of the remake's flight clock, `FRAME_SECONDS`, as
 // the jetpack and the homing missile are and for their reason
@@ -28,14 +30,14 @@
 import { FRAME_SECONDS } from './ballistics'
 import { GUIDED_EFFECT_ID, burst } from './blast'
 import type { BlastWorld } from './blast'
-import { LAUNCH_HOLD, pigTouching } from './bodyTouch'
+import { LAUNCH_HOLD, bodyMet } from './bodyTouch'
+import type { Bodies } from './bodyTouch'
 import { muzzleOffset } from './bullets'
 import { GAUGE_FULL } from './gauge'
 import { blastReach } from './grenade'
 import { LOB_STEP } from './lobs'
 import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
-import type { Obstruction } from './obstacles'
 import type { TerrainQuery } from './terrain'
 import type { Mines } from './mines'
 import type { Random } from './random'
@@ -108,8 +110,10 @@ export function padTurn(walk: number, turn: number): { pitch: number; yaw: numbe
 
 export interface GuidedWorld extends BlastWorld {
   query: TerrainQuery
-  /** The map's boxes: touching one is a contact like any other (0x438481). */
-  obstacles: Obstruction
+  /** The map's boxes and its crates: touching one is a contact like any
+   * other (0x438481; lib/game/bodyTouch.ts, `bodyMet`). */
+  obstacles: Bodies['obstacles']
+  crates: Bodies['crates']
   /** Whatever is buried under a landing, set off as any projectile's landing
    * sets it off (0x437A50, lib/game/mines.ts). */
   mines: Pick<Mines, 'tread'>
@@ -210,9 +214,9 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
 
   /**
    * What it is touching where it now is: water first, the landscape handler's
-   * own order, then the ground, a box and a pig. Every one of them but the
-   * water turns it to state 6 — the row's a2 of 3 is the whole test, in both
-   * handlers (0x437F37, 0x438481). True when it has ended.
+   * own order, then the ground, a box, a crate and a pig. Every one of them
+   * but the water turns it to state 6 — the row's a2 of 3 is the whole test,
+   * in both handlers (0x437F37, 0x438481). True when it has ended.
    */
   const touch = (one: Missile): boolean => {
     const { query } = world
@@ -234,13 +238,10 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       blow(one)
       return true
     }
-    // The firer is out of the world for its launch hold (0x47A241), and
-    // a body like any other after it (`weapons/missiles.md`).
-    const hold = one.timer <= LAUNCH_HOLD
-    if (
-      world.obstacles.stopper(one.x, one.y, one.z) !== null ||
-      pigTouching(one, one.by, hold, world.pigs()) !== null
-    ) {
+    // The firer is out of the world for the launch hold its fire arm sets,
+    // ten frames (0x47AB14, 0x47AB1E), and a body like any other after it
+    // (`weapons/missiles.md`).
+    if (bodyMet(one, world, one.by, one.timer <= LAUNCH_HOLD)) {
       blow(one)
       return true
     }

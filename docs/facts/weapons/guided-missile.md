@@ -21,12 +21,21 @@ it (`three/battle/watch.ts`).
   nose never reaches straight up or straight down: a turn that would take it
   there is refused (0x435EB0). The yaw is free (0x435EF0). While it flies the
   pig is not driven at all.
-- `[exe]` **It goes off** on the ground, a box or a pig — on any contact, in
-  both handlers (0x437F37, 0x438481) — or by itself after 750 frames and up
-  to seven more (0x436AB0), thirty seconds at the exe's frame: seventy-five
-  points at the core over 2048, force 5200, effect 0x48 (0x433133). Its
-  firer is out of the world for the ten-frame launch hold (0x47A241). Into
-  water it goes out without a burst (0x437CC2).
+- `[exe]` **It goes off** on whatever it touches — the ground, a pig, a
+  building, a vehicle, a prop or a crate, in both handlers (0x437F37,
+  0x438481; `weapons/missiles.md` § Meeting the ground, a body or a blast) —
+  or by itself after 750 frames and up to seven more (0x436AB0), thirty
+  seconds at the exe's frame: seventy-five points at the core over 2048,
+  force 5200, effect 0x48 (0x433133). The touch itself gives nothing: a pig
+  turns kind 34 away (0x478735..0x478756), and the rest take only the blast;
+  a crate still under its canopy drops (0x4665B1..0x46664E). Its firer is
+  out of the world for the ten-frame launch hold (0x47AB14, 0x47AB1E) and a
+  pig like any other after it. Into water it goes out without a burst
+  (0x437CC2). The engine meets the bodies as the homing missile does
+  (`lib/game/bodyTouch.ts`, `bodyMet`).
+- `[gap]` **A blast or another projectile does not set it off yet**: whether
+  a blast's sweep reaches a flying projectile is not read
+  (senyaak/pigs-disasm#126 asks it of the jetpack).
 - `[exe]` **A second FIRE press blows it up where it is**, from its first
   frame: row 34 carries the hand-detonate flag and its flight state is never
   one the routine turns away (0x494839, 0x435BB3..0x435BCD).
