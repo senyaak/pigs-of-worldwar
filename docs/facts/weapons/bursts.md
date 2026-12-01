@@ -42,6 +42,25 @@
   for three**. `weapons/fire/burst.md`,
   `weapons/fire/hit-by-projectile.md`. The AI prices them so
   (`volleyDamageOf`).
+- `[exe]` **Each round's knock adds to the speed the body has when it
+  lands.** `Pig::HitByProjectile` hands its 48 to 0x4A9260, which ADDS it to
+  the body's velocity along the round's own launch pitch and bearing
+  (0x478AA1, `weapons/fire/hit-by-projectile.md`), so a
+  burst's later round puts its 48 on top of whatever the flight has made of
+  the earlier ones by then, four frames on for 9 and 10, five for 14, ten for
+  8 — not a fresh throw of the burst's running total. Built as `Knock` in
+  lib/game/bullets.ts, the body's speed read through `Battle.motion`
+  (lib/game/battle/flight.ts `motionOf`); a volley's pellets, landing with no
+  frame between them, sum the same way
+  ([../knock-and-throw.md](../knock-and-throw.md)).
+- `[measured]` **What the gun bench's dummy takes**
+  (`e2e/000/proving-bench-guns.spec.ts`, every round level, so every knock a
+  level add that skims the dummy along the strip): 8 lands all three rounds,
+  45; 9 all eleven, the whole 44, the dummy still moving when each later
+  round adds its 48 (it leaves at 75, 88 … 150 a frame); 10 seven, the
+  third that pays finding 2 of the grunt's 50 left, so the dummy dies on
+  it; 14 four, 30, the throws taking the dummy off the rounds' path before
+  the sixth.
 - `[exe]` **A hit on the shooter cuts its burst short.** `Pig::TakeDamage`
   clears the burst flag (0x467BD6) on every call with an amount that is not
   zero, whatever the cause — a blow, water, poison, a fall — and the pig's
@@ -66,12 +85,3 @@
   (0x479CF5); neither
   is read through (`weapons/fire/burst.md`, "What is still open"), so neither is
   built.
-- `[gap]` **A round landing on a later frame re-throws the body with the
-  burst's running total of knock** — the volley's rule
-  ([../knock-and-throw.md](../knock-and-throw.md), `bullets.land`), which
-  equals the exe's ADD (0x4A9260) only for rounds landing in one frame; across
-  the frames of a burst the exe adds 48 to the speed the body has by then. On
-  the gun bench the machine gun throws the dummy clear after four rounds, at a
-  running total of 192, so it takes 20 of the 44 a whole burst could pay; the
-  heavy M-gun likewise takes 40 of its 88, and the flame thrower, thrown clear
-  after three rounds at 144, 30 of its 102.
