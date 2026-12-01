@@ -40,7 +40,7 @@ import type { Mines } from './mines'
 import type { BlastWorld } from './blast'
 import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
-import { clearsCarrier, shotHeading } from './barrel'
+import { clearsCarrier, shotAim, shotHeading } from './barrel'
 import type { Mounted } from './barrel'
 import { FRAME_SECONDS } from './ballistics'
 import type { Random } from './random'
@@ -91,7 +91,8 @@ export interface LobWorld extends BlastWorld {
 }
 
 export interface Lobs {
-  /** Throw one from this pig at `aim`, with the gauge's `charge` behind it.
+  /** Throw one from this pig at `aim`, with the gauge's `charge` behind it —
+   * or, `mounted`, from its mount's barrel and along it (lib/game/barrel.ts).
    * False if what it holds is not lobbed, or there is no hand to throw from. */
   throwOne(pig: Pig, aim: number, charge: number, mounted?: Mounted): boolean
   /**
@@ -420,8 +421,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // (lib/game/barrel.ts).
       const from = mounted ? mounted.from : world.pose.boneToWorld(pig, HAND_BONE, THROW_FROM)
       if (!from) return false
-      // …and it leaves the way the CARRIER points, not the pig (lib/game/barrel.ts).
-      const shot = lob(skill, from, shotHeading(pig, mounted), aim, charge, world.random)
+      // …and it leaves the way the BARREL points, not the pig (lib/game/barrel.ts).
+      const shot = lob(skill, from, shotHeading(pig, mounted), shotAim(aim, mounted), charge, world.random)
       if (!shot) return false
       shot.id = named++
       shot.owner = pig.id
