@@ -61,6 +61,18 @@ export const flyOn = (core: BattleCore, delta: number): void => {
   }
 }
 
+/** The velocity a pig is moving at (`Battle.motion`): its flight's — the acting
+ * pig's on `state.loco`, anybody else's in `tumbles` — and none for a body on
+ * the ground, the get-up after a landing included. What a bullet's knock adds
+ * to (lib/game/bullets.ts `Knock`). */
+export const motionOf = (core: BattleCore, pig: Pig): Velocity => {
+  const { game, tumbles, state } = core
+  const flight = pig === game.currentPig ? state.loco : tumbles.flight(pig)
+  if (flight === undefined || flight.airborne === null) return { vx: 0, vy: 0, vz: 0 }
+  const { vx, vy, vz } = flight.airborne
+  return { vx, vy, vz }
+}
+
 /** A pig THROWN by a blow (`Battle.fling`): the acting pig's flight goes on
  * `state.loco`, anybody else's to `tumbles`. */
 export const fling = (
