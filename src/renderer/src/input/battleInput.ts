@@ -244,7 +244,8 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
    * пропустить ход." A shelter's own list is empty (lib/game/buildings.ts), so
    * the menu comes up with the one entry it always adds and that entry is SKIP
    * TURN — which is exactly what a pig sitting one turn out in a bomb shelter
-   * should be able to reach and nothing else.
+   * should be able to reach. The one thing the exe adds of the pig's own is its
+   * 57..59, after the mount's cells (lib/game/indoors.ts, `choosableIn`).
    */
   const choosable = (): { skill: number; amount: number }[] => {
     const game = host.game()
