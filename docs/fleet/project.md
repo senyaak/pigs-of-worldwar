@@ -107,12 +107,14 @@ play it and say where it departs. Until then, in fleet work:
   built. Neither is put to the owner.
 - The enemy AI is read from the exe like the rest: [../ai.md](../ai.md)'s
   "our own brain" waits until after rc1.
-- The one departure before rc1: the computer walks. On the PC release its pigs
-  never do, because the path search's bounds test refuses every goal the
-  clamp hands it (`ai/walk.md` § The refusal, 0x461AD8..0x461B0F). The owner
-  ruled that rc1 fixes it: the remake builds the exe's own walk with that test
-  the right way round, `[deliberate]`, citing the note. Everything else about
-  the walk is the exe's.
+- A defect of the exe itself — its own code written to do a thing and a
+  mistake stopping it — is fixed only on the owner's ruling, as an `[exe-fix]`
+  listed in [../facts/exe-fixes.md](../facts/exe-fixes.md): the narrowest
+  change that lets the exe's code do what it was written to do. It is a fix,
+  not a departure. A defect found without a ruling is built as the exe has it
+  and goes on the planner's list for the owner.
+- The one ruled so far: the computer walks (`ai/walk.md` § The refusal, the
+  path search's bounds test written the wrong way round).
 - `needs-owner` is left for what no source holds: what the remake does where
   the original has nothing.
 

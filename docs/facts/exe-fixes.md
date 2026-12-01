@@ -1,0 +1,26 @@
+# The exe's defects the remake fixes
+
+The remake is the PC exe one to one ([../fleet/project.md](../fleet/project.md)
+§ Sources), with one kind of exception: a defect of the exe itself, where the
+exe's own code is written to do a thing and a mistake in it stops it. Such a
+defect is fixed, and only on the owner's ruling. Every fix:
+
+- is tagged `[exe-fix]` wherever the behaviour is stated, and listed here;
+- cites the disasm note that proves the defect and the address of the mistake;
+- is the narrowest change that lets the exe's own code do what it was written
+  to do. Everything around it stays the exe's.
+
+An `[exe-fix]` is not a departure and not an open question: it is not
+"corrected" back to the exe, and it is not widened into a redesign.
+
+## The fixes
+
+- **The computer walks.** `[exe-fix]` On the PC release a computer pig never
+  walks on its own: every walk goes through the clamp 0x44A170, which keeps
+  the goal inside the map, and then through the path search's bounds test
+  0x461AD8..0x461B0F, which refuses every goal inside the map, so the search
+  never runs, the walk 0x444920 fails on its first step, and the pig fires
+  from where it stands or drops its plan (`ai/walk.md` § The refusal;
+  `ai/walk-goals.py`: all 3028 opening walks of the 61 maps refused). The
+  rest of the walk is whole in the exe. The remake builds that walk with the
+  test the right way round. The owner's ruling, 2026-12-01: «Чини».
