@@ -35,6 +35,8 @@
 // Pure data and one reach test. No state — who is actually inside is
 // `lib/game/indoors.ts`.
 
+import type { Slot } from './inventory'
+
 /** The BUILDINGS group of the object name table, in its own order, so the index
  * into this array plus one IS the kind the exe uses. */
 export const BUILDING_NAMES = ['BIG_GUN', 'M_TENT1', 'M_TENT2', 'PILLBOX', 'SHELTER', 'TENT_S']
@@ -133,20 +135,40 @@ export const TENT_BOOST = 0x1900 / 128
  * - and skills 45 and 46 are the two whose fire arm bails unless the pig is
  *   inside something at all (`[pig+0x170]`, 0x47b5ec / 0x47b6b7).
  *
- * The BIG_GUN's barrel moves too and its weapon is NOT established: the AI
- * scores 39 ARTILLERY RANGE differently for a pig inside one (0x4429c9), which
- * is a hint and not a reading. `[gap]` — it stays empty until that is read.
+ * **Three rounds of each.** `[exe]` the PILLBOX's arm of the constructor
+ * (0x43F439) writes the two cells of the building's own magazine at
+ * `[bld+0x84]` as {45, 3} and {46, 3} and its count as two (0x43F43E,
+ * 0x43F454, 0x43F46A): the register still holding the kind is reused as the
+ * amount, and nothing else writes those cells (`weapons/artillery.md` § The
+ * gun owns the shells; `skills/menu.md` § A building's magazine). No building
+ * gets the unlimited −1. The rounds are the BUILDING's, so they outlast whoever
+ * is inside: each mount carries its own copy (lib/game/indoors.ts,
+ * `Building.magazine`), and a shot from the seat is paid out of it
+ * (lib/game/magazine.ts, the building's arm 0x469857..0x4698B5).
+ *
+ * The BIG_GUN's barrel moves too and its weapon is NOT built here yet: its six
+ * shells are `weapons/artillery.md`'s, and #79's to build. Until then it stays
+ * empty.
  */
-const BUILDING_SKILLS: readonly (readonly number[])[] = [
-  [], // 1 BIG_GUN — a barrel that elevates and no weapon read for it yet
+const BUILDING_MAGAZINE: readonly (readonly Slot[])[] = [
+  [], // 1 BIG_GUN — a barrel that elevates; its shells are #79's
   [], // 2 M_TENT1
   [], // 3 M_TENT2
-  [45, 46], // 4 PILLBOX — HEAVY M-GUN and FLAME THROWER
+  [
+    { skill: 45, amount: 3 },
+    { skill: 46, amount: 3 }
+  ], // 4 PILLBOX — HEAVY M-GUN and FLAME THROWER, three rounds each
   [], // 5 SHELTER — "у бомбоубежища это только пропустить ход"
   [] // 6 TENT_S
 ]
 
-export const buildingSkills = (kind: number): number[] => [...(BUILDING_SKILLS[kind - 1] ?? [])]
+/** A fresh, full magazine for a building of this kind, in the exe's cell order. */
+export const buildingMagazine = (kind: number): Slot[] =>
+  (BUILDING_MAGAZINE[kind - 1] ?? []).map((slot) => ({ ...slot }))
+
+/** The skills a building of this kind offers, full or not. */
+export const buildingSkills = (kind: number): number[] =>
+  buildingMagazine(kind).map((slot) => slot.skill)
 
 /** Whether this kind puts a weapon in the hands of whoever is inside it. */
 export const buildingArmed = (kind: number): boolean => buildingSkills(kind).length > 0

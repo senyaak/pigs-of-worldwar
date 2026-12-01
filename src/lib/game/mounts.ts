@@ -13,10 +13,9 @@
 // only the dispatch. The tables themselves stay where they were read:
 // `buildings.ts` and `vehicles.ts`.
 
-import { barrelRange, buildingHeal, buildingRoom, buildingSkills } from './buildings'
+import { barrelRange, buildingHeal, buildingMagazine, buildingRoom, buildingSkills } from './buildings'
 import type { BuildingHeal } from './buildings'
 import { turretRange, vehicleMagazine, vehicleRoom, vehicleSkills } from './vehicles'
-import { UNLIMITED } from './inventory'
 import type { Slot } from './inventory'
 import { SKILL } from './skills'
 
@@ -35,15 +34,12 @@ export const mountSkills = (mount: MountClass, kind: number): number[] =>
  * A fresh, full magazine for a mount of this class and kind — the cells its
  * constructor fills, with their amounts (lib/game/magazine.ts spends them).
  *
- * A vehicle's carry the exe's amounts (lib/game/vehicles.ts,
- * `vehicleMagazine`). A building's are unlimited here: their amounts are not
- * built yet (the BIG_GUN's shells are #79's; the PILLBOX's three rounds each
- * are `weapons/emplaced.md`, 0x43F439).
+ * Both carry the exe's amounts: a vehicle's (lib/game/vehicles.ts,
+ * `vehicleMagazine`) and a building's (lib/game/buildings.ts,
+ * `buildingMagazine` — the PILLBOX's three rounds each).
  */
 export const mountMagazine = (mount: MountClass, kind: number): Slot[] =>
-  mount === 'vehicle'
-    ? vehicleMagazine(kind)
-    : buildingSkills(kind).map((skill) => ({ skill, amount: UNLIMITED }))
+  mount === 'vehicle' ? vehicleMagazine(kind) : buildingMagazine(kind)
 
 /**
  * Whether it puts a weapon in their trotters at all.

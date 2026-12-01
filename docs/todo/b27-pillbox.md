@@ -6,7 +6,8 @@ closed five arms `fire.md` had only sized), built, and 18 specs in
 `unit/pillbox.spec.ts`.
 
 **What works.** Sitting in a PILLBOX puts 45 HEAVY M-GUN and 46 FLAME THROWER
-in the menu, both unlimited; the keys turn the whole pillbox but do not walk
+in the menu, three rounds each out of the pillbox's own magazine
+([docs/facts/buildings.md](../facts/buildings.md)); the keys turn the whole pillbox but do not walk
 it; the aim is clamped to the mount's own **±512** instead of a pig's ±1023;
 and the barrel is drawn, tilts with the aim, and the round leaves from its tip
 ([docs/facts/barrels.md](../facts/barrels.md)). Off a mount the pair is inert — no
