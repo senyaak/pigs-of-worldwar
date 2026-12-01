@@ -16,6 +16,10 @@
 
 import type { Order } from './orders'
 import { TURN_SPEED } from './locomotion'
+import { FRAME_SECONDS } from './ballistics'
+import { startWalk, stepWalk } from './computerWalk'
+import type { WalkState } from './computerWalk'
+import { WALK_REQUEST } from './movement'
 
 /** How an order ended: carried out, or the world refused it. */
 export type Outcome = 'done' | 'blocked'
@@ -152,6 +156,9 @@ const REALIGN = Math.PI / 3
  * same arc the band above is reasoned from, written down instead of quoted,
  * and wider for a pig whose record walks it faster.
  */
+/** The keys' turn, 4096ths of a circle a frame (`TURN_SPEED`). */
+const TURN_STEP = 0x20
+
 export const turnRadius = (walk: number): number => walk / TURN_SPEED
 
 
@@ -177,6 +184,11 @@ export function createActuator(rig: Rig): Actuator {
   let aligned = false
   /** The fire button: pressed yet? */
   let pressed = false
+  /** The computer's own walk, and how far into the exe frame the hands are:
+   * the walk is stepped once an exe frame, its request held between
+   * (`ai/walk.md` § The turn: the input routine is asked once a fixed step). */
+  let walk: WalkState | null = null
+  let frame = 0
 
   const finish = (how: Outcome, why: Refusal | null = null): void => {
     order = null
@@ -203,6 +215,23 @@ export function createActuator(rig: Rig): Actuator {
         rig.hold(order.skill)
         finish('done')
         return
+      case 'walkPath': {
+        if (walk === null) walk = startWalk(order.points)
+        frame -= delta
+        if (frame > 0) return
+        frame += FRAME_SECONDS
+        const answer = stepWalk(walk, rig.at(), order.radius, order.step)
+        if (answer.there) {
+          rig.intent(0, 0)
+          finish('done')
+          return
+        }
+        // The request word, unpacked (lib/game/computerWalk.ts): the walk as a
+        // share of the keys' 64, the turn as a share of the keys' 32 a frame.
+        // A positive turn lowers the yaw, which is the heading here.
+        rig.intent(answer.walk / WALK_REQUEST, -answer.turn / TURN_STEP)
+        return
+      }
       case 'turnTo': {
         const turn = turnToward(order.heading, delta)
         rig.intent(0, turn)
@@ -342,6 +371,8 @@ export function createActuator(rig: Rig): Actuator {
     stalled = 0
     pressed = false
     aligned = false
+    walk = null
+    frame = 0
   }
 
   return {

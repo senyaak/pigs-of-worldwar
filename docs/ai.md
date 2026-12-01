@@ -12,9 +12,11 @@ The original's AI was never decoded and will not be. The disasm repo carries
 weapon choice; its README promises "AI behavior notes" that were never
 written. What it does carry is the rules the AI plays by, and those bind us:
 
-- **The machine moves like a player.** The AI walk states push the same
-  `0x40` request through the same `Pig::Walk` arithmetic — one speed, no
-  analogue (`movement/notes.md`). No speed cheats existed and none will.
+- **The machine moves like a player.** The computer's walk writes the same
+  request word the input handler unpacks and hands to the same `Pig::Walk`
+  and `Pig::Turn`, at most the keys' 64 and 32 — slower, never faster, as it
+  nears a waypoint (`ai/walk.md` § The request, 0x492D70..0x492DA1). No speed
+  cheats existed and none will.
 - **A hidden pig cannot be TARGETED.** `Team::BuildTargetList` (0x44A7D0)
   drops any pig with the HIDE flag up. This is what keeps the skill alive,
   and it is a hard rule at every brain level. Memory is another matter —
@@ -259,10 +261,31 @@ vanished, and what it retains is priced by how much the disguise STANDS OUT
 nearly free. Noticing and retaining both sharpen with the level — HIDE works,
 and works worse against a veteran, exactly like against a human.
 
+## The walk to shoot: the exe's
+
+**A shot walks the exe's way** ([facts/computer-walk.md](facts/computer-walk.md)).
+The price list still chooses the target and the weapon, but the walk a SHOT
+takes is no longer to the mark the price list found: within 4096 of the
+target the pig fires from where it stands, farther it walks a third of the
+way along the exe's own path search to the target and fires from wherever
+that walk ended (`lib/game/shotWalk.ts`), and the walk itself is the exe's
+0x444920 (`lib/game/computerWalk.ts`, the hands' `walkPath` order). The
+search under it is the exe's path object with its bounds test turned the
+right way round, the `[exe-fix]` of [facts/exe-fixes.md](facts/exe-fixes.md)
+(`lib/game/searchGrid.ts`, `lib/game/pathSearch.ts`). The turn opens with
+the exe's 1.5 s, and at 5 s left (8 inside) the plan is given up.
+
+What that leaves of the pathfinder below: it PRICES (the flood the price list
+costs a walk with) and it still walks the brain's other errands — a crate, a
+blade's mark, the flee from a planted charge, the swim to the shore. The
+exe's walks for those plans are read (`ai/walk-choice.md` § The executor
+arms) and not built yet:
+[#427](https://github.com/senyaak/pigs-of-worldwar/issues/427).
+
 ## The pathfinder: ours, coarse, verified by the walk
 
 **Built** (`lib/game/pathgrid.ts` for the grid model, `lib/game/pathfind.ts`
-for the two searches); the original's is unread. A coarse A* on
+for the two searches). A coarse A* on
 `walkable`/`standOn` — and the cost model is the engine's own: TIME, with
 one speed on land. A step costs its distance on any slope (the walk is
 flat; only a wounded pig slows, and that is the pig's property, not the

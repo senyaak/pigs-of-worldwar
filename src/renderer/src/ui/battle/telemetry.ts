@@ -93,6 +93,12 @@ export const listenTelemetry = (core: UiCore, bus: BattleBus): void => {
               return `hold ${skillTag(order.skill)}`
             case 'walkTo':
               return `walkTo ${order.x.toFixed(0)},${order.z.toFixed(0)}`
+            case 'walkPath': {
+              const last = order.points[order.points.length - 1]
+              return last === undefined
+                ? 'walkPath nowhere'
+                : `walkPath ${last.x.toFixed(0)},${last.z.toFixed(0)} legs ${order.points.length - 1}`
+            }
             case 'turnTo':
               return `turnTo ${order.heading.toFixed(2)}`
             case 'aimTo':

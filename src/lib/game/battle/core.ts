@@ -235,7 +235,7 @@ export function createCore(parts: BattleParts): BattleCore {
     parts.brain ??
     localBrain(
       createGruntBrain(),
-      { query, obstacles: scenery.obstacles, water: waterMemo },
+      { query, obstacles: scenery.obstacles, water: waterMemo, objects: scenery.objects },
       seeded(parts.brainSeed ?? DEFAULT_SEED)
     )
 

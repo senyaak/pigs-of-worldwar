@@ -64,6 +64,9 @@ export interface Collected {
 export interface Scenery {
   /** The map's boxes, as things to walk into. */
   readonly obstacles: ObstacleField
+  /** The map's records as fielded — what the computer's path grid is built
+   * from (lib/game/aiGround.ts); `obstacles` says which are gone. */
+  readonly objects: readonly MapObject[]
   /** Whether the script is still holding this record back. */
   absent(id: number): boolean
   /** Every record the script has not placed yet. */
@@ -241,6 +244,7 @@ export function createScenery(
 
   return {
     obstacles,
+    objects,
     absent: (id) => script.absent(id),
     waiting: () => script.waiting(),
     remaining: () => pickups.filter((one) => !script.absent(one.id)),

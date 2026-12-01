@@ -24,6 +24,10 @@
 import type { Order } from './orders'
 import type { Outcome } from './actuator'
 import type { Slot } from './inventory'
+import type { Pig } from './game'
+import type { Building } from './indoors'
+import type { MountClass } from './mounts'
+import type { PathObject } from './pathSearch'
 
 /** A pig as the brain SEES one — a position and a health bar, which is what
  * the screen shows a player about anybody else's pig. `y` is the SOLES,
@@ -170,6 +174,15 @@ export interface AiFacts {
      * (lib/game/plan.ts) — because a commando's 15 covers more of a turn
      * than a grunt's 13. */
     walkSpeed: number
+    /** `[ai+0x118]`, the pig's walk step: its stride in a frame, cut by
+     * wounds (lib/game/computerWalk.ts, `walkStep`) — over which the
+     * computer's walk slows before a waypoint. */
+    walkStep: number
+    /** Its rank, `[pig+0x19C]`, 0..16 — the class the record is built from
+     * (`skills/class-records.md`). */
+    rank: Pig['pigClass']
+    /** The building or vehicle it sits in, or null on foot. */
+    inside: { id: Building['id']; mount: MountClass } | null
     holding: number | null
     carrying: Slot[]
   }
@@ -187,6 +200,9 @@ export interface AiFacts {
    * максимум сократить путь". The route may cross it; nothing is ever done
    * in it, because the engine empties swimming hands. */
   swims: boolean
+  /** How many PLAYERS the game is for, the exe's `[0x5206F0]`: 1 in the
+   * campaign and a one-player skirmish (lib/game/game.ts, `playerCount`). */
+  players: number
   /** The machine's own grenade still in the air or rolling, or null. While
    * one is live the fire key is the DETONATOR (lib/game/lobs.ts), and the
    * brain's business is timing it. `rim` is the blast's own outer edge
@@ -270,6 +286,12 @@ export interface AiOracles {
   groundAt(x: number, z: number): number
   /** Whether a point is WATER — a glance any player takes. */
   wet(x: number, z: number): boolean
+  /**
+   * **The computer's path object** for this decision (lib/game/pathSearch.ts):
+   * the exe's grid built round the acting pig where it stands, every search
+   * of the decision run on it (`ai/path-search.md`). Built on the first ask.
+   */
+  pathObject(): PathObject
 }
 
 /** The whole of it: what a brain is shown and what it may ask. */
@@ -290,11 +312,27 @@ export interface Brain {
 /**
  * How long the GET READY card hangs on the computer's turn before the seat
  * answers it — a "press any key" aimed at a player runs 9.98 s unanswered
- * (lib/game/game.ts); the machine answers sooner, and the pause is only so
- * the card can be read. `[deliberate]` — the remake's own number, tune it
- * in play.
+ * (lib/game/game.ts).
+ *
+ * `[exe]` 1.5 s: the computer's input routine stamps the clock at a turn's
+ * head and answers nothing for 150 hundredths, and only then answers the
+ * card (`ai/walk.md` § The turn, step by step, 0x441571..0x44159F, the
+ * 0x2000 of 0x4415E5).
  */
-export const AI_START_SECONDS = 2
+export const AI_START_SECONDS = 1.5
+
+/**
+ * How little of the turn is left when the computer gives up what it was
+ * doing — a walk included — for a heal or nothing: 500 hundredths, 800 inside
+ * a vehicle or a building (`ai/walk.md` § The turn, 0x44165C..0x441689), once
+ * a turn and only with nothing in the air.
+ */
+export const LATE_SECONDS = 5
+export const LATE_INSIDE_SECONDS = 8
+
+/** Whether the turn is that late for this pig (`LATE_SECONDS`). */
+export const lateInTurn = (timeLeft: number, inside: boolean): boolean =>
+  timeLeft <= (inside ? LATE_INSIDE_SECONDS : LATE_SECONDS)
 
 /** How long the seat MULLS before each decision — the visible beat of
  * "thought" between one order finishing and the next being asked for.

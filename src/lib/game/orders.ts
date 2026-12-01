@@ -35,6 +35,15 @@ export type Order =
    * the move is the question of whether the arc ENDS inside the zone.
    */
   | { kind: 'walkTo'; x: number; z: number; within?: number }
+  /**
+   * **The computer's own walk** (lib/game/computerWalk.ts): the waypoints its
+   * path search found, start first, walked the exe's way — turned on the spot
+   * when far off, slowed over the last `step` before each waypoint, given up
+   * after five frames without headway. `radius` is how near a waypoint counts
+   * (`ai/walk.md` § The walk: 0x444920). Always finishes `done`: the walk
+   * answers "there" wherever it stopped.
+   */
+  | { kind: 'walkPath'; points: { x: number; z: number }[]; radius: number; step: number }
   /** Turn on the spot to face a heading, radians in the engine's own frame
    * (0 is +z, positive toward +x — lib/game/movement.ts). */
   | { kind: 'turnTo'; heading: number }

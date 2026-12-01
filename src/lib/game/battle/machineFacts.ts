@@ -9,6 +9,7 @@ import { isDead, maxHealthFor } from '../health'
 import { walkSpeed } from '../movement'
 import { SKILL } from '../skills'
 import { walkGrantFor } from '../walkGrant'
+import { walkStep } from '../computerWalk'
 import type { BattleCore } from './core'
 
 /** What the machine is told when it is asked. */
@@ -56,6 +57,12 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
         health: acting.health,
         maxHealth: maxHealthFor(acting.record),
         walkSpeed: walkSpeed(walkGrantFor(acting.record)),
+        walkStep: walkStep(walkGrantFor(acting.record), acting.health),
+        rank: acting.pigClass,
+        inside: (() => {
+          const mount = core.indoors.inside(acting)
+          return mount === null ? null : { id: mount.id, mount: mount.mount }
+        })(),
         holding: acting.holding,
         carrying: acting.carrying.map((slot) => ({ ...slot }))
       },
@@ -72,6 +79,7 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
         .map(seen),
       swimming: state.loco.swimming,
       swims: !drowns(acting.pigClass),
+      players: game.playerCount,
       // The machine's own live grenade: the newest lob while any
       // THROWN one is live — planted charges are not it, and must
       // never be detonated from beside (lib/game/lobs.ts).

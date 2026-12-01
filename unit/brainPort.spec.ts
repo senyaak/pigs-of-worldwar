@@ -30,9 +30,13 @@ const FACTS = {
     health: 50,
     maxHealth: 100,
     walkSpeed: 1040,
+    walkStep: 52,
+    rank: 0,
+    inside: null,
     holding: null,
     carrying: []
   },
+  players: 1,
   foes: [],
   friends: [],
   swimming: false,
@@ -69,7 +73,8 @@ const NOTHING: AiGround = {
   // Never reached: no test here lets a decision run.
   query: null as never,
   obstacles: null as never,
-  water: new Map()
+  water: new Map(),
+  objects: []
 }
 
 const WATCH: Order = { kind: 'watch' }

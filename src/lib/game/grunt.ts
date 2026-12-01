@@ -44,6 +44,8 @@ import { GRID_STEP } from './pathfind'
 import type { Plan } from './plan'
 import { makePlan, stillStands } from './plan'
 import { TILE_STEP } from '../formats/pmg'
+import { lateInTurn } from './ai'
+import { shotWalk, walksToShoot } from './shotWalk'
 
 /** Close enough on the heading to trust the shot — under two turn steps. */
 export const FACING = 0.02
@@ -305,6 +307,13 @@ export function createGruntBrain(): Brain {
   /** What the kit looked like when the plan was made — a pickup or a spent
    * slot is the pig CHANGING the world, and that re-opens the election. */
   let kitSign = ''
+  /** The shot's walk is behind this plan, `[ai+0x47C]` (`ai/walk.md` § The
+   * shot's walk): it walks once a plan, then aims and fires from wherever the
+   * walk ended. */
+  let shotWalked = false
+  /** The turn is late and the plan was given up for it (`LATE_SECONDS`):
+   * once a turn, and nothing more is done (lib/game/ai.ts). */
+  let late = false
 
   // Passing takes the hands (SKIP TURN is fired like any skill), and
   // swimming hands are EMPTY — the engine strips them (lib/game/battle.ts)
@@ -401,6 +410,18 @@ export function createGruntBrain(): Brain {
         return say('flee', next ? { kind: 'walkTo', x: next.x, z: next.z } : { kind: 'watch' })
       }
 
+      // **LATE IN THE TURN, THE PLAN IS GIVEN UP.** `[exe]` With 500 hundredths
+      // or less left (800 inside a vehicle or a building) and nothing in the
+      // air, the computer drops what it was doing, once a turn, for a re-think
+      // that lists only heals of its own side (`ai/walk.md` § The turn,
+      // 0x44165C..0x4416B7). This brain prices no heal yet (docs/ai.md), so
+      // what is left of the turn is nothing.
+      if (late || lateInTurn(world.timeLeft, me.inside !== null)) {
+        late = true
+        plan = null
+        return say('late', { kind: 'watch' })
+      }
+
       // The brain's own reading of a score (see MISJUDGE): wide at the
       // bottom of the wits scale, the truth at the top.
       const spread = MISJUDGE * (1 - world.wits)
@@ -476,6 +497,7 @@ export function createGruntBrain(): Brain {
           (crate) => tried.has(`${crate.x},${crate.z}`)
         )
         leg = 0
+        shotWalked = false
       } else {
         // The plan HOLDS, and `candidates` stays EMPTY on purpose: the price
         // list is what a turn spends its time on, and re-running it to fill
@@ -538,13 +560,28 @@ export function createGruntBrain(): Brain {
                 GRID_STEP / 2,
                 Math.max(ARRIVE_WITHIN, plan.option.limit - plan.option.reach)
               )
-      const walking = !grounded && leg < plan.route.length
+      // **A SHOT WALKS THE EXE'S WAY** (lib/game/shotWalk.ts): not to the
+      // mark the price list found, but a third of the way along its path to
+      // the target when that is farther than 4096, and then it fires from
+      // wherever the walk ended. An errand on the way is still walked first.
+      const shot = (option.kind === 'gun' || option.kind === 'lob') && plan.errand === null
+      const walking = !grounded && leg < plan.route.length && !shot
       told.plan = {
         goal: plan.goal,
         walk: plan.errand ? plan.errand.walk : plan.option.walk,
         legs: plan.route.length - leg,
         errand: plan.errand !== null,
         cells: plan.cells
+      }
+
+      // The walk to shoot comes first, wet or dry: the exe's walk wades where
+      // its search let it (`ai/path-search.md`, the 0x4000 cells).
+      if (shot && !shotWalked) {
+        shotWalked = true
+        if (walksToShoot(world, target)) {
+          const order = shotWalk(world, target)
+          if (order !== null) return say('walk-to-shoot', order)
+        }
       }
 
       // A SWIMMER mid-crossing: TRANSIT ONLY. Nothing is done IN the water
@@ -619,7 +656,7 @@ export function createGruntBrain(): Brain {
       // counts its refusals like any other, so two of them still end in the
       // pass below rather than in a pig shuffling at a wall.
       const outOfReach = distance > option.limit
-      if (outOfReach && !grounded && Number.isFinite(option.reach)) {
+      if (outOfReach && !grounded && Number.isFinite(option.reach) && !shot) {
         const stop = Math.max(0, option.reach - ARRIVE_WITHIN)
         return say('close-in', {
           kind: 'walkTo',
@@ -628,7 +665,9 @@ export function createGruntBrain(): Brain {
           within: ARRIVE_WITHIN
         })
       }
-      const hopeless = outOfReach || (friend !== null && grounded)
+      // A shot is fired from where the walk left it, in reach or not
+      // (`ai/walk.md` § The shot's walk, 0x447D48..0x447D81).
+      const hopeless = (outOfReach && !shot) || (friend !== null && grounded)
       if (hopeless) return say('pass-hopeless', pass(world))
 
       if (me.holding !== option.skill) return say('hold', { kind: 'hold', skill: option.skill })
@@ -723,6 +762,8 @@ export function createGruntBrain(): Brain {
       leg = 0
       tried.clear()
       kitSign = ''
+      shotWalked = false
+      late = false
     }
   }
 }
