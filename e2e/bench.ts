@@ -24,7 +24,7 @@ import { bodyExtent, originY } from '../src/lib/game/body'
 import { STEP_SECONDS, buildQuery, createEngine } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
-import type { BattleEvent } from '../src/lib/game/events'
+import type { BattleBus, BattleEvent } from '../src/lib/game/events'
 import type { Game, Pig } from '../src/lib/game/game'
 import { give } from '../src/lib/game/inventory'
 import { restingY } from '../src/lib/game/locomotion'
@@ -57,6 +57,9 @@ export interface Bench {
   game: Game
   /** Everything the bus said since the battle was built. */
   heard: BattleEvent[]
+  /** The battle's bus, for a report that has to read the battle at the moment
+   * an event is said rather than after the step. */
+  bus: BattleBus
   /** The player's own pig, at the head of the strip, its turn running. */
   pig: Pig
   /** The second side, nearest first (`DUMMIES_AT`, lib/game/provingGround.ts). */
@@ -114,7 +117,7 @@ export async function openBench(): Promise<Bench> {
   // The turn's first step puts the first card up, and the card is what is cut.
   engine.update(STEP_SECONDS)
   game.cutTurnStart()
-  return { engine, game, heard, pig: game.players[0].pigs[0], dummies: game.players[1].pigs }
+  return { engine, game, heard, bus, pig: game.players[0].pigs[0], dummies: game.players[1].pigs }
 }
 
 /** Step until `done`; a sequence that never gets there fails here, with `what`. */
@@ -237,7 +240,7 @@ async function flightOf(skill: Skill): Promise<{ rounds: number; reach: number; 
 
 /** A battle with the nearest dummy on that line, at its own distance down the
  * strip, and the rest out of the way: what the press did to it. */
-async function blowOf(skill: Skill, line: Line): Promise<{ damage: number[]; knock: number[]; lost: number }> {
+async function blowOf(skill: Skill, line: Line): Promise<Omit<GunReport, 'rounds' | 'reach'>> {
   const bench = await openBench()
   const { engine, heard, dummies } = bench
   const [target, ...others] = dummies
@@ -245,6 +248,17 @@ async function blowOf(skill: Skill, line: Line): Promise<{ damage: number[]; kno
   const along = (target.position.x - line.x) * line.ux + (target.position.z - line.z) * line.uz
   standAt(bench, target, line.x + line.ux * along, line.z + line.uz * along)
   const healthy = target.health
+  /** What each throw put on top of the speed the dummy already had. The bus says
+   * `flung` before the throw lands on the body (lib/game/battle/flight.ts
+   * `fling`), so the body's motion read then is the speed it had. */
+  const knock: number[] = []
+  const thrown: number[] = []
+  const unhear = bench.bus.on((event) => {
+    if (event.kind !== 'flung' || event.pig !== target.id) return
+    const had = engine.battle.motion(target)
+    knock.push(Math.hypot(event.vx - had.vx, event.vy - had.vy, event.vz - had.vz) / fromExeSpeed(1))
+    thrown.push(Math.hypot(event.vx, event.vy, event.vz) / fromExeSpeed(1))
+  })
   inHand(bench, skill)
   pressFire(bench)
   stepUntil(
@@ -252,15 +266,13 @@ async function blowOf(skill: Skill, line: Line): Promise<{ damage: number[]; kno
     () => firedAny(heard) && !engine.shots.busy(),
     `skill ${skill} goes off and its rounds come down`
   )
+  unhear()
   return {
     damage: heard.flatMap((event) =>
       event.kind === 'damaged' && event.pig === target.id ? [event.amount] : []
     ),
-    knock: heard.flatMap((event) =>
-      event.kind === 'flung' && event.pig === target.id
-        ? [Math.hypot(event.vx, event.vy, event.vz) / fromExeSpeed(1)]
-        : []
-    ),
+    knock,
+    thrown,
     lost: healthy - target.health
   }
 }
@@ -277,8 +289,12 @@ export interface GunReport {
   damage: number[]
   /** The points the dummy is down at the end: `damage` as its health has it. */
   lost: number
-  /** The speed of each throw of the dummy, in exe units a frame. */
+  /** What each round's knock ADDED to the speed the dummy had when it landed, in
+   * exe units a frame: the exe's knock is an add (0x4A9260). */
   knock: number[]
+  /** …and the speed each throw left the dummy with, the adds summed onto its
+   * flight. */
+  thrown: number[]
 }
 
 /** Fire this gun down the strip at a dummy, once to see its reach and once at the

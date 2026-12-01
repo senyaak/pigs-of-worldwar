@@ -130,6 +130,12 @@ export const SKILL = {
   /** The ACE's unlimited push, which throws the pig that uses it too
    * (lib/game/shockwave.ts). */
   SHOCKWAVE: 56,
+  /** The three a pig keeps on its menu even inside a vehicle or a building
+   * (lib/game/indoors.ts, `choosableIn`; `skills/menu.md` § The builder,
+   * 0x468DEF..0x468DFC). */
+  SPECIAL_OPS: 57,
+  AIR_STRIKE: 58,
+  CLUSTER_AIR_STRIKE: 59,
   /** The door of a BUILDING — what a pig uses to get in and out of one, and
    * what the slot beside the dial carries while it is in there
    * (lib/game/buildings.ts; 60 is the VEHICLE's own). */

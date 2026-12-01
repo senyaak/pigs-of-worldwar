@@ -23,23 +23,35 @@
   was stepped first cut the other down to 960 — measured, on
   `002/knockback.spec.ts`, 420 units of travel where the arithmetic wanted 486.
   Both are pinned in `e2e/002/tumble.spec.ts`.
-- `[play]` **A bullet's knock is the engine's own 45° throw, at the exe's
-  own speeds — and pellets STACK.** `Pig::HitByProjectile` ADDS (0x4A9260
-  fadds, never sets) 48 along the projectile's own pitch — kind 0x12 adds 6
-  a pellet (`Projectile.shove`), so a full shotgun volley accumulates to 60.
-  `[exe]` That 6 is kind 0x12's alone (`weapons/fire/hit-by-projectile.md`,
-  0x478A92): the super shotgun, skill 13, is kind 0x13 and adds the ordinary
-  48 a pellet, so its full volley accumulates to 480.
-  Built literally the along-the-aim push dies on the first substep and the
-  body only twitches ("отброс сразу же гасится … тупо дёргается на месте"),
-  so the SHAPE is play's: 45° up along the bullet's bearing
-  (`flingVelocity`), each hit flinging the volley's running total
-  (`bullets.land`). The exe's knock ladder is real and holds here: melee
+- `[exe]` **A bullet's knock is an add along the round's own line — and
+  pellets STACK.** `Pig::HitByProjectile` ADDS (0x4A9260 fadds at
+  0x4A9386..0x4A939E, never sets) 48 along the projectile's own launch pitch
+  and bearing, `[proj+0x90]` and `[proj+0x94]` (0x478AA1,
+  `weapons/fire/hit-by-projectile.md`) — kind 0x12 adds 6 a pellet
+  (0x478A99, `Projectile.shove`), so a full shotgun volley accumulates to 60.
+  That 6 is kind 0x12's alone (0x478A92): the super shotgun, skill 13, is
+  kind 0x13 and adds the ordinary 48 a pellet, so its full volley
+  accumulates to 480. A level shot knocks level. 0x4A9260 has no physics
+  gate, so a standing pig takes the write, and a pig not already falling is
+  knocked down (0x478AA6..0x478AC4: 0x470C70, state 5, its body back in the
+  world, then clip 39). On the ground that is a FLYING pig's contact
+  (`movement/landing.md`, `fly` in `lib/game/locomotion.ts`): an arrival of
+  48 is over the 25 that settles, so the body skims on along the line and
+  stops once under it — on the gun bench a rifle round moves the dummy about
+  200 units, a full machine-gun burst about 4100, and a full super shotgun
+  volley's 480 meets the ground over the landscape's 200, so the dummy takes
+  the fall arm's 508/128 on top of the volley's 30 (`movement/falling.md`,
+  0x477282; measured on the same bench). Each hit's knock goes ON
+  TOP of the speed the body has when it lands (`Knock` in `lib/game/bullets.ts`, the body's
+  motion read through `Battle.motion`): a volley's pellets land with no
+  frame between them and sum, and a burst's later round adds its 48 to
+  whatever the flight has made of the earlier ones by then
+  (`weapons/fire/burst.md`, [weapons/bursts.md](weapons/bursts.md)). The exe's knock ladder is real and holds here: melee
   per-weapon 75..200 (knife 125, `melee.ts`), super shotgun volley up to
   480, shotgun volley up to 60,
   single bullet 48 — "нож сильнее дробовика" is the original's own
-  arithmetic, not a bug. Do not resurrect the level shove, and do not make
-  a pellet's fling replace the total.
+  arithmetic, not a bug. Do not tilt a round's knock up off its line, and do
+  not make a round's fling replace the speed the body has.
 
 - **DAMAGE THROWS — in the EXE, from ANY damage — and the blast throw is
   READ: `weapons/fire.md` §"phantom sweep". GREP THE DISASM REPO BEFORE
