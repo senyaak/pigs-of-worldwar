@@ -1,6 +1,11 @@
-// Which way a flying projectile is TURNED, as the exe works it out — the two
-// angles its update hands the body's rotation each frame it moves. Pure: the
+// Which way a flying projectile is TURNED — the two angles the exe's update
+// hands the body's rotation each frame it moves, by the exe's rule. Pure: the
 // renderer turns them into a mesh's pose (three/noseAlong.ts).
+//
+// The exe measures the frame's move in whole units: the position cut to an
+// integer, less the one it saved last frame (0x436163, 0x4362C1). This takes
+// the remake's float movement, so a cut angle can differ from the exe's by
+// that rounding — a fraction of a degree at a rocket's speed.
 //
 // `[exe]` `weapons/fire/projectile-pose.md` (the disasm repo). A row whose
 // +0x26 is 1 — the three missiles, the bazooka's rocket, the mortar's shell —

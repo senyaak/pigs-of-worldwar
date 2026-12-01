@@ -46,11 +46,15 @@ it (`three/battle/watch.ts`).
   +0x26 is 1, so every frame it moves, its body — and the model the draw
   places by it — is turned to that frame's movement
   (`weapons/fire/projectile-pose.md`, 0x4361F2..0x436297; the draw
-  0x45E1FA..0x45E246). The exe's frame turns the angles first (the pad,
-  0x494888..0x4948E9), then moves it by the velocity the last frame set, and
-  sets the new one last (0x4A8930, 0x436A87), so while a walk key is held the
-  nose is one frame's turn behind the steering. `lib/game/flightFacing.ts`,
-  `three/noseAlong.ts`.
+  0x45E1FA..0x45E246). `lib/game/flightFacing.ts`, `three/noseAlong.ts`.
+- `[gap]` **Its path trails the steering by a frame.** The exe's frame turns
+  the angles first (the pad, 0x494888..0x4948E9), then moves the missile by
+  the velocity the last frame set, and sets the new one last (0x4A8930,
+  0x436A87; `weapons/fire/projectile-pose.md` § The order within a frame), so
+  while a walk key is held its path, and the nose that follows it, is one
+  frame's turn (5.6°) behind the steering. The remake's flight moves it along
+  the angles it has just turned to (`lib/game/guided.ts`, `step`)
+  ([#409](https://github.com/senyaak/pigs-of-worldwar/issues/409)).
 - `[gap]` Its burst is drawn with the grenade's picture, as effect 0x48's row 16
   has no picture of its own yet (lib/game/effectField.ts;
   [#384](https://github.com/senyaak/pigs-of-worldwar/issues/384)).
