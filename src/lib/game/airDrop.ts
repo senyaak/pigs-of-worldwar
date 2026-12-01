@@ -68,6 +68,14 @@ export interface AirDrops {
    */
   cut(): void
   /**
+   * A body has TOUCHED this crate on its way down: the canopy is finished
+   * and the crate falls the rest of the way (the pickup class's contact slot
+   * 0x4664F0, the block 0x4665B1..0x46664E that asks nothing of the toucher's
+   * type: canopy finished 0x4665CA, gravity on 0x4665DD). Nothing for a crate
+   * already down or one whose canopy is already gone. True when it cut one.
+   */
+  touched(id: number): boolean
+  /**
    * Put every descent on its ground NOW, landing and all.
    *
    * The remake's own, and it has one caller: jumping the training ground's
@@ -128,6 +136,13 @@ export function createAirDrops(world: AirDropWorld, emit: Emit): AirDrops {
         if (!one.drop.chute) continue
         cutChute(one.drop)
       }
+    },
+    touched(id) {
+      const one = live.find((descent) => descent.id === id)
+      if (!one || !one.drop.chute) return false
+      cutChute(one.drop)
+      emit({ kind: 'crateCut', id })
+      return true
     },
     land() {
       for (const one of live.splice(0, live.length)) {

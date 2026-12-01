@@ -30,6 +30,12 @@ import {
   THRUST_FRAMES,
   createJetpack
 } from '../src/lib/game/jetpack'
+import type { JetpackWorld } from '../src/lib/game/jetpack'
+import { NO_OBSTACLES, PIG_RADIUS } from '../src/lib/game/obstacles'
+import { TOUCH_REACH, crateTouching } from '../src/lib/game/bodyTouch'
+import { createAirDrops } from '../src/lib/game/airDrop'
+import { LOB_STEP } from '../src/lib/game/lobs'
+import type { Pickup } from '../src/lib/game/pickups'
 import { ANIM } from '../src/lib/game/locomotion'
 import { SKILL } from '../src/lib/game/skills'
 import { endsTurn } from '../src/lib/game/spend'
@@ -58,7 +64,7 @@ const commando = (x = 0, z = 0): { pig: Pig; pigs: Pig[] } => {
 
 /** A jetpack over flat ground at height 0, recording what it says and whom
  * it knocks. */
-const rig = (pigs: Pig[]) => {
+const rig = (pigs: Pig[], bodies: Partial<Pick<JetpackWorld, 'obstacles' | 'crates'>> = {}) => {
   const events: BattleEvent[] = []
   const knocked: Pig[] = []
   const jetpack = createJetpack(
@@ -69,7 +75,9 @@ const rig = (pigs: Pig[]) => {
       training: false,
       query: terrain(() => 0),
       mines: { tread: () => false },
-      knock: (pig) => knocked.push(pig)
+      knock: (pig) => knocked.push(pig),
+      obstacles: bodies.obstacles ?? NO_OBSTACLES,
+      crates: bodies.crates ?? { touching: () => null, touched: () => {} }
     },
     (event) => events.push(event)
   )
@@ -304,4 +312,215 @@ test('the press ARMS like a gun, and the take-off is at the end of the fuse', { 
   up = true
   attack.press()
   expect(attack.begin(pig, SKILL.JETPACK)).toBe('none')
+})
+
+// ——— What the pack MEETS: a pig, a box, a crate (`weapons/jetpack.md`
+// § Meeting a box, a building or a pig, read to the handler's last `ret`). ———
+
+/** A COMMANDO at the origin, and one other pig of the other side, stood
+ * wherever a spec puts it. */
+const pilotAndOne = (): { pig: Pig; other: Pig; pigs: Pig[] } => {
+  const game = new Game({
+    players: [
+      { name: 'A', pigNames: ['pilot'] },
+      { name: 'B', pigNames: ['other'] }
+    ],
+    spawns: [
+      { x: 0, z: 0, heading: 0, pigClass: COMMANDO },
+      { x: 5000, z: 5000, heading: 0, pigClass: COMMANDO }
+    ]
+  })
+  const pigs = game.players.flatMap((player) => player.pigs)
+  return { pig: pigs[0], other: pigs[1], pigs }
+}
+
+/** Where the pack is after `frames` frames of a 45° ride from the origin over
+ * empty ground: a twin ridden with nothing in its way. */
+const packAfter = (frames: number): { x: number; y: number; z: number } => {
+  const { pig, pigs } = commando()
+  const { jetpack, frame } = rig(pigs)
+  jetpack.begin(pig, AIM_45)
+  for (let k = 0; k < frames; k++) frame()
+  const pack = jetpack.state().pack
+  if (pack === null) throw new Error('the twin pack ended')
+  return { x: pack.x, y: pack.y, z: pack.z }
+}
+
+/** Stand `pig` with its body's centre at `at` (a body with no art has its
+ * origin at its feet, lib/game/body.ts). */
+const standAt = (pig: Pig, at: { x: number; y: number; z: number }): void => {
+  pig.position = { x: at.x, y: at.y + pig.body.footOffset, z: at.z }
+}
+
+const blasts = (events: BattleEvent[]) =>
+  events.flatMap((event) => (event.kind === 'blasted' ? [event] : []))
+
+test('R1 an ARMED pack bursts on the pig it touches, as on landing', { tag: '@nodata' }, () => {
+  const { pig, other, pigs } = pilotAndOne()
+  // On the line the pack flies, well past its five frames of arming.
+  const on = packAfter(10)
+  standAt(other, on)
+  const health = other.health
+  const { jetpack, frame, events, knocked } = rig(pigs)
+  jetpack.begin(pig, AIM_45)
+  let frames = 0
+  while (jetpack.live() && frames < 20) {
+    frame()
+    frames++
+  }
+  // exe: weapons/jetpack.md, 0x4382D6 → 0x438462 — a pig met in state 2
+  // sends the pack to state 6: it is gone long before it could come down.
+  expect(jetpack.live()).toBe(false)
+  expect(frames).toBeLessThanOrEqual(10)
+  expect(blasts(events)).toHaveLength(1)
+  const [blast] = blasts(events)
+  // exe: 0x434F91 — the burst is the landing's: effect 0x52, where it met
+  // the pig — the two bodies' semi-axes end to end, 85 + 17.5 (0x4A8F02,
+  // 0x4A8ED5, halved at 0x405710; lib/game/bodyTouch.ts).
+  expect(blast.effect).toBe(0x52)
+  expect(Math.hypot(blast.at.x - on.x, blast.at.y - on.y, blast.at.z - on.z)).toBeLessThanOrEqual(TOUCH_REACH)
+  // exe: 0x434F2D, 0x434F4E — the pilot lifted 180 (90 here) off the burst
+  // and thrown, exactly as on landing.
+  expect(knocked).toEqual([pig])
+  expect(pig.position.y).toBeCloseTo(blast.at.y - THROW_LIFT, 9)
+  // R4 — exe: 0x477390 → 0x478052 turns kind 47 away: the touch itself
+  // gives the pig nothing, so all it takes is the blast's share — inside the
+  // core of 512 (lib/game/grenade.ts) the whole twenty, 2560 / 128.
+  expect(health - other.health).toBe(PACK_DAMAGE / 128)
+})
+
+test('R1 an unarmed pack flies on through a pig — its first five frames', { tag: '@nodata' }, () => {
+  const { pig, other, pigs } = pilotAndOne()
+  // Two frames in: the pack is inside the touch for its first four frames
+  // and past it from the sixth, the first one armed.
+  const on = packAfter(2)
+  standAt(other, on)
+  const health = other.health
+  const { jetpack, frame, events } = rig(pigs)
+  jetpack.begin(pig, AIM_45)
+  for (let k = 0; k < 10; k++) frame()
+  // exe: 0x438462 asks for state 2, and the pack is in state 0 until its
+  // timer is past five (0x436967): the touch leaves it as it was.
+  expect(jetpack.state().pack).not.toBeNull()
+  expect(blasts(events)).toEqual([])
+  expect(other.health).toBe(health)
+})
+
+test('R1 …and the four frames after a let-go', { tag: '@nodata' }, () => {
+  const { pig, other, pigs } = pilotAndOne()
+  const { jetpack, frame, events } = rig(pigs)
+  jetpack.begin(pig, AIM_45)
+  for (let k = 0; k < 10; k++) frame()
+  expect(jetpack.bail()).toBe(true)
+  const cut = jetpack.state().pack
+  if (cut === null) throw new Error('no pack after the let-go')
+  // A pig 50 behind where the pack now is, along the way it flew in: the
+  // pack, turned round, flies away from it — inside the touch for its first
+  // frames, out of it by the time it arms again.
+  standAt(other, { x: cut.x, y: cut.y, z: cut.z + 50 })
+  const health = other.health
+  // exe: 0x435DC9..0x435DDD — state 0 and the timer at two: not armed again
+  // until the timer is past five, so the touch does nothing.
+  for (let k = 0; k < 4; k++) frame()
+  expect(jetpack.state().pack).not.toBeNull()
+  expect(blasts(events)).toEqual([])
+  expect(other.health).toBe(health)
+})
+
+test('R1 a box — a building, a vehicle, a prop — bursts it the same', { tag: '@nodata' }, () => {
+  const { pig, pigs } = commando()
+  // A wall across the flight, everything past z = 300.
+  const WALL = 300
+  const { jetpack, frame, events, knocked } = rig(pigs, {
+    obstacles: { stopper: (_x, _y, z) => (z > WALL ? 1 : null) }
+  })
+  jetpack.begin(pig, AIM_45)
+  for (let k = 0; k < 20 && jetpack.live(); k++) frame()
+  // exe: 0x4382EB → 0x438330 → 0x438462 — any body that is not a pig, a
+  // projectile or an effect takes the pig's own path to state 6.
+  expect(jetpack.live()).toBe(false)
+  expect(blasts(events)).toHaveLength(1)
+  const [blast] = blasts(events)
+  expect(blast.effect).toBe(0x52)
+  // Met where it went in, not a frame's flight past it (the pieces of
+  // lib/game/lobs.ts `LOB_STEP`).
+  expect(blast.at.z).toBeGreaterThan(WALL)
+  expect(blast.at.z).toBeLessThanOrEqual(WALL + LOB_STEP)
+  expect(knocked).toEqual([pig])
+})
+
+test('R1 a crate bursts it, and the crate is told it was touched', { tag: '@nodata' }, () => {
+  const { pig, pigs } = commando()
+  const CRATE = 7
+  const touched: number[] = []
+  const { jetpack, frame, events } = rig(pigs, {
+    crates: {
+      touching: (at) => (at.z > 300 ? CRATE : null),
+      touched: (id) => {
+        touched.push(id)
+      }
+    }
+  })
+  jetpack.begin(pig, AIM_45)
+  for (let k = 0; k < 20 && jetpack.live(); k++) frame()
+  // exe: 0x4382EB → 0x438462 for the pack; the pickup class's own slot
+  // 0x4664F0 for the crate.
+  expect(jetpack.live()).toBe(false)
+  expect(blasts(events)).toHaveLength(1)
+  expect(touched).toEqual([CRATE])
+})
+
+test('R2 only the pack touches: a pig in the RIDER is not met', { tag: '@nodata' }, () => {
+  const { pig, other, pigs } = pilotAndOne()
+  // 150 to the side of the line: inside two pig bodies (85 + 85), outside
+  // the pack's touch (85 + 17.5).
+  const SIDE = 150
+  expect(SIDE).toBeGreaterThan(TOUCH_REACH)
+  expect(SIDE).toBeLessThan(2 * PIG_RADIUS)
+  const on = packAfter(10)
+  standAt(other, { x: on.x + SIDE, y: on.y, z: on.z })
+  const health = other.health
+  const { jetpack, frame, events } = rig(pigs)
+  jetpack.begin(pig, AIM_45)
+  for (let k = 0; k < 20; k++) frame()
+  // exe: 0x47C877 — the pilot's body is out of the physics for the ride
+  // (0x416BA6, 0x406A3F skip it), so only the pack's own body meets anything.
+  expect(jetpack.state().pack).not.toBeNull()
+  expect(blasts(events)).toEqual([])
+  expect(other.health).toBe(health)
+})
+
+test('R4 a crate under its canopy loses it at the touch and drops', { tag: '@nodata' }, () => {
+  const events: BattleEvent[] = []
+  const CRATE = 9
+  const drops = createAirDrops(
+    { groundOf: () => 0, at: () => ({ x: 0, y: 0, z: 0 }) },
+    (event) => events.push(event)
+  )
+  drops.send(CRATE, 0)
+  drops.update(1)
+  const [descent] = drops.live()
+  expect(descent.drop.chute).toBe(true)
+  // exe: the pickup class's slot 0x4664F0, 0x4665B1..0x46664E — whatever
+  // touches it: the canopy finished (0x4665CA), gravity on (0x4665DD).
+  expect(drops.touched(CRATE)).toBe(true)
+  expect(descent.drop.chute).toBe(false)
+  expect(events).toContainEqual({ kind: 'crateCut', id: CRATE })
+  // …once: a crate whose canopy is gone, or one not coming down, has none.
+  expect(drops.touched(CRATE)).toBe(false)
+  expect(drops.touched(CRATE + 1)).toBe(false)
+  // And the crate is met where its descent has it, not on its ground.
+  const crate: Pickup = {
+    id: CRATE,
+    x: 0,
+    z: 0,
+    kind: 'crate',
+    skill: null,
+    amount: 10,
+    body: { id: CRATE, x: 0, z: 0, top: -64, bottom: 64, halfX: 64, halfZ: 64, turn: 0, sloped: false, surface: null }
+  }
+  const lift = descent.drop.y
+  expect(crateTouching({ x: 0, y: lift, z: 0 }, [crate], () => lift)).toBe(CRATE)
+  expect(crateTouching({ x: 0, y: 0, z: 0 }, [crate], () => lift)).toBeNull()
+  expect(crateTouching({ x: 0, y: 0, z: 0 }, [crate], () => 0)).toBe(CRATE)
 })
