@@ -43,6 +43,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [camera.md](camera.md) — the press view of 35..38 and 51..56, a flight kept inside the middle 60% of the frame
 - [class-records.md](class-records.md) — which record of the class table a pig is built from: its class with one player, its family 17..22 with more
 - [code-layout.md](code-layout.md) — the domains, fixed steps and one random stream, the brain's process, the snapshot, the bus
+- [computer-walk.md](computer-walk.md) — the computer's path search and walk, the walk to shoot, the turn's opening and its late drop
 - [debrief.md](debrief.md) — who the debrief lists, the training ground's debrief, the roster's deaths
 - [doors.md](doors.md) — the four door arms: the glide's window and steps, the way out of a building and of a vehicle
 - [effects.md](effects.md) — an explosion's sprites and puffs, an effect's collider

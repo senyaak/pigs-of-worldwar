@@ -24,3 +24,7 @@ An `[exe-fix]` is not a departure and not an open question: it is not
   `ai/walk-goals.py`: all 3028 opening walks of the 61 maps refused). The
   rest of the walk is whole in the exe. The remake builds that walk with the
   test the right way round. The owner's ruling, 2026-12-01: «Чини».
+  Built in `lib/game/pathSearch.ts` (`passesBounds`, marked
+  `// exe-fix: ai/walk.md § The refusal, 0x461AD8..0x461B0F`), pinned by
+  `unit/pathSearch.spec.ts`; the walk it lets run is
+  [computer-walk.md](computer-walk.md).
