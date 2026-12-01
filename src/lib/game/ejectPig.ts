@@ -36,7 +36,8 @@ import {
   doorwayStart,
   exitHeading,
   exitSpot,
-  heightOnLeaving
+  heightOnLeaving,
+  wedgeOnLeaving
 } from './doorway'
 import type { Carry } from './doorway'
 import type { Emit } from './events'
@@ -83,7 +84,8 @@ export interface EjectParts {
   way: (leaving: Pig) => Obstruction
   anim: Pick<Anim, 'playOnce' | 'animating'>
   clips: ClipTiming[]
-  /** Where a pig the glide leaves in the air goes on falling. */
+  /** Where a pig the glide leaves in the air goes on falling, and where one it
+   * stands on a wall tile is thrown off it. */
   tumbles: Pick<Tumbles, 'adopt'>
 }
 
@@ -147,15 +149,22 @@ export function createEjects(parts: EjectParts, emit: Emit): Ejects {
         // `heightOnLeaving`, 0x47C94D).
         const ground = query.height(loco.x, loco.z)
         const y = heightOnLeaving('vehicle', ground, loco.y)
+        // …and stood on a wall tile, he is on the wedge clock already, past the
+        // throw, as the acting pig is (lib/game/battle/doors.ts): the toggle does
+        // it for whichever pig it stands down (0x47CA0E..0x47CA1E), and the next
+        // frame's pig update hops him off (0x46D8A9). The flights step him, which
+        // is the frame after the clip ran out.
+        const wedged = wedgeOnLeaving('vehicle', ground, loco.y, !query.walkable(loco.x, loco.z))
         pig.position.y = y
-        if (y === ground) continue
-        const falling = createLocomotion(query, loco.x, loco.z, loco.heading, {
+        if (y === ground && wedged === 0) continue
+        const footing = createLocomotion(query, loco.x, loco.z, loco.heading, {
           y,
           obstruction: parts.way(pig)
         })
-        falling.y = y
-        falling.airborne = { vx: 0, vy: 0, vz: 0, bouncing: false, pushIn: null }
-        parts.tumbles.adopt(pig, falling)
+        footing.y = y
+        footing.wedgedSeconds = wedged
+        if (y !== ground) footing.airborne = { vx: 0, vy: 0, vz: 0, bouncing: false, pushIn: null }
+        parts.tumbles.adopt(pig, footing)
       }
     },
     live: () => glides.length

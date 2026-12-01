@@ -170,8 +170,12 @@ const worldBox = (box: Obstacle): Oriented => {
  *
  * The frame change is the exact one, the world box taken into the hull's
  * turned frame. The exe composes the two turns in a fixed order instead
- * (0x402960), which differs only for a leaning hull against a turned box —
- * how often that shows is senyaak/pigs-disasm#178.
+ * (objects/vehicle-collision.md § The box turns with the hull, 0x402960),
+ * which differs in two cases: a leaning hull against a yawed body, and a
+ * yawed hull against a body tilted out of the vertical (the kind-1 pieces
+ * from name index 110 up, 0x4AAB4A). Every box `worldBox` builds is upright,
+ * turned about the vertical only, so against the remake's world only the
+ * first can arise — how often it shows is senyaak/pigs-disasm#178.
  *
  * A RAMP counts as its whole box: its slope is a walking surface for a pig, and
  * to a hull the piece is a solid like any other (the read's own words).

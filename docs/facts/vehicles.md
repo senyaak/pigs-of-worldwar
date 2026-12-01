@@ -73,10 +73,7 @@ shipped POGs).
   0x4A850E) write that rotation. So its long side lies along the heading, and
   a tank nosing up a slope meets a wall ahead SOONER than a level one: its
   lower front edge reaches `352·cos φ + 192·sin φ` ahead, 380 at 10°. A roll
-  widens it to the side the same way. The remake takes the world box into the
-  hull's turned frame exactly; the exe composes the two turns in a fixed order
-  (0x402960), which differs for a leaning hull against a turned box —
-  senyaak/pigs-disasm#178.
+  widens it to the side the same way.
 
 - `[exe]` **Touching anything solid takes the whole frame back**: the move and
   the turn both, with no slide, push or bounce (`objects/vehicle-collision.md`
@@ -234,6 +231,16 @@ settle frame, the world's edge),
   The passenger goes out by the vehicle's own door (clip 7, 1024 units off the
   hull's side, stood on the ground, `objects/getting-inside.md` § The four door
   arms), and the count goes down by one.
+- `[exe]` **A passenger put out onto a wall tile is hopped off it at once**,
+  the frame after the door's clip ends, as the pig at the wheel is when it
+  leaves a vehicle onto a wall. The vehicle's toggle asks about the spot it
+  stands any pig on and starts its wedge clock at 26 frames there (0x47CA0E,
+  0x47CA1E), one past the 25 the pig update throws a pig out of a wall at
+  (0x46D8A9, `Pig::EjectFromWall`), so he lands where a pig may stand
+  (`objects/getting-inside.md`). Stood on open ground he stays standing, and
+  one left higher over something in the way falls from there with no clock
+  running. The remake hands such a passenger to the thrown pigs' flights
+  (`lib/game/tumble.ts`), which throw him on their first frame.
 - `[exe]` **The sound is bank index 46, `P_BOUNCE`**, at volume 60 or 76 and
   pitch 100 or 116 (0x46A485..0x46A4A3; the name is measured off
   `Audio/sfxday.srl`).
@@ -262,10 +269,20 @@ settle frame, the world's edge),
   exe's are**: a pig does not stop a hull (the ram knocks it from the box
   instead), a crate is not solid at all, and another vehicle is its record's
   box rather than its own kind's — #312.
-- `[gap]` **A passenger EJECT puts out onto a wall tile is not hopped off
-  it.** The vehicle OUT arm starts the wedge clock at 26 frames for a pig it
-  stands on a wall (0x47CA1E, `lib/game/doorway.ts` `wedgeOnLeaving`), but only
-  the acting pig has a wedge clock in the remake — #320.
+- `[gap]` **A turned hull is tested against a turned body in the exact frame,
+  not in the exe's fixed order.** The exe composes the hull's turn and the
+  other body's in a fixed order that takes the hull's turn about the other
+  body's axes (`objects/vehicle-collision.md` § The box turns with the hull,
+  0x402960). That differs from the exact frame change in two cases: a LEANING
+  hull against a yawed body is tested with its lean about axes turned by that
+  yaw (pitched nose-up against a body turned a quarter round, it is tested as
+  rolled); and a YAWED hull against a body tilted out of the vertical — the
+  kind-1 pieces from name index 110 up, whose turn the POG loader writes over
+  the body's (0x4AAB4A) — is tested yawed about that piece's tilted axis. The
+  remake takes the world box into the hull's turned frame exactly
+  (`lib/game/hullBody.ts` `hullTouches`); its world boxes are all upright
+  (`worldBox`), so only the first case could show. Which bodies a hull meets
+  carry a turned rotation was not read — senyaak/pigs-disasm#178.
 - `[gap]` **A mount's menu does not add the pig's own air strikes and special
   ops** (57, 58, 59), which the exe lists after the mount's cells
   (`skills/menu.md` § The builder, 0x468D81..0x468EBE) — #321.
