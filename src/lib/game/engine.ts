@@ -586,10 +586,14 @@ export function createEngine(parts: EngineParts): Engine {
       random,
       soak,
       // A bullet shoves the body it hits (SHOT_SHOVE, lib/game/bullets.ts),
-      // through the same seam every other throw takes — STRUCK, so the
-      // knockdown wears the exe's clip 39 from the impact itself, whatever
-      // the shove's size (the shotgun's 6 knocks a pig down as surely as 48).
-      fling: (pig, velocity) => fling(pig, velocity, false, true)
+      // on top of the speed it has (`Knock`), through the same seam every
+      // other throw takes — STRUCK, so the knockdown wears the exe's clip 39
+      // from the impact itself, whatever the shove's size (the shotgun's 6
+      // knocks a pig down as surely as 48).
+      knock: {
+        moving: (pig) => battle.motion(pig),
+        fling: (pig, velocity) => fling(pig, velocity, false, true)
+      }
     },
     bus.emit
   )

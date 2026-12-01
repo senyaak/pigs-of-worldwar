@@ -29,6 +29,9 @@ const SUPER_SHOTGUN = 13
 const FLAME_THROWER = 14
 const MEDIC_DART = 17
 
+/** A body at rest. */
+const STILL: Velocity = { vx: 0, vy: 0, vz: 0 }
+
 const pigAt = (x: number, z: number, id = 1, health = 100): Pig =>
   ({
     id,
@@ -55,6 +58,10 @@ function range(
 ): { fire: () => void; flung: { pig: number; velocity: Velocity }[]; events: BattleEvent[] } {
   const events: BattleEvent[] = []
   const flung: { pig: number; velocity: Velocity }[] = []
+  /** The body's flight as the last throw left it: nothing steps it here, so the
+   * pellets of one volley, which land with no frame between them, find the speed
+   * the one before them gave. */
+  const flight = new Map<number, Velocity>()
   const shooter = pigAt(0, 0, 99)
   shooter.holding = skill
   const from = { x: 0, y: -160, z: 0 }
@@ -71,7 +78,13 @@ function range(
       // 0.5 rolls a jitter of exactly ZERO (`floor(0.5·32) − 16`), so every
       // pellet flies the sights' own line and the counts below are exact.
       random: () => 0.5,
-      fling: (pig, velocity) => flung.push({ pig: pig.id, velocity })
+      knock: {
+        moving: (pig) => flight.get(pig.id) ?? STILL,
+        fling: (pig, velocity) => {
+          flight.set(pig.id, velocity)
+          flung.push({ pig: pig.id, velocity })
+        }
+      }
     },
     (event) => {
       events.push(event)
@@ -125,8 +138,8 @@ test('the shotgun looses ten pellets — the first prepays five, one report, a s
   expect(events.filter((one) => one.kind === 'fired')).toHaveLength(1)
   // Every pellet stops in the body and knocks it — the four ABSORBED ones
   // included — and the adds STACK, because the exe's 0x4A9260 is an ADD:
-  // each fling carries the volley's running total, 6 a pellet (0x478A99),
-  // so the last one leaves the pig with the full 60 — half again a rifle
+  // each pellet puts its 6 (0x478A99) on top of the speed the one before it
+  // gave, with no frame between them to change it, so the last one leaves the pig with the full 60 — half again a rifle
   // bullet's 48, and still under the knife's 125, which is the exe's own
   // ladder ("нож сильнее чем дробовик" is the read, not a bug).
   expect(flung).toHaveLength(10)
@@ -183,7 +196,7 @@ function burstAt(
       mines: { tread: () => false },
       pose: { boneToWorld: () => ({ x: 0, y: -160, z: 0 }) },
       random: () => 0.5,
-      fling: () => flung++
+      knock: { moving: () => STILL, fling: () => flung++ }
     },
     (event) => {
       events.push(event)
@@ -365,6 +378,60 @@ test('R1: a hit for 0 damage leaves the burst running — all eleven rounds', { 
   // to 0x467C70, past the arm at 0x467BD6, so nothing is cancelled; the burst
   // fires on as weapons/fire/burst.md, 0x479CC7 has it: 20, 24 .. 60.
   expect(frames).toEqual([20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60])
+})
+
+test('R1: the machine gun\'s round of frame 24 adds its 48 to the speed the body has by then', { tag: '@nodata' }, () => {
+  const victim = pigAt(0, 512)
+  const shooter = pigAt(0, 0, 99)
+  shooter.holding = MACHINE_GUN
+  /** The body's flight: what the last throw set, until the spec moves it on. */
+  let flight = STILL
+  const flung: { frame: number; velocity: Velocity }[] = []
+  let step = 0
+  const bullets = createBullets(
+    {
+      pigs: () => [victim],
+      targets: [],
+      present: () => true,
+      training: false,
+      query: terrain(() => 0),
+      obstacles: new ObstacleField([]),
+      mines: { tread: () => false },
+      pose: { boneToWorld: () => ({ x: 0, y: -160, z: 0 }) },
+      random: () => 0.5,
+      knock: {
+        moving: () => flight,
+        fling: (_pig, velocity) => {
+          flight = velocity
+          flung.push({ frame: step / STEPS_A_FRAME, velocity })
+        }
+      }
+    },
+    () => {}
+  )
+  expect(bullets.fire(shooter, 0)).toBe(true)
+  /** Where the flight has got the body to by frame 24, whatever it is: falling
+   * back, drifting off the line. Any speed but the first throw's will do. */
+  const byThen: Velocity = { vx: 7, vy: 15, vz: 20 }
+  for (step = 1; step < 600 && flung.length < 2; step++) {
+    bullets.update(1 / (15 * STEPS_A_FRAME))
+    if (step === 23 * STEPS_A_FRAME) flight = byThen
+  }
+  expect(flung).toHaveLength(2)
+  // exe: weapons/fire/burst.md, 0x479CC7 — the rounds of 9 leave on frames 20 and
+  // 24, so the first lands before the flight is moved on and the second after.
+  expect(flung[0].frame).toBeLessThan(23)
+  expect(flung[1].frame).toBeGreaterThan(24)
+  // exe: weapons/fire/hit-by-projectile.md, 0x478AA1 — 0x4A9260(0x30, …) ADDS 48
+  // (0x478A9D) to the body's velocity (fadds, 0x4A9386..0x4A939E): the second
+  // round's knock goes on top of the speed the body has when it lands, not a fresh
+  // throw of the burst's running total 96. The 45° along the bullet line is the
+  // remake's shape (`SHOT_SHOVE`), here +z.
+  const { vx, vy, vz } = flung[1].velocity
+  expect(vx).toBeCloseTo(byThen.vx, 5)
+  expect(vy).toBeCloseTo(byThen.vy - SHOT_SHOVE * Math.SQRT1_2, 5)
+  expect(vz).toBeCloseTo(byThen.vz + SHOT_SHOVE * Math.SQRT1_2, 5)
+  expect(Math.hypot(vx, vy, vz)).not.toBeCloseTo(fromExeSpeed(96), 1)
 })
 
 test('a killing hit still shoves — a fresh corpse is a body', { tag: '@nodata' }, () => {

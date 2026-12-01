@@ -81,8 +81,9 @@ const HIT_RISE = 320
  * is play's.** `Pig::HitByProjectile` (0x478710) ends every bullet path in
  * `0x4A9260(0x30, [proj+0x90], [proj+0x94], 0)` at 0x478AA1 — an **ADD** of
  * 48 units a frame along the projectile's OWN pitch and bearing (kind 0x12,
- * the shotgun, adds 6 per pellet — 0x478A99 — and the adds STACK across a
- * volley: `Projectile.shove`), and knocks the body down beside it (state 5
+ * the shotgun, adds 6 per pellet — 0x478A99: `Projectile.shove` — and each
+ * add goes on top of the speed the body has, a volley's pellets and a
+ * burst's rounds alike: `Knock`), and knocks the body down beside it (state 5
  * at 0x478AB2, clip 39 at 0x478AC4). Built literally, an along-the-aim push
  * dies on the first substep — the pig twitched where it stood, and play
  * threw it out twice: "должен от любого урона отлетать" and "отброс сразу
@@ -125,9 +126,24 @@ export interface BulletWorld {
   /** The battle's one stream of chance (lib/game/random.ts) — the pellet
    * jitter rolls from it, so lockstep holds. */
   random: Random
-  /** Throw the struck pig (SHOT_SHOVE above). OPTIONAL the way `BlastWorld`'s
-   * is: a spec about the flight or the damage alone needs no thrower. */
-  fling?: (pig: Pig, velocity: Velocity) => void
+  /** The struck pig's body, to knock (SHOT_SHOVE above). OPTIONAL the way
+   * `BlastWorld`'s `fling` is: a spec about the flight or the damage alone
+   * needs no thrower. */
+  knock?: Knock
+}
+
+/**
+ * What a bullet's knock needs of the body it hits: the speed it has now, and a
+ * way to throw it. Both, because the exe's knock is an ADD (0x4A9260,
+ * `weapons/fire/hit-by-projectile.md`) and the remake's throw a SET: the sum
+ * is made here, out of the speed the body has by the time the round lands.
+ */
+export interface Knock {
+  /** The velocity this pig's body is moving at — its flight's, or none for a
+   * body on the ground (lib/game/battle/flight.ts `motionOf`). */
+  moving: (pig: Pig) => Velocity
+  /** Throw it with this velocity, which replaces what it had. */
+  fling: (pig: Pig, velocity: Velocity) => void
 }
 
 export interface Bullets {
@@ -333,8 +349,8 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // is 3 × max(5, hits) = 30, not 27.) Absorbed pellets still count,
       // still stop and still shove. A weapon without the field is its own
       // single hit.
-      // Every landed pellet counts — the damage ladder AND the knock both
-      // run on this volley counter.
+      // Every landed pellet counts on this volley counter; the knock does
+      // not run on it (below).
       const struck = volley.get(pig.id) ?? 0
       volley.set(pig.id, struck + 1)
       let amount = damageOf(shot.skill)
@@ -358,16 +374,23 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         return 'hard'
       }
       // …and the KNOCK, 45° up along the bullet's bearing. The exe's
-      // `0x4A9260` is an ADD, so a volley's pellets STACK — each hit flings
-      // with the volley's whole accumulated speed (`fling` REPLACES, so
-      // re-flinging with the running total is the same arithmetic): the
-      // shotgun climbs 6, 12, … 60 across its ten pellets, the super shotgun
-      // 48, 96, … 480, a single bullet is its one 48. After the kill is announced, because the exe's one
-      // gate is the body being GONE (state 8, 0x4789EF) — a fresh corpse is
-      // thrown as happily as a live pig.
+      // `0x4A9260` is an ADD (`weapons/fire/hit-by-projectile.md`, 0x478AA1):
+      // the round's knock goes on top of the speed the body has when the
+      // round lands. So a volley's pellets, landing with no frame between
+      // them, STACK — the shotgun climbs 6, 12, … 60 across its ten, the
+      // super shotgun 48, 96, … 480 — and a burst's later round adds its 48
+      // to whatever the flight has made of the earlier ones by then
+      // (`weapons/fire/burst.md`), a single bullet its one 48 to a body at
+      // rest. After the kill is announced, because the exe's one gate is the
+      // body being GONE (state 8, 0x4789EF) — a fresh corpse is thrown as
+      // happily as a live pig.
       if (!pig.gone) {
-        const unit = row?.shove !== undefined ? fromExeSpeed(row.shove) : SHOT_SHOVE
-        world.fling?.(pig, flingVelocity(unit * (struck + 1), Math.atan2(shot.vx, shot.vz)))
+        if (world.knock) {
+          const unit = row?.shove !== undefined ? fromExeSpeed(row.shove) : SHOT_SHOVE
+          const add = flingVelocity(unit, Math.atan2(shot.vx, shot.vz))
+          const now = world.knock.moving(pig)
+          world.knock.fling(pig, { vx: now.vx + add.vx, vy: now.vy + add.vy, vz: now.vz + add.vz })
+        }
         // The routine's tail, behind the same gate: the round sets the face,
         // an absorbed pellet's too (0x478AD9, 0x478AF1; lib/game/face/hit.ts).
         emit({ kind: 'hit', pig: pig.id, by: HitBy.Projectile })

@@ -33,13 +33,17 @@
   Built literally the along-the-aim push dies on the first substep and the
   body only twitches ("отброс сразу же гасится … тупо дёргается на месте"),
   so the SHAPE is play's: 45° up along the bullet's bearing
-  (`flingVelocity`), each hit flinging the volley's running total
-  (`bullets.land`). The exe's knock ladder is real and holds here: melee
+  (`flingVelocity`). `[exe]` Each hit's knock goes ON TOP of the speed the
+  body has when it lands (`Knock` in `lib/game/bullets.ts`, the body's
+  motion read through `Battle.motion`): a volley's pellets land with no
+  frame between them and sum, and a burst's later round adds its 48 to
+  whatever the flight has made of the earlier ones by then
+  (`weapons/fire/burst.md`, [weapons/bursts.md](weapons/bursts.md)). The exe's knock ladder is real and holds here: melee
   per-weapon 75..200 (knife 125, `melee.ts`), super shotgun volley up to
   480, shotgun volley up to 60,
   single bullet 48 — "нож сильнее дробовика" is the original's own
   arithmetic, not a bug. Do not resurrect the level shove, and do not make
-  a pellet's fling replace the total.
+  a round's fling replace the speed the body has.
 
 - **DAMAGE THROWS — in the EXE, from ANY damage — and the blast throw is
   READ: `weapons/fire.md` §"phantom sweep". GREP THE DISASM REPO BEFORE

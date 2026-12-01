@@ -29,7 +29,7 @@ import { endingBeat } from './battle/ending'
 import { tireEveryone } from './battle/exertion'
 import { fireButton } from './battle/firing'
 import { pressTicks } from './pressView'
-import { fling } from './battle/flight'
+import { fling, motionOf } from './battle/flight'
 import { tiltBarrel } from './battle/gun'
 import { focus, handOver, openingDrop } from './battle/handover'
 import { advanceHands } from './battle/hands'
@@ -335,6 +335,9 @@ export interface Battle {
    * kind of pig it is holding will get it wrong (lib/game/tumble.ts, `barge`).
    */
   aloft(pig: Pig): boolean
+  /** The velocity this pig is moving at — its flight's, either kind, or none on
+   * the ground (lib/game/battle/flight.ts `motionOf`). */
+  motion(pig: Pig): Velocity
   /** Warp the acting pig — the debug surface the e2e suite drives through. */
   warp(x: number, z: number, heading: number): void
 }
@@ -545,6 +548,7 @@ export function createBattle(parts: BattleParts): Battle {
     announce: emit,
     aloft: (pig) => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.has(pig)),
     fling: (pig, velocity, ejected, struck, from) => fling(core, pig, velocity, ejected, struck, from),
+    motion: (pig) => motionOf(core, pig),
     warp(x, z, heading) {
       swings.reset()
       heals.reset()
