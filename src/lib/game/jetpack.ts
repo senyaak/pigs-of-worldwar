@@ -17,7 +17,11 @@
 //   or a pig);
 // - or the player presses FIRE once the pack has armed: the pig drops under a
 //   canopy and floats straight down, and the pack turns round and flies off
-//   on its own to burst wherever it lands.
+//   on its own to burst wherever it lands;
+// - or the pack meets WATER slowly or plunging and is put out
+//   (`weapons/jetpack-doused.md`, 0x437CCE): a splash, no blast, the pilot
+//   lifted and dropped into the water — the battle has it wade ashore and
+//   keep its turn (lib/game/battle/wade.ts) — and the pack sinks out of sight.
 //
 // The pack is a projectile in the exe, stepped once a frame by the projectile
 // update and the physics world, so it is stepped here in whole frames of the
@@ -92,8 +96,17 @@ export const RIDE_LIMIT = WORLD_LIMIT
 export const PACK_BLAST = 1024
 export const PACK_FORCE = 2600
 export const PACK_DAMAGE = 2560
-/** The pilot is lifted 180 off the pack before it is thrown (0x434F2D). */
+/** The pilot is lifted 180 off the pack before it is thrown (0x434F2D) —
+ * and by the same 180 when the water puts the pack out (0x437D98). */
 export const THROW_LIFT = fromExeY(180)
+
+/** A doused pack SINKS: the body's y lowered by 0x20 every frame
+ * (0x435FA8..0x435FE0) for the 0x19 frames the douse sets its counter to
+ * (`[pack+0x86] = 0x19`, 0x437D34), and at zero it is finished, quietly
+ * (state 6, 0x435FF0; Detonate's quiet tail 0x4357F9). A height, so through
+ * `fromExeY`. */
+export const SINK_STEP = fromExeY(0x20)
+export const SINK_FRAMES = 0x19
 
 /** Letting go (0x435CD3..0x435DAB): the pack turns round, jumps 356 along
  * the new heading and is SET going at half its launch speed. */
@@ -107,7 +120,8 @@ export interface JetpackWorld extends BlastWorld {
   query: TerrainQuery
   /** Put the pilot into an ordinary FLIGHT from where it now is — the exe's
    * FLYING entry (0x470C70), which sets no velocity of its own: the blast
-   * that follows is what throws it (lib/game/battle.ts `fling`). */
+   * that follows is what throws it (lib/game/battle.ts `fling`), and with
+   * no blast — a doused pack — it falls from rest. */
   knock: (pig: Pig) => void
   /** Whatever is buried under a landing, set off as any projectile's landing
    * sets it off (0x437A50, lib/game/mines.ts). */
@@ -138,6 +152,9 @@ interface Pack {
    * handler asks, `weapons/missiles.md`). Cleared by doing so (0x435DC3). */
   cuttable: boolean
   gravity: boolean
+  /** Frames of sinking left once the water has put it out, `[pack+0x86]`;
+   * nought while it flies. */
+  sinking: number
   /** Who rides it, or null once let go. */
   pilot: Pig | null
   /** Who launched it, for the kill it makes. */
@@ -159,7 +176,8 @@ export enum PilotPhase {
 }
 
 export interface JetpackState {
-  pack: { x: number; y: number; z: number; age: number; live: boolean } | null
+  /** `sinking` is the frames of it left once the water has put it out. */
+  pack: { x: number; y: number; z: number; age: number; live: boolean; sinking: number } | null
   pilot: { pig: Pig['id']; phase: PilotPhase } | null
 }
 
@@ -210,16 +228,9 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
   }
 
   /** The destructor, kind 47's arm (0x434E48): the pilot thrown off the top,
-   * then the twenty points. A doused pack is `quiet` and does none of it. */
-  const end = (one: Pack, quiet: boolean): void => {
+   * then the twenty points. A doused pack never comes here (`douse`). */
+  const end = (one: Pack): void => {
     pack = null
-    if (quiet) {
-      // The common tail lets go of the owner and nothing more (0x4358A9).
-      // What then happens to a pilot is not read (`weapons/jetpack.md`,
-      // § Still open); it is handed back to the battle where it is.
-      if (one.pilot) seat(one)
-      return
-    }
     if (one.pilot) {
       const pig = one.pilot
       pig.position = { x: one.x, y: feetUnder(pig, one.y - THROW_LIFT), z: one.z }
@@ -233,6 +244,49 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       emit,
       one.by
     )
+  }
+
+  /**
+   * The water put it out — the landscape handler's douse, 0x437CCE..0x437E58
+   * (`weapons/jetpack-doused.md`): FT_WATER and the splash on the surface
+   * (0x437CF3, 0x437D26), the pack quiet, stilled and let go of
+   * (0x437D34..0x437D4B), and a pilot still on it lifted 180 and put into
+   * FLYING (0x437D98, 0x437DDE). Nothing writes the pilot a velocity, so it
+   * falls from rest, from where the pack last seated it — the pack's place a
+   * frame before the contact (0x470C70; the physics runs before the object
+   * update, 0x4A8930). **No blast and no end of turn**: the quiet flag sends
+   * Detonate past the landing's arm (0x4328C9), and the douse calls no
+   * `Game::EndTurn` — `pilotDoused` is what tells the battle (lib/game/battle/wade.ts).
+   */
+  const douse = (one: Pack): void => {
+    const level = world.query.surface(one.x, one.z)
+    const on = { x: one.x, y: level, z: one.z }
+    emit({ kind: 'splashed', at: on })
+    emit({ kind: 'doused', at: on })
+    one.y = level
+    one.vx = 0
+    one.vy = 0
+    one.vz = 0
+    one.cuttable = false
+    one.sinking = SINK_FRAMES
+    const pig = one.pilot
+    one.pilot = null
+    if (pig === null) return
+    pig.position = { x: pig.position.x, y: pig.position.y - THROW_LIFT, z: pig.position.z }
+    // `0x470C70` puts clip 38 on (0x470CF5).
+    emit({ kind: 'clip', pig: pig.id, index: ANIM.EJECTED, once: false })
+    world.knock(pig)
+    emit({ kind: 'pilotDoused', pig: pig.id })
+  }
+
+  /** One frame of a doused pack: down 0x20, the counter down one, and gone at
+   * nought (0x435FA8..0x435FF0). Every such frame returns before the kind's
+   * own arm (0x435FEA), and nothing of it is seen: no hit camera, no ground
+   * mark 800 under the surface (0x435814, 0x435975). */
+  const sink = (one: Pack): void => {
+    one.y += SINK_STEP
+    one.sinking -= 1
+    if (one.sinking === 0) pack = null
   }
 
   /**
@@ -316,12 +370,13 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
     // body — slide, stop or bounce — is not read (senyaak/pigs-disasm#125);
     // here it passes through.
     if (one.live && sweep(one, from)) {
-      end(one, false)
+      end(one)
       return
     }
     // WATER first, the landscape handler's own order (0x437BFB before the
     // landing at 0x437F31): fast and flat it skips, kicked straight up by a
-    // fifth of its speed; otherwise it is doused (lib/game/waterContact.ts).
+    // fifth of its speed; otherwise it is doused (lib/game/waterContact.ts,
+    // `douse` above).
     const { query } = world
     if (query.isWater(one.x, one.z) && one.y >= query.surface(one.x, one.z)) {
       const level = query.surface(one.x, one.z)
@@ -336,7 +391,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
         seat(one)
         return
       }
-      end(one, true)
+      douse(one)
       return
     }
     const ground = query.height(one.x, one.z)
@@ -348,7 +403,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       // Still arming, a landing is only a landing. Born a clearance over the
       // ground and climbing at 45° or more, a pack never meets it this soon.
       if (one.live) {
-        end(one, false)
+        end(one)
         return
       }
       if (one.vy > 0) one.vy = 0
@@ -395,6 +450,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
         live: false,
         cuttable: true,
         gravity: false,
+        sinking: 0,
         pilot: pig,
         by: pig.id
       }
@@ -437,7 +493,9 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       carry += delta
       while (pack && carry >= FRAME_SECONDS) {
         carry -= FRAME_SECONDS
-        step(pack)
+        // The sink counter is tested before the state machine (0x435F8E).
+        if (pack.sinking > 0) sink(pack)
+        else step(pack)
       }
     },
     state() {
@@ -445,7 +503,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
         return { pack: null, pilot: canopy ? { pig: canopy.pig.id, phase: PilotPhase.Canopy } : null }
       }
       return {
-        pack: { x: pack.x, y: pack.y, z: pack.z, age: pack.age, live: pack.live },
+        pack: { x: pack.x, y: pack.y, z: pack.z, age: pack.age, live: pack.live, sinking: pack.sinking },
         pilot: pack.pilot
           ? { pig: pack.pilot.id, phase: PilotPhase.Riding }
           : canopy

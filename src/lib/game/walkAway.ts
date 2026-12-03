@@ -145,22 +145,30 @@ export interface WalkAway {
 /**
  * Begin the beat. `soaked` is how long each pig has been in the water — the
  * exe's `[pig+0x384]`, which the drowning already counts (lib/game/drowning.ts).
+ *
+ * `settle` is the quiet it ends on: the wait asks for fifteen quiet frames when
+ * `[game+0x518]` is up and ONE when it is down (0x4952BC, `turns/aftermath.md`).
+ * The end of a turn is the fifteen (`WALK_AWAY_QUIET`); the WALK AWAY a doused
+ * jetpack's pilot wades through is the one (lib/game/battle/wade.ts).
  */
-export function beginWalkAway(world: {
-  pigs: () => Pig[]
-  query: TerrainQuery
-  soaked: (pig: Pig) => number
-  /** Whether a pig is on its way home from past the line: wading through water on
-   * that walk it is not a swimmer here (lib/game/walkHome.ts). */
-  walkingHome: (pig: Pig) => boolean
-  /** Put a clip on a pig — the swim, and standing about once it is out. */
-  wear: (pig: Pig, clip: number) => void
-  emit: Emit
-}): WalkAway {
+export function beginWalkAway(
+  world: {
+    pigs: () => Pig[]
+    query: TerrainQuery
+    soaked: (pig: Pig) => number
+    /** Whether a pig is on its way home from past the line: wading through water on
+     * that walk it is not a swimmer here (lib/game/walkHome.ts). */
+    walkingHome: (pig: Pig) => boolean
+    /** Put a clip on a pig — the swim, and standing about once it is out. */
+    wear: (pig: Pig, clip: number) => void
+    emit: Emit
+  },
+  settle: number
+): WalkAway {
   /** Where each swimmer is going. A `null` is a pig that has already drowned
    * for want of anywhere to go, so the search is not run twice for it. */
   const going = new Map<number, { x: number; z: number } | null>()
-  let quiet = WALK_AWAY_QUIET
+  let quiet = settle
   /** How many were in the water on the last step. */
   let wet = 0
 
@@ -232,7 +240,7 @@ export function beginWalkAway(world: {
         if (target !== null) swim(pig, target, delta)
       }
       if (busy || wet > 0) {
-        quiet = WALK_AWAY_QUIET
+        quiet = settle
         return false
       }
       quiet -= delta

@@ -68,6 +68,8 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
       state.spent ||
       state.aftermath !== null ||
       state.walkAway !== null ||
+      // …and so does the wade of a doused jetpack's pilot (lib/game/battle/wade.ts).
+      state.wade !== null ||
       state.sarge !== null ||
       state.climbing !== null ||
       state.leaving !== null ||

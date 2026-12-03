@@ -186,4 +186,5 @@ export const stageStill = ({
   !swings.running() &&
   !anim.animating(game.currentPig) &&
   state.pending.length === 0 &&
-  (state.walkAway === null || state.walkAway.swimming() === 0)
+  (state.walkAway === null || state.walkAway.swimming() === 0) &&
+  (state.wade === null || state.wade.swimming() === 0)

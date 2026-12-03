@@ -1,0 +1,106 @@
+// THE DOUSED PILOT'S WADE: a jetpack the water put out drops its pilot in, and
+// the pilot makes for the shore by itself and then plays on.
+//
+// Read whole in `weapons/jetpack-doused.md` (the disasm repo). The press has
+// already put the game into WALK AWAY, mode 13, and the douse keeps it there
+// with no `Game::EndTurn` (0x437D89..0x437E58). In mode 13 the pad does nothing
+// (0x495283 → 0x4947F0 returns at 0x49518A), and the water's tail sends the
+// ACTING pig to the shore after five frames in it — in that mode only
+// (0x470072 → 0x472DD0); with no dry tile in reach it drowns (0x4680E0), and
+// that hands the turn on. Ashore, the wait passes on ONE quiet frame
+// (`[game+0x518]` is 0, 0x4952BC..0x4952D3) and 0x494570 takes 0x494729:
+// NORMAL MODE on the same pig, the camera on it (0x494735..0x49475E). The
+// pilot keeps the turn.
+//
+// The swim is the end-of-turn beat's own (lib/game/walkAway.ts) — the exe
+// runs the same water tail in both — and only what comes after it differs:
+// this one gives the pig back instead of handing the turn over.
+
+import { FRAME_SECONDS } from '../ballistics'
+import type { Pig } from '../game'
+import { isDead } from '../health'
+import { inWater } from '../locomotion'
+import { beginWalkAway } from '../walkAway'
+import type { BattleCore } from './core'
+import type { BattleState } from './state'
+import { flyOn } from './flight'
+import { footingAt } from './handover'
+import { syncRider } from './ride'
+import { settling } from './waits'
+
+/** The one quiet frame the wait asks for with `[game+0x518]` down (0x4952BC). */
+export const WADE_QUIET = FRAME_SECONDS
+
+/** Whether the game is in mode 13, WALK AWAY — at the end of a turn or in
+ * the wade. The drowning's doubled bite and the walk home both ask it
+ * (lib/game/drowning.ts, lib/game/walkHome.ts). */
+export const walkingAway = (state: BattleState): boolean => state.walkAway !== null || state.wade !== null
+
+/**
+ * The pack is out and its pilot thrown (`pilotDoused`, lib/game/jetpack.ts):
+ * the turn the press spent is given back, and the wade begins. Only the
+ * acting pig ever rides the pack — the jetpack is reset at every handover.
+ */
+export const beginWade = (core: BattleCore, pig: Pig['id']): void => {
+  const { game, query, anim, drowning, walkHome, everyone, emit, state } = core
+  if (pig !== game.currentPig.id) {
+    console.warn(`a doused jetpack's pilot ${pig} is not the acting pig ${game.currentPig.id}`)
+    return
+  }
+  // No `Game::EndTurn` in the douse (0x437E58): what the press set going
+  // (lib/game/spend.ts) is not cashed.
+  state.spent = false
+  // Mode 13 holds nobody at the line (`terrain/boundary.md`).
+  state.loco.heldAtLimit = false
+  state.wade = beginWalkAway(
+    {
+      pigs: everyone,
+      query,
+      soaked: drowning.soaked,
+      walkingHome: walkHome.walking,
+      wear: (one, clip) => anim.setClip(one, clip),
+      emit
+    },
+    WADE_QUIET
+  )
+}
+
+/** The wade, while it runs; true while it has the frame. */
+export const wadeBeat = (core: BattleCore, delta: number): boolean => {
+  const { game, query, attack, emit, state } = core
+  const wade = state.wade
+  if (wade === null) return false
+  const acting = game.currentPig
+  // Drowned for want of a shore, or killed: the death hands the turn on
+  // (0x4731FA → 0x494430), which is the clock's beat to see
+  // (lib/game/battle/turnEnd.ts).
+  if (isDead(acting)) {
+    state.wade = null
+    return false
+  }
+  // The controls are off: the pad steers nothing the pilot holds (0x49518A).
+  state.jumpRequested = false
+  attack.swallow()
+  // The pilot's fall is a flight like any thrown pig's (lib/game/battle/flight.ts),
+  // and the jetpack has let go of it.
+  syncRider(core)
+  const done = wade.update(delta, settling(core) || state.pending.length > 0)
+  flyOn(core, delta)
+  // The swim moves the pig itself, so what the scene draws it from follows.
+  if (state.loco.airborne === null) {
+    state.loco.x = acting.position.x
+    state.loco.y = acting.position.y
+    state.loco.z = acting.position.z
+    state.loco.heading = acting.heading
+  }
+  state.loco.swimming = inWater(query, state.loco.x, state.loco.z, state.loco.y)
+  // The shot is over once the pack has sunk (lib/game/attack.ts `settled`).
+  attack.settled()
+  if (done) {
+    state.wade = null
+    // NORMAL MODE, the camera on the acting pig (0x494729).
+    state.loco = footingAt(core, acting)
+    emit({ kind: 'cameraReset' })
+  }
+  return true
+}

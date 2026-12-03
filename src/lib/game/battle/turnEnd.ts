@@ -10,7 +10,7 @@ import { isPlanted } from '../grenade'
 import { isDead } from '../health'
 import { ANIM, inWater } from '../locomotion'
 import { CLOCK_WARNING } from '../turns'
-import { beginWalkAway } from '../walkAway'
+import { WALK_AWAY_QUIET, beginWalkAway } from '../walkAway'
 import type { BattleCore } from './core'
 import { flyOn } from './flight'
 import { handOver } from './handover'
@@ -101,14 +101,18 @@ export const endTurnBeat = (core: BattleCore): void => {
   // been read. This is the aftermath camera a broken object already uses.
   const burning = grenades.all().find((one) => isPlanted(one.skill) && !one.doused)
   if (burning) state.aftermath = beginAftermath({ x: burning.x, y: burning.y, z: burning.z })
-  state.walkAway = beginWalkAway({
-    pigs: everyone,
-    query,
-    soaked: drowning.soaked,
-    walkingHome: walkHome.walking,
-    wear: (pig, clip) => anim.setClip(pig, clip),
-    emit
-  })
+  state.walkAway = beginWalkAway(
+    {
+      pigs: everyone,
+      query,
+      soaked: drowning.soaked,
+      walkingHome: walkHome.walking,
+      wear: (pig, clip) => anim.setClip(pig, clip),
+      emit
+    },
+    // The end of a turn waits its fifteen quiet frames (lib/game/walkAway.ts).
+    WALK_AWAY_QUIET
+  )
   state.jumpRequested = false
   attack.swallow()
 }
