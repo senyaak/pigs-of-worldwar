@@ -47,6 +47,8 @@ import type { CrateContact } from './bodyTouch'
 import type { Jetpack } from './jetpack'
 import { createGuided } from './guided'
 import type { Guided, GuidedState } from './guided'
+import { createHoming } from './homing'
+import type { Homing } from './homing'
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { SKILL } from './skills'
 import type { Hides } from './hide'
@@ -290,6 +292,8 @@ export interface Engine {
   readonly jetpack: Jetpack
   /** The missile the player flies (lib/game/guided.ts). */
   readonly guided: Guided
+  /** …and the one that flies itself to a placed target (lib/game/homing.ts). */
+  readonly homing: Homing
   readonly effects: EffectField
   readonly numbers: DamageNumbers
   readonly airDrops: AirDrops
@@ -711,6 +715,12 @@ export function createEngine(parts: EngineParts): Engine {
     { pigs, targets, present, training, fling, groundNormal, soak, buildings, query, obstacles, crates, mines, random, pose },
     bus.emit
   )
+  /** …and the HOMING MISSILE, fired off the same muzzle at the target 34's
+   * targeting view placed (lib/game/homing.ts, lib/game/homingAim.ts). */
+  const homing = createHoming(
+    { pigs, targets, present, training, fling, groundNormal, soak, buildings, query, obstacles, crates, mines, random, pose },
+    bus.emit
+  )
 
   /** The level's opening. A map whose squad has no canopy stands on its markers
    * instead, which is what `NO_DROP_IN` is. */
@@ -719,7 +729,7 @@ export function createEngine(parts: EngineParts): Engine {
   /** What the water costs whoever stands in it (lib/game/drowning.ts). Its own
    * domain because it is nobody's turn in particular: the exe runs it over the
    * whole pig list, every frame, in every mode. */
-  const drowning = createDrowning({ pigs, query, training }, bus.emit)
+  const drowning = createDrowning({ pigs, query, training, poison }, bus.emit)
 
   /** The BUILDINGS on the map and who is standing in one — a shelter a pig can
    * jump into (lib/game/indoors.ts). */
@@ -779,6 +789,7 @@ export function createEngine(parts: EngineParts): Engine {
     shockwave,
     jetpack,
     guided,
+    homing,
     tumbles,
     corpses,
     effects,
@@ -829,6 +840,8 @@ export function createEngine(parts: EngineParts): Engine {
     jetpack.update(STEP_SECONDS)
     // …and the guided missile, on the keys the battle handed it above.
     guided.update(STEP_SECONDS)
+    // …and the homing missile, on its own.
+    homing.update(STEP_SECONDS)
     mines.update(STEP_SECONDS)
     // …and every pig a blast threw, which is a flight of its own for each of them
     // (lib/game/tumble.ts). After the mines, because a mine going off this step is
@@ -958,6 +971,7 @@ export function createEngine(parts: EngineParts): Engine {
         ending: view.ending === null ? null : { ...view.ending },
         swinging: swings.running(),
         pressing: view.pressing,
+        target: view.target === null ? null : { ...view.target, camera: { ...view.target.camera } },
         dropping: dropIn.running(),
         bullets: shots.live().map(flightOf),
         lobs: grenades.all().map(flightOf),
@@ -996,6 +1010,7 @@ export function createEngine(parts: EngineParts): Engine {
     hides,
     jetpack,
     guided,
+    homing,
     tumbles,
     walkHome,
     effects,

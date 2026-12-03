@@ -63,6 +63,10 @@ export const endTurnBeat = (core: BattleCore): void => {
     // so left alone the pig walked into the next turn still sighting.
     anim.overlay(game.currentPig, -1, 0)
     emit({ kind: 'holstered', pig: game.currentPig.id })
+    // …and 34 put away with its targeting view up closes it and places
+    // nothing (0x493CFC, lib/game/homingAim.ts): the beat never reaches the
+    // hands, which is where a change of skill would close it.
+    core.homingAim.putAway()
   }
   // Nobody is being driven from here on, so nobody is mid-stride. Play: "когда
   // таймер кончился — анимация свина не возвращается обратно в идл" — the walk

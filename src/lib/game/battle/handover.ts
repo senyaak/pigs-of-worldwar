@@ -203,6 +203,9 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   jetpack.reset()
   // …and a guided missile to the pig that fired it.
   guided.reset()
+  // …and a homing one, and the target and view it was aimed with.
+  core.homing.reset()
+  core.homingAim.reset()
   state.riding = false
   // …and so does the wade its douse started (lib/game/battle/wade.ts).
   state.wade = null

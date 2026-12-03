@@ -29,9 +29,9 @@
 // the exe's, forward `(cos a, sin a)` (lib/game/targeting.ts `headingOfYaw`
 // maps it to this engine's heading). Pure: numbers in, numbers out.
 //
-// Not wired yet (senyaak/pigs-of-worldwar#52): the battle opening it when 34
-// comes into the trotters, the renderer putting its camera where this one is,
-// and the pad routed to it while it is up.
+// The battle opens it when 34 comes into the trotters and routes the walk
+// keys to its pad while it is up (lib/game/homingAim.ts); the renderer puts
+// its camera where this one is (three/chase.ts, `target`).
 
 import type { GroundAt, Spot } from './pressCamera'
 
@@ -164,6 +164,69 @@ const spring = (camera: Spot, subject: Spot): Spot => {
     y: word(ftol(2 * step * SIN[pitch] + camera.y)),
     z: word(camera.z + ftol(step * SIN[yaw]))
   }
+}
+
+/** A camera at rest in the mode the pig held before 34 reached the hand: the
+ * mode table's distance, its elevation column, and the look above the pig
+ * the mode sets (`[cam+0x7C]`), which mode 9 takes over and fades. */
+export interface RestingView {
+  distance: number
+  column: number
+  tilt: number
+}
+
+/** Mode 0, the chase: row 0 of 0x4D9528, 3072 under the 768 column, and the
+ * look above the pig 0x46 (0x49FCF8). `weapons/fire/targeting-camera.md`
+ * § Where it settles, the replay's first start. */
+export const CHASE_REST: RestingView = { distance: 3072, column: 768, tilt: 0x46 }
+/** Mode 4 with a thrown weapon in hand: `0x49F6F0(1)` stamps 3500 and 692
+ * (0x49F71D), and mode 4 looks 0xAC above (0x49FCED) — the replay's second
+ * start. */
+export const THROWN_REST: RestingView = { distance: 3500, column: 692, tilt: 0xac }
+/** …and with a blade or 51..55: `0x49F6F0(0)` stamps 1500 and 800
+ * (0x49F6FE), the same mode 4 look-above. */
+export const BLADE_REST: RestingView = { distance: 1500, column: 800, tilt: 0xac }
+
+/**
+ * The camera a skill in hand leaves standing, which is where mode 9 opens
+ * from when 34 replaces it — the weapon-in-hand handler 0x493BB0's dispatch
+ * (`weapons/fire/weapon-in-hand-camera.md`): 1..5 and 51..55 take mode 4
+ * with the blade's stamp; 6..13, 15..18, 62 and 64 change nothing, so the
+ * chase stands; everything else takes mode 4 with the thrown stamp. An empty
+ * hand is the chase.
+ */
+export function restingViewOf(skill: number | null): RestingView {
+  if (skill === null) return CHASE_REST
+  if ((skill >= 1 && skill <= 5) || (skill >= 51 && skill <= 55)) return BLADE_REST
+  if ((skill >= 6 && skill <= 13) || (skill >= 15 && skill <= 18) || skill === 62 || skill === 64) return CHASE_REST
+  // 34 and 57..59 take mode 9 itself. The airstrikes do not open it yet
+  // (their issues build that), so the camera a pig holding one stands in is
+  // the chase.
+  if (skill === 34 || (skill >= 57 && skill <= 59)) return CHASE_REST
+  return THROWN_REST
+}
+
+/**
+ * Where a resting camera stands, built the way the replay builds it
+ * (`weapons/fire/targeting-camera.py`, `run`): `distance` back from the
+ * subject along the reverse of `yaw` at the row's elevation — 1024 less the
+ * column, in 4096ths — aimed at the subject (0x44E8E0) with the mode's look
+ * above added to the pitch (the old mode's tail, 0x4A0E22).
+ */
+export function restingCamera(
+  subject: Spot,
+  yaw: number,
+  row: RestingView
+): { camera: Spot; look: { yaw: number; pitch: number }; tilt: number } {
+  const dep = ((1024 - row.column) * 2 * Math.PI) / 4096
+  const back = row.distance * Math.cos(dep)
+  const camera = {
+    x: ftol(subject.x - back * COS[turn(yaw)]),
+    y: ftol(subject.y + row.distance * Math.sin(dep)),
+    z: ftol(subject.z - back * SIN[turn(yaw)])
+  }
+  const aim = bearingPitch(camera, { x: ftol(subject.x), y: ftol(subject.y), z: ftol(subject.z) })
+  return { camera, look: { yaw: aim.yaw, pitch: turn(aim.pitch + row.tilt) }, tilt: row.tilt }
 }
 
 /**

@@ -2,9 +2,10 @@
 // any heal takes it off.
 //
 // The exe's status word is `[pig+0x3a4]` and the poison is its bit 8, set by
-// the gas cloud's contact arm (lib/game/gas.ts) — and by the SWAMP, which is
-// not built. There is NO timer on it. The per-turn pass over the acting pig
-// (`0x4703A0`, five call sites in the turn machine) is two instructions:
+// the gas cloud's contact arm (lib/game/gas.ts) — and by the SWAMP, in the
+// water's tick (lib/game/drowning.ts). There is NO timer on it. The per-turn
+// pass over the acting pig (`0x4703A0`, five call sites in the turn machine)
+// is two instructions:
 //
 // ```
 // 47040a  test [pig+0x3a4], 8

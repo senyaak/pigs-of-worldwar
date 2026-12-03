@@ -35,6 +35,7 @@ import { focus, handOver, openingDrop } from './battle/handover'
 import { advanceHands } from './battle/hands'
 import { rideBeat } from './battle/ride'
 import { steerMissile } from './battle/steer'
+import { aimHoming } from './battle/target'
 import { leanHulls } from './battle/lean'
 import { listen } from './battle/listeners'
 import { machineStep } from './battle/machine'
@@ -61,6 +62,8 @@ import type { Hides } from './hide'
 import type { Building, Indoors } from './indoors'
 import type { Jetpack } from './jetpack'
 import type { Guided } from './guided'
+import type { Homing } from './homing'
+import type { TargetPose } from './homingAim'
 import type { Lobs } from './lobs'
 import { createLocomotion } from './locomotion'
 import type { LocomotionState } from './locomotion'
@@ -115,6 +118,8 @@ export interface BattleParts {
   jetpack: Jetpack
   /** …and the missile the player flies (lib/game/guided.ts). */
   guided: Guided
+  /** …and the one that flies itself to a placed target (lib/game/homing.ts). */
+  homing: Homing
   /** Pigs a blast has THROWN — every pig but the one being driven
    * (lib/game/tumble.ts). */
   tumbles: Tumbles
@@ -197,6 +202,9 @@ export interface BattleView {
   pressing: boolean
   /** The shot in progress, or null. */
   firing: Firing | null
+  /** 34 HOMING MISSILE's TARGETING VIEW — camera mode 9 — where its camera
+   * stands and looks, or null when it is not up (lib/game/homingAim.ts). */
+  target: TargetPose | null
   /** The beat after a blow, and the spot it is watching. */
   aftermath: Aftermath | null
   /** The beat at the END of a turn, and how many pigs it is still waiting to
@@ -478,8 +486,10 @@ export function createBattle(parts: BattleParts): Battle {
     // The door of a building, then the fire button.
     if (doorBeat(core, acting)) return
     if (fireButton(core, acting)) return
-    // A GUIDED MISSILE in the air takes the walk keys.
+    // A GUIDED MISSILE in the air takes the walk keys…
     steerMissile(core)
+    // …and so does 34's targeting view, while it is up.
+    aimHoming(core, acting, delta)
     // A pig on a JETPACK, or under its canopy, is the jetpack's to move.
     if (rideBeat(core, acting)) return
     // The pig placed: walked, driven or turned at a gun; crates and mines found.
@@ -562,6 +572,8 @@ export function createBattle(parts: BattleParts): Battle {
       shockwave.reset()
       core.jetpack.reset()
       core.guided.reset()
+      core.homing.reset()
+      core.homingAim.reset()
       state.riding = false
       state.wade = null
       effects.clear()

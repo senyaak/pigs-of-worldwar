@@ -339,6 +339,13 @@ export type BattleEvent =
   /** SKIP TURN was used. */
   | { kind: 'skillUsed' }
   /**
+   * 34 HOMING MISSILE's placing press put its target down at `at` and the
+   * targeting view closed (lib/game/homingAim.ts). `pig` is the pig the target
+   * snapped onto, which squeals (0x497F06), or null. The camera goes back
+   * SNAPPING (`Camera::SetMode(…, 1)` at 0x493987).
+   */
+  | { kind: 'targetPlaced'; at: Point; pig: PigId | null }
+  /**
    * The turn's CLOCK ran out with no weapon used all turn — the exe counts them
    * in `[gameMode+0x334]` and the training ground has a line for it
    * (lib/game/tutorial.ts). Only where there is a script to say it.

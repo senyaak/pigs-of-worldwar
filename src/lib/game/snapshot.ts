@@ -23,6 +23,7 @@
 // Game space (Y-down) throughout.
 
 import type { Firing } from './shot'
+import type { TargetPose } from './homingAim'
 import type { Aftermath } from './aftermath'
 import type { EndOfGame } from './endOfGame'
 import type { LocomotionState } from './locomotion'
@@ -174,6 +175,9 @@ export interface BattleSnapshot {
    * hero or scout skill, and the camera low round the acting pig
    * (lib/game/pressView.ts, lib/game/pressCamera.ts). */
   pressing: boolean
+  /** 34 HOMING MISSILE's TARGETING VIEW, camera mode 9: where its camera
+   * stands and looks, or null when it is not up (lib/game/homingAim.ts). */
+  target: TargetPose | null
   /** Whether the level's opening drop is still going: nothing else runs while
    * it is. */
   dropping: boolean

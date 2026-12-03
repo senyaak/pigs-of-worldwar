@@ -56,6 +56,9 @@ export const advanceHands = (
   // model in the hand once that has run (`Pig::ReadyWeapon` 0x469090).
   const weapon = weaponOf(acting.holding)
   if (acting.holding !== state.holding) {
+    // The weapon-in-hand handler: 34 opens its targeting view, anything else
+    // closes it (0x493BB0, lib/game/homingAim.ts).
+    core.homingAim.hand(acting, state.holding, acting.holding)
     state.holding = acting.holding
     // A weapon comes up pointing where its own record says: a rifle level, a
     // grenade already lobbing at 45° — and no further than the mount it is
