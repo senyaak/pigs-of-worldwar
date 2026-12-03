@@ -15,9 +15,9 @@
 import { pickupsOf, reached, worthOf } from './pickups'
 import type { Pickup } from './pickups'
 import { createScript } from './script'
-import { SARGE_DROP_LINES, crateRecord } from './scriptDrop'
+import { CRATE_RECORDS, SARGE_DROP_LINES, crateFields, crateRecord } from './scriptDrop'
 import type { CrateDrop } from './scriptDrop'
-import { ObstacleField } from './obstacles'
+import { ObstacleField, boxOf } from './obstacles'
 import { amountOf, clearSlots, give } from './inventory'
 import type { GiveResult } from './inventory'
 import { heal } from './health'
@@ -90,6 +90,21 @@ export interface Scenery {
   /** What is still on the ground AND placed — the pickups an AI weighs
    * walking to; a script-held record is not on the map yet. */
   remaining(): readonly Pickup[]
+  /**
+   * How many pickups are ALIVE — the exe's `[0x51ED94]`, which the pickup
+   * constructor counts up (0x464393) and its destructor down (0x46461A): every
+   * crate and point not yet taken, a script-held one included, since the
+   * loader builds those too and only leaves them unplaced (`script/notes.md`,
+   * 0x4A62E2).
+   */
+  alive(): number
+  /**
+   * Put a crate holding `amount` of `skill` on the ground at `at` (game space,
+   * `y` the ground) — one the battle makes out of nothing, with a SKILL id in
+   * it rather than a crate byte: the skip-turn ladder's (lib/game/skipLadder.ts),
+   * model 0x14, the art of CRATE1.
+   */
+  handOut(skill: number, amount: number, at: Point): void
   /**
    * How many PROMOTION POINTS this side has picked up off the ground — what
    * the debrief pays out as its SPECIAL BONUS (lib/game/save.ts,
@@ -248,6 +263,21 @@ export function createScenery(
     absent: (id) => script.absent(id),
     waiting: () => script.waiting(),
     remaining: () => pickups.filter((one) => !script.absent(one.id)),
+    alive: () => pickups.length,
+    handOut(skill, amount, at) {
+      const crate = CRATE_RECORDS.supply
+      const x = Math.round(at.x)
+      const z = Math.round(at.z)
+      // The record is the ART's — its model, its box, where it stands. What it
+      // holds is the pickup's, a skill id as the ladder pushes it (0x496FD5),
+      // never a crate byte for 0x4D9DC8 to turn into something else; so the
+      // record's own contents are left empty.
+      const record = crateRecord({ name: crate.name, fields: crateFields(crate, x, z, 0, 0) }, nextId++, at.y)
+      const place = restingPlaceOf(record)
+      places.set(record.id, place)
+      pickups.push({ id: record.id, x, z, kind: 'crate', skill, amount, body: boxOf(record) })
+      emit({ kind: 'crateMade', id: record.id, name: record.name, at: place })
+    },
     advance,
     remove(id) {
       emit({ kind: 'taken', id })

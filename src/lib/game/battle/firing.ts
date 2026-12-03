@@ -54,6 +54,9 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
   // the last charge and empty the hand inside it.
   const pressed = acting.holding
   const answered = attack.begin(acting, state.holding)
+  // A USE, which the skip-turn ladder counts: SKIP TURN one more pass in a
+  // row, anything else back to nought (0x469610; lib/game/skipLadder.ts).
+  if (answered !== 'none') core.skipLadder.used(acting.id, pressed)
   if (answered === 'skip') {
     emit({ kind: 'skillUsed' })
     // Through the same beat the clock running out goes through: a skipped turn
