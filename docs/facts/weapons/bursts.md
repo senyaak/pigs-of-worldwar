@@ -1,4 +1,4 @@
-# The bursts: 8 RIFLE BURST, 9 MACHINE GUN, 10 HEAVY M-GUN and 14 FLAME THROWER
+# The bursts: 8 RIFLE BURST, 9 MACHINE GUN, 10 HEAVY M-GUN, 14 FLAME THROWER, and the pillbox's 45 and 46
 
 - `[exe]` **One press looses a BURST, not a round.** The after-fire switch sends
   8, 9, 10 and 14 to an arm that fires nothing and starts a counter (0x4699E4); the
@@ -12,6 +12,13 @@
     eleven rounds, frames 20, 24 .. 60** — one set-up arm for both (0x479C09).
   - **14 FLAME THROWER: nothing for twenty frames, then seventeen rounds,
     frames 20, 25 .. 100** (set-up arm 0x479C26).
+  - **The PILLBOX's two take the hand guns' arms**: the after-fire switch
+    sends 45 and 46 to the same counter (0x4699E4), the set-up map gives 45
+    the arm of 9 and 10 (0x479F1D, 0x479C09) and 46 the flame thrower's
+    (0x479F1E, 0x479C26), and the firing map sends both to the machine guns'
+    arm (0x479CC7). So **45 HEAVY M-GUN winds up twenty frames and looses
+    eleven rounds, frames 20, 24 .. 60**, and **46 FLAME THROWER seventeen,
+    frames 20, 25 .. 100**. `unit/pillboxBursts.spec.ts`.
 
   Built as `Projectile.cadence` (lib/game/projectile.ts) and the burst in
   `createBullets` (lib/game/bullets.ts), which looses the press's own frame and
@@ -26,12 +33,15 @@
   0x26) at volume 100 and pitch 85 (0x47A6B2). 14's round makes no sound at
   all; the BURST plays `L_FLAME` (index 0x25) at 100/100 on frames 20 and 60
   (0x479D0C..0x479E3C), so a flame thrower's press is heard as two sounds,
-  not seventeen. `weapons/fire/burst.md`. Built as `BARREL_SOUND` and
+  not seventeen. The test for that sound is for 14 and the pillbox's 46
+  (0x479D0C), so 46's burst is heard the same, on the same two frames.
+  `weapons/fire/burst.md`. Built as `BARREL_SOUND` and
   `BURST_SOUND` (`src/renderer/src/audio/battle.ts`), the burst's frames as
   `Cadence.noise` and the `burstNoise` event (lib/game/bullets.ts).
 - `[exe]` **The press spends one round of the slot; the burst's rounds spend
   none** (0x469795, `weapons/fire/burst.md`). `attack.ts` spends at the press,
-  as for every gun.
+  as for every gun; a pillbox's 45 or 46 spends one round of the building's
+  cell a press, burst and all ([../buildings.md](../buildings.md)).
 - `[exe]` **One burst, one hit counter.** The counter of hits a body has taken
   is zeroed at the press (0x46965E) and the burst never goes back there, so
   the first-hit rule runs across the whole burst. 9 is kind 0x10, `edi` 5

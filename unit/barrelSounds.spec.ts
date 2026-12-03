@@ -57,6 +57,13 @@ test('a FLAME THROWER round makes no report; its burst plays L_FLAME', { tag: '@
   expect(heard({ kind: 'burstNoise', skill: 14 })).toEqual([{ name: 'L_FLAME', gain: 1, rate: 1 }])
 })
 
+test('the PILLBOX\'s FLAME THROWER burst plays the same L_FLAME', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/burst.md, 0x479D0C — the burst's sound test is for 14 and
+  // 46 (`cmp eax, 0x2e` at 0x479D11), then the same Sound::Play(0x25, 100, 100)
+  // at 0x479E3C; 37 is L_FLAME
+  expect(heard({ kind: 'burstNoise', skill: 46 })).toEqual([{ name: 'L_FLAME', gain: 1, rate: 1 }])
+})
+
 test('the GRENADE LAUNCHER is the bazooka’s L_BAZOO', { tag: '@nodata' }, () => {
   // exe: weapons/fire/bazooka.md, skill 30's arm 0x47b10e — Sound::Play(0x24, 100, 100) at 0x47b143; 36 is L_BAZOO
   expect(report(30)).toEqual([{ name: 'L_BAZOO', gain: 1, rate: 1 }])

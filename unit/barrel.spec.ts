@@ -228,6 +228,9 @@ test.describe('the round leaves through its own carrier', () => {
       (event) => events.push(event)
     )
     expect(bullets.fire(gunner, 0x200, { from, ...barrelBearing('building', field, 0x200, LEVEL), carrier })).toBe(true)
+    // 45 fires a burst whose first round leaves on frame 20, not at the press
+    // (weapons/fire/burst.md, 0x479CC7): step to that round.
+    for (let step = 0; step < 200 && !events.some((one) => one.kind === 'fired'); step++) bullets.update(1 / 60)
     const live = bullets.live().length
     for (let step = 0; step < 30 && bullets.live().length > 0; step++) bullets.update(1 / 60)
     const last = bullets.live()[0]
@@ -348,6 +351,9 @@ test.describe('the round leaves the way the CARRIER points, not the pig', () => 
     const from = barrelTip(field, rowOf(barrelOf('building', 4)), 0)
     const pig = seated(field, 45)
     expect(bullets.fire(pig, 0, { from, ...barrelBearing('building', field, 0, LEVEL), carrier: pillbox.id })).toBe(true)
+    // 45's first round leaves on frame 20 of its burst (weapons/fire/burst.md,
+    // 0x479CC7), not at the press: step to it.
+    for (let step = 0; step < 200 && bullets.live().length === 0; step++) bullets.update(1 / 60)
     const round = bullets.live()[0]
     const went = flat(round.vx, round.vz)
     const building = along(carrierHeading(field))

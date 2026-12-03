@@ -119,7 +119,8 @@ export interface Projectile {
    * absent on every gun that fires once (or once a pellet fan) at the fuse.
    *
    * `[exe]` (`weapons/fire/burst.md`): the after-fire switch sends 8, 9, 10
-   * and 14 to an arm that fires nothing and starts a counter (0x4699E4);
+   * and 14, and the pillbox's 45 and 46, to an arm that fires nothing and
+   * starts a counter (0x4699E4);
    * 0x479BD0 then counts it up once an update, on the fuse's own clock, from
    * 0 on the update the fuse runs out, and calls the whole fire routine —
    * one flash, one projectile — on every frame that is a
@@ -215,9 +216,17 @@ const GUNS: Record<number, Projectile> = {
    * Both kinds are past the lifetime switch's `cmp edi, 0x2a` (0x4320c2), so
    * they take its default of **a thousand frames** — the rocket's, which is
    * "until it hits something" rather than a range.
+   *
+   * **Both fire a BURST, the hand guns' own** (`weapons/fire/burst.md`): the
+   * set-up map gives 45 the arm of 9 and 10 (0x479F1D -> 0x479C09) and 46 the
+   * flame thrower's (0x479F1E -> 0x479C26), and the firing map sends both to
+   * the machine guns' arm (0x479CC7). So 45 winds up twenty frames and looses
+   * eleven rounds four frames apart, and 46 seventeen five apart, with the
+   * flame thrower's own sound on frames 20 and 60 (the test at 0x479D0C is for
+   * 14 and 46).
    */
-  45: { id: 432, kind: 44, speed: 300, life: 1000, damage: 1024, blast: 0 },
-  46: { id: 433, kind: 45, speed: 150, life: 1000, damage: 512, blast: 0 },
+  45: { id: 432, kind: 44, speed: 300, life: 1000, damage: 1024, blast: 0, cadence: { every: 4, first: 20, last: 60, noise: [] } },
+  46: { id: 433, kind: 45, speed: 150, life: 1000, damage: 512, blast: 0, cadence: { every: 5, first: 20, last: 100, noise: [20, 60] } },
   /** 17 MEDIC DART — damage 0 ("it heals, so it must not hurt") and the heal
    * arm's own cap of forty points (`heal` above). */
   17: { id: 424, kind: 36, speed: 300, life: 30, damage: 0, blast: 0, heal: 0x1400 },

@@ -732,11 +732,12 @@ export const BARREL_SOUND: Record<number, 'pistol' | 'rifle' | 'sniper' | 'heavy
 /**
  * Which BURST makes a noise of its own, by skill, on the frames its cadence
  * names (`Cadence.noise`, lib/game/projectile.ts) — apart from its rounds'
- * reports, which are `BARREL_SOUND`'s. Only the flame thrower's does
- * (0x479D0C: the test is for 14 and the pillbox's 46).
+ * reports, which are `BARREL_SOUND`'s. Only the flame throwers' do, the
+ * hand gun's and the pillbox's (0x479D0C: the test is for 14 and 46).
  */
 export const BURST_SOUND: Record<number, 'flame'> = {
-  14: 'flame'
+  14: 'flame',
+  46: 'flame'
 }
 
 /**
