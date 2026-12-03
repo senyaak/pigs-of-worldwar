@@ -48,7 +48,7 @@ export const fromExeY = (units: number): number => (units * HEIGHT_SCALE) / 2
  * the walk in a wall (`ANIM.SCRAMBLE`, lib/game/locomotion.ts). It is one of
  * the two types a pig swims in (`WATER_TYPES`), where its art is wet. A wet
  * point of it poisons in the water tail of `UpdateGroundState`
- * (0x470085..0x4700de, `movement/clips.md`), which is not built; it is also
+ * (0x470085..0x4700de, `movement/clips.md`; lib/game/drowning.ts); it is also
  * the grippiest entry in the material table — friction 0.90 against 0.10 for
  * the slipperiest.
  */
