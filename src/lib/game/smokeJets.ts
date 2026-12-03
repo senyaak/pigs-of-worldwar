@@ -9,7 +9,8 @@
 // Pure, and in the remake's game space (Y-DOWN): the launch is upward, so its
 // sign flips once, here, the way `cloud.ts` flips its own.
 
-import { SPRITE_FOCAL, fixed } from './cloud'
+import { fixed } from './cloud'
+import { PARTICLE_DEAD, particleChannel, particleWidth } from './particleDraw'
 import type { Random } from './random'
 
 /** One stage's worth: what `0x48C410` reads off the row (`effects/smoke-jets.md`,
@@ -72,7 +73,7 @@ export const JET_JITTER = 0x0a
 export const JET_BRIGHTNESS = 0x10
 
 /** The age a particle dies at (0x48a783). */
-export const JET_DEAD = 100
+export const JET_DEAD = PARTICLE_DEAD
 
 /** The angle of jet `n` of `count`, in radians: the accumulator over the count,
  * as a short, times 5 and halved (0x48c525..0x48c532), then a 4096th of a turn
@@ -149,18 +150,11 @@ export function advanceJet(one: JetPuff, random: Random): void {
 export const jetSpent = (one: Pick<JetPuff, 'age'>): boolean => one.age >= JET_DEAD
 
 /**
- * How wide a jet particle is drawn, world units, edge to edge: `(a1·10 +
- * a2·age/10) × 6000` (0x489CCB..0x489D16) with no growth, a2 being 0 (0x48c649),
- * in the size unit every effect sprite shares, a 480th of a world unit
- * (`library/notes.md`, § The SIZE unit).
+ * How wide a jet particle is drawn, world units, edge to edge: the draw's law
+ * (lib/game/particleDraw.ts) at `a1·10`, with no growth, a2 being 0 (0x48c649).
  */
-export const jetWidth = (one: Pick<JetPuff, 'size'>): number => (one.size * 10 * 6000) / SPRITE_FOCAL
+export const jetWidth = (one: Pick<JetPuff, 'size'>): number => particleWidth(one.size * 10)
 
-/**
- * A colour channel as the draw makes it, 0..255: `c × a10 × (100 − age) / 256`
- * (0x489CD7..0x489D90 — the brightness times what is left of the life, over 16,
- * then each five-bit channel times that, over 16). So it fades linearly to
- * nothing over the hundred ticks.
- */
-export const jetChannel = (c: number, age: number): number =>
-  Math.trunc((c * Math.trunc((JET_BRIGHTNESS * (JET_DEAD - age)) / 16)) / 16)
+/** A colour channel as the draw makes it, 0..255, at the jet's brightness
+ * (lib/game/particleDraw.ts): it fades linearly to nothing over the hundred ticks. */
+export const jetChannel = (c: number, age: number): number => particleChannel(c, JET_BRIGHTNESS, age)
