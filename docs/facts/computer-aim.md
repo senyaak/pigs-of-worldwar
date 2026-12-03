@@ -73,4 +73,5 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
 - `[gap]` The hands' own tolerances are coarser than the skirmish's error:
   the brain stops turning within `FACING` (about 13 units of 4096) and
   re-pitches only past `PITCH_WITHIN` (12), so a push of a few units can be
-  lost in them (`lib/game/grunt.ts`).
+  lost in them (`lib/game/grunt.ts`); how the exe lines up and how close it
+  stops is senyaak/pigs-disasm#244.

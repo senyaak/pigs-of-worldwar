@@ -9,7 +9,7 @@ Section 0A of the old work list is closed and its record is
 - **The aim error's gaps** ([computer-aim.md](../facts/computer-aim.md)
   § Not built): the light branch for an unaimed weapon, the second-press
   window `[ai+0x488]`, the campaign's second lap, and the hands' tolerances
-  that swallow a skirmish's few-unit pushes.
+  that swallow a skirmish's few-unit pushes (senyaak/pigs-disasm#244).
 - **Sound name picks, not wiring**: `broke`, `chose`, `promotionPoint`, the
   parachute trio (`dropOpened`/`dropCut`/`canopiesCut`, P_CHUTE1 is the tear),
   `wentIn`/`cameOut`, `remains`, and the grenade's bounce, which has no event
