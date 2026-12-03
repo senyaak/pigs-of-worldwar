@@ -4,6 +4,7 @@ import { beginAftermath, watchAftermath } from '../aftermath'
 import { handling } from '../events'
 import { sargeOnPoint } from '../sergeant'
 import type { BattleCore } from './core'
+import { beginWade } from './wade'
 
 const BOOTS_SECONDS = 1
 
@@ -63,6 +64,12 @@ export const listen = (core: BattleCore): void => {
       // boots barely on the ground. Play: "после смерти - ещё секунду видны
       // сапоги - а не сразу возвращается к стрелявшему." `[play]` — the exe's
       // own pacing here is not read.
+      // **A JETPACK THE WATER PUT OUT KEEPS THE TURN**: no blast and no
+      // `Game::EndTurn` in the douse, and its pilot wades ashore by itself
+      // (lib/game/battle/wade.ts, `weapons/jetpack-doused.md`).
+      pilotDoused: ({ pig }) => {
+        beginWade(core, pig)
+      },
       remains: () => {
         state.bootsFor = BOOTS_SECONDS
       },

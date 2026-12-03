@@ -53,6 +53,9 @@ export interface BattleState {
   /** …and the beat at the END of a turn: the exe's mode 13, WALK AWAY. Nobody
    * is driving and anyone in the water is swimming out (lib/game/walkAway.ts). */
   walkAway: WalkAway | null
+  /** …and the same mode 13 in the MIDDLE of a turn: a doused jetpack's pilot
+   * wading ashore, after which the turn goes on (lib/game/battle/wade.ts). */
+  wade: WalkAway | null
   /** …and the one past that: the MISSION being over, the exe's mode 2
    * (lib/game/endOfGame.ts). Once this is set nothing ever clears it — a battle
    * that has ended has ended, and what happens next is whoever is presenting it
@@ -181,6 +184,7 @@ export const createState = (
   wasDropping: true,
   aftermath: null,
   walkAway: null,
+  wade: null,
   ending: null,
   ended: false,
   cheeredPigs: new Set<number>(),

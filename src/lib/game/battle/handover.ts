@@ -207,6 +207,8 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   core.homing.reset()
   core.homingAim.reset()
   state.riding = false
+  // …and so does the wade its douse started (lib/game/battle/wade.ts).
+  state.wade = null
   // A turn is a fresh start for the machine too (lib/game/ai.ts) — and the
   // moment its SEAT is decided (`machineTurn` above). The hands let go of
   // whatever they were doing and still every control they hold.
