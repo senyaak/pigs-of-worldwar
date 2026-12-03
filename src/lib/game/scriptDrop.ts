@@ -105,6 +105,24 @@ export function crateDropOf(object: MapObject): CrateDrop | null {
   const crate = medical ? CRATE_RECORDS.medical : CRATE_RECORDS.supply
   const x = tileCentre(object.fields[25])
   const z = tileCentre(object.fields[27])
+  // `[cmd+4]` is field 16's LOW byte (0x4A7130 is handed `lo16`).
+  const fields = crateFields(crate, x, z, value, object.fields[16] & 0xff)
+  return { section: medical ? SARGE_MEDICAL : SARGE_SUPPLY, x, z, name: crate.name, fields }
+}
+
+/**
+ * A crate made in the battle, as a map would store its record: CRATE1 or
+ * CRATE2 at world `x`, `z`, carrying crate byte `value` × `amount`, id and
+ * height still 0. The script's drop above makes one; so does the skip-turn
+ * ladder (lib/game/skipLadder.ts), whose crate is the same model 0x14.
+ */
+export function crateFields(
+  crate: (typeof CRATE_RECORDS)[keyof typeof CRATE_RECORDS],
+  x: number,
+  z: number,
+  value: number,
+  amount: number
+): Int16Array {
   const fields = new Int16Array(FIELD_COUNT)
   fields[0] = x
   fields[2] = z
@@ -114,9 +132,8 @@ export function crateDropOf(object: MapObject): CrateDrop | null {
   // High byte the contents, low byte the wait label — none: a made crate
   // waits on nothing and signals nothing.
   fields[15] = value << 8
-  // `[cmd+4]` is field 16's LOW byte (0x4A7130 is handed `lo16`).
-  fields[16] = object.fields[16] & 0xff
-  return { section: medical ? SARGE_MEDICAL : SARGE_SUPPLY, x, z, name: crate.name, fields }
+  fields[16] = amount
+  return fields
 }
 
 /**
@@ -129,7 +146,11 @@ export function crateDropOf(object: MapObject): CrateDrop | null {
  * `objects/placement.md` — so the made crate is put the same way, its box's
  * bottom on the ground.
  */
-export function crateRecord(drop: CrateDrop, id: number, ground: number): MapObject {
+export function crateRecord(
+  drop: Pick<CrateDrop, 'name' | 'fields'>,
+  id: number,
+  ground: number
+): MapObject {
   const fields = drop.fields.slice()
   fields[3] = id
   const record = objectFromFields(drop.name, fields)
