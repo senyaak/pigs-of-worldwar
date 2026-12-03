@@ -203,6 +203,9 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   jetpack.reset()
   // …and a guided missile to the pig that fired it.
   guided.reset()
+  // …and a homing one, and the target and view it was aimed with.
+  core.homing.reset()
+  core.homingAim.reset()
   state.riding = false
   // A turn is a fresh start for the machine too (lib/game/ai.ts) — and the
   // moment its SEAT is decided (`machineTurn` above). The hands let go of

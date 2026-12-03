@@ -7,13 +7,12 @@ MISSILE ([docs/facts/weapons/guided-missile.md](../facts/weapons/guided-missile.
 What is still to build:
 
 - **34 HOMING MISSILE** — the target, the flight and the targeting view
-  are built (`lib/game/targeting.ts`, `lib/game/homing.ts`,
-  `lib/game/targetView.ts`,
-  [docs/facts/weapons/homing-missile.md](../facts/weapons/homing-missile.md));
-  left, senyaak/pigs-of-worldwar#52: the battle opening the view and routing
-  the pad to it, the renderer's camera taking its pose, the presses wired
-  into the fire ladder with the squeal and the effect-5 marker, and the
-  missile on screen.
+  are built and wired: the view opens on take-in-hand, the walk keys move
+  its cursor, the first press places and the second fires
+  ([docs/facts/weapons/homing-missile.md](../facts/weapons/homing-missile.md)).
+  Left, senyaak/pigs-of-worldwar#52: the effect-5 marker the placement
+  leaves (what effect 5 looks like is still to read), the snap onto the
+  breakable props, and the missile on screen.
 - **23 CONFUSION GAS** has no arm at all — its entry points at the fire
   routine's shared tail — so what it does when fired is
   senyaak/pigs-of-worldwar#222.

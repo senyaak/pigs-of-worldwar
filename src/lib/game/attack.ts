@@ -39,6 +39,7 @@ import { isEmplaced } from './barrel'
 import type { Anim } from './anim'
 import type { Jetpack } from './jetpack'
 import type { Guided } from './guided'
+import { HOMING_SKILL, TargetPress } from './targeting'
 
 /** What answering the button came to. */
 export type Answered =
@@ -83,6 +84,18 @@ export interface AttackParts {
   /** The GUIDED MISSILE (lib/game/guided.ts): it leaves at the end of the
    * shot's fuse like a round, and a press while it flies blows it up. */
   guided: Pick<Guided, 'launch' | 'detonate' | 'live'>
+  /**
+   * 34 HOMING MISSILE: which press a fresh FIRE is (lib/game/targeting.ts),
+   * the placing press (lib/game/homingAim.ts), and the missile fired at the
+   * placed target at the end of the gauge press's fuse (lib/game/homing.ts).
+   * Absent in a spec that never holds 34.
+   */
+  homing?: {
+    press(skill: Pig['holding']): TargetPress
+    place(pig: Pig): void
+    fire(pig: Pig, aim: number, charge: number): boolean
+    live(): boolean
+  }
   /** Where a LAID mine goes — the sapper's plant, called at the lay clip's
    * own key-frame the way a charge's is (lib/game/mines.ts). */
   mines: { lay(pig: Pig, skill: number): boolean }
@@ -314,6 +327,24 @@ export function createAttack(parts: AttackParts): Attack {
         arm()
         return 'used'
       }
+      // 34 HOMING MISSILE: two presses. With the targeting view up the press
+      // PLACES — the target goes down, the pig turns, the view closes, and
+      // that is the whole press: no gauge, no fuse, no battle cry, nothing
+      // spent (0x4938C0..0x493A89 returns). The next press is an ordinary
+      // gauge press — record +0x14 is 1 — and its release fires (0x493A8E,
+      // then 0x493EA3 lets it through with the view down).
+      if (acting.holding === HOMING_SKILL) {
+        const homing = parts.homing
+        if (homing === undefined) return 'none'
+        const which = homing.press(acting.holding)
+        if (which === TargetPress.Place) {
+          homing.place(acting)
+          return 'none'
+        }
+        if (which === TargetPress.None || gauge || firing) return 'none'
+        gauge = beginGauge()
+        return 'used'
+      }
       // A MINE takes the lobbed family's door: it is `isPlanted` like TNT,
       // has no gauge (record +0x14 is 0), and its charge goes down at the
       // same clip phase — only what the key-frame DROPS differs
@@ -462,7 +493,9 @@ export function createAttack(parts: AttackParts): Attack {
               ? parts.jetpack.begin(acting, sights.angle())
               : holding === SKILL.GUIDED_MISSILE
                 ? parts.guided.launch(acting, sights.angle())
-                : shots.fire(acting, sights.angle(), parts.mount?.(acting) ?? undefined)
+                : holding === HOMING_SKILL
+                  ? parts.homing !== undefined && parts.homing.fire(acting, sights.angle(), thrownWith)
+                  : shots.fire(acting, sights.angle(), parts.mount?.(acting) ?? undefined)
           if (!away) firing = null
           else {
             // **THE ROUND IS SPENT AS IT LEAVES THE HAND** — play, 2026-08-25:
@@ -508,8 +541,16 @@ export function createAttack(parts: AttackParts): Attack {
       if (firing?.phase !== 'flight') return false
       // `busy`, not `live`: a burst is not over between two of its rounds.
       // …and a jetpack is over when its pilot is down and its pack has gone.
-      // …and a guided missile is over when it has gone off or gone out.
-      if (shots.busy() || grenades.live() > 0 || parts.jetpack.live() || parts.guided.live()) return false
+      // …and a guided missile is over when it has gone off or gone out, and
+      // a homing one the same.
+      if (
+        shots.busy() ||
+        grenades.live() > 0 ||
+        parts.jetpack.live() ||
+        parts.guided.live() ||
+        (parts.homing !== undefined && parts.homing.live())
+      )
+        return false
       firing = null
       return true
     },
