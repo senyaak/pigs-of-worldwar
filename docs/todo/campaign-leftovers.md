@@ -5,13 +5,15 @@ Section 0A of the old work list is closed and its record is
 
 - **The AI's next steps off `docs/ai.md` pass 1**: the heals, the environment
   in the ledger (a knock into water or onto mines), and the next knobs on the
-  wits dial (estimate error, actuator noise, memory).
+  wits dial (estimate error, memory).
+- **The aim error's gaps** ([computer-aim.md](../facts/computer-aim.md)
+  § Not built): the light branch for an unaimed weapon, the second-press
+  window `[ai+0x488]`, the campaign's second lap, and the hands' tolerances
+  that swallow a skirmish's few-unit pushes.
 - **Sound name picks, not wiring**: `broke`, `chose`, `promotionPoint`, the
   parachute trio (`dropOpened`/`dropCut`/`canopiesCut`, P_CHUTE1 is the tear),
   `wentIn`/`cameOut`, `remains`, and the grenade's bounce, which has no event
   yet. Each wants an ear on the bank first.
-- **The arena wits picker**: `ARENA_WITS` is a flat 0.5 until arenas grow a
-  difficulty choice.
 - **A wet death's boots** land where the sunk body ended, below the bed.
   Noted, not ruled.
 - **The wound, read and not built**: the exertion counter's blows, melee and

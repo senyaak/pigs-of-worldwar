@@ -47,6 +47,7 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
       // a walk in TURNS rather than in an opinion (evaluate.ts).
       turnSeconds: game.turnSeconds,
       wits: core.wits ?? 0,
+      mapId: core.mapId ?? 0,
       previous,
       acting: {
         x: acting.position.x,

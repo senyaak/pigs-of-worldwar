@@ -208,11 +208,14 @@ a level can live, and a fourth is a mistake:
    lib/game/grunt.ts): a stupid pig misreads that number and is drawn to
    whatever is nearest. That is where "чем умнее — тем правильнее выбирает"
    lives.
-3. **Doing it** — `AIM_WOBBLE`, `CHARGE_WOBBLE`: the hands shake, so the
-   bearing is off and the gauge over-held. That is "чем умнее — тем лучше
-   целится и стреляет", and it means a low-level miss looks ALIVE for free:
-   the pig genuinely aimed badly, it did not roll a die and shoot at
-   nothing.
+3. **Doing it** — the exe's own AIM ERROR, and no wits in it
+   ([facts/computer-aim.md](facts/computer-aim.md), `lib/game/aimError.ts`).
+   The exe has no level to choose: an aimed shot's charge, pitch and bearing
+   are pushed off the solved aim by a divisor of the shooter's rank tier, the
+   number of sides, the range and the map id — a GRUNT aims worst, a hero
+   best, and in any game of more than one side every pig aims as a tier-2
+   one. A miss still looks ALIVE: the pig genuinely aimed off, it did not
+   roll a die and shoot at nothing.
 
 The mistake to keep out is a fourth: a rule that scores the world
 DIFFERENTLY for a dumb pig. One was built and removed the same day (a
@@ -230,7 +233,7 @@ The knobs, then:
 | ally-splash accounting (`blastWorth`, weighed 2026-08-26) | unread — the splash over friends and himself costs nothing he can see | read whole, which is also what lets him TRADE an ally's singeing for a win — full accounting, not a taboo |
 | clumping penalty | near zero | high — spread out, deny the grenade |
 | memory of hidden pigs | forgets | remembers the spot |
-| actuator noise | over-turns the aim, over-holds the gauge | near clean |
+| actuator noise | **not a knob: the exe's aim error** ([facts/computer-aim.md](facts/computer-aim.md)) — by the shooter's rank tier and the map id, tier 2 in a skirmish | — |
 | WHICH weapon answers (`WHIM_POINTS`, built 2026-08-26) | a toss between whatever can be brought to bear — "тупой должен рандомно решать какое использовать оружие" | reads the two damages apart and takes the better |
 | standing inside its own blast (`standFor`'s `least = blast · wits`, built and corrected 2026-08-26) | throws from where it stands and takes the burn — "самому попасть в свой взрыв можно если тупой" | walks out one whole blast radius before the throw. Either way a foe at the trotters no longer kills the option (the gunner that only ever knifed) |
 | lob pitch (`TUNE_PITCH_WITS`, built 2026-08-24) | always the 45° start | tunes the come-up: a steeper arc over a hill, solved for the exact landing |
@@ -248,8 +251,9 @@ campaign's own final, Team Lard, at 25/26, because **the full 1 is
 RESERVED**:
 `[play]`, after the campaign is beaten it is played AGAIN against the
 secret PURPLE faction, and those are the smartest enemies in the game.
-That second pass is not built yet; the reservation is. Arenas take a
-picked level (0.5 today).
+That second pass is not built yet; the reservation is. Arenas play at
+`ARENA_WITS` (0.5) for the choosing; the exe offers no level at all, and the
+AIM is the exe's error, not the dial ([facts/computer-aim.md](facts/computer-aim.md)).
 
 ## HIDE versus memory: armour, not invisibility
 

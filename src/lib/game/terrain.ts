@@ -43,6 +43,9 @@ export const HEIGHT_SCALE = 1
  */
 export const fromExeY = (units: number): number => (units * HEIGHT_SCALE) / 2
 
+/** …and back: a height of OUR world in the exe's doubled space. */
+export const toExeY = (units: number): number => (units * 2) / HEIGHT_SCALE
+
 /**
  * The swamp's terrain type. Nothing about it makes a pig scramble: that is
  * the walk in a wall (`ANIM.SCRAMBLE`, lib/game/locomotion.ts). It is one of

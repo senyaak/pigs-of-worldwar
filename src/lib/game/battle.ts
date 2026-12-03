@@ -171,6 +171,9 @@ export interface BattleParts {
   /** …and how well it thinks here, 0..1 — the campaign ramp's dial
    * (lib/game/wits.ts). Absent is 0: the dumbest machine there is. */
   wits?: number
+  /** The map's id, `[0x520700]`, which the computer's aim error reads
+   * (lib/game/aimError.ts). Absent is 0, ROAD's. */
+  mapId?: number
 }
 
 /** What the renderer reads once the frame has run. */

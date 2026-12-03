@@ -13,3 +13,8 @@
   (0x41D592, 0x42E36B), into the padding at 0x4D29F3 and the multiplayer table
   at 0x4D29F8. Rows 17..23 all read career 0, step 0 — a heavy's badge, no
   stripe.
+- `[exe]` **A class's tier is the rung of its career ladder**, the byte table
+  at 0x4C2F10: a GRUNT 0, each career's three rungs 1..3, COMMANDO 4, the
+  heroes 5..7. The computer's aim error reads it
+  ([computer-aim.md](computer-aim.md); `ai/aim-error.md` § The rank tiers).
+  `lib/game/ranks.ts` (`tierOf`).

@@ -141,9 +141,13 @@ export interface AiFacts {
    * it does two turns from now (lib/game/evaluate.ts, `turnsAway`). */
   turnSeconds: number
   /** How well this machine THINKS, 0..1 — the campaign ramp's dial
-   * (lib/game/wits.ts). It slides weights (the crate appetite, the
-   * misjudgment); it never picks behaviours. */
+   * (lib/game/wits.ts). It slides the choosing weights (the crate appetite,
+   * the misjudgment); it never picks behaviours, and it does not touch the
+   * aim, which is the exe's error (lib/game/aimError.ts). */
   wits: number
+  /** The map's id, `[0x520700]` — what the computer's aim error steps back
+   * by, one step per four ids (lib/game/aimError.ts). */
+  mapId: number
   /** How the last order ended — `blocked` is the world saying no, and the
    * cue to think of something else. Null before the first order finishes. */
   previous: Outcome | null
@@ -239,8 +243,8 @@ export interface AiFacts {
  */
 export interface AiOracles {
   /**
-   * The brain's random stream — its misjudgment, its whim and its shaky
-   * hands (lib/game/grunt.ts).
+   * The brain's random stream — its misjudgment, its whim (lib/game/grunt.ts)
+   * and the exe's aim error (lib/game/aimError.ts).
    *
    * **It is the BRAIN's own, not the battle's**, and that is the price of
    * the brain leaving the tick: a stream shared with the world can only be

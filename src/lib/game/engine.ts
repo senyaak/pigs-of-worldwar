@@ -82,6 +82,7 @@ import { seatAtStart } from './startInside'
 import { createBattle } from './battle'
 import type { Battle } from './battle'
 import { witsFor } from './wits'
+import { aimMapId } from './aimError'
 import { DEFAULT_SEED, seeded } from './random'
 import type { BrainPort } from './brainPort'
 import { createBonePose } from './bonePose'
@@ -819,7 +820,10 @@ export function createEngine(parts: EngineParts): Engine {
     brainSeed: brainSeedFor(parts.seed),
     // How well the machine thinks HERE: the campaign ramp's own dial
     // (lib/game/wits.ts).
-    wits: witsFor(world.map)
+    wits: witsFor(world.map),
+    // …and the map's id, which sizes the computer's aim error
+    // (lib/game/aimError.ts).
+    mapId: aimMapId(world.map)
   })
 
   /** One STEP of the rules: the frame's own order of events first — it reads
