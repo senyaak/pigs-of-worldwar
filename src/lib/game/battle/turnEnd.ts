@@ -204,15 +204,16 @@ const blowHolds = (core: BattleCore): boolean => {
 /**
  * One step of the turn clock; true on the step it ran out.
  *
- * It runs regardless of what anyone does, unless a blow holds it — and it does
- * not start at once: `tick` burns the beat at the top of the turn first. The
- * battle's own beat runs it (`clockBeat`), and so does a doused pilot's wade,
- * which the exe's clock runs through (lib/game/battle/wade.ts).
+ * It runs regardless of what anyone does, unless `held` — and it does not
+ * start at once: `tick` burns the beat at the top of the turn first. The
+ * battle's own beat runs it held by a blow (`clockBeat`), and so does a doused
+ * pilot's wade, which the exe's clock runs through with nothing holding it
+ * (lib/game/battle/wade.ts).
  */
-export const runClock = (core: BattleCore, delta: number): boolean => {
+export const runClock = (core: BattleCore, delta: number, held: boolean): boolean => {
   const { game, emit, state } = core
   const wasLeft = game.timeLeft
-  const ranOut = !blowHolds(core) && game.tick(delta)
+  const ranOut = !held && game.tick(delta)
   // **THE CLOCK STARTING TO RUN OUT** — S_CLOCK is what the ear placed it
   // as, and nothing had ever asked for it (docs/todo.md P2). Announced on
   // the CROSSING, once a turn: the clock only runs down, and a turn that
@@ -238,7 +239,7 @@ export const clockBeat = (core: BattleCore, delta: number): boolean => {
   const { game } = core
   // A pig that FELL this turn ends it the same way the clock does — the exe
   // hands the turn on from inside the damage itself (0x467d4f).
-  const ranOut = runClock(core, delta)
+  const ranOut = runClock(core, delta, blowHolds(core))
   if (ranOut || (!blowHolds(core) && isDead(game.currentPig))) {
     // …and the turn does not hand over on the spot. `Game::EndTurn` goes into
     // mode 13 first — the beat above, which the next step runs.

@@ -16,9 +16,10 @@
 // runs the same water tail in both — and only what comes after it differs:
 // this one gives the pig back instead of handing the turn over.
 //
-// The turn clock runs through it (`turns/clock-hold.md`): mode 13 holds the
-// clock only while `[game+0x4D8]` is up (0x48FEE1), and `Pig::Shoot` let that
-// go at the launch for skill 50 (0x479FAF). If it runs out before the pilot is
+// The turn clock runs through it, from the douse on, the pack's sinking
+// included (`turns/clock-hold.md`): mode 13 holds the clock only while
+// `[game+0x4D8]` is up (0x48FEE1), and `Pig::Shoot` let that go at the launch
+// for skill 50 (0x479FAF). If it runs out before the pilot is
 // ashore, the mode stays 13 with `[game+0x518]` up (0x49004E, 0x4901D8): the
 // same swim goes on, its wait asks the end of a turn's fifteen frames
 // (0x4952BC), and the turn passes (0x494676 → 0x497760).
@@ -95,7 +96,11 @@ export const wadeBeat = (core: BattleCore, delta: number): boolean => {
   // The clock runs on, and running out turns this beat into the end of the
   // turn: the same walk, now ending on the end of a turn's quiet. The exe's
   // clock is the mode machine's head, before the mode's own arm (0x48FEAE).
-  if (runClock(core, delta)) {
+  // Nothing holds it here, from the douse on: mode 13's one hold is
+  // `[game+0x4D8]`, down since the launch (0x48FEE1, 0x479FAF). Not the
+  // battle's blow hold, then — the shot is still `busy` until the doused pack
+  // has sunk (lib/game/attack.ts `settled`), and that is not the exe's clock.
+  if (runClock(core, delta, false)) {
     state.wade = null
     wade.settleOn(WALK_AWAY_QUIET)
     endTurnBeat(core, wade)
