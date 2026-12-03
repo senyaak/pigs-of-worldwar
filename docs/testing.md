@@ -251,6 +251,12 @@ real control path breaks. The keyboard is just one more thing that calls
 acting pig actually is, so movement specs assert on the world rather than on
 the HUD's description of it.
 
+`window.pow.give(skill, amount?)` hands a skill over by adding it to the acting
+pig's kit, setting `holding`, and refreshing the HUD (`updateHud`), rather than
+taking it in hand as the player does (no `battle.focus` / inventory selection).
+A spec that needs the skill taken in hand—with its held view and input state—must
+select/arm it through the player's inventory/controller path after `pow.give`.
+
 ## Native dialogs are undrivable
 
 Playwright cannot operate OS file pickers. Every flow that opens one must have
