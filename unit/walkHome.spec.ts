@@ -27,7 +27,7 @@ import { seeded } from '../src/lib/game/random'
 import { THROWN_LIMIT, WORLD_LIMIT } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { createTumbles, flingVelocity } from '../src/lib/game/tumble'
-import { beginWalkAway, shoreFrom } from '../src/lib/game/walkAway'
+import { WALK_AWAY_QUIET, beginWalkAway, shoreFrom } from '../src/lib/game/walkAway'
 import { createWalkHome, homeFrom } from '../src/lib/game/walkHome'
 import { terrain } from './fixture'
 
@@ -533,7 +533,7 @@ test('in the water out there the swim is what gets it out', { tag: '@nodata' }, 
     walkingHome: () => false,
     wear: () => {},
     emit: () => {}
-  })
+  }, WALK_AWAY_QUIET)
   for (let step = 0; step < 600; step++) beat.update(STEP_SECONDS, false)
   // exe: 0x46D574 — mode 13 holds nobody at the line: the swim crosses it.
   expect(pig.position.x).toBeGreaterThan(-WORLD_LIMIT)
@@ -549,7 +549,7 @@ test('a pig wading on its walk home is not a swimmer of the beat', { tag: '@noda
     walkingHome: () => true,
     wear: () => {},
     emit: () => {}
-  })
+  }, WALK_AWAY_QUIET)
   beat.update(STEP_SECONDS, false)
   expect(beat.swimming()).toBe(0)
   expect(pig.position.x).toBe(-13000)

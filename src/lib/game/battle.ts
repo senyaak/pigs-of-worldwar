@@ -41,6 +41,7 @@ import { listen } from './battle/listeners'
 import { machineStep } from './battle/machine'
 import { sargeBeat } from './battle/sargeBeat'
 import { clockBeat, spentBeat, walkAwayBeat } from './battle/turnEnd'
+import { wadeBeat, walkingAway } from './battle/wade'
 import { situationOf, viewOf } from './battle/view'
 import { stageStill } from './battle/waits'
 import type { BrainPort } from './brainPort'
@@ -401,14 +402,14 @@ export function createBattle(parts: BattleParts): Battle {
     // beat at the end of a turn, which is the exe's own exemption.
     drowning.update(delta, {
       acting: game.currentPig,
-      walkAway: state.walkAway !== null,
+      walkAway: walkingAway(state),
       aloft: state.loco.airborne !== null
     })
     // …and past the line, the same: on every frame of every pig, in every mode
     // (lib/game/walkHome.ts).
     parts.walkHome.update(delta, {
       acting: game.currentPig,
-      walkAway: state.walkAway !== null,
+      walkAway: walkingAway(state),
       loco: state.loco,
       fall: (loco) => {
         state.loco = loco
@@ -458,6 +459,8 @@ export function createBattle(parts: BattleParts): Battle {
     // The beat at the end of a turn (mode 13), then the sergeant's remark.
     if (walkAwayBeat(core, delta)) return
     if (sargeBeat(core, delta)) return
+    // A doused jetpack's pilot wading ashore: mode 13 with the turn kept.
+    if (wadeBeat(core, delta)) return
     // The turn clock, and a dead acting pig: either ends the turn.
     if (clockBeat(core, delta)) return
 
@@ -575,6 +578,7 @@ export function createBattle(parts: BattleParts): Battle {
       core.homing.reset()
       core.homingAim.reset()
       state.riding = false
+      state.wade = null
       effects.clear()
       state.loco = createLocomotion(query, x, z, heading)
       game.moveCurrentPig(x, state.loco.y, z, heading)

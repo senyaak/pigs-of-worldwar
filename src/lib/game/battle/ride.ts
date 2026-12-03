@@ -13,9 +13,9 @@ import { footingAt } from './handover'
  * the scene draws it from — up to where the jetpack has it, and give the pig
  * back to the walk the frame the jetpack lets go.
  *
- * Thrown off a pack that came down, the pig is already in a flight of its own
- * (`fling` from where it was, lib/game/battle/flight.ts) and that is left to
- * run. Down off the canopy — or let go of by a pack the water put out — it
+ * Thrown off a pack that came down, or dropped by one the water put out, the
+ * pig is already in a flight of its own (`fling` from where it was,
+ * lib/game/battle/flight.ts) and that is left to run. Down off the canopy it
  * stands on its own feet from where it is.
  */
 export const syncRider = (core: BattleCore): void => {

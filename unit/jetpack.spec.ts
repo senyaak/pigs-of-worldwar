@@ -25,6 +25,8 @@ import {
   PACK_FORCE,
   PilotPhase,
   RIDE_LIMIT,
+  SINK_FRAMES,
+  SINK_STEP,
   THROW_LIFT,
   THRUST,
   THRUST_FRAMES,
@@ -46,6 +48,8 @@ import type { Strikes } from '../src/lib/game/strikes'
 import type { Heals } from '../src/lib/game/healing'
 import type { Sights } from '../src/lib/game/sights'
 import type { Anim } from '../src/lib/game/anim'
+import { TILE_WATER } from '../src/lib/formats/pmg'
+import type { TerrainQuery } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 
 /** 45° in the aim's own units, the jetpack's floor (lib/game/aim.ts). */
@@ -64,7 +68,11 @@ const commando = (x = 0, z = 0): { pig: Pig; pigs: Pig[] } => {
 
 /** A jetpack over flat ground at height 0, recording what it says and whom
  * it knocks. */
-const rig = (pigs: Pig[], bodies: Partial<Pick<JetpackWorld, 'obstacles' | 'crates'>> = {}) => {
+const rig = (
+  pigs: Pig[],
+  bodies: Partial<Pick<JetpackWorld, 'obstacles' | 'crates'>> = {},
+  query: TerrainQuery = terrain(() => 0)
+) => {
   const events: BattleEvent[] = []
   const knocked: Pig[] = []
   const jetpack = createJetpack(
@@ -73,7 +81,7 @@ const rig = (pigs: Pig[], bodies: Partial<Pick<JetpackWorld, 'obstacles' | 'crat
       targets: [],
       present: () => true,
       training: false,
-      query: terrain(() => 0),
+      query,
       mines: { tread: () => false },
       knock: (pig) => knocked.push(pig),
       obstacles: bodies.obstacles ?? NO_OBSTACLES,
@@ -523,4 +531,87 @@ test('R4 a crate under its canopy loses it at the touch and drops', { tag: '@nod
   expect(crateTouching({ x: 0, y: lift, z: 0 }, [crate], () => lift)).toBe(CRATE)
   expect(crateTouching({ x: 0, y: 0, z: 0 }, [crate], () => lift)).toBeNull()
   expect(crateTouching({ x: 0, y: 0, z: 0 }, [crate], () => 0)).toBe(CRATE)
+})
+
+// ---- doused: the water puts the pack out (`weapons/jetpack-doused.md`) ----
+
+/** Flat ground at 0 whose far half, z past 6000, is water (type 4 with the
+ * water bit): the take-off is on dry land and the ride comes down plunging
+ * into the water on the box's edge. */
+const lake = (): TerrainQuery => terrain(() => 0, (_x, z) => (z > 6000 ? { type: TILE_WATER | 4 } : {}))
+
+/** Ride a pack from (0, 0) until the water puts it out; the pilot's place the
+ * frame before is what the douse lifts it from. */
+const rideIntoWater = () => {
+  const { pig, pigs } = commando()
+  const rigged = rig(pigs, {}, lake())
+  const health = pig.health
+  rigged.jetpack.begin(pig, AIM_45)
+  let before = { ...pig.position }
+  for (let k = 0; k < 2000 && rigged.jetpack.state().pack?.sinking === 0; k++) {
+    before = { ...pig.position }
+    rigged.frame()
+  }
+  return { ...rigged, pig, health, before }
+}
+
+test('doused R1 the pilot is lifted 180 and dropped in, with no blast', { tag: '@nodata' }, () => {
+  const { jetpack, events, knocked, pig, health, before } = rideIntoWater()
+  // exe: weapons/jetpack-doused.md, 0x437C8C..0x437C92 — coming down steeper
+  // than it travels, it meets the water plunging, and plunging douses.
+  expect(jetpack.state().pack?.sinking).toBe(SINK_FRAMES)
+  // exe: 0x437CF3, 0x437D26 — FT_WATER and the splash, on the surface.
+  const kinds = events.map((event) => event.kind)
+  expect(kinds).toContain('splashed')
+  expect(kinds).toContain('doused')
+  // exe: 0x437D98 — the pilot lifted 180 (90 in this world, `fromExeY`)
+  // from where the pack seated it a frame before the contact (0x4A8930 runs
+  // the physics before the object update)…
+  expect(pig.position).toEqual({ x: before.x, y: before.y - THROW_LIFT, z: before.z })
+  // …and put into FLYING (0x437DDE → 0x470C70, clip 38 at 0x470CF5), which
+  // writes no velocity: the battle's own flight from rest.
+  expect(knocked).toEqual([pig])
+  expect(events.filter((event) => event.kind === 'clip').at(-1)).toEqual({
+    kind: 'clip',
+    pig: pig.id,
+    index: ANIM.EJECTED,
+    once: false
+  })
+  // exe: 0x437DE3 — let go: the jetpack has the pilot no more.
+  expect(jetpack.holds(pig)).toBe(false)
+  expect(jetpack.state().pilot).toBeNull()
+  // exe: 0x4328C9 — the quiet flag sends Detonate past the landing's arm:
+  // no burst, no twenty points…
+  expect(kinds).not.toContain('blasted')
+  expect(pig.health).toBe(health)
+  // …and no `Game::EndTurn` (0x434F81 is the landing's alone): the battle is
+  // told the pilot keeps the turn (lib/game/battle/wade.ts).
+  expect(events).toContainEqual({ kind: 'pilotDoused', pig: pig.id })
+})
+
+test('doused R3 the pack sinks 32 a frame for 25 frames and is gone, quietly', { tag: '@nodata' }, () => {
+  const { jetpack, events, frame } = rideIntoWater()
+  const heard = events.length
+  const doused = jetpack.state().pack
+  if (doused === null) throw new Error('the pack was not doused')
+  // exe: 0x437D34 — `[pack+0x86] = 0x19`; 0x435FA8..0x435FE0 lower the body
+  // 0x20 a frame (16 in this world, `fromExeY`).
+  expect(SINK_FRAMES).toBe(25)
+  expect(SINK_STEP).toBe(16)
+  for (let k = 1; k < SINK_FRAMES; k++) {
+    frame()
+    const pack = jetpack.state().pack
+    if (pack === null) throw new Error(`gone after ${k} frames`)
+    expect(pack.y, `frame ${k}`).toBe(doused.y + k * SINK_STEP)
+    expect([pack.x, pack.z]).toEqual([doused.x, doused.z])
+    // exe: 0x435F97 — the sinking pack raises the wait's byte every frame.
+    expect(jetpack.live()).toBe(true)
+  }
+  // exe: 0x435FF0 — the counter at nought on the twenty-fifth: state 6, finished.
+  frame()
+  expect(jetpack.state().pack).toBeNull()
+  expect(jetpack.live()).toBe(false)
+  // exe: 0x4357F9, 0x435814, 0x435975 — Detonate's quiet tail: no burst, no
+  // hit camera, no ground mark. Nothing more is said after the splash.
+  expect(events.slice(heard)).toEqual([])
 })

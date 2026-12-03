@@ -307,6 +307,10 @@ export type BattleEvent =
   | { kind: 'dropCut'; pig: PigId }
   /** …and it has touched down. */
   | { kind: 'dropLanded'; pig: PigId }
+  /** A JETPACK the water put out has dropped its pilot in: no blast, the turn
+   * kept, and the pilot wades ashore by itself (lib/game/jetpack.ts `douse`,
+   * lib/game/battle/wade.ts). */
+  | { kind: 'pilotDoused'; pig: PigId }
   /** A FLYING pig met the ground hard enough to be heard (lib/game/landing.ts):
    * I_PICKUP at this `volume`, the ground's own scuff from `surface`, which is
    * null on an object because only the landscape's contact has one, and at the

@@ -31,7 +31,9 @@ export const driveHull = (
     z: driving.box.z,
     // The box's yaw is the model's, a quarter turn off the heading this
     // engine walks along — `hullTurn` is the pair of them.
-    heading: driving.box.turn + Math.PI / 2
+    heading: driving.box.turn + Math.PI / 2,
+    // …and leaning the way it has so far: the step goes through it.
+    lean: driving.lean
   }
   // The hull's BODY, a box round the middle of its own, turned by the yaw it
   // is tested at and the lean it has so far, against anything solid that is

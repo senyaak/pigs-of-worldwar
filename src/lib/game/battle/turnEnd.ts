@@ -10,7 +10,8 @@ import { isPlanted } from '../grenade'
 import { isDead } from '../health'
 import { ANIM, inWater } from '../locomotion'
 import { CLOCK_WARNING } from '../turns'
-import { beginWalkAway } from '../walkAway'
+import { WALK_AWAY_QUIET, beginWalkAway } from '../walkAway'
+import type { WalkAway } from '../walkAway'
 import type { BattleCore } from './core'
 import { flyOn } from './flight'
 import { handOver } from './handover'
@@ -24,8 +25,12 @@ import { committed, settling } from './waits'
  * `Game::EndTurn` (0x494430) does not advance anybody — it sets mode 13 and
  * lets that mode's own wait decide when the handover happens
  * (lib/game/walkAway.ts).
+ *
+ * `carry` is a WALK AWAY already running that becomes this one: a doused
+ * pilot's wade whose clock ran out (lib/game/battle/wade.ts) — the exe stays
+ * in the same mode 13 and the same swim goes on (`turns/clock-hold.md`).
  */
-export const endTurnBeat = (core: BattleCore): void => {
+export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
   const {
     game,
     query,
@@ -105,14 +110,20 @@ export const endTurnBeat = (core: BattleCore): void => {
   // been read. This is the aftermath camera a broken object already uses.
   const burning = grenades.all().find((one) => isPlanted(one.skill) && !one.doused)
   if (burning) state.aftermath = beginAftermath({ x: burning.x, y: burning.y, z: burning.z })
-  state.walkAway = beginWalkAway({
-    pigs: everyone,
-    query,
-    soaked: drowning.soaked,
-    walkingHome: walkHome.walking,
-    wear: (pig, clip) => anim.setClip(pig, clip),
-    emit
-  })
+  state.walkAway =
+    carry ??
+    beginWalkAway(
+      {
+        pigs: everyone,
+        query,
+        soaked: drowning.soaked,
+        walkingHome: walkHome.walking,
+        wear: (pig, clip) => anim.setClip(pig, clip),
+        emit
+      },
+      // The end of a turn waits its fifteen quiet frames (lib/game/walkAway.ts).
+      WALK_AWAY_QUIET
+    )
   state.jumpRequested = false
   attack.swallow()
 }
@@ -173,29 +184,36 @@ export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
   return false
 }
 
-/** The turn clock; true when it, or a dead acting pig, ended the turn. */
-export const clockBeat = (core: BattleCore, delta: number): boolean => {
-  const { game, grenades, swings, emit, attack, state } = core
-  // The turn clock runs regardless of what anyone does — except that it does
-  // not start at once: `tick` burns the beat at the top of the turn first. A
-  // pig that FELL this turn ends it the same way the clock does — the exe
-  // hands the turn on from inside the damage itself (0x467d4f).
-  //
-  // The clock stops for the whole of a blow: from the moment the button goes
-  // down, through the swing or the flight, and on through the beat that shows
-  // what it did. Play's rule, and `Pig::MayAct` agrees. …and it starts at the
-  // CHARGE, not at the throw: "при начинании зарядки броска таймер
-  // останавливается — так как это уже атака началась."
-  // A PLANTED charge is not in it: the four seconds the turn hands back are
-  // seconds the CLOCK has to spend, or the pig would stand next to the thing
-  // for ever (lib/game/spend.ts).
-  const blowInProgress =
-    attack.busy() ||
-    state.aftermath !== null ||
-    swings.running() ||
-    grenades.thrown() > 0
+/**
+ * Whether a blow holds the turn clock.
+ *
+ * The clock stops for the whole of a blow: from the moment the button goes
+ * down, through the swing or the flight, and on through the beat that shows
+ * what it did. Play's rule, and `Pig::MayAct` agrees. …and it starts at the
+ * CHARGE, not at the throw: "при начинании зарядки броска таймер
+ * останавливается — так как это уже атака началась."
+ * A PLANTED charge is not in it: the four seconds the turn hands back are
+ * seconds the CLOCK has to spend, or the pig would stand next to the thing
+ * for ever (lib/game/spend.ts).
+ */
+const blowHolds = (core: BattleCore): boolean => {
+  const { grenades, swings, attack, state } = core
+  return attack.busy() || state.aftermath !== null || swings.running() || grenades.thrown() > 0
+}
+
+/**
+ * One step of the turn clock; true on the step it ran out.
+ *
+ * It runs regardless of what anyone does, unless `held` — and it does not
+ * start at once: `tick` burns the beat at the top of the turn first. The
+ * battle's own beat runs it held by a blow (`clockBeat`), and so does a doused
+ * pilot's wade, which the exe's clock runs through with nothing holding it
+ * (lib/game/battle/wade.ts).
+ */
+export const runClock = (core: BattleCore, delta: number, held: boolean): boolean => {
+  const { game, emit, state } = core
   const wasLeft = game.timeLeft
-  const ranOut = !blowInProgress && game.tick(delta)
+  const ranOut = !held && game.tick(delta)
   // **THE CLOCK STARTING TO RUN OUT** — S_CLOCK is what the ear placed it
   // as, and nothing had ever asked for it (docs/todo.md P2). Announced on
   // the CROSSING, once a turn: the clock only runs down, and a turn that
@@ -205,15 +223,24 @@ export const clockBeat = (core: BattleCore, delta: number): boolean => {
   if (wasLeft > CLOCK_WARNING && game.timeLeft <= CLOCK_WARNING && game.timeLeft > 0) {
     emit({ kind: 'clockLow', secondsLeft: game.timeLeft })
   }
-  if (!blowInProgress && (ranOut || isDead(game.currentPig))) {
-    // **THE TURN NOBODY DID ANYTHING WITH.** The exe says a line about it, in
-    // this exact block and on this exact condition (0x4900A2): the clock ran
-    // out — not a pig dying, not a turn spent — and the weapon count is still
-    // at nought. Writing 2 is what makes it once a level.
-    if (ranOut && core.training && state.weaponUses === 0) {
-      state.weaponUses = 2
-      emit({ kind: 'turnWasted' })
-    }
+  // **THE TURN NOBODY DID ANYTHING WITH.** The exe says a line about it, in
+  // this exact block and on this exact condition (0x4900A2): the clock ran
+  // out — not a pig dying, not a turn spent — and the weapon count is still
+  // at nought. Writing 2 is what makes it once a level.
+  if (ranOut && core.training && state.weaponUses === 0) {
+    state.weaponUses = 2
+    emit({ kind: 'turnWasted' })
+  }
+  return ranOut
+}
+
+/** The turn clock; true when it, or a dead acting pig, ended the turn. */
+export const clockBeat = (core: BattleCore, delta: number): boolean => {
+  const { game } = core
+  // A pig that FELL this turn ends it the same way the clock does — the exe
+  // hands the turn on from inside the damage itself (0x467d4f).
+  const ranOut = runClock(core, delta, blowHolds(core))
+  if (ranOut || (!blowHolds(core) && isDead(game.currentPig))) {
     // …and the turn does not hand over on the spot. `Game::EndTurn` goes into
     // mode 13 first — the beat above, which the next step runs.
     endTurnBeat(core)

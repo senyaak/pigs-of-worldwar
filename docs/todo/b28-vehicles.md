@@ -49,10 +49,6 @@ in one go, so the first pickup cannot end the turn.
 
 **What is still NOT built:**
 
-- **A leaning hull steps as far as a level one.** The exe moves it through the
-  body's whole rotation, lean included, so a hull pitched on a slope covers
-  less ground than its request; the remake steps the request level
-  ([../facts/vehicles.md](../facts/vehicles.md) § Not built yet) — #381.
 - **Pigs, crates and other hulls as bodies to a hull.** The hull's own
   box stops it at the map's solid boxes now
   ([../facts/vehicles.md](../facts/vehicles.md)); a pig, a crate and another

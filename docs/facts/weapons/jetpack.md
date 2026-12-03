@@ -29,10 +29,44 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   pack turns round, jumps 356 back and flies off at 17 a frame to burst on its
   own (0x435B90). A press while it is still arming does nothing.
 - `[exe]` On water the pack skips or is doused by the rule every projectile
-  takes (`lib/game/waterContact.ts`); a doused pack does not burst.
-- `[gap]` **What a doused pack's pilot does is not read** (`weapons/jetpack.md`,
-  § Still open; senyaak/pigs-disasm#119); the battle gives it back to the walk
-  where it is.
+  takes (`lib/game/waterContact.ts`): slower than 150 or plunging, it is put
+  out (`weapons/jetpack-doused.md`, 0x437C8C, 0x437C92). A pack coming down
+  from its climb meets the water plunging.
+- `[exe]` **Doused, it does not burst**: the water sound and the splash on the
+  surface (0x437CF3, 0x437D26), and the pilot lifted 180 and put into FLYING
+  with no velocity (0x437D98, 0x437DDE), so it falls from rest from where the
+  pack last seated it, into the water, with no landing damage (0x47724B). No
+  blast and no end of turn (0x4328C9; no call of 0x494430). `douse`,
+  `lib/game/jetpack.ts`.
+- `[exe]` **The doused pilot wades ashore and keeps the turn.** The game is in
+  WALK AWAY, mode 13: the controls are off (0x49518A), and after five frames
+  in the water the pilot makes for the nearest shore by itself (0x470072 →
+  0x472DD0), the end-of-turn beat's own swim (`lib/game/walkAway.ts`); with
+  no dry tile in reach it drowns and the turn passes (0x4680E0). Ashore, the
+  wait passes on one quiet frame (0x4952BC) and the turn goes on in normal
+  mode with the camera on the pilot (0x494729). `lib/game/battle/wade.ts`.
+- `[exe]` **The turn clock runs while the pilot wades**, from the douse on,
+  while the pack is still sinking too. Mode 13 holds the clock only while
+  `[game+0x4D8]` is up, and `Pig::Shoot` lets that go at the launch for skill
+  50, whose record has no wait and no "watch the hurt" (`turns/clock-hold.md`,
+  0x48FECD..0x48FEE8, 0x479F8C..0x479FAF); so the wade's clock is not held by
+  the battle's blow hold, which stays up until the sunk pack lets the shot
+  settle. If it runs out before the pilot is ashore, the swim goes on, the
+  wait asks the end of a turn's quiet (`[game+0x518]` up, 0x49004E,
+  0x4952BC) and the turn passes (0x494676 → 0x497760). `runClock`,
+  `lib/game/battle/turnEnd.ts`; the wade hands its walk to `endTurnBeat`.
+- `[gap]` **What the pilot may do once ashore is not read.** The remake keeps
+  its one-blow rule (`lib/game/battle/firing.ts`, play's): nothing more this
+  turn. In the exe, 0x494729 puts the skill away and waits in mode 11 for the
+  holster when the press flag `[game+0x45D]` is still up (0x494763..0x4947DD,
+  `turns/press-flag.md`); whether it is still up for a doused pilot is open
+  (senyaak/pigs-disasm#233), and what normal mode then lets a pig
+  that kept its turn use — the press handler 0x493620 and the skill menu — is
+  not read (senyaak/pigs-disasm#233).
+- `[exe]` **The doused pack sinks 32 a frame for 25 frames** (16 in this
+  world, `fromExeY`) and is gone with nothing to show for it: no burst, no
+  hit camera, no ground mark (0x435FA8..0x435FF0, 0x4357F9, 0x435975). The
+  turn's wait holds for it (0x435F97).
 - `[exe]` **Once armed, it bursts on any body it touches**: a pig, a building,
   a vehicle, a prop or a crate sends it to the same burst as a landing — the
   boom, the pilot lifted and thrown, the twenty points, the turn ended

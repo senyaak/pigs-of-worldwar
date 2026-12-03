@@ -25,9 +25,8 @@ of it is camera mode 2 on the burst, which is SUICIDE's mode below
 the take-off and P_CHUTE on the canopy (senyaak/pigs-of-worldwar#300). The
 pack bursts on a box, a building, a vehicle, a crate or a pig in its way now; a blast
 setting it off waits on a read (senyaak/pigs-disasm#126), and so does what an
-unarmed pack does on meeting a body (senyaak/pigs-disasm#125). The pilot of a
-pack the water puts out is read (senyaak/pigs-disasm#119;
-`weapons/jetpack-doused.md`) and not built yet.
+unarmed pack does on meeting a body (senyaak/pigs-disasm#125). What a doused
+pilot may do once ashore waits on a read (senyaak/pigs-disasm#233).
 
 The four burst guns, 8 RIFLE BURST, 9 MACHINE GUN, 10 HEAVY M-GUN and 14 FLAME
 THROWER, loose their bursts now
