@@ -27,10 +27,11 @@ shipped POGs).
 
   The keys ask for 64 (0x492BCC), and backwards the pig's own cap of −32
   (0x46AA1A); a TANK's or AM_TANK's drive slot halves it (0x49B7C5), and water
-  halves any kind's again (0x49B97C..0x49B991). The motion routine moves the
-  hull exactly that far along its heading, with no scale or acceleration
-  (0x49BB04..0x49BC0C). A frame is `FRAME_SECONDS` ([time.md](time.md)), so a
-  TANK drives 480 a second and a CARRY 960.
+  halves any kind's again (0x49B97C..0x49B991). The motion routine moves a
+  level hull exactly that far along its heading, with no scale or
+  acceleration (0x49BB04..0x49BC0C); a leaning one less (below). A frame
+  is `FRAME_SECONDS` ([time.md](time.md)), so a TANK drives 480 a second and
+  a CARRY 960.
 - `[exe]` **The water it asks about is one unit ahead**, where the hull stood
   before the frame's turn: the drive slot probes the hull's position plus one
   unit along the way it drives, each coordinate falling back to the hull's own
@@ -46,6 +47,20 @@ shipped POGs).
 - The exe writes the new x and z back as whole numbers, each step component
   cut toward zero (0x4AE390 at 0x49BBF9..0x49BC36); the remake keeps the
   fraction.
+- `[exe]` **A leaning hull covers less ground.** The step is the request
+  through the hull's rotation, the one its leans write too
+  (`objects/vehicles.md` § The motion routine, 0x49BB04..0x49BBBC, the
+  rotation copied at 0x49BB31..0x49BB40; `objects/vehicle-collision.md`
+  § The box turns with the hull, 0x4A83EE, 0x4A850E), and only its x and z
+  are kept. The rotation is handed over transposed (0x404E80 at 0x49BB76),
+  so the step follows the rotation's first row rather than the hull's own
+  length (`objects/getting-inside.md` reads the same pair the same way). A
+  TANK pitched 10° heading along the world's x covers `32·cos 10°`, about
+  31.5, a frame; heading along the world's z its pitch leaves the step whole
+  and its roll ψ shortens it to `v·cos ψ`; between the two the lean shortens
+  the step and bends it a little off the heading. `driveAxis` in
+  `lib/game/drive.ts`; spec `unit/drive.spec.ts` ("R1 A LEANING HULL'S
+  STEP").
 
 ## The hull against the world
 
@@ -261,12 +276,6 @@ settle frame, the world's edge),
 
 ## Not built yet
 
-- `[gap]` **A leaning hull steps as far as a level one.** The exe moves the
-  hull by `(v, 0, 0)` through the body's whole 3×3 (copied from `[body+0x20]`
-  at 0x49BB31..0x49BB40), which the leans write too
-  (`objects/vehicle-collision.md` § The yaw, 0x4A83EE, 0x4A850E), and keeps
-  only its x and z: a hull pitched on a slope covers less ground than `v`. The
-  remake steps `v` along its heading whatever the lean — #381.
 - `[gap]` **A leaning tank's round is born at a level tip.** The exe hangs the
   barrel at the hull's 3×3 times its row and puts the tip down the barrel's
   own matrix (`objects/barrels.md`, attach 0x43E7B0, the tip 0x43EC90), so the
