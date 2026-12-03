@@ -6,7 +6,9 @@
 // switch sends 45 and 46 to the burst's arm (byte map 0x46A570, arm 0x4699E4);
 // the burst's set-up map gives 45 the arm of 9 and 10 and 46 the flame
 // thrower's (0x479F1D, 0x479F1E), and its firing map sends both to the machine
-// guns' arm 0x479CC7. Pure, no Electron.
+// guns' arm 0x479CC7. And their rounds are on the hand guns' first-hit rule:
+// `weapons/fire/hit-by-projectile.md`, the multiplier map 0x478B18, gives kinds
+// 0x2C and 0x2D `edi` 5. Pure, no Electron.
 
 import { test, expect } from '@playwright/test'
 
@@ -18,6 +20,7 @@ import type { Bullets } from '../src/lib/game/bullets'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import { NO_BODY } from '../src/lib/game/body'
 import type { Heals } from '../src/lib/game/healing'
 import { choosableIn, createIndoors } from '../src/lib/game/indoors'
 import type { Building, Indoors } from '../src/lib/game/indoors'
@@ -80,11 +83,12 @@ const barrelOf = ({ pillbox }: Scene): Mounted => ({
   carrier: pillbox.id
 })
 
-/** The bullets of a field with nothing in it, reporting to `onEvent`. */
-const fieldBullets = (onEvent: (event: BattleEvent) => void): Bullets =>
+/** The bullets of a field holding `victims` and nothing else, reporting to
+ * `onEvent`. */
+const fieldBullets = (onEvent: (event: BattleEvent) => void, victims: Pig[] = []): Bullets =>
   createBullets(
     {
-      pigs: () => [],
+      pigs: () => victims,
       targets: [],
       present: () => true,
       training: false,
@@ -143,6 +147,71 @@ test.describe('R1 the pillbox\'s guns fire their bursts, round by round', () => 
     // 20 and 60.
     expect(noises).toEqual([20, 60])
     expect(bursting).toBe(false)
+  })
+})
+
+/** A pig stood a tile down the barrel's line, with `health` to live through a
+ * whole burst. Nothing moves it, so every round lands. */
+const victimAt = (health: number): Pig =>
+  ({
+    id: 2,
+    name: 'GRUNT',
+    index: 0,
+    health,
+    carrying: [],
+    holding: null,
+    position: { x: 0, y: 0, z: 512 },
+    body: NO_BODY,
+    heading: 0,
+    pigClass: 0,
+    record: 0,
+    gone: false,
+    parachutes: false
+  }) as unknown as Pig
+
+/** One press of `skill` from the pillbox's seat into a pig a tile away: what
+ * each round took off it, in the order they landed, and the health it is left
+ * with. */
+function hitsFrom(skill: number, health: number): { amounts: number[]; landed: number; left: number } {
+  const at = scene()
+  at.gunner.holding = skill
+  const victim = victimAt(health)
+  const amounts: number[] = []
+  let landed = 0
+  const bullets = fieldBullets((event) => {
+    if (event.kind === 'damaged') amounts.push(event.amount)
+    if (event.kind === 'hit') landed++
+  }, [victim])
+  expect(bullets.fire(at.gunner, 0, barrelOf(at))).toBe(true)
+  for (let step = 0; step < 600 && bullets.busy(); step++) bullets.update(STEP)
+  expect(bullets.busy()).toBe(false)
+  return { amounts, landed, left: victim.health }
+}
+
+test.describe('R1 a pillbox burst runs on one hit counter, the first round ×5', () => {
+  test('45 HEAVY M-GUN: the first round 40, rounds 2..5 absorbed, the sixth on 8 each', { tag: '@nodata' }, () => {
+    const { amounts, landed, left } = hitsFrom(HEAVY_M_GUN, 100)
+    // exe: weapons/fire/hit-by-projectile.md — byte 0x478B34 of the map 0x478B18
+    // (kind 0x2C) is case 3 -> 0x47878F `mov edi,5`, on one hit counter: the
+    // first round the row's 8 (+0x0C 1024 at 0x4C271C) × 5 (0x47882F), rounds
+    // 2..5 absorbed (0x478893), from the sixth on the row's 8 each (0x4788AC).
+    expect(amounts).toEqual([40, 8, 8, 8, 8, 8, 8])
+    // exe: weapons/fire/hit-by-projectile.md, 0x47896A — the absorbed rounds still
+    // land and count; eleven rounds, 88 in all.
+    expect(landed).toBe(11)
+    expect(left).toBe(100 - 88)
+  })
+
+  test('46 FLAME THROWER: the first round 20, rounds 2..5 absorbed, the sixth on 4 each', { tag: '@nodata' }, () => {
+    const { amounts, landed, left } = hitsFrom(FLAME_THROWER, 100)
+    // exe: weapons/fire/hit-by-projectile.md — byte 0x478B35 of the map 0x478B18
+    // (kind 0x2D) is case 4 -> 0x478773, which ends in `mov edi,5` (0x478788): the
+    // first round the row's 4 (+0x0C 512 at 0x4C2744) × 5 (0x47882F), rounds 2..5
+    // absorbed (0x478893), from the sixth on the row's 4 each (0x4788AC).
+    expect(amounts).toEqual([20, ...Array<number>(12).fill(4)])
+    // exe: weapons/fire/hit-by-projectile.md, 0x47896A — seventeen rounds, 68 in all.
+    expect(landed).toBe(17)
+    expect(left).toBe(100 - 68)
   })
 })
 

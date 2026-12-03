@@ -50,10 +50,13 @@
   (byte map 0x478B18): the first round a body takes pays 4 × 5 = 20, the next
   four are absorbed, the rest pay 4 — **44 when all eleven land**. 10 is kind
   0x11 and 14 kind 0x17, both `edi` 5: **40 then 8s, 88 for eleven**, and
-  **30 then 6s, 102 for seventeen**. 8 is kind 0x0E, `edi` 1: **15 a round, 45
-  for three**. `weapons/fire/burst.md`,
-  `weapons/fire/hit-by-projectile.md`. The AI prices them so
-  (`volleyDamageOf`).
+  **30 then 6s, 102 for seventeen**. The pillbox's two are on the same rule:
+  45 is kind 0x2C (map byte 0x478B34, case 3) and 46 kind 0x2D (0x478B35,
+  case 4, the hand flame thrower's case), both `edi` 5 —
+  **40 then 8s, 88 for eleven** for 45, and **20 then 4s, 68 for seventeen**
+  for 46. 8 is kind 0x0E, `edi` 1: **15 a round, 45 for three**.
+  `weapons/fire/burst.md`, `weapons/fire/hit-by-projectile.md`. The AI
+  prices them so (`volleyDamageOf`).
 - `[exe]` **Each round's knock adds to the speed the body has when it
   lands.** `Pig::HitByProjectile` hands its 48 to 0x4A9260, which ADDS it to
   the body's velocity along the round's own launch pitch and bearing

@@ -224,9 +224,16 @@ const GUNS: Record<number, Projectile> = {
    * eleven rounds four frames apart, and 46 seventeen five apart, with the
    * flame thrower's own sound on frames 20 and 60 (the test at 0x479D0C is for
    * 14 and 46).
+   *
+   * **Both are on the hand guns' first-hit rule** (`burst` above,
+   * `weapons/fire/hit-by-projectile.md`): the byte map 0x478B18 gives kind
+   * 0x2C case 3 and kind 0x2D case 4, both `mov edi,5`. So the first round a
+   * body takes from 45 is 40, the next four are absorbed and the rest pay 8 —
+   * 88 when all eleven land; from 46 it is 20, then four absorbed, then 4 —
+   * 68 for seventeen.
    */
-  45: { id: 432, kind: 44, speed: 300, life: 1000, damage: 1024, blast: 0, cadence: { every: 4, first: 20, last: 60, noise: [] } },
-  46: { id: 433, kind: 45, speed: 150, life: 1000, damage: 512, blast: 0, cadence: { every: 5, first: 20, last: 100, noise: [20, 60] } },
+  45: { id: 432, kind: 44, speed: 300, life: 1000, damage: 1024, blast: 0, burst: 5, cadence: { every: 4, first: 20, last: 60, noise: [] } },
+  46: { id: 433, kind: 45, speed: 150, life: 1000, damage: 512, blast: 0, burst: 5, cadence: { every: 5, first: 20, last: 100, noise: [20, 60] } },
   /** 17 MEDIC DART — damage 0 ("it heals, so it must not hurt") and the heal
    * arm's own cap of forty points (`heal` above). */
   17: { id: 424, kind: 36, speed: 300, life: 30, damage: 0, blast: 0, heal: 0x1400 },
