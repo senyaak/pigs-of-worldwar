@@ -17,6 +17,8 @@
 import { fromExeSpeed } from './ballistics'
 import { WALK_REQUEST } from './movement'
 import { TURN_SPEED } from './locomotion'
+import { leanBasis } from './hullFrame'
+import type { HullTilt } from './hullFrame'
 import { WORLD_LIMIT } from './terrain'
 import type { TerrainQuery } from './terrain'
 import type { Building } from './indoors'
@@ -103,6 +105,9 @@ export interface DriveState {
   z: number
   /** Radians; forward is `(sin h, cos h)`, as everywhere else. */
   heading: number
+  /** How it leans so far (lib/game/hullLean.ts): the step goes through it
+   * (`driveAxis`). The drive itself never changes it. */
+  readonly lean: HullTilt
 }
 
 /** The keys, exactly as the walk takes them: -1, 0 or +1 on each axis. */
@@ -150,7 +155,9 @@ export interface DriveResult {
  * **The step is the kind's request, in world units a frame** (`driveRequest`),
  * asked for half on water where the hull stands before the turn (`drivesWet`):
  * the request is made by the input before the motion routine turns the hull.
- * With no key held nothing is asked and nothing moves — no momentum.
+ * With no key held nothing is asked and nothing moves — no momentum. It goes
+ * along `driveAxis`: the heading on a level hull, shorter and a little off it
+ * on a leaning one.
  *
  * **The hull is SET DOWN on the ground where it now stands**, and that is
  * all the ground does to it. `[exe]` objects/vehicle-collision.md § Does a
@@ -190,8 +197,9 @@ export function driveStep(
     // Nothing about the ground refuses it: the far side of a ledge is simply
     // where it is set down.
     const distance = fromExeSpeed(request) * delta
-    const toX = x + Math.sin(heading) * distance
-    const toZ = z + Math.cos(heading) * distance
+    const axis = driveAxis(heading, state.lean)
+    const toX = x + axis.x * distance
+    const toZ = z + axis.z * distance
     if (Math.abs(toX) < WORLD_LIMIT) x = toX
     if (Math.abs(toZ) < WORLD_LIMIT) z = toZ
   }
@@ -204,6 +212,37 @@ export function driveStep(
   state.y = y
   state.z = z
   return { moved, undone: false, wet: wetNow() }
+}
+
+/**
+ * **Where one unit of request takes the hull across the ground**, game x and
+ * z, through its turn and its lean so far.
+ *
+ * `[exe]` `objects/vehicles.md` § The motion routine, 0x49BB04..0x49BBBC: the
+ * step is `(v, 0, 0)` through the hull's rotation, copied whole from the
+ * body (0x49BB31..0x49BB40) — the 3×3 the leans write too
+ * (`objects/vehicle-collision.md` § The box turns with the hull, 0x4A83EE,
+ * 0x4A850E) — and only its x and z are kept, the z subtracted (0x49BC0C..
+ * 0x49BC3B). The rotation is handed over TRANSPOSED (0x404E80 at 0x49BB76),
+ * so the step is the matrix's first ROW, not the hull's
+ * own x axis (`objects/getting-inside.md` reads the same pair the same way;
+ * `vehicle-collision.md` § The box turns with the hull: `Mᵀ·x̂` with z
+ * negated, which is `M·x̂` only for a turn about the vertical). So:
+ *
+ * - level, it is the heading, `(sin h, cos h)`, at full length;
+ * - pitched by φ and heading along the world's x, it is `cos φ` long — the
+ *   ground a nosed-up hull does not cover;
+ * - heading along the world's z, the pitch leaves it whole and the roll ψ
+ *   shortens it to `cos ψ`;
+ * - in between, the lean shortens it and bends it off the heading.
+ *
+ * The rotation is the remake's composed one (lib/game/hullFrame.ts,
+ * `leanBasis`), so the row is read off it: the world x that the hull's own x
+ * and z axes come to.
+ */
+export function driveAxis(heading: number, lean: HullTilt): { x: number; z: number } {
+  const rotate = leanBasis(hullTurn(heading), lean)
+  return { x: rotate({ x: 1, y: 0, z: 0 }).x, z: -rotate({ x: 0, y: 0, z: 1 }).x }
 }
 
 /**
