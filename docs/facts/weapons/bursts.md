@@ -1,4 +1,4 @@
-# The bursts: 8 RIFLE BURST, 9 MACHINE GUN, 10 HEAVY M-GUN and 14 FLAME THROWER
+# The bursts: 8 RIFLE BURST, 9 MACHINE GUN, 10 HEAVY M-GUN, 14 FLAME THROWER, and the pillbox's 45 and 46
 
 - `[exe]` **One press looses a BURST, not a round.** The after-fire switch sends
   8, 9, 10 and 14 to an arm that fires nothing and starts a counter (0x4699E4); the
@@ -12,6 +12,13 @@
     eleven rounds, frames 20, 24 .. 60** — one set-up arm for both (0x479C09).
   - **14 FLAME THROWER: nothing for twenty frames, then seventeen rounds,
     frames 20, 25 .. 100** (set-up arm 0x479C26).
+  - **The PILLBOX's two take the hand guns' arms**: the after-fire switch
+    sends 45 and 46 to the same counter (0x4699E4), the set-up map gives 45
+    the arm of 9 and 10 (0x479F1D, 0x479C09) and 46 the flame thrower's
+    (0x479F1E, 0x479C26), and the firing map sends both to the machine guns'
+    arm (0x479CC7). So **45 HEAVY M-GUN winds up twenty frames and looses
+    eleven rounds, frames 20, 24 .. 60**, and **46 FLAME THROWER seventeen,
+    frames 20, 25 .. 100**. `unit/pillboxBursts.spec.ts`.
 
   Built as `Projectile.cadence` (lib/game/projectile.ts) and the burst in
   `createBullets` (lib/game/bullets.ts), which looses the press's own frame and
@@ -26,22 +33,30 @@
   0x26) at volume 100 and pitch 85 (0x47A6B2). 14's round makes no sound at
   all; the BURST plays `L_FLAME` (index 0x25) at 100/100 on frames 20 and 60
   (0x479D0C..0x479E3C), so a flame thrower's press is heard as two sounds,
-  not seventeen. `weapons/fire/burst.md`. Built as `BARREL_SOUND` and
+  not seventeen. The test for that sound is for 14 and the pillbox's 46
+  (0x479D0C), and 46's arm plays no report of its own (0x47B6B7..0x47B76C,
+  `weapons/emplaced.md`), so a pillbox's flame thrower is heard the same: two
+  sounds, on the same two frames.
+  `weapons/fire/burst.md`. Built as `BARREL_SOUND` and
   `BURST_SOUND` (`src/renderer/src/audio/battle.ts`), the burst's frames as
   `Cadence.noise` and the `burstNoise` event (lib/game/bullets.ts).
 - `[exe]` **The press spends one round of the slot; the burst's rounds spend
   none** (0x469795, `weapons/fire/burst.md`). `attack.ts` spends at the press,
-  as for every gun.
+  as for every gun; a pillbox's 45 or 46 spends one round of the building's
+  cell a press, burst and all ([../buildings.md](../buildings.md)).
 - `[exe]` **One burst, one hit counter.** The counter of hits a body has taken
   is zeroed at the press (0x46965E) and the burst never goes back there, so
   the first-hit rule runs across the whole burst. 9 is kind 0x10, `edi` 5
   (byte map 0x478B18): the first round a body takes pays 4 × 5 = 20, the next
   four are absorbed, the rest pay 4 — **44 when all eleven land**. 10 is kind
   0x11 and 14 kind 0x17, both `edi` 5: **40 then 8s, 88 for eleven**, and
-  **30 then 6s, 102 for seventeen**. 8 is kind 0x0E, `edi` 1: **15 a round, 45
-  for three**. `weapons/fire/burst.md`,
-  `weapons/fire/hit-by-projectile.md`. The AI prices them so
-  (`volleyDamageOf`).
+  **30 then 6s, 102 for seventeen**. The pillbox's two are on the same rule:
+  45 is kind 0x2C (map byte 0x478B34, case 3) and 46 kind 0x2D (0x478B35,
+  case 4, the hand flame thrower's case), both `edi` 5 —
+  **40 then 8s, 88 for eleven** for 45, and **20 then 4s, 68 for seventeen**
+  for 46. 8 is kind 0x0E, `edi` 1: **15 a round, 45 for three**.
+  `weapons/fire/burst.md`, `weapons/fire/hit-by-projectile.md`. The AI
+  prices them so (`volleyDamageOf`).
 - `[exe]` **Each round's knock adds to the speed the body has when it
   lands.** `Pig::HitByProjectile` hands its 48 to 0x4A9260, which ADDS it to
   the body's velocity along the round's own launch pitch and bearing
@@ -85,3 +100,7 @@
   (0x479CF5); neither
   is read through (`weapons/fire/burst.md`, "What is still open"), so neither is
   built.
+- `[gap]` **What a pillbox's 45 sounds like a round.** Each of its eleven
+  rounds borrows the rifle's report (`BARREL_SOUND` names no sound for 45). The
+  exe's arm plays index 0x27 at volume 100 and pitch 85 (`weapons/emplaced.md`),
+  the index 9 MACHINE GUN also plays, which is not wired yet (#283).

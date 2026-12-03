@@ -723,7 +723,12 @@ export const BARREL_SOUND: Record<number, 'pistol' | 'rifle' | 'sniper' | 'heavy
   16: 'guided',
   28: 'mortar',
   29: 'bazooka',
-  30: 'bazooka'
+  30: 'bazooka',
+  // **46, the PILLBOX's FLAME THROWER, makes no report a round either**: its
+  // arm (0x47B6B7..0x47B76C) plays no sound at all (`weapons/emplaced.md`),
+  // so its seventeen rounds are silent too and its burst's `BURST_SOUND` is
+  // all that is heard.
+  46: null
   // **37 TNT is deliberately NOT here.** Its own index is read — 35 `L_ARTIL`,
   // off the same column as the bazooka's — and play refused it: a charge being
   // put on the ground is not a weapon going off, and what it makes is a fuse.
@@ -732,11 +737,12 @@ export const BARREL_SOUND: Record<number, 'pistol' | 'rifle' | 'sniper' | 'heavy
 /**
  * Which BURST makes a noise of its own, by skill, on the frames its cadence
  * names (`Cadence.noise`, lib/game/projectile.ts) — apart from its rounds'
- * reports, which are `BARREL_SOUND`'s. Only the flame thrower's does
- * (0x479D0C: the test is for 14 and the pillbox's 46).
+ * reports, which are `BARREL_SOUND`'s. Only the flame throwers' do, the
+ * hand gun's and the pillbox's (0x479D0C: the test is for 14 and 46).
  */
 export const BURST_SOUND: Record<number, 'flame'> = {
-  14: 'flame'
+  14: 'flame',
+  46: 'flame'
 }
 
 /**
