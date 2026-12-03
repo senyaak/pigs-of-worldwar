@@ -29,6 +29,12 @@
 //   only above 0x7f (0x467b4b), which a cap of 0x40 never reaches. Water is
 //   silent and invisible; the health bar is the only thing that says it.
 //
+// And one thing more, on the SWAMP. Where the masked tile type under the pig is
+// 11 the tick skips the class test altogether (0x470082 jumps past it, to
+// 0x4700de) and puts the POISON bit on the pig before the bite
+// (`water/notes.md`, `movement/clips.md`): a bog poisons whoever wades in it,
+// and drowns the swimmers' group too. The bit is lib/game/poison.ts's.
+//
 // Pure, like the rest of lib/game: pigs and a terrain query in, damage out.
 
 import { FRAME_SECONDS } from './ballistics'
@@ -36,6 +42,8 @@ import { hurtPig, isDead } from './health'
 import { inWater } from './locomotion'
 import type { Emit } from './events'
 import type { Pig } from './game'
+import type { Poison } from './poison'
+import { SWAMP_TILE } from './terrain'
 import type { TerrainQuery } from './terrain'
 
 /**
@@ -106,7 +114,13 @@ export interface Drowning {
 }
 
 export function createDrowning(
-  world: { pigs: () => Pig[]; query: TerrainQuery; training: boolean },
+  world: {
+    pigs: () => Pig[]
+    query: TerrainQuery
+    training: boolean
+    /** The swamp's bit goes on through this (lib/game/poison.ts). */
+    poison: Pick<Poison, 'afflict'>
+  },
   emit: Emit
 ): Drowning {
   /** Seconds in the water, per pig id. Gone the moment one is out of it. */
@@ -125,7 +139,10 @@ export function createDrowning(
         }
         const seconds = (wet.get(pig.id) ?? 0) + delta
         wet.set(pig.id, seconds)
-        if (!drowns(pig.pigClass)) continue
+        // The swamp: the bit, and no exemption (0x470082 -> 0x4700de). Masked,
+        // because a shipped swamp tile stores 0x2b, never a bare 0x0b.
+        if (world.query.tileType(pig.position.x, pig.position.z) === SWAMP_TILE) world.poison.afflict(pig)
+        else if (!drowns(pig.pigClass)) continue
         const damage = soakDamage(seconds, pig === acting && !walkAway, delta)
         const outcome = hurtPig(pig, damage, world.training, emit)
         if (outcome === 'died' || outcome === 'gibbed')

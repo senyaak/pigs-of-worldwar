@@ -719,7 +719,7 @@ export function createEngine(parts: EngineParts): Engine {
   /** What the water costs whoever stands in it (lib/game/drowning.ts). Its own
    * domain because it is nobody's turn in particular: the exe runs it over the
    * whole pig list, every frame, in every mode. */
-  const drowning = createDrowning({ pigs, query, training }, bus.emit)
+  const drowning = createDrowning({ pigs, query, training, poison }, bus.emit)
 
   /** The BUILDINGS on the map and who is standing in one — a shelter a pig can
    * jump into (lib/game/indoors.ts). */
