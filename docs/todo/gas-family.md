@@ -17,10 +17,6 @@ build). Still open, smallest first:
   2026-11-28 ([../facts/weapons/gas.md](../facts/weapons/gas.md)). It still
   bursts as a stand-in; what a press of it shows is being read
   (senyaak/pigs-disasm#61) and the build is senyaak/pigs-of-worldwar#222.
-- **The SWAMP poisons in the original** — tile type 11 in the water tick sets
-  the same bit (0x4700de). Not built: a pig swims the bogs on the shipped
-  maps and, dying there, burns ([../facts/remains.md](../facts/remains.md)),
-  but is never poisoned.
 - **Skill 41 GAS SHELL** (`artgas`) streams the same clouds off the same
   numbers — lands with the artillery, whenever that is.
 - **The AI does not know a PLUME lingers**: it prices the throw and the

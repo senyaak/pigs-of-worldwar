@@ -14,6 +14,7 @@ import type { Blocked } from '../../../lib/game/sightline'
 import { pressEase, pressLookFades, pressSpot } from '../../../lib/game/pressCamera'
 import { JET_AHEAD, JET_PITCH, JET_RANGE, JET_TURN } from '../../../lib/game/jetCamera'
 import type { Spot } from '../../../lib/game/pressCamera'
+import type { TargetPose } from '../../../lib/game/homingAim'
 
 /** After a flight the camera stays put this long before gliding back behind
  * the pig — resuming the chase the instant of landing is a jolt. */
@@ -868,6 +869,15 @@ export interface Chase {
    */
   press(at: { x: number; y: number; z: number }, heading: number, inside: boolean, delta: number | null): void
   /**
+   * **THE TARGETING VIEW**, camera mode 9: 34 HOMING MISSILE in hand, and the
+   * camera up over the field. Where it stands and looks is the engine's own,
+   * stepped a frame at a time with the exe's arithmetic (lib/game/targetView.ts,
+   * lib/game/homingAim.ts); this only carries it into the scene's axes. No
+   * spring of this rig's, and no ground floor: mode 9 never calls the common
+   * tail (`weapons/fire/targeting-camera.md`).
+   */
+  target(pose: TargetPose, delta: number | null): void
+  /**
    * The chase's own wait, once a frame: parked through involuntary flight and
    * a beat beyond it, cleared the instant the player drives.
    *
@@ -1270,6 +1280,28 @@ export function createChase(
         -look.z
       )
       camera.lookAt(target)
+    },
+    target(pose, delta) {
+      chasing = false
+      pressing = false
+      // The view's frame is the game's ground plane with height UP; three's
+      // z is the game's negated. Its yaw is the exe's, forward `(cos a, sin a)`
+      // on the ground, and its pitch the angle above level, in 4096ths.
+      at.set(pose.camera.x, pose.camera.y, -pose.camera.z)
+      snapped = true
+      camera.position.copy(at)
+      // The shake runs in every mode (0x49FEB0, after the handler).
+      rattle(delta)
+      const yaw = (pose.yaw * 2 * Math.PI) / 4096
+      const pitch = (pose.pitch * 2 * Math.PI) / 4096
+      const reach = 1000
+      camera.lookAt(
+        new THREE.Vector3(
+          at.x + Math.cos(yaw) * Math.cos(pitch) * reach,
+          at.y + Math.sin(pitch) * reach,
+          at.z - Math.sin(yaw) * Math.cos(pitch) * reach
+        )
+      )
     },
     /**
      * A BANG at `at` (game space): shake the lens by what the exe would

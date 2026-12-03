@@ -120,6 +120,10 @@ export const listen = (scene: SceneListeners): void => {
       crateCut: ({ id }) => airDropArt.cut(id),
       canopiesCut: () => airDropArt.cutAll(),
       cameraReset: () => chase.reset(),
+      // 34's target placed: the camera goes back from the targeting view
+      // SNAPPING, `Camera::SetMode([game+0x51C], 1)` (0x493987) — it is
+      // put, not flown.
+      targetPlaced: () => chase.reset(),
       collected: (one) => onCollected({ ...one, result: 'taken' }),
       refused: (one) => onCollected({ ...one, given: 0, result: 'full' })
     })

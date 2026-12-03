@@ -1,14 +1,29 @@
 # HOMING MISSILE
 
 Skill 34. No class kit holds it; placed crates hand it over (crate byte 31,
-`weapons/reachable.md`). The engine half is `lib/game/targeting.ts` (the
-target and the presses), `lib/game/homing.ts` (the flight) and
-`lib/game/targetView.ts` (the view); none is wired into the battle yet, so in play the fire key still does not answer it
-(senyaak/pigs-of-worldwar#52).
+`weapons/reachable.md`). `lib/game/targeting.ts` is the target and the
+presses, `lib/game/targetView.ts` the view, `lib/game/homingAim.ts` the two
+held for the battle, and `lib/game/homing.ts` the flight; the fire ladder
+answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
+`unit/homing.spec.ts`, `unit/targetView.spec.ts`,
+`e2e/002/homing-view.spec.ts`.
 
 - `[exe]` **Taking it in hand opens a targeting view** — the camera goes up
   over the field (mode 9) and stays up until a target is placed or the
   missile is put away (`weapons/targeting.md`, 0x493C71 and 0x493CFC).
+- `[exe]` **The view opens from the camera the old skill left**: the chase
+  for an empty hand or a gun, mode 4's thrown stamp for a thrown weapon, its
+  blade stamp for a blade or 51..55 (0x493BB0's byte map,
+  `weapons/fire/weapon-in-hand-camera.md`), at rest behind the pig along its
+  facing — the two starts `weapons/fire/targeting-camera.py` replays. It
+  arrives on frame 17 from the chase and 15 from a thrown weapon, and the
+  renderer stands its camera exactly where the engine's mode 9 has it,
+  stepped once an exe frame (`EXE_FRAME_SECONDS`, a camera frame).
+- `[exe]` **While it is up the walk keys are its pad and nothing else**: the
+  battle runs 0x495690 instead of the ordinary input handler (0x4916DA), so
+  forward and back move the cursor along the view's yaw, the turn keys
+  across it, and the pig neither walks nor turns. The remake gives it the
+  guided missile's control set (`steering`, `lib/game/controls.ts`).
 - `[exe]` **The first FIRE press places the target, the second fires.** The
   first press, with the view up, puts the target down where the view looks,
   turns the pig to face it and closes the view (0x4938C0..0x493A47); the next
@@ -17,7 +32,14 @@ target and the presses), `lib/game/homing.ts` (the flight) and
   the point, measured flat — the nearest, a dead one included, a gone one not
   — and becomes that pig's position; with no pig in reach, onto the nearest
   vehicle, building, breakable or pickup the same way (0x497B40). A pig it
-  snaps onto squeals (`P_SQUEA1`, volume 90, pitch 120, 0x497F06).
+  snaps onto squeals (`P_SQUEA1`, volume 90, pitch 120, 0x497F06). The
+  acting pig is a pig like any other here: a press with the cursor not
+  moved snaps onto the shooter itself. The camera goes back SNAPPING to the
+  mode it came from (`Camera::SetMode([game+0x51C], 1)`, 0x493987); put
+  away, it glides back (`SetMode(4, 0)`, 0x493D38).
+- `[exe]` **It leaves from the ROCKET's muzzle**, row 1 of 0x4D0EE0 off the
+  hand: index 28 of the shot routine's byte map is 0x0D, whose arm is
+  0x47A076 (`weapons/missiles.md` § In flight).
 - `[exe]` **The flight:** it leaves along the aim — which, unlike the guided
   missile's, has no 45° floor (`weapons/missiles.md`, 0x46A86D) — and the
   heading at 400 × the charge out of 4096, an ordinary falling shot for
@@ -56,12 +78,19 @@ target and the presses), `lib/game/homing.ts` (the flight) and
 - `[exe]` **The view itself** — where the camera comes to rest, the cursor
   the pad moves and the point the placing press takes — is the targeting
   view of [../camera.md](../camera.md), built as `lib/game/targetView.ts`.
-- `[gap]` **Not built yet** (senyaak/pigs-of-worldwar#52): the battle
-  opening the view when 34 comes into the trotters, the renderer taking its
-  pose and the pad routed to it while it is up; the presses wired into the
-  fire ladder (place, then charge, then fire); the marker the placement
-  leaves (effect 5) and the squeal; and the missile on screen: its model,
-  trail, launch and burst sounds, and camera mode 0x0A riding it.
+- `[gap]` **Not built yet** (senyaak/pigs-of-worldwar#52): the marker the
+  placement leaves (effect 5 at the target, 0x493A4F — what it looks like is
+  not read, `weapons/targeting.md` § Still open), and the missile on screen:
+  its model, trail, launch and burst sounds, and camera mode 0x0A riding it.
+- `[gap]` **The snap's breakables**: the snap's second pass takes the
+  buildings, vehicles and pickups (the record positions of
+  `lib/game/indoors.ts` and the crates on the ground), not yet the
+  breakable props, body type 0x135A (senyaak/pigs-of-worldwar#52).
+- `[gap]` **Whether the skill menu opens while the view is up** is not read:
+  the menu's key is not followed to the handler that answers it, so it is
+  not known whether 0x495690 standing in for 0x492820 (0x4916DA) takes it
+  away. The remake's targeting set, the guided missile's, does not open it
+  (senyaak/pigs-of-worldwar#52).
 - `[gap]` **A blast or another projectile does not set it off yet.** Its
   object handler bursts it on a combat effect's sphere and on another
   projectile (0x4383E6, 0x438401), but whether a blast's sweep reaches a

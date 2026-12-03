@@ -289,6 +289,10 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // squeal, because no damage rides it (lib/game/strikes.ts).
       struckWood: () => playCue(bank(), BATTLE_SOUNDS.knockWood),
       skillUsed: () => playCue(bank(), BATTLE_SOUNDS.skillUsed),
+      // 34's target put down on a pig: the pig squeals (0x497F06).
+      targetPlaced: ({ pig }) => {
+        if (pig !== null) playCue(bank(), BATTLE_SOUNDS.targetSqueal)
+      },
       menuOpened: () => bank().play(BATTLE_SOUNDS.menuOpen.sound),
       menuMoved: () => playCue(bank(), BATTLE_SOUNDS.menuMove),
 

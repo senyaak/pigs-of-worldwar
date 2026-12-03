@@ -30,9 +30,14 @@ export const committed = ({
   sacrifice,
   firstAid,
   shockwave,
+  homingAim,
   attack
 }: BattleCore): boolean =>
   attack.busy() ||
+  // …and 34's TARGETING VIEW while it is up: the battle runs its input arm
+  // instead of the ordinary handler (0x4916DA), so nothing of the pig's own
+  // is driven — the walk keys are the view's pad (lib/game/homingAim.ts).
+  homingAim.open() ||
   swings.running() ||
   // …and the laying-on of hands, for the length of its own clip — the same
   // hold `[pig+0x2FF]` puts on any attack animation (lib/game/healing.ts).
@@ -79,11 +84,14 @@ export const settling = ({
   walkHome,
   jetpack,
   guided,
+  homing,
   ejects,
   state
 }: BattleCore): boolean =>
   // …and a GUIDED MISSILE still up (lib/game/guided.ts).
   guided.live() ||
+  // …and a HOMING one (lib/game/homing.ts).
+  homing.live() ||
   // …and a passenger still on his way out of a carrier (lib/game/ejectPig.ts):
   // the door's glide is the pig's own, and a turn handed to him mid-air would
   // start from wherever it had got to.
@@ -165,11 +173,13 @@ export const stageStill = ({
   walkHome,
   jetpack,
   guided,
+  homing,
   state
 }: BattleCore): boolean =>
   walkHome.waiting() === 0 &&
   !jetpack.live() &&
   !guided.live() &&
+  !homing.live() &&
   !shots.busy() &&
   grenades.live() === 0 &&
   mines.live() === 0 &&

@@ -18,6 +18,14 @@
   other types, 216 wear wet art and 3934 name a texture past the end of their
   map's PTG. `[measured]` `e2e/002/tiles.spec.ts`, "the shipped maps: what the
   swamp wears, and the water bit on other types".
+- **The swamp POISONS whoever wades in it, swimmers included.** In the water's
+  tick, a pig in the water whose tile's masked type is 11 skips the class
+  exemption and gets the poison bit before the water's bite (0x470082 jumps
+  to 0x4700de; `water/notes.md`, `movement/clips.md`). So a bog both drowns
+  and poisons, the commando and the top ranks as much as anyone, and the
+  poison then costs ten at each of the pig's own turns until a heal
+  ([weapons/gas.md](weapons/gas.md)). `lib/game/drowning.ts`; spec
+  `unit/poison.spec.ts`. `[exe]`
 - `[gap]` **The water's bite on those 216 tiles.** The exe's water damage and
   its walk to shore ask `IsInWater` alone (0x46fff3, `water/notes.md`), so a pig
   on the wet art of one of them walks but still takes the water's bite; here

@@ -31,6 +31,7 @@ import type { Heals } from '../../src/lib/game/healing'
 import type { Sights } from '../../src/lib/game/sights'
 import type { Anim } from '../../src/lib/game/anim'
 import type { Pig } from '../../src/lib/game/game'
+import { TargetPress } from '../../src/lib/game/targeting'
 
 /** The classes, by the name the repo uses for each — 0..16, the whole of
  * `CLASS_KIT`. 15 and 16 are past the fifteen ranks `fetext` names, so they
@@ -95,6 +96,10 @@ export type Route =
   /** The GUIDED MISSILE: the press lit the fuse, and the launch is at its
    * end (lib/game/guided.ts). */
   | 'missile'
+  /** 34 HOMING MISSILE: the press PLACED its target — the first press with
+   * the targeting view up, which is every first press, since the view opens
+   * the moment 34 is taken in hand (lib/game/homingAim.ts). */
+  | 'target'
   /** SKIP TURN, which is always in the hands. */
   | 'skip'
   /** **Nothing happened.** No round, no turn, no sound. */
@@ -153,6 +158,16 @@ export function press(pigClass: number, skill: number, seated = false): Route {
     jetpack: { begin: took('ride'), bailable: () => false, bail: () => false, live: () => false },
     // Never reached from a press either: the launch is at the END of the fuse.
     guided: { launch: took('missile'), detonate: () => false, live: () => false },
+    // A first press with 34 in hand finds its view up — taking it in hand
+    // opened it (0x493C71) — so it places (0x4938C9).
+    homing: {
+      press: () => TargetPress.Place,
+      place: () => {
+        route = 'target'
+      },
+      fire: took('missile'),
+      live: () => false
+    },
     mines: { lay: () => true },
     ejects: { begin: took('eject') },
     sights: { refuse: () => {} } as unknown as Sights,

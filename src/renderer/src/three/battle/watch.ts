@@ -99,6 +99,17 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
     state.lastView = 'ride'
     return
   }
+  // THE TARGETING VIEW: 34 HOMING MISSILE in hand, and the camera up over
+  // the field where the engine's mode 9 has it (lib/game/homingAim.ts,
+  // three/chase.ts `target`).
+  if (acting && state.now.target !== null) {
+    chase.target(state.now.target, delta)
+    // A pig in a shelter or under a disguise is not drawn, here as anywhere.
+    const shot = pigShot(core, soldier.pig.id)
+    soldier.node.visible = shot === undefined || !(shot.sheltered || shot.hidden)
+    state.lastView = 'target'
+    return
+  }
   // THE PRESS VIEW: fire pressed with a mine, a charge or a hero or scout
   // skill, and the camera low round the acting pig while it acts the skill
   // out — the exe's mode 0x10, on the pig, looking at its body origin
