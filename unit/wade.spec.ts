@@ -66,7 +66,8 @@ const doused = (query: TerrainQuery): Scene => {
   const heard: BattleEvent[] = []
   bus.on((event) => heard.push(event))
   const state = createState(game, query, () => false)
-  const drowning = createDrowning({ pigs: () => pigs, query, training: false }, bus.emit)
+  // Open water, never a swamp: nothing here poisons (lib/game/poison.ts).
+  const drowning = createDrowning({ pigs: () => pigs, query, training: false, poison: { afflict: () => {} } }, bus.emit)
   let swallowed = 0
   const core = {
     game,
@@ -77,25 +78,29 @@ const doused = (query: TerrainQuery): Scene => {
     state,
     drowning,
     scenery: { obstacles: NO_OBSTACLES },
-    anim: { setClip: () => {}, animating: () => false, playOnce: () => {} },
+    anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {} },
     attack: {
       swallow: () => {
         swallowed++
       },
-      settled: () => false
+      settled: () => false,
+      busy: () => false
     },
+    swings: { running: () => false },
     tumbles: { barge: () => {}, live: () => 0, has: () => false },
     walkHome: { walking: () => false, waiting: () => 0, struck: () => {} },
     jetpack: { holds: () => false, live: () => false },
     guided: { live: () => false },
+    homing: { live: () => false },
     ejects: { live: () => 0 },
     effects: { busy: () => false },
     shots: { busy: () => false },
-    grenades: { live: () => 0 },
-    mines: { live: () => 0 },
+    grenades: { live: () => 0, thrown: () => 0, all: () => [] },
+    mines: { live: () => 0, bedAll: () => {} },
     corpses: { playing: () => 0 },
     numbers: { live: () => 0 },
-    airDrops: { falling: () => 0 }
+    airDrops: { falling: () => 0 },
+    training: false
   } as unknown as BattleCore
   listen(core)
   // The press spent the turn (lib/game/spend.ts: skill 50 ends it).
@@ -217,4 +222,60 @@ test('R2 with no dry tile in reach the pilot drowns, and the beat lets go', { ta
   expect(core.state.wade).toBeNull()
   // The swim that never began: it drowned where it fell.
   expect(pig.position.x).toBe(-600)
+})
+
+test('R2 the turn clock runs while the pilot wades', { tag: '@nodata' }, () => {
+  const { core, step } = doused(shore())
+  core.game.cutTurnStart()
+  const left = core.game.timeLeft
+  let steps = 0
+  for (; steps < 20 * PER_FRAME && core.state.wade !== null; steps++) step()
+  expect(core.state.wade).not.toBeNull()
+  // exe: turns/clock-hold.md — mode 13 holds the clock only while
+  // `[game+0x4D8]` is up (0x48FECD..0x48FEE8), and `Pig::Shoot` let it go at
+  // the launch for skill 50, whose record has no wait and no watch-the-hurt
+  // (0x479F8C..0x479FAF; 0x4D82A0 +0x18 = 0, +0x1D = 0). So every step of the
+  // wade comes off the turn.
+  expect(core.game.timeLeft).toBeCloseTo(left - steps * STEP_SECONDS, 6)
+})
+
+test('R2 if the clock runs out in the wade, the swim goes on and the turn passes once it is still', { tag: '@nodata' }, () => {
+  const { core, pig, step } = doused(shore())
+  core.game.cutTurnStart()
+  // Half a second of the turn left, well short of the shore.
+  core.game.hurryTurn(0.5)
+  const wade = core.state.wade
+  let steps = 0
+  while (core.state.wade !== null && steps < 3000) {
+    step()
+    steps++
+  }
+  // exe: turns/clock-hold.md, 0x4900FF..0x4901D8 — run out in mode 13, the
+  // mode stays 13 with `[game+0x518]` up (0x49004E): the turn is now ending…
+  expect(core.game.timeLeft).toBeLessThanOrEqual(0)
+  expect(core.state.wade).toBeNull()
+  expect(core.state.walkAway).not.toBeNull()
+  // …through the SAME swim, not a new one: still in the water and making for
+  // the shore it was making for.
+  expect(core.state.walkAway).toBe(wade)
+  expect(inWater(core.query, pig.position.x, pig.position.z, pig.position.y)).toBe(true)
+  const walk = core.state.walkAway
+  if (walk === null) throw new Error('no walk')
+  let dry = -1
+  let done = false
+  let k = 0
+  for (; k < 6000 && !done; k++) {
+    core.drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(core.state), aloft: false })
+    done = walk.update(STEP_SECONDS, false)
+    if (dry < 0 && !inWater(core.query, pig.position.x, pig.position.z, pig.position.y)) dry = k
+  }
+  expect(done).toBe(true)
+  expect(pig.position.x).toBeGreaterThanOrEqual(0)
+  // exe: 0x4952BC — with `[game+0x518]` up the wait asks the end of a turn's
+  // fifteen frames (WALK_AWAY_QUIET), not the wade's one; 0x494570 then takes
+  // the `[game+0x518]` arm, 0x497760 (0x494676): the turn passes
+  // (lib/game/battle/turnEnd.ts `walkAwayBeat` cashes it).
+  const quiet = (k - 1 - dry) * STEP_SECONDS
+  expect(quiet).toBeGreaterThanOrEqual(WALK_AWAY_QUIET - STEP_SECONDS)
+  expect(quiet).toBeLessThanOrEqual(WALK_AWAY_QUIET + STEP_SECONDS)
 })

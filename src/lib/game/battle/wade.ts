@@ -15,17 +15,25 @@
 // The swim is the end-of-turn beat's own (lib/game/walkAway.ts) — the exe
 // runs the same water tail in both — and only what comes after it differs:
 // this one gives the pig back instead of handing the turn over.
+//
+// The turn clock runs through it (`turns/clock-hold.md`): mode 13 holds the
+// clock only while `[game+0x4D8]` is up (0x48FEE1), and `Pig::Shoot` let that
+// go at the launch for skill 50 (0x479FAF). If it runs out before the pilot is
+// ashore, the mode stays 13 with `[game+0x518]` up (0x49004E, 0x4901D8): the
+// same swim goes on, its wait asks the end of a turn's fifteen frames
+// (0x4952BC), and the turn passes (0x494676 → 0x497760).
 
 import { FRAME_SECONDS } from '../ballistics'
 import type { Pig } from '../game'
 import { isDead } from '../health'
 import { inWater } from '../locomotion'
-import { beginWalkAway } from '../walkAway'
+import { WALK_AWAY_QUIET, beginWalkAway } from '../walkAway'
 import type { BattleCore } from './core'
 import type { BattleState } from './state'
 import { flyOn } from './flight'
 import { footingAt } from './handover'
 import { syncRider } from './ride'
+import { endTurnBeat, runClock } from './turnEnd'
 import { settling } from './waits'
 
 /** The one quiet frame the wait asks for with `[game+0x518]` down (0x4952BC). */
@@ -84,6 +92,15 @@ export const wadeBeat = (core: BattleCore, delta: number): boolean => {
   // The pilot's fall is a flight like any thrown pig's (lib/game/battle/flight.ts),
   // and the jetpack has let go of it.
   syncRider(core)
+  // The clock runs on, and running out turns this beat into the end of the
+  // turn: the same walk, now ending on the end of a turn's quiet. The exe's
+  // clock is the mode machine's head, before the mode's own arm (0x48FEAE).
+  if (runClock(core, delta)) {
+    state.wade = null
+    wade.settleOn(WALK_AWAY_QUIET)
+    endTurnBeat(core, wade)
+    return true
+  }
   const done = wade.update(delta, settling(core) || state.pending.length > 0)
   flyOn(core, delta)
   // The swim moves the pig itself, so what the scene draws it from follows.

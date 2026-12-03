@@ -45,6 +45,22 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   no dry tile in reach it drowns and the turn passes (0x4680E0). Ashore, the
   wait passes on one quiet frame (0x4952BC) and the turn goes on in normal
   mode with the camera on the pilot (0x494729). `lib/game/battle/wade.ts`.
+- `[exe]` **The turn clock runs while the pilot wades.** Mode 13 holds the
+  clock only while `[game+0x4D8]` is up, and `Pig::Shoot` lets that go at the
+  launch for skill 50, whose record has no wait and no "watch the hurt"
+  (`turns/clock-hold.md`, 0x48FECD..0x48FEE8, 0x479F8C..0x479FAF). If it runs
+  out before the pilot is ashore, the swim goes on, the wait asks the end of a
+  turn's quiet (`[game+0x518]` up, 0x49004E, 0x4952BC) and the turn passes
+  (0x494676 → 0x497760). `runClock`, `lib/game/battle/turnEnd.ts`; the wade
+  hands its walk to `endTurnBeat`.
+- `[gap]` **What the pilot may do once ashore is not read.** The remake keeps
+  its one-blow rule (`lib/game/battle/firing.ts`, play's): nothing more this
+  turn. In the exe, 0x494729 puts the skill away and waits in mode 11 for the
+  holster when the press flag `[game+0x45D]` is still up (0x494763..0x4947DD,
+  `turns/press-flag.md`); whether it is still up for a doused pilot is open
+  (senyaak/pigs-disasm#TODO-press-flag), and what normal mode then lets a pig
+  that kept its turn use — the press handler 0x493620 and the skill menu — is
+  not read (senyaak/pigs-disasm#TODO-second-use).
 - `[exe]` **The doused pack sinks 32 a frame for 25 frames** (16 in this
   world, `fromExeY`) and is gone with nothing to show for it: no burst, no
   hit camera, no ground mark (0x435FA8..0x435FF0, 0x4357F9, 0x435975). The

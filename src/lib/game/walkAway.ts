@@ -140,6 +140,13 @@ export interface WalkAway {
   /** How many pigs were still in the water as of the last step — what the beat
    * is holding for, and what a spec can read. */
   swimming(): number
+  /**
+   * End on a different quiet from here on. The wait reads `[game+0x518]` on
+   * every frame (0x4952BC), so a flag raised mid-beat lengthens the rest of it
+   * — the turn clock running out in a doused pilot's wade does that
+   * (`turns/clock-hold.md`, 0x49004E; lib/game/battle/wade.ts).
+   */
+  settleOn(settle: number): void
 }
 
 /**
@@ -168,6 +175,8 @@ export function beginWalkAway(
   /** Where each swimmer is going. A `null` is a pig that has already drowned
    * for want of anywhere to go, so the search is not run twice for it. */
   const going = new Map<number, { x: number; z: number } | null>()
+  /** The quiet the beat ends on, which `settleOn` may change mid-beat. */
+  let ending = settle
   let quiet = settle
   /** How many were in the water on the last step. */
   let wet = 0
@@ -240,12 +249,17 @@ export function beginWalkAway(
         if (target !== null) swim(pig, target, delta)
       }
       if (busy || wet > 0) {
-        quiet = settle
+        quiet = ending
         return false
       }
       quiet -= delta
       return quiet <= 0
     },
-    swimming: () => wet
+    swimming: () => wet,
+    settleOn(next) {
+      // The quiet already counted still counts, against the new length.
+      quiet += next - ending
+      ending = next
+    }
   }
 }

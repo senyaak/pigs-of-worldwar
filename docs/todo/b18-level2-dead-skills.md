@@ -27,7 +27,9 @@ parented exhaust (0x21); the launch puff (effect 6); the burst's own effect
 canopy; and a paint check with the rider in view (`weapons/jetpack.md`). The
 pack bursts on a box, a building, a vehicle, a crate or a pig in its way now; a blast
 setting it off waits on a read (senyaak/pigs-disasm#126), and so does what an
-unarmed pack does on meeting a body (senyaak/pigs-disasm#125).
+unarmed pack does on meeting a body (senyaak/pigs-disasm#125). What a doused
+pilot may do once ashore waits on two reads (senyaak/pigs-disasm#TODO-press-flag,
+senyaak/pigs-disasm#TODO-second-use).
 
 The four burst guns, 8 RIFLE BURST, 9 MACHINE GUN, 10 HEAVY M-GUN and 14 FLAME
 THROWER, loose their bursts now
