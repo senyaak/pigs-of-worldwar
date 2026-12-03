@@ -10,13 +10,18 @@
 import { test, expect } from '@playwright/test'
 
 import {
+  BLADE_REST,
+  CHASE_REST,
   CURSOR_BOUND,
   PAD_RAMP,
   PAD_STEP,
   groundPoint,
   openTargetView,
   padTargetView,
-  stepTargetView
+  restingCamera,
+  restingViewOf,
+  stepTargetView,
+  THROWN_REST
 } from '../src/lib/game/targetView'
 import type { Pad, TargetView } from '../src/lib/game/targetView'
 import type { Spot } from '../src/lib/game/pressCamera'
@@ -30,15 +35,9 @@ const UP: Pad = { ...NONE, up: true }
 /** The replay's starting pose (`targeting-camera.py`, `run`): the old camera
  * `distance` behind the pig on the −x side at the mode row's elevation
  * column, aimed at the pig with the old mode's look-above added to its
- * pitch. */
-const oldCamera = (distance: number, column: number, tilt: number): { camera: Spot; look: { yaw: number; pitch: number }; tilt: number } => {
-  const dep = ((1024 - column) * 2 * Math.PI) / 4096
-  const camera = { x: Math.trunc(-distance * Math.cos(dep)), y: Math.trunc(distance * Math.sin(dep)), z: 0 }
-  // 0x44E8E0 from the camera to the pig: straight along +x, so yaw 0, and
-  // the pitch down onto it.
-  const pitch = Math.trunc(Math.atan2(-camera.y, -camera.x) * 651.8986469044033) & 0xfff
-  return { camera, look: { yaw: 0, pitch: (pitch + tilt) & 0xfff }, tilt }
-}
+ * pitch — built by the engine's own `restingCamera`, facing +x (yaw 0). */
+const oldCamera = (distance: number, column: number, tilt: number): ReturnType<typeof restingCamera> =>
+  restingCamera(PIG, 0, { distance, column, tilt })
 
 /** Open the view and step it until it arrives; the frames it took, counting
  * the one `SetMode` runs itself (0x49FDC7). */
@@ -194,5 +193,53 @@ test.describe('the ground point — where the placing press puts the target', ()
     const low = groundPoint(view, FLAT)
     expect(high.y).toBe(7000)
     expect(high.x - view.cursor.x).toBeLessThan(low.x - view.cursor.x)
+  })
+})
+
+test.describe('the camera it opens from — the one the old skill left standing', () => {
+  test('the rows are the mode table’s and the stamps’', { tag: '@nodata' }, () => {
+    // exe: weapons/fire/targeting-camera.md § Where it settles — mode 0 is
+    // 3072 under column 768 with the look-above 0x46 (0x49FCF8); mode 4 is
+    // what 0x49F6F0 stamps, 3500/692 for a thrown weapon (0x49F71D) and
+    // 1500/800 for a blade (0x49F6FE), with the look-above 0xAC (0x49FCED).
+    expect(CHASE_REST).toEqual({ distance: 3072, column: 768, tilt: 0x46 })
+    expect(THROWN_REST).toEqual({ distance: 3500, column: 692, tilt: 0xac })
+    expect(BLADE_REST).toEqual({ distance: 1500, column: 800, tilt: 0xac })
+  })
+
+  test('which skill leaves which: a gun the chase, a blade and a throw mode 4', { tag: '@nodata' }, () => {
+    // exe: weapons/fire/weapon-in-hand-camera.md, the byte map 0x493DC4 —
+    // 1..5 and 51..55 take 0x49F6F0(0) and mode 4; 6..13, 15..18, 62 and 64
+    // change nothing; 14, 19..33, 35..50, 56, 60, 61 and 63 take 0x49F6F0(1)
+    // and mode 4.
+    for (const blade of [1, 3, 5, 51, 55]) expect(restingViewOf(blade), `skill ${blade}`).toBe(BLADE_REST)
+    for (const gun of [6, 7, 13, 15, 16, 18, 62, 64]) expect(restingViewOf(gun), `skill ${gun}`).toBe(CHASE_REST)
+    for (const thrown of [14, 19, 24, 29, 33, 35, 37, 50, 56, 60, 63]) {
+      expect(restingViewOf(thrown), `skill ${thrown}`).toBe(THROWN_REST)
+    }
+    // An empty hand: no skill, so nothing changed the chase.
+    expect(restingViewOf(null)).toBe(CHASE_REST)
+  })
+
+  test('it stands behind the pig along its facing, whichever way it faces', { tag: '@nodata' }, () => {
+    // exe: targeting-camera.md — "the bearing stays the old camera's": the
+    // replay's pig faces +x with the camera on −x; turned a quarter, the same
+    // camera turns with it, and the view still arrives in 15 to 17 frames
+    // (§ What the player sees) above it.
+    const quarter = 0x400
+    const from = restingCamera(PIG, quarter, CHASE_REST)
+    expect(Math.abs(from.camera.x)).toBeLessThanOrEqual(1)
+    expect(from.camera.z).toBeLessThan(-2800)
+    expect(from.look.yaw).toBe(quarter)
+    const view = openTargetView(from.camera, from.look, from.tilt, PIG)
+    let frames = 1
+    while (!view.settled) {
+      stepTargetView(view, PIG)
+      frames += 1
+    }
+    expect(frames).toBeGreaterThanOrEqual(15)
+    expect(frames).toBeLessThanOrEqual(17)
+    expect(view.camera.y).toBeGreaterThan(14800)
+    expect(view.camera.z).toBeLessThan(-1600)
   })
 })

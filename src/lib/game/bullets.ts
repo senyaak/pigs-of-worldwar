@@ -55,7 +55,11 @@ const MUZZLE: Record<number, Point> = {
    * is fired by lib/game/guided.ts, not here. */
   16: { x: 146, y: -28, z: 256 },
   17: { x: 44, y: 36, z: 350 },
-  18: { x: 44, y: 36, z: 350 }
+  18: { x: 44, y: 36, z: 350 },
+  /** …and so is 34 HOMING MISSILE's: index 28 of the byte map is 0x0D, whose
+   * jump-table entry is the same arm 0x47A076 (`weapons/missiles.md`). Fired
+   * by lib/game/homing.ts. */
+  34: { x: 146, y: -28, z: 256 }
 }
 
 /** Where this skill's muzzle sits off the HAND bone (`MUZZLE`), or null for

@@ -7,7 +7,7 @@ import type { BattleCore } from './core'
 import { committed } from './waits'
 
 export const viewOf = (core: BattleCore): BattleView => {
-  const { game, indoors, dropIn, intent, sights, attack, state } = core
+  const { game, indoors, dropIn, intent, sights, attack, homingAim, state } = core
   const inside = indoors.inside(game.currentPig)
   return {
     loco: state.loco,
@@ -24,6 +24,7 @@ export const viewOf = (core: BattleCore): BattleView => {
     // (lib/game/sergeant.ts) — the end of a MEDIC's or a HIDE's hold.
     pressing: state.press !== null && state.sarge === null,
     firing: attack.firing(),
+    target: homingAim.pose(),
     aftermath: state.aftermath,
     walkAway: state.walkAway === null ? null : { swimming: state.walkAway.swimming() },
     // The sergeant's beat, so the scene can hold the camera on the pig he is
@@ -37,7 +38,7 @@ export const viewOf = (core: BattleCore): BattleView => {
 }
 
 export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> => {
-  const { game, grenades, jetpack, guided, dropIn, computerTurn, sights, attack, state } = core
+  const { game, grenades, jetpack, guided, homingAim, dropIn, computerTurn, sights, attack, state } = core
   return {
     // Over everything: a mission that has ended has ended.
     ending: state.ending !== null,
@@ -51,7 +52,9 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
     charging: attack.charging(),
     // A GUIDED MISSILE in flight: the walk keys fly it and FIRE blows it up
     // (0x494829, lib/game/guided.ts).
-    steering: guided.live(),
+    // …and so do 34's TARGETING VIEW: the walk keys move its cursor and FIRE
+    // places the target (0x4916DA → 0x495690, lib/game/homingAim.ts).
+    steering: guided.live() || homingAim.open(),
     // Something is still LIVE, and a second press of fire sets it off where
     // it lies — "пока граната летит, не могу взорвать её."
     // …and so does a JETPACK being ridden: the press lets go of it.

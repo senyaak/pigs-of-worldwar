@@ -8,12 +8,12 @@
 // the per-class files cannot — **what can end up in a pig's trotters that the
 // fire key does not answer?**
 //
-// The answer is twenty-six things and they are listed below, which is nearly
+// The answer is twenty-five things and they are listed below, which is nearly
 // twice what this file said an hour ago: the table had been transcribed 46
 // entries long and play knew better ("это в ящиках находится"). Every byte
 // from 46 up was answering nothing at all.
 //
-// **Two of the twenty-six are now inert ON PURPOSE.** 45 HEAVY M-GUN and 46
+// **Two of the twenty-five are now inert ON PURPOSE.** 45 HEAVY M-GUN and 46
 // FLAME THROWER are built and fire — from inside a PILLBOX, which is the only
 // place their arm does anything in the exe either. Crate bytes 41 and 42 hand
 // them over all the same, and a pig standing in a field with one is exactly
@@ -75,14 +75,15 @@ test.describe('THE CRATE HOLE — what a pickup can put in a hand that does noth
   // further than any kit, so a skill can be inert AND reachable. Every entry
   // is read-and-not-built rather than unknown — the artillery family (39..44)
   // has no delivery at all, the emplaced weapons (45..49) belong to the
-  // pillbox and the vehicle, and 34 is a row with no arm here (32 SUPER
-  // AIRBURST left when it was built, unit/superAirburst.spec.ts, 30 GRENADE
+  // pillbox and the vehicle (34 HOMING MISSILE left when its targeting view
+  // was wired, unit/homingAim.spec.ts, 32 SUPER
+  // AIRBURST when it was built, unit/superAirburst.spec.ts, 30 GRENADE
   // LAUNCHER when it was, unit/grenadeLauncher.spec.ts, 62 EJECT PIG when
   // it was, unit/ejectPig.spec.ts, 56 SHOCKWAVE when it was,
   // unit/shockwave.spec.ts, and 16 GUIDED MISSILE when it was,
   // unit/guided.spec.ts).
   const HOLE = [
-    0, 34, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 57, 58, 59,
+    0, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 57, 58, 59,
     // …and the tools, which answer somewhere else or nowhere yet.
     60, 61, 63, 64, 66,
     // 68..72 are what indices 46..50 hand over: past the skill list entirely,
@@ -90,7 +91,7 @@ test.describe('THE CRATE HOLE — what a pickup can put in a hand that does noth
     68, 69, 70, 71, 72
   ]
 
-  test('a crate can hand over twenty-six things the fire key ignores', { tag: '@nodata' }, () => {
+  test('a crate can hand over twenty-five things the fire key ignores', { tag: '@nodata' }, () => {
     const inert = FROM_CRATE.filter((skill) => routeOf(skill) === 'inert')
     // Named, not counted: when one is built this fails with the list, and
     // whoever built it deletes a number.

@@ -26,10 +26,10 @@
 // number below is the exe's own. Velocities are distances a frame, and the
 // three axes are taken one-for-one the way every flight here takes them.
 //
-// Not built yet, all of it #52: the targeting view wired into the battle
-// (lib/game/targetView.ts is its engine half), the press wiring into the fire
-// ladder, and the missile on screen (its model, trail, sounds and camera
-// mode 0x0A). So nothing in the engine constructs one yet.
+// The battle fires it at the end of the gauge press's fuse, at the target the
+// placing press put down (lib/game/attack.ts, lib/game/homingAim.ts), off the
+// ROCKET's muzzle (lib/game/bullets.ts). Not built yet: the missile on screen
+// — its model, trail, launch and burst sounds and camera mode 0x0A.
 //
 // Pure, game space (Y-down), like the rest of lib/game.
 
@@ -43,10 +43,12 @@ import { LOB_STEP } from './lobs'
 import type { TerrainQuery } from './terrain'
 import type { Mines } from './mines'
 import type { Random } from './random'
-import type { Point } from './pose'
+import { HAND_BONE } from './pose'
+import type { Point, Pose } from './pose'
 import type { Pig } from './game'
+import { muzzleOffset } from './bullets'
 import type { Emit } from './events'
-import { ANGLE_UNITS, bearingOf, yawOfHeading } from './targeting'
+import { ANGLE_UNITS, HOMING_SKILL, bearingOf, yawOfHeading } from './targeting'
 
 /** Kind 35, id 423 — record +0x10 of skill 34, less 388. */
 export const HOMING_KIND = 35
@@ -106,6 +108,8 @@ export interface HomingWorld extends BlastWorld {
   crates: Bodies['crates']
   /** The battle's own stream: the fuse's jitter is drawn from it. */
   random: Random
+  /** Where the hand is: the missile leaves from the muzzle off it. */
+  pose: Pose
 }
 
 /** The missile in the air. Game space; velocities are distances a frame. */
@@ -149,6 +153,12 @@ export interface Homing {
    * one is still up.
    */
   launch(pig: Pig, from: Point, aim: number, charge: number, target: Point): boolean
+  /**
+   * …and fire one off the pig's own muzzle: the ROCKET's row off the HAND
+   * bone (lib/game/bullets.ts), the shot routine's for 34 (0x47A076). False
+   * when the pig has no posed hand, or one is still up.
+   */
+  fire(pig: Pig, aim: number, charge: number, target: Point): boolean
   /** Whether one is in the air — what the turn waits on. */
   live(): boolean
   update(delta: number): void
@@ -272,7 +282,7 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     if (!one.seeking) one.vy += ARMING_GRAVITY
   }
 
-  return {
+  const homing: Homing = {
     launch(pig, from, angle, charge, target) {
       if (missile) return false
       missile = {
@@ -295,6 +305,16 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
       aim(missile)
       carry = 0
       return true
+    },
+    fire(pig, angle, charge, target) {
+      const offset = muzzleOffset(HOMING_SKILL)
+      if (offset === null) {
+        console.warn('homing: skill 34 has no muzzle row')
+        return false
+      }
+      const from = world.pose.boneToWorld(pig, HAND_BONE, offset)
+      if (from === null) return false
+      return homing.launch(pig, from, angle, charge, target)
     },
     live: () => missile !== null,
     update(delta) {
@@ -326,4 +346,5 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
       carry = 0
     }
   }
+  return homing
 }

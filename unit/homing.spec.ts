@@ -50,6 +50,7 @@ import {
 import { GAUGE_FULL } from '../src/lib/game/gauge'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { BattleEvent } from '../src/lib/game/events'
+import { HAND_BONE } from '../src/lib/game/pose'
 import type { Point } from '../src/lib/game/pose'
 import { terrain } from './fixture'
 
@@ -93,7 +94,10 @@ const rig = (
       mines: { tread: () => false },
       obstacles,
       crates,
-      random: () => roll
+      random: () => roll,
+      // The hand's bone, put where a spec can see it: the offset itself, off
+      // the pig's feet — so a fire's muzzle is the row it asked for.
+      pose: { boneToWorld: (pig, bone, offset) => (bone === HAND_BONE ? { x: pig.position.x + offset.x, y: pig.position.y + offset.y, z: pig.position.z + offset.z } : null) }
     },
     (event) => events.push(event)
   )
@@ -354,6 +358,22 @@ test.describe('the flight', () => {
     const { homing } = rig([pig])
     expect(homing.launch(pig, { x: 0, y: -500, z: 0 }, AIM_45, GAUGE_FULL, { x: 8000, y: 0, z: 0 })).toBe(true)
     expect(homing.launch(pig, { x: 0, y: -500, z: 0 }, AIM_45, GAUGE_FULL, { x: 8000, y: 0, z: 0 })).toBe(false)
+  })
+
+  test('fired, it leaves from the ROCKET’s muzzle off the hand', { tag: '@nodata' }, () => {
+    // exe: weapons/missiles.md § Where it leaves from — index 28 of the shot
+    // routine's byte map 0x47CF68 is 0x0D, whose arm 0x47A076 picks row 1 of
+    // 0x4D0EE0, (146, −28, 256) off bone 5, the row 15 and 16 take.
+    const [pig] = field({ x: 1000, z: 2000 })
+    const { homing } = rig([pig])
+    expect(homing.fire(pig, AIM_45, GAUGE_FULL, { x: 8000, y: 0, z: 0 })).toBe(true)
+    const up = homing.state().missile
+    if (up === null) throw new Error('no missile up')
+    // The rig's hand puts the offset straight on the pig's feet; the first
+    // frame has not run, so it is where it was born.
+    expect({ x: up.x, y: up.y, z: up.z }).toEqual({ x: 1000 + 146, y: pig.position.y - 28, z: 2000 + 256 })
+    // …and a second one while it flies is refused, as a launch is.
+    expect(homing.fire(pig, AIM_45, GAUGE_FULL, { x: 8000, y: 0, z: 0 })).toBe(false)
   })
 })
 
