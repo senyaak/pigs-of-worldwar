@@ -58,9 +58,9 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   turn. In the exe, 0x494729 puts the skill away and waits in mode 11 for the
   holster when the press flag `[game+0x45D]` is still up (0x494763..0x4947DD,
   `turns/press-flag.md`); whether it is still up for a doused pilot is open
-  (senyaak/pigs-disasm#TODO-press-flag), and what normal mode then lets a pig
+  (senyaak/pigs-disasm#233), and what normal mode then lets a pig
   that kept its turn use — the press handler 0x493620 and the skill menu — is
-  not read (senyaak/pigs-disasm#TODO-second-use).
+  not read (senyaak/pigs-disasm#233).
 - `[exe]` **The doused pack sinks 32 a frame for 25 frames** (16 in this
   world, `fromExeY`) and is gone with nothing to show for it: no burst, no
   hit camera, no ground mark (0x435FA8..0x435FF0, 0x4357F9, 0x435975). The
