@@ -725,9 +725,9 @@ export const BARREL_SOUND: Record<number, 'pistol' | 'rifle' | 'sniper' | 'heavy
   29: 'bazooka',
   30: 'bazooka',
   // **46, the PILLBOX's FLAME THROWER, makes no report a round either**: its
-  // arm (0x47B6B7..0x47B76C) plays no
-  // sound at all (`weapons/emplaced.md`), so its seventeen rounds are silent
-  // too and its burst's `BURST_SOUND` is all that is heard.
+  // arm (0x47B6B7..0x47B76C) plays no sound at all (`weapons/emplaced.md`),
+  // so its seventeen rounds are silent too and its burst's `BURST_SOUND` is
+  // all that is heard.
   46: null
   // **37 TNT is deliberately NOT here.** Its own index is read — 35 `L_ARTIL`,
   // off the same column as the bazooka's — and play refused it: a charge being
