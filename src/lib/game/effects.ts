@@ -301,6 +301,14 @@ export const GUIDED_EFFECT: HitEffect = {
 export const HOMING_EFFECT: HitEffect = { ...GUIDED_EFFECT, id: 0x49 }
 
 /**
+ * …and the JETPACK's pack coming down. Its destructor (0x434E48) spawns effect
+ * **0x52** at 0x434F91 (`weapons/jetpack.md`), and 0x52 is one of the ids that
+ * read parameter row 1 (`effects/parameters.md`, § Which ids read which row):
+ * the bazooka's near-black cloud and its five grey jets, not a grenade's row 0.
+ */
+export const JETPACK_EFFECT: HitEffect = { ...BAZOOKA_EFFECT, id: 0x52 }
+
+/**
  * **A MINE does NOT go off like a grenade. It is parameter row 14.**
  *
  * The remake blew every charge up with row 0, which is what a grenade and a

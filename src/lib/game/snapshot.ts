@@ -30,6 +30,7 @@ import type { LocomotionState } from './locomotion'
 import type { Effect } from './effects'
 import type { FloatingDamage } from './damage'
 import type { ProjectileMark } from './projectileMark'
+import type { JetpackState } from './jetpack'
 
 /** One pig, as it is drawn. */
 export interface PigShot {
@@ -190,6 +191,9 @@ export interface BattleSnapshot {
   /** The GUIDED MISSILE the player is flying, or null — the camera rides it
    * (lib/game/guided.ts). */
   missile: FlightShot | null
+  /** The JETPACK's pack and pilot: what the camera rides and the pack and its
+   * smoke are drawn from (lib/game/jetpack.ts). */
+  jetpack: JetpackState
   crates: DescentShot[]
   /** Every disguise standing (lib/game/hide.ts). */
   decoys: DecoyShot[]

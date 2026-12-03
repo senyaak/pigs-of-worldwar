@@ -9,6 +9,7 @@ import type { Chase } from '../chase'
 import type { DropInArt } from '../dropIn'
 import type { Faces } from '../faces'
 import type { HoofPuffArt } from '../hoofPuffs'
+import type { JetpackArt } from '../jetpackArt'
 import type { MapProps } from '../props'
 import type { RemainsArt } from '../remains'
 import type { Squad } from '../squad'
@@ -31,6 +32,8 @@ export interface SceneListeners {
   faces: Faces
   /** Built after the engine, and asked for only when a death has finished. */
   remainsArt: () => RemainsArt
+  /** 50 JETPACK drawn: the let-go's puff (three/jetpackArt.ts). */
+  jetpackArt: JetpackArt
 }
 
 /**
@@ -44,8 +47,20 @@ export interface SceneListeners {
  * dummies standing on it that the script has not placed yet.
  */
 export const listen = (scene: SceneListeners): void => {
-  const { bus, props, dropInArt, squad, chase, airDropArt, onCollected, subject, hoofPuffArt, faces, remainsArt } =
-    scene
+  const {
+    bus,
+    props,
+    dropInArt,
+    squad,
+    chase,
+    airDropArt,
+    onCollected,
+    subject,
+    hoofPuffArt,
+    faces,
+    remainsArt,
+    jetpackArt
+  } = scene
   bus.on(
     handling({
       shown: ({ id, visible }) => props.show(id, visible),
@@ -55,6 +70,9 @@ export const listen = (scene: SceneListeners): void => {
       crateMade: ({ id, name, at }) => props.add(id, name, at),
       dropOpened: ({ pig }) => dropInArt.open(pig),
       dropCut: ({ pig }) => dropInArt.cut(pig),
+      // A rider let go of its JETPACK: the puff where the pack was, and the
+      // canopy has its back now (three/jetpackArt.ts).
+      packLetGo: ({ pig, at }) => jetpackArt.letGo(pig, at),
       // A DYING has begun: the camera comes to the pig's FACE for the length
       // of the clip — play's word on the original ("камера на свинью С ЛИЦА,
       // и она умирает"). The exe re-points its subject the same way (mode 16,

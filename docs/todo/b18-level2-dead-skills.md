@@ -17,14 +17,12 @@ was reachable in play: the mortar is in two shipped kits. Nothing in the four
 kits is like that any more.
 
 **50 JETPACK** (kits 4, 14, 15, 16) answers now — the ride, the landing and
-the canopy are in the engine
-([../facts/weapons/jetpack.md](../facts/weapons/jetpack.md)) — and what is left
-of it is what the SCREEN shows: camera mode **0x0A** (5000 at 45° above and 45°
-round, `three/chase.ts`) on the pig for the ride and mode 2 on the burst; the
-pack drawn once it is let go, with the rocket's trail (effect 0x14), and the
-parented exhaust (0x21); the launch puff (effect 6); the burst's own effect
-0x52 (parameter row 1) and E_1000P; L_ROC at the take-off and P_CHUTE on the
-canopy; and a paint check with the rider in view (`weapons/jetpack.md`). The
+the canopy are in the engine, and the screen shows the ride in camera mode
+0x0A, the pack worn and let go, its exhaust, the let-go puff and the burst's
+row 1 ([../facts/weapons/jetpack.md](../facts/weapons/jetpack.md)). What is left
+of it is camera mode 2 on the burst, which is SUICIDE's mode below
+(senyaak/pigs-of-worldwar#54), and its sounds: E_1000P on the burst, L_ROC at
+the take-off and P_CHUTE on the canopy (senyaak/pigs-of-worldwar#300). The
 pack bursts on a box, a building, a vehicle, a crate or a pig in its way now; a blast
 setting it off waits on a read (senyaak/pigs-disasm#126), and so does what an
 unarmed pack does on meeting a body (senyaak/pigs-disasm#125). What a doused
