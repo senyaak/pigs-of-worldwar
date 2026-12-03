@@ -23,12 +23,24 @@
   player), a crate appears at its feet: an unlimited 29 BAZOOKA after four
   passes, two 57 SPECIAL OPS after three more, an unlimited 50 JETPACK after
   three more, five 58 AIR STRIKE after two more; each rung starts the count
-  over, and after the fourth nothing more comes. Each mark is an exact count,
+  over, and after the fourth no more crates come. Each mark is an exact count,
   so one passed while the gate was shut is missed until another skill resets
   the count. A human side's pig gets nothing however often it passes.
   `skills/crate-makers.md` § The skip-turn ladder, 0x496EB7..0x4972F9; the
   side's kind, `army/team-kind.md`, 0x496ED6; the cap, 0x48F168 and
   0x430895. `lib/game/skipLadder.ts`. `[exe]`
+
+- `[gap]` **The fourth crate also frees every computer side to call down air
+  strikes.** With the air strikes handed out, the ladder raises a flag of the
+  game's (0x4972F9) that only a new game lowers, and that firing a 58 or 59
+  raises too (0x494208): from then on the computer's price for 58 AIR STRIKE
+  and 59 CLUSTER AIR STRIKE no longer waits out the early rounds before it
+  will drop one on a single pig (read at 0x44387D and 0x4438E9).
+  `skills/crate-makers.md` § The skip-turn ladder. The remake's computer
+  prices no air strike yet, so the flag has nothing to open: it waits for the
+  computer's prices, [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441)
+  and the scorer's read
+  [senyaak/pigs-disasm#229](https://github.com/senyaak/pigs-disasm/issues/229).
 
 - `[gap]` **Two sides, though a map offers up to six.** The spawn markers name
   six (FINAL uses all of them, the arenas four); the battle fields the first

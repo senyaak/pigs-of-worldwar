@@ -21,8 +21,12 @@
 // count, and a match puts one crate at the pig's own position (model 0x14,
 // CRATE1), steps the rung and zeroes the count (0x4970F4, 0x4971F1, 0x4972F2):
 // four passes for an unlimited 29 BAZOOKA, three more for two 57 SPECIAL OPS,
-// three more for an unlimited 50 JETPACK, two more for five 58 AIR STRIKE. A pig
-// on rung four has no test left (0x4971FD..0x497201) and gets nothing more.
+// three more for an unlimited 50 JETPACK, two more for five 58 AIR STRIKE. The
+// air-strike arm does one thing more: it raises the game's flag that frees the
+// computer's price for 58 and 59 from the early rounds (0x4972F9). The remake's
+// computer prices no air strike yet, so nothing here keeps that flag; it is a
+// `[gap]` in docs/facts/turns.md. A pig on rung four has no test left
+// (0x4971FD..0x497201) and gets no more crates.
 // Because the tests are equalities, a count that went past its mark while a
 // gate was shut never matches again until another skill puts it back to nought.
 //
