@@ -74,6 +74,16 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   thrown downward 100 a frame and gone in ten frames, and four dark ones a
   frame that stand and swell for twenty (effects 0x21 and 0x22,
   `effects/jetpack-exhaust.md`). `lib/game/packSmoke.ts`.
+- `[exe]` **Each of those particles, and the let-go's puff, is drawn by the
+  setter's law**, as a smoke jet's is: `(a1·10 + a2·age/10) × 6000` wide in the
+  size unit, 12.5 world units for each of the law's (0x489D01..0x489D16,
+  `library/notes.md` § The SIZE unit), so a dark one is 250 across at birth and
+  725 at its last frame, a grey one 250 shrinking to 25, the puff 375 at birth,
+  against a pig of 320; and each channel `c × 16 × (100 − age) / 256`
+  (0x489CD7..0x489D90), the grey 100 of 255 at birth and the dark 31. The colour
+  is held at birth's and the fade goes onto the opacity, the remake's one carry
+  of the exe's additive fade into its blend ([../effects.md](../effects.md), the
+  bazooka's row 1). `lib/game/particleDraw.ts`, `three/moteSprite.ts`.
 - `[exe]` **Letting go** puffs five dark particles where the pack was, rising
   faster and faster for twenty frames (effect 6, 0x435C7F); the grey jet stops
   at once and its particles go, while the dark smoke stays on the pack

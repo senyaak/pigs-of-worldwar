@@ -24,12 +24,13 @@
 // out of the exe goes through `fromExeY`, as lib/game/jetpack.ts does with its
 // own; the particle types' own numbers are the setters' (`MoteKind`).
 
+import { PARTICLE_DEAD, particleWidth } from './particleDraw'
 import type { Point } from './pose'
 import type { Random } from './random'
 import { fromExeY } from './terrain'
 
 /** A particle type, read whole off its setter (`effects/jetpack-exhaust.md`,
- * § The particle types): the setter 0x486B30's arguments a1..a5 and a9. */
+ * § The particle types): the setter 0x486B30's arguments a1..a5, a9 and a10. */
 export interface MoteKind {
   /** The type 0x48A8B0 is handed. */
   type: number
@@ -45,6 +46,8 @@ export interface MoteKind {
   gravity: number
   /** a9, five bits a channel. */
   colour: [number, number, number]
+  /** a10, the brightness the draw scales the colour by (lib/game/particleDraw.ts). */
+  brightness: number
 }
 
 /** 0x21's particle, type 0x17 (0x486F2D): grey, shrinking, ten frames. */
@@ -55,7 +58,8 @@ export const EXHAUST_SPARK: MoteKind = {
   ageStep: 10,
   jitter: 10,
   gravity: 0,
-  colour: [16, 16, 16]
+  colour: [16, 16, 16],
+  brightness: 0x10
 }
 
 /** 0x22's particle, type 0x18 (0x486F16): (5,5,5), swelling, twenty frames. */
@@ -66,7 +70,8 @@ export const EXHAUST_SMOKE: MoteKind = {
   ageStep: 5,
   jitter: 20,
   gravity: 0,
-  colour: [5, 5, 5]
+  colour: [5, 5, 5],
+  brightness: 0x10
 }
 
 /** Effect 6's particle, type 8 (0x486D41): (5,5,5), swelling, rising, twenty
@@ -78,7 +83,8 @@ export const LET_GO_PUFF: MoteKind = {
   ageStep: 5,
   jitter: 20,
   gravity: -5,
-  colour: [5, 5, 5]
+  colour: [5, 5, 5],
+  brightness: 0x10
 }
 
 /** How many of each go down a frame: 0x21's loop of six (0x48AF3C), 0x22's of
@@ -97,7 +103,7 @@ export const EXHAUST_BELOW = fromExeY(150)
 export const SPARK_DROP = fromExeY(100)
 export const SPARK_CARRY = 1 / 256
 /** A particle's age dies at 100 (0x48A783). */
-export const MOTE_DEAD = 100
+export const MOTE_DEAD = PARTICLE_DEAD
 
 /** One particle. Game space; a velocity is a distance a frame. */
 export interface Mote {
@@ -238,9 +244,13 @@ export function letGoPuff(smoke: PackSmoke, at: Point): void {
   }
 }
 
-/** How big one is drawn, in the setter's units: `size·10 + growth·age/10`
+/** How big one is, in the setter's units: `size·10 + growth·age/10`
  * (`effects/particle-setter.md`, § What the draw makes of it). */
 export const moteSize = (one: Mote): number => one.kind.size * 10 + (one.kind.growth * one.age) / 10
+
+/** How wide one is drawn, world units, edge to edge: the draw's law
+ * (lib/game/particleDraw.ts) on its size. */
+export const moteWidth = (one: Mote): number => particleWidth(moteSize(one))
 
 /** Every particle up, for a renderer. */
 export const allMotes = (smoke: PackSmoke): Mote[] => [...smoke.sparks, ...smoke.smoke, ...smoke.puffs]

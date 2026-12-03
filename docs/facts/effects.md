@@ -52,7 +52,8 @@
   the size unit above), its channels `c × 16 × (100 − age) / 256`, 50 of 255 at
   birth and fading to nothing (0x489CD7..0x489D90), and each frame it is nudged
   anywhere in ±10 on every axis (`effects/system.md`, § The particle, 0x48a6d6).
-  `lib/game/smokeJets.ts` steps the jets, `three/jetSprite.ts` lays one out, and
+  `lib/game/smokeJets.ts` steps the jets, `lib/game/particleDraw.ts` is the
+  draw's law, `three/jetSprite.ts` lays one out, and
   `e2e/002/bazooka-jets.spec.ts` reads the five on the canvas. Two choices are the
   remake's own: a jet is laid over the map like every particle it draws, so the
   exe's fade to black goes onto the opacity; and how far a jet has flown rides the

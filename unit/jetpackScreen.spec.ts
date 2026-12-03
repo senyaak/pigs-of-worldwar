@@ -38,10 +38,12 @@ import {
   SPARK_DROP,
   advancePackSmoke,
   beginPackSmoke,
+  moteWidth,
   exhaustAt,
   letGoPuff
 } from '../src/lib/game/packSmoke'
-import type { PackFrame } from '../src/lib/game/packSmoke'
+import type { Mote, MoteKind, PackFrame } from '../src/lib/game/packSmoke'
+import { moteSprite } from '../src/renderer/src/three/moteSprite'
 import { PROJECTILE_MODEL, SPAWNED_MODELS } from '../src/lib/game/ammo'
 import { fromExeY } from '../src/lib/game/terrain'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -134,9 +136,9 @@ test('R2 the exhaust hangs 150 below and 100 behind the LAUNCH heading', { tag: 
 test('R2 the exhaust lays six grey and four dark a frame, and moves with the pack', { tag: '@nodata' }, () => {
   // exe: effects/jetpack-exhaust.md — type 0x17 (0x486F2D): size 2, growth −2,
   // age step 10, jitter 10, grey; type 0x18 (0x486F16): size 2, growth 4, age
-  // step 5, jitter 20, (5,5,5).
-  expect(EXHAUST_SPARK).toEqual({ type: 0x17, size: 2, growth: -2, ageStep: 10, jitter: 10, gravity: 0, colour: [16, 16, 16] })
-  expect(EXHAUST_SMOKE).toEqual({ type: 0x18, size: 2, growth: 4, ageStep: 5, jitter: 20, gravity: 0, colour: [5, 5, 5] })
+  // step 5, jitter 20, (5,5,5); brightness a10 16 on both.
+  expect(EXHAUST_SPARK).toEqual({ type: 0x17, size: 2, growth: -2, ageStep: 10, jitter: 10, gravity: 0, colour: [16, 16, 16], brightness: 16 })
+  expect(EXHAUST_SMOKE).toEqual({ type: 0x18, size: 2, growth: 4, ageStep: 5, jitter: 20, gravity: 0, colour: [5, 5, 5], brightness: 16 })
   // exe: 0x48AF3C six, 0x48ADC1 four.
   expect([SPARKS_A_FRAME, SMOKE_A_FRAME]).toEqual([6, 4])
   const smoke = beginPackSmoke()
@@ -218,8 +220,8 @@ test('R3 the let-go finishes the grey jet, the dark smoke stays on the pack, and
   expect(smoke.smoke).toHaveLength(8)
   // exe: 0x4885A7 — effect 6 is five type-8 particles (the count table's 5),
   // and type 8 (0x486D41): size 3, growth 4, age step 5, jitter 20, gravity
-  // the signed −5, (5,5,5).
-  expect(LET_GO_PUFF).toEqual({ type: 8, size: 3, growth: 4, ageStep: 5, jitter: 20, gravity: -5, colour: [5, 5, 5] })
+  // the signed −5, (5,5,5), brightness 16.
+  expect(LET_GO_PUFF).toEqual({ type: 8, size: 3, growth: 4, ageStep: 5, jitter: 20, gravity: -5, colour: [5, 5, 5], brightness: 16 })
   expect(PUFF_COUNT).toBe(5)
   letGoPuff(smoke, { x: 0, y: -1000, z: 0 })
   expect(smoke.puffs).toHaveLength(5)
@@ -229,6 +231,34 @@ test('R3 the let-go finishes the grey jet, the dark smoke stays on the pack, and
   expect(smoke.puffs[0].y).toBe(-1000 - fromExeY(5) - fromExeY(10))
   for (let n = 0; n < 18; n++) advancePackSmoke(smoke, null, STILL)
   expect(smoke.puffs).toHaveLength(0)
+})
+
+test('R2 R3 the exhaust and the puff are drawn the exe size, in their shade, fading out', { tag: '@nodata' }, () => {
+  const mote = (kind: MoteKind, age: number): Mote => ({ x: 10, y: -20, z: 30, dx: 0, dy: 0, dz: 0, age, kind })
+  // exe: 0x489D01..0x489D16 — `(a1·10 + a2·age/10) × 6000`, in the size unit,
+  // a 480th of a world unit (library/notes.md, § The SIZE unit): 12.5 world
+  // units for each of the law's. Type 0x18 (a1 2, a2 4) is 250 across at birth
+  // and 725 at its last frame, age 95, against a pig of 320.
+  expect(moteWidth(mote(EXHAUST_SMOKE, 0))).toBe(250)
+  expect(moteWidth(mote(EXHAUST_SMOKE, 95))).toBe(725)
+  // Type 0x17 (a1 2, a2 −2) shrinks: 250 at birth, 25 at age 90, its last.
+  expect(moteWidth(mote(EXHAUST_SPARK, 0))).toBe(250)
+  expect(moteWidth(mote(EXHAUST_SPARK, 90))).toBe(25)
+  // Type 8 (a1 3, a2 4): 375 at birth.
+  expect(moteWidth(mote(LET_GO_PUFF, 0))).toBe(375)
+  // exe: 0x489CD7..0x489D90 — each channel `c × a10 × (100 − age) / 256`, a10
+  // 16: the grey (16) is 100 of 255 at birth, the dark (5) 31. Held at birth's
+  // and the linear fade put onto the opacity, as a smoke jet's is
+  // (docs/facts/effects.md, the bazooka's row 1).
+  const grey = moteSprite(mote(EXHAUST_SPARK, 50))
+  grey.colour.forEach((channel) => expect(channel).toBeCloseTo(100 / 255, 9))
+  expect(grey.opacity).toBeCloseTo(0.5, 9)
+  const dark = moteSprite(mote(EXHAUST_SMOKE, 0))
+  dark.colour.forEach((channel) => expect(channel).toBeCloseTo(31 / 255, 9))
+  expect(dark.opacity).toBe(1)
+  expect(dark.width).toBe(250)
+  // Drawn where it is: the effect is on the pack, no model scale on it.
+  expect([dark.x, dark.y, dark.z]).toEqual([10, -20, 30])
 })
 
 test('R3 the pack let go flies as row 435, RPACK, off the map', { tag: '@nodata' }, () => {

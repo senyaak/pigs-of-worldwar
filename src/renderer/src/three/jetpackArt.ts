@@ -25,11 +25,12 @@ import { EXE_FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { BattleSnapshot, FlightShot } from '../../../lib/game/snapshot'
 import type { Point } from '../../../lib/game/pose'
 import { PilotPhase } from '../../../lib/game/jetpack'
-import { MOTE_DEAD, advancePackSmoke, allMotes, beginPackSmoke, letGoPuff, moteSize } from '../../../lib/game/packSmoke'
+import { advancePackSmoke, allMotes, beginPackSmoke, letGoPuff } from '../../../lib/game/packSmoke'
 import { ROCKET_TRAIL } from '../../../lib/game/trail'
 import { SKILL } from '../../../lib/game/skills'
 import { SPINE, createHeldWeapons } from './heldWeapon'
 import { createLobTrails } from './lobTrail'
+import { moteSprite } from './moteSprite'
 import { createRocketArt } from './rocketArt'
 import type { DrawnRocket } from './rocketArt'
 import type { Squad } from './squad'
@@ -41,19 +42,6 @@ export const WORN_PACK = 'RPACK'
 /** The flying pack's id among the rocket meshes and the trails: there is only
  * ever one pack, and it is not a shot, so it takes an id no shot has. */
 const PACK_ID = -47
-
-/**
- * How big one particle is drawn, world units per unit of the setter's size law
- * (`moteSize`). The remake's own, like every particle size here: the art the
- * exe draws them with (`expltims.mad`) is not traced (three/lobTrail.ts says the
- * same). At this, an exhaust puff is born about 45 across against a pig of 320.
- */
-const MOTE_UNIT = 2.25
-
-/** How solid one is at birth, fading to nothing at the end of its life — the
- * remake's own, as three/lobTrail.ts's `PUFF_ALPHA` is: the exe draws these
- * additive, and its (5,5,5) smoke would be nothing on a bright sky. */
-const MOTE_ALPHA = 0.7
 
 /** Which of its pictures a paint check takes off and puts back. */
 export enum JetpackPart {
@@ -139,12 +127,12 @@ export function createJetpackArt(
     const motes = allMotes(smoke)
     motes.forEach((one, i) => {
       const sprite = spriteAt(i)
+      const shown = moteSprite(one)
       sprite.visible = motesShown
-      sprite.position.set(one.x, one.y, one.z)
-      sprite.scale.setScalar(Math.max(0, moteSize(one)) * MOTE_UNIT)
-      const [r, g, b] = one.kind.colour
-      sprite.material.color.setRGB(r / 31, g / 31, b / 31)
-      sprite.material.opacity = MOTE_ALPHA * (1 - one.age / MOTE_DEAD)
+      sprite.position.set(shown.x, shown.y, shown.z)
+      sprite.scale.setScalar(shown.width)
+      sprite.material.color.setRGB(...shown.colour)
+      sprite.material.opacity = shown.opacity
     })
     for (let rest = motes.length; rest < sprites.length; rest++) sprites[rest].visible = false
   }
