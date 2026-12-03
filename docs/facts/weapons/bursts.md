@@ -34,7 +34,9 @@
   all; the BURST plays `L_FLAME` (index 0x25) at 100/100 on frames 20 and 60
   (0x479D0C..0x479E3C), so a flame thrower's press is heard as two sounds,
   not seventeen. The test for that sound is for 14 and the pillbox's 46
-  (0x479D0C), so 46's burst is heard the same, on the same two frames.
+  (0x479D0C), and 46's arm plays no report of its own (0x47B6B7..0x47B76C,
+  `weapons/emplaced.md`), so a pillbox's flame thrower is heard the same: two
+  sounds, on the same two frames.
   `weapons/fire/burst.md`. Built as `BARREL_SOUND` and
   `BURST_SOUND` (`src/renderer/src/audio/battle.ts`), the burst's frames as
   `Cadence.noise` and the `burstNoise` event (lib/game/bullets.ts).
@@ -95,3 +97,7 @@
   (0x479CF5); neither
   is read through (`weapons/fire/burst.md`, "What is still open"), so neither is
   built.
+- `[gap]` **What a pillbox's 45 sounds like a round.** Each of its eleven
+  rounds borrows the rifle's report (`BARREL_SOUND` names no sound for 45). The
+  exe's arm plays index 0x27 at volume 100 and pitch 85 (`weapons/emplaced.md`),
+  the index 9 MACHINE GUN also plays, which is not wired yet (#283).
