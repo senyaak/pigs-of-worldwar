@@ -25,6 +25,7 @@ import { boardOnScreen, boardTexels, drawnMaps } from './signBoards'
 import type { Blip, Eye } from '../../../lib/game/scanner'
 import { skinOf } from '../../../lib/game/nations'
 import type { Squad } from './squad'
+import type { JetpackPart } from './jetpackArt'
 import { skillName } from '../../../lib/game/skills'
 
 /** A held weapon as the scene draws it (`DebugParts.heldWeapon`), world space. */
@@ -38,6 +39,16 @@ export interface DrawnHeld {
   radius: number
   /** Which of the pig's bones it hangs off, HIR order; −1 if none of them. */
   bone: number
+}
+
+/** 50 JETPACK as the scene draws it (`DebugParts.jetpackDrawn`), world space:
+ * the pack on the acting pig's back, the exhaust's and the puff's particles
+ * as one sphere round them all, and the pack flying on its own
+ * (three/jetpackArt.ts). Each null when nothing of it is drawn. */
+export interface DrawnJetpackParts {
+  worn: DrawnHeld | null
+  exhaust: { x: number; y: number; z: number; radius: number; count: number } | null
+  pack: { name: string; x: number; y: number; z: number; radius: number } | null
 }
 
 /** A hull as the scene draws it (`DebugParts.hull`): which way its own axes
@@ -218,6 +229,11 @@ export interface DebugParts {
   /** Take the held weapons off the picture, or put them back — drawn with and
    * without, as `paintLobs` does for the lobs. */
   paintHeld: (live: boolean) => void
+  /** 50 JETPACK as drawn (three/jetpackArt.ts). */
+  jetpackDrawn: () => DrawnJetpackParts
+  /** Take one of its pictures off, or put it back, until put back: a paint
+   * check's with and without. */
+  paintJetpack: (part: JetpackPart, live: boolean) => void
   /** Mines that have been trodden on and are counting down. Nothing is DRAWN for
    * a buried one unless somebody can SEE it, so this is the only way a spec can
    * find one at all (lib/game/mines.ts). */
@@ -527,6 +543,10 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * (lib/game/weapons.ts). */
       heldWeapon: () => parts.heldWeapon(),
       paintHeld: (live: boolean) => parts.paintHeld(live),
+      /** The jetpack's pack, worn or flying, and its exhaust, read off what the
+       * scene draws (three/jetpackArt.ts). */
+      jetpackDrawn: () => parts.jetpackDrawn(),
+      paintJetpack: (part: JetpackPart, live: boolean) => parts.paintJetpack(part, live),
       /** Every mine counting down under somebody's feet (lib/game/mines.ts). */
       mines: () => parts.mines(),
       /** …and how many mine MODELS are on the scene, which a buried one is not. */

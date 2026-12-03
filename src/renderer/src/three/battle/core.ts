@@ -16,6 +16,7 @@ import type { EffectArt } from '../effects'
 import type { GrenadeArt } from '../grenades'
 import type { BulletArt } from '../shots'
 import type { RocketArt } from '../rocketArt'
+import type { JetpackArt } from '../jetpackArt'
 import type { HeldWeapons } from '../heldWeapon'
 import type { HoofPuffArt } from '../hoofPuffs'
 import type { ActiveMarker } from '../marker'
@@ -77,6 +78,8 @@ export interface SceneCore {
   missileArt: BulletArt
   /** …and its body, `WE_ROCKT` (three/rocketArt.ts). */
   missileRocket: RocketArt
+  /** 50 JETPACK drawn (three/jetpackArt.ts). */
+  jetpackArt: JetpackArt
   mineArt: MineArt
   markArt: MarkArt
   mineGround: MineGround

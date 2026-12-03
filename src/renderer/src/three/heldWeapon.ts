@@ -40,7 +40,11 @@ import type { Pig as PigMesh } from './pig'
 const WEAPON_ARCHIVE = 'Chars/WEAPONS.MAD'
 
 /** The bone a held weapon hangs off: the hand (exe 0x440d55, dll 0x1000dbd1). */
-const HAND = 5
+export const HAND = 5
+
+/** …and the SPINE, bone 1: the third slot, `[pig+0x5c]`, which carries the
+ * canopy and the jetpack's `RPACK` (0x440D89..0x440D9A; three/jetpackArt.ts). */
+export const SPINE = 1
 
 /** …and the HEAD, which the same decode gives as bone 2 — where a HAT goes
  * (three/frontendPig.ts uses it). */
@@ -149,7 +153,10 @@ export function unresolve(model: Model, geometry: THREE.BufferGeometry, bones: T
   position.needsUpdate = true
 }
 
-export function createHeldWeapons(): HeldWeapons {
+/** One attachment slot's meshes, every pig's: the hand's (`HAND`) or the
+ * back's (`SPINE`) — the same models out of the same archive, the same half
+ * turn, a different bone. */
+export function createHeldWeapons(bone: number): HeldWeapons {
   /** One decoded model per archive entry; null once a load has failed, so a
    * missing entry is asked for once and not once a frame. */
   const art = new Map<string, Art | null>()
@@ -202,7 +209,7 @@ export function createHeldWeapons(): HeldWeapons {
     mesh.name = name
     mesh.rotation.y = TURNED
     mesh.visible = painted
-    ;(pig.bones[HAND] ?? pig.bones[0]).add(mesh)
+    ;(pig.bones[bone] ?? pig.bones[0]).add(mesh)
     held.set(pig, { name, mesh })
   }
 

@@ -258,6 +258,39 @@ export const exposeDebug = (core: SceneCore): void => {
       return { name: mesh.name, x, y, z, radius: bounds.radius, bone }
     },
     paintHeld: (live) => weapons.paint(live),
+    jetpackDrawn: () => {
+      root.updateMatrixWorld(true)
+      const drawn = core.jetpackArt.drawn(squad, game.currentPig.id)
+      const sphereOf = (object: THREE.Object3D): THREE.Sphere =>
+        new THREE.Box3().setFromObject(object).getBoundingSphere(new THREE.Sphere())
+      const worn = drawn.worn === null ? null : { mesh: drawn.worn.mesh, bone: drawn.worn.bone, round: sphereOf(drawn.worn.mesh) }
+      const motes = new THREE.Box3()
+      for (const sprite of drawn.motes) motes.expandByPoint(sprite.getWorldPosition(new THREE.Vector3()))
+      const cloud = motes.getBoundingSphere(new THREE.Sphere())
+      const pack = drawn.pack
+      const packAt = pack === null ? null : root.localToWorld(new THREE.Vector3(pack.at.x, pack.at.y, pack.at.z))
+      return {
+        worn:
+          worn === null
+            ? null
+            : { name: worn.mesh.name, x: worn.round.center.x, y: worn.round.center.y, z: worn.round.center.z, radius: worn.round.radius, bone: worn.bone },
+        exhaust:
+          drawn.motes.length === 0
+            ? null
+            : { x: cloud.center.x, y: cloud.center.y, z: cloud.center.z, radius: cloud.radius, count: drawn.motes.length },
+        pack:
+          pack === null || packAt === null
+            ? null
+            : {
+                name: pack.name,
+                x: packAt.x,
+                y: packAt.y,
+                z: packAt.z,
+                radius: new THREE.Vector3(pack.box.max.x - pack.box.min.x, pack.box.max.y - pack.box.min.y, pack.box.max.z - pack.box.min.z).length() * MODEL_SCALE / 2
+              }
+      }
+    },
+    paintJetpack: (part, live) => core.jetpackArt.paint(part, live),
     mines: () => mines.at().map((one) => ({ x: one.x, y: one.y, z: one.z, fuse: one.fuse })),
     mineModels: () => mineArt.shown(),
     laidMines: () =>

@@ -977,6 +977,7 @@ export function createEngine(parts: EngineParts): Engine {
         lobs: grenades.all().map(flightOf),
         tracked: grenades.head()?.id ?? null,
         missile: missileOf(guided.state().missile),
+        jetpack: jetpack.state(),
         crates: airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),
         decoys: hides.decoys().map((one) => ({ ...one })),
         mounts: indoors.all().map((one) => ({
