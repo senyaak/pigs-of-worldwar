@@ -53,7 +53,7 @@ import { createDropInArt } from './dropIn'
 import { createEffectArt } from './effects'
 import { createFaces } from './faces'
 import { createGrenadeArt } from './grenades'
-import { createHeldWeapons } from './heldWeapon'
+import { HAND, createHeldWeapons } from './heldWeapon'
 import { createHoofPuffArt } from './hoofPuffs'
 import { buildMarker } from './marker'
 import { createMineArt } from './mineArt'
@@ -64,6 +64,7 @@ import { createRemainsArt } from './remains'
 import type { SceneHost } from './scene'
 import { createBulletArt } from './shots'
 import { createRocketArt } from './rocketArt'
+import { createJetpackArt } from './jetpackArt'
 import { buildSky } from './sky'
 import { fieldSquad } from './squad'
 import type { SoldierArt } from './squad'
@@ -298,9 +299,13 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
    * listener hung afterwards misses both, and the map comes up with the eight
    * dummies standing on it that the script has not placed yet.
    */
+  /** 50 JETPACK: the pack worn and let go, its exhaust and its puff
+   * (three/jetpackArt.ts). Before the listeners, which hand it the let-go. */
+  const jetpackArt = createJetpackArt(root, (name) => props.spawn(name))
   listen({
     bus,
     props,
+    jetpackArt,
     dropInArt,
     squad,
     chase,
@@ -362,7 +367,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   host.camera.updateProjectionMatrix()
 
   /** The weapons in hand, one mesh per pig that has one out. */
-  const weapons = createHeldWeapons()
+  const weapons = createHeldWeapons(HAND)
   /** The bands, puffs and sprites that show what the engine's effect field is
    * running (three/effects.ts). */
   const effectArt = createEffectArt(root)
@@ -441,6 +446,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     grenadeArt,
     missileArt,
     missileRocket,
+    jetpackArt,
     mineArt,
     markArt,
     mineGround,
@@ -517,6 +523,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     grenadeArt.draw(state.now.lobs, delta, (lob) => drawnAt(core, `lob:${lob.id}`, lob))
     missileArt.draw(state.now.missile ? [state.now.missile] : [], delta, (one) => drawnAt(core, 'missile', one))
     missileRocket.draw(state.now.missile ? [state.now.missile] : [], (one) => drawnAt(core, 'missile', one))
+    const pack = state.now.jetpack.pack
+    jetpackArt.draw(state.now, squad, pack === null ? null : drawnAt(core, 'pack', pack), delta)
     // The minefield, through the eyes of whoever's turn it is: a buried mine is
     // shown to the side that has somebody near it who can see one, and to nobody
     // else, in the ground itself (lib/game/mines.ts).
@@ -592,6 +600,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       grenadeArt.dispose()
       missileArt.dispose()
       missileRocket.dispose()
+      jetpackArt.dispose()
       rocketArt.dispose()
       mineArt.dispose()
       markArt.dispose()

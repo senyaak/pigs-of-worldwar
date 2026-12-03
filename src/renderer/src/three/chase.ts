@@ -12,6 +12,7 @@ import type { TerrainQuery } from '../../../lib/game/terrain'
 import { clearHeading } from '../../../lib/game/sightline'
 import type { Blocked } from '../../../lib/game/sightline'
 import { pressEase, pressLookFades, pressSpot } from '../../../lib/game/pressCamera'
+import { JET_AHEAD, JET_PITCH, JET_RANGE, JET_TURN } from '../../../lib/game/jetCamera'
 import type { Spot } from '../../../lib/game/pressCamera'
 
 /** After a flight the camera stays put this long before gliding back behind
@@ -408,7 +409,7 @@ export const SCOPE_BONE = 5
  * | - | - | - |
  * | **6 PISTOL, 11 SNIPER RIFLE, 12, 13, 15, 17, 18** | **mode 1** | 3072, level, no swing — and its handler only AIMS (`watch`) |
  * | **19..27 GRENADES, 28 MORTAR, 29 BAZOOKA, 30..33, 39..44, 47..49** | **mode 0x0B** | **3000, level, no swing** (`pursue`) |
- * | 34, 50 JETPACK | mode 0x0A | 5000 at 45° above and 45° round — not built |
+ * | 34, 50 JETPACK | mode 0x0A | 5000 at 45° above and 45° round — `jet`, on the jetpack's pig (lib/game/jetCamera.ts); 34's is not built |
  * | 51 SUICIDE | mode 2 | 7500, level — not built |
  * | **7 RIFLE**, 8, 9 MACHINE GUN, 10 HEAVY M-GUN, 14, 16, 35..38, 45, 46, 52..55, 60, 61 | nothing | — |
  *
@@ -673,12 +674,17 @@ export type View =
   /** Pulled right back over the field — the exe's mode 7, which the PAUSE and
    * skill 63 MAP VIEW both enter (lib/game/mapView.ts). */
   | 'map'
+  /** Far back, high and round to one side, looking ahead of him: a pig on a
+   * JETPACK — the exe's mode 0x0A (lib/game/jetCamera.ts). */
+  | 'jet'
 
 /**
  * Where each view stands on the one rig: how much of the chase's distance it
  * keeps, how high it sits over the point it is looking at, and where that point
  * is — `ahead` PAST the pig and `raise` ABOVE him. A negative distance is IN
- * FRONT, which is the whole of what makes the drop-in a face.
+ * FRONT, which is the whole of what makes the drop-in a face. `turn` swings
+ * the camera round the look point off straight behind; the look point itself
+ * stays along the pig's own heading.
  *
  * The two exe views built from a decoded ROW carry a `pitch` instead of a
  * `lift`, because that is what their own tables carry: the height then follows
@@ -695,12 +701,13 @@ const RIG: Record<
     pitch?: number
     ahead?: number
     raise?: number
+    turn?: number
     floor: boolean
   }
 > = {
   chase: { close: 1, lift: LIFT, floor: true },
   face: { close: -1, lift: FACE_LIFT, floor: true },
-  melee: { close: MELEE_CLOSE, lift: LIFT, floor: true },
+  melee: { close: MELEE_CLOSE, lift: LIFT, turn: MELEE_TURN, floor: true },
   rifle: { close: RIFLE_CLOSE, lift: LIFT, floor: true },
   // Back, RAISED and looking PAST him — all three of mode 4's own numbers:
   // 3500 out at up to 29.2° above level, aimed 1536 beyond the pig, against
@@ -728,7 +735,19 @@ const RIG: Record<
   // is: mode 7 does not sit on this rig at all. It flies its own figure-eight
   // about the world origin at a fixed height and only LOOKS at a pig
   // (lib/game/mapView.ts, three/battle.ts).
-  map: { close: 0, lift: 0, floor: false }
+  map: { close: 0, lift: 0, floor: false },
+  // Mode 0x0A, all four of its row's and its handler's numbers: 5000 from the
+  // look point at 45° above level, 45° round, and the look point 1024 ahead
+  // of the pig (lib/game/jetCamera.ts). The common tail still holds it off the
+  // ground.
+  jet: {
+    close: (JET_RANGE * Math.cos(JET_PITCH)) / BACK,
+    lift: null,
+    pitch: JET_PITCH,
+    ahead: JET_AHEAD,
+    turn: JET_TURN,
+    floor: true
+  }
 }
 
 export interface Chase {
@@ -1002,13 +1021,15 @@ export function createChase(
     // Behind the shoulders normally; ahead of the snout on the way down; round
     // to one side and close in for a swing; over him and past him for a lob.
     const stand = RIG[view]
-    const from = view === 'melee' ? at.heading + MELEE_TURN : at.heading
-    // WHERE THE RIG POINTS, in game space. The chase points at the pig; the two
-    // views the exe builds from a row point PAST him along the same yaw and, for
+    // Which way the camera looks: the pig's heading, swung round for the melee
+    // and the jetpack views.
+    const from = at.heading + (stand.turn ?? 0)
+    // WHERE THE RIG POINTS, in game space. The chase points at the pig; the
+    // views the exe builds from a row point PAST him along his own yaw and, for
     // the TR cam, OVER him as well. That offset is what drops him to the bottom
-    // of the frame in both.
-    const aimX = at.x + Math.sin(from) * (stand.ahead ?? 0)
-    const aimZ = at.z + Math.cos(from) * (stand.ahead ?? 0)
+    // of the frame.
+    const aimX = at.x + Math.sin(at.heading) * (stand.ahead ?? 0)
+    const aimZ = at.z + Math.cos(at.heading) * (stand.ahead ?? 0)
     // Looking a pig in the face means looking at the PIG: the canopy over it
     // is out of frame on purpose, so `rise` is ignored on this side.
     const target = new THREE.Vector3(

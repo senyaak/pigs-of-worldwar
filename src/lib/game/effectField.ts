@@ -20,6 +20,7 @@ import {
   GUIDED_EFFECT,
   HEAL_EFFECT,
   HOMING_EFFECT,
+  JETPACK_EFFECT,
   MINE_EFFECT,
   SPLASH_EFFECT,
   TNT_EFFECT,
@@ -48,8 +49,9 @@ export interface EffectField {
    * thrown straight up (lib/game/effects.ts), and a BAZOOKA's 0x53 reads row 1,
    * a near-black cloud and five jets of grey smoke, and both TNTs' 0x59 reads
    * row 15, a dim cloud under three rising rings, and the GUIDED and HOMING
-   * MISSILES' 0x48 and 0x49 read row 16, seven rust smoke jets and two bursts.
-   * Anything else falls back to the grenade's.
+   * MISSILES' 0x48 and 0x49 read row 16, seven rust smoke jets and two bursts,
+   * and the JETPACK's 0x52 reads the bazooka's row 1. Anything else falls back
+   * to the grenade's.
    */
   blast(at: Point, effect: number): void
   /** …and something heavy LANDED here. Row 0's smoke without its fire, so a
@@ -97,7 +99,8 @@ const BLASTS: readonly HitEffect[] = [
   BAZOOKA_EFFECT,
   TNT_EFFECT,
   GUIDED_EFFECT,
-  HOMING_EFFECT
+  HOMING_EFFECT,
+  JETPACK_EFFECT
 ]
 
 export function createEffectField(random: Random = Math.random): EffectField {

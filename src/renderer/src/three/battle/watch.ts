@@ -124,7 +124,14 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
   // mode 0x12. **The fire button has nothing to do with either of them**, and
   // a gun changes nothing on either count — 0x493BB0 skips it outright.
   const lobbing = acting && weaponLayer(pigShot(core, soldier.pig.id)?.holding ?? null) === 'lob'
-  const view: View = pigShot(core, soldier.pig.id)?.underCanopy
+  // A pig the JETPACK has — on the pack, or under the canopy it let go into —
+  // is watched in mode 0x0A: the fire arm asks for it on the pig (0x47C857)
+  // and the let-go asks for nothing else (lib/game/jetCamera.ts).
+  const pilot = state.now.jetpack.pilot
+  const jetting = acting && pilot !== null && pilot.pig === soldier.pig.id
+  const view: View = jetting
+    ? 'jet'
+    : pigShot(core, soldier.pig.id)?.underCanopy
     ? 'face'
     : acting && state.now.swinging
       ? 'melee'
@@ -145,7 +152,9 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
   chase.follow(
     drawnStance(core, soldier),
     soldier.node.position.y,
-    dropInArt.riseOver(soldier.pig.id),
+    // Mode 0x0A frames by its own row alone: the canopy over a let-go pilot
+    // moves nothing (lib/game/jetCamera.ts).
+    view === 'jet' ? 0 : dropInArt.riseOver(soldier.pig.id),
     delta,
     view,
     // The camera looks along the AIM, tremor and all — the picture FOLLOWS the

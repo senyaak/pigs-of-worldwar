@@ -68,6 +68,8 @@ import { BOMBLET, SUB_SHELL } from './grenade'
 // …and WE_ROCKT, the 15 ROCKET's round and the 16 GUIDED MISSILE (rows 434
 // and 422) — in all 61 map archives and not in `Chars/WEAPONS.MAD`
 // (measured, e2e/002/rocket-model.spec.ts).
+// …and RPACK, the JETPACK's pack once its rider lets go of it (row 435) — in
+// all 61 map archives (measured, e2e/002/jetpack-art.spec.ts).
 export const SPAWNED_MODELS = [
   'WE_APMIN',
   'WE_BAZZ',
@@ -75,6 +77,7 @@ export const SPAWNED_MODELS = [
   'CRATE1',
   'CRATE2',
   'CRATE4',
+  'RPACK',
   'WE_BALL',
   'WE_GRE2',
   'WE_ROCKT',
@@ -139,6 +142,11 @@ export const REMAINS_MODEL = 'BOOTS'
 // points at the same string as the trodden 428 and 429. What lies on the
 // ground until the turn's end plants it is that model, never the hand's
 // `WE_MINE` (three/mineArt.ts).
+// The JETPACK's pack is row **435, `RPACK`** (`weapons/emplaced.md`, the
+// rows table; `objects/name-table.md`), the name of what the pig wears on its
+// back while it holds skill 50 (`weapons/notes.md`, 0x4702E9). It is drawn on
+// its own only once its rider lets go (`[+0x30] = 1` at 0x435DE9,
+// `weapons/jetpack.md`; three/jetpackArt.ts).
 export const PROJECTILE_MODEL: Record<number, string> = {
   15: 'WE_ROCKT',
   16: 'WE_ROCKT',
@@ -157,6 +165,7 @@ export const PROJECTILE_MODEL: Record<number, string> = {
   33: 'WE_BALL',
   35: 'WE_APMIN',
   36: 'WE_APMIN',
+  50: 'RPACK',
   [BOMBLET]: 'WE_SU_GR',
   [SUB_SHELL]: 'WESUBB'
 }

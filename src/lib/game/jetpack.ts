@@ -129,6 +129,9 @@ interface Pack {
   /** Radians: the aim it was launched at, positive up, and its heading. */
   pitch: number
   heading: number
+  /** …and the heading it was LAUNCHED on, which the let-go's turn round does
+   * not move: the exhaust's offset was taken off it (0x4324F7). */
+  launch: number
   /** Frames since launch, counted up first thing each frame (0x436352). */
   age: number
   /** The state timer (0x436938), and the state: 0 arming, 2 live. */
@@ -158,8 +161,29 @@ export enum PilotPhase {
   Canopy = 'canopy'
 }
 
+/** The pack in the air, as it is drawn. Game space; velocities a frame. */
+export interface PackState {
+  x: number
+  y: number
+  z: number
+  vx: number
+  vy: number
+  vz: number
+  /** Radians: where it is going now, and where it was launched — the second
+   * is what the exhaust hangs off (lib/game/packSmoke.ts). */
+  heading: number
+  launch: number
+  age: number
+  live: boolean
+  /** Whether it has been LET GO of: from then on it is drawn on its own
+   * (`[+0x30] = 1`, 0x435DE9), its grey jet is finished (0x435DF8) and it
+   * trails the rocket's smoke (0x435E1B). Until then the pig's own RPACK is
+   * the picture (0x432557). */
+  cut: boolean
+}
+
 export interface JetpackState {
-  pack: { x: number; y: number; z: number; age: number; live: boolean } | null
+  pack: PackState | null
   pilot: { pig: Pig['id']; phase: PilotPhase } | null
 }
 
@@ -390,6 +414,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
         vz: 0,
         pitch: (angle / AIM_UNITS) * 2 * Math.PI,
         heading: pig.heading,
+        launch: pig.heading,
         age: 0,
         timer: 0,
         live: false,
@@ -409,6 +434,8 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
     bail() {
       if (!pack || !pack.pilot || !pack.cuttable || !pack.live) return false
       const pig = pack.pilot
+      // The puff where it was, before it turns (0x435C7F).
+      emit({ kind: 'packLetGo', pig: pig.id, at: { x: pack.x, y: pack.y, z: pack.z } })
       // The pack: round, back 356, half speed, falling, arming again.
       pack.heading += Math.PI
       pack.x += Math.sin(pack.heading) * LET_GO_JUMP
@@ -445,7 +472,19 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
         return { pack: null, pilot: canopy ? { pig: canopy.pig.id, phase: PilotPhase.Canopy } : null }
       }
       return {
-        pack: { x: pack.x, y: pack.y, z: pack.z, age: pack.age, live: pack.live },
+        pack: {
+          x: pack.x,
+          y: pack.y,
+          z: pack.z,
+          vx: pack.vx,
+          vy: pack.vy,
+          vz: pack.vz,
+          heading: pack.heading,
+          launch: pack.launch,
+          age: pack.age,
+          live: pack.live,
+          cut: pack.pilot === null
+        },
         pilot: pack.pilot
           ? { pig: pack.pilot.id, phase: PilotPhase.Riding }
           : canopy

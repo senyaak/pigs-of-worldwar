@@ -58,8 +58,31 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
 - `[gap]` What the physics does to an UNARMED pack that meets a body — slide,
   stop or bounce — is not read (senyaak/pigs-disasm#125); the engine flies it
   on through.
-- `[gap]` Not drawn yet: camera mode 0x0A, the pack once let go and its
-  trail, the exhaust, the launch puff, and the launch, burst and canopy
-  sounds (`docs/todo/b18-level2-dead-skills.md`,
-  senyaak/pigs-of-worldwar#53). The canopy is the drop-in's art, and the
-  burst draws and sounds as an ordinary grenade's.
+- `[exe]` **The ride is watched in camera mode 0x0A, on the pig** (0x47C857),
+  and the let-go asks for no other: 5000 from a point 1024 ahead of the pig,
+  45° above level and 45° round from straight behind (row 0x0A at 0x4D9564;
+  the yaw target at 0x4A457F..0x4A4590, `weapons/missiles.md` § Camera mode
+  0x0A). `lib/game/jetCamera.ts`, the `jet` view of `three/chase.ts`; its side
+  is the melee view's measured one.
+- `[exe]` **While a pig holds 50 it wears `RPACK` on its back**, the 25th model
+  of `Chars/WEAPONS.MAD` on the spine (0x4702E9, `weapons/notes.md`), and
+  through the ride that is the pack's picture: the flying pack is not drawn
+  (0x432557). The canopy takes the back at a let-go (0x4716C0).
+  `three/jetpackArt.ts`.
+- `[exe]` **The exhaust** hangs 150 below and 100 behind the pack along the
+  heading it was launched on, not turning with it: six grey particles a frame
+  thrown downward 100 a frame and gone in ten frames, and four dark ones a
+  frame that stand and swell for twenty (effects 0x21 and 0x22,
+  `effects/jetpack-exhaust.md`). `lib/game/packSmoke.ts`.
+- `[exe]` **Letting go** puffs five dark particles where the pack was, rising
+  faster and faster for twenty frames (effect 6, 0x435C7F); the grey jet stops
+  at once and its particles go, while the dark smoke stays on the pack
+  (0x435DF8 finishes the first effect parented to it, 0x21); and the pack is
+  drawn on its own from then (0x435DE9), as the map's row 435 `RPACK` nose
+  along its flight, trailing the rocket's smoke (0x435E1B, effect 0x14).
+- `[exe]` **The burst draws as effect 0x52, parameter row 1** — the bazooka's
+  near-black cloud and grey jets, not a grenade's fireball (0x434F91,
+  `effects/parameters.md`).
+- `[gap]` Not built yet: camera mode 2 on the burst (0x434E73..0x434EDE),
+  which is 51 SUICIDE's mode (senyaak/pigs-of-worldwar#54), and the launch,
+  burst and canopy sounds (senyaak/pigs-of-worldwar#300).

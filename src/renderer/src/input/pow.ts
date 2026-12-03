@@ -174,6 +174,16 @@ export interface DebugHooks {
   heldWeapon(): { name: string; x: number; y: number; z: number; radius: number; bone: number } | null
   /** Take the held weapons off the picture, or put them back. */
   paintHeld(live: boolean): void
+  /** 50 JETPACK as drawn: the worn pack, the exhaust, the pack let go
+   * (three/jetpackArt.ts), world space. */
+  jetpackDrawn(): {
+    worn: { name: string; x: number; y: number; z: number; radius: number; bone: number } | null
+    exhaust: { x: number; y: number; z: number; radius: number; count: number } | null
+    pack: { name: string; x: number; y: number; z: number; radius: number } | null
+  }
+  /** Take one of its pictures off — `worn`, `exhaust` or `pack`, the values
+   * of three/jetpackArt.ts `JetpackPart` — or put it back. */
+  paintJetpack(part: 'worn' | 'exhaust' | 'pack', live: boolean): void
   /** Mines that have been trodden on and are counting down (lib/game/mines.ts). */
   mines(): { x: number; y: number; z: number; fuse: number }[]
   /** How many mine MODELS are on the scene, trodden and laid (three/mineArt.ts). */
