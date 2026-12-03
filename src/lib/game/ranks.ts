@@ -73,6 +73,22 @@ export function stepOf(rank: number): number {
   return rowOf(rank)[1]
 }
 
+/**
+ * Class → its TIER, the rung of the career ladder: a GRUNT 0, the three rungs
+ * of each career 1, 2 and 3, COMMANDO 4, the three heroes 5, 6 and 7. The
+ * byte table at **0x4C2F10**, which the computer's aim error reads for the
+ * shooting pig (0x446E31; `ai/aim-error.md` § The rank tiers). The three
+ * bytes after row 16 are zero, and nothing past them is a tier.
+ */
+const TIERS = [0, 1, 2, 3, 4, 1, 2, 3, 1, 2, 3, 1, 2, 3, 5, 6, 7, 0, 0, 0] as const
+
+/** A class's tier, 0..7. */
+export function tierOf(rank: number): number {
+  const tier = TIERS[rank]
+  if (tier === undefined) throw new RangeError(`class ${rank} has no tier`)
+  return tier
+}
+
 /** Where a rank's name is in `fetext`. */
 export const rankText = (rank: number): number => RANK_TEXT + rank
 

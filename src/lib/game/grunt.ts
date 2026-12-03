@@ -15,10 +15,13 @@
 //      through him. A lob arcs over friends and a blade never reaches one:
 //      their own risks are already in the price.
 //   5. facing off — turn onto the bearing.
-//   6. a GUN pitches at the target once — soles to soles, which is chest to
-//      chest; what the clamp refuses stays refused. A lob keeps its 45°
-//      come-up unless the price list tuned one: the CHARGE is the aim.
+//   6. pitch once — a GUN at the target, soles to soles, which is chest to
+//      chest; a lob at the come-up its charge was solved at. What the clamp
+//      refuses stays refused.
 //   7. fire, at the option's own charge.
+//
+//   An AIMED weapon's bearing, pitch and charge each carry the exe's aim
+//   error on top (lib/game/aimError.ts).
 //
 // **THE PLAN IS DROPPED, NEVER EDITED.** Play's model: "мир не меняется!
 // свин меняет мир своими действиями — его передвижение не меняет его
@@ -36,8 +39,10 @@ import type { AiWorld, Brain, Seen, Thought } from './ai'
 import { passOrder } from './orders'
 import type { Order } from './orders'
 import { ARRIVE_WITHIN, shortest } from './actuator'
-import { AIM_UNITS } from './aim'
-import { weaponOf } from './weapons'
+import { AIM_LOB, AIM_UNITS } from './aim'
+import { aimDivisor, aimPushes, exeRange, isAimed, pushedCharge } from './aimError'
+import type { AimPush } from './aimError'
+import { GAUGE_FULL } from './gauge'
 import type { Option } from './evaluate'
 import { BLAST_CORE } from './grenade'
 import { GRID_STEP } from './pathfind'
@@ -123,41 +128,6 @@ export const MISJUDGE = 0.75
  * play's dial.
  */
 export const WHIM_POINTS = 30
-
-/**
- * How far off the SHOT itself lands at the bottom of the wits scale — the
- * docs/ai.md "actuator noise" knob ("over-turns the aim, over-holds the
- * gauge"), asked for by play in one line: "слишком сильно точно стреляет".
- * A heading error in radians and a gauge error as a fraction, both scaled
- * by (1 − wits) and both rolled ONCE PER TURN like the misjudgment — a
- * wobble re-rolled every decision is a pig endlessly re-turning to a
- * bearing that will not sit still. `[deliberate]` — play's dials.
- */
-export const AIM_WOBBLE = 0.08
-export const CHARGE_WOBBLE = 0.15
-
-/**
- * **How much of that shake a pig keeps when it is looking down a SIGHT.**
- *
- * The wobble is an ANGLE, so what it costs on the ground grows with the range
- * — and a gun is the one family that shoots at range. At TRENCH's wits (3/26
- * dialled, `swing` 0.914) the full `AIM_WOBBLE` is ±4.19°, which only
- * GUARANTEES a hit inside 913 units against the 85-unit body box: a pig seven
- * of its own widths away is already a coin toss, and that is what play met —
- * "свины на 3 уровне слишком косые по поводу оружия с прицелами… 3 раза
- * подряд мимо выстрелили почти в плотную". Three in a row is a 7% run at that
- * range, so it was not bad luck.
- *
- * Halving it takes the guaranteed hit out to 1500 units — point-blank stops
- * being a lottery — and leaves the mid-range shot a real question, which is
- * the "чуть-чуть" play asked for and not a marksman. It rides on the GUN
- * only: a thrown weapon is not sighted and keeps the whole shake, and the
- * charge wobble is untouched in both.
- *
- * `[play]` — the dial, and the third place docs/ai.md allows a level to live
- * (doing it), not a fourth.
- */
-export const GUN_STEADY = 0.5
 
 /**
  * **THE DUMB EYE: at the bottom of the scale a judgment is NEARNESS AND
@@ -292,10 +262,11 @@ export function createGruntBrain(): Brain {
   /** …and this turn's whims, one roll per (kind, skill) — the dumb end's
    * toss between workable weapons (WHIM_POINTS), held the same way. */
   const whims = new Map<string, number>()
-  /** This turn's aim — a heading error and a gauge error, rolled once
-   * (AIM_WOBBLE, CHARGE_WOBBLE). Held for the same reason: a bearing that
-   * moved between decisions is a pig re-turning forever. */
-  let shaky: { heading: number; charge: number } | null = null
+  /** This turn's AIM ERROR (lib/game/aimError.ts): the exe's pushes on the
+   * charge, the pitch and the bearing, rolled once for the skill they were
+   * rolled for and held — a bearing that moved between decisions is a pig
+   * re-turning forever. Null pushes for an unaimed weapon. */
+  let error: { skill: number; push: AimPush | null } | null = null
   /** **THE TURN'S PLAN** (lib/game/plan.ts) and how much of its route is
    * already behind us. Made once, dropped whole, never edited. */
   let plan: Plan | null = null
@@ -684,69 +655,64 @@ export function createGruntBrain(): Brain {
         return say('sidestep', { kind: 'walkTo', x: me.x + uz * side, z: me.z - ux * side })
       }
 
-      // THE HANDS SHAKE at the bottom of the wits scale (AIM_WOBBLE,
-      // CHARGE_WOBBLE): the bearing is off by a held per-turn error, the
-      // gauge over- or under-held by another. Rolled lazily, once.
-      if (shaky === null) {
-        const swing = 1 - world.wits
-        shaky = {
-          heading: (2 * world.roll() - 1) * AIM_WOBBLE * swing,
-          charge: (2 * world.roll() - 1) * CHARGE_WOBBLE * swing
+      // THE AIM ERROR, the exe's (lib/game/aimError.ts; `ai/aim-error.md`
+      // § 0x446DF0): an AIMED weapon's charge, pitch and bearing are each
+      // pushed off the solved aim by a divisor of the shooter's tier, the
+      // sides, the range and the map id. Rolled once for the skill.
+      if (error === null || error.skill !== option.skill) {
+        error = {
+          skill: option.skill,
+          push: isAimed(option.skill)
+            ? aimPushes(
+                aimDivisor({
+                  skill: option.skill,
+                  rank: me.rank,
+                  players: world.players,
+                  range: exeRange(me, target),
+                  mapId: world.mapId
+                }),
+                world.roll
+              )
+            : null
         }
       }
-      // …and a SIGHTED weapon steadies them (GUN_STEADY). Same roll, half the
-      // swing — the turn's error is still ONE error, just a smaller one down
-      // a barrel than off a throwing arm.
-      const shake = option.kind === 'gun' ? shaky.heading * GUN_STEADY : shaky.heading
-      const bearing = Math.atan2(dx, dz) + shake
+      const push = error.push
+      const bearing =
+        Math.atan2(dx, dz) + (push === null ? 0 : (push.bearing / AIM_UNITS) * 2 * Math.PI)
       if (Math.abs(shortest(bearing - me.heading)) > FACING) {
         return say('turn', { kind: 'turnTo', heading: bearing })
       }
 
-      // The pitch, GUNS only: Y-DOWN, so standing ABOVE the target means my
-      // y is the smaller and the barrel goes DOWN — atan2 of the drop over
-      // the reach, in the aim's own 4096-a-turn units. Once. A lob's pitch
-      // is its 45° come-up and its aim is the charge — UNLESS the price
-      // list tuned one (evaluate.ts, TUNE_PITCH_WITS): a smart pig's throw
-      // over a hill carries the come-up its charge was solved at.
-      if (option.kind === 'gun' && !pitched) {
-        const wanted = Math.round(
-          (Math.atan2(me.y - target.y, distance) / (2 * Math.PI)) * AIM_UNITS
-        )
+      // The pitch: Y-DOWN, so standing ABOVE the target means my y is the
+      // smaller and the barrel goes DOWN — atan2 of the drop over the reach,
+      // in the aim's own 4096-a-turn units — for a GUN; a lob's is the
+      // come-up the price list solved its charge at, 45° unless it tuned one
+      // (evaluate.ts, TUNE_PITCH_WITS), and for the MORTAR the come-up IS the
+      // range. The error's push goes on top. Once.
+      if ((option.kind === 'gun' || option.kind === 'lob') && !pitched) {
+        const solved =
+          option.kind === 'gun'
+            ? Math.round((Math.atan2(me.y - target.y, distance) / (2 * Math.PI)) * AIM_UNITS)
+            : (option.aim ?? AIM_LOB)
+        const wanted = solved + (push === null ? 0 : push.pitch)
         if (Math.abs(wanted - me.aim) > PITCH_WITHIN) {
           pitched = true
           return say('pitch', { kind: 'aimTo', angle: wanted })
         }
       }
-      if (option.kind === 'lob' && option.aim !== undefined && !pitched) {
-        // **AND WHERE THE PITCH IS THE RANGE, THE SHAKE GOES ON IT.** A lob
-        // with no gauge — the MORTAR — is fired at full the instant the key
-        // goes down, so the `charge` wobble below reaches nothing and a dumb
-        // bombardier would drop shells on the button every time. Its aim was
-        // SOLVED rather than laddered (evaluate.ts), so it is the number the
-        // hands are unsteady on, in the aim's own units.
-        const wanted = weaponOf(option.skill).power
-          ? option.aim
-          : Math.round(option.aim * (1 + shaky.charge))
-        if (Math.abs(wanted - me.aim) > PITCH_WITHIN) {
-          pitched = true
-          return say('pitch', { kind: 'aimTo', angle: wanted })
-        }
-      }
+      if (option.charge === undefined) return say('fire', { kind: 'fire' })
+      // The solved gauge, pushed — in the gauge's own units of 0xFFF, where
+      // the exe's clamp works (lib/game/aimError.ts, `pushedCharge`).
+      const solvedCharge = option.charge * GAUGE_FULL
+      const charge =
+        push === null ? solvedCharge : pushedCharge(Math.round(solvedCharge), push.charge)
       // A lob's press is PLANNED here, before the button goes down: the
-      // dry-run's flight, stretched by the same shake the charge takes —
-      // time of flight scales with the launch speed, so the wobble is
-      // accounted once, not sensed later.
+      // dry-run's flight, stretched as the charge was — time of flight scales
+      // with the launch speed, so the push is accounted once, not sensed later.
       if (option.kind === 'lob' && option.flight !== undefined) {
-        press = option.flight * (1 + shaky.charge)
+        press = option.flight * (solvedCharge > 0 ? charge / solvedCharge : 1)
       }
-      return say(
-        'fire',
-        option.charge === undefined
-          ? { kind: 'fire' }
-          : // The solved gauge, over- or under-held by the turn's own shake.
-            { kind: 'fire', charge: Math.max(0, Math.min(1, option.charge * (1 + shaky.charge))) }
-      )
+      return say('fire', { kind: 'fire', charge: charge / GAUGE_FULL })
     },
     explain: () => thought,
     reset() {
@@ -757,7 +723,7 @@ export function createGruntBrain(): Brain {
       thought = null
       judgments.clear()
       whims.clear()
-      shaky = null
+      error = null
       plan = null
       leg = 0
       tried.clear()

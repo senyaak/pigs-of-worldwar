@@ -22,16 +22,18 @@
 // `regionOf`), which is where the turn TIMER also steps — one fewer thing
 // for the campaign to disagree with itself about.
 //
-// This dial does not pick behaviours: it slides the brain's own weights —
-// today the crate APPETITE (lib/game/evaluate.ts), tomorrow the estimate
-// error, the horizon, the memory (docs/ai.md's knob table). One brain,
-// turned up.
+// This dial does not pick behaviours: it slides the brain's own CHOOSING
+// weights — the crate APPETITE (lib/game/evaluate.ts), the misjudgment
+// (lib/game/grunt.ts). It does not touch the AIM: that is the exe's own aim
+// error, by the shooter's rank tier and the map id (lib/game/aimError.ts),
+// and the exe has no level to choose at all (`ai/aim-error.md`).
 
 import { CAMPAIGN_LENGTH, campaignPosition } from './missions'
 import { regionOf } from './pigmap'
 
-/** What a map OUTSIDE the campaign plays at — the skirmish arenas, until
- * they grow a picker of their own. `[deliberate]`. */
+/** What a map OUTSIDE the campaign chooses at — the skirmish arenas.
+ * `[deliberate]` for the choosing; the exe offers no level, and the aim of a
+ * skirmish is its error at tier 2 (lib/game/aimError.ts), not this. */
 export const ARENA_WITS = 0.5
 
 /** The reserved top of the scale: the secret faction's second pass, the day

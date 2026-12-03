@@ -20,6 +20,7 @@ const FACTS = {
   timeLeft: 45,
   turnSeconds: 45,
   wits: 0,
+  mapId: 0,
   previous: null,
   acting: {
     x: 0,

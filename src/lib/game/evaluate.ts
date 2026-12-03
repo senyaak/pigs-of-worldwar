@@ -179,9 +179,9 @@ const turnsAway = (world: AiWorld, walk: number): number => {
  * only the question the world can answer — what would this do, and when —
  * and every difference between a clever pig and a stupid one is made
  * downstream, in how well the pig SEES this number (`judge` and the dumb
- * eye, lib/game/grunt.ts) and how well it then aims and holds the gauge
- * (`AIM_WOBBLE`, `CHARGE_WOBBLE`). One scoring function, one brain, turned
- * up.
+ * eye, lib/game/grunt.ts) — and how well it then aims is the exe's own aim
+ * error, no wits in it (lib/game/aimError.ts). One scoring function, one
+ * brain, turned up.
  *
  * That replaces a pair of hand-cut penalties — a per-tile "impatience" toll
  * that faded with the wits, and a separate late discount that only the
@@ -732,7 +732,7 @@ const lobOption = (world: AiWorld, skill: number, note: Note, walked?: Walked): 
       // pig does instead of playing the gauge; here there is no gauge to
       // play, so a dumb bombardier that could not raise its tube would have
       // exactly one range and be useless with the thing in its hands. The
-      // shake still lands on it (lib/game/grunt.ts).
+      // exe's aim error still lands on it (lib/game/aimError.ts).
       let low = AIM_LOB
       let high = AIM_LIMIT
       for (let i = 0; i < 14; i++) {

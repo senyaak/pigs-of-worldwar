@@ -14,14 +14,13 @@ import {
   SIDE_STEP,
   FRIEND_CLEARANCE,
   PITCH_WITHIN,
-  TURN_IN,
-  AIM_WOBBLE,
-  GUN_STEADY
+  TURN_IN
 } from '../src/lib/game/grunt'
 import { ARRIVE_WITHIN } from '../src/lib/game/actuator'
-import { CLOSE_TO, MELEE_NEAR, SHELTER_FROM, SHELTER_NEAR, STAND_RINGS } from '../src/lib/game/evaluate'
+import { CLOSE_TO, MELEE_NEAR, SHELTER_FROM, SHELTER_NEAR, STAND_RINGS, priceKit } from '../src/lib/game/evaluate'
 import { BLAST_CORE } from '../src/lib/game/grenade'
 import type { AiWorld, Seen } from '../src/lib/game/ai'
+import type { Order } from '../src/lib/game/orders'
 import { SKILL } from '../src/lib/game/skills'
 import { walkSpeed } from '../src/lib/game/movement'
 import { GRUNT_WALK_GRANT } from '../src/lib/game/walkGrant'
@@ -32,6 +31,9 @@ import { createPathObject } from '../src/lib/game/pathSearch'
 import type { PathObject } from '../src/lib/game/pathSearch'
 import { PIG_CORNER } from '../src/lib/game/searchMarks'
 import { SHOT_RANGE } from '../src/lib/game/shotWalk'
+import { AIM_LOB, AIM_UNITS } from '../src/lib/game/aim'
+import { GAUGE_FULL } from '../src/lib/game/gauge'
+import { mapId } from '../src/lib/game/missions'
 
 /** The computer's path object on an OPEN FIELD round the acting pig at the
  * origin: no tile flags, no objects, nobody ringed — the exe's own grid
@@ -104,6 +106,7 @@ const world = (over: {
   maxHealth?: number
   rank?: number
   players?: number
+  mapId?: number
   inside?: AiWorld['acting']['inside']
 }): AiWorld => {
   // An open field unless a test says otherwise: the route is the goal.
@@ -112,6 +115,7 @@ const world = (over: {
   timeLeft: over.timeLeft ?? 45,
   turnSeconds: 45,
   wits: over.wits ?? 0,
+  mapId: over.mapId ?? 0,
   // 0.5 is the NEUTRAL roll: a misjudgment factor of exactly 1, so every
   // spec below reads the price list's own arithmetic unless it rigs one.
   roll: over.roll ?? (() => 0.5),
@@ -155,6 +159,24 @@ const world = (over: {
   planted: over.planted ?? null,
   crates: over.crates ?? []
 })
+}
+
+/**
+ * The hands carrying out what the brain asks, until it asks for anything
+ * else: a turn lands on its heading and a pitch on its angle, the way the
+ * actuator would leave them. An aimed throw is turned and pitched by the
+ * exe's aim error before it is fired (lib/game/aimError.ts).
+ */
+const handsTo = (brain: ReturnType<typeof createGruntBrain>, over: Parameters<typeof world>[0]): Order => {
+  let heading = over.heading ?? 0
+  let aim = over.aim ?? 0
+  for (let step = 0; step < 4; step++) {
+    const order = brain.decide(world({ ...over, heading, aim }))
+    if (order.kind === 'turnTo') heading = order.heading
+    else if (order.kind === 'aimTo') aim = order.angle
+    else return order
+  }
+  throw new Error('the hands never got past turning and pitching')
 }
 
 test('no gun is the stub game: SKIP TURN in hand, then the pass', { tag: '@nodata' }, () => {
@@ -505,11 +527,10 @@ test('a lob is fired WITH its solved charge, facing the target', { tag: '@nodata
   const kit = [{ skill: SKILL.GRENADE, amount: 3 }]
   const throwing = world({ carrying: kit, foes: [foe({ z: 800 })] })
   expect(brain.decide(throwing)).toEqual({ kind: 'hold', skill: SKILL.GRENADE })
-  const order = brain.decide(world({ carrying: kit, holding: SKILL.GRENADE, foes: [foe({ z: 800 })] }))
+  const order = handsTo(brain, { carrying: kit, holding: SKILL.GRENADE, foes: [foe({ z: 800 })] })
   expect(order.kind).toBe('fire')
   if (order.kind !== 'fire') return
-  // The charge is the lob's AIM: solved, not defaulted — and no aimTo came
-  // first, because a grenade keeps its 45° come-up.
+  // The charge is the lob's AIM: solved, not defaulted.
   expect(order.charge).toBeGreaterThan(0)
   expect(order.charge!).toBeLessThanOrEqual(1)
 })
@@ -569,8 +590,8 @@ test('a PRICED throw is pressed on the PLAN, not the sensors', { tag: '@nodata' 
   // the throw carries its dry-run flight; the press is a clock.
   const brain = createGruntBrain()
   const kit = [{ skill: SKILL.GRENADE, amount: 3 }]
-  // Held, faced, in the arc: the decision is the throw itself.
-  const armed = brain.decide(world({ carrying: kit, holding: SKILL.GRENADE, foes: [foe({ z: 1500 })] }))
+  // Held, then turned and pitched onto the aim and its error: the throw.
+  const armed = handsTo(brain, { carrying: kit, holding: SKILL.GRENADE, foes: [foe({ z: 1500 })] })
   expect(armed.kind).toBe('fire')
   // Young and fast and far from the foe: the plan says not yet.
   const flying = (age: number): ReturnType<typeof world> =>
@@ -756,10 +777,10 @@ test('A THREE-YEAR-OLD MIGHT TAKE THE CRATE OR MIGHT JUST SHOOT — the roll dec
     let i = 0
     return () => values[Math.min(i++, values.length - 1)]
   }
-  // The gun's whim high and the crate's low: it turns onto the foe and
-  // shoots — no detour, and the plan carries no errand.
+  // The gun's whim high and the crate's low: it shoots the foe it already
+  // faces — no detour, and the plan carries no errand.
   const shoots = createGruntBrain()
-  expect(shoots.decide(world({ ...scene, wits: 0, roll: rolls(0.5, 1, 0.5, 0) })).kind).toBe('turnTo')
+  expect(shoots.decide(world({ ...scene, wits: 0, roll: rolls(0.5, 1, 0.5, 0) })).kind).toBe('fire')
   expect(shoots.explain?.()?.plan?.errand).toBe(false)
   // The other way about, and the SAME world sends it to the crate.
   const fetches = createGruntBrain()
@@ -829,16 +850,74 @@ test('a mark missed by a hair is CLOSED, never passed', { tag: '@nodata' }, () =
   expect(brain.explain?.()?.rung).not.toBe('pass-hopeless')
 })
 
-test('a SIGHTED gun steadies the hands, and a throwing arm does not', { tag: '@nodata' }, () => {
-  // Play, on TRENCH: "свины на 3 уровне слишком косые по поводу оружия с
-  // прицелами… 3 раза подряд мимо выстрелили почти в плотную". The shake is
-  // an ANGLE, so it costs more the further the shot goes, and a gun is what
-  // shoots far — GUN_STEADY halves it there and leaves the throw alone.
-  //
-  // A roll of 1 is the wobble at its worst, and a foe straight down +z puts
-  // the true bearing at zero — so whatever heading the grunt turns to IS the
-  // error it is carrying.
-  const shot = createGruntBrain().decide(
+/** A grenade at a foe 1200 down +z, so the true bearing is zero and whatever
+ * heading the grunt turns to IS the error it carries. A roll of 1 is every
+ * `rand % e` at its top and every coin on the minus side
+ * (lib/game/aimError.ts, `aimPushes`). */
+const throwAt = (over: Parameters<typeof world>[0] = {}): AiWorld =>
+  world({
+    holding: SKILL.GRENADE,
+    carrying: [{ skill: SKILL.GRENADE, amount: UNLIMITED }],
+    foes: [foe({ z: 1200 })],
+    roll: () => 1,
+    ...over
+  })
+
+/** Aim units, 4096 a turn, as the engine's radians. */
+const turned = (units: number): number => (units / AIM_UNITS) * 2 * Math.PI
+
+/** The charge the price list solved the throw at, gauge units. */
+const solvedCharge = (at: AiWorld): number => {
+  const option = priceKit(at)
+  if (option === null || option.charge === undefined) throw new Error('no throw was priced')
+  return option.charge * GAUGE_FULL
+}
+
+/** The gauge a fire order holds to, gauge units. */
+const firedCharge = (order: ReturnType<ReturnType<typeof createGruntBrain>['decide']>): number => {
+  if (order.kind !== 'fire' || order.charge === undefined) throw new Error(`no charged fire: ${order.kind}`)
+  return order.charge * GAUGE_FULL
+}
+
+test('R1: a GRUNT on ROAD throws with the exe’s error at divisor 8', { tag: '@nodata' }, () => {
+  // exe: ai/aim-error.md § 0x446DF0 — a GRUNT (tier 0) at 1200 on ROAD
+  // (map 0) has a divisor of 8; at the top of every draw the bearing is
+  // pushed by −(8 + 3·7) = −29, the pitch by −(8 + 2·7) = −22, the charge by
+  // −(7·64 + 8) = −456 (§ What that makes the error, last paragraph).
+  const brain = createGruntBrain()
+  expect(brain.decide(throwAt())).toEqual({ kind: 'turnTo', heading: turned(-29) })
+  // The 45° come-up the throw was solved at (AIM_LOB), pushed.
+  const facing = { heading: turned(-29) }
+  expect(brain.decide(throwAt(facing))).toEqual({ kind: 'aimTo', angle: AIM_LOB - 22 })
+  const ready = throwAt({ ...facing, aim: AIM_LOB - 22 })
+  const solved = solvedCharge(ready)
+  expect(firedCharge(brain.decide(ready))).toBeCloseTo(Math.round(solved) - 456, 6)
+})
+
+test('R2: in a skirmish the same throw is at the floor, divisor 2', { tag: '@nodata' }, () => {
+  // exe: 0x446E3C..0x446E47 — more than one side is tier 2 whatever the rank,
+  // and PLAY1 is map 44, so 6 − 44/4 floors at 2: bearing −(2 + 3) = −5,
+  // pitch −(2 + 2) = −4, charge −(64 + 2) = −66 (the note's table).
+  const skirmish = { players: 2, mapId: mapId('PLAY1'), rank: 16 }
+  const brain = createGruntBrain()
+  // Turned away first: a push of 5 is inside the hands' own FACING, so a pig
+  // already facing the foe would not turn for it.
+  expect(brain.decide(throwAt({ ...skirmish, heading: 1 }))).toEqual({
+    kind: 'turnTo',
+    heading: turned(-5)
+  })
+  const facing = { ...skirmish, heading: turned(-5) }
+  expect(brain.decide(throwAt(facing))).toEqual({ kind: 'aimTo', angle: AIM_LOB - 4 })
+  const ready = throwAt({ ...facing, aim: AIM_LOB - 4 })
+  const solved = solvedCharge(ready)
+  expect(firedCharge(brain.decide(ready))).toBeCloseTo(Math.round(solved) - 66, 6)
+})
+
+test('an unaimed weapon carries none of the aimed branch’s error', { tag: '@nodata' }, () => {
+  // exe: the rifle (7) is not in 19..34, 39..44, 47..49 (0x445836..0x44586A),
+  // so 0x446DF0 leaves it at 0x446E5E. Its own light branch is a [gap]
+  // (docs/facts/computer-aim.md): the rifle fires on the solved bearing.
+  const order = createGruntBrain().decide(
     world({
       holding: SKILL.RIFLE,
       carrying: [{ skill: SKILL.RIFLE, amount: UNLIMITED }],
@@ -846,15 +925,5 @@ test('a SIGHTED gun steadies the hands, and a throwing arm does not', { tag: '@n
       roll: () => 1
     })
   )
-  expect(shot).toEqual({ kind: 'turnTo', heading: AIM_WOBBLE * GUN_STEADY })
-
-  const throwing = createGruntBrain().decide(
-    world({
-      holding: SKILL.GRENADE,
-      carrying: [{ skill: SKILL.GRENADE, amount: UNLIMITED }],
-      foes: [foe({ z: 1200 })],
-      roll: () => 1
-    })
-  )
-  expect(throwing).toEqual({ kind: 'turnTo', heading: AIM_WOBBLE })
+  expect(order).toEqual({ kind: 'fire' })
 })
