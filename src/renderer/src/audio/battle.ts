@@ -424,6 +424,14 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * cycle's mutter names for that index (`anim/idle.md`).
    */
   pressMutter: { sound: 'P_MUTTER', volume: 100, pitch: 100 },
+  /**
+   * 34 HOMING MISSILE's target snapping onto a pig: the snap 0x497B40 plays
+   * index **0x59 at 90/120** at the new target (0x497EEA..0x497F06), and
+   * index 89 of `Audio/sfxday.srl` is **P_SQUEA1**, the pigs' squeal
+   * (`weapons/targeting.md` § The snap). Nothing when it snaps onto nothing
+   * or onto a thing.
+   */
+  targetSqueal: { sound: 'P_SQUEA1', volume: 90, pitch: 120 },
   /** The skill menu driving in. A name pick, like the movement ones: the
    * bank's own S_OPEN sits beside S_SELECT and S_CLOCK, which is the family
    * of interface noises, and the exe's menu mode is not decoded far enough

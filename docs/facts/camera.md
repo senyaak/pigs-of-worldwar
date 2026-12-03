@@ -57,8 +57,10 @@
   ground: on arrival it is on the pig. `weapons/fire/targeting-camera.md`
   (0x4A27B0, § Where it settles), `weapons/targeting.md` (0x49620A,
   0x49EF50, 0x4A0380). Code: `lib/game/targetView.ts`, spec
-  `unit/targetView.spec.ts`. Not on screen yet: the battle does not open it
-  and `three/chase.ts` does not take its pose (senyaak/pigs-of-worldwar#52).
+  `unit/targetView.spec.ts`. The battle opens it when 34 is taken in hand
+  and the renderer stands its camera where the engine's view is
+  (`lib/game/homingAim.ts`, `three/chase.ts` `target`,
+  `e2e/002/homing-view.spec.ts`).
 
 - `[play]` **A FLIGHT is kept inside the middle 60% of the frame.** Mode
   0x0D's aim point is the exe's (a sixth a frame toward a third of the

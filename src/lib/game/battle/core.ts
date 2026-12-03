@@ -17,6 +17,8 @@ import type { Ejects } from '../ejectPig'
 import type { Emit } from '../events'
 import type { Pig } from '../game'
 import { createGruntBrain } from '../grunt'
+import { createHomingAim } from '../homingAim'
+import type { HomingAim } from '../homingAim'
 import { mountArmed } from '../mounts'
 import { walkSpeed } from '../movement'
 import { withPigs } from '../obstacles'
@@ -50,6 +52,8 @@ export interface BattleCore extends BattleParts {
   /** The proving ground's dummies, and each one's place on the strip
    * (lib/game/provingDummies.ts). */
   dummies: ProvingDummies
+  /** 34 HOMING MISSILE's targeting view and target (lib/game/homingAim.ts). */
+  homingAim: HomingAim
   state: BattleState
 }
 
@@ -71,7 +75,8 @@ export function createCore(parts: BattleParts): BattleCore {
     firstAid,
     shockwave,
     jetpack,
-    guided
+    guided,
+    homing
   } = parts
   const emit = parts.bus.emit
 
@@ -110,6 +115,20 @@ export function createCore(parts: BattleParts): BattleCore {
     },
     emit
   )
+  /** 34 HOMING MISSILE's view and target. What its target snaps onto with no
+   * pig in reach: the buildings and vehicles where their records stand, and
+   * the pickups on the ground (0x497D67). */
+  const homingAim = createHomingAim(
+    {
+      height: (x, z) => query.height(x, z),
+      pigs: everyone,
+      things: () => [
+        ...indoors.all().map((one) => ({ x: one.box.x, y: one.box.bottom, z: one.box.z })),
+        ...scenery.remaining().map((one) => ({ x: one.x, y: query.height(one.x, one.z), z: one.z }))
+      ]
+    },
+    emit
+  )
   /** The fire button and everything one press sets going: the gauge, the fuse
    * and which weapon answers (lib/game/attack.ts). */
   const attack = createAttack({
@@ -124,6 +143,24 @@ export function createCore(parts: BattleParts): BattleCore {
     shockwave,
     jetpack,
     guided,
+    homing: {
+      press: homingAim.press,
+      // The pig turns to face the target (0x493A47): its heading, which the
+      // walk writes back through the locomotion state every frame.
+      place(pig) {
+        const placed = homingAim.place(pig)
+        if (placed !== null) pig.heading = placed.facing
+      },
+      fire(pig, aim, charge) {
+        const target = homingAim.target()
+        if (target === null) {
+          console.warn('homing: fired with no target placed')
+          return false
+        }
+        return homing.fire(pig, aim, charge, target)
+      },
+      live: () => homing.live()
+    },
     mines,
     ejects,
     sights,
@@ -251,6 +288,7 @@ export function createCore(parts: BattleParts): BattleCore {
     actuator,
     brain,
     ejects,
+    homingAim,
     dummies: createProvingDummies(
       { game, anim, tumbles: parts.tumbles, poison: parts.poison },
       emit
