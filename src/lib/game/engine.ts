@@ -83,6 +83,7 @@ import { createIndoors } from './indoors'
 import { createWrecks } from './wreck'
 import { leanBuilt, leans } from './hullLean'
 import { setDownInPlace } from './hullSetDown'
+import { mountCentre } from './mountCentre'
 import { seatAtStart } from './startInside'
 import { createBattle } from './battle'
 import type { Battle } from './battle'
@@ -1024,9 +1025,7 @@ export function createEngine(parts: EngineParts): Engine {
         decoys: hides.decoys().map((one) => ({ ...one })),
         mounts: indoors.all().map((one) => ({
           id: one.id,
-          x: one.box.x,
-          y: (one.box.top + one.box.bottom) / 2,
-          z: one.box.z,
+          ...mountCentre(one),
           turn: one.box.turn,
           tilt: one.tilt,
           pitch: one.lean.pitch,

@@ -116,23 +116,29 @@ export const barrelModels = (names: Iterable<string>): string[] => {
  * (lib/game/hullFrame.ts, `leanBasis`; `barrelBearing`), and leans with the
  * hull — where the barrel is drawn (three/mountArt.ts). The carrier's +x is
  * the model's, which runs along `(cos turn, −sin turn)` in game (x, z)
- * (lib/game/obstacles.ts), and its centre is the box's middle — the record's
- * stored centre (`boxOf`), a hull's where it was set down. The exe cuts the
- * hinge to whole numbers; the remake keeps the fractions, as `barrelBearing`
- * does.
+ * (lib/game/obstacles.ts), and `centre` is the carrier's body — the point its
+ * art is drawn at (lib/game/mountCentre.ts): a set-down hull's body, a
+ * building's stored centre. The exe cuts the hinge to whole numbers; the
+ * remake keeps the fractions, as `barrelBearing` does.
  *
  * `tilt` and the lean in the 4096-unit circle, the tilt positive up. A
  * building never leans: its lean is level (lib/game/indoors.ts).
  */
-export function barrelTip(box: Obstacle, row: BarrelRow, tilt: number, lean: HullTilt): Point {
+export function barrelTip(
+  centre: Point,
+  turn: Obstacle['turn'],
+  row: BarrelRow,
+  tilt: number,
+  lean: HullTilt
+): Point {
   const angle = aimRadians(tilt)
   // Y counts DOWN, so a rise is a smaller number.
-  const tip = leanBasis(box.turn, lean)({
+  const tip = leanBasis(turn, lean)({
     x: row.forward + row.tip * Math.cos(angle),
     y: -(row.up + row.tip * Math.sin(angle)),
     z: 0
   })
-  return { x: box.x + tip.x, y: (box.top + box.bottom) / 2 + tip.y, z: box.z + tip.z }
+  return { x: centre.x + tip.x, y: centre.y + tip.y, z: centre.z + tip.z }
 }
 
 /**

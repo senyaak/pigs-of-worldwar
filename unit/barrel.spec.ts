@@ -29,6 +29,8 @@ import { AIM_UNITS, readyAim } from '../src/lib/game/aim'
 import type { HullTilt } from '../src/lib/game/hullFrame'
 import { ObstacleField, boxOf } from '../src/lib/game/obstacles'
 import type { Obstacle } from '../src/lib/game/obstacles'
+import { mountCentre } from '../src/lib/game/mountCentre'
+import type { Point } from '../src/lib/game/pose'
 import { provingGroundObjects } from '../src/lib/game/provingGround'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
@@ -49,6 +51,14 @@ const box = (turn = 0): Obstacle => ({
   sloped: false,
   surface: null
 })
+
+/** `box()`'s middle, where a building is drawn from. */
+const CENTRE = { x: 0, y: -1000, z: 0 }
+
+/** Where a PILLBOX standing in this box is drawn from (lib/game/mountCentre.ts). */
+const pillboxAt = (at: Obstacle): Point => mountCentre({ box: at, mount: 'building', kind: 4 })
+/** …and a TANK set down in this box: its body. */
+const tankAt = (at: Obstacle): Point => mountCentre({ box: at, mount: 'vehicle', kind: 3 })
 
 /** A hull that does not lean: every building, and a hull on flat ground. */
 const LEVEL: HullTilt = { pitch: 0, roll: 0 }
@@ -99,7 +109,7 @@ test.describe('where it hangs, and where its tip is', () => {
     // matrix times (forward, up, 0); the tip 0x43EC90: plus (tip, 0, 0). An
     // unturned box's +x is game +x (lib/game/obstacles.ts).
     const pillbox = rowOf(barrelOf('building', 4))
-    const at = barrelTip(box(), pillbox, 0, LEVEL)
+    const at = barrelTip(CENTRE, 0, pillbox, 0, LEVEL)
     expect(at.x).toBeCloseTo(320 + 150)
     expect(at.z).toBeCloseTo(0)
     // Y counts DOWN: 96 up from a centre at −1000.
@@ -110,10 +120,10 @@ test.describe('where it hangs, and where its tip is', () => {
     // exe: objects/barrels.md — 0x43EA16..0x43EAF6, a positive angle lifts it,
     // and 0x200 is 45 degrees of the 4096-unit circle.
     const pillbox = rowOf(barrelOf('building', 4))
-    const up = barrelTip(box(), pillbox, 0x200, LEVEL)
+    const up = barrelTip(CENTRE, 0, pillbox, 0x200, LEVEL)
     expect(up.x).toBeCloseTo(320 + 150 * Math.SQRT1_2)
     expect(up.y).toBeCloseTo(-1000 - 96 - 150 * Math.SQRT1_2)
-    const down = barrelTip(box(), pillbox, -0x200, LEVEL)
+    const down = barrelTip(CENTRE, 0, pillbox, -0x200, LEVEL)
     expect(down.y).toBeCloseTo(-1000 - 96 + 150 * Math.SQRT1_2)
   })
 
@@ -121,7 +131,7 @@ test.describe('where it hangs, and where its tip is', () => {
     // exe: objects/barrels.md — "It has no yaw of its own"; the box's +x runs
     // along (cos turn, −sin turn) (lib/game/obstacles.ts).
     const tank = rowOf(barrelOf('vehicle', 3))
-    const turned = barrelTip(box(-Math.PI / 2), tank, 0, LEVEL)
+    const turned = barrelTip(CENTRE, -Math.PI / 2, tank, 0, LEVEL)
     expect(turned.x).toBeCloseTo(0)
     expect(turned.z).toBeCloseTo(216 + 67)
   })
@@ -130,7 +140,7 @@ test.describe('where it hangs, and where its tip is', () => {
     // exe: objects/barrels.md — BIGBAR's row: forward −256, up −96, tip 819, so
     // the tip reaches 563 from the centre, past a carriage of 550.
     const big = rowOf(barrelOf('building', 1))
-    const at = barrelTip(box(), big, 0, LEVEL)
+    const at = barrelTip(CENTRE, 0, big, 0, LEVEL)
     expect(at.x).toBeCloseTo(563)
     expect(at.y).toBeCloseTo(-1000 + 96)
   })
@@ -140,10 +150,10 @@ test.describe('where it hangs, and where its tip is', () => {
     // past a wall at 450", and TANBAR's 67 "stops short", "the round is born
     // inside it". Held against the shipped records' own boxes.
     const pillbox = boxOf(record('PILLBOX'))
-    const pillTip = barrelTip(pillbox, rowOf(barrelOf('building', 4)), 0, LEVEL)
+    const pillTip = barrelTip(pillboxAt(pillbox), pillbox.turn, rowOf(barrelOf('building', 4)), 0, LEVEL)
     expect(Math.hypot(pillTip.x - pillbox.x, pillTip.z - pillbox.z)).toBeGreaterThan(pillbox.halfX)
     const tank = boxOf(record('TANK'))
-    const tankTip = barrelTip(tank, rowOf(barrelOf('vehicle', 3)), 0, LEVEL)
+    const tankTip = barrelTip(tankAt(tank), tank.turn, rowOf(barrelOf('vehicle', 3)), 0, LEVEL)
     expect(Math.hypot(tankTip.x - tank.x, tankTip.z - tank.z)).toBeLessThan(tank.halfX)
   })
 })
@@ -202,7 +212,7 @@ test.describe('the round leaves through its own carrier', () => {
   const fireFromPillbox = (carrier: number): { live: number; events: BattleEvent[]; out: boolean } => {
     const pillbox = record('PILLBOX')
     const field = boxOf(pillbox)
-    const from = barrelTip(field, rowOf(barrelOf('building', 4)), 0x200, LEVEL)
+    const from = barrelTip(pillboxAt(field), field.turn, rowOf(barrelOf('building', 4)), 0x200, LEVEL)
     const events: BattleEvent[] = []
     const gunner = {
       id: 99,
@@ -240,7 +250,7 @@ test.describe('the round leaves through its own carrier', () => {
 
   test('a pillbox tilted up has its tip inside its own walls', { tag: '@nodata' }, () => {
     const field = boxOf(record('PILLBOX'))
-    const from = barrelTip(field, rowOf(barrelOf('building', 4)), 0x200, LEVEL)
+    const from = barrelTip(pillboxAt(field), field.turn, rowOf(barrelOf('building', 4)), 0x200, LEVEL)
     expect(Math.hypot(from.x - field.x, from.z - field.z)).toBeLessThan(field.halfX)
     expect(from.y).toBeGreaterThan(field.top)
   })
@@ -314,7 +324,7 @@ test.describe('the round leaves the way the CARRIER points, not the pig', () => 
       },
       () => {}
     )
-    const from = barrelTip(field, rowOf(barrelOf('vehicle', 3)), 0x200, LEVEL)
+    const from = barrelTip(tankAt(field), field.turn, rowOf(barrelOf('vehicle', 3)), 0x200, LEVEL)
     expect(
       lobs.throwOne(pig, 0x200, 0xfff, { from, ...barrelBearing('vehicle', field, 0x200, LEVEL), carrier: tank.id })
     ).toBe(true)
@@ -348,7 +358,7 @@ test.describe('the round leaves the way the CARRIER points, not the pig', () => 
       },
       () => {}
     )
-    const from = barrelTip(field, rowOf(barrelOf('building', 4)), 0, LEVEL)
+    const from = barrelTip(pillboxAt(field), field.turn, rowOf(barrelOf('building', 4)), 0, LEVEL)
     const pig = seated(field, 45)
     expect(bullets.fire(pig, 0, { from, ...barrelBearing('building', field, 0, LEVEL), carrier: pillbox.id })).toBe(true)
     // 45's first round leaves on frame 20 of its burst (weapons/fire/burst.md,
@@ -478,7 +488,7 @@ test.describe("a leaning hull's round leaves along its leaning barrel", () => {
     const e = 0x200
     const p = 120
     const lean = { pitch: -p, roll: 0 }
-    const from = barrelTip(field, rowOf(barrelOf('vehicle', 3)), e, lean)
+    const from = barrelTip(tankAt(field), field.turn, rowOf(barrelOf('vehicle', 3)), e, lean)
     const mounted = { from, ...barrelBearing('vehicle', field, e, lean), carrier: tank.id }
     // The sights' own angle is `e`: the round does not take it.
     expect(lobs.throwOne(pig, e, 0xfff, mounted)).toBe(true)
@@ -532,7 +542,7 @@ test.describe("a leaning hull's round is born at its leaning tip", () => {
       for (const e of TILTS) {
         for (const turn of TURNS) {
           // A NEGATIVE pitch lifts the nose (lib/game/hullFrame.ts).
-          const at = barrelTip(box(turn), row, e, { pitch: -p, roll: 0 })
+          const at = barrelTip(CENTRE, turn, row, e, { pitch: -p, roll: 0 })
           const along = row.forward + row.tip * Math.cos(rad(e))
           const rise = row.up + row.tip * Math.sin(rad(e))
           const ahead = along * Math.cos(rad(p)) - rise * Math.sin(rad(p))
@@ -559,7 +569,7 @@ test.describe("a leaning hull's round is born at its leaning tip", () => {
     for (const r of LEANS) {
       for (const e of TILTS) {
         for (const turn of TURNS) {
-          const at = barrelTip(box(turn), row, e, { pitch: 0, roll: r })
+          const at = barrelTip(CENTRE, turn, row, e, { pitch: 0, roll: r })
           const along = row.forward + row.tip * Math.cos(rad(e))
           const rise = row.up + row.tip * Math.sin(rad(e))
           const aside = rise * Math.sin(rad(r))
@@ -586,8 +596,8 @@ test.describe("a leaning hull's round is born at its leaning tip", () => {
     ]) {
       for (const e of TILTS) {
         for (const turn of TURNS) {
-          const at = barrelTip(box(turn), row, e, lean)
-          const hinge = barrelTip(box(turn), { ...row, tip: 0 }, e, lean)
+          const at = barrelTip(CENTRE, turn, row, e, lean)
+          const hinge = barrelTip(CENTRE, turn, { ...row, tip: 0 }, e, lean)
           const way = barrelBearing('vehicle', box(turn), e, lean)
           const level = Math.cos(rad(way.aim)) * row.tip
           const what = `lean ${lean.pitch}/${lean.roll}, e ${e}, turn ${turn}`
@@ -615,7 +625,7 @@ test.describe("a leaning hull's round is born at its leaning tip", () => {
       const row = rowOf(barrelOf(mount, kind))
       for (const turn of TURNS) {
         for (const e of [-0x200, 0, 0x200, 0x400]) {
-          const at = barrelTip(box(turn), row, e, LEVEL)
+          const at = barrelTip(CENTRE, turn, row, e, LEVEL)
           const along = row.forward + row.tip * Math.cos(rad(e))
           const what = `${mount} ${kind}, turn ${turn}, e ${e}`
           expect(at.x, what).toBeCloseTo(Math.cos(turn) * along, 9)

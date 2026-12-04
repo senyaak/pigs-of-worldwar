@@ -2,7 +2,9 @@
 // each carrier that has one (lib/game/barrel.ts).
 //
 // The carrier's art is the map record's own mesh (three/props.ts); this module
-// moves it to where the engine says its box now is (`BattleSnapshot.mounts`),
+// moves it to where the engine says its body now is (`BattleSnapshot.mounts`,
+// lib/game/mountCentre.ts) — a hull's art at its body's centre, so on flat
+// ground its lowest quarter is under the ground (`objects/vehicle-art.md`) —
 // leans a hull the way the engine says it lies on the ground
 // (lib/game/hullLean.ts), and hangs the barrel's model on it as a child, so the
 // barrel goes round and leans with the carrier and tilts about its own hinge.
@@ -77,8 +79,9 @@ export function createMountArt(objects: readonly MapObject[], props: MapProps): 
       const carrier = props.meshOf(mount.id)
       if (!carrier) continue
       carrier.position.x = mount.x
-      // …at the height the engine set it down at — the box's middle, which is
-      // where the art was placed to begin with (three/props.ts, `boxOf`).
+      // …at the height of its body: a hull's centre where the engine set it
+      // down, 96 over flat ground, with nothing added (`objects/vehicle-art.md`,
+      // the draw 0x45E110 reads the body's position at 0x45E122).
       carrier.position.y = mount.y
       carrier.position.z = mount.z
       // The same turn the box carries, which is the art's own
