@@ -46,42 +46,9 @@ import { overlap, turnedBox } from './orientedBox'
 import type { Oriented, Vec } from './orientedBox'
 import type { HullTilt } from './hullFrame'
 import type { Pig } from './game'
+import type { HullShape } from './vehicles'
 import { PIG_RADIUS } from './obstacles'
 import type { Obstacle } from './obstacles'
-
-/**
- * **One kind's box, as three half-extents in world units.**
- *
- * `along` is the hull's own x — the axis the drive moves it along (0x49BB04) and
- * the model's long one — `across` its z, `up` the vertical.
- */
-export interface HullShape {
-  along: number
-  up: number
-  across: number
-}
-
-/**
- * `[exe]` objects/vehicle-collision.md § The body and its box: the three
- * half-extents each kind's resize leaves on its collider (the jump table at
- * 0x499EFC; the sizes are halved by 0x405650 into `[shape+0x20..+0x28]`).
- *
- * World units as read: the five ground probes use the same three numbers and
- * add them to the hull's world position (0x49E4D4), and a TANK's 192 across
- * matches its drawn half-width, about 188 (`objects/barrels.py`, quoted in the
- * note: z −375..378 as stored, which is twice the drawn size), and its
- * record's own box, 384 wide.
- * Indexed by the vehicle kind of lib/game/vehicles.ts.
- */
-export const HULL_SHAPES: readonly HullShape[] = [
-  { along: 384, up: 192, across: 192 }, // 0 AMLAUNCH, 0x499CBF
-  { along: 320, up: 192, across: 192 }, // 1 AM_TANK, 0x499CE0
-  { along: 512, up: 192, across: 256 }, // 2 BOAT, 0x499D01
-  { along: 352, up: 192, across: 192 }, // 3 TANK, 0x499D1F
-  { along: 384, up: 192, across: 256 }, // 4 CARRY, 0x499D3D
-  { along: 1024, up: 1024, across: 1024 }, // 5 AIRSHIP1, 0x499D5B
-  { along: 384, up: 256, across: 512 } // 6 PP1, 0x499D79
-]
 
 /** Where the hull's body is: its centre (game Y-down), its BOX yaw — the
  * model's own, whose +x points along `(cos turn, −sin turn)`

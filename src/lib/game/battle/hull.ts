@@ -3,7 +3,8 @@
 // and a pig it touches is run over or taken aboard (lib/game/ram.ts).
 
 import { driveStep, hullTurn } from '../drive'
-import { HULL_SHAPES, hullContacts } from '../hullBody'
+import { hullContacts } from '../hullBody'
+import { HULL_SHAPES } from '../vehicles'
 import type { HullContact } from '../hullBody'
 import { leanDriven, leanDrivenTo } from '../hullLean'
 import { bodyOf, boxHeight, setDownBox } from '../hullSetDown'

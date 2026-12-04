@@ -4,7 +4,8 @@
 // then leaned (lib/game/hullSetDown.ts), then tested for a solid contact, which
 // takes the frame back (lib/game/hullBody.ts).
 
-import { HULL_SHAPES, hullBlocked } from '../hullBody'
+import { hullBlocked } from '../hullBody'
+import { HULL_SHAPES } from '../vehicles'
 import { leanSettle, leans, settlesNow } from '../hullLean'
 import { setDownInPlace } from '../hullSetDown'
 import type { Building } from '../indoors'

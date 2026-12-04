@@ -22,7 +22,7 @@
 //
 // Pure, game space, Y-down.
 
-import { HULL_SHAPES } from './hullBody'
+import { HULL_SHAPES } from './vehicles'
 import { leans } from './hullLean'
 import type { Building } from './indoors'
 import type { Point } from './pose'

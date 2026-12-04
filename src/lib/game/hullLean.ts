@@ -37,8 +37,8 @@
 // Pure, game space, Y-down.
 
 import { FRAME_SECONDS } from './ballistics'
-import { HULL_SHAPES } from './hullBody'
-import type { HullShape } from './hullBody'
+import { HULL_SHAPES } from './vehicles'
+import type { HullShape } from './vehicles'
 import { leanBasis } from './hullFrame'
 import type { HullTilt } from './hullFrame'
 import { cornerProbes } from './hullProbes'
