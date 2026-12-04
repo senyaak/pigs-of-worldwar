@@ -14,6 +14,7 @@
 
 import { DAMAGE_UNIT, advanceShot, damageOf, fireShot, firesOn, projectileOf, spentShot } from './projectile'
 import { dousedByWater } from './waterContact'
+import { ROUND_SMOKE, roundSmokes } from './hurtSmoke'
 import type { Cadence, Shot } from './projectile'
 import { PIG_RADIUS } from './obstacles'
 import type { Obstruction } from './obstacles'
@@ -379,6 +380,11 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       } else if (covered) {
         return 'hard'
       }
+      // A FLAME-THROWER round leaves the pig smoking for at least 125 frames,
+      // 14's kind 0x17 and the pillbox 46's 0x2D alike, an absorbed round
+      // included: the case 0x478773 runs ahead of the hit counter
+      // (lib/game/hurtSmoke.ts).
+      if (row !== null && roundSmokes(row.kind)) emit({ kind: 'scorched', pig: pig.id, frames: ROUND_SMOKE })
       // …and the KNOCK, along the round's own line (SHOT_SHOVE above). The
       // exe's `0x4A9260` is an ADD (`weapons/fire/hit-by-projectile.md`,
       // 0x478AA1): the round's knock goes on top of the speed the body has

@@ -88,6 +88,15 @@ export interface DebugHooks {
   /** Each of their sprites as last drawn: WORLD space, with its cloud's authored
    * colour and age (three/hoofPuffs.ts). */
   hoofPuffs(): { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+  /** Lay a hurt pig's puffs out as they are, or as if none were up
+   * (three/hurtSmokeArt.ts). */
+  paintHurtSmoke(live: boolean): void
+  /** Each of their particles as last drawn: WORLD space, with its authored
+   * colour, age and drawn width (three/hurtSmokeArt.ts). */
+  hurtSmoke(): { x: number; y: number; z: number; colour: [number, number, number]; age: number; width: number }[]
+  /** Every pig still smoking, by id, and the exe frames it has left
+   * (lib/game/hurtSmoke.ts). */
+  smoking(): { pig: number; left: number }[]
   /** What the map script is still holding back, and what is in the air. */
   script(): { absent: number[]; falling: number }
   /** How many bullets are in flight (three/shots.ts). */
@@ -168,6 +177,8 @@ export interface DebugHooks {
   /** Take the acting pig off the picture, or put it back — until the next
    * frame, which draws it as the battle says (three/battle/watch.ts). */
   paintActing(live: boolean): void
+  /** …and every pig, the same way. */
+  paintPigs(live: boolean): void
   /** The weapon in the acting pig's hand, off the drawn node (three/heldWeapon.ts):
    * its model's name and the centre and radius of its bounds, world space; null
    * when the hand is empty. */

@@ -9,6 +9,7 @@ import type { Chase } from '../chase'
 import type { DropInArt } from '../dropIn'
 import type { Faces } from '../faces'
 import type { HoofPuffArt } from '../hoofPuffs'
+import type { HurtSmokeArt } from '../hurtSmokeArt'
 import type { JetpackArt } from '../jetpackArt'
 import type { MapProps } from '../props'
 import type { RemainsArt } from '../remains'
@@ -28,6 +29,8 @@ export interface SceneListeners {
   subject: Subject
   /** The puffs the hooves throw (three/hoofPuffs.ts). */
   hoofPuffArt: HoofPuffArt
+  /** …and the puffs a hurt pig lets go (three/hurtSmokeArt.ts). */
+  hurtSmokeArt: HurtSmokeArt
   /** Every pig's face, which a blow sets (three/faces.ts). */
   faces: Faces
   /** Built after the engine, and asked for only when a death has finished. */
@@ -57,6 +60,7 @@ export const listen = (scene: SceneListeners): void => {
     onCollected,
     subject,
     hoofPuffArt,
+    hurtSmokeArt,
     faces,
     remainsArt,
     jetpackArt
@@ -113,6 +117,9 @@ export const listen = (scene: SceneListeners): void => {
       // A HOOF HAS LANDED, and it throws the ground's puff where it touched
       // (lib/game/hoofPuff.ts; the sound is the audio's half of the same event).
       stepped: ({ at, surface }) => hoofPuffArt.throw(at, surface),
+      // A HURT PIG SMOKES: effect 0x26 where the engine rolled it
+      // (lib/game/hurtSmoke.ts, lib/game/hurtPuff.ts).
+      smoked: ({ at }) => hurtSmokeArt.puff(at),
       // A BLOW LANDED: the pig's face is set on the spot (lib/game/face/hit.ts).
       hit: ({ pig, by }) => faces.hit(pig, by),
       crateSent: ({ id }) => airDropArt.open(id),
