@@ -307,6 +307,7 @@ test.describe('R2 the presses in the fire ladder', () => {
     const situation: Situation = {
       ending: false,
       dropping: false,
+      missing: false,
       starting: false,
       inventory: false,
       locked: true,

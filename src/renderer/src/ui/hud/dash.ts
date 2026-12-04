@@ -20,6 +20,8 @@ export interface DashState {
   fans: Sprite[]
   /** The same heart baked poisoned-green — swapped in per plate, never both. */
   sickHeart: Sprite | null
+  /** …and baked frozen-blue (lib/game/heartTint.ts). */
+  coldHeart: Sprite | null
   loaded: boolean
   /** Seconds of plate still owed to a pig that has just been hurt. */
   hurtFor: number
@@ -44,6 +46,7 @@ export const createDashState = (): DashState => ({
   digits: [],
   fans: [],
   sickHeart: null,
+  coldHeart: null,
   loaded: false,
   hurtFor: 0,
   heartBeat: 0,

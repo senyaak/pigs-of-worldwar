@@ -104,7 +104,7 @@ export interface Squad {
    * rather than read, so this module owes `ui/` nothing. `acting` is the SIDE
    * whose turn it is: an espionage pig of any other side goes unlabelled, the
    * same test that takes its blip off the map (lib/game/scanner.ts).
-   * `poisoned` is the gas's bite, asked of the engine — this module holds no
+   * `status` is the gases' bits, asked of the engine — this module holds no
    * status of its own, it only projects. */
   plates(
     camera: THREE.Camera,
@@ -112,7 +112,7 @@ export interface Squad {
     height: number,
     lift: number,
     acting: number,
-    poisoned: (pig: Pig) => boolean
+    status: (pig: Pig) => { poisoned: boolean; frozen: boolean }
   ): PigPlate[]
   /**
    * This pig's body is GONE — its death has finished playing out
@@ -288,7 +288,7 @@ export function fieldSquad(
       members
         .filter((soldier) => soldier !== except)
         .map((soldier) => ({ ...soldier.pig.position })),
-    plates(camera, width, height, lift, acting, poisoned) {
+    plates(camera, width, height, lift, acting, status) {
       const at = new THREE.Vector3()
       const out: PigPlate[] = []
       for (const soldier of members) {
@@ -325,7 +325,7 @@ export function fieldSquad(
           // The team's colour by SKIN, not nation — the art's own index, the
           // way every table of the exe's is keyed (lib/game/nations.ts).
           colour: SKIN_COLOURS[skinOf(soldier.nation)] ?? [255, 255, 255],
-          poisoned: poisoned(soldier.pig)
+          ...status(soldier.pig)
         })
       }
       return out

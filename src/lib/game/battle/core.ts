@@ -11,6 +11,7 @@ import { TIP_LIFT, barrelBearing, barrelOf, barrelTip } from '../barrel'
 import type { BattleParts } from '../battle'
 import { localBrain } from '../brainPort'
 import type { BrainPort } from '../brainPort'
+import { stillClock } from '../searchClock'
 import type { Intent } from '../controls'
 import { drowns } from '../drowning'
 import { createEjects } from '../ejectPig'
@@ -307,14 +308,17 @@ export function createCore(parts: BattleParts): BattleCore {
    * Left out by the caller, one is seated here that thinks on the step it is
    * asked — which is exactly what the engine did before the brain got a
    * process of its own, so every headless run reads the same. The app hands
-   * in a port to that process instead.
+   * in a port to that process instead. Its path searches run on the still
+   * clock, every one to its end, so the same seed plays the same
+   * (lib/game/searchClock.ts).
    */
   const brain: BrainPort =
     parts.brain ??
     localBrain(
       createGruntBrain(),
       { query, obstacles: scenery.obstacles, water: waterMemo, objects: scenery.objects },
-      seeded(parts.brainSeed ?? DEFAULT_SEED)
+      seeded(parts.brainSeed ?? DEFAULT_SEED),
+      stillClock
     )
 
   return {

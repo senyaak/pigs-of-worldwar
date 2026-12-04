@@ -18,6 +18,7 @@ import type { Order } from './orders'
 import type { Thought } from './ai'
 import type { Outcome, Refusal } from './actuator'
 import type { HitBy } from './face/hit'
+import type { GasCloud } from './gasCloud'
 
 /**
  * A pig, as it travels: its id and nothing else (lib/game/game.ts).
@@ -191,13 +192,15 @@ export type BattleEvent =
    * itself is a POLL like the fuse's tick (contracts/sound.ts). */
   | { kind: 'gasStreaming'; at: Point }
   /** …one little cloud let go — every 5th frame while the canister lives, and
-   * once more at the pop (lib/game/gas.ts). The picture, not the touch. */
-  | { kind: 'gasPuffed'; at: Point }
+   * once more at the pop (lib/game/gas.ts). The picture, not the touch;
+   * `cloud` is which effect it is, the poison's green 0x5E or the freeze's
+   * cyan 0x5D. */
+  | { kind: 'gasPuffed'; at: Point; cloud: GasCloud }
   /** …and the canister's own end: one last puff and a pop — the exe plays
    * I_BULIT1 at half volume there (0x432d83) and there is NO blast. */
   | { kind: 'gasPopped'; at: Point }
-  /** The gas TOUCHED this pig — the once-per-throw service: fifteen points
-   * flat, the Sneeze, and the poison bit (lib/game/gas.ts). The damage
+  /** The gas TOUCHED this pig — the once-per-throw service: the row's flat
+   * points, the Sneeze, and the cloud's bit (lib/game/gas.ts). The damage
    * itself rides `damaged` as usual; this is the moment for anything that
    * wants the cough. */
   | { kind: 'gassed'; pig: PigId; at: Point }
@@ -205,6 +208,17 @@ export type BattleEvent =
    * (lib/game/poison.ts). Ten points at every one of this pig's own turns
    * until something heals it. */
   | { kind: 'poisoned'; pig: PigId }
+  /** …and the FREEZE went on — newly set, not a refresh (lib/game/freeze.ts).
+   * The side misses the turn this pig's slot next comes up on. */
+  | { kind: 'frozen'; pig: PigId }
+  /**
+   * MODE 3, "CAN'T SELECT ANY PIGS THIS TURN": the handover reached a frozen
+   * pig and its side loses the turn (lib/game/battle/missedTurn.ts). `pig` is
+   * the one whose slot it was, `player` its side. No turn begins, so nobody
+   * says the opening line (`Pig::React(7)` is only for a pig that can act,
+   * 0x4911E0).
+   */
+  | { kind: 'turnMissed'; pig: PigId; player: number }
   /** A POCKET was PICKED: the whole slot crossed, the victim none the wiser
    * — no reaction is the exe's own shape (lib/game/pickpocket.ts). The
    * thief's laugh hangs here (P_LAUGH1-3 at 60, the arm's own roll). */

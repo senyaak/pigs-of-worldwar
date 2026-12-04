@@ -29,8 +29,8 @@
 // (`objects/vehicle-art.md`, lib/game/mountCentre.ts), `up/2` over the box's
 // bottom.
 //
-// The exe writes the height back as a whole number (0x49E767..0x49E788); the
-// remake keeps the fraction, which no eye can see.
+// **The height is written back as a WHOLE number of the exe's units**, half
+// a unit of ours (`wholeSetDown`).
 //
 // Pure, game space, Y-down.
 
@@ -42,16 +42,12 @@ import type { Ground, HullFootprint } from './hullLean'
 import { hullProbes } from './hullProbes'
 import type { Building } from './indoors'
 import type { Obstacle, ObstaclePose } from './obstacles'
+import { fromExeY, toExeY } from './terrain'
 
-/** The exe body's centre, Y-down, when the hull is set down here (`0x49E720`):
- * `up/2` above the highest ground under its five probes, the probes turned by
- * the hull's yaw and lean. */
-export function setDownBody(
-  at: HullFootprint,
-  lean: HullTilt,
-  shape: HullShape,
-  ground: Ground
-): number {
+/** Where the probes ask the body's centre to be, Y-down, before the exe's
+ * whole-number write-back: `up/2` above the highest ground under its five
+ * probes, the probes turned by the hull's yaw and lean. */
+export function probesBody(at: HullFootprint, lean: HullTilt, shape: HullShape, ground: Ground): number {
   const rotate = leanBasis(at.turn, lean)
   let body = Infinity
   for (const local of hullProbes(shape)) {
@@ -64,16 +60,67 @@ export function setDownBody(
   return body
 }
 
+/**
+ * **The height the set-down writes back**, a whole number OF THE EXE'S
+ * vertical units — half a unit of ours: where the probes ask for (`asked`),
+ * cut TOWARD the whole part of the height the body had (`was`).
+ *
+ * `[exe]` objects/vehicle-collision.md § The contact gather and § Setting the
+ * hull down: the gather takes the body's height cut toward zero
+ * (0x49E3EB, 0x4AE390 sets the FPU to truncate), and each probe's clearance
+ * over the ground is cut toward zero again (0x49E53D); the set-down takes the
+ * least of them off the body's height cut toward zero (0x49E762, 0x49E767)
+ * and writes that whole number back (0x49E769..0x49E783). A cut toward zero
+ * keeps order, so the least cut clearance is the least clearance cut: the
+ * height is `w − trunc(w − asked)`, `w` the old height's whole part. So the
+ * fraction is cut off on the side the hull came from: moved down onto lower
+ * ground it stops short of it by less than one of the exe's units, and moved
+ * up the same.
+ *
+ * Those heights are the exe's own, twice ours (`HEIGHT_SCALE`, lib/game/
+ * terrain.ts): the body here is game space, the ground under its probes the
+ * remake's, so the cut is taken in the exe's units (`toExeY` in, `fromExeY`
+ * out). The exe's Y is up and ours down; a cut toward zero is odd, so the
+ * sign does not change the height.
+ *
+ * `[gap]` Not built here (#518): the ground under each probe is also asked at
+ * whole x and z and answered as a whole number (0x49E50F, 0x49E51D,
+ * 0x49E52E).
+ */
+export function wholeSetDown(was: number, asked: number): number {
+  const whole = Math.trunc(toExeY(was))
+  return fromExeY(whole - Math.trunc(whole - toExeY(asked)))
+}
+
+/** The exe body's centre, Y-down, when the hull is set down here (`0x49E720`),
+ * from `was`, the body's centre before it: `up/2` above the highest ground
+ * under its five probes (`probesBody`), written back whole (`wholeSetDown`). */
+export function setDownBody(
+  at: HullFootprint,
+  lean: HullTilt,
+  shape: HullShape,
+  ground: Ground,
+  was: number
+): number {
+  return wholeSetDown(was, probesBody(at, lean, shape, ground))
+}
+
+/** The body's centre, Y-down, of a hull whose box stands here: the probes'
+ * depth, `up/2`, over the box's bottom. */
+export const bodyOf = (box: Pick<Obstacle, 'bottom'>, shape: HullShape): number => box.bottom - shape.up / 2
+
 /** The box's top and bottom when the hull is set down here: its bottom at the
- * probes' depth under the body, its own height kept. */
+ * probes' depth under the body, its own height kept. `was` is the body's
+ * centre before (`bodyOf` the box as it stood). */
 export function setDownBox(
   at: HullFootprint,
   lean: HullTilt,
   shape: HullShape,
   height: number,
-  ground: Ground
+  ground: Ground,
+  was: number
 ): Pick<Obstacle, 'top' | 'bottom'> {
-  const bottom = setDownBody(at, lean, shape, ground) + shape.up / 2
+  const bottom = setDownBody(at, lean, shape, ground, was) + shape.up / 2
   return { top: bottom - height, bottom }
 }
 
@@ -84,6 +131,7 @@ export const boxHeight = (box: Pick<Obstacle, 'top' | 'bottom'>): number => box.
  * the ground under it — the build's set-down (0x49E241) and the settle's
  * (0x49D5FA). */
 export function setDownInPlace(one: Pick<Building, 'box' | 'kind' | 'lean'>, ground: Ground): ObstaclePose {
-  const { top, bottom } = setDownBox(one.box, one.lean, HULL_SHAPES[one.kind], boxHeight(one.box), ground)
+  const shape = HULL_SHAPES[one.kind]
+  const { top, bottom } = setDownBox(one.box, one.lean, shape, boxHeight(one.box), ground, bodyOf(one.box, shape))
   return { x: one.box.x, z: one.box.z, turn: one.box.turn, top, bottom }
 }

@@ -1,0 +1,201 @@
+// PHASE 002 — 24 FREEZE in a whole battle: a frozen pig's side MISSES the turn
+// that pig's slot comes up on, the card ">S MISSES A TURN!" holds the battle,
+// and the next side plays. Plain Node, no app, no renderer.
+//
+// `weapons/gas.md` § FREEZE in the disasm repo. The bit, the card's clock and
+// the touch are unit/freeze.spec.ts and unit/gas.spec.ts; this is the wiring —
+// the handover asking the side's next pig (lib/game/battle/handover.ts), the
+// per-turn pass that thaws it, the card's beat (lib/game/battle/missedTurn.ts)
+// and the heal — on a real map with every side the machine's, each told to do
+// nothing but pass. What it looks like is e2e/002/freeze-paint.spec.ts.
+
+import path from 'node:path'
+import { existsSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+
+import { GAME_DIR } from '../launch'
+import { loadClips, loadGameText, loadMapObjects, loadModel, loadTerrain } from '../../src/main/assets'
+import { nations } from '../../src/lib/game/teams'
+import { fielded, mapSquads, musterGame } from '../../src/lib/game/muster'
+import { buildQuery, createEngine } from '../../src/lib/game/engine'
+import type { Engine } from '../../src/lib/game/engine'
+import { createBus } from '../../src/lib/game/events'
+import type { BattleBus, BattleEvent } from '../../src/lib/game/events'
+import { bodyExtent } from '../../src/lib/game/body'
+import type { BrainPort, Decision } from '../../src/lib/game/brainPort'
+import type { Game } from '../../src/lib/game/game'
+import { passOrder } from '../../src/lib/game/orders'
+import { POISON_PER_TURN } from '../../src/lib/game/poison'
+import { MISSED_TURN_FLOOR_SECONDS, MISSED_TURN_SECONDS } from '../../src/lib/game/missedTurn'
+
+const MAP = 'TRENCH'
+const FRAME = 1 / 15
+const GRUNT = 'pcgru_me'
+
+/** A brain that only ever passes (lib/game/orders.ts, `passOrder`). */
+const passing = (game: Game): BrainPort => {
+  let answer: Decision | null = null
+  return {
+    ask() {
+      answer = { order: passOrder(game.currentPig.holding), thought: null }
+    },
+    answer() {
+      const given = answer
+      answer = null
+      return given
+    },
+    thinking: () => false,
+    drop() {
+      answer = null
+    },
+    reset() {
+      answer = null
+    },
+    close() {}
+  }
+}
+
+interface Built {
+  engine: Engine
+  game: Game
+  bus: BattleBus
+  heard: BattleEvent[]
+}
+
+const build = async (): Promise<Built> => {
+  const maps = path.join(GAME_DIR, 'Maps')
+  const chars = path.join(GAME_DIR, 'Chars')
+  const terrain = await loadTerrain(path.join(maps, `${MAP}.PMG`))
+  const loaded = await loadMapObjects(path.join(maps, `${MAP}.POG`))
+  const clips = await loadClips(chars)
+  const teams = nations(await loadGameText(GAME_DIR, 'fetext'))
+  const art = await loadModel(path.join(chars, 'british.mad'), GRUNT)
+  const objects = fielded(loaded.objects)
+  const query = buildQuery(terrain.blocks, terrain.textures)
+  const game = musterGame({
+    squads: mapSquads(objects, teams, []),
+    map: MAP,
+    ground: query,
+    bodyOf: () => bodyExtent(art.model.positions)
+  })
+  const heard: BattleEvent[] = []
+  const bus = createBus()
+  bus.on((event) => heard.push(event))
+  const engine = createEngine({
+    world: {
+      game,
+      blocks: terrain.blocks,
+      terrainArt: terrain.textures,
+      objects,
+      clips,
+      skeleton: art.skeleton,
+      map: MAP,
+      parachutes: false
+    },
+    query,
+    seed: 7,
+    onChanged: () => {},
+    bus,
+    computer: () => true,
+    brain: passing(game)
+  })
+  while (engine.dropIn.running()) engine.update(FRAME)
+  return { engine, game, bus, heard }
+}
+
+/** Step until `done` says so, at most `seconds` of battle; true if it did. */
+const stepUntil = (engine: Engine, done: () => boolean, seconds: number): boolean => {
+  for (let f = 0; f < seconds / FRAME; f++) {
+    if (done()) return true
+    engine.update(FRAME)
+  }
+  return done()
+}
+
+test.beforeEach(() => {
+  if (!existsSync(path.join(GAME_DIR, 'warhogs_.exe'))) test.skip(true, `no game install at ${GAME_DIR}`)
+})
+
+test('a frozen pig\'s side misses the turn its slot comes up on, the pass thaws it, and the next side plays', async () => {
+  test.setTimeout(120_000)
+  const { engine, game, heard } = await build()
+  expect(game.players.length, `${MAP} fields two sides or more`).toBeGreaterThan(1)
+  // Side 0 is playing; every pig of side 1 is frozen, so whichever its slot
+  // holds is, and one of them poisoned as well.
+  const side = game.players[1]
+  for (const pig of side.pigs) engine.freeze.afflict(pig)
+  for (const pig of side.pigs) engine.poison.afflict(pig)
+  const healthBefore = new Map(side.pigs.map((pig) => [pig.id, pig.health]))
+
+  const from = heard.length
+  const missedAt = (): number => heard.findIndex((event, at) => at >= from && event.kind === 'turnMissed')
+  expect(stepUntil(engine, () => missedAt() >= 0, 60), 'side 1 missed a turn').toBe(true)
+  const missed = heard[missedAt()]
+  if (missed.kind !== 'turnMissed') throw new Error('not the missed turn')
+  // exe: weapons/gas.md § FREEZE, 0x48F8E0 — `Pig::CanTakeTurn` on the side's
+  // next pig is false, mode 3: it is side 1's turn and that pig's slot.
+  expect(missed.player).toBe(1)
+  expect(game.currentPig.id).toBe(missed.pig)
+  // …and NO turn begins for it: mode 4's card and `Pig::React(7)` are only
+  // for a pig that can act (0x4911E0).
+  expect(heard.slice(from).some((event) => event.kind === 'turnBegan' && event.player === 1)).toBe(false)
+  // (The first turn's own card, side 0's, went up as the drop ended.)
+  // exe: 0x48F91F — the per-turn pass runs on the frozen pig: its freeze arm
+  // clears the bit (0x4703D2..0x470403) and the poison's bites (0x47040A).
+  const pig = game.currentPig
+  expect(engine.freeze.frozen(pig), 'the pass thawed it').toBe(false)
+  expect(pig.health).toBe((healthBefore.get(pig.id) ?? 0) - POISON_PER_TURN)
+  for (const other of side.pigs) if (other !== pig) expect(engine.freeze.frozen(other), other.name).toBe(true)
+  // The card is up, and it is not GET READY.
+  expect(engine.battle.situation()).toMatchObject({ missing: true, starting: false })
+  expect(engine.battle.view().missing).toBe(true)
+
+  // exe: 0x491093 — nobody presses anything, so the card leaves at 498
+  // hundredths, through `Game::NextTurn` (0x4910A1): the NEXT SIDE's turn.
+  let waited = 0
+  const cardAt = missedAt()
+  const began = (): boolean => heard.slice(cardAt).some((event) => event.kind === 'turnBegan')
+  while (!began() && waited < 10) {
+    engine.update(FRAME)
+    waited += FRAME
+  }
+  expect(began(), 'a turn began after the card').toBe(true)
+  expect(waited).toBeGreaterThan(MISSED_TURN_SECONDS - FRAME)
+  expect(waited).toBeLessThan(MISSED_TURN_SECONDS + 2 * FRAME)
+  const next = heard.slice(cardAt).find((event) => event.kind === 'turnBegan')
+  if (next?.kind !== 'turnBegan') throw new Error('no turn began')
+  expect(next.player, 'the whole side lost its turn').toBe(2 % game.players.length)
+  expect(engine.battle.view().missing).toBe(false)
+})
+
+test('a key cuts the card past two seconds and not before; a heal thaws a frozen pig', async () => {
+  test.setTimeout(120_000)
+  const { engine, game, bus, heard } = await build()
+  for (const pig of game.players[1].pigs) engine.freeze.afflict(pig)
+  expect(stepUntil(engine, () => engine.battle.view().missing, 60), 'side 1 missed a turn').toBe(true)
+  const from = heard.length
+  // exe: weapons/gas.md § FREEZE, 0x491079 — no input counts in the first 200
+  // hundredths.
+  let up = 0
+  while (up < MISSED_TURN_FLOOR_SECONDS - 4 * FRAME) {
+    engine.update(FRAME)
+    up += FRAME
+  }
+  engine.battle.cutMissedTurn()
+  engine.update(FRAME)
+  expect(engine.battle.view().missing, 'a key before two seconds is turned away').toBe(true)
+  // …past them, any input leaves (0x491085..0x4910A1).
+  for (let f = 0; f < 6; f++) engine.update(FRAME)
+  engine.battle.cutMissedTurn()
+  engine.update(FRAME)
+  expect(engine.battle.view().missing, 'a key past two seconds cuts the card').toBe(false)
+  expect(heard.slice(from).some((event) => event.kind === 'turnBegan')).toBe(true)
+
+  // exe: 0x4680A6 — `Pig::Heal`'s tail zeroes the status word: any heal thaws,
+  // at full health too (the heals gate on a deficit OR a status, 0x467FE3).
+  const frozen = game.players[1].pigs.find((one) => engine.freeze.frozen(one))
+  expect(frozen, 'a side-1 pig still frozen').toBeDefined()
+  if (!frozen) return
+  bus.emit({ kind: 'healed', at: frozen.position, amount: 0, pig: frozen.id })
+  expect(engine.freeze.frozen(frozen)).toBe(false)
+})
