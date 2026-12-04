@@ -10,6 +10,7 @@ import type { LocomotionState } from '../locomotion'
 import { mountBarrel } from '../mounts'
 import { isDummySide } from '../provingDummies'
 import { sargeAtTurnStart } from '../sergeant'
+import { pickupCap } from '../skipLadder'
 import type { BattleCore } from './core'
 import { watchable } from './ending'
 import { standing } from './sargeBeat'
@@ -123,7 +124,28 @@ export const handOver = (core: BattleCore): void => {
   // already what ends a turn (the ranOut test below), which is the FAQ's
   // own wording: a poisoned pig under ten dies the moment it takes its turn.
   poison.turnStarted(game.currentPig)
+  ladderAtTurnStart(core)
   announceTurn(core)
+}
+
+/**
+ * **THE SKIP-TURN LADDER** at the top of the turn (0x496EB7..0x4972F9,
+ * lib/game/skipLadder.ts): a computer pig that has passed enough turns in a
+ * row finds a crate at its feet.
+ */
+const ladderAtTurnStart = (core: BattleCore): void => {
+  const { game, scenery, computerTurn } = core
+  const pig = game.currentPig
+  const rung = core.skipLadder.turnStarted(pig, {
+    // vtbl+0x18 answering 2 (0x496ED6, `army/team-kind.md`): the side the
+    // machine plays, latched by `focus` above.
+    computer: computerTurn(),
+    pickups: scenery.alive(),
+    cap: pickupCap(game.playerCount)
+  })
+  // At the pig's own position (0x496F4A..0x496FA0 hand the constructor its
+  // coordinates), its soles the ground the crate stands on.
+  if (rung !== null) scenery.handOut(rung.skill, rung.amount, pig.position)
 }
 
 /**
