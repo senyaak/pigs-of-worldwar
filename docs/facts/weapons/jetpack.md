@@ -126,10 +126,10 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
 - `[gap]` **The reach is the candidate's.** The sphere-against-box test that
   follows (0x404200) narrows it at the rim by up to the box's own size, as the
   pack's pose lies; its face routine 0x405C80 is unread
-  (`movement/collision-box.md` § Open).
+  (`movement/collision-box.md` § Open; senyaak/pigs-disasm#324).
 - `[gap]` **A blown pack whose last move ends in water** bursts: whether that
   frame's douse (0x437CCE, which asks no state) reaches the pack before the
-  blast's state 6 is not read.
+  blast's state 6 is not read (senyaak/pigs-disasm#325).
 - `[gap]` What the physics does to an UNARMED pack that meets a body — slide,
   stop or bounce — is not read (senyaak/pigs-disasm#125); the engine flies it
   on through.
