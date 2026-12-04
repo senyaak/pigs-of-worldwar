@@ -40,11 +40,15 @@
   cluster has burst it reaches every bomblet, and after one bomblet has gone
   off on its own, the one made before it and those after. `lib/game/shotChain.ts`,
   kept by `lobs.ts`; `unit/handDetonate.spec.ts`, `unit/cluster.spec.ts`.
-- `[gap]` **A press does not turn away a shot still arming.** 0x435B90's
-  entry turns away a shot in state 0, its arming frames (0x435BB3..0x435BC0;
-  `weapons/missiles.md` § The HAND-DETONATE), so a press in a grenade's or a
-  bomblet's first frames should neither set it off nor pass on down its
-  chain. `detonateNow` in `lobs.ts` has no such test and takes it.
+- `[exe]` **A press does nothing to a shot still arming.** 0x435B90's entry
+  turns away a shot in state 0, its row's +0x14 arming frames
+  (0x435BB3..0x435BC0; `weapons/missiles.md` § The HAND-DETONATE), and the
+  run down the chain ends there. So a press in a grenade's or a bomblet's
+  first three frames neither sets it off nor passes on down its chain, and a
+  press from the third frame on bursts it. The airburst itself has no arming
+  frames (row 0 +0x14 is 0, state 2 from the constructor, 0x43200C), so a
+  press on its first frame bursts it. `armed` in `lib/game/grenade.ts`, read
+  by `detonateNow` in `lobs.ts`; `unit/armingPress.spec.ts`.
 - `[gap]` **Its bursts are drawn as a grenade's.** The shell's effect 0x5A is
   parameter row 3 and its children's 0x4A is row 6 (`weapons/cluster.md`);
   `effectField.ts` draws neither row for those ids and falls to row 0, and so
