@@ -16,8 +16,9 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   guided missile (`lib/game/handRow.ts`). Every turn opens in mode 4 on the
   blade row, 1500 / 800 (0x48FB2E, 0x48FB51), and nothing in a turn leaves
   the chase standing when the pig can move (`weapons/fire/empty-hand-camera.md`:
-  the two calls that take mode 0, 0x4661D8 and 0x49766C, both hand back to
-  mode 4). A player chooses 34 from the skill menu, and opening the menu
+  the four calls that take mode 0, for a crate dropped or set down, 0x4661D8,
+  0x49766C, 0x49738F and 0x464BBD, all hand back to mode 4 on the acting pig
+  before it can move). A player chooses 34 from the skill menu, and opening the menu
   puts the drawn skill away first, which stamps the blade row for every
   drawn skill but 62 (0x492A6E, 0x493D2A, 0x493D0F;
   `weapons/fire/weapon-in-hand-stamp.md`): a player's view opens from the

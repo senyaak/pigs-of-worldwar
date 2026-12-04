@@ -204,8 +204,9 @@ test.describe('#471 R1 a menu switch — the view opens from mode 4 on the row p
   test('with empty hands, from mode 4 on the turn’s blade row', { tag: '@nodata' }, () => {
     // exe: every turn stamps the blade row and snaps to mode 4 (0x48FB2E,
     // 0x48FB51); 0x493BB0 returns at 0x493BBC with no skill in hand, and
-    // neither call that takes mode 0 leaves it standing when the pig can
-    // move (0x4661D8, 0x49766C: weapons/fire/empty-hand-camera.md).
+    // none of the four calls that take mode 0 leaves it standing when the
+    // pig can move (0x4661D8, 0x49766C, 0x49738F, 0x464BBD:
+    // weapons/fire/empty-hand-camera.md).
     expect(opened(PLAYER)).toEqual(openedFrom(pig, BLADE_REST))
     expect(opened(COMPUTER)).toEqual(openedFrom(pig, BLADE_REST))
   })
