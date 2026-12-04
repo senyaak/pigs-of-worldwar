@@ -53,13 +53,14 @@ it (`three/battle/watch.ts`).
   mass 30 (`weapons/fire/blast-push-projectile.md`, 0x40A500, 0x4321D7) —
   and its own handler sets it off in any state (0x438481): it moves one
   frame along the pushed velocity and bursts there, its own burst. A gas or
-  healing cloud sets it off with no push (0x40A30E); in the engine only the
-  heal's sweep (`mend`) is handed on, a gas cloud being swept by
-  `lib/game/gas.ts` itself, which emits no `blasted`. A blast only reaches
+  healing cloud sets it off with no push (0x40A30E). A blast only reaches
   what is in its reach at its first moment (0x48A579..0x48A593).
   `lib/game/blastSweep.ts` (`strike`, `lastMove`), `blasted` in
   `lib/game/guided.ts`. Once a blast has it, a FIRE press no longer sets it
   off: the hand-detonate turns state 6 away (0x435BB3..0x435BCD).
+- `[gap]` **A gas cloud does not set it off in the engine**: only the
+  heal's sweep (`mend`) is handed on; a gas cloud is swept by
+  `lib/game/gas.ts` itself, which emits no `blasted` ([#585](https://github.com/senyaak/pigs-of-worldwar/issues/585)).
 - `[gap]` **A blast reaches it through a wall**: the sweep's two
   line-of-sight rays (0x40A12B) are cast by no blast of the engine
   ([#553](https://github.com/senyaak/pigs-of-worldwar/issues/553)).
