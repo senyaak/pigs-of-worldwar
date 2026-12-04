@@ -24,9 +24,10 @@
 // Pure: a row in, a row out. The battle keeps the row and the scene rides it
 // (three/battle/watch.ts, three/chase.ts).
 
+import { TakenArm, putAwayStamps, takenArm } from './inHandSwitch'
+import type { Skill } from './inHandSwitch'
 import { BLADE_REST, THROWN_REST } from './targetView'
 import type { RestingView } from './targetView'
-import type { Pig } from './game'
 
 /** Mode 4's two rows, by what stamps them: `[cam+0x94]` 0 and 1. */
 export enum HandRow {
@@ -34,49 +35,30 @@ export enum HandRow {
   Thrown = 'thrown'
 }
 
-/** A skill in hand, or none. */
-type Skill = Pig['holding']
-
 /** The row the camera is built with (`[cam+0x94]` = −1 then stamped 0,
  * 0x49EAE5, 0x49EAEB) and every turn starts on (0x48FB2E). */
 export const TURN_ROW = HandRow.Blade
 
 /**
- * Skills whose record +0x08 is 0 (0x4D7300 + skill·80 + 8): 0x493BB0 returns
- * at 0x493BD0 for them, so neither taking them in hand nor putting them away
- * touches the row — 53 MEDIC, 55 HIDE, 56 SHOCKWAVE, the two doors, 63 MAP
- * VIEW and 66 SURRENDER (its byte at 0x4D87A8).
+ * A skill TAKEN IN HAND — 0x493BB0 with 1 (lib/game/inHandSwitch.ts): the
+ * blade arm stamps the blade row, the thrown arm the thrown row; the guns, 16
+ * among them, 62, 64 and the targeting skills stamp nothing.
  */
-const OUT_OF_THE_SWITCH = new Set([53, 55, 56, 60, 61, 63, 66])
-
-/**
- * A skill TAKEN IN HAND — 0x493BB0 with 1, its switch at 0x493C0A. The
- * blades and 51, 52, 54 take the arm 0x493C25, `0x49F6F0(0)`; 14, 19..33 and
- * 35..50 the arm 0x493C82, `0x49F6F0(1)` (0x493C89), and so does any skill
- * past 64 the byte map does not cover (`ja` at 0x493C14), 65 SKIP TURN. The
- * guns, 16 among them, 62 and 64 take 0x493C9D, which stamps nothing; 34 and
- * 57..59 take camera mode 9 instead (0x493C29), which stamps nothing either.
- */
-export function drawnRow(skill: Skill, row: HandRow): HandRow {
-  if (skill === null || OUT_OF_THE_SWITCH.has(skill)) return row
-  if ((skill >= 1 && skill <= 5) || skill === 51 || skill === 52 || skill === 54) return HandRow.Blade
-  if (skill === 14 || (skill >= 19 && skill <= 33) || (skill >= 35 && skill <= 50) || skill > 64) return HandRow.Thrown
+export function drawnRow(skill: Skill | null, row: HandRow): HandRow {
+  if (skill === null) return row
+  const arm = takenArm(skill)
+  if (arm === TakenArm.Blade) return HandRow.Blade
+  if (arm === TakenArm.Thrown) return HandRow.Thrown
   return row
 }
 
 /**
- * A drawn skill PUT AWAY — 0x493BB0 with 0, from 0x493CD3. Every skill but
- * 62 stamps the blade row: 34 and 57..59 at 0x493D0F, everything else at
- * 0x493D2A; 62 goes straight to the tail (0x493D3D). An empty hand puts
- * nothing away (0x493BBC).
- *
- * The put-away leaves the row alone while a fire is pending (the press flag
- * `[game+0x45D]`, 0x493CF6 / 0x493D18). The remake's change of skill comes
- * from the menu or the computer's hand, neither of which runs between a
- * press and the hands being emptied, so that arm is not modelled.
+ * A drawn skill PUT AWAY — 0x493BB0 with 0 (lib/game/inHandSwitch.ts): every
+ * skill but 62 and the ones out of the switch stamps the blade row. An empty
+ * hand puts nothing away (0x493BBC).
  */
-export function putAwayRow(skill: Skill, row: HandRow): HandRow {
-  if (skill === null || OUT_OF_THE_SWITCH.has(skill) || skill === 62) return row
+export function putAwayRow(skill: Skill | null, row: HandRow): HandRow {
+  if (skill === null || !putAwayStamps(skill)) return row
   return HandRow.Blade
 }
 
@@ -92,8 +74,8 @@ export function putAwayRow(skill: Skill, row: HandRow): HandRow {
  * thrown row for the computer.
  */
 export function switchedRow(
-  was: Skill,
-  now: Skill,
+  was: Skill | null,
+  now: Skill | null,
   computer: boolean,
   row: HandRow
 ): HandRow {
@@ -120,7 +102,7 @@ export function switchedRow(
  * the pass — a turn ended through the 0x518 arm outside mode 13, straight to
  * `NextTurn` (0x494681..0x494693) — is open in the note.
  */
-export function firedRow(skill: Skill, row: HandRow): HandRow {
+export function firedRow(skill: Skill | null, row: HandRow): HandRow {
   if (skill === 56) return HandRow.Thrown
   if (skill !== null && skill >= 35 && skill <= 38) return HandRow.Blade
   return row

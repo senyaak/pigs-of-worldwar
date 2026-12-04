@@ -11,12 +11,21 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
 - `[exe]` **Taking it in hand opens a targeting view** — the camera goes up
   over the field (mode 9) and stays up until a target is placed or the
   missile is put away (`weapons/targeting.md`, 0x493C71 and 0x493CFC).
-- `[exe]` **The view opens from the camera the old skill left**: the chase
-  for an empty hand or a gun, mode 4's thrown stamp for a thrown weapon, its
-  blade stamp for a blade or 51..55 (0x493BB0's byte map,
-  `weapons/fire/weapon-in-hand-camera.md`), at rest behind the pig along its
-  facing — the two starts `weapons/fire/targeting-camera.py` replays. It
-  arrives on frame 17 from the chase and 15 from a thrown weapon, and the
+- `[exe]` **The view opens from mode 4 on the row last stamped**, at rest
+  behind the pig along its facing — the row the battle keeps for a ridden
+  guided missile (`lib/game/handRow.ts`). Every turn opens in mode 4 on the
+  blade row, 1500 / 800 (0x48FB2E, 0x48FB51), and nothing in a turn leaves
+  the chase standing when the pig can move (`weapons/fire/empty-hand-camera.md`:
+  the four calls that take mode 0, for a crate dropped or set down, 0x4661D8,
+  0x49766C, 0x49738F and 0x464BBD, all hand back to mode 4 on the acting pig
+  before it can move). A player chooses 34 from the skill menu, and opening the menu
+  puts the drawn skill away first, which stamps the blade row for every
+  drawn skill but 62 (0x492A6E, 0x493D2A, 0x493D0F;
+  `weapons/fire/weapon-in-hand-stamp.md`): a player's view opens from the
+  blade row whatever weapon was drawn. A computer pig puts nothing away
+  (0x49064F), so a thrown weapon it took earlier leaves the thrown row
+  standing, 3500 / 692. `weapons/fire/targeting-camera.py` replays the
+  thrown row's start (and the chase's): it arrives on frame 15, and the
   renderer stands its camera exactly where the engine's mode 9 has it,
   stepped once an exe frame (`FRAME_SECONDS`, a camera frame).
 - `[exe]` **While it is up the walk keys are its pad and nothing else**: the
