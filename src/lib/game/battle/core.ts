@@ -18,6 +18,7 @@ import type { Emit } from '../events'
 import type { Pig } from '../game'
 import { createGruntBrain } from '../grunt'
 import { createHomingAim } from '../homingAim'
+import { TargetPress } from '../targeting'
 import type { HomingAim } from '../homingAim'
 import { mountArmed } from '../mounts'
 import { walkSpeed } from '../movement'
@@ -43,8 +44,10 @@ export interface BattleCore extends BattleParts {
   computerTurn: () => boolean
   /** Every pig on the map. */
   everyone: () => Pig[]
-  /** The walk and the turn the keys, or the machine's hands, last asked for. */
-  intent: { walk: number; turn: number }
+  /** The walk and the turn the keys, or the machine's hands, last asked for —
+   * and the aim keys, which a targeting view reads as PAGE UP and PAGE DOWN
+   * (lib/game/homingAim.ts). */
+  intent: { walk: number; turn: number; aim: number }
   sights: Sights
   attack: Attack
   actuator: Actuator
@@ -95,7 +98,7 @@ export function createCore(parts: BattleParts): BattleCore {
   /** Every pig on the map, as bodies to walk into. */
   const everyone = (): Pig[] => game.players.flatMap((player) => player.pigs)
 
-  const intent = { walk: 0, turn: 0 }
+  const intent = { walk: 0, turn: 0, aim: 0 }
   /** Where the weapon points, the tremor that rides it and the sniper's zoom —
    * one thing, because they only ever move together (lib/game/sights.ts). */
   const sights = createSights(parts.random)
@@ -165,6 +168,18 @@ export function createCore(parts: BattleParts): BattleCore {
         return homing.fire(pig, aim, charge, target)
       },
       live: () => homing.live()
+    },
+    // 58 AIR STRIKE: with the view up the press puts the strike down and
+    // fires (0x493F93); the pig turns to face it (0x4940FD) and the call
+    // takes it from there (lib/game/airStrike.ts).
+    strike: {
+      begin(pig) {
+        if (homingAim.press(pig.holding) !== TargetPress.Strike || parts.airStrike.running()) return false
+        const order = homingAim.strike(pig)
+        if (order === null) return false
+        pig.heading = order.facing
+        return parts.airStrike.begin(pig, order)
+      }
     },
     mines,
     ejects,

@@ -15,9 +15,10 @@ import type { Emit } from '../../../lib/game/events'
 import { meleeOf } from '../../../lib/game/melee'
 import { isGun } from '../../../lib/game/projectile'
 import { HEAL_EFFECT_ID, SUICIDE_EFFECT_ID } from '../../../lib/game/blast'
+import { lobOf, AIRSHIP_BOMB } from '../../../lib/game/grenade'
 import { SWAMP_DEATH_EFFECT } from '../../../lib/game/corpses'
-import { BARREL_SOUND, BATTLE_SOUNDS, BURST_SOUND, playCue, scuffCues, stepCue, underlayCue } from './battle'
-import type { Bank } from './bank'
+import { BARREL_SOUND, BATTLE_SOUNDS, BURST_SOUND, DRONE_SOUND, playCue, scuffCues, stepCue, underlayCue } from './battle'
+import type { Bank, Loop } from './bank'
 import { deathNoise } from './pigNoise'
 
 export interface BattleAudio {
@@ -45,6 +46,9 @@ export interface BattleAudio {
    * fired at its own length while any canister is live.
    */
   gasHissing(streaming: boolean, delta: number): void
+  /** Stop every LOOP still going — a strike airship's drone outliving the
+   * battle it was sent in. */
+  silence(): void
 }
 
 /**
@@ -81,6 +85,10 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
   let running = false
   /** Seconds until the next hiss of a streaming gas canister. */
   let untilHiss = 0
+  /** Every strike airship's drone sounding, by airship. */
+  const drones = new Map<number, Loop>()
+  /** The air strike's bomb's blast id, 0x57 (lib/game/grenade.ts). */
+  const bombEffect = lobOf(AIRSHIP_BOMB)?.effect
 
   return {
     fuseBurning(remaining, delta) {
@@ -167,8 +175,29 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
         }
         playCue(
           bank(),
-          effect === SUICIDE_EFFECT_ID ? BATTLE_SOUNDS.sacrifice : BATTLE_SOUNDS.blast
+          effect === SUICIDE_EFFECT_ID
+            ? BATTLE_SOUNDS.sacrifice
+            : effect === bombEffect
+              ? BATTLE_SOUNDS.bombBlast
+              : BATTLE_SOUNDS.blast
         )
+      },
+      // ——— the air strike ———
+      // The pig whistles for it (0x469BC9), each bomb goes with a mortar's
+      // report (0x49B6BD), and the airship drones as it flies — one looping
+      // EN_BIP an airship, retuned whenever the flight moves it
+      // (lib/game/airship.ts).
+      strikeCalled: () => playCue(bank(), BATTLE_SOUNDS.strikeWhistle),
+      bombDropped: () => playCue(bank(), BATTLE_SOUNDS.bombAway),
+      drone: ({ ship, playing, volume, pitch }) => {
+        const loop = drones.get(ship)
+        if (!playing) {
+          loop?.stop()
+          drones.delete(ship)
+          return
+        }
+        if (loop !== undefined) loop.tune(volume / 100, pitch / 100)
+        else drones.set(ship, bank().loop(DRONE_SOUND, volume / 100, pitch / 100))
       },
       // A pig wedged in a wall past 250 frames (lib/game/crush.ts).
       crushed: () => playCue(bank(), BATTLE_SOUNDS.crushed),
@@ -312,6 +341,10 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // …and one that came down past the fall damage's gate (lib/game/falling.ts).
       slammed: () => playCue(bank(), BATTLE_SOUNDS.slammed)
     }),
+    silence() {
+      for (const loop of drones.values()) loop.stop()
+      drones.clear()
+    },
     chuteOverhead(running) {
       if (!running || chuteHeard) return
       if (!bank().has(BATTLE_SOUNDS.chute.sound)) return

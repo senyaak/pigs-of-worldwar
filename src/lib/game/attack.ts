@@ -96,6 +96,13 @@ export interface AttackParts {
     fire(pig: Pig, aim: number, charge: number): boolean
     live(): boolean
   }
+  /**
+   * 58 AIR STRIKE: the press puts the strike down where the targeting view
+   * looks and fires at once (0x493F93, lib/game/homingAim.ts), and the call
+   * runs its own fuse and clip (lib/game/airStrike.ts). Absent in a spec that
+   * never holds 58.
+   */
+  strike?: { begin(pig: Pig): boolean }
   /** Where a LAID mine goes — the sapper's plant, called at the lay clip's
    * own key-frame the way a charge's is (lib/game/mines.ts). */
   mines: { lay(pig: Pig, skill: number): boolean }
@@ -307,6 +314,14 @@ export function createAttack(parts: AttackParts): Attack {
       // (lib/game/shockwave.ts).
       if (acting.holding === SKILL.SHOCKWAVE) {
         return parts.shockwave.begin(acting) ? 'used' : 'none'
+      }
+      // AIR STRIKE: no gauge (record +0x14 is 0), so the press reaches the
+      // fire switch at once, and its arm for 57..59 puts the strike down and
+      // fires in the same press (0x493F93) — the call's fuse and clip are its
+      // own (lib/game/airStrike.ts). With the view down there is nothing to
+      // put down, and the press comes to nothing.
+      if (acting.holding === SKILL.AIR_STRIKE) {
+        return parts.strike !== undefined && parts.strike.begin(acting) ? 'used' : 'none'
       }
       // The JETPACK goes through `Pig::Fire` like a gun: no gauge — the fire
       // routine's arm for 28, 49 and 50 hands it the full charge (0x493f25,

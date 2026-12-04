@@ -11,6 +11,7 @@ import type { BattleAssets } from '../battle'
 import type { Chase } from '../chase'
 import type { DecoyArt } from '../decoyArt'
 import type { MountArt } from '../mountArt'
+import type { AirshipArt } from '../airshipArt'
 import type { DropInArt } from '../dropIn'
 import type { EffectArt } from '../effects'
 import type { GrenadeArt } from '../grenades'
@@ -89,6 +90,8 @@ export interface SceneCore {
   remainsArt: RemainsArt
   decoyArt: DecoyArt
   mountArt: MountArt
+  /** 58 AIR STRIKE's airships drawn (three/airshipArt.ts). */
+  airshipArt: AirshipArt
   tween: Tween
   state: SceneState
 }
