@@ -18,6 +18,8 @@ import {
   DeathKind,
   deathKind,
   SWAMP_DEATH_EFFECT,
+  SWAMP_DEATH_FORCE,
+  SWAMP_DEATH_RANGE,
   DEATH_QUIET,
   LAND_DEATH_DAMAGE,
   LAND_DEATH_FORCE,
@@ -561,7 +563,13 @@ test('the swamp death is heard as a flame and a squeal, and no bang', { tag: '@n
     ...SILENT,
     play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
   }
-  createBattleAudio(() => bank).listen({ kind: 'blasted', at: { x: 0, y: 0, z: 0 }, effect: SWAMP_DEATH_EFFECT })
+  createBattleAudio(() => bank).listen({
+    kind: 'blasted',
+    at: { x: 0, y: 0, z: 0 },
+    effect: SWAMP_DEATH_EFFECT,
+    radius: SWAMP_DEATH_RANGE,
+    force: SWAMP_DEATH_FORCE
+  })
   expect(played).toHaveLength(2)
   // exe: damage/remains.md, 0x468A01 — Sound::Play(37 L_FLAME, 100, 110).
   expect(played[0]).toEqual({ name: 'L_FLAME', gain: 1, rate: 1.1 })

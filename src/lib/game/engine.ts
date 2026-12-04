@@ -533,7 +533,9 @@ export function createEngine(parts: EngineParts): Engine {
     // …and the ground VEHICLES, their health and the two weapon paths into it
     // (lib/game/hullDamage.ts), where they now stand.
     hulls: createHulls({ objects, mounts: () => indoors.all() }, bus.emit),
-    inside: (pig) => indoors.inside(pig) !== null,
+    // …or on a JETPACK's ride, out of the physics as well (0x47C877) and so out
+    // of every blast's sweep (0x406A3F; lib/game/jetpack.ts, `rides`).
+    inside: (pig) => indoors.inside(pig) !== null || jetpack.rides(pig),
     evict: (id) => indoors.remove(id),
     // Put out where the exe puts it, awake and free to fall: a throw with
     // nothing in it, from that spot (lib/game/battle/flight.ts).
@@ -791,6 +793,9 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
+  // …and every blast's one sweep reaches the pack in flight and sets it off
+  // (lib/game/blastSweep.ts): hung on the bus here, once the jetpack exists.
+  bus.on(handling({ blasted: (sweep) => jetpack.blasted(sweep) }))
 
   /** …and the GUIDED MISSILE, flown off the acting pig's muzzle and steered by
    * the battle's own walk keys (lib/game/guided.ts). */

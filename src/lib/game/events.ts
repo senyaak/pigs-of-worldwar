@@ -154,8 +154,11 @@ export type BattleEvent =
   /** Something went off here, and WHICH effect id it spawns: a grenade and a
    * mine do not look alike (lib/game/blast.ts, `Charge.effect`). `quiet` when
    * whatever raised it has already made the noise — a building going up plays
-   * its own bang (`wrecked`, lib/game/wreck.ts). */
-  | { kind: 'blasted'; at: Point; effect: number; quiet?: true }
+   * its own bang (`wrecked`, lib/game/wreck.ts). `radius` and `force` are its
+   * phantom's, the row's +0x04 and +0x08: what its one sweep reaches a
+   * projectile in flight with, and how hard it shoves it
+   * (lib/game/blastSweep.ts). */
+  | { kind: 'blasted'; at: Point; effect: number; radius: number; force: number; quiet?: true }
   /** …and a body that burned in the swamp threw its STREAMERS here: effect
    * 0x03, set off at the corpse right after its blast (0x4689DD,
    * lib/game/corpses.ts; the picture is lib/game/streamers.ts). */

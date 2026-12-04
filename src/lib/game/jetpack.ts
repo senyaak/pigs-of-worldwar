@@ -18,6 +18,10 @@
 // - or the player presses FIRE once the pack has armed: the pig drops under a
 //   canopy and floats straight down, and the pack turns round and flies off
 //   on its own to burst wherever it lands;
+// - or an EXPLOSION reaches the pack, at any age: it jumps once with the
+//   blast's push and bursts there, the same burst (the pack's effect arm
+//   0x4383E6..0x4383F6, `weapons/projectile-contacts.md` § Meeting a blast) —
+//   while the rider, out of the physics, is not reached at all;
 // - or the pack meets WATER slowly or plunging and is put out
 //   (`weapons/jetpack-doused.md`, 0x437CCE): a splash, no blast, the pilot
 //   lifted and dropped into the water — the battle has it wade ashore and
@@ -48,6 +52,8 @@ import { WORLD_LIMIT, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import { skipsOnWater } from './waterContact'
 import { bodyMet } from './bodyTouch'
+import { boxCorner, reaches, sweepPush } from './blastSweep'
+import type { Sweep } from './blastSweep'
 import type { Bodies } from './bodyTouch'
 import { LOB_STEP } from './lobs'
 import type { Point } from './pose'
@@ -90,6 +96,12 @@ export const LAUNCH_CLEARANCE = fromExeY(0x100)
 /** The box the pack holds its own x and z inside (0x436412..0x436498): the
  * walk's own line, 0x3000. */
 export const RIDE_LIMIT = WORLD_LIMIT
+
+/** The pack's collider: the box resized to 64 × 128 × 64 by the kind switch's
+ * arm for kind 47 (0x4322A2, `(0, 0x40, 0x80, 0x40)`; `weapons/projectile-contacts.md`
+ * § The projectile's body), whose corner radius, √6144 ≈ 78.4, is how far
+ * past a blast's radius its sweep still finds the pack (lib/game/blastSweep.ts). */
+export const PACK_CORNER = boxCorner(0x40, 0x80, 0x40)
 
 /** The burst at 0x434F91: effect 0x52, radius 1024, force 2600, twenty
  * points (2560) — the row's own radius, force and damage. */
@@ -162,6 +174,9 @@ interface Pack {
   pilot: Pig | null
   /** Who launched it, for the kill it makes. */
   by: number
+  /** A blast's sweep has reached it: state 6, set by its effect arm in any
+   * state (0x4383F6 → 0x43845C). It moves once more and bursts (`blown`). */
+  struck: boolean
 }
 
 /** A pilot under the canopy. */
@@ -215,6 +230,13 @@ export interface Jetpack {
   bailable(): boolean
   /** The press. True when it let go. */
   bail(): boolean
+  /** A blast went off: its one sweep, which reaches the pack in flight
+   * (lib/game/blastSweep.ts) and sets it off. */
+  blasted(sweep: Sweep): void
+  /** Whether this pig is ON the pack — out of the physics for the ride
+   * (0x47C877), so out of every blast's sweep (0x406A3F) and every body's
+   * touch. */
+  rides(pig: Pig): boolean
   /** Whether the jetpack has this pig — on the pack, or under its canopy. */
   holds(pig: Pig): boolean
   /** Whether anything of it is still going: a pack in the air, a pilot on a
@@ -361,6 +383,27 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
     return false
   }
 
+  /**
+   * One exe frame of a pack a blast has reached. The sweep added its push to
+   * the velocity in the frame it went off (0x40A41A..0x40A468); the next
+   * world update's physics moves the pack along it (0x410DE0), then the pump
+   * delivers the blast's contact, state 6 (0x4383F6 → 0x43845C), and the
+   * destructor bursts it there (0x434E48) —
+   * `weapons/fire/blast-push-projectile.md` § A missile in flight. The ground
+   * stops the move where the step's own contact would, as at a landing
+   * (0x437F31). A move that ends in WATER bursts here too: whether that
+   * frame's water contact (the douse, 0x437CCE, which asks no state) reaches
+   * the handler before the blast's state 6 is not read, so the order is a
+   * `[gap]` (docs/facts/weapons/jetpack.md).
+   */
+  const blown = (one: Pack): void => {
+    one.x += one.vx
+    one.y += one.vy
+    one.z += one.vz
+    one.y = Math.min(one.y, world.query.height(one.x, one.z))
+    end(one)
+  }
+
   /** One exe frame of the pack: the kind's own arm, the state machine, the
    * physics step, and what it meets. */
   const step = (one: Pack): void => {
@@ -478,7 +521,8 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
         gravity: false,
         sinking: 0,
         pilot: pig,
-        by: pig.id
+        by: pig.id,
+        struck: false
       }
       aim(pack, LAUNCH_SPEED)
       carry = 0
@@ -487,9 +531,11 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       emit({ kind: 'clip', pig: pig.id, index: ANIM.EJECTED, once: false })
       return true
     },
-    bailable: () => pack !== null && pack.pilot !== null && pack.cuttable && pack.live,
+    // A pack in state 6, a blast's, is refused like one still arming
+    // (0x435BB3..0x435BC0).
+    bailable: () => pack !== null && pack.pilot !== null && pack.cuttable && pack.live && !pack.struck,
     bail() {
-      if (!pack || !pack.pilot || !pack.cuttable || !pack.live) return false
+      if (!pack || !pack.pilot || !pack.cuttable || !pack.live || pack.struck) return false
       const pig = pack.pilot
       // The puff where it was, before it turns (0x435C7F).
       emit({ kind: 'packLetGo', pig: pig.id, at: { x: pack.x, y: pack.y, z: pack.z } })
@@ -510,6 +556,22 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       emit({ kind: 'clip', pig: pig.id, index: ANIM.PARACHUTE, once: false })
       return true
     },
+    blasted(sweep) {
+      // A doused pack is out of the physics while it sinks (bit 0 of
+      // `[body+0x44]`, 0x437D57..0x437D60), and the sweep's candidates skip
+      // that bit (0x406A3F).
+      if (pack === null || pack.sinking > 0) return
+      if (!reaches(sweep, pack, PACK_CORNER)) return
+      // The push lands whatever the state — it is the sweep's, not the
+      // handler's (0x40A364) — and the effect arm sets state 6 in any state
+      // but 6, for kind 47 alone (0x4383E6..0x4383F6 → 0x43845C).
+      const push = sweepPush(sweep, pack)
+      pack.vx += push.vx
+      pack.vy += push.vy
+      pack.vz += push.vz
+      pack.struck = true
+    },
+    rides: (pig) => pack !== null && pack.pilot === pig,
     holds: (pig) => (pack !== null && pack.pilot === pig) || (canopy !== null && canopy.pig === pig),
     live: () => pack !== null || canopy !== null,
     update(delta) {
@@ -523,6 +585,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
         carry -= FRAME_SECONDS
         // The sink counter is tested before the state machine (0x435F8E).
         if (pack.sinking > 0) sink(pack)
+        else if (pack.struck) blown(pack)
         else step(pack)
       }
     },

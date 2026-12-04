@@ -11,7 +11,7 @@
 //
 // Pure, and game space (Y-down) like the rest of lib/game.
 
-import { blastShare } from './grenade'
+import { blastRadius, blastShare } from './grenade'
 import { hurlVelocity } from './tumble'
 import type { Velocity } from './tumble'
 import { DAMAGE_UNIT } from './projectile'
@@ -223,10 +223,14 @@ export const flingSpeed = (force: number, share: number): number =>
  */
 export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, by?: number): void {
   const effect = charge.effect ?? LOB_EFFECT_ID
+  // …with the phantom it sweeps with, which is what reaches a projectile in
+  // flight (lib/game/blastSweep.ts).
+  const radius = blastRadius(charge.reach)
+  const force = charge.force ?? 0
   emit(
     charge.quiet === true
-      ? { kind: 'blasted', at: { x: at.x, y: at.y, z: at.z }, effect, quiet: true }
-      : { kind: 'blasted', at: { x: at.x, y: at.y, z: at.z }, effect }
+      ? { kind: 'blasted', at: { x: at.x, y: at.y, z: at.z }, effect, radius, force, quiet: true }
+      : { kind: 'blasted', at: { x: at.x, y: at.y, z: at.z }, effect, radius, force }
   )
   const buildings = world.buildings
   const took = (dx: number, dy: number, dz: number): number =>
@@ -354,7 +358,9 @@ export function mend(at: Point, charge: Charge, world: BlastWorld, emit: Emit): 
   emit({
     kind: 'blasted',
     at: { x: at.x, y: at.y, z: at.z },
-    effect: charge.effect ?? HEAL_EFFECT_ID
+    effect: charge.effect ?? HEAL_EFFECT_ID,
+    radius: blastRadius(charge.reach),
+    force: 0
   })
   const shareAt = (dx: number, dy: number, dz: number): number =>
     Math.round((charge.damage * blastShare(Math.hypot(dx, dy, dz), charge.reach)) / DAMAGE_UNIT)
