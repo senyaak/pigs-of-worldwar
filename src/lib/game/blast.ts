@@ -22,6 +22,7 @@ import type { Point } from './pose'
 import type { Pig } from './game'
 import type { Target } from './targets'
 import type { Emit } from './events'
+import { blastSmoke } from './hurtSmoke'
 import { hurtsBuildings, wreckCharge } from './wreck'
 import type { Wreckable, Wrecks } from './wreck'
 
@@ -248,6 +249,10 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
     if (amount <= 0 && covered) continue
     const outcome = hurtPig(pig, amount, world.training, emit)
     emit({ kind: 'damaged', at: body, amount, pig: pig.id, blow: true })
+    // …and it SMOKES for 25 frames a 30 points it took: the blast arm's write
+    // after TakeDamage (0x477C91, lib/game/hurtSmoke.ts).
+    const smoke = blastSmoke(amount)
+    if (smoke > 0) emit({ kind: 'scorched', pig: pig.id, frames: smoke })
     if (outcome === 'died' || outcome === 'gibbed')
       emit({ kind: 'killed', pig: pig.id, by, gibbed: outcome === 'gibbed' })
     // …AND IT GOES FLYING. Where the burst stood against the body decides —

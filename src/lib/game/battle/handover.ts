@@ -4,6 +4,7 @@
 
 import { beginEndOfGame, outcomeOf } from '../endOfGame'
 import type { Pig } from '../game'
+import { TURN_ROW } from '../handRow'
 import { isDead } from '../health'
 import { createLocomotion } from '../locomotion'
 import type { LocomotionState } from '../locomotion'
@@ -210,6 +211,9 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   state.spent = false
   state.struck = false
   state.minesLaid = 0
+  // …and every turn starts on mode 4's blade row (`Game::NextTurn`, 0x48FB2E;
+  // lib/game/handRow.ts).
+  state.handRow = TURN_ROW
   // …and the press view belongs to the pig that pressed: a MEDIC or a HIDE
   // keeps it until the turn moves on (lib/game/pressView.ts).
   state.press = null

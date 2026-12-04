@@ -141,6 +141,34 @@
   On a BRIDGE the puff follows the step's surface, which is the remake's wooden
   deck ([bridges-and-ramps.md](bridges-and-ramps.md), `[CHECK — remake]`), so a
   bridge throws none where the exe throws what is under it.
+- **A pig a blast or a flame-thrower round has hurt smokes for a while after.**
+  `[exe]` The pig's word `[pig+0x1B4]` is raised, never lowered, by a blast to
+  `points·25/30` (0x477C91, `weapons/fire/blast-throw-not-in-onhit.md`) and by a
+  round of kind 0x17 (14 FLAME THROWER) or 0x2D (the pillbox's 46) to 125, every
+  round that lands, the absorbed ones included (0x478773..0x478781,
+  `weapons/fire/hit-by-projectile.md`). While it is above nought the pig's update
+  falls it by one a frame and, one frame in sixteen at random, lets effect 0x26
+  go in a box about the body's point, ±64 across and −128..+127 up
+  (0x46CC0A..0x46CD01); it is zeroed when the pig is taken off the map (0x46823C),
+  so a dying pig smokes on until then (`effects/hurt-smoke.md`). Effect 0x26 is
+  five particles of type 0x12 on five frames from one spot, each rising faster and
+  faster, swelling to 225 across and fading from a grey of 50 to nothing in seven
+  frames. `lib/game/hurtSmoke.ts` keeps the word and rolls the gate and the box off
+  the battle's stream, as the exe rolls them off its one `rand`;
+  `lib/game/hurtPuff.ts` is the puff, `three/hurtSmokeArt.ts` draws it through
+  `three/moteSprite.ts`, and `e2e/002/hurt-smoke.spec.ts` reads it on the canvas.
+  The puffs live beside the scene, as the hoof's do, so nothing that waits on
+  `busy()` waits on a smoking pig, and their particles' own jitter rolls
+  `Math.random`. A puff is laid over the map like every particle the remake
+  draws, so the exe's fade to black goes onto the opacity.
+- `[gap]` **A falling bomb or fire-rain shell leaves no smoke yet.** `[exe]` The
+  contact arm for kinds 0x15 and 0x16 raises the word to 125 too
+  (0x477E05..0x477E13, `weapons/fire/contact-toss.md`); neither round is built —
+  [#57](https://github.com/senyaak/pigs-of-worldwar/issues/57) and
+  [#82](https://github.com/senyaak/pigs-of-worldwar/issues/82).
+- `[gap]` **Whether a pig in a vehicle or a building smokes is not read.** The
+  remake smokes it where its body is
+  ([senyaak/pigs-disasm#159](https://github.com/senyaak/pigs-disasm/issues/159)).
 - **An effect's collider is a sphere of radius 35** (0x4a8f42, via
   `jmp [eax*4+0x4a90CC]` at 0x4a8ece where `eax = type - 0x1357`, built by
   `0x407AF0` at 0x4a9044). It does not need to grow — that idea was invented to

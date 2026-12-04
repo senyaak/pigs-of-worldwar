@@ -63,6 +63,7 @@ import type { Building, Indoors } from './indoors'
 import type { Jetpack } from './jetpack'
 import type { Guided } from './guided'
 import type { Homing } from './homing'
+import type { HandRow } from './handRow'
 import type { TargetPose } from './homingAim'
 import type { Lobs } from './lobs'
 import { createLocomotion } from './locomotion'
@@ -208,6 +209,9 @@ export interface BattleView {
   /** 34 HOMING MISSILE's TARGETING VIEW — camera mode 9 — where its camera
    * stands and looks, or null when it is not up (lib/game/homingAim.ts). */
   target: TargetPose | null
+  /** Which of mode 4's two rows is in force: what a ridden guided missile
+   * is watched from (lib/game/handRow.ts). */
+  handRow: HandRow
   /** The beat after a blow, and the spot it is watching. */
   aftermath: Aftermath | null
   /** The beat at the END of a turn, and how many pigs it is still waiting to

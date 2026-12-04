@@ -39,14 +39,25 @@ it (`three/battle/watch.ts`).
 - `[exe]` **A second FIRE press blows it up where it is**, from its first
   frame: row 34 carries the hand-detonate flag and its flight state is never
   one the routine turns away (0x494839, 0x435BB3..0x435BCD).
-- `[exe]` **The camera rides it** in mode 4 (0x47ABF3): drawn with the
-  remake's mode-4 rig, the `lob` view, behind the missile along its heading.
+- `[exe]` **The camera rides it** in mode 4 (0x47ABF3), behind the missile
+  along its heading and **aimed at the missile itself**: the thrown branch's
+  1536 look-ahead is computed and discarded in the PC build (0x4A230C; both
+  branches load the subject's own x, y and z, 0x4A2281, 0x4A2311..0x4A2366).
   The launch is `L_ROC` at volume 100, pitch 110 (0x47AB08).
-- `[gap]` **Which of mode 4's two stamps it rides with** — 3500 and the look
-  1536 past it, or 1500 and the look on it — is whatever the last
-  take-in-hand of a thrown weapon or a blade left in the row (0x49F6F0);
-  16's own take-in-hand stamps nothing. The remake draws the thrown one
-  ([#382](https://github.com/senyaak/pigs-of-worldwar/issues/382)).
+- `[exe]` **From whichever of mode 4's two rows the turn left in force**
+  (`weapons/fire/weapon-in-hand-stamp.md`, the stamp 0x49F6F0): the BLADE row,
+  1500 out under an 800 ceiling (19.7° above level), or the THROWN row, 3500
+  under 692 (29.2°). Every turn starts on the blade row (0x48FB2E); a blade in
+  hand stamps it (0x493C25), a thrown weapon, a mine, a charge or the jetpack
+  the thrown one (0x493C89); putting any drawn skill but 62 away stamps the
+  blade row (0x493D0F, 0x493D2A); 16's own take-in-hand stamps nothing
+  (0x493C9D). A player changes weapon only through the menu, whose opening
+  puts the old one away (0x492A6E), so **a player's missile is ridden from
+  the blade row**. A computer pig holsters without the put-away (0x49064F)
+  and so rides the **thrown row** after drawing a thrown weapon earlier in
+  the turn. A mine or a charge laid stamps the blade row on its way
+  (0x494773, 0x494614). `lib/game/handRow.ts`, the `rideBlade` and
+  `rideThrown` views of `three/chase.ts`.
 - `[exe]` **What is drawn** is `WE_ROCKT`, the model both its row and the
   15 ROCKET's name (`weapons/missiles.md`, the rows table;
   `objects/name-table.md`, row 422 of 0x4D9680), out of the map's archive

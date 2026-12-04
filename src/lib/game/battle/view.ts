@@ -25,6 +25,7 @@ export const viewOf = (core: BattleCore): BattleView => {
     pressing: state.press !== null && state.sarge === null,
     firing: attack.firing(),
     target: homingAim.pose(),
+    handRow: state.handRow,
     aftermath: state.aftermath,
     walkAway: state.walkAway === null ? null : { swimming: state.walkAway.swimming() },
     // The sergeant's beat, so the scene can hold the camera on the pig he is
