@@ -13,7 +13,8 @@ import {
   driveRequest,
   driveStep,
   drivesWet,
-  hullTurn
+  hullTurn,
+  wholeStep
 } from '../src/lib/game/drive'
 import { RAM_DAMAGE, RAM_SHOVE, ramOver, ramWasAttack } from '../src/lib/game/ram'
 import { TURN_SPEED, createLocomotion } from '../src/lib/game/locomotion'
@@ -25,7 +26,7 @@ import { WORLD_LIMIT } from '../src/lib/game/terrain'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import { createIndoors } from '../src/lib/game/indoors'
 import type { Building } from '../src/lib/game/indoors'
-import { boxHeight, setDownBody, setDownBox, setDownInPlace } from '../src/lib/game/hullSetDown'
+import { bodyOf, boxHeight, probesBody, setDownBody, setDownBox, setDownInPlace } from '../src/lib/game/hullSetDown'
 import { mountCentre } from '../src/lib/game/mountCentre'
 import { HULL_SHAPES, PIG_BOX, hullBlocked, hullContacts, hullReach, hullTouches } from '../src/lib/game/hullBody'
 import type { HullOthers } from '../src/lib/game/hullBody'
@@ -214,7 +215,8 @@ test.describe('THE SPEEDS — world units a frame, by kind', () => {
     expect(drivesWet({ kind: TANK, x: 0, y: 0, z: 512.5, heading: Math.PI, lean: LEVEL }, query)).toBe(false)
     const at = { kind: CARRY, x: 0, y: 0, z: 511.5, heading: NORTH, lean: LEVEL }
     driveStep(at, { query, blocked: () => false, setDown: () => 0, lean: keepLean }, { walk: 1, turn: 0 }, frame)
-    expect(at.z - 511.5).toBeCloseTo(32, 9)
+    // Half of a CARRY's 64, added to the position cut whole (0x49BC0C).
+    expect(at.z).toBe(511 + 32)
   })
 
   test('…and the turn does not change what is asked that frame', { tag: '@nodata' }, () => {
@@ -223,7 +225,11 @@ test.describe('THE SPEEDS — world units a frame, by kind', () => {
     const query = terrain(() => 0, (_x, z) => (z >= 512 ? { type: 0x24 } : {}))
     const at = { kind: CARRY, x: 0, y: 0, z: 511.5, heading: NORTH, lean: LEVEL }
     driveStep(at, { query, blocked: () => false, setDown: () => 0, lean: keepLean }, { walk: 1, turn: 1 }, frame)
-    expect(Math.hypot(at.x, at.z - 511.5)).toBeCloseTo(32, 9)
+    // The wet 32 (a dry 64 would reach z 511 + 63), turned by 16 4096ths
+    // (0x49B9E5), is (0.79, 31.99), each cut toward zero: (0, 31).
+    // exe: objects/vehicles.md, 0x49BC0C — x' = int(x) + int(d.x).
+    expect(at.x).toBe(0)
+    expect(at.z).toBe(511 + 31)
   })
 
   test('driveRequest, the table: forward, back, and on water', { tag: '@nodata' }, () => {
@@ -287,10 +293,12 @@ test.describe("R1 A LEANING HULL'S STEP goes through its lean", () => {
     for (const pitch of [-TEN, TEN]) {
       const went = step(EAST, { pitch, roll: 0 })
       // exe: objects/vehicles.md, 0x49BB04..0x49BBBC — (32, 0, 0) through a
-      // hull pitched by φ keeps 32·cos φ on the ground: ≈ 31.51.
-      expect(went.x).toBeCloseTo(TANK_STEP * cos10, 9)
-      expect(went.x).toBeCloseTo(31.51, 2)
-      expect(went.z).toBeCloseTo(0, 9)
+      // hull pitched by φ keeps 32·cos φ on the ground: ≈ 31.51, which the
+      // write-back cuts toward zero to 31 (0x49BC0C).
+      expect(driveAxis(EAST, { pitch, roll: 0 }).x * TANK_STEP).toBeCloseTo(31.51, 2)
+      expect(went.x).toBe(Math.trunc(TANK_STEP * cos10))
+      expect(went.x).toBe(31)
+      expect(went.z).toBe(0)
     }
   })
 
@@ -299,10 +307,13 @@ test.describe("R1 A LEANING HULL'S STEP goes through its lean", () => {
     // lean the rotation is a turn about the vertical alone, and the step is
     // the heading at full length (objects/vehicle-collision.md § The box
     // turns with the hull: `Mᵀ·x̂` with z negated is `M·x̂`).
+    // Written back cut toward zero (0x49BC0C).
     for (const heading of [NORTH, EAST, Math.PI / 4, 2]) {
       const went = step(heading, LEVEL)
-      expect(went.x).toBeCloseTo(Math.sin(heading) * TANK_STEP, 9)
-      expect(went.z).toBeCloseTo(Math.cos(heading) * TANK_STEP, 9)
+      expect(went.x).toBe(Math.trunc(Math.sin(heading) * TANK_STEP))
+      expect(went.z).toBe(Math.trunc(Math.cos(heading) * TANK_STEP))
+      expect(driveAxis(heading, LEVEL).x).toBeCloseTo(Math.sin(heading), 12)
+      expect(driveAxis(heading, LEVEL).z).toBeCloseTo(Math.cos(heading), 12)
     }
   })
 
@@ -311,12 +322,14 @@ test.describe("R1 A LEANING HULL'S STEP goes through its lean", () => {
     // (v, 0, 0) comes out as its first row (objects/getting-inside.md, the
     // same pair at 0x49A50E / 0x49A551) — not the hull's own x axis, which
     // the pitch would shorten whatever the heading.
+    // Each written back cut toward zero (0x49BC0C).
     const pitched = step(NORTH, { pitch: TEN, roll: 0 })
-    expect(pitched.z).toBeCloseTo(TANK_STEP, 9)
-    expect(pitched.x).toBeCloseTo(0, 9)
+    expect(pitched.z).toBe(TANK_STEP)
+    expect(pitched.x).toBe(0)
     const rolled = step(NORTH, { pitch: 0, roll: TEN })
-    expect(rolled.z).toBeCloseTo(TANK_STEP * cos10, 9)
-    expect(rolled.x).toBeCloseTo(0, 9)
+    expect(rolled.z).toBe(Math.trunc(TANK_STEP * cos10))
+    expect(rolled.x).toBe(0)
+    expect(driveAxis(NORTH, { pitch: 0, roll: TEN }).z).toBeCloseTo(cos10, 12)
     // driveAxis is that row, read off the remake's composed rotation.
     expect(driveAxis(EAST, { pitch: TEN, roll: 0 }).x).toBeCloseTo(cos10, 12)
   })
@@ -371,9 +384,10 @@ test.describe("R1 A LEANING HULL'S STEP goes through its lean", () => {
       state: { struck: false, spent: false }
     } as unknown as BattleCore
     driveHull(core, driver, tank, frame)
-    // exe: objects/vehicles.md, 0x49BB04..0x49BBBC — 32·cos 10° along x.
-    expect(tank.box.x).toBeCloseTo(TANK_STEP * cos10, 9)
-    expect(tank.box.z).toBeCloseTo(0, 9)
+    // exe: objects/vehicles.md, 0x49BB04..0x49BBBC — 32·cos 10° along x,
+    // cut toward zero as it is written back (0x49BC0C): 31.
+    expect(tank.box.x).toBe(Math.trunc(TANK_STEP * cos10))
+    expect(tank.box.z).toBe(0)
   })
 })
 
@@ -913,16 +927,18 @@ test.describe('R1 OFF A DROP — the hull is set down, it never falls', () => {
       last = lean
       const riderBefore = driver.position.y
       const bottomBefore = tank.box.bottom
+      // …and from the height it stood at (0x49E720 reads the body's own).
+      const was = bodyOf(tank.box, shape)
       driveHull(core, driver, tank, FRAME_SECONDS)
       // exe: objects/vehicle-collision.md, 0x49E720 — every frame it moves,
       // the hull stands on its probes' highest ground, in that same frame:
       // never above it on the way down, which is what a fall would be.
-      const set = setDownBox(tank.box, lean, shape, height, ground)
+      const set = setDownBox(tank.box, lean, shape, height, ground, was)
       expect(tank.box.bottom, `frame ${frame}`).toBeCloseTo(set.bottom, 9)
       expect(tank.box.top, `frame ${frame}`).toBeCloseTo(set.top, 9)
       // exe: objects/vehicle-art.md — its art is drawn at that body on the
       // same frame (0x45E122 reads the body 0x49E720 wrote).
-      expect(mountCentre(tank).y, `frame ${frame} drawn`).toBeCloseTo(setDownBody(tank.box, lean, shape, ground), 9)
+      expect(mountCentre(tank).y, `frame ${frame} drawn`).toBeCloseTo(setDownBody(tank.box, lean, shape, ground, was), 9)
       // …and its box in the collision world went with it.
       const solid = core.scenery.obstacles.obstacles.find((box) => box.id === tank.id)
       expect(solid?.bottom).toBe(tank.box.bottom)
@@ -956,7 +972,7 @@ test.describe('R1 OFF A DROP — the hull is set down, it never falls', () => {
       // same lean stands it on flat ground at height 0.
       const ground = (x: number, z: number): number => core.query.height(x, z)
       expect(ground(tank.box.x, tank.box.z - 400)).toBeCloseTo(0, 9)
-      const onLow = setDownBox(tank.box, lean, shape, boxHeight(tank.box), () => 0)
+      const onLow = setDownBox(tank.box, lean, shape, boxHeight(tank.box), () => 0, bodyOf(tank.box, shape))
       expect(tank.box.bottom).toBeCloseTo(onLow.bottom, 9)
       expect(tank.box.bottom).toBeLessThanOrEqual(0)
       // No BOUNCE: no velocity is involved, so nothing ever carries it past
@@ -1238,13 +1254,14 @@ test.describe("THE WORLD'S EDGE holds each coordinate on its own", () => {
     const at = { kind: TANK, x: EDGE - reach / 4, y: 0, z: 0, heading: Math.PI / 4, lean: LEVEL }
     const went = driveStep(at, nowhere, { walk: 1, turn: 0 }, frame)
     expect(at.x).toBe(EDGE - reach / 4)
-    expect(at.z).toBeCloseTo(Math.cos(Math.PI / 4) * reach, 9)
+    // exe: 0x49BC0C — the step's z cut toward zero, 22.6 to 22.
+    expect(at.z).toBe(Math.trunc(Math.cos(Math.PI / 4) * reach))
     expect(went.moved).toBe(true)
     // …and the same on the −z side, heading south-east.
     const south = { kind: TANK, x: 0, y: 0, z: -(EDGE - reach / 4), heading: (3 * Math.PI) / 4, lean: LEVEL }
     driveStep(south, nowhere, { walk: 1, turn: 0 }, frame)
     expect(south.z).toBe(-(EDGE - reach / 4))
-    expect(south.x).toBeCloseTo(Math.sin((3 * Math.PI) / 4) * reach, 9)
+    expect(south.x).toBe(Math.trunc(Math.sin((3 * Math.PI) / 4) * reach))
   })
 
   test('driven straight at it, it stays and the turn still goes ahead', { tag: '@nodata' }, () => {
@@ -1256,7 +1273,134 @@ test.describe("THE WORLD'S EDGE holds each coordinate on its own", () => {
     // TANK's back speed, half its forward (16 a frame, § The speeds).
     const back = { kind: TANK, x: EDGE - reach / 4, y: 0, z: 0, heading: Math.PI / 2, lean: LEVEL }
     driveStep(back, nowhere, { walk: -1, turn: 0 }, frame)
-    expect(back.x).toBeCloseTo(EDGE - reach / 4 - reach / 2, 9)
+    expect(back.x).toBe(EDGE - reach / 4 - reach / 2)
+  })
+})
+
+test.describe("R1 R2 A HULL'S x, z AND HEIGHT ARE WHOLE NUMBERS", () => {
+  // exe: objects/vehicles.md § The motion routine, 0x49BC0C — x' = int(x) +
+  // int(d.x), z' = int(z) − int(d.z), every int by 0x4AE390 (0x49BBF9,
+  // 0x49BC05, 0x49BC2A, 0x49BC36), which sets the FPU to truncate: toward
+  // zero, not floor.
+  const frame = FRAME_SECONDS
+  // exe: objects/vehicles.md § The speeds — a TANK's forward, 32 a frame.
+  const TANK_STEP = 32
+  /** The heading whose level step has `dx` along x: (sin h, cos h) · 32. */
+  const headingFor = (dx: number): number => Math.asin(dx / TANK_STEP)
+
+  test('R1 WHEN a hull at x = 100.0 steps by d.x = 2.9 THEN its x is 102', { tag: '@nodata' }, () => {
+    // exe: objects/vehicles.md, 0x49BC0C — int(100) + int(2.9) = 102.
+    expect(wholeStep(100, 2.9)).toBe(102)
+    const at = { kind: TANK, x: 100, y: 0, z: 0, heading: headingFor(2.9), lean: LEVEL }
+    driveStep(at, nowhere, { walk: 1, turn: 0 }, frame)
+    expect(at.x).toBe(102)
+    // …and its z, 31.87 along, is 31.
+    expect(at.z).toBe(31)
+  })
+
+  test('R1 WHEN it steps by d.x = −2.9 THEN its x is 98 (toward zero, not floor)', { tag: '@nodata' }, () => {
+    // exe: 0x4AE390 truncates: int(−2.9) = −2, so 100 − 2 = 98, not 97.
+    expect(wholeStep(100, -2.9)).toBe(98)
+    const at = { kind: TANK, x: 100, y: 0, z: 0, heading: headingFor(-2.9), lean: LEVEL }
+    driveStep(at, nowhere, { walk: 1, turn: 0 }, frame)
+    expect(at.x).toBe(98)
+  })
+
+  test('R1 the position is cut too: from x = 100.7 a step of 2.9 lands on 102', { tag: '@nodata' }, () => {
+    // exe: 0x49BBF9 cuts the old x before 0x49BC0C adds the cut step.
+    expect(wholeStep(100.7, 2.9)).toBe(102)
+    expect(wholeStep(-100.7, -2.9)).toBe(-102)
+  })
+
+  test('R1 a slow slant loses its fractions: a step under 1 sideways never moves it', { tag: '@nodata' }, () => {
+    // exe: 0x49BC0C — int(d.x) of 0.9 is 0, every frame.
+    const at = { kind: TANK, x: 100, y: 0, z: 0, heading: headingFor(0.9), lean: LEVEL }
+    for (let i = 0; i < 10; i++) driveStep(at, nowhere, { walk: 1, turn: 0 }, frame)
+    expect(at.x).toBe(100)
+    // …and z, 31.99 a frame, goes 31 a frame.
+    expect(at.z).toBe(310)
+  })
+
+  test('UNCHANGED: a turn alone keeps the fraction it has', { tag: '@nodata' }, () => {
+    // exe: objects/vehicles.md § The motion routine — the step and its
+    // write-back run only on bit 1 or 2 (0x49BACA); a turn is bit 4 or 8.
+    const at = { kind: TANK, x: 100.5, y: 0, z: 7.25, heading: NORTH, lean: LEVEL }
+    driveStep(at, nowhere, { walk: 0, turn: 1 }, frame)
+    expect(at.x).toBe(100.5)
+    expect(at.z).toBe(7.25)
+  })
+
+  test('R2 driven over ground with a fraction, the hull is set down at a height whole in the exe’s units', { tag: '@nodata' }, () => {
+    // exe: objects/vehicle-collision.md § Setting the hull down,
+    // 0x49E767..0x49E788 — the height written back whole: the body's old
+    // height cut toward zero, less the least clearance cut toward zero.
+    const shape = HULL_SHAPES[TANK]
+    // Ground 100 up at x = 0 and 101 from the next vertex on (x = 512),
+    // rising evenly between: under the TANK's probes, 176 to each side of
+    // x = 256, it is 100.84375 up at the highest (Y-down −100.84375).
+    const query = terrain((x) => (x >= 512 ? 101 : 100))
+    const objects = [
+      {
+        id: 7,
+        name: 'TANK',
+        x: 256,
+        y: 0,
+        z: 0,
+        yaw: 0,
+        shape: 0,
+        box: { x: 640, y: 384, z: 384 },
+        contents: null
+      } as unknown as MapObject
+    ]
+    const game = new Game({
+      players: [
+        { name: 'A', pigNames: ['driver'] },
+        { name: 'B', pigNames: ['far'] }
+      ],
+      spawns: [
+        { x: 0, z: -600, heading: 0, pigClass: 0 },
+        { x: 9000, z: 9000, heading: 0, pigClass: 0 }
+      ]
+    })
+    const driver = game.players[0].pigs[0]
+    const indoors = createIndoors(objects, () => {}, () => 0)
+    const obstacles = new ObstacleField(objects)
+    const tank = indoors.all()[0]
+    indoors.driveTo(tank, { ...tank.box, turn: hullTurn(NORTH) }, [])
+    obstacles.moveTo(tank.id, tank.box)
+    indoors.seat(driver, tank, createLocomotion(query, driver.position.x, driver.position.z, driver.heading))
+    const core = {
+      game,
+      query,
+      scenery: { obstacles, ...noCrates },
+      ...bodyParts,
+      indoors,
+      tumbles: { fling: () => {} },
+      everyone: () => game.players.flatMap((player) => player.pigs),
+      intent: { walk: 1, turn: 0 },
+      emit: () => {},
+      training: false,
+      state: { struck: false, spent: false }
+    } as unknown as BattleCore
+    const was = bodyOf(tank.box, shape)
+    // The record's box is centred on 0, 384 high: the body 96 over its bottom.
+    expect(was).toBe(96)
+    const ground = (x: number, z: number): number => query.height(x, z)
+    // Where the probes ask for the body, a frame's step on: −196.84375.
+    expect(probesBody({ x: 256, z: 32, turn: hullTurn(NORTH) }, LEVEL, shape, ground)).toBeCloseTo(-196.84375, 9)
+    driveHull(core, driver, tank, frame)
+    // In the exe's heights, twice ours (lib/game/terrain.ts, `HEIGHT_SCALE`
+    // 1, `toExeY`): from 192, below it (Y-down), w − asked = 585.6875, cut to
+    // 585, so the body is −393 of the exe's, −196.5 of ours — 0.34375 short,
+    // on the side it came from (a cut in our own units would give −196).
+    expect(tank.box.z).toBe(32)
+    expect(bodyOf(tank.box, shape)).toBe(-196.5)
+    expect(mountCentre(tank).y).toBe(-196.5)
+    // …and it stays there, frame after frame: the asked height is under one
+    // of the exe's units away and on the same side (0x49E767 takes off a
+    // clearance cut to 0).
+    driveHull(core, driver, tank, frame)
+    expect(bodyOf(tank.box, shape)).toBe(-196.5)
   })
 })
 
@@ -1320,7 +1464,7 @@ test.describe('THE SETTLE FRAME — set down, leaned, and undone by a solid cont
     // started the frame with: the nose probes at z = 96, ground 24 up there,
     // so the box's bottom is at −24.
     const ground = (x: number, z: number): number => core.query.height(x, z)
-    const set = setDownBox(stopped, { pitch: 0, roll: 0 }, shape, boxHeight(stopped), ground)
+    const set = setDownBox(stopped, { pitch: 0, roll: 0 }, shape, boxHeight(stopped), ground, bodyOf(stopped, shape))
     expect(set.bottom).toBeCloseTo(-24, 9)
     expect(tank.box.bottom).toBeCloseTo(set.bottom, 9)
     expect(tank.box.top).toBeCloseTo(set.top, 9)
