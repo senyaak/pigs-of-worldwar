@@ -40,18 +40,23 @@
   pose (30) or a coin of 28 and 31, one the map's cold or hot stand (75 on the
   cold, night, ominous and sunrise maps, 76 on the rest), one 56. Every pig
   standing about takes it, the acting one included; a pig in the water swims
-  instead. The beats that stand pigs themselves are not yet routed through it:
-  START OF TURN, the aftermath's wait and the turn's end put on 27 (29 for
-  the hurt), and SKIP TURN in hand is THINKING. `lib/game/idlePick.ts`,
-  `idleCycle.ts`. `[exe]` `anim/idle.md`, 0x472040, the standing state
-  0x46F332..0x46F4C7, the idle set 0x471FC0, the map byte 0x496878.
+  instead. `lib/game/idlePick.ts`, `idleCycle.ts`. `[exe]` `anim/idle.md`,
+  0x472040, the standing state 0x46F332..0x46F4C7, the idle set 0x471FC0, the
+  map byte 0x496878.
+- `[gap]` **The turn's own beats still stamp a clip on standing pigs.** The
+  exe asks the picker whenever a pig stands, whatever beat the battle is in
+  (0x46F332..0x46F4C7), and the turn's opening and end play the reaction
+  picker's clips (`anim/idle.md`, 0x472320). The remake puts 27 (29 for the
+  hurt) on at START OF TURN, in the aftermath's wait and at the turn's end,
+  and stands a pig with SKIP TURN in hand in THINKING, a `[play]` clip
+  ([#599](https://github.com/senyaak/pigs-of-worldwar/issues/599)).
 - `[gap]` **Nobody cowers yet.** The picker's fourth test, clip 33, is for a
   pig in the box round a projectile in flight (`[pig+0x180]`, set by every
   projectile's update and cleared when one goes off, 0x437650) or flinching
   from the acting pig walking up (`[pig+0x178]`, 0x471D70, and the arm round
   0x46EE8C, where the acting pig's own side mutters instead). Neither is
   modelled, so the test is skipped
-  ([#514](https://github.com/senyaak/pigs-of-worldwar/issues/514)).
+  ([#598](https://github.com/senyaak/pigs-of-worldwar/issues/598)).
 
 - **A pig's FACE is two textures out of `Chars/FACES.MTD`, rolled by a
   picker.** The exe never draws the `eyes000`/`gobs000` a head bakes in on a

@@ -78,10 +78,10 @@ for the whole side.
   the frozen pig cannot be picked and the side plays its others, and the bit
   clears one full round of the sides after the touch (0x496D90). The option
   itself is not built: [#495](https://github.com/senyaak/pigs-of-worldwar/issues/495).
-- `[gap]` **It stands about gormless, sneezing now and then**: any status bit
-  makes the idle picker choose clip 37 three times in sixteen, else clip 32
-  (0x4721D9). The idle cycle is not modelled:
-  [#514](https://github.com/senyaak/pigs-of-worldwar/issues/514).
+- `[exe]` **It stands about gormless, sneezing now and then**: with empty
+  hands, any status bit makes the idle picker choose clip 37 three times in
+  sixteen, else clip 32 (0x4721D9). `lib/game/idlePick.ts`, the picker in
+  [animation.md](../animation.md).
 - `[gap]` **The healing hands refuse a frozen or poisoned pig at full health**,
   where the exe's skill 53 gates on a status too (0x47BD57, 0x47BF7E): the
   hands' reach test (`lib/game/healing.ts`) looks at the deficit alone.
