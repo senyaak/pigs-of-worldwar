@@ -36,7 +36,8 @@
 - `[gap]` **The map script's crate and medal commands also hold the clock**
   until their crate lands (0x4A7A5F, 0x4A7CB1, lowered at 0x466421 and
   0x46651C, `turns/clock-hold.md`). The remake does not model that hold: the
-  beat after a break no longer stops the clock on its own.
+  beat after a break no longer stops the clock on its own. It waits for
+  [#533](https://github.com/senyaak/pigs-of-worldwar/issues/533).
 
 - **A computer pig that keeps passing is handed crates.** Every pig counts
   the turns in a row it ended with 65 SKIP TURN; any other skill used puts the
