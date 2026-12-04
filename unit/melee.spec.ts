@@ -69,8 +69,9 @@ test('nothing happens for ten frames, and then the clip goes on', { tag: '@nodat
 test('four strikes, the first with a whoosh and the last a release', { tag: '@nodata' }, () => {
   const swing = beginSwing(BAYONET, SWING_SECONDS)!
   const seen: string[] = []
-  // Two seconds is well past the wind-up plus the clip.
-  for (let frame = 0; frame < 40; frame++) seen.push(...advanceSwing(swing, FRAME_SECONDS))
+  // Well past the wind-up plus the clip: its ten frames and the clip's 36, and five more.
+  const past = Math.ceil((SWING_DELAY + SWING_SECONDS) / FRAME_SECONDS) + 5
+  for (let frame = 0; frame < past; frame++) seen.push(...advanceSwing(swing, FRAME_SECONDS))
   expect(seen.filter((e) => e === 'strike')).toHaveLength(STRIKE_PHASES[22].length)
   expect(seen.filter((e) => e === 'strike')).toHaveLength(4)
   expect(seen.filter((e) => e === 'whoosh')).toHaveLength(1)

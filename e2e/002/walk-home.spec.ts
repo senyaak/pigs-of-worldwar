@@ -31,7 +31,10 @@ import { flingVelocity } from '../../src/lib/game/tumble'
 import { homeFrom } from '../../src/lib/game/walkHome'
 
 const EAST = Math.PI / 2
-const PER_FRAME = Math.round(FRAME_SECONDS / STEP_SECONDS)
+/** The engine steps that make up this many of the exe's frames, to the nearest step: a
+ * frame of 1/25 s is 2.4 of the engine's 1/60 (lib/game/engine.ts), so never rounded
+ * per frame. */
+const stepsIn = (frames: number): number => Math.round((frames * FRAME_SECONDS) / STEP_SECONDS)
 
 interface Loaded {
   terrain: Awaited<ReturnType<typeof loadTerrain>>
@@ -127,12 +130,12 @@ test('a pig a blast throws past the line stands, walks home, and the turn waits'
   const landed = { ...other.position }
 
   // exe: terrain/boundary.md, 0x46CE84 — fifty frames on the spot, from the landing.
-  for (let step = 0; step < 50 * PER_FRAME - 2; step++) engine.update(STEP_SECONDS)
+  for (let step = 0; step < stepsIn(50) - 2; step++) engine.update(STEP_SECONDS)
   expect(other.position.x, 'still standing where it landed').toBe(landed.x)
   expect(engine.walkHome.walking(other)).toBe(false)
   expect(engine.battle.stageStill(), 'a pig out there is part of the wait').toBe(false)
 
-  for (let step = 0; step < 2 * PER_FRAME; step++) engine.update(STEP_SECONDS)
+  for (let step = 0; step < stepsIn(2); step++) engine.update(STEP_SECONDS)
   expect(engine.walkHome.walking(other), 'the fifty-first frame').toBe(true)
 
   // The clock runs out now, with the pig still on its way: exe 0x495288, the first
@@ -194,7 +197,7 @@ test('it runs home through the driving frame too, with nothing standing it back 
   place(other, WORLD_LIMIT + 1500, openEdge())
   const worn = new Set<number | null>()
   // Long enough to get round what ESTU leaves on this row at 8 units a frame.
-  for (let step = 0; step < 400 * PER_FRAME; step++) {
+  for (let step = 0; step < stepsIn(400); step++) {
     engine.update(STEP_SECONDS)
     if (engine.walkHome.walking(other)) worn.add(engine.anim.wornBy(other).index)
   }
@@ -209,15 +212,15 @@ test('a blow on the way home stops the walk, and the wait starts again', async (
   test.skip(!existsSync(path.join(GAME_DIR, 'warhogs_.exe')), `no game install at ${GAME_DIR}`)
   const { engine, emit, other } = battle()
   place(other, WORLD_LIMIT + 1500, openEdge())
-  for (let step = 0; step < 52 * PER_FRAME; step++) engine.update(STEP_SECONDS)
+  for (let step = 0; step < stepsIn(52); step++) engine.update(STEP_SECONDS)
   expect(engine.walkHome.walking(other)).toBe(true)
   // exe: terrain/boundary.md, 0x467C47..0x467C50 and 0x467BF4. What every weapon sends.
   emit({ kind: 'damaged', at: { ...other.position }, amount: 1, pig: other.id, blow: true })
   expect(engine.walkHome.walking(other)).toBe(false)
   const stood = other.position.x
-  for (let step = 0; step < 48 * PER_FRAME; step++) engine.update(STEP_SECONDS)
+  for (let step = 0; step < stepsIn(48); step++) engine.update(STEP_SECONDS)
   expect(other.position.x).toBe(stood)
-  for (let step = 0; step < 4 * PER_FRAME; step++) engine.update(STEP_SECONDS)
+  for (let step = 0; step < stepsIn(4); step++) engine.update(STEP_SECONDS)
   expect(engine.walkHome.walking(other)).toBe(true)
 })
 
@@ -302,7 +305,7 @@ test('another pig dying past 15871 leaves the acting pig its turn', async () => 
   bus.on((event) => void heard.push(event))
   const other = spare(game, acting)
   place(other, THROWN_LIMIT + 100, openEdge())
-  for (let step = 0; step < 60 * PER_FRAME; step++) engine.update(STEP_SECONDS)
+  for (let step = 0; step < stepsIn(60); step++) engine.update(STEP_SECONDS)
   // exe: terrain/boundary.md, 0x46CF3C, and 0x46D02F..0x46D031 — `Game::EndTurn` only
   // for the acting pig.
   expect(isDead(other)).toBe(true)
