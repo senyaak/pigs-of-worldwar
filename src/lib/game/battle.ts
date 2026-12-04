@@ -63,6 +63,8 @@ import type { Building, Indoors } from './indoors'
 import type { Jetpack } from './jetpack'
 import type { Guided } from './guided'
 import type { Homing } from './homing'
+import type { AirStrike } from './airStrike'
+import type { Airships } from './airships'
 import type { TargetPose } from './homingAim'
 import type { Lobs } from './lobs'
 import { createLocomotion } from './locomotion'
@@ -120,6 +122,10 @@ export interface BattleParts {
   guided: Guided
   /** …and the one that flies itself to a placed target (lib/game/homing.ts). */
   homing: Homing
+  /** …and the HERO's air strike: the call (lib/game/airStrike.ts) and the
+   * airships it sends (lib/game/airships.ts). */
+  airStrike: AirStrike
+  airships: Airships
   /** Pigs a blast has THROWN — every pig but the one being driven
    * (lib/game/tumble.ts). */
   tumbles: Tumbles
@@ -541,7 +547,10 @@ export function createBattle(parts: BattleParts): Battle {
       if (pressed) attack.press()
       attack.hold(held)
     },
-    setAim: sights.push,
+    setAim(direction) {
+      sights.push(direction)
+      intent.aim = direction
+    },
     setSighting: sights.setHeld,
     setSpeaking: attack.setSpeaking,
     setSargeSpeaking(saying) {
@@ -573,6 +582,7 @@ export function createBattle(parts: BattleParts): Battle {
     sacrifice.reset()
       firstAid.reset()
       shockwave.reset()
+      core.airStrike.reset()
       core.jetpack.reset()
       core.guided.reset()
       core.homing.reset()

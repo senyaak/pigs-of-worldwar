@@ -35,7 +35,7 @@
 //
 // Pure: names only (plus the one pseudo-skill key the bomblet brings).
 
-import { BOMBLET, SUB_SHELL } from './grenade'
+import { AIRSHIP_BOMB, BOMBLET, SUB_SHELL } from './grenade'
 
 /**
  * Models the ENGINE spawns that no map record places, so the map loader would
@@ -70,7 +70,12 @@ import { BOMBLET, SUB_SHELL } from './grenade'
 // (measured, e2e/002/rocket-model.spec.ts).
 // …and RPACK, the JETPACK's pack once its rider lets go of it (row 435) — in
 // all 61 map archives (measured, e2e/002/jetpack-art.spec.ts).
+// …and AIRSHIP1, the AIR STRIKE's airship (object 450, `objects/vehicle-art.md`:
+// in all 61 map archives and placed by none), and WE_BOMB, its bombs (row 390,
+// `objects/name-table.md`) — both in all 61 (measured, `grep -l` over
+// `Maps/*.MAD`, 2026-12-04).
 export const SPAWNED_MODELS = [
+  'AIRSHIP1',
   'WE_APMIN',
   'WE_BAZZ',
   'BOOTS',
@@ -79,6 +84,7 @@ export const SPAWNED_MODELS = [
   'CRATE4',
   'RPACK',
   'WE_BALL',
+  'WE_BOMB',
   'WE_GRE2',
   'WE_ROCKT',
   'WE_ROLL',
@@ -167,8 +173,13 @@ export const PROJECTILE_MODEL: Record<number, string> = {
   36: 'WE_APMIN',
   50: 'RPACK',
   [BOMBLET]: 'WE_SU_GR',
-  [SUB_SHELL]: 'WESUBB'
+  [SUB_SHELL]: 'WESUBB',
+  [AIRSHIP_BOMB]: 'WE_BOMB'
 }
+
+/** What a strike airship wears: object 450, `AIRSHIP1`, out of the MAP's
+ * archive (three/airshipArt.ts). */
+export const AIRSHIP_MODEL = 'AIRSHIP1'
 
 /** What flies when this skill is fired, out of the MAP's archive, or null to
  * fall back to the held model (lib/game/weapons.ts). */

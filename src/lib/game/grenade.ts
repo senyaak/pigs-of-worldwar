@@ -514,7 +514,16 @@ const LOBS: Record<number, Lob> = {
    * it, and ONE frame of arming under no fuse at all — so it goes off on
    * whatever it touches from the second frame of its own flight. Effect
    * **0x4A** (0x433249), the dry crack the bomblet draws. */
-  0x101: { id: 399, kind: 11, speed: 250, fuse: 0, arming: 1, damage: 2560, blast: 1024, force: 1300, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: false, effect: 0x4a }
+  0x101: { id: 399, kind: 11, speed: 250, fuse: 0, arming: 1, damage: 2560, blast: 1024, force: 1300, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: false, effect: 0x4a },
+  /** …and the AIR STRIKE's bomb, `AIRSHIP_BOMB` (0x102): id 390 `WE_BOMB`,
+   * kind **2**, read whole off 0x4C2080 — speed 200, FIFTY points (6400) over
+   * a field of 2048 at a force of 2600, the 0.0999 material, no hand-detonate,
+   * and five frames of arming over a +0x1C of 0, so it goes off on whatever it
+   * touches once they are past (`objects/airship.md` § The bombs). Its
+   * destructor spawns effect **0x57**, which reads row 0, the grenade's
+   * fireball (0x434115). The five frames are not counted here, as no contact
+   * row's are: a bomb let go a thousand units up meets nothing inside them. */
+  0x102: { id: 390, kind: 2, speed: 200, fuse: 0, arming: 5, damage: 6400, blast: 2048, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: false, effect: 0x57 }
 }
 
 /**
@@ -536,6 +545,12 @@ export const BOMBLET = 0x100
  * never in anybody's hands, so it takes the next pseudo-skill along.
  */
 export const SUB_SHELL = 0x101
+
+/**
+ * …and the AIR STRIKE's BOMB, id 390 `WE_BOMB`, kind 2: no pig holds one
+ * either — the airship lets five go (lib/game/airship.ts).
+ */
+export const AIRSHIP_BOMB = 0x102
 
 /** One child a scattering burst lets go, in the order the exe MAKES them —
  * which is what decides the spawn height each is given. */

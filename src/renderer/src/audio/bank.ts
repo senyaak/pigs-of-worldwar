@@ -18,9 +18,24 @@
 import type { SoundEntry } from '../api'
 import { reportFailure } from '../failures/report'
 
+/** A sound playing round and round until it is stopped — what the exe's
+ * looping `Sound::Play` makes, whose volume and pitch are set again on the
+ * handle as it runs (0x43C460, 0x43C4E0). */
+export interface Loop {
+  /** Its volume and its rate now, 1 nominal for both. */
+  tune(gain: number, rate: number): void
+  stop(): void
+}
+
+/** A loop that makes no sound. */
+const NO_LOOP: Loop = { tune: () => {}, stop: () => {} }
+
 export interface Bank {
   /** Start a sound. Silent and harmless if it is not in the bank. */
   play(name: string, options?: { gain?: number; rate?: number }): void
+  /** Start one LOOPING, at this volume and rate, until it is stopped. Silent
+   * and harmless if it is not in the bank. */
+  loop(name: string, gain: number, rate: number): Loop
   /** Whether a name is in this bank at all. */
   has(name: string): boolean
   /** Every name the bank carries, in index order. */
@@ -42,6 +57,7 @@ export interface Bank {
 /** A bank that has nothing in it: what a failed load leaves behind. */
 export const SILENT: Bank = {
   play: () => {},
+  loop: () => NO_LOOP,
   has: () => false,
   names: () => [],
   seconds: async () => 0,
@@ -259,7 +275,51 @@ export async function loadBank(srlPath: string): Promise<Bank> {
     source.start()
   }
 
+  /** A looping source on its own gain, kept so the loop can be retuned and
+   * stopped; null until its buffer has arrived. */
+  const startLoop = (name: string, gain: number, rate: number): { source: AudioBufferSourceNode; volume: GainNode } | null => {
+    const ctx = context()
+    const buffer = buffers.get(name)
+    if (!ctx || !buffer || disposed) return null
+    wakeAudio()
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.loop = true
+    source.playbackRate.value = rate
+    const volume = ctx.createGain()
+    volume.gain.value = gain
+    source.connect(volume).connect(sfxOut() ?? ctx.destination)
+    source.start()
+    return { source, volume }
+  }
+
   return {
+    loop(name, gain, rate) {
+      if (!entries.has(name) || disposed) return NO_LOOP
+      heard.push(name)
+      let now = { gain, rate }
+      let stopped = false
+      let playing = buffers.has(name) ? startLoop(name, gain, rate) : null
+      if (!buffers.has(name)) {
+        void fetch(name).then(() => {
+          if (!stopped) playing = startLoop(name, now.gain, now.rate)
+        })
+      }
+      return {
+        tune(gain, rate) {
+          now = { gain, rate }
+          if (playing === null) return
+          playing.volume.gain.value = gain
+          playing.source.playbackRate.value = rate
+        },
+        stop() {
+          stopped = true
+          if (playing === null) return
+          playing.source.stop()
+          playing = null
+        }
+      }
+    },
     has: (name) => entries.has(name),
     names: () => [...entries.keys()],
     async seconds(name) {

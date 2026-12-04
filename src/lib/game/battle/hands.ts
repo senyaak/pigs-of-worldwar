@@ -42,6 +42,9 @@ export const advanceHands = (
   // …and the shockwave's, whose end is where it bursts on the pig
   // (lib/game/shockwave.ts).
   shockwave.update(delta)
+  // …and an air strike's, whose end is where the airship is sent
+  // (lib/game/airStrike.ts).
+  core.airStrike.update(delta)
 
   // The gauge and the fuse, after the pig has been placed for the same reason
   // a swing is: the muzzle comes off the HAND bone (lib/game/attack.ts).
