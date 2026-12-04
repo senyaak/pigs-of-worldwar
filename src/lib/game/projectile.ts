@@ -235,11 +235,13 @@ const GUNS: Record<number, Projectile> = {
   45: { id: 432, kind: 44, speed: 300, life: 1000, damage: 1024, blast: 0, burst: 5, cadence: { every: 4, first: 20, last: 60, noise: [] } },
   46: { id: 433, kind: 45, speed: 150, life: 1000, damage: 512, blast: 0, burst: 5, cadence: { every: 5, first: 20, last: 100, noise: [20, 60] } },
   /** 17 MEDIC DART — damage 0 ("it heals, so it must not hurt") and the heal
-   * arm's own cap of forty points (`heal` above). */
+   * arm's own cap of forty points (`heal` above). Its life of 30 does not end
+   * it: past it, gravity starts (lib/game/dart.ts). */
   17: { id: 424, kind: 36, speed: 300, life: 30, damage: 0, blast: 0, heal: 0x1400 },
   /** 18 TRANQUILLISER DART — the rifle round's row (20 points, 30 frames) on
    * kind 0x36, whose hit also sets the FREEZE bit (`FREEZING_ROUNDS`,
-   * lib/game/freeze.ts; `weapons/medic.md` § 18 TRANQUILLISER DART). */
+   * lib/game/freeze.ts; `weapons/medic.md` § 18 TRANQUILLISER DART). A dart
+   * like 17, flown by lib/game/dart.ts. */
   18: { id: 442, kind: 54, speed: 300, life: 30, damage: 2560, blast: 0 }
 }
 

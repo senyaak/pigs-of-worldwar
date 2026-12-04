@@ -14,6 +14,8 @@
 
 import { DAMAGE_UNIT, advanceShot, damageOf, fireShot, firesOn, projectileOf, spentShot } from './projectile'
 import { dousedByWater } from './waterContact'
+import { flyDart, isDart, launchDart } from './dart'
+import type { DartFlight, DartWorld } from './dart'
 import { ROUND_SMOKE, roundSmokes } from './hurtSmoke'
 import { roundFreezes } from './freeze'
 import type { Freeze } from './freeze'
@@ -208,6 +210,9 @@ export interface Bullets {
 
 export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   const flying: Shot[] = []
+  /** The DARTS among them, by the shot's name: what their frame step keeps
+   * (lib/game/dart.ts). */
+  const flights = new Map<Shot['id'], DartFlight>()
   /** Names them in the order they were fired, which is the same on any machine
    * stepping the same battle. */
   let named = 0
@@ -252,19 +257,15 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     Math.abs(shot.z - body.z) < HIT_RADIUS &&
     Math.abs(shot.y - body.y) < HIT_RISE
 
-  /** Resolve one bullet where it now is: WHAT it ended in, or null for
-   * still flying — 'flesh' is a pig, 'water' a round the water put out,
-   * 'hard' everything else that stops a round, and the difference is a
-   * different impact noise (audio/battleAudio.ts). */
-  const land = (shot: Shot): ShotEnd | null => {
+  /** The ground and the water under a round that is not a dart. */
+  const landscape = (shot: Shot): ShotEnd | null => {
     // **WATER PUTS A ROUND OUT.** The landscape handler's water arm is the
     // same one a grenade meets (0x437bfb, lib/game/waterContact.ts), and
     // every gun's round but the two darts' (17, 18) is a kind it douses
     // however fast and flat (0x437C9D..0x437CC8): the FT_WATER, the
     // 0x0E splash, and the projectile stops dead and is gone, with nothing
-    // set off (0x437cce..0x437d4b). A round the arm would let SKIM keeps
-    // today's ending below, at the bed — a round has no skim yet
-    // (docs/todo/water-skip-disagreements.md).
+    // set off (0x437cce..0x437d4b). The darts, which it may let skim, are
+    // flown by lib/game/dart.ts.
     if (world.query.isWater(shot.x, shot.z)) {
       const level = world.query.surface(shot.x, shot.z)
       const row = projectileOf(shot.skill)
@@ -295,6 +296,12 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       }
       return 'hard'
     }
+    return null
+  }
+
+  /** What a round meets standing on the landscape, where it now is: a box, a
+   * pig, a dummy. */
+  const meets = (shot: Shot): ShotEnd | null => {
     /**
      * **…and whatever BOX stopped it takes the hit, if that box is something
      * that breaks.**
@@ -445,6 +452,18 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     return null
   }
 
+  /** Resolve one bullet where it now is: WHAT it ended in, or null for
+   * still flying — 'flesh' is a pig, 'water' a round the water put out,
+   * 'hard' everything else that stops a round, and the difference is a
+   * different impact noise (audio/battleAudio.ts). The landscape first, then
+   * what stands on it. A DART meets the landscape at its frame's end instead
+   * (lib/game/dart.ts), and only `meets` here. */
+  const land = (shot: Shot): ShotEnd | null =>
+    flights.has(shot.id) ? meets(shot) : (landscape(shot) ?? meets(shot))
+
+  /** A dart's air test and ground, for lib/game/dart.ts. */
+  const dartWorld: DartWorld = { query: world.query, mines: world.mines, meets, reach: HIT_RADIUS }
+
   /** Where this pig's barrel is now — or null when it cannot be found. A
    * burst asks again for every round: the exe works the muzzle out of bone 5
    * on every call of the fire routine (`weapons/fire/shot-and-muzzle.md`). */
@@ -484,6 +503,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       shot.id = named++
       shot.owner = pig.id
       if (mounted) shot.carrier = mounted.carrier
+      if (isDart(row)) flights.set(shot.id, launchDart(shot))
       // **THE MUZZLE IS THE FLIGHT'S FIRST POINT, AND IT IS TESTED.** A
       // pistol's barrel sits ~115 world units past the hand bone and the
       // hand rides forward in the firing pose, so fired point-blank the
@@ -495,6 +515,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // мимо стрельнул").
       const landed = land(shot)
       if (landed) {
+        flights.delete(shot.id)
         emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: landed })
       } else {
         flying.push(shot)
@@ -557,17 +578,24 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       }
       for (let i = flying.length - 1; i >= 0; i--) {
         const shot = flying[i]
-        // Substep so a slow frame cannot carry a bullet clean THROUGH a body:
-        // a rifle covers 7500 units a second and a pig is 320 across.
-        const speed = Math.hypot(shot.vx, shot.vy, shot.vz)
-        const steps = Math.max(1, Math.ceil((speed * delta) / HIT_RADIUS))
+        const flight = flights.get(shot.id)
         let done: ShotEnd | 'air' | null = null
-        for (let step = 0; step < steps && !done; step++) {
-          advanceShot(shot, delta / steps)
-          done = land(shot) ?? (spentShot(shot) ? 'air' : null)
+        if (flight) {
+          // A DART flies the exe's frames, and its life never ends it.
+          done = flyDart(shot, flight, delta, dartWorld, emit)
+        } else {
+          // Substep so a slow frame cannot carry a bullet clean THROUGH a body:
+          // a rifle covers 7500 units a second and a pig is 320 across.
+          const speed = Math.hypot(shot.vx, shot.vy, shot.vz)
+          const steps = Math.max(1, Math.ceil((speed * delta) / HIT_RADIUS))
+          for (let step = 0; step < steps && !done; step++) {
+            advanceShot(shot, delta / steps)
+            done = land(shot) ?? (spentShot(shot) ? 'air' : null)
+          }
         }
         if (done) {
           flying.splice(i, 1)
+          flights.delete(shot.id)
           // Wherever it ended — a body, the ground, a box, thin air — the
           // camera's beat wants the spot, and the EAR wants to know which
           // (lib/game/battle.ts, audio/battleAudio.ts).
@@ -590,6 +618,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     head: () => flying[0] ?? null,
     clear() {
       flying.length = 0
+      flights.clear()
       burst = null
     }
   }
