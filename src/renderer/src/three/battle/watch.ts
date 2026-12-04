@@ -4,6 +4,7 @@
 import { aimRadians } from '../../../../lib/game/aim'
 import { originY } from '../../../../lib/game/body'
 import { weaponLayer } from '../../../../lib/game/controls'
+import { HandRow } from '../../../../lib/game/handRow'
 import { DYING_DRIFT, DYING_DRIFT_MAX } from '../chase'
 import type { View } from '../chase'
 import type { Soldier } from '../squad'
@@ -23,11 +24,11 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
   const acting = soldier.pig.id === state.now.acting
   // THE GUIDED MISSILE is RIDDEN: the fire arm hands the camera the missile
   // in mode 4 (0x47ABF3, `weapons/missiles.md`), the weapon-in-hand chase, on
-  // the missile rather than the pig — behind it along its own heading, back
-  // and raised and looking past it, as the 'lob' view is behind a pig with a
-  // thrown weapon out (three/chase.ts). Which of mode 4's two stamps the row
-  // carries is whatever the last take-in-hand left (0x49F6F0), and the
-  // thrown one is the one drawn here.
+  // the missile rather than the pig — behind it along its own heading, from
+  // whichever of mode 4's two rows the turn left in force, and looking at the
+  // missile itself in both (lib/game/handRow.ts, three/chase.ts). A player's
+  // missile always gets the blade row: choosing it from the menu put the old
+  // weapon away (0x492A6E).
   const missile = state.now.missile
   if (missile && acting) {
     const at = drawnAt(core, 'missile', missile)
@@ -36,7 +37,7 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
       at.y,
       0,
       delta,
-      'lob'
+      state.now.handRow === HandRow.Thrown ? 'rideThrown' : 'rideBlade'
     )
     soldier.node.visible = true
     state.lastView = 'missile'
