@@ -116,6 +116,7 @@ import type { MapObject } from '../formats/pog'
 import type { TerrainBlock } from '../formats/pmg'
 import type { ClipTiming } from './clips'
 import { ANIM, createLocomotion } from './locomotion'
+import { idleColdFor } from './sky'
 import type { Game, Pig } from './game'
 
 /** The map, as data. Every field of it comes out of `lib/formats`. */
@@ -973,6 +974,8 @@ export function createEngine(parts: EngineParts): Engine {
     onChanged,
     bus,
     random,
+    idleCold: idleColdFor(world.map),
+    afflicted,
     computer: parts.computer,
     brain: parts.brain,
     /**

@@ -106,7 +106,17 @@ test('a bystander plays a sneeze through; the stand comes back after it', { tag:
     walkHome: { walking: () => false },
     // Nobody is MAD: no pig is out of its own control (lib/game/madRun.ts).
     madRun: { running: () => false },
-    everyone: () => [acting, bystander]
+    everyone: () => [acting, bystander],
+    // What the idle picker reads once the sneeze is through
+    // (lib/game/idlePick.ts): a clean, healthy, empty-handed bystander, and a
+    // roll of 0x4000 — `% 45` is 4, the byte map's arm 3, clip 27.
+    clips: Array.from({ length: 83 }, () => ({ frameCount: 25 })),
+    random: () => 0.5,
+    afflicted: () => false,
+    idleCold: false,
+    computerTurn: () => false,
+    state: { holding: null },
+    emit: () => {}
   } as unknown as BattleCore
 
   anim.setClip(bystander, ANIM.IDLE)
@@ -116,6 +126,8 @@ test('a bystander plays a sneeze through; the stand comes back after it', { tag:
   dressBystanders(core, acting)
   expect(anim.wornBy(bystander).index, 'the next frame').toBe(SNEEZE_CLIP)
   anim.update(10)
+  // exe: anim/idle.md, 0x46F4C7 — the pass of an idle clip (0x471FC0 counts
+  // the sneeze among them) ends, and the idle picker is asked again.
   dressBystanders(core, acting)
   expect(anim.wornBy(bystander).index, 'after it').toBe(ANIM.IDLE)
 })
