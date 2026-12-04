@@ -138,6 +138,12 @@ export const exposeDebug = (core: SceneCore): void => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
         return { x, y, z, colour, age }
       }),
+    paintStreamers: (live) => effectArt.paintStreamers(live),
+    streamers: () =>
+      effectArt.streamers().map(({ at, child, type, age, width }) => {
+        const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
+        return { x, y, z, child, type, age, width }
+      }),
     paintHoofPuffs: (live) => hoofPuffArt.paint(live),
     hoofPuffs: () =>
       hoofPuffArt.drawn().map(({ at, colour, age }) => {

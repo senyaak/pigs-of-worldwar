@@ -26,6 +26,10 @@ import { BLOB_SCALE, cloudSprite } from './cloudSprite'
 import type { CloudSprite } from './cloudSprite'
 import { jetSprite } from './jetSprite'
 import type { JetSprite } from './jetSprite'
+import { moteSprite } from './moteSprite'
+import type { MoteSprite } from './moteSprite'
+import { streamerMotes } from '../../../lib/game/streamers'
+import type { Mote } from '../../../lib/game/motes'
 
 /**
  * A ring's sizes ride the model scale, and that halving is the remake's own.
@@ -76,6 +80,17 @@ export interface DrawnJet {
   age: number
 }
 
+/** One particle of a swamp death's streamers as the last draw left it: where
+ * its node stands, game space under the battle's root, which child it belongs
+ * to, its particle type (6 the head, 0x1E the trail), age and drawn width. */
+export interface DrawnStreamer {
+  at: Spot
+  child: number
+  type: Mote['kind']['type']
+  age: Mote['age']
+  width: number
+}
+
 export interface EffectArt {
   /** Shape exactly what the engine says is running, and hide the rest. Once a
    * frame (lib/game/effectField.ts). */
@@ -85,6 +100,11 @@ export interface EffectArt {
   fireball(): readonly DrawnBlob[]
   /** …and every smoke-jet particle it put up (e2e/002/bazooka-jets.spec.ts). */
   jets(): readonly DrawnJet[]
+  /** …and every streamer particle it put up (e2e/002/swamp-streamers.spec.ts). */
+  streamers(): readonly DrawnStreamer[]
+  /** Show the streamers the last draw laid out, or hide them: in a pause, the
+   * same frozen world with them and without them, and nothing else changed. */
+  paintStreamers(live: boolean): void
   dispose(): void
 }
 
@@ -185,6 +205,10 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
   /** …and one per particle of a smoke jet: fifteen a fan, for fifty frames. */
   const jetPuffs: THREE.Sprite[] = []
   let drawnJets: DrawnJet[] = []
+  /** …and one per particle of a swamp death's streamers: up to thirty a child,
+   * three to seven children. */
+  const streamerPuffs: THREE.Sprite[] = []
+  let drawnStreamers: DrawnStreamer[] = []
   const puffTexture = buildPuffTexture()
 
   const bandAt = (i: number): Band => {
@@ -219,6 +243,13 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
   const jetAt = (i: number): THREE.Sprite => {
     while (jetPuffs.length <= i) jetPuffs.push(newSprite(THREE.NormalBlending))
     return jetPuffs[i]
+  }
+
+  /** A streamer's particle is laid over the map like every setter particle
+   * (`three/moteSprite.ts`, `three/particleLook.ts`). */
+  const streamerAt = (i: number): THREE.Sprite => {
+    while (streamerPuffs.length <= i) streamerPuffs.push(newSprite(THREE.NormalBlending))
+    return streamerPuffs[i]
   }
 
   /** One of a fireball's sprites, blending the way its cloud asks
@@ -278,13 +309,24 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
     sprite.material.opacity = shown.opacity
   }
 
+  /** Lay one streamer particle out, as `moteSprite` has it. */
+  const streak = (sprite: THREE.Sprite, shown: MoteSprite): void => {
+    sprite.position.set(shown.x, shown.y, shown.z)
+    sprite.scale.set(shown.width, shown.width, shown.width)
+    sprite.material.color.setRGB(...shown.colour)
+    sprite.material.opacity = shown.opacity
+  }
+
   const redraw = (live: readonly Effect[]): void => {
     let i = 0
     let p = 0
     let b = 0
     let j = 0
+    let s = 0
+    let child = 0
     drawn = []
     drawnJets = []
+    drawnStreamers = []
     for (const effect of live) {
       for (const one of effect.rings) {
         const band = bandAt(i++)
@@ -313,24 +355,47 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
         const { x, y, z } = sprite.position
         drawnJets.push({ at: { x, y, z }, colour: one.colour, age: one.age })
       }
+      for (const streamer of effect.streamers) {
+        for (const one of streamerMotes(streamer)) {
+          const shown = moteSprite(one)
+          const sprite = streamerAt(s++)
+          sprite.visible = true
+          streak(sprite, shown)
+          drawnStreamers.push({
+            at: { x: shown.x, y: shown.y, z: shown.z },
+            child,
+            type: one.kind.type,
+            age: one.age,
+            width: shown.width
+          })
+        }
+        child++
+      }
     }
     for (let rest = i; rest < bands.length; rest++) bands[rest].mesh.visible = false
     for (let rest = p; rest < puffs.length; rest++) puffs[rest].visible = false
     for (let rest = b; rest < blobs.length; rest++) blobs[rest].visible = false
     for (let rest = j; rest < jetPuffs.length; rest++) jetPuffs[rest].visible = false
+    for (let rest = s; rest < streamerPuffs.length; rest++) streamerPuffs[rest].visible = false
   }
 
   return {
     draw: redraw,
     fireball: () => drawn,
     jets: () => drawnJets,
+    streamers: () => drawnStreamers,
+    paintStreamers(live) {
+      streamerPuffs.forEach((sprite, n) => {
+        sprite.visible = live && n < drawnStreamers.length
+      })
+    },
     dispose() {
       for (const band of bands) {
         root.remove(band.mesh)
         band.geometry.dispose()
         band.material.dispose()
       }
-      for (const sprite of [...puffs, ...blobs, ...jetPuffs]) {
+      for (const sprite of [...puffs, ...blobs, ...jetPuffs, ...streamerPuffs]) {
         root.remove(sprite)
         sprite.material.dispose()
       }
@@ -339,8 +404,10 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
       puffs.length = 0
       blobs.length = 0
       jetPuffs.length = 0
+      streamerPuffs.length = 0
       drawn = []
       drawnJets = []
+      drawnStreamers = []
     }
   }
 }

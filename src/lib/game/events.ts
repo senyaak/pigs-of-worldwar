@@ -109,8 +109,10 @@ export type BattleEvent =
    * Water, a minefield and the nowhere-to-swim drown have no attacker and
    * carry none. `gibbed` is the messier death — sixty points PAST dead
    * (lib/game/health.ts, GIB_BELOW): no dying clip, the body simply goes
-   * (lib/game/corpses.ts). */
-  | { kind: 'killed'; pig: PigId; by?: PigId; gibbed?: boolean; drowned?: boolean }
+   * (lib/game/corpses.ts). `woken` is a kill by a blast: its phantom sweep woke
+   * the body before the damage landed (`damage/dying-body.md`, 0x40A309), and
+   * such a corpse falls through the bed if it dies in wet water. */
+  | { kind: 'killed'; pig: PigId; by?: PigId; gibbed?: boolean; drowned?: boolean; woken?: true }
   /** This pig was wedged in a wall past 250 frames and is CRUSHED — the noise
    * of it, sound 0x0c at the pig (0x46d857); the death is the `killed` that
    * follows (lib/game/crush.ts). */
@@ -122,7 +124,7 @@ export type BattleEvent =
   /** …and now — everything at rest, everyone out of the water — its DYING
    * CLIP has started (lib/game/corpses.ts). The moment is the exe's own state
    * 6 → 7 edge: death at `killed` is a state change and a ragdoll, the dying
-   * is played out here, later. `wet` is the sink-and-drown arm — what the
+   * is played out here, later. `wet` is the drowning clip's arm — what the
    * audio hangs the drown gurgle on. The DEATH LINE is the pig's OWN
    * (`voice`), spoken in the tongue `player` picks — the same pair `bark`
    * carries (audio/pigVoice.ts). `poisoned` is the gas's bit, still up on the
@@ -143,6 +145,10 @@ export type BattleEvent =
    * whatever raised it has already made the noise — a building going up plays
    * its own bang (`wrecked`, lib/game/wreck.ts). */
   | { kind: 'blasted'; at: Point; effect: number; quiet?: true }
+  /** …and a body that burned in the swamp threw its STREAMERS here: effect
+   * 0x03, set off at the corpse right after its blast (0x4689DD,
+   * lib/game/corpses.ts; the picture is lib/game/streamers.ts). */
+  | { kind: 'streamersThrown'; at: Point }
   /** A pig was THROWN — a blast's, a melee's or an eject's fling, with the
    * velocity it left at (game space, up is −Y). Announced at the one seam
    * every throw crosses (lib/game/battle.ts `fling`), and put on the bus for
