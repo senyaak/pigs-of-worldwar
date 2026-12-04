@@ -84,10 +84,41 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   and a crate on the ground take only the blast. A crate still under its
   canopy loses it at the touch and drops (the pickup class's slot 0x4664F0,
   0x4665B1..0x46664E; `lib/game/airDrop.ts`, `touched`).
-- `[gap]` **A blast does not set it off yet.** The pack's handler bursts it
-  on a combat effect, id 0x41..0x63, in any state (0x4383E6..0x4383F6), but
-  whether a blast's sweep reaches a flying pack at all is not read
-  (senyaak/pigs-disasm#126), so the engine's bursts pass it by.
+- `[exe]` **A blast sets it off at any age.** A blast's effect sweeps once, at
+  its first update, and finds the flying pack while the two centres are within
+  the blast's radius and the pack's corner radius, √(32² + 64² + 32²) ≈ 78.4,
+  its collider being the box resized to 64 × 128 × 64
+  (`weapons/projectile-contacts.md` § Meeting a blast, 0x4322A2, 0x409EF0;
+  the candidate reach, `movement/sweep.md`, 0x406940). Its push goes onto the
+  pack's velocity — across by `F·(1 − 3d/4R)` from the centre, up by twice
+  that whatever the side, over the mass 30 (`weapons/fire/blast-push-projectile.md`,
+  0x40A500, 0x4321D7) — and the pack's effect arm sets it off in any state,
+  its first five frames included (0x4383E6..0x4383F6 → 0x43845C): it moves one
+  frame along the pushed velocity and bursts there, the landing's burst. A gas
+  or healing cloud, ids 0x5D..0x60, sets it off with no push (0x40A30E); only
+  ids 0x42..0x62 sweep at all (0x489493). A pack in that state is no longer
+  let go of by a press (0x435BB3..0x435BC0), and a doused pack sinking is out
+  of the physics and not reached (0x437D57..0x437D60, 0x406A3F). `lib/game/blastSweep.ts`,
+  `blasted` in `lib/game/jetpack.ts`; every blast's `blasted` event carries
+  its radius and force.
+- `[exe]` **The rider is out of every blast** for the ride: its body is out
+  of the physics (0x47C877) and the sweep's candidates skip it (0x406A3F), so
+  a blast that sets the pack off neither hurts nor throws the pilot; the
+  pack's own burst does, the pilot thrown off first (0x434E48). The engine
+  counts the rider with the pigs inside a building (`lib/game/wreck.ts`,
+  `sheltered`).
+- `[gap]` **Line of sight is not tested.** The sweep casts two rays to what it
+  finds, blocked only by another body it found (0x40A12B..0x40A26D), and a gas
+  cloud skips them; no blast of the remake casts them, for a pig either, and
+  what a box blocker's `[owner+0x29]` asks is unread (`movement/pairing.md`
+  § What is still open).
+- `[gap]` **The reach is the candidate's.** The sphere-against-box test that
+  follows (0x404200) narrows it at the rim by up to the box's own size, as the
+  pack's pose lies; its face routine 0x405C80 is unread
+  (`movement/collision-box.md` § Open).
+- `[gap]` **A blown pack whose last move ends in water** bursts: whether that
+  frame's douse (0x437CCE, which asks no state) reaches the pack before the
+  blast's state 6 is not read.
 - `[gap]` What the physics does to an UNARMED pack that meets a body — slide,
   stop or bounce — is not read (senyaak/pigs-disasm#125); the engine flies it
   on through.

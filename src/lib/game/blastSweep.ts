@@ -1,0 +1,96 @@
+// A BLAST'S ONE SWEEP over a projectile in flight: whether it reaches it, and
+// the push it hands it.
+//
+// Read in `weapons/projectile-contacts.md` § Meeting a blast,
+// `movement/pairing.md` § A blast's sweep and
+// `weapons/fire/blast-push-projectile.md` (the disasm repo). What the player
+// sees:
+//
+// - an explosion reaches a shell in the air that is inside its radius at the
+//   moment it goes off, and only then: the effect sweeps ONCE, at its first
+//   update (0x48A579..0x48A593 → 0x489B10 → 0x409EF0), and a shell that flies
+//   into the smoke a moment later meets nothing;
+// - it shoves what it reaches away from the centre and UP, whatever the
+//   side: across by the falloff, up by twice it (0x40A500), over the body's
+//   mass, which is 30 for every projectile (0x4321D7) — and a gas or healing
+//   cloud shoves nothing;
+// - what the shell then does about being reached is its own handler's
+//   (0x4381F0): the jetpack's pack goes off (lib/game/jetpack.ts).
+//
+// The `blasted` event carries what a sweep is made of (lib/game/events.ts), so
+// every projectile system hears every blast at the one seam a blast crosses
+// (lib/game/blast.ts, `burst` and `mend`; lib/game/engine.ts hangs them on).
+//
+// The two line-of-sight rays (0x40A12B) are not built: no blast of this
+// engine casts them, for a pig either, and what blocks them is in part unread
+// (`movement/pairing.md` § What is still open, 0x40A19E).
+//
+// Pure, game space (Y-down), like the rest of lib/game.
+
+import type { Point } from './pose'
+import type { Velocity } from './tumble'
+
+/** A blast as its sweep sees it: where it went off, the effect id it spawned,
+ * its phantom sphere's radius (the row's +0x04, `[eff+0x60]`) and its force
+ * (the row's +0x08, `[eff+0x64]`). */
+export interface Sweep {
+  at: Point
+  effect: number
+  radius: number
+  force: number
+}
+
+/** Which effects carry a phantom and sweep: Init's common tail stores the
+ * radius, force and damage and builds the sphere for `0x41 < id < 0x63`
+ * (0x489493..0x4894C9 → 0x489A00, `weapons/fire/phantom-sweep.md`). */
+export const sweeps = (effect: number): boolean => effect > 0x41 && effect < 0x63
+
+/** …and which of them PUSH: every phantom but the gases' and the heal's, ids
+ * 0x5D..0x60, whose flags are `(0, 0, 1)` — no wake, no push, no rays
+ * (0x489AAA..0x489AB3; the push gate `[ph+0x51]`, 0x40A30E). */
+export const pushes = (effect: number): boolean => sweeps(effect) && !(effect >= 0x5d && effect <= 0x60)
+
+/** A projectile's mass, the body's `[+0x90]`: the literal 30 the constructor
+ * hands the moving maker for every kind (0x4321D7 → 0x4A8CC0 → 0x410B33,
+ * `weapons/fire/blast-push-projectile.md` § The mass). */
+export const PROJECTILE_MASS = 30
+
+/** The corner radius of a box collider of these SIZES — each halved into a
+ * half-extent (0x405650 at 0x4AA990) and `sqrt(a² + b² + c²)` written to the
+ * shape's `[+0xC]` (0x4056E2, `movement/collision-box.md`). It is what the
+ * sweep's candidate builder adds to the blast's radius. */
+export const boxCorner = (x: number, y: number, z: number): number => Math.hypot(x / 2, y / 2, z / 2)
+
+/**
+ * Whether the sweep reaches a body centred at `body` whose shape's corner
+ * radius is `corner`: an effect that sweeps, and the two centres no farther
+ * apart than the blast's radius and the corner radius together — the
+ * candidate builder's reach, `[col+0xC]` plus the phantom's own `[+0xC]`
+ * (0x406940..0x406A2D, `movement/sweep.md` § The candidates). The pair test
+ * that follows (the box against the sphere, 0x404200) narrows that by at most
+ * the box's own size at the rim; its face routine 0x405C80 is unread
+ * (`movement/collision-box.md` § Open), so the reach stops here.
+ */
+export const reaches = (sweep: Sweep, body: Point, corner: number): boolean =>
+  sweeps(sweep.effect) &&
+  Math.hypot(body.x - sweep.at.x, body.y - sweep.at.y, body.z - sweep.at.z) <= sweep.radius + corner
+
+/**
+ * The push the sweep ADDS to a projectile's velocity, a distance a frame
+ * (0x40A500, read whole; added at 0x40A41A..0x40A468): `M = F · (1 − 3d/4R)`
+ * over the distance from the burst, across along the bearing from the burst
+ * and up by `2M` whatever the side — the vertical is replaced, not scaled
+ * (0x40A82A..0x40A83A) — each over the mass. Nothing for a cloud that does
+ * not push (`pushes`), and nothing across for a body on the burst itself,
+ * whose direction is straight up (0x40A5C0..0x40A629). Y-down, so up is −y.
+ */
+export function sweepPush(sweep: Sweep, body: Point): Velocity {
+  if (!pushes(sweep.effect)) return { vx: 0, vy: 0, vz: 0 }
+  const dx = body.x - sweep.at.x
+  const dy = body.y - sweep.at.y
+  const dz = body.z - sweep.at.z
+  const d = Math.hypot(dx, dy, dz)
+  const strength = sweep.force * (1 - (3 * d) / (4 * sweep.radius))
+  const across = d === 0 ? 0 : strength / d / PROJECTILE_MASS
+  return { vx: dx * across, vy: (-2 * strength) / PROJECTILE_MASS, vz: dz * across }
+}

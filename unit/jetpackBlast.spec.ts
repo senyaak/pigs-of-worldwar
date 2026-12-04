@@ -1,0 +1,276 @@
+// PHASE 002 (domain) — 50 JETPACK set off by a blast. Pure.
+//
+// Read in `weapons/projectile-contacts.md` § Meeting a blast,
+// `weapons/jetpack.md` § Meeting a box, a building or a pig and
+// `weapons/fire/blast-push-projectile.md` (the disasm repo): a blast's one
+// sweep reaches the flying pack, adds its push, and the pack's own effect arm
+// sets it off in any state (0x4383E6..0x4383F6 → 0x43845C); the rider, out of
+// the physics for the ride, is not reached at all (0x47C877, 0x406A3F). Every
+// number asserted here says where it was read.
+
+import { test, expect } from '@playwright/test'
+
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { HEAL_EFFECT_ID, JETPACK_EFFECT_ID, LOB_EFFECT_ID, burst } from '../src/lib/game/blast'
+import { PROJECTILE_MASS, pushes, sweeps } from '../src/lib/game/blastSweep'
+import type { Sweep } from '../src/lib/game/blastSweep'
+import { Game } from '../src/lib/game/game'
+import type { Pig } from '../src/lib/game/game'
+import { blastReach } from '../src/lib/game/grenade'
+import { createHulls } from '../src/lib/game/hullDamage'
+import { ARMING_FRAMES, PACK_CORNER, PACK_DAMAGE, createJetpack } from '../src/lib/game/jetpack'
+import type { PackState } from '../src/lib/game/jetpack'
+import { NO_OBSTACLES } from '../src/lib/game/obstacles'
+import { DAMAGE_UNIT } from '../src/lib/game/projectile'
+import { seeded } from '../src/lib/game/random'
+import { createWrecks } from '../src/lib/game/wreck'
+import type { BattleEvent } from '../src/lib/game/events'
+import { TILE_WATER } from '../src/lib/formats/pmg'
+import type { TerrainQuery } from '../src/lib/game/terrain'
+import { terrain } from './fixture'
+
+/** 45° in the aim's own units, the jetpack's floor (lib/game/aim.ts). */
+const AIM_45 = 512
+/** The COMMANDO, whose kit carries the jetpack (lib/game/kits.ts). */
+const COMMANDO = 4
+/** A GRENADE's blast, row 24 (kind 24 at 0x4C23F0): radius 1024, force 2600
+ * (`weapons/fire/phantom-sweep.md`, the force column), effect 0x54. */
+const GRENADE_RADIUS = 1024
+const GRENADE_FORCE = 2600
+
+/** A commando at the origin, and a jetpack over flat ground at 0 that
+ * records what it says, hears its own blasts' sweeps the way the engine
+ * wires it (lib/game/engine.ts), and knocks nobody but into a list. */
+const rig = (query: TerrainQuery = terrain(() => 0)) => {
+  const game = new Game({
+    players: [{ name: 'A', pigNames: ['pilot', 'other'] }],
+    spawns: [
+      { x: 0, z: 0, heading: 0, pigClass: COMMANDO },
+      { x: 20000, z: 0, heading: 0, pigClass: COMMANDO }
+    ]
+  })
+  const pigs = game.players.flatMap((player) => player.pigs)
+  const events: BattleEvent[] = []
+  const knocked: Pig[] = []
+  const emit = (event: BattleEvent): void => {
+    events.push(event)
+    if (event.kind === 'blasted') jetpack.blasted(event)
+  }
+  const jetpack = createJetpack(
+    {
+      pigs: () => pigs,
+      targets: [],
+      present: () => true,
+      training: false,
+      query,
+      mines: { tread: () => false },
+      knock: (pig) => knocked.push(pig),
+      obstacles: NO_OBSTACLES,
+      crates: { touching: () => null, touched: () => {} }
+    },
+    emit
+  )
+  const frame = (): void => jetpack.update(FRAME_SECONDS)
+  const pack = (): PackState => {
+    const one = jetpack.state().pack
+    if (one === null) throw new Error('the pack is gone')
+    return one
+  }
+  const bursts = (): BattleEvent[] =>
+    events.filter((event) => event.kind === 'blasted' && event.effect === JETPACK_EFFECT_ID)
+  return { pig: pigs[0], pigs, jetpack, events, knocked, frame, pack, bursts, emit }
+}
+
+/** A grenade's blast `across` units to the −x side of the pack, level with it. */
+const grenadeBeside = (pack: PackState, across: number, effect = LOB_EFFECT_ID): Sweep => ({
+  at: { x: pack.x - across, y: pack.y, z: pack.z },
+  effect,
+  radius: GRENADE_RADIUS,
+  force: GRENADE_FORCE
+})
+
+test('R3 the numbers: the pack\'s box and the mass', { tag: '@nodata' }, () => {
+  // exe: weapons/projectile-contacts.md, 0x4322A2 — kind 47's collider is the
+  // box resized (0, 0x40, 0x80, 0x40); movement/collision-box.md, 0x4056E2 —
+  // its corner radius sqrt(32² + 64² + 32²), what the candidate builder adds
+  // to the blast's radius (movement/sweep.md, 0x406940).
+  expect(PACK_CORNER).toBeCloseTo(Math.sqrt(6144), 9)
+  expect(PACK_CORNER).toBeCloseTo(78.38, 2)
+  // exe: weapons/fire/blast-push-projectile.md, 0x4321D7 — the mass is the
+  // literal 30, every kind.
+  expect(PROJECTILE_MASS).toBe(30)
+})
+
+test('R3 a blast sets the pack off in its first five frames, after one frame of its push', { tag: '@nodata' }, () => {
+  const { pig, jetpack, frame, pack, bursts, knocked } = rig()
+  jetpack.begin(pig, AIM_45)
+  frame()
+  const was = pack()
+  // Still arming: a body met now would do nothing (0x438462 asks state 2).
+  expect(was.live).toBe(false)
+  expect(was.age).toBeLessThanOrEqual(ARMING_FRAMES)
+  jetpack.blasted(grenadeBeside(was, 512))
+  // exe: 0x4383E6..0x4383F6 → 0x43845C — the effect arm sets state 6 in any
+  // state but 6, for kind 47 alone; nothing bursts before the next frame's
+  // pump delivers it (weapons/fire/phantom-sweep.md).
+  expect(bursts()).toHaveLength(0)
+  frame()
+  expect(jetpack.state().pack).toBeNull()
+  // exe: weapons/fire/blast-push-projectile.md, 0x40A500 — 512 across, level:
+  // the push (1625, 3250 up, 0) over the mass 30, added to the velocity
+  // (0x40A41A..0x40A468); the next step moves it one frame along v + Δv
+  // (0x410DE0) and it bursts there.
+  const across = (GRENADE_FORCE * (1 - (3 * 512) / (4 * GRENADE_RADIUS))) / PROJECTILE_MASS
+  expect(across).toBeCloseTo(54.17, 2)
+  const blast = bursts()
+  expect(blast).toHaveLength(1)
+  const at = (blast[0] as Extract<BattleEvent, { kind: 'blasted' }>).at
+  expect(at.x).toBeCloseTo(was.x + was.vx + across, 6)
+  expect(at.y).toBeCloseTo(was.y + was.vy - 2 * across, 6)
+  expect(at.z).toBeCloseTo(was.z + was.vz, 6)
+  // exe: weapons/jetpack.md, 0x434E48 — the landing's own burst: the pilot
+  // thrown off the top.
+  expect(knocked).toEqual([pig])
+})
+
+test('R3 the sweep reaches the pack out to its radius and the box\'s corner', { tag: '@nodata' }, () => {
+  // exe: movement/sweep.md, 0x406940..0x406A2D — a candidate while the two
+  // centres are within the blast's radius plus the pack's corner radius.
+  const inside = rig()
+  inside.jetpack.begin(inside.pig, AIM_45)
+  inside.frame()
+  inside.jetpack.blasted(grenadeBeside(inside.pack(), GRENADE_RADIUS + PACK_CORNER - 1))
+  inside.frame()
+  expect(inside.bursts()).toHaveLength(1)
+
+  const outside = rig()
+  outside.jetpack.begin(outside.pig, AIM_45)
+  outside.frame()
+  outside.jetpack.blasted(grenadeBeside(outside.pack(), GRENADE_RADIUS + PACK_CORNER + 1))
+  outside.frame()
+  expect(outside.bursts()).toHaveLength(0)
+  expect(outside.jetpack.state().pack).not.toBeNull()
+})
+
+test('R3 a gas or healing cloud sets it off too, with no push', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/phantom-sweep.md, 0x489AAA..0x489AB3 — ids 0x5D..0x60
+  // get the phantom flags (0, 0, 1): no push (`[ph+0x51]`, 0x40A30E); the
+  // contact is queued before the push gate, so the effect arm still sets the
+  // pack off (weapons/projectile-contacts.md § Meeting a blast).
+  for (const effect of [0x5e, HEAL_EFFECT_ID]) {
+    expect(pushes(effect)).toBe(false)
+    const { pig, jetpack, frame, pack, bursts } = rig()
+    jetpack.begin(pig, AIM_45)
+    frame()
+    const was = pack()
+    jetpack.blasted(grenadeBeside(was, 256, effect))
+    frame()
+    const blast = bursts()
+    expect(blast).toHaveLength(1)
+    const at = (blast[0] as Extract<BattleEvent, { kind: 'blasted' }>).at
+    expect(at.x).toBeCloseTo(was.x + was.vx, 6)
+    expect(at.y).toBeCloseTo(was.y + was.vy, 6)
+    expect(at.z).toBeCloseTo(was.z + was.vz, 6)
+  }
+})
+
+test('R3 only an effect with a phantom sweeps: ids 0x42..0x62', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/phantom-sweep.md, Init's common tail 0x489493 — the
+  // phantom, and so the sweep, for 0x41 < id < 0x63.
+  for (const effect of [0x41, 0x63, 0x03]) {
+    expect(sweeps(effect)).toBe(false)
+    const { pig, jetpack, frame, pack, bursts } = rig()
+    jetpack.begin(pig, AIM_45)
+    frame()
+    jetpack.blasted(grenadeBeside(pack(), 256, effect))
+    frame()
+    expect(bursts()).toHaveLength(0)
+  }
+  for (const effect of [0x42, 0x62]) {
+    const { pig, jetpack, frame, pack, bursts } = rig()
+    jetpack.begin(pig, AIM_45)
+    frame()
+    jetpack.blasted(grenadeBeside(pack(), 256, effect))
+    frame()
+    expect(bursts()).toHaveLength(1)
+  }
+})
+
+test('R3 once a blast has it, a press does not let go', { tag: '@nodata' }, () => {
+  const { pig, jetpack, frame, pack, bursts } = rig()
+  jetpack.begin(pig, AIM_45)
+  for (let k = 0; k <= ARMING_FRAMES; k++) frame()
+  expect(jetpack.bailable()).toBe(true)
+  jetpack.blasted(grenadeBeside(pack(), 512))
+  // exe: weapons/jetpack.md, 0x435BB3..0x435BC0 — the hand-cut refuses a pack
+  // in state 6.
+  expect(jetpack.bailable()).toBe(false)
+  expect(jetpack.bail()).toBe(false)
+  frame()
+  expect(bursts()).toHaveLength(1)
+})
+
+test('R3 a doused pack sinking is not reached', { tag: '@nodata' }, () => {
+  // Water past z 6000: the ride comes down plunging into it and is put out.
+  const lake = terrain(() => 0, (_x, z) => (z > 6000 ? { type: TILE_WATER | 4 } : {}))
+  const { pig, jetpack, frame, pack, bursts } = rig(lake)
+  jetpack.begin(pig, AIM_45)
+  for (let k = 0; k < 2000 && jetpack.state().pack?.sinking === 0; k++) frame()
+  expect(pack().sinking).toBeGreaterThan(0)
+  // exe: weapons/projectile-contacts.md, 0x437D57..0x437D60 — the douse sets
+  // bit 0 of the body's [+0x44]; movement/pairing.md, 0x406A3F — the sweep's
+  // candidates skip it.
+  jetpack.blasted(grenadeBeside(pack(), 256))
+  // Neither pushed nor set off: it sinks on, stilled
+  // (weapons/jetpack-doused.md, 0x437D4B), and is gone with no burst
+  // (0x435FF0).
+  expect([pack().vx, pack().vy, pack().vz]).toEqual([0, 0, 0])
+  for (let k = 0; k < 40 && jetpack.state().pack !== null; k++) frame()
+  expect(jetpack.state().pack).toBeNull()
+  expect(bursts()).toHaveLength(0)
+})
+
+test('R3 the rider is not reached by the blast that sets the pack off', { tag: '@nodata' }, () => {
+  const { pig, pigs, jetpack, frame, pack, emit } = rig()
+  // What the engine hangs on a blast (lib/game/engine.ts): the bodies out of
+  // the physics — inside a building, or on the pack — sit out of its sweep.
+  const buildings = createWrecks({
+    objects: [],
+    pigs: () => pigs,
+    random: seeded(7),
+    inside: (one) => jetpack.rides(one),
+    evict: () => [],
+    setDown: () => {},
+    hulls: createHulls({ objects: [], mounts: () => [] }, emit)
+  })
+  const flung: Pig[] = []
+  const world = {
+    pigs: () => pigs,
+    targets: [],
+    present: () => true,
+    training: false,
+    fling: (one: Pig) => void flung.push(one),
+    buildings
+  }
+  jetpack.begin(pig, AIM_45)
+  frame()
+  const health = pig.health
+  const was = pack()
+  burst(
+    { x: was.x - 256, y: was.y, z: was.z },
+    { damage: 30 * DAMAGE_UNIT, reach: blastReach(GRENADE_RADIUS), effect: LOB_EFFECT_ID, force: GRENADE_FORCE },
+    world,
+    emit
+  )
+  // exe: weapons/projectile-contacts.md § Meeting a blast — the rider's body
+  // is out of the physics for the ride (weapons/jetpack.md, 0x47C877) and the
+  // candidate builder skips it (0x406A3F): not hurt, not thrown.
+  expect(pig.health).toBe(health)
+  expect(flung).toEqual([])
+  // …while the pack under it is set off, and its own burst, the pilot thrown
+  // off first (0x434E48), reaches him like anybody.
+  frame()
+  expect(jetpack.state().pack).toBeNull()
+  expect(pig.health).toBeLessThan(health)
+  expect(health - pig.health).toBeLessThanOrEqual(PACK_DAMAGE / DAMAGE_UNIT)
+})
