@@ -40,6 +40,25 @@
   cluster has burst it reaches every bomblet, and after one bomblet has gone
   off on its own, the one made before it and those after. `lib/game/shotChain.ts`,
   kept by `lobs.ts`; `unit/handDetonate.spec.ts`, `unit/cluster.spec.ts`.
+- `[exe]` **With no shot parked, the press goes to the pig's own controls.**
+  The battle input handler tests `[pig+0x16C]` first, and only when it is nil
+  does a press go on to the pig's own controls (0x494829,
+  `weapons/missiles.md` § The pad STEERS the shot the camera rides). So once
+  an airburst has burst, while its five sub-shells still fall, FIRE does what
+  it does with nothing in the air. The turn having spent its blow, that is
+  nothing: the turn's own rules swallow it. Once one sub-shell has ended, the
+  pointer is on a neighbour again (0x4358C3..0x4358D9) and the press goes to
+  that shell, which has no flag and is no steered shot, so nothing goes off
+  and the pig's controls are not reached (0x494839, 0x494872).
+  `parked` in `lobs.ts`, read by `attack.ts`, `battle/firing.ts` and
+  `battle/aftermathBeat.ts`; `unit/pressNoShotParked.spec.ts`.
+- `[gap]` **A charge the pig planted is not counted as parked.** The fire arm
+  parks a laid charge on the pig too, and a parked shot that is not steered
+  turns a press away before the pig's controls (0x494872); whether the
+  handler (0x4947F0) runs at all while a charge lies there is not read
+  (senyaak/pigs-disasm#275). Until it is, `parked` in `lobs.ts` leaves
+  planted charges out, the remake's rule from before, so a press beside a
+  lying TNT is still the pig's own.
 - `[exe]` **A press does nothing to a shot still arming.** 0x435B90's entry
   turns away a shot in state 0, its row's +0x14 arming frames
   (0x435BB3..0x435BC0; `weapons/missiles.md` § The HAND-DETONATE), and the

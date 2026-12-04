@@ -246,7 +246,7 @@ function pressFrom(at: Scene, skill: number): number {
   const bullets = fieldBullets((event) => events.push(event))
   const attack = createAttack({
     shots: bullets,
-    grenades: { thrown: () => 0, live: () => 0, throwOne: () => false } as unknown as Lobs,
+    grenades: { parked: () => false, thrown: () => 0, live: () => 0, throwOne: () => false } as unknown as Lobs,
     swings: { begin: () => false } as unknown as Strikes,
     heals: { begin: () => false } as unknown as Heals,
     pockets: { begin: () => false },

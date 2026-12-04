@@ -133,6 +133,24 @@ export interface Lobs {
    */
   detonateNow(pig: Pig['id']): void
   /**
+   * Whether `pig`'s next FIRE press goes to a shot it threw: its `[pig+0x16C]`
+   * holds one. The battle input handler tests that pointer before anything
+   * else, and only when it is nil does the press go on to the pig's own
+   * controls (0x494829, `weapons/missiles.md` § The pad STEERS the shot the
+   * camera rides). So it is the POINTER and not what is in the air: after an
+   * AIRBURST has burst nothing is parked while its five sub-shells still fall
+   * (lib/game/shotChain.ts), and the press is the pig's again; once one of
+   * them has ended the pointer is on a neighbour, which the press goes to and
+   * does not set off.
+   *
+   * A charge it PLANTED does not count: a press beside one stays the pig's,
+   * the remake's rule before the pointer was modelled (`detonateNow` takes
+   * neither TNT anyway, both rows' +0x1D being clear). That is a known gap,
+   * not the exe: whether the handler runs while a charge lies there is not
+   * read (senyaak/pigs-disasm#275, docs/facts/weapons/airburst.md).
+   */
+  parked(pig: Pig['id']): boolean
+  /**
    * How many are LIVE — which a sinking one is not. It cannot be set off, it
    * cannot hurt anybody, and it must not hold the turn: this is what keeps the
    * shot sequence open and what the end of a turn waits for.
@@ -599,6 +617,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         reseat(shot, born)
         ended(shot)
       }
+    },
+    parked(pig) {
+      const shot = chain.parkedOn(pig)
+      return shot !== undefined && !isPlanted(shot.skill)
     },
     live: () => flying.filter((one) => !one.doused).length,
     thrown: () => flying.filter((one) => !one.doused && !isPlanted(one.skill)).length,

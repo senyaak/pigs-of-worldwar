@@ -130,8 +130,9 @@ export interface DecoyShot {
 export interface MountShot {
   id: number
   x: number
-  /** The middle of its box, Y-down, which is where its art is drawn: a hull's
-   * follows the ground it is set down on (lib/game/hullSetDown.ts). */
+  /** Where its art is drawn, Y-down: a hull's body, half its depth over the
+   * ground it is set down on, anything else its box's middle
+   * (lib/game/mountCentre.ts). */
   y: number
   z: number
   /** The box's yaw, the art's own turn (lib/game/obstacles.ts). */

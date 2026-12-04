@@ -80,6 +80,7 @@ function fireAfter(skill: number, frames: number): Fired {
   const fired: Fired = { thrown: null, planted: null, laid: 0 }
   const done = (): boolean => fired.thrown !== null || fired.planted !== null || fired.laid > 0
   const grenades = {
+    parked: () => false,
     thrown: () => 0,
     throwOne: (_pig: unknown, aim: number, charge: number) => {
       fired.thrown = madeWith(skill, aim, charge)

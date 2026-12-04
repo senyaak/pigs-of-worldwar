@@ -59,6 +59,7 @@ function fireFrom(seat: Building, skill: number, carrying: { skill: number; amou
   const attack = createAttack({
     shots: { live: () => [], busy: () => false, bursting: () => false } as unknown as Bullets,
     grenades: {
+      parked: () => false,
       thrown: () => 0,
       live: () => 0,
       throwOne: () => {

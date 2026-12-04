@@ -239,15 +239,18 @@ export function createAttack(parts: AttackParts): Attack {
       if (requested && !layerFires(weaponLayer(acting.holding))) requested = false
       if (!requested) return 'none'
       requested = false
-      // A grenade already in the air answers the button before anything else
+      // A shot PARKED on the pig answers the button before anything else
       // does: a fresh press goes to the shot this pig last fired, `[pig+0x16C]`,
       // and one whose row carries the hand-detonate flag goes off where it is,
       // with the shots chained behind it (0x494829, 0x494839,
       // `weapons/missiles.md`; which rows do is `Lob.handDetonate`, which shots
-      // lib/game/shotChain.ts). THROWN ones
-      // only: a charge lying where the pig planted it is not something a second
-      // press blows up — both TNTs' rows have the flag clear.
-      if (grenades.thrown() > 0) {
+      // lib/game/shotChain.ts). The POINTER, not what is in the air: with it
+      // nil the press is the pig's own, down the rest of this switch, even
+      // while an AIRBURST's sub-shells still fall (0x494829's nil arm;
+      // `Lobs.parked`). THROWN ones only: a charge lying where the pig planted
+      // it is not something a second press blows up — both TNTs' rows have the
+      // flag clear.
+      if (grenades.parked(acting.id)) {
         grenades.detonateNow(acting.id)
         return 'none'
       }

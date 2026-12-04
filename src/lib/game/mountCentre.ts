@@ -1,0 +1,39 @@
+// WHERE A MOUNT IS DRAWN FROM — the point its art is drawn at and its barrel
+// hangs from, the same point for both.
+//
+// `[exe]` objects/vehicle-art.md: the frame's object loop sends every vehicle
+// (type 0x1358, the table 0x44E5E8 entry 1) to the generic draw 0x45E110, which
+// hands the renderer the BODY's position (`[obj+0x18]+4`, 0x45E122) and the
+// body's own 3×3 with nothing added: a vehicle's art is drawn at its body's
+// centre. A set-down hull's centre is half its depth, 96, over the ground
+// (0x49E720, lib/game/hullSetDown.ts), so on flat ground a TANK's art, 198
+// below and 195.5 above its centre, stands with its lowest 102 under the ground
+// and its top 291.5 over it.
+//
+// `[exe]` objects/barrels.md, attach 0x43E7B0: the barrel hangs at the
+// carrier's position plus the carrier's 3×3 times its row — the same body
+// (lib/game/barrel.ts, `barrelTip`), so the round is born at the drawn muzzle.
+//
+// The remake keeps a hull's footprint as its box (lib/game/obstacles.ts), set
+// down with its bottom at the probes' depth under the body (`setDownBox`), so
+// the body is that depth over the box's bottom. Anything else — a building, a
+// flyer, which are never set down — is drawn at its box's middle, the record's
+// stored centre (`boxOf`).
+//
+// Pure, game space, Y-down.
+
+import { HULL_SHAPES } from './hullBody'
+import { leans } from './hullLean'
+import type { Building } from './indoors'
+import type { Point } from './pose'
+
+/** The point a mount is drawn at and its barrel hangs from, Y-down: a set-down
+ * hull's body, anything else its box's middle, under the box's own x and z. */
+export function mountCentre(one: Pick<Building, 'box' | 'mount' | 'kind'>): Point {
+  return { x: one.box.x, y: mountHeight(one), z: one.box.z }
+}
+
+function mountHeight(one: Pick<Building, 'box' | 'mount' | 'kind'>): Point['y'] {
+  if (leans(one)) return one.box.bottom - HULL_SHAPES[one.kind].up / 2
+  return (one.box.top + one.box.bottom) / 2
+}

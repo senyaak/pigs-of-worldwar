@@ -25,7 +25,8 @@ import { WORLD_LIMIT } from '../src/lib/game/terrain'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import { createIndoors } from '../src/lib/game/indoors'
 import type { Building } from '../src/lib/game/indoors'
-import { boxHeight, setDownBox, setDownInPlace } from '../src/lib/game/hullSetDown'
+import { boxHeight, setDownBody, setDownBox, setDownInPlace } from '../src/lib/game/hullSetDown'
+import { mountCentre } from '../src/lib/game/mountCentre'
 import { HULL_SHAPES, PIG_BOX, hullBlocked, hullContacts, hullReach, hullTouches } from '../src/lib/game/hullBody'
 import type { HullOthers } from '../src/lib/game/hullBody'
 import { Game } from '../src/lib/game/game'
@@ -919,6 +920,9 @@ test.describe('R1 OFF A DROP — the hull is set down, it never falls', () => {
       const set = setDownBox(tank.box, lean, shape, height, ground)
       expect(tank.box.bottom, `frame ${frame}`).toBeCloseTo(set.bottom, 9)
       expect(tank.box.top, `frame ${frame}`).toBeCloseTo(set.top, 9)
+      // exe: objects/vehicle-art.md — its art is drawn at that body on the
+      // same frame (0x45E122 reads the body 0x49E720 wrote).
+      expect(mountCentre(tank).y, `frame ${frame} drawn`).toBeCloseTo(setDownBody(tank.box, lean, shape, ground), 9)
       // …and its box in the collision world went with it.
       const solid = core.scenery.obstacles.obstacles.find((box) => box.id === tank.id)
       expect(solid?.bottom).toBe(tank.box.bottom)

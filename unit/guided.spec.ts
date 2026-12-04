@@ -435,7 +435,7 @@ test('the press ARMS like a gun, the launch is at the end of the fuse, and a pre
   let blown = 0
   const parts: AttackParts = {
     shots: { live: () => [], busy: () => false, bursting: () => false } as unknown as Bullets,
-    grenades: { thrown: () => 0, live: () => 0 } as unknown as Lobs,
+    grenades: { parked: () => false, thrown: () => 0, live: () => 0 } as unknown as Lobs,
     swings: { begin: () => false } as unknown as Strikes,
     heals: { begin: () => false } as unknown as Heals,
     pockets: { begin: () => false },

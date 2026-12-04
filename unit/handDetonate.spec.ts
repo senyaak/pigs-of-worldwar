@@ -113,9 +113,16 @@ interface Burst {
  * A PYROTECH on flat ground at zero firing `skill` through the REAL attack and
  * the REAL lobs, pressing again `presses` frames after it leaves; a body is
  * stood at the core of every burst the moment it is announced. `second` is
- * what the first of those presses answered.
+ * what the first of those presses answered. `toChain` sends the presses after
+ * it straight to the pig's shot chain (`detonateNow`) rather than through the
+ * attack, whose answer with nothing parked is the pig's own hand
+ * (unit/pressNoShotParked.spec.ts).
  */
-function fireAndPress(skill: number, presses: number[] = [PRESS_AFTER]): { second: string; bursts: Burst[] } {
+function fireAndPress(
+  skill: number,
+  presses: number[] = [PRESS_AFTER],
+  toChain = false
+): { second: string; bursts: Burst[] } {
   const bursts: Burst[] = []
   const body: Target = { id: 1000, x: 0, y: 0, z: 0, health: 100000, structure: false, metal: false }
   const targets: Target[] = [body]
@@ -176,9 +183,12 @@ function fireAndPress(skill: number, presses: number[] = [PRESS_AFTER]): { secon
   for (; frame < 2400 && !settled; frame++) {
     if (frame === HELD_FRAMES) attack.hold(false)
     if (leftAt !== null && presses.includes(frame - leftAt)) {
-      attack.press()
-      const answer = attack.begin(pig, skill)
-      if (second === 'not pressed') second = answer
+      if (toChain && second !== 'not pressed') lobs.detonateNow(pig.id)
+      else {
+        attack.press()
+        const answer = attack.begin(pig, skill)
+        if (second === 'not pressed') second = answer
+      }
     }
     attack.update(STEP, pig, skill)
     lobs.update(STEP)
@@ -240,7 +250,10 @@ test('a press after a 32 SUPER AIRBURST has burst bursts both its airbursts wher
 
 test('a press after a 31 AIRBURST has burst reaches none of its sub-shells', { tag: '@nodata' }, () => {
   const AGAIN = PRESS_AFTER + 10
-  const { bursts } = fireAndPress(AIRBURST, [PRESS_AFTER, AGAIN])
+  // The second press to the chain itself: through the attack, with nothing
+  // parked, it is the pig's own and would throw again
+  // (unit/pressNoShotParked.spec.ts).
+  const { bursts } = fireAndPress(AIRBURST, [PRESS_AFTER, AGAIN], true)
   expect(bursts[0].after).toBe(PRESS_AFTER)
   // exe: weapons/missiles.md § Which shots one press reaches — the AIRBURST's
   // arm ends at 0x4357F4 (0x433755, 0x43375E), which clears the tail's flag, so
