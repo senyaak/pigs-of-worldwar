@@ -909,7 +909,10 @@ export function createEngine(parts: EngineParts): Engine {
           z: one.z,
           vx: fromExeSpeed(one.vx),
           vy: fromExeSpeed(one.vy),
-          vz: fromExeSpeed(one.vz)
+          vz: fromExeSpeed(one.vz),
+          // Doused, it is gone on the same step (lib/game/guided.ts `touch`): it
+          // never lies sinking.
+          sinking: false
         }
 
   const flightOf = (one: {
@@ -937,7 +940,8 @@ export function createEngine(parts: EngineParts): Engine {
     z: one.z,
     vx: one.vx,
     vy: one.vy,
-    vz: one.vz
+    vz: one.vz,
+    sinking: one.doused === true
   })
 
   const pigShotOf = (pig: Pig): PigShot => {
