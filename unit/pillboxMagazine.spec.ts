@@ -100,7 +100,7 @@ function fireFrom({ indoors, pillbox }: Scene, pig: Pig, skill: number): void {
         return true
       }
     } as unknown as Bullets,
-    grenades: { thrown: () => 0, live: () => 0, throwOne: () => false } as unknown as Lobs,
+    grenades: { parked: () => false, thrown: () => 0, live: () => 0, throwOne: () => false } as unknown as Lobs,
     swings: { begin: () => false } as unknown as Strikes,
     heals: { begin: () => false } as unknown as Heals,
     pockets: { begin: () => false },

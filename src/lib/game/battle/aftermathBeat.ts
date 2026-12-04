@@ -57,10 +57,12 @@ export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boo
     // bomblets are born INSIDE this beat — the canister's own burst is what
     // opens it — and `settling()` counts them, so the wait cannot end while
     // they fly and this line ate every press until the last fuse had run out
-    // on its own. The gate is `thrown()`, not the beat: a press with nothing
-    // live is still swallowed, which is what the beat is for.
-    // `e2e/002/cluster.spec.ts` fails on the old line.
-    if (grenades.thrown() > 0) attack.begin(acting, state.holding)
+    // on its own. The gate is a shot PARKED on the pig, not the beat: the press
+    // goes to `[pig+0x16C]` and, with that nil, to the pig's own controls
+    // (0x494829, lib/game/lobs.ts `parked`) — which the beat swallows, an
+    // AIRBURST's sub-shells still falling or not. `e2e/002/cluster.spec.ts`
+    // fails without the gate; `unit/pressNoShotParked.spec.ts` on `thrown()`.
+    if (grenades.parked(acting.id)) attack.begin(acting, state.holding)
     else attack.swallow()
     // The world keeps going — the crate has to reach the ground for the wait
     // to end, and the smoke off the thing that broke is what is being

@@ -39,7 +39,11 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
     // …and neither is putting a passenger out of a carrier: 62 keeps the turn
     // and costs nothing of its own (lib/game/spend.ts, lib/game/ejectPig.ts).
     acting.holding !== SKILL.EJECT_PIG &&
-    grenades.thrown() === 0 &&
+    // The exemption is the shot the press GOES to, `[pig+0x16C]`, not a shot
+    // in the air: with none parked the press is the pig's own (0x494829) and
+    // this rule answers it — an AIRBURST's sub-shells falling make no second
+    // blow (lib/game/lobs.ts `parked`).
+    !grenades.parked(acting.id) &&
     // …and letting go of a JETPACK is the end of the ride, not a second blow.
     !jetpack.bailable() &&
     // …nor is blowing up the GUIDED MISSILE in flight.
