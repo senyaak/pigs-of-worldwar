@@ -18,7 +18,7 @@
 
 import { FIXED, FRAME_SECONDS, PLAIN_GRAVITY, fromExeSpeed, groundMaterial } from './ballistics'
 import type { Bounciness, Velocity } from './ballistics'
-import { respondToSurface } from './contactResponse'
+import { dragSpin, respondToSurface } from './contactResponse'
 import { WATER_SKIP_KICK } from './grenade'
 import { advanceShot } from './projectile'
 import type { Projectile, Shot } from './projectile'
@@ -49,10 +49,6 @@ export const isDart = (row: Projectile): boolean => DART_KINDS.includes(row.kind
  * contact multiplies it with the surface's (0x414209..0x41422C).
  */
 const DART_MATERIAL: Bounciness = { friction: 409 / FIXED, restitution: 409 / FIXED }
-
-/** The spin drag, 5% of the spin every frame (slot 1 0x4147D0: the 0.05 at
- * 0x4147E7, the subtraction 0x41483C..0x414883). */
-const SPIN_DRAG = 0.05
 
 /** The update's height clamp: a dart is put back at 31766 (0x435F65..0x435F7C),
  * compared as a 16-bit word (`cmp ax, 7C16h`, 0x435F6A). */
@@ -194,11 +190,7 @@ export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, e
   // the step integrates the move with the old velocity and the force after it
   // (0x410EAD). The drag stays off (0x410DEA..0x410DF1).
   if (flight.frames > shot.life) shot.vy += PLAIN_GRAVITY * FRAME_SECONDS
-  flight.spin = {
-    x: flight.spin.x * (1 - SPIN_DRAG),
-    y: flight.spin.y * (1 - SPIN_DRAG),
-    z: flight.spin.z * (1 - SPIN_DRAG)
-  }
+  flight.spin = dragSpin(flight.spin)
   const at = surfaceCrossing(query, flight.from, shot)
   if (at) {
     const velocity = { x: shot.vx, y: shot.vy, z: shot.vz }

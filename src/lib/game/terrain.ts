@@ -303,6 +303,14 @@ interface Half {
   alongZ: number
 }
 
+/** A tile's four corners, game space (`TerrainQuery.tileCorners`). */
+export interface TileCorners {
+  low: { x: number; y: number; z: number }
+  alongX: { x: number; y: number; z: number }
+  alongZ: { x: number; y: number; z: number }
+  far: { x: number; y: number; z: number }
+}
+
 /** A point inside a tile, with both halves of that tile. */
 interface Patch {
   tx: number
@@ -452,6 +460,28 @@ export class TerrainQuery {
     const dydz = -half.alongZ / TILE_STEP
     const length = Math.hypot(dydx, dydz, 1)
     return { x: dydx / length, y: -1 / length, z: dydz / length }
+  }
+
+  /**
+   * The four corners of the tile (x, z) falls in, in GAME space (Y down):
+   * `low` at its least x and z, `alongX` and `alongZ` one tile along each,
+   * `far` across. `patch` cuts it along `alongX`–`alongZ` into the halves
+   * `low alongX alongZ` and `far alongZ alongX` — the surface `height` gives.
+   * Null off the map.
+   */
+  tileCorners(x: number, z: number): TileCorners | null {
+    const col = Math.floor((x - this.minX) / BLOCK_SPAN)
+    const row = Math.floor((z - this.minZ) / BLOCK_SPAN)
+    const block = this.grid[row]?.[col]
+    if (!block) return null
+    const cx = clampIndex(Math.floor((x - block.x) / TILE_STEP), VERTS_PER_SIDE - 2)
+    const cz = clampIndex(Math.floor((z - block.z) / TILE_STEP), VERTS_PER_SIDE - 2)
+    const at = (c: number, r: number): { x: number; y: number; z: number } => ({
+      x: block.x + c * TILE_STEP,
+      y: -block.heights[r * VERTS_PER_SIDE + c] * HEIGHT_SCALE,
+      z: block.z + r * TILE_STEP
+    })
+    return { low: at(cx, cz), alongX: at(cx + 1, cz), alongZ: at(cx, cz + 1), far: at(cx + 1, cz + 1) }
   }
 
   private tileAt(x: number, z: number): TerrainTile | null {

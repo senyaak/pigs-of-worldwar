@@ -31,6 +31,17 @@ export const PROJECTILE_MASS = 30
  */
 export const PROJECTILE_INVERSE_INERTIA = 3 / (2 * PROJECTILE_MASS * (17.5 * Math.sqrt(3)) ** 2)
 
+/** The spin drag, 5% of a projectile body's spin every frame (slot 1
+ * 0x4147D0: the 0.05 at 0x4147E7, the subtraction 0x41483C..0x414883). */
+export const SPIN_DRAG = 0.05
+
+/** One frame of the spin drag. */
+export const dragSpin = (spin: Velocity): Velocity => ({
+  x: spin.x * (1 - SPIN_DRAG),
+  y: spin.y * (1 - SPIN_DRAG),
+  z: spin.z * (1 - SPIN_DRAG)
+})
+
 /** A body's motion as the response reads and writes it: `[body+0x64]` and
  * the spin `[body+0x94]`. */
 export interface Motion {
