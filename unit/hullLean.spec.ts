@@ -12,7 +12,7 @@
 import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { HULL_SHAPES } from '../src/lib/game/hullBody'
+import { HULL_SHAPES } from '../src/lib/game/vehicles'
 import { leanBasis } from '../src/lib/game/hullFrame'
 import {
   LEAN_AT_BUILD,

@@ -34,8 +34,8 @@
 //
 // Pure, game space, Y-down.
 
-import { HULL_SHAPES } from './hullBody'
-import type { HullShape } from './hullBody'
+import { HULL_SHAPES } from './vehicles'
+import type { HullShape } from './vehicles'
 import { leanBasis } from './hullFrame'
 import type { HullTilt } from './hullFrame'
 import type { Ground, HullFootprint } from './hullLean'
