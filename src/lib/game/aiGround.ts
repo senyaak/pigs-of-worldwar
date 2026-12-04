@@ -17,7 +17,8 @@
 import { flood, route } from './pathfind'
 import type { RouteAsk, WaterMemo } from './pathgrid'
 import type { TerrainQuery } from './terrain'
-import type { ObstacleField } from './obstacles'
+import { isPickup, pickupBox } from './obstacles'
+import type { Obstacle, ObstacleField } from './obstacles'
 import type { AiFacts, AiOracles } from './ai'
 import type { MapObject } from '../formats/pog'
 import { GRID_OFFSET, buildGrid } from './searchGrid'
@@ -172,6 +173,16 @@ export function oraclesFor(
       if (paths === null) paths = pathObjectFor(ground, facts, clock)
       return paths
     },
-    cells: () => cells
+    cells: () => cells,
+    solids: () => solidsOf(ground)
   }
+}
+
+/** The boxes still in the collision world, and the crates still lying as the
+ * exe's pickup cubes (`AiOracles.solids`). */
+export function solidsOf(ground: AiGround): Obstacle[] {
+  const { gone } = ground.obstacles.changes()
+  const away = new Set(gone)
+  const crates = ground.objects.filter((one) => isPickup(one) && !away.has(one.id)).map(pickupBox)
+  return [...ground.obstacles.live(), ...crates]
 }
