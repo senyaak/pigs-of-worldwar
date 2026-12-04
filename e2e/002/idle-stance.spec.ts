@@ -110,6 +110,7 @@ test('R2: a poisoned pig with empty hands is drawn in clip 32 or 37', async ({ a
   // pick comes at the end of the clip it is in (0x46F4C7): the mesh wears a pose
   // clip 27 never put on it.
   const seen = await sick(page, id, before.poses, 30)
+  test.info().annotations.push({ type: 'drawn', description: JSON.stringify(seen) })
   expect([32, 37]).toContain(seen.clip)
   expect(seen.apart, 'radians off every clip-27 pose').toBeGreaterThan(0.35)
 })
