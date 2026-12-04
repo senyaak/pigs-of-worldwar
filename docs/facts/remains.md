@@ -40,11 +40,14 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   it on the first feet-down update, whatever the rest of the field is doing
   (0x46F5C7..0x46F614). The remake waits for the stage to be still and the
   quiet second, as on land, so its fall starts from where the corpse comes to
-  rest. The fall's length is the clip's either way. Also not built:
-  - a blast that wakes a corpse already lying in state 6 (the remake's `burst`
-    skips the dead);
+  rest. The fall's length is the clip's either way
+  ([#523](https://github.com/senyaak/pigs-of-worldwar/issues/523)). Also not
+  built:
+  - a blast that wakes a corpse already lying in state 6, since the remake's
+    `burst` skips the dead
+    ([#523](https://github.com/senyaak/pigs-of-worldwar/issues/523));
   - the cases `damage/dying-body.md` leaves open, a bullet's or a blade's kill
-    and a woken corpse on land.
+    and a woken corpse on land. Their read is senyaak/pigs-disasm#299.
 - `[exe]` **A pig that dies in the swamp's wet BURNS.** Its dying is the
   water's (the drown clip, as on type 4), and then its bang is
   kind 2's: id 0x42, which reads the grenade's picture, parameter row 0
