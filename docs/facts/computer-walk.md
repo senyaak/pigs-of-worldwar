@@ -131,7 +131,8 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   (`lib/game/walkMemory.ts`, `thought`).
 - `[gap]` That restart also hands the picker the old target again
   (0x444632, `ai/walk-choice.md` § The picker's other callers), which keeps
-  it unless it has gone or hidden; the brain keeps its target.
+  it unless it has gone or hidden; the brain keeps its target
+  ([#530](https://github.com/senyaak/pigs-of-worldwar/issues/530)).
 - `[exe]` The pig a pig last dealt with, `[pig+0x80]`, kept the whole battle:
   the crate's arm writes the target its picker took (0x445464) and a SKIP
   TURN with the list run out writes no one (0x44183F, 0x44A023)
