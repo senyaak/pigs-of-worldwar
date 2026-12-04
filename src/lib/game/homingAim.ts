@@ -12,6 +12,13 @@
 // - taking the missile in hand sends the camera up over the pig from the
 //   view it stood in (0x493C29, 0x493C6C), and putting it away closes the
 //   view and places nothing (0x493CFC);
+// - the view it stood in is mode 4 behind the pig, on the row last stamped
+//   (lib/game/handRow.ts): every turn opens on it, and nothing in a turn
+//   leaves the chase standing when the pig can move
+//   (`weapons/fire/empty-hand-camera.md`); a player chooses 34 from the
+//   skill menu, whose opening puts the drawn skill away first and stamps the
+//   blade row (0x492A6E, 0x493D2A), while a computer pig puts nothing away
+//   (0x49064F);
 // - while the view is up the walk keys are its pad and nothing of the pig's
 //   own is driven — the battle runs 0x495690 instead of the ordinary input
 //   handler (0x4916DA);
@@ -44,14 +51,9 @@ import {
   yawOfHeading
 } from './targeting'
 import type { Placement, StrikeOrder, TargetPress } from './targeting'
-import {
-  groundPoint,
-  openTargetView,
-  padTargetView,
-  restingCamera,
-  restingViewOf,
-  stepTargetView
-} from './targetView'
+import { HAND_ROWS } from './handRow'
+import type { HandRow } from './handRow'
+import { groundPoint, openTargetView, padTargetView, restingCamera, stepTargetView } from './targetView'
 import type { Pad, TargetView } from './targetView'
 
 export interface HomingAimWorld {
@@ -76,9 +78,9 @@ export interface TargetPose {
 }
 
 export interface HomingAim {
-  /** The skill in the acting pig's hand changed from `was` to `now`: the
-   * weapon-in-hand handler's take-in-hand (0x493BB0 with 1). */
-  hand(pig: Pig, was: Pig['holding'], now: Pig['holding']): void
+  /** `now` was taken in the acting pig's hand, the camera standing in mode 4
+   * on `row`: the weapon-in-hand handler's take-in-hand (0x493BB0 with 1). */
+  hand(pig: Pig, now: Pig['holding'], row: HandRow): void
   /** …and put away with nothing taken in its place (0x493CFC): the view
    * closes and nothing is placed. */
   putAway(): void
@@ -136,15 +138,15 @@ export function createHomingAim(world: HomingAimWorld, emit: Emit): HomingAim {
   const ground: GroundAt = (x, z) => -world.height(x, z)
 
   return {
-    hand(pig, was, now) {
+    hand(pig, now, row) {
       takeInHand(targeting, now)
       if (!targeting.open) {
         view = null
         return
       }
-      // `Camera::SetMode(9, 0)` from the camera the old skill left standing,
-      // behind the pig along its own facing (0x493C6C).
-      const from = restingCamera(subjectOf(pig), yawOfHeading(pig.heading), restingViewOf(was))
+      // `Camera::SetMode(9, 0)` from mode 4 at rest on its row, behind the pig
+      // along its own facing (0x493C6C).
+      const from = restingCamera(subjectOf(pig), yawOfHeading(pig.heading), HAND_ROWS[row])
       view = openTargetView(from.camera, from.look, from.tilt, subjectOf(pig))
       carry = 0
     },

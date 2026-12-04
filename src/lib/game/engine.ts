@@ -91,6 +91,7 @@ import { createIndoors } from './indoors'
 import { createWrecks } from './wreck'
 import { createHulls } from './hullDamage'
 import { wreckHulls } from './hullWreck'
+import { createHullWater } from './hullWater'
 import { leanBuilt, leans } from './hullLean'
 import { setDownInPlace } from './hullSetDown'
 import { mountCentre } from './mountCentre'
@@ -545,6 +546,9 @@ export function createEngine(parts: EngineParts): Engine {
       battle.fling(pig, { vx: 0, vy: 0, vz: 0 }, false, false, soles)
     }
   })
+  /** …and what water costs a TANK or a CARRY resting on it, every frame of
+   * every hull (lib/game/hullWater.ts). */
+  const hullWater = createHullWater({ hulls: buildings.hulls, query })
 
   /** What a bayonet does when the fire key goes down, blade and all. */
   const swings = createStrikes(
@@ -891,6 +895,7 @@ export function createEngine(parts: EngineParts): Engine {
     shockwave,
     airStrike,
     airships,
+    hullWater,
     jetpack,
     guided,
     homing,
@@ -954,8 +959,12 @@ export function createEngine(parts: EngineParts): Engine {
     // …and every strike airship, whose bombs join the lobs for the next step.
     airships.update(STEP_SECONDS)
     mines.update(STEP_SECONDS)
+    // …and every TANK and CARRY on water loses its point a frame, at the end of
+    // the hull's own update, after this step's drive (lib/game/hullWater.ts)…
+    hullWater.update(STEP_SECONDS)
     // …and every hull this step's blows left with nothing goes, on its own next
     // update: its pigs out, and its own blast after them (lib/game/hullWreck.ts).
+    // Water's last point goes in the same update (0x49ABB9 follows 0x49C430).
     // Before the tumbles, so the pigs it throws fly on this step.
     wreckHulls({ pigs, targets, present, training, fling, groundNormal, soak, buildings }, bus.emit)
     // …and every pig a blast threw, which is a flight of its own for each of them

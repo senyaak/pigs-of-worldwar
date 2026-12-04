@@ -1,0 +1,311 @@
+// PHASE 002 (domain) — A VEHICLE ON WATER: the amphibious kinds come to no harm,
+// a TANK or a CARRY loses a point a frame until it is a wreck, and the wait
+// after a blow holds while it does. Pure.
+//
+// `[exe]` `objects/vehicles.md` § Water in the disasm repo: 0x49C430, at the end
+// of every frame of the drive wrapper (0x49DF16), asks the tile under the hull's
+// centre for type 4 or 0xB (0x49C4B4..0x49C4C8) and `IsInWater` (0x49C50A); kinds
+// 0..2 are spared (0x49C528); 3 and 4 take `TakeDamage(0x80, 1)`
+// (0x49C531..0x49C543), quiet (0x49A21A), which raises `[0x537FC0]` (0x49A2B7),
+// the wait's first test (`turns/aftermath.md`, 0x495288). Where a TANK meets such
+// water is `objects/hull-water-reach.md`: a generated level's pools, which the
+// remake does not build yet, so the hull here is set on a wet tile in a rig.
+// lib/game/hullWater.ts.
+
+import { test, expect } from '@playwright/test'
+
+import { BEAT_QUIET_FRAMES, beginAftermath } from '../src/lib/game/aftermath'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { aftermathBeat } from '../src/lib/game/battle/aftermathBeat'
+import type { BattleCore } from '../src/lib/game/battle/core'
+import { driveHull } from '../src/lib/game/battle/hull'
+import { createState } from '../src/lib/game/battle/state'
+import type { BlastWorld } from '../src/lib/game/blast'
+import { hullTurn } from '../src/lib/game/drive'
+import type { BattleEvent } from '../src/lib/game/events'
+import { Game } from '../src/lib/game/game'
+import type { Pig } from '../src/lib/game/game'
+import { createHulls } from '../src/lib/game/hullDamage'
+import { setDownInPlace } from '../src/lib/game/hullSetDown'
+import { WATER_DAMAGE, createHullWater, sinksInWater } from '../src/lib/game/hullWater'
+import { wreckHulls } from '../src/lib/game/hullWreck'
+import { createIndoors } from '../src/lib/game/indoors'
+import type { Building } from '../src/lib/game/indoors'
+import { createLocomotion } from '../src/lib/game/locomotion'
+import { ObstacleField } from '../src/lib/game/obstacles'
+import { DAMAGE_UNIT } from '../src/lib/game/projectile'
+import { seeded } from '../src/lib/game/random'
+import type { TerrainQuery } from '../src/lib/game/terrain'
+import { createWrecks } from '../src/lib/game/wreck'
+import type { MapObject } from '../src/lib/formats/pog'
+import { terrain } from './fixture'
+
+const AMLAUNCH = 0
+const AM_TANK = 1
+const BOAT = 2
+const TANK = 3
+const CARRY = 4
+
+/** Type 4, water, under the water bit 0x20 (lib/game/terrain.ts). */
+const WATER = 0x24
+/** …type 0xB, the other type the test takes. */
+const LAVA = 0x2b
+/** The water bit over type 10, quagmire: neither 4 nor 0xB. */
+const WET_QUAGMIRE = 0x2a
+
+/** A record of this model at (x, z), field 12 "use the row" (255). */
+const record = (id: number, name: string, x: number, z: number): MapObject => {
+  const fields = new Array<number>(31).fill(0)
+  fields[12] = 255
+  return {
+    id,
+    name,
+    type: 0,
+    x,
+    y: 0,
+    z,
+    yaw: 0,
+    pitch: 0,
+    roll: 0,
+    shape: 0,
+    box: { x: 640, y: 384, z: 384 },
+    contents: null,
+    fields
+  } as unknown as MapObject
+}
+
+interface Rig {
+  game: Game
+  query: TerrainQuery
+  objects: MapObject[]
+  indoors: ReturnType<typeof createIndoors>
+  obstacles: ObstacleField
+  hulls: ReturnType<typeof createHulls>
+  water: ReturnType<typeof createHullWater>
+  world: BlastWorld & { buildings: ReturnType<typeof createWrecks> }
+  events: BattleEvent[]
+  /** What the hull with this record id has left, in whole points. */
+  points: (id: number) => number
+  /** One exe frame of the engine's order: the sink, then the wreck's update. */
+  frame: () => void
+}
+
+/** Flat ground whose tiles are `tile`, a lone pig far off, and these hulls on it. */
+function rig(objects: MapObject[], tile: (x: number, z: number) => number | null): Rig {
+  const events: BattleEvent[] = []
+  const emit = (event: BattleEvent): void => void events.push(event)
+  const query = terrain(
+    () => 0,
+    (x, z) => {
+      const type = tile(x, z)
+      return type === null ? {} : { type }
+    }
+  )
+  const game = new Game({
+    players: [{ name: 'A', pigNames: ['far'] }],
+    spawns: [{ x: 9000, z: 9000, heading: 0, pigClass: 0 }]
+  })
+  const indoors = createIndoors(objects, emit, () => 0)
+  const obstacles = new ObstacleField(objects)
+  for (const one of indoors.all()) {
+    indoors.driveTo(one, setDownInPlace(one, () => 0), [])
+    obstacles.moveTo(one.id, one.box)
+  }
+  const hulls = createHulls({ objects, mounts: () => indoors.all() }, emit)
+  const water = createHullWater({ hulls, query })
+  const pigs = (): Pig[] => game.players.flatMap((player) => player.pigs)
+  const world = {
+    pigs,
+    targets: [],
+    present: () => true,
+    training: false,
+    fling: () => {},
+    buildings: createWrecks({
+      objects,
+      pigs,
+      random: seeded(7),
+      inside: (pig) => indoors.inside(pig) !== null,
+      evict: (id) => indoors.remove(id),
+      setDown: () => {},
+      hulls
+    })
+  } satisfies BlastWorld
+  const points = (id: number): number => {
+    const one = hulls.standing().find((each) => each.hull.id === id)
+    if (one === undefined) throw new Error(`no hull ${id} on the map`)
+    return one.hull.health / DAMAGE_UNIT
+  }
+  const frame = (): void => {
+    water.update(FRAME_SECONDS)
+    wreckHulls(world, emit)
+  }
+  return { game, query, objects, indoors, obstacles, hulls, water, world, events, points, frame }
+}
+
+/** Water everywhere. */
+const sea = (): number => WATER
+
+test.describe('R1 Amphibious: an AMLAUNCH, AM_TANK or BOAT on water comes to no harm', () => {
+  test('each spared kind rests 200 frames on water and keeps every point', { tag: '@nodata' }, () => {
+    const one = rig(
+      [record(1, 'AMLAUNCH', 0, 0), record(2, 'AM_TANK', 3000, 0), record(3, 'BOAT', -3000, 0)],
+      sea
+    )
+    // The rig really is on water a hull would sink in.
+    expect(one.query.isWater(0, 0)).toBe(true)
+    for (let frame = 0; frame < 200; frame++) one.frame()
+    // exe: objects/vehicles.md, 0x49C528 — kinds 0..2 return before the TakeDamage.
+    expect([one.points(1), one.points(2), one.points(3)]).toEqual([150, 150, 150])
+    expect(one.water.holding()).toBe(false)
+    expect(one.events.filter((event) => event.kind === 'wrecked')).toEqual([])
+  })
+
+  test('the spared kinds are the first three; TANK and CARRY sink', { tag: '@nodata' }, () => {
+    // exe: 0x49C52A — `cmp eax, 2 ; jle`: one compare over the kind.
+    expect([AMLAUNCH, AM_TANK, BOAT].map(sinksInWater)).toEqual([false, false, false])
+    expect([TANK, CARRY].map(sinksInWater)).toEqual([true, true])
+    // exe: 0x49A82C — the two flyers never reach 0x49C430.
+    expect([5, 6].map(sinksInWater)).toEqual([false, false])
+  })
+})
+
+test.describe('R2 Sinking: a TANK or CARRY on water loses one point a frame, quietly, until it is a wreck', () => {
+  test('a TANK at 150 on water has 140 after 10 frames, and no number showed', { tag: '@nodata' }, () => {
+    const one = rig([record(1, 'TANK', 0, 0)], sea)
+    for (let frame = 0; frame < 10; frame++) one.frame()
+    // exe: 0x49C531..0x49C543 — TakeDamage(0x80, 1), one point a frame.
+    expect(WATER_DAMAGE).toBe(DAMAGE_UNIT)
+    expect(one.points(1)).toBe(140)
+    // exe: 0x49A21A — the second argument 1 silences the floating number.
+    expect(one.events.filter((event) => event.kind === 'damaged')).toEqual([])
+  })
+
+  test('a CARRY on lava (type 0xB under the water bit) sinks the same', { tag: '@nodata' }, () => {
+    const one = rig([record(1, 'CARRY', 0, 0)], () => LAVA)
+    for (let frame = 0; frame < 10; frame++) one.frame()
+    // exe: 0x49C4C0 — type 4 or 0xB; 0x49C53A for kind 4 as for 3.
+    expect(one.points(1)).toBe(140)
+  })
+
+  test('the 150th frame makes the wreck, in the same update', { tag: '@nodata' }, () => {
+    const one = rig([record(1, 'TANK', 0, 0)], sea)
+    for (let frame = 0; frame < 149; frame++) one.frame()
+    // exe: 0x4D94A0 — 150 points; 149 frames leave one.
+    expect(one.points(1)).toBe(1)
+    expect(one.events.filter((event) => event.kind === 'wrecked')).toEqual([])
+    const before = one.hulls.standing()[0].at
+    one.frame()
+    // exe: 0x49A2D8..0x49A2E4 — the 150th call leaves 0: wrecked, and the
+    // update's own test (0x49ABB9) makes the wreck in that frame
+    // (objects/vehicle-wreck.md § The wreck): the bang, then its blast, id
+    // 0x43, quiet (0x49ACC3), radius 0x800 and force 0x5DC
+    // (lib/game/hullWreck.ts, `HULL_WRECK`).
+    expect(one.events).toContainEqual({ kind: 'wrecked', building: 1, at: before })
+    expect(one.events).toContainEqual({ kind: 'blasted', at: before, effect: 0x43, radius: 0x800, force: 0x5dc, quiet: true })
+    expect(one.hulls.standing()).toEqual([])
+    expect(one.indoors.all()).toEqual([])
+  })
+
+  test('driven off the water at 100, it keeps 100', { tag: '@nodata' }, () => {
+    // Water on the tiles below z 512 (a tile keys off its low corner); the
+    // TANK parked in it facing the shore, 12 short of it.
+    const one = rig([record(1, 'TANK', 0, 500)], (_x, z) => (z < 512 ? WATER : null))
+    const tank: Building = one.indoors.all()[0]
+    one.indoors.driveTo(tank, { ...tank.box, turn: hullTurn(0) }, [])
+    one.obstacles.moveTo(tank.id, tank.box)
+    for (let frame = 0; frame < 50; frame++) one.frame()
+    expect(one.points(1)).toBe(100)
+    const driver = one.game.players[0].pigs[0]
+    one.indoors.seat(driver, tank, createLocomotion(one.query, driver.position.x, driver.position.z, driver.heading))
+    const core = {
+      game: one.game,
+      query: one.query,
+      scenery: { obstacles: one.obstacles, remaining: (): never[] => [] },
+      airDrops: { live: (): never[] => [] },
+      corpses: { playingOut: (): boolean => false },
+      indoors: one.indoors,
+      tumbles: { fling: () => {} },
+      everyone: () => one.game.players.flatMap((player) => player.pigs),
+      intent: { walk: 1, turn: 0 },
+      emit: () => {},
+      training: false,
+      state: { struck: false, spent: false }
+    } as unknown as BattleCore
+    // One frame of the drive, then the sink at the end of the same update:
+    // the TANK's 32 halved on water is 16 (0x49B97C), which puts it ashore.
+    driveHull(core, driver, tank, FRAME_SECONDS)
+    one.frame()
+    expect(tank.box.z).toBeGreaterThanOrEqual(512)
+    // exe: 0x49C4C0 — the tile under its centre is dry now: nothing taken.
+    expect(one.points(1)).toBe(100)
+    for (let frame = 0; frame < 200; frame++) one.frame()
+    expect(one.points(1)).toBe(100)
+    expect(one.water.holding()).toBe(false)
+  })
+
+  test('the water bit over a type that is neither 4 nor 0xB takes nothing', { tag: '@nodata' }, () => {
+    const one = rig([record(1, 'TANK', 0, 0)], () => WET_QUAGMIRE)
+    for (let frame = 0; frame < 200; frame++) one.frame()
+    // exe: 0x49C4B4..0x49C4C8 — the type, masked 0x1F, is 10: no TakeDamage.
+    expect(one.points(1)).toBe(150)
+    expect(one.water.holding()).toBe(false)
+  })
+
+  test('a point is lost per exe frame, not per engine step', { tag: '@nodata' }, () => {
+    const one = rig([record(1, 'TANK', 0, 0)], sea)
+    // exe: scale/frame-rate.md, 0x48F02B — the frame is 40 ms; two half frames
+    // are one frame of 0x49C430.
+    one.water.update(FRAME_SECONDS / 2)
+    expect(one.points(1)).toBe(150)
+    one.water.update(FRAME_SECONDS / 2)
+    expect(one.points(1)).toBe(149)
+  })
+})
+
+test.describe('R3 The turn waits: while a hull loses points to water, the turn is not handed on after a blow', () => {
+  /** Whatever part of the battle the wait does not need answers false. */
+  const inert: unknown = new Proxy({}, { get: () => () => false })
+
+  /** The beat after a blow, on the real wait, with this rig's hull sink in the
+   * battle; the frame at which it ended, or null within `limit` frames. */
+  const beatEnds = (one: Rig, limit: number, lost: (frame: number) => void): number | null => {
+    const state = createState(one.game, one.query, () => false)
+    state.aftermath = beginAftermath({ x: 0, y: 0, z: 0 })
+    const real = { game: one.game, state, emit: () => {}, hullWater: one.water }
+    const core = new Proxy(real, {
+      get: (target, key) => (Reflect.has(target, key) ? Reflect.get(target, key) : inert)
+    }) as unknown as BattleCore
+    const pig = one.game.currentPig
+    for (let frame = 1; frame <= limit; frame++) {
+      const was = one.hulls.standing().map((each) => each.hull.health)
+      one.water.update(FRAME_SECONDS)
+      const now = one.hulls.standing().map((each) => each.hull.health)
+      aftermathBeat(core, pig, FRAME_SECONDS)
+      if (now.some((health, at) => health < was[at])) lost(frame)
+      if (state.aftermath === null) return frame
+    }
+    return null
+  }
+
+  test('a TANK on water holds the wait every frame it loses a point', { tag: '@nodata' }, () => {
+    const one = rig([record(1, 'TANK', 0, 0)], sea)
+    const held: number[] = []
+    const ended = beatEnds(one, 400, (frame) => held.push(frame))
+    // exe: 0x49A2B7 then 0x495288 — every frame of the 150 lost points raised
+    // `[0x537FC0]`, and the wait stayed in each of them.
+    expect(held.length).toBe(150)
+    expect(ended).not.toBeNull()
+    expect(held.every((frame) => frame < (ended as number))).toBe(true)
+    // exe: turns/aftermath.md, 0x415420 — then the fifteen quiet frames (0x4952BC), counted from
+    // the last point (the wreck raises nothing, 0x49A1F8).
+    expect(ended).toBeGreaterThan(150)
+    expect(ended).toBeLessThanOrEqual(150 + BEAT_QUIET_FRAMES + 1)
+  })
+
+  test('UNCHANGED: an AM_TANK on water does not hold it', { tag: '@nodata' }, () => {
+    const one = rig([record(1, 'AM_TANK', 0, 0)], sea)
+    const ended = beatEnds(one, 400, () => {})
+    // Only the beat's own fifteen quiet frames (turns/aftermath.md, 0x4952BC).
+    expect(ended).toBeLessThanOrEqual(BEAT_QUIET_FRAMES + 1)
+  })
+})

@@ -60,12 +60,13 @@ export const advanceHands = (
   // model in the hand once that has run (`Pig::ReadyWeapon` 0x469090).
   const weapon = weaponOf(acting.holding)
   if (acting.holding !== state.holding) {
-    // The weapon-in-hand handler: 34 opens its targeting view, anything else
-    // closes it (0x493BB0, lib/game/homingAim.ts).
-    core.homingAim.hand(acting, state.holding, acting.holding)
-    // …and the same handler stamps mode 4's row: a player's change puts the
-    // old skill away first, the computer's does not (lib/game/handRow.ts).
+    // The weapon-in-hand handler stamps mode 4's row: a player's change puts
+    // the old skill away first, the computer's does not (lib/game/handRow.ts).
     state.handRow = switchedRow(state.holding, acting.holding, core.computerTurn(), state.handRow)
+    // …and 34 opens its targeting view from mode 4 on that row, anything else
+    // closes it (0x493BB0, lib/game/homingAim.ts). 34 stamps nothing, so the
+    // row is the one the put-away left.
+    core.homingAim.hand(acting, acting.holding, state.handRow)
     state.holding = acting.holding
     // A weapon comes up pointing where its own record says: a rifle level, a
     // grenade already lobbing at 45° — and no further than the mount it is

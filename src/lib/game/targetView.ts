@@ -167,45 +167,27 @@ const spring = (camera: Spot, subject: Spot): Spot => {
   }
 }
 
-/** A camera at rest in the mode the pig held before 34 reached the hand: the
- * mode table's distance, its elevation column, and the look above the pig
- * the mode sets (`[cam+0x7C]`), which mode 9 takes over and fades. */
+/** A camera at rest in the mode the pig stood in when 34 reached the hand —
+ * mode 4 on one of its two rows, the only camera a pig stands in when it can
+ * be moved (`weapons/fire/empty-hand-camera.md`): the row's distance, its
+ * elevation column, and the look above the pig the mode sets (`[cam+0x7C]`),
+ * which mode 9 takes over and fades. */
 export interface RestingView {
   distance: number
   column: number
   tilt: number
 }
 
-/** Mode 0, the chase: row 0 of 0x4D9528, 3072 under the 768 column, and the
- * look above the pig 0x46 (0x49FCF8). `weapons/fire/targeting-camera.md`
- * § Where it settles, the replay's first start. */
-export const CHASE_REST: RestingView = { distance: 3072, column: 768, tilt: 0x46 }
 /** Mode 4 with a thrown weapon in hand: `0x49F6F0(1)` stamps 3500 and 692
  * (0x49F71D), and mode 4 looks 0xAC above (0x49FCED) — the replay's second
  * start. */
 export const THROWN_REST: RestingView = { distance: 3500, column: 692, tilt: 0xac }
-/** …and with a blade or 51..55: `0x49F6F0(0)` stamps 1500 and 800
- * (0x49F6FE), the same mode 4 look-above. */
+/** …and with a blade, 51, 52 or 54: `0x49F6F0(0)` stamps 1500 and 800
+ * (0x49F6FE), the same mode 4 look-above — and so does every turn's start
+ * (0x48FB2E) and putting any drawn skill but 62 away (0x493D2A, 0x493D0F),
+ * which a player's menu does before the choice (0x492A6E,
+ * `weapons/fire/weapon-in-hand-stamp.md`). */
 export const BLADE_REST: RestingView = { distance: 1500, column: 800, tilt: 0xac }
-
-/**
- * The camera a skill in hand leaves standing, which is where mode 9 opens
- * from when 34 replaces it — the weapon-in-hand handler 0x493BB0's dispatch
- * (`weapons/fire/weapon-in-hand-camera.md`): 1..5 and 51..55 take mode 4
- * with the blade's stamp; 6..13, 15..18, 62 and 64 change nothing, so the
- * chase stands; everything else takes mode 4 with the thrown stamp. An empty
- * hand is the chase.
- */
-export function restingViewOf(skill: number | null): RestingView {
-  if (skill === null) return CHASE_REST
-  if ((skill >= 1 && skill <= 5) || (skill >= 51 && skill <= 55)) return BLADE_REST
-  if ((skill >= 6 && skill <= 13) || (skill >= 15 && skill <= 18) || skill === 62 || skill === 64) return CHASE_REST
-  // 34 and 57..59 take mode 9 itself. 59 does not open it yet (its issue
-  // builds that), so the camera a pig holding it stands in is the chase; 34,
-  // 57 and 58 are taken as the same chase the view opened from.
-  if (skill === 34 || (skill >= 57 && skill <= 59)) return CHASE_REST
-  return THROWN_REST
-}
 
 /**
  * Where a resting camera stands, built the way the replay builds it

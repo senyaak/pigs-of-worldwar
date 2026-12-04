@@ -79,7 +79,8 @@ function stubAnim(): Anim & {
 }
 
 /** How many engine steps the DEATH_QUIET is — the last of them releases the
- * dying (quiet reaches exactly zero). */
+ * dying (quiet reaches exactly zero). Fifteen exe frames, 36 steps of 1/60
+ * (exe: turns/aftermath.md, 0x4952BC; unit/beatQuiet.spec.ts). */
 const QUIET_STEPS = Math.round(DEATH_QUIET / STEP_SECONDS)
 
 const pigAt = (x: number, y: number, z: number, id = 1): Pig =>
@@ -157,7 +158,7 @@ test('a death on land: the ride, THEN the clip, then the bang, then the boots', 
   // watch (the exe's mode 16 starts with the clip).
   expect(corpses.watching()).toBeNull()
   // The stage clears — and the dying still does NOT start: a beat of QUIET
-  // sits between the stillness and the clip ("потом секунда"), so the first
+  // sits between the stillness and the clip (the beat's fifteen frames), so the first
   // still step plays nothing.
   still = true
   corpses.update(STEP_SECONDS)

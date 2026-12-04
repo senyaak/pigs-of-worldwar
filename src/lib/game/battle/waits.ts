@@ -91,6 +91,7 @@ export const settling = ({
   guided,
   homing,
   airships,
+  hullWater,
   ejects,
   state
 }: BattleCore): boolean =>
@@ -102,6 +103,9 @@ export const settling = ({
   // flight raises every one of those frames (0x49CBFD, 0x49D2C9;
   // lib/game/airship.ts).
   airships.holding() ||
+  // …and a TANK or a CARRY that lost a point to water this frame: every such
+  // TakeDamage raises the same `[0x537FC0]` (0x49A2B7; lib/game/hullWater.ts).
+  hullWater.holding() ||
   // …and a passenger still on his way out of a carrier (lib/game/ejectPig.ts):
   // the door's glide is the pig's own, and a turn handed to him mid-air would
   // start from wherever it had got to.
@@ -172,7 +176,7 @@ export const settling = ({
  * the firing clip, the crate a broken thing still owes — IS in it, since
  * play's second report: with none of it counted a plain shot's stage read
  * still in the step of the hit. On top of the stillness the corpse then
- * waits out DEATH_QUIET (lib/game/corpses.ts) — the "потом секунда".
+ * waits out DEATH_QUIET (lib/game/corpses.ts), the beat's fifteen quiet frames.
  */
 export const stageStill = ({
   game,
