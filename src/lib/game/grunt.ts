@@ -5,11 +5,13 @@
 // The price list weighs every carried thing against every target and finds
 // the mark each could be struck from (lib/game/evaluate.ts); the PLAN takes
 // that and decides the whole turn before a step is taken — target, weapon,
-// mark, route, and the crate worth collecting on the way (lib/game/plan.ts).
+// mark, and the crate worth collecting on the way (lib/game/plan.ts).
 // What is left here is the CARRYING OUT:
 //
 //   1. no plan the world still supports — make one; none to be made, pass.
-//   2. corners left on the plan's route — walk the next one.
+//   2. the walk the exe's arm for the plan takes — a shot's
+//      (lib/game/shotWalk.ts), a blow's (lib/game/blowWalk.ts), a crate's
+//      (lib/game/crateWalk.ts) — and a blow's own end, its face, strike.
 //   3. the plan's weapon not in hand — take it out.
 //   4. a friend on a GUN's firing line — step aside instead of shooting
 //      through him. A lob arcs over friends and a blade never reaches one:
@@ -30,20 +32,21 @@
 // the pig changing the world), the legs were refused — and a fresh one is
 // made from where the pig now stands.
 //
-// A `blocked` walk twice over — or a route already walked to its end — flips
-// the one bit of memory: stop trying to close in, shoot if the option still
-// reaches, pass otherwise. Better a poor shot than a pig grinding a wall
-// until the clock takes the turn away.
+// A `blocked` walk twice over flips the one bit of memory: a friend on the
+// firing line with nowhere to step is a pass. Better a pass than a pig
+// grinding a wall until the clock takes the turn away.
 
 import type { AiWorld, Brain, FieldPig, Seen, Thought } from './ai'
 import { passOrder } from './orders'
 import type { Order } from './orders'
-import { ARRIVE_WITHIN, shortest } from './actuator'
+import { shortest } from './actuator'
 import { AIM_LOB, AIM_UNITS } from './aim'
 import { aimDivisor, aimPushes, exeRange, isAimed, pushedCharge } from './aimError'
 import type { AimPush } from './aimError'
+import { blowTooHigh, blowWalk, blowWalks } from './blowWalk'
+import { crateWalk } from './crateWalk'
 import { GAUGE_FULL } from './gauge'
-import type { Option } from './evaluate'
+import type { LeftOut, Option } from './evaluate'
 import { BLAST_CORE } from './grenade'
 import { GRID_STEP } from './pathfind'
 import type { Plan } from './plan'
@@ -193,15 +196,6 @@ export const NEAR_POINTS = 240
  * tile's (see NEAR_POINTS). `[deliberate]` — play's dial. */
 export const NEAR_HALF = 8
 
-/**
- * How near a corner the NEXT one is taken up — a stride and a half, which is
- * about what the legs cover while the turn rate swings them a quarter of a
- * circle. Small enough that the cut never leaves the corridor the route
- * threaded, big enough that the pig rounds a bend instead of arriving at it,
- * stopping and turning. `[deliberate]` — play's dial.
- */
-export const TURN_IN = 384
-
 /** How many refusals in a row before the grunt stops trying to close in. A
  * body steps aside, a wall does not, and one re-plan is what tells them
  * apart (play: "он не обходит свина, а толкается в него"). `[deliberate]`. */
@@ -245,6 +239,10 @@ const inTheWay = (
   return null
 }
 
+/** Which blow a plan was: its kind, its skill and its target. */
+const blowKey = (option: Option): string =>
+  `${option.kind}:${option.skill}:${option.target.id ?? `${option.target.x},${option.target.z}`}`
+
 export function createGruntBrain(): Brain {
   /** Walking has been refused for good: stop trying to close in. */
   let grounded = false
@@ -269,14 +267,33 @@ export function createGruntBrain(): Brain {
    * rolled for and held — a bearing that moved between decisions is a pig
    * re-turning forever. Null pushes for an unaimed weapon. */
   let error: { skill: number; push: AimPush | null } | null = null
-  /** **THE TURN'S PLAN** (lib/game/plan.ts) and how much of its route is
-   * already behind us. Made once, dropped whole, never edited. */
+  /** **THE TURN'S PLAN** (lib/game/plan.ts). Made once, dropped whole, never
+   * edited. */
   let plan: Plan | null = null
-  let leg = 0
-  /** The crates this turn walked onto and could not collect — struck off so
-   * the next plan does not send the pig back to the same one (see the crate
-   * rung below). */
+  /** The crates whose walk found no path this turn — the plan given up for
+   * the next (`ai/walk.md` § The turn, 0x4416E4), so no plan goes back to
+   * one. */
   const tried = new Set<string>()
+  /** The blows whose walk found no path, or whose target stood too high —
+   * given up for the next plan the same way. */
+  const refused = new Set<string>()
+  /** The arm's walk is behind this plan: the walk answers "there" at once
+   * from then on (`[ai+0x43C]` below 0, `ai/walk.md` § The walk, step 1). */
+  let armWalked = false
+  /** …and the decision after it is the call the walk answered "there" on,
+   * which a blow strikes on without facing first (0x444EF9). */
+  let arrived = false
+  /** A crate's arm has been there this turn: the plans after it are made
+   * with every kind but the crates (the mask 0xFFBF, 0x445481). */
+  let cratesOff = false
+  /** **The side has been handed a crate** since the turn's first think,
+   * `[ai+0x4E0]` (set by the crate code, 0x4653F8 and 0x4659F7; cleared by a
+   * fresh think, 0x44454C). On its own turn only the acting pig collects
+   * (lib/game/battle/driving.ts), and a crate leaves the ground only by
+   * being collected (lib/game/scenery.ts), so a crate gone from what the
+   * brain saw the decision before is one handed to this side. */
+  let handed = false
+  let lastCrates: { x: number; z: number }[] | null = null
   /** What the kit looked like when the plan was made — a pickup or a spent
    * slot is the pig CHANGING the world, and that re-opens the election. */
   let kitSign = ''
@@ -314,6 +331,14 @@ export function createGruntBrain(): Brain {
         told.rung = rung
         return order
       }
+
+      // `[ai+0x4E0]`: a crate gone since the last decision was handed to
+      // this side (`handed` above).
+      const now = world.crates.map((crate) => ({ x: crate.x, z: crate.z }))
+      if (lastCrates !== null && lastCrates.some((one) => !now.some((crate) => crate.x === one.x && crate.z === one.z))) {
+        handed = true
+      }
+      lastCrates = now
 
       // A REFUSAL is the world saying no. The first one drops the plan — the
       // ground is not what the route thought it was, or a body is standing
@@ -464,20 +489,39 @@ export function createGruntBrain(): Brain {
       // targetPick.ts; `ai/walk-choice.md` § The opening target): the enemy
       // list is built from where the pig stands, and the picker's four stages
       // choose one enemy off it.
-      if (list === null) {
-        const self = world.field.find((pig) => pig.id === me.id)
-        if (self === undefined) return say('pass-unlisted', pass(world))
-        list = enemyList(world.field, self)
+      const self = world.field.find((pig) => pig.id === me.id)
+      if (self === undefined) return say('pass-unlisted', pass(world))
+      /** The picker 0x448F70(pig, 0) on the turn's list. */
+      const pickOff = (enemies: EnemyList): FieldPig | null => {
         const pick = pickTarget({
           field: world.field,
           me: self,
-          list,
+          list: enemies,
           carrying: me.carrying,
           players: world.players,
           head: false
         })
-        chosen = pick === null ? null : pick.target
+        return pick === null ? null : pick.target
       }
+      if (list === null) {
+        list = enemyList(world.field, self)
+        chosen = pickOff(list)
+      }
+
+      // **AT THE CRATE** — kind 0x40's arm (lib/game/crateWalk.ts): its walk
+      // done, it is there, and it takes a new target off the picker
+      // (0x448F70(pig, 0), 0x44544B) and thinks again with every kind but the
+      // crates (0xFFBF, 0x445481). Asked before the plan is weighed, because a
+      // pickup changes the kit and a collected crate leaves the errand behind
+      // it, and either would drop the plan before its arm saw it was there.
+      const crateOf = (one: Plan): Option | null =>
+        one.errand ?? (one.option.kind === 'crate' ? one.option : null)
+      const crateThere = (enemies: EnemyList): void => {
+        chosen = pickOff(enemies)
+        cratesOff = true
+        plan = null
+      }
+      if (plan !== null && crateOf(plan) !== null && armWalked) crateThere(list)
 
       // **THE PLAN.** Kept while the world it was made about still stands;
       // a pickup or a spent slot is the pig having CHANGED that world, and
@@ -489,6 +533,11 @@ export function createGruntBrain(): Brain {
       }
       if (plan !== null && !stillStands(plan, world)) plan = null
       if (plan === null) {
+        // What the turn has given up stays out of every plan after it.
+        const out: LeftOut = {
+          crate: (crate) => cratesOff || tried.has(`${crate.x},${crate.z}`),
+          blow: (option) => refused.has(blowKey(option))
+        }
         // On the target, and failing it **the give-up's next target**: the
         // next entry of the same list, nearest first, the target given up
         // passed over (0x449FC0, `ai/inside.md` § A failed plan, and the
@@ -500,33 +549,22 @@ export function createGruntBrain(): Brain {
         // With no enemy to pick at all (every one hidden), the think still
         // lists what needs no target: a crate.
         if (chosen === null && !spent) {
-          plan = makePlan(
-            world,
-            null,
-            judge,
-            (one) => told.candidates.push(one),
-            (crate) => tried.has(`${crate.x},${crate.z}`)
-          )
+          plan = makePlan(world, null, judge, (one) => told.candidates.push(one), out)
         }
         while (chosen !== null && plan === null) {
           const wanted: FieldPig = chosen
           const aim = world.foes.find((foe) => foe.id === wanted.id)
           if (aim !== undefined) {
-            plan = makePlan(
-              world,
-              aim,
-              judge,
-              (one) => told.candidates.push(one),
-              (crate) => tried.has(`${crate.x},${crate.z}`)
-            )
+            plan = makePlan(world, aim, judge, (one) => told.candidates.push(one), out)
           }
           if (plan === null) {
             chosen = giveUp(list, wanted.id)
             spent = chosen === null
           }
         }
-        leg = 0
         shotWalked = false
+        armWalked = false
+        arrived = false
       } else {
         // The plan HOLDS, and `candidates` stays EMPTY on purpose: the price
         // list is what a turn spends its time on, and re-running it to fill
@@ -543,71 +581,23 @@ export function createGruntBrain(): Brain {
       const dz = target.z - me.z
       const distance = Math.hypot(dx, dz)
 
-      // **WALK THE PLAN'S OWN ROUTE**, corner to corner. The corners were
-      // pulled into long legs ONCE (lib/game/pathgrid.ts) and they are not
-      // re-derived: re-routing from the pig's new spot every mull is what
-      // made the first leg one cell long over and over — "1 шажочек вперёд,
-      // 1 поворот, и так зациклено".
-      while (
-        leg < plan.route.length &&
-        Math.hypot(plan.route[leg].x - me.x, plan.route[leg].z - me.z) <=
-          // A corner with another behind it is handed over a stride EARLY
-          // (TURN_IN), so the swing onto the next leg starts before the
-          // corner instead of at it — play: "надо чтобы по дороге можно
-          // было выворачивать на них". The LAST corner is the mark the blow
-          // is struck from and gets no such licence: arriving at it is the
-          // point.
-          (leg + 1 < plan.route.length ? TURN_IN : GRID_STEP / 2)
-      ) {
-        leg++
-      }
-      /**
-       * **THE ZONE THE LEGS ARE AIMED INTO**, and it is the same number this
-       * loop hands a corner over on, so the hands and the brain cannot
-       * disagree about what "arrived" means (lib/game/actuator.ts,
-       * `Order.walkTo.within`). Play's shape: "чем точнее надо встать, тем
-       * меньше зона."
-       *
-       * A corner with another behind it is a WAYPOINT — anywhere inside
-       * `TURN_IN` of it is on the route. The last one is where the job
-       * happens, and how tight it has to be is what the job says: a crate is
-       * COLLECTED by being walked over, so it takes the floor, while a firing
-       * mark is a grid cell whose shot the search already cleared, so half a
-       * cell is the same cell and the shot still stands.
-       */
-      const zone =
-        leg + 1 < plan.route.length
-          ? TURN_IN
-          : plan.errand !== null || plan.option.kind === 'crate'
-            ? ARRIVE_WITHIN
-            : // …and a BLOW's mark is only as loose as the weapon's own slack:
-              // `limit − reach` is how much further than the mark the pig may
-              // stand and still land the blow, which for a BLADE is nothing at
-              // all (both are MELEE_NEAR). Half a cell would put the target
-              // out of reach, which is what `close-in` below had to catch.
-              Math.min(
-                GRID_STEP / 2,
-                Math.max(ARRIVE_WITHIN, plan.option.limit - plan.option.reach)
-              )
       // **A SHOT WALKS THE EXE'S WAY** (lib/game/shotWalk.ts): not to the
       // mark the price list found, but a third of the way along its path to
       // the target when that is farther than 4096, or towards the lob's spot
       // beyond the target when the shot is lobbed and nearer, and then it
-      // fires from wherever the walk ended. An errand on the way is still
-      // walked first.
-      const shot = (option.kind === 'gun' || option.kind === 'lob') && plan.errand === null
-      const walking = !grounded && leg < plan.route.length && !shot
+      // fires from wherever the walk ended.
+      const shot = option.kind === 'gun' || option.kind === 'lob'
       told.plan = {
         goal: plan.goal,
         walk: plan.errand ? plan.errand.walk : plan.option.walk,
-        legs: plan.route.length - leg,
         errand: plan.errand !== null,
         cells: plan.cells
       }
 
       // The walk to shoot comes first, wet or dry: the exe's walk wades where
       // its search let it (`ai/path-search.md`, the 0x4000 cells).
-      if (shot && !shotWalked) {
+      const crate = crateOf(plan)
+      if (shot && crate === null && !shotWalked) {
         shotWalked = true
         if (walksToShoot(world)) {
           const order = shotWalk(world, target, option.skill)
@@ -615,91 +605,78 @@ export function createGruntBrain(): Brain {
         }
       }
 
-      // A SWIMMER mid-crossing: TRANSIT ONLY. Nothing is done IN the water
-      // — the hands are empty and the engine keeps them so — the fight
-      // starts on dry ground, and the route chose the water exactly when
-      // crossing was QUICKER than walking round (lib/game/pathfind.ts,
-      // time cost: a stroke is SWIM_COST of a stride). Play's rule: "в
-      // воде делать нечего — максимум сократить путь."
-      if (world.swimming) {
-        return walking
-          ? say('transit', {
-              kind: 'walkTo',
-              x: plan.route[leg].x,
-              z: plan.route[leg].z,
-              within: zone
-            })
-          : say('shore', shore(world))
+      // **A CRATE, kind 0x40** (lib/game/crateWalk.ts) — the price list's
+      // errand on the way to a blow is a crate plan of its own here: the walk
+      // to it with radius 20 (0x445434), the pickup on the way (lib/game/
+      // scenery.ts), and its "there" above. With the side already handed a
+      // crate it is there without walking (`[ai+0x4E0]`, 0x4453DD). No path
+      // is −2: the crate is given up for the next plan.
+      if (crate !== null) {
+        if (handed) {
+          crateThere(list)
+          return say('crate-there', { kind: 'watch' })
+        }
+        armWalked = true
+        const order = crateWalk(world, crate.target)
+        if (order !== null) return say('walk-to-crate', order)
+        tried.add(`${crate.target.x},${crate.target.z}`)
+        plan = null
+        return say('crate-no-path', { kind: 'watch' })
       }
 
-      if (walking) {
-        // The ERRAND leg and the fighting leg are the same walk to the
-        // hands; the rung is named apart only so a log reads as a story.
-        return say(plan.errand ? 'errand' : 'walk', {
-          kind: 'walkTo',
-          x: plan.route[leg].x,
-          z: plan.route[leg].z,
-          within: zone
-        })
-      }
-
-      // AT THE CRATE. The hand-over is the walk itself (lib/game/scenery.ts),
-      // so there is nothing to hold, face or fire: the pickup changes the
-      // kit and the next decision re-plans on the richer one. Standing on
-      // one that never arrived (somebody else took it, or the legs ended
-      // short) is a plan the world no longer supports — drop it and think
-      // again on the next beat.
-      if (plan.errand !== null || option.kind === 'crate') {
-        const errand = plan.errand ?? option
-        // The legs are done with it and the kit did not change — it is not
-        // a crate this pig can use (a health crate at full health), or
-        // somebody else took it first, or the walk honestly ended short.
-        // Struck off for the rest of the turn so the next plan does not walk
-        // straight back to it, and the plan is dropped: there is a whole
-        // other turn to spend.
-        tried.add(`${errand.target.x},${errand.target.z}`)
-        const rung = plan.errand ? 'errand-done' : 'crate-done'
+      /** −2 from a blow's arm: the plan given up for the next. */
+      const dropBlow = (rung: string): Order => {
+        refused.add(blowKey(option))
         plan = null
         return say(rung, { kind: 'watch' })
       }
 
+      // **A BLOW, kind 2** (lib/game/blowWalk.ts): 300 or more off the target
+      // the arm walks to it, radius 200, once a plan (0x444EB7..0x444EDD).
+      const blow = option.kind === 'melee'
+      if (blow && !armWalked && blowWalks(me, target)) {
+        armWalked = true
+        arrived = true
+        const order = blowWalk(world, target)
+        if (order !== null) return say('walk-to-strike', order)
+        return dropBlow('blow-no-path')
+      }
+
+      // A SWIMMER with no walk to make: nothing is done IN the water — the
+      // hands are empty and the engine keeps them so — so it makes for the
+      // shore. Play's rule: "в воде делать нечего — максимум сократить путь."
+      if (world.swimming) return say('shore', shore(world))
+
+      if (blow) {
+        // Nearer than 300 it turns to face the target, and facing is there
+        // (0x448860, 0x444EEB); farther, past its walk, the walk answers
+        // "there" at once, and on the call the walk answered it the arm is
+        // there without facing (0x444EF9).
+        const there = arrived || blowWalks(me, target)
+        arrived = false
+        const bearing = Math.atan2(dx, dz)
+        if (!there && Math.abs(shortest(bearing - me.heading)) > FACING) {
+          return say('face', { kind: 'turnTo', heading: bearing })
+        }
+        // There: a target more than 300 apart in height is given up for the
+        // next plan (0x444F65..0x444F73); otherwise the skill in hand
+        // (0x444F82..0x444F96), then the blow (0x444FA5..0x444FB8).
+        if (blowTooHigh(me, target)) return dropBlow('blow-too-high')
+        if (me.holding !== option.skill) return say('hold', { kind: 'hold', skill: option.skill })
+        return say('strike', { kind: 'fire' })
+      }
+
       // Only a GUN's shot travels the flat line a friend can stand in; a lob
-      // clears heads (and its blast already paid for whoever it lands near),
-      // a blade never reaches past arm's length.
+      // clears heads (and its blast already paid for whoever it lands near).
       const friend = option.kind === 'gun' ? inTheWay(me, target, world.friends) : null
 
-      // Past the option's whole limit with no walking left, or a friend in
-      // the way with nowhere to step, is a pass — and it is asked BEFORE the
-      // hands: asked after, a grounded pig flip-flopped forever between
-      // taking the option's weapon and taking SKIP TURN to pass (measured:
-      // 249 hold decisions in one battle, rifle-skip-rifle-skip).
-      // **OUT OF REACH IS NOT A PASS WHILE THE LEGS STILL WORK — STEP IN.**
-      // Play, 2026-08-25: "третий свин подбежал вплотную к моему свину и
-      // пропустил ход, это тупо." The log has it (DEN, 21:03:11): ten
-      // thousand units walked to a mark, the route walked out sixty units
-      // short of it, and a pass. A BLADE is why sixty units matter — its mark
-      // and its limit are the same MELEE_NEAR, so a hair short of the mark is
-      // already past the limit — but the case is general: a mark missed by
-      // the width of the arrival zone must be closed, not given up on.
-      //
-      // Straight at the target, stopping INSIDE the reach rather than on it,
-      // and only while the pig is not grounded: a walk that gets refused
-      // counts its refusals like any other, so two of them still end in the
-      // pass below rather than in a pig shuffling at a wall.
-      const outOfReach = distance > option.limit
-      if (outOfReach && !grounded && Number.isFinite(option.reach) && !shot) {
-        const stop = Math.max(0, option.reach - ARRIVE_WITHIN)
-        return say('close-in', {
-          kind: 'walkTo',
-          x: target.x - (dx / distance) * stop,
-          z: target.z - (dz / distance) * stop,
-          within: ARRIVE_WITHIN
-        })
-      }
+      // A friend in the way with nowhere to step is a pass — and it is asked
+      // BEFORE the hands: asked after, a grounded pig flip-flopped forever
+      // between taking the option's weapon and taking SKIP TURN to pass
+      // (measured: 249 hold decisions in one battle, rifle-skip-rifle-skip).
       // A shot is fired from where the walk left it, in reach or not
       // (`ai/walk.md` § The shot's walk, 0x447D48..0x447D81).
-      const hopeless = (outOfReach && !shot) || (friend !== null && grounded)
-      if (hopeless) return say('pass-hopeless', pass(world))
+      if (friend !== null && grounded) return say('pass-hopeless', pass(world))
 
       if (me.holding !== option.skill) return say('hold', { kind: 'hold', skill: option.skill })
 
@@ -785,8 +762,13 @@ export function createGruntBrain(): Brain {
       whims.clear()
       error = null
       plan = null
-      leg = 0
       tried.clear()
+      refused.clear()
+      armWalked = false
+      arrived = false
+      cratesOff = false
+      handed = false
+      lastCrates = null
       kitSign = ''
       shotWalked = false
       late = false

@@ -4,29 +4,25 @@
 // model that replaces it (2026-08-24): "оценить весь ход ДО того, как идти."
 // A turn-based world stands still on your own turn — "мир не меняется! свин
 // меняет мир своими действиями" — so a turn is ONE decision: which target,
-// with which weapon, from WHICH MARK, along which route. The mulls after it
-// are not thinking, they are walking.
+// with which weapon, from WHICH MARK. The mulls after it are not thinking,
+// they are walking — the exe's walks now (lib/game/grunt.ts).
 //
 // What that fixes, and each of them is a thing play watched:
 //
 //   - "думает каждые несколько секунд… выглядит как дебил" — the election
 //     ran on every corner of the walk, and a tie-break flipping as the
 //     distances shifted read as a pig changing its mind.
-//   - "1 шажочек вперёд, 1 поворот, и так зациклено" — the route was
-//     recomputed from the pig's new spot each mull, and the string-pulling's
-//     first leg out of a fresh start is often one cell long. A route decided
-//     ONCE is walked corner to corner, and the corners are long.
 //   - the [perf] frames — `priceKit` and a fistful of A* searches, fifteen
 //     times a turn instead of once.
 //
 // The plan is dropped, never edited, and only when the WORLD changed under
 // it: the target died, the kit changed (a pickup is the pig changing the
 // world), or the legs were refused. Everything else the brain re-derives is
-// EXECUTION — the next corner, the charge for the distance actually reached.
+// EXECUTION — the walk, the charge for the distance actually reached.
 
 import type { AiWorld, Seen } from './ai'
-import type { Option, Walked } from './evaluate'
-import { crateErrand, crateFallback, elect, marchOption } from './evaluate'
+import type { LeftOut, Option, Walked } from './evaluate'
+import { NOTHING_LEFT_OUT, crateErrand, crateFallback, elect, marchOption } from './evaluate'
 
 /**
  * The seconds an errand must LEAVE ON THE CLOCK past its own walking — the
@@ -80,12 +76,10 @@ export interface Plan {
    * plan and re-opens the election on a richer kit — no memory needed.
    */
   errand: Option | null
-  /** Where the legs are going: the crate's spot while there is an errand,
-   * the blow's own mark after. */
+  /** Where the price list means the legs to go: the crate's spot while there
+   * is an errand, the blow's own mark after — the telemetry's line. The walk
+   * itself is the exe's arm's (lib/game/grunt.ts). */
   goal: { x: number; z: number }
-  /** …and the corners of the walk there, computed ONCE (lib/game/
-   * pathfind.ts). Empty when the pig already stands at the mark. */
-  route: { x: number; z: number }[]
   /** How many cells the turn's one flood settled — what a `[perf]` line is
    * read against. */
   cells: number
@@ -134,8 +128,9 @@ export function makePlan(
   judge: (option: Option) => number,
   /** Every option priced, winners and losers — the telemetry's copy. */
   note: (option: Option) => void,
-  /** The crates this turn already walked onto and did not collect. */
-  skip?: (crate: { x: number; z: number }) => boolean
+  /** The crates and the blows this turn has given up (lib/game/evaluate.ts,
+   * `LeftOut`). */
+  out: LeftOut = NOTHING_LEFT_OUT
 ): Plan | null {
   // ONE flood, and every mark the sweep asks about is a lookup off it.
   const ground = world.reach(world.acting.walkSpeed * world.turnSeconds * PLAN_TURNS)
@@ -145,32 +140,18 @@ export function makePlan(
   // alternatives: a pickup spends no turn and the weapon does
   // (lib/game/evaluate.ts, `elect`).
   const targets = target === null ? [] : [target]
-  const { blow, crate } = elect(world, note, judge, walked, targets)
+  const { blow, crate } = elect(world, note, judge, walked, targets, out)
   // Failing every weapon AND every crate, a crate is still a NECESSITY — a
   // pig with nothing in reach has a job (`crateFallback`) — and failing THAT
   // the pig marches at its target rather than passing (`marchOption`):
   // "он должен был всёравно бежать не?"
-  let option = blow ?? crate ?? crateFallback(world, skip) ?? marchOption(world, targets)
-  if (!option) return null
-
-  /**
-   * The corners to a goal: off the flood when it reaches, and the one
-   * best-effort A* when it does not (a crate past the budget, a mark behind
-   * a bay — the walk then honestly ends short and the brain re-plans).
-   *
-   * The EXACT goal is added as a last corner when the flood did reach it,
-   * because a route's corners are cell CENTRES and a crate is collected by
-   * being walked OVER: half a cell short of one is not standing on it
-   * (`COLLECT_NEAR` is 40 against a 128 grid).
-   */
-  const legsTo = (goal: { x: number; z: number }): { x: number; z: number }[] => {
-    const reached = ground?.corners(goal) ?? null
-    const legs = reached ?? world.route(goal) ?? []
-    if (reached === null) return legs
-    const last = legs[legs.length - 1]
-    if (!last || Math.hypot(last.x - goal.x, last.z - goal.z) > 1) legs.push({ ...goal })
-    return legs
+  // Asked last, and only then: the march spends a roll off the stream.
+  const marched = (): Option | null => {
+    const march = marchOption(world, targets)
+    return march !== null && !out.blow(march) ? march : null
   }
+  let option = blow ?? crate ?? crateFallback(world, out.crate) ?? marched()
+  if (!option) return null
 
   /**
    * Whether a crate can be taken ON THE WAY to a blow — the clock and the
@@ -208,7 +189,7 @@ export function makePlan(
     const beats = crate !== null && (crate.judged ?? crate.score) > (blow.judged ?? blow.score)
     // The crate that WON goes first; failing that, whatever else is worth
     // picking up on the way (`crateErrand` and its own worth bar).
-    const wanted = beats ? crate : crateErrand(world, judge, walked, skip)
+    const wanted = beats ? crate : crateErrand(world, judge, walked, out.crate)
     if (wanted && onTheWay(wanted, blow)) {
       option = blow
       errand = wanted
@@ -226,7 +207,7 @@ export function makePlan(
   }
 
   const goal = errand ? { x: errand.target.x, z: errand.target.z } : option.stand
-  return { option, errand, goal, route: legsTo(goal), cells: ground?.cells ?? 0 }
+  return { option, errand, goal, cells: ground?.cells ?? 0 }
 }
 
 /** The plan's target as the telemetry names it. */

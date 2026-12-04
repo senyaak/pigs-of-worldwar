@@ -13,11 +13,10 @@ import {
   createGruntBrain,
   SIDE_STEP,
   FRIEND_CLEARANCE,
-  PITCH_WITHIN,
-  TURN_IN
+  PITCH_WITHIN
 } from '../src/lib/game/grunt'
-import { ARRIVE_WITHIN } from '../src/lib/game/actuator'
-import { CLOSE_TO, MELEE_NEAR, SHELTER_FROM, SHELTER_NEAR, STAND_RINGS, priceKit } from '../src/lib/game/evaluate'
+import { CLOSE_TO, SHELTER_FROM, SHELTER_NEAR, STAND_RINGS, priceKit } from '../src/lib/game/evaluate'
+import { fromExeY } from '../src/lib/game/terrain'
 import { BLAST_CORE } from '../src/lib/game/grenade'
 import type { AiWorld, FieldPig, Seen } from '../src/lib/game/ai'
 import type { Order } from '../src/lib/game/orders'
@@ -36,13 +35,18 @@ import { AIM_LOB, AIM_UNITS } from '../src/lib/game/aim'
 import { GAUGE_FULL } from '../src/lib/game/gauge'
 import { mapId } from '../src/lib/game/missions'
 
-/** The computer's path object on an OPEN FIELD round the acting pig at the
- * origin: no tile flags, no objects, nobody ringed — the exe's own grid
- * build and search (lib/game/searchGrid.ts, lib/game/pathSearch.ts) with
- * nothing to go round. */
-const openField = (rank: number, players: number): PathObject => {
-  const start = { x: GRID_OFFSET, z: GRID_OFFSET }
-  const grid = buildGrid(() => 0, [], { ...start, y: 0, size: PIG_CORNER, rank, inVehicle: false }, players)
+/** The computer's path object on an OPEN FIELD round the acting pig: no
+ * tile flags, no objects, nobody ringed — the exe's own grid build and
+ * search (lib/game/searchGrid.ts, lib/game/pathSearch.ts) with nothing to go
+ * round. */
+const openField = (
+  rank: number,
+  players: number,
+  at: { x: number; z: number },
+  tiles: (tx: number, tz: number) => number = () => 0
+): PathObject => {
+  const start = { x: at.x + GRID_OFFSET, z: at.z + GRID_OFFSET }
+  const grid = buildGrid(tiles, [], { ...start, y: 0, size: PIG_CORNER, rank, inVehicle: false }, players)
   return createPathObject(grid, start, () => [])
 }
 
@@ -93,11 +97,6 @@ const legsFrom = (
       }
       return length + Math.hypot(to.x - from.x, to.z - from.z)
     },
-    corners: (to) => {
-      const corners = route(to)
-      if (corners === null) return null
-      return corners.length === 0 && Math.hypot(to.x - at.x, to.z - at.z) > 128 ? null : corners
-    },
     cells: 0
   })
 
@@ -125,7 +124,12 @@ const world = (over: {
   mapId?: number
   inside?: AiWorld['acting']['inside']
   cells?: MapCells
+  /** Where the acting pig stands: the origin unless a test moves it. */
+  at?: { x: number; z: number }
+  /** The path search's tile flags, open ground unless a test walls some. */
+  tiles?: (tx: number, tz: number) => number
 }): AiWorld => {
+  const at = over.at ?? { x: 0, z: 0 }
   // An open field unless a test says otherwise: the route is the goal.
   const legs = over.route ?? ((to: { x: number; z: number }) => [to])
   // Every pig named, the way the battle names them, and the PIG LIST the
@@ -159,9 +163,9 @@ const world = (over: {
   previous: over.previous ?? null,
   acting: {
     id: 0,
-    x: 0,
+    x: at.x,
     y: 0,
-    z: 0,
+    z: at.z,
     heading: over.heading ?? 0,
     aim: over.aim ?? 0,
     health: 50,
@@ -179,12 +183,12 @@ const world = (over: {
   foes,
   friends,
   field: [
-    { ...listed({ id: 0, x: 0, y: 0, z: 0, health: 50 }, 0), rank: over.rank ?? 0, maxHealth: over.maxHealth ?? 500 },
+    { ...listed({ id: 0, x: at.x, y: 0, z: at.z, health: 50 }, 0), rank: over.rank ?? 0, maxHealth: over.maxHealth ?? 500 },
     ...friends.map((one) => listed(one, 0)),
     ...foes.map((one) => listed(one, 1))
   ],
   route: legs,
-  reach: legsFrom({ x: 0, z: 0 }, legs),
+  reach: legsFrom(at, legs),
   groundAt: () => 0,
   wet: over.wet ?? (() => false),
   swimming: over.swimming ?? false,
@@ -194,7 +198,7 @@ const world = (over: {
   pathObject: (() => {
     let paths: PathObject | null = null
     return () => {
-      if (paths === null) paths = openField(over.rank ?? 0, over.players ?? 1)
+      if (paths === null) paths = openField(over.rank ?? 0, over.players ?? 1, at, over.tiles)
       return paths
     }
   })(),
@@ -222,6 +226,11 @@ const handsTo = (brain: ReturnType<typeof createGruntBrain>, over: Parameters<ty
   }
   throw new Error('the hands never got past turning and pitching')
 }
+
+/** Where a computer's walk ends and with what radius — or, for any other
+ * order, its kind. */
+const walkEnd = (order: Order): { end: { x: number; z: number }; radius: number } | Order['kind'] =>
+  order.kind === 'walkPath' ? { end: order.points[order.points.length - 1], radius: order.radius } : order.kind
 
 test('no gun is the stub game: SKIP TURN in hand, then the pass', { tag: '@nodata' }, () => {
   const brain = createGruntBrain()
@@ -317,18 +326,20 @@ test('the crate comes FIRST when the clock affords both — the errand', { tag: 
   const crates = [{ x: 300, z: 0, skill: null, amount: 25 }]
   const brain = createGruntBrain()
   // Rifle in hand, foe in reach, a health crate a stride away and the whole
-  // clock: the walk goes THROUGH the crate before any shot.
-  // …and the ZONE the legs are aimed into is the CRATE's, which is the
-  // tightest there is: a pickup happens by being walked over
-  // (lib/game/actuator.ts, `Order.walkTo.within`).
+  // clock: the walk goes THROUGH the crate before any shot, the crate's own
+  // walk — exe: ai/executor-arms.md § The arms, 0x445434: radius 0x14 to the
+  // crate's x, z (0x4453F8..0x445410), the open field's straight line.
   expect(brain.decide(world({ holding: SKILL.RIFLE, wits: 1, crates }))).toEqual({
-    kind: 'walkTo',
-    x: 300,
-    z: 0,
-    within: ARRIVE_WITHIN
+    kind: 'walkPath',
+    points: [
+      { x: 0, z: 0 },
+      { x: 300, z: 0 }
+    ],
+    radius: 0x14,
+    step: 52
   })
-  // Collected (gone from the world), the same turn falls through to the
-  // fight — no memory needed.
+  // Collected (gone from the world), the arm is there and thinks again
+  // (0x44544B..0x445489): the fight.
   expect(brain.decide(world({ holding: SKILL.RIFLE, wits: 1 })).kind).toBe('fire')
   // …and with ten seconds left there is no time for both: the shot comes
   // first and the crate is let go (ERRAND_SPARE). Ten, not five: at five the
@@ -749,12 +760,8 @@ test('an unarmed pig with no foes walks onto the crate that arms it', { tag: '@n
     foes: [],
     crates: [{ x: 0, z: 2000, skill: SKILL.BAZOOKA, amount: 2 }]
   })
-  expect(brain.decide(crated)).toEqual({
-    kind: 'walkTo',
-    x: 0,
-    z: 2000,
-    within: ARRIVE_WITHIN
-  })
+  // exe: ai/executor-arms.md, 0x445434 — the crate's walk, radius 0x14.
+  expect(walkEnd(brain.decide(crated))).toEqual({ end: { x: 0, z: 2000 }, radius: 0x14 })
 })
 
 test('blocked in range: shoot from where it stands', { tag: '@nodata' }, () => {
@@ -801,12 +808,7 @@ test('NOTHING IN REACH: the dumb pig goes for the crate, and the sharp one weigh
     crates: [{ x: 0, z: 200, skill: null, amount: 5 }]
   }
   const dumb = createGruntBrain()
-  expect(dumb.decide(world({ ...scene, wits: 0 }))).toEqual({
-    kind: 'walkTo',
-    x: 0,
-    z: 200,
-    within: ARRIVE_WITHIN
-  })
+  expect(walkEnd(dumb.decide(world({ ...scene, wits: 0 })))).toEqual({ end: { x: 0, z: 200 }, radius: 0x14 })
   expect(dumb.explain?.()?.plan?.errand).toBe(true)
   const sharp = createGruntBrain()
   const order = sharp.decide(world({ ...scene, wits: 1 }))
@@ -853,11 +855,9 @@ test('A THREE-YEAR-OLD MIGHT TAKE THE CRATE OR MIGHT JUST SHOOT — the roll dec
   expect(shoots.explain?.()?.plan?.errand).toBe(false)
   // The other way about, and the SAME world sends it to the crate.
   const fetches = createGruntBrain()
-  expect(fetches.decide(world({ ...scene, wits: 0, roll: rolls(0.5, 0, 0.5, 1) }))).toEqual({
-    kind: 'walkTo',
-    x: 0,
-    z: 800,
-    within: ARRIVE_WITHIN
+  expect(walkEnd(fetches.decide(world({ ...scene, wits: 0, roll: rolls(0.5, 0, 0.5, 1) })))).toEqual({
+    end: { x: 0, z: 800 },
+    radius: 0x14
   })
   expect(fetches.explain?.()?.plan?.errand).toBe(true)
   // …and at the TOP of the scale there is no toss at all: the whim's share
@@ -886,37 +886,162 @@ test('A HEALTH CRATE IS WORTH WHAT IT PUTS BACK: a topped-up pig walks past one'
   expect(topped.explain?.()?.plan?.errand).toBe(false)
 })
 
-test('a mark missed by a hair is CLOSED, never passed', { tag: '@nodata' }, () => {
-  // Play, 2026-08-25: "третий свин подбежал вплотную к моему свину и пропустил
-  // ход))) это тупо." The log had DEN walk ten thousand units to its mark,
-  // stop sixty short of it and pass.
-  //
-  // A BLADE is why sixty units decide it: `MELEE_NEAR` is both where the brain
-  // means to stand AND the whole of what the blow can reach
-  // (lib/game/evaluate.ts), so any shortfall at all puts the target past the
-  // limit. The route is EMPTY here — the legs are done, which is exactly the
-  // state the pass used to fire in.
-  const brain = createGruntBrain()
-  const order = brain.decide(
-    world({
-      holding: SKILL.BAYONET,
-      carrying: [{ skill: SKILL.BAYONET, amount: UNLIMITED }],
-      foes: [foe({ x: 0, z: MELEE_NEAR + 60 })],
-      route: () => []
-    })
+/** A BAYONET (3), the blade every grunt carries. */
+const BLADE = [{ skill: SKILL.BAYONET, amount: UNLIMITED }]
+
+/** The pig at the origin is in tile row 32 (0x4000 >> 9); walls across the
+ * whole grid on rows 30 and 34 (bit 7 of the flag byte) shut it in a band
+ * three tiles deep that nothing 2000 off reaches. */
+const BANDED = (_tx: number, tz: number): number => (tz === 30 || tz === 34 ? 0x80 : 0)
+
+test('R1: a blow at a target 300 or more off walks to it, radius 200', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x444EB7 — the flat squared distance
+  // against 0x15F90, `jl` to the turn: at 300 exactly it walks, with radius
+  // 0xC8 (0x444ED5) to the target's own x, z (0x444EBF..0x444EDD).
+  const far = createGruntBrain().decide(
+    world({ holding: SKILL.BAYONET, carrying: BLADE, foes: [foe({ z: 300 })] })
   )
-  // Not a pass: a walk that ends INSIDE the blade's reach rather than on its
-  // edge, and aimed into the tightest zone there is — a blade's own slack is
-  // `limit − reach`, which is zero, so the arrival floor is all it gets.
-  expect(order.kind).toBe('walkTo')
-  if (order.kind !== 'walkTo') return
-  expect(order.within).toBe(ARRIVE_WITHIN)
-  const left = Math.hypot(order.x - 0, order.z - (MELEE_NEAR + 60))
-  expect(left).toBeLessThanOrEqual(MELEE_NEAR)
-  // And the guard BEHIND that, for the arrival zone the floor still allows:
-  // out of reach with the route walked out orders `close-in`, never a pass
-  // (lib/game/grunt.ts). That half is what play's report was.
-  expect(brain.explain?.()?.rung).not.toBe('pass-hopeless')
+  expect(walkEnd(far)).toEqual({ end: { x: 0, z: 300 }, radius: 0xc8 })
+  // …a unit nearer it walks nothing: facing the target already, it is there
+  // (0x448860 answers 0, 0x444EEB) and strikes (0x444FA5..0x444FB8).
+  expect(
+    createGruntBrain().decide(world({ holding: SKILL.BAYONET, carrying: BLADE, foes: [foe({ z: 299 })] }))
+  ).toEqual({ kind: 'fire' })
+})
+
+test('R1: nearer than 300 the pig only turns to face the target, and facing is there', { tag: '@nodata' }, () => {
+  // exe: 0x444EE6..0x444EF6 — 0x448860 turns the pig onto the target; its
+  // answer 0, facing, becomes −1, there.
+  const right = { holding: SKILL.BAYONET, carrying: BLADE, foes: [foe({ x: 200, z: 0 })] }
+  const brain = createGruntBrain()
+  const order = brain.decide(world(right))
+  expect(order.kind).toBe('turnTo')
+  if (order.kind !== 'turnTo') return
+  expect(order.heading).toBeCloseTo(Math.PI / 2, 5)
+  // Facing: the skill in hand, FIRE (0x444FA5..0x444FB8).
+  expect(brain.decide(world({ ...right, heading: Math.PI / 2 }))).toEqual({ kind: 'fire' })
+  // Not in hand: the skill is asked for first (0x444F82..0x444F96).
+  expect(
+    createGruntBrain().decide(world({ ...right, holding: null, heading: Math.PI / 2 }))
+  ).toEqual({ kind: 'hold', skill: SKILL.BAYONET })
+})
+
+test('R1: past its walk the blow is struck without facing first', { tag: '@nodata' }, () => {
+  const scene = { holding: SKILL.BAYONET, carrying: BLADE, foes: [foe({ z: 2000 })] }
+  // Still 300 or more off once the walk has ended (five steps with no headway
+  // end it where the pig stands, 0x444C51..0x444C8A): the walk answers "there"
+  // at once (`[ai+0x43C]` below 0, ai/walk.md § The walk, step 1), so the arm
+  // is there (0x444EF9) — no second walk, and no turn, though the pig faces
+  // away.
+  const short = createGruntBrain()
+  expect(short.decide(world(scene)).kind).toBe('walkPath')
+  const away = { ...scene, heading: Math.PI, previous: 'done' as const }
+  expect(short.decide(world(away))).toEqual({ kind: 'fire' })
+  expect(short.decide(world(away))).toEqual({ kind: 'fire' })
+  // Arrived nearer: on the call the walk answered "there" the arm strikes as
+  // it stands (0x444EF9 → 0x444FA5); on the next it is nearer than 300 and
+  // faces first (0x444EE6).
+  const arrived = createGruntBrain()
+  arrived.decide(world(scene))
+  const close = { ...away, at: { x: 0, z: 1900 } }
+  expect(arrived.decide(world(close))).toEqual({ kind: 'fire' })
+  expect(arrived.decide(world(close)).kind).toBe('turnTo')
+})
+
+test('R1: there, a target more than 300 apart in height is given up for the next plan', { tag: '@nodata' }, () => {
+  // exe: 0x444F10..0x444F73 — |y − y| > 0x12C answers −2, and the turn drops
+  // the plan for the next (ai/walk.md § The turn, 0x4416E4). The exe's heights
+  // are twice ours (lib/game/terrain.ts, `fromExeY`): 301 of its units over.
+  const high = { holding: SKILL.BAYONET, carrying: BLADE, foes: [foe({ z: 200, y: -fromExeY(301) })] }
+  const brain = createGruntBrain()
+  expect(brain.decide(world(high))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('blow-too-high')
+  // The blow is never chosen again this turn: with nothing else to plan on,
+  // the pig passes.
+  expect(brain.decide(world(high))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+  // 300 exactly is not more than 300 (`jle`, 0x444F71): the blow is struck.
+  expect(
+    createGruntBrain().decide(world({ ...high, foes: [foe({ z: 200, y: -fromExeY(300) })] }))
+  ).toEqual({ kind: 'fire' })
+})
+
+test('R1: a blow whose walk finds no path is given up for the next plan', { tag: '@nodata' }, () => {
+  // exe: ai/walk.md § The walk, step 3 — no path, −2 (0x444A24..0x444A3A).
+  // The target stands past a wall the search cannot get round.
+  const off = { holding: SKILL.BAYONET, carrying: BLADE, tiles: BANDED, foes: [foe({ z: 2000 })] }
+  const brain = createGruntBrain()
+  expect(brain.decide(world(off))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('blow-no-path')
+  expect(brain.decide(world(off)).kind).not.toBe('walkPath')
+})
+
+test('R3: a crate walk that finds no path gives the crate up for the next plan', { tag: '@nodata' }, () => {
+  // exe: 0x445434 — the crate's walk answers −2 with no path, and the turn
+  // drops the plan for the next (0x4416E4): the crate is not tried again.
+  const crated = {
+    carrying: [],
+    foes: [],
+    tiles: BANDED,
+    crates: [{ x: 0, z: 2000, skill: SKILL.BAZOOKA, amount: 2 }]
+  }
+  const brain = createGruntBrain()
+  expect(brain.decide(world(crated))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('crate-no-path')
+  expect(brain.decide(world(crated))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+})
+
+test('R3: at the crate the pig takes a new target off the picker and thinks again with no crate', { tag: '@nodata' }, () => {
+  // A GUNNER (1) in a game of one player with no enemy within 4144 takes the
+  // healthiest (lib/game/targetPick.ts, stage 4: 0x4495A0): the one 6000 off.
+  // Unarmed, it goes for the BAZOOKA crate first.
+  const foes = [foe({ z: 6000, health: 120 }), foe({ z: -5000, health: 50 })]
+  const bazooka = { x: 0, z: -4500, skill: SKILL.BAZOOKA, amount: 2 }
+  const brain = createGruntBrain()
+  expect(walkEnd(brain.decide(world({ rank: 1, carrying: [], foes, crates: [bazooka] })))).toEqual({
+    end: { x: 0, z: -4500 },
+    radius: 0x14
+  })
+  // There, the crate collected and a health crate at its trotters: exe:
+  // ai/executor-arms.md, 0x44544B — the picker 0x448F70(pig, 0) from where it
+  // now stands, an enemy within 4144, so the list's head: the one 5000 off,
+  // nearest where the turn began. Then the think with the mask 0xFFBF
+  // (0x445481): every kind but a crate, so no errand.
+  const there = world({
+    rank: 1,
+    at: { x: 0, z: -4500 },
+    carrying: [{ skill: SKILL.BAZOOKA, amount: 2 }],
+    foes,
+    crates: [{ x: 0, z: -4600, skill: null, amount: 50 }],
+    previous: 'done'
+  })
+  brain.decide(there)
+  expect(brain.explain?.()?.chose?.target.id).toBe(FOE_IDS + 1)
+  expect(brain.explain?.()?.plan?.errand).toBe(false)
+})
+
+test('R3: with its side handed a crate this turn, a crate plan is there without walking', { tag: '@nodata' }, () => {
+  // exe: 0x4453DD — `[ai+0x4E0]`, set when the computer's side is handed a
+  // crate (0x4653F8, 0x4659F7), sends the arm straight to "there" (0x44543B).
+  // A topped-up pig plans the shot at a far foe and walks past a health crate
+  // it has no use for — and collects it on the way (gone from the field).
+  const scene = { wits: 0, foes: [foe({ z: 6000 })] }
+  const brain = createGruntBrain()
+  brain.decide(world({ ...scene, maxHealth: 50, crates: [{ x: 0, z: 200, skill: null, amount: 5 }] }))
+  expect(brain.explain?.()?.plan?.errand).toBe(false)
+  // Its walk refused, a new plan: hurt now, the crate behind it is worth the
+  // errand — and is there at once: no walk, a new target and a think with no
+  // crate (0x44543B → 0x44544B..0x445489).
+  const behind = { ...scene, crates: [{ x: 0, z: -200, skill: null, amount: 5 }] }
+  expect(brain.decide(world({ ...behind, previous: 'blocked' }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('crate-there')
+  expect(brain.decide(world(behind)).kind).toBe('walkPath')
+  expect(brain.explain?.()?.plan?.errand).toBe(false)
+  // Without the crate handed, the same plan walks to it.
+  const fresh = createGruntBrain()
+  expect(walkEnd(fresh.decide(world({ ...behind, previous: 'blocked' })))).toEqual({
+    end: { x: 0, z: -200 },
+    radius: 0x14
+  })
 })
 
 /** A grenade at a foe 1200 down +z, so the true bearing is zero and whatever

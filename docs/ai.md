@@ -296,12 +296,14 @@ right way round, the `[exe-fix]` of [facts/exe-fixes.md](facts/exe-fixes.md)
 (`lib/game/searchGrid.ts`, `lib/game/pathSearch.ts`). The turn opens with
 the exe's 1.5 s, and at 5 s left (8 inside) the plan is given up.
 
-What that leaves of the pathfinder below: it PRICES (the flood the price list
-costs a walk with) and it still walks the brain's other errands — a crate, a
-blade's mark, the flee from a planted charge, the swim to the shore. The
-exe's walks for those plans are read (`ai/walk-choice.md` § The executor
-arms) and not built yet:
-[#427](https://github.com/senyaak/pigs-of-worldwar/issues/427).
+A blow and a crate walk the exe's way too: a blade walks to a target 300 or
+more off and strikes from where the walk ends, nearer it only turns; a crate
+is walked to, and once there the pig picks its target again and plans with no
+crate (`lib/game/blowWalk.ts`, `lib/game/crateWalk.ts`;
+[facts/computer-walk.md](facts/computer-walk.md) § A blow's walk and a
+crate's). What that leaves of the pathfinder below: it PRICES (the flood the
+price list costs a walk with) and it still walks the flee from a planted
+charge and the swim to the shore.
 
 ## The pathfinder: ours, coarse, verified by the walk
 
