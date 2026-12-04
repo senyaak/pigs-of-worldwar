@@ -30,6 +30,7 @@
 
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import { performance } from 'node:perf_hooks'
 
 import { parsePmg } from '../lib/formats/pmg'
 import { parsePtg } from '../lib/formats/ptg'
@@ -42,6 +43,8 @@ import { buildQuery } from '../lib/game/engine'
 import { seeded } from '../lib/game/random'
 import type { BrainReply, BrainRequest } from '../lib/game/brainPort'
 import type { Brain } from '../lib/game/ai'
+import { millisecondClock } from '../lib/game/searchClock'
+import type { MillisecondClock } from '../lib/game/searchClock'
 
 /** Electron's `utilityProcess` end of the pipe. Typed here rather than
  * imported, because importing `electron` would drag the whole app in for two
@@ -63,6 +66,11 @@ interface Seated {
   brain: Brain
   ground: AiGround
   roll: () => number
+  /** The battle clock the path search's budget runs on, moved by this
+   * process's own real time (lib/game/searchClock.ts): how far a search gets
+   * is the speed of this machine, as it was the exe's. Stamped as each
+   * decision starts, the exe's driver pass (0x47FC66). */
+  clock: MillisecondClock
 }
 
 let seated: Seated | null = null
@@ -99,7 +107,8 @@ async function seat(setup: Extract<BrainRequest, { kind: 'battle' }>): Promise<v
       water: createWaterMemo(),
       objects: setup.objects
     },
-    roll: seeded(setup.seed)
+    roll: seeded(setup.seed),
+    clock: millisecondClock(() => performance.now())
   }
 }
 
@@ -117,9 +126,13 @@ function answer(ask: Extract<BrainRequest, { kind: 'ask' }>, seat: Seated): void
   for (const box of ask.scenery.moved) {
     seat.ground.obstacles.moveTo(box.id, box)
   }
+  // One decision is the brain's driver pass: its searches count from here,
+  // the think and the plan before the first one included
+  // (lib/game/searchClock.ts).
+  seat.clock.stamp()
   const order = seat.brain.decide({
     ...ask.facts,
-    ...oraclesFor(seat.ground, ask.facts, seat.roll)
+    ...oraclesFor(seat.ground, ask.facts, seat.roll, seat.clock)
   })
   parent?.postMessage({
     kind: 'order',

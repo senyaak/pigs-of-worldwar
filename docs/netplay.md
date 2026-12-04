@@ -103,6 +103,14 @@ have to: **the brain's ORDERS are inputs**, so peers agree by replaying orders
 rather than by re-thinking thoughts, and the brain needs no shared random
 stream at all. `docs/ai.md` and `docs/history/turns.md`, the 09-07 entry.
 
+That is also what lets the brain read the wall clock where the exe does: the
+computer's path search stops after 71 to 80 ms of real time
+(`ai/path-search.md` § The budget), so the walk a search finds depends on the
+speed and the load of the machine that thinks. Peers agree all the same,
+replaying that machine's orders; the same battle from the same seed is not
+bound to produce the same walk on two machines or two runs
+([facts/computer-walk.md](facts/computer-walk.md)).
+
 ```
 renderer  ── intents ──▶  main / engine     tick at STEP = 1/30
    │                          │

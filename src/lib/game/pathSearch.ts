@@ -15,18 +15,21 @@
 // (docs/facts/exe-fixes.md). `passesBounds` is that test the right way round,
 // and nothing else is changed.
 //
-// The exe also stops a search when 71 to 80 ms of the machine's real time
-// have gone (`ai/path-search.md` § The budget), so how far it gets depends on
-// the machine. This search runs to its end, as the exe's does on a fast enough
-// machine and as the port it is checked against does (`ai/path-search.py`):
-// the brain never reads the wall clock (docs/ai.md), and the depth and leg
-// limits bound it (docs/facts/computer-walk.md, the `[gap]`).
+// The search stops once 8 hundredths of the battle clock have passed, and
+// every cell it enters moves that clock by the real time the cell took: 71 to
+// 80 ms of the machine's real time (`ai/path-search.md` § The budget). So how
+// far it gets depends on the machine. The clock is injected
+// (lib/game/searchClock.ts); on the still one the search runs to its end, as
+// the exe's does on a fast enough machine and as the port it is checked
+// against does (`ai/path-search.py`).
 //
 // Pure: a grid in, waypoints out — and the grid changed the way the exe's
 // search changes it, because the next search on the same grid (the retry,
 // the walk's own search after a chooser's) sees what this one left.
 
 import type { SearchGrid } from './searchGrid'
+import { SEARCH_BUDGET } from './searchClock'
+import type { Hundredths, SearchClock } from './searchClock'
 import { GRID_OFFSET, ON_PATH, REACHED, WADE, blocked, ring, wordOf } from './searchGrid'
 
 /** A point in the exe's grid coordinates: world x, z + 0x4000. */
@@ -171,6 +174,10 @@ interface Search {
   /** What the last depth to find a path wrote (0x51EB50), goal first. */
   raw: GridPoint[]
   rawLegs: number
+  /** The clock the cells move (0x481140). */
+  clock: SearchClock
+  /** `[path+0x3C]`: the clock + 8 when the search began (0x461B1E..0x461B27). */
+  until: Hundredths
 }
 
 /** A clear line from the last cell: the waypoints into 0x51EB50, goal first,
@@ -209,8 +216,13 @@ function depth(grid: SearchGrid, s: Search, n: number): number {
   for (;;) {
     const top = stack[stack.length - 1]
     const { x, z, dx, dz, tries, legs } = top
+    // Every cell entered moves the clock first (0x46389F), and the clock at
+    // or past the budget refuses it, unsigned, after the depth and the legs
+    // (0x4638C6..0x4638D3): once it runs out every cell is refused, the stack
+    // unwinds and each depth after answers 0 at its first cell.
+    const now = s.clock.tick() >>> 0
     s.nodes++
-    let ok = stack.length < 32 && legs < n - 1
+    let ok = stack.length < 32 && legs < n - 1 && now < s.until
     let word = 0
     if (ok) {
       word = words[wordOf(x, z)]
@@ -266,7 +278,13 @@ function depth(grid: SearchGrid, s: Search, n: number): number {
  * § The straight line, and the depths). `limit` is the waypoint limit
  * `[path+0x30]`.
  */
-export function searchFrom(grid: SearchGrid, start: GridPoint, goal: GridPoint, limit: number): PathFound {
+export function searchFrom(
+  grid: SearchGrid,
+  start: GridPoint,
+  goal: GridPoint,
+  limit: number,
+  clock: SearchClock
+): PathFound {
   const s: Search = {
     start,
     goal,
@@ -275,7 +293,11 @@ export function searchFrom(grid: SearchGrid, start: GridPoint, goal: GridPoint, 
     nodes: 0,
     lastCentre: null,
     raw: [],
-    rawLegs: 0
+    rawLegs: 0,
+    clock,
+    // The budget is set just before 0x463640 is called, and nothing between
+    // moves the clock (0x461B1E..0x461B2A).
+    until: (clock.begin() + SEARCH_BUDGET) >>> 0
   }
   const c = line(grid, start.x, start.z, goal.x, goal.z)
   s.line0 = Math.abs(c)
@@ -294,6 +316,8 @@ export function searchFrom(grid: SearchGrid, start: GridPoint, goal: GridPoint, 
       legs = s.rawLegs
     }
   }
+  // A budget run out answers what it had: the cheapest path a depth found
+  // before it, or none, with the nearest point (0x463640).
   if (best === 99999) {
     return { found: false, waypoints: [], cost: -1, legs: 0, near: s.near, nodes: s.nodes }
   }
@@ -344,6 +368,7 @@ export enum Refused {
  *
  * `rings` are the 0x462530 marks with the acting pig, what it is inside, the
  * pig it walks to (`[ai+0x108]`) and the flying vehicles already left out.
+ * `clock` is the battle clock the search's budget runs on.
  */
 export function findPath(
   grid: SearchGrid,
@@ -351,14 +376,15 @@ export function findPath(
   world: { x: number; z: number },
   nodes: number,
   reach: boolean,
-  rings: readonly SearchRing[]
+  rings: readonly SearchRing[],
+  clock: SearchClock
 ): PathFound | Refused {
   const goal = { x: clampToGrid(world.x), z: clampToGrid(world.z) }
   const limit = Math.min(nodes, 10)
   if (reach && !(grid.words[wordOf(goal.x >> 9, goal.z >> 9)] & REACHED)) return Refused.Unreached
   if (!passesBounds(goal.x, goal.z)) return Refused.Bounds
   for (const one of rings) ring(grid, one.x, one.z, one.radius, true)
-  const found = searchFrom(grid, start, goal, limit)
+  const found = searchFrom(grid, start, goal, limit, clock)
   for (const one of rings) ring(grid, one.x, one.z, one.radius, false)
   return found
 }
@@ -388,10 +414,11 @@ export interface PathObject {
 export function createPathObject(
   grid: SearchGrid,
   start: GridPoint,
-  rings: (keep: number | null) => SearchRing[]
+  rings: (keep: number | null) => SearchRing[],
+  clock: SearchClock
 ): PathObject {
   return {
     start,
-    find: (to, nodes, reach, keep) => findPath(grid, start, to, nodes, reach, rings(keep))
+    find: (to, nodes, reach, keep) => findPath(grid, start, to, nodes, reach, rings(keep), clock)
   }
 }

@@ -15,9 +15,11 @@
 // there is no "wait" in the order vocabulary at all.
 //
 // Deterministic on purpose: a decision is a function of the world it is
-// shown and nothing else — never the wall clock — because a lockstep battle
-// has to roll the same on both machines (CLAUDE.md, "the engine steps in
-// fixed quanta"). A real brain draws any chance from the battle's one
+// shown and nothing else — the wall clock once excepted, the path search's
+// budget, which is the exe's (lib/game/searchClock.ts) — because a lockstep
+// battle has to roll the same on both machines (CLAUDE.md, "the engine steps
+// in fixed quanta"); peers agree by replaying the brain's orders. A real
+// brain draws any chance from the battle's one
 // random stream, and any trajectory it dry-runs takes a THROWAWAY rng
 // (docs/ai.md) so the lookahead never eats the battle's own numbers.
 
