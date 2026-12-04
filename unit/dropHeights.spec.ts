@@ -5,8 +5,9 @@
 // PLAYER's flagged pigs in a one-player game 0xC00 + (rand & 0x1FF) above their
 // markers; the pig constructor's arm (0x466FE4) lifts every other pig that
 // drops 0xA00 + (rand & 0x1FF) — a COMPUTER marker by its own parachute bit
-// (0x4A60C0), and every pig of a game of two to four players (0x4A6462).
-// Both are per marker: nothing drops a pig whose marker does not say so.
+// at any number of players (0x4A60C0), and every pig of the PLAYERS' sides in
+// a game of two to four players (0x4A6462). Both are per marker: nothing drops
+// a computer pig whose marker does not say so.
 
 import { test, expect } from '@playwright/test'
 
@@ -33,12 +34,14 @@ import type { Team } from '../src/lib/game/teams'
 const CHUTE = 0x40
 /** Field 28 bit 0: the player's marker (0x4A5D2A). */
 const PLAYER = 1
+/** Field 28 bit 5: the pig starts inside (0x4A5D0F, `objects/getting-inside.md`). */
+const INSIDE = 0x20
 
 /** A spawn marker of side `side` (the flags' high byte), the player's or the
  * computer's, with the parachute bit or without. */
-const marker = (id: number, side: number, player: boolean, chute: boolean): MapObject => {
+const marker = (id: number, side: number, player: boolean, chute: boolean, inside = false): MapObject => {
   const fields = new Int16Array(31)
-  fields[28] = player ? PLAYER : 0
+  fields[28] = (player ? PLAYER : 0) | (inside ? INSIDE : 0)
   return {
     name: 'GR_ME',
     id,
@@ -125,9 +128,12 @@ test('one player: the player\'s flagged squad drops and the computer\'s unflagge
   expect(drops(objects)).toEqual([[DropLift.Pass, DropLift.Pass], [undefined]])
 })
 
-test('two to four players: every pig drops from the constructor\'s lift, whatever its marker says', { tag: '@nodata' }, () => {
-  // exe: parachute/drop-heights.md, 0x4A6462 — `push 1` for every pig of every
-  // player's team, which the constructor's arm lifts (0x466FE4).
+test('two to four players: the players\' pigs drop from the constructor\'s lift, the computer\'s by their own bit', { tag: '@nodata' }, () => {
+  // exe: parachute/drop-heights.md § Who passes the gate — 0x4A649A adds every
+  // pig of every PLAYER's team with `push 1` (0x4A6462), which the
+  // constructor's arm lifts (0x466FE4); a computer marker goes through 0x4A6110
+  // at any number of players and passes its own bit (0x4A60C0). `ai-drop.py`:
+  // at two to four players the computer markers without the bit stand.
   const objects = [
     marker(1, 0, true, true),
     marker(2, 0, true, false),
@@ -137,9 +143,24 @@ test('two to four players: every pig drops from the constructor\'s lift, whateve
   for (const players of [2, 3, 4]) {
     expect(drops(objects, players)).toEqual([
       [DropLift.Built, DropLift.Built],
-      [DropLift.Built, DropLift.Built]
+      [DropLift.Built, undefined]
     ])
   }
+})
+
+test('two to four players: a player\'s marker that starts inside drops and is not seated', { tag: '@nodata' }, () => {
+  // exe: parachute/drop-heights.md, 0x4A644C — the multi-player call passes the
+  // start-inside argument as 0, and 0x4A6462 the drop as 1;
+  // objects/getting-inside.md: "two or more players … 0", a multiplayer game
+  // seats nobody on the human sides. In one player the same marker seats its
+  // pig and keeps it off the canopy (0x4A6768).
+  const objects = [marker(1, 0, true, false, true), marker(2, 1, false, false)]
+  for (const players of [2, 3, 4]) {
+    const [own] = mapSquads(objects, TEAMS, [], undefined, players)
+    expect(own.spawns.map((at) => [at.drop, at.startsInside])).toEqual([[DropLift.Built, false]])
+  }
+  const [own] = mapSquads(objects, TEAMS, [])
+  expect(own.spawns.map((at) => [at.drop, at.startsInside])).toEqual([[undefined, true]])
 })
 
 test('the drop-in lifts each pig by its own lift and its own roll, and stands the rest', { tag: '@nodata' }, () => {

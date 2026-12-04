@@ -80,8 +80,10 @@
   (the pig constructor's arm, `parachute/drop-heights.md`, 0x46701B). On the
   shipped maps the computer's are MEDIX's two, records 26 and 27, under which
   the player's squad stands (`[measured]` `parachute/ai-drop.py`). In a game
-  of two to four players every pig drops from the constructor's height,
-  whatever its marker says (0x4A6462). Every one of these canopies opens with
+  of two to four players every pig of the players' sides drops from the
+  constructor's height, whatever its marker says, and none of them is seated
+  inside (0x4A6462, 0x4A644C); the computer's markers keep their own bit at
+  every count (0x4A60C0). Every one of these canopies opens with
   no sound: both lifts call `StartParachuting` with 0 (0x46702C, 0x4a67cf).
   `mapSquads` and `DropLift`, lib/game/muster.ts and lib/game/parachute.ts.
   `[exe]` This replaces the `[play]` ruling that one flagged marker dropped
@@ -95,4 +97,5 @@
   by plane, from exactly 2560 above its marker, with the canopy's sound
   (`parachute/drop-heights.md`, 0x467820, 0x4678A3, 0x4678DF; `[measured]`
   `parachute/ai-drop.py`). The remake has no off-field pigs: those markers'
-  pigs stand from the first frame.
+  pigs stand from the first frame. Open in
+  [#461](https://github.com/senyaak/pigs-of-worldwar/issues/461), its R4.

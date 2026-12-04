@@ -101,39 +101,36 @@ export function fielded(objects: MapObject[], players: number = PLAYERS): MapObj
  * inside something, or standing. Per MARKER, as the exe's loader does it
  * (parachute/drop-heights.md § Who passes the gate):
  *
- * - **Two to four players**: every pig drops from the constructor's height,
- *   whatever its marker says — the loader adds each player's pigs with the
- *   drop argument pushed as 1 (0x4A6462).
- * - **One player, the player's marker** (field 28 bit 0, `at.player`): the
- *   marker's parachute bit, lifted by the loader's closing pass (0x4a6704,
- *   parachute/notes.md). The pass hands the bit to whichever pig was put on
- *   that marker (0x4A6759, 0x4A6768), which is why the campaign's own roster
- *   keeps it. The cases where it does not — a `GEN` map (0x4A6322), DEMO MODE
- *   (0x4A5D5A) — the remake does not have.
- * - **A computer marker**: the same bit, handed to the pig's constructor
- *   (0x4A60C0), which lifts it 512 lower (0x466FE4). On the shipped maps only
- *   MEDIX's records 26 and 27 carry it (`parachute/ai-drop.py`).
+ * - **The player's marker in a game of two to four players** (field 28 bit 0,
+ *   `at.player`): it drops from the constructor's height whatever the marker
+ *   says, and is not seated. The loader adds every pig of every player's team
+ *   with the drop argument pushed as 1 (0x4A6462) and the start-inside
+ *   argument as 0 (0x4A644C; `objects/getting-inside.md`: a multiplayer game
+ *   seats nobody on the human sides).
+ * - **The player's marker in a one-player game**: the marker's parachute bit,
+ *   lifted by the loader's closing pass (0x4a6704, parachute/notes.md). The
+ *   pass hands the bit to whichever pig was put on that marker (0x4A6759,
+ *   0x4A6768), which is why the campaign's own roster keeps it. The cases
+ *   where it does not — a `GEN` map (0x4A6322), DEMO MODE (0x4A5D5A) — the
+ *   remake does not have.
+ * - **A computer marker, at any number of players**: the same bit, handed to
+ *   the pig's constructor (0x4A60C0, the call 0x4A6110), which lifts it 512
+ *   lower (0x466FE4). On the shipped maps only MEDIX's records 26 and 27 carry
+ *   it (`parachute/ai-drop.py`).
  *
- * A marker that puts its pig INSIDE (lib/game/startInside.ts) keeps it off the
- * canopy: `[exe]` no shipped marker carries both bit 5 of field 28 and the
- * parachute bit (`objects/getting-inside.md`, `start-inside.py`), and a pig
- * that is in a pillbox from the first frame has nothing to fall from.
+ * Under the last two, a marker that puts its pig INSIDE (lib/game/startInside.ts)
+ * keeps it off the canopy: `[exe]` no shipped marker carries both bit 5 of
+ * field 28 and the parachute bit (`objects/getting-inside.md`,
+ * `start-inside.py`), and a pig that is in a pillbox from the first frame has
+ * nothing to fall from.
  */
 const opening = (
   at: SpawnPoint,
   players: number
-): { drop: DropLift | undefined; startsInside: boolean } => ({
-  drop: dropOf(at, players),
-  startsInside: at.startsInside
-})
-
-/** The lift a marker's pig drops from as the level opens, or none — the rules
- * `opening` gives, in that order. */
-function dropOf(at: SpawnPoint, players: number): DropLift | undefined {
-  if (at.startsInside) return undefined
-  if (players > 1) return DropLift.Built
-  if (!at.parachutes) return undefined
-  return at.player ? DropLift.Pass : DropLift.Built
+): { drop: DropLift | undefined; startsInside: boolean } => {
+  if (at.player && players > 1) return { drop: DropLift.Built, startsInside: false }
+  if (at.startsInside || !at.parachutes) return { drop: undefined, startsInside: at.startsInside }
+  return { drop: at.player ? DropLift.Pass : DropLift.Built, startsInside: false }
 }
 
 /**

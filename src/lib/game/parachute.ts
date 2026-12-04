@@ -68,7 +68,8 @@ export enum DropLift {
    * flagged markers, in a game of one player. `DROP_HEIGHT`. */
   Pass = 'pass',
   /** The pig constructor's arm (0x466FE4): a pig on one of the COMPUTER's
-   * flagged markers, and every pig of a game of two to four players.
+   * flagged markers, and every pig of the players' sides in a game of two to
+   * four players.
    * `BUILT_DROP_HEIGHT`. */
   Built = 'built'
 }
