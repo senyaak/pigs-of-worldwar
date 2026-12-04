@@ -8,7 +8,12 @@ defect is fixed, and only on the owner's ruling. Every fix:
 - is tagged `[exe-fix]` wherever the behaviour is stated, and listed here;
 - cites the disasm note that proves the defect and the address of the mistake;
 - is the narrowest change that lets the exe's own code do what it was written
-  to do. Everything around it stays the exe's.
+  to do. Everything around it stays the exe's;
+- takes every value it needs from the exe too, not from the owner: a field
+  the fix reaches before the exe writes it gets the value its readers and
+  writers name, read from every one of them (the owner's ruling of
+  2026-12-04, first applied by senyaak/pigs-disasm#277 for #437's two early
+  reads).
 
 An `[exe-fix]` is not a departure and not an open question: it is not
 "corrected" back to the exe, and it is not widened into a redesign.

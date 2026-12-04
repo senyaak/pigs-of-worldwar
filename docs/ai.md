@@ -299,8 +299,8 @@ the exe's 1.5 s, and at 5 s left (8 inside) the plan is given up.
 What that leaves of the pathfinder below: it PRICES (the flood the price list
 costs a walk with) and it still walks the brain's other errands — a crate, a
 blade's mark, the flee from a planted charge, the swim to the shore. The
-exe's walks for those plans are read (`ai/walk-choice.md` § The executor
-arms) and not built yet:
+exe's walks for those plans are read (`ai/executor-arms.md`) and not built
+yet:
 [#427](https://github.com/senyaak/pigs-of-worldwar/issues/427).
 
 ## The pathfinder: ours, coarse, verified by the walk
