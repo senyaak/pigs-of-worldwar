@@ -69,9 +69,11 @@ const FLUNG_CREEP = 40
  * differently — the whole table is `TRACKS_ITS_SHOT` in three/chase.ts. A
  * GUN asks for mode 1, which stands still and TURNS after the bullet; a
  * THROWN weapon asks for mode 0x0B, whose handler this build has lost and
- * whose row is 3000 straight behind at the flight's own height. The NEWEST
- * bullet is the one it answers for; which LOB is the engine's own call
- * (`tracked`, lib/game/lobs.ts `head`), because after a cluster bursts the
+ * whose row is 3000 straight behind at the flight's own height. Which BULLET
+ * is the engine's call (`ridden`, lib/game/bullets.ts `head`): the newest out
+ * of a muzzle, and never one of a SUPER GRENADE's fan, whose arm re-seats the
+ * camera on none (lib/game/bulletFan.ts). Which LOB is the engine's own call
+ * too (`tracked`, lib/game/lobs.ts `head`), because after a cluster bursts the
  * exe re-seats on the VERTICAL bomblet and that one is pushed first — play
  * caught the camera taking the tail instead and parking on the burst:
  * "при разлетании не следует за гранатками… а остаётся на месте взрыва".
@@ -83,8 +85,8 @@ const FLUNG_CREEP = 40
 export const inFlight = ({ state }: SceneCore): FlightShot | null =>
   state.now.firing?.phase !== 'flight'
     ? null
-    : state.now.bullets.length > 0
-      ? (state.now.bullets[state.now.bullets.length - 1] ?? null)
+    : state.now.ridden !== null
+      ? (state.now.bullets.find((one) => one.id === state.now.ridden) ?? null)
       : (state.now.lobs.find((one) => one.id === state.now.tracked) ?? null)
 
 /** The flung watch run on, then the camera handed to whoever outranks the

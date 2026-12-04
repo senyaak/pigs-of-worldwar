@@ -108,6 +108,7 @@ import type { BrainPort } from './brainPort'
 import { createBonePose } from './bonePose'
 import type { BonePose } from './bonePose'
 import type { BattleSnapshot, DescentShot, FlightShot, LobShot, PigShot } from './snapshot'
+import type { Shot } from './projectile'
 import type { ClipFrames } from './clipPose'
 import type { Point, Pose } from './pose'
 import type { Bone } from '../formats/hir'
@@ -729,6 +730,8 @@ export function createEngine(parts: EngineParts): Engine {
       random,
       mines,
       gas,
+      // A SUPER GRENADE bursts into a gun's rounds (lib/game/bulletFan.ts).
+      bullets: shots,
       fling,
       groundNormal,
       soak,
@@ -1116,6 +1119,8 @@ export function createEngine(parts: EngineParts): Engine {
 
   /** …and a lob's, with the pose it was born in (lib/game/projectilePose.ts). */
   const lobShotOf = (one: Lobbed): LobShot => ({ ...flightOf(one), pose: birthPose(one.aim, one.heading) })
+  /** The name of the bullet the camera rides, or null when it rides none. */
+  const idOf = (one: Shot | null): number | null => (one === null ? null : one.id)
 
   const pigShotOf = (pig: Pig): PigShot => {
     const worn = anim.wornBy(pig)
@@ -1189,6 +1194,7 @@ export function createEngine(parts: EngineParts): Engine {
         target: view.target === null ? null : { ...view.target, camera: { ...view.target.camera } },
         dropping: dropIn.running(),
         bullets: shots.live().map(flightOf),
+        ridden: idOf(shots.head()),
         lobs: grenades.all().map(lobShotOf),
         tracked: grenades.head()?.id ?? null,
         missile: missileOf(guided.state().missile),
