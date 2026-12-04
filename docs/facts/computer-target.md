@@ -20,7 +20,7 @@ strays is [computer-aim.md](computer-aim.md).
   `lib/game/targetPick.ts`.
 - `[gap]` The sort is the C runtime's `qsort` (0x4AEBE0), whose order for two
   enemies at exactly the same flat distance was not read; the remake keeps the
-  pig list's order between them. No issue owns the read yet.
+  pig list's order between them. The read is senyaak/pigs-disasm#264.
 
 ## The pick
 
@@ -98,4 +98,4 @@ strays is [computer-aim.md](computer-aim.md).
   of a PILLBOX (0x445037, [#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)),
   a charge left behind (0x44629D, [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439)),
   a heal done (0x446C44, [#427](https://github.com/senyaak/pigs-of-worldwar/issues/427)).
-  The re-think after moving 5120 (0x444632) has no issue yet.
+  The re-think after moving 5120 (0x444632) is read in senyaak/pigs-disasm#265.
