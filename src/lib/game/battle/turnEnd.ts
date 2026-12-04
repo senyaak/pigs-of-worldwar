@@ -138,7 +138,7 @@ export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
   // The beat at the END of a turn: mode 13, WALK AWAY. Nobody is driving, the
   // clock does not run, and everyone still in the water makes for the nearest
   // shore (lib/game/walkAway.ts). It holds until they are all out and the
-  // world has been quiet for a second.
+  // world has been quiet for fifteen frames (WALK_AWAY_QUIET).
   if (state.walkAway) {
     state.jumpRequested = false
     attack.swallow()
@@ -151,7 +151,7 @@ export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
     // deliberately counts only the playing ones. The riding corpse must not
     // block the beat from STARTING (that was the deadlock, see `settling`),
     // but once the beat runs it may not END under one either: the corpse's
-    // own DEATH_QUIET and this beat's quiet are the same second counted
+    // own DEATH_QUIET and this beat's quiet are the same fifteen frames counted
     // from the same stillness, and a beat that could finish first would
     // hand the turn over in the very step the dying was due to start.
     // …and the BOOTS hold it one second past the corpse (`remains` above):

@@ -55,7 +55,7 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
 - `[gap]` **When a woken corpse's dying starts in the water.** The exe starts
   it on the first feet-down update, whatever the rest of the field is doing
   (0x46F5C7..0x46F614). The remake waits for the stage to be still and the
-  quiet second, as on land, so its fall starts from where the corpse comes to
+  fifteen quiet frames, as on land, so its fall starts from where the corpse comes to
   rest. The fall's length is the clip's either way
   ([#523](https://github.com/senyaak/pigs-of-worldwar/issues/523)). Also not
   built:
