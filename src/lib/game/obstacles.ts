@@ -343,10 +343,12 @@ const WORLD_AXES = [
 
 /**
  * **The walking pig, as a vehicle's body meets it**: a box never turned, as
- * wide as the exe's pig — `[exe]` `movement/collision-box.md` § A pig's box is
- * not turned (the identity 3×3, 0x4065FA), half-extent `PIG_RADIUS` — and as
- * tall as the remake's walking body, its feet to `PIG_HEIGHT` over them, the
- * span every wall here is asked over (`blocks`).
+ * the exe's pig's is (`movement/collision-box.md` § A pig's box is not turned,
+ * the identity 3×3, 0x4065FA). Its size is the remake's, not yet the exe's
+ * 160 × 320 × 160 (0x466F19): `PIG_RADIUS` each side of its middle, and its
+ * feet to `PIG_HEIGHT` over them, the walking body every wall here is asked
+ * over (`blocks`). Bringing `PIG_RADIUS` to the exe's 80 is #575
+ * (docs/facts/vehicles.md, the `[gap]`).
  */
 const walkingPig = (x: number, z: number, footY: number): Oriented => ({
   centre: { x, y: footY - PIG_HEIGHT / 2, z },

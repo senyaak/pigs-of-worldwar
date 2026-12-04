@@ -88,8 +88,9 @@ const pigBlocked = (field: ObstacleField, x: number, z: number): boolean => fiel
 test.describe('R1 a pig meets a vehicle at its own kind\'s box', () => {
   test('WHEN a pig walks at a level TANK\'s nose THEN it stops at the kind\'s 352, not the record\'s 320', { tag: '@nodata' }, () => {
     const field = fieldWith(record('TANK', TANK_RECORD), ALONG_X, LEVEL)
-    // exe: 0x499D1F — a TANK's box reaches 352 ahead; the pig's box is 85 to a
-    // side (movement/sweep.md, 0x4A8F02 halved by 0x405710).
+    // exe: 0x499D1F — a TANK's box reaches 352 ahead. The pig it meets is the
+    // remake's `PIG_RADIUS` each side, not yet the exe's 80 (0x466F19): #575,
+    // the `[gap]` in docs/facts/vehicles.md.
     expect(pigBlocked(field, 352 + PIG_RADIUS - 1, 0)).toBe(true)
     expect(pigBlocked(field, 352 + PIG_RADIUS + 1, 0)).toBe(false)
     // The record's box (320 ahead) would have let it stand 32 nearer.
