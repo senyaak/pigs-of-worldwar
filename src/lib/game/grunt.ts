@@ -286,12 +286,15 @@ export function createGruntBrain(): Brain {
   /** A crate's arm has been there this turn: the plans after it are made
    * with every kind but the crates (the mask 0xFFBF, 0x445481). */
   let cratesOff = false
-  /** **The side has been handed a crate** since the turn's first think,
-   * `[ai+0x4E0]` (set by the crate code, 0x4653F8 and 0x4659F7; cleared by a
-   * fresh think, 0x44454C). On its own turn only the acting pig collects
+  /** **The side has been handed a crate** this turn: the brain's
+   * `[ai+0x4E0]`, which the exe's crate code sets (0x4653F8, 0x4659F7). Set
+   * in `decide` when a crate is gone from what the brain saw the decision
+   * before: on its own turn only the acting pig collects
    * (lib/game/battle/driving.ts), and a crate leaves the ground only by
-   * being collected (lib/game/scenery.ts), so a crate gone from what the
-   * brain saw the decision before is one handed to this side. */
+   * being collected (lib/game/scenery.ts). Cleared only by `reset()` at the
+   * handover; the exe clears it at a fresh think (0x44454C), which nothing
+   * reads while no crate is planned after the first
+   * (docs/facts/computer-walk.md, #441). */
   let handed = false
   let lastCrates: { x: number; z: number }[] | null = null
   /** What the kit looked like when the plan was made — a pickup or a spent

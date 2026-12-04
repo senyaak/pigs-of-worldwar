@@ -159,15 +159,22 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
 - `[exe]` Every walk is the walk 0x444920's own search to its point and the
   walk above (`lib/game/walkOrder.ts`); the remake's route and its corners
   walk nothing of the computer's any more.
-- `[gap]` The brain sees `[ai+0x4E0]` as a crate gone from the field since
-  its last decision: on its own turn only the acting pig collects, and a
-  crate leaves only by being collected (`lib/game/scenery.ts`).
+- `[exe]` The crate code sets `[ai+0x4E0]` for a computer's side when that
+  side is handed a crate (0x4653F8, 0x4659F7; `ai/executor-arms.md` § The
+  arms). The brain sets its own the same way, from what it sees: on the
+  side's turn only the acting pig collects (`lib/game/battle/driving.ts`),
+  and a crate leaves the field only by being collected
+  (`lib/game/scenery.ts`), so a crate gone since the brain's last decision
+  is one handed to its side (`handed`, `lib/game/grunt.ts`).
 - `[gap]` "The next plan" is the exe's sorted list's next entry; the remake
   has no list, so the plan given up is left out of every plan after it this
   turn, and after a crate no crate is planned again this turn — the exe's
   give-up thinks again with crates in the mask (0x2043), and only
-  `[ai+0x4E0]` keeps it off one it has been handed. The lister and its order
-  are [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441).
+  `[ai+0x4E0]` keeps it off one it has been handed. With that, the brain's
+  flag lasts to the turn's end, where the exe clears `[ai+0x4E0]` in the
+  reset of a fresh think (0x444380, at 0x44454C): with no crate planned after
+  the first, nothing reads the difference yet. The lister and its order are
+  [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441).
 - `[gap]` What the crate's arm writes for the walk to shoot after it —
   `[pig+0x7C]` = 1 and `[pig+0x80]` the new target (0x445454..0x445464), read
   by the order of the shot's choosers — is
