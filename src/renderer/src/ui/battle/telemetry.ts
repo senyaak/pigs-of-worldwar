@@ -144,7 +144,7 @@ export const listenTelemetry = (core: UiCore, bus: BattleBus): void => {
           const line =
             `[ai:plan] ${name} -> ${spot(shape.goal)}` +
             `${shape.errand ? ' (errand)' : ''} walk ${Math.round(shape.walk)}` +
-            ` legs ${shape.legs} cells ${shape.cells}`
+            ` cells ${shape.cells}`
           console.log(line)
           window.api.logTelemetry(line)
         }

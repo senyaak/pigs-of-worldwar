@@ -45,7 +45,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [code-layout.md](code-layout.md) — the domains, fixed steps and one random stream, the brain's process, the snapshot, the bus
 - [computer-aim.md](computer-aim.md) — no level to choose: the computer's one skill is its aim error, sized by rank tier, sides, range and map id
 - [computer-target.md](computer-target.md) — whom the computer goes for: the exe's picker, its enemy list, the give-up's next target, the kills and damage it reads
-- [computer-walk.md](computer-walk.md) — the computer's path search and walk, the walk to shoot, the turn's opening and its late drop
+- [computer-walk.md](computer-walk.md) — the computer's path search and walk, the walk to shoot, a blow's and a crate's, the turn's opening and its late drop
 - [debrief.md](debrief.md) — who the debrief lists, the training ground's debrief, the roster's deaths
 - [doors.md](doors.md) — the four door arms: the glide's window and steps, the way out of a building and of a vehicle
 - [effects.md](effects.md) — an explosion's sprites and puffs, an effect's collider

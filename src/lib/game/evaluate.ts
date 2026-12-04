@@ -296,6 +296,21 @@ export interface Option extends Candidate {
 }
 
 /**
+ * **What a plan may not be made of** this time: the crates and the blows the
+ * turn has already given up. The computer drops a plan whose walk finds no
+ * path for the next one (`ai/walk.md` § The turn, 0x4416E4), and thinks
+ * again with no crate once it has reached one (the mask 0xFFBF, 0x445481;
+ * lib/game/grunt.ts) — so neither may be chosen again.
+ */
+export interface LeftOut {
+  crate: (crate: { x: number; z: number }) => boolean
+  blow: (option: Option) => boolean
+}
+
+/** Nothing left out. */
+export const NOTHING_LEFT_OUT: LeftOut = { crate: () => false, blow: () => false }
+
+/**
  * What one hit of `damage` at this pig is WORTH — and the kill bonus is
  * WEIGHED BY WITS, because valuing a finished pig above the points it costs
  * is thinking a turn ahead (docs/ai.md, the HORIZON knob: "shoot now" at the
@@ -1007,10 +1022,9 @@ export function crateFallback(
  * gate: either end can do either, only the odds move (the battle's one
  * stream, so a lockstep peer rolls the same).
  *
- * The option is shaped as the blade's own so the walk turns into the
- * strike by itself the moment the foe comes inside `MELEE_NEAR` — and the
- * route to it is `legsTo`'s honest best effort, which ends short past the
- * flood and re-plans nearer next turn.
+ * The option is shaped as the blade's own, so it is carried out as a blow:
+ * the exe's arm walks it at the foe and strikes where the walk ends
+ * (lib/game/blowWalk.ts).
  *
  * Null for a pig with no BLADE to close with — a march is a charge, and a
  * pig with nothing to strike with when it arrives keeps the honest pass
@@ -1096,13 +1110,16 @@ export function elect(
   /** Whom the blows are priced at: every foe, or the turn's target alone
    * when it has one (lib/game/targetPick.ts) — or nobody, when the turn has
    * no target, and then only a crate can be had. */
-  targets: readonly Seen[] = world.foes
+  targets: readonly Seen[] = world.foes,
+  /** The crates and the blows the turn has given up (`LeftOut`). */
+  out: LeftOut = NOTHING_LEFT_OUT
 ): { blow: Option | null; crate: Option | null } {
   const rank = (
     running: { best: Option | null; judged: number },
     option: Option | null
   ): void => {
     if (!option) return
+    if (option.kind === 'crate' ? out.crate(option.target) : out.blow(option)) return
     const judged = judge ? judge(option) : option.score
     if (judged > 0 && (!running.best || judged > running.judged)) {
       running.best = option
