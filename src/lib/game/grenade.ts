@@ -820,15 +820,17 @@ export function blastShare(distance: number, range: number): number {
  * **This replaces a wrong read, and play found it: "граната не должна прыгать
  * как на батуте… о сушу прыгает как от воды."** The old version had the pair
  * at 0xFFF/0x200 — restitution 0.9998 — taken from `[esi+0x28]`/`[esi+0x24]`
- * in the lobbed collision arm (0x4158f3), and said they REPLACED the surface's
- * own. Both halves were wrong:
+ * in what it took for a lobbed collision arm (0x4158f3, the aim solver's
+ * lobbed branch), and said they REPLACED the surface's own. Both halves were
+ * wrong:
  *
- * - `+0x24`, `+0x26` and `+0x28` are read and written as three consecutive
- *   WORDS, and copied as a group into three globals (0x415cc5..0x415cde) —
- *   they are a VECTOR on the query record that `0x4156d0` fills, not a
- *   friction/restitution pair. The record is a segment test: `+0x1c..0x20` is
- *   its start, `+0x3c..0x40` its end, `+0x34` a squared length. Nothing there
- *   is a material.
+ * - `+0x24`, `+0x26` and `+0x28` are the pitch, the bearing and the charge
+ *   of the computer's AIM SOLVER, `0x4156d0`, which keeps its query in the
+ *   physics world's own fields: `+0x1c..0x20` the start, `+0x3c..0x40` the
+ *   target, `+0x34` the squared horizontal distance to it
+ *   (`ai/aim-solver.md`, the disasm repo; lib/game/gunLine.ts). Its probe
+ *   copies the three as the best aim so far (0x415cc5..0x415cde). Nothing
+ *   there is a material, and none of it is the grenade's.
  * - The 0.01/0.99 pair that DOES go through `0x416560` (0x41564c) is the WALL,
  *   which this repo already had right in `ballistics.ts`, and it is reached
  *   only when the contacting body's owner is type **0x1357 — a pig**

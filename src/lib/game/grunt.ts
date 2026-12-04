@@ -46,6 +46,7 @@ import type { AimPush } from './aimError'
 import { blowTooHigh, blowWalk, blowWalks } from './blowWalk'
 import { crateWalk } from './crateWalk'
 import { GAUGE_FULL } from './gauge'
+import { gunLineClear } from './gunLine'
 import type { LeftOut, Option } from './evaluate'
 import { BLAST_CORE } from './grenade'
 import { GRID_STEP } from './pathfind'
@@ -242,8 +243,8 @@ const inTheWay = (
   return null
 }
 
-/** Which blow a plan was: its kind, its skill and its target. */
-const blowKey = (option: Option): string =>
+/** Which plan an arm gave up: its kind, its skill and its target. */
+const refusalKey = (option: Option): string =>
   `${option.kind}:${option.skill}:${option.target.id ?? `${option.target.x},${option.target.z}`}`
 
 export function createGruntBrain(): Brain {
@@ -277,9 +278,13 @@ export function createGruntBrain(): Brain {
    * the next (`ai/walk.md` § The turn, 0x4416E4), so no plan goes back to
    * one. */
   const tried = new Set<string>()
-  /** The blows whose walk found no path, or whose target stood too high —
-   * given up for the next plan the same way. */
+  /** The blows whose walk found no path, or whose target stood too high,
+   * and the gun shots the aim's test flights refused — given up for the next
+   * plan the same way. */
   const refused = new Set<string>()
+  /** The plan whose gun shot the aim has tested: the solve runs once a plan
+   * (lib/game/gunLine.ts). */
+  let lined: Plan | null = null
   /** The arm's walk is behind this plan: the walk answers "there" at once
    * from then on (`[ai+0x43C]` below 0, `ai/walk.md` § The walk, step 1). */
   let armWalked = false
@@ -553,7 +558,7 @@ export function createGruntBrain(): Brain {
         // What the turn has given up stays out of every plan after it.
         const out: LeftOut = {
           crate: (crate) => cratesOff || tried.has(`${crate.x},${crate.z}`),
-          blow: (option) => refused.has(blowKey(option))
+          blow: (option) => refused.has(refusalKey(option))
         }
         // On the target, and failing it **the give-up's next target**: the
         // next entry of the same list, nearest first, the target given up
@@ -658,9 +663,9 @@ export function createGruntBrain(): Brain {
         return say('crate-no-path', { kind: 'watch' })
       }
 
-      /** −2 from a blow's arm: the plan given up for the next. */
-      const dropBlow = (rung: string): Order => {
-        refused.add(blowKey(option))
+      /** −2 from an arm: the plan given up for the next. */
+      const dropPlan = (rung: string): Order => {
+        refused.add(refusalKey(option))
         plan = null
         return say(rung, { kind: 'watch' })
       }
@@ -673,7 +678,7 @@ export function createGruntBrain(): Brain {
         arrived = true
         const order = blowWalk(world, target)
         if (order !== null) return say('walk-to-strike', order)
-        return dropBlow('blow-no-path')
+        return dropPlan('blow-no-path')
       }
 
       // A SWIMMER with no walk to make: nothing is done IN the water — the
@@ -695,7 +700,7 @@ export function createGruntBrain(): Brain {
         // There: a target more than 300 apart in height is given up for the
         // next plan (0x444F65..0x444F73); otherwise the skill in hand
         // (0x444F82..0x444F96), then the blow (0x444FA5..0x444FB8).
-        if (blowTooHigh(me, target)) return dropBlow('blow-too-high')
+        if (blowTooHigh(me, target)) return dropPlan('blow-too-high')
         if (me.holding !== option.skill) return say('hold', { kind: 'hold', skill: option.skill })
         return say('strike', { kind: 'fire' })
       }
@@ -724,6 +729,18 @@ export function createGruntBrain(): Brain {
         const uz = dz / distance
         const side = -Math.sign(friend.across) * SIDE_STEP
         return say('sidestep', { kind: 'walkTo', x: me.x + uz * side, z: me.z - ux * side })
+      }
+
+      // **THE AIM'S TEST OF A GUN SHOT** (lib/game/gunLine.ts;
+      // `ai/aim-solver.md`): the solver aims a gun straight at the target's
+      // body at full charge and flies it twice unseen; when either flight
+      // fails, the kind-1 arm answers −2 (0x445C93..0x445C9A) and the plan is
+      // dropped for the next (`ai/walk.md` § The turn, 0x4416E4). Once a plan,
+      // from where the walk left the pig. A gun whose margin is not read
+      // (`groundMargin`) is not tested.
+      if (option.kind === 'gun' && lined !== plan) {
+        lined = plan
+        if (gunLineClear(world, option.skill, me, target) === false) return dropPlan('gun-no-line')
       }
 
       // THE AIM ERROR, the exe's (lib/game/aimError.ts; `ai/aim-error.md`
@@ -802,6 +819,7 @@ export function createGruntBrain(): Brain {
       plan = null
       tried.clear()
       refused.clear()
+      lined = null
       armWalked = false
       arrived = false
       cratesOff = false

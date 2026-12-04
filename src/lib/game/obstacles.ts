@@ -23,7 +23,7 @@ import type { MapObject } from '../formats/pog'
 import { isRamp, isWalkway } from './ramps'
 import { MODEL_SCALE } from './scale'
 import { isSpawnMarker } from './spawns'
-import { HEIGHT_SCALE } from './terrain'
+import { HEIGHT_SCALE, fromExeY } from './terrain'
 import { surfaceOf } from './underfoot'
 
 /**
@@ -301,6 +301,28 @@ export function boxOf(object: MapObject): Obstacle {
     turn: modelRotationY(object.yaw),
     sloped: isRamp(object.name),
     surface: surfaceOf(object.name)
+  }
+}
+
+/**
+ * A PICKUP's body as the exe's collision world has it: a cube of 128 round
+ * the record's own place (`movement/sweep.md` § What is IN the list,
+ * 0x4A8F2A), not the record's extents — and not in this remake's walking
+ * world (`CRATE_TYPES` says why). The computer's gun test meets it
+ * (lib/game/gunLine.ts). Its height is the exe's, so it halves into ours.
+ */
+export const PICKUP_BOX = 128
+
+export function pickupBox(object: MapObject): Obstacle {
+  const centre = -object.y * HEIGHT_SCALE
+  const half = fromExeY(PICKUP_BOX / 2)
+  return {
+    ...boxOf(object),
+    top: centre - half,
+    bottom: centre + half,
+    halfX: PICKUP_BOX / 2,
+    halfZ: PICKUP_BOX / 2,
+    sloped: false
   }
 }
 
@@ -629,13 +651,24 @@ export class ObstacleField implements Obstruction {
 
   stopper(x: number, y: number, z: number): number | null {
     for (const obstacle of this.near(x, z)) {
-      // Y counts DOWN, so inside is between the top and the bottom that way
-      // round. A point has no radius of its own.
-      if (y < topAt(obstacle, x, z) || y > obstacle.bottom) continue
-      if (penetrates(obstacle, x, z, 0)) return obstacle.id
+      if (holds(obstacle, x, y, z)) return obstacle.id
     }
     return null
   }
+
+  /** Every box still in the world, where it now stands. */
+  live(): Obstacle[] {
+    return this.gone.size === 0
+      ? [...this.obstacles]
+      : this.obstacles.filter((box) => !this.gone.has(box.id))
+  }
+}
+
+/** Whether a POINT is inside a box. Y counts DOWN, so inside is between the
+ * top and the bottom that way round; a point has no radius of its own. */
+export function holds(obstacle: Obstacle, x: number, y: number, z: number): boolean {
+  if (y < topAt(obstacle, x, z) || y > obstacle.bottom) return false
+  return penetrates(obstacle, x, z, 0)
 }
 
 function rampLeadsTo(near: Obstacle[], box: Obstacle, x: number, z: number): boolean {

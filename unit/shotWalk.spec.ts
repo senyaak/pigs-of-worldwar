@@ -110,7 +110,9 @@ const world = (over: {
       }
       return paths
     },
-    cells: () => over.cells ?? OPEN
+    cells: () => over.cells ?? OPEN,
+    // Nothing standing on the open field (the gun test, lib/game/gunLine.ts).
+    solids: () => []
   }
 }
 
