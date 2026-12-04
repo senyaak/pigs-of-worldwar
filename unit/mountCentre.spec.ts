@@ -87,11 +87,12 @@ test.describe('a hull is drawn at its body', () => {
         { x: 1700, z: -900, turn: 1.1 },
         { x: -2300, z: 4100, turn: -2.6 }
       ]) {
-        const set = setDownBox(spot, lean, shape, 384, rough)
+        // Set down from a body at 0 (the height it is set down from decides
+        // which way the whole-number write-back cuts, 0x49E767..0x49E788).
+        const set = setDownBox(spot, lean, shape, 384, rough, 0)
         const one = vehicle(TANK, { ...box(), ...spot, ...set })
-        expect(mountCentre(one).y, `${spot.x},${spot.z} ${lean.pitch}/${lean.roll}`).toBeCloseTo(
-          setDownBody(spot, lean, shape, rough),
-          9
+        expect(mountCentre(one).y, `${spot.x},${spot.z} ${lean.pitch}/${lean.roll}`).toBe(
+          setDownBody(spot, lean, shape, rough, 0)
         )
       }
     }

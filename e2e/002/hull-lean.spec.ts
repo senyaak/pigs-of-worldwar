@@ -19,7 +19,7 @@ import type { HullOthers } from '../../src/lib/game/hullBody'
 import { leanBasis } from '../../src/lib/game/hullFrame'
 import { leanAtBuild, leansWithGround, levelLean } from '../../src/lib/game/hullLean'
 import { hullProbes } from '../../src/lib/game/hullProbes'
-import { setDownBody, setDownInPlace } from '../../src/lib/game/hullSetDown'
+import { bodyOf, probesBody, setDownBody, setDownInPlace } from '../../src/lib/game/hullSetDown'
 import type { HullLean } from '../../src/lib/game/hullLean'
 import { ObstacleField, boxOf, isPickup } from '../../src/lib/game/obstacles'
 import type { Obstacle } from '../../src/lib/game/obstacles'
@@ -94,7 +94,9 @@ const parked = (): Parked[] => {
         id: one.id,
         box,
         lean,
-        standsAt: setDownBody(box, lean, shape, ground),
+        // Set down from where its record stands it (0x49E241), written back
+        // whole (0x49E767..0x49E788).
+        standsAt: setDownBody(box, lean, shape, ground, bodyOf(box, shape)),
         rise: {
           across: at({ x: 0, y: 0, z: -shape.along / 2 }) - at({ x: 0, y: 0, z: shape.along / 2 }),
           along: at({ x: -shape.across / 2, y: 0, z: 0 }) - at({ x: shape.across / 2, y: 0, z: 0 })
@@ -237,7 +239,7 @@ test('every shipped hull on flat ground has its box’s bottom at the probes’ 
       expect(box.bottom, `${name} bottom`).toBeCloseTo(under[0], 6)
       // …which is the probes' depth, half the body's height, under the body
       // the set-down gives it (exe: 0x49E720) — 96 for every ground kind.
-      expect(box.bottom - setDownBody(box, levelLean(), shape, ground), `${name} depth`).toBeCloseTo(shape.up / 2, 6)
+      expect(box.bottom - probesBody(box, levelLean(), shape, ground), `${name} depth`).toBeCloseTo(shape.up / 2, 6)
       expect(shape.up / 2).toBe(96)
       // …so the build leaves it exactly where the map put it.
       expect(lean, `${name} lean`).toEqual(levelLean())
@@ -251,9 +253,14 @@ test('every shipped hull on flat ground has its box’s bottom at the probes’ 
   expect(flat).toHaveLength(12)
   expect(touching).toEqual([])
   // The placements on a slope move as they are built: OASIS's TANK #11 rises
-  // 37 (Y-down, so its bottom goes up by that), #9 sinks 16.
-  expect(moved.get('OASIS.POG TANK #11')).toBeCloseTo(-37.137, 2)
-  expect(moved.get('OASIS.POG TANK #9')).toBeCloseTo(16.345, 2)
+  // 37 (Y-down, so its bottom goes up by that), #9 sinks 16 — the probes ask
+  // for 37.137 and 16.345 (the exe's 74.274 and 32.69, twice ours:
+  // lib/game/terrain.ts, `toExeY`), and the height is written back whole in
+  // the exe's units, the fraction cut off on the side it came from: 74 and
+  // 32 of the exe's, 37 and 16 of ours (exe: objects/vehicle-collision.md,
+  // 0x49E767..0x49E788).
+  expect(moved.get('OASIS.POG TANK #11')).toBe(-37)
+  expect(moved.get('OASIS.POG TANK #9')).toBe(16)
 })
 
 test("OASIS's tanks are drawn leaning the way the ground under them does", async ({ app }) => {

@@ -202,6 +202,9 @@ export interface DriveResult {
  * driven slantwise into the edge runs along it, and the turn goes ahead
  * whatever the step does. The bound is the same on both sides, so the exe's
  * z sign does not matter here.
+ *
+ * **x and z are written back as WHOLE numbers** (`wholeStep`), and the edge
+ * is asked of the whole one (0x49BC3D tests what 0x49BC0C made).
  */
 export function driveStep(
   state: DriveState,
@@ -220,8 +223,8 @@ export function driveStep(
     // where it is set down.
     const distance = fromExeSpeed(request) * delta
     const axis = driveAxis(heading, state.lean)
-    const toX = x + axis.x * distance
-    const toZ = z + axis.z * distance
+    const toX = wholeStep(x, axis.x * distance)
+    const toZ = wholeStep(z, axis.z * distance)
     if (Math.abs(toX) < WORLD_LIMIT) x = toX
     if (Math.abs(toZ) < WORLD_LIMIT) z = toZ
   }
@@ -237,6 +240,22 @@ export function driveStep(
   state.lean = lean
   return { moved, undone: false, wet: wetNow() }
 }
+
+/**
+ * **Where one coordinate of a driven hull lands**: the position and the
+ * frame's step along that axis, each cut TOWARD ZERO, added.
+ *
+ * `[exe]` `objects/vehicles.md` § The motion routine, 0x49BC0C: the new x is
+ * the old x cut to a whole number plus the step's x cut to a whole number,
+ * and the z the same with the step's z subtracted (0x49BC3B), every cut by
+ * 0x4AE390 (0x49BBF9, 0x49BC05, 0x49BC2A, 0x49BC36), which sets the FPU to
+ * truncate. So a hull's x and z are whole numbers once it has driven, and a
+ * slow slant loses each frame's fractions: a TANK heading a degree off an
+ * axis, its sideways step under 1, never moves sideways at all. The remake's
+ * z is the exe's negated and a cut toward zero is odd, so the same cut
+ * serves both.
+ */
+export const wholeStep = (at: number, step: number): number => Math.trunc(at) + Math.trunc(step)
 
 /**
  * **Where one unit of request takes the hull across the ground**, game x and
