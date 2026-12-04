@@ -126,7 +126,7 @@ export const start = async (
   // hands it to the engine — the water mask walks every texel of the ground
   // and there was a second copy of it here (lib/game/engine.ts).
   state.query = buildQuery(terrainResult.blocks, terrainResult.textures)
-  const squads = mapSquads(objects, teams, wearing, own)
+  const squads = mapSquads(objects, teams, wearing, own, players)
   if (squads.length === 0) return refuse(new Refusal(`${name} carries no spawn markers — nothing to field`))
 
   // Who is fighting where, at the top of every battle's telemetry — the

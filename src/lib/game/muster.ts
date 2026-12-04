@@ -16,6 +16,7 @@ import type { SpawnPoint } from './spawns'
 import type { Team } from './teams'
 import { turnSecondsFor } from './turns'
 import { restingY } from './locomotion'
+import { DropLift } from './parachute'
 import { existsForPlayers } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
 import type { TerrainQuery } from './terrain'
@@ -96,28 +97,41 @@ export function fielded(objects: MapObject[], players: number = PLAYERS): MapObj
 }
 
 /**
- * How a pig opens the level: under a canopy, inside something, or standing.
+ * How a pig opens the level: under a canopy from one of the exe's two heights,
+ * inside something, or standing. Per MARKER, as the exe's loader does it
+ * (parachute/drop-heights.md § Who passes the gate):
  *
- * A marker that puts its pig INSIDE (lib/game/startInside.ts) keeps it off the
- * canopy whatever the rest of the battle does: `[exe]` no shipped marker carries
- * both bit 5 of field 28 and the parachute bit (`objects/getting-inside.md`,
+ * - **The player's marker in a game of two to four players** (field 28 bit 0,
+ *   `at.player`): it drops from the constructor's height whatever the marker
+ *   says, and is not seated. The loader adds every pig of every player's team
+ *   with the drop argument pushed as 1 (0x4A6462) and the start-inside
+ *   argument as 0 (0x4A644C; `objects/getting-inside.md`: a multiplayer game
+ *   seats nobody on the human sides).
+ * - **The player's marker in a one-player game**: the marker's parachute bit,
+ *   lifted by the loader's closing pass (0x4a6704, parachute/notes.md). The
+ *   pass hands the bit to whichever pig was put on that marker (0x4A6759,
+ *   0x4A6768), which is why the campaign's own roster keeps it. The cases
+ *   where it does not — a `GEN` map (0x4A6322), DEMO MODE (0x4A5D5A) — the
+ *   remake does not have.
+ * - **A computer marker, at any number of players**: the same bit, handed to
+ *   the pig's constructor (0x4A60C0, the call 0x4A6110), which lifts it 512
+ *   lower (0x466FE4). On the shipped maps only MEDIX's records 26 and 27 carry
+ *   it (`parachute/ai-drop.py`).
+ *
+ * Under the last two, a marker that puts its pig INSIDE (lib/game/startInside.ts)
+ * keeps it off the canopy: `[exe]` no shipped marker carries both bit 5 of
+ * field 28 and the parachute bit (`objects/getting-inside.md`,
  * `start-inside.py`), and a pig that is in a pillbox from the first frame has
- * nothing to fall from. The player's own marker carries the bit on GUNS and
- * LIBERATE, two of the maps the `[play]` rule in `mapSquads` drops everyone on.
- *
- * The player's markers keep the bit as well as the machine's: in a game of one
- * player, on a map under the `GEN` sets, the exe's pass hands it to whichever
- * pig was put on that marker (0x4A6759, 0x4A6768). The cases where it does not
- * — two or more players (0x4A644C), a `GEN` map (0x4A6322), DEMO MODE
- * (0x4A5D5A) — the remake does not have.
+ * nothing to fall from.
  */
 const opening = (
   at: SpawnPoint,
-  parachutes: boolean
-): { parachutes: boolean; startsInside: boolean } => ({
-  parachutes: parachutes && !at.startsInside,
-  startsInside: at.startsInside
-})
+  players: number
+): { drop: DropLift | undefined; startsInside: boolean } => {
+  if (at.player && players > 1) return { drop: DropLift.Built, startsInside: false }
+  if (at.startsInside || !at.parachutes) return { drop: undefined, startsInside: at.startsInside }
+  return { drop: at.player ? DropLift.Pass : DropLift.Built, startsInside: false }
+}
 
 /**
  * The squads for a map, and ONLY what the map has: one side per set of spawn
@@ -132,22 +146,18 @@ const opening = (
  * AND classes — side 0 is the player's, because `battleSides` orders the side
  * carrying the map's player bit first. Without it every side is dressed from
  * `fetext`, which is what a skirmish and the console get.
+ *
+ * `players` is how many the game is for: it decides who drops in as the level
+ * opens (`opening`).
  */
 export function mapSquads(
   objects: MapObject[],
   teams: Team[],
   nations: readonly number[],
-  own?: OwnSquad
+  own?: OwnSquad,
+  players: number = PLAYERS
 ): Squad[] {
   const sides = battleSides(objects, SIDES_FIELDED)
-  // EVERYONE drops in together. The marker bit picks out one side of a
-  // campaign map — the player's, with the enemy already standing there
-  // (lib/formats/pog.ts) — and play rules otherwise: "все свины падают на
-  // парашютах". So one flagged marker among the fielded sides puts the whole
-  // battle under canopies, and a map that flags nobody (some arenas) still
-  // stands everyone on its markers. `[play]`, overriding the map data on
-  // purpose; the bit itself stays read as the exe reads it.
-  const parachutes = sides.some((side) => side.some((at) => at.parachutes))
   return sides.map((side, index) => {
     // Which NATION fields this side is handed in, campaign side first — the
     // map only says where the pigs stand. A nation past the six playable ones
@@ -176,7 +186,7 @@ export function mapSquads(
           pigClass: own.pigs[slot].pigClass,
           listed: at.listed,
           fallback: at.fallback,
-          ...opening(at, parachutes)
+          ...opening(at, players)
         }))
       }
     }
@@ -195,7 +205,7 @@ export function mapSquads(
         pigClass: at.pigClass,
         listed: at.listed,
         fallback: at.fallback,
-        ...opening(at, parachutes)
+        ...opening(at, players)
       }))
     }
   })

@@ -22,17 +22,10 @@ export interface SceneSound {
   /** A new turn: forget what the last pig was doing. */
   reset(): void
   /**
-   * The canopies of the opening drop.
-   *
-   * A poll because the bank loads a beat AFTER the drop has already started,
-   * so there is no moment to fire on — only the first frame the sound exists.
-   */
-  chuteOverhead(running: boolean): void
-  /**
    * Every planted charge that is BURNING, by the seconds of fuse it has left,
    * and how long since the last frame.
    *
-   * A poll for the same reason the canopies are one: what a fuse makes is a
+   * A poll, because what a fuse makes is a
    * repeating noise for as long as it lasts, and there is no single moment to
    * fire it on. An empty list is the moment everything stops.
    */

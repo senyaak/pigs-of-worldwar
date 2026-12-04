@@ -38,7 +38,7 @@ const pigAt = (x: number, id: number): Pig =>
     pigClass: 0,
     record: 0,
     gone: false,
-    parachutes: false
+    drop: null
   }) as unknown as Pig
 
 /** What one blast deals to a pig standing `x` away on the flat. */

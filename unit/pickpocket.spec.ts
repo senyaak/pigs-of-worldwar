@@ -29,7 +29,7 @@ const pigAt = (x: number, z: number, id = 1): Pig =>
     pigClass: 8,
     record: 8,
     gone: false,
-    parachutes: false
+    drop: null
   }) as unknown as Pig
 
 const field = (

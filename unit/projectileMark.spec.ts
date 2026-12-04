@@ -66,7 +66,7 @@ const pigAt = (x: number, z: number): Pig =>
     pigClass: 5,
     record: 5,
     gone: false,
-    parachutes: false
+    drop: null
   }) as unknown as Pig
 
 /** Where every hand is: over the ground at the origin. */

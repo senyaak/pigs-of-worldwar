@@ -270,7 +270,7 @@ test('two sides: the player first with one pig, the dummies second', { tag: '@no
   const squads = mapSquads(objects, TEAMS, [])
   expect(squads.length).toBe(2)
   expect(squads[0].spawns.length).toBe(1)
-  expect(squads[0].spawns[0]).toMatchObject({ x: PIG_AT.x, z: PIG_AT.z, parachutes: false })
+  expect(squads[0].spawns[0]).toMatchObject({ x: PIG_AT.x, z: PIG_AT.z, drop: undefined })
   expect(squads[1].spawns.map((at) => ({ x: at.x, z: at.z }))).toEqual(DUMMIES_AT)
   // The player's marker is the one carrying the scripted bit (0x4A5D2A), and
   // it looks down the strip, +x, at the dummies; they look back.

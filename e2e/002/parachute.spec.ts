@@ -1,20 +1,20 @@
 // PHASE 002 (app) — the level's opening drop.
 //
 // A map's spawn markers say which pigs arrive by parachute (flags bit 6,
-// lib/formats/pog.ts): on a campaign map it is the player's side of five —
-// the exe stands the enemy on the ground — and on the training ground it is
-// the one trainee. The REMAKE then drops everyone together the moment any
-// fielded marker carries the bit (`[play]`, lib/game/muster.ts); the first
-// test below pins the DATA, which stays read as the exe reads it. Arriving
-// pigs start 3072–3583 exe units above their own marker and come down under
-// a canopy while everything else — the turn clock, the controls — waits,
-// which is what the original does (0x46ed23 advances the clip and returns).
+// lib/formats/pog.ts), each marker for its own pig: on a campaign map it is
+// the player's side of five — the exe stands the enemy on the ground — on
+// the training ground the one trainee, and on MEDIX two of the computer's
+// pigs and none of the player's (`parachute/drop-heights.md`). The player's
+// start 3072–3583 exe units above their own marker, the computer's 2560–3071,
+// and they come down under a canopy, silently, while everything else — the
+// turn clock, the controls — waits, which is what the original does (0x46ed23
+// advances the clip and returns).
 //
 // The physics is pinned in the pure part below; the app part is the wiring:
 // the pig really is in the air, it really is wearing a canopy, and the
 // battle really does not begin until it is down.
 
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 import { GAME_DIR, PHASE_ENV } from '../launch'
@@ -23,11 +23,14 @@ import { debugState, hud, landed, peakNodeY, tap } from '../controller'
 import { toBattle } from '../menu'
 import { parsePog, parachutesIn } from '../../src/lib/formats/pog'
 import { mapSpawns, spawnTeams } from '../../src/lib/game/spawns'
+import { fielded, mapSquads } from '../../src/lib/game/muster'
+import type { Team } from '../../src/lib/game/teams'
 import {
   CHUTE_TAU,
   CHUTE_TERMINAL,
   DROP_HEIGHT,
   DROP_SPREAD,
+  DropLift,
   createDrop,
   cutChute,
   updateDrop
@@ -55,7 +58,7 @@ test('the marker says who drops in, and on a campaign map that is one side', () 
   expect(ours.filter((at) => at.parachutes)).not.toHaveLength(0)
   expect(theirs.map((at) => at.parachutes)).toEqual(Array(theirs.length).fill(false))
 
-  // A skirmish arena drops everybody — it is four squads arriving at once.
+  // A skirmish arena flags every marker of every side.
   for (const side of spawnTeams(pog('ARTGUN'))) {
     expect(side.map((at) => at.parachutes)).toEqual(Array(side.length).fill(true))
   }
@@ -66,13 +69,50 @@ test('the marker says who drops in, and on a campaign map that is one side', () 
   expect(markers.filter(parachutesIn)).toHaveLength(1)
 })
 
+/** Two sides of nine names: who is called what does not matter here. */
+const TEAMS: Team[] = [0, 1].map((side) => ({
+  name: `SIDE${side}`,
+  pigNames: Array.from({ length: 9 }, (_, k) => `S${side}P${k}`)
+}))
+
+/** Each fielded pig's lift on a shipped map, side by side, in a one-player game. */
+const liftsOn = (name: string): (DropLift | undefined)[][] =>
+  mapSquads(fielded(pog(name)), TEAMS, []).map((squad) => squad.spawns.map((at) => at.drop))
+
+test('MEDIX: the player\'s squad stands and two computer pigs drop, from the computer\'s lift', () => {
+  // measured: parachute/ai-drop.py — MEDIX's records 26 (GR_ME) and 27 (HV_ME)
+  // are the only computer markers on any shipped map that drop as the level
+  // opens; exe: parachute/drop-heights.md, 0x4A6110 hands their bit to the
+  // constructor's arm (0x466FE4).
+  const records = pog('MEDIX')
+  for (const [record, name] of [[26, 'GR_ME'], [27, 'HV_ME']] as const) {
+    const object = records[record - 1]
+    expect(object.name).toBe(name)
+    expect(parachutesIn(object)).toBe(true)
+  }
+  const [ours, theirs] = liftsOn('MEDIX')
+  expect(ours.every((lift) => lift === undefined)).toBe(true)
+  expect(theirs.filter((lift) => lift !== undefined)).toEqual([DropLift.Built, DropLift.Built])
+})
+
+test('no other shipped map drops a computer pig in a one-player game', () => {
+  // measured: parachute/ai-drop.py — over all 61 POGs, 2 computer markers drop
+  // at one player, both on MEDIX. The constructor's lift is the computer's
+  // alone in a one-player game (0x466FE4; the player's is the pass, 0x4A6704).
+  const built = readdirSync(path.join(GAME_DIR, 'Maps'))
+    .filter((file) => /\.pog$/i.test(file))
+    .map((file) => file.replace(/\.pog$/i, '').toUpperCase())
+    .flatMap((name) => liftsOn(name).flat().filter((lift) => lift === DropLift.Built).map(() => name))
+  expect(built).toEqual(['MEDIX', 'MEDIX'])
+})
+
 test('the descent settles at the parachute force, not the falling one', () => {
   // The canopy's own terminal, solved: the force pulls (50 − v)/51 a frame
   // and the integrator drags v/128, so a steady descent is where the two
   // cancel. That is a fifteenth of a free fall's 256 a frame.
   const settled = CHUTE_TERMINAL / (1 + CHUTE_TAU / DRAG_TAU)
 
-  const drop = createDrop(0, 0)
+  const drop = createDrop(0, 0, DropLift.Pass)
   expect(drop.y).toBeCloseTo(-DROP_HEIGHT)
   // Nothing carries over from before the canopy opened (exe 0x4a9ee0).
   expect(drop.vy).toBe(0)
@@ -99,13 +139,13 @@ test('the descent settles at the parachute force, not the falling one', () => {
 
   // The spread is on top of the height, so a squad arrives over a beat
   // rather than all together.
-  expect(createDrop(0, 1).y).toBeCloseTo(-DROP_HEIGHT - DROP_SPREAD)
+  expect(createDrop(0, 1, DropLift.Pass).y).toBeCloseTo(-DROP_HEIGHT - DROP_SPREAD)
 })
 
 test('cutting the canopy hands the pig back to gravity', () => {
   const settled = CHUTE_TERMINAL / (1 + CHUTE_TAU / DRAG_TAU)
   const run = (cutAfter: number | null): { frames: number; fastest: number } => {
-    const drop = createDrop(0, 0)
+    const drop = createDrop(0, 0, DropLift.Pass)
     let frames = 0
     let fastest = 0
     while (!drop.landed && frames < 60 * 60) {
@@ -173,6 +213,11 @@ test('the battle opens with the pig in the air and does not begin until it lands
   // when the squad does.
   expect((await hud(page)).seconds).toBeGreaterThan(44)
 
+  // …and the canopy opened in silence: the pass hands `StartParachuting` a 0,
+  // which plays no P_CHUTE (parachute/notes.md, 0x4a67cf; the gate
+  // 0x471737..0x471755).
+  expect(await page.evaluate(() => window.pow!.debug!.sounds())).not.toContain('P_CHUTE')
+
   expect(app.errors()).toEqual([])
 })
 
@@ -199,6 +244,43 @@ test('the jump key cuts the canopy away and drops the pig the rest', async ({ ap
   // It still arrived on its own marker, cut chute or not.
   const ground = (await debugState(page)).nodeY
   expect(ground - (await peakNodeY(page, -1e9, 400))).toBeLessThan(1)
+
+  expect(app.errors()).toEqual([])
+})
+
+test('on MEDIX two computer pigs come down, silently, and the player\'s squad stands', async ({ app }) => {
+  const { page } = app
+  await toBattle(page)
+  await landed(page)
+  const chutes = async (): Promise<number> =>
+    (await page.evaluate(() => window.pow!.debug!.sounds())).filter((name) => name === 'P_CHUTE').length
+  const heard = await chutes()
+
+  // NOT the controller's `swapMap`, which waits the drop out.
+  const swapped = await page.evaluate(() => {
+    const pow = (window as unknown as { pow?: { swapMap?(name?: string): Promise<boolean> } }).pow
+    if (!pow?.swapMap) throw new Error('pow.swapMap is missing — is the battle module loaded?')
+    return pow.swapMap('MEDIX')
+  })
+  expect(swapped).toBe(true)
+
+  // measured: parachute/ai-drop.py — MEDIX's records 26 and 27, the computer's;
+  // exe: parachute/drop-heights.md, 0x4A6110 and 0x466FE4. The player's
+  // markers there carry no bit, so the player's squad is on the ground.
+  const opening = await page.evaluate(() => window.pow!.debug!.dropIn())
+  const squads = await page.evaluate(() => window.pow!.debug!.squads())
+  expect(opening.running).toBe(true)
+  expect(opening.pigs).toHaveLength(2)
+  const theirs = squads[1].pigs.map((pig) => pig.name)
+  for (const pig of opening.pigs) {
+    expect(theirs).toContain(pig.name)
+    expect(pig).toMatchObject({ landed: false, canopy: true })
+  }
+
+  await landed(page)
+  // exe: parachute/drop-heights.md, 0x46702C — the arm passes 0 to
+  // `StartParachuting`, so no canopy sound.
+  expect(await chutes()).toBe(heard)
 
   expect(app.errors()).toEqual([])
 })
