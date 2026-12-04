@@ -173,9 +173,8 @@ const exeSearches = (x: number, z: number): boolean => {
 }
 
 test('R1: the core’s bounds test is the exe’s, and refuses every goal the clamp lets through', { tag: '@nodata' }, () => {
-  // exe: ai/walk.md § The refusal, 0x461AD8..0x461B0F — the bytes
-  // `3D 00 0C 00 00 7E 26`, `3D 00 70 00 00 7D 1F`, `3D 00 0E 00 00 7E 11`,
-  // `3D 00 70 00 00 7D 0A`: every other goal is answered "no path".
+  // exe: ai/walk.md § The refusal, 0x461AD8..0x461B0F — every other goal is
+  // answered "no path".
   for (let x = 0; x <= 0x8000; x += 0x40) {
     for (let z = 0; z <= 0x8000; z += 0x40) {
       if (exeBounds(x, z) !== exeSearches(x, z)) throw new Error(`${x},${z}`)
