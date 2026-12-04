@@ -5,6 +5,7 @@ import { ClockHold, holdAfterShot } from '../clockHold'
 import { handling } from '../events'
 import { sargeOnPoint } from '../sergeant'
 import type { Pig } from '../game'
+import { drawnRow } from '../handRow'
 import { SKILL } from '../skills'
 import type { BattleCore } from './core'
 import { beginWade, pilotDown } from './wade'
@@ -115,8 +116,12 @@ export const listen = (core: BattleCore): void => {
       // `Pig::ReadyWeapon(1)` puts the pack back on the back (event 45,
       // 0x474674) — what a pilot down on dry ground needs before it can fly
       // again (`weapons/jetpack-let-go.md`, lib/game/jetpack.ts `drawn`).
+      // The same draw stamps mode 4's thrown row (0x493C89, lib/game/handRow.ts),
+      // which the battle's hands see only when the skill in hand changes.
       chose: ({ skill }) => {
-        if (skill === SKILL.JETPACK) core.jetpack.drawn(game.currentPig)
+        if (skill !== SKILL.JETPACK) return
+        core.jetpack.drawn(game.currentPig)
+        state.handRow = drawnRow(skill, state.handRow)
       },
       remains: () => {
         state.bootsFor = BOOTS_SECONDS

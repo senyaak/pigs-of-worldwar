@@ -356,6 +356,9 @@ test('R3 WHEN the pilot lands on dry ground THEN FIRE does nothing until 50 is c
   // the pack back on (0x474674): chosen again from the menu…
   one.core.emit({ kind: 'chose', skill: SKILL.JETPACK })
   expect(one.jetpack.worn(one.pig)).toBe(true)
+  // …and the draw stamps mode 4's thrown row again (0x493C89,
+  // `weapons/fire/weapon-in-hand-stamp.md`).
+  expect(one.core.state.handRow).toBe(HandRow.Thrown)
   // …FIRE flies it again (`turns/kept-turn.md` § FIRE again).
   one.press()
   one.until(() => phase(one) === PilotPhase.Riding)
