@@ -14,9 +14,11 @@ import { Refused, createPathObject } from '../src/lib/game/pathSearch'
 import type { PathObject } from '../src/lib/game/pathSearch'
 import { stillClock } from '../src/lib/game/searchClock'
 import { PIG_CORNER } from '../src/lib/game/searchMarks'
+import { mapSpawns } from '../src/lib/game/spawns'
+import { Game } from '../src/lib/game/game'
 
 /** A marker with the fields named, the rest 0. */
-const marker = (fields: Partial<Record<14 | 15 | 25 | 27 | 28, number>>) => {
+const marker = (fields: Partial<Record<13 | 14 | 15 | 25 | 27 | 28, number>>) => {
   const all = new Int16Array(FIELD_COUNT)
   for (const [at, value] of Object.entries(fields)) all[Number(at)] = value
   return objectFromFields('SP_ME', all)
@@ -119,4 +121,33 @@ test('taken with no path: the state is written all the same, the answer false', 
   // is the answer (0x44854C..0x448557).
   const taken = fallbackSpot(refused, { ...SPOT, when: 0 }, 50, 50, 1, 1, LEFT)
   expect(taken).toEqual({ answer: false, point: CORNER, state: { ...SPOT, when: 0, ended: -1 } })
+})
+
+test('a marker’s spot goes to the pig built on it, and its turns and the handovers are counted', { tag: '@nodata' }, () => {
+  // Issue #437. exe: 0x4A61B2..0x4A6224 — `Map::Load` writes the spot into
+  // the pig its marker builds (field 13 bit 8: side 0).
+  const spotted = marker({ 13: 0x100, 28: 0x10, 25: 1000, 27: -3000, 15: 0x1601 })
+  const plain = marker({ 13: 0x100 })
+  const [first, second] = mapSpawns([spotted, plain])
+  expect(first.fallback).toEqual({ tile: { tx: 33, tz: 26 }, when: 22, ended: 0 })
+  expect(second.fallback).toEqual(NO_FALLBACK)
+  const game = new Game({
+    players: [{ name: 'A', pigNames: ['a', 'b'] }],
+    spawns: [first, second]
+  })
+  const [a, b] = game.players[0].pigs
+  expect(game.fallbackOf(a.id)).toEqual(first.fallback)
+  expect(game.fallbackOf(b.id)).toEqual(NO_FALLBACK)
+  // exe: the game record's constructor writes `[game+0x40C]` = 0 (0x48F133)
+  // and `Game::NextPlayer` adds one at each handover (0x496609); `NextTurn`
+  // adds one to `[pig+0x1F8]` of the pig whose turn is ending
+  // (0x48F726..0x48F72D).
+  expect(game.handovers).toBe(0)
+  game.endTurn()
+  expect(game.handovers).toBe(1)
+  expect(game.fallbackOf(a.id).ended).toBe(1)
+  expect(game.fallbackOf(b.id).ended).toBe(0)
+  game.endTurn()
+  expect(game.handovers).toBe(2)
+  expect(game.fallbackOf(b.id)).toEqual({ ...NO_FALLBACK, ended: 1 })
 })

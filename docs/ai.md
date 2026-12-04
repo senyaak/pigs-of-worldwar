@@ -292,11 +292,14 @@ scorer that replace it are [#441](https://github.com/senyaak/pigs-of-worldwar/is
 
 **A shot walks the exe's way** ([facts/computer-walk.md](facts/computer-walk.md)).
 The price list still chooses the weapon, but the walk a SHOT
-takes is no longer to the mark the price list found: within 4096 of the
-target the pig fires from where it stands, or with a lobbed weapon walks a
-third of the way to a spot beyond the target (`lib/game/lobSpot.ts`), farther
-it walks a third of the way along the exe's own path search to the target,
-and it fires from wherever that walk ended (`lib/game/shotWalk.ts`), and the walk itself is the exe's
+takes is no longer to the mark the price list found: it goes to the first of
+the exe's choosers to answer — the line of its side's last shot
+(`lib/game/shotLine.ts`), the map script's fallback spot
+(`lib/game/fallbackSpot.ts`), within 4096 a lobbed weapon's spot beyond the
+target (`lib/game/lobSpot.ts`) or no walk at all, farther a third of the way
+along the exe's own path search to the target or the class's own chooser
+(`lib/game/highGround.ts`) — and it fires from wherever that walk ended
+(`lib/game/shotWalk.ts`), and the walk itself is the exe's
 0x444920 (`lib/game/computerWalk.ts`, the hands' `walkPath` order). The
 search under it is the exe's path object with its bounds test turned the
 right way round, the `[exe-fix]` of [facts/exe-fixes.md](facts/exe-fixes.md)

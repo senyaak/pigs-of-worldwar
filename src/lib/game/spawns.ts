@@ -29,6 +29,8 @@
 
 import { parachutesIn } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
+import { fallbackOf } from './fallbackSpot'
+import type { Fallback } from './fallbackSpot'
 
 export interface SpawnPoint {
   x: number
@@ -53,6 +55,9 @@ export interface SpawnPoint {
   /** Its place among the map's markers, file order: where its pig stands in
    * the pig list (lib/game/game.ts, `Game.pigList`). */
   listed: number
+  /** The map script's fallback spot `Map::Load` gives its pig
+   * (lib/game/fallbackSpot.ts, `fallbackOf`). */
+  fallback: Fallback
 }
 
 /** A record is a spawn marker exactly when its name ends this way — and
@@ -130,7 +135,8 @@ export function mapSpawns(objects: MapObject[]): SpawnPoint[] {
       marker: object.name,
       parachutes: parachutesIn(object),
       startsInside: startsInsideAt(object),
-      listed: spawns.length
+      listed: spawns.length,
+      fallback: fallbackOf(object)
     })
   }
   return spawns

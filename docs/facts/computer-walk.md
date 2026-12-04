@@ -85,14 +85,70 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   once a plan, and not as a GUNNER, BOMBARDIER or PYROTECH on foot in a game
   of one player (`ai/walk.md` § The shot's walk, 0x445B53..0x445B70, the flag
   0x44586F..0x4458A7). `lib/game/shotWalk.ts`, `walksToShoot`.
-- `[exe]` Within 4096 of its target a shot that is not lobbed is fired from
-  where the pig stands (0x447C02..0x447CFF). Farther, the advance picks the
-  point a third of the way along its path to the target — the straight line's
-  third, a longer path's waypoint ⌊2n/3⌋ from the target, the nearest point
-  with none — and the walk's own search takes it there (`ai/walk.md` § The
-  choosers, 0x447DC0; `advancePoint`, `lib/game/thirdOfTheWay.ts`). It then
-  turns to face the target and fires from wherever the walk ended, whatever
-  the range.
+- `[exe]` Where it walks is the first of the exe's choosers to answer, in
+  the exe's order (`ai/walk.md` § The shot's walk, 0x447B6A..0x447D07;
+  `lib/game/shotWalk.ts`, `shotPoint`):
+  1. the line of the side's last shot, always first (0x447B7D);
+  2. the map script's fallback spot (0x447BD4), which in a game of one player
+     puts its own spot in place of the line's whatever it answers, so a pig
+     with a spot walks there whenever the line found a path;
+  3. within 4096 of the target, a lobbed shot's spot, and any other shot is
+     fired from where the pig stands (0x447C02..0x447CFF);
+  4. farther, the advance for a pig after the pig it last dealt with (not a
+     medic, 11..13) or in a vehicle (0x447C2C..0x447C87); else on an odd
+     re-think count the line again (0x447C8C..0x447CA5), and on an even one
+     the class table at 0x447D90: ranks 0..7 the advance, 8..10 the high
+     ground, 11..13 the advance with a healing skill (17, 33, 52) and the
+     line without, 14..16 the line under 50 points and the advance from 50
+     (0x447CAC..0x447CF4).
+
+  The test before the class table reads a counter, `[pig+0x7C]`, that the
+  line has just set to 1 on both its paths (0x448844), so its even arm, the
+  line, is never taken there and the counter is not kept. Nothing chosen,
+  the shot is fired from where the pig stands; a point chosen, the walk's
+  own search takes it there, and it then turns to face the target and fires
+  from wherever the walk ended, whatever the range.
+- `[exe]` The line of the last shot: the bearing the side last aimed on,
+  turned (count mod 7 + 2) × 128, at most 1024, to the side the brain's roll
+  says, and two thirds of max(5, (8 − count mod 7) × 3) tiles out — 8192 at a
+  turn's first think — stepped on by the same length while its tile is water,
+  a wall or a mine, until a step is clamped to ±0x2DFF; then the path search,
+  (4, 1) and (3, 0), and with no path the nearest point the search came and
+  "no" (`ai/walk.md` § The choosers, 0x448570; `lib/game/shotLine.ts`). The
+  bearing is the side's, kept the whole battle (`ai/walk-state.md`
+  § `[ai+0x116]` before the side's first aim): the aim leaves the solver's
+  bearing, `1024 − atan2(dx, dz) · 4096/2π`, turned by its error
+  (0x41571D..0x415767, 0x446F85..0x4470E0; `lib/game/walkMemory.ts`).
+- `[exe]` The advance picks the point a third of the way along its path to
+  the target — the straight line's third, a longer path's waypoint ⌊2n/3⌋
+  from the target, the nearest point with none (`ai/walk.md` § The choosers,
+  0x447DC0; `advancePoint`, `lib/game/thirdOfTheWay.ts`).
+- `[exe]` The re-think count `[ai+0x4FC]` is 0 at the turn's first think and
+  one more at every re-think, back to 0 when a re-think finds the pig 5120 or
+  more from where the count last started (`ai/walk-state.md` § `[ai+0x4FC]`,
+  0x444576, 0x444746, 0x44461A..0x4446BC). In the brain each listing of the
+  turn after its first, a plan given up or dropped included, is a re-think
+  (`lib/game/walkMemory.ts`, `thought`).
+- `[gap]` That restart also hands the picker the old target again
+  (0x444632, `ai/walk-choice.md` § The picker's other callers), which keeps
+  it unless it has gone or hidden; the brain keeps its target
+  ([#530](https://github.com/senyaak/pigs-of-worldwar/issues/530)).
+- `[exe]` The pig a pig last dealt with, `[pig+0x80]`, kept the whole battle:
+  the crate's arm writes the target its picker took (0x445464) and a SKIP
+  TURN with the list run out writes no one (0x44183F, 0x44A023)
+  (`ai/walk-state.md` § `[pig+0x7C]` and `[pig+0x80]`; `lib/game/grunt.ts`).
+- `[gap]` Its two other writers are the exe's turn giving up a target the
+  second time it runs out of plans (0x441753..0x44175F) and kind 0x20000's
+  aimed steps (0x4457F7..0x445807); the brain has neither the list nor that
+  kind yet ([#441](https://github.com/senyaak/pigs-of-worldwar/issues/441),
+  [#489](https://github.com/senyaak/pigs-of-worldwar/issues/489)).
+- `[exe-fix]` Two fields the order reads before the exe ever writes them get
+  the values their readers and writers name ([exe-fixes.md](exe-fixes.md);
+  `ai/walk-state.md` § What the two early reads expect): before the side's
+  first aim of the battle the line's bearing is the one from the pig to its
+  target, so the first walk sets off toward it (0x448598); and a pig that has
+  dealt with no one has `[pig+0x80]` at 0, the exe's own "no one", so the
+  first test never takes it for "the same target" (0x447C3C).
 - `[exe]` A lobbed shot (skills 19..34, 39..44, 47..49) within 4096 walks to
   the lob's spot first: of the eight directions round the target, those whose
   tile 3584 out (5120 for 31 AIRBURST or from a vehicle) is inside tiles 9..55
@@ -106,31 +162,22 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   from one tile past it along the axes for at most eight steps, the start
   itself when the top is within 1536, the pig's own place when the climb never
   tops out (`ai/walk-choice.md` § The high ground, 0x448250, 0x447280,
-  0x447460; `lib/game/highGround.ts`). Built as a chooser; what reaches it is
-  the order below.
+  0x447460; `lib/game/highGround.ts`).
 - `[exe]` The map script's fallback spot, in a game of one player: the tile
   `Map::Load` gives a marker's pig (field 28 bit 4, field 14 not 1 or 7..13,
   fields 25 and 27), taken on the pig's first turn, under 30% health, or under
   50% from a game turn field 15 names; once taken every turn after; a pig with
   none taken under 30% to the point the line of its last shot left
   (`ai/walk-choice.md` § The map script's point, 0x448440, 0x4A61B2..0x4A6224;
-  `lib/game/fallbackSpot.ts`). Built as a chooser and the state it reads and
-  writes; the pig does not carry that state yet, and the order below is what
-  reaches it.
+  `lib/game/fallbackSpot.ts`). The spot goes to the pig its marker builds,
+  and the game counts the turns each pig ends and the handovers,
+  `[game+0x40C]` (0x48F726..0x48F72D, 0x496609; `lib/game/game.ts`,
+  `fallbackOf`, `handovers`); the chooser's take is the brain's, kept the
+  whole battle (`lib/game/walkMemory.ts`).
 - `[exe]` The choosers read the map's cells as the exe does: the tile flag
   byte, and the stored height of the tile's low-x, high-z vertex, and the
   ground between them by `Map::SampleHeight`'s own integer sums (0x4A5140;
   `lib/game/mapCells.ts`).
-- `[gap]` The exe tries the point along the line of its last shot (0x448570)
-  always first, then the map script's point (0x448440), then the range test,
-  and beyond 4096 the advance only on the class table's turn, the high
-  ground (0x448250) on others (`ai/walk.md` § The shot's walk,
-  0x447B7D..0x447CFF). Built here is the range test with the lob's spot, and
-  the advance for every rank beyond it. The order, with the fallback spot's
-  state on the pig, is
-  [#437](https://github.com/senyaak/pigs-of-worldwar/issues/437); it waits
-  on a ruling for the two fields the exe reads before writing them
-  (`ai/walk-state.md` § What is still open).
 
 ## The walk
 
@@ -190,12 +237,10 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   reset of a fresh think (0x444380, at 0x44454C): with no crate planned after
   the first, nothing reads the difference yet. The lister and its order are
   [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441).
-- `[gap]` What the crate's arm writes for the walk to shoot after it —
-  `[pig+0x7C]` = 1 and `[pig+0x80]` the new target (0x445454..0x445464), read
-  by the order of the shot's choosers — is
-  [#437](https://github.com/senyaak/pigs-of-worldwar/issues/437)'s; the skill
-  just picked up, `[ai+0x4E4]` (0x445478), is the scorer's,
-  [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441).
+- `[exe]` There the crate's arm writes the new target into `[pig+0x80]`
+  (0x445464), which the order of the shot's choosers reads (§ The walk to
+  shoot). `[gap]` The skill just picked up, `[ai+0x4E4]` (0x445478), is the
+  scorer's, [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441).
 - `[gap]` A heal by hand (kind 0x10 with 52 HEALING HANDS, 0x446BF0) walks
   and strikes as a blow and steps back after; the brain makes no heal plan
   until the lister lists one

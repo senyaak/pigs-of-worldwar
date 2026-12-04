@@ -23,6 +23,7 @@ import { SKILL } from '../src/lib/game/skills'
 import { UNLIMITED } from '../src/lib/game/inventory'
 import { damageOf } from '../src/lib/game/projectile'
 import { blastRange, lobOf } from '../src/lib/game/grenade'
+import { NO_FALLBACK } from '../src/lib/game/fallbackSpot'
 
 /** The pig under test is a grunt: its record grants 13 (lib/game/walkGrant.ts). */
 const WALK_SPEED = walkSpeed(GRUNT_WALK_GRANT)
@@ -92,8 +93,10 @@ const world = (over: {
     rank: 0,
     inside: null,
     holding: null,
-    carrying: over.carrying ?? [{ skill: SKILL.RIFLE, amount: UNLIMITED }]
+    carrying: over.carrying ?? [{ skill: SKILL.RIFLE, amount: UNLIMITED }],
+    fallback: NO_FALLBACK
   },
+  handovers: 0,
   foes: over.foes ?? [foe()],
   friends: over.friends ?? [],
   // The price list never reads the pig list: the target pick does
