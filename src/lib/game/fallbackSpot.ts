@@ -12,7 +12,7 @@
 // a way there.
 //
 // When in a turn the shot's walk takes this chooser is the order of the
-// choosers, senyaak/pigs-of-worldwar#437.
+// choosers (lib/game/shotWalk.ts).
 //
 // Pure: a pig's state in, the answer and the state after out.
 

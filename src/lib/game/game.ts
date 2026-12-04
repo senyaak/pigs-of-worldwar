@@ -13,6 +13,8 @@ import { outfit } from './kits'
 import { isDead, maxHealthFor } from './health'
 import { NO_BODY } from './body'
 import type { BodyExtent } from './body'
+import { NO_FALLBACK, turnEnded } from './fallbackSpot'
+import type { Fallback } from './fallbackSpot'
 
 export interface PigSpawn {
   x: number
@@ -41,6 +43,10 @@ export interface PigSpawn {
    * (`Game.pigList`). Absent for a battle no map fielded, whose pigs are
    * listed in the order the config names them. */
   listed?: number
+  /** The map script's fallback spot its marker gives the pig
+   * (lib/game/fallbackSpot.ts, `fallbackOf`); none for a battle no map
+   * fielded. */
+  fallback?: Fallback
 }
 
 export const GRUNT = 0
@@ -262,6 +268,17 @@ export class Game {
    * (lib/game/targetPick.ts).
    */
   readonly pigList: readonly Pig['id'][]
+  /**
+   * Each pig's `[pig+0x1F0..0x1F8]` as `Map::Load` and `Game::NextTurn` write
+   * them: the map script's fallback spot and the turns the pig has ended
+   * (lib/game/fallbackSpot.ts). The computer's chooser reads them, and its
+   * own take of the spot is the brain's (lib/game/walkMemory.ts).
+   */
+  private readonly fallbacks = new Map<Pig['id'], Fallback>()
+  /** `[game+0x40C]`: the handovers so far, 0 from the game record's
+   * constructor (0x48F133), one more at each `Game::NextPlayer` (0x496609;
+   * `turns/top-of-turn-pass.md`). */
+  private handoverCount = 0
   private currentPlayerIndex = 0
   private turnNumber = 1
   private timeLeftSeconds: number
@@ -305,6 +322,7 @@ export class Game {
           // one player, its family with more (`Pig::Pig` 0x4669DE..0x466A65).
           const record = recordFor(pigClass, players)
           if (at.startsInside === true) inside.add(id)
+          this.fallbacks.set(id, at.fallback ?? NO_FALLBACK)
           return {
             id: id++,
             name,
@@ -336,6 +354,19 @@ export class Game {
 
   get turn(): number {
     return this.turnNumber
+  }
+
+  /** `[game+0x40C]`, the handovers the battle has had. */
+  get handovers(): number {
+    return this.handoverCount
+  }
+
+  /** A pig's fallback state (`fallbacks`). */
+  fallbackOf(id: Pig['id']): Fallback {
+    const state = this.fallbacks.get(id)
+    if (state !== undefined) return state
+    console.warn(`no fallback state for pig ${id}: every pig is given one as the game is built`)
+    return NO_FALLBACK
   }
 
   get currentPlayer(): Player {
@@ -482,6 +513,12 @@ export class Game {
    */
   endTurn(): void {
     if (this.over) return
+    // `Game::NextTurn` counts the turn on the pig whose turn is ending, before
+    // the next side is chosen (0x48F726..0x48F72D), and `NextPlayer` the
+    // handover (0x496609).
+    const ending = this.currentPig
+    this.fallbacks.set(ending.id, turnEnded(this.fallbackOf(ending.id)))
+    this.handoverCount++
     const player = this.currentPlayer
     const nextPig = this.nextStanding(player, player.activePig)
     if (nextPig >= 0) player.activePig = nextPig
