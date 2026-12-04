@@ -1,6 +1,7 @@
-// THE MISSED TURN: the handover reached a frozen pig, its side loses the turn,
-// and the card ">S MISSES A TURN!" holds the battle until the next side's
-// handover (lib/game/missedTurn.ts carries the read).
+// THE MISSED TURN: the handover reached a pig that cannot play (frozen, or
+// poisoned on ten points or fewer), its side loses the turn, and the card
+// ">S MISSES A TURN!" holds the battle until the next side's handover
+// (lib/game/missedTurn.ts carries the read).
 
 import { cutMissedTurn, missTurn, missedTurnOver } from '../missedTurn'
 import type { BattleCore } from './core'

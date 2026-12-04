@@ -3,7 +3,9 @@
 //
 // `Game::NextTurn` asks `Pig::CanTakeTurn` of the side's next pig (0x48F8E0),
 // and a frozen pig cannot act (lib/game/freeze.ts): the game goes to mode 3
-// (0x48F904..0x48F91F) instead of mode 4's GET READY. The card is gtext 167
+// (0x48F904..0x48F91F) instead of mode 4's GET READY. A pig that CAN act still
+// goes there when it is poisoned and on ten points or fewer (0x48F8F2..0x48F902,
+// `missesTurn` below): the pass mode 3 runs on it is where the poison kills it. The card is gtext 167
 // with the side's name in it (0x45BD43). Its arm (0x491004) counts hundredths
 // from the mode's start: past **0xC8 = 200** (0x491079) any input but the pause
 // bit leaves, and past the mode's own limit, **498** hundredths, it leaves by
@@ -17,6 +19,19 @@
 // Pure, like the rest of lib/game.
 
 import type { PigId } from './events'
+import type { Pig } from './game'
+
+/** The poisoned pig's line: on 0x500 128ths — ten points — or fewer it goes to
+ * mode 3 (`cmp [pig+0x4C], 0x500` then `jg` past it, 0x48F8FB). */
+export const POISONED_MISS_HEALTH = 0x500 / 128
+
+/**
+ * Whether the side's next pig sends the turn to mode 3 rather than playing it:
+ * frozen (`Pig::CanTakeTurn` false, 0x48F8E0), or poisoned on ten points or
+ * fewer (0x48F8F2..0x48F902) — `weapons/gas.md` § FREEZE in the disasm repo.
+ */
+export const missesTurn = (frozen: boolean, poisoned: boolean, health: Pig['health']): boolean =>
+  frozen || (poisoned && health <= POISONED_MISS_HEALTH)
 
 /** How long the card stays up when nobody presses anything: 498 hundredths. */
 export const MISSED_TURN_SECONDS = 498 / 100
@@ -25,7 +40,7 @@ export const MISSED_TURN_SECONDS = 498 / 100
 export const MISSED_TURN_FLOOR_SECONDS = 0xc8 / 100
 
 export interface MissedTurn {
-  /** The frozen pig whose slot it was. */
+  /** The pig whose slot it was: frozen, or poisoned on ten points or fewer. */
   readonly pig: PigId
   /** Seconds since the card went up. */
   seconds: number
