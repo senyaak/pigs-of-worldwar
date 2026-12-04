@@ -30,8 +30,31 @@
   so a round the water puts out ends at the water line with the douse's
   FT_WATER and its 0x0E splash, sets nothing off, and is gone. That covers
   every gun but 17 MEDIC DART and 18 TRANQUILLISER DART fired flat. Those two
-  douse only when they plunge. `lib/game/bullets.ts`. `[exe]`
-  weapons/fire/water-skip.md, 0x437cce..0x437d4b.
+  douse only when they plunge or arrive under 150. `lib/game/bullets.ts`.
+  `[exe]` weapons/fire/water-skip.md, 0x437cce..0x437d4b.
+
+- **A dart flies weightless for its first 30 frames, and its life never ends
+  it.** 17 MEDIC DART and 18 TRANQUILLISER DART fly a straight line at their
+  launch speed, with no gravity and no drag, until their age passes the life of
+  30; from the step after the update that brings it to 31, plain gravity, 10 a
+  frame squared, for good. Only the ground, a body, water that douses it, or
+  the map's edge (±15871 on x and z) ends one. `lib/game/dart.ts`. `[exe]`
+  weapons/fire/water-skip.md § After the kick, 0x4C25F4, 0x410DEA,
+  0x4368F5..0x436917, 0x436044..0x43614C.
+
+- **A dart skims at its frame's end, and the skim usually leaves it falling.**
+  The ground test walks the frame's segment; a crossing of water, fast and
+  grazing, first takes the physics' response, whose contact point lies back
+  along the frame's travel by where in the frame the dart crossed, and then a
+  fifth of the contact's speed is ADDED straight up — 59 at 299. Crossing at
+  the very end of its frame a dart at 10° leaves 289.7 along and 0.5 + 59 up;
+  crossing halfway, 294.3 along and −50.5 + 59. A dart the skim leaves heading
+  down goes on under the surface, where there is no floor, and is not seen over
+  the water again; one left climbing under it comes out with no sound, spray or
+  kick. `lib/game/dart.ts`, `lib/game/contactResponse.ts`. `[exe]`
+  weapons/fire/water-skip.md § Under the surface,
+  weapons/fire/static-contact-response.md (0x414010), 0x437ED6..0x437F0B,
+  0x40778E, 0x437E70.
 
 - `[gap]` **Open water is punched, where the original blends it.** The library
   punches water texels only out of MIXED art (kind 1); a kind-2 tile keeps its
