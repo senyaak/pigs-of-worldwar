@@ -117,6 +117,9 @@ const world = (over: {
   pathObject: () => {
     throw new Error('the price list asked for a path')
   },
+  cells: () => {
+    throw new Error('the price list asked for the map cells')
+  },
   thrown: null,
   planted: null,
   crates: over.crates ?? []

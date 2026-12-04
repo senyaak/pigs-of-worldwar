@@ -1,4 +1,4 @@
-// THE BRAIN'S GROUND — the five questions a brain asks, answered against one
+// THE BRAIN'S GROUND — the questions a brain asks, answered against one
 // copy of the map.
 //
 // This file exists because the brain does not have to be in the tick any
@@ -20,7 +20,8 @@ import type { TerrainQuery } from './terrain'
 import type { ObstacleField } from './obstacles'
 import type { AiFacts, AiOracles } from './ai'
 import type { MapObject } from '../formats/pog'
-import { GRID_OFFSET, TILE, buildGrid } from './searchGrid'
+import { GRID_OFFSET, buildGrid } from './searchGrid'
+import { cellsOf } from './mapCells'
 import { createPathObject } from './pathSearch'
 import type { PathObject } from './pathSearch'
 import { PIG_CORNER, gridMarks, searchRings } from './searchMarks'
@@ -66,12 +67,8 @@ export function pathObjectFor(ground: AiGround, facts: AiFacts): PathObject {
     })
   const me = facts.acting
   const start = { x: Math.trunc(me.x) + GRID_OFFSET, z: Math.trunc(me.z) + GRID_OFFSET }
-  const flags = (tx: number, tz: number): number => {
-    const tile = ground.query.tileAddress(tx * TILE - GRID_OFFSET + TILE / 2, tz * TILE - GRID_OFFSET + TILE / 2)
-    return tile === null ? 0 : tile.type
-  }
   const grid = buildGrid(
-    flags,
+    cellsOf(ground.query).flags,
     gridMarks(objects),
     {
       ...start,
@@ -140,6 +137,7 @@ export function oraclesFor(ground: AiGround, facts: AiFacts, roll: () => number)
     bodies: facts.friends.map((one) => ({ x: one.x, z: one.z }))
   })
   let paths: PathObject | null = null
+  const cells = cellsOf(ground.query)
   return {
     roll,
     route: (to) => route(ask(), here(), to),
@@ -157,6 +155,7 @@ export function oraclesFor(ground: AiGround, facts: AiFacts, roll: () => number)
     pathObject: () => {
       if (paths === null) paths = pathObjectFor(ground, facts)
       return paths
-    }
+    },
+    cells: () => cells
   }
 }
