@@ -15,6 +15,7 @@ import { NO_BODY } from './body'
 import type { BodyExtent } from './body'
 import { NO_FALLBACK, turnEnded } from './fallbackSpot'
 import type { Fallback } from './fallbackSpot'
+import type { DropLift } from './parachute'
 
 export interface PigSpawn {
   x: number
@@ -32,9 +33,10 @@ export interface PigSpawn {
   /** Class index — Grunt 0, Gunner 1, … The map's own spawn markers carry
    * it (lib/game/spawns.ts); a fabricated spawn leaves it a grunt. */
   pigClass?: number
-  /** Whether the pig drops into the level under a canopy instead of
-   * standing on the marker from the first frame (lib/game/parachute.ts). */
-  parachutes?: boolean
+  /** How the pig drops into the level under a canopy — which of the exe's
+   * two heights it starts at (lib/game/parachute.ts, `DropLift`). Absent for
+   * a pig that stands on its marker from the first frame. */
+  drop?: DropLift
   /** Whether the pig opens the level inside the nearest building or vehicle
    * (lib/game/startInside.ts). */
   startsInside?: boolean
@@ -133,10 +135,11 @@ export interface Pig {
    * read live pigs, the way `pigClass` is (lib/game/scanner.ts).
    */
   hidden: boolean
-  /** Whether it arrives by parachute when the level opens. Where it lands is
-   * where it was always going to stand, so nothing else in the domain cares;
-   * the battle scene owns the descent. */
-  parachutes: boolean
+  /** How it arrives by parachute when the level opens — the lift it starts
+   * at (lib/game/parachute.ts) — or null for a pig that stands. Where it lands
+   * is where it was always going to stand, so nothing else in the domain
+   * cares; the drop-in owns the descent (lib/game/dropIn.ts). */
+  drop: DropLift | null
 }
 
 export interface Player {
@@ -339,7 +342,7 @@ export class Game {
             record,
             gone: false,
             hidden: false,
-            parachutes: at.parachutes ?? false
+            drop: at.drop ?? null
           }
         })
       }

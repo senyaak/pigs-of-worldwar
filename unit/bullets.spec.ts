@@ -49,7 +49,7 @@ const pigAt = (x: number, z: number, id = 1, health = 100): Pig =>
     pigClass: 0,
     record: 0,
     gone: false,
-    parachutes: false
+    drop: null
   }) as unknown as Pig
 
 /** A rifleman at the origin, a victim a tile down +z, flat open ground. The

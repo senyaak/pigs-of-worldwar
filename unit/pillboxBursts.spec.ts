@@ -167,7 +167,7 @@ const victimAt = (health: number): Pig =>
     pigClass: 0,
     record: 0,
     gone: false,
-    parachutes: false
+    drop: null
   }) as unknown as Pig
 
 /** One press of `skill` from the pillbox's seat into a pig a tile away: what

@@ -72,10 +72,27 @@
   either way: CAMP fields ONE side of ONE pig, because that is what the
   training ground carries, and a map with no markers refuses to open.
 
-- `[play]` **EVERYONE drops in together.** The POG's parachute bit picks out
-  one side of a campaign map — the player's, with the enemy standing on the
-  ground, which is what the exe builds — and play rules otherwise: "все
-  свины падают на парашютах". One flagged marker among the fielded sides
-  puts the whole battle under canopies (`mapSquads`, lib/game/muster.ts); a
-  map that flags nobody still stands everyone, and the bit itself stays read
-  as the exe reads it (`e2e/002/parachute.spec.ts` pins the data).
+- **Each pig drops in by its own marker, from the height of who it is.** In a
+  game of one player a pig comes down under a canopy as the level opens only
+  when its own marker carries the parachute bit: the player's from 3072 exe
+  units above it plus a roll of up to 511 (the loader's pass,
+  `parachute/notes.md`, 0x4a67ab), the computer's from 2560 plus its own roll
+  (the pig constructor's arm, `parachute/drop-heights.md`, 0x46701B). On the
+  shipped maps the computer's are MEDIX's two, records 26 and 27, under which
+  the player's squad stands (`[measured]` `parachute/ai-drop.py`). In a game
+  of two to four players every pig drops from the constructor's height,
+  whatever its marker says (0x4A6462). Every one of these canopies opens with
+  no sound: both lifts call `StartParachuting` with 0 (0x46702C, 0x4a67cf).
+  `mapSquads` and `DropLift`, lib/game/muster.ts and lib/game/parachute.ts.
+  `[exe]` This replaces the `[play]` ruling that one flagged marker dropped
+  the whole battle ("все свины падают на парашютах", senyaak/pigs-of-worldwar#461):
+  until rc1 the exe wins over a `[play]` line it contradicts
+  ([../fleet/project.md](../fleet/project.md) § Sources).
+
+- `[gap]` **A computer pig that starts off the field never arrives.** Eighteen
+  computer markers on seven maps (EMPLACE, FINAL, KEEP, MASHED, MEDIX, SNAKE,
+  SNIPER) start their pig off the field, and the exe brings each one in later
+  by plane, from exactly 2560 above its marker, with the canopy's sound
+  (`parachute/drop-heights.md`, 0x467820, 0x4678A3, 0x4678DF; `[measured]`
+  `parachute/ai-drop.py`). The remake has no off-field pigs: those markers'
+  pigs stand from the first frame.

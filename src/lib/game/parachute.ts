@@ -1,11 +1,13 @@
-// The drop-in that opens a level: a squad falling onto its own spawn markers
+// The drop-in that opens a level: pigs falling onto their own spawn markers
 // under canopies. Pure, like the rest of lib/game — the battle scene asks it
 // for a height once a frame and draws that.
 //
-// The whole of it is the original's, and it is smaller than it looks. The
-// object loader's closing pass (exe 0x4a6704) lifts every marker-flagged pig
-// 3072–3583 units above where it was going to stand and calls
-// `Pig::StartParachuting` (0x4716c0), which zeroes the velocity, takes the
+// The whole of it is the original's, and it is smaller than it looks. Two
+// places in the exe lift a pig as the level opens, and they differ only in
+// how high (`DropLift` below): the object loader's closing pass (exe
+// 0x4a6704) lifts the player's flagged pigs, and the pig constructor's arm
+// (0x466FE4) every other pig that drops. Both call `Pig::StartParachuting`
+// (0x4716c0) with 0, so no canopy sound, and it zeroes the velocity, takes the
 // FALLING force off the body and puts the parachute one on. The pig update's
 // parachute branch (0x46ed23) then does nothing but advance the clip: no
 // input, no steering, and the force's target has no horizontal part, so the
@@ -13,15 +15,17 @@
 // forces back, drops the canopy and plays one clip.
 //
 // Derivation, addresses and the proof that the bit means this:
-// parachute/notes.md
+// parachute/notes.md; the two heights and who gets which:
+// parachute/drop-heights.md
 
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { DRAG_TAU, FALL_TAU, TERMINAL_FALL } from './locomotion'
 import { fromExeY } from './terrain'
 
 /**
- * How far above its marker a pig starts: the exe's `y + 0xC00 + (rand &
- * 0x1FF)`, so 3072 units and up to 511 more.
+ * How far above its marker one of the PLAYER's pigs starts: the loader's
+ * pass, `y + 0xC00 + (rand & 0x1FF)`, so 3072 units and up to 511 more
+ * (parachute/notes.md, 0x4a67ab).
  *
  * Vertical, so it goes through `fromExeY` like every other height lifted out
  * of the exe — which halves it, because the exe doubles the PMG's heights
@@ -37,9 +41,41 @@ import { fromExeY } from './terrain'
  * the spread.
  */
 export const DROP_HEIGHT = fromExeY(0xc00)
-/** The spread on top of it — `rand & 0x1FF`, so a pig lands a beat before or
- * after the pig beside it rather than the whole squad touching down at once. */
+/**
+ * How far above its marker every OTHER pig that drops as the level opens
+ * starts: the pig constructor's arm, `y + 0xA00 + (rand & 0x1FF)`, so 2560
+ * units and up to 511 more — 512 lower than the player's
+ * (parachute/drop-heights.md, 0x46701B). Through `fromExeY` for the reason
+ * `DROP_HEIGHT` is.
+ *
+ * The arm cuts the sum to a signed 16-bit value (0x467025), which matters only
+ * for a marker above 29696; the highest computer marker that drops is at 4768
+ * (`parachute/ai-drop.py`), so the cut is not modelled.
+ */
+export const BUILT_DROP_HEIGHT = fromExeY(0xa00)
+/** The spread on top of either — `rand & 0x1FF`, so a pig lands a beat before
+ * or after the pig beside it rather than the whole squad touching down at
+ * once. Each pig rolls its own. */
 export const DROP_SPREAD = fromExeY(0x200)
+
+/**
+ * Which of the exe's two lifts a pig that drops in as the level opens gets.
+ * Who gets which is the loader's business (lib/game/muster.ts); this is only
+ * the height each one means.
+ */
+export enum DropLift {
+  /** The loader's closing pass (0x4a6704): a pig on one of the PLAYER's
+   * flagged markers, in a game of one player. `DROP_HEIGHT`. */
+  Pass = 'pass',
+  /** The pig constructor's arm (0x466FE4): a pig on one of the COMPUTER's
+   * flagged markers, and every pig of a game of two to four players.
+   * `BUILT_DROP_HEIGHT`. */
+  Built = 'built'
+}
+
+/** The height a lift starts a pig at, before its own spread. */
+export const liftHeight = (lift: DropLift): number =>
+  lift === DropLift.Pass ? DROP_HEIGHT : BUILT_DROP_HEIGHT
 
 /**
  * The canopy's terminal velocity and the time constant it approaches it
@@ -65,12 +101,12 @@ export interface DropState {
 }
 
 /**
- * A drop onto ground at `groundY`. `roll` is the exe's `rand & 0x1FF` as a
- * fraction — passed in rather than taken, so a spec can drop a whole squad
- * from one height and the scene can stagger it.
+ * A drop onto ground at `groundY`, from the height `lift` means. `roll` is the
+ * exe's `rand & 0x1FF` as a fraction — passed in rather than taken, so a spec
+ * can drop a whole squad from one height and the scene can stagger it.
  */
-export function createDrop(groundY: number, roll: number): DropState {
-  return { y: groundY - DROP_HEIGHT - roll * DROP_SPREAD, vy: 0, chute: true, landed: false }
+export function createDrop(groundY: number, roll: number, lift: DropLift): DropState {
+  return { y: groundY - liftHeight(lift) - roll * DROP_SPREAD, vy: 0, chute: true, landed: false }
 }
 
 /**

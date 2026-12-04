@@ -41,7 +41,7 @@ const pigAt = (id = 1): Pig =>
     pigClass: 8,
     record: 8,
     gone: false,
-    parachutes: false
+    drop: null
   }) as unknown as Pig
 
 test('the bit goes on once, and a refresh is silent', { tag: '@nodata' }, () => {
