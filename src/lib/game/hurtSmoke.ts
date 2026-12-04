@@ -27,7 +27,7 @@
 //
 // Pure, game space (Y-down), stepped in whole exe frames.
 
-import { EXE_FRAME_SECONDS } from './ballistics'
+import { FRAME_SECONDS } from './ballistics'
 import { originY } from './body'
 import type { Emit } from './events'
 import type { Pig } from './game'
@@ -126,7 +126,7 @@ export function createHurtSmoke(world: HurtSmokeWorld, emit: Emit): HurtSmoke {
     },
     left: (pig) => words.get(pig.id) ?? 0,
     update(delta) {
-      carry += delta / EXE_FRAME_SECONDS
+      carry += delta / FRAME_SECONDS
       while (carry >= 1 - 1e-9) {
         carry -= 1
         frame()
