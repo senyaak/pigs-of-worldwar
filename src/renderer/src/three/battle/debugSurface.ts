@@ -306,6 +306,15 @@ export const exposeDebug = (core: SceneCore): void => {
       }
     },
     paintJetpack: (part, live) => core.jetpackArt.paint(part, live),
+    airshipsDrawn: () => {
+      root.updateMatrixWorld(true)
+      return core.airshipArt.drawn().map((mesh) => {
+        const round = new THREE.Box3().setFromObject(mesh).getBoundingSphere(new THREE.Sphere())
+        const along = new THREE.Vector3(1, 0, 0).applyQuaternion(mesh.quaternion)
+        return { name: mesh.name, x: round.center.x, y: round.center.y, z: round.center.z, radius: round.radius, along: { x: along.x, y: along.y, z: along.z } }
+      })
+    },
+    paintAirships: (live) => core.airshipArt.paint(live),
     mines: () => mines.at().map((one) => ({ x: one.x, y: one.y, z: one.z, fuse: one.fuse })),
     mineModels: () => mineArt.shown(),
     laidMines: () =>

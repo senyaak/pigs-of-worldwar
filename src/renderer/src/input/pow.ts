@@ -195,6 +195,12 @@ export interface DebugHooks {
   /** Take one of its pictures off — `worn`, `exhaust` or `pack`, the values
    * of three/jetpackArt.ts `JetpackPart` — or put it back. */
   paintJetpack(part: 'worn' | 'exhaust' | 'pack', live: boolean): void
+  /** 58 AIR STRIKE's airships as drawn (three/airshipArt.ts): the model's name,
+   * the centre and radius of its bounds, world space, and its hull's +x, game
+   * space. */
+  airshipsDrawn(): { name: string; x: number; y: number; z: number; radius: number; along: { x: number; y: number; z: number } }[]
+  /** Take them off the picture, or put them back. */
+  paintAirships(live: boolean): void
   /** Mines that have been trodden on and are counting down (lib/game/mines.ts). */
   mines(): { x: number; y: number; z: number; fuse: number }[]
   /** How many mine MODELS are on the scene, trodden and laid (three/mineArt.ts). */

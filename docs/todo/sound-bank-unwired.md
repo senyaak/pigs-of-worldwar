@@ -71,9 +71,6 @@ doing:
   every 9–22 s and a bird every 14–40 s, both stopped dead by a pause. The
   cadence and the volumes are `[CHECK — remake]` — the samples are play's
   ear, but how often the ORIGINAL fires one has not been looked for.
-- **`EN_BIP`** — the AIRSHIPS that fly over a map, and **play notes we have
-  none**: "дережабли летают на картах - их кстати щас нет вроде". That is a
-  missing PROP before it is a missing sound.
 - The weapon reports we do not field yet — `L_ARTIL`, `L_MORT`, `L_ROC`,
   `L_SHOTG`, `L_MGUN` — one line each the day their weapon lands
   (`BARREL_SOUND`). `L_HVYMG` (10's rounds) and `L_FLAME` (14's burst) are

@@ -225,6 +225,9 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   sacrifice.reset()
   firstAid.reset()
   shockwave.reset()
+  // …and an air strike's call: one cut short still sends its airship, which
+  // flies on through the handover (lib/game/airships.ts).
+  core.airStrike.reset()
   // …and a jetpack belongs to the pig that took off on it.
   jetpack.reset()
   // …and a guided missile to the pig that fired it.

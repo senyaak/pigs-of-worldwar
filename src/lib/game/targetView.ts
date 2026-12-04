@@ -129,8 +129,9 @@ const bearingPitch = (from: Spot, to: Spot): { yaw: number; pitch: number } => {
 /** 0x44E850: the distance, truncated. */
 const distance = (a: Spot, b: Spot): number => ftol(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z))
 
-/** 0x44E620: `d` along an angle, each axis truncated. */
-const along = (d: number, angle: number): { x: number; z: number } => ({
+/** 0x44E620: `d` along an angle, each axis truncated — off the exe's own
+ * tables. Also what moves an airship (lib/game/airship.ts). */
+export const along = (d: number, angle: number): { x: number; z: number } => ({
   x: ftol(d * COS[turn(angle)]),
   z: ftol(d * SIN[turn(angle)])
 })
@@ -199,9 +200,9 @@ export function restingViewOf(skill: number | null): RestingView {
   if (skill === null) return CHASE_REST
   if ((skill >= 1 && skill <= 5) || (skill >= 51 && skill <= 55)) return BLADE_REST
   if ((skill >= 6 && skill <= 13) || (skill >= 15 && skill <= 18) || skill === 62 || skill === 64) return CHASE_REST
-  // 34 and 57..59 take mode 9 itself. The airstrikes do not open it yet
-  // (their issues build that), so the camera a pig holding one stands in is
-  // the chase.
+  // 34 and 57..59 take mode 9 itself. 57 and 59 do not open it yet (their
+  // issues build that), so the camera a pig holding one stands in is the
+  // chase; 34 and 58 are taken as the same chase the view opened from.
   if (skill === 34 || (skill >= 57 && skill <= 59)) return CHASE_REST
   return THROWN_REST
 }

@@ -41,6 +41,9 @@ import { createHide, startsHidden } from './hide'
 import { createSacrifice } from './suicide'
 import { createFirstAid } from './firstAid'
 import { createShockwave } from './shockwave'
+import { createAirStrike } from './airStrike'
+import { createAirships } from './airships'
+import type { Airships } from './airships'
 import { createJetpack } from './jetpack'
 import { crateTouching } from './bodyTouch'
 import type { CrateContact } from './bodyTouch'
@@ -297,6 +300,8 @@ export interface Engine {
   readonly guided: Guided
   /** …and the one that flies itself to a placed target (lib/game/homing.ts). */
   readonly homing: Homing
+  /** …and the strike airships in the air (lib/game/airships.ts). */
+  readonly airships: Airships
   readonly effects: EffectField
   /** Who is smoking from a blast or a flame-thrower round, and for how long
    * yet (lib/game/hurtSmoke.ts). */
@@ -689,6 +694,12 @@ export function createEngine(parts: EngineParts): Engine {
     bus.emit
   )
 
+  /** …and the HERO's AIR STRIKE: the airships in the air, whose bombs go
+   * into the battle's lobs (lib/game/airships.ts), and the call that sends
+   * one (lib/game/airStrike.ts). */
+  const airships = createAirships({ ceiling: query.peak, lobs: grenades }, bus.emit)
+  const airStrike = createAirStrike({ clips: world.clips, airships }, bus.emit)
+
   /** The crates as a flying round meets them: a crate still coming down is
    * met where its descent has it, and told it was touched
    * (lib/game/bodyTouch.ts, `bodyMet`). */
@@ -803,6 +814,8 @@ export function createEngine(parts: EngineParts): Engine {
     sacrifice,
     firstAid,
     shockwave,
+    airStrike,
+    airships,
     jetpack,
     guided,
     homing,
@@ -861,6 +874,8 @@ export function createEngine(parts: EngineParts): Engine {
     guided.update(STEP_SECONDS)
     // …and the homing missile, on its own.
     homing.update(STEP_SECONDS)
+    // …and every strike airship, whose bombs join the lobs for the next step.
+    airships.update(STEP_SECONDS)
     mines.update(STEP_SECONDS)
     // …and every pig a blast threw, which is a flight of its own for each of them
     // (lib/game/tumble.ts). After the mines, because a mine going off this step is
@@ -1005,6 +1020,7 @@ export function createEngine(parts: EngineParts): Engine {
         missile: missileOf(guided.state().missile),
         handRow: view.handRow,
         jetpack: jetpack.state(),
+        airships: [...airships.all()],
         crates: airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),
         decoys: hides.decoys().map((one) => ({ ...one })),
         mounts: indoors.all().map((one) => ({
@@ -1039,6 +1055,7 @@ export function createEngine(parts: EngineParts): Engine {
     jetpack,
     guided,
     homing,
+    airships,
     tumbles,
     walkHome,
     effects,

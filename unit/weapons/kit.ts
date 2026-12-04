@@ -100,6 +100,10 @@ export type Route =
    * the targeting view up, which is every first press, since the view opens
    * the moment 34 is taken in hand (lib/game/homingAim.ts). */
   | 'target'
+  /** 58 AIR STRIKE: the press put the strike down and fired at once — its
+   * call lights a fuse of its own and sends the airship at the end of its
+   * clip (lib/game/airStrike.ts). */
+  | 'strike'
   /** SKIP TURN, which is always in the hands. */
   | 'skip'
   /** **Nothing happened.** No round, no turn, no sound. */
@@ -168,6 +172,9 @@ export function press(pigClass: number, skill: number, seated = false): Route {
       fire: took('missile'),
       live: () => false
     },
+    // A press with 58 in hand finds its view up too, and places and fires
+    // (0x493F93).
+    strike: { begin: took('strike') },
     mines: { lay: () => true },
     ejects: { begin: took('eject') },
     sights: { refuse: () => {} } as unknown as Sights,

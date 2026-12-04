@@ -92,8 +92,10 @@ export type BattleEvent =
    * `Pig::TakeDamage` past its zero test (0x467B7F), where the arm that
    * CANCELS AN ATTACK runs (0x467BD6, `damage/hit-cancels-attack.md` in the
    * disasm repo). What it stops is the pig's own burst
-   * (lib/game/bullets.ts, `cut`). */
-  | { kind: 'hurt'; pig: PigId }
+   * (lib/game/bullets.ts, `cut`). `amount` is the points, which the exe also
+   * tallies against the ACTING pig there (0x467C10..0x467C38;
+   * lib/game/scoreboard.ts). */
+  | { kind: 'hurt'; pig: PigId; amount: number }
   /** A blast or a flame-thrower round has left this pig SMOKING for at least
    * `frames` exe frames: the exe's word `[pig+0x1B4]`, raised and never lowered
    * (lib/game/hurtSmoke.ts). */
@@ -354,6 +356,20 @@ export type BattleEvent =
    * SNAPPING (`Camera::SetMode(…, 1)` at 0x493987).
    */
   | { kind: 'targetPlaced'; at: Point; pig: PigId | null }
+  /** The pig whistles for the airship as its AIR STRIKE's attack clip
+   * starts — `Pig::Attack`'s arm 0x469BC9, `P_WHISTL` at volume 90
+   * (lib/game/airStrike.ts). */
+  | { kind: 'strikeCalled'; pig: PigId }
+  /** A strike airship let a bomb go at `at` — `L_MORT` at 100 per drop
+   * (0x49B6BD, lib/game/airships.ts). */
+  | { kind: 'bombDropped'; at: Point }
+  /**
+   * An airship's engine DRONE, `EN_BIP` looping on the vehicle: started,
+   * changed, or (`playing` false) stopped — whenever its volume or pitch moves
+   * (`objects/airship.md` § The flight, lib/game/airship.ts). Volume and pitch
+   * are the exe's, 100 nominal.
+   */
+  | { kind: 'drone'; ship: number; playing: boolean; volume: number; pitch: number }
   /**
    * The turn's CLOCK ran out with no weapon used all turn — the exe counts them
    * in `[gameMode+0x334]` and the training ground has a line for it

@@ -68,7 +68,7 @@ export interface Cue {
  *  7 BATT_S3  0.83  …duller again
  *  8 BG_GAS   0.38  THE GAS GRENADE
  *  9 BG_PLANE 1.08  (wired: the plane overhead)
- * 10 EN_BIP   1.15  the AIRSHIPS that fly over a map — and we have none
+ * 10 EN_BIP   1.15  (wired: the air strike's airship, `DRONE_SOUND`)
  * 11 EN_TANK  1.34  a stationary machine turning, perhaps
  * 12 E_1      1.48  (wired: the blast)
  * 13 E_1000P  2.05  a blast with echo
@@ -161,12 +161,12 @@ export interface Cue {
  * blast ON METAL, "по танку, пушке и прочему" — which is a question the
  * engine can answer, where the other was not.
  *
- * STILL PLACED AND UNPLAYED: `EN_BIP`, the AIRSHIPS, which is a missing
- * PROP before it is a missing sound; and the weapon reports for weapons we
- * do not field yet (`L_ARTIL`, `L_ROC`, `L_SHOTG`, `L_HVYMG`, `L_MGUN`,
- * `L_FLAME`), one line each the day their weapon lands — `L_MORT` came off
- * this list with the MORTAR (2026-09-01) and `E_1000P` with SUICIDE, both
- * wired off the exe's own index rather than by ear. See `docs/todo.md`.
+ * STILL PLACED AND UNPLAYED: the weapon reports for weapons we do not field
+ * yet (`L_ARTIL`, `L_ROC`, `L_SHOTG`, `L_HVYMG`, `L_MGUN`, `L_FLAME`), one
+ * line each the day their weapon lands — `L_MORT` came off this list with the
+ * MORTAR (2026-09-01), `E_1000P` with SUICIDE and `EN_BIP` with the AIR
+ * STRIKE's airship, all wired off the exe's own index rather than by ear. See
+ * `docs/todo.md`.
  */
 /**
  * **WHAT IS ALREADY PLACED** — by ear, by wiring, or by the exe's own table.
@@ -680,8 +680,31 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * (effect 0x56) plays nothing of its own, so this is the whole noise and
    * `blasted` has to stand out of its way.
    */
-  sacrifice: { sound: 'E_1000P', volume: 100, pitch: 100 }
+  sacrifice: { sound: 'E_1000P', volume: 100, pitch: 100 },
+  /**
+   * The pig WHISTLING for its air strike as the attack clip starts.
+   * Decoded: `Pig::Attack`'s arm for 58 and 59, 0x469BC9, plays index **0x5C**
+   * at volume **0x5A** and a pitch of 100 + (rand & 0xF), and 92 of
+   * `Audio/sfxday.srl` is **`P_WHISTL`** (`weapons/fire/airstrike-press.md`).
+   */
+  strikeWhistle: { sound: 'P_WHISTL', volume: 90, pitch: 100, jitter: 15 },
+  /**
+   * A strike airship letting a BOMB go: `Sound::Play(0x29, 100, 100)` at
+   * 0x49B6BD, the mortar's `L_MORT` (`objects/airship.md`, cargo 1).
+   */
+  bombAway: { sound: 'L_MORT', volume: 100, pitch: 100 },
+  /**
+   * …and the bomb GOING OFF: its destructor 0x434115 plays index 13,
+   * `E_1000P`, at 100 and a pitch of 0x5E + (rand & 0x20) before it spawns
+   * its 0x57 (`objects/airship.md` § The bombs); the effect is silent.
+   */
+  bombBlast: { sound: 'E_1000P', volume: 100, pitch: 0x5e, jitter: 0x20 }
 }
+
+/** A strike airship's engine: `EN_BIP`, index 0x0A, looping on the vehicle
+ * (0x49D001, `objects/airship.md` § The flight). Its volume and pitch are the
+ * flight's own (lib/game/airship.ts). */
+export const DRONE_SOUND = 'EN_BIP'
 
 /**
  * Which barrel makes which noise, by skill.

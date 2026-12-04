@@ -24,6 +24,7 @@ import type { Emit } from '../src/lib/game/events'
 import { FALL_GATE, chargeLanding } from '../src/lib/game/falling'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import { createScoreboard } from '../src/lib/game/scoreboard'
 import { GAS_OPEN_FRAMES, createGas } from '../src/lib/game/gas'
 import { blastReach } from '../src/lib/game/grenade'
 import type { Lobbed } from '../src/lib/game/grenade'
@@ -64,7 +65,10 @@ const field = (): { acting: Pig; other: Pig; emit: Emit; state: BattleState } =>
     everyone: () => everyone,
     state,
     bus,
-    walkHome: { struck: () => {} }
+    walkHome: { struck: () => {} },
+    // The real tally the battle's core carries (lib/game/battle/core.ts):
+    // the listener credits every hurt and kill to it.
+    scoreboard: createScoreboard()
   } as unknown as BattleCore)
   return { acting, other, emit: bus.emit, state }
 }

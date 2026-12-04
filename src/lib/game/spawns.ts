@@ -50,6 +50,9 @@ export interface SpawnPoint {
   /** Whether this marker's pig opens the level INSIDE the nearest building or
    * vehicle — field 28's bit 5 (lib/game/startInside.ts). */
   startsInside: boolean
+  /** Its place among the map's markers, file order: where its pig stands in
+   * the pig list (lib/game/game.ts, `Game.pigList`). */
+  listed: number
 }
 
 /** A record is a spawn marker exactly when its name ends this way — and
@@ -126,7 +129,8 @@ export function mapSpawns(objects: MapObject[]): SpawnPoint[] {
       pigClass: object.type,
       marker: object.name,
       parachutes: parachutesIn(object),
-      startsInside: startsInsideAt(object)
+      startsInside: startsInsideAt(object),
+      listed: spawns.length
     })
   }
   return spawns

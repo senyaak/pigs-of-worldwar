@@ -1,32 +1,14 @@
-# B23. THE HERO'S FIVE, READ — 2026-09-01, and two of them are not weapons
+# B23. THE HERO'S FIVE — what is still to build
 
-The block B22 priced at 323 bytes, taken. `weapons/fire.md` has all of it; what
-follows is what it means for the build.
+The block is read (`weapons/fire/hero-five.md`, `objects/airship.md`); 53
+MEDIC, 56 SHOCKWAVE and 58 AIR STRIKE are built
+([../facts/weapons/air-strike.md](../facts/weapons/air-strike.md)), and 23
+CONFUSION is the one the exe never fires. Two are left, and both ride the
+airship 58 built (`lib/game/airship.ts`, `lib/game/airships.ts`):
 
-- **58 AIR STRIKE and 59 CLUSTER AIR STRIKE send a VEHICLE.** Both call one
-  general routine with kind 5 = `AIRSHIP1` (name row 450), placed 16384 units
-  back along the pig's own aiming bearing at the map ceiling + 2048. They differ
-  in ONE argument, and what the airship does with it lives in the vehicle
-  constructor 0x499870 — **the next thing to read**, and it is also where the
-  ARTILLERY's delivery must live, since the routine is general.
-- ~~**57 SPECIAL OPS is not a weapon.** No arm in the fire table (it points at the
-  shared tail) and a SHOUT in `Pig::Fire` (sound 0x5C) and nothing else. Both
-  dispatchers read to their last instruction.~~ **WRONG — there is a THIRD
-  dispatcher** (2026-09-15): the after-fire routine 0x469610, reached ten
-  frames after the press, spends the slot and switches on the skill, and its
-  arm for 57 sends an AIRSHIP with the pig aboard to the targeted point.
-  `objects/airship.md`. The lesson is the file's own: two dispatchers read to
-  their last instruction are not the dispatchers.
-
-So the HERO's kit is smaller than it looks: of the five that made it half dead,
-~~**two are real, one is a delivery that needs the vehicle read, and two do not
-exist** (57 here, and 23 CONFUSION which B22 had already found).~~ **four are
-real and one does not exist** — 53, 56, 57 (the airlift), 58/59 (the airship
-is read now) — and only 23 CONFUSION is the one the exe never fires.
-
-Also mapped on the way: `Pig::Fire`'s own switch over all 62 weapons, eight
-entries of which two are the epilogue.
-
-**One thread left**: a THIRD caller of the send-a-vehicle routine (0x469B4C)
-asks for the same airship with a fourth cargo, from inside the pig's reaction
-code. If the canopied supply drop is ever wanted, that is the door.
+- **57 SPECIAL OPS, the airlift** (#60): the after-fire routine's arm 0x469B4C
+  sends the same airship with the pig aboard — cargo 4 — and drops it over the
+  point aimed at. The press is 58's (`weapons/fire/airstrike-press.md`).
+- **59 CLUSTER AIR STRIKE** (#59): 58 with one argument different — cargo 2,
+  three `WE_FIRB` that burst in the air into four burning droplets each
+  (`objects/airship.md`, cargo 2 at 0x49B286, row 3's destructor 0x434248).
