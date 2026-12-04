@@ -15,7 +15,11 @@
 //   puff goes up (effect 6, 0x435C7F), the pack is drawn on its own (0x435DE9)
 //   as row 435's `RPACK` out of the MAP's archive, nose along its flight like
 //   any rocket (row 47's +0x26 is 1, `weapons/fire/projectile-pose.md`), and it
-//   trails the rocket's smoke, effect 0x14 (0x435E1B; lib/game/trail.ts).
+//   trails the rocket's smoke, effect 0x14 (0x435E1B; lib/game/rocketTrail.ts);
+// - the water putting it out (`weapons/jetpack-doused.md`): a ridden pack
+//   stays undrawn, its grey jet stops and its dark smoke follows it down; a
+//   pack let go slides down fading, its dark smoke stopped and its rocket's
+//   smoke going on (lib/game/packLook.ts).
 //
 // The rules are the engine's and pure; this file owns meshes and sprites.
 // Game space (Y-down), under the battle's converted root.
@@ -26,12 +30,12 @@ import type { BattleSnapshot, FlightShot } from '../../../lib/game/snapshot'
 import type { Point } from '../../../lib/game/pose'
 import { PilotPhase } from '../../../lib/game/jetpack'
 import { advancePackSmoke, allMotes, beginPackSmoke, letGoPuff } from '../../../lib/game/packSmoke'
-import { ROCKET_TRAIL } from '../../../lib/game/trail'
+import { SOLID_ALPHA, packLook } from '../../../lib/game/packLook'
 import { SKILL } from '../../../lib/game/skills'
 import { SPINE, createHeldWeapons } from './heldWeapon'
-import { createLobTrails } from './lobTrail'
 import { moteSprite } from './moteSprite'
 import { createRocketArt } from './rocketArt'
+import { createRocketTrails } from './rocketTrail'
 import type { DrawnRocket } from './rocketArt'
 import type { Squad } from './squad'
 
@@ -47,7 +51,8 @@ const PACK_ID = -47
 export enum JetpackPart {
   /** The pack on the back. */
   Worn = 'worn',
-  /** The exhaust's and the puff's particles. */
+  /** The exhaust's and the puff's particles, and the rocket's smoke behind a
+   * pack let go. */
   Exhaust = 'exhaust',
   /** The pack flying on its own. */
   Pack = 'pack'
@@ -57,7 +62,8 @@ export enum JetpackPart {
 export interface DrawnJetpack {
   /** The worn pack's node, and the bone it hangs off, or null. */
   worn: { mesh: THREE.Mesh; bone: number } | null
-  /** Every particle sprite up. */
+  /** Every particle sprite up, the rocket's smoke behind a pack let go among
+   * them. */
   motes: THREE.Sprite[]
   /** The flying pack's mesh as drawn (three/rocketArt.ts), or null. */
   pack: DrawnRocket | null
@@ -100,7 +106,7 @@ export function createJetpackArt(
 ): JetpackArt {
   const worn = createHeldWeapons(SPINE)
   const flying = createRocketArt(root, spawn)
-  const trails = createLobTrails(root)
+  const trails = createRocketTrails(root)
   const smoke = beginPackSmoke()
   const texture = buildTexture()
   const sprites: THREE.Sprite[] = []
@@ -149,23 +155,28 @@ export function createJetpackArt(
         const wearing = riding || (holds && !reaching && !bare.includes(soldier.pig.id))
         worn.show(soldier.mesh, wearing ? WORN_PACK : null)
       }
-      // THE PACK ON ITS OWN, once let go: row 435's model, nose along its way.
+      const look = pack === null ? null : packLook(pack)
+      // THE PACK ON ITS OWN, once let go: row 435's model, nose along its way
+      // — and doused, still in the pose of its last move, the douse having
+      // stilled it (0x4A9EE0), fading as it sinks.
       const loose: FlightShot | null =
-        pack !== null && pack.cut && packAt !== null
+        pack !== null && look !== null && look.drawn && packAt !== null
           ? { id: PACK_ID, skill: SKILL.JETPACK, fuse: -1, x: packAt.x, y: packAt.y, z: packAt.z, vx: pack.vx, vy: pack.vy, vz: pack.vz, sinking: pack.sinking > 0 }
           : null
       flying.draw(loose === null ? [] : [loose], (one) => one)
-      // …and the rocket's smoke behind it.
-      if (loose !== null) trails.follow(PACK_ID, loose, ROCKET_TRAIL)
+      if (loose !== null && look !== null) flying.fade(PACK_ID, look.alpha / SOLID_ALPHA)
+      // …and the rocket's smoke behind it, down into the water too.
+      if (loose !== null && look !== null && look.trailing) trails.follow(PACK_ID, loose)
       trails.update(delta)
       // THE EXHAUST, in whole exe frames off where the pack is drawn.
       frame =
-        pack !== null && packAt !== null
+        pack !== null && look !== null && packAt !== null
           ? {
               at: packAt,
               launch: pack.launch,
               velocity: { x: pack.vx, y: pack.vy, z: pack.vz },
-              sparking: !pack.cut
+              sparking: look.sparking,
+              smoking: look.smoking
             }
           : null
       carry += delta / FRAME_SECONDS
@@ -187,7 +198,7 @@ export function createJetpackArt(
           soldier && mesh
             ? { mesh, bone: soldier.mesh.bones.findIndex((one) => one === mesh.parent) }
             : null,
-        motes: sprites.filter((one) => one.visible),
+        motes: [...sprites.filter((one) => one.visible), ...trails.sprites().filter((one) => one.visible)],
         pack: live.length > 0 ? live[0] : null
       }
     },
@@ -197,6 +208,7 @@ export function createJetpackArt(
       else {
         motesShown = live
         redraw()
+        trails.show(live)
       }
     },
     dispose() {

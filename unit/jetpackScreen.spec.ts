@@ -142,7 +142,7 @@ test('R2 the exhaust lays six grey and four dark a frame, and moves with the pac
   // exe: 0x48AF3C six, 0x48ADC1 four.
   expect([SPARKS_A_FRAME, SMOKE_A_FRAME]).toEqual([6, 4])
   const smoke = beginPackSmoke()
-  const pack = (x: number): PackFrame => ({ at: { x, y: -1000, z: 0 }, launch: 0, velocity: { x: 0, y: 0, z: 0 }, sparking: true })
+  const pack = (x: number): PackFrame => ({ at: { x, y: -1000, z: 0 }, launch: 0, velocity: { x: 0, y: 0, z: 0 }, sparking: true, smoking: true })
   // The first frame has nothing to lay along.
   advancePackSmoke(smoke, pack(0), STILL)
   expect([smoke.sparks.length, smoke.smoke.length]).toEqual([0, 0])
@@ -206,7 +206,8 @@ test('R3 the let-go finishes the grey jet, the dark smoke stays on the pack, and
     at: { x, y: -1000, z: 0 },
     launch: 0,
     velocity: { x: 0, y: 0, z: 0 },
-    sparking
+    sparking,
+    smoking: true
   })
   advancePackSmoke(smoke, pack(0, true), STILL)
   advancePackSmoke(smoke, pack(300, true), STILL)

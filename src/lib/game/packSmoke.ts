@@ -14,6 +14,9 @@
 //
 // Letting go finishes the first effect parented to the pack, which is 0x21:
 // its particles go with it, and 0x22 stays on the pack (0x435DF8..0x435E16).
+// The water's douse finishes the first one too (0x437E0B..0x437E29): 0x21 on
+// a ridden pack, 0x22 following it down as it sinks; 0x22 on a pack let go
+// (`weapons/jetpack-doused.md`; which is which, lib/game/packLook.ts).
 // The let-go's own puff is effect 6: five type-8 particles where the pack was
 // (0x435C7F, Init 0x4885A7).
 //
@@ -112,13 +115,15 @@ export const exhaustAt = (at: Point, launch: number): Point => ({
 const share = (n: number, by: number): number => Math.trunc(n / by)
 
 /** What a frame of the pack hands the exhaust: where the pack is, which way
- * it was launched and its velocity a frame, and whether 0x21 is still on it.
- * Null once the pack is gone: nothing more goes down. */
+ * it was launched and its velocity a frame, and whether 0x21 and 0x22 are
+ * still on it. Null once the pack is gone: nothing more goes down, and what
+ * is up ages out (0x22 parks, `[+0xA0]` = 3 at 0x48A607). */
 export interface PackFrame {
   at: Point
   launch: number
   velocity: Point
   sparking: boolean
+  smoking: boolean
 }
 
 /**
@@ -134,8 +139,10 @@ export function advancePackSmoke(smoke: PackSmoke, frame: PackFrame | null, rand
     smoke.last = null
     return
   }
-  // The let-go finished 0x21, and its particles went with it (0x48CC80).
+  // The let-go or the douse finished 0x21, and its particles went with it
+  // (0x48CC80); a douse after a let-go finishes 0x22 the same way.
   if (!frame.sparking) smoke.sparks = []
+  if (!frame.smoking) smoke.smoke = []
   const now = exhaustAt(frame.at, frame.launch)
   const last = smoke.last
   smoke.last = now
@@ -164,6 +171,7 @@ export function advancePackSmoke(smoke: PackSmoke, frame: PackFrame | null, rand
       })
     }
   }
+  if (!frame.smoking) return
   const step = {
     x: share(now.x - last.x, SMOKE_A_FRAME),
     y: share(now.y - last.y, SMOKE_A_FRAME),

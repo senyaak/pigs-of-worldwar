@@ -21,7 +21,7 @@ import { NOSE_AXIS } from './noseAlong'
 import { poseLob } from './lobPose'
 import { createFuseFlames } from './fuse'
 import { createLobTrails } from './lobTrail'
-import { LOB_TRAIL, ROCKET_TRAIL } from '../../../lib/game/trail'
+import { createRocketTrails } from './rocketTrail'
 import { fromExeY } from '../../../lib/game/terrain'
 
 /**
@@ -170,6 +170,9 @@ export function createGrenadeArt(
    * CONSTRUCTOR — a parented effect of id 0x15 — so it is born with the grenade
    * and dies a few frames after it (lib/game/trail.ts). */
   const trails = createLobTrails(root)
+  /** …and a contact round's, the rocket's effect 0x14 the projectile update
+   * hangs on it (lib/game/rocketTrail.ts). */
+  const rockets = createRocketTrails(root)
   /** A planted charge's fuse, which burns rather than trails (lib/game/fuse.ts). */
   const flames = createFuseFlames(root)
   /** Where each fuse tip came out this frame, so the flame stands off the MESH's
@@ -266,19 +269,18 @@ export function createGrenadeArt(
       // which is why this is the end of the frame and not the top of it.
       for (const shot of live) {
         if (isPlanted(shot.skill)) continue
-        // …and a ROCKET lays its own, which is thicker and white. The exe hangs
-        // no trail on it at all — both of its sites were read and kind 10 is
-        // outside both — so this row is the remake's, on play's word
-        // (lib/game/trail.ts, `ROCKET_TRAIL`).
-        const row = lobOf(shot.skill)?.contact ? ROCKET_TRAIL : LOB_TRAIL
-        trails.follow(shot.id, where(shot), row)
+        // …and a contact round — the bazooka's kind 10 among them — lays the
+        // rocket's, effect 0x14 (0x43676D; lib/game/rocketTrail.ts).
+        if (lobOf(shot.skill)?.contact) rockets.follow(shot.id, where(shot))
+        else trails.follow(shot.id, where(shot))
       }
       trails.update(delta)
+      rockets.update(delta)
       for (const [id, tip] of alight) flames.follow(id, tip)
       flames.update(delta)
     },
     charges: () => standing,
-    trail: () => trails.live(),
+    trail: () => trails.live() + rockets.live(),
     burning: () => flames.burning(),
     tips: () => [...alight.values()],
     drawn: () =>
@@ -306,11 +308,13 @@ export function createGrenadeArt(
     },
     clear() {
       trails.clear()
+      rockets.clear()
       flames.clear()
       clearMeshes()
     },
     dispose() {
       trails.dispose()
+      rockets.dispose()
       flames.dispose()
       clearMeshes()
       art.dispose()
