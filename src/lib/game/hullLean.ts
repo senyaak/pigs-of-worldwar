@@ -15,7 +15,9 @@
 //
 // When it runs (§ Where it runs):
 // - built: four times (0x49E200, the loop at 0x49E207);
-// - a frame the hull is driven and nothing solid undoes it (0x49E7A0);
+// - a frame the hull is driven, once it is set down and before its box is
+//   tested again (0x49E808, then 0x49E82A): a solid contact then puts the
+//   lean back with the rest of the frame (0x49E7A0, lib/game/drive.ts);
 // - every frame after it stops, while `[+0x1A4]` holds, until `a² + b²` is
 //   under 1000 (0x49D65A);
 // - never for the two flyers, whose per-frame goes elsewhere (0x49A82C).
@@ -28,7 +30,7 @@
 //
 // The ground is the landscape alone. Under a hull that touches a solid object
 // the exe measures that object's top instead (0x49E970, the probe sphere);
-// the remake undoes every such frame before it leans (lib/game/drive.ts), so
+// the remake undoes every such frame, its lean with it (lib/game/drive.ts), so
 // only a hull BUILT on an object would ask, and no shipped one is
 // (docs/facts/vehicles.md).
 //
@@ -108,6 +110,25 @@ export function leanStep(
   ground: Ground,
   frames: number
 ): number {
+  const { tilt, measured } = leanTo(lean, at, shape, ground, frames)
+  lean.pitch = tilt.pitch
+  lean.roll = tilt.roll
+  return measured
+}
+
+/**
+ * **The same lean, answered and not taken**: the tilt `0x49E610` would leave
+ * the hull at, and its `a² + b²`. A driven frame asks it before it knows
+ * whether the frame stands, since the exe tests the box AFTER the lean
+ * (lib/game/drive.ts, `DriveWorld.lean`).
+ */
+export function leanTo(
+  lean: HullTilt,
+  at: HullFootprint,
+  shape: HullShape,
+  ground: Ground,
+  frames: number
+): { tilt: HullTilt; measured: number } {
   const rotate = leanBasis(at.turn, lean)
   // A probe's CLEARANCE: how far it stands above the ground under it. Its
   // height is the hull's centre plus the turned offset, and the centre drops
@@ -128,9 +149,10 @@ export function leanStep(
   // is a negative pitch here; ground rising to +z gives a negative `b` and a
   // positive roll. The exe's own signs (−a about z, +b about x) are the same
   // turns in its Y-up space.
-  lean.pitch += Math.trunc(a) * frames
-  lean.roll -= Math.trunc(b) * frames
-  return a * a + b * b
+  return {
+    tilt: { pitch: lean.pitch + Math.trunc(a) * frames, roll: lean.roll - Math.trunc(b) * frames },
+    measured: a * a + b * b
+  }
 }
 
 /** **Built**: four leans, whole frames each (0x49E200). */
@@ -152,21 +174,27 @@ export function leanBuilt(mounts: readonly Building[], ground: Ground): void {
 
 /**
  * **A frame the drive ran.** The motion register is up whether or not the move
- * stood (0x49D5DA, 0x49D5EB), and the lean is taken only when nothing solid
- * undid it (0x49E7CE returns before the lean at 0x49E808).
+ * stood (0x49D5DA, 0x49D5EB). The lean itself is the drive's
+ * (lib/game/drive.ts): leaned at 0x49E808 and tested with the box at
+ * 0x49E82A, it is `tilt` — the new one when the frame stood, the one it
+ * began with when something solid undid it (0x49BE25..0x49BEAC).
  */
-export function leanDriven(
-  lean: HullLean,
+export function leanDriven(lean: HullLean, tilt: HullTilt): void {
+  lean.drove = true
+  lean.settling = true
+  lean.pitch = tilt.pitch
+  lean.roll = tilt.roll
+}
+
+/** The lean a driven frame asks for where it was set down (0x49E808), on the
+ * drive's own clock: `delta / FRAME_SECONDS` of the exe's frames. */
+export const leanDrivenTo = (
+  lean: HullTilt,
   at: HullFootprint,
   shape: HullShape,
   ground: Ground,
-  delta: number,
-  undone: boolean
-): void {
-  lean.drove = true
-  lean.settling = true
-  if (!undone) leanStep(lean, at, shape, ground, delta / FRAME_SECONDS)
-}
+  delta: number
+): HullTilt => leanTo(lean, at, shape, ground, delta / FRAME_SECONDS).tilt
 
 /** Whether `leanSettle` leans this frame: a frame after the drive's, while the
  * settle holds — the frames the exe also sets the hull down on (0x49D5FA,

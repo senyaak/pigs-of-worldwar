@@ -36,6 +36,7 @@ import type { Velocity } from '../src/lib/game/tumble'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { MapObject } from '../src/lib/formats/pog'
 import type { Pig } from '../src/lib/game/game'
+import type { HullTilt } from '../src/lib/game/hullFrame'
 
 /** The vehicle kinds, by their place in the exe's name table 0x4D9680
  * (lib/game/vehicles.ts). */
@@ -61,7 +62,10 @@ const bodyParts = { airDrops: { live: (): never[] => [] }, corpses: { playingOut
 const NORTH = 0
 /** A hull that does not lean (lib/game/hullFrame.ts, `HullTilt`). */
 const LEVEL = { pitch: 0, roll: 0 }
-const nowhere = { query: flat(), blocked: (): boolean => false, setDown: (): number => 0 }
+/** A world whose ground never turns the hull: the lean it has is the lean it
+ * keeps (`DriveWorld.lean`). */
+const keepLean = (_x: number, _z: number, _heading: number, from: HullTilt): HullTilt => from
+const nowhere = { query: flat(), blocked: (): boolean => false, setDown: (): number => 0, lean: keepLean }
 
 test.describe('one frame of driving', () => {
   test('the walk is a THROTTLE and forward is the heading', { tag: '@nodata' }, () => {
@@ -114,7 +118,8 @@ test.describe('one frame of driving', () => {
           asked.push(heading)
           return true
         },
-        setDown: () => 0
+        setDown: () => 0,
+        lean: keepLean
       },
       { walk: 1, turn: 1 },
       1
@@ -129,7 +134,7 @@ test.describe('one frame of driving', () => {
     // exe: the same undo restores the rotation (0x49BE25..0x49BEAC), so a
     // hull wedged beside a wall cannot swing its nose into it either.
     const at = { kind: TANK, x: 0, y: 0, z: 0, heading: NORTH, lean: LEVEL }
-    const went = driveStep(at, { query: flat(), blocked: () => true, setDown: () => 0 }, { walk: 0, turn: 1 }, 1)
+    const went = driveStep(at, { query: flat(), blocked: () => true, setDown: () => 0, lean: keepLean }, { walk: 0, turn: 1 }, 1)
     expect(went.moved).toBe(false)
     expect(at.heading).toBe(NORTH)
   })
@@ -160,9 +165,9 @@ test.describe('THE SPEEDS — world units a frame, by kind', () => {
   // the motion routine moves the hull exactly that far along its heading
   // (0x49BB04..0x49BC0C).
   const frame = FRAME_SECONDS
-  const dry = { query: flat(), blocked: (): boolean => false, setDown: (): number => 0 }
+  const dry = { query: flat(), blocked: (): boolean => false, setDown: (): number => 0, lean: keepLean }
   /** Water everywhere: type 4 under the water bit (0x20), no art to say otherwise. */
-  const sea = { query: terrain(() => 0, () => ({ type: 0x24 })), blocked: (): boolean => false, setDown: (): number => 0 }
+  const sea = { query: terrain(() => 0, () => ({ type: 0x24 })), blocked: (): boolean => false, setDown: (): number => 0, lean: keepLean }
   const travel = (kind: number, walk: number, world: typeof dry): number => {
     const at = { kind, x: 0, y: 0, z: 0, heading: NORTH, lean: LEVEL }
     driveStep(at, world, { walk, turn: 0 }, frame)
@@ -207,7 +212,7 @@ test.describe('THE SPEEDS — world units a frame, by kind', () => {
     // Half a unit into the water, facing out: wet underfoot, dry ahead.
     expect(drivesWet({ kind: TANK, x: 0, y: 0, z: 512.5, heading: Math.PI, lean: LEVEL }, query)).toBe(false)
     const at = { kind: CARRY, x: 0, y: 0, z: 511.5, heading: NORTH, lean: LEVEL }
-    driveStep(at, { query, blocked: () => false, setDown: () => 0 }, { walk: 1, turn: 0 }, frame)
+    driveStep(at, { query, blocked: () => false, setDown: () => 0, lean: keepLean }, { walk: 1, turn: 0 }, frame)
     expect(at.z - 511.5).toBeCloseTo(32, 9)
   })
 
@@ -216,7 +221,7 @@ test.describe('THE SPEEDS — world units a frame, by kind', () => {
     // routine yaws the hull (0x49BAB7), so the probe faces the old heading.
     const query = terrain(() => 0, (_x, z) => (z >= 512 ? { type: 0x24 } : {}))
     const at = { kind: CARRY, x: 0, y: 0, z: 511.5, heading: NORTH, lean: LEVEL }
-    driveStep(at, { query, blocked: () => false, setDown: () => 0 }, { walk: 1, turn: 1 }, frame)
+    driveStep(at, { query, blocked: () => false, setDown: () => 0, lean: keepLean }, { walk: 1, turn: 1 }, frame)
     expect(Math.hypot(at.x, at.z - 511.5)).toBeCloseTo(32, 9)
   })
 
@@ -262,7 +267,7 @@ test.describe("R1 A LEANING HULL'S STEP goes through its lean", () => {
   // over transposed (0x404E80 at 0x49BB76, 0x4182A0 at 0x49BBBC), it is the
   // rotation's first ROW (objects/getting-inside.md reads the same pair).
   const frame = FRAME_SECONDS
-  const dry = { query: flat(), blocked: (): boolean => false, setDown: (): number => 0 }
+  const dry = { query: flat(), blocked: (): boolean => false, setDown: (): number => 0, lean: keepLean }
   /** Ten degrees, in the 4096ths a lean is counted in (lib/game/hullFrame.ts). */
   const TEN = (4096 * 10) / 360
   const cos10 = Math.cos((10 * Math.PI) / 180)
@@ -535,7 +540,8 @@ test.describe('THE HULL IS A BODY — one box against the world', () => {
       query: flat(),
       blocked: (x: number, y: number, z: number, heading: number): boolean =>
         hullBlocked(field, NONE, 7, tank, { x, y, z, turn: hullTurn(heading), pitch, roll: 0 }),
-      setDown: (): number => at.y
+      setDown: (): number => at.y,
+      lean: keepLean
     }
     let stopped = false
     for (let i = 0; i < 2000 && !stopped; i++) {
@@ -580,7 +586,8 @@ test.describe('THE HULL IS A BODY — one box against the world', () => {
       query: flat(),
       blocked: (x: number, y: number, z: number, heading: number): boolean =>
         hullBlocked(field, NONE, 7, tank, { x, y, z, turn: hullTurn(heading), pitch: 0, roll: 0 }),
-      setDown: (): number => at.y
+      setDown: (): number => at.y,
+      lean: keepLean
     }
     const frame = 1 / 25
     let stopped = false
@@ -985,7 +992,8 @@ test.describe('R1 OFF A DROP — the hull is set down, it never falls', () => {
           asked.push(y)
           return y > 0
         },
-        setDown: () => 400
+        setDown: () => 400,
+        lean: keepLean
       },
       { walk: 1, turn: 1 },
       1
@@ -997,9 +1005,213 @@ test.describe('R1 OFF A DROP — the hull is set down, it never falls', () => {
 
   test('…and with nothing in the way the frame stands at the new height', { tag: '@nodata' }, () => {
     const at = { kind: TANK, x: 0, y: -192, z: 0, heading: NORTH, lean: LEVEL }
-    const went = driveStep(at, { query: flat(), blocked: () => false, setDown: () => 400 }, { walk: 1, turn: 0 }, 1)
+    const went = driveStep(at, { query: flat(), blocked: () => false, setDown: () => 400, lean: keepLean }, { walk: 1, turn: 0 }, 1)
     expect(went.moved).toBe(true)
     expect(at.y).toBe(400)
+  })
+})
+
+test.describe('R1 THE SECOND TEST IS OF THE LEANED BOX', () => {
+  // exe: objects/vehicle-collision.md § Where it runs, 0x49E7A0 — gather (a
+  // solid contact undoes, 0x49E7CE), set the hull down (0x49E7FC), LEAN it
+  // (0x49E808), and only then gather again (a solid contact undoes,
+  // 0x49E82A). The undo puts back x and z, the height and the rotation the
+  // frame began with (0x49BE25..0x49BEAC), and the lean is that rotation
+  // (§ The box turns with the hull, 0x4A83EE, 0x4A850E).
+  const shape = HULL_SHAPES[TANK]
+  /** Ground rising to +z, half a unit for each one along (up-positive): it
+   * lifts the nose of a hull pointing north up it, 32 4096ths a frame
+   * (lib/game/hullLean.ts — a slope of 1/2 times 64). */
+  const hill = (): ReturnType<typeof terrain> => terrain((_x, z) => z / 2)
+  const record = (id: number, name: string, y: number, z: number, box: MapObject['box']): MapObject =>
+    ({ id, name, x: 0, y, z, yaw: 0, shape: 0, box, contents: null }) as unknown as MapObject
+
+  interface Scene {
+    core: BattleCore
+    tank: Building
+    driver: Pig
+    obstacles: ObstacleField
+  }
+
+  /** A level TANK at the origin pointing north up the hill, set down where it
+   * stands, its driver inside and the walk key down; with `roof`, that box
+   * too. */
+  const scene = (roof: MapObject | null): Scene => {
+    const query = hill()
+    const ground = (x: number, z: number): number => query.height(x, z)
+    const tankRecord = record(7, 'TANK', 0, 0, { x: 640, y: 384, z: 384 })
+    const game = new Game({
+      players: [
+        { name: 'A', pigNames: ['driver'] },
+        { name: 'B', pigNames: ['far'] }
+      ],
+      spawns: [
+        { x: 300, z: 0, heading: 0, pigClass: 0 },
+        { x: 9000, z: 9000, heading: 0, pigClass: 0 }
+      ]
+    })
+    const driver = game.players[0].pigs[0]
+    const indoors = createIndoors([tankRecord], () => {}, () => 0)
+    const obstacles = new ObstacleField(roof ? [tankRecord, roof] : [tankRecord])
+    const tank = indoors.all()[0]
+    indoors.driveTo(tank, { ...tank.box, turn: hullTurn(NORTH) }, [])
+    indoors.driveTo(tank, setDownInPlace(tank, ground), [])
+    obstacles.moveTo(tank.id, tank.box)
+    driver.position.y = ground(driver.position.x, driver.position.z)
+    indoors.seat(driver, tank, createLocomotion(query, driver.position.x, driver.position.z, driver.heading))
+    const core = {
+      game,
+      query,
+      scenery: { obstacles, ...noCrates },
+      ...bodyParts,
+      indoors,
+      tumbles: { fling: () => {} },
+      everyone: () => game.players.flatMap((player) => player.pigs),
+      intent: { walk: 1, turn: 0 },
+      emit: () => {},
+      training: false,
+      state: { struck: false, spent: false }
+    } as unknown as BattleCore
+    return { core, tank, driver, obstacles }
+  }
+
+  /** A lean a frame's turn could leave: the nose up (lib/game/hullFrame.ts). */
+  const NOSE_UP = { pitch: -32, roll: 0 }
+
+  test('the second test is asked of the box SET DOWN AND LEANED, and its undo puts the lean back', { tag: '@nodata' }, () => {
+    // exe: 0x49E7CE tests the box at the lean the frame began with; 0x49E808
+    // leans it where it was set down (0x49E7FC); 0x49E82A tests THAT box, and
+    // its contact puts back x, z, the height and the rotation.
+    const at = { kind: TANK, x: 0, y: -192, z: 0, heading: NORTH, lean: LEVEL }
+    const asked: { y: number; lean: HullTilt }[] = []
+    const leanedAt: { x: number; z: number; from: HullTilt }[] = []
+    const went = driveStep(
+      at,
+      {
+        query: flat(),
+        // Solid only for a box leaned nose up.
+        blocked: (_x, y, _z, _heading, lean) => {
+          asked.push({ y, lean })
+          return lean.pitch !== 0
+        },
+        setDown: () => -200,
+        lean: (x, z, _heading, from) => {
+          leanedAt.push({ x, z, from })
+          return NOSE_UP
+        }
+      },
+      { walk: 1, turn: 0 },
+      FRAME_SECONDS
+    )
+    expect(asked).toEqual([
+      { y: -192, lean: LEVEL },
+      { y: -200, lean: NOSE_UP }
+    ])
+    // Leaned from the lean it had, where the step took it (32 north, a
+    // TANK's forward: objects/vehicles.md § The speeds).
+    expect(leanedAt).toHaveLength(1)
+    expect(leanedAt[0].from).toEqual(LEVEL)
+    expect(leanedAt[0].z).toBeCloseTo(fromExeSpeed(32) * FRAME_SECONDS, 9)
+    expect(went.undone).toBe(true)
+    expect(went.moved).toBe(false)
+    expect(at).toEqual({ kind: TANK, x: 0, y: -192, z: 0, heading: NORTH, lean: LEVEL })
+  })
+
+  test('…and with nothing in the way the frame stands, LEANED', { tag: '@nodata' }, () => {
+    const at = { kind: TANK, x: 0, y: -192, z: 0, heading: NORTH, lean: LEVEL }
+    const went = driveStep(
+      at,
+      { query: flat(), blocked: () => false, setDown: () => -200, lean: () => NOSE_UP },
+      { walk: 1, turn: 0 },
+      FRAME_SECONDS
+    )
+    expect(went.moved).toBe(true)
+    expect(at.y).toBe(-200)
+    expect(at.lean).toEqual(NOSE_UP)
+  })
+
+  test('UNCHANGED: a contact in the FIRST test undoes the frame before it is set down or leaned', { tag: '@nodata' }, () => {
+    // exe: 0x49E7CE returns before the set-down (0x49E7FC) and the lean (0x49E808).
+    const at = { kind: TANK, x: 0, y: -192, z: 0, heading: NORTH, lean: LEVEL }
+    const calls: string[] = []
+    const went = driveStep(
+      at,
+      {
+        query: flat(),
+        blocked: () => {
+          calls.push('blocked')
+          return true
+        },
+        setDown: () => {
+          calls.push('setDown')
+          return -200
+        },
+        lean: (_x, _z, _heading, from) => {
+          calls.push('lean')
+          return from
+        }
+      },
+      { walk: 1, turn: 0 },
+      FRAME_SECONDS
+    )
+    expect(calls).toEqual(['blocked'])
+    expect(went.undone).toBe(true)
+    expect(at).toEqual({ kind: TANK, x: 0, y: -192, z: 0, heading: NORTH, lean: LEVEL })
+  })
+
+  /** One frame driven north up the hill with nothing in the way: where the box
+   * stands, and how it leans. */
+  const clearFrame = (): { start: Building['box']; box: Building['box']; lean: { pitch: number; roll: number } } => {
+    const { core, tank, driver } = scene(null)
+    const start = { ...tank.box }
+    driveHull(core, driver, tank, FRAME_SECONDS)
+    return { start, box: { ...tank.box }, lean: { pitch: tank.lean.pitch, roll: tank.lean.roll } }
+  }
+
+  test('WHEN the leaned box touches nothing THEN the frame stands, moved and leaned', { tag: '@nodata' }, () => {
+    const { start, box, lean } = clearFrame()
+    expect(box.z).toBeGreaterThan(start.z)
+    // exe: 0x49E808 — leaned where it now stands: the nose up, a negative
+    // pitch, 32 4096ths for a slope of 1/2 (0x4BD588, 64 per unit).
+    expect(lean.pitch).toBeCloseTo(-32, 9)
+    expect(lean.roll).toBe(0)
+  })
+
+  test('WHEN its set-down and lean put the box into a solid box THEN the hull stays, at its old height and lean', { tag: '@nodata' }, () => {
+    const { start, box, lean } = clearFrame()
+    // A ROOF over the front half of where the frame would leave the hull,
+    // GAP above the top of its box as it is set down level: the nose the lean
+    // lifts goes into it, the level box does not.
+    const GAP = 4
+    const roofBox = { x: 400, y: 100, z: 1024 }
+    const roof = record(8, 'ROOF', -box.top + GAP + roofBox.y / 2, box.z + 160 + roofBox.x / 2, roofBox)
+    const one = scene(roof)
+    const others = NONE
+    const middle = (top: number, bottom: number): number => (top + bottom) / 2
+    const pose = { x: box.x, z: box.z, turn: box.turn }
+    // The three tests, asked of the roof alone. The first, where it moved to
+    // at the height it began at (0x49E7CE): clear.
+    expect(hullBlocked(one.obstacles, others, 7, shape, { ...pose, y: middle(start.top, start.bottom), ...LEVEL })).toBe(false)
+    // Set down, at the lean it began with: clear — the test the remake made.
+    expect(hullBlocked(one.obstacles, others, 7, shape, { ...pose, y: middle(box.top, box.bottom), ...LEVEL })).toBe(false)
+    // Set down AND leaned — the exe's second test (0x49E82A): in the roof.
+    expect(hullBlocked(one.obstacles, others, 7, shape, { ...pose, y: middle(box.top, box.bottom), ...lean })).toBe(true)
+    const riderBefore = { ...one.driver.position }
+    driveHull(one.core, one.driver, one.tank, FRAME_SECONDS)
+    // exe: 0x49E82A, undone at 0x49BE25..0x49BEAC — x, z, the height and the
+    // rotation put back: where it stood, level as it was.
+    expect({ ...one.tank.box }).toEqual(start)
+    expect(one.tank.lean.pitch).toBe(0)
+    expect(one.tank.lean.roll).toBe(0)
+    const solid = one.obstacles.obstacles.find((it) => it.id === 7)
+    expect(solid).toBeDefined()
+    if (!solid) return
+    expect(solid.z).toBe(start.z)
+    expect(solid.bottom).toBe(start.bottom)
+    // …and the pig inside where it was.
+    expect(one.driver.position.x).toBeCloseTo(riderBefore.x, 9)
+    expect(one.driver.position.y).toBeCloseTo(riderBefore.y, 9)
+    expect(one.driver.position.z).toBeCloseTo(riderBefore.z, 9)
   })
 })
 
@@ -1294,7 +1506,8 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
       query: flat(),
       blocked: (x: number, by: number, z: number, heading: number): boolean =>
         hullBlocked(field, others, 99, tank, { x, y: by, z, turn: hullTurn(heading), pitch: 0, roll: 0 }),
-      setDown: (): number => at.y
+      setDown: (): number => at.y,
+      lean: keepLean
     }
     for (let i = 0; i < 2000; i++) {
       if (!driveStep(at, world, { walk: 1, turn: 0 }, FRAME_SECONDS).moved) return at.z

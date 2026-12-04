@@ -21,6 +21,7 @@ import {
   LEAN_STEP,
   leanAtBuild,
   leanDriven,
+  leanDrivenTo,
   leanSettle,
   leanStep,
   levelLean,
@@ -177,23 +178,33 @@ test.describe('when it runs', () => {
   test("a driven frame leans by the drive's own clock", { tag: '@nodata' }, () => {
     // One `FRAME_SECONDS` is one whole step of 0x49E610.
     const whole = levelLean()
-    leanDriven(whole, at(), TANK, slope(1 / 4, 0), FRAME_SECONDS, false)
+    leanDriven(whole, leanDrivenTo(whole, at(), TANK, slope(1 / 4, 0), FRAME_SECONDS))
     expect(whole.pitch).toBeCloseTo(-16, 9)
     // The motion register is up, and so is the settle (0x49D5EB).
     expect(whole.drove).toBe(true)
     expect(whole.settling).toBe(true)
     // Half the time, half the turn.
     const half = levelLean()
-    leanDriven(half, at(), TANK, slope(1 / 4, 0), FRAME_SECONDS / 2, false)
+    leanDriven(half, leanDrivenTo(half, at(), TANK, slope(1 / 4, 0), FRAME_SECONDS / 2))
     expect(half.pitch).toBeCloseTo(-8, 9)
   })
 
-  test('a frame something solid undid does not lean, but it still settles after', { tag: '@nodata' }, () => {
-    // exe: 0x49E7CE — a solid contact returns before the lean at 0x49E808; the
-    // settle flag is set by the frame either way (0x49D5EB).
+  test('asking the lean does not take it', { tag: '@nodata' }, () => {
+    // The drive asks before it knows whether the frame stands (0x49E808 comes
+    // before the test at 0x49E82A; lib/game/drive.ts).
     const lean = levelLean()
-    leanDriven(lean, at(), TANK, slope(1 / 4, 0), FRAME_SECONDS, true)
+    expect(leanDrivenTo(lean, at(), TANK, slope(1 / 4, 0), FRAME_SECONDS).pitch).toBeCloseTo(-16, 9)
+    expect(lean).toEqual(levelLean())
+  })
+
+  test('a frame something solid undid keeps the lean it began with, but it still settles after', { tag: '@nodata' }, () => {
+    // exe: 0x49E7CE / 0x49E82A — a solid contact puts back the rotation the
+    // frame began with (0x49BE25..0x49BEAC), so the drive hands back the old
+    // lean; the settle flag is set by the frame either way (0x49D5EB).
+    const lean = levelLean()
+    leanDriven(lean, { pitch: 0, roll: 0 })
     expect(lean.pitch).toBe(0)
+    expect(lean.drove).toBe(true)
     expect(lean.settling).toBe(true)
   })
 
@@ -202,7 +213,7 @@ test.describe('when it runs', () => {
     expect(LEAN_SETTLED).toBe(1000)
     const ground = slope(3, 0)
     const lean = levelLean()
-    leanDriven(lean, at(), TANK, ground, FRAME_SECONDS, false)
+    leanDriven(lean, leanDrivenTo(lean, at(), TANK, ground, FRAME_SECONDS))
     const driven = lean.pitch
     // The frame after the drive is the drive's own: the settle stays out of it.
     leanSettle(lean, at(), TANK, ground, FRAME_SECONDS)

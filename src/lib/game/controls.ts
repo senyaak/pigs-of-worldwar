@@ -43,6 +43,11 @@ export interface Held {
   walk: number
   /** −1 left, 0, +1 right. */
   turn: number
+  /** Whether any of the four walk keys is down — a pair that cancels to 0 on
+   * its axis included. The exe's input word keeps them as four bits, and the
+   * guided missile reads the stick only while none is down (0x4948EE,
+   * `weapons/missiles.md`). */
+  walkKeys: boolean
   /** −1 down, 0, +1 up — the dedicated aim keys only. */
   aim: number
   /** Whether the aim-view key is down. */
@@ -68,6 +73,10 @@ export interface Intent {
   /** What drives the PIG. */
   walk: number
   turn: number
+  /** Whether a walk key is down at all (`Held['walkKeys']`). Only the
+   * missile's set hands it over — the one reader (lib/game/guided.ts) — and
+   * false everywhere else. */
+  walkKeys: boolean
   /** What points the weapon. */
   aim: number
   /** Whether the scene should be down the sights. */
@@ -255,6 +264,7 @@ export function wakes(held: Held, verbs: number): boolean {
 const STILL: Intent = {
   walk: 0,
   turn: 0,
+  walkKeys: false,
   aim: 0,
   sighting: false,
   firing: false,
@@ -313,7 +323,14 @@ export function readControls(mode: ControlMode, held: Held): Intent {
   // the pig (lib/game/battle/steer.ts). No aim and no aim view — the camera
   // is riding the missile.
   if (mode === 'steering') {
-    return { ...STILL, walk: held.walk, turn: held.turn, firing: held.firing, fired: held.fired }
+    return {
+      ...STILL,
+      walk: held.walk,
+      turn: held.turn,
+      walkKeys: held.walkKeys,
+      firing: held.firing,
+      fired: held.fired
+    }
   }
   // …and `ending` beside them for the same reason `starting` is there: any input
   // resolves the beat and the axes are never asked for in it.
@@ -329,6 +346,7 @@ export function readControls(mode: ControlMode, held: Held): Intent {
     return {
       walk: 0,
       turn: held.turn,
+      walkKeys: false,
       aim: held.aim !== 0 ? held.aim : held.walk,
       sighting: true,
       firing: held.firing,
@@ -346,6 +364,7 @@ export function readControls(mode: ControlMode, held: Held): Intent {
   return {
     walk: held.walk,
     turn: held.turn,
+    walkKeys: false,
     aim: held.aim,
     sighting: held.sighting,
     firing: held.firing,
