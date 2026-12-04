@@ -27,16 +27,22 @@ import {
   LAUNCH_SPEED,
   STEER,
   createGuided,
+  flyTurn,
   padTurn,
   pitchBy,
+  stickTurn,
   yawBy
 } from '../src/lib/game/guided'
+import type { GuidedInput } from '../src/lib/game/guided'
+import { STILL_STICK, passStick, readStick, stillPair } from '../src/lib/game/stick'
+import type { StickBytes } from '../src/lib/game/stick'
 import { modeOf, readControls } from '../src/lib/game/controls'
 import type { Held, Situation } from '../src/lib/game/controls'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { LAUNCH_HOLD } from '../src/lib/game/bodyTouch'
 import type { Bodies } from '../src/lib/game/bodyTouch'
 import { SKILL } from '../src/lib/game/skills'
+import { steerMissile } from '../src/lib/game/battle/steer'
 import { endsTurn } from '../src/lib/game/spend'
 import { yawOfHeading } from '../src/lib/game/targeting'
 import { TILE_WATER } from '../src/lib/formats/pmg'
@@ -106,6 +112,23 @@ const rig = (
   return { guided, events, frame, blasts }
 }
 
+/** The keys' axes as the steering set hands them over, the stick at rest —
+ * a key is down exactly when its axis is off rest. */
+const keys = (walk: number, turn: number): GuidedInput => ({
+  walk,
+  turn,
+  walkKeys: walk !== 0 || turn !== 0,
+  stick: STILL_STICK
+})
+
+/** No walk key down, the stick at (x, y). */
+const stick = (x: number, y: number): GuidedInput => ({
+  walk: 0,
+  turn: 0,
+  walkKeys: false,
+  stick: [x, y, 0, 0]
+})
+
 /** Frames until it is gone, at most `limit`. */
 const flyOut = (frame: () => void, live: () => boolean, limit: number): number => {
   let frames = 0
@@ -169,7 +192,7 @@ test('the walk keys fly it 0x40 a frame: UP noses it down, LEFT adds to the yaw'
   const { guided, frame } = rig([pig])
   guided.launch(pig, AIM_45)
   const yaw0 = guided.state().missile!.yaw
-  guided.steer(1, -1)
+  guided.steer(keys(1, -1))
   for (let k = 1; k <= 4; k++) {
     frame()
     const now = guided.state().missile!
@@ -177,11 +200,122 @@ test('the walk keys fly it 0x40 a frame: UP noses it down, LEFT adds to the yaw'
     expect(now.yaw).toBe((yaw0 + k * STEER) & 0xfff)
   }
   // Let go, and it holds the line it was turned onto.
-  guided.steer(0, 0)
+  guided.steer(keys(0, 0))
   const held = guided.state().missile!
   frame()
   expect(guided.state().missile!.pitch).toBe(held.pitch)
   expect(guided.state().missile!.yaw).toBe(held.yaw)
+})
+
+test('R1 the stick turns it by half its bytes: +Y/2 on the pitch, −X/2 on the yaw', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles.md, frontend/analog-input.md, 0x4947FB..0x494831 —
+  // each byte halved toward zero (cdq, sub, sar 1); 0x494900..0x494915 the
+  // pitch takes +Y/2, 0x494923..0x494938 the yaw −X/2.
+  expect(stickTurn([127, 0, 0, 0])).toEqual({ pitch: 0, yaw: -63 })
+  expect(stickTurn([-127, 0, 0, 0])).toEqual({ pitch: 0, yaw: 63 })
+  expect(stickTurn([0, 127, 0, 0])).toEqual({ pitch: 63, yaw: 0 })
+  expect(stickTurn([0, -127, 0, 0])).toEqual({ pitch: -63, yaw: 0 })
+  // Toward zero, not down: −9 halves to −4.
+  expect(stickTurn([9, -9, 0, 0])).toEqual({ pitch: -4, yaw: -4 })
+  // As fast as a key at full push, give or take one: 63 against 0x40.
+  expect(STEER - Math.abs(stickTurn([127, 127, 0, 0]).yaw)).toBe(1)
+})
+
+test('R1 the stick pushed fully right turns its yaw by −63 a frame, no key held', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles.md, 0x494923..0x494938 — Yaw(−X/2), X = 127 a full
+  // push (frontend/analog-input.md, 0x45D9C3..0x45D9F5).
+  const [pig] = field({ x: 0, z: 0 })
+  const { guided, frame } = rig([pig])
+  guided.launch(pig, AIM_45)
+  const start = guided.state().missile!
+  guided.steer(stick(127, 0))
+  for (let k = 1; k <= 3; k++) {
+    frame()
+    const now = guided.state().missile!
+    expect(now.yaw).toBe((start.yaw - 63 * k) & 0xfff)
+    expect(now.pitch).toBe(start.pitch)
+  }
+})
+
+test('R1 the stick pulled fully back noses it up by 63 a frame, refused past straight up', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles.md, 0x494900..0x494915 — Pitch(+Y/2), Y = 127 the
+  // stick pulled back; 0x435EB0 refuses a sum at or past 0x400, straight up.
+  const [pig] = field({ x: 0, z: 0 })
+  const { guided, frame } = rig([pig])
+  guided.launch(pig, AIM_45)
+  const start = guided.state().missile!
+  guided.steer(stick(0, 127))
+  // 512 + 8 × 63 = 1016, the last step short of 1024 (0x400).
+  for (let k = 1; k <= 8; k++) {
+    frame()
+    expect(guided.state().missile!.pitch).toBe(AIM_45 + 63 * k)
+  }
+  frame()
+  frame()
+  expect(guided.state().missile!.pitch).toBe(AIM_45 + 63 * 8)
+  expect(guided.state().missile!.yaw).toBe(start.yaw)
+})
+
+test('R1 the stick at rest in its dead centre turns nothing', { tag: '@nodata' }, () => {
+  // exe: frontend/analog-input.md, 0x45D953..0x45D981 — strictly inside
+  // ±2048 an axis is 0; weapons/missiles.md, 0x4948FB, 0x49491A — a byte of 0
+  // turns nothing.
+  const rest: StickBytes = readStick(2000, -2000, false).bytes
+  expect(stickTurn(rest)).toEqual({ pitch: 0, yaw: 0 })
+  const [pig] = field({ x: 0, z: 0 })
+  const { guided, frame } = rig([pig])
+  guided.launch(pig, AIM_45)
+  const start = guided.state().missile!
+  guided.steer({ walk: 0, turn: 0, walkKeys: false, stick: rest })
+  for (let k = 0; k < 5; k++) frame()
+  expect(guided.state().missile!.pitch).toBe(start.pitch)
+  expect(guided.state().missile!.yaw).toBe(start.yaw)
+})
+
+test('R1 while a walk key is down the stick is not read — a cancelling pair included', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles.md, 0x4948EE — `test [game+0x440], 0xF`: with any
+  // of the four direction bits down the handler returns before the stick.
+  const full: StickBytes = [127, 127, 0, 0]
+  // UP held, the stick full right and back: only UP's −0x40 on the pitch
+  // (0x49489D).
+  expect(flyTurn({ walk: 1, turn: 0, walkKeys: true, stick: full })).toEqual({ pitch: -STEER, yaw: 0 })
+  // Both of a pair down: the keys do nothing (0x494890..0x494897,
+  // 0x4948B4..0x4948BB) and the stick is still not read.
+  expect(flyTurn({ walk: 0, turn: 0, walkKeys: true, stick: full })).toEqual({ pitch: 0, yaw: 0 })
+  // Let go, and the stick is read.
+  expect(flyTurn({ walk: 0, turn: 0, walkKeys: false, stick: full })).toEqual({ pitch: 63, yaw: -63 })
+
+  const [pig] = field({ x: 0, z: 0 })
+  const { guided, frame } = rig([pig])
+  guided.launch(pig, AIM_45)
+  const start = guided.state().missile!
+  guided.steer({ walk: 0, turn: -1, walkKeys: true, stick: full })
+  frame()
+  expect(guided.state().missile!.yaw).toBe((start.yaw + STEER) & 0xfff)
+  expect(guided.state().missile!.pitch).toBe(start.pitch)
+
+  // The steering set hands over whether a key is down, which the axes lose
+  // when a pair cancels (lib/game/controls.ts).
+  const pair: Held = { walk: 0, turn: 0, walkKeys: true, aim: 0, sighting: false, firing: false, fired: false }
+  expect(readControls('steering', pair).walkKeys).toBe(true)
+  // …and only it: no other set reads the stick through this.
+  expect(readControls('battle', pair).walkKeys).toBe(false)
+})
+
+test('R1 the battle hands the missile this pass\'s stick bytes', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles.md, 0x4947FB — the handler reads `[game+0x444]`,
+  // this pass's bytes, not last pass's `[game+0x44C]`
+  // (frontend/analog-input.md).
+  const [pig] = field({ x: 0, z: 0 })
+  const { guided, frame } = rig([pig])
+  guided.launch(pig, AIM_45)
+  const start = guided.state().missile!
+  const pair = stillPair()
+  passStick(pair, [127, 0, 0, 0])
+  passStick(pair, [-127, 0, 0, 0])
+  steerMissile({ guided, intent: { walk: 0, turn: 0, walkKeys: false, aim: 0 }, stick: pair })
+  frame()
+  expect(guided.state().missile!.yaw).toBe((start.yaw + 63) & 0xfff)
 })
 
 test('the nose never goes vertical: the turn that would take it there is refused', { tag: '@nodata' }, () => {
@@ -243,7 +377,7 @@ test('flown into the ground it goes off; into water it goes out', { tag: '@nodat
     const { guided, frame, events, blasts } = rig([pig], { wet })
     guided.launch(pig, AIM_45)
     // Nose it down, hard.
-    guided.steer(1, 0)
+    guided.steer(keys(1, 0))
     flyOut(frame, () => guided.live(), 200)
     expect(guided.live()).toBe(false)
     if (wet) {
@@ -356,10 +490,11 @@ test('while it flies the walk keys are its own control set, and FIRE still answe
     sighting: false
   }
   expect(modeOf(situation)).toBe('steering')
-  const held: Held = { walk: 1, turn: -1, aim: 1, sighting: true, firing: true, fired: true }
+  const held: Held = { walk: 1, turn: -1, walkKeys: true, aim: 1, sighting: true, firing: true, fired: true }
   expect(readControls('steering', held)).toEqual({
     walk: 1,
     turn: -1,
+    walkKeys: true,
     aim: 0,
     sighting: false,
     firing: true,

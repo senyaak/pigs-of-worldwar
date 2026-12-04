@@ -81,6 +81,7 @@ import type { Firing } from './shot'
 import type { Strikes } from './strikes'
 import { passStick } from './stick'
 import type { StickBytes } from './stick'
+import type { Intent } from './controls'
 import type { Sacrifice } from './suicide'
 import type { FirstAid } from './firstAid'
 import type { Shockwave } from './shockwave'
@@ -253,8 +254,9 @@ export interface Battle {
    * shore — the gate a death waits behind before it plays out
    * (lib/game/corpses.ts). */
   stageStill(): boolean
-  /** Tank controls: walk -1|0|1 (back/stop/forward), turn -1|0|1. */
-  setIntent(walk: number, turn: number): void
+  /** Tank controls: walk -1|0|1 (back/stop/forward), turn -1|0|1, and
+   * whether a walk key is down at all (`Intent['walkKeys']`). */
+  setIntent(walk: Intent['walk'], turn: Intent['turn'], walkKeys: Intent['walkKeys']): void
   /** This pass's stick bytes; last pass's are kept beside them
    * (lib/game/stick.ts). */
   setStick(bytes: StickBytes): void
@@ -529,9 +531,10 @@ export function createBattle(parts: BattleParts): Battle {
     focus: (pig) => focus(core, pig),
     stageStill: () => stageStill(core),
     view: () => viewOf(core),
-    setIntent(walk, turn) {
+    setIntent(walk, turn, walkKeys) {
       intent.walk = walk
       intent.turn = turn
+      intent.walkKeys = walkKeys
     },
     setStick: (bytes) => passStick(core.stick, bytes),
     jump() {

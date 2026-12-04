@@ -126,9 +126,9 @@ test('the proving ground builds out of the install and steps — no renderer in 
 
   // Some seconds of battle, with the pig walking down the strip.
   game.cutTurnStart()
-  engine.battle.setIntent(1, 0)
+  engine.battle.setIntent(1, 0, true)
   for (let frame = 0; frame < 15 * 3; frame++) engine.update(FRAME)
-  engine.battle.setIntent(0, 0)
+  engine.battle.setIntent(0, 0, false)
   for (let frame = 0; frame < 15 * 3; frame++) engine.update(FRAME)
 
   // Every pig stands on the ground.

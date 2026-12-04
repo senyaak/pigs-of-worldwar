@@ -11,6 +11,7 @@ import { TIP_LIFT, barrelBearing, barrelOf, barrelTip } from '../barrel'
 import type { BattleParts } from '../battle'
 import { localBrain } from '../brainPort'
 import type { BrainPort } from '../brainPort'
+import type { Intent } from '../controls'
 import { drowns } from '../drowning'
 import { createEjects } from '../ejectPig'
 import type { Ejects } from '../ejectPig'
@@ -50,8 +51,9 @@ export interface BattleCore extends BattleParts {
   everyone: () => Pig[]
   /** The walk and the turn the keys, or the machine's hands, last asked for —
    * and the aim keys, which a targeting view reads as PAGE UP and PAGE DOWN
-   * (lib/game/homingAim.ts). */
-  intent: { walk: number; turn: number; aim: number }
+   * (lib/game/homingAim.ts). `walkKeys` is whether a walk key is down at all,
+   * a cancelling pair included (`Intent['walkKeys']`). */
+  intent: Pick<Intent, 'walk' | 'turn' | 'walkKeys' | 'aim'>
   /** The stick's bytes, this pass's and last pass's (lib/game/stick.ts). */
   stick: StickPair
   sights: Sights
@@ -107,7 +109,7 @@ export function createCore(parts: BattleParts): BattleCore {
   /** Every pig on the map, as bodies to walk into. */
   const everyone = (): Pig[] => game.players.flatMap((player) => player.pigs)
 
-  const intent = { walk: 0, turn: 0, aim: 0 }
+  const intent: BattleCore['intent'] = { walk: 0, turn: 0, walkKeys: false, aim: 0 }
   /** Where the weapon points, the tremor that rides it and the sniper's zoom —
    * one thing, because they only ever move together (lib/game/sights.ts). */
   const sights = createSights(parts.random)
@@ -279,6 +281,9 @@ export function createCore(parts: BattleParts): BattleCore {
     intent(walk, turn) {
       intent.walk = walk
       intent.turn = turn
+      // A brain never holds both keys of a pair: a key is down exactly when
+      // its axis is off rest.
+      intent.walkKeys = walk !== 0 || turn !== 0
     },
     aimStep: sights.push,
     fire: applyFiring,
