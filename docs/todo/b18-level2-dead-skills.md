@@ -31,9 +31,9 @@ pilot may do once ashore waits on a read (senyaak/pigs-disasm#233).
 The four burst guns, 8 RIFLE BURST, 9 MACHINE GUN, 10 HEAVY M-GUN and 14 FLAME
 THROWER, loose their bursts now
 ([../facts/weapons/bursts.md](../facts/weapons/bursts.md)), and the gun bench
-pins them (`e2e/000/proving-bench-guns.spec.ts`). `18 TRANQUILLISER DART` flies
-and hurts like a rifle round with no tranquillising behind it — there is no stun
-status in the engine, only `poison.ts`.
+pins them (`e2e/000/proving-bench-guns.spec.ts`). `18 TRANQUILLISER DART`
+freezes the pig it hits now
+([../facts/weapons/gas.md](../facts/weapons/gas.md) § 24 FREEZE).
 
 **Two things this left open on purpose.** SUICIDE's camera mode **2** (7500,
 level) is still not built, so blowing yourself up moves nothing but the shake —

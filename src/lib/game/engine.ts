@@ -633,6 +633,9 @@ export function createEngine(parts: EngineParts): Engine {
     { pigs, targets, present, query, training, random, fling, groundNormal, soak, pose, buildings },
     bus.emit
   )
+  /** The freeze's bit (lib/game/freeze.ts) — before the guns, because a
+   * tranquilliser dart's round sets it as well as the canister's cloud. */
+  const freeze = createFreeze(bus.emit)
   /** What a GUN does: the flight, the substepping and every verdict about what
    * was hit (lib/game/bullets.ts). */
   const shots = createBullets(
@@ -647,6 +650,7 @@ export function createEngine(parts: EngineParts): Engine {
       pose,
       random,
       soak,
+      freeze,
       // A round stopped in a hull's box hurts it (lib/game/hullDamage.ts).
       hulls: buildings.hulls,
       // A bullet shoves the body it hits (SHOT_SHOVE, lib/game/bullets.ts),
@@ -664,8 +668,6 @@ export function createEngine(parts: EngineParts): Engine {
   /** The gas's bit on a pig, and the ten points a turn it costs — before the
    * grenades, because the canister's clouds are what set it. */
   const poison = createPoison({ training }, bus.emit)
-  /** …and the freeze's bit (lib/game/freeze.ts). */
-  const freeze = createFreeze(bus.emit)
   /**
    * Whether ANY status bit is up on a pig — what the exe's generic tests read
    * off `[pig+0x3A4]` as a whole: the sneeze of a pig hurt with one on

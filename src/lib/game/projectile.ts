@@ -237,6 +237,9 @@ const GUNS: Record<number, Projectile> = {
   /** 17 MEDIC DART — damage 0 ("it heals, so it must not hurt") and the heal
    * arm's own cap of forty points (`heal` above). */
   17: { id: 424, kind: 36, speed: 300, life: 30, damage: 0, blast: 0, heal: 0x1400 },
+  /** 18 TRANQUILLISER DART — the rifle round's row (20 points, 30 frames) on
+   * kind 0x36, whose hit also sets the FREEZE bit (`FREEZING_ROUNDS`,
+   * lib/game/freeze.ts; `weapons/medic.md` § 18 TRANQUILLISER DART). */
   18: { id: 442, kind: 54, speed: 300, life: 30, damage: 2560, blast: 0 }
 }
 
