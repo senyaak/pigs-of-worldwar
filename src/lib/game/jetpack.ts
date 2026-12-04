@@ -51,6 +51,7 @@ import type { DropState } from './parachute'
 import { WORLD_LIMIT, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import { skipsOnWater } from './waterContact'
+import { SINK_FRAMES, SINK_STEP } from './waterSink'
 import { bodyMet } from './bodyTouch'
 import { boxCorner, reaches, sweepPush } from './blastSweep'
 import type { Sweep } from './blastSweep'
@@ -111,14 +112,6 @@ export const PACK_DAMAGE = 2560
 /** The pilot is lifted 180 off the pack before it is thrown (0x434F2D) —
  * and by the same 180 when the water puts the pack out (0x437D98). */
 export const THROW_LIFT = fromExeY(180)
-
-/** A doused pack SINKS: the body's y lowered by 0x20 every frame
- * (0x435FA8..0x435FE0) for the 0x19 frames the douse sets its counter to
- * (`[pack+0x86] = 0x19`, 0x437D34), and at zero it is finished, quietly
- * (state 6, 0x435FF0; Detonate's quiet tail 0x4357F9). A height, so through
- * `fromExeY`. */
-export const SINK_STEP = fromExeY(0x20)
-export const SINK_FRAMES = 0x19
 
 /** Letting go (0x435CD3..0x435DAB): the pack turns round, jumps 356 along
  * the new heading and is SET going at half its launch speed. */
