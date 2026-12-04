@@ -5,7 +5,7 @@ Skill 34. No class kit holds it; placed crates hand it over (crate byte 31,
 presses, `lib/game/targetView.ts` the view, `lib/game/homingAim.ts` the two
 held for the battle, and `lib/game/homing.ts` the flight; the fire ladder
 answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
-`unit/homing.spec.ts`, `unit/targetView.spec.ts`,
+`unit/homing.spec.ts`, `unit/snapObjects.spec.ts`, `unit/targetView.spec.ts`,
 `e2e/002/homing-view.spec.ts`.
 
 - `[exe]` **Taking it in hand opens a targeting view** — the camera goes up
@@ -40,7 +40,14 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
 - `[exe]` **The target snaps onto a pig** standing strictly within 1024 of
   the point, measured flat — the nearest, a dead one included, a gone one not
   — and becomes that pig's position; with no pig in reach, onto the nearest
-  vehicle, building, breakable or pickup the same way (0x497B40). A pig it
+  vehicle, building, breakable prop or pickup the same way, each by its own
+  position (0x497B40; the second pass 0x497D45..0x497D84). The breakable
+  props are every record of the breakable class still standing — a tree, a
+  bush, a piece of a house, a training dummy (`lib/game/snapObjects.ts`): a
+  broken one is off the exe's object list (`anim/moment-sounds.md` § A thing
+  breaking, 0x48DBA0, 0x4A8985..0x4A899F), and one the map's script still
+  holds back is on it (`tutorial/ending.md` § What ENDS a training mission),
+  since the pass tests the body type alone. A pig it
   snaps onto squeals (`P_SQUEA1`, volume 90, pitch 120, 0x497F06). The
   acting pig is a pig like any other here: a press with the cursor not
   moved snaps onto the shooter itself. The camera goes back SNAPPING to the
@@ -91,10 +98,6 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   placement leaves (effect 5 at the target, 0x493A4F — what it looks like is
   not read, `weapons/targeting.md` § Still open), and the missile on screen:
   its model, trail, launch and burst sounds, and camera mode 0x0A riding it.
-- `[gap]` **The snap's breakables**: the snap's second pass takes the
-  buildings, vehicles and pickups (the record positions of
-  `lib/game/indoors.ts` and the crates on the ground), not yet the
-  breakable props, body type 0x135A (senyaak/pigs-of-worldwar#52).
 - `[gap]` **Whether the skill menu opens while the view is up** is not read:
   the menu's key is not followed to the handler that answers it, so it is
   not known whether 0x495690 standing in for 0x492820 (0x4916DA) takes it
