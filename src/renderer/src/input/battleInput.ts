@@ -170,6 +170,10 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
   const heldBy = (test: (action: Action) => boolean): Held => ({
     walk: (test('walkForward') ? 1 : 0) - (test('walkBack') ? 1 : 0),
     turn: (test('turnRight') ? 1 : 0) - (test('turnLeft') ? 1 : 0),
+    // …and whether any of the four is down, which the axes lose when a pair
+    // cancels: the guided missile reads the stick only while none is
+    // (lib/game/guided.ts).
+    walkKeys: test('walkForward') || test('walkBack') || test('turnLeft') || test('turnRight'),
     aim: (test('aimUp') ? 1 : 0) - (test('aimDown') ? 1 : 0),
     // G is the AIM VIEW and it is HELD — the original tests its two pad bits
     // every frame and puts the remembered camera mode back the frame they go up
@@ -449,7 +453,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     // dead spacebar. The ending reads exactly one thing (leaveMission, via
     // the 'ending' control set below), so it is read.
     if (battle.situation().computerTurn && !battle.situation().ending) {
-      battle.setIntent(0, 0)
+      battle.setIntent(0, 0, false)
       battle.setStick(STILL_STICK)
       battle.setAim(0)
       battle.setSighting(false)
@@ -480,7 +484,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     } else {
       stepped = { x: 0, y: 0 }
     }
-    battle.setIntent(intent.walk, intent.turn)
+    battle.setIntent(intent.walk, intent.turn, intent.walkKeys)
     battle.setStick(stick.bytes)
     battle.setAim(intent.aim)
     battle.setSighting(intent.sighting)

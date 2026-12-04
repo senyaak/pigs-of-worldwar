@@ -13,8 +13,8 @@ import {
 } from '../src/renderer/src/input/actions'
 import type { Held, Situation } from '../src/lib/game/controls'
 
-const still: Held = { walk: 0, turn: 0, aim: 0, sighting: false, firing: false, fired: false }
-const driving = (over: Partial<Held> = {}): Held => ({ ...still, walk: 1, turn: 1, ...over })
+const still: Held = { walk: 0, turn: 0, walkKeys: false, aim: 0, sighting: false, firing: false, fired: false }
+const driving = (over: Partial<Held> = {}): Held => ({ ...still, walk: 1, turn: 1, walkKeys: true, ...over })
 
 const at = (over: Partial<Situation> = {}): Situation => ({
   ending: false,

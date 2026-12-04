@@ -13,6 +13,8 @@
 // - the walk keys fly it, 0x40 of a turn (5.6°) a frame on either axis: UP
 //   noses it down, DOWN noses it up, LEFT and RIGHT turn it. Its nose never
 //   goes vertical (`pitchBy`);
+// - with no walk key down, a joystick's stick flies it instead, half its
+//   bytes a frame — back noses it up, right turns it right (`stickTurn`);
 // - it goes off on whatever it touches — the ground, a pig, a box, a crate —
 //   after 750 frames and up to seven more of flight, or the moment FIRE is
 //   pressed again: 75 points at the core over a field of 2048, effect 0x48.
@@ -42,8 +44,11 @@ import type { TerrainQuery } from './terrain'
 import type { Mines } from './mines'
 import type { Random } from './random'
 import type { Pig } from './game'
+import type { Intent } from './controls'
 import type { Emit } from './events'
 import { SKILL } from './skills'
+import { STILL_STICK } from './stick'
+import type { StickByte, StickBytes } from './stick'
 import { ANGLE_UNITS, yawOfHeading } from './targeting'
 
 /** Kind 34, id 422 — record +0x10 of skill 16, less 388. */
@@ -108,6 +113,46 @@ export function padTurn(walk: number, turn: number): { pitch: number; yaw: numbe
   }
 }
 
+/** One of the stick's bytes halved, rounded toward zero as the handler
+ * rounds it (0x4947FB..0x494831). */
+const half = (byte: StickByte): number => Math.trunc(byte / 2)
+
+/**
+ * What the stick does to the missile in one frame (`weapons/missiles.md`,
+ * `frontend/analog-input.md`; 0x4948FB..0x494938): the pitch takes **+Y/2**
+ * and the yaw **−X/2**, so back on the stick (Y +127) noses it up by 63 and
+ * full right (X +127) turns it right by 63 — the keys' senses, in proportion,
+ * as fast as a key at full push. A byte of 0 turns nothing: the exe skips the
+ * call (0x4948FB, 0x49491A).
+ */
+export function stickTurn(stick: StickBytes): { pitch: number; yaw: number } {
+  const [x, y] = stick
+  return { pitch: half(y), yaw: 0 - half(x) }
+}
+
+/** What the player's hands are on, as the missile reads them each frame. */
+export interface GuidedInput {
+  /** The walk keys' axes, as the control set hands them over
+   * (lib/game/controls.ts). */
+  walk: Intent['walk']
+  turn: Intent['turn']
+  /** Whether any of the four walk keys is down, a pair that cancels
+   * included — the input word's bits 0xF (`Intent['walkKeys']`). */
+  walkKeys: Intent['walkKeys']
+  /** This pass's stick bytes, `[game+0x444]` (lib/game/stick.ts). */
+  stick: StickBytes
+}
+
+/** The handler's whole steer (0x494888..0x494938): the keys while any walk
+ * key is down — and then the stick is not read at all, even when the keys
+ * cancel (0x4948EE) — else the stick. */
+export const flyTurn = (input: GuidedInput): { pitch: number; yaw: number } =>
+  input.walkKeys ? padTurn(input.walk, input.turn) : stickTurn(input.stick)
+
+/** Hands off everything: what a launch, a reset and a fresh missile start
+ * from. */
+const LET_GO: GuidedInput = { walk: 0, turn: 0, walkKeys: false, stick: STILL_STICK }
+
 export interface GuidedWorld extends BlastWorld {
   query: TerrainQuery
   /** The map's boxes and its crates: touching one is a contact like any
@@ -163,9 +208,9 @@ export interface Guided {
    * its heading. False while one is still up, or when the hand cannot be
    * posed. */
   launch(pig: Pig, aim: number): boolean
-  /** The walk keys as they are held now — what the next frames turn it by
-   * (`padTurn`). */
-  steer(walk: number, turn: number): void
+  /** The walk keys and the stick as they are now — what the next frames turn
+   * it by (`flyTurn`). */
+  steer(input: GuidedInput): void
   /** A fresh FIRE press: it goes off where it is. True when there was one to
    * set off — state 4 is never 0 or 6, so the hand-detonate's entry lets it
    * through from its first frame (0x435BB3..0x435BCD). */
@@ -180,8 +225,8 @@ export interface Guided {
 
 export function createGuided(world: GuidedWorld, emit: Emit): Guided {
   let missile: Missile | null = null
-  /** The keys, as last handed over. */
-  let held = { walk: 0, turn: 0 }
+  /** The keys and the stick, as last handed over. */
+  let held: GuidedInput = LET_GO
   /** Real time not yet stepped, against `FRAME_SECONDS`. */
   let carry = 0
 
@@ -251,7 +296,7 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
   /** One exe frame: the pad, state 4, the physics step and what it meets. */
   const step = (one: Missile): void => {
     one.timer += 1
-    const turn = padTurn(held.walk, held.turn)
+    const turn = flyTurn(held)
     if (turn.pitch !== 0) one.pitch = pitchBy(one.pitch, turn.pitch)
     if (turn.yaw !== 0) one.yaw = yawBy(one.yaw, turn.yaw)
     aim(one)
@@ -295,13 +340,13 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
         by: pig.id
       }
       aim(missile)
-      held = { walk: 0, turn: 0 }
+      held = LET_GO
       carry = 0
       emit({ kind: 'fired', skill: SKILL.GUIDED_MISSILE })
       return true
     },
-    steer(walk, turn) {
-      held = { walk, turn }
+    steer(input) {
+      held = input
     },
     detonate() {
       if (!missile) return false
@@ -338,7 +383,7 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
     }),
     reset() {
       missile = null
-      held = { walk: 0, turn: 0 }
+      held = LET_GO
       carry = 0
     }
   }

@@ -61,5 +61,10 @@ never lets go of a key.
 - `[gap]` **The second test of the flag, `[game+0x43C]` = 1, is not built**:
   what that state is was not read (`frontend/analog-input.md` § Still open;
   senyaak/pigs-disasm#268).
-- `[gap]` **Nothing reads the bytes yet**: the walk and the turn, the guided
-  missile and the sights are their own issues (#429, #385, #430).
+- `[gap]` **The walk, the turn and the sights do not read the bytes yet**:
+  their own issues (#429, #430). The guided missile does
+  ([weapons/guided-missile.md](weapons/guided-missile.md)).
+- `[exe]` **A walk key down is a bit of its own**, not only an axis: the input
+  word keeps the four, and a pair held together is two bits down though the
+  axis cancels to rest (0x4948EE). `Held['walkKeys']` carries it
+  (`lib/game/controls.ts`).

@@ -253,7 +253,7 @@ test('the acting pig cannot walk or jump past the line', async () => {
   const { engine, acting } = battle()
   const z = openEdge()
   engine.battle.warp(WORLD_LIMIT - 300, z, EAST)
-  engine.battle.setIntent(1, 0)
+  engine.battle.setIntent(1, 0, true)
   let furthest = 0
   for (let step = 0; step < 300; step++) {
     if (step % 30 === 0) engine.battle.jump()

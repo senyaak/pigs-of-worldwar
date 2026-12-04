@@ -698,6 +698,16 @@ export const fuseSeconds = (row: Lob, random: () => number = Math.random): numbe
     : fromExeFrames(row.arming + row.fuse + Math.floor(random() * (FUSE_JITTER + 1)))
 
 /**
+ * Whether the shot is out of state 0, its row's +0x14 frames of ARMING: the
+ * constructor starts a row with arming frames in state 0 and one without
+ * straight in its own class (0x43200C, `weapons/cluster.md`). Both readers of
+ * the state ask this: the body touch, which takes state 2 alone (0x438462,
+ * lib/game/bodyTouch.ts), and the hand-detonate, which turns state 0 away
+ * (0x435BB3..0x435BC0, `weapons/missiles.md`; lib/game/lobs.ts).
+ */
+export const armed = (shot: Lobbed, row: Lob): boolean => shot.age >= fromExeFrames(row.arming)
+
+/**
  * The blast, DECODED end to end — `0x48CBA0`, which `Pig::OnHit`'s
  * effect arm calls to work out how much (0x4778e8).
  *
