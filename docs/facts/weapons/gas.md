@@ -1,4 +1,4 @@
-# The gas canisters: 26 POISON and 24 FREEZE
+# The gas canisters: 26 POISON, 24 FREEZE and 25 MADNESS
 
 - `[exe]` **The POISON GAS (26) STREAMS, and its pop is not a blast.** The
   canister lets a green cloud go every 5th frame from frame 15 of its flight
@@ -111,3 +111,65 @@ for the whole side.
   takes a round before the pig (`lib/game/hide.ts`), which is its own order,
   not the exe's:
   [senyaak/pigs-disasm#302](https://github.com/senyaak/pigs-disasm/issues/302).
+
+## 25 MADNESS
+
+Skirmish only: crates on DBOWL, CMASS and DEMO2, and the random drops
+([reachable.md](reachable.md)). The read is `weapons/gas.md` § MADNESS in the
+disasm repo.
+
+- `[exe]` **The MADNESS canister is the poison's with a RED cloud.** Kind 27's
+  arm (0x436671) streams effect 0x5F on the poison's beat, the destructor's
+  slot 27 (0x435AD8 = 0x432C85) is one last 0x5F and the same pop; 0x5F is
+  particle type 0x21, (22,3,0) five-bit (0x48B3B4). The first touch of a throw
+  is FIFTEEN points flat (0x477A40, 1920 at 0x4C2474), cause 0, the squeal and
+  NO clip; every touch writes the madness timer, 250 frames (0x477B09), after
+  the damage, so each cloud rewinds it. `MADNESS_GAS_EFFECT` in
+  `lib/game/effects.ts`, `lib/game/gas.ts`, `lib/game/madness.ts`;
+  `unit/gas.spec.ts`, `e2e/002/madness-paint.spec.ts`.
+- `[exe]` **A disguised pig is out of its reach.** The touch's own unhide
+  (0x477A3B) is never met: a HIDE pig's body is out of every sweep and the
+  decoy's arm excludes the gas ids (`weapons/espionage.md` § What reaches a
+  hidden pig at all). `unit/gas.spec.ts`.
+- `[exe]` **The timer runs only once the canister is finished.** It counts
+  while the pig is released (0x46D214), and the one writer of released is
+  0x437600, called by the pop (0x432D0E) and by the sinking (0x437D70): it
+  releases every pig and hands the camera to the last with a running timer
+  (0x49EC20). So a pig caught while the canister flies twitches in place
+  (`Pig::Turn(rand & 0x3F − 0x20)`, 0x46D2CD) and shrieks (`P_MAD1`/`P_MAD2`
+  at 40, one frame in sixteen, 0x46D2E9..0x46D3AD), and from the pop runs:
+  `Pig::Walk(0x40)` every frame (0x46D47C) and, one frame in sixteen, a fart
+  (`P_FART1..3` at 50..65) and `Pig::TryJump` (0x46D486..0x46D53A), for 250
+  frames, ten seconds. It runs off ledges and into water like any walk.
+  `lib/game/madRun.ts`; `unit/madness.spec.ts`, `e2e/002/madness.spec.ts`.
+- `[exe]` **It runs at full speed on the healthy run clip, however hurt.**
+  `Pig::Walk` skips the wound's cut for a released pig with its timer up
+  (0x46AD25) and `UpdateMovement` keeps clip 0 for it (0x46C440, 0x46C4AF):
+  the one gas that bypasses the wound. A poisoned or frozen pig moves as its
+  health says. `movement/walk-speed.md`, `movement/clips.md`;
+  `unit/madness.spec.ts`.
+- `[exe]` **No turn starts while any pig is mad**: every frame a timer is up
+  raises `[0x537FC0]` (0x46D207), the post-blow wait's first test (0x495288).
+  The camera stays on the caught pig through the run. `settling` and
+  `stageStill` in `lib/game/battle/waits.ts`, `madLoose` in
+  `lib/game/battle/listeners.ts`; `e2e/002/madness.spec.ts`,
+  `e2e/002/madness-paint.spec.ts`.
+- `[exe]` **Any damage above zero leaves 25 frames at most** (`Pig::TakeDamage`,
+  0x467BE1), so water and gunfire end it early; a later cloud can still rewind
+  it. **A heal ends it at once** (`Pig::Heal`'s tail, 0x4680A6), and the
+  end-of-turn pass zeroes the timer and released on every pig (0x467EDE):
+  nothing remains. `lib/game/madness.ts`; `unit/madness.spec.ts`.
+- `[exe]` **A mad pig's face is wild for the whole timer**, whatever its clip:
+  eyes `3 + rand&1`, then mouth `3 + rand&1` — wide or angry eyes, an open
+  mouth or gritted teeth (0x472A23..0x472A4E, `anim/faces.md`).
+  `lib/game/face/pick.ts`; `unit/face.spec.ts`.
+- `[exe]` **Its name plate's heart keeps its colour**: the plate does not test
+  bit 4 (0x45A6C1..0x45A6DB). Any status bit, madness's included, counts for
+  the heals' gate and the end-of-turn sneeze (`afflicted` in
+  `lib/game/engine.ts`).
+- `[gap]` **The run's three effects** — 0x11 on the body every frame, 0x12 off
+  the head with each shriek, the fart's 0x24 — are not read, so not drawn; a
+  mad pig thrown out of a wall does not take the facing it was thrown
+  (0x46FC85); the AI does not price the throw (0x442B07). All three are in
+  [gas-family.md](../../todo/gas-family.md).
+

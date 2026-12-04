@@ -452,6 +452,8 @@ export interface DebugParts {
   poison: (pig: Pig['id']) => void
   /** …and the freeze's bit (lib/game/freeze.ts). */
   freeze: (pig: Pig['id']) => void
+  /** …and the madness, touched and released (lib/game/madness.ts). */
+  madden: (pig: Pig['id']) => void
   /** Each living pig's plate, in a view this big and with no lift over the
    * crown (three/squad.ts): where a pig stands on the screen. */
   plates: (width: number, height: number) => PigPlate[]
@@ -481,6 +483,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       fell: parts.fell,
       poison: parts.poison,
       freeze: parts.freeze,
+      madden: parts.madden,
       faces: () =>
         squad.members.map((soldier) => ({ id: soldier.pig.id, name: soldier.pig.name, ...soldier.face() })),
       plates: parts.plates,

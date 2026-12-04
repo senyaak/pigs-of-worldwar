@@ -7,13 +7,15 @@
 // per throw is the row's points FLAT, the Sneeze and the cloud's bit; every
 // later cloud only refreshes the bit. The pop is one last cloud and no blast.
 // FREEZE is § FREEZE there: the same canister with kind 26's numbers and the
-// cyan 0x5D cloud.
+// cyan 0x5D cloud; MADNESS is § MADNESS, kind 27's numbers and the red 0x5F,
+// whose timer and run are unit/madness.spec.ts.
 
 import { test, expect } from '@playwright/test'
 
 import { GAS_OPEN_FRAMES, GAS_PUFF_FRAMES, SNEEZE_CLIP, createGas } from '../src/lib/game/gas'
 import { createPoison } from '../src/lib/game/poison'
 import { createFreeze } from '../src/lib/game/freeze'
+import { MAD_FRAMES, createMadness } from '../src/lib/game/madness'
 import { GasCloud } from '../src/lib/game/gasCloud'
 import { blastRange, lobOf } from '../src/lib/game/grenade'
 import type { Lobbed } from '../src/lib/game/grenade'
@@ -34,6 +36,7 @@ import { terrain } from './fixture'
 
 const GAS = 26
 const FREEZE = 24
+const MADNESS = 25
 
 const pigAt = (x: number, z: number, id = 1): Pig =>
   ({
@@ -75,6 +78,7 @@ const field = (): {
   gas: ReturnType<typeof createGas>
   poison: ReturnType<typeof createPoison>
   freeze: ReturnType<typeof createFreeze>
+  madness: ReturnType<typeof createMadness>
   pigs: Pig[]
   heard: BattleEvent[]
 } => {
@@ -82,10 +86,11 @@ const field = (): {
   const heard: BattleEvent[] = []
   const poison = createPoison({ training: false }, (event) => heard.push(event))
   const freeze = createFreeze((event) => heard.push(event))
-  const gas = createGas({ pigs: () => pigs, training: false, poison, freeze }, (event) =>
+  const madness = createMadness((event) => heard.push(event))
+  const gas = createGas({ pigs: () => pigs, training: false, poison, freeze, madness }, (event) =>
     heard.push(event)
   )
-  return { gas, poison, freeze, pigs, heard }
+  return { gas, poison, freeze, madness, pigs, heard }
 }
 
 const count = (heard: BattleEvent[], kind: BattleEvent['kind']): number =>
@@ -169,7 +174,10 @@ const battleField = (): {
     scoreboard: createScoreboard()
   } as unknown as BattleCore)
   const poison = createPoison({ training: false }, bus.emit)
-  const gas = createGas({ pigs: () => everyone, training: false, poison, freeze: createFreeze(bus.emit) }, bus.emit)
+  const gas = createGas(
+    { pigs: () => everyone, training: false, poison, freeze: createFreeze(bus.emit), madness: createMadness(bus.emit) },
+    bus.emit
+  )
   const touch = (pig: Pig): void => {
     const shot = canister(fromExeFrames(GAS_OPEN_FRAMES))
     shot.x = pig.position.x
@@ -215,7 +223,7 @@ test('the cloud reaches exactly as far as the falloff gate — and not a corpse'
   expect(heard.filter((one) => one.kind === 'damaged')).toHaveLength(1)
 })
 
-for (const skill of [GAS, FREEZE]) test(`the pop of ${skill} is one last cloud and NO blast`, { tag: '@nodata' }, () => {
+for (const skill of [GAS, FREEZE, MADNESS]) test(`the pop of ${skill} is one last cloud and NO blast`, { tag: '@nodata' }, () => {
   const { gas, pigs, heard } = field()
   const thrower = pigAt(0, 0, 9)
   thrower.holding = skill
@@ -242,8 +250,9 @@ for (const skill of [GAS, FREEZE]) test(`the pop of ${skill} is one last cloud a
   lobs.update(fromExeFrames(3))
   // The hand detonator: the canister ends the way the fuse would end it.
   lobs.detonateNow(thrower.id)
-  // exe: weapons/gas.md, 0x432D2C (POISON's slot) and § FREEZE, 0x435AD4 ->
-  // 0x432C36 (FREEZE's): one last cloud and the shared pop tail 0x432D72, no 0x54.
+  // exe: weapons/gas.md, 0x432D2C (POISON's slot), § FREEZE, 0x435AD4 ->
+  // 0x432C36 (FREEZE's) and § MADNESS, 0x435AD8 -> 0x432C85 (MADNESS's): one
+  // last cloud and the shared pop tail 0x432D72, no 0x54.
   expect(count(heard, 'gasPopped')).toBe(1)
   expect(count(heard, 'gasPuffed')).toBe(1)
   expect(count(heard, 'blasted')).toBe(0)
@@ -261,10 +270,10 @@ test('R1: 23 CONFUSION GAS has no lob row; 26 POISON keeps the id-416 gas row', 
   // kind 28, and it streams the 0x5E cloud (0x4366d6).
   expect(lobOf(GAS)).toMatchObject({ id: 416, kind: 28, gas: GasCloud.Poison })
   // exe: weapons/gas.md, the record table and § FREEZE — 24 FREEZE is id 414,
-  // kind 26, streaming 0x5D (0x436628); 25 MADNESS id 415 (kind 27) keeps its
-  // row and is not built.
+  // kind 26, streaming 0x5D (0x436628); § MADNESS — 25 MADNESS is id 415, kind
+  // 27, streaming 0x5F (0x436671).
   expect(lobOf(FREEZE)).toMatchObject({ id: 414, kind: 26, gas: GasCloud.Freeze })
-  expect(lobOf(25)).toMatchObject({ id: 415, kind: 27 })
+  expect(lobOf(MADNESS)).toMatchObject({ id: 415, kind: 27, gas: GasCloud.Madness })
 })
 
 test('FREEZE streams the cyan 0x5D cloud on the poison\'s own beat', { tag: '@nodata' }, () => {
@@ -324,4 +333,104 @@ test('FREEZE reaches as far as the poison: the sweep\'s own sphere', { tag: '@no
   gas.stream(canister(fromExeFrames(GAS_OPEN_FRAMES), FREEZE))
   expect(inside.health).toBe(75 - 20)
   expect(outside.health).toBe(75)
+})
+
+test('R1: MADNESS streams the red 0x5F cloud on the poison\'s own beat', { tag: '@nodata' }, () => {
+  const { gas, heard } = field()
+  const shot = canister(fromExeFrames(GAS_OPEN_FRAMES + 2 * GAS_PUFF_FRAMES), MADNESS)
+  gas.stream(shot)
+  // exe: weapons/gas.md § MADNESS — the dispatcher sends kind 27 to its arm
+  // 0x436671, which spawns 0x5F off kind 27's row (radius 512, damage 1920).
+  const clouds = heard.filter((one) => one.kind === 'gasPuffed')
+  expect(clouds).toHaveLength(3)
+  for (const one of clouds) expect(one).toMatchObject({ cloud: GasCloud.Madness })
+  expect(lobOf(MADNESS)).toMatchObject({ damage: 1920, blast: 512, force: 0 })
+})
+
+test('R1: MADNESS — fifteen flat once per throw and the squeal, no clip, and every touch rewinds the timer', { tag: '@nodata' }, () => {
+  const { gas, madness, poison, pigs, heard } = field()
+  const caught = pigAt(300, 0)
+  pigs.push(caught)
+  const shot = canister(fromExeFrames(GAS_OPEN_FRAMES), MADNESS)
+  gas.stream(shot)
+  // exe: weapons/gas.md § MADNESS, 0x477A40 — the first touch of the throw:
+  // `TakeDamage([0x4C2474] = 1920, cause 0)`, fifteen points, no falloff call.
+  expect(caught.health).toBe(75 - 15)
+  const bitten = heard.filter((one) => one.kind === 'damaged')
+  expect(bitten).toHaveLength(1)
+  expect(bitten[0]).toMatchObject({ amount: 15, pig: caught.id, blow: true })
+  // …the squeal (it rides `damaged`, 0x59/0x5A at 70) and NO clip, unlike the
+  // other two (0x477A40..0x477B09).
+  expect(heard.some((one) => one.kind === 'clip')).toBe(false)
+  // exe: 0x477B09 — every touch: bit 4 and the timer at 250, after the damage,
+  // so the touch's own fifteen does not cut it (0x467BE1).
+  expect(madness.mad(caught)).toBe(true)
+  expect(count(heard, 'maddened')).toBe(1)
+  expect(poison.poisoned(caught)).toBe(false)
+  // `[pig+0x3B1] & 4`: later clouds of the same throw pay nothing.
+  shot.age = fromExeFrames(GAS_OPEN_FRAMES + 10 * GAS_PUFF_FRAMES)
+  gas.stream(shot)
+  expect(caught.health).toBe(75 - 15)
+  expect(count(heard, 'damaged')).toBe(1)
+  expect(count(heard, 'maddened')).toBe(1)
+})
+
+test('R1: a disguised pig is not reached by the madness cloud at all', { tag: '@nodata' }, () => {
+  const { gas, madness, pigs } = field()
+  const hidden = pigAt(300, 0)
+  hidden.hidden = true
+  pigs.push(hidden)
+  gas.stream(canister(fromExeFrames(GAS_OPEN_FRAMES), MADNESS))
+  // exe: weapons/espionage.md § What reaches a hidden pig at all — the hidden
+  // pig's body is out of the sweep (0x406A3C..0x406A42) and the decoy's arm
+  // excludes 0x5C..0x61 (0x48EB18); the madness arm's own unhide (0x477A3B)
+  // is never reached.
+  expect(hidden.health).toBe(75)
+  expect(madness.mad(hidden)).toBe(false)
+  expect(hidden.hidden).toBe(true)
+})
+
+test('R2: the madness pop releases every pig, the camera on the last caught one, before its last cloud sweeps', { tag: '@nodata' }, () => {
+  const { gas, madness, pigs, heard } = field()
+  const first = pigAt(300, 0, 1)
+  const second = pigAt(-300, 0, 2)
+  const away = pigAt(4000, 0, 3)
+  pigs.push(first, second, away)
+  const shot = canister(fromExeFrames(GAS_OPEN_FRAMES), MADNESS)
+  gas.stream(shot)
+  expect(madness.loose(first)).toBe(false)
+  // exe: weapons/gas.md § MADNESS, 0x432D0E — the pop calls 0x437600 after
+  // spawning its last cloud, which sweeps the frame after: released on every
+  // pig on the list (0x437616), the camera to each with a timer, the last
+  // holding it (0x49EC20).
+  away.position = { x: 200, y: 0, z: 0 }
+  gas.pop(shot)
+  expect(madness.loose(first)).toBe(true)
+  expect(madness.loose(second)).toBe(true)
+  expect(heard.filter((one) => one.kind === 'madLoose')).toEqual([{ kind: 'madLoose', pig: second.id }])
+  // …and the pig only that last cloud caught is mad and already released.
+  expect(madness.mad(away)).toBe(true)
+  expect(madness.loose(away)).toBe(true)
+})
+
+test('R2: a sinking madness canister releases them too, once; a poison pop releases nobody', { tag: '@nodata' }, () => {
+  const { gas, madness, pigs, heard } = field()
+  const caught = pigAt(300, 0)
+  pigs.push(caught)
+  const shot = canister(fromExeFrames(GAS_OPEN_FRAMES), MADNESS)
+  gas.stream(shot)
+  // exe: weapons/gas.md § MADNESS, 0x437D70 — the water arm, behind its kind test.
+  gas.quench(shot)
+  gas.quench(shot)
+  expect(madness.loose(caught)).toBe(true)
+  expect(count(heard, 'madLoose')).toBe(1)
+  // exe: 0x437D69 — the kind test: a poison canister's end calls no release.
+  const other = field()
+  const bystander = pigAt(5000, 0)
+  other.pigs.push(bystander)
+  const poison = canister(fromExeFrames(GAS_OPEN_FRAMES), GAS)
+  other.gas.pop(poison)
+  other.madness.afflict(bystander)
+  expect(other.madness.loose(bystander)).toBe(false)
+  expect(MAD_FRAMES).toBe(250)
 })

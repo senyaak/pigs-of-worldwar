@@ -86,6 +86,7 @@ export const settling = ({
   corpses,
   airDrops,
   walkHome,
+  madRun,
   jetpack,
   guided,
   homing,
@@ -111,6 +112,9 @@ export const settling = ({
   // …and first of all a pig outside the line, standing or on its way home:
   // `[0x537FC0]`, the first test of the wait (0x495288, lib/game/walkHome.ts).
   walkHome.waiting() > 0 ||
+  // …and a pig still MAD, twitching or running: the madness arm raises the
+  // same `[0x537FC0]` every frame its timer is up (0x46D207, lib/game/madRun.ts).
+  madRun.holding() ||
   effects.busy() ||
   shots.busy() ||
   grenades.live() > 0 ||
@@ -180,12 +184,14 @@ export const stageStill = ({
   tumbles,
   airDrops,
   walkHome,
+  madRun,
   jetpack,
   guided,
   homing,
   state
 }: BattleCore): boolean =>
   walkHome.waiting() === 0 &&
+  !madRun.holding() &&
   !jetpack.live() &&
   !guided.live() &&
   !homing.live() &&

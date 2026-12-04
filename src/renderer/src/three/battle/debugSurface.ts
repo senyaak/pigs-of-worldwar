@@ -88,6 +88,16 @@ export const exposeDebug = (core: SceneCore): void => {
       if (!pig) throw new Error(`no pig ${id} to freeze`)
       engine.freeze.afflict(pig)
     },
+    // The touch, then the release a canister's end makes and the camera it
+    // hands over (lib/game/gas.ts, `madLoose`).
+    madden: (id) => {
+      const everyone = game.players.flatMap((player) => player.pigs)
+      const pig = everyone.find((one) => one.id === id)
+      if (!pig) throw new Error(`no pig ${id} to madden`)
+      engine.madness.afflict(pig)
+      const held = engine.madness.release(everyone)
+      if (held !== null) battle.announce({ kind: 'madLoose', pig: held.id })
+    },
     plates: (width, height) =>
       squad.plates(host.camera, width, height, 0, game.players.indexOf(game.currentPlayer), (pig) => ({
         poisoned: engine.poison.poisoned(pig),

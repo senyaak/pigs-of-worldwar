@@ -535,6 +535,19 @@ export const FREEZE_GAS_EFFECT: HitEffect = {
 }
 
 /**
+ * …and the MADNESS's — effect **0x5F**, the same init arm and update again,
+ * particle type 0x5F − 0x3E = **0x21**, colour **(22,3,0)** five-bit, RED
+ * (`weapons/gas.md` § The cloud itself and § MADNESS, 0x48B3B4). Everything
+ * but the colour is the poison's.
+ */
+export const MADNESS_GAS_EFFECT: HitEffect = {
+  id: 0x5f,
+  kind: 27,
+  rings: [],
+  clouds: gasStages([22, 3, 0])
+}
+
+/**
  * The MEDICINE BALL going off — effect id **0x60**, parameter row **4**, read
  * out of the exe 2026-08-28 and validated by reproducing ROW_ZERO and
  * MINE_EFFECT from their own rows through the same accessor first

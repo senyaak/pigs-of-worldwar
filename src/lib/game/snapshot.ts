@@ -82,6 +82,9 @@ export interface PigShot {
   /** Carrying the gas's bite (lib/game/poison.ts) — what the face rolls off,
    * beside the health (lib/game/face/pick.ts). */
   poisoned: boolean
+  /** Its madness timer up (lib/game/madness.ts) — what the face rolls wild off
+   * first of all (lib/game/face/pick.ts, 0x472A23). */
+  mad: boolean
 }
 
 /** Whether this pig is left out of the picture: in a shelter, under a

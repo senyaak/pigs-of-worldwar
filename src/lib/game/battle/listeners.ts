@@ -143,6 +143,17 @@ export const listen = (core: BattleCore): void => {
       // begin one for a death no blow announced (a drowning). The body may
       // go on moving — the sink — so the per-frame mirror below
       // (`corpses.watching()`, beside the crate's) keeps following it.
+      // **A MADNESS CANISTER ENDS: the camera goes to a caught pig** — the last
+      // on the list with a running timer (0x437600 -> 0x49EC20), then the hit
+      // camera (0x49F740(2, 0), 0x432D0E). The beat it runs in is the blow's
+      // own, held by `settling()` for as long as anybody is mad, and the
+      // per-frame mirror (`madRun.watching()`) keeps it on the running pig.
+      madLoose: ({ pig }) => {
+        const loose = everyone().find((one) => one.id === pig)
+        if (!loose) return
+        if (state.aftermath) watchAftermath(state.aftermath, loose.position)
+        else state.aftermath = beginAftermath(loose.position)
+      },
       dying: ({ pig }) => {
         const body = everyone().find((one) => one.id === pig)?.position
         if (!body) return

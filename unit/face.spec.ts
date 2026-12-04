@@ -40,6 +40,7 @@ const cue = (over: Partial<FaceCue> = {}): FaceCue => ({
   clip: 27,
   health: 50,
   poisoned: false,
+  mad: false,
   resting: Eyes.Angry,
   ...over
 })
@@ -135,6 +136,21 @@ test.describe('a clip with an arm of its own wins, whatever the health', () => {
     ]
     for (const [clips, rolls, face] of cases) {
       for (const clip of clips) expect(pickFace(poisoned(clip), scripted(...rolls)), `clip ${clip}`).toEqual(face)
+    }
+  })
+})
+
+test.describe('the madness timer comes first, whatever the clip', () => {
+  test('R5: a mad pig rolls wide or angry eyes, then an open mouth or gritted teeth', { tag: '@nodata' }, () => {
+    // exe: anim/faces.md § The picker 0x472A20, 0x472A23 — `[pig+0x3AE] > 0`:
+    // eyes `3 + rand&1` (0x472A3B), then mouth `3 + rand&1` (0x472A4E), and out.
+    // The sneeze, the jump, the run, a death clip: the timer is tested before the clip.
+    for (const clip of [0, 9, 27, 37, 57]) {
+      const mad = cue({ clip, health: 5, poisoned: true, mad: true })
+      expect(pickFace(mad, scripted(TAILS, TAILS)), `clip ${clip}`).toEqual({ eyes: Eyes.Wide, mouth: Mouth.Open })
+      expect(pickFace(mad, scripted(HEADS, TAILS)), `clip ${clip}`).toEqual({ eyes: Eyes.Angry, mouth: Mouth.Open })
+      expect(pickFace(mad, scripted(TAILS, HEADS)), `clip ${clip}`).toEqual({ eyes: Eyes.Wide, mouth: Mouth.Gritted })
+      expect(pickFace(mad, scripted(HEADS, HEADS)), `clip ${clip}`).toEqual({ eyes: Eyes.Angry, mouth: Mouth.Gritted })
     }
   })
 })

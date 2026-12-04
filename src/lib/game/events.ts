@@ -211,6 +211,20 @@ export type BattleEvent =
   /** …and the FREEZE went on — newly set, not a refresh (lib/game/freeze.ts).
    * The side misses the turn this pig's slot next comes up on. */
   | { kind: 'frozen'; pig: PigId }
+  /** …and the MADNESS went on — newly set, not a rewind (lib/game/madness.ts).
+   * The pig twitches until its canister is finished, then runs. */
+  | { kind: 'maddened'; pig: PigId }
+  /** A madness canister is finished — popped or sunk — and every pig caught
+   * by it is loose (0x437600). `pig` is the one the camera is handed, the last
+   * on the list with a running timer (0x49EC20). */
+  | { kind: 'madLoose'; pig: PigId }
+  /** A mad pig's shriek, one frame in sixteen (0x46D2E9): `P_MAD1` or `P_MAD2`
+   * at volume 40, pitch 90..105, when nothing is sounding on its own slot
+   * (0x46D371..0x46D3AD). The pick and the slot are the sound's. */
+  | { kind: 'madShriek'; pig: PigId }
+  /** …and a running one's fart, one frame in sixteen (0x46D486): `P_FART1..3`
+   * at 50..65, pitch 100..115 (0x46D4A5..0x46D533), with a hop after it. */
+  | { kind: 'madFart'; pig: PigId; at: Point }
   /**
    * MODE 3, "CAN'T SELECT ANY PIGS THIS TURN": the handover reached a frozen
    * pig and its side loses the turn (lib/game/battle/missedTurn.ts). `pig` is

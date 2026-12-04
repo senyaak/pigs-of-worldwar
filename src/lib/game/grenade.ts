@@ -204,11 +204,12 @@ export interface Lob {
    *
    * The projectile update's every-5th-frame dispatcher (0x4365a2, byte map
    * 0x436D08) has kind 28 spawn effect 0x5E at the canister's own position
-   * from frame 15 of the flight on, and kind 26 effect 0x5D (0x436628); each
+   * from frame 15 of the flight on, kind 26 effect 0x5D (0x436628) and kind
+   * 27 effect 0x5F (0x436671); each
    * destructor arm spawns one last cloud with **no 0x54 blast at all** — the
    * row's `damage` is the cloud's flat contact figure, not a burst's, and its
    * +0x08 force is nil, so the gas pushes nobody (`weapons/gas.md` in the
-   * disasm repo, 2026-08-27, and § FREEZE). `lib/game/gas.ts` is the stream;
+   * disasm repo, 2026-08-27, § FREEZE and § MADNESS). `lib/game/gas.ts` is the stream;
    * `lobs.ts` branches on this at the one detonation seam.
    */
   gas?: GasCloud
@@ -305,7 +306,11 @@ const LOBS: Record<number, Lob> = {
    * 0x5D cloud: twenty flat at the touch, the freeze bit after, and no blast
    * at the pop (`weapons/gas.md` § FREEZE). */
   24: { id: 414, kind: 26, speed: 300, fuse: 150, arming: 3, damage: 2560, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, gas: GasCloud.Freeze },
-  25: { id: 415, kind: 27, speed: 300, fuse: 150, arming: 3, damage: 1920, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true },
+  /** 25 MADNESS — the same canister again, kind 27's numbers and the red 0x5F
+   * cloud (stream arm 0x436671, destructor slot 27 at 0x435AD8 = 0x432C85):
+   * fifteen flat at the touch, the madness timer after, no blast at the pop
+   * (`weapons/gas.md` § MADNESS; lib/game/madness.ts). */
+  25: { id: 415, kind: 27, speed: 300, fuse: 150, arming: 3, damage: 1920, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, gas: GasCloud.Madness },
   /** 26 POISON — the canister that STREAMS (`gas` above): fifteen flat at the
    * touch, the poison bit after, and no blast at the pop. */
   26: { id: 416, kind: 28, speed: 300, fuse: 150, arming: 3, damage: 1920, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, gas: GasCloud.Poison },

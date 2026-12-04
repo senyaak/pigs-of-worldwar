@@ -76,6 +76,8 @@ import type { Point } from './pose'
 import type { Pockets } from './pickpocket'
 import type { Poison } from './poison'
 import type { Freeze } from './freeze'
+import type { Madness } from './madness'
+import type { MadRun } from './madRun'
 import type { Reaction } from './reaction'
 import type { Random } from './random'
 import type { Scenery } from './scenery'
@@ -154,6 +156,10 @@ export interface BattleParts {
   /** …and the freeze's bit, which the handover asks of the side's next pig
    * (lib/game/freeze.ts). */
   freeze: Freeze
+  /** …and the madness's timer (lib/game/madness.ts), and what a mad pig does
+   * every frame (lib/game/madRun.ts). */
+  madness: Madness
+  madRun: MadRun
   /** …and what a pig does about having been hurt, when the turn has played out
    * (lib/game/reaction.ts). */
   reaction: Reaction
@@ -451,6 +457,8 @@ export function createBattle(parts: BattleParts): Battle {
         state.loco = loco
       }
     })
+    // …and every MAD pig twitches or runs, the same way (lib/game/madRun.ts).
+    parts.madRun.update(delta, { acting: game.currentPig, loco: state.loco })
     // …and every pig's legs on its exertion counter, the same way
     // (lib/game/battle/exertion.ts).
     tireEveryone(core, delta)

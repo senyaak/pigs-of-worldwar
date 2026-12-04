@@ -113,6 +113,10 @@ export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boo
       // Follow the crate down; a spot with nothing coming stays the spot.
       const crate = airDrops.watching()
       if (crate) watchAftermath(state.aftermath, crate)
+      // …and a MAD pig through its run: the camera is handed the last caught
+      // pig when the canister ends (0x437600 -> 0x49EC20, lib/game/madRun.ts).
+      const mad = core.madRun.watching()
+      if (mad) watchAftermath(state.aftermath, mad)
       // …and a body through its death: mode 16 watches the dying pig
       // (lib/game/corpses.ts, `watching`).
       const body = corpses.watching()
@@ -121,7 +125,9 @@ export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boo
       // for a clip is what CANCELS a committed one, so this line
       // unconditionally was the interruption.
       // …unless it is in the AIR, where the flight owns what it wears.
-      if (!swings.swinging() && !anim.animating(acting) && state.loco.airborne === null) {
+      // …nor while it is MAD: the madness arm moves and dresses it
+      // (lib/game/madRun.ts).
+      if (!swings.swinging() && !anim.animating(acting) && state.loco.airborne === null && !core.madRun.running(acting)) {
         // …and the ACTING pig knocked into the water inside this very wait
         // swims through it: stamping IDLE stood it on the surface for the
         // whole beat (the landing set `loco.swimming`, lib/game/locomotion.ts).

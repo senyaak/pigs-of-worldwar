@@ -55,6 +55,8 @@ export interface FaceCue {
   health: Pig['health']
   /** Bit 8 of the status word `[pig+0x3A4]` (lib/game/poison.ts). */
   poisoned: boolean
+  /** The madness timer `[pig+0x3AE]` above nil (lib/game/madness.ts). */
+  mad: boolean
   /** Its own resting eyes, `[pig+0x1EA]` (./resting.ts). */
   resting: Eyes
 }
@@ -147,9 +149,15 @@ function defaultArm(cue: FaceCue, random: Random): Face {
 
 /**
  * Roll a face. The exe's first test is the madness timer `[pig+0x3AE]`
- * (0x472A23), whose arm the madness build adds here (#66); nothing sets it yet.
+ * (0x472A23): above nil, whatever the clip, the eyes are `3 + rand&1` and then
+ * the mouth `3 + rand&1` (0x472A3B, 0x472A4E) — wide or angry eyes, an open
+ * mouth or gritted teeth, for the whole of the timer (`anim/faces.md`).
  */
 export function pickFace(cue: FaceCue, random: Random): Face {
+  if (cue.mad) {
+    const eyes = heads(random) ? Eyes.Angry : Eyes.Wide
+    return { eyes, mouth: heads(random) ? Mouth.Gritted : Mouth.Open }
+  }
   const own = cue.clip === null ? null : clipArm(cue.clip, random)
   return own ?? defaultArm(cue, random)
 }
