@@ -46,7 +46,7 @@ const at = (velocity: Velocity): Lobbed => ({
   spin: { x: 0, y: 0, z: 0 },
   resting: false,
   doused: false,
-  sinking: 0
+  sink: null
 })
 
 const dot = (a: Velocity, b: Velocity): number => a.x * b.x + a.y * b.y + a.z * b.z

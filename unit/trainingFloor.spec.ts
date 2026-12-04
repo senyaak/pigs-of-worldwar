@@ -134,7 +134,7 @@ const CAUSES: Record<Cause, (pig: Pig, emit: Emit) => void> = {
       spin: { x: 0, y: 0, z: 0 },
       resting: false,
       doused: false,
-      sinking: 0,
+      sink: null,
       owner: 9
     }
     gas.stream(canister)
