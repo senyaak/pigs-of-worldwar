@@ -54,6 +54,9 @@ import { makePlan, stillStands } from './plan'
 import { TILE_STEP } from '../formats/pmg'
 import { lateInTurn } from './ai'
 import { shotWalk, walksToShoot } from './shotWalk'
+import { solverBearing } from './shotLine'
+import { createWalkMemory, dealtBy, fallbackNow, thought as rethought } from './walkMemory'
+import type { RethinkCount } from './walkMemory'
 import { enemyList, giveUp, pickTarget } from './targetPick'
 import type { EnemyList } from './targetPick'
 
@@ -314,6 +317,14 @@ export function createGruntBrain(): Brain {
   let chosen: FieldPig | null = null
   /** The give-up has run the list out: nothing is left to go for. */
   let spent = false
+  /** `[ai+0x4FC]`, the turn's re-think count, and where it last started
+   * (lib/game/walkMemory.ts): null before the turn's first think. */
+  let rethinks: RethinkCount | null = null
+  /** **What the shot's walk remembers across turns** (lib/game/
+   * walkMemory.ts): each side's last aimed bearing, the pig each pig last
+   * dealt with, and the fallback spots taken. The battle's, so `reset` leaves
+   * it. */
+  const memory = createWalkMemory()
 
   // Passing takes the hands (SKIP TURN is fired like any skill), and
   // swimming hands are EMPTY — the engine strips them (lib/game/battle.ts)
@@ -521,6 +532,9 @@ export function createGruntBrain(): Brain {
         one.errand ?? (one.option.kind === 'crate' ? one.option : null)
       const crateThere = (enemies: EnemyList): void => {
         chosen = pickOff(enemies)
+        // `[pig+0x7C]` = 1 and `[pig+0x80]` the new target (0x445454,
+        // 0x445464; lib/game/walkMemory.ts).
+        memory.dealt.set(me.id, chosen === null ? null : chosen.id)
         cratesOff = true
         plan = null
       }
@@ -551,13 +565,17 @@ export function createGruntBrain(): Brain {
         // head (0x4418CD..0x44190B), which is the give-up's first pull too.
         // With no enemy to pick at all (every one hidden), the think still
         // lists what needs no target: a crate.
+        // Every listing is a think: the turn's first, or a re-think
+        // (`[ai+0x4FC]`, lib/game/walkMemory.ts).
         if (chosen === null && !spent) {
+          rethinks = rethought(rethinks, me)
           plan = makePlan(world, null, judge, (one) => told.candidates.push(one), out)
         }
         while (chosen !== null && plan === null) {
           const wanted: FieldPig = chosen
           const aim = world.foes.find((foe) => foe.id === wanted.id)
           if (aim !== undefined) {
+            rethinks = rethought(rethinks, me)
             plan = makePlan(world, aim, judge, (one) => told.candidates.push(one), out)
           }
           if (plan === null) {
@@ -576,7 +594,12 @@ export function createGruntBrain(): Brain {
         told.held = true
       }
       told.chose = plan?.option ?? null
-      if (plan === null) return say('pass-nothing', pass(world))
+      if (plan === null) {
+        // SKIP TURN with the list run out: `[pig+0x80]` is the target the
+        // give-up left, no one (0x44183F, 0x44A023).
+        memory.dealt.set(me.id, null)
+        return say('pass-nothing', pass(world))
+      }
 
       const option = plan.option
       const target = option.target
@@ -585,10 +608,10 @@ export function createGruntBrain(): Brain {
       const distance = Math.hypot(dx, dz)
 
       // **A SHOT WALKS THE EXE'S WAY** (lib/game/shotWalk.ts): not to the
-      // mark the price list found, but a third of the way along its path to
-      // the target when that is farther than 4096, or towards the lob's spot
-      // beyond the target when the shot is lobbed and nearer, and then it
-      // fires from wherever the walk ended.
+      // mark the price list found, but to the first of the exe's choosers to
+      // answer — the line of the side's last shot, the map script's spot, the
+      // lob's spot or the advance, the class's own — and then it fires from
+      // wherever the walk ended.
       const shot = option.kind === 'gun' || option.kind === 'lob'
       told.plan = {
         goal: plan.goal,
@@ -603,8 +626,16 @@ export function createGruntBrain(): Brain {
       if (shot && crate === null && !shotWalked) {
         shotWalked = true
         if (walksToShoot(world)) {
-          const order = shotWalk(world, target, option.skill)
-          if (order !== null) return say('walk-to-shoot', order)
+          const engine = me.fallback
+          const walk = shotWalk(world, target, option.skill, {
+            aimed: memory.aimed.get(self.side) ?? null,
+            count: rethinks === null ? 0 : rethinks.count,
+            dealt: dealtBy(memory, me.id),
+            fallback: fallbackNow(engine, memory.taken.get(me.id))
+          })
+          // The map script's chooser took the spot (0x44851C..0x448525).
+          if (walk.fallback.ended === -1) memory.taken.set(me.id, engine.ended)
+          if (walk.order !== null) return say('walk-to-shoot', walk.order)
         }
       }
 
@@ -719,6 +750,10 @@ export function createGruntBrain(): Brain {
       const push = error.push
       const bearing =
         Math.atan2(dx, dz) + (push === null ? 0 : (push.bearing / AIM_UNITS) * 2 * Math.PI)
+      // …which the aim leaves in `[ai+0x116]`, the side's, in the solver's
+      // measure: a quarter turn less the heading (0x41585F, 0x446F85..
+      // 0x4470E0; lib/game/walkMemory.ts).
+      memory.aimed.set(self.side, solverBearing(me, target) - (push === null ? 0 : push.bearing))
       if (Math.abs(shortest(bearing - me.heading)) > FACING) {
         return say('turn', { kind: 'turnTo', heading: bearing })
       }
@@ -778,6 +813,7 @@ export function createGruntBrain(): Brain {
       list = null
       chosen = null
       spent = false
+      rethinks = null
     }
   }
 }

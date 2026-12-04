@@ -66,8 +66,10 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
           return mount === null ? null : { id: mount.id, mount: mount.mount }
         })(),
         holding: acting.holding,
-        carrying: acting.carrying.map((slot) => ({ ...slot }))
+        carrying: acting.carrying.map((slot) => ({ ...slot })),
+        fallback: game.fallbackOf(acting.id)
       },
+      handovers: game.handovers,
       foes: game.players.flatMap((player, side) =>
         side === actingSide
           ? []

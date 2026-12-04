@@ -175,6 +175,7 @@ export function mapSquads(
           // said where to stand, the roster says what is standing there.
           pigClass: own.pigs[slot].pigClass,
           listed: at.listed,
+          fallback: at.fallback,
           ...opening(at, parachutes)
         }))
       }
@@ -193,6 +194,7 @@ export function mapSquads(
         heading: at.heading,
         pigClass: at.pigClass,
         listed: at.listed,
+        fallback: at.fallback,
         ...opening(at, parachutes)
       }))
     }

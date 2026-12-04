@@ -15,6 +15,7 @@ import type { AiFacts, Brain } from '../src/lib/game/ai'
 import type { AiGround } from '../src/lib/game/aiGround'
 import { stillClock } from '../src/lib/game/searchClock'
 import type { Order } from '../src/lib/game/orders'
+import { NO_FALLBACK } from '../src/lib/game/fallbackSpot'
 
 /** The facts are carried, never read, by anything under test here. */
 const FACTS = {
@@ -37,8 +38,10 @@ const FACTS = {
     rank: 0,
     inside: null,
     holding: null,
-    carrying: []
+    carrying: [],
+    fallback: NO_FALLBACK
   },
+  handovers: 0,
   players: 1,
   foes: [],
   field: [],
