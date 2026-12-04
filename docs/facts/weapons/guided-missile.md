@@ -80,7 +80,14 @@ it (`three/battle/watch.ts`).
   first frame, six puffs on the third and six dark particles on the ninth
   (`effects/rows.md`, § Row 16; [../effects.md](../effects.md)).
   `GUIDED_EFFECT` in `lib/game/effects.ts`, `unit/missileBursts.spec.ts`.
-- `[gap]` The pad's analog halves (0x4948FB..0x494938) are not built: the
-  stick's bytes reach the battle (`lib/game/stick.ts`) and nothing here reads
-  them yet
-  ([#385](https://github.com/senyaak/pigs-of-worldwar/issues/385)).
+- `[exe]` **With no walk key down, a joystick's stick flies it** like an
+  aircraft, in proportion: each frame the pitch takes **+Y/2** and the yaw
+  **−X/2** of the stick's bytes, halved toward zero — back on the stick noses
+  it up, right turns it right, 63 at full push against a key's 0x40, and the
+  dead centre turns nothing (`weapons/missiles.md` § The pad STEERS the shot,
+  `frontend/analog-input.md`; 0x4947FB..0x494831, 0x494900..0x494938). The
+  nose is held off the vertical as under the keys (0x435EB0). While any walk
+  key is down the stick is not read at all, even when both of a pair cancel
+  (0x4948EE): the steering set hands over whether one is (`walkKeys`,
+  `lib/game/controls.ts`). `stickTurn` and `flyTurn` in `lib/game/guided.ts`,
+  `lib/game/battle/steer.ts`.

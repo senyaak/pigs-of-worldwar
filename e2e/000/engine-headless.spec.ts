@@ -167,10 +167,10 @@ function drive(built: Built): void {
     [1, 1]
   ]
   for (const [walk, turn] of script) {
-    built.engine.battle.setIntent(walk, turn)
+    built.engine.battle.setIntent(walk, turn, walk !== 0 || turn !== 0)
     for (let frame = 0; frame < 20; frame++) engine.update(FRAME)
   }
-  built.engine.battle.setIntent(0, 0)
+  built.engine.battle.setIntent(0, 0, false)
   built.engine.battle.jump()
   for (let frame = 0; frame < 30; frame++) engine.update(FRAME)
 }
@@ -367,9 +367,9 @@ test('it steps: the drop lands, the clock runs, and the pig walks where it is to
   const before = { x: pig.position.x, z: pig.position.z }
   const clockBefore = game.timeLeft
 
-  battle.setIntent(1, 0)
+  battle.setIntent(1, 0, true)
   for (let frame = 0; frame < 15 * 2; frame++) engine.update(FRAME)
-  battle.setIntent(0, 0)
+  battle.setIntent(0, 0, false)
 
   const moved = Math.hypot(pig.position.x - before.x, pig.position.z - before.z)
   expect(moved, 'two seconds of walking moved it').toBeGreaterThan(50)
