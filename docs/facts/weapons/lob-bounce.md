@@ -1,0 +1,63 @@
+# How a thrown grenade meets the ground: the bounce, the friction and the roll
+
+- `[exe]` **A lob flies the exe's frames.** Each frame it moves by the
+  velocity the frame began with, then a frame of plain gravity goes into the
+  velocity and 5% comes off its spin, then the ground is tested
+  (`weapons/fire/static-contact-response.md` § Where it runs, 0x410EAD,
+  0x410F12, 0x4147D0). The battle's step is a sixtieth, so a frame's straight
+  line is walked in pieces no longer than `LOB_STEP` for what stands in the
+  air, and its end is taken where the clock passes it. `src/lib/game/lobFlight.ts`,
+  `src/lib/game/lobs.ts`.
+- `[exe]` **Every lob that bounces is a sphere of 64.** The grenades' kinds
+  take the arms 0x4322AE and 0x432278 of the switch at 0x432211
+  (`weapons/fire/collider-by-kind.md`); a contact round bursts and a laid
+  charge rests. `src/lib/game/projectileCollider.ts`;
+  `unit/lobContact.spec.ts` checks every bouncing row.
+- `[exe]` **A sunk grenade is put back on top straight up.** At a frame's
+  end a centre less than 64 above the ground under it is seated 63 above
+  it, `x` and `z` untouched (`movement/heightfield-sphere.md`,
+  0x40ABE9..0x40AC2B). A lob's place is kept 63 under its centre — on the
+  flat, the ground itself — where it is drawn, bursts and meets water.
+  `liftCentre` in `src/lib/game/sphereGround.ts`.
+- `[exe]` **The ground touches it at the nearest point of its surface**, if
+  that is nearer than 64: over the tiles the sphere spans, the nearest point
+  of each tile's two triangles, with the triangle's own upward normal on a
+  face and the direction to the centre on an edge or a corner
+  (`movement/heightfield-sphere.md`, 0x40AB10, 0x40C420). So the contact
+  always lies along the normal from the centre: 63 straight below on the
+  flat, `63·cos θ` back along the slope's normal on a slope.
+  `touchGround` in `src/lib/game/sphereGround.ts`.
+- `[exe]` **The contact is the physics' static response 0x414010**, with the
+  row's pair times the tile's: the normal impulse returns `e` of the contact
+  point's closing speed, and the friction is the whole Coulomb impulse `μ·J`
+  against the slip, cut only where it would stop the CONTACT POINT
+  (0x410F70; 0x4113CB..0x4113F6). Both go into the velocity and the spin
+  (0x414480). `bounceLob` in `src/lib/game/grenade.ts`,
+  `respondToSurface` in `src/lib/game/contactResponse.ts`.
+- `[exe]` **A contact never stops a grenade dead.** With its contact 63 under
+  its centre, a contact takes at most `1/7.48` of the slip off its travel and
+  spins it with the rest: on grass, a landing at 40 down keeps 93.7 of 100
+  along and bounces at 12.8; a harder one leaves rolling with 86.6 of it
+  (`weapons/fire/static-contact-response.md` § Worked from the formula).
+  `unit/lobContact.spec.ts`.
+- `[exe]` **A rolling grenade slows by its spin drag.** Each frame the drag
+  lets the contact point slip by 5% of the roll, and the next contact takes
+  a seventh and a half of that off the travel: from 100 along on grass it is
+  at 75 by frame 30, half by frame 95 and 48 at frame 100 — still rolling,
+  slowly, when its fuse runs out. `unit/lobContact.spec.ts`.
+- `[exe]` **There is no speed under which a grenade's contact stops
+  bouncing.** `e` is the product of the two restitutions and nothing else
+  (0x414209..0x414216); the pig's `BOUNCE_CUTOFF` (0x4711d8) is not on this
+  path, so a grenade at rest hops low on every touch.
+- `[exe]` **On a slope the same rules hold square to the slope.** It bounces
+  off along the slope's normal, tilted downhill, and loses speed along the
+  slope by the share of what it brought into it: landing at 80 down and 100
+  along on 30° of grass, across the slope it keeps 90% of its slide and
+  leaves at 22.2 off, down it 98% and 6.2 off, both still slipping; thrown up
+  into it, the friction reaches its cap and it rolls at once, bouncing off at
+  38.2 (`weapons/fire/static-contact-response.md` § A grenade on a slope).
+  `unit/lobContact.spec.ts`.
+- `[gap]` **A contact round's box is not seated.** A rocket's or a shell's
+  collider is a box (0x40E6D0, `movement/collision-box.md`); the remake still
+  tests it as a point against the ground every `LOB_STEP`, and a skim off
+  water meets it at its own place.
