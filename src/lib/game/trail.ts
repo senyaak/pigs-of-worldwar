@@ -1,6 +1,7 @@
 // The smoke a thrown thing leaves behind it, laid along the way it travelled — a
-// grenade's trail and a rocket's. A planted charge travels nothing and burns
-// another way (`fuse.ts`).
+// grenade's trail and a gun's round's. A rocket's is effect 0x14 and has its own
+// (`rocketTrail.ts`); a planted charge travels nothing and burns another way
+// (`fuse.ts`).
 //
 // Play: "там нет шлейфа от гранаты." There is one, and it took looking in the
 // right place to find: it is not in the projectile's UPDATE, where two separate
@@ -34,18 +35,14 @@
 // is now, so they are laid evenly along the segment the grenade travelled — which
 // is why the trail does not come apart at throwing speed.
 //
-// **AND THE ARM ABOVE IS NOT THE GRENADE'S** — corrected 2026-08-11, after play
-// refused a flat "the engine gives the rocket nothing" ("ВРЁШЬ!!!"). They were
-// right, and the two mistakes behind it are worth keeping:
-//
-//  1. `0x48B024` is the update arm of effect id **0x14**, not 0x15. The id → arm
-//     map is `byte [0x48BF90 + id − 1]` into `[0x48BF24 + slot*4]`: id 0x14 lands
-//     on 0x48B024 (`edi = 6`, the ÷6 magic 0x2AAAAAAB, particle type **0x16**)
-//     and id 0x15 on **0x48B0F5** (`÷3`, particle type **0x19**). The grenade's
-//     constructor arm pushes 0x15 (0x4324AC), so a GRENADE lays **three** a
-//     frame and the six belong to whatever uses 0x14.
-//  2. What uses 0x14 is the ROCKET, and it comes from a third dispatch nobody
-//     had read — see `ROCKET_TRAIL`.
+// **WHICH ARM IS THE GRENADE'S IS OPEN AGAIN.** This row was moved off 0x48B024
+// onto 0x48B0F5 (three a frame, type 0x19) by indexing the update's id map from
+// id 1 (2026-08-11). `weapons/fire/rocket-trail.md`, corrected for
+// senyaak/pigs-disasm#243, indexes it from id 2 (`[+0xA4] − 2`, 0x48A9BD), which
+// puts 0x15 back on 0x48B024 — six a frame of type 0x16 — and 0x14, the
+// rocket's, on 0x48ACFE (lib/game/rocketTrail.ts); senyaak/pigs-of-worldwar#615
+// owns the re-read. The rocket's trail comes from
+// a third dispatch nobody had read at first:
 //
 // That dispatch (0x436766, the map at 0x436D68 indexed by the KIND straight)
 // hands a parented effect to nearly every projectile in the game, and it settles
@@ -69,8 +66,7 @@
 export const TRAIL_DEAD = 100
 
 /** One trail's numbers: how many go down a frame, how fast they age, and what
- * one looks like. Two projectiles in the game carry one and they are not the
- * same trail. */
+ * one looks like. */
 export interface TrailKind {
   /** The effect id, so the row it came from is on the record. */
   id: number
@@ -98,56 +94,6 @@ export const LOB_TRAIL: TrailKind = {
   steps: 3,
   ageStep: 0x14,
   particle: 0x19,
-  colour: [16, 16, 16],
-  size: 8
-}
-
-/**
- * **A ROCKET's smoke — effect id 0x14, and the ENGINE lays it.**
- *
- * Play: "нет белого густого дыма за снарядом базуки", and then, when a first
- * pass came back with "the exe hangs nothing on a bazooka": "ВРЁШЬ!!!" They were
- * right. The trail is there and it comes from a THIRD dispatch — the projectile
- * update has two, not one, and the first pass read the other:
- *
- * ```
- * 43658a  cmp eax,1Ah / 1Ch          ; eax is the KIND
- * 436596  jne 00436727h              ; …anything outside 26..28 goes here
- * 436727  ecx = [proj+0xB4]          ; the state: 0, 2 or 5 only
- * 43673e  edi = ++[proj+0xA4]        ; …and only as the counter first reaches 0
- * 436755  cmp eax,36h                ; the KIND, straight — no subtraction
- * 436760  dl = [eax + 0x436D68]      ; kind 10 -> slot 1
- * 436766  jmp [edx*4 + 0x436D24]     ;          -> 0x43676D
- * 43676d  new(0xE4); push 14h; push esi; 0x487620(...)
- * ```
- *
- * So a parented effect **0x14** is hung on the rocket on its second frame, at
- * offset zero — the same call and the same `(1, 0x3E8, 0x19, 1, 2)` tail the
- * grenade's own gets. Its update arm is the ÷6 one (0x48B024): **six a frame**
- * of particle type 0x16, against a grenade's three. Twice the smoke, off the
- * engine's own table, which is what "густой" is.
- *
- * **Every number here is the engine's**, colour and size included — play asked
- * for that in as many words ("давай делаем как в движке, в этом же и суть")
- * after a first pass shipped a white, double-size row on the strength of
- * "белый густой дым". The setter gives this trail the same 0x4210 and the same
- * 8 a grenade's gets: what differs is the COUNT, and six against three is the
- * whole of what "густой" turns out to be.
- *
- * If it still reads as nothing in play, the thing that is wrong is the PUFF —
- * our soft canvas blob against the original's textured additive particle
- * (`three/lobTrail.ts`, `expltims.mad`'s `ptp*` art) — and that is where the
- * change belongs, not in this row.
- *
- * One thing read and NOT built: effect 0x14's own Init arm (0x488CCC) lays a
- * single particle of type **0x14** at the spawn point — same grey, size 0x10,
- * so one bigger puff where the rocket left the barrel.
- */
-export const ROCKET_TRAIL: TrailKind = {
-  id: 0x14,
-  steps: 6,
-  ageStep: 0x14,
-  particle: 0x16,
   colour: [16, 16, 16],
   size: 8
 }

@@ -20,6 +20,7 @@ import {
 } from '../../../../lib/game/shadow'
 import type { GroundAt } from '../../../../lib/game/shadow'
 import { SKILL } from '../../../../lib/game/skills'
+import { packLook } from '../../../../lib/game/packLook'
 import type { FlightShot } from '../../../../lib/game/snapshot'
 import type { ShadowCast } from '../shadowArt'
 import type { SceneCore } from './core'
@@ -68,10 +69,10 @@ export function castShadows(core: SceneCore): void {
   for (const shot of state.now.bullets) flight(`shot:${shot.id}`, shot)
   for (const lob of state.now.lobs) flight(`lob:${lob.id}`, lob)
   if (state.now.missile) flight('missile', state.now.missile)
-  // …the jetpack's pack, once it is let go and drawn on its own (`[+0x30] = 1`
-  // at 0x435DE9, lib/game/jetpack.ts), where the pack is drawn…
+  // …the jetpack's pack, once it is let go and drawn on its own, and not
+  // while the water has it (lib/game/packLook.ts), where the pack is drawn…
   const pack = state.now.jetpack.pack
-  if (pack !== null && pack.cut && pack.sinking <= 0) {
+  if (pack !== null && packLook(pack).shadow) {
     const kind = projectileKindOf(SKILL.JETPACK)
     if (kind !== null) cast('pack', drawnAt(core, 'pack', pack), projectileShadowSize(kind))
   }
