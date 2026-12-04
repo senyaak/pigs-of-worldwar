@@ -21,6 +21,7 @@ import { buildingHealth, buildingKind } from './buildings'
 import type { Charge } from './blast'
 import { blastReach } from './grenade'
 import type { Pig } from './game'
+import type { Hulls } from './hullDamage'
 import type { Building } from './indoors'
 import type { Point } from './pose'
 import type { Random } from './random'
@@ -181,9 +182,12 @@ export interface WreckParts {
    * to fall: the battle's own throw seam with nothing in it
    * (lib/game/battle.ts, `fling`). */
   setDown: (pig: Pig, origin: Point) => void
+  /** The ground vehicles a blast can break (lib/game/hullDamage.ts). */
+  hulls: Hulls
 }
 
-/** The buildings as a blast sees them (`BlastWorld.buildings`). */
+/** The buildings, and the ground vehicles beside them, as a blast sees them
+ * (`BlastWorld.buildings`). */
 export interface Wrecks {
   /** Every building still standing; a blast takes one off as it goes. */
   standing: Wreckable[]
@@ -196,9 +200,14 @@ export interface Wrecks {
   sheltered(pig: Pig): boolean
   /** Whether this blow on a building of this kind clangs (`ringsMetal`). */
   rings(kind: Wreckable['kind']): boolean
+  /** …and the ground vehicles, whose health is their own module's
+   * (lib/game/hullDamage.ts): a blast reaches them beside the buildings. */
+  hulls: Hulls
   /** The finish: everyone inside put out (`setOutSpot`), before the wreck's own
-   * blast goes off. */
-  finish(building: Wreckable): void
+   * blast goes off. `at` is where they sit: a building's own position, or a
+   * hull's body, which seats every pig inside there each frame (0x49A490,
+   * `objects/vehicle-wreck.md` § The finish). */
+  finish(at: Pick<Wreckable, 'id' | 'x' | 'y' | 'z'>): void
 }
 
 export function createWrecks(parts: WreckParts): Wrecks {
@@ -206,13 +215,14 @@ export function createWrecks(parts: WreckParts): Wrecks {
     standing: wreckablesOf(parts.objects),
     sheltered: parts.inside,
     rings: (kind) => ringsMetal(kind, parts.random),
-    finish(building) {
-      // The occupant list is walked head first (0x43F68F..0x43F6A7), which is
-      // the order they got in.
-      for (const id of parts.evict(building.id)) {
+    hulls: parts.hulls,
+    finish(at) {
+      // The occupant list is walked head first (0x43F68F..0x43F6A7; a hull's
+      // 0x49A1CE), which is the order they got in.
+      for (const id of parts.evict(at.id)) {
         const pig = parts.pigs().find((one) => one.id === id)
         if (!pig) continue
-        const spot = setOutSpot(building, parts.random)
+        const spot = setOutSpot(at, parts.random)
         pig.heading = spot.heading
         parts.setDown(pig, { x: spot.x, y: spot.y, z: spot.z })
       }

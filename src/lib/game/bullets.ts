@@ -29,6 +29,7 @@ import type { Point, Pose } from './pose'
 import { clearsCarrier, shotAim, shotHeading } from './barrel'
 import type { Mounted } from './barrel'
 import type { Pig } from './game'
+import type { Hulls } from './hullDamage'
 import type { Mines } from './mines'
 import type { Target } from './targets'
 import type { TerrainQuery } from './terrain'
@@ -132,6 +133,10 @@ export interface BulletWorld {
   /** The battle's one stream of chance (lib/game/random.ts) — the pellet
    * jitter rolls from it, so lockstep holds. */
   random: Random
+  /** The ground VEHICLES, which a round stopped in a hull's box hurts
+   * (lib/game/hullDamage.ts). Optional the way `soak` is: a bare spec has no
+   * hulls. */
+  hulls?: Pick<Hulls, 'shot'>
   /** The struck pig's body, to knock (SHOT_SHOVE above). OPTIONAL the way
    * `BlastWorld`'s `fling` is: a spec about the flight or the damage alone
    * needs no thrower. */
@@ -312,6 +317,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     if (stopper !== null && !clearsCarrier(shot.carrier, stopper, shot.age)) {
       const at = standing.findIndex((one) => one.id === stopper)
       if (at >= 0 && world.present(stopper)) breakInto(at, shot.skill)
+      // A HULL takes the round's own row whole, if its kind hurts one
+      // (`Projectile::OnHit` 0x43832D, lib/game/hullDamage.ts).
+      if (world.hulls) world.hulls.shot(stopper, shot.skill)
       return 'hard'
     }
     for (const pig of world.pigs()) {

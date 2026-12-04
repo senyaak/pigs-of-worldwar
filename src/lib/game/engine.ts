@@ -85,6 +85,8 @@ import type { WalkHome } from './walkHome'
 import type { DamageNumbers } from './damage'
 import { createIndoors } from './indoors'
 import { createWrecks } from './wreck'
+import { createHulls } from './hullDamage'
+import { wreckHulls } from './hullWreck'
 import { leanBuilt, leans } from './hullLean'
 import { setDownInPlace } from './hullSetDown'
 import { mountCentre } from './mountCentre'
@@ -515,6 +517,9 @@ export function createEngine(parts: EngineParts): Engine {
     objects,
     pigs,
     random,
+    // …and the ground VEHICLES, their health and the two weapon paths into it
+    // (lib/game/hullDamage.ts), where they now stand.
+    hulls: createHulls({ objects, mounts: () => indoors.all() }, bus.emit),
     inside: (pig) => indoors.inside(pig) !== null,
     evict: (id) => indoors.remove(id),
     // Put out where the exe puts it, awake and free to fall: a throw with
@@ -644,6 +649,8 @@ export function createEngine(parts: EngineParts): Engine {
       pose,
       random,
       soak,
+      // A round stopped in a hull's box hurts it (lib/game/hullDamage.ts).
+      hulls: buildings.hulls,
       // A bullet shoves the body it hits (SHOT_SHOVE, lib/game/bullets.ts),
       // on top of the speed it has (`Knock`), through the same seam every
       // other throw takes — STRUCK, so the knockdown wears the exe's clip 39
@@ -909,6 +916,10 @@ export function createEngine(parts: EngineParts): Engine {
     // …and every strike airship, whose bombs join the lobs for the next step.
     airships.update(STEP_SECONDS)
     mines.update(STEP_SECONDS)
+    // …and every hull this step's blows left with nothing goes, on its own next
+    // update: its pigs out, and its own blast after them (lib/game/hullWreck.ts).
+    // Before the tumbles, so the pigs it throws fly on this step.
+    wreckHulls({ pigs, targets, present, training, fling, groundNormal, soak, buildings }, bus.emit)
     // …and every pig a blast threw, which is a flight of its own for each of them
     // (lib/game/tumble.ts). After the mines, because a mine going off this step is
     // what launched them.

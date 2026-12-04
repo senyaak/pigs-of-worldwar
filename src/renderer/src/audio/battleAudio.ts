@@ -206,8 +206,10 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       },
       // A pig wedged in a wall past 250 frames (lib/game/crush.ts).
       crushed: () => playCue(bank(), BATTLE_SOUNDS.crushed),
-      // A building going up (lib/game/wreck.ts).
+      // A building going up (lib/game/wreck.ts), or a vehicle (lib/game/hullWreck.ts).
       wrecked: () => playCue(bank(), BATTLE_SOUNDS.wreck),
+      // A blast reaching a vehicle (lib/game/hullDamage.ts).
+      clanged: () => playCue(bank(), BATTLE_SOUNDS.hullClang),
       // A turning gun swinging into a pig (lib/game/gunSweep.ts).
       batted: () => playCue(bank(), BATTLE_SOUNDS.batted),
       // The weapon going away with the turn (lib/game/battle.ts, endTurnBeat).

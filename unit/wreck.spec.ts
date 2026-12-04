@@ -15,6 +15,7 @@ import { blastReach } from '../src/lib/game/grenade'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import { createHulls } from '../src/lib/game/hullDamage'
 import { createIndoors } from '../src/lib/game/indoors'
 import { seeded } from '../src/lib/game/random'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -193,7 +194,8 @@ const field = (name: string): {
       evict: (id) => indoors.remove(id),
       setDown: (pig, origin) => {
         pig.position = { x: origin.x, y: origin.y + pig.body.footOffset, z: origin.z }
-      }
+      },
+      hulls: createHulls({ objects, mounts: () => indoors.all() }, emit)
     })
   }
   return { inside, outside, world, indoors, events, flung }
