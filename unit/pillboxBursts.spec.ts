@@ -170,22 +170,24 @@ const victimAt = (health: number): Pig =>
   }) as unknown as Pig
 
 /** One press of `skill` from the pillbox's seat into a pig a tile away: what
- * each round took off it, in the order they landed, and the health it is left
- * with. */
-function hitsFrom(skill: number, health: number): { amounts: number[]; landed: number; left: number } {
+ * each round took off it, in the order they landed, the health it is left
+ * with, and what each round raised its smoke to (lib/game/hurtSmoke.ts). */
+function hitsFrom(skill: number, health: number): { amounts: number[]; landed: number; left: number; scorched: number[] } {
   const at = scene()
   at.gunner.holding = skill
   const victim = victimAt(health)
   const amounts: number[] = []
   let landed = 0
+  const scorched: number[] = []
   const bullets = fieldBullets((event) => {
     if (event.kind === 'damaged') amounts.push(event.amount)
     if (event.kind === 'hit') landed++
+    if (event.kind === 'scorched') scorched.push(event.frames)
   }, [victim])
   expect(bullets.fire(at.gunner, 0, barrelOf(at))).toBe(true)
   for (let step = 0; step < 600 && bullets.busy(); step++) bullets.update(STEP)
   expect(bullets.busy()).toBe(false)
-  return { amounts, landed, left: victim.health }
+  return { amounts, landed, left: victim.health, scorched }
 }
 
 test.describe('R1 a pillbox burst runs on one hit counter, the first round ×5', () => {
@@ -212,6 +214,18 @@ test.describe('R1 a pillbox burst runs on one hit counter, the first round ×5',
     // exe: weapons/fire/hit-by-projectile.md, 0x47896A — seventeen rounds, 68 in all.
     expect(landed).toBe(17)
     expect(left).toBe(100 - 68)
+  })
+})
+
+test.describe('R2 (#332) a pillbox flame round leaves its pig smoking', () => {
+  test('every round of 46 that lands raises the smoke to 125, and none of 45', { tag: '@nodata' }, () => {
+    // exe: weapons/fire/hit-by-projectile.md — byte 0x478B35 of the map 0x478B18
+    // (kind 0x2D) is case 4, the same 0x478773 as 14's kind 0x17, which raises
+    // `[pig+0x1B4]` to 125 (0x478781) ahead of the hit counter: all seventeen
+    // rounds, the absorbed ones included (effects/hurt-smoke.md).
+    expect(hitsFrom(FLAME_THROWER, 100).scorched).toEqual(Array<number>(17).fill(125))
+    // …and byte 0x478B34 (kind 0x2C) is case 3, 0x47878F, `mov edi,5` alone.
+    expect(hitsFrom(HEAVY_M_GUN, 100).scorched).toEqual([])
   })
 })
 
