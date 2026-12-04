@@ -26,6 +26,8 @@ import {
 import { TEST_TEAM, choose, startGame, startMission, toBattle } from '../menu'
 import { TILE_STEP, TILE_WALL, TILE_WATER, parsePmg } from '../../src/lib/formats/pmg'
 import { TerrainQuery, WORLD_LIMIT } from '../../src/lib/game/terrain'
+import { turnSecondsFor } from '../../src/lib/game/turns'
+import { AI_START_SECONDS } from '../../src/lib/game/ai'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { GAME_DIR } from '../launch'
@@ -102,12 +104,12 @@ test.beforeAll(() => {
 
 test('New Game: squads on the map, turns rotate, the scene draws', async ({ app }) => {
   // The longest test in the phase: a whole battle, TWO map swaps, and a turn
-  // the MACHINE plays out at its own pace (2 s on the card, 2 s thinking,
-  // lib/game/ai.ts) with a second of GET READY floor on every beat besides.
-  // It sat over the suite's 30 s for a while behind an assertion that failed
-  // before any of it ran (`e2e/002/pause.spec.ts` takes its own for the same
-  // kind of reason).
-  test.setTimeout(90_000)
+  // the MACHINE plays out at its own pace — its card, its walk to shoot, the
+  // shot — with a second of GET READY floor on every beat besides. It sat
+  // over the suite's 30 s for a while behind an assertion that failed before
+  // any of it ran (`e2e/002/pause.spec.ts` takes its own for the same kind of
+  // reason), and the machine's turn below may take its whole clock.
+  test.setTimeout(150_000)
   const { page } = app
   await startGame(page)
   await expect(page.locator('#battle')).toBeVisible()
@@ -201,8 +203,19 @@ test('New Game: squads on the map, turns rotate, the scene draws', async ({ app 
   // here — pressing would do nothing anyway, because input is muted on the
   // machine's turn (input/battleInput.ts). What is pinned is the HANDOVER,
   // not the outcome of the shot: the turn comes back by itself.
+  //
+  // **It may take the whole clock.** The pig walks before it shoots, about
+  // 8192 along its side's last shot's line, by a path that can turn corners
+  // (exe: ai/walk.md § The shot's walk, the line tried first at 0x447B7D;
+  // ai/walk-state.md). Stepped headless on LIBERATE, that walk and a POISON
+  // GAS shot's fuse take some 30 s from the card to the handover. So the wait
+  // is the turn's bound: the computer's card (exe: 0x441571..0x44159F, 1.5 s),
+  // LIBERATE's clock (exe: the turn table at 0x4d1860, 45 s), and 15 s for
+  // what the clock does not count once the shot is off — the round's flight,
+  // its fuse and the beat after it.
+  const machineTurn = (AI_START_SECONDS + turnSecondsFor('LIBERATE') + 15) * 1000
   await expect
-    .poll(() => hud(page), { timeout: 30_000, message: 'the machine plays its own turn' })
+    .poll(() => hud(page), { timeout: machineTurn, message: 'the machine plays its own turn' })
     .toMatchObject({ turn: 2, side: "TOMMY'S TROTTERS", pig: 'GINGER' })
   // Back to the map the rest of the phase warps around on.
   expect(await swapMap(page, 'CAMP')).toBe(true)

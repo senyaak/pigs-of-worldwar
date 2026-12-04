@@ -32,6 +32,7 @@ import type { SearchGrid } from '../../src/lib/game/searchGrid'
 import { PIG_CORNER, gridMarks, searchRings } from '../../src/lib/game/searchMarks'
 import { Refused, findPath, toWorld } from '../../src/lib/game/pathSearch'
 import { stillClock } from '../../src/lib/game/searchClock'
+import { Kind } from '../../src/lib/game/lister'
 
 const MAP = 'ESTU'
 const FRAME = 1 / 15
@@ -223,5 +224,8 @@ test('a computer pig walks to shoot, then fires', async () => {
   expect(gained, `it walked toward ${goal.x},${goal.z} from ${from.x.toFixed(0)},${from.z.toFixed(0)}`).toBeGreaterThan(256)
   const chose = walked.thought === null ? null : walked.thought.chose
   if (chose === null) throw new Error('the walk to shoot carried no choice')
-  expect(['gun', 'lob']).toContain(chose.kind)
+  // exe: ai/walk.md § Which plans walk (the executor 0x4440F0) — the walk to
+  // shoot is a shot's, kind 1: its executor 0x445820 walks through the
+  // shot's walk 0x447A50 (0x445B7A).
+  expect(chose.kind).toBe(Kind.Shot)
 })
