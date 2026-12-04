@@ -34,14 +34,6 @@ inert skills, 16, 31, 32 and 34 come in crates on campaign maps. The artillery
 39–44, the pillbox's 45–46 and the tank's 47–48 are fired from a mount a
 campaign map places. 49 is skirmish only.
 
-A smaller one, written down and not built:
-
-- **38 SUPER TNT's two tables disagree.** `weaponLayer` puts it in the
-  `charge` family through `isPlanted`, so it would get the plant control set —
-  but `attack.ts` opens that branch on `isLobbed || isMine` and 38 is neither.
-  It is not latent: crates on TWIN, GUNS and DESVAL and the objective drops on
-  MASHED and MEDIX hand it over in the campaign.
-
 **What the coverage survey turned up beside it** (a read of every spec in
 `unit/` and `e2e/` against the 36 carried skills), worth picking off in that
 order:
