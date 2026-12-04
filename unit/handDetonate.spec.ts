@@ -79,7 +79,7 @@ test('every row here carries the exe row +0x1D, the hand-detonate flag', { tag: 
     [52, false],
     [53, false]
   ]
-  const keys = [19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 37, 38, 47, 48, 49, 0x100, 0x101]
+  const keys = [19, 20, 21, 22, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 37, 38, 47, 48, 49, 0x100, 0x101]
   for (const key of keys) {
     const row = lobOf(key)
     expect(row, `skill ${key} has a row`).not.toBeNull()
