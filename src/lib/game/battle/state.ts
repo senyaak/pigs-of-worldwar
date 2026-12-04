@@ -10,6 +10,7 @@ import type { HandRow } from '../handRow'
 import { TURN_ROW } from '../handRow'
 import { createLocomotion } from '../locomotion'
 import type { LocomotionState } from '../locomotion'
+import type { MissedTurn } from '../missedTurn'
 import type { MountClass } from '../mounts'
 import type { Order } from '../orders'
 import type { PressView } from '../pressView'
@@ -58,6 +59,9 @@ export interface BattleState {
   /** …and the same mode 13 in the MIDDLE of a turn: a doused jetpack's pilot
    * wading ashore, after which the turn goes on (lib/game/battle/wade.ts). */
   wade: WalkAway | null
+  /** …and MODE 3, a side missing its turn: the card is up and nothing plays
+   * until the next side's handover (lib/game/battle/missedTurn.ts). */
+  missed: MissedTurn | null
   /** …and the one past that: the MISSION being over, the exe's mode 2
    * (lib/game/endOfGame.ts). Once this is set nothing ever clears it — a battle
    * that has ended has ended, and what happens next is whoever is presenting it
@@ -190,6 +194,7 @@ export const createState = (
   aftermath: null,
   walkAway: null,
   wade: null,
+  missed: null,
   ending: null,
   ended: false,
   cheeredPigs: new Set<number>(),

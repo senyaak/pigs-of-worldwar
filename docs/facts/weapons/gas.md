@@ -1,4 +1,4 @@
-# The poison gas
+# The gas canisters: 26 POISON and 24 FREEZE
 
 - `[exe]` **The POISON GAS (26) STREAMS, and its pop is not a blast.** The
   canister lets a green cloud go every 5th frame from frame 15 of its flight
@@ -36,3 +36,59 @@
   (senyaak/pigs-disasm#26). Nothing is built for it: the grenade table
   (`lib/game/grenade.ts`) has no row 23, so a press of it is answered by
   nothing.
+
+## 24 FREEZE
+
+Skirmish only ([reachable.md](reachable.md)). The read is `weapons/gas.md`
+§ FREEZE in the disasm repo; "freeze" is not a body freeze but a missed turn
+for the whole side.
+
+- `[exe]` **The FREEZE canister is the poison's with its own numbers and a
+  CYAN cloud.** Kind 26's arm (0x436628) streams effect 0x5D on the poison's
+  beat, the destructor's slot 26 (0x435AD4) is one last 0x5D and the same pop,
+  no blast and no push; 0x5D is particle type 0x1F, (0,15,20) five-bit
+  (0x48B3B4). The first touch of a throw is TWENTY points flat (0x477922,
+  2560 at 0x4C244C, no falloff call), cause 0 like the poison's, the Sneeze
+  and the squeal; every touch sets bit 2 of the status word (0x4779FA).
+  `lib/game/gasCloud.ts`, `lib/game/gas.ts`, the row in `lib/game/grenade.ts`,
+  `FREEZE_GAS_EFFECT` in `lib/game/effects.ts`; `unit/gas.spec.ts`,
+  `e2e/002/freeze-paint.spec.ts`.
+- `[exe]` **The bit does nothing to the body: the side MISSES the turn that
+  pig's slot comes up on.** Its one deciding reader is `Pig::CanTakeTurn`
+  (0x46A7C0), which `Game::NextTurn` asks of the side's next pig (0x48F8E0):
+  false, and the game goes to mode 3, the card ">S MISSES A TURN!" (gtext 167
+  with the side's name, 0x45BD43), with no GET READY and no opening line. The
+  card leaves by itself at 498 hundredths, or on any key past 200 (0x491079,
+  0x491093), into the NEXT side's turn (0x4910A1). The handover into mode 3
+  runs the per-turn pass on the frozen pig (0x48F91F; 0x48F946 for a side with
+  nobody able to act), whose freeze arm clears the bit (0x4703D2..0x470403):
+  there is no timer, the freeze waits however many rounds the pig's slot takes
+  to come up and costs exactly one turn. The rest of the pass runs too: the
+  tent pays out and the poison bites. `lib/game/freeze.ts`,
+  `lib/game/missedTurn.ts`, `lib/game/battle/missedTurn.ts`, the branch in
+  `lib/game/battle/handover.ts`; `unit/freeze.spec.ts`,
+  `e2e/002/freeze.spec.ts`.
+- `[exe]` **Any heal thaws it**: `Pig::Heal`'s tail zeroes the status word
+  (0x4680A6), and the heals gate on a deficit OR a status (0x467FE3, the ball
+  0x4778DA), so the medicine ball and the medic kit heal and thaw a frozen pig
+  at full health (`afflicted` in `lib/game/engine.ts`).
+- `[exe]` **The heart on its name plate is BLUE**, (100,100,230), index 2 of
+  the status colours at 0x4CF2A0, tested before the poison's bit so it beats
+  the green (0x45A6C1..0x45A6DB). `lib/game/heartTint.ts`,
+  `src/renderer/src/ui/hud/plates.ts`.
+- `[gap]` **Under the SELECT PIG option** the pass skips the bit (0x4703D0),
+  the frozen pig cannot be picked and the side plays its others, and the bit
+  clears one full round of the sides after the touch (0x496D90). The option
+  itself is not built: [#495](https://github.com/senyaak/pigs-of-worldwar/issues/495).
+- `[gap]` **It stands about gormless, sneezing now and then**: any status bit
+  makes the idle picker choose clip 37 three times in sixteen, else clip 32
+  (0x4721D9). The idle cycle is not modelled
+  ([gas-family.md](../../todo/gas-family.md), the afflicted stance).
+- `[gap]` **The healing hands refuse a frozen or poisoned pig at full health**,
+  where the exe's skill 53 gates on a status too (0x47BD57, 0x47BF7E): the
+  hands' reach test (`lib/game/healing.ts`) looks at the deficit alone.
+- `[gap]` **Mode 3 also takes a poisoned pig on ten points or fewer**
+  (0x48F8F2..0x48F902): the card plays and the pass kills it. The remake's
+  poisoned pig dies at the top of its turn without the card.
+- `[gap]` **18 TRANQUILLISER DART sets the same bit** (0x47893E):
+  [#49](https://github.com/senyaak/pigs-of-worldwar/issues/49).

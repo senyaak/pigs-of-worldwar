@@ -36,6 +36,7 @@ import type { Bounciness, Velocity } from './ballistics'
 import { GAUGE_FULL } from './gauge'
 import { AIM_UNITS } from './aim'
 import { PIG_RADIUS } from './obstacles'
+import { GasCloud } from './gasCloud'
 
 /**
  * What a burst throws out — the shape every scattering destructor shares.
@@ -198,18 +199,19 @@ export interface Lob {
    */
   handDetonate: boolean
   /**
-   * **Whether it STREAMS the poison cloud instead of bursting.**
+   * **Which gas cloud it STREAMS instead of bursting** — absent on everything
+   * that bursts.
    *
    * The projectile update's every-5th-frame dispatcher (0x4365a2, byte map
    * 0x436D08) has kind 28 spawn effect 0x5E at the canister's own position
-   * from frame 15 of the flight on, and its destructor arm spawns one last
-   * 0x5E with **no 0x54 blast at all** — the row's `damage` is the cloud's
-   * flat contact figure, not a burst's, and its +0x08 force is nil, so the
-   * gas pushes nobody (`weapons/gas.md` in the disasm repo, 2026-08-27).
-   * `lib/game/gas.ts` is the stream; `lobs.ts` branches on this flag at the
-   * one detonation seam.
+   * from frame 15 of the flight on, and kind 26 effect 0x5D (0x436628); each
+   * destructor arm spawns one last cloud with **no 0x54 blast at all** — the
+   * row's `damage` is the cloud's flat contact figure, not a burst's, and its
+   * +0x08 force is nil, so the gas pushes nobody (`weapons/gas.md` in the
+   * disasm repo, 2026-08-27, and § FREEZE). `lib/game/gas.ts` is the stream;
+   * `lobs.ts` branches on this at the one detonation seam.
    */
-  gas?: boolean
+  gas?: GasCloud
   /**
    * The EFFECT id this row's destructor spawns, when it is not the grenade
    * family's own 0x54 — the bomblet's 0x47 (parameter row 6), the bazooka's
@@ -299,11 +301,14 @@ const LOBS: Record<number, Lob> = {
   /** 22 ROLLER — a grenade's forty points on a material of 0.001/0.001:
    * nothing bounces and nothing slows, so it ROLLS, which is the weapon. */
   22: { id: 419, kind: 31, speed: 300, fuse: 150, arming: 3, damage: 5120, blast: 1024, force: 2600, friction: 4 / FIXED, restitution: 4 / FIXED, contact: false, handDetonate: true },
-  24: { id: 414, kind: 26, speed: 300, fuse: 150, arming: 3, damage: 2560, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true },
+  /** 24 FREEZE — the poison's canister with its own numbers and the cyan
+   * 0x5D cloud: twenty flat at the touch, the freeze bit after, and no blast
+   * at the pop (`weapons/gas.md` § FREEZE). */
+  24: { id: 414, kind: 26, speed: 300, fuse: 150, arming: 3, damage: 2560, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, gas: GasCloud.Freeze },
   25: { id: 415, kind: 27, speed: 300, fuse: 150, arming: 3, damage: 1920, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true },
   /** 26 POISON — the canister that STREAMS (`gas` above): fifteen flat at the
    * touch, the poison bit after, and no blast at the pop. */
-  26: { id: 416, kind: 28, speed: 300, fuse: 150, arming: 3, damage: 1920, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, gas: true },
+  26: { id: 416, kind: 28, speed: 300, fuse: 150, arming: 3, damage: 1920, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, gas: GasCloud.Poison },
   27: { id: 420, kind: 32, speed: 300, fuse: 150, arming: 3, damage: 3840, blast: 1024, force: 2600, friction: 1228 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true },
   /** 33 MEDICINE BALL — the MEDIC's thrown AREA heal, every field read out of
    * the exe's own row (kind 37, VA 0x4C25F8, 2026-08-28): a grenade's throw

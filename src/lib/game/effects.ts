@@ -476,6 +476,11 @@ export const SPLASH_EFFECT: HitEffect = {
   ]
 }
 
+/** The four stages of a gas cloud in one colour — the staging below. */
+function gasStages(colour: [number, number, number]): CloudStage[] {
+  return [1, 6, 11, 16].map((at) => ({ at, count: 8, colour, up: 1, out: 1, gravity: 0, size: 67.5, matter: true }))
+}
+
 /**
  * One little cloud of the POISON GAS — effect **0x5E**, whose init arm
  * (0x489083, shared with 0x5D FREEZE and 0x5F MADNESS) is its own and not the
@@ -510,12 +515,21 @@ export const GAS_EFFECT: HitEffect = {
   id: 0x5e,
   kind: 28,
   rings: [],
-  clouds: [
-    { at: 1, count: 8, colour: [2, 22, 0], up: 1, out: 1, gravity: 0, size: 67.5, matter: true },
-    { at: 6, count: 8, colour: [2, 22, 0], up: 1, out: 1, gravity: 0, size: 67.5, matter: true },
-    { at: 11, count: 8, colour: [2, 22, 0], up: 1, out: 1, gravity: 0, size: 67.5, matter: true },
-    { at: 16, count: 8, colour: [2, 22, 0], up: 1, out: 1, gravity: 0, size: 67.5, matter: true }
-  ]
+  clouds: gasStages([2, 22, 0])
+}
+
+/**
+ * …and the FREEZE's — effect **0x5D**, the same init arm (0x489083) and the
+ * same update (0x48b392), whose particle type is the id less 0x3E (0x48B3B4):
+ * type **0x1F**, colour **(0,15,20)** five-bit, CYAN (`weapons/gas.md` §
+ * FREEZE and § The cloud itself). Everything but the colour is the poison's,
+ * staging and all.
+ */
+export const FREEZE_GAS_EFFECT: HitEffect = {
+  id: 0x5d,
+  kind: 26,
+  rings: [],
+  clouds: gasStages([0, 15, 20])
 }
 
 /**

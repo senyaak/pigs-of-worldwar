@@ -28,6 +28,9 @@ export interface DebugHooks {
   /** Put the gas's bite on this pig, as a cloud's touch does (lib/game/poison.ts).
    * Staging, not a move: no spec should have to throw a canister to get one. */
   poison(pig: Pig['id']): void
+  /** …and the freeze's bit, as a 0x5D cloud's touch does (lib/game/freeze.ts):
+   * the side misses that pig's next turn. Staging, like `poison`. */
+  freeze(pig: Pig['id']): void
   /** Every drawn pig's FACE: the names of the textures its eyes and mouth groups
    * wear right now, off the materials themselves (three/faces.ts). */
   faces(): { id: Pig['id']; name: string; eyes: string[]; gob: string[] }[]
@@ -49,6 +52,9 @@ export interface DebugHooks {
     /** Whether the turn has not begun yet — the beat before the clock
      * starts, which any input ends (lib/game/game.ts). */
     starting: boolean
+    /** Whether a side is missing its turn, the card ">S MISSES A TURN!" up
+     * (lib/game/battle/missedTurn.ts). */
+    missing: boolean
   }
   /** What the acting pig is carrying, in pickup order — skill id, name and
    * amount, where −1 means unlimited (lib/game/inventory.ts). */

@@ -31,6 +31,7 @@ import type { Lobbed } from '../src/lib/game/grenade'
 import { TRAINING_FLOOR, hurtPig, isDead } from '../src/lib/game/health'
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import { createPoison } from '../src/lib/game/poison'
+import { createFreeze } from '../src/lib/game/freeze'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
@@ -112,7 +113,7 @@ const CAUSES: Record<Cause, (pig: Pig, emit: Emit) => void> = {
   // it ends the turn by itself too (`turns/notes.md`, 0x467c56; unit/gas.spec.ts).
   [Cause.Gas]: (pig, emit) => {
     const poison = createPoison({ training: true }, emit)
-    const gas = createGas({ pigs: () => [pig], training: true, poison }, emit)
+    const gas = createGas({ pigs: () => [pig], training: true, poison, freeze: createFreeze(emit) }, emit)
     const canister: Lobbed = {
       id: 7,
       skill: GAS_SKILL,

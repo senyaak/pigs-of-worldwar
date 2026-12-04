@@ -64,6 +64,8 @@ import type { Mines } from './mines'
 import { createGas } from './gas'
 import { createPoison } from './poison'
 import type { Poison } from './poison'
+import { createFreeze } from './freeze'
+import type { Freeze } from './freeze'
 import { createReaction } from './reaction'
 import { createTumbles } from './tumble'
 import type { Tumbles, Velocity } from './tumble'
@@ -282,6 +284,9 @@ export interface Engine {
   /** Who carries the gas's bit, and the ten points a turn it costs
    * (lib/game/poison.ts). */
   readonly poison: Poison
+  /** …and who carries the freeze's, which costs the side the pig's next turn
+   * (lib/game/freeze.ts). */
+  readonly freeze: Freeze
   /** Pigs still in the air because something blew up under them
    * (lib/game/tumble.ts). */
   readonly tumbles: Tumbles
@@ -417,6 +422,9 @@ export function createEngine(parts: EngineParts): Engine {
       healed: ({ at, amount, pig }) => {
         numbers.show(at, amount, 'heal')
         poison.cure(pig)
+        // …and the freeze with it: the same zeroed word (`weapons/gas.md`
+        // § FREEZE, 0x4680A6).
+        freeze.thaw(pig)
       },
       struck: ({ skill, at }) => effects.hit(skill, at),
       thudded: ({ at, dust }) => {
@@ -425,7 +433,7 @@ export function createEngine(parts: EngineParts): Engine {
       blasted: ({ at, effect }) => effects.blast(at, effect),
       // A gas canister's little cloud — thirty green blobs where it stands
       // (lib/game/gas.ts announces, lib/game/effects.ts is the picture).
-      gasPuffed: ({ at }) => effects.gas(at),
+      gasPuffed: ({ at, cloud }) => effects.gas(at, cloud),
       // The splash is drawn on the WATER LINE however deep it gets, because
       // effect 0x0E snaps its own y there (0x488c19).
       skimmed: ({ at }) => effects.splash(at),
@@ -647,10 +655,20 @@ export function createEngine(parts: EngineParts): Engine {
   /** The gas's bit on a pig, and the ten points a turn it costs — before the
    * grenades, because the canister's clouds are what set it. */
   const poison = createPoison({ training }, bus.emit)
-  /** …and the sneeze of a pig hurt with that bit on. */
-  const reaction = createReaction({ pigs, afflicted: (pig) => poison.poisoned(pig) }, bus.emit)
+  /** …and the freeze's bit (lib/game/freeze.ts). */
+  const freeze = createFreeze(bus.emit)
+  /**
+   * Whether ANY status bit is up on a pig — what the exe's generic tests read
+   * off `[pig+0x3A4]` as a whole: the sneeze of a pig hurt with one on
+   * (0x467F2A), and the heals' gate, a deficit OR a status (0x467FE3, the ball
+   * 0x4778DA), so a frozen pig at full health is healed and thawed all the
+   * same (`weapons/gas.md` § FREEZE).
+   */
+  const afflicted = (pig: Pig): boolean => poison.poisoned(pig) || freeze.frozen(pig)
+  /** …and the sneeze of a pig hurt with a bit on. */
+  const reaction = createReaction({ pigs, afflicted }, bus.emit)
   /** …and the canister's stream itself (lib/game/gas.ts). */
-  const gas = createGas({ pigs, training, poison }, bus.emit)
+  const gas = createGas({ pigs, training, poison, freeze }, bus.emit)
   /** …and what a GRENADE does, which is a parabola rather than a line. */
   const grenades = createLobs(
     {
@@ -670,7 +688,7 @@ export function createEngine(parts: EngineParts): Engine {
       buildings,
       // The medicine ball's zero-amount cure gate: a pig at its ceiling is
       // healed anyway when a status is on it (lib/game/blast.ts, `mend`).
-      afflicted: (pig) => poison.poisoned(pig)
+      afflicted
     },
     bus.emit
   )
@@ -684,7 +702,7 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the MEDIC kit, which heals the pig that uses it — and cures it at
    * full health, the medicine ball's gate (lib/game/firstAid.ts). */
   const firstAid = createFirstAid(
-    { clips: world.clips, afflicted: (pig) => poison.poisoned(pig) },
+    { clips: world.clips, afflicted },
     bus.emit
   )
   /** …and the ACE's SHOCKWAVE, a blast with no projectile like the suicide's,
@@ -815,6 +833,7 @@ export function createEngine(parts: EngineParts): Engine {
     grenades,
     mines,
     poison,
+    freeze,
     reaction,
     swings,
     heals,
@@ -1058,6 +1077,7 @@ export function createEngine(parts: EngineParts): Engine {
     grenades,
     mines,
     poison,
+    freeze,
     pockets,
     hides,
     jetpack,

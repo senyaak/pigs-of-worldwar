@@ -490,6 +490,7 @@ test('while it flies the walk keys are its own control set, and FIRE still answe
   const situation: Situation = {
     ending: false,
     dropping: false,
+    missing: false,
     starting: false,
     inventory: false,
     locked: true,

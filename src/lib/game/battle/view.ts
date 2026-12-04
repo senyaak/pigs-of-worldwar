@@ -31,6 +31,7 @@ export const viewOf = (core: BattleCore): BattleView => {
     // The sergeant's beat, so the scene can hold the camera on the pig he is
     // talking about rather than snapping to the next turn's.
     sergeant: state.sarge !== null,
+    missing: state.missed !== null,
     ending: state.ending,
     inside,
     aboard: inside === null ? 0 : indoors.occupants(inside.id),
@@ -47,7 +48,10 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
     // (lib/game/controls.ts). It is above `starting` because the beat's own
     // clock does not run while the squad is in the air.
     dropping: dropIn.running(),
-    starting: game.starting,
+    // …and a side MISSING its turn, whose card is not GET READY: the game's
+    // own beat is set by the handover all the same, and no turn starts.
+    missing: state.missed !== null,
+    starting: game.starting && state.missed === null,
     // A gauge filling is its OWN control set rather than a hole in the lock,
     // which is what it was for a commit and what play corrected.
     charging: attack.charging(),

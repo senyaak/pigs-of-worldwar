@@ -30,6 +30,7 @@ import { stickDrive } from './stickDrive'
 export type ControlMode =
   | 'ending'
   | 'dropping'
+  | 'missing'
   | 'starting'
   | 'battle'
   | 'sights'
@@ -118,6 +119,13 @@ export interface Situation {
    * that beat grew a floor under it the chutes could not be cut at all.
    */
   dropping: boolean
+  /**
+   * A side is MISSING its turn — the exe's mode 3, ">S MISSES A TURN!"
+   * (lib/game/missedTurn.ts). Nothing drives anything and any key past two
+   * seconds cuts the card; unlike the beat at the top of a turn the press is
+   * not read again, because there is no turn behind it to read it in.
+   */
+  missing: boolean
   /** The beat at the top of a turn — "START OF TURN, press any key". */
   starting: boolean
   /** The skill menu is up. */
@@ -228,6 +236,7 @@ export function modeOf(situation: Situation): ControlMode {
   // …and the opening drop under it: a mission cannot end while the squad is
   // still in the air, and the turn's own beat has not started counting yet.
   if (situation.dropping) return 'dropping'
+  if (situation.missing) return 'missing'
   if (situation.starting) return 'starting'
   if (situation.inventory) return 'inventory'
   if (situation.charging) return 'charging'
@@ -343,6 +352,7 @@ export function readControls(mode: ControlMode, held: Held): Intent {
   if (
     mode === 'locked' ||
     mode === 'dropping' ||
+    mode === 'missing' ||
     mode === 'starting' ||
     mode === 'ending'
   ) {
@@ -399,6 +409,7 @@ export type Verb =
   | 'openInventory'
   | 'closeInventory'
   | 'beginTurn'
+  | 'cutMissedTurn'
   | 'holdSkipTurn'
   | 'enterBuilding'
 
@@ -411,6 +422,9 @@ export function verbOf(mode: ControlMode, action: string): Verb | null {
   // caller then re-reads the same input in the set that follows, so nothing a
   // player does is swallowed.
   if (mode === 'starting') return 'beginTurn'
+  // A side missing its turn: ANY key offers to cut the card, as the exe's
+  // mode 3 takes any input but the pause bit (0x491085).
+  if (mode === 'missing') return 'cutMissedTurn'
   // Coming down: the jump key cuts the canopy and NOTHING else answers. It is
   // deliberately not 'beginTurn' — the card belongs to the ground.
   if (mode === 'dropping') return action === 'jump' ? 'cutChute' : null

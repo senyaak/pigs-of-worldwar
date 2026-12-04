@@ -118,6 +118,9 @@ export interface DebugParts {
   /** Seconds the acting pig has stood still — what the name plates wait for,
    * and the only way a spec can tell why they are up. */
   still: () => number
+  /** Whether a side is MISSING its turn — the card ">S MISSES A TURN!" is up
+   * (lib/game/battle/missedTurn.ts). */
+  missing: () => boolean
   /** `gtext`, for naming what a pig is carrying. Empty on an install with
    * no strings, which is not a reason for the battle to refuse to run. */
   strings: () => string[]
@@ -431,6 +434,8 @@ export interface DebugParts {
   fell: (pig: Pig['id']) => void
   /** Put the gas's bite on this pig (lib/game/poison.ts). */
   poison: (pig: Pig['id']) => void
+  /** …and the freeze's bit (lib/game/freeze.ts). */
+  freeze: (pig: Pig['id']) => void
   /** Each living pig's plate, in a view this big and with no lift over the
    * crown (three/squad.ts): where a pig stands on the screen. */
   plates: (width: number, height: number) => PigPlate[]
@@ -459,6 +464,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       flingOther: parts.flingOther,
       fell: parts.fell,
       poison: parts.poison,
+      freeze: parts.freeze,
       faces: () =>
         squad.members.map((soldier) => ({ id: soldier.pig.id, name: soldier.pig.name, ...soldier.face() })),
       plates: parts.plates,
@@ -486,7 +492,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
           game.currentPig.position.y
         ),
         still: parts.still(),
-        starting: game.starting
+        starting: game.starting,
+        missing: parts.missing()
       }),
       currentNodeY: () => squad.of(game.currentPig.id)?.node.position.y ?? 0,
       /** Where a pig's MESH stands — the drawn node, not the engine's body.
