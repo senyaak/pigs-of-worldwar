@@ -5,7 +5,7 @@
 import { driveStep, hullTurn } from '../drive'
 import { HULL_SHAPES, hullContacts } from '../hullBody'
 import type { HullContact } from '../hullBody'
-import { leanDriven } from '../hullLean'
+import { leanDriven, leanDrivenTo } from '../hullLean'
 import { boxHeight, setDownBox } from '../hullSetDown'
 import type { Pig } from '../game'
 import type { Building } from '../indoors'
@@ -36,12 +36,12 @@ export const driveHull = (
     // engine walks along — `hullTurn` is the pair of them.
     heading: driving.box.turn + Math.PI / 2,
     // …and leaning the way it has so far: the step goes through it.
-    lean: driving.lean
+    lean: { pitch: driving.lean.pitch, roll: driving.lean.roll }
   }
-  // The hull's BODY, a box round the middle of its own, turned by the yaw it
-  // is tested at and the lean it has so far, against anything solid that is
-  // not the hull itself — the map's boxes, the other hulls' own boxes, the
-  // crates and the pigs (lib/game/hullBody.ts)…
+  // The hull's BODY, a box round the middle of its own, turned by the yaw and
+  // the lean it is tested at, against anything solid that is not the hull
+  // itself — the map's boxes, the other hulls' own boxes, the crates and the
+  // pigs (lib/game/hullBody.ts)…
   const shape = HULL_SHAPES[driving.kind]
   const height = boxHeight(driving.box)
   const ground = (x: number, z: number): number => query.height(x, z)
@@ -50,18 +50,18 @@ export const driveHull = (
   // takes the frame back is the one whose contacts reach the pigs' `OnHit`
   // (0x49E913), so at most one test a frame finds any.
   const met: { contact: HullContact; x: number; z: number }[] = []
-  const went = driveStep(
+  driveStep(
     hull,
     {
       query,
-      blocked: (x, y, z, heading) => {
+      blocked: (x, y, z, heading, lean) => {
         const contact = hullContacts(scenery.obstacles, others, driving.id, shape, {
           x,
           y,
           z,
           turn: hullTurn(heading),
-          pitch: driving.lean.pitch,
-          roll: driving.lean.roll
+          pitch: lean.pitch,
+          roll: lean.roll
         })
         if (contact.pigs.length > 0) met.push({ contact, x, z })
         return contact.touched
@@ -72,7 +72,10 @@ export const driveHull = (
       setDown: (x, z, heading) => {
         const box = setDownBox({ x, z, turn: hullTurn(heading) }, driving.lean, shape, height, ground)
         return (box.top + box.bottom) / 2
-      }
+      },
+      // …and LEANED there, before the box is tested again (0x49E808, then
+      // 0x49E82A; lib/game/hullLean.ts).
+      lean: (x, z, heading, from) => leanDrivenTo(from, { x, z, turn: hullTurn(heading) }, shape, ground, delta)
     },
     { walk: intent.walk, turn: intent.turn },
     delta
@@ -94,12 +97,11 @@ export const driveHull = (
     everyone()
   )
   scenery.obstacles.moveTo(driving.id, driving.box)
-  // …and it LEANS with the ground where it now stands, unless something solid
-  // took the frame back (lib/game/hullLean.ts). A frame with a key down is a
-  // frame the drive ran, moved or not: the exe's motion register.
-  if (intent.walk !== 0 || intent.turn !== 0) {
-    leanDriven(driving.lean, driving.box, shape, ground, delta, went.undone)
-  }
+  // …and it LEANS as the drive left it: with the ground where it now stands,
+  // or as it was when something solid took the frame back (lib/game/hullLean.ts).
+  // A frame with a key down is a frame the drive ran, moved or not: the exe's
+  // motion register.
+  if (intent.walk !== 0 || intent.turn !== 0) leanDriven(driving.lean, hull.lean)
   // **A pig the hull touched is run over or taken aboard**, and the frame is
   // taken back all the same (lib/game/ram.ts). Only a frame the drive RAN
   // reaches here — a key down, the exe's own `[veh+0xC0]` (0x478092) — and

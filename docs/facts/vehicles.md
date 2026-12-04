@@ -165,10 +165,15 @@ settle frame, the world's edge),
   frame it is driven and nothing solid undid, before that frame's lean
   (0x49E7FC, then 0x49E808); and on every frame of the settle after a stop,
   before that frame's lean (0x49D649, then 0x49D655; `lib/game/battle/lean.ts`).
-- `[exe]` **Something solid where it is set down undoes the frame too**: the
-  hull's box is tested where it moved to before the set-down (0x49E7CE)
-  and again after (0x49E82A), and a contact either time puts back its position,
-  its height and its rotation (0x49BE25..0x49BEAC).
+- `[exe]` **Something solid where it is set down AND LEANED undoes the frame
+  too**: the hull's box is tested where it moved to, at the height and lean it
+  began with (0x49E7CE), and again once it is set down (0x49E7FC) and leaned
+  (0x49E808) — the second test (0x49E82A) is of the box at its new height and
+  its new lean. A contact either time puts back its position, its height and
+  its rotation, the lean with it (0x49BE25..0x49BEAC). So a hull driven up a
+  slope under an overhang, or beside a wall, stops where the frame's lean
+  would tip its box into it, not one frame after (`unit/drive.spec.ts`, "R1
+  THE SECOND TEST IS OF THE LEANED BOX").
 - `[exe]` **…and so does a settle frame's**: after it is set down and leaned,
   the hull is tested again (0x49D679), and a solid contact (0x49D67E) puts back
   its x and z, the height and the rotation it began the frame with
@@ -218,8 +223,9 @@ settle frame, the world's edge),
   ten and a half degrees a frame at most, and a slope under 1/64 never leans
   it at all.
 - `[exe]` **It leans four times when it is built** (0x49E200), **on every
-  frame it is driven** unless something solid undid the frame (0x49E7A0, the
-  lean at 0x49E808 after the undo at 0x49E7CE), and **after it stops, every
+  frame it is driven** unless something solid undid the frame (0x49E7A0: the
+  lean at 0x49E808 comes after the first test's undo at 0x49E7CE, and the
+  second test's undo at 0x49E82A puts it back), and **after it stops, every
   frame until the turn it measures is small** — `a² + b²` under 1000, about 31
   4096ths (0x49D65A). So a hull stopped on a steep slope is left short of
   lying flat on it.
