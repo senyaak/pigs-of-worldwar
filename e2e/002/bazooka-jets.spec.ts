@@ -11,7 +11,12 @@
 //
 // Each frame the battle is frozen and the same look, from a fixed eye, is drawn with
 // the effects and without them: frozen, the two differ by the effects and nothing
-// else. The pixels read are those under the centre of each jet's lead particle
+// else. The freezing starts only once the jets are up, never before the shot is
+// away: a pause suspends the one audio context (audio/bank.ts, `suspendAudio`) and
+// lets go of every held key (ui/battle/pause.ts), and the shot waits out the pig's
+// firing line before it leaves (lib/game/shot.ts, `advanceFiring`) — so a freeze
+// every frame from the press on lets go of FIRE at once and holds the line, and the
+// rocket, in the fuse for good (#453). The pixels read are those under the centre of each jet's lead particle
 // (`pow.debug.jets`, the nodes as drawn) and under every fireball sprite
 // (`pow.debug.fireball`). A jet's pixel turns to the jet's own neutral GREY, whatever
 // the ground was — smoke laid over it — and nothing anywhere turns red, because row 1
@@ -145,6 +150,13 @@ const watchTheJets = (page: Page): Promise<void> =>
         const sample = (): void => {
           if (performance.now() >= deadline) {
             reject(new Error(`the jets did not come and go: ${frames.length} frames seen`))
+            return
+          }
+          // No freeze until the jets are up (the header says why): what the
+          // last frame drew is read as it stands.
+          if (debug.jets().length === 0) {
+            if (frames.length > 0) resolve(frames)
+            else requestAnimationFrame(sample)
             return
           }
           battle.pause(true)

@@ -213,6 +213,15 @@ colour's pixels (`greenPixels` in `e2e/002/pause.spec.ts`), or count the blits
 naming: a bare `return` in the middle of a long `draw` takes everything after
 it with it. Put the refusable part in a function of its own.
 
+**A freeze is not free.** The frozen with-and-without read (`pow.battle.pause`
+around `pow.debug.paint*`) is the real pause: it suspends the one audio context
+and lets go of every held key (`ui/battle/pause.ts`). Freezing every frame from
+before a shot is away holds the pig's firing line where it stands — the context
+never runs, so the line never ends — and the shot waits out that line
+(`lib/game/shot.ts`, `advanceFiring`), so it never leaves. Start the frozen
+reads once the thing to be read is up, as `e2e/002/bazooka-jets.spec.ts` does
+(#453).
+
 ## Numbers the game can move are floors
 
 Specs run against the real installation, read-only, with counts asserted as
