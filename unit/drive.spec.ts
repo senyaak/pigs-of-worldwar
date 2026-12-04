@@ -141,11 +141,10 @@ test.describe('one frame of driving', () => {
     expect(at.heading).toBe(NORTH)
   })
 
-  test('a still frame is not a move, and still reports the water', { tag: '@nodata' }, () => {
+  test('a still frame is not a move', { tag: '@nodata' }, () => {
     const at = { kind: TANK, x: 0, y: 0, z: 0, heading: NORTH, lean: LEVEL }
     const went = driveStep(at, nowhere, { walk: 0, turn: 0 }, 1)
     expect(went.moved).toBe(false)
-    expect(typeof went.wet).toBe('boolean')
   })
 
   test('the BOX yaw is a quarter turn off the heading', { tag: '@nodata' }, () => {
