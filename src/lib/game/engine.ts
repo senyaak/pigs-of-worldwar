@@ -970,6 +970,7 @@ export function createEngine(parts: EngineParts): Engine {
     proving: isProvingGround(world.map),
     /** What ENDS the mission (lib/game/endOfGame.ts). */
     targetsLeft,
+    targets,
     onChanged,
     bus,
     random,

@@ -132,7 +132,8 @@ const world = (over: {
   solids: () => [],
   thrown: null,
   planted: null,
-  crates: over.crates ?? []
+  crates: over.crates ?? [],
+  pathField: { pigs: [], decoys: [], mines: [], loose: [] }
 })
 
 test('an empty kit, or an empty field, prices to nothing', { tag: '@nodata' }, () => {
