@@ -241,7 +241,8 @@ export type BattleEvent =
   | { kind: 'madFart'; pig: PigId; at: Point }
   /**
    * MODE 3, "CAN'T SELECT ANY PIGS THIS TURN": the handover reached a frozen
-   * pig and its side loses the turn (lib/game/battle/missedTurn.ts). `pig` is
+   * pig, or a poisoned one on ten points or fewer, and its side loses the
+   * turn (lib/game/missedTurn.ts `missesTurn`). `pig` is
    * the one whose slot it was, `player` its side. No turn begins, so nobody
    * says the opening line (`Pig::React(7)` is only for a pig that can act,
    * 0x4911E0).

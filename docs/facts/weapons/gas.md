@@ -88,10 +88,15 @@ for the whole side.
   where the exe's skill 53 gates on a status too (0x47BD57, 0x47BF7E): the
   hands' reach test (`lib/game/healing.ts`) looks at the deficit alone.
   [#515](https://github.com/senyaak/pigs-of-worldwar/issues/515).
-- `[gap]` **Mode 3 also takes a poisoned pig on ten points or fewer**
-  (0x48F8F2..0x48F902): the card plays and the pass kills it. The remake's
-  poisoned pig dies at the top of its turn without the card.
-  [#516](https://github.com/senyaak/pigs-of-worldwar/issues/516).
+- `[exe]` **Mode 3 also takes a poisoned pig on ten points or fewer**, though
+  it can act: `Game::NextTurn` tests the poison's bit and then the pig's health
+  against 0x500, ten points, and ten itself goes (0x48F8F2..0x48F902). The
+  card ">S MISSES A TURN!" goes up, the side loses the turn, and the pass mode
+  3 runs on the pig takes the poison's ten and kills it under the card — the
+  FAQ's "dies the moment it takes its turn". Over ten it plays its turn as
+  ever, the ten taken. `missesTurn` in `lib/game/missedTurn.ts`, the branch in
+  `lib/game/battle/handover.ts`; `unit/poison.spec.ts`,
+  `e2e/002/freeze.spec.ts`.
 - `[exe]` **18 TRANQUILLISER DART sets the same bit**, and it is in shipped
   kits: the SURGEON's (class 13), class 15's, the ACE's and the medics' family
   record 21 (`lib/game/kits.ts`). Its round is the rifle's — level, no power

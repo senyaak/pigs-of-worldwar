@@ -9,6 +9,7 @@ import { TURN_ROW } from '../handRow'
 import { isDead } from '../health'
 import { createLocomotion } from '../locomotion'
 import type { LocomotionState } from '../locomotion'
+import { missesTurn } from '../missedTurn'
 import { mountBarrel } from '../mounts'
 import { isDummySide } from '../provingDummies'
 import { sargeAtTurnStart } from '../sergeant'
@@ -112,8 +113,11 @@ export const handOver = (core: BattleCore): void => {
   // asked BEFORE the per-turn pass below (0x48F8E0, the pass at 0x48F91F):
   // false on the freeze's bit, and then the side MISSES this turn — mode 3,
   // the card, and the next side (lib/game/battle/missedTurn.ts). The pass
-  // still runs on the frozen pig, and it is the pass that thaws it.
-  const missing = freeze.frozen(game.currentPig)
+  // still runs on the frozen pig, and it is the pass that thaws it. A pig
+  // that can act goes the same way when it is poisoned on ten points or
+  // fewer (0x48F8F2..0x48F902): the card, and the pass below kills it.
+  const next = game.currentPig
+  const missing = missesTurn(freeze.frozen(next), poison.poisoned(next), next.health)
   // **THE DISGUISE DROPS AT THE TOP OF THE PIG'S OWN TURN** — the same
   // per-turn pass the poison rides (0x470425 in 0x4703A0): a round of
   // cover, no more (lib/game/hide.ts).
@@ -133,9 +137,9 @@ export const handOver = (core: BattleCore): void => {
   // **THE POISON BITES AT THE TOP OF THE PIG'S OWN TURN** — the exe's
   // per-turn pass (0x4703A0, lib/game/poison.ts): ten points, before the
   // card, so the health the announcement reads is the health the turn
-  // starts on. Under eleven it dies right here — and a dead acting pig is
-  // already what ends a turn (the ranOut test below), which is the FAQ's
-  // own wording: a poisoned pig under ten dies the moment it takes its turn.
+  // starts on. Under eleven it dies right here, under the MISSES A TURN card
+  // `missing` has already decided on — the FAQ's "dies the moment it takes
+  // its turn".
   poison.turnStarted(game.currentPig)
   if (missing) {
     enterMissedTurn(core)

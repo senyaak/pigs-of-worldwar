@@ -10,7 +10,9 @@
 // nothing but pass. The bit's other setter, 18 TRANQUILLISER DART, is fired
 // through the engine's own guns here too (`weapons/medic.md` § 18
 // TRANQUILLISER DART; unit/bullets.spec.ts). What it looks like is
-// e2e/002/freeze-paint.spec.ts.
+// e2e/002/freeze-paint.spec.ts. Mode 3's other door, a poisoned pig on ten
+// points or fewer (0x48F8F2..0x48F902), is wired through the same handover and
+// is the last test here.
 
 import path from 'node:path'
 import { existsSync } from 'node:fs'
@@ -29,6 +31,7 @@ import type { BrainPort, Decision } from '../../src/lib/game/brainPort'
 import type { Game, Pig } from '../../src/lib/game/game'
 import { passOrder } from '../../src/lib/game/orders'
 import { POISON_PER_TURN } from '../../src/lib/game/poison'
+import { isDead } from '../../src/lib/game/health'
 import { MISSED_TURN_FLOOR_SECONDS, MISSED_TURN_SECONDS } from '../../src/lib/game/missedTurn'
 import { muzzleOffset } from '../../src/lib/game/bullets'
 import { HAND_BONE } from '../../src/lib/game/pose'
@@ -255,4 +258,66 @@ test("18 TRANQUILLISER DART from the engine's gun freezes the pig it hits; a med
   expect(pointBlank(engine, heard, shooter, target, MEDIC_DART)).toBe('flesh')
   expect(target.health).toBe(before)
   expect(engine.freeze.frozen(target)).toBe(false)
+})
+
+test('a poisoned pig on ten points or fewer: its side misses the turn and it dies under the card', async () => {
+  test.setTimeout(120_000)
+  const { engine, game, heard } = await build()
+  // Every pig of side 1 is poisoned on exactly ten points, none frozen.
+  const side = game.players[1]
+  for (const pig of side.pigs) {
+    engine.poison.afflict(pig)
+    pig.health = POISON_PER_TURN
+  }
+  const from = heard.length
+  const missedAt = (): number => heard.findIndex((event, at) => at >= from && event.kind === 'turnMissed')
+  expect(stepUntil(engine, () => missedAt() >= 0, 60), 'side 1 missed a turn').toBe(true)
+  const missed = heard[missedAt()]
+  if (missed.kind !== 'turnMissed') throw new Error('not the missed turn')
+  // exe: weapons/gas.md § FREEZE, 0x48F8F2..0x48F902 — the poison's bit and
+  // health at or under 0x500 (ten points) send the turn to mode 3 though the
+  // pig can act: side 1's turn, that pig's slot, and no turn begins for it.
+  expect(missed.player).toBe(1)
+  expect(game.currentPig.id).toBe(missed.pig)
+  expect(heard.slice(from).some((event) => event.kind === 'turnBegan' && event.player === 1)).toBe(false)
+  // exe: 0x48F91F — mode 3 runs the per-turn pass on it, whose poison arm takes
+  // the ten (0x47040A): it dies there, with the card up.
+  const pig = game.currentPig
+  expect(isDead(pig), 'the pass killed it').toBe(true)
+  expect(heard.slice(from).some((event) => event.kind === 'killed' && event.pig === pig.id)).toBe(true)
+  expect(engine.battle.view().missing).toBe(true)
+
+  // exe: 0x491093, 0x4910A1 — the card runs its 498 hundredths, its death does
+  // not cut it short, and the NEXT SIDE plays: the whole side lost its turn.
+  const cardAt = missedAt()
+  const began = (): boolean => heard.slice(cardAt).some((event) => event.kind === 'turnBegan')
+  let waited = 0
+  while (!began() && waited < 10) {
+    engine.update(FRAME)
+    waited += FRAME
+  }
+  expect(began(), 'a turn began after the card').toBe(true)
+  expect(waited).toBeGreaterThan(MISSED_TURN_SECONDS - FRAME)
+  const next = heard.slice(cardAt).find((event) => event.kind === 'turnBegan')
+  if (next?.kind !== 'turnBegan') throw new Error('no turn began')
+  expect(next.player, 'the whole side lost its turn').toBe(2 % game.players.length)
+})
+
+test('a poisoned pig over ten points plays its turn, the ten taken', async () => {
+  test.setTimeout(120_000)
+  const { engine, game, heard } = await build()
+  const side = game.players[1]
+  for (const pig of side.pigs) {
+    engine.poison.afflict(pig)
+    pig.health = POISON_PER_TURN + 1
+  }
+  const from = heard.length
+  const beganAt = (): number =>
+    heard.findIndex((event, at) => at >= from && event.kind === 'turnBegan' && event.player === 1)
+  expect(stepUntil(engine, () => beganAt() >= 0, 60), 'side 1 began a turn').toBe(true)
+  // exe: weapons/gas.md § FREEZE, 0x48F902 — over 0x500 the `jg` skips mode 3:
+  // an ordinary turn, the poison's ten taken (0x47040A), one point left.
+  expect(heard.slice(from).some((event) => event.kind === 'turnMissed')).toBe(false)
+  expect(game.currentPig.health).toBe(1)
+  expect(engine.battle.view().missing).toBe(false)
 })
