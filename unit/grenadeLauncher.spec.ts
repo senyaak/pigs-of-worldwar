@@ -13,7 +13,7 @@ import { test, expect } from '@playwright/test'
 import { createAttack } from '../src/lib/game/attack'
 import { createLobs } from '../src/lib/game/lobs'
 import type { Lobs } from '../src/lib/game/lobs'
-import { BLAST_CORE, blastRange, isLobbed, lobOf } from '../src/lib/game/grenade'
+import { BLAST_CORE, blastRange, isLobbed, lobOf, lobSurface } from '../src/lib/game/grenade'
 import { weaponOf } from '../src/lib/game/weapons'
 import { projectileModel } from '../src/lib/game/ammo'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
@@ -274,8 +274,23 @@ test('fired through the real attack: it leaves at the bazooka’s speed and burs
   expect(launcher.bursts[0].rim).toBeGreaterThan(0)
   expect(launcher.bursts[0].rim).toBeLessThan(launcher.bursts[0].core)
   expect(launcher.bursts[0].past).toBe(0)
-  // …on the ground it rolled to (y 0 here): a grenade lying there, not one in the air.
-  expect(launcher.bursts[0].at.y).toBeCloseTo(0, 6)
+  // …on the ground it rolled to (y 0 here), give or take its HOP: lying there, it
+  // never lies still. exe: weapons/fire/grenade-state-machine.md, 0x4322C7 and
+  // 0x415477..0x415480 — every projectile has the rest rule's bit cleared at birth,
+  // so the world never puts it to sleep; weapons/fire/static-contact-response.md,
+  // 0x414209..0x414216 — its contact has no speed under which it stops bouncing.
+  // On flat ground the touch is square under its centre, so each one sends it back
+  // up at e of the speed it came down at (§ The formula); plain gravity of 10 a
+  // frame (0x410F12) brings it down again on the hop's third frame, when the lift
+  // seats it (movement/heightfield-sphere.md, 0x40ABFF..0x40AC2B). So the hop
+  // settles at u = e·(3·10 − u) a frame, u = 30e/(1 + e): 7.27 for the row's 0.80
+  // on tile 0's 0.40 (e = 0.32, static-contact-response.md § Worked from the formula).
+  // The highest it gets is u above the ground; the lift runs inside the physics
+  // step (0x4166B0), so a frame's end never finds it under the ground.
+  const e = lobOf(LAUNCHER)!.restitution * lobSurface(0).restitution
+  const hop = (30 * e) / (1 + e)
+  expect(launcher.bursts[0].at.y).toBeGreaterThanOrEqual(-hop - 1e-3)
+  expect(launcher.bursts[0].at.y).toBeLessThanOrEqual(0)
 })
 
 test('a second FIRE press sets it off where it is, before its fuse', { tag: '@nodata' }, () => {

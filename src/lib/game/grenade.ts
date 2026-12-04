@@ -24,7 +24,6 @@
 // Pure, seconds and game space (Y-down), like the rest of lib/game.
 
 import {
-  BOUNCE_CUTOFF,
   FIXED,
   GROUND_DEFAULT,
   PLAIN_GRAVITY,
@@ -37,6 +36,8 @@ import { GAUGE_FULL } from './gauge'
 import { AIM_UNITS } from './aim'
 import { PIG_RADIUS } from './obstacles'
 import { GasCloud } from './gasCloud'
+import { respondToSurface } from './contactResponse'
+import type { Touch } from './contactResponse'
 
 /**
  * What a burst throws out — the shape every scattering destructor shares.
@@ -880,6 +881,10 @@ export interface Lobbed {
   /** Seconds since the throw — what the brain's PLANNED press is measured
    * against (lib/game/grunt.ts). */
   age: number
+  /** Its body's spin, `[body+0x94]`, a turn a second about each axis: zero at
+   * birth (0x412430..0x412448), written by a contact's response (0x414480)
+   * and losing 5% a frame (0x4147D0). Only the contacts read it. */
+  spin: Velocity
   /** Whether it has stopped moving. Only for what draws it; the fuse does not
    * care. */
   resting: boolean
@@ -945,6 +950,7 @@ export function lob(
     aim,
     fuse: fuseSeconds(row, random),
     age: 0,
+    spin: { x: 0, y: 0, z: 0 },
     resting: false,
     doused: false,
     sinking: 0
@@ -1096,9 +1102,12 @@ export function sinkLob(shot: Lobbed, delta: number): void {
 export const sunkAway = (shot: Lobbed): boolean => shot.doused && shot.sinking <= 0
 
 /**
- * One frame of flight — the parabola, and nothing else. Whether it has met
- * the ground is the scene's to say, because only the scene has the terrain;
- * `bounceLob` is what it calls when it has.
+ * A smooth stretch of flight — the parabola, and nothing else: gravity into
+ * the velocity, then the velocity into the place, then the fuse.
+ *
+ * The battle no longer flies a lob this way: it takes the exe's frames
+ * (lib/game/lobFlight.ts). What still does is the brain's dry run of a throw
+ * (lib/game/evaluate.ts), which has no ground to meet.
  *
  * True when the fuse has run out.
  */
@@ -1112,81 +1121,50 @@ export function advanceLob(shot: Lobbed, delta: number): boolean {
 }
 
 /**
- * It hit something. Reflect off `normal` with the projectile's own pair.
+ * It touched a surface: the physics' static response 0x414010 on its body
+ * (lib/game/contactResponse.ts), with its own pair times the surface's.
  *
- * This does NOT go through `bounceOff`, and that is the fix for play's "трение
- * всё ещё съедает энергию — в игре граната всё время хоть чуть-чуть да
- * катится". Two things in there belong to a PIG and not to a thrown thing:
+ * - The normal impulse returns `e` of the contact point's closing speed, and
+ *   `e` is the product of the two restitutions and nothing else
+ *   (0x414209..0x414216): there is no threshold under which a contact stops
+ *   bouncing. The one this used to borrow, `BOUNCE_CUTOFF`, is the PIG's
+ *   impact handler's (0x4711d8), which a projectile never reaches.
+ * - **The friction stops the contact POINT, not the slide.** It is the whole
+ *   Coulomb impulse `μ·J` against the slip (0x4110FD..0x41114B), cut only
+ *   where the change it makes at the contact point — to the travel AND to the
+ *   spin — would be longer than the slip (0x4113CB..0x4113F6). A grenade's
+ *   contact lies 63 under its centre on the flat (lib/game/lobFlight.ts,
+ *   `lobLift`), so a contact
+ *   takes at most `1/7.48` of the slip off its travel and hands the rest to
+ *   its spin: a hard landing leaves it rolling, never stopped dead
+ *   (`weapons/fire/static-contact-response.md`).
+ * - Both go into the velocity and the spin (0x414480); the place is left
+ *   alone.
  *
- * 1. **The `>> 3`.** `bounceOff` returns the normal part as `e * vn / 8`, and
- *    that eighth is `bounceSpeed`'s — the PIG's impact handler (0x4711d8 →
- *    0x471247), which damps a landing so a pig does not ricochet off its own
- *    behind. A projectile never reaches that handler; it goes through the
- *    solver, which has no such term (`e = restitutionA * restitutionB` and
- *    nothing else, 0x40f690). With the eighth in, a grenade at restitution
- *    0.9998 came back with an eighth of what it arrived with.
- * 2. **Friction once per CONTACT, not once per sub-step.** The scene walks a
- *    grenade in steps of its own size, and every step that ended below the
- *    surface used to take another 12.5% off the tangential. The exe resolves a
- *    contact once.
- *
- * `y` is where the surface was, so the caller does not have to pin it twice.
+ * Once per contact: one already leaving is left alone (0x4141F4).
  */
 export function bounceLob(
   shot: Lobbed,
-  y: number,
-  normal: Velocity,
+  /** Where it touched: the surface's normal and the contact point's offset
+   * from the body's centre (lib/game/sphereGround.ts for the ground). */
+  touch: Touch,
   /** Which tile is under the contact. The surface brings its own half of the
    * pair and the solver MULTIPLIES the two (0x40f690) — which is the whole
-   * reason a grenade behaves differently on stone and on sand, and why the old
-   * version that ignored this bounced off land the way it bounced off water. */
+   * reason a grenade behaves differently on stone and on sand. */
   tileType: number,
-  _blocked: boolean,
   /** What the projectile brings — its row's own pair (`lobBounce`). */
   self: Bounciness
 ): void {
-  shot.y = y
-  const vn = shot.vx * normal.x + shot.vy * normal.y + shot.vz * normal.z
-  // Already leaving: there is no contact to resolve, and resolving it anyway
-  // is what took a slice off the roll every sub-step.
-  if (vn >= 0) return
   const ground = lobSurface(tileType)
-  const friction = self.friction * ground.friction
-  const restitution = self.restitution * ground.restitution
-  // Below a crawl the normal part stops coming back — the exe's own threshold
-  // (`BOUNCE_CUTOFF`), and without it a discrete step bounces for ever.
-  const e = -vn > BOUNCE_CUTOFF ? restitution : 0
-  // The tangential, and how fast it is going along the surface.
-  const tx = shot.vx - vn * normal.x
-  const ty = shot.vy - vn * normal.y
-  const tz = shot.vz - vn * normal.z
-  const slide = Math.hypot(tx, ty, tz)
-  /**
-   * **Friction is a Coulomb IMPULSE, and this used to be a flat fraction of the
-   * sliding speed.** Play kept saying so — "трение всё ещё очень жёсткое,
-   * гранаты не катаются совсем" — and the solver settles it: it normalises the
-   * tangential (`0x4110c1`, after the epsilon test at 0x411084) and takes the
-   * friction product in as a SCALAR alongside the normal impulse (0x40f980),
-   * while restitution enters as the standard `(1 + e)` (0x40f6b4, where
-   * `[0x4BC1B4]` is −1). A direction times a scalar cannot be a fraction of the
-   * sliding speed.
-   *
-   * Which is the whole difference for ROLLING. A grenade at rest on flat ground
-   * meets the surface every frame with only gravity's own increment behind it,
-   * so the friction impulse available is tiny and it keeps going for seconds;
-   * `v * (1 - 0.12)` took an eighth off every frame no matter how gently it was
-   * resting, and stopped it dead in half a second.
-   *
-   * The magnitude below is the textbook form the solver's shape implies —
-   * `mu * (1 + e) * |vn|`, capped at what would stop the slide, since friction
-   * cannot reverse it. The `(1 + e)` and the mu are read; that they multiply is
-   * the inference, and it is the only one here.
-   */
-  const bite = Math.min(slide, friction * (1 + e) * -vn)
-  const keep = slide > 0 ? Math.max(0, 1 - bite / slide) : 0
-  shot.vx = tx * keep - e * vn * normal.x
-  shot.vy = ty * keep - e * vn * normal.y
-  shot.vz = tz * keep - e * vn * normal.z
+  const after = respondToSurface(
+    { velocity: { x: shot.vx, y: shot.vy, z: shot.vz }, spin: shot.spin },
+    touch,
+    { friction: self.friction * ground.friction, restitution: self.restitution * ground.restitution }
+  )
+  shot.vx = after.velocity.x
+  shot.vy = after.velocity.y
+  shot.vz = after.velocity.z
+  shot.spin = after.spin
   // A grenade in the original never quite stops rolling, so "resting" is only
   // for what DRAWS it and the bar is low.
   shot.resting =

@@ -27,11 +27,15 @@ import {
 } from '../src/lib/game/grenade'
 import { WATER_DOUSE_SPEED, dousedByWater, skipsOnWater } from '../src/lib/game/waterContact'
 import type { Lobbed } from '../src/lib/game/grenade'
+import { lobLift } from '../src/lib/game/lobFlight'
 
 const GRENADE = 19
 const ROW = lobOf(GRENADE)!
 /** Straight up out of the ground, in game space where +y is down. */
 const UP = { x: 0, y: -1, z: 0 }
+/** Flat ground met straight below a grenade's sphere of 64, 63 under its
+ * centre (`movement/heightfield-sphere.md`, 0x40ABFF..0x40AC2B). */
+const FLAT = { normal: UP, lever: { x: 0, y: lobLift(64), z: 0 } }
 
 const dropped = (vy: number, vx = 0): Lobbed => ({
   id: 0,
@@ -46,6 +50,7 @@ const dropped = (vy: number, vx = 0): Lobbed => ({
   aim: 0,
   fuse: 5,
   age: 0,
+  spin: { x: 0, y: 0, z: 0 },
   resting: false,
   doused: false,
   sinking: 0
@@ -67,7 +72,7 @@ test('the surface multiplies its half in, so grass is not stone', { tag: '@nodat
   const grass = lobSurface(0)
   expect(grass).toEqual(TILE_MATERIALS[0])
   const shot = dropped(1000)
-  bounceLob(shot, 0, UP, 0, false, lobBounce(ROW))
+  bounceLob(shot, FLAT, 0, lobBounce(ROW))
   // 0.80 * 0.40 = 0.32 — a third of the drop comes back, and NOT the whole of
   // it, which is the trampoline play kept seeing.
   expect(-shot.vy).toBeCloseTo(1000 * ROW.restitution * grass.restitution, 3)
@@ -77,9 +82,9 @@ test('the surface multiplies its half in, so grass is not stone', { tag: '@nodat
 test('the same throw on a different tile bounces differently', { tag: '@nodata' }, () => {
   // Tile 4 is the dead one: restitution 0.10 against grass's 0.40.
   const soft = dropped(1000)
-  bounceLob(soft, 0, UP, 4, false, lobBounce(ROW))
+  bounceLob(soft, FLAT, 4, lobBounce(ROW))
   const grass = dropped(1000)
-  bounceLob(grass, 0, UP, 0, false, lobBounce(ROW))
+  bounceLob(grass, FLAT, 0, lobBounce(ROW))
   expect(-soft.vy).toBeLessThan(-grass.vy / 3)
 })
 
@@ -89,26 +94,11 @@ test('friction is a Coulomb IMPULSE, capped by the normal one', { tag: '@nodata'
   // comes off the slide is mu * (1 + e) * |vn| — bounded by the contact, not a
   // fraction of how fast it is sliding.
   const shot = dropped(1000, 4000)
-  bounceLob(shot, 0, UP, 0, false, lobBounce(ROW))
+  bounceLob(shot, FLAT, 0, lobBounce(ROW))
   const mu = ROW.friction * TILE_MATERIALS[0].friction
   const e = ROW.restitution * TILE_MATERIALS[0].restitution
   expect(mu).toBeCloseTo(0.12, 2)
   expect(shot.vx).toBeCloseTo(4000 - mu * (1 + e) * 1000, 3)
-})
-
-test('...which is why it ROLLS — play: "гранаты не катаются совсем"', { tag: '@nodata' }, () => {
-  // At rest on flat ground the contact carries only gravity's own increment, so
-  // the friction impulse available each frame is tiny. A flat fraction of the
-  // slide took an eighth off every frame regardless and stopped it dead.
-  const shot = dropped(0, 4000)
-  for (let frame = 0; frame < 30; frame++) {
-    advanceLob(shot, 1 / 30)
-    if (shot.y >= 0) bounceLob(shot, 0, UP, 0, false, lobBounce(ROW))
-  }
-  // A whole second later it is still going, and going most of its old speed.
-  expect(shot.vx).toBeGreaterThan(4000 * 0.6)
-  // …and the old law would have left it under a tenth of that.
-  expect(4000 * Math.pow(1 - 0.12, 30)) .toBeLessThan(4000 * 0.05)
 })
 
 test('a contact already leaving is not resolved twice', { tag: '@nodata' }, () => {
@@ -116,7 +106,7 @@ test('a contact already leaving is not resolved twice', { tag: '@nodata' }, () =
   // back several frames running; taking friction off each time is what used to
   // eat the roll.
   const shot = dropped(-500, 4000)
-  bounceLob(shot, 0, UP, 0, false, lobBounce(ROW))
+  bounceLob(shot, FLAT, 0, lobBounce(ROW))
   expect(shot.vx).toBe(4000)
   expect(shot.vy).toBe(-500)
 })
@@ -191,7 +181,7 @@ test('the hops RUN DOWN, and a spent grenade cannot cross a pond', { tag: '@noda
     advanceLob(shot, STEP_SECONDS)
     if (shot.y < 0) continue
     if (skipsOnWater(ROW.kind, shot)) {
-      bounceLob(shot, 0, UP, 4, false, lobBounce(ROW))
+      bounceLob(shot, FLAT, 4, lobBounce(ROW))
       skipOffWater(shot)
       hops.push(Math.hypot(shot.vx, shot.vz))
       continue
