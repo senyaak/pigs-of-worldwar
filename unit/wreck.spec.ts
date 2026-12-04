@@ -229,9 +229,10 @@ test('at its health it goes: its pigs out, then its own quiet blast catches them
   expect(step).toBeGreaterThanOrEqual(64)
   expect(step).toBeLessThanOrEqual(127)
   expect(inside.position.x).toBeLessThan(3000)
-  // …and THEN its own blast: TENT_S's 0x42, quiet (0x43FFCC; 0x43FEE5 made the noise).
+  // …and THEN its own blast: TENT_S's 0x42, quiet (0x43FFCC; 0x43FEE5 made the noise),
+  // radius 0x200 and force 0x190 (the same arm, 0x43FFCC; lib/game/wreck.ts, `WRECK_BLAST`).
   const own = events.slice(wrecked).find((one) => one.kind === 'blasted')
-  expect(own).toEqual({ kind: 'blasted', at: { x: 3000, y: -100, z: 0 }, effect: 0x42, quiet: true })
+  expect(own).toEqual({ kind: 'blasted', at: { x: 3000, y: -100, z: 0 }, effect: 0x42, radius: 0x200, force: 0x190, quiet: true })
   // The grenade never touched the pig inside; the wreck's twenty points at the
   // core did (exe: 0xA00, and the pig is in the 512 core at 64..127 out).
   expect(inside.health).toBe(80)

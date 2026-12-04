@@ -230,8 +230,9 @@ test('at its last point it goes on its next update: its pigs out, then forty poi
   expect(step).toBeGreaterThanOrEqual(64)
   expect(step).toBeLessThanOrEqual(127)
   expect(inside.position.x).toBeLessThan(centre.x)
-  // exe: then the blast, id 0x43, quiet (0x49ACC3).
-  expect(after).toContainEqual({ kind: 'blasted', at: centre, effect: 0x43, quiet: true })
+  // exe: then the blast, id 0x43, quiet (0x49ACC3), radius 0x800 and force
+  // 0x5DC (lib/game/hullWreck.ts, `HULL_WRECK`).
+  expect(after).toContainEqual({ kind: 'blasted', at: centre, effect: 0x43, radius: 0x800, force: 0x5dc, quiet: true })
   // exe: forty points at the core, the pig being well inside 512 (0x49AC88).
   expect(inside.health).toBe(60)
   // …and thrown, at force 1500.
