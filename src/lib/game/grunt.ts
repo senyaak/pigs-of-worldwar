@@ -591,8 +591,10 @@ export function createGruntBrain(): Brain {
               )
       // **A SHOT WALKS THE EXE'S WAY** (lib/game/shotWalk.ts): not to the
       // mark the price list found, but a third of the way along its path to
-      // the target when that is farther than 4096, and then it fires from
-      // wherever the walk ended. An errand on the way is still walked first.
+      // the target when that is farther than 4096, or towards the lob's spot
+      // beyond the target when the shot is lobbed and nearer, and then it
+      // fires from wherever the walk ended. An errand on the way is still
+      // walked first.
       const shot = (option.kind === 'gun' || option.kind === 'lob') && plan.errand === null
       const walking = !grounded && leg < plan.route.length && !shot
       told.plan = {
@@ -607,8 +609,8 @@ export function createGruntBrain(): Brain {
       // its search let it (`ai/path-search.md`, the 0x4000 cells).
       if (shot && !shotWalked) {
         shotWalked = true
-        if (walksToShoot(world, target)) {
-          const order = shotWalk(world, target)
+        if (walksToShoot(world)) {
+          const order = shotWalk(world, target, option.skill)
           if (order !== null) return say('walk-to-shoot', order)
         }
       }
