@@ -71,7 +71,7 @@ import type { Freeze } from './freeze'
 import { createReaction } from './reaction'
 import { createTumbles } from './tumble'
 import type { Tumbles, Velocity } from './tumble'
-import { createCorpses } from './corpses'
+import { createCorpses, dispatchedAtOnce } from './corpses'
 import { burst } from './blast'
 import { createEffectField } from './effectField'
 import { createHurtSmoke } from './hurtSmoke'
@@ -373,9 +373,9 @@ export function createEngine(parts: EngineParts): Engine {
       // all of it is the corpse list's business (lib/game/corpses.ts). Built
       // further down (it waits on the tumbles); nothing can be killed while
       // the engine is still assembling.
-      killed: ({ pig, gibbed, woken }) => {
+      killed: ({ pig, gibbed, crushed, woken }) => {
         const one = pigOf(pig)
-        if (one) corpses.claim(one, gibbed === true, woken === true)
+        if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true), woken === true)
         // Death sheds the disguise before the dying (the exe's 0x467D87).
         hides.reveal(pig)
       },

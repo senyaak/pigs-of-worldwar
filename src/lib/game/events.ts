@@ -111,8 +111,10 @@ export type BattleEvent =
    * (lib/game/health.ts, GIB_BELOW): no dying clip, the body simply goes
    * (lib/game/corpses.ts). `woken` is a kill by a blast: its phantom sweep woke
    * the body before the damage landed (`damage/dying-body.md`, 0x40A309), and
-   * such a corpse falls through the bed if it dies in wet water. */
-  | { kind: 'killed'; pig: PigId; by?: PigId; gibbed?: boolean; drowned?: boolean; woken?: true }
+   * such a corpse falls through the bed if it dies in wet water. `crushed` is
+   * a pig wedged in a wall past 250 frames (lib/game/crush.ts): like `gibbed`,
+   * no dying clip, and its death is the swamp's (`dispatchedAtOnce`). */
+  | { kind: 'killed'; pig: PigId; by?: PigId; gibbed?: boolean; drowned?: boolean; woken?: true; crushed?: true }
   /** This pig was wedged in a wall past 250 frames and is CRUSHED — the noise
    * of it, sound 0x0c at the pig (0x46d857); the death is the `killed` that
    * follows (lib/game/crush.ts). */
@@ -132,10 +134,11 @@ export type BattleEvent =
    * `P_SICK` noise in place of its line (audio/pigNoise.ts). */
   | { kind: 'dying'; pig: PigId; player: number; voice: number; wet: boolean; poisoned: boolean }
   /** …and its body is DONE: the corpse has blown up (or been overkilled away)
-   * and what is left on the spot is a pair of boots (lib/game/corpses.ts).
-   * `at` is the soles, `heading` the way the pig faced — where and which way
-   * the boots stand. The pig stops being drawn from here. */
-  | { kind: 'remains'; pig: PigId; at: Point; heading: number }
+   * and, when `boots`, what is left on the spot is a pair of boots — a land
+   * death's alone (lib/game/corpses.ts, `leavesBoots`). `at` is the soles,
+   * `heading` the way the pig faced — where and which way the boots stand.
+   * The pig stops being drawn from here. */
+  | { kind: 'remains'; pig: PigId; at: Point; heading: number; boots: boolean }
   /** …and on the proving ground its body is BACK: a dummy on its feet at the
    * start of a turn (lib/game/provingDummies.ts). `at` is the soles, `heading`
    * the way it faces. The boots stay where they were left. */
