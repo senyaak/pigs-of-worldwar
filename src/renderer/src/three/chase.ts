@@ -12,6 +12,7 @@ import type { TerrainQuery } from '../../../lib/game/terrain'
 import { clearHeading } from '../../../lib/game/sightline'
 import type { Blocked } from '../../../lib/game/sightline'
 import { pressEase, pressLookFades, pressSpot } from '../../../lib/game/pressCamera'
+import { HAND_ROWS, HandRow, elevationOfColumn } from '../../../lib/game/handRow'
 import { JET_AHEAD, JET_PITCH, JET_RANGE, JET_TURN } from '../../../lib/game/jetCamera'
 import type { Spot } from '../../../lib/game/pressCamera'
 import type { TargetPose } from '../../../lib/game/homingAim'
@@ -678,6 +679,20 @@ export type View =
   /** Far back, high and round to one side, looking ahead of him: a pig on a
    * JETPACK — the exe's mode 0x0A (lib/game/jetCamera.ts). */
   | 'jet'
+  /** Mode 4's BLADE row on a ridden guided missile: 1500 out under 19.7°,
+   * aimed at the missile itself (lib/game/handRow.ts). */
+  | 'rideBlade'
+  /** …and its THROWN row: 3500 out under 29.2°, aimed at the missile itself
+   * too — the PC build has no look-ahead. */
+  | 'rideThrown'
+
+/** One of mode 4's rows as this rig stands it: the row's distance is the
+ * whole separation, so the run along the ground is that split by the row's
+ * ceiling, and the height follows from the same angle (`LOB_RANGE`'s note). */
+const rideRig = (row: HandRow): { close: number; lift: null; pitch: number; gaze: number; floor: boolean } => {
+  const pitch = elevationOfColumn(HAND_ROWS[row].column)
+  return { close: (HAND_ROWS[row].distance * Math.cos(pitch)) / BACK, lift: null, pitch, gaze: 0, floor: true }
+}
 
 /**
  * Where each view stands on the one rig: how much of the chase's distance it
@@ -703,6 +718,9 @@ const RIG: Record<
     ahead?: number
     raise?: number
     turn?: number
+    /** How far above the subject's point the gaze rests; `GAZE` when absent,
+     * which is the remake's own for a pig. */
+    gaze?: number
     floor: boolean
   }
 > = {
@@ -748,7 +766,15 @@ const RIG: Record<
     ahead: JET_AHEAD,
     turn: JET_TURN,
     floor: true
-  }
+  },
+  // Mode 4 on the GUIDED MISSILE, whichever row the turn left (0x47ABF3,
+  // lib/game/handRow.ts): the row's distance split by its own ceiling, and
+  // the look ON the missile — no `ahead`, because the PC build computes the
+  // thrown branch's 1536 and discards it (0x4A230C), and no `GAZE`, because
+  // both branches aim at the subject's own position (0x4A2281, 0x4A2311..
+  // 0x4A2366). The pig's own `lob` view keeps its `LOB_AHEAD`.
+  rideBlade: rideRig(HandRow.Blade),
+  rideThrown: rideRig(HandRow.Thrown)
 }
 
 export interface Chase {
@@ -1045,7 +1071,7 @@ export function createChase(
     const target = new THREE.Vector3(
       aimX,
       Math.max(-framedY(at, nodeY), waterline) +
-        GAZE +
+        (stand.gaze ?? GAZE) +
         (stand.raise ?? 0) +
         (face ? 0 : rise / 2),
       -aimZ

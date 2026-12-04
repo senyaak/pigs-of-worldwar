@@ -31,18 +31,18 @@ import {
   EXHAUST_SMOKE,
   EXHAUST_SPARK,
   LET_GO_PUFF,
-  MOTE_DEAD,
   PUFF_COUNT,
   SMOKE_A_FRAME,
   SPARKS_A_FRAME,
   SPARK_DROP,
   advancePackSmoke,
   beginPackSmoke,
-  moteWidth,
   exhaustAt,
   letGoPuff
 } from '../src/lib/game/packSmoke'
-import type { Mote, MoteKind, PackFrame } from '../src/lib/game/packSmoke'
+import type { PackFrame } from '../src/lib/game/packSmoke'
+import { MOTE_DEAD, moteWidth } from '../src/lib/game/motes'
+import type { Mote, MoteKind } from '../src/lib/game/motes'
 import { moteSprite } from '../src/renderer/src/three/moteSprite'
 import { PROJECTILE_MODEL, SPAWNED_MODELS } from '../src/lib/game/ammo'
 import { fromExeY } from '../src/lib/game/terrain'
