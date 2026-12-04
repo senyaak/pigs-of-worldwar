@@ -100,8 +100,34 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   not known whether 0x495690 standing in for 0x492820 (0x4916DA) takes it
   away. The remake's targeting set, the guided missile's, does not open it
   (senyaak/pigs-of-worldwar#52).
-- `[gap]` **A blast or another projectile does not set it off yet.** Its
-  object handler bursts it on a combat effect's sphere and on another
-  projectile (0x4383E6, 0x438401), but whether a blast's sweep reaches a
-  flying projectile at all is not read (senyaak/pigs-disasm#126 asks it of
-  the jetpack), so the engine's bursts pass it by.
+- `[exe]` **A blast or another projectile sets it off**, in the twelve
+  falling frames and in the seek alike. It goes off on touching any other
+  projectile, flying or lying, which takes nothing from the touch
+  (0x4382DE → 0x438401 → 0x438481, `weapons/projectile-contacts.md` §
+  Meeting another projectile); the engine meets the bullets, the lobs, the
+  jetpack's pack and the guided missile, none the water has put out, at the
+  two rounds' semi-axes end to end (`lib/game/bodyTouch.ts`,
+  `shellTouching`; each kind's own collider is
+  [#483](https://github.com/senyaak/pigs-of-worldwar/issues/483)).
+  A blast sets it off at any age. A blast's effect sweeps once, at its
+  first update, and finds the flying missile while the two centres are
+  within the blast's radius and the missile's corner radius,
+  √(32² + 32² + 32²) ≈ 55.4, its collider being the box resized to 64 on
+  every side (`weapons/projectile-contacts.md` § Meeting a blast, 0x43225C,
+  0x409EF0; the candidate reach, `movement/sweep.md`, 0x406940), the height
+  between the two taken in the exe's doubled space as for the jetpack
+  ([jetpack.md](jetpack.md)). Its push goes onto the missile's velocity —
+  across by `F·(1 − 3d/4R)`, up by twice that whatever the side, over the
+  mass 30 (`weapons/fire/blast-push-projectile.md`, 0x40A500, 0x4321D7) —
+  and its own handler sets it off in any state (0x438481): it moves one
+  frame along the pushed velocity and bursts there, its own burst. A gas or
+  healing cloud sets it off with no push (0x40A30E). A blast only reaches
+  what is in its reach at its first moment (0x48A579..0x48A593).
+  `lib/game/blastSweep.ts` (`strike`, `lastMove`), `blasted` in
+  `lib/game/homing.ts`.
+- `[gap]` **A gas cloud does not set it off in the engine**: only the
+  heal's sweep (`mend`) is handed on; a gas cloud is swept by
+  `lib/game/gas.ts` itself, which emits no `blasted` ([#585](https://github.com/senyaak/pigs-of-worldwar/issues/585)).
+- `[gap]` **A blast reaches it through a wall**: the sweep's two
+  line-of-sight rays (0x40A12B) are cast by no blast of the engine
+  ([#553](https://github.com/senyaak/pigs-of-worldwar/issues/553)).

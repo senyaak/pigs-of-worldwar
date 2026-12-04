@@ -97,7 +97,8 @@ const rig = (
       random: () => roll,
       // The hand's bone, put where a spec can see it: the offset itself, off
       // the pig's feet — so a fire's muzzle is the row it asked for.
-      pose: { boneToWorld: (pig, bone, offset) => (bone === HAND_BONE ? { x: pig.position.x + offset.x, y: pig.position.y + offset.y, z: pig.position.z + offset.z } : null) }
+      pose: { boneToWorld: (pig, bone, offset) => (bone === HAND_BONE ? { x: pig.position.x + offset.x, y: pig.position.y + offset.y, z: pig.position.z + offset.z } : null) },
+      shells: () => []
     },
     (event) => events.push(event)
   )
