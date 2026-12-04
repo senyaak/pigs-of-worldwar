@@ -4,6 +4,7 @@
 import { handling } from '../../../../lib/game/events'
 import type { BattleBus } from '../../../../lib/game/events'
 import { skillName } from '../../../../lib/game/skills'
+import { Kind } from '../../../../lib/game/lister'
 import type { UiCore } from './core'
 
 /** The telemetry tap on the bus. */
@@ -134,40 +135,19 @@ export const listenTelemetry = (core: UiCore, bus: BattleBus): void => {
         aiHeldSince = Date.now()
         console.log(head)
         window.api.logTelemetry(head)
-        // **THE PLAN**, once, the decision it was made (lib/game/plan.ts):
-        // where this whole turn is going, what the legs pay for it, and
-        // how much ground the turn's ONE flood had to settle — which is
-        // the other half of a `[perf]` frame. A HELD plan prints nothing:
-        // the turn has not changed its mind, and a line a beat is noise.
-        if (thought?.plan && !thought.held) {
-          const shape = thought.plan
-          const line =
-            `[ai:plan] ${name} -> ${spot(shape.goal)}` +
-            `${shape.errand ? ' (errand)' : ''} walk ${Math.round(shape.walk)}` +
-            ` cells ${shape.cells}`
-          console.log(line)
-          window.api.logTelemetry(line)
-        }
         if (!thought || thought.candidates.length === 0) return
-        // Sorted by the TRUE score — NOT the belief: `judged` exists only
-        // on each slot's own winner (evaluate.ts prices one option per
-        // slot through `judge`), so a belief-sorted list ranked judged
-        // rows against raw ones and put the star under a row that was
-        // never in the election (the GINGER triage, 2026-08-24). The
-        // belief still prints after the tilde, and a HELD plan says so.
-        const rows = [...thought.candidates].sort((a, b) => b.score - a.score)
-        const shown = rows
+        // **THE LIST**, the decision a think made it (lib/game/plan.ts): the
+        // exe's sorted list, the plan starred — what the computer would do
+        // next if its arm gave the plan up.
+        const shown = thought.candidates
           .slice(0, 6)
           .map(
             (c) =>
-              `${c === thought.chose ? '*' : ''}${c.kind} ${skillTag(c.skill)}->` +
-              `${spot(c.target)} s${Math.round(c.score)}` +
-              (c.judged !== undefined && Math.round(c.judged) !== Math.round(c.score)
-                ? `~${Math.round(c.judged)}`
-                : '')
+              `${c === thought.chose ? '*' : ''}${Kind[c.kind] ?? c.kind} ${skillTag(c.skill)}` +
+              `${c.at === null ? '' : `->${spot(c.at)}`} p${c.price}`
           )
-        const more = rows.length > 6 ? ` +${rows.length - 6} more` : ''
-        const kit = `[ai:kit] ${name}${thought.held ? ' (plan held)' : ''} ${shown.join(' | ')}${more}`
+        const more = thought.candidates.length > 6 ? ` +${thought.candidates.length - 6} more` : ''
+        const kit = `[ai:list] ${name} ${shown.join(' | ')}${more}`
         console.log(kit)
         window.api.logTelemetry(kit)
       },

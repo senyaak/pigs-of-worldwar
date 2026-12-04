@@ -20,7 +20,6 @@ import { NO_FALLBACK } from '../src/lib/game/fallbackSpot'
 /** The facts are carried, never read, by anything under test here. */
 const FACTS = {
   timeLeft: 45,
-  turnSeconds: 45,
   wits: 0,
   mapId: 0,
   previous: null,
@@ -33,7 +32,6 @@ const FACTS = {
     aim: 0,
     health: 50,
     maxHealth: 100,
-    walkSpeed: 1040,
     walkStep: 52,
     rank: 0,
     inside: null,
@@ -42,6 +40,8 @@ const FACTS = {
     fallback: NO_FALLBACK
   },
   handovers: 0,
+  round: 0,
+  centre: false,
   players: 1,
   foes: [],
   field: [],

@@ -262,7 +262,7 @@ export function createCore(parts: BattleParts): BattleCore {
    * Whether a pig HERE would be IN the water — the tile's word, overruled by
    * a DECK it could stand on. The path grid already walks bridges
    * (lib/game/pathgrid.ts asks `standOn` before the water probes), and the
-   * machine's price list and hands must not veto what its own legs can do:
+   * machine's hands must not veto what its own legs can do:
    * a foe mid-bridge had every melee mark round it discarded as "wet" and
    * the last pig passed its turn on the spot (play, 2026-08-28). The reach
    * is unbounded because the question is "is there ANYTHING standable

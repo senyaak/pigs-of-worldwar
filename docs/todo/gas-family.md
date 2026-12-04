@@ -35,9 +35,6 @@ smallest first:
   [#515](https://github.com/senyaak/pigs-of-worldwar/issues/515)).
 - **Skill 41 GAS SHELL** (`artgas`) streams the same clouds off the same
   numbers — lands with the artillery, whenever that is.
-- **The AI does not know a PLUME lingers**: it prices the throw and the
-  poison's instalments (`POISON_WORTH`, evaluate.ts) but never avoids walking
+- **The AI does not know a PLUME lingers**: it prices the gas throws as the
+  exe's scorer does (`docs/facts/computer-plan.md`) but never avoids walking
   through a standing cloud, and never walks a poisoned friend toward a heal.
-  Nor does it price MADNESS's throw: the exe's +0x15E on a clear bit and its
-  map-centre tile probe (0x442B07, 0x447110; `ai/scorer.md` § The probe) are
-  the scorer's build, [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441).

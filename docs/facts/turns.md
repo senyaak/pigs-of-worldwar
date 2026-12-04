@@ -69,9 +69,7 @@
   will drop one on a single pig (read at 0x44387D and 0x4438E9).
   `skills/crate-makers.md` § The skip-turn ladder. The remake's computer
   prices no air strike yet, so the flag has nothing to open: it waits for the
-  computer's prices, [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441)
-  and the scorer's read
-  [senyaak/pigs-disasm#229](https://github.com/senyaak/pigs-disasm/issues/229).
+  price of kind 0x2000, [#567](https://github.com/senyaak/pigs-of-worldwar/issues/567).
 
 - `[gap]` **Two sides, though a map offers up to six.** The spawn markers name
   six (FINAL uses all of them, the arenas four); the battle fields the first
