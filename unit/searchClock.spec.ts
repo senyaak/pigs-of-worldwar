@@ -71,15 +71,55 @@ test('R1: a search gets 71 to 80 ms: where the total stood in its hundredth', { 
   expect(reaches(9, 71)).toBe(true)
 })
 
-test('the time before a search begins is not the search’s', { tag: '@nodata' }, () => {
-  // The brain's process draws no picture between the stamp and the search,
-  // so its first cell counts from the search's own start (lib/game/
-  // searchClock.ts, `begin`): a second of thinking before it costs nothing.
+test('R1: a search never stamps: its first cell counts the work since the last stamp', { tag: '@nodata' }, () => {
+  // exe: 0x461B1E..0x461B27 — the budget is `[0x520878]` + 8, read, with no
+  // call of 0x481140 and no store to [host+0x490]; the first cell's 0x481140
+  // counts from the stamp last written (0x47FC66, the driver pass's end; in
+  // the brain's process the decision's start). `ai/path-search.md` § The
+  // budget: the step's think and plan run before the search.
+  const thought = (ms: number): { budget: number; first: number } => {
+    const { pass, clock } = handClock()
+    clock.stamp()
+    pass(ms)
+    const budget = clock.begin() + SEARCH_BUDGET
+    return { budget, first: clock.tick() }
+  }
+  // 70 ms of thinking: 7 hundredths at the first cell, one short of 8.
+  expect(thought(70)).toEqual({ budget: 8, first: 7 })
+  // 80 ms: the first cell is at the budget and refused (0x4638C6..0x4638D3).
+  expect(thought(80)).toEqual({ budget: 8, first: 8 })
+  // A second of it counts as 200 ms, one call's most (0x481155..0x48115C).
+  expect(thought(1000)).toEqual({ budget: 8, first: 20 })
+})
+
+test('R1: between two searches the work counts in the second’s first cell', { tag: '@nodata' }, () => {
+  // exe: the first search's last cell re-stamps (0x481194) and the second's
+  // budget is set without a stamp (0x461B1E..0x461B27): the work between
+  // them — a chooser's search, then the walk's — is the second's first cell.
+  const { pass, clock } = handClock()
+  clock.stamp()
+  clock.begin()
+  pass(30)
+  expect(clock.tick()).toBe(3)
+  pass(50)
+  const budget = clock.begin() + SEARCH_BUDGET
+  expect(budget).toBe(11)
+  pass(0)
+  expect(clock.tick()).toBe(8)
+})
+
+test('a stamp drops the time before it, as the driver pass’s end does', { tag: '@nodata' }, () => {
+  // exe: 0x47FC66 writes [host+0x490] and leaves the total [host+0x494]
+  // alone: the time before the stamp is never counted by 0x481140. In the
+  // brain's process the stamp is each decision's start, so the time between
+  // two decisions is not the next one's.
   const { pass, clock } = handClock()
   pass(1000)
+  clock.stamp()
   const budget = clock.begin() + SEARCH_BUDGET
+  expect(budget).toBe(8)
   pass(5)
-  expect(clock.tick()).toBeLessThan(budget)
+  expect(clock.tick()).toBe(0)
 })
 
 test('the still clock never moves: every search runs to its end', { tag: '@nodata' }, () => {

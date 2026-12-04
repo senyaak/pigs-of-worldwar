@@ -64,11 +64,20 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   own real time (`src/brain/`); a headless battle runs every search to its
   end, as the exe does on a fast enough machine and as the port it is checked
   against does, so the same seed plays the same.
+- `[exe]` A search never stamps the clock as it begins: its budget is the
+  clock as it stands + 8 (0x461B1E..0x461B27), so its first cell counts all
+  the time since the last stamp, the previous search's last cell (0x481194)
+  or the end of the battle driver's last pass (0x47FC66). The step's think
+  and plan, the grid and its rings, and the work between two searches of one
+  step (a chooser's, then the walk's) all count against the budget. In the
+  brain's process one decision is the pass: the clock is stamped once as
+  `decide` starts (`src/brain/`), `unit/searchClock.spec.ts`,
+  `unit/pathSearch.spec.ts`.
 - `[exe]` In the exe the first cell of a search also counts again the time
-  from the battle driver's last stamp to its pass's head, chiefly the picture
-  the last pass drew (0x47FA42..0x47FAA6, 0x47FC66). The brain's process runs
-  no driver pass and draws no picture: its first cell counts from the
-  search's own start.
+  from the driver's last stamp to its pass's head, chiefly the picture the
+  last pass drew: the head adds it to the total without re-stamping
+  (0x47FA42..0x47FAA6). That is left out: the brain's process draws no
+  picture, and its pass, a decision, has no head before its stamp.
 
 ## The walk to shoot
 

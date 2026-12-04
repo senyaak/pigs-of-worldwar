@@ -300,6 +300,32 @@ test('R1: run out before any path: none, and the nearest point', { tag: '@nodata
   expect(atThree.cost).toBe(-1)
 })
 
+test('R1: the first cell counts the decision’s work before the search', { tag: '@nodata' }, () => {
+  // exe: the budget is set without a stamp (0x461B1E..0x461B27), so the
+  // first cell's 0x481140 (0x46389F) counts all the time since the stamp the
+  // decision began with (0x47FC66, src/brain/), the think and the plan before
+  // the search included (`ai/path-search.md` § The budget). The cells take
+  // no time of their own here.
+  const after = (ms: number): ReturnType<typeof searchFrom> => {
+    let now = 1000
+    const clock = millisecondClock(() => now)
+    clock.stamp()
+    now += ms
+    return searchFrom(caseGrid(wall, [], []), start, goal, 4, clock)
+  }
+  // 70 ms before it: the clock at 7, short of 8, and the whole search's
+  // answer (ai/path-search.md § Measured, self-test — "found 1, cost 28").
+  expect(after(70).cost).toBe(28)
+  // 80 ms before it: the first cell puts the clock at 8 and is refused, every
+  // depth answers 0 at its first cell, and there is no path
+  // (0x4638C6..0x4638D3, 0x463749..0x463752).
+  const late = after(80)
+  expect(late.found).toBe(false)
+  expect(late.cost).toBe(-1)
+  expect(late.nodes).toBe(3)
+  expect(late.near).toEqual(start)
+})
+
 test('R1: a search answered by the straight line never reads the clock', { tag: '@nodata' }, () => {
   // exe: 0x463681 — a clear straight line is the answer before any depth,
   // so no cell is entered and 0x481140 is never called (its one caller is
