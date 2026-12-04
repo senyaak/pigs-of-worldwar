@@ -25,4 +25,5 @@
   `weapons/missiles.md`); the remake still lays a gun round's trail behind
   them (`three/shots.ts`). **Kind 11** (0x17) and **kind 2** (none), both
   contact rounds, and kind 48 (0x14, not a contact round) are not matched
-  either. 0x14's own Init particle (0x488CCC) is not built.
+  either. 0x14's own Init particle (0x488CCC) is not built. Both are
+  [#615](https://github.com/senyaak/pigs-of-worldwar/issues/615).

@@ -40,7 +40,8 @@
 // id 1 (2026-08-11). `weapons/fire/rocket-trail.md`, corrected for
 // senyaak/pigs-disasm#243, indexes it from id 2 (`[+0xA4] − 2`, 0x48A9BD), which
 // puts 0x15 back on 0x48B024 — six a frame of type 0x16 — and 0x14, the
-// rocket's, on 0x48ACFE (lib/game/rocketTrail.ts). The rocket's trail comes from
+// rocket's, on 0x48ACFE (lib/game/rocketTrail.ts); senyaak/pigs-of-worldwar#615
+// owns the re-read. The rocket's trail comes from
 // a third dispatch nobody had read at first:
 //
 // That dispatch (0x436766, the map at 0x436D68 indexed by the KIND straight)

@@ -37,7 +37,7 @@ const AIM_45 = 512
  * comes down plunging into the estuary near (1649, −4721) — a douse. (The
  * map's edge is no good: the ride holds to the box there, 0x436412..0x436498,
  * and the app's world meets something on that line the measurement does not
- * carry.)
+ * carry: senyaak/pigs-of-worldwar#616.)
  */
 const FROM = { x: -11264, z: 8192, heading: (3 / 4) * Math.PI }
 
