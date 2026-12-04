@@ -30,27 +30,34 @@ and a mistake in it stops it. The remake handles every defect the same way
     § The refusal; `ai/walk-goals.py`: all 3028 opening walks of the 61 maps
     are refused).
 
-  The rest of the walk is whole in the exe. The patch turns the test the right
-  way round: `lib/game/pathSearch.ts` (`passesBounds`), pinned by
-  `unit/pathSearch.spec.ts`, and the walk it lets run is
+  The core builds the refusal as the exe has it (`lib/game/pathSearch.ts`,
+  `exeBounds`), pinned by `unit/pathSearch.spec.ts`, `unit/grunt.spec.ts`
+  and `e2e/002/computer-walk.spec.ts`: in the shipped game no computer pig
+  walks.
+
+  The patch is built, switched off: `walk` in `lib/game/patches.ts`, the one
+  place that says which patches are on, and `lib/game/walkPatch.ts`, its code.
+  The rest of the walk is whole in the exe. `[exe-fix]` The patch turns the
+  test the right way round (`passesBounds`), and the walk it lets run is
   [computer-walk.md](computer-walk.md).
 
   The walk reads two fields the exe never writes before it reads them. The
   patch gives each the value its reader and its writers name
   (senyaak/pigs-disasm#277, `ai/walk-state.md` § What the two early reads
   expect):
-  - `[ai+0x116]`, the bearing the side last aimed on, before the side's first
-    aim of the battle, gets the bearing from the pig to its target in the
-    solver's measure. That is what the aim stores once it runs, without its
-    error (0x448598; `lib/game/shotWalk.ts`, `shotPoint`).
+  - `[exe-fix]` `[ai+0x116]`, the bearing the side last aimed on, before the
+    side's first aim of the battle, gets the bearing from the pig to its
+    target in the solver's measure. That is what the aim stores once it runs,
+    without its error (0x448598; `firstBearing`). Without the patch the core
+    gives the word no value; its search refuses every goal, so every word
+    gives the same answer (`unit/shotLine.spec.ts`).
   - `[pig+0x80]`, the pig this one last dealt with, before its first write,
-    gets 0, the exe's own "no one" (0x447C3C; `lib/game/walkMemory.ts`,
-    `dealtBy`).
+    reads as 0, the exe's own "no one" (0x447C3C). The core already holds no
+    pig in a field it never wrote, the remake having no heap leftovers, so
+    the patch changes nothing there (`lib/game/walkMemory.ts`, `dealtBy`).
 
-  These are pinned by `unit/shotWalk.spec.ts` and `unit/grunt.spec.ts`.
-
-  Still on in the core: #539 puts the exe's refusal back in the core and
-  switches this patch off.
+  These are pinned by `unit/shotWalk.spec.ts` and `unit/grunt.spec.ts`, which
+  switch the patch on.
 
 ## Defects built as the exe has them
 

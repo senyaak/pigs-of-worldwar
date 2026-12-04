@@ -16,12 +16,14 @@ import type { AiGround } from '../src/lib/game/aiGround'
 import { stillClock } from '../src/lib/game/searchClock'
 import type { Order } from '../src/lib/game/orders'
 import { NO_FALLBACK } from '../src/lib/game/fallbackSpot'
+import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 
 /** The facts are carried, never read, by anything under test here. */
 const FACTS = {
   timeLeft: 45,
   wits: 0,
   mapId: 0,
+  patches: SHIPPED_PATCHES,
   previous: null,
   acting: {
     id: 0,

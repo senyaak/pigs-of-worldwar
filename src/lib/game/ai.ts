@@ -30,6 +30,7 @@ import type { Pig } from './game'
 import type { Building } from './indoors'
 import type { MountClass } from './mounts'
 import type { PathObject } from './pathSearch'
+import type { Patches } from './patches'
 import type { MapCells } from './mapCells'
 import type { Fallback } from './fallbackSpot'
 import type { Obstacle } from './obstacles'
@@ -158,6 +159,9 @@ export interface AiFacts {
   /** The map's id, `[0x520700]` — what the computer's aim error steps back
    * by, one step per four ids (lib/game/aimError.ts). */
   mapId: number
+  /** Which patches over the core are on (lib/game/patches.ts): the walk's
+   * decides whether the path search runs (lib/game/walkPatch.ts). */
+  patches: Patches
   /** How the last order ended — `blocked` is the world saying no, and the
    * cue to think of something else. Null before the first order finishes. */
   previous: Outcome | null

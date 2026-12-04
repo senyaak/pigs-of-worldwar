@@ -32,7 +32,8 @@ import { exeDistance } from './targetPick'
 import { thirdOfTheWay } from './thirdOfTheWay'
 import { isLobbed, lobSpot } from './lobSpot'
 import { highGround } from './highGround'
-import { shotLine, solverBearing } from './shotLine'
+import { shotLine } from './shotLine'
+import { firstBearing } from './walkPatch'
 import { exeBodyY } from './aiGround'
 import { walkOrder } from './walkOrder'
 import { SKILL } from './skills'
@@ -144,11 +145,10 @@ export interface ShotChoice {
 export function shotPoint(world: AiWorld, target: Seen, skill: number, memory: ShotMemory): ShotChoice {
   const me = world.acting
   const keep = target.id ?? null
-  // `[ai+0x116]` before the side's first aim: the bearing from the pig to its
-  // target in the solver's measure, what the aim stores once it runs,
-  // without its error.
-  // exe-fix: ai/walk-state.md § What the two early reads expect, 0x448598.
-  const bearing = memory.aimed ?? solverBearing(me, target)
+  // `[ai+0x116]` before the side's first aim: a word the exe never wrote,
+  // which the walk's patch reads as the bearing to the target
+  // (lib/game/walkPatch.ts).
+  const bearing = memory.aimed ?? firstBearing(world.patches, me, target)
   const line = (): { found: boolean; point: { x: number; z: number } } =>
     shotLine(world.pathObject(), world.cells(), me, bearing, memory.count, keep, world.roll)
 

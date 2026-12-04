@@ -2,7 +2,11 @@
 
 How a computer pig gets from where it stands to where it shoots from, to
 where it strikes and to a crate: the exe's path search, the exe's walk, and
-the one defect fixed between them.
+the one defect between them. On the PC the defect stops every walk, and the
+core builds it so: in the shipped game no computer pig walks. Everything below
+the path search's bounds test runs only under the walk's patch, switched off
+([exe-fixes.md](exe-fixes.md); `lib/game/patches.ts`,
+`lib/game/walkPatch.ts`).
 The rest of the computer's turn — whom it goes for, what it carries, where
 else a walk may end — is [../ai.md](../ai.md) and the issues it names.
 
@@ -66,9 +70,14 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   (`ai/path-search.md` § The search). `lib/game/pathSearch.ts`, pinned
   against the exe under xemu by `unit/pathSearch.spec.ts` and against the
   port on ESTU by `e2e/002/computer-walk.spec.ts`.
-- `[exe-fix]` The bounds test before the search is the exe's turned the right
-  way round, so every goal inside the map is searched
-  ([exe-fixes.md](exe-fixes.md)).
+- `[exe]` The bounds test before the search refuses every goal inside the map,
+  and the clamp before it keeps every goal inside: the search never runs, the
+  walk fails on its first step and the pig fires from where it stands or drops
+  its plan (`ai/walk.md` § The refusal, 0x461AD8..0x461B0F;
+  `lib/game/pathSearch.ts`, `exeBounds`).
+- `[exe-fix]` The walk's patch turns that test the right way round, so every
+  goal inside the map is searched ([exe-fixes.md](exe-fixes.md);
+  `lib/game/walkPatch.ts`, `passesBounds`).
 - `[exe]` A search ends once 71 to 80 ms of the machine's real time have
   passed: it gets 8 hundredths of the battle clock, and every cell it enters
   moves the clock by the real time since the last, at most 200 ms, so a cell
@@ -167,11 +176,12 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   (`ai/late-drop.md`, 0x4457F3..0x44580F; the late drop below).
 - `[exe-fix]` Two fields the order reads before the exe ever writes them get
   the values their readers and writers name ([exe-fixes.md](exe-fixes.md);
-  `ai/walk-state.md` § What the two early reads expect): before the side's
-  first aim of the battle the line's bearing is the one from the pig to its
-  target, so the first walk sets off toward it (0x448598); and a pig that has
-  dealt with no one has `[pig+0x80]` at 0, the exe's own "no one", so the
-  first test never takes it for "the same target" (0x447C3C).
+  `ai/walk-state.md` § What the two early reads expect): under the walk's
+  patch, before the side's first aim of the battle the line's bearing is the
+  one from the pig to its target, so the first walk sets off toward it
+  (0x448598); and a pig that has dealt with no one has `[pig+0x80]` at 0, the
+  exe's own "no one", so the first test never takes it for "the same target"
+  (0x447C3C), which is what the core's unwritten field answers too.
 - `[exe]` A lobbed shot (skills 19..34, 39..44, 47..49) within 4096 walks to
   the lob's spot first: of the eight directions round the target, those whose
   tile 3584 out (5120 for 31 AIRBURST or from a vehicle) is inside tiles 9..55

@@ -12,6 +12,7 @@ import { tileOf } from '../src/lib/game/mapCells'
 import { GRID_OFFSET, buildGrid } from '../src/lib/game/searchGrid'
 import { Refused, createPathObject } from '../src/lib/game/pathSearch'
 import type { PathObject } from '../src/lib/game/pathSearch'
+import { passesBounds } from '../src/lib/game/walkPatch'
 import { stillClock } from '../src/lib/game/searchClock'
 import { PIG_CORNER } from '../src/lib/game/searchMarks'
 import { SKILL } from '../src/lib/game/skills'
@@ -23,7 +24,8 @@ const AIRBURST = 31
 const openField = (): PathObject => {
   const start = { x: GRID_OFFSET, z: GRID_OFFSET }
   const grid = buildGrid(() => 0, [], { ...start, y: 0, size: PIG_CORNER, rank: 0, inVehicle: false }, 1)
-  return createPathObject(grid, start, () => [], stillClock)
+  // The walk's patch on (lib/game/walkPatch.ts): the search runs.
+  return createPathObject(grid, start, () => [], stillClock, passesBounds)
 }
 
 const OPEN: MapCells = { flags: () => 0, height: () => 0 }
