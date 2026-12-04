@@ -1,0 +1,153 @@
+// What the computer's path grid is told of a changed field
+// (lib/game/pathField.ts): which pigs are drawn, which floors are loose, which
+// mine tiles the battle has changed, and the box a decoy is built with
+// (lib/game/breakableBox.ts). Pure, no Electron. What the grid makes of them
+// is unit/searchField.spec.ts.
+
+import { test, expect } from '@playwright/test'
+
+import { objectFromFields } from '../src/lib/formats/pog'
+import type { MapObject } from '../src/lib/formats/pog'
+import { BUILT_SIDES, builtHalves } from '../src/lib/game/breakableBox'
+import { Game } from '../src/lib/game/game'
+import type { Pig } from '../src/lib/game/game'
+import { DISGUISE_MODELS } from '../src/lib/game/hide'
+import { createMines } from '../src/lib/game/mines'
+import { drawn, loose, pathFieldOf } from '../src/lib/game/pathField'
+import { NO_POSE } from '../src/lib/game/pose'
+import { targetsOf } from '../src/lib/game/targets'
+import { terrain } from './fixture'
+
+/** Skill 35, the plain MINE (lib/game/mines.ts, `isMine`). */
+const MINE = 35
+
+/** Five pigs of one side, the way a battle builds them. */
+const fivePigs = (): Pig[] => {
+  const game = new Game({
+    players: [{ name: 'A', pigNames: ['acting', 'dying', 'dead', 'hidden', 'inside'] }],
+    spawns: [0, 1, 2, 3, 4].map((i) => ({ x: i * 1000, z: 0, heading: 0, pigClass: 0 }))
+  })
+  return game.players[0].pigs
+}
+
+/** A record of `name` with field 13 = `flags`. */
+const record = (name: string, id: number, flags = 0): MapObject => {
+  const fields = new Int16Array(31)
+  fields[3] = id
+  fields[8] = 4
+  fields[9] = 1
+  fields[10] = 4
+  fields[12] = 0xff
+  fields[13] = flags
+  return objectFromFields(name, fields)
+}
+
+test('R1: a pig is drawn alive and while dying; not once gone, hidden or inside', { tag: '@nodata' }, () => {
+  const [acting, dying, dead, hidden, inside] = fivePigs()
+  // exe: ai/path-search.md § The other pigs, the table of [pig+0x30]'s
+  // writers — dying (states 6 and 7) nothing writes it; the dispatcher's 0 at
+  // 0x4682C0 (dead or gibbed), Pig::SetHidden's at 0x47D3AC, and the climb-in's
+  // at 0x47CAB0, 0x47CB64 and 0x47D723 take it away.
+  dying.health = 0
+  dead.health = 0
+  dead.gone = true
+  hidden.hidden = true
+  expect(drawn(acting, false)).toBe(true)
+  expect(drawn(dying, false)).toBe(true)
+  expect(drawn(dead, false)).toBe(false)
+  expect(drawn(hidden, false)).toBe(false)
+  expect(drawn(inside, true)).toBe(false)
+  // exe: § The other pigs — the acting pig is never ringed (0x4625EE).
+  const field = pathFieldOf({
+    pigs: [acting, dying, dead, hidden, inside],
+    acting,
+    away: (pig) => pig === inside,
+    decoys: [{ pig: hidden.id, model: 'BUSH1', x: 3000, y: 0, z: 0, yaw: 0, health: 50 }],
+    mines: [],
+    objects: [],
+    targets: []
+  })
+  expect(field.pigs).toEqual([{ id: dying.id, x: 1000, z: 0 }])
+  expect(field.decoys).toEqual([{ model: 'BUSH1', x: 3000, z: 0 }])
+})
+
+test('R1: a decoy is ringed at the box its kind is built with', { tag: '@nodata' }, () => {
+  // exe: objects/breakable-box.md, the switch at 0x48D2CB (bytes 0x48D638,
+  // arms 0x48D5B8) — the sides each decoy model's arm hands 0x4AA830.
+  expect([...BUILT_SIDES.keys()].sort()).toEqual([...DISGUISE_MODELS].sort())
+  expect(builtHalves('CRATE4')).toEqual([128, 96]) // 0x48D307: 0x100, 0xC0, 0xC0
+  expect(builtHalves('BUSH1')).toEqual([96, 96]) // 0x48D32F: 0xC0, 0x140, 0xC0
+  expect(builtHalves('BUSH2')).toEqual([224, 224]) // 0x48D31B: 0x1C0 each
+  expect(builtHalves('BUSH3')).toEqual([96, 96]) // 0x48D32F
+  expect(builtHalves('TREEB')).toEqual([96, 96]) // 0x48D354: 0xC0, 0x200, 0xC0
+  expect(builtHalves('TREEG')).toEqual([96, 96]) // 0x48D368: 0xC0, 0x2C0, 0xC0
+  expect(builtHalves('TREEP')).toEqual([96, 96]) // 0x48D37C: 0xC0, 0x5C0, 0xC0
+  expect(builtHalves('TREEPA')).toEqual([64, 64]) // 0x48D402: 0x80, 0x580, 0x80
+  expect(builtHalves('TREEW')).toEqual([128, 128]) // 0x48D390: 0x100, 0x380, 0x100
+  expect(builtHalves('CACTUS')).toEqual([64, 64]) // 0x48D3A4: 0x80, 0x140, 0x80
+  expect(builtHalves('CACT2')).toEqual([64, 32]) // 0x48D3B8: 0x80, 0xC0, 0x40
+})
+
+test('R2: a mine that goes off is a cleared bit; one bedded is a set one', { tag: '@nodata' }, () => {
+  const pigs: Pig[] = []
+  const mines = createMines(
+    {
+      pigs: () => pigs,
+      targets: [],
+      present: () => true,
+      training: false,
+      // The file's mine at the tile whose low corner is (−1024, −1024).
+      query: terrain(
+        () => 0,
+        (x, z) => (x === -1024 && z === -1024 ? { type: 0x40 } : {})
+      ),
+      random: () => 0,
+      pose: NO_POSE
+    },
+    () => undefined
+  )
+  expect(mines.bits()).toEqual([])
+  // exe: ai/path-search.md § A mine that has gone off — the tread clears the
+  // live byte's bit, Map::SetMine(…, 0) at 0x46C169.
+  expect(mines.tread(-768, -768)).toBe(true)
+  expect(mines.bits()).toEqual([{ x: -768, z: -768, live: false }])
+  // exe: the same table — the plant pass sets it, Map::SetMine(…, 1) at
+  // 0x4374CF; the spent tile is live again under a fresh mine.
+  const [sapper] = fivePigs()
+  sapper.position = { x: -768, y: 0, z: -768 }
+  pigs.push(sapper)
+  mines.lay(sapper, MINE)
+  sapper.position.x = 9000
+  mines.bedAll()
+  expect(mines.bits()).toEqual([{ x: -768, z: -768, live: true }])
+})
+
+test('R3: a floor or roof is loose past a third of its table health, never with the fixed bit', { tag: '@nodata' }, () => {
+  const floor = record('STF01PPP', 1)
+  // exe: objects/breakable-wake.md § Its writers — TakeDamage clears
+  // [obj+0x89] when a hit leaves the piece under 2·table/3 in 128ths,
+  // truncated (0x48DBB7..0x48DBD6): 2·7680/3 = 5120, 40 of a floor's 60
+  // points. At 40 it is still at rest; under it, loose.
+  expect(loose(floor, 40)).toBe(false)
+  expect(loose(floor, 39.9)).toBe(true)
+  // exe: the same note § The wake — bit 6 of field 13 is [obj+0x28], which
+  // TakeDamage (0x48D999) and the wake (0x4A97AE..0x4A97BB) both refuse: the
+  // byte stays 1 for good (CAMP's and DEMO's floors).
+  expect(loose(record('STF01PPP', 1, 0x40), 1)).toBe(false)
+
+  // The battle's targets carry the health (lib/game/targets.ts); only the
+  // floors and roofs the arm 0x461D28 asks are reported.
+  const objects = [floor, record('STR06PPP', 2), record('STW01PPP', 3)]
+  const targets = targetsOf(objects)
+  for (const one of targets) one.health = 30
+  const field = pathFieldOf({
+    pigs: [],
+    acting: fivePigs()[0],
+    away: () => false,
+    decoys: [],
+    mines: [],
+    objects,
+    targets
+  })
+  expect(field.loose).toEqual([1, 2])
+})

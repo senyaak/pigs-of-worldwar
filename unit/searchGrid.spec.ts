@@ -59,7 +59,7 @@ const pigAt = (y: number): GridActor => ({
 })
 
 const gridWith = (name: string, pieceY: number, pigY: number, dx = 0): SearchGrid =>
-  buildGrid(river, gridMarks([piece(name, pieceY, dx)]), pigAt(pigY), 1)
+  buildGrid(river, gridMarks([piece(name, pieceY, dx)], new Set()), pigAt(pigY), 1)
 
 /** Every grid cell an object marked, as "tx,tz". */
 const marked = (grid: SearchGrid): string[] => {

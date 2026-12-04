@@ -240,6 +240,16 @@ export interface MineWorld extends BlastWorld {
   random: Random
 }
 
+/** A tile whose mine bit is no longer what the map's file says: `live` false
+ * for one that has gone off, true for one the sapper bedded — the two writes
+ * `Map::SetMine` makes (0x4A6F00; `ai/path-search.md` § A mine that has gone
+ * off). `x`, `z` are the tile's centre. */
+export interface MineBit {
+  x: number
+  z: number
+  live: boolean
+}
+
 /** One buried mine a detector can see: its tile, and the tile's centre. */
 export interface RevealedMine {
   col: number
@@ -296,15 +306,19 @@ export interface Mines {
    * field up for the player (three/battle.ts). The tiles, for the ground to wear.
    */
   revealed(watchers: readonly Pig[]): RevealedMine[]
+  /** Every tile whose bit the battle has changed: what the computer's path
+   * grid reads in place of the file's (lib/game/pathField.ts). */
+  bits(): MineBit[]
   clear(): void
 }
 
 export function createMines(world: MineWorld, emit: Emit): Mines {
   const { query } = world
-  /** Which tiles have been spent, by `row * 64 + col` — the exe clears the map's
-   * own bit and this is that difference, held outside the map data so a query
-   * still answers what the FILE said (lib/game/terrain.ts). */
-  const spent = new Set<number>()
+  /** Which tiles have been spent, by `row * 64 + col`, and each one's centre —
+   * the exe clears the map's own bit and this is that difference, held outside
+   * the map data so a query still answers what the FILE said
+   * (lib/game/terrain.ts). */
+  const spent = new Map<number, { x: number; z: number }>()
   const counting: Tripped[] = []
   /** The furniture: laid this battle and not yet part of the ground. */
   const laid: Laid[] = []
@@ -335,7 +349,7 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
     if (tile === null) return false
     const k = key(tile.col, tile.row)
     planted.delete(k)
-    spent.add(k)
+    spent.set(k, { x: tile.x, z: tile.z })
     counting.push({
       x: tile.x,
       z: tile.z,
@@ -480,6 +494,13 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
         const row = Math.floor(k / 64)
         if (nearTile(col, row)) out.push({ col, row, x: mine.x, z: mine.z })
       }
+      return out
+    },
+    bits() {
+      const out: MineBit[] = [...planted.values()].map((mine) => ({ x: mine.x, z: mine.z, live: true }))
+      // The two are apart: a trip moves its tile from `planted` to `spent`,
+      // and a bed-in the other way.
+      for (const tile of spent.values()) out.push({ x: tile.x, z: tile.z, live: false })
       return out
     },
     live: () => counting.length,

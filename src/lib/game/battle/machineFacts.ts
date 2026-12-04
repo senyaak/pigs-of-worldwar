@@ -10,6 +10,7 @@ import { walkSpeed } from '../movement'
 import { SKILL } from '../skills'
 import { walkGrantFor } from '../walkGrant'
 import { walkStep } from '../computerWalk'
+import { pathFieldOf } from '../pathField'
 import type { BattleCore } from './core'
 
 /** What the machine is told when it is asked. */
@@ -143,7 +144,16 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
       crates: scenery
         .remaining()
         .filter((one) => one.kind === 'crate')
-        .map((one) => ({ x: one.x, z: one.z, skill: one.skill, amount: one.amount }))
+        .map((one) => ({ x: one.x, z: one.z, skill: one.skill, amount: one.amount })),
+      pathField: pathFieldOf({
+        pigs: core.everyone(),
+        acting,
+        away: (pig) => core.indoors.inside(pig) !== null || core.airships.carrying(pig),
+        decoys: core.hides.decoys(),
+        mines: core.mines.bits(),
+        objects: scenery.objects,
+        targets: core.targets
+      })
     }
   return facts
 }
