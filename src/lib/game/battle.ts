@@ -91,6 +91,7 @@ import type { Sacrifice } from './suicide'
 import type { FirstAid } from './firstAid'
 import type { Shockwave } from './shockwave'
 import type { TerrainQuery } from './terrain'
+import type { Target } from './targets'
 import type { Tumbles, Velocity } from './tumble'
 import type { WalkHome } from './walkHome'
 import { weaponOf } from './weapons'
@@ -175,6 +176,8 @@ export interface BattleParts {
   /** …and that condition: how many of the map's mission targets are still
    * standing. Every dummy the map carries, placed or not. */
   targetsLeft: () => number
+  /** Everything breakable still standing, with its health (lib/game/targets.ts). */
+  targets: readonly Target[]
   /** Called whenever the state changed this frame (a HUD refresh). */
   onChanged: () => void
   /** The stream everything the battle does is announced on, and the one it

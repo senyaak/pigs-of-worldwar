@@ -6,15 +6,25 @@ import { drowns } from '../drowning'
 import type { Pig } from '../game'
 import { blastRange, lobOf } from '../grenade'
 import { isDead, maxHealthFor } from '../health'
-import { walkSpeed } from '../movement'
 import { SKILL } from '../skills'
 import { walkGrantFor } from '../walkGrant'
 import { walkStep } from '../computerWalk'
+import { feetDownAt } from '../locomotion'
+import { cellsOf, cornerOf, isOpen } from '../mapCells'
+import { pathFieldOf } from '../pathField'
 import type { BattleCore } from './core'
+
+/** The tile the scorer's probe reads on both axes, 32 (`ai/scorer.md`
+ * § The probe), and half a tile, its middle. */
+const CENTRE_TILE = 32
+const TILE_HALF = 256
+/** A tile's mine bit, 0x40, which the live mines answer instead of the file
+ * (lib/game/mines.ts). */
+const MINE_BIT = 0x40
 
 /** What the machine is told when it is asked. */
 export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
-  const { game, scenery, grenades, sights, actuator, state } = core
+  const { game, scenery, grenades, sights, actuator, state, query, mines } = core
   // Hands free and the mulling beat spent: ASK. The facts handed over
   // are the brain's whole view — read-only copies, nothing live
   // (docs/ai.md) — and they are DATA, because the brain may not be in
@@ -43,9 +53,6 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
   const refusal = actuator.refusal()
   const facts: AiFacts = {
       timeLeft: game.timeLeft,
-      // …and how long a whole turn is here, so the price list can cost
-      // a walk in TURNS rather than in an opinion (evaluate.ts).
-      turnSeconds: game.turnSeconds,
       wits: core.wits ?? 0,
       mapId: core.mapId ?? 0,
       previous,
@@ -58,18 +65,30 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
         aim: sights.angle(),
         health: acting.health,
         maxHealth: maxHealthFor(acting.record),
-        walkSpeed: walkSpeed(walkGrantFor(acting.record)),
         walkStep: walkStep(walkGrantFor(acting.record), acting.health),
         rank: acting.pigClass,
         inside: (() => {
           const mount = core.indoors.inside(acting)
-          return mount === null ? null : { id: mount.id, mount: mount.mount }
+          return mount === null
+            ? null
+            : { id: mount.id, mount: mount.mount, kind: mount.kind, magazine: mount.magazine.map((cell) => ({ ...cell })) }
         })(),
         holding: acting.holding,
         carrying: acting.carrying.map((slot) => ({ ...slot })),
         fallback: game.fallbackOf(acting.id)
       },
       handovers: game.handovers,
+      // `[game+0x40C]` over the number of sides `[game+0x344]`
+      // (`turns/top-of-turn-pass.md`, 0x48F81B..0x48F82A).
+      round: Math.trunc(game.handovers / game.players.length),
+      // The probe 0x447110 reads tile (32, 32) whatever it is asked
+      // (`ai/scorer.md` § The probe): water, lava or a wall in its flag
+      // byte, or a mine still buried there.
+      centre: (() => {
+        const centre = cornerOf(CENTRE_TILE) + TILE_HALF
+        const flags = cellsOf(query).flags(CENTRE_TILE, CENTRE_TILE)
+        return !isOpen(flags & ~MINE_BIT) || mines.buried(centre, centre)
+      })(),
       foes: game.players.flatMap((player, side) =>
         side === actingSide
           ? []
@@ -99,6 +118,9 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
             inside: mount === null ? null : { mount: mount.mount, kind: mount.kind },
             hidden: pig.hidden,
             poisoned: core.poison.poisoned(pig),
+            frozen: core.freeze.frozen(pig),
+            mad: core.madness.mad(pig),
+            feetDown: feetDownAt(query, pig.position.x, pig.position.y, pig.position.z),
             kills: core.scoreboard.kills(id),
             dealt: core.scoreboard.dealt(id)
           }
@@ -143,7 +165,16 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
       crates: scenery
         .remaining()
         .filter((one) => one.kind === 'crate')
-        .map((one) => ({ x: one.x, z: one.z, skill: one.skill, amount: one.amount }))
+        .map((one) => ({ x: one.x, z: one.z, skill: one.skill, amount: one.amount })),
+      pathField: pathFieldOf({
+        pigs: core.everyone(),
+        acting,
+        away: (pig) => core.indoors.inside(pig) !== null || core.airships.carrying(pig),
+        decoys: core.hides.decoys(),
+        mines: core.mines.bits(),
+        objects: scenery.objects,
+        targets: core.targets
+      })
     }
   return facts
 }

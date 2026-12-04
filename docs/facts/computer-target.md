@@ -74,31 +74,36 @@ strays is [computer-aim.md](computer-aim.md).
   it has begun the fourteenth entry is never taken (`ai/inside.md` § A failed
   plan, and the give-up, 0x449FC0; 0x44A890). `giveUp` in
   `lib/game/targetPick.ts`.
-- `[deliberate]` What makes the remake's brain give up is its own: a target
-  it can make no plan on, or one gone from the field, is given up
-  (`lib/game/grunt.ts`). The exe's own reasons — a plan answering no path
-  twice, the executor arms that give up — are its lister's and arms':
-  [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441),
+- `[exe]` A target is given up when the turn runs out of plans the second
+  time, or the first for a pig in a building (`ai/walk.md` § The turn,
+  0x44174F..0x4417B1; [computer-plan.md](computer-plan.md)), and the give-up
+  thinks again on the next one. The executor arms that give up are
   [#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)..[#440](https://github.com/senyaak/pigs-of-worldwar/issues/440).
+- `[deliberate]` A target gone from the field during the turn is given up for
+  the next (`lib/game/grunt.ts`); what the exe's executor does then is not
+  read.
 - `[exe]` At a crate its arm takes a new target off the picker,
   0x448F70(pig, 0), from where the pig now stands (0x44544B;
   [computer-walk.md](computer-walk.md) § A blow's walk and a crate's).
-- `[gap]` With the list run out the remake's pig passes. The exe first
-  re-thinks a pig inside to get out, or the head for a heal or a shot that
-  needs no walk, and only then skips or hides (`ai/inside.md`, steps 3 and 4):
-  [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441).
+- `[gap]` With the enemy list run out the exe first re-thinks a pig inside
+  to get out, or the head for a heal or a shot that needs no walk, and only
+  then skips or hides (`ai/inside.md`, steps 3 and 4). Those re-thinks list
+  kinds priced 0 here ([#566](https://github.com/senyaak/pigs-of-worldwar/issues/566),
+  [#489](https://github.com/senyaak/pigs-of-worldwar/issues/489)), so the
+  remake's pig skips; HIDE for the espionage family is not built
+  ([#595](https://github.com/senyaak/pigs-of-worldwar/issues/595)).
 
 ## Not built yet
 
-- `[gap]` A medic's FRIEND target: the brain prices no heal, so it lists
-  nothing for one, and the head is what the exe answers then (0x4418CD..0x44190B)
-  — which is also the give-up's first pull. The heals are
-  [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441)'s.
+- `[exe]` A medic's FRIEND target: the lister lists the heals, which are
+  priced 0 until [#565](https://github.com/senyaak/pigs-of-worldwar/issues/565),
+  so the list is empty, and the exe answers an empty list on a friend with the
+  head of the enemy list (0x4418CD..0x44190B; `lib/game/grunt.ts`).
 - `[gap]` The pig set aside by a laid charge (`[ai+0x3C8]`, 0x446297), which
   every enemy test skips: [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439).
 - `[gap]` The picker's other callers — facing out of a PILLBOX (0x445037,
   [#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)), a charge
   left behind (0x44629D, [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439)),
-  a heal done (0x446C44: no heal is planned until
-  [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441)).
+  a heal done (0x446C44: no heal is priced until
+  [#565](https://github.com/senyaak/pigs-of-worldwar/issues/565)).
   The re-think after moving 5120 (0x444632) is read in senyaak/pigs-disasm#265.

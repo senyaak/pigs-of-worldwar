@@ -728,10 +728,12 @@ export function updateLocomotion(
   state.bounciness = easeBounciness(state.bounciness, wedged, state.airborne === null, delta)
 }
 
-/** Whether the feet are DOWN (`FEET_DOWN`): the landscape's, game Y-down, so
- * how far they are above it is the ground's height less theirs. */
-const feetDown = (state: LocomotionState, query: TerrainQuery): boolean =>
-  query.height(state.x, state.z) - state.y < FEET_DOWN
+/** Whether the feet at (x, y, z) are DOWN (`FEET_DOWN`): the landscape's,
+ * game Y-down, so how far they are above it is the ground's height less theirs. */
+export const feetDownAt = (query: TerrainQuery, x: number, y: number, z: number): boolean =>
+  query.height(x, z) - y < FEET_DOWN
+
+const feetDown = (state: LocomotionState, query: TerrainQuery): boolean => feetDownAt(query, state.x, state.y, state.z)
 
 /**
  * Whether the wedge clock has run past 250 frames — the pig update's

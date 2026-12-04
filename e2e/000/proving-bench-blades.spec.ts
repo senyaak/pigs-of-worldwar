@@ -29,9 +29,8 @@ const BAYONET = 3
 const SWORD = 4
 const CATTLE_PROD = 5
 
-/** How far in front of the swinger the dummy stands: the distance the brain itself
- * stands off for a blade (`MELEE_NEAR`, lib/game/evaluate.ts), and inside the reach of
- * all five. What is on trial is what a blow does, not how far each one reaches. */
+/** How far in front of the swinger the dummy stands: inside the reach of all five.
+ * What is on trial is what a blow does, not how far each one reaches. */
 const ARMS_LENGTH = 180
 
 /** What one swing at a dummy came to. */

@@ -136,7 +136,7 @@ const AIM_STUCK_SECONDS = 0.5
  * чередования и зависания." So the complaint was never about STEERING while
  * walking — it was about the alternation, one step then one turn then one
  * step, which is a route rebuilt under the pig rather than a bend taken on
- * the move (that half is fixed in lib/game/plan.ts).
+ * the move (that half was fixed by holding the turn's plan, lib/game/plan.ts).
  *
  * So the band goes to SIXTY DEGREES, and no further, and the geometry is
  * what sets the ceiling rather than taste: a grunt's legs cover 780 units a

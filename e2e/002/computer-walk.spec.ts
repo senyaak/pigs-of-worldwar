@@ -94,7 +94,8 @@ test('the path search on the campaign\'s first map answers what the exe\'s does'
       const start = { x: pig.x + GRID_OFFSET, z: pig.z + GRID_OFFSET }
       const grid = buildGrid(
         flags,
-        gridMarks(objects),
+        // As the map places them: no floor or roof is loose yet.
+        gridMarks(objects, new Set()),
         { ...start, y: pig.y, size: PIG_CORNER, rank, inVehicle: false },
         1
       )
