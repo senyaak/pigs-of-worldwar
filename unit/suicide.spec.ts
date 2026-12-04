@@ -47,8 +47,8 @@ const field = (
       present: () => true,
       training,
       // No clip timings: the gesture has no beat to wait for and lands at
-      // the press, which is what a bare spec wants and what the exe does
-      // anyway (`begin`).
+      // the press, which is what a bare spec wants. The exe lands it at the
+      // clip's end — the spec below that runs a clip.
       clips: []
     },
     (event) => events.push(event)
@@ -120,7 +120,9 @@ test('a second press while the gesture runs is refused', { tag: '@nodata' }, () 
   expect(go.begin(pigs[0])).toBe(true)
   expect(go.running()).toBe(true)
   expect(go.begin(pigs[0])).toBe(false)
-  // Still alive while the clip runs, and gone when it is spent.
+  // Still alive while the clip runs, and gone when it is spent — exe:
+  // weapons/fire/press-camera.md § How long it lasts, 0x473600 → 0x479F60 —
+  // the arm runs at the end of one pass of clip 81, not at the press.
   expect(isDead(pigs[0])).toBe(false)
   go.update(2)
   expect(isDead(pigs[0])).toBe(true)
