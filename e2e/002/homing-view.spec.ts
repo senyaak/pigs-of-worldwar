@@ -163,7 +163,9 @@ test('34 in hand sends the camera up over the pig, and FIRE places the target an
   const up = taken.eye.y + ground.surface(pig.x, pig.z)
   // exe: weapons/fire/targeting-camera.md § Where it settles — 14903–14904
   // over the pig's body origin (which stands a little over its soles) and
-  // 1645–1650 back, on the old camera's side: behind the pig, the chase's.
+  // 1645–1650 back, on the old camera's side: behind the pig, where mode 4
+  // stood on the blade row the put-away left (0x493D0F,
+  // weapons/fire/empty-hand-camera.md).
   expect(up, 'up from the ground under the pig').toBeGreaterThan(14800)
   expect(up, 'up from the ground under the pig').toBeLessThan(15400)
   expect(taken.flat, 'back from the pig on the flat').toBeGreaterThan(1550)

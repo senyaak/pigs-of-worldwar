@@ -32,6 +32,7 @@ import { createAirships } from '../src/lib/game/airships'
 import { airlift } from '../src/lib/game/specialOps'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
+import { TURN_ROW } from '../src/lib/game/handRow'
 import { createHomingAim } from '../src/lib/game/homingAim'
 import { amountOf, give } from '../src/lib/game/inventory'
 import { ANIM, createLocomotion, restingY, updateLocomotion } from '../src/lib/game/locomotion'
@@ -99,7 +100,7 @@ test.describe('the press', () => {
     const hero = pigAt(0, 0)
     hero.holding = SKILL.SPECIAL_OPS
     const aim = createHomingAim({ height: (x, z) => field.height(x, z), pigs: () => [hero], things: () => [] }, () => {})
-    aim.hand(hero, null, SKILL.SPECIAL_OPS, false)
+    aim.hand(hero, SKILL.SPECIAL_OPS, TURN_ROW)
     expect(aim.open()).toBe(true)
     // exe: airstrike-press.md, 0x49633F..0x496352 — the PAGE-key block runs
     // for 57, 58 and 59: PAGE DOWN (+1) turns the bearing up by the fresh

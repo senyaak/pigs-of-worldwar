@@ -33,8 +33,6 @@
 // keys to its pad while it is up (lib/game/homingAim.ts); the renderer puts
 // its camera where this one is (three/chase.ts, `target`).
 
-import { TakenArm, takenArm } from './inHandSwitch'
-import type { Skill } from './inHandSwitch'
 import type { GroundAt, Spot } from './pressCamera'
 
 /** The double at 0x4BC710 the tables are filled with (0x44E131). */
@@ -169,44 +167,27 @@ const spring = (camera: Spot, subject: Spot): Spot => {
   }
 }
 
-/** A camera at rest in the mode the pig stood in when 34 reached the hand: the
- * mode table's distance, its elevation column, and the look above the pig
- * the mode sets (`[cam+0x7C]`), which mode 9 takes over and fades. */
+/** A camera at rest in the mode the pig stood in when 34 reached the hand —
+ * mode 4 on one of its two rows, the only camera a pig stands in when it can
+ * be moved (`weapons/fire/empty-hand-camera.md`): the row's distance, its
+ * elevation column, and the look above the pig the mode sets (`[cam+0x7C]`),
+ * which mode 9 takes over and fades. */
 export interface RestingView {
   distance: number
   column: number
   tilt: number
 }
 
-/** Mode 0, the chase: row 0 of 0x4D9528, 3072 under the 768 column, and the
- * look above the pig 0x46 (0x49FCF8). `weapons/fire/targeting-camera.md`
- * § Where it settles, the replay's first start. */
-export const CHASE_REST: RestingView = { distance: 3072, column: 768, tilt: 0x46 }
 /** Mode 4 with a thrown weapon in hand: `0x49F6F0(1)` stamps 3500 and 692
  * (0x49F71D), and mode 4 looks 0xAC above (0x49FCED) — the replay's second
  * start. */
 export const THROWN_REST: RestingView = { distance: 3500, column: 692, tilt: 0xac }
 /** …and with a blade, 51, 52 or 54: `0x49F6F0(0)` stamps 1500 and 800
- * (0x49F6FE), the same mode 4 look-above — and so does putting any drawn
- * skill but 62 away (0x493D2A, 0x493D0F), which a player's menu does before
- * the choice (0x492A6E, `weapons/fire/weapon-in-hand-stamp.md`). */
+ * (0x49F6FE), the same mode 4 look-above — and so does every turn's start
+ * (0x48FB2E) and putting any drawn skill but 62 away (0x493D2A, 0x493D0F),
+ * which a player's menu does before the choice (0x492A6E,
+ * `weapons/fire/weapon-in-hand-stamp.md`). */
 export const BLADE_REST: RestingView = { distance: 1500, column: 800, tilt: 0xac }
-
-/**
- * The camera a skill TAKEN IN HAND leaves standing — the weapon-in-hand
- * handler 0x493BB0 with 1 (lib/game/inHandSwitch.ts,
- * `weapons/fire/weapon-in-hand-camera.md`): the blade arm takes mode 4 with
- * the blade's stamp, the thrown arm mode 4 with the thrown stamp. Null for
- * every other skill, which leaves the camera as it stood: the guns, 15..18,
- * 62 and 64 (0x493C9D); 34 and 57..59, which take mode 9 itself (0x493C29);
- * and 53, 55, 56, 60, 61, 63 and 66, which never reach the switch (0x493BD0).
- */
-export function restingViewOf(skill: Skill): RestingView | null {
-  const arm = takenArm(skill)
-  if (arm === TakenArm.Blade) return BLADE_REST
-  if (arm === TakenArm.Thrown) return THROWN_REST
-  return null
-}
 
 /**
  * Where a resting camera stands, built the way the replay builds it
