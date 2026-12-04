@@ -59,6 +59,7 @@ never lets go of a key.
   from FIRE up against twelve pad bindings (0x45DA47..0x45DB55), whose
   defaults are unread — senyaak/pigs-disasm#221.
 - `[gap]` **The second test of the flag, `[game+0x43C]` = 1, is not built**:
-  what that state is was not read (`frontend/analog-input.md` § Still open).
+  what that state is was not read (`frontend/analog-input.md` § Still open;
+  senyaak/pigs-disasm#268).
 - `[gap]` **Nothing reads the bytes yet**: the walk and the turn, the guided
   missile and the sights are their own issues (#429, #385, #430).
