@@ -160,9 +160,19 @@ export const exposeDebug = (core: SceneCore): void => {
         return { x: at.x, y: at.y, z: at.z }
       }),
     lobMeshes: () =>
-      grenadeArt.drawn().map(({ name, at, box }) => {
+      grenadeArt.drawn().map(({ name, at, nose, side, box }) => {
         const world = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
-        return { name, x: world.x, y: world.y, z: world.z, box }
+        const pointing = new THREE.Vector3(nose.x, nose.y, nose.z).transformDirection(root.matrixWorld)
+        const across = new THREE.Vector3(side.x, side.y, side.z).transformDirection(root.matrixWorld)
+        return {
+          name,
+          x: world.x,
+          y: world.y,
+          z: world.z,
+          nose: { x: pointing.x, y: pointing.y, z: pointing.z },
+          side: { x: across.x, y: across.y, z: across.z },
+          box
+        }
       }),
     paintLobs: (live) => grenadeArt.show(live),
     missile: () => engine.guided.state().missile,

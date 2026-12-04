@@ -70,8 +70,27 @@
   along the movement, and the fins stand as that turn stands them: tilted
   over from upright, then swung round to the heading
   (`weapons/fire/projectile-pose.md`). +0x26 is 1 on 15's kind 46 and 16's
-  kind 34, and on the bazooka's kind 10. `lib/game/flightFacing.ts` works out
-  the two angles, `three/noseAlong.ts` turns the mesh; the bazooka's
-  `WE_BAZZ` goes through it too. `e2e/002/rocket-model.spec.ts` finds the
-  rocket on the canvas with its nose and its fins so, for 15 and for 16 after
-  a turn.
+  kind 34, on the bazooka's kind 10 and on the mortar's shell, kind 42 (byte
+  0x4C26E6). `lib/game/flightFacing.ts` works out the two angles,
+  `three/noseAlong.ts` turns the mesh; the bazooka's and the mortar's
+  `WE_BAZZ` go through it too, by their row's kind
+  (`lib/game/projectilePose.ts`, `TURNS_TO_FLIGHT`).
+  `e2e/002/rocket-model.spec.ts` finds the rocket on the canvas with its nose
+  and its fins so, for 15 and for 16 after a turn;
+  `e2e/002/projectile-pose.spec.ts` finds the mortar's shell so.
+- `[exe]` **Everything else flies in the pose it was born in.** The
+  constructor turns every projectile's 3×3 to `Rx(pitch) · Ry(yaw)` of the aim
+  it was handed, each kept to one turn (0x432371, 0x43234D, 0x432369), and
+  nothing else writes a flying shot's 3×3 (`weapons/fire/projectile-pose.md`
+  § At birth, § Nothing else writes). So a grenade's model is tilted by its
+  throw's pitch about the side axis and swung round by its yaw, and it keeps
+  that pose to the ground; its nose, model −y, points at `(0, cos p, sin p)`
+  in the exe's y-up world whatever the yaw. A row whose +0x26 is 0 — every
+  grenade, mine and charge (`weapons/mines.md`) — is never turned after that.
+  The lob carries its aim (`Lobbed.aim`), the snapshot the pose
+  (`LobShot.pose`), and `three/lobPose.ts` turns the mesh;
+  `unit/projectilePose.spec.ts` and `e2e/002/projectile-pose.spec.ts` check
+  it. The airbursts' kinds 0 and 1, the airship's bomb 2, the mortar's
+  sub-shell 11 and the tank's 48, 49 and 51 have no reading of +0x26 yet, so
+  they fly in their birth pose here. A contact's spin is the physics' (#392),
+  and how a laid charge lies is #368: the remake still stands one on its end.

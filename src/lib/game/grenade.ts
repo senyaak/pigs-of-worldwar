@@ -851,8 +851,12 @@ export interface Lobbed {
   vz: number
   /** The yaw it was thrown on — `[proj+0x94]`, which the exe keeps and reads
    * back when a destructor SCATTERS off it (0x433af3, the mortar's ring).
-   * Nothing else asks: the flight is in the velocity. */
+   * The draw turns the model by it too (lib/game/projectilePose.ts). */
   heading: number
+  /** The aim it was thrown at, 4096ths, up positive — the pitch the
+   * constructor turns the model by (0x432371, lib/game/projectilePose.ts).
+   * The flight is in the velocity. */
+  aim: number
   /** Seconds left. It runs from the THROW and nothing resets it on landing:
    * state 1 is entered three frames in and only ever leaves for state 6. */
   fuse: number
@@ -881,13 +885,12 @@ export interface Lobbed {
   carrier?: number
 }
 
-// A thrown thing does NOT tumble. An end-over-end spin was built here as a
-// `[CHECK — remake]` (2026-08-28, `Lobbed.spin` + TUMBLE_TURNS) and play
-// revoked it the same day — "она крутится в воздухе криво… граната по сути
-// шар, лучше убрать" — which is also what the read always allowed: nothing
-// about a projectile's orientation is decoded, and the grenade model is
-// symmetric anyway. The rocket's nose-on-velocity stays (three/grenades.ts);
-// do not rebuild the tumble without a fresh ruling.
+// A thrown thing does NOT tumble in the air. The constructor turns it to
+// `Rx(pitch) · Ry(yaw)` of its aim and nothing turns a grenade's row after
+// that while it flies; a row with +0x26 set, the bazooka's rocket and the
+// mortar's shell, is turned to its movement instead
+// (`weapons/fire/projectile-pose.md`; lib/game/projectilePose.ts). What a
+// contact's spin does to the pose is the physics' (#392).
 
 /**
  * Throw one.
@@ -922,6 +925,7 @@ export function lob(
     vy: -Math.sin(pitch) * speed,
     vz: Math.cos(heading) * flat,
     heading,
+    aim,
     fuse: fuseSeconds(row, random),
     age: 0,
     resting: false,
