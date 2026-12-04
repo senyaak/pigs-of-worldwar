@@ -22,7 +22,7 @@ import type { BarrelRow } from '../../src/lib/game/barrel'
 import type { HullTilt } from '../../src/lib/game/hullFrame'
 import { leanAtBuild, levelLean } from '../../src/lib/game/hullLean'
 import { HULL_SHAPES } from '../../src/lib/game/hullBody'
-import { setDownBody } from '../../src/lib/game/hullSetDown'
+import { bodyOf, setDownBody } from '../../src/lib/game/hullSetDown'
 import { boxOf } from '../../src/lib/game/obstacles'
 import type { Obstacle } from '../../src/lib/game/obstacles'
 import { provingGroundObjects } from '../../src/lib/game/provingGround'
@@ -135,7 +135,9 @@ const oasisTanks = (): Parked[] => {
       return {
         id: one.id,
         lean,
-        body: { x: box.x, y: setDownBody(box, lean, HULL_SHAPES[TANK], ground), z: box.z }
+        // Set down from where its record stands it (0x49E241), written back
+        // whole (0x49E767..0x49E788).
+        body: { x: box.x, y: setDownBody(box, lean, HULL_SHAPES[TANK], ground, bodyOf(box, HULL_SHAPES[TANK])), z: box.z }
       }
     })
 }

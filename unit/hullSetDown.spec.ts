@@ -11,7 +11,7 @@ import { HULL_SHAPES } from '../src/lib/game/hullBody'
 import { levelLean } from '../src/lib/game/hullLean'
 import type { Ground } from '../src/lib/game/hullLean'
 import { hullProbes } from '../src/lib/game/hullProbes'
-import { setDownBody, setDownBox, setDownInPlace } from '../src/lib/game/hullSetDown'
+import { probesBody, setDownBody, setDownBox, setDownInPlace, wholeSetDown } from '../src/lib/game/hullSetDown'
 import type { Building } from '../src/lib/game/indoors'
 
 const TANK = 3
@@ -45,38 +45,39 @@ test.describe('set down', () => {
   test('on flat ground the body stands half its depth, 96, above it', { tag: '@nodata' }, () => {
     // exe: 0x49E720 — the least clearance is taken off, so the probes, 96
     // under the body (0x499D1F: [+0x194] = 192), touch the ground.
-    expect(setDownBody(here, level, tank, () => -500)).toBe(-500 - 96)
+    expect(probesBody(here, level, tank, () => -500)).toBe(-500 - 96)
+    expect(setDownBody(here, level, tank, () => -500, 0)).toBe(-500 - 96)
   })
 
   test('…and the box stands with its BOTTOM on that ground', { tag: '@nodata' }, () => {
     // The remake's stand, measured: every shipped flat placement has its
     // record's box bottom on the ground (docs/facts/vehicles.md).
-    expect(setDownBox(here, level, tank, 384, () => -500)).toEqual({ top: -500 - 384, bottom: -500 })
+    expect(setDownBox(here, level, tank, 384, () => -500, 0)).toEqual({ top: -500 - 384, bottom: -500 })
   })
 
   test('the HIGHEST ground under any of the five wins', { tag: '@nodata' }, () => {
     // exe: 0x49E734 — m is the least of the five clearances: the probe over
     // the highest ground. One corner over a rise lifts the whole hull.
     const ground = bumps(0, -50, [[96, 176]])
-    expect(setDownBody(here, level, tank, ground)).toBe(-50 - 96)
+    expect(probesBody(here, level, tank, ground)).toBe(-50 - 96)
     // …and the centre probe counts too.
-    expect(setDownBody(here, level, tank, bumps(0, -70, [[0, 0]]))).toBe(-70 - 96)
+    expect(probesBody(here, level, tank, bumps(0, -70, [[0, 0]]))).toBe(-70 - 96)
   })
 
   test('the patch is turned a quarter round from the hull: 176 across, not along', { tag: '@nodata' }, () => {
     // exe: objects/vehicle-collision.md § The body and its box — the
     // probes use [+0x190] for x and [+0x198] for z, the other way round from
     // the collider. A rise 176 along the hull's x is under no probe.
-    expect(setDownBody(here, level, tank, bumps(0, -50, [[176, 96]]))).toBe(-96)
+    expect(probesBody(here, level, tank, bumps(0, -50, [[176, 96]]))).toBe(-96)
     // Turned a quarter, the same rise is under one.
-    expect(setDownBody({ ...here, turn: Math.PI / 2 }, level, tank, bumps(0, -50, [[176, -96]]))).toBe(-50 - 96)
+    expect(probesBody({ ...here, turn: Math.PI / 2 }, level, tank, bumps(0, -50, [[176, -96]]))).toBe(-50 - 96)
   })
 
   test('nothing limits the move: a hull over a pit 5000 deep is at its floor', { tag: '@nodata' }, () => {
     // exe: objects/vehicle-collision.md § Does a hull fall? — "however far
     // below or above"; no velocity is involved.
-    expect(setDownBody(here, level, tank, () => 5000)).toBe(5000 - 96)
-    expect(setDownBody(here, level, tank, () => -5000)).toBe(-5000 - 96)
+    expect(probesBody(here, level, tank, () => 5000)).toBe(5000 - 96)
+    expect(probesBody(here, level, tank, () => -5000)).toBe(-5000 - 96)
   })
 
   test('a leaning hull sets down on its turned probes', { tag: '@nodata' }, () => {
@@ -84,7 +85,7 @@ test.describe('set down', () => {
     // quarter of 4096ths' worth turns the probes, so flat ground meets them
     // higher than the level hull's 96: a lean only ever lifts it.
     const leaning = { pitch: -100, roll: 0 }
-    expect(setDownBody(here, leaning, tank, () => 0)).toBeLessThan(-96)
+    expect(probesBody(here, leaning, tank, () => 0)).toBeLessThan(-96)
   })
 
   test('in place: a hull keeps its x, z and turn and only its height changes', { tag: '@nodata' }, () => {
@@ -94,5 +95,53 @@ test.describe('set down', () => {
       box: { id: 1, x: 300, z: -200, turn: 0.4, top: -1000, bottom: -616, halfX: 320, halfZ: 192, sloped: false, surface: null }
     } as Pick<Building, 'box' | 'kind' | 'lean'>
     expect(setDownInPlace(one, () => -100)).toEqual({ x: 300, z: -200, turn: 0.4, top: -484, bottom: -100 })
+  })
+})
+
+test.describe('R2 the height is written back as a WHOLE number', () => {
+  // exe: objects/vehicle-collision.md § The contact gather and § Setting the
+  // hull down — the gather cuts the body's height toward zero (0x49E3EB, by
+  // 0x4AE390, which truncates) and each clearance again (0x49E53D); 0x49E720
+  // takes the least off the height cut toward zero (0x49E762, 0x49E767) and
+  // writes that whole number back (0x49E769..0x49E783). So the stored height
+  // is `w − trunc(w − asked)`, `w` the old height's whole part.
+
+  test('WHEN the probes ask for a height with a fraction THEN it is stored whole', { tag: '@nodata' }, () => {
+    // Ground at −500.6 (Y-down) asks for the body at −596.6.
+    const ground = (): number => -500.6
+    expect(probesBody(here, level, tank, ground)).toBeCloseTo(-596.6, 9)
+    // From 0, below it: w − asked = 596.6, cut to 596, so −596 — 0.6 short
+    // of where it was asked, on the side it came from.
+    expect(setDownBody(here, level, tank, ground, 0)).toBe(-596)
+    // From −1000, above it: w − asked = −403.4, cut toward zero to −403, so
+    // −597 — 0.4 short, again on the side it came from (not floor, not round).
+    expect(setDownBody(here, level, tank, ground, -1000)).toBe(-597)
+    // Already standing where it is asked: its own whole part, −596.
+    expect(setDownBody(here, level, tank, ground, -596.6)).toBe(-596)
+  })
+
+  test('…the cut, alone', { tag: '@nodata' }, () => {
+    // exe: 0x4AE390 — the FPU's rounding set to truncate (control word | 0xC00).
+    expect(wholeSetDown(0, -596.6)).toBe(-596)
+    expect(wholeSetDown(-1000, -596.6)).toBe(-597)
+    expect(wholeSetDown(0, 596.6)).toBe(596)
+    expect(wholeSetDown(1000, 596.6)).toBe(597)
+    // The old height's fraction is cut first (0x49E762): from 10.9 it is 10.
+    expect(wholeSetDown(10.9, 10.5)).toBe(10)
+    // A whole height asked is stored as it is.
+    expect(wholeSetDown(-37.25, -596)).toBe(-596)
+  })
+
+  test('…in place, and the box follows the whole body', { tag: '@nodata' }, () => {
+    // The body before is the probes' depth, 96, over the box's bottom; it is
+    // set down from there (0x49E241, 0x49D649).
+    const one = {
+      kind: TANK,
+      lean: levelLean(),
+      box: { id: 1, x: 300, z: -200, turn: 0.4, top: -1000, bottom: -616, halfX: 320, halfZ: 192, sloped: false, surface: null }
+    } as Pick<Building, 'box' | 'kind' | 'lean'>
+    // From −712, above it (Y-down): asked −196.25, w − asked = −515.75, cut
+    // toward zero to −515, so the body is −197 and the bottom −101.
+    expect(setDownInPlace(one, () => -100.25)).toEqual({ x: 300, z: -200, turn: 0.4, top: -485, bottom: -101 })
   })
 })

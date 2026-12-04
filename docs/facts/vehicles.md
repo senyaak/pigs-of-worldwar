@@ -44,9 +44,15 @@ shipped POGs).
 - `[exe]` **Against a pig on foot**, a TANK is about three fifths of a grunt's
   52 a frame and a CARRY a quarter again (64): 480 and 960 a second against
   the grunt's 780 ([time.md](time.md)).
-- The exe writes the new x and z back as whole numbers, each step component
-  cut toward zero (0x4AE390 at 0x49BBF9..0x49BC36); the remake keeps the
-  fraction.
+- `[exe]` **A driven hull's x and z are whole numbers**: the new x is the
+  old x cut toward zero plus the step's x cut toward zero, and the z the same
+  (`objects/vehicles.md` § The motion routine, 0x49BC0C; every cut by
+  0x4AE390, which truncates, at 0x49BBF9..0x49BC36), and the world's edge is
+  asked of that whole number. So a slow slant loses each frame's fractions: a
+  step of 2.9 along x moves it 2, one of −2.9 moves it −2, and a sideways
+  step under 1 never moves it at all. A frame that only turns leaves x and z
+  as they were. `wholeStep` in `lib/game/drive.ts`; spec `unit/drive.spec.ts`
+  ("R1 R2 A HULL'S x, z AND HEIGHT ARE WHOLE NUMBERS").
 - `[exe]` **A leaning hull covers less ground.** The step is the request
   through the hull's rotation, the one its leans write too
   (`objects/vehicles.md` § The motion routine, 0x49BB04..0x49BBBC, the
@@ -212,8 +218,20 @@ settle frame, the world's edge),
   down**: all 21, built with their four leans and set down, against their
   map's collision world, the other hulls' own boxes and the crates (the same
   spec).
-- The exe writes the height back as a whole number (0x49E767..0x49E788); the
-  remake keeps the fraction.
+- `[exe]` **The height is written back as a whole number**
+  (`objects/vehicle-collision.md` § The contact gather and § Setting the hull
+  down): the gather cuts the body's height toward zero (0x49E3EB) and each
+  probe's clearance again (0x49E53D), and the set-down takes the least
+  clearance off the height cut toward zero (0x49E762, 0x49E767) and writes
+  that whole number (0x49E769..0x49E783). So the fraction of where the probes
+  ask for it is cut off on the side the hull came from: moved down onto lower
+  ground it stops short of it by less than one, moved up the same, and once
+  there it stays. `wholeSetDown` in `lib/game/hullSetDown.ts`; specs
+  `unit/hullSetDown.spec.ts` ("R2 the height is written back as a WHOLE
+  number"), `unit/drive.spec.ts`.
+- The exe also asks the ground under each probe at whole x and z and takes
+  its height as a whole number (0x49E50F, 0x49E51D, 0x49E52E), on its doubled
+  heights; the remake asks its own ground as it is.
 
 ## The hull leans with the ground
 
