@@ -42,7 +42,8 @@
 //
 // Pure, game space, Y-down.
 
-import { leanBasis } from './hullFrame'
+import { overlap, turnedBox } from './orientedBox'
+import type { Oriented, Vec } from './orientedBox'
 import type { HullTilt } from './hullFrame'
 import type { Pig } from './game'
 import { PIG_RADIUS } from './obstacles'
@@ -102,66 +103,10 @@ export interface HullPose extends HullTilt {
 export const hullReach = (shape: HullShape): number =>
   Math.hypot(shape.along, shape.up, shape.across)
 
-interface Vec {
-  x: number
-  y: number
-  z: number
-}
-
-const dot = (a: Vec, b: Vec): number => a.x * b.x + a.y * b.y + a.z * b.z
-
-const cross = (a: Vec, b: Vec): Vec => ({
-  x: a.y * b.z - a.z * b.y,
-  y: a.z * b.x - a.x * b.z,
-  z: a.x * b.y - a.y * b.x
-})
-
-/** A box as its centre, its three unit axes and its half-extent along each. */
-interface Oriented {
-  centre: Vec
-  axes: readonly [Vec, Vec, Vec]
-  half: readonly [number, number, number]
-}
-
-/** Cross products shorter than this are two axes lying (almost) the same way,
- * which separate nothing the faces' own axes do not. */
-const PARALLEL = 1e-9
-
-/** How far the box reaches from its centre along `axis`. */
-const radiusAlong = (box: Oriented, axis: Vec): number =>
-  box.half[0] * Math.abs(dot(box.axes[0], axis)) +
-  box.half[1] * Math.abs(dot(box.axes[1], axis)) +
-  box.half[2] * Math.abs(dot(box.axes[2], axis))
-
-/**
- * Whether two boxes share an inner point. Two convex solids are apart exactly
- * when some axis separates them, and for two boxes it is one of their six face
- * normals or one of the nine crosses of an edge of each; a pair that only
- * touches is apart.
- */
-function overlap(a: Oriented, b: Oriented): boolean {
-  const between = { x: b.centre.x - a.centre.x, y: b.centre.y - a.centre.y, z: b.centre.z - a.centre.z }
-  const candidates: Vec[] = [...a.axes, ...b.axes]
-  for (const u of a.axes) for (const v of b.axes) candidates.push(cross(u, v))
-  for (const axis of candidates) {
-    const length = Math.sqrt(dot(axis, axis))
-    if (length < PARALLEL) continue
-    const unit = { x: axis.x / length, y: axis.y / length, z: axis.z / length }
-    if (Math.abs(dot(between, unit)) >= radiusAlong(a, unit) + radiusAlong(b, unit)) return false
-  }
-  return true
-}
-
 /** The hull's box in the world: its half-extents along its own axes, turned
  * by its yaw and lean. */
-const hullBox = (pose: HullPose, shape: HullShape): Oriented => {
-  const rotate = leanBasis(pose.turn, pose)
-  return {
-    centre: { x: pose.x, y: pose.y, z: pose.z },
-    axes: [rotate({ x: 1, y: 0, z: 0 }), rotate({ x: 0, y: 1, z: 0 }), rotate({ x: 0, y: 0, z: 1 })],
-    half: [shape.along, shape.up, shape.across]
-  }
-}
+const hullBox = (pose: HullPose, shape: HullShape): Oriented =>
+  turnedBox(pose, pose.turn, pose, [shape.along, shape.up, shape.across])
 
 /** One of the collision world's boxes: upright, turned about the vertical, its
  * +x along `(cos turn, −sin turn)` and its +z along `(sin turn, cos turn)`. */
