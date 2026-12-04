@@ -25,15 +25,6 @@ export interface BattleAudio {
   /** Subscribe this to the battle's bus. */
   listen: Emit
   /**
-   * The canopies of the opening drop, heard the first frame the bank can play
-   * them and only while somebody is still up.
-   *
-   * It is a poll rather than an event because the bank arrives a beat AFTER
-   * the drop has already started — there is no moment to fire on, only the
-   * first frame the sound exists. Call it once a frame while the drop runs.
-   */
-  chuteOverhead(running: boolean): void
-  /**
    * Every planted charge burning, by the seconds of fuse it has left: the hiss,
    * the timer over it, and the click as the timer runs out
    * (`BATTLE_SOUNDS.fuse`, `.fuseTimer`, `.fuseOut`).
@@ -78,7 +69,6 @@ export const EJECT_COIN = 0x10
 export function createBattleAudio(bank: () => Bank): BattleAudio {
   /** Until when, by `performance.now`, each mad pig's last shriek sounds. */
   const shrieking = new Map<PigId, number>()
-  let chuteHeard = false
   /** Seconds until the next tick of a burning fuse, cleared the moment nothing
    * is alight so the next charge is prompt. */
   let untilTick = 0
@@ -374,12 +364,6 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
     silence() {
       for (const loop of drones.values()) loop.stop()
       drones.clear()
-    },
-    chuteOverhead(running) {
-      if (!running || chuteHeard) return
-      if (!bank().has(BATTLE_SOUNDS.chute.sound)) return
-      playCue(bank(), BATTLE_SOUNDS.chute)
-      chuteHeard = true
     }
   }
 }
