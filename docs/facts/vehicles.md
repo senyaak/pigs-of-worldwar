@@ -390,7 +390,7 @@ is `objects/vehicles.md` § Water; where it can happen is
   (0x49C4B7, `objects/vehicle-collision.md` § The contact gather). The remake
   keeps no such contact: its hull is always set down on its probes' ground
   (§ The hull is set down on the ground), and is taken as touching it
-  (issue to be filed).
+  (#562).
 
 ## A vehicle breaks
 
