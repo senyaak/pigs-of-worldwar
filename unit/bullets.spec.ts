@@ -693,13 +693,24 @@ test('…and so is a round of skill 6, the same way', { tag: '@nodata' }, () => 
   expect(landed(events)).toEqual(['water'])
 })
 
-test('UNCHANGED: the medic dart, kind 0x24, is not put out fast and flat', { tag: '@nodata' }, () => {
-  // Kind 0x24 is outside both kind lists with a +0x1C of 0, so the arm would
-  // SKIM it (0x437e5d); a round has no skim yet, and it ends where it always
-  // did, on the ground under the water.
+test('R1: the medic dart, kind 0x24, fired fast and flat into water skims and flies on', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/water-skip.md § After the kick — kind 0x24 is outside
+  // both kind lists with a +0x1C of 0, so the arm SKIMS it (0x437e5d): the
+  // spray, and a fifth of its speed added up (0x437ED6..0x437F0B). It is not
+  // ended on the water, and nothing under it ends it either: with nothing else
+  // in the pond it flies on to the map's edge (0x436044..0x43614C), which
+  // ends it with no sound (lib/game/dart.ts).
   const events = pond(MEDIC_DART, FLAT)
   expect(events.some((one) => one.kind === 'doused')).toBe(false)
-  expect(landed(events)).toEqual(['hard'])
+  expect(events.filter((one) => one.kind === 'skimmed').length).toBeGreaterThanOrEqual(1)
+  expect(landed(events)).toEqual(['air'])
+})
+
+test('R1: …and the tranquilliser dart, kind 0x36, the same', { tag: '@nodata' }, () => {
+  // exe: water-skip.md § After the kick — both darts' rows fly the same way.
+  const events = pond(TRANQUILLISER_DART, FLAT)
+  expect(events.filter((one) => one.kind === 'skimmed').length).toBeGreaterThanOrEqual(1)
+  expect(landed(events)).toEqual(['air'])
 })
 
 test('…but fired steeply into water, the dart is put out too', { tag: '@nodata' }, () => {
