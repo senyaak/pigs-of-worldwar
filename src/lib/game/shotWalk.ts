@@ -18,10 +18,10 @@
 
 import type { AiWorld, Seen } from './ai'
 import type { Order } from './orders'
-import type { GridPoint, PathFound, PathObject } from './pathSearch'
-import { Refused, toWorld } from './pathSearch'
+import type { PathObject } from './pathSearch'
 import { GRID_OFFSET } from './searchGrid'
 import { exeDistance } from './targetPick'
+import { found, thirdOfTheWay } from './thirdOfTheWay'
 
 /** Within this of its target a shot that is not lobbed is fired from where
  * the pig stands (0x1000, the test 0x447C02..0x447C0B; the advance's own
@@ -30,9 +30,6 @@ export const SHOT_RANGE = 0x1000
 
 /** The walk's radius for a walk to shoot (0x447D0D..0x447D41). */
 export const SHOT_RADIUS = 1
-
-/** The advance's third: the float at 0x4BC6EC, 0x3EAAAAAB (0x447EF9). */
-const THIRD = 0.3333333432674408
 
 /** The ranks of the heavy-weapons family: GUNNER, BOMBARDIER, PYROTECH
  * (`[pig+0x19C]` 1..3, 0x44586F..0x4458A7). */
@@ -55,9 +52,6 @@ export function walksToShoot(world: AiWorld, target: Seen): boolean {
  * `exeDistance`). */
 export const distanceTo = (world: AiWorld, target: Seen): number => exeDistance(world.acting, target)
 
-const found = (answer: PathFound | Refused): PathFound | null =>
-  answer === Refused.Unreached || answer === Refused.Bounds || !answer.found ? null : answer
-
 /**
  * **The advance: 0x447DC0** (`ai/walk.md` § The choosers). A path to the
  * target itself, (4, 1) then (3, 0), the target never in its own way
@@ -71,28 +65,9 @@ export function advancePoint(
   from: { x: number; z: number },
   target: Seen
 ): { x: number; z: number } {
-  const keep = target.id ?? null
-  const first = paths.find(target, 4, true, keep)
-  const answer = found(first) !== null ? first : paths.find(target, 3, false, keep)
-  const path = found(answer)
-  if (path === null) {
-    const near: GridPoint =
-      answer === Refused.Unreached || answer === Refused.Bounds ? paths.start : answer.near
-    return toWorld(near)
-  }
-  if (path.legs === 1) {
-    const tx = Math.trunc(target.x)
-    const tz = Math.trunc(target.z)
-    const px = Math.trunc(from.x)
-    const pz = Math.trunc(from.z)
-    return {
-      x: tx - Math.trunc(2 * (tx - px) * THIRD),
-      z: tz - Math.trunc(2 * (tz - pz) * THIRD)
-    }
-  }
-  // The exe's list runs goal first; this one runs start first.
-  const fromGoal = Math.trunc((2 * path.legs) / 3)
-  return toWorld(path.waypoints[path.legs - fromGoal])
+  const goal = { x: Math.trunc(target.x), z: Math.trunc(target.z) }
+  const pig = { x: Math.trunc(from.x), z: Math.trunc(from.z) }
+  return thirdOfTheWay(paths, pig, goal, target.id ?? null)
 }
 
 /**
