@@ -54,9 +54,6 @@ in one go, so the first pickup cannot end the turn.
 
 - **A hull that touches a crate does not collect it**; it only stops at it (senyaak/pigs-disasm#258)
   ([../facts/vehicles.md](../facts/vehicles.md) § Not built yet).
-- **Amphibious.** "Don't drive vehicles on water unless they are amphibious."
-  Which kinds those are is only the NAMES saying it — no flag column was found,
-  and the stat table's three columns are health, capacity and a constant 30.
 
 **What reads as a bug and is not:**
 

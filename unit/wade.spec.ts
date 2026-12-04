@@ -110,6 +110,9 @@ const doused = (query: TerrainQuery): Scene => {
     guided: { live: () => false },
     homing: { live: () => false },
     airships: { holding: () => false },
+    // No hull is on water: no TANK or CARRY lost a point this frame, nothing
+    // holds the wait (lib/game/hullWater.ts).
+    hullWater: { holding: () => false },
     ejects: { live: () => 0 },
     effects: { busy: () => false },
     shots: { busy: () => false },
@@ -382,6 +385,9 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     guided: { live: () => false },
     homing: { live: () => false },
     airships: { holding: () => false },
+    // No hull is on water: no TANK or CARRY lost a point this frame, nothing
+    // holds the wait (lib/game/hullWater.ts).
+    hullWater: { holding: () => false },
     ejects: { live: () => 0 },
     effects: { busy: () => false },
     shots: { busy: () => false },

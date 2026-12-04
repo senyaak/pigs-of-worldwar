@@ -155,12 +155,9 @@ export interface DriveResult {
   /** True when the hull actually went somewhere. */
   moved: boolean
   /** True when the hull touched something solid and the whole frame was
-   * taken back (`DriveWorld.blocked`) — the exe's 0x49E7A0 answering 1. */
+   * taken back (`DriveWorld.blocked`) — the exe's 0x49E7A0 answering 1. What
+   * water does to the hull itself is lib/game/hullWater.ts. */
   undone: boolean
-  /** …and whether it is now over water, which is the manual's one warning
-   * about where a vehicle may go. Reported, not enforced: which kinds are
-   * amphibious is only their NAMES saying so (lib/game/vehicles.ts). */
-  wet: boolean
 }
 
 /**
@@ -212,8 +209,7 @@ export function driveStep(
   intent: DriveIntent,
   delta: number
 ): DriveResult {
-  const wetNow = (): boolean => world.query.isWater(state.x, state.z)
-  if (intent.walk === 0 && intent.turn === 0) return { moved: false, undone: false, wet: wetNow() }
+  if (intent.walk === 0 && intent.turn === 0) return { moved: false, undone: false }
   const request = driveRequest(state.kind, intent.walk, drivesWet(state, world.query))
   const heading = state.heading + hullTurnShare(intent.turn) * TURN_SPEED * delta
   let x = state.x
@@ -228,17 +224,17 @@ export function driveStep(
     if (Math.abs(toX) < WORLD_LIMIT) x = toX
     if (Math.abs(toZ) < WORLD_LIMIT) z = toZ
   }
-  if (world.blocked(x, state.y, z, heading, state.lean)) return { moved: false, undone: true, wet: wetNow() }
+  if (world.blocked(x, state.y, z, heading, state.lean)) return { moved: false, undone: true }
   const y = world.setDown(x, z, heading)
   const lean = world.lean(x, z, heading, state.lean)
-  if (world.blocked(x, y, z, heading, lean)) return { moved: false, undone: true, wet: wetNow() }
+  if (world.blocked(x, y, z, heading, lean)) return { moved: false, undone: true }
   const moved = x !== state.x || z !== state.z
   state.heading = heading
   state.x = x
   state.y = y
   state.z = z
   state.lean = lean
-  return { moved, undone: false, wet: wetNow() }
+  return { moved, undone: false }
 }
 
 /**

@@ -8,7 +8,8 @@
 // less — under one point — the health is zeroed and the hull is a wreck
 // (0x49A2D8..0x49A2E4). Two callers reach it from a weapon: the blast's contact
 // handler (`Vehicle::OnHit` 0x49C650) and a round's (`Projectile::OnHit`, the
-// other-body arm 0x4382EB). The third, the water (0x49C53A), is #78's.
+// other-body arm 0x4382EB). The third, the water (0x49C53A), is
+// lib/game/hullWater.ts.
 //
 // The wreck itself — the bang, the pigs put out, the blast — runs on the hull's
 // NEXT update (0x49ABB9), which is lib/game/hullWreck.ts.
