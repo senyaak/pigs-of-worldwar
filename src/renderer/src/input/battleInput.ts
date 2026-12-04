@@ -27,9 +27,12 @@
 import { DEBUG_ACTIONS, DRIVING_ACTIONS, HELD_ACTIONS, MENU_ACTIONS } from './actions'
 import type { Action } from './actions'
 import { controller } from './controller'
+import { readPad } from './pad'
 import { modeOf, readControls, verbOf, wakes } from '../../../lib/game/controls'
 import type { ControlMode, Held } from '../../../lib/game/controls'
 import { SKILL } from '../../../lib/game/skills'
+import { PadBit, STILL_STICK, readStick, stickIsDpad } from '../../../lib/game/stick'
+import type { StickRead } from '../../../lib/game/stick'
 import type { PauseVerb } from '../../../lib/game/pauseMenu'
 import { choosableIn } from '../../../lib/game/indoors'
 import type { Battle } from '../../../lib/game/battle'
@@ -91,6 +94,18 @@ const PAUSED_KEYS: readonly [Action, PauseVerb][] = [
  */
 const PAUSED_ALSO_SELECTS: readonly Action[] = ['jump']
 
+/**
+ * The stick as the D-PAD: each of the walk keys' bits it sets is that key held
+ * (`frontend/analog-input.md`, 0x45DA0B..0x45DA43 — 1 up, 2 down, 4 left,
+ * 8 right, the walk keys' own bits).
+ */
+const STICK_KEYS: readonly [PadBit, Action][] = [
+  [PadBit.Up, 'walkForward'],
+  [PadBit.Down, 'walkBack'],
+  [PadBit.Left, 'turnLeft'],
+  [PadBit.Right, 'turnRight']
+]
+
 export function createBattleInput(host: BattleInputHost): BattleInput {
   /**
    * One-shot presses waiting for the next poll, IN ORDER.
@@ -113,7 +128,16 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
   /** Held actions that went down since the last poll. Read once, at the top of
    * the poll, because asking CONSUMES them. */
   let pressed = new Set<Action>()
-  const down = (action: Action): boolean => controller.isDown(action) || pressed.has(action)
+  /**
+   * The keys the STICK holds this pass, as the d-pad, and the ones it pressed
+   * — held now and not last pass, which is how the exe tells a fresh press,
+   * this pass's word against last pass's. Kept apart from the controller's
+   * own held set so the stick letting go never lets go of a key.
+   */
+  let stickHeld = new Set<Action>()
+  let stickPressed = new Set<Action>()
+  const down = (action: Action): boolean =>
+    controller.isDown(action) || pressed.has(action) || stickHeld.has(action)
 
   /** The last frame's cursor step, so the inventory moves once per PRESS rather
    * than once per frame — the same keys drive a pig and a cursor, and a cursor
@@ -164,6 +188,20 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
    * on — a key left held through the handover of a turn is not a press. */
   const freshHeld = (): Held => heldBy((action) => pressed.has(action))
 
+  /** The set the situation makes live, with nothing acted on. */
+  const ask = (sighting: boolean): ControlMode => {
+    // `sights` is whether the aim view is REACHABLE — the scene's to answer,
+    // because it is the record in the pig's hands that decides. The key alone
+    // is not enough: a set change drops the driving keys, so G with nothing
+    // that points used to stop the pig for no reason at all.
+    const { sights, ...situation } = host.battle()?.situation() ?? blank
+    return modeOf({
+      ...situation,
+      inventory: host.skills.open(),
+      sighting: sighting && sights
+    })
+  }
+
   /**
    * Which set is live — and if it is the beat at the top of a turn, resolve it
    * away when there is something to resolve it WITH.
@@ -174,22 +212,10 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
    * again in the set that follows".
    */
   const liveMode = (sighting: boolean, woke: boolean): ControlMode => {
-    const ask = (): ControlMode => {
-      // `sights` is whether the aim view is REACHABLE — the scene's to answer,
-      // because it is the record in the pig's hands that decides. The key alone
-      // is not enough: a set change drops the driving keys, so G with nothing
-      // that points used to stop the pig for no reason at all.
-      const { sights, ...situation } = host.battle()?.situation() ?? blank
-      return modeOf({
-        ...situation,
-        inventory: host.skills.open(),
-        sighting: sighting && sights
-      })
-    }
-    let mode = ask()
+    let mode = ask(sighting)
     if (mode === 'starting' && woke) {
       host.battle()?.beginTurn()
-      mode = ask()
+      mode = ask(sighting)
     }
     // The ending takes any key too — and unlike the beat above it does NOT
     // re-ask: there is no set behind it to read the press in, and the engine is
@@ -334,14 +360,37 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     }
   }
 
+  /**
+   * One pass of the STICK (lib/game/stick.ts): its bytes, and — while the set
+   * at the head of the pass is one the exe passes its flag 0 — the walk keys
+   * it holds as the d-pad. The flag is decided before anything is acted on,
+   * as the mode machine decides it before it calls the controller
+   * (0x490498..0x490547). No pad, or one that does not answer, is a stick at
+   * rest.
+   */
+  const passStick = (): StickRead => {
+    const pad = readPad()
+    const dpad = stickIsDpad(ask(false), host.paused())
+    const read = pad === null ? readStick(0, 0, dpad) : readStick(pad.x, pad.y, dpad)
+    const held = new Set(
+      STICK_KEYS.filter(([bit]) => (read.bits & bit) !== 0).map(([, action]) => action)
+    )
+    stickPressed = new Set([...held].filter((action) => !stickHeld.has(action)))
+    stickHeld = held
+    return read
+  }
+
   const poll = (): void => {
     const battle = host.battle()
     if (!battle || !host.up()) {
       // Nothing to act on and nothing to remember: a key pressed while the
       // battle is not up does not queue up for when it is.
       pending.length = 0
+      stickHeld = new Set()
+      stickPressed = new Set()
       return
     }
+    const stick = passStick()
     // FROZEN. The poll still runs — it rides the scene's input pass, which is
     // ahead of the frame the pause stops — but the only verb that means
     // anything is the one that ends the pause. Everything else is dropped
@@ -361,7 +410,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
         if (action === 'pause') host.pauseVerb('back')
       }
       for (const [action, verb] of PAUSED_KEYS) {
-        if (controller.tookPress(action)) host.pauseVerb(verb)
+        if (controller.tookPress(action) || stickPressed.has(action)) host.pauseVerb(verb)
       }
       // SPACE arrives as a queued one-shot rather than a latch, so it is read
       // out of the same list the pause key came from.
@@ -370,7 +419,10 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
       stepped = { x: 0, y: 0 }
       return
     }
-    pressed = new Set(HELD_ACTIONS.filter((action) => controller.tookPress(action)))
+    pressed = new Set([
+      ...HELD_ACTIONS.filter((action) => controller.tookPress(action)),
+      ...stickPressed
+    ])
     const queued = pending.splice(0, pending.length)
     // ESCAPE never reaches the rules. It is not a thing a pig does and it has
     // no mode: whatever the control set, whatever is in hand, it freezes the
@@ -398,6 +450,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     // the 'ending' control set below), so it is read.
     if (battle.situation().computerTurn && !battle.situation().ending) {
       battle.setIntent(0, 0)
+      battle.setStick(STILL_STICK)
       battle.setAim(0)
       battle.setSighting(false)
       battle.setFiring(false, false)
@@ -428,6 +481,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
       stepped = { x: 0, y: 0 }
     }
     battle.setIntent(intent.walk, intent.turn)
+    battle.setStick(stick.bytes)
     battle.setAim(intent.aim)
     battle.setSighting(intent.sighting)
     battle.setFiring(intent.firing, intent.fired)

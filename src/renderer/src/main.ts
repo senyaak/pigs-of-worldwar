@@ -3,6 +3,7 @@
 
 import { byId } from './ui/dom'
 import { controller } from './input/controller'
+import { probePad } from './input/pad'
 import type { BarScreenView } from './input/pow'
 import { initWelcome } from './ui/welcome'
 import { initMenu } from './ui/menu'
@@ -99,6 +100,9 @@ function show(view: View): void {
   // is already "up" while the same action is still being handed down the
   // listener list, and answers it a second time (input/controller.ts).
   controller.stopDispatch()
+  // Every visit to the main menu picks the joystick: the first that answers
+  // (`frontend/analog-input.md`, 0x426D4E..0x426D70).
+  if (view === 'menu') probePad()
   for (const [name, elements] of Object.entries(panels)) {
     for (const element of elements) element.classList.toggle('hidden', name !== view)
   }
