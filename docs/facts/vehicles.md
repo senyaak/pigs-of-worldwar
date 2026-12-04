@@ -321,9 +321,9 @@ settle frame, the world's edge),
   own contact handler gives a toucher that is a vehicle the crate
   (`weapons/jetpack.md` § The other side, 0x4664F0, the vehicle arm from
   0x46669F, 0x49A680 then 0x465420 to the current pig or 0x465200); the
-  remake only stops the hull at it.
+  remake only stops the hull at it (senyaak/pigs-disasm#258).
 - `[gap]` **To a pig and a bullet another vehicle is still its record's box**;
-  only a hull meets it as its own kind's.
+  only a hull meets it as its own kind's (#468).
 - `[gap]` **A turned hull is tested against a turned body in the exact frame,
   not in the exe's fixed order.** The exe composes the hull's turn and the
   other body's in a fixed order that takes the hull's turn about the other
