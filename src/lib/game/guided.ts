@@ -20,7 +20,14 @@
 //   pressed again: 75 points at the core over a field of 2048, effect 0x48.
 //   The touch itself hurts nothing; the burst does. Its own firer is no body
 //   to it for the ten-frame launch hold, and one like any other after it. In
-//   water it goes out without a burst.
+//   water it goes out without a burst;
+// - it goes off on touching any other projectile, flying or lying, and that
+//   one takes nothing from the touch (0x438481,
+//   `weapons/projectile-contacts.md` § Meeting another projectile);
+// - an explosion that has it in reach at the moment it goes off sets it off:
+//   it jumps one frame along the blast's push and bursts there (§ Meeting a
+//   blast, 0x438481; `weapons/fire/blast-push-projectile.md`,
+//   lib/game/blastSweep.ts).
 //
 // Stepped in whole frames of the battle's step, `FRAME_SECONDS`, as
 // the jetpack and the homing missile are and for their reason
@@ -32,7 +39,9 @@
 import { FRAME_SECONDS } from './ballistics'
 import { GUIDED_EFFECT_ID, burst } from './blast'
 import type { BlastWorld } from './blast'
-import { LAUNCH_HOLD, bodyMet } from './bodyTouch'
+import { LAUNCH_HOLD, bodyMet, shellTouching } from './bodyTouch'
+import { boxCorner, lastMove, strike } from './blastSweep'
+import type { Sweep } from './blastSweep'
 import type { Bodies } from './bodyTouch'
 import { muzzleOffset } from './bullets'
 import { GAUGE_FULL } from './gauge'
@@ -79,6 +88,13 @@ export const STEER = 0x40
  * the top (0x435ECA..0x435ED6). */
 export const PITCH_UP = 0x400
 export const PITCH_DOWN = 0xc00
+
+/** Its collider: the box resized to 64 on every side by the kind switch's
+ * arm for the three missiles (0x43225C, `(0, 0x40, 0x40, 0x40)`;
+ * `weapons/projectile-contacts.md` § The projectile's body), whose corner
+ * radius, √3072 ≈ 55.4, is how far past a blast's radius its sweep still
+ * finds it (lib/game/blastSweep.ts). */
+export const GUIDED_CORNER = boxCorner(0x40, 0x40, 0x40)
 
 /** Whole angle units, wrapped to one turn. */
 const wrap = (angle: number): number => angle & (ANGLE_UNITS - 1)
@@ -166,6 +182,9 @@ export interface GuidedWorld extends BlastWorld {
   random: Random
   /** Where the hand is: the missile leaves from the muzzle off it. */
   pose: Pose
+  /** Where every OTHER projectile's body is, flying or lying: touching one
+   * sets it off (0x438481, lib/game/bodyTouch.ts `shellTouching`). */
+  shells: () => readonly Point[]
 }
 
 /** The missile in the air. Game space; velocities are distances a frame. */
@@ -186,6 +205,9 @@ interface Missile {
   fuse: number
   /** Who fired it, for the kills it makes and the launch hold. */
   by: Pig['id']
+  /** A blast's sweep has reached it: state 6 from the next frame's pump
+   * (0x438481), so it moves once more and bursts (`lastMove`). */
+  struck: boolean
 }
 
 export interface GuidedState {
@@ -213,8 +235,13 @@ export interface Guided {
   steer(input: GuidedInput): void
   /** A fresh FIRE press: it goes off where it is. True when there was one to
    * set off — state 4 is never 0 or 6, so the hand-detonate's entry lets it
-   * through from its first frame (0x435BB3..0x435BCD). */
+   * through from its first frame (0x435BB3..0x435BCD); one a blast has
+   * reached is in state 6 and is turned away there, to burst at the next
+   * frame anyway. */
   detonate(): boolean
+  /** A blast went off: its one sweep, which reaches the missile in flight
+   * (lib/game/blastSweep.ts) and sets it off. */
+  blasted(sweep: Sweep): void
   /** Whether one is in the air — what the turn waits on. */
   live(): boolean
   update(delta: number): void
@@ -290,6 +317,11 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       blow(one)
       return true
     }
+    // …and any other projectile (0x4382DE → 0x438401 → 0x438481).
+    if (shellTouching(one, world.shells())) {
+      blow(one)
+      return true
+    }
     return false
   }
 
@@ -337,7 +369,8 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
         yaw: yawOfHeading(pig.heading),
         timer: 0,
         fuse: FUSE_FRAMES + Math.floor(world.random() * (FUSE_JITTER + 1)),
-        by: pig.id
+        by: pig.id,
+        struck: false
       }
       aim(missile)
       held = LET_GO
@@ -349,9 +382,14 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       held = input
     },
     detonate() {
-      if (!missile) return false
+      if (!missile || missile.struck) return false
       blow(missile)
       return true
+    },
+    blasted(sweep) {
+      // Row 34's a2 of 3 sets it off in any state (0x438481), after the push
+      // the sweep has already added (`strike`).
+      if (missile !== null && strike(sweep, missile, GUIDED_CORNER)) missile.struck = true
     },
     live: () => missile !== null,
     update(delta) {
@@ -362,7 +400,10 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       carry += delta
       while (missile && carry >= FRAME_SECONDS) {
         carry -= FRAME_SECONDS
-        step(missile)
+        if (missile.struck) {
+          lastMove(missile, world.query)
+          blow(missile)
+        } else step(missile)
       }
     },
     state: () => ({

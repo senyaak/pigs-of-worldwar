@@ -107,7 +107,7 @@ import { createBonePose } from './bonePose'
 import type { BonePose } from './bonePose'
 import type { BattleSnapshot, DescentShot, FlightShot, LobShot, PigShot } from './snapshot'
 import type { ClipFrames } from './clipPose'
-import type { Pose } from './pose'
+import type { Point, Pose } from './pose'
 import type { Bone } from '../formats/hir'
 import { handling } from './events'
 import type { BattleBus } from './events'
@@ -802,18 +802,74 @@ export function createEngine(parts: EngineParts): Engine {
   // (lib/game/blastSweep.ts): hung on the bus here, once the jetpack exists.
   bus.on(handling({ blasted: (sweep) => jetpack.blasted(sweep) }))
 
+  /** Every projectile's body a missile can touch but the two missiles' own:
+   * the bullets and the lobs, flying or lying, and the jetpack's pack — none
+   * the water has put out, which is out of the physics while it sinks (bit 0
+   * of `[body+0x44]`, 0x437D57..0x437D60; `weapons/projectile-contacts.md`). */
+  const shells = (): Point[] => {
+    const out: Point[] = []
+    for (const one of shots.live()) if (one.sink === null) out.push(one)
+    for (const one of grenades.all()) if (!one.doused) out.push(one)
+    const pack = jetpack.state().pack
+    if (pack !== null && pack.sinking === 0) out.push(pack)
+    return out
+  }
+
   /** …and the GUIDED MISSILE, flown off the acting pig's muzzle and steered by
-   * the battle's own walk keys (lib/game/guided.ts). */
+   * the battle's own walk keys (lib/game/guided.ts). It goes off on touching
+   * any other projectile, the homing missile's included (0x438481). */
   const guided = createGuided(
-    { pigs, targets, present, training, fling, groundNormal, soak, buildings, query, obstacles, crates, mines, random, pose },
+    {
+      pigs,
+      targets,
+      present,
+      training,
+      fling,
+      groundNormal,
+      soak,
+      buildings,
+      query,
+      obstacles,
+      crates,
+      mines,
+      random,
+      pose,
+      shells: () => {
+        const other = homing.state().missile
+        return other === null ? shells() : [...shells(), other]
+      }
+    },
     bus.emit
   )
   /** …and the HOMING MISSILE, fired off the same muzzle at the target 34's
    * targeting view placed (lib/game/homing.ts, lib/game/homingAim.ts). */
   const homing = createHoming(
-    { pigs, targets, present, training, fling, groundNormal, soak, buildings, query, obstacles, crates, mines, random, pose },
+    {
+      pigs,
+      targets,
+      present,
+      training,
+      fling,
+      groundNormal,
+      soak,
+      buildings,
+      query,
+      obstacles,
+      crates,
+      mines,
+      random,
+      pose,
+      shells: () => {
+        const other = guided.state().missile
+        return other === null ? shells() : [...shells(), other]
+      }
+    },
     bus.emit
   )
+  // …and every blast's one sweep reaches either missile in flight and sets it
+  // off (lib/game/blastSweep.ts).
+  bus.on(handling({ blasted: (sweep) => guided.blasted(sweep) }))
+  bus.on(handling({ blasted: (sweep) => homing.blasted(sweep) }))
 
   /** The level's opening. A map whose squad has no canopy stands on its markers
    * instead, which is what `NO_DROP_IN` is. */

@@ -15,7 +15,9 @@
 //   mass, which is 30 for every projectile (0x4321D7) — and a gas or healing
 //   cloud shoves nothing;
 // - what the shell then does about being reached is its own handler's
-//   (0x4381F0): the jetpack's pack goes off (lib/game/jetpack.ts).
+//   (0x4381F0): the jetpack's pack (lib/game/jetpack.ts), the guided missile
+//   (lib/game/guided.ts) and the homing missile (lib/game/homing.ts) go off,
+//   one frame along their pushed velocity (`strike`, `lastMove`).
 //
 // The `blasted` event carries what a sweep is made of (lib/game/events.ts), so
 // every projectile system hears every blast at the one seam a blast crosses
@@ -34,7 +36,12 @@
 
 import type { Point } from './pose'
 import { toExeY } from './terrain'
+import type { TerrainQuery } from './terrain'
 import type { Velocity } from './tumble'
+
+/** A projectile in flight as the sweep moves it: where it is and its
+ * velocity, a distance a frame. */
+export type Flying = Point & Velocity
 
 /** A blast as its sweep sees it: where it went off, the effect id it spawned,
  * its phantom sphere's radius (the row's +0x04, `[eff+0x60]`) and its force
@@ -110,4 +117,38 @@ export function sweepPush(sweep: Sweep, body: Point): Velocity {
   const strength = sweep.force * (1 - (3 * d) / (4 * sweep.radius))
   const across = d === 0 ? 0 : strength / d / PROJECTILE_MASS
   return { vx: off.x * across, vy: (-2 * strength) / PROJECTILE_MASS, vz: off.z * across }
+}
+
+/**
+ * The sweep over one projectile that its handler SETS OFF — the jetpack's
+ * pack, the guided and the homing missile: true when it reaches it
+ * (`reaches`), and then its push is already on its velocity. The push lands
+ * whatever the projectile's state: it is the sweep's (0x40A364), not the
+ * handler's; the handler's state 6 comes with the next frame's pump
+ * (`weapons/projectile-contacts.md` § Meeting a blast).
+ */
+export function strike(sweep: Sweep, one: Flying, corner: number): boolean {
+  if (!reaches(sweep, one, corner)) return false
+  const push = sweepPush(sweep, one)
+  one.vx += push.vx
+  one.vy += push.vy
+  one.vz += push.vz
+  return true
+}
+
+/**
+ * …and the one frame it still flies: the next step moves it along the pushed
+ * velocity (0x410DE0, `p += v`), and the pump that follows sets it off where
+ * that leaves it (`weapons/fire/blast-push-projectile.md` § A missile in
+ * flight). The ground stops the move where the step's own contact would, as
+ * at a landing (0x437F31). A move that ends in WATER bursts too: whether that
+ * frame's water contact (the douse, 0x437CCE, which asks no state) reaches
+ * the handler before the blast's state 6 is not read (senyaak/pigs-disasm#325),
+ * so the order is a `[gap]` (docs/facts/weapons/jetpack.md).
+ */
+export function lastMove(one: Flying, query: Pick<TerrainQuery, 'height'>): void {
+  one.x += one.vx
+  one.y += one.vy
+  one.z += one.vz
+  one.y = Math.min(one.y, query.height(one.x, one.z))
 }
