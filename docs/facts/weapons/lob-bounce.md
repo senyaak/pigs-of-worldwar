@@ -48,7 +48,15 @@
 - `[exe]` **There is no speed under which a grenade's contact stops
   bouncing.** `e` is the product of the two restitutions and nothing else
   (0x414209..0x414216); the pig's `BOUNCE_CUTOFF` (0x4711d8) is not on this
-  path, so a grenade at rest hops low on every touch.
+  path, and the world never puts a projectile to sleep (0x4322C7,
+  0x415477..0x415480, `weapons/fire/grenade-state-machine.md`), so a grenade
+  at rest hops low on every touch until its fuse. On flat ground each touch
+  sends it back up at `e` of the speed it came down at, and gravity's 10 a
+  frame brings it down onto the ground again on the hop's third frame, so the
+  hop settles at `30e / (1 + e)` a frame and rises that far: 7.27 for a
+  restitution of 0.80 (the grenade's, the launcher's) on grass (`e` = 0.32). It goes off wherever its fuse
+  finds it in that hop, never under the ground (the lift is inside the step,
+  0x4166B0). `unit/grenadeLauncher.spec.ts`.
 - `[exe]` **On a slope the same rules hold square to the slope.** It bounces
   off along the slope's normal, tilted downhill, and loses speed along the
   slope by the share of what it brought into it: landing at 80 down and 100
