@@ -1,0 +1,298 @@
+// PHASE 002 (app) — A BLASTED PIG SMOKES, AND THE SMOKE IS ON THE CANVAS (#332).
+//
+// A blast leaves every pig it hurts smoking for 25 frames a 30 points
+// (exe: weapons/fire/blast-throw-not-in-onhit.md, 0x477C91), and while it smokes
+// one frame in sixteen lets a puff go beside it: effect 0x26, five grey particles
+// that rise and swell (exe: effects/hurt-smoke.md, 0x46CC0A..0x46CD01). The word,
+// the gate and the puff are pinned in unit/hurtSmoke.spec.ts and
+// unit/hurtPuff.spec.ts; a debug read says what the view thinks and the canvas
+// says what was laid down (docs/testing.md), so here a grenade goes off among
+// pigs and the canvas is read.
+//
+// A grenade's thirty points give 25 frames, and a sixteenth of them puff: one pig
+// alone lets none go about one blast in five ((15/16)^25). So the grenade goes off
+// with the pig standing beside its neighbours, each of which smokes on its own
+// roll, and the spec says which it was if none puffed.
+//
+// The puff lives a dozen frames, so the battle is frozen on it. Frozen, nothing
+// else moves, and the same look drawn with the puffs and without them differs by
+// the puffs and by nothing else. A puff is born within 64 of the body's middle
+// (exe: 0x46CC63..0x46CC9E), inside the pig, whose body hides it from most looks;
+// so both draws are taken with the pigs off the picture, and read over the middle
+// of the square each particle is drawn on.
+
+import { existsSync } from 'node:fs'
+
+import { expect, test } from '../app'
+import { press, release, warp } from '../controller'
+import { PHASE_ENV } from '../launch'
+import { openBattle } from '../load'
+
+type Page = import('@playwright/test').Page
+type Rgb = [number, number, number]
+type Pixel = [number, number]
+
+interface Spot {
+  x: number
+  y: number
+  z: number
+}
+
+interface Particle extends Spot {
+  colour: Rgb
+  age: number
+  width: number
+}
+
+interface Debug {
+  currentPig(): { x: number; z: number }
+  squads(): { pigs: { name: string; x: number; z: number }[] }[]
+  grenades(): unknown[]
+  holding(): number | null
+  hurtSmoke(): Particle[]
+  smoking(): { pig: number; left: number }[]
+  paintHurtSmoke(live: boolean): void
+  paintPigs(live: boolean): void
+  lensFrom(eye: Spot, at: Spot): { view: number[]; projection: number[]; width: number; height: number }
+  pixelsFrom(eye: Spot, at: Spot, spots: readonly (readonly [number, number])[]): Rgb[]
+}
+
+interface Pow {
+  debug: Debug
+  battle: { pause(wanted?: boolean): boolean }
+  give(skill: number): boolean
+}
+
+const GRENADE = 19
+
+/** exe: effects/hurt-smoke.md — type 0x12's colour, 0x4210, (16, 16, 16). */
+const PUFF_GREY: Rgb = [16, 16, 16]
+
+/** How far from a neighbour the pig is put: well inside the grenade's 512 core,
+ * so the neighbour takes the whole thirty (lib/game/grenade.ts, `blastShare`),
+ * and far enough that the two bodies do not overlap. */
+const BESIDE = 220
+/** A neighbour counts as caught when it stands this near the spot. */
+const CAUGHT = 380
+
+/** The looks at the frozen puff, world space (Y up): from each side, 300 out and
+ * 120 up, and from over it. */
+const SIDES: [number, number, number][] = [
+  [300, 120, 0],
+  [-300, 120, 0],
+  [0, 120, 300],
+  [0, 120, -300],
+  [60, 400, 0]
+]
+
+/** How far a pixel must move for the puff to count as on it, summed over the
+ * channels. The two draws are otherwise the same to the last bit. */
+const MOVED = 15
+/** The age a puff is frozen at: 45, when a particle is 112 across
+ * (exe: effects/hurt-smoke.md, 0x489CCB..0x489D16), wider than the body it rose in. */
+const FROZEN_AGE = 45
+/** Each particle's square is read on a grid this many a side, over its middle
+ * half, where the soft blob is solid enough to show. */
+const GRID = 5
+/** Pixels of the grid that must move from the best side: a third of a grid of
+ * one particle. */
+const SHOWN_FLOOR = 8
+
+/** The spot beside the most neighbours: for each other pig, the point BESIDE it
+ * toward where the acting pig stands, and how many pigs stand within CAUGHT. */
+const gathering = (page: Page): Promise<{ x: number; z: number; caught: number }> =>
+  page.evaluate(
+    ({ beside, caught }) => {
+      const { debug } = (window as unknown as { pow: Pow }).pow
+      const me = debug.currentPig()
+      const others = debug
+        .squads()
+        .flatMap((side) => side.pigs)
+        .filter((one) => Math.hypot(one.x - me.x, one.z - me.z) > 1)
+      let best = { x: me.x, z: me.z, caught: 0 }
+      for (const one of others) {
+        const away = Math.hypot(me.x - one.x, me.z - one.z)
+        const spot = { x: one.x + ((me.x - one.x) / away) * beside, z: one.z + ((me.z - one.z) / away) * beside }
+        const near = others.filter((other) => Math.hypot(other.x - spot.x, other.z - spot.z) <= caught).length
+        if (near > best.caught) best = { ...spot, caught: near }
+      }
+      return best
+    },
+    { beside: BESIDE, caught: CAUGHT }
+  )
+
+/** Watch in the page from now on — the puff lives a dozen frames, and polling
+ * from the test would miss it — and freeze the battle on the first puff whose
+ * particles have swollen past their birth. Resolves with how it went. */
+const watchForAPuff = (page: Page, grey: Rgb): Promise<void> =>
+  page.evaluate(({ grey, frozenAge }) => {
+    const { debug, battle } = (window as unknown as { pow: Pow }).pow
+    const w = window as unknown as { __puff?: Promise<string> }
+    w.__puff = new Promise<string>((resolve) => {
+      let smoked = false
+      const deadline = performance.now() + 30_000
+      const sample = (): void => {
+        const puffs = debug.hurtSmoke().filter((one) => one.colour.every((c, i) => c === grey[i]))
+        const smoking = debug.smoking()
+        if (smoking.length > 0) smoked = true
+        if (puffs.some((one) => one.age >= frozenAge)) {
+          battle.pause(true)
+          resolve('puff')
+        } else if (smoked && smoking.length === 0 && puffs.length === 0) {
+          resolve('the smoke ran out with no puff')
+        } else if (performance.now() >= deadline) {
+          resolve(smoked ? 'no puff in thirty seconds' : 'nobody was left smoking by the blast')
+        } else {
+          requestAnimationFrame(sample)
+        }
+      }
+      requestAnimationFrame(sample)
+    })
+  }, { grey, frozenAge: FROZEN_AGE })
+
+const puffOutcome = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const w = window as unknown as { __puff?: Promise<string> }
+    if (!w.__puff) throw new Error('nobody is watching for a puff')
+    return w.__puff
+  })
+
+/** Where the frozen puff's particles are on the canvas, from one side: a grid
+ * over the middle of each one's square. */
+const lookAtThePuff = (page: Page, grey: Rgb, side: [number, number, number]): Promise<{ eye: Spot; at: Spot; spots: Pixel[] }> =>
+  page.evaluate(
+    ({ grey, side, grid }) => {
+      const { debug } = (window as unknown as { pow: Pow }).pow
+      const shown = debug.hurtSmoke().filter((one) => one.colour.every((c, i) => c === grey[i]) && one.width > 0)
+      if (shown.length === 0) throw new Error('the frozen puff has gone')
+      const n = shown.length
+      const at = {
+        x: shown.reduce((s, one) => s + one.x, 0) / n,
+        y: shown.reduce((s, one) => s + one.y, 0) / n,
+        z: shown.reduce((s, one) => s + one.z, 0) / n
+      }
+      const eye = { x: at.x + side[0], y: at.y + side[1], z: at.z + side[2] }
+      const { view, projection, width, height } = debug.lensFrom(eye, at)
+      const through = (m: number[], v: number[]): number[] =>
+        [0, 1, 2, 3].map((row) => m[row] * v[0] + m[row + 4] * v[1] + m[row + 8] * v[2] + m[row + 12] * v[3])
+      const toPixel = (point: number[]): [number, number] | null => {
+        const clip = through(projection, through(view, [...point, 1]))
+        if (clip[3] <= 0) return null
+        return [((clip[0] / clip[3] + 1) / 2) * width, ((1 - clip[1] / clip[3]) / 2) * height]
+      }
+      const spots: Pixel[] = []
+      const seen = new Set<string>()
+      for (const one of shown) {
+        const centre = toPixel([one.x, one.y, one.z])
+        const top = toPixel([one.x, one.y + one.width / 2, one.z])
+        if (centre === null || top === null) continue
+        // Over the middle half of the square: a quarter of its width either way.
+        const reach = Math.abs(centre[1] - top[1]) / 2
+        for (let row = 0; row < grid; row++) {
+          for (let col = 0; col < grid; col++) {
+            const x = Math.round(centre[0] + ((col / (grid - 1)) * 2 - 1) * reach)
+            const y = Math.round(centre[1] + ((row / (grid - 1)) * 2 - 1) * reach)
+            const key = `${x},${y}`
+            if (x < 0 || y < 0 || x >= width || y >= height || seen.has(key)) continue
+            seen.add(key)
+            spots.push([x, y])
+          }
+        }
+      }
+      return { eye, at, spots }
+    },
+    { grey, side, grid: GRID }
+  )
+
+/** The same look over the same frozen world, drawn with the puffs and without,
+ * with no frame between the two, and the pigs off the picture for both. */
+const withAndWithout = (page: Page, eye: Spot, at: Spot, spots: Pixel[]): Promise<{ lit: Rgb[]; bare: Rgb[] }> =>
+  page.evaluate(
+    ({ eye, at, spots }) => {
+      const { debug } = (window as unknown as { pow: Pow }).pow
+      debug.paintPigs(false)
+      debug.paintHurtSmoke(true)
+      const lit = debug.pixelsFrom(eye, at, spots)
+      debug.paintHurtSmoke(false)
+      const bare = debug.pixelsFrom(eye, at, spots)
+      debug.paintHurtSmoke(true)
+      debug.paintPigs(true)
+      return { lit, bare }
+    },
+    { eye, at, spots }
+  )
+
+/** Whether the puff is what moved a pixel: the two draws differ by the puffs
+ * alone, so a pixel that moved this far moved under one. Its shade is the
+ * particle law's (unit/hurtPuff.spec.ts) carried into the remake's blend
+ * (three/particleLook.ts), as the jetpack's exhaust is (e2e/002/jetpack-art.spec.ts). */
+const smoky = (lit: Rgb, bare: Rgb): boolean =>
+  Math.abs(lit[0] - bare[0]) + Math.abs(lit[1] - bare[1]) + Math.abs(lit[2] - bare[2]) >= MOVED
+
+const pause = (page: Page, wanted: boolean): Promise<void> =>
+  page.evaluate((wanted) => {
+    ;(window as unknown as { pow: Pow }).pow.battle.pause(wanted)
+  }, wanted)
+
+const puffsUp = (page: Page): Promise<number> =>
+  page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.hurtSmoke().length)
+
+test.beforeAll(() => {
+  if (!existsSync(PHASE_ENV)) {
+    throw new Error('phase 002 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
+  }
+})
+
+test('a pig a grenade hurts lets grey puffs go, on the canvas', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  // ESTU, the first mission's map: two squads standing at their markers, so the
+  // grenade has neighbours to catch (CAMP, the training ground, fields one pig).
+  await openBattle(page, 'ESTU')
+  const spot = await gathering(page)
+  console.log(`the grenade goes off beside ${spot.caught} other pig(s)`)
+  await warp(page, spot.x, spot.z, 0)
+  expect(await page.evaluate((s) => (window as unknown as { pow: Pow }).pow.give(s), GRENADE)).toBe(true)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.holding())).toBe(GRENADE)
+
+  // A bare tap drops it at the pig's feet, and a second press sets it off where
+  // it lies (e2e/002/grenade.spec.ts).
+  await press(page, 'fire')
+  await release(page, 'fire')
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.grenades().length), {
+      timeout: 4000,
+      message: 'the grenade to leave the hand'
+    })
+    .toBeGreaterThan(0)
+  await watchForAPuff(page, PUFF_GREY)
+  await press(page, 'fire')
+  await release(page, 'fire')
+  const outcome = await puffOutcome(page)
+  expect(outcome, `${spot.caught + 1} pig(s) in the blast`).toBe('puff')
+
+  let best: { look: { eye: Spot; at: Spot; spots: Pixel[] }; shown: number } | null = null
+  for (const side of SIDES) {
+    const look = await lookAtThePuff(page, PUFF_GREY, side)
+    const shot = await withAndWithout(page, look.eye, look.at, look.spots)
+    const shown = shot.lit.filter((pixel, i) => smoky(pixel, shot.bare[i])).length
+    console.log(`from ${side}: ${look.spots.length} pixels over the particles, ${shown} show smoke`)
+    console.log(`  lit ${JSON.stringify(shot.lit.slice(0, 4))} bare ${JSON.stringify(shot.bare.slice(0, 4))}`)
+    if (best === null || shown > best.shown) best = { look, shown }
+  }
+  if (best === null) throw new Error('no look was taken')
+  expect(best.shown, 'the puff is not on the canvas from any side').toBeGreaterThanOrEqual(SHOWN_FLOOR)
+
+  // The smoke runs out, the last puff goes, and with it the picture.
+  await pause(page, false)
+  await expect
+    .poll(() => puffsUp(page), { timeout: 15_000, message: 'the puffs outlived the smoke' })
+    .toBe(0)
+  await pause(page, true)
+  const { look } = best
+  const gone = await withAndWithout(page, look.eye, look.at, look.spots)
+  expect(gone.lit, 'the puffs have left the list and not the canvas').toEqual(gone.bare)
+  await pause(page, false)
+
+  expect(app.errors()).toEqual([])
+})

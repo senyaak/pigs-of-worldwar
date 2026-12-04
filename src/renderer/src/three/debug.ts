@@ -157,6 +157,14 @@ export interface DebugParts {
   /** …and where each of their sprites was last drawn, WORLD space, with its
    * cloud's authored colour and age (e2e/002/hoof-puff.spec.ts). */
   hoofPuffs: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+  /** Lay a hurt pig's puffs out as they are, or as if none were up: in a pause,
+   * the same frozen world with them and without them (three/hurtSmokeArt.ts). */
+  paintHurtSmoke: (live: boolean) => void
+  /** …and where each of their particles was last drawn, WORLD space, with its
+   * authored colour, age and drawn width (e2e/002/hurt-smoke.spec.ts). */
+  hurtSmoke: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number; width: number }[]
+  /** Every pig still smoking, and the exe frames it has left (lib/game/hurtSmoke.ts). */
+  smoking: () => { pig: number; left: number }[]
   /** What the map SCRIPT is still holding back, and what is in the air. */
   script: () => { absent: number[]; falling: number }
   /** How many bullets are in flight. */
@@ -234,6 +242,9 @@ export interface DebugParts {
    * and without, as `paintLobs` does for the lobs. The next frame puts back
    * whatever the battle says (three/battle/watch.ts). */
   paintActing: (live: boolean) => void
+  /** …and EVERY pig's, the same way: what a puff born inside a body is read
+   * against (e2e/002/hurt-smoke.spec.ts). */
+  paintPigs: (live: boolean) => void
   /** The weapon in the acting pig's hand, off the DRAWN node (three/heldWeapon.ts):
    * the model's name, the centre and radius of its bounds, world space, and the
    * bone it hangs off. Null when the hand is empty. */
@@ -519,6 +530,11 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * water, snow or ice, for five frames (lib/game/hoofPuff.ts). */
       paintHoofPuffs: (live) => parts.paintHoofPuffs(live),
       hoofPuffs: () => parts.hoofPuffs(),
+      /** The puffs a hurt pig lets go: five grey particles each, effect 0x26
+       * (lib/game/hurtPuff.ts), and who is smoking (lib/game/hurtSmoke.ts). */
+      paintHurtSmoke: (live) => parts.paintHurtSmoke(live),
+      hurtSmoke: () => parts.hurtSmoke(),
+      smoking: () => parts.smoking(),
       /** The records still off the map, and how many crates are coming down
        * under a canopy right now (lib/game/script.ts). */
       script: () => parts.script(),
@@ -554,6 +570,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       hull: (id: number) => parts.hull(id),
       paintLean: (live: boolean) => parts.paintLean(live),
       paintActing: (live: boolean) => parts.paintActing(live),
+      paintPigs: (live: boolean) => parts.paintPigs(live),
       /** What is in the acting pig's hand, read off the node the scene draws:
        * `rocklau` for the rocket, `grenlau` for the grenade launcher
        * (lib/game/weapons.ts). */

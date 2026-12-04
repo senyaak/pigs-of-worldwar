@@ -6,6 +6,8 @@ import type { Aftermath } from '../aftermath'
 import type { Carry } from '../doorway'
 import type { EndOfGame } from '../endOfGame'
 import type { Game, Pig } from '../game'
+import type { HandRow } from '../handRow'
+import { TURN_ROW } from '../handRow'
 import { createLocomotion } from '../locomotion'
 import type { LocomotionState } from '../locomotion'
 import type { MountClass } from '../mounts'
@@ -104,6 +106,9 @@ export interface BattleState {
    * zeroed every handover (0x48f539): the budget the mine branch below
    * spends. */
   minesLaid: number
+  /** Which of mode 4's two rows the turn has left in force — what a ridden
+   * guided missile is watched from (lib/game/handRow.ts). */
+  handRow: HandRow
   /**
    * How many weapons have been used this turn — the exe's `[gameMode+0x334]`,
    * and the whole of what the training ground's "you did nothing" line hangs on
@@ -196,6 +201,7 @@ export const createState = (
   spent: false,
   struck: false,
   minesLaid: 0,
+  handRow: TURN_ROW,
   weaponUses: 0,
   readying: 0,
   still: 0,

@@ -56,6 +56,7 @@ import { createFaces } from './faces'
 import { createGrenadeArt } from './grenades'
 import { HAND, createHeldWeapons } from './heldWeapon'
 import { createHoofPuffArt } from './hoofPuffs'
+import { createHurtSmokeArt } from './hurtSmokeArt'
 import { buildMarker } from './marker'
 import { createMineArt } from './mineArt'
 import { createMarkArt } from './projectileMarks'
@@ -289,6 +290,9 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   /** …and the puff each hoof throws, heard off the step itself
    * (three/hoofPuffs.ts). */
   const hoofPuffArt = createHoofPuffArt(root)
+  /** …and the puffs a hurt pig lets go, heard off the engine's `smoked`
+   * (three/hurtSmokeArt.ts). */
+  const hurtSmokeArt = createHurtSmokeArt(root)
 
   /**
    * The SCENE's subscription: everything the engine announces that has to be
@@ -314,6 +318,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     onCollected,
     subject,
     hoofPuffArt,
+    hurtSmokeArt,
     faces,
     remainsArt: () => remainsArt
   })
@@ -440,6 +445,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     effects,
     effectArt,
     hoofPuffArt,
+    hurtSmokeArt,
     airDrops,
     dropIn,
     weapons,
@@ -564,6 +570,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     fadeBlockers(core)
     effectArt.draw(state.now.effects)
     hoofPuffArt.draw(delta)
+    hurtSmokeArt.draw(delta)
     airDropArt.draw(state.now.crates, (one) => drawnAt(core, `crate:${one.id}`, { x: 0, y: one.y, z: 0 }).y)
   }
   host.onFrame.add(onFrame)
@@ -602,6 +609,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       marker.dispose()
       effectArt.dispose()
       hoofPuffArt.dispose()
+      hurtSmokeArt.dispose()
       bulletArt.dispose()
       grenadeArt.dispose()
       missileArt.dispose()

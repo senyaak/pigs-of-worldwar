@@ -37,6 +37,7 @@ export const exposeDebug = (core: SceneCore): void => {
     effects,
     effectArt,
     hoofPuffArt,
+    hurtSmokeArt,
     airDrops,
     dropIn,
     grenadeArt,
@@ -136,6 +137,17 @@ export const exposeDebug = (core: SceneCore): void => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
         return { x, y, z, colour, age }
       }),
+    paintHurtSmoke: (live) => hurtSmokeArt.paint(live),
+    hurtSmoke: () =>
+      hurtSmokeArt.drawn().map(({ at, colour, age, width }) => {
+        const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
+        return { x, y, z, colour, age, width }
+      }),
+    smoking: () =>
+      game.players
+        .flatMap((player) => player.pigs)
+        .map((pig) => ({ pig: pig.id, left: engine.hurtSmoke.left(pig) }))
+        .filter((one) => one.left > 0),
     script: () => ({ absent: scenery.waiting(), falling: airDrops.falling() }),
     shots: () => shots.live().length,
     aim: () => battle.aim(),
@@ -245,6 +257,9 @@ export const exposeDebug = (core: SceneCore): void => {
     paintActing: (live) => {
       const soldier = squad.of(game.currentPig.id)
       if (soldier) soldier.node.visible = live
+    },
+    paintPigs: (live) => {
+      for (const soldier of squad.members) soldier.node.visible = live
     },
     heldWeapon: () => {
       const soldier = squad.of(game.currentPig.id)
