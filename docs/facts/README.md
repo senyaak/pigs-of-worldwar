@@ -101,6 +101,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/projectile-models.md](weapons/projectile-models.md) — a thrown grenade is drawn as `WE_GRE2`, a roller as `WE_ROLL`, a gas grenade as `WE_SMOK2`, a rocket or guided missile as `WE_ROCKT`, all off the map
 - [weapons/reachable.md](weapons/reachable.md) — which skills a player can get, and where: kits, crates, mounts and every drop
 - [weapons/rocket-trail.md](weapons/rocket-trail.md) — the rocket's trail, effect 0x14, lays two grey swelling puffs a frame
+- [weapons/shell-contacts.md](weapons/shell-contacts.md) — an explosion shoves the rocket and the grenades in flight, never the airburst's shells; a round ends on a laid mine
 - [weapons/shockwave.md](weapons/shockwave.md) — the ace's shockwave throws every pig near it, never the ace
 - [weapons/shotgun.md](weapons/shotgun.md) — ten pellets, capped and multiplied
 - [weapons/special-ops.md](weapons/special-ops.md) — special ops airlifts the pig to the point aimed at and lets it fall
