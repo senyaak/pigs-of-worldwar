@@ -193,7 +193,8 @@ export function createCore(parts: BattleParts): BattleCore {
       const row = barrelOf(housing.mount, housing.kind)
       if (!row) return null
       const tilt = sights.angle()
-      const from = barrelTip(housing.box, row, tilt)
+      // Born at the drawn muzzle, the hull's lean and all.
+      const from = barrelTip(housing.box, row, tilt, housing.lean)
       // …and a tip under the ground is put over it (exe: objects/barrels.md,
       // 0x47A198). Y counts DOWN, so under is the larger number.
       const ground = query.height(from.x, from.z)

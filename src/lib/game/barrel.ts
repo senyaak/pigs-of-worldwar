@@ -99,29 +99,40 @@ export const barrelModels = (names: Iterable<string>): string[] => {
 
 /**
  * **Where the barrel's tip is**, in game space: the carrier's centre plus its
- * own matrix times the hinge and the tilted tip.
+ * whole rotation — yaw and lean — times the hinge and the tilted tip.
  *
  * `[exe]` `objects/barrels.md`: attach 0x43E7B0 puts the barrel at the
  * carrier's position plus the carrier's 3×3 times the row's vector, and turns
  * it by the tilt `[+0x8C]` about the carrier's sideways axis
  * (0x43EA16..0x43EAF6), a positive angle lifting it; the tip is the barrel's
- * position plus its own matrix times `(tip, 0, 0)` (0x43EC90). The carrier's
- * +x is the model's, which runs along `(cos turn, −sin turn)` in game (x, z)
+ * position plus its own matrix — the carrier's 3×3 times the tilt (0x43EAF6)
+ * — times `(tip, 0, 0)` (0x43EC90). Both copy the 3×3 whole off the body and
+ * hand it straight to the multiply (0x43E8C8..0x43E916, 0x43ECDD..0x43ED2C),
+ * NOT transposed the way the drive's step is (0x404E80 at 0x49BB76,
+ * lib/game/drive.ts `driveAxis`); and a hull's 3×3 carries its lean
+ * (`objects/vehicle-collision.md` § The box turns with the hull, 0x4A83EE,
+ * 0x4A850E). So the tip
+ * goes through the hull's rotation as the barrel's bearing does
+ * (lib/game/hullFrame.ts, `leanBasis`; `barrelBearing`), and leans with the
+ * hull — where the barrel is drawn (three/mountArt.ts). The carrier's +x is
+ * the model's, which runs along `(cos turn, −sin turn)` in game (x, z)
  * (lib/game/obstacles.ts), and its centre is the box's middle — the record's
- * stored centre (`boxOf`).
+ * stored centre (`boxOf`), a hull's where it was set down. The exe cuts the
+ * hinge to whole numbers; the remake keeps the fractions, as `barrelBearing`
+ * does.
  *
- * `tilt` in the 4096-unit circle, positive up.
+ * `tilt` and the lean in the 4096-unit circle, the tilt positive up. A
+ * building never leans: its lean is level (lib/game/indoors.ts).
  */
-export function barrelTip(box: Obstacle, row: BarrelRow, tilt: number): Point {
+export function barrelTip(box: Obstacle, row: BarrelRow, tilt: number, lean: HullTilt): Point {
   const angle = aimRadians(tilt)
-  const along = row.forward + row.tip * Math.cos(angle)
-  const rise = row.up + row.tip * Math.sin(angle)
-  return {
-    x: box.x + Math.cos(box.turn) * along,
-    // Y counts DOWN, so a rise is a smaller number.
-    y: (box.top + box.bottom) / 2 - rise,
-    z: box.z - Math.sin(box.turn) * along
-  }
+  // Y counts DOWN, so a rise is a smaller number.
+  const tip = leanBasis(box.turn, lean)({
+    x: row.forward + row.tip * Math.cos(angle),
+    y: -(row.up + row.tip * Math.sin(angle)),
+    z: 0
+  })
+  return { x: box.x + tip.x, y: (box.top + box.bottom) / 2 + tip.y, z: box.z + tip.z }
 }
 
 /**
@@ -196,8 +207,8 @@ export const carrierHeading = (box: Obstacle): Pig['heading'] => box.turn + Math
  *   the barrel's matrix times (4096, 0, 0), cut back into a yaw and an
  *   elevation over the length of its level part. The barrel's matrix is the
  *   hull's 3×3 times its own tilt (attach 0x43E7B0, 0x43EAF6), and the hull's
- *   3×3 carries its lean (`objects/vehicle-collision.md` § The yaw, 0x4A83EE,
- *   0x4A850E; lib/game/hullLean.ts). So a hull pitched nose-up adds its pitch
+ *   3×3 carries its lean (`objects/vehicle-collision.md` § The box turns with
+ *   the hull, 0x4A83EE, 0x4A850E; lib/game/hullLean.ts). So a hull pitched nose-up adds its pitch
  *   to the barrel's elevation, and one rolled turns the barrel's line both
  *   sideways and up or down.
  *

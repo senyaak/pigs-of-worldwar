@@ -224,6 +224,11 @@ settle frame, the world's edge),
   4096ths (0x49D65A). So a hull stopped on a steep slope is left short of
   lying flat on it.
 - `[exe]` **The two flyers never lean** (0x49A82C).
+- `[exe]` **A leaning tank's barrel leans with it, and its round is born at
+  the drawn muzzle**: the barrel hangs at the hull's 3×3 times its row and the
+  tip is down the barrel's own matrix (`objects/barrels.md`, attach 0x43E7B0,
+  the tip 0x43EC90), the lean in both; the round leaves along that leaning
+  barrel ([barrels.md](barrels.md)).
 - The remake keeps the lean as a pitch and a roll beside the box's yaw, each
   turn added to its angle, where the exe multiplies its rotation matrix; the
   frame's turn runs on the drive's own clock, `FRAME_SECONDS`, so a hull
@@ -310,13 +315,6 @@ settle frame, the world's edge),
 
 ## Not built yet
 
-- `[gap]` **A leaning tank's round is born at a level tip.** The exe hangs the
-  barrel at the hull's 3×3 times its row and puts the tip down the barrel's
-  own matrix (`objects/barrels.md`, attach 0x43E7B0, the tip 0x43EC90), so the
-  tip leans with the hull; the remake's tip (`lib/game/barrel.ts`
-  `barrelTip`) turns by the hull's yaw alone, so on a leaning hull it is off
-  the drawn muzzle by the lean. The round's way out is the leaning barrel's
-  ([barrels.md](barrels.md)) — #423.
 - `[gap]` **A hull that touches a crate does not collect it.** The crate's
   own contact handler gives a toucher that is a vehicle the crate
   (`weapons/jetpack.md` § The other side, 0x4664F0, the vehicle arm from
