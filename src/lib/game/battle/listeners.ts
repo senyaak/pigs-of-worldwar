@@ -5,8 +5,9 @@ import { ClockHold, holdAfterShot } from '../clockHold'
 import { handling } from '../events'
 import { sargeOnPoint } from '../sergeant'
 import type { Pig } from '../game'
+import { SKILL } from '../skills'
 import type { BattleCore } from './core'
-import { beginWade } from './wade'
+import { beginWade, pilotDown } from './wade'
 
 const BOOTS_SECONDS = 1
 
@@ -93,6 +94,29 @@ export const listen = (core: BattleCore): void => {
       // (lib/game/battle/wade.ts, `weapons/jetpack-doused.md`).
       pilotDoused: ({ pig }) => {
         beginWade(core, pig)
+      },
+      // **A JETPACK THAT COMES DOWN WITH ITS PILOT ON ENDS THE TURN**: the
+      // destructor calls `Game::EndTurn` when the pilot is the acting pig
+      // (0x434F81) — not the press, which keeps it (lib/game/spend.ts). The
+      // same three writes as a blow's `Game::EndTurn` above.
+      pilotThrown: ({ pig }) => {
+        if (pig !== game.currentPig.id) return
+        state.spent = true
+        state.clockHold = ClockHold.Up
+        state.loco.heldAtLimit = false
+      },
+      // **A PILOT THAT LET GO KEEPS THE TURN** once it is down
+      // (`weapons/jetpack-let-go.md` § The turn; lib/game/battle/wade.ts).
+      pilotLanded: ({ pig, wet }) => {
+        pilotDown(core, pig, wet)
+      },
+      // **CHOOSING 50 OUT OF THE MENU DRAWS IT**, the same skill in hand or
+      // not: SELECT takes it in hand (0x49339E → 0x493BB0(1)), whose
+      // `Pig::ReadyWeapon(1)` puts the pack back on the back (event 45,
+      // 0x474674) — what a pilot down on dry ground needs before it can fly
+      // again (`weapons/jetpack-let-go.md`, lib/game/jetpack.ts `drawn`).
+      chose: ({ skill }) => {
+        if (skill === SKILL.JETPACK) core.jetpack.drawn(game.currentPig)
       },
       remains: () => {
         state.bootsFor = BOOTS_SECONDS

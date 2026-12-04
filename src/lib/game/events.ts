@@ -373,6 +373,15 @@ export type BattleEvent =
    * kept, and the pilot wades ashore by itself (lib/game/jetpack.ts `douse`,
    * lib/game/battle/wade.ts). */
   | { kind: 'pilotDoused'; pig: PigId }
+  /** A JETPACK came down or burst with its pilot still on it: the pilot is
+   * thrown off, and if it is the acting pig its turn ends there (the
+   * destructor's `Game::EndTurn`, 0x434F81; lib/game/jetpack.ts `end`). */
+  | { kind: 'pilotThrown'; pig: PigId }
+  /** A JETPACK's let-go pilot is down off its canopy, on dry ground or in
+   * WATER: the turn is not ended by the cut, and goes on with it — at once in
+   * water, once everything is still on dry ground (`weapons/jetpack-let-go.md`
+   * § The turn; lib/game/battle/wade.ts). */
+  | { kind: 'pilotLanded'; pig: PigId; wet: boolean }
   /** A FLYING pig met the ground hard enough to be heard (lib/game/landing.ts):
    * I_PICKUP at this `volume`, the ground's own scuff from `surface`, which is
    * null on an object because only the landscape's contact has one, and at the

@@ -299,6 +299,10 @@ export function createCore(parts: BattleParts): BattleCore {
     fire: applyFiring,
     hold(skill) {
       game.currentPig.holding = skill
+      // The computer's request takes the skill in hand every time, the one
+      // in hand or not (0x49067D → 0x493BB0(1); lib/game/handRow.ts): 50's
+      // draw puts the pack back on (0x474674, lib/game/jetpack.ts `drawn`).
+      if (skill === SKILL.JETPACK) jetpack.drawn(game.currentPig)
     }
   })
   /** The battle's one water memo for the machine's routes — water never

@@ -1,0 +1,395 @@
+// PHASE 002 (domain) — 50 JETPACK LET GO: the pilot keeps the turn.
+//
+// Read whole in `weapons/jetpack-let-go.md` and `turns/kept-turn.md` (the
+// disasm repo): the ride, the let-go and the canopy are all mode 13; the
+// press ends nothing (50's record raises `[game+0x517]` and not
+// `[game+0x518]`, 0x49432E..0x494340), and what ends a jetpack's turn is the
+// pack coming down with its pilot on (0x434F81). A pilot down on dry ground
+// is handed back once everything is still (0x495288..0x49531C → 0x494570 →
+// 0x494729), one down in water at once (0x477208..0x477235), and either may
+// fly again — after a dry landing only once 50 is chosen again.
+//
+// The battle's order is driven by hand with the real attack, the real
+// jetpack, the real fire button, the real beats and the real listeners; the
+// rest of the battle is stubbed quiet (the shape of unit/wade.spec.ts).
+
+import { expect, test } from '@playwright/test'
+
+import { createAttack } from '../src/lib/game/attack'
+import type { Attack, AttackParts } from '../src/lib/game/attack'
+import type { Anim } from '../src/lib/game/anim'
+import type { BattleCore } from '../src/lib/game/battle/core'
+import { fireButton } from '../src/lib/game/battle/firing'
+import { fling } from '../src/lib/game/battle/flight'
+import { listen } from '../src/lib/game/battle/listeners'
+import { rideBeat } from '../src/lib/game/battle/ride'
+import { createState } from '../src/lib/game/battle/state'
+import { steerCanopy } from '../src/lib/game/battle/steer'
+import { clockBeat, spentBeat, walkAwayBeat } from '../src/lib/game/battle/turnEnd'
+import { wadeBeat } from '../src/lib/game/battle/wade'
+import { NO_BODY } from '../src/lib/game/body'
+import { ClockHold } from '../src/lib/game/clockHold'
+import type { Bullets } from '../src/lib/game/bullets'
+import { createDrowning } from '../src/lib/game/drowning'
+import { STEP_SECONDS } from '../src/lib/game/engine'
+import { createBus } from '../src/lib/game/events'
+import type { BattleEvent } from '../src/lib/game/events'
+import { Game } from '../src/lib/game/game'
+import type { Pig } from '../src/lib/game/game'
+import { HandRow } from '../src/lib/game/handRow'
+import type { Heals } from '../src/lib/game/healing'
+import { amountOf, give } from '../src/lib/game/inventory'
+import { PilotPhase, createJetpack } from '../src/lib/game/jetpack'
+import type { Jetpack } from '../src/lib/game/jetpack'
+import type { Lobs } from '../src/lib/game/lobs'
+import { inWater } from '../src/lib/game/locomotion'
+import { NO_OBSTACLES } from '../src/lib/game/obstacles'
+import { createScoreboard } from '../src/lib/game/scoreboard'
+import type { Sights } from '../src/lib/game/sights'
+import { SKILL } from '../src/lib/game/skills'
+import { endsTurn } from '../src/lib/game/spend'
+import type { Strikes } from '../src/lib/game/strikes'
+import type { TerrainQuery } from '../src/lib/game/terrain'
+import { TILE_WATER } from '../src/lib/formats/pmg'
+import { terrain } from './fixture'
+
+/** The COMMANDO, whose kit carries one jetpack (lib/game/kits.ts). */
+const COMMANDO = 4
+/** 45° in the aim's own units, the jetpack's floor (lib/game/aim.ts). */
+const AIM_45 = 512
+/** Open water: type 4 under the water bit. */
+const WATER = { type: TILE_WATER | 4 }
+/** Flat dry ground at 0. */
+const dry = (): TerrainQuery => terrain(() => 0)
+/** Flat ground at 0, water past z = 3000: the take-off is on dry land, heading
+ * +z, and a pilot let go past it comes down in the water. */
+const lake = (): TerrainQuery => terrain(() => 0, (_x, z) => (z > 3000 ? WATER : {}))
+
+interface Scene {
+  core: BattleCore
+  pig: Pig
+  attack: Attack
+  jetpack: Jetpack
+  heard: BattleEvent[]
+  /** Press FIRE on the next step. */
+  press: () => void
+  /** One engine step: the battle's frame in its order, then the jetpack's. */
+  step: () => void
+  /** Steps until `done`, at most `limit`; throws if it never is. */
+  until: (done: () => boolean, limit?: number) => number
+}
+
+/** A commando holding 50 with `jetpacks` of them at the origin, heading +z,
+ * its turn begun and its clock running. */
+const scene = (query: TerrainQuery, jetpacks: number): Scene => {
+  const game = new Game({
+    players: [
+      { name: 'A', pigNames: ['pilot'] },
+      { name: 'B', pigNames: ['other'] }
+    ],
+    spawns: [
+      { x: 0, z: 0, y: 0, heading: 0, body: NO_BODY, pigClass: COMMANDO },
+      { x: 9000, z: -9000, y: 0, heading: 0, body: NO_BODY }
+    ]
+  })
+  game.cutTurnStart()
+  const pigs = game.players.flatMap((player) => player.pigs)
+  const pig = pigs[0]
+  const kit = amountOf(pig.carrying, SKILL.JETPACK)
+  if (jetpacks > kit) give(pig.carrying, SKILL.JETPACK, jetpacks - kit)
+  expect(amountOf(pig.carrying, SKILL.JETPACK)).toBe(jetpacks)
+  pig.holding = SKILL.JETPACK
+  const bus = createBus()
+  const heard: BattleEvent[] = []
+  bus.on((event) => heard.push(event))
+  const state = createState(game, query, () => false)
+  state.holding = SKILL.JETPACK
+  // Taking 50 in hand stamped the thrown row (lib/game/handRow.ts).
+  state.handRow = HandRow.Thrown
+  const drowning = createDrowning({ pigs: () => pigs, query, training: false, poison: { afflict: () => {} } }, bus.emit)
+  let core: BattleCore | null = null
+  const jetpack = createJetpack(
+    {
+      pigs: () => pigs,
+      targets: [],
+      present: () => true,
+      training: false,
+      query,
+      mines: { tread: () => false },
+      knock: (one) => {
+        if (core !== null) fling(core, one, { vx: 0, vy: 0, vz: 0 }, false, false, one.position)
+      },
+      obstacles: NO_OBSTACLES,
+      crates: { touching: () => null, touched: () => {} }
+    },
+    bus.emit
+  )
+  const parts: AttackParts = {
+    shots: { live: () => [], busy: () => false, bursting: () => false } as unknown as Bullets,
+    grenades: { parked: () => false, thrown: () => 0, live: () => 0 } as unknown as Lobs,
+    swings: { begin: () => false } as unknown as Strikes,
+    heals: { begin: () => false } as unknown as Heals,
+    pockets: { begin: () => false },
+    hides: { begin: () => false },
+    sacrifice: { begin: () => false },
+    firstAid: { begin: () => false },
+    shockwave: { begin: () => false },
+    jetpack,
+    guided: { launch: () => false, detonate: () => false, live: () => false },
+    mines: { lay: () => false },
+    sights: { refuse: () => {}, angle: () => AIM_45 } as unknown as Sights,
+    anim: { playOnce: () => {} } as unknown as Anim,
+    clips: [],
+    bark: () => {},
+    shot: (who, acted) => bus.emit({ kind: 'shot', pig: who.id, skill: acted })
+  }
+  const attack = createAttack(parts)
+  const quiet = { running: () => false }
+  core = {
+    game,
+    query,
+    bus,
+    emit: bus.emit,
+    everyone: () => pigs,
+    state,
+    drowning,
+    intent: { walk: 0, turn: 0, walkKeys: false, aim: 0, sighting: false, firing: false, fired: false, cursor: { x: 0, y: 0 } },
+    stick: { now: [0, 0, 0, 0], last: [0, 0, 0, 0] },
+    scenery: { obstacles: NO_OBSTACLES },
+    anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {} },
+    attack,
+    heals: quiet,
+    pockets: quiet,
+    hides: quiet,
+    sacrifice: quiet,
+    firstAid: quiet,
+    shockwave: quiet,
+    airStrike: quiet,
+    homingAim: { open: () => false, putAway: () => {} },
+    swings: { running: () => false },
+    tumbles: { barge: () => {}, live: () => 0, has: () => false },
+    walkHome: { walking: () => false, waiting: () => 0, struck: () => {} },
+    madRun: { holding: () => false },
+    madness: { settle: () => {} },
+    reaction: { settle: () => {} },
+    jetpack,
+    guided: { live: () => false },
+    homing: { live: () => false },
+    airships: { holding: () => false },
+    hullWater: { holding: () => false },
+    ejects: { live: () => 0 },
+    effects: { busy: () => false },
+    shots: { busy: () => false },
+    grenades: { parked: () => false, live: () => 0, thrown: () => 0, all: () => [] },
+    mines: { live: () => 0, bedAll: () => {} },
+    corpses: { playing: () => 0, live: () => 0 },
+    numbers: { live: () => 0 },
+    airDrops: { falling: () => 0 },
+    skipLadder: { used: () => {} },
+    training: false,
+    scoreboard: createScoreboard()
+  } as unknown as BattleCore
+  const battle = core
+  listen(battle)
+  let pressed = false
+  const step = (): void => {
+    // The battle's frame, in lib/game/battle.ts's order, as far as it goes
+    // for one pig and a jetpack.
+    steerCanopy(battle)
+    const had =
+      walkAwayBeat(battle, STEP_SECONDS) ||
+      wadeBeat(battle, STEP_SECONDS) ||
+      clockBeat(battle, STEP_SECONDS) ||
+      spentBeat(battle, pig)
+    if (!had) {
+      if (pressed) attack.press()
+      fireButton(battle, pig)
+      if (!rideBeat(battle, pig)) {
+        attack.update(STEP_SECONDS, pig, state.holding)
+        attack.settled()
+      }
+    }
+    pressed = false
+    // …then the jetpack's own step (lib/game/engine.ts).
+    jetpack.update(STEP_SECONDS)
+  }
+  const until = (done: () => boolean, limit = 20000): number => {
+    let steps = 0
+    while (!done() && steps < limit) {
+      step()
+      steps++
+    }
+    if (!done()) throw new Error(`not done after ${limit} steps`)
+    return steps
+  }
+  return {
+    core: battle,
+    pig,
+    attack,
+    jetpack,
+    heard,
+    press: () => {
+      pressed = true
+    },
+    step,
+    until
+  }
+}
+
+const phase = (one: Scene): PilotPhase | null => {
+  const pilot = one.jetpack.state().pilot
+  return pilot === null ? null : pilot.phase
+}
+
+/** Take off, and let go once the pack has armed and `ready` says so — by
+ * default high up, where the abandoned pack's burst is far below the canopy
+ * (its blast on the pilot would be a blow that ends the turn, 0x467C56). */
+const letGo = (one: Scene, ready: () => boolean = () => one.pig.position.y < -2000): void => {
+  one.press()
+  one.until(() => phase(one) === PilotPhase.Riding)
+  one.until(() => one.jetpack.bailable() && ready())
+  one.press()
+  one.step()
+  expect(phase(one), 'the press did not let go').toBe(PilotPhase.Canopy)
+}
+
+const landed = (one: Scene): BattleEvent[] => one.heard.filter((event) => event.kind === 'pilotLanded')
+
+test('R1 the press of 50 spends nothing: the turn is not ended by it', { tag: '@nodata' }, () => {
+  const one = scene(dry(), 2)
+  one.press()
+  one.step()
+  expect(one.attack.busy()).toBe(true)
+  // exe: weapons/jetpack-let-go.md, 0x49432E..0x494340 — the fire routine's
+  // tail copies 50's flags, `[game+0x517]` = 1 and `[game+0x518]` = 0: mode
+  // 13, whose wait hands the pig back rather than passing the turn.
+  expect(endsTurn(SKILL.JETPACK)).toBe(false)
+  expect(one.core.state.spent).toBe(false)
+  // exe: turns/kept-turn.md § FIRE again — nothing counts the pig's uses of a
+  // turn, so the press closes no hand.
+  expect(one.core.state.struck).toBe(false)
+})
+
+test('R1 WHEN the pilot lets go and lands on dry ground THEN the turn goes on with it once all is still', { tag: '@nodata' }, () => {
+  const one = scene(dry(), 2)
+  letGo(one)
+  one.until(() => landed(one).length > 0)
+  // exe: weapons/jetpack-let-go.md, 0x477241 → 0x4717D0 — dry ground calls
+  // no turn routine…
+  expect(landed(one)).toEqual([{ kind: 'pilotLanded', pig: one.pig.id, wet: false }])
+  expect(one.core.state.spent).toBe(false)
+  // …and the game is still in mode 13, whose wait asks for everything to be
+  // still (0x4952D4 → 0x415428): nobody drives until it is.
+  expect(one.core.state.wade).not.toBeNull()
+  one.until(() => one.core.state.wade === null)
+  // exe: 0x49531C → 0x494570 → 0x494729 — NORMAL MODE on the same pig, the
+  // camera on it: the turn goes on.
+  expect(one.jetpack.live()).toBe(false)
+  expect(one.core.state.walkAway).toBeNull()
+  expect(one.core.state.spent).toBe(false)
+  expect(one.core.game.currentPig).toBe(one.pig)
+  expect(one.heard.at(-1)).toEqual({ kind: 'cameraReset' })
+  expect([one.core.state.loco.x, one.core.state.loco.z]).toEqual([one.pig.position.x, one.pig.position.z])
+  // exe: turns/press-flag.md § The jetpack's pilot, 0x494781..0x4947DD — with
+  // jetpacks left only the flag is cleared: 50 stays in hand.
+  expect(one.pig.holding).toBe(SKILL.JETPACK)
+  // …and 0x494773 stamped mode 4's row the blade row on the way
+  // (`weapons/fire/weapon-in-hand-stamp.md` § question 6, the 50 case).
+  expect(one.core.state.handRow).toBe(HandRow.Blade)
+  // The pig is the player's: nothing ends the turn for a while yet.
+  for (let k = 0; k < 120; k++) one.step()
+  expect(one.core.state.walkAway).toBeNull()
+})
+
+test('R1 with no jetpack left the handback puts 50 away', { tag: '@nodata' }, () => {
+  const one = scene(dry(), 1)
+  letGo(one)
+  one.until(() => landed(one).length > 0 && one.core.state.wade === null)
+  // exe: turns/press-flag.md, 0x494781 → 0x494794 — `[pig+0x2F8]` is 0: the
+  // skill is put away (0x4944F0), and the turn still goes on.
+  expect(one.pig.holding).toBeNull()
+  expect(one.core.state.walkAway).toBeNull()
+  expect(one.core.state.spent).toBe(false)
+})
+
+test('R1 ridden down to the burst, the turn ends there', { tag: '@nodata' }, () => {
+  const one = scene(dry(), 2)
+  one.press()
+  one.until(() => phase(one) === PilotPhase.Riding)
+  one.until(() => one.heard.some((event) => event.kind === 'pilotThrown'))
+  // exe: weapons/jetpack.md, 0x434F81 — the destructor calls `Game::EndTurn`
+  // for the acting pilot.
+  expect(one.core.state.spent).toBe(true)
+  // …which raises the clock's hold (0x4944B0); the spent turn is cashed on
+  // the quiet once the thrown pilot is down (lib/game/battle/turnEnd.ts).
+  expect(one.core.state.clockHold).toBe(ClockHold.Up)
+})
+
+test('R1 a clock that ran out under the canopy passes the turn instead', { tag: '@nodata' }, () => {
+  const one = scene(dry(), 2)
+  letGo(one)
+  one.core.game.hurryTurn(STEP_SECONDS)
+  one.step()
+  one.step()
+  // exe: turns/clock-hold.md, 0x4900FF..0x4901D8 — `[game+0x518]` up…
+  expect(one.core.state.spent).toBe(true)
+  one.until(() => landed(one).length > 0)
+  // exe: weapons/jetpack-let-go.md § The turn, 0x494676 → 0x497760 — …and the
+  // wait passes the turn rather than handing the pig back.
+  expect(one.core.state.wade).toBeNull()
+  one.until(() => one.core.state.walkAway !== null)
+})
+
+test('R3 WHEN the pilot lands on dry ground THEN FIRE does nothing until 50 is chosen again', { tag: '@nodata' }, () => {
+  const one = scene(dry(), 2)
+  letGo(one)
+  one.until(() => landed(one).length > 0 && one.core.state.wade === null)
+  // exe: weapons/jetpack-let-go.md, 0x471835 — the landing empties the back,
+  // and `Pig::MayAct` refuses 50 without the pack (0x467A49..0x467A61).
+  expect(one.jetpack.worn(one.pig)).toBe(false)
+  one.press()
+  for (let k = 0; k < 60; k++) one.step()
+  expect(one.jetpack.live()).toBe(false)
+  expect(one.attack.busy()).toBe(false)
+  expect(amountOf(one.pig.carrying, SKILL.JETPACK)).toBe(1)
+  // exe: 0x49339E → 0x493BB0(1) → `Pig::ReadyWeapon(1)`, whose event 45 puts
+  // the pack back on (0x474674): chosen again from the menu…
+  one.core.emit({ kind: 'chose', skill: SKILL.JETPACK })
+  expect(one.jetpack.worn(one.pig)).toBe(true)
+  // …FIRE flies it again (`turns/kept-turn.md` § FIRE again).
+  one.press()
+  one.until(() => phase(one) === PilotPhase.Riding)
+  expect(amountOf(one.pig.carrying, SKILL.JETPACK)).toBe(0)
+})
+
+test('R4 WHEN the pilot lands in water with jetpacks left THEN it is handed back at once, the pack on its back', { tag: '@nodata' }, () => {
+  const one = scene(lake(), 2)
+  letGo(one, () => one.pig.position.z > 4000)
+  // A let-go pilot comes straight down where it let go: over the water.
+  one.until(() => landed(one).length > 0)
+  expect(landed(one)).toEqual([{ kind: 'pilotLanded', pig: one.pig.id, wet: true }])
+  // exe: weapons/jetpack-let-go.md, 0x471CE2..0x471CFE — drawn, 50 in hand
+  // and rounds left: `[pig+0x5C]` = 0x19, the pack back on.
+  expect(one.jetpack.worn(one.pig)).toBe(true)
+  // exe: 0x477208..0x477235 — the water arm calls 0x494570 at once: normal
+  // mode, standing in the water, no wait.
+  expect(one.core.state.wade).toBeNull()
+  expect(one.core.state.spent).toBe(false)
+  expect(one.core.state.handRow).toBe(HandRow.Blade)
+  expect(one.pig.holding).toBe(SKILL.JETPACK)
+  expect(inWater(one.core.query, one.pig.position.x, one.pig.position.z, one.pig.position.y)).toBe(true)
+  expect(one.core.state.loco.swimming).toBe(true)
+  expect(one.heard.at(-1)).toEqual({ kind: 'cameraReset' })
+})
+
+test('R4 …and with none left the back stays empty and 50 is put away', { tag: '@nodata' }, () => {
+  const one = scene(lake(), 1)
+  letGo(one, () => one.pig.position.z > 4000)
+  one.until(() => landed(one).length > 0)
+  expect(landed(one)).toEqual([{ kind: 'pilotLanded', pig: one.pig.id, wet: true }])
+  // exe: 0x471C12 empties the back and 0x471CF2 finds no rounds; the
+  // handback's flag arm puts the skill away (0x494781 → 0x494794).
+  expect(one.jetpack.worn(one.pig)).toBe(false)
+  expect(one.pig.holding).toBeNull()
+  expect(one.core.state.spent).toBe(false)
+})
