@@ -69,24 +69,52 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   once a plan, and not as a GUNNER, BOMBARDIER or PYROTECH on foot in a game
   of one player (`ai/walk.md` § The shot's walk, 0x445B53..0x445B70, the flag
   0x44586F..0x4458A7). `lib/game/shotWalk.ts`, `walksToShoot`.
-- `[exe]` Within 4096 of its target it fires from where it stands
-  (0x447C02..0x447C0B). Farther, the advance picks the point a third of the
-  way along its path to the target — the straight line's third, a longer
-  path's waypoint ⌊2n/3⌋ from the target, the nearest point with none — and
-  the walk's own search takes it there (`ai/walk.md` § The choosers,
-  0x447DC0; `advancePoint`). It then turns to face the target and fires from
-  wherever the walk ended, whatever the range.
+- `[exe]` Within 4096 of its target a shot that is not lobbed is fired from
+  where the pig stands (0x447C02..0x447CFF). Farther, the advance picks the
+  point a third of the way along its path to the target — the straight line's
+  third, a longer path's waypoint ⌊2n/3⌋ from the target, the nearest point
+  with none — and the walk's own search takes it there (`ai/walk.md` § The
+  choosers, 0x447DC0; `advancePoint`, `lib/game/thirdOfTheWay.ts`). It then
+  turns to face the target and fires from wherever the walk ended, whatever
+  the range.
+- `[exe]` A lobbed shot (skills 19..34, 39..44, 47..49) within 4096 walks to
+  the lob's spot first: of the eight directions round the target, those whose
+  tile 3584 out (5120 for 31 AIRBURST or from a vehicle) is inside tiles 9..55
+  and neither water, a wall nor a mine, one at random off the brain's stream;
+  the spot 4096 beyond the target that way, clamped to ±0x2DFF; and a third of
+  the way there as the advance takes it. With no direction open it fires from
+  where it stands (`ai/walk-choice.md` § The lobbed shot's spot, 0x447FD0,
+  0x449BE0; `lib/game/lobSpot.ts`).
+- `[exe]` The high ground, the chooser of a SCOUT, SNIPER or SPY beyond 4096
+  on the class table's turn: the highest open tile two to six out, the climb
+  from one tile past it along the axes for at most eight steps, the start
+  itself when the top is within 1536, the pig's own place when the climb never
+  tops out (`ai/walk-choice.md` § The high ground, 0x448250, 0x447280,
+  0x447460; `lib/game/highGround.ts`). Built as a chooser; what reaches it is
+  the order below.
+- `[exe]` The map script's fallback spot, in a game of one player: the tile
+  `Map::Load` gives a marker's pig (field 28 bit 4, field 14 not 1 or 7..13,
+  fields 25 and 27), taken on the pig's first turn, under 30% health, or under
+  50% from a game turn field 15 names; once taken every turn after; a pig with
+  none taken under 30% to the point the line of its last shot left
+  (`ai/walk-choice.md` § The map script's point, 0x448440, 0x4A61B2..0x4A6224;
+  `lib/game/fallbackSpot.ts`). Built as a chooser and the state it reads and
+  writes; the pig does not carry that state yet, and the order below is what
+  reaches it.
+- `[exe]` The choosers read the map's cells as the exe does: the tile flag
+  byte, and the stored height of the tile's low-x, high-z vertex, and the
+  ground between them by `Map::SampleHeight`'s own integer sums (0x4A5140;
+  `lib/game/mapCells.ts`).
 - `[gap]` The exe tries the point along the line of its last shot (0x448570)
   always first, then the map script's point (0x448440), then the range test,
   and beyond 4096 the advance only on the class table's turn, the high
   ground (0x448250) on others (`ai/walk.md` § The shot's walk,
-  0x447B7D..0x447CFF). Built here is the advance for every rank. The order
-  waits on a reading of the state it switches on: who counts `[ai+0x4FC]`
-  up, every writer of `[pig+0x7C]` and `[pig+0x80]`, whether 0x448570 sets
-  `[pig+0x7C]` when it finds no path, and what `[ai+0x116]` holds before a
-  side's first aim: [senyaak/pigs-disasm#218](https://github.com/senyaak/pigs-disasm/issues/218).
-  0x448440, 0x448250 and 0x447FD0 are
-  [#419](https://github.com/senyaak/pigs-of-worldwar/issues/419).
+  0x447B7D..0x447CFF). Built here is the range test with the lob's spot, and
+  the advance for every rank beyond it. The order, with the fallback spot's
+  state on the pig, is
+  [#437](https://github.com/senyaak/pigs-of-worldwar/issues/437); it waits
+  on a ruling for the two fields the exe reads before writing them
+  (`ai/walk-state.md` § What is still open).
 
 ## The walk
 

@@ -28,6 +28,7 @@ import type { Pig } from './game'
 import type { Building } from './indoors'
 import type { MountClass } from './mounts'
 import type { PathObject } from './pathSearch'
+import type { MapCells } from './mapCells'
 
 /** A pig as the brain SEES one — a position and a health bar, which is what
  * the screen shows a player about anybody else's pig. `y` is the SOLES,
@@ -336,6 +337,13 @@ export interface AiOracles {
    * of the decision run on it (`ai/path-search.md`). Built on the first ask.
    */
   pathObject(): PathObject
+  /**
+   * **The map's cells** as the computer's choosers read them
+   * (lib/game/mapCells.ts): each tile's flag byte and stored height. The lob's
+   * spot and the high ground look round a point tile by tile
+   * (`ai/walk-choice.md` § The shot's spots).
+   */
+  cells(): MapCells
 }
 
 /** The whole of it: what a brain is shown and what it may ask. */
