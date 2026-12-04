@@ -46,13 +46,19 @@ export interface AiGround {
   objects: readonly MapObject[]
 }
 
+/** A standing pig's body centre over the ground under it: `Pig::GetGroundY`
+ * adds its box's half-height, 160 (0x479878; the box resized to 160 × 320 ×
+ * 160 at 0x466F19), to `Map::SampleHeight` (`movement/collision-box.md`
+ * § Where the box stands). */
+export const BODY_OVER_FEET = 160
+
 /**
  * **A pig's height as the exe holds it**: its body's, in the records'
  * up-positive units. The remake's soles are half the exe's height and count
- * down (lib/game/terrain.ts, `fromExeY`), and the body's centre is half its
- * 170 box above them (`movement/collision-box.md`).
+ * down (lib/game/terrain.ts, `fromExeY`), and the body's centre is
+ * `BODY_OVER_FEET` above them.
  */
-export const exeBodyY = (soles: number): number => -2 * Math.trunc(soles) + 85
+export const exeBodyY = (soles: number): number => -2 * Math.trunc(soles) + BODY_OVER_FEET
 
 /**
  * **The computer's path object, built round the acting pig** (0x461A40,
@@ -60,7 +66,9 @@ export const exeBodyY = (soles: number): number => -2 * Math.trunc(soles) + 85
  * they now stand; the map's tile flags; the pig's rank, the player count and
  * the vehicle it sits in.
  *
- * The pig's height is its body's (`exeBodyY`).
+ * The pig's height is its body's (`exeBodyY`): the y 0x461B80 reads through
+ * 0x4AE390 is the body's position, which `GetGroundY` put 160 over the ground
+ * (`ai/path-search.md` § Building it).
  *
  * Every search of it runs on `clock`, the battle clock its budget is held to
  * (lib/game/searchClock.ts).

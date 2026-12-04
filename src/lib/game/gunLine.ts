@@ -18,9 +18,9 @@
 // Pure: the brain's world in, an answer out.
 
 import type { AiWorld, FieldPig } from './ai'
-import { exeBodyY } from './aiGround'
+import { BODY_OVER_FEET, exeBodyY } from './aiGround'
 import { sampleHeight } from './mapCells'
-import { PIG_RADIUS, holds } from './obstacles'
+import { holds } from './obstacles'
 import type { Obstacle } from './obstacles'
 import { projectileOf } from './projectile'
 import type { Projectile } from './projectile'
@@ -219,9 +219,13 @@ const filedRound = (home: GridCell, x: number, z: number): boolean => {
  * the pigs. */
 export type LineAsk = Pick<AiWorld, 'cells' | 'solids' | 'field'>
 
-/** Half a pig's box, the 170 cube round its body (`movement/sweep.md`,
- * 0x4A8F02; halved by 0x405710). */
-const PIG_HALF = 0xaa / 2
+/** A pig's box round its body: 80 either side along x and along z, never
+ * turned, and 160 above and below (`Pig::Pig` resizes it at 0x466F19; 0x405650
+ * writes the half-extents; `movement/collision-box.md` § A pig's box, § A
+ * pig's box is not turned). The half-height is the 160 its body stands over
+ * its feet. */
+const PIG_HALF_ACROSS = 80
+const PIG_HALF_UP = BODY_OVER_FEET
 
 /**
  * **What the second flight's sweep can find** (0x415FC4 → 0x406AD0): the
@@ -232,7 +236,7 @@ const PIG_HALF = 0xaa / 2
  *
  * - The collision world's boxes and the crates (`AiWorld.solids`), each filed
  *   where its centre stands.
- * - The pigs, each as its 170 box round its body — the pig's own radius
+ * - The pigs, each as its 160 × 320 × 160 box round its body, a square
  *   across — except the ones out of the physics, which no sweep finds: in a
  *   building or a vehicle, or hidden (0x406A3F; lib/game/gunSweep.ts names
  *   them). The shooter is left out: its own box is behind the shot long
@@ -259,7 +263,10 @@ export function lineWorldFor(world: LineAsk, shooter: { id: FieldPig['id']; x: n
       const down = -fromExeY(y)
       if (boxes.some((box) => holds(box, x, down, z))) return true
       return pigs.some(
-        (pig) => Math.abs(y - exeBodyY(pig.y)) <= PIG_HALF && Math.hypot(x - pig.x, z - pig.z) <= PIG_RADIUS
+        (pig) =>
+          Math.abs(y - exeBodyY(pig.y)) <= PIG_HALF_UP &&
+          Math.abs(x - pig.x) <= PIG_HALF_ACROSS &&
+          Math.abs(z - pig.z) <= PIG_HALF_ACROSS
       )
     }
   }
@@ -268,7 +275,7 @@ export function lineWorldFor(world: LineAsk, shooter: { id: FieldPig['id']; x: n
 /**
  * **The computer's gun test from a place**: the acting pig with its soles at
  * `from` (our space, Y-down) firing `skill` at `target`, each at its body's
- * point, 85 over its feet in the exe's units (lib/game/aiGround.ts,
+ * point, 160 over its feet in the exe's units (lib/game/aiGround.ts,
  * `exeBodyY`; the kind-1 arm hands the solver the pigs' body positions,
  * 0x4458B9..0x44592F, 0x445A61..0x445ADF). Null as `takesGunShot` is.
  */

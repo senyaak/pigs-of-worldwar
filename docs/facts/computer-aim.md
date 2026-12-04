@@ -53,10 +53,18 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   their collider's radius is not worked into a number, so they are not flown.
   14 and 46 FLAME THROWER and 15 are still priced on the old `[deliberate]`
   sight line, `clearShot` in `lib/game/evaluate.ts` (a 160 rise, a sample
-  every 128), and get no test when fired (senyaak/pigs-disasm#278).
+  every 128), and get no test when fired (senyaak/pigs-disasm#278; the build
+  is #572).
+- `[exe]` **The points are the pigs' bodies, 160 over their feet**, and a
+  pig on the line is its box: 80 either side along x and along z, never
+  turned, and 160 above and below the body (`Pig::Pig` resizes it to 160 ×
+  320 × 160 at 0x466F19; `Pig::GetGroundY` puts the body 160 over the ground,
+  0x479878; `movement/collision-box.md` § A pig's box, § Where the box
+  stands). `lib/game/aiGround.ts`, `exeBodyY`; `lib/game/gunLine.ts`,
+  `lineWorldFor`.
 - `[gap]` **The point against a box**, 0x403ED0, is not read: a frame end is
-  found inside a box when it is inside it, a pig's box taken as the pig's own
-  radius across and its 170 high (senyaak/pigs-disasm#278).
+  found inside a box when it is inside it or on its face
+  (senyaak/pigs-disasm#278).
 - `[gap]` **Whether anything is awake during the test**: the flights treat the
   world as standing still (senyaak/pigs-disasm#278).
 

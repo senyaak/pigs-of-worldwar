@@ -539,8 +539,10 @@ test('R2: a gun shot the aim’s test flight cannot make is given up for the nex
 
 test('of two foes the NEARER one is the target when the pay is even', { tag: '@nodata' }, () => {
   const brain = createGruntBrain()
-  // 3500 out: no frame end of the aim's test flight lands on the near side
-  // of his box (unit/gunLine.spec.ts), so the shot is taken.
+  // 3500 out: the aim's test flight's frame ends 11 and 12 (3289, 3588)
+  // fall 211 short of him and 88 past, both outside his box's 80 along the
+  // line (unit/gunLine.spec.ts), so the shot is taken. At 0.4 of the range
+  // one lands on the box's near side and the shot is declined.
   const near = foe({ x: 3500, z: 0 })
   const far = foe()
   // Same health, same worth — the grunt turns to the near one.
@@ -584,8 +586,10 @@ test('SHELTER is BOUNDED: a far foe is shot from the weapon\'s own mark', { tag:
   // Past the shelter bound but well inside the rifle's own reach: the
   // sharpest brain there is shoots from where it stands rather than walking
   // three tiles to hug him.
-  // 3148 out, where no frame end of the aim's test flight lands on the
-  // near side of his box (unit/gunLine.spec.ts).
+  // 3148 out: the aim's test flight's frame end 10 (2990) falls 158 short
+  // of him, outside his box's 80 along the line (unit/gunLine.spec.ts). At
+  // SHELTER_FROM + 1000 it falls 58 short, inside it, and the shot is
+  // declined.
   const far = foe({ z: SHELTER_FROM + 1100 })
   expect(far.z).toBeLessThan(RANGE * CLOSE_TO)
   expect(afterWalk(createGruntBrain(), world({ holding: SKILL.RIFLE, wits: 1, foes: [far] })).kind).toBe('fire')
@@ -652,8 +656,9 @@ test('a friend BEYOND the foe is not in the way', { tag: '@nodata' }, () => {
 test('higher ground raises the barrel — once, then the shot goes', { tag: '@nodata' }, () => {
   const brain = createGruntBrain()
   // The foe's soles are 500 ABOVE (Y-DOWN: smaller y), 2400 out — where no
-  // frame end of the aim's test flight lands on the near side of his box
-  // (unit/gunLine.spec.ts).
+  // frame end of the aim's test flight lands on the near side of his box,
+  // 80 along the line (unit/gunLine.spec.ts); at a quarter of the range one
+  // does and the shot is declined.
   const uphill = world({ holding: SKILL.RIFLE, foes: [foe({ y: -500, z: 2400 })] })
   const order = afterWalk(brain, uphill)
   expect(order.kind).toBe('aimTo')
