@@ -60,4 +60,5 @@
 - `[gap]` **A contact round's box is not seated.** A rocket's or a shell's
   collider is a box (0x40E6D0, `movement/collision-box.md`); the remake still
   tests it as a point against the ground every `LOB_STEP`, and a skim off
-  water meets it at its own place.
+  water meets it at its own place;
+  [#570](https://github.com/senyaak/pigs-of-worldwar/issues/570).
