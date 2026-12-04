@@ -328,7 +328,12 @@ export const ANIM = {
   CHEERED: [30, 54] as const,
   SLUMPED: [31, 33] as const,
   /** Hanging under a canopy — the level's opening drop (lib/game/parachute). */
-  PARACHUTE: 82
+  PARACHUTE: 82,
+  /** Let go by a SPECIAL OPS airship: `Pig::DropFromAirship` puts clip 80 on
+   * (0x471680) and the pig wears it until it first touches something, where
+   * the flying state takes over (0x477287..0x477299,
+   * `objects/airship.md`). */
+  AIRLIFT_DROP: 80
 } as const
 
 export interface Airborne {
@@ -371,6 +376,14 @@ export interface Airborne {
    * leaves it unset and stays harmless until the 25 frames are up.
    */
   hurled?: boolean
+  /**
+   * Let go by a SPECIAL OPS airship (`Pig::DropFromAirship`, 0x471640): the
+   * exe's `[pig+0x224]`, which the landscape callback sends down the FLYING
+   * branch like a throw (0x477179) — so it is `hurled` too — and which wears
+   * clip 80 until that first contact turns it into the flying state proper
+   * (0x477287..0x477299).
+   */
+  dropped?: boolean
 }
 
 export interface Intent {
@@ -785,11 +798,13 @@ function fly(
   // long plain fall wears the same clip 38 from the conversion on, which is
   // the exe's own dressing for it (0x470cf5).
   state.clip =
-    a.ejected || (flying && !a.touched) || (a.bouncing && !a.touched)
-      ? ANIM.EJECTED
-      : a.bouncing
-        ? ANIM.BOUNCE
-        : ANIM.JUMP_MIDDLE
+    a.dropped === true && !a.touched
+      ? ANIM.AIRLIFT_DROP
+      : a.ejected || (flying && !a.touched) || (a.bouncing && !a.touched)
+        ? ANIM.EJECTED
+        : a.bouncing
+          ? ANIM.BOUNCE
+          : ANIM.JUMP_MIDDLE
   // Flight clips cycle; only the landing below commits to one.
   state.commit = false
   // The jump's forward half, three frames in.

@@ -1,0 +1,44 @@
+# SPECIAL OPS
+
+- `[exe]` **57 SPECIAL OPS is an airlift, aimed and fired like the air
+  strike.** Taking it in hand raises the targeting view and zeroes the
+  bearing, PAGE UP and PAGE DOWN turn the bearing, and one FIRE press puts the
+  point down on the bare ground the view looks at, turns the pig to face it,
+  closes the view and fires — all of it 58's
+  ([air-strike.md](air-strike.md)), the fire switch's one arm for 57..59.
+  `weapons/fire/airstrike-press.md`, 0x493F93, 0x49633F; `lib/game/targeting.ts`,
+  `lib/game/homingAim.ts`, `unit/specialOps.spec.ts`.
+- `[exe]` **At the press the pig whistles and is gone.** `Pig::Fire`'s arm for
+  57 plays `P_WHISTL` at 100/100 and runs straight on into `Pig::Attack` — no
+  fuse — which spends the slot (the hands empty when it was the last), takes
+  the pig out of any building or vehicle it is in with no door, and sends the
+  airship with the pig aboard: not drawn, nowhere on the field.
+  `objects/airship.md`, 0x469554 → 0x469579, 0x46961B, 0x469B4C..0x469BAC.
+  `lib/game/specialOps.ts`, `lib/game/airships.ts` (`carrying`),
+  `lib/game/snapshot.ts` (`aboard`), `e2e/002/special-ops.spec.ts`.
+- `[exe]` **The airship flies the air strike's flight, and lets the pig go
+  instead of bombs.** In, the stop dead over the point, the turn held while it
+  is inbound and hovering, and out are 58's. On the fifth hover frame it puts
+  the pig with the bottom of its box 1024 + 32 under the airship's centre —
+  its body its own half-height (85) higher — squealing (`P_SQUEA1`, 90/100),
+  facing the hull's own angle, which is the airship's course negated; ten
+  frames later the hover ends and it flies on. `objects/airship.md` § Over
+  the target, cargo 4 (0x49B05F), 0x49B140, 0x49B190..0x49B1A6, 0x49B268.
+  `lib/game/airship.ts`.
+- `[exe]` **The pig falls.** Its velocity is set to ten a frame straight down
+  and it wears clip 80 until it first touches; the ground takes that contact
+  as a throw's — the fall-damage gate of 200, then the flying state and the
+  bounce. `objects/airship.md` (0x471640), `movement/falling.md`
+  (0x477179 → 0x47724B, 0x477287..0x477299). `lib/game/battle/flight.ts`
+  (`airDrop`), `lib/game/locomotion.ts` (`AIRLIFT_DROP`, `Airborne.dropped`).
+- `[gap]` **The camera does not follow the airlift.** The exe seats it on the
+  airship at the send (0x4705D1, read in senyaak/pigs-disasm#267), which 57
+  shares with 58, and on the pig in mode 0x0A at cargo 4's drop
+  (0x49B1B6..0x49B1C5, `objects/airship.md`); the remake's stays where the
+  pig stood. Both are built by
+  [#482](https://github.com/senyaak/pigs-of-worldwar/issues/482), the drop
+  as its R3.
+- `[gap]` **An airship shot down with the pig aboard does not let it go.**
+  The airship's destructor, while it still carries a pig, puts it down through
+  the same drop as cargo 4's (`turns/clock-hold.md`, 0x499F88); whether a
+  shot can reach a flying airship at all is senyaak/pigs-disasm#267. [#510](https://github.com/senyaak/pigs-of-worldwar/issues/510)

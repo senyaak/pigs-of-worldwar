@@ -698,7 +698,19 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * `E_1000P`, at 100 and a pitch of 0x5E + (rand & 0x20) before it spawns
    * its 0x57 (`objects/airship.md` § The bombs); the effect is silent.
    */
-  bombBlast: { sound: 'E_1000P', volume: 100, pitch: 0x5e, jitter: 0x20 }
+  bombBlast: { sound: 'E_1000P', volume: 100, pitch: 0x5e, jitter: 0x20 },
+  /**
+   * The pig WHISTLING for its SPECIAL OPS airship at the press: `Pig::Fire`'s
+   * arm for 57, 0x469554, plays index **0x5C** — `P_WHISTL` — at 100 and 100,
+   * no jitter (`objects/airship.md`).
+   */
+  airliftWhistle: { sound: 'P_WHISTL', volume: 100, pitch: 100 },
+  /**
+   * …and SQUEALING as the airship lets it go: the cargo-4 arm plays index
+   * **0x59** at **0x5A** and **100** (0x49B250..0x49B268), and 89 of
+   * `Audio/sfxday.srl` is **`P_SQUEA1`** (`objects/airship.md`).
+   */
+  airliftSqueal: { sound: 'P_SQUEA1', volume: 90, pitch: 100 }
 }
 
 /** A strike airship's engine: `EN_BIP`, index 0x0A, looping on the vehicle

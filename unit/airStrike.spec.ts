@@ -17,6 +17,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import {
   AIRSHIP_RADIUS,
+  Cargo,
   DROP_GAP,
   STRIKE_HEIGHT,
   holdsTurn,
@@ -83,7 +84,7 @@ const fly = (
   while (!until(ship) && frames < limit) {
     const drop = stepAirship(ship)
     frames++
-    if (drop !== null) drops.push({ frame: frames, drop })
+    if (drop !== null && drop.cargo === Cargo.Bombs) drops.push({ frame: frames, drop })
   }
   return { frames, drops }
 }
@@ -146,7 +147,7 @@ test.describe('the press', () => {
 
 test.describe('the airship comes in', () => {
   test('16384 back along the bearing, 2048 over the highest ground, at 128 a frame', { tag: '@nodata' }, () => {
-    const ship = launchAirship(target, 0, ceiling)
+    const ship = launchAirship(target, 0, ceiling, Cargo.Bombs)
     // exe: airship.md, 0x470472 — 0x4000 along (−0x400 − bearing) & 0xFFF,
     // which for bearing 0 is 0xC00: straight down z. The exe's tables and its
     // truncation put it a unit either side of the round figure.
@@ -161,7 +162,7 @@ test.describe('the airship comes in', () => {
 
   test('its hull faces (0x400 − bearing) & 0xFFF, straight at the target', { tag: '@nodata' }, () => {
     const bearing = 0x123
-    const ship = launchAirship(target, bearing, ceiling)
+    const ship = launchAirship(target, bearing, ceiling, Cargo.Bombs)
     // exe: airship.md, 0x49996C — the constructor's `[+0x148]` is
     // (0x400 − yaw) & 0xFFF of the yaw it was built with.
     expect(ship.yaw).toBe((0x400 - bearing) & 0xfff)
@@ -172,13 +173,13 @@ test.describe('the airship comes in', () => {
     stepAirship(ship)
     expect(Math.abs(ship.heading - ship.yaw)).toBeLessThanOrEqual(1)
     // As drawn: this engine's heading of that exe yaw.
-    const airships = createAirships({ ceiling, lobs: { drop: () => true } }, () => {})
+    const airships = createAirships({ ceiling, lobs: { drop: () => true }, release: () => {} }, () => {})
     airships.launch(target, bearing)
     expect(airships.all()[0].heading).toBeCloseTo(headingOfYaw(ship.yaw), 9)
   })
 
   test('it slows by a 32nd a frame near the target and stops dead over it, holding the turn', { tag: '@nodata' }, () => {
-    const ship = launchAirship(target, 0, ceiling)
+    const ship = launchAirship(target, 0, ceiling, Cargo.Bombs)
     // exe: 0x49CBFD — inbound, the turn is held.
     expect(holdsTurn(ship)).toBe(true)
     let frames = 0
@@ -214,7 +215,7 @@ test.describe('the airship comes in', () => {
 
 test.describe('the five bombs', () => {
   test('one each fifth hover frame, fanned in pitch fore and aft on its own yaw', { tag: '@nodata' }, () => {
-    const ship = launchAirship(target, 0x200, ceiling)
+    const ship = launchAirship(target, 0x200, ceiling, Cargo.Bombs)
     fly(ship, (one) => one.hovering)
     const over = { x: ship.x, y: ship.y, z: ship.z }
     const { drops } = fly(ship, (one) => !one.hovering)
@@ -238,7 +239,7 @@ test.describe('the five bombs', () => {
   })
 
   test('the hover ends as soon as the last is away, and it flies on the way it came', { tag: '@nodata' }, () => {
-    const ship = launchAirship(target, 0, ceiling)
+    const ship = launchAirship(target, 0, ceiling, Cargo.Bombs)
     fly(ship, (one) => one.hovering)
     const parked = ship.parked
     const hover = fly(ship, (one) => !one.hovering)
@@ -291,7 +292,8 @@ test.describe('the five bombs', () => {
             dropped.push({ skill, heading, aim, charge })
             return true
           }
-        }
+        },
+        release: () => {}
       },
       (event) => events.push(event)
     )
@@ -311,7 +313,7 @@ test.describe('the five bombs', () => {
 
 test.describe('it leaves', () => {
   test('climbs past ±15871, leaves thirty-five frames on, and is gone past ±31230', { tag: '@nodata' }, () => {
-    const ship = launchAirship(target, 0, ceiling)
+    const ship = launchAirship(target, 0, ceiling, Cargo.Bombs)
     fly(ship, (one) => one.arrived && !one.hovering)
     const level = ship.y
     // exe: 0x49D0E8..0x49D18D — outside ±15871 it climbs 32 a frame…
@@ -336,7 +338,7 @@ test.describe('it leaves', () => {
 
 test.describe('the drone', () => {
   test('EN_BIP fades in, follows the speed, murmurs over the target', { tag: '@nodata' }, () => {
-    const ship = launchAirship(target, 0, ceiling)
+    const ship = launchAirship(target, 0, ceiling, Cargo.Bombs)
     // exe: airship.md, 0x49CF99..0x49D001 — the ramp climbs 4 a frame from 0
     // (0x499A20) and the sound starts at 0x18: the sixth frame, at volume 0,
     // pitch min(speed/2 + 0x50, 0xA0).

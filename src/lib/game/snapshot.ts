@@ -73,10 +73,22 @@ export interface PigShot {
    * `Pig.hidden`, the way `health` mirrors the pig's.
    */
   hidden: boolean
+  /**
+   * ABOARD a SPECIAL OPS airship, and so not drawn either: the airlift clears
+   * `[pig+0x30]` at the press (0x469B7B) and the drop sets it again (0x471692;
+   * lib/game/airships.ts, `carrying`).
+   */
+  aboard: boolean
   /** Carrying the gas's bite (lib/game/poison.ts) — what the face rolls off,
    * beside the health (lib/game/face/pick.ts). */
   poisoned: boolean
 }
+
+/** Whether this pig is left out of the picture: in a shelter, under a
+ * disguise, or aboard an airship — the three ways the engine clears the draw
+ * byte `[pig+0x30]`. */
+export const unseen = (pig: Pick<PigShot, 'sheltered' | 'hidden' | 'aboard'>): boolean =>
+  pig.sheltered || pig.hidden || pig.aboard
 
 /** One thing in the air. Bullets and grenades share a shape because what is
  * drawn of either is a place, a heading and which weapon threw it. */

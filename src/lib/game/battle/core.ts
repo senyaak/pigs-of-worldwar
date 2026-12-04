@@ -36,6 +36,8 @@ import type { Sights } from '../sights'
 import { createScoreboard } from '../scoreboard'
 import type { Scoreboard } from '../scoreboard'
 import { createSkipLadder } from '../skipLadder'
+import { SKILL } from '../skills'
+import { airlift } from '../specialOps'
 import type { SkipLadder } from '../skipLadder'
 import { walkGrantFor } from '../walkGrant'
 import { createState } from './state'
@@ -181,16 +183,19 @@ export function createCore(parts: BattleParts): BattleCore {
       },
       live: () => homing.live()
     },
-    // 58 AIR STRIKE: with the view up the press puts the strike down and
-    // fires (0x493F93); the pig turns to face it (0x4940FD) and the call
-    // takes it from there (lib/game/airStrike.ts).
+    // 57 SPECIAL OPS and 58 AIR STRIKE: with the view up the press puts the
+    // point down and fires (0x493F93); the pig turns to face it (0x4940FD)
+    // and the call takes it from there — 58's (lib/game/airStrike.ts), or
+    // 57's, which is the airlift in the same frame (lib/game/specialOps.ts).
     strike: {
       begin(pig) {
         if (homingAim.press(pig.holding) !== TargetPress.Strike || parts.airStrike.running()) return false
         const order = homingAim.strike(pig)
         if (order === null) return false
         pig.heading = order.facing
-        return parts.airStrike.begin(pig, order)
+        if (pig.holding !== SKILL.SPECIAL_OPS) return parts.airStrike.begin(pig, order)
+        airlift({ airships: parts.airships, leave: (one) => indoors.clear(one) }, emit, pig, order)
+        return true
       }
     },
     mines,

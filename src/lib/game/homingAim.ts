@@ -32,8 +32,8 @@ import type { Emit } from './events'
 import type { Pig } from './game'
 import type { Point } from './pose'
 import type { GroundAt, Spot } from './pressCamera'
-import { SKILL } from './skills'
 import {
+  STRIKES,
   createTargeting,
   place,
   pressOf,
@@ -158,8 +158,8 @@ export function createHomingAim(world: HomingAimWorld, emit: Emit): HomingAim {
       while (carry >= FRAME_SECONDS) {
         carry -= FRAME_SECONDS
         padTargetView(view, padOf(walk, turn), ground)
-        // The PAGE keys, for 57..59 alone (0x49633F); 58 is the one built.
-        if (pig.holding === SKILL.AIR_STRIKE) turnBearing(targeting, aim)
+        // The PAGE keys, for 57..59 alone (0x49633F); 57 and 58 are built.
+        if (pig.holding !== null && STRIKES.has(pig.holding)) turnBearing(targeting, aim)
         stepTargetView(view, subjectOf(pig))
       }
     },
