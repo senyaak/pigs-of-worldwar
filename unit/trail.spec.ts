@@ -9,7 +9,6 @@ import { test, expect } from '@playwright/test'
 
 import {
   LOB_TRAIL,
-  ROCKET_TRAIL,
   TRAIL_DEAD,
   advanceTrail,
   beginTrail,
@@ -38,30 +37,6 @@ test('the numbers are the engine own', { tag: '@nodata' }, () => {
   expect(TRAIL_ROOM).toBe(15)
 })
 
-test('A ROCKET carries one too, and it is the ENGINE that lays it', { tag: '@nodata' }, () => {
-  // Play: "нет белого густого дыма за снарядом базуки", and then "ВРЁШЬ" at a
-  // first pass that said the exe hangs nothing on a bazooka. It does — from the
-  // projectile update's SECOND per-kind dispatch, which that pass never read:
-  // 0x436596 sends every kind outside 26..28 to 0x436727, where the map at
-  // 0x436D68 is indexed by the KIND straight and kind 10 lands on 0x43676D —
-  // `new(0xE4); push 14h; push esi; 0x487620(…)`, the same parented-effect call
-  // the grenade's constructor makes with 0x15.
-  expect(ROCKET_TRAIL.id).toBe(0x14)
-  // …and 0x14's update arm is the ÷6 one, so a rocket lays TWICE what a grenade
-  // does. That is the "густой" half, and it is read.
-  expect(ROCKET_TRAIL.steps).toBe(6)
-  expect(ROCKET_TRAIL.steps).toBe(LOB_TRAIL.steps * 2)
-  expect(ROCKET_TRAIL.particle).toBe(0x16)
-  expect(ROCKET_TRAIL.ageStep).toBe(LOB_TRAIL.ageStep)
-  // …and NOTHING here is picked. Both particle types share one setter, so the
-  // rocket's puff is the same grey at the same size as a grenade's and the COUNT
-  // is the only difference between the two rows. A first pass shipped a white,
-  // double-size row off play's "белый густой дым"; play's answer was "давай
-  // делаем как в движке — в этом же и суть".
-  expect(ROCKET_TRAIL.colour).toEqual(LOB_TRAIL.colour)
-  expect(ROCKET_TRAIL.size).toBe(LOB_TRAIL.size)
-})
-
 test('the first frame lays nothing — there is no segment yet', { tag: '@nodata' }, () => {
   const trail = beginTrail()
   advanceTrail(trail, { x: 0, y: 0, z: 0 })
@@ -76,12 +51,6 @@ test('then a frame’s worth, spread ALONG the step and not heaped at the end', 
   // speed instead of leaving a bead a frame.
   expect(trail.puffs).toHaveLength(3)
   expect(trail.puffs.map((p) => p.x)).toEqual([200, 400, 600])
-  // …and a ROCKET's six over the same step, which is the engine's own difference
-  // between the two arms and the whole of "густой".
-  const rocket = beginTrail(ROCKET_TRAIL)
-  advanceTrail(rocket, { x: 0, y: 0, z: 0 })
-  advanceTrail(rocket, { x: 600, y: 0, z: 0 })
-  expect(rocket.puffs.map((p) => p.x)).toEqual([100, 200, 300, 400, 500, 600])
 })
 
 test('a puff is STILL — type 0x16 carries no velocity and no gravity', { tag: '@nodata' }, () => {

@@ -353,6 +353,7 @@ export const exposeDebug = (core: SceneCore): void => {
       }
     },
     paintJetpack: (part, live) => core.jetpackArt.paint(part, live),
+    jetpack: () => engine.jetpack.state().pack,
     airshipsDrawn: () => {
       root.updateMatrixWorld(true)
       return core.airshipArt.drawn().map((mesh) => {

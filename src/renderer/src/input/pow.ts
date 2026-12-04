@@ -5,6 +5,7 @@
 
 import type { Pig } from '../../../lib/game/game'
 import type { GuidedState } from '../../../lib/game/guided'
+import type { JetpackState } from '../../../lib/game/jetpack'
 import type { ActionEnd } from '../actions/actions'
 import type { PigPlate } from '../contracts/overlay'
 import type { Controller } from './controller'
@@ -225,6 +226,8 @@ export interface DebugHooks {
   /** Take one of its pictures off — `worn`, `exhaust` or `pack`, the values
    * of three/jetpackArt.ts `JetpackPart` — or put it back. */
   paintJetpack(part: 'worn' | 'exhaust' | 'pack', live: boolean): void
+  /** 50's pack as the engine has it, or null when none is up. */
+  jetpack(): JetpackState['pack']
   /** 58 AIR STRIKE's airships as drawn (three/airshipArt.ts): the model's name,
    * the centre and radius of its bounds, world space, and its hull's +x, game
    * space. */

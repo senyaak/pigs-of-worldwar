@@ -85,12 +85,13 @@ strays is [computer-aim.md](computer-aim.md).
 - `[exe]` At a crate its arm takes a new target off the picker,
   0x448F70(pig, 0), from where the pig now stands (0x44544B;
   [computer-walk.md](computer-walk.md) § A blow's walk and a crate's).
-- `[gap]` With the enemy list run out the exe first re-thinks a pig inside
+- `[exe]` With the enemy list run out the exe first re-thinks a pig inside
   to get out, or the head for a heal or a shot that needs no walk, and only
-  then skips or hides (`ai/inside.md`, steps 3 and 4). Those re-thinks list
-  kinds priced 0 here ([#566](https://github.com/senyaak/pigs-of-worldwar/issues/566),
-  [#489](https://github.com/senyaak/pigs-of-worldwar/issues/489)), so the
-  remake's pig skips; HIDE for the espionage family is not built
+  then skips or hides (`ai/inside.md`, steps 3 and 4;
+  [computer-plan.md](computer-plan.md) § When a plan cannot be done).
+  `[gap]` Getting out is priced 0 here
+  ([#566](https://github.com/senyaak/pigs-of-worldwar/issues/566)), so that
+  pig skips; HIDE for the espionage family is not built
   ([#595](https://github.com/senyaak/pigs-of-worldwar/issues/595)).
 
 ## Not built yet

@@ -1,5 +1,5 @@
 // The computer's seat (lib/game/battle/machine.ts): the wait at its turn's
-// head and the late drop of a walk still going. Pure, no Electron.
+// head and the late drop of an order still going. Pure, no Electron.
 //
 // The seat is stepped on a core cut down to what `machineStep` touches: the
 // game's card and clock, the hands, and whether the pig is inside. Each part
@@ -8,16 +8,19 @@
 
 import { test, expect } from '@playwright/test'
 
-import { machineStep } from '../src/lib/game/battle/machine'
+import { machineStep, takeAnswer } from '../src/lib/game/battle/machine'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import type { Pig } from '../src/lib/game/game'
 import type { Order } from '../src/lib/game/orders'
+import type { Decision } from '../src/lib/game/brainPort'
 
 interface Seat {
   core: BattleCore
   /** What the seat did, counted. */
   did: { begun: number; resets: number; steps: number; asks: number }
   game: { starting: boolean; timeLeft: number }
+  /** The acting pig: what it holds. */
+  pig: Pig
 }
 
 const seat = (over: {
@@ -26,7 +29,14 @@ const seat = (over: {
   lastOrder?: Order['kind'] | null
   busy?: boolean
   inside?: boolean
-  inTheAir?: number
+  /** The skill in hand: none unless a test gives one. */
+  holding?: number | null
+  swimming?: boolean
+  /** The brain's half of the late drop's gate as its last decision left it:
+   * open unless a test shuts it. */
+  lateDroppable?: boolean
+  /** The decision the brain hands back when asked, or none. */
+  answer?: Decision | null
 }): Seat => {
   const did = { begun: 0, resets: 0, steps: 0, asks: 0 }
   const game = {
@@ -40,7 +50,8 @@ const seat = (over: {
   }
   const core = {
     game,
-    grenades: { thrown: (): number => over.inTheAir ?? 0 },
+    grenades: { thrown: (): number => 0 },
+    emit: (): void => {},
     tumbles: { has: (): boolean => false },
     indoors: { inside: (): object | null => (over.inside === true ? { id: 1, mount: 'building' } : null) },
     proving: false,
@@ -52,35 +63,36 @@ const seat = (over: {
       step: (): void => {
         did.steps++
       },
+      take: (): void => {},
       outcome: (): null => null,
       refusal: (): null => null
     },
     brain: {
       drop: (): void => {},
       thinking: (): boolean => false,
-      answer: (): null => null,
+      answer: (): Decision | null => over.answer ?? null,
       ask: (): void => {
         did.asks++
       }
     },
     state: {
-      loco: { airborne: null, getUp: 0 },
+      loco: { airborne: null, getUp: 0, swimming: over.swimming ?? false },
       cardSeconds: 0,
       mullSeconds: 0,
       lastOrder: over.lastOrder ?? null,
+      lateDroppable: over.lateDroppable ?? true,
       spent: false
     }
   } as unknown as BattleCore
-  return { core, did, game }
+  const pig = { health: 100, holding: over.holding ?? null } as unknown as Pig
+  return { core, did, game, pig }
 }
-
-const pig = { health: 100 } as unknown as Pig
 
 test('WHEN its turn opens THEN the computer waits 1.5 s before it answers the card', { tag: '@nodata' }, () => {
   // exe: ai/walk.md § The turn, step by step, 0x441571..0x44159F — the input
   // routine stamps the clock at the turn's head and answers nothing for 150
   // hundredths; only then the card's 0x2000 (0x4415E5).
-  const { core, did } = seat({ starting: true })
+  const { core, did, pig } = seat({ starting: true })
   // Steps of exact binary fractions, so the sums are exact: 1.25, 1.375,
   // 1.4375, 1.46875 s and nothing; 1.5 s and the card is answered, once.
   for (const delta of [1.25, 0.125, 0.0625, 0.03125]) {
@@ -94,44 +106,54 @@ test('WHEN its turn opens THEN the computer waits 1.5 s before it answers the ca
   expect(did.asks).toBe(0)
 })
 
-test('WHEN 500 hundredths or less are left THEN a walk still going is dropped', { tag: '@nodata' }, () => {
-  // exe: ai/walk.md § The turn, 0x44165C..0x441689 — with `[game+0x490] −
-  // [game+0x4CC]` at 500 hundredths or less, nothing in hand, the plan is
-  // dropped: "a walk still going five seconds before the end is abandoned".
-  for (const lastOrder of ['walkPath', 'walkTo'] as const) {
+test('R1: WHEN 500 hundredths or less are left THEN an order still going is dropped, whatever it is', { tag: '@nodata' }, () => {
+  // exe: ai/late-drop.md § The gate, 0x44165C..0x441689 — `[game+0x490] −
+  // [game+0x4CC]` at 500 hundredths or less, on any step a plan is carried
+  // out: the plan is dropped, a walk still going included.
+  for (const lastOrder of ['walkPath', 'walkTo', 'turnTo'] as const) {
     const late = seat({ busy: true, lastOrder, timeLeft: 5 })
-    machineStep(late.core, pig, 0.04)
+    machineStep(late.core, late.pig, 0.04)
     expect(late.did.resets).toBe(1)
     expect(late.did.steps).toBe(0)
-    // A hundredth more and the walk goes on.
+    // A hundredth more and the order goes on.
     const early = seat({ busy: true, lastOrder, timeLeft: 5.01 })
-    machineStep(early.core, pig, 0.04)
+    machineStep(early.core, early.pig, 0.04)
     expect(early.did.resets).toBe(0)
     expect(early.did.steps).toBe(1)
   }
 })
 
-test('inside a vehicle or a building the drop comes at 800 hundredths', { tag: '@nodata' }, () => {
-  // exe: ai/walk.md § The turn, 0x44165C..0x441689 — 800 inside a vehicle or
-  // building.
+test('R1: inside a vehicle or a building the drop comes at 800 hundredths', { tag: '@nodata' }, () => {
+  // exe: ai/late-drop.md § The gate, 0x44165C..0x441689 — + 0x12C when
+  // `[pig+0x170]` is set.
   const late = seat({ busy: true, lastOrder: 'walkPath', timeLeft: 8, inside: true })
-  machineStep(late.core, pig, 0.04)
+  machineStep(late.core, late.pig, 0.04)
   expect(late.did.resets).toBe(1)
   const early = seat({ busy: true, lastOrder: 'walkPath', timeLeft: 8.01, inside: true })
-  machineStep(early.core, pig, 0.04)
+  machineStep(early.core, early.pig, 0.04)
   expect(early.did.resets).toBe(0)
   expect(early.did.steps).toBe(1)
   // On foot, 8 s left is not late.
   const foot = seat({ busy: true, lastOrder: 'walkPath', timeLeft: 8 })
-  machineStep(foot.core, pig, 0.04)
+  machineStep(foot.core, foot.pig, 0.04)
   expect(foot.did.resets).toBe(0)
 })
 
-test('with something in the air the late drop waits', { tag: '@nodata' }, () => {
-  // exe: ai/walk.md § The turn, 0x44169B — only when nothing is in hand
-  // (`[game+0x458]`).
-  const { core, did } = seat({ busy: true, lastOrder: 'walkPath', timeLeft: 3, inTheAir: 1 })
-  machineStep(core, pig, 0.04)
-  expect(did.resets).toBe(0)
-  expect(did.steps).toBe(1)
+test('R1: the gate stays shut with something in hand, in the water, or the brain’s half shut', { tag: '@nodata' }, () => {
+  // exe: ai/late-drop.md § The gate — `[game+0x458]` not 0 (0x44169B); the
+  // clip a swim (0x4416A3..0x4416B2); and the brain's: the latch
+  // `[ai+0x494]` (0x44168B) or FIRE pressed `[ai+0x45C]` (0x441693).
+  for (const shut of [{ holding: 19 }, { swimming: true }, { lateDroppable: false }]) {
+    const { core, did, pig } = seat({ busy: true, lastOrder: 'walkPath', timeLeft: 3, ...shut })
+    machineStep(core, pig, 0.04)
+    expect(did.resets).toBe(0)
+    expect(did.steps).toBe(1)
+  }
+})
+
+test('the brain’s half of the gate comes with each decision', { tag: '@nodata' }, () => {
+  const answer: Decision = { order: { kind: 'watch' }, thought: null, lateDroppable: false }
+  const { core, pig } = seat({ lateDroppable: true, answer })
+  takeAnswer(core, pig, 0.04)
+  expect(core.state.lateDroppable).toBe(false)
 })

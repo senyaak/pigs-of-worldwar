@@ -13,6 +13,7 @@
 import type * as THREE from 'three'
 import type { Game, Pig } from '../../../lib/game/game'
 import type { GuidedState } from '../../../lib/game/guided'
+import type { JetpackState } from '../../../lib/game/jetpack'
 import type { PigPlate } from '../contracts/overlay'
 import type { TerrainQuery } from '../../../lib/game/terrain'
 import { controller } from '../input/controller'
@@ -279,6 +280,9 @@ export interface DebugParts {
   paintHeld: (live: boolean) => void
   /** 50 JETPACK as drawn (three/jetpackArt.ts). */
   jetpackDrawn: () => DrawnJetpackParts
+  /** 50's pack as the engine has it — game space — or null when none is up
+   * (lib/game/jetpack.ts): what a spec waits on before a frozen read. */
+  jetpack: () => JetpackState['pack']
   /** Take one of its pictures off, or put it back, until put back: a paint
    * check's with and without. */
   paintJetpack: (part: JetpackPart, live: boolean) => void
@@ -629,6 +633,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       /** The jetpack's pack, worn or flying, and its exhaust, read off what the
        * scene draws (three/jetpackArt.ts). */
       jetpackDrawn: () => parts.jetpackDrawn(),
+      jetpack: () => parts.jetpack(),
       paintJetpack: (part: JetpackPart, live: boolean) => parts.paintJetpack(part, live),
       /** The strike airships, read off what the scene draws (three/airshipArt.ts). */
       airshipsDrawn: () => parts.airshipsDrawn(),
