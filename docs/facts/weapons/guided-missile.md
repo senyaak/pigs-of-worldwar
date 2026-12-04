@@ -85,7 +85,10 @@ it (`three/battle/watch.ts`).
   the blade row**. A computer pig holsters without the put-away (0x49064F)
   and so rides the **thrown row** after drawing a thrown weapon earlier in
   the turn. A mine or a charge laid stamps the blade row on its way
-  (0x494773, 0x494614). `lib/game/handRow.ts`, the `rideBlade` and
+  (0x494773, 0x494614), and so does a jetpack pilot handed back with its turn
+  kept, the jetpack's press flag still up (0x49476C..0x494773,
+  `turns/press-flag.md`): a 16 chosen after the landing, by a player or the
+  computer, is ridden from the blade row. `lib/game/handRow.ts`, the `rideBlade` and
   `rideThrown` views of `three/chase.ts`.
 - `[exe]` **What is drawn** is `WE_ROCKT`, the model both its row and the
   15 ROCKET's name (`weapons/missiles.md`, the rows table;
