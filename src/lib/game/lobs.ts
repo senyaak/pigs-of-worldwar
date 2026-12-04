@@ -107,6 +107,14 @@ export interface Lobs {
    * False when what it holds is not something a pig plants.
    */
   plant(pig: Pig, charge: number): boolean
+  /**
+   * LET ONE GO from no hand at all: `skill`'s row at `at`, on `heading` (this
+   * engine's) and the exe's `aim`, with `charge` behind it, and nobody's — a
+   * strike airship's bomb, which 0x49B5A5 makes with a null owner
+   * (lib/game/airships.ts). No camera rides it and it makes no noise of its
+   * own. False when `skill` has no row.
+   */
+  drop(skill: number, at: Point, heading: number, aim: number, charge: number): boolean
   /** One frame of every grenade in the air or rolling. */
   update(delta: number): void
   /**
@@ -473,6 +481,13 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // commit and play threw it out on sight — "какой ещё файред на динамит".
       // Right: nothing is loosed, nothing reports, and the noise a charge makes
       // is its FUSE rather than its going down (audio/battleAudio.ts).
+      return true
+    },
+    drop(skill, at, heading, aim, charge) {
+      const shot = lob(skill, at, heading, aim, charge, world.random)
+      if (!shot) return false
+      shot.id = named++
+      flying.push(shot)
       return true
     },
     update(delta) {

@@ -1,5 +1,5 @@
-// Where 34 HOMING MISSILE is going — the target a press puts down, and which
-// press does what.
+// Where 34 HOMING MISSILE and 58 AIR STRIKE are going — the target a press
+// puts down, and which press does what.
 //
 // Read whole in `weapons/targeting.md` (the disasm repo): the weapon-in-hand
 // handler 0x493BB0, the FIRE handler's placement block 0x4938C0..0x493A89,
@@ -20,13 +20,24 @@
 // the battle squeals for it.
 
 import { originY } from './body'
+import { SKILL } from './skills'
 import type { Point } from './pose'
 import type { Pig } from './game'
 
 /** The skill this is for. 57, 58 and 59 open the same view (byte map
- * 0x493DC4) but place and fire at one press (0x493F93) — the airstrikes'
- * issues build that. */
+ * 0x493DC4) but place and fire at one press (0x493F93). */
 export const HOMING_SKILL = 34
+
+/** The skills built here that take the targeting view: 34, and 58 AIR STRIKE
+ * (`weapons/fire/airstrike-press.md`). 57 and 59 open it too in the exe; their
+ * own issues add them (#60, #59). */
+const TARGETED: ReadonlySet<number> = new Set([HOMING_SKILL, SKILL.AIR_STRIKE])
+
+/** The PAGE keys' ramp on the strike's bearing: a fresh press turns it 2, each
+ * held frame 2 more, at most 0x40 a frame (0x4962A7, 0x49637B..0x49639D,
+ * `weapons/fire/airstrike-press.md`). */
+export const BEARING_STEP = 2
+export const BEARING_RAMP = 0x40
 
 /** How near a pig — or, with no pig, a vehicle, building, breakable or
  * pickup — must stand to the point for the target to snap onto it: 0x400,
@@ -43,6 +54,9 @@ export enum TargetPress {
   /** The view is down and a target is placed: an ordinary gauge press, whose
    * release fires (0x493A8E, then 0x493EA3 lets it through). */
   Charge = 'charge',
+  /** 58 AIR STRIKE with the view up: the press puts the strike down AND
+   * fires, at once (0x493F93). */
+  Strike = 'strike',
   /** Nothing in hand that targets, or nothing placed to fire at. */
   None = 'none'
 }
@@ -54,6 +68,14 @@ export interface Targeting {
   /** Where the missile will go — kept on the pig (0x49395A) — or null
    * while nothing has been placed. */
   target: Point | null
+  /** The airstrikes' bearing, 4096ths — `[game+0x45E]`, zeroed when a
+   * targeted skill comes into the trotters (0x493C77) and turned by the PAGE
+   * keys while 57..59 is up (0x496358). */
+  bearing: number
+  /** The PAGE keys' ramp `[game+0x308]`, and which way they were held last
+   * frame (−1 PAGE UP, +1 PAGE DOWN, 0 neither). */
+  ramp: number
+  held: number
 }
 
 /** What a placement came to. */
@@ -67,7 +89,7 @@ export interface Placement {
   facing: number
 }
 
-export const createTargeting = (): Targeting => ({ open: false, target: null })
+export const createTargeting = (): Targeting => ({ open: false, target: null, bearing: 0, ramp: 0, held: 0 })
 
 /**
  * A skill has come into the trotters. Every site that puts one into the hand
@@ -76,7 +98,8 @@ export const createTargeting = (): Targeting => ({ open: false, target: null })
  * it down.
  */
 export function takeInHand(state: Targeting, skill: number | null): void {
-  state.open = skill === HOMING_SKILL
+  state.open = skill !== null && TARGETED.has(skill)
+  if (state.open) state.bearing = 0
 }
 
 /** …and put away: the handler's 0 arm for 34 drops the flag first thing
@@ -95,6 +118,9 @@ export function putAway(state: Targeting): void {
  * every time the missile is taken in hand — and the press does nothing.
  */
 export function pressOf(state: Targeting, skill: number | null): TargetPress {
+  // 57..59 reach the fire switch at the press — no gauge — and its arm
+  // 0x493F93 places and fires at once (`weapons/fire/airstrike-press.md`).
+  if (skill === SKILL.AIR_STRIKE) return state.open ? TargetPress.Strike : TargetPress.None
   if (skill !== HOMING_SKILL) return TargetPress.None
   if (state.open) return TargetPress.Place
   return state.target === null ? TargetPress.None : TargetPress.Charge
@@ -184,4 +210,45 @@ export function place(
   state.open = false
   const from = { x: placer.position.x, y: originY(placer.position.y, placer.body), z: placer.position.z }
   return { ...snapped, facing: headingOfYaw(bearingOf(from, snapped.target).yaw) }
+}
+
+/**
+ * The PAGE keys on the airstrikes' bearing, one frame — the targeting arm's
+ * block for 57..59 (0x49633F..0x49642B, `weapons/fire/airstrike-press.md`).
+ * `keys` is −1 for PAGE UP (input bit 0x400, which turns it DOWN), +1 for PAGE
+ * DOWN (0x800, UP), 0 for neither or both. A fresh press sets the ramp to
+ * `BEARING_STEP`, a held one adds as much up to `BEARING_RAMP`; the bearing
+ * moves by the ramp and wraps to a turn.
+ */
+export function turnBearing(state: Targeting, keys: number): void {
+  if (keys !== 0) {
+    state.ramp = keys === state.held ? Math.min(state.ramp + BEARING_STEP, BEARING_RAMP) : BEARING_STEP
+    state.bearing = (state.bearing + keys * state.ramp) & (ANGLE_UNITS - 1)
+  }
+  state.held = keys
+}
+
+/** What the strike's press came to: where the airship goes, the bearing it
+ * comes in on, and the heading the pig turns to, this engine's convention. */
+export interface StrikeOrder {
+  target: Point
+  bearing: number
+  facing: number
+}
+
+/**
+ * The airstrikes' press, 0x493F93: the view's ground point as it is — no snap
+ * (0x497B40 is not called) — kept on the pig with the bearing
+ * (0x493FCF..0x493FE4), the pig turned to face it (0x4940E6..0x4940FD) and the
+ * view closed (0x4941FB).
+ */
+export function strike(state: Targeting, placer: Pig, ground: Point): StrikeOrder {
+  state.target = { x: ground.x, y: ground.y, z: ground.z }
+  state.open = false
+  const from = { x: placer.position.x, y: originY(placer.position.y, placer.body), z: placer.position.z }
+  return {
+    target: { ...state.target },
+    bearing: state.bearing,
+    facing: headingOfYaw(bearingOf(from, state.target).yaw)
+  }
 }
