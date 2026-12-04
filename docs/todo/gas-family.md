@@ -23,7 +23,8 @@ smallest first:
 - **A mad pig riding a mount** drives it: `Pig::Walk` and `Pig::Turn` hand
   over to the carrier in states 3 and 4 (0x46AA4D, 0x46AA68, 0x46AF56).
   Whether a cloud's sweep reaches a riding body at all is not read; the
-  remake's gas touches no pig inside anything.
+  remake's gas touches no pig inside anything
+  ([senyaak/pigs-disasm#311](https://github.com/senyaak/pigs-disasm/issues/311)).
 - **A mad pig thrown out of a wall** faces the way it was thrown
   (`Pig::EjectFromWall`, 0x46FC85..0x46FCAB), where a sane one keeps its own;
   the eject here keeps the facing for everybody (lib/game/locomotion.ts;
