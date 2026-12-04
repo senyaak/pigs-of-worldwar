@@ -106,8 +106,9 @@ export interface DriveState {
   /** Radians; forward is `(sin h, cos h)`, as everywhere else. */
   heading: number
   /** How it leans so far (lib/game/hullLean.ts): the step goes through it
-   * (`driveAxis`). The drive itself never changes it. */
-  readonly lean: HullTilt
+   * (`driveAxis`). A frame that stands leaves it at the lean the hull was
+   * tested at (`DriveWorld.lean`); one that is undone puts it back. */
+  lean: HullTilt
 }
 
 /** The keys, exactly as the walk takes them: -1, 0 or +1 on each axis. */
@@ -119,17 +120,23 @@ export interface DriveIntent {
 export interface DriveWorld {
   query: TerrainQuery
   /**
-   * Whether the hull's BODY, its middle at (x, y, z) and pointing along
-   * `heading`, touches anything solid but itself (lib/game/hullBody.ts,
-   * `hullBlocked`).
+   * Whether the hull's BODY, its middle at (x, y, z), pointing along
+   * `heading` and leaning by `lean`, touches anything solid but itself
+   * (lib/game/hullBody.ts, `hullBlocked`).
    */
-  blocked(x: number, y: number, z: number, heading: number): boolean
+  blocked(x: number, y: number, z: number, heading: number, lean: HullTilt): boolean
   /**
    * The middle of the hull's box, Y-down, once it is SET DOWN at (x, z)
    * pointing along `heading`: on the highest ground under its five probes,
    * however far that is from where it stands (lib/game/hullSetDown.ts).
    */
   setDown(x: number, z: number, heading: number): number
+  /**
+   * How the hull leans once it is LEANED at (x, z) pointing along `heading`,
+   * from `from`, the lean it has so far: one frame's turn toward the ground
+   * under its probes (lib/game/hullLean.ts, 0x49E610).
+   */
+  lean(x: number, z: number, heading: number, from: HullTilt): HullTilt
 }
 
 /** What one frame of driving came to. */
@@ -166,12 +173,16 @@ export interface DriveResult {
  * velocity, no fall, no damage, nothing refused. Driven off a ledge, it is at
  * the bottom on the next frame; driven up a hill, it rides up it.
  *
- * **Touching anything solid takes the WHOLE frame back** — the move, the turn
- * and the height, with no slide along it. `[exe]` § Where it runs, 0x49E7A0:
- * the hull's box is swept where it moved to, before it is set down
- * (0x49E7CE), and again after (0x49E82A); a contact with anything that is not
- * the ground either time puts back its position, its height and its rotation
- * (saved at 0x49BA54, restored at 0x49BE25).
+ * **…and it LEANS there** (0x49E808, lib/game/hullLean.ts), before its box is
+ * tested again.
+ *
+ * **Touching anything solid takes the WHOLE frame back** — the move, the turn,
+ * the height and the lean, with no slide along it. `[exe]` § Where it runs,
+ * 0x49E7A0: the hull's box is swept where it moved to at the height and lean
+ * it began with (0x49E7CE), and again once it is set down and leaned
+ * (0x49E82A); a contact with anything that is not the ground either time puts
+ * back its position, its height and its rotation, the lean being part of that
+ * rotation (saved at 0x49BA54, restored at 0x49BE25).
  *
  * **The world's EDGE holds each coordinate on its own.** `[exe]`
  * `objects/vehicles.md` § The motion routine, 0x49BC3D..0x49BC8C: the new x
@@ -203,14 +214,16 @@ export function driveStep(
     if (Math.abs(toX) < WORLD_LIMIT) x = toX
     if (Math.abs(toZ) < WORLD_LIMIT) z = toZ
   }
-  if (world.blocked(x, state.y, z, heading)) return { moved: false, undone: true, wet: wetNow() }
+  if (world.blocked(x, state.y, z, heading, state.lean)) return { moved: false, undone: true, wet: wetNow() }
   const y = world.setDown(x, z, heading)
-  if (world.blocked(x, y, z, heading)) return { moved: false, undone: true, wet: wetNow() }
+  const lean = world.lean(x, z, heading, state.lean)
+  if (world.blocked(x, y, z, heading, lean)) return { moved: false, undone: true, wet: wetNow() }
   const moved = x !== state.x || z !== state.z
   state.heading = heading
   state.x = x
   state.y = y
   state.z = z
+  state.lean = lean
   return { moved, undone: false, wet: wetNow() }
 }
 
