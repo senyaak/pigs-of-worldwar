@@ -16,9 +16,13 @@ import { GAUGE_STEP } from '../src/lib/game/gauge'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
+import { originY } from '../src/lib/game/body'
 import { createHomingAim } from '../src/lib/game/homingAim'
 import type { HomingAim, TargetPose } from '../src/lib/game/homingAim'
 import { SNAP_REACH, TargetPress, headingOfYaw } from '../src/lib/game/targeting'
+import { HandRow, TURN_ROW, switchedRow } from '../src/lib/game/handRow'
+import { BLADE_REST, THROWN_REST, openTargetView, restingCamera } from '../src/lib/game/targetView'
+import type { RestingView } from '../src/lib/game/targetView'
 import { modeOf } from '../src/lib/game/controls'
 import type { Situation } from '../src/lib/game/controls'
 import type { Point } from '../src/lib/game/pose'
@@ -35,6 +39,9 @@ import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 const HOMING = 34
 const GRENADE = 24
 const RIFLE = 7
+/** Whose turn it is, `switchedRow`'s third argument. */
+const PLAYER = false
+const COMPUTER = true
 
 /** Pigs standing at these points on flat ground at 0, all facing +x — the
  * exe's yaw 0, which is this engine's heading π/2 (`headingOfYaw`). */
@@ -72,26 +79,25 @@ const after = (aim: HomingAim, pig: Pig, frames: number): TargetPose => {
 }
 
 test.describe('R1 the view — taking 34 in hand sends the camera up over the pig', () => {
-  test('from the chase it comes to rest on frame 17, about 14900 over the pig', { tag: '@nodata' }, () => {
-    // exe: weapons/fire/targeting-camera.md § Where it settles — from mode 0
-    // the replay settles on frame 17 at 1645 back and 14904 up, and from
-    // then on nothing moves while the cursor stays put (0x4A2D79).
+  test('from mode 4’s thrown row it comes to rest on frame 15, about 14900 over the pig', { tag: '@nodata' }, () => {
+    // exe: weapons/fire/targeting-camera.md § Where it settles — from mode 4
+    // on the thrown row (3500 at column 692, look-above 0xAC) the replay
+    // settles on frame 15 at 1650 back and 14903 up, and from then on nothing
+    // moves while the cursor stays put (0x4A2D79).
     const [pig] = field({ x: 0, z: 0 })
     const { aim } = rig([pig])
-    aim.hand(pig, null, HOMING)
+    aim.hand(pig, HOMING, HandRow.Thrown)
     expect(aim.open()).toBe(true)
-    const at16 = { ...poseOf(aim).camera }
-    for (let k = 1; k < 16; k++) frame(aim, pig)
+    for (let k = 1; k < 14; k++) frame(aim, pig)
     const before = { ...poseOf(aim).camera }
     frame(aim, pig)
-    const rest = poseOf(aim)
+    const rest = { ...poseOf(aim) }
     expect(rest.camera).not.toEqual(before)
     for (let k = 0; k < 20; k++) frame(aim, pig)
     expect(poseOf(aim).camera).toEqual(rest.camera)
-    expect(at16).not.toEqual(rest.camera)
-    // exe: 0x4A0960 with row 9's 15000; the replay's 14904 over and 1645 back.
-    expect(Math.abs(rest.camera.y - 14904)).toBeLessThanOrEqual(2)
-    expect(Math.abs(rest.camera.x + 1645)).toBeLessThanOrEqual(2)
+    // exe: 0x4A0960 with row 9's 15000; the replay's 14903 over and 1650 back.
+    expect(Math.abs(rest.camera.y - 14903)).toBeLessThanOrEqual(2)
+    expect(Math.abs(rest.camera.x + 1650)).toBeLessThanOrEqual(2)
     expect(rest.camera.z).toBe(0)
     // exe: 0x4A2BF3 — looking down at 83–84°.
     const down = 90 - (((rest.pitch + 0x400) & 0xfff) * 360) / 4096
@@ -99,30 +105,6 @@ test.describe('R1 the view — taking 34 in hand sends the camera up over the pi
     expect(down).toBeLessThan(84)
     // It never swings round: the old camera's bearing, the pig's own yaw.
     expect(rest.yaw).toBe(0)
-  })
-
-  test('from a thrown weapon in hand it arrives two frames sooner, on frame 15', { tag: '@nodata' }, () => {
-    // exe: the replay from mode 4 (3500 at column 692, look-above 0xAC) —
-    // which 0x493BB0 put the camera in for the grenade 34 replaced.
-    const [pig] = field({ x: 0, z: 0 })
-    const { aim } = rig([pig])
-    aim.hand(pig, GRENADE, HOMING)
-    const before = { ...after(aim, pig, 14).camera }
-    const rest = { ...after(aim, pig, 2).camera }
-    expect(rest).not.toEqual(before)
-    expect(after(aim, pig, 10).camera).toEqual(rest)
-    expect(Math.abs(rest.x + 1650)).toBeLessThanOrEqual(2)
-  })
-
-  test('…and from a gun, which leaves the chase standing, on frame 17', { tag: '@nodata' }, () => {
-    // exe: weapon-in-hand-camera.md — a gun changes nothing (0x493c9d).
-    const [pig] = field({ x: 0, z: 0 })
-    const { aim } = rig([pig])
-    aim.hand(pig, RIFLE, HOMING)
-    const before = { ...after(aim, pig, 16).camera }
-    const rest = { ...after(aim, pig, 2).camera }
-    expect(rest).not.toEqual(before)
-    expect(after(aim, pig, 10).camera).toEqual(rest)
   })
 
   test('the walk keys do nothing until it has arrived; after, the camera slides after the cursor', { tag: '@nodata' }, () => {
@@ -133,8 +115,8 @@ test.describe('R1 the view — taking 34 in hand sends the camera up over the pi
     const [pig] = field({ x: 0, z: 0 })
     const still = rig([pig])
     const pushed = rig([pig])
-    still.aim.hand(pig, null, HOMING)
-    pushed.aim.hand(pig, null, HOMING)
+    still.aim.hand(pig, HOMING, TURN_ROW)
+    pushed.aim.hand(pig, HOMING, TURN_ROW)
     for (let k = 1; k < 10; k++) {
       frame(still.aim, pig)
       frame(pushed.aim, pig, 1, 1)
@@ -156,9 +138,90 @@ test.describe('R1 the view — taking 34 in hand sends the camera up over the pi
     // exe: 0x493BB0 — the mode-9 arm 0x493C29 is 34's and the airstrikes'.
     const [pig] = field({ x: 0, z: 0 })
     const { aim } = rig([pig])
-    aim.hand(pig, null, RIFLE)
+    aim.hand(pig, RIFLE, TURN_ROW)
     expect(aim.open()).toBe(false)
     expect(aim.pose()).toBeNull()
+  })
+})
+
+test.describe('#471 R1 a menu switch — the view opens from mode 4 on the row putting the old skill away left', () => {
+  // exe: weapons/fire/weapon-in-hand-stamp.md § Its ten callers — opening
+  // the skill menu calls 0x493BB0(0) on the skill in hand (0x492A6E), whose
+  // put-away stamps mode 4's blade row (0x49F6F0 with 0: 0x493D2A, 0x493D0F)
+  // for every drawn skill but 62; choosing 34 then takes it in hand from
+  // there (0x49339E). With empty hands the camera is mode 4 on the last
+  // stamped row, the blade's from the turn's start (0x48FB2E, 0x48FB51), and
+  // never the chase (weapons/fire/empty-hand-camera.md). The battle composes
+  // the row as lib/game/battle/hands.ts does: `switchedRow`, then `hand`.
+  const THROWN = 19
+  const SHORT_RANGE = 62
+
+  /** Skills taken in hand one after another from the turn's start, by a
+   * player or the computer; the row standing when the last was taken. */
+  const rowAfter = (computer: boolean, ...skills: (number | null)[]): HandRow => {
+    let row = TURN_ROW
+    let was: number | null = null
+    for (const now of skills) {
+      row = switchedRow(was, now, computer, row)
+      was = now
+    }
+    return row
+  }
+
+  /** Where the view stands on the frame it opens, from `row` at rest behind
+   * a pig at the origin facing yaw 0 — the camera mode 9 takes over
+   * (0x49F78C) and the approach's first frame (0x49FDC7). */
+  const openedFrom = (pig: Pig, row: RestingView): TargetPose => {
+    const subject = { x: pig.position.x, y: -originY(pig.position.y, pig.body), z: pig.position.z }
+    const from = restingCamera(subject, 0, row)
+    const view = openTargetView(from.camera, from.look, from.tilt, subject)
+    return { camera: view.camera, yaw: view.yaw, pitch: view.pitch }
+  }
+
+  /** The view a pig opens with 34 taken after `skills`. */
+  const opened = (computer: boolean, ...skills: (number | null)[]): TargetPose => {
+    const [pig] = field({ x: 0, z: 0 })
+    const { aim } = rig([pig])
+    aim.hand(pig, HOMING, rowAfter(computer, ...skills, HOMING))
+    return poseOf(aim)
+  }
+
+  const [pig] = field({ x: 0, z: 0 })
+
+  test('a player switching from 19 GRENADE opens it from the blade row, 1500 / 800', { tag: '@nodata' }, () => {
+    // exe: the put-away's default arm, 0x49F6F0(0) at 0x493D2A, writes
+    // 1500 and 800 (0x49F6FE) over the thrown row 19 stamped (0x493C89).
+    expect(opened(PLAYER, THROWN)).toEqual(openedFrom(pig, BLADE_REST))
+    expect(opened(PLAYER, THROWN)).not.toEqual(openedFrom(pig, THROWN_REST))
+  })
+
+  test('…and from a gun, which took no camera of its own, the same', { tag: '@nodata' }, () => {
+    // exe: a gun taken in hand changes nothing (0x493C9D), but it is drawn,
+    // and its put-away is the same default arm (0x493D2A).
+    expect(opened(PLAYER, THROWN, RIFLE)).toEqual(openedFrom(pig, BLADE_REST))
+  })
+
+  test('with empty hands, from mode 4 on the turn’s blade row', { tag: '@nodata' }, () => {
+    // exe: every turn stamps the blade row and snaps to mode 4 (0x48FB2E,
+    // 0x48FB51); 0x493BB0 returns at 0x493BBC with no skill in hand, and
+    // none of the four calls that take mode 0 leaves it standing when the
+    // pig can move (0x4661D8, 0x49766C, 0x49738F, 0x464BBD:
+    // weapons/fire/empty-hand-camera.md).
+    expect(opened(PLAYER)).toEqual(openedFrom(pig, BLADE_REST))
+    expect(opened(COMPUTER)).toEqual(openedFrom(pig, BLADE_REST))
+  })
+
+  test('62 put away leaves the row where it stood', { tag: '@nodata' }, () => {
+    // exe: 62 takes 0x493C9D in hand and 0x493D3D away — no stamp, no mode.
+    // A computer pig that took 19 and then 62 keeps 19's thrown row.
+    expect(opened(PLAYER, THROWN, SHORT_RANGE)).toEqual(openedFrom(pig, BLADE_REST))
+    expect(opened(COMPUTER, THROWN, SHORT_RANGE)).toEqual(openedFrom(pig, THROWN_REST))
+  })
+
+  test('a computer pig puts nothing away: from 19 it opens from the thrown row', { tag: '@nodata' }, () => {
+    // exe: the computer holsters the old skill itself (0x49064F, 0x490654)
+    // and calls only 0x493BB0(1) for the new one (0x49067D).
+    expect(opened(COMPUTER, THROWN)).toEqual(openedFrom(pig, THROWN_REST))
   })
 })
 
@@ -168,7 +231,7 @@ test.describe('R2 place, then fire — the first press puts the target down', ()
   const arrived = (other: { x: number; z: number }) => {
     const [shooter, mark] = field({ x: 0, z: 0 }, other)
     const { aim, events } = rig([mark])
-    aim.hand(shooter, null, HOMING)
+    aim.hand(shooter, HOMING, TURN_ROW)
     after(aim, shooter, 20)
     return { shooter, mark, aim, events }
   }
@@ -239,7 +302,7 @@ test.describe('R2 the presses in the fire ladder', () => {
     const [shooter, mark] = field({ x: 0, z: 0 }, { x: 0, z: 500 })
     shooter.holding = HOMING
     const { aim } = rig([mark])
-    aim.hand(shooter, null, HOMING)
+    aim.hand(shooter, HOMING, TURN_ROW)
     after(aim, shooter, 20)
     const fired: { charge: number; target: Point | null }[] = []
     let barks = 0
@@ -326,7 +389,7 @@ test.describe('R3 put away — the view closes and nothing is placed', () => {
     // reaches 0x4938C0, so no target.
     const [pig] = field({ x: 0, z: 0 })
     const { aim, events } = rig([pig])
-    aim.hand(pig, null, HOMING)
+    aim.hand(pig, HOMING, TURN_ROW)
     after(aim, pig, 5)
     aim.putAway()
     expect(aim.open()).toBe(false)
@@ -341,8 +404,8 @@ test.describe('R3 put away — the view closes and nothing is placed', () => {
     // (lib/game/targeting.ts, `takeInHand`).
     const [pig] = field({ x: 0, z: 0 })
     const { aim } = rig([pig])
-    aim.hand(pig, null, HOMING)
-    aim.hand(pig, HOMING, GRENADE)
+    aim.hand(pig, HOMING, TURN_ROW)
+    aim.hand(pig, GRENADE, HandRow.Blade)
     expect(aim.open()).toBe(false)
     expect(aim.target()).toBeNull()
   })
