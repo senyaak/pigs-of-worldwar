@@ -97,9 +97,9 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   the engine lands it on the ground only. The exe's landing on an object goes
   behind the gate 0x479AD0 (senyaak/pigs-disasm#127).
 - `[exe]` **The doused pack sinks 32 a frame for 25 frames** (16 in this
-  world, `fromExeY`) and is gone with nothing to show for it: no burst, no
-  hit camera, no ground mark (0x435FA8..0x435FF0, 0x4357F9, 0x435975). The
-  turn's wait holds for it (0x435F97).
+  world, `fromExeY`) and is gone with no burst, no hit camera and no ground
+  mark (0x435FA8..0x435FF0, 0x4357F9, 0x435975). The turn's wait holds for it
+  (0x435F97). What is seen of it is below.
 - `[exe]` **Once armed, it bursts on any body it touches**: a pig, a building,
   a vehicle, a prop or a crate sends it to the same burst as a landing — the
   boom, the pilot lifted and thrown, the twenty points, the turn ended
@@ -199,7 +199,25 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   at once and its particles go, while the dark smoke stays on the pack
   (0x435DF8 finishes the first effect parented to it, 0x21); and the pack is
   drawn on its own from then (0x435DE9), as the map's row 435 `RPACK` nose
-  along its flight, trailing the rocket's smoke (0x435E1B, effect 0x14).
+  along its flight, trailing the rocket's smoke (0x435E1B, effect 0x14,
+  [rocket-trail.md](rocket-trail.md)).
+- `[exe]` **A pack ridden into the water is never drawn**: its draw flag
+  stays 0 from 0x432557, and the douse arm 0x437CCE..0x437E58 writes none
+  (`weapons/jetpack-doused.md` § What is on screen while the pack sinks), so
+  the pack the player sees stays on the pilot's back. It has no rocket trail
+  (0x435E1B is the let-go's alone). The douse finishes the grey jet (0x21,
+  0x437E0B) and the dark smoke 0x22 follows the pack down for its 25 frames,
+  from 150 below the contact, then lays no more and fades over 20 frames
+  (0x48A607). `lib/game/packLook.ts`; `unit/jetpackDoused.spec.ts`,
+  `e2e/002/jetpack-doused.spec.ts`.
+- `[exe]` **A pack let go and then doused is drawn sinking**: as `RPACK`,
+  sliding straight down in the pose of its last move (the sinking frames
+  return before the turn to its movement, 0x435FEA), its alpha the sink
+  counter times five — from 125 to nothing — and no shadow
+  (0x45E1DD..0x45E1F7, 0x45E343). The douse finishes its dark smoke 0x22
+  (the let-go already took 0x21), and the rocket's trail rides it down.
+  Whether a let-go pack ever meets water slowly or plunging enough to douse
+  is open in the note.
 - `[exe]` **The burst draws as effect 0x52, parameter row 1** — the bazooka's
   near-black cloud and grey jets, not a grenade's fireball (0x434F91,
   `effects/parameters.md`).

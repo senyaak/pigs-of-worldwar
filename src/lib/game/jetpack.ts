@@ -172,8 +172,12 @@ interface Pack {
   /** Frames of sinking left once the water has put it out, `[pack+0x86]`;
    * nought while it flies. */
   sinking: number
-  /** Who rides it, or null once let go. */
+  /** Who rides it, or null once let go or doused. */
   pilot: Pig | null
+  /** Whether its pilot LET GO of it: the one store that draws it on its own
+   * (`[+0x30] = 1`, 0x435DE9). The douse lets go of the pilot too, but never
+   * writes that flag (0x437CCE..0x437E58, `weapons/jetpack-doused.md`). */
+  letGo: boolean
   /** Who launched it, for the kill it makes. */
   by: number
   /** A blast's sweep has reached it: state 6, set by its effect arm in any
@@ -211,10 +215,11 @@ export interface PackState {
   launch: number
   age: number
   live: boolean
-  /** Whether it has been LET GO of: from then on it is drawn on its own
+  /** Whether its pilot LET GO of it: from then on it is drawn on its own
    * (`[+0x30] = 1`, 0x435DE9), its grey jet is finished (0x435DF8) and it
    * trails the rocket's smoke (0x435E1B). Until then the pig's own RPACK is
-   * the picture (0x432557). */
+   * the picture (0x432557) — a pack ridden into the water included, whose
+   * douse writes no draw flag (lib/game/packLook.ts). */
   cut: boolean
   /** Frames of sinking left once the water has put it out (0x435F8E). */
   sinking: number
@@ -556,6 +561,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
         gravity: false,
         sinking: 0,
         pilot: pig,
+        letGo: false,
         by: pig.id,
         struck: false
       }
@@ -581,6 +587,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       aim(pack, LET_GO_SPEED)
       pack.gravity = true
       pack.pilot = null
+      pack.letGo = true
       pack.cuttable = false
       pack.timer = LET_GO_TIMER
       pack.live = false
@@ -650,7 +657,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
           launch: pack.launch,
           age: pack.age,
           live: pack.live,
-          cut: pack.pilot === null,
+          cut: pack.letGo,
           sinking: pack.sinking
         },
         pilot: pack.pilot
