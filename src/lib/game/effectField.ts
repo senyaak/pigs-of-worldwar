@@ -16,6 +16,7 @@ import {
   BREAK_EFFECT,
   DUST_EFFECT,
   LANDING_DUST_EFFECT,
+  FREEZE_GAS_EFFECT,
   GAS_EFFECT,
   GUIDED_EFFECT,
   HEAL_EFFECT,
@@ -32,6 +33,7 @@ import {
 import type { Effect, HitEffect } from './effects'
 import type { Point } from './pose'
 import type { Random } from './random'
+import { GasCloud } from './gasCloud'
 
 export interface EffectField {
   /** Something took a hand-to-hand hit here (game space, Y-down). */
@@ -60,9 +62,10 @@ export interface EffectField {
   /** A flying pig's hard landing raises its ring (lib/game/landing.ts). */
   landingDust(at: Point): void
   /** …and a GAS canister let a little cloud go here — effect 0x5E, thirty
-   * green blobs hanging where they were born (lib/game/effects.ts). One per
-   * puff; the plume is a chain of these along the canister's path. */
-  gas(at: Point): void
+   * green blobs hanging where they were born, or the freeze's cyan 0x5D
+   * (lib/game/effects.ts). One per puff; the plume is a chain of these along
+   * the canister's path. */
+  gas(at: Point, cloud: GasCloud): void
   /** …and something went into WATER here. Effect 0x0E, row 2: three bright
    * rings and a white cloud. Pass the WATER LINE, not where the thing is — the
    * engine's own arm snaps its y to the surface. */
@@ -124,7 +127,8 @@ export function createEffectField(random: Random = Math.random): EffectField {
       void live.push(beginEffect(BLASTS.find((one) => one.id === effect) ?? BLAST_EFFECT, at)),
     dust: (at) => void live.push(beginEffect(DUST_EFFECT, at)),
     landingDust: (at) => void live.push(beginEffect(LANDING_DUST_EFFECT, at)),
-    gas: (at) => void live.push(beginEffect(GAS_EFFECT, at)),
+    gas: (at, cloud) =>
+      void live.push(beginEffect(cloud === GasCloud.Freeze ? FREEZE_GAS_EFFECT : GAS_EFFECT, at)),
     splash: (at) => void live.push(beginEffect(SPLASH_EFFECT, at)),
     update(delta) {
       for (const effect of live) advanceEffect(effect, delta, random)

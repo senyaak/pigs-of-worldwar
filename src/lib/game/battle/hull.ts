@@ -6,7 +6,7 @@ import { driveStep, hullTurn } from '../drive'
 import { HULL_SHAPES, hullContacts } from '../hullBody'
 import type { HullContact } from '../hullBody'
 import { leanDriven, leanDrivenTo } from '../hullLean'
-import { boxHeight, setDownBox } from '../hullSetDown'
+import { bodyOf, boxHeight, setDownBox } from '../hullSetDown'
 import type { Pig } from '../game'
 import type { Building } from '../indoors'
 import { createLocomotion } from '../locomotion'
@@ -69,8 +69,11 @@ export const driveHull = (
       // …and SET DOWN on the ground under its five probes, turned by its yaw
       // and the lean it has so far: the exe sets it down before that frame's
       // lean (0x49E7FC, then 0x49E808; lib/game/hullSetDown.ts).
+      // The height it is set down from is the one the frame began with: the
+      // box has not moved yet (0x49E720 reads the body's own height).
       setDown: (x, z, heading) => {
-        const box = setDownBox({ x, z, turn: hullTurn(heading) }, driving.lean, shape, height, ground)
+        const was = bodyOf(driving.box, shape)
+        const box = setDownBox({ x, z, turn: hullTurn(heading) }, driving.lean, shape, height, ground, was)
         return (box.top + box.bottom) / 2
       },
       // …and LEANED there, before the box is tested again (0x49E808, then

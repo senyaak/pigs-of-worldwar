@@ -14,6 +14,7 @@ import { sargeAtTurnStart } from '../sergeant'
 import { pickupCap } from '../skipLadder'
 import type { BattleCore } from './core'
 import { watchable } from './ending'
+import { enterMissedTurn } from './missedTurn'
 import { standing } from './sargeBeat'
 
 /**
@@ -69,7 +70,7 @@ export const announceTurn = (core: BattleCore): void => {
  * notice there is nothing left to knock down.
  */
 export const handOver = (core: BattleCore): void => {
-  const { game, indoors, hides, poison, emit, state } = core
+  const { game, indoors, hides, poison, freeze, emit, state } = core
   // Side 0 is OURS — the campaign's own, which `spawnTeams` orders first off
   // the map's player bit — and the verdict tells it apart from the rest the
   // way the exe's two counters do (lib/game/endOfGame.ts).
@@ -106,6 +107,12 @@ export const handOver = (core: BattleCore): void => {
   // On the proving ground a crate taken last turn stands in its place again,
   // whoever's turn this is, ahead of the card (lib/game/scenery.ts).
   core.scenery.turnStarted()
+  // **CAN THE SIDE'S NEXT PIG ACT AT ALL?** `Pig::CanTakeTurn` (0x46A7C0),
+  // asked BEFORE the per-turn pass below (0x48F8E0, the pass at 0x48F91F):
+  // false on the freeze's bit, and then the side MISSES this turn — mode 3,
+  // the card, and the next side (lib/game/battle/missedTurn.ts). The pass
+  // still runs on the frozen pig, and it is the pass that thaws it.
+  const missing = freeze.frozen(game.currentPig)
   // **THE DISGUISE DROPS AT THE TOP OF THE PIG'S OWN TURN** — the same
   // per-turn pass the poison rides (0x470425 in 0x4703A0): a round of
   // cover, no more (lib/game/hide.ts).
@@ -118,6 +125,10 @@ export const handOver = (core: BattleCore): void => {
   // `buildingHeal`). The order matters where both apply — a poisoned pig in
   // a MASH tent is topped up and then pays its ten.
   indoors.turnStarted(game.currentPig)
+  // **THE FREEZE THAWS**, next in the same pass (0x4703D2..0x470403, after
+  // the tent at 0x4703BD and before the poison at 0x47040A): the pig whose
+  // slot this is has paid its one turn (lib/game/freeze.ts).
+  freeze.turnStarted(game.currentPig)
   // **THE POISON BITES AT THE TOP OF THE PIG'S OWN TURN** — the exe's
   // per-turn pass (0x4703A0, lib/game/poison.ts): ten points, before the
   // card, so the health the announcement reads is the health the turn
@@ -125,6 +136,10 @@ export const handOver = (core: BattleCore): void => {
   // already what ends a turn (the ranOut test below), which is the FAQ's
   // own wording: a poisoned pig under ten dies the moment it takes its turn.
   poison.turnStarted(game.currentPig)
+  if (missing) {
+    enterMissedTurn(core)
+    return
+  }
   ladderAtTurnStart(core)
   announceTurn(core)
 }

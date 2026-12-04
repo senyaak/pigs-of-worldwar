@@ -594,9 +594,10 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     focus: (pig) => focus(core, pig),
     dropping: () => state.now.dropping,
     plates: (width, height, lift) =>
-      squad.plates(host.camera, width, height, lift, game.players.indexOf(game.currentPlayer), (pig) =>
-        engine.poison.poisoned(pig)
-      ),
+      squad.plates(host.camera, width, height, lift, game.players.indexOf(game.currentPlayer), (pig) => ({
+        poisoned: engine.poison.poisoned(pig),
+        frozen: engine.freeze.frozen(pig)
+      })),
     numbers: (width, height) => projectDamage(state.now.numbers, host.camera, root, width, height),
     still: () => state.now.still,
     eye: () => eye(core),

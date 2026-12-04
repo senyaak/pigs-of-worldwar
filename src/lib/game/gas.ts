@@ -1,11 +1,11 @@
-// The POISON GAS canister's STREAM — skill 26, and what its clouds do to a
-// pig they wash over.
+// The GAS canisters' STREAM — 26 POISON and 24 FREEZE — and what their clouds
+// do to a pig they wash over.
 //
-// A gas grenade flies and rolls like any other (its row is in grenade.ts,
-// `gas: true`), and everything special about it is here. The exe's projectile
-// update has an every-5th-frame dispatcher (0x4365a2, byte map 0x436D08), and
-// kind 28's arm (0x4366d6) spawns effect 0x5E at the canister's own position
-// from **frame 15** of the flight on — so a full fuse lets go a couple of
+// A gas grenade flies and rolls like any other (its row is in grenade.ts, whose
+// `gas` names the cloud), and everything special about it is here. The exe's
+// projectile update has an every-5th-frame dispatcher (0x4365a2, byte map
+// 0x436D08), and kind 28's arm (0x4366d6) spawns effect 0x5E at the canister's
+// own position from **frame 15** of the flight on — so a full fuse lets go a couple of
 // dozen little clouds, and a rolling canister DRAWS A LINE of them. The
 // destructor spawns one last 0x5E and pops (I_BULIT1 at half volume,
 // 0x432d83); there is **no 0x54 blast and no push** — the row's force is nil.
@@ -22,6 +22,13 @@
 // The poison itself — ten a turn, for ever, cured by any heal — is
 // lib/game/poison.ts.
 //
+// FREEZE is the same canister in everything but its numbers and its cloud
+// (`weapons/gas.md` § FREEZE): kind 26's arm 0x436628 spawns 0x5D off its own
+// row, the destructor's slot 26 (0x435AD4) one last 0x5D and the same pop, and
+// the 0x5D touch (0x477919) is TWENTY flat with no falloff call, the same
+// Sneeze and squeal, per-throw mask `[pig+0x3B1] & 2` — and the freeze bit on
+// every touch (lib/game/freeze.ts).
+//
 // The read end to end is `weapons/gas.md` in the disasm repo (2026-08-27).
 // Pigs only: whether a dummy answers a 0x5E is unread, and a dummy takes no
 // turns to be poisoned on.
@@ -30,6 +37,7 @@
 
 import { blastRange, blastShare, lobOf } from './grenade'
 import type { Lobbed } from './grenade'
+import { GasCloud } from './gasCloud'
 import { fromExeFrames } from './ballistics'
 import { DAMAGE_UNIT } from './projectile'
 import { hurtPig, isDead } from './health'
@@ -51,8 +59,10 @@ export const SNEEZE_CLIP = 37
 export interface GasWorld {
   pigs: () => Pig[]
   training: boolean
-  /** The bit the cloud leaves on a pig (lib/game/poison.ts). */
+  /** The bit each cloud leaves on a pig: 0x5E's poison (lib/game/poison.ts),
+   * 0x5D's freeze (lib/game/freeze.ts). */
   poison: { afflict(pig: Pig): void }
+  freeze: { afflict(pig: Pig): void }
 }
 
 export interface Gas {
@@ -79,18 +89,28 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
    * exe's `[pig+0x3b1]` mask, held per canister since a throw is one. */
   const serviced = new Map<number, Set<number>>()
 
+  /** Which status a cloud's touch sets — the arm of `Pig::OnHitObject` its id
+   * takes (0x477919 for 0x5D, 0x477b25 for 0x5E). */
+  const statusOf = (cloud: GasCloud): GasWorld['poison'] =>
+    cloud === GasCloud.Freeze ? world.freeze : world.poison
+
   /** One cloud, born at the canister's own spot: the picture, then the sweep. */
   const puff = (shot: Lobbed): void => {
     const row = lobOf(shot.skill)
-    if (!row) return
+    if (!row || row.gas === undefined) return
+    const cloud = row.gas
     const at = { x: shot.x, y: shot.y, z: shot.z }
-    emit({ kind: 'gasPuffed', at })
+    emit({ kind: 'gasPuffed', at, cloud })
     const paid = serviced.get(shot.id) ?? new Set<number>()
     serviced.set(shot.id, paid)
     const reach = blastRange(row)
-    // Fifteen points FLAT — the row's damage over the health unit; the
-    // falloff is only the gate, which is why there is no share in the amount.
+    // Fifteen points FLAT for the poison, twenty for the freeze — the row's
+    // damage over the health unit. The poison's falloff is only the gate, and
+    // the freeze's arm calls none at all; the sweep's own sphere, radius plus
+    // body, is where both stop, and that is the rim `blastShare` ends on
+    // (lib/game/grenade.ts). So no share in the amount, and one gate for both.
     const points = row.damage / DAMAGE_UNIT
+    const status = statusOf(cloud)
     for (const pig of world.pigs()) {
       // A body that is gone — inside a shelter, off the field — is not in the
       // cloud, whatever the distance says (the same skip the hands make,
@@ -106,7 +126,7 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
       const away = Math.hypot(body.x - at.x, body.y - at.y, body.z - at.z)
       if (blastShare(away, reach) <= 0) continue
       // The bit goes on (or is refreshed) for EVERYONE the cloud reaches…
-      world.poison.afflict(pig)
+      status.afflict(pig)
       // …and the fifteen is paid once per throw.
       if (paid.has(pig.id)) continue
       paid.add(pig.id)

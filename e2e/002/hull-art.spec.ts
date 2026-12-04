@@ -22,7 +22,7 @@ import { HULL_SHAPES } from '../../src/lib/game/hullBody'
 import { leanBasis } from '../../src/lib/game/hullFrame'
 import { levelLean } from '../../src/lib/game/hullLean'
 import { hullProbes } from '../../src/lib/game/hullProbes'
-import { setDownBody, setDownInPlace } from '../../src/lib/game/hullSetDown'
+import { bodyOf, setDownBody, setDownInPlace } from '../../src/lib/game/hullSetDown'
 import { mountCentre } from '../../src/lib/game/mountCentre'
 import { boxOf } from '../../src/lib/game/obstacles'
 import { MODEL_SCALE } from '../../src/lib/game/scale'
@@ -135,7 +135,7 @@ const flatTanks = (): { id: number; ground: number; body: number }[] => {
       return ground(box.x + p.x, box.z + p.z)
     })
     if (under.some((height) => Math.abs(height - under[0]) > 1e-9)) return []
-    return [{ id: one.id, ground: under[0], body: setDownBody(box, levelLean(), shape, ground) }]
+    return [{ id: one.id, ground: under[0], body: setDownBody(box, levelLean(), shape, ground, bodyOf(box, shape)) }]
   })
 }
 

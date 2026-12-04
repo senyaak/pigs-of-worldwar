@@ -177,13 +177,15 @@ export function createHud(canvas: HTMLCanvasElement): Hud {
     const wanted = JSON.stringify([
       LAYOUT.dial.green,
       LAYOUT.plate.heart.colour,
-      LAYOUT.plate.heart.poisoned
+      LAYOUT.plate.heart.poisoned,
+      LAYOUT.plate.heart.frozen
     ])
     if (wanted === dash.painted) return
     dash.painted = wanted
     dash.fans = await Promise.all(dash.white.fans.map((wedge) => tinted(wedge, LAYOUT.dial.green)))
     heart = await tinted(dash.white.heart, LAYOUT.plate.heart.colour)
     dash.sickHeart = await tinted(dash.white.heart, LAYOUT.plate.heart.poisoned)
+    dash.coldHeart = await tinted(dash.white.heart, LAYOUT.plate.heart.frozen)
     // The heal's letters take the same colour its heart does, so nudging one in
     // the console moves both.
     dash.healFont = await loadFont(TEXT_FONT, { colour: LAYOUT.plate.heart.colour })

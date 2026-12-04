@@ -259,6 +259,9 @@ export const LAYOUT = {
     heart: {
       colour: [248, 64, 152] as [number, number, number],
       poisoned: [96, 200, 72] as [number, number, number],
+      /** The FROZEN pig's: the exe's own index 2 of the status table,
+       * (100,100,230) (0x4CF2A0, `weapons/gas.md` § FREEZE). */
+      frozen: [100, 100, 230] as [number, number, number],
       scale: 2
     },
     /**

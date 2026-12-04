@@ -32,6 +32,7 @@ import { pressTicks } from './pressView'
 import { airDrop, fling, motionOf } from './battle/flight'
 import { tiltBarrel } from './battle/gun'
 import { focus, handOver, openingDrop } from './battle/handover'
+import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
 import { advanceHands } from './battle/hands'
 import { rideBeat } from './battle/ride'
 import { steerMissile } from './battle/steer'
@@ -74,6 +75,7 @@ import type { Mines } from './mines'
 import type { Point } from './pose'
 import type { Pockets } from './pickpocket'
 import type { Poison } from './poison'
+import type { Freeze } from './freeze'
 import type { Reaction } from './reaction'
 import type { Random } from './random'
 import type { Scenery } from './scenery'
@@ -149,6 +151,9 @@ export interface BattleParts {
   /** …and what the gas's bit costs the acting pig at the top of its own turn
    * (lib/game/poison.ts). */
   poison: Poison
+  /** …and the freeze's bit, which the handover asks of the side's next pig
+   * (lib/game/freeze.ts). */
+  freeze: Freeze
   /** …and what a pig does about having been hurt, when the turn has played out
    * (lib/game/reaction.ts). */
   reaction: Reaction
@@ -230,6 +235,9 @@ export interface BattleView {
   /** The SERGEANT is making his end-of-turn remark, and the camera belongs to
    * the pig that earned it (lib/game/sergeant.ts). */
   sergeant: boolean
+  /** A side is MISSING its turn — the card ">S MISSES A TURN!" is up, the
+   * exe's mode 3 (lib/game/battle/missedTurn.ts). */
+  missing: boolean
   /** The MISSION being over, and which pig the tour is on — the exe's mode 2
    * (lib/game/endOfGame.ts). Null for as long as there is a game to play. */
   ending: EndOfGame | null
@@ -305,6 +313,9 @@ export interface Battle {
     ending: boolean
     /** The opening drop is still in the air, and answers only the chute cut. */
     dropping: boolean
+    /** A side is missing its turn, and any key past two seconds cuts the
+     * card (lib/game/missedTurn.ts). */
+    missing: boolean
     starting: boolean
     locked: boolean
     charging: boolean
@@ -323,6 +334,11 @@ export interface Battle {
    * on screen long enough to read.
    */
   beginTurn(): void
+  /**
+   * Any key while a side is MISSING its turn: it only offers the press — the
+   * card's first two seconds take none (lib/game/missedTurn.ts).
+   */
+  cutMissedTurn(): void
   /**
    * End the beat at the END of a turn now, handing over on the spot.
    *
@@ -479,6 +495,8 @@ export function createBattle(parts: BattleParts): Battle {
     // The beat at the end of a turn (mode 13), then the sergeant's remark.
     if (walkAwayBeat(core, delta)) return
     if (sargeBeat(core, delta)) return
+    // A side missing its turn: the card, then the next side's handover.
+    if (missedTurnBeat(core, delta)) return
     // A doused jetpack's pilot wading ashore: mode 13 with the turn kept.
     if (wadeBeat(core, delta)) return
     // The turn clock, and a dead acting pig: either ends the turn.
@@ -576,6 +594,7 @@ export function createBattle(parts: BattleParts): Battle {
     aim: () => (weaponOf(state.holding).aims ? sights.angle() : null),
     situation: () => situationOf(core),
     beginTurn: () => game.beginTurn(),
+    cutMissedTurn: () => offerMissedTurnKey(core),
     cutTurnBeat() {
       if (state.walkAway === null) return
       state.walkAway = null

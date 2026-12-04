@@ -83,10 +83,16 @@ export const exposeDebug = (core: SceneCore): void => {
       if (!pig) throw new Error(`no pig ${id} to poison`)
       engine.poison.afflict(pig)
     },
+    freeze: (id) => {
+      const pig = game.players.flatMap((player) => player.pigs).find((one) => one.id === id)
+      if (!pig) throw new Error(`no pig ${id} to freeze`)
+      engine.freeze.afflict(pig)
+    },
     plates: (width, height) =>
-      squad.plates(host.camera, width, height, 0, game.players.indexOf(game.currentPlayer), (pig) =>
-        engine.poison.poisoned(pig)
-      ),
+      squad.plates(host.camera, width, height, 0, game.players.indexOf(game.currentPlayer), (pig) => ({
+        poisoned: engine.poison.poisoned(pig),
+        frozen: engine.freeze.frozen(pig)
+      })),
     hotseat: (on) => {
       link.hotseat = on ?? !link.hotseat
       console.info(
@@ -107,6 +113,7 @@ export const exposeDebug = (core: SceneCore): void => {
     sounds: () => sounds.played(),
     barks: () => sounds.spoken(),
     still: () => battle.view().still,
+    missing: () => battle.view().missing,
     strings: () => assets.strings,
     swinging: () => swings.running(),
     strike: () => swings.lastStrike(),

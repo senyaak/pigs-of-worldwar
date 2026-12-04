@@ -42,10 +42,10 @@ export const show = (core: SceneCore, delta: number): void => {
     state.now.lobs.filter((one) => isPlanted(one.skill) && one.fuse >= 0).map((one) => one.fuse),
     delta
   )
-  // …and a GAS canister streaming: the hiss runs while one is live and a
-  // doused one (fuse −1) has gone quiet (lib/game/gas.ts).
+  // …and a GAS canister streaming, poison or freeze: the hiss runs while one
+  // is live and a doused one (fuse −1) has gone quiet (lib/game/gas.ts).
   sounds.gasHissing(
-    state.now.lobs.some((one) => lobOf(one.skill)?.gas === true && one.fuse >= 0),
+    state.now.lobs.some((one) => lobOf(one.skill)?.gas !== undefined && one.fuse >= 0),
     delta
   )
   // …and the war beyond the map's edge, which nothing on the field causes
