@@ -27,8 +27,10 @@ test('the roller flies as WE_ROLL, row 419', { tag: '@nodata' }, () => {
 
 test('the gas grenades fly as WE_SMOK2, rows 414..416', { tag: '@nodata' }, () => {
   // exe: objects/name-table.md — 24 is id 414, 25 is 415, 23 and 26 share 416,
-  // and rows 414, 415 and 416 of 0x4D9680 are all `WE_SMOK2`.
-  expect(GAS.map((skill) => lobOf(skill)?.id)).toEqual([416, 414, 415, 416])
+  // and rows 414, 415 and 416 of 0x4D9680 are all `WE_SMOK2`. 23 has no lob
+  // row of its own: no player can get it (docs/facts/weapons/reachable.md,
+  // #222 closed not planned), so only 24..26 are thrown.
+  expect([24, 25, 26].map((skill) => lobOf(skill)?.id)).toEqual([414, 415, 416])
   for (const skill of GAS) expect(projectileModel(skill), `skill ${skill}`).toBe('WE_SMOK2')
   // …and what is in the HAND for all four is another model, `WE_SMOKE`
   // (weapons/hand-models.md, WEAPON_MODEL 16), which is the point of the entry.

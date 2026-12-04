@@ -26,10 +26,13 @@
   pig sneezes at the end of each of its turns. The rest of that pass is not
   built: the brushoff of a pig hurt with no bit up (kinds 0..3, 0x4723BA), and
   the camera's visit to whoever it finds (modes 15..17).
-- `[exe]` `[play]` **23 CONFUSION GAS does nothing when used.** Neither of the PC
-  exe's two fire dispatchers has an arm for it (`weapons/fire/hero-five.md`,
-  0x469580). Play, asked whether it did anything in the original, 2026-11-28: "я
-  даже не в курсе что за газ)" — no memory of it, so the exe decides
-  (senyaak/pigs-disasm#26). What a press of it still shows — the clip, the slot,
-  the turn — is being read, senyaak/pigs-disasm#61. `[gap]` The remake bursts it
-  as a stand-in (row 23, `lib/game/grenade.ts`) until #222.
+- `[exe]` `[measured]` **23 CONFUSION GAS does nothing, because no player can
+  get it.** It is met nowhere in the shipped game — no class kit, no crate on
+  any of the 61 maps, no drop, no mount ([reachable.md](reachable.md), #129,
+  pinned by `e2e/000/skill-sources.spec.ts`) — and neither of the PC exe's two
+  fire dispatchers has an arm for it (`weapons/fire/hero-five.md`, 0x469580).
+  Play, asked whether it did anything in the original, 2026-11-28: "я даже не в
+  курсе что за газ)" — no memory of it, so the exe decides
+  (senyaak/pigs-disasm#26). Nothing is built for it: the grenade table
+  (`lib/game/grenade.ts`) has no row 23, so a press of it is answered by
+  nothing.

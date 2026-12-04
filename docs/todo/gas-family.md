@@ -13,10 +13,6 @@ build). Still open, smallest first:
   because the idle cycle is not modelled at all (`docs/facts/animation.md`).
 - **24 FREEZE, 25 MADNESS** — rows corrected, statuses not built: both burst
   as plain stand-ins.
-- **23 CONFUSION does nothing when used**, as in the PC exe — play's ruling,
-  2026-11-28 ([../facts/weapons/gas.md](../facts/weapons/gas.md)). It still
-  bursts as a stand-in; what a press of it shows is being read
-  (senyaak/pigs-disasm#61) and the build is senyaak/pigs-of-worldwar#222.
 - **Skill 41 GAS SHELL** (`artgas`) streams the same clouds off the same
   numbers — lands with the artillery, whenever that is.
 - **The AI does not know a PLUME lingers**: it prices the throw and the
