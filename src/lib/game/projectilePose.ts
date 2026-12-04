@@ -27,21 +27,27 @@ const ONE_TURN = 0xfff
 
 /**
  * The rows whose +0x26 is 1, by kind: turned to their movement every frame
- * they move (`weapons/fire/projectile-pose.md`, the reader 0x4361F2).
+ * they move (`weapons/fire/projectile-pose.md`, the reader 0x4361F2). The
+ * byte is row +0x26 of the table at 0x4C2030, 40 bytes a kind; it is 1 on
+ * "bullets, darts, rockets and shells" (`weapons/mines.md` § +0x26):
  *
- * - **10**, the BAZOOKA's rocket (byte 0x4C21E6);
+ * - **0**, 31 AIRBURST (byte 0x4C2056), and **1**, 32 SUPER AIRBURST
+ *   (0x4C207E);
+ * - **2**, the airship's bomb (0x4C20A6);
+ * - **10**, the BAZOOKA's rocket (0x4C21E6);
+ * - **11**, the MORTAR's sub-shell (0x4C220E);
  * - **34**, the GUIDED MISSILE (0x4C25A6), and **35**, the HOMING MISSILE
  *   (0x4C25CE);
  * - **42**, the MORTAR's shell (0x4C26E6);
- * - **46**, the 15 ROCKET's round (0x4C2786).
+ * - **46**, the 15 ROCKET's round (0x4C2786);
+ * - **48**, **49** and **51**, the tank's airburst, bazooka and mortar
+ *   (0x4C27D6, 0x4C27FE, 0x4C284E).
  *
- * 0 on every grenade (rows 24..33 and 37) and every mine and charge (38..41,
- * 52, 53) — `weapons/mines.md` § +0x26 — so those fly in their birth pose.
- * The lobs' other rows — the airbursts' kinds 0 and 1, the airship's bomb 2,
- * the mortar's sub-shell 11 and the tank's 48, 49 and 51 — are not read for
- * this byte yet, and fly in their birth pose here until they are.
+ * 0 on every grenade (kinds 24..33 and 37) and every mine and charge (38..41,
+ * 52, 53), so those fly in their birth pose. Every lob row of
+ * lib/game/grenade.ts is one or the other.
  */
-export const TURNS_TO_FLIGHT: ReadonlySet<number> = new Set([10, 34, 35, 42, 46])
+export const TURNS_TO_FLIGHT: ReadonlySet<number> = new Set([0, 1, 2, 10, 11, 34, 35, 42, 46, 48, 49, 51])
 
 /** Whether a row of this kind is turned to its movement every frame it moves. */
 export const turnsToFlight = (kind: number): boolean => TURNS_TO_FLIGHT.has(kind)

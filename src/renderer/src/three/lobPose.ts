@@ -31,8 +31,8 @@ export const wearBirthPose = (mesh: THREE.Object3D, pose: BirthPose): void => {
 
 /**
  * Pose a lob's mesh as the exe has it this frame: born in its aim's pose, and
- * — for a row whose +0x26 is 1, the bazooka's rocket and the mortar's shell —
- * turned nose first along its movement whenever it moves. Both are written
+ * — for a row whose +0x26 is 1, every lob but the grenades, mines and charges
+ * (lib/game/projectilePose.ts) — turned nose first along its movement whenever it moves. Both are written
  * every frame: the meshes are a pool, and a slot may have worn another pose
  * last frame.
  */

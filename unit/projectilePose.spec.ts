@@ -15,7 +15,7 @@
 import { test, expect } from '@playwright/test'
 import { Matrix4, Object3D, Vector3 } from 'three'
 
-import { BOMBLET, lob, lobOf } from '../src/lib/game/grenade'
+import { AIRSHIP_BOMB, BOMBLET, SUB_SHELL, lob, lobOf } from '../src/lib/game/grenade'
 import { birthPose, turnsToFlight } from '../src/lib/game/projectilePose'
 import type { LobShot } from '../src/lib/game/snapshot'
 import { facingRadians, flightFacing } from '../src/lib/game/flightFacing'
@@ -72,13 +72,29 @@ const GRENADE = 19
 const MORTAR = 28
 const BAZOOKA = 29
 
-test('R1: the mortar’s shell and the bazooka’s rocket turn to their flight; no grenade or charge does', { tag: '@nodata' }, () => {
+test('R1: the mortar’s shell and every other rocket and shell turn to their flight; no grenade or charge does', { tag: '@nodata' }, () => {
   // exe: weapons/fire/projectile-pose.md — +0x26 is 1 on the mortar's kind 42
   // (byte 0x4C26E6) and the bazooka's kind 10 (0x4C21E6).
   expect(lobOf(MORTAR)?.kind).toBe(42)
   expect(turnsToFlight(42)).toBe(true)
   expect(lobOf(BAZOOKA)?.kind).toBe(10)
   expect(turnsToFlight(10)).toBe(true)
+  // exe: row +0x26 of the table at 0x4C2030 (40 bytes a kind) is 1 on every
+  // other lob that is a rocket or a shell (weapons/mines.md § +0x26: "bullets,
+  // darts, rockets and shells") — each skill, its kind and the byte read.
+  for (const [skill, kind, byte] of [
+    [31, 0, 0x4c2056], // AIRBURST
+    [32, 1, 0x4c207e], // SUPER AIRBURST
+    [AIRSHIP_BOMB, 2, 0x4c20a6],
+    [SUB_SHELL, 11, 0x4c220e],
+    [47, 48, 0x4c27d6], // the tank's airburst
+    [48, 49, 0x4c27fe], // the tank's bazooka
+    [49, 51, 0x4c284e] // the tank's mortar
+  ]) {
+    expect(lobOf(skill)?.kind, `skill ${skill}`).toBe(kind)
+    expect(0x4c2030 + kind * 40 + 0x26, `kind ${kind}'s byte`).toBe(byte)
+    expect(turnsToFlight(kind), `skill ${skill}, kind ${kind}`).toBe(true)
+  }
   // exe: weapons/mines.md § +0x26 — 0 on every grenade (rows 24..33, 37) and
   // every mine and charge (38..41, 52, 53).
   for (const skill of [19, 20, 21, 22, 24, 25, 26, 27, 30, 33, BOMBLET, 37, 38]) {

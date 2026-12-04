@@ -69,16 +69,19 @@
   the model built Y-flipped (0x45E3F5), its file −y end, the nose, points
   along the movement, and the fins stand as that turn stands them: tilted
   over from upright, then swung round to the heading
-  (`weapons/fire/projectile-pose.md`). +0x26 is 1 on 15's kind 46 and 16's
-  kind 34, on the bazooka's kind 10 and on the mortar's shell, kind 42 (byte
-  0x4C26E6). `lib/game/flightFacing.ts` works out the two angles,
-  `three/noseAlong.ts` turns the mesh; the bazooka's and the mortar's
-  `WE_BAZZ` go through it too, by their row's kind
-  (`lib/game/projectilePose.ts`, `TURNS_TO_FLIGHT`).
+  (`weapons/fire/projectile-pose.md`). +0x26 — row +0x26 of the table at
+  0x4C2030, 40 bytes a kind — is 1 on 15's kind 46 and 16's kind 34, on the
+  bazooka's kind 10 and on the mortar's shell, kind 42 (byte 0x4C26E6), and on
+  every other lob that is a rocket or a shell: the airbursts' kinds 0 and 1
+  (0x4C2056, 0x4C207E), the airship's bomb 2 (0x4C20A6), the mortar's
+  sub-shell 11 (0x4C220E) and the tank's 48, 49 and 51 (0x4C27D6, 0x4C27FE,
+  0x4C284E). `lib/game/flightFacing.ts` works out the two angles,
+  `three/noseAlong.ts` turns the mesh; every such lob goes through it too, by
+  its row's kind (`lib/game/projectilePose.ts`, `TURNS_TO_FLIGHT`).
   `e2e/002/rocket-model.spec.ts` finds the rocket on the canvas with its nose
   and its fins so, for 15 and for 16 after a turn;
   `e2e/002/projectile-pose.spec.ts` finds the mortar's shell so.
-- `[exe]` **Everything else flies in the pose it was born in.** The
+- `[exe]` **A grenade, mine or charge flies in the pose it was born in.** The
   constructor turns every projectile's 3×3 to `Rx(pitch) · Ry(yaw)` of the aim
   it was handed, each kept to one turn (0x432371, 0x43234D, 0x432369), and
   nothing else writes a flying shot's 3×3 (`weapons/fire/projectile-pose.md`
@@ -90,7 +93,5 @@
   The lob carries its aim (`Lobbed.aim`), the snapshot the pose
   (`LobShot.pose`), and `three/lobPose.ts` turns the mesh;
   `unit/projectilePose.spec.ts` and `e2e/002/projectile-pose.spec.ts` check
-  it. The airbursts' kinds 0 and 1, the airship's bomb 2, the mortar's
-  sub-shell 11 and the tank's 48, 49 and 51 have no reading of +0x26 yet, so
-  they fly in their birth pose here. A contact's spin is the physics' (#392),
+  it. A contact's spin is the physics' (#392),
   and how a laid charge lies is #368: the remake still stands one on its end.

@@ -228,8 +228,8 @@ export function createGrenadeArt(
         mesh.visible = true
         const at = where(shot)
         // How it SITS in the air: in the pose it was born in, and nose first
-        // along its movement for a row with +0x26 set — the bazooka's rocket
-        // and the mortar's shell (three/lobPose.ts;
+        // along its movement for a row with +0x26 set — the rockets and shells,
+        // not the grenades (three/lobPose.ts;
         // `weapons/fire/projectile-pose.md`). A charge that was PUT somewhere
         // stands on its end instead (`STAND`), the remake's pose; how the
         // exe lays one is senyaak/pigs-of-worldwar#368.

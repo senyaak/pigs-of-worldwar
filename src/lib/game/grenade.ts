@@ -887,8 +887,8 @@ export interface Lobbed {
 
 // A thrown thing does NOT tumble in the air. The constructor turns it to
 // `Rx(pitch) · Ry(yaw)` of its aim and nothing turns a grenade's row after
-// that while it flies; a row with +0x26 set, the bazooka's rocket and the
-// mortar's shell, is turned to its movement instead
+// that while it flies; a row with +0x26 set — the rockets and shells, the
+// bazooka's, the mortar's, the airbursts' — is turned to its movement instead
 // (`weapons/fire/projectile-pose.md`; lib/game/projectilePose.ts). What a
 // contact's spin does to the pose is the physics' (#392).
 
