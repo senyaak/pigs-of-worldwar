@@ -51,9 +51,11 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   `unit/pathField.spec.ts`.
 - `[gap]` Nothing in this engine knocks a piece of scenery loose (the wake
   0x4A9720, `objects/breakable-wake.md` § What wakes a piece at rest), so a
-  floor or roof is loose only by damage; and the engine keeps no boots as an
-  object, so a dead pig's boots, a ring of 89 in the exe
-  (`objects/breakable-box.md`), do not mark the grid.
+  floor or roof is loose only by damage
+  ([#590](https://github.com/senyaak/pigs-of-worldwar/issues/590)).
+- `[gap]` The engine keeps no boots as an object, so a dead pig's boots, a
+  ring of 89 in the exe (`objects/breakable-box.md`), do not mark the grid
+  ([#591](https://github.com/senyaak/pigs-of-worldwar/issues/591)).
 - `[exe]` The search tries the straight line first; when it is blocked, a
   depth-first search of steps of two tiles (one beside a run of three deck
   tiles), at most 31 cells deep, for a route of at most two runs along the
