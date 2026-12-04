@@ -33,3 +33,17 @@ An `[exe-fix]` is not a departure and not an open question: it is not
   `// exe-fix: ai/walk.md § The refusal, 0x461AD8..0x461B0F`), pinned by
   `unit/pathSearch.spec.ts`; the walk it lets run is
   [computer-walk.md](computer-walk.md).
+
+  The walk it lets run reads two fields the exe never writes before it reads
+  them: on the PC its walk is refused first, so nothing shows. Each gets the
+  value its reader and its writers name (senyaak/pigs-disasm#277,
+  `ai/walk-state.md` § What the two early reads expect):
+  - `[ai+0x116]`, the bearing the side last aimed on, before the side's
+    first aim of the battle: the bearing from the pig to its target in the
+    solver's measure, what the aim stores once it runs, without its error
+    (0x448598; `lib/game/shotWalk.ts`, `shotPoint`);
+  - `[pig+0x80]`, the pig this one last dealt with, before its first write:
+    0, the exe's own "no one" (0x447C3C; `lib/game/walkMemory.ts`,
+    `dealtBy`).
+
+  Pinned by `unit/shotWalk.spec.ts` and `unit/grunt.spec.ts`.
