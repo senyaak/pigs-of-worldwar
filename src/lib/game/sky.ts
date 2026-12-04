@@ -201,3 +201,16 @@ export function weatherFor(map: string): 'snow' | 'rain' | null {
   const mood = moodOf(map)
   return mood === 0 ? 'snow' : mood === 5 ? 'rain' : null
 }
+
+/** The moods whose maps stand their pigs in IDLE COLD, clip 75; the rest — the
+ * desert, sunny and sunset ones, and anything past 8 — take IDLE HOT, 76. The
+ * battle's setup writes the byte the idle picker reads, `[game+0x328]`, as 1
+ * for moods 0, 2, 3, 4, 5 and 7 and 0 for 1, 6, 8 and anything over 8, through
+ * the switch at 0x496878 (table 0x496C70, the writes 0x49687F and 0x496888);
+ * the picker turns 1 into 75 (0x472290..0x472299, `anim/idle.md`). */
+const COLD_IDLE_MOODS: ReadonlySet<number> = new Set([0, 2, 3, 4, 5, 7])
+
+/** Whether a map's pigs stand about in the cold stand rather than the hot one. */
+export function idleColdFor(map: string): boolean {
+  return COLD_IDLE_MOODS.has(moodOf(map))
+}

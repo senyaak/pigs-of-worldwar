@@ -457,6 +457,26 @@ export const exposeDebug = (core: SceneCore): void => {
           : null
       }
     },
+    // ANY pig's clip as the snapshot carries it and the bones its MESH wears —
+    // the renderer's own word on what is drawn, for a pig nobody is driving
+    // (e2e/002/idle-stance.spec.ts).
+    poseOf: (id) => {
+      const worn = state.now.pigs.find((one) => one.id === id)
+      const bones = squad.of(id)?.mesh.bones ?? []
+      return {
+        clip: worn?.clip ?? null,
+        elapsed: worn?.clipElapsed ?? 0,
+        bones: bones.map(
+          (one) =>
+            [one.quaternion.x, one.quaternion.y, one.quaternion.z, one.quaternion.w] as [
+              number,
+              number,
+              number,
+              number
+            ]
+        )
+      }
+    },
     walkAway: () => battle.view().walkAway,
     sergeant: () => battle.view().sergeant,
     sargeSpoken: () => sounds.sargeSpoken(),

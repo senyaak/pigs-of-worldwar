@@ -303,6 +303,13 @@ export interface DebugHooks {
     foot: [number, number, number] | null
     drawn: [number, number, number, number] | null
   }
+  /** Any pig's clip, off the snapshot, and every bone its MESH wears, HIR
+   * order — what is drawn, for a pig nobody is driving (three/battle.ts). */
+  poseOf(pig: Pig['id']): {
+    clip: number | null
+    elapsed: number
+    bones: [number, number, number, number][]
+  }
   /** Every pig's health, in turn order. Water takes FRACTIONS of a point
    * (lib/game/drowning.ts), so this is not always whole. */
   health(): { name: string; health: number }[]

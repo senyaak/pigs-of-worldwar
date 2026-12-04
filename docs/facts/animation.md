@@ -26,18 +26,37 @@
   40%. `lib/game/clips.ts` plays everything at a flat 25; `movement/stride.js`
   is the measurement.
 
-- `[gap]` **The idle CYCLE is not modelled** — a standing pig loops clip 27 and
-  nothing else. The 80-byte table at 0x4d7300 that a spent repeat count steps
-  into turned out to be per-WEAPON, not per-pig: record 1 and 2 play "Sword /
-  Knife", 22 plays "Using Grenade", and record 0 (no weapon) is empty, which is
-  why an unarmed pig falls straight through it. So it lands with the weapons,
-  not before. What a pig does while it stands about — the "Choosing idle anim
-  from scratch" string — is READ (2026-09-15, `anim/idle.md`): one frame in
-  eight the standing state re-picks, and an armed healthy pig gets clip 27
-  every time; the variety (a look around, the second standing cycle, the hero
-  classes' pose, a shiver or a fan on a cold or hot map, a sneeze when
-  poisoned, the cower near a ticking charge, VERY WOUNDED under ten points)
-  belongs to empty hands and to state. Still `[gap]` here.
+- **A pig standing about re-picks its clip at the end of every pass.** The
+  idle picker plays what it picks once, and the standing state asks it again
+  the frame the pass ends; the same clip again starts it over, which rolls the
+  face. Off any other clip — the run it has just stopped, a get-up played out
+  — the pose stands still and one frame in eight it picks from scratch. The
+  pick, first test that holds: hidden in a bush, clip 27 and one pick in 32 a
+  P_SNEEZE; the computer's acting pig before its brain has an order, clip 27
+  with something in hand and 56 without; a weapon drawn that aims, 27;
+  something in hand, 27; a status bit up (poison, freeze, madness), clip 37
+  SNEEZE three times in sixteen and 32 LOOKING GORMLESS otherwise; ten points
+  or fewer, or winded, 29; else `rand % 45`: 40 in 45 clip 27, three a hero's
+  pose (30) or a coin of 28 and 31, one the map's cold or hot stand (75 on the
+  cold, night, ominous and sunrise maps, 76 on the rest), one 56. Every pig
+  standing about takes it, the acting one included; a pig in the water swims
+  instead. `lib/game/idlePick.ts`, `idleCycle.ts`. `[exe]` `anim/idle.md`,
+  0x472040, the standing state 0x46F332..0x46F4C7, the idle set 0x471FC0, the
+  map byte 0x496878.
+- `[gap]` **The turn's own beats still stamp a clip on standing pigs.** The
+  exe asks the picker whenever a pig stands, whatever beat the battle is in
+  (0x46F332..0x46F4C7), and the turn's opening and end play the reaction
+  picker's clips (`anim/idle.md`, 0x472320). The remake puts 27 (29 for the
+  hurt) on at START OF TURN, in the aftermath's wait and at the turn's end,
+  and stands a pig with SKIP TURN in hand in THINKING, a `[play]` clip
+  ([#599](https://github.com/senyaak/pigs-of-worldwar/issues/599)).
+- `[gap]` **Nobody cowers yet.** The picker's fourth test, clip 33, is for a
+  pig in the box round a projectile in flight (`[pig+0x180]`, set by every
+  projectile's update and cleared when one goes off, 0x437650) or flinching
+  from the acting pig walking up (`[pig+0x178]`, 0x471D70, and the arm round
+  0x46EE8C, where the acting pig's own side mutters instead). Neither is
+  modelled, so the test is skipped
+  ([#598](https://github.com/senyaak/pigs-of-worldwar/issues/598)).
 
 - **A pig's FACE is two textures out of `Chars/FACES.MTD`, rolled by a
   picker.** The exe never draws the `eyes000`/`gobs000` a head bakes in on a

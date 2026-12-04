@@ -270,6 +270,10 @@ export type BattleEvent =
   | { kind: 'hid'; pig: PigId }
   /** …and shed it: damage, a fling, death, or its own next turn starting. */
   | { kind: 'revealed'; pig: PigId }
+  /** …and a hidden pig standing about SNEEZES: one pick of its idle in 32,
+   * sound 0x55 P_SNEEZE (0x47204D..0x472098, lib/game/idlePick.ts). `at` is
+   * the pig, where the bush stands. */
+  | { kind: 'bushSneezed'; pig: PigId; at: Point }
   /** A blade met a DISGUISE: the exe diverts the whole strike to a knock on
    * wood — FT_WOOD, no damage, no throw, and not a reveal
    * (lib/game/strikes.ts). */

@@ -8,12 +8,6 @@ build; 24 FREEZE and 25 MADNESS are `docs/facts/weapons/gas.md` § 24 FREEZE and
 § 25 MADNESS). Still open,
 smallest first:
 
-- **The AFFLICTED STANCE.** `Pig::ChooseIdleAnim` gives an empty-handed pig
-  with a status bit up clip 37 SNEEZE when `rand & 0xF <= 2` and clip 32
-  LOOKING GORMLESS otherwise (0x4721d9, `anim/idle.md`), re-picked one frame in
-  eight from the standing state. Here a poisoned or frozen pig stands about
-  like anyone, because the idle cycle is not modelled at all
-  (`docs/facts/animation.md`; [#514](https://github.com/senyaak/pigs-of-worldwar/issues/514)).
 - **MADNESS's three effects**: 0x11 on the body every frame a mad pig is on
   the ground, 0x12 off its head with each shriek, and the fart's 0x24
   (0x46D3F0, 0x46D466, 0x46D4A0). What they look like is not read — both Init
