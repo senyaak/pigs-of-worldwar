@@ -11,7 +11,7 @@ import { test, expect } from '@playwright/test'
 
 import { createAttack } from '../src/lib/game/attack'
 import type { AttackParts } from '../src/lib/game/attack'
-import { EXE_FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { GAUGE_STEP } from '../src/lib/game/gauge'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
@@ -55,7 +55,7 @@ const rig = (pigs: readonly Pig[]): { aim: HomingAim; events: BattleEvent[] } =>
 }
 
 /** One exe frame of the view, with the walk keys as given. */
-const frame = (aim: HomingAim, pig: Pig, walk = 0, turn = 0): void => aim.update(EXE_FRAME_SECONDS, pig, walk, turn)
+const frame = (aim: HomingAim, pig: Pig, walk = 0, turn = 0): void => aim.update(FRAME_SECONDS, pig, walk, turn)
 
 const poseOf = (aim: HomingAim): TargetPose => {
   const pose = aim.pose()
@@ -289,13 +289,13 @@ test.describe('R2 the presses in the fire ladder', () => {
     attack.hold(true)
     expect(attack.begin(shooter, HOMING)).toBe('used')
     expect(attack.charging()).toBe(true)
-    for (let k = 0; k < 20; k++) attack.update(EXE_FRAME_SECONDS, shooter, HOMING)
+    for (let k = 0; k < 20; k++) attack.update(FRAME_SECONDS, shooter, HOMING)
     expect(fired).toEqual([])
     // …and the release arms the fuse, at whose end it fires with the charge
     // the gauge reached — twenty-one frames of 0x50, the release's own frame
     // included (lib/game/attack.ts) — at the target the first press placed.
     attack.hold(false)
-    for (let k = 0; k < 40 && fired.length === 0; k++) attack.update(EXE_FRAME_SECONDS, shooter, HOMING)
+    for (let k = 0; k < 40 && fired.length === 0; k++) attack.update(FRAME_SECONDS, shooter, HOMING)
     expect(fired).toEqual([{ charge: 21 * GAUGE_STEP, target: { x: 0, y: 0, z: 500 } }])
     expect(barks).toBe(1)
   })

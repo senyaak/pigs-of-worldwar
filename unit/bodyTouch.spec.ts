@@ -19,7 +19,7 @@ import { test, expect } from '@playwright/test'
 
 import { createLobs } from '../src/lib/game/lobs'
 import { SUB_SHELL } from '../src/lib/game/grenade'
-import { EXE_FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
@@ -109,7 +109,7 @@ function range(pigs: Pig[], from: Point): {
       const shot = lobs.all()[lobs.all().length - 1]
       const path: Point[] = []
       for (let i = 0; i < 1200 && bursts().length === 0; i++) {
-        lobs.update(EXE_FRAME_SECONDS)
+        lobs.update(FRAME_SECONDS)
         path.push({ x: shot.x, y: shot.y, z: shot.z })
       }
       return { path, bursts: bursts(), lobs }
@@ -228,9 +228,9 @@ test('a round still ARMING goes through a pig, and goes off on it once armed', {
   expect(lobs.throwOne(thrower, FLAT, 0)).toBe(true)
   const blasts = (): number => events.filter((one) => one.kind === 'blasted').length
   // exe: weapons/cluster.md, 0x438462 asks for state 2: nothing in the arming frame.
-  lobs.update(EXE_FRAME_SECONDS / 2)
+  lobs.update(FRAME_SECONDS / 2)
   expect(blasts()).toBe(0)
-  lobs.update(EXE_FRAME_SECONDS)
+  lobs.update(FRAME_SECONDS)
   expect(blasts()).toBe(1)
 })
 

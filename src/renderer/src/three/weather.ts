@@ -11,7 +11,7 @@
 
 import * as THREE from 'three'
 import type { Texture } from '../api'
-import { EXE_FRAME_SECONDS } from '../../../lib/game/ballistics'
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 
 /** `cmp ebp,80h` — the loop's own bound, and the count of quads handed over. */
 export const FLAKES = 128
@@ -255,8 +255,8 @@ export function buildWeather({ scene, camera, kind, images, seed = 0x5eed }: Wea
       owed += delta
       let spent = false
       let frames = 0
-      while (owed >= EXE_FRAME_SECONDS && frames < 8) {
-        owed -= EXE_FRAME_SECONDS
+      while (owed >= FRAME_SECONDS && frames < 8) {
+        owed -= FRAME_SECONDS
         frames++
         step(fallStep, driftStep, spent ? 0 : dFall, spent ? 0 : dDrift)
         spent = true
@@ -288,7 +288,7 @@ export function buildWeather({ scene, camera, kind, images, seed = 0x5eed }: Wea
       // the layer changes nothing while the camera is still) — that IS the
       // exe's, and 32 flakes really do move as one. Scattered over the screen
       // it does not show; stepped 1/30th at a time it does.
-      const into = owed / EXE_FRAME_SECONDS
+      const into = owed / FRAME_SECONDS
       for (let i = 0; i < FLAKES; i++) {
         const flake = flakes[i]
         const m = reach - (i & 3)

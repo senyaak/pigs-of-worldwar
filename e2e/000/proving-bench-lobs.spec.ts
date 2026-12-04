@@ -33,7 +33,7 @@ import { OFF_THE_LINE_Z, benchInstalled, inHand, openBench, standAt, standOff, s
 import type { Bench } from '../bench'
 import { GAME_DIR } from '../launch'
 import { AIM_LOB } from '../../src/lib/game/aim'
-import { EXE_FRAME_SECONDS, PLAIN_GRAVITY, fromExeSpeed } from '../../src/lib/game/ballistics'
+import { FRAME_SECONDS, PLAIN_GRAVITY, fromExeSpeed } from '../../src/lib/game/ballistics'
 import { originY } from '../../src/lib/game/body'
 import type { Pig } from '../../src/lib/game/game'
 import type { Lobbed } from '../../src/lib/game/grenade'
@@ -58,6 +58,13 @@ const MEDICINE_BALL = 33
  * flat of the strip, where a full one carries it to the map's edge. What a burst does
  * does not read the charge it was thrown with. */
 const HALF_GAUGE = 0.5
+/** The gauge a skill is thrown at to be measured: half, except the ROLLER. Its
+ * material is 4/4096 on both halves (lib/game/grenade.ts, row 22), so it rolls on
+ * at its launch speed until the fuse, and at half a gauge and 25 steps a second
+ * that is past the strip's far end, where no dummy can be stood. A quarter keeps
+ * its burst on the strip. */
+const QUARTER_GAUGE = 0.25
+const gaugeFor = (skill: Skill): number => (skill === ROLLER ? QUARTER_GAUGE : HALF_GAUGE)
 const FULL_GAUGE = 1
 /** Where the mortar is pointed for its burst, 78° up: with no gauge the aim is the
  * whole of its range, and at the 45° it comes up at it lands off the map. */
@@ -161,7 +168,7 @@ async function launchOf(skill: Skill): Promise<{ speed: number; pitch: number; f
   return {
     speed: Math.hypot(shot.vx, vy, shot.vz) / fromExeSpeed(1),
     pitch: Math.atan2(-vy, Math.hypot(shot.vx, shot.vz)),
-    frames: (shot.fuse + shot.age) / EXE_FRAME_SECONDS
+    frames: (shot.fuse + shot.age) / FRAME_SECONDS
   }
 }
 
@@ -171,7 +178,7 @@ async function flightOf(skill: Skill): Promise<Flight> {
   const { engine, heard } = bench
   clearTheStrip(bench)
   takeUp(bench, skill, true)
-  throwIt(bench, HALF_GAUGE)
+  throwIt(bench, gaugeFor(skill))
   const bursts: Burst[] = []
   let children: Lobbed[] = []
   let comeDown: Point | null = null
@@ -258,7 +265,7 @@ async function atTheCore(
   else standAt(bench, target, flight.end.x, flight.end.z)
   target.health = health
   takeUp(bench, skill, true)
-  throwIt(bench, HALF_GAUGE)
+  throwIt(bench, gaugeFor(skill))
   let next = 1
   let heardSoFar = 0
   stepUntil(
@@ -296,7 +303,7 @@ async function atTheRim(
   inside.health = health
   outside.health = health
   takeUp(bench, skill, true)
-  throwIt(bench, HALF_GAUGE)
+  throwIt(bench, gaugeFor(skill))
   stepUntil(
     bench,
     () => blastsHeard(bench).length > 0 || popped(bench),
@@ -364,8 +371,8 @@ test('20 CLUSTER GRENADE: the grenade, then five bomblets of 15 points at 250 a 
   expect(flight.children).toHaveLength(5)
   for (const child of flight.children) {
     expect(Math.hypot(child.vx, child.vy, child.vz) / fromExeSpeed(1)).toBeCloseTo(250, 6)
-    expect(child.fuse / EXE_FRAME_SECONDS).toBeGreaterThanOrEqual(153)
-    expect(child.fuse / EXE_FRAME_SECONDS).toBeLessThanOrEqual(160)
+    expect(child.fuse / FRAME_SECONDS).toBeGreaterThanOrEqual(153)
+    expect(child.fuse / FRAME_SECONDS).toBeLessThanOrEqual(160)
   }
   const pitches = flight.children.map((child) => Math.atan2(-child.vy, Math.hypot(child.vx, child.vz)))
   // exe: weapons/cluster.md, 0x432AAE: one dead vertical at 0x400; 0x4329C1: four at 0x3E8.
@@ -580,7 +587,7 @@ test('28 MORTAR and 29 BAZOOKA go off on a dummy in the way', async () => {
     standAt(bench, target, flight.comeDown.x, flight.comeDown.z)
     target.health = STOUT
     takeUp(bench, skill, true)
-    throwIt(bench, HALF_GAUGE)
+    throwIt(bench, gaugeFor(skill))
     stepUntil(bench, () => blastsHeard(bench).length > 0, `skill ${skill} goes off`)
     const [burst] = blastsHeard(bench)
     const centre = { x: target.position.x, y: originY(target.position.y, target.body), z: target.position.z }

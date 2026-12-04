@@ -27,7 +27,7 @@ import {
   detectsMines
 } from '../../src/lib/game/mines'
 import { FUSE_JITTER, fuseSeconds, isPlanted, lobOf } from '../../src/lib/game/grenade'
-import { EXE_FRAME_SECONDS, fromExeFrames } from '../../src/lib/game/ballistics'
+import { FRAME_SECONDS, fromExeFrames } from '../../src/lib/game/ballistics'
 import { layerFires, layerSights, weaponLayer } from '../../src/lib/game/controls'
 import { PLANTED_SECONDS, endsTurn, hurryFor } from '../../src/lib/game/spend'
 import { DAMAGE_UNIT } from '../../src/lib/game/projectile'
@@ -131,7 +131,7 @@ test('a mine is ONE-SHOT: trodden on it counts down, and the tile is spent', () 
   // Twelve frames and no jitter with this roll. **The bound is in FRAMES**, and
   // the exe is where it comes from: rows 40 and 41 of 0x4c2030 carry arming 0
   // and fuse 12 (re-read 2026-08-29, both rows, `weapons/mines.md`). This line
-  // used to say "under 0.7 s" and went red the day `EXE_FRAME_SECONDS` became
+  // used to say "under 0.7 s" and went red the day `FRAME_SECONDS` became
   // 1/25 and made nineteen frames 0.76 — it was measuring the clock knob, not
   // the mine. Nineteen frames is under a second at any rate this repo has run,
   // and that is the whole claim: the click before the bang, not a delay before
@@ -218,11 +218,11 @@ test('a MINE goes off on parameter row 14, and a grenade on row 0', () => {
   // …and the field hands out the right one for each id.
   const field = createEffectField(() => 0)
   field.blast({ x: 0, y: 0, z: 0 }, MINE_EFFECT_ID)
-  field.update(EXE_FRAME_SECONDS)
+  field.update(FRAME_SECONDS)
   expect(field.rings(), 'the mine threw no ring').toBe(1)
   field.clear()
   field.blast({ x: 0, y: 0, z: 0 }, LOB_EFFECT_ID)
-  field.update(EXE_FRAME_SECONDS)
+  field.update(FRAME_SECONDS)
   expect(field.rings(), 'a grenade threw a ring').toBe(0)
 })
 

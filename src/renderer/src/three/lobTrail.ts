@@ -9,7 +9,7 @@
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
-import { EXE_FRAME_SECONDS } from '../../../lib/game/ballistics'
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { LOB_TRAIL, ROCKET_TRAIL, TRAIL_DEAD, advanceTrail, beginTrail, trailSpent } from '../../../lib/game/trail'
 import type { Trail, TrailKind } from '../../../lib/game/trail'
 import { MODEL_SCALE } from '../../../lib/game/scale'
@@ -139,7 +139,7 @@ export function createLobTrails(root: THREE.Object3D): LobTrails {
       if (!trails.has(who)) trails.set(who, beginTrail(kind))
     },
     update(delta) {
-      carry += delta / EXE_FRAME_SECONDS
+      carry += delta / FRAME_SECONDS
       while (carry >= 1) {
         carry -= 1
         for (const [who, trail] of trails) {

@@ -7,7 +7,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { EXE_FRAME_SECONDS, FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { JETPACK_EFFECT_ID } from '../src/lib/game/blast'
 import { createEffectField } from '../src/lib/game/effectField'
 import { BAZOOKA_EFFECT, JETPACK_EFFECT } from '../src/lib/game/effects'
@@ -275,12 +275,12 @@ test('R4 the burst is effect 0x52 on parameter row 1, the bazooka\'s, not a gren
   expect(JETPACK_EFFECT.kind).toBe(1)
   const field = createEffectField(() => 0)
   field.blast({ x: 0, y: 0, z: 0 }, JETPACK_EFFECT_ID)
-  field.update(EXE_FRAME_SECONDS)
+  field.update(FRAME_SECONDS)
   // exe: effects/rows.md § Row 1 — frame 1 is A's seventy and K's ten, no red
   // fireball's 140 (row 0's B and A).
   expect(field.fire()).toBe(70)
   expect(field.smoke()).toBe(10)
-  field.update(2 * EXE_FRAME_SECONDS)
+  field.update(2 * FRAME_SECONDS)
   // …and D's five jets on frame 3.
   expect(field.all()[0].jets.length).toBeGreaterThan(0)
 })

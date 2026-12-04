@@ -191,9 +191,8 @@ export interface EngineParts {
  * does one machine replaying itself — which is what lockstep and a replay both
  * need (`net play is lockstep`).
  *
- * WHY a sixtieth, when the exe's own engine frame is a thirtieth
- * (`EXE_FRAME_SECONDS`, and `FRAME_SECONDS`'s 1/15 is a unit conversion rather
- * than a rate)? Because this is the rate the remake already integrates at: the
+ * WHY a sixtieth, when the exe's own step is a twenty-fifth
+ * (`FRAME_SECONDS`)? Because this is the rate the remake already integrates at: the
  * scene has been handing the rules its render delta, ~1/60, since the first
  * frame it drew. Fixing the number changes nothing anybody can see, and every
  * trajectory play has looked at stays exactly where it was. Anything coarser

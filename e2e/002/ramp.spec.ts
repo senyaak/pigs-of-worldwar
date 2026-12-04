@@ -95,7 +95,7 @@ const PLACED = 16
 /**
  * Every walk here is driven at `STEP_SECONDS`, the rate the engine actually
  * runs at, and not at the `FRAME_SECONDS` the other locomotion specs use.
- * It matters: at 1/15 a step is 52 units and at 1/60 it is 13, and the bug
+ * It matters: at 1/25 a step is 52 units and at 1/60 it is about 22, and the bug
  * play found on this bridge only happens at the small step — the pig leaves the
  * bank's lip two units under the deck, which a 52-unit step jumps straight over.
  */

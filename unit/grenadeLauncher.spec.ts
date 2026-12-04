@@ -17,7 +17,7 @@ import { BLAST_CORE, blastRange, isLobbed, lobOf } from '../src/lib/game/grenade
 import { weaponOf } from '../src/lib/game/weapons'
 import { projectileModel } from '../src/lib/game/ammo'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
-import { EXE_FRAME_SECONDS, FIXED, fromExeFrames, fromExeSpeed } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS, FIXED, fromExeFrames, fromExeSpeed } from '../src/lib/game/ballistics'
 import { GAUGE_FULL, GAUGE_STEP } from '../src/lib/game/gauge'
 import { weaponLayer } from '../src/lib/game/controls'
 import { ObstacleField } from '../src/lib/game/obstacles'
@@ -45,7 +45,7 @@ const AIM = 0x200
 /** What the gauge holds when it is let go: it fills on every update the
  * button is down and on the one that sees it come up (lib/game/attack.ts),
  * `GAUGE_STEP` an engine frame (lib/game/gauge.ts). */
-const CHARGE = GAUGE_STEP * (HELD_FRAMES + 1) * (STEP / EXE_FRAME_SECONDS)
+const CHARGE = GAUGE_STEP * (HELD_FRAMES + 1) * (STEP / FRAME_SECONDS)
 
 test('the row is the read: id 418, kind 30, a TIMED grenade at the bazooka speed', { tag: '@nodata' }, () => {
   const row = lobOf(LAUNCHER)!

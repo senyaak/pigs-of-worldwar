@@ -533,7 +533,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       for (let i = flying.length - 1; i >= 0; i--) {
         const shot = flying[i]
         // Substep so a slow frame cannot carry a bullet clean THROUGH a body:
-        // a rifle covers 4500 units a second and a pig is 320 across.
+        // a rifle covers 7500 units a second and a pig is 320 across.
         const speed = Math.hypot(shot.vx, shot.vy, shot.vz)
         const steps = Math.max(1, Math.ceil((speed * delta) / HIT_RADIUS))
         let done: ShotEnd | 'air' | null = null

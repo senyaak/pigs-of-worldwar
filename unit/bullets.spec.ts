@@ -10,7 +10,7 @@
 import { test, expect } from '@playwright/test'
 
 import { createBullets, SHOT_SHOVE } from '../src/lib/game/bullets'
-import { fromExeSpeed } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { hurtPig } from '../src/lib/game/health'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { NO_BODY } from '../src/lib/game/body'
@@ -141,7 +141,7 @@ test('a round fired upwards knocks along its own pitch', { tag: '@nodata' }, () 
   )
   const PITCH = 0x80
   expect(bullets.fire(shooter, PITCH)).toBe(true)
-  for (let step = 0; step < 600 && flung.length === 0; step++) bullets.update(1 / (15 * STEPS_A_FRAME))
+  for (let step = 0; step < 600 && flung.length === 0; step++) bullets.update(FRAME_SECONDS / STEPS_A_FRAME)
   expect(flung).toHaveLength(1)
   // exe: weapons/fire/hit-by-projectile.md, 0x478AA1 — the add is along the
   // projectile's launch pitch [proj+0x90] as well as its bearing: 48 a frame,
@@ -203,8 +203,8 @@ test('the super shotgun knocks 48 a pellet — the 6 is the shotgun\'s alone', {
   expect(speeds[9]).toBeCloseTo(fromExeSpeed(480), 5)
 })
 
-/** The engine's step, a quarter of the exe's frame (lib/game/engine.ts
- * `STEP_SECONDS`, lib/game/ballistics.ts `FRAME_SECONDS`). */
+/** Four updates to the exe's frame (lib/game/ballistics.ts `FRAME_SECONDS`),
+ * so the frame a round goes off on is read off the update count. */
 const STEPS_A_FRAME = 4
 
 /** One press of a burst gun at a victim a tile down +z, stepped until the gun
@@ -243,7 +243,7 @@ function burstAt(
     }
   )
   expect(bullets.fire(shooter, 0)).toBe(true)
-  for (step = 1; step < 600 && bullets.busy(); step++) bullets.update(1 / (15 * STEPS_A_FRAME))
+  for (step = 1; step < 600 && bullets.busy(); step++) bullets.update(FRAME_SECONDS / STEPS_A_FRAME)
   expect(bullets.busy()).toBe(false)
   const amounts = events.flatMap((one) => (one.kind === 'damaged' ? [one.amount] : []))
   return { frames, noises, amounts, flung, victim }
@@ -351,10 +351,10 @@ test('a burst is not over between its rounds, nor until its last frame has passe
   // Up to frame 20, the third round's (0x479C97): from there the burst owes
   // nothing — the beat after a blow may begin on that round's landing — but it
   // is not over until the count passes its last frame (0x479E41).
-  for (let step = 0; step < 20 * STEPS_A_FRAME; step++) bullets.update(1 / (15 * STEPS_A_FRAME))
+  for (let step = 0; step < 20 * STEPS_A_FRAME; step++) bullets.update(FRAME_SECONDS / STEPS_A_FRAME)
   expect(bullets.bursting()).toBe(false)
   expect(bullets.busy()).toBe(true)
-  for (let step = 0; step < STEPS_A_FRAME; step++) bullets.update(1 / (15 * STEPS_A_FRAME))
+  for (let step = 0; step < STEPS_A_FRAME; step++) bullets.update(FRAME_SECONDS / STEPS_A_FRAME)
   expect(bullets.busy()).toBe(false)
   // …and a fresh battle forgets a burst part-way through.
   expect(bullets.fire(shooter, 0)).toBe(true)
@@ -393,7 +393,7 @@ function burstHitOnFrame26(damage: number): { frames: number[]; shooter: Pig } {
   )
   expect(bullets.fire(shooter, 0)).toBe(true)
   for (step = 1; step < 600 && bullets.busy(); step++) {
-    bullets.update(1 / (15 * STEPS_A_FRAME))
+    bullets.update(FRAME_SECONDS / STEPS_A_FRAME)
     if (step === 26 * STEPS_A_FRAME) hurtPig(shooter, damage, false, emit)
   }
   expect(bullets.busy()).toBe(false)
@@ -452,7 +452,7 @@ test('R1: the machine gun\'s round of frame 24 adds its 48 to the speed the body
    * back, drifting off the line. Any speed but the first throw's will do. */
   const byThen: Velocity = { vx: 7, vy: 15, vz: 20 }
   for (step = 1; step < 600 && flung.length < 2; step++) {
-    bullets.update(1 / (15 * STEPS_A_FRAME))
+    bullets.update(FRAME_SECONDS / STEPS_A_FRAME)
     if (step === 23 * STEPS_A_FRAME) flight = byThen
   }
   expect(flung).toHaveLength(2)

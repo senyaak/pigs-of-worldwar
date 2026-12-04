@@ -42,7 +42,7 @@ import { expect, test } from '@playwright/test'
 import { OFF_THE_LINE_Z, benchInstalled, inHand, openBench, pressFire, standAt, standOff, stepUntil } from '../bench'
 import type { Bench } from '../bench'
 import { GAME_DIR } from '../launch'
-import { EXE_FRAME_SECONDS, fromExeSpeed } from '../../src/lib/game/ballistics'
+import { FRAME_SECONDS, fromExeSpeed } from '../../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../../src/lib/game/engine'
 import type { BattleEvent } from '../../src/lib/game/events'
 import type { Pig } from '../../src/lib/game/game'
@@ -93,12 +93,12 @@ function framesTo(bench: Bench, kind: Kind, what: string): number {
   const before = heardOf(bench, kind)
   let steps = 0
   stepUntil(bench, () => heardOf(bench, kind) > before, what, () => (steps += 1))
-  return (steps * STEP_SECONDS) / EXE_FRAME_SECONDS
+  return (steps * STEP_SECONDS) / FRAME_SECONDS
 }
 
 /** …and from a step something was born on, where it came on that step. */
 function framesFrom(bench: Bench, kind: Kind, what: string): number {
-  return framesTo(bench, kind, what) + STEP_SECONDS / EXE_FRAME_SECONDS
+  return framesTo(bench, kind, what) + STEP_SECONDS / FRAME_SECONDS
 }
 
 /** What the bus says this dummy went through. */
@@ -300,7 +300,7 @@ test('37 TNT: a 175-frame fuse, 50 points over a 2048 field', async () => {
   stepUntil(bench, () => engine.grenades.all().length > 0, 'the TNT is put down')
   const [charge] = engine.grenades.all()
   // exe: weapons/mines.md, 0x4C288C: arming 50 + fuse 125 (0x4C2890) + `rand & 7`.
-  const frames = (charge.fuse + charge.age) / EXE_FRAME_SECONDS
+  const frames = (charge.fuse + charge.age) / FRAME_SECONDS
   expect(frames).toBeGreaterThanOrEqual(175)
   expect(frames).toBeLessThanOrEqual(182)
 

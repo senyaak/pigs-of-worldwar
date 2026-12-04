@@ -7,7 +7,7 @@ import type { Pig } from '../../../lib/game/game'
 import { SWIM_SINK } from '../../../lib/game/locomotion'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import { PIG_HEIGHT } from '../../../lib/game/obstacles'
-import { EXE_FRAME_SECONDS } from '../../../lib/game/ballistics'
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { TerrainQuery } from '../../../lib/game/terrain'
 import { clearHeading } from '../../../lib/game/sightline'
 import type { Blocked } from '../../../lib/game/sightline'
@@ -485,7 +485,7 @@ export const SCOPE_BONE = 5
  */
 const FLIGHT_CEILING = 824
 /** `sub cx,0Ah` at 0x4a3d88 — of 4096, per exe frame. */
-const FLIGHT_ORBIT = ((10 / 4096) * 2 * Math.PI) / EXE_FRAME_SECONDS
+const FLIGHT_ORBIT = ((10 / 4096) * 2 * Math.PI) / FRAME_SECONDS
 /** 0x300 of 4096 either side of the bearing it locked at (0x4a3db2). */
 const FLIGHT_SWING = (0x300 / 4096) * 2 * Math.PI
 /** `cmp eax,10h` at 0x4a3d3a: the swing-behind is done under 1.4°. */
@@ -537,7 +537,7 @@ export const NEAR_KEEP = 2 * PIG_HEIGHT
 export const SHAKE_REACH = 16384
 const SHAKE_FALL = 26844
 const SHAKE_TOP = 10000
-const SHAKE_DECAY = 2 / EXE_FRAME_SECONDS
+const SHAKE_DECAY = 2 / FRAME_SECONDS
 
 /** What the yaw spring gets through in a frame. The family's own third
  * (0x4BD6C8, 0x4BD6D0); `0x4A0870`'s own arithmetic is not transcribed. */
@@ -572,10 +572,10 @@ const FLIGHT_TURN = 1 / 3
  *
  * The fractions are per EXE FRAME and this rig is stepped at the display's
  * rate, so they are carried as continuous rates the way `FLIGHT_ROOM` is:
- * `-ln(1 - f)` a frame is `-ln(1 - f) / EXE_FRAME_SECONDS` a second.
+ * `-ln(1 - f)` a frame is `-ln(1 - f) / FRAME_SECONDS` a second.
  */
-const AIM_CHASE = -Math.log(1 - 1 / 3) / EXE_FRAME_SECONDS
-const AIM_RISE = -Math.log(1 - 1 / 6) / EXE_FRAME_SECONDS
+const AIM_CHASE = -Math.log(1 - 1 / 3) / FRAME_SECONDS
+const AIM_RISE = -Math.log(1 - 1 / 6) / FRAME_SECONDS
 /** …and how far up from the ground the aim reaches for — `[0x4BD698]`. */
 const AIM_LIFT = 1 / 3
 
@@ -1263,7 +1263,7 @@ export function createChase(
           const flat = Math.hypot(look.x - at.x, look.z + at.z)
           tilt = Math.asin(forward.y) - Math.atan2(look.y - at.y, flat)
         }
-        const frames = delta / EXE_FRAME_SECONDS
+        const frames = delta / FRAME_SECONDS
         eye = next(eye, frames)
         tilt = pressLookFades(tilt, frames)
       }

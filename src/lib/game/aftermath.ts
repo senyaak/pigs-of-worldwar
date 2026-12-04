@@ -31,13 +31,9 @@
  * `0x415420(15)` — the quiet the game wants before it hands the turn back,
  * and it is half a second rather than the one this file used to compute.
  *
- * The frame count is the exe's. The SECONDS are not: `FRAME_SECONDS` here is
- * 1/15, deliberately stretched from the engine's own rate so that the walking
- * speeds read right against half-scale models (CLAUDE.md), so every timer
- * taken off the exe in frames comes out twice as long as the original ran it.
- * Fifteen frames at the rate that walk was measured against is 0.5 s — which
- * is exactly the tail play asked for: "и только потом через 0.5 с где-то
- * вернуться к геймплею". Two readings agreeing, so it is written in seconds.
+ * The frame count is the exe's; the SECONDS are play's, the tail it asked
+ * for: "и только потом через 0.5 с где-то вернуться к геймплею". At the
+ * battle's step (`FRAME_SECONDS`, 1/25) the exe's fifteen frames are 0.6 s.
  */
 export const SETTLE = 0.5
 

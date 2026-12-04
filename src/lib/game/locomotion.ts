@@ -93,7 +93,7 @@ export const SWIM_SINK = 140
  * a frame towards 320 down, not the flat 10 the other bodies get.
  *
  * At rest the two agree exactly — 320/32 is 10 a frame squared either way,
- * so the first tenth of a second of every fall is the same. What the pig's
+ * so the first few frames of every fall are the same. What the pig's
  * one adds is a cap, and the same 32-frame bleed on the HORIZONTAL, which is
  * why a pig thrown off a cliff stops travelling long before it lands.
  */
@@ -821,8 +821,8 @@ function fly(
   // build zero vectors and kill the velocity. The `Map::IsBlocked` re-test on
   // that fork is the landscape arm's alone.
   //
-  // No knock in this game is that slow. `BOUNCE_CUTOFF` is 375 a second and the
-  // weakest fling a blast hands out — nine points at a grenade's rim — is 810,
+  // No knock in this game is that slow. `BOUNCE_CUTOFF` is 625 a second and the
+  // weakest fling a blast hands out — nine points at a grenade's rim — is 1350,
   // so the dead stop fired on every one of them. What it cost is what play
   // reported and this engine could not reproduce for a long time: a pig thrown
   // at a mate 185 away crossed the two-radius boundary on its FIRST substep —
