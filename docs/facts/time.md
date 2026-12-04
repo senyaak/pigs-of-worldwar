@@ -22,4 +22,6 @@
   the same at any rate and the flight is a fixed number of steps.
 - The engine integrates at its own fixed `STEP_SECONDS`, 1/60
   (`lib/game/engine.ts`), and counts the exe's frames against `FRAME_SECONDS`
-  inside it.
+  inside it. A frame is 2.4 of those steps, not a whole number: a count of
+  frames becomes steps as a whole (`Math.round(frames × 2.4)`), never one
+  rounded frame at a time, which would make every frame two steps.

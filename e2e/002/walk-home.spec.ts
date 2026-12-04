@@ -15,7 +15,7 @@ import { expect, test } from '@playwright/test'
 import { GAME_DIR } from '../launch'
 import { loadClips, loadGameText, loadMapObjects, loadModel, loadTerrain } from '../../src/main/assets'
 import { bodyExtent } from '../../src/lib/game/body'
-import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
+import { FRAME_SECONDS, fromExeSpeed } from '../../src/lib/game/ballistics'
 import { ANIM } from '../../src/lib/game/locomotion'
 import { buildQuery, createEngine, STEP_SECONDS } from '../../src/lib/game/engine'
 import type { Engine } from '../../src/lib/game/engine'
@@ -31,6 +31,12 @@ import { flingVelocity } from '../../src/lib/game/tumble'
 import { homeFrom } from '../../src/lib/game/walkHome'
 
 const EAST = Math.PI / 2
+/** The throws below, in the exe's units, a distance a frame: a fall's speed, gravity
+ * and bleed are all per frame (lib/game/tumble.ts, `TERMINAL_FALL`, `FALL_TAU`), so a
+ * throw given per frame flies the same path at any step. 160 past the line, 600 past
+ * the bound. */
+const PAST_THE_LINE = fromExeSpeed(160)
+const PAST_THE_BOUND = fromExeSpeed(600)
 /** The engine steps that make up this many of the exe's frames, to the nearest step: a
  * frame of 1/25 s is 2.4 of the engine's 1/60 (lib/game/engine.ts), so never rounded
  * per frame. */
@@ -121,7 +127,7 @@ test('a pig a blast throws past the line stands, walks home, and the turn waits'
   const z = openEdge()
   place(other, WORLD_LIMIT - 100, z)
   engine.battle.warp(0, 0, 0)
-  engine.battle.fling(other, flingVelocity(2400, EAST))
+  engine.battle.fling(other, flingVelocity(PAST_THE_LINE, EAST))
 
   // [play], 2026-08-26: "взрывом отбросило за проходимую границу".
   let frames = 0
@@ -172,7 +178,7 @@ test('the acting pig, thrown by its own blast, goes past and comes home in the b
   // so the air's clamp is already off (0x46D574). `damaged` then the throw is what a
   // blast sends (lib/game/blast.ts).
   emit({ kind: 'damaged', at: { ...acting.position }, amount: 1, pig: acting.id, blow: true })
-  engine.battle.fling(acting, flingVelocity(2400, EAST))
+  engine.battle.fling(acting, flingVelocity(PAST_THE_LINE, EAST))
 
   let furthest = 0
   let walked = false
@@ -232,7 +238,7 @@ test('mode 13 holds nobody: a throw in the beat carries the acting pig past', as
   for (let step = 0; step < 4; step++) engine.update(STEP_SECONDS)
   expect(engine.battle.view().walkAway, 'the beat is running').not.toBeNull()
   // No blow here: a body knocking it over sends no damage (0x477842).
-  engine.battle.fling(acting, flingVelocity(2400, EAST))
+  engine.battle.fling(acting, flingVelocity(PAST_THE_LINE, EAST))
   let furthest = 0
   for (let step = 0; step < 300; step++) {
     engine.update(STEP_SECONDS)
@@ -280,7 +286,7 @@ test('the acting pig thrown past 15871 dies, and the turn passes to the next sid
   engine.battle.warp(WORLD_LIMIT - 100, openEdge(), EAST)
   // exe: terrain/boundary.md, 0x467C6B — the blow ends its turn and lets it past the line.
   emit({ kind: 'damaged', at: { ...acting.position }, amount: 1, pig: acting.id, blow: true })
-  engine.battle.fling(acting, flingVelocity(9000, EAST))
+  engine.battle.fling(acting, flingVelocity(PAST_THE_BOUND, EAST))
   let furthest = 0
   let frames = 0
   while (game.currentPig === acting && frames++ < 60 * 60) {
