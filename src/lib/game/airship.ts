@@ -1,16 +1,20 @@
-// THE STRIKE AIRSHIP's flight — one airship sent by 58 AIR STRIKE, from where
-// it comes in to where it leaves the map, a frame at a time.
+// THE STRIKE AIRSHIP's flight — one airship sent by 58 AIR STRIKE or 57
+// SPECIAL OPS, from where it comes in to where it leaves the map, a frame at a
+// time.
 //
 // Read in `objects/airship.md` (the disasm repo): the sender 0x470430, the
 // flight controller 0x49CBE0 that every frame of an airship with cargo runs,
-// and the cargo arm 0x49B48E it calls while it hovers. What the player sees:
+// and the over-the-target routine 0x49B000 it calls while it hovers, whose arm
+// for cargo 1 (0x49B48E) lets the bombs go and whose arm for cargo 4
+// (0x49B05F) lets the pig go. What the player sees:
 //
 // - it appears 16384 units back from the target along the strike's bearing,
 //   2048 over the highest ground of the map, and flies straight at the
 //   target at 128 a frame, slowing to 16 over the last 2560;
 // - it stops dead over the target and lets go five bombs, one every five
-//   frames, fanned fore and aft along its course; then it speeds up again,
-//   flying on the way it came, up to 256 a frame;
+//   frames, fanned fore and aft along its course — or, carrying a pig, lets
+//   the pig fall on the fifth frame; then it speeds up again, flying on the
+//   way it came, up to 256 a frame;
 // - once past ±15871 it climbs, and thirty-five frames later it leaves,
 //   climbing faster, and is gone past ±31230;
 // - its engine drone fades in as it appears, follows its speed, drops to a
@@ -33,6 +37,7 @@
 // Pure: one exe frame (`FRAME_SECONDS`) per `stepAirship`.
 
 import { HULL_SHAPES } from './hullBody'
+import { PIG_RADIUS } from './obstacles'
 import type { Point } from './pose'
 import { ANGLE_UNITS, bearingOf } from './targeting'
 import { along } from './targetView'
@@ -98,6 +103,31 @@ export const BOMB_CHARGE = 0x800
 export const DROP_GAP = 0x20
 export const AIRSHIP_RADIUS = HULL_SHAPES[AIRSHIP_KIND].up
 
+/** What it carries, `[veh+0x138]` — the sender's second argument: 1 for 58
+ * AIR STRIKE (0x47CD33), 4 for 57 SPECIAL OPS (0x469B58). 59's 2 is not
+ * built. */
+export enum Cargo {
+  Bombs = 1,
+  Pig = 4
+}
+
+/** Cargo 4 (0x49B05F): the pig goes on hover count 5, while it is still
+ * aboard (0x49B07E..0x49B093), and at count 15 the hover is cut short and the
+ * speed given back (0x49B05F..0x49B078) — ten frames after the drop. */
+export const PIG_DROP = 5
+export const PIG_LAST = 0x0f
+/**
+ * The pig's own half-height, its collider's `[shape+0x24]`, which the drop
+ * takes off under the airship's too (0x49B0AF..0x49B0D7, 0x49B142): the pig's
+ * box is 170 (0x4A8F02, `movement/sweep.md`), a half-extent of 85 on every
+ * axis (`movement/collision-box.md`) — the number lib/game/obstacles.ts reads
+ * as the pig's radius.
+ */
+export const PIG_HALF = PIG_RADIUS
+/** `Pig::DropFromAirship` SETS the pig's velocity to ten a frame at pitch
+ * 0xC00, straight down (0x471685..0x471696). */
+export const PIG_DROP_SPEED = 10
+
 /** One airship in the air. */
 export interface Airship {
   x: number
@@ -112,6 +142,11 @@ export interface Airship {
   yaw: number
   /** Where it is going, `[veh+0x168..0x16C]`. */
   target: { x: number; z: number }
+  /** What it carries, `[+0x138]`, and — cargo 4 — whether the pig is still
+   * aboard, `[+0x13C]` (written by 0x469B61, cleared by the drop at
+   * 0x49B1CD). */
+  cargo: Cargo
+  aboard: boolean
   /** `[veh+0xB4]`, and `[veh+0xB8]` where it is parked while it hovers. */
   speed: number
   parked: number
@@ -136,11 +171,24 @@ export interface Airship {
 /** A bomb let go: where, the aim (the exe's 4096ths pitch, 0 level, 0x400
  * up), the yaw (4096ths, forward `(cos a, sin a)`) and the charge. */
 export interface BombDrop {
+  cargo: Cargo.Bombs
   at: Point
   aim: number
   yaw: number
   charge: number
 }
+
+/** The pig let go: where its SOLES start (game space, Y-down, the quantity
+ * `Pig.position` carries) and its yaw — the exe's `[pig+0x174]`, the field
+ * the press's turn to face writes (0x4940FD), in the same 4096ths. */
+export interface PigDrop {
+  cargo: Cargo.Pig
+  at: Point
+  yaw: number
+}
+
+/** Whatever it let go this frame. */
+export type CargoDrop = BombDrop | PigDrop
 
 const turn = (a: number): number => a & (ANGLE_UNITS - 1)
 
@@ -153,12 +201,12 @@ const flat = (ship: Airship): number => {
 }
 
 /**
- * 0x470430 with kind 5 and cargo 1: the airship `STRIKE_BACK` back from the
+ * 0x470430 with kind 5 and `cargo`: the airship `STRIKE_BACK` back from the
  * target along the bearing turned round, `STRIKE_HEIGHT` over `ceiling` (the
  * map's highest ground, game Y-down), headed `(0x400 − bearing)`, which is
- * straight at the target.
+ * straight at the target. Cargo 4 has the pig aboard from the start (0x469B61).
  */
-export function launchAirship(target: Point, bearing: number, ceiling: number): Airship {
+export function launchAirship(target: Point, bearing: number, ceiling: number, cargo: Cargo): Airship {
   const to = { x: Math.trunc(target.x), z: Math.trunc(target.z) }
   const back = along(STRIKE_BACK, turn(-0x400 - bearing))
   const yaw = turn(0x400 - bearing)
@@ -169,6 +217,8 @@ export function launchAirship(target: Point, bearing: number, ceiling: number): 
     heading: yaw,
     yaw,
     target: to,
+    cargo,
+    aboard: cargo === Cargo.Pig,
     speed: STRIKE_SPEED,
     parked: STRIKE_SPEED,
     arrived: false,
@@ -191,13 +241,14 @@ export function launchAirship(target: Point, bearing: number, ceiling: number): 
 export const holdsTurn = (ship: Airship): boolean => !ship.gone && (!ship.arrived || ship.hovering)
 
 /** The cargo arm for 58, 0x49B48E, on hover count `ship.count`. */
-const cargo = (ship: Airship): BombDrop | null => {
+const bombs = (ship: Airship): BombDrop | null => {
   if (ship.count === LAST_DROP) {
     ship.count = HOVER_FRAMES
     ship.speed = ship.parked
   }
   if (ship.count % BOMB_EVERY !== 0 || ship.dropped >= BOMBS) return null
   const drop: BombDrop = {
+    cargo: Cargo.Bombs,
     at: { x: Math.trunc(ship.x), y: Math.trunc(ship.y) + AIRSHIP_RADIUS + DROP_GAP, z: Math.trunc(ship.z) },
     aim: turn((ship.dropped - 4) << 9),
     yaw: ship.yaw,
@@ -208,10 +259,41 @@ const cargo = (ship: Airship): BombDrop | null => {
 }
 
 /**
- * One frame of 0x49CBE0 for an airship carrying bombs. Answers the bomb it
- * let go this frame, if any.
+ * The cargo arm for 57, 0x49B05F, on hover count `ship.count`.
+ *
+ * The pig's box goes at the airship's x and z, its own half-height plus the
+ * airship's radius plus 0x20 under the airship's centre (0x49B140..0x49B144)
+ * — so its bottom, which is where its soles are, is `PIG_HALF` lower again.
+ * Its yaw is the hull's own angle as the airship reads it back (0x49B0AC) and
+ * hands it to the pig (0x49B190..0x49B1A6); the flight set the hull to its
+ * heading NEGATED (0x49CE1C), so that is `(−heading) & 0xFFF`.
  */
-export function stepAirship(ship: Airship): BombDrop | null {
+const pig = (ship: Airship): PigDrop | null => {
+  if (ship.count === PIG_LAST) {
+    ship.count = HOVER_FRAMES
+    ship.speed = ship.parked
+  }
+  if (ship.count !== PIG_DROP || !ship.aboard) return null
+  ship.aboard = false
+  return {
+    cargo: Cargo.Pig,
+    at: {
+      x: Math.trunc(ship.x),
+      y: Math.trunc(ship.y) + AIRSHIP_RADIUS + PIG_HALF + DROP_GAP + PIG_HALF,
+      z: Math.trunc(ship.z)
+    },
+    yaw: turn(-ship.heading)
+  }
+}
+
+/** 0x49B000: the arm for what it carries. */
+const cargoArm = (ship: Airship): CargoDrop | null => (ship.cargo === Cargo.Pig ? pig(ship) : bombs(ship))
+
+/**
+ * One frame of 0x49CBE0 for an airship with cargo. Answers what it let go
+ * this frame, if anything.
+ */
+export function stepAirship(ship: Airship): CargoDrop | null {
   if (ship.gone) return null
   if (ship.leaving) {
     // 0x49CC11..0x49CC36: the drone fades a step a frame.
@@ -271,7 +353,7 @@ export function stepAirship(ship: Airship): BombDrop | null {
       ship.hovering = false
       return null
     }
-    const drop = cargo(ship)
+    const drop = cargoArm(ship)
     ship.count++
     return drop
   }

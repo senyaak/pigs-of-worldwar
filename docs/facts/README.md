@@ -100,6 +100,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/reachable.md](weapons/reachable.md) — which skills a player can get, and where: kits, crates, mounts and every drop
 - [weapons/shockwave.md](weapons/shockwave.md) — the ace's shockwave throws every pig near it, never the ace
 - [weapons/shotgun.md](weapons/shotgun.md) — ten pellets, capped and multiplied
+- [weapons/special-ops.md](weapons/special-ops.md) — special ops airlifts the pig to the point aimed at and lets it fall
 - [weapons/suicide.md](weapons/suicide.md) — the suicide is seen before it lands
 - [weapons/super-airburst.md](weapons/super-airburst.md) — the super airburst bursts and throws two whole airbursts
 - [weapons/super-grenade.md](weapons/super-grenade.md) — the super grenade's end leaves no shot to press, and it bursts childless

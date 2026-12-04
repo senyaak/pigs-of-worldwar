@@ -1,6 +1,12 @@
-// The STRIKE AIRSHIPS in the air — every one an AIR STRIKE has sent, flown a
-// frame at a time (lib/game/airship.ts), its bombs let go into the battle's
-// lobs, its drone and its drops announced.
+// The STRIKE AIRSHIPS in the air — every one an AIR STRIKE or a SPECIAL OPS
+// has sent, flown a frame at a time (lib/game/airship.ts), its bombs let go
+// into the battle's lobs or its pig let fall, its drone and its drops
+// announced.
+//
+// The pig a SPECIAL OPS airship carries is aboard here and nowhere else: from
+// the press until the drop it is not drawn (`[pig+0x30] = 0`, 0x469B7B) and
+// its body is out of the world, and `carrying` is how the rest of the battle
+// knows (`objects/airship.md`).
 //
 // The world's, not the turn's: an airship is a vehicle the exe updates every
 // frame whoever's turn it is, and it flies on out after the turn it was sent
@@ -10,9 +16,10 @@
 // Pure, seconds, game space — like the rest of lib/game.
 
 import { FRAME_SECONDS } from './ballistics'
-import { holdsTurn, launchAirship, stepAirship } from './airship'
+import { Cargo, holdsTurn, launchAirship, stepAirship } from './airship'
 import type { Airship } from './airship'
 import type { Emit } from './events'
+import type { Pig } from './game'
 import { AIRSHIP_BOMB } from './grenade'
 import type { Lobs } from './lobs'
 import type { Point } from './pose'
@@ -24,6 +31,10 @@ export interface AirshipWorld {
   ceiling: number
   /** Where the bombs go. */
   lobs: Pick<Lobs, 'drop'>
+  /** The pig a SPECIAL OPS airship lets go: put with its soles `at`, facing
+   * `heading` (this engine's), and falling (`Pig::DropFromAirship`, 0x471640;
+   * lib/game/battle/flight.ts). */
+  release(pig: Pig, at: Point, heading: number): void
 }
 
 /** One airship as whoever draws it needs it: where, and which way the hull
@@ -39,6 +50,10 @@ export interface AirshipView {
 export interface Airships {
   /** Send one in at `target` on `bearing` (0x470430 with kind 5, cargo 1). */
   launch(target: Point, bearing: number): void
+  /** …and one with `pig` aboard (0x470430 with kind 5, cargo 4; 0x469B61). */
+  airlift(target: Point, bearing: number, pig: Pig): void
+  /** Whether `pig` is aboard one — not drawn, and nowhere on the field. */
+  carrying(pig: Pig): boolean
   /** Fly them all, a whole exe frame at a time. */
   update(delta: number): void
   /** Whether one is inbound or hovering — the turn waits for it. */
@@ -53,7 +68,8 @@ export interface Airships {
 }
 
 export function createAirships(world: AirshipWorld, emit: Emit): Airships {
-  const ships: { id: number; flight: Airship }[] = []
+  /** `pig` is who is aboard, null for a bomber or once it has let go. */
+  const ships: { id: number; flight: Airship; pig: Pig | null }[] = []
   let named = 0
   /** Real time not yet stepped, against `FRAME_SECONDS`. */
   let carry = 0
@@ -66,12 +82,24 @@ export function createAirships(world: AirshipWorld, emit: Emit): Airships {
 
   const frame = (): void => {
     for (let i = ships.length - 1; i >= 0; i--) {
-      const { id, flight } = ships[i]
+      const ship = ships[i]
+      const { id, flight } = ship
       const was = { playing: flight.playing, volume: flight.volume, pitch: flight.pitch }
       const drop = stepAirship(flight)
-      if (drop !== null) {
+      if (drop !== null && drop.cargo === Cargo.Bombs) {
         world.lobs.drop(AIRSHIP_BOMB, drop.at, headingOfYaw(drop.yaw), drop.aim, drop.charge)
         emit({ kind: 'bombDropped', at: { ...drop.at } })
+      }
+      if (drop !== null && drop.cargo === Cargo.Pig) {
+        const pig = ship.pig
+        ship.pig = null
+        if (pig === null) {
+          console.warn(`airship ${id} let go of a pig it was not carrying`)
+        } else {
+          world.release(pig, drop.at, headingOfYaw(drop.yaw))
+          // …and it squeals as it goes: P_SQUEA1 at 90/100 (0x49B268).
+          emit({ kind: 'pigDropped', pig: pig.id, at: { ...drop.at } })
+        }
       }
       tune(id, flight, was)
       if (flight.gone) ships.splice(i, 1)
@@ -80,8 +108,12 @@ export function createAirships(world: AirshipWorld, emit: Emit): Airships {
 
   return {
     launch(target, bearing) {
-      ships.push({ id: named++, flight: launchAirship(target, bearing, world.ceiling) })
+      ships.push({ id: named++, flight: launchAirship(target, bearing, world.ceiling, Cargo.Bombs), pig: null })
     },
+    airlift(target, bearing, pig) {
+      ships.push({ id: named++, flight: launchAirship(target, bearing, world.ceiling, Cargo.Pig), pig })
+    },
+    carrying: (pig) => ships.some((ship) => ship.pig === pig),
     update(delta) {
       if (ships.length === 0) {
         carry = 0

@@ -28,10 +28,14 @@ import type { Pig } from './game'
  * 0x493DC4) but place and fire at one press (0x493F93). */
 export const HOMING_SKILL = 34
 
-/** The skills built here that take the targeting view: 34, and 58 AIR STRIKE
- * (`weapons/fire/airstrike-press.md`). 57 and 59 open it too in the exe; their
- * own issues add them (#60, #59). */
-const TARGETED: ReadonlySet<number> = new Set([HOMING_SKILL, SKILL.AIR_STRIKE])
+/** The skills built here that take the targeting view: 34, 57 SPECIAL OPS
+ * and 58 AIR STRIKE (`weapons/fire/airstrike-press.md`). 59 opens it too in
+ * the exe; its own issue adds it (#59). */
+const TARGETED: ReadonlySet<number> = new Set([HOMING_SKILL, SKILL.SPECIAL_OPS, SKILL.AIR_STRIKE])
+
+/** The ones of those whose press puts the point down and fires at once, the
+ * fire switch's arm 0x493F93 (57..59; 59 is not built). */
+export const STRIKES: ReadonlySet<number> = new Set([SKILL.SPECIAL_OPS, SKILL.AIR_STRIKE])
 
 /** The PAGE keys' ramp on the strike's bearing: a fresh press turns it 2, each
  * held frame 2 more, at most 0x40 a frame (0x4962A7, 0x49637B..0x49639D,
@@ -54,8 +58,8 @@ export enum TargetPress {
   /** The view is down and a target is placed: an ordinary gauge press, whose
    * release fires (0x493A8E, then 0x493EA3 lets it through). */
   Charge = 'charge',
-  /** 58 AIR STRIKE with the view up: the press puts the strike down AND
-   * fires, at once (0x493F93). */
+  /** 57 SPECIAL OPS or 58 AIR STRIKE with the view up: the press puts the
+   * point down AND fires, at once (0x493F93). */
   Strike = 'strike',
   /** Nothing in hand that targets, or nothing placed to fire at. */
   None = 'none'
@@ -120,7 +124,7 @@ export function putAway(state: Targeting): void {
 export function pressOf(state: Targeting, skill: number | null): TargetPress {
   // 57..59 reach the fire switch at the press — no gauge — and its arm
   // 0x493F93 places and fires at once (`weapons/fire/airstrike-press.md`).
-  if (skill === SKILL.AIR_STRIKE) return state.open ? TargetPress.Strike : TargetPress.None
+  if (skill !== null && STRIKES.has(skill)) return state.open ? TargetPress.Strike : TargetPress.None
   if (skill !== HOMING_SKILL) return TargetPress.None
   if (state.open) return TargetPress.Place
   return state.target === null ? TargetPress.None : TargetPress.Charge

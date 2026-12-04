@@ -29,7 +29,7 @@ import { endingBeat } from './battle/ending'
 import { tireEveryone } from './battle/exertion'
 import { fireButton } from './battle/firing'
 import { pressTicks } from './pressView'
-import { fling, motionOf } from './battle/flight'
+import { airDrop, fling, motionOf } from './battle/flight'
 import { tiltBarrel } from './battle/gun'
 import { focus, handOver, openingDrop } from './battle/handover'
 import { advanceHands } from './battle/hands'
@@ -357,6 +357,9 @@ export interface Battle {
    * position, and this is the seam that keeps there being one.
    */
   fling(pig: Pig, velocity: Velocity, ejected?: boolean, struck?: boolean, from?: Point): void
+  /** A pig let go by a SPECIAL OPS airship over its target: its soles `at`,
+   * facing `heading`, falling (lib/game/battle/flight.ts, `airDrop`). */
+  airDrop(pig: Pig, at: Point, heading: number): void
   /**
    * Whether this pig is OFF THE GROUND — for anybody but the acting one that is
    * `tumbles.has`, and for the acting one it is the flight the battle drives
@@ -586,6 +589,7 @@ export function createBattle(parts: BattleParts): Battle {
     announce: emit,
     aloft: (pig) => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.has(pig)),
     fling: (pig, velocity, ejected, struck, from) => fling(core, pig, velocity, ejected, struck, from),
+    airDrop: (pig, at, heading) => airDrop(core, pig, at, heading),
     motion: (pig) => motionOf(core, pig),
     warp(x, z, heading) {
       swings.reset()

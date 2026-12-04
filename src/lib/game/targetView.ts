@@ -200,9 +200,9 @@ export function restingViewOf(skill: number | null): RestingView {
   if (skill === null) return CHASE_REST
   if ((skill >= 1 && skill <= 5) || (skill >= 51 && skill <= 55)) return BLADE_REST
   if ((skill >= 6 && skill <= 13) || (skill >= 15 && skill <= 18) || skill === 62 || skill === 64) return CHASE_REST
-  // 34 and 57..59 take mode 9 itself. 57 and 59 do not open it yet (their
-  // issues build that), so the camera a pig holding one stands in is the
-  // chase; 34 and 58 are taken as the same chase the view opened from.
+  // 34 and 57..59 take mode 9 itself. 59 does not open it yet (its issue
+  // builds that), so the camera a pig holding it stands in is the chase; 34,
+  // 57 and 58 are taken as the same chase the view opened from.
   if (skill === 34 || (skill >= 57 && skill <= 59)) return CHASE_REST
   return THROWN_REST
 }

@@ -363,6 +363,13 @@ export type BattleEvent =
   /** A strike airship let a bomb go at `at` — `L_MORT` at 100 per drop
    * (0x49B6BD, lib/game/airships.ts). */
   | { kind: 'bombDropped'; at: Point }
+  /** The pig whistles at the press of its SPECIAL OPS — `Pig::Fire`'s arm
+   * 0x469554, `P_WHISTL` at 100/100 — and is gone aboard the airship it called
+   * (lib/game/specialOps.ts). */
+  | { kind: 'airlifted'; pig: PigId }
+  /** …and the airship let it go over the target, its soles `at`: it squeals,
+   * `P_SQUEA1` at 90/100 (0x49B268, lib/game/airships.ts). */
+  | { kind: 'pigDropped'; pig: PigId; at: Point }
   /**
    * An airship's engine DRONE, `EN_BIP` looping on the vehicle: started,
    * changed, or (`playing` false) stopped — whenever its volume or pitch moves

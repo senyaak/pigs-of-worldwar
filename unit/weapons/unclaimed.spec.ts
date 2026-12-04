@@ -8,12 +8,12 @@
 // the per-class files cannot — **what can end up in a pig's trotters that the
 // fire key does not answer?**
 //
-// The answer is twenty-five things and they are listed below, which is nearly
+// The answer is twenty-four things and they are listed below, which is nearly
 // twice what this file said an hour ago: the table had been transcribed 46
 // entries long and play knew better ("это в ящиках находится"). Every byte
 // from 46 up was answering nothing at all.
 //
-// **Two of the twenty-five are now inert ON PURPOSE.** 45 HEAVY M-GUN and 46
+// **Two of the twenty-four are now inert ON PURPOSE.** 45 HEAVY M-GUN and 46
 // FLAME THROWER are built and fire — from inside a PILLBOX, which is the only
 // place their arm does anything in the exe either. Crate bytes 41 and 42 hand
 // them over all the same, and a pig standing in a field with one is exactly
@@ -88,12 +88,13 @@ test.describe('THE CRATE HOLE — what a pickup can put in a hand that does noth
   // LAUNCHER when it was, unit/grenadeLauncher.spec.ts, 62 EJECT PIG when
   // it was, unit/ejectPig.spec.ts, 56 SHOCKWAVE when it was,
   // unit/shockwave.spec.ts, 16 GUIDED MISSILE when it was,
-  // unit/guided.spec.ts, and 58 AIR STRIKE when it was,
-  // unit/airStrike.spec.ts).
+  // unit/guided.spec.ts, 58 AIR STRIKE when it was,
+  // unit/airStrike.spec.ts, and 57 SPECIAL OPS when it was,
+  // unit/specialOps.spec.ts).
   const HOLE = [
     // 23 CONFUSION GAS: measured, docs/facts/weapons/reachable.md — NOWHERE;
     // exe, weapons/fire/hero-five.md, 0x469580 — no arm in either dispatcher.
-    0, 23, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 57, 59,
+    0, 23, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 59,
     // …and the tools, which answer somewhere else or nowhere yet.
     60, 61, 63, 64, 66,
     // 68..72 are what indices 46..50 hand over: past the skill list entirely,
@@ -101,22 +102,23 @@ test.describe('THE CRATE HOLE — what a pickup can put in a hand that does noth
     68, 69, 70, 71, 72
   ]
 
-  test('a crate can hand over twenty-five things the fire key ignores', { tag: '@nodata' }, () => {
+  test('a crate can hand over twenty-four things the fire key ignores', { tag: '@nodata' }, () => {
     const inert = FROM_CRATE.filter((skill) => routeOf(skill) === 'inert')
     // Named, not counted: when one is built this fails with the list, and
     // whoever built it deletes a number.
     expect(inert.map(skillLabel)).toEqual(HOLE.map(skillLabel))
   })
 
-  test('and TWO of them are in somebody kit too', { tag: '@nodata' }, () => {
+  test('and ONE of them is in somebody kit too', { tag: '@nodata' }, () => {
     // The short table made this list one long. With the whole of it, the
     // HERO's three unbuilt skills are crate-reachable as well as carried
     // (docs/todo.md B23). 31 AIRBURST left it when it was built
     // (unit/airburst.spec.ts), 50 JETPACK when it was (unit/jetpack.spec.ts),
     // 53 MEDIC when it was (unit/firstAid.spec.ts), and 56 SHOCKWAVE when it
-    // was (unit/shockwave.spec.ts), and 58 AIR STRIKE when it was
-    // (unit/airStrike.spec.ts).
-    expect(HOLE.filter((skill) => CARRIED.includes(skill))).toEqual([57, 59])
+    // was (unit/shockwave.spec.ts), 58 AIR STRIKE when it was
+    // (unit/airStrike.spec.ts), and 57 SPECIAL OPS when it was
+    // (unit/specialOps.spec.ts).
+    expect(HOLE.filter((skill) => CARRIED.includes(skill))).toEqual([59])
   })
 
   test('THE TABLE IS 72 LONG, and the five that look skipped are at its END', { tag: '@nodata' }, () => {

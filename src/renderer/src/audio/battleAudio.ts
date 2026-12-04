@@ -189,6 +189,11 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // (lib/game/airship.ts).
       strikeCalled: () => playCue(bank(), BATTLE_SOUNDS.strikeWhistle),
       bombDropped: () => playCue(bank(), BATTLE_SOUNDS.bombAway),
+      // ——— the airlift ———
+      // The pig whistles at the press (0x469554) and squeals as the airship
+      // lets it go over the target (0x49B268).
+      airlifted: () => playCue(bank(), BATTLE_SOUNDS.airliftWhistle),
+      pigDropped: () => playCue(bank(), BATTLE_SOUNDS.airliftSqueal),
       drone: ({ ship, playing, volume, pitch }) => {
         const loop = drones.get(ship)
         if (!playing) {
