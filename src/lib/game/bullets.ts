@@ -40,6 +40,9 @@ import type { Target } from './targets'
 import type { TerrainQuery } from './terrain'
 import type { Emit, PigId, ShotEnd } from './events'
 import { HitBy } from './face/hit'
+import { MEETS_A_MINE_AS_A_POINT, mineTouching } from './bodyTouch'
+import type { Sweep } from './blastSweep'
+import { shoveRound } from './shellShove'
 
 /**
  * Where the muzzle sits, per weapon: the row of 0x4d0ee0 the shot's own byte
@@ -127,6 +130,11 @@ export interface BulletWorld {
   /** What is buried in the ground: a round that meets the ground sets a mine
    * off the same way a foot does (lib/game/mines.ts). */
   mines: Pick<Mines, 'tread'>
+  /** The mines LAID and not yet bedded, each where it lies on the ground
+   * (lib/game/mines.ts, `laid`): a round of `MEETS_A_MINE_AS_A_POINT` that
+   * touches one ends there, and the mine stays (lib/game/bodyTouch.ts, `mineTouching`).
+   * Optional the way `soak` is: a bare spec lays none. */
+  laid?: () => readonly Point[]
   /** The training ground, where a PIG cannot be killed (lib/game/health.ts). */
   training: boolean
   /** A hidden pig's DECOY takes a round first and hands back the remainder
@@ -218,6 +226,9 @@ export interface Bullets {
    * touches no projectile.
    */
   cut(pig: PigId): void
+  /** A blast went off: its one sweep shoves the 15 ROCKET in flight, which
+   * flies on (lib/game/shellShove.ts, `shoveRound`). */
+  blasted(sweep: Sweep): void
   /** The newest one out of a MUZZLE, for the camera to ride — null when none
    * is up. One `release` let go is never it. */
   head(): Shot | null
@@ -352,6 +363,15 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // (`Projectile::OnHit` 0x43832D, lib/game/hullDamage.ts).
       if (world.hulls) world.hulls.shot(stopper, shot.skill)
       return 'hard'
+    }
+    // …and a LAID MINE: a gun's round or a dart that touches one ends there
+    // and the mine stays (0x438429 → 0x43845C; the mine's own handler does
+    // nothing to it, `weapons/projectile-contacts.md` § Meeting another
+    // projectile). The 15 ROCKET passes on; a flame, whose sphere's touch is
+    // not built (lib/game/bodyTouch.ts), flies on for now.
+    if (world.laid !== undefined) {
+      const row = projectileOf(shot.skill)
+      if (row !== null && MEETS_A_MINE_AS_A_POINT.has(row.kind) && mineTouching(shot, world.laid())) return 'hard'
     }
     for (const pig of world.pigs()) {
       // Never the shooter's own body: the muzzle test in `fire` made the
@@ -673,6 +693,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     },
     cut(pig) {
       if (burst && burst.pig.id === pig) burst = null
+    },
+    blasted(sweep) {
+      for (const shot of flying) shoveRound(sweep, shot)
     },
     head() {
       for (let i = flying.length - 1; i >= 0; i--) if (!released.has(flying[i].id)) return flying[i]

@@ -690,6 +690,7 @@ export function createEngine(parts: EngineParts): Engine {
       query,
       obstacles,
       mines,
+      laid: () => mines.laid(),
       training,
       pose,
       random,
@@ -750,6 +751,10 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
+  // …and every blast's one sweep shoves the lobs and the 15 ROCKET it reaches,
+  // and sets none of them off (lib/game/shellShove.ts).
+  bus.on(handling({ blasted: (sweep) => grenades.blasted(sweep) }))
+  bus.on(handling({ blasted: (sweep) => shots.blasted(sweep) }))
 
   /** …and SUICIDE, which is a blast rather than a projectile and so is built
    * with the blast's own world (lib/game/suicide.ts). */

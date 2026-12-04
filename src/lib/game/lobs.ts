@@ -31,6 +31,8 @@ import {
 import { skipsOnWater } from './waterContact'
 import { sinkFor } from './waterSink'
 import { touchedPig } from './bodyTouch'
+import type { Sweep } from './blastSweep'
+import { shoveLob } from './shellShove'
 import type { Lob, Lobbed } from './grenade'
 import { createShotChain } from './shotChain'
 import { burst, mend } from './blast'
@@ -152,6 +154,9 @@ export interface Lobs {
   drop(skill: number, at: Point, heading: number, aim: number, charge: number): boolean
   /** One frame of every grenade in the air or rolling. */
   update(delta: number): void
+  /** A blast went off: its one sweep shoves every lob it reaches and does not
+   * set any of them off (lib/game/shellShove.ts, `shoveLob`). */
+  blasted(sweep: Sweep): void
   /**
    * `pig`'s second FIRE press: set off the shot it last fired and those
    * chained behind it, now.
@@ -689,6 +694,11 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         reseat(shot, born)
         ended(shot)
       }
+    },
+    blasted(sweep) {
+      // The bursting one is still in the list while its own blast is told,
+      // and is spliced out right after: a push on it moves nothing.
+      for (const shot of flying) shoveLob(sweep, shot)
     },
     detonateNow(pig) {
       // The press reaches the pig's parked shot and the run chained behind it,

@@ -17,7 +17,9 @@
 // - what the shell then does about being reached is its own handler's
 //   (0x4381F0): the jetpack's pack (lib/game/jetpack.ts), the guided missile
 //   (lib/game/guided.ts) and the homing missile (lib/game/homing.ts) go off,
-//   one frame along their pushed velocity (`strike`, `lastMove`).
+//   one frame along their pushed velocity (`strike`, `lastMove`); every other
+//   kind flies on along it (`shove`, lib/game/shellShove.ts), and the kinds
+//   made blast-proof are not reached at all (`BLAST_PROOF`).
 //
 // The `blasted` event carries what a sweep is made of (lib/game/events.ts), so
 // every projectile system hears every blast at the one seam a blast crosses
@@ -35,9 +37,12 @@
 // lib/game/aimError.ts do.
 
 import type { Point } from './pose'
+import { projectileCollider } from './projectileCollider'
+import type { Collider } from './projectileCollider'
 import { toExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import type { Velocity } from './tumble'
+import type { ProjectileKind } from './waterContact'
 
 /** A projectile in flight as the sweep moves it: where it is and its
  * velocity, a distance a frame. */
@@ -73,6 +78,44 @@ export const PROJECTILE_MASS = 30
  * shape's `[+0xC]` (0x4056E2, `movement/collision-box.md`). It is what the
  * sweep's candidate builder adds to the blast's radius. */
 export const boxCorner = (x: number, y: number, z: number): number => Math.hypot(x / 2, y / 2, z / 2)
+
+/** The corner radius `[shape+0xC]` of a projectile's collider: a sphere's own
+ * radius (0x4AAA95..0x4AAAC1), a box's `boxCorner`
+ * (`weapons/fire/collider-by-kind.md` § What MakeCollider writes). */
+export const colliderCorner = (collider: Collider): number =>
+  'sphere' in collider ? collider.sphere : boxCorner(...collider.box)
+
+/**
+ * The kinds no blast's sweep ever reaches: the constructor sets bit 1 of the
+ * body's `[+0x44]` for these alone (the compares 0x4322D3..0x432302, the OR at
+ * 0x432307; the super airburst's two children again at 0x433962), and the
+ * sweep drops a body that carries it, in its candidate builder (0x406A44) and
+ * per hit (0x40A11B) — `weapons/projectile-contacts.md` § The projectile's
+ * body. The airburst's shell (0) and sub-shell (11), the air strike's bomb
+ * (2), the fire-rain droplets (21, 22), the cluster's bomblet (33), the plain
+ * MINE (38), the tank's airburst (48), and 3 and 50: neither set off nor
+ * moved.
+ */
+export const BLAST_PROOF: ReadonlySet<ProjectileKind> = new Set([0, 2, 3, 11, 21, 22, 33, 38, 48, 50])
+
+/**
+ * The sweep over a projectile of `kind` whose body is centred at `centre` and
+ * whose own handler does NOT set it off — the 15 ROCKET, the grenades, every
+ * kind but the jetpack's pack and the two missiles (`strike` is theirs): the
+ * push it adds to the velocity, a distance a frame, or null when the sweep
+ * does not reach it, blast-proof (`BLAST_PROOF`) or out of reach (`reaches`,
+ * with its kind's own collider) — or reaches it with no push: a gas or
+ * healing cloud's phantom neither wakes nor pushes (`pushes`,
+ * 0x40A2FA..0x40A30E), so a shell lying still stays still. The handler does
+ * nothing with the contact (0x438462 → 0x438481 → 0x43849B), so the shell
+ * flies on along `v + push` (`weapons/projectile-contacts.md` § Meeting a
+ * blast).
+ */
+export function shove(sweep: Sweep, kind: ProjectileKind, centre: Point): Velocity | null {
+  if (BLAST_PROOF.has(kind) || !pushes(sweep.effect)) return null
+  if (!reaches(sweep, centre, colliderCorner(projectileCollider(kind)))) return null
+  return sweepPush(sweep, centre)
+}
 
 /** Body − burst as the exe takes it, in its own space: the candidate test
  * (0x406985..0x406A2D) and the force builder (0x40A539..0x40A5BB) both

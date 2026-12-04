@@ -14,7 +14,8 @@
 // 0x135E at the same address. The two missiles are the exception: their
 // row's a2 sets them off on touching any other projectile, after that refusal
 // (0x438481, `weapons/projectile-contacts.md` § Meeting another projectile;
-// `shellTouching`).
+// `shellTouching`). A gun's round or a dart ends on a laid mine
+// (`mineTouching`).
 //
 // Game space (Y-down) throughout.
 
@@ -27,6 +28,8 @@ import type { Lob, Lobbed } from './grenade'
 import type { Pig } from './game'
 import type { Pickup } from './pickups'
 import type { Point } from './pose'
+import { fromExeY } from './terrain'
+import type { ProjectileKind } from './waterContact'
 
 /**
  * How big a round's own body is: the semi-axis its shape keeps.
@@ -195,6 +198,58 @@ export function shellTouching(at: Point, shells: readonly Point[]): boolean {
     const dy = at.y - shell.y
     const dz = at.z - shell.z
     if (dx * dx + dy * dy + dz * dz <= SHELL_REACH * SHELL_REACH) return true
+  }
+  return false
+}
+
+/**
+ * The kinds that END on touching a mine or a charge of kinds 38..41: the
+ * guns' rounds (12..19), the fire-rain droplets (21, 22), the two flame
+ * throwers' flames (23, 45), the darts (36, 54) and the HMG's (44). Their
+ * handler, met by a projectile of kinds 38..41, goes to state 6 (0x438401 →
+ * 0x438429 → 0x43845C); every other kind passes on, and the mine's own
+ * handler does nothing to it (`weapons/projectile-contacts.md` § Meeting
+ * another projectile).
+ */
+export const ENDS_ON_A_MINE: ReadonlySet<ProjectileKind> = new Set([
+  12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 36, 44, 45, 54
+])
+
+/** The kinds whose body is the disabled null point: the guns' rounds, the
+ * darts and the HMG's (0x432243, `weapons/projectile-contacts.md` § The
+ * projectile's body; lib/game/projectileCollider.ts). */
+const NULL_POINT_KINDS: ReadonlySet<ProjectileKind> = new Set([12, 13, 14, 15, 16, 17, 18, 19, 36, 44, 54])
+
+/**
+ * The kinds of `ENDS_ON_A_MINE` whose touch is built: those whose body is the
+ * null point, which meets the mine's box as a point (`mineTouching`). The two
+ * flames, kinds 23 and 45, are spheres of 64 (0x4322AE) and meet the box by
+ * the box-against-sphere test 0x404200, whose face routine 0x405C80 is unread
+ * (`movement/collision-box.md` § Open; senyaak/pigs-disasm#324): they fly on
+ * past a mine for now. The fire-rain droplets (21, 22) do not exist yet (#502).
+ */
+export const MEETS_A_MINE_AS_A_POINT: ReadonlySet<ProjectileKind> = new Set(
+  [...ENDS_ON_A_MINE].filter((kind) => NULL_POINT_KINDS.has(kind))
+)
+
+/** Half a laid mine's box, every side: kinds 38..41 get the box resized to 64
+ * (0x432226, halved by 0x405650 at 0x4AA990; `weapons/fire/collider-by-kind.md`).
+ * An exe number, so its height goes through `fromExeY`. */
+export const MINE_HALF = 32
+
+/**
+ * Whether a point at `at` — a round's, whose null point meets a box when its
+ * centre is inside the box or on a face (`movement/collision-box.md` § Box and
+ * point, 0x403ED0) — touches one of `mines`, each given by where it lies on
+ * the ground. A laid mine is seated with its centre half its height over the
+ * ground under it, unturned (0x437FA5..0x438048,
+ * `weapons/laid-charge-rest.md` § After it rests).
+ */
+export function mineTouching(at: Point, mines: readonly Point[]): boolean {
+  const half = fromExeY(MINE_HALF)
+  for (const mine of mines) {
+    if (Math.abs(at.x - mine.x) > MINE_HALF || Math.abs(at.z - mine.z) > MINE_HALF) continue
+    if (Math.abs(at.y - (mine.y - half)) <= half) return true
   }
   return false
 }
