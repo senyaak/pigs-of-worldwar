@@ -33,6 +33,13 @@
   `turns/notes.md` § The per-SKILL wait; `weapons/fire/press-camera.md`;
   `lib/game/clockHold.ts`, `lib/game/battle/turnEnd.ts`. `[exe]`
 
+- **The beats wait fifteen quiet frames, 0.6 s.** The end of a turn, the
+  aftermath of a blow and a dead pig's wait before its dying all hold until
+  everything has been still for fifteen frames; anything that moves again
+  starts the count over. `turns/aftermath.md` (0x4952BC, 0x415420),
+  `damage/dying-body.md` (0x46F62B); `BEAT_QUIET_FRAMES` in
+  `lib/game/aftermath.ts`, `WALK_AWAY_QUIET`, `DEATH_QUIET`. `[exe]`
+
 - `[gap]` **The map script's crate and medal commands also hold the clock**
   until their crate lands (0x4A7A5F, 0x4A7CB1, lowered at 0x466421 and
   0x46651C, `turns/clock-hold.md`). The remake does not model that hold: the

@@ -27,15 +27,24 @@
 //
 // Pure, in seconds. What counts as busy is the scene's to say.
 
+import { fromExeFrames } from './ballistics'
+
 /**
- * `0x415420(15)` — the quiet the game wants before it hands the turn back,
- * and it is half a second rather than the one this file used to compute.
- *
- * The frame count is the exe's; the SECONDS are play's, the tail it asked
- * for: "и только потом через 0.5 с где-то вернуться к геймплею". At the
- * battle's step (`FRAME_SECONDS`, 1/25) the exe's fifteen frames are 0.6 s.
+ * The quiet frames every beat's wait asks for while `[game+0x518]` is up —
+ * the "watch the hurt" flag `Game::EndTurn` raises (0x4944b0): the end of a
+ * turn, the aftermath of a blow, and the death the turn manager's pass then
+ * marks. `n = 15` at 0x4952BC, counted by `0x415420` (turns/aftermath.md).
+ * The one-frame wait with the flag down is the wade's own
+ * (lib/game/battle/wade.ts).
  */
-export const SETTLE = 0.5
+export const BEAT_QUIET_FRAMES = 15
+
+/**
+ * `0x415420(15)` — the quiet the game wants before it hands the turn back:
+ * fifteen frames at the battle's step, 0.6 s (`FRAME_SECONDS`, 1/25,
+ * `scale/frame-rate.md`, 0x48F02B).
+ */
+export const SETTLE = fromExeFrames(BEAT_QUIET_FRAMES)
 
 export interface Aftermath {
   /** What the camera is on: where the thing fell, or the crate coming down to
@@ -72,8 +81,8 @@ export function watchAftermath(
  * crate that started down through the smoke of the thing it replaced dragged
  * the hold out to four and a half — but that was the interruption's fault
  * rather than the crate's, and with the blow finishing first play wants the
- * descent watched to the end: "нужно ждать пока сундук упадёт на землю… и
- * только потом через 0.5 с где-то вернуться".
+ * descent watched to the end: "нужно ждать пока сундук упадёт на землю", and
+ * only then the fifteen quiet frames (SETTLE).
  */
 export function advanceAftermath(aftermath: Aftermath, delta: number, busy: boolean): boolean {
   if (busy) {

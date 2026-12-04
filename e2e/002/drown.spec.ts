@@ -81,7 +81,7 @@ const camp = (): { wet: { x: number; z: number }; dry: { x: number; z: number } 
  * before it starts to after it ends.
  *
  * Polling from the test cannot do this: `expect.poll` backs off to a sample a
- * second and the beat is about a second long.
+ * second and the beat is fifteen frames, 0.6 s, long.
  */
 const beatSeconds = (page: Page, ms = 30_000): Promise<number> =>
   page.evaluate((limit) => {
@@ -145,7 +145,8 @@ test('the turn ends with a BEAT, and it swims a pig out of the water first', asy
   const at = camp()
   await openBattle(page)
 
-  // On dry land the beat is the wait and nothing else — about a second.
+  // On dry land the beat is the wait and nothing else — fifteen quiet frames,
+  // 0.6 s (exe: turns/aftermath.md, 0x4952BC, 0x415420).
   await warp(page, at.dry.x, at.dry.z, 0)
   await beginTurn(page)
   expect((await hud(page)).swimming, 'the dry spot is dry').toBe(false)

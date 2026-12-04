@@ -26,7 +26,8 @@
 // renderer's (three/remains.ts).
 
 import { ANIM, DRAG_TAU, FALL_TAU, TERMINAL_FALL, inWater } from './locomotion'
-import { FRAME_SECONDS } from './ballistics'
+import { FRAME_SECONDS, fromExeFrames } from './ballistics'
+import { BEAT_QUIET_FRAMES } from './aftermath'
 import { blastReach } from './grenade'
 import { originY } from './body'
 import type { Charge } from './blast'
@@ -214,17 +215,15 @@ const sink = (pig: Pig, fall: CorpseFall, delta: number): void => {
 }
 
 /**
- * The QUIET the dying waits out once the stage is still — play's own beat:
- * "в оригинале сначала заканчиваются все анимации, потом секунда … и она
- * умирает". Without it the release was the same STEP the stage went still
- * in — a plain rifle kill mid-turn had nothing in flight by the time the
- * damage landed, so the dying started at the blow ("умирание происходит
- * сразу же после попадания"). The second is `[play]`'s; the exe's own hold
- * between its modes is the fifteen-quiet-frames wait every beat runs
- * (0x415420, lib/game/aftermath.ts), and any interruption — a late tumble,
- * a swimmer — starts the count afresh, exactly as that counter resets.
+ * The QUIET the dying waits out once the stage is still. On land the corpse
+ * leaves state 6 for its dying clip only once the turn manager's pass
+ * 0x497760 has marked it (`[pig+0x233]`, 0x46F62B; damage/dying-body.md), and
+ * that pass runs at the end of the beat's wait: fifteen quiet frames with
+ * `[game+0x518]` up (0x4952BC, `0x415420`; turns/aftermath.md), 0.6 s at the
+ * battle's step. Any interruption — a late tumble, a swimmer — starts the
+ * count afresh, exactly as that counter resets.
  */
-export const DEATH_QUIET = 1
+export const DEATH_QUIET = fromExeFrames(BEAT_QUIET_FRAMES)
 
 interface Corpse {
   pig: Pig

@@ -226,7 +226,8 @@ test('R2 ashore, the wait passes on ONE quiet frame', { tag: '@nodata' }, () => 
   // exe: turns/aftermath.md, 0x4952BC — `[game+0x518]` is 0 for skill 50
   // (0x4D82A0, +0x1D = 0), so ONE quiet frame, not the end of a turn's fifteen.
   expect(WADE_QUIET).toBe(FRAME_SECONDS)
-  expect(WALK_AWAY_QUIET).toBeGreaterThan(WADE_QUIET)
+  // exe: turns/aftermath.md, 0x4952BC — the end of a turn's is fifteen.
+  expect(WALK_AWAY_QUIET).toBe(15 * FRAME_SECONDS)
   // One exe frame of engine steps after the step it came out in: the first
   // step past 2.4 of them (the last may spill a step over on the float sum).
   const quiet = steps - 1 - dry
