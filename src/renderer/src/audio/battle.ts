@@ -129,7 +129,7 @@ export interface Cue {
  * P_LAUGH1  a snigger
  * P_LAUGH2  …
  * P_LAUGH3  …
- * P_MAD1    wild squealing — no idea what for
+ * P_MAD1    wild squealing — a MAD pig's shriek (madness arm, 0x46D39D)
  * P_MAD2    …
  * P_MOAN    a groan
  * P_MUTTER  swearing under its breath
@@ -523,6 +523,24 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
   squeal: { sound: 'P_SQUEA1', volume: 70, pitch: 100 },
   squeal2: { sound: 'P_SQUEA2', volume: 70, pitch: 100 },
   drown: { sound: 'P_DROWN', volume: 100, pitch: 90 },
+  /**
+   * **A MAD PIG's shriek** — DECODED: one frame in sixteen of the madness arm,
+   * sound 0x4B `P_MAD1` or 0x4C `P_MAD2` on `rand & 1` (0x46D38B..0x46D3AD), at
+   * volume 0x28 = 40 and pitch `0x5A + (rand & 0xF)`, 90..105, and only when
+   * nothing is sounding on the pig's own slot (0x46D371). `weapons/gas.md`
+   * § MADNESS in the disasm repo.
+   */
+  mad1: { sound: 'P_MAD1', volume: 40, pitch: 90, jitter: 15 },
+  mad2: { sound: 'P_MAD2', volume: 40, pitch: 90, jitter: 15 },
+  /**
+   * …and a running one's FART, one frame in sixteen (0x46D486): sound 0x3E
+   * `P_FART1` on `rand & 3` nil, 0x3F `P_FART2` on one and 0x40 `P_FART3`
+   * otherwise (0x46D4A5..0x46D52B), at volume `0x32 + (rand & 0xF)`, 50..65,
+   * and pitch `0x64 + (rand & 0xF)`, 100..115.
+   */
+  madFart1: { sound: 'P_FART1', volume: 65, pitch: 100, jitter: 15, duck: 15 },
+  madFart2: { sound: 'P_FART2', volume: 65, pitch: 100, jitter: 15, duck: 15 },
+  madFart3: { sound: 'P_FART3', volume: 65, pitch: 100, jitter: 15, duck: 15 },
   /**
    * **A PASSENGER PUT OUT of a troop carrier** — 62 EJECT PIG. DECODED: the arm
    * plays bank index **46** (0x46A4A3; `skills/menu.md` § 62 EJECT PIG), which

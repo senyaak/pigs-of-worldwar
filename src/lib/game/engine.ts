@@ -68,6 +68,10 @@ import { createPoison } from './poison'
 import type { Poison } from './poison'
 import { createFreeze } from './freeze'
 import type { Freeze } from './freeze'
+import { createMadness } from './madness'
+import type { Madness } from './madness'
+import { createMadRun } from './madRun'
+import type { MadRun } from './madRun'
 import { createReaction } from './reaction'
 import { createTumbles } from './tumble'
 import type { Tumbles, Velocity } from './tumble'
@@ -291,6 +295,8 @@ export interface Engine {
   /** …and who carries the freeze's, which costs the side the pig's next turn
    * (lib/game/freeze.ts). */
   readonly freeze: Freeze
+  /** …and who is mad, and for how long (lib/game/madness.ts). */
+  readonly madness: Madness
   /** Pigs still in the air because something blew up under them
    * (lib/game/tumble.ts). */
   readonly tumbles: Tumbles
@@ -411,7 +417,12 @@ export function createEngine(parts: EngineParts): Engine {
       },
       // A pig that takes damage, from anything, stops its burst: the exe's
       // TakeDamage clears the burst flag (0x467BD6, lib/game/bullets.ts `cut`).
-      hurt: ({ pig }) => shots.cut(pig),
+      hurt: ({ pig, amount }) => {
+        shots.cut(pig)
+        // …and any damage above zero brings a mad pig to its senses within 25
+        // frames (0x467BE1, lib/game/madness.ts).
+        madness.hurt(pig, amount)
+      },
       // A blast or a flame-thrower round raised this pig's smoke word
       // (lib/game/hurtSmoke.ts).
       scorched: ({ pig, frames }) => {
@@ -427,8 +438,10 @@ export function createEngine(parts: EngineParts): Engine {
         numbers.show(at, amount, 'heal')
         poison.cure(pig)
         // …and the freeze with it: the same zeroed word (`weapons/gas.md`
-        // § FREEZE, 0x4680A6).
+        // § FREEZE, 0x4680A6)…
         freeze.thaw(pig)
+        // …and the madness, whose timers the same tail zeroes (§ MADNESS).
+        madness.cure(pig)
       },
       struck: ({ skill, at }) => effects.hit(skill, at),
       thudded: ({ at, dust }) => {
@@ -638,6 +651,9 @@ export function createEngine(parts: EngineParts): Engine {
   /** The freeze's bit (lib/game/freeze.ts) — before the guns, because a
    * tranquilliser dart's round sets it as well as the canister's cloud. */
   const freeze = createFreeze(bus.emit)
+  /** …and the madness's timer (lib/game/madness.ts), which the canister's
+   * cloud sets and its end releases. */
+  const madness = createMadness(bus.emit)
   /** What a GUN does: the flight, the substepping and every verdict about what
    * was hit (lib/game/bullets.ts). */
   const shots = createBullets(
@@ -677,11 +693,11 @@ export function createEngine(parts: EngineParts): Engine {
    * 0x4778DA), so a frozen pig at full health is healed and thawed all the
    * same (`weapons/gas.md` § FREEZE).
    */
-  const afflicted = (pig: Pig): boolean => poison.poisoned(pig) || freeze.frozen(pig)
+  const afflicted = (pig: Pig): boolean => poison.poisoned(pig) || freeze.frozen(pig) || madness.mad(pig)
   /** …and the sneeze of a pig hurt with a bit on. */
   const reaction = createReaction({ pigs, afflicted }, bus.emit)
   /** …and the canister's stream itself (lib/game/gas.ts). */
-  const gas = createGas({ pigs, training, poison, freeze }, bus.emit)
+  const gas = createGas({ pigs, training, poison, freeze, madness }, bus.emit)
   /** …and what a GRENADE does, which is a parabola rather than a line. */
   const grenades = createLobs(
     {
@@ -834,6 +850,19 @@ export function createEngine(parts: EngineParts): Engine {
     wear: (pig, clip) => anim.setClip(pig, clip),
     emit: bus.emit
   })
+  /** …and what a MAD pig does every frame: twitch, then run (lib/game/madRun.ts).
+   * Every pig, every frame, in every mode, like the walk home. */
+  const madRun = createMadRun({
+    pigs,
+    query,
+    obstacles,
+    madness,
+    riding: (pig) => indoors.inside(pig) !== null,
+    tumbles,
+    random,
+    wear: (pig, clip) => anim.setClip(pig, clip),
+    emit: bus.emit
+  })
 
   const battle = createBattle({
     game,
@@ -868,6 +897,8 @@ export function createEngine(parts: EngineParts): Engine {
     dropIn,
     drowning,
     walkHome,
+    madness,
+    madRun,
     training,
     proving: isProvingGround(world.map),
     /** What ENDS the mission (lib/game/endOfGame.ts). */
@@ -1015,6 +1046,7 @@ export function createEngine(parts: EngineParts): Engine {
       hidden: pig.hidden,
       aboard: airships.carrying(pig),
       poisoned: poison.poisoned(pig),
+      mad: madness.mad(pig),
       arriving: dropIn.live().some((one) => one.pig === pig)
     }
   }
@@ -1098,6 +1130,7 @@ export function createEngine(parts: EngineParts): Engine {
     mines,
     poison,
     freeze,
+    madness,
     pockets,
     hides,
     jetpack,

@@ -16,7 +16,7 @@ Section 0A of the old work list is closed and its record is
   yet. Each wants an ear on the bank first.
 - **The wound, read and not built**: the exertion counter's blows, melee and
   clip events (#254) and its panting over 200 (`anim/audio-events.md`, event
-  25), the gas bypass, the distance-driven animation cursor. The flat 25 fps
+  25), the distance-driven animation cursor. The flat 25 fps
   stays `[play]`.
 - **The debrief's token art**: which art the original page shows is unread.
   The spinning PROPOINT is play's word, `[CHECK — remake]`.

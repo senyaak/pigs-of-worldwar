@@ -11,7 +11,7 @@
 // play through `pow.sfx`; this file is only the wiring.
 
 import { handling } from '../../../lib/game/events'
-import type { Emit } from '../../../lib/game/events'
+import type { Emit, PigId } from '../../../lib/game/events'
 import { meleeOf } from '../../../lib/game/melee'
 import { isGun } from '../../../lib/game/projectile'
 import { HEAL_EFFECT_ID, SUICIDE_EFFECT_ID } from '../../../lib/game/blast'
@@ -76,6 +76,8 @@ export const EJECT_COIN = 0x10
  * first frames of a battle are silent.
  */
 export function createBattleAudio(bank: () => Bank): BattleAudio {
+  /** Until when, by `performance.now`, each mad pig's last shriek sounds. */
+  const shrieking = new Map<PigId, number>()
   let chuteHeard = false
   /** Seconds until the next tick of a burning fuse, cleared the moment nothing
    * is alight so the next charge is prompt. */
@@ -320,6 +322,27 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
         if (Math.random() < 0.5) return
         const farts = [BATTLE_SOUNDS.fart1, BATTLE_SOUNDS.fart2, BATTLE_SOUNDS.fart3]
         playCue(bank(), farts[Math.floor(Math.random() * farts.length)])
+      },
+      // A MAD pig's shriek, when nothing is sounding on its own slot
+      // (0x46D371): its last shriek still going is the one thing here that
+      // sounds on it, so that is what holds the next back (audio/battle.ts).
+      madShriek: ({ pig }) => {
+        const now = performance.now()
+        const until = shrieking.get(pig)
+        if (until !== undefined && now < until) return
+        const cue = Math.random() < 0.5 ? BATTLE_SOUNDS.mad1 : BATTLE_SOUNDS.mad2
+        playCue(bank(), cue)
+        // Held for the sample's own length; a second until the bank says it.
+        shrieking.set(pig, now + 1000)
+        void bank()
+          .seconds(cue.sound)
+          .then((seconds) => shrieking.set(pig, now + (seconds * 1000 * 100) / cue.pitch))
+      },
+      // …and a running one's fart: `rand & 3` picks, the third twice as often
+      // (0x46D4A5..0x46D52B).
+      madFart: () => {
+        const pick = Math.floor(Math.random() * 4)
+        playCue(bank(), pick === 0 ? BATTLE_SOUNDS.madFart1 : pick === 1 ? BATTLE_SOUNDS.madFart2 : BATTLE_SOUNDS.madFart3)
       },
       // A blade on a disguise: the knock on wood, and nothing else — no
       // squeal, because no damage rides it (lib/game/strikes.ts).

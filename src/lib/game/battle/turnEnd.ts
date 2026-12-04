@@ -181,6 +181,9 @@ export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
       // The mode machine goes on from mode 13 to the pass over who was hurt
       // (0x494570, `[game+0x518]` -> 0x497760).
       reaction.settle()
+      // …whose per-pig arm also zeroes the madness timer and released
+      // (0x467EC0, 0x467EDE): nobody stays released into the next turn.
+      core.madness.settle()
       if (!beginSarge(core)) handOver(core)
     }
     return true

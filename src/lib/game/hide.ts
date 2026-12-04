@@ -16,7 +16,8 @@
 //   duration is ONE ROUND, and using it ENDS the turn (record +0x1C/+0x1D);
 // - any damage reveals (TakeDamage's tail), a blast reveals, any
 //   knockdown/fling reveals (0x470C80), death reveals;
-// - MADNESS gas knocks it off (0x477A3B) — that status is not built;
+// - MADNESS gas's touch knocks it off (0x477A3B) — an arm no hidden pig
+//   reaches, its body being out of the sweep (lib/game/gas.ts);
 // - the exe's AI espionage pigs START the battle hidden (the Map::Load tail
 //   sweep, 0x47D790) — mirrored at engine build.
 //

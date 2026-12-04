@@ -1,0 +1,315 @@
+// PHASE 002 (domain) — 25 MADNESS: the timer the cloud's touch sets, the
+// release at the canister's end, and what a mad pig does every frame. Pure, no
+// Electron.
+//
+// Every expectation is the exe's: `weapons/gas.md` § MADNESS in the disasm repo
+// (the touch 0x477A25, the release 0x437600, the pig update's arm
+// 0x46D1FA..0x46D53A, `Pig::TakeDamage`'s cut 0x467BE1, `Pig::Heal`'s tail
+// 0x4680A6), and for the run's speed and clip `movement/walk-speed.md` and
+// `movement/clips.md` (0x46AD25, 0x46C4AF). The stream and the touch are
+// unit/gas.spec.ts.
+
+import { test, expect } from '@playwright/test'
+
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import type { BattleEvent } from '../src/lib/game/events'
+import type { Pig } from '../src/lib/game/game'
+import { NO_BODY } from '../src/lib/game/body'
+import { HOBBLED_AT, woundBand } from '../src/lib/game/health'
+import { ANIM, WOUND_SPEED, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
+import type { LocomotionState } from '../src/lib/game/locomotion'
+import { MAD_FRAMES, SOBER_FRAMES, createMadness } from '../src/lib/game/madness'
+import { createMadRun } from '../src/lib/game/madRun'
+import { walkSpeed } from '../src/lib/game/movement'
+import { NO_OBSTACLES } from '../src/lib/game/obstacles'
+import { createPoison } from '../src/lib/game/poison'
+import type { Random } from '../src/lib/game/random'
+import { walkGrantFor } from '../src/lib/game/walkGrant'
+import { terrain } from './fixture'
+
+const pigAt = (x: number, z: number, id = 1): Pig =>
+  ({
+    id,
+    name: 'SCOUT',
+    index: 0,
+    health: 75,
+    carrying: [],
+    holding: null,
+    position: { x, y: 0, z },
+    body: NO_BODY,
+    heading: 0,
+    pigClass: 8,
+    record: 8,
+    exertion: 0,
+    gone: false,
+    hidden: false,
+    parachutes: false
+  }) as unknown as Pig
+
+/** A roll that comes out as this `rand() & mask` of a `mask + 1` spread. */
+const roll = (value: number, spread: number): number => (value + 0.5) / spread
+/** No jitter (`rand & 0x3F` = 0x20), no shriek, no fart: every frame. */
+const CALM: Random = () => roll(0x20, 0x40)
+
+interface Field {
+  madness: ReturnType<typeof createMadness>
+  run: ReturnType<typeof createMadRun>
+  pigs: Pig[]
+  acting: Pig
+  loco: LocomotionState
+  heard: BattleEvent[]
+  worn: Map<Pig['id'], number>
+  /** The pigs handed to the tumbles: a flight, off an edge or a hop. */
+  aloft: Pig[]
+  /** Step the run `frames` exe frames, one battle step a frame. */
+  frames: (frames: number) => void
+}
+
+const field = (random: Random = CALM): Field => {
+  const pigs: Pig[] = []
+  const heard: BattleEvent[] = []
+  const worn = new Map<Pig['id'], number>()
+  const aloft: Pig[] = []
+  const query = terrain(() => 0)
+  const madness = createMadness((event) => heard.push(event))
+  const run = createMadRun({
+    pigs: () => pigs,
+    query,
+    obstacles: NO_OBSTACLES,
+    madness,
+    riding: () => false,
+    tumbles: { has: (pig) => aloft.includes(pig), adopt: (pig) => void aloft.push(pig) },
+    random,
+    wear: (pig, clip) => worn.set(pig.id, clip),
+    emit: (event) => heard.push(event)
+  })
+  // The acting pig stands far off, out of everything, on the battle's own state.
+  const acting = pigAt(-6000, -6000, 99)
+  pigs.push(acting)
+  const loco = createLocomotion(query, acting.position.x, acting.position.z, 0)
+  const frames = (count: number): void => {
+    for (let i = 0; i < count; i++) run.update(FRAME_SECONDS, { acting, loco })
+  }
+  return { madness, run, pigs, acting, loco, heard, worn, aloft, frames }
+}
+
+test.describe('the timer', () => {
+  test('R2: the touch sets 250 and it does not run until the canister is finished', { tag: '@nodata' }, () => {
+    const { madness, run, pigs, frames, heard } = field()
+    const pig = pigAt(0, 0)
+    pigs.push(pig)
+    // exe: weapons/gas.md § MADNESS, 0x477B09 — every touch: bit 4 and `[pig+0x3AE] = 250`.
+    expect(MAD_FRAMES).toBe(250)
+    madness.afflict(pig)
+    expect(madness.mad(pig)).toBe(true)
+    expect(heard.filter((one) => one.kind === 'maddened')).toHaveLength(1)
+    // exe: 0x46D214 — it counts only while `[pig+0x3B0] == 1`, and only 0x437600
+    // writes that: a pig caught while the canister flies is mad for as long as
+    // it flies, however long.
+    frames(MAD_FRAMES + 50)
+    expect(madness.mad(pig)).toBe(true)
+    expect(madness.loose(pig)).toBe(false)
+    expect(run.holding()).toBe(true)
+    // exe: 0x437600 — released on every pig; 0x46D218..0x46D23D — down a frame
+    // at a time, and at zero the bit off and released cleared.
+    expect(madness.release(pigs)).toBe(pig)
+    frames(MAD_FRAMES - 1)
+    expect(madness.mad(pig)).toBe(true)
+    frames(1)
+    expect(madness.mad(pig)).toBe(false)
+    expect(madness.loose(pig)).toBe(false)
+  })
+
+  test('R2: each touch rewinds it to 250', { tag: '@nodata' }, () => {
+    const { madness, pigs, frames } = field()
+    const pig = pigAt(0, 0)
+    pigs.push(pig)
+    madness.afflict(pig)
+    madness.release(pigs)
+    frames(200)
+    // exe: 0x477B09 — the write is on EVERY touch, not only the first.
+    madness.afflict(pig)
+    frames(MAD_FRAMES - 1)
+    expect(madness.mad(pig)).toBe(true)
+    frames(1)
+    expect(madness.mad(pig)).toBe(false)
+  })
+
+  test('R6: any damage above zero leaves 25 frames at most; none leaves it be', { tag: '@nodata' }, () => {
+    const { madness, pigs, frames } = field()
+    const pig = pigAt(0, 0)
+    pigs.push(pig)
+    madness.afflict(pig)
+    madness.release(pigs)
+    frames(10)
+    // exe: weapons/gas.md § MADNESS, 0x467BE1 — `Pig::TakeDamage` past its zero
+    // test (0x467B81) cuts the timer to 25, the cause not looked at.
+    expect(SOBER_FRAMES).toBe(25)
+    madness.hurt(pig.id, 0)
+    frames(SOBER_FRAMES)
+    expect(madness.mad(pig), 'nought is no damage').toBe(true)
+    madness.hurt(pig.id, 1)
+    frames(SOBER_FRAMES - 1)
+    expect(madness.mad(pig)).toBe(true)
+    frames(1)
+    expect(madness.mad(pig)).toBe(false)
+  })
+
+  test('R6: a cut never lengthens what is left', { tag: '@nodata' }, () => {
+    const { madness, pigs, frames } = field()
+    const pig = pigAt(0, 0)
+    pigs.push(pig)
+    madness.afflict(pig)
+    madness.release(pigs)
+    frames(MAD_FRAMES - 10)
+    // exe: 0x467BE1 — at most 25: ten left stays ten.
+    madness.hurt(pig.id, 40)
+    frames(10)
+    expect(madness.mad(pig)).toBe(false)
+  })
+
+  test('R6: a heal ends it at once, and nothing remains', { tag: '@nodata' }, () => {
+    const { madness, run, pigs, frames } = field()
+    const pig = pigAt(0, 0)
+    pigs.push(pig)
+    madness.afflict(pig)
+    madness.release(pigs)
+    frames(5)
+    // exe: weapons/gas.md § The poison, 0x4680A6 — `Pig::Heal`'s tail zeroes the
+    // status word and the timers beside it.
+    madness.cure(pig.id)
+    expect(madness.mad(pig)).toBe(false)
+    expect(madness.loose(pig)).toBe(false)
+    frames(1)
+    expect(run.holding()).toBe(false)
+    expect(run.running(pig)).toBe(false)
+  })
+
+  test('the turn\'s pass zeroes released: an uncaught pig is not loose next turn', { tag: '@nodata' }, () => {
+    const { madness, pigs } = field()
+    const caught = pigAt(0, 0, 1)
+    const missed = pigAt(3000, 0, 2)
+    pigs.push(caught, missed)
+    madness.afflict(caught)
+    // exe: 0x437616 — released on EVERY pig on the list; the camera only for
+    // one with a running timer, the last of them (0x49EC20).
+    expect(madness.release(pigs)).toBe(caught)
+    expect(madness.camera()).toBe(caught.id)
+    // exe: 0x467EC0, 0x467EDE — the end-of-turn pass zeroes timer and released.
+    madness.settle()
+    madness.afflict(missed)
+    expect(madness.loose(missed)).toBe(false)
+  })
+})
+
+test.describe('the run', () => {
+  test('R2: caught while the canister flies, it twitches in place and shrieks', { tag: '@nodata' }, () => {
+    // Jitter +31, shriek: the arm's first two rolls (0x46D2C4, 0x46D2E9).
+    const rolls = [roll(0x3f, 0x40), roll(0, 16)]
+    let at = 0
+    const { madness, pigs, frames, heard, worn } = field(() => rolls[at++ % rolls.length])
+    const pig = pigAt(0, 0)
+    pigs.push(pig)
+    madness.afflict(pig)
+    frames(10)
+    // exe: 0x46D46B — the walk is released only: it stays where it stood.
+    expect(pig.position.x).toBe(0)
+    expect(pig.position.z).toBe(0)
+    // exe: 0x46D2CD — `Pig::Turn(rand & 0x3F − 0x20)`: +31 4096ths a frame.
+    expect(pig.heading).toBeCloseTo((10 * 31 * 2 * Math.PI) / 4096, 6)
+    expect(worn.get(pig.id)).toBe(ANIM.TURN)
+    // exe: 0x46D2E9 — one frame in sixteen, `rand & 0xF` nil: the shriek.
+    expect(heard.filter((one) => one.kind === 'madShriek')).toHaveLength(10)
+    expect(heard.some((one) => one.kind === 'madFart')).toBe(false)
+  })
+
+  test('R3: released, it runs flat out, farts and hops one frame in sixteen', { tag: '@nodata' }, () => {
+    // Jitter nil, no shriek, then the fart: 0x46D2C4, 0x46D2E9, 0x46D486.
+    const rolls = [roll(0x20, 0x40), roll(1, 16), roll(0, 16)]
+    let at = 0
+    const { madness, pigs, frames, heard, run, aloft } = field(() => rolls[at++ % rolls.length])
+    const pig = pigAt(0, 0)
+    pigs.push(pig)
+    madness.afflict(pig)
+    madness.release(pigs)
+    frames(1)
+    // exe: 0x46D47C — `Pig::Walk(0x40)`; 0x46D486..0x46D53A — the fart, then
+    // `Pig::TryJump`, which for a pig walking forward leaves the ground at once
+    // (lib/game/locomotion.ts, 0x46c220).
+    expect(heard.filter((one) => one.kind === 'madFart')).toHaveLength(1)
+    expect(heard.some((one) => one.kind === 'madShriek')).toBe(false)
+    expect(aloft, 'the hop hands it to the flight').toEqual([pig])
+    expect(run.running(pig)).toBe(false)
+  })
+
+  test('R4: no turn starts while any pig is mad — the hold lasts to the last one', { tag: '@nodata' }, () => {
+    const { madness, run, pigs, frames } = field()
+    const first = pigAt(0, 0, 1)
+    const last = pigAt(3000, 0, 2)
+    pigs.push(first, last)
+    madness.afflict(first)
+    madness.release(pigs)
+    frames(100)
+    madness.afflict(last)
+    // exe: weapons/gas.md § MADNESS, 0x46D207 — `[0x537FC0] = 1` every frame a
+    // timer is up, the first test of the post-blow wait (0x495288).
+    frames(MAD_FRAMES - 100)
+    expect(madness.mad(first)).toBe(false)
+    expect(run.holding(), 'the second is still running').toBe(true)
+    frames(100)
+    expect(madness.mad(last)).toBe(false)
+    frames(1)
+    expect(run.holding()).toBe(false)
+  })
+
+  test('R3: the camera is on the caught pig as it runs', { tag: '@nodata' }, () => {
+    const { madness, run, pigs, frames } = field()
+    const pig = pigAt(0, 0)
+    pigs.push(pig)
+    madness.afflict(pig)
+    madness.release(pigs)
+    frames(25)
+    // exe: 0x437600 -> 0x49EC20 — the camera's subject is the pig itself.
+    expect(run.watching()).toEqual(pig.position)
+    expect(pig.position.z).toBeGreaterThan(0)
+  })
+})
+
+test.describe('the gas bypass: MADNESS alone skips the wound', () => {
+  const SECONDS = 1
+  const FRAMES = Math.round(SECONDS / FRAME_SECONDS)
+
+  test('R7: a pig at a quarter of its health caught by MADNESS runs at full speed on the healthy run clip', { tag: '@nodata' }, () => {
+    const { madness, pigs, frames, worn } = field()
+    const pig = pigAt(0, 0)
+    // A quarter of a grunt's hundred: the hobbled band, (10, 25].
+    pig.health = HOBBLED_AT
+    expect(woundBand(pig.health)).toBe(1)
+    pigs.push(pig)
+    madness.afflict(pig)
+    madness.release(pigs)
+    frames(FRAMES)
+    // exe: 0x46AD25 — `Pig::Walk` skips the wound's cut for a released pig with
+    // its timer up; 0x46C4AF — `UpdateMovement` keeps clip 0, the healthy run.
+    expect(pig.position.z).toBeCloseTo(walkSpeed(walkGrantFor(pig.record)) * SECONDS, 0)
+    expect(worn.get(pig.id)).toBe(ANIM.RUN)
+  })
+
+  test('R7: the same pig poisoned instead moves at its wounded speed and clip', { tag: '@nodata' }, () => {
+    const query = terrain(() => 0)
+    const pig = pigAt(0, 0)
+    pig.health = HOBBLED_AT
+    const poison = createPoison({ training: false }, () => {})
+    poison.afflict(pig)
+    expect(poison.poisoned(pig)).toBe(true)
+    // The poison touches nothing of the walk: the driver writes the wound band,
+    // and the stride and the clip take it (exe: 0x46AD38 ×2/3, 0x46C4A5 clip 1).
+    const loco = createLocomotion(query, 0, 0, 0)
+    loco.wounded = woundBand(pig.health)
+    loco.walkGrant = walkGrantFor(pig.record)
+    loco.heldAtLimit = false
+    for (let i = 0; i < FRAMES; i++) updateLocomotion(loco, query, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
+    expect(loco.z).toBeCloseTo(walkSpeed(walkGrantFor(pig.record)) * WOUND_SPEED[1] * SECONDS, 0)
+    expect(loco.clip).toBe(ANIM.RUN_WOUNDED)
+  })
+})

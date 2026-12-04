@@ -104,6 +104,8 @@ const doused = (query: TerrainQuery): Scene => {
     swings: { running: () => false },
     tumbles: { barge: () => {}, live: () => 0, has: () => false },
     walkHome: { walking: () => false, waiting: () => 0, struck: () => {} },
+    // Nobody is MAD: no timer is up, nothing holds the wait (lib/game/madRun.ts).
+    madRun: { holding: () => false },
     jetpack: { holds: () => false, live: () => false },
     guided: { live: () => false },
     homing: { live: () => false },
@@ -374,6 +376,8 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     swings: { running: () => false },
     tumbles: { barge: () => {}, live: () => 0, has: () => false },
     walkHome: { walking: () => false, waiting: () => 0, struck: () => {} },
+    // Nobody is MAD: no timer is up, nothing holds the wait (lib/game/madRun.ts).
+    madRun: { holding: () => false },
     jetpack,
     guided: { live: () => false },
     homing: { live: () => false },

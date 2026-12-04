@@ -16,6 +16,7 @@ import {
   BREAK_EFFECT,
   DUST_EFFECT,
   LANDING_DUST_EFFECT,
+  MADNESS_GAS_EFFECT,
   FREEZE_GAS_EFFECT,
   GAS_EFFECT,
   GUIDED_EFFECT,
@@ -64,8 +65,8 @@ export interface EffectField {
   /** A flying pig's hard landing raises its ring (lib/game/landing.ts). */
   landingDust(at: Point): void
   /** …and a GAS canister let a little cloud go here — effect 0x5E, thirty
-   * green blobs hanging where they were born, or the freeze's cyan 0x5D
-   * (lib/game/effects.ts). One per puff; the plume is a chain of these along
+   * green blobs hanging where they were born, the freeze's cyan 0x5D or the
+   * madness's red 0x5F (lib/game/effects.ts). One per puff; the plume is a chain of these along
    * the canister's path. */
   gas(at: Point, cloud: GasCloud): void
   /** …and something went into WATER here. Effect 0x0E, row 2: three bright
@@ -113,6 +114,13 @@ const BLASTS: readonly HitEffect[] = [
   JETPACK_EFFECT
 ]
 
+/** Each gas's cloud, by the effect id its stream spawns (lib/game/gasCloud.ts). */
+const GAS_EFFECTS: Record<GasCloud, HitEffect> = {
+  [GasCloud.Freeze]: FREEZE_GAS_EFFECT,
+  [GasCloud.Poison]: GAS_EFFECT,
+  [GasCloud.Madness]: MADNESS_GAS_EFFECT
+}
+
 export function createEffectField(random: Random = Math.random): EffectField {
   const live: Effect[] = []
 
@@ -134,8 +142,7 @@ export function createEffectField(random: Random = Math.random): EffectField {
       void live.push(beginEffect(BLASTS.find((one) => one.id === effect) ?? BLAST_EFFECT, at)),
     dust: (at) => void live.push(beginEffect(DUST_EFFECT, at)),
     landingDust: (at) => void live.push(beginEffect(LANDING_DUST_EFFECT, at)),
-    gas: (at, cloud) =>
-      void live.push(beginEffect(cloud === GasCloud.Freeze ? FREEZE_GAS_EFFECT : GAS_EFFECT, at)),
+    gas: (at, cloud) => void live.push(beginEffect(GAS_EFFECTS[cloud], at)),
     splash: (at) => void live.push(beginEffect(SPLASH_EFFECT, at)),
     streamers(at) {
       const effect = beginEffect(STREAMERS_EFFECT, at)

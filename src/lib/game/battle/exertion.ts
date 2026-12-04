@@ -19,13 +19,17 @@ const spend = (legs: LocomotionState | null): Effort => {
 }
 
 /** One frame of every living pig's legs. The acting pig walks on `state.loco`,
- * a pig on its way home on its own (lib/game/walkHome.ts), and nobody else is
- * walked at all. */
+ * a pig on its way home or mad on its own (lib/game/walkHome.ts,
+ * lib/game/madRun.ts), and nobody else is walked at all. */
 export const tireEveryone = (core: BattleCore, delta: number): void => {
-  const { game, walkHome, everyone, state } = core
+  const { game, walkHome, madRun, everyone, state } = core
   const legsOf = (pig: Pig): LocomotionState | null => {
     const home = walkHome.legs(pig)
     if (home !== null) return home
+    // A MAD pig runs on legs of its own too — the acting one on `state.loco`,
+    // which is the line below (lib/game/madRun.ts).
+    const mad = madRun.legs(pig)
+    if (mad !== null && pig !== game.currentPig) return mad
     return pig === game.currentPig ? state.loco : null
   }
   tireAll(everyone(), (pig) => spend(legsOf(pig)), delta)

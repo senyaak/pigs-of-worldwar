@@ -31,6 +31,10 @@ export interface DebugHooks {
   /** …and the freeze's bit, as a 0x5D cloud's touch does (lib/game/freeze.ts):
    * the side misses that pig's next turn. Staging, like `poison`. */
   freeze(pig: Pig['id']): void
+  /** …and the madness, as a 0x5F cloud's touch and then the canister's end do
+   * (lib/game/madness.ts): the pig runs at once, the camera on it. Staging,
+   * like `poison`. */
+  madden(pig: Pig['id']): void
   /** Every drawn pig's FACE: the names of the textures its eyes and mouth groups
    * wear right now, off the materials themselves (three/faces.ts). */
   faces(): { id: Pig['id']; name: string; eyes: string[]; gob: string[] }[]

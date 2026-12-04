@@ -1,5 +1,5 @@
-// The GAS canisters' STREAM — 26 POISON and 24 FREEZE — and what their clouds
-// do to a pig they wash over.
+// The GAS canisters' STREAM — 26 POISON, 24 FREEZE and 25 MADNESS — and what
+// their clouds do to a pig they wash over.
 //
 // A gas grenade flies and rolls like any other (its row is in grenade.ts, whose
 // `gas` names the cloud), and everything special about it is here. The exe's
@@ -29,6 +29,17 @@
 // Sneeze and squeal, per-throw mask `[pig+0x3B1] & 2` — and the freeze bit on
 // every touch (lib/game/freeze.ts).
 //
+// MADNESS is the same canister once more (`weapons/gas.md` § MADNESS): kind
+// 27's arm 0x436671 streams the red 0x5F, the destructor's slot 27 (0x435AD8)
+// is one last 0x5F and the pop. The 0x5F touch (0x477A25) is fifteen flat on
+// the first touch of the throw (`[pig+0x3B1] & 4`), the squeal and NO clip,
+// and every touch rewinds the madness timer (lib/game/madness.ts). The touch
+// also knocks HIDE off (0x477A3B), which no pig ever meets: a hidden pig's body
+// is out of the sweep (below), the same belt-and-braces the blast arm's unhide
+// is (`weapons/espionage.md` § What reaches a hidden pig at all). And the end
+// of a madness canister — the pop (0x432D0E) or the sinking (0x437D70) —
+// RELEASES every pig, which is what sets the caught ones running.
+//
 // The read end to end is `weapons/gas.md` in the disasm repo (2026-08-27).
 // Pigs only: whether a dummy answers a 0x5E is unread, and a dummy takes no
 // turns to be poisoned on.
@@ -44,6 +55,7 @@ import { hurtPig, isDead } from './health'
 import { originY } from './body'
 import type { Emit } from './events'
 import type { Pig } from './game'
+import type { Madness } from './madness'
 
 /** The frame of the flight the valve opens on (0x4365ba's compare). */
 export const GAS_OPEN_FRAMES = 15
@@ -60,9 +72,10 @@ export interface GasWorld {
   pigs: () => Pig[]
   training: boolean
   /** The bit each cloud leaves on a pig: 0x5E's poison (lib/game/poison.ts),
-   * 0x5D's freeze (lib/game/freeze.ts). */
+   * 0x5D's freeze (lib/game/freeze.ts), 0x5F's madness (lib/game/madness.ts). */
   poison: { afflict(pig: Pig): void }
   freeze: { afflict(pig: Pig): void }
+  madness: Pick<Madness, 'afflict' | 'release'>
 }
 
 export interface Gas {
@@ -90,9 +103,24 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
   const serviced = new Map<number, Set<number>>()
 
   /** Which status a cloud's touch sets — the arm of `Pig::OnHitObject` its id
-   * takes (0x477919 for 0x5D, 0x477b25 for 0x5E). */
+   * takes (0x477919 for 0x5D, 0x477A25 for 0x5F, 0x477b25 for 0x5E). */
   const statusOf = (cloud: GasCloud): GasWorld['poison'] =>
-    cloud === GasCloud.Freeze ? world.freeze : world.poison
+    cloud === GasCloud.Freeze ? world.freeze : cloud === GasCloud.Madness ? world.madness : world.poison
+
+  /** Canisters whose end has been seen: the sinking calls the release once, at
+   * the douse (0x437D70), however many frames the canister takes to go under. */
+  const ended = new Set<number>()
+
+  /** The end of a MADNESS canister: every pig released (0x437600), and the
+   * camera handed to the last one with a running timer. */
+  const releaseFor = (shot: Lobbed): void => {
+    if (ended.has(shot.id)) return
+    ended.add(shot.id)
+    const row = lobOf(shot.skill)
+    if (row === null || row.gas !== GasCloud.Madness) return
+    const held = world.madness.release(world.pigs())
+    if (held !== null) emit({ kind: 'madLoose', pig: held.id })
+  }
 
   /** One cloud, born at the canister's own spot: the picture, then the sweep. */
   const puff = (shot: Lobbed): void => {
@@ -104,8 +132,8 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
     const paid = serviced.get(shot.id) ?? new Set<number>()
     serviced.set(shot.id, paid)
     const reach = blastRange(row)
-    // Fifteen points FLAT for the poison, twenty for the freeze — the row's
-    // damage over the health unit. The poison's falloff is only the gate, and
+    // Fifteen points FLAT for the poison and the madness, twenty for the
+    // freeze — the row's damage over the health unit. The poison's falloff is only the gate, and
     // the freeze's arm calls none at all; the sweep's own sphere, radius plus
     // body, is where both stop, and that is the rim `blastShare` ends on
     // (lib/game/grenade.ts). So no share in the amount, and one gate for both.
@@ -125,21 +153,26 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
       const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
       const away = Math.hypot(body.x - at.x, body.y - at.y, body.z - at.z)
       if (blastShare(away, reach) <= 0) continue
-      // The bit goes on (or is refreshed) for EVERYONE the cloud reaches…
+      // The points are paid once per throw…
+      if (!paid.has(pig.id)) {
+        paid.add(pig.id)
+        const outcome = hurtPig(pig, points, world.training, emit)
+        // A blow like any weapon's: the touch passes cause 0 (0x477b54), which on
+        // the pig being played ends its turn (0x467c56, `turns/notes.md`).
+        emit({ kind: 'damaged', at: body, amount: points, pig: pig.id, blow: true })
+        emit({ kind: 'gassed', pig: pig.id, at: body })
+        // The Sneeze — over the hit, not instead of anything: a standing pig
+        // sneezes and goes back to standing about. The madness arm plays no
+        // clip (0x477A40..0x477B09).
+        if (cloud !== GasCloud.Madness) emit({ kind: 'clip', pig: pig.id, index: SNEEZE_CLIP, once: true })
+        if (outcome === 'died' || outcome === 'gibbed')
+          emit({ kind: 'killed', pig: pig.id, by: shot.owner, gibbed: outcome === 'gibbed' })
+      }
+      // …and the bit goes on (or is refreshed) for EVERYONE the cloud reaches,
+      // AFTER the points, as each arm writes it (0x4779FA, 0x477B09, and the
+      // poison's after its clip): the madness's 250 is not cut by the touch's
+      // own fifteen (lib/game/madness.ts).
       status.afflict(pig)
-      // …and the fifteen is paid once per throw.
-      if (paid.has(pig.id)) continue
-      paid.add(pig.id)
-      const outcome = hurtPig(pig, points, world.training, emit)
-      // A blow like any weapon's: the touch passes cause 0 (0x477b54), which on
-      // the pig being played ends its turn (0x467c56, `turns/notes.md`).
-      emit({ kind: 'damaged', at: body, amount: points, pig: pig.id, blow: true })
-      emit({ kind: 'gassed', pig: pig.id, at: body })
-      // The Sneeze — over the hit, not instead of anything: a standing pig
-      // sneezes and goes back to standing about.
-      emit({ kind: 'clip', pig: pig.id, index: SNEEZE_CLIP, once: true })
-      if (outcome === 'died' || outcome === 'gibbed')
-        emit({ kind: 'killed', pig: pig.id, by: shot.owner, gibbed: outcome === 'gibbed' })
     }
   }
 
@@ -161,18 +194,25 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
       valves.set(shot.id, due)
     },
     pop(shot) {
+      // The madness's pop releases BEFORE its last cloud's sweep: the exe
+      // spawns the cloud, calls 0x437600 (0x432D0E), and the cloud sweeps the
+      // frame after it is born — so a pig only that last cloud catches runs at
+      // once, and is not the one handed the camera.
+      releaseFor(shot)
       puff(shot)
       emit({ kind: 'gasPopped', at: { x: shot.x, y: shot.y, z: shot.z } })
       valves.delete(shot.id)
       serviced.delete(shot.id)
     },
     quench(shot) {
+      releaseFor(shot)
       valves.delete(shot.id)
       serviced.delete(shot.id)
     },
     clear() {
       valves.clear()
       serviced.clear()
+      ended.clear()
     }
   }
 }
