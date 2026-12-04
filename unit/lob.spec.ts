@@ -13,17 +13,13 @@ import { test, expect } from '@playwright/test'
 import { BOUNCE_CUTOFF, TILE_MATERIALS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import {
-  WATER_SINK_SECONDS,
-  WATER_SINK_SPEED,
   advanceLob,
   douseInWater,
   skipOffWater,
   bounceLob,
   lobBounce,
   lobOf,
-  lobSurface,
-  sinkLob,
-  sunkAway
+  lobSurface
 } from '../src/lib/game/grenade'
 import { WATER_DOUSE_SPEED, dousedByWater, skipsOnWater } from '../src/lib/game/waterContact'
 import type { Lobbed } from '../src/lib/game/grenade'
@@ -53,7 +49,7 @@ const dropped = (vy: number, vx = 0): Lobbed => ({
   spin: { x: 0, y: 0, z: 0 },
   resting: false,
   doused: false,
-  sinking: 0
+  sink: null
 })
 
 test('a grenade brings its own material, and it is not near-elastic', { tag: '@nodata' }, () => {
@@ -186,7 +182,7 @@ test('the hops RUN DOWN, and a spent grenade cannot cross a pond', { tag: '@noda
       hops.push(Math.hypot(shot.vx, shot.vz))
       continue
     }
-    douseInWater(shot)
+    douseInWater(shot, 0)
     break
   }
   // A handful of hops, each markedly slower than the last, and then it goes in.
@@ -203,27 +199,4 @@ test('once it is in and slow, water DOUSES it — no blast', { tag: '@nodata' },
   // first test then spawns nothing and plays nothing (0x4328c9).
   const sinking = dropped(0, 0)
   expect(dousedByWater(ROW.kind, sinking)).toBe(true)
-})
-
-test('a doused grenade SINKS for a couple of seconds, then is simply gone', { tag: '@nodata' }, () => {
-  // Play: "граната должна реально пару секунд тонуть, как и все прожектайлы." It
-  // cannot come from the map — the shipped water is 0 to 48 units deep, the bed
-  // and the surface being the same plane — so the descent is the remake's and it
-  // goes THROUGH the bed on purpose.
-  const shot = dropped(6000, 0)
-  douseInWater(shot)
-  expect(shot.vx).toBe(0)
-  expect(shot.vy).toBe(WATER_SINK_SPEED)
-  expect(sunkAway(shot)).toBe(false)
-
-  let sunk = 0
-  for (let frame = 0; frame < 30 * (WATER_SINK_SECONDS + 1); frame++) {
-    if (sunkAway(shot)) break
-    sinkLob(shot, 1 / 30)
-    sunk++
-  }
-  // It went down, it took its couple of seconds about it, and then it went.
-  expect(shot.y).toBeCloseTo(WATER_SINK_SPEED * WATER_SINK_SECONDS, 0)
-  expect(sunk / 30).toBeCloseTo(WATER_SINK_SECONDS, 1)
-  expect(sunkAway(shot)).toBe(true)
 })

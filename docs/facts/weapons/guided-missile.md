@@ -42,8 +42,9 @@ it (`three/battle/watch.ts`).
 - `[exe]` **The camera rides it** in mode 4 (0x47ABF3), behind the missile
   along its heading and **aimed at the missile itself**: the thrown branch's
   1536 look-ahead is computed and discarded in the PC build (0x4A230C; both
-  branches load the subject's own x, y and z, 0x4A2281, 0x4A2311..0x4A2366).
-  The launch is `L_ROC` at volume 100, pitch 110 (0x47AB08).
+  branches load the subject's own x, y and z, 0x4A2281, 0x4A2311..0x4A2366),
+  its axis easing up to mode 4's look 0xAC above it (0x49FCED,
+  [../camera.md](../camera.md)). The launch is `L_ROC` at volume 100, pitch 110 (0x47AB08).
 - `[exe]` **From whichever of mode 4's two rows the turn left in force**
   (`weapons/fire/weapon-in-hand-stamp.md`, the stamp 0x49F6F0): the BLADE row,
   1500 out under an 800 ceiling (19.7° above level), or the THROWN row, 3500

@@ -13,6 +13,8 @@ import { clearHeading } from '../../../lib/game/sightline'
 import type { Blocked } from '../../../lib/game/sightline'
 import { pressEase, pressLookFades, pressSpot } from '../../../lib/game/pressCamera'
 import { HAND_ROWS, HandRow, elevationOfColumn } from '../../../lib/game/handRow'
+import { HAND_LOOK, drawnLook, easeLook, lookRadians, restingLook } from '../../../lib/game/handLook'
+import type { Look } from '../../../lib/game/handLook'
 import { JET_AHEAD, JET_PITCH, JET_RANGE, JET_TURN } from '../../../lib/game/jetCamera'
 import type { Spot } from '../../../lib/game/pressCamera'
 import type { TargetPose } from '../../../lib/game/homingAim'
@@ -134,13 +136,15 @@ const RIFLE_CLOSE = 2048 / 3072
  * **`0x49F6F0` is where the distance comes from, and it STAMPS the table.** It
  * writes mode 4's own row — 0x4D9540 is `0x4d9528 + 4*6` — with **3500** for a
  * thrown weapon and **1500** for a blade (columns 1: 692 and 800), and sets
- * `[cam+0x94]`, which picks the branch mode 4's handler takes (0x4a2277): a
- * blade's zero aims the rig at the subject itself, a thrown weapon's non-zero
- * aims it **1536 PAST him** (`LOB_AHEAD`). So the shipped file's 1500/2000 is
- * whatever the last run left there, exactly as the TR cam's row is.
+ * `[cam+0x94]`, which picks the branch mode 4's handler takes (0x4a2277).
+ * Both branches aim the rig at the subject itself: the thrown branch computes
+ * 1536 along the camera's yaw and the PC build throws it away (0x4A230C; the
+ * target is the subject's own x, y and z, 0x4A2281, 0x4A2311..0x4A2366). So
+ * the shipped file's 1500/2000 is whatever the last run left there, exactly as
+ * the TR cam's row is.
  *
  * Both words of that row are used below — the 3500 as a length and the 692 as an
- * elevation ceiling (`elevationOf`).
+ * elevation ceiling (`handRig`).
  */
 
 /**
@@ -161,7 +165,7 @@ const RIFLE_CLOSE = 2048 / 3072
  * 0xAA — because those are model-space and the model is drawn at half. The
  * camera is not on the model.
  *
- * So `LOB_CLOSE`'s "3500 through `MODEL_SCALE`" was a world length halved, and
+ * So the lob view's old "3500 through `MODEL_SCALE`" was a world length halved, and
  * the fudge factor invented to argue with it is deleted. The exe's own reading
  * lands where play was pointing on its own.
  *
@@ -170,48 +174,6 @@ const RIFLE_CLOSE = 2048 / 3072
  * 768, and nothing in this rig rides `MODEL_SCALE` any more. The eyework
  * that stood 2.7× closer is gone on play's own comparison with the original.
  */
-
-/**
- * **THE LOB VIEW LOOKS PAST THE PIG, AND THAT IS WHY HE SITS AT THE BOTTOM OF
- * THE FRAME.** Play: "в оригинале он поднимается выше и отдаляется — свин у
- * нижней границы экрана", against a rig that had him dead centre.
- *
- * It is the one thing mode 4's thrown branch does that its blade branch does
- * not, and the number is the exe's:
- *
- * ```
- * 4a2277  if ([cam+0x94] == 0) goto 4a2281        ; a BLADE — target = subject
- * 4a22f6  0x44E620(0x600, [cam+0x8C], &dx, &dz)   ; 1536 along the camera's YAW
- * ```
- *
- * `[cam+0x8C]` is the camera's yaw and it points FORWARD, lens to subject: the
- * chase springs it toward `[cam+0x78] − column2` (0x4a1036..0x4a104e), and
- * column 2 is the yaw offset that swings the melee cam its own 612 round, so
- * with the chase's zero there the look yaw IS the pig's heading. 1536 along it
- * is 1536 beyond him at his own height — the call answers dx and dz and nothing
- * else.
- *
- * **The PC build then drops it on the floor.** Nothing reads `[esp+18h]` or
- * `[esp+1Ch]` again on that branch; the target is stamped from the subject's own
- * x, y and z (0x4a2337, 0x4a2361, and the z through `0x4385C0`, which is the
- * same ftol of `[body+0x18]+4` the other two inline). A dead call, on the one
- * branch with a reason to make it, in the build whose PSX sibling is what play
- * is describing. So it is applied here.
- *
- * What it does to the picture is the check. The camera holds `LOB_RANGE` to the
- * LOOK POINT, so at the full 0x600 it stood 1520 behind the pig and 1706 over
- * him — 19.1° under the view axis, within a sixth of the bottom edge of the
- * 45° frame, which is what "свин у нижней границы экрана" first asked for.
- *
- * **HALVED to 768 on play's second ruling (2026-08-28)**: that sixth put the
- * pig INSIDE the power gauge's own 64 rows at the bottom of the screen —
- * "индикатор перекрывает свина — в оригинале индикатор ПОД ним". At 768 the
- * camera stands 2287 behind and the same 1706 over: the pig falls 7.5° under
- * the axis, a third of the way to the bottom edge — still low, and clear of
- * the strip. The exe's own number is the dead call's 0x600; the half is
- * play's dial over it, `[play]`.
- */
-const LOB_AHEAD = 768
 
 /**
  * **COLUMN 1 OF THE MODE TABLE IS HOW HIGH THE CAMERA MAY STAND**, and that is
@@ -248,33 +210,8 @@ const LOB_AHEAD = 768
  */
 const elevationOf = (ceiling: number): number => ((0x400 - ceiling) / 4096) * 2 * Math.PI
 
-/** …and the ceiling `0x49F6F0` stamps for anything THROWN. */
-const LOB_CEILING = 692
-
 /**
- * …and it is the exe's 3500 OUTRIGHT rather than a ratio against the chase.
- *
- * Play looked at the ratio and said the original pulled back further — "она в
- * игре дальше отдалялась" — and they are right that a ratio is the weaker
- * reading: it is measured against `BACK`, which is the remake's own eyework, so
- * a proportion inherits that invention. Nor does it halve: a camera length is
- * of the WORLD, not of a model (`LOB_AHEAD`'s note above).
- *
- * **And it is the SEPARATION rather than the horizontal run**, which is the
- * other half of what play's "камера должна быть дальше" was catching. The
- * distance spring (`0x4A0960`) differences `0x44E850` — the length of camera
- * minus target — against the row and steps what is left along the bearing, so
- * 3500 is the whole hypotenuse and the elevation splits it: `3500·cos 29.2°`
- * along the ground and `3500·sin 29.2°` up. This rig places by the horizontal
- * run and hangs `lift` off it (`want`), so the conversion belongs here rather
- * than there — and `LOB_PITCH` is shared with `RIG` so the two cannot come to
- * disagree about which angle they split it by.
- */
-const LOB_RANGE = 3500
-const LOB_PITCH = elevationOf(LOB_CEILING)
-const LOB_CLOSE = (LOB_RANGE * Math.cos(LOB_PITCH)) / BACK
-/**
- * **Its arm carries no height, and it does not need one** — the ROW does.
+ * **Mode 4's arm carries no height, and it does not need one** — the ROW does.
  *
  * Mode 4's arm sets a target and three SPRINGS glide the camera onto it: the
  * distance (`0x4A0960`, which is where 3500 is really used — it takes the
@@ -336,13 +273,12 @@ const LOB_CLOSE = (LOB_RANGE * Math.cos(LOB_PITCH)) / BACK
  * behind him, which is what "close in over his back" comes to in numbers.
  *
  * That leaves the pig 1500 ahead of the lens and 400 below it, **14.9° under a
- * level axis** — two thirds of the way to the bottom edge of a 45° frame, the
- * same corner of the picture the lob view puts him in. The two views agree
- * without either being tuned, which is the check on both.
+ * level axis** — low in the frame, about where mode 4's own look 0xAC above
+ * him (15.1°, lib/game/handLook.ts) puts him in the lob view.
  *
- * Neither number halves — a camera length is of the world (`LOB_AHEAD`) — and
- * the 400 that used to ride `MODEL_SCALE` here was the same mistake `LOB_CLOSE`
- * carried.
+ * Neither number halves — a camera length is of the world (the `MODEL_SCALE`
+ * note above) — and the 400 that used to ride `MODEL_SCALE` here was the same
+ * mistake the lob view's 3500 once carried.
  */
 const THROW_CLOSE = 1700 / BACK
 const THROW_RISE = 400
@@ -666,7 +602,8 @@ export type View =
   | 'melee'
   /** Straight behind and closer: sighting a gun. */
   | 'rifle'
-  /** Back and raised: something THROWN is in his hands — the exe's mode 4. */
+  /** Back and raised, looking a little above him: something THROWN is in his
+   * hands — the exe's mode 4 on its thrown row. */
   | 'lob'
   /** Close in over his back: the view key, held, with a thrown weapon out —
    * the exe's TR cam. */
@@ -686,13 +623,42 @@ export type View =
    * too — the PC build has no look-ahead. */
   | 'rideThrown'
 
-/** One of mode 4's rows as this rig stands it: the row's distance is the
- * whole separation, so the run along the ground is that split by the row's
- * ceiling, and the height follows from the same angle (`LOB_RANGE`'s note). */
-const rideRig = (row: HandRow): { close: number; lift: null; pitch: number; gaze: number; floor: boolean } => {
+/**
+ * One of mode 4's rows as this rig stands it (lib/game/handRow.ts) — the exe's
+ * 3500 and 1500 OUTRIGHT, not a ratio against the chase, and not halved: a
+ * camera length is of the world.
+ *
+ * **The row's distance is the SEPARATION rather than the horizontal run.** The
+ * distance spring (`0x4A0960`) differences `0x44E850` — the length of camera
+ * minus target — against the row and steps what is left along the bearing, so
+ * 3500 is the whole hypotenuse and the row's ceiling splits it: `3500·cos 29.2°`
+ * along the ground and `3500·sin 29.2°` up. This rig places by the horizontal
+ * run and hangs the height off it (`want`), so the conversion is here.
+ *
+ * It aims at the subject's own position — no `GAZE`, no look-ahead (0x4A2281,
+ * 0x4A230C, 0x4A2311..0x4A2366) — and looks mode 4's 0xAC above it
+ * (lib/game/handLook.ts).
+ */
+const handRig = (
+  row: HandRow
+): { close: number; lift: null; pitch: number; gaze: number; look: number; floor: boolean } => {
   const pitch = elevationOfColumn(HAND_ROWS[row].column)
-  return { close: (HAND_ROWS[row].distance * Math.cos(pitch)) / BACK, lift: null, pitch, gaze: 0, floor: true }
+  return {
+    close: (HAND_ROWS[row].distance * Math.cos(pitch)) / BACK,
+    lift: null,
+    pitch,
+    gaze: 0,
+    look: HAND_LOOK,
+    floor: true
+  }
 }
+
+/** The look above the subject of a view whose mode's own is not built here:
+ * the `0` every `SetMode` writes first (0x49F794). Mode 0's 0x46 (0x49FCF8) is
+ * not built — the remake's `chase` stands in for what the exe holds in mode 4
+ * (`weapons/fire/empty-hand-camera.md`); a `[gap]` owned by
+ * senyaak/pigs-of-worldwar#577 (`docs/facts/camera.md`). */
+const NO_LOOK = 0
 
 /**
  * Where each view stands on the one rig: how much of the chase's distance it
@@ -705,6 +671,9 @@ const rideRig = (row: HandRow): { close: number; lift: null; pitch: number; gaze
  * The two exe views built from a decoded ROW carry a `pitch` instead of a
  * `lift`, because that is what their own tables carry: the height then follows
  * the distance rather than being a second number that can drift from it.
+ *
+ * `look` is how far above that point the view's axis rests, 4096ths — the
+ * mode's `[cam+0x7C]`, which the rig eases toward (lib/game/handLook.ts).
  *
  * `scope` is in here for completeness and is never read: that view is first
  * person and leaves `want` before any of this (it is bolted to the hand).
@@ -721,23 +690,19 @@ const RIG: Record<
     /** How far above the subject's point the gaze rests; `GAZE` when absent,
      * which is the remake's own for a pig. */
     gaze?: number
+    look: number
     floor: boolean
   }
 > = {
-  chase: { close: 1, lift: LIFT, floor: true },
-  face: { close: -1, lift: FACE_LIFT, floor: true },
-  melee: { close: MELEE_CLOSE, lift: LIFT, turn: MELEE_TURN, floor: true },
-  rifle: { close: RIFLE_CLOSE, lift: LIFT, floor: true },
-  // Back, RAISED and looking PAST him — all three of mode 4's own numbers:
-  // 3500 out at up to 29.2° above level, aimed 1536 beyond the pig, against
-  // the chase's 3072 at 22.5° aimed AT him (`elevationOf`, `LOB_AHEAD`).
-  lob: {
-    close: LOB_CLOSE,
-    lift: null,
-    pitch: LOB_PITCH,
-    ahead: LOB_AHEAD,
-    floor: true
-  },
+  chase: { close: 1, lift: LIFT, look: NO_LOOK, floor: true },
+  face: { close: -1, lift: FACE_LIFT, look: NO_LOOK, floor: true },
+  melee: { close: MELEE_CLOSE, lift: LIFT, turn: MELEE_TURN, look: NO_LOOK, floor: true },
+  rifle: { close: RIFLE_CLOSE, lift: LIFT, look: NO_LOOK, floor: true },
+  // Mode 4 on its THROWN row: 3500 out at up to 29.2° above level, aimed at
+  // the pig itself and looking 0xAC above him. The `[play]` look 768 past
+  // him is gone: the PC exe computes the thrown branch's 1536 and discards it
+  // (0x4A230C), and the exe wins (docs/fleet/project.md § Sources).
+  lob: handRig(HandRow.Thrown),
   // …and the TR cam looks 200 past the pig and 400 OVER him from dead level,
   // 1700 back. It is also the one view the exe lets under the ground floor,
   // which is what makes that 400 over the pig mean 400 over the pig.
@@ -747,14 +712,15 @@ const RIG: Record<
     pitch: elevationOf(THROW_CEILING),
     ahead: THROW_AHEAD,
     raise: THROW_RISE,
+    look: NO_LOOK,
     floor: false
   },
-  scope: { close: 0, lift: 0, floor: true },
+  scope: { close: 0, lift: 0, look: NO_LOOK, floor: true },
   // The MAP VIEW is here for completeness and is never read, the way `scope`
   // is: mode 7 does not sit on this rig at all. It flies its own figure-eight
   // about the world origin at a fixed height and only LOOKS at a pig
   // (lib/game/mapView.ts, three/battle.ts).
-  map: { close: 0, lift: 0, floor: false },
+  map: { close: 0, lift: 0, look: NO_LOOK, floor: false },
   // Mode 0x0A, all four of its row's and its handler's numbers: 5000 from the
   // look point at 45° above level, 45° round, and the look point 1024 ahead
   // of the pig (lib/game/jetCamera.ts). The common tail still holds it off the
@@ -765,16 +731,13 @@ const RIG: Record<
     pitch: JET_PITCH,
     ahead: JET_AHEAD,
     turn: JET_TURN,
+    look: NO_LOOK,
     floor: true
   },
   // Mode 4 on the GUIDED MISSILE, whichever row the turn left (0x47ABF3,
-  // lib/game/handRow.ts): the row's distance split by its own ceiling, and
-  // the look ON the missile — no `ahead`, because the PC build computes the
-  // thrown branch's 1536 and discards it (0x4A230C), and no `GAZE`, because
-  // both branches aim at the subject's own position (0x4A2281, 0x4A2311..
-  // 0x4A2366). The pig's own `lob` view keeps its `LOB_AHEAD`.
-  rideBlade: rideRig(HandRow.Blade),
-  rideThrown: rideRig(HandRow.Thrown)
+  // lib/game/handRow.ts): the same rig as the pig's own `lob`, on the missile.
+  rideBlade: handRig(HandRow.Blade),
+  rideThrown: handRig(HandRow.Thrown)
 }
 
 export interface Chase {
@@ -956,6 +919,10 @@ export function createChase(
    * (lib/game/pressCamera.ts, `pressLookFades`). */
   let pressing = false
   let tilt = 0
+  /** The follow views' look above the subject, the exe's `[cam+0x6C]` in
+   * 4096ths (lib/game/handLook.ts). The views that do not go through `follow`
+   * build no look of their own and leave it at none. */
+  let above: Look = restingLook(NO_LOOK)
 
   /**
    * **KEEP THE LENS OFF THE SUBJECT, BY GOING UP** (`NEAR_KEEP`). Applied to
@@ -1055,15 +1022,14 @@ export function createChase(
     const face = view === 'face'
     const waterline = -query.surface(at.x, at.z)
     // Behind the shoulders normally; ahead of the snout on the way down; round
-    // to one side and close in for a swing; over him and past him for a lob.
+    // to one side and close in for a swing; back and over him for a lob.
     const stand = RIG[view]
     // Which way the camera looks: the pig's heading, swung round for the melee
     // and the jetpack views.
     const from = at.heading + (stand.turn ?? 0)
-    // WHERE THE RIG POINTS, in game space. The chase points at the pig; the
-    // views the exe builds from a row point PAST him along his own yaw and, for
-    // the TR cam, OVER him as well. That offset is what drops him to the bottom
-    // of the frame.
+    // WHERE THE RIG POINTS, in game space. The chase and mode 4 point at the
+    // pig; the TR cam and the jetpack's view point PAST him along his own yaw
+    // and the TR cam OVER him as well.
     const aimX = at.x + Math.sin(at.heading) * (stand.ahead ?? 0)
     const aimZ = at.z + Math.cos(at.heading) * (stand.ahead ?? 0)
     // Looking a pig in the face means looking at the PIG: the canopy over it
@@ -1087,7 +1053,7 @@ export function createChase(
     // A view with an ELEVATION is placed by angle, the way the exe's own spring
     // places it: how high it stands follows how far out it is. Both are
     // measured against what it LOOKS at rather than against the pig — for the
-    // lob those are 1536 apart, and that difference is the whole framing.
+    // TR cam and the jetpack those are apart.
     const lift = stand.pitch === undefined
       ? (stand.lift ?? 0)
       : Math.abs(reach) * Math.tan(stand.pitch)
@@ -1113,6 +1079,11 @@ export function createChase(
       chasing = false
       pressing = false
       const { position, target } = want(stance, nodeY, rise, view, aim, yaw, eye, pull)
+      // The look above the subject: a snap has no old view to ease from, and
+      // the scope, bolted to the hand, has none at all.
+      const wanted = RIG[view].look
+      if (delta === null || !snapped || view === 'scope') above = restingLook(wanted)
+      else above = easeLook(above, wanted, delta / FRAME_SECONDS)
       // The scope SNAPS. Easing a first-person view is motion sickness: the
       // whole point of it is that the barrel and the frame are the same thing.
       if (delta === null || !snapped || view === 'scope') {
@@ -1123,11 +1094,24 @@ export function createChase(
       }
       camera.position.copy(at)
       rattle(delta)
-      camera.lookAt(target)
+      // Aimed at the subject with the look added to the pitch, in the vertical
+      // plane through both (0x4A0E14..0x4A0E35).
+      const flat = Math.hypot(target.x - at.x, target.z - at.z)
+      const lean = lookRadians(drawnLook(above))
+      if (lean === 0 || flat === 0) camera.lookAt(target)
+      else
+        camera.lookAt(
+          new THREE.Vector3(
+            target.x,
+            at.y + flat * Math.tan(Math.atan2(target.y - at.y, flat) + lean),
+            target.z
+          )
+        )
     },
     watch(point, delta = null) {
       chasing = false
       pressing = false
+      above = restingLook(NO_LOOK)
       // Mode 1 in full: the position is left alone — `at` is not touched, so
       // whatever view the throw was made from is still standing there and the
       // next `follow` carries on from it — and only the aim moves.
@@ -1146,6 +1130,7 @@ export function createChase(
     },
     pursue(point, heading, delta) {
       pressing = false
+      above = restingLook(NO_LOOK)
       // Where the camera stands round the thing, and how far. `bearing` runs
       // from the SUBJECT out to the camera, which is the sense `0x44E620` is
       // called in (0x4a3e04); the flight's own heading is where the camera
@@ -1234,6 +1219,7 @@ export function createChase(
     ride(point, heading, delta) {
       chasing = false
       pressing = false
+      above = restingLook(NO_LOOK)
       // Swing round whatever is in the way. THE REMAKE'S OWN — the original
       // has no line-of-sight test anywhere in its camera code, which was
       // checked (lib/game/sightline.ts says where) — and play asked for it
@@ -1264,6 +1250,7 @@ export function createChase(
     },
     press(point, heading, inside, delta) {
       chasing = false
+      above = restingLook(NO_LOOK)
       // The press view's own frame is the game's ground plane with height UP;
       // the scene's is three's, z the game's negated (the root's half turn).
       const look: Spot = { x: point.x, y: -point.y, z: point.z }
@@ -1310,6 +1297,7 @@ export function createChase(
     target(pose, delta) {
       chasing = false
       pressing = false
+      above = restingLook(NO_LOOK)
       // The view's frame is the game's ground plane with height UP; three's
       // z is the game's negated. Its yaw is the exe's, forward `(cos a, sin a)`
       // on the ground, and its pitch the angle above level, in 4096ths.

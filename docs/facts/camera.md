@@ -41,6 +41,35 @@
   view, though in the exe `Pig::Fire` has already asked for it
   (senyaak/pigs-of-worldwar#341).
 
+- `[exe]` **THE WEAPON-IN-HAND VIEW, mode 4**, which a thrown weapon in
+  the trotters raises (the `lob` view) and a ridden 16 GUIDED MISSILE rides
+  in (`rideBlade`, `rideThrown`). It stands the row's distance from the
+  subject ITSELF under the row's ceiling — 3500 under 692 (29.2°) for a
+  thrown weapon — and aims at the subject's own position: the thrown
+  branch's 1536 ahead is computed and discarded in the PC build
+  (`weapons/fire/weapon-in-hand-stamp.md`, 0x4A230C, 0x4A2281,
+  0x4A2311..0x4A2366). This replaces the `[play]` look 768 past the pig the
+  lob view used to carry. Its axis rests **0xAC 4096ths (15.1°) above** the
+  subject (`weapons/fire/targeting-camera.md` item 5, 0x49FCED): taking the
+  view, the look rises toward it a third of the remaining gap a frame (the
+  float 0.333, truncated) and stops 3 short, at 0xA9, because a third of 3
+  truncates to nothing; a change of mode starts the next one's ease from
+  0xAC, the old mode's look, not from the tilt in use (0x49F78C..0x49F790,
+  the tail 0x4A0DC7..0x4A0E35). Code: `lib/game/handLook.ts`,
+  `three/chase.ts` (`handRig`, `follow`); spec `unit/handLook.spec.ts`.
+- `[gap]` **Empty hands are not mode 4, and mode 0 has no look**
+  (senyaak/pigs-of-worldwar#577). With empty hands or a blade the exe holds
+  mode 4 on the blade row, looking 0xAC above the pig
+  (`weapons/fire/empty-hand-camera.md`, senyaak/pigs-disasm#327); the
+  remake's ordinary `chase` view stands in for it and draws no look, so the
+  look shows only on a thrown weapon and the ridden missile. Mode 0's own
+  look, 0x46 (0x49FCF8), is not built either: every view that is not mode 4
+  looks at its point with none, and leaving mode 4 eases down to none. What
+  the player sees of it: in the exe a pig taking a thrown weapon is already
+  in mode 4 with the look at 0xAC, so `SetMode(4, …)` returns at once
+  (0x49F755) and the camera only changes row; here the `lob` view eases its
+  look up from none, because the `chase` it leaves has none.
+
 - `[exe]` **THE TARGETING VIEW, mode 9**, which 34 HOMING MISSILE opens
   the moment it comes into the trotters. The camera pulls back and up from
   wherever it was — a third of the distance gap and a sixth of the climb a

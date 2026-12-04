@@ -60,6 +60,7 @@ import type { Bullets } from './bullets'
 import { createLobs } from './lobs'
 import type { Lobs } from './lobs'
 import type { Lobbed } from './grenade'
+import type { Sink } from './waterSink'
 import { birthPose } from './projectilePose'
 import { createMines } from './mines'
 import type { Mines } from './mines'
@@ -1016,23 +1017,23 @@ export function createEngine(parts: EngineParts): Engine {
     vy: number
     vz: number
     fuse?: number
-    doused?: boolean
+    sink: Sink | null
   }): FlightShot => ({
     id: one.id,
     skill: one.skill,
     // A bullet has no fuse, a rocket's is infinite, and a DOUSED one has
-    // stopped — nothing steps it but the sink (lib/game/lobs.ts). All three
+    // stopped — nothing steps it but the sink (lib/game/waterSink.ts). All three
     // travel as −1, so nothing downstream has to know which it was
     // (lib/game/snapshot.ts).
     fuse:
-      one.fuse !== undefined && Number.isFinite(one.fuse) && one.doused !== true ? one.fuse : -1,
+      one.fuse !== undefined && Number.isFinite(one.fuse) && one.sink === null ? one.fuse : -1,
     x: one.x,
     y: one.y,
     z: one.z,
     vx: one.vx,
     vy: one.vy,
     vz: one.vz,
-    sinking: one.doused === true
+    sinking: one.sink !== null
   })
 
   /** …and a lob's, with the pose it was born in (lib/game/projectilePose.ts). */

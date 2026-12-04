@@ -14,6 +14,7 @@
 
 import { DAMAGE_UNIT, advanceShot, damageOf, fireShot, firesOn, projectileOf, spentShot } from './projectile'
 import { dousedByWater } from './waterContact'
+import { sinkFor, startSink } from './waterSink'
 import { flyDart, isDart, launchDart } from './dart'
 import type { DartFlight, DartWorld } from './dart'
 import { ROUND_SMOKE, roundSmokes } from './hurtSmoke'
@@ -181,11 +182,14 @@ export interface Bullets {
   /** One frame of every bullet in the air — and the next round of a burst,
    * on the frame it is owed. */
   update(delta: number): void
-  /** Every bullet still flying — what a renderer draws and the camera rides. */
+  /** Every bullet still flying, and every one the water put out still
+   * sinking — what a renderer draws and the camera rides. */
   live(): readonly Shot[]
   /**
-   * Whether the gun is still doing anything: a bullet in the air, or a BURST
-   * with rounds still to loose (`Projectile.cadence`). Every wait that asks
+   * Whether the gun is still doing anything: a bullet in the air or sinking —
+   * every sinking frame raises the world's wait (0x435F97,
+   * lib/game/waterSink.ts) — or a BURST with rounds still to loose
+   * (`Projectile.cadence`). Every wait that asks
    * whether the shooting is over asks this rather than `live()`, which is
    * empty between two rounds of a burst.
    */
@@ -461,6 +465,16 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   const land = (shot: Shot): ShotEnd | null =>
     flights.has(shot.id) ? meets(shot) : (landscape(shot) ?? meets(shot))
 
+  /** The water put it out: it stops dead where it touched, on the line, and
+   * sinks (0x4A9EE0, 0x437D3B; lib/game/waterSink.ts). */
+  const douse = (shot: Shot): void => {
+    shot.y = world.query.surface(shot.x, shot.z)
+    shot.vx = 0
+    shot.vy = 0
+    shot.vz = 0
+    shot.sink = startSink()
+  }
+
   /** A dart's air test and ground, for lib/game/dart.ts. */
   const dartWorld: DartWorld = { query: world.query, mines: world.mines, meets, reach: HIT_RADIUS }
 
@@ -517,9 +531,10 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       if (landed) {
         flights.delete(shot.id)
         emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: landed })
-      } else {
-        flying.push(shot)
       }
+      // …and one the water put out at the muzzle stays, to sink.
+      if (landed === 'water') douse(shot)
+      if (!landed || landed === 'water') flying.push(shot)
     }
   }
 
@@ -578,6 +593,12 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       }
       for (let i = flying.length - 1; i >= 0; i--) {
         const shot = flying[i]
+        // PUT OUT: nothing steps it but the sink, and when its 25 frames are
+        // up it is gone, quietly — its landing was told at the douse.
+        if (shot.sink !== null) {
+          if (sinkFor(shot, shot.sink, delta)) flying.splice(i, 1)
+          continue
+        }
         const flight = flights.get(shot.id)
         let done: ShotEnd | 'air' | null = null
         if (flight) {
@@ -594,12 +615,14 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
           }
         }
         if (done) {
-          flying.splice(i, 1)
           flights.delete(shot.id)
           // Wherever it ended — a body, the ground, a box, thin air — the
           // camera's beat wants the spot, and the EAR wants to know which
           // (lib/game/battle.ts, audio/battleAudio.ts).
           emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: done })
+          // The water does not end it: it sinks first.
+          if (done === 'water') douse(shot)
+          else flying.splice(i, 1)
         }
       }
     },

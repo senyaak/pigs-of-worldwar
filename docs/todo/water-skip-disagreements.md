@@ -20,11 +20,5 @@ numbered as the issues that own them cite them:
   `skipOffWater` does not ask. The payment came from play's "прыжки дают
   будто буст" against a kick that cost nothing, so changing it is a
   question for play as much as for the exe.
-- **3. A doused round does not sink.** A doused lob sinks for two seconds.
-  That sink is the remake's own, for play's "граната должна реально пару
-  секунд тонуть, как и все прожектайлы" (lib/game/grenade.ts,
-  `WATER_SINK_SECONDS`). A round the water puts out (lib/game/bullets.ts)
-  ends at the water line with its splash. Whether that reads wrong on the
-  15 ROCKET is play's to say.
 
 Item 1 has not been seen in play.
