@@ -295,7 +295,7 @@ const flyOut = (bullets: ReturnType<typeof createBullets>): void => {
   for (let step = 0; step < 600 && bullets.busy(); step++) bullets.update(1 / 60)
 }
 
-test('R3 a gun's round that touches a laid mine ends there, and the mine stays', { tag: '@nodata' }, () => {
+test('R3 a gun\'s round that touches a laid mine ends there, and the mine stays', { tag: '@nodata' }, () => {
   // exe: weapons/projectile-contacts.md § Meeting another projectile —
   // 0x438429: own kind 12..19, 21, 22, 23, 36, 44, 45, 54 touching kinds
   // 38..41 → state 6 (0x43845C).
