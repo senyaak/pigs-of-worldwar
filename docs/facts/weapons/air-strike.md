@@ -54,4 +54,5 @@
   third bomb (0x4705D1, 0x49B616), the effect-5 marker at the target
   (senyaak/pigs-disasm#236), and shooting it down (the wreck's crate is #58;
   whether a shot reaches a strike airship, its body out of the physics, is
-  unread, `objects/airship.md` § Not read).
+  unread, `objects/airship.md` § Not read). The camera and the shoot-down
+  stay with #57; their read is senyaak/pigs-disasm#267.
