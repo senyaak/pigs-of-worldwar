@@ -85,10 +85,10 @@ export function shoveLob(sweep: Sweep, shot: Lobbed): boolean {
  * `v + push` for good, a straight line on a new heading
  * (`weapons/fire/blast-push-projectile.md` § A missile in flight) — and its
  * box of 64 is a shape the sweep's reach takes whole. The guns' other rounds,
- * the darts and the flames are reached in the exe too, but their null point
- * is a DISABLED shape whose reach the candidate builder cuts by `[0x4BC0C4]`
- * (`movement/sweep.md`, 0x406940), and whether their rows give them gravity
- * is not read; this engine flies them straight (lib/game/projectile.ts,
+ * the darts and the flames are reached in the exe too — the rounds' and the
+ * darts' null point a DISABLED shape whose reach the candidate builder cuts
+ * by `[0x4BC0C4]` (`movement/sweep.md`, 0x406940), the flames spheres of 64
+ * (0x4322AE) — but whether their rows give them gravity is not read; this engine flies them straight (lib/game/projectile.ts,
  * `advanceShot`), so they are left as they fly. A round the water put out is
  * out of the physics (0x437D57..0x437D60).
  */

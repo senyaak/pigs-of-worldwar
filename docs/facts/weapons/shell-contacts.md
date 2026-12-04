@@ -30,11 +30,12 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   strike's bomb, the cluster's bomblet, the fire-rain droplets, the plain MINE
   and the tank's airburst (kinds 0, 2, 11, 21, 22, 33, 38, 48; 3 and 50 too)
   are neither set off nor moved (0x4322D3..0x432307, 0x406A44, 0x40A11B).
-- `[exe]` **A gun's round, a dart or a flame that touches a laid mine ends
-  there, and the mine stays** (0x438429 → 0x43845C). A mine lies with its box
-  of 64 seated on the ground (`weapons/laid-charge-rest.md`, 0x437FA5); the
-  round's point meets it inside the box or on a face. The rocket and every
-  other kind pass on.
+- `[exe]` **A gun's round or a dart that touches a laid mine ends there, and
+  the mine stays** (0x438429 → 0x43845C). A mine lies with its box of 64
+  seated on the ground (`weapons/laid-charge-rest.md`, 0x437FA5); the round's
+  body is the null point (0x432243), which meets it inside the box or on a
+  face (`movement/collision-box.md` § Box and point, 0x403ED0). The rocket and
+  every other kind but the flames and the droplets pass on.
 - `[exe]` **Two bullets pass through each other**: both shapes are disabled
   points, never paired (`movement/pairing.md`, 0x4073C2..0x4073DE, 0x406F43).
 - `[gap]` **The guns' other rounds, the darts and the flames are not
@@ -44,8 +45,13 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
 - `[gap]` **A laid AP MINE, TNT or skill 38's charge is not thrown**: #396.
 - `[gap]` **A shell that touches a fire-rain droplet goes off** (0x43841E),
   and a droplet ends on a mine; the remake has no droplet yet: #502.
+- `[gap]` **A flame flies on past a laid mine.** The two flame throwers'
+  flames (kinds 23, 45) end on a mine too (0x438429), but their body is a
+  sphere of 64 (0x4322AE), which meets the mine's box by the box-against-sphere
+  test (`movement/collision-box.md` § Box and sphere, 0x404200); its face
+  routine 0x405C80 is unread: senyaak/pigs-disasm#324.
 - `[gap]` **A round meets only the mines still laid**, not one counting down
   after a trip: where a tripped mine's body (kinds 40, 41) sits after its
-  birth at the tile is not read.
+  birth at the tile is not read: senyaak/pigs-disasm#359.
 - `[gap]` **No line of sight**: the sweep's two rays are cast by no blast,
   #553.

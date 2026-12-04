@@ -14,7 +14,7 @@
 // 0x135E at the same address. The two missiles are the exception: their
 // row's a2 sets them off on touching any other projectile, after that refusal
 // (0x438481, `weapons/projectile-contacts.md` § Meeting another projectile;
-// `shellTouching`). A gun's round, a dart or a flame ends on a laid mine
+// `shellTouching`). A gun's round or a dart ends on a laid mine
 // (`mineTouching`).
 //
 // Game space (Y-down) throughout.
@@ -214,6 +214,23 @@ export function shellTouching(at: Point, shells: readonly Point[]): boolean {
 export const ENDS_ON_A_MINE: ReadonlySet<ProjectileKind> = new Set([
   12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 36, 44, 45, 54
 ])
+
+/** The kinds whose body is the disabled null point: the guns' rounds, the
+ * darts and the HMG's (0x432243, `weapons/projectile-contacts.md` § The
+ * projectile's body; lib/game/projectileCollider.ts). */
+const NULL_POINT_KINDS: ReadonlySet<ProjectileKind> = new Set([12, 13, 14, 15, 16, 17, 18, 19, 36, 44, 54])
+
+/**
+ * The kinds of `ENDS_ON_A_MINE` whose touch is built: those whose body is the
+ * null point, which meets the mine's box as a point (`mineTouching`). The two
+ * flames, kinds 23 and 45, are spheres of 64 (0x4322AE) and meet the box by
+ * the box-against-sphere test 0x404200, whose face routine 0x405C80 is unread
+ * (`movement/collision-box.md` § Open; senyaak/pigs-disasm#324): they fly on
+ * past a mine for now. The fire-rain droplets (21, 22) do not exist yet (#502).
+ */
+export const MEETS_A_MINE_AS_A_POINT: ReadonlySet<ProjectileKind> = new Set(
+  [...ENDS_ON_A_MINE].filter((kind) => NULL_POINT_KINDS.has(kind))
+)
 
 /** Half a laid mine's box, every side: kinds 38..41 get the box resized to 64
  * (0x432226, halved by 0x405650 at 0x4AA990; `weapons/fire/collider-by-kind.md`).

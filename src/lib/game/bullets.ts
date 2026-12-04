@@ -40,7 +40,7 @@ import type { Target } from './targets'
 import type { TerrainQuery } from './terrain'
 import type { Emit, PigId, ShotEnd } from './events'
 import { HitBy } from './face/hit'
-import { ENDS_ON_A_MINE, mineTouching } from './bodyTouch'
+import { MEETS_A_MINE_AS_A_POINT, mineTouching } from './bodyTouch'
 import type { Sweep } from './blastSweep'
 import { shoveRound } from './shellShove'
 
@@ -131,8 +131,8 @@ export interface BulletWorld {
    * off the same way a foot does (lib/game/mines.ts). */
   mines: Pick<Mines, 'tread'>
   /** The mines LAID and not yet bedded, each where it lies on the ground
-   * (lib/game/mines.ts, `laid`): a round of `ENDS_ON_A_MINE` that touches one
-   * ends there, and the mine stays (lib/game/bodyTouch.ts, `mineTouching`).
+   * (lib/game/mines.ts, `laid`): a round of `MEETS_A_MINE_AS_A_POINT` that
+   * touches one ends there, and the mine stays (lib/game/bodyTouch.ts, `mineTouching`).
    * Optional the way `soak` is: a bare spec lays none. */
   laid?: () => readonly Point[]
   /** The training ground, where a PIG cannot be killed (lib/game/health.ts). */
@@ -364,13 +364,14 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       if (world.hulls) world.hulls.shot(stopper, shot.skill)
       return 'hard'
     }
-    // …and a LAID MINE: a round, a dart or a flame that touches one ends there
+    // …and a LAID MINE: a gun's round or a dart that touches one ends there
     // and the mine stays (0x438429 → 0x43845C; the mine's own handler does
     // nothing to it, `weapons/projectile-contacts.md` § Meeting another
-    // projectile). Any other kind — the 15 ROCKET's — passes on.
+    // projectile). The 15 ROCKET passes on; a flame, whose sphere's touch is
+    // not built (lib/game/bodyTouch.ts), flies on for now.
     if (world.laid !== undefined) {
       const row = projectileOf(shot.skill)
-      if (row !== null && ENDS_ON_A_MINE.has(row.kind) && mineTouching(shot, world.laid())) return 'hard'
+      if (row !== null && MEETS_A_MINE_AS_A_POINT.has(row.kind) && mineTouching(shot, world.laid())) return 'hard'
     }
     for (const pig of world.pigs()) {
       // Never the shooter's own body: the muzzle test in `fire` made the

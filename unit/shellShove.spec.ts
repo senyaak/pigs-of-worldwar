@@ -11,7 +11,7 @@ import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { LOB_EFFECT_ID } from '../src/lib/game/blast'
 import { BLAST_PROOF, PROJECTILE_MASS, colliderCorner } from '../src/lib/game/blastSweep'
 import type { Sweep } from '../src/lib/game/blastSweep'
-import { ENDS_ON_A_MINE, MINE_HALF } from '../src/lib/game/bodyTouch'
+import { ENDS_ON_A_MINE, MEETS_A_MINE_AS_A_POINT, MINE_HALF } from '../src/lib/game/bodyTouch'
 import { createBullets } from '../src/lib/game/bullets'
 import { NO_BODY } from '../src/lib/game/body'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -34,7 +34,6 @@ import { terrain } from './fixture'
 const GRENADE = 19
 const ROCKET = 15
 const RIFLE = 7
-const FLAME_THROWER = 14
 /** 31 AIRBURST (kind 0) and 47, the tank's airburst (kind 48). */
 const AIRBURST = 31
 const TANK_AIRBURST = 47
@@ -296,39 +295,39 @@ const flyOut = (bullets: ReturnType<typeof createBullets>): void => {
   for (let step = 0; step < 600 && bullets.busy(); step++) bullets.update(1 / 60)
 }
 
-test('R3 a round or a flame that touches a laid mine ends there, and the mine stays', { tag: '@nodata' }, () => {
+test('R3 a gun's round that touches a laid mine ends there, and the mine stays', { tag: '@nodata' }, () => {
   // exe: weapons/projectile-contacts.md § Meeting another projectile —
   // 0x438429: own kind 12..19, 21, 22, 23, 36, 44, 45, 54 touching kinds
   // 38..41 → state 6 (0x43845C).
   expect([...ENDS_ON_A_MINE].sort((a, b) => a - b)).toEqual([12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 36, 44, 45, 54])
+  // exe: weapons/projectile-contacts.md § The projectile's body, 0x432243 —
+  // the guns' rounds, the darts and the HMG's are the null point, met as a
+  // point (movement/collision-box.md § Box and point, 0x403ED0). The flames,
+  // kinds 23 and 45, are spheres of 64 (0x4322AE): their box-against-sphere
+  // touch (0x404200) waits on its face routine 0x405C80 (senyaak/pigs-disasm#324),
+  // and the droplets 21 and 22 on #502.
+  expect([...MEETS_A_MINE_AS_A_POINT].sort((a, b) => a - b)).toEqual([12, 13, 14, 15, 16, 17, 18, 19, 36, 44, 54])
   // exe: weapons/fire/collider-by-kind.md — kinds 38..41 a box of 64, 32 a
   // side from its centre; weapons/laid-charge-rest.md, 0x437FA5..0x438048 —
   // seated with its centre half its height over the ground, so its top is 64
   // of the exe's heights up.
   expect(MINE_HALF).toBe(32)
   const mine: Point = { x: 0, y: 0, z: 1024 }
-  for (const skill of [RIFLE, FLAME_THROWER]) {
-    const laid = [mine]
-    // Level, a hair under the box's top.
-    const { bullets, fire, landed } = gunRig(-fromExeY(64) + 1, laid)
-    fire(skill)
-    flyOut(bullets)
-    // The rifle looses one round; the flame thrower a burst of them
-    // (lib/game/bullets.ts, `cadence`), and every one ends on the mine.
-    const ends = landed()
-    expect(ends.length).toBeGreaterThan(0)
-    for (const end of ends) {
-      expect(end.hit).toBe('hard')
-      // exe: movement/collision-box.md § Box and point — it meets the box
-      // when its centre is inside it or on a face: in the box, just past
-      // its near face.
-      expect(end.at.z).toBeGreaterThanOrEqual(mine.z - MINE_HALF)
-      expect(end.at.z).toBeLessThan(mine.z + MINE_HALF)
-    }
-    // exe: the mine's own handler does nothing to the round (0x438401 →
-    // 0x438462): it stays.
-    expect(laid).toEqual([mine])
-  }
+  const laid = [mine]
+  // Level, a hair under the box's top.
+  const { bullets, fire, landed } = gunRig(-fromExeY(64) + 1, laid)
+  fire(RIFLE)
+  flyOut(bullets)
+  const ends = landed()
+  expect(ends).toHaveLength(1)
+  expect(ends[0].hit).toBe('hard')
+  // exe: movement/collision-box.md § Box and point — it meets the box when
+  // its centre is inside it or on a face: in the box, just past its near face.
+  expect(ends[0].at.z).toBeGreaterThanOrEqual(mine.z - MINE_HALF)
+  expect(ends[0].at.z).toBeLessThan(mine.z + MINE_HALF)
+  // exe: the mine's own handler does nothing to the round (0x438401 →
+  // 0x438462): it stays.
+  expect(laid).toEqual([mine])
 })
 
 test('R3 a round over a laid mine\'s box, and a rocket into it, fly on', { tag: '@nodata' }, () => {
