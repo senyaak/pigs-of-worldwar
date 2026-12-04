@@ -121,7 +121,7 @@ export type BattleEvent =
   /** …and now — everything at rest, everyone out of the water — its DYING
    * CLIP has started (lib/game/corpses.ts). The moment is the exe's own state
    * 6 → 7 edge: death at `killed` is a state change and a ragdoll, the dying
-   * is played out here, later. `wet` is the sink-and-drown arm — what the
+   * is played out here, later. `wet` is the drowning clip's arm — what the
    * audio hangs the drown gurgle on. The DEATH LINE is the pig's OWN
    * (`voice`), spoken in the tongue `player` picks — the same pair `bark`
    * carries (audio/pigVoice.ts). `poisoned` is the gas's bit, still up on the

@@ -11,11 +11,12 @@
 // set only at the 6 → 7 edge, once the body is at rest and the turn manager
 // has noticed (0x46f732; in water it is clip 74 there). WHEN the world
 // counts as still is the battle's answer (`stageStill`, lib/game/battle.ts —
-// the walk-away's swimmers included). Then the clip runs through, the corpse
-// explodes, and only the boots are left — a death in the water sinks while
-// its clip plays and goes off under the surface, one in the swamp's wet
-// burns (`DeathKind.Swamp`); an overkill (`gibbed`,
-// lib/game/health.ts) skips all of it, the body simply goes.
+// the walk-away's swimmers included). Then the clip runs through where the
+// body lies — nothing moves it while it plays (`damage/dying-body.md`) — the
+// corpse explodes, and only the boots are left; a death in the water goes off
+// deep under the bed, one in the swamp's wet burns (`DeathKind.Swamp`); an
+// overkill (`gibbed`, lib/game/health.ts) skips all of it, the body simply
+// goes.
 //
 // Pure, like the rest of lib/game: pigs, the clips' state and a terrain query
 // in; `dying`, `blasted` and `remains` out. What the boots LOOK like is the
@@ -29,7 +30,7 @@ import type { Point } from './pose'
 import type { Anim } from './anim'
 import type { Emit } from './events'
 import type { Pig } from './game'
-import { SWAMP_TILE } from './terrain'
+import { SWAMP_TILE, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 
 /**
@@ -137,19 +138,14 @@ export const DEATH_CHARGES: Readonly<Record<DeathKind, Charge>> = {
 }
 
 /**
- * How fast a dead pig goes under, game units a second. `[CHECK — remake]`:
- * nothing about the sink was read out of the exe — the number is sized so a
- * body of ~320 units is gone in about two seconds. Correct it in play.
- *
- * The descent runs for the DROWNING clip's own length and is NOT clamped to
- * the terrain: the shipped maps' beds sit AT the waterline (measured for
- * the grenade, lib/game/grenade.ts, "the bed is AT the water line"), so a
- * clamp popped the body 140 units UP to the surface and burst it there on
- * the first step — the exact opposite of play's "должен тонуть и уходить
- * вниз и там внизу взрываться". The doused grenade's own sink through the
- * bed is the precedent.
+ * How far under the BED the wet death goes off, in the exe's units: its arm
+ * writes `SampleHeight(x, z) − 0x3E8` over the blast point's height
+ * (`damage/remains.md`, 0x4688E0..0x4688EF) — the collision ground at the
+ * body's x and z, not the body, so it is as deep under any body. The body
+ * itself never goes down: nothing moves it while its clip plays
+ * (`damage/dying-body.md`).
  */
-export const SINK_SPEED = 160
+export const WET_DEATH_DEPTH = 0x3e8
 
 /**
  * The QUIET the dying waits out once the stage is still — play's own beat:
@@ -166,7 +162,7 @@ export const DEATH_QUIET = 1
 
 interface Corpse {
   pig: Pig
-  /** Whether it is DYING in the water — the sink-and-drown arm. Decided at
+  /** Whether it is DYING in the water — the drowning clip. Decided at
    * the moment the dying starts, not the moment of death: a blast throws
    * bodies, and where one ENDS is what it drowns or lies in. */
   wet: boolean
@@ -212,11 +208,11 @@ export interface Corpses {
    */
   playingOut(pig: Pig): boolean
   /**
-   * The body whose DYING is on right now — where it lies THIS step, or null
-   * while nobody's clip plays. The exe's mode 16, WATCHING DYING PIG: the
-   * battle mirrors this onto the aftermath camera every frame, the way it
-   * follows a crate down (lib/game/battle.ts), because a wet death SINKS and
-   * a static point would watch the surface while the body left it. Several
+   * The body whose DYING is on right now — where it lies, or null while
+   * nobody's clip plays. The exe's mode 16, WATCHING DYING PIG: the battle
+   * mirrors this onto the aftermath camera every frame, the way it follows a
+   * crate down (lib/game/battle.ts). The body lies still while its clip plays
+   * (`damage/dying-body.md`), so this is the spot it came to rest on. Several
    * dying at once: the first claimed is the one watched — the exe's own
    * 0x497760 is singular too, and all the clips run out together anyway.
    */
@@ -295,11 +291,15 @@ export function createCorpses(
    * neither transcribed, so `effectField` falls back on row 0.
    */
   const finish = (pig: Pig, kind: DeathKind): void => {
-    // Centred on the body rather than its soles. Underwater it goes off
-    // underwater, which the see-through sheet shows (three/terrain.ts).
+    // Centred on the body rather than its soles, where the corpse came to
+    // rest. The wet death alone goes off deep under the bed instead
+    // (WET_DEATH_DEPTH), which the see-through sheet shows (three/terrain.ts).
     const at: Point = {
       x: pig.position.x,
-      y: originY(pig.position.y, pig.body),
+      y:
+        kind === DeathKind.Water
+          ? world.query.height(pig.position.x, pig.position.z) + fromExeY(WET_DEATH_DEPTH)
+          : originY(pig.position.y, pig.body),
       z: pig.position.z
     }
     world.blast(at, DEATH_CHARGES[kind])
@@ -377,19 +377,16 @@ export function createCorpses(
           )
           continue
         }
-        // A wet death SINKS while its clip plays — clip 74 is a lying body
-        // carried downward, and the position goes with it. Y-DOWN: down is
-        // a larger y, and there is deliberately no floor under this (see
-        // SINK_SPEED — the shipped beds sit at the waterline).
-        if (one.wet) pig.position.y += SINK_SPEED * delta
+        // Nothing moves the body while its clip plays, in the water as on
+        // land: the exe's state 7 writes no position, and the corpse is out
+        // of the sweeps and at rest (`damage/dying-body.md`, 0x46F9ED..0x46FB88).
         // The clip holds its last frame when it is done (lib/game/anim.ts),
         // and a blast can throw even a dying body again: its new flight
         // finishes before its death does.
         if (world.anim.animating(pig) || world.tumbling(pig)) continue
-        // The bang, where the body ENDED — under the surface for a drowned
-        // one, which the see-through sheet shows, and the exe gives that one
-        // its own weaker-but-wider charge, and one in the swamp burns
-        // (see `finish`).
+        // The bang, where the body lies — deep under the bed for a drowned
+        // one, which the exe also gives its own weaker-but-wider charge, and
+        // one in the swamp burns (see `finish`).
         finish(pig, one.kind)
         dying.splice(i, 1)
       }

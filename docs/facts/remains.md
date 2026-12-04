@@ -19,15 +19,24 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   | 2 swamp | 0x42 | 0x800 | 0xFA0 | 0x500 (0x4689A3) | `L_FLAME` at 100/110 (0x468A01), then `P_SQUEA1` or `P_SQUEA2` at 90/120 (0x468AA3) |
   | 3 gib | 0x56 | 0x800 | 0xFA0 | 0x500 (0x468A5F) | `I_STAB` and `P_FART2` |
 
+- `[exe]` **The dying body lies still.** Nothing moves a corpse while its
+  dying clip plays, in the water as on land: the exe's state 7 writes no
+  position, its clip's events move nothing, and the corpse is out of the
+  sweeps and at rest (`damage/dying-body.md`, 0x46F9ED..0x46FB88, 0x46F6F4).
+  So its bang goes off where it came to rest (the dispatcher's `P`, 0x46824B).
+  The wet death alone is put elsewhere: 1000 exe units under the BED at the
+  body's x and z (`damage/remains.md`, 0x4688E0..0x4688EF; `WET_DEATH_DEPTH`).
+  `lib/game/corpses.ts`; spec `unit/corpses.spec.ts`.
 - `[exe]` **A pig that dies in the swamp's wet BURNS.** Its dying is the
-  water's (the drown clip and the sink, as on type 4), and then its bang is
+  water's (the drown clip, as on type 4), and then its bang is
   kind 2's: id 0x42, which reads the grenade's picture, parameter row 0
   (`effects/parameters.md`), heard as a flame and a squeal and no `E_1`
   (`src/renderer/src/audio/battleAudio.ts`, off the id). Spec
   `unit/corpses.spec.ts`. Reachable: all 1865 type-11 tiles of
   the shipped maps carry the water bit and wet art ([terrain.md](terrain.md)).
 - `[exe]` **The burning body throws three to seven grey STREAMERS.** Kind 2's
-  second effect, id 3, goes off at the same point as its blast (0x4689DD) and
+  second effect, id 3, goes off at the same point as its blast (0x4689DD), the
+  body where it came to rest (`damage/dying-body.md`), and
   draws nothing itself: its Init throws `rand() % 5 + 3` children of id 2
   (0x48831D) and it is gone on its first update (`effects/streamers.md`). Each
   child is a head of three grey (0x4210) particles on one launch, `rand() % 800

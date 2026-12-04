@@ -285,10 +285,9 @@ test('a pig that dies in the swamp throws three to seven grey streamers', async 
     expect(one.children).toBeLessThanOrEqual(MOST)
   }
   // Several heads, each its own grey spot, on at least one frame. Not every one:
-  // the body has sunk into the bog before it goes off (lib/game/corpses.ts,
-  // SINK_SPEED), so the streamers leave from under the ground, and a head thrown
-  // toward the hills round the bog goes into them and is hidden there (the log's
-  // "over the ground").
+  // a head thrown toward the hills round the bog goes into them and is hidden
+  // there (the log's "over the ground"), since nothing stops a head at the ground
+  // (exe: effects/streamers.md, 0x48A6AB..0x48A7B6 has no ground test).
   const spread = frames.filter((one) => one.grey >= SEVERAL && one.apart)
   expect(spread.length, `no frame showed ${SEVERAL} heads grey and apart: ${JSON.stringify(frames)}`).toBeGreaterThan(0)
   console.log(`first spread frame: age ${spread[0].age}, ${spread.length} spread frames of ${frames.length}`)

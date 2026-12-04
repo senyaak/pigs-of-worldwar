@@ -4,10 +4,10 @@
 // (lib/game/corpses.ts): death is a state change, the body RIDES the blow out
 // in the wounded pose, and the dying clip starts only once the stage is still
 // — "сначала идёт урон, потом когда все остановились, выплыли из воды — тогда
-// только идёт анимация умирания." Then the clip runs out, the corpse blows
-// up, the boots go down — in the water it SINKS WHILE the drowning clip plays
-// and goes off down there, with no floor under it, because the shipped beds
-// sit at the waterline. An overkill skips the lot.
+// только идёт анимация умирания." Then the clip runs out where the body lies
+// — nothing moves it while it plays, in the water as on land — the corpse
+// blows up, the boots go down; in the water it goes off deep under the bed.
+// An overkill skips the lot.
 
 import { test, expect } from '@playwright/test'
 
@@ -21,7 +21,6 @@ import {
   LAND_DEATH_DAMAGE,
   LAND_DEATH_FORCE,
   LAND_DEATH_RANGE,
-  SINK_SPEED,
   WET_DEATH_DAMAGE,
   WET_DEATH_EFFECT,
   WET_DEATH_FORCE,
@@ -31,12 +30,12 @@ import { burst } from '../src/lib/game/blast'
 import { blastReach } from '../src/lib/game/grenade'
 import type { Charge } from '../src/lib/game/blast'
 import { ANIM } from '../src/lib/game/locomotion'
-import { NO_BODY } from '../src/lib/game/body'
+import { NO_BODY, originY } from '../src/lib/game/body'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import type { Anim } from '../src/lib/game/anim'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
-import { TerrainQuery } from '../src/lib/game/terrain'
+import { TerrainQuery, fromExeY } from '../src/lib/game/terrain'
 import { buildWaterMask } from '../src/lib/game/watermask'
 import type { TerrainArt } from '../src/lib/game/watermask'
 import { SILENT } from '../src/renderer/src/audio/bank'
@@ -264,10 +263,9 @@ test('an overkill skips the CLIP — and its bang is wider and weaker', { tag: '
   expect(pig.gone).toBe(true)
 })
 
-test('a death in the water sinks WHILE the clip plays and goes off down there', { tag: '@nodata' }, () => {
+test('a death in the water lies still WHILE the clip plays and goes off under the bed', { tag: '@nodata' }, () => {
   // Flat water at elevation zero — the shipped shape: the bed sits AT the
-  // waterline, so the descent deliberately has no floor (lib/game/corpses.ts,
-  // SINK_SPEED). Type 4 under the water bit: the wet death is that type in
+  // waterline. Type 4 under the water bit: the wet death is that type in
   // the water (exe: damage/remains.md, 0x46fac3), and the swim's (0x46ad8b).
   const query = terrain(
     () => 0,
@@ -297,19 +295,21 @@ test('a death in the water sinks WHILE the clip plays and goes off down there', 
   expect(anim.played).toEqual([ANIM.DROWNING])
   expect(events.map((one) => one.kind)).toEqual(['dying'])
   expect(events[0]).toMatchObject({ wet: true })
-  // The body goes under from the clip's first step — clip and descent
-  // together.
-  corpses.update(STEP_SECONDS)
-  expect(pig.position.y).toBeCloseTo(SINK_SPEED * STEP_SECONDS, 5)
-  for (let step = 0; step < 30; step++) corpses.update(STEP_SECONDS)
-  const depth = pig.position.y
-  expect(depth).toBeGreaterThan(0)
-  // …and the clip ending is what sets it off, DOWN where it ended.
+  // The body does NOT go down while the clip plays: exe: damage/dying-body.md,
+  // the state-7 arm 0x46F9ED..0x46FB88 writes no position, and the corpse is
+  // out of the sweeps and at rest (0x46F6F4).
+  for (let step = 0; step < 31; step++) {
+    corpses.update(STEP_SECONDS)
+    expect(pig.position).toEqual({ x: 0, y: 0, z: 0 })
+  }
+  // …and the clip ending is what sets it off, 1000 exe units under the BED at
+  // the body's x and z: exe: damage/remains.md, 0x4688E0..0x4688EF —
+  // `SampleHeight(x, z) − 0x3E8` over the point's height (exe y is up).
   anim.busy = false
   corpses.update(STEP_SECONDS)
   expect(events.map((one) => one.kind)).toEqual(['dying', 'blasted', 'remains'])
   const blasted = events[1] as Extract<BattleEvent, { kind: 'blasted' }>
-  expect(blasted.at.y).toBeGreaterThan(0)
+  expect(blasted.at).toEqual({ x: 0, y: query.height(0, 0) + fromExeY(0x3e8), z: 0 })
   // A drowned body's bang is the weaker, wider one (0x468927) and wears its
   // own effect id.
   expect(bang.charges).toEqual([
@@ -402,7 +402,14 @@ test('the kind of a death by the tile it ends on: type 4 wet, type 11 wet, else 
 const dieOn = (
   query: TerrainQuery,
   pig: Pig
-): { anim: ReturnType<typeof stubAnim>; events: BattleEvent[]; charges: Charge[]; finish: () => void } => {
+): {
+  anim: ReturnType<typeof stubAnim>
+  events: BattleEvent[]
+  charges: Charge[]
+  /** One step with the dying clip still playing. */
+  step: () => void
+  finish: () => void
+} => {
   const anim = stubAnim()
   const events: BattleEvent[] = []
   const bang = blaster(events)
@@ -425,6 +432,7 @@ const dieOn = (
     anim,
     events,
     charges: bang.charges,
+    step: () => corpses.update(STEP_SECONDS),
     finish: () => {
       anim.busy = false
       corpses.update(STEP_SECONDS)
@@ -439,6 +447,10 @@ test('a pig that dies in the wet of the swamp BURNS: its own blast, not the spla
   // types (exe: water/mask.md, 0x46ad90), so the drown clip and its sink.
   expect(death.anim.played).toEqual([ANIM.DROWNING])
   expect(death.events[0]).toMatchObject({ kind: 'dying', wet: true })
+  // The body lies where it came to rest while the drown clip plays: exe:
+  // damage/dying-body.md, the state-7 arm 0x46F9ED..0x46FB88 writes no position.
+  for (let step = 0; step < 30; step++) death.step()
+  expect(pig.position).toEqual({ x: 256, y: 0, z: 1500 })
   death.finish()
   expect(death.events.map((one) => one.kind)).toEqual(['dying', 'blasted', 'streamersThrown', 'remains'])
   // exe: damage/remains.md, 0x468967 (table 0x468B78), the blast at 0x4689A3 —
@@ -450,6 +462,11 @@ test('a pig that dies in the wet of the swamp BURNS: its own blast, not the spla
   const [blasted, streamers] = [death.events[1], death.events[2]]
   if (blasted.kind !== 'blasted' || streamers.kind !== 'streamersThrown') throw new Error('not the swamp’s two')
   expect(streamers.at).toEqual(blasted.at)
+  // …and P is the body where it came to rest, not a point under it: the
+  // dispatcher takes the body's own point (exe: damage/remains.md, 0x46824B),
+  // which nothing moved (damage/dying-body.md). Centred on the body, as every
+  // corpse blast here is (lib/game/corpses.ts, `finish`).
+  expect(streamers.at).toEqual({ x: 256, y: originY(0, pig.body), z: 1500 })
   expect(pig.gone).toBe(true)
 })
 
