@@ -20,11 +20,18 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
 - `[exe]` Two simplifications of the scan: the remake runs ONE scan over buildings and
   vehicles together, where the exe keeps a candidate of each class (`[pig+0x314]`,
   `[pig+0x310]`) for its two door skills, 61 and 60; and the height in the distance is
-  the remake's own, the body's origin against the mount's middle, with the vertical
-  scale the open `HEIGHT_SCALE` question ([space-and-scale.md](space-and-scale.md)).
+  the remake's own, the body's origin against the mount's position, with the
+  vertical scale the open `HEIGHT_SCALE` question ([space-and-scale.md](space-and-scale.md)).
   `[gap]` The vehicle scan skips a vehicle of kind 6 (0x46C742); not built. The
   skipped kind is PP1, which no shipped map places and nothing builds at runtime
   (`objects/vehicles.md` § The kinds), so no player meets the difference.
+- `[exe]` **A mount's position is its body's**: the door IN steps to the object's
+  position vector `[[obj+0x18]+4]` (vehicle 0x46A031), OUT stands the pig at the
+  hull's height `[body+8]` (0x469C7B), and the start-inside scan reads the same
+  vector (0x47D652; `objects/getting-inside.md`). A set-down hull's body is 96 over
+  its box's bottom (`objects/vehicle-collision.md`, 0x49E720), not the box's middle;
+  a building's is its box's middle. `mountCentre` in `lib/game/mountCentre.ts`, used
+  by the door, the scan and the start; spec `unit/hullCollider.spec.ts`, R2.
 - `[exe]` **The glide runs between clip 7's events 68 and 69**, phases 1950 and
   3300 (0x4734B0; the test at 0x46E148). The same for all four arms.
 - `[exe]` **Each step is a seventeenth of the way, and eighteen of them land.** The
@@ -71,7 +78,7 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   the vehicles and only a strictly nearer one replacing the best (0x47D633,
   0x47D702), measured as the door scan measures (0x44E850). No capacity test, no
   side test, no clip and no glide: the pig is simply in from the first frame, not
-  drawn, at the mount's middle. Nothing in range and it stays on its marker
+  drawn, at the mount's position. Nothing in range and it stays on its marker
   (0x47D767). `lib/game/startInside.ts`, `indoors.seat`, `unit/startInside.spec.ts`.
 - `[measured]` **Twenty pigs on eight campaign maps start inside**, every one in a
   building of its own and none in a vehicle (`objects/start-inside.py` over all 61
@@ -104,7 +111,7 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   (0x499C76), where `boxOf` turns every record by the yaw itself; no shipped map has
   one.
 - `[exe]` Four simplifications of what is known: the steps are not truncated to whole
-  units, a pig coming out starts from the mount's exact middle rather than the
+  units, a pig coming out starts from the mount's exact position rather than the
   seventeenth past it the glide in left it at, the glide moves the pig's soles
   where the exe moves its body's origin, and the wall-tile exit's "something changed"
   flag (0x47CA17, the one every wedged frame raises, 0x46FE83) is not raised: the
