@@ -23,6 +23,7 @@ next.
 - [docs/ai.md](docs/ai.md) — the enemy AI's design
 - [docs/netplay.md](docs/netplay.md) — lockstep multiplayer
 - [docs/release.md](docs/release.md) — how a version is tagged and built
+- [docs/roadmap.md](docs/roadmap.md) — rc1 the exe one to one, its defects included; then modding; then rc2's patches
 - [docs/history/](docs/history/README.md) — what happened, by subsystem
 - [docs/fleet/](docs/fleet/README.md) — the agent fleet: the shared roles (a pinned copy of `senyaak/claude-fleet` in `.claude/`) and this project's part
 

@@ -18,9 +18,9 @@ are in [../history/](../history/README.md): a number without its argument gets
   and it is worth opening before calling a rule an inference.
 - `[gap]` — the original's behaviour is known and simply not built yet.
 - `[deliberate]` — a remake convenience the original never had.
-- `[exe-fix]` — a defect of the exe itself, fixed on the owner's ruling: the
-  exe's own code made to do what it was written to do. Listed in
-  [exe-fixes.md](exe-fixes.md); never "corrected" back.
+- `[exe-fix]` — what a patch does: a defect of the exe fixed over the core,
+  switched off in the core and in rc1. Listed in [exe-fixes.md](exe-fixes.md)
+  with every known defect.
 - **`[CHECK — remake]`** — invented here. Nothing was read and nobody ruled it;
   it stands because it made play work.
 
@@ -49,7 +49,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [debrief.md](debrief.md) — who the debrief lists, the training ground's debrief, the roster's deaths
 - [doors.md](doors.md) — the four door arms: the glide's window and steps, the way out of a building and of a vehicle
 - [effects.md](effects.md) — an explosion's sprites and puffs, an effect's collider
-- [exe-fixes.md](exe-fixes.md) — the exe's own defects the remake fixes on the owner's ruling: the computer walks
+- [exe-fixes.md](exe-fixes.md) — the exe's own defects: built as the exe has them, fixed by patches after rc1; the walk's patch already written
 - [failures.md](failures.md) — how a failure reaches the person: the strip, the log, the console, the reporters, the guard
 - [heal.md](heal.md) — the first-aid kit heals and cures its user, a refused heal says why, the medicine ball's cloud
 - [hud.md](hud.md) — the name plates' font, the dashboard's own numbers, the gauge and icons
