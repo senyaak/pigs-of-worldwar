@@ -20,6 +20,9 @@
 //   tests nothing but the body type (0x497D67..0x497D84);
 // - the pickups on the ground (lib/game/scenery.ts).
 //
+// The candidates come by kind, not in the exe's creation order: a tie at
+// one flat distance can go the other way (senyaak/pigs-of-worldwar#610).
+//
 // Pure: the four lists in, candidate points out, game space (Y-down).
 
 import type { Building } from './indoors'

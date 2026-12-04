@@ -53,6 +53,14 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   moved snaps onto the shooter itself. The camera goes back SNAPPING to the
   mode it came from (`Camera::SetMode([game+0x51C], 1)`, 0x493987); put
   away, it glides back (`SetMode(4, 0)`, 0x493D38).
+- `[gap]` **A tie in the second pass goes by kind, not by creation order**
+  (senyaak/pigs-of-worldwar#610): the exe walks its object list from the
+  head, in the order things were made (0x4A7DB0 appends,
+  `effects/child-first-update.md` § The list), and its strict test keeps the
+  first of two at the same flat distance (0x497E23).
+  `lib/game/snapObjects.ts` puts the buildings and vehicles first, then the
+  breakable props, then the pickups, so of two at exactly the same
+  whole-unit distance the remake can take the other one.
 - `[exe]` **It leaves from the ROCKET's muzzle**, row 1 of 0x4D0EE0 off the
   hand: index 28 of the shot routine's byte map is 0x0D, whose arm is
   0x47A076 (`weapons/missiles.md` § In flight).
