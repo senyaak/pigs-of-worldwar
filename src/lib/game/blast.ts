@@ -139,6 +139,12 @@ export interface BlastWorld {
    * pure specs that measure a blast on pigs have no buildings.
    */
   buildings?: Wrecks
+  /**
+   * The sweep has reached a CORPSE: wake it if it is still in the sweep, and
+   * say whether it was (lib/game/corpses.ts, `Corpses.wake`). Optional the way
+   * `fling` is: a world with no corpses list has nobody lying about.
+   */
+  wake?: (pig: Pig) => boolean
 }
 
 /**
@@ -236,7 +242,6 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
   const took = (dx: number, dy: number, dz: number): number =>
     Math.round((charge.damage * blastShare(Math.hypot(dx, dy, dz), charge.reach)) / DAMAGE_UNIT)
   for (const pig of world.pigs()) {
-    if (isDead(pig)) continue
     // A pig INSIDE a building or a vehicle is out of every blast's sweep
     // (lib/game/wreck.ts, `Wrecks.sheltered`).
     if (buildings !== undefined && buildings.sheltered(pig)) continue
@@ -244,6 +249,25 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
     const dx = body.x - at.x
     const dy = body.y - at.y
     const dz = body.z - at.z
+    if (isDead(pig)) {
+      // A CORPSE takes no damage — `TakeDamage` returns at once for states 6,
+      // 7 and 8 (0x467ac9) — but one still lying in state 6 is in the sweep,
+      // which wakes and pushes it as it would a living body (0x40A309,
+      // `damage/dying-body.md`, `weapons/fire/phantom-sweep.md`). So it is
+      // WOKEN, as the dead the blast makes are, and thrown the same way.
+      const share = blastShare(Math.hypot(dx, dy, dz), charge.reach)
+      const wake = world.wake
+      if (share <= 0 || wake === undefined || !wake(pig)) continue
+      world.fling?.(
+        pig,
+        hurlVelocity(
+          flingSpeed(force, share),
+          { x: dx, y: dy, z: dz },
+          world.groundNormal?.(pig.position.x, pig.position.z)
+        )
+      )
+      continue
+    }
     let amount = took(dx, dy, dz)
     if (amount <= 0) continue
     // A DISGUISED pig's decoy takes the share first (lib/game/hide.ts): the

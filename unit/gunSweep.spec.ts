@@ -128,6 +128,7 @@ const scene = (more: (spot: { x: number; z: number }) => MapObject[] = () => [])
       } as unknown as Anim,
       query,
       tumbling: () => false,
+      still: () => {},
       cleared: () => true,
       roll: () => 0,
       sideOf: () => 0,
