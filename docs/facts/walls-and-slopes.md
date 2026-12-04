@@ -57,7 +57,8 @@
   the ground is always thrown out long before 250, and the crush is for a body
   in the air with its feet down — skimming a wall tile — for 250 frames running;
   no blow, no number, and the proving ground crushes too (the arm has no
-  training test). `crushed` in `lib/game/locomotion.ts`, the death in
+  training test). The death is the dispatcher's kind 2, the swamp's, at once
+  ([remains.md](remains.md)). `crushed` in `lib/game/locomotion.ts`, the death in
   `lib/game/crush.ts`; pinned in `unit/crush.spec.ts`.
 
 - `[play]` **A hillside is walked DOWN, and only a face past WALK_OFF_GRADE

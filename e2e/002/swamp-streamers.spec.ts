@@ -297,5 +297,14 @@ test('a pig that dies in the swamp throws three to seven grey streamers', async 
     `no trail puff changed its pixel: ${JSON.stringify(frames)}`
   ).toBe(true)
 
+  // …and the burnt body leaves NO BOOTS: kind 2 jumps over the block that makes
+  // them (exe: damage/remains.md, 0x468335 → 0x468837). The streamers go off in
+  // the same step the body comes off the scene, so it is off by now; the count
+  // is the boots the scene stands up (three/remains.ts, `standing`).
+  await expect
+    .poll(() => page.evaluate((pig) => window.pow!.debug!.nodeAt(pig), id), { message: 'the body is off the scene' })
+    .toBeNull()
+  expect(await page.evaluate(() => window.pow!.debug!.remains()), 'boots after a swamp death').toBe(0)
+
   expect(app.errors()).toEqual([])
 })

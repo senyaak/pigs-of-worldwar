@@ -14,8 +14,6 @@ Section 0A of the old work list is closed and its record is
   parachute trio (`dropOpened`/`dropCut`/`canopiesCut`, P_CHUTE1 is the tear),
   `wentIn`/`cameOut`, `remains`, and the grenade's bounce, which has no event
   yet. Each wants an ear on the bank first.
-- **A wet death's boots** land where the sunk body ended, below the bed.
-  Noted, not ruled.
 - **The wound, read and not built**: the exertion counter's blows, melee and
   clip events (#254) and its panting over 200 (`anim/audio-events.md`, event
   25), the distance-driven animation cursor. The flat 25 fps

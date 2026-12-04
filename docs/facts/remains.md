@@ -10,6 +10,22 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   in the water (0x46FB26 → 0x46FB80), and kind 0 for anything else (0x46FB84).
   So a body on the dry half of a shore or a swamp tile takes the land death.
   An overkill is kind 3 (0x467D10). `deathKind`; spec `unit/corpses.spec.ts`.
+- `[exe]` **A crushed pig dies the swamp's death, kind 2, whatever the
+  ground.** The pig update's crush arm ([walls-and-slopes.md](walls-and-slopes.md))
+  pushes the 2 (0x46D88A / 0x46D89C) and jumps straight to the state-7 arm's
+  call of the dispatcher (0x46D892 / 0x46D8A4 → 0x46FB86), so the body never
+  rides its blow or plays a dying clip: it burns on the spot, with kind 2's
+  blast, flame, squeal and streamers below, and leaves no boots
+  (`damage/remains.md` § Who calls it). The `killed` it raises carries
+  `crushed`, and `dispatchedAtOnce` (`lib/game/corpses.ts`) hands the corpse
+  the kind at once, as it hands an overkill kind 3. Spec
+  `unit/corpses.spec.ts`, R1.
+- `[exe]` **Only a land death leaves the BOOTS.** Every kind but 0 jumps over
+  the block that makes them and the crates (0x468335 → 0x468837): a death in
+  the water or the swamp, a crush and an overkill leave nothing on the spot.
+  `leavesBoots` (`lib/game/corpses.ts`) sets `boots` on the `remains`, and the
+  scene stands a pair up only then (`three/battle/listeners.ts`). Specs
+  `unit/corpses.spec.ts`, `e2e/002/swamp-streamers.spec.ts`.
 - `[exe]` **The four bangs** (the arm table at 0x468B78):
 
   | kind | id | range | force | damage | heard |
