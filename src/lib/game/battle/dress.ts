@@ -1,14 +1,65 @@
 // WHAT THE PIGS WEAR: the acting pig's clip and the aiming arms over it, the
-// stand at the START OF TURN beat, and everybody else's stand, swim or wound.
+// stand at the START OF TURN beat, and everybody else's swim or idle.
 
 import { aimPhase, scrubsPose } from '../aim'
+import { originY } from '../body'
 import { standsWounded } from '../exertion'
 import type { Pig } from '../game'
 import { isDead } from '../health'
+import { standAbout } from '../idleCycle'
+import { isHero } from '../idlePick'
+import type { IdleFacts } from '../idlePick'
 import { ANIM, inWater } from '../locomotion'
 import { SKILL } from '../skills'
+import { weaponOf } from '../weapons'
 import type { Weapon } from '../weapons'
 import type { BattleCore } from './core'
+
+/** One of the exe's `rand()`s, 0..0x7FFF, off the battle's own stream. */
+const rollOf =
+  (core: BattleCore) =>
+  (): number =>
+    Math.floor(core.random() * 0x8000)
+
+/**
+ * What the idle picker reads off a pig (lib/game/idlePick.ts). Only the
+ * acting pig has anything drawn or in hand: everybody else's weapon went away
+ * at the end of its turn.
+ */
+const idleFacts = (core: BattleCore, pig: Pig, acting: Pig): IdleFacts => {
+  const holding = pig === acting ? core.state.holding : null
+  const weapon = weaponOf(holding)
+  return {
+    hidden: pig.hidden,
+    // The computer's acting pig while its brain has no order in hand — the
+    // mull, where the exe's AI has no plan yet (`[ai+0x10C]` clear, 0x4415AD).
+    thinking: pig === acting && core.computerTurn() && core.actuator.idle(),
+    aiming: holding !== null && weapon.aims,
+    inHand: weapon.model !== 0,
+    afflicted: core.afflicted(pig),
+    wounded: standsWounded(pig),
+    hero: isHero(pig.pigClass),
+    cold: core.idleCold
+  }
+}
+
+/** One frame of a pig standing about, the bush's sneeze announced. */
+const idle = (core: BattleCore, pig: Pig, acting: Pig): void =>
+  standAbout(
+    {
+      anim: core.anim,
+      clips: core.clips,
+      roll: rollOf(core),
+      sneezed: (one) =>
+        core.emit({
+          kind: 'bushSneezed',
+          pig: one.id,
+          at: { x: one.position.x, y: originY(one.position.y, one.body), z: one.position.z }
+        })
+    },
+    pig,
+    idleFacts(core, pig, acting)
+  )
 
 /** START OF TURN: the pig stands; true while the beat has the frame. */
 export const startingBeat = (core: BattleCore, acting: Pig): boolean => {
@@ -51,21 +102,13 @@ export const dressBystanders = (core: BattleCore, acting: Pig): void => {
     // (lib/game/reaction.ts); nobody here is being driven, and only a driven
     // pig's gait replaces one.
     if (anim.animating(pig)) continue
-    // A CRIPPLED or WINDED bystander stands in the wounded stance — the idle
-    // picker's own tests 8 and 9 (0x472040: ≤ 10 points, exertion 250 and
-    // up), and nobody but the acting pig has a weapon drawn to override it.
     // A bystander IN THE WATER swims instead of standing on it: a blast
     // threw it there this turn, and this loop used to stamp the stand back
     // on every frame until the end-of-turn beat (play: "он сначала стоит
-    // долю секунды - затем плывёт").
-    anim.setClip(
-      pig,
-      inWater(query, pig.position.x, pig.position.z, pig.position.y)
-        ? ANIM.SWIM
-        : standsWounded(pig)
-          ? ANIM.WOUNDED
-          : ANIM.IDLE
-    )
+    // долю секунды - затем плывёт"). Anybody else stands about, and the idle
+    // picker says in what (lib/game/idleCycle.ts).
+    if (inWater(query, pig.position.x, pig.position.z, pig.position.y)) anim.setClip(pig, ANIM.SWIM)
+    else idle(core, pig, acting)
     // Only the pig being driven holds its weapon up; the rest stand.
     anim.overlay(pig, -1, 0)
   }
@@ -101,6 +144,11 @@ export const dressActing = (core: BattleCore, acting: Pig, weapon: Weapon): void
     // A pig with SKIP TURN in hand stands there THINKING about it — clip 46,
     // which play named. It replaces the IDLE only.
     anim.setClip(acting, ANIM.THINKING)
+  } else if (state.loco.clip === ANIM.IDLE || state.loco.clip === ANIM.WOUNDED) {
+    // Its legs say it STANDS — no walk, no turn, no swim — and a pig standing
+    // about wears what the idle picker gives it, the hurt stand included
+    // (lib/game/idleCycle.ts).
+    idle(core, acting, acting)
   } else {
     anim.setClip(acting, state.loco.clip)
   }

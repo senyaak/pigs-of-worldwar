@@ -70,6 +70,10 @@ function stubAnim(): Anim & {
       stub.overlays.push(index)
     },
     animating: () => stub.busy,
+    replay: (_pig: Pig, index: number) => {
+      stub.worn.push(index)
+    },
+    hold: () => {},
     update: () => {},
     wornBy: () => ({ index: null, once: false, revision: 0, left: 0, elapsed: 0 }),
     overlayOf: () => ({ index: -1, phase: 0 }),

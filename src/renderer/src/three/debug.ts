@@ -430,6 +430,13 @@ export interface DebugParts {
     foot: [number, number, number] | null
     drawn: [number, number, number, number] | null
   }
+  /** Any pig's clip, off the snapshot, and every bone its MESH is wearing —
+   * for a pig nobody is driving (e2e/002/idle-stance.spec.ts). */
+  poseOf: (pig: Pig['id']) => {
+    clip: number | null
+    elapsed: number
+    bones: [number, number, number, number][]
+  }
   /** End that beat now — what a spec does so it is not paying for one it is not
    * testing (lib/game/battle.ts). */
   cutTurnBeat: () => void
@@ -677,6 +684,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * of the engine's sampler, `drawn` the quaternion that bone wears on the
        * mesh. Neither should hold still while a walk clip runs. */
       pose: () => parts.pose(),
+      poseOf: parts.poseOf,
       /** Every pig's health, side by side — what a bayonet is measured by. */
       health: () =>
         game.players.flatMap((player) =>
