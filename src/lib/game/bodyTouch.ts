@@ -11,7 +11,10 @@
 //
 // What the round meets other projectiles and effects with is nothing: the lobs
 // are not bodies to one another here, which is the exe's refusal of 0x135D and
-// 0x135E at the same address.
+// 0x135E at the same address. The two missiles are the exception: their
+// row's a2 sets them off on touching any other projectile, after that refusal
+// (0x438481, `weapons/projectile-contacts.md` § Meeting another projectile;
+// `shellTouching`).
 //
 // Game space (Y-down) throughout.
 
@@ -165,4 +168,33 @@ export function bodyMet(at: Point, bodies: Bodies, owner: Pig['id'] | undefined,
     return true
   }
   return pigTouching(at, owner, held, bodies.pigs()) !== null
+}
+
+/**
+ * How near two projectiles' centres come to touch: both bodies' semi-axes end
+ * to end, the rule `TOUCH_REACH` gives a round against a pig, with a round on
+ * both sides. Each kind's own collider in place of the round's semi-axis is
+ * senyaak/pigs-of-worldwar#483.
+ */
+export const SHELL_REACH = 2 * ROUND_RADIUS
+
+/**
+ * Whether a round's body at `at` touches another PROJECTILE's, one of
+ * `shells` — any, flying or lying. Two projectiles are paired like any two
+ * bodies, with no test of what they are (`movement/pairing.md`, 0x407A6C),
+ * and the contact reaches both handlers; the other side takes nothing from
+ * the touch of a missile (0x4382DE passes the damage call for a projectile
+ * toucher, and a missile's kind sends the other's handler on to nothing
+ * but its own a2 test, which only a missile passes,
+ * 0x438401 → 0x438462; `weapons/projectile-contacts.md` § Meeting another
+ * projectile).
+ */
+export function shellTouching(at: Point, shells: readonly Point[]): boolean {
+  for (const shell of shells) {
+    const dx = at.x - shell.x
+    const dy = at.y - shell.y
+    const dz = at.z - shell.z
+    if (dx * dx + dy * dy + dz * dz <= SHELL_REACH * SHELL_REACH) return true
+  }
+  return false
 }

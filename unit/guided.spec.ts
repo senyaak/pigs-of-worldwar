@@ -102,7 +102,8 @@ const rig = (
       crates,
       mines: { tread: () => false },
       random: () => roll,
-      pose: { boneToWorld: (pig) => ({ x: pig.position.x, y: pig.position.y - HAND, z: pig.position.z }) }
+      pose: { boneToWorld: (pig) => ({ x: pig.position.x, y: pig.position.y - HAND, z: pig.position.z }) },
+      shells: () => []
     },
     (event) => events.push(event)
   )
