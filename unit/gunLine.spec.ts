@@ -48,6 +48,9 @@ const pig = (id: number, z: number, over: Partial<FieldPig> = {}): FieldPig => (
   inside: null,
   hidden: false,
   poisoned: false,
+  frozen: false,
+  mad: false,
+  feetDown: true,
   kills: 0,
   dealt: 0,
   ...over

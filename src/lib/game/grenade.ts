@@ -1109,7 +1109,7 @@ export const sunkAway = (shot: Lobbed): boolean => shot.doused && shot.sinking <
  *
  * The battle no longer flies a lob this way: it takes the exe's frames
  * (lib/game/lobFlight.ts). What still does is the brain's dry run of a throw
- * (lib/game/evaluate.ts), which has no ground to meet.
+ * (lib/game/lobAim.ts), which has no ground to meet.
  *
  * True when the fuse has run out.
  */

@@ -33,6 +33,7 @@ import type { PathObject } from './pathSearch'
 import type { MapCells } from './mapCells'
 import type { Fallback } from './fallbackSpot'
 import type { Obstacle } from './obstacles'
+import type { Kind } from './lister'
 
 /** A pig as the brain SEES one — a position and a health bar, which is what
  * the screen shows a player about anybody else's pig. `y` is the SOLES,
@@ -82,6 +83,13 @@ export interface FieldPig {
   hidden: boolean
   /** Bit 3 of `[pig+0x3A4]`, the poison (lib/game/poison.ts). */
   poisoned: boolean
+  /** The freeze's bit of `[pig+0x3A4]` (lib/game/freeze.ts). */
+  frozen: boolean
+  /** …and the madness's (lib/game/madness.ts). */
+  mad: boolean
+  /** `[pig+0x382]`, the feet DOWN: within 32 of the landscape
+   * (lib/game/locomotion.ts, `FEET_DOWN`). */
+  feetDown: boolean
   /** `[pig+0x1D0]`: the pigs of other sides it has killed this battle
    * (lib/game/scoreboard.ts). */
   kills: number
@@ -90,39 +98,18 @@ export interface FieldPig {
 }
 
 /**
- * One choice as the price list weighed it (lib/game/evaluate.ts) — what the
- * telemetry keeps where the selection would throw the losers away. The
- * flip-flop class of bug is INVISIBLE without these: two foes pricing level
- * makes the winner swap on a stride, and a log that shows only winners shows
- * two sensible decisions instead of one oscillation.
+ * One plan of the turn's list as the scorer priced it (lib/game/plan.ts) —
+ * what the telemetry keeps, the plan and the ones after it, so a log shows
+ * what the computer would have done next.
  */
 export interface Candidate {
+  /** The deed's kind (lib/game/lister.ts). */
+  kind: Kind
   skill: number
-  kind: 'gun' | 'melee' | 'lob' | 'plant' | 'crate'
-  target: Seen
-  /** What the selection compares — worth less the approach tax. */
-  score: number
-  /** The undiscounted HP differential. */
-  worth: number
-  /** What the brain BELIEVED it was worth, misjudgment applied — set only
-   * on the options the selection actually weighed (lib/game/grunt.ts,
-   * `MISJUDGE`; the per-target losers keep their exact arithmetic). What
-   * the telemetry prints beside the true score. */
-  judged?: number
-  /**
-   * …and the same belief with the DUMB EYE left out (lib/game/grunt.ts,
-   * `NEAR_POINTS`): what the pig thinks the thing is WORTH, as against how
-   * much it WANTS it.
-   *
-   * The two are different questions and only one of them is nearness. An
-   * election is "which of these do I go for", and a three-year-old answers it
-   * with whatever is closest — that is `judged`. A BAR is "is this worth a
-   * detour at all" (`ERRAND_WORTH`), and nearness must not clear one: with
-   * the eye in the number every crate within a few tiles cleared every bar,
-   * and play's rule for the dumb end is the opposite — "он должен очень в
-   * редких случаях тогда брать ящики".
-   */
-  believed?: number
+  /** Whom or where it is about: the target pig or the crate. */
+  at: { x: number; z: number } | null
+  /** The scorer's price. */
+  price: number
 }
 
 /**
@@ -132,27 +119,14 @@ export interface Candidate {
 export interface Thought {
   /** Which rung of the brain's ladder answered (lib/game/grunt.ts). */
   rung: string
-  /** Everything the price list weighed, losers included — negatives too,
-   * because "why did it PASS" is a question about scores under zero. */
+  /** The turn's list as the think sorted it, the plan among them — written
+   * the decision a list is made, empty while a plan is held. */
   candidates: Candidate[]
-  /** The winner, by reference one of `candidates`, or null when nothing
-   * scored above zero. */
+  /** The plan, by reference one of `candidates`, or null when there is none. */
   chose: Candidate | null
-  /** True when the winner was not ELECTED this decision but HELD from the
-   * turn's standing plan (lib/game/plan.ts) — and then `candidates` is
-   * EMPTY on purpose: the price list is the expensive thing in a turn and
-   * re-running it to fill a log is the very bill the plan was made to stop
-   * paying. The kit line is written where the plan was made. */
-  held?: boolean
-  /** The plan's shape, for the telemetry: where the price list means the
-   * legs to go, how far that is, and how much ground the turn's one flood had
-   * to settle to find it (the `[perf]` line's other half). */
-  plan?: {
-    goal: { x: number; z: number }
-    walk: number
-    errand: boolean
-    cells: number
-  }
+  /** True when the plan was not listed this decision but HELD from the turn's
+   * list (lib/game/plan.ts); then `candidates` is empty. */
+  held: boolean
 }
 
 /**
@@ -175,14 +149,10 @@ export interface Thought {
 export interface AiFacts {
   /** The turn clock, seconds. */
   timeLeft: number
-  /** …and how long a WHOLE turn is on this map (lib/game/turns.ts) — what
-   * the price list costs a walk in: an option two turns away is worth what
-   * it does two turns from now (lib/game/evaluate.ts, `turnsAway`). */
-  turnSeconds: number
-  /** How well this machine THINKS, 0..1 — the campaign ramp's dial
-   * (lib/game/wits.ts). It slides the choosing weights (the crate appetite,
-   * the misjudgment); it never picks behaviours, and it does not touch the
-   * aim, which is the exe's error (lib/game/aimError.ts). */
+  /** The campaign ramp's dial, 0..1 (lib/game/wits.ts). The choice is the
+   * exe's and has no level; the dial still sets the brain's own detonation
+   * window and whether it tunes a throw's come-up (lib/game/grunt.ts,
+   * lib/game/lobAim.ts). */
   wits: number
   /** The map's id, `[0x520700]` — what the computer's aim error steps back
    * by, one step per four ids (lib/game/aimError.ts). */
@@ -201,24 +171,11 @@ export interface AiFacts {
     z: number
     heading: number
     aim: number
-    /** Its own health bar — the blast pricing counts the thrower among the
-     * bodies a bad throw costs (lib/game/evaluate.ts). */
+    /** Its own health bar, points. */
     health: number
-    /** …and what its class STARTS at (lib/game/health.ts, `maxHealthFor`).
-     * There is no ceiling in the engine — a 50-point crate on a 50-point
-     * grunt leaves it at a hundred and the original allows it — so this is
-     * not a clamp. It is what the brain calls TOPPED UP: a pig at or above
-     * it gains nothing it can name from another health crate, which is what
-     * stopped DEN crossing the map for a second one at hp100 (play,
-     * 2026-08-25). */
+    /** …and the ceiling its class starts at (lib/game/health.ts,
+     * `maxHealthFor`), `[pig+0x3B8]`. */
     maxHealth: number
-    /** …and how fast it WALKS, world units a second: its record's grant
-     * (lib/game/walkGrant.ts, `walkSpeed`), sound and forward. What every
-     * estimate of how long a walk takes is measured in — the price list's
-     * turns away (lib/game/evaluate.ts) and the errand's clock
-     * (lib/game/plan.ts) — because a commando's 15 covers more of a turn
-     * than a grunt's 13. */
-    walkSpeed: number
     /** `[ai+0x118]`, the pig's walk step: its stride in a frame, cut by
      * wounds (lib/game/computerWalk.ts, `walkStep`) — over which the
      * computer's walk slows before a waypoint. */
@@ -226,8 +183,9 @@ export interface AiFacts {
     /** Its rank, `[pig+0x19C]`, 0..16 — the class the record is built from
      * (`skills/class-records.md`). */
     rank: Pig['pigClass']
-    /** The building or vehicle it sits in, or null on foot. */
-    inside: { id: Building['id']; mount: MountClass } | null
+    /** The building or vehicle it sits in, its kind and its magazine
+     * (lib/game/indoors.ts), or null on foot. */
+    inside: { id: Building['id']; mount: MountClass; kind: number; magazine: Slot[] } | null
     holding: number | null
     carrying: Slot[]
     /** `[pig+0x1F0..0x1F8]` as `Map::Load` and `Game::NextTurn` write them:
@@ -239,6 +197,18 @@ export interface AiFacts {
   /** `[game+0x40C]`, the handovers the battle has had: 0 on its first turn,
    * one more at each (`Game::NextPlayer`, 0x496609; lib/game/game.ts). */
   handovers: number
+  /** `[game+0x410]`, the round: the handovers divided by the number of sides
+   * `[game+0x344]` (`turns/top-of-turn-pass.md`, 0x48F81B..0x48F82A). */
+  round: number
+  /**
+   * **What the scorer's probe 0x447110 answers**, whatever it is asked: it is
+   * handed a tile index where it wants a coordinate, so it always reads map
+   * tile (32, 32), and finds when that tile is water, lava, a wall or a mine
+   * (`ai/scorer.md` § The probe 0x447110 reads the map's centre; an exe
+   * defect, docs/facts/exe-fixes.md). The mine is the live one: the map's,
+   * less the one spent, and one planted there (lib/game/mines.ts, `buried`).
+   */
+  centre: boolean
   /** Everybody alive on the other sides. */
   foes: Seen[]
   /** Every pig alive on the map, in the pig list's order (`FieldPig`): what the
@@ -314,26 +284,8 @@ export interface AiOracles {
    * outside the world. Empty when standing as close as the ground allows.
    */
   route(to: { x: number; z: number }): { x: number; z: number }[] | null
-  /**
-   * **THE GROUND FLOODED ONCE** — what every point within `budget` walked
-   * units costs to reach (lib/game/pathfind.ts, `flood`).
-   *
-   * The plan asks "where could I shoot him FROM" of a ring of marks round
-   * every target it is weighing (lib/game/plan.ts), and asked of `route`
-   * that is thirty A* searches a turn — the [perf] frames play saw
-   * ("подвисает ход"). Asked of one flood it is thirty lookups. Null when
-   * the pig stands outside the grid's world; then the crow line stands in
-   * and `route` answers the one walk that matters.
-   */
-  reach(budget: number): {
-    /** The walk's own length to a point, or Infinity — the legs do not go
-     * there, or not inside the budget. */
-    walk(to: { x: number; z: number }): number
-    /** How many cells settled — the telemetry's own cost line. */
-    cells: number
-  } | null
   /** The collision ground at a point, Y-DOWN — what a dry-run throw lands
-   * against (lib/game/evaluate.ts). Over water this is the SURFACE, not the
+   * against (lib/game/lobAim.ts). Over water this is the SURFACE, not the
    * seabed: the engine douses a lob at the waterline, and a dry run that
    * flies on down to the basin floor invents an arc the throw cannot have. */
   groundAt(x: number, z: number): number

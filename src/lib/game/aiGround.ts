@@ -14,7 +14,7 @@
 //
 // Pure, game space, Y-DOWN — like the rest of lib/game.
 
-import { flood, route } from './pathfind'
+import { route } from './pathfind'
 import type { RouteAsk, WaterMemo } from './pathgrid'
 import type { TerrainQuery } from './terrain'
 import { isPickup, pickupBox } from './obstacles'
@@ -114,7 +114,7 @@ export function pathObjectFor(ground: AiGround, facts: AiFacts, clock: SearchClo
  * DECK it could stand on.
  *
  * The path grid already walks bridges (lib/game/pathgrid.ts asks `standOn`
- * before the water probes), and the machine's price list and hands must not
+ * before the water probes), and the machine's hands must not
  * veto what its own legs can do: a foe mid-bridge had every melee mark round
  * it discarded as "wet" and the last pig passed its turn on the spot (play,
  * 2026-08-28). The reach is unbounded because the question is "is there
@@ -166,7 +166,6 @@ export function oraclesFor(
   return {
     roll,
     route: (to) => route(ask(), here(), to),
-    reach: (budget) => flood(ask(), here(), budget),
     // What a dry-run throw lands against: over water that is the SURFACE,
     // not the seabed under it — the engine douses a lob at the waterline
     // (lib/game/grenade.ts), and a dry run that flew on to the basin floor
