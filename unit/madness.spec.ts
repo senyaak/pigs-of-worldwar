@@ -43,7 +43,7 @@ const pigAt = (x: number, z: number, id = 1): Pig =>
     exertion: 0,
     gone: false,
     hidden: false,
-    parachutes: false
+    drop: null
   }) as unknown as Pig
 
 /** A roll that comes out as this `rand() & mask` of a `mask + 1` spread. */

@@ -30,10 +30,9 @@ export const show = (core: SceneCore, delta: number): void => {
     state
   } = core
   const arriving = state.now.pigs.filter((one) => one.arriving)
-  // The squad coming down: each pig where its own descent has got to, and
-  // the canopies heard the first frame the bank can play them.
+  // The pigs coming down: each where its own descent has got to. Silently —
+  // the opening's canopies open with no sound (lib/game/dropIn.ts).
   dropInArt.draw(arriving, (one) => drawnAt(core, `drop:${one.id}`, one))
-  sounds.chuteOverhead(state.now.dropping)
   // …and a planted charge burning, which is a noise for as long as the fuse
   // lasts rather than a moment (audio/battleAudio.ts, `FUSE_TICK`).
   sounds.fuseBurning(

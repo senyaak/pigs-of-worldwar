@@ -1,5 +1,5 @@
-// The level's opening: the squad coming down under canopies onto its own
-// spawn markers.
+// The level's opening: the pigs whose markers say so coming down under
+// canopies onto their own spawn markers.
 //
 // `parachute.ts` is one descent and its derivation; this is the PHASE — who is
 // up there, and the fact that NOTHING else in the battle runs until they are
@@ -68,11 +68,17 @@ export const NO_DROP_IN: DropIn = {
 }
 
 /**
- * Lift every pig whose marker says so.
+ * Lift every pig that drops, each from the height its own lift means
+ * (lib/game/parachute.ts, `DropLift`): the player's from the loader's pass,
+ * everyone else's from the constructor's arm, 512 lower.
  *
- * `spread` is the exe's own `rand & 0x1ff` as a 0..1 fraction, so a squad
- * arrives over a beat rather than all together — injectable because a lockstep
- * battle cannot have each side rolling its own.
+ * `spread` is the exe's own `rand & 0x1ff` as a 0..1 fraction, rolled once
+ * per pig, so a squad arrives over a beat rather than all together —
+ * injectable because a lockstep battle cannot have each side rolling its own.
+ *
+ * `dropOpened` hangs the canopy and nothing else: both lifts call
+ * `StartParachuting` with 0, which plays no canopy sound
+ * (parachute/drop-heights.md, 0x46702C; parachute/notes.md).
  */
 export function createDropIn(
   pigs: Pig[],
@@ -80,16 +86,16 @@ export function createDropIn(
   emit: Emit,
   spread: () => number = Math.random
 ): DropIn {
-  const arriving = pigs.filter((pig) => pig.parachutes)
-  if (arriving.length === 0) return NO_DROP_IN
-
-  const arrivals: Arrival[] = arriving.map((pig) => {
-    const drop = createDrop(restingY(query, pig.position.x, pig.position.z), spread())
+  const arrivals: Arrival[] = []
+  for (const pig of pigs) {
+    if (pig.drop === null) continue
+    const drop = createDrop(restingY(query, pig.position.x, pig.position.z), spread(), pig.drop)
     pig.position = { ...pig.position, y: drop.y }
     emit({ kind: 'dropOpened', pig: pig.id })
     emit({ kind: 'clip', pig: pig.id, index: ANIM.PARACHUTE, once: false })
-    return { pig, drop, chute: true, done: false }
-  })
+    arrivals.push({ pig, drop, chute: true, done: false })
+  }
+  if (arrivals.length === 0) return NO_DROP_IN
 
   /** Take a canopy away, whether the player cut it or the ground did. */
   const furl = (arrival: Arrival): void => {

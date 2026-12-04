@@ -65,7 +65,7 @@ const pigAt = (x: number, z: number, id = 1): Pig =>
     pigClass: 0,
     record: 0,
     gone: false,
-    parachutes: false
+    drop: null
   }) as unknown as Pig
 
 const flat = (): TerrainQuery => terrain(() => 0)
