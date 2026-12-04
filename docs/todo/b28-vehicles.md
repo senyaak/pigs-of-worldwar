@@ -29,8 +29,11 @@ turn slots (`objects/vehicles.md` § Where the input reaches it); the turn is
 half a pig's (0x49B9E5).
 
 The RAM is not invented: **twenty points and a shove of 120 at 45°**, straight
-out of 0x4780BB, and only from a hull that actually MOVED that frame — the
-exe's own `[veh+0xC0]` test. A carrier instead picks up, and only its own side
+out of 0x4780BB, dealt to a pig the hull's box touches on a frame its drive
+ran — the exe's own `[veh+0xC0]` test — and the touch takes the frame back as
+any body's does. A pig, a crate and another hull's own box stop a hull
+([../facts/vehicles.md](../facts/vehicles.md) § The hull against the world).
+A carrier instead picks up, and only its own side
 (0x4781F9 compares `[pig+0x194]`), which is the manual's "one of your
 team-mates" against the tank's "friend or foe".
 
@@ -49,10 +52,8 @@ in one go, so the first pickup cannot end the turn.
 
 **What is still NOT built:**
 
-- **Pigs, crates and other hulls as bodies to a hull.** The hull's own
-  box stops it at the map's solid boxes now
-  ([../facts/vehicles.md](../facts/vehicles.md)); a pig, a crate and another
-  vehicle's own box are not yet among them — #312.
+- **A hull that touches a crate does not collect it**; it only stops at it
+  ([../facts/vehicles.md](../facts/vehicles.md) § Not built yet).
 - **A leaning hull's round is born at a level tip.** The round leaves along
   the leaning barrel now, but the tip it is born at is the hull's yaw times
   the hinge and the tilted tip, without the lean (`objects/barrels.md`,

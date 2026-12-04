@@ -101,9 +101,42 @@ shipped POGs).
   solid records as boxes, walkways included: the read names bridge and step
   pieces among the solids a hull stops at. A ramp counts as its whole box.
 
+- `[exe]` **A pig, a crate and another vehicle stop it too**, each as its own
+  body (`objects/vehicle-collision.md` § The contact gather: "a pig, a crate,
+  another vehicle", 0x49E31B; `hullContacts` in `lib/game/hullBody.ts`, the
+  bodies gathered by `lib/game/battle/bodies.ts`; spec `unit/drive.spec.ts`,
+  "R1..R3"):
+  - **a pig is a cube 170 on a side about the middle of its body, never
+    turned** (`movement/sweep.md`, 0x4A8F02, halved by 0x405710;
+    `movement/collision-box.md` § A pig's box is not turned, the identity
+    3×3 at 0x4065FA and the facing kept at `[pig+0x174]`, 0x478B70). Its
+    middle is the body's own point, `originY` (`lib/game/body.ts`), the
+    remake's convention for where a blow meets a pig. A pig inside a mount,
+    in disguise, gone, or a corpse whose dying plays is out of the physics
+    and touches nothing (0x406A3C);
+  - **a crate is its record's box**, turned as its record is, and met where
+    it now is, one still under its canopy higher up (the loader's tail,
+    0x4A6245 → 0x4AA830, resized by 0x405650 at 0x4AA990;
+    `objects/pog-format.md`). It is not in the collision world a pig walks
+    in (`CRATE_TYPES`), only in what a hull meets;
+  - **another vehicle is its own kind's box**, turned and leaned as it
+    stands, not its record's (the resize 0x499CB7..0x499D88): a TANK nosing
+    at a parked TANK's tail stops 352 + 352 short of its middle, where the
+    record's box would let it 32 nearer.
+- `[exe]` **Touching a pig is the RAM, and the frame is taken back all the
+  same.** The touch that undoes the frame is the one the sweep's pump hands
+  to the pig's `OnHit` (0x49E913 → 0x478061): a tank stops where it was and
+  the pig takes twenty points and the throw, a carrier stops and takes its
+  own side's pig aboard, and an enemy stops a carrier and is left alone. The
+  ram is refused unless the frame's drive ran — a key down, `[veh+0xC0]`
+  (0x478092) — so a settling hull a pig stands in is held still and hurts
+  nobody (0x49D5DA). The knock's bearing is from where the hull's box stood
+  when it touched (`ramOver` in `lib/game/ram.ts`).
+
 - `[measured]` **No shipped vehicle is parked touching anything**: over all
   61 POGs, each of the 21 ground vehicles' box, built where its record puts
-  it — leaned four times and set down — touches no other solid box
+  it — leaned four times and set down — touches no other solid box, no other
+  hull's own box and no crate
   (`e2e/002/hull-lean.spec.ts`, "every shipped hull on flat ground…").
 
 ## The hull is set down on the ground; it never falls
@@ -161,7 +194,8 @@ settle frame, the world's edge),
   rises 37, #9 sinks 16 (the same spec).
 - `[measured]` **No shipped hull touches a solid box once it is built and set
   down**: all 21, built with their four leans and set down, against their
-  map's collision world (the same spec).
+  map's collision world, the other hulls' own boxes and the crates (the same
+  spec).
 - The exe writes the height back as a whole number (0x49E767..0x49E788); the
   remake keeps the fraction.
 
@@ -283,10 +317,13 @@ settle frame, the world's edge),
   `barrelTip`) turns by the hull's yaw alone, so on a leaning hull it is off
   the drawn muzzle by the lean. The round's way out is the leaning barrel's
   ([barrels.md](barrels.md)) — #423.
-- `[gap]` **Pigs, crates and other hulls are not bodies to it the way the
-  exe's are**: a pig does not stop a hull (the ram knocks it from the box
-  instead), a crate is not solid at all, and another vehicle is its record's
-  box rather than its own kind's — #312.
+- `[gap]` **A hull that touches a crate does not collect it.** The crate's
+  own contact handler gives a toucher that is a vehicle the crate
+  (`weapons/jetpack.md` § The other side, 0x4664F0, the vehicle arm from
+  0x46669F, 0x49A680 then 0x465420 to the current pig or 0x465200); the
+  remake only stops the hull at it.
+- `[gap]` **To a pig and a bullet another vehicle is still its record's box**;
+  only a hull meets it as its own kind's.
 - `[gap]` **A turned hull is tested against a turned body in the exact frame,
   not in the exe's fixed order.** The exe composes the hull's turn and the
   other body's in a fixed order that takes the hull's turn about the other
