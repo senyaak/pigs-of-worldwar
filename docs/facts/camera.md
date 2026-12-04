@@ -41,6 +41,29 @@
   view, though in the exe `Pig::Fire` has already asked for it
   (senyaak/pigs-of-worldwar#341).
 
+- `[exe]` **THE WEAPON-IN-HAND VIEW, mode 4**, which a thrown weapon in
+  the trotters raises (the `lob` view) and a ridden 16 GUIDED MISSILE rides
+  in (`rideBlade`, `rideThrown`). It stands the row's distance from the
+  subject ITSELF under the row's ceiling — 3500 under 692 (29.2°) for a
+  thrown weapon — and aims at the subject's own position: the thrown
+  branch's 1536 ahead is computed and discarded in the PC build
+  (`weapons/fire/weapon-in-hand-stamp.md`, 0x4A230C, 0x4A2281,
+  0x4A2311..0x4A2366). This replaces the `[play]` look 768 past the pig the
+  lob view used to carry. Its axis rests **0xAC 4096ths (15.1°) above** the
+  subject (`weapons/fire/targeting-camera.md` item 5, 0x49FCED): taking the
+  view, the look rises toward it a third of the remaining gap a frame (the
+  float 0.333, truncated) and stops 3 short, at 0xA9, because a third of 3
+  truncates to nothing; a change of mode starts the next one's ease from
+  0xAC, the old mode's look, not from the tilt in use (0x49F78C..0x49F790,
+  the tail 0x4A0DC7..0x4A0E35). Code: `lib/game/handLook.ts`,
+  `three/chase.ts` (`handRig`, `follow`); spec `unit/handLook.spec.ts`.
+- **Known gaps of mode 4's look**: mode 0's own look, 0x46 (0x49FCF8), is
+  not built, so the remake's chase and every view that is not mode 4 look
+  at their point with none, and leaving mode 4 eases down to none. The
+  remake's `chase` view stands in for what the exe holds in mode 4 on the
+  blade row with empty hands (`weapons/fire/empty-hand-camera.md`), so the
+  look is drawn only on a thrown weapon and the ridden missile.
+
 - `[exe]` **THE TARGETING VIEW, mode 9**, which 34 HOMING MISSILE opens
   the moment it comes into the trotters. The camera pulls back and up from
   wherever it was — a third of the distance gap and a sixth of the climb a
