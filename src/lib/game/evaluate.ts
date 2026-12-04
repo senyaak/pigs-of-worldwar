@@ -46,6 +46,7 @@ import { GAUGE_FULL } from './gauge'
 import { weaponOf } from './weapons'
 import { AIM_LIMIT, AIM_LOB } from './aim'
 import { POISON_PER_TURN } from './poison'
+import { groundMargin, gunLineClear } from './gunLine'
 import { GasCloud } from './gasCloud'
 
 /**
@@ -471,9 +472,13 @@ const LOS_STEP = 128
 /**
  * Whether a straight shot from `a` to `b` clears the GROUND — play watched
  * what pricing without it does: "третий свин стрельнул через гору —
- * соответственно пуля попала в землю". The engine's bullet already stops at
- * terrain (lib/game/bullets.ts); this is the brain knowing it. Y-DOWN: a
- * sample at or below the ground is `y >= groundAt`, the dry-run's own test.
+ * соответственно пуля попала в землю". Y-DOWN: a sample at or below the
+ * ground is `y >= groundAt`, the dry-run's own test.
+ *
+ * `[deliberate]`, and left ONLY for the three guns the exe's test cannot fly
+ * yet — 14 and 46 FLAME THROWER and 15 — whose collider radius, and so their
+ * ground margin, is not read (lib/game/gunLine.ts, `groundMargin`;
+ * senyaak/pigs-disasm#278). Every other gun is priced on the exe's own test.
  */
 const clearShot = (world: AiWorld, a: Seen, b: Seen): boolean => {
   const span = distance2d(a, b)
@@ -590,6 +595,10 @@ const gunOption = (
   const damage = volleyDamageOf(skill)
   const me = world.acting
   const shy = rangeOf(row) * CLOSE_TO
+  // A mark is clear when the computer would TAKE the shot from it: the exe's
+  // two test flights (lib/game/gunLine.ts, `ai/aim-solver.md`), or for the
+  // three guns those cannot fly yet the old sight line (`clearShot`).
+  const flown = groundMargin(skill) !== null
   let best: Option | null = null
   for (const foe of targets) {
     const worth = worthOf(damage, foe, world.wits)
@@ -608,7 +617,10 @@ const gunOption = (
       world,
       foe,
       reach,
-      (from) => clearShot(world, { ...from, health: me.health }, foe),
+      (from) =>
+        flown
+          ? gunLineClear(world, skill, from, foe) === true
+          : clearShot(world, { ...from, health: me.health }, foe),
       walked
     )
     const score = stand === null ? 0 : trueScore(world, worth, stand.walk)

@@ -22,11 +22,11 @@ import { found } from './thirdOfTheWay'
 
 /** 4096/2π, the double at 0x4BC2F0 the solver turns its `atan2` into
  * 4096ths with (0x41574A). */
-const TO_UNITS = 651.8986287636712
+export const TO_UNITS = 651.8986287636712
 
 /** A quarter turn, the double at 0x4BC2F8 the solver subtracts from
  * (`fsubr`, 0x415753). */
-const QUARTER = 1024
+export const QUARTER = 1024
 
 /** The re-think count's cycle, `idiv 7` (0x4485A5, 0x4485E1). */
 const CYCLE = 7

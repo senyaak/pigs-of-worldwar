@@ -1,6 +1,7 @@
 # The computer's aim
 
-How far the computer's shot strays from the aim it worked out. Whom it shoots
+How the computer works out its aim, whether it takes the shot, and how far
+the shot strays from that aim. Whom it shoots
 and with what is [../ai.md](../ai.md); how it walks to shoot is
 [computer-walk.md](computer-walk.md).
 
@@ -15,6 +16,57 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   solved, the charge, the pitch and the bearing each get a random push, and
   one divisor sizes all three (`ai/aim-error.md` § 0x446DF0, the error).
   `lib/game/aimError.ts`, applied by the brain's shot in `lib/game/grunt.ts`.
+
+## A gun is aimed straight, and taken only on a clear line
+
+- `[exe]` **The computer does not search a gun's aim.** For a gun, skills
+  6..18, 45 and 46, its aim solver points the shot at the target's body: the
+  bearing to it, the pitch of the straight line to it, and a full charge
+  (`ai/aim-solver.md` § The straight branch, 0x415767, 0x4157F3, 0x4157F7).
+  `lib/game/gunLine.ts`, `gunAim`. The brain's hands turn and pitch the gun
+  along that line in our space (`lib/game/grunt.ts`).
+- `[exe]` **It keeps the shot only when two unseen test flights of that aim
+  pass** (0x41587D, 0x4158B5..0x4158C3; `ai/aim-solver.md` § The flight
+  0x415E30, § For an unaimed weapon). Both fly at the gun's real speed, 299 a
+  frame for a speed-300 gun, straight for its life and then falling under
+  gravity 10. A flight stops at the first frame end under the ground plus 37
+  (the null collider's 5 and 32), outside ±16384, or under the target's height
+  after having been at or above it.
+  - The first must stop no nearer the shooter than the target. So a rise of
+    the ground under the line, or a target past the gun's straight range,
+    declines the shot: the level RIFLE reaches 33 × 299 = 9867, worked from
+    the loop.
+  - The second also tests, from its 6th frame end on, the pigs, boxes and
+    crates filed in the 3 × 3 block of 2048-unit grid cells round the
+    shooter's cell, and must stop no nearer than √(d² − 256²). Something
+    standing where a frame end falls in that band declines the shot — the
+    target itself too, when a frame end lands on the near side of its box.
+    Anything nearer than the 6th frame end, or filed beyond the block, is shot
+    through. A pig in a building or a vehicle, or hidden, is never found.
+- `[exe]` A declined shot is given up: the kind-1 arm answers −2
+  (0x445C93..0x445C9A) and the turn drops the plan for the next. The brain
+  tests once a plan, from where the walk left the pig (`lib/game/grunt.ts`),
+  and the price list looks for its firing marks with the same test
+  (`lib/game/evaluate.ts`). None of it is seen: the shot actually fired flies
+  as `lib/game/bullets.ts` has it.
+- `[gap]` **The ground margin of the sphere and box guns** 14, 15, 16 and 46:
+  their collider's radius is not worked into a number, so they are not flown.
+  14 and 46 FLAME THROWER and 15 are still priced on the old `[deliberate]`
+  sight line, `clearShot` in `lib/game/evaluate.ts` (a 160 rise, a sample
+  every 128), and get no test when fired (senyaak/pigs-disasm#278; the build
+  is #572).
+- `[exe]` **The points are the pigs' bodies, 160 over their feet**, and a
+  pig on the line is its box: 80 either side along x and along z, never
+  turned, and 160 above and below the body (`Pig::Pig` resizes it to 160 ×
+  320 × 160 at 0x466F19; `Pig::GetGroundY` puts the body 160 over the ground,
+  0x479878; `movement/collision-box.md` § A pig's box, § Where the box
+  stands). `lib/game/aiGround.ts`, `exeBodyY`; `lib/game/gunLine.ts`,
+  `lineWorldFor`.
+- `[gap]` **The point against a box**, 0x403ED0, is not read: a frame end is
+  found inside a box when it is inside it or on its face
+  (senyaak/pigs-disasm#278).
+- `[gap]` **Whether anything is awake during the test**: the flights treat the
+  world as standing still (senyaak/pigs-disasm#278).
 
 ## The divisor
 
