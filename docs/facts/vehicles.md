@@ -32,12 +32,19 @@ shipped POGs).
   acceleration (0x49BB04..0x49BC0C); a leaning one less (below). A frame
   is `FRAME_SECONDS` ([time.md](time.md)), so a TANK drives 800 a second and
   a CARRY 1600.
-- `[exe]` **The water it asks about is one unit ahead**, where the hull stood
-  before the frame's turn: the drive slot probes the hull's position plus one
-  unit along the way it drives, each coordinate falling back to the hull's own
-  past the world's edge (0x49B7DE..0x49B8E5), and halves on type 4 or 0xB under
-  the water bit with `IsInWater` agreeing (0x49B949..0x49B991) —
-  `TerrainQuery.isWater`'s three questions ([terrain.md](terrain.md)).
+- `[exe]` **The water it asks about is the tile under the hull's centre**,
+  where the hull stood before the frame's turn (`objects/hull-step.md`
+  § The probe, 0x49B7DE..0x49B8E5): the drive slot takes the hull's nose, one
+  unit long and leaning with it, cuts each of its x and z toward zero
+  (0x4AE390) and adds them to the hull's position cut toward zero, each
+  coordinate falling back to the hull's own past the world's edge. A part of
+  a one-unit nose cuts to 0 unless it is exactly ±1, so the probe is the
+  hull's own whole position, one unit off it only when the hull faces exactly
+  along a world axis unpitched. A hull slows on the frame its centre is on
+  water, not before. It halves on type 4 or 0xB under the water bit with
+  `IsInWater` agreeing (0x49B949..0x49B991) — `TerrainQuery.isWater`'s three
+  questions ([terrain.md](terrain.md)). `drivesWet` in `lib/game/drive.ts`;
+  spec `unit/drive.spec.ts` ("R1 (#549)").
 - `[exe]` **Let go of the key and it stops dead**: the motion register and its
   magnitudes are cleared at the end of every frame (0x49DF1B..0x49DF47), so a
   request lasts one frame. No momentum.
@@ -55,14 +62,16 @@ shipped POGs).
   ("R1 R2 A HULL'S x, z AND HEIGHT ARE WHOLE NUMBERS").
 - `[exe]` **A leaning hull covers less ground.** The step is the request
   through the hull's rotation, the one its leans write too
-  (`objects/vehicles.md` § The motion routine, 0x49BB04..0x49BBBC, the
+  (`objects/hull-step.md` § The step, 0x49BB76, 0x49BBBC;
+  `objects/vehicles.md` § The motion routine, 0x49BB04..0x49BBBC, the
   rotation copied at 0x49BB31..0x49BB40; `objects/vehicle-collision.md`
   § The box turns with the hull, 0x4A83EE, 0x4A850E), and only its x and z
   are kept. The rotation is handed over transposed (0x404E80 at 0x49BB76),
   so the step follows the rotation's first row rather than the hull's own
   length (`objects/getting-inside.md` reads the same pair the same way). A
   TANK pitched 10° heading along the world's x covers `32·cos 10°`, about
-  31.5, a frame; heading along the world's z its pitch leaves the step whole
+  31.5, a frame, 31 once cut whole (`objects/hull-step.md` § The step on
+  each heading); heading along the world's z its pitch leaves the step whole
   and its roll ψ shortens it to `v·cos ψ`; between the two the lean shortens
   the step and bends it a little off the heading. `driveAxis` in
   `lib/game/drive.ts`; spec `unit/drive.spec.ts` ("R1 A LEANING HULL'S

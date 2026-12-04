@@ -86,19 +86,27 @@ export function driveRequest(kind: Building['kind'], walk: DriveIntent['walk'], 
 }
 
 /**
- * **Whether the drive is asked for half on water.** The drive slot probes one
- * world unit ahead along the hull's x axis — the way it drives — from where it
- * stands before this frame's turn, each coordinate falling back to the hull's
- * own outside the world's edge (0x49B7DE..0x49B8E5), and asks the tile there
- * for type 4 or 0xB under the water bit with `IsInWater` agreeing
- * (0x49B949..0x49B991): `TerrainQuery.isWater`'s three questions.
- * `[exe]` `objects/vehicles.md` § Slot +0x04.
+ * **Whether the drive is asked for half on water: the tile under the hull's
+ * centre.** `[exe]` `objects/hull-step.md` § The probe, 0x49B7DE..0x49B8E5:
+ * the drive slot takes the hull's nose, one unit long and its lean included
+ * (the rotation's first column, untransposed), cuts each of its x and z
+ * toward zero and adds them to the hull's position cut toward zero, each
+ * coordinate falling back to the hull's own outside the world's edge. A part
+ * of a one-unit nose cuts to 0 unless it is exactly ±1 — a hull facing
+ * exactly along a world axis, not pitched — so the probe is the hull's own
+ * whole position, one unit off it only on an axis. It is asked before this
+ * frame's turn, of the tile there: type 4 or 0xB under the water bit with
+ * `IsInWater` agreeing (0x49B949..0x49B991), `TerrainQuery.isWater`'s three
+ * questions.
  */
 export function drivesWet(state: DriveState, query: TerrainQuery): boolean {
-  const aheadX = state.x + Math.sin(state.heading)
-  const aheadZ = state.z + Math.cos(state.heading)
-  const x = Math.abs(aheadX) <= WORLD_LIMIT ? aheadX : state.x
-  const z = Math.abs(aheadZ) <= WORLD_LIMIT ? aheadZ : state.z
+  const nose = leanBasis(hullTurn(state.heading), state.lean)({ x: 1, y: 0, z: 0 })
+  const ownX = Math.trunc(state.x)
+  const ownZ = Math.trunc(state.z)
+  const probeX = ownX + Math.trunc(nose.x)
+  const probeZ = ownZ + Math.trunc(nose.z)
+  const x = Math.abs(probeX) <= WORLD_LIMIT ? probeX : ownX
+  const z = Math.abs(probeZ) <= WORLD_LIMIT ? probeZ : ownZ
   return query.isWater(x, z)
 }
 
