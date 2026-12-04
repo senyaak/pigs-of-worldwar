@@ -173,7 +173,8 @@ export interface WreckParts {
   objects: readonly MapObject[]
   pigs: () => Pig[]
   random: Random
-  /** Whether this pig sits inside a building or a vehicle (lib/game/indoors.ts). */
+  /** Whether this pig's body is out of the physics: it sits inside a building or
+   * a vehicle (lib/game/indoors.ts), or rides a jetpack (lib/game/jetpack.ts). */
   inside: (pig: Pig) => boolean
   /** Take a building off the mounts and hand back who was in it, by pig id, in
    * the order they got in (`Indoors.remove`). */
@@ -193,8 +194,9 @@ export interface Wrecks {
   standing: Wreckable[]
   /**
    * Whether this pig is OUT of every blast because it sits inside a building or a
-   * vehicle. `[exe]` getting in sets bit 0 of the body's `[+0x44]` (0x46A3F4
-   * building, 0x46A0ED vehicle), and a blast's sweep builds its candidates through
+   * vehicle, or rides a jetpack. `[exe]` getting in sets bit 0 of the body's
+   * `[+0x44]` (0x46A3F4 building, 0x46A0ED vehicle), the take-off sets it for the
+   * ride (0x47C877), and a blast's sweep builds its candidates through
    * 0x406660, which skips that bit (0x406A3F; the sweep's zero list at 0x40A0C4).
    */
   sheltered(pig: Pig): boolean

@@ -37,7 +37,7 @@ const pigAt = (x: number, z: number): Pig =>
     pigClass: 0,
     record: 0,
     gone: false,
-    parachutes: false
+    drop: null
   }) as unknown as Pig
 
 /** Fling the pig as a bullet does (`struck`), at `shove` exe units a frame

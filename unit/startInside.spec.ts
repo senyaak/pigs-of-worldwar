@@ -14,6 +14,7 @@ import { createIndoors } from '../src/lib/game/indoors'
 import { START_REACH, seatAtStart, startingMount } from '../src/lib/game/startInside'
 import { mapSpawns } from '../src/lib/game/spawns'
 import { mapSquads } from '../src/lib/game/muster'
+import { DropLift } from '../src/lib/game/parachute'
 import { startsHidden } from '../src/lib/game/hide'
 import { UNLIMITED } from '../src/lib/game/inventory'
 import { SKILL } from '../src/lib/game/skills'
@@ -169,11 +170,13 @@ test('…the player\'s own marker carries it to whichever roster pig stands ther
 
 test('a pig that starts inside is not dropped under a canopy', { tag: '@nodata' }, () => {
   // exe: objects/getting-inside.md — no shipped marker with bit 5 carries the
-  // parachute bit (`start-inside.py`), so it is never one that drops; the rest
-  // of the battle still drops under the `[play]` rule (lib/game/muster.ts).
-  const objects = [marker(1, true), marker(2, false, 0x100 | 0x40)]
+  // parachute bit (`start-inside.py`), so it is never one that drops, even with
+  // the bit; a flagged marker beside it still drops by its own bit
+  // (parachute/drop-heights.md, 0x4A60C0 — a computer marker, the
+  // constructor's lift).
+  const objects = [marker(1, true, 0x100 | 0x40), marker(2, false, 0x100 | 0x40)]
   const [squad] = mapSquads(objects, [{ name: 'A', pigNames: ['ONE', 'TWO'] }], [])
-  expect(squad.spawns.map((at) => at.parachutes)).toEqual([false, true])
+  expect(squad.spawns.map((at) => at.drop)).toEqual([undefined, DropLift.Built])
 })
 
 test('the machine\'s spy that starts inside is NOT disguised at the start', { tag: '@nodata' }, () => {
