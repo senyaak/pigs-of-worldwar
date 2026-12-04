@@ -91,7 +91,8 @@ first, because most of them turned out to be misreadings.
 
 **Until rc1, the exe answers everything.** The remake is built from the exe
 first, all of it; rc1 is cut when that is done, and only then does the owner
-play it and say where it departs. Until then, in fleet work:
+play it and say where it departs ([../roadmap.md](../roadmap.md): rc1, then
+modding, then rc2's patches). Until then, in fleet work:
 
 - A question about how the original behaves, looks or sounds is a `read`
   issue, never a `needs-owner` one. A reading that is hard or ambiguous gets
@@ -108,13 +109,12 @@ play it and say where it departs. Until then, in fleet work:
 - The enemy AI is read from the exe like the rest: [../ai.md](../ai.md)'s
   "our own brain" waits until after rc1.
 - A defect of the exe itself — its own code written to do a thing and a
-  mistake stopping it — is fixed only on the owner's ruling, as an `[exe-fix]`
-  listed in [../facts/exe-fixes.md](../facts/exe-fixes.md): the narrowest
-  change that lets the exe's code do what it was written to do. It is a fix,
-  not a departure. A defect found without a ruling is built as the exe has it
-  and goes on the planner's list for the owner.
-- The one ruled so far: the computer walks (`ai/walk.md` § The refusal, the
-  path search's bounds test written the wrong way round).
+  mistake stopping it — is built as the exe has it, in the core and in rc1,
+  and listed in [../facts/exe-fixes.md](../facts/exe-fixes.md). It is fixed
+  after rc1, as a patch over the core, never in the core
+  ([../roadmap.md](../roadmap.md)). A defect is not put to the owner.
+- A fix that is already written stays in the code switched off, the first
+  patch: the core runs without it.
 - `needs-owner` is left for what no source holds: what the remake does where
   the original has nothing.
 
