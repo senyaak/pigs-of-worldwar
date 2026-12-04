@@ -32,6 +32,7 @@ import type { MountClass } from './mounts'
 import type { PathObject } from './pathSearch'
 import type { MapCells } from './mapCells'
 import type { Fallback } from './fallbackSpot'
+import type { Obstacle } from './obstacles'
 
 /** A pig as the brain SEES one — a position and a health bar, which is what
  * the screen shows a player about anybody else's pig. `y` is the SOLES,
@@ -351,6 +352,14 @@ export interface AiOracles {
    * (`ai/walk-choice.md` § The shot's spots).
    */
   cells(): MapCells
+  /**
+   * **The collision world's boxes** where they now stand, the ones taken out
+   * left out: the map's solid records, the buildings and the vehicles, and
+   * every crate still lying as the exe's pickup cube (lib/game/obstacles.ts,
+   * `pickupBox`). What the computer's gun test meets on its line
+   * (lib/game/gunLine.ts). Game space, Y-down.
+   */
+  solids(): readonly Obstacle[]
 }
 
 /** The whole of it: what a brain is shown and what it may ask. */
