@@ -168,8 +168,12 @@ disasm repo.
   the heals' gate and the end-of-turn sneeze (`afflicted` in
   `lib/game/engine.ts`).
 - `[gap]` **The run's three effects** — 0x11 on the body every frame, 0x12 off
-  the head with each shriek, the fart's 0x24 — are not read, so not drawn; a
-  mad pig thrown out of a wall does not take the facing it was thrown
-  (0x46FC85); the AI does not price the throw (0x442B07). All three are in
-  [gas-family.md](../../todo/gas-family.md).
+  the head with each shriek, the fart's 0x24 — are not read, so not drawn:
+  their Init arms 0x488C57 and 0x4890A6 are unfollowed
+  ([senyaak/pigs-disasm#309](https://github.com/senyaak/pigs-disasm/issues/309)).
+- `[gap]` **A mad pig thrown out of a wall does not take the facing it was
+  thrown** (`Pig::EjectFromWall`, 0x46FC85..0x46FCAB)
+  ([#537](https://github.com/senyaak/pigs-of-worldwar/issues/537)).
+- `[gap]` **The AI does not price the throw** (0x442B07): the scorer's build,
+  [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441).
 

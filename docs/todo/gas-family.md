@@ -18,14 +18,16 @@ smallest first:
   the ground, 0x12 off its head with each shriek, and the fart's 0x24
   (0x46D3F0, 0x46D466, 0x46D4A0). What they look like is not read — both Init
   arms are 0x488C57 and 0x4890A6, unfollowed (`weapons/gas.md` § Not
-  established). The run, the sounds and the face are built.
+  established; [senyaak/pigs-disasm#309](https://github.com/senyaak/pigs-disasm/issues/309)).
+  The run, the sounds and the face are built.
 - **A mad pig riding a mount** drives it: `Pig::Walk` and `Pig::Turn` hand
   over to the carrier in states 3 and 4 (0x46AA4D, 0x46AA68, 0x46AF56).
   Whether a cloud's sweep reaches a riding body at all is not read; the
   remake's gas touches no pig inside anything.
 - **A mad pig thrown out of a wall** faces the way it was thrown
   (`Pig::EjectFromWall`, 0x46FC85..0x46FCAB), where a sane one keeps its own;
-  the eject here keeps the facing for everybody (lib/game/locomotion.ts).
+  the eject here keeps the facing for everybody (lib/game/locomotion.ts;
+  [#537](https://github.com/senyaak/pigs-of-worldwar/issues/537)).
 - **FREEZE's edges**: the SELECT PIG arm waits on the option
   ([#495](https://github.com/senyaak/pigs-of-worldwar/issues/495)); the healing hands at full health do not thaw
   or cure (the exe's skill 53 gates on a status too, 0x47BD57;
@@ -38,4 +40,5 @@ smallest first:
   poison's instalments (`POISON_WORTH`, evaluate.ts) but never avoids walking
   through a standing cloud, and never walks a poisoned friend toward a heal.
   Nor does it price MADNESS's throw: the exe's +0x15E on a clear bit and its
-  map-centre tile probe (0x442B07, 0x447110; `ai/scorer.md` § The probe).
+  map-centre tile probe (0x442B07, 0x447110; `ai/scorer.md` § The probe) are
+  the scorer's build, [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441).
