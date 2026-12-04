@@ -32,7 +32,7 @@ import { modeOf, readControls, verbOf, wakes } from '../../../lib/game/controls'
 import type { ControlMode, Held } from '../../../lib/game/controls'
 import { SKILL } from '../../../lib/game/skills'
 import { PadBit, STILL_STICK, readStick, stickIsDpad } from '../../../lib/game/stick'
-import type { StickRead } from '../../../lib/game/stick'
+import type { StickBytes, StickRead } from '../../../lib/game/stick'
 import type { PauseVerb } from '../../../lib/game/pauseMenu'
 import { choosableIn } from '../../../lib/game/indoors'
 import type { Battle } from '../../../lib/game/battle'
@@ -136,6 +136,9 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
    */
   let stickHeld = new Set<Action>()
   let stickPressed = new Set<Action>()
+  /** The stick's bytes this pass, which the battle set walks and turns by
+   * (lib/game/stickDrive.ts). */
+  let stickNow: StickBytes = STILL_STICK
   const down = (action: Action): boolean =>
     controller.isDown(action) || pressed.has(action) || stickHeld.has(action)
 
@@ -174,6 +177,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     // cancels: the guided missile reads the stick only while none is
     // (lib/game/guided.ts).
     walkKeys: test('walkForward') || test('walkBack') || test('turnLeft') || test('turnRight'),
+    stick: stickNow,
     aim: (test('aimUp') ? 1 : 0) - (test('aimDown') ? 1 : 0),
     // G is the AIM VIEW and it is HELD — the original tests its two pad bits
     // every frame and puts the remembered camera mode back the frame they go up
@@ -381,6 +385,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     )
     stickPressed = new Set([...held].filter((action) => !stickHeld.has(action)))
     stickHeld = held
+    stickNow = read.bytes
     return read
   }
 
@@ -392,6 +397,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
       pending.length = 0
       stickHeld = new Set()
       stickPressed = new Set()
+      stickNow = STILL_STICK
       return
     }
     const stick = passStick()
