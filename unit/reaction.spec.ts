@@ -104,6 +104,8 @@ test('a bystander plays a sneeze through; the stand comes back after it', { tag:
     anim,
     tumbles: { has: () => false },
     walkHome: { walking: () => false },
+    // Nobody is MAD: no pig is out of its own control (lib/game/madRun.ts).
+    madRun: { running: () => false },
     everyone: () => [acting, bystander]
   } as unknown as BattleCore
 

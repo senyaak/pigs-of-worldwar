@@ -153,6 +153,8 @@ test('the battle reads the step once: the next frame with no walk drains', { tag
   const core = {
     game: { currentPig: acting },
     walkHome: { legs: (): LocomotionState | null => null },
+    // Nobody is MAD: no running pig has legs of its own (lib/game/madRun.ts).
+    madRun: { legs: (): LocomotionState | null => null },
     everyone: () => [acting, bystander],
     state: { loco }
   } as unknown as BattleCore
@@ -174,6 +176,8 @@ test('a pig on its way home is tired by its own legs', { tag: '@nodata' }, () =>
   const core = {
     game: { currentPig: null },
     walkHome: { legs: (pig: Pig): LocomotionState | null => (pig === walker ? legs : null) },
+    // Nobody is MAD: no running pig has legs of its own (lib/game/madRun.ts).
+    madRun: { legs: (): LocomotionState | null => null },
     everyone: () => [walker],
     state: { loco: createLocomotion(FLAT, 0, 0, NORTH) }
   } as unknown as BattleCore
