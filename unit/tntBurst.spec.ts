@@ -9,7 +9,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { EXE_FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { LOB_EFFECT_ID } from '../src/lib/game/blast'
 import { createEffectField } from '../src/lib/game/effectField'
 import { TNT_EFFECT, advanceEffect, beginEffect } from '../src/lib/game/effects'
@@ -22,7 +22,7 @@ const GRENADE = 19
 const AT = { x: 0, y: 0, z: 0 }
 
 const frames = (effect: Effect, n: number): void => {
-  for (let i = 0; i < n; i++) advanceEffect(effect, EXE_FRAME_SECONDS, () => 0)
+  for (let i = 0; i < n; i++) advanceEffect(effect, FRAME_SECONDS, () => 0)
 }
 
 test('TNT and the SUPER TNT go off as effect 0x59, a grenade still as 0x54', { tag: '@nodata' }, () => {
@@ -88,14 +88,14 @@ test('the three rings go up one over the other, four frames apart', { tag: '@nod
 test('the field draws 0x59 with row 15, and 0x54 still with row 0', { tag: '@nodata' }, () => {
   const field = createEffectField(() => 0)
   field.blast(AT, 0x59)
-  field.update(EXE_FRAME_SECONDS)
+  field.update(FRAME_SECONDS)
   // exe: effects/rows.md, § Row 15 — frame 1 is A's cloud, F's ring and I's five puffs.
   expect(field.rings()).toBe(1)
   expect(field.smoke()).toBe(5)
   expect(field.fire()).toBe(70)
   field.clear()
   field.blast(AT, LOB_EFFECT_ID)
-  field.update(EXE_FRAME_SECONDS)
+  field.update(FRAME_SECONDS)
   // exe: effects/rows.md, § Row 0 — no ring at all, and B's cloud alone on frame 1.
   expect(field.rings()).toBe(0)
   expect(field.smoke()).toBe(0)

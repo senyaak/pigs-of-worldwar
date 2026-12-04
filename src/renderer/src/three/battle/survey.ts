@@ -1,6 +1,6 @@
 // THE PAUSE'S OWN CAMERA (lib/game/mapView.ts).
 
-import { EXE_FRAME_SECONDS } from '../../../../lib/game/ballistics'
+import { FRAME_SECONDS } from '../../../../lib/game/ballistics'
 import {
   DWELL_FRAMES,
   FLOOR_CLEARANCE,
@@ -36,7 +36,7 @@ export const survey = (core: SceneCore, delta: number): void => {
   const { host, query, root, state } = core
   const shown = state.now.pigs.filter((pig) => pig.health > 0 && !pig.sheltered && !pig.hidden)
   if (shown.length === 0) return
-  const frames = delta / EXE_FRAME_SECONDS
+  const frames = delta / FRAME_SECONDS
   const first = !state.flying
   if (first) {
     state.flying = true

@@ -25,7 +25,7 @@
 //
 // The pack is a projectile in the exe, stepped once a frame by the projectile
 // update and the physics world, so it is stepped here in whole frames of the
-// remake's own flight clock, `FRAME_SECONDS` — the clock every flight
+// battle's step, `FRAME_SECONDS` — the clock every flight
 // distance rides (`shot.age`, lib/game/projectile.ts) — and every per-frame
 // number below is the exe's own. A sub-frame of motion is not something the
 // exe has; the renderer tweens between steps anyway.

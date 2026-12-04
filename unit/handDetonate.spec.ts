@@ -23,6 +23,7 @@ import { createAttack } from '../src/lib/game/attack'
 import { CLEARS_SEAT, createLobs } from '../src/lib/game/lobs'
 import type { Lobs } from '../src/lib/game/lobs'
 import { BOMBLET, lobOf } from '../src/lib/game/grenade'
+import { fromExeFrames } from '../src/lib/game/ballistics'
 import { SKILL } from '../src/lib/game/skills'
 import { LAID_CHARGE } from '../src/lib/game/gauge'
 import { ObstacleField } from '../src/lib/game/obstacles'
@@ -49,6 +50,14 @@ const HELD_FRAMES = 30
 /** Frames after the shot leaves that the second press comes. */
 const PRESS_AFTER = 10
 const AIM = 0x300
+/**
+ * Past a grenade's arming frames, so a press reaches it: the hand-detonate
+ * turns away a shot still in state 0 (0x435BB3..0x435BC0, `weapons/missiles.md`
+ * § The HAND-DETONATE), and the grenade family's row +0x14 is three frames
+ * (`weapons/fire/grenade-state-machine.md`, 0x432066). These presses are about
+ * which shots a press reaches, not about when, so they come once it is armed.
+ */
+const pastArming = (lobs: Lobs): void => lobs.update(fromExeFrames(3))
 
 test('every row here carries the exe row +0x1D, the hand-detonate flag', { tag: '@nodata' }, () => {
   // exe: weapons/missiles.md, 0x435B90 — row +0x1D, read off 0x4C2030 +
@@ -300,6 +309,7 @@ test('a bomblet that goes off on its own moves the press to the one made before 
   const pig = pigOf(PYROTECH)
   pig.holding = CLUSTER
   expect(lobs.throwOne(pig, AIM, 0x800)).toBe(true)
+  pastArming(lobs)
   lobs.detonateNow(pig.id)
   const [vertical, ring1, ring2, ring3, ring4] = lobs.all()
   expect(lobs.all().every((one) => one.skill === BOMBLET)).toBe(true)
@@ -325,6 +335,7 @@ test("a press reaches only the pressing pig's own shot", { tag: '@nodata' }, () 
   other.id = thrower.id + 1
   thrower.holding = GRENADE
   expect(lobs.throwOne(thrower, AIM, 0x800)).toBe(true)
+  pastArming(lobs)
   // exe: weapons/missiles.md, 0x494829 — the press goes to the pressing pig's
   // own `[pig+0x16C]`, and nothing is parked on this one
   lobs.detonateNow(other.id)
@@ -360,6 +371,7 @@ test('a planted TNT lying beside a thrown grenade is not set off by the press', 
   expect(lobs.plant(pig, LAID_CHARGE)).toBe(true)
   pig.holding = GRENADE
   expect(lobs.throwOne(pig, AIM, 0x800)).toBe(true)
+  pastArming(lobs)
   lobs.detonateNow(pig.id)
   // exe: weapons/missiles.md, 0x435B90 — the throw parks the grenade on the pig
   // over the charge (0x494829), row 24 (the grenade) has +0x1D = 1 and nothing

@@ -18,6 +18,7 @@
 
 import {
   advanceLob,
+  armed,
   blastRange,
   bounceLob,
   douseInWater,
@@ -54,7 +55,7 @@ import type { Emit } from './events'
  * How far a grenade may move between collision tests, in game units — its own
  * drawn size, so it cannot step over a surface it is smaller than. 35 is what
  * the body factory gives a projectile (`bulletSize`, lib/game/projectile.ts).
- * At full charge it covers 4500 units a second, and a step of 512 walked it
+ * At full charge it covers 7500 units a second, and a step of 512 walked it
  * clean through a slope.
  */
 export const LOB_STEP = 35
@@ -123,7 +124,8 @@ export interface Lobs {
    *
    * The exe's hand-detonate: the battle input handler hands the pig's parked
    * shot `[pig+0x16C]` to 0x435B90 on a fresh FIRE press when its row's +0x1D
-   * is set (0x494839, `weapons/missiles.md`), and that finishes it this frame —
+   * is set (0x494839, `weapons/missiles.md`), and unless the shot is still in
+   * its arming frames (0x435BB3..0x435BC0) that finishes it this frame —
    * the same blast the fuse or the touch runs (lib/game/grenade.ts,
    * `Lob.handDetonate`) — after passing the press on to the next shot in its
    * chain (0x435E6F). Which shot is parked once one has burst, and what the
@@ -569,8 +571,6 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         // it. Play caught the hand-detonate going through one — "взрывать руками
         // когда граната тонет ещё можно" — and it goes on sinking instead.
         if (shot.doused) return false
-        // (0x435B90's turning away of a shot still arming, 0x435BB3..0x435BC0,
-        // is not built: a `[gap]` in docs/facts/weapons/airburst.md.)
         // **THE ROW SAYS WHETHER A PRESS SETS IT OFF**, its own byte +0x1D and
         // not the contact class (`weapons/missiles.md` § The HAND-DETONATE,
         // 0x435B90): the AIRBURSTS burst where they fly on it though they are
@@ -581,7 +581,11 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
           console.warn(`lobs: a live shot of skill ${shot.skill} has no row`)
           return false
         }
-        return row.handDetonate
+        // …and NOT WHILE IT IS STILL ARMING: 0x435B90's entry turns away a
+        // shot in state 0 (0x435BB3..0x435BC0, `weapons/missiles.md` § The
+        // HAND-DETONATE), so a press in a grenade's or a bomblet's first three
+        // frames does nothing to it and passes nothing on down its chain.
+        return row.handDetonate && armed(shot, row)
       })
       for (const shot of reached) {
         const i = flying.indexOf(shot)

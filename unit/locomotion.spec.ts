@@ -369,7 +369,7 @@ test('a splashdown swims from its very first frame — water is not bounced on',
   const sea = terrain(() => 0, () => ({ type: 0x24 }))
   const s = createLocomotion(sea, 0, 0, NORTH)
   // A blast's toss: fast, flat, coming down onto the sheet — hypot ≈ 900/s
-  // against the settle's 375/s cutoff, the exact shape that used to skip.
+  // against the settle's 625/s cutoff, the exact shape that used to skip.
   s.y = SWIM_SINK - 40
   s.airborne = { vx: 800, vy: 400, vz: 0, bouncing: true, pushIn: null }
   const frames = run(s, sea, {}, 1, (t) => t.airborne === null)

@@ -10,7 +10,7 @@
 // Pure, like the rest of lib/game: it steps numbers. Drawing a band is the
 // scene's job (`three/effects.ts`).
 
-import { EXE_FRAME_SECONDS } from './ballistics'
+import { FRAME_SECONDS } from './ballistics'
 import type { Random } from './random'
 import { advanceCloud, cloudSpent, spawnCloud } from './cloud'
 import type { Cloud, CloudStage } from './cloud'
@@ -527,7 +527,7 @@ export const GAS_EFFECT: HitEffect = {
  *
  * Live stages F, K, L — exactly the set effects/notes.md:757 recorded — all
  * on frame 1, and **step 1 across the board**: the ring and both bursts live
- * the full 100 frames, near seven seconds, the longest-lived stages in any
+ * the full 100 frames, four seconds, the longest-lived stages in any
  * row read so far. A slow blue-violet ring and twenty gently rising blue
  * motes on a whisper of gravity — visually the opposite of a blast, which is
  * what a heal should be. No clouds, no fireball. Row 4 also carries
@@ -703,16 +703,10 @@ export const spent = (effect: Effect): boolean =>
  * are taken one at a time — a long frame must not let a stage go by unfired
  * or a ring skip its whole life.
  *
- * The rate is the ENGINE's, `EXE_FRAME_SECONDS`, and it used to be
- * `FRAME_SECONDS`. That 1/15 is the one free number in the WALK chain — it
- * halved so a pig at half scale would not sprint — and nothing in the effect
- * system is tied to a pig's stride. Read at 1/15 every timer in here came out
- * twice as long: a twenty-frame fireball took a second and a third to go off.
- * Same argument as the fuse and the gauge, and this is the fourth place to
- * need it.
+ * The rate is the battle's step, `FRAME_SECONDS`.
  */
 export function advanceEffect(effect: Effect, delta: number, random: Random = Math.random): void {
-  effect.carry += delta / EXE_FRAME_SECONDS
+  effect.carry += delta / FRAME_SECONDS
   while (effect.carry >= 1) {
     effect.carry -= 1
     effect.frame++

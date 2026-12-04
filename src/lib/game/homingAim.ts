@@ -19,14 +19,14 @@
 //   pig within 1024 — which squeals — turns the pig to face it, and closes
 //   the view (0x4938C0..0x493A47).
 //
-// The camera is stepped one exe frame at a time, `EXE_FRAME_SECONDS`, the
+// The camera is stepped one exe frame at a time, `FRAME_SECONDS`, the
 // per-picture update every camera of this remake runs on
 // (`targeting-camera.md`: "a camera frame here is a 25th of a second").
 //
 // Pure, game space (Y-down), like the rest of lib/game; the view's own frame
 // is height-up, and the two meet here.
 
-import { EXE_FRAME_SECONDS } from './ballistics'
+import { FRAME_SECONDS } from './ballistics'
 import { originY } from './body'
 import type { Emit } from './events'
 import type { Pig } from './game'
@@ -130,7 +130,7 @@ const padOf = (walk: number, turn: number): Pad => ({
 export function createHomingAim(world: HomingAimWorld, emit: Emit): HomingAim {
   let targeting = createTargeting()
   let view: TargetView | null = null
-  /** Real time not yet stepped, against `EXE_FRAME_SECONDS`. */
+  /** Real time not yet stepped, against `FRAME_SECONDS`. */
   let carry = 0
   /** The view's ground, height up. */
   const ground: GroundAt = (x, z) => -world.height(x, z)
@@ -155,8 +155,8 @@ export function createHomingAim(world: HomingAimWorld, emit: Emit): HomingAim {
     update(delta, pig, walk, turn, aim) {
       if (view === null) return
       carry += delta
-      while (carry >= EXE_FRAME_SECONDS) {
-        carry -= EXE_FRAME_SECONDS
+      while (carry >= FRAME_SECONDS) {
+        carry -= FRAME_SECONDS
         padTargetView(view, padOf(walk, turn), ground)
         // The PAGE keys, for 57..59 alone (0x49633F); 58 is the one built.
         if (pig.holding === SKILL.AIR_STRIKE) turnBearing(targeting, aim)

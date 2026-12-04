@@ -32,8 +32,9 @@ import { fromExeY } from './terrain'
  * every speed in the remake is `fromExeSpeed` alone. So the descent is
  * quicker against this terrain than the original's was against its own — the
  * same trade `HEIGHT_SCALE` already makes for every fall, not a new
- * decision, and not a thing to fix here. It works out at **five seconds**
- * from 1536 units and five and a half from the far end of the spread.
+ * decision, and not a thing to fix here. It works out at **under three
+ * seconds** from 1536 units and about three and a third from the far end of
+ * the spread.
  */
 export const DROP_HEIGHT = fromExeY(0xc00)
 /** The spread on top of it — `rand & 0x1FF`, so a pig lands a beat before or

@@ -60,7 +60,7 @@ import { mapId } from '../../../lib/game/missions'
 import { initPigMenu } from './pigMenu'
 import type { PromoteResult } from './pigMenu'
 import { initCareerPath } from './careerPath'
-import { EXE_FRAME_SECONDS } from '../../../lib/game/ballistics'
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { SQUAD_SIZE } from '../../../lib/game/roster'
 import type { Pig } from '../../../lib/game/roster'
 import {
@@ -355,7 +355,7 @@ const LAYOUT = {
 const PULSE_STEP = (100 / 4096) * Math.PI * 2
 const PULSE_DEPTH = 0.12
 
-const TICK_MS = EXE_FRAME_SECONDS * 1000
+const TICK_MS = FRAME_SECONDS * 1000
 const MOST_TICKS = 4
 
 export type PlayerLayout = typeof LAYOUT

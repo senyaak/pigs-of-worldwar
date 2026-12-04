@@ -12,6 +12,7 @@ import { test, expect } from '@playwright/test'
 
 import { createLobs } from '../src/lib/game/lobs'
 import { BOMBLET, lobOf } from '../src/lib/game/grenade'
+import { fromExeFrames } from '../src/lib/game/ballistics'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -20,9 +21,19 @@ import { terrain } from './fixture'
 const CLUSTER = 20
 /** The pig that throws it, whose press it is. */
 const THROWER = 9
+/**
+ * The frames a canister and a bomblet each spend ARMING: row +0x14 is 3 on
+ * both (`weapons/cluster.md`: rows 25 and 33), and 0x435B90's entry turns a
+ * press away while a shot is still in that state 0 (0x435BB3..0x435BC0,
+ * `weapons/missiles.md` § The HAND-DETONATE). These presses are about what a
+ * burst makes, so each comes once the shot it goes to has armed.
+ */
+const ARMING_FRAMES = 3
 
 function field(): {
   throwIt: () => void
+  /** Let every shot in the air through its arming frames. */
+  arm: () => void
   lobs: ReturnType<typeof createLobs>
   events: BattleEvent[]
 } {
@@ -51,6 +62,7 @@ function field(): {
     throwIt: () => {
       expect(lobs.throwOne(thrower, 512, 0xfff)).toBe(true)
     },
+    arm: () => lobs.update(fromExeFrames(ARMING_FRAMES)),
     lobs,
     events
   }
@@ -67,8 +79,9 @@ test('the bomblet row is the read: id 421, kind 33, fifteen over 1300', { tag: '
 })
 
 test('a cluster bursts into its own pop and five bomblets, vertical first', { tag: '@nodata' }, () => {
-  const { throwIt, lobs, events } = field()
+  const { throwIt, arm, lobs, events } = field()
   throwIt()
+  arm()
   // The hand-detonator cuts the canister's fuse where it flies.
   lobs.detonateNow(THROWER)
   const pops = events.flatMap((one) => (one.kind === 'blasted' ? [one.effect] : []))
@@ -91,12 +104,13 @@ test('a cluster bursts into its own pop and five bomblets, vertical first', { ta
 })
 
 test("the camera's seat is the canister, then the vertical bomblet, then nobody", { tag: '@nodata' }, () => {
-  const { throwIt, lobs } = field()
+  const { throwIt, arm, lobs } = field()
   expect(lobs.head()).toBeNull()
   throwIt()
   // What left the hand is what the camera rides…
   const canister = lobs.head()!
   expect(canister.skill).toBe(CLUSTER)
+  arm()
   lobs.detonateNow(THROWER)
   // …and the burst hands the seat to the head shard, the vertical one — NOT
   // to whichever was pushed last. Play caught the renderer taking the tail
@@ -106,14 +120,17 @@ test("the camera's seat is the canister, then the vertical bomblet, then nobody"
   expect(seat).toBe(lobs.all()[0])
   expect(Math.abs(seat.vx) + Math.abs(seat.vz)).toBeLessThan(1e-6)
   // A childless burst leaves nothing to ride.
+  arm()
   lobs.detonateNow(THROWER)
   expect(lobs.head()).toBeNull()
 })
 
 test('each bomblet then bursts as its own 0x47 crack', { tag: '@nodata' }, () => {
-  const { throwIt, lobs, events } = field()
+  const { throwIt, arm, lobs, events } = field()
   throwIt()
+  arm()
   lobs.detonateNow(THROWER)
+  arm()
   events.length = 0
   // A second press reaches all five: the burst parks the first bomblet made
   // on the thrower and chains the rest behind it, each with the flag

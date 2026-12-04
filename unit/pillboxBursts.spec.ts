@@ -15,6 +15,7 @@ import { test, expect } from '@playwright/test'
 import { createAttack } from '../src/lib/game/attack'
 import type { Anim } from '../src/lib/game/anim'
 import type { Mounted } from '../src/lib/game/barrel'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { createBullets } from '../src/lib/game/bullets'
 import type { Bullets } from '../src/lib/game/bullets'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -36,10 +37,10 @@ import { terrain } from './fixture'
 const HEAVY_M_GUN = 45
 const FLAME_THROWER = 46
 
-/** The engine's step, a quarter of the exe's frame (lib/game/engine.ts
- * `STEP_SECONDS`, lib/game/ballistics.ts `FRAME_SECONDS`). */
+/** Four updates to the exe's frame (lib/game/ballistics.ts `FRAME_SECONDS`),
+ * so the frame a round goes off on is read off the update count. */
 const STEPS_A_FRAME = 4
-const STEP = 1 / (15 * STEPS_A_FRAME)
+const STEP = FRAME_SECONDS / STEPS_A_FRAME
 
 const record = (id: number, name: string): MapObject =>
   ({

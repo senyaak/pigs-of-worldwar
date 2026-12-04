@@ -46,7 +46,7 @@ import { SILENT, loadBank } from '../audio/bank'
 import type { Bank } from '../audio/bank'
 import { controller } from '../input/controller'
 import { MENU_BINDINGS } from '../input/actions'
-import { EXE_FRAME_SECONDS } from '../../../lib/game/ballistics'
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { drive } from './drive'
 import { LAMP_BLINK, widget } from './frames'
 import { trackRows } from './mouseRows'
@@ -220,7 +220,7 @@ const PLATE_TURNS_OUT_TO = 3
 const ROW_TURN = [0, 100, 100, -70, -20, 0, 0]
 const TITLE_TURN = [0, 30, 90, -90, -40, 0, 0]
 /** The frontend's own tick — one update, one walk of every widget, one draw. */
-const TICK_MS = EXE_FRAME_SECONDS * 1000
+const TICK_MS = FRAME_SECONDS * 1000
 /** A window that was hidden comes back to a SETTLED screen, not to a
  * fast-forward of everything it missed. */
 const MOST_TICKS = 4

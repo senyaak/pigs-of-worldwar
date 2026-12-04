@@ -21,7 +21,7 @@
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
-import { EXE_FRAME_SECONDS } from '../../../lib/game/ballistics'
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { BattleSnapshot, FlightShot } from '../../../lib/game/snapshot'
 import type { Point } from '../../../lib/game/pose'
 import { PilotPhase } from '../../../lib/game/jetpack'
@@ -171,7 +171,7 @@ export function createJetpackArt(
               sparking: !pack.cut
             }
           : null
-      carry += delta / EXE_FRAME_SECONDS
+      carry += delta / FRAME_SECONDS
       while (carry >= 1) {
         carry -= 1
         advancePackSmoke(smoke, frame, Math.random)

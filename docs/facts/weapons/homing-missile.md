@@ -18,7 +18,7 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   facing — the two starts `weapons/fire/targeting-camera.py` replays. It
   arrives on frame 17 from the chase and 15 from a thrown weapon, and the
   renderer stands its camera exactly where the engine's mode 9 has it,
-  stepped once an exe frame (`EXE_FRAME_SECONDS`, a camera frame).
+  stepped once an exe frame (`FRAME_SECONDS`, a camera frame).
 - `[exe]` **While it is up the walk keys are its pad and nothing else**: the
   battle runs 0x495690 instead of the ordinary input handler (0x4916DA), so
   forward and back move the cursor along the view's yaw, the turn keys

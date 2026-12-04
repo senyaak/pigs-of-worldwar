@@ -6,7 +6,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { BOUNCE_CUTOFF, EJECT_CUTOFF, EXE_FRAME_SECONDS, FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
+import { BOUNCE_CUTOFF, EJECT_CUTOFF, FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { LANDING_DUST_EFFECT } from '../src/lib/game/effects'
 import { createEffectField } from '../src/lib/game/effectField'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -193,9 +193,9 @@ test('the dust is row 5: one small grey ring, gone in five frames', { tag: '@nod
 
   const field = createEffectField(() => 0)
   field.landingDust({ x: 0, y: 0, z: 0 })
-  field.update(EXE_FRAME_SECONDS)
+  field.update(FRAME_SECONDS)
   expect(field.rings(), 'the landing threw no ring').toBe(1)
-  for (let frame = 0; frame < 6; frame++) field.update(EXE_FRAME_SECONDS)
+  for (let frame = 0; frame < 6; frame++) field.update(FRAME_SECONDS)
   expect(field.rings(), 'the ring outlived its five frames').toBe(0)
 })
 

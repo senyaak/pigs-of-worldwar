@@ -32,7 +32,7 @@ import { loadDebriefSprites, loadSprites } from './sprites'
 import type { SpriteSet } from './sprites'
 import { TOKEN_FRAMES, TOKEN_SIZE, renderTokenStrip } from '../three/tokenArt'
 import { skinOf } from '../../../lib/game/nations'
-import { EXE_FRAME_SECONDS } from '../../../lib/game/ballistics'
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { RETURNING, SQUAD_SIZE, standingCount } from '../../../lib/game/roster'
 import type { Pig } from '../../../lib/game/roster'
 import type { SaveGame } from '../../../lib/game/save'
@@ -138,7 +138,7 @@ const LAYOUT = {
   token: { drop: 16, size: 96 }
 }
 
-const TICK_MS = EXE_FRAME_SECONDS * 1000
+const TICK_MS = FRAME_SECONDS * 1000
 const MOST_TICKS = 4
 
 export type DebriefLayout = typeof LAYOUT

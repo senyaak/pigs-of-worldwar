@@ -19,7 +19,7 @@
 //
 // Pure, seconds and game space (Y-DOWN), like the rest of lib/game.
 
-import { EXE_FRAME_SECONDS, fromExeFrames } from './ballistics'
+import { FRAME_SECONDS, fromExeFrames } from './ballistics'
 import { lobOf } from './grenade'
 import type { Lobbed } from './grenade'
 import type { Laid, Tripped } from './mines'
@@ -64,7 +64,7 @@ export function countdownFigure(seconds: number): number {
   // holds its value through that frame, so a fuse entered with 150 left reads
   // 150 until a whole frame has passed — up, not down. (The hair taken off is a
   // float's drift after many steps, not a frame.)
-  const frames = Math.max(0, Math.ceil(seconds / EXE_FRAME_SECONDS - 1e-6))
+  const frames = Math.max(0, Math.ceil(seconds / FRAME_SECONDS - 1e-6))
   return Math.floor(frames / MARK_DIVISOR) + 1
 }
 
