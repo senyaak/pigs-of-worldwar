@@ -188,15 +188,26 @@ settle frame, the world's edge),
   per-frame seat puts each pig at the hull's position on every axis
   (`objects/getting-inside.md`, 0x49A5F2..0x49A64D). The remake carries the
   pig's height by as much as the hull moved.
-- `[measured]` **The box stands with its bottom at the probes' depth.** Where
-  the exe draws the art against the body is not read (the note's Open). Over
+- `[measured]` **The box stands with its bottom at the probes' depth.** Over
   the 61 shipped POGs, every one of the 21 ground vehicles placed on flat
   ground (12 of them) has its record's box bottom exactly on the ground: 96
   under the set-down body, which is the probes' depth
   (`e2e/002/hull-lean.spec.ts`, "every shipped hull on flat ground…"). So the
-  remake stands the box, and the art drawn at its middle, with its bottom
-  there; the placements on a slope move as they are built — OASIS's TANK #11
-  rises 37, #9 sinks 16 (the same spec).
+  remake stands the box with its bottom there; the placements on a slope move
+  as they are built — OASIS's TANK #11 rises 37, #9 sinks 16 (the same spec).
+- `[exe]` **A vehicle's art is drawn at its body's centre, with no offset**
+  (`objects/vehicle-art.md`: the draw table 0x44E5E8 entry 1 sends every
+  vehicle to 0x45E110, which hands the renderer the body's position, 0x45E122,
+  and its own 3×3). The set-down puts that centre 96 over flat ground, so a
+  hull stands sunk into the ground by about a quarter of its height: a TANK's
+  art, about 394 tall, has its lowest 102 under the ground and its top 291.5
+  over it; an AMLAUNCH sinks 96.5, an AM_TANK 95.5, a CARRY 94. It is NOT drawn
+  at its box's middle, which stands 96 higher. The barrel hangs from the same
+  body (`objects/barrels.md`, attach 0x43E7B0), so the round is still born at
+  the drawn muzzle. `lib/game/mountCentre.ts`; specs `unit/mountCentre.spec.ts`,
+  `unit/drive.spec.ts` (R1 off a drop: drawn at the body on every driven
+  frame), `e2e/002/hull-art.spec.ts` (each kind's art out of the archives, and
+  a TANK on OASIS read off the drawn node and on the canvas).
 - `[measured]` **No shipped hull touches a solid box once it is built and set
   down**: all 21, built with their four leans and set down, against their
   map's collision world, the other hulls' own boxes and the crates (the same

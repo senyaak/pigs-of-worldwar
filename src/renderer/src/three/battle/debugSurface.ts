@@ -245,15 +245,28 @@ export const exposeDebug = (core: SceneCore): void => {
       }
       const world = carrier.localToWorld(new THREE.Vector3(0, 0, 0))
       const ahead = carrier.localToWorld(new THREE.Vector3(1, 0, 0)).sub(world).normalize()
+      // Every corner of the hull's own geometry where it is drawn; a child —
+      // its barrel — is another mesh and not read.
+      if (!(carrier instanceof THREE.Mesh)) throw new Error(`record ${id}'s art is not one mesh (three/props.ts)`)
+      const corners = carrier.geometry.getAttribute('position')
+      const corner = new THREE.Vector3()
+      const art = { top: Infinity, bottom: -Infinity }
+      for (let i = 0; i < corners.count; i++) {
+        const { y } = game(corner.fromBufferAttribute(corners, i))
+        art.top = Math.min(art.top, y)
+        art.bottom = Math.max(art.bottom, y)
+      }
       return {
         along: axis(new THREE.Vector3(1, 0, 0)),
         across: axis(new THREE.Vector3(0, 0, 1)),
         centre: { x: centre.x, y: centre.y, z: centre.z },
         alongWorld: { x: ahead.x, y: ahead.y, z: ahead.z },
-        centreWorld: { x: world.x, y: world.y, z: world.z }
+        centreWorld: { x: world.x, y: world.y, z: world.z },
+        art
       }
     },
     paintLean: (live) => mountArt.showLean(live),
+    paintHull: (id, live) => props.show(id, live),
     paintActing: (live) => {
       const soldier = squad.of(game.currentPig.id)
       if (soldier) soldier.node.visible = live

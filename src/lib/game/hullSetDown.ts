@@ -20,13 +20,14 @@
 // after both takes the frame back, lib/game/battle/lean.ts).
 //
 // **Where the BOX stands against that body is the remake's, and measured.**
-// The note leaves open where the exe draws the art against the body. The
-// remake draws a hull at its box (lib/game/obstacles.ts, `boxOf`), and every
-// ground vehicle the 61 shipped POGs place on flat ground (12 of the 21) has
-// its record's box bottom on the ground — exactly the probes' depth, `up/2`
-// under the set-down body (e2e/002/hull-lean.spec.ts measures it). So the
-// box's BOTTOM is stood at the probes' depth under the body, which leaves
-// every flat placement where the map put it.
+// Every ground vehicle the 61 shipped POGs place on flat ground (12 of the 21)
+// has its record's box (lib/game/obstacles.ts, `boxOf`) bottom on the ground —
+// exactly the probes' depth, `up/2` under the set-down body
+// (e2e/002/hull-lean.spec.ts measures it). So the box's BOTTOM is stood at the
+// probes' depth under the body, which leaves every flat placement where the
+// map put it. The art is NOT drawn at the box: it is drawn at the body
+// (`objects/vehicle-art.md`, lib/game/mountCentre.ts), `up/2` over the box's
+// bottom.
 //
 // The exe writes the height back as a whole number (0x49E767..0x49E788); the
 // remake keeps the fraction, which no eye can see.
