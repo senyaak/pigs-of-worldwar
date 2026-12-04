@@ -12,13 +12,14 @@ import type { MapCells } from '../src/lib/game/mapCells'
 import { GRID_OFFSET, buildGrid } from '../src/lib/game/searchGrid'
 import { createPathObject } from '../src/lib/game/pathSearch'
 import type { PathObject } from '../src/lib/game/pathSearch'
+import { stillClock } from '../src/lib/game/searchClock'
 import { PIG_CORNER } from '../src/lib/game/searchMarks'
 
 /** An open field round a pig at (256, 256), the middle of tile (32, 32). */
 const openField = (): PathObject => {
   const start = { x: GRID_OFFSET + 256, z: GRID_OFFSET + 256 }
   const grid = buildGrid(() => 0, [], { ...start, y: 0, size: PIG_CORNER, rank: 8, inVehicle: false }, 1)
-  return createPathObject(grid, start, () => [])
+  return createPathObject(grid, start, () => [], stillClock)
 }
 
 /** Open ground whose stored heights are `height`; `closed` tiles are walls. */

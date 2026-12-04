@@ -13,6 +13,7 @@ import { BRAIN_PATIENCE, localBrain, remoteBrain } from '../src/lib/game/brainPo
 import type { BrainReply, BrainRequest } from '../src/lib/game/brainPort'
 import type { AiFacts, Brain } from '../src/lib/game/ai'
 import type { AiGround } from '../src/lib/game/aiGround'
+import { stillClock } from '../src/lib/game/searchClock'
 import type { Order } from '../src/lib/game/orders'
 
 /** The facts are carried, never read, by anything under test here. */
@@ -182,7 +183,7 @@ test('the LOCAL brain answers on the step it is asked — the headless shape', {
       resets++
     }
   }
-  const port = localBrain(brain, NOTHING, () => 0.5)
+  const port = localBrain(brain, NOTHING, () => 0.5, stillClock)
   port.ask(FACTS)
   expect(port.thinking(), 'nothing is ever outstanding').toBe(false)
   expect(port.answer()).toEqual({ order: said, thought: null })

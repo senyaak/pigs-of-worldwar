@@ -38,6 +38,7 @@ import type { AiFacts, Brain, Thought } from './ai'
 import type { AiGround } from './aiGround'
 import { oraclesFor } from './aiGround'
 import type { ObstaclePose } from './obstacles'
+import type { SearchClock } from './searchClock'
 import type { Order } from './orders'
 import type { MapObject } from '../formats/pog'
 
@@ -96,13 +97,14 @@ export const BRAIN_PATIENCE = 5
  *
  * Used by every headless run and by any build with no process to put a brain
  * in. `thinking()` is never true after `ask` returns, so a seat written
- * against the port behaves exactly as the old in-tick call did.
+ * against the port behaves exactly as the old in-tick call did. `clock` is
+ * the one the path search's budget runs on (lib/game/searchClock.ts).
  */
-export function localBrain(brain: Brain, ground: AiGround, roll: () => number): BrainPort {
+export function localBrain(brain: Brain, ground: AiGround, roll: () => number, clock: SearchClock): BrainPort {
   let pending: Decision | null = null
   return {
     ask(facts) {
-      const order = brain.decide({ ...facts, ...oraclesFor(ground, facts, roll) })
+      const order = brain.decide({ ...facts, ...oraclesFor(ground, facts, roll, clock) })
       pending = { order, thought: brain.explain?.() ?? null }
     },
     answer() {

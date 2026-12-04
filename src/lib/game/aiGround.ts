@@ -24,6 +24,7 @@ import { GRID_OFFSET, buildGrid } from './searchGrid'
 import { cellsOf } from './mapCells'
 import { createPathObject } from './pathSearch'
 import type { PathObject } from './pathSearch'
+import type { SearchClock } from './searchClock'
 import { PIG_CORNER, gridMarks, searchRings } from './searchMarks'
 
 /**
@@ -54,8 +55,11 @@ export interface AiGround {
  * remake's soles are half the exe's height and count down
  * (lib/game/terrain.ts, `fromExeY`), and the body's centre is half its 170
  * box above them (`movement/collision-box.md`).
+ *
+ * Every search of it runs on `clock`, the battle clock its budget is held to
+ * (lib/game/searchClock.ts).
  */
-export function pathObjectFor(ground: AiGround, facts: AiFacts): PathObject {
+export function pathObjectFor(ground: AiGround, facts: AiFacts, clock: SearchClock): PathObject {
   const { gone, moved } = ground.obstacles.changes()
   const away = new Set(gone)
   const now = new Map(moved.map((one) => [one.id, one]))
@@ -86,7 +90,8 @@ export function pathObjectFor(ground: AiGround, facts: AiFacts): PathObject {
       objects,
       pigs.filter((pig) => keep === null || pig.id !== keep),
       inside
-    )
+    ),
+    clock
   )
 }
 
@@ -109,7 +114,8 @@ export function swimAtOn(ground: AiGround, x: number, z: number): boolean {
 
 /**
  * The five oracles for ONE decision, over `ground`, for the pig `facts` is
- * about.
+ * about. `clock` is the one the path search's budget runs on
+ * (lib/game/searchClock.ts).
  *
  * The ask is rebuilt per call rather than held, exactly as the seat used to
  * build it: `bodies` and the start move between one search and the next.
@@ -121,7 +127,12 @@ export function swimAtOn(ground: AiGround, x: number, z: number): boolean {
  * and the ground truth. `friends` IS that list: everybody alive on this side
  * bar the actor, which is what the seat filtered twice before.
  */
-export function oraclesFor(ground: AiGround, facts: AiFacts, roll: () => number): AiOracles {
+export function oraclesFor(
+  ground: AiGround,
+  facts: AiFacts,
+  roll: () => number,
+  clock: SearchClock
+): AiOracles {
   const here = (): { x: number; z: number; y: number } => ({
     x: facts.acting.x,
     z: facts.acting.z,
@@ -153,7 +164,7 @@ export function oraclesFor(ground: AiGround, facts: AiFacts, roll: () => number)
     // Built once a decision, on the first ask: every search of the decision
     // shares its grid, as the exe's do (lib/game/pathSearch.ts).
     pathObject: () => {
-      if (paths === null) paths = pathObjectFor(ground, facts)
+      if (paths === null) paths = pathObjectFor(ground, facts, clock)
       return paths
     },
     cells: () => cells

@@ -46,23 +46,29 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
 - `[exe-fix]` The bounds test before the search is the exe's turned the right
   way round, so every goal inside the map is searched
   ([exe-fixes.md](exe-fixes.md)).
-- `[exe]` The exe ends a search once 71 to 80 ms of the machine's real time
-  have passed: the search gets 8 hundredths of the battle clock, and every
-  cell it enters moves the clock by the real time since the last, at most
-  200 ms, so a cell under 10 ms still counts; only the first cell can count
-  again time the battle driver's pass had already added (`ai/path-search.md`
-  § The budget, 0x461B1E..0x461B27, 0x481140..0x4811A0, 0x4638C6..0x4638D3,
-  0x47FA42..0x47FAA6). Whether that ends a search is the speed of the machine
-  the exe runs on: the line test run at every cell steps one world unit at a
-  time, and the longest opening search takes about 3.6 million steps on ESTU
-  and 19 million on OASIS (`ai/path-search.py`), past the budget on a machine
-  of a few hundred million instructions a second and inside it on a fast one.
-- `[gap]` The remake's brain never reads the wall clock
-  ([../ai.md](../ai.md) § The frame), so its search runs to its end, as the
-  exe's does on a fast enough machine, and as the port it is checked against
-  does. Whether the remake models a slower machine, a search cut after a set
-  amount of work, is open:
-  [senyaak/pigs-disasm#219](https://github.com/senyaak/pigs-disasm/issues/219).
+- `[exe]` A search ends once 71 to 80 ms of the machine's real time have
+  passed: it gets 8 hundredths of the battle clock, and every cell it enters
+  moves the clock by the real time since the last, at most 200 ms, so a cell
+  under 10 ms still counts (`ai/path-search.md` § The budget,
+  0x461B1E..0x461B27, 0x481140..0x4811A0). Once the clock is at the budget
+  every cell is refused (0x4638C6..0x4638D3): each depth after answers
+  nothing at its first cell, and the search answers the cheapest path found
+  so far, or none, with the nearest point; with none the walk does what it
+  does with no path. `lib/game/searchClock.ts` and `lib/game/pathSearch.ts`,
+  `unit/searchClock.spec.ts`, `unit/pathSearch.spec.ts`,
+  `unit/grunt.spec.ts`.
+- `[exe]` So how far a search gets is the speed of the machine it runs on:
+  the line test run at every cell steps one world unit at a time, and the
+  longest opening search takes about 3.6 million steps on ESTU and 19 million
+  on OASIS (`ai/path-search.py`). The brain's process moves the clock by its
+  own real time (`src/brain/`); a headless battle runs every search to its
+  end, as the exe does on a fast enough machine and as the port it is checked
+  against does, so the same seed plays the same.
+- `[exe]` In the exe the first cell of a search also counts again the time
+  from the battle driver's last stamp to its pass's head, chiefly the picture
+  the last pass drew (0x47FA42..0x47FAA6, 0x47FC66). The brain's process runs
+  no driver pass and draws no picture: its first cell counts from the
+  search's own start.
 
 ## The walk to shoot
 

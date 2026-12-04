@@ -15,6 +15,7 @@ import { DECK, GRID_FIRST, GRID_LAST, GRID_OFFSET, MARKS, TILE, blocked, buildGr
 import type { GridActor, SearchGrid } from '../src/lib/game/searchGrid'
 import { PIG_CORNER, gridMarks } from '../src/lib/game/searchMarks'
 import { searchFrom } from '../src/lib/game/pathSearch'
+import { stillClock } from '../src/lib/game/searchClock'
 
 /** A tile's middle, in the exe's coordinates (world + 0x4000). */
 const centre = (tile: number): number => tile * TILE + TILE / 2
@@ -83,7 +84,7 @@ const decks = (grid: SearchGrid): string[] => {
 
 /** Across the river, straight over the piece. */
 const across = (grid: SearchGrid): ReturnType<typeof searchFrom> =>
-  searchFrom(grid, { x: centre(30), z: centre(25) }, { x: centre(30), z: centre(35) }, 4)
+  searchFrom(grid, { x: centre(30), z: centre(25) }, { x: centre(30), z: centre(35) }, 4, stillClock)
 
 test('the pig is the size the bridge test compares with', { tag: '@nodata' }, () => {
   // exe: ai/path-search.md § Building it: 0x461B80, 0x461C1D..0x461C33 — the

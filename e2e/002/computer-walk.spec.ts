@@ -30,6 +30,7 @@ import { GRID_FIRST, GRID_LAST, GRID_OFFSET, REACHED, TILE, blocked, buildGrid, 
 import type { SearchGrid } from '../../src/lib/game/searchGrid'
 import { PIG_CORNER, gridMarks, searchRings } from '../../src/lib/game/searchMarks'
 import { Refused, findPath, toWorld } from '../../src/lib/game/pathSearch'
+import { stillClock } from '../../src/lib/game/searchClock'
 import { SHOT_RANGE } from '../../src/lib/game/shotWalk'
 
 const MAP = 'ESTU'
@@ -103,7 +104,7 @@ test('the path search on the campaign\'s first map answers what the exe\'s does'
         [4, true],
         [3, false]
       ] as const) {
-        const answer = findPath(grid, start, target, nodes, reach, searchRings([], others, null))
+        const answer = findPath(grid, start, target, nodes, reach, searchRings([], others, null), stillClock)
         out.push(`  (${nodes}, ${reach ? 1 : 0}): ${said(answer)}`)
         if (answer !== Refused.Unreached && answer !== Refused.Bounds && answer.found) break
       }
