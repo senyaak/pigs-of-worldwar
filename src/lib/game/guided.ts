@@ -20,7 +20,7 @@
 //   to it for the ten-frame launch hold, and one like any other after it. In
 //   water it goes out without a burst.
 //
-// Stepped in whole frames of the remake's flight clock, `FRAME_SECONDS`, as
+// Stepped in whole frames of the battle's step, `FRAME_SECONDS`, as
 // the jetpack and the homing missile are and for their reason
 // (lib/game/jetpack.ts): every per-frame number below is the exe's own.
 // Velocities are distances a frame.

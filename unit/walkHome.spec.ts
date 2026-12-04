@@ -34,8 +34,13 @@ import { terrain } from './fixture'
 /** The pig under test is a grunt: its record grants 13 (lib/game/walkGrant.ts). */
 const WALK_SPEED = walkSpeed(GRUNT_WALK_GRANT)
 
-/** Steps of the engine in one of the exe's frames. */
-const PER_FRAME = Math.round(FRAME_SECONDS / STEP_SECONDS)
+/** Steps of the engine in one of the exe's frames: 2.4, a frame of 1/25 s cut into
+ * the engine's 1/60 (lib/game/engine.ts), so whole frames are counted in steps with
+ * the fraction carried, never rounded per frame. */
+const STEPS_PER_FRAME = FRAME_SECONDS / STEP_SECONDS
+
+/** The engine steps that make up this many of the exe's frames, to the nearest step. */
+const stepsIn = (frames: number): number => Math.round(frames * STEPS_PER_FRAME)
 
 const TILE = 512
 /** The column or row a world coordinate is on: (x + 0x4000) >> 9 (0x472DD0). */
@@ -131,7 +136,7 @@ interface Rig {
   heard: BattleEvent[]
   /** Run this many of the exe's frames. */
   frames(count: number, where?: { acting?: Pig; walkAway?: boolean }): void
-  /** …or of the engine's steps, four to a frame. */
+  /** …or of the engine's steps, 2.4 to a frame. */
   steps(count: number, where?: { acting?: Pig; walkAway?: boolean }): void
 }
 
@@ -163,8 +168,13 @@ const rig = (
     wear: (pig, clip) => worn.set(pig.id, clip),
     emit: (event) => void heard.push(event)
   })
-  const steps: Rig['steps'] = (count, { acting, walkAway = false } = {}) => {
-    for (let step = 0; step < count; step++) {
+  // The engine's steps taken, and the time asked for so far in steps: a frame is not a
+  // whole number of steps, so `frames` runs up to the nearest step of the total.
+  let taken = 0
+  let asked = 0
+  const run = (where: { acting?: Pig; walkAway?: boolean }): void => {
+    const { acting, walkAway = false } = where
+    for (; taken < Math.round(asked); taken++) {
       home.update(STEP_SECONDS, {
         acting: acting ?? null,
         walkAway,
@@ -173,13 +183,20 @@ const rig = (
       })
     }
   }
+  const steps: Rig['steps'] = (count, where = {}) => {
+    asked += count
+    run(where)
+  }
   return {
     home,
     worn,
     adopted,
     heard,
     steps,
-    frames: (count, where) => steps(count * PER_FRAME, where)
+    frames: (count, where = {}) => {
+      asked += count * STEPS_PER_FRAME
+      run(where)
+    }
   }
 }
 
@@ -375,8 +392,8 @@ test('it runs at its own speed, wounds and all', { tag: '@nodata' }, () => {
     const from = pig.position.x
     frames(15)
     // exe: terrain/boundary.md, 0x46E10A — `Pig::Walk(0x40)`, the request everything
-    // asks for, cut by wounds at 0x46AD38; the clip 0x46C4A5.
-    expect(pig.position.x - from).toBeCloseTo(WALK_SPEED * WOUND_SPEED[band], -1)
+    // asks for, cut by wounds at 0x46AD38; the clip 0x46C4A5. Fifteen frames of it.
+    expect(pig.position.x - from).toBeCloseTo(WALK_SPEED * WOUND_SPEED[band] * 15 * FRAME_SECONDS, -1)
     expect(worn.get(pig.id)).toBe(clip)
   }
 })
@@ -392,7 +409,7 @@ test('it runs at its record’s grant: a commando at 15', { tag: '@nodata' }, ()
   frames(15)
   // exe: skills/class-records.md, 0x466AE8 — a campaign COMMANDO's record grants
   // 15, and `Pig::Walk` scales the walk home's 0x40 by it (0x46AD0D)
-  expect(pig.position.x - from).toBeCloseTo(walkSpeed(15), -1)
+  expect(pig.position.x - from).toBeCloseTo(walkSpeed(15) * 15 * FRAME_SECONDS, -1)
   expect(walkSpeed(15) - WALK_SPEED).toBeGreaterThan(100)
 })
 
@@ -424,7 +441,7 @@ test('it walks on through water, at the swim, to the tile past it', { tag: '@nod
   expect(worn.get(pig.id)).toBe(ANIM.SWIM)
   const from = pig.position.x
   frames(15)
-  expect(pig.position.x - from).toBeCloseTo(fromExeSpeed(16), 0)
+  expect(pig.position.x - from).toBeCloseTo(fromExeSpeed(16) * 15 * FRAME_SECONDS, 0)
   frames(200)
   expect(home.walking(pig)).toBe(false)
   expect(pig.position.x).toBeGreaterThanOrEqual(-WORLD_LIMIT + TILE)
@@ -446,7 +463,7 @@ test('a wall ring costs it only the crawl: never wedged, never refused', { tag: 
   // walk bit there is the Scramble (0x46C507).
   const from = pig.position.x
   frames(15)
-  expect(pig.position.x - from).toBeCloseTo(fromExeSpeed(4), 0)
+  expect(pig.position.x - from).toBeCloseTo(fromExeSpeed(4) * 15 * FRAME_SECONDS, 0)
   expect(worn.get(pig.id)).toBe(ANIM.SCRAMBLE)
   // exe: 0x46FF91 — state 2 zeroes [pig+0x388], so the hop at 25 frames never fires.
   frames(80)
@@ -722,7 +739,7 @@ test('an object is sidestepped on the way home', { tag: '@nodata' }, () => {
   }
   const { home, frames, steps } = rig(flat(), [pig], { obstacles })
   let from = { ...pig.position }
-  for (let step = 0; step < 200 * PER_FRAME; step++) {
+  for (let step = 0; step < stepsIn(200); step++) {
     steps(1)
     // exe: terrain/boundary.md — the line holds nobody on this walk, the sidestep's
     // scrape included (the probes at 0x4791B0, 0x4792F3): nothing here is a snap to it.
@@ -763,7 +780,7 @@ test('still out after 500 frames it dies where it stands, walk or no walk', { ta
   expect(home.waiting()).toBe(1)
   expect(isDead(pig)).toBe(false)
   let cell = { x: pig.position.x, z: pig.position.z }
-  for (let step = 0; step < 20 * PER_FRAME && !isDead(pig); step++) {
+  for (let step = 0; step < stepsIn(20) && !isDead(pig); step++) {
     cell = { x: pig.position.x, z: pig.position.z }
     steps(1)
   }

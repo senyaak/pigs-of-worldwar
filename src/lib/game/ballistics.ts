@@ -77,54 +77,22 @@ export function groundMaterial(tileType: number, blocked: boolean): Bounciness {
 export const RESTITUTION_MIN = 0xcc / FIXED
 
 /**
- * The original counts logic frames, not seconds, and its rate is NOT in the
- * disassembly — it imports timeGetTime but reaches it the same indirect way
- * it reaches the animation library, so no call site says how long a frame
- * is. This is the knob, not a finding, and it is the ONLY one left in the
- * speed chain: the request is 64, `Pig::Walk` takes `sar eax,4` of it times
- * the class's 13 (0x46ad0d) for 52 units a frame, and a tile is 512 — all
- * three read straight off the exe.
+ * One battle step of the original: **40 ms, 25 a second** — and the rate of
+ * everything counted in frames. Every per-frame distance, speed, acceleration
+ * and counter read off the exe is per one of these steps.
  *
- * It was 30 Hz, which put a grunt at 1560 units a second. Against a pig
- * 640 units wide that reads as a walk; against the 320 the engine's own
- * half scale makes it (`lib/game/scale.ts`) the same number is a sprint,
- * and play says so. Halving the rate to 15 was the correction — the same
- * factor 2 the model moved by, applied to the one number that is free.
- * Everything else is per-FRAME and untouched: the jump still costs 15
- * frames and the wedge counter still 25, they simply last as long as they
- * always did in frames.
+ * The battle runs a fixed step of 40 against a millisecond clock: the game's
+ * constructor sets it to 40 (0x48F02B) and every turn sets it again, 4 × 10
+ * (0x48F5AF); the driver 0x47F930 reads the clock (0x47F9DE, 0x47FB45), runs
+ * every step that is due, and draws once after them. `[exe]`
+ * `scale/frame-rate.md`.
  *
- * **Then play said the walk was slightly SLOW**, and asked the right question
- * back: is the real rate not in the engine somewhere? It is not — the exe
- * imports `timeGetTime` and reaches it the same indirect way it reaches the
- * animation library, so no call site says how long a frame is. But it leaves
- * three ROUND durations behind, and they all point at **25 Hz**:
- *
- *  - the turn clock is authored in HUNDREDTHS — a table of whole seconds
- *    times 100 (`lea eax,[eax+eax*4]` twice then `shl eax,2`, 0x4309fb) — so a
- *    per-frame decrement has to divide 100. That is 4 at 25 Hz and 3.33 at 30;
- *  - the crush counter is 250 frames (`cmp eax,0FAh`), exactly ten seconds;
- *  - the wedge counter is 25 (`cmp eax,19h`) and the jump's own bail is 25 more
- *    (0x46e95d), exactly one second each.
- *
- * 25 is also the rate the clips are drawn at (`three/clips.ts`) and the PAL
- * field rate halved, this being a PlayStation port. All of which makes 25 Hz
- * the best guess at the original's own rate — and none of it makes it a READ,
- * because no call site says so.
- *
- * **It is 1/15 all the same, and moving it is the WRONG lever — play walked
- * both ends of that.** 1/25 came back "всё таки както быстро", 1/20 came back
- * "и вообще сама игра будто быстрее стала — это не что надо было", and the
- * second is the whole lesson: this number is not the walking speed, it is the
- * rate of EVERYTHING counted in frames. Turning it up takes the turn, the
- * jump's hang, the swing's wind-up, the aim's ramp, the parachute and the
- * wedge counter with it. What play wanted was a slightly quicker WALK, and
- * the walk is its own number — the exe's (`walkSpeed` in `lib/game/movement.ts`).
- *
- * So: leave this alone. If a per-frame duration reads wrong, it is that
- * duration's own number that is wrong.
+ * So a grunt's 52 units a step (`walkSpeed`, lib/game/movement.ts) is 1300 a
+ * second, the crush counter's 250 is ten seconds and the wedge counter's 25
+ * one. There is one clock: a decoded frame count and a per-frame speed both
+ * convert at this.
  */
-export const FRAME_SECONDS = 1 / 15
+export const FRAME_SECONDS = 1 / 25
 /** Frames wedged in a wall before the pig is thrown out (exe `cmp eax,19h`). */
 export const EJECT_SECONDS = 25 * FRAME_SECONDS
 /** …and before it is crushed instead (exe `cmp eax,0FAh`, 0x46d7a4): past this
@@ -234,33 +202,9 @@ export const fromExeAccel = (perFrameSquared: number): number =>
  */
 export const PLAIN_GRAVITY = fromExeAccel(10)
 
-/**
- * The ENGINE's own frame, for turning a decoded frame COUNT into seconds.
- *
- * `FRAME_SECONDS` above is not this. It is 1/15 because the walking speeds
- * come out of the exe as a distance per frame and a pig is drawn at half
- * size, so the rate was stretched to make the walk read right (CLAUDE.md).
- * Every timer taken off the exe as a NUMBER OF FRAMES therefore runs twice as
- * long as the original ran it, if it is converted with `FRAME_SECONDS`.
- *
- * So a duration read out of the binary is converted with this instead — the
- * beat after a blow, the fuse, the gauge, the effect stages, the gas valve.
- *
- * **1/25, and it was 1/30 for its first weeks** — a leftover console figure
- * that contradicted this file's own 25 Hz inference (the turn clock's
- * hundredths, the 250-frame crush = 10 s, the 25-frame wedge = 1 s, PAL
- * halved — the argument above FRAME_SECONDS). At 1/30 every decoded timer
- * ran 17% fast: the grenade's 153-frame fuse burned in 5.1 s where the
- * original gives 6.12 — and since the FLIGHT rides the stretched 1/15
- * world, the roll window after landing was less than half the original's,
- * which play read as "у нас граната меньше летит" (2026-08-28; the arc
- * itself is exact — v² / g cancels the clock, unit/lob.spec.ts pins it).
- * The beat after a blow moves 0.5 → 0.6 s with this; play had blessed the
- * half second, so if the beat now drags, the beat's own frame count is the
- * knob, not this constant.
- */
-export const EXE_FRAME_SECONDS = 1 / 25
-export const fromExeFrames = (frames: number): number => frames * EXE_FRAME_SECONDS
+/** A decoded frame COUNT in seconds — the beat after a blow, the fuse, the
+ * gauge, the effect stages, the gas valve — at the battle's step. */
+export const fromExeFrames = (frames: number): number => frames * FRAME_SECONDS
 
 /**
  * Below this closing speed a landing is a landing, not a bounce.
@@ -310,10 +254,10 @@ export interface Velocity {
  * `seconds` is the step this contact stands for. The exe's friction eats its
  * share once per SOLVE and the exe solves once a frame — a body rolling
  * along the ground is a contact every frame, so the eating is a RATE. This
- * engine contacts a rolling body at ITS OWN step (1/60), twice the exe's
- * frame, and charging the whole share per contact made a roll die twice as
+ * engine contacts a rolling body at ITS OWN step (1/60), shorter than the
+ * exe's frame, and charging the whole share per contact made a roll die twice as
  * fast as the original's — which was half of play's "трение слишком
- * большое". The share is raised to `seconds / EXE_FRAME_SECONDS` instead,
+ * большое". The share is raised to `seconds / FRAME_SECONDS` instead,
  * exact at the exe's own rate and honest at any other.
  */
 export function bounceOff(
@@ -321,7 +265,7 @@ export function bounceOff(
   pig: Bounciness,
   ground: Bounciness,
   normal: Velocity,
-  seconds: number = EXE_FRAME_SECONDS
+  seconds: number = FRAME_SECONDS
 ): Velocity {
   // Both coefficients are the PRODUCT of the two bodies' — `fmul [ebx+5ch]`
   // and `fmul [ebx+58h]` at 0x40f690.
@@ -345,7 +289,7 @@ export function bounceOff(
   const e = -vn > BOUNCE_CUTOFF && restitution > RESTITUTION_MIN ? restitution : 0
   // Tangential first, then the reflected normal part on top of it. The exe's
   // `>> 3` damping rides on the normal part alone — see bounceSpeed.
-  const keep = Math.max(0, 1 - friction) ** (seconds / EXE_FRAME_SECONDS)
+  const keep = Math.max(0, 1 - friction) ** (seconds / FRAME_SECONDS)
   const along = (c: 'x' | 'y' | 'z'): number => (v[c] - vn * normal[c]) * keep - ((e * vn) / 8) * normal[c]
   return { x: along('x'), y: along('y'), z: along('z') }
 }

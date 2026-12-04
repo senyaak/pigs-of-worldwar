@@ -28,6 +28,8 @@ import { createProvingDummies } from '../provingDummies'
 import type { ProvingDummies } from '../provingDummies'
 import { DEFAULT_SEED, seeded } from '../random'
 import { createSights } from '../sights'
+import { stillPair } from '../stick'
+import type { StickPair } from '../stick'
 import type { Sights } from '../sights'
 import { createScoreboard } from '../scoreboard'
 import type { Scoreboard } from '../scoreboard'
@@ -50,6 +52,8 @@ export interface BattleCore extends BattleParts {
    * and the aim keys, which a targeting view reads as PAGE UP and PAGE DOWN
    * (lib/game/homingAim.ts). */
   intent: { walk: number; turn: number; aim: number }
+  /** The stick's bytes, this pass's and last pass's (lib/game/stick.ts). */
+  stick: StickPair
   sights: Sights
   attack: Attack
   actuator: Actuator
@@ -309,6 +313,7 @@ export function createCore(parts: BattleParts): BattleCore {
     computerTurn,
     everyone,
     intent,
+    stick: stillPair(),
     sights,
     attack,
     actuator,

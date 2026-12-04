@@ -57,7 +57,7 @@ import { loadSprites } from './sprites'
 import type { SpriteSet } from './sprites'
 import { SILENT } from '../audio/bank'
 import type { Bank } from '../audio/bank'
-import { EXE_FRAME_SECONDS } from '../../../lib/game/ballistics'
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import {
   ALPHABET,
   KEYS,
@@ -209,7 +209,7 @@ const TEXT = {
   name: { x: 184, y: 90, width: 268 }
 }
 
-const TICK_MS = EXE_FRAME_SECONDS * 1000
+const TICK_MS = FRAME_SECONDS * 1000
 const MOST_TICKS = 4
 
 export type NameLayout = typeof LAYOUT & { text: typeof TEXT }

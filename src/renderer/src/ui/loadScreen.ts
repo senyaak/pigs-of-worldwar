@@ -32,7 +32,7 @@ import { controller } from '../input/controller'
 import { MENU_BINDINGS } from '../input/actions'
 import { loadSprites } from './sprites'
 import type { SpriteSet } from './sprites'
-import { EXE_FRAME_SECONDS } from '../../../lib/game/ballistics'
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { SLOTS, listCampaigns } from '../campaign'
 import type { SaveGame } from '../../../lib/game/save'
 import { CAMPAIGN_LENGTH } from '../../../lib/game/missions'
@@ -108,7 +108,7 @@ const LAYOUT = {
   text: { title: { x: 133, y: 56, width: 206 } }
 }
 
-const TICK_MS = EXE_FRAME_SECONDS * 1000
+const TICK_MS = FRAME_SECONDS * 1000
 const MOST_TICKS = 4
 
 export type LoadLayout = typeof LAYOUT

@@ -8,7 +8,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { EXE_FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { createEffectField } from '../src/lib/game/effectField'
 import { BAZOOKA_EFFECT, BLAST_EFFECT, MINE_EFFECT, advanceEffect, beginEffect, spent } from '../src/lib/game/effects'
 import type { Effect } from '../src/lib/game/effects'
@@ -24,7 +24,7 @@ const AT = { x: 0, y: 0, z: 0 }
 
 /** Step an effect by whole engine frames, rolling `roll` every time. */
 const frames = (effect: Effect, n: number, roll: () => number): void => {
-  for (let i = 0; i < n; i++) advanceEffect(effect, EXE_FRAME_SECONDS, roll)
+  for (let i = 0; i < n; i++) advanceEffect(effect, FRAME_SECONDS, roll)
 }
 
 test('a bazooka round goes off as effect 0x53, which reads row 1', { tag: '@nodata' }, () => {
@@ -43,14 +43,14 @@ test('a bazooka round goes off as effect 0x53, which reads row 1', { tag: '@noda
   // jets go up on frame 3.
   const field = createEffectField(() => 0.5)
   field.blast(AT, 0x53)
-  for (let i = 0; i < 3; i++) field.update(EXE_FRAME_SECONDS)
+  for (let i = 0; i < 3; i++) field.update(FRAME_SECONDS)
   const [effect] = field.all()
   expect(effect.clouds.map((one) => one.colour)).toEqual([[3, 2, 0]])
   expect(effect.jets).toHaveLength(15)
   // …and 0x54 is still the grenade's red fireball, with no jets at all.
   const grenade = createEffectField(() => 0.5)
   grenade.blast(AT, 0x54)
-  for (let i = 0; i < 3; i++) grenade.update(EXE_FRAME_SECONDS)
+  for (let i = 0; i < 3; i++) grenade.update(FRAME_SECONDS)
   expect(grenade.all()[0].clouds.map((one) => one.colour)).toEqual([
     [16, 0, 0],
     [4, 3, 0]

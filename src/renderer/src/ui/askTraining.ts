@@ -42,7 +42,7 @@ import { loadSprites } from './sprites'
 import type { SpriteSet } from './sprites'
 import { SILENT } from '../audio/bank'
 import type { Bank } from '../audio/bank'
-import { EXE_FRAME_SECONDS } from '../../../lib/game/ballistics'
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { reportFailure } from '../failures/report'
 
 /** fetext: the question and its two answers, record 39's own block. */
@@ -126,7 +126,7 @@ const LAYOUT = {
   }
 }
 
-const TICK_MS = EXE_FRAME_SECONDS * 1000
+const TICK_MS = FRAME_SECONDS * 1000
 const MOST_TICKS = 4
 
 export type AskTrainingLayout = typeof LAYOUT

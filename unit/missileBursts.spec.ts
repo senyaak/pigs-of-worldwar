@@ -10,7 +10,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { EXE_FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { GUIDED_EFFECT_ID, HOMING_EFFECT_ID, LOB_EFFECT_ID } from '../src/lib/game/blast'
 import { createEffectField } from '../src/lib/game/effectField'
 import { GUIDED_EFFECT, HOMING_EFFECT, advanceEffect, beginEffect } from '../src/lib/game/effects'
@@ -20,7 +20,7 @@ import { JET_PUFFS } from '../src/lib/game/smokeJets'
 const AT = { x: 0, y: 0, z: 0 }
 
 const frames = (effect: Effect, n: number): void => {
-  for (let i = 0; i < n; i++) advanceEffect(effect, EXE_FRAME_SECONDS, () => 0)
+  for (let i = 0; i < n; i++) advanceEffect(effect, FRAME_SECONDS, () => 0)
 }
 
 const ROW_16: { name: string; effect: HitEffect; id: number }[] = [
@@ -72,12 +72,12 @@ for (const row of ROW_16) {
   test(`${row.name}: the field draws 0x${row.id.toString(16)} with row 16, not the grenade's`, { tag: '@nodata' }, () => {
     const field = createEffectField(() => 0)
     field.blast(AT, row.id)
-    field.update(EXE_FRAME_SECONDS)
+    field.update(FRAME_SECONDS)
     // exe: effects/rows.md, § Row 16 — frame 1 is D's seven jets alone: no fireball.
     expect(field.fire()).toBe(0)
     expect(field.smoke()).toBe(0)
     expect(field.all()[0].jets).toHaveLength(7 * JET_PUFFS)
-    field.update(2 * EXE_FRAME_SECONDS)
+    field.update(2 * FRAME_SECONDS)
     // exe: effects/rows.md, § Row 16 — I's six puffs on frame 3.
     expect(field.smoke()).toBe(6)
   })
@@ -91,7 +91,7 @@ test('the destructors name the ids the field reads, and the grenade keeps row 0'
   // sprites on frame 1.
   const field = createEffectField(() => 0)
   field.blast(AT, LOB_EFFECT_ID)
-  field.update(EXE_FRAME_SECONDS)
+  field.update(FRAME_SECONDS)
   expect(field.fire()).toBe(70)
   expect(field.all()[0].jets).toHaveLength(0)
 })

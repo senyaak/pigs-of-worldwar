@@ -46,7 +46,7 @@ export interface MeleeWeapon {
    *
    * **In the exe's own speed units, a distance a FRAME**, so it reaches the
    * engine through `fromExeSpeed` like every other speed here: a bayonet's 75
-   * is 1125 a second, which is five twelfths of a grenade at its core and five
+   * is 1875 a second, which is five twelfths of a grenade at its core and five
    * eighths of a mine (lib/game/blast.ts). The cattle prod's 200 is exactly
    * `FLING_CAP`, so the hardest swing in the game throws a body as far as TNT
    * does — which is the reading agreeing with itself.
@@ -87,8 +87,7 @@ export function meleeOf(skill: number | null): MeleeWeapon | null {
  *
  * `Pig::Fire` writes 10 into `[pig+0x231]` (0x46937b) and `Pig::Update`
  * decrements it once a frame, calling `Pig::Attack` on the frame it runs out
- * (0x46dbb1..0x46dbe2). Ten FRAMES — so it rides `FRAME_SECONDS`, the one
- * free number in the whole speed chain.
+ * (0x46dbb1..0x46dbe2). Ten FRAMES — so it rides `FRAME_SECONDS`.
  */
 export const SWING_DELAY_FRAMES = 10
 export const SWING_DELAY = SWING_DELAY_FRAMES * FRAME_SECONDS

@@ -30,8 +30,8 @@ shipped POGs).
   halves any kind's again (0x49B97C..0x49B991). The motion routine moves a
   level hull exactly that far along its heading, with no scale or
   acceleration (0x49BB04..0x49BC0C); a leaning one less (below). A frame
-  is `FRAME_SECONDS` ([time.md](time.md)), so a TANK drives 480 a second and
-  a CARRY 960.
+  is `FRAME_SECONDS` ([time.md](time.md)), so a TANK drives 800 a second and
+  a CARRY 1600.
 - `[exe]` **The water it asks about is one unit ahead**, where the hull stood
   before the frame's turn: the drive slot probes the hull's position plus one
   unit along the way it drives, each coordinate falling back to the hull's own

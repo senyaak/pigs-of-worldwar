@@ -8,7 +8,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { EXE_FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { CLOUD_DEAD } from '../src/lib/game/cloud'
 import { BLAST_EFFECT, GAS_EFFECT, HEAL_EFFECT, advanceEffect, beginEffect } from '../src/lib/game/effects'
 import { cloudSprite } from '../src/renderer/src/three/cloudSprite'
@@ -29,7 +29,7 @@ test('a fireball sprite is the exe width, a 480th of its size figure', { tag: '@
   const effect = beginEffect(BLAST_EFFECT, AT)
   const seen = new Set<number>()
   for (let frame = 0; frame < 30; frame++) {
-    advanceEffect(effect, EXE_FRAME_SECONDS, random)
+    advanceEffect(effect, FRAME_SECONDS, random)
     for (const cloud of effect.clouds) {
       // exe: effects/cloud.md, 0x489FA0 — `(200 − age) × [+0x7e] × 12.5` is the
       // quad's whole width, both w and h; library/notes.md, § The SIZE unit,
@@ -53,7 +53,7 @@ test('a fireball sprite is the exe width, a 480th of its size figure', { tag: '@
 test("a fireball's records are drawn whole, the red adding and the black covering", { tag: '@nodata' }, () => {
   const random = seeded()
   const effect = beginEffect(BLAST_EFFECT, AT)
-  for (let frame = 0; frame < 2; frame++) advanceEffect(effect, EXE_FRAME_SECONDS, random)
+  for (let frame = 0; frame < 2; frame++) advanceEffect(effect, FRAME_SECONDS, random)
   const [red, black] = effect.clouds
   // exe: effects/cloud.md, 0x489FED — the record is a flat quad with no map and
   // nothing in the struct to thin it; 0x489FA0 hands the draw its colour whole.
@@ -76,7 +76,7 @@ test('the gas and the heal keep the width play ruled on, in the exe unit', { tag
   // must not move what play saw.
   for (const effect of [GAS_EFFECT, HEAL_EFFECT]) {
     const live = beginEffect(effect, AT)
-    advanceEffect(live, EXE_FRAME_SECONDS, seeded())
+    advanceEffect(live, FRAME_SECONDS, seeded())
     const [cloud] = live.clouds
     const born = { ...cloud, age: 0 }
     expect(cloudSprite(born, cloud.blobs[0], live.at).width).toBeCloseTo((18 * 200 * 12.5) / 128, 9)

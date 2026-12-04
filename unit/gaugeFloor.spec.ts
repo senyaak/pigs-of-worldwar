@@ -23,7 +23,7 @@ import { test, expect } from '@playwright/test'
 
 import { createAttack } from '../src/lib/game/attack'
 import { lob } from '../src/lib/game/grenade'
-import { EXE_FRAME_SECONDS, FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { GAUGE_FULL, GAUGE_STEP, LAID_CHARGE, leavesWith } from '../src/lib/game/gauge'
 import { createLobs } from '../src/lib/game/lobs'
 import type { Lobs } from '../src/lib/game/lobs'
@@ -125,9 +125,9 @@ function fireAfter(skill: number, frames: number): Fired {
   // The whole hold in one update, with the button already up: the gauge adds
   // `GAUGE_STEP` an engine frame and lets go on that same update.
   attack.hold(false)
-  attack.update(frames * EXE_FRAME_SECONDS, pig, skill)
+  attack.update(frames * FRAME_SECONDS, pig, skill)
   for (let frame = 0; frame < 200 && !done(); frame++) {
-    attack.update(EXE_FRAME_SECONDS, pig, skill)
+    attack.update(FRAME_SECONDS, pig, skill)
   }
   return fired
 }
