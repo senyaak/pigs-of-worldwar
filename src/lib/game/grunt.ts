@@ -35,7 +35,7 @@
 // reaches, pass otherwise. Better a poor shot than a pig grinding a wall
 // until the clock takes the turn away.
 
-import type { AiWorld, Brain, Seen, Thought } from './ai'
+import type { AiWorld, Brain, FieldPig, Seen, Thought } from './ai'
 import { passOrder } from './orders'
 import type { Order } from './orders'
 import { ARRIVE_WITHIN, shortest } from './actuator'
@@ -51,6 +51,8 @@ import { makePlan, stillStands } from './plan'
 import { TILE_STEP } from '../formats/pmg'
 import { lateInTurn } from './ai'
 import { shotWalk, walksToShoot } from './shotWalk'
+import { enemyList, giveUp, pickTarget } from './targetPick'
+import type { EnemyList } from './targetPick'
 
 /** Close enough on the heading to trust the shot — under two turn steps. */
 export const FACING = 0.02
@@ -285,6 +287,13 @@ export function createGruntBrain(): Brain {
   /** The turn is late and the plan was given up for it (`LATE_SECONDS`):
    * once a turn, and nothing more is done (lib/game/ai.ts). */
   let late = false
+  /** **WHOM THE TURN IS FOR** (lib/game/targetPick.ts): the enemy list built
+   * at the turn's first think, and the target the exe's picker took off it.
+   * Held to the handover; the give-up moves it down the list. */
+  let list: EnemyList | null = null
+  let chosen: FieldPig | null = null
+  /** The give-up has run the list out: nothing is left to go for. */
+  let spent = false
 
   // Passing takes the hands (SKIP TURN is fired like any skill), and
   // swimming hands are EMPTY — the engine strips them (lib/game/battle.ts)
@@ -451,6 +460,25 @@ export function createGruntBrain(): Brain {
         return one.judged
       }
 
+      // **THE TARGET, the exe's pick at the turn's first think** (lib/game/
+      // targetPick.ts; `ai/walk-choice.md` § The opening target): the enemy
+      // list is built from where the pig stands, and the picker's four stages
+      // choose one enemy off it.
+      if (list === null) {
+        const self = world.field.find((pig) => pig.id === me.id)
+        if (self === undefined) return say('pass-unlisted', pass(world))
+        list = enemyList(world.field, self)
+        const pick = pickTarget({
+          field: world.field,
+          me: self,
+          list,
+          carrying: me.carrying,
+          players: world.players,
+          head: false
+        })
+        chosen = pick === null ? null : pick.target
+      }
+
       // **THE PLAN.** Kept while the world it was made about still stands;
       // a pickup or a spent slot is the pig having CHANGED that world, and
       // re-opens the election on the kit it now holds.
@@ -461,12 +489,42 @@ export function createGruntBrain(): Brain {
       }
       if (plan !== null && !stillStands(plan, world)) plan = null
       if (plan === null) {
-        plan = makePlan(
-          world,
-          judge,
-          (one) => told.candidates.push(one),
-          (crate) => tried.has(`${crate.x},${crate.z}`)
-        )
+        // On the target, and failing it **the give-up's next target**: the
+        // next entry of the same list, nearest first, the target given up
+        // passed over (0x449FC0, `ai/inside.md` § A failed plan, and the
+        // give-up). A target this brain can make no plan on — or one gone
+        // from the field — is given up; the list spent, the pig passes.
+        // A medic's FRIEND is one: this brain prices no heal (docs/ai.md), and
+        // the exe answers a think that lists nothing for a friend with the
+        // head (0x4418CD..0x44190B), which is the give-up's first pull too.
+        // With no enemy to pick at all (every one hidden), the think still
+        // lists what needs no target: a crate.
+        if (chosen === null && !spent) {
+          plan = makePlan(
+            world,
+            null,
+            judge,
+            (one) => told.candidates.push(one),
+            (crate) => tried.has(`${crate.x},${crate.z}`)
+          )
+        }
+        while (chosen !== null && plan === null) {
+          const wanted: FieldPig = chosen
+          const aim = world.foes.find((foe) => foe.id === wanted.id)
+          if (aim !== undefined) {
+            plan = makePlan(
+              world,
+              aim,
+              judge,
+              (one) => told.candidates.push(one),
+              (crate) => tried.has(`${crate.x},${crate.z}`)
+            )
+          }
+          if (plan === null) {
+            chosen = giveUp(list, wanted.id)
+            spent = chosen === null
+          }
+        }
         leg = 0
         shotWalked = false
       } else {
@@ -730,6 +788,9 @@ export function createGruntBrain(): Brain {
       kitSign = ''
       shotWalked = false
       late = false
+      list = null
+      chosen = null
+      spent = false
     }
   }
 }

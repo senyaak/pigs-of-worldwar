@@ -21,6 +21,7 @@ import type { Order } from './orders'
 import type { GridPoint, PathFound, PathObject } from './pathSearch'
 import { Refused, toWorld } from './pathSearch'
 import { GRID_OFFSET } from './searchGrid'
+import { exeDistance } from './targetPick'
 
 /** Within this of its target a shot that is not lobbed is fired from where
  * the pig stands (0x1000, the test 0x447C02..0x447C0B; the advance's own
@@ -50,18 +51,9 @@ export function walksToShoot(world: AiWorld, target: Seen): boolean {
   return distanceTo(world, target) >= SHOT_RANGE
 }
 
-/**
- * 0x4A8800: the 3-D distance between the two bodies, whole units, held to
- * 16 bits (`ai/walk-choice.md`, its head). The remake's heights are half the
- * exe's (lib/game/terrain.ts, `fromExeY`), so the drop is doubled back.
- */
-export const distanceTo = (world: AiWorld, target: Seen): number => {
-  const me = world.acting
-  const dx = Math.trunc(target.x) - Math.trunc(me.x)
-  const dy = 2 * (Math.trunc(target.y) - Math.trunc(me.y))
-  const dz = Math.trunc(target.z) - Math.trunc(me.z)
-  return Math.trunc(Math.sqrt(dx * dx + dy * dy + dz * dz)) & 0xffff
-}
+/** 0x4A8800 from the acting pig to its target (lib/game/targetPick.ts,
+ * `exeDistance`). */
+export const distanceTo = (world: AiWorld, target: Seen): number => exeDistance(world.acting, target)
 
 const found = (answer: PathFound | Refused): PathFound | null =>
   answer === Refused.Unreached || answer === Refused.Bounds || !answer.found ? null : answer

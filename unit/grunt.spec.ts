@@ -19,7 +19,7 @@ import {
 import { ARRIVE_WITHIN } from '../src/lib/game/actuator'
 import { CLOSE_TO, MELEE_NEAR, SHELTER_FROM, SHELTER_NEAR, STAND_RINGS, priceKit } from '../src/lib/game/evaluate'
 import { BLAST_CORE } from '../src/lib/game/grenade'
-import type { AiWorld, Seen } from '../src/lib/game/ai'
+import type { AiWorld, FieldPig, Seen } from '../src/lib/game/ai'
 import type { Order } from '../src/lib/game/orders'
 import { SKILL } from '../src/lib/game/skills'
 import { walkSpeed } from '../src/lib/game/movement'
@@ -53,6 +53,11 @@ const RANGE = rangeOf(projectileOf(SKILL.RIFLE)!)
 const NEAR = SHOT_RANGE - 96
 
 const foe = (over: Partial<Seen> = {}): Seen => ({ x: 0, y: 0, z: NEAR, health: 50, ...over })
+
+/** The ids the world hands its foes and friends, in their order, where a
+ * test names none. */
+const FOE_IDS = 100
+const FRIEND_IDS = 200
 
 /** The spec's stand-in for the battle's FLOOD (lib/game/pathfind.ts): the
  * walk's own length measured along whatever route the world hands out, from
@@ -111,6 +116,26 @@ const world = (over: {
 }): AiWorld => {
   // An open field unless a test says otherwise: the route is the goal.
   const legs = over.route ?? ((to: { x: number; z: number }) => [to])
+  // Every pig named, the way the battle names them, and the PIG LIST the
+  // target pick walks (lib/game/targetPick.ts): the acting pig, its friends,
+  // then its foes, each a grunt at full health on foot.
+  const foes = (over.foes ?? [foe()]).map((one, at) => ({ id: FOE_IDS + at, ...one }))
+  const friends = (over.friends ?? []).map((one, at) => ({ id: FRIEND_IDS + at, ...one }))
+  const listed = (one: Seen & { id: number }, side: number): FieldPig => ({
+    id: one.id,
+    x: one.x,
+    y: one.y,
+    z: one.z,
+    side,
+    rank: 0,
+    health: one.health,
+    maxHealth: one.health,
+    inside: null,
+    hidden: false,
+    poisoned: false,
+    kills: 0,
+    dealt: 0
+  })
   return ({
   timeLeft: over.timeLeft ?? 45,
   turnSeconds: 45,
@@ -121,6 +146,7 @@ const world = (over: {
   roll: over.roll ?? (() => 0.5),
   previous: over.previous ?? null,
   acting: {
+    id: 0,
     x: 0,
     y: 0,
     z: 0,
@@ -138,8 +164,13 @@ const world = (over: {
     holding: over.holding ?? null,
     carrying: over.carrying ?? [{ skill: SKILL.RIFLE, amount: UNLIMITED }]
   },
-  foes: over.foes ?? [foe()],
-  friends: over.friends ?? [],
+  foes,
+  friends,
+  field: [
+    { ...listed({ id: 0, x: 0, y: 0, z: 0, health: 50 }, 0), rank: over.rank ?? 0, maxHealth: over.maxHealth ?? 500 },
+    ...friends.map((one) => listed(one, 0)),
+    ...foes.map((one) => listed(one, 1))
+  ],
   route: legs,
   reach: legsFrom({ x: 0, z: 0 }, legs),
   groundAt: () => 0,
@@ -401,26 +432,23 @@ test('of two foes the NEARER one is the target when the pay is even', { tag: '@n
   expect(order.heading).toBeCloseTo(Math.PI / 2, 5)
 })
 
-test('a foe the shot would FINISH outbids a nearer healthy one — at full wits', { tag: '@nodata' }, () => {
-  // The seed of the HP differential (docs/ai.md): a kill takes every future
-  // turn with it. The wounded pig stands straight ahead — already faced, so
-  // choosing it means FIRING, where the nearer healthy one would mean a
-  // turn to the side. Valuing that future is the HORIZON knob: the bonus is
-  // weighed by wits (lib/game/evaluate.ts, worthOf), so the pick belongs to
-  // the sharp end — a dumb pig just shoots whoever is nearer.
-  const brain = createGruntBrain()
+test('WHOM IT GOES FOR is the exe pick, at every wits: a grunt takes the nearest, not the one a shot would finish', { tag: '@nodata' }, () => {
+  // The price list no longer chooses the target (lib/game/targetPick.ts). A
+  // GRUNT with an enemy inside 4144 takes the list's head, the nearest
+  // measured flat (exe: ai/walk-choice.md, 0x449007 → 0x449480; the order
+  // 0x44A500) — even with a dying foe straight ahead that one rifle shot
+  // would finish. So it turns to the side to face the healthy one, sharp or
+  // dull.
   const nearHealthy = foe({ x: RANGE * 0.3, z: 0, health: 120 })
   const aheadDying = foe({ health: Math.min(1, damageOf(SKILL.RIFLE)) })
-  const order = brain.decide(
-    world({ holding: SKILL.RIFLE, wits: 1, foes: [nearHealthy, aheadDying] })
-  )
-  expect(order).toEqual({ kind: 'fire' })
-  // …and the dumbest brain takes the NEAR one instead: equal damage prices
-  // equal without the bonus, and the tie goes to the closer target.
-  const dull = createGruntBrain().decide(
-    world({ holding: SKILL.RIFLE, foes: [nearHealthy, aheadDying] })
-  )
-  expect(dull.kind).toBe('turnTo')
+  for (const wits of [0, 1]) {
+    const order = createGruntBrain().decide(
+      world({ holding: SKILL.RIFLE, wits, foes: [nearHealthy, aheadDying] })
+    )
+    expect(order.kind).toBe('turnTo')
+    if (order.kind !== 'turnTo') return
+    expect(order.heading).toBeCloseTo(Math.PI / 2, 5)
+  }
 })
 
 test('a foe two tiles off is shot from where the pig stands, smart or dumb', { tag: '@nodata' }, () => {
@@ -704,20 +732,26 @@ test('blocked in range: shoot from where it stands', { tag: '@nodata' }, () => {
   const order = brain.decide(world({ holding: SKILL.RIFLE, previous: 'blocked', foes: near }))
   expect(order).toEqual({ kind: 'fire' })
 })
-test('THE DUMB EYE: at wits 0 the nearest thing is the target, at wits 1 the arithmetic is', { tag: '@nodata' }, () => {
-  // Play's model, 2026-08-24: "я тупой = что ближе всего - ящик/свин - это
-  // моя цель; чем умнее - тем больше свин думает." The near healthy foe
-  // outbids the far nearly-dead one at the bottom of the dial (the finish
-  // bonus reads ~0 there anyway); at the top the KILL_BONUS pays for the
-  // march and the far one wins.
-  const near = foe({ z: 2000, health: 50 })
-  const far = foe({ z: 12000, health: 10 })
-  const dumb = createGruntBrain()
-  dumb.decide(world({ foes: [near, far], wits: 0 }))
-  expect(dumb.explain?.()?.chose?.target).toBe(near)
-  const sharp = createGruntBrain()
-  sharp.decide(world({ foes: [near, far], wits: 1 }))
-  expect(sharp.explain?.()?.chose?.target).toBe(far)
+test('THE GIVE-UP: a target the brain can make nothing of is given up for the next nearest', { tag: '@nodata' }, () => {
+  // A grunt with only a blade, two foes: the nearer stands across water the
+  // legs cannot cross, so no blow on it can be planned and the march finds no
+  // stand. The give-up takes the next entry of the same list, nearest first
+  // (exe: ai/inside.md § A failed plan, and the give-up, 0x449FC0 → 0x44A890),
+  // and the plan is made on the second foe.
+  const across = foe({ z: 2000 })
+  const next = foe({ z: -3000 })
+  const brain = createGruntBrain()
+  brain.decide(
+    world({
+      carrying: [{ skill: SKILL.BAYONET, amount: UNLIMITED }],
+      foes: [across, next],
+      // At wits 0 the march is never rolled (lib/game/evaluate.ts,
+      // `marchOption`), so nothing but a blow is planned on a foe.
+      wits: 0,
+      route: (to) => (to.z > 0 ? null : [to])
+    })
+  )
+  expect(brain.explain?.()?.chose?.target.id).toBe(FOE_IDS + 1)
 })
 
 test('NOTHING IN REACH: the dumb pig goes for the crate, and the sharp one weighs it', { tag: '@nodata' }, () => {

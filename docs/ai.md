@@ -7,10 +7,13 @@ READY card, stands thinking and passes. The rest is the plan and the reasons.
 
 ## The decision: our own brain, the original's rules
 
-The original's AI was never decoded and will not be. The disasm repo carries
-**zero** recovered decision logic — no targeting rank, no movement plan, no
-weapon choice; its README promises "AI behavior notes" that were never
-written. What it does carry is the rules the AI plays by, and those bind us:
+This section was written when the original's AI was thought undecodable. It
+has since been read (`ai/` in the disasm repo), and until rc1 the enemy AI is
+built from that reading ([fleet/project.md](fleet/project.md) § Sources):
+the target is the exe's already (§ Whom it goes for), the walk to shoot too
+(§ The walk to shoot), the plans next
+([#441](https://github.com/senyaak/pigs-of-worldwar/issues/441)). The rules
+the AI plays by bind either way:
 
 - **The machine moves like a player.** The computer's walk writes the same
   request word the input handler unpacks and hands to the same `Pig::Walk`
@@ -265,10 +268,23 @@ vanished, and what it retains is priced by how much the disguise STANDS OUT
 nearly free. Noticing and retaining both sharpen with the level — HIDE works,
 and works worse against a veteran, exactly like against a human.
 
+## Whom it goes for: the exe's
+
+**The target is the exe's pick** ([facts/computer-target.md](facts/computer-target.md),
+`lib/game/targetPick.ts`). At the turn's first think the brain builds the
+exe's enemy list and its picker chooses one enemy — the nearest within 4144 or
+from a pillbox, else the nearest inside something, else the one among the
+most of its own side, else by rank — and the price list prices blows at that
+pig alone (`elect`'s `targets`, `makePlan`'s `target`); the blast over
+everyone else stays in the price. A target the brain can make no plan on is
+given up for the next entry of the list, the exe's give-up. What the price
+list still chooses is the weapon, the mark and the crate; the exe's lister and
+scorer that replace it are [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441).
+
 ## The walk to shoot: the exe's
 
 **A shot walks the exe's way** ([facts/computer-walk.md](facts/computer-walk.md)).
-The price list still chooses the target and the weapon, but the walk a SHOT
+The price list still chooses the weapon, but the walk a SHOT
 takes is no longer to the mark the price list found: within 4096 of the
 target the pig fires from where it stands, farther it walks a third of the
 way along the exe's own path search to the target and fires from wherever
