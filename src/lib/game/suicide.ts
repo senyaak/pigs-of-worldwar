@@ -125,11 +125,14 @@ export function createSacrifice(world: SacrificeWorld, emit: Emit): Sacrifice {
       spend(pig.carrying, SKILL.SUICIDE)
       // Clip **81** is the record's own attack clip for skill 51, and the
       // archive's name for it is "Hari Kiri" (`weapons/mines.md` has the
-      // twenty-four-clip offset that reads it). **The exe takes the pig out
-      // at the top of the arm, so nobody ever sees the gesture** — the whole
-      // of it happens in one frame. Here the clip is played and the blast
-      // lands at its END, which is the same call `hide.ts` already makes for
-      // the same clip, for the same reason. `[CHECK — remake]`.
+      // twenty-four-clip offset that reads it). **The exe plays the clip
+      // through and blasts at its END**: the arm is not run at the press but
+      // when the attack sequence runs out, after one pass of clip 81 (53
+      // frames after the fuse), through the end-of-sequence path 0x473600
+      // into the fire routine 0x479F60 (0x46E704 for a pig on foot) — `[exe]`
+      // `weapons/fire/press-camera.md` § How long it lasts, and
+      // `weapons/suicide.md`. `hide.ts` lands the same clip's deed at its end
+      // by the same path.
       const clip = weaponOf(SKILL.SUICIDE).attackClip
       emit({ kind: 'clip', pig: pig.id, index: clip, once: true })
       pending = { pig, left: clipSeconds(world.clips[clip]) }
