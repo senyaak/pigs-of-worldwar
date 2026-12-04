@@ -44,6 +44,18 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
     state.lastView = 'missile'
     return
   }
+  // THE HOMING MISSILE is ridden in mode 0x0A: its fire arm hands the camera
+  // the missile (0x49EC20, 0x47AFE6, `weapons/missiles.md`), and the handler
+  // turns by the projectile's own yaw (0x4A444F) — far back, high and 45°
+  // round, looking 1024 ahead of it (lib/game/jetCamera.ts, three/chase.ts).
+  const homing = state.now.homing
+  if (homing && acting) {
+    const at = drawnAt(core, 'homing', homing)
+    chase.follow({ x: at.x, y: at.y, z: at.z, heading: homing.heading, swimming: false }, at.y, 0, delta, 'rideJet')
+    soldier.node.visible = true
+    state.lastView = 'rideJet'
+    return
+  }
   const bullet = inFlight(core)
   if (bullet && acting) {
     const at = drawnAt(core, `${state.now.bullets.length > 0 ? 'shot' : 'lob'}:${bullet.id}`, bullet)

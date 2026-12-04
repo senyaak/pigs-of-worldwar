@@ -155,7 +155,7 @@ export interface DebugHooks {
   /** …and where its body is drawn, world space, or null when none is. */
   missileDrawn(): { x: number; y: number; z: number } | null
   /** Every rocket's mesh on the scene — the ROCKET's rounds and the GUIDED
-   * MISSILE: the model's name off the drawn node, where the node is and where
+   * and HOMING MISSILES: the model's name off the drawn node, where the node is and where
    * its nose and its own +x point, world space, and its geometry's extent in model units
    * (three/rocketArt.ts). */
   rocketMeshes(): {

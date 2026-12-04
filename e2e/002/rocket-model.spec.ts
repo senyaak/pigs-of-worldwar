@@ -1,5 +1,6 @@
-// PHASE 002 — the 15 ROCKET's round and the 16 GUIDED MISSILE fly as their
-// own model, `WE_ROCKT`, out of the MAP's archive, nose along the flight.
+// PHASE 002 — the 15 ROCKET's round, the 16 GUIDED MISSILE and the 34 HOMING
+// MISSILE fly as their own model, `WE_ROCKT`, out of the MAP's archive, nose
+// along the flight.
 //
 // exe: weapons/missiles.md, the rows table — 15 ROCKET is object id 434 and
 // 16 GUIDED MISSILE id 422, and both name the model `WE_ROCKT`; rows 434 and
@@ -28,7 +29,7 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
-import { beginTurn, press, release, tap, warp } from '../controller'
+import { beginTurn, chooseSkill, hold, holding, press, release, tap, warp } from '../controller'
 import { openBattle } from '../load'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseModel } from '../../src/lib/formats/model'
@@ -450,5 +451,98 @@ test('R2: a flown GUIDED MISSILE is drawn as WE_ROCKT, nose along its heading af
   }
   // …and FIRE ends it, so the turn can hand over (0x494839 → 0x435B90).
   await tap(page, 'fire')
+  expect(app.errors()).toEqual([])
+})
+
+const HOMING_MISSILE = 34
+
+test('34 HOMING MISSILE (#452 R1, R4): drawn as WE_ROCKT nose along its flight, ridden in mode 0x0A', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  await openBattle(page, PROVING_GROUND)
+  expect(await give(page, HOMING_MISSILE)).toBe(true)
+  // Taken in hand the way a player takes it: the menu put away whatever the
+  // give seated, then 34 out of it, which opens the targeting view
+  // (e2e/002/homing-view.spec.ts).
+  await tap(page, 'skills')
+  await tap(page, 'skills')
+  await expect.poll(() => holding(page), { message: 'the hand emptied' }).toBeNull()
+  expect(await chooseSkill(page, HOMING_MISSILE), '34 is not in the menu').toBe(true)
+  const view = (): Promise<string> =>
+    page.evaluate(() => {
+      const { pow } = window
+      if (!pow || !pow.debug) throw new Error('no battle scene is up')
+      return pow.debug.view()
+    })
+  await expect.poll(view, { timeout: 5000, message: 'the targeting view to take the camera' }).toBe('target')
+  // The cursor walked well out ahead, past the 1024 a press snaps onto the
+  // shooter from (weapons/targeting.md, 0x497B40), then placed; the second
+  // press is the gauge's, and its release fires (0x493A8E, 0x493EA3).
+  await hold(page, 'walkForward', 2500)
+  await tap(page, 'fire')
+  await expect.poll(view, { timeout: 3000, message: 'the targeting view to close' }).not.toBe('target')
+  await hold(page, 'fire', 700)
+
+  // Frame by frame, in the page: the first frame the missile is drawn clear
+  // of the pig, then the next frame it has moved — and the world frozen there.
+  const caught = await page.evaluate(async () => {
+    const { pow } = window
+    if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
+    const { debug, battle } = pow
+    const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()))
+    const clear = (one: { x: number; z: number }): boolean => {
+      const pig = debug.currentPig()
+      // World space: a game z is a world −z (docs/facts/space-and-scale.md).
+      return Math.hypot(one.x - pig.x, one.z + pig.z) > 300
+    }
+    const until = performance.now() + 10_000
+    let first: ReturnType<typeof debug.rocketMeshes>[number] | null = null
+    while (performance.now() < until) {
+      await frame()
+      const [one] = debug.rocketMeshes()
+      if (one === undefined) {
+        if (first !== null) return { first, then: null, seen: '' }
+        continue
+      }
+      if (first === null) {
+        if (clear(one)) first = one
+        continue
+      }
+      if (one.x === first.x && one.y === first.y && one.z === first.z) continue
+      battle.pause(true)
+      return { first, then: one, seen: debug.view() }
+    }
+    return null
+  })
+  expect(caught, 'no homing missile was drawn clear of the pig').not.toBeNull()
+  if (caught === null) return
+  const { first, then, seen } = caught
+  expect(then, 'the missile went before a second frame of it was drawn').not.toBeNull()
+  if (then === null) return
+  try {
+    // exe: weapons/missiles.md, the rows table — object 423, `WE_ROCKT`; the
+    // NODE's own name and geometry, CAMP.MAD's copy (the same bytes in every
+    // map, the first test above).
+    expect(then.name).toBe('WE_ROCKT')
+    expect(then.box).toEqual(extentIn(CAMP_MAD, 'WE_ROCKT'))
+    // exe: weapons/fire/projectile-pose.md — kind 35's +0x26 is 1 (0x4C25CE):
+    // its nose along the line it flew between the two frames, rolled as the
+    // exe turns it.
+    const moved = { x: then.x - first.x, y: then.y - first.y, z: then.z - first.z }
+    const length = Math.hypot(moved.x, moved.y, moved.z)
+    const along = dot(then.nose, { x: moved.x / length, y: moved.y / length, z: moved.z / length })
+    expect(along, 'the nose is not along the flight').toBeGreaterThan(0.99)
+    expect(dot(then.side, exeSide(moved)), 'the missile is rolled round its nose').toBeGreaterThan(0.99)
+    // exe: 0x47AFE6 → 0x49EC20 — the camera is on the missile in mode 0x0A
+    // (three/chase.ts `rideJet`; its numbers are unit/homingScreen.spec.ts's).
+    expect(seen, 'the view riding the missile').toBe('rideJet')
+    // ON THE CANVAS, from beside it: most of the spots laid over its body.
+    const painted = await withAndWithout(page, then)
+    expect(painted.changed, `pixels the mesh changes, of ${painted.spots}:\n${painted.grid}`).toBeGreaterThan(
+      painted.spots / 2
+    )
+  } finally {
+    await pause(page, false)
+  }
   expect(app.errors()).toEqual([])
 })

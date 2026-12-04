@@ -52,6 +52,7 @@ import { createGuided } from './guided'
 import type { Guided, GuidedState } from './guided'
 import { createHoming } from './homing'
 import type { Homing } from './homing'
+import { homingShot } from './homingShot'
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { SKILL } from './skills'
 import type { Hides } from './hide'
@@ -1187,6 +1188,7 @@ export function createEngine(parts: EngineParts): Engine {
         tracked: grenades.head()?.id ?? null,
         missile: missileOf(guided.state().missile),
         handRow: view.handRow,
+        homing: homingShot(homing.state().missile),
         jetpack: jetpack.state(),
         airships: [...airships.all()],
         crates: airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),
