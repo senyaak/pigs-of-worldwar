@@ -52,6 +52,12 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
   ) {
     attack.swallow()
   }
+  // **A JETPACK NOT ON THE BACK DOES NOT FIRE.** `Pig::MayAct` refuses 50
+  // unless the pack is worn (0x467A49..0x467A61, asked at 0x493739): after a
+  // let-go pilot's landing on dry ground the press does nothing until 50 is
+  // taken in hand again (`weapons/jetpack-let-go.md`, lib/game/jetpack.ts
+  // `worn`).
+  if (acting.holding === SKILL.JETPACK && !jetpack.worn(acting)) attack.swallow()
 
   // What the fire button set going — the whole of it, including WHICH weapon
   // answers (lib/game/attack.ts). SKIP TURN is the one answer this frame has
@@ -94,10 +100,15 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
     // covered by its own bookkeeping: the charge only goes on a heal that
     // LANDED (lib/game/healing.ts). A MINE spends no strike either — its
     // budget below closes the hand itself, on the second lay.
+    // …and neither does the JETPACK: a pilot that let go keeps its turn and
+    // may fire again, the same skill or another, as the exe counts no uses
+    // (`turns/kept-turn.md` § FIRE again); the pack's burst with its pilot on
+    // is what ends the turn (lib/game/spend.ts).
     if (
       acting.holding !== SKILL.HEALING_HANDS &&
       acting.holding !== SKILL.PICK_POCKET &&
       acting.holding !== SKILL.EJECT_PIG &&
+      acting.holding !== SKILL.JETPACK &&
       !isMine(acting.holding)
     )
       state.struck = true

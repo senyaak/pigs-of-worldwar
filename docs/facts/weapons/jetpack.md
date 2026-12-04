@@ -22,12 +22,43 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   box's edge.
 - `[exe]` **The landing:** the pilot is lifted 180 and thrown into the FLYING
   state, and the pack bursts under it for twenty points — radius 1024, force
-  2600, effect 0x52 (0x434E48). Using the skill ends the turn
-  (`turns/notes.md`, skill 50's record), the turn the burst hands on.
+  2600, effect 0x52 (0x434E48). **The burst ends the turn**, when its pilot
+  is the acting pig (0x434F81, the `pilotThrown` event); the press does not:
+  50's record raises the WALK AWAY flag and not the one that passes the turn
+  (`weapons/jetpack-let-go.md`, 0x49432E..0x494340; `lib/game/spend.ts`).
 - `[exe]` **A press once the pack has armed lets go** (five frames; 0x435BB3):
-  the pig drops under the drop-in's own canopy and comes straight down, and the
-  pack turns round, jumps 356 back and flies off at 17 a frame to burst on its
-  own (0x435B90). A press while it is still arming does nothing.
+  the pig drops under the drop-in's own canopy, and the pack turns round,
+  jumps 356 back and flies off at 17 a frame to burst on its own (0x435B90).
+  A press while it is still arming does nothing, and so does one under the
+  canopy (0x494835).
+- `[exe]` **The pad steers the canopy** (`weapons/jetpack-let-go.md`,
+  0x494945..0x495187): UP, DOWN, LEFT or RIGHT alone push the pilot 8 a frame
+  forward, back or to a side of the way it faces, the stick up to 7, the move
+  written straight into its x and z, each axis truncated off the exe's own
+  tables, so a drift along any bearing but the exe's yaw 0 comes out at 7 (6
+  on the stick). Both keys of a pair move nothing on that axis, a walk key
+  down keeps the stick out, nothing turns the pig, and it stays inside
+  ±12288. The canopy still falls at its own pace. `lib/game/canopySteer.ts`;
+  the battle hands the keys over in the `steering` control set.
+- `[exe]` **A pilot that let go keeps the turn.** Down on dry ground nothing
+  is called (0x4717D0) and mode 13's wait hands it back once everything is
+  still, the abandoned pack's flight and burst included (0x495288..0x49531C →
+  0x494570 → 0x494729, one quiet frame); down in water it is handed back at
+  once, standing in the water (0x477208..0x477235). If the clock ran out
+  first, the turn passes instead (0x47721A..0x477222, 0x494676). The handback
+  puts 50 away when no jetpack is left and otherwise leaves it in hand
+  (0x494781..0x494794), and stamps mode 4's blade row (0x49476C..0x494773,
+  `turns/press-flag.md`). `lib/game/battle/wade.ts`, `handBack`.
+- `[exe]` **A pig that kept its turn may fire again**, the same skill or
+  another: nothing counts its uses (`turns/kept-turn.md` § FIRE again), so
+  the jetpack is not a blow that closes the hand (`lib/game/battle/firing.ts`).
+- `[exe]` **Down on dry ground the pack is gone from its back** (`[pig+0x5C]`
+  = 0, 0x471835), and `Pig::MayAct` refuses 50 without it (0x467A49): FIRE does
+  nothing until 50 is chosen again from the menu, whose draw puts the pack
+  back on (0x493BB0(1) → `Pig::ReadyWeapon(1)`, event 45, 0x474674; the
+  computer's request draws the same way, 0x49067D). Down in water with
+  jetpacks left, the landing puts it back itself (0x471CFE).
+  `worn`/`drawn` in `lib/game/jetpack.ts`.
 - `[exe]` On water the pack skips or is doused by the rule every projectile
   takes (`lib/game/waterContact.ts`): slower than 150 or plunging, it is put
   out (`weapons/jetpack-doused.md`, 0x437C8C, 0x437C92). A pack coming down
@@ -54,14 +85,17 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   wait asks the end of a turn's quiet (`[game+0x518]` up, 0x49004E,
   0x4952BC) and the turn passes (0x494676 → 0x497760). `runClock`,
   `lib/game/battle/turnEnd.ts`; the wade hands its walk to `endTurnBeat`.
-- `[gap]` **What the pilot may do once ashore is not read.** The remake keeps
-  its one-blow rule (`lib/game/battle/firing.ts`, play's): nothing more this
-  turn. In the exe, 0x494729 puts the skill away and waits in mode 11 for the
-  holster when the press flag `[game+0x45D]` is still up (0x494763..0x4947DD,
-  `turns/press-flag.md`); whether it is still up for a doused pilot is open
-  (senyaak/pigs-disasm#233), and what normal mode then lets a pig
-  that kept its turn use — the press handler 0x493620 and the skill menu — is
-  not read (senyaak/pigs-disasm#233).
+- `[exe]` **Ashore, the doused pilot is handed back as the let-go one is**:
+  the press flag is still up there too (`turns/press-flag.md` § The jetpack's
+  pilot), so the same handback runs, and it may fire again.
+- `[gap]` **A pilot down in water while its abandoned pack still flies** is
+  handed back at once in the exe; the engine keeps the controls until the
+  pack is gone, because the shot's sequence holds the pig until it has
+  settled (`lib/game/battle/waits.ts`, `committed`;
+  [#600](https://github.com/senyaak/pigs-of-worldwar/issues/600)).
+- `[gap]` **A canopy that comes down on an object or a pig** is not built:
+  the engine lands it on the ground only. The exe's landing on an object goes
+  behind the gate 0x479AD0 (senyaak/pigs-disasm#127).
 - `[exe]` **The doused pack sinks 32 a frame for 25 frames** (16 in this
   world, `fromExeY`) and is gone with nothing to show for it: no burst, no
   hit camera, no ground mark (0x435FA8..0x435FF0, 0x4357F9, 0x435975). The
@@ -142,8 +176,9 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
 - `[exe]` **While a pig holds 50 it wears `RPACK` on its back**, the 25th model
   of `Chars/WEAPONS.MAD` on the spine (0x4702E9, `weapons/notes.md`), and
   through the ride that is the pack's picture: the flying pack is not drawn
-  (0x432557). The canopy takes the back at a let-go (0x4716C0).
-  `three/jetpackArt.ts`.
+  (0x432557). The canopy takes the back at a let-go (0x4716C0), and a dry
+  landing leaves it bare until 50 is taken in hand again (above).
+  `three/jetpackArt.ts`, off the engine's `bare`.
 - `[exe]` **The exhaust** hangs 150 below and 100 behind the pack along the
   heading it was launched on, not turning with it: six grey particles a frame
   thrown downward 100 a frame and gone in ten frames, and four dark ones a

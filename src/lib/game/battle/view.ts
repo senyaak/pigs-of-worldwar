@@ -59,7 +59,9 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
     // (0x494829, lib/game/guided.ts).
     // …and so do 34's TARGETING VIEW: the walk keys move its cursor and FIRE
     // places the target (0x4916DA → 0x495690, lib/game/homingAim.ts).
-    steering: guided.live() || homingAim.open(),
+    // …and a let-go JETPACK pilot under its canopy: the walk keys and the
+    // stick drift it (0x494945, lib/game/canopySteer.ts).
+    steering: guided.live() || homingAim.open() || jetpack.steerable(),
     // Something is still LIVE, and a second press of fire sets it off where
     // it lies — "пока граната летит, не могу взорвать её."
     // …and so does a JETPACK being ridden: the press lets go of it.

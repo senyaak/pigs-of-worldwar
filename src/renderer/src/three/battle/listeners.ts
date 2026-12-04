@@ -76,7 +76,7 @@ export const listen = (scene: SceneListeners): void => {
       dropCut: ({ pig }) => dropInArt.cut(pig),
       // A rider let go of its JETPACK: the puff where the pack was, and the
       // canopy has its back now (three/jetpackArt.ts).
-      packLetGo: ({ pig, at }) => jetpackArt.letGo(pig, at),
+      packLetGo: ({ at }) => jetpackArt.letGo(at),
       // A DYING has begun: the camera comes to the pig's FACE for the length
       // of the clip — play's word on the original ("камера на свинью С ЛИЦА,
       // и она умирает"). The exe re-points its subject the same way (mode 16,

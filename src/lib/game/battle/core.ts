@@ -27,6 +27,7 @@ import { mountCentre } from '../mountCentre'
 import { walkSpeed } from '../movement'
 import { withPigs } from '../obstacles'
 import { createWaterMemo } from '../pathfind'
+import { drawnRow } from '../handRow'
 import { createProvingDummies } from '../provingDummies'
 import type { ProvingDummies } from '../provingDummies'
 import { DEFAULT_SEED, seeded } from '../random'
@@ -299,6 +300,15 @@ export function createCore(parts: BattleParts): BattleCore {
     fire: applyFiring,
     hold(skill) {
       game.currentPig.holding = skill
+      // The computer's request takes the skill in hand every time, the one
+      // in hand or not (0x49067D → 0x493BB0(1); lib/game/handRow.ts): 50's
+      // draw puts the pack back on (0x474674, lib/game/jetpack.ts `drawn`)
+      // and stamps the thrown row (0x493C89), which the hands see only when
+      // the skill in hand changes.
+      if (skill === SKILL.JETPACK) {
+        jetpack.drawn(game.currentPig)
+        state.handRow = drawnRow(skill, state.handRow)
+      }
     }
   })
   /** The battle's one water memo for the machine's routes — water never
