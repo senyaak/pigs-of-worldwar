@@ -97,6 +97,7 @@ const world = (over: {
     thrown: null,
     planted: null,
     crates: [],
+    pathField: { pigs: [], decoys: [], mines: [], loose: [] },
     // The neutral roll: `rand` odd, the line turned the + way.
     roll: () => 0.5,
     route: (to) => [to],

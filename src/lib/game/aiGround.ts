@@ -22,11 +22,12 @@ import type { Obstacle, ObstacleField } from './obstacles'
 import type { AiFacts, AiOracles } from './ai'
 import type { MapObject } from '../formats/pog'
 import { GRID_OFFSET, buildGrid } from './searchGrid'
-import { cellsOf } from './mapCells'
+import { cellsOf, tileOf } from './mapCells'
 import { createPathObject } from './pathSearch'
 import type { PathObject } from './pathSearch'
 import type { SearchClock } from './searchClock'
-import { PIG_CORNER, gridMarks, searchRings } from './searchMarks'
+import { PIG_CORNER, decoyMarks, gridMarks, searchRings } from './searchMarks'
+import type { PathField } from './pathField'
 
 /**
  * One battle's world model, as the searches need it.
@@ -60,11 +61,35 @@ export const BODY_OVER_FEET = 160
  */
 export const exeBodyY = (soles: number): number => -2 * Math.trunc(soles) + BODY_OVER_FEET
 
+/** Bit 6 of the tile flag byte: a mine (`terrain/notes.md`). */
+const MINE_BIT = 0x40
+
+/**
+ * **The tile flags as the battle has left them** — the file's, with the mine
+ * bit of every tile `Map::SetMine` has written since put as it now stands
+ * (`ai/path-search.md` § A mine that has gone off: the grid reads the live
+ * byte, 0x461F5A..0x461F80).
+ */
+export function liveFlags(
+  flags: (tx: number, tz: number) => number,
+  mines: PathField['mines']
+): (tx: number, tz: number) => number {
+  const live = new Map(mines.map((one) => [tileOf(Math.trunc(one.z)) * 64 + tileOf(Math.trunc(one.x)), one.live]))
+  return (tx, tz) => {
+    const flag = flags(tx, tz)
+    const now = live.get(tz * 64 + tx)
+    if (now === undefined) return flag
+    return now ? flag | MINE_BIT : flag & ~MINE_BIT
+  }
+}
+
 /**
  * **The computer's path object, built round the acting pig** (0x461A40,
  * `ai/path-search.md` § Building it): the records still on the map, where
- * they now stand; the map's tile flags; the pig's rank, the player count and
- * the vehicle it sits in.
+ * they now stand, the floors and roofs knocked loose and HIDE's decoys; the
+ * map's tile flags with the mines as they now are; the pig's rank, the player
+ * count and the vehicle it sits in. Every other pig drawn is ringed for the
+ * length of each search (`facts.pathField.pigs`, lib/game/pathField.ts).
  *
  * The pig's height is its body's (`exeBodyY`): the y 0x461B80 reads through
  * 0x4AE390 is the body's position, which `GetGroundY` put 160 over the ground
@@ -85,9 +110,10 @@ export function pathObjectFor(ground: AiGround, facts: AiFacts, clock: SearchClo
     })
   const me = facts.acting
   const start = { x: Math.trunc(me.x) + GRID_OFFSET, z: Math.trunc(me.z) + GRID_OFFSET }
+  const field = facts.pathField
   const grid = buildGrid(
-    cellsOf(ground.query).flags,
-    gridMarks(objects),
+    liveFlags(cellsOf(ground.query).flags, field.mines),
+    [...gridMarks(objects, new Set(field.loose)), ...decoyMarks(field.decoys)],
     {
       ...start,
       y: exeBodyY(me.y),
@@ -97,12 +123,11 @@ export function pathObjectFor(ground: AiGround, facts: AiFacts, clock: SearchClo
     },
     facts.players
   )
-  const pigs = [...facts.foes, ...facts.friends]
   const inside = me.inside === null ? null : me.inside.id
   return createPathObject(grid, start, (keep) =>
     searchRings(
       objects,
-      pigs.filter((pig) => keep === null || pig.id !== keep),
+      field.pigs.filter((pig) => keep === null || pig.id !== keep),
       inside
     ),
     clock

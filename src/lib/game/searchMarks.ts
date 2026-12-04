@@ -19,6 +19,8 @@ import { isSpawnMarker } from './spawns'
 import type { GridMark } from './searchGrid'
 import { GRID_OFFSET } from './searchGrid'
 import type { SearchRing } from './pathSearch'
+import { builtHalves } from './breakableBox'
+import type { Decoy } from './hide'
 
 /** Body type 0x1359 — kinds 1..9 (BUNKER rides with the buildings): marked per
  * search, never when the grid is built. */
@@ -49,8 +51,12 @@ const BRIDGE_ENDS = new Set(['BRIDG_C2', 'BRID2_C1', 'BRID2_C2', 'D_BRID'])
 const BRIDGE_SPANS = new Set(['BRIDGE_S', 'BRID2_S'])
 
 /** The floors and roofs of the S1 and ST building sets (`[obj+0x84]` − 2 =
- * 108..120, 143..155): 0x461D28, a ring of the corner radius. */
+ * 108..120, 143..155): 0x461D28, a ring of the corner radius once loose. */
 const FLOORS = /^(S1|ST)(F0[1-6]PPP|R0[1-6]PPP|R01PP2)$/
+
+/** Whether this model is one of the floors and roofs the arm 0x461D28 asks
+ * `[obj+0x89]` of. */
+export const isFloor = (name: string): boolean => FLOORS.test(name.toUpperCase())
 
 /** The record's half-extents, x 32 its fields 8, 9 and 10 (0x4AA942..0x4AA990
  * → 0x405650; `ai/path-search.md` § What marks a cell). */
@@ -75,13 +81,18 @@ const upper = (object: MapObject): string => object.name.toUpperCase()
 const isMarkedScenery = (name: string): boolean =>
   !BUILDINGS.has(name) && !VEHICLES.includes(name) && !PICKUPS.includes(name) && !NOTHING.has(name)
 
+/** The arm 0x461DE4's radius: 1.4 × the larger half-extent in x and z,
+ * truncated (0x461E14..0x461E36). */
+const sceneryRadius = (halfX: number, halfZ: number): number => Math.trunc((14 * Math.max(halfX, halfZ)) / 10)
+
 /**
  * **What the grid is built with** — one mark per record the object switch
  * 0x461CF9 marks (`ai/path-search.md`, the two tables under § What marks a
  * cell). `objects` are the records on the map now: a broken or collected one
- * is not drawn and not in the list.
+ * is not drawn and not in the list. `loose` are the records whose
+ * `[obj+0x89]` is 0 (lib/game/pathField.ts).
  */
-export function gridMarks(objects: readonly MapObject[]): GridMark[] {
+export function gridMarks(objects: readonly MapObject[], loose: ReadonlySet<MapObject['id']>): GridMark[] {
   const marks: GridMark[] = []
   for (const object of objects) {
     if (isSpawnMarker(object)) continue
@@ -97,18 +108,34 @@ export function gridMarks(objects: readonly MapObject[]): GridMark[] {
       marks.push({ kind: 'deckOrRing', x, y: object.y, z, radius: cornerOf(object) })
     } else if (BRIDGE_ENDS.has(name)) {
       marks.push({ kind: 'deckAndRing', x, y: object.y, z, radius: cornerOf(object) })
-    } else if (FLOORS.test(name)) {
-      // Unless `[obj+0x89]` is set — who sets it was not looked for
-      // (`ai/path-search.md` § What is still open); clear at a map's start.
-      marks.push({ kind: 'ring', x, z, radius: cornerOf(object) })
+    } else if (isFloor(name)) {
+      // Only once `[obj+0x89]` is 0 (0x461D28..0x461D30): a floor or roof as
+      // the map places it is no ring (`ai/path-search.md` § Which floors and
+      // roofs are rings).
+      if (loose.has(object.id)) marks.push({ kind: 'ring', x, z, radius: cornerOf(object) })
     } else {
       // The rest of the scenery: 1.4 × the larger half-extent in x and z
       // (0x461DE4..0x461E38).
       const [a, , c] = halves(object)
-      marks.push({ kind: 'ring', x, z, radius: Math.trunc((14 * Math.max(a, c)) / 10) })
+      marks.push({ kind: 'ring', x, z, radius: sceneryRadius(a, c) })
     }
   }
   return marks
+}
+
+/**
+ * **HIDE's decoys on the grid** — each a breakable the constructor built
+ * during the battle, which the switch sends to 0x461DE4 like the rest of the
+ * scenery, at the box its kind is built with rather than any record's
+ * (`ai/path-search.md` § The other pigs; `objects/breakable-box.md`).
+ */
+export function decoyMarks(decoys: readonly Pick<Decoy, 'model' | 'x' | 'z'>[]): GridMark[] {
+  return decoys.map((decoy) => ({
+    kind: 'ring',
+    x: Math.trunc(decoy.x) + GRID_OFFSET,
+    z: Math.trunc(decoy.z) + GRID_OFFSET,
+    radius: sceneryRadius(...builtHalves(decoy.model))
+  }))
 }
 
 /**

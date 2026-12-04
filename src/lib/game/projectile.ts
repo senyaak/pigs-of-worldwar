@@ -14,6 +14,7 @@
 
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { AIM_UNITS } from './aim'
+import type { Sink } from './waterSink'
 
 /** What one weapon throws. */
 export interface Projectile {
@@ -297,6 +298,8 @@ export interface Shot {
    * (lib/game/barrel.ts, `clearsCarrier`). A round out of a pig's own hand
    * has none. */
   carrier?: number
+  /** Its sink, once water has put it out — null before (lib/game/waterSink.ts). */
+  sink: Sink | null
 }
 
 /**
@@ -339,7 +342,8 @@ export function fireShot(
     vy: -Math.sin(pitch) * speed,
     vz: Math.cos(heading) * flat,
     age: 0,
-    life: kind.life
+    life: kind.life,
+    sink: null
   }
 }
 

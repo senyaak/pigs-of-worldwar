@@ -5,7 +5,7 @@
 
 import { originY } from '../body'
 import type { Pig } from '../game'
-import { HULL_SHAPES } from '../hullBody'
+import { HULL_SHAPES } from '../vehicles'
 import type { HullOthers } from '../hullBody'
 import { leans } from '../hullLean'
 import type { Obstacle } from '../obstacles'

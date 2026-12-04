@@ -25,12 +25,11 @@ import {
   lobBounce,
   isPlanted,
   lobOf,
-  sinkLob,
   skipOffWater,
-  shardsOf,
-  sunkAway
+  shardsOf
 } from './grenade'
 import { skipsOnWater } from './waterContact'
+import { sinkFor } from './waterSink'
 import { touchedPig } from './bodyTouch'
 import type { Lob, Lobbed } from './grenade'
 import { createShotChain } from './shotChain'
@@ -452,13 +451,13 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     }
     // …or it goes in and DOWN, and it does not go off. The quiet flag is the
     // engine's (0x437d34) — play remembered it before the binary said so,
-    // "по-моему даже не взрываться" — and the couple of seconds of sinking are
-    // the remake's, because there is nothing on these maps to sink through.
+    // "по-моему даже не взрываться" — and so is the sink: stopped dead where it
+    // touched, then 32 a frame for 25 frames (lib/game/waterSink.ts).
     // …and a ROCKET goes the same way. Play, and the exe: the water test comes
     // FIRST in the handler (0x437c74) and the douse sets the quiet flag the
     // destructor reads before anything else (0x4328c9), so nothing that goes
     // in the water goes off — contact weapon or not.
-    douseInWater(shot)
+    douseInWater(shot, level)
     emit({ kind: 'doused', at: on })
     return 'settled'
   }
@@ -620,15 +619,15 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         shot.age += delta
         // DOUSED: it is under the water and on its way down. Nothing steps it but
         // the sink — not the fuse, not the ground, not a bounce — and when its
-        // couple of seconds are up it is simply gone. The engine's quiet flag is
-        // the first thing the destructor tests and that branch spawns no effect
-        // and plays no sound (0x4328c9), so there is no blast to hold back.
-        if (shot.doused) {
+        // 25 frames are up it is simply gone (lib/game/waterSink.ts). The
+        // engine's quiet flag is the first thing the destructor tests and that
+        // branch spawns no effect and plays no sound (0x4328c9), so there is no
+        // blast to hold back.
+        if (shot.sink !== null) {
           // …and a gas canister's valve is CLOSED by the water — the quiet
           // flag's own arm (0x437d3b): no stream, and never a pop.
           world.gas?.quench(shot)
-          sinkLob(shot, delta)
-          if (sunkAway(shot)) {
+          if (sinkFor(shot, shot.sink, delta)) {
             flying.splice(i, 1)
             ended(shot)
           }

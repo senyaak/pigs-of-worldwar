@@ -50,7 +50,8 @@ const FACTS = {
   swims: false,
   thrown: null,
   planted: null,
-  crates: []
+  crates: [],
+  pathField: { pigs: [], decoys: [], mines: [], loose: [] }
 } satisfies AiFacts
 
 /** A pipe with a hand on it: nothing is answered until this spec says so. */

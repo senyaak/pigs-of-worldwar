@@ -38,6 +38,8 @@ import { PIG_RADIUS } from './obstacles'
 import { GasCloud } from './gasCloud'
 import { respondToSurface } from './contactResponse'
 import type { Touch } from './contactResponse'
+import { startSink } from './waterSink'
+import type { Sink } from './waterSink'
 
 /**
  * What a burst throws out — the shape every scattering destructor shares.
@@ -896,9 +898,8 @@ export interface Lobbed {
    * (lib/game/waterContact.ts) has the read. Nothing bounces or explodes once
    * this is set: it sinks. */
   doused: boolean
-  /** Seconds of sinking left, and only a doused one has any
-   * (`WATER_SINK_SECONDS`). */
-  sinking: number
+  /** Its sink, once water has doused it — null before (lib/game/waterSink.ts). */
+  sink: Sink | null
   /** The pig that threw or planted it — set beside `id` by `createLobs`, so
    * its blast's kills can be tallied against their attacker
    * (lib/game/events.ts, `killed`). A spec-built lob has none. */
@@ -955,7 +956,7 @@ export function lob(
     spin: { x: 0, y: 0, z: 0 },
     resting: false,
     doused: false,
-    sinking: 0
+    sink: null
   }
 }
 
@@ -1057,51 +1058,25 @@ export function skipOffWater(shot: Lobbed): void {
 export const WATER_DOUSE_EFFECT = 0x0e
 
 /**
- * **THE SINK IS THE REMAKE'S OWN, AND THE MAPS ARE WHY.** Measured over the
- * shipped water: the bed is AT the water line. Depth `height − surface` on every
- * wet sample of CAMP is 0, of BAY and ARCHI 0 at the median and 48 at the very
- * deepest — because the maps author their water flat at one height and the load
- * step raises everything under it to exactly that (`terrain.ts`). There is no
- * body of water in the collision world to sink through: the surface and the
- * bottom are the same plane, and the engine's own arm stops the thing dead there
- * (0x4A9EE0 zeroes the body's velocity through vtable slot 4, 0x4A9E50 marks it
- * finished).
- *
- * So the sink cannot come out of the terrain and it cannot come out of the exe.
- * Play asked for it plainly — "граната должна реально пару секунд тонуть, как и
- * все прожектайлы" — so a doused thing goes on DOWN, through the bed, at a slow
- * rate of its own, and is taken away when its couple of seconds are up. It is
- * presentation, it is flagged as such, and both numbers are eyework.
- */
-export const WATER_SINK_SPEED = 220
-export const WATER_SINK_SECONDS = 2
-
-/**
- * Water has doused it: no blast, no damage, and down it goes.
+ * Water has doused it, at the water line `level`: no blast, no damage, and
+ * down it goes.
  *
  * The quiet flag is the engine's (`[proj+0x84] = 1`, 0x437d34, and the
  * destructor's first test at 0x4328c9 takes the branch with no effect and no
- * sound at all). The slow descent that follows is the remake's — see above.
+ * sound at all). The douse STOPS it where it touched — 0x4A9EE0 zeroes the
+ * body's velocity and its spin — and sets the sink going (0x437D3B), 32 a frame
+ * for 25 frames (lib/game/waterSink.ts).
  */
-export function douseInWater(shot: Lobbed): void {
+export function douseInWater(shot: Lobbed, level: number): void {
   shot.doused = true
-  shot.sinking = WATER_SINK_SECONDS
+  shot.sink = startSink()
   shot.resting = false
-  // Whatever it was doing along the surface, it is not doing it under one.
+  shot.y = level
   shot.vx = 0
+  shot.vy = 0
   shot.vz = 0
-  shot.vy = WATER_SINK_SPEED
+  shot.spin = { x: 0, y: 0, z: 0 }
 }
-
-/** One frame of going down. Nothing steers it and nothing stops it — not the
- * bed, which is the same plane as the water it went into. */
-export function sinkLob(shot: Lobbed, delta: number): void {
-  shot.y += shot.vy * delta
-  shot.sinking = Math.max(0, shot.sinking - delta)
-}
-
-/** Whether it has finished sinking and can go. */
-export const sunkAway = (shot: Lobbed): boolean => shot.doused && shot.sinking <= 0
 
 /**
  * A smooth stretch of flight — the parabola, and nothing else: gravity into

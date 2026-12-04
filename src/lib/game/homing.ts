@@ -19,7 +19,14 @@
 //   crate — falling or seeking alike; in water it goes out without a burst.
 //   Forty points over a field of 2048, the burst's own effect 0x49. The touch
 //   itself hurts nothing. Its own firer is no body to it for the ten-frame
-//   launch hold, and one like any other after it.
+//   launch hold, and one like any other after it;
+// - it goes off on touching any other projectile, flying or lying, and that
+//   one takes nothing from the touch (0x438481,
+//   `weapons/projectile-contacts.md` § Meeting another projectile);
+// - an explosion that has it in reach at the moment it goes off sets it off,
+//   falling or seeking: it jumps one frame along the blast's push and bursts
+//   there (§ Meeting a blast, 0x438481;
+//   `weapons/fire/blast-push-projectile.md`, lib/game/blastSweep.ts).
 //
 // Stepped in whole frames of the battle's step, `FRAME_SECONDS`, as
 // the jetpack is and for its reason (lib/game/jetpack.ts): every per-frame
@@ -36,7 +43,9 @@
 import { FRAME_SECONDS } from './ballistics'
 import { HOMING_EFFECT_ID, burst } from './blast'
 import type { BlastWorld } from './blast'
-import { LAUNCH_HOLD, bodyMet } from './bodyTouch'
+import { LAUNCH_HOLD, bodyMet, shellTouching } from './bodyTouch'
+import { boxCorner, lastMove, strike } from './blastSweep'
+import type { Sweep } from './blastSweep'
 import type { Bodies } from './bodyTouch'
 import { blastReach } from './grenade'
 import { LOB_STEP } from './lobs'
@@ -76,6 +85,13 @@ export const ARRIVE = 0x200
  * (0x4AA100 at 0x436A36). */
 export const ARMING_GRAVITY = 10
 
+/** Its collider: the box resized to 64 on every side by the kind switch's
+ * arm for the three missiles (0x43225C, `(0, 0x40, 0x40, 0x40)`;
+ * `weapons/projectile-contacts.md` § The projectile's body), whose corner
+ * radius, √3072 ≈ 55.4, is how far past a blast's radius its sweep still
+ * finds it (lib/game/blastSweep.ts). */
+export const HOMING_CORNER = boxCorner(0x40, 0x40, 0x40)
+
 /** Whole angle units, wrapped to one turn. */
 const wrap = (angle: number): number => angle & (ANGLE_UNITS - 1)
 
@@ -110,6 +126,9 @@ export interface HomingWorld extends BlastWorld {
   random: Random
   /** Where the hand is: the missile leaves from the muzzle off it. */
   pose: Pose
+  /** Where every OTHER projectile's body is, flying or lying: touching one
+   * sets it off (0x438481, lib/game/bodyTouch.ts `shellTouching`). */
+  shells: () => readonly Point[]
 }
 
 /** The missile in the air. Game space; velocities are distances a frame. */
@@ -140,10 +159,24 @@ interface Missile {
   target: Point
   /** Who fired it, for the kills it makes. */
   by: Pig['id']
+  /** A blast's sweep has reached it: state 6 from the next frame's pump
+   * (0x438481), so it moves once more and bursts (`lastMove`). */
+  struck: boolean
 }
 
 export interface HomingState {
-  missile: { x: number; y: number; z: number; pitch: number; yaw: number; seeking: boolean; timer: number } | null
+  missile: {
+    x: number
+    y: number
+    z: number
+    vx: number
+    vy: number
+    vz: number
+    pitch: number
+    yaw: number
+    seeking: boolean
+    timer: number
+  } | null
 }
 
 export interface Homing {
@@ -159,6 +192,9 @@ export interface Homing {
    * when the pig has no posed hand, or one is still up.
    */
   fire(pig: Pig, aim: number, charge: number, target: Point): boolean
+  /** A blast went off: its one sweep, which reaches the missile in flight
+   * (lib/game/blastSweep.ts) and sets it off. */
+  blasted(sweep: Sweep): void
   /** Whether one is in the air — what the turn waits on. */
   live(): boolean
   update(delta: number): void
@@ -238,6 +274,11 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
       blow(one)
       return true
     }
+    // …and any other projectile (0x4382DE → 0x438401 → 0x438481).
+    if (shellTouching(one, world.shells())) {
+      blow(one)
+      return true
+    }
     return false
   }
 
@@ -300,7 +341,8 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
         seeking: false,
         fuse: SEEK_FRAMES + Math.floor(world.random() * (SEEK_JITTER + 1)),
         target: { x: target.x, y: target.y, z: target.z },
-        by: pig.id
+        by: pig.id,
+        struck: false
       }
       aim(missile)
       carry = 0
@@ -316,6 +358,11 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
       if (from === null) return false
       return homing.launch(pig, from, angle, charge, target)
     },
+    blasted(sweep) {
+      // Row 35's a2 of 4 sets it off in any state, the arming fall included
+      // (0x438481), after the push the sweep has already added (`strike`).
+      if (missile !== null && strike(sweep, missile, HOMING_CORNER)) missile.struck = true
+    },
     live: () => missile !== null,
     update(delta) {
       if (!missile) {
@@ -325,7 +372,10 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
       carry += delta
       while (missile && carry >= FRAME_SECONDS) {
         carry -= FRAME_SECONDS
-        step(missile)
+        if (missile.struck) {
+          lastMove(missile, world.query)
+          blow(missile)
+        } else step(missile)
       }
     },
     state: () => ({
@@ -334,6 +384,9 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
             x: missile.x,
             y: missile.y,
             z: missile.z,
+            vx: missile.vx,
+            vy: missile.vy,
+            vz: missile.vz,
             pitch: missile.pitch,
             yaw: missile.yaw,
             seeking: missile.seeking,

@@ -60,6 +60,7 @@ import type { Bullets } from './bullets'
 import { createLobs } from './lobs'
 import type { Lobs } from './lobs'
 import type { Lobbed } from './grenade'
+import type { Sink } from './waterSink'
 import { birthPose } from './projectilePose'
 import { createMines } from './mines'
 import type { Mines } from './mines'
@@ -106,7 +107,7 @@ import { createBonePose } from './bonePose'
 import type { BonePose } from './bonePose'
 import type { BattleSnapshot, DescentShot, FlightShot, LobShot, PigShot } from './snapshot'
 import type { ClipFrames } from './clipPose'
-import type { Pose } from './pose'
+import type { Point, Pose } from './pose'
 import type { Bone } from '../formats/hir'
 import { handling } from './events'
 import type { BattleBus } from './events'
@@ -801,18 +802,74 @@ export function createEngine(parts: EngineParts): Engine {
   // (lib/game/blastSweep.ts): hung on the bus here, once the jetpack exists.
   bus.on(handling({ blasted: (sweep) => jetpack.blasted(sweep) }))
 
+  /** Every projectile's body a missile can touch but the two missiles' own:
+   * the bullets and the lobs, flying or lying, and the jetpack's pack — none
+   * the water has put out, which is out of the physics while it sinks (bit 0
+   * of `[body+0x44]`, 0x437D57..0x437D60; `weapons/projectile-contacts.md`). */
+  const shells = (): Point[] => {
+    const out: Point[] = []
+    for (const one of shots.live()) if (one.sink === null) out.push(one)
+    for (const one of grenades.all()) if (!one.doused) out.push(one)
+    const pack = jetpack.state().pack
+    if (pack !== null && pack.sinking === 0) out.push(pack)
+    return out
+  }
+
   /** …and the GUIDED MISSILE, flown off the acting pig's muzzle and steered by
-   * the battle's own walk keys (lib/game/guided.ts). */
+   * the battle's own walk keys (lib/game/guided.ts). It goes off on touching
+   * any other projectile, the homing missile's included (0x438481). */
   const guided = createGuided(
-    { pigs, targets, present, training, fling, groundNormal, soak, buildings, query, obstacles, crates, mines, random, pose },
+    {
+      pigs,
+      targets,
+      present,
+      training,
+      fling,
+      groundNormal,
+      soak,
+      buildings,
+      query,
+      obstacles,
+      crates,
+      mines,
+      random,
+      pose,
+      shells: () => {
+        const other = homing.state().missile
+        return other === null ? shells() : [...shells(), other]
+      }
+    },
     bus.emit
   )
   /** …and the HOMING MISSILE, fired off the same muzzle at the target 34's
    * targeting view placed (lib/game/homing.ts, lib/game/homingAim.ts). */
   const homing = createHoming(
-    { pigs, targets, present, training, fling, groundNormal, soak, buildings, query, obstacles, crates, mines, random, pose },
+    {
+      pigs,
+      targets,
+      present,
+      training,
+      fling,
+      groundNormal,
+      soak,
+      buildings,
+      query,
+      obstacles,
+      crates,
+      mines,
+      random,
+      pose,
+      shells: () => {
+        const other = guided.state().missile
+        return other === null ? shells() : [...shells(), other]
+      }
+    },
     bus.emit
   )
+  // …and every blast's one sweep reaches either missile in flight and sets it
+  // off (lib/game/blastSweep.ts).
+  bus.on(handling({ blasted: (sweep) => guided.blasted(sweep) }))
+  bus.on(handling({ blasted: (sweep) => homing.blasted(sweep) }))
 
   /** The level's opening. A map whose squad has no canopy stands on its markers
    * instead, which is what `NO_DROP_IN` is. */
@@ -829,13 +886,13 @@ export function createEngine(parts: EngineParts): Engine {
   // Every hull leans onto the ground it was placed on, as it is built
   // (lib/game/hullLean.ts).
   leanBuilt(indoors.all(), (x, z) => query.height(x, z))
-  // …and then is set down on the ground under its probes, and its box in the
-  // collision world with it (0x49E241, after the four leans;
-  // lib/game/hullSetDown.ts). Nobody is inside yet.
+  // …and then is set down on the ground under its probes, and its body in the
+  // collision world with it, leaned as it now is (0x49E241, after the four
+  // leans; lib/game/hullSetDown.ts, lib/game/obstacles.ts). Nobody is inside yet.
   for (const one of indoors.all()) {
     if (!leans(one)) continue
     indoors.driveTo(one, setDownInPlace(one, (x, z) => query.height(x, z)), [])
-    obstacles.moveTo(one.id, one.box)
+    obstacles.moveTo(one.id, { ...one.box, tilt: one.lean })
   }
   // …and the pigs that open the level already inside one, after the disguise
   // above, as the exe orders the two (0x4A6837, 0x4A6842; lib/game/startInside.ts).
@@ -913,6 +970,7 @@ export function createEngine(parts: EngineParts): Engine {
     proving: isProvingGround(world.map),
     /** What ENDS the mission (lib/game/endOfGame.ts). */
     targetsLeft,
+    targets,
     onChanged,
     bus,
     random,
@@ -1016,23 +1074,23 @@ export function createEngine(parts: EngineParts): Engine {
     vy: number
     vz: number
     fuse?: number
-    doused?: boolean
+    sink: Sink | null
   }): FlightShot => ({
     id: one.id,
     skill: one.skill,
     // A bullet has no fuse, a rocket's is infinite, and a DOUSED one has
-    // stopped — nothing steps it but the sink (lib/game/lobs.ts). All three
+    // stopped — nothing steps it but the sink (lib/game/waterSink.ts). All three
     // travel as −1, so nothing downstream has to know which it was
     // (lib/game/snapshot.ts).
     fuse:
-      one.fuse !== undefined && Number.isFinite(one.fuse) && one.doused !== true ? one.fuse : -1,
+      one.fuse !== undefined && Number.isFinite(one.fuse) && one.sink === null ? one.fuse : -1,
     x: one.x,
     y: one.y,
     z: one.z,
     vx: one.vx,
     vy: one.vy,
     vz: one.vz,
-    sinking: one.doused === true
+    sinking: one.sink !== null
   })
 
   /** …and a lob's, with the pose it was born in (lib/game/projectilePose.ts). */

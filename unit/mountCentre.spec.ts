@@ -9,7 +9,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { HULL_SHAPES } from '../src/lib/game/hullBody'
+import { HULL_SHAPES } from '../src/lib/game/vehicles'
 import { levelLean } from '../src/lib/game/hullLean'
 import type { Ground } from '../src/lib/game/hullLean'
 import { setDownBody, setDownBox, setDownInPlace } from '../src/lib/game/hullSetDown'

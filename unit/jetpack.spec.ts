@@ -25,14 +25,13 @@ import {
   PACK_FORCE,
   PilotPhase,
   RIDE_LIMIT,
-  SINK_FRAMES,
-  SINK_STEP,
   THROW_LIFT,
   THRUST,
   THRUST_FRAMES,
   createJetpack
 } from '../src/lib/game/jetpack'
 import type { JetpackWorld } from '../src/lib/game/jetpack'
+import { SINK_FRAMES, SINK_STEP } from '../src/lib/game/waterSink'
 import { NO_OBSTACLES, PIG_RADIUS } from '../src/lib/game/obstacles'
 import { TOUCH_REACH, crateTouching } from '../src/lib/game/bodyTouch'
 import { createAirDrops } from '../src/lib/game/airDrop'

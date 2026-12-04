@@ -34,6 +34,7 @@ import type { MapCells } from './mapCells'
 import type { Fallback } from './fallbackSpot'
 import type { Obstacle } from './obstacles'
 import type { Kind } from './lister'
+import type { PathField } from './pathField'
 
 /** A pig as the brain SEES one — a position and a health bar, which is what
  * the screen shows a player about anybody else's pig. `y` is the SOLES,
@@ -251,6 +252,10 @@ export interface AiFacts {
   /** The crates still on the ground: what walking over one would hand out —
    * a skill and rounds, or health when `skill` is null. */
   crates: { x: number; z: number; skill: number | null; amount: number }[]
+  /** What the computer's path grid reads of the field as it now stands: the
+   * other pigs drawn, the decoys, the mines the battle has changed and the
+   * floors knocked loose (lib/game/pathField.ts). */
+  pathField: PathField
 }
 
 /**

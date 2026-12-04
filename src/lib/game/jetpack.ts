@@ -51,8 +51,9 @@ import type { DropState } from './parachute'
 import { WORLD_LIMIT, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import { skipsOnWater } from './waterContact'
+import { SINK_FRAMES, SINK_STEP } from './waterSink'
 import { bodyMet } from './bodyTouch'
-import { boxCorner, reaches, sweepPush } from './blastSweep'
+import { boxCorner, lastMove, strike } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import type { Bodies } from './bodyTouch'
 import { LOB_STEP } from './lobs'
@@ -111,14 +112,6 @@ export const PACK_DAMAGE = 2560
 /** The pilot is lifted 180 off the pack before it is thrown (0x434F2D) —
  * and by the same 180 when the water puts the pack out (0x437D98). */
 export const THROW_LIFT = fromExeY(180)
-
-/** A doused pack SINKS: the body's y lowered by 0x20 every frame
- * (0x435FA8..0x435FE0) for the 0x19 frames the douse sets its counter to
- * (`[pack+0x86] = 0x19`, 0x437D34), and at zero it is finished, quietly
- * (state 6, 0x435FF0; Detonate's quiet tail 0x4357F9). A height, so through
- * `fromExeY`. */
-export const SINK_STEP = fromExeY(0x20)
-export const SINK_FRAMES = 0x19
 
 /** Letting go (0x435CD3..0x435DAB): the pack turns round, jumps 356 along
  * the new heading and is SET going at half its launch speed. */
@@ -389,18 +382,11 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
    * world update's physics moves the pack along it (0x410DE0), then the pump
    * delivers the blast's contact, state 6 (0x4383F6 → 0x43845C), and the
    * destructor bursts it there (0x434E48) —
-   * `weapons/fire/blast-push-projectile.md` § A missile in flight. The ground
-   * stops the move where the step's own contact would, as at a landing
-   * (0x437F31). A move that ends in WATER bursts here too: whether that
-   * frame's water contact (the douse, 0x437CCE, which asks no state) reaches
-   * the handler before the blast's state 6 is not read, so the order is a
-   * `[gap]` (docs/facts/weapons/jetpack.md).
+   * `weapons/fire/blast-push-projectile.md` § A missile in flight;
+   * `lastMove` (lib/game/blastSweep.ts) says what stops it.
    */
   const blown = (one: Pack): void => {
-    one.x += one.vx
-    one.y += one.vy
-    one.z += one.vz
-    one.y = Math.min(one.y, world.query.height(one.x, one.z))
+    lastMove(one, world.query)
     end(one)
   }
 
@@ -561,15 +547,10 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       // `[body+0x44]`, 0x437D57..0x437D60), and the sweep's candidates skip
       // that bit (0x406A3F).
       if (pack === null || pack.sinking > 0) return
-      if (!reaches(sweep, pack, PACK_CORNER)) return
-      // The push lands whatever the state — it is the sweep's, not the
-      // handler's (0x40A364) — and the effect arm sets state 6 in any state
-      // but 6, for kind 47 alone (0x4383E6..0x4383F6 → 0x43845C).
-      const push = sweepPush(sweep, pack)
-      pack.vx += push.vx
-      pack.vy += push.vy
-      pack.vz += push.vz
-      pack.struck = true
+      // The push lands whatever the state (`strike`), and the effect arm sets
+      // state 6 in any state but 6, for kind 47 alone (0x4383E6..0x4383F6 →
+      // 0x43845C).
+      if (strike(sweep, pack, PACK_CORNER)) pack.struck = true
     },
     rides: (pig) => pack !== null && pack.pilot === pig,
     holds: (pig) => (pack !== null && pack.pilot === pig) || (canopy !== null && canopy.pig === pig),

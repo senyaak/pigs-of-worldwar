@@ -202,7 +202,8 @@ const world = (over: {
   solids: () => over.solids ?? [],
   thrown: over.thrown ?? null,
   planted: over.planted ?? null,
-  crates: over.crates ?? []
+  crates: over.crates ?? [],
+  pathField: { pigs: [], decoys: [], mines: [], loose: [] }
 })
 }
 
