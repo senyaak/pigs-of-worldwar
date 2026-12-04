@@ -19,14 +19,16 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
-import { beginTurn, holding, warp } from '../controller'
+import { beginTurn, holding, press, release, warp } from '../controller'
 import { openBattle } from '../load'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { parsePog } from '../../src/lib/formats/pog'
 import { parseTim } from '../../src/lib/formats/tim'
 import { TerrainQuery } from '../../src/lib/game/terrain'
-import { SHADOW_ALPHA, SHADOW_ARCHIVE } from '../../src/lib/game/shadow'
+import { PICKUP_MODELS, SHADOW_ALPHA, SHADOW_ARCHIVE } from '../../src/lib/game/shadow'
+import { SKILL } from '../../src/lib/game/skills'
+import { vehicleKind } from '../../src/lib/game/vehicles'
 
 const MINE = 35
 /** Clip 77 of `Chars/mcap.mad`, the archive's own "Lay Mine" (lib/game/grenade.ts). */
@@ -291,5 +293,176 @@ test('a pig on flat ground has a disc 98 across under it, and so does a laid min
   expect(mineSide).toBe(72)
   for (const width of [mine.across, mine.down]) expect(Math.abs(width - discOf(72))).toBeLessThan(4)
   expect(mine.off).toBeLessThan(6)
+  expect(app.errors()).toEqual([])
+})
+
+/** The pig shadows near a spot (game x, z): world z is the game's −z
+ * (docs/facts/space-and-scale.md). */
+const pigShadowsAt = async (page: Page, at: { x: number; z: number }): Promise<Shadow[]> =>
+  (await shadows(page)).filter((one) => one.of.startsWith('pig:') && Math.hypot(one.x - at.x, one.z + at.z) < 5)
+
+test('a pig in front of its disc covers it', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  const place = flatPlace()
+  await openBattle(page)
+  await beginTurn(page)
+  await warp(page, place.x, place.z, 0)
+  await expect
+    .poll(async () => (await pigShadowsAt(page, place)).length, { message: 'a shadow under the pig where it was put' })
+    .toBe(1)
+
+  // exe: library/shadow.md § What the library does with it — the disc goes
+  // down after the landscape, among the models by depth, the depth tested
+  // and written: a pig between the eye and the disc covers it. From 300 above,
+  // the pig stands between the eye and the middle of its own disc, so every
+  // pixel the pig is drawn on there must be the same with the shadows and
+  // without; around the pig, the disc still darkens the ground.
+  await pause(page, true)
+  let seen: { under: number; unchanged: number }
+  try {
+    const spot = (await pigShadowsAt(page, place))[0]
+    if (!spot) throw new Error('the pig’s shadow went')
+    seen = await page.evaluate((spot) => {
+      const { debug } = window.pow!
+      if (!debug) throw new Error('no battle scene is up')
+      const at = { x: spot.x, y: spot.y, z: spot.z }
+      const eye = { x: at.x, y: at.y + 300, z: at.z + 0.01 }
+      const { view, projection, width, height } = debug.lensFrom(eye, at)
+      const through = (m: number[], v: number[]): number[] =>
+        [0, 1, 2, 3].map((row) => m[row] * v[0] + m[row + 4] * v[1] + m[row + 8] * v[2] + m[row + 12] * v[3])
+      const pixel = (x: number, y: number, z: number): { x: number; y: number } => {
+        const clip = through(projection, through(view, [x, y, z, 1]))
+        return { x: ((clip[0] / clip[3] + 1) / 2) * width, y: ((1 - clip[1] / clip[3]) / 2) * height }
+      }
+      const centre = pixel(at.x, at.y, at.z)
+      const perPixel = 50 / Math.abs(pixel(at.x + 50, at.y, at.z).x - centre.x)
+      // Inside the disc, well clear of its rim: 0.4 of its half-side.
+      const reach = Math.floor((0.4 * spot.side) / perPixel)
+      const spots: [number, number][] = []
+      for (let dy = -reach; dy <= reach; dy += 2) {
+        for (let dx = -reach; dx <= reach; dx += 2) {
+          if (Math.hypot(dx, dy) <= reach) spots.push([Math.round(centre.x) + dx, Math.round(centre.y) + dy])
+        }
+      }
+      debug.paintActing(true)
+      debug.paintShadows(true)
+      const pigLit = debug.pixelsFrom(eye, at, spots)
+      debug.paintShadows(false)
+      const pigBare = debug.pixelsFrom(eye, at, spots)
+      debug.paintActing(false)
+      const groundBare = debug.pixelsFrom(eye, at, spots)
+      debug.paintShadows(true)
+      const groundLit = debug.pixelsFrom(eye, at, spots)
+      debug.paintActing(true)
+      const differs = (a: number[], b: number[], by: number): boolean =>
+        Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > by
+      // Where the disc darkens the bare ground, and the pig is drawn over it.
+      let under = 0
+      let unchanged = 0
+      for (let i = 0; i < spots.length; i++) {
+        if (!differs(groundLit[i], groundBare[i], 30)) continue
+        if (!differs(pigBare[i], groundBare[i], 30)) continue
+        under++
+        if (!differs(pigLit[i], pigBare[i], 3)) unchanged++
+      }
+      return { under, unchanged }
+    }, spot)
+  } finally {
+    await pause(page, false)
+  }
+  // The pig stands over its disc's middle, from above: pixels the disc
+  // darkens on the bare ground, and the pig is drawn on.
+  expect(seen.under).toBeGreaterThan(20)
+  // There the disc does not show through the pig. A few of the pig's feet may
+  // stand in the disc's own depth; the body covers it.
+  expect(seen.unchanged / seen.under).toBeGreaterThan(0.9)
+  expect(app.errors()).toEqual([])
+})
+
+test('no shadow under the pig on turn in the rifle view, nor under a removed pig', async ({ app }) => {
+  test.setTimeout(120_000)
+  const { page } = app
+  // LIBERATE: both squads on the ground from the start
+  // (e2e/002/flungmesh.spec.ts throws one of the other side's).
+  await openBattle(page, 'LIBERATE')
+  const here = await page.evaluate(() => window.pow!.debug!.currentPig())
+  await expect
+    .poll(async () => (await pigShadowsAt(page, here)).length, { message: 'a shadow under the pig on turn' })
+    .toBe(1)
+  const acting = (await pigShadowsAt(page, here))[0].of
+  const others = (await shadows(page)).filter((one) => one.of.startsWith('pig:') && one.of !== acting)
+  expect(others.length, 'other pigs on the map lay theirs').toBeGreaterThan(0)
+
+  // THE RIFLE VIEW. exe: library/shadow.md § A pig — the object loop skips
+  // `Pig::Draw` for the pig on turn while the camera is in mode 0x0E, the
+  // rifle cam (0x44E2B3, 0x44E3DC): no shadow under it; every other pig keeps
+  // its own.
+  expect(await page.evaluate((skill) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(skill), SKILL.RIFLE)).toBe(true)
+  await expect.poll(() => holding(page)).toBe(SKILL.RIFLE)
+  await press(page, 'aimMode')
+  try {
+    await expect.poll(() => page.evaluate(() => window.pow!.debug!.view()), { message: 'the rifle view' }).toBe('scope')
+    const scoped = await shadows(page)
+    expect(scoped.filter((one) => one.of === acting)).toEqual([])
+    expect(scoped.filter((one) => one.of.startsWith('pig:')).length).toBe(others.length)
+  } finally {
+    await release(page, 'aimMode')
+  }
+  // …and out of it, it lays one again.
+  await expect.poll(() => page.evaluate(() => window.pow!.debug!.view())).not.toBe('scope')
+  await expect.poll(async () => (await shadows(page)).filter((one) => one.of === acting).length).toBe(1)
+
+  // A REMOVED pig. exe: § A pig — `Pig::Draw` returns at once for a pig whose
+  // state `[pig+0x2EC]` is 8, removed (0x440A34): nothing drawn, no shadow.
+  // Here that is a death played out: the body comes off the scene and the
+  // boots go down (three/battle/listeners.ts, `remains`).
+  const gone = others[0].of
+  const id = Number(gone.slice('pig:'.length))
+  await page.evaluate((id) => window.pow!.debug!.fell(id), id)
+  await expect
+    .poll(() => page.evaluate(() => window.pow!.debug!.remains()), { timeout: 15_000, message: 'its death plays out' })
+    .toBe(1)
+  expect((await shadows(page)).filter((one) => one.of === gone)).toEqual([])
+  expect(await page.evaluate((id) => window.pow!.debug!.nodeAt(id), id), 'off the drawn pigs').toBeNull()
+  expect(app.errors()).toEqual([])
+})
+
+test('no shadow under a vehicle, a building, a prop or a tree', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  // OASIS: tanks, buildings, palms and props among its records
+  // (e2e/002/hull-lean.spec.ts parks on its tanks).
+  await openBattle(page, 'OASIS')
+  await expect
+    .poll(async () => (await shadows(page)).filter((one) => one.of.startsWith('pig:')).length, {
+      message: 'the pigs lay theirs'
+    })
+    .toBeGreaterThan(0)
+  const records = (await page.evaluate(() => window.pow!.debug!.props().at)).filter((one) => one.visible)
+  const pickups = records.filter((one) => PICKUP_MODELS.has(one.name.toUpperCase()))
+  const rest = records.filter((one) => !PICKUP_MODELS.has(one.name.toUpperCase()))
+  // The map is what this spec thinks: vehicles, and more than them that is
+  // not a pickup.
+  expect(rest.filter((one) => vehicleKind(one.name) !== null).length).toBeGreaterThan(0)
+  expect(rest.filter((one) => vehicleKind(one.name) === null).length).toBeGreaterThan(10)
+
+  // exe: library/shadow.md § A pickup and a projectile — every type the
+  // generic draw 0x45E110 takes but a pickup (0x45E25B) and a projectile
+  // (0x45E267) leaves at 0x45E26A with no shadow: a vehicle (0x44E476), a
+  // building (0x44E486), a breakable and the rest.
+  const cast = await shadows(page)
+  for (const one of cast) {
+    expect(one.of, 'only a pig, a pickup or a projectile casts one').toMatch(
+      /^(pig:\d+|pickup:\d+|shot:\d+|lob:\d+|missile|pack|laid:\d+|trodden:\d+)$/
+    )
+  }
+  const under = (record: { x: number; z: number }): Shadow[] =>
+    cast.filter((one) => Math.hypot(one.x - record.x, one.z + record.z) < 2)
+  for (const record of rest) expect(under(record), `a shadow under ${record.name}`).toEqual([])
+  // …and each pickup standing has its own, which is what proves the records
+  // were looked at at all.
+  expect(cast.filter((one) => one.of.startsWith('pickup:')).length).toBe(pickups.length)
+  for (const record of pickups) expect(under(record).length, `the shadow under ${record.name}`).toBe(1)
   expect(app.errors()).toEqual([])
 })
