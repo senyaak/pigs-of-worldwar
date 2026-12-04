@@ -5,8 +5,9 @@ Skill 34. No class kit holds it; placed crates hand it over (crate byte 31,
 presses, `lib/game/targetView.ts` the view, `lib/game/homingAim.ts` the two
 held for the battle, and `lib/game/homing.ts` the flight; the fire ladder
 answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
-`unit/homing.spec.ts`, `unit/snapObjects.spec.ts`, `unit/targetView.spec.ts`,
-`e2e/002/homing-view.spec.ts`.
+`unit/homing.spec.ts`, `unit/homingScreen.spec.ts`, `unit/snapObjects.spec.ts`,
+`unit/targetView.spec.ts`, `e2e/002/homing-view.spec.ts`,
+`e2e/002/rocket-model.spec.ts`.
 
 - `[exe]` **Taking it in hand opens a targeting view** — the camera goes up
   over the field (mode 9) and stays up until a target is placed or the
@@ -102,10 +103,35 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
 - `[exe]` **The view itself** — where the camera comes to rest, the cursor
   the pad moves and the point the placing press takes — is the targeting
   view of [../camera.md](../camera.md), built as `lib/game/targetView.ts`.
+- `[exe]` **It flies as `WE_ROCKT`, nose first**: object 423, whose row of
+  the name table is the mesh the 15 ROCKET's and the 16 GUIDED MISSILE's
+  rows name (`weapons/missiles.md`, the rows table), and kind 35's row +0x26
+  is 1 (0x4C25CE), so its body is turned to each frame's movement
+  (`weapons/fire/projectile-pose.md`; [projectile-models.md](projectile-models.md)).
+  `PROJECTILE_MODEL` in `lib/game/ammo.ts`, drawn by `three/rocketArt.ts`.
+- `[exe]` **Its launch is `L_ROC` at volume 100, pitch 90** — the ROCKET's
+  sample a tenth under the ROCKET's own pitch, the GUIDED MISSILE's a tenth
+  over (0x47AFE6). **Its burst is `E_1` at 100/100**, the destructors'
+  shared tail (0x43338A). `homing` and `blast` in
+  `renderer/src/audio/battle.ts`.
+- `[exe]` **The camera rides it in mode 0x0A** from the fire (0x49EC20 at
+  0x47AFE6): 5000 from a point 1024 ahead of the missile, 45° above it, and
+  45° round from straight behind, all turned by the missile's own yaw
+  (`weapons/missiles.md` § Camera mode 0x0A, 0x4A444F, 0x4D9564) — the
+  jetpack's view, on the missile instead of a pig, looking at the missile
+  itself with nothing added above it. `lib/game/jetCamera.ts`, `rideJet` in
+  `three/chase.ts`.
+- `[gap]` **Its trail is not drawn.** Kinds 34, 35 and 46 hang effect 0x14
+  off the missile at the offset (0, −0xC8, 0) (0x4367AD), and the call's
+  ninth argument is 1, so 0x48A3D0 turns that offset by the missile's body
+  matrix (0x48A428..0x48A488; 0x4182A0 is `M·v`): with the body turned to
+  the movement, that is 200 BEHIND the missile along its flight, not 200
+  above it as `weapons/fire/constructor-other-switch.md` has it. The note
+  is corrected and the trail built for the three missiles together
+  (senyaak/pigs-of-worldwar#452).
 - `[gap]` **Not built yet** (senyaak/pigs-of-worldwar#52): the marker the
   placement leaves (effect 5 at the target, 0x493A4F — what it looks like is
-  not read, `weapons/targeting.md` § Still open), and the missile on screen:
-  its model, trail, launch and burst sounds, and camera mode 0x0A riding it.
+  not read, `weapons/targeting.md` § Still open).
 - `[gap]` **Whether the skill menu opens while the view is up** is not read:
   the menu's key is not followed to the handler that answers it, so it is
   not known whether 0x495690 standing in for 0x492820 (0x4916DA) takes it

@@ -207,7 +207,7 @@ export const exposeDebug = (core: SceneCore): void => {
       return { x, y, z }
     },
     rocketMeshes: () =>
-      [...core.rocketArt.drawn(), ...core.missileRocket.drawn()].map(({ name, at, nose, side, box }) => {
+      [...core.rocketArt.drawn(), ...core.missileRocket.drawn(), ...core.homingRocket.drawn()].map(({ name, at, nose, side, box }) => {
         const world = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
         const pointing = new THREE.Vector3(nose.x, nose.y, nose.z).transformDirection(root.matrixWorld)
         const across = new THREE.Vector3(side.x, side.y, side.z).transformDirection(root.matrixWorld)
@@ -224,6 +224,7 @@ export const exposeDebug = (core: SceneCore): void => {
     paintRockets: (live) => {
       core.rocketArt.show(live)
       core.missileRocket.show(live)
+      core.homingRocket.show(live)
     },
     shotSpheres: () => [...core.bulletArt.drawn(), ...core.missileArt.drawn()],
     marks: () =>

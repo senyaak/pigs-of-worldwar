@@ -50,8 +50,9 @@ import type { CrateContact } from './bodyTouch'
 import type { Jetpack } from './jetpack'
 import { createGuided } from './guided'
 import type { Guided, GuidedState } from './guided'
-import { createHoming } from './homing'
-import type { Homing } from './homing'
+import { ARMING_FRAMES, createHoming } from './homing'
+import type { Homing, HomingState } from './homing'
+import { HOMING_SKILL, headingOfYaw } from './targeting'
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { SKILL } from './skills'
 import type { Hides } from './hide'
@@ -106,7 +107,7 @@ import { DEFAULT_SEED, seeded } from './random'
 import type { BrainPort } from './brainPort'
 import { createBonePose } from './bonePose'
 import type { BonePose } from './bonePose'
-import type { BattleSnapshot, DescentShot, FlightShot, LobShot, PigShot } from './snapshot'
+import type { BattleSnapshot, DescentShot, FlightShot, HomingShot, LobShot, PigShot } from './snapshot'
 import type { ClipFrames } from './clipPose'
 import type { Point, Pose } from './pose'
 import type { Bone } from '../formats/hir'
@@ -1079,6 +1080,27 @@ export function createEngine(parts: EngineParts): Engine {
           sinking: false
         }
 
+  /** The homing missile as it is drawn and ridden: a flight like the guided
+   * one, its fuse what is left of the arming and the seek, and its heading its
+   * own yaw — what camera mode 0x0A turns by (0x4A444F, lib/game/homing.ts). */
+  const homingOf = (one: HomingState['missile']): HomingShot | null =>
+    one === null
+      ? null
+      : {
+          id: 0,
+          skill: HOMING_SKILL,
+          fuse: Math.max(0, (one.seeking ? 0 : ARMING_FRAMES) + one.fuse - one.timer) * FRAME_SECONDS,
+          x: one.x,
+          y: one.y,
+          z: one.z,
+          vx: fromExeSpeed(one.vx),
+          vy: fromExeSpeed(one.vy),
+          vz: fromExeSpeed(one.vz),
+          // Doused, it is gone on the same step (lib/game/homing.ts `touch`).
+          sinking: false,
+          heading: headingOfYaw(one.yaw)
+        }
+
   const flightOf = (one: {
     id: number
     skill: number
@@ -1187,6 +1209,7 @@ export function createEngine(parts: EngineParts): Engine {
         tracked: grenades.head()?.id ?? null,
         missile: missileOf(guided.state().missile),
         handRow: view.handRow,
+        homing: homingOf(homing.state().missile),
         jetpack: jetpack.state(),
         airships: [...airships.all()],
         crates: airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),

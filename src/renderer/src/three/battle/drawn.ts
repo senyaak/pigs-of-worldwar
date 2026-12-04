@@ -43,6 +43,8 @@ export const marks = (core: SceneCore): [unknown, Point][] => {
   for (const lob of at.lobs) out.push([`lob:${lob.id}`, lob])
   // There is only ever one guided missile, so it needs no number either.
   if (at.missile) out.push(['missile', at.missile])
+  // …and only ever one homing missile.
+  if (at.homing) out.push(['homing', at.homing])
   // …and only ever one jetpack's pack.
   if (at.jetpack.pack) out.push(['pack', at.jetpack.pack])
   // A crate only moves DOWN, and `raise` is the only thing that reads it.

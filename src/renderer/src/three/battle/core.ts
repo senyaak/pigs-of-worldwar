@@ -83,6 +83,9 @@ export interface SceneCore {
   missileArt: BulletArt
   /** …and its body, `WE_ROCKT` (three/rocketArt.ts). */
   missileRocket: RocketArt
+  /** The HOMING MISSILE's body, `WE_ROCKT` nose first (three/rocketArt.ts,
+   * lib/game/homing.ts). Its trail is not drawn yet. */
+  homingRocket: RocketArt
   /** 50 JETPACK drawn (three/jetpackArt.ts). */
   jetpackArt: JetpackArt
   mineArt: MineArt

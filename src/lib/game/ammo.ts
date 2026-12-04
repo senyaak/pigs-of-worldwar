@@ -137,11 +137,12 @@ export const REMAINS_MODEL = 'BOOTS'
 // the hand for skill 30 is model 28, `grenlau`, the LAUNCHER
 // (`weapons/hand-models.md`), so without this a launched grenade would fly as a
 // second launcher.
-// The ROCKET's round is row **434** and the GUIDED MISSILE row **422**, both
-// `WE_ROCKT` (`weapons/missiles.md`, the rows table; `objects/name-table.md`,
-// 0x4D9680) — one rocket mesh for the three missiles. What is in the hand for
-// both is model 29, `rocklau`, the LAUNCHER, so without this the round was a
-// sphere of its kind's body size (three/shots.ts).
+// The ROCKET's round is row **434**, the GUIDED MISSILE row **422** and the
+// HOMING MISSILE row **423**, all `WE_ROCKT` (`weapons/missiles.md`, the rows
+// table; `objects/name-table.md`, 0x4D9680) — one rocket mesh for the three
+// missiles. What is in the hand for all three is model 29, `rocklau`, the
+// LAUNCHER, so without this the round was a sphere of its kind's body size
+// (three/shots.ts).
 // The two mines a pig LAYS, 35 and 36, are rows **426 and 427**, both
 // `WE_APMIN`: the laying projectile is kind 38 or 39 and its id is the kind
 // plus 0x184 (`weapons/laid-mine-draw.md`, 0x431F8A), which the name table
@@ -169,6 +170,7 @@ export const PROJECTILE_MODEL: Record<number, string> = {
   29: 'WE_BAZZ',
   30: 'WE_ROLL',
   33: 'WE_BALL',
+  34: 'WE_ROCKT',
   35: 'WE_APMIN',
   36: 'WE_APMIN',
   50: 'RPACK',

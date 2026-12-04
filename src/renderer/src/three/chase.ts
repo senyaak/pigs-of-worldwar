@@ -347,7 +347,7 @@ export const SCOPE_BONE = 5
  * | - | - | - |
  * | **6 PISTOL, 11 SNIPER RIFLE, 12, 13, 15, 17, 18** | **mode 1** | 3072, level, no swing — and its handler only AIMS (`watch`) |
  * | **19..27 GRENADES, 28 MORTAR, 29 BAZOOKA, 30..33, 39..44, 47..49** | **mode 0x0B** | **3000, level, no swing** (`pursue`) |
- * | 34, 50 JETPACK | mode 0x0A | 5000 at 45° above and 45° round — `jet`, on the jetpack's pig (lib/game/jetCamera.ts); 34's is not built |
+ * | 34, 50 JETPACK | mode 0x0A | 5000 at 45° above and 45° round — `jet` on the jetpack's pig, `rideJet` on the homing missile (lib/game/jetCamera.ts) |
  * | 51 SUICIDE | mode 2 | 7500, level — not built |
  * | **7 RIFLE**, 8, 9 MACHINE GUN, 10 HEAVY M-GUN, 14, 16, 35..38, 45, 46, 52..55, 60, 61 | nothing | — |
  *
@@ -616,6 +616,10 @@ export type View =
   /** Far back, high and round to one side, looking ahead of him: a pig on a
    * JETPACK — the exe's mode 0x0A (lib/game/jetCamera.ts). */
   | 'jet'
+  /** …and the same mode 0x0A on 34 HOMING MISSILE: the fire arm hands the
+   * camera the missile (0x49EC20 at 0x47AFE6), whose own yaw it turns by and
+   * whose own position it looks ahead of (lib/game/jetCamera.ts). */
+  | 'rideJet'
   /** Mode 4's BLADE row on a ridden guided missile: 1500 out under 19.7°,
    * aimed at the missile itself (lib/game/handRow.ts). */
   | 'rideBlade'
@@ -731,6 +735,20 @@ const RIG: Record<
     pitch: JET_PITCH,
     ahead: JET_AHEAD,
     turn: JET_TURN,
+    look: NO_LOOK,
+    floor: true
+  },
+  // …and mode 0x0A on the HOMING MISSILE: the same row and handler, the look
+  // point 1024 ahead of the missile's own position with nothing added above
+  // it (0x4A44B6..0x4A4514) — the pig's `GAZE` is the remake's own, and a
+  // missile has no body to frame.
+  rideJet: {
+    close: (JET_RANGE * Math.cos(JET_PITCH)) / BACK,
+    lift: null,
+    pitch: JET_PITCH,
+    ahead: JET_AHEAD,
+    turn: JET_TURN,
+    gaze: 0,
     look: NO_LOOK,
     floor: true
   },
