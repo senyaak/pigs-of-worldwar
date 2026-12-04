@@ -51,7 +51,7 @@ export const CANOPY_STILL: CanopyInput = { walk: 0, turn: 0, walkKeys: false, st
  * 0x44E620 (each axis truncated off its tables). */
 const step = (d: number, yaw: number): { x: number; z: number } => along(d, yaw & 0xfff)
 
-/** `x / 8` toward zero — the `cdq; and edx, 7; add; sar 3` at 0x494D24..0x494D30. */
+/** `x / 8` toward zero — the signed divide at 0x494D24..0x494D30. */
 const eighth = (v: number): number => Math.trunc(v / 8)
 
 /**
