@@ -45,11 +45,11 @@
 - `[gap]` **A sinking lob does not hold the wait here.** A sinking round does
   (`busy` in `lib/game/bullets.ts`); `live` in `lib/game/lobs.ts` leaves a
   doused lob out, so the beat after a grenade drowns does not wait out its 25
-  frames (0x435F97). (issue to be filed)
+  frames (0x435F97). (#582)
 
 - `[gap]` **A doused GUIDED or HOMING missile does not sink yet**: it is gone
   at the water line (`touch` in `lib/game/guided.ts` and `lib/game/homing.ts`).
-  (issue to be filed)
+  (#583)
 
 - **A dart flies weightless for its first 30 frames, and its life never ends
   it.** 17 MEDIC DART and 18 TRANQUILLISER DART fly a straight line at their
