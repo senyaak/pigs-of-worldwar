@@ -31,6 +31,9 @@ export interface ShotChain<Shot> {
   /** `shot` has left `owner`'s hand: it is what the next press goes to — the
    * fire arm's `[pig+0x16C] = shot`. */
   park(owner: Owner, shot: Shot): void
+  /** What `owner`'s next press goes to — its `[pig+0x16C]` — or undefined when
+   * that is nil (0x494829). */
+  parkedOn(owner: Owner): Shot | undefined
   /** `shot` has burst into `children`, given in the order it MADE them: they go
    * into its chain right after it. */
   insertAfter(shot: Shot, children: readonly Shot[]): void
@@ -72,6 +75,7 @@ export function createShotChain<Shot>(): ShotChain<Shot> {
     park(owner, shot) {
       parked.set(owner, shot)
     },
+    parkedOn: (owner) => parked.get(owner),
     insertAfter(shot, children) {
       // The saved next, a cursor that starts AT the shot, each child linked
       // behind the cursor, and the saved one behind the last child.
