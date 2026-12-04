@@ -169,9 +169,12 @@ along the exe's own path search to the target or the class's own chooser
 (`lib/game/highGround.ts`) — and it fires from wherever that walk ended
 (`lib/game/shotWalk.ts`), and the walk itself is the exe's
 0x444920 (`lib/game/computerWalk.ts`, the hands' `walkPath` order). The
-search under it is the exe's path object with its bounds test turned the
-right way round, the `[exe-fix]` of [facts/exe-fixes.md](facts/exe-fixes.md)
-(`lib/game/searchGrid.ts`, `lib/game/pathSearch.ts`). The turn opens with
+search under it is the exe's path object (`lib/game/searchGrid.ts`,
+`lib/game/pathSearch.ts`), whose bounds test refuses every goal, as the exe's
+does: in the shipped game no computer pig walks, and each fires from where it
+stands. It walks only with the walk's patch on, the `[exe-fix]` of
+[facts/exe-fixes.md](facts/exe-fixes.md), off by default
+(`lib/game/patches.ts`, `lib/game/walkPatch.ts`). The turn opens with
 the exe's 1.5 s, and at 5 s left (8 inside) the plan is given up.
 
 A blow and a crate walk the exe's way too: a blade walks to a target 300 or

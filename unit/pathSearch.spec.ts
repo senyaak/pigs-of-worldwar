@@ -23,7 +23,8 @@ import {
   wordOf
 } from '../src/lib/game/searchGrid'
 import type { SearchGrid } from '../src/lib/game/searchGrid'
-import { Refused, findPath, passesBounds, searchFrom } from '../src/lib/game/pathSearch'
+import { Refused, exeBounds, findPath, searchFrom } from '../src/lib/game/pathSearch'
+import { passesBounds } from '../src/lib/game/walkPatch'
 import { millisecondClock, stillClock } from '../src/lib/game/searchClock'
 import type { SearchClock } from '../src/lib/game/searchClock'
 
@@ -162,16 +163,41 @@ test('a ring under 512 marks only the four points on its axes', { tag: '@nodata'
   expect(grid.words.every((word) => word === 0)).toBe(true)
 })
 
-test('exe-fix: the bounds test passes exactly the goals the exe refuses', { tag: '@nodata' }, () => {
-  // exe-fix: ai/walk.md § The refusal, 0x461AD8..0x461B0F — the exe searches
-  // only when the masked x is <= 0xC00 or >= 0x7000, or the masked z is <=
-  // 0xE00 or >= 0x7000 (the jle/jge pairs 0x461AE5..0x461B01), and refuses
-  // the rest. The fix is that test the right way round and nothing else.
-  const exeSearches = (x: number, z: number): boolean => {
-    const tx = x & ~0x1ff
-    const tz = z & ~0x1ff
-    return tx <= 0xc00 || tx >= 0x7000 || tz <= 0xe00 || tz >= 0x7000
+/** The exe's test spelled out from its bytes: searched only when the masked
+ * x is <= 0xC00 or >= 0x7000, or the masked z is <= 0xE00 or >= 0x7000 (the
+ * jle/jge pairs 0x461AE5..0x461B01). */
+const exeSearches = (x: number, z: number): boolean => {
+  const tx = x & ~0x1ff
+  const tz = z & ~0x1ff
+  return tx <= 0xc00 || tx >= 0x7000 || tz <= 0xe00 || tz >= 0x7000
+}
+
+test('R1: the core’s bounds test is the exe’s, and refuses every goal the clamp lets through', { tag: '@nodata' }, () => {
+  // exe: ai/walk.md § The refusal, 0x461AD8..0x461B0F — every other goal is
+  // answered "no path".
+  for (let x = 0; x <= 0x8000; x += 0x40) {
+    for (let z = 0; z <= 0x8000; z += 0x40) {
+      if (exeBounds(x, z) !== exeSearches(x, z)) throw new Error(`${x},${z}`)
+    }
   }
+  // exe: ai/walk.md § The refusal — 0x44A170 clamps to ±0x2DFF, which is
+  // 0x1200..0x6C00 after the offset and the mask, inside the box on both
+  // axes; ai/walk-goals.py: "0 of 65536" coordinates escape the refusal.
+  const grid = caseGrid([], [], [])
+  for (let v = -0x4000; v <= 0x4000; v += 0x80) {
+    for (const world of [
+      { x: v, z: 0 },
+      { x: 0, z: v },
+      { x: v, z: v }
+    ]) {
+      expect(findPath(grid, start, world, 4, false, [], stillClock, exeBounds)).toBe(Refused.Bounds)
+    }
+  }
+})
+
+test('R2 exe-fix: the walk’s patch passes exactly the goals the exe refuses', { tag: '@nodata' }, () => {
+  // exe-fix: ai/walk.md § The refusal, 0x461AD8..0x461B0F — the fix is the
+  // exe's test the right way round and nothing else.
   const wrong: string[] = []
   let inside = 0
   for (let x = 0; x <= 0x8000; x += 0x40) {
@@ -184,17 +210,16 @@ test('exe-fix: the bounds test passes exactly the goals the exe refuses', { tag:
   expect(inside).toBeGreaterThan(0)
 })
 
-test('every goal the clamp lets through is searched', { tag: '@nodata' }, () => {
-  // exe: ai/walk.md § The refusal — 0x44A170 clamps to ±0x2DFF, which is
-  // 0x1200..0x6C00 after the offset and the mask, inside the box on both
-  // axes; ai/walk-goals.py: "0 of 65536" coordinates escape the exe's refusal.
+test('R2: with the patch, every goal the clamp lets through is searched', { tag: '@nodata' }, () => {
+  // exe-fix: ai/walk.md § The refusal — the clamp keeps every goal inside
+  // the box, which the patch's test passes.
   const grid = caseGrid([], [], [])
   for (const world of [
     { x: -20000, z: -20000 },
     { x: 20000, z: 20000 },
     { x: 0, z: 0 }
   ]) {
-    const found = findPath(grid, start, world, 4, false, [], stillClock)
+    const found = findPath(grid, start, world, 4, false, [], stillClock, passesBounds)
     expect(found).not.toBe(Refused.Bounds)
   }
 })
@@ -204,7 +229,7 @@ test('with reach set, a goal the fill never reached is answered at once', { tag:
   grid.words[wordOf(26, 21)] &= ~REACHED
   // exe: ai/walk.md § The path search — with the fifth argument set, a goal
   // cell without bit 0x800 answers −1 at once (0x461AB3..0x461AD5).
-  expect(findPath(grid, start, { x: goal.x - 0x4000, z: goal.z - 0x4000 }, 4, true, [], stillClock)).toBe(
+  expect(findPath(grid, start, { x: goal.x - 0x4000, z: goal.z - 0x4000 }, 4, true, [], stillClock, passesBounds)).toBe(
     Refused.Unreached
   )
 })

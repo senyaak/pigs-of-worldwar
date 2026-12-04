@@ -6,8 +6,9 @@
 // At a turn's first think the point is 8192 out, turned 256 to one side; each
 // re-think of the turn (`[ai+0x4FC]`) turns it further and brings it nearer,
 // in a cycle of seven. Before the side has aimed at all in the battle the
-// bearing is the one from the pig to its target (`[exe-fix]`,
-// `ai/walk-state.md` § What the two early reads expect).
+// exe reads a word it never wrote (`ai/walk-state.md` § `[ai+0x116]` before
+// the side's first aim); the walk's patch gives it the bearing from the pig
+// to its target (lib/game/walkPatch.ts, `firstBearing`).
 //
 // Pure: the path object, the map's cells and the brain's random stream in, a
 // point and whether a path to it was found out. Coordinates are the exe's own
@@ -71,8 +72,9 @@ export interface LineAnswer {
 /**
  * **0x448570** with its second argument 0, as the shot's walk calls it.
  *
- * - `bearing` is `[ai+0x116]`, a word in 4096ths; `count` is `[ai+0x4FC]`;
- *   `keep` is the pig walked to, `[ai+0x108]`.
+ * - `bearing` is `[ai+0x116]`, a word in 4096ths, or null for a word the
+ *   exe never wrote; `count` is `[ai+0x4FC]`; `keep` is the pig walked to,
+ *   `[ai+0x108]`.
  * - The bearing is turned by (`count` mod 7 + 2) × 128, at most 0x400, added
  *   when `rand` is odd and taken away when even (0x44859F..0x4485DB).
  * - The length is max(5, (8 − `count` mod 7) × 3) tiles (0x4485DB..0x448614),
@@ -81,12 +83,17 @@ export interface LineAnswer {
  *   until a step is clamped to ±0x2DFF (0x4486A3..0x4487B6).
  * - Then the search, (4, 1) and again (3, 0) (0x4487D9, 0x448806); with no
  *   path the point is the nearest the second came (0x448816..0x44882F).
+ * - A null bearing comes only from the core without the walk's patch
+ *   (lib/game/walkPatch.ts, `firstBearing`), whose search refuses every goal
+ *   there is (lib/game/pathSearch.ts, `exeBounds`). Whatever word the exe
+ *   read, both searches are refused and the point is the pig's own place, so
+ *   the line answers that after its roll.
  */
 export function shotLine(
   paths: PathObject,
   cells: MapCells,
   from: { x: number; z: number },
-  bearing: number,
+  bearing: number | null,
   count: number,
   keep: number | null,
   roll: () => number
@@ -96,6 +103,7 @@ export function shotLine(
   // `rand % 2`: a whole number 0..1 off the stream; a roll of exactly 1 stays
   // in range.
   const odd = Math.min(1, Math.floor(roll() * 2)) !== 0
+  if (bearing === null) return { found: false, point: toWorld(paths.start) }
   const yaw = (odd ? bearing + turn : bearing - turn) & 0xfff
   const length = Math.max(LEAST, (8 - step) * 3) * TILE
   const out = along(length, yaw)

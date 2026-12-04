@@ -3,11 +3,11 @@
 // decision, one turn and one battle to the next.
 //
 // - `[ai+0x116]`, the bearing the side last aimed on: one per side, the whole
-//   battle; before the side's first aim, the bearing from the pig to its
-//   target (`[exe-fix]`, § What the two early reads expect).
+//   battle; before the side's first aim a word the exe never wrote, which
+//   the walk's patch reads as the bearing to the target
+//   (lib/game/walkPatch.ts).
 // - `[pig+0x80]`, the pig this one last dealt with: one per pig, the whole
-//   battle; no one, the exe's own 0, until it has dealt with someone
-//   (`[exe-fix]`, the same section).
+//   battle; no one until it has dealt with someone (`dealtBy`).
 // - `[pig+0x1F4]`, `[pig+0x1F8]` as the fallback spot's take leaves them
 //   (0x44851C..0x448525): the engine keeps what `Map::Load` and
 //   `Game::NextTurn` write (lib/game/game.ts), and the brain the take.
@@ -36,12 +36,16 @@ export interface WalkMemory {
 export const createWalkMemory = (): WalkMemory => ({ aimed: new Map(), dealt: new Map(), taken: new Map() })
 
 /**
- * **`[pig+0x80]`**: the pig this one last dealt with, or null. A pig that has
- * dealt with no one yet reads 0, the exe's own "no one" — the exe gives the
- * field no value before its first write (`new` does not clear it, no
- * constructor writes it), and 0 is what its own SKIP TURN stores there
- * (0x44A023 → 0x44183F).
- * exe-fix: ai/walk-state.md § What the two early reads expect, 0x447C3C.
+ * **`[pig+0x80]`**: the pig this one last dealt with, or null for no one.
+ *
+ * The exe gives the field no value before its first write: `new` does not
+ * clear it and no constructor writes it (`ai/walk-state.md` § `[pig+0x7C]`
+ * and `[pig+0x80]`), so its one reader 0x447C3C compares the target with
+ * what the heap block held. The remake keeps no heap: a field it never wrote
+ * holds no pig and equals no target. That is also the walk's patch's value,
+ * 0, the exe's own "no one", which its SKIP TURN stores there (0x44A023 →
+ * 0x44183F; § What the two early reads expect), so the patch changes
+ * nothing here.
  */
 export function dealtBy(memory: WalkMemory, pig: FieldPig['id']): FieldPig['id'] | null {
   const one = memory.dealt.get(pig)

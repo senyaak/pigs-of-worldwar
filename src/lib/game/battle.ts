@@ -46,6 +46,7 @@ import { wadeBeat, walkingAway } from './battle/wade'
 import { situationOf, viewOf } from './battle/view'
 import { stageStill } from './battle/waits'
 import type { BrainPort } from './brainPort'
+import type { Patches } from './patches'
 import type { Bullets } from './bullets'
 import type { ClipTiming } from './clips'
 import type { Corpses } from './corpses'
@@ -209,6 +210,9 @@ export interface BattleParts {
   /** The map's id, `[0x520700]`, which the computer's aim error reads
    * (lib/game/aimError.ts). Absent is 0, ROAD's. */
   mapId?: number
+  /** Which patches over the core are on (lib/game/patches.ts), handed to the
+   * brain with every decision's facts. */
+  patches: Patches
 }
 
 /** What the renderer reads once the frame has run. */

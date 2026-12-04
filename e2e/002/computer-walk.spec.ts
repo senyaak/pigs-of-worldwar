@@ -11,7 +11,13 @@
 //    pig walks to shoot — to the first of the exe's choosers to answer, the
 //    line of its side's last shot first — and then fires (`ai/walk.md`
 //    § The shot's walk), the walk the exe's own bounds test never let it
-//    take (`[exe-fix]`, docs/facts/exe-fixes.md).
+//    take: the walk's patch is switched on (`[exe-fix]`,
+//    lib/game/walkPatch.ts, docs/facts/exe-fixes.md).
+// 3. The same battle as shipped, every patch off: the core's search refuses
+//    every goal, and no computer pig walks (`ai/walk.md` § The refusal).
+//
+// The first half runs the search with the patch's bounds test, as the port
+// it is checked against does.
 import path from 'node:path'
 import { existsSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
@@ -31,6 +37,8 @@ import { GRID_FIRST, GRID_LAST, GRID_OFFSET, REACHED, TILE, blocked, buildGrid, 
 import type { SearchGrid } from '../../src/lib/game/searchGrid'
 import { PIG_CORNER, gridMarks, searchRings } from '../../src/lib/game/searchMarks'
 import { Refused, findPath, toWorld } from '../../src/lib/game/pathSearch'
+import { passesBounds } from '../../src/lib/game/walkPatch'
+import type { Patches } from '../../src/lib/game/patches'
 import { stillClock } from '../../src/lib/game/searchClock'
 import { Kind } from '../../src/lib/game/lister'
 
@@ -106,7 +114,7 @@ test('the path search on the campaign\'s first map answers what the exe\'s does'
         [4, true],
         [3, false]
       ] as const) {
-        const answer = findPath(grid, start, target, nodes, reach, searchRings([], others, null), stillClock)
+        const answer = findPath(grid, start, target, nodes, reach, searchRings([], others, null), stillClock, passesBounds)
         out.push(`  (${nodes}, ${reach ? 1 : 0}): ${said(answer)}`)
         if (answer !== Refused.Unreached && answer !== Refused.Bounds && answer.found) break
       }
@@ -136,9 +144,11 @@ test('the path search on the campaign\'s first map answers what the exe\'s does'
   ])
 })
 
-test('a computer pig walks to shoot, then fires', async () => {
-  test.setTimeout(180_000)
-  if (!haveGame()) test.skip(true, `no game install at ${GAME_DIR}`)
+/** The campaign's first map, the machine on every side, seed 7. Left without
+ * `patches`, the engine plays the shipped set. */
+const battleOn = async (
+  patches: Patches | undefined
+): Promise<{ engine: ReturnType<typeof createEngine>; game: ReturnType<typeof musterGame>; heard: BattleEvent[] }> => {
   const maps = path.join(GAME_DIR, 'Maps')
   const chars = path.join(GAME_DIR, 'Chars')
   const terrain = await loadTerrain(path.join(maps, `${MAP}.PMG`))
@@ -172,9 +182,18 @@ test('a computer pig walks to shoot, then fires', async () => {
     seed: 7,
     onChanged: () => {},
     bus,
-    computer: () => true
+    computer: () => true,
+    patches
   })
   while (engine.dropIn.running()) engine.update(FRAME)
+  return { engine, game, heard }
+}
+
+test('a computer pig walks to shoot, then fires', async () => {
+  test.setTimeout(180_000)
+  if (!haveGame()) test.skip(true, `no game install at ${GAME_DIR}`)
+  // The walk's patch on (lib/game/walkPatch.ts).
+  const { engine, game, heard } = await battleOn({ walk: true })
 
   // Turn after turn until a computer pig decides to walk to shoot.
   let walkAt = -1
@@ -228,4 +247,23 @@ test('a computer pig walks to shoot, then fires', async () => {
   // shoot is a shot's, kind 1: its executor 0x445820 walks through the
   // shot's walk 0x447A50 (0x445B7A).
   expect(chose.kind).toBe(Kind.Shot)
+})
+
+test('as shipped, no computer pig walks: it fires from where it stands', async () => {
+  test.setTimeout(180_000)
+  if (!haveGame()) test.skip(true, `no game install at ${GAME_DIR}`)
+  const { engine, game, heard } = await battleOn(undefined)
+
+  // Turn after turn until the machine has fired three times.
+  let frames = 0
+  const shots = (): number => heard.filter((one) => one.kind === 'fired').length
+  while (shots() < 3 && frames++ < 15 * 60 * 8 && !game.over) engine.update(FRAME)
+  expect(shots(), 'the machine fired three times').toBeGreaterThanOrEqual(3)
+  // exe: ai/walk.md § The refusal, 0x461AD8..0x461B0F — the core's bounds
+  // test refuses every goal the clamp 0x44A170 lets through, so the walk's
+  // own search answers −2 on every call and no walk is ordered
+  // (0x444A24..0x444A3A); ai/walk-goals.py: all opening walks of the 61 maps
+  // refused. The shot is fired from where the pig stands (0x447D48..0x447D81).
+  const walks = heard.filter((one) => one.kind === 'aiDecided' && one.order.kind === 'walkPath')
+  expect(walks.length, 'no computer pig ordered a walk').toBe(0)
 })

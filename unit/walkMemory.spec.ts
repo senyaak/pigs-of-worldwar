@@ -12,6 +12,7 @@ import { fallbackSpot, turnEnded } from '../src/lib/game/fallbackSpot'
 import type { Fallback } from '../src/lib/game/fallbackSpot'
 import { GRID_OFFSET, buildGrid } from '../src/lib/game/searchGrid'
 import { createPathObject } from '../src/lib/game/pathSearch'
+import { passesBounds } from '../src/lib/game/walkPatch'
 import { stillClock } from '../src/lib/game/searchClock'
 import { PIG_CORNER } from '../src/lib/game/searchMarks'
 
@@ -54,7 +55,8 @@ test('the fallback spot’s take, laid over the engine’s count of turns ended'
   expect(fallbackNow(turnEnded(start), 3)).toEqual({ tile: start.tile, when: 0, ended: 0 })
   // The same as the exe's own field written turn by turn.
   const grid = buildGrid(() => 0, [], { x: GRID_OFFSET, z: GRID_OFFSET, y: 0, size: PIG_CORNER, rank: 0, inVehicle: false }, 1)
-  const paths = createPathObject(grid, { x: GRID_OFFSET, z: GRID_OFFSET }, () => [], stillClock)
+  // The walk's patch on (lib/game/walkPatch.ts): the search runs.
+  const paths = createPathObject(grid, { x: GRID_OFFSET, z: GRID_OFFSET }, () => [], stillClock, passesBounds)
   const exe = turnEnded(fallbackSpot(paths, start, 10, 100, 1, 1, { x: 0, z: 0 }).state)
   expect(fallbackNow(turnEnded(start), 3)).toEqual(exe)
 })

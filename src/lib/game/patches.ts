@@ -1,0 +1,21 @@
+// THE PATCHES — which fixes of the exe's defects run over the core
+// (docs/facts/exe-fixes.md, docs/roadmap.md).
+//
+// The core is the PC exe one to one, its defects included. A fix of a defect
+// is a patch over it: written, kept in the code, and switched off in the
+// shipped game until the core can load patches as mods. This is the one place
+// that says which are on; the battle reads it (lib/game/engine.ts) and hands
+// it to the brain with every decision's facts (lib/game/ai.ts, `AiFacts`).
+
+/** Which patches are on. Every field is one patch of docs/facts/exe-fixes.md. */
+export interface Patches {
+  /**
+   * **The computer walks** (lib/game/walkPatch.ts): the path search's bounds
+   * test turned the right way round, and the two fields the walk reads before
+   * the exe writes them given the values their readers and writers name.
+   */
+  readonly walk: boolean
+}
+
+/** The shipped game: every patch off, the exe as it is. */
+export const SHIPPED_PATCHES: Patches = { walk: false }

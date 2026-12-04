@@ -9,17 +9,20 @@ import { test, expect } from '@playwright/test'
 
 import { shotLine, solverBearing } from '../src/lib/game/shotLine'
 import { GRID_OFFSET, buildGrid } from '../src/lib/game/searchGrid'
-import { createPathObject, toWorld } from '../src/lib/game/pathSearch'
-import type { PathObject } from '../src/lib/game/pathSearch'
+import { createPathObject, exeBounds, toWorld } from '../src/lib/game/pathSearch'
+import type { BoundsTest, PathObject } from '../src/lib/game/pathSearch'
+import { passesBounds } from '../src/lib/game/walkPatch'
 import { stillClock } from '../src/lib/game/searchClock'
 import { PIG_CORNER } from '../src/lib/game/searchMarks'
 import type { MapCells } from '../src/lib/game/mapCells'
 
 /** The search grid round a pig at the origin, its tiles open unless walled. */
-const field = (tiles: (tx: number, tz: number) => number = () => 0): PathObject => {
+const field = (tiles: (tx: number, tz: number) => number = () => 0, bounds: BoundsTest = passesBounds): PathObject => {
   const start = { x: GRID_OFFSET, z: GRID_OFFSET }
   const grid = buildGrid(tiles, [], { ...start, y: 0, size: PIG_CORNER, rank: 0, inVehicle: false }, 1)
-  return createPathObject(grid, start, () => [], stillClock)
+  // The walk's patch on (lib/game/walkPatch.ts) unless a test says otherwise:
+  // the search runs.
+  return createPathObject(grid, start, () => [], stillClock, bounds)
 }
 
 const OPEN: MapCells = { flags: () => 0, height: () => 0 }
@@ -89,4 +92,29 @@ test('no path: the nearest point the search came, and false', { tag: '@nodata' }
   if (typeof second === 'string') throw new Error(`the search answered ${second}`)
   expect(answer.point).toEqual(toWorld(second.near))
   expect(answer.point).not.toEqual({ x: -3134, z: 7568 })
+})
+
+test('R2: the shipped core answers the same for every word, an unwritten one included', { tag: '@nodata' }, () => {
+  // exe: ai/walk.md § The refusal, 0x461AD8..0x461B0F — with the core's
+  // bounds test both searches are refused whatever the goal, so the point is
+  // the pig's own place and the answer false; the roll `rand % 2` is drawn
+  // first all the same (0x44859F..0x4485DB). exe: ai/walk-state.md
+  // § `[ai+0x116]` before the side's first aim — unaimed, the word is
+  // whatever the heap held, which the core passes as null: the same answer.
+  const pig = { x: 1000, z: -2000 }
+  const at = { x: GRID_OFFSET + pig.x, z: GRID_OFFSET + pig.z }
+  const grid = buildGrid(() => 0, [], { ...at, y: 0, size: PIG_CORNER, rank: 0, inVehicle: false }, 1)
+  const core = createPathObject(grid, at, () => [], stillClock, exeBounds)
+  const refused = { found: false, point: pig }
+  for (const bearing of [null, ...Array.from({ length: 4096 }, (_, word) => word)]) {
+    for (const count of [0, 3]) {
+      let rolls = 0
+      const roll = (): number => {
+        rolls++
+        return 0.5
+      }
+      expect(shotLine(core, OPEN, pig, bearing, count, null, roll)).toEqual(refused)
+      expect(rolls).toBe(1)
+    }
+  }
 })
