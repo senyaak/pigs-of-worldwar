@@ -23,8 +23,9 @@
 
 import { TENT_BOOST, buildingKind } from './buildings'
 import { SCAN_RANGE, inReach, scanDistance } from './doorScan'
-import { middleOf, seatHeading } from './doorway'
+import { seatHeading } from './doorway'
 import { mountHeal, mountMagazine, mountRoom } from './mounts'
+import { mountCentre } from './mountCentre'
 import type { MountClass } from './mounts'
 import { vehicleKind } from './vehicles'
 import { levelLean } from './hullLean'
@@ -293,7 +294,7 @@ export function createIndoors(
       let best: Building | null = null
       let nearest = SCAN_RANGE
       for (const building of buildings) {
-        const to = middleOf(building)
+        const to = mountCentre(building)
         const distance = scanDistance(from, to)
         if (distance >= nearest) continue
         if (countIn(building.id) >= mountRoom(building.mount, building.kind)) continue

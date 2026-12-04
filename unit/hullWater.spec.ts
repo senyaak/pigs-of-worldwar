@@ -27,6 +27,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { createHulls } from '../src/lib/game/hullDamage'
 import { setDownInPlace } from '../src/lib/game/hullSetDown'
+import { colliderBox } from '../src/lib/game/hullCollider'
 import { WATER_DAMAGE, createHullWater, sinksInWater } from '../src/lib/game/hullWater'
 import { wreckHulls } from '../src/lib/game/hullWreck'
 import { createIndoors } from '../src/lib/game/indoors'
@@ -109,7 +110,7 @@ function rig(objects: MapObject[], tile: (x: number, z: number) => number | null
   const obstacles = new ObstacleField(objects)
   for (const one of indoors.all()) {
     indoors.driveTo(one, setDownInPlace(one, () => 0), [])
-    obstacles.moveTo(one.id, one.box)
+    obstacles.moveTo(one.id, colliderBox(one))
   }
   const hulls = createHulls({ objects, mounts: () => indoors.all() }, emit)
   const water = createHullWater({ hulls, query })
@@ -212,7 +213,7 @@ test.describe('R2 Sinking: a TANK or CARRY on water loses one point a frame, qui
     const one = rig([record(1, 'TANK', 0, 500)], (_x, z) => (z < 512 ? WATER : null))
     const tank: Building = one.indoors.all()[0]
     one.indoors.driveTo(tank, { ...tank.box, turn: hullTurn(0) }, [])
-    one.obstacles.moveTo(tank.id, tank.box)
+    one.obstacles.moveTo(tank.id, colliderBox(tank))
     for (let frame = 0; frame < 50; frame++) one.frame()
     expect(one.points(1)).toBe(100)
     const driver = one.game.players[0].pigs[0]

@@ -20,7 +20,9 @@
 
 import { BOX_UNIT, SHAPE_BOX, modelRotationY } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
+import { colliderSpan } from './hullCollider'
 import type { HullTilt } from './hullFrame'
+import { mountCentre } from './mountCentre'
 import { contains, overlap, turnedBox } from './orientedBox'
 import type { Oriented } from './orientedBox'
 import { isRamp, isWalkway } from './ramps'
@@ -305,20 +307,22 @@ export function obstacleOf(object: MapObject): Obstacle | null {
  * so the box lies along the heading and leans as the hull does (`tilt`,
  * kept by `ObstacleField.moveTo`).
  *
- * The remake centres it on the middle of the record's box, as the hull's own
- * sweep does (lib/game/battle/bodies.ts): over the 61 shipped POGs every one of
- * the 21 vehicle records is 384 high, the kind's `2·up`, so only the length
- * differs — a TANK's 704 against its record's 640, an AM_TANK's 640 against
- * 704 (measured with a throwaway script over `parsePog`).
+ * It is centred on the BODY (lib/game/hullCollider.ts), as the hull's own
+ * sweep is (lib/game/battle/bodies.ts): a ground hull's body is `up/2` over its
+ * record box's bottom (0x49E720), so on flat ground the box reaches 96 under
+ * the ground and 288 over it. Over the 61 shipped POGs every one of the 21
+ * vehicle records is 384 high, the kind's `2·up`, so the box is the record's
+ * height lowered by 96, and only the length differs — a TANK's 704 against its
+ * record's 640, an AM_TANK's 640 against 704 (measured with a throwaway script
+ * over `parsePog`).
  */
 function vehicleBodyOf(object: MapObject, kind: number): Obstacle {
   const record = boxOf(object)
   const shape = HULL_SHAPES[kind]
-  const middle = (record.top + record.bottom) / 2
+  const body = mountCentre({ box: record, mount: 'vehicle', kind }).y
   return {
     ...record,
-    top: middle - shape.up,
-    bottom: middle + shape.up,
+    ...colliderSpan(body, shape),
     halfX: shape.along,
     halfZ: shape.across,
     sloped: false,
@@ -650,17 +654,12 @@ export class ObstacleField implements Obstruction {
     box.x = pose.x
     box.z = pose.z
     box.turn = pose.turn
-    if (box.tilt === undefined) {
-      box.top = pose.top
-      box.bottom = pose.bottom
-    } else {
-      // A vehicle's body keeps its kind's height about the middle of the
-      // hull's box (`vehicleBodyOf`), and leans as the hull now does.
-      const half = (box.bottom - box.top) / 2
-      const middle = (pose.top + pose.bottom) / 2
-      box.top = middle - half
-      box.bottom = middle + half
-      if (pose.tilt !== undefined) box.tilt = { pitch: pose.tilt.pitch, roll: pose.tilt.roll }
+    box.top = pose.top
+    box.bottom = pose.bottom
+    // A vehicle's pose is its BODY's, its kind's box about the body
+    // (lib/game/hullCollider.ts, `colliderBox`), and it leans as the hull now does.
+    if (box.tilt !== undefined && pose.tilt !== undefined) {
+      box.tilt = { pitch: pose.tilt.pitch, roll: pose.tilt.roll }
     }
     this.shifted.add(id)
     const span = spanOf(box)

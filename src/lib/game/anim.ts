@@ -59,8 +59,14 @@ export interface Anim {
   /** Wear a looping clip, or the bind pose. Asking for the one already on is
    * free; asking for a different one CANCELS a committed clip. */
   setClip(pig: Pig, index: number | null): void
+  /** Start a looping clip over from its first frame — the one already on
+   * included, which `setClip` leaves running. */
+  replay(pig: Pig, index: number): void
   /** Commit to a clip played through once, holding its last frame. */
   playOnce(pig: Pig, index: number, fromPhase?: number): void
+  /** This frame the pig's cursor stands still: the next `update` leaves it
+   * where it is. */
+  hold(pig: Pig): void
   /** Lay a clip's upper body over whatever is worn, held at `phase`; -1
    * clears it. */
   overlay(pig: Pig, index: number, phase: number): void
@@ -79,6 +85,8 @@ export interface Anim {
 export function createAnim(clips: ClipTiming[]): Anim {
   const worn = new Map<Pig, WornClip>()
   const over = new Map<Pig, WornOverlay>()
+  /** The pigs whose cursor the next `update` does not move. */
+  const held = new Set<Pig>()
   let revision = 0
 
   const start = (pig: Pig, index: number | null, once: boolean, fromPhase = 0): void => {
@@ -97,8 +105,14 @@ export function createAnim(clips: ClipTiming[]): Anim {
       if (now && now.index === index && !now.once) return
       start(pig, index, false)
     },
+    replay(pig, index) {
+      start(pig, index, false)
+    },
     playOnce(pig, index, fromPhase) {
       start(pig, index, true, fromPhase)
+    },
+    hold(pig) {
+      held.add(pig)
     },
     overlay(pig, index, phase) {
       if (index < 0) over.delete(pig)
@@ -106,16 +120,19 @@ export function createAnim(clips: ClipTiming[]): Anim {
     },
     animating: (pig) => (worn.get(pig)?.left ?? 0) > 0,
     update(delta) {
-      for (const one of worn.values()) {
+      for (const [pig, one] of worn) {
+        if (held.has(pig)) continue
         one.elapsed += delta
         if (one.left > 0) one.left = Math.max(0, one.left - delta)
       }
+      held.clear()
     },
     wornBy: (pig) => worn.get(pig) ?? NOTHING,
     overlayOf: (pig) => over.get(pig) ?? NO_OVERLAY,
     clear() {
       worn.clear()
       over.clear()
+      held.clear()
     }
   }
 }

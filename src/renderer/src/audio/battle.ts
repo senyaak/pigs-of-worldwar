@@ -425,6 +425,14 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   pressMutter: { sound: 'P_MUTTER', volume: 100, pitch: 100 },
   /**
+   * A HIDDEN pig sneezing in its bush: one pick of its idle in 32
+   * (`Pig::ChooseIdleAnim`'s first arm, 0x47204D..0x472098, `anim/idle.md`)
+   * plays index **0x55** — entry 85 of `Audio/sfxday.srl`, P_SNEEZE — at a
+   * volume of `0x46 + (rand & 0xF)` and a pitch of `0x64 + (rand & 0xF)`.
+   * The volume's spread is the same sixteen steps taken off its top.
+   */
+  bushSneeze: { sound: 'P_SNEEZE', volume: 85, pitch: 100, jitter: 15, duck: 15 },
+  /**
    * 34 HOMING MISSILE's target snapping onto a pig: the snap 0x497B40 plays
    * index **0x59 at 90/120** at the new target (0x497EEA..0x497F06), and
    * index 89 of `Audio/sfxday.srl` is **P_SQUEA1**, the pigs' squeal

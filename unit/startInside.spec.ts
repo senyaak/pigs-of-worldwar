@@ -38,6 +38,14 @@ const mount = (id: number, name: string, x: number, z = 0): MapObject =>
     contents: null
   }) as unknown as MapObject
 
+/** A vehicle at (x, 0, z) whose BODY is on the ground plane: what the scan
+ * measures to is the body (0x47D652 reads `[[v+0x18]+4]`), which a ground hull
+ * has half its depth, 96, over its box's bottom (lib/game/mountCentre.ts). */
+const vehicle = (id: number, name: string, x: number, z = 0): MapObject => ({
+  ...mount(id, name, x, z),
+  y: 352 / 2 - 96
+})
+
 /** A spawn marker of the machine's side (field 28 bit 0 clear), with field 28's
  * bit 5 set or not. */
 const marker = (id: number, inside: boolean, flags = 0x100): MapObject => {
@@ -113,13 +121,13 @@ test('a vehicle is boarded too, and a building wins a tie with one', { tag: '@no
   // exe: objects/getting-inside.md — the buildings are walked first
   // (0x47D577..0x47D63E), then the vehicles (0x47D644..0x47D70D), and only a
   // strictly smaller distance replaces the best (0x47D702).
-  const tank = field([mount(1, 'TANK', 2000)], [{ x: 0, z: 0 }])
+  const tank = field([vehicle(1, 'TANK', 2000)], [{ x: 0, z: 0 }])
   expect(tank.indoors.inside(tank.pigs[0])?.mount).toBe('vehicle')
   // The vehicle stands first in the record order and at the same distance.
-  const tie = field([mount(1, 'TANK', 2000), mount(2, 'PILLBOX', -2000)], [{ x: 0, z: 0 }])
+  const tie = field([vehicle(1, 'TANK', 2000), mount(2, 'PILLBOX', -2000)], [{ x: 0, z: 0 }])
   expect(tie.indoors.inside(tie.pigs[0])?.id).toBe(2)
   // …and a nearer vehicle still beats a building.
-  const nearer = field([mount(1, 'TANK', 1999), mount(2, 'PILLBOX', -2000)], [{ x: 0, z: 0 }])
+  const nearer = field([vehicle(1, 'TANK', 1999), mount(2, 'PILLBOX', -2000)], [{ x: 0, z: 0 }])
   expect(nearer.indoors.inside(nearer.pigs[0])?.id).toBe(1)
 })
 

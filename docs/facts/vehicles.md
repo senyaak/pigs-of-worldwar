@@ -75,8 +75,17 @@ shipped POGs).
   resize 0x499CB7..0x499D88, the box class 0x4BC070). Its half-extents, in
   world units, along the hull's length / up / across: AMLAUNCH 384 / 192 / 192,
   AM_TANK 320 / 192 / 192, BOAT 512 / 192 / 256, TANK 352 / 192 / 192, CARRY
-  384 / 192 / 256 (`HULL_SHAPES`). The remake centres it on the middle of the
-  vehicle's box (`lib/game/hullBody.ts`; spec `unit/drive.spec.ts`).
+  384 / 192 / 256 (`HULL_SHAPES`).
+- `[exe]` **The box is centred on the body, 96 over flat ground**
+  (`objects/vehicle-collision.md` § The body and its box; the set-down
+  0x49E720 puts the body half its depth, 96, over the highest ground under
+  its probes). So on flat ground a ground hull's box reaches 96 under the
+  ground and 288 over it (`objects/vehicle-art.md`, "box bottom 96 under"),
+  not 0 to 384 as its record's box does: a bridge piece, a pig or a crate
+  wholly above 288 is not touched, and something sunk up to 96 into the
+  ground is. Its own sweep, another hull's and the collision world's all
+  meet it there (`lib/game/hullCollider.ts`; spec
+  `unit/hullCollider.spec.ts`, R1).
 - `[exe]` **It meets the world with flat faces and square corners**
   (`movement/collision-box.md`: every pair test works on faces, edges and
   corners, 0x401227..0x401291, 0x404200, 0x40E6D0). A TANK driven straight at
@@ -135,8 +144,8 @@ shipped POGs).
   box, the resize 0x499CB7..0x499D88; § The box turns with the hull, 0x4A847E,
   0x4A83EE, 0x4A850E; a pig's box against it 0x402610, a point 0x4084C0 in
   `movement/collision-box.md`). In the collision world a vehicle's record is
-  that box (`vehicleBodyOf` in `lib/game/obstacles.ts`), centred on the middle
-  of the record's box, and the battle moves and leans it with the hull
+  that box (`vehicleBodyOf` in `lib/game/obstacles.ts`), centred on the body,
+  and the battle moves and leans it with the hull
   (`ObstacleField.moveTo`); spec `unit/vehicleBody.spec.ts`. What the box
   meets of a pig is the pig's own box, never turned: 160 across and 160 deep,
   80 each side of its middle, and 320 tall from its feet
@@ -149,8 +158,8 @@ shipped POGs).
   the same box. The remake meets it with its own pig, not yet the exe's (the
   `[gap]` under Not built yet, #575). `[measured]`
   Every one of the 21 shipped vehicle records is 384 high, the kind's own
-  height, so only a TANK's length (704 against 640) and an AM_TANK's (640
-  against 704) change, and the lean.
+  height, so the box is the record's height lowered by 96, a TANK's length
+  is 704 against 640 and an AM_TANK's 640 against 704, and it leans.
 - `[exe]` **Touching a pig is the RAM, and the frame is taken back all the
   same.** The touch that undoes the frame is the one the sweep's pump hands
   to the pig's `OnHit` (0x49E913 → 0x478061): a tank stops where it was and
@@ -216,13 +225,16 @@ settle frame, the world's edge),
   per-frame seat puts each pig at the hull's position on every axis
   (`objects/getting-inside.md`, 0x49A5F2..0x49A64D). The remake carries the
   pig's height by as much as the hull moved.
-- `[measured]` **The box stands with its bottom at the probes' depth.** Over
-  the 61 shipped POGs, every one of the 21 ground vehicles placed on flat
-  ground (12 of them) has its record's box bottom exactly on the ground: 96
-  under the set-down body, which is the probes' depth
+- `[measured]` **The record's box stands with its bottom at the probes'
+  depth.** Over the 61 shipped POGs, every one of the 21 ground vehicles placed
+  on flat ground (12 of them) has its record's box bottom exactly on the
+  ground: 96 under the set-down body, which is the probes' depth
   (`e2e/002/hull-lean.spec.ts`, "every shipped hull on flat ground…"). So the
-  remake stands the box with its bottom there; the placements on a slope move
-  as they are built — OASIS's TANK #11 rises 37, #9 sinks 16 (the same spec).
+  remake stands the record's box with its bottom there; the placements on a
+  slope move as they are built — OASIS's TANK #11 rises 37, #9 sinks 16 (the
+  same spec). That box is the remake's footprint only: the hull is drawn at
+  the body 96 over its bottom, and its collider is centred on that body, 96
+  lower than the record's box (§ The hull against the world).
 - `[exe]` **A vehicle's art is drawn at its body's centre, with no offset**
   (`objects/vehicle-art.md`: the draw table 0x44E5E8 entry 1 sends every
   vehicle to 0x45E110, which hands the renderer the body's position, 0x45E122,

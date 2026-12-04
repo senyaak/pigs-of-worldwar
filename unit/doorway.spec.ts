@@ -31,7 +31,6 @@ import {
   exitSpot,
   EXIT_WEDGE_FRAMES,
   heightOnLeaving,
-  middleOf,
   wedgeOnLeaving
 } from '../src/lib/game/doorway'
 import { Game } from '../src/lib/game/game'
@@ -40,6 +39,7 @@ import { createIndoors } from '../src/lib/game/indoors'
 import type { Building } from '../src/lib/game/indoors'
 import { createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import { PHASE_UNITS } from '../src/lib/game/melee'
+import { mountCentre } from '../src/lib/game/mountCentre'
 import { NO_OBSTACLES, ObstacleField } from '../src/lib/game/obstacles'
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
@@ -152,7 +152,7 @@ test.describe('the steps', () => {
 
 test.describe('going IN is one arm for both classes', () => {
   for (const name of ['SHELTER', 'TANK']) {
-    test(`${name}: to its own middle, after the crouch`, { tag: '@nodata' }, () => {
+    test(`${name}: to its own position, after the crouch`, { tag: '@nodata' }, () => {
       const { mount } = inside(name, 0)
       const from = { x: 1700, y: 0, z: 0 }
       const one = carryIn(mount, from, CLIP_SECONDS, false)
@@ -162,7 +162,7 @@ test.describe('going IN is one arm for both classes', () => {
       expect(one.left).toBeCloseTo((CLIP_SECONDS * (DOOR_TO - DOOR_FROM)) / PHASE_UNITS, 9)
       // exe: objects/getting-inside.md, building 0x46A338, 0x46A392, 0x46A3EA;
       // vehicle 0x46A031, 0x46A08B, 0x46A0E3 — the object's own transform.
-      const to = middleOf(mount)
+      const to = mountCentre(mount)
       expect(one.vx * one.left).toBeCloseTo(((to.x - from.x) * DOOR_FRAMES) / DOOR_STEPS, 6)
       expect(one.vy * one.left).toBeCloseTo(((to.y - from.y) * DOOR_FRAMES) / DOOR_STEPS, 6)
     })
@@ -211,7 +211,7 @@ test.describe('coming OUT of a BUILDING', () => {
   test('goes straight up, over the first clear step above the ground', { tag: '@nodata' }, () => {
     const scene = inside('SHELTER', YAW)
     pressDoor(scene)
-    const { x, z } = middleOf(scene.mount)
+    const { x, z } = mountCentre(scene.mount)
     // exe: objects/getting-inside.md, 0x46A150, 0x46A15E — the horizontal steps are
     // written as zero.
     expect(scene.state.carry?.vx).toBe(0)
@@ -281,7 +281,7 @@ test.describe('coming OUT of a VEHICLE', () => {
     // −0x400 less that, zero, and the polar helper is cosine into x, sine into z.
     expect(VEHICLE_EXIT).toBe(1024)
     const { mount } = inside('TANK', 0)
-    const east = exitSpot(mount, middleOf(mount))
+    const east = exitSpot(mount, mountCentre(mount))
     expect(east.x).toBeCloseTo(1024, 6)
     expect(east.z).toBeCloseTo(0, 6)
   })
@@ -290,7 +290,7 @@ test.describe('coming OUT of a VEHICLE', () => {
     // exe: objects/getting-inside.md, 0x469C8C — the object's own axis is at −angle
     // and the exit at −angle − 0x400, a quarter turn from it whatever the angle.
     const { mount } = inside('TANK', 0)
-    const from = middleOf(mount)
+    const from = mountCentre(mount)
     for (const turn of [0, 0.7, 1.9, -2.4]) {
       mount.box.turn = turn
       const { x, z } = exitSpot(mount, from)
@@ -302,7 +302,7 @@ test.describe('coming OUT of a VEHICLE', () => {
 
   test('a building never is', { tag: '@nodata' }, () => {
     const { mount } = inside('SHELTER', Math.PI / 2)
-    const from = middleOf(mount)
+    const from = mountCentre(mount)
     expect(exitSpot(mount, from)).toEqual({ x: from.x, z: from.z })
   })
 
@@ -312,11 +312,11 @@ test.describe('coming OUT of a VEHICLE', () => {
     expect(EXIT_LIMIT).toBe(0x3000)
     expect(EXIT_EDGE).toBe(0x2ff6)
     const { mount } = inside('TANK', 0, 11900, 0)
-    expect(exitSpot(mount, middleOf(mount)).x).toBe(EXIT_EDGE)
+    expect(exitSpot(mount, mountCentre(mount)).x).toBe(EXIT_EDGE)
     const west = inside('TANK', Math.PI, -11900, 0).mount
-    expect(exitSpot(west, middleOf(west)).x).toBe(-EXIT_EDGE)
+    expect(exitSpot(west, mountCentre(west)).x).toBe(-EXIT_EDGE)
     const north = inside('TANK', -Math.PI / 2, 0, 11900).mount
-    expect(exitSpot(north, middleOf(north)).z).toBe(EXIT_EDGE)
+    expect(exitSpot(north, mountCentre(north)).z).toBe(EXIT_EDGE)
   })
 
   test('goes there and down to the ground, and is stood on it', { tag: '@nodata' }, () => {

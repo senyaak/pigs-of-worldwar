@@ -94,6 +94,7 @@ import { createHulls } from './hullDamage'
 import { wreckHulls } from './hullWreck'
 import { createHullWater } from './hullWater'
 import { leanBuilt, leans } from './hullLean'
+import { colliderBox } from './hullCollider'
 import { setDownInPlace } from './hullSetDown'
 import { mountCentre } from './mountCentre'
 import { seatAtStart } from './startInside'
@@ -116,6 +117,7 @@ import type { MapObject } from '../formats/pog'
 import type { TerrainBlock } from '../formats/pmg'
 import type { ClipTiming } from './clips'
 import { ANIM, createLocomotion } from './locomotion'
+import { idleColdFor } from './sky'
 import type { Game, Pig } from './game'
 
 /** The map, as data. Every field of it comes out of `lib/formats`. */
@@ -892,7 +894,7 @@ export function createEngine(parts: EngineParts): Engine {
   for (const one of indoors.all()) {
     if (!leans(one)) continue
     indoors.driveTo(one, setDownInPlace(one, (x, z) => query.height(x, z)), [])
-    obstacles.moveTo(one.id, { ...one.box, tilt: one.lean })
+    obstacles.moveTo(one.id, colliderBox(one))
   }
   // …and the pigs that open the level already inside one, after the disguise
   // above, as the exe orders the two (0x4A6837, 0x4A6842; lib/game/startInside.ts).
@@ -974,6 +976,8 @@ export function createEngine(parts: EngineParts): Engine {
     onChanged,
     bus,
     random,
+    idleCold: idleColdFor(world.map),
+    afflicted,
     computer: parts.computer,
     brain: parts.brain,
     /**

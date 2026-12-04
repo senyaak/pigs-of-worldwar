@@ -287,6 +287,8 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // The press of 51..53 mutters, at once and whatever the skill then
       // finds — `Pig::Fire`'s own arm for the three (audio/battle.ts).
       muttered: () => playCue(bank(), BATTLE_SOUNDS.pressMutter),
+      // A bush that sneezes is a pig hidden in it (lib/game/idlePick.ts).
+      bushSneezed: () => playCue(bank(), BATTLE_SOUNDS.bushSneeze),
       // The pocket picked: the thief sniggers — the exe's own rand%3 over
       // P_LAUGH1-3 at 60 — and a whiff complains with P_OWW, both of the
       // arm's failure exits alike (weapons/espionage.md in the disasm repo).

@@ -185,6 +185,12 @@ export interface BattleParts {
   bus: BattleBus
   /** Every roll this battle makes — the tremor's among them (lib/game/random.ts). */
   random: Random
+  /** Whether the map's pigs stand about in the cold stand rather than the hot
+   * one (lib/game/sky.ts, `idleColdFor`). */
+  idleCold: boolean
+  /** Whether a status bit is up on a pig: the poison, the freeze, the madness
+   * (`[pig+0x3A4]` as a whole). */
+  afflicted: (pig: Pig) => boolean
   /**
    * Which sides the MACHINE plays (lib/game/ai.ts). Input never drives their
    * pigs and the battle answers their turns itself. Absent means nobody's —
