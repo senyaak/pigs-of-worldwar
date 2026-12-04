@@ -4,6 +4,7 @@
 
 import { clipSeconds } from '../clips'
 import type { Pig } from '../game'
+import { switchedRow } from '../handRow'
 import { weaponOf } from '../weapons'
 import type { Weapon } from '../weapons'
 import type { BattleCore } from './core'
@@ -59,6 +60,9 @@ export const advanceHands = (
     // The weapon-in-hand handler: 34 opens its targeting view, anything else
     // closes it (0x493BB0, lib/game/homingAim.ts).
     core.homingAim.hand(acting, state.holding, acting.holding)
+    // …and the same handler stamps mode 4's row: a player's change puts the
+    // old skill away first, the computer's does not (lib/game/handRow.ts).
+    state.handRow = switchedRow(state.holding, acting.holding, core.computerTurn(), state.handRow)
     state.holding = acting.holding
     // A weapon comes up pointing where its own record says: a rifle level, a
     // grenade already lobbing at 45° — and no further than the mount it is
