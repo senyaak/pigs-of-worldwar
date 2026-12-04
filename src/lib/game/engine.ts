@@ -94,6 +94,7 @@ import { createHulls } from './hullDamage'
 import { wreckHulls } from './hullWreck'
 import { createHullWater } from './hullWater'
 import { leanBuilt, leans } from './hullLean'
+import { colliderBox } from './hullCollider'
 import { setDownInPlace } from './hullSetDown'
 import { mountCentre } from './mountCentre'
 import { seatAtStart } from './startInside'
@@ -904,7 +905,7 @@ export function createEngine(parts: EngineParts): Engine {
   for (const one of indoors.all()) {
     if (!leans(one)) continue
     indoors.driveTo(one, setDownInPlace(one, (x, z) => query.height(x, z)), [])
-    obstacles.moveTo(one.id, { ...one.box, tilt: one.lean })
+    obstacles.moveTo(one.id, colliderBox(one))
   }
   // …and the pigs that open the level already inside one, after the disguise
   // above, as the exe orders the two (0x4A6837, 0x4A6842; lib/game/startInside.ts).

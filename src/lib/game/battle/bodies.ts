@@ -7,6 +7,7 @@ import { originY } from '../body'
 import type { Pig } from '../game'
 import { HULL_SHAPES } from '../vehicles'
 import type { HullOthers } from '../hullBody'
+import { colliderPose } from '../hullCollider'
 import { leans } from '../hullLean'
 import type { Obstacle } from '../obstacles'
 import type { BattleCore } from './core'
@@ -40,8 +41,8 @@ export const cratesNow = (core: BattleCore): Obstacle[] =>
 /**
  * **Every body a hull meets that is not one of the map's boxes**
  * (lib/game/hullBody.ts, `HullOthers`): each ground vehicle as its own kind's
- * box where it stands and as it leans, the crates, and every pig in the
- * physics at the middle of its body.
+ * box about its body, where it stands and as it leans (lib/game/hullCollider.ts),
+ * the crates, and every pig in the physics at the middle of its body.
  */
 export const hullOthers = (core: BattleCore): HullOthers => {
   const out = outOfPhysics(core)
@@ -52,14 +53,7 @@ export const hullOthers = (core: BattleCore): HullOthers => {
       .map((one) => ({
         id: one.id,
         shape: HULL_SHAPES[one.kind],
-        pose: {
-          x: one.box.x,
-          y: (one.box.top + one.box.bottom) / 2,
-          z: one.box.z,
-          turn: one.box.turn,
-          pitch: one.lean.pitch,
-          roll: one.lean.roll
-        }
+        pose: colliderPose(one)
       })),
     crates: cratesNow(core),
     pigs: core

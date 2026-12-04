@@ -28,6 +28,7 @@ import { createIndoors } from '../src/lib/game/indoors'
 import type { Building } from '../src/lib/game/indoors'
 import { bodyOf, boxHeight, probesBody, setDownBody, setDownBox, setDownInPlace } from '../src/lib/game/hullSetDown'
 import { mountCentre } from '../src/lib/game/mountCentre'
+import { colliderBox } from '../src/lib/game/hullCollider'
 import { PIG_BOX, hullBlocked, hullContacts, hullReach, hullTouches } from '../src/lib/game/hullBody'
 import { HULL_SHAPES } from '../src/lib/game/vehicles'
 import type { HullOthers } from '../src/lib/game/hullBody'
@@ -367,7 +368,7 @@ test.describe("R1 A LEANING HULL'S STEP goes through its lean", () => {
     const obstacles = new ObstacleField(objects)
     const tank = indoors.all()[0]
     indoors.driveTo(tank, { ...tank.box, turn: hullTurn(EAST) }, [])
-    obstacles.moveTo(tank.id, tank.box)
+    obstacles.moveTo(tank.id, colliderBox(tank))
     indoors.seat(driver, tank, createLocomotion(query, driver.position.x, driver.position.z, driver.heading))
     tank.lean.pitch = TEN
     const core = {
@@ -410,11 +411,11 @@ test.describe('a box that moves', () => {
     const field = new ObstacleField([record('TANK', 0, 0)])
     // Buckets are 512 across and a tank's box is wider than one, so a move of
     // four tiles is not a subtlety: it has to leave every cell it was in.
-    expect(field.stopper(0, -100, 0)).toBe(7)
+    expect(field.stopper(0, 0, 0)).toBe(7)
     const box = field.obstacles.find((one) => one.id === 7)!
     field.moveTo(7, { x: 4096, z: 0, turn: 0, top: box.top, bottom: box.bottom })
-    expect(field.stopper(0, -100, 0)).toBeNull()
-    expect(field.stopper(4096, -100, 0)).toBe(7)
+    expect(field.stopper(0, 0, 0)).toBeNull()
+    expect(field.stopper(4096, 0, 0)).toBe(7)
   })
 })
 
@@ -890,7 +891,7 @@ test.describe('R1 OFF A DROP — the hull is set down, it never falls', () => {
     // engine builds it (lib/game/engine.ts).
     indoors.driveTo(tank, { ...tank.box, turn: hullTurn(NORTH) }, [])
     indoors.driveTo(tank, setDownInPlace(tank, ground), [])
-    obstacles.moveTo(tank.id, tank.box)
+    obstacles.moveTo(tank.id, colliderBox(tank))
     // The driver stood on the high ground beside it, and climbed in.
     driver.position.y = ground(driver.position.x, driver.position.z)
     indoors.seat(driver, tank, createLocomotion(query, driver.position.x, driver.position.z, driver.heading))
@@ -939,9 +940,11 @@ test.describe('R1 OFF A DROP — the hull is set down, it never falls', () => {
       // exe: objects/vehicle-art.md — its art is drawn at that body on the
       // same frame (0x45E122 reads the body 0x49E720 wrote).
       expect(mountCentre(tank).y, `frame ${frame} drawn`).toBeCloseTo(setDownBody(tank.box, lean, shape, ground, was), 9)
-      // …and its box in the collision world went with it.
+      // …and its body in the collision world went with it: its kind's box
+      // about the body, 192 under it, 96 under the box's bottom (exe:
+      // objects/vehicle-collision.md § The body and its box, 0x499D1F).
       const solid = core.scenery.obstacles.obstacles.find((box) => box.id === tank.id)
-      expect(solid?.bottom).toBe(tank.box.bottom)
+      expect(solid?.bottom).toBe(tank.box.bottom + 96)
       // exe: objects/getting-inside.md, 0x49A5F2..0x49A64D — the pig inside is
       // seated at the hull's position, every axis: carried down with it.
       expect(driver.position.y - riderBefore).toBeCloseTo(tank.box.bottom - bottomBefore, 9)
@@ -1076,7 +1079,7 @@ test.describe('R1 THE SECOND TEST IS OF THE LEANED BOX', () => {
     const tank = indoors.all()[0]
     indoors.driveTo(tank, { ...tank.box, turn: hullTurn(NORTH) }, [])
     indoors.driveTo(tank, setDownInPlace(tank, ground), [])
-    obstacles.moveTo(tank.id, tank.box)
+    obstacles.moveTo(tank.id, colliderBox(tank))
     driver.position.y = ground(driver.position.x, driver.position.z)
     indoors.seat(driver, tank, createLocomotion(query, driver.position.x, driver.position.z, driver.heading))
     const core = {
@@ -1200,22 +1203,23 @@ test.describe('R1 THE SECOND TEST IS OF THE LEANED BOX', () => {
   test('WHEN its set-down and lean put the box into a solid box THEN the hull stays, at its old height and lean', { tag: '@nodata' }, () => {
     const { start, box, lean } = clearFrame()
     // A ROOF over the front half of where the frame would leave the hull,
-    // GAP above the top of its box as it is set down level: the nose the lean
-    // lifts goes into it, the level box does not.
+    // GAP above the top of its collider as it is set down level — `up` over
+    // the body (lib/game/hullCollider.ts): the nose the lean lifts goes into
+    // it, the level box does not.
     const GAP = 4
     const roofBox = { x: 400, y: 100, z: 1024 }
-    const roof = record(8, 'ROOF', -box.top + GAP + roofBox.y / 2, box.z + 160 + roofBox.x / 2, roofBox)
+    const top = bodyOf(box, shape) - shape.up
+    const roof = record(8, 'ROOF', -top + GAP + roofBox.y / 2, box.z + 160 + roofBox.x / 2, roofBox)
     const one = scene(roof)
     const others = NONE
-    const middle = (top: number, bottom: number): number => (top + bottom) / 2
     const pose = { x: box.x, z: box.z, turn: box.turn }
     // The three tests, asked of the roof alone. The first, where it moved to
     // at the height it began at (0x49E7CE): clear.
-    expect(hullBlocked(one.obstacles, others, 7, shape, { ...pose, y: middle(start.top, start.bottom), ...LEVEL })).toBe(false)
+    expect(hullBlocked(one.obstacles, others, 7, shape, { ...pose, y: bodyOf(start, shape), ...LEVEL })).toBe(false)
     // Set down, at the lean it began with: clear — the test the remake made.
-    expect(hullBlocked(one.obstacles, others, 7, shape, { ...pose, y: middle(box.top, box.bottom), ...LEVEL })).toBe(false)
+    expect(hullBlocked(one.obstacles, others, 7, shape, { ...pose, y: bodyOf(box, shape), ...LEVEL })).toBe(false)
     // Set down AND leaned — the exe's second test (0x49E82A): in the roof.
-    expect(hullBlocked(one.obstacles, others, 7, shape, { ...pose, y: middle(box.top, box.bottom), ...lean })).toBe(true)
+    expect(hullBlocked(one.obstacles, others, 7, shape, { ...pose, y: bodyOf(box, shape), ...lean })).toBe(true)
     const riderBefore = { ...one.driver.position }
     driveHull(one.core, one.driver, one.tank, FRAME_SECONDS)
     // exe: 0x49E82A, undone at 0x49BE25..0x49BEAC — x, z, the height and the
@@ -1227,7 +1231,7 @@ test.describe('R1 THE SECOND TEST IS OF THE LEANED BOX', () => {
     expect(solid).toBeDefined()
     if (!solid) return
     expect(solid.z).toBe(start.z)
-    expect(solid.bottom).toBe(start.bottom)
+    expect(solid.bottom).toBe(start.bottom + 96)
     // …and the pig inside where it was.
     expect(one.driver.position.x).toBeCloseTo(riderBefore.x, 9)
     expect(one.driver.position.y).toBeCloseTo(riderBefore.y, 9)
@@ -1367,7 +1371,7 @@ test.describe("R1 R2 A HULL'S x, z AND HEIGHT ARE WHOLE NUMBERS", () => {
     const obstacles = new ObstacleField(objects)
     const tank = indoors.all()[0]
     indoors.driveTo(tank, { ...tank.box, turn: hullTurn(NORTH) }, [])
-    obstacles.moveTo(tank.id, tank.box)
+    obstacles.moveTo(tank.id, colliderBox(tank))
     indoors.seat(driver, tank, createLocomotion(query, driver.position.x, driver.position.z, driver.heading))
     const core = {
       game,
@@ -1440,7 +1444,7 @@ test.describe('THE SETTLE FRAME — set down, leaned, and undone by a solid cont
     const obstacles = new ObstacleField(solids)
     const tank = indoors.all()[0]
     indoors.driveTo(tank, stopped, [])
-    obstacles.moveTo(tank.id, tank.box)
+    obstacles.moveTo(tank.id, colliderBox(tank))
     indoors.seat(driver, tank, createLocomotion(query, driver.position.x, driver.position.z, driver.heading))
     // The frame after one the drive ran: the settle holds and the motion
     // register is down (lib/game/hullLean.ts, `settlesNow`).
@@ -1482,14 +1486,17 @@ test.describe('THE SETTLE FRAME — set down, leaned, and undone by a solid cont
     expect(slab).toBeDefined()
     if (!slab) return
     const pose = { x: 0, z: 0, turn: stopped.turn, pitch: 0, roll: 0 }
-    expect(hullBlocked(obstacles, NONE, tank.id, shape, { ...pose, y: -1192 })).toBe(false)
-    expect(hullBlocked(obstacles, NONE, tank.id, shape, { ...pose, y: -24 - 192 })).toBe(true)
+    // The body is 96 over the box's bottom (lib/game/hullCollider.ts).
+    expect(hullBlocked(obstacles, NONE, tank.id, shape, { ...pose, y: -1000 - 96 })).toBe(false)
+    expect(hullBlocked(obstacles, NONE, tank.id, shape, { ...pose, y: -24 - 96 })).toBe(true)
     leanHulls(core, FRAME_SECONDS)
     // exe: 0x49D68C..0x49D711 — x, z, the height and the rotation put back.
     expect({ ...tank.box }).toEqual({ ...tank.box, ...stopped })
+    // Its body in the collision world too: its kind's box about the body put
+    // back, 96 under the box's bottom and 288 over it (exe: 0x49E720, 0x499D1F).
     const solid = obstacles.obstacles.find((box) => box.id === tank.id)
-    expect(solid?.bottom).toBe(stopped.bottom)
-    expect(solid?.top).toBe(stopped.top)
+    expect(solid?.bottom).toBe(stopped.bottom + 96)
+    expect(solid?.top).toBe(stopped.bottom - 288)
     expect(tank.lean.pitch).toBe(0)
     expect(tank.lean.roll).toBe(0)
     expect(driver.position.y).toBeCloseTo(riderBefore, 9)
@@ -1567,7 +1574,7 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
     const hull = indoors.all()[0]
     indoors.driveTo(hull, { ...hull.box, turn: hullTurn(NORTH) }, [])
     indoors.driveTo(hull, setDownInPlace(hull, () => 0), [])
-    obstacles.moveTo(hull.id, hull.box)
+    obstacles.moveTo(hull.id, colliderBox(hull))
     indoors.seat(driver, hull, createLocomotion(query, driver.position.x, driver.position.z, driver.heading))
     const heard: BattleEvent[] = []
     const flung: Pig['id'][] = []

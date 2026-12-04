@@ -10,6 +10,10 @@
 // below and 195.5 above its centre, stands with its lowest 102 under the ground
 // and its top 291.5 over it.
 //
+// The same body is the point its collider is centred on (lib/game/hullCollider.ts)
+// and the mount's position a pig's door, door scan and start-inside scan go to
+// (`objects/getting-inside.md`: 0x46A031, 0x469C7B, 0x47D652; lib/game/doorway.ts).
+//
 // `[exe]` objects/barrels.md, attach 0x43E7B0: the barrel hangs at the
 // carrier's position plus the carrier's 3×3 times its row — the same body
 // (lib/game/barrel.ts, `barrelTip`), so the round is born at the drawn muzzle.

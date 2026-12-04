@@ -5,6 +5,7 @@
 // takes the frame back (lib/game/hullBody.ts).
 
 import { hullBlocked } from '../hullBody'
+import { colliderBox, colliderPose } from '../hullCollider'
 import { HULL_SHAPES } from '../vehicles'
 import { leanSettle, leans, settlesNow } from '../hullLean'
 import { setDownInPlace } from '../hullSetDown'
@@ -42,14 +43,12 @@ export const leanHulls = (core: BattleCore, delta: number): void => {
     // x and z it puts back (`[+0x2C]`, `[+0x2E]`) are the hull's own, which
     // the settle never moves. Whether the settle goes on is the lean's
     // answer alone, cleared before the test (0x49D661) and not put back.
-    // The box is tested as it now leans (0x49D679 comes after the lean).
-    const { x, z, turn, top, bottom } = one.box
-    const leaned = { pitch: one.lean.pitch, roll: one.lean.roll }
+    // The box is tested as it now leans (0x49D679 comes after the lean), about
+    // the body the set-down left it at (lib/game/hullCollider.ts).
     // Anything solid: a pig, a crate and another hull too (lib/game/hullBody.ts)
     // — and a pig touched here is not run over, the hull not being driven
     // (`[veh+0xC0]` is clear on a settle frame, 0x49D5DA; 0x478092).
-    const pose = { x, y: (top + bottom) / 2, z, turn, ...leaned }
-    if (hullBlocked(scenery.obstacles, hullOthers(core), one.id, shape, pose)) {
+    if (hullBlocked(scenery.obstacles, hullOthers(core), one.id, shape, colliderPose(one))) {
       standAt(one, before)
       one.lean.pitch = pitch
       one.lean.roll = roll
@@ -57,6 +56,6 @@ export const leanHulls = (core: BattleCore, delta: number): void => {
     // Its body in the collision world, where the frame left it and leaned as it
     // now is: what a pig walks into and a round stops in (lib/game/obstacles.ts).
     // The test above passes its own record over, so it is moved once, here.
-    scenery.obstacles.moveTo(one.id, { ...one.box, tilt: one.lean })
+    scenery.obstacles.moveTo(one.id, colliderBox(one))
   }
 }

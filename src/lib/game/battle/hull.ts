@@ -7,10 +7,12 @@ import { hullContacts } from '../hullBody'
 import { HULL_SHAPES } from '../vehicles'
 import type { HullContact } from '../hullBody'
 import { leanDriven, leanDrivenTo } from '../hullLean'
-import { bodyOf, boxHeight, setDownBox } from '../hullSetDown'
+import { colliderBox } from '../hullCollider'
+import { setDownBody } from '../hullSetDown'
 import type { Pig } from '../game'
 import type { Building } from '../indoors'
 import { createLocomotion } from '../locomotion'
+import { mountCentre } from '../mountCentre'
 import { ramOver, ramWasAttack } from '../ram'
 import { hullOthers } from './bodies'
 import type { BattleCore } from './core'
@@ -26,8 +28,9 @@ export const driveHull = (
   // **THE HULL IS WHAT MOVES**, and the pig is carried by it. The box in
   // the collision world moves too, or a driven tank would go on blocking
   // the tile it was parked in and pass through everything else
-  // (lib/game/obstacles.ts, `moveTo`).
-  const centre = (driving.box.top + driving.box.bottom) / 2
+  // (lib/game/obstacles.ts, `moveTo`). Its height is its BODY's, which its
+  // collider is centred on (lib/game/hullCollider.ts).
+  const centre = mountCentre(driving).y
   const hull = {
     kind: driving.kind,
     x: driving.box.x,
@@ -39,12 +42,11 @@ export const driveHull = (
     // …and leaning the way it has so far: the step goes through it.
     lean: { pitch: driving.lean.pitch, roll: driving.lean.roll }
   }
-  // The hull's BODY, a box round the middle of its own, turned by the yaw and
-  // the lean it is tested at, against anything solid that is not the hull
-  // itself — the map's boxes, the other hulls' own boxes, the crates and the
-  // pigs (lib/game/hullBody.ts)…
+  // The hull's BODY, its kind's box about the body, turned by the yaw and the
+  // lean it is tested at, against anything solid that is not the hull itself —
+  // the map's boxes, the other hulls' own boxes, the crates and the pigs
+  // (lib/game/hullBody.ts)…
   const shape = HULL_SHAPES[driving.kind]
-  const height = boxHeight(driving.box)
   const ground = (x: number, z: number): number => query.height(x, z)
   const others = hullOthers(core)
   // …and the pigs it touched, with where it stood when it did: the touch that
@@ -72,11 +74,8 @@ export const driveHull = (
       // lean (0x49E7FC, then 0x49E808; lib/game/hullSetDown.ts).
       // The height it is set down from is the one the frame began with: the
       // box has not moved yet (0x49E720 reads the body's own height).
-      setDown: (x, z, heading) => {
-        const was = bodyOf(driving.box, shape)
-        const box = setDownBox({ x, z, turn: hullTurn(heading) }, driving.lean, shape, height, ground, was)
-        return (box.top + box.bottom) / 2
-      },
+      setDown: (x, z, heading) =>
+        setDownBody({ x, z, turn: hullTurn(heading) }, driving.lean, shape, ground, centre),
       // …and LEANED there, before the box is tested again (0x49E808, then
       // 0x49E82A; lib/game/hullLean.ts).
       lean: (x, z, heading, from) => leanDrivenTo(from, { x, z, turn: hullTurn(heading) }, shape, ground, delta)
@@ -85,7 +84,7 @@ export const driveHull = (
     delta
   )
   const turned = hullTurn(hull.heading)
-  // Whoever is inside, the driver too, is seated at the hull's new middle and
+  // Whoever is inside, the driver too, is seated at the hull's new place and
   // heading by the move, and carried down or up with it (lib/game/indoors.ts,
   // `driveTo`): the exe's per-frame seat 0x49A490.
   const lowered = hull.y - centre
@@ -107,7 +106,7 @@ export const driveHull = (
   if (intent.walk !== 0 || intent.turn !== 0) leanDriven(driving.lean, hull.lean)
   // Its body in the collision world goes with it, leaned as it now is: what a
   // pig walks into and a round stops in (lib/game/obstacles.ts).
-  scenery.obstacles.moveTo(driving.id, { ...driving.box, tilt: driving.lean })
+  scenery.obstacles.moveTo(driving.id, colliderBox(driving))
   // **A pig the hull touched is run over or taken aboard**, and the frame is
   // taken back all the same (lib/game/ram.ts). Only a frame the drive RAN
   // reaches here — a key down, the exe's own `[veh+0xC0]` (0x478092) — and
