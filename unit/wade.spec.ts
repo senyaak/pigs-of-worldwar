@@ -42,8 +42,12 @@ import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 
-/** Steps of the engine in one of the exe's frames. */
-const PER_FRAME = Math.round(FRAME_SECONDS / STEP_SECONDS)
+/** Steps of the engine in one of the exe's frames: 2.4, a frame of 1/25 s cut into
+ * the engine's 1/60 (lib/game/engine.ts). Not a whole number, so never rounded per frame. */
+const STEPS_PER_FRAME = FRAME_SECONDS / STEP_SECONDS
+
+/** The engine steps that make up this many of the exe's frames, to the nearest step. */
+const stepsIn = (frames: number): number => Math.round(frames * STEPS_PER_FRAME)
 /** The COMMANDO, whose kit carries the jetpack (lib/game/kits.ts). */
 const COMMANDO = 4
 /** Open water: type 4 under the water bit. */
@@ -163,7 +167,7 @@ test('R2 the turn is kept, and the controls are off from the douse on', { tag: '
   expect(core.state.wade).not.toBeNull()
   // exe: 0x470101 — mode 13, the mode the doubled bite is taken off in.
   expect(walkingAway(core.state)).toBe(true)
-  for (let k = 1; k <= 10 * PER_FRAME; k++) {
+  for (let k = 1; k <= stepsIn(10); k++) {
     // exe: 0x495283 → 0x4947F0 → 0x49518A — the pad steers nothing.
     expect(step()).toBe(true)
     expect(swallowed()).toBe(k)
@@ -218,11 +222,11 @@ test('R2 ashore, the wait passes on ONE quiet frame', { tag: '@nodata' }, () => 
   // (0x4D82A0, +0x1D = 0), so ONE quiet frame, not the end of a turn's fifteen.
   expect(WADE_QUIET).toBe(FRAME_SECONDS)
   expect(WALK_AWAY_QUIET).toBeGreaterThan(WADE_QUIET)
-  // One exe frame of engine steps after the step it came out in (the last
-  // one may spill a step over on the float sum).
+  // One exe frame of engine steps after the step it came out in: the first
+  // step past 2.4 of them (the last may spill a step over on the float sum).
   const quiet = steps - 1 - dry
-  expect(quiet).toBeGreaterThanOrEqual(PER_FRAME)
-  expect(quiet).toBeLessThanOrEqual(PER_FRAME + 1)
+  expect(quiet).toBeGreaterThanOrEqual(Math.ceil(STEPS_PER_FRAME))
+  expect(quiet).toBeLessThanOrEqual(Math.ceil(STEPS_PER_FRAME) + 1)
 })
 
 test('R2 with no dry tile in reach the pilot drowns, and the beat lets go', { tag: '@nodata' }, () => {
@@ -244,7 +248,7 @@ test('R2 the turn clock runs while the pilot wades', { tag: '@nodata' }, () => {
   core.game.cutTurnStart()
   const left = core.game.timeLeft
   let steps = 0
-  for (; steps < 20 * PER_FRAME && core.state.wade !== null; steps++) step()
+  for (; steps < stepsIn(20) && core.state.wade !== null; steps++) step()
   expect(core.state.wade).not.toBeNull()
   // exe: turns/clock-hold.md — mode 13 holds the clock only while
   // `[game+0x4D8]` is up (0x48FECD..0x48FEE8), and `Pig::Shoot` let it go at
@@ -392,10 +396,10 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
   // The press, and the fuse to the take-off (unit/jetpack.spec.ts proves it).
   attack.press()
   expect(attack.begin(pig, SKILL.JETPACK)).toBe('used')
-  for (let k = 0; k < 40 * PER_FRAME && !jetpack.live(); k++) attack.update(STEP_SECONDS, pig, SKILL.JETPACK)
+  for (let k = 0; k < stepsIn(40) && !jetpack.live(); k++) attack.update(STEP_SECONDS, pig, SKILL.JETPACK)
   expect(jetpack.live()).toBe(true)
   // The ride, until the water puts the pack out.
-  for (let k = 0; k < 4000 * PER_FRAME && battle.state.wade === null; k++) jetpack.update(STEP_SECONDS)
+  for (let k = 0; k < stepsIn(4000) && battle.state.wade === null; k++) jetpack.update(STEP_SECONDS)
   expect(battle.state.wade).not.toBeNull()
   // In the engine's order: the battle's frame, then the jetpack's
   // (lib/game/engine.ts).
@@ -418,7 +422,8 @@ test('R2 the clock runs from the douse, while the doused pack still sinks', { ta
   core.game.cutTurnStart()
   const left = core.game.timeLeft
   let steps = 0
-  for (; steps < SINK_FRAMES * PER_FRAME && jetpack.state().pack !== null; steps++) {
+  // The sink's frames in engine steps, and one more for the float sum's spill.
+  for (; steps < stepsIn(SINK_FRAMES) + 1 && jetpack.state().pack !== null; steps++) {
     // The battle's own hold is up all the while: the pack has not sunk yet.
     expect(attack.busy(), `step ${steps + 1}`).toBe(true)
     step()
@@ -430,6 +435,6 @@ test('R2 the clock runs from the douse, while the doused pack still sinks', { ta
   }
   // The sink ran its frames inside the wade, and then the shot settled.
   expect(jetpack.state().pack).toBeNull()
-  expect(steps).toBeGreaterThan(PER_FRAME)
+  expect(steps).toBeGreaterThan(STEPS_PER_FRAME)
   expect(core.state.wade).not.toBeNull()
 })

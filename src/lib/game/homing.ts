@@ -21,7 +21,7 @@
 //   itself hurts nothing. Its own firer is no body to it for the ten-frame
 //   launch hold, and one like any other after it.
 //
-// Stepped in whole frames of the remake's flight clock, `FRAME_SECONDS`, as
+// Stepped in whole frames of the battle's step, `FRAME_SECONDS`, as
 // the jetpack is and for its reason (lib/game/jetpack.ts): every per-frame
 // number below is the exe's own. Velocities are distances a frame, and the
 // three axes are taken one-for-one the way every flight here takes them.

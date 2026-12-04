@@ -17,7 +17,7 @@
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
-import { EXE_FRAME_SECONDS } from '../../../lib/game/ballistics'
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { cloudChannel, cloudWidth } from '../../../lib/game/cloud'
 import { advanceFuse, beginFuse, fuseSpent } from '../../../lib/game/fuse'
 import type { Fuse } from '../../../lib/game/fuse'
@@ -91,7 +91,7 @@ export function createFuseFlames(root: THREE.Object3D): FuseFlames {
       else flames.set(who, { fuse: beginFuse(Math.random), tip: { ...tip } })
     },
     update(delta) {
-      carry += delta / EXE_FRAME_SECONDS
+      carry += delta / FRAME_SECONDS
       while (carry >= 1) {
         carry -= 1
         for (const [who, { fuse }] of flames) {

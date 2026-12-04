@@ -73,7 +73,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [space-and-scale.md](space-and-scale.md) — Y-down models, rotations, half-size models, height scale, +X facing, +y up
 - [sprites.md](sprites.md) — sprite TIMs are trimmed of their alignment padding
 - [terrain.md](terrain.md) — tile type bits, block placement, baked light, triangles, wall halves, the turn byte
-- [time.md](time.md) — the frame rate, the exe's step, 25 Hz
+- [time.md](time.md) — the battle's step: 40 ms, 25 a second, one clock
 - [turns.md](turns.md) — the second pig opens, the skip-turn ladder hands a passing computer pig crates, two sides fielded, everyone drops in
 - [tutorial.md](tutorial.md) — clip 22's building is no building in particular
 - [vehicles.md](vehicles.md) — a tank drives 32 a frame and a carrier 64, half on water, a hull's one box, turned and leaned with it, a contact takes the frame back, the ground never stops it, a tank's magazine (47 once and 48, or 48 and 49 once), a carrier's EJECT puts its last passenger out

@@ -41,7 +41,8 @@ import { POND, STRIP, WATER_TEXTURE } from '../../src/lib/game/provingTerrain'
 import { PROVING_ARCHIVES } from '../../src/lib/game/provingSources'
 import { TILE_STEP } from '../../src/lib/formats/pmg'
 
-/** The exe's engine frame: fifteen a second (lib/game/ballistics.ts). */
+/** A driver tick: a fifteenth of a second of real time, which the engine cuts
+ * into its own fixed steps (`STEP_SECONDS`, lib/game/engine.ts). */
 const FRAME = 1 / 15
 /** The default dress (three/soldiers.ts); the engine wants the measurement. */
 const GRUNT = 'pcgru_me'

@@ -27,7 +27,7 @@ import { SKILL } from './skills'
 import { spend } from './inventory'
 import type { Slot } from './inventory'
 import { spendMagazine } from './magazine'
-import { EXE_FRAME_SECONDS } from './ballistics'
+import { FRAME_SECONDS } from './ballistics'
 import type { Pig } from './game'
 import type { Bullets } from './bullets'
 import type { Lobs } from './lobs'
@@ -424,7 +424,7 @@ export function createAttack(parts: AttackParts): Attack {
     },
     update(delta, acting, holding) {
       if (gauge) {
-        const topped = chargeGauge(gauge, delta / EXE_FRAME_SECONDS)
+        const topped = chargeGauge(gauge, delta / FRAME_SECONDS)
         if (topped || !held) {
           // Let go early, it still leaves at a quarter: the fire routine
           // floors the charge before the throw's arm hands it on (0x493e63,

@@ -14,8 +14,8 @@
 //    (`PLAIN_GRAVITY` in ballistics.ts). A bullet's flight is short enough
 //    for that not to show; three seconds of grenade is nothing but that.
 // 3. **It does not expire by range.** Every gun's row carries a lifetime of
-//    15 to 90 frames and a grenade's is 1000, which at fifteen a second is
-//    over a minute. Running the lifetime out does not destroy a projectile
+//    15 to 90 frames and a grenade's is 1000, which at 25 a second is
+//    forty seconds. Running the lifetime out does not destroy a projectile
 //    either — `0x4368f5` hands it to gravity and lets it drop. So a grenade
 //    is not on a range clock at all; it is on its own FUSE.
 //
@@ -321,10 +321,9 @@ const LOBS: Record<number, Lob> = {
    * halves, which never gets to act: the landing stills it (`plant` puts it
    * down at rest). And fifty
    * frames of arming under a 125-frame fuse: **175 frames, which is seven
-   * seconds at the engine's 25 Hz**, against the four the turn gives you to get
+   * seconds at the battle's 25 a second**, against the four the turn gives you to get
    * clear (lib/game/spend.ts). Do not write that as a number of seconds
-   * anywhere — it rides `EXE_FRAME_SECONDS`, and two specs went red the day
-   * that knob moved.
+   * anywhere — it rides `FRAME_SECONDS`.
    *
    * Fifty points at the core over 2048 of blast — twice a grenade's reach, and
    * enough to kill a grunt outright where a grenade takes thirty off it.
@@ -686,10 +685,9 @@ export const isLobbed = (skill: number | null): boolean => lobOf(skill) !== null
 export const FUSE_JITTER = 7
 
 /**
- * How long a grenade burns, in seconds — the row's own frames converted at
- * the ENGINE's rate rather than at this remake's stretched one
- * (`fromExeFrames` in ballistics.ts argues why). A hundred and fifty-three
- * frames is a touch over five seconds.
+ * How long a grenade burns, in seconds — the row's own frames at the
+ * battle's step (`fromExeFrames`). A hundred and fifty-three frames is a
+ * touch over six seconds.
  *
  * `random` is injectable so a spec can pin the jitter.
  */

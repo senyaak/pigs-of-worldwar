@@ -44,8 +44,8 @@ grenade's substep by its own size, `Math.floor(time / FRAME_SECONDS)`, a
 terrain sample per step — they part. Over a turn that is centimetres. Over a
 match it is a different world.
 
-So the engine gets one constant step. `STEP = 1/30`, the engine's own rate
-(`EXE_FRAME_SECONDS`); what matters is that it never varies. **No constant
+So the engine gets one constant step. `STEP = 1/25`, the engine's own rate
+(`FRAME_SECONDS`); what matters is that it never varies. **No constant
 moves and `lib/game/*` is untouched by this** — only who calls it, and with
 what.
 

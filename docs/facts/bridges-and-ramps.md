@@ -104,8 +104,8 @@
     1722, so a pig stepping off the lip left the ground TWO units under the deck
     — and a body in flight only lands on what is below it, so it sailed over the
     abutment and into the ditch. It also only happens at the ENGINE's step: at
-    1/60 a stride is 13 units and at the 1/15 the other locomotion specs drive
-    with it is 52, which steps clean over the two-unit window. Every walk in
+    1/60 a stride is about 22 units and at the 1/25 the other locomotion specs
+    drive with it is 52, which steps clean over the two-unit window. Every walk in
     `e2e/002/ramp.spec.ts` therefore runs at `STEP_SECONDS`, and the bridge one
     fails without the fix.
 - `[CHECK — remake]` **A BRIDGE SOUNDS LIKE WOOD, and the exe has no such

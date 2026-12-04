@@ -43,7 +43,7 @@ import { loadSprites } from './sprites'
 import type { Sprite, SpriteSet } from './sprites'
 import { SILENT } from '../audio/bank'
 import type { Bank } from '../audio/bank'
-import { EXE_FRAME_SECONDS } from '../../../lib/game/ballistics'
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { SKIN_HATS, skinOf } from '../../../lib/game/nations'
 import { NATIONS } from '../../../lib/game/teams'
 import {
@@ -179,7 +179,7 @@ const EMBLEMS = 6
  * in its units comes back through this — the exe's `0x41ADD0`. */
 const scaleY = (value: number): number => Math.trunc((value * SCREEN.height) / 820)
 
-const TICK_MS = EXE_FRAME_SECONDS * 1000
+const TICK_MS = FRAME_SECONDS * 1000
 const MOST_TICKS = 4
 
 /** Where this screen's pieces sit. Cloned per screen so a console nudge moves

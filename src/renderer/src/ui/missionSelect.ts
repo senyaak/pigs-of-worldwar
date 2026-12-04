@@ -29,7 +29,7 @@ import { controller } from '../input/controller'
 import { MENU_BINDINGS } from '../input/actions'
 import { loadSprites } from './sprites'
 import type { SpriteSet } from './sprites'
-import { EXE_FRAME_SECONDS } from '../../../lib/game/ballistics'
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { current } from '../campaign'
 import { foughtAt, medalCount, medalsAt } from '../../../lib/game/save'
 import { bonusPoints, CAMPAIGN_LENGTH, mapAt, missionNameIndex } from '../../../lib/game/missions'
@@ -81,7 +81,7 @@ const LAYOUT = {
   pp: { gap: 4 }
 }
 
-const TICK_MS = EXE_FRAME_SECONDS * 1000
+const TICK_MS = FRAME_SECONDS * 1000
 const MOST_TICKS = 4
 
 export type MissionSelectLayout = typeof LAYOUT

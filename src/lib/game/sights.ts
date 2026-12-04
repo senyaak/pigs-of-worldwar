@@ -170,7 +170,7 @@ export function createSights(random: Random = Math.random): Sights {
         barrel
       )
 
-      // The tremor steps once an ENGINE frame at fifteen a second, which is
+      // The tremor steps once an ENGINE frame at 25 a second, which is
       // what makes it a jitter rather than a glide. **It FREEZES for the fuse
       // rather than being reset**: `Pig::Aim` is refused from the press until
       // the attack and the tremor arrives through it, so the sights stop dead

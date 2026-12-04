@@ -18,7 +18,7 @@ const EYE_LAG = 0.333
 export const scopeEye = (core: SceneCore, soldier: Soldier): { x: number; y: number; z: number } => {
   const { engine, state } = core
   // ONCE AN ENGINE FRAME, and held in between. The exe places this camera
-  // once per game frame at fifteen a second; sampling an interpolated
+  // once per game frame at 25 a second; sampling an interpolated
   // skeleton at sixty turns the same breath into a glide, which is exactly
   // what play saw — "щас плавает, а в оригинале прям дрожит". The pose
   // itself still interpolates, so the pig moves smoothly and the view it is

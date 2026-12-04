@@ -32,7 +32,8 @@ import type { Game } from '../../src/lib/game/game'
 /** The training ground — one side of one pig, and a script that holds most of
  * its records back (lib/game/scenery.ts). */
 const MAP = 'CAMP'
-/** The exe's engine frame: fifteen a second (lib/game/ballistics.ts). */
+/** A driver tick: a fifteenth of a second of real time, which the engine cuts
+ * into its own fixed steps (`STEP_SECONDS`, lib/game/engine.ts). */
 const FRAME = 1 / 15
 
 /** The default dress. WHICH art a class wears is the renderer's table

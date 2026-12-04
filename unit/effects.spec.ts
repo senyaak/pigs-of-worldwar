@@ -6,7 +6,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { EXE_FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { CLOUD_DEAD, CLOUD_STEP, cloudChannel, cloudSize } from '../src/lib/game/cloud'
 import {
   BAZOOKA_EFFECT,
@@ -26,12 +26,11 @@ import {
 import type { HitEffect } from '../src/lib/game/effects'
 
 /**
- * Step an effect by whole frames, the way the engine does — at the ENGINE's
- * rate. `FRAME_SECONDS` is the walk's stretched 1/15 and nothing in the effect
- * system counts a pig's stride.
+ * Step an effect by whole frames, the way the engine does — at the battle's
+ * step, `FRAME_SECONDS`.
  */
 const frames = (effect: ReturnType<typeof beginEffect>, n: number): void => {
-  for (let i = 0; i < n; i++) advanceEffect(effect, EXE_FRAME_SECONDS)
+  for (let i = 0; i < n; i++) advanceEffect(effect, FRAME_SECONDS)
 }
 
 test('each melee weapon throws its own id and its own row', { tag: '@nodata' }, () => {
@@ -343,6 +342,6 @@ test('a long frame does not let a stage go by unfired', { tag: '@nodata' }, () =
   // The engine counts FRAMES; a renderer that stalls hands back a delta worth
   // several, and both rings must still be born.
   const effect = beginEffect(hitEffectOf(4)!, { x: 0, y: 0, z: 0 })
-  advanceEffect(effect, EXE_FRAME_SECONDS * 6)
+  advanceEffect(effect, FRAME_SECONDS * 6)
   expect(effect.rings).toHaveLength(3)
 })

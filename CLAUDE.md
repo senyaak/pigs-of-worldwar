@@ -75,6 +75,7 @@ be ([docs/facts/menu.md](docs/facts/menu.md)).
 - Never add a light to the ground — [terrain.md](docs/facts/terrain.md)
 - Never reach for `Math.random` in `lib/game` — [code-layout.md](docs/facts/code-layout.md)
 - Never synthesise key events in a spec; drive the controller — [input.md](docs/facts/input.md)
-- Do not re-propose `FRAME_SECONDS` at 1/20 or 1/25, or `HEIGHT_SCALE` doubled — [time.md](docs/facts/time.md)
+- A battle step is the exe's 40 ms: `FRAME_SECONDS` is 1/25 and the one clock (`scale/frame-rate.md`, 0x48F02B) — [time.md](docs/facts/time.md)
+- Do not re-propose `HEIGHT_SCALE` doubled — [space-and-scale.md](docs/facts/space-and-scale.md)
 - Do not tune the tile turn table by eye — [terrain.md](docs/facts/terrain.md)
 - A debug read is not a paint check — [testing.md](docs/testing.md)

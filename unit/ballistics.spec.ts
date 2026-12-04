@@ -72,9 +72,9 @@ test('a bounce is a hop, not a relaunch: it never returns most of the impact', {
 
 test('the eject waits under a second — the original waits 25 frames', { tag: '@nodata' }, () => {
   expect(EJECT_SECONDS).toBeCloseTo(25 * FRAME_SECONDS)
-  // A bound on the FRAME RATE, which is the remake's knob — the exe only
-  // ever says 25 frames. Loose enough to say "a beat, not a stall".
-  expect(EJECT_SECONDS).toBeLessThan(2)
+  // One second: 25 frames at the exe's 25 steps a second
+  // (exe: scale/frame-rate.md, 0x48F02B).
+  expect(EJECT_SECONDS).toBeCloseTo(1, 6)
 })
 
 test('a jump costs a cooldown, and it is shorter than being wedged', { tag: '@nodata' }, () => {

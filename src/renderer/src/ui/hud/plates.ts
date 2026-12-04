@@ -2,7 +2,7 @@
 // team's colour, outlined, unstacked, and shown only when the pig stands still
 // or somebody is hurt.
 
-import { EXE_FRAME_SECONDS } from '../../../../lib/game/ballistics'
+import { FRAME_SECONDS } from '../../../../lib/game/ballistics'
 import { BATTLE_STRETCH, loadFont } from '../font'
 import type { Font } from '../font'
 import { stackPlates } from '../plateStack'
@@ -96,7 +96,7 @@ export const drawPlates = (core: HudCore, frame: DashFrame, base: Font, heart: S
   // restarts from zero every time the plate comes back would visibly
   // hiccup — and it counts the exe's frames the way the portrait's
   // swell does (25 a second, ui/playerScreen.ts).
-  dash.heartBeat += (delta / EXE_FRAME_SECONDS) * PULSE_STEP
+  dash.heartBeat += (delta / FRAME_SECONDS) * PULSE_STEP
   if (state.still < PLATE.delay && dash.hurtFor <= 0) {
     dash.shownFor = 0
     return

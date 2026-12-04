@@ -54,7 +54,7 @@ import type { Emit } from './events'
  * How far a grenade may move between collision tests, in game units — its own
  * drawn size, so it cannot step over a surface it is smaller than. 35 is what
  * the body factory gives a projectile (`bulletSize`, lib/game/projectile.ts).
- * At full charge it covers 4500 units a second, and a step of 512 walked it
+ * At full charge it covers 7500 units a second, and a step of 512 walked it
  * clean through a slope.
  */
 export const LOB_STEP = 35

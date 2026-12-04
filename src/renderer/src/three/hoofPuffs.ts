@@ -13,7 +13,7 @@
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
-import { EXE_FRAME_SECONDS } from '../../../lib/game/ballistics'
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { advanceCloud, cloudSpent } from '../../../lib/game/cloud'
 import type { Cloud } from '../../../lib/game/cloud'
 import type { BattleEvent } from '../../../lib/game/events'
@@ -96,7 +96,7 @@ export function createHoofPuffArt(root: THREE.Object3D): HoofPuffArt {
       if (cloud !== null) puffs.push({ cloud, at: { ...at } })
     },
     draw(delta) {
-      carry += delta / EXE_FRAME_SECONDS
+      carry += delta / FRAME_SECONDS
       while (carry >= 1) {
         carry -= 1
         for (const { cloud } of puffs) advanceCloud(cloud)

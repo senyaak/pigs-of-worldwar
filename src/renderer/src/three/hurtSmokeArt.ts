@@ -15,7 +15,7 @@
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
-import { EXE_FRAME_SECONDS } from '../../../lib/game/ballistics'
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { advanceHurtPuff, beginHurtPuff, hurtPuffSpent } from '../../../lib/game/hurtPuff'
 import type { HurtPuff } from '../../../lib/game/hurtPuff'
 import type { Mote } from '../../../lib/game/motes'
@@ -90,7 +90,7 @@ export function createHurtSmokeArt(root: THREE.Object3D): HurtSmokeArt {
       puffs.push(beginHurtPuff(at))
     },
     draw(delta) {
-      carry += delta / EXE_FRAME_SECONDS
+      carry += delta / FRAME_SECONDS
       while (carry >= 1) {
         carry -= 1
         for (const puff of puffs) advanceHurtPuff(puff, Math.random)
