@@ -103,7 +103,11 @@ for the whole side.
   side misses that pig's next turn, any heal wakes it, the heart is blue.
   The read is `weapons/medic.md` § 18 TRANQUILLISER DART in the disasm repo.
   `FREEZING_ROUNDS` in `lib/game/freeze.ts`, the hit in `lib/game/bullets.ts`;
-  `unit/bullets.spec.ts`, `e2e/002/freeze.spec.ts`. A dart the HIDE decoy eats
-  whole freezes nobody, the remake's decoy taking a round first
-  (`lib/game/hide.ts`); whether the exe's dart reaches a hidden pig at all is
-  open in that note.
+  `unit/bullets.spec.ts`, `e2e/002/freeze.spec.ts`.
+- `[gap]` **A dart into a pig hidden by HIDE is not read.** Whether the exe's
+  round reaches a disguised pig through `Pig::HitByProjectile` at all, and so
+  its freeze arm, or only through `TakeDamage` by the breakable's hand-off
+  (0x48DB4E), is open in `weapons/medic.md` § Still open. The remake's decoy
+  takes a round before the pig (`lib/game/hide.ts`), which is its own order,
+  not the exe's:
+  [senyaak/pigs-disasm#302](https://github.com/senyaak/pigs-disasm/issues/302).

@@ -57,8 +57,7 @@ const pigAt = (x: number, z: number, id = 1, health = 100): Pig =>
 function range(
   victim: Pig,
   onKilled?: (events: BattleEvent[]) => void,
-  skill = RIFLE,
-  soak?: (pig: Pig, amount: number) => number
+  skill = RIFLE
 ): { fire: () => void; flung: { pig: number; velocity: Velocity }[]; events: BattleEvent[]; freeze: Freeze } {
   const events: BattleEvent[] = []
   /** The FREEZE bit, announcing into the same list (lib/game/freeze.ts). */
@@ -84,7 +83,6 @@ function range(
       // 0.5 rolls a jitter of exactly ZERO (`floor(0.5·32) − 16`), so every
       // pellet flies the sights' own line and the counts below are exact.
       random: () => 0.5,
-      soak,
       freeze,
       knock: {
         moving: (pig) => flight.get(pig.id) ?? STILL,
@@ -620,18 +618,6 @@ test("…and no other round sets the bit: not the rifle's, not the medic dart's"
     fire()
     expect(freeze.frozen(victim), `skill ${skill}`).toBe(false)
   }
-})
-
-test('…and a dart the HIDE decoy eats whole stops in wood and freezes nobody', { tag: '@nodata' }, () => {
-  // The remake's decoy takes a round first (lib/game/hide.ts `absorb`); a
-  // round it eats whole never reaches the pig, so neither does the bit.
-  const victim = pigAt(0, 512, 1, 50)
-  victim.hidden = true
-  const { fire, events, freeze } = range(victim, undefined, TRANQUILLISER_DART, () => 0)
-  fire()
-  expect(victim.health).toBe(50)
-  expect(freeze.frozen(victim)).toBe(false)
-  expect(events.some((one) => one.kind === 'shotLanded' && one.hit === 'hard')).toBe(true)
 })
 
 test('an overkill body has left the world and is not shoved', { tag: '@nodata' }, () => {
