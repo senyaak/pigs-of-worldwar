@@ -25,7 +25,7 @@
 // Pure, game space (Y-down) like the rest of lib/game.
 
 import { scanDistance } from './doorScan'
-import { middleOf } from './doorway'
+import { mountCentre } from './mountCentre'
 import { originY } from './body'
 import type { Building, Indoors } from './indoors'
 import type { LocomotionState } from './locomotion'
@@ -49,7 +49,7 @@ export function startingMount(from: Point, mounts: readonly Building[]): Buildin
     ...mounts.filter((one) => one.mount === 'building'),
     ...mounts.filter((one) => one.mount === 'vehicle')
   ]) {
-    const distance = scanDistance(from, middleOf(mount))
+    const distance = scanDistance(from, mountCentre(mount))
     if (distance >= nearest) continue
     nearest = distance
     best = mount

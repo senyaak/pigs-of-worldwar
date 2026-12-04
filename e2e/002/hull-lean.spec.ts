@@ -17,6 +17,7 @@ import { parsePog } from '../../src/lib/formats/pog'
 import { hullBlocked } from '../../src/lib/game/hullBody'
 import { HULL_SHAPES } from '../../src/lib/game/vehicles'
 import type { HullOthers } from '../../src/lib/game/hullBody'
+import { colliderBox, colliderPose } from '../../src/lib/game/hullCollider'
 import { leanBasis } from '../../src/lib/game/hullFrame'
 import { leanAtBuild, leansWithGround, levelLean } from '../../src/lib/game/hullLean'
 import { hullProbes } from '../../src/lib/game/hullProbes'
@@ -203,15 +204,12 @@ test('every shipped hull on flat ground has its box’s bottom at the probes’ 
       const lean = levelLean()
       leanAtBuild(lean, box, shape, ground)
       const set = setDownInPlace({ box, kind, lean }, ground)
-      field.moveTo(one.id, set)
-      const pose = {
-        x: set.x,
-        y: (set.top + set.bottom) / 2,
-        z: set.z,
-        turn: set.turn,
-        pitch: lean.pitch,
-        roll: lean.roll
-      }
+      // Its collider centred on the body the set-down gives it, as the engine
+      // files it (exe: objects/vehicle-collision.md, 0x49E720;
+      // lib/game/hullCollider.ts).
+      const stood = { box: { ...box, ...set }, mount: 'vehicle' as const, kind, lean }
+      field.moveTo(one.id, colliderBox(stood))
+      const pose = colliderPose(stood)
       return [{ one, kind, shape, box, lean, set, pose }]
     })
     // What else a hull meets: the other hulls' own boxes and the crates

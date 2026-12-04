@@ -7,7 +7,9 @@
 // 192 at 0x499CE0) whatever its record carries; § The box turns with the hull —
 // the yaw (0x4A847E) and both leans (0x4A83EE, 0x4A850E) write its one 3×3, and
 // every toucher meets the box through it: a pig's box (0x402610), a point
-// (0x4084C0, movement/collision-box.md § Point and box).
+// (0x4084C0, movement/collision-box.md § Point and box). The box is centred on
+// the body (#496): § Setting the hull down, 0x49E720, puts a ground hull's body
+// 96 over its probes' ground.
 
 import { test, expect } from '@playwright/test'
 
@@ -19,6 +21,7 @@ import { hullTurn } from '../src/lib/game/drive'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import type { HullTilt } from '../src/lib/game/hullFrame'
+import { colliderBox } from '../src/lib/game/hullCollider'
 import { setDownInPlace } from '../src/lib/game/hullSetDown'
 import { createIndoors } from '../src/lib/game/indoors'
 import { SIDESTEP_SPEED, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
@@ -56,8 +59,10 @@ const record = (name: string, box: MapObject['box'], over: Partial<MapObject> = 
   ...over
 })
 
-/** The middle of every hull here, 192 over flat ground. */
-const MIDDLE = -192
+/** The BODY of every hull here, which its box is centred on: its record box's
+ * bottom on flat ground, the body half the kind's depth, 96, over it (exe:
+ * objects/vehicle-collision.md, 0x49E720). */
+const BODY = -96
 
 /** The field with one vehicle in it, turned by `turn` and leaning `tilt`, as
  * the battle leaves it (`ObstacleField.moveTo`). */
@@ -82,8 +87,8 @@ const NOSE_UP = { pitch: -LEAN, roll: 0 }
 /** Its +z side up: a POSITIVE roll. */
 const SIDE_UP = { pitch: 0, roll: LEAN }
 
-/** A pig on flat ground, its feet at y = 0, stepping to (x, z). */
-const pigBlocked = (field: ObstacleField, x: number, z: number): boolean => field.blocks(x, z, 0, 0)
+/** A pig stepping to (x, z), its feet at `feet` — on flat ground, 0. */
+const pigBlocked = (field: ObstacleField, x: number, z: number, feet = 0): boolean => field.blocks(x, z, feet, 0)
 
 test.describe('R1 a pig meets a vehicle at its own kind\'s box', () => {
   test('WHEN a pig walks at a level TANK\'s nose THEN it stops at the kind\'s 352, not the record\'s 320', { tag: '@nodata' }, () => {
@@ -141,25 +146,27 @@ test.describe('R1 a pig meets a vehicle at its own kind\'s box', () => {
     const field = fieldWith(record('TANK', TANK_RECORD), ALONG_X, NOSE_UP)
     // exe: objects/vehicle-collision.md § The box turns with the hull (0x4A83EE,
     // 0x4A850E): pitched by φ the lower front edge comes to 352·cos φ + 192·sin φ
-    // ahead — about 380 at 10° — and 192·cos φ − 352·sin φ under the middle,
-    // inside the pig's height.
+    // ahead — about 380 at 10° — and 192·cos φ − 352·sin φ under the body. A
+    // pig whose feet are just under that edge meets it there.
     const edge = 352 * Math.cos(lean) + 192 * Math.sin(lean)
     expect(edge).toBeCloseTo(380, 0)
-    expect(MIDDLE + 192 * Math.cos(lean) - 352 * Math.sin(lean)).toBeLessThan(0)
-    expect(pigBlocked(field, edge + PIG_RADIUS - 1, 0)).toBe(true)
-    expect(pigBlocked(field, edge + PIG_RADIUS + 1, 0)).toBe(false)
+    const feet = BODY + 192 * Math.cos(lean) - 352 * Math.sin(lean) + 1
+    expect(pigBlocked(field, edge + PIG_RADIUS - 1, 0, feet)).toBe(true)
+    expect(pigBlocked(field, edge + PIG_RADIUS + 1, 0, feet)).toBe(false)
     // A level TANK would have let it stand there.
-    expect(pigBlocked(fieldWith(record('TANK', TANK_RECORD), ALONG_X, LEVEL), edge + PIG_RADIUS - 1, 0)).toBe(false)
+    expect(pigBlocked(fieldWith(record('TANK', TANK_RECORD), ALONG_X, LEVEL), edge + PIG_RADIUS - 1, 0, feet)).toBe(false)
   })
 
   test('WHEN the TANK ROLLS 10° THEN it is wider to its lifted side', { tag: '@nodata' }, () => {
     const field = fieldWith(record('TANK', TANK_RECORD), ALONG_X, SIDE_UP)
     // exe: § The box turns with the hull — rolled by ψ, `192·cos ψ + 192·sin ψ`
-    // to a side on a TANK.
+    // to a side on a TANK, its lower side edge `192·cos ψ − 192·sin ψ` under
+    // the body; a pig whose feet are just under that edge meets it there.
     const side = 192 * Math.cos(lean) + 192 * Math.sin(lean)
-    expect(pigBlocked(field, 0, side + PIG_RADIUS - 1)).toBe(true)
-    expect(pigBlocked(field, 0, side + PIG_RADIUS + 1)).toBe(false)
-    expect(pigBlocked(fieldWith(record('TANK', TANK_RECORD), ALONG_X, LEVEL), 0, side + PIG_RADIUS - 1)).toBe(false)
+    const feet = BODY + 192 * Math.cos(lean) - 192 * Math.sin(lean) + 1
+    expect(pigBlocked(field, 0, side + PIG_RADIUS - 1, feet)).toBe(true)
+    expect(pigBlocked(field, 0, side + PIG_RADIUS + 1, feet)).toBe(false)
+    expect(pigBlocked(fieldWith(record('TANK', TANK_RECORD), ALONG_X, LEVEL), 0, side + PIG_RADIUS - 1, feet)).toBe(false)
   })
 })
 
@@ -168,21 +175,21 @@ test.describe('R2 a round meets a vehicle at its own kind\'s box', () => {
     const field = fieldWith(record('TANK', TANK_RECORD), ALONG_X, LEVEL)
     // exe: 0x499D1F, the point against the box 0x4084C0 — the vehicle's id is
     // what stopped it, so the hull takes the round (lib/game/bullets.ts).
-    expect(field.stopper(340, MIDDLE, 0)).toBe(7)
-    expect(field.stopper(360, MIDDLE, 0)).toBeNull()
-    expect(field.stopper(0, MIDDLE, 190)).toBe(7)
-    expect(field.stopper(0, MIDDLE, 194)).toBeNull()
+    expect(field.stopper(340, BODY, 0)).toBe(7)
+    expect(field.stopper(360, BODY, 0)).toBeNull()
+    expect(field.stopper(0, BODY, 190)).toBe(7)
+    expect(field.stopper(0, BODY, 194)).toBeNull()
     // Over its top and under its bottom, 192 each way (0x499D1F).
-    expect(field.stopper(0, MIDDLE - 194, 0)).toBeNull()
+    expect(field.stopper(0, BODY - 194, 0)).toBeNull()
     // An AM_TANK's 320 (0x499CE0), short of its record's 352.
-    expect(fieldWith(record('AM_TANK', AM_TANK_RECORD), ALONG_X, LEVEL).stopper(336, MIDDLE, 0)).toBeNull()
+    expect(fieldWith(record('AM_TANK', AM_TANK_RECORD), ALONG_X, LEVEL).stopper(336, BODY, 0)).toBeNull()
   })
 
   test('WHEN the TANK is TURNED a quarter THEN its 352 lies along the turn', { tag: '@nodata' }, () => {
     const field = fieldWith(record('TANK', TANK_RECORD), ALONG_Z, LEVEL)
     // exe: 0x4A847E.
-    expect(field.stopper(0, MIDDLE, -340)).toBe(7)
-    expect(field.stopper(340, MIDDLE, 0)).toBeNull()
+    expect(field.stopper(0, BODY, -340)).toBe(7)
+    expect(field.stopper(340, BODY, 0)).toBeNull()
   })
 
   test('WHEN the TANK leans NOSE UP 10° THEN the round meets the leaned box', { tag: '@nodata' }, () => {
@@ -190,15 +197,15 @@ test.describe('R2 a round meets a vehicle at its own kind\'s box', () => {
     // exe: § The box turns with the hull — the nose-up pitch takes a point of
     // the box's own (350, 190) low at its front to `350·cos φ + 190·sin φ`
     // ahead, past the level box's 352, and `190·cos φ − 350·sin φ` under its
-    // middle…
-    const low = { x: 350 * Math.cos(lean) + 190 * Math.sin(lean), y: MIDDLE + 190 * Math.cos(lean) - 350 * Math.sin(lean) }
+    // body…
+    const low = { x: 350 * Math.cos(lean) + 190 * Math.sin(lean), y: BODY + 190 * Math.cos(lean) - 350 * Math.sin(lean) }
     expect(low.x).toBeGreaterThan(352)
     expect(field.stopper(low.x, low.y, 0)).toBe(7)
     // …and the upper front edge comes back, to `352·cos φ − 192·sin φ`, about
-    // 313: a point 350 ahead, 190 over the middle, is in the level box only.
+    // 313: a point 350 ahead, 190 over the body, is in the level box only.
     expect(352 * Math.cos(lean) - 192 * Math.sin(lean)).toBeCloseTo(313, 0)
-    expect(field.stopper(350, MIDDLE - 190, 0)).toBeNull()
-    expect(fieldWith(record('TANK', TANK_RECORD), ALONG_X, LEVEL).stopper(350, MIDDLE - 190, 0)).toBe(7)
+    expect(field.stopper(350, BODY - 190, 0)).toBeNull()
+    expect(fieldWith(record('TANK', TANK_RECORD), ALONG_X, LEVEL).stopper(350, BODY - 190, 0)).toBe(7)
   })
 })
 
@@ -226,7 +233,7 @@ test.describe('R1 R2 the battle keeps the body leaned as the hull is', () => {
     const hull = indoors.all()[0]
     indoors.driveTo(hull, { ...hull.box, turn: hullTurn(0) }, [])
     indoors.driveTo(hull, setDownInPlace(hull, (x, z) => query.height(x, z)), [])
-    field.moveTo(hull.id, { ...hull.box, tilt: hull.lean })
+    field.moveTo(hull.id, colliderBox(hull))
     indoors.seat(driver, hull, createLocomotion(query, driver.position.x, driver.position.z, driver.heading))
     const core = {
       game,
@@ -255,7 +262,8 @@ test.describe('R1 R2 the battle keeps the body leaned as the hull is', () => {
     expect(hull.lean.pitch).toBeLessThan(0)
     expect(bodyOf(field).tilt).toEqual({ pitch: hull.lean.pitch, roll: hull.lean.roll })
     expect(bodyOf(field).z).toBe(hull.box.z)
-    expect((bodyOf(field).top + bodyOf(field).bottom) / 2).toBe((hull.box.top + hull.box.bottom) / 2)
+    // …centred on the body, 96 over the box's bottom (exe: 0x49E720).
+    expect((bodyOf(field).top + bodyOf(field).bottom) / 2).toBe(hull.box.bottom - 96)
   })
 
   test('a SETTLE frame does the same', { tag: '@nodata' }, () => {

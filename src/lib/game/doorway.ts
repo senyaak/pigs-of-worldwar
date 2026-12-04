@@ -51,6 +51,7 @@ import type { MountClass } from './mounts'
 import type { Obstruction } from './obstacles'
 import type { Point } from './pose'
 import { PHASE_UNITS } from './melee'
+import { mountCentre } from './mountCentre'
 import { fromExeY } from './terrain'
 
 /** Where clip 7's own event 68 sits — the phase the pig leaves the ground. */
@@ -98,13 +99,6 @@ export interface Carry {
   left: number
 }
 
-/** The middle of a mount's box, which is where its record stands. */
-export const middleOf = (building: Building): Point => ({
-  x: building.box.x,
-  y: (building.box.top + building.box.bottom) / 2,
-  z: building.box.z
-})
-
 /**
  * @param whole the seconds clip 7 runs for from its start.
  * @param windUp whether the clip plays from its start, so the crouch is waited out.
@@ -123,14 +117,17 @@ const carry = (from: Point, to: Point, whole: number, windUp: boolean): Carry =>
   }
 }
 
-/** IN: from where he stands to the mount's own middle, all three axes, for either
- * class. One already in the air has no crouch to wait out. */
+/** IN: from where he stands to the mount's own position, all three axes, for
+ * either class: its body's (`[[obj+0x18]+4]`, 0x46A031 for a vehicle), which is
+ * where it is drawn from (lib/game/mountCentre.ts) — a set-down hull's 96 over
+ * its box's bottom, not the box's middle. One already in the air has no crouch
+ * to wait out. */
 export const carryIn = (
   building: Building,
   from: Point,
   whole: number,
   inTheAir: boolean
-): Carry => carry(from, middleOf(building), whole, !inTheAir)
+): Carry => carry(from, mountCentre(building), whole, !inTheAir)
 
 /** OUT: to wherever `exitTo` says, at once. */
 export const carryOut = (from: Point, to: Point, whole: number): Carry =>
@@ -205,15 +202,16 @@ export const exitHeading = (mount: Building): number => -mount.box.turn
 export const seatHeading = (mount: Building): Pig['heading'] => mount.box.turn + Math.PI / 2
 
 /**
- * Where a pig leaving one starts: the mount's own middle, on the footing it had,
- * so the state the scene draws it out of is coherent from the first frame. The
- * vehicle's arm says so outright for the height (0x469C7B).
+ * Where a pig leaving one starts: the mount's own position, its body's
+ * (lib/game/mountCentre.ts), on the footing it had, so the state the scene
+ * draws it out of is coherent from the first frame. The vehicle's arm says so
+ * outright for the height: the hull's body, `[body+8]` (0x469C7B).
  */
 export function doorwayStart(building: Building, footing: LocomotionState): LocomotionState {
-  const middle = middleOf(building)
-  footing.x = middle.x
-  footing.y = middle.y
-  footing.z = middle.z
+  const body = mountCentre(building)
+  footing.x = body.x
+  footing.y = body.y
+  footing.z = body.z
   footing.airborne = null
   return footing
 }
