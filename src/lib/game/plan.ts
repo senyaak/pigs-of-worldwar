@@ -7,8 +7,9 @@
 // (`ai/walk.md` § The turn, 0x4416E4..0x441729). What the brain does with the
 // plan is its arms' (lib/game/grunt.ts).
 //
-// The prices of every kind but a shot — a blow, a heal, a crate, a building or
-// a vehicle, the special kit, the target once more — are 0 here, so none of
+// A shot and the late drop's list (lib/game/standPrice.ts) are priced. The
+// prices of every other kind — a blow, a heal, a crate, a building or a
+// vehicle, the special kit, the target once more — are 0 here, so none of
 // them is kept, until their own builds (#565, #566, #567).
 
 import type { AiWorld, Candidate, FieldPig } from './ai'
@@ -17,6 +18,7 @@ import type { Deed } from './lister'
 import { listPlans } from './planList'
 import type { Entry } from './planList'
 import { priceShot } from './shotPrice'
+import { priceStand } from './standPrice'
 
 /** One turn's plan: the sorted list and the cursor `[ai+0x10E]` on it. */
 export interface Plan {
@@ -69,7 +71,19 @@ export function thinkList(ask: ThinkAsk): Entry[] {
   // leftover, not read; taken here as none.
   let word: number | null = null
   const price = (deed: Deed): number => {
-    if (deed.kind !== Kind.Shot || deed.target === null) return 0
+    if (deed.target === null) return 0
+    if (deed.kind === Kind.Stand) {
+      return priceStand({
+        skill: deed.skill,
+        me,
+        inside: inside === null ? null : { mount: inside.mount, kind: inside.kind },
+        target: deed.target,
+        picked: ask.picked,
+        round: world.round,
+        players: world.players
+      })
+    }
+    if (deed.kind !== Kind.Shot) return 0
     const priced = priceShot({
       skill: deed.skill,
       me,

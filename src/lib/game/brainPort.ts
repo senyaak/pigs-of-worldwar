@@ -47,6 +47,10 @@ import type { MapObject } from '../formats/pog'
 export interface Decision {
   order: Order
   thought: Thought | null
+  /** The brain's half of the late drop's gate, as the decision left it
+   * (`Brain['lateDroppable']`): what the seat reads to cut an order still
+   * going (lib/game/battle/machine.ts). */
+  lateDroppable: boolean
 }
 
 /**
@@ -105,7 +109,7 @@ export function localBrain(brain: Brain, ground: AiGround, roll: () => number, c
   return {
     ask(facts) {
       const order = brain.decide({ ...facts, ...oraclesFor(ground, facts, roll, clock) })
-      pending = { order, thought: brain.explain?.() ?? null }
+      pending = { order, thought: brain.explain?.() ?? null, lateDroppable: brain.lateDroppable() }
     },
     answer() {
       const held = pending
@@ -169,7 +173,7 @@ export type BrainRequest =
   | { kind: 'close' }
 
 /** …and what comes back. */
-export type BrainReply = { kind: 'order'; id: number; order: Order; thought: Thought | null }
+export type BrainReply = { kind: 'order'; id: number; order: Order; thought: Thought | null; lateDroppable: boolean }
 
 /** The pipe, whatever it is made of. */
 export interface BrainTransport {
@@ -199,7 +203,7 @@ export function remoteBrain(
   transport.onMessage((message) => {
     if (message.kind !== 'order' || message.id !== outstanding) return
     outstanding = 0
-    pending = { order: message.order, thought: message.thought }
+    pending = { order: message.order, thought: message.thought, lateDroppable: message.lateDroppable }
   })
   transport.post(setup)
   return {

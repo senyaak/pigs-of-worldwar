@@ -163,8 +163,8 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
 - `[exe]` The exe's turn writes its target there too, giving it up the
   second time it runs out of plans (0x441753..0x44175F;
   [computer-plan.md](computer-plan.md), `dropPlan` in `lib/game/grunt.ts`).
-  `[gap]` Its other writer, kind 0x20000's aimed steps (0x4457F7..0x445807),
-  waits for that kind ([#489](https://github.com/senyaak/pigs-of-worldwar/issues/489)).
+  Kind 0x20000's aimed steps write it too, the target, until FIRE is pressed
+  (`ai/late-drop.md`, 0x4457F3..0x44580F; the late drop below).
 - `[exe-fix]` Two fields the order reads before the exe ever writes them get
   the values their readers and writers name ([exe-fixes.md](exe-fixes.md);
   `ai/walk-state.md` § What the two early reads expect): before the side's
@@ -277,9 +277,41 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
 - `[exe]` A computer turn opens with 1.5 s of nothing before the card is
   answered (`ai/walk.md` § The turn, 0x441571..0x44159F; `AI_START_SECONDS`
   in `lib/game/ai.ts`).
-- `[exe]` With 5 s or less of the turn left (8 inside a vehicle or a
-  building) and nothing in the air, the computer gives up what it was doing,
-  a walk included, once a turn, for a heal of its own side or nothing
-  (0x44165C..0x4416B7; `LATE_SECONDS`, the seat in `lib/game/battle/
-  machine.ts` and the late rung in `lib/game/grunt.ts`). The brain prices no
-  heal yet, so it is nothing.
+- `[exe]` **The late drop.** With 5 s or less of the turn left (8 inside a
+  vehicle or a building), nothing in hand, FIRE not pressed for the plan and
+  the pig not swimming, the computer gives up whatever plan it has, a walk
+  included, for a re-think on what it can use from where it stands, and that
+  step does nothing more (`ai/late-drop.md` § The gate, 0x44165C..0x4416CB).
+  The drop's latch is cleared by every re-think, so any re-think later in the
+  turn re-arms it (`ai/late-drop.md` § The latch, 0x44444D). `LATE_SECONDS` in
+  `lib/game/ai.ts`; the brain's half of the gate in `lib/game/grunt.ts`, and
+  the seat cutting an order still going in `lib/game/battle/machine.ts`
+  (`lateDroppable`).
+- `[exe]` The re-think lists, on its target, a heal of 17, 33 or 52 for a pig
+  of its own side, or a shot of its kit's 6..32 (a mount's round inside) at
+  an enemy, priced by nearness ([computer-plan.md](computer-plan.md) § The
+  price of the late drop's list). The plan that comes of it never walks: the
+  pig aims and fires from where it stands, and a gun shot whose test flight
+  fails gives way to the next entry (`ai/late-drop.md` § A list: the plan that runs,
+  0x4454A0). On foot with a mount's round of 39..49 it re-thinks the same way
+  again (0x445578..0x445592).
+- `[exe]` An empty list on an enemy ends the turn in SKIP TURN, asked for on
+  the next step (`ai/late-drop.md` § An empty list, 0x4447CE, 0x44155A..0x44156E); on a pig of
+  its own side the nearest enemy becomes the target and a think with the full
+  mask follows, without re-arming the drop (0x4447B0..0x4447CB). `[gap]`
+  HIDE in place of SKIP TURN for classes 8..10 on foot is
+  [#595](https://github.com/senyaak/pigs-of-worldwar/issues/595).
+- `[gap]` A friend is never the target at the drop yet: a think on a friend
+  lists only heals and crates, priced 0 until
+  [#565](https://github.com/senyaak/pigs-of-worldwar/issues/565), so it has
+  no plan to drop. A heal with 17 or 33 from where the pig stands is carried
+  out as a shot at the friend; one with 52 HEALING HANDS is kept only when
+  the exe's lobbed solver lands a grenade within 256 of the friend
+  (`ai/late-drop.md` § 52 HEALING HANDS through the aim), which is not built
+  ([#593](https://github.com/senyaak/pigs-of-worldwar/issues/593)): the brain
+  refuses that plan with an error.
+- `[gap]` The give-up leaves the pig standing with SKIP TURN in hand,
+  unpressed, when the last key the turn stored was FIRE (`ai/late-drop.md`
+  § `[ai+0x440]` at the give-up's FIRE). That needs a re-think after a press —
+  the jetpack's landing or a heal with 52 — and the brain makes neither yet,
+  so it always presses the card.
