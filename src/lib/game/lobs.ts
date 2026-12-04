@@ -145,7 +145,9 @@ export interface Lobs {
    *
    * A charge it PLANTED does not count: a press beside one stays the pig's,
    * the remake's rule before the pointer was modelled (`detonateNow` takes
-   * neither TNT anyway, both rows' +0x1D being clear).
+   * neither TNT anyway, both rows' +0x1D being clear). That is a known gap,
+   * not the exe: whether the handler runs while a charge lies there is not
+   * read (senyaak/pigs-disasm#275, docs/facts/weapons/airburst.md).
    */
   parked(pig: Pig['id']): boolean
   /**
