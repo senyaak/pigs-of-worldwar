@@ -40,7 +40,7 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
 - `[gap]` **The guns' other rounds, the darts and the flames are not
   shoved.** The exe's sweep reaches them too, with a reach cut for their
   disabled shape (`movement/sweep.md`, 0x406940), but whether their rows give
-  them gravity is not read, and the remake flies them straight.
+  them gravity is not read, and the remake flies them straight: #626.
 - `[gap]` **A laid AP MINE, TNT or skill 38's charge is not thrown**: #396.
 - `[gap]` **A shell that touches a fire-rain droplet goes off** (0x43841E),
   and a droplet ends on a mine; the remake has no droplet yet: #502.
