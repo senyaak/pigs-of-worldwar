@@ -52,18 +52,28 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   the body is (`damage/remains.md`, 0x4688E0..0x4688EF; `WET_DEATH_DEPTH`).
   The engine carries it as `woken` on a blast's `killed`, and `lib/game/corpses.ts`
   integrates the fall (`CorpseFall`). Spec `unit/corpses.spec.ts`.
-- `[gap]` **When a woken corpse's dying starts in the water.** The exe starts
-  it on the first feet-down update, whatever the rest of the field is doing
-  (0x46F5C7..0x46F614). The remake waits for the stage to be still and the
-  fifteen quiet frames, as on land, so its fall starts from where the corpse comes to
-  rest. The fall's length is the clip's either way
-  ([#523](https://github.com/senyaak/pigs-of-worldwar/issues/523)). Also not
-  built:
-  - a blast that wakes a corpse already lying in state 6, since the remake's
-    `burst` skips the dead
-    ([#523](https://github.com/senyaak/pigs-of-worldwar/issues/523));
-  - the cases `damage/dying-body.md` leaves open, a bullet's or a blade's kill
-    and a woken corpse on land. Their read is senyaak/pigs-disasm#299.
+- `[exe]` **In wet water the dying starts as soon as the feet are down.** The
+  state-6 arm, finding the corpse's feet down (within 0x20 of the ground,
+  0x479B30) on a wet tile, marks the corpse itself and zeroes its velocity
+  (`damage/dying-body.md`, 0x46F5C7..0x46F614). So the dying starts on that
+  update, whatever the rest of the field is doing: no stage-still wait and no
+  quiet, which stay the land's (0x46F62B). The branch asks nothing of how the
+  pig died, so this holds for every corpse in the water. A FLYING corpse waits
+  for its landing first (0x46F4EF..0x46F4F7); a woken one is not flying, so it
+  starts mid-throw, and its fall starts from that point. `lib/game/corpses.ts`
+  (`feetDownAt` and `inWater` on a riding corpse; the battle's `still` stops
+  its flight). Spec `unit/corpses.spec.ts`, R1.
+- `[exe]` **A blast wakes a corpse still lying in state 6.** The phantom sweep's
+  candidates are the bodies without bit 0 of `[body+0x44]`, which only the
+  6 → 7 edge sets (0x46F6F4), and it wakes and pushes each one whatever the
+  pig's state (0x40A309, `weapons/fire/phantom-sweep.md`). `TakeDamage`
+  returns at once for states 6, 7 and 8 (0x467AC9). So a corpse still riding
+  its blow is woken and thrown like a living pig the blast kills, and takes no
+  damage; a corpse whose dying clip plays is out of reach. `burst`
+  (`lib/game/blast.ts`) asks `Corpses.wake`. Spec `unit/corpses.spec.ts`, R2.
+- `[gap]` **The cases `damage/dying-body.md` leaves open**, a bullet's or a
+  blade's kill and a woken corpse on land. Their read is
+  senyaak/pigs-disasm#299.
 - `[exe]` **A pig that dies in the swamp's wet BURNS.** Its dying is the
   water's (the drown clip, as on type 4), and then its bang is
   kind 2's: id 0x42, which reads the grenade's picture, parameter row 0

@@ -29,7 +29,7 @@ import { endingBeat } from './battle/ending'
 import { tireEveryone } from './battle/exertion'
 import { fireButton } from './battle/firing'
 import { pressTicks } from './pressView'
-import { airDrop, fling, motionOf } from './battle/flight'
+import { airDrop, fling, motionOf, still } from './battle/flight'
 import { tiltBarrel } from './battle/gun'
 import { focus, handOver, openingDrop } from './battle/handover'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
@@ -395,6 +395,9 @@ export interface Battle {
   /** A pig let go by a SPECIAL OPS airship over its target: its soles `at`,
    * facing `heading`, falling (lib/game/battle/flight.ts, `airDrop`). */
   airDrop(pig: Pig, at: Point, heading: number): void
+  /** Stop this pig's flight where it is, either kind (lib/game/battle/flight.ts,
+   * `still`): a corpse's dying in the water zeroes its body's velocity. */
+  still(pig: Pig): void
   /**
    * Whether this pig is OFF THE GROUND — for anybody but the acting one that is
    * `tumbles.has`, and for the acting one it is the flight the battle drives
@@ -634,6 +637,7 @@ export function createBattle(parts: BattleParts): Battle {
     aloft: (pig) => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.has(pig)),
     fling: (pig, velocity, ejected, struck, from) => fling(core, pig, velocity, ejected, struck, from),
     airDrop: (pig, at, heading) => airDrop(core, pig, at, heading),
+    still: (pig) => still(core, pig),
     motion: (pig) => motionOf(core, pig),
     warp(x, z, heading) {
       swings.reset()
