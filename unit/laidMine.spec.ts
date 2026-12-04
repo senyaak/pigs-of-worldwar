@@ -44,7 +44,7 @@ const pigAt = (x: number, z: number, id: number, pigClass: number): Pig =>
     pigClass,
     record: pigClass,
     gone: false,
-    parachutes: false
+    drop: null
   }) as unknown as Pig
 
 const field = (): { mines: ReturnType<typeof createMines>; pigs: Pig[] } => {

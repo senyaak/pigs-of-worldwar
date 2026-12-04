@@ -372,7 +372,9 @@ test('a second FIRE blows it up where it is, from its first frame', { tag: '@nod
   expect(guided.detonate()).toBe(true)
   expect(guided.live()).toBe(false)
   expect(blasts()).toEqual([
-    { kind: 'blasted', at: { x: at.x, y: at.y, z: at.z }, effect: GUIDED_EFFECT_ID }
+    // exe: weapons/missiles.md, 0x433133 — its row's radius and force ride
+    // out with it, the phantom's (lib/game/blastSweep.ts).
+    { kind: 'blasted', at: { x: at.x, y: at.y, z: at.z }, effect: GUIDED_EFFECT_ID, radius: GUIDED_BLAST, force: GUIDED_FORCE }
   ])
   // …and it HURTS: the burst's falloff, a pig a few hundred off taking some
   // of the seventy-five.

@@ -194,7 +194,6 @@ export function createBattleSound(
     music: () => music.played(),
     follow: (loco, inWater) => sounds.follow(loco, inWater),
     reset: () => sounds.reset(),
-    chuteOverhead: audio.chuteOverhead,
     fuseBurning: audio.fuseBurning,
     gasHissing: audio.gasHissing,
     ambient: (delta, running) => ambience.update(delta, running),

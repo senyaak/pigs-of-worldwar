@@ -770,6 +770,13 @@ export const BLAST_BIAS = 512
 export const blastReach = (blast: number): number =>
   Math.max(0, blast + PIG_RADIUS - BLAST_BIAS)
 
+/** …and back: the RADIUS a reach was made from — the effect's phantom sphere,
+ * `[eff+0x60]`, the row's +0x04 — which is what a blast's sweep reaches a
+ * projectile with (lib/game/blastSweep.ts). It undoes `blastReach` exactly for
+ * a radius of 427 or more, short of which the reach was clamped to nothing;
+ * every blast in the game is 512 or more. */
+export const blastRadius = (reach: number): number => reach - PIG_RADIUS + BLAST_BIAS
+
 /** …and the same, for a row that carries one. */
 export const blastRange = (row: Lob): number => blastReach(row.blast)
 

@@ -38,7 +38,7 @@ const pigAt = (x: number, z: number, id = 1): Pig =>
     record: 8,
     gone: false,
     hidden: false,
-    parachutes: false
+    drop: null
   }) as unknown as Pig
 
 const prop = (name: string, x: number, z: number): MapObject =>
