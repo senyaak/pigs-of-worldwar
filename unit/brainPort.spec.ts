@@ -23,6 +23,7 @@ const FACTS = {
   mapId: 0,
   previous: null,
   acting: {
+    id: 0,
     x: 0,
     y: 0,
     z: 0,
@@ -39,6 +40,7 @@ const FACTS = {
   },
   players: 1,
   foes: [],
+  field: [],
   friends: [],
   swimming: false,
   swims: false,

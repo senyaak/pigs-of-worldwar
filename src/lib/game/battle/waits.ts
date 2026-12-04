@@ -30,6 +30,7 @@ export const committed = ({
   sacrifice,
   firstAid,
   shockwave,
+  airStrike,
   homingAim,
   attack
 }: BattleCore): boolean =>
@@ -55,6 +56,9 @@ export const committed = ({
   firstAid.running() ||
   // …and the shockwave's (lib/game/shockwave.ts).
   shockwave.running() ||
+  // …and an air strike's call, whose end is where the airship is sent
+  // (lib/game/airStrike.ts).
+  airStrike.running() ||
   // THROWN, not planted: a charge lying at the pig's feet is exactly what it
   // has to be able to run away from (lib/game/lobs.ts `thrown`).
   grenades.thrown() > 0 ||
@@ -85,6 +89,7 @@ export const settling = ({
   jetpack,
   guided,
   homing,
+  airships,
   ejects,
   state
 }: BattleCore): boolean =>
@@ -92,6 +97,10 @@ export const settling = ({
   guided.live() ||
   // …and a HOMING one (lib/game/homing.ts).
   homing.live() ||
+  // …and a strike AIRSHIP inbound or hovering: `[0x537FC0]`, which its
+  // flight raises every one of those frames (0x49CBFD, 0x49D2C9;
+  // lib/game/airship.ts).
+  airships.holding() ||
   // …and a passenger still on his way out of a carrier (lib/game/ejectPig.ts):
   // the door's glide is the pig's own, and a turn handed to him mid-air would
   // start from wherever it had got to.

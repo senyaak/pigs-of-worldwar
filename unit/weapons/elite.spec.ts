@@ -92,7 +92,7 @@ test.describe('HERO — class 14, the top of the tree', () => {
     expect(lostOver(HERO, COMMANDO)).toEqual([2, 9])
   })
 
-  test('TWO of its fourteen do nothing at all', { tag: '@nodata' }, () => {
+  test('ONE of its fourteen does nothing at all', { tag: '@nodata' }, () => {
     expect(routes(HERO)).toEqual({
       '4 sword': 'melee',
       '29 bazooka': 'gauge',
@@ -103,9 +103,10 @@ test.describe('HERO — class 14, the top of the tree', () => {
       '10 hvmgun': 'gun',
       '11 tscopic': 'gun',
       '55 conceal': 'hide',
-      // Read and not built: the airlift (#60) and the airship's bombs (#57).
+      // Read and not built: the airlift (#60).
       '57 specops': 'inert',
-      '58 plane': 'inert',
+      // The air strike (unit/airStrike.spec.ts).
+      '58 plane': 'strike',
       // The first-aid kit, on the pig itself (unit/firstAid.spec.ts).
       '53 medic1': 'firstAid',
       '17 mededart': 'gun',
@@ -139,7 +140,7 @@ test.describe('the two rows past HERO — 15 and ACE', () => {
     expect(kitOf(BETWEEN).find(([skill]) => skill === 50)).toEqual([50, 3])
   })
 
-  test('THREE of 15 thirteen are inert', { tag: '@nodata' }, () => {
+  test('TWO of 15 thirteen are inert', { tag: '@nodata' }, () => {
     expect(routes(BETWEEN)).toEqual({
       '4 sword': 'melee',
       '29 bazooka': 'gauge',
@@ -149,7 +150,7 @@ test.describe('the two rows past HERO — 15 and ACE', () => {
       '20 clusgre1': 'gauge',
       '10 hvmgun': 'gun',
       '57 specops': 'inert',
-      '58 plane': 'inert',
+      '58 plane': 'strike',
       '59 clustair': 'inert',
       '18 trandart': 'gun',
       '26 poisong': 'gauge',

@@ -126,6 +126,10 @@ export const stillStands = (plan: Plan, world: AiWorld): boolean => {
  */
 export function makePlan(
   world: AiWorld,
+  /** Whom the turn is for: the exe's target pick (lib/game/targetPick.ts).
+   * The blows are priced at this pig alone; with no target, only a crate can
+   * be had. */
+  target: Seen | null,
   /** The brain's own reading of a score (lib/game/grunt.ts, `MISJUDGE`). */
   judge: (option: Option) => number,
   /** Every option priced, winners and losers — the telemetry's copy. */
@@ -140,12 +144,13 @@ export function makePlan(
   // The two halves of the election, kept apart because they are not
   // alternatives: a pickup spends no turn and the weapon does
   // (lib/game/evaluate.ts, `elect`).
-  const { blow, crate } = elect(world, note, judge, walked)
+  const targets = target === null ? [] : [target]
+  const { blow, crate } = elect(world, note, judge, walked, targets)
   // Failing every weapon AND every crate, a crate is still a NECESSITY — a
   // pig with nothing in reach has a job (`crateFallback`) — and failing THAT
-  // the pig marches at the nearest foe rather than passing (`marchOption`):
+  // the pig marches at its target rather than passing (`marchOption`):
   // "он должен был всёравно бежать не?"
-  let option = blow ?? crate ?? crateFallback(world, skip) ?? marchOption(world)
+  let option = blow ?? crate ?? crateFallback(world, skip) ?? marchOption(world, targets)
   if (!option) return null
 
   /**

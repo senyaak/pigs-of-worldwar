@@ -174,7 +174,7 @@ export function hurtPig(
   training: boolean,
   emit: Emit
 ): HitOutcome {
-  if (damage !== 0) emit({ kind: 'hurt', pig: pig.id })
+  if (damage !== 0) emit({ kind: 'hurt', pig: pig.id, amount: damage })
   const outcome = hurt(pig, damage, training)
   if (outcome === 'spared') emit({ kind: 'spared', pig: pig.id })
   return outcome

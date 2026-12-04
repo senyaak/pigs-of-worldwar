@@ -18,6 +18,7 @@ import type { Emit } from '../events'
 import type { Pig } from '../game'
 import { createGruntBrain } from '../grunt'
 import { createHomingAim } from '../homingAim'
+import { TargetPress } from '../targeting'
 import type { HomingAim } from '../homingAim'
 import { mountArmed } from '../mounts'
 import { walkSpeed } from '../movement'
@@ -30,6 +31,8 @@ import { createSights } from '../sights'
 import { stillPair } from '../stick'
 import type { StickPair } from '../stick'
 import type { Sights } from '../sights'
+import { createScoreboard } from '../scoreboard'
+import type { Scoreboard } from '../scoreboard'
 import { createSkipLadder } from '../skipLadder'
 import type { SkipLadder } from '../skipLadder'
 import { walkGrantFor } from '../walkGrant'
@@ -45,8 +48,10 @@ export interface BattleCore extends BattleParts {
   computerTurn: () => boolean
   /** Every pig on the map. */
   everyone: () => Pig[]
-  /** The walk and the turn the keys, or the machine's hands, last asked for. */
-  intent: { walk: number; turn: number }
+  /** The walk and the turn the keys, or the machine's hands, last asked for —
+   * and the aim keys, which a targeting view reads as PAGE UP and PAGE DOWN
+   * (lib/game/homingAim.ts). */
+  intent: { walk: number; turn: number; aim: number }
   /** The stick's bytes, this pass's and last pass's (lib/game/stick.ts). */
   stick: StickPair
   sights: Sights
@@ -63,6 +68,9 @@ export interface BattleCore extends BattleParts {
   /** Every pig's passes in a row, and the crates they earn the computer's
    * (lib/game/skipLadder.ts). */
   skipLadder: SkipLadder
+  /** What each pig has dealt the other sides and how many it has killed —
+   * what the computer's target pick reads (lib/game/scoreboard.ts). */
+  scoreboard: Scoreboard
   state: BattleState
 }
 
@@ -99,7 +107,7 @@ export function createCore(parts: BattleParts): BattleCore {
   /** Every pig on the map, as bodies to walk into. */
   const everyone = (): Pig[] => game.players.flatMap((player) => player.pigs)
 
-  const intent = { walk: 0, turn: 0 }
+  const intent = { walk: 0, turn: 0, aim: 0 }
   /** Where the weapon points, the tremor that rides it and the sniper's zoom —
    * one thing, because they only ever move together (lib/game/sights.ts). */
   const sights = createSights(parts.random)
@@ -170,6 +178,18 @@ export function createCore(parts: BattleParts): BattleCore {
       },
       live: () => homing.live()
     },
+    // 58 AIR STRIKE: with the view up the press puts the strike down and
+    // fires (0x493F93); the pig turns to face it (0x4940FD) and the call
+    // takes it from there (lib/game/airStrike.ts).
+    strike: {
+      begin(pig) {
+        if (homingAim.press(pig.holding) !== TargetPress.Strike || parts.airStrike.running()) return false
+        const order = homingAim.strike(pig)
+        if (order === null) return false
+        pig.heading = order.facing
+        return parts.airStrike.begin(pig, order)
+      }
+    },
     mines,
     ejects,
     sights,
@@ -182,7 +202,8 @@ export function createCore(parts: BattleParts): BattleCore {
       const row = barrelOf(housing.mount, housing.kind)
       if (!row) return null
       const tilt = sights.angle()
-      const from = barrelTip(housing.box, row, tilt)
+      // Born at the drawn muzzle, the hull's lean and all.
+      const from = barrelTip(housing.box, row, tilt, housing.lean)
       // …and a tip under the ground is put over it (exe: objects/barrels.md,
       // 0x47A198). Y counts DOWN, so under is the larger number.
       const ground = query.height(from.x, from.z)
@@ -300,6 +321,7 @@ export function createCore(parts: BattleParts): BattleCore {
     ejects,
     homingAim,
     skipLadder: createSkipLadder(),
+    scoreboard: createScoreboard(),
     dummies: createProvingDummies(
       { game, anim, tumbles: parts.tumbles, poison: parts.poison },
       emit

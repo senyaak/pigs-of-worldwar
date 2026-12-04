@@ -3,6 +3,7 @@
 import { beginAftermath, watchAftermath } from '../aftermath'
 import { handling } from '../events'
 import { sargeOnPoint } from '../sergeant'
+import type { Pig } from '../game'
 import type { BattleCore } from './core'
 import { beginWade } from './wade'
 
@@ -13,6 +14,7 @@ const BOOTS_SECONDS = 1
 // where the exe hangs it too (0x48d750), and every weapon simply announces.
 export const listen = (core: BattleCore): void => {
   const { game, scenery, effects, walkHome, emit, everyone, state } = core
+  const sideOf = (pig: Pig): number => game.players.findIndex((player) => player.pigs.includes(pig))
   core.bus.on(
     handling({
       killed: ({ pig }) => {
@@ -20,6 +22,16 @@ export const listen = (core: BattleCore): void => {
         if (!dead) return
         if (game.currentPlayer.pigs.includes(dead)) state.tally.losses++
         else state.tally.kills++
+        // …and the acting pig's own kills and damage dealt
+        // (lib/game/scoreboard.ts, 0x467E11..0x467E38).
+        core.scoreboard.killed(game.currentPig, sideOf(game.currentPig), sideOf(dead), dead.health)
+      },
+      // Every hurt is credited to the acting pig when the hurt one is of
+      // another side (lib/game/scoreboard.ts, 0x467C10..0x467C38).
+      hurt: ({ pig, amount }) => {
+        const hurt = everyone().find((one) => one.id === pig)
+        if (!hurt) return
+        core.scoreboard.hurt(game.currentPig, sideOf(game.currentPig), sideOf(hurt), amount)
       },
       // **A BLOW ON THE ACTING PIG ENDS ITS TURN — the mine's answer.**
       // Play asked whether treading on one closes the turn ("вроде в оригинале

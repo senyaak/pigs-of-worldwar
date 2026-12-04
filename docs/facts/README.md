@@ -44,6 +44,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [class-records.md](class-records.md) — which record of the class table a pig is built from: its class with one player, its family 17..22 with more
 - [code-layout.md](code-layout.md) — the domains, fixed steps and one random stream, the brain's process, the snapshot, the bus
 - [computer-aim.md](computer-aim.md) — no level to choose: the computer's one skill is its aim error, sized by rank tier, sides, range and map id
+- [computer-target.md](computer-target.md) — whom the computer goes for: the exe's picker, its enemy list, the give-up's next target, the kills and damage it reads
 - [computer-walk.md](computer-walk.md) — the computer's path search and walk, the walk to shoot, the turn's opening and its late drop
 - [debrief.md](debrief.md) — who the debrief lists, the training ground's debrief, the roster's deaths
 - [doors.md](doors.md) — the four door arms: the glide's window and steps, the way out of a building and of a vehicle
@@ -79,6 +80,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [wall-art.md](wall-art.md) — a wall piece's corner stones, and what its joints fought over
 - [walls-and-slopes.md](walls-and-slopes.md) — walls, the wall envelope, hillsides, the scrabble clip
 - [water.md](water.md) — water is see-through art, how it is drawn, and when a thrown thing skips off it
+- [weapons/air-strike.md](weapons/air-strike.md) — the air strike is aimed in the targeting view, and the airship flies in, bombs and flies out
 - [weapons/airburst.md](weapons/airburst.md) — the airburst bursts on contact and throws five sub-shells
 - [weapons/blast.md](weapons/blast.md) — what a blast does to a pig, and where the remake is short of it
 - [weapons/bursts.md](weapons/bursts.md) — the rifle burst, the machine guns, the flame thrower and the pillbox's two guns loose a burst a press

@@ -174,6 +174,7 @@ export function mapSquads(
           // The CLASS is the pig's own rank, not the marker's: the marker
           // said where to stand, the roster says what is standing there.
           pigClass: own.pigs[slot].pigClass,
+          listed: at.listed,
           ...opening(at, parachutes)
         }))
       }
@@ -191,6 +192,7 @@ export function mapSquads(
         z: at.z,
         heading: at.heading,
         pigClass: at.pigClass,
+        listed: at.listed,
         ...opening(at, parachutes)
       }))
     }

@@ -7,8 +7,9 @@ was filed as a sound with nothing to play on.
 
 ## What is already known
 
-- **The sound** is `EN_BIP`, placed by ear and wired to nothing
-  (`audio/battle.ts`, [sound-bank-unwired.md](sound-bank-unwired.md)).
+- **The sound** is `EN_BIP`, played now by the air strike's airship
+  (`lib/game/airships.ts`, `audio/battleAudio.ts`); the ambient one's own drone,
+  a fade-in to 32 with no pitch, is read (`objects/airship.md`).
 - **The vehicle** is AIRSHIP1, vehicle kind 5, object 450, spawned by
   `0x470430(kind, cargo)`. The flight controller (0x49CBE0), the hover, the
   leaving and the cargo arms are read: `objects/airship.md`.

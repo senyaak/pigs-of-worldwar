@@ -36,6 +36,11 @@ export interface PigSpawn {
   /** Whether the pig opens the level inside the nearest building or vehicle
    * (lib/game/startInside.ts). */
   startsInside?: boolean
+  /** Its marker's place among the map's markers, file order
+   * (lib/game/spawns.ts): where `Map::Load` builds its pig into the pig list
+   * (`Game.pigList`). Absent for a battle no map fielded, whose pigs are
+   * listed in the order the config names them. */
+  listed?: number
 }
 
 export const GRUNT = 0
@@ -248,6 +253,15 @@ export class Game {
    * its readers (`objects/getting-inside.md` § Who reads `[pig+0x3C0]`).
    */
   readonly startingInside: ReadonlySet<Pig['id']>
+  /**
+   * **THE PIG LIST** — the exe's `[0x51EE18]`, the pigs in the order they were
+   * built: each constructor appends its pig at the tail (0x466EAD..0x466EDD),
+   * and `Map::Load` builds one per marker in the map's file order, either
+   * side's (`objects/getting-inside.md` § The marker's bit, 0x4A5E2F,
+   * 0x4A609C). The computer's target pick walks it in this order
+   * (lib/game/targetPick.ts).
+   */
+  readonly pigList: readonly Pig['id'][]
   private currentPlayerIndex = 0
   private turnNumber = 1
   private timeLeftSeconds: number
@@ -313,6 +327,11 @@ export class Game {
       }
     })
     this.startingInside = inside
+    this.pigList = this.players
+      .flatMap((player) => player.pigs)
+      .map((pig, at) => ({ id: pig.id, listed: config.spawns[at].listed ?? at }))
+      .sort((a, b) => a.listed - b.listed)
+      .map((one) => one.id)
   }
 
   get turn(): number {
