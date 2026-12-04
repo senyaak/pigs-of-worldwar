@@ -37,5 +37,5 @@ freezes the pig it hits now
 **Two things this left open on purpose.** SUICIDE's camera mode **2** (7500,
 level) is still not built, so blowing yourself up moves nothing but the shake —
 one row of `chase.ts`'s table the day it is wanted. And the AI never picks
-skill 51: `evaluate.ts` prices guns, lobs and blades, and what a machine pig
-should be willing to spend itself FOR is a rule nobody has given.
+skill 51: it is kind 0x2000's, which the exe's scorer prices and the remake
+prices 0 until [#567](https://github.com/senyaak/pigs-of-worldwar/issues/567).

@@ -180,7 +180,7 @@ export const heavier = (carrying: readonly { skill: number; amount: number }[]):
  * side, less each on it, within 1536 of the enemy — the enemy itself not
  * counted, the acting pig counted (`weapons/suicide.md`, 0x447640).
  */
-const crowd = (field: readonly FieldPig[], me: FieldPig, enemy: FieldPig): number => {
+export const crowd = (field: readonly FieldPig[], me: FieldPig, enemy: FieldPig): number => {
   let n = 1
   for (const pig of field) {
     if (pig.id === enemy.id || exeDistance(enemy, pig) >= CROWD_RANGE) continue

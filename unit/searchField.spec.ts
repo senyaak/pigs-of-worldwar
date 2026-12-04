@@ -57,7 +57,6 @@ const record = (name: string, id: number, flags = 0): MapObject => {
 /** The facts the path object reads, for a pig of `rank` at `FROM`. */
 const facts = (field: PathField, rank = 0, seen: { foes?: Seen[]; friends?: Seen[] } = {}): AiFacts => ({
   timeLeft: 45,
-  turnSeconds: 45,
   wits: 0,
   mapId: 0,
   previous: null,
@@ -70,7 +69,6 @@ const facts = (field: PathField, rank = 0, seen: { foes?: Seen[]; friends?: Seen
     aim: 0,
     health: 50,
     maxHealth: 50,
-    walkSpeed: 1040,
     walkStep: 52,
     rank,
     inside: null,
@@ -79,6 +77,8 @@ const facts = (field: PathField, rank = 0, seen: { foes?: Seen[]; friends?: Seen
     fallback: NO_FALLBACK
   },
   handovers: 0,
+  round: 0,
+  centre: false,
   players: 1,
   foes: seen.foes ?? [],
   field: [],

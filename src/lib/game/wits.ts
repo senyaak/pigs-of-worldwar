@@ -22,11 +22,12 @@
 // `regionOf`), which is where the turn TIMER also steps — one fewer thing
 // for the campaign to disagree with itself about.
 //
-// This dial does not pick behaviours: it slides the brain's own CHOOSING
-// weights — the crate APPETITE (lib/game/evaluate.ts), the misjudgment
-// (lib/game/grunt.ts). It does not touch the AIM: that is the exe's own aim
-// error, by the shooter's rank tier and the map id (lib/game/aimError.ts),
-// and the exe has no level to choose at all (`ai/aim-error.md`).
+// This dial does not pick behaviours, and it does not choose: the choice is
+// the exe's (lib/game/plan.ts), and so is the AIM — its error, by the
+// shooter's rank tier and the map id (lib/game/aimError.ts); the exe has no
+// level at all (`ai/aim-error.md`). What it still slides is the brain's own
+// detonation window (lib/game/grunt.ts) and whether a throw's come-up is
+// tuned (lib/game/lobAim.ts).
 
 import { CAMPAIGN_LENGTH, campaignPosition } from './missions'
 import { regionOf } from './pigmap'

@@ -46,6 +46,9 @@ const fieldOf = (markers: Marker[]): FieldPig[] =>
       inside: building === null ? null : { mount: 'building', kind: building + 1 },
       hidden: false,
       poisoned: false,
+      frozen: false,
+      mad: false,
+      feetDown: true,
       kills: 0,
       dealt: 0
     }
@@ -242,6 +245,9 @@ const pig = (over: Partial<FieldPig> & { id: number }): FieldPig => ({
   inside: null,
   hidden: false,
   poisoned: false,
+  frozen: false,
+  mad: false,
+  feetDown: true,
   kills: 0,
   dealt: 0,
   ...over

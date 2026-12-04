@@ -160,11 +160,11 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   the crate's arm writes the target its picker took (0x445464) and a SKIP
   TURN with the list run out writes no one (0x44183F, 0x44A023)
   (`ai/walk-state.md` § `[pig+0x7C]` and `[pig+0x80]`; `lib/game/grunt.ts`).
-- `[gap]` Its two other writers are the exe's turn giving up a target the
-  second time it runs out of plans (0x441753..0x44175F) and kind 0x20000's
-  aimed steps (0x4457F7..0x445807); the brain has neither the list nor that
-  kind yet ([#441](https://github.com/senyaak/pigs-of-worldwar/issues/441),
-  [#489](https://github.com/senyaak/pigs-of-worldwar/issues/489)).
+- `[exe]` The exe's turn writes its target there too, giving it up the
+  second time it runs out of plans (0x441753..0x44175F;
+  [computer-plan.md](computer-plan.md), `dropPlan` in `lib/game/grunt.ts`).
+  `[gap]` Its other writer, kind 0x20000's aimed steps (0x4457F7..0x445807),
+  waits for that kind ([#489](https://github.com/senyaak/pigs-of-worldwar/issues/489)).
 - `[exe-fix]` Two fields the order reads before the exe ever writes them get
   the values their readers and writers name ([exe-fixes.md](exe-fixes.md);
   `ai/walk-state.md` § What the two early reads expect): before the side's
@@ -234,7 +234,7 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   given up the same way. `lib/game/blowWalk.ts`, the blow rungs of
   `lib/game/grunt.ts`.
 - `[exe]` A crate (kind 0x40) walks to the crate's own x and z with radius
-  20 (0x445434), the price list's errand on the way to a blow included. Once
+  20 (0x445434). Once
   its side has been handed a crate since the turn's think (`[ai+0x4E0]`,
   0x4653F8, 0x4659F7) it is there without walking (0x4453DD). There, it takes
   a new target off the picker 0x448F70(pig, 0) and thinks again with every
@@ -251,24 +251,22 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   and a crate leaves the field only by being collected
   (`lib/game/scenery.ts`), so a crate gone since the brain's last decision
   is one handed to its side (`handed`, `lib/game/grunt.ts`).
-- `[gap]` "The next plan" is the exe's sorted list's next entry; the remake
-  has no list, so the plan given up is left out of every plan after it this
-  turn, and after a crate no crate is planned again this turn — the exe's
-  give-up thinks again with crates in the mask (0x2043), and only
-  `[ai+0x4E0]` keeps it off one it has been handed. With that, the brain's
-  flag lasts to the turn's end, where the exe clears `[ai+0x4E0]` in the
-  reset of a fresh think (0x444380, at 0x44454C): with no crate planned after
-  the first, nothing reads the difference yet. The lister and its order are
-  [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441).
+- `[gap]` After a crate's arm the brain lists no crate again this turn —
+  the exe's give-up thinks again with crates in the mask (0x2043), and only
+  `[ai+0x4E0]` keeps it off one it has been handed — and the brain's flag
+  lasts to the turn's end, where the exe clears `[ai+0x4E0]` in the reset of
+  a fresh think (0x444380, at 0x44454C). No crate is priced yet, so nothing
+  reads the difference ([#565](https://github.com/senyaak/pigs-of-worldwar/issues/565)).
 - `[exe]` There the crate's arm writes the new target into `[pig+0x80]`
   (0x445464), which the order of the shot's choosers reads (§ The walk to
-  shoot). `[gap]` The skill just picked up, `[ai+0x4E4]` (0x445478), is the
-  scorer's, [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441).
+  shoot). `[gap]` It also writes the skill just picked up, `[ai+0x4E4]`
+  (0x445478), which the price of a shot reads ([computer-plan.md](computer-plan.md));
+  no crate is planned yet, so the brain hands the price none
+  ([#565](https://github.com/senyaak/pigs-of-worldwar/issues/565)).
 - `[gap]` A heal by hand (kind 0x10 with 52 HEALING HANDS, 0x446BF0) walks
-  and strikes as a blow and steps back after; the brain makes no heal plan
-  until the lister lists one
-  ([#441](https://github.com/senyaak/pigs-of-worldwar/issues/441)), so it is
-  not built.
+  and strikes as a blow and steps back after; the lister lists heals, but
+  they are priced 0 until [#565](https://github.com/senyaak/pigs-of-worldwar/issues/565),
+  so it is not built ([#505](https://github.com/senyaak/pigs-of-worldwar/issues/505)).
 - `[exe]` No plan is ever of kind 4: the scorer gives kind 4 no price
   (0x442609..0x442623 → 0x443F67) and keeps only a record priced above 0
   (0x443F85; `ai/skill-choice.md`, "Kind 4 has no arm in the scorer"), so its

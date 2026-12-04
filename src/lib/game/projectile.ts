@@ -273,23 +273,6 @@ export const roundsOf = (row: Projectile): number => {
   return rounds
 }
 
-/**
- * What ONE trigger pull can take off ONE body at its worst — the number a
- * brain prices a gun by (lib/game/evaluate.ts). A plain gun is its rounds;
- * a gun with the first-hit rule is `damage × max(burst, rounds)` — the
- * first hit prepays `burst` rounds and everything past them pays its own —
- * so the shotguns come out at 3 × max(5, 10) = 30, the rifle burst at
- * 15 × 3 = 45, the machine gun at 4 × max(5, 11) = 44, the heavy M-gun at
- * 8 × max(5, 11) = 88 and the flame thrower at 6 × max(5, 17) = 102.
- */
-export const volleyDamageOf = (skill: number | null): number => {
-  const row = projectileOf(skill)
-  if (!row) return 0
-  const round = damageOf(skill)
-  if (!row.burst) return round * roundsOf(row)
-  return round * Math.max(row.burst, roundsOf(row))
-}
-
 /** A bullet in flight. Position is game space (Y-down); velocity is units a
  * SECOND, like every other speed in the remake. */
 export interface Shot {

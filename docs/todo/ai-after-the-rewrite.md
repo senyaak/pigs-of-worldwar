@@ -18,8 +18,7 @@
    the flood, not a bigger `BODY_CLEAR` — a blade's mark is 180 units off a
    body and the grid step is 128, so blocking foes at a body's width makes
    melee unreachable. That is why it is written this way.
-4. **The lags are measured but not TUNED.** The plan lines say `cells 24891`
-   — the whole map — at about 400 ms a plan, once a turn instead of the
-   fifteen searches it was. If it is still felt, the lever is the flood's
-   budget (`PLAN_TURNS`), not the price list.
+4. **The lags were the price list's flood**, which is gone with it: the plan
+   is the exe's list now (`docs/facts/computer-plan.md`). If a lag is still
+   felt, it is measured again against the exe's own searches.
 5. **THE BOUNDS OF THE FIRST MAP** — play's own report, its own entry below.

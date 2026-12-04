@@ -7,11 +7,9 @@
   NO timer: ten points at every one of the pig's own turns, for ever, taken
   off by ANY heal. Its detonation is one last cloud and a half-volume pop —
   no 0x54, so do not "fix" the gas grenade to explode. `lib/game/gas.ts`,
-  `poison.ts`; the read is `weapons/gas.md` in the disasm repo. Three edges
-  are not the exe's: the cloud stage's gentle rise and sprite size are
-  `[CHECK — remake]` (the exe's type-0x20 particle is not this effect
-  system's shape), the brain's two-turn poison horizon (`POISON_WORTH`,
-  evaluate.ts) is `[deliberate]`. 23 CONFUSION shares the projectile id 416
+  `poison.ts`; the read is `weapons/gas.md` in the disasm repo. The cloud
+  stage's gentle rise and sprite size are not the exe's, `[CHECK — remake]` (the exe's type-0x20 particle is not this effect
+  system's shape). 23 CONFUSION shares the projectile id 416
   in the PC exe and is not this weapon: below.
 - `[exe]` **The touch is a weapon's hit.** Its fifteen pass cause 0 (0x477b54,
   `weapons/gas.md`), so on the pig being played they end its turn at any health
@@ -179,6 +177,7 @@ disasm repo.
 - `[gap]` **A mad pig thrown out of a wall does not take the facing it was
   thrown** (`Pig::EjectFromWall`, 0x46FC85..0x46FCAB)
   ([#537](https://github.com/senyaak/pigs-of-worldwar/issues/537)).
-- `[gap]` **The AI does not price the throw** (0x442B07): the scorer's build,
-  [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441).
+- `[exe]` **The computer prices the throw** as the scorer's kind 1 does: +350
+  on a pig not mad when the probe finds, which reads the map's centre tile
+  (0x442B07; [../computer-plan.md](../computer-plan.md)).
 
