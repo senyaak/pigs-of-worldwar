@@ -61,9 +61,24 @@ never lets go of a key.
 - `[gap]` **The second test of the flag, `[game+0x43C]` = 1, is not built**:
   what that state is was not read (`frontend/analog-input.md` § Still open;
   senyaak/pigs-disasm#268).
-- `[gap]` **The walk, the turn and the sights do not read the bytes yet**:
-  their own issues (#429, #430). The guided missile does
-  ([weapons/guided-missile.md](weapons/guided-missile.md)).
+- `[exe]` **In play the stick walks and turns, while no walk key is down**
+  (`lib/game/stickDrive.ts`, through the battle set in
+  `lib/game/controls.ts`; `frontend/analog-input.md` § The readers, axis by
+  axis). Forward or back walks at the walk keys' full request however far it
+  is pushed (±0x40 by the sign, 0x492D55..0x492D6E); left and right turn by X
+  halved twice toward zero, 31 a frame at a full push against a held key's
+  32, 2 at the smallest (0x492D84..0x492DA1). Any walk key down, a cancelling
+  pair included, and the stick is not read that frame (0x492D35). It never
+  aims: the aim takes byte 3, always 0 (0x492DAF..0x492DC9).
+- `[exe]` **A hull or a gun takes the stick as it takes the keys**: the same
+  request reaches its slot, which halves it toward zero for a hull (0x49B9E5:
+  a full stick turns it 15, a key 16) and quarters it for a gun (0x4402DD: 7
+  and 8) (`lib/game/drive.ts`, `lib/game/gunTurn.ts`).
+- `[gap]` **The sights do not read the bytes yet**: #430. The guided missile
+  does ([weapons/guided-missile.md](weapons/guided-missile.md)).
+- `[gap]` **Picking a pig by the stick is not built**: SELECT PIG, the custom
+  game's mode 5, is not in the remake at all; there a push past 64 of 127 is
+  a direction key's press (0x492741..0x49276E).
 - `[exe]` **A walk key down is a bit of its own**, not only an axis: the input
   word keeps the four, and a pair held together is two bits down though the
   axis cancels to rest (0x4948EE). `Held['walkKeys']` carries it

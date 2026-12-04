@@ -16,7 +16,7 @@
 
 import { fromExeSpeed } from './ballistics'
 import { WALK_REQUEST } from './movement'
-import { TURN_SPEED } from './locomotion'
+import { TURN_REQUEST, TURN_SPEED } from './locomotion'
 import { leanBasis } from './hullFrame'
 import type { HullTilt } from './hullFrame'
 import { WORLD_LIMIT } from './terrain'
@@ -51,6 +51,15 @@ export const HALF_DRIVE_KINDS: ReadonlySet<Building['kind']> = new Set([1, 3])
 export const DRIVE_TURN_SCALE = 1 / 2
 
 export const DRIVE_TURN = TURN_SPEED * DRIVE_TURN_SCALE
+
+/**
+ * **The hull's turn this frame**, as a share of a pig's `TURN_REQUEST`: the
+ * pig's request halved TOWARD ZERO (0x49B9E5, `cdq; sub; sar 1`), so a held
+ * key's 32 yaws it 16 and a joystick's 31 yaws it 15, not 15.5
+ * (lib/game/stickDrive.ts).
+ */
+export const hullTurnShare = (turn: DriveIntent['turn']): number =>
+  Math.trunc(turn * TURN_REQUEST * DRIVE_TURN_SCALE) / TURN_REQUEST
 
 /**
  * **How far a hull goes in one frame**, exe world units — which is the
@@ -111,7 +120,9 @@ export interface DriveState {
   lean: HullTilt
 }
 
-/** The keys, exactly as the walk takes them: -1, 0 or +1 on each axis. */
+/** The keys, exactly as the walk takes them: -1, 0 or +1 for the walk, and
+ * the turn as a share of a held key's request — a stick asks for less
+ * (lib/game/stickDrive.ts). */
 export interface DriveIntent {
   walk: number
   turn: number
@@ -201,7 +212,7 @@ export function driveStep(
   const wetNow = (): boolean => world.query.isWater(state.x, state.z)
   if (intent.walk === 0 && intent.turn === 0) return { moved: false, undone: false, wet: wetNow() }
   const request = driveRequest(state.kind, intent.walk, drivesWet(state, world.query))
-  const heading = state.heading + intent.turn * DRIVE_TURN * delta
+  const heading = state.heading + hullTurnShare(intent.turn) * TURN_SPEED * delta
   let x = state.x
   let z = state.z
   if (request !== 0) {

@@ -63,6 +63,13 @@ export const SWIM_SPEED = fromExeSpeed(16)
  */
 export const WOUND_SPEED = [1, 2 / 3, 1 / 3] as const
 /**
+ * A held turn key's request to `Pig::Turn`, 4096ths of a circle a frame: the
+ * accumulator's cap 0x20 (0x492BF5), passed negated for the left key and as
+ * it is for the right (0x492C46, 0x492C8D). A turn of 1 in the remake's
+ * intent is this much; the stick asks for less (lib/game/stickDrive.ts).
+ */
+export const TURN_REQUEST = 0x20
+/**
  * Turning, radians a second. The input handler ramps an accumulator at
  * pig+0x304 by 4 a frame up to a cap of 0x20 (0x4929de sets the step,
  * 0x492bf5 the cap) and `Pig::Turn` (0x46af30) scales it by nothing, so the
@@ -70,7 +77,7 @@ export const WOUND_SPEED = [1, 2 / 3, 1 / 3] as const
  * ramp itself is not modelled: eight frames to reach the cap is a tenth of
  * a second, and holding a key past that is the whole of turning.
  */
-export const TURN_SPEED = ((0x20 / 4096) * 2 * Math.PI) / FRAME_SECONDS
+export const TURN_SPEED = ((TURN_REQUEST / 4096) * 2 * Math.PI) / FRAME_SECONDS
 /**
  * How deep a swimming pig sits below the surface (game Y-down: +down).
  *
@@ -369,7 +376,8 @@ export interface Airborne {
 export interface Intent {
   /** -1 back, 0 stop, 1 forward. */
   walk: number
-  /** -1 left, 0 stop, 1 right. */
+  /** -1 left, 0 stop, 1 right — a held key's `TURN_REQUEST`, or a share of
+   * it from the stick (lib/game/stickDrive.ts). */
   turn: number
   jump: boolean
 }

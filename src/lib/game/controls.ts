@@ -19,6 +19,8 @@
 import { meleeOf } from './melee'
 import { isLobbed, isPlanted } from './grenade'
 import { isGun } from './projectile'
+import type { StickBytes } from './stick'
+import { stickDrive } from './stickDrive'
 
 /**
  * The control sets. FRONTEND is a seventh and the odd one out — the main menu
@@ -48,6 +50,9 @@ export interface Held {
    * guided missile reads the stick only while none is down (0x4948EE,
    * `weapons/missiles.md`). */
   walkKeys: boolean
+  /** A joystick's stick this pass, its bytes as the exe holds them
+   * (lib/game/stick.ts); at rest when there is none. */
+  stick: StickBytes
   /** −1 down, 0, +1 up — the dedicated aim keys only. */
   aim: number
   /** Whether the aim-view key is down. */
@@ -277,7 +282,8 @@ const STILL: Intent = {
  *
  * Every row is behaviour that already existed — gathered rather than invented:
  *
- * - **battle**: W/S walk, A/D turn, Q/E point the weapon.
+ * - **battle**: W/S walk, A/D turn, Q/E point the weapon — and with none of
+ *   the walk keys down, the stick walks and turns.
  * - **sights**: W/S POINT rather than walk, because the aim view is where the
  *   original puts the elevation, and A/D still turn the pig — which is what the
  *   exe leaves them doing. Q/E keep working and win over W/S when both are down.
@@ -354,6 +360,11 @@ export function readControls(mode: ControlMode, held: Held): Intent {
       cursor: { x: 0, y: 0 }
     }
   }
+  // …and the STICK walks and turns the pig here, whenever no walk key is
+  // down — a pair that cancels included: the handler reads its bytes only
+  // with no direction bit set (0x492D35, lib/game/stickDrive.ts). The pig's
+  // hull or gun takes them as it takes the keys'.
+  const drive = held.walkKeys ? { walk: held.walk, turn: held.turn } : stickDrive(held.stick)
   // The VIEW key still says what the camera is, whatever is in the hands —
   // the exe's aim branch is entered on the pad bit alone and its last arm,
   // the TR cam (0x492e7a), takes an empty hand, a blade and a charge alike;
@@ -362,8 +373,8 @@ export function readControls(mode: ControlMode, held: Held): Intent {
   // всё ещё отменяет движение — БАГ" and "в оригинале вроде g всегда
   // работает" — the walk goes on, and the camera comes in over the shoulder.
   return {
-    walk: held.walk,
-    turn: held.turn,
+    walk: drive.walk,
+    turn: drive.turn,
     walkKeys: false,
     aim: held.aim,
     sighting: held.sighting,

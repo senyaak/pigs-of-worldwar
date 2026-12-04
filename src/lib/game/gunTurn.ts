@@ -8,7 +8,7 @@
 //
 // Pure, seconds, radians.
 
-import { TURN_SPEED } from './locomotion'
+import { TURN_REQUEST, TURN_SPEED } from './locomotion'
 
 /**
  * **Which buildings turn.** `[exe]` 0x4402CC returns at once unless the kind
@@ -28,6 +28,13 @@ export const GUN_TURN_SCALE = 1 / 4
 /** Radians a second, at the top of the ramp. */
 export const GUN_TURN = TURN_SPEED * GUN_TURN_SCALE
 
-/** One frame of the turn: the heading after it, for a turn key of −1, 0 or +1. */
+/** The gun's turn this frame, as a share of a pig's `TURN_REQUEST`: the
+ * request over four TOWARD ZERO (0x4402DD..0x4402E5), so a held key's 32
+ * turns it 8 and a joystick's 31 turns it 7 (lib/game/stickDrive.ts). */
+export const gunTurnShare = (turn: number): number =>
+  Math.trunc(turn * TURN_REQUEST * GUN_TURN_SCALE) / TURN_REQUEST
+
+/** One frame of the turn: the heading after it, for a turn of −1..+1 — a
+ * held key's whole request, or a share of it. */
 export const gunTurnStep = (heading: number, turn: number, delta: number): number =>
-  heading + turn * GUN_TURN * delta
+  heading + gunTurnShare(turn) * TURN_SPEED * delta

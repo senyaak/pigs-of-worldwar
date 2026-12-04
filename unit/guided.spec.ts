@@ -296,7 +296,16 @@ test('R1 while a walk key is down the stick is not read — a cancelling pair in
 
   // The steering set hands over whether a key is down, which the axes lose
   // when a pair cancels (lib/game/controls.ts).
-  const pair: Held = { walk: 0, turn: 0, walkKeys: true, aim: 0, sighting: false, firing: false, fired: false }
+  const pair: Held = {
+    walk: 0,
+    turn: 0,
+    walkKeys: true,
+    stick: STILL_STICK,
+    aim: 0,
+    sighting: false,
+    firing: false,
+    fired: false
+  }
   expect(readControls('steering', pair).walkKeys).toBe(true)
   // …and only it: no other set reads the stick through this.
   expect(readControls('battle', pair).walkKeys).toBe(false)
@@ -490,7 +499,16 @@ test('while it flies the walk keys are its own control set, and FIRE still answe
     sighting: false
   }
   expect(modeOf(situation)).toBe('steering')
-  const held: Held = { walk: 1, turn: -1, walkKeys: true, aim: 1, sighting: true, firing: true, fired: true }
+  const held: Held = {
+    walk: 1,
+    turn: -1,
+    walkKeys: true,
+    stick: STILL_STICK,
+    aim: 1,
+    sighting: true,
+    firing: true,
+    fired: true
+  }
   expect(readControls('steering', held)).toEqual({
     walk: 1,
     turn: -1,
