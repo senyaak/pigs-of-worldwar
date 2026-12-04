@@ -656,7 +656,8 @@ const handRig = (
 /** The look above the subject of a view whose mode's own is not built here:
  * the `0` every `SetMode` writes first (0x49F794). Mode 0's 0x46 (0x49FCF8) is
  * not built — the remake's `chase` stands in for what the exe holds in mode 4
- * (`weapons/fire/empty-hand-camera.md`). */
+ * (`weapons/fire/empty-hand-camera.md`); a `[gap]` owned by
+ * senyaak/pigs-of-worldwar#577 (`docs/facts/camera.md`). */
 const NO_LOOK = 0
 
 /**

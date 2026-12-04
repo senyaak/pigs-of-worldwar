@@ -57,12 +57,18 @@
   0xAC, the old mode's look, not from the tilt in use (0x49F78C..0x49F790,
   the tail 0x4A0DC7..0x4A0E35). Code: `lib/game/handLook.ts`,
   `three/chase.ts` (`handRig`, `follow`); spec `unit/handLook.spec.ts`.
-- **Known gaps of mode 4's look**: mode 0's own look, 0x46 (0x49FCF8), is
-  not built, so the remake's chase and every view that is not mode 4 look
-  at their point with none, and leaving mode 4 eases down to none. The
-  remake's `chase` view stands in for what the exe holds in mode 4 on the
-  blade row with empty hands (`weapons/fire/empty-hand-camera.md`), so the
-  look is drawn only on a thrown weapon and the ridden missile.
+- `[gap]` **Empty hands are not mode 4, and mode 0 has no look**
+  (senyaak/pigs-of-worldwar#577). With empty hands or a blade the exe holds
+  mode 4 on the blade row, looking 0xAC above the pig
+  (`weapons/fire/empty-hand-camera.md`, senyaak/pigs-disasm#327); the
+  remake's ordinary `chase` view stands in for it and draws no look, so the
+  look shows only on a thrown weapon and the ridden missile. Mode 0's own
+  look, 0x46 (0x49FCF8), is not built either: every view that is not mode 4
+  looks at its point with none, and leaving mode 4 eases down to none. What
+  the player sees of it: in the exe a pig taking a thrown weapon is already
+  in mode 4 with the look at 0xAC, so `SetMode(4, …)` returns at once
+  (0x49F755) and the camera only changes row; here the `lob` view eases its
+  look up from none, because the `chase` it leaves has none.
 
 - `[exe]` **THE TARGETING VIEW, mode 9**, which 34 HOMING MISSILE opens
   the moment it comes into the trotters. The camera pulls back and up from
