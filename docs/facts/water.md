@@ -27,11 +27,29 @@
   rows skip, 0x437C9D..0x437CC8.
 
 - **A gun's round meets the water too.** The same arm takes every projectile,
-  so a round the water puts out ends at the water line with the douse's
-  FT_WATER and its 0x0E splash, sets nothing off, and is gone. That covers
-  every gun but 17 MEDIC DART and 18 TRANQUILLISER DART fired flat. Those two
-  douse only when they plunge or arrive under 150. `lib/game/bullets.ts`.
-  `[exe]` weapons/fire/water-skip.md, 0x437cce..0x437d4b.
+  so a round the water puts out makes the douse's FT_WATER and its 0x0E
+  splash, sets nothing off, and sinks like any other. That covers every gun
+  but 17 MEDIC DART and 18 TRANQUILLISER DART fired flat. Those two douse only
+  when they plunge or arrive under 150. `lib/game/bullets.ts`. `[exe]`
+  weapons/fire/water-skip.md, 0x437cce..0x437d4b.
+
+- **A doused projectile stops dead and sinks 32 a frame for 25 frames.** The
+  douse zeroes its velocity and spin where it touched and takes it out of the
+  world; the update then lowers it 32 a frame (16 in this world) for 25
+  frames, 800 under the line, through a bed that is the same plane as the
+  surface, and finishes it with no blast and no sound. Every sinking frame
+  holds the world's wait. The same for a round, a lob and the jetpack's pack.
+  `lib/game/waterSink.ts`. `[exe]` weapons/fire/water-one-handler-no-depth.md
+  § And the douse STOPS it, 0x4A9EE0, 0x437D3B, 0x435F8E..0x435FF0, 0x4328C9.
+
+- `[gap]` **A sinking lob does not hold the wait here.** A sinking round does
+  (`busy` in `lib/game/bullets.ts`); `live` in `lib/game/lobs.ts` leaves a
+  doused lob out, so the beat after a grenade drowns does not wait out its 25
+  frames (0x435F97). (issue to be filed)
+
+- `[gap]` **A doused GUIDED or HOMING missile does not sink yet**: it is gone
+  at the water line (`touch` in `lib/game/guided.ts` and `lib/game/homing.ts`).
+  (issue to be filed)
 
 - **A dart flies weightless for its first 30 frames, and its life never ends
   it.** 17 MEDIC DART and 18 TRANQUILLISER DART fly a straight line at their

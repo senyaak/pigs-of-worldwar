@@ -71,7 +71,7 @@ const canister = (age = 0, skill = GAS): Lobbed => ({
   spin: { x: 0, y: 0, z: 0 },
   resting: false,
   doused: false,
-  sinking: 0,
+  sink: null,
   owner: 9
 })
 

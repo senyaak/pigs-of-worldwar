@@ -58,7 +58,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [objectives-machine.md](todo/objectives-machine.md) — the medal arms, opcode 7, record links, carriers that cannot finish yet
 - [sergeant-medals.md](todo/sergeant-medals.md) — the medal economy and the sergeant's lines that hang off it
 - [sound-bank-unwired.md](todo/sound-bank-unwired.md) — the weapon reports, the night ambience
-- [water-skip-disagreements.md](todo/water-skip-disagreements.md) — the kick on total speed, a doused round that does not sink
+- [water-skip-disagreements.md](todo/water-skip-disagreements.md) — the kick on total speed
 
 ## Read — not read in the exe yet
 
