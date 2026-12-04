@@ -694,10 +694,19 @@ export function createEngine(parts: EngineParts): Engine {
     bus.emit
   )
 
-  /** …and the HERO's AIR STRIKE: the airships in the air, whose bombs go
-   * into the battle's lobs (lib/game/airships.ts), and the call that sends
-   * one (lib/game/airStrike.ts). */
-  const airships = createAirships({ ceiling: query.peak, lobs: grenades }, bus.emit)
+  /** …and the HERO's AIR STRIKE and SPECIAL OPS: the airships in the air,
+   * whose bombs go into the battle's lobs and whose pig the battle lets fall
+   * (lib/game/airships.ts), and the call that sends a bomber
+   * (lib/game/airStrike.ts). The battle is built below and only stepped after
+   * it exists, so the late binding is safe. */
+  const airships = createAirships(
+    {
+      ceiling: query.peak,
+      lobs: grenades,
+      release: (pig, at, heading) => battle.airDrop(pig, at, heading)
+    },
+    bus.emit
+  )
   const airStrike = createAirStrike({ clips: world.clips, airships }, bus.emit)
 
   /** The crates as a flying round meets them: a crate still coming down is
@@ -965,6 +974,7 @@ export function createEngine(parts: EngineParts): Engine {
       underCanopy: dropIn.underCanopy(pig),
       sheltered: indoors.inside(pig) !== null,
       hidden: pig.hidden,
+      aboard: airships.carrying(pig),
       poisoned: poison.poisoned(pig),
       arriving: dropIn.live().some((one) => one.pig === pig)
     }

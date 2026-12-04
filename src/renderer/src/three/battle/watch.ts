@@ -1,6 +1,7 @@
 // THE CAMERA ON ONE PIG: which of the rig's views it is watched from, and
 // whether its own model is drawn while it is.
 
+import { unseen } from '../../../../lib/game/snapshot'
 import { aimRadians } from '../../../../lib/game/aim'
 import { originY } from '../../../../lib/game/body'
 import { weaponLayer } from '../../../../lib/game/controls'
@@ -107,7 +108,7 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
     chase.target(state.now.target, delta)
     // A pig in a shelter or under a disguise is not drawn, here as anywhere.
     const shot = pigShot(core, soldier.pig.id)
-    soldier.node.visible = shot === undefined || !(shot.sheltered || shot.hidden)
+    soldier.node.visible = shot === undefined || !unseen(shot)
     state.lastView = 'target'
     return
   }
@@ -126,7 +127,7 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
       delta
     )
     // A pig in a shelter or under a disguise is not drawn, here as anywhere.
-    soldier.node.visible = shot === undefined || !(shot.sheltered || shot.hidden)
+    soldier.node.visible = shot === undefined || !unseen(shot)
     state.lastView = 'press'
     return
   }
@@ -186,5 +187,5 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
   // …and a DISGUISED one the same way — the decoy stands in for it
   // (lib/game/hide.ts).
   const shot = pigShot(core, soldier.pig.id)
-  if (shot?.sheltered || shot?.hidden) soldier.node.visible = false
+  if (shot !== undefined && unseen(shot)) soldier.node.visible = false
 }

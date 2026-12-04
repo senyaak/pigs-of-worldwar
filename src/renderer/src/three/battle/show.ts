@@ -1,5 +1,6 @@
 // EVERYTHING THE FRAME LOOKS LIKE, read back off the battle once it has run.
 
+import { unseen } from '../../../../lib/game/snapshot'
 import { isPlanted, lobOf } from '../../../../lib/game/grenade'
 import { weaponModelName } from '../../../../lib/game/weapons'
 import { SCOPE_MAGNIFY } from '../chase'
@@ -94,7 +95,7 @@ export const show = (core: SceneCore, delta: number): void => {
   for (const soldier of squad.members) {
     const shot = pigShot(core, soldier.pig.id)
     if (!shot) continue
-    if (shot.sheltered || shot.hidden) soldier.node.visible = false
+    if (unseen(shot)) soldier.node.visible = false
     else if (soldier.pig.id !== state.now.acting) soldier.node.visible = true
   }
   // EVERY pig that is not being drawn by somebody else follows its own

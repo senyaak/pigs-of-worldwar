@@ -43,7 +43,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [b16-read-not-built.md](todo/b16-read-not-built.md) — 40 MINE SHELL
 - [b18-level2-dead-skills.md](todo/b18-level2-dead-skills.md) — the jetpack's burst camera and sounds, the dart, the suicide camera
 - [b22-what-is-left-to-read.md](todo/b22-what-is-left-to-read.md) — the fire table's build list: the rest of 34, 23, and small threads
-- [b23-hero-kit.md](todo/b23-hero-kit.md) — 57 the airlift, 59 the cluster air strike
+- [b23-hero-kit.md](todo/b23-hero-kit.md) — 59 the cluster air strike
 - [b24-blast-throw.md](todo/b24-blast-throw.md) — the blast's throw takes the exe's doubled vertical
 - [b27-pillbox.md](todo/b27-pillbox.md) — the emplaced guns' camera, and the BIG_GUN's six shells
 - [b28-vehicles.md](todo/b28-vehicles.md) — a hull collecting a crate, the lean in the shot, breaking, amphibious

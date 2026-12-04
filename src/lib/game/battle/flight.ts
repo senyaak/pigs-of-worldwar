@@ -2,6 +2,8 @@
 // (lib/game/tumble.ts); the acting pig's lives on `state.loco`, so the battle
 // steps it, and starts it when a blow throws the pig.
 
+import { PIG_DROP_SPEED } from '../airship'
+import { fromExeSpeed } from '../ballistics'
 import type { Pig } from '../game'
 import { updateLocomotion } from '../locomotion'
 import type { Point } from '../pose'
@@ -125,6 +127,43 @@ export const fling = (
     ejected,
     touched: struck,
     hurled: true
+  }
+  state.loco.getUp = 0
+}
+
+/**
+ * A pig LET GO by a SPECIAL OPS airship (`Battle.airDrop`): put with its soles
+ * `at`, facing `heading`, and falling at the ten a frame straight down that
+ * `Pig::DropFromAirship` sets (0x471640, `objects/airship.md`;
+ * lib/game/airship.ts). The acting pig's fall goes on `state.loco`, wearing
+ * the drop's clip until it first touches; anybody else's to `tumbles`.
+ */
+export const airDrop = (core: BattleCore, pig: Pig, at: Point, heading: number): void => {
+  const { game, tumbles, state } = core
+  pig.position.x = at.x
+  pig.position.y = at.y
+  pig.position.z = at.z
+  pig.heading = heading
+  const vy = fromExeSpeed(PIG_DROP_SPEED)
+  if (pig !== game.currentPig) {
+    tumbles.fling(pig, { vx: 0, vy, vz: 0 })
+    return
+  }
+  state.loco.x = at.x
+  state.loco.y = at.y
+  state.loco.z = at.z
+  state.loco.heading = heading
+  // `hurled`: the drop's `[pig+0x224]` lands through the FLYING branch, fall
+  // damage and all (0x477179 → 0x47724B, lib/game/falling.ts).
+  state.loco.airborne = {
+    vx: 0,
+    vy,
+    vz: 0,
+    bouncing: true,
+    pushIn: null,
+    touched: false,
+    hurled: true,
+    dropped: true
   }
   state.loco.getUp = 0
 }

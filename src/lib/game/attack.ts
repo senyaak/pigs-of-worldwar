@@ -39,7 +39,7 @@ import { isEmplaced } from './barrel'
 import type { Anim } from './anim'
 import type { Jetpack } from './jetpack'
 import type { Guided } from './guided'
-import { HOMING_SKILL, TargetPress } from './targeting'
+import { HOMING_SKILL, STRIKES, TargetPress } from './targeting'
 
 /** What answering the button came to. */
 export type Answered =
@@ -97,10 +97,11 @@ export interface AttackParts {
     live(): boolean
   }
   /**
-   * 58 AIR STRIKE: the press puts the strike down where the targeting view
-   * looks and fires at once (0x493F93, lib/game/homingAim.ts), and the call
-   * runs its own fuse and clip (lib/game/airStrike.ts). Absent in a spec that
-   * never holds 58.
+   * 57 SPECIAL OPS and 58 AIR STRIKE: the press puts the point down where
+   * the targeting view looks and fires at once (0x493F93,
+   * lib/game/homingAim.ts) — 58's call runs its own fuse and clip
+   * (lib/game/airStrike.ts), 57's airlift goes in the same frame
+   * (lib/game/specialOps.ts). Absent in a spec that never holds either.
    */
   strike?: { begin(pig: Pig): boolean }
   /** Where a LAID mine goes — the sapper's plant, called at the lay clip's
@@ -318,12 +319,13 @@ export function createAttack(parts: AttackParts): Attack {
       if (acting.holding === SKILL.SHOCKWAVE) {
         return parts.shockwave.begin(acting) ? 'used' : 'none'
       }
-      // AIR STRIKE: no gauge (record +0x14 is 0), so the press reaches the
-      // fire switch at once, and its arm for 57..59 puts the strike down and
-      // fires in the same press (0x493F93) — the call's fuse and clip are its
-      // own (lib/game/airStrike.ts). With the view down there is nothing to
-      // put down, and the press comes to nothing.
-      if (acting.holding === SKILL.AIR_STRIKE) {
+      // AIR STRIKE and SPECIAL OPS: no gauge (record +0x14 is 0), so the
+      // press reaches the fire switch at once, and its arm for 57..59 puts the
+      // point down and fires in the same press (0x493F93) — what the fire
+      // sets going is each one's own (lib/game/airStrike.ts,
+      // lib/game/specialOps.ts). With the view down there is nothing to put
+      // down, and the press comes to nothing.
+      if (acting.holding !== null && STRIKES.has(acting.holding)) {
         return parts.strike !== undefined && parts.strike.begin(acting) ? 'used' : 'none'
       }
       // The JETPACK goes through `Pig::Fire` like a gun: no gauge — the fire
