@@ -205,14 +205,50 @@ test.describe('THE SPEEDS — world units a frame, by kind', () => {
     expect(travel(CARRY, -1, sea)).toBeCloseTo(-16, 9)
   })
 
-  test('…the water asked about is ONE UNIT AHEAD, where the hull stood before the turn', { tag: '@nodata' }, () => {
-    // exe: 0x49B7DE..0x49B8E5 — the probe is the position plus the hull's x
-    // axis, length 1.0; the tile there is what 0x49B949 reads.
+  test('R1 (#549): the water asked about is the tile under the hull\'s centre — 0.5 short, facing 45° into it, it is dry', { tag: '@nodata' }, () => {
+    // exe: objects/hull-step.md § The probe, 0x49B7DE..0x49B8E5 — the nose,
+    // 1.0 long, each part cut toward zero (0x4AE390) and added to the
+    // position cut toward zero: at 45° both parts are 0.71 and cut to 0, so
+    // the probe is the hull's own tile.
     // Water on the tiles from z 512 on (a tile keys off its low corner).
     const query = terrain(() => 0, (_x, z) => (z >= 512 ? { type: 0x24 } : {}))
-    // Half a unit short of the shore, facing it: dry underfoot, wet ahead.
+    const world = { query, blocked: () => false, setDown: () => 0, lean: keepLean }
+    for (const heading of [Math.PI / 4, -Math.PI / 4]) {
+      expect(drivesWet({ kind: TANK, x: 0, y: 0, z: 511.5, heading, lean: LEVEL }, query)).toBe(false)
+    }
+    const at = { kind: TANK, x: 0, y: 0, z: 511.5, heading: Math.PI / 4, lean: LEVEL }
+    driveStep(at, world, { walk: 1, turn: 0 }, frame)
+    // The TANK's dry 32 (exe: 0x49B7C5), not the wet 16: (22.63, 22.63) cut
+    // toward zero (0x49BC0C), added to the position cut whole.
+    expect([at.x, at.z]).toEqual([22, 511 + 22])
+    // A pitched hull on the axis is no longer exactly 1.0 along it: its nose
+    // is cos p long across the flat (objects/hull-step.md § The probe), so it
+    // too asks of the centre's tile.
+    expect(drivesWet({ kind: TANK, x: 0, y: 0, z: 511.5, heading: NORTH, lean: { pitch: -100, roll: 0 } }, query)).toBe(false)
+  })
+
+  test('R1 (#549): facing exactly along +x, unleaning, 0.5 short, the probe is one unit ahead and the request halved', { tag: '@nodata' }, () => {
+    // exe: objects/hull-step.md § The probe, 0x49B7DE..0x49B8E5 — on an axis
+    // the nose's part along it is exactly 1.0 and cuts to 1: one unit off
+    // the hull's own whole position.
+    // Water on the tiles from x 512 on.
+    const query = terrain(() => 0, (x) => (x >= 512 ? { type: 0x24 } : {}))
+    const EAST = Math.PI / 2
+    expect(drivesWet({ kind: TANK, x: 511.5, y: 0, z: 0, heading: EAST, lean: LEVEL }, query)).toBe(true)
+    const at = { kind: TANK, x: 511.5, y: 0, z: 0, heading: EAST, lean: LEVEL }
+    driveStep(at, { query, blocked: () => false, setDown: () => 0, lean: keepLean }, { walk: 1, turn: 0 }, frame)
+    // exe: 0x49B97C..0x49B991 — the TANK's 32 halved on water: 16.
+    expect([at.x, at.z]).toEqual([511 + 16, 0])
+  })
+
+  test('…and along z the same: the probe is where the hull stood before the turn', { tag: '@nodata' }, () => {
+    // exe: objects/hull-step.md § The probe, 0x49B7DE..0x49B8E5 — on the z
+    // axis the nose's z is exactly ±1.0; the tile there is what 0x49B949 reads.
+    // Water on the tiles from z 512 on (a tile keys off its low corner).
+    const query = terrain(() => 0, (_x, z) => (z >= 512 ? { type: 0x24 } : {}))
+    // Half a unit short of the shore, facing it: dry underfoot, wet one unit on.
     expect(drivesWet({ kind: TANK, x: 0, y: 0, z: 511.5, heading: NORTH, lean: LEVEL }, query)).toBe(true)
-    // Half a unit into the water, facing out: wet underfoot, dry ahead.
+    // Half a unit into the water, facing out: wet underfoot, dry one unit on.
     expect(drivesWet({ kind: TANK, x: 0, y: 0, z: 512.5, heading: Math.PI, lean: LEVEL }, query)).toBe(false)
     const at = { kind: CARRY, x: 0, y: 0, z: 511.5, heading: NORTH, lean: LEVEL }
     driveStep(at, { query, blocked: () => false, setDown: () => 0, lean: keepLean }, { walk: 1, turn: 0 }, frame)
