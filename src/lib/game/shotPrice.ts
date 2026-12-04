@@ -74,6 +74,7 @@ export const isLobbedShot = (skill: number): boolean =>
  * the projectile rows the engine flies (lib/game/projectile.ts,
  * lib/game/grenade.ts, lib/game/guided.ts) and, for the rows the remake does
  * not fly, the exe's own. A gun of many bullets is priced by one bullet's row.
+ * The late drop's list prices by the same rows (lib/game/standPrice.ts).
  */
 export function rowDamage(skill: Slot['skill']): number {
   const gun = projectileOf(skill)
@@ -91,10 +92,14 @@ export function rowDamage(skill: Slot['skill']): number {
  * scorer's own path (`ai/scorer-shot.py --rows` for 23; the same reads,
  * 0x4D7308 + skill·80 + 8 then 0x4C203C + (id − 388)·40, for 39..44):
  * 23 CONFUSION shares POISON's row 416, and the BIG_GUN's shells 39..44 are
- * rows 394, 395, 392, 393, 397 and 396.
+ * rows 394, 395, 392, 393, 397 and 396. 52 HEALING HANDS, which the late
+ * drop's list prices (lib/game/standPrice.ts), carries the GRENADE's row 412
+ * (`dwords 4D8350 1`; `ai/late-drop.md` § 52 HEALING HANDS through the aim),
+ * whose damage is 0xF00 (`dwords 4C23FC 1`).
  */
 const OTHER_ROWS: ReadonlyMap<number, number> = new Map([
   [23, 1920],
+  [52, 3840],
   [39, 7680],
   [40, 3200],
   [41, 1920],

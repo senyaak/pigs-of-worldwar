@@ -49,6 +49,7 @@ export const takeAnswer = (core: BattleCore, pig: Pig, step: number): void => {
   }
   actuator.take(decided)
   state.lastOrder = decided.kind
+  state.lateDroppable = decision.lateDroppable
   // …and the mull starts OVER: without this an instant order (watch,
   // hold) left the counter full and the brain re-decided every frame —
   // 904 decisions in a 185-second battle, measured before the reset.
@@ -70,6 +71,15 @@ export const takeAnswer = (core: BattleCore, pig: Pig, step: number): void => {
 // above still runs the turn out.
 export const machineStep = (core: BattleCore, acting: Pig, delta: number): void => {
   const { game, grenades, tumbles, actuator, brain, state } = core
+  // **The late drop's gate** on an order still going (`ai/late-drop.md` § The
+  // gate, 0x44165C..0x4416B2): the clock at 500 hundredths or less (800
+  // inside), nothing in hand, the pig not swimming, and the brain's half —
+  // a plan held, no late drop since its last re-think, FIRE not pressed.
+  const lateDrop = (): boolean =>
+    state.lateDroppable &&
+    acting.holding === null &&
+    !state.loco.swimming &&
+    lateInTurn(game.timeLeft, core.indoors.inside(acting) !== null)
   if (game.starting) {
     // The card is read out by the SEAT, not decided by the brain —
     // pacing is theatre (lib/game/ai.ts). `beginTurn` only OFFERS the
@@ -97,17 +107,13 @@ export const machineStep = (core: BattleCore, acting: Pig, delta: number): void 
     brain.drop()
     state.mullSeconds = 0
   } else if (!actuator.idle()) {
-    // **LATE IN THE TURN A WALK IS DROPPED.** The exe's input routine checks
-    // the clock on every step a plan is being carried out, and with 500
-    // hundredths or less left (800 inside) it drops the plan, a walk still
-    // going included, for a heal or nothing (`ai/walk.md` § The turn,
-    // 0x44165C..0x441689). The brain hears of it at the next ask
-    // (lib/game/grunt.ts, the late rung).
-    if (
-      (state.lastOrder === 'walkPath' || state.lastOrder === 'walkTo') &&
-      grenades.thrown() === 0 &&
-      lateInTurn(game.timeLeft, core.indoors.inside(acting) !== null)
-    ) {
+    // **LATE IN THE TURN ANY PLAN IS DROPPED.** The exe's input routine
+    // tests the gate on every step a plan is being carried out, and drops
+    // the plan, a walk still going included, for a re-think on what can be
+    // used from where the pig stands (`lateDrop` above). The hands let go
+    // here; the brain drops the plan at the next ask (lib/game/grunt.ts,
+    // the late drop).
+    if (lateDrop()) {
       actuator.reset()
       return
     }
