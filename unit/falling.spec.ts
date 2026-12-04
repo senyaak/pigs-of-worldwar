@@ -41,7 +41,7 @@ const pigAt = (health = 75): Pig =>
     pigClass: 8,
     record: 8,
     gone: false,
-    parachutes: false
+    drop: null
   }) as unknown as Pig
 
 /** Drop a state from `height` world units up and run it to the ground,
