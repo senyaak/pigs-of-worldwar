@@ -96,7 +96,14 @@ brain lives in a Node process of its own (`src/brain/`, forked by
   to pump frames waiting for a pipe would be testing the pipe.
 
 **Determinism, restated:** the brain is a pure function of the world it is
-shown and never of the wall clock. What CHANGED with the process is where its
+shown, the wall clock once excepted: the computer's path search, as the exe
+has it, stops after 71 to 80 ms of real time (`ai/path-search.md` § The
+budget; [facts/computer-walk.md](facts/computer-walk.md)). So the route a
+search finds depends on the speed and the load of the machine the brain
+thinks on, and the same battle from the same seed is not bound to walk the
+same on two machines or two runs; peers in lockstep still agree, because
+they replay the thinking machine's ORDERS. A headless battle runs every
+search to its end. What CHANGED with the process is where its
 chance comes from — a brain answering whenever it is done cannot draw from a
 shared stream in a fixed order, so it has one of its own, seeded off the
 battle's seed (`brainSeedFor`). **Lockstep is kept a rung up instead: the

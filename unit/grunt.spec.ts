@@ -28,6 +28,8 @@ import { damageOf, projectileOf, rangeOf } from '../src/lib/game/projectile'
 import { GRID_OFFSET, buildGrid } from '../src/lib/game/searchGrid'
 import { createPathObject } from '../src/lib/game/pathSearch'
 import type { PathObject } from '../src/lib/game/pathSearch'
+import { stillClock } from '../src/lib/game/searchClock'
+import type { SearchClock } from '../src/lib/game/searchClock'
 import { PIG_CORNER } from '../src/lib/game/searchMarks'
 import { SHOT_RANGE } from '../src/lib/game/shotWalk'
 import type { MapCells } from '../src/lib/game/mapCells'
@@ -43,11 +45,12 @@ const openField = (
   rank: number,
   players: number,
   at: { x: number; z: number },
-  tiles: (tx: number, tz: number) => number = () => 0
+  tiles: (tx: number, tz: number) => number = () => 0,
+  clock: SearchClock = stillClock
 ): PathObject => {
   const start = { x: at.x + GRID_OFFSET, z: at.z + GRID_OFFSET }
   const grid = buildGrid(tiles, [], { ...start, y: 0, size: PIG_CORNER, rank, inVehicle: false }, players)
-  return createPathObject(grid, start, () => [])
+  return createPathObject(grid, start, () => [], clock)
 }
 
 /** The map's cells, unless a test says otherwise: every tile a WALL (bit 7
@@ -128,6 +131,9 @@ const world = (over: {
   at?: { x: number; z: number }
   /** The path search's tile flags, open ground unless a test walls some. */
   tiles?: (tx: number, tz: number) => number
+  /** The clock the path search's budget runs on: the still one unless a
+   * test runs it out (lib/game/searchClock.ts). */
+  clock?: SearchClock
 }): AiWorld => {
   const at = over.at ?? { x: 0, z: 0 }
   // An open field unless a test says otherwise: the route is the goal.
@@ -198,7 +204,7 @@ const world = (over: {
   pathObject: (() => {
     let paths: PathObject | null = null
     return () => {
-      if (paths === null) paths = openField(over.rank ?? 0, over.players ?? 1, at, over.tiles)
+      if (paths === null) paths = openField(over.rank ?? 0, over.players ?? 1, at, over.tiles, over.clock)
       return paths
     }
   })(),
@@ -973,6 +979,45 @@ test('R1: a blow whose walk finds no path is given up for the next plan', { tag:
   expect(brain.decide(world(off))).toEqual({ kind: 'watch' })
   expect(brain.explain?.()?.rung).toBe('blow-no-path')
   expect(brain.decide(world(off)).kind).not.toBe('walkPath')
+})
+
+/** The pig at the origin is in tile row 32; a wall on row 34 from column 29
+ * to 35 stands between it and a target 2000 off, which a search goes round. */
+const WALLED_SHORT = (tx: number, tz: number): number => (tz === 34 && tx >= 29 && tx <= 35 ? 0x80 : 0)
+
+/** A clock already at the budget when each search begins: every cell is
+ * refused (`ai/path-search.md` § The budget, 0x4638C6..0x4638D3). */
+const RUN_OUT: SearchClock = { begin: () => 0, tick: () => 8 }
+
+test('R1: a walk whose search runs out of time does what it does with no path', { tag: '@nodata' }, () => {
+  // The whole search goes round the wall: the blow walks.
+  const scene = { holding: SKILL.BAYONET, carrying: BLADE, tiles: WALLED_SHORT, foes: [foe({ z: 2000 })] }
+  expect(createGruntBrain().decide(world(scene)).kind).toBe('walkPath')
+  // exe: ai/path-search.md § The budget — run out, every depth answers 0 at
+  // its first cell and the search answers none; the walk then answers −2
+  // (ai/walk.md § The walk, step 3, 0x444A24..0x444A3A) and the plan is
+  // dropped for the next (0x4416E4), as with no path at all.
+  const brain = createGruntBrain()
+  expect(brain.decide(world({ ...scene, clock: RUN_OUT }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('blow-no-path')
+  expect(brain.decide(world({ ...scene, clock: RUN_OUT })).kind).not.toBe('walkPath')
+})
+
+test('R1: a walk to shoot whose searches run out of time: the shot is fired from where the pig stands', { tag: '@nodata' }, () => {
+  // A target past 4096 behind the wall: the whole search goes round it, and
+  // the pig walks off toward the advance's point.
+  const scene = { holding: SKILL.RIFLE, tiles: WALLED_SHORT, foes: [foe({ z: 9000 })] }
+  const whole = createGruntBrain().decide(world(scene))
+  expect(whole.kind).toBe('walkPath')
+  expect(walkEnd(whole)).not.toEqual({ end: { x: 0, z: 0 }, radius: 1 })
+  // exe: run out, the advance's search answers none with the nearest point
+  // as it began, the pig itself (0x463660..0x46366B); with no path the
+  // advance takes that point (ai/walk.md § The choosers, 0x447F98..0x447FB4),
+  // the walk's search to it is the straight line from the pig (0x463683), and
+  // the shot is fired from wherever the walk ended (0x447D48..0x447D81).
+  const brain = createGruntBrain()
+  expect(walkEnd(brain.decide(world({ ...scene, clock: RUN_OUT })))).toEqual({ end: { x: 0, z: 0 }, radius: 1 })
+  expect(brain.decide(world({ ...scene, clock: RUN_OUT, previous: 'done' }))).toEqual({ kind: 'fire' })
 })
 
 test('R3: a crate walk that finds no path gives the crate up for the next plan', { tag: '@nodata' }, () => {
