@@ -31,6 +31,7 @@ import { createPathObject } from '../src/lib/game/pathSearch'
 import type { PathObject } from '../src/lib/game/pathSearch'
 import { PIG_CORNER } from '../src/lib/game/searchMarks'
 import { SHOT_RANGE } from '../src/lib/game/shotWalk'
+import type { MapCells } from '../src/lib/game/mapCells'
 import { AIM_LOB, AIM_UNITS } from '../src/lib/game/aim'
 import { GAUGE_FULL } from '../src/lib/game/gauge'
 import { mapId } from '../src/lib/game/missions'
@@ -44,6 +45,16 @@ const openField = (rank: number, players: number): PathObject => {
   const grid = buildGrid(() => 0, [], { ...start, y: 0, size: PIG_CORNER, rank, inVehicle: false }, players)
   return createPathObject(grid, start, () => [])
 }
+
+/** The map's cells, unless a test says otherwise: every tile a WALL (bit 7
+ * of the flag byte). No direction round a target is open, so the lob's spot
+ * chooses nothing and a lob within 4096 is thrown from where the pig stands
+ * (lib/game/lobSpot.ts) — what the throw specs below are about. The path
+ * search's grid is the open field all the same: only the lob reads these. */
+const WALLED: MapCells = { flags: () => 0x80, height: () => 0 }
+
+/** …and the open field's own: dry, open, flat. */
+const OPEN_CELLS: MapCells = { flags: () => 0, height: () => 0 }
 
 const RANGE = rangeOf(projectileOf(SKILL.RIFLE)!)
 
@@ -113,6 +124,7 @@ const world = (over: {
   players?: number
   mapId?: number
   inside?: AiWorld['acting']['inside']
+  cells?: MapCells
 }): AiWorld => {
   // An open field unless a test says otherwise: the route is the goal.
   const legs = over.route ?? ((to: { x: number; z: number }) => [to])
@@ -186,6 +198,7 @@ const world = (over: {
       return paths
     }
   })(),
+  cells: () => over.cells ?? WALLED,
   thrown: over.thrown ?? null,
   planted: over.planted ?? null,
   crates: over.crates ?? []
@@ -548,6 +561,28 @@ test('a pitch already close enough is not chased', { tag: '@nodata' }, () => {
   const brain = createGruntBrain()
   const level = world({ holding: SKILL.RIFLE, aim: PITCH_WITHIN / 2 })
   expect(brain.decide(level)).toEqual({ kind: 'fire' })
+})
+
+test('R1: a lob at close range walks a third of the way to the lob’s spot first', { tag: '@nodata' }, () => {
+  // Issue #419, R1. A GRENADE (19) at a foe 2000 off, open ground all round.
+  const kit = [{ skill: SKILL.GRENADE, amount: 3 }]
+  const near = { carrying: kit, foes: [foe({ z: 2000 })], cells: OPEN_CELLS }
+  // exe: ai/walk-choice.md § The lobbed shot's spot — within 4096 a lobbed
+  // skill takes 0x447FD0 (0x447C0D..0x447C22). A roll of 0 takes the first
+  // open direction, (0, 1) (0x4C2F00, 0x449D6C..0x449D78): the spot is
+  // (0, 2000 + 4096), and a path of one leg ends a third of the way,
+  // 6096 − trunc(12192 × 0.33333334) = 2032 (0x448159..0x4481A6).
+  const order = createGruntBrain().decide(world({ ...near, roll: () => 0 }))
+  expect(order.kind).toBe('walkPath')
+  if (order.kind !== 'walkPath') return
+  expect(order.points[order.points.length - 1]).toEqual({ x: 0, z: 2032 })
+  // exe: 0x447C17..0x447CFF — not lobbed, the same range chooses nothing: a
+  // RIFLE (7) is held and fired from where the pig stands.
+  const rifle = [{ skill: SKILL.RIFLE, amount: UNLIMITED }]
+  expect(createGruntBrain().decide(world({ ...near, carrying: rifle }))).toEqual({ kind: 'hold', skill: SKILL.RIFLE })
+  // exe: 0x448056 — no direction open (every tile a wall): nothing chosen, and
+  // the grenade is taken up where the pig stands.
+  expect(createGruntBrain().decide(world({ ...near, cells: WALLED }))).toEqual({ kind: 'hold', skill: SKILL.GRENADE })
 })
 
 test('a lob is fired WITH its solved charge, facing the target', { tag: '@nodata' }, () => {

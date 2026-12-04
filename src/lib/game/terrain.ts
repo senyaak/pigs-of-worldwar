@@ -465,6 +465,23 @@ export class TerrainQuery {
   }
 
   /**
+   * The height the PMG STORES at the vertex nearest (x, z): its own signed
+   * word, up-positive, neither doubled nor scaled — what the exe's map cell
+   * holds at `+0` (`terrain/height.md`). The map's far edges are vertices of
+   * the last block, so the block is clamped onto the map. 0 off the map.
+   */
+  storedHeight(x: number, z: number): number {
+    const col = clampIndex(Math.floor((x - this.minX) / BLOCK_SPAN), BLOCKS_PER_SIDE - 1)
+    const row = clampIndex(Math.floor((z - this.minZ) / BLOCK_SPAN), BLOCKS_PER_SIDE - 1)
+    const line = this.grid[row]
+    if (line === undefined || line[col] === undefined) return 0
+    const block = line[col]
+    const c = clampIndex(Math.round((x - block.x) / TILE_STEP), VERTS_PER_SIDE - 1)
+    const r = clampIndex(Math.round((z - block.z) / TILE_STEP), VERTS_PER_SIDE - 1)
+    return block.heights[r * VERTS_PER_SIDE + c]
+  }
+
+  /**
    * May a pig BE at (x, z)? The void says no, and a wall tile says no for
    * the PART of itself its shape byte marks solid — the original blocks
    * half-tiles and diagonals, not whole tiles. Water is fine: pigs swim
