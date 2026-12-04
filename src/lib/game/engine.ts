@@ -67,6 +67,8 @@ import type { Tumbles, Velocity } from './tumble'
 import { createCorpses } from './corpses'
 import { burst } from './blast'
 import { createEffectField } from './effectField'
+import { createHurtSmoke } from './hurtSmoke'
+import type { HurtSmoke } from './hurtSmoke'
 import type { EffectField } from './effectField'
 import { createDamageNumbers } from './damage'
 import { projectileMarks } from './projectileMark'
@@ -296,6 +298,9 @@ export interface Engine {
   /** …and the one that flies itself to a placed target (lib/game/homing.ts). */
   readonly homing: Homing
   readonly effects: EffectField
+  /** Who is smoking from a blast or a flame-thrower round, and for how long
+   * yet (lib/game/hurtSmoke.ts). */
+  readonly hurtSmoke: HurtSmoke
   readonly numbers: DamageNumbers
   readonly airDrops: AirDrops
   readonly dropIn: DropIn
@@ -332,6 +337,9 @@ export function createEngine(parts: EngineParts): Engine {
   /** The rings a blow throws, and the numbers that float off it. */
   const effects = createEffectField(random)
   const numbers = createDamageNumbers()
+  /** …and the smoke a hurt pig gives off, on the same stream: the exe rolls its
+   * gate and its spot from its one `rand` (lib/game/hurtSmoke.ts). */
+  const hurtSmoke = createHurtSmoke({ pigs, random }, bus.emit)
 
   // The engine hears its OWN announcements before anything is built that can
   // make one — a record the script is holding back is announced hidden while
@@ -390,6 +398,13 @@ export function createEngine(parts: EngineParts): Engine {
       // A pig that takes damage, from anything, stops its burst: the exe's
       // TakeDamage clears the burst flag (0x467BD6, lib/game/bullets.ts `cut`).
       hurt: ({ pig }) => shots.cut(pig),
+      // A blast or a flame-thrower round raised this pig's smoke word
+      // (lib/game/hurtSmoke.ts).
+      scorched: ({ pig, frames }) => {
+        const one = pigOf(pig)
+        if (one === undefined) console.warn(`engine: scorched pig ${pig} is not on the map`)
+        else hurtSmoke.raise(one, frames)
+      },
       // A heal shows the same number a hit does — one spawner, one style
       // argument apart (lib/game/scenery.ts) — **and it CURES**: the tail of
       // `Pig::Heal` zeroes the status word (0x4680a6), so any heal in the
@@ -854,6 +869,9 @@ export function createEngine(parts: EngineParts): Engine {
     // The deaths playing out — after the tumbles, so a thrown corpse lands
     // before it goes off (lib/game/corpses.ts).
     corpses.update(STEP_SECONDS)
+    // …and every pig's smoke, which a removal this step has already zeroed
+    // (lib/game/hurtSmoke.ts).
+    hurtSmoke.update(STEP_SECONDS)
     airDrops.update(STEP_SECONDS)
   }
 
@@ -981,6 +999,7 @@ export function createEngine(parts: EngineParts): Engine {
         lobs: grenades.all().map(flightOf),
         tracked: grenades.head()?.id ?? null,
         missile: missileOf(guided.state().missile),
+        handRow: view.handRow,
         jetpack: jetpack.state(),
         crates: airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),
         decoys: hides.decoys().map((one) => ({ ...one })),
@@ -1019,6 +1038,7 @@ export function createEngine(parts: EngineParts): Engine {
     tumbles,
     walkHome,
     effects,
+    hurtSmoke,
     numbers,
     airDrops,
     dropIn,

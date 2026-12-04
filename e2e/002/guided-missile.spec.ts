@@ -9,6 +9,12 @@
 // rides behind the missile with it in the picture, the controller's own walk
 // keys turn it, and FIRE ends it.
 //
+// The ride LOOKS AT THE MISSILE ITSELF, from either of mode 4's rows: the
+// thrown branch's 1536 look-ahead is computed and thrown away in the PC
+// build, and both branches aim at the subject's own position
+// (`weapons/fire/weapon-in-hand-stamp.md`, 0x4A230C, 0x4A2281,
+// 0x4A2311..0x4A2366). Which row is unit/handRow.spec.ts.
+//
 // A PAINT check (docs/testing.md): the missile's body, `WE_ROCKT`
 // (e2e/002/rocket-model.spec.ts), is in the picture
 // the lens takes — the pixels where it projects differ with it drawn and with
@@ -178,8 +184,10 @@ test('fired, the camera rides the missile, the walk keys fly it and FIRE blows i
   const taken: Look = seen
   expect(taken.behind, 'the lens is not behind the missile').toBeLessThan(30)
   expect(taken.above, 'the lens is not above the missile').toBeGreaterThan(0)
-  expect(Math.abs(taken.ndc.x), 'the missile is off the side of the picture').toBeLessThan(1)
-  expect(Math.abs(taken.ndc.y), 'the missile is off the top or bottom of the picture').toBeLessThan(1)
+  // exe: weapon-in-hand-stamp.md, 0x4A2277..0x4A2366 — aimed at the missile,
+  // never past it: it sits at the middle of the picture.
+  expect(Math.abs(taken.ndc.x), 'the missile is not in the middle of the picture across').toBeLessThan(0.05)
+  expect(Math.abs(taken.ndc.y), 'the missile is not in the middle of the picture up and down').toBeLessThan(0.05)
 
   // THE WALK KEYS FLY IT. Forward is the pad's UP, which noses it DOWN
   // (0x49489D, −0x40 a frame); left adds to the yaw (0x4948C7, +0x40).

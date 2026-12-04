@@ -96,6 +96,12 @@ export type BattleEvent =
    * tallies against the ACTING pig there (0x467C10..0x467C38;
    * lib/game/scoreboard.ts). */
   | { kind: 'hurt'; pig: PigId; amount: number }
+  /** A blast or a flame-thrower round has left this pig SMOKING for at least
+   * `frames` exe frames: the exe's word `[pig+0x1B4]`, raised and never lowered
+   * (lib/game/hurtSmoke.ts). */
+  | { kind: 'scorched'; pig: PigId; frames: number }
+  /** …and a smoking pig let a puff go here, effect 0x26 (lib/game/hurtPuff.ts). */
+  | { kind: 'smoked'; pig: PigId; at: Point }
   /** This pig has just gone down. `by` is the pig whose weapon did it — the
    * bullet's firer, the lob's thrower, the blade's swinger — the same attacker
    * the exe's damage handler tallies kills against (0x467c30, 0x467E11).
