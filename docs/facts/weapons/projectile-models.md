@@ -45,11 +45,11 @@
   archive's sits above its origin (x −65..65, y 16..154, z −109..15), the
   hand's. So taking the map's copy moved a thrown ball as well. Measured by
   `e2e/002/grenade-model.spec.ts`.
-- `[exe]` **The 15 ROCKET's round and the 16 GUIDED MISSILE fly as
-  `WE_ROCKT`.** Their object ids are 434 and 422 (`weapons/missiles.md`, the
-  rows table), and both rows of the name table at 0x4D9680 are `WE_ROCKT`
-  (`objects/name-table.md`). The hand holds the launcher, `rocklau`, for
-  both. `PROJECTILE_MODEL` in `src/lib/game/ammo.ts`; `three/rocketArt.ts`
+- `[exe]` **The 15 ROCKET's round, the 16 GUIDED MISSILE and the 34 HOMING
+  MISSILE fly as `WE_ROCKT`.** Their object ids are 434, 422 and 423
+  (`weapons/missiles.md`, the rows table), and all three rows of the name
+  table at 0x4D9680 are `WE_ROCKT` (`objects/name-table.md`). The hand holds
+  the launcher, `rocklau`, for all three. `PROJECTILE_MODEL` in `src/lib/game/ammo.ts`; `three/rocketArt.ts`
   draws it, and `three/shots.ts` draws no sphere for a round that has one.
 - `[measured]` **`WE_ROCKT` is in every one of the 61 `Maps/*.MAD`, the same
   bytes in each, and not in `Chars/WEAPONS.MAD`**, so it is in

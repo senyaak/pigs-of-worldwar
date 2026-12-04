@@ -395,6 +395,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   const missileArt = createBulletArt(root)
   /** …and its body, `WE_ROCKT` like the ROCKET's round (three/rocketArt.ts). */
   const missileRocket = createRocketArt(root, (name) => props.spawn(name))
+  /** …and the HOMING MISSILE's body, row 423's `WE_ROCKT` (three/rocketArt.ts). */
+  const homingRocket = createRocketArt(root, (name) => props.spawn(name))
   /** …and the trodden mines and the laid ones, which wear the MAP's own
    * `WE_APMIN` (three/mineArt.ts). */
   const mineArt = createMineArt(root, (name) => props.spawn(name))
@@ -463,6 +465,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     grenadeArt,
     missileArt,
     missileRocket,
+    homingRocket,
     jetpackArt,
     mineArt,
     markArt,
@@ -542,6 +545,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     grenadeArt.draw(state.now.lobs, delta, (lob) => drawnAt(core, `lob:${lob.id}`, lob))
     missileArt.draw(state.now.missile ? [state.now.missile] : [], delta, (one) => drawnAt(core, 'missile', one))
     missileRocket.draw(state.now.missile ? [state.now.missile] : [], (one) => drawnAt(core, 'missile', one))
+    homingRocket.draw(state.now.homing ? [state.now.homing] : [], (one) => drawnAt(core, 'homing', one))
     const pack = state.now.jetpack.pack
     jetpackArt.draw(state.now, squad, pack === null ? null : drawnAt(core, 'pack', pack), delta)
     // The minefield, through the eyes of whoever's turn it is: a buried mine is
@@ -627,6 +631,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       grenadeArt.dispose()
       missileArt.dispose()
       missileRocket.dispose()
+      homingRocket.dispose()
       jetpackArt.dispose()
       rocketArt.dispose()
       mineArt.dispose()

@@ -125,6 +125,14 @@ export interface LobShot extends FlightShot {
   pose: BirthPose
 }
 
+/** 34 HOMING MISSILE in the air: a flight, and the way it is headed — its own
+ * yaw `[+0x94]`, which camera mode 0x0A takes for a projectile subject
+ * (`weapons/missiles.md` § Camera mode 0x0A, 0x4A444F), as a heading of the
+ * remake's: forward `(sin h, cos h)` (lib/game/targeting.ts `headingOfYaw`). */
+export interface HomingShot extends FlightShot {
+  heading: number
+}
+
 /** A crate coming down under a canopy — only its height moves. */
 export interface DescentShot {
   id: number
@@ -224,6 +232,9 @@ export interface BattleSnapshot {
   /** …and which of mode 4's two rows it is ridden from: the one the turn
    * last left in force (lib/game/handRow.ts). */
   handRow: HandRow
+  /** 34 HOMING MISSILE in the air, or null — the camera rides it in mode
+   * 0x0A (lib/game/homing.ts). */
+  homing: HomingShot | null
   /** The JETPACK's pack and pilot: what the camera rides and the pack and its
    * smoke are drawn from (lib/game/jetpack.ts). */
   jetpack: JetpackState

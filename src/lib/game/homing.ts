@@ -35,8 +35,10 @@
 //
 // The battle fires it at the end of the gauge press's fuse, at the target the
 // placing press put down (lib/game/attack.ts, lib/game/homingAim.ts), off the
-// ROCKET's muzzle (lib/game/bullets.ts). Not built yet: the missile on screen
-// — its model, trail, launch and burst sounds and camera mode 0x0A.
+// ROCKET's muzzle (lib/game/bullets.ts). Its launch is heard (`fired`, the
+// fire arm's L_ROC at pitch 90, 0x47AFE6) and its burst is the `blasted` of
+// effect 0x49, whose E_1 the shared tail plays (0x43338A); the scene draws it
+// as `WE_ROCKT` and rides it in camera mode 0x0A (three/battle/watch.ts).
 //
 // Pure, game space (Y-down), like the rest of lib/game.
 
@@ -176,6 +178,8 @@ export interface HomingState {
     yaw: number
     seeking: boolean
     timer: number
+    /** The frames of seeking it was given. */
+    fuse: number
   } | null
 }
 
@@ -346,6 +350,9 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
       }
       aim(missile)
       carry = 0
+      // Its launch is heard: the fire arm's L_ROC, at pitch 90
+      // (0x47AFE6, audio/battle.ts `homing`).
+      emit({ kind: 'fired', skill: HOMING_SKILL })
       return true
     },
     fire(pig, angle, charge, target) {
@@ -390,7 +397,8 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
             pitch: missile.pitch,
             yaw: missile.yaw,
             seeking: missile.seeking,
-            timer: missile.timer
+            timer: missile.timer,
+            fuse: missile.fuse
           }
         : null
     }),
