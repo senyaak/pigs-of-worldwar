@@ -33,6 +33,7 @@ import type { SearchClock } from '../src/lib/game/searchClock'
 import { PIG_CORNER } from '../src/lib/game/searchMarks'
 import { SHOT_RANGE } from '../src/lib/game/shotWalk'
 import type { MapCells } from '../src/lib/game/mapCells'
+import type { Obstacle } from '../src/lib/game/obstacles'
 import { AIM_LOB, AIM_UNITS } from '../src/lib/game/aim'
 import { GAUGE_FULL } from '../src/lib/game/gauge'
 import { mapId } from '../src/lib/game/missions'
@@ -129,6 +130,8 @@ const world = (over: {
   mapId?: number
   inside?: AiWorld['acting']['inside']
   cells?: MapCells
+  /** The collision world's boxes: none unless a test stands one on the field. */
+  solids?: readonly Obstacle[]
   /** Where the acting pig stands: the origin unless a test moves it. */
   at?: { x: number; z: number }
   /** The path search's tile flags, open ground unless a test walls some. */
@@ -218,6 +221,8 @@ const world = (over: {
     }
   })(),
   cells: () => over.cells ?? WALLED,
+  // No box stands on the field: a gun line meets only the pigs (lib/game/gunLine.ts).
+  solids: () => over.solids ?? [],
   thrown: over.thrown ?? null,
   planted: over.planted ?? null,
   crates: over.crates ?? []
@@ -511,9 +516,34 @@ test('in range, facing, flat ground: fire', { tag: '@nodata' }, () => {
   expect(afterWalk(brain, world({ holding: SKILL.RIFLE }))).toEqual({ kind: 'fire' })
 })
 
+test('R2: a gun shot the aim’s test flight cannot make is given up for the next plan', { tag: '@nodata' }, () => {
+  // exe: ai/aim-solver.md § For an unaimed weapon — a box standing on the
+  // line at its 7th frame end (z 7 × 299 = 2093), in the shooter's 3 × 3
+  // cells, stops the second flight short of √(d² − 256²) (0x41588F..
+  // 0x4158C6); the kind-1 arm answers −2 (0x445C93..0x445C9A) and the turn
+  // drops the plan for the next (ai/walk.md § The turn, 0x4416E4).
+  const wall: Obstacle = {
+    id: 1, x: 0, z: 2093, top: -200, bottom: 0, halfX: 100, halfZ: 50, turn: 0, sloped: false, surface: null
+  }
+  const blocked = world({ holding: SKILL.RIFLE, foes: [foe({ z: 3000 })], solids: [wall] })
+  const brain = createGruntBrain()
+  expect(afterWalk(brain, blocked)).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('gun-no-line')
+  // With the rifle the only weapon and the foe the only target, nothing is
+  // left to plan: the pig passes.
+  expect(brain.decide(blocked)).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+  // The same shot with nothing on the line is fired.
+  const clear = world({ holding: SKILL.RIFLE, foes: [foe({ z: 3000 })] })
+  expect(afterWalk(createGruntBrain(), clear)).toEqual({ kind: 'fire' })
+})
+
 test('of two foes the NEARER one is the target when the pay is even', { tag: '@nodata' }, () => {
   const brain = createGruntBrain()
-  const near = foe({ x: RANGE * 0.4, z: 0 })
+  // 3500 out: the aim's test flight's frame ends 11 and 12 (3289, 3588)
+  // fall 211 short of him and 88 past, both outside his box's 80 along the
+  // line (unit/gunLine.spec.ts), so the shot is taken. At 0.4 of the range
+  // one lands on the box's near side and the shot is declined.
+  const near = foe({ x: 3500, z: 0 })
   const far = foe()
   // Same health, same worth — the grunt turns to the near one.
   const order = afterWalk(brain, world({ holding: SKILL.RIFLE, foes: [far, near] }))
@@ -556,7 +586,11 @@ test('SHELTER is BOUNDED: a far foe is shot from the weapon\'s own mark', { tag:
   // Past the shelter bound but well inside the rifle's own reach: the
   // sharpest brain there is shoots from where it stands rather than walking
   // three tiles to hug him.
-  const far = foe({ z: SHELTER_FROM + 1000 })
+  // 3148 out: the aim's test flight's frame end 10 (2990) falls 158 short
+  // of him, outside his box's 80 along the line (unit/gunLine.spec.ts). At
+  // SHELTER_FROM + 1000 it falls 58 short, inside it, and the shot is
+  // declined.
+  const far = foe({ z: SHELTER_FROM + 1100 })
   expect(far.z).toBeLessThan(RANGE * CLOSE_TO)
   expect(afterWalk(createGruntBrain(), world({ holding: SKILL.RIFLE, wits: 1, foes: [far] })).kind).toBe('fire')
 })
@@ -570,7 +604,9 @@ test('THE RIVER: the walk is costed by the ROUTE, not the crow line', { tag: '@n
   // Two identical worlds, one with an open field between and one with a
   // river: the same foe, the same weapon, and the route is the only
   // difference. The far one has to be worth LESS.
-  const far = foe({ z: RANGE * 3 })
+  // Across the map and on it: the gun's test flight stops at the ±16384
+  // cube (lib/game/gunLine.ts).
+  const far = foe({ z: 12000 })
   const kit = [{ skill: SKILL.RIFLE, amount: UNLIMITED }]
   const open = createGruntBrain()
   open.decide(world({ holding: SKILL.RIFLE, foes: [far], carrying: kit, timeLeft: 20 }))
@@ -619,8 +655,11 @@ test('a friend BEYOND the foe is not in the way', { tag: '@nodata' }, () => {
 
 test('higher ground raises the barrel — once, then the shot goes', { tag: '@nodata' }, () => {
   const brain = createGruntBrain()
-  // The foe's soles are 500 ABOVE (Y-DOWN: smaller y), a quarter range out.
-  const uphill = world({ holding: SKILL.RIFLE, foes: [foe({ y: -500, z: RANGE * 0.25 })] })
+  // The foe's soles are 500 ABOVE (Y-DOWN: smaller y), 2400 out — where no
+  // frame end of the aim's test flight lands on the near side of his box,
+  // 80 along the line (unit/gunLine.spec.ts); at a quarter of the range one
+  // does and the shot is declined.
+  const uphill = world({ holding: SKILL.RIFLE, foes: [foe({ y: -500, z: 2400 })] })
   const order = afterWalk(brain, uphill)
   expect(order.kind).toBe('aimTo')
   if (order.kind !== 'aimTo') return

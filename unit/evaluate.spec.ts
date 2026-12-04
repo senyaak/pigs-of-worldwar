@@ -24,6 +24,8 @@ import { UNLIMITED } from '../src/lib/game/inventory'
 import { damageOf } from '../src/lib/game/projectile'
 import { blastRange, lobOf } from '../src/lib/game/grenade'
 import { NO_FALLBACK } from '../src/lib/game/fallbackSpot'
+import { cornerOf } from '../src/lib/game/mapCells'
+import type { MapCells } from '../src/lib/game/mapCells'
 
 /** The pig under test is a grunt: its record grants 13 (lib/game/walkGrant.ts). */
 const WALK_SPEED = walkSpeed(GRUNT_WALK_GRANT)
@@ -55,6 +57,14 @@ const legsFrom = (
     },
     cells: 0
   })
+
+/** The map's cells of a ground given in our space, as `cellsOf` reads a
+ * terrain (lib/game/mapCells.ts): open, dry tiles whose stored height is the
+ * ground's elevation at the tile's low-x, high-z corner. */
+const cellsFrom = (groundAt: AiWorld['groundAt']): MapCells => ({
+  flags: () => 0,
+  height: (tx, tz) => -groundAt(cornerOf(tx), cornerOf(tz + 1))
+})
 
 const world = (over: {
   carrying?: { skill: number; amount: number }[]
@@ -115,9 +125,11 @@ const world = (over: {
   pathObject: () => {
     throw new Error('the price list asked for a path')
   },
-  cells: () => {
-    throw new Error('the price list asked for the map cells')
-  },
+  // The cells of the same ground, the way `cellsOf` reads a terrain: a gun's
+  // test flight samples them (lib/game/gunLine.ts, `Map::SampleHeight`).
+  cells: () => cellsFrom(over.groundAt ?? (() => 0)),
+  // Nothing standing on the field.
+  solids: () => [],
   thrown: null,
   planted: null,
   crates: over.crates ?? []
@@ -345,7 +357,9 @@ test('the WITS dial turns the appetite: the dull pig barely values the crate the
   // The first cut of the toll ran a lone rifle below zero across the map
   // and the brain passed forever; a sliver of the worth survives any walk
   // (FAR_FLOOR).
-  const option = priceKit(world({ foes: [foe({ z: 20000 })] }))
+  // Across the map, and on it: the gun's test flight stops at the ±16384
+  // cube (lib/game/gunLine.ts), so a mark off the map is no mark.
+  const option = priceKit(world({ foes: [foe({ z: 12000 })] }))
   expect(option).not.toBeNull()
   expect(option!.kind).toBe('gun')
   expect(option!.score).toBeGreaterThan(0)
@@ -380,7 +394,9 @@ test('distance never argues the ONLY weapon out of existence', { tag: '@nodata' 
   // The first cut of the toll ran a lone rifle below zero across the map
   // and the brain passed forever; a sliver of the worth survives any walk
   // (FAR_FLOOR).
-  const option = priceKit(world({ foes: [foe({ z: 20000 })] }))
+  // Across the map, and on it: the gun's test flight stops at the ±16384
+  // cube (lib/game/gunLine.ts), so a mark off the map is no mark.
+  const option = priceKit(world({ foes: [foe({ z: 12000 })] }))
   expect(option).not.toBeNull()
   expect(option!.kind).toBe('gun')
   expect(option!.score).toBeGreaterThan(0)
