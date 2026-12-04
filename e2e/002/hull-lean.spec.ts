@@ -65,7 +65,8 @@ interface Parked {
   id: number
   box: Obstacle
   lean: HullLean
-  /** The middle of its box once it is set down after those leans, Y-down. */
+  /** Its body once it is set down after those leans, Y-down: where its art is
+   * drawn (exe: objects/vehicle-art.md, 0x45E122; 0x49E720). */
   standsAt: number
   /** How much higher the ground is under its +z side than under its −z side,
    * and under its nose than its tail, at its corner probes (Y-down, so a
@@ -89,12 +90,11 @@ const parked = (): Parked[] => {
         const p = level(local)
         return ground(box.x + p.x, box.z + p.z)
       }
-      const set = setDownInPlace({ box, kind: TANK, lean }, ground)
       return {
         id: one.id,
         box,
         lean,
-        standsAt: (set.top + set.bottom) / 2,
+        standsAt: setDownBody(box, lean, shape, ground),
         rise: {
           across: at({ x: 0, y: 0, z: -shape.along / 2 }) - at({ x: 0, y: 0, z: shape.along / 2 }),
           along: at({ x: -shape.across / 2, y: 0, z: 0 }) - at({ x: shape.across / 2, y: 0, z: 0 })
@@ -166,13 +166,12 @@ test.beforeAll(() => {
 })
 
 test('every shipped hull on flat ground has its box’s bottom at the probes’ depth, and none is built touching a solid', () => {
-  // measured: where the exe draws the art against the body is not read
-  // (objects/vehicle-collision.md, the Open), so the remake stands the box —
-  // and the art drawn at its middle — with its bottom at the probes' depth
+  // measured: the remake stands the box with its bottom at the probes' depth
   // under the set-down body (lib/game/hullSetDown.ts). This is the measurement
   // that says so: over the 61 shipped POGs, every ground vehicle placed on flat
   // ground has its record's box bottom on that ground, and the build leaves it
-  // where the map put it.
+  // where the map put it. (The art is drawn at the body, not the box:
+  // e2e/002/hull-art.spec.ts.)
   const maps = path.join(GAME_DIR, 'Maps')
   const pogs = readdirSync(maps).filter((name) => /\.pog$/i.test(name))
   expect(pogs).toHaveLength(61)
@@ -286,10 +285,11 @@ test("OASIS's tanks are drawn leaning the way the ground under them does", async
     // exe: 0x49E610 turns away what is left between the hull and the ground.
     if (tank.lean.roll !== 0) expect(Math.sign(-drawn.across.y)).toBe(Math.sign(tank.rise.across))
     if (tank.lean.pitch !== 0) expect(Math.sign(-drawn.along.y)).toBe(Math.sign(tank.rise.along))
-    // …and it is drawn where it was SET DOWN after those leans: on the
-    // highest ground under its five probes, its box's bottom at their depth.
+    // …and it is drawn where it was SET DOWN after those leans: at its body,
+    // half its depth over the highest ground under its five probes.
     // exe: objects/vehicle-collision.md, 0x49E241 — the build sets it down
-    // (0x49E720) after the four leans.
+    // (0x49E720) after the four leans; objects/vehicle-art.md, 0x45E122 — the
+    // art is drawn at the body.
     expect(Math.abs(drawn.centre.x - tank.box.x), `TANK #${tank.id} x`).toBeLessThan(1e-3)
     expect(Math.abs(drawn.centre.z - tank.box.z), `TANK #${tank.id} z`).toBeLessThan(1e-3)
     expect(Math.abs(drawn.centre.y - tank.standsAt), `TANK #${tank.id} height`).toBeLessThan(1e-3)

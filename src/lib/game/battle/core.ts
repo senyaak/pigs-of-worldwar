@@ -22,6 +22,7 @@ import { createHomingAim } from '../homingAim'
 import { TargetPress } from '../targeting'
 import type { HomingAim } from '../homingAim'
 import { mountArmed } from '../mounts'
+import { mountCentre } from '../mountCentre'
 import { walkSpeed } from '../movement'
 import { withPigs } from '../obstacles'
 import { createWaterMemo } from '../pathfind'
@@ -205,7 +206,7 @@ export function createCore(parts: BattleParts): BattleCore {
       if (!row) return null
       const tilt = sights.angle()
       // Born at the drawn muzzle, the hull's lean and all.
-      const from = barrelTip(housing.box, row, tilt, housing.lean)
+      const from = barrelTip(mountCentre(housing), housing.box.turn, row, tilt, housing.lean)
       // …and a tip under the ground is put over it (exe: objects/barrels.md,
       // 0x47A198). Y counts DOWN, so under is the larger number.
       const ground = query.height(from.x, from.z)

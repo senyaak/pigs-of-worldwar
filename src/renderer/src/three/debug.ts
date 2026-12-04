@@ -77,6 +77,9 @@ export interface DrawnHull {
   alongWorld: { x: number; y: number; z: number }
   /** …and its origin, world space, where a lens looks. */
   centreWorld: { x: number; y: number; z: number }
+  /** The highest and the lowest of its own art's drawn corners, its barrel
+   * not among them: game space, Y-down, so `top` is the smaller. */
+  art: { top: number; bottom: number }
 }
 
 /** A barrel as the scene draws it (`DebugParts.barrel`). */
@@ -238,6 +241,9 @@ export interface DebugParts {
   /** Draw every hull level, or leaning again — drawn with and without, until
    * it is put back. */
   paintLean: (live: boolean) => void
+  /** Take one record's hull off the picture, or put it back — drawn with and
+   * without, until it is put back. */
+  paintHull: (id: number, live: boolean) => void
   /** Take the ACTING pig's model off the picture, or put it back: drawn with
    * and without, as `paintLobs` does for the lobs. The next frame puts back
    * whatever the battle says (three/battle/watch.ts). */
@@ -575,6 +581,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       paintBarrels: (live: boolean) => parts.paintBarrels(live),
       hull: (id: number) => parts.hull(id),
       paintLean: (live: boolean) => parts.paintLean(live),
+      paintHull: (id: number, live: boolean) => parts.paintHull(id, live),
       paintActing: (live: boolean) => parts.paintActing(live),
       paintPigs: (live: boolean) => parts.paintPigs(live),
       /** What is in the acting pig's hand, read off the node the scene draws:

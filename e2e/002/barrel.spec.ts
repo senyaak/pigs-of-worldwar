@@ -22,7 +22,7 @@ import type { BarrelRow } from '../../src/lib/game/barrel'
 import type { HullTilt } from '../../src/lib/game/hullFrame'
 import { leanAtBuild, levelLean } from '../../src/lib/game/hullLean'
 import { HULL_SHAPES } from '../../src/lib/game/hullBody'
-import { setDownInPlace } from '../../src/lib/game/hullSetDown'
+import { setDownBody } from '../../src/lib/game/hullSetDown'
 import { boxOf } from '../../src/lib/game/obstacles'
 import type { Obstacle } from '../../src/lib/game/obstacles'
 import { provingGroundObjects } from '../../src/lib/game/provingGround'
@@ -71,17 +71,19 @@ const drawnBarrel = (page: Page, id: number): Promise<Drawn | null> =>
  * which is where its art and barrel hang (three/mountArt.ts) — read off the
  * drawn hull, whose height e2e/002/hull-lean.spec.ts pins.
  */
-const standing = async (page: Page, it: MapObject): Promise<Obstacle> => {
+const drawnFrom = async (page: Page, it: MapObject): Promise<Spot> => {
   const box = boxOf(it)
-  if (vehicleKind(it.name) === null) return box
+  if (vehicleKind(it.name) === null) return middle(box)
   const hull = await page.evaluate(
     (id) => (window as unknown as { pow: { debug: BarrelDebug } }).pow.debug.hull(id),
     it.id
   )
   if (!hull) throw new Error(`${it.name} is not drawn`)
-  const shift = hull.centre.y - (box.top + box.bottom) / 2
-  return { ...box, top: box.top + shift, bottom: box.bottom + shift }
+  return hull.centre
 }
+
+/** A building's centre: its box's middle, the record's stored centre. */
+const middle = (box: Obstacle): Spot => ({ x: box.x, y: (box.top + box.bottom) / 2, z: box.z })
 
 const inside = (page: Page): Promise<number | null> =>
   page.evaluate(() => (window as unknown as { pow: { debug: BarrelDebug } }).pow.debug.shelter().inside)
@@ -108,14 +110,16 @@ const FLAT: HullTilt = levelLean()
 
 const TANK = VEHICLE_NAMES.indexOf('TANK')
 
-/** One of OASIS's tanks as the engine builds it: its box set down after the
+/** One of OASIS's tanks as the engine builds it: set down after the
  * four leans it is built with (lib/game/hullLean.ts `leanAtBuild`,
  * lib/game/hullSetDown.ts) — worked out here from the map's own files, not
  * read back from the app, as e2e/002/hull-lean.spec.ts does. */
 interface Parked {
   id: number
-  box: Obstacle
   lean: HullTilt
+  /** Its body, where the set-down puts it: half its depth over the highest
+   * ground under its probes (exe: objects/vehicle-collision.md, 0x49E720). */
+  body: Spot
 }
 
 const oasisTanks = (): Parked[] => {
@@ -128,17 +132,24 @@ const oasisTanks = (): Parked[] => {
       const box = boxOf(one)
       const lean = levelLean()
       leanAtBuild(lean, box, HULL_SHAPES[TANK], ground)
-      return { id: one.id, box: { ...box, ...setDownInPlace({ box, kind: TANK, lean }, ground) }, lean }
+      return {
+        id: one.id,
+        lean,
+        body: { x: box.x, y: setDownBody(box, lean, HULL_SHAPES[TANK], ground), z: box.z }
+      }
     })
 }
 
 /**
  * The drawn tip against the note's: the carrier's centre plus its turn and
  * lean times the hinge and the tilted tip (lib/game/barrel.ts, `barrelTip`),
- * with the carrier's turn and the barrel's tilt as the scene wears them.
+ * with the carrier's turn and the barrel's tilt as the scene wears them. A
+ * hull's centre is its body (exe: objects/barrels.md, attach 0x43E7B0 hangs
+ * the barrel off the carrier's position; objects/vehicle-art.md, the art is
+ * drawn there too, 0x45E122).
  */
-const expectTipOnHinge = (drawn: Drawn, box: Obstacle, row: BarrelRow, lean: HullTilt, what: string): void => {
-  const want = barrelTip({ ...box, turn: drawn.turn }, row, drawn.tilt, lean)
+const expectTipOnHinge = (drawn: Drawn, centre: Spot, row: BarrelRow, lean: HullTilt, what: string): void => {
+  const want = barrelTip(centre, drawn.turn, row, drawn.tilt, lean)
   expect(Math.abs(drawn.tip.x - want.x), `${what}: tip x`).toBeLessThan(1)
   expect(Math.abs(drawn.tip.y - want.y), `${what}: tip y`).toBeLessThan(1)
   expect(Math.abs(drawn.tip.z - want.z), `${what}: tip z`).toBeLessThan(1)
@@ -210,7 +221,7 @@ test('every carrier shows its barrel on its hinge, and the rest show none', asyn
     expect(drawn, `${name} has no barrel drawn`).not.toBeNull()
     if (!drawn) continue
     expect(drawn.tilt, `${name} starts level`).toBeCloseTo(0, 5)
-    expectTipOnHinge(drawn, await standing(page, it), rowOf(name), FLAT, name)
+    expectTipOnHinge(drawn, await drawnFrom(page, it), rowOf(name), FLAT, name)
   }
   // …and the carriers have none (0x499A5A).
   for (const name of ['CARRY', 'AMLAUNCH']) {
@@ -251,7 +262,7 @@ test('in a pillbox the aim tilts the barrel and the turn keys turn the whole pil
   const level = await drawnBarrel(page, pillbox.id)
   if (!level) throw new Error('no pillbox barrel')
   expect(level.tilt).toBeCloseTo(0, 5)
-  expectTipOnHinge(level, box, row, FLAT, 'level')
+  expectTipOnHinge(level, middle(box), row, FLAT, 'level')
   const levelFrames = await withAndWithout(page, level)
   expect(differing(levelFrames.shown, levelFrames.hidden), 'the level barrel is not on the canvas').toBeGreaterThan(0.5)
 
@@ -264,7 +275,7 @@ test('in a pillbox the aim tilts the barrel and the turn keys turn the whole pil
   const up = await drawnBarrel(page, pillbox.id)
   if (!up) throw new Error('no pillbox barrel')
   expect(up.tilt).toBeLessThanOrEqual(512 + 1e-6)
-  expectTipOnHinge(up, box, row, FLAT, 'tilted')
+  expectTipOnHinge(up, middle(box), row, FLAT, 'tilted')
   expect(up.tip.y, 'tilted up, the tip is higher (Y-down)').toBeLessThan(level.tip.y - 50)
   const hingeMoved = Math.hypot(
     up.hingeWorld.x - level.hingeWorld.x,
@@ -284,7 +295,7 @@ test('in a pillbox the aim tilts the barrel and the turn keys turn the whole pil
   const turned = await drawnBarrel(page, pillbox.id)
   if (!turned) throw new Error('no pillbox barrel')
   expect(Math.abs(turned.turn - up.turn), 'the pillbox did not turn').toBeGreaterThan(0.05)
-  expectTipOnHinge(turned, box, row, FLAT, 'turned')
+  expectTipOnHinge(turned, middle(box), row, FLAT, 'turned')
   const after = await debugState(page)
   expect(Math.cos(after.heading - (turned.turn + Math.PI / 2)), 'the pig faces the way the barrel points').toBeCloseTo(1, 4)
   expect(Math.hypot(after.x - before.x, after.z - before.z), 'he walked in there').toBeLessThan(1)
@@ -314,7 +325,7 @@ test("a leaning tank's tip, where its round is born, is the tip of its barrel as
     if (!drawn) continue
     // Nothing tilts it until a pig does (exe: 0x43E6BB).
     expect(drawn.tilt, `TANK #${tank.id} starts level`).toBeCloseTo(0, 5)
-    expectTipOnHinge(drawn, tank.box, row, tank.lean, `TANK #${tank.id}`)
+    expectTipOnHinge(drawn, tank.body, row, tank.lean, `TANK #${tank.id}`)
   }
 
   // The steepest leans enough that the tip a level hull would give is off the
@@ -325,7 +336,7 @@ test("a leaning tank's tip, where its round is born, is the tip of its barrel as
   expect(Math.hypot(steepest.lean.pitch, steepest.lean.roll), 'no OASIS tank leans').toBeGreaterThan(16)
   const drawn = await drawnBarrel(page, steepest.id)
   if (!drawn) throw new Error('the steepest tank has no barrel drawn')
-  const level = barrelTip({ ...steepest.box, turn: drawn.turn }, row, drawn.tilt, FLAT)
+  const level = barrelTip(steepest.body, drawn.turn, row, drawn.tilt, FLAT)
   expect(
     Math.hypot(drawn.tip.x - level.x, drawn.tip.y - level.y, drawn.tip.z - level.z),
     'the leaning tank is drawn with its barrel level'

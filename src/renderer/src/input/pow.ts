@@ -165,15 +165,20 @@ export interface DebugHooks {
   paintBarrels(live: boolean): void
   /** A vehicle record's hull, off the drawn node (three/mountArt.ts): its own
    * length and width as unit vectors in game space, its length and origin in
-   * world space. Null where the record is not drawn. */
+   * world space, and the top and bottom of its own art, game space (Y-down).
+   * Null where the record is not drawn. */
   hull(id: number): {
     along: { x: number; y: number; z: number }
     across: { x: number; y: number; z: number }
+    centre: { x: number; y: number; z: number }
     alongWorld: { x: number; y: number; z: number }
     centreWorld: { x: number; y: number; z: number }
+    art: { top: number; bottom: number }
   } | null
   /** Draw every hull level, or leaning again, until it is put back. */
   paintLean(live: boolean): void
+  /** Take one record's hull off the picture, or put it back, until put back. */
+  paintHull(id: number, live: boolean): void
   /** Take the acting pig off the picture, or put it back — until the next
    * frame, which draws it as the battle says (three/battle/watch.ts). */
   paintActing(live: boolean): void
