@@ -15,6 +15,8 @@
 import { DAMAGE_UNIT, advanceShot, damageOf, fireShot, firesOn, projectileOf, spentShot } from './projectile'
 import { dousedByWater } from './waterContact'
 import { ROUND_SMOKE, roundSmokes } from './hurtSmoke'
+import { roundFreezes } from './freeze'
+import type { Freeze } from './freeze'
 import type { Cadence, Shot } from './projectile'
 import { PIG_RADIUS } from './obstacles'
 import type { Obstruction } from './obstacles'
@@ -128,6 +130,10 @@ export interface BulletWorld {
    * (lib/game/hide.ts `absorb`). Optional the way `fling` is: a bare spec
    * has no disguises. */
   soak?: (pig: Pig, amount: number) => number
+  /** The FREEZE bit a tranquilliser dart sets on the pig it hits
+   * (lib/game/freeze.ts `roundFreezes`). Optional the way `soak` is: a bare
+   * spec has no statuses. */
+  freeze?: Pick<Freeze, 'afflict'>
   /** Where the muzzle is (lib/game/pose.ts). */
   pose: Pose
   /** The battle's one stream of chance (lib/game/random.ts) — the pellet
@@ -388,6 +394,11 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       } else if (covered) {
         return 'hard'
       }
+      // A TRANQUILLISER DART's round leaves the pig FROZEN: its arm ORs bit 2
+      // in after the damage is paid (0x47893E, past `TakeDamage` at
+      // 0x478835), so a pig it kills is frozen as it dies (`weapons/medic.md`
+      // § 18 TRANQUILLISER DART; lib/game/freeze.ts).
+      if (row !== null && roundFreezes(row.kind) && world.freeze) world.freeze.afflict(pig)
       // A FLAME-THROWER round leaves the pig smoking for at least 125 frames,
       // 14's kind 0x17 and the pillbox 46's 0x2D alike, an absorbed round
       // included: the case 0x478773 runs ahead of the hit counter

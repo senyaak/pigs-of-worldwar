@@ -10,6 +10,8 @@
 import { test, expect } from '@playwright/test'
 
 import { createBullets, SHOT_SHOVE } from '../src/lib/game/bullets'
+import { createFreeze } from '../src/lib/game/freeze'
+import type { Freeze } from '../src/lib/game/freeze'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { hurtPig } from '../src/lib/game/health'
 import { ObstacleField } from '../src/lib/game/obstacles'
@@ -28,6 +30,7 @@ const SHOTGUN = 12
 const SUPER_SHOTGUN = 13
 const FLAME_THROWER = 14
 const MEDIC_DART = 17
+const TRANQUILLISER_DART = 18
 
 /** A body at rest. */
 const STILL: Velocity = { vx: 0, vy: 0, vz: 0 }
@@ -55,8 +58,10 @@ function range(
   victim: Pig,
   onKilled?: (events: BattleEvent[]) => void,
   skill = RIFLE
-): { fire: () => void; flung: { pig: number; velocity: Velocity }[]; events: BattleEvent[] } {
+): { fire: () => void; flung: { pig: number; velocity: Velocity }[]; events: BattleEvent[]; freeze: Freeze } {
   const events: BattleEvent[] = []
+  /** The FREEZE bit, announcing into the same list (lib/game/freeze.ts). */
+  const freeze = createFreeze((event) => events.push(event))
   const flung: { pig: number; velocity: Velocity }[] = []
   /** The body's flight as the last throw left it: nothing steps it here, so the
    * pellets of one volley, which land with no frame between them, find the speed
@@ -78,6 +83,7 @@ function range(
       // 0.5 rolls a jitter of exactly ZERO (`floor(0.5·32) − 16`), so every
       // pellet flies the sights' own line and the counts below are exact.
       random: () => 0.5,
+      freeze,
       knock: {
         moving: (pig) => flight.get(pig.id) ?? STILL,
         fling: (pig, velocity) => {
@@ -97,7 +103,8 @@ function range(
       for (let step = 0; step < 240 && bullets.busy(); step++) bullets.update(1 / 60)
     },
     flung,
-    events
+    events,
+    freeze
   }
 }
 
@@ -561,6 +568,56 @@ test('…and is clamped to the deficit, never past the ceiling', { tag: '@nodata
   const healed = events.flatMap((one) => (one.kind === 'healed' ? [one.amount] : []))
   expect(healed).toEqual([5])
   expect(victim.health).toBe(50)
+})
+
+test('18 TRANQUILLISER DART: twenty points, the knock, and the FREEZE bit after the damage', { tag: '@nodata' }, () => {
+  const victim = pigAt(0, 512, 1, 50)
+  const { fire, flung, events, freeze } = range(victim, undefined, TRANQUILLISER_DART)
+  fire()
+  // exe: weapons/medic.md § 18 TRANQUILLISER DART — kind 0x36's row amount
+  // 2560 = 20 points through TakeDamage (0x478835), and the rifle round's
+  // shove (0x478AA1).
+  expect(victim.health).toBe(30)
+  expect(flung).toHaveLength(1)
+  // exe: 0x47893E — `[pig+0x3A4] |= 2`, FREEZE's own bit (weapons/gas.md
+  // § FREEZE), set AFTER the damage is paid.
+  expect(freeze.frozen(victim)).toBe(true)
+  const order = events.flatMap((one) => (one.kind === 'damaged' || one.kind === 'frozen' ? [one.kind] : []))
+  expect(order).toEqual(['damaged', 'frozen'])
+})
+
+test('…a pig the dart kills is frozen as it dies', { tag: '@nodata' }, () => {
+  // exe: weapons/medic.md § 18 TRANQUILLISER DART — the damage is paid before
+  // the bit (0x478835, then 0x47893E), and nothing between tests for a death:
+  // a pig on twenty points or fewer dies of it and the bit lands all the same.
+  const victim = pigAt(0, 512, 1, 20)
+  const { fire, events, freeze } = range(victim, undefined, TRANQUILLISER_DART)
+  fire()
+  expect(events.some((one) => one.kind === 'killed' && one.pig === victim.id)).toBe(true)
+  expect(freeze.frozen(victim)).toBe(true)
+})
+
+test('…a second dart costs twenty more and is a silent refresh', { tag: '@nodata' }, () => {
+  // exe: weapons/medic.md § 18 TRANQUILLISER DART — a second dart on a pig
+  // already out deals its 20 again (0x478895) and writes the same bit.
+  const victim = pigAt(0, 512, 1, 50)
+  const { fire, events, freeze } = range(victim, undefined, TRANQUILLISER_DART)
+  fire()
+  fire()
+  expect(victim.health).toBe(10)
+  expect(freeze.frozen(victim)).toBe(true)
+  expect(events.filter((one) => one.kind === 'frozen')).toHaveLength(1)
+})
+
+test("…and no other round sets the bit: not the rifle's, not the medic dart's", { tag: '@nodata' }, () => {
+  // exe: weapons/medic.md § Every reader of bit 2 — the writers are the
+  // FREEZE cloud (0x4779FA) and the dart (0x478943); kind 0x24's arm is a heal.
+  for (const skill of [RIFLE, MEDIC_DART]) {
+    const victim = pigAt(0, 512, 1, 30)
+    const { fire, freeze } = range(victim, undefined, skill)
+    fire()
+    expect(freeze.frozen(victim), `skill ${skill}`).toBe(false)
+  }
 })
 
 test('an overkill body has left the world and is not shoved', { tag: '@nodata' }, () => {

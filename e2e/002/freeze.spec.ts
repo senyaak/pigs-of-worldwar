@@ -7,7 +7,10 @@
 // the handover asking the side's next pig (lib/game/battle/handover.ts), the
 // per-turn pass that thaws it, the card's beat (lib/game/battle/missedTurn.ts)
 // and the heal — on a real map with every side the machine's, each told to do
-// nothing but pass. What it looks like is e2e/002/freeze-paint.spec.ts.
+// nothing but pass. The bit's other setter, 18 TRANQUILLISER DART, is fired
+// through the engine's own guns here too (`weapons/medic.md` § 18
+// TRANQUILLISER DART; unit/bullets.spec.ts). What it looks like is
+// e2e/002/freeze-paint.spec.ts.
 
 import path from 'node:path'
 import { existsSync } from 'node:fs'
@@ -23,10 +26,12 @@ import { createBus } from '../../src/lib/game/events'
 import type { BattleBus, BattleEvent } from '../../src/lib/game/events'
 import { bodyExtent } from '../../src/lib/game/body'
 import type { BrainPort, Decision } from '../../src/lib/game/brainPort'
-import type { Game } from '../../src/lib/game/game'
+import type { Game, Pig } from '../../src/lib/game/game'
 import { passOrder } from '../../src/lib/game/orders'
 import { POISON_PER_TURN } from '../../src/lib/game/poison'
 import { MISSED_TURN_FLOOR_SECONDS, MISSED_TURN_SECONDS } from '../../src/lib/game/missedTurn'
+import { muzzleOffset } from '../../src/lib/game/bullets'
+import { HAND_BONE } from '../../src/lib/game/pose'
 
 const MAP = 'TRENCH'
 const FRAME = 1 / 15
@@ -198,4 +203,56 @@ test('a key cuts the card past two seconds and not before; a heal thaws a frozen
   if (!frozen) return
   bus.emit({ kind: 'healed', at: frozen.position, amount: 0, pig: frozen.id })
   expect(engine.freeze.frozen(frozen)).toBe(false)
+})
+
+const MEDIC_DART = 17
+const TRANQUILLISER_DART = 18
+
+/** Fire `skill` from `shooter` with `target` stood on the muzzle: the round's
+ * first point is tested (lib/game/bullets.ts `loose`), so it lands at once.
+ * Resolves with what it landed in. */
+const pointBlank = (engine: Engine, heard: BattleEvent[], shooter: Pig, target: Pig, skill: number): string => {
+  const offset = muzzleOffset(skill)
+  if (!offset) throw new Error(`no muzzle for skill ${skill}`)
+  const muzzle = engine.pose.boneToWorld(shooter, HAND_BONE, offset)
+  if (!muzzle) throw new Error('the shooter has no posed hand')
+  target.position = { x: muzzle.x, y: muzzle.y + target.body.footOffset, z: muzzle.z }
+  shooter.holding = skill
+  const from = heard.length
+  expect(engine.shots.fire(shooter, 0), `skill ${skill} fires`).toBe(true)
+  const landed = heard.slice(from).find((event) => event.kind === 'shotLanded')
+  if (landed?.kind !== 'shotLanded') throw new Error(`skill ${skill}: the round did not land at the muzzle`)
+  return landed.hit
+}
+
+test("18 TRANQUILLISER DART from the engine's gun freezes the pig it hits; a medic dart wakes it", async () => {
+  test.setTimeout(120_000)
+  const { engine, game, heard } = await build()
+  const shooter = game.currentPig
+  const target = game.players[1].pigs.find((one) => !one.hidden)
+  expect(target, 'side 1 fields a pig in the open').toBeDefined()
+  if (!target) return
+  const before = target.health
+  expect(before, 'the target outlives one dart').toBeGreaterThan(20)
+
+  const from = heard.length
+  expect(pointBlank(engine, heard, shooter, target, TRANQUILLISER_DART)).toBe('flesh')
+  // exe: weapons/medic.md § 18 TRANQUILLISER DART — kind 0x36's 2560, twenty
+  // points (0x478835), and then FREEZE's bit (0x47893E): the engine's freeze,
+  // the one the handover asks (lib/game/battle/handover.ts).
+  expect(target.health).toBe(before - 20)
+  expect(engine.freeze.frozen(target)).toBe(true)
+  const order = heard
+    .slice(from)
+    .flatMap((event) =>
+      (event.kind === 'damaged' || event.kind === 'frozen') && event.pig === target.id ? [event.kind] : []
+    )
+  expect(order).toEqual(['damaged', 'frozen'])
+
+  // exe: weapons/medic.md § 18 TRANQUILLISER DART, "How long, and what ends
+  // it" — any heal wakes it: the medic dart's heal (0x4787F8) and `Pig::Heal`'s
+  // tail zeroing the status word (0x4680A6).
+  expect(pointBlank(engine, heard, shooter, target, MEDIC_DART)).toBe('flesh')
+  expect(target.health).toBe(before)
+  expect(engine.freeze.frozen(target)).toBe(false)
 })
