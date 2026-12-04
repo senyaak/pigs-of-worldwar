@@ -3,6 +3,7 @@
 // the phases of the frame (this folder) can each live in a module of their own.
 
 import type { Aftermath } from '../aftermath'
+import { ClockHold } from '../clockHold'
 import type { Carry } from '../doorway'
 import type { EndOfGame } from '../endOfGame'
 import type { Game, Pig } from '../game'
@@ -51,7 +52,7 @@ export interface BattleState {
    * card goes up the frame this falls (`announceTurn`); every later one goes
    * up in `handOver`. */
   wasDropping: boolean
-  /** The beat after a kill: the clock stops, the camera stays on the spot. */
+  /** The beat after a kill: the camera stays on the spot. */
   aftermath: Aftermath | null
   /** …and the beat at the END of a turn: the exe's mode 13, WALK AWAY. Nobody
    * is driving and anyone in the water is swimming out (lib/game/walkAway.ts). */
@@ -95,6 +96,10 @@ export interface BattleState {
   /** Whether the weapon in hand has been USED, and so the turn is over as soon
    * as the world it disturbed goes quiet (lib/game/spend.ts). */
   spent: boolean
+  /** The turn clock's hold, the exe's `[game+0x4D8]` (lib/game/clockHold.ts):
+   * raised by a press of FIRE and by the end of a turn, let go at the shot of
+   * a skill that keeps the turn, and at the handover. */
+  clockHold: ClockHold
   /**
    * …and whether a weapon has been used AT ALL this turn.
    *
@@ -204,6 +209,7 @@ export const createState = (
   carry: null,
   doorstep: null,
   spent: false,
+  clockHold: ClockHold.Down,
   struck: false,
   minesLaid: 0,
   handRow: TURN_ROW,

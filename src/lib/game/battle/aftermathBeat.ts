@@ -1,6 +1,7 @@
-// THE BEAT AFTER A BLOW: the clock stopped, the camera on the spot, and the
-// script step a broken thing owes paid once everything it set going has
-// stopped (lib/game/aftermath.ts).
+// THE BEAT AFTER A BLOW: the camera on the spot, and the script step a broken
+// thing owes paid once everything it set going has stopped
+// (lib/game/aftermath.ts). The turn clock is the hold's, not this beat's
+// (lib/game/clockHold.ts).
 
 import { advanceAftermath, watchAftermath } from '../aftermath'
 import type { Pig } from '../game'

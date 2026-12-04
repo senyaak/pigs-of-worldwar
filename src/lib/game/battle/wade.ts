@@ -34,7 +34,7 @@ import type { BattleState } from './state'
 import { flyOn } from './flight'
 import { footingAt } from './handover'
 import { syncRider } from './ride'
-import { endTurnBeat, runClock } from './turnEnd'
+import { clockHeld, endTurnBeat, runClock } from './turnEnd'
 import { settling } from './waits'
 
 /** The one quiet frame the wait asks for with `[game+0x518]` down (0x4952BC). */
@@ -96,11 +96,11 @@ export const wadeBeat = (core: BattleCore, delta: number): boolean => {
   // The clock runs on, and running out turns this beat into the end of the
   // turn: the same walk, now ending on the end of a turn's quiet. The exe's
   // clock is the mode machine's head, before the mode's own arm (0x48FEAE).
-  // Nothing holds it here, from the douse on: mode 13's one hold is
-  // `[game+0x4D8]`, down since the launch (0x48FEE1, 0x479FAF). Not the
-  // battle's blow hold, then — the shot is still `busy` until the doused pack
-  // has sunk (lib/game/attack.ts `settled`), and that is not the exe's clock.
-  if (runClock(core, delta, false)) {
+  // Mode 13's one hold is `[game+0x4D8]` (0x48FEE1), and the launch let it
+  // go (0x479FAF): nothing holds it here from the douse on, though the shot
+  // is still `busy` until the doused pack has sunk (lib/game/attack.ts
+  // `settled`).
+  if (runClock(core, delta, clockHeld(core))) {
     state.wade = null
     wade.settleOn(WALK_AWAY_QUIET)
     endTurnBeat(core, wade)

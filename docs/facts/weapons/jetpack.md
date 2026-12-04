@@ -49,9 +49,8 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   while the pack is still sinking too. Mode 13 holds the clock only while
   `[game+0x4D8]` is up, and `Pig::Shoot` lets that go at the launch for skill
   50, whose record has no wait and no "watch the hurt" (`turns/clock-hold.md`,
-  0x48FECD..0x48FEE8, 0x479F8C..0x479FAF); so the wade's clock is not held by
-  the battle's blow hold, which stays up until the sunk pack lets the shot
-  settle. If it runs out before the pilot is ashore, the swim goes on, the
+  0x48FECD..0x48FEE8, 0x479F8C..0x479FAF), though the shot stays busy until
+  the sunk pack lets it settle. If it runs out before the pilot is ashore, the swim goes on, the
   wait asks the end of a turn's quiet (`[game+0x518]` up, 0x49004E,
   0x4952BC) and the turn passes (0x494676 → 0x497760). `runClock`,
   `lib/game/battle/turnEnd.ts`; the wade hands its walk to `endTurnBeat`.

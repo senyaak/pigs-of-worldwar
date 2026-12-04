@@ -38,6 +38,14 @@ export type BattleEvent =
   // ——— weapons ———
   /** A gun went off: the report is per weapon. */
   | { kind: 'fired'; skill: number }
+  /**
+   * A skill ACTED: where the exe reaches `Pig::Shoot` (0x479F60) for it — a
+   * mine or charge laid at its clip's key-frame, the jetpack's take-off, the
+   * healing hands landing, a pocket picked at the clip's end. The turn clock's
+   * hold listens (lib/game/clockHold.ts); the skills that hold it to the end
+   * of the turn whatever their shot does are not announced.
+   */
+  | { kind: 'shot'; pig: PigId; skill: number }
   /** A BURST made its own noise, apart from its rounds' reports — on the
    * frames `Cadence.noise` names (lib/game/projectile.ts); the sound is per
    * weapon (audio/battle.ts, `BURST_SOUND`). */

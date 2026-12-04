@@ -4,6 +4,7 @@
 // lib/game/battle/firing.ts) SKIP TURN.
 
 import { beginAftermath } from '../aftermath'
+import { ClockHold } from '../clockHold'
 import { standsWounded } from '../exertion'
 import type { Pig } from '../game'
 import { isPlanted } from '../grenade'
@@ -47,6 +48,9 @@ export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
   } = core
   // Mode 13: the line holds nobody from here on (`terrain/boundary.md`).
   state.loco.heldAtLimit = false
+  // …and `Game::EndTurn` raises the turn clock's hold (0x4944B0): the clock
+  // stands through the beat (lib/game/clockHold.ts).
+  state.clockHold = ClockHold.Up
   // **THE LAID MINES BECOME THE GROUND.** Play's rule ("мина взрывается
   // когда ход кончается в оригинале"): the sapper's furniture beds into
   // the tile bits now — and one bedded under somebody's feet goes off in
@@ -188,20 +192,35 @@ export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
 }
 
 /**
- * Whether a blow holds the turn clock.
- *
- * The clock stops for the whole of a blow: from the moment the button goes
- * down, through the swing or the flight, and on through the beat that shows
- * what it did. Play's rule, and `Pig::MayAct` agrees. …and it starts at the
- * CHARGE, not at the throw: "при начинании зарядки броска таймер
- * останавливается — так как это уже атака началась."
- * A PLANTED charge is not in it: the four seconds the turn hands back are
- * seconds the CLOCK has to spend, or the pig would stand next to the thing
- * for ever (lib/game/spend.ts).
+ * Whether a blow is still running: the press's own sequence, the swing, a
+ * throw in the air, or the beat after a break. A dead acting pig hands the
+ * turn on only once it is over.
  */
-const blowHolds = (core: BattleCore): boolean => {
+const blowRunning = (core: BattleCore): boolean => {
   const { grenades, swings, attack, state } = core
   return attack.busy() || state.aftermath !== null || swings.running() || grenades.thrown() > 0
+}
+
+/**
+ * Whether the turn clock is held: the exe's `[game+0x4D8]` up
+ * (lib/game/clockHold.ts) — from a press of FIRE to the shot of a skill that
+ * keeps the turn, or to the end of the turn for every other one. The modes
+ * that hold it by their number (0..4, 8, 9: `turns/clock-hold.md`, 0x48FECD,
+ * 0x48FEEA) never reach this beat: the opening drop, the ending, the missed
+ * turn and the pause return before it, and the start of the turn burns its
+ * own beat instead (`Game.tick`). In every other mode the flag alone holds
+ * it, the beat after a blow included: that beat is the exe's waits (modes 11,
+ * 14..16), which hold nothing by their number.
+ */
+export const clockHeld = ({ state }: BattleCore): boolean => state.clockHold !== ClockHold.Down
+
+/**
+ * A charge with a wait lets the hold go when the pig has laid it and is
+ * handed back with the charge's seconds: the wait's own arm, 0x494607 — the
+ * mode machine's wait for the pig's clip (mode 11), then normal mode.
+ */
+const handBack = ({ attack, state }: BattleCore): void => {
+  if (state.clockHold === ClockHold.UpUntilHandBack && !attack.busy()) state.clockHold = ClockHold.Down
 }
 
 /**
@@ -209,9 +228,8 @@ const blowHolds = (core: BattleCore): boolean => {
  *
  * It runs regardless of what anyone does, unless `held` — and it does not
  * start at once: `tick` burns the beat at the top of the turn first. The
- * battle's own beat runs it held by a blow (`clockBeat`), and so does a doused
- * pilot's wade, which the exe's clock runs through with nothing holding it
- * (lib/game/battle/wade.ts).
+ * battle's own beat runs it under the hold (`clockHeld`), and so does a doused
+ * pilot's wade (lib/game/battle/wade.ts).
  */
 export const runClock = (core: BattleCore, delta: number, held: boolean): boolean => {
   const { game, emit, state } = core
@@ -242,8 +260,19 @@ export const clockBeat = (core: BattleCore, delta: number): boolean => {
   const { game } = core
   // A pig that FELL this turn ends it the same way the clock does — the exe
   // hands the turn on from inside the damage itself (0x467d4f).
-  const ranOut = runClock(core, delta, blowHolds(core))
-  if (ranOut || (!blowHolds(core) && isDead(game.currentPig))) {
+  handBack(core)
+  const ranOut = runClock(core, delta, clockHeld(core))
+  // **RUNNING OUT INSIDE A BLOW** — one the hold let go of, a jetpack's ride
+  // or a mine's clip: the turn is not cut there. The run-out finds the press
+  // still busy, keeps the clock at its end and marks the turn to walk away
+  // once the blow is over (0x4900FF..0x4901D8, `turns/clock-hold.md`) — the
+  // same quiet a spent turn waits for (`spentBeat`). Busy is the pig's clip
+  // (mode 11) or anything of the blow's still going (modes 12..16).
+  if (ranOut && (committed(core) || blowRunning(core))) {
+    core.state.spent = true
+    return false
+  }
+  if (ranOut || (!blowRunning(core) && isDead(game.currentPig))) {
     // …and the turn does not hand over on the spot. `Game::EndTurn` goes into
     // mode 13 first — the beat above, which the next step runs.
     endTurnBeat(core)
