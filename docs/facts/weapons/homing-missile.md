@@ -119,8 +119,9 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   45° round from straight behind, all turned by the missile's own yaw
   (`weapons/missiles.md` § Camera mode 0x0A, 0x4A444F, 0x4D9564) — the
   jetpack's view, on the missile instead of a pig, looking at the missile
-  itself with nothing added above it. `lib/game/jetCamera.ts`, `rideJet` in
-  `three/chase.ts`.
+  itself with nothing added above it. The snapshot hands the scene that yaw
+  as the missile's heading (`lib/game/homingShot.ts`); `lib/game/jetCamera.ts`,
+  `rideJet` in `three/chase.ts`.
 - `[gap]` **Its trail is not drawn.** Kinds 34, 35 and 46 hang effect 0x14
   off the missile at the offset (0, −0xC8, 0) (0x4367AD), and the call's
   ninth argument is 1, so 0x48A3D0 turns that offset by the missile's body

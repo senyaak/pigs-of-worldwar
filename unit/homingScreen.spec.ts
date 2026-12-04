@@ -17,10 +17,11 @@ import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
 import { GAUGE_FULL } from '../src/lib/game/gauge'
 import { createHoming } from '../src/lib/game/homing'
+import { homingShot } from '../src/lib/game/homingShot'
 import { JET_CAMERA_MODE, JET_CEILING, JET_RANGE, JET_SWING, jetView } from '../src/lib/game/jetCamera'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { HAND_BONE } from '../src/lib/game/pose'
-import { HOMING_SKILL, headingOfYaw } from '../src/lib/game/targeting'
+import { HOMING_SKILL } from '../src/lib/game/targeting'
 import { TURNS_TO_FLIGHT } from '../src/lib/game/projectilePose'
 import { weaponModelName } from '../src/lib/game/weapons'
 import { SILENT } from '../src/renderer/src/audio/bank'
@@ -130,8 +131,11 @@ test('R4: the camera rides it in mode 0x0A — 5000 off, 45° up, its own yaw le
   expect(missile.seeking, 'still arming').toBe(true)
   // exe: 0x4A444F — for a projectile subject the handler's yaw is the
   // projectile's own [+0x94]: the missile's yaw, which is the way its
-  // velocity goes on the flat.
-  const heading = headingOfYaw(missile.yaw)
+  // velocity goes on the flat. The snapshot hands the scene that as the
+  // heading the ride turns by (three/battle/watch.ts).
+  const shot = homingShot(missile)
+  if (shot === null) throw new Error('no shot for a live missile')
+  const { heading } = shot
   const flat = Math.hypot(missile.vx, missile.vz)
   expect(Math.sin(heading)).toBeCloseTo(missile.vx / flat, 3)
   expect(Math.cos(heading)).toBeCloseTo(missile.vz / flat, 3)
