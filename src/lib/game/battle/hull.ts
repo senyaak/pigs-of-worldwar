@@ -1,14 +1,17 @@
 // A VEHICLE: the keys drive the hull and the pig rides it (lib/game/drive.ts),
-// and a moving hull runs over whoever it meets (lib/game/ram.ts).
+// a pig, a crate or another hull in its way stops it (lib/game/hullBody.ts),
+// and a pig it touches is run over or taken aboard (lib/game/ram.ts).
 
 import { driveStep, hullTurn } from '../drive'
-import { HULL_SHAPES, hullBlocked } from '../hullBody'
+import { HULL_SHAPES, hullContacts } from '../hullBody'
+import type { HullContact } from '../hullBody'
 import { leanDriven } from '../hullLean'
 import { boxHeight, setDownBox } from '../hullSetDown'
 import type { Pig } from '../game'
 import type { Building } from '../indoors'
 import { createLocomotion } from '../locomotion'
 import { ramOver, ramWasAttack } from '../ram'
+import { hullOthers } from './bodies'
 import type { BattleCore } from './core'
 
 /** One frame of the hull the acting pig is driving. */
@@ -37,23 +40,32 @@ export const driveHull = (
   }
   // The hull's BODY, a box round the middle of its own, turned by the yaw it
   // is tested at and the lean it has so far, against anything solid that is
-  // not the hull itself (lib/game/hullBody.ts)…
+  // not the hull itself — the map's boxes, the other hulls' own boxes, the
+  // crates and the pigs (lib/game/hullBody.ts)…
   const shape = HULL_SHAPES[driving.kind]
   const height = boxHeight(driving.box)
   const ground = (x: number, z: number): number => query.height(x, z)
+  const others = hullOthers(core)
+  // …and the pigs it touched, with where it stood when it did: the touch that
+  // takes the frame back is the one whose contacts reach the pigs' `OnHit`
+  // (0x49E913), so at most one test a frame finds any.
+  const met: { contact: HullContact; x: number; z: number }[] = []
   const went = driveStep(
     hull,
     {
       query,
-      blocked: (x, y, z, heading) =>
-        hullBlocked(scenery.obstacles, driving.id, shape, {
+      blocked: (x, y, z, heading) => {
+        const contact = hullContacts(scenery.obstacles, others, driving.id, shape, {
           x,
           y,
           z,
           turn: hullTurn(heading),
           pitch: driving.lean.pitch,
           roll: driving.lean.roll
-        }),
+        })
+        if (contact.pigs.length > 0) met.push({ contact, x, z })
+        return contact.touched
+      },
       // …and SET DOWN on the ground under its five probes, turned by its yaw
       // and the lean it has so far: the exe sets it down before that frame's
       // lean (0x49E7FC, then 0x49E808; lib/game/hullSetDown.ts).
@@ -88,16 +100,18 @@ export const driveHull = (
   if (intent.walk !== 0 || intent.turn !== 0) {
     leanDriven(driving.lean, driving.box, shape, ground, delta, went.undone)
   }
-  // **Only a MOVING hull touches anybody** — the exe's own rule, and it is
-  // one instruction there: the ram arm bails unless `[veh+0xC0]` is
-  // non-zero (lib/game/ram.ts).
-  if (went.moved) {
+  // **A pig the hull touched is run over or taken aboard**, and the frame is
+  // taken back all the same (lib/game/ram.ts). Only a frame the drive RAN
+  // reaches here — a key down, the exe's own `[veh+0xC0]` (0x478092) — and
+  // the settle's touches never do (lib/game/battle/lean.ts).
+  for (const { contact, x, z } of met) {
+    const touched = everyone().filter((pig) => contact.pigs.includes(pig.id))
     const over = ramOver(
-      driving.box,
+      { x, z },
       driving.kind,
       acting,
+      touched,
       {
-        pigs: everyone,
         training: core.training,
         fling: (pig, velocity) => tumbles.fling(pig, velocity, false, true),
         friendly: (pig) => game.currentPlayer.pigs.includes(pig),

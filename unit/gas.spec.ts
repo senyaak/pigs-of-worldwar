@@ -236,3 +236,19 @@ test('the pop is one last cloud and NO blast', { tag: '@nodata' }, () => {
   expect(count(heard, 'blasted')).toBe(0)
   expect(lobs.live()).toBe(0)
 })
+
+test('R1: 23 CONFUSION GAS has no lob row; 26 POISON keeps the id-416 gas row', { tag: '@nodata' }, () => {
+  // measured: docs/facts/weapons/reachable.md — 23 is NOWHERE (no kit, no
+  // crate on the 61 maps, no drop, no mount), pinned by
+  // e2e/000/skill-sources.spec.ts; exe: weapons/fire/hero-five.md, 0x469580 —
+  // neither fire dispatcher has an arm for it. Its build, #222, was closed not
+  // planned, so the stand-in burst it had is gone.
+  expect(lobOf(23)).toBeNull()
+  // exe: weapons/gas.md, the record table — 26 POISON is projectile id 416,
+  // kind 28, and it streams.
+  expect(lobOf(GAS)).toMatchObject({ id: 416, kind: 28, gas: true })
+  // exe: weapons/gas.md — 24 FREEZE is id 414 (kind 26), 25 MADNESS id 415
+  // (kind 27): their rows stay.
+  expect(lobOf(24)).toMatchObject({ id: 414, kind: 26 })
+  expect(lobOf(25)).toMatchObject({ id: 415, kind: 27 })
+})

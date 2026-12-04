@@ -8,17 +8,23 @@
 // the per-class files cannot — **what can end up in a pig's trotters that the
 // fire key does not answer?**
 //
-// The answer is twenty-five things and they are listed below, which is nearly
+// The answer is twenty-six things and they are listed below, which is nearly
 // twice what this file said an hour ago: the table had been transcribed 46
 // entries long and play knew better ("это в ящиках находится"). Every byte
 // from 46 up was answering nothing at all.
 //
-// **Two of the twenty-five are now inert ON PURPOSE.** 45 HEAVY M-GUN and 46
+// **Two of the twenty-six are now inert ON PURPOSE.** 45 HEAVY M-GUN and 46
 // FLAME THROWER are built and fire — from inside a PILLBOX, which is the only
 // place their arm does anything in the exe either. Crate bytes 41 and 42 hand
 // them over all the same, and a pig standing in a field with one is exactly
 // the case the exe answers with silence (lib/game/barrel.ts, `isEmplaced`).
 // `unit/pillbox.spec.ts` is the other half: the same two, from a seat.
+//
+// **23 CONFUSION GAS is inert on purpose too.** Its crate byte, 22, is in the
+// table, but no shipped map places it and no player can get it
+// (docs/facts/weapons/reachable.md); neither fire dispatcher has an arm for it
+// (`weapons/fire/hero-five.md`, 0x469580), and its build, #222, was closed not
+// planned. The stand-in burst it had is gone.
 
 import { test, expect } from '@playwright/test'
 
@@ -53,9 +59,10 @@ test.describe('the skills no class carries', () => {
   })
 
   test('the GRENADE family is the biggest piece of it, and every one works', { tag: '@nodata' }, () => {
-    // 21..25 have full rows and answer the key; they simply have no career.
-    // A crate is the only way to hold one.
-    for (const skill of [21, 22, 23, 24, 25]) {
+    // 21, 22, 24 and 25 have full rows and answer the key; they simply have no
+    // career. A crate is the only way to hold one. 23 is not among them: it is
+    // in the hole below (the header says why).
+    for (const skill of [21, 22, 24, 25]) {
       expect(lobOf(skill), skillLabel(skill)).not.toBeNull()
       expect(routeOf(skill), skillLabel(skill)).toBe('gauge')
       expect(FROM_CRATE).toContain(skill)
@@ -83,7 +90,9 @@ test.describe('THE CRATE HOLE — what a pickup can put in a hand that does noth
   // unit/shockwave.spec.ts, and 16 GUIDED MISSILE when it was,
   // unit/guided.spec.ts).
   const HOLE = [
-    0, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 57, 58, 59,
+    // 23 CONFUSION GAS: measured, docs/facts/weapons/reachable.md — NOWHERE;
+    // exe, weapons/fire/hero-five.md, 0x469580 — no arm in either dispatcher.
+    0, 23, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 57, 58, 59,
     // …and the tools, which answer somewhere else or nowhere yet.
     60, 61, 63, 64, 66,
     // 68..72 are what indices 46..50 hand over: past the skill list entirely,
@@ -91,7 +100,7 @@ test.describe('THE CRATE HOLE — what a pickup can put in a hand that does noth
     68, 69, 70, 71, 72
   ]
 
-  test('a crate can hand over twenty-five things the fire key ignores', { tag: '@nodata' }, () => {
+  test('a crate can hand over twenty-six things the fire key ignores', { tag: '@nodata' }, () => {
     const inert = FROM_CRATE.filter((skill) => routeOf(skill) === 'inert')
     // Named, not counted: when one is built this fails with the list, and
     // whoever built it deletes a number.

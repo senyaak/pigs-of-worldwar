@@ -15,7 +15,7 @@ import {
   drivesWet,
   hullTurn
 } from '../src/lib/game/drive'
-import { RAM_DAMAGE, RAM_SHOVE, ramOver, ramWasAttack, rammed } from '../src/lib/game/ram'
+import { RAM_DAMAGE, RAM_SHOVE, ramOver, ramWasAttack } from '../src/lib/game/ram'
 import { TURN_SPEED, createLocomotion } from '../src/lib/game/locomotion'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
@@ -26,7 +26,8 @@ import type { BattleCore } from '../src/lib/game/battle/core'
 import { createIndoors } from '../src/lib/game/indoors'
 import type { Building } from '../src/lib/game/indoors'
 import { boxHeight, setDownBox, setDownInPlace } from '../src/lib/game/hullSetDown'
-import { HULL_SHAPES, hullBlocked, hullReach, hullTouches } from '../src/lib/game/hullBody'
+import { HULL_SHAPES, PIG_BOX, hullBlocked, hullContacts, hullReach, hullTouches } from '../src/lib/game/hullBody'
+import type { HullOthers } from '../src/lib/game/hullBody'
 import { Game } from '../src/lib/game/game'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { terrain } from './fixture'
@@ -46,20 +47,16 @@ const CARRY = 4
 
 const flat = (): ReturnType<typeof terrain> => terrain(() => 0)
 
-/** A tank's own collider, which every TANK record on every map carries. */
-const hull = (over: Partial<Obstacle> = {}): Obstacle => ({
-  id: 7,
-  x: 0,
-  z: 0,
-  top: -384,
-  bottom: 0,
-  halfX: 320,
-  halfZ: 192,
-  turn: 0,
-  sloped: false,
-  surface: null,
-  ...over
-})
+/** Nothing but the map's boxes: no other hull, no crate, no pig. */
+const NONE: HullOthers = { hulls: [], crates: [], pigs: [] }
+
+/** Where the hull stood when it touched whoever it rams: the bearing's start. */
+const HULL_AT = { x: 0, z: 0 }
+
+/** What a battle core needs for the bodies a hull meets besides the map's
+ * boxes (lib/game/battle/bodies.ts): none of them here but the pigs. */
+const noCrates = { remaining: (): never[] => [] }
+const bodyParts = { airDrops: { live: (): never[] => [] }, corpses: { playingOut: (): boolean => false } }
 
 const NORTH = 0
 /** A hull that does not lean (lib/game/hullFrame.ts, `HullTilt`). */
@@ -357,7 +354,8 @@ test.describe("R1 A LEANING HULL'S STEP goes through its lean", () => {
     const core = {
       game,
       query,
-      scenery: { obstacles },
+      scenery: { obstacles, ...noCrates },
+      ...bodyParts,
       indoors,
       tumbles: { fling: () => {} },
       everyone: () => game.players.flatMap((player) => player.pigs),
@@ -512,7 +510,7 @@ test.describe('THE HULL IS A BODY — one box against the world', () => {
         return []
       }
     }
-    hullBlocked(world, 7, tank, level)
+    hullBlocked(world, NONE, 7, tank, level)
     expect(asked).toEqual([hullReach(tank)])
   })
 
@@ -536,7 +534,7 @@ test.describe('THE HULL IS A BODY — one box against the world', () => {
     const world = {
       query: flat(),
       blocked: (x: number, y: number, z: number, heading: number): boolean =>
-        hullBlocked(field, 7, tank, { x, y, z, turn: hullTurn(heading), pitch, roll: 0 }),
+        hullBlocked(field, NONE, 7, tank, { x, y, z, turn: hullTurn(heading), pitch, roll: 0 }),
       setDown: (): number => at.y
     }
     let stopped = false
@@ -581,7 +579,7 @@ test.describe('THE HULL IS A BODY — one box against the world', () => {
     const world = {
       query: flat(),
       blocked: (x: number, y: number, z: number, heading: number): boolean =>
-        hullBlocked(field, 7, tank, { x, y, z, turn: hullTurn(heading), pitch: 0, roll: 0 }),
+        hullBlocked(field, NONE, 7, tank, { x, y, z, turn: hullTurn(heading), pitch: 0, roll: 0 }),
       setDown: (): number => at.y
     }
     const frame = 1 / 25
@@ -607,10 +605,10 @@ test.describe('THE HULL IS A BODY — one box against the world', () => {
       ({ id, name, x, y: 0, z, yaw: 0, shape: 0, box: { x: 640, y: 384, z: 384 }, contents: null }) as unknown as MapObject
     const field = new ObstacleField([record(7, 'TANK', 0, 0), record(8, 'TANK', 0, 1100)])
     // Its own box is everywhere under it and never counts.
-    expect(hullBlocked(field, 7, tank, { ...level, turn: hullTurn(NORTH) })).toBe(false)
+    expect(hullBlocked(field, NONE, 7, tank, { ...level, turn: hullTurn(NORTH) })).toBe(false)
     // A box filed in cells the hull's centre is not in still meets its nose
     // (`around` gathers every cell the reach covers).
-    expect(hullBlocked(field, 7, tank, { ...level, z: 450, turn: hullTurn(NORTH) })).toBe(true)
+    expect(hullBlocked(field, NONE, 7, tank, { ...level, z: 450, turn: hullTurn(NORTH) })).toBe(true)
   })
 })
 
@@ -635,27 +633,6 @@ test.describe('the RAM', () => {
     pig.position.z = z
   }
 
-  test('the footprint is the box, in the box own frame', { tag: '@nodata' }, () => {
-    const { mine } = squad()
-    const pig = mine[1]
-    put(pig, 0, 0)
-    expect(rammed(hull(), pig)).toBe(true)
-    // Well clear along the LONG axis, which is 320 either way plus a pig.
-    put(pig, 2000, 0)
-    expect(rammed(hull(), pig)).toBe(false)
-    // …and the box's own turn is what decides which axis is which: 250 along
-    // z is inside the narrow half (192) plus a pig's radius, and the SAME
-    // point is well inside the long half once the hull is turned a quarter.
-    put(pig, 0, 250)
-    expect(rammed(hull(), pig), 'across the narrow side').toBe(true)
-    expect(rammed(hull({ turn: Math.PI / 2 }), pig), 'turned a quarter').toBe(true)
-    // …and just past the narrow half it is out, where along the long axis it
-    // would still be in.
-    put(pig, 0, 300)
-    expect(rammed(hull(), pig), 'past the narrow side').toBe(false)
-    expect(rammed(hull({ turn: Math.PI / 2 }), pig), 'but not the long one').toBe(true)
-  })
-
   test('A TANK KNOCKS FRIEND OR FOE — twenty points and a hard throw', { tag: '@nodata' }, () => {
     const { mine, theirs } = squad()
     const [driver, chum] = mine
@@ -667,11 +644,11 @@ test.describe('the RAM', () => {
     const events: BattleEvent[] = []
     const before = chum.health
     const out = ramOver(
-      hull(),
+      HULL_AT,
       3, // TANK
       driver,
+      [driver, chum, enemy],
       {
-        pigs: () => [driver, chum, enemy],
         training: false,
         fling: (pig, velocity) => thrown.push({ pig: pig.id, velocity }),
         friendly: (pig) => mine.includes(pig)
@@ -698,10 +675,11 @@ test.describe('the RAM', () => {
     const driver = mine[0]
     put(driver, 0, 0)
     const out = ramOver(
-      hull(),
+      HULL_AT,
       3,
       driver,
-      { pigs: () => [driver], training: false },
+      [driver],
+      { training: false },
       () => {}
     )
     expect(out.struck).toEqual([])
@@ -717,11 +695,11 @@ test.describe('the RAM', () => {
     const aboard: number[] = []
     const before = chum.health
     const out = ramOver(
-      hull(),
+      HULL_AT,
       4, // CARRY
       driver,
+      [driver, chum, enemy],
       {
-        pigs: () => [driver, chum, enemy],
         training: false,
         friendly: (pig) => mine.includes(pig),
         board: (pig) => {
@@ -744,11 +722,11 @@ test.describe('the RAM', () => {
     put(driver, 0, 0)
     put(chum, 100, 0)
     const out = ramOver(
-      hull(),
+      HULL_AT,
       4,
       driver,
+      [driver, chum],
       {
-        pigs: () => [driver, chum],
         training: false,
         friendly: () => true,
         board: () => false
@@ -789,10 +767,11 @@ test.describe('RUNNING SOMEBODY OVER IS AN ATTACK', () => {
     enemy.position.x = 100
     enemy.position.z = 0
     const out = ramOver(
-      hull(),
+      HULL_AT,
       3,
       driver,
-      { pigs: () => [driver, enemy], training: false, friendly: (pig) => mine.includes(pig) },
+      [driver, enemy],
+      { training: false, friendly: (pig) => mine.includes(pig) },
       () => {}
     )
     expect(out.struck).toEqual([enemy.id])
@@ -804,7 +783,7 @@ test.describe('RUNNING SOMEBODY OVER IS AN ATTACK', () => {
     const [driver] = mine
     driver.position.x = 0
     driver.position.z = 0
-    const out = ramOver(hull(), 3, driver, { pigs: () => [driver], training: false }, () => {})
+    const out = ramOver(HULL_AT, 3, driver, [], { training: false }, () => {})
     expect(ramWasAttack(out)).toBe(false)
   })
 
@@ -819,11 +798,11 @@ test.describe('RUNNING SOMEBODY OVER IS AN ATTACK', () => {
     chum.position.x = 100
     chum.position.z = 0
     const out = ramOver(
-      hull(),
+      HULL_AT,
       4,
       driver,
+      [driver, chum],
       {
-        pigs: () => [driver, chum],
         training: false,
         friendly: () => true,
         board: () => true
@@ -898,7 +877,8 @@ test.describe('R1 OFF A DROP — the hull is set down, it never falls', () => {
     const core = {
       game,
       query,
-      scenery: { obstacles },
+      scenery: { obstacles, ...noCrates },
+      ...bodyParts,
       indoors,
       tumbles: { fling: (pig: Pig) => void flung.push(pig.id) },
       everyone: () => game.players.flatMap((player) => player.pigs),
@@ -1081,7 +1061,7 @@ test.describe('THE SETTLE FRAME — set down, leaned, and undone by a solid cont
 
   /** A TANK a frame after its drive, with its driver in it; with `slab`, a low
    * solid block under it, 150 high, standing on the ground. */
-  const scene = (slab: boolean): { core: BattleCore; tank: Building; driver: Pig; obstacles: ObstacleField } => {
+  const scene = (slab: boolean): { core: BattleCore; tank: Building; driver: Pig; obstacles: ObstacleField; far: Pig } => {
     const query = slope()
     const tankRecord = record(7, 'TANK', 0, { x: 640, y: 384, z: 384 })
     const solids = slab ? [tankRecord, record(8, 'WALL', 75, { x: 2048, y: 150, z: 2048 })] : [tankRecord]
@@ -1108,11 +1088,12 @@ test.describe('THE SETTLE FRAME — set down, leaned, and undone by a solid cont
     tank.lean.drove = false
     const core = {
       query,
-      scenery: { obstacles },
+      scenery: { obstacles, ...noCrates },
+      ...bodyParts,
       indoors,
       everyone: () => game.players.flatMap((player) => player.pigs)
     } as unknown as BattleCore
-    return { core, tank, driver, obstacles }
+    return { core, tank, driver, obstacles, far: game.players[1].pigs[0] }
   }
 
   test('with nothing in the way it stands where it was set down, leaned', { tag: '@nodata' }, () => {
@@ -1141,8 +1122,8 @@ test.describe('THE SETTLE FRAME — set down, leaned, and undone by a solid cont
     expect(slab).toBeDefined()
     if (!slab) return
     const pose = { x: 0, z: 0, turn: stopped.turn, pitch: 0, roll: 0 }
-    expect(hullBlocked(obstacles, tank.id, shape, { ...pose, y: -1192 })).toBe(false)
-    expect(hullBlocked(obstacles, tank.id, shape, { ...pose, y: -24 - 192 })).toBe(true)
+    expect(hullBlocked(obstacles, NONE, tank.id, shape, { ...pose, y: -1192 })).toBe(false)
+    expect(hullBlocked(obstacles, NONE, tank.id, shape, { ...pose, y: -24 - 192 })).toBe(true)
     leanHulls(core, FRAME_SECONDS)
     // exe: 0x49D68C..0x49D711 — x, z, the height and the rotation put back.
     expect({ ...tank.box }).toEqual({ ...tank.box, ...stopped })
@@ -1155,5 +1136,214 @@ test.describe('THE SETTLE FRAME — set down, leaned, and undone by a solid cont
     // The settle's own flag is the lean's answer, cleared before the test
     // (0x49D661) and not put back: this lean measured 16² < 1000.
     expect(tank.lean.settling).toBe(false)
+  })
+
+  test('R1: a PIG in the way undoes the settle too, and is not run over', { tag: '@nodata' }, () => {
+    // exe: 0x49D679 — the settle's gather meets a pig like any body, and its
+    // contact (0x49D67E) puts the frame back; the ram refuses it, the motion
+    // register being clear on a settle frame (0x49D5DA; 0x478092).
+    const { core, tank, far } = scene(false)
+    // Where the box comes to once it is set down: its middle, −216.
+    far.position.x = 0
+    far.position.y = -216
+    far.position.z = 0
+    const health = far.health
+    leanHulls(core, FRAME_SECONDS)
+    expect({ ...tank.box }).toEqual({ ...tank.box, ...stopped })
+    expect(tank.lean.pitch).toBe(0)
+    expect(far.health).toBe(health)
+  })
+})
+
+test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', () => {
+  // exe: objects/vehicle-collision.md § The contact gather — a hull's box
+  // touching ANY body but the ground ("a prop, a bridge piece, a building, a
+  // pig, a crate, another vehicle", 0x49E31B) takes the whole frame back
+  // (0x49E7CE), and the same sweep's pump hands a pig the touch (0x49E913).
+  const tank = HULL_SHAPES[TANK]
+  const level = { x: 0, y: -192, z: 0, turn: 0, pitch: 0, roll: 0 }
+  const pigAt = (x: number, y: number, z: number): HullOthers => ({ hulls: [], crates: [], pigs: [{ id: 1, x, y, z }] })
+
+  test("R1: a pig is a 170 CUBE to the hull, never turned", { tag: '@nodata' }, () => {
+    // exe: movement/sweep.md, 0x4A8F02 — a pig's box 0xAA, halved by 0x405710
+    // into 85; movement/collision-box.md § A pig's box is not turned — the
+    // body's 3×3 stays the identity (0x4065FA) and the facing is kept apart
+    // at [pig+0x174] (0x478B70).
+    expect(PIG_BOX).toEqual({ along: 85, up: 85, across: 85 })
+    // Ahead of the nose (352): touched just inside 352 + 85, clear just past it.
+    expect(hullContacts(new ObstacleField([]), pigAt(352 + 85 - 1, -192, 0), 7, tank, level).pigs).toEqual([1])
+    expect(hullContacts(new ObstacleField([]), pigAt(352 + 85 + 1, -192, 0), 7, tank, level).pigs).toEqual([])
+    // Off the hull's corner on the diagonal: 68 past it on both axes is 96
+    // from the corner — out of reach of a round pig of 85, inside the cube's
+    // own corner, which lies along the world's axes.
+    const corner = hullContacts(new ObstacleField([]), pigAt(352 + 68, -192, 192 + 68), 7, tank, level)
+    expect(corner).toEqual({ touched: true, pigs: [1] })
+  })
+
+  /** A hull of `name` on flat ground, pointing north at a pig of `side` 1500
+   * ahead, its driver inside — the battle as `driveHull` sees it. */
+  const scene = (
+    name: 'TANK' | 'CARRY',
+    side: 'mine' | 'theirs'
+  ): { core: BattleCore; hull: Building; driver: Pig; victim: Pig; heard: BattleEvent[]; flung: Pig['id'][] } => {
+    const query = flat()
+    const box = name === 'TANK' ? { x: 640, y: 384, z: 384 } : { x: 768, y: 384, z: 512 }
+    const objects = [{ id: 7, name, x: 0, y: 0, z: 0, yaw: 0, shape: 0, box, contents: null } as unknown as MapObject]
+    const game = new Game({
+      players: [
+        { name: 'A', pigNames: ['driver', 'chum'] },
+        { name: 'B', pigNames: ['enemy'] }
+      ],
+      spawns: [
+        { x: 300, z: 0, heading: 0, pigClass: 0 },
+        { x: side === 'mine' ? 0 : 9000, z: side === 'mine' ? 1500 : 9000, heading: 0, pigClass: 0 },
+        { x: side === 'theirs' ? 0 : 9000, z: side === 'theirs' ? 1500 : 9000, heading: 0, pigClass: 0 }
+      ]
+    })
+    const [driver, chum] = game.players[0].pigs
+    const victim = side === 'mine' ? chum : game.players[1].pigs[0]
+    const indoors = createIndoors(objects, () => {}, () => 0)
+    const obstacles = new ObstacleField(objects)
+    const hull = indoors.all()[0]
+    indoors.driveTo(hull, { ...hull.box, turn: hullTurn(NORTH) }, [])
+    indoors.driveTo(hull, setDownInPlace(hull, () => 0), [])
+    obstacles.moveTo(hull.id, hull.box)
+    indoors.seat(driver, hull, createLocomotion(query, driver.position.x, driver.position.z, driver.heading))
+    const heard: BattleEvent[] = []
+    const flung: Pig['id'][] = []
+    const core = {
+      game,
+      query,
+      scenery: { obstacles, ...noCrates },
+      ...bodyParts,
+      indoors,
+      tumbles: { fling: (pig: Pig) => void flung.push(pig.id) },
+      everyone: () => game.players.flatMap((player) => player.pigs),
+      intent: { walk: 1, turn: 0 },
+      emit: (event: BattleEvent) => void heard.push(event),
+      training: false,
+      state: { struck: false, spent: false }
+    } as unknown as BattleCore
+    return { core, hull, driver, victim, heard, flung }
+  }
+
+  /** Drive until the frame something stops it, and answer where it was. */
+  const driveToTouch = (core: BattleCore, hull: Building, driver: Pig): { z: number; undone: boolean } => {
+    for (let frame = 0; frame < 400; frame++) {
+      const z = hull.box.z
+      driveHull(core, driver, hull, FRAME_SECONDS)
+      if (hull.box.z === z) return { z, undone: true }
+    }
+    return { z: hull.box.z, undone: false }
+  }
+
+  test('R1: a TANK driven at a pig stops where it was, and the pig takes the ram', { tag: '@nodata' }, () => {
+    // exe: 0x49E7CE — the frame is taken back at the first touch of the box;
+    // 0x478061 → 0x4780BB — the pig touched takes twenty points and is thrown.
+    const { core, hull, driver, victim, heard, flung } = scene('TANK', 'theirs')
+    const health = victim.health
+    const stop = driveToTouch(core, hull, driver)
+    expect(stop.undone).toBe(true)
+    // Its nose (352, 0x499D1F) short of the pig's near face (1500 − 85), less
+    // at most one frame's move (32, objects/vehicles.md § The speeds).
+    const face = 1500 - 85
+    const step = fromExeSpeed(driveRequest(TANK, 1, false)) * FRAME_SECONDS
+    expect(stop.z + 352).toBeLessThanOrEqual(face)
+    expect(stop.z + 352).toBeGreaterThan(face - step)
+    // …and the pig was run over on that same frame: twenty points, thrown,
+    // the turn's blow (exe: 0x4781A5 push 0xA00; ram.ts).
+    expect(health - victim.health).toBe(RAM_DAMAGE / DAMAGE_UNIT)
+    expect(flung).toEqual([victim.id])
+    expect(heard.filter((event) => event.kind === 'damaged')).toHaveLength(1)
+    expect(core.state.struck).toBe(true)
+  })
+
+  test('R1: a CARRIER driven at a chum stops where it was, and takes him aboard', { tag: '@nodata' }, () => {
+    // exe: 0x478061 → 0x4781F3 — same side: the candidate slot, out of the
+    // physics; the frame is taken back all the same (0x49E7CE).
+    const { core, hull, driver, victim, flung } = scene('CARRY', 'mine')
+    const health = victim.health
+    const stop = driveToTouch(core, hull, driver)
+    expect(stop.undone).toBe(true)
+    // A CARRY's nose is 384 ahead (0x499D3D).
+    const step = fromExeSpeed(driveRequest(CARRY, 1, false)) * FRAME_SECONDS
+    expect(stop.z + 384).toBeLessThanOrEqual(1500 - 85)
+    expect(stop.z + 384).toBeGreaterThan(1500 - 85 - step)
+    expect(core.indoors.inside(victim)).toBe(hull)
+    expect(victim.health).toBe(health)
+    expect(flung).toEqual([])
+    // Picking a chum up is not a blow (lib/game/ram.ts, `ramWasAttack`).
+    expect(core.state.struck).toBe(false)
+  })
+
+  test('R1: …and a CARRIER is stopped by an ENEMY too, who is neither taken nor hurt', { tag: '@nodata' }, () => {
+    // exe: 0x4781F3 refuses the other side; the touch still undoes the frame.
+    const { core, hull, driver, victim, flung } = scene('CARRY', 'theirs')
+    const health = victim.health
+    expect(driveToTouch(core, hull, driver).undone).toBe(true)
+    expect(core.indoors.inside(victim)).toBe(null)
+    expect(victim.health).toBe(health)
+    expect(flung).toEqual([])
+  })
+
+  /** Drive a TANK north from the origin into `others` and the map's `field`
+   * until it stops, and answer where. */
+  const driveInto = (field: ObstacleField, others: HullOthers, y: number): number => {
+    const at = { kind: TANK, x: 0, y, z: 0, heading: NORTH, lean: LEVEL }
+    const world = {
+      query: flat(),
+      blocked: (x: number, by: number, z: number, heading: number): boolean =>
+        hullBlocked(field, others, 99, tank, { x, y: by, z, turn: hullTurn(heading), pitch: 0, roll: 0 }),
+      setDown: (): number => at.y
+    }
+    for (let i = 0; i < 2000; i++) {
+      if (!driveStep(at, world, { walk: 1, turn: 0 }, FRAME_SECONDS).moved) return at.z
+    }
+    return Number.NaN
+  }
+  const step = fromExeSpeed(32) * FRAME_SECONDS
+
+  test('R2: a hull stops at a CRATE, which is not in the collision world', { tag: '@nodata' }, () => {
+    // exe: objects/pog-format.md — the loader's tail gives a crate its
+    // record's box (0x4A6245 → 0x4AA830, resized by 0x405650 at 0x4AA990);
+    // the gather counts it like any body (0x49E31B).
+    const crate: Obstacle = {
+      id: 9,
+      x: 0,
+      z: 1500,
+      top: -192,
+      bottom: 0,
+      halfX: 96,
+      halfZ: 96,
+      turn: 0,
+      sloped: false,
+      surface: null
+    }
+    const stopped = driveInto(new ObstacleField([]), { hulls: [], crates: [crate], pigs: [] }, -192)
+    expect(stopped + 352).toBeLessThanOrEqual(1500 - 96)
+    expect(stopped + 352).toBeGreaterThan(1500 - 96 - step)
+  })
+
+  test("R3: a hull stops at ANOTHER VEHICLE's own box, not its record's", { tag: '@nodata' }, () => {
+    // exe: objects/vehicle-collision.md § The body and its box — a TANK's one
+    // collider is its kind's box, 352 along (0x499D1F), where its record's
+    // reaches 320 (640 / 2): the sweep meets it as a box (0x402610).
+    const Z = 3000
+    const other = { id: 8, name: 'TANK', x: 0, y: 0, z: Z, yaw: 0, shape: 0, box: { x: 640, y: 384, z: 384 }, contents: null }
+    const field = new ObstacleField([other as unknown as MapObject])
+    const record = field.obstacles[0]
+    expect(record.halfX).toBe(320)
+    const middle = (record.top + record.bottom) / 2
+    const hull = {
+      id: 8,
+      shape: tank,
+      pose: { x: record.x, y: middle, z: record.z, turn: record.turn, pitch: 0, roll: 0 }
+    }
+    const atHull = driveInto(field, { hulls: [hull], crates: [], pigs: [] }, middle)
+    // Nose to tail: 352 + 352 apart, less at most one frame's move.
+    expect(atHull).toBeLessThanOrEqual(Z - 352 - 352)
+    expect(atHull).toBeGreaterThan(Z - 352 - 352 - step)
+    // Its record's box would have let it 32 nearer.
+    expect(driveInto(field, NONE, middle)).toBeGreaterThan(Z - 352 - 320 - step)
   })
 })
