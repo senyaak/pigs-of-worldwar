@@ -9,6 +9,7 @@
 import { test, expect } from '@playwright/test'
 
 import { POISON_PER_TURN, createPoison } from '../src/lib/game/poison'
+import { POISONED_MISS_HEALTH, missesTurn } from '../src/lib/game/missedTurn'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { NO_BODY } from '../src/lib/game/body'
 import { SWIMMERS, createDrowning } from '../src/lib/game/drowning'
@@ -61,6 +62,23 @@ test('under eleven it dies the moment it takes its turn', { tag: '@nodata' }, ()
   poison.turnStarted(pig)
   expect(pig.health).toBe(0)
   expect(heard.some((one) => one.kind === 'killed' && one.pig === pig.id)).toBe(true)
+})
+
+test('a poisoned pig on ten points or fewer misses its turn; over ten it plays', { tag: '@nodata' }, () => {
+  // exe: weapons/gas.md § FREEZE, 0x48F8F2..0x48F902 — `Game::NextTurn` tests
+  // the poison's bit and then `cmp [pig+0x4C], 0x500` / `jg` past mode 3:
+  // 0x500 128ths, ten points, and ten itself goes to mode 3.
+  expect(POISONED_MISS_HEALTH).toBe(10)
+  expect(missesTurn(false, true, 10)).toBe(true)
+  expect(missesTurn(false, true, 1)).toBe(true)
+  expect(missesTurn(false, true, 10.5)).toBe(false)
+  expect(missesTurn(false, true, 11)).toBe(false)
+  // …the line is the poison's alone: an unpoisoned pig on ten plays its turn
+  // (the `je` at 0x48F8F9 skips the compare).
+  expect(missesTurn(false, false, 10)).toBe(false)
+  // exe: 0x48F8E0 — a frozen pig misses it at any health (UNCHANGED, #65).
+  expect(missesTurn(true, false, 75)).toBe(true)
+  expect(missesTurn(true, true, 75)).toBe(true)
 })
 
 test('a cure takes it off — the next turn costs nothing', { tag: '@nodata' }, () => {
