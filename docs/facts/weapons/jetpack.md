@@ -76,6 +76,10 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   nothing. The engine tests the map's boxes and the crates as points and a
   pig at the two bodies' semi-axes end to end, 85 + 17.5
   (`lib/game/bodyTouch.ts`), along the frame's move in `LOB_STEP` pieces.
+  `[gap]` The 17.5 is the birth sphere of 35 halved, which the pack does not
+  keep: its collider is the 64 × 128 × 64 box (`weapons/projectile-contacts.md`,
+  0x4322A2), so the engine's touch reach is short
+  (senyaak/pigs-of-worldwar#554).
 - `[exe]` **Only the pack touches**: the pilot's body is out of the physics
   for the ride (0x47C877), so a pig sunk into the rider is not met, and the
   pack never meets its own pilot.
@@ -111,7 +115,7 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   finds, blocked only by another body it found (0x40A12B..0x40A26D), and a gas
   cloud skips them; no blast of the remake casts them, for a pig either, and
   what a box blocker's `[owner+0x29]` asks is unread (`movement/pairing.md`
-  § What is still open).
+  § What is still open; senyaak/pigs-of-worldwar#553).
 - `[gap]` **The reach is the candidate's.** The sphere-against-box test that
   follows (0x404200) narrows it at the rim by up to the box's own size, as the
   pack's pose lies; its face routine 0x405C80 is unread
