@@ -108,8 +108,10 @@ export type BattleEvent =
    * Water, a minefield and the nowhere-to-swim drown have no attacker and
    * carry none. `gibbed` is the messier death — sixty points PAST dead
    * (lib/game/health.ts, GIB_BELOW): no dying clip, the body simply goes
-   * (lib/game/corpses.ts). */
-  | { kind: 'killed'; pig: PigId; by?: PigId; gibbed?: boolean; drowned?: boolean }
+   * (lib/game/corpses.ts). `woken` is a kill by a blast: its phantom sweep woke
+   * the body before the damage landed (`damage/dying-body.md`, 0x40A309), and
+   * such a corpse falls through the bed if it dies in wet water. */
+  | { kind: 'killed'; pig: PigId; by?: PigId; gibbed?: boolean; drowned?: boolean; woken?: true }
   /** This pig was wedged in a wall past 250 frames and is CRUSHED — the noise
    * of it, sound 0x0c at the pig (0x46d857); the death is the `killed` that
    * follows (lib/game/crush.ts). */

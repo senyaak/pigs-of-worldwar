@@ -253,8 +253,10 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
     // after TakeDamage (0x477C91, lib/game/hurtSmoke.ts).
     const smoke = blastSmoke(amount)
     if (smoke > 0) emit({ kind: 'scorched', pig: pig.id, frames: smoke })
+    // A blast wakes the bodies its sweep finds before the damage lands
+    // (`damage/dying-body.md`, 0x40A309), so its dead are WOKEN dead.
     if (outcome === 'died' || outcome === 'gibbed')
-      emit({ kind: 'killed', pig: pig.id, by, gibbed: outcome === 'gibbed' })
+      emit({ kind: 'killed', pig: pig.id, by, gibbed: outcome === 'gibbed', woken: true })
     // …AND IT GOES FLYING. Where the burst stood against the body decides —
     // under the trotters is along the GROUND'S OWN NORMAL (straight up on the
     // flat, down the hill on a slope), over the head is straight DOWN, and

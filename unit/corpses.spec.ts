@@ -32,6 +32,7 @@ import type { Charge } from '../src/lib/game/blast'
 import { ANIM } from '../src/lib/game/locomotion'
 import { NO_BODY, originY } from '../src/lib/game/body'
 import { STEP_SECONDS } from '../src/lib/game/engine'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import type { Anim } from '../src/lib/game/anim'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
@@ -135,7 +136,7 @@ test('a death on land: the ride, THEN the clip, then the bang, then the boots', 
     (event) => events.push(event)
   )
   const pig = pigAt(0, 0, 0)
-  corpses.claim(pig, false)
+  corpses.claim(pig, false, false)
   // Death is a STATE CHANGE: no dying clip yet — the body wears the WOUNDED
   // pose — and the aiming arms come down with it: the weapon overlay is
   // cleared on the way.
@@ -218,9 +219,9 @@ test('the falls are ROLLED off the battle stream — seventeen, exe range', { ta
     },
     () => {}
   )
-  corpses.claim(pigAt(0, 0, 0, 3), false)
-  corpses.claim(pigAt(100, 0, 0, 4), false)
-  corpses.claim(pigAt(200, 0, 0, 5), false)
+  corpses.claim(pigAt(0, 0, 0, 3), false, false)
+  corpses.claim(pigAt(100, 0, 0, 4), false, false)
+  corpses.claim(pigAt(200, 0, 0, 5), false, false)
   for (let step = 0; step < QUIET_STEPS; step++) corpses.update(STEP_SECONDS)
   expect(new Set(anim.played).size).toBe(3)
   expect(anim.played).toContain(57)
@@ -246,7 +247,7 @@ test('an overkill skips the CLIP — and its bang is wider and weaker', { tag: '
     (event) => events.push(event)
   )
   const pig = pigAt(0, 0, 0)
-  corpses.claim(pig, true)
+  corpses.claim(pig, true, false)
   expect(anim.played).toEqual([])
   expect(anim.worn).toEqual([])
   // No dying clip, and the body goes at once — but the GIB has a blast of its
@@ -288,7 +289,7 @@ test('a death in the water lies still WHILE the clip plays and goes off under th
     (event) => events.push(event)
   )
   const pig = pigAt(0, 0, 0)
-  corpses.claim(pig, false)
+  corpses.claim(pig, false, false)
   // Where the body ENDED is what it dies in — the wet arm is decided when
   // the dying starts, not at the blow — after the quiet the death owes.
   for (let step = 0; step < QUIET_STEPS; step++) corpses.update(STEP_SECONDS)
@@ -342,8 +343,8 @@ test('the dying carries the gas bit, for the noise it dies on', { tag: '@nodata'
     },
     (event) => events.push(event)
   )
-  corpses.claim(sick, false)
-  corpses.claim(well, false)
+  corpses.claim(sick, false, false)
+  corpses.claim(well, false, false)
   for (let step = 0; step < QUIET_STEPS; step++) corpses.update(STEP_SECONDS)
   const dying = events.filter(
     (event): event is Extract<BattleEvent, { kind: 'dying' }> => event.kind === 'dying'
@@ -401,14 +402,15 @@ test('the kind of a death by the tile it ends on: type 4 wet, type 11 wet, else 
 /** A corpse set going on `query`, with every blast it asks for recorded. */
 const dieOn = (
   query: TerrainQuery,
-  pig: Pig
+  pig: Pig,
+  woken = false
 ): {
   anim: ReturnType<typeof stubAnim>
   events: BattleEvent[]
   charges: Charge[]
   /** One step with the dying clip still playing. */
-  step: () => void
-  finish: () => void
+  step: (delta?: number) => void
+  finish: (delta?: number) => void
 } => {
   const anim = stubAnim()
   const events: BattleEvent[] = []
@@ -426,18 +428,36 @@ const dieOn = (
     },
     (event) => events.push(event)
   )
-  corpses.claim(pig, false)
+  corpses.claim(pig, false, woken)
   for (let step = 0; step < QUIET_STEPS; step++) corpses.update(STEP_SECONDS)
   return {
     anim,
     events,
     charges: bang.charges,
-    step: () => corpses.update(STEP_SECONDS),
-    finish: () => {
+    step: (delta = STEP_SECONDS) => corpses.update(delta),
+    finish: (delta = STEP_SECONDS) => {
       anim.busy = false
-      corpses.update(STEP_SECONDS)
+      corpses.update(delta)
     }
   }
+}
+
+/**
+ * How far an awake pig body falls from rest in `frames` exe frames, exe y
+ * (up). exe: damage/dying-body.md — the pig's force `(−320 − v)/32` a frame,
+ * the generator at [world+0x14] (movement/physics.md, 0x414F50), in the
+ * integrator 0x410DE0's order: `v −= v/128`, then `p += v`, then `v += a`.
+ */
+const fallen = (frames: number): number => {
+  let v = 0
+  let p = 0
+  for (let frame = 0; frame < frames; frame++) {
+    v -= v / 128
+    const pull = (-320 - v) / 32
+    p += v
+    v += pull
+  }
+  return p
 }
 
 test('a pig that dies in the wet of the swamp BURNS: its own blast, not the splash', { tag: '@nodata' }, () => {
@@ -468,6 +488,49 @@ test('a pig that dies in the wet of the swamp BURNS: its own blast, not the spla
   // corpse blast here is (lib/game/corpses.ts, `finish`).
   expect(streamers.at).toEqual({ x: 256, y: originY(0, pig.body), z: 1500 })
   expect(pig.gone).toBe(true)
+})
+
+test('a pig a blast killed in the wet of the swamp FALLS through the bed while its clip plays', { tag: '@nodata' }, () => {
+  const pig = pigAt(256, 0, 1500)
+  // `woken`: the blast's phantom sweep woke the body before the damage killed
+  // it (exe: damage/dying-body.md, 0x40A309), so it is awake, not flying, and
+  // nothing settles it.
+  const death = dieOn(watered(SWAMP), pig, true)
+  expect(death.anim.played).toEqual([ANIM.DROWNING])
+  // Clip 74 is 69 keyframes, one a frame (exe: damage/dying-body.md,
+  // damage/dying-body.py): 69 frames of the clip, each one of the physics'.
+  for (let frame = 0; frame < 69; frame++) death.step(FRAME_SECONDS)
+  expect(pig.position.y).toBeCloseTo(fromExeY(-fallen(69)), 6)
+  // Straight down: the velocity was zeroed (0x46F614) and the force has no
+  // sideways part.
+  expect(pig.position.x).toBe(256)
+  expect(pig.position.z).toBe(1500)
+  // …and the 70th frame's physics runs before the dispatcher reads `P`
+  // (exe: damage/dying-body.md, the world update 0x4A8930): about 11,719
+  // exe units down.
+  death.finish(FRAME_SECONDS)
+  expect(pig.position.y).toBeCloseTo(fromExeY(11719.4), 0)
+  expect(death.events.map((one) => one.kind)).toEqual(['dying', 'blasted', 'streamersThrown', 'remains'])
+  const streamers = death.events[2]
+  if (streamers.kind !== 'streamersThrown') throw new Error('not the streamers')
+  // The blast and the streamers go off down there, at the body's own point
+  // (exe: damage/remains.md, 0x46824B).
+  expect(streamers.at).toEqual({ x: 256, y: originY(pig.position.y, pig.body), z: 1500 })
+})
+
+test('a pig a blast killed in open water falls too, and its bang stays under the bed', { tag: '@nodata' }, () => {
+  const pig = pigAt(256, 0, 1500)
+  const query = watered(OPEN_WATER)
+  const death = dieOn(query, pig, true)
+  for (let frame = 0; frame < 69; frame++) death.step(FRAME_SECONDS)
+  death.finish(FRAME_SECONDS)
+  // exe: damage/dying-body.md — the same fall in any wet water.
+  expect(pig.position.y).toBeCloseTo(fromExeY(-fallen(70)), 6)
+  // exe: damage/remains.md, 0x4688E0..0x4688EF — the wet arm's point is the
+  // bed's, `SampleHeight − 0x3E8`, wherever the body went.
+  const blasted = death.events.find((one) => one.kind === 'blasted')
+  if (blasted === undefined || blasted.kind !== 'blasted') throw new Error('no bang')
+  expect(blasted.at).toEqual({ x: 256, y: query.height(256, 1500) + fromExeY(0x3e8), z: 1500 })
 })
 
 test('a pig that dies on the dry half of a swamp tile takes the land death', { tag: '@nodata' }, () => {

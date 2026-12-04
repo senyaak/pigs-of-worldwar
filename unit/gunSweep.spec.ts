@@ -238,7 +238,7 @@ test.describe('R1 the bat, on the dead', () => {
     const { core, gun, target, heard, flung, corpses } = scene()
     target.health = 0
     // Killed and not yet at rest: the exe's state 6 (lib/game/corpses.ts).
-    corpses.claim(target, false)
+    corpses.claim(target, false, false)
     expect(corpses.playingOut(target), 'still riding').toBe(false)
     turnGun(core, gun, DELTA)
     // exe: objects/buildings.md § It turns whole, damage/notes.md — TakeDamage
@@ -255,7 +255,7 @@ test.describe('R1 the bat, on the dead', () => {
   test('a corpse at rest whose dying plays is out of the physics and not swept', { tag: '@nodata' }, () => {
     const { core, gun, target, heard, flung, corpses } = scene()
     target.health = 0
-    corpses.claim(target, false)
+    corpses.claim(target, false, false)
     // The stage is still, so one DEATH_QUIET on, the dying starts: state 7.
     corpses.update(DEATH_QUIET)
     expect(corpses.playingOut(target), 'its dying plays').toBe(true)
