@@ -56,25 +56,34 @@ const shake = (random: Random, jitter: number): number =>
   ((Math.floor(random() * 1024) * jitter) >> 9) - jitter
 
 /**
- * One exe frame of the per-frame loop (0x48A6AB..0x48A790): the jitter on each
- * axis, the gravity onto the vertical velocity, the move, the age — and a
+ * One exe frame of ONE particle in the per-frame loop (0x48A6AB..0x48A790): the
+ * jitter on each axis, the gravity onto the vertical velocity, the move, the
+ * age. Whether it has reached 100 and gone is the caller's to look at.
+ */
+export const stepMote = (one: Mote, random: Random): void => {
+  if (one.kind.jitter > 0) {
+    one.x += shake(random, one.kind.jitter)
+    one.y -= fromExeY(shake(random, one.kind.jitter))
+    one.z += shake(random, one.kind.jitter)
+  }
+  // Up-positive in the exe, so the sign turns on the way into game space.
+  one.dy += fromExeY(one.kind.gravity)
+  one.x += one.dx
+  one.y += one.dy
+  one.z += one.dz
+  one.age += one.kind.ageStep
+}
+
+/** Whether a particle's age has reached 100: it is gone (0x48A783). */
+export const moteSpent = (one: Pick<Mote, 'age'>): boolean => one.age >= MOTE_DEAD
+
+/**
+ * One exe frame of the per-frame loop over a list (`stepMote`) — and a
  * particle whose age has reached 100 is gone (0x48A783). What is left.
  */
 export const advanceMotes = (motes: Mote[], random: Random): Mote[] => {
-  for (const one of motes) {
-    if (one.kind.jitter > 0) {
-      one.x += shake(random, one.kind.jitter)
-      one.y -= fromExeY(shake(random, one.kind.jitter))
-      one.z += shake(random, one.kind.jitter)
-    }
-    // Up-positive in the exe, so the sign turns on the way into game space.
-    one.dy += fromExeY(one.kind.gravity)
-    one.x += one.dx
-    one.y += one.dy
-    one.z += one.dz
-    one.age += one.kind.ageStep
-  }
-  return motes.filter((one) => one.age < MOTE_DEAD)
+  for (const one of motes) stepMote(one, random)
+  return motes.filter((one) => !moteSpent(one))
 }
 
 /** How big one is, in the setter's units: `size·10 + growth·age/10`

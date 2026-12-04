@@ -373,9 +373,9 @@ export function createEngine(parts: EngineParts): Engine {
       // all of it is the corpse list's business (lib/game/corpses.ts). Built
       // further down (it waits on the tumbles); nothing can be killed while
       // the engine is still assembling.
-      killed: ({ pig, gibbed }) => {
+      killed: ({ pig, gibbed, woken }) => {
         const one = pigOf(pig)
-        if (one) corpses.claim(one, gibbed === true)
+        if (one) corpses.claim(one, gibbed === true, woken === true)
         // Death sheds the disguise before the dying (the exe's 0x467D87).
         hides.reveal(pig)
       },
@@ -435,6 +435,8 @@ export function createEngine(parts: EngineParts): Engine {
         if (dust) effects.landingDust(at)
       },
       blasted: ({ at, effect }) => effects.blast(at, effect),
+      // A swamp death's second effect, its grey streamers (lib/game/streamers.ts).
+      streamersThrown: ({ at }) => effects.streamers(at),
       // A gas canister's little cloud — thirty green blobs where it stands
       // (lib/game/gas.ts announces, lib/game/effects.ts is the picture).
       gasPuffed: ({ at, cloud }) => effects.gas(at, cloud),

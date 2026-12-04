@@ -88,6 +88,12 @@ export interface DebugHooks {
   /** …and each smoke-jet particle as last drawn: WORLD space, with its jet's
    * authored colour and age (three/effects.ts). */
   jets(): { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+  /** Show a swamp death's streamers as last laid out, or hide them, and nothing
+   * else (three/effects.ts). */
+  paintStreamers(live: boolean): void
+  /** …and each streamer particle as last drawn: WORLD space, its child, its
+   * particle type (6 the head, 0x1E the trail), age and drawn width. */
+  streamers(): { x: number; y: number; z: number; child: number; type: number; age: number; width: number }[]
   /** Lay the hooves' puffs out as they are, or as if none were up
    * (three/hoofPuffs.ts). */
   paintHoofPuffs(live: boolean): void

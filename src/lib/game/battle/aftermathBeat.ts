@@ -113,8 +113,8 @@ export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boo
       // Follow the crate down; a spot with nothing coming stays the spot.
       const crate = airDrops.watching()
       if (crate) watchAftermath(state.aftermath, crate)
-      // …and a body through its death: a wet one SINKS while its clip
-      // plays, and mode 16 watches the pig, not the spot it was on.
+      // …and a body through its death: mode 16 watches the dying pig
+      // (lib/game/corpses.ts, `watching`).
       const body = corpses.watching()
       if (body) watchAftermath(state.aftermath, body)
       // Standing about is only what a pig does once it has finished. Asking

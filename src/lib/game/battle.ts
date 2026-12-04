@@ -135,7 +135,7 @@ export interface BattleParts {
   /** Pigs a blast has THROWN — every pig but the one being driven
    * (lib/game/tumble.ts). */
   tumbles: Tumbles
-  /** The deaths still playing out — the dying clip, the sink, the corpse
+  /** The deaths still playing out — the dying clip and the corpse
    * blast (lib/game/corpses.ts). On the exe's own wait list: `0x47D800`, no
    * pig is still busy, and a body coming apart is busy. */
   corpses: Corpses
