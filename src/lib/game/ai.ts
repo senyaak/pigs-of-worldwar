@@ -50,6 +50,41 @@ export interface Seen {
 }
 
 /**
+ * **One pig of the PIG LIST** — the exe's `[0x51EE18]`, every pig on the map
+ * in the order the map built them — as the computer's target pick reads it
+ * (lib/game/targetPick.ts, `ai/walk-choice.md` § The opening target). The
+ * picker walks the whole list, the acting pig and the hidden among it: a
+ * hidden pig is never TARGETED, but it still stands in the crowd stage 3
+ * counts round an enemy (0x447640 skips neither).
+ */
+export interface FieldPig {
+  id: Pig['id']
+  x: number
+  y: number
+  z: number
+  /** Its side, the battle's player index. */
+  side: number
+  /** `[pig+0x19C]`, 0..16. */
+  rank: Pig['pigClass']
+  /** `[pig+0x4C]`, in points. */
+  health: number
+  /** …and the ceiling its constructor worked out, `[pig+0x3B8]`
+   * (lib/game/health.ts, `maxHealthFor`). */
+  maxHealth: number
+  /** The building or vehicle it sits in, or null on foot. */
+  inside: { mount: MountClass; kind: Building['kind'] } | null
+  /** `[pig+0x3B2]`, HIDE's flag (lib/game/hide.ts). */
+  hidden: boolean
+  /** Bit 3 of `[pig+0x3A4]`, the poison (lib/game/poison.ts). */
+  poisoned: boolean
+  /** `[pig+0x1D0]`: the pigs of other sides it has killed this battle
+   * (lib/game/scoreboard.ts). */
+  kills: number
+  /** `[pig+0x1C8]`: the points it has dealt to other sides this battle. */
+  dealt: number
+}
+
+/**
  * One choice as the price list weighed it (lib/game/evaluate.ts) — what the
  * telemetry keeps where the selection would throw the losers away. The
  * flip-flop class of bug is INVISIBLE without these: two foes pricing level
@@ -155,6 +190,8 @@ export interface AiFacts {
    * — and where the weapon POINTS (aim units, lib/game/aim.ts), because a
    * brain that wants a different pitch has to know the one it has. */
   acting: {
+    /** Which pig it is: its entry in `field`. */
+    id: Pig['id']
     x: number
     y: number
     z: number
@@ -192,6 +229,9 @@ export interface AiFacts {
   }
   /** Everybody alive on the other sides. */
   foes: Seen[]
+  /** Every pig alive on the map, in the pig list's order (`FieldPig`): what the
+   * target pick walks (lib/game/targetPick.ts). */
+  field: FieldPig[]
   /** Everybody alive on this side, the acting pig excepted. */
   friends: Seen[]
   /** Whether the acting pig is IN the water right now. Water KILLS a

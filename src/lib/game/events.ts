@@ -92,8 +92,10 @@ export type BattleEvent =
    * `Pig::TakeDamage` past its zero test (0x467B7F), where the arm that
    * CANCELS AN ATTACK runs (0x467BD6, `damage/hit-cancels-attack.md` in the
    * disasm repo). What it stops is the pig's own burst
-   * (lib/game/bullets.ts, `cut`). */
-  | { kind: 'hurt'; pig: PigId }
+   * (lib/game/bullets.ts, `cut`). `amount` is the points, which the exe also
+   * tallies against the ACTING pig there (0x467C10..0x467C38;
+   * lib/game/scoreboard.ts). */
+  | { kind: 'hurt'; pig: PigId; amount: number }
   /** A blast or a flame-thrower round has left this pig SMOKING for at least
    * `frames` exe frames: the exe's word `[pig+0x1B4]`, raised and never lowered
    * (lib/game/hurtSmoke.ts). */

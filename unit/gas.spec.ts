@@ -22,6 +22,7 @@ import type { BattleState } from '../src/lib/game/battle/state'
 import { NO_BODY } from '../src/lib/game/body'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import { createScoreboard } from '../src/lib/game/scoreboard'
 import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
 import { terrain } from './fixture'
@@ -153,7 +154,10 @@ const battleField = (): {
     everyone: () => everyone,
     state,
     bus,
-    walkHome: { struck: () => {} }
+    walkHome: { struck: () => {} },
+    // The real tally the battle's core carries (lib/game/battle/core.ts):
+    // the listener credits every hurt and kill to it.
+    scoreboard: createScoreboard()
   } as unknown as BattleCore)
   const poison = createPoison({ training: false }, bus.emit)
   const gas = createGas({ pigs: () => everyone, training: false, poison }, bus.emit)

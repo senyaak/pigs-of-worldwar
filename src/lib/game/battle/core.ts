@@ -29,6 +29,8 @@ import type { ProvingDummies } from '../provingDummies'
 import { DEFAULT_SEED, seeded } from '../random'
 import { createSights } from '../sights'
 import type { Sights } from '../sights'
+import { createScoreboard } from '../scoreboard'
+import type { Scoreboard } from '../scoreboard'
 import { createSkipLadder } from '../skipLadder'
 import type { SkipLadder } from '../skipLadder'
 import { walkGrantFor } from '../walkGrant'
@@ -62,6 +64,9 @@ export interface BattleCore extends BattleParts {
   /** Every pig's passes in a row, and the crates they earn the computer's
    * (lib/game/skipLadder.ts). */
   skipLadder: SkipLadder
+  /** What each pig has dealt the other sides and how many it has killed —
+   * what the computer's target pick reads (lib/game/scoreboard.ts). */
+  scoreboard: Scoreboard
   state: BattleState
 }
 
@@ -311,6 +316,7 @@ export function createCore(parts: BattleParts): BattleCore {
     ejects,
     homingAim,
     skipLadder: createSkipLadder(),
+    scoreboard: createScoreboard(),
     dummies: createProvingDummies(
       { game, anim, tumbles: parts.tumbles, poison: parts.poison },
       emit
