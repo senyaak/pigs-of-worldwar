@@ -330,6 +330,14 @@ export interface Brain {
    * for the telemetry line the seat writes (lib/game/battle.ts, `aiDecided`).
    * Optional: a brain owes an order, not an account of itself. */
   explain?(): Thought | null
+  /**
+   * Whether the plan the last decision left may still be dropped late in the
+   * turn: a plan held, no late drop since the last re-think (`[ai+0x494]`)
+   * and FIRE not pressed for it (`[ai+0x45C]`). The seat cuts an order still
+   * going on it when the clock, the hands and the water open the rest of the
+   * gate (lib/game/battle/machine.ts; `ai/late-drop.md` § The gate).
+   */
+  lateDroppable(): boolean
   /** A new turn: forget the old one. The battle calls it on every handover. */
   reset(): void
 }
@@ -347,10 +355,11 @@ export interface Brain {
 export const AI_START_SECONDS = 1.5
 
 /**
- * How little of the turn is left when the computer gives up what it was
- * doing — a walk included — for a heal or nothing: 500 hundredths, 800 inside
- * a vehicle or a building (`ai/walk.md` § The turn, 0x44165C..0x441689), once
- * a turn and only with nothing in the air.
+ * How little of the turn is left when the computer gives up whatever plan it
+ * has — a walk included — for what it can use from where it stands: 500
+ * hundredths, 800 inside a vehicle or a building (`ai/late-drop.md` § The
+ * gate, 0x44165C..0x441689). The rest of the gate is the brain's
+ * (lib/game/grunt.ts, the late drop).
  */
 export const LATE_SECONDS = 5
 export const LATE_INSIDE_SECONDS = 8

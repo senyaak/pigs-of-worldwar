@@ -48,6 +48,10 @@ export interface BattleState {
    * theatre, the pause between strides of ONE plan was a stutter (play:
    * "ходил рывками"). */
   lastOrder: Order['kind'] | null
+  /** The brain's half of the late drop's gate as its last decision left it
+   * (lib/game/brainPort.ts, `Decision`): false until the turn's first
+   * decision. */
+  lateDroppable: boolean
   /** Whether the opening drop was still running LAST step. The FIRST turn's
    * card goes up the frame this falls (`announceTurn`); every later one goes
    * up in `handOver`. */
@@ -195,6 +199,7 @@ export const createState = (
   cardSeconds: 0,
   mullSeconds: 0,
   lastOrder: null,
+  lateDroppable: false,
   wasDropping: true,
   aftermath: null,
   walkAway: null,

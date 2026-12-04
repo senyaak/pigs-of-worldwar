@@ -30,6 +30,10 @@
 // target, the second time it gives the target up for the next
 // (`ai/walk.md` § The turn, 0x4416E4..0x441798).
 //
+// **LATE IN THE TURN ANY PLAN IS DROPPED** for a re-think on what can be used
+// from where the pig stands, kind 0x20000 (`ai/late-drop.md`): a shot at an
+// enemy, a heal for a friend, carried out without a walk.
+//
 // A `blocked` walk twice over flips the one bit of memory: a friend on the
 // firing line with nowhere to step is a pass. Better a pass than a pig
 // grinding a wall until the clock takes the turn away.
@@ -56,6 +60,7 @@ import { candidatesOf, planEntry, thinkList } from './plan'
 import { hasPlan, nextPlan } from './planList'
 import type { Entry } from './planList'
 import { shotWalk, walksToShoot } from './shotWalk'
+import { SKILL } from './skills'
 import { solverBearing } from './shotLine'
 import { createWalkMemory, dealtBy, fallbackNow, thought as rethought } from './walkMemory'
 import type { RethinkCount } from './walkMemory'
@@ -190,9 +195,14 @@ export function createGruntBrain(): Brain {
    * walk): cleared only by the turn's first think (0x444546, on the reset's
    * fresh path), so it walks once a turn, whatever plan comes after. */
   let shotWalked = false
-  /** The turn is late and the plan was given up for it (`LATE_SECONDS`):
-   * once a turn, and nothing more is done (lib/game/ai.ts). */
-  let late = false
+  /** **The late drop's latch**, `[ai+0x494]`: set by the drop (0x4416C4) and
+   * cleared by every re-think's reset (0x44444D), so the drop re-arms after
+   * each re-think, not once a turn (`ai/late-drop.md` § The latch). */
+  let dropped = false
+  /** FIRE has been pressed for the plan, `[ai+0x45C]` and `[ai+0x460]`: the
+   * late drop's gate stays shut (0x441693, 0x44152E) until a re-think's reset
+   * clears them (0x444409, 0x444710..0x444722). */
+  let fired = false
   /** **WHOM THE TURN IS FOR** (lib/game/targetPick.ts): the enemy list built
    * at the turn's first think, and the target `[ai+0x3C4]`. Held to the
    * handover; the give-up moves it down the list. */
@@ -227,6 +237,11 @@ export function createGruntBrain(): Brain {
       const say = (rung: string, order: Order): Order => {
         told.rung = rung
         return order
+      }
+      /** FIRE pressed for the plan: the late drop's gate shuts (`fired`). */
+      const pressFire = (rung: string, order: Order): Order => {
+        fired = true
+        return say(rung, order)
       }
 
       // `[ai+0x4E0]`: a crate gone since the last decision was handed to
@@ -270,7 +285,7 @@ export function createGruntBrain(): Brain {
             ? thrown.age >= press + PRESS_GRACE
             : thrown.resting || thrown.speed < SETTLED
         return due || near
-          ? say('detonate', { kind: 'fire' })
+          ? pressFire('detonate', { kind: 'fire' })
           : say('fuse', { kind: 'watch' })
       }
 
@@ -293,18 +308,6 @@ export function createGruntBrain(): Brain {
           (corner) => Math.hypot(corner.x - me.x, corner.z - me.z) > GRID_STEP / 2
         )
         return say('flee', next ? { kind: 'walkTo', x: next.x, z: next.z } : { kind: 'watch' })
-      }
-
-      // **LATE IN THE TURN, THE PLAN IS GIVEN UP.** `[exe]` With 500 hundredths
-      // or less left (800 inside a vehicle or a building) and nothing in the
-      // air, the computer drops what it was doing, once a turn, for a re-think
-      // that lists only heals of its own side (`ai/walk.md` § The turn,
-      // 0x44165C..0x4416B7). That re-think's list is #489's; here what is left
-      // of the turn is nothing.
-      if (late || lateInTurn(world.timeLeft, me.inside !== null)) {
-        late = true
-        plan = null
-        return say('late', { kind: 'watch' })
       }
 
       // **THE TARGET, the exe's pick at the turn's first think** (lib/game/
@@ -335,6 +338,15 @@ export function createGruntBrain(): Brain {
        * has been there (0xFFBF, 0x445481). */
       const listOn = (mask: number): Plan | null => {
         rethinks = rethought(rethinks, me)
+        // The reset 0x444380 inside it clears the late drop's latch
+        // (0x44444D) and the press (0x444409; 0x444700 clears `[ai+0x460]`).
+        dropped = false
+        fired = false
+        return listed(mask)
+      }
+      /** The list-and-sort alone, with no reset and no count: the think
+       * 0x441860 with `[ai+0x110]` already set (0x441874..0x44187C). */
+      const listed = (mask: number): Plan | null => {
         const sorted = thinkList({
           world,
           me: self,
@@ -367,34 +379,48 @@ export function createGruntBrain(): Brain {
         return null
       }
       /**
-       * **The give-up 0x449FC0(0)** (`ai/walk.md` § The turn): the next target
-       * off the list, and a re-think on it with 0x2043. With the list spent,
-       * a pig inside re-thinks to get out and any other on the nearest enemy
-       * with 0x20000 — kinds this build prices 0 (#566, #489) — and then it
-       * skips.
+       * **The re-think 0x444740 with kind 0x20000** (`ai/late-drop.md` § The
+       * re-think): what can be used from where the pig stands, on the target.
+       * An empty list (0x444774..0x4447D9) on a friend takes the head of the
+       * enemy list, `[ai+0x4FC]` one back, and the think after it lists with
+       * the full mask with no reset, so the latch stays set; none found there
+       * is SKIP TURN (0x441914). On anything else it is the give-up
+       * 0x449FC0(1): SKIP TURN.
        */
-      const giveUpTarget = (): Plan | null => {
-        chosen = giveUp(enemies, chosen === null ? null : chosen.id)
-        if (chosen === null) {
+      const standRethink = (): Plan | null => {
+        const stand = listOn(Kind.Stand)
+        if (stand !== null) return stand
+        if (!friendTarget()) {
           spent = true
           return null
         }
-        return listOn(GIVE_UP_MASK) ?? emptied()
+        if (rethinks !== null) rethinks = { count: rethinks.count - 1, from: rethinks.from }
+        chosen = pickOff(enemies, true)
+        const found = chosen === null ? null : listed(THINK_MASK)
+        if (found === null) spent = true
+        return found
       }
-
-      // **AT THE CRATE** — kind 0x40's arm (lib/game/crateWalk.ts): its walk
-      // done, it is there, and it takes a new target off the picker
-      // (0x448F70(pig, 0), 0x44544B) and thinks again with every kind but the
-      // crates (0xFFBF, 0x445481).
-      const crateThere = (): void => {
-        chosen = pickOff(enemies, false)
-        // `[pig+0x7C]` = 1 and `[pig+0x80]` the new target (0x445454,
-        // 0x445464; lib/game/walkMemory.ts).
-        memory.dealt.set(me.id, chosen === null ? null : chosen.id)
-        cratesOff = true
-        plan = null
+      /**
+       * **The give-up 0x449FC0(0)** (`ai/inside.md` § A failed plan, and the
+       * give-up): the next target off the list, and a re-think on it with
+       * 0x2043. With the list spent, a pig inside with a slot of 19..34 that
+       * has an amount (0x44A990) re-thinks to get out, kinds this build prices
+       * 0 (#566), and skips; any other takes the head of the enemy list,
+       * `[ai+0x3CC]`, for a re-think with 0x20000 — unless the plan last
+       * dropped, `dropping`, was of that kind already — and only then skips
+       * (0x44A042..0x44A0B5).
+       */
+      const giveUpTarget = (dropping: Kind): Plan | null => {
+        chosen = giveUp(enemies, chosen === null ? null : chosen.id)
+        if (chosen !== null) return listOn(GIVE_UP_MASK) ?? emptied()
+        const lobs = me.carrying.some((slot) => slot.skill >= 19 && slot.skill <= 34 && slot.amount !== 0)
+        if ((me.inside !== null && lobs) || dropping === Kind.Stand) {
+          spent = true
+          return null
+        }
+        chosen = enemies.entries[0] ?? null
+        return standRethink()
       }
-      if (plan !== null && planEntry(plan).deed.kind === Kind.Crate && armWalked) crateThere()
 
       // A target gone from the field — killed while the turn was on — is
       // given up for the next entry of the list (lib/game/targetPick.ts).
@@ -412,6 +438,43 @@ export function createGruntBrain(): Brain {
         armWalked = false
         arrived = false
       }
+
+      // **THE LATE DROP** (`ai/late-drop.md` § The gate, 0x44165C..0x4416CB),
+      // on a step with a plan, before its arm runs: with 500 hundredths or
+      // less left (800 inside a building or a vehicle), no late drop since
+      // the last re-think, FIRE not pressed for the plan, nothing in hand and
+      // the pig not swimming, ANY plan is dropped for the re-think with kind
+      // 0x20000, the latch is set, and the step does nothing more. The seat
+      // cuts an order still going at the same moment (lib/game/battle/
+      // machine.ts, `lateDroppable`).
+      if (
+        plan !== null &&
+        !dropped &&
+        !fired &&
+        me.holding === null &&
+        !world.swimming &&
+        lateInTurn(world.timeLeft, me.inside !== null)
+      ) {
+        plan = standRethink()
+        dropped = true
+        freshEntry()
+        return say('late', { kind: 'watch' })
+      }
+
+      // **AT THE CRATE** — kind 0x40's arm (lib/game/crateWalk.ts): its walk
+      // done, it is there, and it takes a new target off the picker
+      // (0x448F70(pig, 0), 0x44544B) and thinks again with every kind but the
+      // crates (0xFFBF, 0x445481).
+      const crateThere = (): void => {
+        chosen = pickOff(enemies, false)
+        // `[pig+0x7C]` = 1 and `[pig+0x80]` the new target (0x445454,
+        // 0x445464; lib/game/walkMemory.ts).
+        memory.dealt.set(me.id, chosen === null ? null : chosen.id)
+        cratesOff = true
+        plan = null
+      }
+      if (plan !== null && planEntry(plan).deed.kind === Kind.Crate && armWalked) crateThere()
+
       if (plan === null && !spent) {
         // **THE THINK** (0x441860): the list-and-sort with the full mask
         // 0x27D3 on the target, and the plan its head.
@@ -452,9 +515,9 @@ export function createGruntBrain(): Brain {
         exhausted++
         if (exhausted >= 2) {
           memory.dealt.set(me.id, chosen === null ? null : chosen.id)
-          plan = giveUpTarget()
+          plan = giveUpTarget(entry.deed.kind)
         } else if (me.inside !== null && me.inside.mount === 'building') {
-          plan = giveUpTarget()
+          plan = giveUpTarget(entry.deed.kind)
         } else {
           plan = listOn(RETRY_MASK) ?? emptied()
         }
@@ -511,15 +574,33 @@ export function createGruntBrain(): Brain {
         // (0x444F82..0x444F96), then the blow (0x444FA5..0x444FB8).
         if (blowTooHigh(me, target)) return dropPlan('blow-too-high')
         if (me.holding !== skill) return say('hold', { kind: 'hold', skill })
-        return say('strike', { kind: 'fire' })
+        return pressFire('strike', { kind: 'fire' })
       }
 
-      if (entry.deed.kind !== Kind.Shot) throw new Error(`no arm carries out a kind-${entry.deed.kind} plan`)
+      /** **Kind 0x20000, the late drop's plan** (`ai/late-drop.md` § A list:
+       * the plan that runs, the arm 0x4454A0): a shot or a heal from where
+       * the pig stands. It never walks. */
+      const stand = entry.deed.kind === Kind.Stand
+      if (!stand && entry.deed.kind !== Kind.Shot) throw new Error(`no arm carries out a kind-${entry.deed.kind} plan`)
+      if (stand) {
+        // On foot with a round of 39..49 — a mount's, the pig no longer
+        // inside — it re-thinks with 0x20000 again (0x445578..0x445592).
+        if (me.inside === null && skill >= 39 && skill <= 49) {
+          plan = standRethink()
+          freshEntry()
+          return say('stand-again', { kind: 'watch' })
+        }
+        // 52 HEALING HANDS is aimed as a grenade is lobbed and kept only when
+        // that throw would land within 256 of the friend (`ai/late-drop.md`
+        // § 52 HEALING HANDS through the aim): the exe's lobbed solver, which
+        // is not built (docs/facts/computer-aim.md).
+        if (skill === SKILL.HEALING_HANDS) throw new Error('52 HEALING HANDS from where the pig stands needs the lobbed solver')
+      }
 
       // **A SHOT, kind 1, WALKS THE EXE'S WAY** (lib/game/shotWalk.ts): to the
       // first of the exe's choosers to answer, then it fires from wherever
       // the walk ended. The walk comes first, wet or dry.
-      if (!shotWalked) {
+      if (!stand && !shotWalked) {
         shotWalked = true
         if (walksToShoot(world)) {
           const engine = me.fallback
@@ -542,8 +623,8 @@ export function createGruntBrain(): Brain {
       const lobbed = lobOf(skill) !== null
 
       // Only a GUN's shot travels the flat line a friend can stand in; a lob
-      // clears heads.
-      const friend = lobbed ? null : inTheWay(me, target, world.friends)
+      // clears heads. Kind 0x20000 never steps aside: its arm has no walk.
+      const friend = lobbed || stand ? null : inTheWay(me, target, world.friends)
 
       // A friend in the way with nowhere to step is a pass — asked BEFORE the
       // hands, or a grounded pig flip-flops between the weapon and SKIP TURN.
@@ -577,6 +658,10 @@ export function createGruntBrain(): Brain {
         thrown = { entry, aim }
       }
       const throwAim = lobbed && thrown !== null ? thrown.aim : null
+
+      // Kind 0x20000 aimed: until FIRE is pressed `[pig+0x80]` is the target
+      // (0x4457F3..0x44580F; lib/game/walkMemory.ts).
+      if (stand) memory.dealt.set(me.id, target.id)
 
       // THE AIM ERROR, the exe's (lib/game/aimError.ts; `ai/aim-error.md`
       // § 0x446DF0). Rolled once for the skill.
@@ -621,7 +706,7 @@ export function createGruntBrain(): Brain {
           return say('pitch', { kind: 'aimTo', angle: wanted })
         }
       }
-      if (throwAim === null) return say('fire', { kind: 'fire' })
+      if (throwAim === null) return pressFire('fire', { kind: 'fire' })
       // The solved gauge, pushed — in the gauge's own units of 0xFFF, where
       // the exe's clamp works (lib/game/aimError.ts, `pushedCharge`).
       const solvedCharge = throwAim.charge * GAUGE_FULL
@@ -630,9 +715,10 @@ export function createGruntBrain(): Brain {
       // The press is PLANNED here, before the button goes down: the dry run's
       // flight, stretched as the charge was.
       press = throwAim.flight * (solvedCharge > 0 ? charge / solvedCharge : 1)
-      return say('fire', { kind: 'fire', charge: charge / GAUGE_FULL })
+      return pressFire('fire', { kind: 'fire', charge: charge / GAUGE_FULL })
     },
     explain: () => thought,
+    lateDroppable: () => plan !== null && !dropped && !fired,
     reset() {
       grounded = false
       refusals = 0
@@ -649,7 +735,8 @@ export function createGruntBrain(): Brain {
       handed = false
       lastCrates = null
       shotWalked = false
-      late = false
+      dropped = false
+      fired = false
       list = null
       chosen = null
       spent = false

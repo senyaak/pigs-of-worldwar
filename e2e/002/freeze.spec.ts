@@ -45,7 +45,8 @@ const passing = (game: Game): BrainPort => {
   let answer: Decision | null = null
   return {
     ask() {
-      answer = { order: passOrder(game.currentPig.holding), thought: null }
+      // A pass is no plan: nothing for the late drop to cut.
+      answer = { order: passOrder(game.currentPig.holding), thought: null, lateDroppable: false }
     },
     answer() {
       const given = answer

@@ -17,6 +17,8 @@ import {
 } from '../src/lib/game/grunt'
 import { lobAim } from '../src/lib/game/lobAim'
 import { PILLBOX } from '../src/lib/game/targetPick'
+import { Kind } from '../src/lib/game/lister'
+import { rowDamage } from '../src/lib/game/shotPrice'
 import { fromExeY } from '../src/lib/game/terrain'
 import { BLAST_CORE } from '../src/lib/game/grenade'
 import type { AiWorld, FieldPig, Seen } from '../src/lib/game/ai'
@@ -367,23 +369,181 @@ test('from inside a building a shot never walks, and is the building’s own rou
   ).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
 })
 
-test('LATE in the turn the plan is given up for nothing', { tag: '@nodata' }, () => {
-  // exe: ai/walk.md § The turn, 0x44165C..0x441689 — 500 hundredths or less
-  // left, 800 inside a vehicle or a building, and the plan is dropped for a
-  // re-think on heals of its own side, which this brain does not price.
-  expect(createGruntBrain().decide(world({ holding: SKILL.RIFLE, timeLeft: 5 }))).toEqual({ kind: 'watch' })
-  expect(afterWalk(createGruntBrain(), world({ holding: SKILL.RIFLE, timeLeft: 5.1 })).kind).toBe('fire')
-  expect(
-    createGruntBrain().decide(
-      world({ holding: SKILL.RIFLE, timeLeft: 8, inside: { id: 9, mount: 'vehicle', kind: 0, magazine: [] } })
-    )
-  ).toEqual({ kind: 'watch' })
-  // Once given up, the turn stays given up; a new turn forgets it.
+/** The late drop's scene: a foe 9000 up the axis, the line of the last shot
+ * walled off, so the turn's plan is a walk to shoot (the walk spec above). */
+const FAR = { foes: [foe({ z: 9000 })], cells: OPEN_CELLS, tiles: LINE_WALLED, maxHealth: HALF_HEALTH }
+
+/** (50 − d / 512) × 100 at 9000: 9000 / 512 is 17 to zero
+ * (exe: ai/late-drop.md, 0x443F39..0x443F59). */
+const NEAR_9000 = (50 - 17) * 100
+
+/** The kinds, skills and prices of the last decision's list. */
+const standList = (brain: ReturnType<typeof createGruntBrain>): { kind: number; skill: number; price: number }[] =>
+  (brain.explain?.()?.candidates ?? []).map(({ kind, skill, price }) => ({ kind, skill, price }))
+
+test('R1: WHEN 5 s or less are left with nothing in hand THEN whatever plan it has is dropped', { tag: '@nodata' }, () => {
   const brain = createGruntBrain()
-  brain.decide(world({ holding: SKILL.RIFLE, timeLeft: 5 }))
-  expect(brain.decide(world({ holding: SKILL.RIFLE, timeLeft: 30 }))).toEqual({ kind: 'watch' })
-  brain.reset()
-  expect(afterWalk(brain, world({ holding: SKILL.RIFLE })).kind).toBe('fire')
+  expect(brain.decide(world({ ...FAR, timeLeft: 30 })).kind).toBe('walkPath')
+  expect(brain.lateDroppable()).toBe(true)
+  // A hundredth over 5 s the plan goes on: the walk was walked, the shot is next.
+  expect(brain.decide(world({ ...FAR, timeLeft: 5.01, previous: 'done' })).kind).toBe('hold')
+  // exe: ai/late-drop.md § The gate, 0x44165C..0x4416B2 — 500 hundredths or
+  // less left, no drop since the last re-think, FIRE not pressed
+  // (0x441693), nothing in hand (0x44169B), not swimming (0x470160): the
+  // re-think with 0x20000 (0x4416B4..0x4416BF), the latch set (0x4416C4) and
+  // the step answers nothing (0x4416CB).
+  const late = createGruntBrain()
+  late.decide(world({ ...FAR, timeLeft: 30 }))
+  expect(late.decide(world({ ...FAR, timeLeft: 5 }))).toEqual({ kind: 'watch' })
+  expect(late.explain?.()?.rung).toBe('late')
+  // exe: 0x443F19..0x443F59 — the rifle at 9000: a quarter of its row and
+  // (50 − 17) × 100; not lobbed.
+  expect(standList(late)).toEqual([{ kind: Kind.Stand, skill: SKILL.RIFLE, price: Math.trunc(rowDamage(SKILL.RIFLE) / 4) + NEAR_9000 }])
+  expect(late.lateDroppable(), 'the latch').toBe(false)
+})
+
+test('R1: the gate stays shut with something in hand, in the water or with FIRE pressed', { tag: '@nodata' }, () => {
+  // exe: ai/late-drop.md § The gate — `[game+0x458]` not 0 (0x44169B).
+  const holding = createGruntBrain()
+  holding.decide(world({ ...FAR, timeLeft: 30 }))
+  holding.decide(world({ ...FAR, timeLeft: 5, holding: SKILL.RIFLE }))
+  expect(holding.explain?.()?.rung).not.toBe('late')
+  // exe: 0x4416A3..0x4416B2 — the clip 5, 6 or 0x4A: a swimmer swimming.
+  const swimming = createGruntBrain()
+  swimming.decide(world({ ...FAR, timeLeft: 30, swims: true }))
+  swimming.decide(world({ ...FAR, timeLeft: 5, swims: true, swimming: true }))
+  expect(swimming.explain?.()?.rung).not.toBe('late')
+  // exe: 0x441693 — `[ai+0x45C]`, FIRE pressed for the plan: shut until a
+  // re-think's reset (0x444409).
+  const fired = createGruntBrain()
+  expect(afterWalk(fired, world({ holding: SKILL.RIFLE }))).toEqual({ kind: 'fire' })
+  expect(fired.lateDroppable()).toBe(false)
+  fired.decide(world({ timeLeft: 5 }))
+  expect(fired.explain?.()?.rung).not.toBe('late')
+})
+
+test('R1: inside a building or a vehicle the drop comes at 8 s', { tag: '@nodata' }, () => {
+  // exe: ai/late-drop.md § The gate, 0x44165C..0x441689 — + 0x12C when
+  // `[pig+0x170]` is set: 800 hundredths.
+  const pillbox = { id: 9, mount: 'building' as const, kind: PILLBOX, magazine: [{ skill: 45, amount: 3 }] }
+  const scene = { inside: pillbox, foes: [foe({ z: 9000 })] }
+  const early = createGruntBrain()
+  early.decide(world({ ...scene, timeLeft: 30 }))
+  early.decide(world({ ...scene, timeLeft: 8.01 }))
+  expect(early.explain?.()?.rung).not.toBe('late')
+  const late = createGruntBrain()
+  late.decide(world({ ...scene, timeLeft: 30 }))
+  expect(late.decide(world({ ...scene, timeLeft: 8 }))).toEqual({ kind: 'watch' })
+  expect(late.explain?.()?.rung).toBe('late')
+  // exe: ai/late-drop.md § What it lists — inside, each cell of the
+  // magazine; 45 is not lobbed.
+  expect(standList(late)).toEqual([{ kind: Kind.Stand, skill: 45, price: Math.trunc(rowDamage(45) / 4) + NEAR_9000 }])
+  // On foot, 8 s left is not late.
+  const foot = createGruntBrain()
+  foot.decide(world({ ...FAR, timeLeft: 30 }))
+  foot.decide(world({ ...FAR, timeLeft: 8, previous: 'done' }))
+  expect(foot.explain?.()?.rung).not.toBe('late')
+})
+
+test('R1: WHEN it has re-thought THEN the drop can happen again in the same turn', { tag: '@nodata' }, () => {
+  const pillbox = { id: 9, mount: 'building' as const, kind: PILLBOX, magazine: [{ skill: 45, amount: 3 }] }
+  const brain = createGruntBrain()
+  brain.decide(world({ inside: pillbox, foes: [foe({ z: 9000 })], timeLeft: 30 }))
+  brain.decide(world({ inside: pillbox, foes: [foe({ z: 9000 })], timeLeft: 8 }))
+  expect(brain.explain?.()?.rung).toBe('late')
+  // Dropped, the latch holds the gate shut for the plan the drop made.
+  expect(brain.lateDroppable()).toBe(false)
+  // exe: ai/late-drop.md § A list — on foot with a round of 39..49 the arm
+  // re-thinks with 0x20000 (0x445578..0x445592): the PILLBOX's 45, the pig
+  // now out of it. That re-think lists the rifle of its own kit.
+  expect(brain.decide(world({ foes: [foe({ z: 9000 })], timeLeft: 5 }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('stand-again')
+  expect(standList(brain)).toEqual([{ kind: Kind.Stand, skill: SKILL.RIFLE, price: Math.trunc(rowDamage(SKILL.RIFLE) / 4) + NEAR_9000 }])
+  // exe: ai/late-drop.md § The latch — its reset cleared `[ai+0x494]`
+  // (0x44444D), so the next step drops that plan too.
+  expect(brain.lateDroppable()).toBe(true)
+  expect(brain.decide(world({ foes: [foe({ z: 9000 })], timeLeft: 5 }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('late')
+})
+
+test('R2: WHEN the target is an enemy THEN the best-priced shot is fired from where the pig stands', { tag: '@nodata' }, () => {
+  const kit = [
+    { skill: SKILL.RIFLE, amount: UNLIMITED },
+    { skill: SKILL.GRENADE, amount: 3 }
+  ]
+  const brain = createGruntBrain()
+  brain.decide(world({ ...FAR, carrying: kit, timeLeft: 30 }))
+  expect(brain.decide(world({ ...FAR, carrying: kit, timeLeft: 5 }))).toEqual({ kind: 'watch' })
+  // exe: ai/late-drop.md § What it lists, and the price — the grenade is
+  // lobbed, +1000 (0x443F13), its row 0xF00 / 4; the rifle its row / 4; the
+  // list highest first (0x4419BA..0x4419C9).
+  expect(standList(brain)).toEqual([
+    { kind: Kind.Stand, skill: SKILL.GRENADE, price: 1000 + 0xf00 / 4 + NEAR_9000 },
+    { kind: Kind.Stand, skill: SKILL.RIFLE, price: Math.trunc(rowDamage(SKILL.RIFLE) / 4) + NEAR_9000 }
+  ])
+  // exe: ai/late-drop.md § A list: the plan that runs — the arm 0x4454A0
+  // never walks: it aims from where the pig stands and fires.
+  let holding: number | null = null
+  let heading = 0
+  let aim = 0
+  const orders: Order[] = []
+  for (let step = 0; step < 6; step++) {
+    const order = brain.decide(world({ ...FAR, carrying: kit, timeLeft: 4, holding, heading, aim }))
+    orders.push(order)
+    if (order.kind === 'hold') holding = order.skill
+    else if (order.kind === 'turnTo') heading = order.heading
+    else if (order.kind === 'aimTo') aim = order.angle
+    else break
+  }
+  expect(orders[0]).toEqual({ kind: 'hold', skill: SKILL.GRENADE })
+  expect(orders.some((order) => order.kind === 'walkPath' || order.kind === 'walkTo')).toBe(false)
+  expect(orders.at(-1)?.kind).toBe('fire')
+})
+
+test('R2: WHEN nothing can be listed THEN the turn is skipped', { tag: '@nodata' }, () => {
+  // A foe 40000 off: the rifle's walking shot is priced, its shot from where
+  // the pig stands is not — (50 − 78) × 100 takes it under 0
+  // (exe: ai/late-drop.md, 0x443F39..0x443F85).
+  const scene = { ...FAR, foes: [foe({ z: 40000 })] }
+  const brain = createGruntBrain()
+  brain.decide(world({ ...scene, timeLeft: 30 }))
+  expect(brain.decide(world({ ...scene, timeLeft: 5 }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('late')
+  expect(standList(brain)).toEqual([])
+  // exe: ai/late-drop.md § An empty list — an enemy target: the give-up
+  // 0x449FC0(1), whose request for 65 SKIP TURN comes on the next step
+  // (0x44155A..0x44156E).
+  expect(brain.decide(world({ ...scene, timeLeft: 5 }))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+  expect(brain.decide(world({ ...scene, timeLeft: 4, holding: SKILL.SKIP_TURN }))).toEqual({ kind: 'fire' })
+})
+
+test('the give-up with its list spent re-thinks on the head with 0x20000, once', { tag: '@nodata' }, () => {
+  // A pig in a PILLBOX whose one round (a rifle's, the fixture's) cannot
+  // make the aim's test flight past a wall: the kind-1 plan answers −2.
+  const wall: Obstacle = {
+    id: 1, x: 0, z: 2093, top: -200, bottom: 0, halfX: 100, halfZ: 50, turn: 0, sloped: false, surface: null
+  }
+  const pillbox = { id: 9, mount: 'building' as const, kind: PILLBOX, magazine: [{ skill: SKILL.RIFLE, amount: 3 }] }
+  const scene = { inside: pillbox, carrying: [], foes: [foe({ z: 3000 })], solids: [wall], holding: SKILL.RIFLE }
+  const brain = createGruntBrain()
+  expect(brain.decide(world(scene))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('gun-no-line')
+  // exe: ai/inside.md § A failed plan, and the give-up — in a building the
+  // give-up runs at once (0x44178F); no next target (0x44A01C), no slot of
+  // 19..34 (0x44A990), so the head becomes the target and a re-think with
+  // 0x20000 runs (0x44A092..0x44A0B5): the same round from where it sits.
+  expect(standList(brain).map(({ kind, skill }) => ({ kind, skill }))).toEqual([{ kind: Kind.Stand, skill: SKILL.RIFLE }])
+  // That plan fails the same test; the plan last dropped was of kind
+  // 0x20000 (0x44A092), so the give-up skips.
+  expect(brain.decide(world(scene))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('gun-no-line')
+  expect(brain.decide(world(scene))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+  // exe: 0x44A042..0x44A053 — inside with a slot of 19..34 that has an
+  // amount it re-thinks to get out, which this build prices 0 (#566): skip.
+  const lobbing = createGruntBrain()
+  const heavy = { ...scene, carrying: [{ skill: SKILL.GRENADE, amount: 1 }] }
+  lobbing.decide(world(heavy))
+  expect(lobbing.decide(world(heavy))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
 })
 
 test('in range but facing away: turn onto the bearing first', { tag: '@nodata' }, () => {

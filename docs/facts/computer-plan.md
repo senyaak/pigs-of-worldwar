@@ -35,14 +35,14 @@ of each, and the order they are tried in. Whom it goes for is
   nearest enemy and thinks again; with an enemy, or no target, the turn ends
   in SKIP TURN (`ai/walk.md` § The think, 0x4418B5..0x441929;
   `ai/late-drop.md` § An empty list). `lib/game/grunt.ts`.
-- `[gap]` **Only a shot is priced.** A blow, a heal and a crate
-  ([#565](https://github.com/senyaak/pigs-of-worldwar/issues/565)), getting
-  into and out of a building or a vehicle
+- `[gap]` **Only a shot and the late drop's list are priced.** A blow, a heal
+  and a crate ([#565](https://github.com/senyaak/pigs-of-worldwar/issues/565)),
+  getting into and out of a building or a vehicle
   ([#566](https://github.com/senyaak/pigs-of-worldwar/issues/566)), the
-  special kit ([#567](https://github.com/senyaak/pigs-of-worldwar/issues/567)),
-  the target once more and the late drop's list are priced 0, so none of them
-  is kept: a computer pig neither strikes, heals, fetches a crate, gets in or
-  out, nor uses its charges, jetpack or air calls. The map's buildings and
+  special kit ([#567](https://github.com/senyaak/pigs-of-worldwar/issues/567))
+  and the target once more are priced 0, so none of them is kept: a computer
+  pig neither strikes, heals, fetches a crate, gets in or out, nor uses its
+  charges, jetpack or air calls. The map's buildings and
   vehicles are not in the brain's facts yet, which changes nothing while their
   price is 0.
 
@@ -61,6 +61,29 @@ of each, and the order they are tried in. Whom it goes for is
   time ends in SKIP TURN ([#594](https://github.com/senyaak/pigs-of-worldwar/issues/594)). `lib/game/grunt.ts`, `dropPlan`.
 - `[exe]` The shot's walk is walked once a turn, whatever plan comes after:
   `[ai+0x47C]` is cleared only by the turn's first think (0x444546).
+- `[exe]` When the give-up finds no next target, a pig inside with a slot of
+  19..34 that has an amount re-thinks to get out (priced 0 here,
+  [#566](https://github.com/senyaak/pigs-of-worldwar/issues/566)); any other
+  makes the head of its enemy list the target and re-thinks with the late
+  drop's kind 0x20000 — unless the plan it last dropped was of that kind —
+  and only then skips (`ai/inside.md` § A failed plan, and the give-up, step
+  3, 0x44A042..0x44A0B5). `giveUpTarget` in `lib/game/grunt.ts`.
+
+## The price of the late drop's list
+
+`lib/game/standPrice.ts`, the scorer's kind 0x20000 read whole
+(`ai/late-drop.md` § What it lists, and the price, 0x443E32..0x443F5D).
+
+- `[exe]` **A quarter of the damage of the skill's row**, a half for 31 and
+  32, the same rows as a shot's; 52 HEALING HANDS carries the GRENADE's row
+  412, 17 MEDIC DART a row of damage 0.
+- `[exe]` **+1000 for a lob** (19..34, 39..44, 47..49), and +1500 for 39 in a
+  BIG_GUN at any range.
+- `[exe]` **+ (50 − d / 512) × 100**, `d` the distance to the target held to
+  16 bits: nothing at 25600, less beyond it, and a target far enough off
+  prices every deed out, so the list is empty.
+- `[exe]` 31 and 32 are not offered in the campaign before round 15 unless
+  just picked up (0x443EAD..0x443ED8).
 
 ## The price of a shot
 
