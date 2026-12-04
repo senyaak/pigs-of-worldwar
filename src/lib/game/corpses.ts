@@ -11,7 +11,8 @@
 // set only at the 6 → 7 edge, once the body is at rest and the turn manager
 // has noticed (0x46f732; in water it is clip 74 there). WHEN the world
 // counts as still is the battle's answer (`stageStill`, lib/game/battle.ts —
-// the walk-away's swimmers included). Then the clip runs through where the
+// the walk-away's swimmers included). In wet water the corpse does not wait
+// for it: its feet down are the edge (`damage/dying-body.md`, 0x46F5C7..0x46F614). Then the clip runs through where the
 // body lies — no pig code moves it while it plays — unless a blast woke the
 // body and it dies in wet water: then the physics carries it down through the
 // bed for the whole clip (`damage/dying-body.md`, `CorpseFall`). The corpse
@@ -25,7 +26,7 @@
 // in; `dying`, `blasted` and `remains` out. What the boots LOOK like is the
 // renderer's (three/remains.ts).
 
-import { ANIM, DRAG_TAU, FALL_TAU, TERMINAL_FALL, inWater } from './locomotion'
+import { ANIM, DRAG_TAU, FALL_TAU, TERMINAL_FALL, feetDownAt, inWater } from './locomotion'
 import { FRAME_SECONDS, fromExeFrames } from './ballistics'
 import { BEAT_QUIET_FRAMES } from './aftermath'
 import { blastReach } from './grenade'
@@ -258,6 +259,16 @@ export interface Corpses {
    * 0x40A309): such a corpse falls through the bed if it dies in wet water.
    */
   claim(pig: Pig, atOnce: DeathKind | null, woken: boolean): void
+  /**
+   * A blast's sweep has reached this body: a corpse still RIDING (the exe's
+   * state 6) is woken like a living pig the blast kills, and the answer is
+   * true. The sweep's candidates are the bodies without bit 0 of
+   * `[body+0x44]`, which only the 6 → 7 edge sets (0x46F6F4), and the sweep
+   * wakes each (0x40A309) whatever the pig's state (`damage/dying-body.md`,
+   * `weapons/fire/phantom-sweep.md`). A corpse whose dying is on is out of
+   * the sweep, and anything else is not a corpse here: false.
+   */
+  wake(pig: Pig): boolean
   /** Burn the deaths down; once a step, after the tumbles — a corpse a blast
    * threw finishes its flight before it finishes its death. */
   update(delta: number): void
@@ -302,6 +313,10 @@ export function createCorpses(
     query: TerrainQuery
     /** Whether a blast still has this body in the air (lib/game/tumble.ts). */
     tumbling: (pig: Pig) => boolean
+    /** Stop this body's flight where it is: the water's start hands the body
+     * zero vectors (0x4A9EE0 at 0x46F614, `damage/dying-body.md`), the battle's
+     * `still`. */
+    still: (pig: Pig) => void
     /** Whether the STAGE IS STILL — nothing in flight anywhere, nobody
      * swimming for the shore — the battle's word (`stageStill`,
      * lib/game/battle.ts), and the gate the dying clip waits behind. */
@@ -353,9 +368,9 @@ export function createCorpses(
    * phantom collision sphere — and `Pig::OnHitObject`'s effect arm
    * (`0x4778ae` → `0x477c22`) runs the ordinary falloff and calls
    * `TakeDamage(amount, 0)`. Kind 0, so a corpse's blast can overkill the
-   * next pig and GIB it in turn. It cannot touch the dead: `TakeDamage`
-   * returns at once for states 6, 7 and 8 (`0x467ac9`), and `burst` skips
-   * `isDead` for the same reason.
+   * next pig and GIB it in turn. It cannot hurt the dead: `TakeDamage`
+   * returns at once for states 6, 7 and 8 (`0x467ac9`), and `burst` deals
+   * them nothing; a corpse still riding is only woken and thrown (`wake`).
    *
    * Two things are NOT the exe's and both are already this engine's rule.
    * The exe's corpse blast writes no impulse at all — neither velocity
@@ -420,17 +435,32 @@ export function createCorpses(
         const one = dying[i]
         const { pig } = one
         if (one.riding) {
-          // Still the blow's business — its own flight first, then the rest
-          // of the world: the swimmers ashore, everything at rest. Anything
-          // still moving starts the quiet over.
-          if (world.tumbling(pig) || !world.cleared()) {
-            one.quiet = DEATH_QUIET
-            continue
+          const { x, y, z } = pig.position
+          // IN THE WATER the corpse marks itself: the state-6 arm, finding the
+          // feet down (`feetDownAt`, 0x479B30's flag) on a wet tile, sets
+          // `[pig+0x233]` and hands the body zero vectors (0x46F5C7..0x46F614,
+          // `damage/dying-body.md`), so the dying starts on that update,
+          // whatever the rest of the field is doing — no stillness, no quiet.
+          // A body still FLYING is the flight's first (the arm returns while
+          // `[pig+0x21C]` is up, 0x46F4EF..0x46F4F7); a WOKEN one is not
+          // flying, the physics carries it, so its flight here is no bar.
+          const flying = world.tumbling(pig) && !one.woken
+          const drowning = !flying && feetDownAt(world.query, x, y, z) && inWater(world.query, x, z, y)
+          if (drowning) {
+            world.still(pig)
+          } else {
+            // Still the blow's business — its own flight first, then the rest
+            // of the world: the swimmers ashore, everything at rest. Anything
+            // still moving starts the quiet over.
+            if (world.tumbling(pig) || !world.cleared()) {
+              one.quiet = DEATH_QUIET
+              continue
+            }
+            // …and then the beat of QUIET on top of the stillness, which is
+            // what separates the blow from the dying (DEATH_QUIET above).
+            one.quiet -= delta
+            if (one.quiet > 0) continue
           }
-          // …and then the beat of QUIET on top of the stillness, which is
-          // what separates the blow from the dying (DEATH_QUIET above).
-          one.quiet -= delta
-          if (one.quiet > 0) continue
           one.riding = false
           // WHERE it ended is what it dies in: a body thrown off a deck
           // drowns in the bay, not on the bridge it was hit on.
@@ -476,6 +506,13 @@ export function createCorpses(
         finish(pig, one.kind)
         dying.splice(i, 1)
       }
+    },
+
+    wake(pig) {
+      const one = dying.find((corpse) => corpse.pig === pig)
+      if (one === undefined || !one.riding) return false
+      one.woken = true
+      return true
     },
 
     live: () => dying.length,

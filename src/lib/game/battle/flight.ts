@@ -132,6 +132,22 @@ export const fling = (
 }
 
 /**
+ * A body's flight STOPPED where it is (`Battle.still`): the acting pig's on
+ * `state.loco`, anybody else's in `tumbles`. What a corpse's dying in the water
+ * asks for when it starts, the exe's 0x4A9EE0 handing the body zero vectors
+ * (0x46F614, `damage/dying-body.md`; lib/game/corpses.ts).
+ */
+export const still = (core: BattleCore, pig: Pig): void => {
+  const { game, tumbles, state } = core
+  if (pig !== game.currentPig) {
+    tumbles.drop(pig)
+    return
+  }
+  state.loco.airborne = null
+  state.loco.getUp = 0
+}
+
+/**
  * A pig LET GO by a SPECIAL OPS airship (`Battle.airDrop`): put with its soles
  * `at`, facing `heading`, and falling at the ten a frame straight down that
  * `Pig::DropFromAirship` sets (0x471640, `objects/airship.md`;
