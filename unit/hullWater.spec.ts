@@ -197,9 +197,11 @@ test.describe('R2 Sinking: a TANK or CARRY on water loses one point a frame, qui
     one.frame()
     // exe: 0x49A2D8..0x49A2E4 — the 150th call leaves 0: wrecked, and the
     // update's own test (0x49ABB9) makes the wreck in that frame
-    // (objects/vehicle-wreck.md § The wreck): the bang, then its blast.
+    // (objects/vehicle-wreck.md § The wreck): the bang, then its blast, id
+    // 0x43, quiet (0x49ACC3), radius 0x800 and force 0x5DC
+    // (lib/game/hullWreck.ts, `HULL_WRECK`).
     expect(one.events).toContainEqual({ kind: 'wrecked', building: 1, at: before })
-    expect(one.events).toContainEqual({ kind: 'blasted', at: before, effect: 0x43, quiet: true })
+    expect(one.events).toContainEqual({ kind: 'blasted', at: before, effect: 0x43, radius: 0x800, force: 0x5dc, quiet: true })
     expect(one.hulls.standing()).toEqual([])
     expect(one.indoors.all()).toEqual([])
   })
