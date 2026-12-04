@@ -211,6 +211,11 @@ export interface DebugHooks {
   laidMines(): { name: string; x: number; y: number; z: number; box: { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } }[]
   /** Take the laid mines' meshes off the picture, or put them back. */
   paintLaid(live: boolean): void
+  /** Every shadow on the scene: who cast it, the centre of its square on the
+   * ground, world space, and its side (three/shadowArt.ts). */
+  shadows(): { of: string; x: number; y: number; z: number; side: number }[]
+  /** Take every shadow off the picture, or put them back. */
+  paintShadows(live: boolean): void
   /** The tiles wearing the mine ground for the side whose turn it is — only a
    * nearby pig of the right class lights one (three/mineGround.ts). */
   mineGround(): { col: number; row: number }[]
