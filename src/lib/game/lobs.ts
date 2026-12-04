@@ -35,6 +35,8 @@ import type { Lob, Lobbed } from './grenade'
 import { createShotChain } from './shotChain'
 import { burst, mend } from './blast'
 import type { Gas } from './gas'
+import type { Bullets } from './bullets'
+import { fanRounds } from './bulletFan'
 import type { Mines } from './mines'
 import type { BlastWorld } from './blast'
 import { HAND_BONE } from './pose'
@@ -111,6 +113,10 @@ export interface LobWorld extends BlastWorld {
   /** The poison canister's stream (lib/game/gas.ts). Optional the way `fling`
    * is: a bare spec that throws no gas needs none. */
   gas?: Gas
+  /** The guns' rounds in the air (lib/game/bullets.ts), which a SUPER
+   * GRENADE's burst lets ten of go (`Lob.fan`). Optional the way `gas` is: a
+   * bare spec that bursts no fan needs none. */
+  bullets?: Pick<Bullets, 'release'>
   /** Where the hand is (lib/game/pose.ts). */
   pose: Pose
   /** The battle's own stream (lib/game/random.ts). The fuse is thrown with a
@@ -346,6 +352,22 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       emit,
       shot.owner
     )
+    // …and a FAN of a gun's rounds after the blast: the SUPER GRENADE's ten
+    // bullets, flat and evenly round from where it burst, the thrower's
+    // (lib/game/bulletFan.ts; kind 32's arm draws its blast at 0x432ECE and
+    // makes them from 0x432F16). They are not chained behind it: the arm
+    // leaves the owner's pointer nil (`CLEARS_SEAT`), a bullet's row carries
+    // no hand-detonate flag (0x4C222D), so a press reaches none of them
+    // whichever of them the pointer is later handed to (`weapons/missiles.md`
+    // § What that makes of a press).
+    if (row.fan) {
+      if (!world.bullets) console.warn(`lobs: skill ${shot.skill} bursts into bullets and there are none to fly them`)
+      else {
+        for (const round of fanRounds(row.fan)) {
+          world.bullets.release(row.fan.round, { x: shot.x, y: shot.y, z: shot.z }, round.heading, round.aim, shot.owner)
+        }
+      }
+    }
   }
 
   /**

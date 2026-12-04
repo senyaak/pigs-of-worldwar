@@ -179,6 +179,17 @@ export interface Bullets {
    * (lib/game/barrel.ts).
    */
   fire(pig: Pig, aim: number, mounted?: Mounted): boolean
+  /**
+   * LET ONE GO from no muzzle: `skill`'s round at `at`, on `heading` (this
+   * engine's) and the exe's `aim`, credited to `owner` — what a SUPER
+   * GRENADE's burst makes, ten at a time (lib/game/bulletFan.ts). No report:
+   * the noise is the burst's own. No camera rides it either: the arm that
+   * makes them re-seats it on none (0x432E7C..0x433033 calls no camera
+   * routine, `weapons/missiles.md`), so `head` passes it by. Otherwise it is
+   * the gun's round in every way, flown and resolved by the same update.
+   * False when `skill` is not a gun.
+   */
+  release(skill: number, at: Point, heading: number, aim: number, owner: PigId | undefined): boolean
   /** One frame of every bullet in the air — and the next round of a burst,
    * on the frame it is owed. */
   update(delta: number): void
@@ -207,7 +218,8 @@ export interface Bullets {
    * touches no projectile.
    */
   cut(pig: PigId): void
-  /** Where the newest one is, for the camera to ride — null when none is up. */
+  /** The newest one out of a MUZZLE, for the camera to ride — null when none
+   * is up. One `release` let go is never it. */
   head(): Shot | null
   clear(): void
 }
@@ -217,6 +229,8 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   /** The DARTS among them, by the shot's name: what their frame step keeps
    * (lib/game/dart.ts). */
   const flights = new Map<Shot['id'], DartFlight>()
+  /** The ones `release` let go, by name: the camera rides none of them. */
+  const released = new Set<Shot['id']>()
   /** Names them in the order they were fired, which is the same on any machine
    * stepping the same battle. */
   let named = 0
@@ -488,6 +502,20 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     return world.pose.boneToWorld(pig, HAND_BONE, MUZZLE[skill] ?? { x: 0, y: 0, z: 0 })
   }
 
+  /** Test a round where it is born — the muzzle, or a burst's point — and keep
+   * it unless that already ended it (`loose` has why). */
+  const launch = (shot: Shot): void => {
+    const landed = land(shot)
+    if (landed) {
+      flights.delete(shot.id)
+      released.delete(shot.id)
+      emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: landed })
+    }
+    // …and one the water put out at birth stays, to sink.
+    if (landed === 'water') douse(shot)
+    if (!landed || landed === 'water') flying.push(shot)
+  }
+
   /**
    * ONE call of the fire routine: one report, and the round — or a fan's
    * pellets — out of the muzzle at `from`. A burst makes one of these per
@@ -527,14 +555,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // first 75-odd units used to be a dead zone the shot sailed clean
       // through (play, mission 2: "пистолет в плотную использованый както
       // мимо стрельнул").
-      const landed = land(shot)
-      if (landed) {
-        flights.delete(shot.id)
-        emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: landed })
-      }
-      // …and one the water put out at the muzzle stays, to sink.
-      if (landed === 'water') douse(shot)
-      if (!landed || landed === 'water') flying.push(shot)
+      launch(shot)
     }
   }
 
@@ -561,6 +582,15 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       burst = { pig, skill, cadence, aim, mounted, clock: 0, frame: 0 }
       if (firesOn(cadence, 0)) loose(pig, skill, from, aim, mounted)
       if (cadence.noise.includes(0)) emit({ kind: 'burstNoise', skill })
+      return true
+    },
+    release(skill, at, heading, aim, owner) {
+      const shot = fireShot(skill, at, heading, aim)
+      if (!shot) return false
+      shot.id = named++
+      if (owner !== undefined) shot.owner = owner
+      released.add(shot.id)
+      launch(shot)
       return true
     },
     update(delta) {
@@ -596,7 +626,10 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         // PUT OUT: nothing steps it but the sink, and when its 25 frames are
         // up it is gone, quietly — its landing was told at the douse.
         if (shot.sink !== null) {
-          if (sinkFor(shot, shot.sink, delta)) flying.splice(i, 1)
+          if (sinkFor(shot, shot.sink, delta)) {
+            flying.splice(i, 1)
+            released.delete(shot.id)
+          }
           continue
         }
         const flight = flights.get(shot.id)
@@ -622,7 +655,10 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
           emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: done })
           // The water does not end it: it sinks first.
           if (done === 'water') douse(shot)
-          else flying.splice(i, 1)
+          else {
+            flying.splice(i, 1)
+            released.delete(shot.id)
+          }
         }
       }
     },
@@ -638,10 +674,14 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     cut(pig) {
       if (burst && burst.pig.id === pig) burst = null
     },
-    head: () => flying[0] ?? null,
+    head() {
+      for (let i = flying.length - 1; i >= 0; i--) if (!released.has(flying[i].id)) return flying[i]
+      return null
+    },
     clear() {
       flying.length = 0
       flights.clear()
+      released.clear()
       burst = null
     }
   }
