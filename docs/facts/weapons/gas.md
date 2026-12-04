@@ -82,13 +82,15 @@ for the whole side.
   itself is not built: [#495](https://github.com/senyaak/pigs-of-worldwar/issues/495).
 - `[gap]` **It stands about gormless, sneezing now and then**: any status bit
   makes the idle picker choose clip 37 three times in sixteen, else clip 32
-  (0x4721D9). The idle cycle is not modelled
-  ([gas-family.md](../../todo/gas-family.md), the afflicted stance).
+  (0x4721D9). The idle cycle is not modelled:
+  [#514](https://github.com/senyaak/pigs-of-worldwar/issues/514).
 - `[gap]` **The healing hands refuse a frozen or poisoned pig at full health**,
   where the exe's skill 53 gates on a status too (0x47BD57, 0x47BF7E): the
   hands' reach test (`lib/game/healing.ts`) looks at the deficit alone.
+  [#515](https://github.com/senyaak/pigs-of-worldwar/issues/515).
 - `[gap]` **Mode 3 also takes a poisoned pig on ten points or fewer**
   (0x48F8F2..0x48F902): the card plays and the pass kills it. The remake's
   poisoned pig dies at the top of its turn without the card.
+  [#516](https://github.com/senyaak/pigs-of-worldwar/issues/516).
 - `[gap]` **18 TRANQUILLISER DART sets the same bit** (0x47893E):
   [#49](https://github.com/senyaak/pigs-of-worldwar/issues/49).
