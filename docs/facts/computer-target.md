@@ -90,8 +90,8 @@ strays is [computer-aim.md](computer-aim.md).
   then skips or hides (`ai/inside.md`, steps 3 and 4). Those re-thinks list
   kinds priced 0 here ([#566](https://github.com/senyaak/pigs-of-worldwar/issues/566),
   [#489](https://github.com/senyaak/pigs-of-worldwar/issues/489)), so the
-  remake's pig skips; HIDE for the espionage family is not built (issue to be
-  filed).
+  remake's pig skips; HIDE for the espionage family is not built
+  ([#595](https://github.com/senyaak/pigs-of-worldwar/issues/595)).
 
 ## Not built yet
 

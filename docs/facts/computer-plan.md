@@ -58,7 +58,7 @@ of each, and the order they are tried in. Whom it goes for is
   0x2000 (0x44174F..0x4417B1, 0x449FC0); the first time a pig in a building
   does the same at once, and any other thinks again on its target with kind
   0x10000 alone (0x44178F, 0x441798). That kind is priced 0 here, so the first
-  time ends in SKIP TURN. `lib/game/grunt.ts`, `dropPlan`.
+  time ends in SKIP TURN ([#594](https://github.com/senyaak/pigs-of-worldwar/issues/594)). `lib/game/grunt.ts`, `dropPlan`.
 - `[exe]` The shot's walk is walked once a turn, whatever plan comes after:
   `[ai+0x47C]` is cleared only by the turn's first think (0x444546).
 
@@ -118,5 +118,5 @@ of each, and the order they are tried in. Whom it goes for is
 - `[gap]` **How hard and how steep a throw goes is still the brain's
   own**, solved from where the pig stands when it fires by a dry run through
   the engine's ballistics (`lib/game/lobAim.ts`): the exe's aim solver's
-  lobbed branch is not built (`ai/aim-solver.md` § The lobbed branch). A
-  throw out of reach goes at a full gauge.
+  lobbed branch is not built (`ai/aim-solver.md` § The lobbed branch;
+  [#593](https://github.com/senyaak/pigs-of-worldwar/issues/593)). A throw out of reach goes at a full gauge.
