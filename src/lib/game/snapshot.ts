@@ -221,6 +221,11 @@ export interface BattleSnapshot {
    * it is. */
   dropping: boolean
   bullets: FlightShot[]
+  /** Which of `bullets` the camera rides — its id, or null (lib/game/bullets.ts
+   * `head`). Not the array's tail: a SUPER GRENADE's fan of bullets is ridden
+   * by none, its arm re-seating the camera on no child (0x432E7C..0x433033,
+   * lib/game/bulletFan.ts). */
+  ridden: number | null
   lobs: LobShot[]
   /** Which of `lobs` the camera rides — its id, or null (lib/game/lobs.ts
    * `head`). Not the array's tail: a cluster's burst hands the seat to its

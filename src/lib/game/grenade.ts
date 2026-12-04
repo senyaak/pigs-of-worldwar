@@ -40,6 +40,7 @@ import { respondToSurface } from './contactResponse'
 import type { Touch } from './contactResponse'
 import { startSink } from './waterSink'
 import type { Sink } from './waterSink'
+import type { Fan } from './bulletFan'
 
 /**
  * What a burst throws out — the shape every scattering destructor shares.
@@ -238,6 +239,13 @@ export interface Lob {
    */
   scatter?: Scatter
   /**
+   * **What the burst lets go that is a GUN's**, or absent for every row but
+   * one: 27 SUPER GRENADE's ten bullets, fanned flat all the way round
+   * (lib/game/bulletFan.ts has the read). `lobs.ts` hands them to the bullets
+   * at the one detonation seam, after the row's own blast.
+   */
+  fan?: Fan
+  /**
    * **The SUPER AIRBURST's mark** — how many of the airbursts that burst after
    * this one draw their `marked` effect instead of their own.
    *
@@ -317,7 +325,11 @@ const LOBS: Record<number, Lob> = {
   /** 26 POISON — the canister that STREAMS (`gas` above): fifteen flat at the
    * touch, the poison bit after, and no blast at the pop. */
   26: { id: 416, kind: 28, speed: 300, fuse: 150, arming: 3, damage: 1920, blast: 512, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, gas: GasCloud.Poison },
-  27: { id: 420, kind: 32, speed: 300, fuse: 150, arming: 3, damage: 3840, blast: 1024, force: 2600, friction: 1228 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true },
+  /** 27 SUPER GRENADE — a grenade's flight and blast, then TEN BULLETS on
+   * 6 PISTOL's row (id 0x190, pushed at 0x432FEA), yaw 0, 0x199, … while
+   * under 0xFFA, level, from where it burst (`fan`; kind 32's arm 0x432E7C,
+   * `weapons/missiles.md`). */
+  27: { id: 420, kind: 32, speed: 300, fuse: 150, arming: 3, damage: 3840, blast: 1024, force: 2600, friction: 1228 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, fan: { round: 6, step: 0x199, end: 0xffa, aim: 0 } },
   /** 33 MEDICINE BALL — the MEDIC's thrown AREA heal, every field read out of
    * the exe's own row (kind 37, VA 0x4C25F8, 2026-08-28): a grenade's throw
    * (gauge, clip 19) on a BOUNCIER material (0.5/0.8 against the grenade's

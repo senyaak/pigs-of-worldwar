@@ -9,7 +9,19 @@
   chain neighbour (`weapons/missiles.md` § Which shots one press reaches).
   `CLEARS_SEAT` in `lib/game/lobs.ts`; `unit/handDetonate.spec.ts`. The
   press itself is the airburst's ([airburst.md](airburst.md)).
-- `[gap]` **It bursts as one grenade.** Its destructor arm makes children in
-  a loop and chains them behind itself (0x432F0B..0x43302D) before it
-  leaves; row 27 in `lib/game/grenade.ts` has no `scatter`, so the remake's
-  super grenade bursts once and makes none.
+- `[exe]` **It bursts into ten bullets, fanned flat all the way round.**
+  After its own blast (0x432ECE) its destructor arm makes ten
+  children in a loop and chains them behind itself (0x432F0B..0x43302D)
+  before it leaves. Each is id 0x190 (0x432FEA), kind 12: a round on
+  6 PISTOL's row, twenty points, twenty frames of life. The loop's yaw runs
+  from 0 by 0x199 while under 0xFFA (0x433021..0x43302D), so 0, 0x199, …
+  0xE61, world-aligned (0x432FAD); aim 0 (0x432FBF), level; charge 0xFFF
+  (0x432F59), a gun's full speed; from the burst shot's own place, with no
+  lift; and the thrower as owner (0x432FE9), so a kill by one is the
+  thrower's (`weapons/missiles.md` § What that makes of a press). The arm
+  re-seats the camera on none of them, so the camera stays where the burst
+  left it. Row 12 has no hand-detonate flag (0x4C222D): a press after the
+  burst sets none of them off, and whichever of them a bullet's end hands
+  the pointer to, the press does nothing. `Lob.fan` in `lib/game/grenade.ts`,
+  `lib/game/bulletFan.ts`, `Bullets.release` in `lib/game/bullets.ts`;
+  `unit/superGrenadeFan.spec.ts`.

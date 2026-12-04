@@ -58,7 +58,7 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
   }
   const bullet = inFlight(core)
   if (bullet && acting) {
-    const at = drawnAt(core, `${state.now.bullets.length > 0 ? 'shot' : 'lob'}:${bullet.id}`, bullet)
+    const at = drawnAt(core, `${state.now.ridden !== null ? 'shot' : 'lob'}:${bullet.id}`, bullet)
     const thrown = weaponLayer(pigShot(core, soldier.pig.id)?.holding ?? null) === 'lob'
     if (thrown) chase.pursue(at, Math.atan2(bullet.vx, bullet.vz), delta)
     else chase.watch(at, delta)
