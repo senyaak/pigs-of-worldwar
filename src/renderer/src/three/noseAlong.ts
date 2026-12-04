@@ -1,5 +1,6 @@
-// Which way a ROCKET points — the bazooka's, the 15 ROCKET's round, the GUIDED
-// MISSILE: nose first, turned to the way it moved, as the exe turns it.
+// Which way a ROCKET points — the bazooka's, the mortar's shell, the 15
+// ROCKET's round, the GUIDED MISSILE: nose first, turned to the way it moved,
+// as the exe turns it.
 //
 // `[exe]` `weapons/fire/projectile-pose.md` (the disasm repo): the draw places
 // the model by the body's own 3×3 (0x45E1FA..0x45E246), and a row whose +0x26
