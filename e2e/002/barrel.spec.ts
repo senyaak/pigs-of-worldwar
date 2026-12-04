@@ -27,7 +27,7 @@ import { boxOf } from '../../src/lib/game/obstacles'
 import type { Obstacle } from '../../src/lib/game/obstacles'
 import { provingGroundObjects } from '../../src/lib/game/provingGround'
 import { TerrainQuery } from '../../src/lib/game/terrain'
-import { VEHICLE_NAMES } from '../../src/lib/game/vehicles'
+import { VEHICLE_NAMES, vehicleKind } from '../../src/lib/game/vehicles'
 import type { MapObject } from '../../src/lib/formats/pog'
 
 type Page = import('@playwright/test').Page
@@ -56,10 +56,32 @@ interface BarrelDebug {
   lensFrom(eye: Spot, at: Spot): { width: number; height: number }
   pixelsFrom(eye: Spot, at: Spot, spots: readonly (readonly [number, number])[]): Rgb[]
   shelter(): { inside: number | null; doorway: number | null; drawn: boolean }
+  /** A hull as the scene draws it (three/debug.ts, `DrawnHull`): only its
+   * origin, game space, where the engine set it down. */
+  hull(id: number): { centre: Spot } | null
 }
 
 const drawnBarrel = (page: Page, id: number): Promise<Drawn | null> =>
   page.evaluate((id) => (window as unknown as { pow: { debug: BarrelDebug } }).pow.debug.barrel(id), id)
+
+/**
+ * A proving-ground carrier's box where it stands: a building's is its record's,
+ * and a hull's is moved to the height the engine SET IT DOWN at as it was built
+ * (lib/game/hullSetDown.ts; exe: objects/vehicle-collision.md, 0x49E241),
+ * which is where its art and barrel hang (three/mountArt.ts) — read off the
+ * drawn hull, whose height e2e/002/hull-lean.spec.ts pins.
+ */
+const standing = async (page: Page, it: MapObject): Promise<Obstacle> => {
+  const box = boxOf(it)
+  if (vehicleKind(it.name) === null) return box
+  const hull = await page.evaluate(
+    (id) => (window as unknown as { pow: { debug: BarrelDebug } }).pow.debug.hull(id),
+    it.id
+  )
+  if (!hull) throw new Error(`${it.name} is not drawn`)
+  const shift = hull.centre.y - (box.top + box.bottom) / 2
+  return { ...box, top: box.top + shift, bottom: box.bottom + shift }
+}
 
 const inside = (page: Page): Promise<number | null> =>
   page.evaluate(() => (window as unknown as { pow: { debug: BarrelDebug } }).pow.debug.shelter().inside)
@@ -188,7 +210,7 @@ test('every carrier shows its barrel on its hinge, and the rest show none', asyn
     expect(drawn, `${name} has no barrel drawn`).not.toBeNull()
     if (!drawn) continue
     expect(drawn.tilt, `${name} starts level`).toBeCloseTo(0, 5)
-    expectTipOnHinge(drawn, boxOf(it), rowOf(name), FLAT, name)
+    expectTipOnHinge(drawn, await standing(page, it), rowOf(name), FLAT, name)
   }
   // …and the carriers have none (0x499A5A).
   for (const name of ['CARRY', 'AMLAUNCH']) {
