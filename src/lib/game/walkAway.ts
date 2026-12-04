@@ -38,7 +38,8 @@
 //
 // Pure: pigs, a terrain query and a clock in, positions out.
 
-import { FRAME_SECONDS } from './ballistics'
+import { FRAME_SECONDS, fromExeFrames } from './ballistics'
+import { BEAT_QUIET_FRAMES } from './aftermath'
 import { ANIM, SWIM_SPEED, TURN_SPEED, inWater, restingY } from './locomotion'
 import { isDead } from './health'
 import { WORLD_LIMIT } from './terrain'
@@ -73,14 +74,14 @@ export const SOAK_BEFORE_SHORE = 5 * FRAME_SECONDS
  * The quiet the beat wants before the turn is handed on.
  *
  * The exe's mode 13 runs the same wait every other beat does — 0x495230, whose
- * tail is the fifteen QUIET frames of `0x415420` (turns/aftermath.md) — and its
- * own countdown `[game+0x4F0]` is zero for everything but the TNT-likes, whose
- * per-skill record carries 400 hundredths (0x4D7318, four seconds of ordinary
- * play instead). Fifteen frames is one second at the rate the exe ran, and a
- * second is exactly what play asked for: "конец хода наступает мгновенно — там
- * хотя бы секунду надо задержки между ходами."
+ * tail is the fifteen QUIET frames of `0x415420` (`n = 15` at 0x4952BC, with
+ * `[game+0x518]` up; turns/aftermath.md) — and its own countdown
+ * `[game+0x4F0]` is zero for everything but the TNT-likes, whose per-skill
+ * record carries 400 hundredths (0x4D7318, four seconds of ordinary play
+ * instead). Fifteen frames at the battle's step are 0.6 s
+ * (`scale/frame-rate.md`, 0x48F02B).
  */
-export const WALK_AWAY_QUIET = 1
+export const WALK_AWAY_QUIET = fromExeFrames(BEAT_QUIET_FRAMES)
 
 /**
  * How nearly the pig has to be facing its shore before it swims at all: one of

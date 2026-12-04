@@ -176,7 +176,7 @@ export const settling = ({
  * the firing clip, the crate a broken thing still owes — IS in it, since
  * play's second report: with none of it counted a plain shot's stage read
  * still in the step of the hit. On top of the stillness the corpse then
- * waits out DEATH_QUIET (lib/game/corpses.ts) — the "потом секунда".
+ * waits out DEATH_QUIET (lib/game/corpses.ts), the beat's fifteen quiet frames.
  */
 export const stageStill = ({
   game,

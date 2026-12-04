@@ -14,7 +14,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { beginAftermath } from '../src/lib/game/aftermath'
+import { BEAT_QUIET_FRAMES, beginAftermath } from '../src/lib/game/aftermath'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { aftermathBeat } from '../src/lib/game/battle/aftermathBeat'
 import type { BattleCore } from '../src/lib/game/battle/core'
@@ -296,16 +296,16 @@ test.describe('R3 The turn waits: while a hull loses points to water, the turn i
     expect(held.length).toBe(150)
     expect(ended).not.toBeNull()
     expect(held.every((frame) => frame < (ended as number))).toBe(true)
-    // exe: turns/aftermath.md, 0x415420 — then the quiet frames, counted from
+    // exe: turns/aftermath.md, 0x415420 — then the fifteen quiet frames (0x4952BC), counted from
     // the last point (the wreck raises nothing, 0x49A1F8).
     expect(ended).toBeGreaterThan(150)
-    expect(ended).toBeLessThanOrEqual(150 + Math.ceil(0.5 / FRAME_SECONDS) + 1)
+    expect(ended).toBeLessThanOrEqual(150 + BEAT_QUIET_FRAMES + 1)
   })
 
   test('UNCHANGED: an AM_TANK on water does not hold it', { tag: '@nodata' }, () => {
     const one = rig([record(1, 'AM_TANK', 0, 0)], sea)
     const ended = beatEnds(one, 400, () => {})
-    // Only the remake's own quiet (lib/game/aftermath.ts, SETTLE).
-    expect(ended).toBeLessThanOrEqual(Math.ceil(0.5 / FRAME_SECONDS) + 1)
+    // Only the beat's own fifteen quiet frames (turns/aftermath.md, 0x4952BC).
+    expect(ended).toBeLessThanOrEqual(BEAT_QUIET_FRAMES + 1)
   })
 })
