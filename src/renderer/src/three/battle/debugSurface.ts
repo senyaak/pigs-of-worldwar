@@ -323,6 +323,12 @@ export const exposeDebug = (core: SceneCore): void => {
         return { name, x: world.x, y: world.y, z: world.z, box }
       }),
     paintLaid: (live) => mineArt.showLaid(live),
+    shadows: () =>
+      core.shadowArt.drawn().map(({ of, x, y, z, side }) => {
+        const world = root.localToWorld(new THREE.Vector3(x, y, z))
+        return { of, x: world.x, y: world.y, z: world.z, side }
+      }),
+    paintShadows: (live) => core.shadowArt.show(live),
     mineGround: () => mineGround.stamped(),
     tileOnScreen: (col, row) => {
       const corners = mineGround.corners(col, row)

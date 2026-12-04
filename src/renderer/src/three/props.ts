@@ -77,6 +77,10 @@ export interface MapProps {
   /** One record's mesh, for hanging something on — a canopy over a crate on
    * its way down, and nothing else so far. */
   meshOf(id: number): THREE.Object3D | null
+  /** Every record drawn right now wearing one of these models (upper case),
+   * where its mesh stands — the centre of its box, game space. What lays the
+   * pickups' shadows (three/battle/shadows.ts). */
+  wearing(models: ReadonlySet<string>): { id: number; name: string; x: number; y: number; z: number }[]
   /**
    * A FRESH mesh of one of the map's models by name, for something the engine
    * spawns rather than something a record places — a mine on the ground is
@@ -296,6 +300,14 @@ export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps 
     },
     restingY: (id) => restingY.get(id) ?? null,
     meshOf: (id) => byId.get(id) ?? null,
+    wearing(models) {
+      const out: { id: number; name: string; x: number; y: number; z: number }[] = []
+      for (const [id, mesh] of byId) {
+        if (!mesh.visible || !models.has(mesh.name.toUpperCase())) continue
+        out.push({ id, name: mesh.name, x: mesh.position.x, y: mesh.position.y, z: mesh.position.z })
+      }
+      return out
+    },
     add(id, name, at) {
       const model = built.get(name)
       if (!model) return

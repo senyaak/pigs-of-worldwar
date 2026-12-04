@@ -7,6 +7,7 @@ import { buildQuery } from '../../../../lib/game/engine'
 import { createBus } from '../../../../lib/game/events'
 import { mapRaster } from '../../../../lib/game/mapRaster'
 import { MINE_GROUND_ART } from '../../../../lib/game/mines'
+import { SHADOW_ARCHIVE, SHADOW_IMAGE } from '../../../../lib/game/shadow'
 import { PAUSE_SOUND } from '../../../../lib/game/pauseMenu'
 import { PLAYERS, fielded, mapSquads, musterGame } from '../../../../lib/game/muster'
 import type { OwnSquad } from '../../../../lib/game/muster'
@@ -212,6 +213,15 @@ export const start = async (
   const mineResult = await window.api.loadTim(MINE_GROUND_ART)
   if (!mineResult.ok) reportFailure(`opening ${name} without mine ground`, mineResult.error)
 
+  // …and the spot laid under every pig, pickup and projectile (lib/game/shadow.ts).
+  // Failing it costs the shadows and nothing else.
+  const explTims = await window.api.loadTims(SHADOW_ARCHIVE)
+  if (!explTims.ok) reportFailure(`opening ${name} without shadows`, explTims.error)
+  const shadow = explTims.ok ? (explTims.images.find((one) => one.name === SHADOW_IMAGE) ?? null) : null
+  if (explTims.ok && shadow === null) {
+    reportFailure(`opening ${name} without shadows`, new Error(`no ${SHADOW_IMAGE} in ${SHADOW_ARCHIVE}`))
+  }
+
   // The squads, standing (lib/game/muster.ts). All the renderer supplies is
   // the MEASUREMENT — how big a pig of this class is, off its own art
   // (lib/game/body.ts), which used to be the mesh's alone and is what made
@@ -264,6 +274,7 @@ export const start = async (
       blocks: terrainResult.blocks,
       terrainTextures: terrainResult.textures,
       mineGround: mineResult.ok ? mineResult.texture : null,
+      shadow,
       soldiers,
       nations: squads.map((squad) => squad.nation),
       hats,

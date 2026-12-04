@@ -27,6 +27,7 @@ import type { MarkArt } from '../projectileMarks'
 import type { MineGround } from '../mineGround'
 import type { MapProps } from '../props'
 import type { RemainsArt } from '../remains'
+import type { ShadowArt } from '../shadowArt'
 import type { SceneHost } from '../scene'
 import type { SkyArt } from '../sky'
 import type { Squad } from '../squad'
@@ -87,6 +88,8 @@ export interface SceneCore {
   mineArt: MineArt
   markArt: MarkArt
   mineGround: MineGround
+  /** The spots under every pig, pickup and projectile (three/shadowArt.ts). */
+  shadowArt: ShadowArt
   remainsArt: RemainsArt
   decoyArt: DecoyArt
   mountArt: MountArt
