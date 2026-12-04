@@ -95,6 +95,10 @@ export interface FlightShot {
   vx: number
   vy: number
   vz: number
+  /** Going under: water has doused it and it sinks — the exe's sink flag
+   * `[proj+0x84]` (`weapons/fire/water-douse.md`, 0x437D34), which the draw
+   * asks before it lays the shadow (lib/game/shadow.ts). */
+  sinking: boolean
 }
 
 /** A crate coming down under a canopy — only its height moves. */

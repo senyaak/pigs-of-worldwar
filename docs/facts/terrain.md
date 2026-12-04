@@ -75,9 +75,8 @@
   the object name table points both at `WE_APMIN`, the model a trodden mine
   wears too; the builder takes it from the map's archive, and all 61 maps carry
   it. `weapons/laid-mine-draw.md`, 0x431F8A, 0x4D9680, 0x45E3D3;
-  `lib/game/ammo.ts` `PROJECTILE_MODEL`, `three/mineArt.ts`. `[exe]` Its shadow
-  is not drawn: the remake has no shadow under a pig, a pickup or a projectile
-  yet ([../todo/object-shadow.md](../todo/object-shadow.md)). `[gap]`
+  `lib/game/ammo.ts` `PROJECTILE_MODEL`, `three/mineArt.ts`. `[exe]` It lays
+  the projectiles' shadow, 72 across ([shadow.md](shadow.md)).
 - **A tile is two triangles**, split along (col+1,row)–(col,row+1) — the same
   diagonal the mesh uses, so collision and visuals are one surface.
   `TerrainQuery.patch`. `[exe]`

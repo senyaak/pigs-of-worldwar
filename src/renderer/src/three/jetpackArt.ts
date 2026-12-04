@@ -155,7 +155,7 @@ export function createJetpackArt(
       // THE PACK ON ITS OWN, once let go: row 435's model, nose along its way.
       const loose: FlightShot | null =
         pack !== null && pack.cut && packAt !== null
-          ? { id: PACK_ID, skill: SKILL.JETPACK, fuse: -1, x: packAt.x, y: packAt.y, z: packAt.z, vx: pack.vx, vy: pack.vy, vz: pack.vz }
+          ? { id: PACK_ID, skill: SKILL.JETPACK, fuse: -1, x: packAt.x, y: packAt.y, z: packAt.z, vx: pack.vx, vy: pack.vy, vz: pack.vz, sinking: pack.sinking > 0 }
           : null
       flying.draw(loose === null ? [] : [loose], (one) => one)
       // …and the rocket's smoke behind it.

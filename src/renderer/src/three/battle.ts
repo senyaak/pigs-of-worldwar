@@ -60,6 +60,8 @@ import { buildMarker } from './marker'
 import { createMineArt } from './mineArt'
 import { createMarkArt } from './projectileMarks'
 import { createMineGround } from './mineGround'
+import { castShadows } from './battle/shadows'
+import { createShadowArt } from './shadowArt'
 import { buildMapProps } from './props'
 import { createRemainsArt } from './remains'
 import type { SceneHost } from './scene'
@@ -84,6 +86,9 @@ export interface BattleAssets {
   /** `Mine.tim`, what a detector's mines show as (three/mineGround.ts). Null is
    * fine: a battle plays with its mines showing as plain ground. */
   mineGround: TerrainTexture | null
+  /** `Shad_org` out of `EXPLTIMS.MAD`, the spot under a pig, a pickup and a
+   * projectile (lib/game/shadow.ts). Null is fine: a battle plays without it. */
+  shadow: TimImage | null
   /** Every model the squads need — one per class group on the map, per NATION
    * fielded. The first is the fallback for a class nothing loaded art for. */
   soldiers: SoldierArt[]
@@ -394,6 +399,9 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   const mineArt = createMineArt(root, (name) => props.spawn(name))
   /** …and the ground a detector sees the buried ones in (three/mineGround.ts). */
   const mineGround = createMineGround(root, terrain, assets.mineGround)
+  /** …and the spot on the ground under every pig, pickup and projectile
+   * (three/shadowArt.ts). */
+  const shadowArt = createShadowArt(root, assets.shadow)
   /** …and the "!" and the countdowns hung over them (three/projectileMarks.ts). */
   const markArt = createMarkArt(root, letters)
   /** …and the boots a finished death leaves on the spot (three/remains.ts). */
@@ -456,6 +464,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     mineArt,
     markArt,
     mineGround,
+    shadowArt,
     remainsArt,
     decoyArt,
     mountArt,
@@ -566,6 +575,9 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     hoofPuffArt.draw(delta)
     hurtSmokeArt.draw(delta)
     airDropArt.draw(state.now.crates, (one) => drawnAt(core, `crate:${one.id}`, { x: 0, y: one.y, z: 0 }).y)
+    // …and the shadow under everything that casts one, where it now stands
+    // (three/battle/shadows.ts).
+    castShadows(core)
   }
   host.onFrame.add(onFrame)
 
@@ -613,6 +625,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       mineArt.dispose()
       markArt.dispose()
       mineGround.dispose()
+      shadowArt.dispose()
       remainsArt.dispose()
       decoyArt.dispose()
       mountArt.dispose()

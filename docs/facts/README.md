@@ -68,6 +68,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [remains.md](remains.md) — what a death leaves: the corpse's bang and noises by the tile it ends on, a pig dying in the swamp burns
 - [saves.md](saves.md) — a save is repaired at the parser
 - [scanner.md](scanner.md) — the battle map: the library's scanner, tilt, colours, filtering, who shows, minefields
+- [shadow.md](shadow.md) — the round spot under a pig, a pickup and a projectile: its size, its shrink, its pieces on the terrain, who casts none
 - [sky.md](sky.md) — the sky dome, its size, snow and rain
 - [space-and-scale.md](space-and-scale.md) — Y-down models, rotations, half-size models, height scale, +X facing, +y up
 - [sprites.md](sprites.md) — sprite TIMs are trimmed of their alignment padding

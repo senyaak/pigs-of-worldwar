@@ -258,6 +258,12 @@ export interface DebugParts {
   /** Take the laid mines' meshes off the picture, or put them back; it stays
    * until put back (e2e/002/laid-mine-model.spec.ts). */
   paintLaid: (live: boolean) => void
+  /** Every shadow on the scene: who cast it, the centre of its square on the
+   * ground, world space, and its side (three/shadowArt.ts). */
+  shadows: () => { of: string; x: number; y: number; z: number; side: number }[]
+  /** Take every shadow off the picture, or put them back; it stays until put
+   * back (e2e/002/shadow.spec.ts). */
+  paintShadows: (live: boolean) => void
   /** The tiles wearing the mine ground: what the side whose turn it is can see of
    * the field (three/mineGround.ts). */
   mineGround: () => { col: number; row: number }[]
@@ -572,6 +578,9 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * the hand's `WE_MINE` (lib/game/ammo.ts). */
       laidMines: () => parts.laidMines(),
       paintLaid: (live: boolean) => parts.paintLaid(live),
+      /** The spot under every pig, pickup and projectile (lib/game/shadow.ts). */
+      shadows: () => parts.shadows(),
+      paintShadows: (live: boolean) => parts.paintShadows(live),
       /** …and the tiles wearing the mine ground for the side whose turn it is: a
        * mine is hidden unless a pig near it has the class to see one. */
       mineGround: () => parts.mineGround(),
