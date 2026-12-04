@@ -99,7 +99,10 @@ test('past 250 frames wedged the pig is crushed: dead, E_1, a kill with no attac
     // exe: 0x467db0(0), the scoreboard with NO attacker — so no `by`, and the
     // turn tally (lib/game/battle/listeners.ts) counts it on the dead pig's side:
     // 0x537f18 on the acting side, 0x537f14 otherwise (0x46d871..0x46d89f).
-    { kind: 'killed', pig: pig.id }
+    // `crushed`: the dispatcher's kind 2 at once, no dying clip (exe:
+    // damage/remains.md § Who calls it, 0x46D88A / 0x46D89C push the 2 and
+    // 0x46D892 / 0x46D8A4 jump to the call; unit/corpses.spec.ts, R1).
+    { kind: 'killed', pig: pig.id, crushed: true }
   ])
   // …and a dead pig is not crushed again: state 6 skips the clock (0x46d767).
   skim(state, WALL_WEST)

@@ -14,9 +14,12 @@
 // `killed` with no `by` for everything a death already sets going — the turn
 // tally (lib/game/battle/listeners.ts), the dying (lib/game/corpses.ts) and,
 // when it is the acting pig, the turn handed on the moment the battle sees it
-// dead (lib/game/battle/turnEnd.ts, `clockBeat`). Which dying the dispatcher's
-// kind 2 picks is not read, so it takes the ordinary one, as the shore search's
-// own no-way-home death does (lib/game/walkHome.ts).
+// dead (lib/game/battle/turnEnd.ts, `clockBeat`). The death is the dispatcher's
+// KIND 2, the swamp's, whatever the ground: the arm pushes the 2 (0x46D88A /
+// 0x46D89C) and jumps straight to the state-7 arm's call (0x46D892 / 0x46D8A4
+// → 0x46FB86), so there is no riding and no dying clip — the body burns at once
+// and leaves no boots (`damage/remains.md` § Who calls it; `crushed` on the
+// `killed`, `dispatchedAtOnce` in lib/game/corpses.ts).
 //
 // Pure: a pig and its locomotion state in, events out.
 
@@ -33,5 +36,5 @@ export function crushWedged(pig: Pig, state: LocomotionState, emit: Emit): void 
   if (!crushed(state) || isDead(pig)) return
   pig.health = 0
   emit({ kind: 'crushed', pig: pig.id, at: { ...pig.position } })
-  emit({ kind: 'killed', pig: pig.id })
+  emit({ kind: 'killed', pig: pig.id, crushed: true })
 }

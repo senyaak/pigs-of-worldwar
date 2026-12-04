@@ -6,13 +6,14 @@
 // — "сначала идёт урон, потом когда все остановились, выплыли из воды — тогда
 // только идёт анимация умирания." Then the clip runs out where the body lies
 // — nothing moves it while it plays, in the water as on land — the corpse
-// blows up, the boots go down; in the water it goes off deep under the bed.
-// An overkill skips the lot.
+// blows up, and on land the boots go down; in the water it goes off deep under
+// the bed. An overkill and a crush skip the lot.
 
 import { test, expect } from '@playwright/test'
 
 import {
   createCorpses,
+  dispatchedAtOnce,
   DEATH_EFFECT,
   DeathKind,
   deathKind,
@@ -136,7 +137,7 @@ test('a death on land: the ride, THEN the clip, then the bang, then the boots', 
     (event) => events.push(event)
   )
   const pig = pigAt(0, 0, 0)
-  corpses.claim(pig, false, false)
+  corpses.claim(pig, null, false)
   // Death is a STATE CHANGE: no dying clip yet — the body wears the WOUNDED
   // pose — and the aiming arms come down with it: the weapon overlay is
   // cleared on the way.
@@ -219,9 +220,9 @@ test('the falls are ROLLED off the battle stream — seventeen, exe range', { ta
     },
     () => {}
   )
-  corpses.claim(pigAt(0, 0, 0, 3), false, false)
-  corpses.claim(pigAt(100, 0, 0, 4), false, false)
-  corpses.claim(pigAt(200, 0, 0, 5), false, false)
+  corpses.claim(pigAt(0, 0, 0, 3), null, false)
+  corpses.claim(pigAt(100, 0, 0, 4), null, false)
+  corpses.claim(pigAt(200, 0, 0, 5), null, false)
   for (let step = 0; step < QUIET_STEPS; step++) corpses.update(STEP_SECONDS)
   expect(new Set(anim.played).size).toBe(3)
   expect(anim.played).toContain(57)
@@ -247,7 +248,7 @@ test('an overkill skips the CLIP — and its bang is wider and weaker', { tag: '
     (event) => events.push(event)
   )
   const pig = pigAt(0, 0, 0)
-  corpses.claim(pig, true, false)
+  corpses.claim(pig, DeathKind.Gibbed, false)
   expect(anim.played).toEqual([])
   expect(anim.worn).toEqual([])
   // No dying clip, and the body goes at once — but the GIB has a blast of its
@@ -289,7 +290,7 @@ test('a death in the water lies still WHILE the clip plays and goes off under th
     (event) => events.push(event)
   )
   const pig = pigAt(0, 0, 0)
-  corpses.claim(pig, false, false)
+  corpses.claim(pig, null, false)
   // Where the body ENDED is what it dies in — the wet arm is decided when
   // the dying starts, not at the blow — after the quiet the death owes.
   for (let step = 0; step < QUIET_STEPS; step++) corpses.update(STEP_SECONDS)
@@ -343,8 +344,8 @@ test('the dying carries the gas bit, for the noise it dies on', { tag: '@nodata'
     },
     (event) => events.push(event)
   )
-  corpses.claim(sick, false, false)
-  corpses.claim(well, false, false)
+  corpses.claim(sick, null, false)
+  corpses.claim(well, null, false)
   for (let step = 0; step < QUIET_STEPS; step++) corpses.update(STEP_SECONDS)
   const dying = events.filter(
     (event): event is Extract<BattleEvent, { kind: 'dying' }> => event.kind === 'dying'
@@ -428,7 +429,7 @@ const dieOn = (
     },
     (event) => events.push(event)
   )
-  corpses.claim(pig, false, woken)
+  corpses.claim(pig, null, woken)
   for (let step = 0; step < QUIET_STEPS; step++) corpses.update(STEP_SECONDS)
   return {
     anim,
@@ -570,4 +571,90 @@ test('the swamp death is heard as a flame and a squeal, and no bang', { tag: '@n
   expect(played[1].rate).toBeCloseTo(1.2, 6)
   // …and the kind-2 arm plays no E_1 (0x468967..0x468AA3): no bang of its own.
   expect(played.map((one) => one.name)).not.toContain('E_1')
+})
+
+/** The `remains` a death ended with. */
+const remainsOf = (events: BattleEvent[]): Extract<BattleEvent, { kind: 'remains' }> => {
+  const remains = events.find((one) => one.kind === 'remains')
+  if (remains === undefined || remains.kind !== 'remains') throw new Error('the death left no remains')
+  return remains
+}
+
+test('the boots are a land death’s alone', { tag: '@nodata' }, () => {
+  // exe: damage/remains.md, 0x468335 — every kind but 0 jumps over the block
+  // that makes the boots (and the crates) to 0x468837.
+  const land = dieOn(watered(SWAMP), pigAt(256, 0, -500))
+  land.finish()
+  expect(remainsOf(land.events).boots, 'a land death').toBe(true)
+  const water = dieOn(watered(OPEN_WATER), pigAt(256, 0, 1500))
+  water.finish()
+  expect(remainsOf(water.events).boots, 'a wet death, kind 1').toBe(false)
+  const swamp = dieOn(watered(SWAMP), pigAt(256, 0, 1500))
+  swamp.finish()
+  expect(remainsOf(swamp.events).boots, 'the swamp’s, kind 2').toBe(false)
+  const events: BattleEvent[] = []
+  const corpses = createCorpses(
+    {
+      anim: stubAnim(),
+      query: terrain(() => 0),
+      tumbling: () => false,
+      cleared: () => true,
+      roll: () => 0,
+      sideOf: () => 0,
+      poisoned: () => false,
+      blast: () => {}
+    },
+    (event) => events.push(event)
+  )
+  corpses.claim(pigAt(0, 0, 0), DeathKind.Gibbed, false)
+  expect(remainsOf(events).boots, 'an overkill, kind 3').toBe(false)
+})
+
+test('R1 a crushed pig dies the swamp’s death at once, on any ground, and leaves no boots', { tag: '@nodata' }, () => {
+  // exe: damage/remains.md § Who calls it; movement/walls.md — the crush arm
+  // pushes kind 2 (0x46D88A / 0x46D89C), the ground never asked.
+  expect(dispatchedAtOnce(false, true)).toBe(DeathKind.Swamp)
+  // exe: 0x467D10 — the overkill's own call, kind 3; and a death that plays out
+  // takes its kind at the state-7 arm (0x46FAC3..0x46FB84).
+  expect(dispatchedAtOnce(true, false)).toBe(DeathKind.Gibbed)
+  expect(dispatchedAtOnce(false, false)).toBeNull()
+
+  const anim = stubAnim()
+  const events: BattleEvent[] = []
+  const bang = blaster(events)
+  const corpses = createCorpses(
+    {
+      anim,
+      // Plain dry ground: a land death's tile, had it played out.
+      query: terrain(() => 0),
+      tumbling: () => false,
+      cleared: () => true,
+      roll: () => 0,
+      sideOf: () => 0,
+      poisoned: () => false,
+      blast: bang.blast
+    },
+    (event) => events.push(event)
+  )
+  const pig = pigAt(0, 0, 0)
+  corpses.claim(pig, dispatchedAtOnce(false, true), false)
+  // exe: movement/walls.md, 0x46D892 / 0x46D8A4 — `jmp` straight to the
+  // dispatcher's call at 0x46FB86: no state 6 and no state 7, so no riding pose
+  // and no dying clip, and the body is gone on the spot.
+  expect(anim.worn).toEqual([])
+  expect(anim.played).toEqual([])
+  expect(events.map((one) => one.kind)).toEqual(['blasted', 'streamersThrown', 'remains'])
+  // exe: damage/remains.md, 0x4689A3 — kind 2's blast: id 0x42, range 0x800,
+  // force 0xFA0, damage 0x500.
+  expect(bang.charges).toEqual([{ damage: 0x500, reach: blastReach(0x800), effect: 0x42, force: 0xfa0 }])
+  // exe: damage/remains.md, 0x4689DD — effect 0x03, the streamers, at the same
+  // point, the body's own (0x46824B).
+  const [blasted, streamers] = [events[0], events[1]]
+  if (blasted.kind !== 'blasted' || streamers.kind !== 'streamersThrown') throw new Error('not the swamp’s two')
+  expect(streamers.at).toEqual(blasted.at)
+  expect(streamers.at).toEqual({ x: 0, y: originY(0, pig.body), z: 0 })
+  // exe: damage/remains.md, 0x468335 — kind 2 jumps over the boots and the crates.
+  expect(remainsOf(events).boots).toBe(false)
+  expect(pig.gone).toBe(true)
+  expect(corpses.live()).toBe(0)
 })

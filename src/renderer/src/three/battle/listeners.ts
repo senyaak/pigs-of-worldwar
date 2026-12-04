@@ -96,13 +96,14 @@ export const listen = (scene: SceneListeners): void => {
         subject.flungWatch = { pig, x: at.x, z: at.z, still: 0, age: 0 }
         subject.sawFling = true
       },
-      // A death has finished playing out: the body comes off the scene and the
-      // boots go down where it lay (lib/game/corpses.ts). The blast that goes
-      // with it arrives as an ordinary `blasted`.
-      remains: ({ pig, at, heading }) => {
+      // A death has finished playing out: the body comes off the scene and, a
+      // land death's alone, the boots go down where it lay (lib/game/corpses.ts,
+      // `leavesBoots`). The blast that goes with it arrives as an ordinary
+      // `blasted`.
+      remains: ({ pig, at, heading, boots }) => {
         if (subject.dyingWatch === pig) subject.dyingWatch = null
         squad.bury(pig)
-        remainsArt().leave(at, heading)
+        if (boots) remainsArt().leave(at, heading)
       },
       // …and on the proving ground a dummy's body comes back on at the start of
       // a turn (lib/game/provingDummies.ts). The boots stay down.

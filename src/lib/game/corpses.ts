@@ -1,6 +1,6 @@
 // What becomes of a body: it RIDES the blow out first, the dying plays only
-// once the world is still, the corpse BLOWS UP, and a pair of boots is all
-// that stays on the spot.
+// once the world is still, the corpse BLOWS UP, and on dry ground a pair of
+// boots is all that stays on the spot.
 //
 // The death is TWO phases, and the order is play's and the exe's both. Play:
 // "сначала идёт урон, потом когда все остановились, выплыли из воды — тогда
@@ -16,8 +16,10 @@
 // body and it dies in wet water: then the physics carries it down through the
 // bed for the whole clip (`damage/dying-body.md`, `CorpseFall`). The corpse
 // explodes, and only the boots are left; a death in the water goes off deep
-// under the bed, one in the swamp's wet burns (`DeathKind.Swamp`); an overkill
-// (`gibbed`, lib/game/health.ts) skips all of it, the body simply goes.
+// under the bed, one in the swamp's wet burns (`DeathKind.Swamp`), and neither
+// leaves boots (`leavesBoots`); an overkill (`gibbed`, lib/game/health.ts) and
+// a crush (lib/game/crush.ts) skip all of it, the body simply goes
+// (`dispatchedAtOnce`).
 //
 // Pure, like the rest of lib/game: pigs, the clips' state and a terrain query
 // in; `dying`, `blasted` and `remains` out. What the boots LOOK like is the
@@ -110,6 +112,28 @@ export enum DeathKind {
  */
 export const deathKind = (query: TerrainQuery, x: number, z: number, wet: boolean): DeathKind =>
   !wet ? DeathKind.Land : query.tileType(x, z) === SWAMP_TILE ? DeathKind.Swamp : DeathKind.Water
+
+/**
+ * The kind a death that SKIPS THE DYING hands the dispatcher at once, or null
+ * for one that plays out and takes its kind from the ground (`deathKind`).
+ * Neither of the two passes through states 6 and 7, so neither rides its blow
+ * nor plays a clip (`damage/remains.md` § Who calls it):
+ *
+ * - an overkill calls it with kind 3 (0x467D10);
+ * - a CRUSH (lib/game/crush.ts) pushes kind 2 (0x46D88A / 0x46D89C) and jumps
+ *   from the pig update's crush arm straight to the state-7 arm's call
+ *   (0x46D892 / 0x46D8A4 → 0x46FB86), whatever the ground under it: a crushed
+ *   pig dies the swamp's death, burning, with nothing left behind.
+ */
+export const dispatchedAtOnce = (gibbed: boolean, crushed: boolean): DeathKind | null =>
+  gibbed ? DeathKind.Gibbed : crushed ? DeathKind.Swamp : null
+
+/**
+ * Whether a death of this kind leaves the BOOTS: kind 0 alone. Every other
+ * kind jumps over the whole block that makes them, and the crates with them
+ * (`damage/remains.md`, 0x468335 → 0x468837).
+ */
+export const leavesBoots = (kind: DeathKind): boolean => kind === DeathKind.Land
 
 /** Each kind's own bang, the numbers above (`finish` carries the read). */
 export const DEATH_CHARGES: Readonly<Record<DeathKind, Charge>> = {
@@ -226,13 +250,15 @@ interface Corpse {
 
 export interface Corpses {
   /**
-   * This pig has just been killed: start its death playing out. `gibbed` is
-   * the overkill (lib/game/health.ts, GIB_BELOW) — no clip and no corpse
-   * blast of its own, the weapon's was the whole show. `woken` is a kill by a
+   * This pig has just been killed: start its death playing out. `atOnce` is
+   * the kind of a death that skips the dying (`dispatchedAtOnce`: the
+   * overkill, lib/game/health.ts GIB_BELOW, and the crush) — no clip, the
+   * bang and the body gone on the spot — or null for one that rides its blow
+   * out and dies by the ground it ends on. `woken` is a kill by a
    * blast, whose phantom sweep woke the body first (`damage/dying-body.md`,
    * 0x40A309): such a corpse falls through the bed if it dies in wet water.
    */
-  claim(pig: Pig, gibbed: boolean, woken: boolean): void
+  claim(pig: Pig, atOnce: DeathKind | null, woken: boolean): void
   /** Burn the deaths down; once a step, after the tumbles — a corpse a blast
    * threw finishes its flight before it finishes its death. */
   update(delta: number): void
@@ -306,7 +332,7 @@ export function createCorpses(
   const dying: Corpse[] = []
 
   /**
-   * The end of it: the bang, the boots, and the pig is off the map — for good
+   * The end of it: the bang, the boots on land, and the pig is off the map — for good
    * everywhere but the proving ground (lib/game/provingDummies.ts).
    *
    * **THE CORPSE'S BANG IS A REAL BLAST** — read out of the exe 2026-08-25
@@ -357,20 +383,26 @@ export function createCorpses(
     // …and the swamp's second effect, 0x03, at the same point (0x4689DD).
     if (kind === DeathKind.Swamp) emit({ kind: 'streamersThrown', at: { ...at } })
     pig.gone = true
-    emit({ kind: 'remains', pig: pig.id, at: { ...pig.position }, heading: pig.heading })
+    emit({
+      kind: 'remains',
+      pig: pig.id,
+      at: { ...pig.position },
+      heading: pig.heading,
+      boots: leavesBoots(kind)
+    })
   }
 
   return {
-    claim(pig, gibbed, woken) {
+    claim(pig, atOnce, woken) {
       if (pig.gone || dying.some((one) => one.pig === pig)) return
-      if (gibbed) {
-        // Overkill: the body comes apart on the spot — no dying clip, and
-        // the bang is the GIB's own, which is a wider and weaker one than a
-        // whole body's (0x467d10 → 0x4680E0(3) → 0x468a5f: id 0x56 at range
-        // 0x800 for 0x500, ten points over twice a grenade's reach). That
-        // arm used to be written off as "what its scatterer spawns is not
-        // read"; it is read now, and the blast is the readable half.
-        finish(pig, DeathKind.Gibbed)
+      if (atOnce !== null) {
+        // The dispatcher called straight away (`dispatchedAtOnce`): the body
+        // goes on the spot, no dying clip. An overkill's bang is the GIB's
+        // own, wider and weaker than a whole body's (0x467d10 → 0x4680E0(3)
+        // → 0x468a5f: id 0x56 at range 0x800 for 0x500, ten points over twice
+        // a grenade's reach); a crush's is the swamp's (0x4680E0(2) →
+        // 0x4689A3), with its streamers.
+        finish(pig, atOnce)
         return
       }
       // The aiming ARMS come down with the pig: the weapon overlay owns the
