@@ -70,7 +70,7 @@ interface Scene {
 }
 
 /** A commando 90 over the water at (-600, 0) — the pack's last seat and the
- * douse's lift — the turn spent by the press, and the douse heard. */
+ * douse's lift — and the douse heard. */
 const doused = (query: TerrainQuery): Scene => {
   const game = new Game({
     players: [{ name: 'A', pigNames: ['pilot'] }],
@@ -128,8 +128,6 @@ const doused = (query: TerrainQuery): Scene => {
     scoreboard: createScoreboard()
   } as unknown as BattleCore
   listen(core)
-  // The press spent the turn (lib/game/spend.ts: skill 50 ends it).
-  state.spent = true
   // exe: weapons/jetpack-doused.md, 0x437D98, 0x437DDE — lifted 180 and put
   // into FLYING with no velocity (unit/jetpack.spec.ts proves the lift).
   pig.position = { x: pig.position.x, y: pig.position.y - THROW_LIFT, z: pig.position.z }
@@ -167,8 +165,9 @@ test('R1 the pilot falls from rest into the water, and the fall costs nothing', 
 
 test('R2 the turn is kept, and the controls are off from the douse on', { tag: '@nodata' }, () => {
   const { core, step, swallowed } = doused(shore())
-  // exe: 0x437E58 — the douse calls no `Game::EndTurn`: the press's spent
-  // turn is not cashed.
+  // exe: 0x437E58 — the douse calls no `Game::EndTurn`, and 50's press spent
+  // nothing (`weapons/jetpack-let-go.md`, 0x49432E..0x494340: `[game+0x518]`
+  // = 0; lib/game/spend.ts).
   expect(core.state.spent).toBe(false)
   expect(core.state.wade).not.toBeNull()
   // exe: 0x470101 — mode 13, the mode the doubled bite is taken off in.

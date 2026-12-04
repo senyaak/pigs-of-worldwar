@@ -35,7 +35,7 @@ import { focus, handOver, openingDrop } from './battle/handover'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
 import { advanceHands } from './battle/hands'
 import { rideBeat } from './battle/ride'
-import { steerMissile } from './battle/steer'
+import { steerCanopy, steerMissile } from './battle/steer'
 import { aimHoming } from './battle/target'
 import { leanHulls } from './battle/lean'
 import { listen } from './battle/listeners'
@@ -506,6 +506,10 @@ export function createBattle(parts: BattleParts): Battle {
     // …and its wedge clock, past 250 frames: crushed, which ends its turn the
     // way any death of the acting pig does (lib/game/crush.ts).
     crushWedged(game.currentPig, state.loco, emit)
+    // A JETPACK pilot under its canopy takes the walk keys and the stick in
+    // every beat: the exe steers it from the input call of modes 11 and 13
+    // whatever their wait is doing (0x494945, lib/game/battle/steer.ts).
+    steerCanopy(core)
 
     // The beat at the end of a turn (mode 13), then the sergeant's remark.
     if (walkAwayBeat(core, delta)) return

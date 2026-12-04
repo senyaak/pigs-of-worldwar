@@ -16,8 +16,13 @@
 //   contact slot 0x4381F0, `weapons/jetpack.md` § Meeting a box, a building
 //   or a pig);
 // - or the player presses FIRE once the pack has armed: the pig drops under a
-//   canopy and floats straight down, and the pack turns round and flies off
-//   on its own to burst wherever it lands;
+//   canopy, and the pack turns round and flies off on its own to burst
+//   wherever it lands. The pad drifts the pilot about under the canopy
+//   (lib/game/canopySteer.ts), and once down the pilot keeps the turn — the
+//   cut ends nothing (`weapons/jetpack-let-go.md` § The turn,
+//   lib/game/battle/wade.ts). Down on dry ground the pack is gone from its
+//   back until 50 is taken in hand again; down in water with jetpacks left it
+//   is put back on (0x471835, 0x471CFE);
 // - or an EXPLOSION reaches the pack, at any age: it jumps once with the
 //   blast's push and bursts there, the same burst (the pack's effect arm
 //   0x4383E6..0x4383F6, `weapons/projectile-contacts.md` § Meeting a blast) —
@@ -45,7 +50,10 @@ import { originY } from './body'
 import { AIM_UNITS } from './aim'
 import { GAUGE_FULL } from './gauge'
 import { blastReach } from './grenade'
+import { amountOf } from './inventory'
 import { ANIM, restingY } from './locomotion'
+import { CANOPY_STILL, steerCanopy } from './canopySteer'
+import type { CanopyInput } from './canopySteer'
 import { updateDrop } from './parachute'
 import type { DropState } from './parachute'
 import { WORLD_LIMIT, fromExeY } from './terrain'
@@ -61,6 +69,7 @@ import type { Point } from './pose'
 import type { Mines } from './mines'
 import type { Pig } from './game'
 import type { Emit } from './events'
+import { SKILL } from './skills'
 
 /** The pack is projectile kind 47; its row of the projectile table is at
  * 0x4C2788, read whole. */
@@ -176,6 +185,8 @@ interface Pack {
 interface Canopy {
   pig: Pig
   drop: DropState
+  /** The pad as the battle last handed it over (`steer`). */
+  input: CanopyInput
 }
 
 /** Where the jetpack has its pilot. */
@@ -212,6 +223,10 @@ export interface PackState {
 export interface JetpackState {
   pack: PackState | null
   pilot: { pig: Pig['id']; phase: PilotPhase } | null
+  /** The pigs whose back is NOT the pack though they may hold 50: the canopy
+   * took it at a let-go (`[pig+0x5C]` = 0x18, 0x4716C0), and a dry landing
+   * left it empty (0x471835) until 50 is taken in hand again. */
+  bare: Pig['id'][]
 }
 
 export interface Jetpack {
@@ -223,6 +238,18 @@ export interface Jetpack {
   bailable(): boolean
   /** The press. True when it let go. */
   bail(): boolean
+  /** The pad as it is now — what the next frames drift a pilot under the
+   * canopy by (lib/game/canopySteer.ts). */
+  steer(input: CanopyInput): void
+  /** Whether a pilot is under the canopy, which the pad steers: the acting
+   * pig holding no shot and parachuting (0x49486C, 0x494945). */
+  steerable(): boolean
+  /** Whether this pig wears the pack — `[pig+0x5C]` = 0x19, which
+   * `Pig::MayAct` asks before 50 fires (0x467A49..0x467A61). */
+  worn(pig: Pig): boolean
+  /** 50 taken in hand (`0x493BB0(1)` → `Pig::ReadyWeapon(1)`, 0x4690F2..0x469125):
+   * its event 45 puts the pack on the back (0x474674). */
+  drawn(pig: Pig): void
   /** A blast went off: its one sweep, which reaches the pack in flight
    * (lib/game/blastSweep.ts) and sets it off. */
   blasted(sweep: Sweep): void
@@ -250,6 +277,10 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
   let canopy: Canopy | null = null
   /** Real time not yet stepped, against `FRAME_SECONDS`. */
   let carry = 0
+  /** …and the canopy's, whose pad is read once an exe frame. */
+  let canopyCarry = 0
+  /** Who has no pack on the back (`JetpackState['bare']`). */
+  const bare = new Set<Pig['id']>()
 
   /** Set the pack going along these angles at `speed` a frame — the physics'
    * set-velocity routine, at the launch (0x43238E) and the letting go
@@ -276,6 +307,9 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       pig.position = { x: one.x, y: feetUnder(pig, one.y - THROW_LIFT), z: one.z }
       emit({ kind: 'clip', pig: pig.id, index: ANIM.EJECTED, once: false })
       world.knock(pig)
+      // …and the turn ends here if the pilot is the acting pig (0x434F81):
+      // the burst, not the press, is what ends a jetpack's turn.
+      emit({ kind: 'pilotThrown', pig: pig.id })
     }
     burst(
       { x: one.x, y: one.y, z: one.z },
@@ -466,20 +500,35 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
   }
 
   /** The canopy coming down — the parachute force the drop-in rides
-   * (lib/game/parachute.ts), and the landing it ends in. */
+   * (lib/game/parachute.ts), the pad drifting it once an exe frame
+   * (0x494945..0x495187, lib/game/canopySteer.ts), and the landing it ends in. */
   const descend = (delta: number): void => {
     if (!canopy) return
     const { pig, drop } = canopy
+    canopyCarry += delta
+    while (canopyCarry >= FRAME_SECONDS) {
+      canopyCarry -= FRAME_SECONDS
+      const to = steerCanopy(pig.position, canopy.input, pig.heading)
+      pig.position = { x: to.x, y: pig.position.y, z: to.z }
+    }
     const { x, z } = pig.position
     updateDrop(drop, restingY(world.query, x, z), delta)
     pig.position = { x, y: drop.y, z }
     if (!drop.landed) return
-    // The touchdown is the drop-in's own routine (0x4717D0): the canopy goes
-    // and the pig gets up, clip 10 once.
+    // The touchdown is the drop-in's own routine on dry ground (0x4717D0),
+    // the water's on a water tile (0x471BE0; the callback 0x477186 picks):
+    // the canopy goes and the pig gets up, clip 10 once.
     canopy = null
+    canopyCarry = 0
+    const wet = world.query.isWater(x, z)
+    // Both empty the back (0x471835, 0x471C12); the water puts the pack back
+    // on when the jetpack is still drawn, in hand, with rounds left
+    // (0x471CE2..0x471CFE).
+    if (wet && pig.holding === SKILL.JETPACK && amountOf(pig.carrying, SKILL.JETPACK) !== 0) bare.delete(pig.id)
     emit({ kind: 'dropCut', pig: pig.id })
     emit({ kind: 'clip', pig: pig.id, index: ANIM.LAND, once: true })
     emit({ kind: 'dropLanded', pig: pig.id })
+    emit({ kind: 'pilotLanded', pig: pig.id, wet })
   }
 
   return {
@@ -536,8 +585,11 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       pack.timer = LET_GO_TIMER
       pack.live = false
       // The pilot: `Pig::StartParachuting` (0x4716C0) — the velocity zeroed,
-      // the parachute's force on, clip 82, the canopy on its back.
-      canopy = { pig, drop: { y: pig.position.y, vy: 0, chute: true, landed: false } }
+      // the parachute's force on, clip 82, the canopy on its back in the
+      // pack's place (`[pig+0x5C]` = 0x18).
+      canopy = { pig, drop: { y: pig.position.y, vy: 0, chute: true, landed: false }, input: CANOPY_STILL }
+      canopyCarry = 0
+      bare.add(pig.id)
       emit({ kind: 'dropOpened', pig: pig.id })
       emit({ kind: 'clip', pig: pig.id, index: ANIM.PARACHUTE, once: false })
       return true
@@ -551,6 +603,14 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       // state 6 in any state but 6, for kind 47 alone (0x4383E6..0x4383F6 →
       // 0x43845C).
       if (strike(sweep, pack, PACK_CORNER)) pack.struck = true
+    },
+    steer(input) {
+      if (canopy !== null) canopy.input = input
+    },
+    steerable: () => canopy !== null,
+    worn: (pig) => !bare.has(pig.id),
+    drawn(pig) {
+      bare.delete(pig.id)
     },
     rides: (pig) => pack !== null && pack.pilot === pig,
     holds: (pig) => (pack !== null && pack.pilot === pig) || (canopy !== null && canopy.pig === pig),
@@ -572,7 +632,11 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
     },
     state() {
       if (pack === null) {
-        return { pack: null, pilot: canopy ? { pig: canopy.pig.id, phase: PilotPhase.Canopy } : null }
+        return {
+          pack: null,
+          pilot: canopy ? { pig: canopy.pig.id, phase: PilotPhase.Canopy } : null,
+          bare: [...bare]
+        }
       }
       return {
         pack: {
@@ -593,13 +657,16 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
           ? { pig: pack.pilot.id, phase: PilotPhase.Riding }
           : canopy
             ? { pig: canopy.pig.id, phase: PilotPhase.Canopy }
-            : null
+            : null,
+        bare: [...bare]
       }
     },
     reset() {
       pack = null
       canopy = null
       carry = 0
+      canopyCarry = 0
+      bare.clear()
     }
   }
 }
