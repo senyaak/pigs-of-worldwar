@@ -67,8 +67,9 @@ export interface JetpackArt {
   /** Once a frame: the snapshot, the squad, and where the pack is DRAWN
    * between the last two steps (three/tween.ts), or null with none up. */
   draw(now: BattleSnapshot, squad: Squad, packAt: Point | null, delta: number): void
-  /** A pig let go of it here: effect 6's puff, and the canopy takes its back. */
-  letGo(pig: number, at: Point): void
+  /** A pig let go of it here: effect 6's puff (the canopy taking its back is
+   * the snapshot's `bare`). */
+  letGo(at: Point): void
   drawn(squad: Squad, pig: number): DrawnJetpack
   paint(part: JetpackPart, live: boolean): void
   dispose(): void
@@ -103,10 +104,6 @@ export function createJetpackArt(
   const smoke = beginPackSmoke()
   const texture = buildTexture()
   const sprites: THREE.Sprite[] = []
-  /** Pigs that let go while holding 50: the canopy has their back now
-   * (0x4716C0), and the touchdown empties it (0x4717D0). Cleared when the
-   * pig puts 50 away. */
-  const bailed = new Set<number>()
   /** Where the pack is, held between exe frames; null with none up. */
   let frame: Parameters<typeof advancePackSmoke>[1] = null
   let carry = 0
@@ -139,17 +136,17 @@ export function createJetpackArt(
 
   return {
     draw(now, squad, packAt, delta) {
-      const { pack, pilot } = now.jetpack
+      const { pack, pilot, bare } = now.jetpack
       // THE BACK SLOT: RPACK while 50 is out and the hand is up (the same
-      // store as the hand's model, 0x4702D8..0x4702E9), and not once the
-      // canopy has taken it.
+      // store as the hand's model, 0x4702D8..0x4702E9), and not while the
+      // engine says the back is not the pack's — the canopy has it, or a dry
+      // landing emptied it (lib/game/jetpack.ts `bare`).
       for (const soldier of squad.members) {
         const shot = now.pigs.find((one) => one.id === soldier.pig.id)
         const holds = shot !== undefined && shot.holding === SKILL.JETPACK
-        if (!holds) bailed.delete(soldier.pig.id)
         const reaching = soldier.pig.id === now.acting && now.readying > 0
         const riding = pilot !== null && pilot.pig === soldier.pig.id && pilot.phase === PilotPhase.Riding
-        const wearing = riding || (holds && !reaching && !bailed.has(soldier.pig.id))
+        const wearing = riding || (holds && !reaching && !bare.includes(soldier.pig.id))
         worn.show(soldier.mesh, wearing ? WORN_PACK : null)
       }
       // THE PACK ON ITS OWN, once let go: row 435's model, nose along its way.
@@ -178,8 +175,7 @@ export function createJetpackArt(
       }
       redraw()
     },
-    letGo(pig, at) {
-      bailed.add(pig)
+    letGo(at) {
       letGoPuff(smoke, at)
     },
     drawn(squad, pig) {

@@ -39,9 +39,24 @@
  */
 const KEEPS_TURN = new Set([0, 35, 36, 37, 38, 52, 54, 60, 61, 62, 63, 64, 66])
 
+/**
+ * **50 JETPACK goes to WALK AWAY and still keeps the turn.** Its record is the
+ * one in the table whose `+0x1c` is 1 and whose `+0x1d`, `[game+0x518]` — the
+ * flag that makes mode 13's wait PASS the turn — is 0 (`weapons/jetpack.md`,
+ * the record; the fire routine's tail copies them, `[game+0x517]` = 1 and
+ * `[game+0x518]` = 0, 0x49432E..0x494340, `weapons/jetpack-let-go.md`). So
+ * the press ends nothing: mode 13's
+ * wait hands the pig back to NORMAL MODE once everything is still (0x495316
+ * → 0x494570 → 0x494729; `weapons/jetpack-let-go.md` § The turn), and what
+ * ends a jetpack's turn is the pack coming down or bursting with its pilot
+ * still on it, whose destructor calls `Game::EndTurn` for the acting pig
+ * (0x434F81; lib/game/jetpack.ts `end`, the `pilotThrown` event).
+ */
+const ENDED_ELSEWHERE = new Set([50])
+
 /** Whether USING this skill spends the turn. Empty hands spend nothing. */
 export const endsTurn = (skill: number | null): boolean =>
-  skill !== null && !KEEPS_TURN.has(skill)
+  skill !== null && !KEEPS_TURN.has(skill) && !ENDED_ELSEWHERE.has(skill)
 
 /**
  * **PLANT IT AND RUN**: the seconds the clock is cut to instead of the turn

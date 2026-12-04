@@ -108,6 +108,18 @@ export function firedRow(skill: Skill | null, row: HandRow): HandRow {
   return row
 }
 
+/**
+ * The row a jetpack's pilot is HANDED BACK on, its turn kept — a let-go pilot
+ * down, a doused one ashore. The press flag `[game+0x45D]` that 50's press
+ * raised is still up at every such handback (`turns/press-flag.md` § The
+ * jetpack's pilot), so 0x494729's arm stamps the blade row (`0x49F6F0(0)`,
+ * 0x49476C..0x494773; `weapons/fire/weapon-in-hand-stamp.md` § question 6,
+ * the 50 JETPACK case). A 16 chosen after that is ridden from it: a player's
+ * menu puts 50 away first (blade again) and a computer's skips the put-away,
+ * but 16 stamps nothing either way.
+ */
+export const HANDBACK_ROW = HandRow.Blade
+
 /** The two rows themselves, as `0x49F6F0` writes them into 0x4D9540: the
  * distance the spring holds (column 0) and the elevation ceiling (column 1)
  * — the same numbers the targeting view opens from (lib/game/targetView.ts). */

@@ -203,10 +203,12 @@ test('ridden down: the pilot is thrown off the top and the pack bursts for twent
   expect(blast.at.z).toBe(RIDE_LIMIT)
   // …and the pilot 90 over it is in its core: the whole twenty (2560 / 128).
   expect(pig.health).toBe(health - 20)
-  // exe: turns/notes.md — skill 50's record marks it as ending the turn; the
-  // destructor hands the turn on itself when the pilot is the acting pig
-  // (0x434F81).
-  expect(endsTurn(SKILL.JETPACK)).toBe(true)
+  // exe: weapons/jetpack-let-go.md, 0x49432E..0x494340 — skill 50's record
+  // does not pass the turn at the press (`[game+0x518]` = 0); the destructor
+  // hands it on itself when the pilot is the acting pig (0x434F81), which the
+  // battle hears as `pilotThrown`.
+  expect(endsTurn(SKILL.JETPACK)).toBe(false)
+  expect(events.filter((event) => event.kind === 'pilotThrown')).toEqual([{ kind: 'pilotThrown', pig: pig.id }])
 })
 
 test('a press lets go once the pack has armed — and not before', { tag: '@nodata' }, () => {
@@ -261,9 +263,14 @@ test('a press lets go once the pack has armed — and not before', { tag: '@noda
   expect(events).toContainEqual({ kind: 'clip', pig: pig.id, index: ANIM.LAND, once: true })
   expect(events).toContainEqual({ kind: 'dropLanded', pig: pig.id })
   expect(jetpack.holds(pig)).toBe(false)
-  // The pack burst on its own somewhere, and nobody was knocked off it.
+  // exe: weapons/jetpack-let-go.md, 0x477241 → 0x4717D0 — on dry ground, and
+  // the battle is told the pilot is down with its turn (lib/game/battle/wade.ts).
+  expect(events).toContainEqual({ kind: 'pilotLanded', pig: pig.id, wet: false })
+  // The pack burst on its own somewhere, and nobody was knocked off it — so
+  // nothing ended the turn (0x434F81 wants an owner).
   expect(events.filter((event) => event.kind === 'blasted')).toHaveLength(1)
   expect(knocked).toEqual([])
+  expect(events.some((event) => event.kind === 'pilotThrown')).toBe(false)
 })
 
 test('the press ARMS like a gun, and the take-off is at the end of the fuse', { tag: '@nodata' }, () => {
@@ -613,4 +620,66 @@ test('doused R3 the pack sinks 32 a frame for 25 frames and is gone, quietly', {
   // exe: 0x4357F9, 0x435814, 0x435975 — Detonate's quiet tail: no burst, no
   // hit camera, no ground mark. Nothing more is said after the splash.
   expect(events.slice(heard)).toEqual([])
+})
+
+// ——— The let-go pilot under its canopy and once down
+// (`weapons/jetpack-let-go.md`, read to the arm's `ret`). ———
+
+/** A commando at the origin, heading +z, holding 50 with `jetpacks` of them,
+ * let go of its pack high up. */
+const bailedOut = (jetpacks: number) => {
+  const { pig, pigs } = commando()
+  pig.holding = SKILL.JETPACK
+  const slot = pig.carrying.find((one) => one.skill === SKILL.JETPACK)
+  if (slot === undefined) throw new Error('the commando carries no jetpack')
+  slot.amount = jetpacks
+  const rigged = rig(pigs)
+  rigged.jetpack.begin(pig, AIM_45)
+  while (!(rigged.jetpack.bailable() && pig.position.y < -2000)) rigged.frame()
+  expect(rigged.jetpack.bail()).toBe(true)
+  return { ...rigged, pig }
+}
+
+test('let-go R2 the pad drifts the pilot 8 a frame, relative to its facing', { tag: '@nodata' }, () => {
+  const { jetpack, frame, pig } = bailedOut(1)
+  // exe: 0x49486C, 0x494945 — the arm wants no shot in hand and the canopy up.
+  expect(jetpack.steerable()).toBe(true)
+  const from = { ...pig.position }
+  const heading = pig.heading
+  // Each move lands on a whole number (0x4AE390 before each add).
+  const x0 = Math.trunc(from.x)
+  const z0 = Math.trunc(from.z)
+  // exe: 0x494952..0x49499D — UP alone: 8 along the pig's own yaw, which is
+  // +z for a heading of 0 — the exe's yaw 0x400, whose table entry is a hair
+  // under 1, so 7 (unit/canopySteer.spec.ts).
+  jetpack.steer({ walk: 1, turn: 0, walkKeys: true, stick: [0, 0, 0, 0] })
+  frame()
+  expect([pig.position.x, pig.position.z]).toEqual([x0, z0 + 7])
+  // exe: 0x494B09..0x494B64 — LEFT alone: 8 along yaw + 0x400, the pig's left.
+  jetpack.steer({ walk: 0, turn: -1, walkKeys: true, stick: [0, 0, 0, 0] })
+  frame()
+  expect([pig.position.x, pig.position.z]).toEqual([x0 - 7, z0 + 7])
+  // Nothing here turns it, and the canopy still comes down at its own pace.
+  expect(pig.heading).toBe(heading)
+  expect(pig.position.y).toBeGreaterThan(from.y)
+  // Hands off: it hangs straight.
+  jetpack.steer({ walk: 0, turn: 0, walkKeys: false, stick: [0, 0, 0, 0] })
+  frame()
+  expect([pig.position.x, pig.position.z]).toEqual([x0 - 7, z0 + 7])
+  while (jetpack.live()) frame()
+  expect(jetpack.steerable()).toBe(false)
+})
+
+test('let-go R3 the canopy takes the back, a dry landing leaves it bare, and drawing 50 puts the pack on', { tag: '@nodata' }, () => {
+  const { jetpack, frame, pig } = bailedOut(2)
+  // exe: 0x4716C0 — `[pig+0x5C]` = 0x18, the canopy, in the pack's place.
+  expect(jetpack.worn(pig)).toBe(false)
+  expect(jetpack.state().bare).toEqual([pig.id])
+  while (jetpack.live()) frame()
+  // exe: 0x4717D0 → 0x471835 — `[pig+0x5C]` = 0 on dry ground, rounds or not.
+  expect(jetpack.worn(pig)).toBe(false)
+  // exe: 0x493BB0(1) → `Pig::ReadyWeapon(1)`, event 45 (0x474674).
+  jetpack.drawn(pig)
+  expect(jetpack.worn(pig)).toBe(true)
+  expect(jetpack.state().bare).toEqual([])
 })
