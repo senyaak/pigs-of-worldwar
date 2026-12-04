@@ -159,6 +159,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
   const blank = {
     ending: false,
     dropping: false,
+    missing: false,
     starting: false,
     locked: false,
     charging: false,
@@ -230,6 +231,9 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     // the one that decides whether it was early enough to ignore
     // (lib/game/endOfGame.ts).
     if (mode === 'ending' && woke) host.battle()?.leaveMission()
+    // …and so does a side's MISSED turn, for the same reason: the turn after
+    // it is the next side's, behind its own GET READY.
+    if (mode === 'missing' && woke) host.battle()?.cutMissedTurn()
     if (mode !== wasMode) {
       // Two changes CARRY the keys instead of dropping them, and each cost a
       // failing spec on the way in:
@@ -352,6 +356,9 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
       case 'leaveMission':
         // Same shape as `beginTurn` below: `liveMode` has already offered the
         // press, because a queued verb is exactly what `wakes` counts.
+        return
+      case 'cutMissedTurn':
+        // Same shape again: `liveMode` has already offered the press.
         return
       case 'beginTurn':
         // Unreachable: `liveMode` has already resolved the beat away, because a

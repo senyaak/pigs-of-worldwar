@@ -4,7 +4,7 @@
 import { SKILL } from '../../../../lib/game/skills'
 import { LAYOUT } from '../hud/layout'
 import type { UiCore } from './core'
-import { GET_READY, MISSION_ACCOMPLISHED, MISSION_FAILED, lensFor } from './lines'
+import { GET_READY, MISSES_TURN, MISSION_ACCOMPLISHED, MISSION_FAILED, lensFor } from './lines'
 import { applyStep } from './steps'
 import { cue } from './tutorial'
 
@@ -81,15 +81,18 @@ export const paint = (core: UiCore, now: number): void => {
     eye: state.scene.eye(),
     blips: state.scene.blips(),
     // The card carries the mission's name for as long as anyone is still in the
-    // air, "MISSION ACCOMPLISHED!" once it is over, and "GET READY >S..." for
-    // the beat at the top of every turn — all three the same centred card the
+    // air, "MISSION ACCOMPLISHED!" once it is over, ">S MISSES A TURN!" while a
+    // side loses one to the freeze (mode 3, 0x45BD43), and "GET READY >S..."
+    // for the beat at the top of every turn — all the same centred card the
     // exe draws off its own mode (0x45B94B).
     title: state.scene.dropping()
       ? state.title
       : ended
         ? (state.battleText[ended.won ? MISSION_ACCOMPLISHED : MISSION_FAILED] ?? '')
-        : state.game.starting
-          ? (state.battleText[GET_READY] ?? '').replace('>S', state.game.currentPlayer.name)
-          : null
+        : state.scene.battle.view().missing
+          ? (state.battleText[MISSES_TURN] ?? '').replace('>S', state.game.currentPlayer.name)
+          : state.game.starting
+            ? (state.battleText[GET_READY] ?? '').replace('>S', state.game.currentPlayer.name)
+            : null
   })
 }

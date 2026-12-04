@@ -46,6 +46,7 @@ import { GAUGE_FULL } from './gauge'
 import { weaponOf } from './weapons'
 import { AIM_LIMIT, AIM_LOB } from './aim'
 import { POISON_PER_TURN } from './poison'
+import { GasCloud } from './gasCloud'
 
 /**
  * What the GAS canister's poison is worth on top of the fifteen at the touch:
@@ -444,7 +445,9 @@ const lobPoints = (skill: number): number => {
   // (it prices no heal option for the hands either; that is a wits feature
   // of its own the day it lands).
   if (row.heals) return 0
-  return row.damage / 128 + (row.gas ? POISON_WORTH : 0)
+  // Only the POISON's cloud bites again; the freeze's costs a turn, which
+  // this ledger of points does not price.
+  return row.damage / 128 + (row.gas === GasCloud.Poison ? POISON_WORTH : 0)
 }
 
 /** What a skill is worth as a weapon, whatever family it is — the crate

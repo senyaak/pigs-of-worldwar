@@ -251,7 +251,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     if (!row) return
     // A GAS canister does not burst: its destructor is one last cloud and a
     // pop, with no 0x54 and no push — the exe's own shape (lib/game/gas.ts).
-    if (row.gas) {
+    if (row.gas !== undefined) {
       world.gas?.pop(shot)
       return
     }
@@ -532,7 +532,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         }
         // A live canister STREAMS — from frame 15 of the flight, rolling or
         // flying alike, so the plume follows wherever it goes (lib/game/gas.ts).
-        if (lobOf(shot.skill)?.gas) world.gas?.stream(shot)
+        if (lobOf(shot.skill)?.gas !== undefined) world.gas?.stream(shot)
         // **A PLACED CHARGE DOES NOT MOVE.** Play: "динамит катится по склону."
         // It did, and stepping it at all was the mistake: gravity pulled it into
         // the hillside, the contact reflected the normal part away and — by the

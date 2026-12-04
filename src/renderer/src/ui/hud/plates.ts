@@ -9,6 +9,16 @@ import { stackPlates } from '../plateStack'
 import type { Sprite } from '../sprites'
 import type { DashFrame, HudCore } from './frame'
 import { LAYOUT, PLATE_FONT } from './layout'
+import type { DashState } from './dash'
+import { HeartTint, heartTintOf } from '../../../../lib/game/heartTint'
+
+/** The bake a plate's heart is drawn in — the plain one until the tinted ones
+ * are ready. */
+const heartFor = (dash: DashState, tint: HeartTint, plain: Sprite): Sprite => {
+  if (tint === HeartTint.Frozen && dash.coldHeart) return dash.coldHeart
+  if (tint === HeartTint.Poisoned && dash.sickHeart) return dash.sickHeart
+  return plain
+}
 
 /**
  * Every whole offset within `radius` screen pixels of a glyph, the centre left
@@ -81,7 +91,8 @@ export const drawPlates = (core: HudCore, frame: DashFrame, base: Font, heart: S
   // stood still long enough. Drawn in the widget's own units, with the
   // scene's screen positions brought back into them. The letters are
   // PLATE_FONT at PLATE.scale, painted the pig's TEAM colour; the heart
-  // keeps its own pink — green while poisoned (contracts/overlay.ts).
+  // keeps its own pink — green while poisoned, blue while frozen
+  // (lib/game/heartTint.ts).
   //
   // …or the moment anybody's number goes DOWN, standing still or not: the
   // water hurts silently and invisibly, and without this nothing on screen
@@ -163,7 +174,7 @@ export const drawPlates = (core: HudCore, frame: DashFrame, base: Font, heart: S
     nameWidth: number
     health: string
     healthWidth: number
-    poisoned: boolean
+    tint: HeartTint
   }
   const blocks: Block[] = []
   for (const plate of state.pigs) {
@@ -189,7 +200,7 @@ export const drawPlates = (core: HudCore, frame: DashFrame, base: Font, heart: S
       nameWidth,
       health,
       healthWidth,
-      poisoned: plate.poisoned
+      tint: heartTintOf(plate.frozen, plate.poisoned)
     })
   }
   // Stacked so none sits on another — a bounded pass of its own
@@ -205,9 +216,9 @@ export const drawPlates = (core: HudCore, frame: DashFrame, base: Font, heart: S
     const beatWidth = heartSize.width * swell
     const beatHeight = heartSize.height * swell
     context.drawImage(
-      // The poisoned pig's heart is the GREEN bake — same art, same
-      // beat, only the tint says the gas has it.
-      (block.poisoned && dash.sickHeart ? dash.sickHeart : heart).image,
+      // The poisoned pig's heart is the GREEN bake and the frozen one's the
+      // BLUE — same art, same beat, only the tint says the gas has it.
+      heartFor(dash, block.tint, heart).image,
       healthLeft + (heartSize.width - beatWidth) / 2,
       healthTop + Math.round((line - heartSize.height) / 2) + (heartSize.height - beatHeight) / 2,
       beatWidth,
