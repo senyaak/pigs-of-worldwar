@@ -125,11 +125,8 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
 - `[gap]` **Its trail is not drawn**: effect 0x14 hung 0xC8 off it (0x4367AD,
   [rocket-trail.md](rocket-trail.md)), built for kinds 34, 35 and 46
   together by [#615](https://github.com/senyaak/pigs-of-worldwar/issues/615).
-  The call's ninth argument is 1, so 0x48A3D0 turns the offset
-  (0, −0xC8, 0) by the missile's body matrix (0x48A428..0x48A488; 0x4182A0
-  is `M·v`), and with the body turned to the movement that is 200 BEHIND
-  the missile along its flight, not above it as
-  `weapons/fire/constructor-other-switch.md` has it.
+  Which way the 0xC8 runs from the missile is that issue's, on the reading
+  senyaak/pigs-disasm#352 writes into the notes.
 - `[gap]` **Not built yet** (senyaak/pigs-of-worldwar#52): the marker the
   placement leaves (effect 5 at the target, 0x493A4F — what it looks like is
   not read, `weapons/targeting.md` § Still open).
