@@ -15,12 +15,13 @@ import path from 'node:path'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { parsePog } from '../../src/lib/formats/pog'
 import { HULL_SHAPES, hullBlocked } from '../../src/lib/game/hullBody'
+import type { HullOthers } from '../../src/lib/game/hullBody'
 import { leanBasis } from '../../src/lib/game/hullFrame'
 import { leanAtBuild, leansWithGround, levelLean } from '../../src/lib/game/hullLean'
 import { hullProbes } from '../../src/lib/game/hullProbes'
 import { setDownBody, setDownInPlace } from '../../src/lib/game/hullSetDown'
 import type { HullLean } from '../../src/lib/game/hullLean'
-import { ObstacleField, boxOf } from '../../src/lib/game/obstacles'
+import { ObstacleField, boxOf, isPickup } from '../../src/lib/game/obstacles'
 import type { Obstacle } from '../../src/lib/game/obstacles'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import { VEHICLE_NAMES, vehicleKind } from '../../src/lib/game/vehicles'
@@ -190,21 +191,16 @@ test('every shipped hull on flat ground has its box’s bottom at the probes’ 
     const query = new TerrainQuery(parsePmg(readFileSync(path.join(maps, file.replace(/\.pog$/i, '.PMG')))))
     const ground = (x: number, z: number): number => query.height(x, z)
     const field = new ObstacleField(records)
-    for (const one of vehicles) {
+    // Every hull built as the engine builds it: four leans, then set down
+    // (exe: objects/vehicle-collision.md, 0x49E200, the set-down 0x49E241).
+    const built = vehicles.flatMap((one) => {
       const kind = vehicleKind(one.name)
-      if (kind === null) continue
-      const name = `${file} ${one.name} #${one.id}`
-      hulls.push(name)
+      if (kind === null) return []
       const shape = HULL_SHAPES[kind]
       const box = boxOf(one)
-      // Built as the engine builds it: four leans, then set down
-      // (exe: objects/vehicle-collision.md, 0x49E200, the set-down 0x49E241).
       const lean = levelLean()
       leanAtBuild(lean, box, shape, ground)
       const set = setDownInPlace({ box, kind, lean }, ground)
-      moved.set(name, set.bottom - box.bottom)
-      // Not touching anything solid once it stands there, its box leaned as
-      // it was built (lib/game/hullBody.ts).
       field.moveTo(one.id, set)
       const pose = {
         x: set.x,
@@ -214,7 +210,22 @@ test('every shipped hull on flat ground has its box’s bottom at the probes’ 
         pitch: lean.pitch,
         roll: lean.roll
       }
-      if (hullBlocked(field, one.id, shape, pose)) touching.push(name)
+      return [{ one, kind, shape, box, lean, set, pose }]
+    })
+    // What else a hull meets: the other hulls' own boxes and the crates
+    // (lib/game/hullBody.ts); the pigs are not placed yet.
+    const others: HullOthers = {
+      hulls: built.map(({ one, shape, pose }) => ({ id: one.id, shape, pose })),
+      crates: records.filter(isPickup).map(boxOf),
+      pigs: []
+    }
+    for (const { one, kind, shape, box, lean, set, pose } of built) {
+      const name = `${file} ${one.name} #${one.id}`
+      hulls.push(name)
+      moved.set(name, set.bottom - box.bottom)
+      // Not touching anything solid once it stands there, its box leaned as
+      // it was built.
+      if (hullBlocked(field, others, one.id, shape, pose)) touching.push(name)
       // On flat ground: the same height under all five probes, level.
       const level = leanBasis(box.turn, levelLean())
       const under = hullProbes(shape).map((local) => {

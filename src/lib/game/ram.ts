@@ -19,8 +19,6 @@
 //
 // Pure, game space, Y-down.
 
-import { PIG_RADIUS } from './obstacles'
-import type { Obstacle } from './obstacles'
 import { hurtPig, isDead } from './health'
 import { originY } from './body'
 import { vehicleCarries } from './vehicles'
@@ -47,30 +45,7 @@ export const RAM_SHOVE = 120
 /** The angle it throws at, in the 4096-unit circle — 0x200 is 45°. */
 export const RAM_RISE = 0x200
 
-/**
- * How far outside the hull counts as being hit.
- *
- * `[remake]`: the exe asks its physics world, which reports a CONTACT between
- * two bodies and has the pig's own shape to do it with. Here the hull is a box
- * and the pig a radius, so the box is grown by one.
- */
-export const RAM_REACH = PIG_RADIUS
-
-/** Whether this pig is inside the hull's footprint, in the box's own frame. */
-export function rammed(box: Obstacle, pig: Pig): boolean {
-  const dx = pig.position.x - box.x
-  const dz = pig.position.z - box.z
-  const cos = Math.cos(box.turn)
-  const sin = Math.sin(box.turn)
-  const localX = dx * cos - dz * sin
-  const localZ = dx * sin + dz * cos
-  return (
-    Math.abs(localX) <= box.halfX + RAM_REACH && Math.abs(localZ) <= box.halfZ + RAM_REACH
-  )
-}
-
 export interface RamWorld {
-  pigs: () => Pig[]
   training: boolean
   /** Throw a pig — the blast's own hook, and the same one (lib/game/tumble.ts). */
   fling?: (pig: Pig, velocity: Velocity) => void
@@ -96,10 +71,19 @@ export interface RamOutcome {
 }
 
 /**
- * Run the hull over whoever is under it.
+ * Run the hull over the pigs its box TOUCHED this frame.
  *
- * Call this only on a frame the vehicle actually MOVED — that is the exe's own
- * `[veh+0xC0]` test and it is the difference between a tank and a wall.
+ * Who is touched is the hull's own box against each pig's (lib/game/hullBody.ts,
+ * `hullContacts`): the contacts the drive's sweep hands to each pig's
+ * `OnHit` (`objects/vehicle-collision.md`, the pump 0x4A8B00 at 0x49E913).
+ * The same touch takes the hull's frame back (0x49E7CE), so the hull is
+ * stopped where it was while the pig is knocked or taken aboard.
+ *
+ * Call this only on a frame the drive RAN — a key down, the exe's own
+ * `[veh+0xC0]` test (0x478092) — and that is the difference between a tank
+ * and a wall: a parked hull's settle touches pigs too, and hurts none.
+ * `from` is where the hull's box stood when it touched them: the knock's
+ * bearing is from there to the pig.
  *
  * `driver` is the pig at the controls: it is never its own victim, and for a
  * carrier it is whose SIDE decides. The exe compares `[pig+0x194]` against the
@@ -108,17 +92,17 @@ export interface RamOutcome {
  * foe**, which the manual says in those words.
  */
 export function ramOver(
-  box: Obstacle,
+  from: { x: number; z: number },
   kind: number,
   driver: Pig,
+  touched: readonly Pig[],
   world: RamWorld,
   emit: Emit
 ): RamOutcome {
   const out: RamOutcome = { struck: [], boarded: [] }
   const carries = vehicleCarries(kind)
-  for (const pig of world.pigs()) {
+  for (const pig of touched) {
     if (pig === driver || isDead(pig)) continue
-    if (!rammed(box, pig)) continue
     const at = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
     if (carries) {
       // Same side only, which is the whole of what separates being picked up
@@ -133,8 +117,8 @@ export function ramOver(
       emit({ kind: 'killed', pig: pig.id, by: driver.id, gibbed: outcome === 'gibbed' })
     // Away from the hull, at forty-five degrees — the bearing the exe takes
     // from the vehicle to the pig.
-    const dx = pig.position.x - box.x
-    const dz = pig.position.z - box.z
+    const dx = pig.position.x - from.x
+    const dz = pig.position.z - from.z
     const away = Math.hypot(dx, dz) || 1
     const flat = Math.cos((RAM_RISE / 4096) * 2 * Math.PI) * RAM_SHOVE
     world.fling?.(pig, {
