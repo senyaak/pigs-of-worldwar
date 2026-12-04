@@ -25,6 +25,7 @@ import type { BattleEvent } from '../src/lib/game/events'
 import { chargeLanding } from '../src/lib/game/falling'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import { createScoreboard } from '../src/lib/game/scoreboard'
 import { isDead } from '../src/lib/game/health'
 import { SINK_FRAMES, THROW_LIFT, createJetpack } from '../src/lib/game/jetpack'
 import type { Jetpack } from '../src/lib/game/jetpack'
@@ -106,6 +107,7 @@ const doused = (query: TerrainQuery): Scene => {
     jetpack: { holds: () => false, live: () => false },
     guided: { live: () => false },
     homing: { live: () => false },
+    airships: { holding: () => false },
     ejects: { live: () => 0 },
     effects: { busy: () => false },
     shots: { busy: () => false },
@@ -114,7 +116,10 @@ const doused = (query: TerrainQuery): Scene => {
     corpses: { playing: () => 0 },
     numbers: { live: () => 0 },
     airDrops: { falling: () => 0 },
-    training: false
+    training: false,
+    // The real tally the battle's core carries (lib/game/battle/core.ts):
+    // the listener credits every hurt and kill to it.
+    scoreboard: createScoreboard()
   } as unknown as BattleCore
   listen(core)
   // The press spent the turn (lib/game/spend.ts: skill 50 ends it).
@@ -372,6 +377,7 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     jetpack,
     guided: { live: () => false },
     homing: { live: () => false },
+    airships: { holding: () => false },
     ejects: { live: () => 0 },
     effects: { busy: () => false },
     shots: { busy: () => false },
@@ -380,7 +386,10 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     corpses: { playing: () => 0 },
     numbers: { live: () => 0 },
     airDrops: { falling: () => 0 },
-    training: false
+    training: false,
+    // The real tally the battle's core carries (lib/game/battle/core.ts):
+    // the listener credits every hurt and kill to it.
+    scoreboard: createScoreboard()
   } as unknown as BattleCore
   const battle = core
   listen(battle)

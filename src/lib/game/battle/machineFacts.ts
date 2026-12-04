@@ -50,6 +50,7 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
       mapId: core.mapId ?? 0,
       previous,
       acting: {
+        id: acting.id,
         x: acting.position.x,
         y: acting.position.y,
         z: acting.position.z,
@@ -75,6 +76,32 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
             // anything is priced (lib/game/hide.ts).
             player.pigs.filter((pig) => !isDead(pig) && !pig.hidden).map(seen)
       ),
+      // The pig list in the exe's order, everyone alive on it, the hidden
+      // too: the target pick counts them in a crowd and never targets one
+      // (lib/game/targetPick.ts).
+      field: game.pigList.flatMap((id) => {
+        const side = game.players.findIndex((player) => player.pigs.some((pig) => pig.id === id))
+        const pig = game.players[side].pigs.find((one) => one.id === id)
+        if (pig === undefined || isDead(pig) || pig.gone) return []
+        const mount = core.indoors.inside(pig)
+        return [
+          {
+            id,
+            x: pig.position.x,
+            y: pig.position.y,
+            z: pig.position.z,
+            side,
+            rank: pig.pigClass,
+            health: pig.health,
+            maxHealth: maxHealthFor(pig.record),
+            inside: mount === null ? null : { mount: mount.mount, kind: mount.kind },
+            hidden: pig.hidden,
+            poisoned: core.poison.poisoned(pig),
+            kills: core.scoreboard.kills(id),
+            dealt: core.scoreboard.dealt(id)
+          }
+        ]
+      }),
       friends: game.currentPlayer.pigs
         .filter((pig) => pig !== acting && !isDead(pig))
         .map(seen),

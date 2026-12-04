@@ -66,14 +66,20 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   building never leans: its heading is its yaw and its elevation its own
   angle (0x47A156..0x47A16F, 0x46A960). `lib/game/barrel.ts`
   `barrelBearing`, the same line the barrel is drawn along
-  (`three/mountArt.ts`); the exe's whole-number cuts are not kept. The tip
-  the round is born at does not lean yet ([vehicles.md](vehicles.md) § Not
-  built yet).
+  (`three/mountArt.ts`); the exe's whole-number cuts are not kept.
 
 - `[exe]` **The round leaves from the barrel's tip** — the hinge plus the tip
   down the tilted barrel (0x43EC90) — and a tip under the ground is put 64 over
-  it (0x47A198, 0x47A20F). A tank's tip is inside its own hull and a pillbox's
-  tilted up is inside its own walls, so a round passes out through its own
+  it (0x47A198, 0x47A20F). **On a leaning hull the tip leans with it**, so the
+  round is born at the muzzle as drawn: attach hangs the hinge at the hull's
+  3×3 times the row (0x43E7B0), and the tip is down the barrel's own matrix,
+  the hull's 3×3 times the tilt (0x43EAF6), times (tip, 0, 0); both hand the
+  3×3 to the multiply as it is stored (0x43E916, 0x43ED2C), not transposed
+  the way the drive's step does ([vehicles.md](vehicles.md) § How fast it
+  drives). So the tip goes through the hull's whole rotation, yaw and lean,
+  the same as the round's way out above (`lib/game/barrel.ts` `barrelTip`;
+  the exe's whole-number cuts are not kept). A tank's tip is inside its own
+  hull and a pillbox's tilted up is inside its own walls, so a round passes out through its own
   carrier for ten frames: the exe takes the carrier's body out of the physics
   for the ten frames of `[pig+0x1A2]` (0x476D0F). The remake does it for the
   round alone (`clearsCarrier`), which is all the physics a round meets.

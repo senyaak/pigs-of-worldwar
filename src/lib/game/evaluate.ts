@@ -556,7 +556,13 @@ export function standFor(
   return best
 }
 
-const gunOption = (world: AiWorld, skill: number, note: Note, walked?: Walked): Option | null => {
+const gunOption = (
+  world: AiWorld,
+  skill: number,
+  targets: readonly Seen[],
+  note: Note,
+  walked?: Walked
+): Option | null => {
   const row = projectileOf(skill)
   if (!row) return null
   // The whole VOLLEY, not one pellet: the mark this option walks to is
@@ -567,7 +573,7 @@ const gunOption = (world: AiWorld, skill: number, note: Note, walked?: Walked): 
   const me = world.acting
   const shy = rangeOf(row) * CLOSE_TO
   let best: Option | null = null
-  for (const foe of world.foes) {
+  for (const foe of targets) {
     const worth = worthOf(damage, foe, world.wits)
     // A SMART pig takes its mark right beside the foe (SHELTER_*) — and
     // only when it is already near enough that hugging is not a march.
@@ -607,12 +613,18 @@ const gunOption = (world: AiWorld, skill: number, note: Note, walked?: Walked): 
   return best
 }
 
-const meleeOption = (world: AiWorld, skill: number, note: Note, walked?: Walked): Option | null => {
+const meleeOption = (
+  world: AiWorld,
+  skill: number,
+  targets: readonly Seen[],
+  note: Note,
+  walked?: Walked
+): Option | null => {
   const blade = meleeOf(skill)
   if (!blade) return null
   const me = world.acting
   let best: Option | null = null
-  for (const foe of world.foes) {
+  for (const foe of targets) {
     const worth = worthOf(blade.damage, foe, world.wits)
     // A blade has no sight line of its own to clear — standing there IS the
     // shot — so the search only asks whether the legs get there dry.
@@ -637,7 +649,13 @@ const meleeOption = (world: AiWorld, skill: number, note: Note, walked?: Walked)
   return best
 }
 
-const lobOption = (world: AiWorld, skill: number, note: Note, walked?: Walked): Option | null => {
+const lobOption = (
+  world: AiWorld,
+  skill: number,
+  targets: readonly Seen[],
+  note: Note,
+  walked?: Walked
+): Option | null => {
   const row = lobOf(skill)
   if (!row) return null
   // The MEDICINE BALL is not a bomb: priced as one it would be lobbed AT
@@ -657,7 +675,7 @@ const lobOption = (world: AiWorld, skill: number, note: Note, walked?: Walked): 
   // REACH a foe the flat one cannot.
   const aims = world.wits >= TUNE_PITCH_WITS ? LOB_AIMS : [AIM_LOB]
   let best: Option | null = null
-  for (const foe of world.foes) {
+  for (const foe of targets) {
     const away = distance2d(me, foe)
     const here = { x: me.x, y: me.y, z: me.z }
     // The whole arc, measured by throwing FLAT OUT at the foe's bearing —
@@ -977,9 +995,9 @@ export function crateFallback(
  * **THE MARCH — the floor under the whole election.** When every option died
  * — no ranged mark, every melee stand refused or beyond the flood's two-turn
  * horizon, no crate worth having — a pig with legs and a foe still RUNS AT
- * the nearest one instead of passing. Play's ruling, off the melee-only pig
- * that stood mid-bridge and ended its turn: "он должен был всёравно бежать
- * не?" — yes.
+ * the nearest one (the turn's target, when it has one) instead of passing.
+ * Play's ruling, off the melee-only pig that stood mid-bridge and ended its
+ * turn: "он должен был всёравно бежать не?" — yes.
  *
  * And it SLIDES with the wits, both ends play's own: "это норм если тупые
  * будут пропускать ход потому что не будут знать чо делать". Knowing that
@@ -998,11 +1016,15 @@ export function crateFallback(
  * pig with nothing to strike with when it arrives keeps the honest pass
  * (the stub game's weaponless pig stays put) — or no foe left at all.
  */
-export function marchOption(world: AiWorld): Option | null {
+export function marchOption(
+  world: AiWorld,
+  /** Whom it may march at: every foe, or the turn's target (`elect`). */
+  targets: readonly Seen[] = world.foes
+): Option | null {
   const me = world.acting
   let foe: Seen | null = null
   let nearest = Infinity
-  for (const one of world.foes) {
+  for (const one of targets) {
     const away = distance2d(me, one)
     if (away >= nearest) continue
     nearest = away
@@ -1070,7 +1092,11 @@ export function elect(
   judge?: (option: Option) => number,
   /** How far the LEGS go to a spot — the route's own length (`Walked`).
    * Absent, the crow line stands in. */
-  walked?: Walked
+  walked?: Walked,
+  /** Whom the blows are priced at: every foe, or the turn's target alone
+   * when it has one (lib/game/targetPick.ts) — or nobody, when the turn has
+   * no target, and then only a crate can be had. */
+  targets: readonly Seen[] = world.foes
 ): { blow: Option | null; crate: Option | null } {
   const rank = (
     running: { best: Option | null; judged: number },
@@ -1089,9 +1115,11 @@ export function elect(
     rank(
       blow,
       isPlanted(slot.skill)
-        ? plantOption(world, slot.skill, note)
-        : (gunOption(world, slot.skill, note, walked) ??
-            lobOption(world, slot.skill, note, walked) ??
+        ? targets.length === 0
+          ? null
+          : plantOption(world, slot.skill, note)
+        : (gunOption(world, slot.skill, targets, note, walked) ??
+            lobOption(world, slot.skill, targets, note, walked) ??
             // The FLOOD goes to the blade too. It was left off here, and the
             // crow-line fallback priced a bayonet mark ACROSS A BAY as an
             // 1979-unit stroll — the whim took it, the water refused it
@@ -1100,7 +1128,7 @@ export function elect(
             // honestly the unreachable mark is Infinity, the option dies,
             // and the election falls to what can actually be brought to
             // bear from the shore.
-            meleeOption(world, slot.skill, note, walked))
+            meleeOption(world, slot.skill, targets, note, walked))
     )
   }
   const crate = { best: null as Option | null, judged: 0 }

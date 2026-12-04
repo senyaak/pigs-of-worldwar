@@ -83,6 +83,7 @@ const world = (over: {
   roll: () => 0.5,
   previous: null,
   acting: {
+    id: 0,
     x: 0,
     y: 0,
     z: 0,
@@ -100,6 +101,9 @@ const world = (over: {
   },
   foes: over.foes ?? [foe()],
   friends: over.friends ?? [],
+  // The price list never reads the pig list: the target pick does
+  // (lib/game/targetPick.ts, unit/targetPick.spec.ts).
+  field: [],
   route: (to) => [to],
   reach: legsFrom({ x: 0, z: 0 }, (to) => [to]),
   // Flat ground at zero: the dry-run throw lands when it falls back to it.
