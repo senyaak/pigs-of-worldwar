@@ -22,16 +22,30 @@
 // (0x4A83EE, 0x4A850E) write that matrix: the box lies along the heading and
 // LEANS with the hull (lib/game/hullFrame.ts).
 //
-// What is a "thing" here is the remake's collision world (lib/game/obstacles.ts)
-// — the map's solid records as upright boxes, walkways included, which the
-// read also names as solid to a hull ("a prop, a bridge or step piece, a
-// building, another vehicle"). The ground is not one of them: the landscape
-// never stops a hull.
+// `[exe]` objects/vehicle-collision.md § The contact gather: a "thing" is any
+// body in the world's list but the ground — "a prop, a bridge piece, a
+// building, a pig, a crate, another vehicle" (0x49E31B) — each met as its own
+// collider:
+//
+// - the map's solid records, the remake's collision world (lib/game/obstacles.ts):
+//   upright boxes, walkways included. The ground is not one of them: the
+//   landscape never stops a hull;
+// - ANOTHER VEHICLE as its own kind's box, turned and leaned as it stands
+//   (`HULL_SHAPES`), not its record's: the vehicle constructor resizes its one
+//   collider into that box (0x499CB7..0x499D88), and the sweep meets it as a
+//   box (`movement/collision-box.md`, 0x402610);
+// - a CRATE as its record's box: the pickup class is a box (0x4A8F2A,
+//   `movement/sweep.md`) which the loader's tail resizes to the record's
+//   extents like any record's (0x4A6245 → `Object::MakeCollider`, its box arm
+//   0x405650 at 0x4AA990; `objects/pog-format.md`), at its record's turn;
+// - a PIG as a 170 cube about the middle of its body, never turned (`PIG_BOX`).
 //
 // Pure, game space, Y-down.
 
 import { leanBasis } from './hullFrame'
 import type { HullTilt } from './hullFrame'
+import type { Pig } from './game'
+import { PIG_RADIUS } from './obstacles'
 import type { Obstacle } from './obstacles'
 
 /**
@@ -183,9 +197,107 @@ const worldBox = (box: Obstacle): Oriented => {
 export const hullTouches = (pose: HullPose, shape: HullShape, box: Obstacle): boolean =>
   overlap(hullBox(pose, shape), worldBox(box))
 
+/**
+ * **A pig's body: a cube 170 on a side, half-extent 85 — and never turned.**
+ *
+ * `[exe]` `movement/sweep.md`, the body maker's shape switch: a pig (0x1357)
+ * gets the box class 0x4BC070 with 0xAA (0x4A8F02), halved into its
+ * half-extents by 0x405710 — `PIG_RADIUS`'s 85. `movement/collision-box.md`
+ * § A pig's box is not turned: the body is born with the identity 3×3
+ * (0x4064B0, written at 0x4065FA), and the pig keeps its facing apart from it
+ * (its vtable +0x44 / +0x48, 0x478B40 / 0x478B70, read and write
+ * `[pig+0x174]` only), so the cube's faces lie along the world's axes
+ * whichever way the pig looks.
+ *
+ * Its middle is the body's own point, the one every blow is measured against
+ * (`originY`, lib/game/body.ts).
+ */
+export const PIG_BOX: HullShape = { along: PIG_RADIUS, up: PIG_RADIUS, across: PIG_RADIUS }
+
+/** Another vehicle, as the hull meets it: its own kind's box where it stands. */
+export interface HullAt {
+  /** Its POG record's id — the one its record's box has in the collision world. */
+  id: Obstacle['id']
+  shape: HullShape
+  pose: HullPose
+}
+
+/** A pig whose body is in the physics, as the middle of that body. */
+export interface PigAt {
+  id: Pig['id']
+  x: number
+  y: number
+  z: number
+}
+
 /** The part of the collision world a hull asks about: every live box near a spot. */
 export interface HullWorld {
   around(x: number, z: number, reach: number): readonly Obstacle[]
+}
+
+/** …and every body a hull meets that is not one of the map's boxes. */
+export interface HullOthers {
+  /** Every ground vehicle on the map. Its record's box in `HullWorld` is
+   * passed over for this, its own. */
+  hulls: readonly HullAt[]
+  /** The crates, each its record's box where it now is. */
+  crates: readonly Obstacle[]
+  /** The pigs whose bodies are in the physics. */
+  pigs: readonly PigAt[]
+}
+
+/** What the hull's box touches at one pose. */
+export interface HullContact {
+  /** Anything at all but the ground and itself — the exe's `[veh+0x19C]`
+   * (0x49E31B), which undoes the frame (0x49E7CE). A pig counts. */
+  touched: boolean
+  /** …and which pigs among it: the contacts the sweep's pump hands to each
+   * pig's `OnHit`, the ram (0x49E913 → 0x478061). */
+  pigs: PigAt['id'][]
+}
+
+/** A pig's cube is turned by nothing (`PIG_BOX`). */
+const UNTURNED = { turn: 0, pitch: 0, roll: 0 }
+
+/** Whether two centres are near enough for their boxes to touch at all: the
+ * sweep's own pre-test, the two corner radii (0x4073AF..0x4074B7). */
+const within = (a: Vec, b: Vec, reach: number): boolean =>
+  (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 < reach * reach
+
+/**
+ * **Everything the hull's box touches at this pose** but itself and the
+ * ground: the map's boxes, the other vehicles' own boxes, the crates and the
+ * pigs (`[exe]` objects/vehicle-collision.md § The contact gather, 0x49E270).
+ */
+export function hullContacts(
+  world: HullWorld,
+  others: HullOthers,
+  self: Obstacle['id'],
+  shape: HullShape,
+  pose: HullPose
+): HullContact {
+  const mine = hullBox(pose, shape)
+  const reach = hullReach(shape)
+  const vehicles = new Set(others.hulls.map((one) => one.id))
+  let touched = false
+  for (const box of world.around(pose.x, pose.z, reach)) {
+    if (box.id === self || vehicles.has(box.id)) continue
+    if (overlap(mine, worldBox(box))) touched = true
+  }
+  for (const crate of others.crates) {
+    if (overlap(mine, worldBox(crate))) touched = true
+  }
+  for (const other of others.hulls) {
+    if (other.id === self) continue
+    if (!within(mine.centre, other.pose, reach + hullReach(other.shape))) continue
+    if (overlap(mine, hullBox(other.pose, other.shape))) touched = true
+  }
+  const pigs: PigAt['id'][] = []
+  for (const pig of others.pigs) {
+    if (!within(mine.centre, pig, reach + hullReach(PIG_BOX))) continue
+    if (overlap(mine, hullBox({ ...pig, ...UNTURNED }, PIG_BOX))) pigs.push(pig.id)
+  }
+  return { touched: touched || pigs.length > 0, pigs }
 }
 
 /**
@@ -193,15 +305,10 @@ export interface HullWorld {
  * exe's "a contact with something that is not the ground", which undoes the
  * frame (0x49E31B sets the flag, 0x49E7CE acts on it).
  */
-export function hullBlocked(
+export const hullBlocked = (
   world: HullWorld,
+  others: HullOthers,
   self: Obstacle['id'],
   shape: HullShape,
   pose: HullPose
-): boolean {
-  for (const box of world.around(pose.x, pose.z, hullReach(shape))) {
-    if (box.id === self) continue
-    if (hullTouches(pose, shape, box)) return true
-  }
-  return false
-}
+): boolean => hullContacts(world, others, self, shape, pose).touched

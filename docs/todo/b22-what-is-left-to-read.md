@@ -13,9 +13,6 @@ What is still to build:
   Left, senyaak/pigs-of-worldwar#52: the effect-5 marker the placement
   leaves (what effect 5 looks like is still to read), the snap onto the
   breakable props, and the missile on screen.
-- **23 CONFUSION GAS** has no arm at all — its entry points at the fire
-  routine's shared tail — so what it does when fired is
-  senyaak/pigs-of-worldwar#222.
 
 Smaller threads, none blocking: the per-turn pass's own gate
 `[[0x537f24]+0x510]` and the `0x47D080(0)` at its tail (B20);

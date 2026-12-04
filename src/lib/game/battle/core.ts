@@ -28,6 +28,8 @@ import type { ProvingDummies } from '../provingDummies'
 import { DEFAULT_SEED, seeded } from '../random'
 import { createSights } from '../sights'
 import type { Sights } from '../sights'
+import { createSkipLadder } from '../skipLadder'
+import type { SkipLadder } from '../skipLadder'
 import { walkGrantFor } from '../walkGrant'
 import { createState } from './state'
 import type { BattleState } from './state'
@@ -54,6 +56,9 @@ export interface BattleCore extends BattleParts {
   dummies: ProvingDummies
   /** 34 HOMING MISSILE's targeting view and target (lib/game/homingAim.ts). */
   homingAim: HomingAim
+  /** Every pig's passes in a row, and the crates they earn the computer's
+   * (lib/game/skipLadder.ts). */
+  skipLadder: SkipLadder
   state: BattleState
 }
 
@@ -289,6 +294,7 @@ export function createCore(parts: BattleParts): BattleCore {
     brain,
     ejects,
     homingAim,
+    skipLadder: createSkipLadder(),
     dummies: createProvingDummies(
       { game, anim, tumbles: parts.tumbles, poison: parts.poison },
       emit

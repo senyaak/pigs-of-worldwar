@@ -9,6 +9,7 @@ import { leanSettle, leans, settlesNow } from '../hullLean'
 import { setDownInPlace } from '../hullSetDown'
 import type { Building } from '../indoors'
 import type { ObstaclePose } from '../obstacles'
+import { hullOthers } from './bodies'
 import type { BattleCore } from './core'
 
 /** One frame of the settle, for every hull on the map. */
@@ -44,7 +45,11 @@ export const leanHulls = (core: BattleCore, delta: number): void => {
     // The box is tested as it now leans (0x49D679 comes after the lean).
     const { x, z, turn, top, bottom } = one.box
     const leaned = { pitch: one.lean.pitch, roll: one.lean.roll }
-    if (hullBlocked(scenery.obstacles, one.id, shape, { x, y: (top + bottom) / 2, z, turn, ...leaned })) {
+    // Anything solid: a pig, a crate and another hull too (lib/game/hullBody.ts)
+    // — and a pig touched here is not run over, the hull not being driven
+    // (`[veh+0xC0]` is clear on a settle frame, 0x49D5DA; 0x478092).
+    const pose = { x, y: (top + bottom) / 2, z, turn, ...leaned }
+    if (hullBlocked(scenery.obstacles, hullOthers(core), one.id, shape, pose)) {
       standAt(one, before)
       one.lean.pitch = pitch
       one.lean.roll = roll
