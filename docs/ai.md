@@ -10,10 +10,9 @@ READY card, stands thinking and passes. The rest is the plan and the reasons.
 This section was written when the original's AI was thought undecodable. It
 has since been read (`ai/` in the disasm repo), and until rc1 the enemy AI is
 built from that reading ([fleet/project.md](fleet/project.md) § Sources):
-the target is the exe's already (§ Whom it goes for), the walk to shoot too
-(§ The walk to shoot), the plans next
-([#441](https://github.com/senyaak/pigs-of-worldwar/issues/441)). The rules
-the AI plays by bind either way:
+the target is the exe's (§ Whom it goes for), the plan too (§ Which plan:
+the exe's), and the walk to shoot (§ The walk to shoot). The rules the AI
+plays by bind either way:
 
 - **The machine moves like a player.** The computer's walk writes the same
   request word the input handler unpacks and hands to the same `Pig::Walk`
@@ -52,15 +51,6 @@ So the machine physically cannot out-drive a player, and what the brain
 DECIDES and what the engine RESOLVES are two different things — the brain
 decides off its own (deliberately imperfect) estimates, the world answers
 with what actually happened, and an honest miss is born in that gap.
-
-**The estimates are measured in the acting pig's own walk.** A pig walks at
-its record's grant ([class-records.md](facts/class-records.md)), so the facts carry the
-acting pig's `walkSpeed`, and the turns a walk takes (`evaluate.ts`), the
-errand's clock and the flood's budget (`plan.ts`) and the arc a walking turn
-rides (`actuator.ts`, `turnRadius`) are all reckoned in it: a commando's 15
-covers more of a turn than a grunt's 13. The route's water price is a
-swimmer's walk, because only the swimmers ever wade a route and every one of
-them walks at 15 (`pathgrid.ts`, `SWIM_COST`).
 
 **Not the renderer's `Controller`.** It is the same five verbs wearing key
 names — giving it to the AI adds nothing and drags the brain into the
@@ -114,156 +104,38 @@ written down for the `net` worktree's day, and it arrived early because the
 frame needed it. And one trap with a name survives untouched: when the brain
 DRY-RUNS a candidate shot (`advanceShot`, `advanceLob` are pure — integrate
 and look), it hands the prediction a THROWAWAY rng, or the lookahead eats the
-stream it is standing on.
+stream it is standing on. The one dry run left is a throw's aim
+(`lib/game/lobAim.ts`).
 
-## The evaluation: one currency, the HP differential
+## Which plan: the exe's
 
-There is no "medic behaviour", no "grenadier behaviour". One brain, one
-score: enumerate pairs of **(kit item × target or point)** and take the best
+**The plan is the exe's** ([facts/computer-plan.md](facts/computer-plan.md)).
+A think lists every deed the pig could do as the exe's lister does
+(`lib/game/lister.ts`), prices each as its scorer does — a shot's price is
+`lib/game/shotPrice.ts` — keeps the priced ones and sorts them highest first
+with the C runtime's own quicksort (`lib/game/planList.ts`). The head is the
+plan; a plan its arm gives up is followed by the next in the list
+(`lib/game/plan.ts`, `lib/game/grunt.ts`). Only a shot is priced so far; a
+blow, a heal, a crate, the buildings and vehicles and the special kit wait for
+their prices ([#565](https://github.com/senyaak/pigs-of-worldwar/issues/565),
+[#566](https://github.com/senyaak/pigs-of-worldwar/issues/566),
+[#567](https://github.com/senyaak/pigs-of-worldwar/issues/567)).
 
-    expected enemy damage − ally damage + ally healing + kill bonus − own risk
+The brain's own price list — one currency, the HP differential, the firing
+mark searched for round the target, the crate as an errand, the march — is
+gone with it, and waits until after rc1 like the rest of "our own brain"
+([fleet/project.md](fleet/project.md) § Sources).
 
-- **The kill bonus** is why killing one pig outright beats wounding two for
-  the same total: a dead pig loses every future turn. 30 damage to two pigs
-  at 30 hp each is worth more than 40 to one at 120.
-- **The environment is damage.** Knockback (`flingSpeed` = 6 × points) into
-  water, onto a mine, or off a height can be worth more than the weapon's
-  own number, and pricing that fling is a smartness lever — the veteran
-  shoves where the grunt shoots.
-- **Water KILLS a pig that cannot swim** `[play]` — only the commando family
-  swims (`SWIMMERS` in lib/game/drowning.ts: classes 4, 14–16). In the
-  pathfinder that is the `swims` flag: a wall for most, a road for those.
-- **For a swimmer the water is TRANSIT, never a destination** `[play]` —
-  "если умеет плавать — можно плыть, но в воде делать нечего. максимум
-  сократить путь," and the second half of the ruling prices it: "через
-  воду намного медленнее." The route's currency is TIME: a wet step costs
-  `SWIM_COST` (5 — a swimmer's walk over `SWIM_SPEED`, the engine's own two
-  speeds; every class that swims walks at 15) of a dry one, so the water is crossed exactly when crossing
-  saves time, never merely distance (lib/game/pathfind.ts). What the brain
-  adds is the other half: no order but a walk is ever given mid-swim (the
-  engine empties swimming hands), and every standing goal — the shy mark a
-  shot is taken from — is pressed on to DRY ground first
-  (lib/game/grunt.ts, `dryApproach`).
-- **Healing is just a kit item** whose "damage" lands on the ally side with
-  a plus sign. A medic heals because his kit prices healing highest, not
-  because he is a medic. Class flavour, if any is ever wanted, is a weight
-  nudge by `pigClass` — never a separate behaviour tree.
-- **Prerequisite gap, half closed:** 52 HEALING HANDS works now
-  (lib/game/healing.ts, 2026-08-26) — the brain does not press it yet. 17
-  MEDIC DART and 33 MEDICINE BALL still have no effect in the engine —
-  the dart flies and lands zero, the ball cannot be thrown at all. Those
-  mechanics land first, then the brain prices all three.
-- **The MINE works and is not priced** (lib/game/mines.ts, 2026-08-26):
-  `plantOption` still starts from `lobOf` and finds nothing for 35/36 — and
-  a mine's worth is DEFERRED anyway (it pays when somebody treads, turns
-  later), which the immediate-blast pricing cannot say. An enemy sapper
-  today lays nothing; wants its own option shape when the brain grows one.
+## Difficulty: the exe has none
 
-## THE TURN IS ONE DECISION, and the mark is SEARCHED FOR
-
-Play's model, and the shape the brain took on 2026-08-24: **"оценить весь
-ход ДО того, как идти."** A turn-based world stands still on your own turn —
-"мир не меняется! свин меняет мир своими действиями" — so re-electing a
-winner between strides can only ever change the answer by accident, and it
-did: a tie-break flipping as the walk shifted the distances reads as a pig
-changing its mind every few seconds.
-
-So a turn is ONE plan (`lib/game/plan.ts`): the target, the weapon, the
-MARK to strike from, the route to it, and the crate worth collecting on the
-way. It is dropped, never edited, and only when the world moved under it —
-the target died, the kit changed (a pickup is the pig changing the world),
-the legs were refused. Everything a mull re-derives after that is
-EXECUTION: the next corner, the charge for the distance actually reached.
-
-**The mark is a search result, not a point on the way there.** Play's
-correction of the shortcut the price list used to rest on: "точка стрельбы
-лежит по дороге к цели — это неверно; препятствия и вода могут исказить
-это. Надо идти от обратного: найти цель, выбрать оружие, найти позицию
-откуда можно стрелять; если нет — пару орудий попробовать; потом другая
-цель." `standFor` (lib/game/evaluate.ts) puts rings of marks round the
-target at the weapon's own reach and keeps the ones that are dry, that the
-legs actually reach, and that the shot from them is clear; cheapest walk
-wins, and null is the honest "this weapon cannot be brought to bear on this
-pig".
-
-That is what pays for the second search. Asked of `route`, a ring of marks
-round each of three foes is thirty A* runs a turn; asked of `flood` — one
-Dijkstra out of the pig, to a budget — it is thirty lookups, and the corners
-of the winning walk come back off the same parents.
-
-**WALKING COSTS A FRACTION OF A TURN**, continuously (`trueScore`). It used
-to count whole turns, which on a 99-second first-map turn made every walk on
-the island free. The clock itself is deliberately not read: what is left of
-a turn changes when a blow lands, not what it is worth. Whether the clock
-affords an ERRAND before the blow is a different question, asked in the plan.
-
-**A CRATE IS NOT AN ALTERNATIVE TO A BLOW.** A pickup spends no turn — the
-weapon does — so a crate is a PREFIX to the attack (`crateErrand`, collected
-on the way) or the whole job when there is no attack to be had
-(`crateFallback`). It never enters the election.
-
-## Difficulty: how well it thinks, never what it gets
-
-No stat bonuses, no damage scaling, no extra hp — one brain with knobs.
-
-**And the SHAPE of it is play's, 2026-08-24**: "надо просто симуляцию всех
-вариантов и выбирать наилучший — чем умнее, тем правильнее выбирает; также
-чем умнее, тем лучше целится и стреляет." So there are exactly three places
-a level can live, and a fourth is a mistake:
-
-1. **The simulation** (`lib/game/evaluate.ts`) answers what the WORLD would
-   do — the damage, the blast over everyone, the terrain in the way, the
-   turns the walk costs. **No wits in it anywhere.** One truth.
-2. **Seeing it** — `judge` and the DUMB EYE (`MISJUDGE`, `NEAR_POINTS`,
-   lib/game/grunt.ts): a stupid pig misreads that number and is drawn to
-   whatever is nearest. That is where "чем умнее — тем правильнее выбирает"
-   lives.
-3. **Doing it** — the exe's own AIM ERROR, and no wits in it
-   ([facts/computer-aim.md](facts/computer-aim.md), `lib/game/aimError.ts`).
-   The exe has no level to choose: an aimed shot's charge, pitch and bearing
-   are pushed off the solved aim by a divisor of the shooter's rank tier, the
-   number of sides, the range and the map id — a GRUNT aims worst, a hero
-   best, and in any game of more than one side every pig aims as a tier-2
-   one. A miss still looks ALIVE: the pig genuinely aimed off, it did not
-   roll a die and shoot at nothing.
-
-The mistake to keep out is a fourth: a rule that scores the world
-DIFFERENTLY for a dumb pig. One was built and removed the same day (a
-per-tile "impatience" toll that faded with the wits) — it double-counted
-what the turn cost already says and made the price list argue with itself.
-
-The knobs, then:
-
-| knob | grunt end | veteran end |
-| ---- | --------- | ----------- |
-| candidates weighed per think | 2–3 obvious | dozens of position × weapon × target |
-| estimate error (range, charge, arc) | large | shrinks toward the tremor floor |
-| what DISTANCE means | — | **not a knob at all**: the price list costs a walk in TURNS for everybody (`trueScore`), and the dumb pig's near-sightedness is the eye below |
-| horizon | shoot now | where do I STAND after, who reaches me |
-| ally-splash accounting (`blastWorth`, weighed 2026-08-26) | unread — the splash over friends and himself costs nothing he can see | read whole, which is also what lets him TRADE an ally's singeing for a win — full accounting, not a taboo |
-| clumping penalty | near zero | high — spread out, deny the grenade |
-| memory of hidden pigs | forgets | remembers the spot |
-| actuator noise | **not a knob: the exe's aim error** ([facts/computer-aim.md](facts/computer-aim.md)) — by the shooter's rank tier and the map id, tier 2 in a skirmish | — |
-| WHICH weapon answers (`WHIM_POINTS`, built 2026-08-26) | a toss between whatever can be brought to bear — "тупой должен рандомно решать какое использовать оружие" | reads the two damages apart and takes the better |
-| standing inside its own blast (`standFor`'s `least = blast · wits`, built and corrected 2026-08-26) | throws from where it stands and takes the burn — "самому попасть в свой взрыв можно если тупой" | walks out one whole blast radius before the throw. Either way a foe at the trotters no longer kills the option (the gunner that only ever knifed) |
-| lob pitch (`TUNE_PITCH_WITS`, built 2026-08-24) | always the 45° start | tunes the come-up: a steeper arc over a hill, solved for the exact landing |
-| self-preservation (`SHELTER_WITS`, built 2026-08-24) | fires from wherever the weapon reaches, and dies where it stood | ends its turn SHOULDER TO SHOULDER with an enemy, so a blast answering it costs them one of their own — guns only, and bounded to four tiles of walk |
-
-**The ramp is per ISLAND: it CREEPS across one and JUMPS at the next**
-`[play]`, 2026-08-24 — "важно чтобы тупые умнели постепенно; я б брал:
-каждый остров растёт медленно, а новый остров — буст". Every map is still
-a little smarter than the one before (`[play]`'s earlier "чуть чуть
-поумнее"); the islands are what shape the little, and they are the same
-islands the turn TIMER steps on. One knob, `ISLAND_STEP` — a new island is
-worth four ordinary maps. The scale is 26ths (`lib/game/wits.ts`): the
-first fight thinks at 1/26 — a little, never zero `[play]` — and the
-campaign's own final, Team Lard, at 25/26, because **the full 1 is
-RESERVED**:
-`[play]`, after the campaign is beaten it is played AGAIN against the
-secret PURPLE faction, and those are the smartest enemies in the game.
-That second pass is not built yet; the reservation is. Arenas play at
-`ARENA_WITS` (0.5) for the choosing; the exe offers no level at all, and the
-AIM is the exe's error, not the dial ([facts/computer-aim.md](facts/computer-aim.md)).
+The exe offers no level and its controller is built without one; the
+computer's one skill is its aim error, by the shooter's rank tier
+([facts/computer-aim.md](facts/computer-aim.md)). The campaign ramp's dial
+(`lib/game/wits.ts`) chooses nothing now. Two things of the brain's own still
+read it: the detonation window — the dumbest presses as a grenade grazes a
+foe's rim, the sharpest not until its core (`lib/game/grunt.ts`) — and whether
+a throw's come-up is tuned over a ridge (`lib/game/lobAim.ts`), until the
+exe's own aim for a throw is built.
 
 ## HIDE versus memory: armour, not invisibility
 
@@ -281,18 +153,14 @@ and works worse against a veteran, exactly like against a human.
 `lib/game/targetPick.ts`). At the turn's first think the brain builds the
 exe's enemy list and its picker chooses one enemy — the nearest within 4144 or
 from a pillbox, else the nearest inside something, else the one among the
-most of its own side, else by rank — and the price list prices blows at that
-pig alone (`elect`'s `targets`, `makePlan`'s `target`); the blast over
-everyone else stays in the price. A target the brain can make no plan on is
-given up for the next entry of the list, the exe's give-up. What the price
-list still chooses is the weapon, the mark and the crate; the exe's lister and
-scorer that replace it are [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441).
+most of its own side, else by rank — and the list is made on that pig alone.
+A target the turn runs out of plans on is given up for the next entry of the
+list, the exe's give-up.
 
 ## The walk to shoot: the exe's
 
 **A shot walks the exe's way** ([facts/computer-walk.md](facts/computer-walk.md)).
-The price list still chooses the weapon, but the walk a SHOT
-takes is no longer to the mark the price list found: it goes to the first of
+The walk a SHOT takes goes to the first of
 the exe's choosers to answer — the line of its side's last shot
 (`lib/game/shotLine.ts`), the map script's fallback spot
 (`lib/game/fallbackSpot.ts`), within 4096 a lobbed weapon's spot beyond the
@@ -311,14 +179,13 @@ more off and strikes from where the walk ends, nearer it only turns; a crate
 is walked to, and once there the pig picks its target again and plans with no
 crate (`lib/game/blowWalk.ts`, `lib/game/crateWalk.ts`;
 [facts/computer-walk.md](facts/computer-walk.md) § A blow's walk and a
-crate's). What that leaves of the pathfinder below: it PRICES (the flood the
-price list costs a walk with) and it still walks the flee from a planted
-charge and the swim to the shore.
+crate's), once their kinds are priced. What that leaves of the pathfinder
+below: the flee from a planted charge and the swim to the shore.
 
 ## The pathfinder: ours, coarse, verified by the walk
 
 **Built** (`lib/game/pathgrid.ts` for the grid model, `lib/game/pathfind.ts`
-for the two searches). A coarse A* on
+for the search). A coarse A* on
 `walkable`/`standOn` — and the cost model is the engine's own: TIME, with
 one speed on land. A step costs its distance on any slope (the walk is
 flat; only a wounded pig slows, and that is the pig's property, not the
@@ -333,19 +200,10 @@ height is walked off; the way back up is capped by the climb envelope
 destination, never fake costs in the ground. No navmesh; the maps are 64×64
 tiles and the turn clock bounds the search.
 
-## The passes
-
-1. **Infrastructure, then a grunt.** Widen `Order`, build the actuator over
-   the five verbs, the read-only facade, the pathfinder — then the baseline
-   brain: nearest visible target, close to range, pick from the kit by the
-   differential, do not shoot through a friend. Good enough to finish any
-   map.
-2. **Watch it, then tune it.** Play the campaign against it and turn the
-   knobs per position: the ramp, the memory, the splash pricing, the
-   spread-out penalty. The evaluation stays one function; passes only
-   re-weight it.
+## The specs
 
 `unit/grunt.spec.ts` pins the brain headlessly (feed a world, assert
-orders), `unit/evaluate.spec.ts` the price list, and
+orders); `unit/lister.spec.ts`, `unit/shotPrice.spec.ts` and
+`unit/planList.spec.ts` the exe's list; and
 `e2e/002/machine-mission.spec.ts` plays a whole mission machine against
 machine in plain Node — the one that says whether any of it works.

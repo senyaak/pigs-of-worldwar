@@ -44,16 +44,13 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
     Anything nearer than the 6th frame end, or filed beyond the block, is shot
     through. A pig in a building or a vehicle, or hidden, is never found.
 - `[exe]` A declined shot is given up: the kind-1 arm answers −2
-  (0x445C93..0x445C9A) and the turn drops the plan for the next. The brain
-  tests once a plan, from where the walk left the pig (`lib/game/grunt.ts`),
-  and the price list looks for its firing marks with the same test
-  (`lib/game/evaluate.ts`). None of it is seen: the shot actually fired flies
-  as `lib/game/bullets.ts` has it.
+  (0x445C93..0x445C9A) and the turn drops the plan for the next in its list
+  ([computer-plan.md](computer-plan.md)). The brain tests once a plan, from
+  where the walk left the pig (`lib/game/grunt.ts`). None of it is seen: the
+  shot actually fired flies as `lib/game/bullets.ts` has it.
 - `[gap]` **The ground margin of the sphere and box guns** 14, 15, 16 and 46:
   their collider's radius is not worked into a number, so they are not flown.
-  14 and 46 FLAME THROWER and 15 are still priced on the old `[deliberate]`
-  sight line, `clearShot` in `lib/game/evaluate.ts` (a 160 rise, a sample
-  every 128), and get no test when fired (senyaak/pigs-disasm#278; the build
+  14, 15 and 46 get no test when fired (senyaak/pigs-disasm#278; the build
   is #572).
 - `[exe]` **The points are the pigs' bodies, 160 over their feet**, and a
   pig on the line is its box: 80 either side along x and along z, never
