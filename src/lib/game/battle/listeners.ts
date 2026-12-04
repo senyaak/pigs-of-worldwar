@@ -1,6 +1,7 @@
 // What the battle hears on its own bus.
 
 import { beginAftermath, watchAftermath } from '../aftermath'
+import { ClockHold, holdAfterShot } from '../clockHold'
 import { handling } from '../events'
 import { sargeOnPoint } from '../sergeant'
 import type { Pig } from '../game'
@@ -56,6 +57,9 @@ export const listen = (core: BattleCore): void => {
         walkHome.struck(pig)
         if (pig !== game.currentPig.id) return
         state.spent = true
+        // `Game::EndTurn` raises the turn clock's hold (0x4944B0): the clock
+        // stands from this blow, whatever the shot before it let go.
+        state.clockHold = ClockHold.Up
         // …and it is mode 13 from this blow on in the exe, so the line no longer
         // holds this pig: its own blast can throw it past (`terrain/boundary.md`).
         state.loco.heldAtLimit = false
@@ -68,7 +72,15 @@ export const listen = (core: BattleCore): void => {
       spared: ({ pig }) => {
         if (pig !== game.currentPig.id) return
         state.spent = true
+        // …through the same `Game::EndTurn` (0x467C9D), which raises the hold.
+        state.clockHold = ClockHold.Up
         state.loco.heldAtLimit = false
+      },
+      // **THE SHOT LETS THE TURN CLOCK GO** for a skill whose record has no
+      // wait and does not watch the hurt (`Pig::Shoot`'s head, 0x479FAF;
+      // lib/game/clockHold.ts).
+      shot: ({ skill }) => {
+        state.clockHold = holdAfterShot(state.clockHold, skill)
       },
       // THE BOOTS GET THEIR SECOND. The walk-away beat holds while a corpse
       // is playing out and could end the very frame the boots land — which

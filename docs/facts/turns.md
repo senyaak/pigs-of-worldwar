@@ -15,6 +15,29 @@
   another pig reaching the floor costs the acting pig nothing.
   `damage/training-floor.md`, 0x467c76; `lib/game/health.ts`, `hurtPig`. `[exe]`
 
+- **The turn clock is held from the press to the shot.** It stops the moment
+  FIRE is pressed — at once for a skill with no gauge, from the first frame of
+  the charge for one with a gauge — and for an ordinary weapon it stays
+  stopped to the end of the turn. The skills whose record has neither a wait
+  nor "watch the hurt" let it run again at their shot: a mine at its laying
+  clip's key-frame, the jetpack at its take-off (it runs through the ride),
+  the healing hands when they land, the pickpocket at its clip's end. The two
+  TNTs hold it until the pig has laid the charge and is handed back with its
+  four seconds. 62 EJECT PIG never reaches a shot, so it holds the clock to
+  the end of the turn. A blow on the acting pig stops it again (the turn is
+  ending), and the clock running out during a ride the hold let go does not
+  cut the ride: the turn walks away once it is over. Mode by mode it holds in
+  the start and end of the game, the lost turn, the start of a turn and the
+  pause, and everywhere else only by the flag. `turns/clock-hold.md`
+  (0x48FECD, 0x493B50, 0x479FAF, 0x494607, 0x4944B0, 0x4900FF..0x4901D8);
+  `turns/notes.md` § The per-SKILL wait; `weapons/fire/press-camera.md`;
+  `lib/game/clockHold.ts`, `lib/game/battle/turnEnd.ts`. `[exe]`
+
+- `[gap]` **The map script's crate and medal commands also hold the clock**
+  until their crate lands (0x4A7A5F, 0x4A7CB1, lowered at 0x466421 and
+  0x46651C, `turns/clock-hold.md`). The remake does not model that hold: the
+  beat after a break no longer stops the clock on its own.
+
 - **A computer pig that keeps passing is handed crates.** Every pig counts
   the turns in a row it ended with 65 SKIP TURN; any other skill used puts the
   count back to nought, and a turn the clock ran out leaves it alone. At the

@@ -137,6 +137,13 @@ export interface AttackParts {
   /** The pig says a line — `Pig::Fire` does it every shot AND every swing,
    * one call and one rotation for both (0x46949C, 0x469444). */
   bark: () => void
+  /**
+   * The skill ACTED — the exe's `Pig::Shoot` (0x479F60), whose head may let
+   * the turn clock go (lib/game/clockHold.ts): told for a laid mine or charge
+   * at its clip's key-frame and for the jetpack at the end of its fuse.
+   * Absent in a spec that does not watch the clock.
+   */
+  shot?: (pig: Pig, skill: number) => void
 }
 
 export interface Attack {
@@ -212,6 +219,16 @@ export function createAttack(parts: AttackParts): Attack {
    * animation is over.
    */
   let laying: { untilDown: number; untilDone: number } | null = null
+
+  /** Tell the battle the skill has acted (`AttackParts.shot`). */
+  const acted = (pig: Pig, skill: number | null): void => {
+    if (parts.shot === undefined) return
+    if (skill === null) {
+      console.warn(`a shot with nothing in ${pig.name}'s hand`)
+      return
+    }
+    parts.shot(pig, skill)
+  }
 
   /** Both ways out of a gauge end in the SAME fuse a gun's press starts —
    * `Pig::Fire` writes `[pig+0x231] = 0x0A` whatever is in hand — so a release
@@ -447,9 +464,13 @@ export function createAttack(parts: AttackParts): Attack {
         const was = laying.untilDown
         laying.untilDown -= delta
         laying.untilDone -= delta
+        // The key-frame is the shot (event 65 → `Pig::Shoot`,
+        // `weapons/fire/press-camera.md`), and Shoot's head runs before its
+        // arm decides whether anything goes down (0x479FAF).
+        const keyFrame = was > 0 && laying.untilDown <= 0
+        if (keyFrame) acted(acting, holding)
         if (
-          was > 0 &&
-          laying.untilDown <= 0 &&
+          keyFrame &&
           (isMine(holding)
             ? parts.mines.lay(acting, holding ?? 35)
             : grenades.plant(acting, thrownWith))
@@ -516,6 +537,9 @@ export function createAttack(parts: AttackParts): Attack {
                 : holding === HOMING_SKILL
                   ? parts.homing !== undefined && parts.homing.fire(acting, sights.angle(), thrownWith)
                   : shots.fire(acting, sights.angle(), parts.mount?.(acting) ?? undefined)
+          // The jetpack's take-off is its shot (arm 0x47C70A of `Pig::Shoot`,
+          // `turns/clock-hold.md`).
+          if (holding === SKILL.JETPACK) acted(acting, holding)
           if (!away) firing = null
           else {
             // **THE ROUND IS SPENT AS IT LEAVES THE HAND** — play, 2026-08-25:
