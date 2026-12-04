@@ -653,6 +653,14 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   guided: { sound: 'L_ROC', volume: 100, pitch: 110 },
   /**
+   * 34 HOMING MISSILE leaving the launcher. DECODED: its fire arm plays
+   * `Sound::Play(0x2C, 100, 90)` (0x47AFE6, `weapons/missiles.md` § The fire
+   * arms) — the same L_ROC a tenth UNDER the ROCKET's, so the three rockets
+   * are told apart by ear. Its burst is the shared tail's E_1 at 100/100
+   * (0x43338A), `blast` above.
+   */
+  homing: { sound: 'L_ROC', volume: 100, pitch: 90 },
+  /**
    * A pig CRUSHED in a wall (lib/game/crush.ts). Decoded, mix and all: the pig
    * update's crush arm plays index **0x0C at 100/100** at the pig (0x46d851..
    * 0x46d857, `movement/walls.md`) — the same 12, `E_1`, a grenade goes off
@@ -782,7 +790,10 @@ export const DRONE_SOUND = 'EN_BIP'
  * (docs/todo/barrel-sounds-and-grenade-model.md); until it is read, it is thrown
  * in silence, as before.
  */
-export const BARREL_SOUND: Record<number, 'pistol' | 'rifle' | 'sniper' | 'heavyMg' | 'bazooka' | 'mortar' | 'guided' | null> = {
+export const BARREL_SOUND: Record<
+  number,
+  'pistol' | 'rifle' | 'sniper' | 'heavyMg' | 'bazooka' | 'mortar' | 'guided' | 'homing' | null
+> = {
   6: 'pistol',
   7: 'rifle',
   10: 'heavyMg',
@@ -795,6 +806,7 @@ export const BARREL_SOUND: Record<number, 'pistol' | 'rifle' | 'sniper' | 'heavy
   28: 'mortar',
   29: 'bazooka',
   30: 'bazooka',
+  34: 'homing',
   // **46, the PILLBOX's FLAME THROWER, makes no report a round either**: its
   // arm (0x47B6B7..0x47B76C) plays no sound at all (`weapons/emplaced.md`),
   // so its seventeen rounds are silent too and its burst's `BURST_SOUND` is
