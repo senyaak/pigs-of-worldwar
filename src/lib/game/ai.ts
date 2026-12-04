@@ -31,6 +31,7 @@ import type { Building } from './indoors'
 import type { MountClass } from './mounts'
 import type { PathObject } from './pathSearch'
 import type { MapCells } from './mapCells'
+import type { Fallback } from './fallbackSpot'
 
 /** A pig as the brain SEES one — a position and a health bar, which is what
  * the screen shows a player about anybody else's pig. `y` is the SOLES,
@@ -228,7 +229,15 @@ export interface AiFacts {
     inside: { id: Building['id']; mount: MountClass } | null
     holding: number | null
     carrying: Slot[]
+    /** `[pig+0x1F0..0x1F8]` as `Map::Load` and `Game::NextTurn` write them:
+     * the map script's fallback spot and the turns the pig has ended
+     * (lib/game/fallbackSpot.ts). The chooser's own take is the brain's
+     * (lib/game/walkMemory.ts). */
+    fallback: Fallback
   }
+  /** `[game+0x40C]`, the handovers the battle has had: 0 on its first turn,
+   * one more at each (`Game::NextPlayer`, 0x496609; lib/game/game.ts). */
+  handovers: number
   /** Everybody alive on the other sides. */
   foes: Seen[]
   /** Every pig alive on the map, in the pig list's order (`FieldPig`): what the

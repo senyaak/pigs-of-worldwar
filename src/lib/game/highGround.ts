@@ -10,7 +10,7 @@
 // out gives the pig's own place.
 //
 // When in a turn the shot's walk takes this chooser is the order of the
-// choosers, senyaak/pigs-of-worldwar#437.
+// choosers (lib/game/shotWalk.ts).
 //
 // Pure: the path object and the map's cells in, a point out. Coordinates are
 // the exe's own: whole world units, y up and doubled

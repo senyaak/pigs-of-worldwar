@@ -46,15 +46,20 @@ export interface AiGround {
 }
 
 /**
+ * **A pig's height as the exe holds it**: its body's, in the records'
+ * up-positive units. The remake's soles are half the exe's height and count
+ * down (lib/game/terrain.ts, `fromExeY`), and the body's centre is half its
+ * 170 box above them (`movement/collision-box.md`).
+ */
+export const exeBodyY = (soles: number): number => -2 * Math.trunc(soles) + 85
+
+/**
  * **The computer's path object, built round the acting pig** (0x461A40,
  * `ai/path-search.md` § Building it): the records still on the map, where
  * they now stand; the map's tile flags; the pig's rank, the player count and
  * the vehicle it sits in.
  *
- * The pig's height is its body's, in the records' up-positive units: the
- * remake's soles are half the exe's height and count down
- * (lib/game/terrain.ts, `fromExeY`), and the body's centre is half its 170
- * box above them (`movement/collision-box.md`).
+ * The pig's height is its body's (`exeBodyY`).
  *
  * Every search of it runs on `clock`, the battle clock its budget is held to
  * (lib/game/searchClock.ts).
@@ -76,7 +81,7 @@ export function pathObjectFor(ground: AiGround, facts: AiFacts, clock: SearchClo
     gridMarks(objects),
     {
       ...start,
-      y: -2 * Math.trunc(me.y) + 85,
+      y: exeBodyY(me.y),
       size: PIG_CORNER,
       rank: me.rank,
       inVehicle: me.inside !== null && me.inside.mount === 'vehicle'

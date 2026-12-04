@@ -8,9 +8,10 @@
 //    first map): the grid the exe's path object builds round each computer
 //    pig, and the two searches the advance asks for its opening goal.
 // 2. A whole battle stepped with the machine on every side, until a computer
-//    pig more than 4096 from its target walks to shoot — and then fires
-//    (`ai/walk.md` § The shot's walk), the walk the exe's own bounds test
-//    never let it take (`[exe-fix]`, docs/facts/exe-fixes.md).
+//    pig walks to shoot — to the first of the exe's choosers to answer, the
+//    line of its side's last shot first — and then fires (`ai/walk.md`
+//    § The shot's walk), the walk the exe's own bounds test never let it
+//    take (`[exe-fix]`, docs/facts/exe-fixes.md).
 import path from 'node:path'
 import { existsSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
@@ -31,7 +32,6 @@ import type { SearchGrid } from '../../src/lib/game/searchGrid'
 import { PIG_CORNER, gridMarks, searchRings } from '../../src/lib/game/searchMarks'
 import { Refused, findPath, toWorld } from '../../src/lib/game/pathSearch'
 import { stillClock } from '../../src/lib/game/searchClock'
-import { SHOT_RANGE } from '../../src/lib/game/shotWalk'
 
 const MAP = 'ESTU'
 const FRAME = 1 / 15
@@ -134,7 +134,7 @@ test('the path search on the campaign\'s first map answers what the exe\'s does'
   ])
 })
 
-test('a computer pig far from its target walks to shoot, then fires', async () => {
+test('a computer pig walks to shoot, then fires', async () => {
   test.setTimeout(180_000)
   if (!haveGame()) test.skip(true, `no game install at ${GAME_DIR}`)
   const maps = path.join(GAME_DIR, 'Maps')
@@ -180,7 +180,15 @@ test('a computer pig far from its target walks to shoot, then fires', async () =
   while (walkAt < 0 && frames++ < 15 * 60 * 8 && !game.over) {
     const before = heard.length
     engine.update(FRAME)
-    walkAt = heard.slice(before).findIndex((one) => one.kind === 'aiDecided' && one.order.kind === 'walkPath')
+    walkAt = heard
+      .slice(before)
+      .findIndex(
+        (one) =>
+          one.kind === 'aiDecided' &&
+          one.order.kind === 'walkPath' &&
+          one.thought !== null &&
+          one.thought.rung === 'walk-to-shoot'
+      )
     if (walkAt >= 0) walkAt += before
   }
   expect(walkAt, 'a computer pig decided to walk to shoot').toBeGreaterThanOrEqual(0)
@@ -201,9 +209,10 @@ test('a computer pig far from its target walks to shoot, then fires', async () =
     fired = heard.slice(before).some((one) => one.kind === 'fired')
   }
   expect(fired, 'it fired after the walk, the same turn').toBe(true)
-  // exe: ai/walk.md § The shot's walk — it walks only at a target more than
-  // 4096 away (0x447C0B), toward the advance's point (0x447DC0), and the shot
-  // is fired from wherever the walk ended.
+  // exe: ai/walk.md § The shot's walk — it walks to the point the first
+  // chooser to answer gave (0x447B6A..0x447D07; the line of the side's last
+  // shot, 0x448570, is always tried first), and the shot is fired from
+  // wherever the walk ended (0x447D48..0x447D81).
   const target = heard
     .slice(walkAt)
     .find((one) => one.kind === 'aiDecided' && one.pig === pig.id && one.order.kind === 'fire')
@@ -213,5 +222,5 @@ test('a computer pig far from its target walks to shoot, then fires', async () =
   expect(gained, `it walked toward ${goal.x},${goal.z} from ${from.x.toFixed(0)},${from.z.toFixed(0)}`).toBeGreaterThan(256)
   const chose = walked.thought === null ? null : walked.thought.chose
   if (chose === null) throw new Error('the walk to shoot carried no choice')
-  expect(Math.hypot(chose.target.x - from.x, chose.target.z - from.z)).toBeGreaterThanOrEqual(SHOT_RANGE)
+  expect(['gun', 'lob']).toContain(chose.kind)
 })
