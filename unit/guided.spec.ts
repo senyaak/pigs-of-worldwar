@@ -209,7 +209,7 @@ test('the walk keys fly it 0x40 a frame: UP noses it down, LEFT adds to the yaw'
 
 test('R1 the stick turns it by half its bytes: +Y/2 on the pitch, −X/2 on the yaw', { tag: '@nodata' }, () => {
   // exe: weapons/missiles.md, frontend/analog-input.md, 0x4947FB..0x494831 —
-  // each byte halved toward zero (cdq, sub, sar 1); 0x494900..0x494915 the
+  // each byte halved, rounded toward zero; 0x494900..0x494915 the
   // pitch takes +Y/2, 0x494923..0x494938 the yaw −X/2.
   expect(stickTurn([127, 0, 0, 0])).toEqual({ pitch: 0, yaw: -63 })
   expect(stickTurn([-127, 0, 0, 0])).toEqual({ pitch: 0, yaw: 63 })
@@ -273,8 +273,8 @@ test('R1 the stick at rest in its dead centre turns nothing', { tag: '@nodata' }
 })
 
 test('R1 while a walk key is down the stick is not read — a cancelling pair included', { tag: '@nodata' }, () => {
-  // exe: weapons/missiles.md, 0x4948EE — `test [game+0x440], 0xF`: with any
-  // of the four direction bits down the handler returns before the stick.
+  // exe: weapons/missiles.md, 0x4948EE — with any of the four direction bits
+  // of the input word down, the handler returns before the stick.
   const full: StickBytes = [127, 127, 0, 0]
   // UP held, the stick full right and back: only UP's −0x40 on the pitch
   // (0x49489D).

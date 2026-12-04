@@ -113,8 +113,8 @@ export function padTurn(walk: number, turn: number): { pitch: number; yaw: numbe
   }
 }
 
-/** One of the stick's bytes halved toward zero — the handler's `cdq; sub;
- * sar 1` (0x4947FB..0x494831). */
+/** One of the stick's bytes halved, rounded toward zero as the handler
+ * rounds it (0x4947FB..0x494831). */
 const half = (byte: StickByte): number => Math.trunc(byte / 2)
 
 /**
