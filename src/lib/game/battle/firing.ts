@@ -3,6 +3,7 @@
 // lib/game/attack.ts.
 
 import type { Pig } from '../game'
+import { firedRow } from '../handRow'
 import { isMine } from '../mines'
 import { pressBegins } from '../pressView'
 import { SKILL } from '../skills'
@@ -71,6 +72,9 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
     // scout skill: `Pig::Fire` asks for camera mode 0x10 before anything its
     // arms do (lib/game/pressView.ts). Nothing for anything else.
     state.press = pressBegins(pressed)
+    // …and what the fire does to mode 4's row: a mine or a charge leaves the
+    // blade row, SHOCKWAVE the thrown one (lib/game/handRow.ts).
+    state.handRow = firedRow(pressed, state.handRow)
     // HEALING HANDS is the one use that is not a BLOW: the turn is not spent
     // (lib/game/spend.ts), and it does not take the turn's one strike either —
     // heal, walk on, and the rifle still answers. What it cannot do twice is

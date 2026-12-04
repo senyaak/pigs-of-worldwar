@@ -23,6 +23,7 @@
 // Game space (Y-down) throughout.
 
 import type { Firing } from './shot'
+import type { HandRow } from './handRow'
 import type { TargetPose } from './homingAim'
 import type { Aftermath } from './aftermath'
 import type { EndOfGame } from './endOfGame'
@@ -191,6 +192,9 @@ export interface BattleSnapshot {
   /** The GUIDED MISSILE the player is flying, or null — the camera rides it
    * (lib/game/guided.ts). */
   missile: FlightShot | null
+  /** …and which of mode 4's two rows it is ridden from: the one the turn
+   * last left in force (lib/game/handRow.ts). */
+  handRow: HandRow
   /** The JETPACK's pack and pilot: what the camera rides and the pack and its
    * smoke are drawn from (lib/game/jetpack.ts). */
   jetpack: JetpackState
