@@ -120,9 +120,18 @@ export interface DebugHooks {
   /** Where each burning fuse's tip lands in the picture, in clip space. */
   fuseTips(): { x: number; y: number; z: number }[]
   /** Every lob's mesh on the scene: the model's name off the drawn node,
-   * where the node is, world space, and its geometry's extent in model units —
-   * which tells the map's copy of a model from the hand's (three/grenades.ts). */
-  lobMeshes(): { name: string; x: number; y: number; z: number; box: { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } }[]
+   * where the node is and where its model −y (a rocket's nose) and its own +x
+   * point, world space, and its geometry's extent in model units — which
+   * tells the map's copy of a model from the hand's (three/grenades.ts). */
+  lobMeshes(): {
+    name: string
+    x: number
+    y: number
+    z: number
+    nose: { x: number; y: number; z: number }
+    side: { x: number; y: number; z: number }
+    box: { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } }
+  }[]
   /** Take the lobs' meshes off the picture, or put them back, until the next
    * frame — drawn with and without, as `paintEffects` does for the effects. */
   paintLobs(live: boolean): void

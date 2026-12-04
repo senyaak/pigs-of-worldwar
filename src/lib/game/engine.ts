@@ -59,6 +59,8 @@ import { createBullets } from './bullets'
 import type { Bullets } from './bullets'
 import { createLobs } from './lobs'
 import type { Lobs } from './lobs'
+import type { Lobbed } from './grenade'
+import { birthPose } from './projectilePose'
 import { createMines } from './mines'
 import type { Mines } from './mines'
 import { createGas } from './gas'
@@ -93,7 +95,7 @@ import { DEFAULT_SEED, seeded } from './random'
 import type { BrainPort } from './brainPort'
 import { createBonePose } from './bonePose'
 import type { BonePose } from './bonePose'
-import type { BattleSnapshot, DescentShot, FlightShot, PigShot } from './snapshot'
+import type { BattleSnapshot, DescentShot, FlightShot, LobShot, PigShot } from './snapshot'
 import type { ClipFrames } from './clipPose'
 import type { Pose } from './pose'
 import type { Bone } from '../formats/hir'
@@ -956,6 +958,9 @@ export function createEngine(parts: EngineParts): Engine {
     sinking: one.doused === true
   })
 
+  /** …and a lob's, with the pose it was born in (lib/game/projectilePose.ts). */
+  const lobShotOf = (one: Lobbed): LobShot => ({ ...flightOf(one), pose: birthPose(one.aim, one.heading) })
+
   const pigShotOf = (pig: Pig): PigShot => {
     const worn = anim.wornBy(pig)
     const over = anim.overlayOf(pig)
@@ -1027,7 +1032,7 @@ export function createEngine(parts: EngineParts): Engine {
         target: view.target === null ? null : { ...view.target, camera: { ...view.target.camera } },
         dropping: dropIn.running(),
         bullets: shots.live().map(flightOf),
-        lobs: grenades.all().map(flightOf),
+        lobs: grenades.all().map(lobShotOf),
         tracked: grenades.head()?.id ?? null,
         missile: missileOf(guided.state().missile),
         handRow: view.handRow,
