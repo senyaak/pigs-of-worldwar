@@ -52,11 +52,6 @@ const legsFrom = (
       }
       return length + Math.hypot(to.x - from.x, to.z - from.z)
     },
-    corners: (to) => {
-      const corners = route(to)
-      if (corners === null) return null
-      return corners.length === 0 && Math.hypot(to.x - at.x, to.z - at.z) > 128 ? null : corners
-    },
     cells: 0
   })
 

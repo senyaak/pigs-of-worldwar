@@ -79,7 +79,10 @@ strays is [computer-aim.md](computer-aim.md).
   (`lib/game/grunt.ts`). The exe's own reasons — a plan answering no path
   twice, the executor arms that give up — are its lister's and arms':
   [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441),
-  [#427](https://github.com/senyaak/pigs-of-worldwar/issues/427).
+  [#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)..[#440](https://github.com/senyaak/pigs-of-worldwar/issues/440).
+- `[exe]` At a crate its arm takes a new target off the picker,
+  0x448F70(pig, 0), from where the pig now stands (0x44544B;
+  [computer-walk.md](computer-walk.md) § A blow's walk and a crate's).
 - `[gap]` With the list run out the remake's pig passes. The exe first
   re-thinks a pig inside to get out, or the head for a heal or a shot that
   needs no walk, and only then skips or hides (`ai/inside.md`, steps 3 and 4):
@@ -93,9 +96,9 @@ strays is [computer-aim.md](computer-aim.md).
   [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441)'s.
 - `[gap]` The pig set aside by a laid charge (`[ai+0x3C8]`, 0x446297), which
   every enemy test skips: [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439).
-- `[gap]` The picker's other callers — the crate's walk ended (0x44544B,
-  [#427](https://github.com/senyaak/pigs-of-worldwar/issues/427)), facing out
-  of a PILLBOX (0x445037, [#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)),
-  a charge left behind (0x44629D, [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439)),
-  a heal done (0x446C44, [#427](https://github.com/senyaak/pigs-of-worldwar/issues/427)).
+- `[gap]` The picker's other callers — facing out of a PILLBOX (0x445037,
+  [#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)), a charge
+  left behind (0x44629D, [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439)),
+  a heal done (0x446C44: no heal is planned until
+  [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441)).
   The re-think after moving 5120 (0x444632) is read in senyaak/pigs-disasm#265.

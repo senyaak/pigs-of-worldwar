@@ -140,13 +140,12 @@ export interface Thought {
    * re-running it to fill a log is the very bill the plan was made to stop
    * paying. The kit line is written where the plan was made. */
   held?: boolean
-  /** The plan's shape, for the telemetry: where the legs are going, how far
-   * that is, how many corners are left, and how much ground the turn's one
-   * flood had to settle to find it (the `[perf]` line's other half). */
+  /** The plan's shape, for the telemetry: where the price list means the
+   * legs to go, how far that is, and how much ground the turn's one flood had
+   * to settle to find it (the `[perf]` line's other half). */
   plan?: {
     goal: { x: number; z: number }
     walk: number
-    legs: number
     errand: boolean
     cells: number
   }
@@ -305,8 +304,7 @@ export interface AiOracles {
   route(to: { x: number; z: number }): { x: number; z: number }[] | null
   /**
    * **THE GROUND FLOODED ONCE** — what every point within `budget` walked
-   * units costs to reach, and the corners of the walk there
-   * (lib/game/pathfind.ts, `flood`).
+   * units costs to reach (lib/game/pathfind.ts, `flood`).
    *
    * The plan asks "where could I shoot him FROM" of a ring of marks round
    * every target it is weighing (lib/game/plan.ts), and asked of `route`
@@ -319,8 +317,6 @@ export interface AiOracles {
     /** The walk's own length to a point, or Infinity — the legs do not go
      * there, or not inside the budget. */
     walk(to: { x: number; z: number }): number
-    /** Its corners, or null when it is out of reach. */
-    corners(to: { x: number; z: number }): { x: number; z: number }[] | null
     /** How many cells settled — the telemetry's own cost line. */
     cells: number
   } | null
