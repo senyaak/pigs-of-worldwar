@@ -17,7 +17,6 @@
 // Game space (Y-down) throughout.
 
 import {
-  advanceLob,
   armed,
   blastRange,
   bounceLob,
@@ -44,6 +43,10 @@ import type { Point, Pose } from './pose'
 import { clearsCarrier, shotAim, shotHeading } from './barrel'
 import type { Mounted } from './barrel'
 import { FRAME_SECONDS } from './ballistics'
+import type { Velocity } from './ballistics'
+import type { Touch } from './contactResponse'
+import { driftLob, endLobFrame, framesFlown, groundLob, lobLift } from './lobFlight'
+import { projectileCollider } from './projectileCollider'
 import type { Random } from './random'
 import type { Pig } from './game'
 import type { Target } from './targets'
@@ -52,13 +55,39 @@ import type { TerrainQuery } from './terrain'
 import type { Emit } from './events'
 
 /**
- * How far a grenade may move between collision tests, in game units — its own
- * drawn size, so it cannot step over a surface it is smaller than. 35 is what
- * the body factory gives a projectile (`bulletSize`, lib/game/projectile.ts).
- * At full charge it covers 7500 units a second, and a step of 512 walked it
- * clean through a slope.
+ * How far a lob may move between its tests against what stands in the air —
+ * a box, a pig — and, for a contact round, the ground: its own drawn size, so
+ * it cannot step over a thing it is smaller than. 35 is what the body factory
+ * gives a projectile (`bulletSize`, lib/game/projectile.ts). At full charge it
+ * covers 7500 units a second, and a step of 512 walked a rocket clean through
+ * a slope. A grenade meets the ground once a frame, by its sphere (`land`).
  */
 export const LOB_STEP = 35
+
+/** Straight up out of flat ground or water: up is −y in game space. */
+const UP: Velocity = { x: 0, y: -1, z: 0 }
+
+/**
+ * Flat ground or water met straight below. A sphere's contact lies `lobLift`
+ * under its centre (lib/game/lobFlight.ts). A contact round's collider is a
+ * box (`weapons/fire/collider-by-kind.md`), whose contact with the ground
+ * (0x40E6D0) the remake does not build for a thrown thing: it is met at its
+ * own place, as it always was.
+ */
+const levelTouch = (row: Lob): Touch => {
+  const collider = projectileCollider(row.kind)
+  return { normal: UP, lever: { x: 0, y: 'sphere' in collider ? lobLift(collider.sphere) : 0, z: 0 } }
+}
+
+/** The radius of a lob's sphere — every lob that bounces has one, of 64 (the
+ * arms 0x4322AE and 0x432278 of the switch at 0x432211,
+ * `weapons/fire/collider-by-kind.md`) — or null, said, for one that has not. */
+const sphereOf = (row: Lob): number | null => {
+  const collider = projectileCollider(row.kind)
+  if ('sphere' in collider) return collider.sphere
+  console.warn(`lobs: kind ${row.kind} bounces but its collider is not a sphere`)
+  return null
+}
 
 /**
  * Where it leaves the hand.
@@ -330,93 +359,18 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    */
   type Landing = 'none' | 'settled' | 'burst'
 
+  /**
+   * What `shot` meets on its way through a frame, tested every `LOB_STEP`: a
+   * box, a pig, and — for a CONTACT round — the ground and the water, which a
+   * grenade meets only at the frame's end (`land`).
+   */
   const settle = (shot: Lobbed, wasY: number): Landing => {
-    const ground = world.query.height(shot.x, shot.z)
     // Its own row's physics material — the surface multiplies its half in.
     const row = lobOf(shot.skill)
     if (!row) return 'none'
-    const wet =
-      world.query.isWater(shot.x, shot.z) && shot.y >= world.query.surface(shot.x, shot.z)
-    // A MINEFIELD is set off by anything that touches it, not only by a foot:
-    // the projectile's landscape handler (0x4377d0) tests the same tile bit the
-    // pig's ground update does and spawns the same blast (0x437a50,
-    // lib/game/mines.ts). No test of the kind stands before it, so a grenade, a
-    // rocket and a bullet (lib/game/bullets.ts) are all one here. On CONTACT
-    // rather than at rest — a grenade that bounces once on a mine and rolls off
-    // has still trodden on it — and AHEAD of the water arms, so a wet mine tile
-    // goes off under what then sinks or skips (the arms at 0x437bfb come after).
-    if ((wet || shot.y >= ground) && world.mines.tread(shot.x, shot.z)) {
-      emit({ kind: 'mineTripped', at: { x: shot.x, y: ground, z: shot.z } })
-    }
-    // WATER FIRST, and it is ONE contact — the surface and the bed are the same
-    // plane. `Projectile::OnHitLandscape` (0x4377d0) splits on the contact scalar:
-    // under 150 it douses (0x437bfb, gated on the water test `0x4A6FA0`), over it
-    // the thing is kicked up and skips (0x437e5d). The shipped maps' water is 0 to
-    // 48 units deep, so where the water is and where the ground is are the same
-    // place. (The `Sound::Play(0x28)` this used to name here belongs to the
-    // MINEFIELD arm of the same handler — see the correction in `grenade.ts`.)
-    if (wet) {
-      const level = world.query.surface(shot.x, shot.z)
-      const on = { x: shot.x, y: level, z: shot.z }
-      // The splash happens either way — the handler does it before it looks at
-      // the speed at all.
-      emit({ kind: 'splashed', at: on })
-      // FAST AND GRAZING: it SKIPS — 150 or more in all, and flatter than 45°
-      // (0x437c8c, 0x437c92). The engine resolves the contact with the tile's
-      // own material and then kicks the thing straight up (0x4A9260 at an angle
-      // of 0x400 — a quarter turn), which is a stone off a pond; here the kick
-      // is a fifth of the travel and is paid for out of it, so the hops run
-      // down (lib/game/grenade.ts).
-      // **A ROCKET SKIPS LIKE ANYTHING ELSE.** A first pass read play's "важно в
-      // воде не взрывается, а тонет" as "a rocket never skims" and made it a
-      // divergence; play corrected it on sight — "ракеты скачат! как и гранаты! я
-      // про потонуть когда нельзя скакать!" The rule was the exe's all along and
-      // there is no special case: fast along the surface it skips, and when it
-      // cannot skip it goes DOWN without going off. (The kinds the arm douses
-      // whatever the speed are passed in with the row — none of the lobs is one:
-      // lib/game/waterContact.ts.)
-      if (skipsOnWater(row.kind, shot)) {
-        bounceLob(
-          shot,
-          level,
-          { x: 0, y: -1, z: 0 },
-          world.query.tileType(shot.x, shot.z),
-          false,
-          lobBounce(row)
-        )
-        skipOffWater(shot)
-        emit({ kind: 'skimmed', at: on })
-        return 'settled'
-      }
-      // …or it goes in and DOWN, and it does not go off. The quiet flag is the
-      // engine's (0x437d34) — play remembered it before the binary said so,
-      // "по-моему даже не взрываться" — and the couple of seconds of sinking are
-      // the remake's, because there is nothing on these maps to sink through.
-      // …and a ROCKET goes the same way. Play, and the exe: the water test comes
-      // FIRST in the handler (0x437c74) and the douse sets the quiet flag the
-      // destructor reads before anything else (0x4328c9), so nothing that goes
-      // in the water goes off — contact weapon or not.
-      douseInWater(shot)
-      emit({ kind: 'doused', at: on })
-      return 'settled'
-    }
-    if (shot.y >= ground) {
-      // A ROCKET does not bounce: it is stopped where it touched, and the caller
-      // sets it off there. Checked BEFORE the bounce, or the blast would land at
-      // the reflected point rather than at the impact.
-      if (row.contact) {
-        shot.y = ground
-        return 'burst'
-      }
-      bounceLob(
-        shot,
-        ground,
-        world.query.normal(shot.x, shot.z),
-        world.query.tileType(shot.x, shot.z),
-        !world.query.walkable(shot.x, shot.z),
-        lobBounce(row)
-      )
-      return 'settled'
+    if (row.contact) {
+      const landed = contactLanding(shot, row)
+      if (landed !== 'none') return landed
     }
     // A box is a flat stop rather than a surface: the map's obstacles carry no
     // normal, so a grenade that goes into one is put back where it came from
@@ -430,7 +384,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         shot.y = wasY
         return 'burst'
       }
-      bounceLob(shot, wasY, { x: 0, y: -1, z: 0 }, 0, true, lobBounce(row))
+      shot.y = wasY
+      bounceLob(shot, levelTouch(row), 0, lobBounce(row))
       return 'settled'
     }
     // …and a PIG: a contact round goes off on the body it touches, where it
@@ -438,6 +393,155 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // stopped by one here, as before.
     if (touchedPig(shot, row, world.pigs()) !== null) return 'burst'
     return 'none'
+  }
+
+  /** A MINEFIELD is set off by anything that touches it, not only by a foot:
+   * the projectile's landscape handler (0x4377d0) tests the same tile bit the
+   * pig's ground update does and spawns the same blast (0x437a50,
+   * lib/game/mines.ts). No test of the kind stands before it, so a grenade, a
+   * rocket and a bullet (lib/game/bullets.ts) are all one here. On CONTACT
+   * rather than at rest — a grenade that bounces once on a mine and rolls off
+   * has still trodden on it — and AHEAD of the water arms, so a wet mine tile
+   * goes off under what then sinks or skips (the arms at 0x437bfb come after). */
+  const tread = (shot: Lobbed): void => {
+    if (world.mines.tread(shot.x, shot.z)) {
+      emit({ kind: 'mineTripped', at: { x: shot.x, y: world.query.height(shot.x, shot.z), z: shot.z } })
+    }
+  }
+
+  /** Whether `shot` is in water: over a wet tile and at or under its surface. */
+  const wetAt = (shot: Lobbed): boolean =>
+    world.query.isWater(shot.x, shot.z) && shot.y >= world.query.surface(shot.x, shot.z)
+
+  /**
+   * WATER, and it is ONE contact — the surface and the bed are the same
+   * plane. `Projectile::OnHitLandscape` (0x4377d0) splits on the contact
+   * scalar: under 150 it douses (0x437bfb, gated on the water test
+   * `0x4A6FA0`), over it the thing is kicked up and skips (0x437e5d). The
+   * shipped maps' water is 0 to 48 units deep, so where the water is and where
+   * the ground is are the same place. (The `Sound::Play(0x28)` this used to
+   * name here belongs to the MINEFIELD arm of the same handler — see the
+   * correction in `grenade.ts`.)
+   */
+  const intoWater = (shot: Lobbed, row: Lob): Landing => {
+    const level = world.query.surface(shot.x, shot.z)
+    const on = { x: shot.x, y: level, z: shot.z }
+    // The splash happens either way — the handler does it before it looks at
+    // the speed at all.
+    emit({ kind: 'splashed', at: on })
+    // FAST AND GRAZING: it SKIPS — 150 or more in all, and flatter than 45°
+    // (0x437c8c, 0x437c92). The engine resolves the contact with the tile's
+    // own material and then kicks the thing straight up (0x4A9260 at an angle
+    // of 0x400 — a quarter turn), which is a stone off a pond; here the kick
+    // is a fifth of the travel and is paid for out of it, so the hops run
+    // down (lib/game/grenade.ts).
+    // **A ROCKET SKIPS LIKE ANYTHING ELSE.** A first pass read play's "важно в
+    // воде не взрывается, а тонет" as "a rocket never skims" and made it a
+    // divergence; play corrected it on sight — "ракеты скачат! как и гранаты! я
+    // про потонуть когда нельзя скакать!" The rule was the exe's all along and
+    // there is no special case: fast along the surface it skips, and when it
+    // cannot skip it goes DOWN without going off. (The kinds the arm douses
+    // whatever the speed are passed in with the row — none of the lobs is one:
+    // lib/game/waterContact.ts.)
+    if (skipsOnWater(row.kind, shot)) {
+      shot.y = level
+      bounceLob(shot, levelTouch(row), world.query.tileType(shot.x, shot.z), lobBounce(row))
+      skipOffWater(shot)
+      emit({ kind: 'skimmed', at: on })
+      return 'settled'
+    }
+    // …or it goes in and DOWN, and it does not go off. The quiet flag is the
+    // engine's (0x437d34) — play remembered it before the binary said so,
+    // "по-моему даже не взрываться" — and the couple of seconds of sinking are
+    // the remake's, because there is nothing on these maps to sink through.
+    // …and a ROCKET goes the same way. Play, and the exe: the water test comes
+    // FIRST in the handler (0x437c74) and the douse sets the quiet flag the
+    // destructor reads before anything else (0x4328c9), so nothing that goes
+    // in the water goes off — contact weapon or not.
+    douseInWater(shot)
+    emit({ kind: 'doused', at: on })
+    return 'settled'
+  }
+
+  /** A CONTACT round against the ground and the water, every `LOB_STEP`:
+   * a rocket is stopped where it touched, and the caller sets it off there. */
+  const contactLanding = (shot: Lobbed, row: Lob): Landing => {
+    const ground = world.query.height(shot.x, shot.z)
+    const wet = wetAt(shot)
+    if (wet || shot.y >= ground) tread(shot)
+    if (wet) return intoWater(shot, row)
+    if (shot.y >= ground) {
+      // Checked BEFORE any bounce, or the blast would land at the reflected
+      // point rather than at the impact.
+      shot.y = ground
+      return 'burst'
+    }
+    return 'none'
+  }
+
+  /**
+   * A GRENADE against the ground and the water, at a frame's end — the
+   * physics finds its contacts once a frame, after the step (lib/game/lobFlight.ts).
+   * Its sphere is lifted straight up out of the ground if it has sunk in,
+   * the ground touches it at the nearest point (lib/game/sphereGround.ts),
+   * and the response runs on that touch before the landscape handler's arms
+   * (0x4A8945 before 0x4A8955).
+   */
+  const land = (shot: Lobbed, row: Lob): Landing => {
+    const radius = sphereOf(row)
+    if (radius === null) return 'none'
+    if (wetAt(shot)) {
+      tread(shot)
+      return intoWater(shot, row)
+    }
+    const touched = groundLob(shot, world.query, radius)
+    if (touched === null) return 'none'
+    tread(shot)
+    bounceLob(shot, touched.touch, world.query.tileType(touched.point.x, touched.point.z), lobBounce(row))
+    return 'settled'
+  }
+
+  /**
+   * Fly `shot` from `from` seconds of age to its age now. Each of the exe's
+   * frames is a straight line at the velocity it began with, walked in steps
+   * no longer than `LOB_STEP` for what the lob meets on the way (`settle`),
+   * and ended where the battle's clock passes it: gravity, the spin drag, and
+   * for a grenade the ground (`land`). True when it is spent — its fuse ran
+   * out or a contact set it off.
+   */
+  const fly = (shot: Lobbed, from: number): boolean => {
+    const row = lobOf(shot.skill)
+    let at = from
+    for (;;) {
+      const ends = framesFlown(shot.age) > framesFlown(at)
+      const to = ends ? (framesFlown(at) + 1) * FRAME_SECONDS : shot.age
+      if (walk(shot, Math.max(0, to - at))) return true
+      if (!ends || shot.doused) return false
+      at = to
+      endLobFrame(shot)
+      if (row !== null && !row.contact) land(shot, row)
+      if (shot.doused) return false
+    }
+  }
+
+  /** `seconds` of a frame's straight line, in steps no longer than
+   * `LOB_STEP`. True when it is spent. */
+  const walk = (shot: Lobbed, seconds: number): boolean => {
+    const contact = lobOf(shot.skill)?.contact === true
+    const speed = Math.hypot(shot.vx, shot.vy, shot.vz)
+    const steps = Math.max(1, Math.ceil((speed * seconds) / LOB_STEP))
+    let spent = false
+    for (let step = 0; step < steps && !spent && !shot.doused; step++) {
+      const wasY = shot.y
+      spent = driftLob(shot, seconds / steps)
+      if (settle(shot, wasY) === 'burst') spent = true
+      // A contact round that skimmed does not END below the ground. A grenade
+      // is seated by its own sphere at the frame's end (`land`).
+      if (!contact || shot.doused) continue
+      const floor = world.query.height(shot.x, shot.z)
+      if (shot.y > floor) shot.y = floor
+    }
+    return spent
   }
 
   return {
@@ -555,20 +659,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
           }
           continue
         }
-        const speed = Math.hypot(shot.vx, shot.vy, shot.vz)
-        const steps = Math.max(1, Math.ceil((speed * delta) / LOB_STEP))
-        let spent = false
-        for (let step = 0; step < steps && !spent && !shot.doused; step++) {
-          const wasY = shot.y
-          spent = advanceLob(shot, delta / steps)
-          if (settle(shot, wasY) === 'burst') spent = true
-          // Whatever happened, it does not END below the ground. A bounce off
-          // a slope reflects into the hill as often as out of it, and one
-          // sub-step of that is enough to lose the thing.
-          const floor = world.query.height(shot.x, shot.z)
-          if (!shot.doused && shot.y > floor) shot.y = floor
-        }
-        if (!spent) continue
+        if (!fly(shot, shot.age - delta)) continue
         // The children a burst pushes begin where `flying` ends now, less the
         // one about to go.
         const born = flying.length - 1

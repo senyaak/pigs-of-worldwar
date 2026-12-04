@@ -34,6 +34,9 @@ import { pigOf } from './weapons/kit'
 
 const AIRBURST = 31
 const PYROTECH = 3
+/** How far inside the rim the rim dummy stands: far over a float's rounding
+ * at map scale, far under what moves its quarter of the core off the unit. */
+const RIM_INSIDE = 1e-6
 
 test('the airburst row is the read: kind 0, forty over 1536, on CONTACT', { tag: '@nodata' }, () => {
   const row = lobOf(AIRBURST)!
@@ -129,7 +132,10 @@ function fireOne(aim: number): {
         const row = lobOf(event.effect === 0x5a ? AIRBURST : SUB_SHELL)!
         const rim = BLAST_CORE + blastRange(row)
         const { x, y, z } = event.at
-        stood = { core: dummy(x, y, z), rim: dummy(x + rim, y, z), past: dummy(x + rim + 8, y, z) }
+        // The rim dummy stands a hair INSIDE the rim: where a burst goes off
+        // off the axis (a child at x 1457), `x + rim` rounds to a point
+        // 2·10⁻¹³ past it, and past the rim is nothing (`blastShare`).
+        stood = { core: dummy(x, y, z), rim: dummy(x + rim - RIM_INSIDE, y, z), past: dummy(x + rim + 8, y, z) }
         targets.length = 0
         targets.push(stood.core, stood.rim, stood.past)
         blasts.push({ effect: event.effect, at: event.at, core: 0, rim: 0, past: 0 })
