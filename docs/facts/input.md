@@ -78,7 +78,8 @@ never lets go of a key.
   does ([weapons/guided-missile.md](weapons/guided-missile.md)).
 - `[gap]` **Picking a pig by the stick is not built**: SELECT PIG, the custom
   game's mode 5, is not in the remake at all; there a push past 64 of 127 is
-  a direction key's press (0x492741..0x49276E).
+  a direction key's press (0x492741..0x49276E). The mode is #495, and
+  the stick's part waits in #429.
 - `[exe]` **A walk key down is a bit of its own**, not only an axis: the input
   word keeps the four, and a pair held together is two bits down though the
   axis cancels to rest (0x4948EE). `Held['walkKeys']` carries it
