@@ -99,7 +99,7 @@ test.describe('the press', () => {
     const hero = pigAt(0, 0)
     hero.holding = SKILL.SPECIAL_OPS
     const aim = createHomingAim({ height: (x, z) => field.height(x, z), pigs: () => [hero], things: () => [] }, () => {})
-    aim.hand(hero, null, SKILL.SPECIAL_OPS)
+    aim.hand(hero, null, SKILL.SPECIAL_OPS, false)
     expect(aim.open()).toBe(true)
     // exe: airstrike-press.md, 0x49633F..0x496352 — the PAGE-key block runs
     // for 57, 58 and 59: PAGE DOWN (+1) turns the bearing up by the fresh

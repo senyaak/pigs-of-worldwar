@@ -11,12 +11,20 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
 - `[exe]` **Taking it in hand opens a targeting view** — the camera goes up
   over the field (mode 9) and stays up until a target is placed or the
   missile is put away (`weapons/targeting.md`, 0x493C71 and 0x493CFC).
-- `[exe]` **The view opens from the camera the old skill left**: the chase
-  for an empty hand or a gun, mode 4's thrown stamp for a thrown weapon, its
-  blade stamp for a blade or 51..55 (0x493BB0's byte map,
-  `weapons/fire/weapon-in-hand-camera.md`), at rest behind the pig along its
-  facing — the two starts `weapons/fire/targeting-camera.py` replays. It
-  arrives on frame 17 from the chase and 15 from a thrown weapon, and the
+- `[exe]` **The view opens from the camera the hands left**, at rest behind
+  the pig along its facing. A player chooses 34 from the skill menu, and
+  opening the menu puts the drawn skill away first, which takes mode 4 on
+  its blade row, 1500 / 800, for every drawn skill but 62 (0x492A6E,
+  0x493D2A, 0x493D0F; `weapons/fire/weapon-in-hand-stamp.md`): a player's
+  view opens from the blade row whatever weapon was drawn, and from the
+  chase with empty hands. A computer pig puts nothing away (0x49064F), so
+  its view opens from the camera the old skill took in hand: mode 4's thrown
+  row for a thrown weapon, its blade row for a blade, 51, 52 or 54
+  (0x493BB0's byte map, `weapons/fire/weapon-in-hand-camera.md`). A gun, 62,
+  64 and the skills whose record never reaches the switch (53, 55, 56, 60,
+  61, 63, 66) leave the camera where it stood (`lib/game/inHandSwitch.ts`).
+  `weapons/fire/targeting-camera.py` replays the chase and the thrown row:
+  it arrives on frame 17 from the chase and 15 from a thrown weapon, and the
   renderer stands its camera exactly where the engine's mode 9 has it,
   stepped once an exe frame (`FRAME_SECONDS`, a camera frame).
 - `[exe]` **While it is up the walk keys are its pad and nothing else**: the

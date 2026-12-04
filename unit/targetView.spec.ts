@@ -196,7 +196,7 @@ test.describe('the ground point — where the placing press puts the target', ()
   })
 })
 
-test.describe('the camera it opens from — the one the old skill left standing', () => {
+test.describe('the camera it opens from — the one the hands left standing', () => {
   test('the rows are the mode table’s and the stamps’', { tag: '@nodata' }, () => {
     // exe: weapons/fire/targeting-camera.md § Where it settles — mode 0 is
     // 3072 under column 768 with the look-above 0x46 (0x49FCF8); mode 4 is
@@ -207,18 +207,28 @@ test.describe('the camera it opens from — the one the old skill left standing'
     expect(BLADE_REST).toEqual({ distance: 1500, column: 800, tilt: 0xac })
   })
 
-  test('which skill leaves which: a gun the chase, a blade and a throw mode 4', { tag: '@nodata' }, () => {
+  test('which skill taken in hand leaves which: a blade and a throw mode 4, the rest nothing', { tag: '@nodata' }, () => {
     // exe: weapons/fire/weapon-in-hand-camera.md, the byte map 0x493DC4 —
-    // 1..5 and 51..55 take 0x49F6F0(0) and mode 4; 6..13, 15..18, 62 and 64
-    // change nothing; 14, 19..33, 35..50, 56, 60, 61 and 63 take 0x49F6F0(1)
-    // and mode 4.
-    for (const blade of [1, 3, 5, 51, 55]) expect(restingViewOf(blade), `skill ${blade}`).toBe(BLADE_REST)
-    for (const gun of [6, 7, 13, 15, 16, 18, 62, 64]) expect(restingViewOf(gun), `skill ${gun}`).toBe(CHASE_REST)
-    for (const thrown of [14, 19, 24, 29, 33, 35, 37, 50, 56, 60, 63]) {
+    // 1..5, 51, 52 and 54 take 0x49F6F0(0) and mode 4 (0x493C25); 14, 19..33,
+    // 35..50 and 65 past the map (`ja` 0x493C14) take 0x49F6F0(1) and mode 4
+    // (0x493C82); the guns, 15..18, 62 and 64 change nothing (0x493C9D); 34
+    // and 57..59 take mode 9 (0x493C29).
+    for (const blade of [1, 3, 5, 51, 52, 54]) expect(restingViewOf(blade), `skill ${blade}`).toBe(BLADE_REST)
+    for (const thrown of [14, 19, 24, 29, 33, 35, 37, 50, 65]) {
       expect(restingViewOf(thrown), `skill ${thrown}`).toBe(THROWN_REST)
     }
-    // An empty hand: no skill, so nothing changed the chase.
-    expect(restingViewOf(null)).toBe(CHASE_REST)
+    for (const still of [6, 7, 13, 15, 16, 18, 62, 64, 34, 57, 58, 59]) {
+      expect(restingViewOf(still), `skill ${still}`).toBeNull()
+    }
+  })
+
+  test('53 and 55 have no entry: their record never reaches the switch', { tag: '@nodata' }, () => {
+    // exe: weapons/fire/weapon-in-hand-stamp.md § 0x493BB0 read whole —
+    // record +0x08 is 0 for 53, 55, 56, 60, 61, 63 and 66 (0x4D7300 +
+    // skill·80 + 8), so 0x493BB0 returns at 0x493BD0 for them.
+    for (const skipped of [53, 55, 56, 60, 61, 63, 66]) {
+      expect(restingViewOf(skipped), `skill ${skipped}`).toBeNull()
+    }
   })
 
   test('it stands behind the pig along its facing, whichever way it faces', { tag: '@nodata' }, () => {
