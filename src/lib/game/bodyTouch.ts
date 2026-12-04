@@ -19,6 +19,7 @@ import { originY } from './body'
 import { fromExeFrames } from './ballistics'
 import { PIG_RADIUS, penetrates } from './obstacles'
 import type { Obstruction } from './obstacles'
+import { armed } from './grenade'
 import type { Lob, Lobbed } from './grenade'
 import type { Pig } from './game'
 import type { Pickup } from './pickups'
@@ -62,10 +63,6 @@ export const TOUCH_REACH = PIG_RADIUS + ROUND_RADIUS
  * off water is not carried over.
  */
 export const LAUNCH_HOLD = 10
-
-/** Whether this round is in state 2 yet: row +0x14 frames of arming in state 0
- * first, and 0x438462 takes only state 2 (`weapons/cluster.md`, 0x43200C). */
-export const armed = (shot: Lobbed, row: Lob): boolean => shot.age >= fromExeFrames(row.arming)
 
 /**
  * The pig this contact round is touching now, or null.
