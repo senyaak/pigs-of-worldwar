@@ -34,11 +34,14 @@ import { bodyExtent } from '../../src/lib/game/body'
 import { give } from '../../src/lib/game/inventory'
 import { clipSeconds } from '../../src/lib/game/clips'
 import { THROW_PHASE } from '../../src/lib/game/grenade'
+import { fromExeFrames } from '../../src/lib/game/ballistics'
 import { PHASE_UNITS } from '../../src/lib/game/melee'
 
 /** Skill 20 — the CLUSTER GRENADE, the canister that scatters five
  * (lib/game/grenade.ts, `Lob.cluster`). */
 const CLUSTER = 20
+/** The frames a bomblet spends in state 0, row 33 +0x14 (`weapons/cluster.md`). */
+const BOMBLET_ARMING = 3
 
 test('a scattered cluster still answers the fire key', async () => {
   if (!existsSync(path.join(GAME_DIR, 'warhogs_.exe'))) {
@@ -133,6 +136,10 @@ test('a scattered cluster still answers the fire key', async () => {
   tapFire()
   expect(engine.grenades.live(), 'the canister scattered').toBe(5)
   expect(engine.battle.situation().armed, 'the five keep the key armed').toBe(true)
+  // Let the five through their three arming frames: a press while they are
+  // still in state 0 is turned away (row 33 +0x14 = 3, `weapons/cluster.md`;
+  // 0x435BB3..0x435BC0, `weapons/missiles.md` § The HAND-DETONATE).
+  step(Math.ceil(fromExeFrames(BOMBLET_ARMING) / STEP_SECONDS))
 
   // …and a THIRD reaches them, which is the whole of this spec: it lands
   // INSIDE the beat the canister's own burst opened.

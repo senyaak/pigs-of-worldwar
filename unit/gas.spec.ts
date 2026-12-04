@@ -232,7 +232,10 @@ test('the pop is one last cloud and NO blast', { tag: '@nodata' }, () => {
     (event) => heard.push(event)
   )
   expect(lobs.throwOne(thrower, 0, 0)).toBe(true)
-  lobs.update(0.1)
+  // Past its three arming frames, row +0x14 (`weapons/gas.md`): a press while
+  // it is still in state 0 is turned away (0x435BB3..0x435BC0,
+  // `weapons/missiles.md` § The HAND-DETONATE).
+  lobs.update(fromExeFrames(3))
   // The hand detonator: the canister ends the way the fuse would end it.
   lobs.detonateNow(thrower.id)
   expect(count(heard, 'gasPopped')).toBe(1)
