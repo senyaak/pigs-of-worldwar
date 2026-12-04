@@ -142,6 +142,10 @@ export type BattleEvent =
    * whatever raised it has already made the noise — a building going up plays
    * its own bang (`wrecked`, lib/game/wreck.ts). */
   | { kind: 'blasted'; at: Point; effect: number; quiet?: true }
+  /** …and a body that burned in the swamp threw its STREAMERS here: effect
+   * 0x03, set off at the corpse right after its blast (0x4689DD,
+   * lib/game/corpses.ts; the picture is lib/game/streamers.ts). */
+  | { kind: 'streamersThrown'; at: Point }
   /** A pig was THROWN — a blast's, a melee's or an eject's fling, with the
    * velocity it left at (game space, up is −Y). Announced at the one seam
    * every throw crosses (lib/game/battle.ts `fling`), and put on the bus for

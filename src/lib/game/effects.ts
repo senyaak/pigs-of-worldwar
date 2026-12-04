@@ -16,6 +16,8 @@ import { advanceCloud, cloudSpent, spawnCloud } from './cloud'
 import type { Cloud, CloudStage } from './cloud'
 import { advanceJet, jetSpent, spawnJets } from './smokeJets'
 import type { JetPuff, JetStage } from './smokeJets'
+import { STREAMERS_ID, advanceStreamer, streamerSpent } from './streamers'
+import type { Streamer } from './streamers'
 
 /**
  * One ring the parent effect lets go, decoded straight out of its row.
@@ -585,6 +587,14 @@ export const BOMBLET_EFFECT: HitEffect = {
   ]
 }
 
+/**
+ * A SWAMP DEATH's second effect, id **0x03**: it has no parameter row
+ * (`[+0xDC]` is −1, 0x4881DC) and no stage, and draws nothing of its own. Its
+ * Init throws three to seven STREAMERS (lib/game/streamers.ts), which is all of
+ * it (`effects/streamers.md`; the kind-2 arm, `damage/remains.md`, 0x4689DD).
+ */
+export const STREAMERS_EFFECT: HitEffect = { id: STREAMERS_ID, kind: -1, rings: [] }
+
 /** How far round the burst fans its particles: the same 1638.4-per-turn unit
  * the ring is drawn in, stepped `0x648 / count` a particle (0x48cb0b). */
 const BURST_SPREAD = 0x648 / 1638.4
@@ -667,6 +677,8 @@ export interface Effect {
   smoke: Particle[]
   clouds: Cloud[]
   jets: JetPuff[]
+  /** The id-0x02 children effect 0x03 threw (lib/game/streamers.ts). */
+  streamers: Streamer[]
   at: { x: number; y: number; z: number }
 }
 
@@ -683,6 +695,7 @@ export function beginEffect(effect: HitEffect, at: { x: number; y: number; z: nu
     smoke: [],
     clouds: [],
     jets: [],
+    streamers: [],
     at: { ...at }
   }
 }
@@ -696,7 +709,8 @@ export const spent = (effect: Effect): boolean =>
   effect.rings.length === 0 &&
   effect.smoke.length === 0 &&
   effect.clouds.length === 0 &&
-  effect.jets.length === 0
+  effect.jets.length === 0 &&
+  effect.streamers.length === 0
 
 /**
  * Step it. The engine counts FRAMES, so `delta` is converted and whole frames
@@ -794,6 +808,8 @@ export function advanceEffect(effect: Effect, delta: number, random: Random = Ma
     effect.clouds = effect.clouds.filter((one) => !cloudSpent(one))
     for (const one of effect.jets) advanceJet(one, random)
     effect.jets = effect.jets.filter((one) => !jetSpent(one))
+    for (const one of effect.streamers) advanceStreamer(one, random)
+    effect.streamers = effect.streamers.filter((one) => !streamerSpent(one))
   }
 }
 

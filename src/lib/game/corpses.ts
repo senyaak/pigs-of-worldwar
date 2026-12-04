@@ -74,9 +74,9 @@ export const WET_DEATH_EFFECT = 0x5b
  * field falls back on. Its noises are the arm's, not the blast's: `L_FLAME`
  * and a squeal, no `E_1` (audio/battleAudio.ts, off this id).
  *
- * The arm's second effect, id 3 (0x4689DD), is not built: its Init arm
- * spawns a handful of id-2 effects whose picture is not read: the read is
- * senyaak/pigs-disasm#200, the build stays with #377.
+ * The arm's second effect, id 3 (0x4689DD), goes off at the same point: three
+ * to seven grey STREAMERS thrown out of the body (`effects/streamers.md`,
+ * lib/game/streamers.ts), announced as `streamersThrown` for the effect field.
  */
 export const SWAMP_DEATH_EFFECT = 0x42
 export const SWAMP_DEATH_DAMAGE = 0x500
@@ -303,6 +303,8 @@ export function createCorpses(
       z: pig.position.z
     }
     world.blast(at, DEATH_CHARGES[kind])
+    // …and the swamp's second effect, 0x03, at the same point (0x4689DD).
+    if (kind === DeathKind.Swamp) emit({ kind: 'streamersThrown', at: { ...at } })
     pig.gone = true
     emit({ kind: 'remains', pig: pig.id, at: { ...pig.position }, heading: pig.heading })
   }

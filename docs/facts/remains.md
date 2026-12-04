@@ -26,10 +26,25 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   (`src/renderer/src/audio/battleAudio.ts`, off the id). Spec
   `unit/corpses.spec.ts`. Reachable: all 1865 type-11 tiles of
   the shipped maps carry the water bit and wet art ([terrain.md](terrain.md)).
-- `[gap]` **Kind 2's second effect, id 3** (0x4689DD), is not built: its Init
-  arm spawns a handful of id-2 effects whose picture is not read. The read is
-  senyaak/pigs-disasm#200; the build stays with
-  [#377](https://github.com/senyaak/pigs-of-worldwar/issues/377).
+- `[exe]` **The burning body throws three to seven grey STREAMERS.** Kind 2's
+  second effect, id 3, goes off at the same point as its blast (0x4689DD) and
+  draws nothing itself: its Init throws `rand() % 5 + 3` children of id 2
+  (0x48831D) and it is gone on its first update (`effects/streamers.md`). Each
+  child is a head of three grey (0x4210) particles on one launch, `rand() % 800
+  − 400` sideways on x and on z and `rand() % 200 + 200` up (0x4882BC), falling
+  30 a step (type 6, setter 0x486CCD); while its first particle is younger than
+  90 it lays two grey puffs a step, one where the head is and one halfway back,
+  which stay put, swell from 40 to 79 in the size law and are gone in fifteen
+  steps (type 0x1E, setter 0x487043; the arm 0x48A9D8). Thirty particle slots a
+  child, so nine puffs are refused over a life; the head is gone on step 50 and
+  the last puff on step 58, 2.3 s (`effects/streamers.py`). A particle under exe
+  y −5000 is retired at once (0x48A75A), which cuts a low death's trail short.
+  The launches are rolled off the battle's stream, as the exe rolls them inside
+  the dispatcher. `lib/game/streamers.ts` throws and steps them, announced by
+  the corpse as `streamersThrown` (`lib/game/corpses.ts`), and
+  `three/effects.ts` draws each particle as every setter particle is drawn
+  (`three/moteSprite.ts`). Specs `unit/streamers.spec.ts`,
+  `e2e/002/swamp-streamers.spec.ts` (the canvas).
 - `[gap]` **The other bangs' noises.** The land death and the gib share id
   0x56 with the suicide (`SUICIDE_EFFECT_ID`, `lib/game/blast.ts`), so both
   are heard as `E_1000P`, and the wet death plays no `I_SPLASH`

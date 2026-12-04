@@ -423,6 +423,8 @@ export function createEngine(parts: EngineParts): Engine {
         if (dust) effects.landingDust(at)
       },
       blasted: ({ at, effect }) => effects.blast(at, effect),
+      // A swamp death's second effect, its grey streamers (lib/game/streamers.ts).
+      streamersThrown: ({ at }) => effects.streamers(at),
       // A gas canister's little cloud — thirty green blobs where it stands
       // (lib/game/gas.ts announces, lib/game/effects.ts is the picture).
       gasPuffed: ({ at }) => effects.gas(at),

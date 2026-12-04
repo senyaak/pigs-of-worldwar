@@ -154,6 +154,14 @@ export interface DebugParts {
   /** …and where each smoke-jet particle was last drawn, WORLD space, with its
    * jet's authored colour and age (e2e/002/bazooka-jets.spec.ts). */
   jets: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+  /** Show a swamp death's streamers as the last draw laid them, or hide them: in
+   * a pause, the same frozen world with them and without them
+   * (three/effects.ts). */
+  paintStreamers: (live: boolean) => void
+  /** …and where each of their particles was last drawn, WORLD space: which
+   * child, its particle type (6 the head, 0x1E the trail), its age and drawn
+   * width (e2e/002/swamp-streamers.spec.ts). */
+  streamers: () => { x: number; y: number; z: number; child: number; type: number; age: number; width: number }[]
   /** Lay the hooves' puffs out as they are, or as if none were up: in a pause,
    * the same frozen world with them and without them (three/hoofPuffs.ts). */
   paintHoofPuffs: (live: boolean) => void
@@ -538,6 +546,10 @@ export function exposeBattleDebug(parts: DebugParts): void {
       /** The particles of the smoke jets: fifteen a fan of five, for fifty
        * frames (lib/game/smokeJets.ts). */
       jets: () => parts.jets(),
+      /** A swamp death's streamers: three to seven children, a head of three
+       * and a trail of up to thirty particles each (lib/game/streamers.ts). */
+      paintStreamers: (live) => parts.paintStreamers(live),
+      streamers: () => parts.streamers(),
       /** The puffs the hooves throw: twenty sprites a step on grass, sand,
        * water, snow or ice, for five frames (lib/game/hoofPuff.ts). */
       paintHoofPuffs: (live) => parts.paintHoofPuffs(live),

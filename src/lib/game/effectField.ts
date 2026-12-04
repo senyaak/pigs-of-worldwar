@@ -23,6 +23,7 @@ import {
   JETPACK_EFFECT,
   MINE_EFFECT,
   SPLASH_EFFECT,
+  STREAMERS_EFFECT,
   TNT_EFFECT,
   advanceEffect,
   beginEffect,
@@ -32,6 +33,7 @@ import {
 import type { Effect, HitEffect } from './effects'
 import type { Point } from './pose'
 import type { Random } from './random'
+import { throwStreamers } from './streamers'
 
 export interface EffectField {
   /** Something took a hand-to-hand hit here (game space, Y-down). */
@@ -67,6 +69,11 @@ export interface EffectField {
    * rings and a white cloud. Pass the WATER LINE, not where the thing is — the
    * engine's own arm snaps its y to the surface. */
   splash(at: Point): void
+  /** …and a body BURNED in the swamp here: effect 0x03, three to seven grey
+   * streamers thrown out of it (lib/game/streamers.ts). Their launches are
+   * rolled now, off the battle's stream, as the exe rolls them in the death's
+   * own dispatcher. */
+  streamers(at: Point): void
   /** Step them; call once a frame. */
   update(delta: number): void
   /** Everything still running — what a renderer draws. */
@@ -126,6 +133,11 @@ export function createEffectField(random: Random = Math.random): EffectField {
     landingDust: (at) => void live.push(beginEffect(LANDING_DUST_EFFECT, at)),
     gas: (at) => void live.push(beginEffect(GAS_EFFECT, at)),
     splash: (at) => void live.push(beginEffect(SPLASH_EFFECT, at)),
+    streamers(at) {
+      const effect = beginEffect(STREAMERS_EFFECT, at)
+      effect.streamers = throwStreamers(at, random)
+      live.push(effect)
+    },
     update(delta) {
       for (const effect of live) advanceEffect(effect, delta, random)
       for (let i = live.length - 1; i >= 0; i--) if (spent(live[i])) live.splice(i, 1)

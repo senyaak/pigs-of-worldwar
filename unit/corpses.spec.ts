@@ -440,11 +440,16 @@ test('a pig that dies in the wet of the swamp BURNS: its own blast, not the spla
   expect(death.anim.played).toEqual([ANIM.DROWNING])
   expect(death.events[0]).toMatchObject({ kind: 'dying', wet: true })
   death.finish()
-  expect(death.events.map((one) => one.kind)).toEqual(['dying', 'blasted', 'remains'])
+  expect(death.events.map((one) => one.kind)).toEqual(['dying', 'blasted', 'streamersThrown', 'remains'])
   // exe: damage/remains.md, 0x468967 (table 0x468B78), the blast at 0x4689A3 —
   // id 0x42, range 0x800, force 0xFA0, damage 0x500.
   expect(death.charges).toEqual([{ damage: 0x500, reach: blastReach(0x800), effect: 0x42, force: 0xfa0 }])
   expect(death.events[1]).toMatchObject({ kind: 'blasted', effect: SWAMP_DEATH_EFFECT })
+  // exe: damage/remains.md, 0x4689DD — then effect 0x03, the streamers, at the
+  // same point P (effects/streamers.md).
+  const [blasted, streamers] = [death.events[1], death.events[2]]
+  if (blasted.kind !== 'blasted' || streamers.kind !== 'streamersThrown') throw new Error('not the swamp’s two')
+  expect(streamers.at).toEqual(blasted.at)
   expect(pig.gone).toBe(true)
 })
 
@@ -456,6 +461,8 @@ test('a pig that dies on the dry half of a swamp tile takes the land death', { t
   // exe: damage/remains.md, 0x46FB84 → kind 0, the arm at 0x4688AD: id 0x56,
   // range 0x400, force 0xCB2, damage 0xA00.
   expect(death.charges).toEqual([{ damage: 0xa00, reach: blastReach(0x400), effect: 0x56, force: 0xcb2 }])
+  // …and no streamers: effect 0x03 is kind 2's alone (exe: damage/remains.md, 0x4689DD).
+  expect(death.events.map((one) => one.kind)).not.toContain('streamersThrown')
 })
 
 test('a pig that dies in open water still takes the wet death', { tag: '@nodata' }, () => {
@@ -464,6 +471,7 @@ test('a pig that dies in open water still takes the wet death', { tag: '@nodata'
   // exe: damage/remains.md, 0x46FB1C → kind 1, the arm at 0x468927: id 0x5B,
   // range 0x800, force 0xA28, damage 0x500.
   expect(death.charges).toEqual([{ damage: 0x500, reach: blastReach(0x800), effect: 0x5b, force: 0xa28 }])
+  expect(death.events.map((one) => one.kind)).not.toContain('streamersThrown')
 })
 
 test('the swamp death is heard as a flame and a squeal, and no bang', { tag: '@nodata' }, () => {
