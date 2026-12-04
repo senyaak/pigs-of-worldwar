@@ -17,5 +17,5 @@
 - `[exe]` **ROW +0x26 HAS NOTHING TO DO WITH IT.** It was read for a while as the
   gate that let bullets trip a mine and stopped grenades. Its one reader
   (0x436201) only turns the body along its flight, which is why it is 1 on what
-  flies nose first and 0 on what tumbles (`weapons/mines.md`). The remake carries
-  no such field: nothing in the engine would read it.
+  flies nose first and 0 on what tumbles (`weapons/mines.md`). The remake reads
+  it only in the draw (`lib/game/projectilePose.ts`, `TURNS_TO_FLIGHT`).

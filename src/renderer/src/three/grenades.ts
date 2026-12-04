@@ -9,16 +9,16 @@
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
-import type { FlightShot } from '../../../lib/game/snapshot'
+import type { LobShot } from '../../../lib/game/snapshot'
 import { LOB_STEP } from '../../../lib/game/lobs'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import type { Point } from '../../../lib/game/pose'
 import { weaponModelName } from '../../../lib/game/weapons'
 import { projectileModel } from '../../../lib/game/ammo'
 import { isPlanted, lobOf } from '../../../lib/game/grenade'
-import { SKILL } from '../../../lib/game/skills'
 import { createLobArt } from './lobArt'
-import { noseAlong } from './noseAlong'
+import { NOSE_AXIS } from './noseAlong'
+import { poseLob } from './lobPose'
 import { createFuseFlames } from './fuse'
 import { createLobTrails } from './lobTrail'
 import { LOB_TRAIL, ROCKET_TRAIL } from '../../../lib/game/trail'
@@ -46,12 +46,15 @@ export interface DrawnCharge {
 }
 
 /** A lob's mesh as it was last drawn: the model's name, off the node itself,
- * where the node stands in the root's game space, and the extent of its
- * geometry in MODEL units — which tells two models of one name apart, as the
- * map's `WE_ROLL` and the hand's are (lib/game/ammo.ts). */
+ * where the node stands, where its model −y (a rocket's nose,
+ * three/noseAlong.ts) and its own +x point, all in the root's game space, and
+ * the extent of its geometry in MODEL units — which tells two models of one
+ * name apart, as the map's `WE_ROLL` and the hand's are (lib/game/ammo.ts). */
 export interface DrawnLob {
   name: string
   at: Point
+  nose: Point
+  side: Point
   box: { min: Point; max: Point }
 }
 
@@ -59,7 +62,7 @@ export interface GrenadeArt {
   /** Show exactly these, and lay their smoke. Once a frame. */
   /** `where` is where to DRAW one — between the last two steps
    * (three/tween.ts); the lob's own x/y/z is where the rules have it. */
-  draw(live: readonly FlightShot[], delta: number, where: (shot: FlightShot) => Point): void
+  draw(live: readonly LobShot[], delta: number, where: (shot: LobShot) => Point): void
   /** How every planted charge is standing, as of the last frame — a spec cannot
    * look at it, and "standing" is not something the engine's list knows. */
   charges(): DrawnCharge[]
@@ -106,6 +109,10 @@ const pose = new THREE.Matrix4()
 /** The model's fuse axis, before the pose turns it into a world direction. */
 const FUSE_AXIS = new THREE.Vector3(-1, 0, 0)
 const facing = new THREE.Vector3()
+/** …and the model's own +x, read back off a drawn lob with its −y (`drawn`). */
+const SIDE_AXIS = new THREE.Vector3(1, 0, 0)
+const nose = new THREE.Vector3()
+const side = new THREE.Vector3()
 
 /**
  * How far to lift THIS mesh so it sits ON the ground rather than half in it — a
@@ -220,20 +227,14 @@ export function createGrenadeArt(
         if (!mesh) continue
         mesh.visible = true
         const at = where(shot)
-        // How it SITS in the air. A ROCKET is turned to its movement every
-        // frame, as the exe turns a row with +0x26 set (three/noseAlong.ts;
-        // `weapons/fire/projectile-pose.md`). The other two poses are the
-        // remake's: a charge that was PUT somewhere has no velocity to point
-        // along, so it stands on its end instead (`STAND`).
-        // Everything else flies UNTURNED — a tumble was built and play threw
-        // it out ("граната по сути шар", lib/game/grenade.ts has the note) —
-        // and the identity is WRITTEN, not assumed, because the meshes are a
-        // pool and the slot may have worn another pose last frame.
+        // How it SITS in the air: in the pose it was born in, and nose first
+        // along its movement for a row with +0x26 set — the rockets and shells,
+        // not the grenades (three/lobPose.ts;
+        // `weapons/fire/projectile-pose.md`). A charge that was PUT somewhere
+        // stands on its end instead (`STAND`), the remake's pose; how the
+        // exe lays one is senyaak/pigs-of-worldwar#368.
         if (isPlanted(shot.skill)) mesh.rotation.z = STAND
-        else if (shot.skill === SKILL.BAZOOKA) noseAlong(mesh, shot.vx, shot.vy, shot.vz)
-        else {
-          mesh.quaternion.identity()
-        }
+        else poseLob(mesh, shot)
         // …and the lift comes after the pose, because it is measured FROM it.
         // Y-DOWN, so lifting is subtracting.
         const lift = liftOf(mesh, shot.skill) * MODEL_SCALE
@@ -287,11 +288,15 @@ export function createGrenadeArt(
         if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
         const extent = mesh.geometry.boundingBox
         if (!extent) return []
+        nose.copy(NOSE_AXIS).applyQuaternion(mesh.quaternion)
+        side.copy(SIDE_AXIS).applyQuaternion(mesh.quaternion)
         const { min, max } = extent
         return [
           {
             name: mesh.name,
             at: { x: mesh.position.x, y: mesh.position.y, z: mesh.position.z },
+            nose: { x: nose.x, y: nose.y, z: nose.z },
+            side: { x: side.x, y: side.y, z: side.z },
             box: { min: { x: min.x, y: min.y, z: min.z }, max: { x: max.x, y: max.y, z: max.z } }
           }
         ]

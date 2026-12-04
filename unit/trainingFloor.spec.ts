@@ -124,6 +124,7 @@ const CAUSES: Record<Cause, (pig: Pig, emit: Emit) => void> = {
       vy: 0,
       vz: 0,
       heading: 0,
+      aim: 0,
       fuse: 5,
       age: fromExeFrames(GAS_OPEN_FRAMES),
       resting: false,

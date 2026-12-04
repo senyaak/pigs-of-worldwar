@@ -28,6 +28,7 @@ import type { TargetPose } from './homingAim'
 import type { Aftermath } from './aftermath'
 import type { EndOfGame } from './endOfGame'
 import type { LocomotionState } from './locomotion'
+import type { BirthPose } from './projectilePose'
 import type { Effect } from './effects'
 import type { FloatingDamage } from './damage'
 import type { ProjectileMark } from './projectileMark'
@@ -112,6 +113,13 @@ export interface FlightShot {
    * `[proj+0x84]` (`weapons/fire/water-douse.md`, 0x437D34), which the draw
    * asks before it lays the shadow (lib/game/shadow.ts). */
   sinking: boolean
+}
+
+/** A LOB in the air: a flight, and the pose it was born in, which the draw
+ * turns its model by (lib/game/projectilePose.ts). */
+export interface LobShot extends FlightShot {
+  /** The constructor's pitch and yaw, 4096ths (0x432371). */
+  pose: BirthPose
 }
 
 /** A crate coming down under a canopy — only its height moves. */
@@ -202,7 +210,7 @@ export interface BattleSnapshot {
    * it is. */
   dropping: boolean
   bullets: FlightShot[]
-  lobs: FlightShot[]
+  lobs: LobShot[]
   /** Which of `lobs` the camera rides — its id, or null (lib/game/lobs.ts
    * `head`). Not the array's tail: a cluster's burst hands the seat to its
    * vertical bomblet, which is pushed FIRST of the five. */

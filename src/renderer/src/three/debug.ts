@@ -191,9 +191,17 @@ export interface DebugParts {
    * check needs to know where to look (e2e/002/fuse.spec.ts). */
   fuseTips: () => { x: number; y: number; z: number }[]
   /** Every lob's MESH on the scene: the model's name off the drawn node,
-   * where the node is, world space, and its geometry's extent in model units
-   * (three/grenades.ts). */
-  lobMeshes: () => { name: string; x: number; y: number; z: number; box: { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } }[]
+   * where the node is and where its model −y and its own +x point, WORLD
+   * space, and its geometry's extent in model units (three/grenades.ts). */
+  lobMeshes: () => {
+    name: string
+    x: number
+    y: number
+    z: number
+    nose: { x: number; y: number; z: number }
+    side: { x: number; y: number; z: number }
+    box: { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } }
+  }[]
   /** Take the lobs' meshes off the picture, or put them back, until the next
    * frame: a paint check's with and without (e2e/002/grenade-model.spec.ts). */
   paintLobs: (live: boolean) => void

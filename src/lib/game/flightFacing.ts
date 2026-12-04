@@ -8,7 +8,8 @@
 // that rounding — a fraction of a degree at a rocket's speed.
 //
 // `[exe]` `weapons/fire/projectile-pose.md` (the disasm repo). A row whose
-// +0x26 is 1 — the three missiles, the bazooka's rocket, the mortar's shell —
+// +0x26 is 1 — the missiles, the rockets and the shells
+// (lib/game/projectilePose.ts, `TURNS_TO_FLIGHT`) —
 // has its body's 3×3 rewritten by the update every frame it moved
 // (0x4361F2..0x436297): from the frame's movement it takes
 // `yaw = atan2(dz, dx)` and `tilt = atan2(flat, up)`, each times −2048/π
