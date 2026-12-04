@@ -100,12 +100,14 @@ export const driveHull = (
     },
     everyone()
   )
-  scenery.obstacles.moveTo(driving.id, driving.box)
   // …and it LEANS as the drive left it: with the ground where it now stands,
   // or as it was when something solid took the frame back (lib/game/hullLean.ts).
   // A frame with a key down is a frame the drive ran, moved or not: the exe's
   // motion register.
   if (intent.walk !== 0 || intent.turn !== 0) leanDriven(driving.lean, hull.lean)
+  // Its body in the collision world goes with it, leaned as it now is: what a
+  // pig walks into and a round stops in (lib/game/obstacles.ts).
+  scenery.obstacles.moveTo(driving.id, { ...driving.box, tilt: driving.lean })
   // **A pig the hull touched is run over or taken aboard**, and the frame is
   // taken back all the same (lib/game/ram.ts). Only a frame the drive RAN
   // reaches here — a key down, the exe's own `[veh+0xC0]` (0x478092) — and

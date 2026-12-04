@@ -129,6 +129,24 @@ shipped POGs).
     stands, not its record's (the resize 0x499CB7..0x499D88): a TANK nosing
     at a parked TANK's tail stops 352 + 352 short of its middle, where the
     record's box would let it 32 nearer.
+- `[exe]` **A pig and a round meet a vehicle at the same box**, its kind's,
+  turned and leaned as the hull stands: the vehicle's one body is what every
+  toucher's sweep finds (`objects/vehicle-collision.md` § The body and its
+  box, the resize 0x499CB7..0x499D88; § The box turns with the hull, 0x4A847E,
+  0x4A83EE, 0x4A850E; a pig's box against it 0x402610, a point 0x4084C0 in
+  `movement/collision-box.md`). In the collision world a vehicle's record is
+  that box (`vehicleBodyOf` in `lib/game/obstacles.ts`), centred on the middle
+  of the record's box, and the battle moves and leans it with the hull
+  (`ObstacleField.moveTo`); spec `unit/vehicleBody.spec.ts`. So a pig walking
+  at a TANK's nose stops 352 + 85 from its middle, where the record's box
+  stopped it 32 nearer, and at an AM_TANK's 320 + 85, 32 farther in; nosed up
+  10° its lower front edge reaches about 380 ahead and stops the pig there.
+  A round is stopped inside the same box. What the box meets of the pig is
+  the exe's unturned square, 85 to a side, over the remake's walking body,
+  feet to `PIG_HEIGHT` — the height every wall is asked over. `[measured]`
+  Every one of the 21 shipped vehicle records is 384 high, the kind's own
+  height, so only a TANK's length (704 against 640) and an AM_TANK's (640
+  against 704) change, and the lean.
 - `[exe]` **Touching a pig is the RAM, and the frame is taken back all the
   same.** The touch that undoes the frame is the one the sweep's pump hands
   to the pig's `OnHit` (0x49E913 → 0x478061): a tank stops where it was and
@@ -446,8 +464,6 @@ is `objects/vehicles.md` § Water; where it can happen is
   (`weapons/jetpack.md` § The other side, 0x4664F0, the vehicle arm from
   0x46669F, 0x49A680 then 0x465420 to the current pig or 0x465200); the
   remake only stops the hull at it (senyaak/pigs-disasm#258).
-- `[gap]` **To a pig and a bullet another vehicle is still its record's box**;
-  only a hull meets it as its own kind's (#468).
 - `[gap]` **A turned hull is tested against a turned body in the exact frame,
   not in the exe's fixed order.** The exe composes the hull's turn and the
   other body's in a fixed order that takes the hull's turn about the other

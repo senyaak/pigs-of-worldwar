@@ -1693,7 +1693,6 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
     const other = { id: 8, name: 'TANK', x: 0, y: 0, z: Z, yaw: 0, shape: 0, box: { x: 640, y: 384, z: 384 }, contents: null }
     const field = new ObstacleField([other as unknown as MapObject])
     const record = field.obstacles[0]
-    expect(record.halfX).toBe(320)
     const middle = (record.top + record.bottom) / 2
     const hull = {
       id: 8,
@@ -1704,7 +1703,10 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
     // Nose to tail: 352 + 352 apart, less at most one frame's move.
     expect(atHull).toBeLessThanOrEqual(Z - 352 - 352)
     expect(atHull).toBeGreaterThan(Z - 352 - 352 - step)
-    // Its record's box would have let it 32 nearer.
-    expect(driveInto(field, NONE, middle)).toBeGreaterThan(Z - 352 - 320 - step)
+    // Its record's box, 320 along (640 / 2), would have let it 32 nearer: the
+    // same box on a record that is no vehicle.
+    const recordOnly = new ObstacleField([{ ...other, name: 'WALL' } as unknown as MapObject])
+    expect(recordOnly.obstacles[0].halfX).toBe(320)
+    expect(driveInto(recordOnly, NONE, middle)).toBeGreaterThan(Z - 352 - 320 - step)
   })
 })

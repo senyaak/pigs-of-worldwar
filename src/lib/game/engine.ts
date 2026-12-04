@@ -829,13 +829,13 @@ export function createEngine(parts: EngineParts): Engine {
   // Every hull leans onto the ground it was placed on, as it is built
   // (lib/game/hullLean.ts).
   leanBuilt(indoors.all(), (x, z) => query.height(x, z))
-  // …and then is set down on the ground under its probes, and its box in the
-  // collision world with it (0x49E241, after the four leans;
-  // lib/game/hullSetDown.ts). Nobody is inside yet.
+  // …and then is set down on the ground under its probes, and its body in the
+  // collision world with it, leaned as it now is (0x49E241, after the four
+  // leans; lib/game/hullSetDown.ts, lib/game/obstacles.ts). Nobody is inside yet.
   for (const one of indoors.all()) {
     if (!leans(one)) continue
     indoors.driveTo(one, setDownInPlace(one, (x, z) => query.height(x, z)), [])
-    obstacles.moveTo(one.id, one.box)
+    obstacles.moveTo(one.id, { ...one.box, tilt: one.lean })
   }
   // …and the pigs that open the level already inside one, after the disguise
   // above, as the exe orders the two (0x4A6837, 0x4A6842; lib/game/startInside.ts).
