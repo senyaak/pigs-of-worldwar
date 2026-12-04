@@ -21,10 +21,10 @@
 import type { AiWorld, Seen } from './ai'
 import type { Order } from './orders'
 import type { PathObject } from './pathSearch'
-import { GRID_OFFSET } from './searchGrid'
 import { exeDistance } from './targetPick'
-import { found, thirdOfTheWay } from './thirdOfTheWay'
+import { thirdOfTheWay } from './thirdOfTheWay'
 import { isLobbed, lobSpot } from './lobSpot'
+import { walkOrder } from './walkOrder'
 
 /** Within this of its target a shot that is not lobbed is fired from where
  * the pig stands, and a lobbed one takes the lob's spot (0x1000, the test
@@ -94,12 +94,5 @@ export function shotPoint(world: AiWorld, target: Seen, skill: number): { x: num
 export function shotWalk(world: AiWorld, target: Seen, skill: number): Order | null {
   const point = shotPoint(world, target, skill)
   if (point === null) return null
-  const path = found(world.pathObject().find(point, 4, true, target.id ?? null))
-  if (path === null) return null
-  return {
-    kind: 'walkPath',
-    points: path.waypoints.map((one) => ({ x: one.x - GRID_OFFSET, z: one.z - GRID_OFFSET })),
-    radius: SHOT_RADIUS,
-    step: world.acting.walkStep
-  }
+  return walkOrder(world, point, SHOT_RADIUS, target.id ?? null)
 }

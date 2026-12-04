@@ -1,7 +1,8 @@
 # The computer's walk
 
-How a computer pig gets from where it stands to where it shoots from: the
-exe's path search, the exe's walk, and the one defect fixed between them.
+How a computer pig gets from where it stands to where it shoots from, to
+where it strikes and to a crate: the exe's path search, the exe's walk, and
+the one defect fixed between them.
 The rest of the computer's turn — whom it goes for, what it carries, where
 else a walk may end — is [../ai.md](../ai.md) and the issues it names.
 
@@ -132,6 +133,63 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
 - `[exe]` The stride the walk slows over is the pig's walk step, its grant
   × 64 / 16, two thirds of it at 25 points or less and a third at 10 or less
   (0x46A9B0; `walkStep`).
+
+## A blow's walk and a crate's
+
+- `[exe]` A blow (kind 2) measures its target flat, x and z in whole units:
+  300 or more off (the squared distance 0x15F90) the pig walks to the target
+  with radius 200, once a plan; nearer it only turns to face it, and facing
+  is there (`ai/executor-arms.md` § The arms, 0x444CF0: 0x444EB7..0x444EF6).
+  Past its walk the walk answers "there" at once, so a pig the walk left 300
+  or more off strikes from there, and on the step the walk ended the pig
+  strikes as it stands; after that a pig nearer than 300 faces first
+  (0x444EF9). There, a target more than 300 apart in height, in the exe's
+  own units (twice ours, `fromExeY`), is given up for the next plan; else the
+  skill is taken in hand and the blow struck (0x444F10..0x444FB8). No path is
+  given up the same way. `lib/game/blowWalk.ts`, the blow rungs of
+  `lib/game/grunt.ts`.
+- `[exe]` A crate (kind 0x40) walks to the crate's own x and z with radius
+  20 (0x445434), the price list's errand on the way to a blow included. Once
+  its side has been handed a crate since the turn's think (`[ai+0x4E0]`,
+  0x4653F8, 0x4659F7) it is there without walking (0x4453DD). There, it takes
+  a new target off the picker 0x448F70(pig, 0) and thinks again with every
+  kind but the crates, the mask 0xFFBF (0x44544B..0x445489). No path gives the
+  crate up for the next plan. `lib/game/crateWalk.ts`, the crate rungs of
+  `lib/game/grunt.ts`.
+- `[exe]` Every walk is the walk 0x444920's own search to its point and the
+  walk above (`lib/game/walkOrder.ts`); the remake's route and its corners
+  walk nothing of the computer's any more.
+- `[exe]` The crate code sets `[ai+0x4E0]` for a computer's side when that
+  side is handed a crate (0x4653F8, 0x4659F7; `ai/executor-arms.md` § The
+  arms). The brain sets its own the same way, from what it sees: on the
+  side's turn only the acting pig collects (`lib/game/battle/driving.ts`),
+  and a crate leaves the field only by being collected
+  (`lib/game/scenery.ts`), so a crate gone since the brain's last decision
+  is one handed to its side (`handed`, `lib/game/grunt.ts`).
+- `[gap]` "The next plan" is the exe's sorted list's next entry; the remake
+  has no list, so the plan given up is left out of every plan after it this
+  turn, and after a crate no crate is planned again this turn — the exe's
+  give-up thinks again with crates in the mask (0x2043), and only
+  `[ai+0x4E0]` keeps it off one it has been handed. With that, the brain's
+  flag lasts to the turn's end, where the exe clears `[ai+0x4E0]` in the
+  reset of a fresh think (0x444380, at 0x44454C): with no crate planned after
+  the first, nothing reads the difference yet. The lister and its order are
+  [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441).
+- `[gap]` What the crate's arm writes for the walk to shoot after it —
+  `[pig+0x7C]` = 1 and `[pig+0x80]` the new target (0x445454..0x445464), read
+  by the order of the shot's choosers — is
+  [#437](https://github.com/senyaak/pigs-of-worldwar/issues/437)'s; the skill
+  just picked up, `[ai+0x4E4]` (0x445478), is the scorer's,
+  [#441](https://github.com/senyaak/pigs-of-worldwar/issues/441).
+- `[gap]` A heal by hand (kind 0x10 with 52 HEALING HANDS, 0x446BF0) walks
+  and strikes as a blow and steps back after; the brain makes no heal plan
+  until the lister lists one
+  ([#441](https://github.com/senyaak/pigs-of-worldwar/issues/441)), so it is
+  not built.
+- `[exe]` No plan is ever of kind 4: the scorer gives kind 4 no price
+  (0x442609..0x442623 → 0x443F67) and keeps only a record priced above 0
+  (0x443F85; `ai/skill-choice.md`, "Kind 4 has no arm in the scorer"), so its
+  arm 0x445DB0 never runs, on the PC or with the walk mended. Not built.
 
 ## The turn round it
 
