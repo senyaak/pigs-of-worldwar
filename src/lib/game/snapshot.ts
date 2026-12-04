@@ -32,6 +32,7 @@ import type { Effect } from './effects'
 import type { FloatingDamage } from './damage'
 import type { ProjectileMark } from './projectileMark'
 import type { JetpackState } from './jetpack'
+import type { AirshipView } from './airships'
 
 /** One pig, as it is drawn. */
 export interface PigShot {
@@ -198,6 +199,8 @@ export interface BattleSnapshot {
   /** The JETPACK's pack and pilot: what the camera rides and the pack and its
    * smoke are drawn from (lib/game/jetpack.ts). */
   jetpack: JetpackState
+  /** Every strike AIRSHIP in the air (lib/game/airships.ts). */
+  airships: AirshipView[]
   crates: DescentShot[]
   /** Every disguise standing (lib/game/hide.ts). */
   decoys: DecoyShot[]

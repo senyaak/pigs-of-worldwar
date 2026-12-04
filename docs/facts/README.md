@@ -80,6 +80,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [wall-art.md](wall-art.md) — a wall piece's corner stones, and what its joints fought over
 - [walls-and-slopes.md](walls-and-slopes.md) — walls, the wall envelope, hillsides, the scrabble clip
 - [water.md](water.md) — water is see-through art, how it is drawn, and when a thrown thing skips off it
+- [weapons/air-strike.md](weapons/air-strike.md) — the air strike is aimed in the targeting view, and the airship flies in, bombs and flies out
 - [weapons/airburst.md](weapons/airburst.md) — the airburst bursts on contact and throws five sub-shells
 - [weapons/blast.md](weapons/blast.md) — what a blast does to a pig, and where the remake is short of it
 - [weapons/bursts.md](weapons/bursts.md) — the rifle burst, the machine guns, the flame thrower and the pillbox's two guns loose a burst a press

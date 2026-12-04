@@ -51,6 +51,18 @@ export interface DrawnJetpackParts {
   pack: { name: string; x: number; y: number; z: number; radius: number } | null
 }
 
+/** A strike airship as the scene draws it (`DebugParts.airshipsDrawn`): its
+ * model's name, the centre and radius of its bounds, world space, and the way
+ * its hull's +x points, game space (Y-down) (three/airshipArt.ts). */
+export interface DrawnAirship {
+  name: string
+  x: number
+  y: number
+  z: number
+  radius: number
+  along: { x: number; y: number; z: number }
+}
+
 /** A hull as the scene draws it (`DebugParts.hull`): which way its own axes
  * point, read off the drawn node. */
 export interface DrawnHull {
@@ -245,6 +257,10 @@ export interface DebugParts {
   /** Take one of its pictures off, or put it back, until put back: a paint
    * check's with and without. */
   paintJetpack: (part: JetpackPart, live: boolean) => void
+  /** 58 AIR STRIKE's airships as drawn (three/airshipArt.ts). */
+  airshipsDrawn: () => DrawnAirship[]
+  /** Take them off the picture, or put them back. */
+  paintAirships: (live: boolean) => void
   /** Mines that have been trodden on and are counting down. Nothing is DRAWN for
    * a buried one unless somebody can SEE it, so this is the only way a spec can
    * find one at all (lib/game/mines.ts). */
@@ -564,6 +580,9 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * scene draws (three/jetpackArt.ts). */
       jetpackDrawn: () => parts.jetpackDrawn(),
       paintJetpack: (part: JetpackPart, live: boolean) => parts.paintJetpack(part, live),
+      /** The strike airships, read off what the scene draws (three/airshipArt.ts). */
+      airshipsDrawn: () => parts.airshipsDrawn(),
+      paintAirships: (live: boolean) => parts.paintAirships(live),
       /** Every mine counting down under somebody's feet (lib/game/mines.ts). */
       mines: () => parts.mines(),
       /** …and how many mine MODELS are on the scene, which a buried one is not. */

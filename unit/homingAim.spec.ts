@@ -54,8 +54,9 @@ const rig = (pigs: readonly Pig[]): { aim: HomingAim; events: BattleEvent[] } =>
   return { aim, events }
 }
 
-/** One exe frame of the view, with the walk keys as given. */
-const frame = (aim: HomingAim, pig: Pig, walk = 0, turn = 0): void => aim.update(EXE_FRAME_SECONDS, pig, walk, turn)
+/** One exe frame of the view, with the walk keys (and the aim keys) as given. */
+const frame = (aim: HomingAim, pig: Pig, walk = 0, turn = 0, keys = 0): void =>
+  aim.update(EXE_FRAME_SECONDS, pig, walk, turn, keys)
 
 const poseOf = (aim: HomingAim): TargetPose => {
   const pose = aim.pose()

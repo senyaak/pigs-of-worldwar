@@ -209,6 +209,8 @@ export function createBattleSound(
       // STOPPED, not disposed: he outlives the battle, and the console keeps
       // him between missions.
       sarge.stop()
+      // …and an airship's drone still looping (audio/battleAudio.ts).
+      audio.silence()
       music.dispose()
       voice.dispose()
       // The BANK is borrowed the same way the sergeant is — `sharedBank` is

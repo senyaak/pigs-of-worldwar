@@ -54,11 +54,6 @@ in one go, so the first pickup cannot end the turn.
 
 - **A hull that touches a crate does not collect it**; it only stops at it (senyaak/pigs-disasm#258)
   ([../facts/vehicles.md](../facts/vehicles.md) § Not built yet).
-- **A leaning hull's round is born at a level tip.** The round leaves along
-  the leaning barrel now, but the tip it is born at is the hull's yaw times
-  the hinge and the tilted tip, without the lean (`objects/barrels.md`,
-  attach 0x43E7B0, the tip 0x43EC90;
-  [../facts/vehicles.md](../facts/vehicles.md) § Not built yet) — #423.
 - **Breaking one.** 150 points in the table, read and not applied, exactly as a
   building's is. The manual: "it's best to abandon a vehicle before it is
   destroyed. Its death throes can cause you a large amount of damage."

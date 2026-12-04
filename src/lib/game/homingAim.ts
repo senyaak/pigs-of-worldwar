@@ -1,6 +1,8 @@
 // 34 HOMING MISSILE's TARGETING, in the battle: the view that opens when the
 // missile comes into the trotters, the pad it takes while it is up, and the
-// press that puts the target down.
+// press that puts the target down. 58 AIR STRIKE takes the same view, its
+// PAGE keys turn the strike's bearing, and its press puts the strike down
+// and fires (`weapons/fire/airstrike-press.md`).
 //
 // The parts are read and built apart — which press does what and the snap in
 // lib/game/targeting.ts, camera mode 9 and its cursor in lib/game/targetView.ts
@@ -30,8 +32,18 @@ import type { Emit } from './events'
 import type { Pig } from './game'
 import type { Point } from './pose'
 import type { GroundAt, Spot } from './pressCamera'
-import { createTargeting, place, pressOf, putAway, takeInHand, yawOfHeading } from './targeting'
-import type { Placement, TargetPress } from './targeting'
+import { SKILL } from './skills'
+import {
+  createTargeting,
+  place,
+  pressOf,
+  putAway,
+  strike,
+  takeInHand,
+  turnBearing,
+  yawOfHeading
+} from './targeting'
+import type { Placement, StrikeOrder, TargetPress } from './targeting'
 import {
   groundPoint,
   openTargetView,
@@ -70,14 +82,20 @@ export interface HomingAim {
   /** …and put away with nothing taken in its place (0x493CFC): the view
    * closes and nothing is placed. */
   putAway(): void
-  /** One battle step: the walk keys as the pad, then the camera, a whole exe
-   * frame at a time. `walk` −1 back, +1 forward; `turn` −1 left, +1 right. */
-  update(delta: number, pig: Pig, walk: number, turn: number): void
+  /** One battle step: the walk keys as the pad, the aim keys as PAGE UP and
+   * PAGE DOWN on an air strike's bearing, then the camera, a whole exe frame
+   * at a time. `walk` −1 back, +1 forward; `turn` −1 left, +1 right; `aim`
+   * −1 down (PAGE UP), +1 up (PAGE DOWN). */
+  update(delta: number, pig: Pig, walk: number, turn: number, aim: number): void
   /** Which press a fresh FIRE is for a pig holding `skill`. */
   press(skill: Pig['holding']): TargetPress
   /** The placing press: the target put down, the view closed. Null when the
    * view is not up. The caller turns the pig to `facing`. */
   place(pig: Pig): Placement | null
+  /** The air strike's press: the strike put down where the view looks, the
+   * view closed. Null when the view is not up. The caller turns the pig to
+   * `facing` and sends the airship. */
+  strike(pig: Pig): StrikeOrder | null
   /** Where the missile will go, or null while nothing is placed. */
   target(): Point | null
   /** Whether the view is up. */
@@ -134,12 +152,14 @@ export function createHomingAim(world: HomingAimWorld, emit: Emit): HomingAim {
       putAway(targeting)
       view = null
     },
-    update(delta, pig, walk, turn) {
+    update(delta, pig, walk, turn, aim) {
       if (view === null) return
       carry += delta
       while (carry >= EXE_FRAME_SECONDS) {
         carry -= EXE_FRAME_SECONDS
         padTargetView(view, padOf(walk, turn), ground)
+        // The PAGE keys, for 57..59 alone (0x49633F); 58 is the one built.
+        if (pig.holding === SKILL.AIR_STRIKE) turnBearing(targeting, aim)
         stepTargetView(view, subjectOf(pig))
       }
     },
@@ -152,6 +172,15 @@ export function createHomingAim(world: HomingAimWorld, emit: Emit): HomingAim {
       view = null
       emit({ kind: 'targetPlaced', at: placed.target, pig: placed.pig === null ? null : placed.pig.id })
       return placed
+    },
+    strike(pig) {
+      if (view === null) return null
+      const at = groundPoint(view, ground)
+      const order = strike(targeting, pig, { x: at.x, y: 0 - at.y, z: at.z })
+      view = null
+      // No snap, so nobody squeals (0x497B40 is not called).
+      emit({ kind: 'targetPlaced', at: order.target, pig: null })
+      return order
     },
     target: () => targeting.target,
     open: () => view !== null,
