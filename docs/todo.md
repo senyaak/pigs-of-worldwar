@@ -46,7 +46,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [b23-hero-kit.md](todo/b23-hero-kit.md) — 59 the cluster air strike
 - [b24-blast-throw.md](todo/b24-blast-throw.md) — the blast's throw takes the exe's doubled vertical
 - [b27-pillbox.md](todo/b27-pillbox.md) — the emplaced guns' camera, and the BIG_GUN's six shells
-- [b28-vehicles.md](todo/b28-vehicles.md) — a hull collecting a crate, the lean in the shot, amphibious
+- [b28-vehicles.md](todo/b28-vehicles.md) — a hull collecting a crate, the lean in the shot
 - [barrel-sounds-and-grenade-model.md](todo/barrel-sounds-and-grenade-model.md) — whether a thrown grenade makes a report
 - [bigger-things.md](todo/bigger-things.md) — the rest of the battle screen, two menu screens, gun damage rows
 - [campaign-leftovers.md](todo/campaign-leftovers.md) — what the 0A sessions left: AI pass 1, sound name picks, wound extras, saved voice rotations

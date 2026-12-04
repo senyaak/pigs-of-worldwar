@@ -2,7 +2,7 @@
 
 A TANK, CARRY or AMLAUNCH a pig drives: how fast it drives, what its hull is
 against the map, how it stands on and leans with the ground, the carrier's
-EJECT, and how one is broken. `lib/game/hullBody.ts`,
+EJECT, what water does to one, and how one is broken. `lib/game/hullBody.ts`,
 `lib/game/drive.ts`, `lib/game/battle/hull.ts`; spec `unit/drive.spec.ts`.
 
 A player meets one on three campaign maps: six TANKs on OASIS, two CARRYs on
@@ -351,6 +351,47 @@ settle frame, the world's edge),
 - The remake does not hand the turn over while a passenger is still gliding
   out (`lib/game/battle/waits.ts`, `settling`).
 
+## A hull on water
+
+`lib/game/hullWater.ts`, stepped by the engine after the frame's drive and
+before the wreck's update (`lib/game/engine.ts`), and read by the battle's
+waits (`lib/game/battle/waits.ts`); spec `unit/hullWater.spec.ts`. The reading
+is `objects/vehicles.md` § Water; where it can happen is
+`objects/hull-water-reach.md`.
+
+- `[exe]` **Every frame, every ground hull**, moving or parked, whoever's turn
+  it is: 0x49C430 runs at the end of the drive wrapper (its one caller,
+  0x49DF16) and asks the tile under the hull's centre for type 4 or 0xB
+  (masked 0x1F, 0x49C4B4..0x49C4C8) and `IsInWater` (0x49C50A) —
+  `TerrainQuery.isWater`'s three questions ([terrain.md](terrain.md)). The
+  water bit over any other type is dry to it.
+- `[exe]` **AMLAUNCH, AM_TANK and BOAT are amphibious**: kinds 0..2 return
+  before any hurt (`cmp eax, 2 ; jle`, 0x49C528..0x49C52D). The compare is the
+  only place the kinds are told apart; the stat table holds no flag.
+- `[exe]` **A TANK or a CARRY loses one point a frame** on such water:
+  `TakeDamage(0x80, 1)` (0x49C531..0x49C543), the 1 silencing the floating
+  number (0x49A21A). From 150 points the 150th frame, six seconds at the
+  battle's 25 a second ([time.md](time.md)), leaves nothing and makes the wreck
+  (0x49A2D8..0x49A2E4), whose bang and blast come in that same update
+  (`objects/vehicle-wreck.md` § The wreck, 0x49ABB9; § A vehicle breaks). Driven
+  off the water, it keeps what it has: nothing heals a hull.
+- `[exe]` **The turn waits while it sinks**: every such TakeDamage raises
+  `[0x537FC0]` (0x49A2B7), the first test of the wait after a blow
+  (`turns/aftermath.md`, 0x495288), so no blow's wait hands the turn on in a
+  frame a hull lost a point to water.
+- `[exe]` **In the campaign no TANK or CARRY ever meets such water**: OASIS and
+  SNAKE have no tile that is type 4 or 0xB under the water bit. A TANK on a
+  generated level (MULTI-PLAYER, GENERATE) stands on dry ground some ten tiles
+  from the pools of GENMUD's and GENSNOW's ground and can be driven into them;
+  no generated level holds a CARRY (`objects/hull-water-reach.md`). BAY's water
+  is reached by its AMLAUNCH, which is spared.
+- `[gap]` **The sink also asks the hull's ground contact**, `[veh+0x105]`, a
+  corner of its box at or under the ground at the last contact gather
+  (0x49C4B7, `objects/vehicle-collision.md` § The contact gather). The remake
+  keeps no such contact: its hull is always set down on its probes' ground
+  (§ The hull is set down on the ground), and is taken as touching it
+  (issue to be filed).
+
 ## A vehicle breaks
 
 `lib/game/hullDamage.ts`, `lib/game/hullWreck.ts` and the hulls' half of
@@ -385,9 +426,8 @@ settle frame, the world's edge),
   1500** (0x49ACC3), which catches everyone who was inside — forty each, the
   driver's turn ending with it — and anyone near it, down to a quarter at the
   rim. It is nobody's weapon and credits nobody.
-- `[gap]` **Water does not wear a TANK or a CARRY down yet**: a point a frame,
-  quietly, while it rests on water (0x49C53A, `objects/vehicles.md` § Water) —
-  #78.
+- `[exe]` **Water wears a TANK or a CARRY down**, a point a frame, quietly, and
+  wrecks it in the same update its last point goes (§ A hull on water).
 - `[gap]` **The second effect a wreck raises (id 2) and the camera mode 0x0A
   it hands the camera when the hull was the camera's subject** (0x49ACFD,
   0x49AD29) are not read; the camera holds on the spot like any break
