@@ -2,6 +2,7 @@
 // a use spends (lib/game/spend.ts). What the press sets going is
 // lib/game/attack.ts.
 
+import { ClockHold } from '../clockHold'
 import type { Pig } from '../game'
 import { firedRow } from '../handRow'
 import { isMine } from '../mines'
@@ -62,6 +63,11 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
   // A USE, which the skip-turn ladder counts: SKIP TURN one more pass in a
   // row, anything else back to nought (0x469610; lib/game/skipLadder.ts).
   if (answered !== 'none') core.skipLadder.used(acting.id, pressed)
+  // …and a press that went anywhere stops the turn clock: the press raises
+  // the hold the moment its charge is above nought (0x493B50) — at once for a
+  // skill with no gauge (0x493A98), from the first frame of the charge for
+  // one with a gauge. Only the shot lets it go again (lib/game/clockHold.ts).
+  if (answered !== 'none') state.clockHold = ClockHold.Up
   if (answered === 'skip') {
     emit({ kind: 'skillUsed' })
     // Through the same beat the clock running out goes through: a skipped turn

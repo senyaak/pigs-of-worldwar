@@ -103,6 +103,10 @@ export function createPockets(world: PocketWorld, emit: Emit): Pockets {
 
   /** The steal itself — the whole slot, the loose filter, the two refusals. */
   const resolve = (thief: Pig): void => {
+    // The clip's end is the skill's shot — the end of the sequence calls
+    // `Pig::Shoot` for 54 (`weapons/espionage.md`, 0x47361D), whose head lets
+    // the turn clock go (lib/game/clockHold.ts) whatever the verdict.
+    emit({ kind: 'shot', pig: thief.id, skill: SKILL.PICK_POCKET })
     const victim = stealTarget(thief, world.pigs())
     const at = { x: thief.position.x, y: thief.position.y, z: thief.position.z }
     if (!victim) {
