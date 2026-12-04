@@ -29,7 +29,8 @@
 // (`objects/vehicle-art.md`, lib/game/mountCentre.ts), `up/2` over the box's
 // bottom.
 //
-// **The height is written back as a WHOLE number** (`wholeSetDown`).
+// **The height is written back as a WHOLE number of the exe's units**, half
+// a unit of ours (`wholeSetDown`).
 //
 // Pure, game space, Y-down.
 
@@ -41,6 +42,7 @@ import type { Ground, HullFootprint } from './hullLean'
 import { hullProbes } from './hullProbes'
 import type { Building } from './indoors'
 import type { Obstacle, ObstaclePose } from './obstacles'
+import { fromExeY, toExeY } from './terrain'
 
 /** Where the probes ask the body's centre to be, Y-down, before the exe's
  * whole-number write-back: `up/2` above the highest ground under its five
@@ -59,9 +61,9 @@ export function probesBody(at: HullFootprint, lean: HullTilt, shape: HullShape, 
 }
 
 /**
- * **The height the set-down writes back**, a whole number: where the probes
- * ask for (`asked`), cut TOWARD the whole part of the height the body had
- * (`was`).
+ * **The height the set-down writes back**, a whole number OF THE EXE'S
+ * vertical units — half a unit of ours: where the probes ask for (`asked`),
+ * cut TOWARD the whole part of the height the body had (`was`).
  *
  * `[exe]` objects/vehicle-collision.md § The contact gather and § Setting the
  * hull down: the gather takes the body's height cut toward zero
@@ -72,17 +74,22 @@ export function probesBody(at: HullFootprint, lean: HullTilt, shape: HullShape, 
  * keeps order, so the least cut clearance is the least clearance cut: the
  * height is `w − trunc(w − asked)`, `w` the old height's whole part. So the
  * fraction is cut off on the side the hull came from: moved down onto lower
- * ground it stops short of it by less than one, and moved up the same. Both
- * cuts are odd, so the exe's Y-up and the remake's Y-down give the same
- * height.
+ * ground it stops short of it by less than one of the exe's units, and moved
+ * up the same.
  *
- * Not built here: the ground under each probe is also asked at whole x and z
- * and answered as a whole number (0x49E50F, 0x49E51D, 0x49E52E), on the
- * exe's doubled heights (lib/game/terrain.ts, `HEIGHT_SCALE`).
+ * Those heights are the exe's own, twice ours (`HEIGHT_SCALE`, lib/game/
+ * terrain.ts): the body here is game space, the ground under its probes the
+ * remake's, so the cut is taken in the exe's units (`toExeY` in, `fromExeY`
+ * out). The exe's Y is up and ours down; a cut toward zero is odd, so the
+ * sign does not change the height.
+ *
+ * `[gap]` Not built here (#518): the ground under each probe is also asked at
+ * whole x and z and answered as a whole number (0x49E50F, 0x49E51D,
+ * 0x49E52E).
  */
 export function wholeSetDown(was: number, asked: number): number {
-  const whole = Math.trunc(was)
-  return whole - Math.trunc(whole - asked)
+  const whole = Math.trunc(toExeY(was))
+  return fromExeY(whole - Math.trunc(whole - toExeY(asked)))
 }
 
 /** The exe body's centre, Y-down, when the hull is set down here (`0x49E720`),

@@ -13,6 +13,7 @@ import type { Ground } from '../src/lib/game/hullLean'
 import { hullProbes } from '../src/lib/game/hullProbes'
 import { probesBody, setDownBody, setDownBox, setDownInPlace, wholeSetDown } from '../src/lib/game/hullSetDown'
 import type { Building } from '../src/lib/game/indoors'
+import { fromExeY, toExeY } from '../src/lib/game/terrain'
 
 const TANK = 3
 const tank = HULL_SHAPES[TANK]
@@ -104,32 +105,44 @@ test.describe('R2 the height is written back as a WHOLE number', () => {
   // 0x4AE390, which truncates) and each clearance again (0x49E53D); 0x49E720
   // takes the least off the height cut toward zero (0x49E762, 0x49E767) and
   // writes that whole number back (0x49E769..0x49E783). So the stored height
-  // is `w − trunc(w − asked)`, `w` the old height's whole part.
+  // is `w − trunc(w − asked)`, `w` the old height's whole part — all in the
+  // exe's heights, which are twice ours (lib/game/terrain.ts, `HEIGHT_SCALE`
+  // 1, `fromExeY` halves): whole in the exe is a multiple of 0.5 here.
 
-  test('WHEN the probes ask for a height with a fraction THEN it is stored whole', { tag: '@nodata' }, () => {
-    // Ground at −500.6 (Y-down) asks for the body at −596.6.
+  test('WHEN the probes ask for a height with a fraction THEN it is stored whole in the exe’s units', { tag: '@nodata' }, () => {
+    // Ground at −500.6 (Y-down) asks for the body at −596.6: the exe's −1193.2.
     const ground = (): number => -500.6
     expect(probesBody(here, level, tank, ground)).toBeCloseTo(-596.6, 9)
-    // From 0, below it: w − asked = 596.6, cut to 596, so −596 — 0.6 short
-    // of where it was asked, on the side it came from.
-    expect(setDownBody(here, level, tank, ground, 0)).toBe(-596)
-    // From −1000, above it: w − asked = −403.4, cut toward zero to −403, so
-    // −597 — 0.4 short, again on the side it came from (not floor, not round).
+    expect(toExeY(-596.6)).toBeCloseTo(-1193.2, 9)
+    // From 0, below it: w − asked = 1193.2 of the exe's, cut to 1193, so
+    // −1193, which is −596.5 of ours — 0.1 short of where it was asked, on
+    // the side it came from (not −596, a cut in our own units).
+    expect(setDownBody(here, level, tank, ground, 0)).toBe(-596.5)
+    expect(setDownBody(here, level, tank, ground, 0)).toBe(fromExeY(-1193))
+    // From −1000 (the exe's −2000), above it: w − asked = −806.8, cut toward
+    // zero to −806, so −1194, which is −597 — 0.4 short, again on the side it
+    // came from (not floor, not round).
     expect(setDownBody(here, level, tank, ground, -1000)).toBe(-597)
-    // Already standing where it is asked: its own whole part, −596.
-    expect(setDownBody(here, level, tank, ground, -596.6)).toBe(-596)
+    // Already standing where it is asked: its own whole part, −1193 of the
+    // exe's, −596.5.
+    expect(setDownBody(here, level, tank, ground, -596.6)).toBe(-596.5)
   })
 
   test('…the cut, alone', { tag: '@nodata' }, () => {
     // exe: 0x4AE390 — the FPU's rounding set to truncate (control word | 0xC00).
-    expect(wholeSetDown(0, -596.6)).toBe(-596)
+    expect(wholeSetDown(0, -596.6)).toBe(-596.5)
     expect(wholeSetDown(-1000, -596.6)).toBe(-597)
-    expect(wholeSetDown(0, 596.6)).toBe(596)
+    expect(wholeSetDown(0, 596.6)).toBe(596.5)
     expect(wholeSetDown(1000, 596.6)).toBe(597)
-    // The old height's fraction is cut first (0x49E762): from 10.9 it is 10.
-    expect(wholeSetDown(10.9, 10.5)).toBe(10)
-    // A whole height asked is stored as it is.
+    // The old height's fraction is cut first (0x49E762): from 10.9, the exe's
+    // 21.8, it is 21, 10.5 of ours, even asked to stay at 10.9.
+    expect(wholeSetDown(10.9, 10.9)).toBe(10.5)
+    // The least step is one of the exe's units, half of ours: asked 0.75 (the
+    // exe's 1.5) from 0, it goes to 0.5.
+    expect(wholeSetDown(0, 0.75)).toBe(0.5)
+    // A height whole in the exe's units is stored as it is.
     expect(wholeSetDown(-37.25, -596)).toBe(-596)
+    expect(wholeSetDown(-37.25, -596.5)).toBe(-596.5)
   })
 
   test('…in place, and the box follows the whole body', { tag: '@nodata' }, () => {
@@ -140,8 +153,9 @@ test.describe('R2 the height is written back as a WHOLE number', () => {
       lean: levelLean(),
       box: { id: 1, x: 300, z: -200, turn: 0.4, top: -1000, bottom: -616, halfX: 320, halfZ: 192, sloped: false, surface: null }
     } as Pick<Building, 'box' | 'kind' | 'lean'>
-    // From −712, above it (Y-down): asked −196.25, w − asked = −515.75, cut
-    // toward zero to −515, so the body is −197 and the bottom −101.
-    expect(setDownInPlace(one, () => -100.25)).toEqual({ x: 300, z: -200, turn: 0.4, top: -485, bottom: -101 })
+    // From −712 (the exe's −1424), above it (Y-down): asked −196.25 (−392.5),
+    // w − asked = −1031.5, cut toward zero to −1031, so the body is −393 of
+    // the exe's, −196.5, and the bottom −100.5.
+    expect(setDownInPlace(one, () => -100.25)).toEqual({ x: 300, z: -200, turn: 0.4, top: -484.5, bottom: -100.5 })
   })
 })

@@ -218,20 +218,23 @@ settle frame, the world's edge),
   down**: all 21, built with their four leans and set down, against their
   map's collision world, the other hulls' own boxes and the crates (the same
   spec).
-- `[exe]` **The height is written back as a whole number**
+- `[exe]` **The height is written back as a whole number of the exe's
+  units**, half a unit of ours: the exe's heights are twice the remake's
+  ([space-and-scale.md](space-and-scale.md), `HEIGHT_SCALE`), so the cut is
+  taken through `toExeY` and back through `fromExeY`
   (`objects/vehicle-collision.md` § The contact gather and § Setting the hull
   down): the gather cuts the body's height toward zero (0x49E3EB) and each
   probe's clearance again (0x49E53D), and the set-down takes the least
   clearance off the height cut toward zero (0x49E762, 0x49E767) and writes
   that whole number (0x49E769..0x49E783). So the fraction of where the probes
   ask for it is cut off on the side the hull came from: moved down onto lower
-  ground it stops short of it by less than one, moved up the same, and once
-  there it stays. `wholeSetDown` in `lib/game/hullSetDown.ts`; specs
-  `unit/hullSetDown.spec.ts` ("R2 the height is written back as a WHOLE
-  number"), `unit/drive.spec.ts`.
-- The exe also asks the ground under each probe at whole x and z and takes
-  its height as a whole number (0x49E50F, 0x49E51D, 0x49E52E), on its doubled
-  heights; the remake asks its own ground as it is.
+  ground it stops short of it by less than one of the exe's units (half of
+  ours), moved up the same, and once there it stays. `wholeSetDown` in
+  `lib/game/hullSetDown.ts`; specs `unit/hullSetDown.spec.ts` ("R2 the height
+  is written back as a WHOLE number"), `unit/drive.spec.ts`.
+- `[gap]` **The ground under each probe is asked at whole x and z and its
+  height taken as a whole number** (0x49E50F, 0x49E51D, 0x49E52E), on the
+  exe's doubled heights; the remake asks its own ground as it is (#518).
 
 ## The hull leans with the ground
 

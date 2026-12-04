@@ -1330,7 +1330,7 @@ test.describe("R1 R2 A HULL'S x, z AND HEIGHT ARE WHOLE NUMBERS", () => {
     expect(at.z).toBe(7.25)
   })
 
-  test('R2 driven over ground with a fraction, the hull is set down at a whole height', { tag: '@nodata' }, () => {
+  test('R2 driven over ground with a fraction, the hull is set down at a height whole in the exe’s units', { tag: '@nodata' }, () => {
     // exe: objects/vehicle-collision.md § Setting the hull down,
     // 0x49E767..0x49E788 — the height written back whole: the body's old
     // height cut toward zero, less the least clearance cut toward zero.
@@ -1389,15 +1389,18 @@ test.describe("R1 R2 A HULL'S x, z AND HEIGHT ARE WHOLE NUMBERS", () => {
     // Where the probes ask for the body, a frame's step on: −196.84375.
     expect(probesBody({ x: 256, z: 32, turn: hullTurn(NORTH) }, LEVEL, shape, ground)).toBeCloseTo(-196.84375, 9)
     driveHull(core, driver, tank, frame)
-    // From 96, below it (Y-down): w − asked = 292.84375, cut to 292, so the
-    // body is −196 — 0.84375 short, on the side it came from.
+    // In the exe's heights, twice ours (lib/game/terrain.ts, `HEIGHT_SCALE`
+    // 1, `toExeY`): from 192, below it (Y-down), w − asked = 585.6875, cut to
+    // 585, so the body is −393 of the exe's, −196.5 of ours — 0.34375 short,
+    // on the side it came from (a cut in our own units would give −196).
     expect(tank.box.z).toBe(32)
-    expect(bodyOf(tank.box, shape)).toBe(-196)
-    expect(mountCentre(tank).y).toBe(-196)
+    expect(bodyOf(tank.box, shape)).toBe(-196.5)
+    expect(mountCentre(tank).y).toBe(-196.5)
     // …and it stays there, frame after frame: the asked height is under one
-    // away and on the same side (0x49E767 takes off a clearance cut to 0).
+    // of the exe's units away and on the same side (0x49E767 takes off a
+    // clearance cut to 0).
     driveHull(core, driver, tank, frame)
-    expect(bodyOf(tank.box, shape)).toBe(-196)
+    expect(bodyOf(tank.box, shape)).toBe(-196.5)
   })
 })
 
