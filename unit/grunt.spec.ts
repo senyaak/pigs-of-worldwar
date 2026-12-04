@@ -40,6 +40,14 @@ import { GAUGE_FULL } from '../src/lib/game/gauge'
 import { mapId } from '../src/lib/game/missions'
 import { NO_FALLBACK } from '../src/lib/game/fallbackSpot'
 import type { Fallback } from '../src/lib/game/fallbackSpot'
+import { SHIPPED_PATCHES } from '../src/lib/game/patches'
+import type { Patches } from '../src/lib/game/patches'
+import { boundsFor } from '../src/lib/game/walkPatch'
+
+/** The walk's patch on (lib/game/walkPatch.ts): the worlds below pin the
+ * walk the exe would take were its search allowed to run, unless a test
+ * plays the shipped core. */
+const WALK_PATCH: Patches = { walk: true }
 
 /** The computer's path object on an OPEN FIELD round the acting pig: no
  * tile flags, no objects, nobody ringed — the exe's own grid build and
@@ -50,11 +58,12 @@ const openField = (
   players: number,
   at: { x: number; z: number },
   tiles: (tx: number, tz: number) => number = () => 0,
-  clock: SearchClock = stillClock
+  clock: SearchClock = stillClock,
+  patches: Patches = WALK_PATCH
 ): PathObject => {
   const start = { x: at.x + GRID_OFFSET, z: at.z + GRID_OFFSET }
   const grid = buildGrid(tiles, [], { ...start, y: 0, size: PIG_CORNER, rank, inVehicle: false }, players)
-  return createPathObject(grid, start, () => [], clock)
+  return createPathObject(grid, start, () => [], clock, boundsFor(patches))
 }
 
 /** The map's cells, unless a test says otherwise: every tile a WALL (bit 7
@@ -119,7 +128,10 @@ const world = (over: {
   fallback?: Fallback
   /** `[game+0x40C]`: the battle's first turn unless a test says otherwise. */
   handovers?: number
+  /** The patches on: the walk's unless a test plays the shipped core. */
+  patches?: Patches
 }): AiWorld => {
+  const patches = over.patches ?? WALK_PATCH
   const at = over.at ?? { x: 0, z: 0 }
   // An open field unless a test says otherwise: the route is the goal.
   const legs = over.route ?? ((to: { x: number; z: number }) => [to])
@@ -150,6 +162,7 @@ const world = (over: {
   timeLeft: over.timeLeft ?? 45,
   wits: over.wits ?? 0,
   mapId: over.mapId ?? 0,
+  patches,
   // 0.5 is the NEUTRAL roll unless a test rigs one.
   roll: over.roll ?? (() => 0.5),
   previous: over.previous ?? null,
@@ -195,7 +208,7 @@ const world = (over: {
   pathObject: (() => {
     let paths: PathObject | null = null
     return () => {
-      if (paths === null) paths = openField(over.rank ?? 0, over.players ?? 1, at, over.tiles, over.clock)
+      if (paths === null) paths = openField(over.rank ?? 0, over.players ?? 1, at, over.tiles, over.clock, patches)
       return paths
     }
   })(),
@@ -962,6 +975,27 @@ test('an unaimed weapon carries none of the aimed branch’s error', { tag: '@no
     })
   )
   expect(order).toEqual({ kind: 'fire' })
+})
+
+test('the shipped core: the search refuses, and a pig that would walk fires from where it stands', { tag: '@nodata' }, () => {
+  // exe: ai/walk.md § The refusal, 0x461AD8..0x461B0F — every goal inside the
+  // map is answered "no path", so the walk's own search 0x444A00..0x444A14
+  // answers −2 and the shot is fired from where the pig stands
+  // (0x447D48..0x447D81): on the PC computer pigs never walk. The same worlds
+  // walk with the walk's patch on (the tests above).
+  const distant = [foe({ z: 9000 })]
+  const shipped = { holding: SKILL.RIFLE, cells: OPEN_CELLS, patches: SHIPPED_PATCHES }
+  for (const rank of [0, 4]) {
+    expect(createGruntBrain().decide(world({ ...shipped, rank, foes: distant })).kind).toBe('fire')
+    expect(createGruntBrain().decide(world({ ...shipped, rank, foes: distant, patches: WALK_PATCH })).kind).toBe(
+      'walkPath'
+    )
+  }
+  // The line's goal open within 4096: walks with the patch, not without.
+  expect(createGruntBrain().decide(world({ ...shipped, foes: [foe({ z: SHOT_RANGE - 1 })] })).kind).toBe('fire')
+  // …and the side's first walk, before its first aim, the same: it turns to
+  // its foe and fires, never walking.
+  expect(handsTo(createGruntBrain(), { ...shipped, foes: [foe({ x: 9000, z: 0 })] }).kind).toBe('fire')
 })
 
 test('R1 exe-fix: the side’s first walk of the battle sets off toward its target', { tag: '@nodata' }, () => {

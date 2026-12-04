@@ -55,6 +55,7 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
       timeLeft: game.timeLeft,
       wits: core.wits ?? 0,
       mapId: core.mapId ?? 0,
+      patches: core.patches,
       previous,
       acting: {
         id: acting.id,

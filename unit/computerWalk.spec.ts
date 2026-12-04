@@ -9,6 +9,7 @@ import { test, expect } from '@playwright/test'
 import { startWalk, stepWalk, walkStep } from '../src/lib/game/computerWalk'
 import { GRID_FIRST, GRID_LAST, MINE, REACHED, WALL, emptyGrid, wordOf } from '../src/lib/game/searchGrid'
 import { createPathObject } from '../src/lib/game/pathSearch'
+import { passesBounds } from '../src/lib/game/walkPatch'
 import { stillClock } from '../src/lib/game/searchClock'
 import { advancePoint } from '../src/lib/game/shotWalk'
 
@@ -98,7 +99,8 @@ test('the advance on a longer path takes the waypoint 2n/3 from the target', { t
   }
   for (let z = 14; z <= 26; z++) grid.words[wordOf(23, z)] = WALL
   const start = { x: 20 * 512 + 100, z: 20 * 512 + 300 }
-  const paths = createPathObject(grid, start, () => [], stillClock)
+  // The walk's patch on (lib/game/walkPatch.ts): the search runs.
+  const paths = createPathObject(grid, start, () => [], stillClock, passesBounds)
   const target = { x: 26 * 512 + 256 - 0x4000, y: 0, z: 21 * 512 + 256 - 0x4000, health: 50 }
   // exe: ai/walk.md § The choosers, 0x447F4A..0x447F81 — the waypoint
   // ⌊2·3/3⌋ = 2 counted from the target: the corner at tile (22, 20).

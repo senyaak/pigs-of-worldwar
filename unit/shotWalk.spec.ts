@@ -7,6 +7,8 @@
 // asserts which of them answers, in the order `ai/walk.md` § The shot's walk
 // reads at 0x447B6A..0x447D07, and the two early reads the exe never wrote
 // (`ai/walk-state.md` § What the two early reads expect, the `[exe-fix]`).
+// The worlds run with the walk's patch on (lib/game/walkPatch.ts) unless a
+// test plays the shipped core, whose search refuses every goal.
 
 import { test, expect } from '@playwright/test'
 
@@ -18,6 +20,9 @@ import type { Fallback } from '../src/lib/game/fallbackSpot'
 import { createWalkMemory, dealtBy } from '../src/lib/game/walkMemory'
 import { GRID_OFFSET, buildGrid } from '../src/lib/game/searchGrid'
 import { createPathObject } from '../src/lib/game/pathSearch'
+import { boundsFor } from '../src/lib/game/walkPatch'
+import { SHIPPED_PATCHES } from '../src/lib/game/patches'
+import type { Patches } from '../src/lib/game/patches'
 import { stillClock } from '../src/lib/game/searchClock'
 import { PIG_CORNER } from '../src/lib/game/searchMarks'
 import type { MapCells } from '../src/lib/game/mapCells'
@@ -49,7 +54,11 @@ const ADVANCED = { x: 0, z: 3000 }
 const SPOT = { tx: 36, tz: 30 }
 const CORNER = { x: 2048, z: -1024 }
 
+/** The walk's patch on: the search runs. */
+const WALK_PATCH: Patches = { walk: true }
+
 const world = (over: {
+  patches?: Patches
   rank?: number
   health?: number
   players?: number
@@ -60,11 +69,13 @@ const world = (over: {
   const start = { x: GRID_OFFSET, z: GRID_OFFSET }
   const rank = over.rank ?? 0
   const inVehicle = over.inside !== undefined && over.inside !== null && over.inside.mount === 'vehicle'
+  const patches = over.patches ?? WALK_PATCH
   let paths: ReturnType<AiWorld['pathObject']> | null = null
   return {
     timeLeft: 45,
     wits: 0,
     mapId: 0,
+    patches,
     previous: null,
     acting: {
       id: 0,
@@ -106,7 +117,7 @@ const world = (over: {
     pathObject: () => {
       if (paths === null) {
         const grid = buildGrid(over.tiles ?? (() => 0), [], { ...start, y: 0, size: PIG_CORNER, rank, inVehicle }, over.players ?? 1)
-        paths = createPathObject(grid, start, () => [], stillClock)
+        paths = createPathObject(grid, start, () => [], stillClock, boundsFor(patches))
       }
       return paths
     },
@@ -207,7 +218,10 @@ test('R1: otherwise, on an even count, the class table’s chooser', { tag: '@no
 
 test('R1 exe-fix: a pig that has dealt with no one is not "after the same target"', { tag: '@nodata' }, () => {
   // exe-fix: ai/walk-state.md § What the two early reads expect, 0x447C3C —
-  // `[pig+0x80]` starts at 0, the exe's own "no one", and no target is 0.
+  // the patch reads `[pig+0x80]` before its first write as 0, the exe's own
+  // "no one", and no target is 0. The core holds no pig in a field it never
+  // wrote (§ `[pig+0x7C]` and `[pig+0x80]`: `new` does not clear it), the
+  // same answer.
   expect(dealtBy(createWalkMemory(), 0)).toBeNull()
   // The remake's pig ids start at 0, and the pig with id 0 is somebody: a
   // target with id 0 is still not "no one".
@@ -215,6 +229,10 @@ test('R1 exe-fix: a pig that has dealt with no one is not "after the same target
   const walled = world({ tiles: LINE_GOALS })
   expect(shotPoint(walled, first, SKILL.RIFLE, memory({ count: 1 })).point).toBeNull()
   expect(shotPoint(walled, first, SKILL.RIFLE, memory({ count: 1, dealt: 0 })).point).toEqual(ADVANCED)
+  // The shipped core takes the same arm: the line again (0x447C8C..0x447CA5),
+  // its search refused, no point.
+  const shipped = world({ tiles: LINE_GOALS, patches: SHIPPED_PATCHES })
+  expect(shotPoint(shipped, first, SKILL.RIFLE, memory({ count: 1 })).point).toBeNull()
 })
 
 test('R1 exe-fix: before the side’s first aim the line is the bearing to the target', { tag: '@nodata' }, () => {
@@ -226,4 +244,19 @@ test('R1 exe-fix: before the side’s first aim the line is the bearing to the t
   expect(shotPoint(world({}), west, SKILL.RIFLE, memory()).point).toEqual({ x: -7572, z: -3122 })
   // Once the side has aimed, the line is the aim's: a bearing of 0, +x.
   expect(shotPoint(world({}), west, SKILL.RIFLE, memory({ aimed: 0 })).point).toEqual({ x: 7568, z: 3134 })
+})
+
+test('R2: with the walk’s patch off, nothing of it runs, the first bearing included', { tag: '@nodata' }, () => {
+  // exe: ai/walk.md § The refusal, 0x461AD8..0x461B0F — the core's search
+  // refuses every goal, so the line finds no path; the map's point is not
+  // taken; the target within 4096 and the shot not lobbed, no point is
+  // chosen (0x447C02..0x447C0B) and the shot is fired from where the pig
+  // stands. The same world walks with the patch on (the test above).
+  const west: Seen = { x: -4000, y: 0, z: 0, health: 50, id: TARGET }
+  const shipped = world({ patches: SHIPPED_PATCHES })
+  // exe: ai/walk-state.md § `[ai+0x116]` before the side's first aim — the
+  // word is whatever the heap held: unaimed, the shipped core gives it no
+  // bearing, and any word the side has aimed on answers the same.
+  expect(shotPoint(shipped, west, SKILL.RIFLE, memory()).point).toBeNull()
+  expect(shotPoint(world({ patches: SHIPPED_PATCHES }), west, SKILL.RIFLE, memory({ aimed: 0 })).point).toBeNull()
 })

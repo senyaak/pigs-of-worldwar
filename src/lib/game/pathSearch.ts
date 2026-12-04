@@ -10,10 +10,11 @@
 // run), at most 31 cells deep, the cheapest path of every depth kept. With
 // none, the nearest point the search came is what is left.
 //
-// `[exe-fix]` The exe never gets here: its bounds test 0x461AD8..0x461B0F is
-// written the wrong way round and refuses every goal inside the map
-// (docs/facts/exe-fixes.md). `passesBounds` is that test the right way round,
-// and nothing else is changed.
+// The exe never gets here: its bounds test 0x461AD8..0x461B0F is written the
+// wrong way round and refuses every goal inside the map, and the core builds
+// it as the exe has it (`exeBounds`; docs/facts/exe-fixes.md). The search
+// below runs only under the walk's patch, which hands `findPath` that test
+// the right way round (lib/game/walkPatch.ts).
 //
 // The search stops once 8 hundredths of the battle clock have passed, and
 // every cell it enters moves that clock by the real time the cell took: 71 to
@@ -324,20 +325,24 @@ export function searchFrom(
   return { found: true, waypoints: [...found].reverse(), cost: best, legs, near: s.near, nodes: s.nodes }
 }
 
+/** A bounds test: whether a goal in grid coordinates (x, z + 0x4000) is
+ * searched. False answers "no path" without searching. */
+export type BoundsTest = (x: number, z: number) => boolean
+
 /**
- * **The bounds test 0x461AD8..0x461B0F, the right way round.** `[exe-fix]`
- *
- * The exe masks the goal to its tile and refuses it — "no path", without
- * searching — when it lies INSIDE 0xC00..0x7000 in x and 0xE00..0x7000 in z,
- * which after the clamp 0x44A170 is every goal there is. The grid the search
- * runs on is tiles 7..56, so a goal OUTSIDE that box is the one with no path:
- * this passes exactly the goals the exe's test refuses.
+ * **The bounds test 0x461AD8..0x461B0F, as the exe has it.** The goal masked
+ * to its tile is searched only when x <= 0xC00 or >= 0x7000, or z <= 0xE00 or
+ * >= 0x7000 (the jle/jge pairs 0x461AE5..0x461B01), and every other goal is
+ * refused. After the clamp 0x44A170 every goal there is lies inside, so every
+ * goal is refused: the computer never walks (`ai/walk.md` § The refusal,
+ * `ai/walk-goals.py`). A defect of the exe, built as it has it
+ * (docs/facts/exe-fixes.md).
  */
-// exe-fix: ai/walk.md § The refusal, 0x461AD8..0x461B0F
-export const passesBounds = (x: number, z: number): boolean => {
+// exe: ai/walk.md § The refusal, 0x461AD8..0x461B0F
+export const exeBounds: BoundsTest = (x, z) => {
   const tx = x & ~0x1ff
   const tz = z & ~0x1ff
-  return tx > 0xc00 && tx < 0x7000 && tz > 0xe00 && tz < 0x7000
+  return tx <= 0xc00 || tx >= 0x7000 || tz <= 0xe00 || tz >= 0x7000
 }
 
 /** The clamp 0x44A170: a world coordinate kept to ±0x2DFF and put into the
@@ -356,7 +361,7 @@ export interface SearchRing {
 export enum Refused {
   /** The goal's cell was never reached by the fill (0x461AB3..0x461AD5). */
   Unreached = 'unreached',
-  /** The bounds test (`passesBounds`). */
+  /** The bounds test (`exeBounds`, or the walk patch's). */
   Bounds = 'bounds'
 }
 
@@ -368,7 +373,8 @@ export enum Refused {
  *
  * `rings` are the 0x462530 marks with the acting pig, what it is inside, the
  * pig it walks to (`[ai+0x108]`) and the flying vehicles already left out.
- * `clock` is the battle clock the search's budget runs on.
+ * `clock` is the battle clock the search's budget runs on; `bounds` the
+ * bounds test, `exeBounds` in the core (lib/game/walkPatch.ts, `boundsFor`).
  */
 export function findPath(
   grid: SearchGrid,
@@ -377,12 +383,13 @@ export function findPath(
   nodes: number,
   reach: boolean,
   rings: readonly SearchRing[],
-  clock: SearchClock
+  clock: SearchClock,
+  bounds: BoundsTest
 ): PathFound | Refused {
   const goal = { x: clampToGrid(world.x), z: clampToGrid(world.z) }
   const limit = Math.min(nodes, 10)
   if (reach && !(grid.words[wordOf(goal.x >> 9, goal.z >> 9)] & REACHED)) return Refused.Unreached
-  if (!passesBounds(goal.x, goal.z)) return Refused.Bounds
+  if (!bounds(goal.x, goal.z)) return Refused.Bounds
   for (const one of rings) ring(grid, one.x, one.z, one.radius, true)
   const found = searchFrom(grid, start, goal, limit, clock)
   for (const one of rings) ring(grid, one.x, one.z, one.radius, false)
@@ -394,7 +401,6 @@ export const toWorld = (point: GridPoint): { x: number; z: number } => ({
   x: point.x - GRID_OFFSET,
   z: point.z - GRID_OFFSET
 })
-
 
 /**
  * **The path object** (0x461A40 and its search): one grid, built on the
@@ -415,10 +421,11 @@ export function createPathObject(
   grid: SearchGrid,
   start: GridPoint,
   rings: (keep: number | null) => SearchRing[],
-  clock: SearchClock
+  clock: SearchClock,
+  bounds: BoundsTest
 ): PathObject {
   return {
     start,
-    find: (to, nodes, reach, keep) => findPath(grid, start, to, nodes, reach, rings(keep), clock)
+    find: (to, nodes, reach, keep) => findPath(grid, start, to, nodes, reach, rings(keep), clock, bounds)
   }
 }

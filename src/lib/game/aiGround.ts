@@ -24,6 +24,7 @@ import type { MapObject } from '../formats/pog'
 import { GRID_OFFSET, buildGrid } from './searchGrid'
 import { cellsOf, tileOf } from './mapCells'
 import { createPathObject } from './pathSearch'
+import { boundsFor } from './walkPatch'
 import type { PathObject } from './pathSearch'
 import type { SearchClock } from './searchClock'
 import { PIG_CORNER, decoyMarks, gridMarks, searchRings } from './searchMarks'
@@ -130,7 +131,8 @@ export function pathObjectFor(ground: AiGround, facts: AiFacts, clock: SearchClo
       field.pigs.filter((pig) => keep === null || pig.id !== keep),
       inside
     ),
-    clock
+    clock,
+    boundsFor(facts.patches)
   )
 }
 

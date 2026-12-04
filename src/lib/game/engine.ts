@@ -105,6 +105,8 @@ import { witsFor } from './wits'
 import { aimMapId } from './aimError'
 import { DEFAULT_SEED, seeded } from './random'
 import type { BrainPort } from './brainPort'
+import { SHIPPED_PATCHES } from './patches'
+import type { Patches } from './patches'
 import { createBonePose } from './bonePose'
 import type { BonePose } from './bonePose'
 import type { BattleSnapshot, DescentShot, FlightShot, LobShot, PigShot } from './snapshot'
@@ -203,6 +205,12 @@ export interface EngineParts {
    * was about to draw.
    */
   brain?: BrainPort
+  /**
+   * Which patches over the core are on (lib/game/patches.ts). Left out, the
+   * shipped game's: every patch off, the exe as it is. A spec that needs a
+   * patch switches it on here.
+   */
+  patches?: Patches
 }
 
 /**
@@ -1010,7 +1018,8 @@ export function createEngine(parts: EngineParts): Engine {
     wits: witsFor(world.map),
     // …and the map's id, which sizes the computer's aim error
     // (lib/game/aimError.ts).
-    mapId: aimMapId(world.map)
+    mapId: aimMapId(world.map),
+    patches: parts.patches ?? SHIPPED_PATCHES
   })
 
   /** One STEP of the rules: the frame's own order of events first — it reads
