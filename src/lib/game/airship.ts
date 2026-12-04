@@ -36,7 +36,7 @@
 //
 // Pure: one exe frame (`FRAME_SECONDS`) per `stepAirship`.
 
-import { HULL_SHAPES } from './hullBody'
+import { HULL_SHAPES } from './vehicles'
 import { PIG_RADIUS } from './obstacles'
 import type { Point } from './pose'
 import { ANGLE_UNITS, bearingOf } from './targeting'

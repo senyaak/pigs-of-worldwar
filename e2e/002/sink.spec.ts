@@ -1,12 +1,12 @@
 // PHASE 002 (app) — a grenade in WATER goes down and does not go off.
 //
-// Play, twice: "граната НЕ ТОНЕТ В ВОДЕ, должна прям тонуть и идти вниз", and then
-// "граната сразу взрывается как только начинает тонуть — должна тонуть пару секунд,
-// уходить под воду. Это совсем другой механизм ведь." It is: the engine's contact
-// arm sets the projectile's quiet flag (0x437d34) and the destructor's first test
+// Play: "граната НЕ ТОНЕТ В ВОДЕ, должна прям тонуть и идти вниз". The engine's
+// contact arm sets the projectile's quiet flag (0x437d34) and the destructor's first test
 // then spawns nothing and plays nothing at all (0x4328c9), so a doused grenade
-// leaves without a blast. The couple of seconds of sinking on top are the remake's,
-// because the shipped maps have no depth to sink through (`lib/game/grenade.ts`).
+// leaves without a blast. The sink is the engine's too: the douse stops it dead and
+// the update lowers it 32 a frame for 25 frames, 800 under the line, through a bed
+// that is the same plane as the surface (`weapons/fire/water-one-handler-no-depth.md`,
+// 0x4A9EE0, 0x435F8E..0x435FF0; lib/game/waterSink.ts).
 //
 // Nothing pure can see this: the douse happens in the SCENE, against the map's own
 // water, and every previous water bug has lived in exactly that join.
@@ -19,7 +19,7 @@ import { GAME_DIR } from '../launch'
 import { beginTurn, hold, warp } from '../controller'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { TerrainQuery } from '../../src/lib/game/terrain'
-import { WATER_SINK_SECONDS, WATER_SINK_SPEED } from '../../src/lib/game/grenade'
+import { fromExeY } from '../../src/lib/game/terrain'
 import { openBattle } from '../load'
 
 const GRENADE = 19
@@ -34,8 +34,10 @@ const GRENADE = 19
  * has to come off the bank. Measured: from 786 units out, a 600 ms hold on the
  * gauge carries it into the water, a 250 ms one lands it on the mud.
  */
-const bank = (): { x: number; z: number; heading: number } => {
-  const query = new TerrainQuery(parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.PMG'))))
+/** CAMP's own ground and water, as the engine loads it. */
+const camp = (): TerrainQuery => new TerrainQuery(parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.PMG'))))
+
+const bank = (query: TerrainQuery): { x: number; z: number; heading: number } => {
   const wet: { x: number; z: number }[] = []
   for (let x = -16000; x < 16000; x += 128) {
     for (let z = -16000; z < 16000; z += 128) {
@@ -83,11 +85,12 @@ const sounds = (page: Page): Promise<string[]> =>
     return pow.debug.sounds()
   })
 
-test('dropped in the drink it SINKS, for a couple of seconds, and never goes off', async ({
+test('dropped in the drink it SINKS, 800 in 25 frames, and never goes off', async ({
   app
 }) => {
   const { page } = app
-  const at = bank()
+  const query = camp()
+  const at = bank(query)
   await openBattle(page)
   // On the bank, LOOKING at the water — see `bank` for why not in it.
   await warp(page, at.x, at.z, at.heading)
@@ -116,17 +119,21 @@ test('dropped in the drink it SINKS, for a couple of seconds, and never goes off
   // sinking is downward and there is nothing to stop it — not the bed, which is the
   // same plane as the water it went into.
   await expect.poll(async () => (await thrown(page)).length, { timeout: 4000 }).toBeGreaterThan(0)
-  let deepest = -Infinity
-  let shallowest = Infinity
+  let last: Live | null = null
   const started = Date.now()
-  while (Date.now() - started < WATER_SINK_SECONDS * 1000) {
+  // 25 of the exe's 40 ms frames is one second; the bound is only a backstop.
+  while (Date.now() - started < 4000) {
     const live = await thrown(page)
     if (live.length === 0) break
-    deepest = Math.max(deepest, live[0].y)
-    shallowest = Math.min(shallowest, live[0].y)
+    if (last === null || live[0].y > last.y) last = live[0]
   }
-  // It went DOWN, and by something like the rate it is supposed to.
-  expect(deepest - shallowest, 'it sank').toBeGreaterThan(WATER_SINK_SPEED)
+  if (last === null) throw new Error('the grenade was gone before it was seen')
+  // It went DOWN under the line it stopped on — never further than the 800 of
+  // its 25 frames (0x435FA8..0x435FE0, 16 in this world each), and by more than
+  // a few of them.
+  const under = last.y - query.surface(last.x, last.z)
+  expect(under, 'it sank').toBeGreaterThan(fromExeY(0x20) * 5)
+  expect(under, 'no further than 800').toBeLessThanOrEqual(fromExeY(800))
 
   // …and then it is simply gone, with no blast anywhere in it. `E_1` is the blast
   // and `FT_WATER` is the douse; a doused grenade plays the second and never the

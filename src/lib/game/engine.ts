@@ -60,6 +60,7 @@ import type { Bullets } from './bullets'
 import { createLobs } from './lobs'
 import type { Lobs } from './lobs'
 import type { Lobbed } from './grenade'
+import type { Sink } from './waterSink'
 import { birthPose } from './projectilePose'
 import { createMines } from './mines'
 import type { Mines } from './mines'
@@ -829,13 +830,13 @@ export function createEngine(parts: EngineParts): Engine {
   // Every hull leans onto the ground it was placed on, as it is built
   // (lib/game/hullLean.ts).
   leanBuilt(indoors.all(), (x, z) => query.height(x, z))
-  // …and then is set down on the ground under its probes, and its box in the
-  // collision world with it (0x49E241, after the four leans;
-  // lib/game/hullSetDown.ts). Nobody is inside yet.
+  // …and then is set down on the ground under its probes, and its body in the
+  // collision world with it, leaned as it now is (0x49E241, after the four
+  // leans; lib/game/hullSetDown.ts, lib/game/obstacles.ts). Nobody is inside yet.
   for (const one of indoors.all()) {
     if (!leans(one)) continue
     indoors.driveTo(one, setDownInPlace(one, (x, z) => query.height(x, z)), [])
-    obstacles.moveTo(one.id, one.box)
+    obstacles.moveTo(one.id, { ...one.box, tilt: one.lean })
   }
   // …and the pigs that open the level already inside one, after the disguise
   // above, as the exe orders the two (0x4A6837, 0x4A6842; lib/game/startInside.ts).
@@ -1017,23 +1018,23 @@ export function createEngine(parts: EngineParts): Engine {
     vy: number
     vz: number
     fuse?: number
-    doused?: boolean
+    sink: Sink | null
   }): FlightShot => ({
     id: one.id,
     skill: one.skill,
     // A bullet has no fuse, a rocket's is infinite, and a DOUSED one has
-    // stopped — nothing steps it but the sink (lib/game/lobs.ts). All three
+    // stopped — nothing steps it but the sink (lib/game/waterSink.ts). All three
     // travel as −1, so nothing downstream has to know which it was
     // (lib/game/snapshot.ts).
     fuse:
-      one.fuse !== undefined && Number.isFinite(one.fuse) && one.doused !== true ? one.fuse : -1,
+      one.fuse !== undefined && Number.isFinite(one.fuse) && one.sink === null ? one.fuse : -1,
     x: one.x,
     y: one.y,
     z: one.z,
     vx: one.vx,
     vy: one.vy,
     vz: one.vz,
-    sinking: one.doused === true
+    sinking: one.sink !== null
   })
 
   /** …and a lob's, with the pose it was born in (lib/game/projectilePose.ts). */

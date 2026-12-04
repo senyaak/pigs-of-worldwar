@@ -14,7 +14,7 @@
 //
 // Pure, game space, Y-down.
 
-import type { HullShape } from './hullBody'
+import type { HullShape } from './vehicles'
 
 /** A point in the hull's own frame, before its rotation. */
 export interface HullPoint {

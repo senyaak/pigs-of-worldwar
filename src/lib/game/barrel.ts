@@ -155,7 +155,7 @@ export const TIP_LIFT = 0x40
  * take the carrier's body out of the physics (`[body+0x44]` bit 0) for the ten
  * frames of `[pig+0x1A2]`, put back when that timer ends (0x476D0F, 0x46D19A).
  * The note calls the reason a guess; what it does is plain — a tank's tip is
- * inside its own hull (67 down a barrel hung 216 forward, in a box 320 long),
+ * inside its own hull (67 down a barrel hung 216 forward, in a box reaching 352),
  * and a pillbox tilted up puts its tip inside its own walls, so without this
  * every such round would stop where it was born.
  */

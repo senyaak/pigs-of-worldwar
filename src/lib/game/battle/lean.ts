@@ -4,7 +4,8 @@
 // then leaned (lib/game/hullSetDown.ts), then tested for a solid contact, which
 // takes the frame back (lib/game/hullBody.ts).
 
-import { HULL_SHAPES, hullBlocked } from '../hullBody'
+import { hullBlocked } from '../hullBody'
+import { HULL_SHAPES } from '../vehicles'
 import { leanSettle, leans, settlesNow } from '../hullLean'
 import { setDownInPlace } from '../hullSetDown'
 import type { Building } from '../indoors'
@@ -16,11 +17,10 @@ import type { BattleCore } from './core'
 export const leanHulls = (core: BattleCore, delta: number): void => {
   const { indoors, query, scenery, everyone } = core
   const ground = (x: number, z: number): number => query.height(x, z)
-  // The hull's box, in the collision world too, and whoever is inside it with
-  // it (lib/game/indoors.ts, `driveTo`).
+  // The hull's box, and whoever is inside it with it (lib/game/indoors.ts,
+  // `driveTo`).
   const standAt = (one: Building, pose: ObstaclePose): void => {
     indoors.driveTo(one, pose, everyone())
-    scenery.obstacles.moveTo(one.id, one.box)
   }
   for (const one of indoors.all()) {
     if (!leans(one)) continue
@@ -54,5 +54,9 @@ export const leanHulls = (core: BattleCore, delta: number): void => {
       one.lean.pitch = pitch
       one.lean.roll = roll
     }
+    // Its body in the collision world, where the frame left it and leaned as it
+    // now is: what a pig walks into and a round stops in (lib/game/obstacles.ts).
+    // The test above passes its own record over, so it is moved once, here.
+    scenery.obstacles.moveTo(one.id, { ...one.box, tilt: one.lean })
   }
 }
