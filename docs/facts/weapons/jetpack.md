@@ -91,7 +91,8 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
 - `[gap]` **A pilot down in water while its abandoned pack still flies** is
   handed back at once in the exe; the engine keeps the controls until the
   pack is gone, because the shot's sequence holds the pig until it has
-  settled (`lib/game/battle/waits.ts`, `committed`).
+  settled (`lib/game/battle/waits.ts`, `committed`;
+  [#600](https://github.com/senyaak/pigs-of-worldwar/issues/600)).
 - `[gap]` **A canopy that comes down on an object or a pig** is not built:
   the engine lands it on the ground only. The exe's landing on an object goes
   behind the gate 0x479AD0 (senyaak/pigs-disasm#127).
