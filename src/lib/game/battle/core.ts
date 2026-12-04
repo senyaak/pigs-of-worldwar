@@ -32,6 +32,7 @@ import { createProvingDummies } from '../provingDummies'
 import type { ProvingDummies } from '../provingDummies'
 import { DEFAULT_SEED, seeded } from '../random'
 import { createSights } from '../sights'
+import { snapObjects } from '../snapObjects'
 import { stillPair } from '../stick'
 import type { StickPair } from '../stick'
 import type { Sights } from '../sights'
@@ -140,16 +141,19 @@ export function createCore(parts: BattleParts): BattleCore {
     emit
   )
   /** 34 HOMING MISSILE's view and target. What its target snaps onto with no
-   * pig in reach: the buildings and vehicles where their records stand, and
-   * the pickups on the ground (0x497D67). */
+   * pig in reach: the buildings and vehicles, the breakable props still
+   * standing and the pickups on the ground (0x497D67, lib/game/snapObjects.ts). */
   const homingAim = createHomingAim(
     {
       height: (x, z) => query.height(x, z),
       pigs: everyone,
-      things: () => [
-        ...indoors.all().map((one) => ({ x: one.box.x, y: one.box.bottom, z: one.box.z })),
-        ...scenery.remaining().map((one) => ({ x: one.x, y: query.height(one.x, one.z), z: one.z }))
-      ]
+      things: () =>
+        snapObjects({
+          buildings: indoors.all(),
+          breakables: parts.targets,
+          pickups: scenery.remaining(),
+          height: (x, z) => query.height(x, z)
+        })
     },
     emit
   )
