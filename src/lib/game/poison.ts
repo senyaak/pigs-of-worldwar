@@ -14,7 +14,9 @@
 //
 // — so a poisoned pig pays ten at the start of every turn it takes, for ever,
 // with no floor: under eleven it dies the moment its turn comes round, which
-// is how the fan FAQ describes it too. What ends it is `Pig::Heal` (0x467fd0),
+// is how the fan FAQ describes it too — and its side misses that turn, the
+// card ">S MISSES A TURN!" up while it dies (0x48F8F2, lib/game/missedTurn.ts
+// `missesTurn`). What ends it is `Pig::Heal` (0x467fd0),
 // whose tail zeroes the whole status word (0x4680a6) — a medic dart, a health
 // crate, the healing hands, any of them. The engine cures on the `healed`
 // event, which every heal path already announces (lib/game/engine.ts).
