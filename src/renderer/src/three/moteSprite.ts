@@ -1,20 +1,21 @@
-// How ONE particle of the jetpack's smoke is laid out on screen: where it
-// stands, how wide it is, its colour and how solid it is (lib/game/packSmoke.ts
-// has the particles themselves).
+// How ONE setter particle is laid out on screen: where it stands, how wide it
+// is, its colour and how solid it is (lib/game/motes.ts has the particles
+// themselves).
 //
 // Pure, with no three.js in it, so a unit spec can hold it to the exe's numbers;
-// `three/jetpackArt.ts` puts what this returns on a sprite and nothing else.
+// `three/jetpackArt.ts` and `three/hurtSmokeArt.ts` put what this returns on a
+// sprite and nothing else.
 //
 // Game space (Y-down), under the battle's converted root.
 
-import { moteWidth } from '../../../lib/game/packSmoke'
-import type { Mote } from '../../../lib/game/packSmoke'
+import { moteWidth } from '../../../lib/game/motes'
+import type { Mote } from '../../../lib/game/motes'
 import { particleLook } from './particleLook'
 import type { ParticleLook } from './particleLook'
 
 /** What one particle comes to on screen. */
 export interface MoteSprite extends ParticleLook {
-  /** Where it is drawn, game space: where it is, the effect being on the pack. */
+  /** Where it is drawn, game space: where it is. */
   x: number
   y: number
   z: number
