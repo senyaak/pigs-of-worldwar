@@ -637,9 +637,19 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * A BUILDING going up (lib/game/wreck.ts). Decoded, mix and all: the
    * building's dead arm plays index **0x0C at volume 100, pitch 90**
    * (0x43FED3..0x43FEE5, `objects/buildings.md`) — the grenade's `E_1`, a
-   * tenth lower — and the blast it raises plays nothing of its own.
+   * tenth lower — and the blast it raises plays nothing of its own. A ground
+   * VEHICLE's wreck arm plays the very same (0x49AC56,
+   * `objects/vehicle-wreck.md`, lib/game/hullWreck.ts).
    */
   wreck: { sound: 'E_1', volume: 100, pitch: 90 },
+  /**
+   * A blast reaching a ground VEHICLE (lib/game/hullDamage.ts). Decoded, mix
+   * and all: `Vehicle::OnHit` plays index **0x1D at volume 80, pitch 100** at
+   * the hull on every blast that reaches it (0x49C744,
+   * `objects/vehicle-wreck.md` § A blast) — `I_METAL`, softer than the
+   * buildings' clang and on every blow rather than half.
+   */
+  hullClang: { sound: 'I_METAL', volume: 80, pitch: 100 },
   /**
    * A pig a turning gun swings into (lib/game/gunSweep.ts). Decoded, mix and
    * all: the building's turn plays index **0x5A at 100/100** at the pig

@@ -1,8 +1,8 @@
 # Vehicles
 
 A TANK, CARRY or AMLAUNCH a pig drives: how fast it drives, what its hull is
-against the map, how it stands on and leans with the ground, and the carrier's
-EJECT. `lib/game/hullBody.ts`,
+against the map, how it stands on and leans with the ground, the carrier's
+EJECT, and how one is broken. `lib/game/hullBody.ts`,
 `lib/game/drive.ts`, `lib/game/battle/hull.ts`; spec `unit/drive.spec.ts`.
 
 A player meets one on three campaign maps: six TANKs on OASIS, two CARRYs on
@@ -350,6 +350,54 @@ settle frame, the world's edge),
   put out one passenger after another.
 - The remake does not hand the turn over while a passenger is still gliding
   out (`lib/game/battle/waits.ts`, `settling`).
+
+## A vehicle breaks
+
+`lib/game/hullDamage.ts`, `lib/game/hullWreck.ts` and the hulls' half of
+`burst` (`lib/game/blast.ts`); spec `unit/hullWreck.spec.ts`, and on the canvas
+`e2e/002/hull-wreck.spec.ts`. The reading is `objects/vehicle-wreck.md`.
+
+- `[exe]` **A ground vehicle has 150 points**, or its record's own field 12:
+  the stat table's 19200 (0x49991D), overwritten by `field12 << 7` when that is
+  not 0xFF (0x4A6179..0x4A61AA). GENMUD's TANK and AM_TANK carry 25
+  (`objects/vehicle-health.py`), and so does the proving ground's AM_TANK, which
+  is GENMUD's record. Every hurt goes through one TakeDamage (0x49A1F0): a point
+  or more shows its number over the hull (0x49A20E), and under one point left it
+  is a wreck (0x49A2D8..0x49A2E4), whatever hurt it.
+- `[exe]` **A blast reaches it** through its own contact handler (0x49C650):
+  any effect of id 0x41..0x63 but 0x5C..0x61, so gas and the medicine ball pass
+  it by; the usual falloff, cut to whole points (0x49C69E); and an `I_METAL`
+  clang at volume 80 on every blast that reaches it, a wreck's too (0x49C744).
+- `[exe]` **A round stopped in its box takes its row's damage whole** — 20 for
+  a pistol, a rifle or a tranquilliser dart, 40 for the sniper rifle, 15, 8, 4,
+  3 or 6 for the rapid guns and the shotguns, nothing for the medic dart — with
+  its number and no clang (0x43831E..0x43832D, `objects/vehicle-wreck.md` § A
+  bullet). A grenade, a shell, a rocket or a missile hurts it only by its blast.
+- `[exe]` **Nothing else hurts it**: no blade, no fall, no ram, no bump from
+  another vehicle (0x49C663), and nothing heals it (`objects/vehicle-wreck.md`
+  § What does not hurt a hull).
+- `[exe]` **It goes on its next update** (0x49ABB9), in one frame: the bang,
+  `E_1` at volume 100 and pitch 90, the building's own (0x49AC56); its record's
+  command (0x49A1BA → 0x4AA170); every pig inside put out where it sits, toward
+  the middle of the map, as from a broken building (0x49A1CE → 0x46A5B0); the
+  hull off the map with its barrel, nothing left to board or to bump (0x499F40);
+  and then its blast, id 0x43, **forty points at the core, radius 2048, force
+  1500** (0x49ACC3), which catches everyone who was inside — forty each, the
+  driver's turn ending with it — and anyone near it, down to a quarter at the
+  rim. It is nobody's weapon and credits nobody.
+- `[gap]` **Water does not wear a TANK or a CARRY down yet**: a point a frame,
+  quietly, while it rests on water (0x49C53A, `objects/vehicles.md` § Water) —
+  #78.
+- `[gap]` **The second effect a wreck raises (id 2) and the camera mode 0x0A
+  it hands the camera when the hull was the camera's subject** (0x49ACFD,
+  0x49AD29) are not read; the camera holds on the spot like any break
+  (senyaak/pigs-disasm#291).
+- `[gap]` **A hull carried out of the map is not put back and wrecked**
+  (0x49E190): what could carry one there — who wakes a hull's body — is not
+  read (senyaak/pigs-disasm#291).
+- `[gap]` **Every hurt to a hull adds to the current pig's `[+0x1D4]`**
+  (0x49A2CD), whose meaning is not read; the remake keeps no such tally
+  (senyaak/pigs-disasm#291).
 
 ## Not built yet
 

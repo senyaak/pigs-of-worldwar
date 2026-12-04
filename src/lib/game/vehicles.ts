@@ -88,10 +88,10 @@ const VEHICLE_ROW: readonly (readonly [number, number])[] = [
  * again what the toughest building takes (the BIG_GUN's 200 is the only thing
  * above it).
  *
- * Read and NOT applied, where `buildingHealth` now is (lib/game/wreck.ts):
- * nothing in the remake breaks a vehicle yet, and the manual is emphatic that it should —
- * "it's best to abandon a vehicle before it is destroyed. Its death throes can
- * cause you a large amount of damage."
+ * Applied by lib/game/hullDamage.ts (`hullHealthOf`), and what happens when it
+ * runs out is lib/game/hullWreck.ts — the manual's "it's best to abandon a
+ * vehicle before it is destroyed. Its death throes can cause you a large amount
+ * of damage."
  */
 export const vehicleHealth = (kind: number): number => VEHICLE_ROW[kind]?.[0] ?? 0
 

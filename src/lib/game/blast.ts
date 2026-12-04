@@ -25,6 +25,7 @@ import type { Emit } from './events'
 import { blastSmoke } from './hurtSmoke'
 import { hurtsBuildings, wreckCharge } from './wreck'
 import type { Wreckable, Wrecks } from './wreck'
+import { blastOnHull } from './hullDamage'
 
 /** What a blast is, once everything about WHERE it came from is forgotten. */
 export interface Charge {
@@ -132,8 +133,9 @@ export interface BlastWorld {
    */
   afflicted?: (pig: Pig) => boolean
   /**
-   * The BUILDINGS a blast can break, and which pigs sit out of its reach inside
-   * a building or a vehicle (lib/game/wreck.ts). Optional the way `fling` is: the
+   * The BUILDINGS and the ground VEHICLES a blast can break, and which pigs sit
+   * out of its reach inside a building or a vehicle (lib/game/wreck.ts,
+   * lib/game/hullDamage.ts). Optional the way `fling` is: the
    * pure specs that measure a blast on pigs have no buildings.
    */
   buildings?: Wrecks
@@ -304,6 +306,15 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
     building.health = 0
     buildings.standing.splice(i, 1)
     fallen.push(building)
+  }
+  // …and the GROUND VEHICLES, through theirs (lib/game/hullDamage.ts): the same
+  // filter on the effect id (0x49C678..0x49C68A), the share cut to whole points,
+  // and the clang on every blast that reaches one. A hull this leaves with
+  // nothing goes on its own next update (lib/game/hullWreck.ts), not here.
+  for (const one of buildings.hulls.standing()) {
+    const share = blastShare(Math.hypot(one.at.x - at.x, one.at.y - at.y, one.at.z - at.z), charge.reach)
+    if (share <= 0) continue
+    buildings.hulls.blasted(one, blastOnHull(charge.damage, share))
   }
   // Each one that went: off the map, its pigs put out, and THEN its own blast,
   // which catches them (`objects/buildings.md` § The order). Nobody's weapon,

@@ -54,9 +54,6 @@ in one go, so the first pickup cannot end the turn.
 
 - **A hull that touches a crate does not collect it**; it only stops at it (senyaak/pigs-disasm#258)
   ([../facts/vehicles.md](../facts/vehicles.md) § Not built yet).
-- **Breaking one.** 150 points in the table, read and not applied, exactly as a
-  building's is. The manual: "it's best to abandon a vehicle before it is
-  destroyed. Its death throes can cause you a large amount of damage."
 - **Amphibious.** "Don't drive vehicles on water unless they are amphibious."
   Which kinds those are is only the NAMES saying it — no flag column was found,
   and the stat table's three columns are health, capacity and a constant 30.

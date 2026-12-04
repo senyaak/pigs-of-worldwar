@@ -243,10 +243,15 @@ export type BattleEvent =
   // ——— the map ———
   /** Something on it has been knocked down. */
   | { kind: 'broke'; target: number; at: Point }
-  /** A BUILDING has run out of health and goes (lib/game/wreck.ts): `at` is
-   * its own position, where its blast goes off right after this. Its art and its
-   * box come off the map, its record's command runs, and its pigs are put out. */
+  /** A BUILDING has run out of health and goes (lib/game/wreck.ts), or a ground
+   * VEHICLE does (lib/game/hullWreck.ts): `at` is its own position, or the hull's
+   * body, where its blast goes off right after this. Its art and its box come off
+   * the map, its record's command runs, and its pigs are put out. The bang is the
+   * same E_1 for both (0x43FEE5, 0x49AC56). */
   | { kind: 'wrecked'; building: number; at: Point }
+  /** A blast reached a ground VEHICLE here, and it rings: `I_METAL` on every one,
+   * a wreck's too (0x49C744, lib/game/hullDamage.ts). */
+  | { kind: 'clanged'; at: Point }
   /** Whether a record's art is on the map at all. */
   | { kind: 'shown'; id: number; visible: boolean }
   /** …and this one is gone for good: collected, on a map whose crates do not
