@@ -77,6 +77,8 @@ import type { Random } from './random'
 import type { Scenery } from './scenery'
 import type { Firing } from './shot'
 import type { Strikes } from './strikes'
+import { passStick } from './stick'
+import type { StickBytes } from './stick'
 import type { Sacrifice } from './suicide'
 import type { FirstAid } from './firstAid'
 import type { Shockwave } from './shockwave'
@@ -247,6 +249,9 @@ export interface Battle {
   stageStill(): boolean
   /** Tank controls: walk -1|0|1 (back/stop/forward), turn -1|0|1. */
   setIntent(walk: number, turn: number): void
+  /** This pass's stick bytes; last pass's are kept beside them
+   * (lib/game/stick.ts). */
+  setStick(bytes: StickBytes): void
   jump(): void
   /** Go INTO the building in reach, or come back out of the one the pig is in
    * (lib/game/indoors.ts). Its own key, not the jump's — play asked for that in
@@ -522,6 +527,7 @@ export function createBattle(parts: BattleParts): Battle {
       intent.walk = walk
       intent.turn = turn
     },
+    setStick: (bytes) => passStick(core.stick, bytes),
     jump() {
       state.jumpRequested = true
     },

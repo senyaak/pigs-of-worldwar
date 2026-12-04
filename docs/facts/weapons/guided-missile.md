@@ -81,5 +81,6 @@ it (`three/battle/watch.ts`).
   (`effects/rows.md`, § Row 16; [../effects.md](../effects.md)).
   `GUIDED_EFFECT` in `lib/game/effects.ts`, `unit/missileBursts.spec.ts`.
 - `[gap]` The pad's analog halves (0x4948FB..0x494938) are not built: the
-  remake's controls have no analog stick
+  stick's bytes reach the battle (`lib/game/stick.ts`) and nothing here reads
+  them yet
   ([#385](https://github.com/senyaak/pigs-of-worldwar/issues/385)).

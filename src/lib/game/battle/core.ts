@@ -27,6 +27,8 @@ import { createProvingDummies } from '../provingDummies'
 import type { ProvingDummies } from '../provingDummies'
 import { DEFAULT_SEED, seeded } from '../random'
 import { createSights } from '../sights'
+import { stillPair } from '../stick'
+import type { StickPair } from '../stick'
 import type { Sights } from '../sights'
 import { createSkipLadder } from '../skipLadder'
 import type { SkipLadder } from '../skipLadder'
@@ -45,6 +47,8 @@ export interface BattleCore extends BattleParts {
   everyone: () => Pig[]
   /** The walk and the turn the keys, or the machine's hands, last asked for. */
   intent: { walk: number; turn: number }
+  /** The stick's bytes, this pass's and last pass's (lib/game/stick.ts). */
+  stick: StickPair
   sights: Sights
   attack: Attack
   actuator: Actuator
@@ -288,6 +292,7 @@ export function createCore(parts: BattleParts): BattleCore {
     computerTurn,
     everyone,
     intent,
+    stick: stillPair(),
     sights,
     attack,
     actuator,
