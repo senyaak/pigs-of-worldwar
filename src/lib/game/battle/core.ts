@@ -231,7 +231,10 @@ export function createCore(parts: BattleParts): BattleCore {
         pig: game.currentPig.id,
         player: game.players.indexOf(game.currentPlayer),
         voice: game.currentPig.voice
-      })
+      }),
+    // The skill acted, and the turn clock's hold hears it
+    // (lib/game/battle/listeners.ts).
+    shot: (pig, skill) => emit({ kind: 'shot', pig: pig.id, skill })
   })
   /**
    * The FIRE button's one write, shared by the player's verb (`setFiring`)

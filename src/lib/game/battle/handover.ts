@@ -2,6 +2,7 @@
 // GAME — and the moment every turn starts: the card going up, the acting pig
 // focused, the opening drop that holds the first one off.
 
+import { ClockHold } from '../clockHold'
 import { beginEndOfGame, outcomeOf } from '../endOfGame'
 import type { Pig } from '../game'
 import { TURN_ROW } from '../handRow'
@@ -224,6 +225,9 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   state.aftermath = null
   state.pending.length = 0
   state.spent = false
+  // …and the turn clock's hold goes down with the turn (`Game::NextTurn`,
+  // 0x48F591; lib/game/clockHold.ts).
+  state.clockHold = ClockHold.Down
   state.struck = false
   state.minesLaid = 0
   // …and every turn starts on mode 4's blade row (`Game::NextTurn`, 0x48FB2E;

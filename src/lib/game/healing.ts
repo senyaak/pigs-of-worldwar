@@ -165,15 +165,19 @@ export function createHealing(world: HealWorld, emit: Emit): Heals {
   let total = 0
   /** The heal OWED — chosen and paid for at the press, landed at the
    * clip's own beat (HEAL_PHASE). */
-  let pending: { target: Pig; amount: number } | null = null
+  let pending: { healer: Pig; target: Pig; amount: number } | null = null
   let report: HealReport | null = null
 
   /** Put the owed points on: the number and the sigh ride the same `healed`
    * event a crate's do (lib/game/damage.ts, audio/battleAudio.ts). */
   const land = (): void => {
     if (!pending) return
-    const { target, amount } = pending
+    const { healer, target, amount } = pending
     pending = null
+    // The hands landing are the skill's shot — event 65 of clip 78 calls
+    // `Pig::Shoot` (`weapons/fire/press-camera.md`), whose head lets the turn
+    // clock go (lib/game/clockHold.ts).
+    emit({ kind: 'shot', pig: healer.id, skill: SKILL.HEALING_HANDS })
     heal(target, amount)
     emit({
       kind: 'healed',
@@ -227,7 +231,7 @@ export function createHealing(world: HealWorld, emit: Emit): Heals {
       emit({ kind: 'clip', pig: pig.id, index: clip, once: true })
       total = clipSeconds(world.clips[clip])
       playing = total
-      pending = { target: chosen, amount }
+      pending = { healer: pig, target: chosen, amount }
       // A world with no clips to time (a bare spec) has no beat to wait for.
       if (total <= 0) land()
       return true
