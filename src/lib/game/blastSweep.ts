@@ -25,9 +25,15 @@
 // engine casts them, for a pig either, and what blocks them is in part unread
 // (`movement/pairing.md` § What is still open, 0x40A19E).
 //
-// Pure, game space (Y-down), like the rest of lib/game.
+// Pure, game space (Y-down), like the rest of lib/game — but the exe measures
+// body − burst in its own space, where heights are doubled, against a radius
+// and a corner radius that are its own numbers; so the height difference goes
+// through `toExeY` (lib/game/terrain.ts, docs/facts/space-and-scale.md) for
+// the distance and the bearing, as lib/game/targetPick.ts and
+// lib/game/aimError.ts do.
 
 import type { Point } from './pose'
+import { toExeY } from './terrain'
 import type { Velocity } from './tumble'
 
 /** A blast as its sweep sees it: where it went off, the effect id it spawned,
@@ -61,36 +67,47 @@ export const PROJECTILE_MASS = 30
  * sweep's candidate builder adds to the blast's radius. */
 export const boxCorner = (x: number, y: number, z: number): number => Math.hypot(x / 2, y / 2, z / 2)
 
+/** Body − burst as the exe takes it, in its own space: the candidate test
+ * (0x406985..0x406A2D) and the force builder (0x40A539..0x40A5BB) both
+ * subtract the two centres there, so the height difference is doubled back
+ * (`toExeY`); across is the same in both spaces. */
+const fromBurst = (sweep: Sweep, body: Point): Point => ({
+  x: body.x - sweep.at.x,
+  y: toExeY(body.y - sweep.at.y),
+  z: body.z - sweep.at.z
+})
+
 /**
  * Whether the sweep reaches a body centred at `body` whose shape's corner
  * radius is `corner`: an effect that sweeps, and the two centres no farther
- * apart than the blast's radius and the corner radius together — the
- * candidate builder's reach, `[col+0xC]` plus the phantom's own `[+0xC]`
- * (0x406940..0x406A2D, `movement/sweep.md` § The candidates). The pair test
- * that follows (the box against the sphere, 0x404200) narrows that by at most
- * the box's own size at the rim; its face routine 0x405C80 is unread
- * (`movement/collision-box.md` § Open), so the reach stops here.
+ * apart, in the exe's space (`fromBurst`), than the blast's radius and the
+ * corner radius together — the candidate builder's reach, `[col+0xC]` plus
+ * the phantom's own `[+0xC]` (0x406940..0x406A2D, `movement/sweep.md` § The
+ * candidates). The pair test that follows (the box against the sphere,
+ * 0x404200) narrows that by at most the box's own size at the rim; its face
+ * routine 0x405C80 is unread (`movement/collision-box.md` § Open), so the
+ * reach stops here.
  */
-export const reaches = (sweep: Sweep, body: Point, corner: number): boolean =>
-  sweeps(sweep.effect) &&
-  Math.hypot(body.x - sweep.at.x, body.y - sweep.at.y, body.z - sweep.at.z) <= sweep.radius + corner
+export const reaches = (sweep: Sweep, body: Point, corner: number): boolean => {
+  const off = fromBurst(sweep, body)
+  return sweeps(sweep.effect) && Math.hypot(off.x, off.y, off.z) <= sweep.radius + corner
+}
 
 /**
  * The push the sweep ADDS to a projectile's velocity, a distance a frame
  * (0x40A500, read whole; added at 0x40A41A..0x40A468): `M = F · (1 − 3d/4R)`
  * over the distance from the burst, across along the bearing from the burst
  * and up by `2M` whatever the side — the vertical is replaced, not scaled
- * (0x40A82A..0x40A83A) — each over the mass. Nothing for a cloud that does
- * not push (`pushes`), and nothing across for a body on the burst itself,
- * whose direction is straight up (0x40A5C0..0x40A629). Y-down, so up is −y.
+ * (0x40A82A..0x40A83A) — each over the mass. The distance and the bearing are
+ * the exe's (`fromBurst`). Nothing for a cloud that does not push (`pushes`),
+ * and nothing across for a body on the burst itself, whose direction is
+ * straight up (0x40A5C0..0x40A629). Y-down, so up is −y.
  */
 export function sweepPush(sweep: Sweep, body: Point): Velocity {
   if (!pushes(sweep.effect)) return { vx: 0, vy: 0, vz: 0 }
-  const dx = body.x - sweep.at.x
-  const dy = body.y - sweep.at.y
-  const dz = body.z - sweep.at.z
-  const d = Math.hypot(dx, dy, dz)
+  const off = fromBurst(sweep, body)
+  const d = Math.hypot(off.x, off.y, off.z)
   const strength = sweep.force * (1 - (3 * d) / (4 * sweep.radius))
   const across = d === 0 ? 0 : strength / d / PROJECTILE_MASS
-  return { vx: dx * across, vy: (-2 * strength) / PROJECTILE_MASS, vz: dz * across }
+  return { vx: off.x * across, vy: (-2 * strength) / PROJECTILE_MASS, vz: off.z * across }
 }

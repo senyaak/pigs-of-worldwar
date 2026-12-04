@@ -12,7 +12,7 @@ import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { HEAL_EFFECT_ID, JETPACK_EFFECT_ID, LOB_EFFECT_ID, burst } from '../src/lib/game/blast'
-import { PROJECTILE_MASS, pushes, sweeps } from '../src/lib/game/blastSweep'
+import { PROJECTILE_MASS, pushes, sweepPush, sweeps } from '../src/lib/game/blastSweep'
 import type { Sweep } from '../src/lib/game/blastSweep'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
@@ -26,6 +26,7 @@ import { seeded } from '../src/lib/game/random'
 import { createWrecks } from '../src/lib/game/wreck'
 import type { BattleEvent } from '../src/lib/game/events'
 import { TILE_WATER } from '../src/lib/formats/pmg'
+import { fromExeY } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 
@@ -150,6 +151,58 @@ test('R3 the sweep reaches the pack out to its radius and the box\'s corner', { 
   outside.frame()
   expect(outside.bursts()).toHaveLength(0)
   expect(outside.jetpack.state().pack).not.toBeNull()
+})
+
+/** A grenade's blast straight below the pack by `below` units of the EXE's
+ * own space, its heights doubled (lib/game/terrain.ts, `fromExeY`). Game
+ * space is Y-down, so below is +y. */
+const grenadeBelow = (pack: PackState, below: number): Sweep => ({
+  at: { x: pack.x, y: pack.y + fromExeY(below), z: pack.z },
+  effect: LOB_EFFECT_ID,
+  radius: GRENADE_RADIUS,
+  force: GRENADE_FORCE
+})
+
+test('R3 the sweep measures the height between them in the exe\'s space', { tag: '@nodata' }, () => {
+  // exe: movement/sweep.md, 0x406985..0x406A2D — body − burst is taken in the
+  // exe's own space, where heights are doubled, against the radius 1024 and
+  // the corner √6144 ≈ 78.4, both exe numbers: a burst 1100 below in the exe
+  // (550 here) is within 1102.4 and reaches; one 1200 below (600 here) is
+  // out, though 600 of our own height would be well inside.
+  const near = rig()
+  near.jetpack.begin(near.pig, AIM_45)
+  near.frame()
+  near.jetpack.blasted(grenadeBelow(near.pack(), 1100))
+  near.frame()
+  expect(near.bursts()).toHaveLength(1)
+
+  const far = rig()
+  far.jetpack.begin(far.pig, AIM_45)
+  far.frame()
+  far.jetpack.blasted(grenadeBelow(far.pack(), 1200))
+  far.frame()
+  expect(far.bursts()).toHaveLength(0)
+  expect(far.jetpack.state().pack).not.toBeNull()
+})
+
+test('R3 the push from a burst below and to the side is the exe\'s', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/blast-push-projectile.md, 0x40A500 run on the exe's own
+  // code (F 2600, R 1024) — a body 362 across and 362 below the burst in the
+  // exe's space gets (1149, 3250, 0), over the mass 30 (0x40A356..0x40A386);
+  // the up is 2M whatever the side (0x40A82A..0x40A83A), so a body as far
+  // ABOVE the burst — the burst below and to the side — gets the same.
+  for (const side of [1, -1]) {
+    const sweep: Sweep = {
+      at: { x: 0, y: side * fromExeY(362), z: 0 },
+      effect: LOB_EFFECT_ID,
+      radius: GRENADE_RADIUS,
+      force: GRENADE_FORCE
+    }
+    const push = sweepPush(sweep, { x: 362, y: 0, z: 0 })
+    expect(push.vx * PROJECTILE_MASS).toBeCloseTo(1149, 0)
+    expect(push.vy * PROJECTILE_MASS).toBeCloseTo(-3250, 0)
+    expect(push.vz).toBe(0)
+  }
 })
 
 test('R3 a gas or healing cloud sets it off too, with no push', { tag: '@nodata' }, () => {

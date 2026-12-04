@@ -93,14 +93,21 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   the blast's radius and the pack's corner radius, √(32² + 64² + 32²) ≈ 78.4,
   its collider being the box resized to 64 × 128 × 64
   (`weapons/projectile-contacts.md` § Meeting a blast, 0x4322A2, 0x409EF0;
-  the candidate reach, `movement/sweep.md`, 0x406940). Its push goes onto the
-  pack's velocity — across by `F·(1 − 3d/4R)` from the centre, up by twice
-  that whatever the side, over the mass 30 (`weapons/fire/blast-push-projectile.md`,
-  0x40A500, 0x4321D7) — and the pack's effect arm sets it off in any state,
+  the candidate reach, `movement/sweep.md`, 0x406940). The distance is the
+  exe's: the height between the two is taken in its doubled space
+  (0x406985..0x406A2D, 0x40A539..0x40A718; `toExeY`,
+  [space-and-scale.md](../space-and-scale.md)), so a pack 600 of our units
+  above a grenade's burst is 1200 off and out of its reach. Its push goes onto
+  the pack's velocity — across by `F·(1 − 3d/4R)` from the centre, along the
+  bearing in that same space, up by twice that whatever the side, over the
+  mass 30 (`weapons/fire/blast-push-projectile.md`, 0x40A500, 0x4321D7) —
+  and the pack's effect arm sets it off in any state,
   its first five frames included (0x4383E6..0x4383F6 → 0x43845C): it moves one
   frame along the pushed velocity and bursts there, the landing's burst. A gas
   or healing cloud, ids 0x5D..0x60, sets it off with no push (0x40A30E); only
-  ids 0x42..0x62 sweep at all (0x489493). A pack in that state is no longer
+  ids 0x42..0x62 sweep at all (0x489493). In the engine only the heal's
+  sweep (`mend`) is handed to the pack: a gas cloud is swept by
+  `lib/game/gas.ts` itself, which emits no `blasted`. A pack in that state is no longer
   let go of by a press (0x435BB3..0x435BC0), and a doused pack sinking is out
   of the physics and not reached (0x437D57..0x437D60, 0x406A3F). `lib/game/blastSweep.ts`,
   `blasted` in `lib/game/jetpack.ts`; every blast's `blasted` event carries
