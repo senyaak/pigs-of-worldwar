@@ -6,6 +6,7 @@ import { ANIM } from '../../../../lib/game/locomotion'
 import type { FlightShot } from '../../../../lib/game/snapshot'
 import type { Soldier } from '../squad'
 import type { SceneCore } from './core'
+import { watchStrike } from './strikeWatch'
 import { watch } from './watch'
 
 export interface Subject {
@@ -128,7 +129,13 @@ export const followSubject = (core: SceneCore, active: Soldier, delta: number): 
       }
     }
   }
-  watch(core, 
+  // **A STRIKE AIRSHIP has the camera** from the moment it is sent until the
+  // turn is handed over: nothing in the turn's wait moves it before then
+  // (`objects/airship-camera.md` § When it hands back), so a body its bombs
+  // throw does not take it (lib/game/strikeCamera.ts). The end of a mission
+  // and a death playing out come at the end of that wait, after it.
+  if (!state.now.ending && subject.dyingWatch === null && watchStrike(core, active, delta)) return
+  watch(core,
     (state.now.ending ? squad.of(state.now.ending.watching) : null) ??
       // …and under a DYING the subject is the dying pig itself — the exe's
       // mode 16 subject swap. `remains` buries it and hands the camera back.

@@ -38,6 +38,8 @@ interface Drawn {
 
 interface Debug {
   view(): string
+  camera(): Spot
+  facing(): Spot
   airshipsDrawn(): Drawn[]
   paintAirships(live: boolean): void
   sounds(): string[]
@@ -106,6 +108,46 @@ const withAndWithout = (page: Page, at: Spot, radius: number): Promise<{ spots: 
     { at, radius }
   )
 
+/** Where the live camera stands, and how far off the line to `at` it looks,
+ * radians. */
+const liveLook = (page: Page, at: Spot): Promise<{ eye: Spot; off: number }> =>
+  page.evaluate((at) => {
+    const { debug } = (window as unknown as { pow: { debug: Debug } }).pow
+    const eye = debug.camera()
+    const facing = debug.facing()
+    const to = { x: at.x - eye.x, y: at.y - eye.y, z: at.z - eye.z }
+    const length = Math.hypot(to.x, to.y, to.z)
+    const cos = (facing.x * to.x + facing.y * to.y + facing.z * to.z) / length
+    return { eye, off: Math.acos(Math.min(1, cos)) }
+  }, at)
+
+/** The frozen frame drawn from `eye` looking at `at`, with the airships and
+ * without, at a grid of pixels round the middle of the picture: how many of
+ * them it changes, of how many. */
+const middleWithAndWithout = (page: Page, eye: Spot, at: Spot): Promise<{ spots: number; changed: number }> =>
+  page.evaluate(
+    ({ eye, at }) => {
+      const { debug } = (window as unknown as { pow: { debug: Debug } }).pow
+      const { width, height } = debug.lensFrom(eye, at)
+      const spots: [number, number][] = []
+      for (let dy = -3; dy <= 3; dy++) {
+        for (let dx = -3; dx <= 3; dx++) spots.push([Math.round(width / 2 + dx * 3), Math.round(height / 2 + dy * 3)])
+      }
+      debug.paintAirships(true)
+      const lit = debug.pixelsFrom(eye, at, spots)
+      debug.paintAirships(false)
+      const bare = debug.pixelsFrom(eye, at, spots)
+      debug.paintAirships(true)
+      let changed = 0
+      for (let i = 0; i < spots.length; i++) {
+        const gap = Math.abs(lit[i][0] - bare[i][0]) + Math.abs(lit[i][1] - bare[i][1]) + Math.abs(lit[i][2] - bare[i][2])
+        if (gap > 30) changed++
+      }
+      return { spots: spots.length, changed }
+    },
+    { eye, at }
+  )
+
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
     throw new Error('phase 002 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
@@ -150,6 +192,12 @@ test('58: one press whistles, the airship is drawn and drones, and its bombs go'
   await expect.poll(async () => (await airships(page)).length, { timeout: 10_000, message: 'an airship drawn' }).toBe(1)
   await expect.poll(async () => (await sounds(page)).includes('EN_BIP'), { timeout: 5000, message: 'EN_BIP' }).toBe(true)
 
+  // exe: objects/airship-camera.md, 0x4705D1, 0x4705E0 — the sender hands the
+  // camera the airship in mode 1, which turns to look straight at it
+  // (0x4A11E0..0x4A1318). Read before the pause, whose own view is the map's.
+  expect(await view(page)).toBe('strike')
+  const live = await liveLook(page, (await airships(page))[0])
+  expect(live.off, 'the camera looks straight at the airship').toBeLessThan(0.02)
   await pause(page, true)
   try {
     const [ship] = await airships(page)
@@ -158,9 +206,25 @@ test('58: one press whistles, the airship is drawn and drones, and its bombs go'
     expect(Math.abs(ship.along.y)).toBeLessThan(1e-6)
     const seen = await withAndWithout(page, ship, ship.radius)
     expect(seen.changed, `pixels the airship changes, of ${seen.spots}`).toBeGreaterThan(seen.spots / 8)
+    // …in the middle of what the live camera saw (below).
+    const middle = await middleWithAndWithout(page, live.eye, ship)
+    expect(middle.changed, `middle pixels the airship changes, of ${middle.spots}`).toBe(middle.spots)
   } finally {
     await pause(page, false)
   }
+  // …and the camera STANDS while the airship flies in: mode 1 writes no
+  // position (0x4A11E0..0x4A1318), the seat being written once (0x470649).
+  const [was] = await airships(page)
+  const seat = (await liveLook(page, was)).eye
+  await expect
+    .poll(async () => {
+      const [now] = await airships(page)
+      return now === undefined ? 0 : Math.hypot(now.x - was.x, now.z - was.z)
+    }, { timeout: 5000, message: 'the airship to fly on' })
+    .toBeGreaterThan(was.radius)
+  const later = await liveLook(page, (await airships(page))[0])
+  expect(Math.hypot(later.eye.x - seat.x, later.eye.y - seat.y, later.eye.z - seat.z)).toBeLessThan(1e-3)
+  expect(later.off, 'still turned onto the airship').toBeLessThan(0.02)
 
   // Over the target it lets its bombs go, a mortar's report each (0x49B6BD).
   await expect

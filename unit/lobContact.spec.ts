@@ -88,7 +88,7 @@ const battle = (place: Velocity, velocity: Velocity): { lobs: Lobs; shot: Lobbed
     },
     () => {}
   )
-  expect(lobs.drop(GRENADE, place, 0, 0, 0)).toBe(true)
+  expect(lobs.drop(GRENADE, place, 0, 0, 0)).not.toBeNull()
   const shot = lobs.all()[0]
   shot.vx = fromExeSpeed(velocity.x)
   shot.vy = fromExeSpeed(velocity.y)

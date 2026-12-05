@@ -251,6 +251,10 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   // …and an air strike's call: one cut short still sends its airship, which
   // flies on through the handover (lib/game/airships.ts).
   core.airStrike.reset()
+  // …and the camera a strike airship took is the turn's again: the pass at the
+  // end of the wait moves it on (`objects/airship-camera.md` § When it hands
+  // back, 0x497760; lib/game/strikeCamera.ts).
+  core.strikeCamera.clear()
   // …and a jetpack belongs to the pig that took off on it.
   jetpack.reset()
   // …and a guided missile to the pig that fired it.

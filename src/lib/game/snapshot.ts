@@ -34,6 +34,7 @@ import type { FloatingDamage } from './damage'
 import type { ProjectileMark } from './projectileMark'
 import type { JetpackState } from './jetpack'
 import type { AirshipView } from './airships'
+import type { StrikeView } from './strikeCamera'
 
 /** One pig, as it is drawn. */
 export interface PigShot {
@@ -245,6 +246,9 @@ export interface BattleSnapshot {
   jetpack: JetpackState
   /** Every strike AIRSHIP in the air (lib/game/airships.ts). */
   airships: AirshipView[]
+  /** What a strike airship has put the camera on, or null when none has it
+   * (lib/game/strikeCamera.ts). */
+  strike: StrikeView | null
   crates: DescentShot[]
   /** Every disguise standing (lib/game/hide.ts). */
   decoys: DecoyShot[]
