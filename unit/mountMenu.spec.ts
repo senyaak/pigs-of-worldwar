@@ -75,8 +75,8 @@ test.describe("R1 a mount's menu lists the pig's own 57..59 after its cells", ()
 
   test("in a BIG_GUN: the gun's cells, then 57 and 59 in the pig's slot order, then SKIP TURN", { tag: '@nodata' }, () => {
     const gun = mountOn('BIG_GUN')
-    // The gun's own cells (39..44) are #79's to fill; whatever they are, they
-    // come first (exe: 0x468CA0, the building's list).
+    // The gun's own cells (39 now; 40..44 as each is built) come first
+    // (exe: 0x468CA0, the building's list).
     const own = mountMagazine('building', BIG_GUN)
     // exe: 0x468D81 / 0x468E4A — each pass walks the pig's slots from the
     // first, so the three come in the order the pig holds them.

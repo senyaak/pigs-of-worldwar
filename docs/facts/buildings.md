@@ -31,6 +31,39 @@
   refuses it (0x469894; `skills/menu.md`, 0x468C74, 0x493333) — the same as a
   tank's ([vehicles.md](vehicles.md) § A tank's magazine).
 
+## A big gun's shells
+
+`lib/game/buildings.ts` (`buildingMagazine`), `lib/game/grenade.ts` (the row of
+39), `lib/game/barrel.ts`; spec `unit/bigGun.spec.ts`. The reading is
+`weapons/artillery.md`, read whole.
+
+- `[exe]` **There is no called-in artillery.** Skills 39..44 are the six cells
+  of the BIG_GUN's own magazine: 39 LONG RANGE SHELL ×3, then one each of 40
+  MINE SHELL, 41 GAS SHELL, 42 FIRE RAIN SHELL, 43 1000 LBS SHELL and 44 SHOCK
+  SHELL (the constructor's arm, 0x43F4B1). No class kit carries them and no
+  shipped crate hands one over; the gun is the only source. **Only 39 is built:**
+  the remake's gun holds that one cell, and each of the other five adds its
+  cell, at its place, when its shell is built
+  ([b16-read-not-built.md](../todo/b16-read-not-built.md)).
+- `[exe]` **The shells are the gun's**, like a pillbox's rounds: its cells come
+  first on the menu of the pig inside, then the pig's own 57..59, then SKIP
+  TURN (0x468CA0), and a shot takes one off the gun's cell (0x469857), so the
+  next pig to climb in finds what the last one left.
+- `[exe]` **39 is fired from the seat and nowhere else.** Its arm opens on
+  `[pig+0x170]` (0x47B456): on foot the press does nothing, as with the
+  pillbox's two. In the seat it charges the power gauge (record +0x14) and
+  leaves at `speed × charge` like the bazooka.
+- `[exe]` **The aim is the barrel's**, level to 45° up and never below
+  (`Building::ChangeAim`, 0x440221), and taking the shell up lifts the barrel
+  to 45° at once (0x469281). The shell is born at the barrel's tip, 819 units
+  down BIGBAR (0x47A173 → 0x43EC90), and leaves along the gun's heading at the
+  barrel's elevation (0x47A16F, 0x46A960), whichever way the pig faces.
+- `[exe]` **The shell is sixty points over a 2048 field**, force 3900, speed
+  500 at full charge, and goes off on whatever it touches after five frames
+  of arming (row 6 of 0x4C2030). It bursts as effect 0x4E, the bazooka's row-1
+  smoke (0x434865), with `E_1000P` (0x434D67); it leaves with `L_ARTIL`
+  (0x47B499).
+
 ## A building breaks
 
 `lib/game/wreck.ts`, the buildings' half of `burst` (`lib/game/blast.ts`); spec

@@ -22,24 +22,24 @@ import { endsTurn } from '../src/lib/game/spend'
 import { press } from './weapons/kit'
 
 test.describe('what the building offers', () => {
-  test('the PILLBOX is the only kind with a weapon, and it has two', { tag: '@nodata' }, () => {
+  test('the PILLBOX has two weapons, and the four tents and shelters none', { tag: '@nodata' }, () => {
     expect(buildingSkills(4)).toEqual([45, 46])
     expect(buildingArmed(4)).toBe(true)
-    // The other five offer nothing to do — a shelter's menu is SKIP TURN and
-    // nothing else, which is play's own reading of it.
-    for (const kind of [1, 2, 3, 5, 6]) {
+    // The other four offer nothing to do — a shelter's menu is SKIP TURN and
+    // nothing else, which is play's own reading of it. The BIG_GUN is below.
+    for (const kind of [2, 3, 5, 6]) {
       expect(buildingSkills(kind), `kind ${kind}`).toEqual([])
       expect(buildingArmed(kind), `kind ${kind}`).toBe(false)
     }
   })
 
-  test('…and the BIG GUN has a barrel that moves and no weapon read', { tag: '@nodata' }, () => {
-    // `[gap]`: `Building::ChangeAim` elevates for kind−1 of 0 as well as 3, so
-    // the big gun points at something. WHAT it fires is a hint (the AI scores
-    // 39 ARTILLERY RANGE differently for a pig inside one, 0x4429c9) and not a
-    // reading, so the menu stays empty rather than guessing.
+  test('…and the BIG GUN has a barrel that moves and its own shells', { tag: '@nodata' }, () => {
+    // exe: weapons/artillery.md § The gun owns the shells, 0x43F4B1 — its
+    // first cell is {39, 3}; the other five shells come with their own builds
+    // (unit/bigGun.spec.ts has the rest).
     expect(barrelRange(1)).not.toBeNull()
-    expect(buildingSkills(1)).toEqual([])
+    expect(buildingSkills(1)).toEqual([39])
+    expect(buildingArmed(1)).toBe(true)
   })
 })
 
@@ -113,8 +113,10 @@ test.describe('the two weapons themselves', () => {
 })
 
 test.describe('THE GATE — off a mount they do nothing at all', () => {
-  test('the five emplaced skills are named, and the JETPACK is not one', { tag: '@nodata' }, () => {
-    for (const skill of [45, 46, 47, 48, 49]) expect(isEmplaced(skill), `${skill}`).toBe(true)
+  test('the emplaced skills are named, and the JETPACK is not one', { tag: '@nodata' }, () => {
+    // exe: weapons/emplaced.md, and weapons/artillery.md 0x47B456 for 39 —
+    // every arm opens on `[pig+0x170]`.
+    for (const skill of [39, 45, 46, 47, 48, 49]) expect(isEmplaced(skill), `${skill}`).toBe(true)
     // 50 shares the empty model and has no such gate on its arm.
     expect(isEmplaced(50)).toBe(false)
     expect(isEmplaced(7)).toBe(false)
