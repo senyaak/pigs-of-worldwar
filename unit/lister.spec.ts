@@ -26,6 +26,7 @@ const pig = (over: Partial<FieldPig> & { id: number; side: number }): FieldPig =
   frozen: false,
   mad: false,
   feetDown: true,
+  swimming: false,
   kills: 0,
   dealt: 0,
   ...over
@@ -135,7 +136,7 @@ test('R1: inside, the mount’s own rounds, never the pig’s slots', { tag: '@n
 test('R1: the crates, the target once more, and the kinds the think’s mask leaves out', { tag: '@nodata' }, () => {
   // exe: kind 0x40 on foot with fewer than 15 slots (0x441C8E..0x441CF9),
   // listed before kind 2.
-  const crates = [{ x: 100, z: 0 }]
+  const crates = [{ x: 100, y: 0, z: 0, skill: SKILL.RIFLE }]
   expect(listed({ carrying: slots(SKILL.RIFLE), crates })).toEqual(['Crate:-1', 'Shot:7'])
   expect(listed({ carrying: slots(...new Array(15).fill(SKILL.RIFLE)), crates })[0]).toBe('Shot:7')
   // The turn's re-think on the target lists kind 0x10000 alone (0x441798).

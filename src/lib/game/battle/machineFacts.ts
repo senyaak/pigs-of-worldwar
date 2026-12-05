@@ -22,6 +22,12 @@ const TILE_HALF = 256
  * (lib/game/mines.ts). */
 const MINE_BIT = 0x40
 
+/** The clips 0x470160 answers swimming for: 5, 6 and 0x4A (0x470171..0x470185;
+ * `ai/fire.md` § 1. Swimming). */
+const SWIM_CLIPS: ReadonlySet<number> = new Set([5, 6, 0x4a])
+/** Whether a worn clip is one of them; the bind pose (null) is not. */
+const swimClip = (index: number | null): boolean => index !== null && SWIM_CLIPS.has(index)
+
 /** What the machine is told when it is asked. */
 export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
   const { game, scenery, grenades, sights, actuator, state, query, mines } = core
@@ -122,6 +128,7 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
             frozen: core.freeze.frozen(pig),
             mad: core.madness.mad(pig),
             feetDown: feetDownAt(query, pig.position.x, pig.position.y, pig.position.z),
+            swimming: swimClip(core.anim.wornBy(pig).index),
             kills: core.scoreboard.kills(id),
             dealt: core.scoreboard.dealt(id)
           }
@@ -166,7 +173,15 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
       crates: scenery
         .remaining()
         .filter((one) => one.kind === 'crate')
-        .map((one) => ({ x: one.x, z: one.z, skill: one.skill, amount: one.amount })),
+        // Its height the record's own place, the middle of its body
+        // (lib/game/obstacles.ts, `boxOf`): what 0x4A8800 measures to.
+        .map((one) => ({
+          x: one.x,
+          y: (one.body.top + one.body.bottom) / 2,
+          z: one.z,
+          skill: one.skill,
+          amount: one.amount
+        })),
       pathField: pathFieldOf({
         pigs: core.everyone(),
         acting,

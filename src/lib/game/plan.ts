@@ -7,12 +7,16 @@
 // (`ai/walk.md` § The turn, 0x4416E4..0x441729). What the brain does with the
 // plan is its arms' (lib/game/grunt.ts).
 //
-// A shot and the late drop's list (lib/game/standPrice.ts) are priced. The
-// prices of every other kind — a blow, a heal, a crate, a building or a
-// vehicle, the special kit, the target once more — are 0 here, so none of
-// them is kept, until their own builds (#565, #566, #567).
+// A shot, a blow (lib/game/blowPrice.ts), a heal (lib/game/healPrice.ts), a
+// crate (lib/game/cratePrice.ts) and the late drop's list
+// (lib/game/standPrice.ts) are priced. The prices of every other kind — a
+// building or a vehicle, the special kit, the target once more — are 0 here,
+// so none of them is kept, until their own builds (#566, #567, #594).
 
 import type { AiWorld, Candidate, FieldPig } from './ai'
+import { priceBlow } from './blowPrice'
+import { priceCrate } from './cratePrice'
+import { priceHeal } from './healPrice'
 import { Kind, listDeeds } from './lister'
 import type { Deed } from './lister'
 import { listPlans } from './planList'
@@ -40,6 +44,15 @@ export interface ThinkAsk {
   mask: number
   /** The skill just picked up, `[ai+0x4E4]`, or null. */
   picked: number | null
+  /** `[ai+0x4E8]`, the crates priced since the turn's think
+   * (lib/game/cratePrice.ts). */
+  cratesCounted: number
+}
+
+/** A think's sorted list, and `[ai+0x4E8]` after its pricing. */
+export interface Thinking {
+  list: Entry[]
+  cratesCounted: number
 }
 
 /**
@@ -50,7 +63,7 @@ export interface ThinkAsk {
  * 0x80 and 0x200 would list them, and price them 0 until #566, so the list is
  * the same without them.
  */
-export function thinkList(ask: ThinkAsk): Entry[] {
+export function thinkList(ask: ThinkAsk): Thinking {
   const { world, me, target } = ask
   const inside = world.acting.inside
   const deeds = listDeeds({
@@ -70,8 +83,26 @@ export function thinkList(ask: ThinkAsk): Entry[] {
   // holds before the listing's first straight shot is another routine's
   // leftover, not read; taken here as none.
   let word: number | null = null
+  let cratesCounted = ask.cratesCounted
   const price = (deed: Deed): number => {
+    if (deed.kind === Kind.Crate) {
+      if (deed.crate === null) throw new Error('a crate deed names no crate')
+      const priced = priceCrate({ me, crate: deed.crate, counted: cratesCounted })
+      cratesCounted = priced.counted
+      return priced.price
+    }
     if (deed.target === null) return 0
+    if (deed.kind === Kind.Blow) {
+      return priceBlow({
+        skill: deed.skill,
+        me,
+        inside: inside === null ? null : { mount: inside.mount },
+        target: deed.target,
+        field: world.field,
+        centre: world.centre
+      })
+    }
+    if (deed.kind === Kind.Heal) return priceHeal({ skill: deed.skill, me, target: deed.target, field: world.field })
     if (deed.kind === Kind.Stand) {
       return priceStand({
         skill: deed.skill,
@@ -100,7 +131,8 @@ export function thinkList(ask: ThinkAsk): Entry[] {
     word = priced.word
     return priced.price
   }
-  return listPlans(deeds, price)
+  const list = listPlans(deeds, price)
+  return { list, cratesCounted }
 }
 
 /** The list as the telemetry tells it (lib/game/ai.ts, `Candidate`). */

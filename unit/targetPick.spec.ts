@@ -49,6 +49,7 @@ const fieldOf = (markers: Marker[]): FieldPig[] =>
       frozen: false,
       mad: false,
       feetDown: true,
+      swimming: false,
       kills: 0,
       dealt: 0
     }
@@ -248,6 +249,7 @@ const pig = (over: Partial<FieldPig> & { id: number }): FieldPig => ({
   frozen: false,
   mad: false,
   feetDown: true,
+  swimming: false,
   kills: 0,
   dealt: 0,
   ...over
