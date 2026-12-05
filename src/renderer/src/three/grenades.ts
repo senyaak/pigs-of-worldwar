@@ -13,9 +13,9 @@ import type { LobShot } from '../../../lib/game/snapshot'
 import { LOB_STEP } from '../../../lib/game/lobs'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import type { Point } from '../../../lib/game/pose'
-import { weaponModelName } from '../../../lib/game/weapons'
+import { WEAPON_TABLE, weaponModelName } from '../../../lib/game/weapons'
 import { projectileModel } from '../../../lib/game/ammo'
-import { isPlanted, lobOf } from '../../../lib/game/grenade'
+import { isLobbed, isPlanted, lobOf } from '../../../lib/game/grenade'
 import { createLobArt } from './lobArt'
 import { NOSE_AXIS } from './noseAlong'
 import { poseLob } from './lobPose'
@@ -151,6 +151,26 @@ const liftOf = (mesh: THREE.Mesh, skill: number): number => {
  */
 const tipOf = (mesh: THREE.Mesh): number => posedBox(mesh)?.min.y ?? 0
 
+/**
+ * **Every model a lob flies as out of the HAND's archive** — each lobbed skill
+ * with no projectile model of its own wired yet (lib/game/ammo.ts), TNT's
+ * `WE_TNT` among them — asked for the moment the art is made.
+ *
+ * The exe's model builder 0x45E3A0 stores a projectile's model at `[obj+0x58]`
+ * (0x45E412) and the frame's draw shows it with no other test, so a charge is
+ * drawn from the frame it appears (`weapons/laid-mine-draw.md`). Asked for on the first draw instead, the load
+ * went over IPC while that frame drew nothing, and on a busy machine nothing
+ * for a good while after (#481). The map's models need none of this: they come
+ * with the map (`SPAWNED_MODELS`).
+ */
+const HELD_LOB_MODELS = [
+  ...new Set(
+    [...WEAPON_TABLE.keys()]
+      .filter((skill) => isLobbed(skill) && projectileModel(skill) === null)
+      .flatMap((skill) => weaponModelName(skill) ?? [])
+  )
+]
+
 export function createGrenadeArt(
   root: THREE.Object3D,
   /** A fresh mesh of one of the MAP's models by name — where the engine's own
@@ -163,6 +183,7 @@ export function createGrenadeArt(
    * is still loading, which is the one state that draws nothing at all. */
   const meshes: (THREE.Mesh | null)[] = []
   const art = createLobArt()
+  for (const name of HELD_LOB_MODELS) art.want(name)
   /** How the planted ones came out this frame — rebuilt every draw, since the
    * meshes are a pool and there is nothing to keep. */
   const standing: DrawnCharge[] = []
