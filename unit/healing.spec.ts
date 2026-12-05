@@ -96,7 +96,7 @@ test('a heal that lands spends the charge; a refused press spends nothing', { ta
   const [medic, grunt] = [pigs[0], pigs[1]]
   const events: BattleEvent[] = []
   const clips = Array.from({ length: 83 }, () => ({ frameCount: 25 }))
-  const heals = createHealing({ pigs: () => pigs, clips }, (event) => events.push(event))
+  const heals = createHealing({ pigs: () => pigs, clips, afflicted: () => false }, (event) => events.push(event))
 
   // A body at its ceiling refuses the press: no points, no charge, the pig
   // complains (P_OWW rides `healFailed`) and the report says why (exe: the
@@ -140,7 +140,7 @@ test('the last charge puts the hands away, and none of it spends the turn', { ta
   const [medic, grunt] = [pigs[0], pigs[1]]
   medic.holding = SKILL.HEALING_HANDS
   const clips = Array.from({ length: 83 }, () => ({ frameCount: 25 }))
-  const heals = createHealing({ pigs: () => pigs, clips }, () => {})
+  const heals = createHealing({ pigs: () => pigs, clips, afflicted: () => false }, () => {})
   for (let use = 0; use < 3; use++) {
     grunt.health = 10
     expect(heals.begin(medic)).toBe(true)
@@ -152,6 +152,47 @@ test('the last charge puts the hands away, and none of it spends the turn', { ta
   expect(medic.holding).toBeNull()
   // HEALING HANDS is on the keeps-the-turn list (lib/game/spend.ts).
   expect(endsTurn(SKILL.HEALING_HANDS)).toBe(false)
+})
+
+test('a poisoned pig at full health is healed for nothing; a clean one is still refused', { tag: '@nodata' }, () => {
+  // Regression for #317. The arm passes a body with no deficit through to the
+  // heal path when ANY status bit is on it — the deficit test 0x47BD53, then
+  // the status test 0x47BD57 into 0x47BD70 — and refuses only a clean one
+  // (`weapons/medic.md`, the readers of `[pig+0x3A4]`; `weapons/gas.md`).
+  const pigs = field([
+    { x: 0, z: 0, pigClass: 11 },
+    { x: 0, z: 200, pigClass: 0 }
+  ])
+  const [medic, grunt] = [pigs[0], pigs[1]]
+  grunt.health = maxHealthFor(0)
+  const poisoned = new Set<number>()
+  const events: BattleEvent[] = []
+  const clips = Array.from({ length: 83 }, () => ({ frameCount: 25 }))
+  const heals = createHealing(
+    { pigs: () => pigs, clips, afflicted: (pig) => poisoned.has(pig.id) },
+    (event) => events.push(event)
+  )
+
+  // Clean, at its ceiling: refused as before, the charge kept.
+  // exe: 0x47BD57 — no status bit, so the failure exit, which debits nothing.
+  expect(heals.begin(medic)).toBe(false)
+  expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(3)
+  expect(events).toContainEqual(expect.objectContaining({ kind: 'healFailed', reason: 'full' }))
+
+  // Poisoned, at its ceiling: the hands go on and the charge is spent.
+  // exe: 0x47BD57 — a status bit sends it to the heal path 0x47BD70, whose
+  // debit is the charge's (`skills/notes.md`, 0x47BDC7).
+  poisoned.add(grunt.id)
+  events.length = 0
+  expect(heals.begin(medic)).toBe(true)
+  expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(2)
+  expect(events.some((one) => one.kind === 'healFailed')).toBe(false)
+  heals.update(0.6, medic)
+  // …for NOTHING: `min(missing, 20)` of no deficit is zero (0x47BF1F), and
+  // `Pig::Heal` adds nothing for it (0x467FEF) but still runs its tail, which
+  // clears the status (0x4680A6) — the engine cures on this `healed`.
+  expect(grunt.health).toBe(maxHealthFor(0))
+  expect(events).toContainEqual(expect.objectContaining({ kind: 'healed', amount: 0, pig: grunt.id }))
 })
 
 test('a press with NOBODY in the cone refuses for a different reason', { tag: '@nodata' }, () => {
@@ -167,7 +208,7 @@ test('a press with NOBODY in the cone refuses for a different reason', { tag: '@
   pigs[1].health = 1
   const events: BattleEvent[] = []
   const clips = Array.from({ length: 83 }, () => ({ frameCount: 25 }))
-  const heals = createHealing({ pigs: () => pigs, clips }, (event) => events.push(event))
+  const heals = createHealing({ pigs: () => pigs, clips, afflicted: () => false }, (event) => events.push(event))
 
   expect(heals.begin(pigs[0])).toBe(false)
   expect(amountOf(pigs[0].carrying, SKILL.HEALING_HANDS)).toBe(3)

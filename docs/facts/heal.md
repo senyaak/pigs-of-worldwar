@@ -1,5 +1,15 @@
 # Healing
 
+- `[exe]` **The HEALING HANDS (52) take a friend at full health when a status
+  is on it — poison, freeze or madness — and heal it for nothing, which takes
+  the status off.** The charge is spent, no number floats, the pig sighs, and
+  the bar does not say "already well". Only a CLEAN body at its ceiling is
+  refused, the charge kept. The deficit test (0x47BD53) is followed by a
+  status test (0x47BD57) into the heal path (0x47BD70), inside the 52 arm;
+  `Pig::Heal`'s tail clears the status (0x4680A6). `weapons/medic.md` (the
+  readers of `[pig+0x3A4]`), `weapons/gas.md`. `lib/game/healing.ts`,
+  `unit/healing.spec.ts`.
+
 - `[exe]` **The MEDIC kit (53) heals the pig that uses it: up to fifty points,
   never past its ceiling, and at full health it still runs when a status is
   on the pig — which takes the poison off.** No cone and no target. A kit used

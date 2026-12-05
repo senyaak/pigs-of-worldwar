@@ -84,10 +84,10 @@ for the whole side.
   hands, any status bit makes the idle picker choose clip 37 three times in
   sixteen, else clip 32 (0x4721D9). `lib/game/idlePick.ts`, the picker in
   [animation.md](../animation.md).
-- `[gap]` **The healing hands refuse a frozen or poisoned pig at full health**,
-  where the exe's skill 53 gates on a status too (0x47BD57, 0x47BF7E): the
-  hands' reach test (`lib/game/healing.ts`) looks at the deficit alone.
-  [#515](https://github.com/senyaak/pigs-of-worldwar/issues/515).
+- `[exe]` **The healing hands take a frozen or poisoned pig at full health**
+  and heal it for nothing, which thaws or cures it: the 52 arm's status test
+  (0x47BD57) follows its deficit test, as the first-aid kit's does (0x47BF7C).
+  `lib/game/healing.ts`, [heal.md](../heal.md).
 - `[exe]` **Mode 3 also takes a poisoned pig on ten points or fewer**, though
   it can act: `Game::NextTurn` tests the poison's bit and then the pig's health
   against 0x500, ten points, and ten itself goes (0x48F8F2..0x48F902). The
