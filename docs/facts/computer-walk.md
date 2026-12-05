@@ -266,13 +266,14 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   `[ai+0x4E0]` keeps it off one it has been handed — and the brain's flag
   lasts to the turn's end, where the exe clears `[ai+0x4E0]` in the reset of
   a fresh think (0x444380, at 0x44454C). With crates priced the difference
-  shows: after one crate the brain fetches no other that turn.
+  shows: after one crate the brain fetches no other that turn
+  ([#656](https://github.com/senyaak/pigs-of-worldwar/issues/656)).
 - `[exe]` There the crate's arm writes the new target into `[pig+0x80]`
   (0x445464), which the order of the shot's choosers reads (§ The walk to
   shoot). `[gap]` It also writes the skill just picked up, `[ai+0x4E4]`
   (0x445478), which the price of a shot reads ([computer-plan.md](computer-plan.md)),
   and clears the shot's walk flag `[ai+0x47C]`; the brain does neither, and
-  hands the price none.
+  hands the price none ([#656](https://github.com/senyaak/pigs-of-worldwar/issues/656)).
 - `[exe]` **A heal, kind 0x10** (0x446BF0; `ai/executor-arms.md` § The
   arms): 17 MEDIC DART and 33 MEDICINE BALL run the shot's arm, walk and aim
   and all (0x446C5E..0x446CA7); 52 HEALING HANDS runs the blow's, walking up

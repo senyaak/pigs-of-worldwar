@@ -86,7 +86,11 @@ export function priceHeal(ask: HealAsk): number {
       // Within 2048 +100; farther − 75 × k' (0x442E1F..0x442E51).
       return d <= 0x800 ? price + 100 : price - 75 * k
     default:
-      // Any other skill: no price (0x442E19).
-      return 0
+      // Any other skill: the exe's `jne` at 0x442E19 goes to the tail
+      // 0x443F67 with the friend's class term still in the price, so it would
+      // keep that term. The lister never offers one (0x442164..0x44221A: 17,
+      // 33 or 52 only; `ai/skill-choice.md`), so the arm is unreachable, and a
+      // skill that is no heal here is a bug of the caller.
+      throw new RangeError(`skill ${skill} is no heal`)
   }
 }

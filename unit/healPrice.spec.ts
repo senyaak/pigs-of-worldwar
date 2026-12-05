@@ -85,3 +85,10 @@ test('R2: a friend inside a building or a vehicle is not healed', { tag: '@nodat
   const inside = FRIEND(1024, 10, { inside: { mount: 'vehicle', kind: 3 } })
   expect(price(SKILL.HEALING_HANDS, ME(), inside)).toBe(0)
 })
+
+test('R2: a skill that is no heal is not priced as one', { tag: '@nodata' }, () => {
+  // exe: the lister offers kind 0x10 only with 17, 33 or 52 (0x442164..0x44221A;
+  // `ai/skill-choice.md`), so the scorer's other-skill exit at 0x442E19 is never
+  // reached; a caller that asks for one is a bug, and it is said, not priced.
+  expect(() => price(SKILL.RIFLE, ME(), FRIEND(1024, 10))).toThrow(RangeError)
+})
