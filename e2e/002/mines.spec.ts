@@ -562,13 +562,19 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
   // says rather than on one lucky reading of it.
   const laying = await page.evaluate(
     () =>
-      new Promise<{ clip: number | null; down: number }[]>((done) => {
+      new Promise<{ clip: number | null; down: number; drawn: number }[]>((done) => {
         const pow = (
           window as unknown as {
-            pow: { debug: { pose(): { clip: number | null }; grenades(): unknown[] } }
+            pow: {
+              debug: {
+                pose(): { clip: number | null }
+                grenades(): unknown[]
+                charges(): unknown[]
+              }
+            }
           }
         ).pow
-        const seen: { clip: number | null; down: number }[] = []
+        const seen: { clip: number | null; down: number; drawn: number }[] = []
         // Runs to a DEADLINE, not to a frame count. A count was tried first and
         // it went red under a full suite: the window is not in front, the frame
         // loop is throttled with it, and a hundred and eighty ticks stopped
@@ -576,7 +582,11 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
         // and a clock keeps that whatever the frame rate does.
         const until = performance.now() + 10_000
         const tick = (): void => {
-          seen.push({ clip: pow.debug.pose().clip, down: pow.debug.grenades().length })
+          seen.push({
+            clip: pow.debug.pose().clip,
+            down: pow.debug.grenades().length,
+            drawn: pow.debug.charges().length
+          })
           if (seen[seen.length - 1].down > 0 || performance.now() > until) done(seen)
           else requestAnimationFrame(tick)
         }
@@ -588,6 +598,14 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
   const first = laying.findIndex((one) => one.down > 0)
   expect(first, `and then the charge appears — ${laying.length} frames watched`).toBeGreaterThan(0)
   expect(laying[first].clip, 'on the laying clip, not after it').toBe(LAY_CLIP)
+  // …and it is DRAWN on that very frame. exe: weapons/laid-mine-draw.md — the
+  // model builder 0x45E3A0 stores the projectile's model at `[obj+0x58]`
+  // (0x45E412) and the draw shows it with no other test, so a laid charge has
+  // "the model and its shadow from the frame it appears". The remake fetched a charge's model over IPC
+  // on its first draw, so that frame drew nothing, and on a busy machine
+  // nothing for long enough that the read at `standing` below came back empty
+  // (#481; three/grenades.ts now asks for it when the art is made).
+  expect(laying[first].drawn, 'the charge was not drawn on the frame it went down').toBe(1)
 
   // It is on the ground, and the pig still has the controls: the turn was NOT
   // spent, it was HURRIED (lib/game/spend.ts).
