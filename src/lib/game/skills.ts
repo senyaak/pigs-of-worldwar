@@ -107,6 +107,9 @@ export const SKILL = {
   /** The BOMBARDIER's thrown shell, which bursts into three more
    * (lib/game/grenade.ts, `scatter`). */
   MORTAR: 28,
+  /** The BIG_GUN's own shell, fired only from its seat
+   * (lib/game/buildings.ts, `buildingMagazine`; `weapons/artillery.md`). */
+  LONG_RANGE_SHELL: 39,
   /** The tanks' three, fired only from a seat (lib/game/vehicles.ts,
    * `vehicleMagazine`): a TANK holds 47 and 48, an AM_TANK 48 and 49. */
   TANK_AIRBURST: 47,

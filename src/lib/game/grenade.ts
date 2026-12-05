@@ -504,6 +504,25 @@ const LOBS: Record<number, Lob> = {
   48: { id: 437, kind: 49, speed: 500, fuse: 0, arming: 0, damage: 5120, blast: 2048, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: false },
   49: { id: 439, kind: 51, speed: 500, fuse: 0, arming: 0, damage: 1920, blast: 1024, force: 1300, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: false },
   /**
+   * **39 LONG RANGE SHELL — the BIG_GUN's own shell**, three of them in every
+   * gun's magazine (lib/game/buildings.ts) and fired from nowhere else: its
+   * arm (0x47B456) opens on the tank's gate, `[pig+0x170]`
+   * (lib/game/barrel.ts, `isEmplaced`). `weapons/artillery.md` is the read.
+   *
+   * Record +0x10 is 0x18A = 394, kind **6** (row 0x4C2120): speed **500**,
+   * +0x04 2048 (the blast's range), +0x08 3900 (the force), **7680 — sixty
+   * points**, five frames of arming over a +0x1C of 0 and no fuse, so it goes
+   * off on whatever it touches once they are past, as the airship's bomb does
+   * (`armed`); no hand-detonate (+0x1D 0), and the 0.0999 material. The record has the gauge
+   * (+0x14), so it charges like the bazooka and leaves at `speed * charge >>
+   * 12` (0x493796), down the barrel at whatever the barrel points.
+   *
+   * Its destructor (0x434865) spawns effect **0x4E**, parameter row 1 — the
+   * bazooka's black cloud and smoke jets (lib/game/effects.ts, `SHELL_EFFECT`)
+   * — and plays **13, `E_1000P`**, at 100/100 (0x434D67).
+   */
+  39: { id: 394, kind: 6, speed: 500, fuse: 0, arming: 5, damage: 7680, blast: 2048, force: 3900, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: false, effect: 0x4e },
+  /**
    * **38 SUPER TNT — the biggest thing in the game, and the exe's own name for
    * it.** The repo called it FIRECRACKER for months off its ART name
    * (`firecrac`, `SKILL_ICON`); `gtext` 134 says SUPER TNT, which is the same

@@ -214,10 +214,10 @@ test.describe('R1 a PILLBOX: three rounds of 45 and three of 46, spent from the 
     expect(mountMagazine('building', PILLBOX)).toEqual(two.magazine)
   })
 
-  test('UNCHANGED: the other five buildings hold no magazine', { tag: '@nodata' }, () => {
+  test('UNCHANGED: the tents and the shelter hold no magazine', { tag: '@nodata' }, () => {
     // exe: skills/menu.md § A building's magazine — the constructor fills it
-    // for the PILLBOX and the BIG_GUN only; the BIG_GUN's six shells are
-    // #79's to build, so it stays empty here as it was.
-    for (const kind of [1, 2, 3, 5, 6]) expect(buildingMagazine(kind), `kind ${kind}`).toEqual([])
+    // for the PILLBOX and the BIG_GUN only (the BIG_GUN's is
+    // unit/bigGun.spec.ts's).
+    for (const kind of [2, 3, 5, 6]) expect(buildingMagazine(kind), `kind ${kind}`).toEqual([])
   })
 })

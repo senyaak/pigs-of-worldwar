@@ -311,6 +311,15 @@ export const HOMING_EFFECT: HitEffect = { ...GUIDED_EFFECT, id: 0x49 }
 export const JETPACK_EFFECT: HitEffect = { ...BAZOOKA_EFFECT, id: 0x52 }
 
 /**
+ * …and the BIG_GUN's 39 LONG RANGE SHELL going off. Its destructor (0x434865)
+ * spawns effect **0x4E** (`weapons/artillery.md` § The six shells), and
+ * `byte [0x489680 + 0x4E − 1]` is 0x34, whose arm in the table at 0x489574 is
+ * 0x488FAA, `push 1` — parameter row 1 (`effects/parameters.md`, § Which ids
+ * read which row): the bazooka's near-black cloud and its five grey jets.
+ */
+export const SHELL_EFFECT: HitEffect = { ...BAZOOKA_EFFECT, id: 0x4e }
+
+/**
  * **A MINE does NOT go off like a grenade. It is parameter row 14.**
  *
  * The remake blew every charge up with row 0, which is what a grenade and a

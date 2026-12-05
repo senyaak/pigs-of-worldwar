@@ -16,6 +16,7 @@ import { meleeOf } from '../../../lib/game/melee'
 import { isGun } from '../../../lib/game/projectile'
 import { HEAL_EFFECT_ID, SUICIDE_EFFECT_ID } from '../../../lib/game/blast'
 import { lobOf, AIRSHIP_BOMB } from '../../../lib/game/grenade'
+import { SKILL } from '../../../lib/game/skills'
 import { SWAMP_DEATH_EFFECT } from '../../../lib/game/corpses'
 import { BARREL_SOUND, BATTLE_SOUNDS, BURST_SOUND, DRONE_SOUND, playCue, scuffCues, stepCue, underlayCue } from './battle'
 import type { Bank, Loop } from './bank'
@@ -81,6 +82,8 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
   const drones = new Map<number, Loop>()
   /** The air strike's bomb's blast id, 0x57 (lib/game/grenade.ts). */
   const bombEffect = lobOf(AIRSHIP_BOMB)?.effect
+  /** …and the BIG_GUN shell's, 0x4E (lib/game/grenade.ts). */
+  const shellEffect = lobOf(SKILL.LONG_RANGE_SHELL)?.effect
 
   return {
     fuseBurning(remaining, delta) {
@@ -171,7 +174,9 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
             ? BATTLE_SOUNDS.sacrifice
             : effect === bombEffect
               ? BATTLE_SOUNDS.bombBlast
-              : BATTLE_SOUNDS.blast
+              : effect === shellEffect
+                ? BATTLE_SOUNDS.shellBlast
+                : BATTLE_SOUNDS.blast
         )
       },
       // ——— the air strike ———

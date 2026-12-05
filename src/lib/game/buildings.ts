@@ -147,12 +147,17 @@ export const TENT_BOOST = 0x1900 / 128
  * `Building.magazine`), and a shot from the seat is paid out of it
  * (lib/game/magazine.ts, the building's arm 0x469857..0x4698B5).
  *
- * The BIG_GUN's barrel moves too and its weapon is NOT built here yet: its six
- * shells are `weapons/artillery.md`'s, and #79's to build. Until then it stays
- * empty.
+ * **The BIG_GUN's magazine is its six shells**: `[exe]` its arm of the
+ * constructor (0x43F4B1) writes {39, 3} first, then one each of 40..44, and a
+ * count of six (`weapons/artillery.md` § The gun owns the shells). **Only the
+ * first cell is filled here, 39 LONG RANGE SHELL ×3**, because it is the only
+ * shell built (lib/game/grenade.ts): a cell for a shell with no flight would
+ * put a choice on the menu that the fire key does not answer. Each of 40..44
+ * adds its cell, at its place in the exe's order, with its own build
+ * (docs/todo/b16-read-not-built.md).
  */
 const BUILDING_MAGAZINE: readonly (readonly Slot[])[] = [
-  [], // 1 BIG_GUN — a barrel that elevates; its shells are #79's
+  [{ skill: 39, amount: 3 }], // 1 BIG_GUN — LONG RANGE SHELL ×3; 40..44 come with their builds
   [], // 2 M_TENT1
   [], // 3 M_TENT2
   [
