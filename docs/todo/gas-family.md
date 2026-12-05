@@ -27,8 +27,6 @@ smallest first:
   ([#495](https://github.com/senyaak/pigs-of-worldwar/issues/495)); the healing hands at full health do not thaw
   or cure (the exe's skill 53 gates on a status too, 0x47BD57;
   [#515](https://github.com/senyaak/pigs-of-worldwar/issues/515)).
-- **Skill 41 GAS SHELL** (`artgas`) streams the same clouds off the same
-  numbers — lands with the artillery, whenever that is.
 - **The AI does not know a PLUME lingers**: it prices the gas throws as the
   exe's scorer does (`docs/facts/computer-plan.md`) but never avoids walking
   through a standing cloud, and never walks a poisoned friend toward a heal.

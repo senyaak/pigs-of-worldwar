@@ -10,7 +10,9 @@
   `poison.ts`; the read is `weapons/gas.md` in the disasm repo. The cloud
   stage's gentle rise and sprite size are not the exe's, `[CHECK — remake]` (the exe's type-0x20 particle is not this effect
   system's shape). 23 CONFUSION shares the projectile id 416
-  in the PC exe and is not this weapon: below.
+  in the PC exe and is not this weapon: below. The BIG_GUN's 41 GAS SHELL
+  streams the same clouds off the same numbers
+  ([../buildings.md](../buildings.md) § A big gun's shells).
 - `[exe]` **The touch is a weapon's hit.** Its fifteen pass cause 0 (0x477b54,
   `weapons/gas.md`), so on the pig being played they end its turn at any health
   (0x467c56, `turns/notes.md`); `lib/game/gas.ts`. The poison's own ten a turn

@@ -211,8 +211,10 @@ export type BattleEvent =
    * cyan 0x5D. */
   | { kind: 'gasPuffed'; at: Point; cloud: GasCloud }
   /** …and the canister's own end: one last puff and a pop — the exe plays
-   * I_BULIT1 at half volume there (0x432d83) and there is NO blast. */
-  | { kind: 'gasPopped'; at: Point }
+   * I_BULIT1 at half volume there (0x432d83) and there is NO blast. `skill`
+   * says whose end it is: the GAS SHELL's is the shells' E_1000P instead
+   * (0x434D67). */
+  | { kind: 'gasPopped'; at: Point; skill: number }
   /** The gas TOUCHED this pig — the once-per-throw service: the row's flat
    * points, the Sneeze, and the cloud's bit (lib/game/gas.ts). The damage
    * itself rides `damaged` as usual; this is the moment for anything that

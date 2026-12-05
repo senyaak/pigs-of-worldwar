@@ -33,25 +33,26 @@
 
 ## A big gun's shells
 
-`lib/game/buildings.ts` (`buildingMagazine`), `lib/game/grenade.ts` (the row of
-39), `lib/game/barrel.ts`; spec `unit/bigGun.spec.ts`. The reading is
+`lib/game/buildings.ts` (`buildingMagazine`), `lib/game/grenade.ts` (the rows
+of 39 and 41), `lib/game/gas.ts` (41's stream), `lib/game/barrel.ts`; specs
+`unit/bigGun.spec.ts`, `unit/gasShell.spec.ts`. The reading is
 `weapons/artillery.md`, read whole.
 
 - `[exe]` **There is no called-in artillery.** Skills 39..44 are the six cells
   of the BIG_GUN's own magazine: 39 LONG RANGE SHELL ×3, then one each of 40
   MINE SHELL, 41 GAS SHELL, 42 FIRE RAIN SHELL, 43 1000 LBS SHELL and 44 SHOCK
   SHELL (the constructor's arm, 0x43F4B1). No class kit carries them and no
-  shipped crate hands one over; the gun is the only source. **Only 39 is built:**
-  the remake's gun holds that one cell, and each of the other five adds its
-  cell, at its place, when its shell is built
+  shipped crate hands one over; the gun is the only source. **Only 39 and 41
+  are built:** the remake's gun holds those two cells, and each of the other
+  four adds its cell, at its place, when its shell is built
   ([b16-read-not-built.md](../todo/b16-read-not-built.md)).
 - `[exe]` **The shells are the gun's**, like a pillbox's rounds: its cells come
   first on the menu of the pig inside, then the pig's own 57..59, then SKIP
   TURN (0x468CA0), and a shot takes one off the gun's cell (0x469857), so the
   next pig to climb in finds what the last one left.
-- `[exe]` **39 is fired from the seat and nowhere else.** Its arm opens on
-  `[pig+0x170]` (0x47B456): on foot the press does nothing, as with the
-  pillbox's two. In the seat it charges the power gauge (record +0x14) and
+- `[exe]` **39 and 41 are fired from the seat and nowhere else.** Their one
+  arm opens on `[pig+0x170]` (0x47B456): on foot the press does nothing, as
+  with the pillbox's two. In the seat it charges the power gauge (record +0x14) and
   leaves at `speed × charge` like the bazooka.
 - `[exe]` **The aim is the barrel's**, level to 45° up and never below
   (`Building::ChangeAim`, 0x440221), and taking the shell up lifts the barrel
@@ -63,6 +64,17 @@
   of arming (row 6 of 0x4C2030). It bursts as effect 0x4E, the bazooka's row-1
   smoke (0x434865), with `E_1000P` (0x434D67); it leaves with `L_ARTIL`
   (0x47B499).
+- `[exe]` **The GAS SHELL streams poison all the way.** Row 4 of 0x4C2030:
+  speed 300, fifteen points, contact after two frames, and a second FIRE press
+  sets it off in the air (+0x1D = 1, 0x4C20ED), which 39's does not. From frame
+  15 of its flight it lets a green 0x5E cloud go every 5th frame with the
+  POISON canister's own numbers (the arm 0x4366D6 reads kind 28's row
+  hard-wired, 0x4C2494), BG_GAS starting with them, so each cloud reaches as
+  far as a canister's. Where it lands it lets one more go off its own row, 2048
+  of reach, with the shells' `E_1000P` (0x4344F4 → 0x434D67) and no blast. The
+  touch is the canister's: fifteen flat once per throw, the sneeze and the
+  poison bit ([weapons/gas.md](weapons/gas.md)). It lays no trail (the map at
+  0x436D68 gives kind 4 the exit). It leaves with `L_ARTIL`, like 39.
 
 ## A building breaks
 

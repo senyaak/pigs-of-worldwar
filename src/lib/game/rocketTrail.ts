@@ -30,6 +30,15 @@ import type { Random } from './random'
 /** The effect's id (0x43676D, 0x435E1B). */
 export const ROCKET_TRAIL_ID = 0x14
 
+/**
+ * The contact rounds that lay NO trail. The remake hangs this one behind every
+ * contact round (three/grenades.ts) but these, whose slot in the update's map
+ * at 0x436D68 is 16, the exit: kind 4, the BIG_GUN's 41 GAS SHELL
+ * (`weapons/artillery.md` § The six shells; `[0x436D68 + 4]` = 0x10). The rest
+ * of that map — kind 2 none, kind 11 effect 0x17 — is #615's.
+ */
+export const TRAILLESS_KINDS: ReadonlySet<number> = new Set([4])
+
 /** Type 0x14 (0x486EEB): grey, swelling, twelve frames drawn, shaken 30
  * a frame. */
 export const ROCKET_PUFF: MoteKind = {

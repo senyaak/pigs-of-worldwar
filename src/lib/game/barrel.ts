@@ -24,20 +24,20 @@ import type { Point } from './pose'
 import { vehicleKind } from './vehicles'
 
 /**
- * **The skills that belong to a mount rather than to a pig** — 39 LONG RANGE
- * SHELL on a BIG_GUN, 45 HEAVY M-GUN and 46 FLAME THROWER on a pillbox,
+ * The skills that belong to a mount rather than to a pig** — 39 LONG RANGE
+ * SHELL and 41 GAS SHELL on a BIG_GUN, 45 HEAVY M-GUN and 46 FLAME THROWER on a pillbox,
  * 47/48/49 on a vehicle.
  *
  * They are one group in the exe and the membership is not a guess: every
  * record carries model **0**, attack clip **-1** and the barrel-aiming byte
  * +0x15 of 1 (nothing in the trotters, no firing animation, the barrel follows
  * the aim), and every arm opens on the same test of `[pig+0x170]`
- * (`weapons/emplaced.md`; for 39, `weapons/artillery.md` § The fire arm,
- * 0x47B456, and its record at 0x4D7F30). 50 JETPACK shares the empty model and
- * is NOT one of them — its arm has no such gate. The BIG_GUN's other five
- * shells, 40..44, join as each is built.
+ * (`weapons/emplaced.md`; for 39 and 41, `weapons/artillery.md` § The fire
+ * arm, 0x47B456, and their records at 0x4D7F30 and 0x4D7FD0). 50 JETPACK
+ * shares the empty model and is NOT one of them — its arm has no such gate.
+ * The BIG_GUN's other shells, 40 and 42..44, join as each is built.
  */
-const EMPLACED = [39, 45, 46, 47, 48, 49]
+const EMPLACED = [39, 41, 45, 46, 47, 48, 49]
 
 /** Whether this skill's gun belongs to the thing the pig is sitting in. */
 export const isEmplaced = (skill: number | null): boolean =>

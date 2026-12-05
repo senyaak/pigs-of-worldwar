@@ -22,6 +22,7 @@ import { poseLob } from './lobPose'
 import { createFuseFlames } from './fuse'
 import { createLobTrails } from './lobTrail'
 import { createRocketTrails } from './rocketTrail'
+import { TRAILLESS_KINDS } from '../../../lib/game/rocketTrail'
 import { fromExeY } from '../../../lib/game/terrain'
 
 /**
@@ -291,9 +292,11 @@ export function createGrenadeArt(
       for (const shot of live) {
         if (isPlanted(shot.skill)) continue
         // …and a contact round — the bazooka's kind 10 among them — lays the
-        // rocket's, effect 0x14 (0x43676D; lib/game/rocketTrail.ts).
-        if (lobOf(shot.skill)?.contact) rockets.follow(shot.id, where(shot))
-        else trails.follow(shot.id, where(shot))
+        // rocket's, effect 0x14 (0x43676D; lib/game/rocketTrail.ts), unless
+        // its kind lays none at all, the GAS SHELL's (`TRAILLESS_KINDS`).
+        const row = lobOf(shot.skill)
+        if (row === null || !row.contact) trails.follow(shot.id, where(shot))
+        else if (!TRAILLESS_KINDS.has(row.kind)) rockets.follow(shot.id, where(shot))
       }
       trails.update(delta)
       rockets.update(delta)

@@ -35,10 +35,10 @@ test.describe('what the building offers', () => {
 
   test('…and the BIG GUN has a barrel that moves and its own shells', { tag: '@nodata' }, () => {
     // exe: weapons/artillery.md § The gun owns the shells, 0x43F4B1 — its
-    // first cell is {39, 3}; the other five shells come with their own builds
-    // (unit/bigGun.spec.ts has the rest).
+    // first cell is {39, 3} and its third {41, 1}; 40 and 42..44 come with
+    // their own builds (unit/bigGun.spec.ts has the rest).
     expect(barrelRange(1)).not.toBeNull()
-    expect(buildingSkills(1)).toEqual([39])
+    expect(buildingSkills(1)).toEqual([39, 41])
     expect(buildingArmed(1)).toBe(true)
   })
 })

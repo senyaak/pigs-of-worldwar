@@ -19,7 +19,9 @@
   51 (0x436766 → 0x43676D, the map at 0x436D68), and the jetpack's let-go
   hangs it on the pack (0x435E1B), where it rides a doused pack down
   ([jetpack.md](jetpack.md)). The remake lays it behind every contact round
-  (`three/grenades.ts`) and behind a pack let go (`three/jetpackArt.ts`).
+  but kind 4, the BIG_GUN's 41 GAS SHELL, which the map sends to the exit, slot
+  16 (`TRAILLESS_KINDS`, `lib/game/rocketTrail.ts`; `three/grenades.ts`), and
+  behind a pack let go (`three/jetpackArt.ts`).
 - `[gap]` **Kinds 34, 35 and 46** — the guided and homing missiles and the 15
   ROCKET's round — carry 0x14 too, hung 0xC8 off the projectile (0x4367AD,
   `weapons/missiles.md`); the remake still lays a gun round's trail behind

@@ -104,12 +104,18 @@ export const SKILL = {
   /** …and their thrown AREA heal, the class's other level-2 skill
    * (lib/game/grenade.ts). */
   MEDICINE_BALL: 33,
+  /** The gas canister whose row, kind 28, every streamed poison cloud is
+   * spawned with (lib/game/gas.ts). */
+  POISON_GAS: 26,
   /** The BOMBARDIER's thrown shell, which bursts into three more
    * (lib/game/grenade.ts, `scatter`). */
   MORTAR: 28,
   /** The BIG_GUN's own shell, fired only from its seat
    * (lib/game/buildings.ts, `buildingMagazine`; `weapons/artillery.md`). */
   LONG_RANGE_SHELL: 39,
+  /** …and its poison shell, which streams the POISON canister's clouds
+   * (lib/game/gas.ts; `weapons/artillery.md` § The six shells). */
+  GAS_SHELL: 41,
   /** The tanks' three, fired only from a seat (lib/game/vehicles.ts,
    * `vehicleMagazine`): a TANK holds 47 and 48, an AM_TANK 48 and 49. */
   TANK_AIRBURST: 47,
