@@ -59,6 +59,14 @@ and a mistake in it stops it. The remake handles every defect the same way
   These are pinned by `unit/shotWalk.spec.ts` and `unit/grunt.spec.ts`, which
   switch the patch on.
 
+  The walk of a plan into a building or a vehicle destroyed since the think
+  reads its goal and radius out of the freed object (0x445086..0x445103,
+  0x445236..0x445291; `ai/plan-mount-freed.md`). On the PC the walk refuses
+  every goal, so what it reads changes nothing and the plan is dropped for the
+  next. `[exe-fix]` The patch drops it the same, the walk's own −2 for a goal
+  it cannot go to: what a freed object holds is the heap's, not a value any
+  writer gives (`freed` in `lib/game/boardArm.ts`).
+
 ## Defects built as the exe has them
 
 - **The scorer's probe always reads one tile.**
@@ -109,8 +117,23 @@ and a mistake in it stops it. The remake handles every defect the same way
   senyaak/pigs-disasm#251.
 - **Possibly: the effect pool keeps stale fields** `[+0x6C]` and `[+0xA0]`.
   Source: senyaak/pigs-disasm#249.
-- **Unreachable as the maps are placed: a pig that goes from a building into
-  a vehicle through 60 stays on the building's occupant list.** 0x43F880 is
-  not called, so breaking the building later puts the pig out of the vehicle
-  (0x43F68F → 0x46A5B0). No vehicle or building stands within 1024 of a
-  building on any of the 61 POGs. Source: senyaak/pigs-disasm#304.
+- **A pig that goes from a building into a vehicle through 60 stays on the
+  building's occupant list.** 0x43F880 is not called, so the building still
+  counts the pig and stays its side's. A full building stays full, and
+  breaking the building later puts the pig out of the vehicle, out of
+  another building, or with a hop where it stands (0x43F68F → 0x46A5B0). A
+  pig listed there and climbing back in is listed twice (0x43F7F0). As placed,
+  no vehicle stands within 1024 of any building on the 61 POGs; a driver can
+  bring one up. Source: `objects/building-to-vehicle.md`
+  (senyaak/pigs-disasm#304, #305); #438. Built as the exe has it: the
+  occupant lists of `lib/game/indoors.ts`, `goIn` and `remove`, and the
+  finish in `lib/game/wreck.ts`.
+- **The vehicle a seated pig's scan named stays named after it drives off**,
+  until it is destroyed (0x49A1A0..0x49A1A8). A seated pig never scans again
+  (0x46D906..0x46D965), and from a full BIG_GUN or TENT_S the building scan
+  skips its own building, so the vehicle scan's answer is kept. 60 then takes
+  the pig from the building to that hull wherever it stands, because the IN arm
+  tests neither distance, room nor side (0x469F21). Source:
+  `objects/building-to-vehicle.md` § The scan does not run again while the pig
+  sits (senyaak/pigs-disasm#305); #438. Built as the exe has it: `doorScan` in
+  `lib/game/indoors.ts`.

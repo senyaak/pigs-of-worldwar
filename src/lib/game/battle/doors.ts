@@ -14,7 +14,10 @@ import {
   heightOnLeaving,
   wedgeOnLeaving
 } from '../doorway'
+import { BUILDING_DOOR } from '../boardArm'
 import type { Pig } from '../game'
+import type { Building } from '../indoors'
+import type { DoorSkill } from '../orders'
 import { copyLocomotion, createLocomotion } from '../locomotion'
 import { withPigs } from '../obstacles'
 import type { BattleCore } from './core'
@@ -45,7 +48,32 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
   // animation nobody may walk out of, the same rule the lay clip has
   // (`attack.busy()`): while a climb or a leap is running, the key does
   // nothing at all.
-  if (state.climbing !== null || state.leaving !== null || state.carry !== null) state.doorRequested = false
+  if (state.climbing !== null || state.leaving !== null || state.carry !== null) {
+    state.doorRequested = false
+    state.doorInto = null
+  }
+  /** The climb IN, onto `doorway`: the clip carries him, and he goes in when it
+   * has run. */
+  const climbInto = (doorway: Building): void => {
+    // A pig already in the air has no crouch to do: both IN arms put the cursor
+    // straight on the first marker for one (0x46A24A, 0x469F43).
+    const inTheAir = state.loco.airborne !== null
+    state.climbing = acting
+    state.doorstep = copyLocomotion(state.loco)
+    state.carry = carryIn(doorway, state.loco, clipSeconds(core.clips[INOUT_CLIP]), inTheAir)
+    anim.playOnce(acting, INOUT_CLIP, inTheAir ? DOOR_FROM : 0)
+  }
+  // **THE COMPUTER'S DOOR IN**, onto the mount its request names: from its feet,
+  // or from inside a building, whose IN arm into a vehicle tests no state
+  // (0x469BF6 → 0x469F21; `objects/building-to-vehicle.md`). Unseen from a
+  // building: a pig inside is not drawn.
+  if (state.doorInto !== null) {
+    const into = state.doorInto
+    state.doorInto = null
+    climbInto(into)
+    state.climbingInto = into
+    return true
+  }
   if (state.doorRequested) {
     state.doorRequested = false
     const within = indoors.inside(acting)
@@ -81,13 +109,7 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
     // to hand back (lib/game/indoors.ts).
     const doorway = indoors.reachable(acting)
     if (doorway) {
-      // A pig already in the air has no crouch to do: both IN arms put the cursor
-      // straight on the first marker for one (0x46A24A, 0x469F43).
-      const inTheAir = state.loco.airborne !== null
-      state.climbing = acting
-      state.doorstep = copyLocomotion(state.loco)
-      state.carry = carryIn(doorway, state.loco, clipSeconds(core.clips[INOUT_CLIP]), inTheAir)
-      anim.playOnce(acting, INOUT_CLIP, inTheAir ? DOOR_FROM : 0)
+      climbInto(doorway)
       return true
     }
   }
@@ -98,7 +120,10 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
     state.carry = null
     // …and the footing he climbed FROM goes in with him, to be handed back at
     // the door — not the one the glide ended on, which is the middle of a box.
-    indoors.enter(acting, state.doorstep ?? state.loco)
+    // The computer's climb goes into the mount it named (`goIn`).
+    if (state.climbingInto !== null) indoors.goIn(acting, state.climbingInto, state.doorstep ?? state.loco)
+    else indoors.enter(acting, state.doorstep ?? state.loco)
+    state.climbingInto = null
     state.doorstep = null
     return true
   }
@@ -131,4 +156,32 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
     return true
   }
   return false
+}
+
+/**
+ * **The computer's door request** — 61 BUILDING INOUT or 60 VEHICLE INOUT, as
+ * the arms of kinds 0x80 and 0x200 ask for them (lib/game/boardArm.ts) and the
+ * fire routine sends them to the doors (`objects/building-to-vehicle.md` § The
+ * request reaches the vehicle's IN arm). In the mount of its own class it is the
+ * way out, the player's own door (the OUT arms 0x46A0F6 and 0x469BF6). Anywhere
+ * else it is the way IN to the mount the pig's door scan names: `[pig+0x314]`
+ * for 61, `[pig+0x310]` for 60 (lib/game/indoors.ts, `doorScan`).
+ */
+export const askDoor = (core: BattleCore, acting: Pig, skill: DoorSkill): void => {
+  const { indoors, state } = core
+  const within = indoors.inside(acting)
+  const ownClass = skill === BUILDING_DOOR ? 'building' : 'vehicle'
+  if (within !== null && within.mount === ownClass) {
+    state.doorRequested = true
+    return
+  }
+  // 61 from a vehicle would be the building arm in state 3, which is not read;
+  // no arm asks it (lib/game/boardArm.ts).
+  if (skill === BUILDING_DOOR && within !== null) throw new Error('61 BUILDING INOUT asked from a vehicle')
+  const scan = indoors.doorScan(acting)
+  const id = skill === BUILDING_DOOR ? scan.building : scan.vehicle
+  if (id === null) throw new Error(`door ${skill} asked with no mount in the door scan`)
+  const mount = indoors.all().find((one) => one.id === id)
+  if (mount === undefined) throw new Error(`door ${skill} asked of mount ${id}, which is off the map`)
+  state.doorInto = mount
 }

@@ -220,5 +220,5 @@ export function shotWalk(
   memory: ShotMemory
 ): { order: Order | null; fallback: Fallback } {
   const { point, fallback } = shotPoint(world, target, skill, memory)
-  return { order: point === null ? null : walkOrder(world, point, SHOT_RADIUS, target.id ?? null), fallback }
+  return { order: point === null ? null : walkOrder(world, point, SHOT_RADIUS, target.id ?? null, null), fallback }
 }

@@ -56,5 +56,5 @@ export function blowTooHigh(me: { y: number }, target: { y: number }): boolean {
  * search finds no path: −2, the plan given up for the next.
  */
 export function blowWalk(world: AiWorld, target: Seen): Order | null {
-  return walkOrder(world, { x: whole(target.x), z: whole(target.z) }, BLOW_RADIUS, target.id ?? null)
+  return walkOrder(world, { x: whole(target.x), z: whole(target.z) }, BLOW_RADIUS, target.id ?? null, null)
 }

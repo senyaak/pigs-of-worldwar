@@ -247,3 +247,34 @@ test('a heal or a gas reaches no building', { tag: '@nodata' }, () => {
   burst({ x: 3000, y: -100, z: 0 }, { ...GRENADE, effect: 0x5e }, world, (event) => events.push(event))
   expect(world.buildings!.standing.map((one) => one.health)).toEqual([25])
 })
+
+test('#438: a pig that went on from the building into a vehicle is put out from the hull', { tag: '@nodata' }, () => {
+  const events: BattleEvent[] = []
+  const emit = (event: BattleEvent): void => void events.push(event)
+  const game = new Game({ players: [{ name: 'A', pigNames: ['in'] }], spawns: [{ x: 3000, z: 0, heading: 0 }] })
+  const [pig] = game.players[0].pigs
+  const objects = [record(9, 'TENT_S', 3000, 0), record(10, 'TANK', 6000, 0)]
+  const indoors = createIndoors(objects, emit, () => 0)
+  const [tent, tank] = indoors.all()
+  indoors.seat(pig, tent, { x: 3000, y: 0, z: 0, heading: 0 } as never)
+  indoors.goIn(pig, tank, { x: 3000, y: 0, z: 0, heading: 0 } as never)
+  const wrecks = createWrecks({
+    objects,
+    pigs: () => [pig],
+    random: seeded(7),
+    inside: (one) => indoors.inside(one) !== null,
+    evict: (id) => indoors.remove(id),
+    setDown: (one, origin) => {
+      one.position = { x: origin.x, y: origin.y + one.body.footOffset, z: origin.z }
+    },
+    hulls: createHulls({ objects, mounts: () => indoors.all() }, emit)
+  })
+  wrecks.finish({ id: 9, x: 3000, y: -100, z: 0 })
+  // exe: objects/building-to-vehicle.md § Every reader of the building's list, the
+  // finish 0x43F68F → 0x46A5B0 — the putter-out acts on `[pig+0x170]` now: off
+  // the TANK and set down 64..127 from the hull, not from the tent.
+  expect(indoors.inside(pig)).toBeNull()
+  const step = Math.hypot(pig.position.x - 6000, pig.position.z)
+  expect(step).toBeGreaterThanOrEqual(64)
+  expect(step).toBeLessThanOrEqual(127)
+})

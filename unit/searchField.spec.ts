@@ -91,7 +91,9 @@ const facts = (field: PathField, rank = 0, seen: { foes?: Seen[]; friends?: Seen
   thrown: null,
   planted: null,
   crates: [],
-  pathField: field
+  pathField: field,
+  mounts: [],
+  doors: { building: null, vehicle: null }
 })
 
 /** Flat ground, a mine in the file at the middle tile when `mined`. */

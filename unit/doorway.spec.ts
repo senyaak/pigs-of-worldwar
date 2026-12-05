@@ -8,7 +8,7 @@
 import { test, expect } from '@playwright/test'
 
 import { createAnim } from '../src/lib/game/anim'
-import { doorBeat } from '../src/lib/game/battle/doors'
+import { askDoor, doorBeat } from '../src/lib/game/battle/doors'
 import { turnGun } from '../src/lib/game/battle/gun'
 import { carrierHeading } from '../src/lib/game/barrel'
 import type { BattleCore } from '../src/lib/game/battle/core'
@@ -100,7 +100,9 @@ const inside = (
     leaving: null,
     carry: null,
     doorstep: null,
-    doorRequested: false
+    doorRequested: false,
+    doorInto: null,
+    climbingInto: null
   } as unknown as BattleState
   const core = {
     query,
@@ -512,4 +514,51 @@ test.describe('sitting INSIDE', () => {
       expect(pig.position.z).toBe(200)
     }
   })
+})
+
+test("#438: the computer's 60 from a full building goes into the vehicle its scan named, and the building keeps it", { tag: '@nodata' }, () => {
+  const objects = [record(1, 'TENT_S', 0, 0, 0), record(2, 'TANK', 200, 0, 0)]
+  const query = terrain(() => 0)
+  const game = new Game({ players: [{ name: 'A', pigNames: ['one'] }], spawns: [{ x: 0, z: 0, heading: 0 }] })
+  const pig = game.players[0].pigs[0]
+  const indoors = createIndoors(objects, () => {}, () => 0)
+  const [tent, tank] = indoors.all()
+  const clips = [] as unknown as BattleCore['clips']
+  clips[INOUT_CLIP] = { frameCount: 54 } as BattleCore['clips'][number]
+  const loco = createLocomotion(query, 0, 0, 0)
+  indoors.seat(pig, tent, loco)
+  const state = {
+    loco,
+    climbing: null,
+    leaving: null,
+    carry: null,
+    doorstep: null,
+    doorRequested: false,
+    doorInto: null,
+    climbingInto: null
+  } as unknown as BattleState
+  const core = {
+    query,
+    scenery: { obstacles: new ObstacleField(objects) },
+    indoors,
+    anim: createAnim(clips as never),
+    state,
+    clips,
+    everyone: () => [pig]
+  } as unknown as BattleCore
+  // exe: objects/building-to-vehicle.md § The scan does not run again while the
+  // pig sits — the TENT_S is full with the pig in it, so the vehicle is named.
+  expect(indoors.doorScan(pig).vehicle).toBe(tank.id)
+  // exe: § The request reaches the vehicle's IN arm — 60 in state 4 is the
+  // vehicle IN arm 0x469F21, which tests no state; the clip carries the pig.
+  askDoor(core, pig, 60)
+  for (let t = 0; t < CLIP_SECONDS + 4 * FRAME; t += FRAME) {
+    doorBeat(core, pig)
+    if (state.carry && !advanceCarry(state.carry, state.loco, FRAME)) state.carry = null
+    core.anim.update(FRAME)
+  }
+  expect(indoors.inside(pig)?.id).toBe(tank.id)
+  // exe: § What the IN arm does with a pig that is in a building — no remover.
+  expect(indoors.occupants(tent.id)).toBe(1)
+  expect(indoors.occupants(tank.id)).toBe(1)
 })

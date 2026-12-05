@@ -970,6 +970,15 @@ export function createEngine(parts: EngineParts): Engine {
     query,
     scenery,
     indoors,
+    // A building's health is kept in points (lib/game/wreck.ts), a ground
+    // hull's in 128ths (lib/game/hullDamage.ts); the exe keeps both at `[+0x4C]`
+    // in 128ths.
+    mountHealth: (id) => {
+      const building = buildings.standing.find((one) => one.id === id)
+      if (building !== undefined) return Math.round(building.health * 128)
+      const hull = buildings.hulls.standing().find((one) => one.hull.id === id)
+      return hull === undefined ? null : hull.hull.health
+    },
     anim,
     clips: world.clips,
     shots,

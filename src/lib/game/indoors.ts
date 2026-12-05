@@ -38,6 +38,7 @@ import { originY } from './body'
 import { copyLocomotion } from './locomotion'
 import type { LocomotionState } from './locomotion'
 import { boxOf } from './obstacles'
+import type { Point } from './pose'
 import type { Obstacle, ObstaclePose } from './obstacles'
 import type { MapObject } from '../formats/pog'
 import type { Pig } from './game'
@@ -107,10 +108,44 @@ export interface Building {
 interface Doorstep {
   building: number
   footing: LocomotionState
+}
+
+/**
+ * One node of a mount's OCCUPANT LIST, `[+0x80]` (node `+0` the pig): kept on
+ * the mount, not on the pig, because the two can disagree — a pig that goes
+ * from a building straight into a vehicle stays on the building's list
+ * (`objects/building-to-vehicle.md` § Every reader of the building's list).
+ */
+interface Occupant {
+  pig: Pig['id']
   /** Whose side the pig fights for: a mount is HELD by the side of the first pig
    * in it (0x43F910, `objects/door-scan.md`). */
   side: number
 }
+
+/**
+ * **The pig's own door scan**, `[pig+0x314]` and `[pig+0x310]` — what the
+ * computer's arms read (lib/game/boardArm.ts). Null for none.
+ */
+export interface DoorScan {
+  building: Building['id'] | null
+  vehicle: Building['id'] | null
+}
+
+/** A pig a broken mount's finish puts out, and where it is now: the putter-out
+ * acts on whatever `[pig+0x170]` is now (0x46A5BA..0x46A5E3). */
+export interface PutOut {
+  pig: Pig['id']
+  /** It sits in the broken mount. */
+  seated: boolean
+  /** …or in another mount, whose place it is put out from; null on foot or
+   * seated. */
+  mount: Point | null
+}
+
+/** The vehicle kind the vehicle scan skips before anything else, 6, PP1
+ * (0x46C742, `objects/door-scan.md`). */
+const UNSCANNED_VEHICLE = 6
 
 export interface Indoors {
   /** Every building on the map, in record order. */
@@ -121,10 +156,33 @@ export interface Indoors {
    * another side.
    */
   reachable(pig: Pig): Building | null
+  /**
+   * **The pig's own door scan as the exe keeps it** (`objects/door-scan.md`;
+   * `objects/building-to-vehicle.md` § The scan does not run again while the pig
+   * sits): the building scan and the vehicle scan, each the nearest in reach, run
+   * only when the pig's place made whole has changed since the last scan — or, on
+   * foot, its facing, which a turn raises the move byte for (0x46AF86) — and
+   * otherwise both answers kept (0x46D906..0x46D965). A seated pig moves only with
+   * its mount, so its scan is the one it last made getting in. With both found the
+   * building is kept only when strictly nearer (0x46DB45..0x46DB55). Asked for the
+   * acting computer pig (lib/game/battle/machineFacts.ts).
+   */
+  doorScan(pig: Pig): DoorScan
+  /**
+   * **The computer's door IN onto a named mount**, the arm 0x469F21's way: no
+   * test of distance, room or side (`objects/building-to-vehicle.md` § What the IN
+   * arm does with a pig that is in a building). A pig already in a building goes
+   * on WITHOUT leaving its list (an exe defect, docs/facts/exe-fixes.md), and
+   * keeps the footing it went into the building from.
+   */
+  goIn(pig: Pig, mount: Building, footing: LocomotionState): void
   /** Which building this pig is in, or null. */
   inside(pig: Pig): Building | null
   /** How many pigs are in this one. */
   occupants(id: number): number
+  /** The side of the pig on its list longest, 0x43F910 / 0x43F8F0, or null
+   * when it is empty. */
+  holder(id: Building['id']): number | null
   /**
    * Who is in this one, by pig id, in the order they got in — the exe's occupant
    * list, which `AddOccupant` appends at its tail (0x49A382..0x49A3A8,
@@ -194,13 +252,17 @@ export interface Indoors {
   clear(pig?: Pig): void
   /**
    * **A building BROKEN**: off the list, so nothing can get into it, turn it or
-   * draw it again — and everybody in it out, by pig id in the order they got in.
+   * draw it again — and everybody on its occupant list out, in the order they got
+   * in, a pig listed twice twice.
    *
-   * No door and no doorstep: `[exe]` the building's finish puts each occupant out
-   * where it sits (0x43F68F → 0x46A5B0, `objects/buildings.md` § The finish), and
-   * where that is, is lib/game/wreck.ts's (`setOutSpot`). Nothing is announced.
+   * No door and no doorstep: `[exe]` the building's finish puts each listed pig
+   * out (0x43F68F → 0x46A5B0, `objects/buildings.md` § The finish), and where
+   * that is, is lib/game/wreck.ts's (`setOutSpot`). A listed pig that has gone on
+   * into another mount is taken off THAT one (0x46A5BA..0x46A5E3,
+   * `objects/building-to-vehicle.md`). A broken vehicle clears every pig's door
+   * scan that names it (0x49A1A0..0x49A1A8). Nothing is announced.
    */
-  remove(id: Building['id']): Pig['id'][]
+  remove(id: Building['id']): PutOut[]
 }
 
 /**
@@ -238,23 +300,48 @@ export function createIndoors(
     })
   }
   const byId = new Map(buildings.map((one) => [one.id, one]))
-  /** Where each pig inside came from, by pig id. */
+  /** Where each pig inside came from, and which mount it is in, `[pig+0x170]`,
+   * by pig id. */
   const held = new Map<number, Doorstep>()
+  /** Each mount's occupant list `[+0x80]`, head first: `AddOccupant` appends at
+   * the tail with no test for a pig already listed (0x43F7F0, 0x43F837..0x43F86B). */
+  const lists = new Map<Building['id'], Occupant[]>()
+  /** Each pig's door scan and the place it was last run from
+   * (`Indoors.doorScan`). */
+  const scans = new Map<Pig['id'], { scan: DoorScan; x: number; z: number; heading: number | null }>()
 
-  const countIn = (id: number): number => {
-    let n = 0
-    for (const step of held.values()) if (step.building === id) n++
-    return n
+  const listOf = (id: Building['id']): Occupant[] => {
+    let list = lists.get(id)
+    if (list === undefined) {
+      list = []
+      lists.set(id, list)
+    }
+    return list
   }
+
+  const countIn = (id: number): number => listOf(id).length
 
   /**
    * The side holding this one: the first pig in's, or null when it is empty. The
    * exe answers the head of the occupant list, which `AddOccupant` appends to
-   * (0x43F910, 0x43F7F0) — the pig inside longest; a Map keeps the same order.
+   * (0x43F910, 0x43F7F0) — the pig on it longest.
    */
   const holder = (id: number): number | null => {
-    for (const step of held.values()) if (step.building === id) return step.side
-    return null
+    const head = listOf(id)[0]
+    return head === undefined ? null : head.side
+  }
+
+  /** `AddOccupant`, 0x43F7F0 / 0x49A320: onto the tail of the list. */
+  const addOccupant = (pig: Pig, id: Building['id']): void => {
+    listOf(id).push({ pig: pig.id, side: sideOf(pig) })
+  }
+
+  /** The remover 0x43F880 / 0x49A3D0: the first node holding the pig off the
+   * list, one off the count (0x43F897..0x43F8DD). */
+  const removeOccupant = (pig: Pig['id'], id: Building['id']): void => {
+    const list = listOf(id)
+    const at = list.findIndex((one) => one.pig === pig)
+    if (at >= 0) list.splice(at, 1)
   }
 
   /**
@@ -265,11 +352,35 @@ export function createIndoors(
    * sits at. The angle the clip's end gave it (0x47CB98, 0x47CAE4) never outlives
    * that. Here a mount moves only through `driveTo`, so seating on the way in and
    * on every move is the same thing.
+   *
+   * A pig in a building that is still listed in another it left through 60
+   * (`goIn`) is seated by both, every frame, and stands where the later of the
+   * two in the map's record order puts it (`seatOf`).
    */
   const seatIn = (pig: Pig, building: Building): void => {
-    pig.position.x = building.box.x
-    pig.position.z = building.box.z
-    pig.heading = seatHeading(building)
+    const at = seatOf(pig, building)
+    pig.position.x = at.x
+    pig.position.z = at.z
+    pig.heading = at.heading
+  }
+
+  /**
+   * **Where a pig in `building` ends each frame.** `[exe]` the building's seat
+   * 0x4400B0 seats every pig on its own list that is in a building, with no
+   * test of which (0x4400CE), and the world step runs the buildings' updates in
+   * the object list's order, which is the POG's record order: the later
+   * building's seat is the one left standing (`objects/building-to-vehicle.md`
+   * § A pig listed in two buildings; `objects/load-order.md`). `buildings` is in
+   * record order (`createIndoors`). A vehicle seats only its own.
+   */
+  const seatOf = (pig: Pig, building: Building): { x: number; z: number; heading: number } => {
+    let last = building
+    if (building.mount === 'building') {
+      for (const one of buildings) {
+        if (one.mount === 'building' && listOf(one.id).some((node) => node.pig === pig.id)) last = one
+      }
+    }
+    return { x: last.box.x, z: last.box.z, heading: seatHeading(last) }
   }
 
   const insideOf = (pig: Pig): Building | null => {
@@ -277,41 +388,96 @@ export function createIndoors(
     return step ? (byId.get(step.building) ?? null) : null
   }
 
+  /** The pig's own body origin, which is what the exe's position is (0x46C936). */
+  const originOf = (pig: Pig): Point => ({ x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z })
+
+  /**
+   * **One pass of the door scan's test** over one mount (0x46CA3A..0x46CB10): its
+   * distance when it is a candidate nearer than `nearest`, else null.
+   */
+  const candidate = (from: Point, heading: number, side: number, building: Building, nearest: number): number | null => {
+    const to = mountCentre(building)
+    const distance = scanDistance(from, to)
+    if (distance >= nearest) return null
+    if (countIn(building.id) >= mountRoom(building.mount, building.kind)) return null
+    // **HELD BY THE OTHER SIDE**: refused however much room is left
+    // (0x46CA6B). Empty, or a friend's, it is not.
+    const holding = holder(building.id)
+    if (holding !== null && holding !== side) return null
+    if (!inReach(from, heading, to)) return null
+    return distance
+  }
+
+  /** The nearest candidate of one class, and its distance: the building scan
+   * 0x46C8F0 or the vehicle scan 0x46C680, which skips a vehicle of kind 6
+   * first (0x46C742). */
+  const scanOne = (pig: Pig, mount: MountClass): { id: Building['id']; distance: number } | null => {
+    const from = originOf(pig)
+    const side = sideOf(pig)
+    let best: { id: Building['id']; distance: number } | null = null
+    for (const building of buildings) {
+      if (building.mount !== mount) continue
+      if (mount === 'vehicle' && building.kind === UNSCANNED_VEHICLE) continue
+      const distance = candidate(from, pig.heading, side, building, best === null ? SCAN_RANGE : best.distance)
+      if (distance !== null) best = { id: building.id, distance }
+    }
+    return best
+  }
+
   return {
     all: () => buildings,
     occupants: countIn,
-    aboard(id) {
-      const ids: Pig['id'][] = []
-      for (const [pig, step] of held) if (step.building === id) ids.push(pig)
-      return ids
-    },
+    holder,
+    aboard: (id) => listOf(id).map((one) => one.pig),
     inside: insideOf,
     reachable(pig) {
       if (held.has(pig.id)) return null
-      // The pig's own body origin, which is what the exe's position is (0x46C936).
-      const from = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
+      const from = originOf(pig)
       const side = sideOf(pig)
       let best: Building | null = null
       let nearest = SCAN_RANGE
       for (const building of buildings) {
-        const to = mountCentre(building)
-        const distance = scanDistance(from, to)
-        if (distance >= nearest) continue
-        if (countIn(building.id) >= mountRoom(building.mount, building.kind)) continue
-        // **HELD BY THE OTHER SIDE**: refused however much room is left
-        // (0x46CA6B). Empty, or a friend's, it is not.
-        const holding = holder(building.id)
-        if (holding !== null && holding !== side) continue
-        if (!inReach(from, pig.heading, to)) continue
+        const distance = candidate(from, pig.heading, side, building, nearest)
+        if (distance === null) continue
         nearest = distance
         best = building
       }
       return best
     },
+    doorScan(pig) {
+      // The gate 0x46D906..0x46D965: the place made whole against the words the
+      // last frame left; on foot the facing too, which `Pig::Turn` raises the
+      // move byte for (0x46AF86) and a seated pig never does (0x46AF4C..0x46AF6C).
+      const x = Math.trunc(pig.position.x)
+      const z = Math.trunc(pig.position.z)
+      const heading = held.has(pig.id) ? null : pig.heading
+      const kept = scans.get(pig.id)
+      if (kept !== undefined && kept.x === x && kept.z === z && kept.heading === heading) return { ...kept.scan }
+      const building = scanOne(pig, 'building')
+      const vehicle = scanOne(pig, 'vehicle')
+      // Both found: the building kept only when strictly nearer (0x46DB45..0x46DB55).
+      const both = building !== null && vehicle !== null
+      const scan: DoorScan = {
+        building: building === null || (both && building.distance >= vehicle.distance) ? null : building.id,
+        vehicle: vehicle === null || (both && building.distance < vehicle.distance) ? null : vehicle.id
+      }
+      scans.set(pig.id, { scan, x, z, heading })
+      return { ...scan }
+    },
+    goIn(pig, mount, footing) {
+      const step = held.get(pig.id)
+      // The IN arm writes `[pig+0x170]` and appends to the new mount's list, and
+      // calls no remover (0x469FB4..0x469FBA): the building keeps its node.
+      held.set(pig.id, { building: mount.id, footing: step === undefined ? copyLocomotion(footing) : step.footing })
+      addOccupant(pig, mount.id)
+      seatIn(pig, mount)
+      emit({ kind: 'wentIn', pig: pig.id, building: mount.id })
+    },
     enter(pig, footing) {
       const building = this.reachable(pig)
       if (!building) return false
-      held.set(pig.id, { building: building.id, footing: copyLocomotion(footing), side: sideOf(pig) })
+      held.set(pig.id, { building: building.id, footing: copyLocomotion(footing) })
+      addOccupant(pig, building.id)
       // Into the middle of it, where the glide aimed him. He is not drawn from
       // here, so where exactly hardly shows —
       // but the CAMERA still watches this point, and the middle is what reads as
@@ -328,7 +494,8 @@ export function createIndoors(
       return true
     },
     seat(pig, building, footing) {
-      held.set(pig.id, { building: building.id, footing: copyLocomotion(footing), side: sideOf(pig) })
+      held.set(pig.id, { building: building.id, footing: copyLocomotion(footing) })
+      addOccupant(pig, building.id)
       // At the mount's own middle — where the exe's building update seats an
       // occupant (0x4400B0), and where a carrier's passenger rides.
       seatIn(pig, building)
@@ -342,15 +509,25 @@ export function createIndoors(
       building.box.bottom = to.bottom
       for (const rider of everyone) {
         const step = held.get(rider.id)
-        if (!step || step.building !== building.id) continue
-        seatIn(rider, building)
-        rider.position.y += lowered
+        if (!step) continue
+        if (step.building === building.id) {
+          seatIn(rider, building)
+          rider.position.y += lowered
+          continue
+        }
+        // In another building and still on this one's list: this seat runs on
+        // it too (0x4400CE), and the later one in record order wins.
+        const other = byId.get(step.building)
+        if (building.mount !== 'building' || other === undefined || other.mount !== 'building') continue
+        if (!listOf(building.id).some((node) => node.pig === rider.id)) continue
+        seatIn(rider, other)
       }
     },
     leave(pig) {
       const step = held.get(pig.id)
       if (!step) return null
       held.delete(pig.id)
+      removeOccupant(pig.id, step.building)
       pig.position.x = step.footing.x
       pig.position.y = step.footing.y
       pig.position.z = step.footing.z
@@ -382,16 +559,48 @@ export function createIndoors(
       })
     },
     clear(pig) {
-      if (pig) held.delete(pig.id)
-      else held.clear()
+      if (pig) {
+        const step = held.get(pig.id)
+        if (step) removeOccupant(pig.id, step.building)
+        held.delete(pig.id)
+      } else {
+        held.clear()
+        lists.clear()
+      }
     },
     remove(id) {
       const at = buildings.findIndex((one) => one.id === id)
+      const broken = at >= 0 ? buildings[at] : null
       if (at >= 0) buildings.splice(at, 1)
       byId.delete(id)
-      const out: Pig['id'][] = []
-      for (const [pig, step] of held) if (step.building === id) out.push(pig)
-      for (const pig of out) held.delete(pig)
+      const listed = listOf(id).map((one) => one.pig)
+      lists.delete(id)
+      const out: PutOut[] = []
+      for (const pig of listed) {
+        const step = held.get(pig)
+        if (step === undefined) {
+          // On foot: no remover, a hop from where it stands (0x46A5E8..0x46A7B1).
+          out.push({ pig, seated: false, mount: null })
+          continue
+        }
+        if (step.building === id) {
+          held.delete(pig)
+          out.push({ pig, seated: true, mount: null })
+          continue
+        }
+        // Gone on into another mount: off THAT one, and put out from it
+        // (0x46A5BA..0x46A5E3).
+        const other = byId.get(step.building)
+        removeOccupant(pig, step.building)
+        held.delete(pig)
+        if (other === undefined) throw new Error(`pig ${pig} sits in mount ${step.building}, which is off the map`)
+        out.push({ pig, seated: false, mount: mountCentre(other) })
+      }
+      // A broken vehicle clears every pig's `[pig+0x310]` that names it
+      // (0x49A190, 0x49A1A0..0x49A1A8).
+      if (broken !== null && broken.mount === 'vehicle') {
+        for (const kept of scans.values()) if (kept.scan.vehicle === id) kept.scan.vehicle = null
+      }
       return out
     }
   }

@@ -108,7 +108,8 @@ strays is [computer-aim.md](computer-aim.md).
 
 - `[gap]` The pig set aside by a laid charge (`[ai+0x3C8]`, 0x446297), which
   every enemy test skips: [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439).
-- `[gap]` The picker's other callers — facing out of a PILLBOX (0x445037,
-  [#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)), a charge
-  left behind (0x44629D, [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439)).
+- `[exe]` In its own PILLBOX, faced, a pig takes the head of the enemy list
+  (0x445037; [computer-walk.md](computer-walk.md)).
+- `[gap]` The picker's other caller: a charge left behind (0x44629D,
+  [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439)).
   The re-think after moving 5120 (0x444632) is read in senyaak/pigs-disasm#265.

@@ -8,6 +8,7 @@ import type { Carry } from '../doorway'
 import type { EndOfGame } from '../endOfGame'
 import type { Game, Pig } from '../game'
 import type { HandRow } from '../handRow'
+import type { Building } from '../indoors'
 import { TURN_ROW } from '../handRow'
 import { createLocomotion } from '../locomotion'
 import type { LocomotionState } from '../locomotion'
@@ -31,6 +32,14 @@ export interface BattleState {
   /** The DOOR key, latched the same way the jump is: it is answered inside the
    * step rather than wherever the input happened to be read (lib/game/indoors.ts). */
   doorRequested: boolean
+  /** The mount the computer's door request names, latched for the step that
+   * answers it as the key is: the door scan's `[pig+0x314]` for 61,
+   * `[pig+0x310]` for 60 (lib/game/battle/doors.ts, `askDoor`). Null for none. */
+  doorInto: Building | null
+  /** …and the mount a climb started by it is going into, until the clip ends:
+   * the IN arm's `[pig+0x170]` (0x469FB4). Null for a climb the key started,
+   * which takes the door the scan offers at the end. */
+  climbingInto: Building | null
   /** The pig part-way through the getting-IN clip, or null. It is not inside yet
    * — the clip has to run first (`INOUT_CLIP`, lib/game/buildings.ts) — and until
    * it has, nothing drives it and the turn cannot end. */
@@ -194,6 +203,8 @@ export const createState = (
   machineTurn: computer(game.players.indexOf(game.currentPlayer)),
   jumpRequested: false,
   doorRequested: false,
+  doorInto: null,
+  climbingInto: null,
   climbing: null,
   holding: null,
   cardSeconds: 0,

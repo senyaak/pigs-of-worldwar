@@ -110,6 +110,8 @@ export const listenTelemetry = (core: UiCore, bus: BattleBus): void => {
               return order.charge === undefined ? 'fire' : `fire @${order.charge.toFixed(2)}`
             case 'watch':
               return 'watch'
+            case 'door':
+              return `door ${skillTag(order.skill)}`
           }
         })()
         const head =
