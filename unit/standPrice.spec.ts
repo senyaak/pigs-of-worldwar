@@ -102,3 +102,16 @@ test('39 in a BIG_GUN gains 1500 at any range', { tag: '@nodata' }, () => {
   expect(price(39, 3000, { inside: { mount: 'vehicle', kind: 0 } })).toBe(shell + NEAR_3000)
   expect(price(40, 3000, { inside: { mount: 'building', kind: BIG_GUN } })).toBe(1000 + 3200 / 4 + NEAR_3000)
 })
+
+test('#566 R4: for a friend the ball comes before the hands, and the hands before the dart', { tag: '@nodata' }, () => {
+  // exe: ai/scorer-arms.md § Kinds 0x10000 and 0x20000 — the heals priced as
+  // shots: 33 by 5120 / 4 + 1000 lobbed, 52 by row 412's 3840 / 4, 17 by its
+  // row's 0, each + (50 − d / 512) × 100.
+  const friend = { target: { ...pig(1, 0, 3000) } }
+  const ball = price(SKILL.MEDICINE_BALL, 3000, friend)
+  const hands = price(SKILL.HEALING_HANDS, 3000, friend)
+  const dart = price(SKILL.MEDIC_DART, 3000, friend)
+  expect([ball, hands, dart]).toEqual([1280 + 1000 + NEAR_3000, 960 + NEAR_3000, NEAR_3000])
+  expect(ball).toBeGreaterThan(hands)
+  expect(hands).toBeGreaterThan(dart)
+})

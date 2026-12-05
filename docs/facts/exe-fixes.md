@@ -87,7 +87,14 @@ and a mistake in it stops it. The remake handles every defect the same way
   and 1000 less for every friend there. Source: senyaak/pigs-disasm#303; #441.
   Built as the exe has it in `lib/game/healPrice.ts` (#565).
 - **Possibly: plan kind 0x200 compares raw health with points**
-  (0x443589..0x4435BA). Source: senyaak/pigs-disasm#303; #441.
+  (0x443589..0x4435BA). Source: senyaak/pigs-disasm#303; #441. Built as the
+  exe has it in `lib/game/vehiclePrice.ts` (#566).
+- **Possibly: a free, loaded BIG_GUN is priced about 33000 with no distance
+  cap**, so it outprices every other plan anywhere on the map: its rounds'
+  damage is added whole, and the distance costs 5 per 512 at most
+  (0x44308B..0x443104, 0x443277..0x443297). Source: `ai/scorer-arms.md`
+  § What the player sees; #566. Built as the exe has it in
+  `lib/game/buildingPrice.ts`.
 - **Possibly: 62 EJECT PIG leaves the turn clock stopped** for the rest of
   the turn. Source: `turns/clock-hold.md` (#532).
 - **A computer's charge pushed below 0 by its aim error comes back full**:
