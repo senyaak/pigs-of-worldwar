@@ -353,12 +353,12 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   (0x447BDB), is not kept, so kind 0x80 is priced as if it were clear
   (`lib/game/plan.ts`). Its writer's arm, the shot's re-think into the
   buildings after that walk (0x445B8D..0x445BD6, `ai/scorer-arms.md` § The
-  byte `[ai+0x4F8]`), is not built. With the walk refused on the PC, the byte
-  is never set.
+  byte `[ai+0x4F8]`), is not built (#681). With the walk refused on the PC,
+  the byte is never set.
 - `[gap]` 61 asked from inside a vehicle would run the building's arm in
   state 3, which is not read. No arm asks it, since a pig in a standing vehicle
   prices every building 0 (`lib/game/mountTerms.ts`). The battle throws if it
-  is ever asked.
+  is ever asked. The read is senyaak/pigs-disasm#424.
 
 ## The turn round it
 
