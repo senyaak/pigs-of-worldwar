@@ -55,8 +55,12 @@ export interface BoardMount {
 export interface BoardAsk {
   /** The plan's kind: 0x80 into a building, 0x200 into a vehicle. */
   kind: Kind.IntoBuilding | Kind.IntoVehicle
-  /** The plan's building or vehicle. */
-  mount: BoardMount
+  /** Which building or vehicle the plan names: the record's `+8`. */
+  named: BoardMount['id']
+  /** It, as it stands; null when it has been destroyed since the think. The
+   * record keeps the pointer of an object the world step has deleted
+   * (`ai/plan-mount-freed.md` § The pointer outlives the object). */
+  mount: BoardMount | null
   /** What the pig sits in, `[pig+0x2EC]` 4 or 3 and `[pig+0x170]`; null on
    * foot. */
   seat: { mount: MountClass; id: number } | null
@@ -84,6 +88,12 @@ export type BoardAnswer =
    * (`[ai+0x108]`), with `radius`; with `thereDrops` its "there" is −2, the
    * plan dropped for the next, else the walk's answer is handed back. */
   | { kind: 'walk'; to: { x: number; z: number }; radius: number; keep: number; thereDrops: boolean }
+  /** The walk to a mount destroyed since the think: its goal and radius read
+   * out of the freed object (0x445086..0x445103, 0x445236..0x445291). On the
+   * PC the walk refuses every goal, so the arm answers −2 and the plan is
+   * dropped for the next (`ai/plan-mount-freed.md` § The walk's answer on the
+   * PC does not depend on the goal). */
+  | { kind: 'freed' }
 
 /** 0x4AE390 then `movsx`: a coordinate made whole and held to a signed word
  * (0x4450A7..0x4450DD, 0x445257..0x445291). */
@@ -95,9 +105,12 @@ const tentOrShelter = (kind: number): boolean => kind !== BIG_GUN && kind !== PI
 
 /** **Kind 0x80, into a building: 0x444FE0..0x445121.** */
 const intoBuilding = (ask: BoardAsk): BoardAnswer => {
-  const { mount, seat } = ask
+  const { mount, seat, named } = ask
   // In it (state 4, `[pig+0x170]` the record's building; 0x444FEC..0x445003).
-  if (seat !== null && seat.mount === 'building' && seat.id === mount.id) {
+  if (seat !== null && seat.mount === 'building' && seat.id === named) {
+    // The building's finish puts out every pig on its list (0x43F68F →
+    // 0x46A5B0, `[pig+0x170]` = 0 at 0x46A78B), so nobody sits in one destroyed.
+    if (mount === null) throw new Error(`a pig sits in building ${named}, destroyed`)
     // A tent or a shelter: the give-up (0x445005..0x44500E, 0x445057).
     if (tentOrShelter(mount.kind)) return { kind: 'giveUp' }
     // A gun or a pillbox: face (0x445013); a PILLBOX, `[B+0xD4]` 3, takes the
@@ -105,7 +118,8 @@ const intoBuilding = (ask: BoardAsk): BoardAnswer => {
     return { kind: 'face', head: mount.kind === PILLBOX, mask: IN_GUN_MASK }
   }
   // The door scan names it: 61 (0x445065..0x445072).
-  if (ask.doorBuilding === mount.id) return { kind: 'door', skill: BUILDING_DOOR }
+  if (ask.doorBuilding === named) return { kind: 'door', skill: BUILDING_DOOR }
+  if (mount === null) return { kind: 'freed' }
   // The walk, radius half the shape's `+0xC` (0x4450EC..0x44510C); its −1
   // becomes −2 (0x445111..0x445116).
   return {
@@ -119,13 +133,15 @@ const intoBuilding = (ask: BoardAsk): BoardAnswer => {
 
 /** **Kind 0x200, into a vehicle: 0x4451C0..0x4452B6.** */
 const intoVehicle = (ask: BoardAsk): BoardAnswer => {
-  const { mount, seat } = ask
+  const { mount, seat, named } = ask
   // In a vehicle, any (state 3, 0x4451CF): face (0x4451DD), then re-think
-  // with 1 (0x4451ED..0x4451F2).
+  // with 1 (0x4451ED..0x4451F2). The record's vehicle is not read on this
+  // path, standing or destroyed (`ai/plan-mount-freed.md` § Kind 0x200).
   if (seat !== null && seat.mount === 'vehicle') return { kind: 'face', head: false, mask: IN_VEHICLE_MASK }
   // The door scan names it: 60, or 0 with something in hand
   // (0x445200..0x445222).
-  if (ask.doorVehicle === mount.id) return ask.holding ? { kind: 'wait' } : { kind: 'door', skill: VEHICLE_DOOR }
+  if (ask.doorVehicle === named) return ask.holding ? { kind: 'wait' } : { kind: 'door', skill: VEHICLE_DOOR }
+  if (mount === null) return { kind: 'freed' }
   // The walk, radius 0 (0x445289), its answer handed back (0x4452AB).
   return { kind: 'walk', to: { x: word(mount.x), z: word(mount.z) }, radius: 0, keep: mount.id, thereDrops: false }
 }

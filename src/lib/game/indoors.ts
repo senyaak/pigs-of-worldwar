@@ -352,11 +352,35 @@ export function createIndoors(
    * sits at. The angle the clip's end gave it (0x47CB98, 0x47CAE4) never outlives
    * that. Here a mount moves only through `driveTo`, so seating on the way in and
    * on every move is the same thing.
+   *
+   * A pig in a building that is still listed in another it left through 60
+   * (`goIn`) is seated by both, every frame, and stands where the later of the
+   * two in the map's record order puts it (`seatOf`).
    */
   const seatIn = (pig: Pig, building: Building): void => {
-    pig.position.x = building.box.x
-    pig.position.z = building.box.z
-    pig.heading = seatHeading(building)
+    const at = seatOf(pig, building)
+    pig.position.x = at.x
+    pig.position.z = at.z
+    pig.heading = at.heading
+  }
+
+  /**
+   * **Where a pig in `building` ends each frame.** `[exe]` the building's seat
+   * 0x4400B0 seats every pig on its own list that is in a building, with no
+   * test of which (0x4400CE), and the world step runs the buildings' updates in
+   * the object list's order, which is the POG's record order: the later
+   * building's seat is the one left standing (`objects/building-to-vehicle.md`
+   * § A pig listed in two buildings; `objects/load-order.md`). `buildings` is in
+   * record order (`createIndoors`). A vehicle seats only its own.
+   */
+  const seatOf = (pig: Pig, building: Building): { x: number; z: number; heading: number } => {
+    let last = building
+    if (building.mount === 'building') {
+      for (const one of buildings) {
+        if (one.mount === 'building' && listOf(one.id).some((node) => node.pig === pig.id)) last = one
+      }
+    }
+    return { x: last.box.x, z: last.box.z, heading: seatHeading(last) }
   }
 
   const insideOf = (pig: Pig): Building | null => {
@@ -485,9 +509,18 @@ export function createIndoors(
       building.box.bottom = to.bottom
       for (const rider of everyone) {
         const step = held.get(rider.id)
-        if (!step || step.building !== building.id) continue
-        seatIn(rider, building)
-        rider.position.y += lowered
+        if (!step) continue
+        if (step.building === building.id) {
+          seatIn(rider, building)
+          rider.position.y += lowered
+          continue
+        }
+        // In another building and still on this one's list: this seat runs on
+        // it too (0x4400CE), and the later one in record order wins.
+        const other = byId.get(step.building)
+        if (building.mount !== 'building' || other === undefined || other.mount !== 'building') continue
+        if (!listOf(building.id).some((node) => node.pig === rider.id)) continue
+        seatIn(rider, other)
       }
     },
     leave(pig) {

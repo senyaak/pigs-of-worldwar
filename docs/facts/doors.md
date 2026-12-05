@@ -39,12 +39,14 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   computer's 60 from a building runs the vehicle IN arm with no test
   (0x469BF6 → 0x469F21), unseen: the pig is not drawn
   (`objects/building-to-vehicle.md`). `goIn` in `lib/game/indoors.ts`.
-- `[gap]` A building's seat 0x4400B0 seats every pig on its list that is in a
-  building, with no test of which one (0x4400CE). So a pig left on one
-  building's list and sitting in another is seated by both. Which seat wins
-  depends on the two buildings' order in the object list, which is not read
-  (`objects/building-to-vehicle.md` § What is still open). The remake seats a
-  pig only at the mount it sits in (`driveTo` in `lib/game/indoors.ts`).
+- `[exe]` A building's seat 0x4400B0 seats every pig on its list that is in a
+  building, with no test of which one (0x4400CE), every frame (0x43FE43). So a
+  pig left on one building's list and sitting in another is seated by both,
+  and the world step runs them in the object list's order, which for buildings
+  is the POG's record order (0x4A895A; `objects/load-order.md`). The pig ends
+  every frame at the place and facing of whichever of the two the map lists
+  later (`objects/building-to-vehicle.md` § A pig listed in two buildings).
+  `seatOf` in `lib/game/indoors.ts`.
 - `[exe]` **A mount's position is its body's**: the door IN steps to the object's
   position vector `[[obj+0x18]+4]` (vehicle 0x46A031), OUT stands the pig at the
   hull's height `[body+8]` (0x469C7B), and the start-inside scan reads the same

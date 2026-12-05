@@ -59,6 +59,14 @@ and a mistake in it stops it. The remake handles every defect the same way
   These are pinned by `unit/shotWalk.spec.ts` and `unit/grunt.spec.ts`, which
   switch the patch on.
 
+  The walk of a plan into a building or a vehicle destroyed since the think
+  reads its goal and radius out of the freed object (0x445086..0x445103,
+  0x445236..0x445291; `ai/plan-mount-freed.md`). On the PC the walk refuses
+  every goal, so what it reads changes nothing and the plan is dropped for the
+  next. `[exe-fix]` The patch drops it the same, the walk's own −2 for a goal
+  it cannot go to: what a freed object holds is the heap's, not a value any
+  writer gives (`freed` in `lib/game/boardArm.ts`).
+
 ## Defects built as the exe has them
 
 - **The scorer's probe always reads one tile.**

@@ -23,6 +23,7 @@ const TENT_S = 6
 
 const building = (over: Partial<BoardAsk> = {}): BoardAsk => ({
   kind: Kind.IntoBuilding,
+  named: 7,
   mount: { id: 7, kind: BIG_GUN, x: 1000.7, z: -2000.4, radius: 301 },
   seat: null,
   doorBuilding: null,
@@ -33,6 +34,7 @@ const building = (over: Partial<BoardAsk> = {}): BoardAsk => ({
 
 const vehicle = (over: Partial<BoardAsk> = {}): BoardAsk => ({
   kind: Kind.IntoVehicle,
+  named: 9,
   mount: { id: 9, kind: 3, x: 512.9, z: 768.2, radius: 400 },
   seat: null,
   doorVehicle: null,
@@ -111,4 +113,25 @@ test('#438 R2: in a vehicle, any, it faces the target and re-thinks with its sho
   expect(IN_VEHICLE_MASK).toBe(1)
   expect(boardArm(vehicle({ seat: { mount: 'vehicle', id: 9 }, doorVehicle: 9 }))).toEqual({ kind: 'face', head: false, mask: 1 })
   expect(boardArm(vehicle({ seat: { mount: 'vehicle', id: 4 } }))).toEqual({ kind: 'face', head: false, mask: 1 })
+})
+
+test('#438: a building destroyed since the think: the walk, which the PC refuses, drops the plan', { tag: '@nodata' }, () => {
+  // exe: ai/plan-mount-freed.md § Kind 0x80 — the in-it and door tests compare
+  // the record's pointer, which no pig's `[pig+0x170]` or `[pig+0x314]` holds
+  // after the finish (0x43F670, 0x46A78B); the walk then reads the freed object
+  // and on the PC answers −2 whatever it reads (§ The walk's answer on the PC).
+  expect(boardArm(building({ mount: null }))).toEqual({ kind: 'freed' })
+  expect(boardArm(building({ mount: null, seat: { mount: 'building', id: 3 } }))).toEqual({ kind: 'freed' })
+  // …and nobody sits in one: the finish put every occupant out (0x43F68F).
+  expect(() => boardArm(building({ mount: null, seat: { mount: 'building', id: 7 } }))).toThrow()
+})
+
+test('#438: a vehicle destroyed since the think: in a vehicle it still faces, on foot the walk drops it', { tag: '@nodata' }, () => {
+  // exe: ai/plan-mount-freed.md § Kind 0x200 — state 3 faces and re-thinks
+  // with 1 without reading the record's vehicle (0x4451CF..0x4451F2) …
+  expect(boardArm(vehicle({ mount: null, seat: { mount: 'vehicle', id: 4 } }))).toEqual({ kind: 'face', head: false, mask: 1 })
+  // …otherwise the door test fails (cleared at 0x49A1A0) and the walk, refused
+  // on the PC, answers −2.
+  expect(boardArm(vehicle({ mount: null }))).toEqual({ kind: 'freed' })
+  expect(boardArm(vehicle({ mount: null, seat: { mount: 'building', id: 7 } }))).toEqual({ kind: 'freed' })
 })

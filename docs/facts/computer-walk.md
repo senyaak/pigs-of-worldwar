@@ -341,9 +341,14 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
 - `[exe]` On the PC the walk is refused, so a pig whose door is not already in
   reach gives the plan up for the next at once (`ai/executor-arms.md` § What
   the player sees). The specs switch the walk patch on to pin the walk.
-- `[gap]` A plan whose building or vehicle has been broken since the think is
-  given up for the next. What the exe's arm reads of a broken mount was not
-  read.
+- `[exe]` A plan whose building or vehicle has been destroyed since the think
+  keeps a pointer to the freed object. Its in-it and door tests cannot hold,
+  since the finish puts every occupant out and clears every door answer naming
+  it (0x43F670, 0x43F68F, 0x49A1A0), so the arm goes to the walk, which on the
+  PC refuses every goal: the plan is dropped for the next (0x4416E4). Kind 0x200
+  with the pig already in a vehicle faces and thinks again without reading it
+  (0x4451CF). `ai/plan-mount-freed.md`; `freed` in `lib/game/boardArm.ts`. The
+  walk patch drops it the same ([exe-fixes.md](exe-fixes.md)).
 - `[gap]` `[ai+0x4F8]`, the map script's point taken by a shot's walk
   (0x447BDB), is not kept, so kind 0x80 is priced as if it were clear
   (`lib/game/plan.ts`). Its writer's arm, the shot's re-think into the

@@ -268,6 +268,31 @@ test.describe('#438: the door scan a pig keeps, and the list a building keeps', 
     expect(indoors.occupants(TANK.id)).toBe(0)
   })
 
+  test('a pig listed in two buildings sits at the one the map lists later', { tag: '@nodata' }, () => {
+    const FAR_PILLBOX = record(3, 'PILLBOX', 3000, 0)
+    // Into the TENT_S, on into the TANK through 60 (the TENT_S keeps its node),
+    // out of the TANK, and into a PILLBOX: listed in both buildings.
+    const twice = (objects: MapObject[]): Pig => {
+      const { indoors, ours } = field(objects, 1, 1)
+      const pig = ours[0]
+      indoors.seat(pig, mount(indoors, TENT.id), FOOTING)
+      indoors.goIn(pig, mount(indoors, TANK.id), FOOTING)
+      indoors.leave(pig)
+      indoors.seat(pig, mount(indoors, FAR_PILLBOX.id), FOOTING)
+      expect(indoors.inside(pig)?.id).toBe(FAR_PILLBOX.id)
+      expect(indoors.occupants(TENT.id)).toBe(1)
+      return pig
+    }
+    // exe: objects/building-to-vehicle.md § A pig listed in two buildings — both
+    // seats run every frame (0x43FE43 → 0x4400B0, no test of `[pig+0x170]` at
+    // 0x4400CE), in the object list's order, which is the POG's record order
+    // (0x4A895A; objects/load-order.md): the later record's seat is left.
+    const later = twice([TENT, TANK, FAR_PILLBOX])
+    expect([later.position.x, later.position.z]).toEqual([3000, 0])
+    const earlier = twice([FAR_PILLBOX, TENT, TANK])
+    expect([earlier.position.x, earlier.position.z]).toEqual([0, 0])
+  })
+
   test('a pig listed twice is counted twice and put out twice', { tag: '@nodata' }, () => {
     const { indoors, ours } = field([TENT, TANK], 1, 1)
     const pig = ours[0]

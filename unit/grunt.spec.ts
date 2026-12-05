@@ -1409,6 +1409,16 @@ test('#438 R1: "there" drops the plan for the next; the core refuses the walk an
   expect(core.explain?.()?.rung).toBe('board-no-path')
 })
 
+test('#438: the building destroyed since the think: the plan is dropped for the next', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  expect(brain.decide(world({ carrying: [], mounts: [bigGun()] })).kind).toBe('walkPath')
+  // exe: ai/plan-mount-freed.md — the record keeps a pointer to the freed
+  // building; its two tests cannot hold, the walk on the PC answers −2 whatever
+  // it reads, and the turn drops the plan for the next (0x4416E4).
+  brain.decide(world({ carrying: [], mounts: [] }))
+  expect(brain.explain?.()?.rung).toBe('board-freed')
+})
+
 test('#438 R1: in its gun it faces the target, then thinks again', { tag: '@nodata' }, () => {
   const brain = createGruntBrain()
   const gun = bigGun({ aboard: 1, holder: 0 })

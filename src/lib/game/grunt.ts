@@ -577,14 +577,13 @@ export function createGruntBrain(): Brain {
         const kind = entry.deed.kind
         const named = entry.deed.mount
         if (named === null) throw new Error(`a kind-${kind} plan names no mount`)
-        const spot = world.mounts.find((one) => one.id === named.id)
-        // A mount broken since the plan was made: what the exe's arm reads of a
-        // broken mount is not read; the plan is given up for the next, as no path
-        // is (docs/facts/computer-walk.md).
-        if (spot === undefined) return dropPlan('board-gone')
+        // Null: destroyed since the think, the record's pointer left to a freed
+        // object (`ai/plan-mount-freed.md`).
+        const spot = world.mounts.find((one) => one.id === named.id) ?? null
         const inside = me.inside
         const answer = boardArm({
           kind,
+          named: named.id,
           mount: spot,
           seat: inside === null ? null : { mount: inside.mount, id: inside.id },
           doorBuilding: world.doors.building,
@@ -609,6 +608,10 @@ export function createGruntBrain(): Brain {
         }
         if (answer.kind === 'door') return say('door', { kind: 'door', skill: answer.skill })
         if (answer.kind === 'wait') return say('board-wait', { kind: 'watch' })
+        // The walk to a destroyed mount: −2 on the PC whatever it reads, the plan
+        // dropped for the next (0x4416E4; `ai/plan-mount-freed.md`). The walk
+        // patch drops it the same (docs/facts/exe-fixes.md).
+        if (answer.kind === 'freed') return dropPlan('board-freed')
         // The walk: past it, it answers "there" at once (`[ai+0x43C]` below 0,
         // `ai/walk.md` § The walk, step 1) — −2 for a building, the plan kept
         // and nothing done for a vehicle.
@@ -616,7 +619,7 @@ export function createGruntBrain(): Brain {
         armWalked = true
         const order = walkOrder(world, answer.to, answer.radius, answer.keep, {
           mount: kind === Kind.IntoBuilding ? 'building' : 'vehicle',
-          id: spot.id
+          id: answer.keep
         })
         if (order !== null) return say('walk-to-board', order)
         return dropPlan('board-no-path')
