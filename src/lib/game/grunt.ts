@@ -12,7 +12,9 @@
 //      SKIP TURN.
 //   2. the walk the exe's arm for the plan takes — a shot's
 //      (lib/game/shotWalk.ts), a blow's (lib/game/blowWalk.ts), a crate's
-//      (lib/game/crateWalk.ts) — and a blow's own end, its face, strike.
+//      (lib/game/crateWalk.ts) — and a blow's own end, its face, strike;
+//      after a heal by hand, the step back and the re-think
+//      (lib/game/healArm.ts).
 //   3. the plan's weapon not in hand — take it out.
 //   4. a friend on a GUN's firing line — step aside instead of shooting
 //      through him.
@@ -54,6 +56,7 @@ import { gunLineClear } from './gunLine'
 import { GIVE_UP_MASK, Kind, RETRY_MASK, THINK_MASK } from './lister'
 import { lobAim } from './lobAim'
 import type { LobAim } from './lobAim'
+import { BLOWS_MASK, HEALED_MASK, afterHeal } from './healArm'
 import { GRID_STEP } from './pathfind'
 import type { Plan } from './plan'
 import { candidatesOf, planEntry, thinkList } from './plan'
@@ -62,6 +65,7 @@ import type { Entry } from './planList'
 import { shotWalk, walksToShoot } from './shotWalk'
 import { SKILL } from './skills'
 import { solverBearing } from './shotLine'
+import { TurnBit, turnCoin } from './stepBack'
 import { createWalkMemory, dealtBy, fallbackNow, thought as rethought } from './walkMemory'
 import type { RethinkCount } from './walkMemory'
 import { enemyList, giveUp, pickTarget } from './targetPick'
@@ -207,6 +211,16 @@ export function createGruntBrain(): Brain {
    * late drop's gate stays shut (0x441693, 0x44152E) until a re-think's reset
    * clears them (0x444409, 0x444710..0x444722). */
   let fired = false
+  /** `[ai+0x45C]` counted by the heal's arm on 52's FIRE (0x446C84..0x446C8D):
+   * from then on the arm steps back or re-thinks (lib/game/healArm.ts).
+   * Cleared by a re-think's reset (0x444409), as `fired` is. */
+  let handsLaid = false
+  /** `[ai+0x504]`, the turn bit the step back adds when the tile behind is
+   * shut (lib/game/stepBack.ts). The exe tosses it at every reset
+   * (0x444481..0x4444A0); the brain tosses it on the first step back after
+   * one, off its own stream, and holds it to the next: the same coin for the
+   * same span, with no draw where nothing reads it. */
+  let coin: TurnBit | null = null
   /** **WHOM THE TURN IS FOR** (lib/game/targetPick.ts): the enemy list built
    * at the turn's first think, and the target `[ai+0x3C4]`. Held to the
    * handover; the give-up moves it down the list. */
@@ -346,6 +360,8 @@ export function createGruntBrain(): Brain {
         // (0x44444D) and the press (0x444409; 0x444700 clears `[ai+0x460]`).
         dropped = false
         fired = false
+        handsLaid = false
+        coin = null
         return listed(mask)
       }
       /** The list-and-sort alone, with no reset and no count: the think
@@ -386,27 +402,29 @@ export function createGruntBrain(): Brain {
         return null
       }
       /**
-       * **The re-think 0x444740 with kind 0x20000** (`ai/late-drop.md` § The
-       * re-think): what can be used from where the pig stands, on the target.
-       * An empty list (0x444774..0x4447D9) on a friend takes the head of the
-       * enemy list, `[ai+0x4FC]` one back, and the think after it lists with
-       * the full mask with no reset, so the latch stays set; none found there
-       * is SKIP TURN (0x441914). On anything else it is the give-up
-       * 0x449FC0(1): SKIP TURN.
+       * **The re-think 0x444740** with `mask` on the target (`ai/late-drop.md`
+       * § The re-think). An empty list (0x444774..0x4447D9) on a friend takes
+       * the head of the enemy list, `[ai+0x4FC]` one back, and the think after
+       * it lists with the full mask with no reset of its own, so a late
+       * drop's latch set after it stays set; none found there is SKIP TURN
+       * (0x441914). On anything else it is the give-up 0x449FC0(1): SKIP TURN.
        */
-      const standRethink = (): Plan | null => {
-        const stand = listOn(Kind.Stand)
-        if (stand !== null) return stand
+      const rethink = (mask: number): Plan | null => {
+        const found = listOn(mask)
+        if (found !== null) return found
         if (!friendTarget()) {
           spent = true
           return null
         }
         if (rethinks !== null) rethinks = { count: rethinks.count - 1, from: rethinks.from }
         chosen = pickOff(enemies, true)
-        const found = chosen === null ? null : listed(THINK_MASK)
-        if (found === null) spent = true
-        return found
+        const again = chosen === null ? null : listed(THINK_MASK)
+        if (again === null) spent = true
+        return again
       }
+      /** **The re-think with kind 0x20000**: what can be used from where the
+       * pig stands, on the target. */
+      const standRethink = (): Plan | null => rethink(Kind.Stand)
       /**
        * **The give-up 0x449FC0(0)** (`ai/inside.md` § A failed plan, and the
        * give-up): the next target off the list, and a re-think on it with
@@ -558,10 +576,35 @@ export function createGruntBrain(): Brain {
       // **A HEAL, kind 0x10** (0x446BF0; `ai/executor-arms.md` § The arms):
       // 17 MEDIC DART and 33 MEDICINE BALL run the shot's arm 0x445820
       // (0x446C5E..0x446CA7), 52 HEALING HANDS the blow's 0x444CF0
-      // (0x446C6B..0x446C7A). What the arm does once FIRE has been pressed —
-      // the count `[ai+0x45C]` and the step back — is #505's.
+      // (0x446C6B..0x446C7A), and once its FIRE is counted the arm steps
+      // back or thinks again (lib/game/healArm.ts).
       const heal = entry.deed.kind === Kind.Heal
       const byHand = heal && skill === SKILL.HEALING_HANDS
+
+      if (byHand && handsLaid) {
+        const friend = world.field.find((pig) => pig.id === target.id)
+        // A target gone from the field has dropped the plan above.
+        if (friend === undefined) throw new Error('the pig a heal was laid on is not on the field')
+        const tossed = (): TurnBit => {
+          if (coin === null) coin = turnCoin(world.roll())
+          return coin
+        }
+        const next = afterHeal({ mayAct: world.mayAct, me, friend, cells: world.cells(), coin: tossed })
+        if (next.kind === 'stand') return say('heal-stand', { kind: 'watch' })
+        if (next.kind === 'back') {
+          return say('heal-step-back', {
+            kind: 'stepBack',
+            turn: next.turn === null ? 0 : next.turn === TurnBit.Left ? -1 : 1
+          })
+        }
+        // Far enough: the head of the enemy list (0x448F70(pig, 1)) and a
+        // re-think with 0x2053; on a shut tile of its own, the step back's
+        // re-think with the blows on the friend.
+        if (next.kind === 'rethinkHead') chosen = pickOff(enemies, true)
+        plan = rethink(next.kind === 'rethinkHead' ? HEALED_MASK : BLOWS_MASK)
+        freshEntry()
+        return say(next.kind === 'rethinkHead' ? 'heal-rethink' : 'heal-step-back-rethink', { kind: 'watch' })
+      }
 
       // **A BLOW, kind 2** (lib/game/blowWalk.ts): 300 or more off the target
       // the arm walks to it, radius 200, once a plan (0x444EB7..0x444EDD).
@@ -589,6 +632,8 @@ export function createGruntBrain(): Brain {
         // (0x444F82..0x444F96), then the blow (0x444FA5..0x444FB8).
         if (blowTooHigh(me, target)) return dropPlan('blow-too-high')
         if (me.holding !== skill) return say('hold', { kind: 'hold', skill })
+        // 52's FIRE counts `[ai+0x45C]` (0x446C7F..0x446C8D).
+        if (byHand) handsLaid = true
         return pressFire('strike', { kind: 'fire' })
       }
 
@@ -761,6 +806,8 @@ export function createGruntBrain(): Brain {
       cratesCounted = 0
       dropped = false
       fired = false
+      handsLaid = false
+      coin = null
       list = null
       chosen = null
       spent = false

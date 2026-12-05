@@ -277,10 +277,37 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
 - `[exe]` **A heal, kind 0x10** (0x446BF0; `ai/executor-arms.md` § The
   arms): 17 MEDIC DART and 33 MEDICINE BALL run the shot's arm, walk and aim
   and all (0x446C5E..0x446CA7); 52 HEALING HANDS runs the blow's, walking up
-  and striking (0x446C6B..0x446C7A). `lib/game/grunt.ts`. `[gap]` What the
-  arm does once FIRE has been pressed — 52's count of three strikes, the step
-  back within 1536 and the re-think on the picker's head with 0x2053 — is
-  not built ([#505](https://github.com/senyaak/pigs-of-worldwar/issues/505)).
+  and striking (0x446C6B..0x446C7A). `lib/game/grunt.ts`.
+- `[exe]` **After 52's strike the turn goes on**: the heal's arm counts the
+  press, `[ai+0x45C]`, and clears the blow's `[ai+0x460]` (0x446C77..0x446C98).
+  From then on, each exe frame: while the pig may not act (`Pig::MayAct`
+  0x467A10: nothing in hand or 64, in the air, a press or a clip it committed
+  to) it stands (0x446C08..0x446C18); under 1536 (0x600) from the friend,
+  measured in 3-D, it steps back (0x446C1B..0x446C32); from 1536 it takes the
+  head of the enemy list as its target and thinks again with 0x2053, the
+  shots, blows, heals, crates and special kit (0x446C3C..0x446C54;
+  `ai/executor-arms.md` § The arms, 0x446BF0). `lib/game/healArm.ts`, the
+  heal's rung of `lib/game/grunt.ts`, `mayAct` in
+  `lib/game/battle/machineFacts.ts`.
+- `[gap]` `mayAct` asks only the hand, the air and the committed hold; the
+  rest of `Pig::MayAct`'s tests (the game state 8, `[pig+0x1FE]`,
+  `[pig+0x21D]`, `[pig+0x58]`, `[pig+0x384..0x388]`, 0x471FA0) are not
+  modelled (#666).
+- `[exe]` The arm's test of the count for a third press (0x446C93) is never
+  met: the arm reaches the blow only with the count at 0 (0x446BFE..0x446C00)
+  and every reset clears it (0x444409), so the hands are laid on once a plan.
+  17 never steps back, as the fire does not count an unaimed weapon's press
+  (`ai/fire.md` § 6, 0x448E54), and 33 is excepted by name (0x446C02).
+- `[exe]` **The step back** (0x44A9E0, `ai/executor-arms.md` § The arms):
+  with the pig's own tile water, a wall or a mine it thinks again with the
+  blows alone, 2, which on a friend lists nothing and so takes the head of the
+  enemy list (0x44A9F5..0x44AACC); otherwise BACK when the tile 768 straight
+  behind it is open, and BACK with a turn when it is shut, LEFT or RIGHT by a
+  coin each reset tosses (0x44AADB..0x44AC04, 0x444481..0x4444A0). The brain
+  tosses the coin on the first step back after a reset, off its own stream,
+  and keeps it to the next. `lib/game/stepBack.ts`; the hands' `stepBack`
+  order holds the keys one exe frame and the seat asks again with no mull
+  (`lib/game/actuator.ts`, `mullBefore` in `lib/game/battle/machine.ts`).
 - `[exe]` No plan is ever of kind 4: the scorer gives kind 4 no price
   (0x442609..0x442623 → 0x443F67) and keeps only a record priced above 0
   (0x443F85; `ai/skill-choice.md`, "Kind 4 has no arm in the scorer"), so its
@@ -325,6 +352,7 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   refuses that plan with an error.
 - `[gap]` The give-up leaves the pig standing with SKIP TURN in hand,
   unpressed, when the last key the turn stored was FIRE (`ai/late-drop.md`
-  § `[ai+0x440]` at the give-up's FIRE). That needs a re-think after a press —
-  the jetpack's landing or a heal with 52 — and the brain makes neither yet,
-  so it always presses the card.
+  § `[ai+0x440]` at the give-up's FIRE). That needs a re-think after a press
+  with no other word stored since — the jetpack's landing, or a step back
+  that finds the pig's own tile shut on the frame after 52's strike — and the
+  brain keeps no stored word, so it always presses the card.

@@ -13,6 +13,7 @@ import { feetDownAt } from '../locomotion'
 import { cellsOf, cornerOf, isOpen } from '../mapCells'
 import { pathFieldOf } from '../pathField'
 import type { BattleCore } from './core'
+import { committed } from './waits'
 
 /** The tile the scorer's probe reads on both axes, 32 (`ai/scorer.md`
  * § The probe), and half a tile, its middle. */
@@ -21,6 +22,10 @@ const TILE_HALF = 256
 /** A tile's mine bit, 0x40, which the live mines answer instead of the file
  * (lib/game/mines.ts). */
 const MINE_BIT = 0x40
+
+/** 64 BINOCULARS in hand, which `Pig::MayAct` refuses as it refuses an
+ * empty hand (`[pig+0x2F4]` 0x40, 0x467A49). */
+const BINOCULARS = 64
 
 /** The clips 0x470160 answers swimming for: 5, 6 and 0x4A (0x470171..0x470185;
  * `ai/fire.md` § 1. Swimming). */
@@ -63,6 +68,14 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
       mapId: core.mapId ?? 0,
       patches: core.patches,
       previous,
+      // `Pig::MayAct` 0x467A10 (`weapons/fire/may-act.md`): a hand that holds
+      // something but 64 (0x467A49), feet not in the air (0x467A28), no press
+      // or clip it committed to (0x467AA4).
+      mayAct:
+        acting.holding !== null &&
+        acting.holding !== BINOCULARS &&
+        state.loco.airborne === null &&
+        !committed(core),
       acting: {
         id: acting.id,
         x: acting.position.x,

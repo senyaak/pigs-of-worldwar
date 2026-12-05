@@ -99,6 +99,10 @@ strays is [computer-aim.md](computer-aim.md).
   § The price of a heal has it, and the crates. A list that comes out empty
   on a friend gives way to the head of the enemy list (0x4418CD..0x44190B;
   `lib/game/grunt.ts`).
+- `[exe]` After laying its hands on the friend, the medic takes the head of
+  the enemy list once it has stepped back 1536 from it (0x448F70(pig, 1) at
+  0x446C44; [computer-walk.md](computer-walk.md) § A blow's walk and a
+  crate's).
 
 ## Not built yet
 
@@ -106,7 +110,5 @@ strays is [computer-aim.md](computer-aim.md).
   every enemy test skips: [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439).
 - `[gap]` The picker's other callers — facing out of a PILLBOX (0x445037,
   [#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)), a charge
-  left behind (0x44629D, [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439)),
-  a heal done (0x446C44, after the heal's FIRE,
-  [#505](https://github.com/senyaak/pigs-of-worldwar/issues/505)).
+  left behind (0x44629D, [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439)).
   The re-think after moving 5120 (0x444632) is read in senyaak/pigs-disasm#265.

@@ -168,6 +168,15 @@ export interface AiFacts {
   /** How the last order ended — `blocked` is the world saying no, and the
    * cue to think of something else. Null before the first order finishes. */
   previous: Outcome | null
+  /**
+   * **`Pig::MayAct` 0x467A10** as the engine can answer it
+   * (`weapons/fire/may-act.md`): the pig has something in hand other than 64
+   * BINOCULARS (0x467A49), is not in the air (0x467A28), and is not held by a
+   * press or a clip it committed to (a shot pending, 0x467AA4;
+   * lib/game/battle/waits.ts, `committed`). The heal's arm stands while it is
+   * false (0x446C08..0x446C18; lib/game/grunt.ts).
+   */
+  mayAct: boolean
   /** The pig being played: where it stands, what it holds, what it carries
    * — and where the weapon POINTS (aim units, lib/game/aim.ts), because a
    * brain that wants a different pitch has to know the one it has. */
