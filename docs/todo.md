@@ -40,7 +40,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 
 - [ai-after-the-rewrite.md](todo/ai-after-the-rewrite.md) — the freeze, a foe as an obstacle, the plan's cost
 - [ambience.md](todo/ambience.md) — the distant battle and the birds must sound off-screen
-- [b16-read-not-built.md](todo/b16-read-not-built.md) — the BIG_GUN's shells 40..44, and the shells drawn in flight
+- [b16-read-not-built.md](todo/b16-read-not-built.md) — the BIG_GUN's shells 40, 42, 43 and 44, and the shells drawn in flight
 - [b18-level2-dead-skills.md](todo/b18-level2-dead-skills.md) — the jetpack's burst camera and sounds, the suicide camera
 - [b22-what-is-left-to-read.md](todo/b22-what-is-left-to-read.md) — the fire table's build list: the rest of 34, 23, and small threads
 - [b23-hero-kit.md](todo/b23-hero-kit.md) — 59 the cluster air strike
@@ -53,7 +53,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [frontend-open-threads.md](todo/frontend-open-threads.md) — the campaign screens' loose threads
 - [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) — VOLUME CONTROL, CONTROLLER SETUP, CREDITS, the quit confirms
 - [frontend-particles.md](todo/frontend-particles.md) — steam, sparks and sparkles on the menus
-- [gas-family.md](todo/gas-family.md) — MADNESS's effects, FREEZE's edges, the gas shell, the AI and plumes
+- [gas-family.md](todo/gas-family.md) — MADNESS's effects, FREEZE's edges, the AI and plumes
 - [getting-inside.md](todo/getting-inside.md) — the barrel camera, driving and EJECT
 - [objectives-machine.md](todo/objectives-machine.md) — the medal arms, opcode 7, record links, carriers that cannot finish yet
 - [sergeant-medals.md](todo/sergeant-medals.md) — the medal economy and the sergeant's lines that hang off it

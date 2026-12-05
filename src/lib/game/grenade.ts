@@ -213,8 +213,11 @@ export interface Lob {
    * destructor arm spawns one last cloud with **no 0x54 blast at all** — the
    * row's `damage` is the cloud's flat contact figure, not a burst's, and its
    * +0x08 force is nil, so the gas pushes nobody (`weapons/gas.md` in the
-   * disasm repo, 2026-08-27, § FREEZE and § MADNESS). `lib/game/gas.ts` is the stream;
-   * `lobs.ts` branches on this at the one detonation seam.
+   * disasm repo, 2026-08-27, § FREEZE and § MADNESS). 41 GAS SHELL streams the
+   * poison's clouds too, and its destructor is one last 0x5E off its own row
+   * (`weapons/artillery.md` § The six shells, 0x4366D6, 0x4344F4).
+   * `lib/game/gas.ts` is the stream; `lobs.ts` branches on this at the one
+   * detonation seam.
    */
   gas?: GasCloud
   /**
@@ -522,6 +525,28 @@ const LOBS: Record<number, Lob> = {
    * — and plays **13, `E_1000P`**, at 100/100 (0x434D67).
    */
   39: { id: 394, kind: 6, speed: 500, fuse: 0, arming: 5, damage: 7680, blast: 2048, force: 3900, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: false, effect: 0x4e },
+  /**
+   * **41 GAS SHELL — the BIG_GUN's poison shell**, one in every gun's magazine
+   * (lib/game/buildings.ts) and fired from its seat only, by the arm 39 shares
+   * (0x47B456). `weapons/artillery.md` § The six shells is the read.
+   *
+   * Record +0x10 is 0x188 = 392, kind **4** (row 0x4C20D0): speed 300, +0x04
+   * 2048 (the last cloud's reach), +0x08 2600 (a force no gas cloud pushes
+   * with: the phantom of ids 0x5D..0x60 is built with its push flag clear,
+   * `weapons/fire/phantom-sweep.md`), **1920 — fifteen points**, two frames of
+   * arming over a +0x1C of 0 and no fuse, so it goes off on contact; and
+   * unlike 39 its **+0x1D is 1**, so a second FIRE press sets it off in the
+   * air. The 0.0999 material, and the gauge (record 41 at 0x4D7FD0, +0x14).
+   *
+   * It STREAMS in flight like the POISON canister: the every-5th-frame block
+   * lets kind 4 through (0x436594, `ebp` = 4 from 0x43631E) and its byte map
+   * sends it to the canister's own arm 0x4366D6, so from frame 15 a 0x5E
+   * cloud goes every 5th frame with kind 28's numbers, and BG_GAS starts
+   * (lib/game/gas.ts). Its destructor (0x4344F4) is one more 0x5E — with this
+   * row's own numbers, so 2048 of reach — and **13, `E_1000P`**, at 100/100
+   * through the shells' shared tail (0x434D2D..0x434D69): no 0x54.
+   */
+  41: { id: 392, kind: 4, speed: 300, fuse: 0, arming: 2, damage: 1920, blast: 2048, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: true, gas: GasCloud.Poison },
   /**
    * **38 SUPER TNT — the biggest thing in the game, and the exe's own name for
    * it.** The repo called it FIRECRACKER for months off its ART name

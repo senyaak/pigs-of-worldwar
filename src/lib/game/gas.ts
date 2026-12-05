@@ -40,6 +40,15 @@
 // of a madness canister — the pop (0x432D0E) or the sinking (0x437D70) —
 // RELEASES every pig, which is what sets the caught ones running.
 //
+// The BIG_GUN's 41 GAS SHELL streams too (`weapons/artillery.md` § The six
+// shells): the every-5th-frame block lets kind 4 through and sends it to the
+// POISON's own arm 0x4366D6, which spawns its 0x5E with kind 28's numbers
+// hard-wired (0x4C2494..0x4C249C) — so a shell's stream is the canister's,
+// cloud for cloud. Its destructor (0x4344F4) is one more 0x5E, but off the
+// SHELL's own row, 2048 of reach, and the shells' boom E_1000P rather than the
+// canister's pop; the touch is the 0x5E arm's, so fifteen once per throw
+// however many of its clouds a pig stands in.
+//
 // The read end to end is `weapons/gas.md` in the disasm repo (2026-08-27).
 // Pigs only: whether a dummy answers a 0x5E is unread, and a dummy takes no
 // turns to be poisoned on.
@@ -47,7 +56,7 @@
 // Pure, game space (Y-down), like the rest of lib/game.
 
 import { blastRange, blastShare, lobOf } from './grenade'
-import type { Lobbed } from './grenade'
+import type { Lob, Lobbed } from './grenade'
 import { GasCloud } from './gasCloud'
 import { fromExeFrames } from './ballistics'
 import { DAMAGE_UNIT } from './projectile'
@@ -56,6 +65,7 @@ import { originY } from './body'
 import type { Emit } from './events'
 import type { Pig } from './game'
 import type { Madness } from './madness'
+import { SKILL } from './skills'
 
 /** The frame of the flight the valve opens on (0x4365ba's compare). */
 export const GAS_OPEN_FRAMES = 15
@@ -67,6 +77,26 @@ export const GAS_PUFF_FRAMES = 5
  * on (lib/game/reaction.ts). The clip index is the exe's own, off the call site the way
  * every entry of ANIM is (lib/game/locomotion.ts). */
 export const SNEEZE_CLIP = 37
+
+/**
+ * The row a STREAMED cloud is spawned with — not always the projectile's own.
+ * The POISON's arm reads kind 28's row hard-wired (0x4366EF..0x4366FD read
+ * 0x4C2494, 0x4C2498 and 0x4C249C), and the GAS SHELL is sent to that arm
+ * (byte map 0x436D08: kind 4 takes slot 0 and kind 28 slot 3, and both slots
+ * of the table 0x436CF4 are 0x4366D6), so a shell's
+ * stream is the canister's 512 and 1920. The FREEZE's and MADNESS's arms read
+ * the projectile's own row (0x436649, 0x436692). The pop is always the
+ * projectile's own (`pop` below).
+ */
+export function streamRow(row: Lob): Lob {
+  if (row.gas !== GasCloud.Poison) return row
+  const poison = lobOf(SKILL.POISON_GAS)
+  if (poison === null) {
+    console.warn('gas: the POISON canister has no row to stream with')
+    return row
+  }
+  return poison
+}
 
 export interface GasWorld {
   pigs: () => Pig[]
@@ -85,8 +115,9 @@ export interface Gas {
    * cloud go every 5th frame after, each cloud sweeping once as it is born.
    */
   stream(shot: Lobbed): void
-  /** The fuse ran out (or the hand detonated it): one last cloud and the pop
-   * — INSTEAD of a blast, which is the exe's own shape. */
+  /** The fuse ran out, the shell touched, or the hand detonated it: one last
+   * cloud off the projectile's own row and the pop — INSTEAD of a blast,
+   * which is the exe's own shape. */
   pop(shot: Lobbed): void
   /** Water doused it mid-stream: the valve is forgotten, nothing more comes.
    * The pop never happens — lobs.ts never detonates a doused thing. */
@@ -122,10 +153,10 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
     if (held !== null) emit({ kind: 'madLoose', pig: held.id })
   }
 
-  /** One cloud, born at the canister's own spot: the picture, then the sweep. */
-  const puff = (shot: Lobbed): void => {
-    const row = lobOf(shot.skill)
-    if (!row || row.gas === undefined) return
+  /** One cloud, born at the canister's own spot with `row`'s numbers: the
+   * picture, then the sweep. */
+  const puff = (shot: Lobbed, row: Lob): void => {
+    if (row.gas === undefined) return
     const cloud = row.gas
     const at = { x: shot.x, y: shot.y, z: shot.z }
     emit({ kind: 'gasPuffed', at, cloud })
@@ -176,8 +207,18 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
     }
   }
 
+  /** `shot`'s own row, or null, said, when it has none to puff with. */
+  const rowOf = (shot: Lobbed): Lob | null => {
+    const row = lobOf(shot.skill)
+    if (row === null) console.warn(`gas: skill ${shot.skill} streams and has no row`)
+    return row
+  }
+
   return {
     stream(shot) {
+      const own = rowOf(shot)
+      if (own === null) return
+      const row = streamRow(own)
       const open = fromExeFrames(GAS_OPEN_FRAMES)
       if (shot.age < open) return
       let due = valves.get(shot.id)
@@ -188,7 +229,7 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
         due = open
       }
       while (shot.age >= due) {
-        puff(shot)
+        puff(shot, row)
         due += fromExeFrames(GAS_PUFF_FRAMES)
       }
       valves.set(shot.id, due)
@@ -199,8 +240,9 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
       // frame after it is born — so a pig only that last cloud catches runs at
       // once, and is not the one handed the camera.
       releaseFor(shot)
-      puff(shot)
-      emit({ kind: 'gasPopped', at: { x: shot.x, y: shot.y, z: shot.z } })
+      const row = rowOf(shot)
+      if (row !== null) puff(shot, row)
+      emit({ kind: 'gasPopped', at: { x: shot.x, y: shot.y, z: shot.z }, skill: shot.skill })
       valves.delete(shot.id)
       serviced.delete(shot.id)
     },

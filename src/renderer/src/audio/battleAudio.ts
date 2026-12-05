@@ -263,8 +263,10 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // The gas canister's own end: not a blast — the exe's destructor arm
       // plays I_BULIT1 at HALF volume and nothing else (0x432d83). The touch
       // needs no line of its own here: its fifteen rides `damaged` and
-      // squeals like any hit.
-      gasPopped: () => playCue(bank(), BATTLE_SOUNDS.gasPop),
+      // squeals like any hit. The BIG_GUN's GAS SHELL ends through the shells'
+      // shared tail instead, E_1000P at 100/100 (0x434D2D..0x434D69).
+      gasPopped: ({ skill }) =>
+        playCue(bank(), skill === SKILL.GAS_SHELL ? BATTLE_SOUNDS.shellBlast : BATTLE_SOUNDS.gasPop),
 
       // ——— the frame ———
       // A hoof landing. WHEN is the clip's own key-frame event
