@@ -62,6 +62,7 @@ const facts = (field: PathField, rank = 0, seen: { foes?: Seen[]; friends?: Seen
   // The walk's patch on (lib/game/walkPatch.ts): the search runs.
   patches: { walk: true },
   previous: null,
+  mayAct: true,
   acting: {
     id: 0,
     x: FROM.x,

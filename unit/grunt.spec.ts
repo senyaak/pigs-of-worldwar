@@ -133,6 +133,8 @@ const world = (over: {
   handovers?: number
   /** The patches on: the walk's unless a test plays the shipped core. */
   patches?: Patches
+  /** `Pig::MayAct` (lib/game/ai.ts): free to act unless a test holds it. */
+  mayAct?: boolean
 }): AiWorld => {
   const patches = over.patches ?? WALK_PATCH
   const at = over.at ?? { x: 0, z: 0 }
@@ -170,6 +172,8 @@ const world = (over: {
   // 0.5 is the NEUTRAL roll unless a test rigs one.
   roll: over.roll ?? (() => 0.5),
   previous: over.previous ?? null,
+  // `Pig::MayAct`: a pig free to act unless a test holds it.
+  mayAct: over.mayAct ?? true,
   acting: {
     id: 0,
     x: at.x,
@@ -1181,4 +1185,119 @@ test('#565 R2: a medic heals a hurt friend — the MEDIC DART through the shot�
   expect(listed(thinker)).toEqual([[SKILL.MEDIC_DART, 175]])
   expect(handsTo(brain, scene)).toEqual({ kind: 'hold', skill: SKILL.MEDIC_DART })
   expect(brain.explain?.()?.chose?.kind).toBe(Kind.Heal)
+})
+
+/**
+ * **#505: a heal by hand, past its strike.** A MEDIC with 52 HEALING HANDS
+ * and a rifle, a hurt friend up +z, and an enemy beyond the picker's first
+ * stage, 4144 (lib/game/targetPick.ts), so the medic's own stage takes the
+ * friend at 60% or under. The walk's patch is on (`WALK_PATCH`): 1000 off,
+ * the blow's arm walks to the friend first.
+ */
+const MEDIC_HANDS = {
+  rank: 12,
+  carrying: [
+    { skill: SKILL.HEALING_HANDS, amount: UNLIMITED },
+    { skill: SKILL.RIFLE, amount: UNLIMITED }
+  ],
+  friends: [{ x: 0, y: 0, z: 1000, health: 10 }],
+  friendCeiling: 80,
+  foes: [foe({ z: 5000 })],
+  cells: OPEN_CELLS
+}
+
+/** Where the walk to strike left the medic: 150 short of the friend. */
+const STRUCK_AT = { x: 0, z: 850 }
+
+/** A brain that has walked up to the friend and laid its hands on it. */
+const healedBy = (over: Parameters<typeof world>[0] = {}): ReturnType<typeof createGruntBrain> => {
+  const brain = createGruntBrain()
+  // exe: ai/executor-arms.md § The arms, 0x444CF0 — 300 or more off the
+  // blow's arm walks (0x444EB7..0x444EDD); 52 runs it (0x446C6B..0x446C7A).
+  expect(brain.decide(world({ ...MEDIC_HANDS, ...over })).kind).toBe('walkPath')
+  const there = { ...MEDIC_HANDS, ...over, at: STRUCK_AT }
+  expect(brain.decide(world(there))).toEqual({ kind: 'hold', skill: SKILL.HEALING_HANDS })
+  expect(brain.decide(world({ ...there, holding: SKILL.HEALING_HANDS }))).toEqual({ kind: 'fire' })
+  return brain
+}
+
+test('#505 R2: after the heal it steps back, BACK while the tile behind is open', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x446BF0 — 52's FIRE counts
+  // `[ai+0x45C]` (0x446C77..0x446C98); with it set, under 0x600 of the friend
+  // the step back 0x44A9E0(record, 0) (0x446C1B..0x446C32), which answers
+  // BACK when the tile 768 behind is open (0x44AADB..0x44AC04).
+  const brain = healedBy()
+  const after = world({ ...MEDIC_HANDS, at: STRUCK_AT, holding: SKILL.HEALING_HANDS })
+  expect(brain.decide(after)).toEqual({ kind: 'stepBack', turn: 0 })
+  expect(brain.explain?.()?.rung).toBe('heal-step-back')
+  // …and every frame after it while it is near: never a second strike
+  // (the count is tested for 3 at 0x446C93, never met).
+  expect(brain.decide(world({ ...MEDIC_HANDS, at: { x: 0, z: 0 }, holding: SKILL.HEALING_HANDS }))).toEqual({
+    kind: 'stepBack',
+    turn: 0
+  })
+})
+
+test('#505 R2: with the tile behind shut it turns too, the way a coin at its think chose', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, the step back — BACK with
+  // `[ai+0x504]` when the tile 768 behind is shut (0x44ABFE..0x44AC04);
+  // `[ai+0x504]` is 8 on an odd `rand`, 4 on an even one (0x444481..0x4444A0),
+  // and bit 4 is LEFT, bit 8 RIGHT (ai/fire.md, 0x492BEF..0x492C8D). Facing
+  // +z at z 850, the tile 768 behind is row 32 (z 82); its own is row 33.
+  const shut: MapCells = { flags: (_tx, tz) => (tz === 32 ? 0x80 : 0), height: () => 0 }
+  for (const [roll, turn] of [[0, -1], [0.75, 1]] as const) {
+    const brain = healedBy({ cells: shut })
+    const after = { ...MEDIC_HANDS, cells: shut, at: STRUCK_AT, holding: SKILL.HEALING_HANDS }
+    expect(brain.decide(world({ ...after, roll: () => roll }))).toEqual({ kind: 'stepBack', turn })
+    // The coin is the think's, held until the next reset, whatever the
+    // stream says now.
+    expect(brain.decide(world({ ...after, roll: () => 0.75 - roll }))).toEqual({ kind: 'stepBack', turn })
+  }
+})
+
+test('#505 R2: farther than 0x600 it takes the head of the enemy list and thinks again with 0x2053', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x446BF0 — at 0x600 or more from
+  // the friend (0x4A8800, 0x446C27) the picker's head 0x448F70(pig, 1) and
+  // a re-think with 0x2053 (0x446C3C..0x446C54): the enemy, and the shots
+  // at it.
+  const brain = healedBy()
+  // 1536 from the friend at z 1000.
+  const off = world({ ...MEDIC_HANDS, at: { x: 0, z: 1000 - 0x600 }, holding: SKILL.HEALING_HANDS })
+  expect(brain.decide(off)).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('heal-rethink')
+  expect(brain.explain?.()?.candidates.map((one) => [one.kind, one.skill, one.at?.x, one.at?.z])).toEqual([
+    [Kind.Shot, SKILL.RIFLE, 0, 5000]
+  ])
+  // One unit nearer and it is still stepping back.
+  const near = healedBy()
+  const inside = world({ ...MEDIC_HANDS, at: { x: 0, z: 1000 - 0x600 + 1 }, holding: SKILL.HEALING_HANDS })
+  expect(near.decide(inside)).toEqual({ kind: 'stepBack', turn: 0 })
+})
+
+test('#505 R2: on water, a wall or a mine of its own the step back thinks again instead', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, the step back — with its second
+  // argument 0 and the pig's own tile water, a wall or a mine, a re-think
+  // with 2, the blows (0x44A9F5..0x44AACC); on the friend that lists nothing,
+  // and an empty list on a friend takes the head of the enemy list and thinks
+  // with the full mask (ai/late-drop.md § An empty list, 0x4447B0..0x4447CB).
+  // The medic's own tile is row 33 (z 850).
+  for (const flags of [0x80, 0x40, 0x04]) {
+    const own: MapCells = { flags: (_tx, tz) => (tz === 33 ? flags : 0), height: () => 0 }
+    const brain = healedBy({ cells: own })
+    expect(brain.decide(world({ ...MEDIC_HANDS, cells: own, at: STRUCK_AT, holding: SKILL.HEALING_HANDS }))).toEqual({
+      kind: 'watch'
+    })
+    expect(brain.explain?.()?.rung).toBe('heal-step-back-rethink')
+    expect(brain.explain?.()?.candidates.map((one) => [one.kind, one.at?.z])).toEqual([[Kind.Shot, 5000]])
+  }
+})
+
+test('#505 R2: while it may not act the heal’s arm stands', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x446BF0 — no `Pig::MayAct`, 0
+  // (0x446C08..0x446C18): nothing until the pig is its own again.
+  const brain = healedBy()
+  const after = { ...MEDIC_HANDS, at: STRUCK_AT, holding: SKILL.HEALING_HANDS }
+  expect(brain.decide(world({ ...after, mayAct: false }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('heal-stand')
+  expect(brain.decide(world(after))).toEqual({ kind: 'stepBack', turn: 0 })
 })

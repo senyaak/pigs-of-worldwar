@@ -44,6 +44,14 @@ export type Order =
    * answers "there" wherever it stopped.
    */
   | { kind: 'walkPath'; points: { x: number; z: number }[]; radius: number; step: number }
+  /**
+   * **One exe frame of the computer's step back** (lib/game/stepBack.ts): the
+   * BACK key held, with the LEFT key (−1) or the RIGHT key (+1) or neither,
+   * the input word the exe's arm answers for that frame (0x44A9E0). Done when
+   * the frame is spent; the keys stay down until the next order takes the
+   * hands, which for a brain in this process is the next step.
+   */
+  | { kind: 'stepBack'; turn: -1 | 0 | 1 }
   /** Turn on the spot to face a heading, radians in the engine's own frame
    * (0 is +z, positive toward +x — lib/game/movement.ts). */
   | { kind: 'turnTo'; heading: number }

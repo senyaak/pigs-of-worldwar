@@ -8,7 +8,8 @@
 
 import { test, expect } from '@playwright/test'
 
-import { machineStep, takeAnswer } from '../src/lib/game/battle/machine'
+import { machineStep, mullBefore, takeAnswer } from '../src/lib/game/battle/machine'
+import { AI_FUSE_SECONDS, AI_MULL_SECONDS } from '../src/lib/game/ai'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import type { Pig } from '../src/lib/game/game'
 import type { Order } from '../src/lib/game/orders'
@@ -156,4 +157,15 @@ test('the brain’s half of the gate comes with each decision', { tag: '@nodata'
   const { core, pig } = seat({ lateDroppable: true, answer })
   takeAnswer(core, pig, 0.04)
   expect(core.state.lateDroppable).toBe(false)
+})
+
+test('#505 R2: a frame of the step back is followed by the next with no mull', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, the step back — 0x44A9E0 answers
+  // its word on every step the heal's arm runs (0x446C32), so the seat asks
+  // again at once after one, as after a walk that ended well.
+  expect(mullBefore('stepBack', 'done', false)).toBe(0)
+  expect(mullBefore('walkPath', 'done', false)).toBe(0)
+  expect(mullBefore('watch', 'done', false)).toBe(AI_MULL_SECONDS)
+  expect(mullBefore('fire', 'done', false)).toBe(AI_MULL_SECONDS)
+  expect(mullBefore('stepBack', 'done', true)).toBe(AI_FUSE_SECONDS)
 })

@@ -11,6 +11,7 @@ import { test, expect } from '@playwright/test'
 import { ARRIVE_WITHIN, AIM_WITHIN, STUCK_SECONDS, createActuator, turnRadius } from '../src/lib/game/actuator'
 import type { Order } from '../src/lib/game/orders'
 import { TURN_SPEED } from '../src/lib/game/locomotion'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { walkSpeed } from '../src/lib/game/movement'
 import { GRUNT_WALK_GRANT } from '../src/lib/game/walkGrant'
 
@@ -218,4 +219,28 @@ test('a gun answers the press itself: no gauge, one press, straight out', { tag:
   expect(b.actuator.idle()).toBe(true)
   expect(b.actuator.outcome()).toBe('done')
   expect(b.fires.map((f) => f.pressed)).toEqual([true, false])
+})
+
+test('#505 R2: stepBack holds BACK and its turn key for one exe frame, and the next order lets go', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, the step back — 0x44A9E0 answers
+  // the frame's input word, BACK (2) with a turn bit or none, once an exe
+  // frame (ai/walk.md § The turn: the input routine is asked once a step).
+  const b = bench()
+  b.actuator.take({ kind: 'stepBack', turn: -1 })
+  b.tick()
+  expect(b.last).toMatchObject({ walk: -1, turn: -1 })
+  let ticks = 1
+  while (!b.actuator.idle()) {
+    b.tick()
+    ticks++
+  }
+  expect(b.actuator.outcome()).toBe('done')
+  // One exe frame, 1/25 s, of the bench's 1/60 steps.
+  expect(ticks).toBe(Math.ceil(FRAME_SECONDS / STEP - 1e-9))
+  // The keys stay down past it, so the next frame's word follows with no gap…
+  expect(b.last).toMatchObject({ walk: -1, turn: -1 })
+  expect(b.pig.z).toBeLessThan(0)
+  // …and whatever order comes next starts from still legs.
+  b.actuator.take({ kind: 'watch' })
+  expect(b.last).toMatchObject({ walk: 0, turn: 0 })
 })

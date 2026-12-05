@@ -100,6 +100,8 @@ export const listenTelemetry = (core: UiCore, bus: BattleBus): void => {
                 ? 'walkPath nowhere'
                 : `walkPath ${last.x.toFixed(0)},${last.z.toFixed(0)} legs ${order.points.length - 1}`
             }
+            case 'stepBack':
+              return order.turn === 0 ? 'stepBack' : `stepBack turn ${order.turn}`
             case 'turnTo':
               return `turnTo ${order.heading.toFixed(2)}`
             case 'aimTo':

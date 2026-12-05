@@ -5,7 +5,9 @@
 import { AI_FUSE_SECONDS, AI_MULL_SECONDS, AI_START_SECONDS, lateInTurn } from '../ai'
 import type { Pig } from '../game'
 import { isDead } from '../health'
+import type { Outcome } from '../actuator'
 import { passOrder } from '../orders'
+import type { Order } from '../orders'
 import type { BattleCore } from './core'
 import { factsFor } from './machineFacts'
 
@@ -55,6 +57,23 @@ export const takeAnswer = (core: BattleCore, pig: Pig, step: number): void => {
   // 904 decisions in a 185-second battle, measured before the reset.
   state.mullSeconds = 0
   actuator.step(step)
+}
+
+/**
+ * **How long the seat mulls before the next ask**, after the last order.
+ *
+ * - None while the machine's own grenade is live (`AI_FUSE_SECONDS`).
+ * - None after a walk that ended well: a route is ONE plan, and it chains
+ *   into the next corner with no mull at all.
+ * - None after a frame of the step back: the exe's arm answers its word once
+ *   an exe frame (`ai/executor-arms.md` § The arms, the step back, 0x44A9E0),
+ *   and the next frame's word is owed on the next step (lib/game/stepBack.ts).
+ * - `AI_MULL_SECONDS` after anything else.
+ */
+export const mullBefore = (lastOrder: Order['kind'] | null, outcome: Outcome | null, thrown: boolean): number => {
+  if (thrown) return AI_FUSE_SECONDS
+  const chained = lastOrder === 'walkTo' || lastOrder === 'walkPath' || lastOrder === 'stepBack'
+  return chained && outcome === 'done' ? 0 : AI_MULL_SECONDS
 }
 
 // **THE COMPUTER'S TURN.** The machine plays this side, so nothing the
@@ -143,17 +162,7 @@ export const machineStep = (core: BattleCore, acting: Pig, delta: number): void 
     // is a THROWN grenade still live: the fire key is the detonator and
     // the decision to press it is still owed.
     state.mullSeconds = 0
-  } else if (
-    (state.mullSeconds += delta) >=
-    (grenades.thrown() > 0
-      ? AI_FUSE_SECONDS
-      : // A route is ONE plan: a walk that ended well chains into the
-        // next corner with no mull at all (see `lastOrder`).
-        (state.lastOrder === 'walkTo' || state.lastOrder === 'walkPath') &&
-          actuator.outcome() === 'done'
-        ? 0
-        : AI_MULL_SECONDS)
-  ) {
+  } else if ((state.mullSeconds += delta) >= mullBefore(state.lastOrder, actuator.outcome(), grenades.thrown() > 0)) {
     const facts = factsFor(core, acting)
     brain.ask(facts)
     takeAnswer(core, acting, delta)
