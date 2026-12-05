@@ -29,6 +29,7 @@ import {
 } from '../src/lib/game/airship'
 import type { Airship, PigDrop } from '../src/lib/game/airship'
 import { createAirships } from '../src/lib/game/airships'
+import { createStrikeCamera } from '../src/lib/game/strikeCamera'
 import { airlift } from '../src/lib/game/specialOps'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
@@ -157,7 +158,8 @@ test.describe('the airlift', () => {
     const airships = createAirships(
       {
         ceiling,
-        lobs: { drop: () => true },
+        lobs: { drop: () => null },
+        camera: createStrikeCamera(),
         release: (pig, at, heading) => released.push({ pig, at, heading })
       },
       (event) => events.push(event)
@@ -247,7 +249,7 @@ test.describe('the drop', () => {
     const hero = pigAt(0, 0)
     const falls: { at: Point; heading: number }[] = []
     const airships = createAirships(
-      { ceiling, lobs: { drop: () => true }, release: (_pig, at, heading) => falls.push({ at, heading }) },
+      { ceiling, lobs: { drop: () => null }, camera: createStrikeCamera(), release: (_pig, at, heading) => falls.push({ at, heading }) },
       () => {}
     )
     airships.airlift(target, 0x123, hero)

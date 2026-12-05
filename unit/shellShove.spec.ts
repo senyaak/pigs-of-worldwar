@@ -75,7 +75,7 @@ const lobRig = (): { lobs: Lobs; events: BattleEvent[]; one: (skill: number, at:
     (event) => events.push(event)
   )
   const one = (skill: number, at: Point, velocity: Velocity): Lobbed => {
-    expect(lobs.drop(skill, at, 0, 0, 0)).toBe(true)
+    expect(lobs.drop(skill, at, 0, 0, 0)).not.toBeNull()
     const shot = lobs.all()[lobs.all().length - 1]
     shot.vx = fromExeSpeed(velocity.vx)
     shot.vy = fromExeSpeed(velocity.vy)

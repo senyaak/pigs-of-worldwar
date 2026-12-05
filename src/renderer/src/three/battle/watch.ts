@@ -6,6 +6,7 @@ import { aimRadians } from '../../../../lib/game/aim'
 import { originY } from '../../../../lib/game/body'
 import { weaponLayer } from '../../../../lib/game/controls'
 import { HandRow } from '../../../../lib/game/handRow'
+import { StrikeLook } from '../../../../lib/game/strikeCamera'
 import { DYING_DRIFT, DYING_DRIFT_MAX } from '../chase'
 import type { View } from '../chase'
 import type { Soldier } from '../squad'
@@ -151,9 +152,15 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
   const lobbing = acting && weaponLayer(pigShot(core, soldier.pig.id)?.holding ?? null) === 'lob'
   // A pig the JETPACK has — on the pack, or under the canopy it let go into —
   // is watched in mode 0x0A: the fire arm asks for it on the pig (0x47C857)
-  // and the let-go asks for nothing else (lib/game/jetCamera.ts).
+  // and the let-go asks for nothing else (lib/game/jetCamera.ts). So is the
+  // pig 57 SPECIAL OPS's airship lets go: its cargo arm asks for the same
+  // mode on it (0x49B1B6..0x49B1C5, lib/game/strikeCamera.ts).
   const pilot = state.now.jetpack.pilot
-  const jetting = acting && pilot !== null && pilot.pig === soldier.pig.id
+  const strike = state.now.strike
+  const jetting =
+    acting &&
+    ((pilot !== null && pilot.pig === soldier.pig.id) ||
+      (strike !== null && strike.look === StrikeLook.Pig && strike.pig === soldier.pig.id))
   const view: View = jetting
     ? 'jet'
     : pigShot(core, soldier.pig.id)?.underCanopy
