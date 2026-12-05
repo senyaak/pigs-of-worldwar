@@ -114,7 +114,7 @@ export interface AttackParts {
   sights: Sights
   /**
    * Where this pig's barrel is, when the gun is not in its trotters — the
-   * five emplaced skills are the mount's rather than the pig's, so the round
+   * emplaced skills are the mount's rather than the pig's, so the round
    * is born at the tip of the mount's barrel and passes out through the
    * mount's own box (lib/game/barrel.ts).
    *
@@ -388,8 +388,9 @@ export function createAttack(parts: AttackParts): Attack {
       // (lib/game/mines.ts).
       if (isLobbed(holding) || isMine(holding)) {
         if (gauge || firing || laying !== null) return 'none'
-        // The TANK's three are lobs AND emplaced, so the gate belongs on both
-        // branches: off a mount they are as silent as the pillbox's pair.
+        // The TANK's three and the BIG_GUN's 39 are lobs AND emplaced, so the
+        // gate belongs on both branches: off a mount they are as silent as the
+        // pillbox's pair (0x47B456 for 39, `weapons/artillery.md`).
         if (isEmplaced(holding) && !parts.mount?.(acting)) return 'none'
         // **A GAUGE IS THE WEAPON'S, not the throw's.** The record's +0x14 is
         // what says whether one fills (`weapons/fire.md`, and it is 1 on the

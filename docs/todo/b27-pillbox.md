@@ -26,7 +26,7 @@ not an omission (a crate hands both over, bytes 41 and 42).
 - **The camera is the gun's, not the barrel's** — mode 0x0E where the exe uses
   0x11 for these two. Section C.
 
-**Left open beside it.** The BIG_GUN's barrel elevates too (kind−1 of 0, range
-[0, 512]) and **what it fires is not read** — the AI scores 39 ARTILLERY RANGE
-differently for a pig inside one (0x4429c9), which is a hint. `buildingSkills(1)`
-stays empty rather than guessing.
+**The BIG_GUN beside it** fires its own six shells, 39..44, out of its own
+magazine (`weapons/artillery.md`): 39 is built
+([docs/facts/buildings.md](../facts/buildings.md) § A big gun's shells), and
+the other five are [b16-read-not-built.md](b16-read-not-built.md)'s.

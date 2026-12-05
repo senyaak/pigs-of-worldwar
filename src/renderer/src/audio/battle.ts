@@ -744,6 +744,18 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   bombBlast: { sound: 'E_1000P', volume: 100, pitch: 0x5e, jitter: 0x20 },
   /**
+   * The BIG_GUN firing its 39 LONG RANGE SHELL: the arm plays index **0x23**,
+   * `L_ARTIL`, at 100/100 (0x47B483..0x47B499, `weapons/artillery.md` § The
+   * fire arm).
+   */
+  artillery: { sound: 'L_ARTIL', volume: 100, pitch: 100 },
+  /**
+   * …and the shell GOING OFF: its destructor's tail plays index 13,
+   * `E_1000P`, at 100/100 (0x434D5D..0x434D69), after its 0x4E
+   * (`weapons/artillery.md` § The six shells); the effect is silent.
+   */
+  shellBlast: { sound: 'E_1000P', volume: 100, pitch: 100 },
+  /**
    * The pig WHISTLING for its SPECIAL OPS airship at the press: `Pig::Fire`'s
    * arm for 57, 0x469554, plays index **0x5C** — `P_WHISTL` — at 100 and 100,
    * no jitter (`objects/airship.md`).
@@ -792,7 +804,7 @@ export const DRONE_SOUND = 'EN_BIP'
  */
 export const BARREL_SOUND: Record<
   number,
-  'pistol' | 'rifle' | 'sniper' | 'heavyMg' | 'bazooka' | 'mortar' | 'guided' | 'homing' | null
+  'pistol' | 'rifle' | 'sniper' | 'heavyMg' | 'bazooka' | 'mortar' | 'guided' | 'homing' | 'artillery' | null
 > = {
   6: 'pistol',
   7: 'rifle',
@@ -807,6 +819,8 @@ export const BARREL_SOUND: Record<
   29: 'bazooka',
   30: 'bazooka',
   34: 'homing',
+  // 39, the BIG_GUN's shell: `L_ARTIL` at 100/100 (0x47B499).
+  39: 'artillery',
   // **46, the PILLBOX's FLAME THROWER, makes no report a round either**: its
   // arm (0x47B6B7..0x47B76C) plays no sound at all (`weapons/emplaced.md`),
   // so its seventeen rounds are silent too and its burst's `BURST_SOUND` is

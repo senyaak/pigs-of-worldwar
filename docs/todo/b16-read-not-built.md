@@ -1,44 +1,36 @@
-# B16. READ AND NOT BUILT — 40 MINE SHELL — 2026-08-31
+# B16. READ AND NOT BUILT — THE BIG_GUN'S SHELLS 40..44 — 2026-08-31
 
-All of it came out of the same session as B14/B15. Each is READ; none is guessed;
-none is built.
+All of it is READ (`weapons/artillery.md` in the disasm repo, read whole);
+none of it is guessed. The mechanism is built: the BIG_GUN's magazine, the
+menu that lists it first, the shot paid out of the gun, the barrel's aim and
+the muzzle at its tip, with 39 LONG RANGE SHELL as its first shell
+([docs/facts/buildings.md](../facts/buildings.md) § A big gun's shells,
+`unit/bigGun.spec.ts`). What is left is the other five shells, each its own
+issue on that mechanism.
 
-**40 ARTILLERY CLUSTER is not the job it looked like.** `weapons/cluster.md`
-was read whole this session and its skim corrected three times over. The one
-that matters for planning: **the artillery cluster's five children are the
-MINE-LAYING projectile** (id 426, kind 38, the one skills 35/36 use) — so the
-skill is a 25-point blast plus a five-mine minefield, not a second bomblet
-scatter. Building it means laying mines from the air, which is `mines.ts` work,
-not another twenty lines in `lobs.ts`.
+**Each shell is three things.** Its cell in `BUILDING_MAGAZINE`
+(lib/game/buildings.ts) at its place in the exe's order — 40, 41, 42, 43, 44,
+one each, after the 39 — its skill in `EMPLACED` (lib/game/barrel.ts: every
+arm opens on `[pig+0x170]`), and its lob row with its destructor
+(lib/game/grenade.ts). The rows, the effects and the sounds are in the note's
+§ The six shells.
 
-**The question that used to sit here is ANSWERED and is not a question**
-(2026-08-31): a minefield the enemy did not place is exactly what the original
-drops, so that is what this drops. "Очевидно что как в оригинале — как можно по
-другому?" Nothing to weigh next time it comes up. `[play]`
+- **40 MINE SHELL** (asset `cluster`) — a 25-point blast plus five mines laid
+  from the air: its five children are the MINE-LAYING projectile (id 426, kind
+  38, the one skills 35/36 use), so this is `mines.ts` work, not another row in
+  `lobs.ts` (`weapons/cluster.md`). A minefield the enemy did not place is
+  exactly what the original drops, so that is what this drops: "Очевидно что
+  как в оригинале — как можно по другому?" `[play]`
+- **41 GAS SHELL** — the poison canister's stream on the shell from frame 15,
+  then a 15-point cloud of range 2600 (lib/game/gas.ts has the stream).
+- **42 FIRE RAIN SHELL** — eight droplets of id 409, kind 21, sown by the
+  destructor; the flame is `effects/fire-rain-flame.md`'s.
+- **43 1000 LBS SHELL** — a hundred points over 5200.
+- **44 SHOCK SHELL** — fifteen points over 6500, and two sounds.
 
-**What it is actually blocked on is the ARTILLERY, which does not exist here at
-all.** No pig can hold skill 40: the whole family 39–44 (`artrang`, `cluster`,
-`artgas`, `artrain`, `art1000`, `artshoc`) is absent from `CLASS_KIT`
-(lib/game/kits.ts), and nothing in `lib/game/` delivers a called-in shell —
-there is no off-map arrival, no aiming for one, no shell. The poison note above
-already says as much for its sibling ("Skill 41 GAS SHELL … lands with the
-artillery, whenever that is"). So the cluster's five mines are twenty lines
-sitting behind a subsystem, and the subsystem is the job. Every number for the
-shell itself is in `cluster.md`.
-
-**CORRECTED 2026-09-15 — the subsystem is the BIG_GUN, and it is the
-pillbox's design, not a new one.** `weapons/artillery.md` in the disasm repo,
-read whole. There is no off-map arrival and no bombardier: skills 39..44 are
-the six shells a BIG_GUN building carries in its own magazine (`[bld+0x84]`,
-six 12-byte slots — 39 LONG RANGE SHELL ×3 and one each of 40 MINE SHELL, 41
-GAS SHELL, 42 FIRE RAIN SHELL, 43 1000 LBS SHELL, 44 SHOCK SHELL), the
-inventory menu lists the gun's magazine ahead of the pig's kit while it sits
-inside (skill 61), the shot decrements the GUN's slot, the aim is the barrel's
-`[bld+0xE2]` (level to 45° up, with the ordinary power gauge), and the shell
-leaves from the barrel's tip, 819 units down BIGBAR's local x. Eighteen guns
-stand on twelve shipped maps (ARTGUN 4, BHILL/GUNS/ICE/KEEP/MEDIX 2, one on
-each generator template). So the build is: the building's magazine and the
-menu merge, the barrel as the muzzle, and six lob rows — the `mines.ts` work
-for 40 and the gas stream for 41 are already read, and 42 is the fire-rain
-droplet `fire.md` has had since 2026-08-24. No class ever holds these skills
-and no shipped crate carries them; `CLASS_KIT` is right to leave them out.
+**Also open: no shell is drawn in flight.** Ids 392..397 are `WE_REMO` in the
+name table (`objects/name-table.md`), and `WE_REMO` is in all 61 shipped map
+archives (measured, `grep -l` over `Maps/*.MAD`, 2026-12-05); neither
+`PROJECTILE_MODEL` nor `SPAWNED_MODELS` (lib/game/ammo.ts) carries it yet, so
+a fired 39 is seen as its rocket trail only. The tank's 47..49 fly undrawn the
+same way.

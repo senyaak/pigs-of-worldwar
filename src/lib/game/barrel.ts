@@ -2,7 +2,7 @@
 // EMPLACED gun's round is born.
 //
 // Every other weapon in the game comes out of the pig's own hand: `bullets.ts`
-// asks `pose.boneToWorld(pig, HAND_BONE, MUZZLE[skill])`. The five emplaced
+// asks `pose.boneToWorld(pig, HAND_BONE, MUZZLE[skill])`. The emplaced
 // skills cannot: their records carry model **0** and attack clip **-1**, so
 // nothing goes in the trotters and the pig does not animate the shot
 // (`weapons/emplaced.md`). The gun is the carrier's, and the exe makes it an
@@ -24,16 +24,20 @@ import type { Point } from './pose'
 import { vehicleKind } from './vehicles'
 
 /**
- * **The five skills that belong to a mount rather than to a pig** — 45 HEAVY
- * M-GUN and 46 FLAME THROWER on a pillbox, 47/48/49 on a vehicle.
+ * **The skills that belong to a mount rather than to a pig** — 39 LONG RANGE
+ * SHELL on a BIG_GUN, 45 HEAVY M-GUN and 46 FLAME THROWER on a pillbox,
+ * 47/48/49 on a vehicle.
  *
- * They are one group in the exe and the membership is not a guess: all five
- * records carry model **0** and attack clip **-1** (nothing in the trotters,
- * no firing animation), and all five arms open on the same test of
- * `[pig+0x170]` (`weapons/emplaced.md`). 50 JETPACK shares the empty model and
- * is NOT one of them — its arm has no such gate.
+ * They are one group in the exe and the membership is not a guess: every
+ * record carries model **0**, attack clip **-1** and the barrel-aiming byte
+ * +0x15 of 1 (nothing in the trotters, no firing animation, the barrel follows
+ * the aim), and every arm opens on the same test of `[pig+0x170]`
+ * (`weapons/emplaced.md`; for 39, `weapons/artillery.md` § The fire arm,
+ * 0x47B456, and its record at 0x4D7F30). 50 JETPACK shares the empty model and
+ * is NOT one of them — its arm has no such gate. The BIG_GUN's other five
+ * shells, 40..44, join as each is built.
  */
-const EMPLACED = [45, 46, 47, 48, 49]
+const EMPLACED = [39, 45, 46, 47, 48, 49]
 
 /** Whether this skill's gun belongs to the thing the pig is sitting in. */
 export const isEmplaced = (skill: number | null): boolean =>
@@ -255,11 +259,11 @@ export const shotAim = (aim: number, mounted: Mounted | undefined): number => (m
  *
  * `[exe]` `objects/barrels.md` § What moves the angle and
  * `weapons/emplaced.md` 0x4401D0: the tilt follows the aim of a skill whose
- * record +0x15 byte is 1 — the five emplaced ones — and anything else levels
- * it (0x440200), as putting the weapon away does (0x4692AE). Taking one up is
- * a JUMP, with no tween anywhere: the aim's own ready angle, which is level
- * for 45 and 46 and 45° up for the tank's three (0x46927C, 0x46922E;
- * lib/game/aim.ts `readyAim`).
+ * record +0x15 byte is 1 — the emplaced ones (`EMPLACED`) — and anything
+ * else levels it (0x440200), as putting the weapon away does (0x4692AE).
+ * Taking one up is a JUMP, with no tween anywhere: the aim's own ready angle,
+ * which is level for 45 and 46 and 45° up for the tank's three and the
+ * BIG_GUN's 39 (0x46927C, 0x469281, 0x46922E; lib/game/aim.ts `readyAim`).
  */
 export const barrelTilt = (holding: number | null, aim: number): number =>
   isEmplaced(holding) ? aim : 0

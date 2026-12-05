@@ -13,12 +13,16 @@
 // entries long and play knew better ("это в ящиках находится"). Every byte
 // from 46 up was answering nothing at all.
 //
-// **Two of the twenty-four are now inert ON PURPOSE.** 45 HEAVY M-GUN and 46
-// FLAME THROWER are built and fire — from inside a PILLBOX, which is the only
-// place their arm does anything in the exe either. Crate bytes 41 and 42 hand
-// them over all the same, and a pig standing in a field with one is exactly
-// the case the exe answers with silence (lib/game/barrel.ts, `isEmplaced`).
-// `unit/pillbox.spec.ts` is the other half: the same two, from a seat.
+// **Three of the twenty-four are now inert ON PURPOSE.** 45 HEAVY M-GUN and
+// 46 FLAME THROWER are built and fire — from inside a PILLBOX, which is the
+// only place their arm does anything in the exe either. Crate bytes 41 and 42
+// hand them over all the same, and a pig standing in a field with one is
+// exactly the case the exe answers with silence (lib/game/barrel.ts,
+// `isEmplaced`). `unit/pillbox.spec.ts` is the other half: the same two, from
+// a seat. 39 LONG RANGE SHELL is the third: built, and fired from a BIG_GUN's
+// seat (`unit/bigGun.spec.ts`); its arm opens on the same gate (0x47B456,
+// `weapons/artillery.md`), so crate byte 35 hands over a shell that does
+// nothing on foot.
 //
 // **23 CONFUSION GAS is inert on purpose too.** Its crate byte, 22, is in the
 // table, but no shipped map places it and no player can get it
@@ -80,8 +84,9 @@ test.describe('the skills no class carries', () => {
 test.describe('THE CRATE HOLE — what a pickup can put in a hand that does nothing', () => {
   // This is the list the per-class files cannot produce: a crate reaches
   // further than any kit, so a skill can be inert AND reachable. Every entry
-  // is read-and-not-built rather than unknown — the artillery family (39..44)
-  // has no delivery at all, the emplaced weapons (45..49) belong to the
+  // is read-and-not-built rather than unknown, or built and inert off a mount —
+  // the BIG_GUN's shells (39..44, 39 built and fired from the gun's seat,
+  // unit/bigGun.spec.ts), the emplaced weapons (45..49) belong to the
   // pillbox and the vehicle (34 HOMING MISSILE left when its targeting view
   // was wired, unit/homingAim.spec.ts, 32 SUPER
   // AIRBURST when it was built, unit/superAirburst.spec.ts, 30 GRENADE
