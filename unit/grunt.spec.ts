@@ -97,6 +97,9 @@ const world = (over: {
   aim?: number
   foes?: Seen[]
   friends?: Seen[]
+  /** The friends' ceiling in points: their health, at full, unless a test
+   * hurts them. */
+  friendCeiling?: number
   previous?: 'done' | 'blocked' | null
   route?: AiWorld['route']
   thrown?: AiWorld['thrown']
@@ -155,6 +158,7 @@ const world = (over: {
     frozen: false,
     mad: false,
     feetDown: true,
+    swimming: false,
     kills: 0,
     dealt: 0
   })
@@ -195,7 +199,7 @@ const world = (over: {
       maxHealth: over.maxHealth ?? 500,
       inside: over.inside === undefined || over.inside === null ? null : { mount: over.inside.mount, kind: over.inside.kind }
     },
-    ...friends.map((one) => listed(one, 0)),
+    ...friends.map((one) => ({ ...listed(one, 0), maxHealth: over.friendCeiling ?? one.health })),
     ...foes.map((one) => listed(one, 1))
   ],
   route: legs,
@@ -1109,4 +1113,72 @@ test('R3: in a building, the list run out gives the target up for the next', { t
   expect(order.kind).toBe('turnTo')
   if (order.kind !== 'turnTo') return
   expect(order.heading).toBeCloseTo(Math.PI / 2, 5)
+})
+
+test('#565 R1: a blow nothing outprices is the plan, and the pig takes the weapon to strike', { tag: '@nodata' }, () => {
+  // exe: ai/scorer-arms.md § Kind 2 — a BAYONET between GRUNTs 200 apart:
+  // 300 (0x4C2EA8) + 250 (0x442877) + 100 (0x442884) − 0 (0x442887) = 650.
+  // Nearer than 300 the blow arm does not walk (lib/game/blowWalk.ts) and
+  // asks for the skill in hand (0x444F82..0x444F96).
+  const brain = createGruntBrain()
+  const scene = world({ carrying: [{ skill: SKILL.BAYONET, amount: UNLIMITED }], foes: [foe({ z: 200 })] })
+  expect(brain.decide(scene)).toEqual({ kind: 'hold', skill: SKILL.BAYONET })
+  expect(listed(brain)).toEqual([[SKILL.BAYONET, 650]])
+})
+
+test('#565 R3: the crates within 8192 are priced by nearness, eight a turn', { tag: '@nodata' }, () => {
+  // exe: ai/scorer-arms.md § Kind 0x40 — + 200 × (25 − d / 512)
+  // (0x442F73), and `[ai+0x4E8]` at 8 prices no more (0x442F5F). Ten RIFLE
+  // crates 1024 apart up −z; the foe is too far off for a shot to outprice
+  // the nearest.
+  const crates = Array.from({ length: 10 }, (_, i) => ({ x: 0, y: 0, z: -1024 * (i + 1), skill: SKILL.RIFLE, amount: 5 }))
+  const brain = createGruntBrain()
+  brain.decide(world({ crates, foes: [foe({ z: 12000 })] }))
+  const priced = (brain.explain?.()?.candidates ?? []).filter((one) => one.kind === Kind.Crate).map((one) => one.price)
+  expect(priced).toEqual([4600, 4200, 3800, 3400, 3000, 2600, 2200, 1800])
+  expect(brain.explain?.()?.chose?.kind).toBe(Kind.Crate)
+  // …and the count holds for the turn: a later think prices none of them.
+  brain.decide(world({ crates, foes: [foe({ z: 12000 })], previous: 'blocked' }))
+  expect((brain.explain?.()?.candidates ?? []).filter((one) => one.kind === Kind.Crate)).toEqual([])
+})
+
+test('#565 R2: a medic heals a hurt friend — HEALING HANDS through the blow’s arm', { tag: '@nodata' }, () => {
+  // exe: ai/scorer-arms.md § Kind 0x10 — 52 within 2048 is +100 (0x442E51);
+  // the friend a GRUNT, class 0, gains nothing for its hurt (0x442D66). The
+  // arm 0x446BF0 runs 52 through the blow's 0x444CF0 (0x446C6B..0x446C7A).
+  const brain = createGruntBrain()
+  const scene = world({
+    rank: 12,
+    carrying: [{ skill: SKILL.HEALING_HANDS, amount: UNLIMITED }],
+    friends: [{ x: 0, y: 0, z: 200, health: 10 }],
+    friendCeiling: 80,
+    // Beyond the picker's first stage, 4144 (lib/game/targetPick.ts): the
+    // medic's own stage takes the friend at 60% or under.
+    foes: [foe({ z: 12000 })]
+  })
+  expect(brain.decide(scene)).toEqual({ kind: 'hold', skill: SKILL.HEALING_HANDS })
+  expect(brain.explain?.()?.chose?.kind).toBe(Kind.Heal)
+  expect(listed(brain)).toEqual([[SKILL.HEALING_HANDS, 100]])
+  expect(brain.decide({ ...scene, acting: { ...scene.acting, holding: SKILL.HEALING_HANDS } })).toEqual({ kind: 'fire' })
+})
+
+test('#565 R2: a medic heals a hurt friend — the MEDIC DART through the shot’s arm', { tag: '@nodata' }, () => {
+  // exe: ai/scorer-arms.md § Kind 0x10 — 17 is − 25 × k' (k' = 1 at 1000)
+  // and +200 from a medic above half and under three quarters of its ceiling
+  // (0x442ECB..0x442F0E): 50 of 80. The arm 0x446BF0 runs 17 through the
+  // shot's 0x445820 (0x446C5E..0x446CA7), which takes the skill in hand.
+  const brain = createGruntBrain()
+  const scene = {
+    rank: 12,
+    maxHealth: 80,
+    carrying: [{ skill: SKILL.MEDIC_DART, amount: UNLIMITED }],
+    friends: [{ x: 0, y: 0, z: 1000, health: 10 }],
+    friendCeiling: 80,
+    foes: [foe({ z: 12000 })]
+  }
+  const thinker = createGruntBrain()
+  thinker.decide(world(scene))
+  expect(listed(thinker)).toEqual([[SKILL.MEDIC_DART, 175]])
+  expect(handsTo(brain, scene)).toEqual({ kind: 'hold', skill: SKILL.MEDIC_DART })
+  expect(brain.explain?.()?.chose?.kind).toBe(Kind.Heal)
 })

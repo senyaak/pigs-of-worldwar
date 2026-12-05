@@ -79,9 +79,13 @@ and a mistake in it stops it. The remake handles every defect the same way
   (0x443D1F..0x443DA3), so the plan carries the crate's price aimed at the
   gun. Source: senyaak/pigs-disasm#286; #441.
 - **The blow's hazard step never runs.** 0x447A3E writes 1, and 0x444D70
-  takes the 768 step only on 2. Source: senyaak/pigs-disasm#303; #441.
+  takes the 768 step only on 2. Source: senyaak/pigs-disasm#303; #441. The
+  price's own term, +800 or +2100, dropped when that point is out of bounds,
+  is built as the exe has it in `lib/game/blowPrice.ts` (#565).
 - **Possibly: the medicine ball for a friend is priced with the shot's side
-  sense** (0x447640(1), 0x442E69). Source: senyaak/pigs-disasm#303; #441.
+  sense** (0x447640(1), 0x442E69): 1000 more for every enemy near the friend
+  and 1000 less for every friend there. Source: senyaak/pigs-disasm#303; #441.
+  Built as the exe has it in `lib/game/healPrice.ts` (#565).
 - **Possibly: plan kind 0x200 compares raw health with points**
   (0x443589..0x4435BA). Source: senyaak/pigs-disasm#303; #441.
 - **Possibly: 62 EJECT PIG leaves the turn clock stopped** for the rest of
