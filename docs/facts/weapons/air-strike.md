@@ -69,7 +69,7 @@
   physics from its birth: rounds, blasts and the ground pass through it, it is
   never wrecked, drops no crate, and always flies off past ±31230. The battle's
   own ambient airship is another case: solid, downed by one hit
-  ([../../todo/ambient-airship.md](../../todo/ambient-airship.md)).
+  ([../ambient-airship.md](../ambient-airship.md)).
   `objects/airship-hits.md`, 0x499EE1, 0x4A8B00; `lib/game/airships.ts`,
   `unit/strikeAirshipHits.spec.ts`.
 - `[gap]` **At the burst the view does not swing onto a thrown pig.** The exe's
