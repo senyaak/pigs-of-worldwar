@@ -312,6 +312,25 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   (0x442609..0x442623 → 0x443F67) and keeps only a record priced above 0
   (0x443F85; `ai/skill-choice.md`, "Kind 4 has no arm in the scorer"), so its
   arm 0x445DB0 never runs, on the PC or with the walk mended. Not built.
+- `[exe]` **Into a building, kind 0x80** (0x444FE0..0x445121,
+  `ai/executor-arms.md` § The arms): in the plan's own building a tent or a
+  shelter gives the target up (0x43F930, 0x445057); a gun or a pillbox turns
+  to face the target, a pillbox takes the head of the enemy list, and both
+  think again with 0x2043 (0x445013..0x445047). Elsewhere, with the door scan
+  naming the building it asks for 61 BUILDING INOUT without a step
+  (0x445065..0x445072); otherwise it walks to the building's place with
+  radius half its shape's size, and "there" gives the plan up for the next
+  (0x4450EC..0x445116). `lib/game/boardArm.ts`.
+- `[exe]` **Into a vehicle, kind 0x200** (0x4451C0..0x4452B6): in any vehicle
+  it turns to face the target and thinks again with its shots, 1
+  (0x4451CF..0x4451F2); with the door scan naming the vehicle it asks for 60
+  VEHICLE INOUT, or waits while something is in hand (0x445200..0x445222);
+  otherwise it walks to the vehicle's place with radius 0, and "there" keeps
+  the plan (0x4452AB). `lib/game/boardArm.ts`.
+- `[gap]` The brain does not run these arms yet: the map's buildings and
+  vehicles are not in its facts, kinds 0x80 and 0x200 are priced 0
+  (`lib/game/plan.ts`), and the hands have no door order
+  ([#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)).
 
 ## The turn round it
 
