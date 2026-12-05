@@ -24,7 +24,7 @@ import type { Point } from './pose'
 import { vehicleKind } from './vehicles'
 
 /**
- * The skills that belong to a mount rather than to a pig** — 39 LONG RANGE
+ * **The skills that belong to a mount rather than to a pig** —39 LONG RANGE
  * SHELL and 41 GAS SHELL on a BIG_GUN, 45 HEAVY M-GUN and 46 FLAME THROWER on a pillbox,
  * 47/48/49 on a vehicle.
  *

@@ -82,7 +82,8 @@ export const SNEEZE_CLIP = 37
  * The row a STREAMED cloud is spawned with — not always the projectile's own.
  * The POISON's arm reads kind 28's row hard-wired (0x4366EF..0x4366FD read
  * 0x4C2494, 0x4C2498 and 0x4C249C), and the GAS SHELL is sent to that arm
- * (byte map 0x436D08: kind 4 and kind 28 both take slot 0), so a shell's
+ * (byte map 0x436D08: kind 4 takes slot 0 and kind 28 slot 3, and both slots
+ * of the table 0x436CF4 are 0x4366D6), so a shell's
  * stream is the canister's 512 and 1920. The FREEZE's and MADNESS's arms read
  * the projectile's own row (0x436649, 0x436692). The pop is always the
  * projectile's own (`pop` below).
