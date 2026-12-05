@@ -94,17 +94,19 @@ strays is [computer-aim.md](computer-aim.md).
   pig skips; HIDE for the espionage family is not built
   ([#595](https://github.com/senyaak/pigs-of-worldwar/issues/595)).
 
+- `[exe]` **A medic's FRIEND target** is healed: the list on it holds the
+  heals the medic carries, priced as [computer-plan.md](computer-plan.md)
+  § The price of a heal has it, and the crates. A list that comes out empty
+  on a friend gives way to the head of the enemy list (0x4418CD..0x44190B;
+  `lib/game/grunt.ts`).
+
 ## Not built yet
 
-- `[exe]` A medic's FRIEND target: the lister lists the heals, which are
-  priced 0 until [#565](https://github.com/senyaak/pigs-of-worldwar/issues/565),
-  so the list is empty, and the exe answers an empty list on a friend with the
-  head of the enemy list (0x4418CD..0x44190B; `lib/game/grunt.ts`).
 - `[gap]` The pig set aside by a laid charge (`[ai+0x3C8]`, 0x446297), which
   every enemy test skips: [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439).
 - `[gap]` The picker's other callers — facing out of a PILLBOX (0x445037,
   [#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)), a charge
   left behind (0x44629D, [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439)),
-  a heal done (0x446C44: no heal is priced until
-  [#565](https://github.com/senyaak/pigs-of-worldwar/issues/565)).
+  a heal done (0x446C44, after the heal's FIRE,
+  [#505](https://github.com/senyaak/pigs-of-worldwar/issues/505)).
   The re-think after moving 5120 (0x444632) is read in senyaak/pigs-disasm#265.

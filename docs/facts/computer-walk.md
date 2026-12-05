@@ -265,18 +265,21 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   the exe's give-up thinks again with crates in the mask (0x2043), and only
   `[ai+0x4E0]` keeps it off one it has been handed — and the brain's flag
   lasts to the turn's end, where the exe clears `[ai+0x4E0]` in the reset of
-  a fresh think (0x444380, at 0x44454C). No crate is priced yet, so nothing
-  reads the difference ([#565](https://github.com/senyaak/pigs-of-worldwar/issues/565)).
+  a fresh think (0x444380, at 0x44454C). With crates priced the difference
+  shows: after one crate the brain fetches no other that turn.
 - `[exe]` There the crate's arm writes the new target into `[pig+0x80]`
   (0x445464), which the order of the shot's choosers reads (§ The walk to
   shoot). `[gap]` It also writes the skill just picked up, `[ai+0x4E4]`
-  (0x445478), which the price of a shot reads ([computer-plan.md](computer-plan.md));
-  no crate is planned yet, so the brain hands the price none
-  ([#565](https://github.com/senyaak/pigs-of-worldwar/issues/565)).
-- `[gap]` A heal by hand (kind 0x10 with 52 HEALING HANDS, 0x446BF0) walks
-  and strikes as a blow and steps back after; the lister lists heals, but
-  they are priced 0 until [#565](https://github.com/senyaak/pigs-of-worldwar/issues/565),
-  so it is not built ([#505](https://github.com/senyaak/pigs-of-worldwar/issues/505)).
+  (0x445478), which the price of a shot reads ([computer-plan.md](computer-plan.md)),
+  and clears the shot's walk flag `[ai+0x47C]`; the brain does neither, and
+  hands the price none.
+- `[exe]` **A heal, kind 0x10** (0x446BF0; `ai/executor-arms.md` § The
+  arms): 17 MEDIC DART and 33 MEDICINE BALL run the shot's arm, walk and aim
+  and all (0x446C5E..0x446CA7); 52 HEALING HANDS runs the blow's, walking up
+  and striking (0x446C6B..0x446C7A). `lib/game/grunt.ts`. `[gap]` What the
+  arm does once FIRE has been pressed — 52's count of three strikes, the step
+  back within 1536 and the re-think on the picker's head with 0x2053 — is
+  not built ([#505](https://github.com/senyaak/pigs-of-worldwar/issues/505)).
 - `[exe]` No plan is ever of kind 4: the scorer gives kind 4 no price
   (0x442609..0x442623 → 0x443F67) and keeps only a record priced above 0
   (0x443F85; `ai/skill-choice.md`, "Kind 4 has no arm in the scorer"), so its
@@ -311,10 +314,9 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   mask follows, without re-arming the drop (0x4447B0..0x4447CB). `[gap]`
   HIDE in place of SKIP TURN for classes 8..10 on foot is
   [#595](https://github.com/senyaak/pigs-of-worldwar/issues/595).
-- `[gap]` A friend is never the target at the drop yet: a think on a friend
-  lists only heals and crates, priced 0 until
-  [#565](https://github.com/senyaak/pigs-of-worldwar/issues/565), so it has
-  no plan to drop. A heal with 17 or 33 from where the pig stands is carried
+- `[exe]` A medic whose plan is a heal on a friend drops it like any other,
+  and its re-think lists the heals it carries on that friend. A heal with 17
+  or 33 from where the pig stands is carried
   out as a shot at the friend; one with 52 HEALING HANDS is kept only when
   the exe's lobbed solver lands a grenade within 256 of the friend
   (`ai/late-drop.md` § 52 HEALING HANDS through the aim), which is not built
