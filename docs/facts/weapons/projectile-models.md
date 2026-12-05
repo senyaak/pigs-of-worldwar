@@ -31,6 +31,16 @@
   table gives from the map's archive only, even when `Chars/WEAPONS.MAD` holds
   one of the same name; only a skill with no model read yet still flies as
   what was in the hand.
+- `[exe]` **A projectile is drawn from the frame it appears.** The model
+  builder 0x45E3A0 stores a projectile's model at `[obj+0x58]` (0x45E412),
+  and the frame's draw 0x45E110 shows that model with no other test, so a
+  laid charge has its model from the frame it appears
+  (`weapons/laid-mine-draw.md`). The map's models come with the map
+  (`SPAWNED_MODELS`); the hand's models a lob still flies as — TNT's `WE_TNT`
+  among them — are asked for when `three/grenades.ts` makes its art
+  (`HELD_LOB_MODELS`), not on a lob's first draw, which drew nothing until the
+  load came back (#481). `e2e/002/mines.spec.ts` checks a laid TNT is drawn on
+  the frame it goes down.
 - `[measured]` **`WE_SMOK2` is in every one of the 61 `Maps/*.MAD` and not in
   `Chars/WEAPONS.MAD`; `WE_ROLL` is in all 61 AND in `Chars/WEAPONS.MAD`, as
   a different mesh.** The map's `WE_ROLL` is centred across x and z (x −83..83,
