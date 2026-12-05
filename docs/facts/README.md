@@ -36,6 +36,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 
 ## The subjects
 
+- [ambient-airship.md](ambient-airship.md) — the airship the battle sends by itself: the gate, the way in, the one-way banking cruise, the drone
 - [animation.md](animation.md) — the library, clip indices from call sites, clip events, the slide, the idle cycle, the face
 - [barrels.md](barrels.md) — the gun hung on a big gun, a pillbox and a tank: its hinge, its tilt, the carrier's turn, the round from its tip
 - [bridges-and-ramps.md](bridges-and-ramps.md) — tilted ramps, walking them, bridges, their sound, the arch bridges, CAMP's gap
