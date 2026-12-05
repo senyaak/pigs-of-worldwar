@@ -14,7 +14,9 @@
 //   airship (0x49B5F8..0x49B616), the mode untouched: it follows the bomb
 //   down from the seat;
 // - that bomb's destructor (0x434115), the camera being on it, puts the camera
-//   on a marker at the burst in mode 2 (0x4341A5..0x434221). With no pig moving
+//   on a marker at the burst in mode 2 (0x4341A5..0x434221) — and a bomb the
+//   water took, through the destructor's common tail, on a marker where it
+//   ended, the same way (0x4328C9, 0x4357F9..0x435886). With no pig moving
 //   mode 2 holds where it stands, looking at the burst (0x4A166D); a pig
 //   walking home or thrown is swung onto, which is camera mode 2's own build,
 //   #54 — until it lands, the view holds on the burst;
@@ -48,7 +50,8 @@ export enum StrikeLook {
   Ship = 'ship',
   /** Mode 1 at the seat, turned on the third bomb (0x49B616). */
   Bomb = 'bomb',
-  /** Mode 2 at the seat, on the third bomb's burst (0x434221). */
+  /** Mode 2 at the seat, on where the third bomb burst (0x434221) or the
+   * water took it (0x435886). */
   Burst = 'burst',
   /** Mode 0x0A on the pig 57's airship let go (0x49B1B6..0x49B1C5). */
   Pig = 'pig'
@@ -141,10 +144,11 @@ export function createStrikeCamera(): StrikeCamera {
       if (live.includes(riding)) return
       const bomb = riding
       riding = null
-      // A bomb the water took ends in the destructor's quiet arm (0x4328C9),
-      // past the kind-2 arm whose camera call this is: it never bursts, and
-      // the camera stays on it, looking where it went under.
-      if (bomb.doused) return
+      // Burst or doused, the same: a bomb the water took leaves the destructor
+      // through the quiet flag's test (0x4328C9) to its common tail, which
+      // does the kind-2 arm's hand-over for every arm that has not moved the
+      // camera itself — a marker at the bomb's place, mode 2
+      // (0x4357F9..0x435886; its gate set at 0x4327FE, cleared at 0x434226).
       now = { look: StrikeLook.Burst, seat: now.seat, at: { x: bomb.x, y: bomb.y, z: bomb.z } }
     },
     view: () => now,

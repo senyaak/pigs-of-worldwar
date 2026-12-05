@@ -188,15 +188,19 @@ test.describe('the third bomb', () => {
     expect(world.camera.view()).toEqual({ look: StrikeLook.Ship, seat: seatOf({ x: -9000, y: 0, z: 9000 }, 0x800, ceiling), ship: 1 })
   })
 
-  test('a third bomb the water takes is not a burst', { tag: '@nodata' }, () => {
+  test('a third bomb the water takes hands the camera on as a burst does', { tag: '@nodata' }, () => {
     const camera = createStrikeCamera()
     camera.seat(0, target, 0, ceiling)
     const bomb = { id: 7, x: 1, y: 2, z: 3, doused: true } as Lobbed
     camera.bombAway(0, FOLLOWED_BOMB, bomb)
     camera.update([])
-    // exe: 0x4328C9 — a doused shot leaves through the quiet flag's test, past
-    // the kind-2 arm whose camera call 0x434221 is: the camera stays on it.
-    expect(camera.view()).toEqual({ look: StrikeLook.Bomb, seat: seatOf(target, 0, ceiling), bomb: 7 })
+    // exe: 0x4328C9 — a doused shot leaves the destructor through the quiet
+    // flag's test to its common tail, 0x4357F9..0x435886: the camera on this
+    // shot and not in mode 2, with the gate set at 0x4327FE that only the
+    // arms moving the camera themselves clear (the kind-2 arm at 0x434226),
+    // it puts a marker at the shot's place as the subject (0x435878) in mode
+    // 2 (0x435886) — the burst's own view (senyaak/pigs-disasm#267).
+    expect(camera.view()).toEqual({ look: StrikeLook.Burst, seat: seatOf(target, 0, ceiling), at: { x: 1, y: 2, z: 3 } })
   })
 })
 

@@ -57,10 +57,12 @@
   (mode 1). When the third bomb — the one dropped straight down — is let go,
   it turns to follow that bomb instead, unless something has taken the camera
   off the airship; at that bomb's burst it holds on the burst point. A third
-  bomb the water takes never bursts, and the view stays on it. The camera is
-  the turn's again when the turn is handed over. `objects/airship-camera.md`,
-  0x4705AB..0x47064E, 0x4705D1, 0x4705E0, 0x49B5E1..0x49B616,
-  0x4341A5..0x434221; `lib/game/strikeCamera.ts`,
+  bomb the water takes does not burst, but the view goes over to where it
+  ended just as at a burst. The camera is the turn's again when the turn is
+  handed over. `objects/airship-camera.md`, 0x4705AB..0x47064E, 0x4705D1,
+  0x4705E0, 0x49B5E1..0x49B616, 0x4341A5..0x434221; the doused bomb
+  0x4328C9, 0x4357F9..0x435886 (senyaak/pigs-disasm#267);
+  `lib/game/strikeCamera.ts`,
   `three/battle/strikeWatch.ts`, `unit/strikeCamera.spec.ts`,
   `e2e/002/air-strike.spec.ts`.
 - `[exe]` **Nothing can hit it.** The skills' airship has its body out of the
