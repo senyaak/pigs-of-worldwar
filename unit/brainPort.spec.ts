@@ -25,6 +25,7 @@ const FACTS = {
   mapId: 0,
   patches: SHIPPED_PATCHES,
   previous: null,
+  mayAct: true,
   acting: {
     id: 0,
     x: 0,

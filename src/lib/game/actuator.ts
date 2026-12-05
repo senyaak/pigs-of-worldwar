@@ -189,6 +189,8 @@ export function createActuator(rig: Rig): Actuator {
    * (`ai/walk.md` § The turn: the input routine is asked once a fixed step). */
   let walk: WalkState | null = null
   let frame = 0
+  /** The step back's keys are down for this order. */
+  let backing = false
 
   const finish = (how: Outcome, why: Refusal | null = null): void => {
     order = null
@@ -230,6 +232,19 @@ export function createActuator(rig: Rig): Actuator {
         // share of the keys' 64, the turn as a share of the keys' 32 a frame.
         // A positive turn lowers the yaw, which is the heading here.
         rig.intent(answer.walk / WALK_REQUEST, -answer.turn / TURN_STEP)
+        return
+      }
+      case 'stepBack': {
+        // The step back's word for one exe frame (lib/game/stepBack.ts): BACK,
+        // and the turn key when the tile behind is shut. The keys stay down
+        // past the order's end, so the next frame's word follows with no gap.
+        if (!backing) {
+          backing = true
+          frame = FRAME_SECONDS
+          rig.intent(-1, order.turn)
+        }
+        frame -= delta
+        if (frame <= 0) finish('done')
         return
       }
       case 'turnTo': {
@@ -373,6 +388,7 @@ export function createActuator(rig: Rig): Actuator {
     aligned = false
     walk = null
     frame = 0
+    backing = false
   }
 
   return {
@@ -380,6 +396,10 @@ export function createActuator(rig: Rig): Actuator {
     take(next) {
       order = next
       clear()
+      // Every order starts from still legs: the one that leaves them moving,
+      // the step back's, is let go here (the next order's own step, the same
+      // engine step, sets them again when it walks).
+      rig.intent(0, 0)
       if (next.kind === 'fire') charge = Math.max(0, Math.min(1, next.charge ?? 0))
     },
     step,

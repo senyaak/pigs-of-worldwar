@@ -182,7 +182,9 @@ more off and strikes from where the walk ends, nearer it only turns; a crate
 is walked to, and once there the pig picks its target again and plans with no
 crate (`lib/game/blowWalk.ts`, `lib/game/crateWalk.ts`;
 [facts/computer-walk.md](facts/computer-walk.md) § A blow's walk and a
-crate's). What that leaves of the pathfinder
+crate's). A medic's hands walk as a blade does, and after the heal it backs
+away 1536 from the friend and turns to the nearest enemy
+(`lib/game/healArm.ts`, `lib/game/stepBack.ts`). What that leaves of the pathfinder
 below: the flee from a planted charge and the swim to the shore.
 
 ## The pathfinder: ours, coarse, verified by the walk

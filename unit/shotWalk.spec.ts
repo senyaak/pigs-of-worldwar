@@ -77,6 +77,7 @@ const world = (over: {
     mapId: 0,
     patches,
     previous: null,
+    mayAct: true,
     acting: {
       id: 0,
       x: 0,
