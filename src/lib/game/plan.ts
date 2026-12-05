@@ -9,9 +9,12 @@
 //
 // A shot, a blow (lib/game/blowPrice.ts), a heal (lib/game/healPrice.ts), a
 // crate (lib/game/cratePrice.ts) and the late drop's list
-// (lib/game/standPrice.ts) are priced. The prices of every other kind — a
-// building or a vehicle, the special kit, the target once more — are 0 here,
-// so none of them is kept, until their own builds (#566, #567, #594).
+// (lib/game/standPrice.ts) are priced. The prices of every other kind are 0
+// here, so none of them is kept: the special kit and the target once more
+// until their own builds (#567, #594); getting into and out of a building or
+// a vehicle until their arms, which ask lib/game/buildingPrice.ts,
+// lib/game/vehiclePrice.ts and lib/game/leavePrice.ts (#438, #501) — a kept
+// plan with no arm stops the brain.
 
 import type { AiWorld, Candidate, FieldPig } from './ai'
 import { priceBlow } from './blowPrice'
@@ -60,8 +63,8 @@ export interface Thinking {
  * scorer 0x4423B0, the ones above 0 kept, highest first.
  *
  * The map's buildings and vehicles are not in the brain's facts yet: kinds
- * 0x80 and 0x200 would list them, and price them 0 until #566, so the list is
- * the same without them.
+ * 0x80 and 0x200 would list them, and price them 0 until their arms (#438),
+ * so the list is the same without them.
  */
 export function thinkList(ask: ThinkAsk): Thinking {
   const { world, me, target } = ask
