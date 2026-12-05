@@ -30,13 +30,25 @@ const CEILING = -300
 test('the gate: never while the gauge charges, then one roll in sixteen, then no airship alive', { tag: '@nodata' }, () => {
   // exe: objects/airship.md, 0x491699 — `[game+0x4E4] == 0` is tested before
   // the roll, so a charging gauge draws nothing (the scripted rand throws).
-  expect(sendsAmbient(true, 0, scripted())).toBe(false)
+  expect(sendsAmbient(true, false, 0, scripted())).toBe(false)
   // exe: 0x4916AD — `(rand() & 0xF) == 0`.
-  expect(sendsAmbient(false, 0, scripted(0x10))).toBe(true)
-  expect(sendsAmbient(false, 0, scripted(0x11))).toBe(false)
+  expect(sendsAmbient(false, false, 0, scripted(0x10))).toBe(true)
+  expect(sendsAmbient(false, false, 0, scripted(0x11))).toBe(false)
   // exe: 0x4916B6, 0x4916BF — the roll comes first, then no AIRSHIP1 / PP1
   // alive; a strike airship counts.
-  expect(sendsAmbient(false, 1, scripted(0))).toBe(false)
+  expect(sendsAmbient(false, false, 1, scripted(0))).toBe(false)
+})
+
+test('the gate: a network game gets none, and draws no roll', { tag: '@nodata' }, () => {
+  // exe: 0x4916A3 — `byte [game+0x320] == 0` is tested after the gauge and
+  // before the roll at 0x4916AD, so a network game sends none and draws
+  // nothing (the scripted rand throws). [game+0x320] is 1 only at 0x485E2F,
+  // when [0x51ABC8] is set, and that only at 0x42DCEF, GAME ENGINE's launch
+  // with a network session held: frontend/network-pause.md § "Which game
+  // sets [0x51ABC8]: the network game".
+  expect(sendsAmbient(false, true, 0, scripted())).toBe(false)
+  // exe: 0x491699 — the gauge comes first; still no roll.
+  expect(sendsAmbient(true, true, 0, scripted())).toBe(false)
 })
 
 test('it comes in on the edge, 4608 over the highest ground, headed for the middle', { tag: '@nodata' }, () => {

@@ -9,7 +9,8 @@
 //
 // - on every map, while a pig is in hand and the fire gauge is not charging,
 //   one frame in sixteen sends one — as long as no airship of any sort is
-//   alive, the AIR STRIKE's and SPECIAL OPS's included;
+//   alive, the AIR STRIKE's and SPECIAL OPS's included — except in a network
+//   game, which gets none;
 // - it comes in at a random point on the edge of the ±12288 square, 4608
 //   over the map's highest ground, heading for the middle give or take 45°;
 // - it cruises for ever at 64 a frame, level, from one random point of a 512
@@ -115,15 +116,25 @@ const waypointOf = (rand: Rand): number => ((rand() % WAYPOINT_CELLS) - WAYPOINT
 
 /**
  * NORMAL MODE's gate (0x491699..0x4916D5), on a pass that reaches it: the fire
- * gauge not charging (`[game+0x4E4]`), then — and only then is `rand` drawn —
- * one pass in sixteen, and no AIRSHIP1 or PP1 alive (`[0x537F78]`,
- * `[0x537F7C]`, counted by the vehicle's constructor and destructor).
+ * gauge not charging (`[game+0x4E4]`), not a network game (`[game+0x320]`,
+ * 0x4916A3), then — and only then is `rand` drawn — one pass in sixteen, and
+ * no AIRSHIP1 or PP1 alive (`[0x537F78]`, `[0x537F7C]`, counted by the
+ * vehicle's constructor and destructor).
  *
- * The test of `[game+0x320]` between the gauge and the roll is not here: the
- * mode that sets it is not read (`objects/airship.md` § Not read).
+ * `networkGame`: the battle is played between machines (docs/netplay.md).
+ * `[game+0x320]` is set only in the battle's build when `[0x51ABC8]` is
+ * (0x485E2F), and that only at GAME ENGINE's launch with a network session
+ * held (0x42DCEF; `frontend/network-pause.md` § "Which game sets
+ * `[0x51ABC8]`"). A game on one machine with several players is not one.
  */
-export function sendsAmbient(charging: boolean, airshipsAlive: number, rand: Rand): boolean {
+export function sendsAmbient(
+  charging: boolean,
+  networkGame: boolean,
+  airshipsAlive: number,
+  rand: Rand
+): boolean {
   if (charging) return false
+  if (networkGame) return false
   if ((rand() & SEND_MASK) !== 0) return false
   return airshipsAlive === 0
 }

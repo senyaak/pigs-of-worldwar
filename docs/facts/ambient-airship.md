@@ -15,11 +15,20 @@ in a battle yet, nothing draws it and nothing can hit it
 - `[exe]` **On every map, while a pig is in hand.** The battle's mode machine
   tests for it on every pass of NORMAL MODE (mode 6) that reaches 0x491699;
   the test reads no map, no player count and no training flag, and the skill
-  menu's arm does not repeat it. So the campaign, skirmish, multi-player and
-  the training ground all get one. `objects/airship.md` § Who builds it,
-  0x491699..0x4916D5. `sendsAmbient`.
+  menu's arm does not repeat it. So the campaign, skirmish, multi-player on
+  one machine and the training ground all get one; **a network game gets
+  none** (below). `objects/airship.md` § Who builds it, 0x491699..0x4916D5.
+  `sendsAmbient`.
 - `[exe]` **Not while the fire gauge charges**, and the roll is not drawn
   then (`[game+0x4E4]`, 0x491699).
+- `[exe]` **Never in a network game**, and the roll is not drawn there
+  either: the gate tests `[game+0x320]` after the gauge and before the roll
+  (0x4916A3). That byte is 1 only in the battle's build when `[0x51ABC8]` is
+  set (0x485E2F), and `[0x51ABC8]` is 1 only at GAME ENGINE's launch with a
+  network session held (0x42DCEF) — `frontend/network-pause.md` § "Which game
+  sets `[0x51ABC8]`: the network game". A game on one machine with several
+  players still gets one. The remake has no network game yet
+  ([../netplay.md](../netplay.md)); `sendsAmbient` takes it as `networkGame`.
 - `[exe]` **One pass in sixteen**: `(rand() & 0xF) == 0` (0x4916AD).
 - `[exe]` **Only while no airship of any sort is alive** — an AIR STRIKE's or
   a SPECIAL OPS's included: the counts of AIRSHIP1 and PP1 the vehicle's
@@ -74,7 +83,7 @@ The whole of 0x49C850..0x49CBD7, every frame (`stepAmbient`).
 
 ## The remake's own
 
-- `[deliberate]` **The exe's `rand()` is handed in**, a whole number in
+- **The exe's `rand()` is handed in**, a whole number in
   0..0x7FFF (`exeRand`, off a `Random`), so the module draws in the exe's
   order and a spec can script each draw.
 
@@ -83,6 +92,3 @@ The whole of 0x49C850..0x49CBD7, every frame (`stepAmbient`).
 - `[gap]` Sending it in a battle, drawing it, its drone in the mixer, the hits
   that down it and its wreck with its crate:
   [../todo/ambient-airship.md](../todo/ambient-airship.md).
-- `[gap]` **`[game+0x320]`** turns the gate off (0x4916A3); which mode of play
-  sets it is not read (`objects/airship.md` § Not read), so the remake has no
-  such mode and the test is not built.

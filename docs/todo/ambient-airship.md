@@ -15,8 +15,9 @@ flight with its drone — `lib/game/ambientAirship.ts`,
 1. **Send it in the battle.** Call `sendsAmbient` once a frame in the
    remake's NORMAL MODE — a pig in hand, past the turn's opening card, not in
    the beat after a blow or at the turn's end — with the gauge
-   (`Battle.charging`) and the count of airships alive, strike airships
-   included; step every ambient airship once a frame with `stepAmbient`, the
+   (`Battle.charging`), whether it is a network game (false until the remake
+   has one, `docs/netplay.md`) and the count of airships alive, strike
+   airships included; step every ambient airship once a frame with `stepAmbient`, the
    world's not the turn's, beside the strike airships (`lib/game/airships.ts`,
    `lib/game/engine.ts`). Decide which stream `exeRand` draws from: the gate
    rolls on every such frame, so drawing it from the battle's one stream moves
