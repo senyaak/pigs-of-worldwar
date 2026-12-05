@@ -8,16 +8,20 @@
 // plan is its arms' (lib/game/grunt.ts).
 //
 // A shot, a blow (lib/game/blowPrice.ts), a heal (lib/game/healPrice.ts), a
-// crate (lib/game/cratePrice.ts) and the late drop's list
-// (lib/game/standPrice.ts) are priced. The prices of every other kind are 0
-// here, so none of them is kept: the special kit and the target once more
-// until their own builds (#567, #594); getting into and out of a building or
-// a vehicle until their arms, which ask lib/game/buildingPrice.ts,
-// lib/game/vehiclePrice.ts and lib/game/leavePrice.ts (#438, #501) — a kept
-// plan with no arm stops the brain.
+// crate (lib/game/cratePrice.ts), the late drop's list
+// (lib/game/standPrice.ts) and getting into a building or a vehicle
+// (lib/game/buildingPrice.ts, lib/game/vehiclePrice.ts) are priced. The prices
+// of every other kind are 0 here, so none of them is kept: the special kit and
+// the target once more until their own builds (#567, #594); getting out of a
+// building or a vehicle until its arms, which ask lib/game/leavePrice.ts
+// (#501) — a kept plan with no arm stops the brain.
 
 import type { AiWorld, Candidate, FieldPig } from './ai'
+import type { MountFact } from './ai'
 import { priceBlow } from './blowPrice'
+import { priceIntoBuilding } from './buildingPrice'
+import type { Seat } from './mountTerms'
+import { priceIntoVehicle } from './vehiclePrice'
 import { priceCrate } from './cratePrice'
 import { priceHeal } from './healPrice'
 import { Kind, listDeeds } from './lister'
@@ -31,6 +35,13 @@ import { priceStand } from './standPrice'
 export interface Plan {
   list: Entry[]
   cursor: number
+}
+
+/** The building or vehicle of this id as the brain is told it. */
+export const mountOf = (world: AiWorld, id: MountFact['id']): MountFact => {
+  const found = world.mounts.find((one) => one.id === id)
+  if (found === undefined) throw new Error(`mount ${id} is not on the map`)
+  return found
 }
 
 /** The entry the plan is on, `[ai+0x3A0]`. */
@@ -61,10 +72,6 @@ export interface Thinking {
 /**
  * **The list-and-sort 0x441980**: the lister's deeds, each priced by the
  * scorer 0x4423B0, the ones above 0 kept, highest first.
- *
- * The map's buildings and vehicles are not in the brain's facts yet: kinds
- * 0x80 and 0x200 would list them, and price them 0 until their arms (#438),
- * so the list is the same without them.
  */
 export function thinkList(ask: ThinkAsk): Thinking {
   const { world, me, target } = ask
@@ -77,9 +84,11 @@ export function thinkList(ask: ThinkAsk): Thinking {
     target,
     field: world.field,
     crates: world.crates,
-    buildings: [],
-    vehicles: []
+    buildings: world.mounts.filter((one) => one.mount === 'building'),
+    vehicles: world.mounts.filter((one) => one.mount === 'vehicle')
   })
+  /** The seat the scorer reads, `[pig+0x170]` (lib/game/mountTerms.ts). */
+  const seat: Seat | null = inside === null ? null : { mount: inside.mount, kind: inside.kind, health: mountOf(world, inside.id).health, magazine: inside.magazine }
   // `[esp+0x80]`, the scorer's stack word that 24 FREEZE reads: written by a
   // straight shot on foot (0x444015) and left for the records priced after it
   // in the same listing (`ai/scorer.md` § Kind 1, 24 FREEZE's word). What it
@@ -93,6 +102,17 @@ export function thinkList(ask: ThinkAsk): Thinking {
       const priced = priceCrate({ me, crate: deed.crate, counted: cratesCounted })
       cratesCounted = priced.counted
       return priced.price
+    }
+    if (deed.kind === Kind.IntoBuilding || deed.kind === Kind.IntoVehicle) {
+      if (deed.mount === null) throw new Error(`a kind-${deed.kind} deed names no mount`)
+      // The roof test asks it of the controller's target, `[ai+0x3C4]`
+      // (0x443044, 0x443495); a think runs only on one.
+      if (target === null) throw new Error(`a kind-${deed.kind} deed is priced with no target`)
+      const spot = mountOf(world, deed.mount.id)
+      if (deed.kind === Kind.IntoVehicle) return priceIntoVehicle({ me, vehicle: spot, seat, target })
+      // `[ai+0x4F8]`: false while the shot's walk that writes it, and the
+      // re-think after it, are not built (docs/facts/computer-walk.md).
+      return priceIntoBuilding({ me, building: spot, seat, target, field: world.field, scriptPoint: false })
     }
     if (deed.target === null) return 0
     if (deed.kind === Kind.Blow) {

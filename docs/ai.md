@@ -117,11 +117,11 @@ A think lists every deed the pig could do as the exe's lister does
 — keeps the priced ones and sorts them highest first with the C runtime's own
 quicksort (`lib/game/planList.ts`). The head is the plan; a plan its arm gives
 up is followed by the next in the list (`lib/game/plan.ts`,
-`lib/game/grunt.ts`). The prices of getting into and out of a building or a
-vehicle are built (`lib/game/buildingPrice.ts`, `lib/game/vehiclePrice.ts`,
-`lib/game/leavePrice.ts`) and wait for their arms to be asked
-([#438](https://github.com/senyaak/pigs-of-worldwar/issues/438),
-[#501](https://github.com/senyaak/pigs-of-worldwar/issues/501)); the special
+`lib/game/grunt.ts`). Getting into a building or a vehicle is priced and carried
+out (`lib/game/buildingPrice.ts`, `lib/game/vehiclePrice.ts`,
+`lib/game/boardArm.ts`). Getting out has its price built
+(`lib/game/leavePrice.ts`), which waits for its arms to be asked
+([#501](https://github.com/senyaak/pigs-of-worldwar/issues/501)). The special
 kit waits for its price
 ([#567](https://github.com/senyaak/pigs-of-worldwar/issues/567)).
 

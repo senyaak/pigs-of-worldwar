@@ -327,10 +327,33 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   VEHICLE INOUT, or waits while something is in hand (0x445200..0x445222);
   otherwise it walks to the vehicle's place with radius 0, and "there" keeps
   the plan (0x4452AB). `lib/game/boardArm.ts`.
-- `[gap]` The brain does not run these arms yet: the map's buildings and
-  vehicles are not in its facts, kinds 0x80 and 0x200 are priced 0
-  (`lib/game/plan.ts`), and the hands have no door order
-  ([#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)).
+- `[exe]` Both arms ask the door scan before the walk on every exe frame
+  (0x445065, 0x445200). So the walk ends on the frame the scan names the
+  mount, and the arm asks for the door from where the pig stands: a pig
+  walking up to a building is in reach once it is within 1024 and facing it.
+  The brain's walk carries the mount it watches for (`walkPath`'s `door`,
+  `lib/game/actuator.ts`). The door request is the `door` order. The battle
+  takes the pig in through the mount the pig's own scan names
+  (`askDoor` in `lib/game/battle/doors.ts`). The rungs are the board rungs of
+  `lib/game/grunt.ts`. The map's buildings and ground vehicles are in the brain's
+  facts (`mounts` in `lib/game/battle/machineFacts.ts`), and kinds 0x80 and
+  0x200 are priced (`lib/game/plan.ts`).
+- `[exe]` On the PC the walk is refused, so a pig whose door is not already in
+  reach gives the plan up for the next at once (`ai/executor-arms.md` § What
+  the player sees). The specs switch the walk patch on to pin the walk.
+- `[gap]` A plan whose building or vehicle has been broken since the think is
+  given up for the next. What the exe's arm reads of a broken mount was not
+  read.
+- `[gap]` `[ai+0x4F8]`, the map script's point taken by a shot's walk
+  (0x447BDB), is not kept, so kind 0x80 is priced as if it were clear
+  (`lib/game/plan.ts`). Its writer's arm, the shot's re-think into the
+  buildings after that walk (0x445B8D..0x445BD6, `ai/scorer-arms.md` § The
+  byte `[ai+0x4F8]`), is not built. With the walk refused on the PC, the byte
+  is never set.
+- `[gap]` 61 asked from inside a vehicle would run the building's arm in
+  state 3, which is not read. No arm asks it, since a pig in a standing vehicle
+  prices every building 0 (`lib/game/mountTerms.ts`). The battle throws if it
+  is ever asked.
 
 ## The turn round it
 

@@ -21,7 +21,7 @@ import { Kind } from '../src/lib/game/lister'
 import { rowDamage } from '../src/lib/game/shotPrice'
 import { fromExeY } from '../src/lib/game/terrain'
 import { BLAST_CORE } from '../src/lib/game/grenade'
-import type { AiWorld, FieldPig, Seen } from '../src/lib/game/ai'
+import type { AiWorld, FieldPig, MountFact, Seen } from '../src/lib/game/ai'
 import type { Order } from '../src/lib/game/orders'
 import { SKILL } from '../src/lib/game/skills'
 import { UNLIMITED } from '../src/lib/game/inventory'
@@ -135,6 +135,10 @@ const world = (over: {
   patches?: Patches
   /** `Pig::MayAct` (lib/game/ai.ts): free to act unless a test holds it. */
   mayAct?: boolean
+  /** The buildings and vehicles on the map: none unless a test stands one. */
+  mounts?: AiWorld['mounts']
+  /** The acting pig's door scan: nothing in reach unless a test says so. */
+  doors?: AiWorld['doors']
 }): AiWorld => {
   const patches = over.patches ?? WALK_PATCH
   const at = over.at ?? { x: 0, z: 0 }
@@ -226,7 +230,32 @@ const world = (over: {
   thrown: over.thrown ?? null,
   planted: over.planted ?? null,
   crates: over.crates ?? [],
-  pathField: { pigs: [], decoys: [], mines: [], loose: [] }
+  pathField: { pigs: [], decoys: [], mines: [], loose: [] },
+  mounts: (() => {
+    const mounts = over.mounts ?? []
+    const inside = over.inside ?? null
+    // The mount the pig sits in is on the map, whole: what the scorer reads of
+    // its seat (lib/game/plan.ts).
+    if (inside === null || mounts.some((one) => one.id === inside.id)) return mounts
+    return [
+      ...mounts,
+      {
+        id: inside.id,
+        mount: inside.mount,
+        kind: inside.kind,
+        x: at.x,
+        y: 0,
+        z: at.z,
+        radius: 300,
+        health: 100 * 128,
+        magazine: inside.magazine,
+        room: 2,
+        aboard: 1,
+        holder: 0
+      }
+    ]
+  })(),
+  doors: over.doors ?? { building: null, vehicle: null }
 })
 }
 
@@ -330,7 +359,8 @@ test('too far, the line walled off: the walk to shoot goes a third of the way al
       { x: 0, z: 3000 }
     ],
     radius: 1,
-    step: 52
+    step: 52,
+    door: null
   })
   // Walked, the shot is fired from wherever the walk ended — out of the
   // rifle's reach or not (0x447D48..0x447D81): no second walk this plan.
@@ -1300,4 +1330,162 @@ test('#505 R2: while it may not act the heal’s arm stands', { tag: '@nodata' }
   expect(brain.decide(world({ ...after, mayAct: false }))).toEqual({ kind: 'watch' })
   expect(brain.explain?.()?.rung).toBe('heal-stand')
   expect(brain.decide(world(after))).toEqual({ kind: 'stepBack', turn: 0 })
+})
+
+// **#438: INTO A BUILDING OR A VEHICLE, kinds 0x80 and 0x200** (lib/game/boardArm.ts).
+// The pig carries nothing, so the mount is the only deed the think lists.
+
+/** A loaded BIG_GUN, empty and of no side, 3000 off the pig on the flat. */
+const bigGun = (over: Partial<MountFact> = {}): MountFact => ({
+  id: 50,
+  mount: 'building',
+  kind: 1,
+  x: 3000,
+  y: 0,
+  z: 0,
+  radius: 301,
+  health: 100 * 128,
+  magazine: [{ skill: 39, amount: 3 }],
+  room: 1,
+  aboard: 0,
+  holder: null,
+  ...over
+})
+
+/** A whole TANK, empty, 3000 off the pig the other way. */
+const tank = (over: Partial<MountFact> = {}): MountFact => ({
+  id: 60,
+  mount: 'vehicle',
+  kind: 3,
+  x: -3000,
+  y: 0,
+  z: 0,
+  radius: 400,
+  health: 100 * 128,
+  magazine: [{ skill: 47, amount: 1 }],
+  room: 1,
+  aboard: 0,
+  holder: null,
+  ...over
+})
+
+test('#438 R1: the door scan names the building, the pig asks for 61 without a step', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  const order = brain.decide(world({ carrying: [], mounts: [bigGun()], doors: { building: 50, vehicle: null } }))
+  // exe: ai/executor-arms.md § The arms, 0x445065..0x445072 — 0x3D020000.
+  expect(order).toEqual({ kind: 'door', skill: 61 })
+  expect(brain.explain?.()?.chose?.kind).toBe(Kind.IntoBuilding)
+})
+
+test('#438 R1: otherwise it walks to the building, radius half its shape, watching for its door', { tag: '@nodata' }, () => {
+  const order = createGruntBrain().decide(world({ carrying: [], mounts: [bigGun()] }))
+  // exe: ai/executor-arms.md § The arms, 0x4450EC..0x44510C — the walk to the
+  // building's place with radius `+0xC` >> 1, the door scan asked first on every
+  // step (0x445065).
+  expect(order.kind).toBe('walkPath')
+  if (order.kind !== 'walkPath') return
+  expect(order.points[order.points.length - 1]).toEqual({ x: 3000, z: 0 })
+  expect(order.radius).toBe(150)
+  expect(order.door).toEqual({ mount: 'building', id: 50 })
+})
+
+test('#438 R1: "there" drops the plan for the next; the core refuses the walk and drops it at once', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x445111..0x445116 — the walk's −1
+  // becomes −2; `ai/walk.md` § The walk, step 1 — past its walk the walk answers
+  // "there" at once.
+  const brain = createGruntBrain()
+  const scene = { carrying: [], mounts: [bigGun()] }
+  expect(brain.decide(world(scene)).kind).toBe('walkPath')
+  brain.decide(world(scene))
+  expect(brain.explain?.()?.rung).toBe('board-there')
+  // …and the plan is gone: the list run out, the turn's re-think finds nothing
+  // and the turn is SKIP TURN (`ai/walk.md` § The turn, 0x441798).
+  brain.decide(world(scene))
+  expect(brain.explain?.()?.rung).toBe('pass-nothing')
+  // exe: ai/walk.md § The refusal — on the PC every search is refused: no path,
+  // −2 (0x444A24..0x444A3A).
+  const core = createGruntBrain()
+  core.decide(world({ ...scene, patches: SHIPPED_PATCHES }))
+  expect(core.explain?.()?.rung).toBe('board-no-path')
+})
+
+test('#438 R1: in its gun it faces the target, then thinks again', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  const gun = bigGun({ aboard: 1, holder: 0 })
+  expect(brain.decide(world({ carrying: [], mounts: [bigGun()], doors: { building: 50, vehicle: null } }))).toEqual({
+    kind: 'door',
+    skill: 61
+  })
+  const inside = { id: 50, mount: 'building' as const, kind: 1, magazine: [...gun.magazine] }
+  // exe: ai/executor-arms.md § The arms, 0x445013 — 0x448860(record, 0) turns to
+  // the target first.
+  const turned = brain.decide(world({ carrying: [], mounts: [gun], inside, heading: Math.PI / 2 }))
+  expect(turned).toEqual({ kind: 'turnTo', heading: 0 })
+  // …and faced, the re-think with 0x2043 (0x44503C..0x445047).
+  brain.decide(world({ carrying: [], mounts: [gun], inside, heading: 0 }))
+  expect(brain.explain?.()?.rung).toBe('board-rethink')
+})
+
+test('#438 R1: in its tent it gives the target up', { tag: '@nodata' }, () => {
+  const tent = bigGun({ kind: 6, magazine: [], health: 30 * 128 })
+  const brain = createGruntBrain()
+  expect(brain.decide(world({ carrying: [], mounts: [tent], doors: { building: 50, vehicle: null } }))).toEqual({
+    kind: 'door',
+    skill: 61
+  })
+  const inside = { id: 50, mount: 'building' as const, kind: 6, magazine: [] }
+  // exe: ai/executor-arms.md § The arms, 0x445005..0x445057 — 0x43F930 answers 3
+  // for a TENT_S: the give-up 0x449FC0(0).
+  brain.decide(world({ carrying: [], mounts: [{ ...tent, aboard: 1, holder: 0 }], inside }))
+  expect(brain.explain?.()?.rung).toBe('board-give-up')
+})
+
+test('#438 R2: the door scan names the vehicle: 60, or a wait while something is in hand', { tag: '@nodata' }, () => {
+  const scene = { carrying: [], mounts: [tank()], doors: { building: null, vehicle: 60 } }
+  // exe: ai/executor-arms.md § The arms, 0x445200..0x445222.
+  expect(createGruntBrain().decide(world(scene))).toEqual({ kind: 'door', skill: 60 })
+  const holding = createGruntBrain()
+  expect(holding.decide(world({ ...scene, holding: SKILL.SKIP_TURN }))).toEqual({ kind: 'watch' })
+  expect(holding.explain?.()?.rung).toBe('board-wait')
+})
+
+test('#438 R2: otherwise it walks to the vehicle with radius 0, and "there" keeps the plan', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  const scene = { carrying: [], mounts: [tank()] }
+  const order = brain.decide(world(scene))
+  // exe: ai/executor-arms.md § The arms, 0x445289..0x4452AB — radius 0, the walk's
+  // answer handed back as it is.
+  expect(order.kind).toBe('walkPath')
+  if (order.kind !== 'walkPath') return
+  expect(order.points[order.points.length - 1]).toEqual({ x: -3000, z: 0 })
+  expect(order.radius).toBe(0)
+  expect(order.door).toEqual({ mount: 'vehicle', id: 60 })
+  // "There" from then on: the plan kept, nothing done, every step.
+  for (let step = 0; step < 2; step++) {
+    expect(brain.decide(world(scene))).toEqual({ kind: 'watch' })
+    expect(brain.explain?.()?.rung).toBe('board-there')
+  }
+})
+
+test('#438 R2: in a vehicle it faces the target and thinks again about its shots', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  expect(brain.decide(world({ carrying: [], mounts: [tank()], doors: { building: null, vehicle: 60 } }))).toEqual({
+    kind: 'door',
+    skill: 60
+  })
+  const seated = tank({ aboard: 1, holder: 0 })
+  const inside = { id: 60, mount: 'vehicle' as const, kind: 3, magazine: [...seated.magazine] }
+  // exe: ai/executor-arms.md § The arms, 0x4451CF..0x4451F2 — state 3: 0x448860,
+  // then a re-think with 1.
+  expect(brain.decide(world({ carrying: [], mounts: [seated], inside, heading: -1 }))).toEqual({ kind: 'turnTo', heading: 0 })
+  brain.decide(world({ carrying: [], mounts: [seated], inside, heading: 0 }))
+  expect(brain.explain?.()?.rung).toBe('board-rethink')
+})
+
+test('#438: a building is priced as kind 0x80 prices it, and kept over nothing', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  brain.decide(world({ carrying: [], mounts: [bigGun({ aboard: 1 })] }))
+  // exe: ai/scorer-arms.md § Kind 0x80, 0x443013..0x443028 — a full building is
+  // priced 0 and not kept; with nothing else listed the turn is SKIP TURN.
+  expect(brain.explain?.()?.candidates).toEqual([])
 })

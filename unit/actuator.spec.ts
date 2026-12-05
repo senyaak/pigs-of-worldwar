@@ -29,6 +29,9 @@ function bench(
     swims?: boolean
     /** How fast the toy pig walks — a grunt's unless a test says otherwise. */
     walk?: number
+    /** Whether the door scan names a watched mount where the pig stands:
+     * never unless a test says so. */
+    doorNamed?: (pig: { x: number; z: number }) => boolean
   } = {}
 ) {
   const pig = { x: 0, z: 0, heading: 0 }
@@ -37,6 +40,7 @@ function bench(
   const last = { walk: 0, turn: 0, aim: 0 }
   const fires: { held: boolean; pressed: boolean }[] = []
   let holding: number | null | 'untouched' = 'untouched'
+  const doors: number[] = []
 
   const actuator = createActuator({
     at: () => ({ ...pig }),
@@ -59,7 +63,11 @@ function bench(
     },
     hold(skill) {
       holding = skill
-    }
+    },
+    door(skill) {
+      doors.push(skill)
+    },
+    doorNamed: () => (options.doorNamed ?? (() => false))(pig)
   })
 
   /** One engine step: the actuator writes, then the toy world answers. */
@@ -86,7 +94,7 @@ function bench(
     return ticks
   }
 
-  return { pig, last, fires, actuator, tick, run, holding: () => holding }
+  return { pig, last, fires, actuator, tick, run, holding: () => holding, doors }
 }
 
 test('walkTo turns onto the bearing, walks, and arrives stilled', { tag: '@nodata' }, () => {
@@ -243,4 +251,34 @@ test('#505 R2: stepBack holds BACK and its turn key for one exe frame, and the n
   // …and whatever order comes next starts from still legs.
   b.actuator.take({ kind: 'watch' })
   expect(b.last).toMatchObject({ walk: 0, turn: 0 })
+})
+
+test('#438: a door order asks for the door and is done at once', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x445072 and 0x445222 — the arm answers
+  // the request with no walk and no FIRE.
+  const { run, doors, fires } = bench()
+  expect(run({ kind: 'door', skill: 61 })).toBe(1)
+  expect(doors).toEqual([61])
+  expect(fires).toEqual([])
+})
+
+test('#438: a walk watching a door ends the exe frame the door scan names it', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x445065..0x445070 and
+  // 0x445200..0x44520B — the door scan is asked before the walk on every step.
+  const named = (pig: { x: number; z: number }): boolean => pig.z >= 300
+  const { run, pig, last } = bench({ doorNamed: named })
+  run({
+    kind: 'walkPath',
+    points: [
+      { x: 0, z: 0 },
+      { x: 0, z: 3000 }
+    ],
+    radius: 0,
+    step: 52,
+    door: { mount: 'vehicle', id: 9 }
+  })
+  // Stopped within the one exe frame after the scan named it, far short of 3000.
+  expect(pig.z).toBeGreaterThanOrEqual(300)
+  expect(pig.z).toBeLessThan(300 + WALK_SPEED * FRAME_SECONDS + 1)
+  expect(last.walk).toBe(0)
 })

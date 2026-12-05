@@ -17,14 +17,28 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   room it has: 0x43F910 answers the side of the first pig in it, or nothing when it is
   empty, and the scan skips it when that is not the scanning pig's own (0x46CA6B; the
   vehicle's at 0x46C80C). An empty one, or a friend's with room, is taken.
-- `[exe]` Two simplifications of the scan: the remake runs ONE scan over buildings and
-  vehicles together, where the exe keeps a candidate of each class (`[pig+0x314]`,
-  `[pig+0x310]`) for its two door skills, 61 and 60; and the height in the distance is
-  the remake's own, the body's origin against the mount's position, with the
-  vertical scale the open `HEIGHT_SCALE` question ([space-and-scale.md](space-and-scale.md)).
-  `[gap]` The vehicle scan skips a vehicle of kind 6 (0x46C742); not built. The
-  skipped kind is PP1, which no shipped map places and nothing builds at runtime
-  (`objects/vehicles.md` § The kinds), so no player meets the difference.
+- `[exe]` **Each pig keeps its own two answers**, `[pig+0x314]` the building and
+  `[pig+0x310]` the vehicle, for its two door skills, 61 and 60. The scans run
+  only when the pig's place made whole has changed, or on foot its facing
+  (0x46D906..0x46D965, 0x46AF86). Otherwise both answers are kept, so a seated
+  pig keeps the scan it made getting in. With both found, the building is kept
+  only when strictly nearer (0x46DB45..0x46DB55), so a pig in its own building
+  with room never has a vehicle named. A broken vehicle clears every answer
+  naming it (0x49A1A0..0x49A1A8). The vehicle scan skips kind 6 first
+  (0x46C742). `doorScan` in `lib/game/indoors.ts`, run for every pig every frame
+  (`lib/game/battle.ts`) and read by the computer's door
+  (`askDoor` in `lib/game/battle/doors.ts`; `objects/building-to-vehicle.md`).
+- `[gap]` The player's door key still runs ONE scan over buildings and vehicles
+  together, the nearest of either (`indoors.reachable`), and does not skip kind 6.
+  The height in the distance is the remake's own: the body's origin against the
+  mount's position, with the vertical scale the open `HEIGHT_SCALE` question
+  ([space-and-scale.md](space-and-scale.md)).
+- `[exe]` **A mount keeps its occupant list**, `[+0x80]`, apart from the pig's own
+  `[pig+0x170]`. A pig that goes from a building into a vehicle through 60 stays
+  on the building's list, an exe defect ([exe-fixes.md](exe-fixes.md)). The
+  computer's 60 from a building runs the vehicle IN arm with no test
+  (0x469BF6 → 0x469F21), unseen: the pig is not drawn
+  (`objects/building-to-vehicle.md`). `goIn` in `lib/game/indoors.ts`.
 - `[exe]` **A mount's position is its body's**: the door IN steps to the object's
   position vector `[[obj+0x18]+4]` (vehicle 0x46A031), OUT stands the pig at the
   hull's height `[body+8]` (0x469C7B), and the start-inside scan reads the same

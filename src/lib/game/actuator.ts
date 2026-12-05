@@ -14,7 +14,7 @@
 // Deterministic like everything in lib/game: pure state stepped in the
 // battle's own quanta, no wall clock, no chance at all.
 
-import type { Order } from './orders'
+import type { DoorSkill, DoorWatch, Order } from './orders'
 import { TURN_SPEED } from './locomotion'
 import { FRAME_SECONDS } from './ballistics'
 import { startWalk, stepWalk } from './computerWalk'
@@ -62,6 +62,12 @@ export interface Rig {
   fire(held: boolean, pressed: boolean): void
   /** The skill menu's write: what the pig holds. */
   hold(skill: number | null): void
+  /** The computer's door request, 60 or 61 (lib/game/battle/doors.ts,
+   * `askDoor`). */
+  door(skill: DoorSkill): void
+  /** Whether the acting pig's door scan names this mount — the door the HUD
+   * offers a player standing there (lib/game/indoors.ts, `doorScan`). */
+  doorNamed(watch: DoorWatch): boolean
 }
 
 export interface Actuator {
@@ -217,11 +223,23 @@ export function createActuator(rig: Rig): Actuator {
         rig.hold(order.skill)
         finish('done')
         return
+      case 'door':
+        rig.door(order.skill)
+        finish('done')
+        return
       case 'walkPath': {
         if (walk === null) walk = startWalk(order.points)
         frame -= delta
         if (frame > 0) return
         frame += FRAME_SECONDS
+        // The arms of kinds 0x80 and 0x200 ask the door scan before the walk on
+        // every exe frame (0x445065..0x445070, 0x445200..0x44520B): named, the
+        // walk is over and the brain asks for the door.
+        if (order.door !== null && rig.doorNamed(order.door)) {
+          rig.intent(0, 0)
+          finish('done')
+          return
+        }
         const answer = stepWalk(walk, rig.at(), order.radius, order.step)
         if (answer.there) {
           rig.intent(0, 0)

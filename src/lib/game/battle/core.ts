@@ -43,6 +43,7 @@ import { SKILL } from '../skills'
 import { airlift } from '../specialOps'
 import type { SkipLadder } from '../skipLadder'
 import { walkGrantFor } from '../walkGrant'
+import { askDoor } from './doors'
 import { createState } from './state'
 import type { BattleState } from './state'
 
@@ -313,6 +314,15 @@ export function createCore(parts: BattleParts): BattleCore {
         jetpack.drawn(game.currentPig)
         state.handRow = drawnRow(skill, state.handRow)
       }
+    },
+    // The computer's door request (lib/game/battle/doors.ts), and the door its
+    // walk watches for: the same scan the door offers a player
+    // (lib/game/indoors.ts, `doorScan`). `core` is built below and only asked
+    // inside a step.
+    door: (skill) => askDoor(core, game.currentPig, skill),
+    doorNamed(watch) {
+      const scan = indoors.doorScan(game.currentPig)
+      return (watch.mount === 'building' ? scan.building : scan.vehicle) === watch.id
     }
   })
   /** The battle's one water memo for the machine's routes — water never
@@ -338,7 +348,7 @@ export function createCore(parts: BattleParts): BattleCore {
       stillClock
     )
 
-  return {
+  const core: BattleCore = {
     ...parts,
     emit,
     computer,
@@ -360,4 +370,5 @@ export function createCore(parts: BattleParts): BattleCore {
     ),
     state
   }
+  return core
 }

@@ -12,7 +12,8 @@
 //      SKIP TURN.
 //   2. the walk the exe's arm for the plan takes — a shot's
 //      (lib/game/shotWalk.ts), a blow's (lib/game/blowWalk.ts), a crate's
-//      (lib/game/crateWalk.ts) — and a blow's own end, its face, strike;
+//      (lib/game/crateWalk.ts), a building's or a vehicle's, door and all
+//      (lib/game/boardArm.ts) — and a blow's own end, its face, strike;
 //      after a heal by hand, the step back and the re-think
 //      (lib/game/healArm.ts).
 //   3. the plan's weapon not in hand — take it out.
@@ -49,6 +50,7 @@ import { AIM_LOB, AIM_UNITS } from './aim'
 import { aimDivisor, aimPushes, exeRange, isAimed, pushedCharge } from './aimError'
 import type { AimPush } from './aimError'
 import { blowTooHigh, blowWalk, blowWalks } from './blowWalk'
+import { boardArm } from './boardArm'
 import { crateWalk } from './crateWalk'
 import { GAUGE_FULL } from './gauge'
 import { BLAST_CORE, lobOf } from './grenade'
@@ -63,6 +65,7 @@ import { candidatesOf, planEntry, thinkList } from './plan'
 import { hasPlan, nextPlan } from './planList'
 import type { Entry } from './planList'
 import { shotWalk, walksToShoot } from './shotWalk'
+import { walkOrder } from './walkOrder'
 import { SKILL } from './skills'
 import { solverBearing } from './shotLine'
 import { TurnBit, turnCoin } from './stepBack'
@@ -565,6 +568,58 @@ export function createGruntBrain(): Brain {
         const order = crateWalk(world, crate)
         if (order !== null) return say('walk-to-crate', order)
         return dropPlan('crate-no-path')
+      }
+
+      // **INTO A BUILDING OR A VEHICLE, kinds 0x80 and 0x200**
+      // (lib/game/boardArm.ts; `ai/executor-arms.md` § The arms, 0x444FE0 and
+      // 0x4451C0).
+      if (entry.deed.kind === Kind.IntoBuilding || entry.deed.kind === Kind.IntoVehicle) {
+        const kind = entry.deed.kind
+        const named = entry.deed.mount
+        if (named === null) throw new Error(`a kind-${kind} plan names no mount`)
+        const spot = world.mounts.find((one) => one.id === named.id)
+        // A mount broken since the plan was made: what the exe's arm reads of a
+        // broken mount is not read; the plan is given up for the next, as no path
+        // is (docs/facts/computer-walk.md).
+        if (spot === undefined) return dropPlan('board-gone')
+        const inside = me.inside
+        const answer = boardArm({
+          kind,
+          mount: spot,
+          seat: inside === null ? null : { mount: inside.mount, id: inside.id },
+          doorBuilding: world.doors.building,
+          doorVehicle: world.doors.vehicle,
+          holding: me.holding !== null
+        })
+        if (answer.kind === 'giveUp') {
+          // 0x449FC0(0) (0x445057): the next target, and its re-think.
+          plan = giveUpTarget(kind)
+          freshEntry()
+          return say('board-give-up', { kind: 'watch' })
+        }
+        if (answer.kind === 'face') {
+          // 0x448860(record, 0): facing the target `[ai+0x3C4]`.
+          if (chosen === null) throw new Error(`a kind-${kind} plan held with no target`)
+          const bearing = Math.atan2(chosen.x - me.x, chosen.z - me.z)
+          if (Math.abs(shortest(bearing - me.heading)) > FACING) return say('board-face', { kind: 'turnTo', heading: bearing })
+          if (answer.head) chosen = pickOff(enemies, true)
+          plan = rethink(answer.mask)
+          freshEntry()
+          return say('board-rethink', { kind: 'watch' })
+        }
+        if (answer.kind === 'door') return say('door', { kind: 'door', skill: answer.skill })
+        if (answer.kind === 'wait') return say('board-wait', { kind: 'watch' })
+        // The walk: past it, it answers "there" at once (`[ai+0x43C]` below 0,
+        // `ai/walk.md` § The walk, step 1) — −2 for a building, the plan kept
+        // and nothing done for a vehicle.
+        if (armWalked) return answer.thereDrops ? dropPlan('board-there') : say('board-there', { kind: 'watch' })
+        armWalked = true
+        const order = walkOrder(world, answer.to, answer.radius, answer.keep, {
+          mount: kind === Kind.IntoBuilding ? 'building' : 'vehicle',
+          id: spot.id
+        })
+        if (order !== null) return say('walk-to-board', order)
+        return dropPlan('board-no-path')
       }
 
       const target = pigOf(entry)

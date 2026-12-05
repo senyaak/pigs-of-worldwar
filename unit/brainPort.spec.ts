@@ -54,7 +54,9 @@ const FACTS = {
   thrown: null,
   planted: null,
   crates: [],
-  pathField: { pigs: [], decoys: [], mines: [], loose: [] }
+  pathField: { pigs: [], decoys: [], mines: [], loose: [] },
+  mounts: [],
+  doors: { building: null, vehicle: null }
 } satisfies AiFacts
 
 /** A pipe with a hand on it: nothing is answered until this spec says so. */

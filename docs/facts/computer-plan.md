@@ -35,19 +35,18 @@ of each, and the order they are tried in. Whom it goes for is
   nearest enemy and thinks again; with an enemy, or no target, the turn ends
   in SKIP TURN (`ai/walk.md` § The think, 0x4418B5..0x441929;
   `ai/late-drop.md` § An empty list). `lib/game/grunt.ts`.
-- `[gap]` **A shot, a blow, a heal, a crate and the late drop's list are
-  priced.** The special kit
+- `[gap]` **A shot, a blow, a heal, a crate, the late drop's list and getting
+  into a building or a vehicle are priced.** The special kit
   ([#567](https://github.com/senyaak/pigs-of-worldwar/issues/567)) and the
   target once more
   ([#594](https://github.com/senyaak/pigs-of-worldwar/issues/594)) are priced
-  0, so none of them is kept. Getting into and out of a building or a vehicle
-  has its prices built (below), but the think asks them only with the arms
-  that carry such a plan out, getting in
-  ([#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)) and getting
-  out ([#501](https://github.com/senyaak/pigs-of-worldwar/issues/501)): a kept
-  plan with no arm stops the brain. Till then those kinds are priced 0 and a
-  computer pig neither gets in or out, nor uses its charges, jetpack or air
-  calls. The map's buildings and vehicles are not in the brain's facts yet.
+  0, so none of them is kept. Getting in is carried out
+  ([computer-walk.md](computer-walk.md)). Getting out has its price built
+  (below), but the think asks it only with the arms that carry such a plan
+  out ([#501](https://github.com/senyaak/pigs-of-worldwar/issues/501)): a
+  kept plan with no arm stops the brain. Till then kinds 0x100 and 0x400 are
+  priced 0, and a computer pig neither gets out nor uses its charges, jetpack
+  or air calls.
 
 ## When a plan cannot be done
 
@@ -160,8 +159,9 @@ ORDERLY, MEDIC or SURGEON lists a heal.
 ## The price of getting into a building
 
 `lib/game/buildingPrice.ts`, the scorer's kind 0x80 read whole
-(`ai/scorer-arms.md` § Kind 0x80, into a building, 0x443000..0x443354). Not
-yet asked by the think ([#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)).
+(`ai/scorer-arms.md` § Kind 0x80, into a building, 0x443000..0x443354), asked
+by the think for every building but the pig's own (`lib/game/plan.ts`, the map's
+buildings in `mounts`).
 
 - `[exe]` **Never a full building, one another side holds, or one the target
   stands on** (0x443013, 0x44302E, 0x443044). The roof test 0x44A310 is the
@@ -191,8 +191,9 @@ yet asked by the think ([#438](https://github.com/senyaak/pigs-of-worldwar/issue
 ## The price of getting into a vehicle
 
 `lib/game/vehiclePrice.ts`, the scorer's kind 0x200 read whole
-(`ai/scorer-arms.md` § Kind 0x200, into a vehicle, 0x443454..0x443632). Not
-yet asked by the think ([#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)).
+(`ai/scorer-arms.md` § Kind 0x200, into a vehicle, 0x443454..0x443632), asked
+by the think for every vehicle of kind under 5 but the pig's own
+(`lib/game/plan.ts`).
 
 - `[exe]` **Never an AMLAUNCH or a CARRY, a full one, one the target stands
   on, or one under 25 points**; whose it is is not asked.

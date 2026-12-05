@@ -27,7 +27,8 @@ import type { Order } from './orders'
 import type { Outcome } from './actuator'
 import type { Slot } from './inventory'
 import type { Pig } from './game'
-import type { Building } from './indoors'
+import type { Building, DoorScan } from './indoors'
+import type { BuildingSpot } from './buildingPrice'
 import type { MountClass } from './mounts'
 import type { PathObject } from './pathSearch'
 import type { Patches } from './patches'
@@ -273,6 +274,22 @@ export interface AiFacts {
    * other pigs drawn, the decoys, the mines the battle has changed and the
    * floors knocked loose (lib/game/pathField.ts). */
   pathField: PathField
+  /** Every building and every ground vehicle on the map, in record order: what
+   * kinds 0x80 and 0x200 list and price (lib/game/lister.ts,
+   * lib/game/buildingPrice.ts, lib/game/vehiclePrice.ts) and walk to
+   * (lib/game/boardArm.ts). */
+  mounts: MountFact[]
+  /** The acting pig's own door scan, `[pig+0x314]` and `[pig+0x310]`
+   * (lib/game/indoors.ts, `doorScan`). */
+  doors: DoorScan
+}
+
+/** A building or a ground vehicle as the computer reads it. */
+export interface MountFact extends BuildingSpot {
+  id: Building['id']
+  mount: MountClass
+  /** Its kind: a building's 1..6, a vehicle's 0..4. */
+  kind: Building['kind']
 }
 
 /**

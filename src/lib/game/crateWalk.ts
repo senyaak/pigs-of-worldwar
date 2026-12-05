@@ -27,5 +27,5 @@ export const CRATE_RADIUS = 0x14
  * the search finds no path: −2, the plan given up for the next.
  */
 export function crateWalk(world: AiWorld, crate: { x: number; z: number }): Order | null {
-  return walkOrder(world, { x: Math.trunc(crate.x), z: Math.trunc(crate.z) }, CRATE_RADIUS, null)
+  return walkOrder(world, { x: Math.trunc(crate.x), z: Math.trunc(crate.z) }, CRATE_RADIUS, null, null)
 }

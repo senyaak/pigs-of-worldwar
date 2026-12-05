@@ -13,8 +13,25 @@
 // decisions (lib/game/battle.ts, AI_START_SECONDS / AI_MULL_SECONDS) — a
 // brain only ever says what it WANTS.
 
+import type { BUILDING_DOOR, VEHICLE_DOOR } from './boardArm'
 import type { Pig } from './game'
+import type { Building } from './indoors'
+import type { MountClass } from './mounts'
 import { SKILL } from './skills'
+
+/** The two door requests (lib/game/boardArm.ts). */
+export type DoorSkill = typeof BUILDING_DOOR | typeof VEHICLE_DOOR
+
+/**
+ * **The door a computer walk watches for**: the arms of kinds 0x80 and 0x200
+ * test the pig's door scan before the walk on every exe frame
+ * (0x445065..0x445070, 0x445200..0x44520B), so the walk ends the frame the scan
+ * names the mount, and the arm asks for the door from there.
+ */
+export interface DoorWatch {
+  mount: MountClass
+  id: Building['id']
+}
 
 /** One wish. The actuator carries it out over as many steps as it takes. */
 export type Order =
@@ -43,7 +60,15 @@ export type Order =
    * (`ai/walk.md` § The walk: 0x444920). Always finishes `done`: the walk
    * answers "there" wherever it stopped.
    */
-  | { kind: 'walkPath'; points: { x: number; z: number }[]; radius: number; step: number }
+  | { kind: 'walkPath'; points: { x: number; z: number }[]; radius: number; step: number; door: DoorWatch | null }
+  /**
+   * **Ask for a door**: 61 BUILDING INOUT or 60 VEHICLE INOUT, the request the
+   * computer's arms of kinds 0x80 and 0x200 answer with no walk and no FIRE
+   * (`ai/executor-arms.md` § The arms, 0x445072, 0x445222; lib/game/boardArm.ts)
+   * — the same door the player's key opens (lib/game/battle/doors.ts). Done at
+   * once; the door's clip is the battle's.
+   */
+  | { kind: 'door'; skill: DoorSkill }
   /**
    * **One exe frame of the computer's step back** (lib/game/stepBack.ts): the
    * BACK key held, with the LEFT key (−1) or the RIGHT key (+1) or neither,

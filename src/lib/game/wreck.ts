@@ -22,7 +22,8 @@ import type { Charge } from './blast'
 import { blastReach } from './grenade'
 import type { Pig } from './game'
 import type { Hulls } from './hullDamage'
-import type { Building } from './indoors'
+import type { Building, PutOut } from './indoors'
+import { originY } from './body'
 import type { Point } from './pose'
 import type { Random } from './random'
 import { ownHealth } from './targets'
@@ -176,9 +177,9 @@ export interface WreckParts {
   /** Whether this pig's body is out of the physics: it sits inside a building or
    * a vehicle (lib/game/indoors.ts), or rides a jetpack (lib/game/jetpack.ts). */
   inside: (pig: Pig) => boolean
-  /** Take a building off the mounts and hand back who was in it, by pig id, in
-   * the order they got in (`Indoors.remove`). */
-  evict: (id: Wreckable['id']) => readonly Pig['id'][]
+  /** Take a building off the mounts and hand back every pig on its occupant
+   * list, in the order they got in, and where each is now (`Indoors.remove`). */
+  evict: (id: Wreckable['id']) => readonly PutOut[]
   /** Stand a pig at this spot, origin given, facing `pig.heading`, awake and free
    * to fall: the battle's own throw seam with nothing in it
    * (lib/game/battle.ts, `fling`). */
@@ -221,10 +222,17 @@ export function createWrecks(parts: WreckParts): Wrecks {
     finish(at) {
       // The occupant list is walked head first (0x43F68F..0x43F6A7; a hull's
       // 0x49A1CE), which is the order they got in.
-      for (const id of parts.evict(at.id)) {
-        const pig = parts.pigs().find((one) => one.id === id)
+      for (const out of parts.evict(at.id)) {
+        const pig = parts.pigs().find((one) => one.id === out.pig)
         if (!pig) continue
-        const spot = setOutSpot(at, parts.random)
+        // From where it is NOW (0x46A5BA..0x46A7B1): the broken one, the other
+        // mount it went on into, or its own feet — a pig that went from a
+        // building into a vehicle stays on the building's list
+        // (`objects/building-to-vehicle.md` § Every reader of the building's list).
+        const from = out.seated
+          ? at
+          : (out.mount ?? { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z })
+        const spot = setOutSpot(from, parts.random)
         pig.heading = spot.heading
         parts.setDown(pig, { x: spot.x, y: spot.y, z: spot.z })
       }

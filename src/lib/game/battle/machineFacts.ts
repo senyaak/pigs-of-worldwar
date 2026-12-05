@@ -1,7 +1,10 @@
 // THE BRAIN'S WHOLE VIEW of a turn: read-only copies, nothing live, because the
 // brain may not be in this process at all (docs/ai.md).
 
-import type { AiFacts } from '../ai'
+import type { AiFacts, MountFact } from '../ai'
+import { mountCentre } from '../mountCentre'
+import { mountRoom } from '../mounts'
+import { cornerOf as recordCorner } from '../searchMarks'
 import { drowns } from '../drowning'
 import type { Pig } from '../game'
 import { blastRange, lobOf } from '../grenade'
@@ -32,6 +35,39 @@ const BINOCULARS = 64
 const SWIM_CLIPS: ReadonlySet<number> = new Set([5, 6, 0x4a])
 /** Whether a worn clip is one of them; the bind pose (null) is not. */
 const swimClip = (index: number | null): boolean => index !== null && SWIM_CLIPS.has(index)
+
+/**
+ * **Every building and ground vehicle as the computer reads it**: its body's
+ * place (lib/game/mountCentre.ts), the record's corner radius `[shape+0xC]`
+ * (lib/game/searchMarks.ts, `cornerOf`), its health `[+0x4C]` in 128ths, its
+ * cells, its room, its count and its holder (lib/game/indoors.ts). A flyer
+ * keeps no health and is neither listed nor priced (kind 0x200 lists kinds
+ * under 5, 0x441BDE), so it is left out.
+ */
+const mountsOf = (core: BattleCore): MountFact[] =>
+  core.indoors.all().flatMap((mount) => {
+    const health = core.mountHealth(mount.id)
+    if (health === null) return []
+    const record = core.scenery.objects.find((one) => one.id === mount.id)
+    if (record === undefined) throw new Error(`mount ${mount.id} has no record on the map`)
+    const at = mountCentre(mount)
+    return [
+      {
+        id: mount.id,
+        mount: mount.mount,
+        kind: mount.kind,
+        x: at.x,
+        y: at.y,
+        z: at.z,
+        radius: recordCorner(record),
+        health,
+        magazine: mount.magazine.map((cell) => ({ ...cell })),
+        room: mountRoom(mount.mount, mount.kind),
+        aboard: core.indoors.occupants(mount.id),
+        holder: core.indoors.holder(mount.id)
+      }
+    ]
+  })
 
 /** What the machine is told when it is asked. */
 export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
@@ -203,7 +239,9 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
         mines: core.mines.bits(),
         objects: scenery.objects,
         targets: core.targets
-      })
+      }),
+      mounts: mountsOf(core),
+      doors: core.indoors.doorScan(acting)
     }
   return facts
 }

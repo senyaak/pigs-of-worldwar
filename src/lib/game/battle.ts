@@ -106,6 +106,10 @@ export interface BattleParts {
   scenery: Scenery
   /** The BUILDINGS on the map and who is standing in one (lib/game/indoors.ts). */
   indoors: Indoors
+  /** A building's or a ground vehicle's health `[+0x4C]`, in 128ths, or null for
+   * a mount with none kept (lib/game/wreck.ts, lib/game/hullDamage.ts): what the
+   * computer prices a mount by (lib/game/battle/machineFacts.ts). */
+  mountHealth: (id: Building['id']) => number | null
   anim: Anim
   clips: ClipTiming[]
   shots: Bullets
@@ -485,6 +489,8 @@ export function createBattle(parts: BattleParts): Battle {
     // …and every pig's legs on its exertion counter, the same way
     // (lib/game/battle/exertion.ts).
     tireEveryone(core, delta)
+    // …and every pig's door scan, which its own update runs (lib/game/indoors.ts).
+    for (const pig of core.everyone()) parts.indoors.doorScan(pig)
     // …and a passenger a carrier's EJECT put out glides off its side in every
     // mode, the turn's end included (lib/game/ejectPig.ts).
     core.ejects.update(delta)

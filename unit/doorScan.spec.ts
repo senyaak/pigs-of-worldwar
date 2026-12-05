@@ -181,3 +181,102 @@ test.describe('the reach is the exe scan’s', () => {
     expect(apart.indoors.reachable(walker)?.id).toBe(2)
   })
 })
+
+test.describe('#438: the door scan a pig keeps, and the list a building keeps', () => {
+  const TENT = record(1, 'TENT_S', 0, 0)
+  const PILLBOX_AT = record(1, 'PILLBOX', 0, 0)
+  const TANK = record(2, 'TANK', 100, 100)
+  const mount = (indoors: Indoors, id: number) => {
+    const found = indoors.all().find((one) => one.id === id)
+    if (found === undefined) throw new Error(`no mount ${id}`)
+    return found
+  }
+
+  test('a seated pig scans once and keeps it: the vehicle stays named after it drives off', { tag: '@nodata' }, () => {
+    const { indoors, ours } = field([TENT, TANK], 1, 1)
+    const pig = ours[0]
+    indoors.seat(pig, mount(indoors, TENT.id), FOOTING)
+    // exe: objects/building-to-vehicle.md § The scan does not run again while the
+    // pig sits — a TENT_S holds one (0x4C2E08), so with the pig in it the building
+    // scan skips it (0x46CA50) and the vehicle in reach is named.
+    expect(indoors.doorScan(pig)).toEqual({ building: null, vehicle: TANK.id })
+    const tank = mount(indoors, TANK.id)
+    indoors.driveTo(tank, { ...tank.box, x: 9000, z: 9000 }, [pig])
+    // exe: 0x46D906..0x46D965 — the seated pig's place has not changed, so no scan.
+    expect(indoors.doorScan(pig)).toEqual({ building: null, vehicle: TANK.id })
+    // exe: 0x49A190, 0x49A1A0..0x49A1A8 — the vehicle's finish clears it.
+    indoors.remove(TANK.id)
+    expect(indoors.doorScan(pig)).toEqual({ building: null, vehicle: null })
+  })
+
+  test('in its own building with room the building is named and the vehicle is not', { tag: '@nodata' }, () => {
+    const { indoors, ours } = field([PILLBOX_AT, TANK], 1, 1)
+    const pig = ours[0]
+    indoors.seat(pig, mount(indoors, PILLBOX_AT.id), FOOTING)
+    // exe: objects/building-to-vehicle.md § The scan does not run again while the
+    // pig sits, 0x46DB45..0x46DB49 — both found, the building nearer: `[pig+0x310]`
+    // cleared.
+    expect(indoors.doorScan(pig)).toEqual({ building: PILLBOX_AT.id, vehicle: null })
+  })
+
+  test('on foot the scan runs again when the pig moves or turns', { tag: '@nodata' }, () => {
+    const { indoors, ours } = field([PILLBOX_AT], 1, 1)
+    const pig = ours[0]
+    pig.position = { x: 600, y: 0, z: 0 }
+    pig.heading = FACING_PLUS_X
+    // exe: objects/door-scan.md, 0x46CB09 — facing away, outside the square.
+    expect(indoors.doorScan(pig).building).toBeNull()
+    // exe: 0x46AF86 — a turn raises the move byte, and the scan runs.
+    pig.heading = FACING_MINUS_X
+    expect(indoors.doorScan(pig).building).toBe(PILLBOX_AT.id)
+  })
+
+  test('from a building into a vehicle the building keeps the pig on its list', { tag: '@nodata' }, () => {
+    const { indoors, ours, theirs } = field([TENT, TANK], 1, 1)
+    const pig = ours[0]
+    indoors.seat(pig, mount(indoors, TENT.id), FOOTING)
+    indoors.goIn(pig, mount(indoors, TANK.id), FOOTING)
+    // exe: objects/building-to-vehicle.md § What the IN arm does with a pig that is
+    // in a building — no remover: still counted, still holding it for its side.
+    expect(indoors.inside(pig)?.id).toBe(TANK.id)
+    expect(indoors.occupants(TENT.id)).toBe(1)
+    expect(indoors.holder(TENT.id)).toBe(0)
+    // …so the TENT_S stays full for everyone (0x46CA50).
+    theirs[0].position = { x: 0, y: 0, z: 0 }
+    expect(indoors.reachable(theirs[0])?.id).not.toBe(TENT.id)
+    // exe: § Every reader of the building's list, the remover 0x43F880 — leaving
+    // the vehicle takes the vehicle's node only.
+    indoors.leave(pig)
+    expect(indoors.occupants(TANK.id)).toBe(0)
+    expect(indoors.occupants(TENT.id)).toBe(1)
+  })
+
+  test("the building's finish puts the pig out of the vehicle it went on into", { tag: '@nodata' }, () => {
+    const { indoors, ours } = field([TENT, TANK], 1, 1)
+    const pig = ours[0]
+    indoors.seat(pig, mount(indoors, TENT.id), FOOTING)
+    indoors.goIn(pig, mount(indoors, TANK.id), FOOTING)
+    // exe: objects/building-to-vehicle.md § Every reader of the building's list,
+    // the finish 0x43F68F → 0x46A5B0 — acts on `[pig+0x170]` now: off the vehicle
+    // (0x49A3D0), set down from the hull.
+    const out = indoors.remove(TENT.id)
+    expect(out).toHaveLength(1)
+    expect(out[0].pig).toBe(pig.id)
+    expect(out[0].seated).toBe(false)
+    expect(out[0].mount).not.toBeNull()
+    expect(indoors.inside(pig)).toBeNull()
+    expect(indoors.occupants(TANK.id)).toBe(0)
+  })
+
+  test('a pig listed twice is counted twice and put out twice', { tag: '@nodata' }, () => {
+    const { indoors, ours } = field([TENT, TANK], 1, 1)
+    const pig = ours[0]
+    indoors.seat(pig, mount(indoors, TENT.id), FOOTING)
+    indoors.goIn(pig, mount(indoors, TANK.id), FOOTING)
+    indoors.goIn(pig, mount(indoors, TENT.id), FOOTING)
+    // exe: § Every reader of the building's list, `AddOccupant` 0x43F7F0 — no test
+    // for a pig already listed (0x43F837..0x43F86B).
+    expect(indoors.occupants(TENT.id)).toBe(2)
+    expect(indoors.remove(TENT.id).map((one) => one.pig)).toEqual([pig.id, pig.id])
+  })
+})

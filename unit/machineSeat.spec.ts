@@ -82,7 +82,9 @@ const seat = (over: {
       mullSeconds: 0,
       lastOrder: over.lastOrder ?? null,
       lateDroppable: over.lateDroppable ?? true,
-      spent: false
+      spent: false,
+      climbing: null,
+      leaving: null
     }
   } as unknown as BattleCore
   const pig = { health: 100, holding: over.holding ?? null } as unknown as Pig

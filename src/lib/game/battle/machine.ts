@@ -108,7 +108,12 @@ export const machineStep = (core: BattleCore, acting: Pig, delta: number): void 
     state.loco.airborne !== null ||
     state.loco.getUp > 0 ||
     tumbles.has(acting) ||
-    isDead(acting)
+    isDead(acting) ||
+    // …and a door's clip, IN or OUT: the game is in mode 11 for it and the
+    // computer's request cannot come twice (`objects/ai-vehicle-out.md`;
+    // `ai/executor-arms.md` § The arms, kinds 0x100 and 0x400, step 3).
+    state.climbing !== null ||
+    state.leaving !== null
   ) {
     // **NO CONTROL, NO THINKING.** Play, after the mine: "при потере
     // контроля — никаких думаний!" A pig in the air, getting up or dead
