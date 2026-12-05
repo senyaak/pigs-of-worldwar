@@ -429,8 +429,8 @@ export function createGruntBrain(): Brain {
        * **The give-up 0x449FC0(0)** (`ai/inside.md` § A failed plan, and the
        * give-up): the next target off the list, and a re-think on it with
        * 0x2043. With the list spent, a pig inside with a slot of 19..34 that
-       * has an amount (0x44A990) re-thinks to get out, kinds this build prices
-       * 0 (#566), and skips; any other takes the head of the enemy list,
+       * has an amount (0x44A990) re-thinks to get out, kinds the think prices
+       * 0 until their arms (#501), and skips; any other takes the head of the enemy list,
        * `[ai+0x3CC]`, for a re-think with 0x20000 — unless the plan last
        * dropped, `dropping`, was of that kind already — and only then skips
        * (0x44A042..0x44A0B5).

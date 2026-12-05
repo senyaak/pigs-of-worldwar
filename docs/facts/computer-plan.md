@@ -36,14 +36,18 @@ of each, and the order they are tried in. Whom it goes for is
   in SKIP TURN (`ai/walk.md` § The think, 0x4418B5..0x441929;
   `ai/late-drop.md` § An empty list). `lib/game/grunt.ts`.
 - `[gap]` **A shot, a blow, a heal, a crate and the late drop's list are
-  priced.** Getting into and out of a building or a vehicle
-  ([#566](https://github.com/senyaak/pigs-of-worldwar/issues/566)), the
-  special kit ([#567](https://github.com/senyaak/pigs-of-worldwar/issues/567))
-  and the target once more
+  priced.** The special kit
+  ([#567](https://github.com/senyaak/pigs-of-worldwar/issues/567)) and the
+  target once more
   ([#594](https://github.com/senyaak/pigs-of-worldwar/issues/594)) are priced
-  0, so none of them is kept: a computer pig neither gets in or out, nor uses
-  its charges, jetpack or air calls. The map's buildings and vehicles are not
-  in the brain's facts yet, which changes nothing while their price is 0.
+  0, so none of them is kept. Getting into and out of a building or a vehicle
+  has its prices built (below), but the think asks them only with the arms
+  that carry such a plan out, getting in
+  ([#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)) and getting
+  out ([#501](https://github.com/senyaak/pigs-of-worldwar/issues/501)): a kept
+  plan with no arm stops the brain. Till then those kinds are priced 0 and a
+  computer pig neither gets in or out, nor uses its charges, jetpack or air
+  calls. The map's buildings and vehicles are not in the brain's facts yet.
 
 ## When a plan cannot be done
 
@@ -61,8 +65,8 @@ of each, and the order they are tried in. Whom it goes for is
 - `[exe]` The shot's walk is walked once a turn, whatever plan comes after:
   `[ai+0x47C]` is cleared only by the turn's first think (0x444546).
 - `[exe]` When the give-up finds no next target, a pig inside with a slot of
-  19..34 that has an amount re-thinks to get out (priced 0 here,
-  [#566](https://github.com/senyaak/pigs-of-worldwar/issues/566)); any other
+  19..34 that has an amount re-thinks to get out (priced 0 in the think until its arm,
+  [#501](https://github.com/senyaak/pigs-of-worldwar/issues/501)); any other
   makes the head of its enemy list the target and re-thinks with the late
   drop's kind 0x20000 — unless the plan it last dropped was of that kind —
   and only then skips (`ai/inside.md` § A failed plan, and the give-up, step
@@ -83,6 +87,10 @@ of each, and the order they are tried in. Whom it goes for is
   prices every deed out, so the list is empty.
 - `[exe]` 31 and 32 are not offered in the campaign before round 15 unless
   just picked up (0x443EAD..0x443ED8).
+- `[exe]` **For a friend the late drop heals with the ball before the hands,
+  and the hands before the dart**: at one distance 33 MEDICINE BALL is
+  1280 + 1000 more, 52 HEALING HANDS 960 more, 17 MEDIC DART nothing more
+  (`ai/scorer-arms.md` § Kinds 0x10000 and 0x20000; `unit/standPrice.spec.ts`).
 
 ## The price of a blow
 
@@ -148,6 +156,71 @@ ORDERLY, MEDIC or SURGEON lists a heal.
   counts once it is within 8192, before its kind is looked at, so a health
   crate at full health still uses one of the eight. `cratesCounted` in
   `lib/game/grunt.ts`.
+
+## The price of getting into a building
+
+`lib/game/buildingPrice.ts`, the scorer's kind 0x80 read whole
+(`ai/scorer-arms.md` § Kind 0x80, into a building, 0x443000..0x443354). Not
+yet asked by the think ([#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)).
+
+- `[exe]` **Never a full building, one another side holds, or one the target
+  stands on** (0x443013, 0x44302E, 0x443044). The roof test 0x44A310 is the
+  target no lower than the building's place and within its shape's radius,
+  squared + 100, on the flat (`ai/inside.md`; `lib/game/roofTest.ts`).
+- `[exe]` **10 × (the building's points − the pig's health + its ceiling)**,
+  all in points.
+- `[exe]` **A BIG_GUN or a PILLBOX**: each cell with rounds its round's damage
+  (2500 unlimited), 150 × (8 − the pig's tier) with a round in it, and for
+  each enemy within 8192 of it 50 × its class + 100 for every 512 nearer than
+  8192. A free, loaded BIG_GUN is about 33000 near or far, a PILLBOX about
+  4000.
+- `[exe]` **A medic tent** is −5000 (the whole price) unless the pig is at a
+  quarter of its ceiling or under, then +5000; a SHELTER ±1000 and a TENT_S
+  ±250 by the same quarter. With `[ai+0x4F8]` set, the map script's point
+  taken by the last walk, a medic tent is +5000 at half the ceiling and a
+  shelter or plain tent +1000 or +250 at any health (`ai/scorer-arms.md` § The byte
+  `[ai+0x4F8]`).
+- `[exe]` **+ 5 × (40 − d / 512)**; −2000, −1000 or −500 for a building under
+  25, 50 or 100 points; −500 with no round in it.
+- `[exe]` **A pig already inside** −250; in a building 0 at half its ceiling
+  or under, and 0 when that building holds a round and stands (`[+0x4C]`
+  above 25, raw); in a vehicle 0 while it stands (`lib/game/mountTerms.ts`).
+- `[gap]` The remake's BIG_GUN holds only 39 until 40..44 are built
+  ([buildings.md](buildings.md)), so its rounds price 7680, not 30080.
+
+## The price of getting into a vehicle
+
+`lib/game/vehiclePrice.ts`, the scorer's kind 0x200 read whole
+(`ai/scorer-arms.md` § Kind 0x200, into a vehicle, 0x443454..0x443632). Not
+yet asked by the think ([#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)).
+
+- `[exe]` **Never an AMLAUNCH or a CARRY, a full one, one the target stands
+  on, or one under 25 points**; whose it is is not asked.
+- `[exe]` **20 × its points − 15 × (d / 512)**, and for an AM_TANK or a TANK
+  each loaded cell's round damage / 4 (500 unlimited): a whole TANK is 4780 at
+  the pig's feet, an AM_TANK 3980, a BOAT 3000.
+- `[exe]` **+500 or +150** when the pig's raw health, in 128ths, is at a
+  quarter or a half of its ceiling in points: never, while it has a point
+  left (an exe defect, [exe-fixes.md](exe-fixes.md)).
+- `[exe]` **A pig already inside** −250; 0 in a building that holds a round
+  and stands, or in a vehicle that stands.
+
+## The price of getting out
+
+`lib/game/leavePrice.ts`, the scorer's kinds 0x100 and 0x400 read whole
+(`ai/scorer-arms.md` § Kind 0x100, § Kind 0x400). Not yet asked by the think
+([#501](https://github.com/senyaak/pigs-of-worldwar/issues/501)).
+
+- `[exe]` **Out of a building**: +1000 under 25 points; out of a BIG_GUN or a
+  PILLBOX with no round left +1000; out of a medic tent +1000 above a quarter
+  of the ceiling and −500 at a quarter or under; out of a SHELTER or a TENT_S
+  5 × the pig's health in points at half its ceiling or more.
+- `[exe]` **Out of a vehicle**: +3000 wrecked (`[+0x4C]` under 25, raw),
+  +1000 with no round left (a carrier's 62 has none), +2000 when 0x447640
+  round the target counts n ≤ 0 — the computer's own, the pig included, at
+  least one more than the others within 1536 of it.
+- `[exe]` **Asked alone**, the give-up's re-think with the mask exactly 0x100
+  or 0x400, a price of exactly 0 is 10000; −500 stays.
 
 ## The price of a shot
 
