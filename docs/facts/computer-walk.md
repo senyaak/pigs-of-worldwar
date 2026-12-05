@@ -289,6 +289,10 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   `ai/executor-arms.md` § The arms, 0x446BF0). `lib/game/healArm.ts`, the
   heal's rung of `lib/game/grunt.ts`, `mayAct` in
   `lib/game/battle/machineFacts.ts`.
+- `[gap]` `mayAct` asks only the hand, the air and the committed hold; the
+  rest of `Pig::MayAct`'s tests (the game state 8, `[pig+0x1FE]`,
+  `[pig+0x21D]`, `[pig+0x58]`, `[pig+0x384..0x388]`, 0x471FA0) are not
+  modelled (#666).
 - `[exe]` The arm's test of the count for a third press (0x446C93) is never
   met: the arm reaches the blow only with the count at 0 (0x446BFE..0x446C00)
   and every reset clears it (0x444409), so the hands are laid on once a plan.
