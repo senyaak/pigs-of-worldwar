@@ -838,6 +838,18 @@ export interface Chase {
     delta?: number | null
   ): void
   /**
+   * **STAND AT A SEAT AND WATCH** — mode 1 where the mode's setter wrote the
+   * position itself: a strike airship's sender puts the camera at `eye` once
+   * (0x470620..0x47064E) and mode 1 never moves it (0x4A11E0..0x4A1318), so
+   * every frame it stands there and turns to look straight at `look`. Both
+   * game space; lib/game/strikeCamera.ts says where and at what.
+   */
+  seat(
+    eye: { x: number; y: number; z: number },
+    look: { x: number; y: number; z: number },
+    delta: number | null
+  ): void
+  /**
    * A BLAST went off at `at` (game space): shake the lens. The exe's own
    * reaction to an explosion and the only one it has (`SHAKE_REACH`).
    */
@@ -1145,6 +1157,17 @@ export function createChase(
       camera.position.copy(at)
       rattle(delta)
       camera.lookAt(look)
+    },
+    seat(eye, look, delta) {
+      chasing = false
+      pressing = false
+      above = restingLook(NO_LOOK)
+      at.set(eye.x, -eye.y, -eye.z)
+      snapped = true
+      camera.position.copy(at)
+      // The shake runs in every mode (0x49FEB0, after the handler).
+      rattle(delta)
+      camera.lookAt(new THREE.Vector3(look.x, -look.y, -look.z))
     },
     pursue(point, heading, delta) {
       pressing = false

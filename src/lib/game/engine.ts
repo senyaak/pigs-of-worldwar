@@ -44,6 +44,7 @@ import { createShockwave } from './shockwave'
 import { createAirStrike } from './airStrike'
 import { createAirships } from './airships'
 import type { Airships } from './airships'
+import { createStrikeCamera, strikeShot } from './strikeCamera'
 import { createJetpack } from './jetpack'
 import { crateTouching } from './bodyTouch'
 import type { CrateContact } from './bodyTouch'
@@ -780,10 +781,13 @@ export function createEngine(parts: EngineParts): Engine {
    * (lib/game/airships.ts), and the call that sends a bomber
    * (lib/game/airStrike.ts). The battle is built below and only stepped after
    * it exists, so the late binding is safe. */
+  /** …and the camera each one takes as it is sent (lib/game/strikeCamera.ts). */
+  const strikeCamera = createStrikeCamera()
   const airships = createAirships(
     {
       ceiling: query.peak,
       lobs: grenades,
+      camera: strikeCamera,
       release: (pig, at, heading) => battle.airDrop(pig, at, heading)
     },
     bus.emit
@@ -982,6 +986,7 @@ export function createEngine(parts: EngineParts): Engine {
     shockwave,
     airStrike,
     airships,
+    strikeCamera,
     hullWater,
     jetpack,
     guided,
@@ -1049,6 +1054,8 @@ export function createEngine(parts: EngineParts): Engine {
     homing.update(STEP_SECONDS)
     // …and every strike airship, whose bombs join the lobs for the next step.
     airships.update(STEP_SECONDS)
+    // …and the camera on the third bomb, which takes its burst once it is gone.
+    strikeCamera.update(grenades.all())
     mines.update(STEP_SECONDS)
     // …and every TANK and CARRY on water loses its point a frame, at the end of
     // the hull's own update, after this step's drive (lib/game/hullWater.ts)…
@@ -1211,6 +1218,7 @@ export function createEngine(parts: EngineParts): Engine {
         homing: homingShot(homing.state().missile),
         jetpack: jetpack.state(),
         airships: [...airships.all()],
+        strike: strikeShot(strikeCamera.view()),
         crates: airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),
         decoys: hides.decoys().map((one) => ({ ...one })),
         mounts: indoors.all().map((one) => ({

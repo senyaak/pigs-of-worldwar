@@ -67,6 +67,7 @@ import type { Guided } from './guided'
 import type { Homing } from './homing'
 import type { AirStrike } from './airStrike'
 import type { Airships } from './airships'
+import type { StrikeCamera } from './strikeCamera'
 import type { HandRow } from './handRow'
 import type { HullWater } from './hullWater'
 import type { TargetPose } from './homingAim'
@@ -137,6 +138,8 @@ export interface BattleParts {
    * airships it sends (lib/game/airships.ts). */
   airStrike: AirStrike
   airships: Airships
+  /** …and the camera they take (lib/game/strikeCamera.ts). */
+  strikeCamera: StrikeCamera
   /** What water costs a TANK or a CARRY resting on it, and whether that held
    * the turn this frame (lib/game/hullWater.ts). */
   hullWater: HullWater
@@ -652,6 +655,7 @@ export function createBattle(parts: BattleParts): Battle {
       firstAid.reset()
       shockwave.reset()
       core.airStrike.reset()
+      core.strikeCamera.clear()
       core.jetpack.reset()
       core.guided.reset()
       core.homing.reset()

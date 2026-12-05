@@ -31,14 +31,15 @@
   bounce. `objects/airship.md` (0x471640), `movement/falling.md`
   (0x477179 → 0x47724B, 0x477287..0x477299). `lib/game/battle/flight.ts`
   (`airDrop`), `lib/game/locomotion.ts` (`AIRLIFT_DROP`, `Airborne.dropped`).
-- `[gap]` **The camera does not follow the airlift.** The exe seats it on the
-  airship at the send (0x4705D1, read in senyaak/pigs-disasm#267), which 57
-  shares with 58, and on the pig in mode 0x0A at cargo 4's drop
-  (0x49B1B6..0x49B1C5, `objects/airship.md`); the remake's stays where the
-  pig stood. Both are built by
-  [#482](https://github.com/senyaak/pigs-of-worldwar/issues/482), the drop
-  as its R3.
+- `[exe]` **The camera watches the airlift, then rides the pig down.** The
+  send seats it beside the target, turned on the airship, as 58's does
+  ([air-strike.md](air-strike.md)); when the pig is let go the camera goes onto
+  it in mode 0x0A, the jetpack's view, far back, high and 45° round
+  (`lib/game/jetCamera.ts`). `objects/airship-camera.md`, 0x4705D1;
+  `objects/airship.md`, 0x49B1B6..0x49B1C5. `lib/game/strikeCamera.ts`,
+  `three/battle/watch.ts`, `unit/strikeCamera.spec.ts`.
 - `[gap]` **An airship shot down with the pig aboard does not let it go.**
   The airship's destructor, while it still carries a pig, puts it down through
-  the same drop as cargo 4's (`turns/clock-hold.md`, 0x499F88); whether a
-  shot can reach a flying airship at all is senyaak/pigs-disasm#267. [#510](https://github.com/senyaak/pigs-of-worldwar/issues/510)
+  the same drop as cargo 4's (`turns/clock-hold.md`, 0x499F88); no shot or blast
+  reaches the skills' airship (`objects/airship-hits.md`, 0x499EE1), so only
+  the ambient airship can be downed. [#510](https://github.com/senyaak/pigs-of-worldwar/issues/510)

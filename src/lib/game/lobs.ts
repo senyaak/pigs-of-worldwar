@@ -148,10 +148,12 @@ export interface Lobs {
    * LET ONE GO from no hand at all: `skill`'s row at `at`, on `heading` (this
    * engine's) and the exe's `aim`, with `charge` behind it, and nobody's — a
    * strike airship's bomb, which 0x49B5A5 makes with a null owner
-   * (lib/game/airships.ts). No camera rides it and it makes no noise of its
-   * own. False when `skill` has no row.
+   * (lib/game/airships.ts). It makes no noise of its own, and the camera is
+   * not handed it here: the airship's cargo arm does that for the one it
+   * follows (lib/game/strikeCamera.ts). The shot made, or null when `skill`
+   * has no row.
    */
-  drop(skill: number, at: Point, heading: number, aim: number, charge: number): boolean
+  drop(skill: number, at: Point, heading: number, aim: number, charge: number): Lobbed | null
   /** One frame of every grenade in the air or rolling. */
   update(delta: number): void
   /** A blast went off: its one sweep shoves every lob it reaches and does not
@@ -635,10 +637,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     },
     drop(skill, at, heading, aim, charge) {
       const shot = lob(skill, at, heading, aim, charge, world.random)
-      if (!shot) return false
+      if (!shot) return null
       shot.id = named++
       flying.push(shot)
-      return true
+      return shot
     },
     update(delta) {
       for (let i = flying.length - 1; i >= 0; i--) {

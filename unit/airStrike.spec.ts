@@ -27,7 +27,8 @@ import {
 import type { Airship, BombDrop } from '../src/lib/game/airship'
 import { createAirships } from '../src/lib/game/airships'
 import { createAirStrike } from '../src/lib/game/airStrike'
-import { AIRSHIP_BOMB, lobOf } from '../src/lib/game/grenade'
+import { createStrikeCamera } from '../src/lib/game/strikeCamera'
+import { AIRSHIP_BOMB, lob, lobOf } from '../src/lib/game/grenade'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { CLIP_FPS } from '../src/lib/game/clips'
@@ -173,7 +174,10 @@ test.describe('the airship comes in', () => {
     stepAirship(ship)
     expect(Math.abs(ship.heading - ship.yaw)).toBeLessThanOrEqual(1)
     // As drawn: this engine's heading of that exe yaw.
-    const airships = createAirships({ ceiling, lobs: { drop: () => true }, release: () => {} }, () => {})
+    const airships = createAirships(
+      { ceiling, lobs: { drop: () => null }, camera: createStrikeCamera(), release: () => {} },
+      () => {}
+    )
     airships.launch(target, bearing)
     expect(airships.all()[0].heading).toBeCloseTo(headingOfYaw(ship.yaw), 9)
   })
@@ -288,11 +292,12 @@ test.describe('the five bombs', () => {
       {
         ceiling,
         lobs: {
-          drop: (skill, _at, heading, aim, charge) => {
+          drop: (skill, at, heading, aim, charge) => {
             dropped.push({ skill, heading, aim, charge })
-            return true
+            return lob(skill, at, heading, aim, charge, () => 0)
           }
         },
+        camera: createStrikeCamera(),
         release: () => {}
       },
       (event) => events.push(event)

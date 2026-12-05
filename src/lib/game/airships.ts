@@ -8,6 +8,9 @@
 // its body is out of the world, and `carrying` is how the rest of the battle
 // knows (`objects/airship.md`).
 //
+// The camera each one takes as it is sent, and hands to its third bomb or its
+// pig, is lib/game/strikeCamera.ts; this tells it when.
+//
 // The world's, not the turn's: an airship is a vehicle the exe updates every
 // frame whoever's turn it is, and it flies on out after the turn it was sent
 // in has been handed over. What the turn waits on is `holding`, the flag the
@@ -23,6 +26,7 @@ import type { Pig } from './game'
 import { AIRSHIP_BOMB } from './grenade'
 import type { Lobs } from './lobs'
 import type { Point } from './pose'
+import type { StrikeCamera } from './strikeCamera'
 import { headingOfYaw } from './targeting'
 
 export interface AirshipWorld {
@@ -31,6 +35,9 @@ export interface AirshipWorld {
   ceiling: number
   /** Where the bombs go. */
   lobs: Pick<Lobs, 'drop'>
+  /** The camera every one of them takes as it is sent (0x4705D1) and hands
+   * on over the target (0x49B616, 0x49B1B6). */
+  camera: Pick<StrikeCamera, 'seat' | 'bombAway' | 'pigAway'>
   /** The pig a SPECIAL OPS airship lets go: put with its soles `at`, facing
    * `heading` (this engine's), and falling (`Pig::DropFromAirship`, 0x471640;
    * lib/game/battle/flight.ts). */
@@ -87,8 +94,12 @@ export function createAirships(world: AirshipWorld, emit: Emit): Airships {
       const was = { playing: flight.playing, volume: flight.volume, pitch: flight.pitch }
       const drop = stepAirship(flight)
       if (drop !== null && drop.cargo === Cargo.Bombs) {
-        world.lobs.drop(AIRSHIP_BOMB, drop.at, headingOfYaw(drop.yaw), drop.aim, drop.charge)
+        const bomb = world.lobs.drop(AIRSHIP_BOMB, drop.at, headingOfYaw(drop.yaw), drop.aim, drop.charge)
         emit({ kind: 'bombDropped', at: { ...drop.at } })
+        // The arm tests the count before its closing `[veh+0x14C]++`
+        // (0x49B5E1, 0x49B26D); the flight has already counted this one.
+        if (bomb === null) console.warn(`airship ${id} let go of a bomb with no row`)
+        else world.camera.bombAway(id, flight.dropped - 1, bomb)
       }
       if (drop !== null && drop.cargo === Cargo.Pig) {
         const pig = ship.pig
@@ -97,6 +108,7 @@ export function createAirships(world: AirshipWorld, emit: Emit): Airships {
           console.warn(`airship ${id} let go of a pig it was not carrying`)
         } else {
           world.release(pig, drop.at, headingOfYaw(drop.yaw))
+          world.camera.pigAway(id, pig.id)
           // …and it squeals as it goes: P_SQUEA1 at 90/100 (0x49B268).
           emit({ kind: 'pigDropped', pig: pig.id, at: { ...drop.at } })
         }
@@ -108,10 +120,14 @@ export function createAirships(world: AirshipWorld, emit: Emit): Airships {
 
   return {
     launch(target, bearing) {
-      ships.push({ id: named++, flight: launchAirship(target, bearing, world.ceiling, Cargo.Bombs), pig: null })
+      const id = named++
+      ships.push({ id, flight: launchAirship(target, bearing, world.ceiling, Cargo.Bombs), pig: null })
+      world.camera.seat(id, target, bearing, world.ceiling)
     },
     airlift(target, bearing, pig) {
-      ships.push({ id: named++, flight: launchAirship(target, bearing, world.ceiling, Cargo.Pig), pig })
+      const id = named++
+      ships.push({ id, flight: launchAirship(target, bearing, world.ceiling, Cargo.Pig), pig })
+      world.camera.seat(id, target, bearing, world.ceiling)
     },
     carrying: (pig) => ships.some((ship) => ship.pig === pig),
     update(delta) {
