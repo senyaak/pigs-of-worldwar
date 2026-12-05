@@ -752,7 +752,8 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
   /**
    * …and the shell GOING OFF: its destructor's tail plays index 13,
    * `E_1000P`, at 100/100 (0x434D5D..0x434D69), after its 0x4E
-   * (`weapons/artillery.md` § The six shells); the effect is silent.
+   * (`weapons/artillery.md` § The six shells); the effect is silent. The GAS
+   * SHELL's destructor (0x4344F4) jumps into the same tail after its 0x5E.
    */
   shellBlast: { sound: 'E_1000P', volume: 100, pitch: 100 },
   /**
@@ -819,8 +820,9 @@ export const BARREL_SOUND: Record<
   29: 'bazooka',
   30: 'bazooka',
   34: 'homing',
-  // 39, the BIG_GUN's shell: `L_ARTIL` at 100/100 (0x47B499).
+  // 39 and 41, the BIG_GUN's shells: one arm, `L_ARTIL` at 100/100 (0x47B499).
   39: 'artillery',
+  41: 'artillery',
   // **46, the PILLBOX's FLAME THROWER, makes no report a round either**: its
   // arm (0x47B6B7..0x47B76C) plays no sound at all (`weapons/emplaced.md`),
   // so its seventeen rounds are silent too and its burst's `BURST_SOUND` is
