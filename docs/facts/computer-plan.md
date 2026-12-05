@@ -35,16 +35,15 @@ of each, and the order they are tried in. Whom it goes for is
   nearest enemy and thinks again; with an enemy, or no target, the turn ends
   in SKIP TURN (`ai/walk.md` § The think, 0x4418B5..0x441929;
   `ai/late-drop.md` § An empty list). `lib/game/grunt.ts`.
-- `[gap]` **Only a shot and the late drop's list are priced.** A blow, a heal
-  and a crate ([#565](https://github.com/senyaak/pigs-of-worldwar/issues/565)),
-  getting into and out of a building or a vehicle
+- `[gap]` **A shot, a blow, a heal, a crate and the late drop's list are
+  priced.** Getting into and out of a building or a vehicle
   ([#566](https://github.com/senyaak/pigs-of-worldwar/issues/566)), the
   special kit ([#567](https://github.com/senyaak/pigs-of-worldwar/issues/567))
-  and the target once more are priced 0, so none of them is kept: a computer
-  pig neither strikes, heals, fetches a crate, gets in or out, nor uses its
-  charges, jetpack or air calls. The map's buildings and
-  vehicles are not in the brain's facts yet, which changes nothing while their
-  price is 0.
+  and the target once more
+  ([#594](https://github.com/senyaak/pigs-of-worldwar/issues/594)) are priced
+  0, so none of them is kept: a computer pig neither gets in or out, nor uses
+  its charges, jetpack or air calls. The map's buildings and vehicles are not
+  in the brain's facts yet, which changes nothing while their price is 0.
 
 ## When a plan cannot be done
 
@@ -84,6 +83,71 @@ of each, and the order they are tried in. Whom it goes for is
   prices every deed out, so the list is empty.
 - `[exe]` 31 and 32 are not offered in the campaign before round 15 unless
   just picked up (0x443EAD..0x443ED8).
+
+## The price of a blow
+
+`lib/game/blowPrice.ts`, the scorer's kind 2 read whole (`ai/scorer-arms.md`
+§ Kind 2, a blow, 0x442629..0x4428B5).
+
+- `[exe]` **The weapon's word** W: 1 TROTTER 100, 2 KNIFE 200, 3 BAYONET 300,
+  4 SWORD 400, 5 CATTLE PROD 500 (0x4C2EA8), plus 50 for each step of the
+  target's rank tier.
+- `[exe]` **Nearness**: +250 within 1536 and +100 within 4096, which 1536
+  also is; −100 for every 512 of distance. A BAYONET between GRUNTs is
+  650 − 100·k within 1536 and 400 − 100·k to 4096, nothing from 2048 on.
+- `[exe]` On foot + 20 × (the pig's tier − the target's); a pig under 30
+  points −500; a COMMANDO +100; a target at W or under, in 128ths, +750.
+- `[exe]` **A swimming target is never struck** (its clip 5, 6 or 0x4A,
+  0x470160); the lister offers no blow at a pig inside anything.
+- `[exe]` **The vehicle's 0x43**: −250 inside; with no other enemy than the
+  target within 1536 of it, or more of the computer's own there, and the
+  target nearer than 1500, +1500 and W is the target's whole ceiling in
+  128ths; otherwise W is 30 and + 20 × (the target's tier − the pig's).
+- `[exe]` **The probe's term**: +800 for a blow on foot, +2100 for 0x43, at a
+  target on its feet, not a COMMANDO or a hero, when the probe finds — which
+  it does on the maps whose centre tile is water, lava, a wall or a mine (an
+  exe defect, [exe-fixes.md](exe-fixes.md)); dropped when the point 768
+  toward −z of the target is at ±11775 or beyond on x or z (0x4426FC).
+- `[exe]` On ESTU the GRUNT 3642 from its target prices its BAYONET at
+  300 + 100 − 700 = −300 and does not keep it (`unit/blowPrice.spec.ts`).
+
+## The price of a heal
+
+`lib/game/healPrice.ts`, the scorer's kind 0x10 read whole
+(`ai/scorer-arms.md` § Kind 0x10, a heal, 0x442D0F..0x442F16). Only an
+ORDERLY, MEDIC or SURGEON lists a heal.
+
+- `[exe]` **The friend's class** times 128, 64, 32 or 10 as its health is at
+  or under an eighth, a quarter, a half or three quarters of its ceiling: a
+  GRUNT friend gains nothing for its hurt, a SURGEON up to 1664.
+- `[exe]` **A friend inside a building or a vehicle is not healed.**
+- `[exe]` **52 HEALING HANDS**: +100 within 2048, so always on offer there;
+  farther −75 for every 512.
+- `[exe]` **17 MEDIC DART**: −25 for every 512; +200 from a medic above half
+  its ceiling and under half plus a quarter of it, in points.
+- `[exe]` **33 MEDICINE BALL**: −15 for every 512; −200 on the medic itself;
+  1000 more for every pig of another side within 1536 of the friend and 1000
+  less for every one of the computer's own, the medic counted — the shot's
+  side sense (0x447640(1), 0x442E99; possibly an exe defect,
+  [exe-fixes.md](exe-fixes.md)); +500 from a medic at half its ceiling or
+  under.
+
+## The price of a crate
+
+`lib/game/cratePrice.ts`, the scorer's kind 0x40 read whole
+(`ai/scorer-arms.md` § Kind 0x40, a crate, 0x442F35..0x442FFB).
+
+- `[exe]` **Within 8192, 200 × (25 − d / 512)**: 5000 at the pig's feet,
+  1800 at 8192; farther, nothing. `d` is the 3-D distance to the crate's own
+  place.
+- `[exe]` **A health crate** is worth nothing to a pig at its ceiling or
+  over, and 1000 more to one under half of it, in points; **a JETPACK or AIR
+  STRIKE crate** 1000 more.
+- `[exe]` **Only the first eight crates since the turn's think are priced**
+  (`[ai+0x4E8]`, cleared only by the turn's first think, 0x444558). A crate
+  counts once it is within 8192, before its kind is looked at, so a health
+  crate at full health still uses one of the eight. `cratesCounted` in
+  `lib/game/grunt.ts`.
 
 ## The price of a shot
 

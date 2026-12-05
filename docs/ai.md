@@ -112,13 +112,13 @@ stream it is standing on. The one dry run left is a throw's aim
 **The plan is the exe's** ([facts/computer-plan.md](facts/computer-plan.md)).
 A think lists every deed the pig could do as the exe's lister does
 (`lib/game/lister.ts`), prices each as its scorer does — a shot's price is
-`lib/game/shotPrice.ts` — keeps the priced ones and sorts them highest first
-with the C runtime's own quicksort (`lib/game/planList.ts`). The head is the
-plan; a plan its arm gives up is followed by the next in the list
-(`lib/game/plan.ts`, `lib/game/grunt.ts`). Only a shot is priced so far; a
-blow, a heal, a crate, the buildings and vehicles and the special kit wait for
-their prices ([#565](https://github.com/senyaak/pigs-of-worldwar/issues/565),
-[#566](https://github.com/senyaak/pigs-of-worldwar/issues/566),
+`lib/game/shotPrice.ts`, a blow's, a heal's and a crate's
+`lib/game/blowPrice.ts`, `lib/game/healPrice.ts` and `lib/game/cratePrice.ts`
+— keeps the priced ones and sorts them highest first with the C runtime's own
+quicksort (`lib/game/planList.ts`). The head is the plan; a plan its arm gives
+up is followed by the next in the list (`lib/game/plan.ts`,
+`lib/game/grunt.ts`). The buildings and vehicles and the special kit wait for
+their prices ([#566](https://github.com/senyaak/pigs-of-worldwar/issues/566),
 [#567](https://github.com/senyaak/pigs-of-worldwar/issues/567)).
 
 The brain's own price list — one currency, the HP differential, the firing
@@ -182,7 +182,7 @@ more off and strikes from where the walk ends, nearer it only turns; a crate
 is walked to, and once there the pig picks its target again and plans with no
 crate (`lib/game/blowWalk.ts`, `lib/game/crateWalk.ts`;
 [facts/computer-walk.md](facts/computer-walk.md) § A blow's walk and a
-crate's), once their kinds are priced. What that leaves of the pathfinder
+crate's). What that leaves of the pathfinder
 below: the flee from a planted charge and the swim to the shore.
 
 ## The pathfinder: ours, coarse, verified by the walk

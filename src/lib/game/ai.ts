@@ -92,6 +92,9 @@ export interface FieldPig {
   /** `[pig+0x382]`, the feet DOWN: within 32 of the landscape
    * (lib/game/locomotion.ts, `FEET_DOWN`). */
   feetDown: boolean
+  /** 0x470160 on its clip `[[pig+0x64]+0x10]`: 5, 6 or 0x4A, swimming
+   * (`ai/fire.md` § 1. Swimming). A blow's price reads it (lib/game/blowPrice.ts). */
+  swimming: boolean
   /** `[pig+0x1D0]`: the pigs of other sides it has killed this battle
    * (lib/game/scoreboard.ts). */
   kills: number
@@ -254,8 +257,9 @@ export interface AiFacts {
    * else when it goes off (lib/game/grunt.ts, the flee). */
   planted: { x: number; z: number } | null
   /** The crates still on the ground: what walking over one would hand out —
-   * a skill and rounds, or health when `skill` is null. */
-  crates: { x: number; z: number; skill: number | null; amount: number }[]
+   * a skill and rounds, or health when `skill` is null. `y` is the record's
+   * own place, which the scorer's distance measures to (lib/game/cratePrice.ts). */
+  crates: { x: number; y: number; z: number; skill: number | null; amount: number }[]
   /** What the computer's path grid reads of the field as it now stands: the
    * other pigs drawn, the decoys, the mines the battle has changed and the
    * floors knocked loose (lib/game/pathField.ts). */

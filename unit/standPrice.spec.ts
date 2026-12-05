@@ -30,6 +30,7 @@ const pig = (id: number, side: number, z: number): FieldPig => ({
   frozen: false,
   mad: false,
   feetDown: true,
+  swimming: false,
   kills: 0,
   dealt: 0
 })

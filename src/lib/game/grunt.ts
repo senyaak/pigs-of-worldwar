@@ -195,6 +195,10 @@ export function createGruntBrain(): Brain {
    * walk): cleared only by the turn's first think (0x444546, on the reset's
    * fresh path), so it walks once a turn, whatever plan comes after. */
   let shotWalked = false
+  /** `[ai+0x4E8]`, the crates priced since the turn's think: the scorer
+   * prices eight at most (lib/game/cratePrice.ts). Zeroed only by the turn's
+   * first think, as `shotWalked` is (the reset 0x444380(0) at 0x444558). */
+  let cratesCounted = 0
   /** **The late drop's latch**, `[ai+0x494]`: set by the drop (0x4416C4) and
    * cleared by every re-think's reset (0x44444D), so the drop re-arms after
    * each re-think, not once a turn (`ai/late-drop.md` § The latch). */
@@ -347,13 +351,16 @@ export function createGruntBrain(): Brain {
       /** The list-and-sort alone, with no reset and no count: the think
        * 0x441860 with `[ai+0x110]` already set (0x441874..0x44187C). */
       const listed = (mask: number): Plan | null => {
-        const sorted = thinkList({
+        const thinking = thinkList({
           world,
           me: self,
           target: chosen,
           mask: cratesOff ? mask & ~Kind.Crate : mask,
-          picked: null
+          picked: null,
+          cratesCounted
         })
+        cratesCounted = thinking.cratesCounted
+        const sorted = thinking.list
         told.candidates = candidatesOf(sorted)
         return hasPlan(sorted) ? { list: sorted, cursor: 0 } : null
       }
@@ -548,9 +555,17 @@ export function createGruntBrain(): Brain {
       const dz = target.z - me.z
       const distance = Math.hypot(dx, dz)
 
+      // **A HEAL, kind 0x10** (0x446BF0; `ai/executor-arms.md` § The arms):
+      // 17 MEDIC DART and 33 MEDICINE BALL run the shot's arm 0x445820
+      // (0x446C5E..0x446CA7), 52 HEALING HANDS the blow's 0x444CF0
+      // (0x446C6B..0x446C7A). What the arm does once FIRE has been pressed —
+      // the count `[ai+0x45C]` and the step back — is #505's.
+      const heal = entry.deed.kind === Kind.Heal
+      const byHand = heal && skill === SKILL.HEALING_HANDS
+
       // **A BLOW, kind 2** (lib/game/blowWalk.ts): 300 or more off the target
       // the arm walks to it, radius 200, once a plan (0x444EB7..0x444EDD).
-      if (entry.deed.kind === Kind.Blow) {
+      if (entry.deed.kind === Kind.Blow || byHand) {
         if (!armWalked && blowWalks(me, target)) {
           armWalked = true
           arrived = true
@@ -581,7 +596,7 @@ export function createGruntBrain(): Brain {
        * the plan that runs, the arm 0x4454A0): a shot or a heal from where
        * the pig stands. It never walks. */
       const stand = entry.deed.kind === Kind.Stand
-      if (!stand && entry.deed.kind !== Kind.Shot) throw new Error(`no arm carries out a kind-${entry.deed.kind} plan`)
+      if (!stand && !heal && entry.deed.kind !== Kind.Shot) throw new Error(`no arm carries out a kind-${entry.deed.kind} plan`)
       if (stand) {
         // On foot with a round of 39..49 — a mount's, the pig no longer
         // inside — it re-thinks with 0x20000 again (0x445578..0x445592).
@@ -624,7 +639,15 @@ export function createGruntBrain(): Brain {
 
       // Only a GUN's shot travels the flat line a friend can stand in; a lob
       // clears heads. Kind 0x20000 never steps aside: its arm has no walk.
-      const friend = lobbed || stand ? null : inTheWay(me, target, world.friends)
+      // A heal's own friend is the target, not in the way.
+      const friend =
+        lobbed || stand
+          ? null
+          : inTheWay(
+              me,
+              target,
+              world.friends.filter((one) => one.id !== target.id)
+            )
 
       // A friend in the way with nowhere to step is a pass — asked BEFORE the
       // hands, or a grounded pig flip-flops between the weapon and SKIP TURN.
@@ -735,6 +758,7 @@ export function createGruntBrain(): Brain {
       handed = false
       lastCrates = null
       shotWalked = false
+      cratesCounted = 0
       dropped = false
       fired = false
       list = null

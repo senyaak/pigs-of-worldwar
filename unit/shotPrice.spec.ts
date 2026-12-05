@@ -35,6 +35,7 @@ const pig = (over: Partial<FieldPig> & { id: number; side: number }, exeY = 0): 
     frozen: false,
     mad: false,
     feetDown: true,
+    swimming: false,
     kills: 0,
     dealt: 0,
     ...over,

@@ -1,7 +1,7 @@
 // THE COMPUTER'S LISTER — every deed a computer pig could do this think, in
 // the order the exe's lister 0x441A00 makes them (`ai/skill-choice.md` § The
 // lister 0x441A00, kind by kind; `ai/inside.md` § What the lister offers a pig
-// inside). The scorer prices each (lib/game/shotPrice.ts for a shot) and the
+// inside). The scorer prices each (lib/game/plan.ts names its prices) and the
 // list keeps the priced ones, highest first (lib/game/planList.ts).
 //
 // A deed is the exe's record `{kind, pig, target, skill}`. Each kind runs when
@@ -68,10 +68,14 @@ export const NO_SKILL = -1
 /** The skill kind 2 lists for a pig in a vehicle (0x441D3E). */
 export const VEHICLE_BLOW = 0x43
 
-/** A crate as the lister reads it: where it lies. */
+/** A crate as the lister and the scorer read it: where it lies, and what it
+ * holds — a skill, or health when `skill` is null (the constructor's kinds 0
+ * and 1, `[+0x80]`; `skills/crate-makers.md`). */
 export interface CrateSpot {
   x: number
+  y: number
   z: number
+  skill: number | null
 }
 
 /** A building or a vehicle on the map, as kinds 0x80 and 0x200 list them. */
