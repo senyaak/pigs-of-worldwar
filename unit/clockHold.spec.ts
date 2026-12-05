@@ -91,7 +91,7 @@ const scene = (skill: number, pigClass = COMMANDO, other = false): Scene => {
   bus.on((event) => heard.push(event))
   const state = createState(game, query, () => false)
   state.holding = skill
-  const heals = createHealing({ pigs: () => pigs, clips: CLIPS }, bus.emit)
+  const heals = createHealing({ pigs: () => pigs, clips: CLIPS, afflicted: () => false }, bus.emit)
   let up = false
   const parts: AttackParts = {
     shots: { fire: () => true, busy: () => false, bursting: () => false } as unknown as Bullets,

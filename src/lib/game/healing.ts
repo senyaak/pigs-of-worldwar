@@ -10,10 +10,12 @@
 // One file for both halves where the melee needed two (melee.ts/strikes.ts):
 // the rules are three constants and the act is a dozen lines.
 //
-// What the arm also does and this deliberately does not: clear the status
-// bits and their timers off the target (`[pig+0x3A4]`, the tail past
-// 0x47bf40) — there are no status effects in this engine yet, so there is
-// nothing to clear. The day one lands, a heal takes it off.
+// A body with no deficit is refused only when it is CLEAN: the deficit test
+// (0x47bd53) is followed by a status test (0x47bd57) that sends a body with
+// any bit of `[pig+0x3A4]` up to the heal path all the same (0x47bd70) — so
+// a poisoned, frozen or mad friend at full health is healed for nothing, the
+// charge spent, and `Pig::Heal`'s tail takes the status off (0x4680a6,
+// `weapons/gas.md`). The engine cures on the `healed` event (lib/game/engine.ts).
 
 import { heal, isDead, maxHealthFor } from './health'
 import { originY } from './body'
@@ -51,8 +53,8 @@ export const HEAL_ARC = (0x200 / 4096) * 2 * Math.PI
  */
 export const HEAL_POINTS = 20
 
-/** What the hands can put back on this body. Zero is a refusal: a body at
- * its own ceiling gives the arm nothing to do. */
+/** What the hands can put back on this body. Zero is a refusal unless a
+ * status is on it (0x47bd57): then the hands go on, for nothing. */
 export const healableAmount = (target: Pig): number =>
   Math.max(0, Math.min(HEAL_POINTS, maxHealthFor(target.record) - target.health))
 
@@ -74,7 +76,8 @@ export interface HealReport {
   }[]
   /** Who the hands took, or null when nobody stood in the cone. */
   chosen: string | null
-  /** What went back on — 0 is a body already at its ceiling, refused. */
+  /** What went back on — 0 is a body already at its ceiling: refused when
+   * clean, healed for nothing when a status is on it. */
   amount: number
 }
 
@@ -124,12 +127,16 @@ export interface HealWorld {
   pigs: () => Pig[]
   /** How long every clip runs: the Heal clip holds the pig for its length. */
   clips: ClipTiming[]
+  /** Whether a STATUS is on the pig (the poison, the freeze, the madness):
+   * the hands take a body at its ceiling for it (0x47bd57). */
+  afflicted: (pig: Pig) => boolean
 }
 
 export interface Heals {
   /**
    * Lay the hands on whoever stands in the cone. Refused — and says so —
-   * when nobody does, or the nearest body is at its ceiling: the press comes
+   * when nobody does, or the nearest body is at its ceiling with no status on
+   * it (0x47bd57): the press comes
    * to nothing and the CHARGE STAYS, which is the exe's own bookkeeping (the
    * generic spend skips skill 52 outright, 0x469751, and the arm's own debit
    * sits behind the missing-health test, 0x47bd70).
@@ -212,7 +219,9 @@ export function createHealing(world: HealWorld, emit: Emit): Heals {
         amount
       }
       const at = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
-      if (!chosen || amount <= 0) {
+      // A body at its ceiling is passed over only when it is clean: a status
+      // sends it to the heal path anyway (0x47bd57 → 0x47bd70).
+      if (!chosen || (amount <= 0 && !world.afflicted(chosen))) {
         // Nothing is spent, and the press SAYS SO — which is the remake's
         // own, not the arm's: the exe's failure exits are silent and blank
         // (lib/game/events.ts, `healFailed`). Play: "если полечить не

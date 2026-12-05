@@ -580,10 +580,7 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
-  /** What the HEALING HANDS do when the fire key goes down: the cone, the
-   * nearest body in it and the points back on (lib/game/healing.ts). */
-  const heals = createHealing({ pigs, clips: world.clips }, bus.emit)
-  /** …and PICK POCKET, its cone's twin with the looser filter
+  /** PICK POCKET, the healing hands' cone with the looser filter
    * (lib/game/pickpocket.ts). */
   const pockets = createPockets({ pigs, clips: world.clips, random }, bus.emit)
   /** …and HIDE: the disguise, the decoy and every way it is shed
@@ -769,6 +766,10 @@ export function createEngine(parts: EngineParts): Engine {
     { clips: world.clips, afflicted },
     bus.emit
   )
+  /** …and the HEALING HANDS: the cone, the nearest body in it and the points
+   * back on — and, at full health, the cure when a status is on it, the same
+   * gate (lib/game/healing.ts). */
+  const heals = createHealing({ pigs, clips: world.clips, afflicted }, bus.emit)
   /** …and the ACE's SHOCKWAVE, a blast with no projectile like the suicide's,
    * whose burst sweeps the pig that set it off (lib/game/shockwave.ts). */
   const shockwave = createShockwave(
