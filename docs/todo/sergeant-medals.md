@@ -26,8 +26,8 @@ the section, which is one lower and is what the exe's call sites pass.
 | 06 | the same, value byte 0xFF | **built** — MEDICAL supplies, bandages cost money, do not waste them |
 | 07 | action kind 2 or 14 — a medal dropped at the record's own spot | **built** — "I am so impressed I am dropping you a medal" |
 | 08 | action kind 4 or 16 — `[pig+0x1DE] -= value`, one instruction | **built** — a MEDAL TAKEN BACK — "I told you not to blow that up" |
-| 09 | an object finished and its LINK partner found (0x4A7600) | the DROP POINT reached — "here are some toys". **Built on the PROPOINT** `[CHECK — remake]` |
-| 10 | the same arm, the other branch | a MEDAL for doing it IN TIME — "a big fat medal" |
+| 09 | a pig reaches its marker's drop point on its own turn, action kind 7, value not 0xFF (0x4A7CA5) | **built** — the DROP POINT reached — "here are some toys" |
+| 10 | the same, action kind 8 (0x4A7A53) | **built** — a MEDAL for doing it IN TIME — "a big fat medal" |
 | 11 | start of turn, ONCE a battle | there may be things lying about, medals included |
 | 12 | start of turn, ONCE a battle | collect medals or you will not be promoted |
 | 13+14 | the clock running out, ONE pool of sixteen — **MULTIPLAYER ONLY** | "tick tock, get a move on" / "time is of the essence" |
@@ -69,9 +69,10 @@ where the code is.
   has none to name (the replay is the remake's own, so how it sits there is
   not the exe's to say); BAY's free bonus (0x484846) is not paid; and a
   computer pig's PROPOINT is credited to the player.
-- **09 and 10** — the drop point reached and the medal for doing it in time,
-  both off the LINK-partner arm (0x4A7600), which is
-  [objectives-machine.md](objectives-machine.md)'s.
+- **09 and 10 are BUILT**: the drop point's crate and medal, run by the
+  re-file 0x4A7730 when a pig reaches its marker's tile
+  ([../facts/objectives.md](../facts/objectives.md)); walking onto a PROPOINT
+  no longer plays 09.
 - **22 — the ceremony after a mission**, which needs the medals above before
   there is anything to award.
 - **11 and 12** — one latch each per battle, but their gates are the medal

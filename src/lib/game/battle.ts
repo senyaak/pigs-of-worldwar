@@ -33,6 +33,7 @@ import { airDrop, fling, motionOf, still } from './battle/flight'
 import { tiltBarrel } from './battle/gun'
 import { focus, handOver, openingDrop } from './battle/handover'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
+import { watchObjectives } from './battle/objectives'
 import { advanceHands } from './battle/hands'
 import { rideBeat } from './battle/ride'
 import { steerCanopy, steerMissile } from './battle/steer'
@@ -510,6 +511,9 @@ export function createBattle(parts: BattleParts): Battle {
     // break handler does (0x48d972). The wait is the remake's own pacing, so it
     // stays; what it must not do is depend on which mode the game is in.
     payScriptStep(core)
+    // …and every pig that has entered another tile is asked about its drop
+    // point, in every mode as the exe's world step asks (lib/game/battle/objectives.ts).
+    watchObjectives(core)
 
     // The boots' second runs down in EVERY mode, not only under the beat it
     // holds — a death long before the turn's end has spent its second by the

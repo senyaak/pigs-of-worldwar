@@ -4,8 +4,9 @@ A map record may carry one command, built at load from fields 14, 15, 16, 25
 and 27 (0x4A7130), and it runs when the object is FINISHED: broken, collected,
 destroyed, killed (`Object::RunScript`, 0x4AA170). The chain that PLACES what
 waits on a signal — CAMP's dummies, bridge and crates, opcodes 20..23 — is
-`lib/game/script.ts`; this file is the arms that MAKE something, and the one
-that takes medals back.
+`lib/game/script.ts`; this file is the arms that MAKE something, the one
+that takes medals back, and the three that run on ARRIVAL rather than when the
+object is finished.
 
 - **Opcodes 1 and 13 make a crate at the command's own tile.** The opcode goes
   through the byte table at 0x4AA814: 1 to 0x4AA1BD, 13 to the head 13..18
@@ -85,6 +86,55 @@ that takes medals back.
   SNAKE's two CARRY; opcode 4 on BAY's arch bridge, W1R06PPP — blow it up and
   the acting pig loses a medal. No record carries 16. `[measured]`,
   `e2e/002/objective-medal.spec.ts` asserts the list.
+
+- **Opcodes 7, 8 and 9 run when the object ARRIVES, not when it is
+  finished** — "move to objective", the exe's own debug line (0x4DB19C).
+  `Object::RunScript` does nothing for them; the re-file 0x4A7730 runs them on
+  the frame the object's body enters another tile (0x4A8A4E..0x4A8AD8), when
+  that tile is the command's (0x4A77E8, 0x4A781D), the bottom of its box is
+  less than 32 over the ground there (0x4A78B4) and, a pig, it is the pig
+  whose turn it is (0x4A78BC..0x4A78D9). A failed gate keeps the command; a
+  pig already standing on the tile has to step off and back on.
+  `lib/game/moveObjective.ts`, `lib/game/battle/objectives.ts`,
+  `unit/moveObjective.spec.ts`. `script/move-to-objective.md`. `[exe]`
+
+- **7 is the drop point's crate, 8 its medal, 9 nothing**, made at the pig's
+  OWN spot and the ground's height there, not the tile's centre: 7 makes
+  CRATE2 holding `[cmd+4]` when field 15's high byte is 0xFF, else CRATE1
+  holding that byte (a crate byte, through 0x4D9DC8) × `[cmd+4]` (0x4A7B6D,
+  0x4A7C55), and the sergeant says file 06 after the health crate or **file
+  09**, "here are some toys", after the other (0x4A7C95..0x4A7CA5); 8 makes a
+  PROPOINT (0x4A7A0D) and he says **file 10**, the medal "for doing it in
+  time" (0x4A7A53) — the arm reads no clock. Every arm spends the command
+  (0x4A7CD3). The arm 10 would take (0x4A7909) is behind the gate's 7..9 and
+  never runs. `[exe]`
+
+- **Each pig carries its own.** The loader hangs a marker's command on the pig
+  it builds (0x4A62A7), so every pig of the squad that reaches the point on its
+  own turn gets its own crate or medal; the remake keeps the marker's record id
+  on the pig (`Game.recordOf`). `[exe]`
+
+- **Which shipped records carry it** (fields 14 = 7..10, over the 61 POGs),
+  every one a spawn marker of the player's own side: opcode 7 on BAY's five
+  GR_ME (value 14 × 5), DEVI's four HV_ME and SN_ME (28 × 1), EMPLACE's five
+  GR_ME (20 × 3), MEDIX's five (67 × 1) and OASIS's five (31 × 1); opcode 8 on
+  FOOT's five GR_ME. None carries 9 or 10. Each map's markers share one tile.
+  `[measured]`, `e2e/002/objective-arrival.spec.ts` asserts the list.
+
+- **Walking onto a PROPOINT says nothing**: `Pig::GiveSkill`'s kind 3 is the
+  count and the whoop (0x4659D2, `anim/moment-sounds.md`). The sergeant's
+  medal lines are files 07 and 10, both said by the arm that MAKES the medal.
+  `[exe]`
+
+- `[gap]` **The drop point's crate and medal are not shown as the exe shows
+  them yet**: the exe builds them with a 50-frame wait (`[pickup+0x8D]` =
+  0x32) after which they switch on under a canopy and the camera goes to them
+  (0x464BBD, `weapons/fire/empty-hand-camera.md`), calls the settle beat
+  (0x4A7A2E, 0x4A7C72), and has the acting pig whistle, `Pig::React(14)`,
+  clip 0x50 and P_WHISTL (0x4A7CCE, `anim/idle.md`). The remake's appears at
+  once, at the pig's feet, and the pig walks into it. The clock hold the two
+  arms raise (0x4A7A5F, 0x4A7CB1) is
+  [#533](https://github.com/senyaak/pigs-of-worldwar/issues/533)'s.
 
 - `[gap]` **A medal taken back does not reach the debrief yet.** The remake
   pays the SPECIAL BONUS off its own per-position record, which names each

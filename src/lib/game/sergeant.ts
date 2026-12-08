@@ -199,25 +199,6 @@ export function sargeAtTurnStart(
   return take(section, counters)
 }
 
-/**
- * What he says when a PROMOTION POINT is walked into — section 8, file **09**,
- * whose lines are "congratulations, you reached the drop point, here are some
- * toys" and "good piggy, dropping you something".
- *
- * **`[CHECK — remake]`.** The WORDS are play's, off the folder, and they name
- * this moment and no other; the CALL SITE is not. The exe reaches file 09 from
- * 0x4A7CA5, inside the arm that runs when an object is finished off and a
- * second record is found whose link byte matches — a machine the remake has
- * none of yet. Nothing in the exe plays a line for walking onto a PROPOINT,
- * because a PROPOINT there is a plain pickup record. Move the constant if the
- * ear says another category fits better; it is one number.
- */
-export const SARGE_POINT = 8
-
-export function sargeOnPoint(counters: Map<number, number>): SargeLine {
-  return take(SARGE_POINT, counters)
-}
-
 /** One step of a section's rotation: the line to say now, and the byte moved
  * on past it, wrapping after the eighth (0x498402). */
 function take(section: number, counters: Map<number, number>): SargeLine {

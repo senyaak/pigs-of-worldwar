@@ -9,15 +9,17 @@ when the object is finished, on the opcode through the 23-entry byte table at
 **Built**: opcodes 20..23, the chain that places (`lib/game/script.ts`);
 opcodes 1 and 13, the supply and medical crate with the sergeant's files 05 and
 06; opcodes 2 and 14, the medal with file 07; and 4 and 16, the medals taken
-back with file 08 ([../facts/objectives.md](../facts/objectives.md)).
+back with file 08; and the arrival commands 7, 8 and 9 that 0x4A7730 runs
+when a pig reaches its marker's drop point, with files 09 and 10
+([../facts/objectives.md](../facts/objectives.md)).
 
 **Still open:**
 
-- **Opcode 7**, run from 0x4A7730 (a moving object re-filed in the map) rather
-  than from RunScript, makes model 0x15 or 0x14 like opcode 1; 25 shipped
-  records carry it. 8 makes a medal there, 9 nothing.
-- **The link partner**: 0x4A7600, the arm that finds a second record by its link
-  byte when an object is finished, and files 09 and 10 hanging off it.
+- **How the drop point's crate and medal are shown**: the 50-frame wait
+  `[pickup+0x8D]` before they switch on under a canopy with the camera on
+  them (0x464BBD), the settle beat (0x4A7A2E, 0x4A7C72) and the acting pig's
+  whistle `Pig::React(14)` (0x4A7CCE). Today they appear at once at the pig's
+  feet. The clock hold is [#533](https://github.com/senyaak/pigs-of-worldwar/issues/533).
 - **Carriers that cannot finish yet.** Most records of opcodes 1 and 13 sit on a
   BUILDING (PILLBOX, BIG_GUN, TENT_S), a VEHICLE (TANK, AM_TANK) or a spawn
   MARKER, whose command runs when the building is destroyed (0x43F68A), the
