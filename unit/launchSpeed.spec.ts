@@ -52,8 +52,8 @@ test('R1: a grenade thrown at the floor, 0x400, leaves at 75 a frame', { tag: '@
 })
 
 test('R1: the speed is rounded toward zero, to a whole number of exe units', { tag: '@nodata' }, () => {
-  // exe: weapons/fire/gauge.md § 3, 0x432164..0x43216D — the `cdq; and edx,
-  // 0xfff; add` before the `sar` rounds toward zero: 300 * 0x800 >> 12 = 150,
+  // exe: weapons/fire/gauge.md § 3, 0x432164..0x43216D — the shift rounds
+  // toward zero: 300 * 0x800 >> 12 = 150,
   // 300 * 0x801 >> 12 = 150 (150.07 truncated), 500 * 0x9C4 >> 12 = 305 (305.18).
   expect(launchSpeed(300, 0x800)).toBe(150)
   expect(launchSpeed(300, 0x801)).toBe(150)
