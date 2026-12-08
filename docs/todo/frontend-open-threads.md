@@ -9,9 +9,6 @@ threads that record leaves open. Each one is small and none blocks play.
   ([menu.md](../facts/menu.md)); the name band's walk is senyaak/pigs-of-worldwar#839, the sparks
   off the rising console senyaak/pigs-of-worldwar#840, and how the words move with the machinery,
   with the turntable's own draw, senyaak/pigs-disasm#660.
-- **NAME ENTRY's grid** is still the remake's seven by six. The exe's ten by
-  five, the keys as an eleventh column, is read and settled by the owner
-  ([menu.md](../facts/menu.md)); senyaak/pigs-of-worldwar#106 builds it.
 - **The help line's markup**: `fetext` 770 carries `/Z(131,62)` and `/N`/`/S`
   escapes nothing parses yet. The escape list is in [low.md](low.md), the
   text-object entry.
