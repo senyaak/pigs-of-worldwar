@@ -23,6 +23,7 @@ import type { BattleEvent } from '../src/lib/game/events'
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import type { Pig } from '../src/lib/game/game'
 import type { Team } from '../src/lib/game/teams'
+import { freshRotations } from '../src/lib/game/voiceRotations'
 
 /** A mount at (x, 0, z) whose box is centred on the ground plane, so the
  * distance to a pig standing at height 0 is the flat one. */
@@ -171,7 +172,7 @@ test('…the player\'s own marker carries it to whichever roster pig stands ther
     return one
   }
   const objects = [player(1, false), player(2, true), marker(3, false, 0x200)]
-  const own = { name: 'MINE', pigs: [{ name: 'X', pigClass: 0 }, { name: 'Y', pigClass: 12 }] }
+  const own = { name: 'MINE', pigs: [{ name: 'X', pigClass: 0, rotations: freshRotations() }, { name: 'Y', pigClass: 12, rotations: freshRotations() }] }
   const [ours] = mapSquads(objects, [{ name: 'A', pigNames: ['A'] }, { name: 'B', pigNames: ['B'] }], [], own)
   expect(ours.spawns.map((at) => at.startsInside)).toEqual([false, true])
 })

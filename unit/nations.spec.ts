@@ -23,6 +23,7 @@ import { mapSquads } from '../src/lib/game/muster'
 import { spawnTeams } from '../src/lib/game/spawns'
 import type { MapObject } from '../src/lib/formats/pog'
 import type { Team } from '../src/lib/game/teams'
+import { freshRotations } from '../src/lib/game/voiceRotations'
 
 /** A spawn marker on `side`, optionally the campaign's own (record 0x58 bit 0). */
 const marker = (side: number, player: boolean, x = 0): MapObject => {
@@ -150,8 +151,8 @@ test('the SAVE\'s squad takes the field: side 0 wears its names and RANKS', { ta
   const own = {
     name: 'MY TEAM',
     pigs: [
-      { name: 'ALPHA', pigClass: 9 },
-      { name: 'BRAVO', pigClass: 0 }
+      { name: 'ALPHA', pigClass: 9, rotations: freshRotations() },
+      { name: 'BRAVO', pigClass: 0, rotations: freshRotations() }
     ]
   }
   const squads = mapSquads(road, teamList(), [0, 5], own)

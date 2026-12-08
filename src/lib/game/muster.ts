@@ -21,6 +21,7 @@ import { existsForPlayers } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
 import type { TerrainQuery } from './terrain'
 import type { BodyExtent } from './body'
+import type { VoiceRotations } from './voiceRotations'
 
 /**
  * How many sides a battle fields. The markers name up to six (FINAL uses all
@@ -62,7 +63,11 @@ const voicesFor = (names: readonly string[], team: Team | undefined): number[] =
  */
 export interface OwnSquad {
   name: string
-  pigs: { name: string; pigClass: number }[]
+  /** …and `rotations`, where each stands in its voice lines: not the
+   * muster's business, but the battle's sound seeds itself off it so a
+   * campaign pig picks up its lines where the last mission left them
+   * (lib/game/voiceRotations.ts). */
+  pigs: { name: string; pigClass: number; rotations: VoiceRotations }[]
 }
 
 /**

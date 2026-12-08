@@ -20,8 +20,6 @@ Section 0A of the old work list is closed and its record is
   stays `[play]`.
 - **The debrief's token art**: which art the original page shows is unread.
   The spinning PROPOINT is play's word, `[CHECK — remake]`.
-- **Voice rotations are not saved** with the campaign, so every mission opens
-  each pig's rotation fresh. `[gap]`.
 - **MISSION SELECT and the coin show**: the `vp` art over the exe's untextured
   quad, the sparkle trail unbuilt and the second plate's y are
   `[CHECK — remake]`.

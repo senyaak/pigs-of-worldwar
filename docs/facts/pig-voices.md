@@ -31,6 +31,36 @@ and death lines are written up where they are built,
   refuses while a line is up; the remake speaks every one it is asked for.
   `[gap]` `speech/pigs.md`.
 
+## A pig's place in its lines is saved with the campaign
+
+- **A campaign pig picks up its lines where the last mission left them**: it
+  does not open every mission on its first battle cry, its first turn line or
+  its first death line. The exe keeps the three rotations on the pig's own
+  roster slot — the turn's at `+0x04`, the attack's at `+0x05`, the death's
+  at `+0x06` — which every battle pig points at, and its save is that roster
+  written out whole, so the counters go to disk with the rest of the team.
+  `[exe]` `speech/pigs.md` (the roster slot) and `army/notes.md` (the slot
+  table, the save), 0x42C414. Code: `src/lib/game/voiceRotations.ts`; the
+  battle's sound is seeded off the save and read back as it ends
+  (`src/renderer/src/ui/battle/open.ts`), and a won mission puts them on the
+  roster (`voiced`, `src/lib/game/roster.ts`). Spec: `unit/save.spec.ts`,
+  `unit/pigVoice.spec.ts`.
+- **A new pig starts all three at nought**: `Pig::Init` zeroes them
+  (0x482221..0x482227), for the eight a team is born with (0x4826B5) and for
+  every DRAFT (0x48273B). A pig that gets up after a mission keeps its own,
+  and the swap that packs the survivors to the front moves its whole slot
+  (0x482852). `[exe]` `army/notes.md`. Spec: `unit/save.spec.ts`.
+- **A lost mission's RETRY keeps nothing**: the exe copies the whole team
+  back over the battle (0x450950), counters and all, and the remake writes no
+  result for a loss. `[exe]` `debrief/notes.md`. The loss's EDIT SQUAD skips
+  that copy in the exe, so its counters would stand with its dead; the remake
+  keeps neither — `[gap]`, #707.
+- A REPLAY off MISSION SELECT, the remake's own screen, fields its pigs where
+  the roster's pig of the same name stands, a pig no longer on the roster
+  fresh, and saves no rotations back. `[deliberate]`: the exe has no replay
+  between missions, and #703 removes the screen, this borrowing by name with
+  it. Code: `toBriefing`, `src/renderer/src/main.ts`.
+
 ## The press of 51, 52 and 53 mutters, and says no line
 
 - **Pressing fire with a SUICIDE, the HEALING HANDS or the first-aid kit

@@ -30,7 +30,8 @@ import {
 } from '../../lib/game/save'
 import { drawEnemies } from '../../lib/game/enemies'
 import { bootCampEnemy } from '../../lib/game/nations'
-import { credit, standingCount, SQUAD_SIZE, type Pig } from '../../lib/game/roster'
+import { credit, standingCount, SQUAD_SIZE, voiced, type Pig } from '../../lib/game/roster'
+import type { VoiceRotations } from '../../lib/game/voiceRotations'
 import { fieldedAt } from '../../lib/game/missions'
 import { reportFailure } from './failures/report'
 
@@ -128,10 +129,15 @@ export function adopt(from: { slot: string; save: SaveGame }): SaveGame {
  * battle's tally by slot, and `credit` puts it on the record — the mission
  * played and the kills taken, for every pig that was fielded — before the
  * roster regroups, the original's own order (`Team::EndOfMission`).
+ * `rotations` is where each fielded pig left off in its voice lines, by slot,
+ * and `voiced` puts it on the roster with the rest, so the next mission picks
+ * up there — the exe's save carries the same three bytes a pig
+ * (lib/game/voiceRotations.ts).
  */
 export function missionWonResult(
   kills: readonly number[] = [],
-  points: readonly number[] = []
+  points: readonly number[] = [],
+  rotations: readonly VoiceRotations[] = []
 ): SaveGame | null {
   if (!save) return null
   const losses = SQUAD_SIZE - standingCount(save.squad)
@@ -140,7 +146,7 @@ export function missionWonResult(
   const medals = medalsWon(save.position, losses, points)
   const won = finishMission(
     save,
-    credit(save.squad, fieldedAt(save.position), kills),
+    voiced(credit(save.squad, fieldedAt(save.position), kills), rotations),
     save.enemies[save.position] ?? bootCampEnemy(save.nation),
     save.tokens + missionReward(save.position, medals),
     new Date().toISOString(),
