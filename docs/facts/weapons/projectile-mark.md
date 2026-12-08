@@ -44,8 +44,13 @@
   between the camera and the anchor covers it pixel by pixel, and an anchor
   behind the camera draws nothing (dll 0x1000DDF2, the same note § The order).
   `e2e/002/projectile-mark.spec.ts` covers it with the pig that laid a charge.
-- `[gap]` **A doused lob shows nothing.** The exe's text test reads the state
-  alone, not the sink flag; whether state 1 keeps counting under the water is
-  not read. The remake's douse stops the fuse (`lib/game/lobs.ts`), so its
-  mark goes with it. The reading: senyaak/pigs-disasm#166,
+- `[gap]` **A doused lob keeps its figure, frozen, while it sinks.** The sink
+  is the update's first arm and returns before the timer and the state switch
+  (0x435F8E..0x435FF0), and the text test reads the state alone
+  (0x45E281..0x45E290): a lob doused in state 1 prints the figure it had at
+  the douse in each of the sink's first 24 steps, going down with the lob and
+  full white while the lob's model fades; at the 25th the state becomes 6 and
+  the figure is gone, at the 26th the lob. A lob doused in state 0 shows
+  nothing (`weapons/fire/water-douse.md` § While it sinks). The remake shows
+  no mark once doused (`lobMark` in `lib/game/projectileMark.ts`). The build:
   [../../todo/projectile-mark-doused-lob.md](../../todo/projectile-mark-doused-lob.md).
