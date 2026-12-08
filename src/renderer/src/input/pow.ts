@@ -464,6 +464,19 @@ declare global {
         engine(): { master: number; sfx: number; speech: boolean }
         heard(): string[]
       }
+      /** CONTROLLER SETUP (ui/controllerSetup.ts): the twelve rows, their keys
+       * and pad lines, the window, the capture, the poster's frame and the
+       * frontend's sounds. */
+      controllerSetup?: BarScreenView & {
+        pads(): (string | null)[]
+        phase(): 'arriving' | 'here' | 'leaving' | 'gone'
+        shown(): number[]
+        armed(): boolean
+        listening(): boolean
+        poster(): number
+        heard(): string[]
+        keyBox(): { x: number; y: number; width: number; height: number }
+      }
       /** LOAD GAME — the eight slots (ui/loadScreen.ts). */
       loadScreen?: BarScreenView
       /** MISSION SELECT — the completed missions and their PP records

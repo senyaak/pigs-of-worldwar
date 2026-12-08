@@ -50,7 +50,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [bigger-things.md](todo/bigger-things.md) — the rest of the battle screen, gun damage rows
 - [campaign-leftovers.md](todo/campaign-leftovers.md) — what the 0A sessions left: AI pass 1, sound name picks, wound extras, saved voice rotations
 - [frontend-open-threads.md](todo/frontend-open-threads.md) — the campaign screens' loose threads
-- [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) — CONTROLLER SETUP, CREDITS, the quit confirms
+- [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) — CONTROLLER SETUP's rest, CREDITS, the quit confirms
 - [frontend-particles.md](todo/frontend-particles.md) — the sparkles on the menus and the coins
 - [gas-family.md](todo/gas-family.md) — MADNESS's effects, FREEZE's edges, the AI and plumes
 - [getting-inside.md](todo/getting-inside.md) — driving and EJECT

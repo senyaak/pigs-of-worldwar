@@ -9,6 +9,7 @@ import { initWelcome } from './ui/welcome'
 import { initMenu } from './ui/menu'
 import { initOnePlayer } from './ui/onePlayer'
 import { initOptions } from './ui/options'
+import { initControllerSetup } from './ui/controllerSetup'
 import { initLoadScreen } from './ui/loadScreen'
 import { initMissionSelect } from './ui/missionSelect'
 import { initAskTraining } from './ui/askTraining'
@@ -59,6 +60,7 @@ type View =
   | 'menu'
   | 'oneplayer'
   | 'options'
+  | 'controls'
   | 'load'
   | 'missions'
   | 'ask'
@@ -80,6 +82,7 @@ const panels: Record<View, HTMLElement[]> = {
   menu: [byId('menu')],
   oneplayer: [byId('oneplayer')],
   options: [byId('options')],
+  controls: [byId('controls')],
   load: [byId('load')],
   missions: [byId('missions')],
   ask: [byId('ask')],
@@ -523,7 +526,17 @@ const onePlayer = initOnePlayer({
 })
 
 // OPTIONS: three bars, each dark until the screen behind it is built.
-const options = initOptions({ onBack: () => show('menu') })
+const options = initOptions({
+  onBack: () => show('menu'),
+  onControls: () => {
+    show('controls')
+    void controls.load()
+  }
+})
+// ESC on CONTROLLER SETUP goes to the MAIN MENU, not back to OPTIONS: its
+// parent is no overlay link, so ESC's arm navigates to record 1 (0x47ED5F,
+// `frontend/controller-setup.md`).
+const controls = initControllerSetup({ onBack: () => show('menu') })
 
 // LOAD GAME: a chosen slot becomes the campaign, and the squad stands up on
 // it exactly as it does off a fresh NEW GAME.
@@ -711,6 +724,7 @@ const screens = {
   menu,
   oneplayer: onePlayer,
   options,
+  controls,
   load: loadScreen,
   missions: missionSelect,
   ask,
@@ -772,6 +786,17 @@ if (window.pow) {
     knobs: options.volume.knobs,
     engine: engineMix,
     heard: options.volume.heard
+  }
+  window.pow.controllerSetup = {
+    ...view(controls),
+    pads: controls.pads,
+    phase: controls.phase,
+    shown: controls.shown,
+    armed: controls.armed,
+    listening: controls.listening,
+    poster: controls.poster,
+    heard: controls.heard,
+    keyBox: controls.keyBox
   }
   window.pow.loadScreen = view(loadScreen)
   window.pow.missionSelect = view(missionSelect)
