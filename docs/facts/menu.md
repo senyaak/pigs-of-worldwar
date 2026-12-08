@@ -124,11 +124,28 @@
   between its screens, so only the plates turn over. BACK goes to the main
   menu, ESC's way off a screen with no parent of its own
   (`frontend/escape-and-pause.md`, 0x47ECC0). `ui/options.ts`.
-- `[gap]` **OPTIONS' CREDITS bar is dark**, written in the dark shade and
-  choosing nothing, until the CREDITS scroll behind it is built (record 45;
-  senyaak/pigs-of-worldwar#101), read in `frontend/options-family.md` and
-  listed in [frontend-options-and-escape.md](../todo/frontend-options-and-escape.md).
-  In the exe it is not dark.
+- `[exe]` **CREDITS goes to CREDITS**, record 45, kind 16
+  (`frontend/credits.md`). The bare backdrop: kind 16 has no draw arm and no
+  title (0x41E71C, 0x428B73), and the pig display its update sets up draws
+  nothing on screen 45 (0x418D47) — no pig, no voice, no sound of its own.
+  The words are 18 rows, record 45's item count (0x4C0F9C): NAME fetext
+  503 + 2i at x 100 and ROLE 504 + 2i at x 500 of the frontend's units, row
+  `i` at the scroll's y + 80i, both LEFT-aligned in **CHARS3**, plain
+  (0x4290CA..0x429173); with no −25 on this kind the columns stand at 62 and
+  312 pixels. A row is drawn while its y is −50..900 (0x4290E8). The scroll
+  is the WALL CLOCK's: `y = 1000 − ms/10 − 1` from the first tick, 100 units
+  — about 58.5 pixels — a second up the screen, put back to 1000 once under
+  −9440 (0x424AD8..0x424B1A), so WAR HEROES rises into view about 1.8 s in,
+  MATT DONKIN / VERSION CONTROL leaves the top about 24 s in, and the bare
+  backdrop stands until the list starts again at 104.4 s. The words wait ten
+  ticks on the way in (0x424B33). SELECT goes back to OPTIONS (0x42D790), ESC
+  to the MAIN MENU (0x47ED5F), the arrows do nothing (0x428462); on the way
+  out the words go at once and the backdrop stands eleven ticks (0x425E27).
+  `lib/game/credits.ts`, `ui/credits.ts`. Only 18 of the 75 pairs fetext
+  holds are drawn, built as the exe has it ([exe-fixes.md](exe-fixes.md)).
+- `[play]` **CREDITS' pointer**, under the rule above that the mouse works
+  every menu: a click anywhere is SELECT, back to OPTIONS. The exe has no
+  pointer; this is the remake's.
 - `[exe]` **CONTROLS goes to CONTROLLER SETUP**, record 41, kind 15
   (`frontend/controller-setup.md`). One poster, `pckey000..006`, at
   (156 + scaleX(x), 25): it arrives 200 to the right, UNROLLS a frame a tick

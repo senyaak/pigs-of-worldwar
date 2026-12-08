@@ -8,6 +8,8 @@ import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
 import type { ActionEnd } from '../actions/actions'
 import type { PigPlate } from '../contracts/overlay'
+import type { CreditsPhase, DrawnCredit } from '../ui/credits'
+import type { FrontendUnits } from '../../../lib/game/credits'
 import type { Controller } from './controller'
 
 type Spot = { x: number; y: number; z: number }
@@ -476,6 +478,13 @@ declare global {
         poster(): number
         heard(): string[]
         keyBox(): { x: number; y: number; width: number; height: number }
+      }
+      /** CREDITS (ui/credits.ts): the 18 names and roles, the scroll's y in
+       * the frontend's units, and the rows the last frame drew, in pixels. */
+      credits?: BarScreenView & {
+        phase(): CreditsPhase
+        scroll(): FrontendUnits
+        drawn(): DrawnCredit[]
       }
       /** LOAD GAME — the eight slots (ui/loadScreen.ts). */
       loadScreen?: BarScreenView

@@ -10,6 +10,7 @@ import { initMenu } from './ui/menu'
 import { initOnePlayer } from './ui/onePlayer'
 import { initOptions } from './ui/options'
 import { initControllerSetup } from './ui/controllerSetup'
+import { initCredits } from './ui/credits'
 import { initLoadScreen } from './ui/loadScreen'
 import { initMissionSelect } from './ui/missionSelect'
 import { initAskTraining } from './ui/askTraining'
@@ -71,6 +72,7 @@ type View =
   | 'oneplayer'
   | 'options'
   | 'controls'
+  | 'credits'
   | 'load'
   | 'missions'
   | 'ask'
@@ -93,6 +95,7 @@ const panels: Record<View, HTMLElement[]> = {
   oneplayer: [byId('oneplayer')],
   options: [byId('options')],
   controls: [byId('controls')],
+  credits: [byId('credits')],
   load: [byId('load')],
   missions: [byId('missions')],
   ask: [byId('ask')],
@@ -557,12 +560,19 @@ const options = initOptions({
   onControls: () => {
     show('controls')
     void controls.load()
+  },
+  onCredits: () => {
+    show('credits')
+    void credits.load()
   }
 })
 // ESC on CONTROLLER SETUP goes to the MAIN MENU, not back to OPTIONS: its
 // parent is no overlay link, so ESC's arm navigates to record 1 (0x47ED5F,
 // `frontend/controller-setup.md`).
 const controls = initControllerSetup({ onBack: () => show('menu') })
+// CREDITS: SELECT is the back routine, to OPTIONS (0x42D790); ESC goes to the
+// MAIN MENU, as CONTROLLER SETUP's does (0x47ED5F, `frontend/credits.md`).
+const credits = initCredits({ onBack: () => show('options'), onMenu: () => show('menu') })
 
 // LOAD GAME: a chosen slot becomes the campaign, and the squad stands up on
 // it exactly as it does off a fresh NEW GAME.
@@ -751,6 +761,7 @@ const screens = {
   oneplayer: onePlayer,
   options,
   controls,
+  credits,
   load: loadScreen,
   missions: missionSelect,
   ask,
@@ -824,6 +835,7 @@ if (window.pow) {
     heard: controls.heard,
     keyBox: controls.keyBox
   }
+  window.pow.credits = { ...view(credits), phase: credits.phase, scroll: credits.scroll, drawn: credits.drawn }
   window.pow.loadScreen = view(loadScreen)
   window.pow.missionSelect = view(missionSelect)
   window.pow.askTraining = view(ask)
