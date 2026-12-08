@@ -26,6 +26,9 @@ import { blastSmoke } from './hurtSmoke'
 import { hurtsBuildings, wreckCharge } from './wreck'
 import type { Wreckable, Wrecks } from './wreck'
 import { blastOnHull } from './hullDamage'
+import { blastSpin } from './spin'
+import type { Spin } from './spin'
+import type { Random } from './random'
 
 /** What a blast is, once everything about WHERE it came from is forgotten. */
 export interface Charge {
@@ -109,6 +112,13 @@ export interface BlastWorld {
    * damage have no bodies to move and no ground to land on.
    */
   fling?: (pig: Pig, velocity: Velocity) => void
+  /**
+   * …and SPIN the pig it has just thrown (lib/game/spin.ts): `coin` is the
+   * battle's own stream, which picks the sign, and `add` puts the spin on the
+   * flight `fling` started (lib/game/battle.ts `spin`). Optional the way
+   * `fling` is: a world that throws nobody spins nobody.
+   */
+  spin?: { coin: Random; add: (pig: Pig, amount: Spin) => void }
   /**
    * The unit normal of the ground under a point (`TerrainQuery.normal`, game
    * space). Only the footprint case reads it — a burst under the trotters
@@ -295,17 +305,28 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
     // (`flingSpeed`), which is what makes standing back save your footing as
     // well as your health. A corpse flies too: the exe throws bodies about,
     // and a pig killed by the blast is a body from that instant.
+    const share = blastShare(Math.hypot(dx, dy, dz), charge.reach)
     world.fling?.(
       pig,
       hurlVelocity(
         // The throw is the FORCE's, not the damage's — and it runs the same
         // falloff, so standing back still saves your footing along with your
         // health (`flingSpeed`).
-        flingSpeed(charge.force ?? 0, blastShare(Math.hypot(dx, dy, dz), charge.reach)),
+        flingSpeed(force, share),
         { x: dx, y: dy, z: dz },
         world.groundNormal?.(pig.position.x, pig.position.z)
       )
     )
+    // …AND IT SPINS: a pig the sweep pushes takes twice the push's length as a
+    // spin, its sign a coin (`weapons/fire/phantom-sweep.md`, 0x40A3B1..0x40A414;
+    // lib/game/spin.ts). Only what the sweep PUSHES: a force of 0 is a gas's,
+    // whose phantom stops before the push half and rolls no coin. A corpse
+    // above takes none — it is pushed, but a dead pig never flies, and the
+    // flying arm is the only reader (`movement/flight-spin.md` § Open).
+    const spin = world.spin
+    if (spin !== undefined && force > 0) {
+      spin.add(pig, blastSpin((force * share) / PIG_MASS, { x: dx, y: dy, z: dz }, spin.coin()))
+    }
   }
   const standing = world.targets
   for (let i = standing.length - 1; i >= 0; i--) {

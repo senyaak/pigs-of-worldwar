@@ -7,6 +7,7 @@ import { fromExeSpeed } from '../ballistics'
 import type { Pig } from '../game'
 import { updateLocomotion } from '../locomotion'
 import type { Point } from '../pose'
+import type { Spin } from '../spin'
 import type { Velocity } from '../tumble'
 import type { BattleCore } from './core'
 
@@ -51,7 +52,7 @@ export const flyOn = (core: BattleCore, delta: number): void => {
   // flight. The contact belongs to `tumble.ts` and the bookkeeping with it;
   // this pig's flight is the only one that module does not step itself, so it
   // is the only one that has to ask (lib/game/tumble.ts `barge`).
-  if (state.loco.airborne !== null) tumbles.barge(game.currentPig, state.loco.heading)
+  if (state.loco.airborne !== null) tumbles.barge(game.currentPig, state.loco)
   // The driving frame's own rule (further down `update`): a COMMITTED clip
   // — the landing's get-up — is started once and left to play out; worn as
   // a loop it never reads as finished, which both froze the pose and let
@@ -129,6 +130,20 @@ export const fling = (
     hurled: true
   }
   state.loco.getUp = 0
+}
+
+/**
+ * A SPIN added to a pig a blast has thrown (`Battle.spin`, lib/game/spin.ts):
+ * onto the flight that carries it, the acting pig's on `state.loco`, anybody
+ * else's in `tumbles`. The exe keeps it on the pig and adds every blast's to
+ * what is there (0x40A3F4..0x40A414); a pig with no flight to carry it is not
+ * flying, and only the flying arm ever reads it (0x46EACA).
+ */
+export const spin = (core: BattleCore, pig: Pig, amount: Spin): void => {
+  const { game, tumbles, state } = core
+  const flight = pig === game.currentPig ? state.loco : tumbles.flight(pig)
+  if (flight === undefined) return
+  flight.spin += amount
 }
 
 /**
