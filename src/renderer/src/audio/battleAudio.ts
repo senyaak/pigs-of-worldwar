@@ -82,8 +82,10 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
   const drones = new Map<number, Loop>()
   /** The air strike's bomb's blast id, 0x57 (lib/game/grenade.ts). */
   const bombEffect = lobOf(AIRSHIP_BOMB)?.effect
-  /** …and the BIG_GUN shell's, 0x4E (lib/game/grenade.ts). */
-  const shellEffect = lobOf(SKILL.LONG_RANGE_SHELL)?.effect
+  /** …and the BIG_GUN shells', 0x4E and the MINE SHELL's 0x4F
+   * (lib/game/grenade.ts): both destructors play E_1000P at 100/100
+   * (0x434D67, 0x434934). */
+  const shellEffects = new Set([lobOf(SKILL.LONG_RANGE_SHELL)?.effect, lobOf(SKILL.MINE_SHELL)?.effect])
 
   return {
     fuseBurning(remaining, delta) {
@@ -174,7 +176,7 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
             ? BATTLE_SOUNDS.sacrifice
             : effect === bombEffect
               ? BATTLE_SOUNDS.bombBlast
-              : effect === shellEffect
+              : shellEffects.has(effect)
                 ? BATTLE_SOUNDS.shellBlast
                 : BATTLE_SOUNDS.blast
         )

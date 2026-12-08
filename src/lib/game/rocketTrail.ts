@@ -39,6 +39,15 @@ export const ROCKET_TRAIL_ID = 0x14
  */
 export const TRAILLESS_KINDS: ReadonlySet<number> = new Set([4])
 
+/**
+ * …and the lobs that are NOT contact rounds and lay it all the same: kind 38,
+ * the MINE SHELL's five children. The update's map gives the kind none
+ * (`[0x436D68 + 0x26]` = 0x10), but the shell's destructor hangs a 0x14 on
+ * each child it makes, the four of the ring and the upright alike (0x434A99,
+ * 0x434BBD; `weapons/cluster.md` § 40 ARTILLERY CLUSTER).
+ */
+export const HUNG_TRAIL_KINDS: ReadonlySet<number> = new Set([38])
+
 /** Type 0x14 (0x486EEB): grey, swelling, twelve frames drawn, shaken 30
  * a frame. */
 export const ROCKET_PUFF: MoteKind = {

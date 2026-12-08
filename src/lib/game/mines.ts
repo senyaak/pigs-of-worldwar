@@ -110,6 +110,7 @@ import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
 import type { Pig } from './game'
 import type { Random } from './random'
+import { fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import type { Emit } from './events'
 
@@ -194,6 +195,22 @@ export const LAY_FROM: Point = { x: 0, y: 0, z: 100 }
  */
 export const PLANT_CLEAR = 512
 
+/**
+ * How far over the ground a laid mine's underside may lie and still plant:
+ * the plant pass's first test samples the ground under it and refuses a mine
+ * whose centre is over that plus its box's half-height plus **0x20**
+ * (0x436F25..0x436F4D, `weapons/mines.md`). A mine a hand put down or one
+ * that came down on the ground lies on it; one the MINE SHELL left on top of
+ * a box or a pig (lib/game/lobs.ts) is refused.
+ */
+export const PLANT_OFF_GROUND = fromExeY(0x20)
+
+/** The flavour a MINE SHELL's mines carry: the plain MINE's, 35. Its children
+ * are kind 38, which the plant pass writes with flavour 0 (0x4373CF: only
+ * 0x27 is the anti-personnel), and their row is 35's (`weapons/cluster.md`
+ * § 40 ARTILLERY CLUSTER). */
+export const SHELL_MINE = 35
+
 /** A mine that could NOT plant runs its own row's fuse, +0x18 = 25 frames,
  * against the trodden tile's twelve. */
 export const LAID_FUSE_FRAMES = 25
@@ -275,6 +292,17 @@ export interface Mines {
    * the bed-in's question, and its answer to "no" is a bang (`bedAll`).
    */
   lay(pig: Pig, skill: number): boolean
+  /**
+   * A mine that CAME DOWN rather than out of a hand: one of the MINE SHELL's
+   * five, stilled where it first touched (lib/game/lobs.ts) — on the ground,
+   * or on top of a body it met — with its underside at `at`. `age` is how
+   * long it flew: its 25 frames of arming run from its birth (state 0,
+   * 0x436961), so one that flew past them has clicked already. It is the
+   * plain MINE's flavour (`SHELL_MINE`) and nobody's, and from here on it is
+   * a laid mine like a hand's (`bedAll`). False off the map's grid, where
+   * there is no tile for it to lie on.
+   */
+  put(at: Point, age: number): boolean
   /** The mines laid and not yet bedded — furniture on the ground, for the
    * renderer and the specs. */
   laid(): readonly Laid[]
@@ -362,14 +390,15 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
   }
 
   /**
-   * Whether the plant pass turns this one down — the exe's five tests, less
-   * the one this engine has nothing to ask (a charge off the ground: nothing
-   * here can lay one in the air).
+   * Whether the plant pass turns this one down — the exe's five tests.
    *
    * Order does not matter, they all clear the same flag. What matters is
    * that a "no" is an EXPLOSION and not a shrug (top of this file).
    */
   const refused = (mine: Laid): boolean => {
+    // OFF THE GROUND: left on top of something, the MINE SHELL's (`put`). Y is
+    // down, so a mine over the ground has the smaller y.
+    if (query.height(mine.x, mine.z) - mine.y > PLANT_OFF_GROUND) return true
     // WATER. It used to drown quietly, which was this engine's own idea; the
     // refusal branch is shared by all five tests, so it bangs like the rest.
     if (query.isWater(mine.x, mine.z)) return true
@@ -408,12 +437,24 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
       laid.push({ x, y: query.height(x, z), z, skill, arming: fromExeFrames(ARM_FRAMES) })
       return true
     },
+    put(at, age) {
+      if (query.tileCentre(at.x, at.z) === null) return false
+      laid.push({
+        x: at.x,
+        y: at.y,
+        z: at.z,
+        skill: SHELL_MINE,
+        arming: Math.max(0, fromExeFrames(ARM_FRAMES) - age)
+      })
+      return true
+    },
     laid: () => laid,
     bedAll() {
       for (const mine of laid.splice(0, laid.length)) {
         const tile = query.tileCentre(mine.x, mine.z)
         // Off the grid there is nothing to plant into and nothing read for
-        // it — and `lay` already refused that ground, so it cannot happen.
+        // it — and `lay` and `put` already refused that ground, so it cannot
+        // happen.
         if (tile === null) continue
         const k = key(tile.col, tile.row)
         if (refused(mine)) {

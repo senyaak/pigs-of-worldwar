@@ -35,7 +35,7 @@
 //
 // Pure: names only (plus the one pseudo-skill key the bomblet brings).
 
-import { AIRSHIP_BOMB, BOMBLET, SUB_SHELL } from './grenade'
+import { AIRSHIP_BOMB, BOMBLET, MINE_LAYER, SUB_SHELL } from './grenade'
 
 /**
  * Models the ENGINE spawns that no map record places, so the map loader would
@@ -148,7 +148,8 @@ export const REMAINS_MODEL = 'BOOTS'
 // plus 0x184 (`weapons/laid-mine-draw.md`, 0x431F8A), which the name table
 // points at the same string as the trodden 428 and 429. What lies on the
 // ground until the turn's end plants it is that model, never the hand's
-// `WE_MINE` (three/mineArt.ts).
+// `WE_MINE` (three/mineArt.ts). The MINE SHELL's five children are the same
+// row 426 (`weapons/cluster.md`, 0x434A37), so they fly as `WE_APMIN` too.
 // The JETPACK's pack is row **435, `RPACK`** (`weapons/emplaced.md`, the
 // rows table; `objects/name-table.md`), the name of what the pig wears on its
 // back while it holds skill 50 (`weapons/notes.md`, 0x4702E9). It is drawn on
@@ -176,7 +177,8 @@ export const PROJECTILE_MODEL: Record<number, string> = {
   50: 'RPACK',
   [BOMBLET]: 'WE_SU_GR',
   [SUB_SHELL]: 'WESUBB',
-  [AIRSHIP_BOMB]: 'WE_BOMB'
+  [AIRSHIP_BOMB]: 'WE_BOMB',
+  [MINE_LAYER]: 'WE_APMIN'
 }
 
 /** What a strike airship wears: object 450, `AIRSHIP1`, out of the MAP's

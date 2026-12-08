@@ -33,8 +33,8 @@
   nobody — and to nobody at once when its arm clears the tail's flag, as
   ten kinds' do: 0 the airburst's, 32 the super grenade's
   ([super-grenade.md](super-grenade.md)), 42 the mortar's, 48 and 51 the
-  tank's airburst and mortar, and 3, 5, 7, 39 and 41, which no row here
-  carries (0x4357F4, 0x43588F..0x4358EE; `weapons/missiles.md` § Which shots
+  tank's airburst and mortar, 7 the MINE SHELL's, and 3, 5, 39 and 41, which
+  no row here carries (0x4357F4, 0x43588F..0x4358EE; `weapons/missiles.md` § Which shots
   one press reaches; `CLEARS_SEAT` in `lobs.ts`). So once an airburst has burst the next
   press reaches none of its sub-shells, which have no flag anyway; after a
   cluster has burst it reaches every bomblet, and after one bomblet has gone

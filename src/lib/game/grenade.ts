@@ -45,22 +45,24 @@ import type { Fan } from './bulletFan'
 /**
  * What a burst throws out — the shape every scattering destructor shares.
  *
- * They differ in seven numbers and nothing else, so they are seven fields
- * rather than four branches:
+ * They differ in a handful of numbers and nothing else, so they are fields
+ * rather than five branches:
  *
- * | | CLUSTER (0x43290E) | MORTAR (0x4339A6) | AIRBURST (0x4333DC) | SUPER AIRBURST (0x433763) |
- * | - | - | - | - | - |
- * | child | bomblet, id 421 | sub-shell, id 399 | sub-shell, id 399 | a whole AIRBURST, id 388 |
- * | ring | four at 0x3E8 (≈88°) | three at 0x3B6 (83.5°) | four at 0x3B6 | two at 0x3E8 |
- * | yaw step | 0x400 — a quarter turn | 0x555 — a third | 0x400 | 0x800 — a half |
- * | upright | one more, dead vertical at 0x400 | none | one more at 0x400 | none |
- * | seeded | no, the loop starts at 0 | yes, off the shell's own yaw | yes | yes |
- * | lift | 40 | 40 | **200** | 40 |
- * | charge | 0xFFF | 0xFFF | 0xFFF | **0x9C4** |
+ * | | CLUSTER (0x43290E) | MORTAR (0x4339A6) | AIRBURST (0x4333DC) | SUPER AIRBURST (0x433763) | MINE SHELL (0x4348B4) |
+ * | - | - | - | - | - | - |
+ * | child | bomblet, id 421 | sub-shell, id 399 | sub-shell, id 399 | a whole AIRBURST, id 388 | a MINE-LAYER, id 426 |
+ * | ring | four at 0x3E8 (≈88°) | three at 0x3B6 (83.5°) | four at 0x3B6 | two at 0x3E8 | four at **0x226** (48.3°) |
+ * | yaw step | 0x400 — a quarter turn | 0x555 — a third | 0x400 | 0x800 — a half | 0x400 |
+ * | upright | one more, dead vertical at 0x400 | none | one more at 0x400 | none | one more at 0x400 |
+ * | seeded | no, the loop starts at 0 | yes, off the shell's own yaw | yes | yes | yes |
+ * | lift | 40 | 40 | **200** | 40 | **128** |
+ * | charge | 0xFFF | 0xFFF | 0xFFF | **0x9C4** | **0x200**, the upright **0x80** |
+ * | owner | the thrower | the thrower | the thrower | the thrower | **nobody** |
  *
  * Each steps the spawn HEIGHT per child so none is born inside the one
  * before it. The first three throw at FULL charge; the super's two leave at
- * 0x9C4, so its children fly at 500 × 0x9C4 >> 12 ≈ 305 a frame.
+ * 0x9C4, so its children fly at 500 × 0x9C4 >> 12 ≈ 305 a frame, and the
+ * mine shell's ring at 512 × 0x200 >> 12 = 64.
  */
 export interface Scatter {
   /** The pseudo-skill each child flies as — `BOMBLET`, `SUB_SHELL`. */
@@ -82,6 +84,14 @@ export interface Scatter {
   /** The charge every child is constructed with, on the gauge's own 0..0xFFF
    * scale (`GAUGE_FULL`): the constructor's speed is `row.speed * charge >> 12`. */
   charge: number
+  /** …and the UPRIGHT child's, where it is not the ring's: the MINE SHELL's
+   * vertical goes at 0x80 against the ring's 0x200 (0x434AE8, 0x434999), so it
+   * drops on the spot. Absent means `charge`. */
+  uprightCharge?: number
+  /** Whether the children are pushed with a NULL owner rather than the
+   * parent's: the MINE SHELL's are (0x434A33/35, 0x434B57/59), so the mines
+   * they lay are nobody's. Absent keeps the thrower. */
+  ownerless?: boolean
 }
 
 /** One lobbed weapon's row, read out of 0x4c2030 the same way a gun's is. */
@@ -229,16 +239,29 @@ export interface Lob {
    */
   effect?: number
   /**
+   * **Whether it is a MINE-LAYER** — kind 38, the projectile skills 35 and 36
+   * lay, which the MINE SHELL's destructor also lets go. Its +0x1C is 1
+   * (row 0x4C2620): the arming count of 25 ends in the L_MINETR click and
+   * state 3, which does nothing (0x43699D, 0x4369C6), so it carries no fuse
+   * and nothing it touches sets it off (0x437F1D, 0x438462 take state 2
+   * alone). Whatever it first touches stills it where it is — the ground
+   * seats it on the ground (0x437FA5..0x438048), a body leaves it on top of
+   * that body (0x4384DF) — and from then on it is a laid mine, which
+   * `lobs.ts` hands to `lib/game/mines.ts` (`weapons/laid-charge-rest.md`).
+   */
+  lays?: boolean
+  /**
    * **What the burst THROWS OUT on top of its own blast**, or absent for the
    * rows that only go off.
    *
-   * Three weapons in this table carry one and their destructors are the same
-   * arm written three times — a blast, a sound, then a `ebp += step` loop of
-   * `new(0xD0)` children at a fixed pitch with the yaw stepped each time
-   * (`Scatter` below has the fields). The CLUSTER's is kind 25's at
+   * The weapons in this table that carry one have destructors that are the
+   * same arm written again and again — a blast, a sound, then a `ebp += step`
+   * loop of `new(0xD0)` children at a fixed pitch with the yaw stepped each
+   * time (`Scatter` below has the fields). The CLUSTER's is kind 25's at
    * 0x43290E, the MORTAR's kind 42's at 0x4339A6, the AIRBURST's kind 0's at
-   * 0x4333DC; all read out of the exe, `weapons/cluster.md` in the disasm
-   * repo. `lobs.ts` throws them at the one detonation seam.
+   * 0x4333DC, the MINE SHELL's kind 7's at 0x4348B4; all read out of the exe,
+   * `weapons/cluster.md` in the disasm repo. `lobs.ts` throws them at the one
+   * detonation seam.
    */
   scatter?: Scatter
   /**
@@ -548,6 +571,34 @@ const LOBS: Record<number, Lob> = {
    */
   41: { id: 392, kind: 4, speed: 300, fuse: 0, arming: 2, damage: 1920, blast: 2048, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: true, gas: GasCloud.Poison },
   /**
+   * **40 MINE SHELL — the BIG_GUN's minefield**, one in every gun's magazine
+   * (lib/game/buildings.ts), fired from its seat only by an arm that is 39's
+   * to the instruction (0x47B521). `weapons/artillery.md` § The six shells and
+   * `weapons/cluster.md` § 40 ARTILLERY CLUSTER are the read.
+   *
+   * Record 40 at 0x4D7F80 has +0x10 = 0x18B = 395, kind **7** (row 0x4C2148):
+   * speed 300, +0x04 1024 (the blast's range), +0x08 3900 (the force),
+   * **3200 — twenty-five points**, five frames of arming over a +0x1C low byte
+   * of 0 and no fuse, so it goes off on contact once they are past; +0x1D is
+   * **1**, so a second FIRE press sets it off in the air; the 0.0999 material,
+   * and the gauge (+0x14).
+   *
+   * Its destructor (0x4348B4) spawns effect **0x4F** — parameter row 0, the
+   * grenade's fireball — off this row's own numbers (0x434908), and plays
+   * **13, `E_1000P`**, at 100/100 with no jitter (0x434934). Then it lets go
+   * FIVE children, and every one is **id 0x1AA = 426, kind 38 — the
+   * MINE-LAYER** (`MINE_LAYER`; 0x434A37, 0x434B5B): four round the shell's
+   * OWN yaw a quarter turn apart (`[proj+0x94] + i·0x400`, 0x4349D7..0x4349F7)
+   * at aim **0x226**, 48.3° up (0x434A05), charge **0x200** (0x434999); the
+   * fifth dead vertical, aim 0x400 and yaw 0 (0x434AF6, 0x434AF1), at charge
+   * **0x80** (0x434AE8), so it drops on the spot; each born **128** above the
+   * one before (`shl ebp, 7` on the count, 0x434A1B, 0x434B42), and every one
+   * with a NULL owner (0x434A33/35, 0x434B57/59). The camera re-seats on the
+   * vertical one (0x434BEF). So a shell is one 25-point blast and a five-mine
+   * minefield nobody owns. Its arm leaves through 0x4357F4 (`CLEARS_SEAT`).
+   */
+  40: { id: 395, kind: 7, speed: 300, fuse: 0, arming: 5, damage: 3200, blast: 1024, force: 3900, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: true, effect: 0x4f, scatter: { child: 0x103, count: 4, aim: 0x226, step: 0x400, upright: 0x400, seeded: true, lift: 128, charge: 0x200, uprightCharge: 0x80, ownerless: true } },
+  /**
    * **38 SUPER TNT — the biggest thing in the game, and the exe's own name for
    * it.** The repo called it FIRECRACKER for months off its ART name
    * (`firecrac`, `SKILL_ICON`); `gtext` 134 says SUPER TNT, which is the same
@@ -591,7 +642,14 @@ const LOBS: Record<number, Lob> = {
    * destructor spawns effect **0x57**, which reads row 0, the grenade's
    * fireball (0x434115). The five frames are not counted here, as no contact
    * row's are: a bomb let go a thousand units up meets nothing inside them. */
-  0x102: { id: 390, kind: 2, speed: 200, fuse: 0, arming: 5, damage: 6400, blast: 2048, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: false, effect: 0x57 }
+  0x102: { id: 390, kind: 2, speed: 200, fuse: 0, arming: 5, damage: 6400, blast: 2048, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: false, effect: 0x57 },
+  /** …and the MINE SHELL's children, `MINE_LAYER` (0x103), on kind **38**'s
+   * row, the one skill 35 lays (0x4C2620, read whole): speed 512, +0x04 1024,
+   * +0x08 3900, +0x0C 2560 (twenty points — what it blows for if its tile
+   * refuses it at the turn's end, lib/game/mines.ts), 25 frames of arming,
+   * a fuse of 25 nothing runs (+0x1C is 1: the click and state 3, `lays`), no
+   * hand-detonate, and the mines' 3686/40 material (0.90 / 0.0098). */
+  0x103: { id: 426, kind: 38, speed: 512, fuse: 25, arming: 25, damage: 2560, blast: 1024, force: 3900, friction: 3686 / FIXED, restitution: 40 / FIXED, contact: false, handDetonate: false, lays: true }
 }
 
 /**
@@ -619,6 +677,13 @@ export const SUB_SHELL = 0x101
  * either — the airship lets five go (lib/game/airship.ts).
  */
 export const AIRSHIP_BOMB = 0x102
+
+/**
+ * …and the MINE-LAYER the MINE SHELL lets go, id 426 `WE_APMIN`, kind 38 —
+ * the projectile skill 35 lays (`weapons/cluster.md` § 40 ARTILLERY CLUSTER).
+ * No pig holds one this way: the shell's destructor makes five.
+ */
+export const MINE_LAYER = 0x103
 
 /** One child a scattering burst lets go, in the order the exe MAKES them —
  * which is what decides the spawn height each is given. */
@@ -670,7 +735,7 @@ export function shardsOf(row: Lob, heading: number): Shard[] | null {
     heading: 0,
     aim: scatter.upright,
     rise: scatter.count * scatter.lift,
-    charge: scatter.charge
+    charge: scatter.uprightCharge ?? scatter.charge
   }
   return [up, ...ring]
 }
@@ -761,8 +826,9 @@ export const FUSE_JITTER = 7
  * `random` is injectable so a spec can pin the jitter.
  */
 export const fuseSeconds = (row: Lob, random: () => number = Math.random): number =>
-  row.contact
-    ? // Nothing counts one down: it sits in state 2 until something stops it.
+  row.contact || row.lays === true
+    ? // Nothing counts one down: it sits in state 2 — or a mine-layer in 3 —
+      // until something stops it.
       Number.POSITIVE_INFINITY
     : fromExeFrames(row.arming + row.fuse + Math.floor(random() * (FUSE_JITTER + 1)))
 
