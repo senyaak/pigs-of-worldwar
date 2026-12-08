@@ -48,6 +48,9 @@ export function initOnePlayer(handlers: {
     canvas: byId<HTMLCanvasElement>('op-screen'),
     title: () => feText(TITLE_TEXT),
     onBack: handlers.onBack,
+    // Record 14 wears kind 1, the main menu's, and the ambient steam crosses
+    // every screen of that kind (ui/particles/list.ts).
+    ambientSteam: true,
     bars: [
       {
         label: () => feText(NEW_GAME_TEXT),

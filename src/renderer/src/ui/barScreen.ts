@@ -51,6 +51,7 @@ import { drive } from './drive'
 import { LAMP_BLINK, widget } from './frames'
 import { trackRows } from './mouseRows'
 import { reportFailure } from '../failures/report'
+import { drawParticles, loadParticles, tickParticles } from './particles/list'
 
 /** The frontend's own bank — 27 sounds, the menu's clicks among them. */
 const FRONTEND_SOUNDS = 'FESounds/Fesounds.srl'
@@ -366,6 +367,9 @@ export function initBarScreen(config: {
    * exe's per-screen table, and only the main menu's entry is claimed
    * (`entrance.ts`). Left out, the screen is simply there. */
   entersFrom?: number
+  /** Whether this screen is of the MAIN MENU's kind, the one the ambient
+   * steam crosses (ui/particles/list.ts). Left out, no steam of its own. */
+  ambientSteam?: boolean
   /** The back key, where the screen has somewhere to go back to. */
   onBack?: () => void
   /** F1, the remake's own asset browsers. */
@@ -730,6 +734,8 @@ export function initBarScreen(config: {
       )
     }
 
+    // The frontend's particles, over everything (ui/particles/list.ts).
+    drawParticles(context)
   }
 
   /**
@@ -773,6 +779,13 @@ export function initBarScreen(config: {
         if (clicked) choose()
       } else step(hovered > selection ? 1 : -1)
     }
+
+    // The particle pump runs after the screen's own update, in the same tick
+    // (0x42766F after the walker) — and a screen leaving is not settled.
+    tickParticles({
+      settled: driveOn.phase() !== 'leaving' && driveOn.phase() !== 'gone',
+      ambientSteam: config.ambientSteam === true
+    })
 
     if (driveOn.phase() === 'gone' && leaving) {
       const go = leaving
@@ -820,6 +833,7 @@ export function initBarScreen(config: {
         plates = art.frames('chose', 1, 6)
         titles = art.frames('title', 1, 6)
         lamps = art.frames('light', 1, 3)
+        void loadParticles(bank)
       } catch (error) {
         // A stripped install has no frontend to wear.
         reportFailure('loading the menu art', error)

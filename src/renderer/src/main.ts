@@ -49,6 +49,7 @@ import { promote as promotePig, renamePig, swapPigs } from '../../lib/game/promo
 import * as campaign from './campaign'
 import { bootCampEnemy } from '../../lib/game/nations'
 import { reportFailure, watchFailures } from './failures/report'
+import { clearParticles, particleCounts, spawnSteam } from './ui/particles/list'
 
 watchFailures()
 
@@ -93,7 +94,22 @@ const panels: Record<View, HTMLElement[]> = {
   viewer: [byId('viewer')]
 }
 
+/** The view up before the one being shown, and whether the squad's name
+ * entry is closing back onto it — the two facts the squad's arrival steam
+ * turns on (ui/playerScreen.ts, `steamPair`). */
+let shownView: View | null = null
+let recordLeft = false
+let renameClosing = false
+
 function show(view: View): void {
+  // A frontend RECORD left for this one — not a passage or a battle, which
+  // in the exe are outside the frontend, and not the rename's name entry,
+  // which is an overlay over the squad (`frontend/pig-menu.md`).
+  recordLeft = shownView !== null && Object.hasOwn(screens, shownView) && !renameClosing
+  renameClosing = false
+  shownView = view
+  // Leaving the frontend tears its particle list down (0x426C40 → 0x4192E0).
+  if (!Object.hasOwn(screens, view)) clearParticles()
   // THE ACTION THAT BROUGHT US HERE IS SPENT. A view change is nearly always
   // something a key did, and every view listens through the one controller
   // gated on being the view that is up — so without this the screen arriving
@@ -540,6 +556,7 @@ const nameScreen = initNameScreen({
     if (renaming !== null) {
       const slot = renaming
       renaming = null
+      renameClosing = true
       void campaign.amend((save) => renamePig(save, slot, name)).then(() => toSquad())
       return
     }
@@ -548,6 +565,7 @@ const nameScreen = initNameScreen({
   onBack: () => {
     if (renaming !== null) {
       renaming = null
+      renameClosing = true
       toSquad()
       return
     }
@@ -619,7 +637,8 @@ const playerScreen = initPlayerScreen({
     if (cost === null || cost > save.tokens) return false
     void campaign.amend((it) => promotePig(it, slot, to)).then(refreshSquad)
     return true
-  }
+  },
+  afterRecord: () => recordLeft
 })
 
 /**
@@ -750,6 +769,11 @@ if (window.pow) {
   window.pow.pigMenu = playerScreen.menu
   window.pow.careerPath = playerScreen.career
   window.pow.multiPlayer = view(multiPlayer)
+  // The frontend's particle list: what is on it, and a cloud on demand.
+  window.pow.frontendParticles = {
+    counts: particleCounts,
+    steam: (x, y, vx, vy) => spawnSteam({ x, y, vx, vy })
+  }
   // Each screen carries its OWN layout, so a nudge in the console moves the
   // screen being looked at rather than all of them.
   window.pow.screen = {
