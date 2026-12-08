@@ -100,7 +100,7 @@
   the confirm box's YES and NO, CAREER PATH's name, CONTROLLER SETUP's and
   VOLUME CONTROL's rows: @ISSUE-1@.
 - `[gap]` **VOLUME CONTROL prints a title the exe's title printer never
-  prints** (kind 7 goes to its exit, 0x428B73): @ISSUE-2@.
+  prints** (kind 7 goes to its exit, 0x428B73): @ISSUE-3@.
 
 - `[play]` **The MOUSE drives every menu screen, and the lit row is told
   apart by its LETTERS.** The original is keyboard and pad (it ships
