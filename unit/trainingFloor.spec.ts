@@ -133,6 +133,7 @@ const CAUSES: Record<Cause, (pig: Pig, emit: Emit) => void> = {
       age: fromExeFrames(GAS_OPEN_FRAMES),
       spin: { x: 0, y: 0, z: 0 },
       resting: false,
+      unturned: false,
       doused: false,
       sink: null,
       owner: 9
