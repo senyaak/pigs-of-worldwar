@@ -25,7 +25,7 @@
 //   11 to record 28, MULTI-PLAYER SELECT LEVEL: senyaak/pigs-of-worldwar#694.
 // - **Record 16's own furniture** — the four team slots' art and the sine
 //   wobble the furniture arm draws from 0x41D099, on the four slot springs
-//   the update steps (0x4242AD..0x42432F): @ISSUE-1@.
+//   the update steps (0x4242AD..0x42432F): senyaak/pigs-disasm#643.
 
 import { byId } from './dom'
 import { feText } from './barScreen'

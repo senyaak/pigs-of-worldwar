@@ -151,7 +151,7 @@
   senyaak/pigs-of-worldwar#694. **NETWORK leads nowhere**:
   senyaak/pigs-of-worldwar#701. **Record 16's own furniture** — the block the
   draw arm runs from 0x41D099, the four team slots' art and a sine wobble on
-  the slot springs (0x4242AD..0x42432F) — is unread: @ISSUE-1@.
+  the slot springs (0x4242AD..0x42432F) — is unread: senyaak/pigs-disasm#643.
 - `[exe]` **QUIT asks first, on the kind-12 confirm box.** QUIT APPLICATION
   (record 1's item 3, action 1 to screen 43) and ESC on the main menu
   (0x47ECFC) open record 43, fetext 148 REALLY QUIT APP? over 149 YES / 150
