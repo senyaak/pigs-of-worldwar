@@ -82,8 +82,37 @@ test('the reports already wired keep their own', { tag: '@nodata' }, () => {
 })
 
 test('37 TNT still plays none', { tag: '@nodata' }, () => {
-  // play: src/renderer/src/audio/battle.ts records it — "какой ещё файред на
-  // динамит": a charge put down is not a weapon going off (lib/game/lobs.ts emits
-  // no `fired` for it), and even a `fired` of 37 is heard as nothing.
+  // exe: weapons/fire/bazooka.md — the arm for 37 and 38, 0x47b3b1..0x47b455,
+  // calls Sound::Play nowhere; the 35 L_ARTIL once read for it is the BIG_GUN's
+  // arm, 0x47b499. Even a `fired` of 37 is heard as nothing.
   expect(report(37)).toEqual([])
+})
+
+test('R1 a thrown grenade makes no report of its own', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/throw-sounds.md — the fire arm 0x47B1CA..0x47B2C3 serves
+  // 19..22, 24..27 and 33 and plays Sound::Play on no path
+  for (const skill of [19, 20, 21, 22, 24, 25, 26, 27, 33]) expect(report(skill), `skill ${skill}`).toEqual([])
+})
+
+test('R1 the heave grunts P_EXERT at 40..55, pitch 90..121', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/throw-sounds.md, 0x473C0A — Sound::Play(0x3D, 0x28 + (rand & 0xF),
+  // 0x5A + (rand & 0x1F)); 61 is P_EXERT
+  const grunt = (draw: number): Heard[] => {
+    const random = Math.random
+    Math.random = () => draw
+    try {
+      return heard({ kind: 'exerted', pig: 0, at: { x: 0, y: 0, z: 0 } })
+    } finally {
+      Math.random = random
+    }
+  }
+  expect(grunt(0)).toEqual([{ name: 'P_EXERT', gain: 0.55, rate: 0.9 }])
+  expect(grunt(0.999999)).toEqual([{ name: 'P_EXERT', gain: 0.4, rate: 1.21 }])
+})
+
+test('R1 the medicine ball’s press sniffs: P_SNIFF, flat', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/throw-sounds.md, 0x4694F4 — Sound::Play(0x56, 100, 100); 86 is P_SNIFF
+  expect(heard({ kind: 'sniffed', pig: 0, at: { x: 0, y: 0, z: 0 } })).toEqual([
+    { name: 'P_SNIFF', gain: 1, rate: 1 }
+  ])
 })

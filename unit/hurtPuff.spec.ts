@@ -10,6 +10,7 @@ import { test, expect } from '@playwright/test'
 import {
   HURT_PUFF_MOTE,
   HURT_PUFF_TICKS,
+  NO_DRIFT,
   advanceHurtPuff,
   beginHurtPuff,
   hurtPuffSpent
@@ -40,7 +41,7 @@ test('R1 the particle is type 0x12, read off its setter', { tag: '@nodata' }, ()
 })
 
 test('R1 five particles on five frames in a row, all from the one spot', { tag: '@nodata' }, () => {
-  const puff = beginHurtPuff(AT)
+  const puff = beginHurtPuff(AT, NO_DRIFT)
   // exe: effects/hurt-smoke.md — Init 0x488C57 lays one particle (0x488CA8)…
   const counts = [puff.motes.length]
   for (let frame = 0; frame < 4; frame++) {
@@ -61,7 +62,7 @@ test('R1 five particles on five frames in a row, all from the one spot', { tag: 
 })
 
 test('R1 each rises 2, 6, 12, 20, 30, 42 and is retired on its seventh update', { tag: '@nodata' }, () => {
-  const puff = beginHurtPuff(AT)
+  const puff = beginHurtPuff(AT, NO_DRIFT)
   const first = puff.motes[0]
   const heights: number[] = []
   const ages: number[] = []
@@ -80,7 +81,7 @@ test('R1 each rises 2, 6, 12, 20, 30, 42 and is retired on its seventh update', 
 })
 
 test('R1 it swells from nothing to 225 across and fades from grey 50 to 5', { tag: '@nodata' }, () => {
-  const one = { ...beginHurtPuff(AT).motes[0] }
+  const one = { ...beginHurtPuff(AT, NO_DRIFT).motes[0] }
   const widths = [0, 15, 30, 45, 60, 75, 90].map((age) => moteWidth({ ...one, age }))
   // exe: effects/hurt-smoke.md, 0x489CCB..0x489D16 — `(a1·10 + a2·age/10) × 6000`
   // over the focal 480: 0, 37.5, 75 … 225 world units, edge to edge.
@@ -93,7 +94,7 @@ test('R1 it swells from nothing to 225 across and fades from grey 50 to 5', { ta
 })
 
 test('R1 the effect is gone with its last particle, ten updates after its birth', { tag: '@nodata' }, () => {
-  const puff = beginHurtPuff(AT)
+  const puff = beginHurtPuff(AT, NO_DRIFT)
   let frames = 0
   while (!hurtPuffSpent(puff)) {
     advanceHurtPuff(puff, STILL)

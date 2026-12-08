@@ -1,5 +1,7 @@
 // A HURT PIG's SMOKE, DRAWN: every puff the engine announces (`smoked`), five
-// grey particles each, as lib/game/hurtPuff.ts lays and steps them.
+// grey particles each, as lib/game/hurtPuff.ts lays and steps them — and the
+// same grey puff a heaving pig breathes out on a cold map (`breathed`,
+// lib/game/heave.ts), which sets off with a drift of its own.
 //
 // Kept here and not in the engine's effect field, as the hoof's puff is
 // (three/hoofPuffs.ts): nothing in the battle waits for one — the field's
@@ -33,8 +35,9 @@ export interface DrawnHurtSmoke {
 }
 
 export interface HurtSmokeArt {
-  /** A smoking pig let a puff go here. */
-  puff(at: Point): void
+  /** A puff let go here, every particle setting off with `drift` a frame:
+   * `NO_DRIFT` for a smoking pig's (lib/game/hurtPuff.ts). */
+  puff(at: Point, drift: Point): void
   /** Step them in the exe's frames and lay them out. Once a frame. */
   draw(delta: number): void
   /** Lay them out as they are, or as if none were up — a paint check's two
@@ -86,8 +89,8 @@ export function createHurtSmokeArt(root: THREE.Object3D): HurtSmokeArt {
   }
 
   return {
-    puff(at) {
-      puffs.push(beginHurtPuff(at))
+    puff(at, drift) {
+      puffs.push(beginHurtPuff(at, drift))
     },
     draw(delta) {
       carry += delta / FRAME_SECONDS
