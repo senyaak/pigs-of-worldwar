@@ -1,16 +1,15 @@
-// PHASE 001 — the MULTI-PLAYER screen.
+// PHASE 001 — the MULTI-PLAYER screen, record 16.
 //
-// Like the main menu it is the original's own, and the spec asserts what the
-// DATA says rather than what the remake chose: the seven bars are fetext
-// 60-63, 65, 66 and 64, and a team slot reads out of 330-332. Getting any of
-// those indices wrong is exactly the mistake this pins.
-//
-// Three of the bars are dark and each is waiting on something real — an AI, a
-// transport, a battle with knobs — and ui/multiPlayer.ts says which is which.
-// DONE is the one that leads anywhere, and where it leads is a battle with
-// two real squads in it, which is the whole point of the screen.
+// Record 16 wears kind 2, SELECT TEAM's layout (`frontend/fifty-two-menus.md`),
+// so it is checked against SELECT TEAM's own canvas: the same console, the
+// same carriage, the same brackets, and different words in the same boxes.
+// The words are the exe's — six rows, a TEAM row printing its slot's word
+// and its running number (`frontend/multi-player-rows.md`) — and DONE is the
+// one row that leads anywhere today, to a battle with two real squads in it
+// (ui/multiPlayer.ts says what the others wait on).
 
 import { existsSync } from 'node:fs'
+import type { Page } from '@playwright/test'
 
 import { PHASE_ENV } from '../launch'
 import { recordFor } from '../../src/lib/game/classRecords'
@@ -18,7 +17,7 @@ import { FAMILY_HEALTH } from '../../src/lib/game/health'
 import { FAMILY_KIT } from '../../src/lib/game/kits'
 import { expect, leaveBattle, test } from '../app'
 import { tap } from '../controller'
-import { choose, labels, nudge, selection, values } from '../menu'
+import { FIRST_ARMY, choose, labels, lightBar, selection } from '../menu'
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -27,78 +26,138 @@ test.beforeAll(() => {
 })
 
 /** Off the main menu and onto MULTI-PLAYER, the way a player gets there. */
-async function open(page: import('@playwright/test').Page): Promise<void> {
+async function open(page: Page): Promise<void> {
   await choose(page, 'MULTI-PLAYER')
   await expect(page.locator('#multiplayer')).toBeVisible()
   await expect(page.locator('#menu')).toBeHidden()
 }
 
-test('MULTI-PLAYER is the original screen: four slots, three actions', async ({ app }) => {
-  const { page } = app
-  await open(page)
+interface Box {
+  x: number
+  y: number
+  width: number
+  height: number
+}
 
+/** Every pixel of `box` on a canvas, packed RGB, row by row. */
+const pixels = (page: Page, canvas: string, box: Box): Promise<number[]> =>
+  page.evaluate(
+    ({ id, at }) => {
+      const element = document.getElementById(id) as HTMLCanvasElement
+      const context = element.getContext('2d')
+      if (!context) throw new Error(`${id} has no 2d context`)
+      const data = context.getImageData(at.x, at.y, at.width, at.height).data
+      const out: number[] = []
+      for (let i = 0; i < data.length; i += 4) out.push((data[i] << 16) | (data[i + 1] << 8) | data[i + 2])
+      return out
+    },
+    { id: canvas, at: box }
+  )
+
+/** How many pixels two equal-sized reads disagree on. */
+const differing = (a: number[], b: number[]): number => a.filter((pixel, i) => pixel !== b[i]).length
+
+/** The kind's item box `row`, as both screens draw it — the exe's y and
+ * width, x play's (ui/kindTwo.ts), the letters' 16 rows. Cut at x 536 so the
+ * lamp's blink (x 537) is never in it. */
+const rowBox = (page: Page, row: number): Promise<Box> =>
+  page.evaluate((i) => {
+    const layout = (
+      window as unknown as {
+        pow: { screen: { layout: { multiplayer: { text: { rows: { x: number; y: number; width: number }[] } } } } }
+      }
+    ).pow.screen.layout.multiplayer
+    const box = layout.text.rows[i]
+    return { x: box.x, y: box.y, width: Math.min(box.width, 536 - box.x), height: 16 }
+  }, row)
+
+/** The whole screen. */
+const SCREEN: Box = { x: 0, y: 0, width: 640, height: 480 }
+
+/** Where the two records may differ: record 3's pig and turntable left of
+ * x 290 (ui/teamScreen.ts), the title's box and the six rows' words
+ * (ui/kindTwo.ts, the kind's boxes). Everything else is the kind's. */
+const OWN: Box[] = [
+  { x: 0, y: 0, width: 290, height: 480 },
+  { x: 101, y: 30, width: 425, height: 32 },
+  { x: 380, y: 214, width: 164, height: 142 }
+]
+
+/** The pixels of a whole-screen read that lie outside every box in `OWN`. */
+const furniture = (all: number[]): number[] =>
+  all.filter((_, i) => {
+    const x = i % SCREEN.width
+    const y = Math.floor(i / SCREEN.width)
+    return !OWN.some((box) => x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height)
+  })
+
+test('MULTI-PLAYER wears SELECT TEAM s layout, with six rows of its own', async ({ app }) => {
+  const { page } = app
+
+  // SELECT TEAM first, settled on its first row, for the kind's own picture.
+  await choose(page, 'ONE PLAYER')
+  await expect(page.locator('#oneplayer')).toBeVisible()
+  await choose(page, 'NEW GAME', 'onePlayer')
+  await expect(page.locator('#team')).toBeVisible()
+  await lightBar(page, FIRST_ARMY, 'teamScreen')
+  const team = furniture(await pixels(page, 'team-screen', SCREEN))
+  const teamRows: number[][] = []
+  for (let row = 0; row < 8; row++) teamRows.push(await pixels(page, 'team-screen', await rowBox(page, row)))
+  await tap(page, 'menuBack')
+  await expect(page.locator('#oneplayer')).toBeVisible()
+  await tap(page, 'menuBack')
+  await expect(page.locator('#menu')).toBeVisible()
+
+  await open(page)
+  // exe: frontend/menus.js, record 16 — six items, TEAM A..D, DONE, NETWORK;
+  // a TEAM row prints fetext 330 + its slot (0x429325) and a running number
+  // per word (0x42935E), never its label. The slots stand at two PLAYERs and
+  // two OFF (ui/multiPlayer.ts, senyaak/pigs-of-worldwar#693).
   await expect
     .poll(() => labels(page, 'multiPlayer'))
-    .toEqual([
-      'TEAM A',
-      'TEAM B',
-      'TEAM C',
-      'TEAM D',
-      'NETWORK',
-      'FIELD CONDITIONS',
-      'DONE'
-    ])
+    .toEqual(['PLAYER 1', 'PLAYER 2', 'OFF', 'OFF', 'DONE', 'NETWORK'])
+  await lightBar(page, 'PLAYER 1', 'multiPlayer')
 
-  // A slot says what is in it; the three action bars carry no setting at all.
-  // Two players and two empty is not a default a player picked — it is what
-  // the battle can field, and ui/multiPlayer.ts says so.
-  expect(await values(page, 'multiPlayer')).toEqual([
-    'PLAYER',
-    'PLAYER',
-    'OFF',
-    'OFF',
-    null,
-    null,
-    null
-  ])
+  // The PAINT: everything but the pig, the title and the words is SELECT
+  // TEAM's to the pixel — the panel, the rack, the console, the carriage, the
+  // army plate and the lamp on row 0 (exe: the one kind-2 arm 0x41CBE1 and
+  // the widget pass's kind-2 case, frontend/select-team-machinery.md). The
+  // lamp blinks on its own clock, hence the one per cent. The main menu's
+  // machine stood here before; it shared none of these pixels.
+  const mine = furniture(await pixels(page, 'mp-screen', SCREEN))
+  expect(differing(mine, team), 'the kind-2 furniture').toBeLessThan(mine.length / 100)
 
-  // Really painted, the same test the menu gets: a decode failure leaves it
-  // blank where the art alone runs to hundreds of colours.
-  const screen = page.locator('#mp-screen')
-  await expect(screen).toHaveAttribute('width', '640')
-  await expect(screen).toHaveAttribute('height', '480')
-  const distinctColors = await page.evaluate(() => {
-    const canvas = document.getElementById('mp-screen') as HTMLCanvasElement
-    const context = canvas.getContext('2d')
-    if (!context) return -1
-    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
-    const seen = new Set<number>()
-    for (let i = 0; i < pixels.length; i += 4) {
-      seen.add((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2])
-    }
-    return seen.size
-  })
-  expect(distinctColors, 'the painted screen').toBeGreaterThan(50)
+  // …and the WORDS are its own in the same boxes: the six rows differ from
+  // SELECT TEAM's six names, and the two boxes neither screen writes in
+  // (kind 2 carries eight, 0x4C16C8) are alike.
+  for (let row = 0; row < 8; row++) {
+    const here = await pixels(page, 'mp-screen', await rowBox(page, row))
+    const there = teamRows[row]
+    if (row < 6) expect(differing(here, there), `row ${row} is written`).toBeGreaterThan(20)
+    else expect(differing(here, there), `row ${row} is empty on both`).toBeLessThan(here.length / 100)
+  }
 
   expect(app.errors()).toEqual([])
 })
 
-test('a dark bar refuses to be chosen, and BACK returns to the menu', async ({ app }) => {
+test('NETWORK lit darkens the TEAM rows; a TEAM row and NETWORK stay; BACK returns', async ({ app }) => {
   const { page } = app
   await open(page)
 
-  // NETWORK has nothing behind it yet. Choosing it must do NOTHING — not
-  // throw, not leave the screen — because that is what the original does with
-  // a bar it greys out.
-  const bars = await labels(page, 'multiPlayer')
-  const network = bars.indexOf('NETWORK')
-  for (
-    let at = await selection(page, 'multiPlayer');
-    at !== network;
-    at = await selection(page, 'multiPlayer')
-  ) {
-    await nudge(page, network > at ? 'menuDown' : 'menuUp', 'multiPlayer')
-  }
+  // exe: 0x4292F2..0x429312 — with the lit row on NETWORK every TEAM row asks
+  // for (30, 30, 25), the dark atlas. Read on the canvas: PLAYER 1's letters
+  // change when the light goes from DONE (plain) to NETWORK (dark).
+  await lightBar(page, 'DONE', 'multiPlayer')
+  const plain = await pixels(page, 'mp-screen', await rowBox(page, 0))
+  await lightBar(page, 'NETWORK', 'multiPlayer')
+  const dark = await pixels(page, 'mp-screen', await rowBox(page, 0))
+  expect(differing(plain, dark), 'PLAYER 1 in the dark shade').toBeGreaterThan(20)
+
+  // NETWORK has nothing behind it yet (senyaak/pigs-of-worldwar#701), nor a
+  // TEAM row (#693): choosing either stays on the screen.
+  await tap(page, 'menuSelect')
+  await expect(page.locator('#multiplayer')).toBeVisible()
+  await lightBar(page, 'PLAYER 1', 'multiPlayer')
   await tap(page, 'menuSelect')
   await expect(page.locator('#multiplayer')).toBeVisible()
 
@@ -116,12 +175,43 @@ test('DONE opens a battle with two real squads in it', async ({ app }) => {
   // The point of the screen: two sides, each fielded off the map's own spawn
   // markers, so a turn can actually be handed from one player to another.
   const squads = await page.evaluate(() =>
-    (window as unknown as {
-      pow: { debug: { squads(): { name: string; pigs: unknown[] }[] } }
-    }).pow.debug.squads()
+    (
+      window as unknown as {
+        pow: { debug: { squads(): { name: string; pigs: unknown[] }[] } }
+      }
+    ).pow.debug.squads()
   )
   expect(squads.length, 'a two-sided map').toBe(2)
   for (const squad of squads) expect(squad.pigs.length).toBeGreaterThan(0)
+
+  await leaveBattle(page)
+  await expect(page.locator('#menu')).toBeVisible()
+  expect(app.errors()).toEqual([])
+})
+
+test('the mouse works the screen: hovering lights DONE, a click opens the battle', async ({ app }) => {
+  const { page } = app
+  await open(page)
+  await lightBar(page, 'PLAYER 1', 'multiPlayer')
+
+  // The pointer on DONE's box walks the light there a row a tick, and a click
+  // on the lit row chooses it (ui/mouseRows.ts, docs/facts/menu.md).
+  const box = await rowBox(page, 4)
+  const at = await page.evaluate((b) => {
+    const canvas = document.getElementById('mp-screen') as HTMLCanvasElement
+    const rect = canvas.getBoundingClientRect()
+    const scale = Math.min(rect.width / canvas.width, rect.height / canvas.height)
+    return {
+      x: rect.left + (rect.width - canvas.width * scale) / 2 + (b.x + b.width / 2) * scale,
+      y: rect.top + (rect.height - canvas.height * scale) / 2 + (b.y + b.height / 2) * scale
+    }
+  }, box)
+  await page.mouse.move(at.x - 3, at.y)
+  await page.mouse.move(at.x, at.y)
+  await expect.poll(() => selection(page, 'multiPlayer')).toBe(4)
+  await page.mouse.click(at.x, at.y)
+  await expect(page.locator('#battle')).toBeVisible()
+  await page.mouse.move(0, 0)
 
   await leaveBattle(page)
   await expect(page.locator('#menu')).toBeVisible()
@@ -137,23 +227,26 @@ test('DONE s battle is for two players: every pig is built from its family', asy
   // exe: skills/class-records.md, `Pig::Pig` 0x4669DE..0x466A65 — in a game of
   // more than one player every pig's record is its class's family, 17..22, and
   // its kit (0x466CB7) and health (0x466A8C) are that record's. The picker has
-  // no team test, so both squads are dressed so. Two slots read PLAYER, so the
-  // battle is for two (ui/multiPlayer.ts, `playersFielded`).
+  // no team test, so both squads are dressed so. Two slots are not OFF, so the
+  // battle is for two (frontend/multi-player-slots.md, 0x42BFB6;
+  // ui/multiPlayer.ts, `playersFielded`).
   const squads = await page.evaluate(() =>
-    (window as unknown as {
-      pow: {
-        debug: {
-          squads(): {
-            pigs: {
-              pigClass: number
-              record: number
-              health: number
-              carrying: { skill: number; amount: number }[]
+    (
+      window as unknown as {
+        pow: {
+          debug: {
+            squads(): {
+              pigs: {
+                pigClass: number
+                record: number
+                health: number
+                carrying: { skill: number; amount: number }[]
+              }[]
             }[]
-          }[]
+          }
         }
       }
-    }).pow.debug.squads()
+    ).pow.debug.squads()
   )
   const pigs = squads.flatMap((squad) => squad.pigs)
   expect(pigs.length).toBeGreaterThan(0)

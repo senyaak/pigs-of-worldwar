@@ -35,11 +35,8 @@ record a pig is built from depends on how many players the game is for.
 - `[exe]` **Record 23 never reaches a pig.** Its arm needs a flag that is only
   ever written 0 (`skills/class-records.md` § The flag at 0x5207A6 is never
   set).
-- `[measured]` **How many players a MULTI-PLAYER battle is for**: every slot of
-  the screen that is not OFF, since the game's own words count a computer side
-  as a player ("UP TO 4 HUMAN OR COMPUTER PLAYERS", fetext 782). Today that is
-  two, both PLAYER (`src/renderer/src/ui/multiPlayer.ts`, `playersFielded`).
-  This is the remake's rule, read off the screen's words, until the exe's own
-  count is read: what the exe counts for a computer slot is the open read
-  senyaak/pigs-disasm#142. With two PLAYER slots the outcome is the same
-  either way.
+- `[exe]` **How many players a MULTI-PLAYER battle is for**: every slot of
+  the screen that is not OFF, a computer slot included — DONE adds one per
+  slot not OFF (`frontend/multi-player-slots.md`, 0x42BFB6). Today that is
+  two, both PLAYER (`src/renderer/src/ui/multiPlayer.ts`, `playersFielded`,
+  over `fielded` in `src/lib/game/multiPlayerRows.ts`).

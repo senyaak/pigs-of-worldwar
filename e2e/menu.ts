@@ -4,9 +4,10 @@
 // button to click: a spec moves the lit bar with the controller, exactly as
 // the keyboard does, and reads the screen back through `window.pow`.
 //
-// There is more than one such screen — the main menu and MULTI-PLAYER are the
-// same machine wearing different labels (src/renderer/src/ui/barScreen.ts) —
-// so every helper takes WHICH, and defaults to the menu.
+// There is more than one such screen — the main menu and OPTIONS are the
+// same machine wearing different labels (src/renderer/src/ui/barScreen.ts),
+// SELECT TEAM and MULTI-PLAYER the same kind-2 layout (ui/kindTwo.ts) — so
+// every helper takes WHICH, and defaults to the menu.
 
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
