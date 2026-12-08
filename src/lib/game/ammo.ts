@@ -65,6 +65,9 @@ import { AIRSHIP_BOMB, BOMBLET, MINE_LAYER, SUB_SHELL } from './grenade'
 // models 0x14 and 0x15, rows 20 and 21 of the name table) — every one of the 61
 // map archives ships both (measured, `grep -l` over `Maps/*.MAD`), and a map
 // that places neither would otherwise make one with no art.
+// …and PROPOINT, the medal the map script MAKES (lib/game/scriptDrop.ts: model
+// 0x17, row 23) — in all 61 map archives (measured, `grep -l PROPOINT.VTX` over
+// `Maps/*.MAD`, 2026-12-08), where only 9 maps place one.
 // …and WE_ROCKT, the 15 ROCKET's round and the 16 GUIDED MISSILE (rows 434
 // and 422) — in all 61 map archives and not in `Chars/WEAPONS.MAD`
 // (measured, e2e/002/rocket-model.spec.ts).
@@ -82,6 +85,7 @@ export const SPAWNED_MODELS = [
   'CRATE1',
   'CRATE2',
   'CRATE4',
+  'PROPOINT',
   'RPACK',
   'WE_BALL',
   'WE_BOMB',

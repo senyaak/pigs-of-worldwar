@@ -88,6 +88,13 @@ export interface Pig {
    * (lib/game/landing.ts).
    */
   exertion: number
+  /**
+   * Its MEDAL TALLY this battle: the exe's word at `[pig+0x1DE]`, nought when
+   * it steps in (0x466BE5). One up for a PROPOINT walked into, a record's
+   * value down when an object of opcode 4 or 16 is finished on its turn — and
+   * it may go below nought (lib/game/medalTally.ts).
+   */
+  medals: number
   /** What it is carrying: up to fifteen skills, in the order they were
    * picked up (lib/game/inventory.ts). A pig steps in already holding its
    * record's kit (lib/game/kits.ts); the crates top it up. */
@@ -333,6 +340,7 @@ export class Game {
             voice: player.pigVoices?.[index] ?? (index % VOICE_COUNT) + 1,
             health: maxHealthFor(record),
             exertion: 0,
+            medals: 0,
             carrying: outfit(record),
             holding: null,
             position: { x: at.x, y: at.y ?? 0, z: at.z },

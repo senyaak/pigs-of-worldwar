@@ -16,7 +16,8 @@ import { pickupsOf, reached, worthOf } from './pickups'
 import type { Pickup } from './pickups'
 import { createScript } from './script'
 import { CRATE_RECORDS, SARGE_DROP_LINES, crateFields, crateRecord } from './scriptDrop'
-import type { CrateDrop } from './scriptDrop'
+import type { ScriptDrop } from './scriptDrop'
+import { SARGE_TAKE_BACK, medalTaken, medalsTakenBack } from './medalTally'
 import { ObstacleField, boxOf } from './obstacles'
 import { amountOf, clearSlots, give } from './inventory'
 import type { GiveResult } from './inventory'
@@ -106,12 +107,6 @@ export interface Scenery {
    */
   handOut(skill: number, amount: number, at: Point): void
   /**
-   * How many PROMOTION POINTS this side has picked up off the ground — what
-   * the debrief pays out as its SPECIAL BONUS (lib/game/save.ts,
-   * `missionReward`). One battle's count, not a running total.
-   */
-  points(): number
-  /**
    * Something has been finished — a crate collected, a dummy broken — so run
    * its command and put on the map whatever was waiting on it.
    *
@@ -168,27 +163,30 @@ export function createScenery(
   /** Taken off the ground on a map whose crates come back, until the next turn
    * starts. Empty on every other map. */
   const away: Pickup[] = []
-  /** Promotion points taken this battle. */
-  let points = 0
+  /** The record a medal the script MADE is counted against: the object whose
+   * command made it (lib/game/events.ts, `promotionPoint`). */
+  const madeBy = new Map<number, number>()
   /** The id the next crate the script MAKES takes — past every record's, so
    * its art and its pickup are told apart from the map's own. */
   let nextId = objects.reduce((most, one) => Math.max(most, one.id), 0) + 1
 
   /**
-   * A crate the script has just MADE (lib/game/scriptDrop.ts): a record of its
-   * own, stood on the ground at its tile, on the ground for the taking — and
-   * the sergeant says what it is.
+   * A pickup the script has just MADE (lib/game/scriptDrop.ts) when record
+   * `by` was finished: a record of its own, stood on the ground at its tile, on
+   * the ground for the taking — and the sergeant says what it is.
    *
    * The exe goes on to say the line only when he is not already talking
    * (`0x43BB10() == 3` skips it, 0x4AA5DB) and that half is not here, for the
    * reason `weaponUses` gives in lib/game/battle/state.ts: the engine has no
    * speech.
    */
-  const make = (drop: CrateDrop): void => {
+  const make = (drop: ScriptDrop, by: number): void => {
     const record = crateRecord(drop, nextId++, groundAt(drop.x, drop.z))
     const place = restingPlaceOf(record)
     places.set(record.id, place)
-    pickups.push(...pickupsOf([record]))
+    const made = pickupsOf([record])
+    for (const one of made) if (one.kind === 'point') madeBy.set(one.id, by)
+    pickups.push(...made)
     emit({ kind: 'crateMade', id: record.id, name: record.name, at: place })
     emit({ kind: 'sergeant', section: drop.section, line: 1 + Math.floor(roll() * SARGE_DROP_LINES) })
   }
@@ -218,9 +216,21 @@ export function createScenery(
     obstacles.remove(id)
   }
 
+  /**
+   * Medals taken back (lib/game/medalTally.ts): `value` off the tally of the
+   * pig whose turn it is, and the sergeant says so. The exe skips his line
+   * while one is still playing (0x4AA3D8); the engine has no speech, as `make`
+   * says.
+   */
+  const takeBack = (value: number): void => {
+    medalsTakenBack(actingPig(), value)
+    emit({ kind: 'sergeant', section: SARGE_TAKE_BACK, line: 1 + Math.floor(roll() * SARGE_DROP_LINES) })
+  }
+
   const advance = (id: number, fromY: number): void => {
-    const { placed, drop: made } = script.finish(id)
-    if (made) make(made)
+    const { placed, drop: made, takeBack: medals } = script.finish(id)
+    if (made) make(made, id)
+    if (medals !== null) takeBack(medals)
     // Putting a CRATE down takes everything off the acting pig: the exe calls
     // `Pig::ClearInventory` (0x468f50) from the placement arms — but only on
     // the pickup branch, the one that drops the thing in under a canopy
@@ -285,7 +295,6 @@ export function createScenery(
     },
     restingY: (id) => places.get(id)?.y ?? null,
     at: (id) => places.get(id) ?? null,
-    points: () => points,
     turnStarted() {
       for (const pickup of away.splice(0)) {
         pickups.push(pickup)
@@ -305,13 +314,15 @@ export function createScenery(
         if (!reached(pickup, pig.position.x, pig.position.z)) continue
         // **A PROMOTION POINT IS NOT A CRATE.** It never reaches the pig's
         // inventory, it cannot be refused, and what it is worth is not in the
-        // record — the ten live ones all read the same (lib/game/obstacles.ts).
-        // It leaves the map the way a crate does, command and all.
+        // record — the ten live ones all read the same (lib/game/obstacles.ts):
+        // one on the pig's medal tally (0x4659D2, lib/game/medalTally.ts). It
+        // leaves the map the way a crate does, command and all.
         if (pickup.kind === 'point') {
-          points++
+          medalTaken(pig)
           takeOff(i, pickup)
           advance(pickup.id, places.get(pickup.id)?.y ?? 0)
-          emit({ kind: 'promotionPoint', pig: pig.id, id: pickup.id, total: points })
+          const id = madeBy.get(pickup.id) ?? pickup.id
+          emit({ kind: 'promotionPoint', pig: pig.id, id, total: pig.medals })
           continue
         }
         const worth = worthOf(pickup, training)

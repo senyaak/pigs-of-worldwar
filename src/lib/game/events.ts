@@ -303,11 +303,11 @@ export type BattleEvent =
    * else (lib/game/tutorial.ts); `shown`/`crateSent` say the same moment for
    * the art. */
   | { kind: 'placed'; id: number; skill: number | null; amount: number }
-  /** …or MADE one that no record placed: an object of opcode 1 or 13 finished
-   * (lib/game/scriptDrop.ts). `id` is the crate's own, past every record's;
-   * `name` its model out of the map's archive, CRATE1 or CRATE2; `at` the
-   * centre of its box, standing on the ground. From here on it is a crate like
-   * any other — `taken` when it is collected. */
+  /** …or MADE one that no record placed: an object of opcode 1, 2, 13 or 14
+   * finished (lib/game/scriptDrop.ts). `id` is the pickup's own, past every
+   * record's; `name` its model out of the map's archive, CRATE1, CRATE2 or
+   * PROPOINT; `at` the centre of its box, standing on the ground. From here on
+   * it is a pickup like any other — `taken` when it is collected. */
   | { kind: 'crateMade'; id: number; name: string; at: Point }
   /** A crate the pig walked into — `given` is what it actually got. */
   | { kind: 'collected'; skill: number | null; amount: number; given: number; pig: PigId }
@@ -351,12 +351,15 @@ export type BattleEvent =
   | { kind: 'refused'; skill: number | null; amount: number; pig: PigId }
   /**
    * A PROMOTION POINT taken off the ground — the campaign's own currency,
-   * which is a pickup and not a crate (lib/game/pickups.ts). `total` is how
-   * many this battle has yielded so far, so the debrief can pay them out
-   * without counting anything of its own.
+   * which is a pickup and not a crate (lib/game/pickups.ts). `total` is the
+   * finder's medal tally after it (lib/game/medalTally.ts).
+   *
+   * `id` is the map record a SPECIAL BONUS medal is recorded against, so a
+   * replay knows which one is still out there: a placed PROPOINT's own, and
+   * for a medal the script MADE, the record whose command made it — each of
+   * those makes one at most, and its id is the same in every run, where the
+   * made medal's own is not.
    */
-  /** `id` is the map object's own - a SPECIAL BONUS medal is recorded
-   *  against it, so a replay knows which one is still out there. */
   | { kind: 'promotionPoint'; pig: PigId; id: number; total: number }
 
   // ——— things coming down ———
@@ -490,8 +493,9 @@ export type BattleEvent =
    *
    * The ones this engine emits: the end-of-turn remark (well done for a KILL
    * while your side leads, commiserations for a LOSS while it trails), the
-   * goad at the top of a turn, and the supply or medical drop a finished
-   * object makes (lib/game/scriptDrop.ts).
+   * goad at the top of a turn, the supply drop, medical drop or medal a
+   * finished object makes (lib/game/scriptDrop.ts), and the medals one takes
+   * back (lib/game/medalTally.ts).
    */
   | { kind: 'sergeant'; section: number; line: number }
   /**

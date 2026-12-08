@@ -6,16 +6,13 @@ A record's ACTION is a 20-byte command built at LOAD (0x4A7130) from POG fields
 when the object is finished, on the opcode through the 23-entry byte table at
 0x4AA814. `script/notes.md` and `skills/crate-makers.md` carry the read.
 
-**Built**: opcodes 20..23, the chain that places (`lib/game/script.ts`), and
+**Built**: opcodes 20..23, the chain that places (`lib/game/script.ts`);
 opcodes 1 and 13, the supply and medical crate with the sergeant's files 05 and
-06 ([../facts/objectives.md](../facts/objectives.md)).
+06; opcodes 2 and 14, the medal with file 07; and 4 and 16, the medals taken
+back with file 08 ([../facts/objectives.md](../facts/objectives.md)).
 
 **Still open:**
 
-- **The medal arms.** Opcodes 2 and 14 make model 0x17, a medal, at the tile and
-  say file 07; 4 and 16 take `[cmd+3]` off the acting pig's `[pig+0x1DE]` and
-  say file 08. They need the medal tally first —
-  [sergeant-medals.md](sergeant-medals.md).
 - **Opcode 7**, run from 0x4A7730 (a moving object re-filed in the map) rather
   than from RunScript, makes model 0x15 or 0x14 like opcode 1; 25 shipped
   records carry it. 8 makes a medal there, 9 nothing.
@@ -27,9 +24,11 @@ opcodes 1 and 13, the supply and medical crate with the sergeant's files 05 and
   vehicle destroyed (0x49A1BA) or the marker's pig dies (0x468AE5). The remake
   destroys none of the first two and does not run a dead pig's marker command,
   so only the breakable scenery among them drops today (MASHED's bridge, BOOM's
-  walls, ARTGUN's dummies). [#379](https://github.com/senyaak/pigs-of-worldwar/issues/379).
-- **What the made crate does not show yet**: the camera going to look at it
-  (0x4661A0 on its "just placed" byte), the switch-on's sound 0x46 and canopy
+  walls, ARTGUN's dummies). The medal's carriers are the same kinds: the
+  markers among them (KEEP's LE_ME, SNAKE's HV_ME, TESTER's four LE_ME) wait
+  on the same. [#379](https://github.com/senyaak/pigs-of-worldwar/issues/379).
+- **What the made crate and the made medal do not show yet**: the camera going
+  to look at it (0x4661A0 on its "just placed" byte), the switch-on's sound 0x46 and canopy
   (0x466010), the settle beat 0x495420, its blip on the battle map, and the
   sergeant keeping quiet while a line of his is still playing (0x43BB10).
   [#378](https://github.com/senyaak/pigs-of-worldwar/issues/378).
