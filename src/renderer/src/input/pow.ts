@@ -16,14 +16,16 @@ export interface DebugHooks {
   currentPig(): { x: number; z: number }
   currentHeading(): number
   currentNodeY(): number
-  /** Where a pig's MESH is drawn — the node, not the engine's body
-   * (three/debug.ts). Null for a pig no soldier was built for. */
-  nodeAt(id: number): { x: number; y: number; z: number } | null
+  /** Where a pig's MESH is drawn — the node, not the engine's body — and
+   * which way it is turned, the node's own `rotation.y` (three/debug.ts).
+   * Null for a pig no soldier was built for. */
+  nodeAt(id: number): { x: number; y: number; z: number; yaw: number } | null
   /** Throw the first living NON-acting pig at a 45° knock, a grenade's full one
    * unless a speed is asked for — the flung-pig paint specs' trigger
-   * (three/battle.ts). Returns who was thrown and from where, or null on a one-pig
-   * map. */
-  flingOther(speed?: number): { pig: number; x: number; z: number } | null
+   * (three/battle.ts), and with a blast's SPIN when one is asked for, in
+   * 4096ths of a turn a frame (lib/game/spin.ts). Returns who was thrown and
+   * from where, or null on a one-pig map. */
+  flingOther(speed?: number, spin?: number): { pig: number; x: number; z: number } | null
   /** Bring this pig down with nobody's blow behind it, and the turn unspent. */
   fell(pig: Pig['id']): void
   /** Put the gas's bite on this pig, as a cloud's touch does (lib/game/poison.ts).

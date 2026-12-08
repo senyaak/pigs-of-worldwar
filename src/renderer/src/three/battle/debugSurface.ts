@@ -58,14 +58,17 @@ export const exposeDebug = (core: SceneCore): void => {
     dropIn,
     props,
     // A grenade's own throw at the core unless a spec asks for another — the debug
-    // shove is measured against the same weapon a spec would use (lib/game/blast.ts).
-    flingOther: (speed = flingSpeed(lobOf(19)?.force ?? 0, 1)) => {
+    // shove is measured against the same weapon a spec would use (lib/game/blast.ts)
+    // — and the blast's SPIN on top when one is asked for, through the same seam
+    // a blast's own goes (lib/game/blast.ts, `BlastWorld.spin`).
+    flingOther: (speed = flingSpeed(lobOf(19)?.force ?? 0, 1), spin = 0) => {
       const other = game.players
         .flatMap((player) => player.pigs)
         .find((pig) => pig !== game.currentPig && pig.health > 0)
       if (!other) return null
       const from = { pig: other.id, x: other.position.x, z: other.position.z }
       battle.fling(other, flingVelocity(speed, 0))
+      battle.spin(other, spin)
       return from
     },
     // Dead with nobody's blow behind it, so the acting pig's turn is not spent

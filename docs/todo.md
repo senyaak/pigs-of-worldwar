@@ -71,7 +71,6 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [ai-grenade-from-riverbank.md](todo/ai-grenade-from-riverbank.md) — the grenade half of the report is unreproduced
 - [b13-newspaper-tint.md](todo/b13-newspaper-tint.md) — the page is tinted the wrong side's colour, and maybe not at all
 - [b4b-alt-tab.md](todo/b4b-alt-tab.md) — the sergeant talks on while the battle is stopped
-- [b7-thrown-pig-spins.md](todo/b7-thrown-pig-spins.md) — a thrown pig spins about its own axis
 - [house-stone-fin.md](todo/house-stone-fin.md) — the house's corner stones reach past the wall
 
 ## Tests
