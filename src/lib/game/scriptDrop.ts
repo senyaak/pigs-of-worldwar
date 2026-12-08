@@ -1,17 +1,27 @@
-// AN OBJECT FINISHED THAT MAKES A CRATE — the supply and the medical drop.
+// AN OBJECT FINISHED THAT MAKES A PICKUP — the supply drop, the medical drop
+// and the medal.
 //
 // `Object::RunScript` (0x4AA170) runs a record's command when the object is
 // finished, on the command's own opcode through the 23-entry byte table at
-// 0x4AA814. Two of its arms make a pickup out of nothing (`script/notes.md`,
+// 0x4AA814. Four of its arms make a pickup out of nothing (`script/notes.md`,
 // "Running one" and "Still open"; `skills/crate-makers.md`):
 //
-// - opcode **1** (0x4AA1BD), straight away;
-// - opcode **13** (0x4AA4C8), behind the head the arms of 13..18 share
-//   (0x4AA369): nothing at all while ANOTHER live command waits on the same
-//   label — `lib/game/script.ts`'s to answer, since it knows who is still
-//   standing.
+// - opcode **1** (0x4AA1BD) and **2** (0x4AA2E0), straight away;
+// - opcode **13** (0x4AA4C8) and **14** (0x4AA3FB), behind the head the arms
+//   of 13..18 share (0x4AA369): nothing at all while ANOTHER live command waits
+//   on the same label — `lib/game/script.ts`'s to answer, since it knows who is
+//   still standing.
 //
-// Both build the crate the same way. `[cmd+3]` — field 15's high byte — is
+// **2 and 14 make a MEDAL**: model **0x17** (0x4AA357, 0x4AA46E), row 23 of the
+// object name table, PROPOINT (`objects/name-table.md`) — the promotion point a
+// map places, which hands its finder one medal (`Pig::GiveSkill`'s kind 3,
+// 0x4659D2; lib/game/medalTally.ts). The arm hands the constructor `[cmd+3]` ×
+// `[cmd+4]` as its skill and amount (0x4AA34C, 0x4AA347), which that kind
+// never reads. It goes to the command's tile at the ground's height, as the
+// crate does, and the sergeant says section **6**, file 07 (0x4AA4BC) — "I am
+// so impressed I am dropping you a medal".
+//
+// 1 and 13 build the crate the same way. `[cmd+3]` — field 15's high byte — is
 // tested against 0xFF (0x4AA1DD, 0x4AA4E8): 0xFF makes model **0x15** with the
 // amount `[cmd+4]` and no skill, anything else model **0x14** with `[cmd+3]`
 // as its skill and `[cmd+4]` as the count (0x464150's third and fourth
@@ -28,9 +38,10 @@
 // the same table a placed crate's contents go through. So the crate made here
 // is exactly the record a map would have placed — field 14 = 19, field 15's
 // high byte the contents, field 16 the count — and the remake's one crate path
-// reads it (lib/game/pickups.ts).
+// reads it (lib/game/pickups.ts). The medal's value byte goes through no table
+// (0x4A624A tests for 1, 7 and 13 only), and nothing reads it.
 //
-// Pure: a record in, a crate record out.
+// Pure: a record in, a pickup record out.
 
 import { FIELD_COUNT, objectFromFields } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
@@ -45,13 +56,19 @@ const CARRIES = 19
 export const SUPPLY_OPCODE = 1
 export const GUARDED_SUPPLY_OPCODE = 13
 
+/** The two opcodes whose arm makes a medal (0x4AA814: 2 → 0x4AA2E0; 14 → the
+ * shared head 0x4AA369, then 0x4AA3FB). */
+export const MEDAL_OPCODE = 2
+export const GUARDED_MEDAL_OPCODE = 14
+
 /** The value byte that means a HEALTH crate (0x4AA1DD, 0x4AA4E8). */
 export const HEALTH_BYTE = 0xff
 
-/** The sergeant's sections the tail passes (0x4AA5FB, 0x4AA60D) — one lower
- * than the file's number (lib/game/sergeant.ts, `sargeFile`). */
+/** The sergeant's sections the tails pass (0x4AA5FB, 0x4AA60D, 0x4AA4BC) — one
+ * lower than the file's number (lib/game/sergeant.ts, `sargeFile`). */
 export const SARGE_SUPPLY = 4
 export const SARGE_MEDICAL = 5
+export const SARGE_MEDAL = 6
 
 /** How many lines his remark is drawn from: the tail calls `0x43B850(section,
  * 1, 8, 100, 0)`, and the builder rolls `rand() % (hi − lo + 1) + lo` for any
@@ -73,6 +90,21 @@ export const CRATE_RECORDS = {
 } as const
 
 /**
+ * The medal, as every shipped map places it: `[measured]` over all 61 POGs
+ * (`e2e/002/objective-medal.spec.ts` counts them again), every one of the 11
+ * PROPOINT records is object type 395 (`PROPOINT_TYPE`, lib/game/obstacles.ts)
+ * with box counts (3, 6, 3).
+ */
+export const MEDAL_RECORD = { name: 'PROPOINT', type: 395, box: [3, 6, 3] } as const
+
+/** The record a made pickup copies: its model, its object type and its box. */
+export interface MadeRecord {
+  readonly name: MapObject['name']
+  readonly type: MapObject['type']
+  readonly box: readonly [number, number, number]
+}
+
+/**
  * A command's tile back to a world coordinate: `tile << 9 − 0x3F00`
  * (0x4AA1CB..0x4AA1D7), the centre of the 512-unit tile the loader quantised
  * field 25 or 27 into with `(field + 0x4000) >> 9` (0x4A7130). The file's
@@ -83,41 +115,50 @@ export function tileCentre(field: number): number {
 }
 
 /** What finishing a record makes, before it has an id or a height. */
-export interface CrateDrop {
-  /** The section he speaks (`SARGE_SUPPLY` or `SARGE_MEDICAL`). */
+export interface ScriptDrop {
+  /** The section he speaks (`SARGE_SUPPLY`, `SARGE_MEDICAL` or `SARGE_MEDAL`). */
   section: number
   /** Where it goes, world x and z. */
   x: number
   z: number
-  /** The model, CRATE1 or CRATE2. */
-  name: string
-  /** The crate's fields as a map would store them, id and height still 0. */
+  /** The model, CRATE1, CRATE2 or PROPOINT. */
+  name: MapObject['name']
+  /** The pickup's fields as a map would store them, id and height still 0. */
   fields: Int16Array
 }
 
-/** The crate a record of opcode 1 or 13 makes when it is finished, or null for
- * every other record. The opcode-13 guard is the caller's (lib/game/script.ts). */
-export function crateDropOf(object: MapObject): CrateDrop | null {
+/** The pickup a record of opcode 1, 2, 13 or 14 makes when it is finished, or
+ * null for every other record. The guard of 13 and 14 is the caller's
+ * (lib/game/script.ts). */
+export function dropOf(object: MapObject): ScriptDrop | null {
   const opcode = object.fields[14]
-  if (opcode !== SUPPLY_OPCODE && opcode !== GUARDED_SUPPLY_OPCODE) return null
+  const medal = opcode === MEDAL_OPCODE || opcode === GUARDED_MEDAL_OPCODE
+  if (!medal && opcode !== SUPPLY_OPCODE && opcode !== GUARDED_SUPPLY_OPCODE) return null
+  // `[cmd+3]`, field 15's high byte, and `[cmd+4]`, field 16's LOW byte
+  // (0x4A7130 is handed `lo16`).
   const value = (object.fields[15] >> 8) & 0xff
-  const medical = value === HEALTH_BYTE
-  const crate = medical ? CRATE_RECORDS.medical : CRATE_RECORDS.supply
+  const amount = object.fields[16] & 0xff
   const x = tileCentre(object.fields[25])
   const z = tileCentre(object.fields[27])
-  // `[cmd+4]` is field 16's LOW byte (0x4A7130 is handed `lo16`).
-  const fields = crateFields(crate, x, z, value, object.fields[16] & 0xff)
+  if (medal) {
+    const fields = crateFields(MEDAL_RECORD, x, z, value, amount)
+    return { section: SARGE_MEDAL, x, z, name: MEDAL_RECORD.name, fields }
+  }
+  const medical = value === HEALTH_BYTE
+  const crate = medical ? CRATE_RECORDS.medical : CRATE_RECORDS.supply
+  const fields = crateFields(crate, x, z, value, amount)
   return { section: medical ? SARGE_MEDICAL : SARGE_SUPPLY, x, z, name: crate.name, fields }
 }
 
 /**
- * A crate made in the battle, as a map would store its record: CRATE1 or
- * CRATE2 at world `x`, `z`, carrying crate byte `value` × `amount`, id and
- * height still 0. The script's drop above makes one; so does the skip-turn
- * ladder (lib/game/skipLadder.ts), whose crate is the same model 0x14.
+ * A pickup made in the battle, as a map would store its record: CRATE1,
+ * CRATE2 or PROPOINT at world `x`, `z`, carrying crate byte `value` ×
+ * `amount`, id and height still 0. The script's drop above makes one; so does
+ * the skip-turn ladder (lib/game/skipLadder.ts), whose crate is the same model
+ * 0x14.
  */
 export function crateFields(
-  crate: (typeof CRATE_RECORDS)[keyof typeof CRATE_RECORDS],
+  crate: MadeRecord,
   x: number,
   z: number,
   value: number,
@@ -147,7 +188,7 @@ export function crateFields(
  * bottom on the ground.
  */
 export function crateRecord(
-  drop: Pick<CrateDrop, 'name' | 'fields'>,
+  drop: Pick<ScriptDrop, 'name' | 'fields'>,
   id: number,
   ground: number
 ): MapObject {

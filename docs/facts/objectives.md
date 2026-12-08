@@ -4,7 +4,8 @@ A map record may carry one command, built at load from fields 14, 15, 16, 25
 and 27 (0x4A7130), and it runs when the object is FINISHED: broken, collected,
 destroyed, killed (`Object::RunScript`, 0x4AA170). The chain that PLACES what
 waits on a signal — CAMP's dummies, bridge and crates, opcodes 20..23 — is
-`lib/game/script.ts`; this file is the arms that MAKE something.
+`lib/game/script.ts`; this file is the arms that MAKE something, and the one
+that takes medals back.
 
 - **Opcodes 1 and 13 make a crate at the command's own tile.** The opcode goes
   through the byte table at 0x4AA814: 1 to 0x4AA1BD, 13 to the head 13..18
@@ -44,11 +45,69 @@ waits on a signal — CAMP's dummies, bridge and crates, opcodes 20..23 — is
   SUPLINE's five CO_ME. `[measured]`, `e2e/002/objective-drop.spec.ts`
   asserts the list.
 
+- **Opcodes 2 and 14 make a MEDAL at the command's own tile**: model 0x17,
+  row 23 of the name table, PROPOINT (0x4AA357, 0x4AA46E) — the promotion
+  point a map places — at the crate's spot and height. 2 goes straight to its
+  arm (0x4AA2E0); 14 goes behind the head of 13..18 first, so a group makes its
+  medal when its last member goes (0x4AA3FB). The sergeant says section 6,
+  file 07 (0x4AA4BC), a line rolled from 1..8. `lib/game/scriptDrop.ts`,
+  `unit/medalTally.spec.ts`. `script/notes.md`, `skills/crate-makers.md`.
+  `[exe]`
+
+- **A made medal is a record like a placed one**: object type 395 with box
+  counts (3, 6, 3), as all 11 shipped PROPOINT records are, and its art out of
+  the map's own archive — all 61 ship `PROPOINT` (`lib/game/ammo.ts`,
+  `SPAWNED_MODELS`). `[measured]`, `e2e/002/objective-medal.spec.ts`.
+
+- **Opcodes 4 and 16 take medals BACK**: field 15's high byte, raw, off the
+  tally of the pig whose turn it is (`[[game+0x4FC]+0x10]`, 0x4AA3B0..0x4AA3C6),
+  whatever broke the object; 16 waits for its group first (0x4AA3A7). Nothing
+  is made and no beat is called; the sergeant says section 7, file 08
+  (0x4AA3F1) — "I told you not to blow that up". The tally may go below
+  nought. `lib/game/medalTally.ts`, `unit/medalTally.spec.ts`. `[exe]`
+
+- **The tally is the pig's own**, `Pig.medals`, the exe's word at
+  `[pig+0x1DE]`: nought when the pig steps in (0x466BE5), one up for every
+  PROPOINT it walks into, placed or made (`Pig::GiveSkill`'s kind 3,
+  0x4659D2). `[exe]` The remake records a made medal against the record whose
+  command made it, so a replay knows it as it knows a placed one
+  (`promotionPoint`, `lib/game/events.ts`): the replay is the remake's own.
+
+- **The tally reaches the debrief.** The battle writes every pig's tally into
+  its roster slot (`+0x22`, 0x497A0B), and the debrief adds the five slots as
+  signed words (0x48488B): that sum lights the SPECIAL BONUS row (0x484CEB)
+  and goes into the award (0x484EFF). `debrief/notes.md`. `[exe]`
+
+- **Which shipped records carry it** (fields 14 = 2, 4, 14 or 16, over the 61
+  POGs, every one with value 1): opcode 2 on KEEP's two BIG_GUN and LE_ME
+  marker, MEDIX's two BIG_GUN, SNAKE's HV_ME, SUPLINE's three BOG and TESTER's
+  four LE_ME; opcode 14 on BRIDGE's four M_TENT1, OASIS's three TANK and
+  SNAKE's two CARRY; opcode 4 on BAY's arch bridge, W1R06PPP — blow it up and
+  the acting pig loses a medal. No record carries 16. `[measured]`,
+  `e2e/002/objective-medal.spec.ts` asserts the list.
+
+- `[gap]` **A medal taken back does not reach the debrief yet.** The remake
+  pays the SPECIAL BONUS off its own per-position record, which names each
+  medal by the record it was taken from so a replay can fetch a missing one
+  (`lib/game/save.ts`, `Medals.specials`); a medal taken back has no record to
+  name, and how it sits in that record is the remake's own question, since the
+  exe has no replay. Until then the take-back moves the pig's tally and the
+  sergeant speaks, and the award is as if it had not happened.
+
+- `[gap]` **A computer pig's PROPOINT counts for the player.** The battle
+  hands back every point any pig picked up (`ui/battle/record.ts`); the exe
+  adds up the player's five alone.
+
+- `[gap]` **BAY's free bonus is not paid**: the debrief starts BAY's sum at one
+  (`[0x520700] == 0x10`, 0x484846; `debrief/notes.md`), which is what BAY's
+  take-back takes away — BAY's own PROPOINT is inert, field 14 being 0.
+
 - `[gap]` **Only the breakable scenery among those carriers finishes today.** A
   building, a vehicle and a pig dying run their command in the exe (0x43F68A,
   0x49A1BA, 0x468AE5) and not yet here — [#379](https://github.com/senyaak/pigs-of-worldwar/issues/379).
 
-- `[gap]` **Not shown yet**: the camera going to look at the made crate (the
+- `[gap]` **Not shown yet**, for a made crate and a made medal alike: the
+  camera going to look at it (the
   "just placed" byte it is built with, read by 0x4661A0), the sound and canopy
   of its switch-on (0x466010), the settle beat (0x495420), and the sergeant
   keeping quiet while he is already talking (`0x43BB10() == 3`, 0x4AA5DB) —
