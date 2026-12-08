@@ -18,6 +18,7 @@ import { createScript } from './script'
 import { CRATE_RECORDS, SARGE_DROP_LINES, crateFields, crateRecord } from './scriptDrop'
 import type { ScriptDrop } from './scriptDrop'
 import { SARGE_TAKE_BACK, medalTaken, medalsTakenBack } from './medalTally'
+import { downOn, tileOf } from './moveObjective'
 import { ObstacleField, boxOf } from './obstacles'
 import { amountOf, clearSlots, give } from './inventory'
 import type { GiveResult } from './inventory'
@@ -114,6 +115,14 @@ export interface Scenery {
    * canopy drop from rather than the crate's own ground (0x4aa755).
    */
   advance(id: number, fromY: number): void
+  /**
+   * The pig built from record `record` is where it is this frame. On the
+   * frame it enters another tile — the exe's re-file, 0x4A7730, called from
+   * the world step when a body crosses into a new tile (0x4A8A4E..0x4A8AD8) —
+   * the record's move-to-objective command is asked: on its tile, down on the
+   * ground and the pig whose turn it is, it runs (lib/game/moveObjective.ts).
+   */
+  moved(pig: Pig, record: number): void
   /** Take a broken record off the map and out of the collision world. */
   remove(id: number): void
   /** Where a record rests, or null if the map carries no such object. */
@@ -169,11 +178,15 @@ export function createScenery(
   /** The id the next crate the script MAKES takes — past every record's, so
    * its art and its pickup are told apart from the map's own. */
   let nextId = objects.reduce((most, one) => Math.max(most, one.id), 0) + 1
+  /** The tile each pig was last seen in — the exe's words `[obj+0x2C]`,
+   * `[obj+0x2E]`, which only a re-file or a move inside the tile rewrites. */
+  const tiles = new Map<Pig['id'], { tx: number; tz: number }>()
 
   /**
    * A pickup the script has just MADE (lib/game/scriptDrop.ts) when record
-   * `by` was finished: a record of its own, stood on the ground at its tile, on
-   * the ground for the taking — and the sergeant says what it is.
+   * `by` was finished, or when the pig it built arrived at its drop point
+   * (lib/game/moveObjective.ts): a record of its own, stood on the ground where
+   * the drop says, for the taking — and the sergeant says what it is.
    *
    * The exe goes on to say the line only when he is not already talking
    * (`0x43BB10() == 3` skips it, 0x4AA5DB) and that half is not here, for the
@@ -267,9 +280,25 @@ export function createScenery(
     }
   }
 
+  const moved = (pig: Pig, record: number): void => {
+    const now = { tx: tileOf(pig.position.x), tz: tileOf(pig.position.z) }
+    const was = tiles.get(pig.id)
+    tiles.set(pig.id, now)
+    // First seen: where it was filed, which is no arrival (0x4A7600 files the
+    // pig where it is built, 0x466FA8).
+    if (was === undefined || (was.tx === now.tx && was.tz === now.tz)) return
+    // exe: 0x4A78BC..0x4A78D9 — a pig runs it only on its own turn…
+    if (pig !== actingPig()) return
+    // …and only down on the ground (0x4A78B4).
+    if (!downOn(pig.position.y, groundAt(pig.position.x, pig.position.z))) return
+    const made = script.arrive(record, pig.position.x, pig.position.z)
+    if (made) make(made, record)
+  }
+
   return {
     obstacles,
     objects,
+    moved,
     absent: (id) => script.absent(id),
     waiting: () => script.waiting(),
     remaining: () => pickups.filter((one) => !script.absent(one.id)),

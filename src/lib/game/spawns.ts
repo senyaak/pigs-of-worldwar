@@ -58,6 +58,9 @@ export interface SpawnPoint {
   /** The map script's fallback spot `Map::Load` gives its pig
    * (lib/game/fallbackSpot.ts, `fallbackOf`). */
   fallback: Fallback
+  /** The marker's own record id: its pig carries the marker's command
+   * (lib/game/game.ts, `PigSpawn.record`). */
+  record: MapObject['id']
 }
 
 /** A record is a spawn marker exactly when its name ends this way — and
@@ -136,7 +139,8 @@ export function mapSpawns(objects: MapObject[]): SpawnPoint[] {
       parachutes: parachutesIn(object),
       startsInside: startsInsideAt(object),
       listed: spawns.length,
-      fallback: fallbackOf(object)
+      fallback: fallbackOf(object),
+      record: object.id
     })
   }
   return spawns
