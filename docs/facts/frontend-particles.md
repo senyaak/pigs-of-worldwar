@@ -27,7 +27,7 @@
   leaving — the exe's `[0x512E48]` clear, 0x42A27A — a cloud stops breathing
   and its puffs age three ticks a tick (0x419AF7 and 0x419E18).
 - `[exe]` **The menus' ambient steam.** On a screen of the main menu's kind —
-  MAIN MENU and ONE PLAYER in the remake, OPTIONS too in the exe — one settled
+  MAIN MENU, ONE PLAYER and OPTIONS — one settled
   tick in 120 a cloud crosses at mid-height, from (20, 117) drifting right or
   from (620, 117) drifting left, twelve a tick (0x419414, table 0x4C0808).
 - `[exe]` **The squad's pair.** Two clouds — from (600, 0) drifting down-left

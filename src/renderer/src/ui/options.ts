@@ -41,6 +41,8 @@ export function initOptions(handlers: {
     canvas: byId<HTMLCanvasElement>('options-screen'),
     title: () => feText(TITLE_TEXT),
     onBack: handlers.onBack,
+    // Kind 1, so the ambient steam crosses it (ui/particles/list.ts).
+    ambientSteam: true,
     bars: [
       { label: () => feText(AUDIO_TEXT), enabled: () => false },
       { label: () => feText(CONTROLS_TEXT), enabled: () => false },
