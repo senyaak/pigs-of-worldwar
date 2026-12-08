@@ -51,7 +51,6 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [campaign-leftovers.md](todo/campaign-leftovers.md) — what the 0A sessions left: AI pass 1, sound name picks, wound extras
 - [frontend-open-threads.md](todo/frontend-open-threads.md) — the campaign screens' loose threads
 - [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) — CONTROLLER SETUP's rest, CREDITS, the quit confirms
-- [frontend-particles.md](todo/frontend-particles.md) — the sparkles on the menus and the coins
 - [gas-family.md](todo/gas-family.md) — MADNESS's effects, FREEZE's edges, the AI and plumes
 - [getting-inside.md](todo/getting-inside.md) — driving and EJECT
 - [objectives-machine.md](todo/objectives-machine.md) — how a drop point's crate is shown, carriers that cannot finish yet
@@ -95,7 +94,7 @@ above; closed ones are records in [history/worklist/](history/worklist/).
 | P2 | [sound-bank-unwired.md](todo/sound-bank-unwired.md) |
 | P2b | [gas-family.md](todo/gas-family.md) |
 | 0 | closed: `history/worklist/campaign-spine.md`, `propoint-tokens.md`, `what-gates-what.md`; open: [objectives-machine.md](todo/objectives-machine.md), [frontend-open-threads.md](todo/frontend-open-threads.md), [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) |
-| 0A | closed: `history/worklist/campaign-0a.md`; open: [campaign-leftovers.md](todo/campaign-leftovers.md), [ai-grenade-from-riverbank.md](todo/ai-grenade-from-riverbank.md), [frontend-particles.md](todo/frontend-particles.md) |
+| 0A | closed: `history/worklist/campaign-0a.md`; open: [campaign-leftovers.md](todo/campaign-leftovers.md), [ai-grenade-from-riverbank.md](todo/ai-grenade-from-riverbank.md) |
 | A1, A2, A3 | closed: `history/worklist/tutorial-a1-a3.md` |
 | A4 | closed: [facts/tutorial.md](facts/tutorial.md) |
 | A0 | [play/2026-08-11.md](todo/play/2026-08-11.md) |

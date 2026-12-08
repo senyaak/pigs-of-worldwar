@@ -58,6 +58,7 @@ import type { FrontendPig, Outfit } from '../three/frontendPig'
 import type { Texture } from '../api'
 import { reportFailure } from '../failures/report'
 import { drawParticles, tickParticles } from './particles/list'
+import { FrontendKind } from './particles/kinds'
 
 /** What the kind-2 loader arm (0x422270) decompresses, less the pieces this
  * screen's own arm never blits. `pigbkpc1` is the backdrop every screen sits
@@ -512,7 +513,10 @@ export function initTeamScreen(handlers: {
     // own update and paints it over itself (ui/particles/list.ts).
     for (let i = 0; i < due; i++) {
       advance()
-      tickParticles({ settled: driveOn.phase() !== 'leaving' && driveOn.phase() !== 'gone', ambientSteam: false })
+      tickParticles({
+        settled: driveOn.phase() !== 'leaving' && driveOn.phase() !== 'gone',
+        kind: FrontendKind.Team
+      })
     }
     draw()
     const context = canvas.getContext('2d')

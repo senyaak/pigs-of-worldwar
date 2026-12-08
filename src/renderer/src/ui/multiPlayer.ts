@@ -33,6 +33,7 @@
 import { byId } from './dom'
 import { feText, initBarScreen } from './barScreen'
 import type { Bar, BarScreen } from './barScreen'
+import { FrontendKind } from './particles/kinds'
 
 /** fetext indices: the title, the four slots, then the three actions. */
 const TITLE_TEXT = 59
@@ -93,6 +94,9 @@ export function initMultiPlayer(handlers: {
     canvas: byId<HTMLCanvasElement>('mp-screen'),
     title: () => feText(TITLE_TEXT),
     onBack: handlers.onBack,
+    // Record 16 wears kind 2, SELECT TEAM's: its sparkles glint here too
+    // (ui/particles/list.ts), at kind 2's points.
+    kind: FrontendKind.Team,
     bars: [
       teamBar(0),
       teamBar(1),

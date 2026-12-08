@@ -53,7 +53,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [effects.md](effects.md) — an explosion's sprites and puffs, an effect's collider
 - [exe-fixes.md](exe-fixes.md) — the exe's own defects: built as the exe has them, fixed by patches after rc1; the walk's patch already written
 - [failures.md](failures.md) — how a failure reaches the person: the strip, the log, the console, the reporters, the guard
-- [frontend-particles.md](frontend-particles.md) — the frontend's one particle list, its art, the steam clouds on the menus and the squad, the machinery's sparks
+- [frontend-particles.md](frontend-particles.md) — the frontend's one particle list, its art, the steam clouds on the menus and the squad, the machinery's sparks, the sparkles and the coin's trail
 - [heal.md](heal.md) — the first-aid kit heals and cures its user, a refused heal says why, the medicine ball's cloud
 - [hud.md](hud.md) — the name plates' font, the dashboard's own numbers, the gauge and icons
 - [input.md](input.md) — the controller, one keydown one action, an action spent by a view change, the joystick's stick

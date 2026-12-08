@@ -45,6 +45,7 @@ import type { Bank } from '../audio/bank'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { reportFailure } from '../failures/report'
 import { drawParticles, tickParticles } from './particles/list'
+import { FrontendKind } from './particles/kinds'
 
 /** fetext: the question and its two answers, record 39's own block. */
 const QUESTION_TEXT = 141
@@ -400,7 +401,7 @@ export function initAskTraining(handlers: {
     // own update and paints it over itself (ui/particles/list.ts).
     for (let i = 0; i < due; i++) {
       advance()
-      tickParticles({ settled: phase !== 'leaving', ambientSteam: false })
+      tickParticles({ settled: phase !== 'leaving', kind: FrontendKind.Confirm })
     }
     draw()
     const context = canvas.getContext('2d')

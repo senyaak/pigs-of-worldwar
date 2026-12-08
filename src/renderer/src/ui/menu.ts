@@ -11,6 +11,7 @@
 import { byId } from './dom'
 import { MENU_TEXT, feText, initBarScreen } from './barScreen'
 import type { BarScreen } from './barScreen'
+import { FrontendKind } from './particles/kinds'
 
 export { SCREEN } from './barScreen'
 
@@ -43,8 +44,9 @@ export function initMenu(handlers: {
     // Screen 1 comes DOWN, from 650 of the frontend's own units above its
     // resting place — the exe's per-screen table at 0x4C0A18 (`entrance.ts`).
     entersFrom: -650,
-    // Kind 1: a cloud of steam crosses it now and then (ui/particles/list.ts).
-    ambientSteam: true,
+    // Kind 1: a cloud of steam crosses it now and then, and its brasswork
+    // glints (ui/particles/list.ts).
+    kind: FrontendKind.Machine,
     bars: [
       {
         label: () => feText(ITEM_TEXT[0]),

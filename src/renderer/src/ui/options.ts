@@ -26,6 +26,7 @@ import { feText, initBarScreen } from './barScreen'
 import type { BarScreen } from './barScreen'
 import { initVolumeControl } from './volumeControl'
 import type { VolumeControl } from './volumeControl'
+import { FrontendKind } from './particles/kinds'
 
 /** fetext indices: record 2's title, then its three items — the hand-written
  * offsets 0x42F120 fixes up for screens 1 and 2 (`frontend/fifty-two-menus.md`,
@@ -53,8 +54,8 @@ export function initOptions(handlers: {
     canvas,
     title: () => feText(TITLE_TEXT),
     onBack: handlers.onBack,
-    // Kind 1, so the ambient steam crosses it (ui/particles/list.ts).
-    ambientSteam: true,
+    // Kind 1, so the ambient steam crosses it and it glints (ui/particles/list.ts).
+    kind: FrontendKind.Machine,
     bars: [
       { label: () => feText(AUDIO_TEXT), enabled: () => true, choose: () => volume.open() },
       { label: () => feText(CONTROLS_TEXT), enabled: () => true, choose: handlers.onControls },
