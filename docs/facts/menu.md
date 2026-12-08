@@ -114,6 +114,23 @@
   two rows**. Choosing it needs no campaign save and writes none; leaving that
   battle lands on the main menu, as a skirmish does (`ui/onePlayer.ts`,
   [proving-ground.md](proving-ground.md)).
+- `[exe]` **OPTIONS is record 2, the same machine, three bars.** The main
+  menu's third item is action 1 to screen 2 (`frontend/fifty-two-menus.md`);
+  record 2 wears kind 1, the layout of the main menu and ONE PLAYER
+  (`frontend/single-player-chain.md`), titled `fetext` 17 OPTIONS over 21
+  AUDIO, 22 CONTROLS and 23 CREDITS — the hand-written offsets 0x42F120 fixes
+  up for screens 1 and 2, transcribed by `frontend/menus.js`. Like ONE PLAYER
+  it has no entrance of its own: the kind-1 arm (0x421BC3) does not replay it
+  between its screens, so only the plates turn over. BACK goes to the main
+  menu, ESC's way off a screen with no parent of its own
+  (`frontend/escape-and-pause.md`, 0x47ECC0). `ui/options.ts`.
+- `[gap]` **OPTIONS' three bars are dark**, written in the dark shade and
+  choosing nothing, until the screens behind them are built: AUDIO opens the
+  VOLUME CONTROL overlay (record 20, action 2), CONTROLS the CONTROLLER SETUP
+  (record 41), CREDITS the CREDITS scroll (record 45), all read in
+  `frontend/options-family.md` and listed in
+  [frontend-options-and-escape.md](../todo/frontend-options-and-escape.md).
+  In the exe none of the three is dark.
 - `[gap]` **NAME ENTRY's grid is ten letters across and five rows down, and
   the three keys are an eleventh column**: the DELETE icon, the SPACE icon and
   the word OK. `frontend/name-entry.md`, the shape at 0x4313B6..0x431409 and

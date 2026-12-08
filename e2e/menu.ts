@@ -17,6 +17,7 @@ import { beginTurn, landed, tap } from './controller'
 export type Screen =
   | 'menu'
   | 'onePlayer'
+  | 'options'
   | 'loadScreen'
   | 'missionSelect'
   | 'askTraining'

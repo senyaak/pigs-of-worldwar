@@ -1,7 +1,10 @@
 # THE OPTIONS FAMILY AND THE ESCAPE CHAIN — read 2026-08-18, not built
 
 - **The OPTIONS family and the ESCAPE chain are READ 2026-08-18 and wait to
-  be built** (`frontend/notes.md`, the 2026-08-18 sections):
+  be built** (`frontend/notes.md`, the 2026-08-18 sections). The OPTIONS
+  screen itself (record 2) is BUILT, `ui/options.ts`: its three bars stand
+  dark, and each lights when its screen below lands
+  ([menu.md](../facts/menu.md)).
   - **VOLUME CONTROL** (record 20, kind 7) — an OVERLAY on the dimmed
     OPTIONS machine: the `vol00` panel rising from below at (100,240), two
     `vollit` knobs at 230+⌊25v/2⌋ (MASTER y+320, SFX y+351), MODE and

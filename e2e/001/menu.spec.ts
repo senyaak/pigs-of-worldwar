@@ -8,10 +8,10 @@
 // asserts what the DATA says — ONE PLAYER, MULTI-PLAYER, OPTIONS, QUIT
 // APPLICATION — and that the screen is really painted.
 //
-// Only ONE PLAYER leads anywhere yet, and it now opens the screen of that
-// name — NEW GAME and LOAD GAME, screen 14 of the exe's own table, and the
-// owner's PROVING GROUND under them (ui/onePlayer.ts) — from which NEW GAME
-// opens the training ground. The asset browsers are not a menu bar at all — the
+// ONE PLAYER opens the screen of that name — NEW GAME and LOAD GAME, screen
+// 14 of the exe's own table, and the owner's PROVING GROUND under them
+// (ui/onePlayer.ts) — from which NEW GAME opens the training ground. OPTIONS
+// opens record 2, whose three bars are still dark (ui/options.ts). The asset browsers are not a menu bar at all — the
 // original has no such screen, so they hang off the remake's own F1.
 
 import { existsSync, rmSync } from 'node:fs'
@@ -128,12 +128,23 @@ test('ONE PLAYER is a screen of its own — NEW GAME, LOAD GAME, PROVING GROUND'
   expect(app.errors()).toEqual([])
 })
 
-/** A rectangle of ONE PLAYER's canvas, in its own 640×480 pixels. */
+/** A rectangle of a machine screen's canvas, in its own 640×480 pixels. */
 interface CanvasBox {
   x: number
   y: number
   width: number
   height: number
+}
+
+/** The machine screens these specs read the pixels of, by their view name —
+ * the keys of `window.pow.screen.layout`. */
+type Machine = 'menu' | 'oneplayer' | 'options'
+
+/** Each one's canvas (src/renderer/index.html). */
+const CANVAS: Record<Machine, string> = {
+  menu: 'menu-screen',
+  oneplayer: 'op-screen',
+  options: 'options-screen'
 }
 
 /** A row's plate comes out this wide: one 160-wide `chose` plus the frontend's
@@ -142,49 +153,91 @@ interface CanvasBox {
 const PLATE_WIDTH = 210
 
 /**
- * The third row's plate, off the screen's own live layout. The band stops short
- * of the plate's last column, where the row's lamp (flush against the plate, at
- * 493) overlaps it and blinks.
+ * A row's plate, off the screen's own live layout — and on the MAIN MENU off
+ * its stagger too, rows 1 and 2 in and rows 2 and 3 down (`LAYOUT.stagger`,
+ * exe 0x41c007/0x41c011 and 0x41c056). The band stops short of the plate's
+ * last column, where the row's lamp (flush against the plate, at 493)
+ * overlaps it and blinks.
  */
-const thirdPlate = (page: Page): Promise<CanvasBox> =>
-  page.evaluate(() => {
-    const { bars, lamp } = (
-      window as unknown as {
-        pow: {
-          screen: {
-            layout: {
-              oneplayer: {
-                bars: { x: number; y: number; step: number }
-                lamp: { x: number }
-              }
+const plateOf = (page: Page, screen: Machine, row: number): Promise<CanvasBox> =>
+  page.evaluate(
+    (at) => {
+      const { bars, lamp, stagger } = (
+        window as unknown as {
+          pow: {
+            screen: {
+              layout: Record<
+                Machine,
+                {
+                  bars: { x: number; y: number; step: number }
+                  lamp: { x: number }
+                  stagger: { indent: number; drop: number }
+                }
+              >
             }
           }
         }
+      ).pow.screen.layout[at.screen]
+      const staggered = at.screen === 'menu'
+      const dx = staggered && (at.row === 1 || at.row === 2) ? stagger.indent : 0
+      const dy = staggered && at.row >= 2 ? stagger.drop : 0
+      return {
+        x: bars.x + dx,
+        y: bars.y + at.row * bars.step + dy,
+        width: lamp.x - bars.x,
+        height: bars.step
       }
-    ).pow.screen.layout.oneplayer
-    return { x: bars.x, y: bars.y + 2 * bars.step, width: lamp.x - bars.x, height: bars.step }
-  })
+    },
+    { screen, row }
+  )
 
-/** A band of ONE PLAYER's canvas as it stands, one number per colour channel. */
-const readBand = (page: Page, box: CanvasBox): Promise<number[]> =>
-  page.evaluate((band) => {
-    const canvas = document.getElementById('op-screen') as HTMLCanvasElement
-    const context = canvas.getContext('2d')
-    if (!context) throw new Error('#op-screen has no 2d context')
-    return Array.from(context.getImageData(band.x, band.y, band.width, band.height).data)
-  }, box)
+/** Where the middle of a row's plate is on the PAGE, for a real pointer:
+ * `object-fit: contain` centres the canvas in a box of another shape
+ * (ui/mouseRows.ts). */
+async function rowOnPage(
+  page: Page,
+  screen: Machine,
+  row: number
+): Promise<{ x: number; y: number }> {
+  const plate = await plateOf(page, screen, row)
+  return page.evaluate(
+    (at) => {
+      const canvas = document.getElementById(at.id) as HTMLCanvasElement
+      const box = canvas.getBoundingClientRect()
+      const scale = Math.min(box.width / canvas.width, box.height / canvas.height)
+      return {
+        x: box.left + (box.width - canvas.width * scale) / 2 + at.x * scale,
+        y: box.top + (box.height - canvas.height * scale) / 2 + at.y * scale
+      }
+    },
+    { id: CANVAS[screen], x: plate.x + PLATE_WIDTH / 2, y: plate.y + plate.height / 2 }
+  )
+}
+
+/** A band of a machine screen's canvas as it stands, one number per colour
+ * channel. */
+const readBand = (page: Page, screen: Machine, box: CanvasBox): Promise<number[]> =>
+  page.evaluate(
+    (at) => {
+      const canvas = document.getElementById(at.id) as HTMLCanvasElement
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error(`#${at.id} has no 2d context`)
+      return Array.from(context.getImageData(at.x, at.y, at.width, at.height).data)
+    },
+    { id: CANVAS[screen], ...box }
+  )
 
 /**
  * The band once it has stopped changing: two reads a poll apart that agree. The
  * screen reports itself settled before its first tick has drawn anything, and
  * its letters are hidden while the plates turn, so only the pixels can say.
  */
-async function settledBand(page: Page, box: CanvasBox): Promise<number[]> {
+async function settledBand(page: Page, screen: Machine, box: CanvasBox): Promise<number[]> {
   let last: number[] = []
   await expect
     .poll(
       async () => {
-        const now = await readBand(page, box)
+        const now = await readBand(page, screen, box)
         const same = now.length > 0 && now.every((value, i) => value === last[i])
         last = now
         return same
@@ -222,15 +275,15 @@ test('PROVING GROUND is drawn whole on the third plate', async ({ app }) => {
   await choose(page, 'ONE PLAYER')
   await expect(page.locator('#oneplayer')).toBeVisible()
   await expect.poll(() => labels(page, 'onePlayer')).toContain('PROVING GROUND')
-  const plate = await thirdPlate(page)
+  const plate = await plateOf(page, 'oneplayer', 2)
 
   // The plate's art is the same however the row is lit, and only the letters
   // change shade with the light (CHARS2 to CHARS2L, 0x428DBD). So what differs
   // between the row unlit and lit IS the word as it was drawn.
   await lightBar(page, 'LOAD GAME', 'onePlayer')
-  const unlit = await settledBand(page, plate)
+  const unlit = await settledBand(page, 'oneplayer', plate)
   await lightBar(page, 'PROVING GROUND', 'onePlayer')
-  const lit = await settledBand(page, plate)
+  const lit = await settledBand(page, 'oneplayer', plate)
   const word = changedColumns(unlit, lit, plate.width)
 
   // Every letter of the owner's word stands apart from the next, `[play]`,
@@ -247,6 +300,69 @@ test('PROVING GROUND is drawn whole on the third plate', async ({ app }) => {
   // A local picture for a reviewer to look at, under `test-results/`, which is
   // not kept in the repo. The assertions above are the paint check.
   await page.locator('#op-screen').screenshot({ path: test.info().outputPath('one-player.png') })
+
+  expect(app.errors()).toEqual([])
+})
+
+test('OPTIONS opens on a real click: AUDIO, CONTROLS and CREDITS, all three dark', async ({ app }) => {
+  const { page } = app
+  // The menu settled with its light on the top bar, so the click below has a
+  // walk to make (`lightBar` waits out the entrance and the flip).
+  await lightBar(page, 'ONE PLAYER')
+
+  // A real pointer on the main menu's third bar: OPTIONS is the item whose
+  // action 1 goes to screen 2 (`frontend/fifty-two-menus.md`, record 1 item 2).
+  // The click walks the light there and chooses it when it arrives
+  // (ui/mouseRows.ts).
+  const optionsBar = await rowOnPage(page, 'menu', 2)
+  await page.mouse.click(optionsBar.x, optionsBar.y)
+  await expect(page.locator('#options')).toBeVisible()
+  await expect(page.locator('#menu')).toBeHidden()
+
+  // fetext 21, 22 and 23: record 2's own items, at the offsets 0x42F120 fixes
+  // up for screens 1 and 2 (`frontend/fifty-two-menus.md`, `frontend/menus.js`).
+  await expect.poll(() => labels(page, 'options')).toEqual(['AUDIO', 'CONTROLS', 'CREDITS'])
+
+  // The keys walk all three and wrap at both ends: the kind-1 machine's up and
+  // down arms (0x42a739, 0x42a8a9, `frontend/notes.md`).
+  await lightBar(page, 'AUDIO', 'options')
+  await nudge(page, 'menuDown', 'options')
+  expect(await selection(page, 'options')).toBe(1)
+  await nudge(page, 'menuDown', 'options')
+  expect(await selection(page, 'options')).toBe(2)
+  await nudge(page, 'menuDown', 'options')
+  expect(await selection(page, 'options'), 'down from the bottom wraps to the top').toBe(0)
+  await nudge(page, 'menuUp', 'options')
+  expect(await selection(page, 'options'), 'up from the top wraps to the bottom').toBe(2)
+
+  // DARK, on the canvas: a bar with nothing behind it is written in the dark
+  // shade whether it is lit or not, so AUDIO's plate reads the same with the
+  // light on it and off it — where a live bar's letters change shade
+  // (CHARS2 to CHARS2L, 0x428DBD; the PROVING GROUND spec above).
+  const audio = await plateOf(page, 'options', 0)
+  await lightBar(page, 'AUDIO', 'options')
+  const lit = await settledBand(page, 'options', audio)
+  await lightBar(page, 'CREDITS', 'options')
+  const unlit = await settledBand(page, 'options', audio)
+  expect(changedColumns(unlit, lit, audio.width).right, 'AUDIO stays dark when lit').toBe(-1)
+
+  // …and choosing one, by key or by a real click, goes nowhere.
+  await tap(page, 'menuSelect')
+  await expect(page.locator('#options'), 'CREDITS leads nowhere yet').toBeVisible()
+  const audioRow = await rowOnPage(page, 'options', 0)
+  await page.mouse.move(audioRow.x, audioRow.y)
+  await expect.poll(() => selection(page, 'options'), { message: 'hover on AUDIO' }).toBe(0)
+  const controls = await rowOnPage(page, 'options', 1)
+  await page.mouse.click(controls.x, controls.y)
+  await expect.poll(() => selection(page, 'options'), { message: 'the click walks to CONTROLS' }).toBe(1)
+  await expect(page.locator('#options'), 'a dark bar leads nowhere').toBeVisible()
+
+  // Off the rows, so a parked pointer pulls no light on the menu, then BACK:
+  // ESC on a screen with no parent of its own goes to record 1, the main menu
+  // (`frontend/escape-and-pause.md`, 0x47ECC0).
+  await page.mouse.move(0, 0)
+  await tap(page, 'menuBack')
+  await expect(page.locator('#menu')).toBeVisible()
 
   expect(app.errors()).toEqual([])
 })
@@ -277,24 +393,8 @@ test('a real click on PROVING GROUND opens the map, with no save before or after
     await lightBar(page, 'NEW GAME', 'onePlayer')
     expect(await saves(), 'the profile starts with no save').toBe(0)
 
-    /** Where a canvas pixel is on the page: `object-fit: contain` centres the
-     * canvas in a box of another shape (ui/mouseRows.ts). */
-    const onPage = (x: number, y: number): Promise<{ x: number; y: number }> =>
-      page.evaluate(
-        (at) => {
-          const canvas = document.getElementById('op-screen') as HTMLCanvasElement
-          const box = canvas.getBoundingClientRect()
-          const scale = Math.min(box.width / canvas.width, box.height / canvas.height)
-          return {
-            x: box.left + (box.width - canvas.width * scale) / 2 + at.x * scale,
-            y: box.top + (box.height - canvas.height * scale) / 2 + at.y * scale
-          }
-        },
-        { x, y }
-      )
-    const plate = await thirdPlate(page)
-    const third = await onPage(plate.x + PLATE_WIDTH / 2, plate.y + plate.height / 2)
-    const first = await onPage(plate.x + PLATE_WIDTH / 2, plate.y + plate.height / 2 - 2 * plate.height)
+    const third = await rowOnPage(page, 'oneplayer', 2)
+    const first = await rowOnPage(page, 'oneplayer', 0)
 
     // Hovering lights it, a bar at a time, the way every row does.
     await page.mouse.move(third.x, third.y)
