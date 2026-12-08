@@ -1,5 +1,6 @@
 // PHASE 002 (app) — the chase camera, where it is hard to see and easy to
-// break: going into the water.
+// break: going into the water; and the BARREL CAM a pillbox's guns are aimed
+// from.
 //
 // A swimming pig hangs SWIM_SINK below the surface, and the frame the water
 // mask concedes it is swimming, it drops that whole distance at once — on
@@ -13,7 +14,7 @@ import path from 'node:path'
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
-import { press, release, warp } from '../controller'
+import { chooseSkill, hold, press, release, swapMap, tap, warp } from '../controller'
 import { TILE_STEP, parsePmg } from '../../src/lib/formats/pmg'
 import { parsePtg } from '../../src/lib/formats/ptg'
 import { buildWaterMask } from '../../src/lib/game/watermask'
@@ -22,6 +23,11 @@ import { parsePog } from '../../src/lib/formats/pog'
 import { ObstacleField } from '../../src/lib/game/obstacles'
 import { SWIM_SINK, WALL_CLIMB } from '../../src/lib/game/locomotion'
 import { openBattle } from '../load'
+import { barrelHinge, barrelOfRecord, carrierHeading } from '../../src/lib/game/barrel'
+import { BARREL_CAM_AHEAD } from '../../src/lib/game/barrelCam'
+import { levelLean } from '../../src/lib/game/hullLean'
+import { boxOf } from '../../src/lib/game/obstacles'
+import { provingGroundObjects } from '../../src/lib/game/provingGround'
 
 /**
  * How far the camera holds itself ABOVE the acting pig, once it has stopped
@@ -133,4 +139,91 @@ test('the camera holds a swimming pig up by its whole sink', async ({ app }) => 
   // opaque, and from below it is the whole picture.
   const waterline = -shore.query.surface(shore.x, shore.z + 5 * TILE_STEP)
   expect(lowest, 'camera stayed above the waterline').toBeGreaterThan(waterline)
+})
+
+/** What the barrel cam test asks of the debug surface: the app's own `pow.debug`. */
+interface ViewDebug {
+  view(): string
+  camera(): { x: number; y: number; z: number }
+  facing(): { x: number; y: number; z: number }
+  shelter(): { inside: number | null; doorway: number | null; drawn: boolean }
+}
+
+type Page = import('@playwright/test').Page
+const viewOf = (page: Page): Promise<string> =>
+  page.evaluate(() => (window as unknown as { pow: { debug: ViewDebug } }).pow.debug.view())
+const cameraOf = (page: Page): Promise<{ x: number; y: number; z: number }> =>
+  page.evaluate(() => (window as unknown as { pow: { debug: ViewDebug } }).pow.debug.camera())
+const facingOf = (page: Page): Promise<{ x: number; y: number; z: number }> =>
+  page.evaluate(() => (window as unknown as { pow: { debug: ViewDebug } }).pow.debug.facing())
+const shelterOf = (page: Page): Promise<{ inside: number | null; doorway: number | null }> =>
+  page.evaluate(() => (window as unknown as { pow: { debug: ViewDebug } }).pow.debug.shelter())
+
+test('down the sights in a pillbox the view is the barrel cam, mode 0x11', async ({ app }) => {
+  const { page } = app
+  await openBattle(page)
+  expect(await swapMap(page, 'PROVING')).toBe(true)
+
+  // In through its door, the way e2e/002/barrel.spec.ts gets in: up against
+  // its face, facing in (objects/door-scan.md, 0x46CB09).
+  const pillbox = provingGroundObjects().find((one) => one.name === 'PILLBOX')
+  if (!pillbox) throw new Error('the proving ground places no PILLBOX')
+  const box = boxOf(pillbox)
+  const reach = box.halfX + 40
+  const at = { x: box.x + Math.cos(box.turn) * reach, z: box.z - Math.sin(box.turn) * reach }
+  await warp(page, at.x, at.z, Math.atan2(box.x - at.x, box.z - at.z))
+  await expect.poll(() => shelterOf(page).then((one) => one.doorway), { timeout: 4000 }).toBe(pillbox.id)
+  await tap(page, 'enter')
+  await expect
+    .poll(() => shelterOf(page).then((one) => one.inside), { timeout: 6000, message: 'he never got in' })
+    .toBe(pillbox.id)
+  expect(await chooseSkill(page, 45), 'the HMG is not in the pillbox menu').toBe(true)
+
+  // exe: weapons/fire/barrel-cam.md — the aim view held with 45 is mode 0x11
+  // (0x492E46), never the rifle cam the hand guns take.
+  await press(page, 'aimMode')
+  try {
+    await expect.poll(() => viewOf(page), { message: 'the barrel cam' }).toBe('barrel')
+
+    // exe: barrel-cam.md — it glides a third of the gap a frame onto 0xA0 in
+    // front of the barrel's hinge (0x4405D0, the barrel body's own position)
+    // along the pig's facing, which in a building is the building's
+    // (0x4401AB), at the hinge's height (0x4A4181..0x4A4227); objects/barrels.md
+    // row 2 at 0x4C2D60 hangs the hinge 320 forward and 96 up.
+    const row = barrelOfRecord('PILLBOX')
+    if (!row) throw new Error('a pillbox carries a barrel')
+    const hinge = barrelHinge({ x: box.x, y: (box.top + box.bottom) / 2, z: box.z }, box.turn, row, levelLean())
+    const heading = carrierHeading(box)
+    const spot = {
+      x: hinge.x + Math.sin(heading) * BARREL_CAM_AHEAD,
+      // The scene is Y-up and its z is the game's negated (three/chase.ts).
+      y: -hinge.y,
+      z: -(hinge.z + Math.cos(heading) * BARREL_CAM_AHEAD)
+    }
+    await page.waitForTimeout(1500)
+    const camera = await cameraOf(page)
+    expect(Math.abs(camera.x - spot.x), 'camera x').toBeLessThan(4)
+    expect(Math.abs(camera.y - spot.y), 'camera height').toBeLessThan(4)
+    expect(Math.abs(camera.z - spot.z), 'camera z').toBeLessThan(4)
+    // …looking the way the pillbox points, level: 45 comes up level
+    // (objects/barrels.md, 0x46927C), and the pitch follows the aim (0x4A42BE).
+    const level = await facingOf(page)
+    expect(level.x, 'facing x').toBeCloseTo(Math.sin(heading), 2)
+    expect(level.z, 'facing z').toBeCloseTo(-Math.cos(heading), 2)
+    expect(Math.abs(level.y), 'facing level').toBeLessThan(0.02)
+
+    // Aiming up tilts the look, a sixth of the way a frame, and the camera
+    // itself does not rise with the barrel (0x4A41F5, 0x4A42A7..0x4A42FE).
+    await hold(page, 'aimUp', 1500)
+    await expect
+      .poll(() => facingOf(page).then((one) => one.y), { message: 'the look never tilted up' })
+      .toBeGreaterThan(0.2)
+    const raised = await cameraOf(page)
+    expect(Math.abs(raised.y - spot.y), 'the camera rose with the barrel').toBeLessThan(4)
+  } finally {
+    await release(page, 'aimMode')
+  }
+  await expect.poll(() => viewOf(page)).not.toBe('barrel')
+
+  expect(app.errors()).toEqual([])
 })

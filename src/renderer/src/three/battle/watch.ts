@@ -3,6 +3,7 @@
 
 import { unseen } from '../../../../lib/game/snapshot'
 import { aimRadians } from '../../../../lib/game/aim'
+import { barrelCamFor } from '../../../../lib/game/barrelCam'
 import { originY } from '../../../../lib/game/body'
 import { weaponLayer } from '../../../../lib/game/controls'
 import { HandRow } from '../../../../lib/game/handRow'
@@ -142,6 +143,21 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
     // A pig in a shelter or under a disguise is not drawn, here as anywhere.
     soldier.node.visible = shot === undefined || !unseen(shot)
     state.lastView = 'press'
+    return
+  }
+  // THE BARREL CAM: the aim view held with a pillbox's 45 or 46 is the exe's
+  // mode 0x11, not the rifle cam the other guns take (0x492E46,
+  // `weapons/fire/barrel-cam.md`): out past the barrel's muzzle, looking the
+  // way the barrel points (lib/game/barrelCam.ts, three/chase.ts `barrel`).
+  // With no barrel to stand off the exe's handler returns before it moves
+  // anything (0x4A3F23), and so does this.
+  const sighted = acting && state.now.scoped ? pigShot(core, soldier.pig.id) : undefined
+  if (sighted !== undefined && barrelCamFor(sighted.holding)) {
+    const hinge = state.now.hinge
+    if (hinge !== null) chase.barrel(hinge, drawnStance(core, soldier).heading, state.now.aimAngle, delta)
+    // A pig in a shelter is not drawn, here as anywhere.
+    soldier.node.visible = !unseen(sighted)
+    state.lastView = 'barrel'
     return
   }
   // A THROWN weapon has a camera of its own, and two of them — BOTH the exe's
