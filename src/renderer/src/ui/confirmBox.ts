@@ -1,6 +1,8 @@
-// PLAY TRAINING MISSION? — record 39, and it is the REAL kind-12 confirm box
-// now, every number and every sound the exe's own (`frontend/notes.md`, the
-// 2026-08-17 behaviour pass).
+// THE CONFIRM BOX — kind 12, the one layout the frontend asks every yes-or-no
+// question in, every number and every sound the exe's own
+// (`frontend/confirm-box.md`, the 2026-08-17 behaviour pass). Three of its
+// four records are built on it, each a `ConfirmRecord` below: the words are
+// the record's, the furniture and the motion the kind's.
 //
 // The box slides in from the UPPER RIGHT on two springs of its own — the
 // horizontal from 1224, the vertical from −150 — while the family's usual
@@ -15,18 +17,17 @@
 // The dial is a six-tick SLIDE whose middle frames are 16 px narrower, so the
 // window stands still and the motion lives inside the art: frame 0 is YES,
 // frame 6 is NO, and the only sound a move makes is the dial's own arrival
-// click. The box always opens on YES. It leaves the way it came — words
-// hidden first, the band back to its short plate, the dial parked in the
-// middle, the box turning back over — and the pieces launch out up and to
-// the right.
+// click. The box always opens on YES (0x42DCA0 zeroes the cursor on every
+// navigation). It leaves the way it came — words hidden first, the band back
+// to its short plate, the dial parked in the middle, the box turning back
+// over — and the pieces launch out up and to the right, whichever answer or
+// key it leaves on: YES, NO and ESC all navigate, and every navigation runs
+// the leave (0x42DE40).
 //
-// **The FORK is the exe's too** (0x42C37E): NO moves the campaign to
-// position 1 and launches, the same as YES launches position 0 — it does not
-// go back. Only ESC returns to the squad, which is `onBack`. Two deliberate
-// divergences, each small: ours lands on the squad after the skip rather
-// than straight in the mission (and autosaves — the original has no
-// autosave), and up/down toggle the answer the way left/right do, where the
-// exe's up/down arms are empty — every menu here answers the keyboard.
+// What YES, NO and ESC DO is the record's, and is the caller's to wire
+// (`main.ts`). One deliberate divergence, small: up/down toggle the answer
+// the way left/right do, where the exe's up/down arms are empty — every menu
+// here answers the keyboard.
 
 import { loadFrontend, SCREEN, feText } from './barScreen'
 import { byId } from './dom'
@@ -46,10 +47,42 @@ import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { reportFailure } from '../failures/report'
 import { drawParticles, tickParticles } from './particles/list'
 
-/** fetext: the question and its two answers, record 39's own block. */
-const QUESTION_TEXT = 141
-const YES_TEXT = 142
-const NO_TEXT = 143
+/** A fetext string's index. */
+type FeTextIndex = Parameters<typeof feText>[0]
+
+/**
+ * One kind-12 record: the canvas it paints on, its three words, and what a
+ * failure to load it is called. The words are the record's own block of the
+ * string chain 0x42F120 builds — its title, then its two items — read with
+ * the chain's fix-ups by `frontend/menus.js` (`frontend/confirm-box.md`,
+ * `frontend/fifty-two-menus.md`).
+ */
+export interface ConfirmRecord {
+  canvas: string
+  /** fetext: the record's title, then its two items, YES and NO. */
+  text: { question: FeTextIndex; yes: FeTextIndex; no: FeTextIndex }
+  name: string
+}
+
+/** Record 24, REALLY QUIT? — ESC on the squad (0x47ECE1 → 0x47ED73). */
+export const REALLY_QUIT: ConfirmRecord = {
+  canvas: 'reallyquit-screen',
+  text: { question: 87, yes: 88, no: 89 },
+  name: 'REALLY QUIT?'
+}
+/** Record 39, PLAY TRAINING MISSION? — START MISSION at position 0. */
+export const TRAINING: ConfirmRecord = {
+  canvas: 'ask-screen',
+  text: { question: 141, yes: 142, no: 143 },
+  name: 'the training question'
+}
+/** Record 43, REALLY QUIT APP? — QUIT APPLICATION (record 1's item 3,
+ * action 1 to 43), and ESC on the main menu (0x47ECFC). */
+export const REALLY_QUIT_APP: ConfirmRecord = {
+  canvas: 'quitapp-screen',
+  text: { question: 148, yes: 149, no: 150 },
+  name: 'REALLY QUIT APP?'
+}
 
 /** The `yesno` box's frames: six of the turn-over, then the settled `yes`. */
 const BOX_FRAMES = ['yesno01', 'yesno02', 'yesno03', 'yesno04', 'yesno05', 'yesno06', 'yes']
@@ -130,9 +163,9 @@ const LAYOUT = {
 const TICK_MS = FRAME_SECONDS * 1000
 const MOST_TICKS = 4
 
-export type AskTrainingLayout = typeof LAYOUT
+export type ConfirmLayout = typeof LAYOUT
 
-const cloneLayout = (): AskTrainingLayout => ({
+const cloneLayout = (): ConfirmLayout => ({
   arm: { ...LAYOUT.arm },
   band: { ...LAYOUT.band },
   info: { ...LAYOUT.info },
@@ -145,7 +178,7 @@ const cloneLayout = (): AskTrainingLayout => ({
   }
 })
 
-export interface AskTrainingScreen {
+export interface ConfirmBox {
   load(): Promise<void>
   leave(): void
   enter(): void
@@ -153,18 +186,21 @@ export interface AskTrainingScreen {
   labels(): string[]
   values(): (string | null)[]
   flipping(): boolean
-  layout: AskTrainingLayout
+  layout: ConfirmLayout
 }
 
-export function initAskTraining(handlers: {
-  /** Play the training ground. */
-  onYes: () => void
-  /** Skip it — the campaign steps past position 0 unrewarded (0x42C37E). */
-  onNo: () => void
-  /** ESC — the one way back to the squad. */
-  onBack: () => void
-}): AskTrainingScreen {
-  const canvas = byId<HTMLCanvasElement>('ask-screen')
+export function initConfirmBox(
+  record: ConfirmRecord,
+  handlers: {
+    /** The record's YES, once the box has left. */
+    onYes: () => void
+    /** The record's NO, once the box has left. */
+    onNo: () => void
+    /** ESC, once the box has left. */
+    onBack: () => void
+  }
+): ConfirmBox {
+  const canvas = byId<HTMLCanvasElement>(record.canvas)
   const layout = cloneLayout()
   canvas.width = SCREEN.width
   canvas.height = SCREEN.height
@@ -277,9 +313,13 @@ export function initAskTraining(handlers: {
     band.tick()
 
     // The words: pinned hidden while anything is still moving, then counted
-    // down; `phase` follows the box, which is the screen's own gate.
-    if (phase === 'arriving' && box.frame() === BOX_LANDED && xHome && yHome) {
-      phase = 'here'
+    // down; `phase` follows the box, which is the screen's own gate. The
+    // latch fires from 'arriving' alone (a click-chosen leave is not undone),
+    // and the countdown runs on every tick the box stands still, not only on
+    // the tick it latches — or the words never come up, and with them the
+    // pointer's boxes.
+    if (box.frame() === BOX_LANDED && xHome && yHome) {
+      if (phase === 'arriving') phase = 'here'
       fade = Math.max(0, fade - FADE_IN)
     } else {
       fade = FADE_HIDDEN
@@ -367,14 +407,14 @@ export function initAskTraining(handlers: {
 
     // The WORDS, gated by the fade — a hide flag, not an alpha (0x4318AB).
     if (fade < FADE_SHOWS) {
-      const title = feText(QUESTION_TEXT)
+      const title = feText(record.text.question)
       lit.draw(
         context,
         title,
         centred(lit, title, layout.text.title.x + xOff, layout.text.title.width),
         layout.text.title.y
       )
-      const answers = [feText(YES_TEXT), feText(NO_TEXT)]
+      const answers = [feText(record.text.yes), feText(record.text.no)]
       answers.forEach((answer, i) => {
         const font = selection === i ? lit : plain
         if (!font) return
@@ -427,7 +467,7 @@ export function initAskTraining(handlers: {
         plain = shared.plain
         art = sprites
       } catch (error) {
-        reportFailure('loading the training question', error)
+        reportFailure(`loading ${record.name}`, error)
         return
       }
       loaded = true
@@ -454,7 +494,7 @@ export function initAskTraining(handlers: {
       run(true)
     },
     selected: () => selection,
-    labels: () => [feText(YES_TEXT), feText(NO_TEXT)],
+    labels: () => [feText(record.text.yes), feText(record.text.no)],
     values: () => [null, null],
     flipping: () => phase !== 'here',
     layout

@@ -89,8 +89,8 @@ first (`000/foundation.spec.ts` before `000/model-viewer.spec.ts`).
 - Folders from `001/` up are engine milestones — things a player could point
   at; parsers rendering a debug pig do not count. `001/` is the game's frame:
   the main menu, which IS the original screen — its art, its letters, its
-  four labels (ONE PLAYER → the battle, QUIT APPLICATION → quits; the
-  phase-000 browsers hang off the remake's own F1, since the original has no
+  four labels (ONE PLAYER → the battle, QUIT APPLICATION → REALLY QUIT APP?,
+  whose YES quits; the phase-000 browsers hang off the remake's own F1, since the original has no
   such screen). `002/` is the first
   battle slice: the Game domain model (players, squads, turn rotation — the
   half of it that needs a real map to read) and the

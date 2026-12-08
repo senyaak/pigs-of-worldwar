@@ -5,22 +5,13 @@
   The OPTIONS screen itself (record 2) is BUILT, `ui/options.ts`, and so
   are VOLUME CONTROL behind its AUDIO bar (`ui/volumeControl.ts`),
   CONTROLLER SETUP behind CONTROLS (`ui/controllerSetup.ts`) and CREDITS
-  behind CREDITS (`ui/credits.ts`, [menu.md](../facts/menu.md)).
+  behind CREDITS (`ui/credits.ts`, [menu.md](../facts/menu.md)). The
+  ESCAPE chain is BUILT whole: the mission's PAUSE (`ui/pauseMenu.ts`) and
+  the frontend's REALLY QUIT? and REALLY QUIT APP? (`ui/confirmBox.ts`,
+  [menu.md](../facts/menu.md)).
   - **CONTROLLER SETUP's rest** (senyaak/pigs-of-worldwar#100): a rebind
     taking effect in a battle, once the battle drives on the sixteen
     bindings (senyaak/pigs-of-worldwar#697, the pad's buttons
     senyaak/pigs-of-worldwar#802); the bindings riding the save, and the
     exe's LOAD keeping rebound keys over the saved ones (0x42C4E2), with
     senyaak/pigs-of-worldwar#696; the poster's roll to frame 3, senyaak/pigs-disasm#595.
-  - **The ESCAPE chain**: frontend ESC → REALLY QUIT? (24) from the squad,
-    REALLY QUIT APP? (43) from the main menu (kind 19 IS the app-quit
-    code); **in a MISSION esc is the PAUSE binding** — and that half is
-    BUILT (2026-08-19): the game's own pause, sim frozen, sound suspended,
-    "-GAME PAUSED-" gtext 173 over CONTINUE / MASTER VOLUME / SFX VOLUME /
-    **SPEECH** / ABORT, the in-mission volume tweaks touching only the
-    engine, ABORT asking ARE YOU SURE? on NO. `lib/game/pauseMenu.ts`,
-    `ui/pauseMenu.ts`, `e2e/002/pause.spec.ts`. **The fourth row is SPEECH
-    (175), not PIG VOICES (240)** — an earlier reading of this line said
-    the latter and 240 has no reader in `.text` at all. What is still the
-    FRONTEND's half — REALLY QUIT? and REALLY QUIT APP? — can reuse the
-    kind-12 confirm module.
