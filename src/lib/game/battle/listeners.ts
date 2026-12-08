@@ -19,11 +19,15 @@ export const listen = (core: BattleCore): void => {
   const sideOf = (pig: Pig): number => game.players.findIndex((player) => player.pigs.includes(pig))
   core.bus.on(
     handling({
-      killed: ({ pig }) => {
+      killed: ({ pig, drowned }) => {
         const dead = everyone().find((one) => one.id === pig)
         if (!dead) return
         if (game.currentPlayer.pigs.includes(dead)) state.tally.losses++
         else state.tally.kills++
+        // …and the acting side's own the turn-end pass would find dying,
+        // `[0x537F0C]`: not a corpse in the water, which marks itself
+        // (0x4977DF; `damage/dying-body.md`; lib/game/sargeMultiplayer.ts).
+        if (game.currentPlayer.pigs.includes(dead) && drowned !== true) state.passTally.found++
         // …and the acting pig's own kills and damage dealt
         // (lib/game/scoreboard.ts, 0x467E11..0x467E38).
         core.scoreboard.killed(game.currentPig, sideOf(game.currentPig), sideOf(dead), dead.health)
@@ -33,6 +37,9 @@ export const listen = (core: BattleCore): void => {
       hurt: ({ pig, amount }) => {
         const hurt = everyone().find((one) => one.id === pig)
         if (!hurt) return
+        // The damage it has taken this turn, `[pig+0x1AC]`, which the turn-end
+        // pass reads (0x467ECA; lib/game/sargeMultiplayer.ts).
+        if (amount > 0) state.passTally.hurt.add(pig)
         core.scoreboard.hurt(game.currentPig, sideOf(game.currentPig), sideOf(hurt), amount)
       },
       // **A BLOW ON THE ACTING PIG ENDS ITS TURN — the mine's answer.**

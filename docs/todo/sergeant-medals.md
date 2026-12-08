@@ -30,8 +30,8 @@ the section, which is one lower and is what the exe's call sites pass.
 | 10 | the same, action kind 8 (0x4A7A53) | **built** — a MEDAL for doing it IN TIME — "a big fat medal" |
 | 11 | start of the player's turn, enemy down to its last pig, a medal command live — once a battle, then one turn in four | **built** — there may be things lying about, medals included |
 | 12 | the same, a PROPOINT on the map | **built** — collect medals or you will not be promoted |
-| 13+14 | the clock running out, ONE pool of sixteen — **MULTIPLAYER ONLY** | "tick tock, get a move on" / "time is of the essence" |
-| 15..21 | MULTIPLAYER, by nation: 1..4 praise, 5..8 commiseration | 16 confirmed as praise; the other six unheard |
+| 13+14 | the clock running out, ONE pool of sixteen — **MULTIPLAYER ONLY** | **built** — "tick tock, get a move on" / "time is of the essence" |
+| 15..21 | MULTIPLAYER, by the acting pig's SKIN: 1..4 praise, 5..8 commiseration | **built** — 16 confirmed as praise; the other six unheard |
 | 22 | **the exe's front-end arm** | **NOT an idle nag — the MEDAL CEREMONY on the squad screen after a mission**, played over the award animation |
 
 **The ear found a SYSTEM the reader had missed: there is a MEDAL ECONOMY, and
@@ -82,14 +82,11 @@ where the code is.
   round, and the count gates and the training and multiplayer exits are
   missing — written as a `[gap]` in
   [../facts/sergeant-turn-start.md](../facts/sergeant-turn-start.md).
-- **13+14 — MULTIPLAYER ONLY**, and that is read rather than assumed
-  (`[0x5206F0] > 1` at 0x4915E9). The window is ten to six seconds left on a
-  turn limit over fifteen seconds, once a turn, out of a pool of sixteen. It
-  belongs with the net work, not with the campaign.
-- **15..21** — multiplayer, one file a nation.
+- **13+14 and 15..21 are BUILT**: the clock's line and the nation's praise
+  and commiseration in a game of more than one player
+  ([../facts/sergeant-multiplayer.md](../facts/sergeant-multiplayer.md)).
 
-So the sergeant is FINISHED for the single-player campaign as it stands today:
-what is left of him is either the medal economy or the network.
+So what is left of him is the medal economy: 22, and the 02/04 gap.
 
 **The gate on 01 and 03 is worth remembering before judging the others**: the
 praise is refused unless your side leads on TOTAL TEAM HEALTH, so it is not

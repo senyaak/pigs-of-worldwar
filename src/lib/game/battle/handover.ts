@@ -19,6 +19,7 @@ import { watchable } from './ending'
 import { hintField } from './hintField'
 import { enterMissedTurn } from './missedTurn'
 import { standing } from './sargeBeat'
+import { nationAtTurnStart } from './sargeMultiplayer'
 
 /**
  * **THE CARD GOES UP** — the exe's mode 4 entry (0x4911e0), run once a turn,
@@ -68,9 +69,14 @@ export const announceTurn = (core: BattleCore): void => {
   // (`0x43BB10() == 3`, 0x497FDC). So a hint owed waits for a turn he is
   // quiet at, its latch with it, and the stream is not touched.
   if (!state.speechOn || state.sargeSpeaking) return
+  // **A game of more than one player has an arm of its own** (0x497FF6): the
+  // acting side praised in its own nation's file, and neither hint nor goad
+  // (lib/game/battle/sargeMultiplayer.ts).
   const said =
-    sargeHint(hintField(core), state.sargeHints, core.random) ??
-    sargeAtTurnStart(!computerTurn(), standing(core), core.random, state.sargeLines)
+    game.playerCount > 1
+      ? nationAtTurnStart(core, standing(core))
+      : (sargeHint(hintField(core), state.sargeHints, core.random) ??
+        sargeAtTurnStart(!computerTurn(), standing(core), core.random, state.sargeLines))
   if (said) emit({ kind: 'sergeant', section: said.section, line: said.line })
 }
 
@@ -250,6 +256,11 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   state.clockHold = ClockHold.Down
   state.struck = false
   state.minesLaid = 0
+  // …and the sergeant's two bytes of the turn, the clock's line and the
+  // end-of-turn remark's (`Game::NextTurn`, 0x48F75F, 0x48F759;
+  // lib/game/sargeMultiplayer.ts).
+  state.sargeClock.said = false
+  state.sargeSpoken = false
   // …and every turn starts on mode 4's blade row (`Game::NextTurn`, 0x48FB2E;
   // lib/game/handRow.ts).
   state.handRow = TURN_ROW
