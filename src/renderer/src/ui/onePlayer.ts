@@ -19,6 +19,7 @@
 import { byId } from './dom'
 import { feText, initBarScreen } from './barScreen'
 import type { BarScreen } from './barScreen'
+import { FrontendKind } from './particles/kinds'
 
 /** fetext indices: the title, then the exe's two bars under it — screen 14's
  * own consecutive block, which is the ordinary case the string chain gets right. */
@@ -48,9 +49,9 @@ export function initOnePlayer(handlers: {
     canvas: byId<HTMLCanvasElement>('op-screen'),
     title: () => feText(TITLE_TEXT),
     onBack: handlers.onBack,
-    // Record 14 wears kind 1, the main menu's, and the ambient steam crosses
-    // every screen of that kind (ui/particles/list.ts).
-    ambientSteam: true,
+    // Record 14 wears kind 1, the main menu's: the ambient steam crosses and
+    // the sparkles glint on every screen of that kind (ui/particles/list.ts).
+    kind: FrontendKind.Machine,
     bars: [
       {
         label: () => feText(NEW_GAME_TEXT),

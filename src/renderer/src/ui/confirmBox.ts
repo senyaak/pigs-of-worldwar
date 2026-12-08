@@ -46,6 +46,7 @@ import type { Bank } from '../audio/bank'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { reportFailure } from '../failures/report'
 import { drawParticles, tickParticles } from './particles/list'
+import { FrontendKind } from './particles/kinds'
 
 /** A fetext string's index. */
 type FeTextIndex = Parameters<typeof feText>[0]
@@ -440,7 +441,7 @@ export function initConfirmBox(
     // own update and paints it over itself (ui/particles/list.ts).
     for (let i = 0; i < due; i++) {
       advance()
-      tickParticles({ settled: phase !== 'leaving', ambientSteam: false })
+      tickParticles({ settled: phase !== 'leaving', kind: FrontendKind.Confirm })
     }
     draw()
     const context = canvas.getContext('2d')

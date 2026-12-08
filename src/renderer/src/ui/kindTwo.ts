@@ -59,6 +59,7 @@ import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { Shade } from '../../../lib/game/textShade'
 import { reportFailure } from '../failures/report'
 import { drawParticles, tickParticles } from './particles/list'
+import { FrontendKind } from './particles/kinds'
 
 /** What the kind-2 loader arm (0x422270) decompresses, less the pieces this
  * kind's own arm never blits. `pigbkpc1` is the backdrop every screen sits
@@ -508,12 +509,14 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     ticked += due * TICK_MS
     if (due > MOST_TICKS) due = MOST_TICKS
     // Every frontend screen pumps the frontend's one particle list after its
-    // own update and paints it over itself (ui/particles/list.ts).
+    // own update and paints it over itself (ui/particles/list.ts). Records 3
+    // and 16 both wear kind 2 (`frontend/fifty-two-menus.md`), so both glint
+    // at kind 2's points and neither is crossed by the steam (0x419320).
     for (let i = 0; i < due; i++) {
       advance()
       tickParticles({
         settled: driveOn.phase() !== 'leaving' && driveOn.phase() !== 'gone',
-        ambientSteam: false
+        kind: FrontendKind.Team
       })
     }
     draw()

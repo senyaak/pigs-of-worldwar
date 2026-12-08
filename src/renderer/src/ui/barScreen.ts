@@ -56,6 +56,7 @@ import { trackRows } from './mouseRows'
 import { reportFailure } from '../failures/report'
 import { drawParticles, loadParticles, spawnSparks, tickParticles } from './particles/list'
 import { menuSparks } from './particles/sparks'
+import type { FrontendKind } from './particles/kinds'
 
 /** The frontend's own bank — 27 sounds, the menu's clicks among them. */
 const FRONTEND_SOUNDS = 'FESounds/Fesounds.srl'
@@ -409,9 +410,11 @@ export function initBarScreen(config: {
    * exe's per-screen table, and only the main menu's entry is claimed
    * (`entrance.ts`). Left out, the screen is simply there. */
   entersFrom?: number
-  /** Whether this screen is of the MAIN MENU's kind, the one the ambient
-   * steam crosses (ui/particles/list.ts). Left out, no steam of its own. */
-  ambientSteam?: boolean
+  /** The layout this screen's record wears — kind 1 for the machine, 2 for
+   * MULTI-PLAYER — which the particle list's ambient arms read: the steam
+   * crosses kind 1, and the sparkles glint at the kind's own points
+   * (ui/particles/list.ts). */
+  kind: FrontendKind
   /** The back key, where the screen has somewhere to go back to. */
   onBack?: () => void
   /** F1, the remake's own asset browsers. */
@@ -863,7 +866,7 @@ export function initBarScreen(config: {
     // (0x42766F after the walker) — and a screen leaving is not settled.
     tickParticles({
       settled: driveOn.phase() !== 'leaving' && driveOn.phase() !== 'gone',
-      ambientSteam: config.ambientSteam === true
+      kind: config.kind
     })
 
     if (driveOn.phase() === 'gone' && leaving) {
