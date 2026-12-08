@@ -7,9 +7,9 @@
 // them ahead of the pig's own while it sits inside (0x468CA0), a shot spends
 // the GUN's cell (0x469857..), the aim is the barrel's `[bld+0xE2]` (0x46A960)
 // with the power gauge, and the shell leaves from the barrel's tip, 819 units
-// down BIGBAR's own x (0x47A082 → 0x440680 → 0x43EC90). 39 and 41 are built
-// (41's flight is unit/gasShell.spec.ts); the other four are each an issue of
-// their own on this mechanism.
+// down BIGBAR's own x (0x47A082 → 0x440680 → 0x43EC90). 39, 40 and 41 are
+// built (40's flight is unit/mineShell.spec.ts, 41's unit/gasShell.spec.ts);
+// the other three are each an issue of their own on this mechanism.
 
 import { test, expect } from '@playwright/test'
 
@@ -49,6 +49,7 @@ import { terrain } from './fixture'
 import { press } from './weapons/kit'
 
 const SHELL = SKILL.LONG_RANGE_SHELL
+const MINES = SKILL.MINE_SHELL
 const GAS = SKILL.GAS_SHELL
 const BIG_GUN = 1
 
@@ -167,23 +168,25 @@ function fireFrom({ indoors, gun }: Scene, pig: Pig): void {
 }
 
 test.describe("the BIG_GUN's magazine", () => {
-  test('a pig in a fresh gun sees 39 with three, 41 with one, then its own 58, then SKIP TURN', { tag: '@nodata' }, () => {
+  test('a pig in a fresh gun sees 39 with three, 40 and 41 with one, then its own 58, then SKIP TURN', { tag: '@nodata' }, () => {
     const at = scene()
     seat(at, at.first)
     // exe: weapons/artillery.md § The gun owns the shells, 0x43F4B1 — the
     // BIG_GUN's arm of the constructor writes {39, 3} into the first cell of
-    // `[bld+0x84]`, and {41, 1} into the third, after 40's (not built);
+    // `[bld+0x84]`, {40, 1} into the second and {41, 1} into the third;
     // § The menu shows the gun's list, then the pig's — 0x468CA0 lists the
     // building's cells first, 0x468DEF keeps only 57..59 of the pig's own, and
     // 0x468F13 writes SKIP TURN last.
     expect(menuOf(at, at.first)).toEqual([
       { skill: SHELL, amount: 3 },
+      { skill: MINES, amount: 1 },
       { skill: GAS, amount: 1 },
       { skill: SKILL.AIR_STRIKE, amount: 1 }
     ])
-    expect(cellsShown(menuOf(at, at.first))).toEqual([SHELL, GAS, SKILL.AIR_STRIKE, SKILL.SKIP_TURN])
+    expect(cellsShown(menuOf(at, at.first))).toEqual([SHELL, MINES, GAS, SKILL.AIR_STRIKE, SKILL.SKIP_TURN])
     expect(buildingMagazine(BIG_GUN)).toEqual([
       { skill: SHELL, amount: 3 },
+      { skill: MINES, amount: 1 },
       { skill: GAS, amount: 1 }
     ])
   })
@@ -218,6 +221,7 @@ test.describe("the BIG_GUN's magazine", () => {
     // everyone: the next pig to climb in finds what the last one left.
     expect(menuOf(at, at.second)).toEqual([
       { skill: SHELL, amount: 2 },
+      { skill: MINES, amount: 1 },
       { skill: GAS, amount: 1 }
     ])
   })
@@ -230,6 +234,7 @@ test.describe("the BIG_GUN's magazine", () => {
     one.magazine[0].amount = 0
     expect(two.magazine).toEqual([
       { skill: SHELL, amount: 3 },
+      { skill: MINES, amount: 1 },
       { skill: GAS, amount: 1 }
     ])
   })

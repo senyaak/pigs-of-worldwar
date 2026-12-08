@@ -22,6 +22,11 @@
   but kind 4, the BIG_GUN's 41 GAS SHELL, which the map sends to the exit, slot
   16 (`TRAILLESS_KINDS`, `lib/game/rocketTrail.ts`; `three/grenades.ts`), and
   behind a pack let go (`three/jetpackArt.ts`).
+- `[exe]` **The MINE SHELL hangs it on its five children**, kind 38, which the
+  map gives none: its destructor makes a 0x14 parented on each, the ring's at
+  0x434A99 and the upright's at 0x434BBD (`weapons/cluster.md` § 40 ARTILLERY
+  CLUSTER). The remake lays it behind every kind-38 lob (`HUNG_TRAIL_KINDS`,
+  `lib/game/rocketTrail.ts`; `three/grenades.ts`).
 - `[gap]` **Kinds 34, 35 and 46** — the guided and homing missiles and the 15
   ROCKET's round — carry 0x14 too, hung 0xC8 off the projectile (0x4367AD,
   `weapons/missiles.md`); the remake still lays a gun round's trail behind

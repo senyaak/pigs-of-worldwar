@@ -116,6 +116,10 @@ export const SKILL = {
   /** …and its poison shell, which streams the POISON canister's clouds
    * (lib/game/gas.ts; `weapons/artillery.md` § The six shells). */
   GAS_SHELL: 41,
+  /** …and its MINE SHELL, whose five children are laid mines nobody owns
+   * (lib/game/grenade.ts, `MINE_LAYER`; `weapons/cluster.md` § 40 ARTILLERY
+   * CLUSTER). */
+  MINE_SHELL: 40,
   /** The tanks' three, fired only from a seat (lib/game/vehicles.ts,
    * `vehicleMagazine`): a TANK holds 47 and 48, an AM_TANK 48 and 49. */
   TANK_AIRBURST: 47,

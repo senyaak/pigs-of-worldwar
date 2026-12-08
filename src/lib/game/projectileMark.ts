@@ -83,6 +83,9 @@ export function lobMark(shot: Lobbed): string | null {
     return null
   }
   if (shot.doused) return null
+  // A MINE-LAYER in the air — the MINE SHELL's — is in state 3 once its
+  // arming is up, and prints the "!" a laid one does.
+  if (row.lays === true) return shot.age < fromExeFrames(row.arming) ? null : PARKED_MARK
   if (!FUSED_KINDS.has(row.kind)) return null
   if (shot.age < fromExeFrames(row.arming)) return null
   return String(countdownFigure(shot.fuse))
@@ -93,8 +96,9 @@ export function lobMark(shot: Lobbed): string | null {
  * and 39, the mine laid by skills 35/36, carry `[+0xA2]` = 1 (the note's § Which
  * projectiles are in state 1 or state 3, off 0x4C2030). Nothing while its arming
  * count of 25 runs (state 0), then a "!" — state 3 from 0x4369C6, right after
- * the L_MINETR click — until it plants at the turn's end. (The MINE SHELL's
- * children, the same kinds, are not built.)
+ * the L_MINETR click — until it plants at the turn's end. The MINE SHELL's
+ * children are the same kind and print the same, in the air (`lobMark`) and
+ * once down.
  */
 export const laidMark = (mine: Laid): string | null => (mine.arming > 0 ? null : PARKED_MARK)
 

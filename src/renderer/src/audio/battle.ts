@@ -820,8 +820,10 @@ export const BARREL_SOUND: Record<
   29: 'bazooka',
   30: 'bazooka',
   34: 'homing',
-  // 39 and 41, the BIG_GUN's shells: one arm, `L_ARTIL` at 100/100 (0x47B499).
+  // 39 and 41, the BIG_GUN's shells: one arm, `L_ARTIL` at 100/100 (0x47B499);
+  // 40's arm is its twin, the same sound (0x47B562).
   39: 'artillery',
+  40: 'artillery',
   41: 'artillery',
   // **46, the PILLBOX's FLAME THROWER, makes no report a round either**: its
   // arm (0x47B6B7..0x47B76C) plays no sound at all (`weapons/emplaced.md`),

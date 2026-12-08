@@ -30,7 +30,7 @@ import {
 } from './grenade'
 import { skipsOnWater } from './waterContact'
 import { sinkFor } from './waterSink'
-import { touchedPig } from './bodyTouch'
+import { LAUNCH_HOLD, pigTouching, touchedPig } from './bodyTouch'
 import type { Sweep } from './blastSweep'
 import { shoveLob } from './shellShove'
 import type { Lob, Lobbed } from './grenade'
@@ -45,7 +45,7 @@ import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
 import { clearsCarrier, shotAim, shotHeading } from './barrel'
 import type { Mounted } from './barrel'
-import { FRAME_SECONDS } from './ballistics'
+import { FRAME_SECONDS, fromExeFrames } from './ballistics'
 import type { Velocity } from './ballistics'
 import type { Touch } from './contactResponse'
 import { driftLob, endLobFrame, framesFlown, groundLob, lobLift } from './lobFlight'
@@ -110,7 +110,8 @@ export interface LobWorld extends BlastWorld {
   query: TerrainQuery
   obstacles: Obstruction
   /** What is buried in the ground: a thrown thing sets a mine off the same way a
-   * foot does (lib/game/mines.ts). */
+   * foot does (lib/game/mines.ts) — and a MINE-LAYER that comes to rest is
+   * handed over to it as a laid mine (`Lob.lays`). */
   mines: Mines
   /** The poison canister's stream (lib/game/gas.ts). Optional the way `fling`
    * is: a bare spec that throws no gas needs none. */
@@ -232,8 +233,9 @@ export interface Lobs {
  * the AIRBURST (0x433755), 32 the SUPER GRENADE (its arm leaves at 0x433033
  * into the airburst's after-loop stores, 0x433755 and 0x43375E), 42 the mortar
  * (0x433CC5), 48 the tank's airburst (0x435313) and 51 the tank's mortar
- * (0x4357EF); and 3 (0x4344EF, then 0x43485A and 0x434860), 5, 7, 39 and 41,
- * which no row here carries (`weapons/missiles.md` § Which shots one press
+ * (0x4357EF), 7 the MINE SHELL (0x434C4C, 0x434C55); and 3 (0x4344EF, then
+ * 0x43485A and 0x434860), 5, 39 and 41, which no row here carries
+ * (`weapons/missiles.md` § Which shots one press
  * reaches; the switch is 0x4328DE over the table at 0x435A6C). Every other
  * arm, the CLUSTER's and the SUPER AIRBURST's among them, hands it on.
  * Exported for its spec, which walks it against the exe's list.
@@ -266,6 +268,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   /** Which shot each pig's press goes to, and the chains behind them
    * (lib/game/shotChain.ts). */
   const chain = createShotChain<Lobbed>()
+  /** The MINE-LAYERS that came to rest this frame (`layDown`): out of the air
+   * without a blast, laid mines from now on. */
+  const down = new Set<Lobbed>()
   /**
    * `shot` has left the list: the destructor's tail (0x4357F9). A DOUSED one
    * goes there straight from the quiet flag's test (0x4328C9), past every arm,
@@ -341,7 +346,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         )
         if (!child) continue
         child.id = named++
-        child.owner = shot.owner
+        // The thrower is kept as the child's owner — except where the
+        // destructor pushes a NULL one, the MINE SHELL's (`Scatter.ownerless`,
+        // 0x434A33): its mines are nobody's.
+        if (row.scatter?.ownerless !== true) child.owner = shot.owner
         flying.push(child)
         made.push(child)
       }
@@ -396,6 +404,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // Its own row's physics material — the surface multiplies its half in.
     const row = lobOf(shot.skill)
     if (!row) return 'none'
+    if (row.lays) return stopOnBody(shot, wasY)
     if (row.contact) {
       const landed = contactLanding(shot, row)
       if (landed !== 'none') return landed
@@ -421,6 +430,62 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // stopped by one here, as before.
     if (touchedPig(shot, row, world.pigs()) !== null) return 'burst'
     return 'none'
+  }
+
+  /**
+   * A MINE-LAYER is stilled where it first touches and is a laid mine from
+   * then on (`Lob.lays`; `weapons/laid-charge-rest.md` § It stops dead at the
+   * first thing it touches): handed to the mines with its underside at
+   * `bottom` and its age, whose arming it has partly run in the air.
+   */
+  const layDown = (shot: Lobbed, bottom: number): void => {
+    shot.y = bottom
+    shot.vx = 0
+    shot.vy = 0
+    shot.vz = 0
+    world.mines.put({ x: shot.x, y: bottom, z: shot.z }, shot.age)
+    down.add(shot)
+  }
+
+  /**
+   * A MINE-LAYER against a BODY, every `LOB_STEP`: a box the map stands for
+   * or a pig. `Projectile::OnHit` stills it there with the same three calls the
+   * ground arm makes and takes no height (0x4384DF): it stays ON TOP of what it
+   * touched, and nothing goes off — the body handler's burst is state 2's
+   * alone (0x438462), and a mine-layer is in 0 or 3. A box puts it back where
+   * the step began, as it does every lob.
+   */
+  const stopOnBody = (shot: Lobbed, wasY: number): Landing => {
+    if (world.obstacles.stopper(shot.x, shot.y, shot.z) !== null) {
+      layDown(shot, wasY)
+      return 'settled'
+    }
+    const held = shot.age < fromExeFrames(LAUNCH_HOLD)
+    if (pigTouching(shot, shot.owner, held, world.pigs()) !== null) {
+      layDown(shot, shot.y)
+      return 'settled'
+    }
+    return 'none'
+  }
+
+  /**
+   * …and against the GROUND, at a frame's end. The landscape handler runs its
+   * buried-mine arm first, which asks nothing of the kind (0x437A6E: landing
+   * on a mine tile trips it), then the water test — slow as these come down,
+   * that is the douse and the sink with no blast (0x437C8C) — and on dry ground
+   * the arm for kinds 38 and 39 stills it, zeroes its turn and seats it on the
+   * ground under it (0x437F82 → 0x437FA5..0x438048). It goes nowhere across.
+   */
+  const seat = (shot: Lobbed, row: Lob): Landing => {
+    if (wetAt(shot)) {
+      tread(shot)
+      return intoWater(shot, row)
+    }
+    const ground = world.query.height(shot.x, shot.z)
+    if (shot.y < ground) return 'none'
+    tread(shot)
+    layDown(shot, ground)
+    return 'settled'
   }
 
   /** A MINEFIELD is set off by anything that touches it, not only by a foot:
@@ -516,6 +581,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * (0x4A8945 before 0x4A8955).
    */
   const land = (shot: Lobbed, row: Lob): Landing => {
+    if (row.lays) return seat(shot, row)
     const radius = sphereOf(row)
     if (radius === null) return 'none'
     if (wetAt(shot)) {
@@ -544,11 +610,11 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       const ends = framesFlown(shot.age) > framesFlown(at)
       const to = ends ? (framesFlown(at) + 1) * FRAME_SECONDS : shot.age
       if (walk(shot, Math.max(0, to - at))) return true
-      if (!ends || shot.doused) return false
+      if (!ends || shot.doused || down.has(shot)) return false
       at = to
       endLobFrame(shot)
       if (row !== null && !row.contact) land(shot, row)
-      if (shot.doused) return false
+      if (shot.doused || down.has(shot)) return false
     }
   }
 
@@ -559,7 +625,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     const speed = Math.hypot(shot.vx, shot.vy, shot.vz)
     const steps = Math.max(1, Math.ceil((speed * seconds) / LOB_STEP))
     let spent = false
-    for (let step = 0; step < steps && !spent && !shot.doused; step++) {
+    for (let step = 0; step < steps && !spent && !shot.doused && !down.has(shot); step++) {
       const wasY = shot.y
       spent = driftLob(shot, seconds / steps)
       if (settle(shot, wasY) === 'burst') spent = true
@@ -645,6 +711,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     update(delta) {
       for (let i = flying.length - 1; i >= 0; i--) {
         const shot = flying[i]
+        const was = shot.age
         shot.age += delta
         // DOUSED: it is under the water and on its way down. Nothing steps it but
         // the sink — not the fuse, not the ground, not a bounce — and when its
@@ -664,7 +731,15 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         }
         // A live canister STREAMS — from frame 15 of the flight, rolling or
         // flying alike, so the plume follows wherever it goes (lib/game/gas.ts).
-        if (lobOf(shot.skill)?.gas !== undefined) world.gas?.stream(shot)
+        const row = lobOf(shot.skill)
+        if (row?.gas !== undefined) world.gas?.stream(shot)
+        // A MINE-LAYER clicks when its 25 frames of arming are up, in the air
+        // as on the ground: state 0 counts from its birth and its a2 of 1
+        // plays L_MINETR as it parks (0x436961, 0x43699D). One that comes
+        // down later is laid already armed (lib/game/mines.ts, `put`).
+        if (row?.lays === true && was < fromExeFrames(row.arming) && armed(shot, row)) {
+          emit({ kind: 'mineArmed', at: { x: shot.x, y: shot.y, z: shot.z } })
+        }
         // **A PLACED CHARGE DOES NOT MOVE.** Play: "динамит катится по склону."
         // It did, and stepping it at all was the mistake: gravity pulled it into
         // the hillside, the contact reflected the normal part away and — by the
@@ -687,7 +762,16 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
           }
           continue
         }
-        if (!fly(shot, shot.age - delta)) continue
+        if (!fly(shot, shot.age - delta)) {
+          // A MINE-LAYER that came to rest is the mines' now: out of the air,
+          // with no blast and nothing born of it.
+          if (down.delete(shot)) {
+            flying.splice(i, 1)
+            reseat(shot, flying.length)
+            ended(shot)
+          }
+          continue
+        }
         // The children a burst pushes begin where `flying` ends now, less the
         // one about to go.
         const born = flying.length - 1
@@ -754,6 +838,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     clear() {
       flying.length = 0
       tracked = null
+      down.clear()
       chain.clear()
     }
   }

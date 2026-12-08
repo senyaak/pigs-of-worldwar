@@ -34,25 +34,27 @@
 ## A big gun's shells
 
 `lib/game/buildings.ts` (`buildingMagazine`), `lib/game/grenade.ts` (the rows
-of 39 and 41), `lib/game/gas.ts` (41's stream), `lib/game/barrel.ts`; specs
-`unit/bigGun.spec.ts`, `unit/gasShell.spec.ts`. The reading is
-`weapons/artillery.md`, read whole.
+of 39, 40 and 41), `lib/game/gas.ts` (41's stream), `lib/game/lobs.ts` and
+`lib/game/mines.ts` (40's mines), `lib/game/barrel.ts`; specs
+`unit/bigGun.spec.ts`, `unit/mineShell.spec.ts`, `unit/gasShell.spec.ts`. The
+reading is `weapons/artillery.md`, read whole, and for 40
+`weapons/cluster.md` § 40 ARTILLERY CLUSTER.
 
 - `[exe]` **There is no called-in artillery.** Skills 39..44 are the six cells
   of the BIG_GUN's own magazine: 39 LONG RANGE SHELL ×3, then one each of 40
   MINE SHELL, 41 GAS SHELL, 42 FIRE RAIN SHELL, 43 1000 LBS SHELL and 44 SHOCK
   SHELL (the constructor's arm, 0x43F4B1). No class kit carries them and no
-  shipped crate hands one over; the gun is the only source. **Only 39 and 41
-  are built:** the remake's gun holds those two cells, and each of the other
-  four adds its cell, at its place, when its shell is built
+  shipped crate hands one over; the gun is the only source. **Only 39, 40 and
+  41 are built:** the remake's gun holds those three cells, and each of the
+  other three adds its cell, at its place, when its shell is built
   ([b16-read-not-built.md](../todo/b16-read-not-built.md)).
 - `[exe]` **The shells are the gun's**, like a pillbox's rounds: its cells come
   first on the menu of the pig inside, then the pig's own 57..59, then SKIP
   TURN (0x468CA0), and a shot takes one off the gun's cell (0x469857), so the
   next pig to climb in finds what the last one left.
-- `[exe]` **39 and 41 are fired from the seat and nowhere else.** Their one
-  arm opens on `[pig+0x170]` (0x47B456): on foot the press does nothing, as
-  with the pillbox's two. In the seat it charges the power gauge (record +0x14) and
+- `[exe]` **39, 40 and 41 are fired from the seat and nowhere else.** Their
+  arm opens on `[pig+0x170]` (0x47B456, and 40's twin 0x47B521): on foot the
+  press does nothing, as with the pillbox's two. In the seat it charges the power gauge (record +0x14) and
   leaves at `speed × charge` like the bazooka.
 - `[exe]` **The aim is the barrel's**, level to 45° up and never below
   (`Building::ChangeAim`, 0x440221), and taking the shell up lifts the barrel
@@ -75,6 +77,26 @@ of 39 and 41), `lib/game/gas.ts` (41's stream), `lib/game/barrel.ts`; specs
   touch is the canister's: fifteen flat once per throw, the sneeze and the
   poison bit ([weapons/gas.md](weapons/gas.md)). It lays no trail (the map at
   0x436D68 gives kind 4 the exit). It leaves with `L_ARTIL`, like 39.
+- `[exe]` **The MINE SHELL lays a minefield nobody owns.** Row 7 of 0x4C2148:
+  speed 300, contact after five frames, and a second FIRE press sets it off in
+  the air (+0x1D = 1). Where it goes off it blasts for **twenty-five points**
+  over 1024, force 3900, as effect 0x4F, the grenade's row-0 fireball, with
+  `E_1000P` (0x434908, 0x434934). Then it lets go **five MINE-LAYERS**, id 426,
+  kind 38 — the projectile skill 35 lays: four round the shell's own heading a
+  quarter turn apart, 48.3° up at a slow 64 a frame, and one straight up at 16
+  a frame that drops back on the spot, each born 128 above the one before and
+  every one with no owner (0x4348B4, 0x434999..0x434B5B). Each lays the
+  rocket's trail the shell hangs on it (0x434A99, 0x434BBD), wears `WE_APMIN`,
+  and stops dead on the first thing it touches: seated on the ground, or left
+  on top of a pig or a box it came down on (0x437FA5, 0x4384DF); in water it
+  sinks with no blast (0x437C8C). 25 frames after its birth it clicks and
+  shows "!" (0x43699D), in the air or on the ground. From there it is a laid
+  MINE like a sapper's: at the turn's end it becomes its tile's mine, live for
+  anyone who treads there, or — a pig within a tile, a tile already mined,
+  water, or more than 0x20 off the ground, as one left on a pig or a box is
+  (0x436F25..0x436F4D) — it goes off where it lies for twenty
+  (`weapons/mines.md` § When it becomes the ground). It leaves with `L_ARTIL`
+  (0x47B562).
 
 ## A building breaks
 

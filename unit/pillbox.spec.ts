@@ -35,10 +35,10 @@ test.describe('what the building offers', () => {
 
   test('…and the BIG GUN has a barrel that moves and its own shells', { tag: '@nodata' }, () => {
     // exe: weapons/artillery.md § The gun owns the shells, 0x43F4B1 — its
-    // first cell is {39, 3} and its third {41, 1}; 40 and 42..44 come with
-    // their own builds (unit/bigGun.spec.ts has the rest).
+    // first cell is {39, 3}, its second {40, 1} and its third {41, 1}; 42..44
+    // come with their own builds (unit/bigGun.spec.ts has the rest).
     expect(barrelRange(1)).not.toBeNull()
-    expect(buildingSkills(1)).toEqual([39, 41])
+    expect(buildingSkills(1)).toEqual([39, 40, 41])
     expect(buildingArmed(1)).toBe(true)
   })
 })
@@ -114,9 +114,10 @@ test.describe('the two weapons themselves', () => {
 
 test.describe('THE GATE — off a mount they do nothing at all', () => {
   test('the emplaced skills are named, and the JETPACK is not one', { tag: '@nodata' }, () => {
-    // exe: weapons/emplaced.md, and weapons/artillery.md 0x47B456 for 39 —
+    // exe: weapons/emplaced.md, and weapons/artillery.md 0x47B456 for 39 and
+    // 41, 0x47B521 for 40 —
     // every arm opens on `[pig+0x170]`.
-    for (const skill of [39, 45, 46, 47, 48, 49]) expect(isEmplaced(skill), `${skill}`).toBe(true)
+    for (const skill of [39, 40, 41, 45, 46, 47, 48, 49]) expect(isEmplaced(skill), `${skill}`).toBe(true)
     // 50 shares the empty model and has no such gate on its arm.
     expect(isEmplaced(50)).toBe(false)
     expect(isEmplaced(7)).toBe(false)

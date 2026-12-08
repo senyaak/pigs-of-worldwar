@@ -9,7 +9,9 @@
   `lib/game/projectileMark.ts`; `unit/projectileMark.spec.ts`.
 - `[exe]` **Who wears which, off the rows.** The "!" is over a mine laid by
   skills 35/36 (kinds 38/39) from the click 25 frames after the lay (0x4369C6)
-  until it plants at the turn's end. The countdown is over the grenade family,
+  until it plants at the turn's end, and over each of the MINE SHELL's five
+  (kind 38) from 25 frames after its birth, in the air as on the ground
+  ([../buildings.md](../buildings.md) § A big gun's shells). The countdown is over the grenade family,
   the medicine ball, both TNTs, a trodden mine (which reads 1 throughout) and a
   laid mine the plant refused (0x43759D, 2 then 1). A grenade reads 7 for one
   to eight frames, then 6 down to 1 a second each; TNT 6 for a moment, then 5
