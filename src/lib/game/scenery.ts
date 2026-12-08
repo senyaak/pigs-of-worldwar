@@ -18,6 +18,7 @@ import { createScript } from './script'
 import { CRATE_RECORDS, SARGE_DROP_LINES, crateFields, crateRecord } from './scriptDrop'
 import type { ScriptDrop } from './scriptDrop'
 import { SARGE_TAKE_BACK, medalTaken, medalsTakenBack } from './medalTally'
+import { MEDAL_OPCODES } from './sergeant'
 import { downOn, tileOf } from './moveObjective'
 import { ObstacleField, boxOf } from './obstacles'
 import { amountOf, clearSlots, give } from './inventory'
@@ -100,6 +101,14 @@ export interface Scenery {
    * 0x4A62E2).
    */
   alive(): number
+  /**
+   * The records on the map whose command would still pay a MEDAL — opcode 2
+   * or 8, not yet run (`MEDAL_OPCODES`, lib/game/sergeant.ts) — what the
+   * sergeant's first hint is gated on (0x498090..0x4980C1). A record the
+   * script still holds back is left out, the exe's `[obj+0x30]` being 0 for it
+   * (0x4A62F2); whether a PIG carrying one is on the map is the battle's to ask.
+   */
+  medalCommands(): number[]
   /**
    * Put a crate holding `amount` of `skill` on the ground at `at` (game space,
    * `y` the ground) — one the battle makes out of nothing, with a SKILL id in
@@ -303,6 +312,7 @@ export function createScenery(
     waiting: () => script.waiting(),
     remaining: () => pickups.filter((one) => !script.absent(one.id)),
     alive: () => pickups.length,
+    medalCommands: () => script.live(MEDAL_OPCODES).filter((id) => !script.absent(id)),
     handOut(skill, amount, at) {
       const crate = CRATE_RECORDS.supply
       const x = Math.round(at.x)

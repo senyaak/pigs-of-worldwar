@@ -9,7 +9,7 @@
 // install with no `Audio` folder is silent for good — so everything here asks
 // for it through a getter rather than holding one.
 
-import { SILENT, sharedBank } from './bank'
+import { SILENT, sharedBank, speechIsOn } from './bank'
 import type { Bank } from './bank'
 import { createBattleSounds } from './battle'
 import type { BattleSounds } from './battle'
@@ -200,6 +200,7 @@ export function createBattleSound(
     played: () => bank.played(),
     spoken: () => voice.spoken(),
     sargeSaying: () => sarge.saying(),
+    speechOn: speechIsOn,
     /** Every line of his played, in order — a spec's only ear on him. */
     sargeSpoken: () => sarge.spoken(),
     saying: () => voice.saying(),

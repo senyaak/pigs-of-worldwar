@@ -504,6 +504,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // …and the SERGEANT's line the same way: the beat between the walk away and
     // the handover lasts exactly as long as he does (lib/game/sergeant.ts).
     battle.setSargeSpeaking(sounds.sargeSaying())
+    // …and the SPEECH switch: off, the turn-start arm says nothing at all.
+    battle.setSpeechOn(sounds.speechOn())
     // The GAME, in whole steps — the order of events and everything running
     // with it, the engine's own business from end to end. A step that is about
     // to run leaves behind where the pig stood, which is what the picture is

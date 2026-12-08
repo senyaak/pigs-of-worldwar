@@ -154,7 +154,15 @@ export function setMusicVolume(percent: number): void {
  * spoken (0x4923EB), and that half is the speech domain's — this only stops
  * the next one being heard.
  */
+let speechSwitch = true
+
+/** Where the SPEECH switch stands — what the sergeant's turn-start arm is
+ * gated on too (0x497FCE, lib/game/battle/handover.ts). */
+export const speechIsOn = (): boolean => speechSwitch
+
+/** Set the SPEECH switch (see above). */
 export function setSpeechOn(on: boolean): void {
+  speechSwitch = on
   const level = mixer()
   if (level) level.speech.gain.value = on ? 1 : 0
 }

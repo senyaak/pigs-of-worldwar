@@ -16,8 +16,8 @@ import type { MissedTurn } from '../missedTurn'
 import type { MountClass } from '../mounts'
 import type { Order } from '../orders'
 import type { PressView } from '../pressView'
-import { noTally } from '../sergeant'
-import type { TurnTally } from '../sergeant'
+import { noHints, noTally } from '../sergeant'
+import type { HintLatches, TurnTally } from '../sergeant'
 import type { TerrainQuery } from '../terrain'
 import type { WalkAway } from '../walkAway'
 
@@ -170,6 +170,10 @@ export interface BattleState {
    * byte after the call and wraps past eight (0x498402), so the lines come
    * round in order rather than at random. */
   sargeLines: Map<number, number>
+  /** The sergeant's two hints, each said its first time once a battle — the
+   * exe's `[game+0x53A]` and `[game+0x53B]` (lib/game/sergeant.ts,
+   * `sargeHint`). */
+  sargeHints: HintLatches
   /**
    * The beat the sergeant's remark holds, between the WALK AWAY and the
    * handover — the exe's state 13 (0x4978CD), which it stays in until the wav
@@ -183,6 +187,11 @@ export interface BattleState {
   /** Whether the SERGEANT is still talking — the scene's poll, the same road
    * the firing bark's takes (contracts/sound.ts). */
   sargeSpeaking: boolean
+  /** Whether SPEECH is switched on — the pause menu's switch, the sound
+   * manager's byte `[[0x51BBD4]+0x18]` (written 0 and 1 by the pause's two arms,
+   * 0x4923E1 and 0x492529, `frontend/escape-and-pause.md`). The scene's poll,
+   * like the one above. */
+  speechOn: boolean
   /** Whether the JETPACK had the acting pig as of the last frame — the frame
    * it stops is the frame the walk gets it back (lib/game/battle/ride.ts). */
   riding: boolean
@@ -236,8 +245,10 @@ export const createState = (
   loco: createLocomotion(query, 0, 0, 0),
   tally: noTally(),
   sargeLines: new Map<number, number>(),
+  sargeHints: noHints(),
   sarge: null,
   sargeSpeaking: false,
+  speechOn: true,
   riding: false,
   bootsFor: 0,
   press: null

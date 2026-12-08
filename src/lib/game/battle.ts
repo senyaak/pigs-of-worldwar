@@ -333,6 +333,12 @@ export interface Battle {
    * same reason as the one above.
    */
   setSargeSpeaking(saying: boolean): void
+  /**
+   * …and whether SPEECH is switched on in the pause menu: with it off the
+   * sergeant's turn-start arm says nothing and latches nothing (0x497FCE,
+   * lib/game/battle/handover.ts). The same road as the two above.
+   */
+  setSpeechOn(on: boolean): void
   /** How full the power gauge is, 0..1 — or null when nothing in hand charges,
    * which is what the dashboard hides it on. */
   charging(): number | null
@@ -634,6 +640,9 @@ export function createBattle(parts: BattleParts): Battle {
     setSpeaking: attack.setSpeaking,
     setSargeSpeaking(saying) {
       state.sargeSpeaking = saying
+    },
+    setSpeechOn(on) {
+      state.speechOn = on
     },
     charging: () => attack.gauge(game.currentPig.holding),
     aim: () => (weaponOf(state.holding).aims ? sights.angle() : null),

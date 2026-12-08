@@ -1,0 +1,65 @@
+# The sergeant at the top of a turn
+
+One arm of the exe decides what the sergeant says as a turn starts
+(0x497F80, called once a turn from `Game::NextTurn` at 0x48FBC0): first the
+two hints, then the goad. Read whole in `turns/sarge-turn-start.md`. The
+section numbers are the builder's argument; the file is one higher
+(`lib/game/sergeant.ts`, `sargeFile`).
+
+- **Nothing of it on the training ground, over the computer's turn, or in a
+  game of more than one player.** The arm leaves on `[game+0x329]` (0x497F96),
+  wants the acting side to be kind 0, the human at this machine (0x498009;
+  kind 2 is the computer, `army/team-kind.md`), and sends a game of more than
+  one player to an arm of its own (0x497FF6). `[exe]`
+
+- **The hints wait for the enemy's LAST pig.** They are looked at only when
+  the computer's first side in the team list has exactly one pig still on the
+  map and at least one gone (0x498043, 0x498053) — a pig is gone once its
+  death has played out, the exe's state 8 (`Pig.gone`, 0x468232).
+  `lib/game/battle/hintField.ts`. `[exe]`
+
+- **File 11, "there may be things lying about, medals included"**, section 10:
+  said the first time something on the map still carries a command that pays a
+  medal — opcode 2, made when its object is finished, or opcode 8, made when
+  its pig reaches the drop point — not yet run (0x498090..0x4980C1,
+  0x4980E2). A pig carrying its marker's command counts only while it is on
+  the map, not inside a vehicle or a building. `[exe]`
+
+- **File 12, "collect medals or you will not be promoted"**, section 11: said
+  the first time a PROPOINT lies on the map, when file 11 is not said
+  (0x49805C..0x49808E, 0x498114). `[exe]`
+
+- **Each first time comes once a battle; after it, one turn in four.** The
+  latches `[game+0x53A]` and `[game+0x53B]` are cleared only by the game's
+  constructor (0x48F408, 0x48F40E). With no first time owed, `rand() & 3`
+  nought says file 11 again while its gate holds, else file 12 while its own
+  does (0x498129..0x498152). Each line is rolled from 1..8 (0x4980DC).
+  `lib/game/sergeant.ts`, `sargeHint`; `unit/sergeant.spec.ts`,
+  `unit/sargeHints.spec.ts`. `[exe]`
+
+- **A hint said is the turn's one remark**: the goad is not looked at
+  (0x498166). `lib/game/battle/handover.ts`, `announceTurn`. `[exe]`
+
+- **Not a word of the arm with SPEECH off, or while he is still talking.**
+  Two gates leave the whole arm before anything is looked at or rolled: the
+  sound manager's byte `[[0x51BBD4]+0x18]` clear (0x497FCE), which is the
+  pause menu's SPEECH switch (written 0 at 0x4923E1 and 1 at 0x492529,
+  `frontend/escape-and-pause.md`), and a line of his still playing
+  (`0x43BB10() == 3`, 0x497FDC). Neither hint nor its latch, nor the goad: a
+  hint owed waits for a turn he is quiet at. The renderer hands both to the
+  rules once a frame (`setSpeechOn`, `setSargeSpeaking`);
+  `lib/game/battle/handover.ts`, `announceTurn`; `unit/sargeHints.spec.ts`.
+  `[exe]`
+
+- `[gap]` **The goad does not follow this arm yet.** `sargeAtTurnStart` was
+  built on the reading that the exe says it over the computer's turn, kind 2
+  taken for the local human, and turned its two files over to fit a `[play]`
+  ruling. Kind 0 is the local human, so the exe says it over the player's own
+  turn already: file 04 (section 3) when the player LEADS on health, file 02
+  (section 1) when the player TRAILS — the remake has them the other way
+  round. The two count gates the code calls unsettled are settled by state 8:
+  file 04 also wants the computer's first side down to two pigs or fewer on
+  the map with one gone (0x49818B, 0x49819B), file 02 the player's own side
+  with three or more gone (0x498215). Nor is the goad kept off the training
+  ground or a game of more than one player —
+  [#752](https://github.com/senyaak/pigs-of-worldwar/issues/752).

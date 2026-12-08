@@ -28,8 +28,8 @@ the section, which is one lower and is what the exe's call sites pass.
 | 08 | action kind 4 or 16 — `[pig+0x1DE] -= value`, one instruction | **built** — a MEDAL TAKEN BACK — "I told you not to blow that up" |
 | 09 | a pig reaches its marker's drop point on its own turn, action kind 7, value not 0xFF (0x4A7CA5) | **built** — the DROP POINT reached — "here are some toys" |
 | 10 | the same, action kind 8 (0x4A7A53) | **built** — a MEDAL for doing it IN TIME — "a big fat medal" |
-| 11 | start of turn, ONCE a battle | there may be things lying about, medals included |
-| 12 | start of turn, ONCE a battle | collect medals or you will not be promoted |
+| 11 | start of the player's turn, enemy down to its last pig, a medal command live — once a battle, then one turn in four | **built** — there may be things lying about, medals included |
+| 12 | the same, a PROPOINT on the map | **built** — collect medals or you will not be promoted |
 | 13+14 | the clock running out, ONE pool of sixteen — **MULTIPLAYER ONLY** | "tick tock, get a move on" / "time is of the essence" |
 | 15..21 | MULTIPLAYER, by nation: 1..4 praise, 5..8 commiseration | 16 confirmed as praise; the other six unheard |
 | 22 | **the exe's front-end arm** | **NOT an idle nag — the MEDAL CEREMONY on the squad screen after a mission**, played over the award animation |
@@ -75,9 +75,13 @@ where the code is.
   no longer plays 09.
 - **22 — the ceremony after a mission**, which needs the medals above before
   there is anything to award.
-- **11 and 12** — one latch each per battle, but their gates are the medal
-  crates again: 11 wants an uncollected pickup of type 2 or 8 still on the map,
-  12 an objective of kind 3. They come with the crates, not before.
+- **11 and 12 are BUILT**: `sargeHint` in `lib/game/sergeant.ts`, fed by
+  `lib/game/battle/hintField.ts`
+  ([../facts/sergeant-turn-start.md](../facts/sergeant-turn-start.md)).
+- **02 and 04 do not follow the exe's arm yet**: the files are the wrong way
+  round, and the count gates and the training and multiplayer exits are
+  missing — written as a `[gap]` in
+  [../facts/sergeant-turn-start.md](../facts/sergeant-turn-start.md).
 - **13+14 — MULTIPLAYER ONLY**, and that is read rather than assumed
   (`[0x5206F0] > 1` at 0x4915E9). The window is ten to six seconds left on a
   turn limit over fifteen seconds, once a turn, out of a pool of sixteen. It

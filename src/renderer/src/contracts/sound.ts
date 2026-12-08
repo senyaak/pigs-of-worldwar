@@ -56,7 +56,7 @@ export interface SceneSound {
   /**
    * Whether the acting pig is still SAYING its firing line.
    *
-   * The third poll, and the only one the RULES read: the shot waits for the
+   * The third poll, and the first of three the RULES read: the shot waits for the
    * line to finish (play's rule, `lib/game/shot.ts`). The scene hands it to the
    * battle once a frame; nothing here knows what a battle is.
    */
@@ -73,6 +73,12 @@ export interface SceneSound {
    * line (lib/game/sergeant.ts).
    */
   sargeSaying(): boolean
+  /**
+   * …and whether SPEECH is switched on, the last poll the RULES read: with it
+   * off the sergeant's turn-start arm says nothing (lib/game/battle/handover.ts,
+   * 0x497FCE).
+   */
+  speechOn(): boolean
   /** Every line of his played, in order — what a spec listens to. */
   sargeSpoken(): string[]
 }
