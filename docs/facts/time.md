@@ -25,3 +25,12 @@
   inside it. A frame is 2.4 of those steps, not a whole number: a count of
   frames becomes steps as a whole (`Math.round(frames × 2.4)`), never one
   rounded frame at a time, which would make every frame two steps.
+- **The display's frame rate does not move the picture.** The scene draws
+  between the engine's last two steps (`three/tween.ts`, `engine.alpha()`), so a
+  frame that buys no step or two still draws the motion where it is in time.
+  The opening drop, watched face on, scores 0.039 on the view's roughness at
+  140 fps and 0.008 with the app held to 61. Drawn straight off the steps it
+  scores 1.8 at 140 fps but only 0.114 at 61, where nearly every frame buys
+  one step: near 60 a stutter hardly shows, so the spec's bar is read at the
+  display's own rate. `[measured]` `e2e/002/camera-smooth.spec.ts`, and for
+  the held runs the same sampler paced to 60 a second (#124)
