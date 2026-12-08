@@ -24,8 +24,8 @@ the section, which is one lower and is what the exe's call sites pass.
 | 04 | START of a turn that is not yours, THEY are ahead | **built** — "a victory of legendary proportions" |
 | 05 | an OBJECT finished, action kind 1 or 13, value byte not 0xFF | **built** — a SUPPLY drop, useful equipment, use it wisely |
 | 06 | the same, value byte 0xFF | **built** — MEDICAL supplies, bandages cost money, do not waste them |
-| 07 | action kind 2 or 14 — a medal dropped at the record's own spot | "I am so impressed I am dropping you a medal" |
-| 08 | action kind 4 or 16 — `[pig+0x1DE] -= value`, one instruction | a MEDAL TAKEN BACK — "I told you not to blow that up" |
+| 07 | action kind 2 or 14 — a medal dropped at the record's own spot | **built** — "I am so impressed I am dropping you a medal" |
+| 08 | action kind 4 or 16 — `[pig+0x1DE] -= value`, one instruction | **built** — a MEDAL TAKEN BACK — "I told you not to blow that up" |
 | 09 | an object finished and its LINK partner found (0x4A7600) | the DROP POINT reached — "here are some toys". **Built on the PROPOINT** `[CHECK — remake]` |
 | 10 | the same arm, the other branch | a MEDAL for doing it IN TIME — "a big fat medal" |
 | 11 | start of turn, ONCE a battle | there may be things lying about, medals included |
@@ -59,13 +59,19 @@ where the code is.
 
 **What is left, and what each one is really blocked on:**
 
-- **07..10 — the MEDALS, and this is the real item** (05 and 06, the supply
-  and medical crates, are built: `lib/game/scriptDrop.ts`). Not blocked on the
-  sergeant at all: the remake has no medals and no pickup TYPE, only a crate.
-  The exe's shape is now known end to end — a pickup carries a type word and a
-  value byte, the pig carries the tally at `[pig+0x1DE]`, and file 08's own
-  call site is the instruction that SUBTRACTS one from the other. Build the
-  economy and four more of his categories fall out of it.
+- **07 and 08 are BUILT**: the medal a finished object drops and the medals
+  one takes back, on the pig's own tally `Pig.medals`, `[pig+0x1DE]`
+  (`lib/game/scriptDrop.ts`, `lib/game/medalTally.ts`,
+  [../facts/objectives.md](../facts/objectives.md)). What the tally still
+  does not do on the way to the debrief, each written as a `[gap]` there: a
+  medal TAKEN BACK is not subtracted from the award, because the remake's
+  per-position medal record names each medal by its record and a take-back
+  has none to name (the replay is the remake's own, so how it sits there is
+  not the exe's to say); BAY's free bonus (0x484846) is not paid; and a
+  computer pig's PROPOINT is credited to the player.
+- **09 and 10** — the drop point reached and the medal for doing it in time,
+  both off the LINK-partner arm (0x4A7600), which is
+  [objectives-machine.md](objectives-machine.md)'s.
 - **22 — the ceremony after a mission**, which needs the medals above before
   there is anything to award.
 - **11 and 12** — one latch each per battle, but their gates are the medal

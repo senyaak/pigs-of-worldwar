@@ -9,17 +9,18 @@
 //
 // WHAT it runs is the opcode's, through the 23-entry byte table at 0x4aa814:
 // 20..23 PLACE whatever waits on this object's signal (the chain, below), 1
-// and 13 MAKE a crate (lib/game/scriptDrop.ts), and the rest are either the
-// medal arms nobody has built (2, 4, 14, 16 — `docs/todo/sergeant-medals.md`)
-// or nothing at all (3, 5..12, 15, 17..19).
+// and 13 MAKE a crate and 2 and 14 a medal (lib/game/scriptDrop.ts), 4 and 16
+// TAKE medals back off the acting pig (lib/game/medalTally.ts), and the rest
+// do nothing at all (3, 5..12, 15, 17..19).
 //
 // `script/notes.md` is the read.
 //
 // Pure: records in, verdicts out. WHEN something finishes is the battle's.
 
 import { isPickup } from './obstacles'
-import { GUARDED_SUPPLY_OPCODE, SUPPLY_OPCODE, crateDropOf } from './scriptDrop'
-import type { CrateDrop } from './scriptDrop'
+import { dropOf } from './scriptDrop'
+import type { ScriptDrop } from './scriptDrop'
+import { takeBackOf } from './medalTally'
 import type { MapObject } from '../formats/pog'
 
 /** Field 14 on a record that hands something over — `formats/pog.ts` calls it
@@ -59,6 +60,15 @@ export const GUARDED_OPCODES = [22, 23]
  * it as a label at all.
  */
 export const PLACING_OPCODES = [20, 21, 22, 23]
+
+/**
+ * The opcodes behind the head the arms of 13..18 share (0x4AA369..0x4AA393):
+ * it walks the live commands for another object's waiting on the same label,
+ * and while one exists the arm does NOTHING — the same "a group is one step"
+ * rule the placer's guarded arm keeps. Of these, 13 makes a crate, 14 a medal
+ * and 16 takes medals back; 15, 17 and 18 do nothing either way.
+ */
+export const HEADED_OPCODES = [13, 14, 15, 16, 17, 18]
 
 export interface Command {
   /** The record's own id. */
@@ -130,11 +140,15 @@ export interface Placement {
 export interface Finished {
   /** What it put on the map — every absent object waiting on its signal. */
   placed: Placement[]
-  /** The crate it made, or null: opcodes 1 and 13 (lib/game/scriptDrop.ts). */
-  drop: CrateDrop | null
+  /** The pickup it made, or null: a crate for opcodes 1 and 13, a medal for 2
+   * and 14 (lib/game/scriptDrop.ts). */
+  drop: ScriptDrop | null
+  /** How many medals it takes back off the acting pig, or null: opcodes 4 and
+   * 16 (lib/game/medalTally.ts). */
+  takeBack: number | null
 }
 
-const quiet = (): Finished => ({ placed: [], drop: null })
+const quiet = (): Finished => ({ placed: [], drop: null, takeBack: null })
 
 export interface MapScript {
   /** Whether this record is still off the map. */
@@ -144,7 +158,8 @@ export interface MapScript {
   /**
    * Object `id` has finished — it broke, or it was collected. Returns what
    * that puts on the map, which is every absent object waiting on the label
-   * this one signals, and the crate it makes if its opcode is one that does.
+   * this one signals, the pickup it makes if its opcode is one that does, and
+   * the medals it takes back if its opcode is one of those.
    *
    * The exe walks the whole object list and places EVERY match rather than
    * the first, which is how CAMP's second bridge arrives — seven records, all
@@ -158,8 +173,11 @@ export interface MapScript {
 
 export function createScript(objects: MapObject[]): MapScript {
   const commands = new Map<number, Command>()
-  /** The crate each record of opcode 1 or 13 makes when it is finished. */
-  const drops = new Map<number, CrateDrop>()
+  /** The pickup each record of opcode 1, 2, 13 or 14 makes when it is
+   * finished. */
+  const drops = new Map<number, ScriptDrop>()
+  /** The medals each record of opcode 4 or 16 takes back. */
+  const takeBacks = new Map<number, number>()
   const absent = new Set<number>()
   /**
    * Objects whose command no longer counts — the exe's `[obj+0x48] == 0`.
@@ -175,8 +193,10 @@ export function createScript(objects: MapObject[]): MapScript {
   for (const object of objects) {
     const command = commandOf(object)
     if (command) commands.set(object.id, command)
-    const drop = crateDropOf(object)
+    const drop = dropOf(object)
     if (drop) drops.set(object.id, drop)
+    const takeBack = takeBackOf(object)
+    if (takeBack !== null) takeBacks.set(object.id, takeBack)
     if (startsAbsent(object)) absent.add(object.id)
   }
 
@@ -200,13 +220,13 @@ export function createScript(objects: MapObject[]): MapScript {
       // Gone, whatever else happens: a finished object is off the list before
       // the next one asks who is left.
       spent.add(id)
-      if (command.opcode === SUPPLY_OPCODE) return { placed: [], drop: drops.get(id) ?? null }
-      // The head the arms of 13..18 share (0x4aa369): any OTHER live command
-      // waiting on the label this one waited on, and the arm does nothing —
-      // the same "a group is one step" rule the placer's guarded arm keeps.
-      if (command.opcode === GUARDED_SUPPLY_OPCODE) {
-        if (partnered(id, command)) return quiet()
-        return { placed: [], drop: drops.get(id) ?? null }
+      // The arms that make or take something rather than place: 1, 2 and 4
+      // straight away, 13, 14 and 16 behind the head of 13..18 (0x4aa369).
+      const drop = drops.get(id) ?? null
+      const takeBack = takeBacks.get(id) ?? null
+      if (drop !== null || takeBack !== null) {
+        if (HEADED_OPCODES.includes(command.opcode) && partnered(id, command)) return quiet()
+        return { placed: [], drop, takeBack }
       }
       // A label of zero signals nothing. Every crate is one of those, and so
       // is every opcode whose arm does not place.
@@ -222,7 +242,7 @@ export function createScript(objects: MapObject[]): MapScript {
         if (waiting.parachute) spent.add(other)
         placed.push({ id: other, parachute: waiting.parachute })
       }
-      return { placed, drop: null }
+      return { placed, drop: null, takeBack: null }
     }
   }
 }

@@ -16,7 +16,7 @@ import type { Pig } from '../src/lib/game/game'
 import { amountOf } from '../src/lib/game/inventory'
 import { createScenery } from '../src/lib/game/scenery'
 import { createScript } from '../src/lib/game/script'
-import { crateDropOf, tileCentre } from '../src/lib/game/scriptDrop'
+import { dropOf, tileCentre } from '../src/lib/game/scriptDrop'
 import { sargeFile } from '../src/lib/game/sergeant'
 import { skillFromCrate } from '../src/lib/game/skills'
 
@@ -48,7 +48,7 @@ const SUPER_TNT_BYTE = 67
 const DROP_AT = { x: 10001, z: 505 }
 
 const pigAt = (x: number, z: number): Pig =>
-  ({ id: 0, health: 50, carrying: [], holding: null, body: NO_BODY, position: { x, y: 0, z } }) as unknown as Pig
+  ({ id: 0, health: 50, medals: 0, carrying: [], holding: null, body: NO_BODY, position: { x, y: 0, z } }) as unknown as Pig
 
 /** A scenery over these records, with flat ground at `GROUND` and a roll that
  * always answers `ROLL`. */
@@ -192,7 +192,7 @@ test('a record whose opcode makes nothing finishes quietly', { tag: '@nodata' },
   // exe: 0x4AA814 — 7 is one of the opcodes whose arm falls straight out, and
   // its high byte is a crate byte, not a label to signal.
   const marker = carrier(1, 7, 0, 51, 1, DROP_AT)
-  expect(crateDropOf(marker)).toBeNull()
+  expect(dropOf(marker)).toBeNull()
   const { heard, scenery } = bench([marker])
   scenery.advance(marker.id, 0)
   expect(heard.filter((event) => event.kind === 'crateMade' || event.kind === 'sergeant')).toEqual([])
