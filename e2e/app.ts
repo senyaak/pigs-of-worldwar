@@ -49,6 +49,9 @@ const EXITS: [string, { click: string } | { fire: string } | { key: Action }][] 
   // on its own key rather than relying on this.
   ['#debrief', { key: 'menuSelect' }],
   ['#ask', { key: 'menuBack' }],
+  // ESC on REALLY QUIT? is the MAIN MENU (0x47ED5F). REALLY QUIT APP? has no
+  // row: every key out of it but NO quits the app, so a spec leaves it itself.
+  ['#reallyquit', { key: 'menuBack' }],
   // BACK on the pig map skips the whole chain to the briefing; a key on the
   // loaded briefing starts the battle, which the '#battle' row then leaves.
   ['#pigmap', { key: 'menuBack' }],

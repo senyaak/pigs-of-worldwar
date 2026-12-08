@@ -508,11 +508,17 @@ export function initBarScreen(config: {
     const bar = bars[selection]
     if (!bar.enabled() || !bar.choose) return
     if (driveOn.phase() !== 'here') return
+    leaveFor(bar.choose)
+  }
+  /** Leave for `go` — through the leave, on a screen that drives, and only
+   * from a standstill. */
+  const leaveFor = (go: () => void): void => {
     if (config.entersFrom === undefined) {
-      navigate(bar.choose)
+      navigate(go)
       return
     }
-    leaving = bar.choose
+    if (driveOn.phase() !== 'here') return
+    leaving = go
     driveOn.leave()
     plate.set(PLATE_LEAVES_ON)
     plate.goTo(PLATE_TURNS_OUT_TO)
@@ -528,7 +534,9 @@ export function initBarScreen(config: {
     else if (action === 'menuDown') step(1)
     else if (action === 'menuSelect') choose()
     else if (action === 'menuBack') {
-      if (config.onBack) navigate(config.onBack)
+      // ESC navigates through the leave like any choice (0x42DE40), which
+      // only a screen that drives has to show.
+      if (config.onBack) leaveFor(config.onBack)
     } else if (action === 'assets') {
       if (config.onAssets) navigate(config.onAssets)
     }

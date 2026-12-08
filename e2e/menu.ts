@@ -24,6 +24,8 @@ export type Screen =
   | 'loadScreen'
   | 'missionSelect'
   | 'askTraining'
+  | 'reallyQuit'
+  | 'reallyQuitApp'
   | 'debrief'
   | 'teamScreen'
   | 'nameScreen'
@@ -222,6 +224,18 @@ export async function startGame(page: Page): Promise<void> {
   // — see `beginTurn`. The spec that is about the beat opens the battle by
   // hand instead.
   await beginTurn(page)
+}
+
+/**
+ * Off the squad to the MAIN MENU the way a player does it: ESC asks REALLY
+ * QUIT? (record 24, `frontend/escape-and-pause.md`, 0x47ECE1), and ESC on
+ * that box goes to record 1 (0x47ED5F) — as its YES does.
+ */
+export async function leaveSquad(page: Page): Promise<void> {
+  await tap(page, 'menuBack')
+  await expect(page.locator('#reallyquit')).toBeVisible()
+  await tap(page, 'menuBack')
+  await expect(page.locator('#menu')).toBeVisible()
 }
 
 /** START MISSION on the player screen, which opens on it already lit — and

@@ -124,6 +124,28 @@
   between its screens, so only the plates turn over. BACK goes to the main
   menu, ESC's way off a screen with no parent of its own
   (`frontend/escape-and-pause.md`, 0x47ECC0). `ui/options.ts`.
+- `[exe]` **QUIT asks first, on the kind-12 confirm box.** QUIT APPLICATION
+  (record 1's item 3, action 1 to screen 43) and ESC on the main menu
+  (0x47ECFC) open record 43, fetext 148 REALLY QUIT APP? over 149 YES / 150
+  NO; ESC on the squad, record 12, opens record 24, fetext 87 REALLY QUIT?
+  over 88 YES / 89 NO (0x47ECE1 → 0x47ED73). Both are the box PLAY TRAINING
+  MISSION? is — same furniture, same motion, same sounds, opening on YES
+  every visit (0x42DCA0) — and only the words and the answers differ
+  (`frontend/confirm-box.md`, `frontend/escape-and-pause.md`, the words by
+  `frontend/menus.js`). Record 43: YES is action 1 to record 42, kind 19,
+  whose KIND the frontend pump returns as the app's exit code (0x4272F9), so
+  the app quits; NO is the back routine, to the main menu; **ESC on it quits
+  too** (0x47ED11..0x47ED18) — ESC twice on the main menu leaves the game.
+  Record 24: YES is action 1 to record 1, the MAIN MENU; NO is the back
+  routine, to the squad; ESC is the arm's general case, record 24 being none
+  of the five it names and the squad under it no overlay, so the MAIN MENU
+  (0x47ED2B → 0x47ED5F). ESC is a navigation, so the screen left runs its
+  leave first (0x42DE40): the main menu climbs out on ESC as it does on a
+  choice. `ui/confirmBox.ts`, wired in `main.ts`.
+- `[gap]` **ESC on PLAY TRAINING MISSION? goes back to the squad**, where the
+  same arm sends record 39 to the MAIN MENU (0x47ED2B → 0x47ED5F; its parent,
+  the squad, carries no overlay link): senyaak/pigs-of-worldwar#826. Records 21 SAVE ARMY and
+  44 CHEAT LEVEL SELECT, whose ESC also opens REALLY QUIT?, are not built.
 - `[exe]` **CREDITS goes to CREDITS**, record 45, kind 16
   (`frontend/credits.md`). The bare backdrop: kind 16 has no draw arm and no
   title (0x41E71C, 0x428B73), and the pig display its update sets up draws

@@ -7,8 +7,7 @@
 import { expect } from '@playwright/test'
 
 import { test } from '../app'
-import { FIRST_ARMY, TEST_TEAM, choose, labels, nameTeam, values } from '../menu'
-import { tap } from '../controller'
+import { FIRST_ARMY, TEST_TEAM, choose, labels, leaveSquad, nameTeam, values } from '../menu'
 
 test('a saved campaign is listed and loads back to its squad', async ({ app }) => {
   const { page } = app
@@ -23,10 +22,9 @@ test('a saved campaign is listed and loads back to its squad', async ({ app }) =
   await nameTeam(page, TEST_TEAM)
   await expect(page.locator('#player')).toBeVisible()
 
-  // …walk out — BACK off the squad is the MAIN MENU, play's rule (main.ts) —
-  // and come round to ONE PLAYER again…
-  await tap(page, 'menuBack')
-  await expect(page.locator('#menu')).toBeVisible()
+  // …walk out to the MAIN MENU, through REALLY QUIT? (`leaveSquad`), and
+  // come round to ONE PLAYER again…
+  await leaveSquad(page)
   await choose(page, 'ONE PLAYER')
   await expect(page.locator('#oneplayer')).toBeVisible()
 
@@ -44,8 +42,7 @@ test('a saved campaign is listed and loads back to its squad', async ({ app }) =
   await expect(page.locator('#player')).toBeVisible()
   await expect.poll(() => labels(page, 'playerScreen')).toContain('START MISSION')
 
-  // BACK off the squad is the MAIN MENU — play's rule (main.ts, onBack).
-  await tap(page, 'menuBack')
-  await expect(page.locator('#menu')).toBeVisible()
+  // Off the squad to the MAIN MENU, through REALLY QUIT? (`leaveSquad`).
+  await leaveSquad(page)
   expect(app.errors()).toEqual([])
 })

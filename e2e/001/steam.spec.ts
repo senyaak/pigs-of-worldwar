@@ -109,9 +109,10 @@ test('the squad puffs its pair as it arrives and as it is left', async ({ app })
   await listEmpty(page)
 
   // exe: 0x42D6DE off the leave hook 0x42D680 (back, 0x42DB95) — the pair
-  // again as the squad is left, and it is seen over the menu that follows.
+  // again as the squad is left, and it is seen over the screen that follows —
+  // REALLY QUIT?, which ESC on the squad opens (0x47ECE1).
   await tap(page, 'menuBack')
-  await expect(page.locator('#menu')).toBeVisible()
+  await expect(page.locator('#reallyquit')).toBeVisible()
   expect((await counts(page)).clouds).toBeGreaterThanOrEqual(2)
   expect(app.errors()).toEqual([])
 })

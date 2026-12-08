@@ -21,7 +21,8 @@ export enum FrontendKind {
   PigMenu = 6,
   /** LOAD GAME and its SAVE ARMY twin: records 10 and 21. */
   Load = 8,
-  /** The confirm box: PLAY TRAINING MISSION?, record 39. */
+  /** The confirm box: PLAY TRAINING MISSION?, REALLY QUIT? and REALLY QUIT
+   * APP?, records 39, 24 and 43 (`frontend/confirm-box.md`). */
   Confirm = 12,
   /** CAREER PATH over the squad: record 25 (`frontend/career-path.md`). */
   CareerPath = 13

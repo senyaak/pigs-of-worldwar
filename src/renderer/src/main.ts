@@ -13,7 +13,7 @@ import { initControllerSetup } from './ui/controllerSetup'
 import { initCredits } from './ui/credits'
 import { initLoadScreen } from './ui/loadScreen'
 import { initMissionSelect } from './ui/missionSelect'
-import { initAskTraining } from './ui/askTraining'
+import { REALLY_QUIT, REALLY_QUIT_APP, TRAINING, initConfirmBox } from './ui/confirmBox'
 import { initPigMap } from './ui/pigMap'
 import { initBriefing } from './ui/briefing'
 import { initNewspaper } from './ui/newspaper'
@@ -76,6 +76,8 @@ type View =
   | 'load'
   | 'missions'
   | 'ask'
+  | 'reallyquit'
+  | 'quitapp'
   | 'pigmap'
   | 'briefing'
   | 'paper'
@@ -99,6 +101,8 @@ const panels: Record<View, HTMLElement[]> = {
   load: [byId('load')],
   missions: [byId('missions')],
   ask: [byId('ask')],
+  reallyquit: [byId('reallyquit')],
+  quitapp: [byId('quitapp')],
   pigmap: [byId('pigmap')],
   briefing: [byId('briefing')],
   paper: [byId('paper')],
@@ -509,7 +513,7 @@ const newspaper = initNewspaper({ onDone: () => toSquad() })
 // stands at position 0. YES is the training ground, launched straight; NO
 // steps past it (0x42C37E's own move) and launches position 1 through the
 // full map chain, exactly the exe's path.
-const ask = initAskTraining({
+const ask = initConfirmBox(TRAINING, {
   onYes: () => startMission(),
   onNo: () => {
     void campaign.skipTutorial().then(() => startMission())
@@ -517,7 +521,36 @@ const ask = initAskTraining({
   onBack: () => toSquad()
 })
 
+// REALLY QUIT? — record 24, which ESC on the squad opens (0x47ECE1 →
+// 0x47ED73). YES is action 1 to record 1, the MAIN MENU; NO is action 4, the
+// back routine, to the squad it came from (`frontend/confirm-box.md`). ESC on
+// it is the arm's general case: record 24 is none of the five it names, and
+// the squad under it carries no overlay link, so ESC goes to record 1 as YES
+// does (0x47ED2B → 0x47ED5F, `frontend/escape-and-pause.md`).
+const reallyQuit = initConfirmBox(REALLY_QUIT, {
+  onYes: () => show('menu'),
+  onNo: () => toSquad(),
+  onBack: () => show('menu')
+})
+
+// REALLY QUIT APP? — record 43, which QUIT APPLICATION and ESC on the main
+// menu open (0x47ECFC). YES is action 1 to record 42, kind 19, whose KIND is
+// the app's exit code: the frontend pump returns it and the app quits
+// (0x4272F9). NO is the back routine, to the main menu. ESC on it goes
+// straight to record 42 as well (0x47ED11..0x47ED18) — ESC twice on the main
+// menu quits.
+const quitApp = (): void => void window.api.quit()
+const reallyQuitApp = initConfirmBox(REALLY_QUIT_APP, {
+  onYes: quitApp,
+  onNo: () => show('menu'),
+  onBack: quitApp
+})
+
 const menu = initMenu({
+  onQuit: () => {
+    show('quitapp')
+    void reallyQuitApp.load()
+  },
   onNewGame: () => {
     show('oneplayer')
     void onePlayer.load()
@@ -658,11 +691,14 @@ const playerScreen = initPlayerScreen({
     show('missions')
     void missionSelect.load()
   },
-  // **BACK is the MAIN MENU**, `[play]`: "если на экране отряда нажать esc надо
-  // возвращаться на главное меню." It used to hand over to the NAME screen —
-  // where the squad is arrived at FROM — without telling that screen which name
-  // it was entering or loading its art, so the page came up black.
-  onBack: () => show('menu'),
+  // **ESC asks REALLY QUIT?** (record 24, 0x47ECE1), whose YES is the MAIN
+  // MENU — where `[play]` remembered ESC landing: "если на экране отряда
+  // нажать esc надо возвращаться на главное меню." It used to hand over to
+  // the NAME screen, which came up black.
+  onBack: () => {
+    show('reallyquit')
+    void reallyQuit.load()
+  },
   promote: (slot) => {
     const save = campaign.current()
     const pig = save?.squad[slot]
@@ -765,6 +801,8 @@ const screens = {
   load: loadScreen,
   missions: missionSelect,
   ask,
+  reallyquit: reallyQuit,
+  quitapp: reallyQuitApp,
   team: teamScreen,
   name: nameScreen,
   player: playerScreen,
@@ -839,6 +877,8 @@ if (window.pow) {
   window.pow.loadScreen = view(loadScreen)
   window.pow.missionSelect = view(missionSelect)
   window.pow.askTraining = view(ask)
+  window.pow.reallyQuit = view(reallyQuit)
+  window.pow.reallyQuitApp = view(reallyQuitApp)
   // The map chain is not a bar screen: what a spec needs is which phase the
   // map stands in and whether the briefing would take a key.
   window.pow.pigMap = { phase: pigMap.phase, patches: pigMap.patches, flags: pigMap.flags }
