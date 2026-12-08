@@ -120,6 +120,11 @@ export const SKILL = {
    * (lib/game/grenade.ts, `MINE_LAYER`; `weapons/cluster.md` § 40 ARTILLERY
    * CLUSTER). */
   MINE_SHELL: 40,
+  /** …and its two plain blasts, the biggest in its magazine and the one that
+   * throws hardest (lib/game/grenade.ts; `weapons/artillery.md` § The six
+   * shells). */
+  THOUSAND_LBS_SHELL: 43,
+  SHOCK_SHELL: 44,
   /** The tanks' three, fired only from a seat (lib/game/vehicles.ts,
    * `vehicleMagazine`): a TANK holds 47 and 48, an AM_TANK 48 and 49. */
   TANK_AIRBURST: 47,

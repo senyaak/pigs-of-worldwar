@@ -82,10 +82,16 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
   const drones = new Map<number, Loop>()
   /** The air strike's bomb's blast id, 0x57 (lib/game/grenade.ts). */
   const bombEffect = lobOf(AIRSHIP_BOMB)?.effect
-  /** …and the BIG_GUN shells', 0x4E and the MINE SHELL's 0x4F
-   * (lib/game/grenade.ts): both destructors play E_1000P at 100/100
-   * (0x434D67, 0x434934). */
-  const shellEffects = new Set([lobOf(SKILL.LONG_RANGE_SHELL)?.effect, lobOf(SKILL.MINE_SHELL)?.effect])
+  /** …and the BIG_GUN shells', 0x4E, the MINE SHELL's 0x4F, the 1000 LBS
+   * SHELL's 0x51 and the SHOCK SHELL's 0x50 (lib/game/grenade.ts): every one
+   * of their destructors plays E_1000P at 100/100 (0x434D67, 0x434934). */
+  const shellEffects = new Set(
+    [SKILL.LONG_RANGE_SHELL, SKILL.MINE_SHELL, SKILL.THOUSAND_LBS_SHELL, SKILL.SHOCK_SHELL].map(
+      (skill) => lobOf(skill)?.effect
+    )
+  )
+  /** …and the SHOCK SHELL's 0x50 plays P_BOUNCE before it (0x434CDE). */
+  const shockEffect = lobOf(SKILL.SHOCK_SHELL)?.effect
 
   return {
     fuseBurning(remaining, delta) {
@@ -170,6 +176,7 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
           playCue(bank(), Math.random() < 0.5 ? BATTLE_SOUNDS.swampSqueal : BATTLE_SOUNDS.swampSqueal2)
           return
         }
+        if (effect === shockEffect) playCue(bank(), BATTLE_SOUNDS.shockBounce)
         playCue(
           bank(),
           effect === SUICIDE_EFFECT_ID

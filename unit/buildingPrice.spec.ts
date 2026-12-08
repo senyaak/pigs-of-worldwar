@@ -35,7 +35,7 @@ const FAR_TARGET = fieldPig({ id: 2, side: 2, x: 20000 })
 
 /** The BIG_GUN's six cells as the exe's constructor writes them: {39, 3},
  * then one each of 40..44 (0x43F4B1; lib/game/buildings.ts, whose magazine
- * holds only 39 until 40..44 are built). */
+ * holds no 42 until it is built). */
 const GUN_MAGAZINE = [39, 40, 41, 42, 43, 44].map((skill) => ({ skill, amount: skill === 39 ? 3 : 1 }))
 
 /** A building's full magazine: the BIG_GUN's six cells, any other's own. */

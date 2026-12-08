@@ -34,9 +34,10 @@
 ## A big gun's shells
 
 `lib/game/buildings.ts` (`buildingMagazine`), `lib/game/grenade.ts` (the rows
-of 39, 40 and 41), `lib/game/gas.ts` (41's stream), `lib/game/lobs.ts` and
-`lib/game/mines.ts` (40's mines), `lib/game/barrel.ts`; specs
-`unit/bigGun.spec.ts`, `unit/mineShell.spec.ts`, `unit/gasShell.spec.ts`. The
+of 39, 40, 41, 43 and 44), `lib/game/gas.ts` (41's stream), `lib/game/lobs.ts`
+and `lib/game/mines.ts` (40's mines), `lib/game/barrel.ts`; specs
+`unit/bigGun.spec.ts`, `unit/mineShell.spec.ts`, `unit/gasShell.spec.ts`,
+`unit/heavyShells.spec.ts`. The
 reading is `weapons/artillery.md`, read whole, and for 40
 `weapons/cluster.md` § 40 ARTILLERY CLUSTER.
 
@@ -44,16 +45,16 @@ reading is `weapons/artillery.md`, read whole, and for 40
   of the BIG_GUN's own magazine: 39 LONG RANGE SHELL ×3, then one each of 40
   MINE SHELL, 41 GAS SHELL, 42 FIRE RAIN SHELL, 43 1000 LBS SHELL and 44 SHOCK
   SHELL (the constructor's arm, 0x43F4B1). No class kit carries them and no
-  shipped crate hands one over; the gun is the only source. **Only 39, 40 and
-  41 are built:** the remake's gun holds those three cells, and each of the
-  other three adds its cell, at its place, when its shell is built
+  shipped crate hands one over; the gun is the only source. **All but 42 are
+  built:** the remake's gun holds the other five cells, and 42 adds its own,
+  between the 41 and the 43, when its shell is built
   ([b16-read-not-built.md](../todo/b16-read-not-built.md)).
 - `[exe]` **The shells are the gun's**, like a pillbox's rounds: its cells come
   first on the menu of the pig inside, then the pig's own 57..59, then SKIP
   TURN (0x468CA0), and a shot takes one off the gun's cell (0x469857), so the
   next pig to climb in finds what the last one left.
-- `[exe]` **39, 40 and 41 are fired from the seat and nowhere else.** Their
-  arm opens on `[pig+0x170]` (0x47B456, and 40's twin 0x47B521): on foot the
+- `[exe]` **39, 40, 41, 43 and 44 are fired from the seat and nowhere else.**
+  Their arm opens on `[pig+0x170]` (0x47B456, and 40's twin 0x47B521): on foot the
   press does nothing, as with the pillbox's two. In the seat it charges the power gauge (record +0x14) and
   leaves at `speed × charge` like the bazooka.
 - `[exe]` **The aim is the barrel's**, level to 45° up and never below
@@ -97,6 +98,18 @@ reading is `weapons/artillery.md`, read whole, and for 40
   (0x436F25..0x436F4D) — it goes off where it lies for twenty
   (`weapons/mines.md` § When it becomes the ground). It leaves with `L_ARTIL`
   (0x47B562).
+- `[exe]` **The 1000 LBS SHELL is the biggest blast in the magazine**: row 9
+  of 0x4C2198, speed 300, **a hundred points** over a 2048 field, force 5200,
+  contact after two frames, no hand-detonate. It goes off as effect 0x51, the
+  bazooka's row-1 smoke, with `E_1000P` (destructor 0x434CE7, 0x434D2B,
+  0x434D69).
+- `[exe]` **The SHOCK SHELL is the one that throws**: row 8 of 0x4C2170, speed
+  300, only **fifteen points** over a 2048 field but force **6500**, the
+  biggest of the six, contact after two frames, no hand-detonate. It goes off
+  as effect 0x50, row 1 again, with `P_BOUNCE` and then `E_1000P`, both at
+  100/100 (destructor 0x434C5A, 0x434CA6, 0x434CDE, 0x434D69). Both leave with
+  `L_ARTIL` (0x47B499) and lay the rocket's trail (kinds 8 and 9 take slot 1
+  of 0x436D68).
 
 ## A building breaks
 

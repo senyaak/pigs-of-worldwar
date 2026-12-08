@@ -320,6 +320,15 @@ export const JETPACK_EFFECT: HitEffect = { ...BAZOOKA_EFFECT, id: 0x52 }
 export const SHELL_EFFECT: HitEffect = { ...BAZOOKA_EFFECT, id: 0x4e }
 
 /**
+ * …and its 44 SHOCK SHELL's, effect **0x50** (destructor 0x434C5A, 0x434CA6),
+ * and its 43 1000 LBS SHELL's, **0x51** (destructor 0x434CE7, 0x434D2B): both
+ * ids read parameter row 1 too (`weapons/artillery.md` § The six shells;
+ * `effects/parameters.md`, § Which ids read which row).
+ */
+export const SHOCK_SHELL_EFFECT: HitEffect = { ...BAZOOKA_EFFECT, id: 0x50 }
+export const THOUSAND_LBS_EFFECT: HitEffect = { ...BAZOOKA_EFFECT, id: 0x51 }
+
+/**
  * **A MINE does NOT go off like a grenade. It is parameter row 14.**
  *
  * The remake blew every charge up with row 0, which is what a grenade and a
