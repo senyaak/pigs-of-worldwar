@@ -14,13 +14,17 @@
 // another, so the machine stays and only the plates turn over
 // (`frontend/single-player-chain.md`, `frontend/notes.md`).
 //
-// **The three bars are dark** until the three screens behind them are built:
-// a bar with nothing behind it is written in the font's dark shade and does
-// not choose (docs/facts/menu.md).
+// **AUDIO opens VOLUME CONTROL OVER this screen** — action 2, the overlay
+// link: the machine stays, dims and is pulled up while the panel rises
+// (ui/volumeControl.ts). **CONTROLS and CREDITS are dark** until the screens
+// behind them are built: a bar with nothing behind it is written in the
+// font's dark shade and does not choose (docs/facts/menu.md).
 
 import { byId } from './dom'
 import { feText, initBarScreen } from './barScreen'
 import type { BarScreen } from './barScreen'
+import { initVolumeControl } from './volumeControl'
+import type { VolumeControl } from './volumeControl'
 
 /** fetext indices: record 2's title, then its three items — the hand-written
  * offsets 0x42F120 fixes up for screens 1 and 2 (`frontend/fifty-two-menus.md`,
@@ -30,23 +34,30 @@ const AUDIO_TEXT = 21
 const CONTROLS_TEXT = 22
 const CREDITS_TEXT = 23
 
-export type OptionsScreen = BarScreen
+export type OptionsScreen = BarScreen & {
+  /** The overlay AUDIO opens, for the console and the specs. */
+  volume: VolumeControl
+}
 
 export function initOptions(handlers: {
   /** Back to the main menu: ESC on a screen with no parent of its own goes
    * to record 1 (`frontend/escape-and-pause.md`, 0x47ECC0). */
   onBack: () => void
 }): OptionsScreen {
-  return initBarScreen({
-    canvas: byId<HTMLCanvasElement>('options-screen'),
+  const canvas = byId<HTMLCanvasElement>('options-screen')
+  const volume = initVolumeControl(canvas)
+  const screen = initBarScreen({
+    canvas,
     title: () => feText(TITLE_TEXT),
     onBack: handlers.onBack,
     // Kind 1, so the ambient steam crosses it (ui/particles/list.ts).
     ambientSteam: true,
     bars: [
-      { label: () => feText(AUDIO_TEXT), enabled: () => false },
+      { label: () => feText(AUDIO_TEXT), enabled: () => true, choose: () => volume.open() },
       { label: () => feText(CONTROLS_TEXT), enabled: () => false },
       { label: () => feText(CREDITS_TEXT), enabled: () => false }
-    ]
+    ],
+    overlay: volume
   })
+  return { ...screen, volume }
 }

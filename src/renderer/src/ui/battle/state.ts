@@ -3,7 +3,6 @@
 // hand back when it is put away.
 
 import type { Game } from '../../../../lib/game/game'
-import { VOLUME_MAX } from '../../../../lib/game/pauseMenu'
 import type { PauseState } from '../../../../lib/game/pauseMenu'
 import type { TerrainQuery } from '../../../../lib/game/terrain'
 import type { Cue } from '../../../../lib/game/tutorial'
@@ -85,16 +84,12 @@ export interface UiState {
    * clock, so the day multiplayer lands this is gated on being alone.
    */
   paused: boolean
-  /** The menu's own state while it is up, and nothing while it is not. */
+  /** The menu's own state while it is up, and nothing while it is not. The
+   * three settings it works are not kept here: they are the engine's, and
+   * live on the sound manager (audio/bank.ts, `engineMix`) — which is why a
+   * volume set in a mission is not on VOLUME CONTROL's knobs afterwards, the
+   * knobs being the team's (ui/volumeControl.ts). */
   pause: PauseState | null
-  /**
-   * The three settings the menu works, kept OUT of it: the menu is opened
-   * fresh every time and these are not, the same way the exe's live on the
-   * sound manager rather than on the pause. They last as long as the process
-   * — the exe's do too, which is why a volume set in a mission is not in the
-   * options screen afterwards.
-   */
-  mix: { master: number; sfx: number; speech: boolean }
   /** The engine's verdict, once it has given one. The LEAVE button before
    * that is an ABORT — the player walking out, not an outcome. */
   verdict: Extract<BattleExit, 'won' | 'lost'> | null
@@ -132,7 +127,6 @@ export const createUiState = (): UiState => ({
   painted: 0,
   paused: false,
   pause: null,
-  mix: { master: VOLUME_MAX, sfx: VOLUME_MAX, speech: true },
   verdict: null,
   fallen: [],
   kills: [],

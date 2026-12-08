@@ -45,6 +45,19 @@ export const LAMP_BLINK: Script = {
   loop: true
 }
 
+/**
+ * Script 1006 — frames 1 and 2, five ticks a side, round and round: the lit
+ * row's own blink on the overlays, the pig menu's medallion (`swap02`/`swap03`)
+ * and VOLUME CONTROL's lit knob (`vollit02`/`vollit03`).
+ */
+export const BLINK_1006: Script = {
+  beats: [
+    [1, 5],
+    [2, 5]
+  ],
+  loop: true
+}
+
 export interface Widget {
   /** The frame it is on. */
   frame(): number

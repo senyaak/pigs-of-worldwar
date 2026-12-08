@@ -1,0 +1,228 @@
+// PHASE 001 — VOLUME CONTROL (record 20, kind 7), the overlay AUDIO opens
+// over OPTIONS (ui/volumeControl.ts). The rules — what each press does, which
+// sound it makes — are `unit/volumeControl.spec.ts`; this drives the screen
+// with the keys and a real pointer, reads the engine's levels back, and
+// checks the knob where it is DRAWN, on the canvas.
+
+import { existsSync } from 'node:fs'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+import { PHASE_ENV } from '../launch'
+import { test } from '../app'
+import { tap } from '../controller'
+import { choose, labels, lightBar, selection, values } from '../menu'
+
+test.beforeAll(() => {
+  if (!existsSync(PHASE_ENV)) {
+    throw new Error('phase 001 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
+  }
+})
+
+interface VolumeHooks {
+  open(): boolean
+  flipping(): boolean
+  selected(): number
+  values(): (string | null)[]
+  knobs(): { master: { x: number; y: number }; sfx: { x: number; y: number } }
+  engine(): { master: number; sfx: number; speech: boolean }
+  heard(): string[]
+}
+
+/** Ask the overlay's window one of its reads, by name. */
+const ask = <K extends keyof VolumeHooks>(page: Page, read: K): Promise<ReturnType<VolumeHooks[K]>> =>
+  page.evaluate((name) => {
+    const hooks = (window as unknown as { pow?: { volumeControl?: VolumeHooks } }).pow?.volumeControl
+    if (!hooks) throw new Error('window.pow.volumeControl is missing')
+    return hooks[name]() as ReturnType<VolumeHooks[K]>
+  }, read)
+
+const isOpen = (page: Page): Promise<boolean> => ask(page, 'open')
+const engine = (page: Page): Promise<{ master: number; sfx: number; speech: boolean }> => ask(page, 'engine')
+const heard = (page: Page): Promise<string[]> => ask(page, 'heard')
+
+/** A slider's value as the overlay prints it (MASTER is row 1, SFX row 2). */
+const level = async (page: Page, row: 1 | 2): Promise<number> => Number((await values(page, 'volumeControl'))[row])
+
+/** The knob position the exe draws a slider at: `230 + trunc(25·v/2)`.
+ * exe: the widget pass, 0x41EE70..0x41EE7B (`frontend/options-family.md`). */
+const knobX = (value: number): number => 230 + Math.trunc((25 * value) / 2)
+
+/** The panel standing and both knobs at rest on their values. */
+async function settled(page: Page): Promise<void> {
+  await expect.poll(() => ask(page, 'flipping'), { message: 'the panel is still rising' }).toBe(false)
+  await expect
+    .poll(
+      async () => {
+        const knobs = await ask(page, 'knobs')
+        return knobs.master.x === knobX(await level(page, 1)) && knobs.sfx.x === knobX(await level(page, 2))
+      },
+      { message: 'a knob is still sliding' }
+    )
+    .toBe(true)
+}
+
+/** Move the overlay's light onto a row with the keys — UP/DOWN wrap. */
+async function lightRow(page: Page, row: number): Promise<void> {
+  while ((await selection(page, 'volumeControl')) !== row) await tap(page, 'menuDown')
+}
+
+/** A canvas point on the page, for a real pointer: `object-fit: contain`
+ * centres the 640×480 canvas in a box of another shape (ui/mouseRows.ts). */
+const onPage = (page: Page, x: number, y: number): Promise<{ x: number; y: number }> =>
+  page.evaluate(
+    (at) => {
+      const canvas = document.getElementById('options-screen') as HTMLCanvasElement
+      const box = canvas.getBoundingClientRect()
+      const scale = Math.min(box.width / canvas.width, box.height / canvas.height)
+      return {
+        x: box.left + (box.width - canvas.width * scale) / 2 + at.x * scale,
+        y: box.top + (box.height - canvas.height * scale) / 2 + at.y * scale
+      }
+    },
+    { x, y }
+  )
+
+/** One band of the canvas, a number per colour channel. */
+const band = (page: Page, box: { x: number; y: number; width: number; height: number }): Promise<number[]> =>
+  page.evaluate((at) => {
+    const canvas = document.getElementById('options-screen') as HTMLCanvasElement
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('#options-screen has no 2d context')
+    return Array.from(context.getImageData(at.x, at.y, at.width, at.height).data)
+  }, box)
+
+/**
+ * How far the knob MOVED between two reads of its band: of every pixel that
+ * changed under the knob as it stood first, how many reappear `dx` to the
+ * right in the second read — the best `dx` is the knob's own shift.
+ */
+function shift(before: number[], after: number[], width: number, from: number): number {
+  const height = before.length / 4 / width
+  let best = -1
+  let bestHits = -1
+  for (let dx = 0; dx <= 30; dx++) {
+    let hits = 0
+    for (let y = 0; y < height; y++) {
+      for (let x = from; x < from + 48 && x + dx < width; x++) {
+        const a = (y * width + x) * 4
+        const b = (y * width + x + dx) * 4
+        if (before[a] === after[a] && before[a + 1] === after[a + 1] && before[a + 2] === after[a + 2]) continue
+        if (before[a] === after[b] && before[a + 1] === after[b + 1] && before[a + 2] === after[b + 2]) hits++
+      }
+    }
+    if (hits > bestHits) {
+      bestHits = hits
+      best = dx
+    }
+  }
+  return best
+}
+
+test('VOLUME CONTROL: AUDIO opens it, keys and the pointer work it, the knob is drawn where the exe puts it', async ({ app }) => {
+  const { page } = app
+  await choose(page, 'OPTIONS')
+  await expect(page.locator('#options')).toBeVisible()
+  await expect.poll(() => labels(page, 'options')).toContain('AUDIO')
+
+  // A REAL click on AUDIO: action 2 lays record 20 over OPTIONS, and the
+  // overlay arrives to `Indu009` at 100 (0x4200F6).
+  await lightBar(page, 'CREDITS', 'options')
+  const before = (await heard(page)).length
+  // The middle of AUDIO's plate: the column at (284, 182), 210 wide and a
+  // 40 pitch (`LAYOUT.bars`, ui/barScreen.ts).
+  const audio = await onPage(page, 389, 202)
+  await page.mouse.click(audio.x, audio.y)
+  await expect.poll(() => isOpen(page), { message: 'AUDIO opens VOLUME CONTROL' }).toBe(true)
+  await expect(page.locator('#options'), 'an overlay: OPTIONS stays the view under it').toBeVisible()
+  expect((await heard(page)).slice(before)).toContain('INDU009')
+  // fetext 75..78, record 20's four items (`frontend/menus.js`); it opens on MODE.
+  expect(await labels(page, 'volumeControl')).toEqual(['MODE', 'MASTER', 'SFX', 'VOICES'])
+  expect(await selection(page, 'volumeControl')).toBe(0)
+  await page.mouse.move(0, 0)
+  await settled(page)
+
+  // THE KEYS. MASTER is row 1: LEFT and RIGHT step it, and every step is
+  // handed to the engine ten times over (0x42B43E).
+  await lightRow(page, 1)
+  while ((await level(page, 1)) < 10) await tap(page, 'menuRight')
+  expect((await engine(page)).master).toBe(100)
+  // A press past the stop is Crunch (sound 21 at 0x64, 0x42B418).
+  const atStop = (await heard(page)).length
+  await tap(page, 'menuRight')
+  await expect.poll(async () => (await heard(page)).slice(atStop)).toContain('CRUNCH')
+  for (let i = 0; i < 6; i++) await tap(page, 'menuLeft')
+  expect(await level(page, 1)).toBe(4)
+  expect((await engine(page)).master, 'MASTER 4 is the engine at 40').toBe(40)
+
+  // THE PAINT CHECK: the MASTER knob where it is DRAWN, at values 4, 5 and 6.
+  // VOICES lit, so the MASTER knob sits on its dim shade and does not blink
+  // (script 1006 runs on the lit slider only, 0x428003). Its band is the
+  // knob's row at rest: y 320, 48 tall (0x41EE55..0x41EE5F).
+  const region = { x: 200, y: 320, width: 240, height: 48 }
+  const knobAt = async (value: number): Promise<number[]> => {
+    await lightRow(page, 1)
+    while ((await level(page, 1)) < value) await tap(page, 'menuRight')
+    while ((await level(page, 1)) > value) await tap(page, 'menuLeft')
+    await lightRow(page, 3)
+    await settled(page)
+    // Two reads that agree: the shade has walked back to dim.
+    let last: number[] = []
+    await expect
+      .poll(async () => {
+        const now = await band(page, region)
+        const same = now.every((v, i) => v === last[i])
+        last = now
+        return same
+      })
+      .toBe(true)
+    return last
+  }
+  const four = await knobAt(4)
+  const five = await knobAt(5)
+  const six = await knobAt(6)
+  // 230 + trunc(25·v/2): 280, 292, 305 — a step of 12, then 13.
+  expect(shift(four, five, region.width, knobX(4) - region.x), 'the knob moved 4 → 5 by 12').toBe(12)
+  expect(shift(five, six, region.width, knobX(5) - region.x), 'the knob moved 5 → 6 by 13').toBe(13)
+  await page.locator('#options-screen').screenshot({ path: test.info().outputPath('volume-control.png') })
+
+  // SFX: each step previews the next of four sounds (0x42B4B0..0x42B505).
+  await lightRow(page, 2)
+  const sfxFrom = await level(page, 2)
+  const sfxHeard = (await heard(page)).length
+  await tap(page, sfxFrom > 0 ? 'menuLeft' : 'menuRight')
+  await expect.poll(async () => (await heard(page)).slice(sfxHeard).some((name) => ['COINDROP', 'COINFLIP', 'SPARKS02', 'STEAM001'].includes(name))).toBe(true)
+
+  // THE POINTER: a press on SFX's row walks its knob to the value under it,
+  // a step a tick, and the engine follows.
+  const sfxRow = await onPage(page, knobX(2) + 24, 372 + 8)
+  await page.mouse.click(sfxRow.x, sfxRow.y)
+  await expect.poll(() => level(page, 2), { message: 'the knob walks to the pointer' }).toBe(2)
+  await expect.poll(async () => (await engine(page)).sfx).toBe(20)
+  // A click on MODE is its SELECT, one step forward (action 19).
+  const mode = (await values(page, 'volumeControl'))[0]
+  const modeRow = await onPage(page, 276, 317 + 8)
+  await page.mouse.click(modeRow.x, modeRow.y)
+  await expect.poll(async () => (await values(page, 'volumeControl'))[0], { message: 'a click steps MODE' }).not.toBe(mode)
+  // A click off the panel is the back key.
+  const off = await onPage(page, 40, 400)
+  await page.mouse.click(off.x, off.y)
+  await expect.poll(() => isOpen(page), { message: 'a click off the panel closes it' }).toBe(false)
+  await expect(page.locator('#options')).toBeVisible()
+
+  // REMEMBERED: open it again by the keys and the knobs stand where they were.
+  const kept = await values(page, 'volumeControl')
+  await lightBar(page, 'AUDIO', 'options')
+  await tap(page, 'menuSelect')
+  await expect.poll(() => isOpen(page)).toBe(true)
+  expect(await values(page, 'volumeControl')).toEqual(kept)
+  await settled(page)
+
+  // ESC closes it, and ESC again is OPTIONS' own back to the main menu.
+  await tap(page, 'menuBack')
+  await expect.poll(() => isOpen(page)).toBe(false)
+  await tap(page, 'menuBack')
+  await expect(page.locator('#menu')).toBeVisible()
+
+  expect(app.errors()).toEqual([])
+})

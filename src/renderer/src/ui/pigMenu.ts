@@ -17,7 +17,7 @@
 // handed in as answers so the menu knows which sound to make and whether to
 // stay open.
 
-import { widget, type Script } from './frames'
+import { BLINK_1006, widget } from './frames'
 import { launch, spring, still } from './springs'
 import type { SpriteSet } from './sprites'
 import type { Font } from './font'
@@ -67,13 +67,7 @@ const PRICE_GAP = 6
 
 /** Script 1006 on the medallion — `swap02`/`swap03` five ticks a side. While
  * the medallion is WALKING it wears `swap01`, the dim shade, instead. */
-const MEDALLION_BLINK: Script = {
-  beats: [
-    [1, 5],
-    [2, 5]
-  ],
-  loop: true
-}
+const MEDALLION_BLINK = BLINK_1006
 const SHADES = ['swap01', 'swap02', 'swap03']
 
 /** The click of the medallion arriving on a row — the builder's own

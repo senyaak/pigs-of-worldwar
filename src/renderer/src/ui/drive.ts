@@ -49,8 +49,18 @@ const FLIGHT: Launch = { accel: 15, cap: 80 }
 export type Phase = 'arriving' | 'here' | 'leaving' | 'gone'
 
 export interface Drive {
-  /** One frontend tick. */
-  tick(): void
+  /**
+   * One frontend tick. `held` is an OVERLAY keeping the machine where it put
+   * it: a screen standing `here` springs itself back down to rest every tick
+   * (the drop, 0x423ED2), but only once the overlay's own panel cell is back
+   * at 400 (0x423ECB) — so while VOLUME CONTROL is up the machine stays
+   * lifted (ui/volumeControl.ts).
+   */
+  tick(held?: boolean): void
+  /** One tick of an overlay's own spring on this screen's displacement — the
+   * same cell, which the overlay's update writes before the screen's own
+   * update runs (0x424FEE). Answers whether it has settled. */
+  pull(target: number, tuning: Spring): boolean
   /** The vertical displacement in SCREEN pixels, for everything the machine
    * draws — the backdrop and the tracks excepted. */
   offset(): number
@@ -95,8 +105,17 @@ export function drive(from: number): Drive {
   }
 
   return {
-    tick() {
+    tick(held = false) {
       rumbledThisTick = false
+      if (phase === 'here') {
+        // At rest this is nothing at all: the spring at its target with no
+        // speed answers settled and moves nothing. It only does work after an
+        // overlay has lifted the machine and let go — and the cog rattles off
+        // the same velocity cell, guarded by nothing (0x423EF3).
+        if (!held) spring(y, 0, FALL)
+        rumbledThisTick = rumbling(50)
+        return
+      }
       if (phase === 'arriving') {
         // The tracks first, and NOTHING else while they are on their way.
         if (tracks.value !== 0) {
@@ -124,6 +143,7 @@ export function drive(from: number): Drive {
     offset: () => 2 * Math.trunc(scaleY(y.value) / 2),
     raw: () => y.value,
     trackShift: () => tracks.value,
+    pull: (target, tuning) => spring(y, target, tuning),
     phase: () => phase,
     rumbled: () => rumbledThisTick,
     restart() {

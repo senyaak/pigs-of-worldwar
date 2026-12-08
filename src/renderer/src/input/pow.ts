@@ -455,6 +455,15 @@ declare global {
       onePlayer?: BarScreenView
       /** OPTIONS — AUDIO, CONTROLS, CREDITS (ui/options.ts). */
       options?: BarScreenView
+      /** VOLUME CONTROL over OPTIONS (ui/volumeControl.ts): the four rows and
+       * what each prints, whether it is up at all, where the two knobs were
+       * last drawn, the engine's levels, and every frontend sound played. */
+      volumeControl?: BarScreenView & {
+        open(): boolean
+        knobs(): { master: { x: number; y: number }; sfx: { x: number; y: number } }
+        engine(): { master: number; sfx: number; speech: boolean }
+        heard(): string[]
+      }
       /** LOAD GAME — the eight slots (ui/loadScreen.ts). */
       loadScreen?: BarScreenView
       /** MISSION SELECT — the completed missions and their PP records

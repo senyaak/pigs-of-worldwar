@@ -32,7 +32,7 @@ import type { ActionEnd } from './actions/actions'
 import { feText } from './ui/barScreen'
 import { installSargeConsole } from './audio/sarge'
 import { installSoundConsole } from './audio/console'
-import { sharedBank } from './audio/bank'
+import { engineMix, sharedBank } from './audio/bank'
 import { GAME_SOUNDS } from './audio/battleSound'
 import { fall, newSquad, SQUAD_SIZE, standingCount } from '../../lib/game/roster'
 import { fieldedAt, mapAt, mapId } from '../../lib/game/missions'
@@ -763,6 +763,16 @@ if (window.pow) {
   window.pow.menu = view(menu)
   window.pow.onePlayer = view(onePlayer)
   window.pow.options = view(options)
+  window.pow.volumeControl = {
+    selected: options.volume.selected,
+    labels: options.volume.labels,
+    values: options.volume.values,
+    flipping: options.volume.flipping,
+    open: options.volume.up,
+    knobs: options.volume.knobs,
+    engine: engineMix,
+    heard: options.volume.heard
+  }
   window.pow.loadScreen = view(loadScreen)
   window.pow.missionSelect = view(missionSelect)
   window.pow.askTraining = view(ask)

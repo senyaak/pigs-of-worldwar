@@ -44,6 +44,9 @@ import { loadSprites } from './sprites'
 import type { Sprite, SpriteSet } from './sprites'
 import { SILENT, loadBank } from '../audio/bank'
 import type { Bank } from '../audio/bank'
+import type { Action } from '../input/actions'
+import type { Spring } from './springs'
+import type { RowBox } from './mouseRows'
 import { controller } from '../input/controller'
 import { MENU_BINDINGS } from '../input/actions'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
@@ -260,6 +263,44 @@ export interface Bar {
   choose?(): void
 }
 
+/** The frontend's three shades of CHARS2, which an overlay writes in too. */
+export interface OverlayFonts {
+  lit: Font
+  plain: Font
+  off: Font
+}
+
+/**
+ * A record linked OVER the machine — action 2, the pig menu's own link
+ * (`frontend/pig-menu.md`): the machine is not leaving, it keeps updating and
+ * drawing under the overlay, DIMS behind it (`[+0x20]` 120 → 80 at 4 a tick),
+ * and hands it every key while it is up. VOLUME CONTROL is one
+ * (ui/volumeControl.ts).
+ */
+export interface MachineOverlay {
+  /** Its own art, once. */
+  load(): Promise<void>
+  /** The frontend's bank, once the machine has it. */
+  use(bank: Bank): void
+  /** Linked over the machine: it takes the keys, the machine dims under it,
+   * and the machine stays where the overlay holds it. */
+  up(): boolean
+  handle(action: Action): void
+  /** One tick, BEFORE the machine's own: the frame walker runs the record
+   * above first (0x427770). `pull` springs the machine's displacement. */
+  tick(machine: { pull(target: number, tuning: Spring): boolean }): void
+  draw(context: CanvasRenderingContext2D, fonts: OverlayFonts): void
+  /** Its rows, for the pointer — the machine's own bars take none while it
+   * is up (ui/mouseRows.ts). */
+  rows(): RowBox[]
+}
+
+/** How far the machine dims under an overlay: 120 → 80 is a third, ramped
+ * over ten ticks at 4 a tick (`frontend/pig-menu.md`; ui/playerScreen.ts
+ * draws the squad's the same way). */
+const DIM_TICKS = 10
+const DIM_SHADE = 1 / 3
+
 /** Where one screen's pieces sit. Cloned per screen off `LAYOUT`, so a
  * console nudge moves the screen being looked at and not every screen. */
 export type ScreenLayout = typeof LAYOUT
@@ -374,6 +415,8 @@ export function initBarScreen(config: {
   onBack?: () => void
   /** F1, the remake's own asset browsers. */
   onAssets?: () => void
+  /** A record linked over this one (`MachineOverlay`). */
+  overlay?: MachineOverlay
 }): BarScreen {
   const { canvas, bars, text } = config
   const layout = cloneLayout()
@@ -408,6 +451,8 @@ export function initBarScreen(config: {
   let arrivalOffset = 0
   /** Where the screen is going once it has finished clearing out. */
   let leaving: (() => void) | null = null
+  /** How far the machine has dimmed under an overlay, 0..DIM_TICKS. */
+  let dim = 0
 
   /**
    * The SELECTION changed — exe 0x427C90, and the whole of what it does: aim
@@ -471,6 +516,10 @@ export function initBarScreen(config: {
 
   controller.onAction((action) => {
     if (!visible) return
+    if (config.overlay && config.overlay.up()) {
+      config.overlay.handle(action)
+      return
+    }
     if (action === 'menuUp') step(-1)
     else if (action === 'menuDown') step(1)
     else if (action === 'menuSelect') choose()
@@ -512,6 +561,7 @@ export function initBarScreen(config: {
     canvas,
     () => {
       if (!art) return []
+      if (config.overlay && config.overlay.up()) return []
       const plate = art.get('chose1')
       return bars.map((_, i) => ({ ...rowBox(i, plate), height: plate.height }))
     },
@@ -734,6 +784,13 @@ export function initBarScreen(config: {
       )
     }
 
+    // An overlay over it all: the machine dimmed, then the overlay's own.
+    if (dim > 0) {
+      context.fillStyle = `rgba(0, 0, 0, ${((dim / DIM_TICKS) * DIM_SHADE).toFixed(3)})`
+      context.fillRect(0, 0, SCREEN.width, SCREEN.height)
+    }
+    if (config.overlay) config.overlay.draw(context, { lit, plain, off })
+
     // The frontend's particles, over everything (ui/particles/list.ts).
     drawParticles(context)
   }
@@ -745,7 +802,13 @@ export function initBarScreen(config: {
    * and so is everything in it.
    */
   const advance = (): void => {
-    driveOn.tick()
+    // The record above first, then this one (0x427770) — and this one's drop
+    // waits while the overlay holds the machine up (`Drive.tick`).
+    const overlay = config.overlay
+    if (overlay) overlay.tick(driveOn)
+    const overlaid = overlay !== undefined && overlay.up()
+    dim = Math.max(0, Math.min(DIM_TICKS, dim + (overlaid ? 1 : -1)))
+    driveOn.tick(overlaid)
     if (driveOn.rumbled()) bank.play(COG.name, { gain: COG.gain })
 
     // The flip: once the screen has nearly landed and the widget is not
@@ -834,6 +897,10 @@ export function initBarScreen(config: {
         titles = art.frames('title', 1, 6)
         lamps = art.frames('light', 1, 3)
         void loadParticles(bank)
+        if (config.overlay) {
+          config.overlay.use(bank)
+          await config.overlay.load()
+        }
       } catch (error) {
         // A stripped install has no frontend to wear.
         reportFailure('loading the menu art', error)
