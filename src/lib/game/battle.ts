@@ -42,6 +42,7 @@ import { leanHulls } from './battle/lean'
 import { listen } from './battle/listeners'
 import { machineStep } from './battle/machine'
 import { sargeBeat } from './battle/sargeBeat'
+import { clockLine } from './battle/sargeMultiplayer'
 import { clockBeat, spentBeat, walkAwayBeat } from './battle/turnEnd'
 import { wadeBeat, walkingAway } from './battle/wade'
 import { situationOf, viewOf } from './battle/view'
@@ -340,6 +341,12 @@ export interface Battle {
    * lib/game/battle/handover.ts). The same road as the two above.
    */
   setSpeechOn(on: boolean): void
+  /**
+   * …and whether the SKILL MENU is up: the exe's mode 10, which the clock's
+   * line tells from normal mode (0x491753, lib/game/sargeMultiplayer.ts).
+   * The same road as the two above.
+   */
+  setSkillMenu(up: boolean): void
   /** How full the power gauge is, 0..1 — or null when nothing in hand charges,
    * which is what the dashboard hides it on. */
   charging(): number | null
@@ -579,6 +586,9 @@ export function createBattle(parts: BattleParts): Battle {
     // The beat after a blow, then a weapon that has spent the turn.
     if (aftermathBeat(core, acting, delta)) return
     if (spentBeat(core, acting)) return
+    // The sergeant's "hurry up" as the clock runs down, in play or with the
+    // skill menu up (lib/game/battle/sargeMultiplayer.ts).
+    clockLine(core)
     // The door of a building, then the fire button.
     if (doorBeat(core, acting)) return
     if (fireButton(core, acting)) return
@@ -647,6 +657,9 @@ export function createBattle(parts: BattleParts): Battle {
     },
     setSpeechOn(on) {
       state.speechOn = on
+    },
+    setSkillMenu(up) {
+      state.skillMenu = up
     },
     charging: () => attack.gauge(game.currentPig.holding),
     aim: () => (weaponOf(state.holding).aims ? sights.angle() : null),

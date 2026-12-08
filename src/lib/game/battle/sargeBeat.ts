@@ -3,10 +3,13 @@
 // (lib/game/sergeant.ts).
 
 import { ANIM } from '../locomotion'
+import { noPassTally } from '../sargeMultiplayer'
 import { SARGE_FLOOR, SARGE_WON, noTally, sargeAfterTurn, winOrLose } from '../sergeant'
+import type { SargeLine } from '../sergeant'
 import type { BattleCore } from './core'
 import { flyOn } from './flight'
 import { handOver } from './handover'
+import { nationAfterTurn } from './sargeMultiplayer'
 
 /**
  * The acting side's WIN OR LOSE value — its total health against every other
@@ -31,14 +34,26 @@ export const standing = (core: BattleCore): number => {
  * leads on total health, bad luck for losing one only while it trails. A kill
  * from behind is met with silence.
  *
+ * **A game of more than one player has an arm of its own** (0x4983AC): the
+ * acting side's own nation praises or commiserates, over any side's turn
+ * (lib/game/battle/sargeMultiplayer.ts).
+ *
  * The tally is cleared here rather than at the handover because the exe
  * clears it at the START of a turn (0x48FD92) — same moment, and doing it
  * here keeps the two reads of it, this one and the clear, side by side.
  */
 export const beginSarge = (core: BattleCore): boolean => {
-  const { game, anim, emit, computerTurn, state } = core
-  const said = sargeAfterTurn(state.tally, standing(core), state.sargeLines)
-  state.tally = noTally()
+  const { game, computerTurn, state } = core
+  const value = standing(core)
+  if (game.playerCount > 1) {
+    const remark = nationAfterTurn(core, value)
+    clearTally(core)
+    if (remark === null) return false
+    speak(core, remark.said, remark.praise)
+    return true
+  }
+  const said = sargeAfterTurn(state.tally, value, state.sargeLines)
+  clearTally(core)
   if (!said) return false
   // **He speaks to the PLAYER and to nobody else** — `[play]`, the same rule
   // that moved the turn-start goad. This remark reads the ACTING side's own
@@ -46,16 +61,30 @@ export const beginSarge = (core: BattleCore): boolean => {
   // one of ours. The tally above is still cleared, because that happens at
   // every turn's start whoever took it (0x48FD92).
   if (computerTurn()) return false
+  speak(core, said, said.section === SARGE_WON)
+  return true
+}
+
+/** Both of the turn's tallies, cleared together (0x48FD92..0x48FDBC). */
+const clearTally = ({ state }: BattleCore): void => {
+  state.tally = noTally()
+  state.passTally = noPassTally()
+}
+
+/** The remark said: the beat held on it, the acting pig cheering for the
+ * praise or slumping for the rest (the caller's out word, react 15 or 16,
+ * 0x4946DD..0x4946F3). */
+const speak = (core: BattleCore, said: SargeLine, cheered: boolean): void => {
+  const { game, anim, emit, state } = core
   state.sarge = { floor: SARGE_FLOOR }
   // The camera comes off the blow and back to the pig that made it — which is
   // what `focus` would do at the handover anyway, only the remark happens
   // first and wants to be watched.
   state.aftermath = null
   const acting = game.currentPig
-  const cheer = said.section === SARGE_WON ? ANIM.CHEERED : ANIM.SLUMPED
+  const cheer = cheered ? ANIM.CHEERED : ANIM.SLUMPED
   anim.playOnce(acting, cheer[core.random() < 0.5 ? 0 : 1])
   emit({ kind: 'sergeant', section: said.section, line: said.line })
-  return true
 }
 
 /** The sergeant's remark, while he says it; true while it has the frame. */

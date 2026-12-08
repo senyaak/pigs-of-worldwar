@@ -16,6 +16,8 @@ import type { MissedTurn } from '../missedTurn'
 import type { MountClass } from '../mounts'
 import type { Order } from '../orders'
 import type { PressView } from '../pressView'
+import { freshClockLatch, noPassTally } from '../sargeMultiplayer'
+import type { ClockLatch, NationLines, PassTally } from '../sargeMultiplayer'
 import { noHints, noTally } from '../sergeant'
 import type { HintLatches, TurnTally } from '../sergeant'
 import type { TerrainQuery } from '../terrain'
@@ -174,6 +176,24 @@ export interface BattleState {
    * exe's `[game+0x53A]` and `[game+0x53B]` (lib/game/sergeant.ts,
    * `sargeHint`). */
   sargeHints: HintLatches
+  /** What the exe's turn-end pass counts beyond the deaths: the pigs hurt this
+   * turn and the acting side's own deaths it would find dying
+   * (lib/game/sargeMultiplayer.ts, `NationTally`). Cleared with `tally`. */
+  passTally: PassTally
+  /** The clock's line in a game of more than one player: said this turn, and
+   * the next of its sixteen (`[game+0x539]`, `[game+0x540]`;
+   * lib/game/sargeMultiplayer.ts). */
+  sargeClock: ClockLatch
+  /** Each side's place in its nation's praise and commiseration, by side —
+   * `[side+0x105]` and `[side+0x104]`, made with the side. */
+  sargeNations: Map<number, NationLines>
+  /** The end-of-turn remark's "already spoken" byte, `[game+0x538]`: raised
+   * by the praise at the top of a turn in a game of more than one player
+   * (0x4982D2), lowered by the handover (0x48F759). */
+  sargeSpoken: boolean
+  /** Whether the skill menu is up — the exe's mode 10 against normal mode 6,
+   * which the clock's line tells apart (0x491753). The renderer's poll. */
+  skillMenu: boolean
   /**
    * The beat the sergeant's remark holds, between the WALK AWAY and the
    * handover — the exe's state 13 (0x4978CD), which it stays in until the wav
@@ -246,6 +266,11 @@ export const createState = (
   tally: noTally(),
   sargeLines: new Map<number, number>(),
   sargeHints: noHints(),
+  passTally: noPassTally(),
+  sargeClock: freshClockLatch(),
+  sargeNations: new Map(),
+  sargeSpoken: false,
+  skillMenu: false,
   sarge: null,
   sargeSpeaking: false,
   speechOn: true,

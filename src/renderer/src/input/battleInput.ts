@@ -465,6 +465,9 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     // leaves it: a player who LOST sat out the full twenty seconds with a
     // dead spacebar. The ending reads exactly one thing (leaveMission, via
     // the 'ending' control set below), so it is read.
+    // Whether the skill menu is up, on every turn: the sergeant's clock line
+    // asks it of the machine's too (lib/game/sargeMultiplayer.ts).
+    battle.setSkillMenu(host.skills.open())
     if (battle.situation().computerTurn && !battle.situation().ending) {
       battle.setIntent(0, 0, false)
       battle.setStick(STILL_STICK)
