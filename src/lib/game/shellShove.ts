@@ -10,6 +10,9 @@
 //   flies on along its new path — the 15 ROCKET in a straight line, having no
 //   gravity (row +0x24 is 0, 0x4C2784), a grenade on its arc;
 // - a grenade lying still is thrown back into the air;
+// - a laid TNT or skill 38's charge lying still is thrown too, and stilled
+//   again where it comes down (lib/game/lobs.ts, `layDown`), its countdown
+//   running on; the plain MINE never moves (`BLAST_PROOF`);
 // - the airburst's shells, the cluster's bomblets and the rest of
 //   `BLAST_PROOF` are neither set off nor moved;
 // - a gas or healing cloud shoves nothing (lib/game/blastSweep.ts, `pushes`).
@@ -26,8 +29,9 @@
 import { fromExeSpeed } from './ballistics'
 import { shove } from './blastSweep'
 import type { Sweep } from './blastSweep'
-import { isPlanted, lobOf } from './grenade'
+import { lobOf } from './grenade'
 import type { Lobbed } from './grenade'
+import { chargeCentre, stillsOnTouch } from './laidCharge'
 import { lobCentre } from './lobFlight'
 import type { Point } from './pose'
 import { projectileOf } from './projectile'
@@ -48,33 +52,49 @@ const add = (shell: Velocity, push: Velocity): void => {
 
 /**
  * The sweep over one LOB — a grenade, a gas canister, the medicine ball, a
- * contact shell (the bazooka's, the mortar's, the super airburst's) — flying,
- * rolling or lying still. True when it was shoved: the push is on its
- * velocity, and one lying still is moving again. The body is the lob's own
- * collider: a sphere's centre sits `lobLift` over the lob's place
- * (lib/game/lobFlight.ts), a box's is the place.
+ * contact shell (the bazooka's, the mortar's, the super airburst's), a laid
+ * charge — flying, rolling or lying still. True when it was shoved: the push
+ * is on its velocity, and one lying still is moving again. The body is the
+ * lob's own collider (`bodyCentre`).
+ *
+ * A LAID CHARGE lying still is thrown like the rest: the stilling took it
+ * off the world's list, and every phantom but a gas's wakes it back onto it
+ * (0x40A2FA..0x40A309 → 0x4A9720) before the push; its gravity was never
+ * taken off it, and its own handler does nothing with the contact (0x4383E6
+ * → 0x438495). Its state and fuse are not touched
+ * (`weapons/fire/blast-push-projectile.md` § A resting AP MINE, TNT or skill
+ * 38's charge; `weapons/laid-charge-rest.md` § After it rests). The plain
+ * MINE is never reached (`BLAST_PROOF`, 0x432307, 0x40A11B).
  *
  * Not swept: one the water doused, which is out of the physics while it sinks
  * (bit 0 of `[body+0x44]`, 0x437D57..0x437D60; the sweep's candidates skip it,
- * 0x406A3F); and a PLANTED charge, which the exe does throw (0x40A2FA..0x40A309
- * wake it, `weapons/fire/blast-push-projectile.md` § A resting AP MINE, TNT or
- * skill 38's charge) and which the remake keeps where it was put until
- * senyaak/pigs-of-worldwar#396 builds its throw and its landing.
+ * 0x406A3F).
  */
 export function shoveLob(sweep: Sweep, shot: Lobbed): boolean {
-  if (shot.doused || isPlanted(shot.skill)) return false
+  if (shot.doused) return false
   const row = lobOf(shot.skill)
   if (row === null) {
     console.warn(`shellShove: a lob of skill ${shot.skill} has no row`)
     return false
   }
-  const collider = projectileCollider(row.kind)
-  const centre: Point = 'sphere' in collider ? lobCentre(shot, collider.sphere) : shot
-  const push = shove(sweep, row.kind, centre)
+  const push = shove(sweep, row.kind, bodyCentre(shot, row.kind))
   if (push === null) return false
   add(shot, push)
   shot.resting = false
   return true
+}
+
+/**
+ * Where a lob's body is centred: a sphere's centre sits `lobLift` over the
+ * lob's place (lib/game/lobFlight.ts); a laid thing's box stands on its place,
+ * its underside (lib/game/laidCharge.ts, `chargeCentre`); any other box's
+ * centre is the place.
+ */
+const bodyCentre = (shot: Lobbed, kind: ProjectileKind): Point => {
+  const collider = projectileCollider(kind)
+  if ('sphere' in collider) return lobCentre(shot, collider.sphere)
+  if (stillsOnTouch(kind)) return chargeCentre(shot, kind)
+  return shot
 }
 
 /**
