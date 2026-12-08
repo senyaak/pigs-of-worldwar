@@ -182,6 +182,13 @@ export interface MapScript {
    * leaves the command where it is.
    */
   arrive(id: number, x: number, z: number): ScriptDrop | null
+  /**
+   * Every record whose command is one of `opcodes` and has not run yet — the
+   * exe's object list walked for a `[obj+0x48]` still set whose first word is
+   * the opcode (the sergeant's hint, 0x498090..0x4980C1). Whether each one
+   * is on the map is the caller's to ask.
+   */
+  live(opcodes: readonly number[]): number[]
 }
 
 export function createScript(objects: MapObject[]): MapScript {
@@ -269,6 +276,13 @@ export function createScript(objects: MapObject[]): MapScript {
       // no longer a partner to the head of 13..18 either.
       spent.add(id)
       return arrivalDrop(objective, x, z)
+    },
+    live(opcodes) {
+      const found: number[] = []
+      for (const [id, command] of commands) {
+        if (!spent.has(id) && opcodes.includes(command.opcode)) found.push(id)
+      }
+      return found
     }
   }
 }

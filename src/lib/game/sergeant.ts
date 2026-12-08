@@ -36,8 +36,8 @@
  * 4..9 are an OBJECT being finished — 4, 5 and 6 the supply crate, the
  * medical crate and the medal it makes (lib/game/scriptDrop.ts), 7 a medal
  * taken back off `[pig+0x1DE]` (lib/game/medalTally.ts), 8 and 9 the link
- * partner's — 10 and 11 are one-shot
- * hints latched per battle, 12 is the "hurry up" pool of SIXTEEN that spans
+ * partner's — 10 and 11 are the two hints latched per battle (`sargeHint`
+ * below), 12 is the "hurry up" pool of SIXTEEN that spans
  * files 13 and 14, 14..20 are the MULTIPLAYER pair chosen by the pig's own
  * nation, and 21 is the medal ceremony after a mission. The call sites are in
  * `docs/history/turns.md`; what he actually says is in `docs/todo.md` P1.
@@ -198,6 +198,101 @@ export function sargeAtTurnStart(
   if (roll() >= 1 / SARGE_GOAD_ODDS) return null
   return take(section, counters)
 }
+
+/**
+ * The two HINTS — files **11** and **12** — said by the same arm as the goad,
+ * ahead of it (0x497F80, `turns/sarge-turn-start.md`): "there may be things
+ * lying about, medals included" and "collect medals or you will not be
+ * promoted".
+ */
+export const SARGE_LYING_ABOUT = 10
+export const SARGE_PROMOTION = 11
+
+/** Each hint's line is rolled from 1..8, `0x43B850(n, 1, 8, 100, 0)`
+ * (0x4980DC, 0x49810E), not stepped like the goad's. */
+export const SARGE_HINT_LINES = 8
+
+/** After its first time a hint comes again one turn in four: `rand() & 3`,
+ * spoken on nought (0x49812E). */
+export const SARGE_HINT_ODDS = 4
+
+/** The two command opcodes that pay a medal, and so make file 11's "medals
+ * lying about" — 2 when its object is finished, 8 when its pig reaches the
+ * drop point (0x4980A8, 0x4980AE). 14, the medal behind a group, is not one
+ * of them. */
+export const MEDAL_OPCODES: readonly number[] = [2, 8]
+
+/** The battle's two latches, the exe's `[game+0x53A]` and `[game+0x53B]`:
+ * zeroed only by the game's constructor, once a battle (0x48F408, 0x48F40E),
+ * and set by each hint's first time (0x4980ED, 0x498120). */
+export interface HintLatches {
+  lyingAbout: boolean
+  promotion: boolean
+}
+
+export const noHints = (): HintLatches => ({ lyingAbout: false, promotion: false })
+
+/** What the hints look at, gathered by the battle (lib/game/battle/hintField.ts). */
+export interface HintField {
+  /** Whether the side whose turn starts is the player's at this machine —
+   * the exe's acting kind 0 (0x498009, `army/team-kind.md`). */
+  ours: boolean
+  /** How many PLAYERS the game is for, `[0x5206F0]`: more than one goes to
+   * another arm, with neither hint (0x497FF6). */
+  players: number
+  /** The training ground, `[game+0x329]`: nothing at all is said (0x497F96). */
+  training: boolean
+  /** The first computer side: its pigs still on the map (state not 8,
+   * 0x499070) and its pigs gone (state 8, 0x4990A0). Null when no side is the
+   * computer's. */
+  computer: { standing: number; gone: number } | null
+  /** An object on the map still carrying an unspent command of a
+   * `MEDAL_OPCODES` opcode (0x498090..0x4980C1). */
+  medalCommand: boolean
+  /** A PROPOINT on the map, placed (0x49805C..0x49808E). */
+  point: boolean
+}
+
+/**
+ * What hint he gives as a turn starts, or null to hand on to the goad.
+ *
+ * Only when the computer's first side is down to its LAST pig on the map with
+ * at least one gone (0x498043, 0x498053). Then file 11 the first time a medal
+ * command is live, else file 12 the first time a PROPOINT lies on the map,
+ * each once a battle; else one turn in four, file 11 again while its gate
+ * holds, else file 12 again while its own does. The roll is drawn whenever
+ * the gate is passed and neither first time is said, whether or not either
+ * flag is up (0x498129), so the stream is touched in the exe's order.
+ *
+ * Two gates of the arm are READ AND NOT APPLIED, for the reason
+ * lib/game/scenery.ts gives for the crate lines: the engine has no speech.
+ * They are a sergeant line still playing (`0x43BB10() == 3`, 0x497FDC) and
+ * the sound manager's own byte that the pig's line builder refuses on too
+ * (`[[0x51BBD4]+0x18]`, 0x497FCE, 0x43AF9B).
+ */
+export function sargeHint(field: HintField, latches: HintLatches, roll: () => number): SargeLine | null {
+  if (!field.ours || field.players !== 1 || field.training) return null
+  const side = field.computer
+  if (side === null || side.standing !== 1 || side.gone < 1) return null
+  if (field.medalCommand && !latches.lyingAbout) {
+    latches.lyingAbout = true
+    return rolled(SARGE_LYING_ABOUT, roll)
+  }
+  if (field.point && !latches.promotion) {
+    latches.promotion = true
+    return rolled(SARGE_PROMOTION, roll)
+  }
+  if (roll() >= 1 / SARGE_HINT_ODDS) return null
+  if (field.medalCommand) return rolled(SARGE_LYING_ABOUT, roll)
+  if (field.point) return rolled(SARGE_PROMOTION, roll)
+  return null
+}
+
+/** A line rolled from 1..8 inside the builder (0x43B8EE). */
+const rolled = (section: number, roll: () => number): SargeLine => ({
+  section,
+  line: 1 + Math.floor(roll() * SARGE_HINT_LINES)
+})
 
 /** One step of a section's rotation: the line to say now, and the byte moved
  * on past it, wrapping after the eighth (0x498402). */
