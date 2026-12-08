@@ -134,9 +134,11 @@ export interface AttackParts {
    * laying clip, which is a fraction of that clip's length
    * (lib/game/grenade.ts `PLANT_PHASE`). */
   clips: ClipTiming[]
-  /** The pig says a line — `Pig::Fire` does it every shot AND every swing,
-   * one call and one rotation for both (0x46949C, 0x469444). */
-  bark: () => void
+  /** The pig's voice at the press, for the skill in its hand: a line —
+   * `Pig::Fire` says one every shot AND every swing, one call and one rotation
+   * for both (0x46949C, 0x469444) — or, for 33 MEDICINE BALL, a sniff and no
+   * line (0x4694F4). Which of the two is lib/game/pressVoice.ts's. */
+  bark: (skill: Pig['holding']) => void
   /**
    * The skill ACTED — the exe's `Pig::Shoot` (0x479F60), whose head may let
    * the turn clock go (lib/game/clockHold.ts): told for a laid mine or charge
@@ -233,12 +235,12 @@ export function createAttack(parts: AttackParts): Attack {
   /** Both ways out of a gauge end in the SAME fuse a gun's press starts —
    * `Pig::Fire` writes `[pig+0x231] = 0x0A` whatever is in hand — so a release
    * does not throw, it arms. */
-  const arm = (): void => {
+  const arm = (skill: Pig['holding']): void => {
     firing = beginFiring()
     // Out of the sights the moment the trigger goes, and they stay out until
     // the key is actually let go.
     sights.refuse()
-    parts.bark()
+    parts.bark(skill)
   }
 
   return {
@@ -352,7 +354,7 @@ export function createAttack(parts: AttackParts): Attack {
       // press while one is still up starts nothing.
       if (acting.holding === SKILL.JETPACK) {
         if (firing || parts.jetpack.live()) return 'none'
-        arm()
+        arm(acting.holding)
         return 'used'
       }
       // The GUIDED MISSILE goes through `Pig::Fire` like a gun as well: no
@@ -361,7 +363,7 @@ export function createAttack(parts: AttackParts): Attack {
       // launch is the fire arm 0x47AB08 at its end (`update` below).
       if (acting.holding === SKILL.GUIDED_MISSILE) {
         if (firing) return 'none'
-        arm()
+        arm(acting.holding)
         return 'used'
       }
       // 34 HOMING MISSILE: two presses. With the targeting view up the press
@@ -405,7 +407,7 @@ export function createAttack(parts: AttackParts): Attack {
           // (`weapons/laid-charge-rest.md`, 0x47B336 and 0x47B3EC), so it is
           // born with no speed (lib/game/gauge.ts `LAID_CHARGE`).
           thrownWith = isPlanted(holding) ? LAID_CHARGE : GAUGE_FULL
-          arm()
+          arm(holding)
           return 'used'
         }
         // The press starts it CHARGING and the throw comes on the release, or on
@@ -430,7 +432,7 @@ export function createAttack(parts: AttackParts): Attack {
         // `Pig::MayAct` is false from `Pig::Fire` until `Pig::Attack`. That
         // refusal is the whole of why a rifle is not a machine gun.
         if (firing) return 'none'
-        arm()
+        arm(holding)
         return 'used'
       }
       // A blade, and it is the one that can refuse on its own account: a swing
@@ -442,7 +444,7 @@ export function createAttack(parts: AttackParts): Attack {
       // after it (0x469444 against 0x46949C, `speech/pigs.md`). So a swing and
       // a shot walk ONE rotation of twelve lines, and the swing does not wait
       // for its line: the ten-frame wind-up is the swing's own fuse.
-      parts.bark()
+      parts.bark(acting.holding)
       return 'used'
     },
     update(delta, acting, holding) {
@@ -454,7 +456,7 @@ export function createAttack(parts: AttackParts): Attack {
           // lib/game/gauge.ts `GAUGE_FLOOR`).
           thrownWith = leavesWith(gauge.power)
           gauge = null
-          arm()
+          arm(holding)
         }
       }
       // A CHARGE BEING LAID: the clip is running and the thing is owed. Play:

@@ -47,6 +47,12 @@ and death lines are written up where they are built,
   `pressMutter` in `src/renderer/src/audio/battle.ts`. Spec:
   `unit/pressMutter.spec.ts`; the index off the installed bank in
   `e2e/002/audio.spec.ts`.
+- **The press of 33 MEDICINE BALL sniffs, and says no line**: its arm plays
+  `P_SNIFF` at volume 100 and pitch 100 at the pig. `[exe]`
+  `weapons/fire/throw-sounds.md`, 0x4694C5, the sound 0x4694F4. Code:
+  `src/lib/game/pressVoice.ts`, the `sniffed` event. Spec:
+  `unit/pressVoice.spec.ts`. The rest of the throw is
+  [weapons/throw.md](weapons/throw.md).
 - **The camera mode the same arm sets, 0x10 (0x469522), is the press view**
   ([camera.md](camera.md)). `[exe]` `weapons/fire/press-camera.md`.
 

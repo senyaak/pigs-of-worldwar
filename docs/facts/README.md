@@ -112,3 +112,4 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/suicide.md](weapons/suicide.md) — the suicide is seen before it lands
 - [weapons/super-airburst.md](weapons/super-airburst.md) — the super airburst bursts and throws two whole airbursts
 - [weapons/super-grenade.md](weapons/super-grenade.md) — the super grenade's end leaves no shot to press, and it bursts childless
+- [weapons/throw.md](weapons/throw.md) — a hand throw is heard as the pig: a line or a sniff, a grunt, four steps, a breath on a cold map; no report

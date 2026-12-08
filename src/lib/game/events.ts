@@ -111,6 +111,14 @@ export type BattleEvent =
   | { kind: 'scorched'; pig: PigId; frames: number }
   /** …and a smoking pig let a puff go here, effect 0x26 (lib/game/hurtPuff.ts). */
   | { kind: 'smoked'; pig: PigId; at: Point }
+  /** A pig HEAVED: clip event 22 of its throw, the grunt played at its snout
+   * (0x473C0A, `weapons/fire/throw-sounds.md`; lib/game/heave.ts). `at` is the
+   * snout. */
+  | { kind: 'exerted'; pig: PigId; at: Point }
+  /** …and on a cold, night, ominous or sunrise map breathed out a puff there,
+   * effect 0x10, drifting `drift` a frame (0x4754F0; lib/game/heave.ts,
+   * lib/game/hurtPuff.ts). */
+  | { kind: 'breathed'; pig: PigId; at: Point; drift: Point }
   /** This pig has just gone down. `by` is the pig whose weapon did it — the
    * bullet's firer, the lob's thrower, the blade's swinger — the same attacker
    * the exe's damage handler tallies kills against (0x467c30, 0x467E11).
@@ -330,6 +338,10 @@ export type BattleEvent =
    * clip and whatever the skill's own arm then finds (lib/game/pressMutter.ts).
    * `at` is the pig. */
   | { kind: 'muttered'; pig: PigId; at: Point }
+  /** The PRESS of 33 MEDICINE BALL: `Pig::Fire`'s arm for it says no line and
+   * plays sound 0x56 at 100/100 at the pig (0x4694F4,
+   * `weapons/fire/throw-sounds.md`; lib/game/pressVoice.ts). `at` is the pig. */
+  | { kind: 'sniffed'; pig: PigId; at: Point }
   /**
    * …and a press with nothing to lay on. `reason` is which of the two: no
    * body in the cone at all, or the nearest one already at its ceiling

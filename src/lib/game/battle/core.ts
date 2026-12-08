@@ -30,6 +30,7 @@ import { createWaterMemo } from '../pathfind'
 import { drawnRow } from '../handRow'
 import { createProvingDummies } from '../provingDummies'
 import type { ProvingDummies } from '../provingDummies'
+import { pressVoice } from '../pressVoice'
 import { DEFAULT_SEED, seeded } from '../random'
 import { createSights } from '../sights'
 import { snapObjects } from '../snapObjects'
@@ -231,13 +232,20 @@ export function createCore(parts: BattleParts): BattleCore {
     magazine: (pig) => indoors.inside(pig)?.magazine ?? null,
     anim,
     clips: parts.clips,
-    bark: () =>
-      emit({
-        kind: 'bark',
-        pig: game.currentPig.id,
-        player: game.players.indexOf(game.currentPlayer),
-        voice: game.currentPig.voice
-      }),
+    // The press's voice: the line, or 33's sniff (lib/game/pressVoice.ts).
+    bark: (skill) =>
+      pressVoice(
+        game.currentPig,
+        skill,
+        () =>
+          emit({
+            kind: 'bark',
+            pig: game.currentPig.id,
+            player: game.players.indexOf(game.currentPlayer),
+            voice: game.currentPig.voice
+          }),
+        emit
+      ),
     // The skill acted, and the turn clock's hold hears it
     // (lib/game/battle/listeners.ts).
     shot: (pig, skill) => emit({ kind: 'shot', pig: pig.id, skill })
