@@ -63,7 +63,7 @@ import { createLobs } from './lobs'
 import type { Lobs } from './lobs'
 import type { Lobbed } from './grenade'
 import type { Sink } from './waterSink'
-import { birthPose } from './projectilePose'
+import { lobPose } from './projectilePose'
 import { createMines } from './mines'
 import type { Mines } from './mines'
 import { createGas } from './gas'
@@ -724,6 +724,19 @@ export function createEngine(parts: EngineParts): Engine {
   const reaction = createReaction({ pigs, afflicted }, bus.emit)
   /** …and the canister's stream itself (lib/game/gas.ts). */
   const gas = createGas({ pigs, training, poison, freeze, madness }, bus.emit)
+  /** The crates as a flying round meets them: a crate still coming down is
+   * met where its descent has it, and told it was touched
+   * (lib/game/bodyTouch.ts, `bodyMet`). */
+  const crates: CrateContact = {
+    touching: (at) =>
+      crateTouching(at, scenery.remaining(), (id) => {
+        const descent = airDrops.live().find((one) => one.id === id)
+        return descent === undefined ? 0 : descent.drop.y - descent.ground
+      }),
+    touched: (id) => {
+      airDrops.touched(id)
+    }
+  }
   /** …and what a GRENADE does, which is a parabola rather than a line. */
   const grenades = createLobs(
     {
@@ -739,6 +752,8 @@ export function createEngine(parts: EngineParts): Engine {
       gas,
       // A SUPER GRENADE bursts into a gun's rounds (lib/game/bulletFan.ts).
       bullets: shots,
+      // …and a laid charge comes down on a crate as on any body (0x4384DF).
+      crates,
       fling,
       groundNormal,
       soak,
@@ -795,20 +810,6 @@ export function createEngine(parts: EngineParts): Engine {
     bus.emit
   )
   const airStrike = createAirStrike({ clips: world.clips, airships }, bus.emit)
-
-  /** The crates as a flying round meets them: a crate still coming down is
-   * met where its descent has it, and told it was touched
-   * (lib/game/bodyTouch.ts, `bodyMet`). */
-  const crates: CrateContact = {
-    touching: (at) =>
-      crateTouching(at, scenery.remaining(), (id) => {
-        const descent = airDrops.live().find((one) => one.id === id)
-        return descent === undefined ? 0 : descent.drop.y - descent.ground
-      }),
-    touched: (id) => {
-      airDrops.touched(id)
-    }
-  }
 
   /** …and the JETPACK, whose pack comes down as a blast of its own and whose
    * pilot is the battle's acting pig: thrown off the top, it takes the
@@ -1144,8 +1145,8 @@ export function createEngine(parts: EngineParts): Engine {
     sinking: one.sink !== null
   })
 
-  /** …and a lob's, with the pose it was born in (lib/game/projectilePose.ts). */
-  const lobShotOf = (one: Lobbed): LobShot => ({ ...flightOf(one), pose: birthPose(one.aim, one.heading) })
+  /** …and a lob's, with the pose its model wears now (lib/game/projectilePose.ts). */
+  const lobShotOf = (one: Lobbed): LobShot => ({ ...flightOf(one), pose: lobPose(one) })
   /** The name of the bullet the camera rides, or null when it rides none. */
   const idOf = (one: Shot | null): number | null => (one === null ? null : one.id)
 

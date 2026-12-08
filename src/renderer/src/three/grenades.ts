@@ -99,8 +99,9 @@ export interface GrenadeArt {
  * thing is authored lying down because a hand is what holds it.
  *
  * Game space is Y-DOWN, so up is −Y: turning +π/2 about Z takes model −X to
- * world −Y. The yaw the pool hands out (`lobArt.ts` `TURNED`) then only spins it
- * about the vertical, which is why it can stay.
+ * world −Y. The engine's pose (lib/game/projectilePose.ts, `lobPose`) is put on
+ * first, and in three's 'XYZ' order this turn is the model's own, under it: the
+ * pose only spins it about the vertical, which is why both can stand.
  */
 const STAND = Math.PI / 2
 
@@ -255,11 +256,12 @@ export function createGrenadeArt(
         // How it SITS in the air: in the pose it was born in, and nose first
         // along its movement for a row with +0x26 set — the rockets and shells,
         // not the grenades (three/lobPose.ts;
-        // `weapons/fire/projectile-pose.md`). A charge that was PUT somewhere
-        // stands on its end instead (`STAND`), the remake's pose; how the
-        // exe lays one is senyaak/pigs-of-worldwar#368.
+        // `weapons/fire/projectile-pose.md`). A laid charge wears the layer's
+        // yaw while it drops and none once it has come down, so it lies turned
+        // the same way on the map whoever laid it (lib/game/projectilePose.ts,
+        // `lobPose`) — and stands on its end in that pose (`STAND`).
+        poseLob(mesh, shot)
         if (isPlanted(shot.skill)) mesh.rotation.z = STAND
-        else poseLob(mesh, shot)
         // …and the lift comes after the pose, because it is measured FROM it.
         // Y-DOWN, so lifting is subtracting.
         const lift = liftOf(mesh, shot.skill) * MODEL_SCALE

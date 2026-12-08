@@ -17,8 +17,12 @@
 //   shot's 3×3 (§ Nothing else writes).
 //
 // A contact's spin turning it after that is the physics', not this
-// (`static-contact-response.md`; senyaak/pigs-of-worldwar#392).
+// (`static-contact-response.md`; senyaak/pigs-of-worldwar#392). A third
+// writer is the landing of a LAID charge, which sets the 3×3 back to none
+// (`lobPose` below).
 
+import { isPlanted } from './grenade'
+import type { Lobbed } from './grenade'
 import { yawOfHeading } from './targeting'
 
 /** The exe's angles are kept to one turn of 4096ths by `& 0xFFF`
@@ -68,3 +72,19 @@ export const birthPose = (aim: number, heading: number): BirthPose => ({
   pitch: aim & ONE_TURN,
   yaw: yawOfHeading(heading)
 })
+
+/** No turn at all: slot +0x48 handed (0, 0, 0). */
+const UNTURNED: BirthPose = { pitch: 0, yaw: 0 }
+
+/**
+ * The pose a lob's model wears NOW: the one it was born in — except a laid
+ * charge that has come down, which the landing turned back to none. The
+ * ground's arm and a body's both call slot +0x48 with (0, 0, 0) as they still
+ * it (0x437FBD; 0x4384DF; `weapons/laid-charge-rest.md` § It stops dead), so
+ * it lies level and turned the same way on the map whichever way its layer
+ * faced; in the air it wears the layer's yaw at a pitch of 0 (0x432371).
+ * A laid charge is `resting` from the moment it is stilled
+ * (lib/game/lobs.ts, `layDown`) and never before.
+ */
+export const lobPose = (shot: Pick<Lobbed, 'skill' | 'aim' | 'heading' | 'resting'>): BirthPose =>
+  isPlanted(shot.skill) && shot.resting ? UNTURNED : birthPose(shot.aim, shot.heading)

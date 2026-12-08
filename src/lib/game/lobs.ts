@@ -31,6 +31,8 @@ import {
 import { skipsOnWater } from './waterContact'
 import { sinkFor } from './waterSink'
 import { LAUNCH_HOLD, pigTouching, touchedPig } from './bodyTouch'
+import type { CrateContact } from './bodyTouch'
+import { laidBirth, stillsOnTouch } from './laidCharge'
 import type { Sweep } from './blastSweep'
 import { shoveLob } from './shellShove'
 import type { Lob, Lobbed } from './grenade'
@@ -120,6 +122,11 @@ export interface LobWorld extends BlastWorld {
    * GRENADE's burst lets ten of go (`Lob.fan`). Optional the way `gas` is: a
    * bare spec that bursts no fan needs none. */
   bullets?: Pick<Bullets, 'release'>
+  /** The crates, which this engine keeps out of its collision world
+   * (lib/game/bodyTouch.ts): a laid charge that comes down on one stops on
+   * top of it (`stopOnBody`). Optional the way `gas` is: a bare spec that
+   * lays nothing on a crate needs none. */
+  crates?: CrateContact
   /** Where the hand is (lib/game/pose.ts). */
   pose: Pose
   /** The battle's own stream (lib/game/random.ts). The fuse is thrown with a
@@ -134,7 +141,9 @@ export interface Lobs {
    * False if what it holds is not lobbed, or there is no hand to throw from. */
   throwOne(pig: Pig, aim: number, charge: number, mounted?: Mounted): boolean
   /**
-   * PUT one down instead: at the pig's own feet, on the ground, not moving.
+   * PUT one down instead: born in front of the pig with no speed, it drops
+   * straight down onto what is under it — or, born with its box in the
+   * ground, is lifted onto it — and lies there (lib/game/laidCharge.ts).
    *
    * A charge is not a throw with the gauge left alone — it leaves the pig at a
    * different PLACE, at the laying clip's own event (lib/game/grenade.ts) —
@@ -268,8 +277,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   /** Which shot each pig's press goes to, and the chains behind them
    * (lib/game/shotChain.ts). */
   const chain = createShotChain<Lobbed>()
-  /** The MINE-LAYERS that came to rest this frame (`layDown`): out of the air
-   * without a blast, laid mines from now on. */
+  /** The laid things STILLED this frame (`layDown`): a MINE-LAYER is out of
+   * the air without a blast, a laid mine from now on; a charge lies where it
+   * stopped with its fuse running. */
   const down = new Set<Lobbed>()
   /**
    * `shot` has left the list: the destructor's tail (0x4357F9). A DOUSED one
@@ -404,7 +414,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // Its own row's physics material — the surface multiplies its half in.
     const row = lobOf(shot.skill)
     if (!row) return 'none'
-    if (row.lays) return stopOnBody(shot, wasY)
+    if (stillsOnTouch(row.kind)) return stopOnBody(shot, row, wasY)
     if (row.contact) {
       const landed = contactLanding(shot, row)
       if (landed !== 'none') return landed
@@ -433,36 +443,53 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   }
 
   /**
-   * A MINE-LAYER is stilled where it first touches and is a laid mine from
-   * then on (`Lob.lays`; `weapons/laid-charge-rest.md` § It stops dead at the
-   * first thing it touches): handed to the mines with its underside at
-   * `bottom` and its age, whose arming it has partly run in the air.
+   * A laid thing is STILLED where it first touches (lib/game/laidCharge.ts,
+   * `stillsOnTouch`; `weapons/laid-charge-rest.md` § It stops dead at the
+   * first thing it touches): its velocity and spin zeroed (0x4A9EE0), off the
+   * world's list so nothing moves it (0x4A9E50), and its rotation set back to
+   * none (slot +0x48 with (0, 0, 0)) — which is what `resting` says of a laid
+   * charge (lib/game/projectilePose.ts, `lobPose`). Its underside is at
+   * `bottom`. A MINE-LAYER is a laid mine from then on (`Lob.lays`), handed to
+   * the mines with its age, whose arming it has partly run in the air; a
+   * charge lies there, its fuse running.
    */
-  const layDown = (shot: Lobbed, bottom: number): void => {
+  const layDown = (shot: Lobbed, row: Lob, bottom: number): void => {
     shot.y = bottom
     shot.vx = 0
     shot.vy = 0
     shot.vz = 0
-    world.mines.put({ x: shot.x, y: bottom, z: shot.z }, shot.age)
+    shot.spin = { x: 0, y: 0, z: 0 }
+    if (row.lays === true) world.mines.put({ x: shot.x, y: bottom, z: shot.z }, shot.age)
+    else shot.resting = true
     down.add(shot)
   }
 
   /**
-   * A MINE-LAYER against a BODY, every `LOB_STEP`: a box the map stands for
-   * or a pig. `Projectile::OnHit` stills it there with the same three calls the
-   * ground arm makes and takes no height (0x4384DF): it stays ON TOP of what it
-   * touched, and nothing goes off — the body handler's burst is state 2's
-   * alone (0x438462), and a mine-layer is in 0 or 3. A box puts it back where
-   * the step began, as it does every lob.
+   * A laid thing against a BODY, every `LOB_STEP`: a box the map stands for,
+   * a crate or a pig. `Projectile::OnHit` stills it there with the same three
+   * calls the ground arm makes and takes no height (0x4384DF): it stays ON TOP
+   * of what it touched, and nothing goes off — the body handler's burst is
+   * state 2's alone (0x438462), and a laid thing is in 0, 1 or 3. A box or a
+   * crate puts it back where the step began, as a box does every lob.
    */
-  const stopOnBody = (shot: Lobbed, wasY: number): Landing => {
+  const stopOnBody = (shot: Lobbed, row: Lob, wasY: number): Landing => {
     if (world.obstacles.stopper(shot.x, shot.y, shot.z) !== null) {
-      layDown(shot, wasY)
+      layDown(shot, row, wasY)
       return 'settled'
+    }
+    if (world.crates !== undefined) {
+      const crate = world.crates.touching(shot)
+      if (crate !== null) {
+        // The crate's own side of the touch: one still under its canopy drops
+        // (lib/game/bodyTouch.ts, `bodyMet`).
+        world.crates.touched(crate)
+        layDown(shot, row, wasY)
+        return 'settled'
+      }
     }
     const held = shot.age < fromExeFrames(LAUNCH_HOLD)
     if (pigTouching(shot, shot.owner, held, world.pigs()) !== null) {
-      layDown(shot, shot.y)
+      layDown(shot, row, shot.y)
       return 'settled'
     }
     return 'none'
@@ -473,8 +500,13 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * buried-mine arm first, which asks nothing of the kind (0x437A6E: landing
    * on a mine tile trips it), then the water test — slow as these come down,
    * that is the douse and the sink with no blast (0x437C8C) — and on dry ground
-   * the arm for kinds 38 and 39 stills it, zeroes its turn and seats it on the
-   * ground under it (0x437F82 → 0x437FA5..0x438048). It goes nowhere across.
+   * the arm stills it, zeroes its turn and seats it on the ground under it,
+   * kinds 38 and 39 through 0x437F82, 52 and 53 straight to
+   * 0x437FA5..0x438048. It goes nowhere across. One born with its box in the
+   * ground is lifted out on its first step and seated by the same arm, at the
+   * same place (0x40E6D0; `weapons/laid-charge-rest.md` § Born with its box in
+   * the ground): its underside under the ground is seated the same as one
+   * that fell there.
    */
   const seat = (shot: Lobbed, row: Lob): Landing => {
     if (wetAt(shot)) {
@@ -484,7 +516,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     const ground = world.query.height(shot.x, shot.z)
     if (shot.y < ground) return 'none'
     tread(shot)
-    layDown(shot, ground)
+    layDown(shot, row, ground)
     return 'settled'
   }
 
@@ -581,7 +613,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * (0x4A8945 before 0x4A8955).
    */
   const land = (shot: Lobbed, row: Lob): Landing => {
-    if (row.lays) return seat(shot, row)
+    if (stillsOnTouch(row.kind)) return seat(shot, row)
     const radius = sphereOf(row)
     if (radius === null) return 'none'
     if (wetAt(shot)) {
@@ -664,34 +696,25 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     },
     plant(pig, charge) {
       const skill = pig.holding
-      if (skill === null || !isPlanted(skill) || !lobOf(skill)) return false
-      // **IN FRONT, and by the HAND rather than by a number.** Play: "динамит
-      // ставится на месте свина, а не перед ним." It was at `pig.position` — the
-      // soles — on the reading that clip 77's own event fires with the pig bent
-      // over its trotters, and play's word goes in front of that reading.
+      if (skill === null || !isPlanted(skill)) return false
+      const row = lobOf(skill)
+      if (row === null) return false
+      // **BORN IN FRONT, at the hand's height, and it DROPS.** The exe makes
+      // the charge off bone 5 as the last draw left it, 181 in front of the
+      // layer's centre and 77.8 of the exe's height over its feet (lib/game/laidCharge.ts,
+      // `LAID_BIRTH`), with no speed and gravity on: it falls straight down
+      // onto whatever is under that point, or, born with its box in the
+      // ground, is lifted onto it on its first step — and is stilled there
+      // (`layDown`). Not at the hand's plan and the feet's height, put down
+      // already at rest, as the remake had it.
       //
-      // Where it goes instead is not an invented distance: it is the same hand
-      // the throw leaves from (`HAND_BONE`, lib/game/pose.ts), which at the
-      // laying clip's event is reaching out and down — so the charge is put
-      // where the pig actually puts it, and the arm's own reach is the offset.
-      //
-      // Only the PLAN comes from the hand. The height stays the pig's own feet,
-      // because a charge rests on what the pig is standing on and the hand is
-      // holding it above that — and a pig on a bridge must not lay one in the
-      // ditch. A battle nobody is drawing has no hand to ask (`NO_POSE`), and
-      // then it is the feet as before.
-      const hand = world.pose.boneToWorld(pig, HAND_BONE, THROW_FROM)
-      const at = hand ? { x: hand.x, y: pig.position.y, z: hand.z } : pig.position
       // Pitch 0 and the charge the shot arm hands it (0x47B3F3, 0x47B3EC):
       // the constructor's `row.speed * charge >> 12` gives a laid charge no
       // speed at all.
-      const shot = lob(skill, at, pig.heading, 0, charge, world.random)
+      const shot = lob(skill, laidBirth(pig, row.kind), pig.heading, 0, charge, world.random)
       if (!shot) return false
       shot.id = named++
       shot.owner = pig.id
-      // It is DOWN, not landing: nothing has to fall for a charge to be placed,
-      // and a resting lob is what the renderer draws lying still.
-      shot.resting = true
       flying.push(shot)
       tracked = shot
       chain.park(pig.id, shot)
@@ -740,19 +763,15 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         if (row?.lays === true && was < fromExeFrames(row.arming) && armed(shot, row)) {
           emit({ kind: 'mineArmed', at: { x: shot.x, y: shot.y, z: shot.z } })
         }
-        // **A PLACED CHARGE DOES NOT MOVE.** Play: "динамит катится по склону."
-        // It did, and stepping it at all was the mistake: gravity pulled it into
-        // the hillside, the contact reflected the normal part away and — by the
-        // rule this file already got right for grenades — carried the whole
-        // slope-parallel part on, so a bundle standing on a slope slid down it for
-        // as long as its fuse lasted.
+        // **A LAID CHARGE THAT HAS COME DOWN DOES NOT MOVE.** Play: "динамит
+        // катится по склону." It did, when a placed bundle was stepped as a
+        // bouncing lob: the contact carried the slope-parallel part on.
         //
-        // Nothing has to fall for a charge to be PUT somewhere (`plant` above), so
-        // its fuse is the only thing about it that runs. The exe agrees: a laid
-        // charge is born with no speed (0x47B3EC), and the ground's landing arm
-        // zeroes its velocity, takes it off the world's list and seats it level
-        // where it first touches (0x437FA5..0x438048), so it never slides or
-        // rolls, on a slope either (`weapons/laid-charge-rest.md`).
+        // The exe: the ground's landing arm zeroes its velocity, takes it off
+        // the world's list and seats it level where it first touches
+        // (0x437FA5..0x438048), so it never slides or rolls, on a slope either
+        // (`weapons/laid-charge-rest.md`). Once `layDown` has stilled it, its
+        // fuse is the only thing about it that runs.
         if (shot.resting) {
           shot.fuse -= delta
           if (shot.fuse <= 0) {
@@ -764,8 +783,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         }
         if (!fly(shot, shot.age - delta)) {
           // A MINE-LAYER that came to rest is the mines' now: out of the air,
-          // with no blast and nothing born of it.
-          if (down.delete(shot)) {
+          // with no blast and nothing born of it. A charge stays, at rest.
+          if (down.delete(shot) && row !== null && row.lays === true) {
             flying.splice(i, 1)
             reseat(shot, flying.length)
             ended(shot)
