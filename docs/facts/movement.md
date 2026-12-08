@@ -45,15 +45,20 @@
   in the exe a dead pig never flies, and only the flying arm turns it. The camera on a thrown pig aims at where it is, never at
   its facing (`weapons/fire/shot-camera-modes.md`, 0x4A11E0;
   `weapons/fire/follow-camera.md`, 0x4A1764), so the spin turns no camera.
-- `[CHECK — remake]` **A flight held against an object's side halves its spin
-  once, when it meets it.** The remake's flight stalls against a box instead
-  of bouncing off it (the contact methods are unread, `lib/game/locomotion.ts`
-  `fly`), so the frames it is held there are not counted as contacts of their
-  own, the way a pig met in the air is met once (`lib/game/tumble.ts`).
+- `[gap]` **A flight that meets an object's side stalls against it instead of
+  bouncing off** (`lib/game/locomotion.ts` `fly`; no issue yet). In the exe the
+  meeting is a contact the pig's own methods answer (`movement/pig-contact.md`):
+  a body at rest through slot 9 with the pig's pair squared
+  (0x411CC2..0x411D1F, 0x411652..0x4116AF), a building with its own 0.6 / 0.4
+  (0x412070), and the pig comes off the face. Here the step is refused, and
+  the pig hangs there until it clears the thing or comes down beside it. Its
+  spin is halved once, at the meeting: every contact in flight halves it
+  (0x4776D2..0x4776DF), and the exe's bounce is one contact, so one halving is
+  what that bounce gives; the frames of the stall are not contacts.
 - `[gap]` **Two other turns in flight are not built**
   (`movement/flight-spin.md` § The other turns): a MAD pig thrown out of a wall
-  faces the way it was thrown (0x46FCAB), and a flying pig landing on another
-  is turned by up to 255/4096 (0x47781D..0x47785F).
+  faces the way it was thrown (0x46FCAB, #537), and a flying pig landing on
+  another is turned by up to 255/4096 (0x47781D..0x47785F, no issue yet).
 - `[gap]` **The fall gate is not truncated here.** `FALL_GATE` compares the
   full speed, where the arm truncates it first (0x4aa01e), so an arrival
   between 200 and 201 hurts, and sounds, here and not in the original.

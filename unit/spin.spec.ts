@@ -261,8 +261,10 @@ test('a landing the wall throws back out carries the halved spin into the hop', 
 
 test('a flight that meets an object halves its spin once, however long it is held there', { tag: '@nodata' }, () => {
   // exe: movement/flight-spin.md, 0x4776D2..0x4776DF — a contact with an object
-  // in flight halves it. Here everything in the way of the step is an object,
-  // and the flight stays held against it.
+  // in flight halves it; movement/pig-contact.md — the exe's pig bounces off
+  // the face, one contact, so one halving. Here everything in the way of the
+  // step is an object, and the flight stays held against it (the stall, a
+  // `[gap]` in docs/facts/movement.md), its frames no contacts.
   const flat = terrain(() => 0)
   const wallOfBoxes: Obstruction = { ...NO_OBSTACLES, blocks: () => true }
   const state = createLocomotion(flat, 0, 0, 0)

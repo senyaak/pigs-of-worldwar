@@ -887,20 +887,22 @@ function fly(
   // whole velocity, vertical included — 0x4a9ee0 builds zero vectors — which in
   // the air is a body hanging on the side of a crate until gravity refills it,
   // and nothing that slow ever gets thrown at one. Neither is what an object's
-  // own surface would throw BACK: the pig body class's contact methods
-  // (0x411c90/0x412070/0x411620) are named in movement/notes.md and unread — so
-  // a body meeting a box simply STALLS against it, with no slide along the face
-  // and no bounce off it, until it clears the thing or comes down beside it.
+  // own surface throws BACK — a GAP (docs/facts/movement.md): the pig body
+  // class's contact methods (0x411c90/0x412070/0x411620, movement/pig-contact.md)
+  // bounce it off the face, a body at rest with the pig's own pair squared, and
+  // none of that is built here — so a body meeting a box simply STALLS against
+  // it, with no slide along the face and no bounce off it, until it clears the
+  // thing or comes down beside it.
   const refused = obstruction.blocks(to.x, to.z, state.y, 0)
   if (!refused) {
     state.x = to.x
     state.z = to.z
   } else if (a.against !== true) {
     // A step first refused is the flight MEETING an object, and every contact
-    // with an object in flight halves the spin (0x4776D2..0x4776DF). Once per
-    // meeting, the way a pig met in the air is (lib/game/tumble.ts `touching`):
-    // the stall that follows is this remake's, where the exe's body would have
-    // come off the object, so its frames are not contacts of their own.
+    // with an object in flight halves the spin (0x4776D2..0x4776DF). In the exe
+    // that meeting is one contact — the pig bounces off the face
+    // (movement/pig-contact.md) — so it is one halving; the stall that follows
+    // is the gap above, and its frames are not contacts.
     state.spin = halveSpin(state.spin)
   }
   a.against = refused
