@@ -37,6 +37,21 @@ lockstep battle cannot have one side stop the clock. What it is PRINTED in is
 `[play]` and the divergence list carries it: CHARS2, not the `FETEXT\small`
 the exe prints every line of this menu with.
 
+**A HIDDEN WINDOW holds the sound, and it is not the pause.** The browser
+stops calling for frames when nobody can see the page, so an alt-tabbed
+battle stands still by itself — and the sound, on the audio context's own
+clock, played on: "в игре при альт-табе останавливается — пуля например не
+летит дальше пока не вернусь, а вот инструктор говорит дальше" `[play]`. So
+`audio/visibility.ts` holds the one context while the page is hidden and lets
+it go when it is shown, through the same suspend the pause uses — the
+sergeant picks his line up mid-word. `audio/bank.ts` keeps the two holds
+apart, and the context runs only when neither holds it: a window shown over
+an open pause menu stays silent until the menu shuts, and a cue fired behind
+an alt-tab does not wake it. Nothing of the battle's own is stopped — no
+menu, no flag — so a game of more than one player is held the same way and
+never paused. What the original does when its window is minimised is not
+read yet: @ISSUE-1@.
+
 **ABORT is a LOSS, and there is no MISSION ABORTED screen.** gtext 189 carries
 those words and nothing in the executable reads it; the exe writes −2 into the
 outcome word and falls into the same debrief call the ordinary end takes, and

@@ -35,6 +35,7 @@ import { feText } from './ui/barScreen'
 import { installSargeConsole } from './audio/sarge'
 import { installSoundConsole } from './audio/console'
 import { engineMix, sharedBank } from './audio/bank'
+import { followVisibility } from './audio/visibility'
 import { GAME_SOUNDS } from './audio/battleSound'
 import { fall, newSquad, SQUAD_SIZE, standingCount } from '../../lib/game/roster'
 import type { Pig } from '../../lib/game/roster'
@@ -1013,6 +1014,11 @@ async function showGame(dir: string): Promise<void> {
   show('menu')
   await menu.load()
 }
+
+// The sound is held while the window is hidden, app-wide: the world stands
+// still then whatever screen is up, and the sound goes with it
+// (audio/visibility.ts).
+followVisibility(document)
 
 initWelcome((dir) => void showGame(dir))
 

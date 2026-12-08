@@ -75,6 +75,9 @@ export function context(): AudioContext | null {
   if (shared) return shared
   try {
     shared = new AudioContext()
+    // Made while something holds the sound down — a hidden window — it
+    // starts held too, rather than playing until the next hold comes.
+    if (holds.size > 0) void shared.suspend()
   } catch {
     // not a failure: a machine with no audio device plays silent, and every
     // caller takes null as that.
@@ -199,26 +202,59 @@ export function setSpeechOn(on: boolean): void {
  * what is playing exactly where it was: the sergeant resumes mid-word instead
  * of losing his line.
  *
- * Play named the bug this answers: alt-tabbing froze the world and left the
- * instructor talking (`docs/todo.md` B4b).
+ * Two things hold it down, and the context runs only when NEITHER does:
+ *
+ * - the PAUSE (`ui/battle/pause.ts`), which is the battle's own;
+ * - the window being HIDDEN (`audio/visibility.ts`). The browser stops
+ *   calling for frames when nobody can see the page, so the world stands
+ *   still by itself — and the sound, on a clock of its own, played on. Play
+ *   named it: "в игре при альт-табе останавливается — пуля например не летит
+ *   дальше пока не вернусь, а вот инструктор говорит дальше"
+ *   (`docs/facts/pause.md`).
+ *
+ * They are kept apart because either can end while the other stands: a pause
+ * shut from a hidden window, a window shown over an open pause menu.
  */
-/** Whether the PAUSE is holding the context down — the difference between
- * "suspended by the pause" and "suspended by Chromium's autoplay gate",
- * which `wakeAudio` below must not confuse. */
-let held = false
+export enum AudioHold {
+  Pause = 'pause',
+  Hidden = 'hidden'
+}
 
-export function suspendAudio(): void {
-  held = true
+/** What holds the context down now — and the difference between "suspended
+ * on purpose" and "suspended by Chromium's autoplay gate", which `wakeAudio`
+ * below must not confuse. */
+const holds = new Set<AudioHold>()
+
+function hold(why: AudioHold): void {
+  holds.add(why)
   void shared?.suspend()
 }
 
-export function resumeAudio(): void {
-  held = false
-  void shared?.resume()
+function letGo(why: AudioHold): void {
+  holds.delete(why)
+  if (holds.size === 0) void shared?.resume()
+}
+
+export const suspendAudio = (): void => hold(AudioHold.Pause)
+
+export const resumeAudio = (): void => letGo(AudioHold.Pause)
+
+/** The window hidden or shown again (`audio/visibility.ts`). */
+export function hideAudio(hidden: boolean): void {
+  if (hidden) hold(AudioHold.Hidden)
+  else letGo(AudioHold.Hidden)
 }
 
 /**
- * Wake the context for a sound about to play — UNLESS the pause holds it.
+ * Where the one context STANDS — its state and its own clock, which stops
+ * while it is suspended. The only way a spec can tell a held mix from a
+ * playing one, since the window is muted under the suite (src/main/index.ts).
+ */
+export const audioClock = (): { state: AudioContextState; time: number } | null =>
+  shared ? { state: shared.state, time: shared.currentTime } : null
+
+/**
+ * Wake the context for a sound about to play — UNLESS something holds it.
  *
  * Chromium keeps a fresh context suspended until the page has been
  * interacted with, so every play site wants a resume in front of it; but a
@@ -227,7 +263,7 @@ export function resumeAudio(): void {
  * Every play site goes through this instead.
  */
 export function wakeAudio(): void {
-  if (held) return
+  if (holds.size > 0) return
   if (shared?.state === 'suspended') void shared.resume()
 }
 

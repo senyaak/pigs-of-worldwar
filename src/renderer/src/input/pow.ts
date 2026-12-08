@@ -633,6 +633,9 @@ declare global {
       /** Console command: restart the battle on another map —
        * `pow.swapMap('ARTGUN')`. No argument lists what ships. */
       swapMap?(name?: string): Promise<boolean>
+      /** The game's one audio context: whether it is running and how far its
+       * own clock has got (audio/bank.ts, `audioClock`). */
+      audio?(): { state: AudioContextState; time: number } | null
       /** Whether the pause menu's click has been loaded (audio/menuClick.ts). */
       pauseClickLoaded?(): boolean
       /** Open a battle on `map` from wherever the app is — `pow.open('ARTGUN')`

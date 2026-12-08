@@ -66,7 +66,7 @@ export interface UiState {
    *
    * Play asked for it and gave the reason: alt-tabbing froze the world and
    * left the sergeant talking — "надо в будущем паузу делать, эскейп меню"
-   * (`docs/todo.md` B4b). The frame clamp in `three/scene.ts` stops a ten
+   * (`docs/facts/pause.md`). The frame clamp in `three/scene.ts` stops a ten
    * second step resolving a whole shot at once; it was never a pause and says
    * so.
    *
