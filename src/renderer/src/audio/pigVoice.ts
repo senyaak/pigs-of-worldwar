@@ -21,9 +21,10 @@
 //
 // **And every rotation is PER PIG**, not per side — three counters in three
 // bytes of that one slot — which is why two pigs of a side say consecutive
-// lines rather than the same one. The exe even carries them between missions,
-// the save being the team record dumped whole; ours start fresh each battle
-// (`[gap]`, and nobody can hear it).
+// lines rather than the same one. The exe carries them between missions, the
+// save being the team record dumped whole, and so does the campaign here: the
+// battle hands each of its own pigs' rotations in, and reads them back out at
+// the end for the save (lib/game/voiceRotations.ts, lib/game/roster.ts).
 //
 // ## Which line, and the counter that picks it
 //
@@ -42,10 +43,13 @@
 // record's own byte 5 counts 0..11 and wraps (0x4694a1), and the gun arm of
 // `Pig::Fire` passes `counter + 1` (0x46946d).
 //
-// The remake keeps the rotation in the same place, per squad.
+// The remake keeps the rotations per PIG, by the battle's `PigId`, the way
+// the exe keeps them on each pig's own slot.
 
 import { context, speechOut, wakeAudio } from './bank'
 import { SKIN_SPEECH } from '../../../lib/game/nations'
+import { Rotation, freshRotations, nextLine } from '../../../lib/game/voiceRotations'
+import type { VoiceRotations } from '../../../lib/game/voiceRotations'
 import type { PigId } from '../../../lib/game/events'
 import { reportFailure } from '../failures/report'
 
@@ -55,13 +59,12 @@ const DEFAULT_LANGUAGE = SKIN_SPEECH[0]
 const VARIANTS = 6
 
 /**
- * The line numbers `Pig::Fire` walks for a gun: twelve, one a shot, in order.
- * Its own arm passes `category = 1`, which is what puts them in files 02 and
+ * The category `Pig::Fire` passes for a gun's twelve lines, one a shot, in
+ * order (`Rotation.Fire`): `category = 1` is what puts them in files 02 and
  * 03 (0x46946d). The MELEE arm makes the identical call on the identical
  * counter (0x469444), so a swing's battle cry is the next line of the same
  * twelve — one rotation for both (lib/game/attack.ts).
  */
-export const FIRE_LINES = 12
 const FIRE_CATEGORY = 1
 
 /**
@@ -82,11 +85,10 @@ const FIRE_CATEGORY = 1
  * ceiling.
  *
  * The line inside a band is a rotation like the firing one, but over **two**
- * rather than twelve: the counter is the squad's byte 4 and it wraps above 1
- * (0x472589). So a healthy pig alternates 01 and 02, a hurt one 03 and 04, and
- * one nearly out of it 05 and 06.
+ * rather than twelve (`Rotation.Turn`): the counter is the slot's byte 4 and
+ * it wraps above 1 (0x472589). So a healthy pig alternates 01 and 02, a hurt
+ * one 03 and 04, and one nearly out of it 05 and 06.
  */
-export const TURN_LINES = 2
 const TURN_CATEGORY = 0
 /** Whole points, the exe's 0xC80 and 0x500 out of 128ths (0x43b1e3). */
 export const TURN_HEALTHY = 25
@@ -96,13 +98,12 @@ export const TURN_HURT = 10
  * The line numbers a pig DIES on — files **04** and **05**, the two
  * categories the notes had left unplaced. Read at the state 6 → 7 edge
  * (0x46f947, right after the dying clip is picked): `0x43AF70(pig, 3,
- * [squad+6]+1, …)` — category 3, twelve lines, walked in strict rotation on
- * the squad's OWN byte 6 (wraps past 11 at 0x46f95c), the third counter
- * beside the shot's and the turn's. A DROWNED pig plays `P_DROWN` instead
- * and a gassed one `P_SICK` (0x46F920) — the phrase is the dry, unpoisoned
- * death's, and which it is is audio/pigNoise.ts's to say.
+ * [slot+6]+1, …)` — category 3, twelve lines, walked in strict rotation on
+ * the slot's OWN byte 6 (wraps past 11 at 0x46f95c, `Rotation.Death`), the
+ * third counter beside the shot's and the turn's. A DROWNED pig plays
+ * `P_DROWN` instead and a gassed one `P_SICK` (0x46F920) — the phrase is the
+ * dry, unpoisoned death's, and which it is is audio/pigNoise.ts's to say.
  */
-export const DEATH_LINES = 12
 const DEATH_CATEGORY = 3
 
 /** How many voices ship: Speech/Sku1/Pig01..Pig09. */
@@ -135,6 +136,9 @@ export interface PigVoice {
    * drowned or a poisoned pig, whose noise is the gurgle or P_SICK
    * (audio/pigNoise.ts). */
   death(pig: PigId, voice: number, language?: string): void
+  /** Where `pig` stands in its three lines now — what the campaign saves
+   * when the mission is won (lib/game/voiceRotations.ts). */
+  rotations(pig: PigId): VoiceRotations
   /** Every file played, in order: the only way a spec can hear this. */
   spoken(): string[]
   /** Whether a line is still going. The SHOT waits for it (lib/game/shot.ts). */
@@ -169,19 +173,27 @@ export function voiceFile(
   return `Speech/Sku1/Pig${nn}/${nn}${language}${cc}${vv}.wav`
 }
 
-export function createPigVoice(): PigVoice {
+/**
+ * `seeded` is where each pig stands in its lines as the battle opens — the
+ * campaign's own pigs off the save; a pig it does not name starts fresh, as
+ * `Pig::Init` leaves a slot (lib/game/voiceRotations.ts).
+ */
+export function createPigVoice(seeded: ReadonlyMap<PigId, VoiceRotations> = new Map()): PigVoice {
   const buffers = new Map<string, AudioBuffer | null>()
   const heard: string[] = []
-  /** `[slot+5]`, one a PIG: 0..11 and round again. Keyed by voice AND
-   * language, which is one pig: a side's identities are unique (the roller
-   * re-rolls a taken one, 0x4825bf) and two sides in the same tongue are two
-   * nations of one skin, which cannot happen. */
-  const counters = new Map<string, number>()
-  /** …and `[slot+4]`, the TURN line's own, over two. Separate because the exe
-   * keeps them in separate bytes: a shot must not step a turn's line on. */
-  const turnCounters = new Map<string, number>()
-  /** …and `[slot+6]`, the DEATH line's, over twelve — the third byte. */
-  const deathCounters = new Map<string, number>()
+  /** `[slot+4..+6]`, one set a PIG: the turn's over two, the attack's and the
+   * death's over twelve. Three counters, because the exe keeps them in three
+   * bytes: a shot must not step a turn's line on. */
+  const rotations = new Map<PigId, VoiceRotations>(
+    [...seeded].map(([pig, at]) => [pig, { ...at }])
+  )
+  const rotationsOf = (pig: PigId): VoiceRotations => rotations.get(pig) ?? freshRotations()
+  /** The line `pig`'s `which` rotation names now, and the rotation stepped. */
+  const step = (pig: PigId, which: Rotation): number => {
+    const next = nextLine(rotationsOf(pig), which)
+    rotations.set(pig, next.rotations)
+    return next.line
+  }
   let disposed = false
 
   /**
@@ -253,26 +265,18 @@ export function createPigVoice(): PigVoice {
   return {
     fire(pig, voice, language = DEFAULT_LANGUAGE) {
       if (disposed) return
-      const who = `${voice}${language}`
-      const at = counters.get(who) ?? 0
-      counters.set(who, at + 1 > FIRE_LINES - 1 ? 0 : at + 1)
-      speak(voiceFile(voice, at + 1, FIRE_CATEGORY, language), pig)
+      speak(voiceFile(voice, step(pig, Rotation.Fire), FIRE_CATEGORY, language), pig)
     },
     turn(pig, voice, health, language = DEFAULT_LANGUAGE) {
       if (disposed) return
-      const who = `${voice}${language}`
-      const at = turnCounters.get(who) ?? 0
-      turnCounters.set(who, at + 1 > TURN_LINES - 1 ? 0 : at + 1)
       const band = health > TURN_HEALTHY ? 0 : health > TURN_HURT ? 2 : 4
-      speak(voiceFile(voice, at + 1 + band, TURN_CATEGORY, language), pig)
+      speak(voiceFile(voice, step(pig, Rotation.Turn) + band, TURN_CATEGORY, language), pig)
     },
     death(pig, voice, language = DEFAULT_LANGUAGE) {
       if (disposed) return
-      const who = `${voice}${language}`
-      const at = deathCounters.get(who) ?? 0
-      deathCounters.set(who, at + 1 > DEATH_LINES - 1 ? 0 : at + 1)
-      speak(voiceFile(voice, at + 1, DEATH_CATEGORY, language), pig)
+      speak(voiceFile(voice, step(pig, Rotation.Death), DEATH_CATEGORY, language), pig)
     },
+    rotations: (pig) => ({ ...rotationsOf(pig) }),
     spoken: () => [...heard],
     saying: () => saying > 0,
     speakers: () => new Set(talking.keys()),

@@ -64,11 +64,11 @@ export interface BattleView {
  * they went down — what `fall` marks the save's squad with (lib/game/roster.ts).
  * Empty on an abort, on a skirmish, and on a mission nobody died in.
  * `kills` is side 0's kill tally by roster slot — what `credit` adds to the
- * lifetime scores when a win is taken.
+ * lifetime scores when a win is taken. `rotations` is where each of side 0's
+ * pigs stands in its voice lines, by roster slot — what `voiced` puts on the
+ * roster (lib/game/roster.ts).
  */
-export function initBattle(
-  onLeave: (exit: BattleExit, fallen: number[], kills: number[], points: number[]) => void
-): BattleView {
+export function initBattle(onLeave: UiCore['onLeave']): BattleView {
   const canvasHost = byId<HTMLDivElement>('battle-canvas')
   const hudCanvas = byId<HTMLCanvasElement>('battle-hud')
   const hud = createHud(hudCanvas)

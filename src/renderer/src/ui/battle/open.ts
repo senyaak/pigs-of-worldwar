@@ -5,6 +5,8 @@ import { Refusal } from '../../../../lib/failures'
 import { bodyExtent } from '../../../../lib/game/body'
 import { buildQuery } from '../../../../lib/game/engine'
 import { createBus } from '../../../../lib/game/events'
+import type { PigId } from '../../../../lib/game/events'
+import type { VoiceRotations } from '../../../../lib/game/voiceRotations'
 import { mapRaster } from '../../../../lib/game/mapRaster'
 import { MINE_GROUND_ART } from '../../../../lib/game/mines'
 import { SHADOW_ARCHIVE, SHADOW_IMAGE } from '../../../../lib/game/shadow'
@@ -254,9 +256,24 @@ export const start = async (
   // theme and a pig's tongue are its own side's (audio/music.ts,
   // audio/pigVoice.ts) — and the training ground says so, because its end
   // of mission is the sergeant's rather than the closing track.
+  //
+  // …and where each of the campaign's own pigs stands in its voice lines,
+  // off the save, so it picks up where the last mission left it — the exe's
+  // counters live on the roster slot every battle pig points at
+  // (lib/game/voiceRotations.ts). Side 0 is the campaign's (`mapSquads`).
+  const rotations = new Map<PigId, VoiceRotations>()
+  const fieldedPigs = state.game.players[0].pigs
+  if (own) {
+    // As many as stand: the map's markers may field fewer than the roster
+    // offers (`mapSquads`), never more.
+    for (let slot = 0; slot < Math.min(own.pigs.length, fieldedPigs.length); slot++) {
+      rotations.set(fieldedPigs[slot].id, own.pigs[slot].rotations)
+    }
+  }
   state.sound = createBattleSound(bus, {
     nations: squads.map((squad) => squad.nation),
-    training: isTrainingGround(name)
+    training: isTrainingGround(name),
+    rotations
   })
   // The instructor is a listener like any other. A crate the SCRIPT has just
   // put on the map is the half of the tutorial that says where to go next,
@@ -315,6 +332,11 @@ export const start = async (
 /** Put the battle away: the LEAVE button, and the end of a mission. */
 export const leave = (core: UiCore): void => {
   const { hud, speech, onLeave, state } = core
+  // Where side 0's pigs left off in their lines, by roster slot, read before
+  // the game is let go — a won mission saves them (lib/game/roster.ts,
+  // `voiced`).
+  const { game, sound } = state
+  const rotations = game && sound ? game.players[0].pigs.map((pig) => sound.rotations(pig.id)) : []
   controller.releaseAll()
   state.scene?.dispose()
   state.scene = null
@@ -324,5 +346,5 @@ export const leave = (core: UiCore): void => {
   state.painted = 0
   speech.stop()
   hud.clear()
-  onLeave(state.verdict ?? 'aborted', state.fallen, state.kills, state.points)
+  onLeave(state.verdict ?? 'aborted', state.fallen, state.kills, state.points, rotations)
 }

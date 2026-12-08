@@ -20,6 +20,8 @@
 // record and only zeroes the byte at +0x00 — which is why `fell` lives on the
 // pig here rather than in a list beside it.
 
+import { freshRotations, type VoiceRotations } from './voiceRotations'
+
 /** Eight slots, and the original never has more or fewer (0x482820). */
 export const SQUAD_SIZE = 8
 
@@ -74,6 +76,10 @@ export interface Pig {
    *  settled mission counts one, and a pig gone for good takes its count off
    *  the roster with it. */
   deaths: number
+  /** Where it stands in its three lines — the turn's, the attack's, the
+   *  death's: the slot's `+0x04..+0x06`, stepped on the roster during a battle
+   *  and saved with it (lib/game/voiceRotations.ts). */
+  rotations: VoiceRotations
 }
 
 /** Is this pig on the roster? The original asks the same of one byte. */
@@ -107,7 +113,8 @@ export function newSquad(names: string[], identities: number[]): Pig[] {
     missions: 0,
     score: 0,
     fell: -1,
-    deaths: 0
+    deaths: 0,
+    rotations: freshRotations()
   }))
 }
 
@@ -130,6 +137,20 @@ export function credit(squad: Pig[], fielded: number, kills: readonly number[]):
       : pig
   )
 }
+
+/**
+ * Where the battle left each fielded pig in its lines, put on the record by
+ * SLOT — `rotations[slot]` for the first `rotations.length` pigs, the rest
+ * untouched. The exe needs no such step: its battle pigs step the counters
+ * on the roster slot itself (`[pig+0x3CC]`, lib/game/voiceRotations.ts), so
+ * they are already there when `Team::EndOfMission` runs. Copying, like
+ * `credit`; runs before `regroup`, whose swap moves a pig's whole slot and so
+ * its rotations with it (0x482852).
+ */
+export const voiced = (squad: Pig[], rotations: readonly VoiceRotations[]): Pig[] =>
+  squad.map((pig, slot) =>
+    slot < rotations.length ? { ...pig, rotations: { ...rotations[slot] } } : pig
+  )
 
 /** The lowest identity nobody in the squad is using. */
 function freeIdentity(squad: Pig[]): number {
@@ -187,7 +208,10 @@ export function regroup(squad: Pig[], drafts: number, word = 'DRAFT'): Regrouped
       missions: 0,
       score: 0,
       fell: -1,
-      deaths: 0
+      deaths: 0,
+      // `Recruit` starts it off `Pig::Init`, which zeroes the rotations too
+      // (0x48273B, lib/game/voiceRotations.ts).
+      rotations: freshRotations()
     })
   }
   return { squad: out, drafts: count, returned }

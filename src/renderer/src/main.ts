@@ -37,6 +37,9 @@ import { installSoundConsole } from './audio/console'
 import { engineMix, sharedBank } from './audio/bank'
 import { GAME_SOUNDS } from './audio/battleSound'
 import { fall, newSquad, SQUAD_SIZE, standingCount } from '../../lib/game/roster'
+import type { Pig } from '../../lib/game/roster'
+import { freshRotations } from '../../lib/game/voiceRotations'
+import type { VoiceRotations } from '../../lib/game/voiceRotations'
 import { fieldedAt, mapAt, mapId } from '../../lib/game/missions'
 import {
   foughtAt,
@@ -292,6 +295,13 @@ function replayMission(position: number): void {
   toBriefing(position, fought)
 }
 
+/** Where the roster's pig of this name stands in its voice lines, or a fresh
+ * start for one no longer on it. */
+const linesOf = (squad: Pig[], name: string): VoiceRotations => {
+  const pig = squad.find((one) => one.name === name)
+  return pig ? pig.rotations : freshRotations()
+}
+
 /** The briefing page up, and the battle loading UNDER it. `replayAt` is
  * MISSION SELECT's position and `fought` the squad it recorded — absent,
  * this is the campaign's own next mission and the live roster fields it. */
@@ -315,12 +325,20 @@ function toBriefing(replayAt?: number, fought?: FoughtPig[]): void {
   // "переигрывать именно тем составом"). It is never worked out here and
   // there is nothing to fall back on: `replayMission` refuses a position
   // with no record rather than fielding whoever holds those slots today.
+  //
+  // Each pig takes the field where it left off in its voice lines — the
+  // roster's own `rotations`, which a replay's pigs borrow off the roster by
+  // name; one no longer on it starts fresh, as a new slot does
+  // (lib/game/voiceRotations.ts). A replay saves none of it back. The
+  // borrowing is the remake's own, `[deliberate]`: the exe has no replay
+  // between missions, and #703 removes MISSION SELECT and this with it.
   const own = save
     ? {
         name: save.name,
         pigs: (fought ?? save.squad.slice(0, fieldedAt(position))).map((pig) => ({
           name: pig.name,
-          pigClass: pig.rank
+          pigClass: pig.rank,
+          rotations: linesOf(save.squad, pig.name)
         }))
       }
     : undefined
@@ -351,7 +369,7 @@ const briefing = initBriefing({
 // carries those words and has no reader anywhere in the executable. What is
 // left calling itself `aborted` is the toolbar's walk-out, which is the
 // remake's own button and has no original to be faithful to.
-const battle = initBattle((exit, fallen, kills, points) => {
+const battle = initBattle((exit, fallen, kills, points, rotations) => {
   if (!campaignBattle || !campaign.current()) {
     show('menu')
     return
@@ -387,8 +405,9 @@ const battle = initBattle((exit, fallen, kills, points) => {
       const pig = replaySquad[slot]
       return pig
         ? { name: pig.name, identity: pig.identity, rank: pig.rank,
-            missions: 0, score: 0, fell: -1, deaths: 0 }
-        : { name: '', identity: slot, rank: 0, missions: 0, score: 0, fell: -1, deaths: 0 }
+            missions: 0, score: 0, fell: -1, deaths: 0, rotations: freshRotations() }
+        : { name: '', identity: slot, rank: 0, missions: 0, score: 0, fell: -1, deaths: 0,
+            rotations: freshRotations() }
     })
     for (const slot of fallen) fall(squad, slot)
     replayMedals = exit === 'won' ? medalsWon(replaying, fallen.length, points) : null
@@ -403,7 +422,7 @@ const battle = initBattle((exit, fallen, kills, points) => {
   // Never written to disk here: CONTINUE settles it through `acceptMission`,
   // and every other way out stands the squad back up (`discardMission`).
   for (const slot of fallen) fall(save.squad, slot)
-  if (exit === 'won') campaign.missionWonResult(kills, points)
+  if (exit === 'won') campaign.missionWonResult(kills, points, rotations)
   // The debrief reads the save AS THE MISSION FOUND IT — the position still
   // naming the played mission, the squad carrying its fell marks; the settled
   // result waits in `campaign.afterMission()` for CONTINUE to take it.

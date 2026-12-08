@@ -1,5 +1,13 @@
 # Saves
 
+- **An older save is brought up to the current version at the door**, one
+  version a step, before anything is checked (`upgrade` in
+  `src/lib/game/save.ts`), so nothing after `parse` meets an old shape. Version
+  3 added each pig's voice rotations ([pig-voices.md](pig-voices.md)); a
+  version 2 file reads with every pig's at nought, which is what a version 2
+  build had opened every mission on. Version 1 has no way up: its medal count
+  cannot be turned back into medals. Spec: `unit/save.spec.ts`.
+
 - `[deliberate]` **A save is REPAIRED at the parser, never downstream.**
   `parse` fills a short enemy table and defaults a missing `tutorial`, so
   nothing after it has to wonder. The rule was bought: a campaign begun before
