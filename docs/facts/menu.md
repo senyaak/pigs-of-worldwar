@@ -144,7 +144,7 @@
   choice. `ui/confirmBox.ts`, wired in `main.ts`.
 - `[gap]` **ESC on PLAY TRAINING MISSION? goes back to the squad**, where the
   same arm sends record 39 to the MAIN MENU (0x47ED2B → 0x47ED5F; its parent,
-  the squad, carries no overlay link): @ISSUE-1@. Records 21 SAVE ARMY and
+  the squad, carries no overlay link): senyaak/pigs-of-worldwar#826. Records 21 SAVE ARMY and
   44 CHEAT LEVEL SELECT, whose ESC also opens REALLY QUIT?, are not built.
 - `[exe]` **CREDITS goes to CREDITS**, record 45, kind 16
   (`frontend/credits.md`). The bare backdrop: kind 16 has no draw arm and no
