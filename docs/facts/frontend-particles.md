@@ -39,11 +39,10 @@
   next screen.
 - `[gap]` **The ambient gate's second flag.** The exe also holds the ambient
   steam back while `[0x51ABA0]` is set (0x419630), a flag set by an
-  unread per-frame arm (0x42CD36 in 0x42CCC0) — issue to be filed: "[read]
-  the frontend flag `[0x51ABA0]` that holds back the ambient particles".
+  unread per-frame arm (0x42CD36 in 0x42CCC0) — its read is
+  pigs-disasm#560.
 - `[gap]` **The settled flag's one-tick drops.** The exe also clears
   `[0x512E48]` for a tick whenever a screen's update asks a widget for a
   frame other than the one it is on (0x423E60); the remake's screens settle
   on their phase alone, and the coin's arrival gate still reads the flag as
-  "arrived" — issue to be filed: "[menus] the frontend's settled flag drops
-  for a tick on every widget request".
+  "arrived" — to be built in [#794](https://github.com/senyaak/pigs-of-worldwar/issues/794).
