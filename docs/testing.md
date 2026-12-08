@@ -234,6 +234,19 @@ cover. A walk whose only job is to move at all — `hold(page, 'walkForward',
 400)` and then "the pig moved" — may hold for a duration, since no speed
 change can make it wrong.
 
+## A moment is caught inside the page, not over a round trip
+
+A reading that the next battle step can change — a fuse burning, a charge
+about to go down on a clip's key-frame — is not taken over `page.evaluate`
+after something else was awaited: the step runs while the reading is in
+flight, and a busy machine lands it late. Two specs flaked that way for months
+(#125). A sampler armed inside the page before the action, on
+`requestAnimationFrame` and to a DEADLINE rather than a frame count (a window
+not in front is throttled), records every frame, and the spec asserts on the
+sequence: the grenade's fuse on the first frame the lob exists
+(`e2e/002/grenade.spec.ts`), and TNT's charge against the clip's own phase
+(`e2e/002/mines.spec.ts`).
+
 ## Drive the game through its controller, not through keys
 
 Player input goes through one place — `src/renderer/src/input/controller.ts`,

@@ -111,7 +111,7 @@ test('the gauge fills while F is held and the throw comes on the release', async
   // **Caught on the FIRST FRAME it exists, from inside the page.** This used to
   // read the fuse over a round trip and check it against a flat 4.5..5.5
   // window, which measured the machine: the fuse burns while the reading is in
-  // flight, so a busy run came back under the floor (todo.md B12) and a fast
+  // flight, so a busy run came back under the floor (#125) and a fast
   // one would now come back OVER the ceiling, the window having been written
   // when the clock was 1/30. A watcher armed before the release sees the lob
   // appear and takes the fuse there and then; the only slack left is the step
