@@ -104,4 +104,5 @@
   (`LobShot.pose`), and `three/lobPose.ts` turns the mesh;
   `unit/projectilePose.spec.ts` and `e2e/002/projectile-pose.spec.ts` check
   it. A contact's spin is the physics' (#392),
-  and how a laid charge lies is #368: the remake still stands one on its end.
+  and a laid charge that has come down wears no turn at all
+  ([laid-charge.md](laid-charge.md)); the remake still stands one on its end.

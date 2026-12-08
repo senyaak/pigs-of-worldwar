@@ -199,7 +199,7 @@ test('R2: a MINE is laid, not thrown — nothing hands it a charge', { tag: '@no
   expect(fired.laid).toBe(1)
 })
 
-test('R2: the real plant puts TNT down with no speed, at rest', { tag: '@nodata' }, () => {
+test('R2: the real plant puts TNT down with no speed, and it comes to rest straight below', { tag: '@nodata' }, () => {
   const lobs = createLobs(
     {
       pigs: () => [],
@@ -221,10 +221,12 @@ test('R2: the real plant puts TNT down with no speed, at rest', { tag: '@nodata'
   // exe: weapons/laid-charge-rest.md, 0x47B3EC and 0x432159..0x432173 — born
   // with a speed of 0; 0x4A9100 sets no velocity (0x4A910B)
   expect(Math.hypot(charge.vx, charge.vy, charge.vz)).toBe(0)
+  const born = { x: charge.x, z: charge.z }
+  for (let i = 0; i < 10; i++) lobs.update(FRAME_SECONDS)
   expect(charge.resting).toBe(true)
   // exe: weapons/laid-charge-rest.md § What the player sees — it rests directly
   // below the point it appeared at: no distance across the ground
-  expect([charge.x, charge.z]).toEqual([HAND.x, HAND.z])
+  expect([charge.x, charge.z]).toEqual([born.x, born.z])
 })
 
 test('R2: the real lay puts a MINE straight below where it appears', { tag: '@nodata' }, () => {

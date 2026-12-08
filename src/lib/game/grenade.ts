@@ -369,8 +369,8 @@ const LOBS: Record<number, Lob> = {
    * and nothing to multiply it by at all: the shot arm makes it with a charge
    * of 0, so it is born with no speed (lib/game/gauge.ts `LAID_CHARGE`,
    * `weapons/laid-charge-rest.md`, 0x47B3EC). A material of 0.0999 on both
-   * halves, which never gets to act: the landing stills it (`plant` puts it
-   * down at rest). And fifty
+   * halves, which never gets to act: the landing stills it where it first
+   * touches (lib/game/laidCharge.ts). And fifty
    * frames of arming under a 125-frame fuse: **175 frames, which is seven
    * seconds at the battle's 25 a second**, against the four the turn gives you to get
    * clear (lib/game/spend.ts). Do not write that as a number of seconds
@@ -649,8 +649,8 @@ const LOBS: Record<number, Lob> = {
    * hundred is the LEGEND's whole health, so it kills anything in the game
    * outright at the core and gibs it (`GIB_BELOW`, lib/game/health.ts).
    *
-   * Everything else is TNT's: speed 50 with no gauge so it goes down at the
-   * trotters, fifty frames of arming under a 125-frame fuse, the 0.0999
+   * Everything else is TNT's: speed 50 with no gauge, born with none and
+   * dropped in front of the layer (lib/game/laidCharge.ts), fifty frames of arming under a 125-frame fuse, the 0.0999
    * material, clip 77 and the same four seconds to get clear
    * (lib/game/spend.ts). Only the hand model differs — record +0x0C is 26,
    * `WE_BANG`, where TNT holds 15 `WE_TNT`.
