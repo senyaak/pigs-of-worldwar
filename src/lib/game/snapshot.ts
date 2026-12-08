@@ -35,6 +35,7 @@ import type { ProjectileMark } from './projectileMark'
 import type { JetpackState } from './jetpack'
 import type { AirshipView } from './airships'
 import type { StrikeView } from './strikeCamera'
+import type { Point } from './pose'
 
 /** One pig, as it is drawn. */
 export interface PigShot {
@@ -200,6 +201,10 @@ export interface BattleSnapshot {
   /** Whether the VIEW key is held — the TR cam for any hand, the scope over
    * it for a gun (`scoped`); lib/game/sights.ts, three/chase.ts. */
   sighting: boolean
+  /** Where the barrel the acting pig sits behind is hung, or null while it
+   * sits behind none — what the BARREL CAM stands off (lib/game/barrel.ts
+   * `barrelHinge`, lib/game/barrelCam.ts). */
+  hinge: Point | null
   zoom: number
   readying: number
   still: number

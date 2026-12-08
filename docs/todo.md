@@ -54,7 +54,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) — VOLUME CONTROL, CONTROLLER SETUP, CREDITS, the quit confirms
 - [frontend-particles.md](todo/frontend-particles.md) — steam, sparks and sparkles on the menus
 - [gas-family.md](todo/gas-family.md) — MADNESS's effects, FREEZE's edges, the AI and plumes
-- [getting-inside.md](todo/getting-inside.md) — the barrel camera, driving and EJECT
+- [getting-inside.md](todo/getting-inside.md) — driving and EJECT
 - [objectives-machine.md](todo/objectives-machine.md) — how a drop point's crate is shown, carriers that cannot finish yet
 - [sergeant-medals.md](todo/sergeant-medals.md) — the medal tally's way to the debrief, and the sergeant's lines still unbuilt
 - [sound-bank-unwired.md](todo/sound-bank-unwired.md) — the weapon reports, the night ambience

@@ -148,6 +148,23 @@ export function barrelTip(
 }
 
 /**
+ * **Where the barrel is hung** — the barrel object's own position, in game
+ * space: the carrier's centre plus its whole rotation times the row's hinge.
+ *
+ * `[exe]` `objects/barrels.md`: attach 0x43E7B0 puts the barrel's body at the
+ * carrier's position plus the carrier's 3×3 times `(forward, up, 0)`
+ * (0x43E85E..0x43E916), and nothing moves it when the barrel tilts — the tilt
+ * only turns it. It is what 0x4405D0 and 0x49C560 hand out as the barrel's
+ * position, and what the barrel cam stands off (`weapons/fire/barrel-cam.md`,
+ * lib/game/barrelCam.ts). The tip is down the barrel from here (`barrelTip`).
+ */
+export function barrelHinge(centre: Point, turn: Obstacle['turn'], row: BarrelRow, lean: HullTilt): Point {
+  // Y counts DOWN, so a hinge above the centre is a smaller y.
+  const hinge = leanBasis(turn, lean)({ x: row.forward, y: -row.up, z: 0 })
+  return { x: centre.x + hinge.x, y: centre.y + hinge.y, z: centre.z + hinge.z }
+}
+
+/**
  * **A tip under the ground is put this far over it.** `[exe]`
  * `objects/barrels.md`: the fire head's two uses of the tip, 0x47A198 and
  * 0x47A20F.
