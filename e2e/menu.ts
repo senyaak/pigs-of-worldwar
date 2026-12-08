@@ -20,6 +20,7 @@ export type Screen =
   | 'options'
   | 'volumeControl'
   | 'controllerSetup'
+  | 'credits'
   | 'loadScreen'
   | 'missionSelect'
   | 'askTraining'

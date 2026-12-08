@@ -103,6 +103,16 @@ and a mistake in it stops it. The remake handles every defect the same way
   (0x44308B..0x443104, 0x443277..0x443297). Source: `ai/scorer-arms.md`
   § What the player sees; #566. Built as the exe has it in
   `lib/game/buildingPrice.ts`.
+- **Possibly: CREDITS draws 18 of its 75 name and role pairs.** Kind 16's
+  row arm prints as many rows as record 45's item count, 18
+  (`[0x4C0EE8 + 4·45]`, 0x4C0F9C; the loop 0x427B4C..0x427B8B), the same
+  number that gives the record 18 generic item strings it never prints. The
+  pairs it reads run on to fetext 652 with nothing else reading them, the
+  cut falls inside a section (539/540 continue it), and the scroll's lap is
+  sized for about 130 rows (1000 → −9440, 0x424AD8), so after the 18th row
+  the screen stands bare for 80 s. Source: `frontend/credits.md` § Still
+  open; #101. Built as the exe has it: `CREDIT_ROWS` in
+  `lib/game/credits.ts`.
 - **Possibly: 62 EJECT PIG leaves the turn clock stopped** for the rest of
   the turn. Source: `turns/clock-hold.md` (#532).
 - **A computer's charge pushed below 0 by its aim error comes back full**:
