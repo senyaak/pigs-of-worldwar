@@ -5,8 +5,8 @@
 // the cogs, the entrance and the flip all live in `barScreen.ts`, because
 // MULTI-PLAYER is the same furniture. What is left here is the list.
 //
-// OPTIONS is the one screen still not built, and it is drawn in the font's
-// own dark variant, the way the original greys out what cannot be chosen.
+// OPTIONS opens record 2 (`ui/options.ts`), whose own three bars are still
+// dark.
 
 import { byId } from './dom'
 import { MENU_TEXT, feText, initBarScreen } from './barScreen'
@@ -25,6 +25,9 @@ export type Menu = BarScreen
 export function initMenu(handlers: {
   onNewGame: () => void
   onMultiPlayer: () => void
+  /** OPTIONS — record 2, the item's action 1 to screen 2
+   * (`frontend/fifty-two-menus.md`). */
+  onOptions: () => void
   onAssets: () => void
 }): Menu {
   return initBarScreen({
@@ -53,7 +56,8 @@ export function initMenu(handlers: {
       },
       {
         label: () => feText(ITEM_TEXT[2]),
-        enabled: () => false
+        enabled: () => true,
+        choose: handlers.onOptions
       },
       {
         label: () => feText(ITEM_TEXT[3]),

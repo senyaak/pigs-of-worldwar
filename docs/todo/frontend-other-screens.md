@@ -5,7 +5,7 @@
   52 records of 72 bytes, built from tables in `.data`, and `frontend/menus.js`
   in the disasm repo prints all of them: title, items, and what each item
   DOES (an action and a parameter — 1 is navigation, 22 is a dead row, which
-  is where our greyed-out OPTIONS comes from in the original). The main menu
+  the item drawer greys). The main menu
   is record 1 of kind 1 and is read end to end. What that gives the next
   screen:
   - **MULTI-PLAYER is record 16 of kind 2** — the same layout as SELECT TEAM,
