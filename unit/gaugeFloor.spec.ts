@@ -143,8 +143,7 @@ test('R1: a grenade let go after ONE frame of charging leaves at a quarter, 75 a
   // The constructor's `row.speed * charge >> 12` (0x432159) with the
   // grenade's 300: 300 * 0x400 >> 12 = 75 a frame, not 300 * 0x50 >> 12 = 5.
   // exe: weapons/fire/gauge.md § 2, 0x493e63, and § 3, 0x432159
-  // (to a tenth: the remake divides by 0xFFF where the exe shifts by 12).
-  expect(early!.perFrame).toBeCloseTo(75, 1)
+  expect(early!.perFrame).toBeCloseTo(75, 9)
 })
 
 test('R1: a grenade let go at 0x800 leaves with its charge unchanged', { tag: '@nodata' }, () => {

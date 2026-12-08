@@ -2,10 +2,6 @@
 
 The SHELTER is done end to end. What is left round it:
 
-- **The camera has no BARREL CAM.** The exe gives skills 45/46 mode **0x11**
-  where a gun takes 0x0E (`three/chase.ts` already carries the note). Down the
-  sights in a pillbox the remake uses the gun's, which is the wrong shoulder to
-  look over when the pig is not drawn.
 - ~~**A VEHICLE is the other half**~~ — **the parked half is built,
   2026-09-03** (B28): `vehicles.ts`, `mounts.ts`, and `indoors.ts` holding both
   classes. What is left is DRIVING, the ram, and skill 62 EJECT.

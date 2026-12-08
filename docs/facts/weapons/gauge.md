@@ -26,10 +26,13 @@
   (`weapons/laid-charge-rest.md`). `LAID_CHARGE` in `src/lib/game/gauge.ts`,
   handed by `src/lib/game/attack.ts` to `plant` in `src/lib/game/lobs.ts`,
   which puts the charge down at rest; `unit/gaugeFloor.spec.ts`.
-- `[exe]` **The speed is the constructor's `row.speed * charge >> 12`**
-  (0x432159). `[gap]` The remake divides by 0xFFF instead of shifting
-  by 12 (`lob` in `src/lib/game/grenade.ts`), so a lob leaves a fraction of a
-  unit faster than the exe's, and at full charge at the row's speed where the
-  exe's rounding leaves it one short. A gun's shot is the same: the remake
-  gives it the row's speed whole (`fireShot` in `src/lib/game/projectile.ts`),
-  where the exe's `300 * 0xFFF >> 12` flies a 300 row at 299 — #359.
+- `[exe]` **THE SPEED IS THE CONSTRUCTOR'S `row.speed * charge >> 12`,
+  ROUNDED TOWARD ZERO** (`weapons/fire/gauge.md` § 3, 0x432159..0x432173): a
+  shift by 12, a divide by 4096, not by the gauge's full 0xFFF. So a full
+  charge leaves one short of the row — a grenade (row speed 300) thrown at
+  0xFFF flies at 299 a frame — and a quarter, 0x400, at exactly 75. A gun's
+  round goes through the same line at the 0xFFF its arm hands on (0x493eec),
+  so a 300 row fires at 299 a frame and a 150 row at 149; so does the SUPER
+  GRENADE's fan of pistol rounds (0x432F59). `launchSpeed` in
+  `src/lib/game/gauge.ts`, used by `lob` in `src/lib/game/grenade.ts` and by
+  `shotSpeed` in `src/lib/game/projectile.ts`; `unit/launchSpeed.spec.ts`.

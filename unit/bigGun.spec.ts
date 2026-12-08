@@ -16,7 +16,7 @@ import { test, expect } from '@playwright/test'
 
 import { AIM_UNITS, clampAim, readyAim } from '../src/lib/game/aim'
 import type { Anim } from '../src/lib/game/anim'
-import { FIXED } from '../src/lib/game/ballistics'
+import { FIXED, FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { barrelBearing, barrelOf, barrelTilt, barrelTip, carrierHeading, isEmplaced } from '../src/lib/game/barrel'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Bullets } from '../src/lib/game/bullets'
@@ -370,12 +370,14 @@ test.describe("the muzzle is the barrel's tip", () => {
     expect(off).toBeCloseTo(0, 9)
     const rise = Math.atan2(-shell.vy, Math.hypot(shell.vx, shell.vz))
     expect((rise / (2 * Math.PI)) * AIM_UNITS).toBeCloseTo(tilt, 6)
-    // …and a full gauge throws it at the row's own speed, while a quarter
-    // throws it at a quarter (`row.speed * charge >> 12`, 0x493796).
-    const full = Math.hypot(shell.vx, shell.vy, shell.vz)
-    expect(lobs.throwOne(pig, 0, GAUGE_FULL / 4, mounted)).toBe(true)
+    // …and a full gauge throws it one short of the row's 500, while a quarter
+    // throws it at a quarter: the constructor's `row.speed * charge >> 12`
+    // (weapons/fire/gauge.md § 3, 0x432159) — 500 * 0xFFF >> 12 = 499 and
+    // 500 * 0x400 >> 12 = 125 a frame.
+    expect(Math.hypot(shell.vx, shell.vy, shell.vz) * FRAME_SECONDS).toBeCloseTo(499, 9)
+    expect(lobs.throwOne(pig, 0, 0x400, mounted)).toBe(true)
     const quarter = lobs.all()[1]
-    expect(Math.hypot(quarter.vx, quarter.vy, quarter.vz) / full).toBeCloseTo(0.25, 6)
+    expect(Math.hypot(quarter.vx, quarter.vy, quarter.vz) * FRAME_SECONDS).toBeCloseTo(125, 9)
   })
 })
 

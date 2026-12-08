@@ -99,6 +99,7 @@ import { leanBuilt, leans } from './hullLean'
 import { colliderBox } from './hullCollider'
 import { setDownInPlace } from './hullSetDown'
 import { mountCentre } from './mountCentre'
+import { barrelHinge, barrelOf } from './barrel'
 import { seatAtStart } from './startInside'
 import { createBattle } from './battle'
 import type { Battle } from './battle'
@@ -1148,6 +1149,15 @@ export function createEngine(parts: EngineParts): Engine {
   /** The name of the bullet the camera rides, or null when it rides none. */
   const idOf = (one: Shot | null): number | null => (one === null ? null : one.id)
 
+  /** The hinge of the barrel a pig sits behind, or null while it sits behind
+   * none (lib/game/barrel.ts, `barrelHinge`) — the barrel cam's anchor. */
+  const hingeOf = (pig: Pig): Point | null => {
+    const housing = indoors.inside(pig)
+    if (housing === null) return null
+    const row = barrelOf(housing.mount, housing.kind)
+    return row === null ? null : barrelHinge(mountCentre(housing), housing.box.turn, row, housing.lean)
+  }
+
   const pigShotOf = (pig: Pig): PigShot => {
     const worn = anim.wornBy(pig)
     const over = anim.overlayOf(pig)
@@ -1206,6 +1216,7 @@ export function createEngine(parts: EngineParts): Engine {
         aimAngle: view.aimAngle,
         scoped: view.scoped,
         sighting: view.sighting,
+        hinge: hingeOf(game.currentPig),
         zoom: view.zoom,
         readying: view.readying,
         still: view.still,

@@ -107,3 +107,18 @@ export const GAUGE_FLOOR = 0x400
  * and untouched above it. */
 export const leavesWith = (charge: number): number =>
   charge < GAUGE_FLOOR ? GAUGE_FLOOR : charge
+
+/** The constructor's shift: a charge is in 4096ths of the row's speed. */
+export const CHARGE_SHIFT = 12
+
+/**
+ * The speed a projectile is born with, in exe units a frame: the
+ * constructor's `row.speed * charge >> 12`, rounded toward zero
+ * (`weapons/fire/gauge.md` § 3, 0x432159..0x43216D).
+ *
+ * A SHIFT by 12, not a divide by `GAUGE_FULL`: a full charge, 0xFFF, is one
+ * short of 4096, so a row of 300 at full flies at **299** and a 500 at 499,
+ * while a quarter, 0x400, gives a 300 row exactly 75.
+ */
+export const launchSpeed = (rowSpeed: number, charge: number): number =>
+  Math.trunc((rowSpeed * charge) / (1 << CHARGE_SHIFT))

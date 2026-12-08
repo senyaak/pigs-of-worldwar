@@ -33,8 +33,10 @@ test('the sniper rifle reaches three times as far, on the same speed', { tag: '@
   expect(rifle.speed).toBe(sniper.speed)
   expect(sniper.life).toBe(rifle.life * 3)
   expect(rangeOf(sniper)).toBeCloseTo(rangeOf(rifle) * 3)
-  // 300 a frame for thirty frames is 9000 units, some seventeen tiles.
-  expect(rangeOf(rifle)).toBeCloseTo(9000)
+  // 299 a frame — the row's 300 through the constructor's `300 * 0xFFF >> 12`
+  // (weapons/fire/gauge.md § 3, 0x432159) — for thirty frames is 8970 units,
+  // some seventeen tiles.
+  expect(rangeOf(rifle)).toBeCloseTo(8970)
 })
 
 test('a level shot goes straight out along the pig facing', { tag: '@nodata' }, () => {
@@ -44,7 +46,8 @@ test('a level shot goes straight out along the pig facing', { tag: '@nodata' }, 
   expect(shot.vy).toBeCloseTo(0)
   expect(shot.vz).toBeGreaterThan(0)
   advanceShot(shot, FRAME_SECONDS)
-  expect(shot.z).toBeCloseTo(500) // 300 exe units in one frame
+  // 299 exe units in one frame (weapons/fire/gauge.md, 0x493eec and 0x432159)
+  expect(shot.z).toBeCloseTo(499)
   expect(shot.y).toBeCloseTo(-50)
 })
 

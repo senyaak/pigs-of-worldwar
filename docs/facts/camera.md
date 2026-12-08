@@ -41,6 +41,27 @@
   view, though in the exe `Pig::Fire` has already asked for it
   (senyaak/pigs-of-worldwar#341).
 
+- `[exe]` **THE BARREL CAM, mode 0x11.** Holding the aim view with a
+  pillbox's 45 HEAVY M-GUN or 46 FLAME THROWER takes the camera off the
+  pig and out to the barrel: 160 in front of the barrel's hinge along the
+  way the pig faces — which inside is the building's, so just past the
+  muzzle of a level barrel and outside the front wall — at the hinge's
+  height, held no lower than the ground under it with no clearance. It
+  glides there a third of the gap a frame (an axis within 3 stays), turns
+  to the pig's facing a sixth of the gap a frame the short way round, and
+  tilts toward the aim a sixth a frame, each angle at least one 4096th a
+  frame. The camera does not rise or fall with the barrel; only its look
+  does. `weapons/fire/barrel-cam.md`, the handler 0x4A3EF0 on its eased
+  branch 0x4A4181..0x4A43BF, asked for as `0x49F740(0x11, 0)` (0x492EC8).
+  Code: `lib/game/barrelCam.ts`, `lib/game/barrel.ts` `barrelHinge`,
+  `three/chase.ts` `barrel`; specs `unit/barrelCam.spec.ts`,
+  `e2e/002/camera.spec.ts`.
+- `[gap]` **The barrel is not hidden while the barrel cam is up.** The exe
+  clears the barrel's draw byte on entering the view and sets it again the
+  frame the aim key goes up (`weapons/fire/barrel-cam.md` § The barrel is
+  hidden, 0x492E5D, 0x49290C); its three other callers (0x48F597, 0x492018,
+  0x493B8C) are not read. Not built.
+
 - `[exe]` **THE WEAPON-IN-HAND VIEW, mode 4**, which a thrown weapon in
   the trotters raises (the `lob` view) and a ridden 16 GUIDED MISSILE rides
   in (`rideBlade`, `rideThrown`). It stands the row's distance from the

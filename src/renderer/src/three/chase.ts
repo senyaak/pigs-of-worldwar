@@ -18,6 +18,8 @@ import type { Look } from '../../../lib/game/handLook'
 import { JET_AHEAD, JET_PITCH, JET_RANGE, JET_TURN } from '../../../lib/game/jetCamera'
 import type { Spot } from '../../../lib/game/pressCamera'
 import type { TargetPose } from '../../../lib/game/homingAim'
+import { barrelCamRest, barrelCamStep } from '../../../lib/game/barrelCam'
+import type { BarrelCamPose } from '../../../lib/game/barrelCam'
 
 /** After a flight the camera stays put this long before gliding back behind
  * the pig — resuming the chase the instant of landing is a jolt. */
@@ -897,6 +899,19 @@ export interface Chase {
    */
   target(pose: TargetPose, delta: number | null): void
   /**
+   * **THE BARREL CAM**, camera mode 0x11: the aim view held with a pillbox's
+   * 45 or 46. The camera goes out to just past the muzzle and looks the way
+   * the barrel points, gliding a third of the way a frame and turning a sixth
+   * (lib/game/barrelCam.ts carries every number and where it was read); this
+   * only steps it from where the camera stands and carries it into the
+   * scene's axes.
+   *
+   * `hinge` is where the barrel is hung, game space (Y-down;
+   * lib/game/barrel.ts `barrelHinge`), `heading` the pig's — seated at the
+   * building's facing — and `aim` the aim's 4096ths, positive up.
+   */
+  barrel(hinge: { x: number; y: number; z: number }, heading: number, aim: number, delta: number | null): void
+  /**
    * The chase's own wait, once a frame: parked through involuntary flight and
    * a beat beyond it, cleared the instant the player drives.
    *
@@ -949,6 +964,10 @@ export function createChase(
    * (lib/game/pressCamera.ts, `pressLookFades`). */
   let pressing = false
   let tilt = 0
+  /** Where the barrel cam has the camera and its look, while it has it
+   * (lib/game/barrelCam.ts); null under every other view, so the next barrel
+   * cam starts from wherever the camera then stands. */
+  let barrelled: BarrelCamPose | null = null
   /** The follow views' look above the subject, the exe's `[cam+0x6C]` in
    * 4096ths (lib/game/handLook.ts). The views that do not go through `follow`
    * build no look of their own and leave it at none. */
@@ -1108,6 +1127,7 @@ export function createChase(
     follow(stance, nodeY, rise, delta, view, aim = 0, yaw = 0, eye = null, pull = 1) {
       chasing = false
       pressing = false
+      barrelled = null
       const { position, target } = want(stance, nodeY, rise, view, aim, yaw, eye, pull)
       // The look above the subject: a snap has no old view to ease from, and
       // the scope, bolted to the hand, has none at all.
@@ -1141,6 +1161,7 @@ export function createChase(
     watch(point, delta = null) {
       chasing = false
       pressing = false
+      barrelled = null
       above = restingLook(NO_LOOK)
       // Mode 1 in full: the position is left alone — `at` is not touched, so
       // whatever view the throw was made from is still standing there and the
@@ -1161,6 +1182,7 @@ export function createChase(
     seat(eye, look, delta) {
       chasing = false
       pressing = false
+      barrelled = null
       above = restingLook(NO_LOOK)
       at.set(eye.x, -eye.y, -eye.z)
       snapped = true
@@ -1171,6 +1193,7 @@ export function createChase(
     },
     pursue(point, heading, delta) {
       pressing = false
+      barrelled = null
       above = restingLook(NO_LOOK)
       // Where the camera stands round the thing, and how far. `bearing` runs
       // from the SUBJECT out to the camera, which is the sense `0x44E620` is
@@ -1260,6 +1283,7 @@ export function createChase(
     ride(point, heading, delta) {
       chasing = false
       pressing = false
+      barrelled = null
       above = restingLook(NO_LOOK)
       // Swing round whatever is in the way. THE REMAKE'S OWN — the original
       // has no line-of-sight test anywhere in its camera code, which was
@@ -1291,6 +1315,7 @@ export function createChase(
     },
     press(point, heading, inside, delta) {
       chasing = false
+      barrelled = null
       above = restingLook(NO_LOOK)
       // The press view's own frame is the game's ground plane with height UP;
       // the scene's is three's, z the game's negated (the root's half turn).
@@ -1335,9 +1360,53 @@ export function createChase(
       )
       camera.lookAt(target)
     },
+    barrel(hinge, heading, aim, delta) {
+      chasing = false
+      pressing = false
+      above = restingLook(NO_LOOK)
+      // The view's own frame is the game's ground plane with height UP; the
+      // scene's is three's, z the game's negated.
+      const from: Spot = { x: hinge.x, y: -hinge.y, z: hinge.z }
+      // The ground the exe holds it over is the collision ground
+      // (Map::SampleHeight 0x4A5140), not the water's sheet.
+      const ground = (x: number, z: number): number => -query.height(x, z)
+      if (delta === null || !snapped) {
+        // Nowhere to glide from — a new pig, a warp: where the glide comes
+        // to rest.
+        barrelled = barrelCamRest(from, heading, aim, ground)
+      } else {
+        if (barrelled === null) {
+          // Entered from another view: the exe's mode starts from where the
+          // camera stands and the angles it has (0x4A3F29..0x4A3F9A).
+          const forward = camera.getWorldDirection(new THREE.Vector3())
+          barrelled = {
+            at: { x: at.x, y: at.y, z: -at.z },
+            heading: Math.atan2(forward.x, -forward.z),
+            pitch: (Math.asin(forward.y) / (2 * Math.PI)) * 4096
+          }
+        }
+        barrelled = barrelCamStep(barrelled, from, heading, aim, ground, delta / FRAME_SECONDS)
+      }
+      at.set(barrelled.at.x, barrelled.at.y, -barrelled.at.z)
+      snapped = true
+      camera.position.copy(at)
+      // The shake runs in every mode (0x49FEB0, after the handler).
+      rattle(delta)
+      const pitch = (barrelled.pitch / 4096) * 2 * Math.PI
+      const reach = 1000
+      // Forward is (sin h, cos h) in the game's ground plane.
+      camera.lookAt(
+        new THREE.Vector3(
+          at.x + Math.sin(barrelled.heading) * Math.cos(pitch) * reach,
+          at.y + Math.sin(pitch) * reach,
+          at.z - Math.cos(barrelled.heading) * Math.cos(pitch) * reach
+        )
+      )
+    },
     target(pose, delta) {
       chasing = false
       pressing = false
+      barrelled = null
       above = restingLook(NO_LOOK)
       // The view's frame is the game's ground plane with height UP; three's
       // z is the game's negated. Its yaw is the exe's, forward `(cos a, sin a)`
@@ -1396,6 +1465,7 @@ export function createChase(
       snapped = false
       chasing = false
       pressing = false
+      barrelled = null
     }
   }
 }
