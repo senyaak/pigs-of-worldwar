@@ -16,9 +16,10 @@
 //
 // **AUDIO opens VOLUME CONTROL OVER this screen** — action 2, the overlay
 // link: the machine stays, dims and is pulled up while the panel rises
-// (ui/volumeControl.ts). **CONTROLS and CREDITS are dark** until the screens
-// behind them are built: a bar with nothing behind it is written in the
-// font's dark shade and does not choose (docs/facts/menu.md).
+// (ui/volumeControl.ts). **CONTROLS goes to CONTROLLER SETUP**, record 41
+// (action 1, a plain navigation; ui/controllerSetup.ts). **CREDITS is dark**
+// until the screen behind it is built: a bar with nothing behind it is
+// written in the font's dark shade and does not choose (docs/facts/menu.md).
 
 import { byId } from './dom'
 import { feText, initBarScreen } from './barScreen'
@@ -43,6 +44,8 @@ export function initOptions(handlers: {
   /** Back to the main menu: ESC on a screen with no parent of its own goes
    * to record 1 (`frontend/escape-and-pause.md`, 0x47ECC0). */
   onBack: () => void
+  /** CONTROLS — record 41, CONTROLLER SETUP (ui/controllerSetup.ts). */
+  onControls: () => void
 }): OptionsScreen {
   const canvas = byId<HTMLCanvasElement>('options-screen')
   const volume = initVolumeControl(canvas)
@@ -54,7 +57,7 @@ export function initOptions(handlers: {
     ambientSteam: true,
     bars: [
       { label: () => feText(AUDIO_TEXT), enabled: () => true, choose: () => volume.open() },
-      { label: () => feText(CONTROLS_TEXT), enabled: () => false },
+      { label: () => feText(CONTROLS_TEXT), enabled: () => true, choose: handlers.onControls },
       { label: () => feText(CREDITS_TEXT), enabled: () => false }
     ],
     overlay: volume
