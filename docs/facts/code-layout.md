@@ -92,7 +92,8 @@ and the renderer and the audio bank are independent listeners on it — neither
 knows the other exists. Three things are deliberately NOT events, because the
 battle waits on them and a wait is a rule: the crate's descent, the pose port
 (`lib/game/pose.ts` — where a bone is, answered today by three, tomorrow by
-forward kinematics), and the two polls in `contracts/sound.ts`.
+forward kinematics), and the three polls the rules read in `contracts/sound.ts`
+(the pig's line, the sergeant's, the SPEECH switch).
 
 Keep modules small and single-purpose; that split was an explicit request.
 `battle.ts` reached 1365 lines doing every job in the game and was taken apart,

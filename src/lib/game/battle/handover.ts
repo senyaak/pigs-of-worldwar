@@ -12,10 +12,11 @@ import type { LocomotionState } from '../locomotion'
 import { missesTurn } from '../missedTurn'
 import { mountBarrel } from '../mounts'
 import { isDummySide } from '../provingDummies'
-import { sargeAtTurnStart } from '../sergeant'
+import { sargeAtTurnStart, sargeHint } from '../sergeant'
 import { pickupCap } from '../skipLadder'
 import type { BattleCore } from './core'
 import { watchable } from './ending'
+import { hintField } from './hintField'
 import { enterMissedTurn } from './missedTurn'
 import { standing } from './sargeBeat'
 
@@ -54,8 +55,23 @@ export const announceTurn = (core: BattleCore): void => {
   // **Only over OUR turn.** `[play]` — he is the player's sergeant, and the
   // exe's own moment (the top of the enemy's) had him talking to the machine.
   // The words turn over with the moment, in lib/game/sergeant.ts.
-  const goad = sargeAtTurnStart(!computerTurn(), standing(core), core.random, state.sargeLines)
-  if (goad) emit({ kind: 'sergeant', section: goad.section, line: goad.line })
+  //
+  // **His two HINTS come first, in the same arm** (lib/game/sergeant.ts,
+  // `sargeHint`): once the enemy is down to its last pig, medals still to be
+  // had and a medal on the ground. A hint said is the turn's one remark, the
+  // goad is not looked at (0x498166).
+  //
+  // **Not a word of it with SPEECH off, or while he is still talking.** Two
+  // gates over the whole arm leave it before anything is looked at or rolled:
+  // the sound manager's SPEECH byte clear (0x497FCE; the pause menu's switch,
+  // `frontend/escape-and-pause.md`), and a line of his still playing
+  // (`0x43BB10() == 3`, 0x497FDC). So a hint owed waits for a turn he is
+  // quiet at, its latch with it, and the stream is not touched.
+  if (!state.speechOn || state.sargeSpeaking) return
+  const said =
+    sargeHint(hintField(core), state.sargeHints, core.random) ??
+    sargeAtTurnStart(!computerTurn(), standing(core), core.random, state.sargeLines)
+  if (said) emit({ kind: 'sergeant', section: said.section, line: said.line })
 }
 
 /**

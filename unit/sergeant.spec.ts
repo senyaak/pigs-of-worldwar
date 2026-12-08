@@ -13,16 +13,22 @@ import {
   SARGE_AHEAD,
   SARGE_BEHIND,
   SARGE_GOAD_ODDS,
+  SARGE_HINT_ODDS,
   SARGE_LINES,
   SARGE_LOST,
+  SARGE_LYING_ABOUT,
+  SARGE_PROMOTION,
   SARGE_SECTIONS,
   SARGE_WON,
+  noHints,
   noTally,
   sargeAfterTurn,
   sargeAtTurnStart,
   sargeFile,
+  sargeHint,
   winOrLose
 } from '../src/lib/game/sergeant'
+import type { HintField } from '../src/lib/game/sergeant'
 
 test('a section and a line make a file, spill and all', { tag: '@nodata' }, () => {
   // CC is the section PLUS ONE — the exe increments after the spill test
@@ -144,4 +150,91 @@ test('…and he GOADS you over the top of YOUR OWN turn', { tag: '@nodata' }, ()
   // And the files they come to are 02 and 04.
   expect(sargeFile(SARGE_BEHIND, 1)).toBe('Speech/Sku1/Sarge/SGEN0201.wav')
   expect(sargeFile(SARGE_AHEAD, 1)).toBe('Speech/Sku1/Sarge/SGEN0401.wav')
+})
+
+/** The player's own turn in a one-player battle, the enemy down to its last
+ * pig with one gone, a medal command live and a PROPOINT on the map. */
+const hinted = (over: Partial<HintField> = {}): HintField => ({
+  ours: true,
+  players: 1,
+  training: false,
+  computer: { standing: 1, gone: 4 },
+  medalCommand: true,
+  point: true,
+  ...over
+})
+
+test('the two HINTS: files 11 and 12, each the first time once a battle', { tag: '@nodata' }, () => {
+  // exe: turns/sarge-turn-start.md, 0x4980E2 and 0x498114 — sections 10 and
+  // 11, files 11 and 12.
+  expect(sargeFile(SARGE_LYING_ABOUT, 1)).toBe('Speech/Sku1/Sarge/SGEN1101.wav')
+  expect(sargeFile(SARGE_PROMOTION, 8)).toBe('Speech/Sku1/Sarge/SGEN1208.wav')
+
+  const latches = noHints()
+  const draws: number[] = []
+  const roll = (): number => {
+    draws.push(0.5)
+    return 0.5
+  }
+  // exe: 0x4980C3..0x4980ED — the medal command first, with no odds: only the
+  // line is rolled, from 1..8 inside the builder (0x4980DC, 0x43B8EE).
+  expect(sargeHint(hinted(), latches, roll)).toEqual({ section: SARGE_LYING_ABOUT, line: 5 })
+  expect(draws.length).toBe(1)
+  expect(latches).toEqual({ lyingAbout: true, promotion: false })
+  // exe: 0x4980F5..0x498120 — file 11 latched, the PROPOINT's file 12 is next.
+  expect(sargeHint(hinted(), latches, roll)).toEqual({ section: SARGE_PROMOTION, line: 5 })
+  expect(latches).toEqual({ lyingAbout: true, promotion: true })
+  // exe: 0x498129..0x498130 — both latched: one turn in four, and a roll of a
+  // half is not one of them. Back to the goad.
+  draws.length = 0
+  expect(sargeHint(hinted(), latches, roll)).toBe(null)
+  expect(draws.length).toBe(1)
+})
+
+test('…and after its first time a hint comes back one turn in FOUR', { tag: '@nodata' }, () => {
+  const latches = { lyingAbout: true, promotion: true }
+  const lucky = (): number => 0
+  // exe: 0x498132..0x498141 — the repeat says file 11 while its flag holds…
+  expect(sargeHint(hinted(), latches, lucky)).toEqual({ section: SARGE_LYING_ABOUT, line: 1 })
+  // exe: 0x498143..0x498152 — …else file 12 while its own does…
+  expect(sargeHint(hinted({ medalCommand: false }), latches, lucky)).toEqual({ section: SARGE_PROMOTION, line: 1 })
+  // exe: 0x498148 — …and neither up is nothing, the roll spent all the same.
+  let draws = 0
+  const counted = (): number => {
+    draws++
+    return 0
+  }
+  expect(sargeHint(hinted({ medalCommand: false, point: false }), latches, counted)).toBe(null)
+  expect(draws).toBe(1)
+  // exe: 0x49812E — `rand() & 3`, spoken on nought: a quarter.
+  expect(sargeHint(hinted(), latches, () => 1 / SARGE_HINT_ODDS)).toBe(null)
+  // A first time still owed beats the repeat: file 12 not yet said is said,
+  // whatever the roll (0x4980F5 is ahead of 0x498129).
+  expect(sargeHint(hinted({ medalCommand: false }), { lyingAbout: true, promotion: false }, () => 0.99)).toEqual({
+    section: SARGE_PROMOTION,
+    line: 8
+  })
+})
+
+test('…and only under the gates of its arm', { tag: '@nodata' }, () => {
+  const never = (): number => {
+    throw new Error('a hint outside its gate touches no roll')
+  }
+  // exe: 0x498009 — the acting side's kind must be 0, the human at this
+  // machine (army/team-kind.md): never over the computer's turn.
+  expect(sargeHint(hinted({ ours: false }), noHints(), never)).toBe(null)
+  // exe: 0x497FF6 — more than one player is another arm.
+  expect(sargeHint(hinted({ players: 2 }), noHints(), never)).toBe(null)
+  // exe: 0x497F96 — `[game+0x329]`, the training ground.
+  expect(sargeHint(hinted({ training: true }), noHints(), never)).toBe(null)
+  // exe: 0x498036 — no computer side at all.
+  expect(sargeHint(hinted({ computer: null }), noHints(), never)).toBe(null)
+  // exe: 0x498043 — the computer's first side down to exactly ONE on the map…
+  expect(sargeHint(hinted({ computer: { standing: 2, gone: 3 } }), noHints(), never)).toBe(null)
+  // exe: 0x498053 — …with at least one gone.
+  expect(sargeHint(hinted({ computer: { standing: 1, gone: 0 } }), noHints(), never)).toBe(null)
+  // Neither a medal command nor a PROPOINT: no first time, only the roll.
+  const latches = noHints()
+  expect(sargeHint(hinted({ medalCommand: false, point: false }), latches, () => 0)).toBe(null)
+  expect(latches).toEqual(noHints())
 })
