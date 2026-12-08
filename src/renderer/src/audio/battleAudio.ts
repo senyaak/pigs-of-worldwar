@@ -303,6 +303,12 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // The press of 51..53 mutters, at once and whatever the skill then
       // finds — `Pig::Fire`'s own arm for the three (audio/battle.ts).
       muttered: () => playCue(bank(), BATTLE_SOUNDS.pressMutter),
+      // …and the press of 33 sniffs instead of saying a line (0x4694F4,
+      // lib/game/pressVoice.ts).
+      sniffed: () => playCue(bank(), BATTLE_SOUNDS.sniff),
+      // A pig heaving into a throw grunts: clip 19's event 22 (0x473C0A,
+      // lib/game/heave.ts). The grenade itself leaves with no report.
+      exerted: () => playCue(bank(), BATTLE_SOUNDS.exert),
       // A bush that sneezes is a pig hidden in it (lib/game/idlePick.ts).
       bushSneezed: () => playCue(bank(), BATTLE_SOUNDS.bushSneeze),
       // The pocket picked: the thief sniggers — the exe's own rand%3 over

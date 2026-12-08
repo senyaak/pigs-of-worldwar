@@ -38,11 +38,10 @@
 // Pure, like the rest of lib/game: clips and a terrain query in, events out.
 
 import type { Anim } from './anim'
-import { CLIP_FPS } from './clips'
 import type { ClipTiming } from './clips'
 import type { Emit } from './events'
 import type { Pig } from './game'
-import { PHASE_UNITS } from './melee'
+import { createKeyCursor } from './keyFrames'
 import type { Obstruction } from './obstacles'
 import type { Point, Pose } from './pose'
 import type { TerrainQuery } from './terrain'
@@ -214,53 +213,17 @@ export const surfaceUnder = (
   obstruction.underfoot(pig.position.x, pig.position.z, pig.position.y) ??
   query.tileType(pig.position.x, pig.position.z)
 
-/**
- * The cursor is kept HERE rather than on the pig, because it is not a rule:
- * nothing in the battle branches on how far into a clip a pig is except the
- * two that already carry their own phase (the charge, the doorway).
- */
 export function createFootsteps(
   { pigs, anim, clips, query, obstruction, pose }: Parts,
   emit: Emit
 ): Footsteps {
-  /** Where each pig's clip cursor was last frame, in absolute phase — and
-   * which REVISION it belonged to, so a restarted clip starts over rather
-   * than picking up where the last one stopped (lib/game/anim.ts). */
-  const cursors = new Map<number, { revision: number; phase: number }>()
+  const cursor = createKeyCursor(anim, clips, footfallsOf)
 
   const step = (pig: Pig): void => {
-    const worn = anim.wornBy(pig)
-    const falls = footfallsOf(worn.index)
-    if (!falls.length || worn.index === null) {
-      cursors.delete(pig.id)
-      return
-    }
-    const frames = clips[worn.index]?.frameCount ?? 0
-    if (frames <= 0) return
-
-    // Absolute phase: it climbs past 4096 with every lap of a looping clip, so
-    // a walk cycle's two steps come round again without any wrap arithmetic. A
-    // COMMITTED clip is played through once and its last frame held, so it
-    // stops at the end instead (lib/game/anim.ts).
-    const lap = frames / CLIP_FPS
-    const reached = (worn.elapsed / lap) * PHASE_UNITS
-    const now = worn.once ? Math.min(reached, PHASE_UNITS) : reached
-
-    const was = cursors.get(pig.id)
-    // −1 rather than 0, so a footfall authored AT phase 0 — the run cycle's
-    // own first step — is heard on the frame the clip starts.
-    const before = was && was.revision === worn.revision ? was.phase : -1
-    cursors.set(pig.id, { revision: worn.revision, phase: now })
-
-    // Never look back further than one lap. A frame that swallowed a whole
-    // cycle (a stall, a warp) owes at most one step per foot, not a burst.
-    const from = Math.max(before, now - PHASE_UNITS)
+    const falls = cursor.crossed(pig)
+    if (!falls.length) return
     const surface = surfaceUnder(query, obstruction, pig)
     for (const fall of falls) {
-      const lapsIn = Math.floor((now - fall.phase) / PHASE_UNITS)
-      if (lapsIn < 0) continue
-      const at = fall.phase + lapsIn * PHASE_UNITS
-      if (at <= from) continue
       emit({
         kind: 'stepped',
         at: hoofAt(pose, pig, fall.foot),

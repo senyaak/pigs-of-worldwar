@@ -20,6 +20,11 @@
 // (exe: 0x46CC63..0x46CC9E), inside the pig, whose body hides it from most looks;
 // so both draws are taken with the pigs off the picture, and read over the middle
 // of the square each particle is drawn on.
+//
+// The same grey puff, effect 0x10, is what a pig BREATHES OUT as it heaves into a
+// throw on a cold map (exe: weapons/fire/throw-sounds.md, 0x473BD3 and
+// 0x4755CE..0x4755E8; lib/game/heave.ts): at frame 10 of clip 19, four frames
+// before the grenade leaves the hand. The last test reads that one on the canvas.
 
 import { existsSync } from 'node:fs'
 
@@ -292,6 +297,42 @@ test('a pig a grenade hurts lets grey puffs go, on the canvas', async ({ app }) 
   const { look } = best
   const gone = await withAndWithout(page, look.eye, look.at, look.spots)
   expect(gone.lit, 'the puffs have left the list and not the canvas').toEqual(gone.bare)
+  await pause(page, false)
+
+  expect(app.errors()).toEqual([])
+})
+
+test('R3 a pig throwing on a cold map breathes a grey puff, on the canvas', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  // CAMP, the training ground: mood 0, one of the maps `[game+0x328]` is set on
+  // (lib/game/sky.ts, `idleColdFor`).
+  await openBattle(page, 'CAMP')
+  expect(await page.evaluate((s) => (window as unknown as { pow: Pow }).pow.give(s), GRENADE)).toBe(true)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.holding())).toBe(GRENADE)
+  expect(await puffsUp(page), 'nothing smokes before the throw').toBe(0)
+
+  // A bare tap throws it at the pig's feet; the breath comes at frame 10 of the
+  // throwing clip, four frames before the grenade leaves (anim/key-events.js).
+  await watchForAPuff(page, PUFF_GREY)
+  await press(page, 'fire')
+  await release(page, 'fire')
+  const outcome = await puffOutcome(page)
+  expect(outcome, 'the heave breathed no puff').toBe('puff')
+  // Frozen while the grenade is still in the hand: no blast has hurt anybody, so
+  // the grey puff on the field is the breath.
+  expect(await page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.grenades().length)).toBe(0)
+
+  let best: { look: { eye: Spot; at: Spot; spots: Pixel[] }; shown: number } | null = null
+  for (const side of SIDES) {
+    const look = await lookAtThePuff(page, PUFF_GREY, side)
+    const shot = await withAndWithout(page, look.eye, look.at, look.spots)
+    const shown = shot.lit.filter((pixel, i) => smoky(pixel, shot.bare[i])).length
+    console.log(`from ${side}: ${look.spots.length} pixels over the particles, ${shown} show the breath`)
+    if (best === null || shown > best.shown) best = { look, shown }
+  }
+  if (best === null) throw new Error('no look was taken')
+  expect(best.shown, 'the breath is not on the canvas from any side').toBeGreaterThanOrEqual(SHOWN_FLOOR)
   await pause(page, false)
 
   expect(app.errors()).toEqual([])
