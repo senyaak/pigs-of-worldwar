@@ -57,7 +57,9 @@ and death lines are written up where they are built,
   keeps neither — `[gap]`, #707.
 - A REPLAY off MISSION SELECT, the remake's own screen, fields its pigs where
   the roster's pig of the same name stands, a pig no longer on the roster
-  fresh, and saves no rotations back.
+  fresh, and saves no rotations back. `[deliberate]`: the exe has no replay
+  between missions, and #703 removes the screen, this borrowing by name with
+  it. Code: `toBriefing`, `src/renderer/src/main.ts`.
 
 ## The press of 51, 52 and 53 mutters, and says no line
 

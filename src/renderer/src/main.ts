@@ -326,7 +326,9 @@ function toBriefing(replayAt?: number, fought?: FoughtPig[]): void {
   // Each pig takes the field where it left off in its voice lines — the
   // roster's own `rotations`, which a replay's pigs borrow off the roster by
   // name; one no longer on it starts fresh, as a new slot does
-  // (lib/game/voiceRotations.ts). A replay saves none of it back.
+  // (lib/game/voiceRotations.ts). A replay saves none of it back. The
+  // borrowing is the remake's own, `[deliberate]`: the exe has no replay
+  // between missions, and #703 removes MISSION SELECT and this with it.
   const own = save
     ? {
         name: save.name,
