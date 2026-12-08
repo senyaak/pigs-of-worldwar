@@ -126,9 +126,10 @@
   (`frontend/escape-and-pause.md`, 0x47ECC0). `ui/options.ts`.
 - `[gap]` **OPTIONS' three bars are dark**, written in the dark shade and
   choosing nothing, until the screens behind them are built: AUDIO opens the
-  VOLUME CONTROL overlay (record 20, action 2), CONTROLS the CONTROLLER SETUP
-  (record 41), CREDITS the CREDITS scroll (record 45), all read in
-  `frontend/options-family.md` and listed in
+  VOLUME CONTROL overlay (record 20, action 2; senyaak/pigs-of-worldwar#785),
+  CONTROLS the CONTROLLER SETUP (record 41; senyaak/pigs-of-worldwar#786),
+  CREDITS the CREDITS scroll (record 45; senyaak/pigs-of-worldwar#787), all
+  read in `frontend/options-family.md` and listed in
   [frontend-options-and-escape.md](../todo/frontend-options-and-escape.md).
   In the exe none of the three is dark.
 - `[gap]` **NAME ENTRY's grid is ten letters across and five rows down, and
