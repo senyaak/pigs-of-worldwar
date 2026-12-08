@@ -50,7 +50,7 @@ an open pause menu stays silent until the menu shuts, and a cue fired behind
 an alt-tab does not wake it. Nothing of the battle's own is stopped — no
 menu, no flag — so a game of more than one player is held the same way and
 never paused. What the original does when its window is minimised is not
-read yet: @ISSUE-1@.
+read yet: senyaak/pigs-disasm#648.
 
 **ABORT is a LOSS, and there is no MISSION ABORTED screen.** gtext 189 carries
 those words and nothing in the executable reads it; the exe writes −2 into the
