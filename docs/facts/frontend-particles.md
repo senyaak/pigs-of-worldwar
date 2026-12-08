@@ -94,7 +94,7 @@
   left five a tick (0x424264..0x4242A4). Neither while the screen leaves.
 - `[gap]` **SELECT TEAM's sparks are not built.** They are thrown off a
   RISING console; the console rises from below now (`ui/kindTwoMotion.ts`,
-  [menu.md](menu.md)), and the bursts off it are @ISSUE-2@.
+  [menu.md](menu.md)), and the bursts off it are senyaak/pigs-of-worldwar#840.
 - `[gap]` **The ambient gate's second flag.** The exe also holds the ambient
   steam and the glints back while `[0x51ABA0]` is set (0x419630), a flag set by an
   unread per-frame arm (0x42CD36 in 0x42CCC0) — its read is

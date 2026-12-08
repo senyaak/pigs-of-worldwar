@@ -6,9 +6,9 @@ The campaign's screens were built 2026-08-13..19 and the record is
 threads that record leaves open. Each one is small and none blocks play.
 
 - **SELECT TEAM's arrival, what is left of it.** The machinery is built
-  ([menu.md](../facts/menu.md)); the name band's walk is @ISSUE-1@, the sparks
-  off the rising console @ISSUE-2@, and how the words move with the machinery,
-  with the turntable's own draw, @ISSUE-3@.
+  ([menu.md](../facts/menu.md)); the name band's walk is senyaak/pigs-of-worldwar#839, the sparks
+  off the rising console senyaak/pigs-of-worldwar#840, and how the words move with the machinery,
+  with the turntable's own draw, senyaak/pigs-disasm#660.
 - **The TITLE box's folding is wrong on every screen placed that way.** Record
   15's raw box folds to (206, 55) 300 and play moved it to (170, 29), centred
   on the screen's middle. The `.data` tables are not in doubt; the fold from

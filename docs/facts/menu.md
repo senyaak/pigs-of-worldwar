@@ -156,9 +156,9 @@
   `ui/kindTwo.ts`.
 - `[gap]` **What SELECT TEAM's arrival does not build yet**: the name band's
   walk `name3 → name0` on arrival and to −3 on the leave (0x4240F2,
-  0x4256A2), @ISSUE-1@; the sparks off the rising console (0x42424A), @ISSUE-2@;
+  0x4256A2), senyaak/pigs-of-worldwar#839; the sparks off the rising console (0x42424A), senyaak/pigs-of-worldwar#840;
   how the words move with the machinery, and the turntable's own draw
-  (0x41B010) — they ride the console's travel today — @ISSUE-3@.
+  (0x41B010) — they ride the console's travel today — senyaak/pigs-disasm#660.
 - `[exe]` **MULTI-PLAYER is record 16 and wears SELECT TEAM's layout**, kind
   2 (`frontend/fifty-two-menus.md`): the same console, carriage, panel, rack,
   army plate and lamp, and the same motion, out of the one kind-2 draw arm
