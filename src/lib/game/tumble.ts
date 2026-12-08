@@ -26,6 +26,7 @@ import type { LocomotionState } from './locomotion'
 import { chargeLanding } from './falling'
 import { crushWedged } from './crush'
 import { fromExeSpeed } from './ballistics'
+import { halveSpin } from './spin'
 import { PIG_RADIUS, bodiesOverlap } from './obstacles'
 import type { Obstruction } from './obstacles'
 import type { Random } from './random'
@@ -116,10 +117,11 @@ export interface Tumbles {
    *
    * Called for this module's own flights by `update`, and by the battle for
    * the ACTING pig, whose flight it drives itself (lib/game/battle.ts
-   * `flyOn`). `heading` is the flying body's own, which is what the bearing is
-   * measured from.
+   * `flyOn`). `flight` is the flying body's own: its heading is what the
+   * bearing is measured from, and the contact halves its spin
+   * (lib/game/spin.ts).
    */
-  barge(pig: Pig, heading: number): void
+  barge(pig: Pig, flight: LocomotionState): void
   /** Where each one is, for a spec to measure — a flight is a thing nothing else
    * can see. */
   at(): { pig: number; y: number; vx: number; vy: number; vz: number }[]
@@ -306,7 +308,7 @@ export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
   const pairKey = (a: number, b: number): string => (a < b ? `${a}:${b}` : `${b}:${a}`)
 
   /** A body in the air has just moved — knock over whatever it has run into. */
-  const bargeInto = (flyer: Pig, heading: number): void => {
+  const bargeInto = (flyer: Pig, flight: LocomotionState): void => {
     const shove = world.shove
     if (!shove) return
     for (const other of world.pigs()) {
@@ -340,7 +342,10 @@ export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
       // The bearing is the FLYER's, jittered one way only — and a pig already
       // in the air takes it too, because the exe's primitive here is the SET
       // and a moving body is exactly what it is written for.
-      shove(other, flingVelocity(BARGE_SPEED, heading + world.random() * BARGE_SPREAD))
+      shove(other, flingVelocity(BARGE_SPEED, flight.heading + world.random() * BARGE_SPREAD))
+      // …and the flyer has met an object in flight, which halves its spin
+      // (`movement/flight-spin.md`, 0x4776D2..0x4776DF).
+      flight.spin = halveSpin(flight.spin)
     }
   }
 
@@ -359,6 +364,10 @@ export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
       state.x = pig.position.x
       state.z = pig.position.z
       state.y = pig.position.y
+      // …facing the way the pig faces: the flight writes its heading back onto
+      // the pig every frame (`update`), so whoever put the pig somewhere new
+      // (lib/game/battle/flight.ts `airDrop`) is heard here.
+      state.heading = pig.heading
       // The line holds the acting pig alone, and that one's flight is not in here
       // (`terrain/boundary.md`): this is how a blast throws a pig past it.
       state.heldAtLimit = false
@@ -400,9 +409,12 @@ export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
         // whole movement update for a pig in the air and so does this.
         updateLocomotion(state, query, { walk: 0, turn: 0, jump: false }, delta, around())
         pig.position = { x: state.x, y: state.y, z: state.z }
+        // …and the way it faces: a blast's spin turns it in the air
+        // (lib/game/spin.ts), and this is the pig's one owner while it flies.
+        pig.heading = state.heading
         // …and whoever it has just run into goes over (`BARGE_SPEED`). After
         // the move, because what it has run into is decided by where it now is.
-        bargeInto(pig, state.heading)
+        bargeInto(pig, state)
         // A hard arrival costs its flat four — a thrown pig is FLYING and the
         // ground charges it per qualifying contact (lib/game/falling.ts).
         chargeLanding(pig, state, world.training, emit)

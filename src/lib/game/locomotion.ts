@@ -41,6 +41,8 @@ import { Effort } from './exertion'
 import { NO_OBSTACLES, STANDING_ON } from './obstacles'
 import type { Obstruction } from './obstacles'
 import { GRUNT_WALK_GRANT } from './walkGrant'
+import { halveSpin, spinTurn } from './spin'
+import type { Spin } from './spin'
 import type { WalkGrant } from './walkGrant'
 
 /**
@@ -377,6 +379,12 @@ export interface Airborne {
    */
   hurled?: boolean
   /**
+   * Whether last frame's step was refused by an object: the flight is held
+   * against it, and the contact that halved its spin is already counted
+   * (lib/game/spin.ts). Absent on a flight that has met nothing.
+   */
+  against?: boolean
+  /**
    * Let go by a SPECIAL OPS airship (`Pig::DropFromAirship`, 0x471640): the
    * exe's `[pig+0x224]`, which the landscape callback sends down the FLYING
    * branch like a throw (0x477179) — so it is `hurled` too — and which wears
@@ -402,6 +410,15 @@ export interface LocomotionState {
    * sink in water), integrated freely while airborne. */
   y: number
   heading: number
+  /**
+   * The SPIN a blast gave it, the exe's `[pig+0x220]` (lib/game/spin.ts): added
+   * to `heading` every frame the flight is FLYING (0x46EACA), halved by every
+   * contact in flight (0x47725C, 0x4776DF), zeroed by the settle (0x471600).
+   * It lives on the state rather than on `airborne` because it outlasts a
+   * flight's velocity: a second throw replaces that and keeps this, and the
+   * wall's eject throws the pig on without settling it.
+   */
+  spin: Spin
   airborne: Airborne | null
   /** How long the pig has been in blocked ground (`Map::IsBlocked` at its
    * own feet) with its feet down — the original's framesInWall, in seconds. */
@@ -606,6 +623,7 @@ export function createLocomotion(
     z,
     y,
     heading,
+    spin: 0,
     airborne: null,
     wedgedSeconds: 0,
     // Standing on something is open footing, and its top is where the feet are
@@ -809,6 +827,11 @@ function fly(
           : ANIM.JUMP_MIDDLE
   // Flight clips cycle; only the landing below commits to one.
   state.commit = false
+  // …and a FLYING pig turns by its spin, every frame of the flight
+  // (`movement/flight-spin.md`, 0x46EA9F..0x46EADC). Only the flying arm reads
+  // it: a plain fall is another arm and leaves past it (0x46E9AD), and the
+  // airship's drop is not flying until its first touch (0x477287..0x477299).
+  if (flying && !(a.dropped === true && !a.touched)) state.heading += spinTurn(state.spin, delta)
   // The jump's forward half, three frames in.
   if (a.pushIn !== null) {
     a.pushIn -= delta
@@ -864,14 +887,25 @@ function fly(
   // whole velocity, vertical included — 0x4a9ee0 builds zero vectors — which in
   // the air is a body hanging on the side of a crate until gravity refills it,
   // and nothing that slow ever gets thrown at one. Neither is what an object's
-  // own surface would throw BACK: the pig body class's contact methods
-  // (0x411c90/0x412070/0x411620) are named in movement/notes.md and unread — so
-  // a body meeting a box simply STALLS against it, with no slide along the face
-  // and no bounce off it, until it clears the thing or comes down beside it.
-  if (!obstruction.blocks(to.x, to.z, state.y, 0)) {
+  // own surface throws BACK — a GAP (docs/facts/movement.md, #771): the pig body
+  // class's contact methods (0x411c90/0x412070/0x411620, movement/pig-contact.md)
+  // bounce it off the face, a body at rest with the pig's own pair squared, and
+  // none of that is built here — so a body meeting a box simply STALLS against
+  // it, with no slide along the face and no bounce off it, until it clears the
+  // thing or comes down beside it.
+  const refused = obstruction.blocks(to.x, to.z, state.y, 0)
+  if (!refused) {
     state.x = to.x
     state.z = to.z
+  } else if (a.against !== true) {
+    // A step first refused is the flight MEETING an object, and every contact
+    // with an object in flight halves the spin (0x4776D2..0x4776DF). In the exe
+    // that meeting is one contact — the pig bounces off the face
+    // (movement/pig-contact.md) — so it is one halving; the stall that follows
+    // is the gap above, and its frames are not contacts.
+    state.spin = halveSpin(state.spin)
   }
+  a.against = refused
   // Towards the terminal velocity rather than away from rest, with the
   // integrator's own drag on top — and the horizontal bleeds by the same
   // two, because the force's target has no sideways component.
@@ -913,6 +947,9 @@ function fly(
   if (!blocked && !onObject && query.isWater(state.x, state.z)) {
     state.y = floor
     state.airborne = null
+    // The water arm ends in the settle (0x470FC2), whose tail zeroes the spin
+    // (0x471600).
+    state.spin = 0
     state.swimming = true
     state.getUp = 0
     state.clip = ANIM.SWIM
@@ -933,6 +970,11 @@ function fly(
   // relative velocity (0x407a44 -> 0x418310). Every threshold below and in
   // lib/game/landing.ts asks this one number.
   const arrival = Math.hypot(a.vx, a.vy, a.vz)
+  // Every contact with the ground in flight HALVES the spin, before the hit is
+  // classed — soft or hard, roof or landscape, eject or bounce
+  // (0x47724B..0x47725C, 0x4776D2..0x4776DF). A settle below zeroes what is
+  // left.
+  state.spin = halveSpin(state.spin)
   // THE CONTACT, recorded for whoever owns the pig. Every non-water ground
   // contact makes one, the bounce arm's included: the exe charges a hard bounce
   // per contact (lib/game/falling.ts). Water made none above, which is the
@@ -981,6 +1023,9 @@ function fly(
     return
   }
   state.airborne = null
+  // The settle's tail zeroes the spin (0x471600): the pig stops turning the
+  // moment it comes to rest.
+  state.spin = 0
   // Down for good, so the pig gets up: clip 10, which is what the landing
   // handler asks for (0x470944) whatever the fall was. It runs down in
   // `ground` and any input throws it away, so a pig that lands running
@@ -1319,12 +1364,12 @@ function sidestep(
  *
  * - **it wrote the HEADING.** The exe takes the same gradient bearing
  *   (`0x40c090` off the pig's own x/z, then an inline `fpatan`) and spends it on
- *   an IMPULSE — `0x4A9100(0x20, 0, bearing, 0)` — and never touches the pig's
- *   facing anywhere in the arm or in `0x470c70` beyond it. Turning him round
- *   meant that with W held he walked straight back into the wall, was thrown
- *   again 25 frames later, and ping-ponged. (This is also the last unexamined
- *   suspect for "летящая свинья крутится вокруг своей оси", which is why the
- *   half-turn was written down as a candidate.)
+ *   an IMPULSE — `0x4A9100(0x20, 0, bearing, 0)` — and a sane pig keeps its
+ *   facing (`movement/flight-spin.md`: the turn at 0x46FCAB is a mad pig's
+ *   alone). Turning him round meant that with W held he walked straight back
+ *   into the wall, was thrown again 25 frames later, and ping-ponged. The
+ *   spin play saw a thrown pig take is a blast's (lib/game/spin.ts), and an
+ *   eject off a landing carries what the contact left of it.
  * - **there are TWO impulses, not one pitched one.** The level push above, then
  *   `0x4A9260(0x20, 0x3B6, 0, 0)`, which is 0x3B6 = **83.5°**, all but straight
  *   up. Collapsing them into a single 0x20 at 83.5° kept the vertical (31.8) and
@@ -1336,7 +1381,7 @@ function sidestep(
  * folded into `out` here. And where the exe's gradient is a flat zero its
  * `fpatan` gives bearing 0; the remake has no vector at all there
  * (`downhill` → null) and backwards is the least wrong thing left — it is only
- * a velocity now, so nothing spins.
+ * a velocity now, so the eject itself turns nobody.
  */
 function eject(state: LocomotionState, query: TerrainQuery): void {
   const bearing = query.downhill(state.x, state.z) ?? state.heading + Math.PI

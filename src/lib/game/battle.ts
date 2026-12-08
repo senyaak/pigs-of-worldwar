@@ -29,7 +29,7 @@ import { endingBeat } from './battle/ending'
 import { tireEveryone } from './battle/exertion'
 import { fireButton } from './battle/firing'
 import { pressTicks } from './pressView'
-import { airDrop, fling, motionOf, still } from './battle/flight'
+import { airDrop, fling, motionOf, spin, still } from './battle/flight'
 import { tiltBarrel } from './battle/gun'
 import { focus, handOver, openingDrop } from './battle/handover'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
@@ -97,6 +97,7 @@ import type { Shockwave } from './shockwave'
 import type { TerrainQuery } from './terrain'
 import type { Target } from './targets'
 import type { Tumbles, Velocity } from './tumble'
+import type { Spin } from './spin'
 import type { WalkHome } from './walkHome'
 import { weaponOf } from './weapons'
 
@@ -417,6 +418,9 @@ export interface Battle {
    * position, and this is the seam that keeps there being one.
    */
   fling(pig: Pig, velocity: Velocity, ejected?: boolean, struck?: boolean, from?: Point): void
+  /** Add to the SPIN of a pig a blast has just thrown (lib/game/spin.ts),
+   * on whichever flight `fling` put it in (lib/game/battle/flight.ts). */
+  spin(pig: Pig, amount: Spin): void
   /** A pig let go by a SPECIAL OPS airship over its target: its soles `at`,
    * facing `heading`, falling (lib/game/battle/flight.ts, `airDrop`). */
   airDrop(pig: Pig, at: Point, heading: number): void
@@ -675,6 +679,7 @@ export function createBattle(parts: BattleParts): Battle {
     announce: emit,
     aloft: (pig) => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.has(pig)),
     fling: (pig, velocity, ejected, struck, from) => fling(core, pig, velocity, ejected, struck, from),
+    spin: (pig, amount) => spin(core, pig, amount),
     airDrop: (pig, at, heading) => airDrop(core, pig, at, heading),
     still: (pig) => still(core, pig),
     motion: (pig) => motionOf(core, pig),
