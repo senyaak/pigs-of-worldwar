@@ -57,8 +57,7 @@ import {
 import type { FrontendPig, Outfit } from '../three/frontendPig'
 import type { Texture } from '../api'
 import { reportFailure } from '../failures/report'
-import { drawParticles, spawnSparks, tickParticles } from './particles/list'
-import { teamSparks } from './particles/sparks'
+import { drawParticles, tickParticles } from './particles/list'
 
 /** What the kind-2 loader arm (0x422270) decompresses, less the pieces this
  * screen's own arm never blits. `pigbkpc1` is the backdrop every screen sits
@@ -478,12 +477,6 @@ export function initTeamScreen(handlers: {
 
   const advance = (): void => {
     driveOn.tick()
-    // Sparks off the right of the console while it RISES fast (0x424241) —
-    // only ever after the tracks are home, as the console's spring is
-    // (0x4241D8). The leave runs an arm of its own without it.
-    if (driveOn.phase() !== 'leaving' && driveOn.phase() !== 'gone') {
-      for (const spawn of teamSparks(driveOn.velocity())) spawnSparks(spawn)
-    }
     // The pointer moves the light one row a tick, exactly as a held key would
     // — never a jump, or the reel would be asked for a frame it cannot walk to
     // in time and the emblem would tear through five armies at once.

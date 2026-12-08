@@ -173,22 +173,9 @@ export const MENU_SPARKS: readonly SparksSpawn[] = [
   { x: 631, y: 158, vx: -10, vy: 0 }
 ]
 
-/** SELECT TEAM's two, off the right of the console as it rises
- * (0x424264..0x4242A4). */
-export const TEAM_SPARKS: readonly SparksSpawn[] = [
-  { x: 600, y: 110, vx: -5, vy: 0 },
-  { x: 600, y: 189, vx: -5, vy: 0 }
-]
-
 /** What the MAIN MENU's update throws this tick: a new three on every tick
  * its drop is falling faster than 2 (`[0x512C54] > 2`, 0x423F9D). `velocity`
  * is that spring's velocity cell. */
 export function menuSparks(velocity: number): readonly SparksSpawn[] {
   return velocity > 2 ? MENU_SPARKS : []
-}
-
-/** What SELECT TEAM's update throws this tick: a new two on every tick its
- * console rises faster than 2 (`[0x512C34] < -2`, 0x424241). */
-export function teamSparks(velocity: number): readonly SparksSpawn[] {
-  return velocity < -2 ? TEAM_SPARKS : []
 }

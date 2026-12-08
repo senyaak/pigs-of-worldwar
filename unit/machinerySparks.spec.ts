@@ -12,11 +12,9 @@ import {
   SPARKS_PER_TICK,
   SPARKS_SLOTS,
   SPARKS_SOUND,
-  TEAM_SPARKS,
   menuSparks,
   sparkLook,
   sparksBurst,
-  teamSparks,
   tickSparks
 } from '../src/renderer/src/ui/particles/sparks'
 import type { Spark } from '../src/renderer/src/ui/particles/sparks'
@@ -39,22 +37,13 @@ test('the spawn sites are the exe pushes', { tag: '@nodata' }, () => {
     { x: 631, y: 104, vx: -10, vy: 0 },
     { x: 631, y: 158, vx: -10, vy: 0 }
   ])
-  // exe: 0x424264..0x4242A4 — (600, 110, -5, 0) and (600, 189, -5, 0) on SELECT TEAM.
-  expect(TEAM_SPARKS).toEqual([
-    { x: 600, y: 110, vx: -5, vy: 0 },
-    { x: 600, y: 189, vx: -5, vy: 0 }
-  ])
 })
 
-test('the menu throws them while it falls faster than 2, the team screen while it rises faster than 2', { tag: '@nodata' }, () => {
+test('the menu throws them while it falls faster than 2', { tag: '@nodata' }, () => {
   // exe: 0x423F9D — `cmp [0x512C54], 2 / jle`: over 2, signed, falling.
   expect(menuSparks(3)).toBe(MENU_SPARKS)
   expect(menuSparks(2)).toEqual([])
   expect(menuSparks(-30)).toEqual([])
-  // exe: 0x424241 — `cmp [0x512C34], -2 / jge`: under -2, rising.
-  expect(teamSparks(-3)).toBe(TEAM_SPARKS)
-  expect(teamSparks(-2)).toEqual([])
-  expect(teamSparks(30)).toEqual([])
 })
 
 test('a burst is heard as SPARKS02 at volume 30', { tag: '@nodata' }, () => {
