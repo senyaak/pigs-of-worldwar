@@ -1,0 +1,111 @@
+// PHASE 001 — the SPARKS off the frontend's machinery (ui/particles/sparks.ts,
+// on the one list of ui/particles/list.ts; the numbers are held in
+// unit/machinerySparks.spec.ts). What this spec owns is the screen: that the
+// main menu throws bursts as it slams in, and that a burst is really painted
+// in the warm colours of its ramp.
+
+import type { Page } from '@playwright/test'
+
+import { expect, test } from '../app'
+import { tap } from '../controller'
+import { choose } from '../menu'
+
+interface Counts {
+  clouds: number
+  puffs: number
+  bursts: number
+  sparks: number
+}
+
+interface SparkHooks {
+  pow?: {
+    frontendParticles?: {
+      counts(): Counts
+      sparks(x: number, y: number, vx: number, vy: number): void
+    }
+    menu?: { flipping(): boolean }
+  }
+  /** The most bursts seen on the list on any frame since the recorder began. */
+  sparkWatch?: { most: number; stop: boolean }
+}
+
+const menuStanding = (page: Page): Promise<void> =>
+  expect
+    .poll(() => page.evaluate(() => (window as unknown as SparkHooks).pow?.menu?.flipping() ?? true))
+    .toBe(false)
+
+test('the main menu throws sparks as it slams in', async ({ app }) => {
+  const { page } = app
+  await menuStanding(page)
+  await choose(page, 'ONE PLAYER')
+  await expect(page.locator('#oneplayer')).toBeVisible()
+
+  // Watch the list every painted frame while the menu comes back: a burst
+  // lives eight 40 ms ticks, so a frame-by-frame look cannot miss one.
+  await page.evaluate(() => {
+    const hooks = window as unknown as SparkHooks
+    const particles = hooks.pow?.frontendParticles
+    if (!particles) throw new Error('the particle list is not exposed')
+    const watch = { most: 0, stop: false }
+    hooks.sparkWatch = watch
+    const look = (): void => {
+      watch.most = Math.max(watch.most, particles.counts().bursts)
+      if (!watch.stop) requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  await tap(page, 'menuBack')
+  await expect(page.locator('#menu')).toBeVisible()
+  await menuStanding(page)
+  const most = await page.evaluate(() => {
+    const watch = (window as unknown as SparkHooks).sparkWatch
+    if (!watch) return -1
+    watch.stop = true
+    return watch.most
+  })
+  // exe: frontend/particles.md, 0x423F9D — three new bursts on every tick the
+  // drop falls faster than 2 (0x423FC0..0x42402A), each alive eight ticks.
+  expect(most).toBeGreaterThanOrEqual(3)
+  expect(app.errors()).toEqual([])
+})
+
+test('a burst is painted where it is thrown, hot yellow going red', async ({ app }) => {
+  const { page } = app
+  await menuStanding(page)
+  // The left rack's own site (21, 125), thrown still so its sparks stay in
+  // the box: they fall from it, a unit more each tick (0x41A1C0).
+  const added = await page.evaluate(async () => {
+    const hooks = (window as unknown as SparkHooks).pow?.frontendParticles
+    const element = document.getElementById('menu-screen') as HTMLCanvasElement | null
+    const context = element?.getContext('2d')
+    if (!hooks || !context) throw new Error('no particle list or no menu canvas')
+    const box = { x: 21 - 16, y: 250 - 16, w: 32, h: 64 }
+    const channels = (): [number, number, number] => {
+      const pixels = context.getImageData(box.x, box.y, box.w, box.h).data
+      const sum: [number, number, number] = [0, 0, 0]
+      for (let i = 0; i < pixels.length; i += 4) {
+        sum[0] += pixels[i]
+        sum[1] += pixels[i + 1]
+        sum[2] += pixels[i + 2]
+      }
+      return sum
+    }
+    const frame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => done()))
+    const before = channels()
+    hooks.sparks(21, 125, 0, 0)
+    // Three ticks of throwing is twelve sparks; read the frame that shows them.
+    for (let i = 0; i < 120 && hooks.counts().sparks < 12; i++) await frame()
+    await frame()
+    const after = channels()
+    return { sparks: hooks.counts().sparks, added: after.map((value, i) => value - before[i]) }
+  })
+  expect(added.sparks).toBeGreaterThanOrEqual(12)
+  // exe: 0x41A1D0 — a spark is (127, 120, 50) at birth and (85, 23, 6) at
+  // its last tick: blue always the least of the three. ADDED (flags 0x51), so
+  // the box gains red, and green, above blue. A grey steam puff drifting
+  // through would add the three alike and leave the differences standing.
+  const [red, green, blue] = added.added
+  expect(red - blue).toBeGreaterThan(500)
+  expect(green - blue).toBeGreaterThan(0)
+  expect(app.errors()).toEqual([])
+})

@@ -50,7 +50,7 @@ import { promote as promotePig, renamePig, swapPigs } from '../../lib/game/promo
 import * as campaign from './campaign'
 import { bootCampEnemy } from '../../lib/game/nations'
 import { reportFailure, watchFailures } from './failures/report'
-import { clearParticles, particleCounts, spawnSteam } from './ui/particles/list'
+import { clearParticles, particleCounts, spawnSparks, spawnSteam } from './ui/particles/list'
 
 watchFailures()
 
@@ -791,10 +791,11 @@ if (window.pow) {
   window.pow.pigMenu = playerScreen.menu
   window.pow.careerPath = playerScreen.career
   window.pow.multiPlayer = view(multiPlayer)
-  // The frontend's particle list: what is on it, and a cloud on demand.
+  // The frontend's particle list: what is on it, and a cloud or a burst on demand.
   window.pow.frontendParticles = {
     counts: particleCounts,
-    steam: (x, y, vx, vy) => spawnSteam({ x, y, vx, vy })
+    steam: (x, y, vx, vy) => spawnSteam({ x, y, vx, vy }),
+    sparks: (x, y, vx, vy) => spawnSparks({ x, y, vx, vy })
   }
   // Each screen carries its OWN layout, so a nudge in the console moves the
   // screen being looked at rather than all of them.
