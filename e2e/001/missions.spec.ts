@@ -9,7 +9,7 @@ import { expect } from '@playwright/test'
 
 import { test } from '../app'
 import { SAVE_DIR } from '../launch'
-import { choose, labels, selection, values } from '../menu'
+import { choose, labels, leaveSquad, selection, values } from '../menu'
 import { tap } from '../controller'
 import { newGame, serialise } from '../../src/lib/game/save'
 import { newSquad } from '../../src/lib/game/roster'
@@ -122,7 +122,6 @@ test('the completed missions are listed, name left and record right', async ({ a
   await tap(page, 'menuBack')
   await expect(page.locator('#player')).toBeVisible()
 
-  await tap(page, 'menuBack')
-  await expect(page.locator('#menu')).toBeVisible()
+  await leaveSquad(page)
   expect(app.errors()).toEqual([])
 })

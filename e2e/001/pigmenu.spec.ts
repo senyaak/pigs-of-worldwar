@@ -10,7 +10,7 @@ import type { Page } from '@playwright/test'
 
 import { test } from '../app'
 import { SAVE_DIR } from '../launch'
-import { FIRST_ARMY, TEST_TEAM, choose, labels, selection, values, nameTeam } from '../menu'
+import { FIRST_ARMY, TEST_TEAM, choose, labels, leaveSquad, selection, values, nameTeam } from '../menu'
 import { tap } from '../controller'
 import { newGame, serialise } from '../../src/lib/game/save'
 import { newSquad } from '../../src/lib/game/roster'
@@ -151,9 +151,8 @@ test('the pig menu opens on a pig, refuses a broke promotion, and renames', asyn
   // Seven is the grid's own limit — the eighth letter never went in.
   await expect.poll(() => labels(page, 'playerScreen')).toContain('NAPOLEO')
 
-  // BACK off the squad is the MAIN MENU — play's rule (main.ts, onBack).
-  await tap(page, 'menuBack')
-  await expect(page.locator('#menu')).toBeVisible()
+  // Off the squad to the MAIN MENU, through REALLY QUIT? (`leaveSquad`).
+  await leaveSquad(page)
   expect(app.errors()).toEqual([])
 })
 
@@ -191,9 +190,8 @@ test('swap position moves the whole pig, and back disarms', async ({ app }) => {
   await tap(page, 'menuBack')
   await expect(page.locator('#player')).toBeVisible()
 
-  // BACK off the squad is the MAIN MENU — play's rule (main.ts, onBack).
-  await tap(page, 'menuBack')
-  await expect(page.locator('#menu')).toBeVisible()
+  // Off the squad to the MAIN MENU, through REALLY QUIT? (`leaveSquad`).
+  await leaveSquad(page)
   expect(app.errors()).toEqual([])
 })
 
@@ -294,8 +292,7 @@ test('a token walks a grunt down the career path, and the next step costs two', 
   await tap(page, 'menuBack')
   await expect.poll(() => menuOpen(page, 'pigMenu')).toBe(false)
 
-  // BACK off the squad is the MAIN MENU — play's rule (main.ts, onBack).
-  await tap(page, 'menuBack')
-  await expect(page.locator('#menu')).toBeVisible()
+  // Off the squad to the MAIN MENU, through REALLY QUIT? (`leaveSquad`).
+  await leaveSquad(page)
   expect(app.errors()).toEqual([])
 })

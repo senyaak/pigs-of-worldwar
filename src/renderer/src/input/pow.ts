@@ -491,8 +491,12 @@ declare global {
       /** MISSION SELECT — the completed missions and their PP records
        * (ui/missionSelect.ts). */
       missionSelect?: BarScreenView
-      /** PLAY TRAINING MISSION? — YES over NO (ui/askTraining.ts). */
+      /** PLAY TRAINING MISSION? — YES over NO (ui/confirmBox.ts). */
       askTraining?: BarScreenView
+      /** REALLY QUIT? — record 24, YES over NO (ui/confirmBox.ts). */
+      reallyQuit?: BarScreenView
+      /** REALLY QUIT APP? — record 43, YES over NO (ui/confirmBox.ts). */
+      reallyQuitApp?: BarScreenView
       /** The PIG MAP — which of the chain's phases is up (ui/pigMap.ts):
        * 'off', 'world', 'zoom' or 'region'. */
       pigMap?: { phase(): string; patches(): number; flags(): number }

@@ -5,8 +5,8 @@
 // the cogs, the entrance and the flip all live in `barScreen.ts`, because
 // MULTI-PLAYER is the same furniture. What is left here is the list.
 //
-// OPTIONS opens record 2 (`ui/options.ts`), whose own three bars are still
-// dark.
+// OPTIONS opens record 2 (`ui/options.ts`). QUIT APPLICATION and ESC both
+// ask REALLY QUIT APP? first (`ui/confirmBox.ts`).
 
 import { byId } from './dom'
 import { MENU_TEXT, feText, initBarScreen } from './barScreen'
@@ -28,12 +28,16 @@ export function initMenu(handlers: {
   /** OPTIONS — record 2, the item's action 1 to screen 2
    * (`frontend/fifty-two-menus.md`). */
   onOptions: () => void
+  /** REALLY QUIT APP? — record 43, which QUIT APPLICATION opens (its action 1
+   * to screen 43) and so does ESC here (0x47ECFC, `frontend/confirm-box.md`). */
+  onQuit: () => void
   onAssets: () => void
 }): Menu {
   return initBarScreen({
     canvas: byId<HTMLCanvasElement>('menu-screen'),
     title: () => feText(TITLE_TEXT),
     onAssets: handlers.onAssets,
+    onBack: handlers.onQuit,
     // This screen's rows are staggered, and only this one: the two numbers
     // are read off its own draw arm (exe 0x41bf6c) and no other arm has been.
     stagger: true,
@@ -64,7 +68,7 @@ export function initMenu(handlers: {
       {
         label: () => feText(ITEM_TEXT[3]),
         enabled: () => true,
-        choose: () => void window.api.quit()
+        choose: handlers.onQuit
       }
     ]
   })
