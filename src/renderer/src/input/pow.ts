@@ -9,6 +9,7 @@ import type { JetpackState } from '../../../lib/game/jetpack'
 import type { ActionEnd } from '../actions/actions'
 import type { PigPlate } from '../contracts/overlay'
 import type { CreditsPhase, DrawnCredit } from '../ui/credits'
+import type { KindTwoMachinery } from '../ui/kindTwo'
 import type { FrontendUnits } from '../../../lib/game/credits'
 import type { Controller } from './controller'
 
@@ -517,8 +518,9 @@ declare global {
       /** The BRIEFING — whether the load is in and a key would start the
        * mission (ui/briefing.ts). */
       briefing?: { ready(): boolean }
-      /** SELECT TEAM — the six armies (ui/teamScreen.ts). */
-      teamScreen?: BarScreenView
+      /** SELECT TEAM — the six armies (ui/teamScreen.ts), and the kind-2
+       * machinery as the last frame drew it (ui/kindTwo.ts). */
+      teamScreen?: BarScreenView & { machinery(): KindTwoMachinery }
       /** PLEASE NAME YOUR TEAM (ui/nameScreen.ts). `selected` is the exe's own
        * cursor — an index into the alphabet, or one of the three keys past its
        * end — and `type` is the remake's keyboard, which the original has no
