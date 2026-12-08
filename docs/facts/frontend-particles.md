@@ -58,9 +58,8 @@
   (`[0x512C34] < -2`, 0x424241), two: from (600, 110) and (600, 189) flying
   left five a tick (0x424264..0x4242A4). Neither while the screen leaves.
 - `[gap]` **SELECT TEAM's sparks are not built.** They are thrown off a
-  RISING console, and the remake's SELECT TEAM still drops in from above, so
-  no tick of it could throw them. They are built with the entrance from below,
-  in [#756](https://github.com/senyaak/pigs-of-worldwar/issues/756).
+  RISING console; the console rises from below now (`ui/kindTwoMotion.ts`,
+  [menu.md](menu.md)), and the bursts off it are @ISSUE-2@.
 - `[gap]` **The ambient gate's second flag.** The exe also holds the ambient
   steam back while `[0x51ABA0]` is set (0x419630), a flag set by an
   unread per-frame arm (0x42CD36 in 0x42CCC0) — its read is

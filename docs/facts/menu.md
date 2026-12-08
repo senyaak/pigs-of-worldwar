@@ -124,6 +124,41 @@
   between its screens, so only the plates turn over. BACK goes to the main
   menu, ESC's way off a screen with no parent of its own
   (`frontend/escape-and-pause.md`, 0x47ECC0). `ui/options.ts`.
+- `[exe]` **SELECT TEAM is BUILT in front of the player**, and so is every
+  kind-2 record (`frontend/select-team-machinery.md`, proved tick by tick by
+  `frontend/select-team-motion.py`). From outside the family a toothed RACK
+  swings in from the lower right, (1044, 1640) home on tick 10, drawn as one
+  stretched blit turned half round over x 587..651, y 161..742
+  (0x41B7F5, 0x41B809, 0x4241A6, 0x4241C8, 0x41D00C..0x41D078). In the same
+  ticks the RIGHT-HAND GROUP — the info shelf shut on `info1`, the YES/NO box
+  folded on `yesno01`, the pipes `mainbar0` and `mainbar1` — slides in from
+  1224 to the right (0x41B75B, 0x424177; drawn by the widget pass's kind-2
+  case 0x41E7CD..0x41EACD), the PANEL ARMS drift down from −150, the slow
+  one, home on tick 38 (0x41B7C1, 0x424135), and the PIG on its turntable
+  pops up from 1500 to 600 (0x41B6C1, 0x424369; `scaleY − 351` on both).
+  The CONSOLE waits for the rack and then rises from kind 2's 546 — from
+  BELOW — in three ticks (0x4241D8, 0x4241FF), on `2·⌊scaleY(E)/2⌋`; its
+  `selcog` carriage is rebuilt from that height every tick, so the cog turns
+  `selcog6 → 5 → 4 → 1` (0x41FC97); the cog sound (entry 5 at 20) plays
+  once a counter passes `max(1, 8 − |v|)` with it moving (0x424209). The
+  army plate, the lamp and a `select` frame round the lit name ride TWICE the
+  console's travel and land on row 0 (0x41EB25..0x41EC40). Every spring here
+  is called with no sound, so landing keeps its speed (`springSilent`,
+  0x41FDEC). Leaving for a screen outside the family — the name entry, or
+  ESC to ONE PLAYER, which navigates through the same leave (0x42DE40) — the
+  console drops and the pig sinks to 2000 at 20 units a tick, and only then
+  do the arms, the group and the rack go, all at once; done on tick 80
+  (0x425663, 0x4256C6, 0x4257D1..0x4258D8). The family's own leave and kind
+  17's are read and not built: no route of the remake's leaves a kind-2
+  record for one of them. The arm's draw list is flushed last entry first
+  (0x418489), so the rack lies lowest, the skirt over the console, and the
+  widget pass over all of it. `ui/kindTwoMotion.ts`, `ui/kindTwoWidgets.ts`,
+  `ui/kindTwo.ts`.
+- `[gap]` **What SELECT TEAM's arrival does not build yet**: the name band's
+  walk `name3 → name0` on arrival and to −3 on the leave (0x4240F2,
+  0x4256A2), @ISSUE-1@; the sparks off the rising console (0x42424A), @ISSUE-2@;
+  how the words move with the machinery, and the turntable's own draw
+  (0x41B010) — they ride the console's travel today — @ISSUE-3@.
 - `[exe]` **MULTI-PLAYER is record 16 and wears SELECT TEAM's layout**, kind
   2 (`frontend/fifty-two-menus.md`): the same console, carriage, panel, rack,
   army plate and lamp, and the same motion, out of the one kind-2 draw arm

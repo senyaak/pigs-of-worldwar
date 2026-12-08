@@ -877,7 +877,7 @@ if (window.pow) {
   window.pow.pigMap = { phase: pigMap.phase, patches: pigMap.patches, flags: pigMap.flags }
   window.pow.briefing = { ready: briefing.ready }
   window.pow.open = (map, drop = false) => openBattle(normalizeMap(map), drop)
-  window.pow.teamScreen = view(teamScreen)
+  window.pow.teamScreen = { ...view(teamScreen), machinery: teamScreen.machinery }
   window.pow.nameScreen = { ...view(nameScreen), typed: nameScreen.typed, type: nameScreen.type }
   // …and the SQUAD screen carries one more read than the rack does: what its
   // BOARD is saying (ui/playerScreen.ts).
