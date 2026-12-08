@@ -75,6 +75,10 @@ export interface Drive {
   phase(): Phase
   /** Whether a cog should be heard this tick — the entrance's own rumble. */
   rumbled(): boolean
+  /** The displacement's velocity cell after this tick, in the frontend's own
+   * units — half of what it moves a tick, positive falling. The sparks are
+   * thrown off it (ui/particles/sparks.ts). */
+  velocity(): number
   /** Come in again from the beginning. */
   restart(): void
   /** Start clearing out. Answers nothing; watch `phase()` for `gone`. */
@@ -146,6 +150,7 @@ export function drive(from: number): Drive {
     pull: (target, tuning) => spring(y, target, tuning),
     phase: () => phase,
     rumbled: () => rumbledThisTick,
+    velocity: () => y.velocity,
     restart() {
       if (from === 0) {
         phase = 'here'

@@ -523,11 +523,13 @@ declare global {
       /** CAREER PATH, a GRUNT's four ways out (ui/careerPath.ts). */
       careerPath?: BarScreenView & { open(): boolean }
       /** The frontend's one particle list (ui/particles/list.ts): how many
-       * clouds and puffs are on it, and a steam cloud spawned at a point of
-       * the frontend's half-height space with a drift. */
+       * clouds and puffs, bursts and sparks are on it, and a steam cloud or a
+       * burst of sparks spawned at a point of the frontend's half-height
+       * space with a drift. */
       frontendParticles?: {
-        counts(): { clouds: number; puffs: number }
+        counts(): { clouds: number; puffs: number; bursts: number; sparks: number }
         steam(x: number, y: number, vx: number, vy: number): void
+        sparks(x: number, y: number, vx: number, vy: number): void
       }
       /** The MULTI-PLAYER screen, read the same way (ui/multiPlayer.ts). */
       multiPlayer?: BarScreenView

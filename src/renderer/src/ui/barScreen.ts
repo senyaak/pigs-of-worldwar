@@ -54,7 +54,8 @@ import { drive } from './drive'
 import { LAMP_BLINK, widget } from './frames'
 import { trackRows } from './mouseRows'
 import { reportFailure } from '../failures/report'
-import { drawParticles, loadParticles, tickParticles } from './particles/list'
+import { drawParticles, loadParticles, spawnSparks, tickParticles } from './particles/list'
+import { menuSparks } from './particles/sparks'
 
 /** The frontend's own bank — 27 sounds, the menu's clicks among them. */
 const FRONTEND_SOUNDS = 'FESounds/Fesounds.srl'
@@ -824,6 +825,13 @@ export function initBarScreen(config: {
     ) {
       plate.goTo(PLATE_TURNS_TO)
       if (driveOn.raw() === 0) bank.play(FLIP.name, { gain: FLIP.gain })
+    }
+
+    // Sparks off the machinery while it falls fast — the arm's last word,
+    // after the flip (0x423F9D). The leave runs an arm of its own without it,
+    // and a screen that never drives on never has the speed.
+    if (driveOn.phase() !== 'leaving' && driveOn.phase() !== 'gone') {
+      for (const spawn of menuSparks(driveOn.velocity())) spawnSparks(spawn)
     }
 
     plate.tick()
