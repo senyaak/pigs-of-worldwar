@@ -8,7 +8,7 @@
 import { test, expect } from '@playwright/test'
 
 import { CAMPAIGN, CAMPAIGN_LENGTH, MAP_NAMES, mapAt, mapId, missionNameIndex } from '../src/lib/game/missions'
-import { RETURNING, SQUAD_SIZE, fall, newSquad, regroup, standing, standingCount } from '../src/lib/game/roster'
+import { RETURNING, SQUAD_SIZE, fall, newSquad, regroup, standing, standingCount, voiced } from '../src/lib/game/roster'
 import {
   bankReplay,
   finishMission,
@@ -23,8 +23,11 @@ import {
   newGame,
   nextMap,
   parse,
-  serialise
+  SAVE_VERSION,
+  serialise,
+  type SaveGame
 } from '../src/lib/game/save'
+import { Rotation, freshRotations, type VoiceRotations } from '../src/lib/game/voiceRotations'
 import { LARD, drawEnemies, fillEnemies } from '../src/lib/game/enemies'
 
 const NAMES = ['JONES', 'DEN', 'BASIL', 'GINGER', 'MONTY', 'SMITH', 'PONSONBY', 'PERCY']
@@ -367,4 +370,89 @@ test('a save from before `fought` gets NOTHING invented', { tag: '@nodata' }, ()
   expect(foughtAt(mixed, 1)).toEqual([{ name: 'JONES', identity: 8, rank: 2 }])
   expect(foughtAt(mixed, 0)).toBeNull()
   expect(foughtAt(mixed, 2)).toBeNull()
+})
+
+// THE VOICE ROTATIONS ride the save. The exe keeps each pig's three counters
+// on its roster slot — `[slot+4]` the turn's, `[slot+5]` the attack's,
+// `[slot+6]` the death's (`speech/pigs.md`, `army/notes.md`) — and its save
+// is that record written whole (0x42C414, 0x2A8 bytes), so a campaign pig's
+// place in its lines outlives the mission.
+
+/** Where a battle might leave a pig: two turns, five shots, no death. */
+const SPOKEN: VoiceRotations = { [Rotation.Turn]: 0, [Rotation.Fire]: 5, [Rotation.Death]: 0 }
+
+/** A file read back that must be a save. */
+const reread = (text: string): SaveGame => {
+  const save = parse(text)
+  if (!save) throw new Error('the file did not read back as a save')
+  return save
+}
+
+test("a save carries every pig's voice rotations through a write and a read", { tag: '@nodata' }, () => {
+  const save = newGame('CHATTY', 0, squadOf(), '2026-12-08T00:00:00.000Z')
+  // A fresh pig has said nothing: `Pig::Init` zeroes the three bytes
+  // (0x482221..0x482227) for the eight a team is born with (0x4826B5).
+  for (const pig of save.squad) expect(pig.rotations).toEqual(freshRotations())
+  const spoken = { ...save, squad: voiced(save.squad, [SPOKEN, { ...SPOKEN, [Rotation.Turn]: 1 }]) }
+  const read = reread(serialise(spoken))
+  expect(read).toEqual(spoken)
+  expect(read.version).toBe(SAVE_VERSION)
+  expect(read.squad[0].rotations).toEqual(SPOKEN)
+  expect(read.squad[1].rotations).toEqual({ ...SPOKEN, [Rotation.Turn]: 1 })
+  // The pigs nobody fielded keep where they stood.
+  expect(read.squad[2].rotations).toEqual(freshRotations())
+})
+
+test('a rotation out of its range is no save at all', { tag: '@nodata' }, () => {
+  const save = newGame('CHATTY', 0, squadOf(), '2026-12-08T00:00:00.000Z')
+  const withLines = (rotations: VoiceRotations): string =>
+    serialise({ ...save, squad: voiced(save.squad, [rotations]) })
+  // The attack's and the death's wrap past 11 (0x4694b1, 0x46f95c); the
+  // turn's above 1 (0x472580..0x472589). One past each is no counter the exe
+  // can hold.
+  expect(parse(withLines({ ...SPOKEN, [Rotation.Fire]: 11 }))).not.toBeNull()
+  expect(parse(withLines({ ...SPOKEN, [Rotation.Fire]: 12 }))).toBeNull()
+  expect(parse(withLines({ ...SPOKEN, [Rotation.Death]: 12 }))).toBeNull()
+  expect(parse(withLines({ ...SPOKEN, [Rotation.Turn]: 2 }))).toBeNull()
+  expect(parse(withLines({ ...SPOKEN, [Rotation.Turn]: -1 }))).toBeNull()
+})
+
+test('a v2 save migrates: same campaign, every pig starting its lines fresh', { tag: '@nodata' }, () => {
+  const save = newGame('OLD GUARD', 2, squadOf(), '2026-08-13T00:00:00.000Z')
+  // The v2 shape: the version, and pigs with no rotations at all.
+  const old = JSON.parse(serialise(save)) as { version: number; squad: Record<string, unknown>[] }
+  old.version = 2
+  for (const pig of old.squad) delete pig.rotations
+  const read = reread(JSON.stringify(old))
+  // A v2 build kept no rotations and opened every mission on each pig's
+  // first lines, so nought is what the file's pigs had said.
+  expect(read).toEqual(save)
+  expect(read.version).toBe(SAVE_VERSION)
+  // …and the version before that still has no way up.
+  expect(parse(JSON.stringify({ ...old, version: 1 }))).toBeNull()
+})
+
+test("a won mission puts each fielded pig's rotations on the roster, by slot", { tag: '@nodata' }, () => {
+  const save = newGame('CHATTY', 0, squadOf(), '2026-12-08T00:00:00.000Z')
+  const after = finishMission(save, voiced(save.squad, [SPOKEN]), 2, 0, '2026-12-08T00:30:00.000Z')
+  expect(after.squad[0].rotations).toEqual(SPOKEN)
+  expect(reread(serialise(after)).squad[0].rotations).toEqual(SPOKEN)
+})
+
+test('a pig that gets up keeps its rotations; a DRAFT starts fresh', { tag: '@nodata' }, () => {
+  // Slots 0 and 1 fielded and spoke; slot 0 then fell first of three, so it
+  // stays down, and slot 1 was among the last two, so it gets up.
+  const squad = voiced(squadOf(), [SPOKEN, { ...SPOKEN, [Rotation.Death]: 1 }])
+  fall(squad, 0)
+  fall(squad, 1)
+  fall(squad, 2)
+  const { squad: next } = regroup(squad, 0)
+  // DEN came back with everything it had — the slot is the record, and the
+  // swap that packs the survivors moves all 64 bytes of it (0x482852).
+  expect(next.find((pig) => pig.name === 'DEN')).toMatchObject({
+    rotations: { ...SPOKEN, [Rotation.Death]: 1 }
+  })
+  // The draft in JONES's place is `Recruit`, which builds it off `Pig::Init`
+  // (0x48273B) and its zeroes.
+  expect(next.find((pig) => pig.name === 'DRAFT1')).toMatchObject({ rotations: freshRotations() })
 })

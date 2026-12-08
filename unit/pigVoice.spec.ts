@@ -22,6 +22,8 @@ import { deathNoise, turnNoise } from '../src/renderer/src/audio/pigNoise'
 import { SILENT } from '../src/renderer/src/audio/bank'
 import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
+import { Rotation, ROTATION_LINES, freshRotations, nextLine } from '../src/lib/game/voiceRotations'
+import type { VoiceRotations } from '../src/lib/game/voiceRotations'
 
 test('a NAME keeps its voice, whoever fields it', { tag: '@nodata' }, () => {
   // The identity is 0-based and the folder 1-based: row 0 speaks Pig01.
@@ -100,8 +102,8 @@ test('a squad hands each pig the voice its NAME earns', { tag: '@nodata' }, () =
   const squads = mapSquads(objects, teams, [0, 1], {
     name: 'MINE',
     pigs: [
-      { name: 'BASIL', pigClass: 0 },
-      { name: 'JONES', pigClass: 0 }
+      { name: 'BASIL', pigClass: 0, rotations: freshRotations() },
+      { name: 'JONES', pigClass: 0, rotations: freshRotations() }
     ]
   })
   expect(squads[0].pigVoices).toEqual([3, 1])
@@ -118,8 +120,8 @@ test('a DRAFTED pig, whose name is nobody\'s row, takes its slot', { tag: '@noda
   const squads = mapSquads(objects, teams, [0, 1], {
     name: 'MINE',
     pigs: [
-      { name: 'DRAFT1', pigClass: 0 },
-      { name: 'BASIL', pigClass: 0 }
+      { name: 'DRAFT1', pigClass: 0, rotations: freshRotations() },
+      { name: 'BASIL', pigClass: 0, rotations: freshRotations() }
     ]
   })
   expect(squads[0].pigVoices).toEqual([1, 3])
@@ -198,4 +200,36 @@ test('the dying is HEARD: P_SICK for the poisoned body, nothing from the bank fo
   // exe: anim/faces.md, 0x46F920 — P_SICK at volume 0x64, pitch 0x64.
   audio.listen(dying(true))
   expect(played).toEqual([{ name: 'P_SICK', gain: 1, rate: 1 }])
+})
+
+/** The lines one rotation names over `times` calls, from `from`. */
+const walk = (from: VoiceRotations, which: Rotation, times: number): { lines: number[]; at: VoiceRotations } => {
+  const lines: number[] = []
+  let at = from
+  for (let i = 0; i < times; i++) {
+    const next = nextLine(at, which)
+    lines.push(next.line)
+    at = next.rotations
+  }
+  return { lines, at }
+}
+
+test('each rotation walks its own lines in order and wraps', { tag: '@nodata' }, () => {
+  // The attack's: `[slot+5] + 1` passed (0x46946d), the byte stepped and
+  // wrapped past 11 (0x4694b1) — lines 1..12, then 1 again.
+  expect(walk(freshRotations(), Rotation.Fire, 13).lines).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1])
+  // The death's: `[slot+6] + 1` (0x46F947), wrapped past 11 (0x46f95c).
+  expect(walk(freshRotations(), Rotation.Death, 13).lines).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1])
+  // The turn's: `[slot+4] + 1` (0x47256B), wrapped above 1 (0x472580..0x472589).
+  expect(walk(freshRotations(), Rotation.Turn, 3).lines).toEqual([1, 2, 1])
+  expect(ROTATION_LINES).toEqual({ [Rotation.Turn]: 2, [Rotation.Fire]: 12, [Rotation.Death]: 12 })
+})
+
+test('the three are three bytes: stepping one leaves the others', { tag: '@nodata' }, () => {
+  const { at } = walk(freshRotations(), Rotation.Fire, 5)
+  expect(at).toEqual({ [Rotation.Turn]: 0, [Rotation.Fire]: 5, [Rotation.Death]: 0 })
+  // …and a pig the save says has fired five times opens the next mission on
+  // its SIXTH line, not its first — the save is the slot (0x42C414).
+  expect(nextLine(at, Rotation.Fire).line).toBe(6)
+  expect(nextLine(at, Rotation.Turn).line).toBe(1)
 })

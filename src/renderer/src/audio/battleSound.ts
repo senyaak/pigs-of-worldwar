@@ -26,7 +26,8 @@ import { playCue } from './battle'
 import { deathNoise, turnNoise } from './pigNoise'
 import type { Cue } from './battle'
 import { handling } from '../../../lib/game/events'
-import type { BattleBus } from '../../../lib/game/events'
+import type { BattleBus, PigId } from '../../../lib/game/events'
+import type { VoiceRotations } from '../../../lib/game/voiceRotations'
 import { skinOf, speechOf } from '../../../lib/game/nations'
 import type { SceneSound } from '../contracts/sound'
 
@@ -39,6 +40,9 @@ export interface BattleSound extends SceneSound {
   /** Which music clips have been started, in order — a spec's only ear on the
    * level's track (audio/music.ts). */
   music(): number[]
+  /** Where `pig` stands in its three voice lines — what a won mission puts
+   * on the roster (audio/pigVoice.ts, lib/game/voiceRotations.ts). */
+  rotations(pig: PigId): VoiceRotations
   dispose(): void
 }
 
@@ -56,6 +60,9 @@ export function createBattleSound(
     /** Whether this is the TRAINING GROUND, where the exe plays the
      * sergeant's sign-off instead of the end-of-mission track (0x48fb08). */
     training?: boolean
+    /** Where each pig the campaign fields stands in its lines, off the save;
+     * every other pig starts fresh (audio/pigVoice.ts). */
+    rotations?: ReadonlyMap<PigId, VoiceRotations>
   } = {}
 ): BattleSound {
   const nations = parts.nations ?? []
@@ -99,7 +106,7 @@ export function createBattleSound(
    * starts (0x46f947, the state 6→7 edge — exactly what `dying` announces),
    * unless it drowned or was poisoned, whose noise is the gurgle or P_SICK
    * instead (audio/pigNoise.ts, played by audio/battleAudio.ts). */
-  const voice: PigVoice = createPigVoice()
+  const voice: PigVoice = createPigVoice(parts.rotations)
   /** What this side SPEAKS — its nation's skin's row, read 2026-08-24
    * (lib/game/nations.ts, `SKIN_SPEECH`). A battle with no nations handed in
    * (a console swap, a spec) is British throughout. */
@@ -192,6 +199,7 @@ export function createBattleSound(
 
   return {
     music: () => music.played(),
+    rotations: (pig) => voice.rotations(pig),
     follow: (loco, inWater) => sounds.follow(loco, inWater),
     reset: () => sounds.reset(),
     fuseBurning: audio.fuseBurning,

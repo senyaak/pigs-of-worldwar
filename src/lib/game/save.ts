@@ -12,7 +12,8 @@
 // field is the same field its address is named so the two can be compared:
 // the team's name at `team+0x270`, its nation at `+0x28E`, the campaign
 // position at `+0x53`, the enemy nations at `+0x54`, the draft counter at
-// `+0x28F`, and eight 64-byte pig slots from `+0x70` (`army/notes.md`).
+// `+0x28F`, and eight 64-byte pig slots from `+0x70` (`army/notes.md`) —
+// each pig's voice rotations among them, at the slot's `+0x04..+0x06`.
 //
 // **There is no SAVE screen.** It autosaves — one slot per game, written when
 // a mission ends.
@@ -21,6 +22,7 @@ import { fillEnemies } from './enemies'
 import { CAMPAIGN_LENGTH, fieldedAt, mapAt } from './missions'
 import { seeded } from './random'
 import { regroup, SQUAD_SIZE, type Pig } from './roster'
+import { freshRotations, isRotations } from './voiceRotations'
 
 /**
  * Bumped when the shape changes in a way an older file cannot be read as.
@@ -32,8 +34,12 @@ import { regroup, SQUAD_SIZE, type Pig } from './roster'
  * a medal twice or lock one away for ever. The four campaigns in this
  * checkout were converted by hand off what their tokens and rosters
  * actually say (`docs/history/frontend.md`, 2026-08-26).
+ *
+ * **3 added each pig's voice `rotations`** — the exe's `[slot+4..+6]`, saved
+ * with the roster because its save is the roster (lib/game/voiceRotations.ts).
+ * A v2 file IS read: `upgrade` brings it up at the door.
  */
-export const SAVE_VERSION = 2
+export const SAVE_VERSION = 3
 
 /** One fielded pig as a finished mission recorded it — enough to stand the
  * same squad up again for a replay and to draw its debrief row. */
@@ -325,6 +331,7 @@ export function parse(text: string): SaveGame | null {
   }
   if (typeof raw !== 'object' || raw === null) return null
   const save = raw as Partial<SaveGame>
+  upgrade(save)
   if (save.version !== SAVE_VERSION) return null
   if (typeof save.name !== 'string' || typeof save.savedAt !== 'string') return null
   if (!isCount(save.nation) || save.nation > 5) return null
@@ -379,6 +386,29 @@ export function parse(text: string): SaveGame | null {
   return save as SaveGame
 }
 
+/**
+ * An older file brought up to `SAVE_VERSION`, one version a step, before
+ * anything is checked — the one way an old file is read, so nothing after
+ * `parse` ever meets an old shape. A version with no step here (v1, whose
+ * medal count cannot be turned back into medals) is left as it is, and the
+ * version check refuses it.
+ */
+function upgrade(save: Partial<SaveGame>): void {
+  if (save.version === 2) {
+    // v2 → v3: every pig gets its voice rotations. A v2 build kept none — it
+    // opened every mission on each pig's first lines — so nought is what the
+    // file's pigs have actually said, as far as it ever knew: `Pig::Init`'s
+    // own start (lib/game/voiceRotations.ts). A squad that is not a list is
+    // left for the checks to refuse.
+    if (Array.isArray(save.squad)) {
+      for (const pig of save.squad as unknown[]) {
+        if (typeof pig === 'object' && pig !== null) (pig as Partial<Pig>).rotations = freshRotations()
+      }
+    }
+    save.version = 3
+  }
+}
+
 /** A stable seed for a save: its team name and army, nothing that moves. */
 function seedOf(name: string, nation: number): number {
   let hash = 0x50_49_47_53 ^ nation
@@ -423,6 +453,7 @@ function isPig(value: unknown): value is Pig {
     isCount(pig.missions) &&
     isCount(pig.score) &&
     typeof pig.fell === 'number' &&
-    Number.isInteger(pig.fell)
+    Number.isInteger(pig.fell) &&
+    isRotations(pig.rotations)
   )
 }
