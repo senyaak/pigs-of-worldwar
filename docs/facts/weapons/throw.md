@@ -75,7 +75,7 @@ frame 14, and footsteps at frames 27, 31 and 34.
   vehicle, 8 the jump's start, 15 drawing the heavy weapon, 21 the sword or
   knife, 40 getting to its feet, 42 and 43 two celebrations
   (`anim/key-events.js`) — and the same arm would grunt, tire and breathe on
-  each. Only clip 19's is built.
+  each. Only clip 19's is built; the rest is #773.
 
 ## After it has left
 
