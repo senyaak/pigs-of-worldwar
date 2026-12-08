@@ -61,7 +61,6 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 
 ## Read — not read in the exe yet
 
-- [frontend-other-screens.md](todo/frontend-other-screens.md) — fifty-two menu records, MULTI-PLAYER first
 - [loose-ends-2026-08-11-sweep.md](todo/loose-ends-2026-08-11-sweep.md) — five threads touched and not pulled
 
 ## Bugs and questions from play
@@ -101,6 +100,6 @@ above; closed ones are records in [history/worklist/](history/worklist/).
 | B00, B1, B2, B4, B5, B14, B15, B20, B21, B25, B26 | closed: `history/worklist/b*.md` |
 | B0, B3, B4b, B6..B13, B16..B19, B22..B24, B27, B28 | the `b*` files above |
 | C | [getting-inside.md](todo/getting-inside.md) |
-| D | closed: `history/worklist/d-reads-2026-08-11.md`; open: [frontend-other-screens.md](todo/frontend-other-screens.md), [loose-ends-2026-08-11-sweep.md](todo/loose-ends-2026-08-11-sweep.md) |
+| D | closed: `history/worklist/d-reads-2026-08-11.md`; open: [loose-ends-2026-08-11-sweep.md](todo/loose-ends-2026-08-11-sweep.md) |
 | E | closed: `history/worklist/e-built.md`; open: [bigger-things.md](todo/bigger-things.md) |
 | LOW | [low.md](todo/low.md) |

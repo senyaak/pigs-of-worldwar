@@ -1,57 +1,52 @@
-// The MULTI-PLAYER screen — the original's own, read out of fetext rather
-// than designed: MULTI-PLAYER (59) over TEAM A..D (60-63), NETWORK (65),
-// FIELD CONDITIONS (66) and DONE (64), with each team slot reading PLAYER,
-// CPU or OFF (330-332). The ceiling is four, which the game says itself:
-// "IN THE FULL VERSION OF THE GAME YOU WILL BE ABLE TO PLAY WITH UP TO 4
-// HUMAN OR COMPUTER PLAYERS" (782).
+// MULTI-PLAYER — record 16, on SELECT TEAM's kind-2 layout.
 //
-// It is the same machine the main menu rides on — see `barScreen.ts`, which
-// owns everything about how it looks.
+// Record 16 wears kind 2 (`frontend/fifty-two-menus.md`), so the console, the
+// carriage, the reel, the lamp, the motion and the mouse are the kind's own,
+// `ui/kindTwo.ts`, the same as SELECT TEAM's. Its six items are title 59
+// MULTI-PLAYER over TEAM A..D, DONE and NETWORK, and what each row prints is
+// `lib/game/multiPlayerRows.ts`: a TEAM row its slot's word with a running
+// number (PLAYER 1, PLAYER 2, CPU 1, OFF), never the words TEAM A.
 //
-// THREE of the seven bars are dark, and each is waiting on something real:
+// **No pig.** The pig on the turntable is record 3's: the display is switched
+// on only by 0x426610, and none of its seven callers is on record 16's way
+// (`frontend/multi-player-rows.md`).
 //
-// - a TEAM SLOT cannot be moved yet. CPU wants an AI, and there is none; and
-//   C and D want a battle that fields more than two sides, which it does not
-//   ("Two sides, though a map offers up to six" — the map's markers name six,
-//   the scene takes the first two because nothing drives the rest). So the
-//   four slots show the truth — two players, two empty — and refuse to be
-//   changed. Delete this paragraph and `SLOTS` becomes editable.
-// - NETWORK is the sub-screen the strings already name — NETWORK: CONNECT,
-//   GAMES, PLAYERS, HOSTING NEW GAME, CHOOSE ARMY (155-163), with ENTER
-//   TARGET IP ADDRESS and - HOST GAME - under it (460-461). It waits on a
-//   transport.
-// - FIELD CONDITIONS is its own screen too — the match rules at fetext
-//   297-301 (PIGS, TURN TIME, DEATHMATCH LIMIT, HEALTH, SUDDEN DEATH); the
-//   eight knobs at 276-283 shape a GENERATED level and belong to LEVEL SETUP
-//   instead. Every one of them is a rule the battle has no knob for, so it
-//   waits on the rules rather than the other way round.
+// What is not built, each with the issue that owns it:
 //
-// DONE is live, and it is the rung under all of it: two people on one
-// keyboard, taking turns, which is what the battle already does — the turn
-// rotates between the two squads a two-sided map fields.
+// - **The slots do not move**, and they are not the exe's defaults. The exe
+//   opens on A and B PLAYER, C CPU, D OFF (0x41AA70) and SELECT on a TEAM row
+//   steps it PLAYER → CPU → OFF (0x42B738); DONE refuses, with a sound, when
+//   the slots make no game (0x42BFCD). Here the four stand at two PLAYERs and
+//   two OFF, because the battle DONE opens fields two sides:
+//   senyaak/pigs-of-worldwar#693.
+// - **NETWORK leads nowhere yet** — record 47 and the screens after it:
+//   senyaak/pigs-of-worldwar#701.
+// - **DONE goes straight to a battle on LIBERATE.** The exe's DONE is action
+//   11 to record 28, MULTI-PLAYER SELECT LEVEL: senyaak/pigs-of-worldwar#694.
+// - **Record 16's own furniture** — the four team slots' art and the sine
+//   wobble the furniture arm draws from 0x41D099, on the four slot springs
+//   the update steps (0x4242AD..0x42432F): senyaak/pigs-disasm#643.
 
 import { byId } from './dom'
-import { feText, initBarScreen } from './barScreen'
-import type { Bar, BarScreen } from './barScreen'
-import { FrontendKind } from './particles/kinds'
-
-/** fetext indices: the title, the four slots, then the three actions. */
-const TITLE_TEXT = 59
-const TEAM_TEXT = [60, 61, 62, 63]
-const NETWORK_TEXT = 65
-const CONDITIONS_TEXT = 66
-const DONE_TEXT = 64
-
-/** What a slot can say — the original's own three words. */
-const SLOT_TEXT = { player: 330, cpu: 331, off: 332 } as const
-type Slot = keyof typeof SLOT_TEXT
+import { feText } from './barScreen'
+import { initKindTwo } from './kindTwo'
+import type { KindTwoScreen } from './kindTwo'
+import {
+  MULTI_PLAYER_TITLE,
+  MultiPlayerRow,
+  ROW_COUNT,
+  SlotState,
+  fielded,
+  multiPlayerRows
+} from '../../../lib/game/multiPlayerRows'
+import type { RowWords, Slots } from '../../../lib/game/multiPlayerRows'
 
 /**
  * How the four slots stand. Two players and two empty, because that is what
  * the battle can field — see the header. Not a default a player may move away
  * from yet; it is the only arrangement there is.
  */
-const SLOTS: Slot[] = ['player', 'player', 'off', 'off']
+const SLOTS: Slots = [SlotState.Player, SlotState.Player, SlotState.Off, SlotState.Off]
 
 /**
  * Which map DONE opens.
@@ -66,16 +61,23 @@ const SLOTS: Slot[] = ['player', 'player', 'off', 'off']
  */
 const DEFAULT_MAP = 'LIBERATE'
 
-export type MultiPlayerScreen = BarScreen
+export type MultiPlayerScreen = KindTwoScreen
 
 /**
  * How many PLAYERS a battle off this screen is for: every slot that is not
- * OFF. The game's own words count a computer side as a player too — "UP TO 4
- * HUMAN OR COMPUTER PLAYERS" (fetext 782). Two today, both PLAYER. It is the
- * count the pig constructor asks (lib/game/classRecords.ts): with more than
- * one, every pig is built from its family's record.
+ * OFF, a CPU slot included (`frontend/multi-player-slots.md`, 0x42BFB6). Two
+ * today, both PLAYER. It is the count the pig constructor asks
+ * (lib/game/classRecords.ts): with more than one, every pig is built from its
+ * family's record.
  */
-export const playersFielded = (): number => SLOTS.filter((slot) => slot !== 'off').length
+export const playersFielded = (): number => fielded(SLOTS)
+
+/** A row's words as they read: the fetext word, and its number after a space
+ * — the exe appends `" %d"` (0x4C0E74). Nothing until the strings are in. */
+const read = (row: RowWords): string => {
+  const word = feText(row.text)
+  return row.number === null || word === '' ? word : `${word} ${row.number}`
+}
 
 export function initMultiPlayer(handlers: {
   /** Start the battle on a map, for this many players. */
@@ -83,32 +85,20 @@ export function initMultiPlayer(handlers: {
   /** Back to the main menu. */
   onBack: () => void
 }): MultiPlayerScreen {
-  const teamBar = (index: number): Bar => ({
-    label: () => feText(TEAM_TEXT[index]).trim(),
-    value: () => feText(SLOT_TEXT[SLOTS[index]]),
-    // Dark, and the header says what each is waiting on.
-    enabled: () => false
-  })
-
-  return initBarScreen({
+  return initKindTwo({
     canvas: byId<HTMLCanvasElement>('mp-screen'),
-    title: () => feText(TITLE_TEXT),
-    onBack: handlers.onBack,
-    // Record 16 wears kind 2, SELECT TEAM's: its sparkles glint here too
-    // (ui/particles/list.ts), at kind 2's points.
-    kind: FrontendKind.Team,
-    bars: [
-      teamBar(0),
-      teamBar(1),
-      teamBar(2),
-      teamBar(3),
-      { label: () => feText(NETWORK_TEXT), enabled: () => false },
-      { label: () => feText(CONDITIONS_TEXT), enabled: () => false },
-      {
-        label: () => feText(DONE_TEXT),
-        enabled: () => true,
-        choose: () => handlers.onStart(DEFAULT_MAP, playersFielded())
-      }
-    ]
+    title: MULTI_PLAYER_TITLE,
+    count: ROW_COUNT,
+    rows: (lit) =>
+      multiPlayerRows(SLOTS, lit).map((row) => ({
+        text: read(row),
+        shade: row.shade
+      })),
+    // Record 3's pig and turntable are not on this record — see the header.
+    underlay: () => {},
+    onStep: () => {},
+    // Only DONE leads anywhere yet; a TEAM row and NETWORK stay (the header).
+    choose: (row) => (row === MultiPlayerRow.Done ? () => handlers.onStart(DEFAULT_MAP, playersFielded()) : null),
+    onBack: handlers.onBack
   })
 }
