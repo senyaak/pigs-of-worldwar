@@ -124,14 +124,45 @@
   between its screens, so only the plates turn over. BACK goes to the main
   menu, ESC's way off a screen with no parent of its own
   (`frontend/escape-and-pause.md`, 0x47ECC0). `ui/options.ts`.
-- `[gap]` **OPTIONS' three bars are dark**, written in the dark shade and
-  choosing nothing, until the screens behind them are built: AUDIO opens the
-  VOLUME CONTROL overlay (record 20, action 2; senyaak/pigs-of-worldwar#785),
-  CONTROLS the CONTROLLER SETUP (record 41; senyaak/pigs-of-worldwar#786),
-  CREDITS the CREDITS scroll (record 45; senyaak/pigs-of-worldwar#787), all
+- `[gap]` **OPTIONS' CONTROLS and CREDITS bars are dark**, written in the
+  dark shade and choosing nothing, until the screens behind them are built:
+  CONTROLS the CONTROLLER SETUP (record 41; senyaak/pigs-of-worldwar#100),
+  CREDITS the CREDITS scroll (record 45; senyaak/pigs-of-worldwar#101), both
   read in `frontend/options-family.md` and listed in
   [frontend-options-and-escape.md](../todo/frontend-options-and-escape.md).
-  In the exe none of the three is dark.
+  In the exe neither is dark.
+- `[exe]` **AUDIO opens VOLUME CONTROL OVER OPTIONS** — record 20, kind 7,
+  linked by action 2 the way the pig menu is, so the machine stays, keeps
+  updating, dims and is pulled UP to −180 while the `vol00` panel springs
+  in from below (`frontend/options-family.md`; 0x424FEE, 0x41DEE3). Four
+  rows, fetext 75..78: MODE prints MONO / STEREO / SURROUND (334 + mode),
+  VOICES OFF / ON (306 + voices), each seven spaces after its label on the
+  same line, the labels printed from their boxes' LEFT edge and the title
+  centred (0x429598), the lit one's value flashing dark; MASTER and SFX are two `vollit` knobs at
+  `230 + trunc(25v/2)`, `v` the slider widget's frame walked to the value a
+  step a tick, so a knob SLIDES (0x41EE39, 0x428003). LEFT and RIGHT step
+  (0x42B380): MODE wraps with `Indu006` at 50, the sliders stop at 0 and 10
+  with Crunch, an SFX step previews COINFLIP, SPARKS02, STEAM001, COINDROP
+  in turn, VOICES ON previews STEAM002 at full sfx; SELECT steps MODE only;
+  UP and DOWN wrap. Every step hands the engine master and sfx TIMES TEN and
+  VOICES as the speech flag. BACK slides the knobs home, then the panel
+  drops away and the machine falls back (0x4261C5). `lib/game/volumeControl.ts`,
+  `ui/volumeControl.ts`. **The pause opens on the engine's levels**, which
+  this writes too (`audio/bank.ts`, `engineMix`).
+- `[gap]` **VOLUME CONTROL's knobs are kept for the session and no longer.**
+  The exe's are the TEAM's bytes (+8 sfx, +9 master, +0x0A voices, +0x0C
+  mode) and ride the army's save, senyaak/pigs-of-worldwar#696; until then
+  they start on the engine's own levels and MODE on STEREO. Not built either:
+  the frontend's cold start handing the engine 80 / 80 / STEREO / speech on
+  (0x426E05) and re-entry handing it the team's bytes TIMES EIGHT (0x426E43),
+  senyaak/pigs-of-worldwar#NEW-COLD; and what MODE does to the sound at all
+  (engine `+0x16`, 0x43DF20), senyaak/pigs-disasm#NEW-MODE — it is shown and
+  kept, and changes nothing heard.
+- `[play]` **VOLUME CONTROL's pointer**, under the rule above that the mouse
+  works every menu: hovering lights a row a tick at a time, a click on MODE
+  is its SELECT and on VOICES flips it, a press or a drag on a slider's row
+  walks that knob to the pointer a step a tick, and a click off the panel is
+  the back key. The exe has no pointer; this is the remake's.
 - `[gap]` **NAME ENTRY's grid is ten letters across and five rows down, and
   the three keys are an eleventh column**: the DELETE icon, the SPACE icon and
   the word OK. `frontend/name-entry.md`, the shape at 0x4313B6..0x431409 and

@@ -18,6 +18,7 @@ export type Screen =
   | 'menu'
   | 'onePlayer'
   | 'options'
+  | 'volumeControl'
   | 'loadScreen'
   | 'missionSelect'
   | 'askTraining'

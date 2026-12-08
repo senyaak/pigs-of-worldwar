@@ -31,8 +31,11 @@ export interface Loop {
 const NO_LOOP: Loop = { tune: () => {}, stop: () => {} }
 
 export interface Bank {
-  /** Start a sound. Silent and harmless if it is not in the bank. */
-  play(name: string, options?: { gain?: number; rate?: number }): void
+  /** Start a sound. Silent and harmless if it is not in the bank. `full`
+   * sends it past the effects knob, straight to the master — the exe's own
+   * way of previewing a sound at full sfx whatever the knob says
+   * (lib/game/volumeControl.ts). */
+  play(name: string, options?: { gain?: number; rate?: number; full?: boolean }): void
   /** Start one LOOPING, at this volume and rate, until it is stopped. Silent
    * and harmless if it is not in the bank. */
   loop(name: string, gain: number, rate: number): Loop
@@ -119,20 +122,39 @@ function mixer(): { sfx: GainNode; speech: GainNode; music: GainNode } | null {
 
 /** Where a sound EFFECT goes. Null only when there is no audio at all. */
 export const sfxOut = (): AudioNode | null => mixer()?.sfx ?? null
+/** Where a sound goes that the effects knob must not reach — only the master
+ * does. */
+const masterOut = (): AudioNode | null => (mixer() ? masterGain : null)
 /** Where a SPOKEN line goes — the sergeant, and a pig's own noises. */
 export const speechOut = (): AudioNode | null => mixer()?.speech ?? null
 /** Where the level's TRACK goes (audio/music.ts). */
 export const musicOut = (): AudioNode | null => mixer()?.music ?? null
 
+/**
+ * Where the two knobs and the switch STAND, in the engine's own 0..100 — the
+ * exe's sound manager keeps exactly these (`[+0x14]`, `[+0x1A]`, `[+0x18]`),
+ * and both menus that work them write here: the pause in a mission and
+ * VOLUME CONTROL on the frontend. So the pause opens on whatever the
+ * frontend left, and the other way round. They are kept apart from the gain
+ * nodes because a machine with no audio device has no nodes, and the levels
+ * are still what the menus show.
+ */
+const engine = { master: 100, sfx: 100, speech: true }
+
+/** What the engine's knobs and switch stand at now (see above). */
+export const engineMix = (): { master: number; sfx: number; speech: boolean } => ({ ...engine })
+
 /** 0..100, the same range the menu's twenty-cell bar counts in fives. */
 export function setMasterVolume(percent: number): void {
+  engine.master = Math.max(0, Math.min(100, percent))
   const level = mixer()
-  if (level && masterGain) masterGain.gain.value = Math.max(0, Math.min(100, percent)) / 100
+  if (level && masterGain) masterGain.gain.value = engine.master / 100
 }
 
 export function setSfxVolume(percent: number): void {
+  engine.sfx = Math.max(0, Math.min(100, percent))
   const level = mixer()
-  if (level) level.sfx.gain.value = Math.max(0, Math.min(100, percent)) / 100
+  if (level) level.sfx.gain.value = engine.sfx / 100
 }
 
 /**
@@ -163,6 +185,7 @@ export const speechIsOn = (): boolean => speechSwitch
 /** Set the SPEECH switch (see above). */
 export function setSpeechOn(on: boolean): void {
   speechSwitch = on
+  engine.speech = on
   const level = mixer()
   if (level) level.speech.gain.value = on ? 1 : 0
 }
@@ -264,7 +287,7 @@ export async function loadBank(srlPath: string): Promise<Bank> {
     }
   }
 
-  const start = (name: string, gain: number, rate: number): void => {
+  const start = (name: string, gain: number, rate: number, full: boolean): void => {
     const ctx = context()
     const buffer = buffers.get(name)
     if (!ctx || !buffer || disposed) return
@@ -279,7 +302,7 @@ export async function loadBank(srlPath: string): Promise<Bank> {
     source.playbackRate.value = rate
     const volume = ctx.createGain()
     volume.gain.value = gain
-    source.connect(volume).connect(sfxOut() ?? ctx.destination)
+    source.connect(volume).connect((full ? masterOut() : sfxOut()) ?? ctx.destination)
     source.start()
   }
 
@@ -341,10 +364,11 @@ export async function loadBank(srlPath: string): Promise<Bank> {
       heard.push(name)
       const gain = options?.gain ?? 1
       const rate = options?.rate ?? 1
+      const full = options?.full ?? false
       // First time round the sound has to be fetched, so it lands a beat
       // late; every time after it is immediate.
-      if (buffers.has(name)) start(name, gain, rate)
-      else void fetch(name).then(() => start(name, gain, rate))
+      if (buffers.has(name)) start(name, gain, rate, full)
+      else void fetch(name).then(() => start(name, gain, rate, full))
     },
     dispose() {
       disposed = true

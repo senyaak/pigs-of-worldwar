@@ -11,7 +11,8 @@
 // ONE PLAYER opens the screen of that name — NEW GAME and LOAD GAME, screen
 // 14 of the exe's own table, and the owner's PROVING GROUND under them
 // (ui/onePlayer.ts) — from which NEW GAME opens the training ground. OPTIONS
-// opens record 2, whose three bars are still dark (ui/options.ts). The asset browsers are not a menu bar at all — the
+// opens record 2, whose AUDIO is live and whose other two bars are still dark
+// (ui/options.ts; AUDIO's overlay is `volume.spec.ts`). The asset browsers are not a menu bar at all — the
 // original has no such screen, so they hang off the remake's own F1.
 
 import { existsSync, rmSync } from 'node:fs'
@@ -304,7 +305,7 @@ test('PROVING GROUND is drawn whole on the third plate', async ({ app }) => {
   expect(app.errors()).toEqual([])
 })
 
-test('OPTIONS opens on a real click: AUDIO, CONTROLS and CREDITS, all three dark', async ({ app }) => {
+test('OPTIONS opens on a real click: AUDIO live, CONTROLS and CREDITS dark', async ({ app }) => {
   const { page } = app
   // The menu settled with its light on the top bar, so the click below has a
   // walk to make (`lightBar` waits out the entrance and the flip).
@@ -336,15 +337,22 @@ test('OPTIONS opens on a real click: AUDIO, CONTROLS and CREDITS, all three dark
   expect(await selection(page, 'options'), 'up from the top wraps to the bottom').toBe(2)
 
   // DARK, on the canvas: a bar with nothing behind it is written in the dark
-  // shade whether it is lit or not, so AUDIO's plate reads the same with the
+  // shade whether it is lit or not, so CONTROLS' plate reads the same with the
   // light on it and off it — where a live bar's letters change shade
-  // (CHARS2 to CHARS2L, 0x428DBD; the PROVING GROUND spec above).
-  const audio = await plateOf(page, 'options', 0)
-  await lightBar(page, 'AUDIO', 'options')
-  const lit = await settledBand(page, 'options', audio)
+  // (CHARS2 to CHARS2L, 0x428DBD; the PROVING GROUND spec above), which
+  // AUDIO's do now that VOLUME CONTROL is behind it.
+  const controlsPlate = await plateOf(page, 'options', 1)
+  await lightBar(page, 'CONTROLS', 'options')
+  const lit = await settledBand(page, 'options', controlsPlate)
   await lightBar(page, 'CREDITS', 'options')
-  const unlit = await settledBand(page, 'options', audio)
-  expect(changedColumns(unlit, lit, audio.width).right, 'AUDIO stays dark when lit').toBe(-1)
+  const unlit = await settledBand(page, 'options', controlsPlate)
+  expect(changedColumns(unlit, lit, controlsPlate.width).right, 'CONTROLS stays dark when lit').toBe(-1)
+  const audioPlate = await plateOf(page, 'options', 0)
+  const audioUnlit = await settledBand(page, 'options', audioPlate)
+  await lightBar(page, 'AUDIO', 'options')
+  const audioLit = await settledBand(page, 'options', audioPlate)
+  expect(changedColumns(audioUnlit, audioLit, audioPlate.width).right, 'AUDIO is live: lit, its letters lighten').toBeGreaterThan(-1)
+  await lightBar(page, 'CREDITS', 'options')
 
   // …and choosing one, by key or by a real click, goes nowhere.
   await tap(page, 'menuSelect')

@@ -47,6 +47,22 @@ export interface MouseRows {
 }
 
 /**
+ * Where a pointer event lands in the canvas's own authored pixels, or null
+ * while the canvas is not laid out. `object-fit: contain` scales the canvas to
+ * fit and centres what is left over, so both bars have to come off before the
+ * scale does.
+ */
+export function canvasPoint(canvas: HTMLCanvasElement, event: MouseEvent): { x: number; y: number } | null {
+  const box = canvas.getBoundingClientRect()
+  if (box.width === 0 || box.height === 0) return null
+  const scale = Math.min(box.width / canvas.width, box.height / canvas.height)
+  return {
+    x: (event.clientX - box.left - (box.width - canvas.width * scale) / 2) / scale,
+    y: (event.clientY - box.top - (box.height - canvas.height * scale) / 2) / scale
+  }
+}
+
+/**
  * Watch `canvas` for a pointer over any of `rows`, and call `onClick` with the
  * row a click landed on (−1 for a click on none of them, which a screen is
  * free to ignore).
@@ -61,13 +77,9 @@ export function trackRows(
   let pending = -1
 
   const rowUnder = (event: MouseEvent): number => {
-    const box = canvas.getBoundingClientRect()
-    if (box.width === 0 || box.height === 0) return -1
-    // `object-fit: contain` scales the canvas to fit and centres what is left
-    // over, so both bars have to come off before the scale does.
-    const scale = Math.min(box.width / canvas.width, box.height / canvas.height)
-    const x = (event.clientX - box.left - (box.width - canvas.width * scale) / 2) / scale
-    const y = (event.clientY - box.top - (box.height - canvas.height * scale) / 2) / scale
+    const point = canvasPoint(canvas, event)
+    if (point === null) return -1
+    const { x, y } = point
     const boxes = rows()
     for (let i = 0; i < boxes.length; i++) {
       const row = boxes[i]

@@ -1,20 +1,12 @@
-# THE OPTIONS FAMILY AND THE ESCAPE CHAIN — read 2026-08-18, not built
+# THE OPTIONS FAMILY AND THE ESCAPE CHAIN — read 2026-08-18, partly built
 
-- **The OPTIONS family and the ESCAPE chain are READ 2026-08-18 and wait to
-  be built** (`frontend/notes.md`, the 2026-08-18 sections). The OPTIONS
-  screen itself (record 2) is BUILT, `ui/options.ts`: its three bars stand
-  dark, and each lights when its screen below lands
-  ([menu.md](../facts/menu.md)): VOLUME CONTROL senyaak/pigs-of-worldwar#785,
-  CONTROLLER SETUP senyaak/pigs-of-worldwar#786, CREDITS
-  senyaak/pigs-of-worldwar#787.
-  - **VOLUME CONTROL** (record 20, kind 7) — an OVERLAY on the dimmed
-    OPTIONS machine: the `vol00` panel rising from below at (100,240), two
-    `vollit` knobs at 230+⌊25v/2⌋ (MASTER y+320, SFX y+351), MODE and
-    VOICES printing their value (MONO/STEREO/SURROUND, OFF/ON) with the lit
-    value flashing; LEFT/RIGHT step, Crunch at the stops, SFX previews
-    COINDROP/COINFLIP/SPARKS02/STEAM001 in turn; the exe's VOICES slider is
-    built and never drawn. Values live in team bytes +8/+9/+0xA/+0xC and
-    persist only through the save.
+- **The OPTIONS family and the ESCAPE chain are READ 2026-08-18; what is
+  left waits to be built** (`frontend/notes.md`, the 2026-08-18 sections).
+  The OPTIONS screen itself (record 2) is BUILT, `ui/options.ts`, and so is
+  VOLUME CONTROL behind its AUDIO bar (`ui/volumeControl.ts`,
+  [menu.md](../facts/menu.md)); its other two bars stand dark, and each
+  lights when its screen below lands: CONTROLLER SETUP
+  senyaak/pigs-of-worldwar#100, CREDITS senyaak/pigs-of-worldwar#101.
   - **CONTROLLER SETUP** (record 41, kind 15) — the `pckey` poster
     unrolling 0→6 with `Indu013`, twelve actions in a six-row window, and
     remapping that WORKS (capture with swap-dedupe). Ours would bind the
