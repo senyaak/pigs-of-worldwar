@@ -1051,6 +1051,16 @@ export interface Lobbed {
   /** Whether it has stopped moving. Only for what draws it; the fuse does not
    * care. */
   resting: boolean
+  /**
+   * Whether a landing has turned its body back to none: the arms that still a
+   * laid thing call slot +0x48 with (0, 0, 0) (0x437FBD, 0x4384DF;
+   * `weapons/laid-charge-rest.md` § It stops dead), and nothing turns it
+   * again — a blast's throw adds no spin to a projectile (0x40A3B8,
+   * `weapons/fire/blast-push-projectile.md` § The push), so a laid charge
+   * an explosion throws flies and lands as level as it lay. Set by `layDown`
+   * (lib/game/lobs.ts), worn by `lobPose` (lib/game/projectilePose.ts).
+   */
+  unturned: boolean
   /** Whether water has DOUSED it. The engine's own arm sets the projectile's
    * quiet flag and the destructor's first test then spawns no effect and plays
    * no sound (0x4328c9), so it leaves without going off — `WATER_DOUSE_SPEED`
@@ -1114,6 +1124,7 @@ export function lob(
     age: 0,
     spin: { x: 0, y: 0, z: 0 },
     resting: false,
+    unturned: false,
     doused: false,
     sink: null
   }

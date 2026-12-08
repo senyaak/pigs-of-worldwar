@@ -1,7 +1,8 @@
 # A laid charge drops from where it is born and lies level, turned with the map
 
 What TNT (37) and skill 38's charge do between the laying clip's event and
-lying still. The reading is `weapons/laid-charge-rest.md` in the disasm repo.
+lying still, and what an explosion does to one lying there. The reading is
+`weapons/laid-charge-rest.md` in the disasm repo.
 
 - `[exe]` **IT IS BORN IN FRONT OF THE LAYER, AT THE HAND'S HEIGHT, WITH NO
   SPEED.** The shot arm makes it with a charge and a pitch of 0 (0x47B3EC,
@@ -36,13 +37,38 @@ lying still. The reading is `weapons/laid-charge-rest.md` in the disasm repo.
   (0x437FBD, 0x4384DF), so it lies turned the same way on the map whichever
   way its layer faced. `lobPose` in `src/lib/game/projectilePose.ts`, worn by
   `three/grenades.ts`.
+- `[exe]` **AN EXPLOSION THROWS IT, AND IT LIES STILL AGAIN WHERE IT COMES
+  DOWN.** Lying still it is off the world's list but still on the map's grid,
+  so a blast's sweep finds it: every phantom but a gas's wakes it and adds its
+  push, `F · (1 − 3d / 4R)` across along the bearing and twice that up, over
+  the mass 30 (0x40A2FA..0x40A309, 0x40A500, 0x4321D7;
+  `weapons/fire/blast-push-projectile.md` § A resting AP MINE, TNT or skill
+  38's charge, `weapons/laid-charge-rest.md` § After it rests). Its body is
+  its box's centre, `b` over the ground. It flies under its gravity, level as
+  it lay (the push adds no spin, 0x40A3B8), and the same arms still it where
+  it comes down. Its fuse runs on through the flight, and nothing sets it
+  off. A GRENADE bursting 512 from a TNT, level with its centre, throws it
+  108.3 up and 54.2 across a frame, and it lands 23 frames later; TNT on TNT
+  at 512 carries it 8164 in 58 frames. `shoveLob` and `chargeCentre` in
+  `src/lib/game/shellShove.ts` and `src/lib/game/laidCharge.ts`.
+- `[exe]` **THROWN ONTO WATER, IT SINKS.** It always comes down steeper than
+  it travels, and the water arm douses a plunging contact whatever its speed
+  (0x437C92): a splash, a sink, no blast. One that came in grazing at 150 or
+  more — only from a throw that lands well above where it began — skims
+  (0x437E5D) and then falls into the same landing code, stilled on the water
+  as on dry ground (0x437F10, 0x437FA5; § A thrown charge coming down on
+  water). `seat` in `src/lib/game/lobs.ts`.
+- `[exe]` **THE PLAIN MINE IS NEVER MOVED**: kind 38 carries the bit the
+  sweep skips (0x432307, 0x40A11B; `BLAST_PROOF` in
+  `src/lib/game/blastSweep.ts`).
 - `[gap]` **A HAND-LAID MINE (35, 36) DOES NOT DROP YET.** It takes the same
   path in the exe (kinds 38, 39, b = 32: born 45.8 over flat ground), but
   `mines.lay` in `src/lib/game/mines.ts` still puts it straight on the ground
-  under the hand, so it never comes down on a body or is doused in water.
+  under the hand, so it never comes down on a body or is doused in water,
+  and an explosion does not throw an AP MINE: #758.
 - `[gap]` **THE MODEL IT IS DRAWN AS.** The exe draws TNT as its row's id
   441, `WE_TNT2`, off the map; the remake draws the hand's `WE_TNT` stood on
   its end (`STAND` in `three/grenades.ts`, a `[play]` ruling) under the pose
   above.
 
-Specs: `unit/laidCharge.spec.ts`, `unit/gaugeFloor.spec.ts`.
+Specs: `unit/laidCharge.spec.ts`, `unit/chargeThrow.spec.ts`, `unit/gaugeFloor.spec.ts`.

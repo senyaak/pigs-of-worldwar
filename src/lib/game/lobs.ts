@@ -167,7 +167,9 @@ export interface Lobs {
   /** One frame of every grenade in the air or rolling. */
   update(delta: number): void
   /** A blast went off: its one sweep shoves every lob it reaches and does not
-   * set any of them off (lib/game/shellShove.ts, `shoveLob`). */
+   * set any of them off (lib/game/shellShove.ts, `shoveLob`) — a laid charge
+   * lying still among them, which flies until it is stilled again where it
+   * comes down (`layDown`). */
   blasted(sweep: Sweep): void
   /**
    * `pig`'s second FIRE press: set off the shot it last fired and those
@@ -447,11 +449,12 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * `stillsOnTouch`; `weapons/laid-charge-rest.md` § It stops dead at the
    * first thing it touches): its velocity and spin zeroed (0x4A9EE0), off the
    * world's list so nothing moves it (0x4A9E50), and its rotation set back to
-   * none (slot +0x48 with (0, 0, 0)) — which is what `resting` says of a laid
-   * charge (lib/game/projectilePose.ts, `lobPose`). Its underside is at
-   * `bottom`. A MINE-LAYER is a laid mine from then on (`Lob.lays`), handed to
-   * the mines with its age, whose arming it has partly run in the air; a
-   * charge lies there, its fuse running.
+   * none (slot +0x48 with (0, 0, 0)) — `unturned` (lib/game/projectilePose.ts,
+   * `lobPose`). Its underside is at `bottom`. A MINE-LAYER is a laid mine
+   * from then on (`Lob.lays`), handed to the mines with its age, whose arming
+   * it has partly run in the air; a charge lies there, its fuse running,
+   * until it goes off or an explosion throws it (`blasted`) — and is stilled
+   * here again where that throw brings it down.
    */
   const layDown = (shot: Lobbed, row: Lob, bottom: number): void => {
     shot.y = bottom
@@ -459,6 +462,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     shot.vy = 0
     shot.vz = 0
     shot.spin = { x: 0, y: 0, z: 0 }
+    shot.unturned = true
     if (row.lays === true) world.mines.put({ x: shot.x, y: bottom, z: shot.z }, shot.age)
     else shot.resting = true
     down.add(shot)
@@ -507,11 +511,22 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * same place (0x40E6D0; `weapons/laid-charge-rest.md` § Born with its box in
    * the ground): its underside under the ground is seated the same as one
    * that fell there.
+   *
+   * On WATER one an explosion threw always comes down steeper than it
+   * travels, so the plunge douses it whatever its speed (0x437C92) and it
+   * sinks without going off. One that came in grazing and fast enough to
+   * skim — only from a throw that lands well above where it began — has its
+   * skim (0x437E5D) and then falls through into the same landing code
+   * (0x437F10; map 0x438190 → 0x437FA5), stilled and seated on the water as
+   * on dry ground (`weapons/fire/blast-push-projectile.md` § A thrown charge
+   * coming down on water).
    */
   const seat = (shot: Lobbed, row: Lob): Landing => {
     if (wetAt(shot)) {
       tread(shot)
-      return intoWater(shot, row)
+      const landed = intoWater(shot, row)
+      if (!shot.doused) layDown(shot, row, world.query.surface(shot.x, shot.z))
+      return landed
     }
     const ground = world.query.height(shot.x, shot.z)
     if (shot.y < ground) return 'none'
@@ -771,7 +786,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         // the world's list and seats it level where it first touches
         // (0x437FA5..0x438048), so it never slides or rolls, on a slope either
         // (`weapons/laid-charge-rest.md`). Once `layDown` has stilled it, its
-        // fuse is the only thing about it that runs.
+        // fuse is the only thing about it that runs — until an explosion
+        // throws it (`blasted`), and it flies again.
         if (shot.resting) {
           shot.fuse -= delta
           if (shot.fuse <= 0) {

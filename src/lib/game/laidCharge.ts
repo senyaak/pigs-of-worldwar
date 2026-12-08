@@ -66,6 +66,20 @@ export function chargeHalfHeight(kind: ProjectileKind): number {
 }
 
 /**
+ * The centre of a laid thing's box, whose UNDERSIDE is the place it is kept
+ * at (`laidBirth`, lib/game/lobs.ts `layDown`): `chargeHalfHeight` over it
+ * (Y-down: up is a smaller y). It is the body a blast's sweep measures from
+ * (`weapons/fire/blast-push-projectile.md` § A resting AP MINE, TNT or skill
+ * 38's charge: at rest its centre is b = 32, 64 or 96 of the exe's height
+ * over the ground).
+ */
+export const chargeCentre = (at: Point, kind: ProjectileKind): Point => ({
+  x: at.x,
+  y: at.y - chargeHalfHeight(kind),
+  z: at.z
+})
+
+/**
  * Where a charge of `kind` that `pig` lays is born: its UNDERSIDE, which is
  * the point a laid charge is kept at (lib/game/lobs.ts), its box's half-height
  * under the birth point (`LAID_BIRTH`). Over flat ground TNT's is 13.8 of the

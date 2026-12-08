@@ -42,7 +42,11 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   shoved.** The exe's sweep reaches them too, with a reach cut for their
   disabled shape (`movement/sweep.md`, 0x406940), but whether their rows give
   them gravity is not read, and the remake flies them straight: #626.
-- `[gap]` **A laid AP MINE, TNT or skill 38's charge is not thrown**: #396.
+- `[exe]` **An explosion throws a laid TNT or skill 38's charge lying
+  still**, and never the plain MINE: see [laid-charge.md](laid-charge.md).
+- `[gap]` **A laid AP MINE is not thrown**: the remake keeps a hand-laid
+  mine in `src/lib/game/mines.ts`, out of the lobs a blast sweeps, until it is
+  laid as a falling body: #758.
 - `[gap]` **A shell that touches a fire-rain droplet goes off** (0x43841E),
   and a droplet ends on a mine; the remake has no droplet yet: #502.
 - `[gap]` **A flame flies on past a laid mine.** The two flame throwers'
