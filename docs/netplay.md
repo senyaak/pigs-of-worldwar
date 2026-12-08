@@ -251,7 +251,9 @@ code a signalling server hands out).
 
 ## Done so far
 
-- **The MULTI-PLAYER screen** (`ui/multiPlayer.ts`), read out of fetext. The
+- **The MULTI-PLAYER screen** (`ui/multiPlayer.ts`), read out of fetext — since
+  moved onto SELECT TEAM's kind-2 layout with the exe's six rows
+  ([facts/menu.md](facts/menu.md)); what follows is how it began. The
   frontend's machine came out into `ui/barScreen.ts`, since the main menu and
   this are the same furniture; a bar may now carry a setting, and left/right
   change it, which is the original's own instruction (fetext 780). Three of

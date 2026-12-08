@@ -124,6 +124,34 @@
   between its screens, so only the plates turn over. BACK goes to the main
   menu, ESC's way off a screen with no parent of its own
   (`frontend/escape-and-pause.md`, 0x47ECC0). `ui/options.ts`.
+- `[exe]` **MULTI-PLAYER is record 16 and wears SELECT TEAM's layout**, kind
+  2 (`frontend/fifty-two-menus.md`): the same console, carriage, panel, rack,
+  army plate and lamp, and the same motion, out of the one kind-2 draw arm
+  (0x41CBE1) and the widget pass's kind-2 case; the reel and the lamp follow
+  the lit row on every kind-2 record (0x427E42..0x427E64). There is **no pig
+  and no turntable**: the display is switched on only by 0x426610, and none
+  of its seven callers is on record 16's way (`frontend/multi-player-rows.md`).
+  Six rows in the kind's boxes: TEAM A..D, DONE, NETWORK. **A TEAM row prints
+  only its slot's word** — fetext 330 + the slot, PLAYER / CPU / OFF — with a
+  running number per word counted from the top, so the exe's defaults read
+  PLAYER 1, PLAYER 2, CPU 1, OFF; the words TEAM A..D are never printed by the
+  rows (0x4292DA..0x42941D). The lit row is light (120, 120, 75), the rest
+  plain (80, 80, 45) (0x429191); while NETWORK is lit the four TEAM rows go
+  dark (30, 30, 25) (0x4292F2), and DONE and NETWORK go dark when the slots
+  make no game, no PLAYER or fewer than two not OFF (0x429422..0x429466).
+  `lib/game/multiPlayerRows.ts`, `lib/game/textShade.ts`, `ui/kindTwo.ts`,
+  `ui/multiPlayer.ts`; ESC goes to the MAIN MENU, as any record with no parent
+  of its own (`frontend/escape-and-pause.md`).
+- `[gap]` **MULTI-PLAYER's slots stand at PLAYER, PLAYER, OFF, OFF and do not
+  move**, where the exe opens on A and B PLAYER, C CPU, D OFF (0x41AA70) and a
+  TEAM row's SELECT steps it PLAYER → CPU → OFF (0x42B738), with DONE refusing
+  on a sound when the slots make no game (0x42BFCD):
+  senyaak/pigs-of-worldwar#693. **DONE opens a battle on LIBERATE** where the
+  exe goes to MULTI-PLAYER SELECT LEVEL, record 28:
+  senyaak/pigs-of-worldwar#694. **NETWORK leads nowhere**:
+  senyaak/pigs-of-worldwar#701. **Record 16's own furniture** — the block the
+  draw arm runs from 0x41D099, the four team slots' art and a sine wobble on
+  the slot springs (0x4242AD..0x42432F) — is unread: @ISSUE-1@.
 - `[exe]` **QUIT asks first, on the kind-12 confirm box.** QUIT APPLICATION
   (record 1's item 3, action 1 to screen 43) and ESC on the main menu
   (0x47ECFC) open record 43, fetext 148 REALLY QUIT APP? over 149 YES / 150
