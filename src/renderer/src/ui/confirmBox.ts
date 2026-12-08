@@ -47,6 +47,7 @@ import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { reportFailure } from '../failures/report'
 import { drawParticles, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
+import { TitledKind, titleBox } from './titleBox'
 
 /** A fetext string's index. */
 type FeTextIndex = Parameters<typeof feText>[0]
@@ -154,9 +155,12 @@ const LAYOUT = {
   dial: { x: 349, slid: 365, y: 393 },
   /** `mainbar0` three times and `mainbar1` with its repeated band. */
   bars: { x: 269, second: 316, y: 130, lower: 290, right: 615, rightY: 72, seam: 48 },
-  /** The words, in kind 12's own boxes. */
+  /** The words, in kind 12's own boxes. The question is folded with this
+   * kind's own origin, −50 on the x (`ui/titleBox.ts`); the answers still
+   * with the main menu's −25 (`frontend/title-origin.md` § What is still
+   * open). */
   text: {
-    title: { x: 161, y: 45, width: 300 },
+    title: titleBox(TitledKind.Confirm),
     items: { x: [350, 418], y: 385, width: 56 }
   }
 }
@@ -409,11 +413,13 @@ export function initConfirmBox(
     // The WORDS, gated by the fade — a hide flag, not an alpha (0x4318AB).
     if (fade < FADE_SHOWS) {
       const title = feText(record.text.question)
+      // The question's origin is (−80, the vertical [0x512954]): it rides
+      // the vertical once, undoubled, and never the slide (0x4247A6..0x4247C4).
       lit.draw(
         context,
         title,
-        centred(lit, title, layout.text.title.x + xOff, layout.text.title.width),
-        layout.text.title.y
+        centred(lit, title, layout.text.title.x, layout.text.title.width),
+        layout.text.title.y + scaleY(y.value)
       )
       const answers = [feText(record.text.yes), feText(record.text.no)]
       answers.forEach((answer, i) => {

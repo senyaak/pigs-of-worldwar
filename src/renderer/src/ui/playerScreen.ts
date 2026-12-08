@@ -74,6 +74,7 @@ import { reportFailure } from '../failures/report'
 import { drawParticles, loadParticles, spawnCoinTrail, spawnSteam, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
 import { SQUAD_STEAM } from './particles/steam'
+import { TitledKind, titleBox } from './titleBox'
 
 /** A piece of one of the board's lines: words, or one of the markup icons.
  * `after` overrides the gap the board leaves before whatever comes next. */
@@ -317,9 +318,10 @@ const LAYOUT = {
    * START MISSION is the tail's OPTION ROW, not the item box this file used
    * to place it by: the boxes fold to (350, 385) side by side with SAVE
    * TEAM's, and both the tail and the original's own screen stack plates at a
-   * fixed x 428 — the same suspect fold the name screen's +80/−25 turned out
-   * to be. `rows[0]` is the plate's top, `2·(H[n] − 6 + 33) − 91` at rest
-   * (0x41DA4D), and the lamps sit 16 lower (0x41DABB). SAVE TEAM itself is
+   * fixed x 428 — those two boxes are kind 12's, read by the record's number,
+   * the mistake the title boxes had too (`ui/titleBox.ts`). `rows[0]` is the
+   * plate's top, `2·(H[n] − 6 + 33) − 91` at rest (0x41DA4D), and the lamps
+   * sit 16 lower (0x41DABB). SAVE TEAM itself is
    * gone with the SAVE ARMY screen (`[play]`, autosave).
    */
   options: {
@@ -347,9 +349,12 @@ const LAYOUT = {
     text: -14,
     lamp: { x: [429, 601], drop: 16 }
   },
-  /** Record 12's title box, raw (299, 77) 400 wide (0x4C1548 + 4·12) — and
-   * SUSPECT for the same folding reason as the actions were. */
-  text: { title: { x: 161, y: 45, width: 300 } }
+  /** Where the TEAM'S NAME is printed: the title printer's kind-5 arm puts
+   * it in kind 5's own title box, (323, 52) 320 + 80, at an origin with no
+   * −25 — (201, 30) 250 wide at rest (0x4287CB, `ui/titleBox.ts`). The
+   * (299, 77) 400 this used to fold was kind 12's row, read by the record's
+   * number. */
+  text: { title: titleBox(TitledKind.Player) }
 }
 
 /** The lit portrait's swell: `fcos` on an angle that steps 100 of 4096 a frame

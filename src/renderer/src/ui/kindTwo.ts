@@ -60,6 +60,7 @@ import { Shade } from '../../../lib/game/textShade'
 import { reportFailure } from '../failures/report'
 import { drawParticles, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
+import { TitledKind, titleBox } from './titleBox'
 
 /** What the kind-2 loader arm (0x422270) decompresses, less the pieces this
  * kind's own arm never blits. `pigbkpc1` is the backdrop every screen sits
@@ -140,8 +141,12 @@ const LAYOUT = {
 }
 
 /**
- * The WORDS, out of the per-kind tables at 0x4C1548/0x4C15A8/0x4C1608 with the
- * -25 origin folded in, exactly as `MENU_TEXT` is. The item boxes are the
+ * The WORDS, out of the per-kind tables at 0x4C1548/0x4C15A8/0x4C1608. The
+ * TITLE is folded with this kind's own origin, a constant −50 on the x that
+ * does not ride the screen, and the arms' drop on the y (`ui/titleBox.ts`,
+ * `frontend/title-origin.md`). The rows are still folded with the main
+ * menu's −25, which is not this kind's either (`frontend/title-origin.md`
+ * § What is still open). The item boxes are the
  * KIND's, not the record's: the row drawer indexes 0x4C1728 by a running
  * total of the per-kind counts at 0x4C16C8 (0x428D09..0x428D18), so record 3
  * and record 16 write in the same boxes. Kind 2 carries EIGHT though no kind-2
@@ -174,7 +179,7 @@ const ROW_HEIGHT = 22
 export const EXE_ROW_X = 404
 
 const TEXT = {
-  title: { x: 101, y: 38, width: 425 },
+  title: titleBox(TitledKind.Team),
   /** The pitch is the exe's; the x is `ROW_X`, which is play's. */
   rows: [216, 238, 262, 286, 308, 332, 355, 379].map((y) => ({
     x: ROW_X,
@@ -467,7 +472,12 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     // The title wears this family's LIGHT shade — its enter arm sets the
     // colour to (120, 120, 80), mean 107, and over 100 is the light one
     // (0x41B5F4, and 0x4317ed for the rule).
-    words(context, shades[Shade.Lit], feText(record.title), layout.text.title)
+    // It rides the ARMS' cell, [0x512954], not the console's travel: the
+    // update hands the title that cell as its origin's y (0x424171).
+    words(context, shades[Shade.Lit], feText(record.title), {
+      ...layout.text.title,
+      y: layout.text.title.y + armY - offset
+    })
     record.rows(selection).forEach((row, i) => {
       words(context, shades[row.shade], row.text, layout.text.rows[i])
     })

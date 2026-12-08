@@ -72,6 +72,7 @@ import {
 } from '../../../lib/game/nameEntry'
 import type { Alphabet, NameEntry } from '../../../lib/game/nameEntry'
 import { reportFailure } from '../failures/report'
+import { TitledKind, titleBox } from './titleBox'
 import { drawParticles, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
 
@@ -192,22 +193,21 @@ const LAYOUT = {
 }
 
 /**
- * The words, and both boxes are `[play]` — set from the console against the
- * running screen.
+ * The words.
  *
- * The TITLE's box is the exe's in WIDTH only. Record 15's is raw (370, 94) 400
- * wide out of the per-kind tables at 0x4C1548/0x4C15A8/0x4C1608, which is
- * (206, 55) 300 across with the stretch's own +80/−25 folded in — and play put
- * it at (170, 29). **170 with a width of 300 centres on 320, the screen's own
- * middle, where the read box centres on 356**, so it is the +80/−25 folding
- * that is wrong here rather than the table: worth re-reading before any other
- * screen's title is placed from it.
+ * The TITLE is the exe's: kind 0's arm prints it in a box of its own,
+ * (208, 36) 600 × 60, at the origin (0, the name field's y) — x 130, y 21,
+ * 375 wide at rest, centred on 317.5 (0x42863B..0x428772,
+ * `frontend/name-entry.md` § The title). It rides the FIELD's fall and never
+ * the screen's own two axes (`ui/titleBox.ts`). The per-kind tables' row is
+ * never drawn with: the (370, 94) 400 this used to fold was kind 15's row,
+ * read by the record's number.
  *
  * The NAME's box was never the exe's — its item box, (150, 146), is where the
  * letter GRID goes — so its 268 is the bar's own width and the rest is play's.
  */
 const TEXT = {
-  title: { x: 170, y: 29, width: 300 },
+  title: titleBox(TitledKind.NameEntry),
   name: { x: 184, y: 90, width: 268 }
 }
 
@@ -485,9 +485,11 @@ export function initNameScreen(handlers: {
       })
     }
 
+    // The title rides the field alone: its origin is (0, the field's y), so
+    // the screen's own axes never reach it (0x428754).
     words(context, lit, feText(TITLES[naming]), {
       ...layout.text.title,
-      x: layout.text.title.x + screen.x
+      y: layout.text.title.y + alongField - offset
     })
   }
 
