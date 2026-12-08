@@ -197,7 +197,8 @@ test('its two children leave at charge 0x9C4, half a turn apart, the camera on t
   expect(children).toHaveLength(2)
   // exe: weapons/cluster.md, 0x43384E — charge 0x9C4 on a speed-500 row
   // (0x4C2030), through the constructor's `speed * charge >> 12`
-  const speed = fromExeSpeed((500 * 0x9c4) / GAUGE_FULL)
+  // (weapons/fire/gauge.md § 3, 0x432159): 500 * 0x9C4 >> 12 = 305 a frame
+  const speed = fromExeSpeed(305)
   for (const one of children) {
     expect(Math.hypot(one.vx, one.vy, one.vz)).toBeCloseTo(speed, 6)
     // Up: -y is up, and aim 0x3E8 is a few degrees off the vertical.

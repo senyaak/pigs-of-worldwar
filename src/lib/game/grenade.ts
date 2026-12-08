@@ -32,7 +32,7 @@ import {
   fromExeSpeed
 } from './ballistics'
 import type { Bounciness, Velocity } from './ballistics'
-import { GAUGE_FULL } from './gauge'
+import { launchSpeed } from './gauge'
 import { AIM_UNITS } from './aim'
 import { PIG_RADIUS } from './obstacles'
 import { GasCloud } from './gasCloud'
@@ -1094,7 +1094,7 @@ export function lob(
   const row = lobOf(skill)
   if (!row) return null
   // `row.speed * charge >> 12`, the constructor's own line, in our units.
-  const speed = fromExeSpeed((row.speed * charge) / GAUGE_FULL)
+  const speed = fromExeSpeed(launchSpeed(row.speed, charge))
   const pitch = (aim / AIM_UNITS) * 2 * Math.PI
   const flat = Math.cos(pitch) * speed
   return {
