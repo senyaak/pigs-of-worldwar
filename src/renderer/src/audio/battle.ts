@@ -757,6 +757,13 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   shellBlast: { sound: 'E_1000P', volume: 100, pitch: 100 },
   /**
+   * …and the SHOCK SHELL's first: its destructor plays index **0x2E**,
+   * `P_BOUNCE`, at 100/100 after its 0x50 (0x434CD1..0x434CDE), then goes on
+   * into the same tail for `E_1000P` (`weapons/artillery.md` § The six
+   * shells).
+   */
+  shockBounce: { sound: 'P_BOUNCE', volume: 100, pitch: 100 },
+  /**
    * The pig WHISTLING for its SPECIAL OPS airship at the press: `Pig::Fire`'s
    * arm for 57, 0x469554, plays index **0x5C** — `P_WHISTL` — at 100 and 100,
    * no jitter (`objects/airship.md`).
@@ -820,11 +827,13 @@ export const BARREL_SOUND: Record<
   29: 'bazooka',
   30: 'bazooka',
   34: 'homing',
-  // 39 and 41, the BIG_GUN's shells: one arm, `L_ARTIL` at 100/100 (0x47B499);
-  // 40's arm is its twin, the same sound (0x47B562).
+  // 39, 41, 43 and 44, the BIG_GUN's shells: one arm, `L_ARTIL` at 100/100
+  // (0x47B499); 40's arm is its twin, the same sound (0x47B562).
   39: 'artillery',
   40: 'artillery',
   41: 'artillery',
+  43: 'artillery',
+  44: 'artillery',
   // **46, the PILLBOX's FLAME THROWER, makes no report a round either**: its
   // arm (0x47B6B7..0x47B76C) plays no sound at all (`weapons/emplaced.md`),
   // so its seventeen rounds are silent too and its burst's `BURST_SOUND` is

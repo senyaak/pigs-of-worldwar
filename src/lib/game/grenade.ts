@@ -599,6 +599,43 @@ const LOBS: Record<number, Lob> = {
    */
   40: { id: 395, kind: 7, speed: 300, fuse: 0, arming: 5, damage: 3200, blast: 1024, force: 3900, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: true, effect: 0x4f, scatter: { child: 0x103, count: 4, aim: 0x226, step: 0x400, upright: 0x400, seeded: true, lift: 128, charge: 0x200, uprightCharge: 0x80, ownerless: true } },
   /**
+   * **43 1000 LBS SHELL — the biggest blast in the BIG_GUN's magazine**, one
+   * in every gun (lib/game/buildings.ts), fired from its seat only by the arm
+   * 39 takes (0x47B456). `weapons/artillery.md` § The six shells is the read.
+   *
+   * Record 43 at 0x4D8070 has +0x10 = 0x18D = 397, kind **9** (row 0x4C2198):
+   * speed 300, +0x04 2048 (the blast's range), +0x08 **5200** (the force),
+   * **12800 — a hundred points**, two frames of arming over a +0x1C of 0 and
+   * no fuse, so it goes off on contact; no hand-detonate (+0x1D 0), the
+   * 0.0999 material, and the gauge (+0x14).
+   *
+   * Its destructor (0x434CE7, entry 9 of 0x435A6C) spawns effect **0x51** off
+   * the row's own numbers (0x434D2B..0x434D39) — parameter row 1, the
+   * bazooka's black cloud and smoke jets (lib/game/effects.ts,
+   * `THOUSAND_LBS_EFFECT`) — and plays **13, `E_1000P`**, at 100/100
+   * (0x434D69). It ends at 0x4357F9, so it hands its owner's pointer on
+   * (`CLEARS_SEAT` has no kind 9).
+   */
+  43: { id: 397, kind: 9, speed: 300, fuse: 0, arming: 2, damage: 12800, blast: 2048, force: 5200, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: false, effect: 0x51 },
+  /**
+   * **44 SHOCK SHELL — the BIG_GUN's hardest throw**, one in every gun
+   * (lib/game/buildings.ts), fired from its seat only by the arm 39 takes
+   * (0x47B456). `weapons/artillery.md` § The six shells is the read.
+   *
+   * Record 44 at 0x4D80C0 has +0x10 = 0x18C = 396, kind **8** (row 0x4C2170):
+   * speed 300, +0x04 2048, +0x08 **6500** — the biggest force of any shell —
+   * and **1920, fifteen points**; two frames of arming over a +0x1C of 0 and
+   * no fuse, so contact; no hand-detonate (+0x1D 0), the 0.0999 material and
+   * the gauge (+0x14).
+   *
+   * Its destructor (0x434C5A, entry 8 of 0x435A6C) spawns effect **0x50** off
+   * the row's own numbers (0x434CA6..0x434CAC) — parameter row 1 again
+   * (`SHOCK_SHELL_EFFECT`) — then plays **0x2E, `P_BOUNCE`**, at 100/100
+   * (0x434CD1..0x434CDE) and goes on into the shells' tail for **13,
+   * `E_1000P`**, at 100/100 (0x434CE5 → 0x434D69). It ends at 0x4357F9 too.
+   */
+  44: { id: 396, kind: 8, speed: 300, fuse: 0, arming: 2, damage: 1920, blast: 2048, force: 6500, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: false, effect: 0x50 },
+  /**
    * **38 SUPER TNT — the biggest thing in the game, and the exe's own name for
    * it.** The repo called it FIRECRACKER for months off its ART name
    * (`firecrac`, `SKILL_ICON`); `gtext` 134 says SUPER TNT, which is the same

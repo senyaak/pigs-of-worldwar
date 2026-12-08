@@ -25,8 +25,10 @@ import {
   JETPACK_EFFECT,
   MINE_EFFECT,
   SHELL_EFFECT,
+  SHOCK_SHELL_EFFECT,
   SPLASH_EFFECT,
   STREAMERS_EFFECT,
+  THOUSAND_LBS_EFFECT,
   TNT_EFFECT,
   advanceEffect,
   beginEffect,
@@ -113,7 +115,9 @@ const BLASTS: readonly HitEffect[] = [
   GUIDED_EFFECT,
   HOMING_EFFECT,
   JETPACK_EFFECT,
-  SHELL_EFFECT
+  SHELL_EFFECT,
+  SHOCK_SHELL_EFFECT,
+  THOUSAND_LBS_EFFECT
 ]
 
 /** Each gas's cloud, by the effect id its stream spawns (lib/game/gasCloud.ts). */
@@ -135,8 +139,8 @@ export function createEffectField(random: Random = Math.random): EffectField {
     broke: (at) => void live.push(beginEffect(BREAK_EFFECT, at)),
     // …the MEDICINE BALL's 0x60 reads row 4 — the slow blue ring and motes
     // of a heal — a BOMBLET's 0x47 row 6, the dry crack, the BAZOOKA's 0x53
-    // and the BIG_GUN shell's 0x4E row 1, the black cloud and its five smoke
-    // jets, and the TNTs' 0x59 row 15,
+    // and the BIG_GUN shells' 0x4E, 0x50 and 0x51 row 1, the black cloud and
+    // its five smoke jets, and the TNTs' 0x59 row 15,
     // three rings stacked over a dim cloud, and the missiles' 0x48 and 0x49 row
     // 16, a fan of seven rust smoke jets. Everything else (the
     // cluster's own 0x46 included — it reads row 0 too) falls to the grenade's
