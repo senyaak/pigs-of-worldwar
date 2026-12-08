@@ -58,7 +58,7 @@
 - `[gap]` **Two other turns in flight are not built**
   (`movement/flight-spin.md` § The other turns): a MAD pig thrown out of a wall
   faces the way it was thrown (0x46FCAB, #537), and a flying pig landing on
-  another is turned by up to 255/4096 (0x47781D..0x47785F, #772).
+  another is turned by up to 255/4096 (0x47781D..0x47785F, #769).
 - `[gap]` **The fall gate is not truncated here.** `FALL_GATE` compares the
   full speed, where the arm truncates it first (0x4aa01e), so an arrival
   between 200 and 201 hurts, and sounds, here and not in the original.
