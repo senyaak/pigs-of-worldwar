@@ -12,7 +12,7 @@
     bindings (senyaak/pigs-of-worldwar#697, the pad's buttons
     senyaak/pigs-of-worldwar#802); the bindings riding the save, and the
     exe's LOAD keeping rebound keys over the saved ones (0x42C4E2), with
-    senyaak/pigs-of-worldwar#696; the poster's roll to frame 3, @READ_ISSUE@.
+    senyaak/pigs-of-worldwar#696; the poster's roll to frame 3, senyaak/pigs-disasm#595.
   - **CREDITS** (record 45, kind 16) — a wall-clock scroll (~58.5 px/s) of
     fetext 503+ name/role pairs over the backdrop, a pig voice looping. The
     PC build draws only 18 of the ~150 shipped rows — dead PSX data; ours

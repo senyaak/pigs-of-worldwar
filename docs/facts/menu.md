@@ -162,7 +162,7 @@
   senyaak/pigs-of-worldwar#100.
 - `[gap]` **CONTROLLER SETUP's roll to frame 3** is not built: when widgets 1
   and 2 stand on different frames the poster rolls to 3 and back to 6
-  (0x425139..0x425189), and what sets them is unread, @READ_ISSUE@.
+  (0x425139..0x425189), and what sets them is unread, senyaak/pigs-disasm#595.
 - `[play]` **CONTROLLER SETUP's pointer**, under the rule above that the mouse
   works every menu: hovering a row walks the light to it, a click on the lit
   row is SELECT, the wheel is UP and DOWN — the pointer's only way to the six
