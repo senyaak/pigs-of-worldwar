@@ -33,6 +33,8 @@ interface SparkleHooks {
     careerPath?: { open(): boolean }
     pigMenu?: { open(): boolean }
   }
+  /** Every point a sparkle stood on, on any frame since it began. */
+  glintWatch?: { seen: string[]; stop: boolean }
   /** The most trail sparkles seen on the list on any frame since it began. */
   trailWatch?: { most: number; stop: boolean }
 }
@@ -42,24 +44,48 @@ const menuStanding = (page: Page): Promise<void> =>
     .poll(() => page.evaluate(() => (window as unknown as SparkleHooks).pow?.menu?.flipping() ?? true))
     .toBe(false)
 
-const sparkles = (page: Page): Promise<Point[]> =>
-  page.evaluate(() => {
-    const hooks = (window as unknown as SparkleHooks).pow?.frontendParticles
-    if (!hooks) throw new Error('the particle list is not exposed')
-    return hooks.sparkles()
-  })
-
 test('the main menu glints, and only at its own five points', async ({ app }) => {
   const { page } = app
+  // The fixture's reset and the menu's flip come out of the test's own time.
+  test.setTimeout(75_000)
   await menuStanding(page)
-  // exe: frontend/particles.md, 0x419320 — kind 1 glints one settled tick in
-  // 90, 40 ms each: 3.6 s on average, so 30 s misses one once in 4000 runs.
+  // Watch the list on every painted frame, not by polling it: a glint lives
+  // nine ticks, 0.36 s (exe: 0x419620), and a poll a second apart would see
+  // about a third of them. Every point any sparkle stood on is kept.
+  await page.evaluate(() => {
+    const hooks = window as unknown as SparkleHooks
+    const particles = hooks.pow?.frontendParticles
+    if (!particles) throw new Error('the particle list is not exposed')
+    const watch = { seen: [] as string[], stop: false }
+    hooks.glintWatch = watch
+    const look = (): void => {
+      for (const one of particles.sparkles()) {
+        const point = `${one.x},${one.y}`
+        if (!watch.seen.includes(point)) watch.seen.push(point)
+      }
+      if (!watch.stop) requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  // exe: frontend/particles.md, 0x419320 — kind 1 glints on a settled tick
+  // with chance 1/90, a tick 40 ms (0x48F02B). 50 s is 1250 ticks, and none
+  // of them glints with chance (89/90)^1250, about 1 in 1.2 million.
   await expect
-    .poll(async () => (await sparkles(page)).length, { message: 'the menu never glinted', timeout: 30_000 })
+    .poll(() => page.evaluate(() => (window as unknown as SparkleHooks).glintWatch?.seen.length ?? 0), {
+      message: 'the menu never glinted',
+      timeout: 50_000
+    })
     .toBeGreaterThan(0)
-  // exe: table 0x4C0740 — (22,173) (100,76) (189,112) (345,85) (510,114).
+  const seen = await page.evaluate(() => {
+    const watch = (window as unknown as SparkleHooks).glintWatch
+    if (!watch) throw new Error('the glint watch is gone')
+    watch.stop = true
+    return watch.seen
+  })
+  // exe: table 0x4C0740 — (22,173) (100,76) (189,112) (345,85) (510,114);
+  // every point a glint was seen at is one of them.
   const sites = ['22,173', '100,76', '189,112', '345,85', '510,114']
-  for (const one of await sparkles(page)) expect(sites).toContain(`${one.x},${one.y}`)
+  for (const point of seen) expect(sites).toContain(point)
   expect(app.errors()).toEqual([])
 })
 
