@@ -95,6 +95,7 @@ export function initMultiPlayer(handlers: {
         shade: row.shade
       })),
     // Record 3's pig and turntable are not on this record — see the header.
+    pig: false,
     underlay: () => {},
     onStep: () => {},
     // Only DONE leads anywhere yet; a TEAM row and NETWORK stay (the header).
