@@ -887,7 +887,7 @@ function fly(
   // whole velocity, vertical included — 0x4a9ee0 builds zero vectors — which in
   // the air is a body hanging on the side of a crate until gravity refills it,
   // and nothing that slow ever gets thrown at one. Neither is what an object's
-  // own surface throws BACK — a GAP (docs/facts/movement.md): the pig body
+  // own surface throws BACK — a GAP (docs/facts/movement.md, #771): the pig body
   // class's contact methods (0x411c90/0x412070/0x411620, movement/pig-contact.md)
   // bounce it off the face, a body at rest with the pig's own pair squared, and
   // none of that is built here — so a body meeting a box simply STALLS against

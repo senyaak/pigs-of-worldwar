@@ -46,7 +46,7 @@
   its facing (`weapons/fire/shot-camera-modes.md`, 0x4A11E0;
   `weapons/fire/follow-camera.md`, 0x4A1764), so the spin turns no camera.
 - `[gap]` **A flight that meets an object's side stalls against it instead of
-  bouncing off** (`lib/game/locomotion.ts` `fly`; no issue yet). In the exe the
+  bouncing off** (`lib/game/locomotion.ts` `fly`; #771). In the exe the
   meeting is a contact the pig's own methods answer (`movement/pig-contact.md`):
   a body at rest through slot 9 with the pig's pair squared
   (0x411CC2..0x411D1F, 0x411652..0x4116AF), a building with its own 0.6 / 0.4
@@ -58,7 +58,7 @@
 - `[gap]` **Two other turns in flight are not built**
   (`movement/flight-spin.md` § The other turns): a MAD pig thrown out of a wall
   faces the way it was thrown (0x46FCAB, #537), and a flying pig landing on
-  another is turned by up to 255/4096 (0x47781D..0x47785F, no issue yet).
+  another is turned by up to 255/4096 (0x47781D..0x47785F, #772).
 - `[gap]` **The fall gate is not truncated here.** `FALL_GATE` compares the
   full speed, where the arm truncates it first (0x4aa01e), so an arrival
   between 200 and 201 hurts, and sounds, here and not in the original.
