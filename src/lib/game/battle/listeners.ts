@@ -3,7 +3,6 @@
 import { beginAftermath, watchAftermath } from '../aftermath'
 import { ClockHold, holdAfterShot } from '../clockHold'
 import { handling } from '../events'
-import { sargeOnPoint } from '../sergeant'
 import type { Pig } from '../game'
 import { drawnRow } from '../handRow'
 import { SKILL } from '../skills'
@@ -125,12 +124,6 @@ export const listen = (core: BattleCore): void => {
       },
       remains: () => {
         state.bootsFor = BOOTS_SECONDS
-      },
-      // A promotion point off the ground is worth a word from him — the one
-      // category whose lines name a drop point (lib/game/sergeant.ts).
-      promotionPoint: () => {
-        const said = sargeOnPoint(state.sargeLines)
-        emit({ kind: 'sergeant', section: said.section, line: said.line })
       },
       broke: ({ target, at }) => {
         // A different effect from the hit, and the one play remembers as smoke.

@@ -11,7 +11,9 @@
 // 20..23 PLACE whatever waits on this object's signal (the chain, below), 1
 // and 13 MAKE a crate and 2 and 14 a medal (lib/game/scriptDrop.ts), 4 and 16
 // TAKE medals back off the acting pig (lib/game/medalTally.ts), and the rest
-// do nothing at all (3, 5..12, 15, 17..19).
+// do nothing at all (3, 5..12, 15, 17..19). 7..9 are not RunScript's: the
+// re-file 0x4A7730 runs them when the object ARRIVES on the command's tile
+// (`arrive`, lib/game/moveObjective.ts).
 //
 // `script/notes.md` is the read.
 //
@@ -21,6 +23,8 @@ import { isPickup } from './obstacles'
 import { dropOf } from './scriptDrop'
 import type { ScriptDrop } from './scriptDrop'
 import { takeBackOf } from './medalTally'
+import { arrivalDrop, objectiveOf, onObjective } from './moveObjective'
+import type { MoveObjective } from './moveObjective'
 import type { MapObject } from '../formats/pog'
 
 /** Field 14 on a record that hands something over — `formats/pog.ts` calls it
@@ -169,6 +173,15 @@ export interface MapScript {
    * and whose partners are still standing places nothing and makes nothing.
    */
   finish(id: number): Finished
+  /**
+   * Object `id` has entered the tile at x, z, down on the ground and — a pig —
+   * on its own turn (lib/game/moveObjective.ts). If it still carries a command
+   * of opcode 7, 8 or 9 for that tile, the command runs and is spent
+   * (0x4A7CD3), and what it makes comes back: a crate, a medal, or null for 9.
+   * Null too when there is no such command or this is another tile, which
+   * leaves the command where it is.
+   */
+  arrive(id: number, x: number, z: number): ScriptDrop | null
 }
 
 export function createScript(objects: MapObject[]): MapScript {
@@ -178,6 +191,8 @@ export function createScript(objects: MapObject[]): MapScript {
   const drops = new Map<number, ScriptDrop>()
   /** The medals each record of opcode 4 or 16 takes back. */
   const takeBacks = new Map<number, number>()
+  /** The move-to-objective command each record of opcode 7, 8 or 9 carries. */
+  const objectives = new Map<number, MoveObjective>()
   const absent = new Set<number>()
   /**
    * Objects whose command no longer counts — the exe's `[obj+0x48] == 0`.
@@ -197,6 +212,8 @@ export function createScript(objects: MapObject[]): MapScript {
     if (drop) drops.set(object.id, drop)
     const takeBack = takeBackOf(object)
     if (takeBack !== null) takeBacks.set(object.id, takeBack)
+    const objective = objectiveOf(object)
+    if (objective) objectives.set(object.id, objective)
     if (startsAbsent(object)) absent.add(object.id)
   }
 
@@ -243,6 +260,15 @@ export function createScript(objects: MapObject[]): MapScript {
         placed.push({ id: other, parachute: waiting.parachute })
       }
       return { placed, drop: null, takeBack: null }
+    },
+    arrive(id, x, z) {
+      const objective = objectives.get(id)
+      if (objective === undefined || spent.has(id)) return null
+      if (!onObjective(objective, x, z)) return null
+      // Spent whichever arm it takes, 9's nothing included (0x4A7CD3) — and so
+      // no longer a partner to the head of 13..18 either.
+      spent.add(id)
+      return arrivalDrop(objective, x, z)
     }
   }
 }

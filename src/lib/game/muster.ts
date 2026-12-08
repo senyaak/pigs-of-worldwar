@@ -186,6 +186,7 @@ export function mapSquads(
           pigClass: own.pigs[slot].pigClass,
           listed: at.listed,
           fallback: at.fallback,
+          record: at.record,
           ...opening(at, players)
         }))
       }
@@ -205,6 +206,7 @@ export function mapSquads(
         pigClass: at.pigClass,
         listed: at.listed,
         fallback: at.fallback,
+        record: at.record,
         ...opening(at, players)
       }))
     }

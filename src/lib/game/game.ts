@@ -16,6 +16,7 @@ import type { BodyExtent } from './body'
 import { NO_FALLBACK, turnEnded } from './fallbackSpot'
 import type { Fallback } from './fallbackSpot'
 import type { DropLift } from './parachute'
+import type { MapObject } from '../formats/pog'
 
 export interface PigSpawn {
   x: number
@@ -49,6 +50,11 @@ export interface PigSpawn {
    * (lib/game/fallbackSpot.ts, `fallbackOf`); none for a battle no map
    * fielded. */
   fallback?: Fallback
+  /** The id of the spawn marker the pig is built from: the loader hangs the
+   * marker's command on the pig (0x4A62A7, `edi` the pig from 0x4A61FB), so
+   * this is whose command the pig carries (lib/game/moveObjective.ts). None
+   * for a battle no map fielded. */
+  record?: MapObject['id']
 }
 
 export const GRUNT = 0
@@ -285,6 +291,8 @@ export class Game {
    * own take of the spot is the brain's (lib/game/walkMemory.ts).
    */
   private readonly fallbacks = new Map<Pig['id'], Fallback>()
+  /** The marker record each map-fielded pig was built from (`PigSpawn.record`). */
+  private readonly records = new Map<Pig['id'], MapObject['id']>()
   /** `[game+0x40C]`: the handovers so far, 0 from the game record's
    * constructor (0x48F133), one more at each `Game::NextPlayer` (0x496609;
    * `turns/top-of-turn-pass.md`). */
@@ -333,6 +341,7 @@ export class Game {
           const record = recordFor(pigClass, players)
           if (at.startsInside === true) inside.add(id)
           this.fallbacks.set(id, at.fallback ?? NO_FALLBACK)
+          if (at.record !== undefined) this.records.set(id, at.record)
           return {
             id: id++,
             name,
@@ -378,6 +387,12 @@ export class Game {
     if (state !== undefined) return state
     console.warn(`no fallback state for pig ${id}: every pig is given one as the game is built`)
     return NO_FALLBACK
+  }
+
+  /** The marker record a pig was built from, or null for a pig no map
+   * fielded (`records`). */
+  recordOf(id: Pig['id']): MapObject['id'] | null {
+    return this.records.get(id) ?? null
   }
 
   get currentPlayer(): Player {
