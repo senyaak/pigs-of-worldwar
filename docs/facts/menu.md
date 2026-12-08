@@ -345,7 +345,7 @@
 - `[gap]` **NAME ENTRY's lit cell blinks** in the exe, six frames in ten for a
   letter or OK and seven for an icon (0x431650, `frontend/name-entry.md`
   § The layout); the remake draws it in the light shade and boxes a lit icon
-  instead. @ISSUE-1@.
+  instead. senyaak/pigs-of-worldwar#862.
 - `[deliberate]` **A name is judged and kept TRIMMED.** The exe's ENTER tests
   the buffer's first byte alone (0x42AF50), so a team called one SPACE passes;
   `press` in `lib/game/nameEntry.ts` trims before it refuses and hands the
