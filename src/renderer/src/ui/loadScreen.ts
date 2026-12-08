@@ -40,6 +40,7 @@ import { careerOf, stepOf } from '../../../lib/game/ranks'
 import { reportFailure } from '../failures/report'
 import { drawParticles, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
+import { TitledKind, titleBox } from './titleBox'
 
 /** fetext: record 10's own title, and 248 is `"MISSION "` — the panel's line. */
 const TITLE_TEXT = 45
@@ -107,7 +108,8 @@ const LAYOUT = {
   rows: { x: 125, width: 218, y: [112, 144, 176, 212, 245, 278, 309, 345] },
   squad: { badge: 513, stripes: 527, inset: 14, top: 110, pitch: 29 },
   mission: { x: 500, y: 351, width: 156 },
-  text: { title: { x: 133, y: 56, width: 206 } }
+  /** Kind 8's title box at rest, no −25 on this kind (`ui/titleBox.ts`). */
+  text: { title: titleBox(TitledKind.Load) }
 }
 
 const TICK_MS = FRAME_SECONDS * 1000

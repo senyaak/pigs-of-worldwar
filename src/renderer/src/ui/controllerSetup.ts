@@ -53,6 +53,7 @@ import type { Spring } from './springs'
 import { loadSprites } from './sprites'
 import type { SpriteSet } from './sprites'
 import { reportFailure } from '../failures/report'
+import { TitledKind, titleBox } from './titleBox'
 
 /** The frontend's 1024×820 squeezed to 640×480 (0x41ADB0, 0x41ADD0). */
 const scaleX = (x: number): number => Math.trunc((x * 640) / 1024)
@@ -74,18 +75,21 @@ const SLIDE: Spring = { gain: 2, damping: 11, cap: 20 }
 /**
  * Where the pieces sit, in pixels at rest. The poster's blit is
  * `156 + scaleX(x)`, y 25 (0x41DF2C, 0x41DF32). The words are the exe's boxes
- * out of `.data` through `scaleX(·) − 25` and `scaleY(·)`, the frontend's own
- * text origin folded in (`frontend/words-and-boxes.md`):
+ * out of `.data` through `scaleX(·)` and `scaleY(·)`:
  *
- * - the title, kind 15's string box (370, 94), 400 + 80 wide;
+ * - the title, kind 15's string box (370, 94), 400 + 80 wide, at an origin
+ *   that is the poster's x and no more — no −25 on this kind
+ *   (`ui/titleBox.ts`);
  * - the six labels, item records 66..71 at x 280, the six keys 72..77 at
- *   x 530, y 250 stepping 85, all 270 + 80 wide;
+ *   x 530, y 250 stepping 85, all 270 + 80 wide — still folded with the main
+ *   menu's −25, which kind 15's items do not carry either
+ *   (`frontend/title-origin.md` § What is still open);
  * - a key with a pad line under it starts 15 higher (0x42E030), and the pad
  *   line is one line down, 17 pixels in CHARS2 (0x431AC0).
  */
 const LAYOUT = {
   poster: { x: 156, y: 25 },
-  title: { x: scaleX(370) - 25, y: scaleY(94), width: scaleX(400 + 80) },
+  title: titleBox(TitledKind.Controls),
   label: { x: scaleX(280) - 25, width: scaleX(270 + 80) },
   key: { x: scaleX(530) - 25, width: scaleX(270 + 80) },
   rowsY: [250, 335, 420, 505, 590, 675].map(scaleY),
