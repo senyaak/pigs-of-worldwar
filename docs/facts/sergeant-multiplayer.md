@@ -73,4 +73,4 @@ file is one higher (`lib/game/sergeant.ts`, `sargeFile`). The rules are
 - `[gap]` **A corpse still lying in state 7 when the pass walks** is counted
   by the exe as a wounded pig (0x497734 → 0x49784A); the remake counts only
   the living. Whether a corpse is ever still in state 7 by then is open in
-  `turns/sarge-multiplayer.md`.
+  `turns/sarge-multiplayer.md`, to be read in senyaak/pigs-disasm#542.
