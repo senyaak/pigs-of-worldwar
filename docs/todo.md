@@ -47,7 +47,6 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [b24-blast-throw.md](todo/b24-blast-throw.md) — the blast's throw takes the exe's doubled vertical
 - [b27-pillbox.md](todo/b27-pillbox.md) — the emplaced guns' camera
 - [b28-vehicles.md](todo/b28-vehicles.md) — a hull collecting a crate, the lean in the shot
-- [barrel-sounds-and-grenade-model.md](todo/barrel-sounds-and-grenade-model.md) — whether a thrown grenade makes a report
 - [bigger-things.md](todo/bigger-things.md) — the rest of the battle screen, two menu screens, gun damage rows
 - [campaign-leftovers.md](todo/campaign-leftovers.md) — what the 0A sessions left: AI pass 1, sound name picks, wound extras, saved voice rotations
 - [frontend-open-threads.md](todo/frontend-open-threads.md) — the campaign screens' loose threads
@@ -104,6 +103,6 @@ above; closed ones are records in [history/worklist/](history/worklist/).
 | B00, B1, B2, B4, B5, B14, B15, B20, B21, B25, B26 | closed: `history/worklist/b*.md` |
 | B0, B3, B4b, B6..B13, B16..B19, B22..B24, B27, B28 | the `b*` files above |
 | C | [getting-inside.md](todo/getting-inside.md) |
-| D | closed: `history/worklist/d-reads-2026-08-11.md`; open: [frontend-other-screens.md](todo/frontend-other-screens.md), [barrel-sounds-and-grenade-model.md](todo/barrel-sounds-and-grenade-model.md), [loose-ends-2026-08-11-sweep.md](todo/loose-ends-2026-08-11-sweep.md) |
+| D | closed: `history/worklist/d-reads-2026-08-11.md`; open: [frontend-other-screens.md](todo/frontend-other-screens.md), [loose-ends-2026-08-11-sweep.md](todo/loose-ends-2026-08-11-sweep.md) |
 | E | closed: `history/worklist/e-built.md`; open: [bigger-things.md](todo/bigger-things.md) |
 | LOW | [low.md](todo/low.md) |

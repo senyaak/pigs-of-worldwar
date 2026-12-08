@@ -328,3 +328,41 @@ test('moving the highlight in the weapon menu CLICKS', async ({ app }) => {
   await press(page, 'skills')
   expect(app.errors()).toEqual([])
 })
+
+test('R1 a thrown grenade is heard as the pig: its line, a grunt, its steps — no report', async ({ app }) => {
+  // exe: weapons/fire/throw-sounds.md — the fire arm 0x47B1CA plays nothing; the
+  // press says the attack line (0x46949C), clip 19's event 22 grunts P_EXERT at
+  // frame 10 (0x473C0A), and its footsteps fall at frames 14, 27, 31 and 34.
+  const { page } = app
+  await openBattle(page)
+  await expect(page.locator('#battle')).toBeVisible()
+  const heard = (): Promise<string[]> => page.evaluate(() => window.pow!.debug!.sounds())
+  const barks = (): Promise<number> => page.evaluate(() => window.pow!.debug!.barks().length)
+  await warp(page, -4352, 8448, 0)
+  // The turn's own grunt first, so it does not land inside the slice below.
+  await expect.poll(async () => (await heard()).includes(BATTLE_SOUNDS.ready.sound)).toBe(true)
+  expect(await page.evaluate(() => window.pow!.give!(19))).toBe(true)
+  await expect.poll(() => page.evaluate(() => window.pow!.debug!.holding())).toBe(19)
+
+  const before = (await heard()).length
+  const lines = await barks()
+  await tap(page, 'fire')
+  // Four footfalls, each the ground's file over the sand layer: eight FT_ cues.
+  await expect
+    .poll(async () => (await heard()).slice(before).filter((sound) => sound.startsWith('FT_')).length, {
+      message: 'the four footsteps of the throw',
+      // The throw waits for the pig to finish its line (lib/game/shot.ts),
+      // which can run to six seconds, and then the clip's 35 frames.
+      timeout: 15_000
+    })
+    .toBeGreaterThanOrEqual(8)
+  const slice = (await heard()).slice(before)
+  expect(await barks(), 'the attack line at the press').toBe(lines + 1)
+  expect(slice.filter((sound) => sound === BATTLE_SOUNDS.exert.sound), 'one grunt').toHaveLength(1)
+  // The grunt at frame 10 comes before the first step at frame 14.
+  expect(slice.indexOf(BATTLE_SOUNDS.exert.sound)).toBeLessThan(slice.findIndex((sound) => sound.startsWith('FT_')))
+  // …and the grenade leaves the hand with no report of its own.
+  expect(slice.filter((sound) => sound.startsWith('L_')), 'a report').toEqual([])
+
+  expect(app.errors()).toEqual([])
+})

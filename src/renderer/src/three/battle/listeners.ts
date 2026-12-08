@@ -2,6 +2,7 @@
 
 import { HEAL_EFFECT_ID } from '../../../../lib/game/blast'
 import { handling } from '../../../../lib/game/events'
+import { NO_DRIFT } from '../../../../lib/game/hurtPuff'
 import type { BattleBus } from '../../../../lib/game/events'
 import type { Collected } from '../../../../lib/game/scenery'
 import type { AirDropArt } from '../airDrop'
@@ -120,7 +121,10 @@ export const listen = (scene: SceneListeners): void => {
       stepped: ({ at, surface }) => hoofPuffArt.throw(at, surface),
       // A HURT PIG SMOKES: effect 0x26 where the engine rolled it
       // (lib/game/hurtSmoke.ts, lib/game/hurtPuff.ts).
-      smoked: ({ at }) => hurtSmokeArt.puff(at),
+      smoked: ({ at }) => hurtSmokeArt.puff(at, NO_DRIFT),
+      // …and a heaving pig's breath on a cold map, effect 0x10: the same grey
+      // puff, drifting off the snout (lib/game/heave.ts).
+      breathed: ({ at, drift }) => hurtSmokeArt.puff(at, drift),
       // A BLOW LANDED: the pig's face is set on the spot (lib/game/face/hit.ts).
       hit: ({ pig, by }) => faces.hit(pig, by),
       crateSent: ({ id }) => airDropArt.open(id),

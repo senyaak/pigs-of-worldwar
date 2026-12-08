@@ -119,7 +119,7 @@ export interface Cue {
  * P_COWER2  …another
  * P_COWER3  …another
  * P_DROWN   drowning
- * P_EXERT   a jump?
+ * P_EXERT   a jump? — the throw's grunt, read since (`exert` below)
  * P_FLAP1   a ROPE
  * P_HAND1   rubbing its trotters together
  * P_HEAL    the heal SKILL, done by hand
@@ -424,6 +424,22 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * cycle's mutter names for that index (`anim/idle.md`).
    */
   pressMutter: { sound: 'P_MUTTER', volume: 100, pitch: 100 },
+  /**
+   * The PRESS of 33 MEDICINE BALL: `Pig::Fire`'s arm for it, 0x4694C5, plays
+   * index **0x56 at 100/100** at the pig (0x4694F4) and says no line
+   * (`weapons/fire/throw-sounds.md`) — 86 of `Audio/sfxday.srl` is
+   * **P_SNIFF**.
+   */
+  sniff: { sound: 'P_SNIFF', volume: 100, pitch: 100 },
+  /**
+   * A pig HEAVING into a throw — clip 19's key-frame event 22, at frame 10
+   * (lib/game/heave.ts). DECODED, mix and all: the arm plays index **0x3D**,
+   * 61 **P_EXERT**, at a volume of `0x28 + (rand & 0xF)`, 40..55, and a pitch
+   * of `0x5A + (rand & 0x1F)`, 90..121 (0x473C0A,
+   * `weapons/fire/throw-sounds.md`). The volume's spread is sixteen steps taken
+   * off its top.
+   */
+  exert: { sound: 'P_EXERT', volume: 55, pitch: 90, jitter: 31, duck: 15 },
   /**
    * A HIDDEN pig sneezing in its bush: one pick of its idle in 32
    * (`Pig::ChooseIdleAnim`'s first arm, 0x47204D..0x472098, `anim/idle.md`)
@@ -800,15 +816,14 @@ export const DRONE_SOUND = 'EN_BIP'
  * M-GUN 38 `L_HVYMG` at pitch **85** a round (0x47A6B2), and 14 FLAME THROWER
  * no report a round at all.
  *
- * **19/20 GRENADE is NOT here, and the note's row for it does not hold.** It
- * gives the hand grenade 40 `L_MINETR` at 0x47b1ca, but that arm, read from its
- * first instruction to its jump into the shared tail (0x47b2c3), calls
- * `Sound::Play` nowhere directly, and neither does that tail; its two calls
- * through the pig's controller and the tail's effect calls are unread. And the
- * grenade's arming arm (0x4369e3, `[+0xA2]` = 2) is not the one that clicks —
- * that is index 1's, the mines'. Whether a thrown grenade makes any report is open
- * (docs/todo/barrel-sounds-and-grenade-model.md); until it is read, it is thrown
- * in silence, as before.
+ * **19/20 GRENADE is NOT here, and it is not a gap: a thrown grenade makes no
+ * report.** Its fire arm, 0x47B1CA..0x47B2C3, serves 19..22, 24..27 and 33, and
+ * plays `Sound::Play` on no path, callee into callee; the 40 `L_MINETR` once
+ * read there is 0x47B2F6, in the next arm, the mines' (`weapons/fire/throw-sounds.md`).
+ * The throw is heard as the pig instead: its attack line at the press (33
+ * sniffs), the grunt and the footsteps of clip 19 (`exert` above,
+ * lib/game/heave.ts, lib/game/footsteps.ts). A lob this table does not name
+ * makes no report (audio/battleAudio.ts).
  */
 export const BARREL_SOUND: Record<
   number,
@@ -839,9 +854,11 @@ export const BARREL_SOUND: Record<
   // so its seventeen rounds are silent too and its burst's `BURST_SOUND` is
   // all that is heard.
   46: null
-  // **37 TNT is deliberately NOT here.** Its own index is read — 35 `L_ARTIL`,
-  // off the same column as the bazooka's — and play refused it: a charge being
-  // put on the ground is not a weapon going off, and what it makes is a fuse.
+  // **37 TNT is NOT here: its fire arm plays nothing.** The arm for 37 and 38,
+  // 0x47B3B1..0x47B455, calls `Sound::Play` nowhere (the charge's constructor
+  // starts its own `BG_GAS`, 0x432471, `effects/fuse.md`); the 35 `L_ARTIL` once
+  // read for it is 0x47B499, the BIG_GUN's arm (`weapons/fire/bazooka.md`,
+  // `weapons/fire/throw-sounds.md`).
 }
 
 /**

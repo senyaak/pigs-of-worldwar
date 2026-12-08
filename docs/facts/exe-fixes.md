@@ -137,3 +137,12 @@ and a mistake in it stops it. The remake handles every defect the same way
   `objects/building-to-vehicle.md` § The scan does not run again while the pig
   sits (senyaak/pigs-disasm#305); #438. Built as the exe has it: `doorScan` in
   `lib/game/indoors.ts`.
+- **The emitter's puffs drift mirrored.** The puff emitter 0x4754F0 builds
+  each effect at the yaw `0x1000 − h` plus its arm's add, where `h` is the
+  pig's heading (0x47552B..0x475535); a direction that turned with the pig
+  would take `h`. So a puff leaves the pig at the right angle only when it
+  faces along the map's x axis, and at the mirrored one otherwise. Source:
+  `effects/coloured-puffs.md` § The point and the direction. Built as the exe
+  has it for the breath a pig lets out as it throws on a cold map:
+  `emitterYaw` in `lib/game/heave.ts`
+  ([weapons/throw.md](weapons/throw.md)).
