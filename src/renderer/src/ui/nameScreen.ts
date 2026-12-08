@@ -72,6 +72,7 @@ import {
 } from '../../../lib/game/nameEntry'
 import type { Alphabet, NameEntry } from '../../../lib/game/nameEntry'
 import { reportFailure } from '../failures/report'
+import { drawParticles, tickParticles } from './particles/list'
 
 /** The panel's seven frames, in the order widget 18's builder walks them
  * (0x41F8A3, `[0x511A48 + 4·frame]`). The entrance asks for frame 6, so
@@ -549,8 +550,15 @@ export function initNameScreen(handlers: {
     if (due <= 0) return
     ticked += due * TICK_MS
     if (due > MOST_TICKS) due = MOST_TICKS
-    for (let i = 0; i < due; i++) advance()
+    // Every frontend screen pumps the frontend's one particle list after its
+    // own update and paints it over itself (ui/particles/list.ts).
+    for (let i = 0; i < due; i++) {
+      advance()
+      tickParticles({ settled: phase !== 'leaving' && phase !== 'gone', ambientSteam: false })
+    }
     draw()
+    const context = canvas.getContext('2d')
+    if (context) drawParticles(context)
   }
   const run = (on: boolean): void => {
     if (on && loaded && frame === 0) {

@@ -43,6 +43,8 @@ export function initMenu(handlers: {
     // Screen 1 comes DOWN, from 650 of the frontend's own units above its
     // resting place — the exe's per-screen table at 0x4C0A18 (`entrance.ts`).
     entersFrom: -650,
+    // Kind 1: a cloud of steam crosses it now and then (ui/particles/list.ts).
+    ambientSteam: true,
     bars: [
       {
         label: () => feText(ITEM_TEXT[0]),

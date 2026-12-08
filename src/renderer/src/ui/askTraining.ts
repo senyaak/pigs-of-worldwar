@@ -44,6 +44,7 @@ import { SILENT } from '../audio/bank'
 import type { Bank } from '../audio/bank'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { reportFailure } from '../failures/report'
+import { drawParticles, tickParticles } from './particles/list'
 
 /** fetext: the question and its two answers, record 39's own block. */
 const QUESTION_TEXT = 141
@@ -395,8 +396,15 @@ export function initAskTraining(handlers: {
     if (due <= 0) return
     ticked += due * TICK_MS
     if (due > MOST_TICKS) due = MOST_TICKS
-    for (let i = 0; i < due; i++) advance()
+    // Every frontend screen pumps the frontend's one particle list after its
+    // own update and paints it over itself (ui/particles/list.ts).
+    for (let i = 0; i < due; i++) {
+      advance()
+      tickParticles({ settled: phase !== 'leaving', ambientSteam: false })
+    }
     draw()
+    const context = canvas.getContext('2d')
+    if (context) drawParticles(context)
   }
   const run = (on: boolean): void => {
     if (on && loaded && frame === 0) {

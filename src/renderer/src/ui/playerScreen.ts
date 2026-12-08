@@ -71,6 +71,8 @@ import {
   stepOf
 } from '../../../lib/game/ranks'
 import { reportFailure } from '../failures/report'
+import { drawParticles, loadParticles, spawnSteam, tickParticles } from './particles/list'
+import { SQUAD_STEAM } from './particles/steam'
 
 /** A piece of one of the board's lines: words, or one of the markup icons.
  * `after` overrides the gap the board leaves before whatever comes next. */
@@ -473,6 +475,10 @@ export function initPlayerScreen(handlers: {
   rename: (slot: number) => void
   /** A CAREER PATH row — true is written and paid. */
   careerPick: (slot: number, to: number) => boolean
+  /** Whether the squad is arriving because another frontend record LEFT for
+   * it — the one arrival the exe puffs steam on (`steamPair`). The root
+   * knows which view came before. */
+  afterRecord: () => boolean
 }): PlayerScreen {
   const canvas = byId<HTMLCanvasElement>('player-screen')
   const layout = cloneLayout()
@@ -539,14 +545,13 @@ export function initPlayerScreen(handlers: {
    * arithmetic exactly. `y` runs in the exe's HALF-VERTICAL space and is
    * doubled at the draw, as its blitter does. The landing is COINFLIP, the
    * spend's exit COINDROP (FESounds ids 23/22, both at 0x419xxx call
-   * sites). The exe's quad is **80×80, TEXTURED and additive** — half
-   * extents 0x28 centred at (x−10, (y−10)·2), texture entry base+1 of an
-   * archive index the code never names (the second pass corrected the
-   * first read's "untextured 40×40") — so WHICH art the original shows is
-   * unrecoverable from code and ours wears the `vp` coin at the exe's own
-   * size, `[CHECK — remake]`. The sparkle trail and the frontend's other
-   * two classes (the menu's steam clouds, the machinery's sparks) are
-   * read in full and not built — the disasm repo's frontend notes carry
+   * sites). The exe's quad is TEXTURED and additive, centred at
+   * (x−10, (y−10)·2), and its art is entry 1 of the frontend's particle
+   * archive, `promopnt` (docs/facts/frontend-particles.md); ours still
+   * wears the `vp` coin at 80×80, `[CHECK — remake]`, until the coin moves
+   * onto the frontend's particle list (ui/particles/list.ts), where the
+   * steam clouds already are. The sparkle trail and the machinery's sparks
+   * are read in full and not built — the disasm repo's frontend notes carry
    * every table.
    */
   interface Coin {
@@ -635,17 +640,44 @@ export function initPlayerScreen(handlers: {
     spawnCoin(1)
   }
 
+  /**
+   * THE SQUAD'S STEAM — two clouds, from the top right drifting down and from
+   * under the bottom left rising (ui/particles/steam.ts, `SQUAD_STEAM`). The
+   * exe spawns the pair at two moments of record 12's life:
+   *
+   * - when it ARRIVES because the record before it has finished leaving
+   *   (0x42A399, the arrival path of 0x42A190) — so not when it is the
+   *   frontend's first record after a battle, and not when an overlay over it
+   *   closes (0x42A32F unlinks those and returns);
+   * - when it is LEFT — the record-leave hook 0x42D680, whose kind-5 arm is
+   *   0x42D6DE, run on the record being left by every record change (0x42DD5B,
+   *   back 0x42DB95) and by action 3 (0x42C6D4), which is how RENAME and
+   *   CAREER PATH open over it. The pig menu's own link (action 2) does not.
+   *
+   * The clouds live on the frontend's one list, so a pair spawned on the way
+   * out is seen over the screen that comes next.
+   */
+  const steamPair = (): void => {
+    for (const spawn of SQUAD_STEAM) spawnSteam(spawn)
+  }
+
   const menu = initPigMenu({
     promote: (slot) => handlers.promote(slot),
     onSwap: (slot) => {
       armed = slot
     },
-    onRename: (slot) => handlers.rename(slot),
+    onRename: (slot) => {
+      steamPair()
+      handlers.rename(slot)
+    },
     onSpent: (cost) => {
       spent = { cost, ticks: SPENT.ticks }
       spendCoins(cost)
     },
-    onCareer: (slot) => career.open(slot)
+    onCareer: (slot) => {
+      steamPair()
+      career.open(slot)
+    }
   })
   const career = initCareerPath({
     pick: (slot, to) => handlers.careerPick(slot, to),
@@ -709,11 +741,13 @@ export function initPlayerScreen(handlers: {
     if (selection === START) {
       leaving = handlers.onStart
       driveOn.leave()
+      steamPair()
       return
     }
     if (selection === MISSIONS) {
       leaving = handlers.onSelectMission
       driveOn.leave()
+      steamPair()
     }
   }
 
@@ -741,6 +775,7 @@ export function initPlayerScreen(handlers: {
         armed = -1
         return
       }
+      steamPair()
       navigate(handlers.onBack)
     }
   })
@@ -1049,6 +1084,8 @@ export function initPlayerScreen(handlers: {
         COIN_SIZE
       )
     }
+    // And the frontend's particle list over all of it (ui/particles/list.ts).
+    drawParticles(context)
   }
 
   /** One line of the board: pieces laid out left to right and centred as a
@@ -1232,6 +1269,13 @@ export function initPlayerScreen(handlers: {
     tickCoins()
     menu.tick()
     if (career.state() === 'open') career.tick()
+    // The particle pump, after the screen's own update (0x42766F). An overlay
+    // leaving leaves the flag clear as well (0x42A27A on the overlay's walk).
+    tickParticles({
+      settled:
+        driveOn.phase() !== 'leaving' && driveOn.phase() !== 'gone' && menu.state() !== 'leaving',
+      ambientSteam: false
+    })
     dim = Math.max(0, Math.min(DIM_TICKS, dim + (overlaid() ? 1 : -1)))
     if (spent && --spent.ticks <= 0) spent = null
     if (driveOn.phase() === 'gone' && leaving) {
@@ -1277,6 +1321,7 @@ export function initPlayerScreen(handlers: {
         return
       }
       loaded = true
+      void loadParticles(bank)
       menu.use(bank)
       career.use(bank)
       run(visible)
@@ -1304,6 +1349,7 @@ export function initPlayerScreen(handlers: {
       awardPending = 0
       menu.reset()
       career.reset()
+      if (handlers.afterRecord()) steamPair()
       draw()
       run(true)
     },
