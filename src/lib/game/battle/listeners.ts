@@ -19,15 +19,11 @@ export const listen = (core: BattleCore): void => {
   const sideOf = (pig: Pig): number => game.players.findIndex((player) => player.pigs.includes(pig))
   core.bus.on(
     handling({
-      killed: ({ pig, drowned }) => {
+      killed: ({ pig }) => {
         const dead = everyone().find((one) => one.id === pig)
         if (!dead) return
         if (game.currentPlayer.pigs.includes(dead)) state.tally.losses++
         else state.tally.kills++
-        // …and the acting side's own the turn-end pass would find dying,
-        // `[0x537F0C]`: not a corpse in the water, which marks itself
-        // (0x4977DF; `damage/dying-body.md`; lib/game/sargeMultiplayer.ts).
-        if (game.currentPlayer.pigs.includes(dead) && drowned !== true) state.passTally.found++
         // …and the acting pig's own kills and damage dealt
         // (lib/game/scoreboard.ts, 0x467E11..0x467E38).
         core.scoreboard.killed(game.currentPig, sideOf(game.currentPig), sideOf(dead), dead.health)
@@ -195,11 +191,18 @@ export const listen = (core: BattleCore): void => {
         if (state.aftermath) watchAftermath(state.aftermath, loose.position)
         else state.aftermath = beginAftermath(loose.position)
       },
-      dying: ({ pig }) => {
-        const body = everyone().find((one) => one.id === pig)?.position
-        if (!body) return
-        if (state.aftermath) watchAftermath(state.aftermath, body)
-        else state.aftermath = beginAftermath(body)
+      dying: ({ pig, wet }) => {
+        const dead = everyone().find((one) => one.id === pig)
+        if (!dead) return
+        // A corpse's dying starts when it is marked, `[pig+0x233]`: on dry
+        // ground by the turn-end pass, which counts the acting side's own in
+        // `[0x537F0C]` (0x4977DF); in the water by the corpse itself, which
+        // no pass finds (0x46F60D; `damage/dying-body.md`;
+        // lib/game/sargeMultiplayer.ts). The overkill and the crush never
+        // reach it (`dispatchedAtOnce`, lib/game/corpses.ts).
+        if (!wet && game.currentPlayer.pigs.includes(dead)) state.passTally.found++
+        if (state.aftermath) watchAftermath(state.aftermath, dead.position)
+        else state.aftermath = beginAftermath(dead.position)
       }
     })
   )

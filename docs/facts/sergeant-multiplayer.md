@@ -62,16 +62,15 @@ file is one higher (`lib/game/sergeant.ts`, `sargeFile`). The rules are
 - **What the end-of-turn arm counts is the turn-end pass's.** A foe hurt and
   under 20 points is the pass stopping on a living pig it found with damage
   taken this turn (`[pig+0x1AC]`, `[pig+0x4C]` < 0xA00; 0x49771E, 0x49784A);
-  an own pig lost "on dry ground" is one the pass found dying, which a corpse
-  in the water never is (0x4977DF, `damage/dying-body.md`). The battle keeps
-  the pigs hurt this turn and the own deaths not by drowning
-  (`BattleState.passTally`, `lib/game/battle/listeners.ts`). `[exe]`
+  an own pig lost "on dry ground" is one the pass found dying (0x4977DF).
+  A corpse that ends in the water is never found: it marks itself
+  (0x46F60D), whatever killed it; nor is an overkill or a crushed pig, which
+  never lies dying (`damage/dying-body.md`, `damage/remains.md`). The battle
+  keeps the pigs hurt this turn, and counts an own corpse when its dying
+  starts on dry ground — the remake's mark, the `dying` event with `wet`
+  false (`BattleState.passTally`, `lib/game/battle/listeners.ts`). `[exe]`
 
 - `[gap]` **A corpse still lying in state 7 when the pass walks** is counted
   by the exe as a wounded pig (0x497734 → 0x49784A); the remake counts only
   the living. Whether a corpse is ever still in state 7 by then is open in
   `turns/sarge-multiplayer.md`.
-
-- `[gap]` **A pig killed by a blow that lands in the water** is counted by the
-  remake as lost on dry ground: only a death by drowning is kept out. The exe
-  keeps out every corpse that ends in the water.

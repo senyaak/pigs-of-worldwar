@@ -163,8 +163,10 @@ export interface NationTally {
   kills: number
   /** One of the acting side's own died this turn, `[0x537F18]`. */
   losses: number
-  /** …and of those, the ones the pass found dying, `[0x537F0C]`: not a
-   * corpse in the water, which marks itself (`damage/dying-body.md`). */
+  /** …and of those, the ones the pass found dying, `[0x537F0C]` (0x4977DF):
+   * not a corpse in the water, which marks itself (0x46F60D), nor a body the
+   * dispatcher took at once, an overkill or a crush, which never lies dying
+   * (`damage/dying-body.md`, `damage/remains.md`). */
   found: number
   /** Foes the pass found hurt this turn and under `WOUNDED_UNDER` points,
    * `[0x537F20]`. */
@@ -174,8 +176,9 @@ export interface NationTally {
 /**
  * What the battle keeps over a turn to answer `found` and `wounded`: the pigs
  * that took damage — the exe's `[pig+0x1AC]`, which the pass reads and zeroes
- * (0x467ECA, 0x467EFD) — and the acting side's own deaths that were not in the
- * water.
+ * (0x467ECA, 0x467EFD) — and the acting side's own corpses whose dying began
+ * on dry ground, the ones the pass marks (lib/game/battle/listeners.ts,
+ * `dying`).
  */
 export interface PassTally {
   hurt: Set<PigId>

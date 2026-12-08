@@ -11,11 +11,13 @@ import { test, expect } from '@playwright/test'
 
 import type { BattleCore } from '../src/lib/game/battle/core'
 import { announceTurn } from '../src/lib/game/battle/handover'
+import { listen } from '../src/lib/game/battle/listeners'
 import { beginSarge } from '../src/lib/game/battle/sargeBeat'
 import { clockLine } from '../src/lib/game/battle/sargeMultiplayer'
 import { createState } from '../src/lib/game/battle/state'
 import { NO_BODY } from '../src/lib/game/body'
-import type { BattleEvent } from '../src/lib/game/events'
+import { createBus } from '../src/lib/game/events'
+import type { BattleBus, BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { skinOf } from '../src/lib/game/nations'
@@ -200,6 +202,8 @@ test('the end of a turn: commiseration for the side behind, lines 5..8', { tag: 
 interface Bench {
   core: BattleCore
   heard: BattleEvent[]
+  /** The battle's own bus, which its listeners hear (lib/game/battle/listeners.ts). */
+  bus: BattleBus
   ours: Pig
   theirs: Pig[]
 }
@@ -223,8 +227,10 @@ const bench = (players: number, roll: () => number): Bench => {
     heard.push(event)
   }
   const computer = (): boolean => false
+  const bus = createBus()
   const core = {
     game,
+    bus,
     emit,
     computer,
     computerTurn: () => false,
@@ -236,9 +242,11 @@ const bench = (players: number, roll: () => number): Bench => {
     indoors: { inside: () => null },
     anim: { playOnce: () => undefined },
     attack: { charging: () => false },
-    scenery: { medalCommands: () => [], remaining: () => [] }
+    scenery: { medalCommands: () => [], remaining: () => [] },
+    scoreboard: { killed: () => undefined, hurt: () => undefined }
   } as unknown as BattleCore
-  return { core, heard, ours, theirs }
+  listen(core)
+  return { core, heard, bus, ours, theirs }
 }
 
 const said = (heard: BattleEvent[]): string[] =>
@@ -334,4 +342,53 @@ test('the clock line in battle: silent with SPEECH off, and the pool spent', { t
   one.core.game.hurryTurn(8)
   clockLine(one.core)
   expect(said(one.heard)).toEqual([])
+})
+
+test('an own pig counts as found only when its dying starts on dry ground', { tag: '@nodata' }, () => {
+  /** Our side behind on health, its second pig killed by a blow this turn,
+   * and its body going the way `end` says: a corpse whose dying starts on
+   * dry ground or in the water (the `dying` event's `wet`,
+   * lib/game/corpses.ts), or an overkill that never lies dying. */
+  // Behind and no foe hurt, so the fall-back is one turn in four (0x49858C);
+  // the roll here refuses it, and only `found` can make him speak.
+  const lose = (end: 'land' | 'water' | 'gibbed'): Bench => {
+    const behind = bench(2, () => 0.5)
+    behind.ours.health = 10
+    const lost = behind.core.game.players[0].pigs[1]
+    lost.health = 0
+    behind.bus.emit({ kind: 'killed', pig: lost.id, gibbed: end === 'gibbed' ? true : undefined })
+    if (end !== 'gibbed') {
+      behind.bus.emit({ kind: 'dying', pig: lost.id, player: 0, voice: 0, wet: end === 'water', poisoned: false })
+    }
+    return behind
+  }
+
+  // exe: 0x4977D8..0x4977DF — the turn-end pass finds the acting side's own
+  // corpse in state 6 on dry ground and counts it in `[0x537F0C]`; with
+  // `[0x537F18]` and no foe dead, commiseration without a roll (0x49855F):
+  // British, file 15, line 5 (0x498CA4).
+  const land = lose('land')
+  expect(land.core.state.tally.losses).toBe(1)
+  expect(land.core.state.passTally.found).toBe(1)
+  expect(beginSarge(land.core)).toBe(true)
+  expect(said(land.heard)).toEqual(['Speech/Sku1/Sarge/SGEN1505.wav'])
+
+  // exe: 0x46F5DE..0x46F60D (`damage/dying-body.md` § State 6 ends with the
+  // body out of the sweeps) — a corpse whose feet come down in wet water
+  // marks itself, `[pig+0x233] = 1`, and starts dying, so the pass never
+  // finds it (§ The camera on a dying pig): a pig killed by a BLOW that ends
+  // in the water is a loss, not found, and no commiseration comes of it.
+  const water = lose('water')
+  expect(water.core.state.tally.losses).toBe(1)
+  expect(water.core.state.passTally.found).toBe(0)
+  expect(beginSarge(water.core)).toBe(false)
+  expect(said(water.heard)).toEqual([])
+
+  // exe: 0x467D10 → 0x4680E0(3) (`damage/remains.md` § Who calls it, and
+  // with which kind) — an
+  // overkill goes to the dispatcher at once, never in state 6 for the pass.
+  const gibbed = lose('gibbed')
+  expect(gibbed.core.state.tally.losses).toBe(1)
+  expect(gibbed.core.state.passTally.found).toBe(0)
+  expect(beginSarge(gibbed.core)).toBe(false)
 })
