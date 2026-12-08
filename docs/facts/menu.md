@@ -124,13 +124,50 @@
   between its screens, so only the plates turn over. BACK goes to the main
   menu, ESC's way off a screen with no parent of its own
   (`frontend/escape-and-pause.md`, 0x47ECC0). `ui/options.ts`.
-- `[gap]` **OPTIONS' CONTROLS and CREDITS bars are dark**, written in the
-  dark shade and choosing nothing, until the screens behind them are built:
-  CONTROLS the CONTROLLER SETUP (record 41; senyaak/pigs-of-worldwar#100),
-  CREDITS the CREDITS scroll (record 45; senyaak/pigs-of-worldwar#101), both
-  read in `frontend/options-family.md` and listed in
-  [frontend-options-and-escape.md](../todo/frontend-options-and-escape.md).
-  In the exe neither is dark.
+- `[gap]` **OPTIONS' CREDITS bar is dark**, written in the dark shade and
+  choosing nothing, until the CREDITS scroll behind it is built (record 45;
+  senyaak/pigs-of-worldwar#101), read in `frontend/options-family.md` and
+  listed in [frontend-options-and-escape.md](../todo/frontend-options-and-escape.md).
+  In the exe it is not dark.
+- `[exe]` **CONTROLS goes to CONTROLLER SETUP**, record 41, kind 15
+  (`frontend/controller-setup.md`). One poster, `pckey000..006`, at
+  (156 + scaleX(x), 25): it arrives 200 to the right, UNROLLS a frame a tick
+  with `Indu013` on frame 0, slides home once past frame 2 (gain 2, damping
+  11, cap 20) and shows its words on frame 6 (0x425114); it leaves the other
+  way, the words gone at once, out to 500 and rolled back up past 400 with
+  `Indu013` again (0x426304). The words: fetext 145 CONTROLLER SETUP and six
+  of the twelve rows, fetext 349..360, each with its key's name (fetext 361 +
+  the code's place in DirectInput's table 0x4C0110, else 458 UNKNOWN KEY) and,
+  from ACTION down, JOY BUTTON and the pad mask's lowest bit + 1 under it; all
+  centred in the exe's boxes, plain shade, riding the poster. The window keeps
+  the light (0x4280FA) and is not reset on the way in, the light is
+  (0x42DD97). UP and DOWN move the light, CLAMPED, with `click1` and `Indu013`
+  both, LEFT and RIGHT `click1` alone (0x42A140); the lit label blinks, 11
+  ticks off and 10 on (0x42DF0E). SELECT arms a CAPTURE (0x42CB02): every key
+  goes to it, ESC and RETURN too, the lit key blinks with its label, and after
+  a frame with no key down the lowest key down — or the pad's buttons, from
+  ACTION down — is bound; a key held elsewhere swaps into the old one's place
+  (the first such word, 12 and 13 passed over), a button mask into every
+  word that held it (0x42E100..0x42E305). ESC leaves for the MAIN MENU, not
+  OPTIONS: record 41's parent is no overlay link (0x47ED5F).
+  `lib/game/controllerSetup.ts`, `lib/game/controlBindings.ts`,
+  `ui/controllerSetup.ts`, the bindings in force `input/bindings.ts`.
+- `[gap]` **A rebound key does nothing yet**: the battle still drives on the
+  remake's own key map, not on the sixteen bindings, until the exe's default
+  keys are built — senyaak/pigs-of-worldwar#697 — and the pad's buttons not at
+  all until senyaak/pigs-of-worldwar#802. The bindings are kept for the session
+  only: the exe's ride the team's save (`+0x0E`, `+0x2E`), and so does the
+  exe's defect that a LOAD after any rebind keeps the rebound keys instead of
+  the saved ones (0x42C4E2), senyaak/pigs-of-worldwar#696. The rest of #100,
+  senyaak/pigs-of-worldwar#100.
+- `[gap]` **CONTROLLER SETUP's roll to frame 3** is not built: when widgets 1
+  and 2 stand on different frames the poster rolls to 3 and back to 6
+  (0x425139..0x425189), and what sets them is unread, senyaak/pigs-disasm#595.
+- `[play]` **CONTROLLER SETUP's pointer**, under the rule above that the mouse
+  works every menu: hovering a row walks the light to it, a click on the lit
+  row is SELECT, the wheel is UP and DOWN — the pointer's only way to the six
+  rows the window hides — and a click off the poster is ESC. The exe has no
+  pointer; this is the remake's.
 - `[exe]` **AUDIO opens VOLUME CONTROL OVER OPTIONS** — record 20, kind 7,
   linked by action 2 the way the pig menu is, so the machine stays, keeps
   updating, dims and is pulled UP to −180 while the `vol00` panel springs

@@ -5,8 +5,9 @@
 the e2e suite all call the same `press`/`release`/`tap`. **Never synthesise
 key events in a spec** — that tests a parallel path, and a broken keybinding
 would still pass. Use `e2e/controller.ts`. The one exception is a spec whose
-SUBJECT is the keyboard, and there is exactly one
-(`e2e/001/mapchain.spec.ts`); it says so in its own words.
+SUBJECT is the keyboard, and there are two: `e2e/001/mapchain.spec.ts`, and
+`e2e/001/controls.spec.ts`, whose capture binds a physical key; each says so
+in its own words.
 
 **ONE keydown is ONE action, and one action reaches ONE view.** Every view
 binds its own map on the same `window` gated on being the view that is up, and

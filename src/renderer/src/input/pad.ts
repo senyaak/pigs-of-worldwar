@@ -12,6 +12,7 @@
 // rule; a pad that has not answered by the main menu is not used until the
 // next visit, as in the exe.
 
+import type { ButtonMask } from '../../../lib/game/controlBindings'
 import type { StickAxis } from '../../../lib/game/stick'
 
 /** DirectInput's range for X and Y (0x44C79B, 0x44C7C2). */
@@ -66,4 +67,24 @@ export function readPad(): { x: StickAxis; y: StickAxis } | null {
   const pad = navigator.getGamepads()[chosen]
   if (pad === null || !pad.connected || pad.axes.length < 2) return null
   return { x: directInputAxis(pad.axes[0]), y: directInputAxis(pad.axes[1]) }
+}
+
+/** DirectInput's joystick state carries 32 buttons (`state+0x18`,
+ * `frontend/control-bindings.md`). */
+const BUTTONS = 32
+
+/**
+ * The chosen pad's buttons down, as the mask DirectInput's state holds: bit
+ * `n` for button `n` (0x44CA30..0x44CA3C). The browser's button index stands
+ * in for DirectInput's, as its stick does for X and Y. 0 with no pad.
+ */
+export function readButtons(): ButtonMask {
+  if (chosen === null) return 0
+  const pad = navigator.getGamepads()[chosen]
+  if (pad === null || !pad.connected) return 0
+  let mask = 0
+  pad.buttons.slice(0, BUTTONS).forEach((button, index) => {
+    if (button.pressed) mask = (mask | (1 << index)) >>> 0
+  })
+  return mask
 }
