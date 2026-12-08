@@ -14,6 +14,7 @@
 
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { AIM_UNITS } from './aim'
+import { GAUGE_FULL, launchSpeed } from './gauge'
 import type { Sink } from './waterSink'
 
 /** What one weapon throws. */
@@ -303,6 +304,19 @@ export interface Shot {
 }
 
 /**
+ * The speed a gun's round leaves at, in exe units a frame.
+ *
+ * The exe scales the speed by the power charge (`row.speed * charge >> 12`),
+ * and a gun's charge is not the 1 its press writes: the fire routine's arm
+ * for every gun hands `Pig::Fire` a full 0xFFF (0x493eec,
+ * `weapons/fire/gauge.md` § 2), and so does the SUPER GRENADE's fan
+ * (0x432F59, lib/game/bulletFan.ts) — the only other way a gun's round is
+ * made. Through the constructor's shift that is one short of the row: a 300
+ * row flies at 299 a frame, the 150 rows at 149 (`launchSpeed`, 0x432159).
+ */
+export const shotSpeed = (kind: Projectile): number => launchSpeed(kind.speed, GAUGE_FULL)
+
+/**
  * Fire one.
  *
  * `from` is the muzzle — the exe builds it off BONE 5 and the weapon's row of
@@ -312,12 +326,7 @@ export interface Shot {
  * angle in the engine's 4096-to-the-turn units, positive UP: the sights', or
  * the mount's barrel's.
  *
- * The exe scales the speed by the power charge (`row.speed * charge >> 12`),
- * and a gun's charge is not the 1 its press writes: the fire routine's arm
- * for every gun hands `Pig::Fire` a full 0xFFF (0x493eec,
- * `weapons/fire/gauge.md` § 2). So a gun takes the row's speed — whole here,
- * where the exe's rounding leaves it one short (299 of a 300 row) —
- * senyaak/pigs-of-worldwar#359.
+ * It leaves at `shotSpeed`.
  */
 export function fireShot(
   skill: number,
@@ -328,7 +337,7 @@ export function fireShot(
   const kind = projectileOf(skill)
   if (!kind) return null
   const pitch = (aim / AIM_UNITS) * 2 * Math.PI
-  const speed = fromExeSpeed(kind.speed)
+  const speed = fromExeSpeed(shotSpeed(kind))
   const flat = Math.cos(pitch) * speed
   return {
     id: 0,
@@ -389,7 +398,8 @@ export function bulletSize(kind: Projectile): number {
   return kind.kind === 40 ? 32 : 35
 }
 
-/** How far a bullet reaches before it expires, in world units — the speed and
- * the life multiplied, which is the only place a range exists. */
+/** How far a bullet reaches before it expires, in world units — the speed it
+ * leaves at (`shotSpeed`) and the life multiplied, which is the only place a
+ * range exists. */
 export const rangeOf = (kind: Projectile): number =>
-  fromExeSpeed(kind.speed) * kind.life * FRAME_SECONDS
+  fromExeSpeed(shotSpeed(kind)) * kind.life * FRAME_SECONDS

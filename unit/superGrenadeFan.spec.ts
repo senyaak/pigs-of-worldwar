@@ -153,9 +153,11 @@ test('R1: a 27 that bursts lets ten bullets go flat, evenly round, from where it
   const { bullets, thrower, at, shotEvents } = burstOne()
   const live = bullets.live()
   expect(live).toHaveLength(10)
-  // exe: weapons/missiles.md, 0x432F59 — charge 0xFFF, a gun's full speed
-  // (row 6 speed 300 a frame; lib/game/projectile.ts `fireShot`)
-  const speed = fromExeSpeed(projectileOf(PISTOL)?.speed ?? 0)
+  // exe: weapons/missiles.md, 0x432F59 — charge 0xFFF on row 6's 300 a frame,
+  // through the constructor's `300 * 0xFFF >> 12` (weapons/fire/gauge.md § 3,
+  // 0x432159): 299 a frame
+  expect(projectileOf(PISTOL)?.speed).toBe(300)
+  const speed = fromExeSpeed(299)
   live.forEach((shot, k) => {
     // exe: 0x432FEA — the pistol's round
     expect(shot.skill).toBe(PISTOL)

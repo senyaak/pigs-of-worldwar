@@ -239,10 +239,14 @@ test('R1 the 15 ROCKET in flight veers away and up, and flies on in a straight l
   expect(perFrame(shot.vx - before.vx)).toBeCloseTo(pushAt(256), 9)
   expect(perFrame(shot.vy - before.vy)).toBeCloseTo(-2 * pushAt(256), 9)
   expect(perFrame(shot.vz - before.vz)).toBeCloseTo(0, 9)
-  // …a path 13.2° aside and 24.6° up (the same note, flying level at 299 a
-  // frame; this engine's rocket leaves at the row's 300, senyaak/pigs-of-worldwar#359).
+  // …a path that push makes on a round flying level at 299 a frame
+  // (weapons/fire/gauge.md, 0x493eec and 0x432159): the note's "13.2° aside
+  // and 24.6° up", which it rounds from atan(70.4 / 299) = 13.25° and
+  // atan(140.8 / |(299, 70.4)|) = 24.62°.
   const degrees = (radians: number): number => (radians * 180) / Math.PI
-  expect(degrees(Math.atan2(shot.vx, shot.vz))).toBeCloseTo(13.2, 1)
+  expect(perFrame(before.vz)).toBeCloseTo(299, 9)
+  expect(degrees(Math.atan2(shot.vx, shot.vz))).toBeCloseTo(degrees(Math.atan2(pushAt(256), 299)), 9)
+  expect(degrees(Math.atan2(shot.vx, shot.vz))).toBeCloseTo(13.25, 2)
   expect(degrees(Math.atan2(-shot.vy, Math.hypot(shot.vx, shot.vz)))).toBeCloseTo(24.6, 1)
   // exe: row +0x24 is 0 (0x4C2784) — no gravity — and state 2 sets no
   // velocity: it keeps v + Δv for good, and does not go off (0x43849B).

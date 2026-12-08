@@ -251,11 +251,12 @@ test('fired through the real attack: it leaves at the bazooka’s speed and burs
   expect(launcher.fired).toEqual([LAUNCHER])
   // THE LAUNCH. exe: weapons/fire/fire-table-sized.md, the constructor's
   // `row.speed * charge >> 12` (0x432159) with row 0x4C24E0's 500 — the same
-  // gauge, the same speed as the bazooka's rocket at the same charge.
+  // gauge, the same speed as the bazooka's rocket at the same charge — a shift
+  // by 12, rounded toward zero (weapons/fire/gauge.md § 3, 0x432164..0x43216D).
   expect(launcher.gauge).toBeGreaterThan(0)
   expect(launcher.gauge).toBeLessThan(CHARGE / GAUGE_FULL)
   expect(launcher.gauge).toBe(bazooka.gauge)
-  expect(launcher.launch).toBeCloseTo(fromExeSpeed((500 * CHARGE) / GAUGE_FULL), 6)
+  expect(launcher.launch).toBeCloseTo(fromExeSpeed(Math.trunc((500 * CHARGE) / 4096)), 6)
   expect(launcher.launch).toBeCloseTo(bazooka.launch, 9)
   // THE FLIGHT. exe: weapons/fire/fire-table-sized.md, a2 = 2 — timed, never contact:
   // the rocket goes off the frame it lands, the launcher's grenade lands and keeps going.
