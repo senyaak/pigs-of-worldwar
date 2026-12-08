@@ -39,6 +39,7 @@ import { CAMPAIGN_LENGTH } from '../../../lib/game/missions'
 import { careerOf, stepOf } from '../../../lib/game/ranks'
 import { reportFailure } from '../failures/report'
 import { drawParticles, tickParticles } from './particles/list'
+import { FrontendKind } from './particles/kinds'
 
 /** fetext: record 10's own title, and 248 is `"MISSION "` — the panel's line. */
 const TITLE_TEXT = 45
@@ -381,7 +382,7 @@ export function initLoadScreen(handlers: {
     // own update and paints it over itself (ui/particles/list.ts).
     for (let i = 0; i < due; i++) {
       advance()
-      tickParticles({ settled: phase !== 'leaving', ambientSteam: false })
+      tickParticles({ settled: phase !== 'leaving', kind: FrontendKind.Load })
     }
     draw()
     const context = canvas.getContext('2d')

@@ -71,7 +71,8 @@ import {
   stepOf
 } from '../../../lib/game/ranks'
 import { reportFailure } from '../failures/report'
-import { drawParticles, loadParticles, spawnSteam, tickParticles } from './particles/list'
+import { drawParticles, loadParticles, spawnCoinTrail, spawnSteam, tickParticles } from './particles/list'
+import { FrontendKind } from './particles/kinds'
 import { SQUAD_STEAM } from './particles/steam'
 
 /** A piece of one of the board's lines: words, or one of the markup icons.
@@ -550,9 +551,9 @@ export function initPlayerScreen(handlers: {
    * archive, `promopnt` (docs/facts/frontend-particles.md); ours still
    * wears the `vp` coin at 80×80, `[CHECK — remake]`, until the coin moves
    * onto the frontend's particle list (ui/particles/list.ts), where the
-   * steam clouds already are. The sparkle trail and the machinery's sparks
-   * are read in full and not built — the disasm repo's frontend notes carry
-   * every table.
+   * steam clouds already are. Every tick, after its motion and its
+   * landing test, a coin leaves a SPARKLE behind it on that list
+   * (`spawnCoinTrail`, 0x4198E1..0x419928).
    */
   interface Coin {
     x: number
@@ -621,6 +622,9 @@ export function initPlayerScreen(handlers: {
       const target = coin.kind === 0 ? COIN_REST : { x: 320, y: 320 }
       ;[coin.x, coin.vx] = glide(coin.x, coin.vx, target.x)
       ;[coin.y, coin.vy] = glide(coin.y, coin.vy, target.y)
+      // The trail: one sparkle round the coin's new point, the tick it lands
+      // or leaves included — the exe spawns it after the test either way.
+      spawnCoinTrail(coin.x, coin.y)
       if (coin.kind === 0 && coin.x === COIN_REST.x && coin.y === COIN_REST.y) {
         tokens++
         bank.play('COINFLIP', { gain: 1 })
@@ -1271,10 +1275,17 @@ export function initPlayerScreen(handlers: {
     if (career.state() === 'open') career.tick()
     // The particle pump, after the screen's own update (0x42766F). An overlay
     // leaving leaves the flag clear as well (0x42A27A on the overlay's walk).
+    // The kind is the deepest overlay's (0x419520): the pig menu's 6 and
+    // CAREER PATH's 13 glint nowhere, the squad's own 5 at its points.
     tickParticles({
       settled:
         driveOn.phase() !== 'leaving' && driveOn.phase() !== 'gone' && menu.state() !== 'leaving',
-      ambientSteam: false
+      kind:
+        career.state() === 'open'
+          ? FrontendKind.CareerPath
+          : menu.state() !== 'closed'
+            ? FrontendKind.PigMenu
+            : FrontendKind.Player
     })
     dim = Math.max(0, Math.min(DIM_TICKS, dim + (overlaid() ? 1 : -1)))
     if (spent && --spent.ticks <= 0) spent = null
