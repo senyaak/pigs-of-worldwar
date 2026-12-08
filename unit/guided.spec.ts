@@ -208,6 +208,121 @@ test('the walk keys fly it 0x40 a frame: UP noses it down, LEFT adds to the yaw'
   expect(guided.state().missile!.yaw).toBe(held.yaw)
 })
 
+// ——— #409: the order within a frame. The game logic runs first (0x47FB35)
+// and the pad turns the angles there (0x494888..0x4948E9); then the world
+// step (0x47FBD4) runs the physics (0x4A8945), which moves the missile by the
+// velocity the LAST frame's state 4 set, and only then does state 4 set the
+// velocity along the new angles (0x436AAB) (`weapons/fire/projectile-pose.md`
+// § The order within a frame). ———
+
+/** The unit vector `aim` sets the velocity along: pitch up-positive, yaw
+ * forward `(cos a, sin a)` on game x and z, y down. */
+const along = (pitch: number, yaw: number): { x: number; y: number; z: number } => {
+  const p = (pitch * 2 * Math.PI) / 4096
+  const a = (yaw * 2 * Math.PI) / 4096
+  return { x: Math.cos(a) * Math.cos(p), y: -Math.sin(p), z: Math.sin(a) * Math.cos(p) }
+}
+
+/** One frame of an unobstructed missile: the way it moved over the frame, a
+ * unit vector, and its angles after it. */
+const stepOnce = (guided: ReturnType<typeof rig>['guided'], frame: () => void) => {
+  const before = guided.state().missile!
+  frame()
+  const after = guided.state().missile!
+  const moved = { x: after.x - before.x, y: after.y - before.y, z: after.z - before.z }
+  const length = Math.hypot(moved.x, moved.y, moved.z)
+  return {
+    moved: { x: moved.x / length, y: moved.y / length, z: moved.z / length },
+    length,
+    after
+  }
+}
+
+const expectAlong = (
+  moved: { x: number; y: number; z: number },
+  direction: { x: number; y: number; z: number }
+): void => {
+  expect(moved.x).toBeCloseTo(direction.x, 9)
+  expect(moved.y).toBeCloseTo(direction.y, 9)
+  expect(moved.z).toBeCloseTo(direction.z, 9)
+}
+
+test('#409 R1 a key pressed on frame n first turns the path on frame n + 1', { tag: '@nodata' }, () => {
+  const [pig] = field({ x: 0, z: 0 })
+  const { guided, frame } = rig([pig])
+  guided.launch(pig, AIM_45)
+  // Straight for three frames.
+  for (let k = 0; k < 3; k++) frame()
+  const { pitch, yaw } = guided.state().missile!
+  // LEFT, +0x40 on the yaw a frame (0x4948C7), pressed on frame n.
+  guided.steer(keys(0, -1))
+  const n = stepOnce(guided, frame)
+  // exe: 0x494888 — the pad turns the angles in the game logic, first…
+  expect(n.after.yaw).toBe((yaw + STEER) & 0xfff)
+  // exe: 0x4A8930, 0x436A87 — …and the physics then moves it by the
+  // velocity the last frame set, along the angles BEFORE the turn.
+  expectAlong(n.moved, along(pitch, yaw))
+  // exe: 0x436AAB — state 4 sets the velocity along the turned angles last.
+  expectAlong(
+    { x: n.after.vx / LAUNCH_SPEED, y: n.after.vy / LAUNCH_SPEED, z: n.after.vz / LAUNCH_SPEED },
+    along(pitch, yaw + STEER)
+  )
+  // exe: the same — frame n + 1 moves along the angles frame n turned to.
+  const next = stepOnce(guided, frame)
+  expectAlong(next.moved, along(pitch, yaw + STEER))
+  expect(next.after.yaw).toBe((yaw + 2 * STEER) & 0xfff)
+  // UNCHANGED — exe: 0x436AAB, the speed [+0x8C] = 249 a frame.
+  expect(n.length).toBeCloseTo(LAUNCH_SPEED, 6)
+  expect(next.length).toBeCloseTo(LAUNCH_SPEED, 6)
+})
+
+test('#409 R1 a key let go on frame m: frame m still carries the last turn, straight from m + 1', { tag: '@nodata' }, () => {
+  const [pig] = field({ x: 0, z: 0 })
+  const { guided, frame } = rig([pig])
+  guided.launch(pig, AIM_45)
+  frame()
+  // UP held, −0x40 on the pitch a frame (0x49489D), for three frames.
+  guided.steer(keys(1, 0))
+  let last = stepOnce(guided, frame)
+  for (let k = 0; k < 2; k++) last = stepOnce(guided, frame)
+  const { pitch, yaw } = last.after
+  // Let go on frame m: no turn (0x494888 tests the bits, none are down).
+  guided.steer(keys(0, 0))
+  const m = stepOnce(guided, frame)
+  expect(m.after.pitch).toBe(pitch)
+  // exe: 0x4A8930, 0x436A87 — frame m moves by the velocity frame m − 1 set,
+  // along the angles of its turn: a turn on from frame m − 1's own movement.
+  expectAlong(m.moved, along(pitch, yaw))
+  expectAlong(last.moved, along(pitch + STEER, yaw))
+  // exe: the same — from frame m + 1 the path is straight.
+  const after = stepOnce(guided, frame)
+  expectAlong(after.moved, m.moved)
+})
+
+test('#409 R2 what it reports it MOVED by is the velocity the frame before set', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/projectile-pose.md, 0x436163..0x436297 — the body is
+  // turned to the frame's movement, which is the last frame's velocity
+  // (0x4A8930) while state 4 has already set the new one (0x436AAB): the
+  // draw turns the nose by `mx`, `my`, `mz` (lib/game/engine.ts).
+  const [pig] = field({ x: 0, z: 0 })
+  const { guided, frame } = rig([pig])
+  guided.launch(pig, AIM_45)
+  // Before its first frame: the launch's velocity, which that frame moves it
+  // by (the constructor, 0x43238E).
+  const born = guided.state().missile!
+  expect([born.mx, born.my, born.mz]).toEqual([born.vx, born.vy, born.vz])
+  guided.steer(keys(0, 1))
+  for (let k = 0; k < 3; k++) {
+    const before = guided.state().missile!
+    frame()
+    const now = guided.state().missile!
+    expect(now.mx).toBeCloseTo(now.x - before.x, 9)
+    expect(now.my).toBeCloseTo(now.y - before.y, 9)
+    expect(now.mz).toBeCloseTo(now.z - before.z, 9)
+    expect([now.mx, now.my, now.mz]).toEqual([before.vx, before.vy, before.vz])
+  }
+})
+
 test('R1 the stick turns it by half its bytes: +Y/2 on the pitch, −X/2 on the yaw', { tag: '@nodata' }, () => {
   // exe: weapons/missiles.md, frontend/analog-input.md, 0x4947FB..0x494831 —
   // each byte halved, rounded toward zero; 0x494900..0x494915 the

@@ -13,6 +13,9 @@
 // - the walk keys fly it, 0x40 of a turn (5.6°) a frame on either axis: UP
 //   noses it down, DOWN noses it up, LEFT and RIGHT turn it. Its nose never
 //   goes vertical (`pitchBy`);
+// - its path follows the steering a frame late: a frame moves it by the
+//   velocity the frame before set, and only then is the velocity set along
+//   the angles this frame turned (`step`);
 // - with no walk key down, a joystick's stick flies it instead, half its
 //   bytes a frame — back noses it up, right turns it right (`stickTurn`);
 // - it goes off on whatever it touches — the ground, a pig, a box, a crate —
@@ -199,6 +202,12 @@ interface Missile {
    * 4096ths — `[+0x90]` and `[+0x94]`. */
   pitch: number
   yaw: number
+  /** The velocity its latest frame moved it by — the one the frame before
+   * set — or, before its first frame, the launch's, which that frame will
+   * move it by. What its nose is turned to (lib/game/flightFacing.ts). */
+  mx: number
+  my: number
+  mz: number
   /** The state timer, counted up first thing every frame (0x436944). */
   timer: number
   /** The frames of flight it has, `[+0xB8]`. */
@@ -218,6 +227,11 @@ export interface GuidedState {
     vx: number
     vy: number
     vz: number
+    /** The velocity its latest frame moved it by (`Missile.mx`): while a
+     * key turns it, one frame's turn behind `vx`, `vy`, `vz`. */
+    mx: number
+    my: number
+    mz: number
     pitch: number
     yaw: number
     timer: number
@@ -325,13 +339,21 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
     return false
   }
 
-  /** One exe frame: the pad, state 4, the physics step and what it meets. */
+  /**
+   * One exe frame: the pad, the physics step and what it meets, then state 4.
+   * The order is the exe's frame (`weapons/fire/projectile-pose.md` § The
+   * order within a frame): the game logic first (0x47FB35), where the pad
+   * turns the angles (0x494888..0x4948E9); then the world step (0x47FBD4),
+   * whose physics (0x4A8945) moves it by the velocity it HAS — the one the
+   * last frame's state 4 set — before the update's state 4 sets it along the
+   * angles just turned (0x436AAB). So a turn first shows in the next frame's
+   * movement.
+   */
   const step = (one: Missile): void => {
     one.timer += 1
     const turn = flyTurn(held)
     if (turn.pitch !== 0) one.pitch = pitchBy(one.pitch, turn.pitch)
     if (turn.yaw !== 0) one.yaw = yawBy(one.yaw, turn.yaw)
-    aim(one)
     // The fuse (0x436AB0).
     if (one.timer > one.fuse) {
       blow(one)
@@ -339,6 +361,9 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
     }
     // The integrator, in pieces no longer than a lob's so a frame of 249
     // cannot carry it through a pig or a wall (lib/game/lobs.ts, `LOB_STEP`).
+    one.mx = one.vx
+    one.my = one.vy
+    one.mz = one.vz
     const pieces = Math.max(1, Math.ceil(LAUNCH_SPEED / LOB_STEP))
     for (let piece = 0; piece < pieces; piece++) {
       one.x += one.vx / pieces
@@ -346,6 +371,7 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       one.z += one.vz / pieces
       if (touch(one)) return
     }
+    aim(one)
   }
 
   return {
@@ -365,6 +391,9 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
         vx: 0,
         vy: 0,
         vz: 0,
+        mx: 0,
+        my: 0,
+        mz: 0,
         pitch: wrap(Math.round(angle)),
         yaw: yawOfHeading(pig.heading),
         timer: 0,
@@ -372,7 +401,12 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
         by: pig.id,
         struck: false
       }
+      // The constructor sets the velocity along the launch angles (0x43238E):
+      // what the first frame moves it by.
       aim(missile)
+      missile.mx = missile.vx
+      missile.my = missile.vy
+      missile.mz = missile.vz
       held = LET_GO
       carry = 0
       emit({ kind: 'fired', skill: SKILL.GUIDED_MISSILE })
@@ -415,6 +449,9 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
             vx: missile.vx,
             vy: missile.vy,
             vz: missile.vz,
+            mx: missile.mx,
+            my: missile.my,
+            mz: missile.mz,
             pitch: missile.pitch,
             yaw: missile.yaw,
             timer: missile.timer,

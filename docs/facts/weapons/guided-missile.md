@@ -99,14 +99,18 @@ it (`three/battle/watch.ts`).
   places by it — is turned to that frame's movement
   (`weapons/fire/projectile-pose.md`, 0x4361F2..0x436297; the draw
   0x45E1FA..0x45E246). `lib/game/flightFacing.ts`, `three/noseAlong.ts`.
-- `[gap]` **Its path trails the steering by a frame.** The exe's frame turns
-  the angles first (the pad, 0x494888..0x4948E9), then moves the missile by
-  the velocity the last frame set, and sets the new one last (0x4A8930,
-  0x436A87; `weapons/fire/projectile-pose.md` § The order within a frame), so
-  while a walk key is held its path, and the nose that follows it, is one
-  frame's turn (5.6°) behind the steering. The remake's flight moves it along
-  the angles it has just turned to (`lib/game/guided.ts`, `step`)
-  ([#409](https://github.com/senyaak/pigs-of-worldwar/issues/409)).
+- `[exe]` **Its path trails the steering by a frame.** The exe's frame runs
+  the game logic first (0x47FB35), where the pad turns the angles
+  (0x494888..0x4948E9); then the world step (0x47FBD4), whose physics
+  (0x4A8945) moves the missile by the velocity the last frame set, and only
+  then does state 4 set the new one along the turned angles (0x436AAB;
+  `weapons/fire/projectile-pose.md` § The order within a frame). So a key
+  pressed on one frame first bends the path on the next, and the frame a key
+  is let go still moves along the last turn; the path is straight from the
+  frame after. While a walk key is held its path, and the nose that follows
+  it, is one frame's turn (5.6°) behind the angles. `step` in
+  `lib/game/guided.ts`; the drawn flight carries the movement (`GuidedShot`,
+  `lib/game/snapshot.ts`).
 - `[exe]` **Its burst is row 16**, not the grenade's fireball: effect 0x48
   (0x433133) reads parameter row 16, a fan of seven rust smoke jets on the
   first frame, six puffs on the third and six dark particles on the ninth
