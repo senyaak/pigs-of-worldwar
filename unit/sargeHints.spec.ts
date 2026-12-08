@@ -190,3 +190,30 @@ test('the gate is the computer side down to its LAST pig on the map', { tag: '@n
   announceTurn(theirs.core)
   expect(hints(theirs.heard)).toEqual([])
 })
+
+test('with SPEECH off or a line of his still playing, no hint and no latch', { tag: '@nodata' }, () => {
+  // exe: turns/sarge-turn-start.md, 0x497FCE — the sound manager's byte
+  // `[[0x51BBD4]+0x18]` clear leaves the whole arm; it is the pause menu's
+  // SPEECH switch (frontend/escape-and-pause.md, written at 0x4923E1 and
+  // 0x492529). 0x497FDC — `0x43BB10() == 3`, a line of his still playing,
+  // leaves it the same way. Both come before anything is looked at or rolled.
+  let draws = 0
+  const roll = (): number => {
+    draws += 1
+    return 0.5
+  }
+  const { core, heard } = bench([carrier(MARKER, 8, 'GR_ME')], roll)
+  core.state.speechOn = false
+  announceTurn(core)
+  core.state.speechOn = true
+  core.state.sargeSpeaking = true
+  announceTurn(core)
+  expect(hints(heard)).toEqual([])
+  expect(draws).toBe(0)
+  expect(core.state.sargeHints).toEqual({ lyingAbout: false, promotion: false })
+  // …so the hint owed is said its first time on the turn he is quiet at.
+  core.state.sargeSpeaking = false
+  announceTurn(core)
+  expect(hints(heard)).toEqual([SARGE_LYING_ABOUT])
+  expect(core.state.sargeHints.lyingAbout).toBe(true)
+})

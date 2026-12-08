@@ -40,10 +40,16 @@ section numbers are the builder's argument; the file is one higher
 - **A hint said is the turn's one remark**: the goad is not looked at
   (0x498166). `lib/game/battle/handover.ts`, `announceTurn`. `[exe]`
 
-- **Two gates of the arm are read and not applied**: a sergeant line still
-  playing (`0x43BB10() == 3`, 0x497FDC) and the sound manager's byte that the
-  pig's own line builder refuses on too (0x497FCE, 0x43AF9B). The engine has
-  no speech, the reason the crate lines give (`lib/game/scenery.ts`). `[exe]`
+- **Not a word of the arm with SPEECH off, or while he is still talking.**
+  Two gates leave the whole arm before anything is looked at or rolled: the
+  sound manager's byte `[[0x51BBD4]+0x18]` clear (0x497FCE), which is the
+  pause menu's SPEECH switch (written 0 at 0x4923E1 and 1 at 0x492529,
+  `frontend/escape-and-pause.md`), and a line of his still playing
+  (`0x43BB10() == 3`, 0x497FDC). Neither hint nor its latch, nor the goad: a
+  hint owed waits for a turn he is quiet at. The renderer hands both to the
+  rules once a frame (`setSpeechOn`, `setSargeSpeaking`);
+  `lib/game/battle/handover.ts`, `announceTurn`; `unit/sargeHints.spec.ts`.
+  `[exe]`
 
 - `[gap]` **The goad does not follow this arm yet.** `sargeAtTurnStart` was
   built on the reading that the exe says it over the computer's turn, kind 2
@@ -55,4 +61,5 @@ section numbers are the builder's argument; the file is one higher
   file 04 also wants the computer's first side down to two pigs or fewer on
   the map with one gone (0x49818B, 0x49819B), file 02 the player's own side
   with three or more gone (0x498215). Nor is the goad kept off the training
-  ground or a game of more than one player.
+  ground or a game of more than one player —
+  [#752](https://github.com/senyaak/pigs-of-worldwar/issues/752).

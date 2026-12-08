@@ -264,11 +264,11 @@ export interface HintField {
  * the gate is passed and neither first time is said, whether or not either
  * flag is up (0x498129), so the stream is touched in the exe's order.
  *
- * Two gates of the arm are READ AND NOT APPLIED, for the reason
- * lib/game/scenery.ts gives for the crate lines: the engine has no speech.
- * They are a sergeant line still playing (`0x43BB10() == 3`, 0x497FDC) and
- * the sound manager's own byte that the pig's line builder refuses on too
- * (`[[0x51BBD4]+0x18]`, 0x497FCE, 0x43AF9B).
+ * Two gates over the WHOLE arm, the goad's included, are the caller's
+ * (lib/game/battle/handover.ts, `announceTurn`): the sound manager's SPEECH
+ * byte clear (`[[0x51BBD4]+0x18]`, 0x497FCE — the pause menu's switch,
+ * written at 0x4923E1 and 0x492529) and a sergeant line still playing
+ * (`0x43BB10() == 3`, 0x497FDC). Either one and this is not called at all.
  */
 export function sargeHint(field: HintField, latches: HintLatches, roll: () => number): SargeLine | null {
   if (!field.ours || field.players !== 1 || field.training) return null

@@ -187,6 +187,11 @@ export interface BattleState {
   /** Whether the SERGEANT is still talking — the scene's poll, the same road
    * the firing bark's takes (contracts/sound.ts). */
   sargeSpeaking: boolean
+  /** Whether SPEECH is switched on — the pause menu's switch, the sound
+   * manager's byte `[[0x51BBD4]+0x18]` (written 0 and 1 by the pause's two arms,
+   * 0x4923E1 and 0x492529, `frontend/escape-and-pause.md`). The scene's poll,
+   * like the one above. */
+  speechOn: boolean
   /** Whether the JETPACK had the acting pig as of the last frame — the frame
    * it stops is the frame the walk gets it back (lib/game/battle/ride.ts). */
   riding: boolean
@@ -243,6 +248,7 @@ export const createState = (
   sargeHints: noHints(),
   sarge: null,
   sargeSpeaking: false,
+  speechOn: true,
   riding: false,
   bootsFor: 0,
   press: null
