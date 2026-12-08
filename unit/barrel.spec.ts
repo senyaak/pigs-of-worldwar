@@ -10,6 +10,7 @@ import { test, expect } from '@playwright/test'
 import {
   CARRIER_CLEAR_FRAMES,
   barrelBearing,
+  barrelHinge,
   barrelModels,
   barrelOf,
   barrelOfRecord,
@@ -114,6 +115,29 @@ test.describe('where it hangs, and where its tip is', () => {
     expect(at.z).toBeCloseTo(0)
     // Y counts DOWN: 96 up from a centre at −1000.
     expect(at.y).toBeCloseTo(-1000 - 96)
+  })
+
+  test("the hinge is the row's forward and up through the carrier, and a tilt does not move it", { tag: '@nodata' }, () => {
+    // exe: objects/barrels.md — attach 0x43E7B0 puts the barrel's body at the
+    // carrier's position plus its matrix times (forward, up, 0); the tilt only
+    // turns it (0x43EA16..0x43EAF6). PILLBAR, row 2: 320 forward, 96 up.
+    const pillbox = rowOf(barrelOf('building', 4))
+    const hinge = barrelHinge(CENTRE, 0, pillbox, LEVEL)
+    expect(hinge.x).toBeCloseTo(320)
+    expect(hinge.y).toBeCloseTo(-1000 - 96)
+    expect(hinge.z).toBeCloseTo(0)
+    // …and the tip is the tip's 150 down the barrel from it, whatever the tilt.
+    for (const tilt of [0, 0x200, -0x200]) {
+      const tip = barrelTip(CENTRE, 0.4, pillbox, tilt, LEVEL)
+      const turned = barrelHinge(CENTRE, 0.4, pillbox, LEVEL)
+      expect(Math.hypot(tip.x - turned.x, tip.y - turned.y, tip.z - turned.z)).toBeCloseTo(150)
+    }
+    // A TANK's on a hull pitched nose-up turns up with the hull (0x43E916).
+    const tank = rowOf(barrelOf('vehicle', 3))
+    const pitched = barrelHinge(CENTRE, 0, tank, { pitch: 0x100, roll: 0 })
+    const level = barrelHinge(CENTRE, 0, tank, LEVEL)
+    expect(Math.hypot(pitched.x - level.x, pitched.y - level.y)).toBeGreaterThan(10)
+    expect(Math.hypot(pitched.x - CENTRE.x, pitched.y - CENTRE.y)).toBeCloseTo(Math.hypot(216, 128))
   })
 
   test('a tilt lifts the tip about the hinge, and the hinge stays', { tag: '@nodata' }, () => {
