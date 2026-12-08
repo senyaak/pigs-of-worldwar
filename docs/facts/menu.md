@@ -155,8 +155,8 @@
   they start on the engine's own levels and MODE on STEREO. Not built either:
   the frontend's cold start handing the engine 80 / 80 / STEREO / speech on
   (0x426E05) and re-entry handing it the team's bytes TIMES EIGHT (0x426E43),
-  senyaak/pigs-of-worldwar#NEW-COLD; and what MODE does to the sound at all
-  (engine `+0x16`, 0x43DF20), senyaak/pigs-disasm#NEW-MODE — it is shown and
+  senyaak/pigs-of-worldwar#805; and what MODE does to the sound at all
+  (engine `+0x16`, 0x43DF20), senyaak/pigs-disasm#582 — it is shown and
   kept, and changes nothing heard.
 - `[play]` **VOLUME CONTROL's pointer**, under the rule above that the mouse
   works every menu: hovering lights a row a tick at a time, a click on MODE
