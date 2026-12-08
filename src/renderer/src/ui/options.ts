@@ -16,10 +16,9 @@
 //
 // **AUDIO opens VOLUME CONTROL OVER this screen** — action 2, the overlay
 // link: the machine stays, dims and is pulled up while the panel rises
-// (ui/volumeControl.ts). **CONTROLS goes to CONTROLLER SETUP**, record 41
-// (action 1, a plain navigation; ui/controllerSetup.ts). **CREDITS is dark**
-// until the screen behind it is built: a bar with nothing behind it is
-// written in the font's dark shade and does not choose (docs/facts/menu.md).
+// (ui/volumeControl.ts). **CONTROLS goes to CONTROLLER SETUP**, record 41,
+// and **CREDITS to CREDITS**, record 45 — both action 1, a plain navigation
+// (ui/controllerSetup.ts, ui/credits.ts).
 
 import { byId } from './dom'
 import { feText, initBarScreen } from './barScreen'
@@ -46,6 +45,8 @@ export function initOptions(handlers: {
   onBack: () => void
   /** CONTROLS — record 41, CONTROLLER SETUP (ui/controllerSetup.ts). */
   onControls: () => void
+  /** CREDITS — record 45 (ui/credits.ts). */
+  onCredits: () => void
 }): OptionsScreen {
   const canvas = byId<HTMLCanvasElement>('options-screen')
   const volume = initVolumeControl(canvas)
@@ -58,7 +59,7 @@ export function initOptions(handlers: {
     bars: [
       { label: () => feText(AUDIO_TEXT), enabled: () => true, choose: () => volume.open() },
       { label: () => feText(CONTROLS_TEXT), enabled: () => true, choose: handlers.onControls },
-      { label: () => feText(CREDITS_TEXT), enabled: () => false }
+      { label: () => feText(CREDITS_TEXT), enabled: () => true, choose: handlers.onCredits }
     ],
     overlay: volume
   })

@@ -305,7 +305,7 @@ test('PROVING GROUND is drawn whole on the third plate', async ({ app }) => {
   expect(app.errors()).toEqual([])
 })
 
-test('OPTIONS opens on a real click: AUDIO and CONTROLS live, CREDITS dark', async ({ app }) => {
+test('OPTIONS opens on a real click: AUDIO, CONTROLS and CREDITS live', async ({ app }) => {
   const { page } = app
   // The menu settled with its light on the top bar, so the click below has a
   // walk to make (`lightBar` waits out the entrance and the flip).
@@ -336,35 +336,31 @@ test('OPTIONS opens on a real click: AUDIO and CONTROLS live, CREDITS dark', asy
   await nudge(page, 'menuUp', 'options')
   expect(await selection(page, 'options'), 'up from the top wraps to the bottom').toBe(2)
 
-  // DARK, on the canvas: a bar with nothing behind it is written in the dark
-  // shade whether it is lit or not, so CREDITS' plate reads the same with the
-  // light on it and off it — where a live bar's letters change shade
-  // (CHARS2 to CHARS2L, 0x428DBD; the PROVING GROUND spec above), which
-  // AUDIO's and CONTROLS' do now that VOLUME CONTROL and CONTROLLER SETUP are
-  // behind them.
-  const creditsPlate = await plateOf(page, 'options', 2)
-  await lightBar(page, 'CREDITS', 'options')
-  const lit = await settledBand(page, 'options', creditsPlate)
-  await lightBar(page, 'AUDIO', 'options')
-  const unlit = await settledBand(page, 'options', creditsPlate)
-  expect(changedColumns(unlit, lit, creditsPlate.width).right, 'CREDITS stays dark when lit').toBe(-1)
-  const controlsPlate = await plateOf(page, 'options', 1)
-  const controlsUnlit = await settledBand(page, 'options', controlsPlate)
-  await lightBar(page, 'CONTROLS', 'options')
-  const controlsLit = await settledBand(page, 'options', controlsPlate)
-  expect(changedColumns(controlsUnlit, controlsLit, controlsPlate.width).right, 'CONTROLS is live: lit, its letters lighten').toBeGreaterThan(-1)
-  await lightBar(page, 'CREDITS', 'options')
+  // LIVE, on the canvas: a bar with a screen behind it is written in the
+  // light shade when it is lit (CHARS2 to CHARS2L, 0x428DBD; the PROVING
+  // GROUND spec above), and all three have one now — VOLUME CONTROL, CONTROLLER
+  // SETUP and CREDITS. In the exe none of the three is dark.
+  for (const [row, label] of [[1, 'CONTROLS'], [2, 'CREDITS']] as const) {
+    const plate = await plateOf(page, 'options', row)
+    await lightBar(page, 'AUDIO', 'options')
+    const unlit = await settledBand(page, 'options', plate)
+    await lightBar(page, label, 'options')
+    const lit = await settledBand(page, 'options', plate)
+    expect(changedColumns(unlit, lit, plate.width).right, `${label} is live: lit, its letters lighten`).toBeGreaterThan(-1)
+  }
 
-  // …and choosing CREDITS, by key or by a real click, goes nowhere.
-  await tap(page, 'menuSelect')
-  await expect(page.locator('#options'), 'CREDITS leads nowhere yet').toBeVisible()
+  // A real click on CREDITS walks the light there and opens record 45 (action
+  // 1, `frontend/menus.js`, record 2 item 2); its SELECT comes back
+  // (0x42D790; the whole screen is e2e/001/credits.spec.ts).
   const audioRow = await rowOnPage(page, 'options', 0)
   await page.mouse.move(audioRow.x, audioRow.y)
   await expect.poll(() => selection(page, 'options'), { message: 'hover on AUDIO' }).toBe(0)
   const credits = await rowOnPage(page, 'options', 2)
   await page.mouse.click(credits.x, credits.y)
-  await expect.poll(() => selection(page, 'options'), { message: 'the click walks to CREDITS' }).toBe(2)
-  await expect(page.locator('#options'), 'a dark bar leads nowhere').toBeVisible()
+  await expect(page.locator('#credits'), 'the click on CREDITS opens it').toBeVisible()
+  await page.mouse.move(0, 0)
+  await tap(page, 'menuSelect')
+  await expect(page.locator('#options'), 'SELECT on CREDITS comes back').toBeVisible()
 
   // Off the rows, so a parked pointer pulls no light on the menu, then BACK:
   // ESC on a screen with no parent of its own goes to record 1, the main menu
