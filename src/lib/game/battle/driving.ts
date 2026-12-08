@@ -135,7 +135,7 @@ export const drivePig = (
   )
   // …and in the air it BOWLS OVER whoever it lands on, its own jump included
   // (lib/game/tumble.ts `barge`).
-  if (state.loco.airborne !== null) tumbles.barge(acting, state.loco.heading)
+  if (state.loco.airborne !== null) tumbles.barge(acting, state.loco)
   state.jumpRequested = false
   // …and the DOOR overrules all of it. The exe adds its own step to the body's
   // position every frame the clip runs (0x46e1a1), after the movement update

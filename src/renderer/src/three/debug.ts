@@ -454,7 +454,7 @@ export interface DebugParts {
    * nothing else a spec can reach flings anybody but the acting pig on
    * demand. Returns who was thrown and from where, or null on a one-pig
    * map. */
-  flingOther: (speed?: number) => { pig: number; x: number; z: number } | null
+  flingOther: (speed?: number, spin?: number) => { pig: number; x: number; z: number } | null
   /** Bring this pig down with nobody's blow behind it: the turn is not spent, so
    * a paint spec can look at the empty spot from the view it had
    * (e2e/002/proving-dummies.spec.ts). */
@@ -535,7 +535,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       nodeAt: (id: number) => {
         const node = squad.of(id)?.node
         return node
-          ? { x: node.position.x, y: node.position.y, z: node.position.z }
+          ? { x: node.position.x, y: node.position.y, z: node.position.z, yaw: node.rotation.y }
           : null
       },
       /** What the acting pig is carrying, in the order it picked things up:

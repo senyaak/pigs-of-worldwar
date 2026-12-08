@@ -29,6 +29,36 @@
   (0x4aa08f) before it charges the flat four points (0x4aa0a4); the ladder
   above runs after it. At 200 or under the arm does nothing at all, so a soft
   landing has only the ladder's thud.
+- `[exe]` **A pig a blast throws spins about its own axis**
+  (`movement/flight-spin.md`, `lib/game/spin.ts`). `[play]`: "Летящая свинья
+  вроде ещё крутится вокруг своей оси." The blast's sweep gives the pig a spin
+  of twice the truncated length of the velocity it adds, in 4096ths of a turn
+  a frame, its sign a coin off the battle's stream (0x40A3B1..0x40A414); a
+  second blast adds its own. Every frame the pig is FLYING its facing moves by
+  the spin (0x46EACA), every contact in flight halves it toward zero — the
+  ground, a roof, an object, a pig it bowls over (0x47724B..0x47725C,
+  0x4776D2..0x4776DF) — and the settle that ends the flight zeroes it
+  (0x471600); a landing the wall throws back out does not settle, so the
+  halved spin flies on. A grenade under the trotters gives 346, about 30° a
+  frame. A blade's, a bullet's or a wall's throw has none, an airship's drop
+  turns only after its first touch, and a corpse a blast pushes is not spun:
+  in the exe a dead pig never flies, and only the flying arm turns it. The camera on a thrown pig aims at where it is, never at
+  its facing (`weapons/fire/shot-camera-modes.md`, 0x4A11E0;
+  `weapons/fire/follow-camera.md`, 0x4A1764), so the spin turns no camera.
+- `[gap]` **A flight that meets an object's side stalls against it instead of
+  bouncing off** (`lib/game/locomotion.ts` `fly`; #771). In the exe the
+  meeting is a contact the pig's own methods answer (`movement/pig-contact.md`):
+  a body at rest through slot 9 with the pig's pair squared
+  (0x411CC2..0x411D1F, 0x411652..0x4116AF), a building with its own 0.6 / 0.4
+  (0x412070), and the pig comes off the face. Here the step is refused, and
+  the pig hangs there until it clears the thing or comes down beside it. Its
+  spin is halved once, at the meeting: every contact in flight halves it
+  (0x4776D2..0x4776DF), and the exe's bounce is one contact, so one halving is
+  what that bounce gives; the frames of the stall are not contacts.
+- `[gap]` **Two other turns in flight are not built**
+  (`movement/flight-spin.md` § The other turns): a MAD pig thrown out of a wall
+  faces the way it was thrown (0x46FCAB, #537), and a flying pig landing on
+  another is turned by up to 255/4096 (0x47781D..0x47785F, #769).
 - `[gap]` **The fall gate is not truncated here.** `FALL_GATE` compares the
   full speed, where the arm truncates it first (0x4aa01e), so an arrival
   between 200 and 201 hurts, and sounds, here and not in the original.
