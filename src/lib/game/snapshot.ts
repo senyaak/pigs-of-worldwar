@@ -120,10 +120,11 @@ export interface FlightShot {
   sinking: boolean
 }
 
-/** A LOB in the air: a flight, and the pose it was born in, which the draw
- * turns its model by (lib/game/projectilePose.ts). */
+/** A LOB in the air: a flight, and the pose the draw turns its model by
+ * (lib/game/projectilePose.ts). */
 export interface LobShot extends FlightShot {
-  /** The constructor's pitch and yaw, 4096ths (0x432371). */
+  /** The constructor's pitch and yaw, 4096ths (0x432371) — or none, for a
+   * laid charge that has come down (`lobPose`). */
   pose: BirthPose
 }
 

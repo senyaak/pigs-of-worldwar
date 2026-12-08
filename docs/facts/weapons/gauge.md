@@ -25,7 +25,8 @@
   are made and stop dead where they first touch, never sliding or rolling
   (`weapons/laid-charge-rest.md`). `LAID_CHARGE` in `src/lib/game/gauge.ts`,
   handed by `src/lib/game/attack.ts` to `plant` in `src/lib/game/lobs.ts`,
-  which puts the charge down at rest; `unit/gaugeFloor.spec.ts`.
+  which drops it from where it is born ([laid-charge.md](laid-charge.md));
+  `unit/gaugeFloor.spec.ts`.
 - `[exe]` **THE SPEED IS THE CONSTRUCTOR'S `row.speed * charge >> 12`,
   ROUNDED TOWARD ZERO** (`weapons/fire/gauge.md` § 3, 0x432159..0x432173): a
   shift by 12, a divide by 4096, not by the gauge's full 0xFFF. So a full
