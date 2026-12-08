@@ -80,6 +80,28 @@
   the plate and the lamp abutting: the clipper moves a blit's source rect by
   exactly what it moves the destination, so **x/y is the TOP LEFT corner**.
 
+- `[exe]` **A screen's TITLE lands in its KIND's box, at its kind's own
+  origin** (`frontend/title-origin.md`, 0x4285A0, the update's tail
+  0x425375..0x4253BC). The four title tables are indexed by the kind, never
+  the record, and a table box is 80 wider than its row. The main menu's −25
+  is kind 1's alone: SELECT TEAM, MULTI-PLAYER and the confirm box (kinds 2
+  and 12) carry a constant −50 that does not ride the screen, the PLAYER
+  screen, LOAD GAME, CAREER PATH and CONTROLLER SETUP (kinds 5, 8, 13, 15)
+  none, and NAME ENTRY's arm prints in a box of its own, riding only the name
+  bar's fall. At rest, `ui/titleBox.ts`: NAME ENTRY (130, 21) 375, the
+  machine (298, 132) 181, SELECT TEAM (75, 38) 425, the PLAYER screen's team
+  name (201, 30) 250, LOAD GAME (133, 56) 206, the confirm box (136, 45) 300,
+  CAREER PATH (209, 339) 237, CONTROLLER SETUP (231, 55) 300. The PLAYER
+  screen's title IS the team's name (0x4287CB); its own fetext is never
+  printed.
+- `[gap]` **The ITEMS are still folded with the main menu's −25 on every
+  kind**, where kinds 2 and 12 carry −50 and kinds 5, 7, 13 and 15 nothing
+  (`frontend/title-origin.md` § What is still open) — SELECT TEAM's rows,
+  the confirm box's YES and NO, CAREER PATH's name, CONTROLLER SETUP's and
+  VOLUME CONTROL's rows: senyaak/pigs-of-worldwar#852.
+- `[gap]` **VOLUME CONTROL prints a title the exe's title printer never
+  prints** (kind 7 goes to its exit, 0x428B73): senyaak/pigs-of-worldwar#853.
+
 - `[play]` **The MOUSE drives every menu screen, and the lit row is told
   apart by its LETTERS.** The original is keyboard and pad (it ships
   `nomouse.com`) and its LOAD screen never recolours a label — the plate

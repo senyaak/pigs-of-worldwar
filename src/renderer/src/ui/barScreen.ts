@@ -56,6 +56,7 @@ import { trackRows } from './mouseRows'
 import { reportFailure } from '../failures/report'
 import { drawParticles, loadParticles, spawnSparks, tickParticles } from './particles/list'
 import { menuSparks } from './particles/sparks'
+import { TitledKind, titleBox } from './titleBox'
 import type { FrontendKind } from './particles/kinds'
 
 /** The frontend's own bank — 27 sounds, the menu's clicks among them. */
@@ -163,8 +164,9 @@ export const LAYOUT = {
  * records at 0x4C1728, which every screen indexes from a running total of the
  * item counts at 0x4C16C8 — screen 1's four rows are records 1..4. The
  * numbers are in the frontend's 1024×820, squeezed here to pixels, and every
- * box is shifted by the frontend's own text origin (the screen's x offset
- * less 50/2 in the wide space, which is -25 at rest and is folded in).
+ * box is shifted by the main menu's own text origin (the screen's x offset
+ * less 50/2 in the wide space, which is -25 at rest and is folded in). The
+ * −25 is this kind's: the other kinds' titles are folded in `ui/titleBox.ts`.
  *
  * The rows do NOT carry the plates' stagger: all four boxes are the same x,
  * while rows 1 and 2 sit twelve pixels in. The words stay put and the plate
@@ -172,7 +174,7 @@ export const LAYOUT = {
  */
 export const MENU_TEXT = {
   /** exe (518, 227) 210+80 × 30 — one line of a 16-tall font in a 17-tall box. */
-  title: { x: 298, y: 132, width: 181 },
+  title: titleBox(TitledKind.Machine),
   /** exe (528, 329/398/468/537) 205+80 wide. The pitch is 40, 41, 41 — the
    * plates' own is a flat 40 with two rows nudged, so the two only agree at
    * the ends. */
