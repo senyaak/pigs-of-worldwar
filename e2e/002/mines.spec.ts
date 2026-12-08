@@ -31,7 +31,6 @@ import { FRAME_SECONDS, fromExeFrames } from '../../src/lib/game/ballistics'
 import { layerFires, layerSights, weaponLayer } from '../../src/lib/game/controls'
 import { PLANTED_SECONDS, endsTurn, hurryFor } from '../../src/lib/game/spend'
 import { DAMAGE_UNIT } from '../../src/lib/game/projectile'
-import { PIG_RADIUS } from '../../src/lib/game/obstacles'
 import { LOB_EFFECT_ID, MINE_EFFECT_ID } from '../../src/lib/game/blast'
 import { BLAST_EFFECT, MINE_EFFECT } from '../../src/lib/game/effects'
 import { createEffectField } from '../../src/lib/game/effectField'
@@ -44,6 +43,9 @@ import { NO_BODY } from '../../src/lib/game/body'
 import { createBus } from '../../src/lib/game/events'
 import type { BattleEvent } from '../../src/lib/game/events'
 import { openBattle } from '../load'
+import { loadClips } from '../../src/main/assets'
+import { clipSeconds } from '../../src/lib/game/clips'
+import { STEP_SECONDS } from '../../src/lib/game/engine'
 
 const TNT = 37
 /** Clip 77 of `Chars/mcap.mad` — the record's attack clip for all four planted
@@ -554,27 +556,28 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
   // before anything exists.
   //
   // **SAMPLED IN THE PAGE, because over a round trip this is a race** — and it
-  // was one, flaking for a fortnight (todo.md B12): the spec polled for the
-  // clip and then asked, in a second call, whether anything was down, and a
-  // poll that landed past the key-frame found a charge already there and called
-  // it a failure. A frame-rate sampler inside the page cannot land late: it
-  // sees every frame of the clip, and the assertion is on what the SEQUENCE
-  // says rather than on one lucky reading of it.
+  // was one, flaking for a fortnight (#125): the spec polled for the clip and
+  // then asked, in a second call, whether anything was down, and a poll that
+  // landed past the key-frame found a charge already there and called it a
+  // failure. A frame-rate sampler inside the page cannot land late: it sees
+  // the clip frame by frame, with how far into it the pig is, and the
+  // assertion is on the clip's PHASE rather than on one lucky reading.
+  type Sample = { clip: number | null; elapsed: number; down: number; drawn: number }
   const laying = await page.evaluate(
     () =>
-      new Promise<{ clip: number | null; down: number; drawn: number }[]>((done) => {
+      new Promise<Sample[]>((done) => {
         const pow = (
           window as unknown as {
             pow: {
               debug: {
-                pose(): { clip: number | null }
+                pose(): { clip: number | null; elapsed: number }
                 grenades(): unknown[]
                 charges(): unknown[]
               }
             }
           }
         ).pow
-        const seen: { clip: number | null; down: number; drawn: number }[] = []
+        const seen: Sample[] = []
         // Runs to a DEADLINE, not to a frame count. A count was tried first and
         // it went red under a full suite: the window is not in front, the frame
         // loop is throttled with it, and a hundred and eighty ticks stopped
@@ -584,6 +587,7 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
         const tick = (): void => {
           seen.push({
             clip: pow.debug.pose().clip,
+            elapsed: pow.debug.pose().elapsed,
             down: pow.debug.grenades().length,
             drawn: pow.debug.charges().length
           })
@@ -598,6 +602,24 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
   const first = laying.findIndex((one) => one.down > 0)
   expect(first, `and then the charge appears — ${laying.length} frames watched`).toBeGreaterThan(0)
   expect(laying[first].clip, 'on the laying clip, not after it').toBe(LAY_CLIP)
+  // **AT THE KEY-FRAME'S PHASE.** exe: weapons/mines/lay-clip.md — clip 77's
+  // event list (`_d3d.dll` 0x1002c778 + clip*88) puts event 65, the shot
+  // (0x474DA8 → `Pig::Shoot` 0x479F60), at phase 1314 of 4096; the clip's own
+  // length is read out of the shipped `Chars/mcap.mad`. Nothing is down before
+  // that phase, and the charge is down within one battle step of it — each
+  // sample read against the phase it was taken at, so a sample that lands
+  // late in a throttled frame loop still asserts the right thing.
+  const layClip = (await loadClips(path.join(GAME_DIR, 'Chars')))[LAY_CLIP]
+  const plantAt = (clipSeconds(layClip) * 1314) / 4096
+  for (const one of laying.filter((sample) => sample.clip === LAY_CLIP)) {
+    if (one.down === 0) {
+      expect(one.elapsed, 'the charge is late: past its phase with nothing down').toBeLessThan(
+        plantAt + 2 * STEP_SECONDS
+      )
+    } else {
+      expect(one.elapsed, 'the charge went down before its phase').toBeGreaterThanOrEqual(plantAt)
+    }
+  }
   // …and it is DRAWN on that very frame. exe: weapons/laid-mine-draw.md — the
   // model builder 0x45E3A0 stores the projectile's model at `[obj+0x58]`
   // (0x45E412) and the draw shows it with no other test, so a laid charge has
@@ -610,28 +632,23 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
   // It is on the ground, and the pig still has the controls: the turn was NOT
   // spent, it was HURRIED (lib/game/spend.ts).
   await expect.poll(async () => (await thrown(page)).length, { timeout: 4000 }).toBe(1)
-  // **IN FRONT OF IT, and by the HAND.** Play: "динамит ставится на месте свина,
-  // а не перед ним." It used to go at `pig.position`, the soles. It goes where
-  // the laying clip's own hand is now — the same bone the throw leaves from —
-  // so the distance is the arm's reach and not a number anybody picked
-  // (lib/game/lobs.ts).
+  // **IN FRONT OF IT, past the hand.** Play: "динамит ставится на месте свина,
+  // а не перед ним." It used to go at `pig.position`, the soles, and then at the
+  // hand. exe: weapons/laid-charge-rest.md § The point — it is born at bone 5
+  // plus the row's (0, 0, 100) (0x47A07D, 0x47A128) as clip 77's keyframe 8 left
+  // it, measured by laid-charge-birth.py at 181.3 forward and 10.0 to the side
+  // of the layer's centre, 181.6 across the ground: outside the layer's box, so
+  // it never comes down on its own layer. It drops straight down from there
+  // (0x4A8E4B..0x4A8E55), so across the ground that is where it lies.
   const where = await debugState(page)
   const charge = (await thrown(page))[0]
   const ahead =
     (charge.x - where.x) * Math.sin(where.heading) + (charge.z - where.z) * Math.cos(where.heading)
   const aside =
     (charge.x - where.x) * Math.cos(where.heading) - (charge.z - where.z) * Math.sin(where.heading)
-  // Measured: 131 ahead and 16 aside, against a pig 85 in radius — clear of the
-  // soles and still within arm's length. The floor is the pig's own radius, so
-  // the assertion says "in front of it" rather than pinning a number the pose
-  // owns.
-  expect(ahead, `the charge went down ${ahead.toFixed(0)} ahead, ${aside.toFixed(0)} aside`)
-    .toBeGreaterThan(PIG_RADIUS)
-  // …and still the pig's own patch of ground rather than thrown clear: within a
-  // body's width of where it stands.
-  expect(Math.hypot(charge.x - where.x, charge.z - where.z), 'it was thrown, not laid').toBeLessThan(
-    PIG_RADIUS * 2
-  )
+  const placed = `the charge went down ${ahead.toFixed(1)} ahead, ${aside.toFixed(1)} aside`
+  expect(Math.abs(ahead - 181.3), placed).toBeLessThan(1)
+  expect(Math.abs(Math.abs(aside) - 10.0), placed).toBeLessThan(1)
 
   // **AND IT STANDS, FUSE UP.** Play: "тнт лежит боком на земле — должна стоять
   // фитилём вверх." The fuse is the model's own −X (the black stub out of the
@@ -642,8 +659,28 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
   expect(drawn.fuse.y, 'the fuse is not up').toBeCloseTo(-1, 3)
   expect(Math.hypot(drawn.fuse.x, drawn.fuse.z), 'the bundle is lying over').toBeLessThan(0.001)
   // …ON the ground rather than in it: its lowest corner is the surface it was
-  // planted on, which lying down it was buried a third into.
-  expect(Math.abs(drawn.base - charge.y), 'the bundle is not sitting on the ground').toBeLessThan(1)
+  // planted on, which lying down it was buried a third into. The charge is
+  // born over the ground and DROPS onto it (weapons/laid-charge-rest.md § The
+  // point, 0x4A8E4B..0x4A8E55), so the place read above is where it was born,
+  // and comparing a later frame's drawing with it measured the fall (#125).
+  // The engine's place and the drawn corner are read in ONE call, the same
+  // frame, until it has come down and the two agree.
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const debug = (
+            window as unknown as {
+              pow: { debug: { grenades(): { y: number }[]; charges(): { base: number }[] } }
+            }
+          ).pow.debug
+          const [lob] = debug.grenades()
+          const [art] = debug.charges()
+          return lob && art ? Math.abs(art.base - lob.y) : null
+        }),
+      { timeout: 2000, message: 'the bundle is not sitting on the ground' }
+    )
+    .toBeLessThan(1)
   await expect.poll(async () => (await hud(page)).seconds, { timeout: 4000 }).toBeLessThanOrEqual(
     PLANTED_SECONDS
   )
