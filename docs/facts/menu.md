@@ -98,9 +98,9 @@
   kind**, where kinds 2 and 12 carry −50 and kinds 5, 7, 13 and 15 nothing
   (`frontend/title-origin.md` § What is still open) — SELECT TEAM's rows,
   the confirm box's YES and NO, CAREER PATH's name, CONTROLLER SETUP's and
-  VOLUME CONTROL's rows: @ISSUE-1@.
+  VOLUME CONTROL's rows: senyaak/pigs-of-worldwar#852.
 - `[gap]` **VOLUME CONTROL prints a title the exe's title printer never
-  prints** (kind 7 goes to its exit, 0x428B73): @ISSUE-3@.
+  prints** (kind 7 goes to its exit, 0x428B73): senyaak/pigs-of-worldwar#853.
 
 - `[play]` **The MOUSE drives every menu screen, and the lit row is told
   apart by its LETTERS.** The original is keyboard and pad (it ships
