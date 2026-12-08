@@ -38,8 +38,9 @@
  * taken back off `[pig+0x1DE]` (lib/game/medalTally.ts), 8 and 9 the link
  * partner's — 10 and 11 are the two hints latched per battle (`sargeHint`
  * below), 12 is the "hurry up" pool of SIXTEEN that spans
- * files 13 and 14, 14..20 are the MULTIPLAYER pair chosen by the pig's own
- * nation, and 21 is the medal ceremony after a mission. The call sites are in
+ * files 13 and 14, 14..20 are the MULTIPLAYER praise and commiseration chosen
+ * by the acting pig's skin (both in lib/game/sargeMultiplayer.ts), and 21 is
+ * the medal ceremony after a mission. The call sites are in
  * `docs/history/turns.md`; what he actually says is in `docs/todo.md` P1.
  */
 export const SARGE_LOST = 0

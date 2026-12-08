@@ -71,15 +71,15 @@ export const SARGE_CATEGORIES: Readonly<Record<number, string>> = {
   10: 'a pig of opcode 8 reaches its point on its own turn — BUILT. A MEDAL "for doing it in time"',
   11: 'start of your turn, the enemy down to its last pig, a medal command live — BUILT, once a battle then one in four: things lie about, medals included',
   12: 'the same, a PROPOINT on the map — BUILT (second latch): collect medals or no promotion',
-  13: 'the clock running out, MULTIPLAYER only — one pool of SIXTEEN with 14',
+  13: 'the clock between ten and six seconds left, MULTIPLAYER only — BUILT. One pool of SIXTEEN with 14',
   14: '…the other half of that pool. "Time is of the essence, be quick now"',
-  15: 'multiplayer, by the pig NATION: 1..4 praise, 5..8 commiseration',
-  16: 'multiplayer, nation 1 — heard: praise',
-  17: 'multiplayer, nation 2',
-  18: 'multiplayer, nation 3',
-  19: 'multiplayer, nation 4',
-  20: 'multiplayer, nation 5',
-  21: 'multiplayer, nation 6',
+  15: 'multiplayer, by the acting pig SKIN — BUILT: British. Lines 1..4 praise, 5..8 commiseration',
+  16: 'multiplayer, American — heard: praise',
+  17: 'multiplayer, French',
+  18: 'multiplayer, German',
+  19: 'multiplayer, Russian',
+  20: 'multiplayer, Japanese',
+  21: 'multiplayer, Lard',
   22: 'the MEDAL CEREMONY on the squad screen after a mission [play] — seven long lines'
 }
 

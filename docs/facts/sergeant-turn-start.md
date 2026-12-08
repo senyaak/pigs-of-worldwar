@@ -61,5 +61,6 @@ section numbers are the builder's argument; the file is one higher
   file 04 also wants the computer's first side down to two pigs or fewer on
   the map with one gone (0x49818B, 0x49819B), file 02 the player's own side
   with three or more gone (0x498215). Nor is the goad kept off the training
-  ground or a game of more than one player —
+  ground — a game of more than one player goes to its own arm
+  ([sergeant-multiplayer.md](sergeant-multiplayer.md)) —
   [#752](https://github.com/senyaak/pigs-of-worldwar/issues/752).

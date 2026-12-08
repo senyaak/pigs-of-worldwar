@@ -33,6 +33,9 @@ export const listen = (core: BattleCore): void => {
       hurt: ({ pig, amount }) => {
         const hurt = everyone().find((one) => one.id === pig)
         if (!hurt) return
+        // The damage it has taken this turn, `[pig+0x1AC]`, which the turn-end
+        // pass reads (0x467ECA; lib/game/sargeMultiplayer.ts).
+        if (amount > 0) state.passTally.hurt.add(pig)
         core.scoreboard.hurt(game.currentPig, sideOf(game.currentPig), sideOf(hurt), amount)
       },
       // **A BLOW ON THE ACTING PIG ENDS ITS TURN — the mine's answer.**
@@ -188,11 +191,18 @@ export const listen = (core: BattleCore): void => {
         if (state.aftermath) watchAftermath(state.aftermath, loose.position)
         else state.aftermath = beginAftermath(loose.position)
       },
-      dying: ({ pig }) => {
-        const body = everyone().find((one) => one.id === pig)?.position
-        if (!body) return
-        if (state.aftermath) watchAftermath(state.aftermath, body)
-        else state.aftermath = beginAftermath(body)
+      dying: ({ pig, wet }) => {
+        const dead = everyone().find((one) => one.id === pig)
+        if (!dead) return
+        // A corpse's dying starts when it is marked, `[pig+0x233]`: on dry
+        // ground by the turn-end pass, which counts the acting side's own in
+        // `[0x537F0C]` (0x4977DF); in the water by the corpse itself, which
+        // no pass finds (0x46F60D; `damage/dying-body.md`;
+        // lib/game/sargeMultiplayer.ts). The overkill and the crush never
+        // reach it (`dispatchedAtOnce`, lib/game/corpses.ts).
+        if (!wet && game.currentPlayer.pigs.includes(dead)) state.passTally.found++
+        if (state.aftermath) watchAftermath(state.aftermath, dead.position)
+        else state.aftermath = beginAftermath(dead.position)
       }
     })
   )
