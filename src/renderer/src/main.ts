@@ -8,6 +8,7 @@ import type { BarScreenView } from './input/pow'
 import { initWelcome } from './ui/welcome'
 import { initMenu } from './ui/menu'
 import { initOnePlayer } from './ui/onePlayer'
+import { initOptions } from './ui/options'
 import { initLoadScreen } from './ui/loadScreen'
 import { initMissionSelect } from './ui/missionSelect'
 import { initAskTraining } from './ui/askTraining'
@@ -57,6 +58,7 @@ type View =
   | 'welcome'
   | 'menu'
   | 'oneplayer'
+  | 'options'
   | 'load'
   | 'missions'
   | 'ask'
@@ -77,6 +79,7 @@ const panels: Record<View, HTMLElement[]> = {
   welcome: [byId('welcome')],
   menu: [byId('menu')],
   oneplayer: [byId('oneplayer')],
+  options: [byId('options')],
   load: [byId('load')],
   missions: [byId('missions')],
   ask: [byId('ask')],
@@ -491,6 +494,10 @@ const menu = initMenu({
     show('multiplayer')
     void multiPlayer.load()
   },
+  onOptions: () => {
+    show('options')
+    void options.load()
+  },
   onAssets: () => {
     show('browser')
     void browser.load()
@@ -514,6 +521,9 @@ const onePlayer = initOnePlayer({
   },
   onBack: () => show('menu')
 })
+
+// OPTIONS: three bars, each dark until the screen behind it is built.
+const options = initOptions({ onBack: () => show('menu') })
 
 // LOAD GAME: a chosen slot becomes the campaign, and the squad stands up on
 // it exactly as it does off a fresh NEW GAME.
@@ -700,6 +710,7 @@ const openBattle = (map: string, drop: boolean): Promise<ActionEnd> =>
 const screens = {
   menu,
   oneplayer: onePlayer,
+  options,
   load: loadScreen,
   missions: missionSelect,
   ask,
@@ -751,6 +762,7 @@ if (window.pow) {
   installSargeConsole()
   window.pow.menu = view(menu)
   window.pow.onePlayer = view(onePlayer)
+  window.pow.options = view(options)
   window.pow.loadScreen = view(loadScreen)
   window.pow.missionSelect = view(missionSelect)
   window.pow.askTraining = view(ask)

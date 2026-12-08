@@ -453,6 +453,8 @@ declare global {
       menu?: BarScreenView
       /** ONE PLAYER — NEW GAME, LOAD GAME, PROVING GROUND (ui/onePlayer.ts). */
       onePlayer?: BarScreenView
+      /** OPTIONS — AUDIO, CONTROLS, CREDITS (ui/options.ts). */
+      options?: BarScreenView
       /** LOAD GAME — the eight slots (ui/loadScreen.ts). */
       loadScreen?: BarScreenView
       /** MISSION SELECT — the completed missions and their PP records
