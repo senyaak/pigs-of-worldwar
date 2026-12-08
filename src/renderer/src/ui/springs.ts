@@ -40,6 +40,22 @@ export interface Spring {
  * with speed still on it is kicked one unit past rather than stopping dead.
  */
 export function spring(motion: Motion, target: number, tuning: Spring): boolean {
+  return springStep(motion, target, tuning, true)
+}
+
+/**
+ * The same spring called with NO sound (its sound argument −1): landing on
+ * the target keeps the speed it carried, where a voiced call plays its sound
+ * and clears it (0x41FDEC..0x41FDF3 jump past the clear at 0x41FE04). So the
+ * next tick it is kicked one unit back past the target unless that speed has
+ * died — the kind-2 screens' springs are all called this way
+ * (`frontend/select-team-machinery.md`, 0x424135..0x424369).
+ */
+export function springSilent(motion: Motion, target: number, tuning: Spring): boolean {
+  return springStep(motion, target, tuning, false)
+}
+
+function springStep(motion: Motion, target: number, tuning: Spring, clearsOnLanding: boolean): boolean {
   if (Math.abs(motion.velocity) > tuning.cap) {
     motion.velocity = motion.velocity > 0 ? tuning.cap : -tuning.cap
   }
@@ -55,7 +71,7 @@ export function spring(motion: Motion, target: number, tuning: Spring): boolean 
     return false
   }
   motion.value += travel !== 0 ? travel : target > motion.value ? 1 : -1
-  if (motion.value === target) motion.velocity = 0
+  if (clearsOnLanding && motion.value === target) motion.velocity = 0
   return false
 }
 
