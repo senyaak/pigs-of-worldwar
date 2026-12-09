@@ -18,7 +18,11 @@
 //   GREATEREQUAL), and the textures are filtered bilinear both ways with no mip
 //   levels.
 // - A dimmed token is the same colours at alpha 100/255 (0x480C84..0x480CA0,
-//   `_d3d.dll` 0x10008303): see-through, not darker.
+//   `_d3d.dll` 0x10008303): the alpha byte, not a darker colour. That the
+//   alpha BLENDS, so the token is see-through, is the remake's choice: the
+//   object draw sets no blend state on this path and whether the original
+//   blends it is unread (`debrief/token.md` § What is still open,
+//   senyaak/pigs-disasm#739).
 // - One side of every face is drawn: the library culls counter-clockwise
 //   corners for good (CULLMODE CCW, `_d3d.dll` 0x10006404), so a face shows
 //   from the side −n points to, n worked on the file's own corner order
@@ -28,6 +32,11 @@
 //   reverses every face's corners (lib/formats/model.ts), and the way to this
 //   camera is a proper turn throughout — the draw's y = −1 and three's z
 //   toward the eye cancel — so the exe's drawn side is three's FRONT.
+//
+// Also unread, and built one way here until senyaak/pigs-disasm#739 reads them
+// (`debrief/token.md` § What is still open): the tokens are unfogged, the
+// page's camera draws from its very first frame, and the focal length is the
+// unzoomed one whatever zoom the battle left.
 //
 // The colours are bytes multiplied as bytes: no colour-space conversion on the
 // way in or out, which is what the original's fixed-function pipeline does.

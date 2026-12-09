@@ -209,7 +209,9 @@ test('an unearned special token is see-through, its colours unchanged', async ({
   // The same pixels change, and each moves 100/255 of the way from the page to
   // the solid token's colour: alpha, not a darker colour.
   // exe: 0x480C84..0x480CA0 writes 100; _d3d.dll 0x10008303 puts it in the
-  // vertex colour's alpha byte.
+  // vertex colour's alpha byte. That the byte blends is the remake's choice:
+  // the original's blend state on this draw is unread
+  // (debrief/token.md § What is still open, senyaak/pigs-disasm#739).
   expect(dim.box).not.toBeNull()
   expect(solid.box).not.toBeNull()
   if (!dim.box || !solid.box) return
