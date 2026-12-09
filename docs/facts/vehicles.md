@@ -278,9 +278,19 @@ settle frame, the world's edge),
   ours), moved up the same, and once there it stays. `wholeSetDown` in
   `lib/game/hullSetDown.ts`; specs `unit/hullSetDown.spec.ts` ("R2 the height
   is written back as a WHOLE number"), `unit/drive.spec.ts`.
-- `[gap]` **The ground under each probe is asked at whole x and z and its
-  height taken as a whole number** (0x49E50F, 0x49E51D, 0x49E52E), on the
-  exe's doubled heights; the remake asks its own ground as it is (#518).
+- `[exe]` **The ground under each probe is asked at whole x and z**
+  (`objects/vehicle-collision.md` § The contact gather): the body's x and z
+  are cut toward zero (0x49E3C5, 0x49E410), and each probe's x and z on them
+  are cut toward zero again (0x49E50F, 0x49E51D). So a probe whose point
+  falls a fraction past the foot of a rise does not stand on it. `probesBody`
+  in `lib/game/hullSetDown.ts`; spec `unit/hullSetDown.spec.ts` ("R1 (#518)
+  a probe asks the ground at a whole x and z").
+- `[gap]` **…and its height is taken as a whole number** (0x49E52E), the
+  integer sums of `Map::SampleHeight` (0x4A5140, `lib/game/mapCells.ts`
+  `sampleHeight`); the remake asks its own plane, which splits a tile along
+  the other diagonal from the sampler (#491), so the two differ inside a tile
+  by far more than a whole step. Taken whole once the ground is the
+  sampler's (#518, after #491).
 
 ## The hull leans with the ground
 
@@ -308,6 +318,11 @@ settle frame, the world's edge),
   4096ths (0x49D65A). So a hull stopped on a steep slope is left short of
   lying flat on it.
 - `[exe]` **The two flyers never lean** (0x49A82C).
+- `[gap]` **The lean differences the gather's whole clearances**
+  (`objects/vehicle-collision.md` § Setting the hull down, 0x49E626): each is
+  asked at whole x and z, over a whole ground, and cut toward zero (0x49E50F,
+  0x49E51D, 0x49E52E, 0x49E53D); the remake's lean differences its exact
+  plane at the probes' own points (@ISSUE-1@).
 - `[exe]` **A leaning tank's barrel leans with it, and its round is born at
   the drawn muzzle**: the barrel hangs at the hull's 3×3 times its row and the
   tip is down the barrel's own matrix (`objects/barrels.md`, attach 0x43E7B0,

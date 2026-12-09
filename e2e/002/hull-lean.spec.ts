@@ -252,8 +252,9 @@ test('every shipped hull on flat ground has its box’s bottom at the probes’ 
   expect(flat).toHaveLength(12)
   expect(touching).toEqual([])
   // The placements on a slope move as they are built: OASIS's TANK #11 rises
-  // 37 (Y-down, so its bottom goes up by that), #9 sinks 16 — the probes ask
-  // for 37.137 and 16.345 (the exe's 74.274 and 32.69, twice ours:
+  // 37 (Y-down, so its bottom goes up by that), #9 sinks 16 — the probes,
+  // asking the ground at whole x and z (0x49E50F, 0x49E51D), ask for 37.189
+  // and 16.344 (the exe's 74.379 and 32.688, twice ours:
   // lib/game/terrain.ts, `toExeY`), and the height is written back whole in
   // the exe's units, the fraction cut off on the side it came from: 74 and
   // 32 of the exe's, 37 and 16 of ours (exe: objects/vehicle-collision.md,
