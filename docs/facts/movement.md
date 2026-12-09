@@ -55,6 +55,16 @@
   spin is halved once, at the meeting: every contact in flight halves it
   (0x4776D2..0x4776DF), and the exe's bounce is one contact, so one halving is
   what that bounce gives; the frames of the stall are not contacts.
+  **On a slope the stall can last for ever, and the turn with it.** The body
+  is held on one spot, so it lands on the same slope every frame, and the
+  landing hands back the same speed it arrived with: still over the bounce
+  cutoff, so it is thrown again and never settles. Every wait of the turn's
+  end holds for a body in the air, as the exe's does
+  (`movement/flight-asleep.md`, 0x4952D4), so the turn is never handed over.
+  `[measured]` `e2e/002/machine-soak.spec.ts`, its KNOWN HANG cases: two of
+  208 machine battles on the 26 campaign maps (TWIN seed 8, SNIPER seed 3,
+  and GUNS seed 2 with the acting pig's own flight); with the step let through,
+  every one of them hands over (#135).
 - `[gap]` **Two other turns in flight are not built**
   (`movement/flight-spin.md` § The other turns): a MAD pig thrown out of a wall
   faces the way it was thrown (0x46FCAB, #537), and a flying pig landing on

@@ -5,14 +5,19 @@
 1. **PLAY THE LAST THREE PASSES.** Unseen by play: the zone and the arc test,
    `close-in`, the camera's keep and its shake, the one-second hold on a
    landed body. Everything before those was played and signed off.
-2. **THE FREEZE IS NOT DIAGNOSED.** Play met one — "а в конце щас игра тупо
-   зависла" — and the log ends on DEN firing a sniper rifle with no `[turn]`
-   after it. What was done is INSURANCE, not a fix: the parent walk in
-   `pathfind.ts` was the only unbounded loop on that path and it can close on
-   itself for a real reason (a cell carries the FEET's height, so it can be
-   re-settled cheaper after being expanded — which is what makes a ramp work
-   and what breaks the invariant keeping a parent chain acyclic). If it hangs
-   again, what is wanted is what was on screen at the moment.
+2. **A FREEZE IS FOUND, AND ITS FIX WAITS ON
+   [#771](https://github.com/senyaak/pigs-of-worldwar/issues/771).** The soak
+   (`e2e/002/machine-soak.spec.ts`, #135) plays machine against machine to a
+   verdict and fails on a turn that outlasts its clock and its beats. Over 208
+   battles it caught three: a pig thrown against an object on a slope never
+   lands, because its step into the object is refused and the slope bounces it
+   again on the same spot (the stall `[gap]` in
+   [../facts/movement.md](../facts/movement.md)). Two are pinned as KNOWN
+   HANGS; when #771 builds the exe's bounce off the side they go red and move
+   into the soak. Whether play's own freeze — "а в конце щас игра тупо
+   зависла", the log ending on DEN firing a sniper rifle — was this one is not
+   known: what is written of that log names no thrown pig. The parent walk
+   in `pathfind.ts` stays bounded either way.
 3. **A FOE is still not an obstacle.** Only the squad is. If play sees a pig
    shove an ENEMY rather than go round, the fix is a per-target exemption in
    the flood, not a bigger `BODY_CLEAR` — a blade's mark is 180 units off a
