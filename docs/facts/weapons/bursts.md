@@ -86,12 +86,42 @@
   as the `hurt` event `hurtPig` announces for any amount but none
   (lib/game/health.ts) and `Bullets.cut` (lib/game/bullets.ts), wired in
   lib/game/engine.ts.
+- `[exe]` **The same hit calls off a single shot still in its fuse.** The arm
+  that cuts the burst also clears the shot pending between the press and the
+  fire (0x467BE8), and the pig's update calls `Pig::Attack` only while that is
+  up (0x46DBC3, `speech/line-handle.md`). So a pig hurt for any amount but
+  none between its FIRE press and its shot — the ten-frame fuse, and the
+  shout's line the shot waits on after it — fires nothing, and spends no
+  round, since the round is spent where the shot leaves (0x46975E). A hit for
+  exactly 0 leaves it running (0x467B7F). `damage/hit-cancels-attack.md`,
+  `weapons/fire/pig-fire-does-not-fire.md`. Built as `Attack.hurt`
+  (lib/game/attack.ts) for every press whose fuse is the attack's own — a
+  gun, a throw or a laid charge after its gauge, the jetpack, the guided and
+  homing missiles — wired in lib/game/battle/listeners.ts; the same arm
+  restarts the count of frames outside the box
+  ([../map-limit.md](../map-limit.md)). `unit/hitCancelsShot.spec.ts`.
 - **The beat after a blow waits for the burst's last round**, not its first:
   the wait comes after the weapon's use and a burst is one use. Every wait that
   asks whether the shooting is over asks `Bullets.busy()`, which counts a burst
   between two rounds.
 
 ## Divergences
+
+- `[gap]` **A hit during the fuse of a swing, the first-aid kit, the
+  shockwave or the other skills that keep a fuse of their own.** `Pig::Fire`
+  raises the same pending shot for every skill it is pressed with (0x469374),
+  and the hit clears it for all of them (0x467BE8); the remake calls off only
+  the attack's own fuse (lib/game/attack.ts), not those in lib/game/strikes.ts,
+  lib/game/firstAid.ts, lib/game/shockwave.ts and their like (@ISSUE-1@).
+- **Not read: the turn after a shot called off.** The remake's turn is spent
+  at the press (lib/game/spend.ts) and ends on the quiet after it, shot or no
+  shot. What the exe's turn does when no shot follows the press — the clock's
+  hold raised at the press, `Pig::MayAct` open again — is not read
+  (@ISSUE-2@). A blow on the acting pig ends its turn anyway (0x467C6B).
+- **Not read: a hit while a throw's or a lay's clip runs.** The same arm
+  lowers the mid-attack flag (0x467BDB); whether the clip's own event still
+  throws the grenade or lays the charge after it is not read, so the remake
+  leaves a throw's wind-up and a lay alone (@ISSUE-3@).
 
 - `[gap]` **Where the rounds go after the first.** Each round leaves along the
   sights and the pig's heading as they stand. The exe calls `Pig::Aim` with 16

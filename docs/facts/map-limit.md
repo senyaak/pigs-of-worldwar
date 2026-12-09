@@ -20,8 +20,11 @@
   вроде - но потом обратно свин сам бежит."
 - `[exe]` **Out there it stands fifty frames, on the ground, and then comes home.** The
   counter runs from the landing, 0x46CE84, about three and a half seconds. The acting
-  pig goes only in mode 13 (0x46CE8D). A hit restarts the counter (0x467BF4), and a
-  blow also ends a walk under way (0x467C47). `lib/game/walkHome.ts`.
+  pig goes only in mode 13 (0x46CE8D). Any hurt but one of exactly 0 restarts the
+  counter, whatever its cause and even when the training ground's floor keeps the
+  health where it was (0x467BF4, before the subtraction; 0x467B7F;
+  `damage/hit-cancels-attack.md`), and a blow also ends a walk under way (0x467C47).
+  `lib/game/walkHome.ts`, `unit/hitCancelsShot.spec.ts`.
 - `[exe]` **Home is the water's own search**, `Pig::MakeForShore` 0x472DD0: eight rays
   of sixteen tiles, tiles outside the box skipped, a wall inside it ending the ray,
   water passed over, the nearest wins and its tile's centre is the target. A ray that
