@@ -20,6 +20,7 @@ import type { AiWorld, Seen } from './ai'
 import type { Order } from './orders'
 import { toExeY } from './terrain'
 import { walkOrder } from './walkOrder'
+import { pigKeep } from './pathSearch'
 
 /** At this squared flat distance or more the blow walks first
  * (`cmp ebp, 0x15F90; jl`, 0x444EB7): 300 units. */
@@ -56,5 +57,5 @@ export function blowTooHigh(me: { y: number }, target: { y: number }): boolean {
  * search finds no path: −2, the plan given up for the next.
  */
 export function blowWalk(world: AiWorld, target: Seen): Order | null {
-  return walkOrder(world, { x: whole(target.x), z: whole(target.z) }, BLOW_RADIUS, target.id ?? null, null)
+  return walkOrder(world, { x: whole(target.x), z: whole(target.z) }, BLOW_RADIUS, pigKeep(target), null)
 }

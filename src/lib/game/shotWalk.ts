@@ -21,11 +21,17 @@
 // the target and fires — from wherever the walk ended, whether it arrived,
 // stalled, or found no path at all.
 //
+// The same order of choosers is the walk of a plan out of a building or a
+// vehicle (lib/game/leaveWalk.ts), whose record names the mount left, not the
+// target: the advance goes to that and the search leaves it unringed
+// (`ai/executor-arms.md` § 0x447A50 for kinds 0x100, 0x400 and 0x10000).
+//
 // Pure: the brain's world and the walk's memory in, an order or nothing out.
 
 import type { AiWorld, FieldPig, Seen } from './ai'
 import type { Order } from './orders'
-import type { PathObject } from './pathSearch'
+import type { PathObject, SearchKeep } from './pathSearch'
+import { pigKeep } from './pathSearch'
 import type { Fallback } from './fallbackSpot'
 import { fallbackSpot } from './fallbackSpot'
 import { exeDistance } from './targetPick'
@@ -98,20 +104,35 @@ export const distanceTo = (world: AiWorld, target: Seen): number => exeDistance(
 
 /**
  * **The advance: 0x447DC0** (`ai/walk.md` § The choosers). A path to the
- * target itself, (4, 1) then (3, 0), the target never in its own way
- * (0x447EA0). One leg: the point a third of the way from the pig,
- * `target − (target − pig) × 2 × ⅓` (0x447EE8..0x447F35); more: the waypoint
- * ⌊2n/3⌋ counted from the target (0x447F4A..0x447F81); none: the nearest
- * point the search came (0x447F98..0x447FB4). It answers a point in all three.
+ * record's `+8` itself, (4, 1) then (3, 0), that never in its own way: the
+ * search's keep is it (0x447EA0). One leg: the point a third of the way from
+ * the pig, `target − (target − pig) × 2 × ⅓` (0x447EE8..0x447F35); more: the
+ * waypoint ⌊2n/3⌋ counted from the target (0x447F4A..0x447F81); none: the
+ * nearest point the search came (0x447F98..0x447FB4). It answers a point in
+ * all three. Its own test of 4096 first is `shotPoint`'s.
  */
 export function advancePoint(
   paths: PathObject,
   from: { x: number; z: number },
-  target: Seen
+  target: { x: number; z: number },
+  keep: SearchKeep
 ): { x: number; z: number } {
   const goal = { x: Math.trunc(target.x), z: Math.trunc(target.z) }
   const pig = { x: Math.trunc(from.x), z: Math.trunc(from.z) }
-  return thirdOfTheWay(paths, pig, goal, target.id ?? null)
+  return thirdOfTheWay(paths, pig, goal, keep)
+}
+
+/**
+ * **What a walk of 0x447A50 is for, besides the controller's target**: the
+ * record's `+8`, which the advance goes to (0x447E17, 0x447E88..0x447EA6),
+ * and `[ai+0x108]`, the searches' keep. A shot's are its target; a plan out of
+ * a building or a vehicle names the mount left, the keep its arm wrote
+ * (`ai/executor-arms.md` § 0x447A50 for kinds 0x100, 0x400 and 0x10000).
+ * `goal` null is a mount destroyed since the think (lib/game/leaveWalk.ts).
+ */
+export interface WalkRecord {
+  goal: { x: number; y: number; z: number } | null
+  keep: SearchKeep
 }
 
 /** What the order of the choosers reads besides the world (lib/game/
@@ -140,11 +161,19 @@ export interface ShotChoice {
  * **The order of the choosers, 0x447B6A..0x447D07.** `[ai+0x462]` is set by
  * the first that answers true, and the point is what the last to write it
  * left in `[ai+0x464]`, `[ai+0x468]`; none chosen is "arrived", and the shot
- * is fired from where the pig stands (0x447D07).
+ * is fired from where the pig stands (0x447D07). `target` is the
+ * controller's `[ai+0x3C4]`, `skill` the record's; `record` is a shot's own
+ * target unless the walk is for another record.
  */
-export function shotPoint(world: AiWorld, target: Seen, skill: number, memory: ShotMemory): ShotChoice {
+export function shotPoint(
+  world: AiWorld,
+  target: Seen,
+  skill: number,
+  memory: ShotMemory,
+  record: WalkRecord = { goal: target, keep: pigKeep(target) }
+): ShotChoice {
   const me = world.acting
-  const keep = target.id ?? null
+  const keep = record.keep
   // `[ai+0x116]` before the side's first aim: a word the exe never wrote,
   // which the walk's patch reads as the bearing to the target
   // (lib/game/walkPatch.ts).
@@ -182,8 +211,16 @@ export function shotPoint(world: AiWorld, target: Seen, skill: number, memory: S
   // here every time, 0x448570 having just set it (0x448844), so its odd arm,
   // the advance, is taken whenever the target is the pig this one last dealt
   // with and it is not a medic, or it sits in a vehicle.
-  const advance = (): ShotChoice => ({ point: advancePoint(world.pathObject(), me, target), fallback })
-  const same = memory.dealt !== null && memory.dealt === keep && !isMedic(me.rank)
+  const advance = (): ShotChoice => {
+    const goal = record.goal
+    // The advance's own test: false within 4096 of the record's `+8`
+    // (0x447E69..0x447E85), never met by a shot, which comes here only beyond
+    // 4096 of its target. A mount destroyed since the think: lib/game/
+    // leaveWalk.ts.
+    if (goal === null || exeDistance(me, goal) < SHOT_RANGE) return { point: null, fallback }
+    return { point: advancePoint(world.pathObject(), me, goal, keep), fallback }
+  }
+  const same = memory.dealt !== null && memory.dealt === (target.id ?? null) && !isMedic(me.rank)
   if (same || (me.inside !== null && me.inside.mount === 'vehicle')) return advance()
   // …else an odd re-think count takes the line again (0x447C8C..0x447CA5)…
   const again = (): ShotChoice => {
@@ -211,14 +248,16 @@ export function shotPoint(world: AiWorld, target: Seen, skill: number, memory: S
  * search to it (0x444A00..0x444A14: `0x44A170(x, z, [ai+0x108], 4, 1)`).
  * Null when nothing is chosen (0x447D07: "arrived") or that search finds no
  * path — the walk answers −2 — and the shot is fired from where the pig
- * stands (0x447D48..0x447D81).
+ * stands (0x447D48..0x447D81). `point` is the one chosen, whether or not the
+ * search finds a path to it.
  */
 export function shotWalk(
   world: AiWorld,
   target: Seen,
   skill: number,
-  memory: ShotMemory
-): { order: Order | null; fallback: Fallback } {
-  const { point, fallback } = shotPoint(world, target, skill, memory)
-  return { order: point === null ? null : walkOrder(world, point, SHOT_RADIUS, target.id ?? null, null), fallback }
+  memory: ShotMemory,
+  record: WalkRecord = { goal: target, keep: pigKeep(target) }
+): { order: Order | null; point: ShotChoice['point']; fallback: Fallback } {
+  const { point, fallback } = shotPoint(world, target, skill, memory, record)
+  return { order: point === null ? null : walkOrder(world, point, SHOT_RADIUS, record.keep, null), point, fallback }
 }
