@@ -56,7 +56,7 @@ async function raiseCampaign(page: Page, team: string): Promise<void> {
 }
 
 /** The campaign's next write: NO to the training question autosaves, and the map
- * opens only once that write has been answered (campaign.skipTutorial). */
+ * opens only once that write has been answered (campaign.answerTraining). */
 async function declineTraining(page: Page): Promise<void> {
   await expect
     .poll(

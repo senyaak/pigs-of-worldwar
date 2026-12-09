@@ -13,7 +13,9 @@
 //   2. the walk the exe's arm for the plan takes — a shot's
 //      (lib/game/shotWalk.ts), a blow's (lib/game/blowWalk.ts), a crate's
 //      (lib/game/crateWalk.ts), a building's or a vehicle's, door and all
-//      (lib/game/boardArm.ts) — and a blow's own end, its face, strike;
+//      (lib/game/boardArm.ts), the way out of one and the walk after it
+//      (lib/game/leaveArm.ts, lib/game/leaveWalk.ts) — and a blow's own end,
+//      its face, strike;
 //      after a heal by hand, the step back and the re-think
 //      (lib/game/healArm.ts).
 //   3. the plan's weapon not in hand — take it out.
@@ -51,6 +53,8 @@ import { aimDivisor, aimPushes, exeRange, isAimed, pushedCharge } from './aimErr
 import type { AimPush } from './aimError'
 import { blowTooHigh, blowWalk, blowWalks } from './blowWalk'
 import { boardArm } from './boardArm'
+import { OUT_MASK, leaveArm } from './leaveArm'
+import { bearingTo, leaveWalk } from './leaveWalk'
 import { crateWalk } from './crateWalk'
 import { GAUGE_FULL } from './gauge'
 import { BLAST_CORE, lobOf } from './grenade'
@@ -351,7 +355,7 @@ export function createGruntBrain(): Brain {
         list = enemyList(world.field, self)
         chosen = pickOff(list, false)
       }
-      const enemies = list
+      let enemies = list
 
       /** A think's list on the target with `mask` (lib/game/plan.ts): every
        * think is the turn's first or a re-think (`[ai+0x4FC]`,
@@ -429,20 +433,53 @@ export function createGruntBrain(): Brain {
        * pig stands, on the target. */
       const standRethink = (): Plan | null => rethink(Kind.Stand)
       /**
+       * **A re-think that starts with the target 0** (`ai/rethink-no-target.md`
+       * § A re-think that starts with 0): the reset takes its fresh arm, as the
+       * turn's first think does (0x4444AA → 0x4444B8..0x444588) — the enemy
+       * list built again from the pigs as they now are, the set-aside pig
+       * cleared, the re-think count started again where the pig stands, the
+       * shot's walk flag, the crate handed, the crates priced and the
+       * run-outs cleared — and the lister's picker 0x448F70(pig, 0) takes the
+       * target before anything is listed (0x441A62..0x441A70). With no one to
+       * pick the lister answers 0 and the re-think reads its target's state
+       * through 0, where the exe faults (0x44477C, #822); the brain ends the
+       * turn there as on any empty list.
+       */
+      const rethinkFresh = (mask: number): Plan | null => {
+        list = enemyList(world.field, self)
+        enemies = list
+        rethinks = null
+        shotWalked = false
+        handed = false
+        cratesCounted = 0
+        exhausted = 0
+        chosen = pickOff(enemies, false)
+        if (chosen === null) {
+          spent = true
+          return null
+        }
+        return rethink(mask)
+      }
+      /**
        * **The give-up 0x449FC0(0)** (`ai/inside.md` § A failed plan, and the
        * give-up): the next target off the list, and a re-think on it with
-       * 0x2043. With the list spent, a pig inside with a slot of 19..34 that
-       * has an amount (0x44A990) re-thinks to get out, kinds the think prices
-       * 0 until their arms (#501), and skips; any other takes the head of the enemy list,
-       * `[ai+0x3CC]`, for a re-think with 0x20000 — unless the plan last
-       * dropped, `dropping`, was of that kind already — and only then skips
-       * (0x44A042..0x44A0B5).
+       * 0x2043. With the list spent, the target is 0 (0x44A023), and a pig
+       * inside with a slot of 19..34 that has an amount (0x44A990) re-thinks
+       * with that target to get out, 0x100 in a building and 0x400 in a
+       * vehicle (0x44A042..0x44A086), the mask alone pricing a getting out of
+       * 0 at 10000 (lib/game/leavePrice.ts); any other takes the head of the
+       * enemy list, `[ai+0x3CC]`, for a re-think with 0x20000 — unless the
+       * plan last dropped, `dropping`, was of that kind already — and only
+       * then skips (0x44A092..0x44A0B5).
        */
       const giveUpTarget = (dropping: Kind): Plan | null => {
         chosen = giveUp(enemies, chosen === null ? null : chosen.id)
         if (chosen !== null) return listOn(GIVE_UP_MASK) ?? emptied()
         const lobs = me.carrying.some((slot) => slot.skill >= 19 && slot.skill <= 34 && slot.amount !== 0)
-        if ((me.inside !== null && lobs) || dropping === Kind.Stand) {
+        if (me.inside !== null && lobs) {
+          return rethinkFresh(me.inside.mount === 'building' ? Kind.OutOfBuilding : Kind.OutOfVehicle)
+        }
+        if (dropping === Kind.Stand) {
           spent = true
           return null
         }
@@ -617,12 +654,66 @@ export function createGruntBrain(): Brain {
         // and nothing done for a vehicle.
         if (armWalked) return answer.thereDrops ? dropPlan('board-there') : say('board-there', { kind: 'watch' })
         armWalked = true
-        const order = walkOrder(world, answer.to, answer.radius, answer.keep, {
+        const order = walkOrder(world, answer.to, answer.radius, { mount: answer.keep }, {
           mount: kind === Kind.IntoBuilding ? 'building' : 'vehicle',
           id: answer.keep
         })
         if (order !== null) return say('walk-to-board', order)
         return dropPlan('board-no-path')
+      }
+
+      // **OUT OF A BUILDING OR A VEHICLE, kinds 0x100 and 0x400**
+      // (lib/game/leaveArm.ts; `ai/executor-arms.md` § The arms, 0x445130 and
+      // 0x4452C0): the door from where it sits, then the walk of 0x447A50 for
+      // the mount it left (lib/game/leaveWalk.ts), and on its −1 the re-think
+      // with 0x2043.
+      if (entry.deed.kind === Kind.OutOfBuilding || entry.deed.kind === Kind.OutOfVehicle) {
+        const kind = entry.deed.kind
+        const named = entry.deed.mount
+        if (named === null) throw new Error(`a kind-${kind} plan names no mount`)
+        const answer = leaveArm({
+          kind,
+          seat: me.inside === null ? null : { mount: me.inside.mount },
+          holding: me.holding !== null
+        })
+        if (answer.kind === 'door') return say('leave-door', { kind: 'door', skill: answer.skill })
+        if (answer.kind === 'wait') return say('leave-wait', { kind: 'watch' })
+        // The range test reads `[ai+0x3C4]` (0x447BF8); a plan is never made
+        // with none (plan.ts).
+        if (chosen === null) throw new Error(`a kind-${kind} plan held with no target`)
+        // Null: destroyed since the think (lib/game/leaveWalk.ts).
+        const spot = world.mounts.find((one) => one.id === named.id) ?? null
+        if (!armWalked) {
+          armWalked = true
+          const engine = me.fallback
+          const walk = leaveWalk(world, chosen, named.id, spot, {
+            aimed: memory.aimed.get(self.side) ?? null,
+            count: rethinks === null ? 0 : rethinks.count,
+            dealt: dealtBy(memory, me.id),
+            fallback: fallbackNow(engine, memory.taken.get(me.id))
+          })
+          // The map script's chooser took the spot (0x44851C..0x448525).
+          if (walk.fallback.ended === -1) memory.taken.set(me.id, engine.ended)
+          if (walk.order !== null) return say('walk-out', walk.order)
+          // A point with no path to it: the walk's −2 made −1, `[ai+0x47C]`
+          // set (0x447D48..0x447D7A). No point at all is −1 with the flag left
+          // as it was (0x447D07 → 0x447AB2).
+          if (walk.point !== null) shotWalked = true
+        } else {
+          // The walk there: 0x448860(record, the mount) turns the pig to face
+          // what it left before the walk answers −1, `[ai+0x47C]` set
+          // (0x447D57..0x447D7A).
+          if (spot !== null) {
+            const bearing = bearingTo(me, spot)
+            if (Math.abs(shortest(bearing - me.heading)) > FACING) return say('leave-face', { kind: 'turnTo', heading: bearing })
+          }
+          shotWalked = true
+        }
+        // −1: the arm re-thinks as a pig on foot (0x44519D..0x4451AD,
+        // 0x44532D..0x44533D).
+        plan = rethink(OUT_MASK)
+        freshEntry()
+        return say('leave-rethink', { kind: 'watch' })
       }
 
       const target = pigOf(entry)

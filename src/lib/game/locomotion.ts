@@ -27,7 +27,6 @@ import {
   FRAME_SECONDS,
   FREE,
   JUMP_COOLDOWN_SECONDS,
-  bounceOff,
   easeBounciness,
   fromExeSpeed,
   groundMaterial
@@ -38,8 +37,10 @@ import { MODEL_SCALE } from './scale'
 import { WORLD_LIMIT, clampToWorld, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import { Effort } from './exertion'
+import { bounceKick } from './landing'
 import { NO_OBSTACLES, STANDING_ON } from './obstacles'
 import type { Obstruction } from './obstacles'
+import { MetKind, contactPair, respondToStill, touched } from './pigContact'
 import { GRUNT_WALK_GRANT } from './walkGrant'
 import { halveSpin, spinTurn } from './spin'
 import type { Spin } from './spin'
@@ -904,6 +905,10 @@ function fly(
     // (movement/pig-contact.md) — so it is one halving; the stall that follows
     // is the gap above, and its frames are not contacts.
     state.spin = halveSpin(state.spin)
+    // …and every object contact in flight steps the pig's own pair, with no
+    // test of the map (`Pig::OnHit`'s FLYING arm, 0x477718..0x47777A;
+    // lib/game/pigContact.ts).
+    if (flying) state.bounciness = touched(state.bounciness, false)
   }
   a.against = refused
   // Towards the terminal velocity rather than away from rest, with the
@@ -917,18 +922,20 @@ function fly(
   // A roof to land on: the highest object top still BELOW the falling pig.
   // `standOn`'s reach is what makes it that — nothing above the feet counts.
   const ground = restingY(query, state.x, state.z)
-  const roof = obstruction.standOn(state.x, state.z, state.y, 0)
-  const onObject = roof !== null && roof < ground
-  const floor = onObject ? roof : ground
+  const met = obstruction.roof(state.x, state.z, state.y)
+  const roof = met !== null && met.top < ground ? met : null
+  const onObject = roof !== null
+  const floor = roof !== null ? roof.top : ground
   if (!(a.vy > 0 && y >= floor)) {
     state.y = y
     return
   }
-  // Landing: the solver's impulse against the surface actually hit — the
-  // normal part reflects and damps, the part along the slope carries whole,
-  // so a hillside landing keeps its speed and goes on down. Wedged pigs come
-  // down bouncier than free ones, which is what makes coming off a wall read
-  // as a bounce and not a step.
+  // Landing: the pig body's own response against the surface actually hit
+  // (lib/game/pigContact.ts) — the normal part comes back at `e` of itself and
+  // the friction takes its share off the slide, so a hillside landing keeps
+  // most of its speed and goes on down. Wedged pigs come down bouncier than
+  // free ones, which is what makes coming off a wall read as a bounce and not
+  // a step.
   const blocked = !query.walkable(state.x, state.z)
   // Into the WATER there is no bounce and no getting up: the floor the fall
   // met is the waterline (`restingY`), and a body that has splashed down is
@@ -956,14 +963,33 @@ function fly(
     state.commit = false
     return
   }
-  const normal = query.normal(state.x, state.z)
-  const hit = bounceOff(
-    { x: a.vx, y: a.vy, z: a.vz },
+  // What the contact met, and its pair (`movement/pig-contact.md`): the
+  // landscape with the tile's own, or 0.01 / 0.99 on a blocked tile; a
+  // building's top with the building's 0.6 / 0.4; anything else in this world
+  // is at rest and met with the pig's own pair, squared. An object's top is
+  // answered by the object alone, its own face's normal and no tile under it
+  // (0x470FEE, 0x4711DE).
+  const pair = contactPair(
     state.bounciness,
-    groundMaterial(query.tileType(state.x, state.z), blocked),
-    normal,
-    delta
+    roof === null
+      ? { kind: MetKind.Ground, material: groundMaterial(query.tileType(state.x, state.z), blocked) }
+      : { kind: roof.building ? MetKind.Building : MetKind.Resting }
   )
+  const hit = respondToStill(
+    { x: a.vx, y: a.vy, z: a.vz },
+    roof === null ? query.normal(state.x, state.z) : roof.normal,
+    pair
+  )
+  // The pig's own pair before this touch steps it: the kick reads it, and the
+  // step after the handler is the landscape callback's, forked on the wall at
+  // the pig's own position (0x4772C0..0x47736E), or the object arm's, which
+  // tests no map (0x477718..0x47777A). Every FLYING contact steps it, the
+  // settle's and the eject's included: the landscape's step follows the handler
+  // whatever the handler did. A settle's is then put back by the snap
+  // `easeBounciness` makes. A plain fall's contact is `Pig::Land`'s, which
+  // writes the pair back to 0.25 / 0.65 (0x4709E6..0x470A14) — the same snap.
+  const own = state.bounciness
+  if (flying) state.bounciness = touched(own, !onObject && blocked)
   state.y = floor
   // The ARRIVAL: the full magnitude, not its vertical part. The exe's impact
   // handler reads `[hit+0x14]`, which the sweep fills with the LENGTH of the
@@ -1018,8 +1044,17 @@ function fly(
     eject(state, query)
     return
   }
-  if (arrival >= BOUNCE_CUTOFF) {
-    state.airborne = { ...a, vx: hit.x, vy: hit.y, vz: hit.z, bouncing: true, touched: true }
+  // A PLAIN fall or jump never bounces: it comes down through `Pig::Land`, which
+  // zeroes the velocity whatever the arrival (0x47095c, `movement/landing.md`
+  // § A plain landing is another routine). Only a FLYING pig climbs the
+  // handler's fork. (The rest of `Pig::Land` — its ring, its sound, no eject — is
+  // #185.)
+  if (flying && arrival >= BOUNCE_CUTOFF) {
+    // The kick is straight up, on the landscape alone (lib/game/landing.ts). On a
+    // blocked tile the exe tilts it up to 15/4096 of a turn off the vertical on a
+    // random bearing (0x471247..0x471305): not built, senyaak/pigs-of-worldwar#937.
+    const kick = bounceKick(arrival, own.restitution, !onObject)
+    state.airborne = { ...a, vx: hit.x, vy: hit.y - kick, vz: hit.z, bouncing: true, touched: true }
     return
   }
   state.airborne = null

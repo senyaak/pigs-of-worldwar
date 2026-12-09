@@ -35,6 +35,7 @@ import { foughtAt, medalCount, medalsAt } from '../../../lib/game/save'
 import { bonusPoints, CAMPAIGN_LENGTH, mapAt, missionNameIndex } from '../../../lib/game/missions'
 import { reportFailure } from '../failures/report'
 import { drawParticles, tickParticles } from './particles/list'
+import { FrontendKind } from './particles/kinds'
 
 /** The screen's own title — a literal, because no fetext names a replay
  * (151 is "CHEAT LEVEL SELECT" and this is not the cheat). `[deliberate]`. */
@@ -374,7 +375,8 @@ export function initMissionSelect(handlers: {
     // own update and paints it over itself (ui/particles/list.ts).
     for (let i = 0; i < due; i++) {
       advance()
-      tickParticles({ settled: phase !== 'leaving', ambientSteam: false })
+      // LOAD GAME's furniture, so LOAD GAME's kind: no ambient particles.
+      tickParticles({ settled: phase !== 'leaving', kind: FrontendKind.Load })
     }
     draw()
     const context = canvas.getContext('2d')

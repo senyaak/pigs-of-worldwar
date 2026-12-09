@@ -17,13 +17,15 @@
  */
 export const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ-*&'+,0123456789"
 
-/** `[0x4C1F40]`, set by the arm that opens the screen: 0x42CE6C for a team's
- * name, 0x42CEB7 for a pig's. */
-export const TEAM_NAME_MAX = 11
+/** `[0x4C1F40]`, set by the arm that opens the screen: THIRTEEN for a team's
+ * name — record 18's arm writes 0xD at 0x42CFBD, as record 15's does for a
+ * multi-player team — and seven for a pig's, 0x42CEB7. (Eleven is the LEVEL
+ * CODE's, 0x42CE6E, which this once took for the team's.) */
+export const TEAM_NAME_MAX = 13
 export const PIG_NAME_MAX = 7
 
 /** What an unfilled place shows — `fetext` 745, taken one character at a time
- * to fill out the maximum (0x4286D4). An empty team name is eleven of these. */
+ * to fill out the maximum (0x4286D4). An empty team name is thirteen of these. */
 export const PAD = '.'
 
 /** The three keys past the end of the alphabet, in the order the cursor

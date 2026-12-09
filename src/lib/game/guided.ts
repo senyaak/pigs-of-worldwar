@@ -13,11 +13,16 @@
 // - the walk keys fly it, 0x40 of a turn (5.6°) a frame on either axis: UP
 //   noses it down, DOWN noses it up, LEFT and RIGHT turn it. Its nose never
 //   goes vertical (`pitchBy`);
+// - its path follows the steering a frame late: a frame moves it by the
+//   velocity the frame before set, and only then is the velocity set along
+//   the angles this frame turned (`step`);
 // - with no walk key down, a joystick's stick flies it instead, half its
 //   bytes a frame — back noses it up, right turns it right (`stickTurn`);
 // - it goes off on whatever it touches — the ground, a pig, a box, a crate —
 //   after 750 frames and up to seven more of flight, or the moment FIRE is
 //   pressed again: 75 points at the core over a field of 2048, effect 0x48.
+//   The fuse runs out after a frame's move and the burst is the next frame's,
+//   one more movement on (0x436AB0..0x436AC4, 0x43614C);
 //   The touch itself hurts nothing; the burst does. Its own firer is no body
 //   to it for the ten-frame launch hold, and one like any other after it. In
 //   water it goes out without a burst;
@@ -43,6 +48,8 @@ import { LAUNCH_HOLD, bodyMet, shellTouching } from './bodyTouch'
 import { boxCorner, lastMove, strike } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import type { Bodies } from './bodyTouch'
+import { UNTURNED, boxBodyOf, flightAxes } from './projectileBody'
+import type { BoxBody, ProjectileBody } from './projectileBody'
 import { muzzleOffset } from './bullets'
 import { GAUGE_FULL } from './gauge'
 import { blastReach } from './grenade'
@@ -95,6 +102,18 @@ export const PITCH_DOWN = 0xc00
  * radius, √3072 ≈ 55.4, is how far past a blast's radius its sweep still
  * finds it (lib/game/blastSweep.ts). */
 export const GUIDED_CORNER = boxCorner(0x40, 0x40, 0x40)
+
+/**
+ * The missile's BODY where it is: that box, turned to its flight — row
+ * 34's +0x26 is 1, so the update turns it to each frame's movement
+ * (`weapons/fire/projectile-pose.md`, 0x4361F2..0x436297;
+ * lib/game/projectileBody.ts `flightAxes`), here the velocity its latest
+ * frame moved it by (`mx`, `my`, `mz`). It is what touches a pig or another
+ * projectile. A missile in flight always moves; one that did not is taken
+ * unturned.
+ */
+export const guidedBody = (one: Point & { mx: number; my: number; mz: number }): BoxBody =>
+  boxBodyOf(GUIDED_KIND, one, flightAxes({ x: one.mx, y: one.my, z: one.mz }) ?? UNTURNED)
 
 /** Whole angle units, wrapped to one turn. */
 const wrap = (angle: number): number => angle & (ANGLE_UNITS - 1)
@@ -182,9 +201,10 @@ export interface GuidedWorld extends BlastWorld {
   random: Random
   /** Where the hand is: the missile leaves from the muzzle off it. */
   pose: Pose
-  /** Where every OTHER projectile's body is, flying or lying: touching one
-   * sets it off (0x438481, lib/game/bodyTouch.ts `shellTouching`). */
-  shells: () => readonly Point[]
+  /** Every OTHER projectile's body, flying or lying, each its own kind's
+   * collider where it is (lib/game/projectileBody.ts): touching one sets it
+   * off (0x438481, lib/game/bodyTouch.ts `shellTouching`). */
+  shells: () => readonly ProjectileBody[]
 }
 
 /** The missile in the air. Game space; velocities are distances a frame. */
@@ -199,15 +219,23 @@ interface Missile {
    * 4096ths — `[+0x90]` and `[+0x94]`. */
   pitch: number
   yaw: number
+  /** The velocity its latest frame moved it by — the one the frame before
+   * set — or, before its first frame, the launch's, which that frame will
+   * move it by. What its nose is turned to (lib/game/flightFacing.ts). */
+  mx: number
+  my: number
+  mz: number
   /** The state timer, counted up first thing every frame (0x436944). */
   timer: number
   /** The frames of flight it has, `[+0xB8]`. */
   fuse: number
   /** Who fired it, for the kills it makes and the launch hold. */
   by: Pig['id']
-  /** A blast's sweep has reached it: state 6 from the next frame's pump
-   * (0x438481), so it moves once more and bursts (`lastMove`). */
-  struck: boolean
+  /** State 6: a blast's sweep has reached it (0x438481, from the next
+   * frame's pump) or its fuse has run out (0x436AB0..0x436AC4). Either way
+   * the next frame's physics moves it once more and the update's state 6
+   * arm finishes it there (0x43614C): it bursts (`lastMove`). */
+  ending: boolean
 }
 
 export interface GuidedState {
@@ -218,6 +246,11 @@ export interface GuidedState {
     vx: number
     vy: number
     vz: number
+    /** The velocity its latest frame moved it by (`Missile.mx`): while a
+     * key turns it, one frame's turn behind `vx`, `vy`, `vz`. */
+    mx: number
+    my: number
+    mz: number
     pitch: number
     yaw: number
     timer: number
@@ -236,8 +269,8 @@ export interface Guided {
   /** A fresh FIRE press: it goes off where it is. True when there was one to
    * set off — state 4 is never 0 or 6, so the hand-detonate's entry lets it
    * through from its first frame (0x435BB3..0x435BCD); one a blast has
-   * reached is in state 6 and is turned away there, to burst at the next
-   * frame anyway. */
+   * reached, or whose fuse has run out, is in state 6 and is turned away
+   * there, to burst at the next frame anyway. */
   detonate(): boolean
   /** A blast went off: its one sweep, which reaches the missile in flight
    * (lib/game/blastSweep.ts) and sets it off. */
@@ -313,32 +346,43 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
     // The firer is out of the world for the launch hold its fire arm sets,
     // ten frames (0x47AB14, 0x47AB1E), and a body like any other after it
     // (`weapons/missiles.md`).
-    if (bodyMet(one, world, one.by, one.timer <= LAUNCH_HOLD)) {
+    const body = guidedBody(one)
+    if (bodyMet(body, one, world, one.by, one.timer <= LAUNCH_HOLD)) {
       blow(one)
       return true
     }
     // …and any other projectile (0x4382DE → 0x438401 → 0x438481).
-    if (shellTouching(one, world.shells())) {
+    if (shellTouching(body, world.shells())) {
       blow(one)
       return true
     }
     return false
   }
 
-  /** One exe frame: the pad, state 4, the physics step and what it meets. */
+  /**
+   * One exe frame: the pad, the physics step and what it meets, then state 4
+   * and its fuse.
+   * The order is the exe's frame (`weapons/fire/projectile-pose.md` § The
+   * order within a frame): the game logic first (0x47FB35), where the pad
+   * turns the angles (0x494888..0x4948E9); then the world step (0x47FBD4),
+   * whose physics (0x4A8945) moves it by the velocity it HAS — the one the
+   * last frame's state 4 set — before the update's state 4 sets it along the
+   * angles just turned (0x436AAB). So a turn first shows in the next frame's
+   * movement. The fuse is state 4's last test (0x436AB0), after the move: it
+   * sets state 6 and returns (0x436AC4), and the walk keeps the missile
+   * (0x4A8985 deletes on `[+0x31]`, which only state 6's arm sets), so it
+   * bursts on the next frame, after that frame's move (`ending`).
+   */
   const step = (one: Missile): void => {
     one.timer += 1
     const turn = flyTurn(held)
     if (turn.pitch !== 0) one.pitch = pitchBy(one.pitch, turn.pitch)
     if (turn.yaw !== 0) one.yaw = yawBy(one.yaw, turn.yaw)
-    aim(one)
-    // The fuse (0x436AB0).
-    if (one.timer > one.fuse) {
-      blow(one)
-      return
-    }
     // The integrator, in pieces no longer than a lob's so a frame of 249
     // cannot carry it through a pig or a wall (lib/game/lobs.ts, `LOB_STEP`).
+    one.mx = one.vx
+    one.my = one.vy
+    one.mz = one.vz
     const pieces = Math.max(1, Math.ceil(LAUNCH_SPEED / LOB_STEP))
     for (let piece = 0; piece < pieces; piece++) {
       one.x += one.vx / pieces
@@ -346,6 +390,9 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       one.z += one.vz / pieces
       if (touch(one)) return
     }
+    aim(one)
+    // The fuse (0x436AB0..0x436AC4): state 6.
+    if (one.timer > one.fuse) one.ending = true
   }
 
   return {
@@ -365,14 +412,22 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
         vx: 0,
         vy: 0,
         vz: 0,
+        mx: 0,
+        my: 0,
+        mz: 0,
         pitch: wrap(Math.round(angle)),
         yaw: yawOfHeading(pig.heading),
         timer: 0,
         fuse: FUSE_FRAMES + Math.floor(world.random() * (FUSE_JITTER + 1)),
         by: pig.id,
-        struck: false
+        ending: false
       }
+      // The constructor sets the velocity along the launch angles (0x43238E):
+      // what the first frame moves it by.
       aim(missile)
+      missile.mx = missile.vx
+      missile.my = missile.vy
+      missile.mz = missile.vz
       held = LET_GO
       carry = 0
       emit({ kind: 'fired', skill: SKILL.GUIDED_MISSILE })
@@ -382,14 +437,14 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       held = input
     },
     detonate() {
-      if (!missile || missile.struck) return false
+      if (!missile || missile.ending) return false
       blow(missile)
       return true
     },
     blasted(sweep) {
       // Row 34's a2 of 3 sets it off in any state (0x438481), after the push
       // the sweep has already added (`strike`).
-      if (missile !== null && strike(sweep, missile, GUIDED_CORNER)) missile.struck = true
+      if (missile !== null && strike(sweep, missile, GUIDED_CORNER)) missile.ending = true
     },
     live: () => missile !== null,
     update(delta) {
@@ -400,7 +455,7 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       carry += delta
       while (missile && carry >= FRAME_SECONDS) {
         carry -= FRAME_SECONDS
-        if (missile.struck) {
+        if (missile.ending) {
           lastMove(missile, world.query)
           blow(missile)
         } else step(missile)
@@ -415,6 +470,9 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
             vx: missile.vx,
             vy: missile.vy,
             vz: missile.vz,
+            mx: missile.mx,
+            my: missile.my,
+            mz: missile.mz,
             pitch: missile.pitch,
             yaw: missile.yaw,
             timer: missile.timer,

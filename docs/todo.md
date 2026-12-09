@@ -38,12 +38,11 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 
 ## Build — read in the exe, not built
 
-- [ai-after-the-rewrite.md](todo/ai-after-the-rewrite.md) — the freeze, a foe as an obstacle, the plan's cost
+- [ai-after-the-rewrite.md](todo/ai-after-the-rewrite.md) — the freeze found, its fix on #771; a foe as an obstacle, the plan's cost
 - [ambience.md](todo/ambience.md) — the distant battle and the birds must sound off-screen
-- [b16-read-not-built.md](todo/b16-read-not-built.md) — the BIG_GUN's shell 42, and the shells drawn in flight
+- [b16-read-not-built.md](todo/b16-read-not-built.md) — the BIG_GUN's and the tank's shells drawn in flight
 - [b18-level2-dead-skills.md](todo/b18-level2-dead-skills.md) — the jetpack's burst camera and sounds, the suicide camera
 - [b22-what-is-left-to-read.md](todo/b22-what-is-left-to-read.md) — the fire table's build list: the rest of 34, 23, and small threads
-- [b23-hero-kit.md](todo/b23-hero-kit.md) — 59 the cluster air strike
 - [b24-blast-throw.md](todo/b24-blast-throw.md) — the blast's throw takes the exe's doubled vertical
 - [b27-pillbox.md](todo/b27-pillbox.md) — the emplaced guns' camera
 - [b28-vehicles.md](todo/b28-vehicles.md) — a hull collecting a crate, the lean in the shot
@@ -51,7 +50,6 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [campaign-leftovers.md](todo/campaign-leftovers.md) — what the 0A sessions left: AI pass 1, sound name picks, wound extras
 - [frontend-open-threads.md](todo/frontend-open-threads.md) — the campaign screens' loose threads
 - [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) — CONTROLLER SETUP's rest
-- [frontend-particles.md](todo/frontend-particles.md) — the sparkles on the menus and the coins
 - [gas-family.md](todo/gas-family.md) — MADNESS's effects, FREEZE's edges, the AI and plumes
 - [getting-inside.md](todo/getting-inside.md) — driving and EJECT
 - [objectives-machine.md](todo/objectives-machine.md) — how a drop point's crate is shown, carriers that cannot finish yet
@@ -67,14 +65,11 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 ## Bugs and questions from play
 
 - [ai-grenade-from-riverbank.md](todo/ai-grenade-from-riverbank.md) — the grenade half of the report is unreproduced
-- [b13-newspaper-tint.md](todo/b13-newspaper-tint.md) — the page is tinted the wrong side's colour, and maybe not at all
 - [house-stone-fin.md](todo/house-stone-fin.md) — the house's corner stones reach past the wall
 
 ## Tests
 
-- [b11-camera-smooth-60fps.md](todo/b11-camera-smooth-60fps.md) — the opening drop scores worse near 60 fps
-- [b12-flaky-specs.md](todo/b12-flaky-specs.md) — the grenade gauge spec's late read
-- [b17-untested-paths.md](todo/b17-untested-paths.md) — a bullet or blade ending the turn, the jump's barge, the acting pig barged
+- [b17-untested-paths.md](todo/b17-untested-paths.md) — the jump's barge, the acting pig barged
 - [b19-weapons-suite-holes.md](todo/b19-weapons-suite-holes.md) — weapon sounds, what the AI prices
 
 ## Low — play's rulings, nothing scheduled
@@ -93,7 +88,7 @@ above; closed ones are records in [history/worklist/](history/worklist/).
 | P2 | [sound-bank-unwired.md](todo/sound-bank-unwired.md) |
 | P2b | [gas-family.md](todo/gas-family.md) |
 | 0 | closed: `history/worklist/campaign-spine.md`, `propoint-tokens.md`, `what-gates-what.md`; open: [objectives-machine.md](todo/objectives-machine.md), [frontend-open-threads.md](todo/frontend-open-threads.md), [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) |
-| 0A | closed: `history/worklist/campaign-0a.md`; open: [campaign-leftovers.md](todo/campaign-leftovers.md), [ai-grenade-from-riverbank.md](todo/ai-grenade-from-riverbank.md), [frontend-particles.md](todo/frontend-particles.md) |
+| 0A | closed: `history/worklist/campaign-0a.md`; open: [campaign-leftovers.md](todo/campaign-leftovers.md), [ai-grenade-from-riverbank.md](todo/ai-grenade-from-riverbank.md) |
 | A1, A2, A3 | closed: `history/worklist/tutorial-a1-a3.md` |
 | A4 | closed: [facts/tutorial.md](facts/tutorial.md) |
 | A0 | [play/2026-08-11.md](todo/play/2026-08-11.md) |

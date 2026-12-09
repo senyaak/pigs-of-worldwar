@@ -411,13 +411,17 @@ test('from inside a building a shot never walks, and is the building’s own rou
   const pillbox = { id: 9, mount: 'building' as const, kind: PILLBOX, magazine: [{ skill: 45, amount: 3 }] }
   const order = createGruntBrain().decide(world({ holding: 45, inside: pillbox, foes: [foe({ z: 9000 })] }))
   expect(order.kind).toBe('fire')
-  // …so with the magazine empty the rifle in its own kit is not offered, the
-  // list is empty and the pig skips (exe: ai/walk.md § The think, 0x441914).
-  expect(
-    createGruntBrain().decide(
-      world({ holding: SKILL.RIFLE, inside: { ...pillbox, magazine: [] }, foes: [foe({ z: 9000 })] })
-    )
-  ).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+  // …so with the magazine empty the rifle in its own kit is not offered, and
+  // what is left is getting out: a PILLBOX with no cell holding an amount is
+  // +1000 (exe: ai/scorer-arms.md § Kind 0x100, 0x4433B1..0x4433DD), and with
+  // nothing in hand the pig asks for 61 (#501; ai/executor-arms.md § The
+  // arms, 0x445175).
+  const empty = createGruntBrain()
+  expect(empty.decide(world({ inside: { ...pillbox, magazine: [] }, foes: [foe({ z: 9000 })] }))).toEqual({
+    kind: 'door',
+    skill: 61
+  })
+  expect(empty.explain?.()?.candidates.map((one) => [one.kind, one.price])).toEqual([[Kind.OutOfBuilding, 1000]])
 })
 
 /** The late drop's scene: a foe 9000 up the axis, the line of the last shot
@@ -589,12 +593,13 @@ test('the give-up with its list spent re-thinks on the head with 0x20000, once',
   expect(brain.decide(world(scene))).toEqual({ kind: 'watch' })
   expect(brain.explain?.()?.rung).toBe('gun-no-line')
   expect(brain.decide(world(scene))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
-  // exe: 0x44A042..0x44A053 — inside with a slot of 19..34 that has an
-  // amount it re-thinks to get out, which this build prices 0 (#566): skip.
+  // exe: 0x44A042..0x44A067 — inside with a slot of 19..34 that has an
+  // amount it re-thinks with 0x100 instead, to get out (#501; the plan the
+  // spec of #501 below carries out).
   const lobbing = createGruntBrain()
   const heavy = { ...scene, carrying: [{ skill: SKILL.GRENADE, amount: 1 }] }
   lobbing.decide(world(heavy))
-  expect(lobbing.decide(world(heavy))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+  expect(lobbing.explain?.()?.candidates.map((one) => one.kind)).toEqual([Kind.OutOfBuilding])
 })
 
 test('in range but facing away: turn onto the bearing first', { tag: '@nodata' }, () => {
@@ -1498,4 +1503,281 @@ test('#438: a building is priced as kind 0x80 prices it, and kept over nothing',
   // exe: ai/scorer-arms.md § Kind 0x80, 0x443013..0x443028 — a full building is
   // priced 0 and not kept; with nothing else listed the turn is SKIP TURN.
   expect(brain.explain?.()?.candidates).toEqual([])
+})
+
+// **#501: OUT OF A BUILDING OR A VEHICLE, kinds 0x100 and 0x400**
+// (lib/game/leaveArm.ts, lib/game/leaveWalk.ts).
+
+/** A SHELTER, kind 5 in the remake's count (`[B+0xD4]` 4), standing whole
+ * where the pig left it: 1000 off along +x unless a test moves it. */
+const SHELTER_KIND = 5
+const shelter = (over: Partial<MountFact> = {}): MountFact => ({
+  id: 51,
+  mount: 'building',
+  kind: SHELTER_KIND,
+  x: 1000,
+  y: 0,
+  z: 0,
+  radius: 300,
+  health: 100 * 128,
+  magazine: [],
+  room: 2,
+  aboard: 0,
+  holder: null,
+  ...over
+})
+
+/** The pig sitting in it. */
+const inShelter = { id: 51, mount: 'building' as const, kind: SHELTER_KIND, magazine: [] }
+
+test('#501 R1: healthy in its shelter it prices getting out and asks for 61 where it sits', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  // A pig at its ceiling of 50 points in a whole shelter that holds no round.
+  const order = brain.decide(world({ inside: inShelter, maxHealth: 50, mounts: [shelter({ x: 0, aboard: 1, holder: 0 })] }))
+  // exe: ai/scorer-arms.md § Kind 0x100, 0x44340E..0x443430 — a SHELTER at
+  // half its ceiling or more is 5 × its health in points, 250; the lister
+  // offers a pig inside nothing else here (ai/inside.md § What the lister
+  // offers a pig inside: no blow, no crate, the shelter's empty magazine).
+  expect(brain.explain?.()?.candidates.map((one) => [one.kind, one.price])).toEqual([[Kind.OutOfBuilding, 250]])
+  // exe: ai/executor-arms.md § The arms, 0x445175 — 61 BUILDING INOUT, with no
+  // walk and no FIRE.
+  expect(order).toEqual({ kind: 'door', skill: 61 })
+})
+
+test('#501 R1: with something in hand it answers 0 and the pig waits', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  // exe: ai/executor-arms.md § The arms, 0x44517F..0x44518E.
+  expect(brain.decide(world({ inside: inShelter, maxHealth: 50, holding: SKILL.RIFLE }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('leave-wait')
+})
+
+test('#501 R1: out of it, on the PC it thinks again at once as a pig on foot', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  expect(brain.decide(world({ inside: inShelter, maxHealth: 50, patches: SHIPPED_PATCHES }))).toEqual({ kind: 'door', skill: 61 })
+  // Out: 0x447A50 for the shelter. The foe stands within 4096, the line's
+  // search is refused and nothing else is chosen: −1 at once (`ai/inside.md`
+  // § Getting out; ai/walk/refusal.md), and the re-think 0x2043 lists the
+  // rifle on foot (0x44519D..0x4451AD).
+  const out = world({ maxHealth: 50, mounts: [shelter()], patches: SHIPPED_PATCHES })
+  expect(brain.decide(out)).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('leave-rethink')
+  expect(brain.explain?.()?.candidates.map((one) => one.kind)).toEqual([Kind.Shot])
+  // …and the same turn it takes its own weapon.
+  expect(brain.decide(out)).toEqual({ kind: 'hold', skill: SKILL.RIFLE })
+})
+
+test('#501 R1, R3: with the walk patch it walks out, faces the shelter, then thinks again', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  expect(brain.decide(world({ inside: inShelter, maxHealth: 50 }))).toEqual({ kind: 'door', skill: 61 })
+  // Out on the open field: the line of the last shot is the first chooser
+  // (0x447B7D); its point, (−3134, 7568) for a foe up +z on the neutral roll
+  // (unit/shotLine.spec.ts), has a path, and the walk takes it with radius 1
+  // (0x447D39).
+  const keeps: unknown[] = []
+  const out = (heading: number): AiWorld => {
+    const scene = world({ maxHealth: 50, mounts: [shelter()], cells: OPEN_CELLS, heading })
+    const paths = scene.pathObject
+    return {
+      ...scene,
+      pathObject: () => {
+        const inner = paths()
+        return {
+          start: inner.start,
+          find: (to, nodes, reach, keep) => {
+            keeps.push(keep)
+            return inner.find(to, nodes, reach, keep)
+          }
+        }
+      }
+    }
+  }
+  const order = brain.decide(out(0))
+  expect(order.kind).toBe('walkPath')
+  if (order.kind !== 'walkPath') return
+  expect(order.points[order.points.length - 1]).toEqual({ x: -3134, z: 7568 })
+  expect(order.radius).toBe(1)
+  // R3 — exe: ai/executor-arms.md § The arms, 0x445138..0x445145: the arm
+  // wrote `[ai+0x108]` = the shelter while the pig sat in it, and every search
+  // of the walk out leaves it unringed (ai/path-search.md § The other pigs,
+  // 0x4625FA).
+  expect(keeps.length).toBeGreaterThan(0)
+  for (const keep of keeps) expect(keep).toEqual({ mount: 51 })
+  // There: 0x448860 handed the record's shelter (0x447D57..0x447D5F), at +x.
+  expect(brain.decide(out(0))).toEqual({ kind: 'turnTo', heading: Math.PI / 2 })
+  // Faced: −1, and the re-think 0x2043 on foot (0x44519D..0x4451AD).
+  brain.decide(out(Math.PI / 2))
+  expect(brain.explain?.()?.rung).toBe('leave-rethink')
+  expect(brain.explain?.()?.candidates.map((one) => one.kind)).toEqual([Kind.Shot])
+  // `[ai+0x47C]` set by the walk out (0x447D7A): the shot does not walk again.
+  expect(brain.decide(out(Math.PI / 2))).toEqual({ kind: 'hold', skill: SKILL.RIFLE })
+})
+
+test('#501 R1: a gunner that has run through every enemy re-thinks to get out, alone priced 10000', { tag: '@nodata' }, () => {
+  // A loaded PILLBOX, its one foe's line blocked, a GRENADE in the pig's own
+  // kit. exe: ai/walk.md § The turn, 0x44178F — the list run out, a pig in a
+  // building gives up at once; the give-up 0x449FC0 finds no next target
+  // (0x44A023) and, in a building with a slot of 19..34 that has an amount
+  // (0x44A990), re-thinks with 0x100 (0x44A067). The re-think starts with the
+  // target 0: the list built again and the picker's target first
+  // (ai/rethink-no-target.md § A re-think that starts with 0).
+  const pillbox = { id: 9, mount: 'building' as const, kind: PILLBOX, magazine: [{ skill: 45, amount: 3 }] }
+  const scene = (holding: number | null): AiWorld =>
+    world({
+      holding,
+      inside: pillbox,
+      carrying: [{ skill: SKILL.GRENADE, amount: 3 }],
+      foes: [foe({ z: 3000 })],
+      solids: [ON_THE_LINE]
+    })
+  const brain = createGruntBrain()
+  brain.decide(scene(45))
+  expect(brain.explain?.()?.rung).toBe('gun-no-line')
+  // exe: ai/scorer-arms.md § Kind 0x100 — a loaded, whole PILLBOX is 0, and
+  // asked alone (the mask exactly 0x100, 0x441B7E..0x441B92) 0 is 10000
+  // (0x443434..0x44344F).
+  expect(brain.explain?.()?.candidates.map((one) => [one.kind, one.price])).toEqual([[Kind.OutOfBuilding, 10000]])
+  // Nothing in hand: 61 (0x445175).
+  expect(brain.decide(scene(null))).toEqual({ kind: 'door', skill: 61 })
+})
+
+test('#501 R2: in a vehicle with no round left it gets out through 60', { tag: '@nodata' }, () => {
+  const inTank = { id: 60, mount: 'vehicle' as const, kind: 3, magazine: [{ skill: 47, amount: 0 }] }
+  const brain = createGruntBrain()
+  const order = brain.decide(world({ inside: inTank, carrying: [] }))
+  // exe: ai/scorer-arms.md § Kind 0x400, 0x44368F..0x4436B1 — no cell with an
+  // amount, +1000; the foe stands 4000 off, so the crowd round it is the pig
+  // alone and nobody of its side, 1, not 0 or less (0x443664..0x443687).
+  const out = (brain.explain?.()?.candidates ?? []).find((one) => one.kind === Kind.OutOfVehicle)
+  expect(out?.price).toBe(1000)
+  expect(brain.explain?.()?.chose?.kind).toBe(Kind.OutOfVehicle)
+  // exe: ai/executor-arms.md § The arms, 0x445305 — 60 VEHICLE INOUT.
+  expect(order).toEqual({ kind: 'door', skill: 60 })
+})
+
+// **#456: A COMPUTER PIG INSIDE — what its turn comes to** (`ai/inside.md`
+// § Each building). The prices are lib/game/shotPrice.ts and
+// lib/game/leavePrice.ts, the carrying out the rungs above; these pin the turn
+// the player sees.
+
+/** A BIG_GUN's magazine as the constructor fills it: 39 three times, 40..44
+ * once each (ai/inside.md, the head; weapons/artillery.md). */
+const BIG_GUN_ROUNDS = [
+  { skill: 39, amount: 3 },
+  { skill: 40, amount: 1 },
+  { skill: 41, amount: 1 },
+  { skill: 42, amount: 1 },
+  { skill: 43, amount: 1 },
+  { skill: 44, amount: 1 }
+]
+
+/** The pig sitting in a loaded BIG_GUN, kind 1 in the remake's count. */
+const inBigGun = { id: 50, mount: 'building' as const, kind: 1, magazine: BIG_GUN_ROUNDS }
+
+test('#456 R1: a BIG_GUN never shells a target within 2560, and skips its turn', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  // The nearest enemy 2560 off, and another far beyond it.
+  const order = brain.decide(world({ inside: inBigGun, carrying: [], foes: [foe({ z: 0xa00 }), foe({ z: 9000 })] }))
+  // exe: ai/inside.md § Kind 1, the building's rounds — 39..44 are lobbed
+  // (0x4428E4..0x44292C), and at a target within 0xA00 the price is 0
+  // (0x442952 `cmp ecx, 0xa00`, 0x442958 `jle`): nothing kept. Getting out of
+  // a loaded, whole gun is 0 too (§ Kind 0x100, 0x4433B1..0x4433DD).
+  expect(brain.explain?.()?.candidates).toEqual([])
+  // exe: ai/inside.md § A failed plan, and the give-up — the think with an
+  // enemy target and an empty list asks for SKIP TURN and calls the give-up
+  // with 1 (0x441914..0x441929), which skips at once (0x449FEA): the far
+  // enemy is never tried.
+  expect(order).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+  expect(brain.explain?.()?.rung).toBe('pass-nothing')
+})
+
+test('#456 R1: beyond 2560 the same gun shells its target', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  const order = brain.decide(world({ inside: inBigGun, carrying: [], foes: [foe({ z: 0xa01 })] }))
+  // exe: 0x442952..0x442958 — one past 0xA00 the shells are priced, each cell
+  // with an amount (0x441FF1..0x442072), in magazine order before the sort.
+  const listed = brain.explain?.()?.candidates ?? []
+  expect(listed.map((one) => one.kind)).toEqual(listed.map(() => Kind.Shot))
+  expect([...listed.map((one) => one.skill)].sort((a, b) => a - b)).toEqual([39, 40, 41, 42, 43, 44])
+  expect(order).not.toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+})
+
+/** A building kind in the remake's count (lib/game/buildings.ts): the exe's
+ * `[bld+0xD4]` plus one. */
+const M_TENT1 = 2
+const TENT_S = 6
+
+/** The pig sitting in a building of `kind` that holds no round, whose
+ * health is `points` points (whole: 100). */
+const sitting = (kind: number, points = 100): { inside: AiWorld['acting']['inside']; mounts: MountFact[] } => ({
+  inside: { id: 51, mount: 'building', kind, magazine: [] },
+  mounts: [shelter({ kind, x: 0, aboard: 1, holder: 0, health: points * 128 })]
+})
+
+test('#456 R2: in a medic tent it gets out above a quarter of its health, and stays at a quarter', { tag: '@nodata' }, () => {
+  // The acting pig has 50 points (the fixture's); its ceiling sets the quarter.
+  // exe: ai/scorer-arms.md § Kind 0x100, 0x4433E2..0x443409 — more than
+  // ceiling × 0.25 (0x4BC6D0): +1000; else −500, not kept.
+  const healthy = createGruntBrain()
+  expect(healthy.decide(world({ ...sitting(M_TENT1), carrying: [], maxHealth: 199 }))).toEqual({ kind: 'door', skill: 61 })
+  expect(healthy.explain?.()?.candidates.map((one) => [one.kind, one.price])).toEqual([[Kind.OutOfBuilding, 1000]])
+  // At a quarter it stays in, and with nothing else listed the turn is SKIP
+  // TURN (ai/inside.md § Each building, M_TENT1, M_TENT2: "stays, heals and
+  // skips its turn"; 0x441914).
+  const hurt = createGruntBrain()
+  expect(hurt.decide(world({ ...sitting(M_TENT1), carrying: [], maxHealth: 200 }))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+  expect(hurt.explain?.()?.candidates).toEqual([])
+  // …unless the tent is under 25 points: +1000 first (0x443386..0x443397), so
+  // 500 at a quarter, and out.
+  const broken = createGruntBrain()
+  expect(broken.decide(world({ ...sitting(M_TENT1, 24), carrying: [], maxHealth: 200 }))).toEqual({ kind: 'door', skill: 61 })
+  expect(broken.explain?.()?.candidates.map((one) => [one.kind, one.price])).toEqual([[Kind.OutOfBuilding, 500]])
+})
+
+test('#456 R2: in a shelter or a plain tent it gets out at half its health, and stays under half', { tag: '@nodata' }, () => {
+  for (const kind of [SHELTER_KIND, TENT_S]) {
+    // exe: ai/scorer-arms.md § Kind 0x100, 0x44340E..0x443430 — the pig's
+    // points not under half its ceiling (`sar ecx, 1`, `jl`): 5 × its points.
+    const half = createGruntBrain()
+    expect(half.decide(world({ ...sitting(kind), carrying: [], maxHealth: 101 })), `kind ${kind}`).toEqual({ kind: 'door', skill: 61 })
+    expect(half.explain?.()?.candidates.map((one) => [one.kind, one.price])).toEqual([[Kind.OutOfBuilding, 250]])
+    // Under half: nothing, not kept; it stays and skips its turn (ai/inside.md
+    // § Each building, SHELTER, TENT_S).
+    const under = createGruntBrain()
+    expect(under.decide(world({ ...sitting(kind), carrying: [], maxHealth: 102 })), `kind ${kind}`).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+    expect(under.explain?.()?.candidates).toEqual([])
+    // …unless the building is under 25 points: +1000 at any health
+    // (0x443386..0x443397).
+    const broken = createGruntBrain()
+    expect(broken.decide(world({ ...sitting(kind, 24), carrying: [], maxHealth: 102 })), `kind ${kind}`).toEqual({ kind: 'door', skill: 61 })
+    expect(broken.explain?.()?.candidates.map((one) => [one.kind, one.price])).toEqual([[Kind.OutOfBuilding, 1000]])
+  }
+})
+
+test('#456 R2: under half in a shelter, with no target left it gets out when it carries a grenade', { tag: '@nodata' }, () => {
+  // Under half its ceiling in a shelter, a whole TANK 3000 off, one enemy, and
+  // the shipped core: the walk to the tank is refused.
+  const scene = (carrying: { skill: number; amount: number }[]): AiWorld => {
+    const seat = sitting(SHELTER_KIND)
+    return world({ ...seat, mounts: [...seat.mounts, tank()], carrying, maxHealth: 500, patches: SHIPPED_PATCHES })
+  }
+  const brain = createGruntBrain()
+  brain.decide(scene([{ skill: SKILL.GRENADE, amount: 1 }]))
+  // exe: ai/scorer-arms.md § Kind 0x200 — the tank, less 250 for a pig in a
+  // building with no round (0x4435D0..0x443632), is the only deed kept and the
+  // plan; its walk is refused (ai/walk/refusal.md), −2 (0x4452AB).
+  expect(brain.explain?.()?.chose?.kind).toBe(Kind.IntoVehicle)
+  expect(brain.explain?.()?.rung).toBe('board-no-path')
+  // exe: ai/inside.md § A failed plan, and the give-up — the list run out, a
+  // pig in a building gives up at once (0x44178F); no next target (0x44A01C),
+  // a slot of 19..34 with an amount (0x44A990): the re-think with 0x100 alone
+  // (0x44A067), where getting out's 0 is 10000 (0x443434..0x44344F)…
+  expect(brain.explain?.()?.candidates.map((one) => [one.kind, one.price])).toEqual([[Kind.OutOfBuilding, 10000]])
+  // …and the door, with nothing in hand (0x445175).
+  expect(brain.decide(scene([{ skill: SKILL.GRENADE, amount: 1 }]))).toEqual({ kind: 'door', skill: 61 })
+  // Without one: the head of the enemy list and the re-think with 0x20000
+  // (0x44A092..0x44A0B5), which lists the shelter's empty magazine; nothing,
+  // and SKIP TURN.
+  const empty = createGruntBrain()
+  empty.decide(scene([]))
+  expect(empty.decide(scene([]))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
 })

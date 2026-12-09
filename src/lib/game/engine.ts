@@ -46,13 +46,15 @@ import { createAirStrike } from './airStrike'
 import { createAirships } from './airships'
 import type { Airships } from './airships'
 import { createStrikeCamera, strikeShot } from './strikeCamera'
-import { createJetpack } from './jetpack'
-import { crateTouching } from './bodyTouch'
+import { createJetpack, packBody } from './jetpack'
+import { crateTouching, lobBody } from './bodyTouch'
 import type { CrateContact } from './bodyTouch'
 import type { Jetpack } from './jetpack'
-import { createGuided } from './guided'
+import { createGuided, guidedBody } from './guided'
 import type { Guided, GuidedState } from './guided'
-import { createHoming } from './homing'
+import { createHoming, homingBody } from './homing'
+import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
+import type { ProjectileBody } from './projectileBody'
 import type { Homing } from './homing'
 import { homingShot } from './homingShot'
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
@@ -61,7 +63,9 @@ import type { Hides } from './hide'
 import { createBullets } from './bullets'
 import type { Bullets } from './bullets'
 import { createLobs } from './lobs'
+import { dropletBodies } from './droplet'
 import type { Lobs } from './lobs'
+import { lobOf } from './grenade'
 import type { Lobbed } from './grenade'
 import type { Sink } from './waterSink'
 import { lobPose } from './projectilePose'
@@ -99,7 +103,8 @@ import { wreckHulls } from './hullWreck'
 import { createHullWater } from './hullWater'
 import { leanBuilt, leans } from './hullLean'
 import { colliderBox } from './hullCollider'
-import { setDownInPlace } from './hullSetDown'
+import { setDownGround, setDownInPlace } from './hullSetDown'
+import { cellsOf } from './mapCells'
 import { mountCentre } from './mountCentre'
 import { barrelHinge, barrelOf } from './barrel'
 import { seatAtStart } from './startInside'
@@ -113,7 +118,8 @@ import { SHIPPED_PATCHES } from './patches'
 import type { Patches } from './patches'
 import { createBonePose } from './bonePose'
 import type { BonePose } from './bonePose'
-import type { BattleSnapshot, DescentShot, FlightShot, LobShot, PigShot } from './snapshot'
+import type { BattleSnapshot, DescentShot, FlightShot, GuidedShot, LobShot, PigShot } from './snapshot'
+import { projectileOf } from './projectile'
 import type { Shot } from './projectile'
 import type { ClipFrames } from './clipPose'
 import type { Point, Pose } from './pose'
@@ -698,6 +704,10 @@ export function createEngine(parts: EngineParts): Engine {
       obstacles,
       mines,
       laid: () => mines.laid(),
+      // …and a round that touches a fire-rain droplet goes off there
+      // (lib/game/droplet.ts). The lobs are built below and only asked once a
+      // round flies — the same late binding as the corpses' `cleared`.
+      droplets: () => dropletBodies(grenades.all()),
       training,
       pose,
       random,
@@ -770,7 +780,15 @@ export function createEngine(parts: EngineParts): Engine {
       wake,
       // The medicine ball's zero-amount cure gate: a pig at its ceiling is
       // healed anyway when a status is on it (lib/game/blast.ts, `mend`).
-      afflicted
+      afflicted,
+      // A fire-rain droplet's touch throws a pig that is not in the air
+      // already (lib/game/droplet.ts, `scorch`): lifted to `from` and thrown,
+      // knocked down on the flying clip 38 (0x470C70).
+      aloft: (pig) => battle.aloft(pig),
+      toss: (pig, velocity, from) => {
+        pig.position = { ...from }
+        battle.fling(pig, velocity, true, false, from)
+      }
     },
     bus.emit
   )
@@ -850,13 +868,26 @@ export function createEngine(parts: EngineParts): Engine {
   /** Every projectile's body a missile can touch but the two missiles' own:
    * the bullets and the lobs, flying or lying, and the jetpack's pack — none
    * the water has put out, which is out of the physics while it sinks (bit 0
-   * of `[body+0x44]`, 0x437D57..0x437D60; `weapons/projectile-contacts.md`). */
-  const shells = (): Point[] => {
-    const out: Point[] = []
-    for (const one of shots.live()) if (one.sink === null) out.push(one)
-    for (const one of grenades.all()) if (!one.doused) out.push(one)
+   * of `[body+0x44]`, 0x437D57..0x437D60; `weapons/projectile-contacts.md`).
+   * Each is its own kind's collider where it is (lib/game/projectileBody.ts):
+   * a gun's round turned to its flight, as every gun's row is (+0x26 is 1,
+   * `weapons/fire/projectile-pose.md`). */
+  const shells = (): ProjectileBody[] => {
+    const out: ProjectileBody[] = []
+    for (const one of shots.live()) {
+      if (one.sink !== null) continue
+      const row = projectileOf(one.skill)
+      if (row === null) console.warn(`engine: a round of skill ${one.skill} is not a gun's`)
+      else out.push(bodyOf(row.kind, one, flightAxes({ x: one.vx, y: one.vy, z: one.vz }) ?? UNTURNED))
+    }
+    for (const one of grenades.all()) {
+      if (one.doused) continue
+      const row = lobOf(one.skill)
+      if (row === null) console.warn(`engine: a lob of skill ${one.skill} has no row`)
+      else out.push(lobBody(one, row))
+    }
     const pack = jetpack.state().pack
-    if (pack !== null && pack.sinking === 0) out.push(pack)
+    if (pack !== null && pack.sinking === 0) out.push(packBody(pack, { x: pack.vx, y: pack.vy, z: pack.vz }))
     return out
   }
 
@@ -883,7 +914,7 @@ export function createEngine(parts: EngineParts): Engine {
       pose,
       shells: () => {
         const other = homing.state().missile
-        return other === null ? shells() : [...shells(), other]
+        return other === null ? shells() : [...shells(), homingBody(other)]
       }
     },
     bus.emit
@@ -910,7 +941,7 @@ export function createEngine(parts: EngineParts): Engine {
       pose,
       shells: () => {
         const other = guided.state().missile
-        return other === null ? shells() : [...shells(), other]
+        return other === null ? shells() : [...shells(), guidedBody(other)]
       }
     },
     bus.emit
@@ -938,9 +969,11 @@ export function createEngine(parts: EngineParts): Engine {
   // …and then is set down on the ground under its probes, and its body in the
   // collision world with it, leaned as it now is (0x49E241, after the four
   // leans; lib/game/hullSetDown.ts, lib/game/obstacles.ts). Nobody is inside yet.
+  // Its probes stand on the exe's own whole ground (0x49E529, 0x49E52E).
+  const probed = setDownGround(cellsOf(query))
   for (const one of indoors.all()) {
     if (!leans(one)) continue
-    indoors.driveTo(one, setDownInPlace(one, (x, z) => query.height(x, z)), [])
+    indoors.driveTo(one, setDownInPlace(one, probed), [])
     obstacles.moveTo(one.id, colliderBox(one))
   }
   // …and the pigs that open the level already inside one, after the disguise
@@ -1079,8 +1112,9 @@ export function createEngine(parts: EngineParts): Engine {
     homing.update(STEP_SECONDS)
     // …and every strike airship, whose bombs join the lobs for the next step.
     airships.update(STEP_SECONDS)
-    // …and the camera on the third bomb, which takes its burst once it is gone.
-    strikeCamera.update(grenades.all())
+    // …and the camera on the bomb it follows, which takes its droplet or its
+    // burst once it is gone.
+    strikeCamera.update(grenades)
     mines.update(STEP_SECONDS)
     // …and every TANK and CARRY on water loses its point a frame, at the end of
     // the hull's own update, after this step's drive (lib/game/hullWater.ts)…
@@ -1109,9 +1143,11 @@ export function createEngine(parts: EngineParts): Engine {
   let stepped = 0
 
   /** The guided missile as it is drawn: a flight like any other, whose
-   * velocity goes over in units a SECOND as a bullet's does, and whose fuse is
-   * what is left of its flight (lib/game/guided.ts). */
-  const missileOf = (one: GuidedState['missile']): FlightShot | null =>
+   * velocity — the one its latest frame moved it by, which its nose is turned
+   * to — goes over in units a SECOND as a bullet's does, whose heading is its
+   * velocity's, along its own angles, and whose fuse is what is left of its
+   * flight (lib/game/guided.ts). */
+  const missileOf = (one: GuidedState['missile']): GuidedShot | null =>
     one === null
       ? null
       : {
@@ -1121,9 +1157,10 @@ export function createEngine(parts: EngineParts): Engine {
           x: one.x,
           y: one.y,
           z: one.z,
-          vx: fromExeSpeed(one.vx),
-          vy: fromExeSpeed(one.vy),
-          vz: fromExeSpeed(one.vz),
+          vx: fromExeSpeed(one.mx),
+          vy: fromExeSpeed(one.my),
+          vz: fromExeSpeed(one.mz),
+          heading: Math.atan2(one.vx, one.vz),
           // Doused, it is gone on the same step (lib/game/guided.ts `touch`): it
           // never lies sinking.
           sinking: false

@@ -45,6 +45,7 @@ const ROOF_TOP = -200
 const ROOF: Obstruction = {
   ...NO_OBSTACLES,
   standOn: (_x, _z, footY) => (footY <= ROOF_TOP ? ROOF_TOP : null),
+  roof: (_x, _z, footY) => (footY <= ROOF_TOP ? { top: ROOF_TOP, normal: { x: 0, y: -1, z: 0 }, building: false } : null),
   underfoot: () => 3
 }
 

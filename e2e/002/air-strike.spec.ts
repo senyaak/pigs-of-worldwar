@@ -1,5 +1,6 @@
 // PHASE 002 (app) — 58 AIR STRIKE on screen, in the app: the press, the
-// whistle, the airship drawn and heard, and its bombs let go.
+// whistle, the airship drawn and heard, and its bombs let go — and 59 CLUSTER
+// AIR STRIKE's three fire bombs, drawn, heard bursting, and burning.
 //
 // `[exe]` `weapons/fire/airstrike-press.md` and `objects/airship.md` (the
 // disasm repo): 58 in hand raises the targeting view (0x493C29); one FIRE
@@ -8,7 +9,10 @@
 // (0x47CD2D → 0x470430), `AIRSHIP1` out of the map's archive at half size
 // (`objects/vehicle-art.md`), droning `EN_BIP` (0x49D001); over the target it
 // lets five bombs go, `L_MORT` each (0x49B6BD). The numbers are pinned
-// headless (unit/airStrike.spec.ts); this is what the player sees and hears.
+// headless (unit/airStrike.spec.ts, unit/clusterAirStrike.spec.ts); this is
+// what the player sees and hears. 59 is 58 with cargo 2 (0x47CD59): three
+// `WE_FIRB` (0x49B286), each bursting in the air with `E_1000P` and no blast
+// into four fire-rain droplets (0x434248).
 //
 // A PAINT check (docs/testing.md): the frozen frame drawn with the airship and
 // without it must differ where it projects.
@@ -25,6 +29,7 @@ import { parseArchive } from '../../src/lib/formats/mad'
 import { PROVING_GROUND } from '../../src/lib/game/provingGround'
 
 const AIR_STRIKE = 58
+const CLUSTER_AIR_STRIKE = 59
 
 type Spot = { x: number; y: number; z: number }
 interface Drawn {
@@ -36,8 +41,19 @@ interface Drawn {
   along: Spot
 }
 
+interface LobMesh {
+  name: string
+  x: number
+  y: number
+  z: number
+  box: { min: Spot; max: Spot }
+}
+
 interface Debug {
   view(): string
+  lobMeshes(): LobMesh[]
+  paintLobs(live: boolean): void
+  dropletFlame(): unknown[]
   camera(): Spot
   facing(): Spot
   airshipsDrawn(): Drawn[]
@@ -61,12 +77,18 @@ const pause = (page: Page, wanted: boolean): Promise<void> =>
     ;(window as unknown as { pow: { battle: { pause(on: boolean): boolean } } }).pow.battle.pause(wanted)
   }, wanted)
 
-/** The frozen frame drawn with the airships and without, from six sides in
- * turn, at a grid of pixels over where `at` projects: the most pixels any one
- * side saw change, of how many it looked at. */
-const withAndWithout = (page: Page, at: Spot, radius: number): Promise<{ spots: number; changed: number }> =>
+/** The frozen frame drawn with the airships — or the lobs' meshes — and
+ * without, from six sides in turn, at a grid of pixels over where `at`
+ * projects: the most pixels any one side saw change, of how many it looked
+ * at. */
+const withAndWithout = (
+  page: Page,
+  at: Spot,
+  radius: number,
+  paint: 'paintAirships' | 'paintLobs' = 'paintAirships'
+): Promise<{ spots: number; changed: number }> =>
   page.evaluate(
-    ({ at, radius }) => {
+    ({ at, radius, paint }) => {
       const { debug } = (window as unknown as { pow: { debug: Debug } }).pow
       const distance = radius * 3
       const through = (m: number[], v: number[]): number[] =>
@@ -91,11 +113,11 @@ const withAndWithout = (page: Page, at: Spot, radius: number): Promise<{ spots: 
             if (x >= 0 && y >= 0 && x < width && y < height) spots.push([x, y])
           }
         }
-        debug.paintAirships(true)
+        debug[paint](true)
         const lit = debug.pixelsFrom(eye, at, spots)
-        debug.paintAirships(false)
+        debug[paint](false)
         const bare = debug.pixelsFrom(eye, at, spots)
-        debug.paintAirships(true)
+        debug[paint](true)
         let changed = 0
         for (let i = 0; i < spots.length; i++) {
           const gap = Math.abs(lit[i][0] - bare[i][0]) + Math.abs(lit[i][1] - bare[i][1]) + Math.abs(lit[i][2] - bare[i][2])
@@ -105,8 +127,12 @@ const withAndWithout = (page: Page, at: Spot, radius: number): Promise<{ spots: 
       }
       return best
     },
-    { at, radius }
+    { at, radius, paint }
   )
+
+/** Draw the airships, or leave them out of the picture. */
+const paintAirships = (page: Page, live: boolean): Promise<void> =>
+  page.evaluate((live) => (window as unknown as { pow: { debug: Debug } }).pow.debug.paintAirships(live), live)
 
 /** Where the live camera stands, and how far off the line to `at` it looks,
  * radians. */
@@ -154,10 +180,11 @@ test.beforeAll(() => {
   }
 })
 
-test('every map archive carries AIRSHIP1 and WE_BOMB', () => {
+test('every map archive carries AIRSHIP1, WE_BOMB and WE_FIRB', () => {
   // exe: objects/vehicle-art.md — the airship's art is the map archive's own
   // entry for object 450 (0x45E3D3 → 0x4A6D00), and its bombs' row 390,
-  // WE_BOMB, the same way (lib/game/ammo.ts, SPAWNED_MODELS).
+  // WE_BOMB, the same way (lib/game/ammo.ts, SPAWNED_MODELS); 59's fire
+  // bombs' row 391 is WE_FIRB (objects/name-table.md).
   const maps = path.join(GAME_DIR, 'Maps')
   const archives = readdirSync(maps).filter((name) => /\.mad$/i.test(name))
   expect(archives).toHaveLength(61)
@@ -165,6 +192,7 @@ test('every map archive carries AIRSHIP1 and WE_BOMB', () => {
     const names = parseArchive(readFileSync(path.join(maps, name))).entries.map((entry) => entry.name.toUpperCase())
     expect(names, name).toContain('AIRSHIP1.VTX')
     expect(names, name).toContain('WE_BOMB.VTX')
+    expect(names, name).toContain('WE_FIRB.VTX')
   }
 })
 
@@ -233,5 +261,85 @@ test('58: one press whistles, the airship is drawn and drones, and its bombs go'
       message: 'five bombs away'
     })
     .toBe(5)
+  expect(app.errors()).toEqual([])
+})
+
+test('59: three fire bombs, drawn as WE_FIRB, burst with a bang into burning droplets', async ({ app }) => {
+  test.setTimeout(120_000)
+  const { page } = app
+  await openBattle(page, PROVING_GROUND)
+  expect(
+    await page.evaluate(
+      (skill) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(skill),
+      CLUSTER_AIR_STRIKE
+    )
+  ).toBe(true)
+  await tap(page, 'skills')
+  await tap(page, 'skills')
+  await expect.poll(() => holding(page), { message: 'the hand emptied' }).toBeNull()
+  expect(await chooseSkill(page, CLUSTER_AIR_STRIKE), '59 is not in the menu').toBe(true)
+  // exe: weapons/targeting.md — byte map 0x493DC4 sends 59 to 0x493C29 too.
+  await expect.poll(() => view(page), { timeout: 5000, message: 'the targeting view' }).toBe('target')
+  const count = async (name: string): Promise<number> => (await sounds(page)).filter((one) => one === name).length
+  const before = { mortar: await count('L_MORT'), bang: await count('E_1000P') }
+
+  // One press (0x493F93), the whistle (0x469BC9), and at the clip's end the
+  // airship (0x47CD59 → 0x470430(5, 2)).
+  await tap(page, 'fire')
+  await expect.poll(async () => (await sounds(page)).includes('P_WHISTL'), { timeout: 5000, message: 'P_WHISTL' }).toBe(true)
+  await expect.poll(async () => (await airships(page)).length, { timeout: 10_000, message: 'an airship drawn' }).toBe(1)
+
+  // Freeze on the first fire bomb drawn: it is in the air for eight to fifteen
+  // frames (row 3: arming 3, fuse 5, `rand() & 7`), so the page watches for it.
+  const caught = await page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const { debug, battle } = (window as unknown as { pow: { debug: Debug; battle: { pause(on: boolean): boolean } } }).pow
+        const deadline = performance.now() + 40_000
+        const sample = (): void => {
+          if (debug.lobMeshes().some((mesh) => mesh.name === 'WE_FIRB')) {
+            battle.pause(true)
+            resolve('caught')
+          } else if (performance.now() >= deadline) resolve('no WE_FIRB drawn in forty seconds')
+          else requestAnimationFrame(sample)
+        }
+        sample()
+      })
+  )
+  expect(caught).toBe('caught')
+  try {
+    const bomb = (await page.evaluate(() =>
+      (window as unknown as { pow: { debug: Debug } }).pow.debug.lobMeshes()
+    )).find((mesh) => mesh.name === 'WE_FIRB')
+    if (bomb === undefined) throw new Error('the fire bomb went while the battle was paused')
+    const radius = Math.max(bomb.box.max.x - bomb.box.min.x, bomb.box.max.y - bomb.box.min.y, bomb.box.max.z - bomb.box.min.z) / 2
+    // A PAINT check (docs/testing.md): the frozen frame with the lobs' meshes
+    // and without differs where the fire bomb projects. It is let go 32 under
+    // the airship's hull (0x49B391..0x49B393), so the airship is taken out of both
+    // pictures: from beside the bomb it would stand in front of it.
+    await paintAirships(page, false)
+    const seen = await withAndWithout(page, bomb, radius, 'paintLobs')
+    expect(seen.changed, `pixels the fire bomb changes, of ${seen.spots}`).toBeGreaterThan(seen.spots / 8)
+  } finally {
+    await paintAirships(page, true)
+    await pause(page, false)
+  }
+
+  // Three away, a mortar's report each (0x49B489 → 0x49B6BD), and three
+  // bangs, each fire bomb's E_1000P as it bursts (0x43425C..0x434270).
+  await expect
+    .poll(async () => (await count('L_MORT')) - before.mortar, { timeout: 40_000, message: 'three fire bombs away' })
+    .toBe(3)
+  await expect
+    .poll(async () => (await count('E_1000P')) - before.bang, { timeout: 10_000, message: 'three fire bombs burst' })
+    .toBe(3)
+  // …and what they let go burns: the droplets' flame, effect 0x23
+  // (effects/fire-rain-flame.md; its paint check is e2e/002/droplet-flame.spec.ts).
+  await expect
+    .poll(
+      () => page.evaluate(() => (window as unknown as { pow: { debug: Debug } }).pow.debug.dropletFlame().length),
+      { timeout: 5000, message: 'the droplets burning' }
+    )
+    .toBeGreaterThan(0)
   expect(app.errors()).toEqual([])
 })

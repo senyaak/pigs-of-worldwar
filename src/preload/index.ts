@@ -35,8 +35,12 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.invoke('frontend:images', entryNames),
   loadDebriefImages: (names: string[], blackKeyed: string[] = []): Promise<unknown> =>
     ipcRenderer.invoke('debrief:images', names, blackKeyed),
-  loadLanguageImages: (folder: string, names: string[], keyed: string[]): Promise<unknown> =>
-    ipcRenderer.invoke('language:images', folder, names, keyed),
+  loadLanguageImages: (
+    folder: string,
+    names: string[],
+    keyed: string[],
+    cornerKeyed: string[] = []
+  ): Promise<unknown> => ipcRenderer.invoke('language:images', folder, names, keyed, cornerKeyed),
   loadFont: (name: string): Promise<unknown> => ipcRenderer.invoke('frontend:font', name),
   loadTim: (relPath: string): Promise<unknown> => ipcRenderer.invoke('tim:load', relPath),
   loadTims: (relPath: string): Promise<unknown> => ipcRenderer.invoke('tims:load', relPath),

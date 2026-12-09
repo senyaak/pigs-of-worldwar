@@ -15,7 +15,7 @@ import type { Emit, PigId } from '../../../lib/game/events'
 import { meleeOf } from '../../../lib/game/melee'
 import { isGun } from '../../../lib/game/projectile'
 import { HEAL_EFFECT_ID, SUICIDE_EFFECT_ID } from '../../../lib/game/blast'
-import { lobOf, AIRSHIP_BOMB } from '../../../lib/game/grenade'
+import { lobOf, AIRSHIP_BOMB, FIRE_BOMB } from '../../../lib/game/grenade'
 import { SKILL } from '../../../lib/game/skills'
 import { SWAMP_DEATH_EFFECT } from '../../../lib/game/corpses'
 import { BARREL_SOUND, BATTLE_SOUNDS, BURST_SOUND, DRONE_SOUND, playCue, scuffCues, stepCue, underlayCue } from './battle'
@@ -92,6 +92,9 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
   )
   /** …and the SHOCK SHELL's 0x50 plays P_BOUNCE before it (0x434CDE). */
   const shockEffect = lobOf(SKILL.SHOCK_SHELL)?.effect
+  /** …and the FIRE RAIN SHELL's 0x4D plays its E_1000P at a jittered pitch
+   * (0x4345B9..0x4345CD). */
+  const fireRainEffect = lobOf(SKILL.FIRE_RAIN_SHELL)?.effect
 
   return {
     fuseBurning(remaining, delta) {
@@ -183,9 +186,11 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
             ? BATTLE_SOUNDS.sacrifice
             : effect === bombEffect
               ? BATTLE_SOUNDS.bombBlast
-              : shellEffects.has(effect)
-                ? BATTLE_SOUNDS.shellBlast
-                : BATTLE_SOUNDS.blast
+              : effect === fireRainEffect
+                ? BATTLE_SOUNDS.fireRainShellBlast
+                : shellEffects.has(effect)
+                  ? BATTLE_SOUNDS.shellBlast
+                  : BATTLE_SOUNDS.blast
         )
       },
       // ——— the air strike ———
@@ -195,6 +200,15 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // (lib/game/airship.ts).
       strikeCalled: () => playCue(bank(), BATTLE_SOUNDS.strikeWhistle),
       bombDropped: () => playCue(bank(), BATTLE_SOUNDS.bombAway),
+      // 59's fire bomb has no blast to carry its bang: it is said on its own
+      // (lib/game/grenade.ts, `blastless`).
+      scattered: ({ skill }) => {
+        if (skill !== FIRE_BOMB) {
+          console.warn(`a blastless burst of skill ${skill} has no sound`)
+          return
+        }
+        playCue(bank(), BATTLE_SOUNDS.fireBombBurst)
+      },
       // ——— the airlift ———
       // The pig whistles at the press (0x469554) and squeals as the airship
       // lets it go over the target (0x49B268).

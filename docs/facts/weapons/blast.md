@@ -21,12 +21,10 @@
   (senyaak/pigs-disasm#31). The remake does not double it (`lib/game/blast.ts`): open,
   #223.
 - `[exe]` **A contact round goes off on a body it touches**, unless that body is a
-  projectile or an effect (`weapons/cluster.md`, 0x438462). A pig is touched when the
-  round's centre comes within 102.5 of the pig's: the two bodies' semi-axes, a pig's
-  0xAA and a round's 0x23, each halved by the sphere class (`movement/sweep.md`,
-  0x4A8F02, 0x4A8ED5, 0x405710), and the burst is where it touched
-  (`lib/game/bodyTouch.ts`). The pair's fine test (0x406BB0) was not followed: the
-  sum of the semi-axes is what the shapes give.
+  projectile or an effect (`weapons/cluster.md`, 0x438462). It touches a pig with its
+  own kind's collider, a box of 64 × 128 × 64 for the bazooka's rocket and the mortar's
+  shell (0x4322A2), against the pig's box ([shell-contacts.md](shell-contacts.md)), and
+  the burst is where it touched (`lib/game/bodyTouch.ts`).
 - `[exe]` **Only once it is armed**: a row with arming frames is in state 0 for them,
   and 0x438462 takes state 2 alone (`weapons/cluster.md`, 0x43200C). The mortar's
   sub-shell goes through a pig in its first frame.

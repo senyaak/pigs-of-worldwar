@@ -7,6 +7,8 @@
 //   `fullmenu`), so an index test would be wrong on half the art.
 // - The font atlases key on palette INDEX 0, which is magenta in some fonts
 //   and black in others — there the colour test would be the wrong one.
+// - The newspaper's story and photo key on their own TOP-LEFT texel's colour
+//   — the exe reads the key off the loaded surface (`punchCorner`).
 //
 // Pure: each takes a parsed Bmp and returns its rgba with the alpha punched.
 
@@ -79,6 +81,24 @@ export function punchIndexZero(bmp: Bmp): Uint8Array {
   const rgba = new Uint8Array(bmp.rgba)
   for (let i = 0; i < bmp.indices.length; i++) {
     if (bmp.indices[i] === 0) rgba[i * 4 + 3] = 0
+  }
+  return rgba
+}
+
+/**
+ * A block keyed on its OWN CORNER: every texel the colour of the top-left
+ * one becomes transparent. It is what the exe's loose-BMP loader 0x44D9C0
+ * does when asked for a keyed surface: it sets the source colour key
+ * through 0x44B170 with the colour -1, and 0x44B070 handed -1 reads the
+ * surface's first pixel back as the key (`pigmap/notes.md` § The
+ * NEWSPAPER). The newspaper's story and photo ship on a red field this way.
+ * The test is by colour, so a palette entry or a 24-bit texel alike.
+ */
+export function punchCorner(bmp: Bmp): Uint8Array {
+  const rgba = new Uint8Array(bmp.rgba)
+  const [r, g, b] = [rgba[0], rgba[1], rgba[2]]
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (rgba[i] === r && rgba[i + 1] === g && rgba[i + 2] === b) rgba[i + 3] = 0
   }
   return rgba
 }

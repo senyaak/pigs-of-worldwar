@@ -750,9 +750,18 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
   strikeWhistle: { sound: 'P_WHISTL', volume: 90, pitch: 100, jitter: 15 },
   /**
    * A strike airship letting a BOMB go: `Sound::Play(0x29, 100, 100)` at
-   * 0x49B6BD, the mortar's `L_MORT` (`objects/airship.md`, cargo 1).
+   * 0x49B6BD, the mortar's `L_MORT` (`objects/airship.md`, cargo 1; cargo
+   * 2's arm jumps into the same call, 0x49B489).
    */
   bombAway: { sound: 'L_MORT', volume: 100, pitch: 100 },
+  /**
+   * 59's FIRE BOMB bursting in the air: its destructor 0x434248 plays index
+   * 13, `E_1000P`, at 100 and a pitch of 0x54 + (rand & 0x20)
+   * (0x43425C..0x434270), and spawns no effect at all (`objects/airship.md`
+   * § The bombs). cargo 2's drops share cargo 1's `L_MORT` (0x49B489 →
+   * 0x49B693).
+   */
+  fireBombBurst: { sound: 'E_1000P', volume: 100, pitch: 0x54, jitter: 0x20 },
   /**
    * …and the bomb GOING OFF: its destructor 0x434115 plays index 13,
    * `E_1000P`, at 100 and a pitch of 0x5E + (rand & 0x20) before it spawns
@@ -779,6 +788,13 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * shells).
    */
   shockBounce: { sound: 'P_BOUNCE', volume: 100, pitch: 100 },
+  /**
+   * …and the FIRE RAIN SHELL going off: kind 5's destructor arm plays index
+   * 13, `E_1000P`, at 100 and a pitch of 0x54 + (rand & 0x20) after its 0x4D
+   * (0x4345B9..0x4345CD, `weapons/artillery.md` § The six shells) — the
+   * jitter the other shells' shared tail does not have.
+   */
+  fireRainShellBlast: { sound: 'E_1000P', volume: 100, pitch: 0x54, jitter: 0x20 },
   /**
    * The pig WHISTLING for its SPECIAL OPS airship at the press: `Pig::Fire`'s
    * arm for 57, 0x469554, plays index **0x5C** — `P_WHISTL` — at 100 and 100,
@@ -842,11 +858,12 @@ export const BARREL_SOUND: Record<
   29: 'bazooka',
   30: 'bazooka',
   34: 'homing',
-  // 39, 41, 43 and 44, the BIG_GUN's shells: one arm, `L_ARTIL` at 100/100
-  // (0x47B499); 40's arm is its twin, the same sound (0x47B562).
+  // 39, 41, 42, 43 and 44, the BIG_GUN's shells: one arm, `L_ARTIL` at
+  // 100/100 (0x47B499); 40's arm is its twin, the same sound (0x47B562).
   39: 'artillery',
   40: 'artillery',
   41: 'artillery',
+  42: 'artillery',
   43: 'artillery',
   44: 'artillery',
   // **46, the PILLBOX's FLAME THROWER, makes no report a round either**: its

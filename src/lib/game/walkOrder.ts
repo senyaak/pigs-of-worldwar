@@ -14,20 +14,21 @@
 import type { AiWorld } from './ai'
 import type { DoorWatch, Order } from './orders'
 import type { WalkPoint } from './computerWalk'
+import type { SearchKeep } from './pathSearch'
 import { GRID_OFFSET } from './searchGrid'
 import { found } from './thirdOfTheWay'
 
 /**
  * **The walk to `point`, as an order** — the search of 0x444A00..0x444A14,
- * four nodes and the nearest point allowed, `keep` the object the search
- * leaves unringed (`[ai+0x108]`, `ai/path-search.md` § The other pigs). Null
+ * four nodes and the nearest point allowed, `keep` the pig or the mount the
+ * search leaves unringed (`[ai+0x108]`, `ai/path-search.md` § The other pigs). Null
  * when it finds no path: the walk answers −2 (0x444A24..0x444A3A).
  */
 export function walkOrder(
   world: AiWorld,
   point: WalkPoint,
   radius: number,
-  keep: number | null,
+  keep: SearchKeep,
   door: DoorWatch | null
 ): Order | null {
   const path = found(world.pathObject().find(point, 4, true, keep))

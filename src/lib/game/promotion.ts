@@ -15,7 +15,7 @@ import { costOf } from './ranks'
 import type { SaveGame } from './save'
 
 /** A pig's name is at most SEVEN characters — the name entry's own rule
- * (`lib/game/nameEntry.ts`), against the team's eleven. */
+ * (`lib/game/nameEntry.ts`), against the team's thirteen. */
 export const PIG_NAME_LENGTH = 7
 
 const withSquad = (save: SaveGame, squad: SaveGame['squad']): SaveGame => ({

@@ -28,6 +28,7 @@ import type { SpriteSet } from './sprites'
 import type { Font } from './font'
 import { SILENT, type Bank } from '../audio/bank'
 import { feText } from './barScreen'
+import { TitledKind, titleBox } from './titleBox'
 import { promotionsFrom } from '../../../lib/game/ranks'
 
 /** fetext: the title, and the four careers — 91 HEAVY WEAPONS, 92 ENGINEER,
@@ -39,17 +40,20 @@ const ROW_TEXT = 91
  * The two word boxes: the title, and the ONE box all four names share
  * (kind 13's item boxes are identical on purpose).
  *
- * **They are centred on the BOARD, and that is `[play]`'s** — 2026-08-26,
- * "текст при повышении сильно в лево съехал - можешь отцентрировать". The
- * folded boxes are x 184 wide 218, which centres them on 293; this screen
- * is drawn on the squad's `pigpro`, whose own centre is 332 and whose lines
- * are centred there (ui/playerScreen.ts, `board.centre`). Measured on the
- * canvas before and after: the title painted 245..338 against the board's
- * own 313..347. So the boxes are the BOARD's here — x 232 wide 200, which
- * also keeps the longest career name from overhanging its face. The ICONS
- * below did NOT move with them: play had no complaint about the row.
+ * **The TITLE is the exe's**: kind 13's table box (335, 580) 300 + 80 at an
+ * origin with no −25, (209, 339) 237 wide, centred on 327.5 — on the
+ * squad's `pigpro` board, whose own centre is 332 (`ui/titleBox.ts`,
+ * `frontend/title-origin.md`). Folded with the main menu's −25 it had
+ * centred on 293, which is what play saw "сильно в лево съехал".
+ *
+ * **The NAME's box is still `[play]`'s**, centred on the board — 2026-08-26,
+ * "текст при повышении сильно в лево съехал - можешь отцентрировать": x 232
+ * wide 200, which also keeps the longest career name from overhanging its
+ * face. The exe's is kind 13's item box (335, 638), whose fold carries no −25
+ * either (`frontend/title-origin.md` § What is still open). The ICONS below
+ * did NOT move: play had no complaint about the row.
  */
-const TITLE = { x: 232, y: 339, width: 200 }
+const TITLE = titleBox(TitledKind.Career)
 const NAME = { x: 232, y: 373, width: 200 }
 
 /**

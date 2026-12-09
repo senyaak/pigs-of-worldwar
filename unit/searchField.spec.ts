@@ -27,6 +27,7 @@ import { createWaterMemo } from '../src/lib/game/pathfind'
 import type { PathField } from '../src/lib/game/pathField'
 import type { Seen } from '../src/lib/game/ai'
 import { stillClock } from '../src/lib/game/searchClock'
+import type { SearchKeep } from '../src/lib/game/pathSearch'
 import { terrain } from './fixture'
 
 /** A tile's middle, in world units. */
@@ -189,4 +190,32 @@ test('R3: a stone building\'s floor or roof is no obstacle as placed, and is onc
     // TakeDamage's 0x48DBE7), a ring of [shape+0xC], R = 183 + 0x80 = 311.
     expect(straight(ground([record(name, 1)]), facts({ ...NOTHING, loose: [1] })), name).toBe(false)
   }
+})
+
+test('#501 R3: the building or vehicle the search keeps is no wall; a pig of the same number keeps nothing', { tag: '@nodata' }, () => {
+  // exe: ai/path-search.md § The other pigs — 0x462530 rings every drawn
+  // building and vehicle (0x4625BA..0x4625C6) but what the acting pig is in
+  // (0x4625F2) and the search's keep `[ai+0x108]` (0x4625FA), which the arm
+  // of kind 0x100 sets to the building the pig is leaving (ai/executor-arms.md
+  // § The arms, 0x445138..0x445145).
+  const where = ground([record('SHELTER', 5)])
+  const said = facts(NOTHING)
+  const route = (keep: SearchKeep): boolean => {
+    const answer = pathObjectFor(where, said, stillClock).find(TO, 4, true, keep)
+    if (typeof answer === 'string') throw new Error(`the search refused: ${answer}`)
+    return answer.found && answer.legs === 1
+  }
+  expect(route(null)).toBe(false)
+  expect(route({ mount: 5 })).toBe(true)
+  // The battle numbers its pigs and its objects each from its own count: a
+  // pig kept with the same number leaves the building ringed.
+  expect(route({ pig: 5 })).toBe(false)
+})
+
+test('#501 R3: a pig kept is no wall', { tag: '@nodata' }, () => {
+  // exe: the same section, 0x4625FA — the pig a walk goes to.
+  const said = facts({ ...NOTHING, pigs: [{ id: 7, x: AT_MIDDLE.x, z: AT_MIDDLE.z }] })
+  const answer = pathObjectFor(ground([]), said, stillClock).find(TO, 4, true, { pig: 7 })
+  if (typeof answer === 'string') throw new Error(`the search refused: ${answer}`)
+  expect(answer.found && answer.legs === 1).toBe(true)
 })

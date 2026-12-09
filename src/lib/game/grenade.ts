@@ -48,16 +48,16 @@ import type { Fan } from './bulletFan'
  * They differ in a handful of numbers and nothing else, so they are fields
  * rather than five branches:
  *
- * | | CLUSTER (0x43290E) | MORTAR (0x4339A6) | AIRBURST (0x4333DC) | SUPER AIRBURST (0x433763) | MINE SHELL (0x4348B4) |
- * | - | - | - | - | - | - |
- * | child | bomblet, id 421 | sub-shell, id 399 | sub-shell, id 399 | a whole AIRBURST, id 388 | a MINE-LAYER, id 426 |
- * | ring | four at 0x3E8 (≈88°) | three at 0x3B6 (83.5°) | four at 0x3B6 | two at 0x3E8 | four at **0x226** (48.3°) |
- * | yaw step | 0x400 — a quarter turn | 0x555 — a third | 0x400 | 0x800 — a half | 0x400 |
- * | upright | one more, dead vertical at 0x400 | none | one more at 0x400 | none | one more at 0x400 |
- * | seeded | no, the loop starts at 0 | yes, off the shell's own yaw | yes | yes | yes |
- * | lift | 40 | 40 | **200** | 40 | **128** |
- * | charge | 0xFFF | 0xFFF | 0xFFF | **0x9C4** | **0x200**, the upright **0x80** |
- * | owner | the thrower | the thrower | the thrower | the thrower | **nobody** |
+ * | | CLUSTER (0x43290E) | MORTAR (0x4339A6) | AIRBURST (0x4333DC) | SUPER AIRBURST (0x433763) | MINE SHELL (0x4348B4) | FIRE RAIN SHELL (0x434543) |
+ * | - | - | - | - | - | - | - |
+ * | child | bomblet, id 421 | sub-shell, id 399 | sub-shell, id 399 | a whole AIRBURST, id 388 | a MINE-LAYER, id 426 | a fire-rain droplet, id 409 |
+ * | ring | four at 0x3E8 (≈88°) | three at 0x3B6 (83.5°) | four at 0x3B6 | two at 0x3E8 | four at **0x226** (48.3°) | **seven** at 0x3B6 |
+ * | yaw step | 0x400 — a quarter turn | 0x555 — a third | 0x400 | 0x800 — a half | 0x400 | **0x200** — an eighth, none at 315° |
+ * | upright | one more, dead vertical at 0x400 | none | one more at 0x400 | none | one more at 0x400 | one more at 0x400 |
+ * | seeded | no, the loop starts at 0 | yes, off the shell's own yaw | yes | yes | yes | yes |
+ * | lift | 40 | 40 | **200** | 40 | **128** | 40 |
+ * | charge | 0xFFF | 0xFFF | 0xFFF | **0x9C4** | **0x200**, the upright **0x80** | 0xFFF |
+ * | owner | the thrower | the thrower | the thrower | the thrower | **nobody** | the thrower |
  *
  * Each steps the spawn HEIGHT per child so none is born inside the one
  * before it. The first three throw at FULL charge; the super's two leave at
@@ -70,7 +70,9 @@ export interface Scatter {
   /** How many go round, and the pitch they all leave at. */
   count: number
   aim: number
-  /** The yaw between them, in the engine's 4096 to a turn. */
+  /** The yaw between them, in the engine's 4096 to a turn, added to the
+   * engine heading — the 42 FIRE RAIN SHELL's is negative (its row says
+   * why). */
   step: number
   /** One MORE child thrown at this pitch and no yaw at all, or 0 for a family
    * that has none. The cluster's dead-vertical fifth. */
@@ -302,6 +304,34 @@ export interface Lob {
    * (lib/game/blast.ts). Read out of the exe 2026-08-28.
    */
   heals?: boolean
+  /**
+   * **A second jitter on the fuse**, `rand() & this` added after the first
+   * `rand() & 7`: the constructor rolls it for kind 0x15 alone, the fire-rain
+   * droplet (0x432092..0x4320AD, `effects/fire-rain-flame.md` § Its end).
+   * Absent on every other row.
+   */
+  fuseExtra?: number
+  /**
+   * **Whether it goes out with nothing**: its destructor slot is the common
+   * tail 0x4357F9 and makes nothing a player sees — no blast, no sound, no
+   * effect (`weapons/artillery.md` § 42 FIRE RAIN SHELL,
+   * `weapons/fire/explosion-in-destructor.md`). The fire-rain droplet's; it
+   * burns out where it lies. `lobs.ts` ends it at the one detonation seam
+   * without a burst, and meets what it touches by its own rules
+   * (lib/game/droplet.ts).
+   */
+  burnsOut?: boolean
+  /**
+   * **Whether it bursts with NO BLAST of its own**: its destructor plays a
+   * sound and lets its `scatter` go, and spawns no effect, takes no points off
+   * and throws nobody. The airship's FIRE BOMB's, kind 3's arm 0x434248, read
+   * whole (`objects/airship.md` § The bombs, `weapons/fire/on-hit-body-switch.md`):
+   * `E_1000P` at 100 and a pitch of 0x54 + (rand & 0x20) (0x43425C..0x434270),
+   * then its four droplets, and out through kind 5's tail (0x43484D). Its row's
+   * blast, force and damage (2048, 2600, 6400) have no reader in that arm.
+   * `lobs.ts` branches on this at the one detonation seam.
+   */
+  blastless?: boolean
 }
 
 /**
@@ -599,6 +629,40 @@ const LOBS: Record<number, Lob> = {
    */
   40: { id: 395, kind: 7, speed: 300, fuse: 0, arming: 5, damage: 3200, blast: 1024, force: 3900, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: true, effect: 0x4f, scatter: { child: 0x103, count: 4, aim: 0x226, step: 0x400, upright: 0x400, seeded: true, lift: 128, charge: 0x200, uprightCharge: 0x80, ownerless: true } },
   /**
+   * **42 FIRE RAIN SHELL — the BIG_GUN's fire rain**, one in every gun's
+   * magazine (lib/game/buildings.ts), fired from its seat only by the arm 39
+   * takes (0x47B456). `weapons/artillery.md` § The six shells and
+   * `weapons/fire/on-hit-body-switch.md` are the read.
+   *
+   * Record 42 at 0x4D8020 names projectile 0x189 = 393, kind **5** (row
+   * 0x4C20F8, read whole): speed 300, a blast's range of 2048, a force of 2600,
+   * **2560 — twenty points**, two frames of arming in the contact state and no
+   * fuse, so it goes off on contact; its **hand-detonate byte is 1**, so a
+   * second FIRE press sets it off in the air, as 41's; the 0.0999 material,
+   * and the gauge. Its row is 41's to the byte but for the damage.
+   *
+   * Its destructor (kind 5's arm 0x434543, entry 0x435A80 of 0x435A6C) is the
+   * shells' blast — effect **0x4D** off the row's own numbers (0x434595),
+   * parameter row 1 (`FIRE_RAIN_SHELL_EFFECT`) — then **13, `E_1000P`**, at
+   * 100 and a pitch of 0x54 + (rand & 0x20) (0x4345B9..0x4345CD); then EIGHT
+   * fire-rain droplets (`DROPLET`, id 409; 0x4346D4, 0x4347B4) in one loop
+   * stepping a yaw offset 0..0xE00 by 0x200 (0x434836..0x434847): seven at
+   * aim **0x3B6** on the shell's own yaw + 0, 45°, …, 270° (0x43468C,
+   * 0x4346A0) — none at 315° — and the eighth (offset 0xE00, 0x4345E5 →
+   * 0x434701) straight up, aim 0x400, yaw 0; all at charge 0xFFF, each born
+   * 40 higher than the one before (0x4346B2..0x4346C1), all the shell's
+   * owner's (0x4346CB). The camera re-seats on the eighth
+   * (0x4347FD..0x43480C). It leaves through 0x4357F4 (`CLEARS_SEAT` has
+   * kind 5).
+   *
+   * `step` is **−0x200** where the exe steps +0x200: `shardsOf` adds the step
+   * to the ENGINE heading, which turns the other way from the exe's yaw
+   * (senyaak/pigs-of-worldwar#922), and this ring is not even round — its gap
+   * is at the exe's +315° — so the sign is turned here to put the gap, and each
+   * droplet's height, where the exe has them. The fix of #922 turns it back.
+   */
+  42: { id: 393, kind: 5, speed: 300, fuse: 0, arming: 2, damage: 2560, blast: 2048, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: true, effect: 0x4d, scatter: { child: 0x104, count: 7, aim: 0x3b6, step: -0x200, upright: 0x400, seeded: true, lift: 40, charge: 0xfff } },
+  /**
    * **43 1000 LBS SHELL — the biggest blast in the BIG_GUN's magazine**, one
    * in every gun (lib/game/buildings.ts), fired from its seat only by the arm
    * 39 takes (0x47B456). `weapons/artillery.md` § The six shells is the read.
@@ -685,8 +749,36 @@ const LOBS: Record<number, Lob> = {
    * +0x08 3900, +0x0C 2560 (twenty points — what it blows for if its tile
    * refuses it at the turn's end, lib/game/mines.ts), 25 frames of arming,
    * a fuse of 25 nothing runs (+0x1C is 1: the click and state 3, `lays`), no
-   * hand-detonate, and the mines' 3686/40 material (0.90 / 0.0098). */
-  0x103: { id: 426, kind: 38, speed: 512, fuse: 25, arming: 25, damage: 2560, blast: 1024, force: 3900, friction: 3686 / FIXED, restitution: 40 / FIXED, contact: false, handDetonate: false, lays: true }
+   * hand-detonate, and the mines' 3686/40 material (0.90 / 0.0098). Should it
+   * go off in the air — a fire-rain droplet's touch sets it off (0x43841E,
+   * lib/game/droplet.ts) — its destructor is the laid mine's, entry 38 of
+   * 0x435A6C, 0x433CD0 (`weapons/tripped-mine.md`), drawn as the remake draws
+   * every mine's blast, effect 0x4C (lib/game/blast.ts, `MINE_EFFECT_ID`;
+   * 0x433CD0's own 0x55 is senyaak/pigs-of-worldwar#740). */
+  0x103: { id: 426, kind: 38, speed: 512, fuse: 25, arming: 25, damage: 2560, blast: 1024, force: 3900, friction: 3686 / FIXED, restitution: 40 / FIXED, contact: false, handDetonate: false, lays: true, effect: 0x4c },
+  /** …and the FIRE-RAIN DROPLET, `DROPLET` (0x104), id 409, kind **21**, on
+   * its row at 0x4C2378, read whole: speed 150, +0x04 512 (no destructor reads
+   * it), force 0, +0x0C 3200 — the 25 points its touch burns a pig for
+   * (0x477DC5..0x477DD6) — two frames of arming before a fuse of 100 under an
+   * a2 of 2 (state 0, then state 1), no hand-detonate, the 0.80 / 0.10
+   * material (3276 / 409), and +0x26 1. The fuse takes a second roll, `rand()
+   * & 0xF`, for this kind alone (0x432092..0x4320AD); its destructor makes
+   * nothing (0x4357F9). `weapons/artillery.md` § 42 FIRE RAIN SHELL,
+   * `effects/fire-rain-flame.md` § Its end. */
+  0x104: { id: 409, kind: 21, speed: 150, fuse: 100, arming: 2, damage: 3200, blast: 512, force: 0, friction: 3276 / FIXED, restitution: 409 / FIXED, contact: false, handDetonate: false, fuseExtra: 0xf, burnsOut: true },
+  /** …and 59's FIRE BOMB, `FIRE_BOMB` (0x105): id 391 `WE_FIRB`, kind **3**,
+   * read whole off 0x4C20A8 — speed 200, a blast of 2048, a force of 2600, damage 6400 (none read),
+   * THREE frames of arming before a fuse of FIVE under an a2 of 2 (state 0,
+   * then state 1: timed, so it bursts in the air 8 + (rand & 7) frames after
+   * it is let go), no hand-detonate, the 0.0999 material (409 / 409). Its
+   * destructor 0x434248 has no blast (`blastless`): the sound, then three
+   * droplets a third of a turn apart off its own yaw at aim 0x3E8 and charge
+   * 0xFFF (offsets 0, 0x555, 0xAAA, 0x434342, 0x43432F) and a fourth straight
+   * up (aim 0x400, yaw 0, 0x4343EA..0x4343EF), each made 40
+   * higher than the one before (0x434354..0x434363), all the bomb's owner's
+   * (0x43436C) — nobody's, as the airship's bombs are (`objects/airship.md`
+   * § The bombs, `weapons/fire/on-hit-body-switch.md`). */
+  0x105: { id: 391, kind: 3, speed: 200, fuse: 5, arming: 3, damage: 6400, blast: 2048, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: false, handDetonate: false, blastless: true, scatter: { child: 0x104, count: 3, aim: 0x3e8, step: 0x555, upright: 0x400, seeded: true, lift: 40, charge: 0xfff } }
 }
 
 /**
@@ -721,6 +813,19 @@ export const AIRSHIP_BOMB = 0x102
  * No pig holds one this way: the shell's destructor makes five.
  */
 export const MINE_LAYER = 0x103
+
+/**
+ * …and the FIRE-RAIN DROPLET, id 409, kind 21, that 42 FIRE RAIN SHELL's
+ * destructor sows eight of and each of 59 F-RAIN AIRSTRIKE's three fire bombs
+ * four (`weapons/fire/on-hit-body-switch.md`): no pig holds one.
+ */
+export const DROPLET = 0x104
+
+/**
+ * …and 59's FIRE BOMB, id 391 `WE_FIRB`, kind 3: the airship lets three go
+ * (lib/game/airship.ts), and each bursts into four droplets.
+ */
+export const FIRE_BOMB = 0x105
 
 /** One child a scattering burst lets go, in the order the exe MAKES them —
  * which is what decides the spawn height each is given. */
@@ -862,12 +967,15 @@ export const FUSE_JITTER = 7
  *
  * `random` is injectable so a spec can pin the jitter.
  */
-export const fuseSeconds = (row: Lob, random: () => number = Math.random): number =>
-  row.contact || row.lays === true
-    ? // Nothing counts one down: it sits in state 2 — or a mine-layer in 3 —
-      // until something stops it.
-      Number.POSITIVE_INFINITY
-    : fromExeFrames(row.arming + row.fuse + Math.floor(random() * (FUSE_JITTER + 1)))
+export const fuseSeconds = (row: Lob, random: () => number = Math.random): number => {
+  // Nothing counts one down: it sits in state 2 — or a mine-layer in 3 —
+  // until something stops it.
+  if (row.contact || row.lays === true) return Number.POSITIVE_INFINITY
+  const jitter = Math.floor(random() * (FUSE_JITTER + 1))
+  // …and the droplet's second roll, after the first (0x43209D..0x4320AD).
+  const extra = row.fuseExtra === undefined ? 0 : Math.floor(random() * (row.fuseExtra + 1))
+  return fromExeFrames(row.arming + row.fuse + jitter + extra)
+}
 
 /**
  * Whether the shot is out of state 0, its row's +0x14 frames of ARMING: the
@@ -1051,6 +1159,16 @@ export interface Lobbed {
   /** Whether it has stopped moving. Only for what draws it; the fuse does not
    * care. */
   resting: boolean
+  /**
+   * Whether a landing has turned its body back to none: the arms that still a
+   * laid thing call slot +0x48 with (0, 0, 0) (0x437FBD, 0x4384DF;
+   * `weapons/laid-charge-rest.md` § It stops dead), and nothing turns it
+   * again — a blast's throw adds no spin to a projectile (0x40A3B8,
+   * `weapons/fire/blast-push-projectile.md` § The push), so a laid charge
+   * an explosion throws flies and lands as level as it lay. Set by `layDown`
+   * (lib/game/lobs.ts), worn by `lobPose` (lib/game/projectilePose.ts).
+   */
+  unturned: boolean
   /** Whether water has DOUSED it. The engine's own arm sets the projectile's
    * quiet flag and the destructor's first test then spawns no effect and plays
    * no sound (0x4328c9), so it leaves without going off — `WATER_DOUSE_SPEED`
@@ -1114,6 +1232,7 @@ export function lob(
     age: 0,
     spin: { x: 0, y: 0, z: 0 },
     resting: false,
+    unturned: false,
     doused: false,
     sink: null
   }

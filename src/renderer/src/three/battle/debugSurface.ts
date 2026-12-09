@@ -2,7 +2,7 @@
 
 import * as THREE from 'three'
 import { flingSpeed } from '../../../../lib/game/blast'
-import { lobOf } from '../../../../lib/game/grenade'
+import { DROPLET, lobOf } from '../../../../lib/game/grenade'
 import { flingVelocity } from '../../../../lib/game/tumble'
 import { AIM_UNITS } from '../../../../lib/game/aim'
 import { barrelOfRecord } from '../../../../lib/game/barrel'
@@ -11,6 +11,10 @@ import { exposeBattleDebug } from '../debug'
 import type { SceneCore } from './core'
 import { warp } from './jumps'
 import { blips, eye } from './mapReadout'
+
+/** How far over the ground the debug surface sows a fire-rain droplet, game
+ * units: under a pig's height, so it lands at once. */
+const SOW_HEIGHT = 200
 
 /** Hang the battle's debug surface off the scene. */
 export const exposeDebug = (core: SceneCore): void => {
@@ -38,6 +42,7 @@ export const exposeDebug = (core: SceneCore): void => {
     effectArt,
     hoofPuffArt,
     hurtSmokeArt,
+    targetMarkerArt,
     airDrops,
     dropIn,
     grenadeArt,
@@ -169,6 +174,24 @@ export const exposeDebug = (core: SceneCore): void => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
         return { x, y, z, colour, age, width }
       }),
+    paintTargetMarker: (live) => targetMarkerArt.paint(live),
+    targetMarker: () =>
+      targetMarkerArt.drawn().map(({ at, age, width, colour }) => {
+        const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
+        return { x, y, z, age, width, colour }
+      }),
+    paintDropletFlame: (live) => grenadeArt.paintDropletFlames(live),
+    dropletFlame: () =>
+      grenadeArt.dropletFlames().map(({ at, age, width, colour }) => {
+        const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
+        return { x, y, z, age, width, colour }
+      }),
+    // Up is −y in game space: sown its own height over the ground, it falls and
+    // lies where it lands.
+    sowDroplet: (x, z) => {
+      const shot = grenades.drop(DROPLET, { x, y: query.height(x, z) - SOW_HEIGHT, z }, 0, 0, 0)
+      return shot === null ? null : shot.id
+    },
     smoking: () =>
       game.players
         .flatMap((player) => player.pigs)
@@ -391,6 +414,11 @@ export const exposeDebug = (core: SceneCore): void => {
         return { x: at.x, y: at.y, z: at.z }
       })
     },
+    groundOnScreen: (points) =>
+      points.map((point) => {
+        const at = root.localToWorld(new THREE.Vector3(point.x, point.y, point.z)).project(host.camera)
+        return { x: at.x, y: at.y, z: at.z }
+      }),
     asClass: (pigClass) => {
       game.currentPig.pigClass = pigClass
     },

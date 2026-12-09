@@ -361,7 +361,7 @@ const STEER = 0x40
 /** Signed difference a − b, wrapped to ±half a turn. */
 const turned = (a: number, b: number): number => ((((a - b) % TURN) + TURN + TURN / 2) % TURN) - TURN / 2
 
-test('R2: a flown GUIDED MISSILE is drawn as WE_ROCKT, nose along its heading after a turn', async ({ app }) => {
+test('R2: a flown GUIDED MISSILE is drawn as WE_ROCKT, nose along its movement, a frame behind the turn', async ({ app }) => {
   test.setTimeout(60_000)
   const { page } = app
   await openBattle(page, PROVING_GROUND)
@@ -427,22 +427,24 @@ test('R2: a flown GUIDED MISSILE is drawn as WE_ROCKT, nose along its heading af
     const [rocket] = rockets
     expect(rocket.name).toBe('WE_ROCKT')
     expect(rocket.box).toEqual(extentIn(CAMP_MAD, 'WE_ROCKT'))
-    // Its heading is its own angles — the velocity is set along them every
-    // frame (weapons/missiles.md, 0x436AAB; lib/game/guided.ts): pitch up-
-    // positive, yaw forward (cos, sin) on game x and z. World space is the
-    // game's with y and z negated. The exe turns the body to the frame's
-    // MOVEMENT (weapons/fire/projectile-pose.md), and the remake's step moves
-    // it along the angles it has just turned to (lib/game/guided.ts), so the
-    // movement is the heading.
-    const pitch = (missile.pitch * 2 * Math.PI) / TURN
-    const yaw = (missile.yaw * 2 * Math.PI) / TURN
-    const heading = {
-      x: Math.cos(pitch) * Math.cos(yaw),
-      y: Math.sin(pitch),
-      z: -Math.cos(pitch) * Math.sin(yaw)
+    // The exe turns the body to the frame's MOVEMENT (weapons/fire/
+    // projectile-pose.md, 0x436163..0x436297), and the frame moves it by the
+    // velocity the frame BEFORE set along its angles (§ The order within a
+    // frame: the pad 0x494888 in the logic, the physics 0x4A8930, state 4's
+    // velocity 0x436AAB last). LEFT was down on the last frame too, so its
+    // movement is along the angles one turn back: the yaw less 0x40. Pitch
+    // up-positive, yaw forward (cos, sin) on game x and z; world space is the
+    // game's with y and z negated.
+    const headingOf = (pitchUnits: number, yawUnits: number): Spot => {
+      const pitch = (pitchUnits * 2 * Math.PI) / TURN
+      const yaw = (yawUnits * 2 * Math.PI) / TURN
+      return { x: Math.cos(pitch) * Math.cos(yaw), y: Math.sin(pitch), z: -Math.cos(pitch) * Math.sin(yaw) }
     }
-    expect(dot(rocket.nose, heading), 'the nose is not along the heading after the turn').toBeGreaterThan(0.999)
-    expect(dot(rocket.side, exeSide(heading)), 'the missile is rolled round its nose').toBeGreaterThan(0.999)
+    const moved = headingOf(missile.pitch, missile.yaw - STEER)
+    expect(dot(rocket.nose, moved), "the nose is not along the last frame's movement").toBeGreaterThan(0.999)
+    expect(dot(rocket.side, exeSide(moved)), 'the missile is rolled round its nose').toBeGreaterThan(0.999)
+    // …which is a frame's turn, 5.6°, behind its own angles (cos 5.6° ≈ 0.995).
+    expect(dot(rocket.nose, headingOf(missile.pitch, missile.yaw)), 'the nose is already along the turned angles').toBeLessThan(0.999)
     // ON THE CANVAS, from beside it.
     const seen = await withAndWithout(page, rocket)
     expect(seen.changed, `pixels the mesh changes, of ${seen.spots}:\n${seen.grid}`).toBeGreaterThan(seen.spots / 2)

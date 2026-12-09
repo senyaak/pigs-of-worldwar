@@ -11,7 +11,7 @@ import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
-import { AIRSHIP_RADIUS, GONE_PAST } from '../src/lib/game/airship'
+import { AIRSHIP_RADIUS, Cargo, GONE_PAST } from '../src/lib/game/airship'
 import { createAirships } from '../src/lib/game/airships'
 import { AIRSHIP_BOMB } from '../src/lib/game/grenade'
 import { createLobs } from '../src/lib/game/lobs'
@@ -43,7 +43,7 @@ test('a contact round inside a hovering strike airship falls through it, and the
     { ceiling: field.peak, lobs, camera: createStrikeCamera(), release: () => {} },
     (event) => events.push(event)
   )
-  airships.launch(target, 0)
+  airships.launch(target, 0, Cargo.Bombs)
   const [ship] = airships.flights()
   for (let n = 0; n < 4000 && !ship.hovering; n++) airships.update(FRAME_SECONDS)
   expect(ship.hovering).toBe(true)

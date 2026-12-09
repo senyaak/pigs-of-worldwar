@@ -33,7 +33,6 @@ import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { CLIP_FPS } from '../src/lib/game/clips'
 import type { ClipTiming } from '../src/lib/game/clips'
-import { FIRE_FUSE } from '../src/lib/game/shot'
 import { SKILL } from '../src/lib/game/skills'
 import { amountOf, give } from '../src/lib/game/inventory'
 import { weaponOf } from '../src/lib/game/weapons'
@@ -178,7 +177,7 @@ test.describe('the airship comes in', () => {
       { ceiling, lobs: { drop: () => null }, camera: createStrikeCamera(), release: () => {} },
       () => {}
     )
-    airships.launch(target, bearing)
+    airships.launch(target, bearing, Cargo.Bombs)
     expect(airships.all()[0].heading).toBeCloseTo(headingOfYaw(ship.yaw), 9)
   })
 
@@ -302,7 +301,7 @@ test.describe('the five bombs', () => {
       },
       (event) => events.push(event)
     )
-    airships.launch(target, 0)
+    airships.launch(target, 0, Cargo.Bombs)
     expect(airships.holding()).toBe(true)
     for (let frame = 0; frame < 400; frame++) airships.update(FRAME_SECONDS)
     expect(dropped).toHaveLength(5)
@@ -386,7 +385,7 @@ test.describe('the call', () => {
     expect(weaponOf(SKILL.AIR_STRIKE).attackClip).toBe(80)
   })
 
-  test('the fuse, the whistle and the clip, then the airship is sent', { tag: '@nodata' }, () => {
+  test('no fuse: the whistle and clip 80 on the press, then the airship is sent', { tag: '@nodata' }, () => {
     const grunt = pigAt(0, 0, 0)
     give(grunt.carrying, SKILL.AIR_STRIKE, 1)
     grunt.holding = SKILL.AIR_STRIKE
@@ -399,20 +398,24 @@ test.describe('the call', () => {
     const order: StrikeOrder = { target: { ...target }, bearing: 0x40, facing: 0 }
     expect(call.begin(grunt, order)).toBe(true)
     expect(call.begin(grunt, order)).toBe(false)
-    // The fuse first: `Pig::Fire`'s ten frames.
-    call.update(FIRE_FUSE - 0.01)
-    expect(events).toHaveLength(0)
+    // exe: objects/airship.md — `Pig::Fire`'s arm for 58..62, 0x469579, calls
+    // `Pig::Attack` 0x469610 in the press itself (57's 0x469554 falls into it),
+    // and 0x469610 clears the fuse flag first (0x46961B): no ten-frame fuse.
     // exe: airstrike-press.md, 0x469BC9 — `Pig::Attack` spends the slot,
-    // puts clip 80 on and the pig whistles.
-    call.update(0.02)
+    // puts clip 80 on and the pig whistles. All of it before any frame runs.
     expect(events).toContainEqual({ kind: 'clip', pig: grunt.id, index: 80, once: true })
     expect(events).toContainEqual({ kind: 'strikeCalled', pig: grunt.id })
     expect(amountOf(grunt.carrying, SKILL.AIR_STRIKE)).toBe(0)
     expect(sent).toHaveLength(0)
     expect(call.running()).toBe(true)
+    // The clip is counted from the press: one frame short of its end, the
+    // airship is not sent yet.
+    call.update((CLIP_FRAMES - 1) / CLIP_FPS)
+    expect(sent).toHaveLength(0)
+    expect(events.filter((event) => event.kind === 'clip')).toHaveLength(1)
     // exe: hero-five.md, 0x47CD2D at the clip's end (byte map 0x473638) —
     // `0x470430(5, 1)` at the target and bearing the press kept.
-    call.update(CLIP_FRAMES / CLIP_FPS)
+    call.update(1.5 / CLIP_FPS)
     expect(call.running()).toBe(false)
     expect(sent).toEqual([{ target: order.target, bearing: 0x40 }])
     // The last one spent: the hands are empty.

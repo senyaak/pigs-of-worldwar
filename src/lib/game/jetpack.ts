@@ -61,6 +61,8 @@ import type { TerrainQuery } from './terrain'
 import { skipsOnWater } from './waterContact'
 import { SINK_FRAMES, SINK_STEP } from './waterSink'
 import { bodyMet } from './bodyTouch'
+import { UNTURNED, boxBodyOf, flightAxes } from './projectileBody'
+import type { BoxBody } from './projectileBody'
 import { boxCorner, lastMove, strike } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import type { Bodies } from './bodyTouch'
@@ -112,6 +114,17 @@ export const RIDE_LIMIT = WORLD_LIMIT
  * § The projectile's body), whose corner radius, √6144 ≈ 78.4, is how far
  * past a blast's radius its sweep still finds the pack (lib/game/blastSweep.ts). */
 export const PACK_CORNER = boxCorner(0x40, 0x80, 0x40)
+
+/**
+ * The pack's BODY at `at`, having moved by `move` this frame: that box, its
+ * long side along the move — row 47's +0x26 is 1 (0x4C27AE), so the update
+ * turns it to each frame's movement (`weapons/fire/projectile-pose.md`,
+ * 0x4361F2..0x436297; lib/game/projectileBody.ts `flightAxes`). It is what
+ * touches a pig or another projectile. A pack in flight always moves; one
+ * that did not is taken unturned.
+ */
+export const packBody = (at: Point, move: Point): BoxBody =>
+  boxBodyOf(JETPACK_KIND, at, flightAxes(move) ?? UNTURNED)
 
 /** The burst at 0x434F91: effect 0x52, radius 1024, force 2600, twenty
  * points (2560) — the row's own radius, force and damage. */
@@ -369,18 +382,19 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
   }
 
   /**
-   * Whether the pack's own body meets a BODY at `at` — a pig, a box (a
-   * building, a vehicle, a prop) or a crate — and the other side's half of
-   * it. Only the pack touches: the pilot's body is out of the physics for the
-   * ride (0x47C877), so its own pilot is never a body to it, and a pig sunk
+   * Whether the pack's own body meets a BODY at `at`, having moved by `move`
+   * — a pig, by its box (`packBody`), or a box (a building, a vehicle, a
+   * prop) or a crate at its centre — and the other side's half of it. Only
+   * the pack touches: the pilot's body is out of the physics for the ride
+   * (0x47C877), so its own pilot is never a body to it, and a pig sunk
    * into the RIDER is touched by nothing (`weapons/jetpack.md` § Meeting a box,
    * a building or a pig). A pig, a box or a crate on the ground takes nothing
    * from the touch (0x478052, 0x49C650, 0x4406B0, 0x48EE12); a crate still
    * under its canopy drops (0x4665B1..0x46664E).
    */
-  const meets = (one: Pack, at: Point): boolean => {
+  const meets = (one: Pack, at: Point, move: Point): boolean => {
     const pilot = one.pilot
-    return bodyMet(at, world, pilot === null ? undefined : pilot.id, pilot !== null)
+    return bodyMet(packBody(at, move), at, world, pilot === null ? undefined : pilot.id, pilot !== null)
   }
 
   /**
@@ -406,7 +420,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       }
       if (query.isWater(at.x, at.z) && at.y >= query.surface(at.x, at.z)) return false
       if (at.y >= query.height(at.x, at.z)) return false
-      if (!meets(one, at)) continue
+      if (!meets(one, at, { x: dx, y: dy, z: dz })) continue
       one.x = at.x
       one.y = at.y
       one.z = at.z

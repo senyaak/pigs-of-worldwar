@@ -24,6 +24,7 @@ export type Screen =
   | 'credits'
   | 'loadScreen'
   | 'missionSelect'
+  | 'cheatLevelSelect'
   | 'askTraining'
   | 'reallyQuit'
   | 'reallyQuitApp'
@@ -206,8 +207,10 @@ export async function nameTeam(page: Page, name: string): Promise<void> {
       pow?: { controller: { tap(a: string): void }; nameScreen?: { selected(): number } }
     }).pow
     if (!pow?.nameScreen) throw new Error('the name screen is not up')
-    // Walk into the keys' column and down to ENTER.
-    for (let i = 0; i < 8 && pow.nameScreen.selected() < 42; i++) pow.controller.tap('menuRight')
+    // Walk into the keys' column and down to ENTER. A row is ten letters
+    // (frontend/name-entry.md § The shape), so the keys are the eleventh
+    // step right at most.
+    for (let i = 0; i < 11 && pow.nameScreen.selected() < 42; i++) pow.controller.tap('menuRight')
     for (let i = 0; i < 3 && pow.nameScreen.selected() !== 44; i++) pow.controller.tap('menuDown')
     pow.controller.tap('menuSelect')
   })

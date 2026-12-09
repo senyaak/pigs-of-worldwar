@@ -8,24 +8,24 @@
 // the per-class files cannot — **what can end up in a pig's trotters that the
 // fire key does not answer?**
 //
-// The answer is twenty-four things and they are listed below, which is nearly
+// The answer is twenty-three things now (twenty-four before 59 was built), listed below — nearly
 // twice what this file said an hour ago: the table had been transcribed 46
 // entries long and play knew better ("это в ящиках находится"). Every byte
 // from 46 up was answering nothing at all.
 //
-// **Seven of the twenty-four are now inert ON PURPOSE.** 45 HEAVY M-GUN and
+// **Eight of the twenty-three are now inert ON PURPOSE.** 45 HEAVY M-GUN and
 // 46 FLAME THROWER are built and fire — from inside a PILLBOX, which is the
 // only place their arm does anything in the exe either. Crate bytes 41 and 42
 // hand them over all the same, and a pig standing in a field with one is
 // exactly the case the exe answers with silence (lib/game/barrel.ts,
 // `isEmplaced`). `unit/pillbox.spec.ts` is the other half: the same two, from
-// a seat. 39 LONG RANGE SHELL, 40 MINE SHELL, 41 GAS SHELL, 43 1000 LBS SHELL
-// and 44 SHOCK SHELL are the other five: built, and fired from a BIG_GUN's
-// seat (`unit/bigGun.spec.ts`, `unit/mineShell.spec.ts`,
-// `unit/gasShell.spec.ts`, `unit/heavyShells.spec.ts`); their arms open on the
-// same gate (0x47B456, and 40's twin 0x47B521, `weapons/artillery.md`), so
-// crate byte 35 hands over a shell that does nothing on foot, and so do the
-// bytes for 40, 41, 43 and 44.
+// a seat. 39 LONG RANGE SHELL, 40 MINE SHELL, 41 GAS SHELL, 42 FIRE RAIN
+// SHELL, 43 1000 LBS SHELL and 44 SHOCK SHELL are the other six: built, and
+// fired from a BIG_GUN's seat (`unit/bigGun.spec.ts`, `unit/mineShell.spec.ts`,
+// `unit/gasShell.spec.ts`, `unit/fireRainShell.spec.ts`,
+// `unit/heavyShells.spec.ts`); their arms open on the same gate (0x47B456, and
+// 40's twin 0x47B521, `weapons/artillery.md`), so crate byte 35 hands over a
+// shell that does nothing on foot, and so do the bytes for 40..44.
 //
 // **23 CONFUSION GAS is inert on purpose too.** Its crate byte, 22, is in the
 // table, but no shipped map places it and no player can get it
@@ -88,9 +88,9 @@ test.describe('THE CRATE HOLE — what a pickup can put in a hand that does noth
   // This is the list the per-class files cannot produce: a crate reaches
   // further than any kit, so a skill can be inert AND reachable. Every entry
   // is read-and-not-built rather than unknown, or built and inert off a mount —
-  // the BIG_GUN's shells (39..44, all but 42 built and fired from the gun's
-  // seat, unit/bigGun.spec.ts, unit/mineShell.spec.ts, unit/gasShell.spec.ts
-  // and unit/heavyShells.spec.ts), the emplaced weapons (45..49) belong to the
+  // the BIG_GUN's shells (39..44, all built and fired from the gun's seat,
+  // unit/bigGun.spec.ts, unit/mineShell.spec.ts, unit/gasShell.spec.ts,
+  // unit/fireRainShell.spec.ts and unit/heavyShells.spec.ts), the emplaced weapons (45..49) belong to the
   // pillbox and the vehicle (34 HOMING MISSILE left when its targeting view
   // was wired, unit/homingAim.spec.ts, 32 SUPER
   // AIRBURST when it was built, unit/superAirburst.spec.ts, 30 GRENADE
@@ -98,12 +98,13 @@ test.describe('THE CRATE HOLE — what a pickup can put in a hand that does noth
   // it was, unit/ejectPig.spec.ts, 56 SHOCKWAVE when it was,
   // unit/shockwave.spec.ts, 16 GUIDED MISSILE when it was,
   // unit/guided.spec.ts, 58 AIR STRIKE when it was,
-  // unit/airStrike.spec.ts, and 57 SPECIAL OPS when it was,
-  // unit/specialOps.spec.ts).
+  // unit/airStrike.spec.ts, 57 SPECIAL OPS when it was,
+  // unit/specialOps.spec.ts, and 59 CLUSTER AIR STRIKE when it was,
+  // unit/clusterAirStrike.spec.ts).
   const HOLE = [
     // 23 CONFUSION GAS: measured, docs/facts/weapons/reachable.md — NOWHERE;
     // exe, weapons/fire/hero-five.md, 0x469580 — no arm in either dispatcher.
-    0, 23, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 59,
+    0, 23, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49,
     // …and the tools, which answer somewhere else or nowhere yet.
     60, 61, 63, 64, 66,
     // 68..72 are what indices 46..50 hand over: past the skill list entirely,
@@ -111,23 +112,24 @@ test.describe('THE CRATE HOLE — what a pickup can put in a hand that does noth
     68, 69, 70, 71, 72
   ]
 
-  test('a crate can hand over twenty-four things the fire key ignores', { tag: '@nodata' }, () => {
+  test('a crate can hand over twenty-three things the fire key ignores', { tag: '@nodata' }, () => {
     const inert = FROM_CRATE.filter((skill) => routeOf(skill) === 'inert')
     // Named, not counted: when one is built this fails with the list, and
     // whoever built it deletes a number.
     expect(inert.map(skillLabel)).toEqual(HOLE.map(skillLabel))
   })
 
-  test('and ONE of them is in somebody kit too', { tag: '@nodata' }, () => {
+  test('and NONE of them is in somebody kit any more', { tag: '@nodata' }, () => {
     // The short table made this list one long. With the whole of it, the
-    // HERO's three unbuilt skills are crate-reachable as well as carried
-    // (docs/todo.md B23). 31 AIRBURST left it when it was built
+    // HERO's unbuilt skills were crate-reachable as well as carried, and
+    // each left it when it was built: 31 AIRBURST
     // (unit/airburst.spec.ts), 50 JETPACK when it was (unit/jetpack.spec.ts),
     // 53 MEDIC when it was (unit/firstAid.spec.ts), and 56 SHOCKWAVE when it
     // was (unit/shockwave.spec.ts), 58 AIR STRIKE when it was
     // (unit/airStrike.spec.ts), and 57 SPECIAL OPS when it was
-    // (unit/specialOps.spec.ts).
-    expect(HOLE.filter((skill) => CARRIED.includes(skill))).toEqual([59])
+    // (unit/specialOps.spec.ts), and 59 CLUSTER AIR STRIKE, the last, when it
+    // was (unit/clusterAirStrike.spec.ts).
+    expect(HOLE.filter((skill) => CARRIED.includes(skill))).toEqual([])
   })
 
   test('THE TABLE IS 72 LONG, and the five that look skipped are at its END', { tag: '@nodata' }, () => {

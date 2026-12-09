@@ -44,8 +44,12 @@ The tool is `python tools/xdis.py` in the disasm repo (`dis`, `callers`,
    field unused, count its readers over the whole image.
 4. **Data the shipped maps hold is measured, not assumed.** A claim like "no
    map places one" is a script over all 61 `Maps/*.POG`, kept beside the note.
-5. Stay inside the issue. Anything else you notice goes into a new `read`
-   issue, opened by the dispatcher, not into this note.
+5. **Read the routine whole, not only the issue's arm.** Every routine the
+   issue lands in is read from its entry to every return: all its arms, all
+   its callers, and what each arm makes the player see. Only an arm that leads
+   into another large system becomes a new `read` issue, opened by the
+   dispatcher with that arm's address; anything else you notice outside the
+   routine goes there too, not into this note.
 
 ## Writing the note
 

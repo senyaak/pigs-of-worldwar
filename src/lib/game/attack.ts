@@ -99,7 +99,7 @@ export interface AttackParts {
   /**
    * 57 SPECIAL OPS and 58 AIR STRIKE: the press puts the point down where
    * the targeting view looks and fires at once (0x493F93,
-   * lib/game/homingAim.ts) — 58's call runs its own fuse and clip
+   * lib/game/homingAim.ts) — 58's call has no fuse and runs its own clip
    * (lib/game/airStrike.ts), 57's airlift goes in the same frame
    * (lib/game/specialOps.ts). Absent in a spec that never holds either.
    */
@@ -188,6 +188,16 @@ export interface Attack {
    * voice actually is, which is the presentation layer.
    */
   setSpeaking(saying: boolean): void
+  /**
+   * The acting pig was hurt, for any amount but none: a shot still in its
+   * fuse never leaves. `Pig::TakeDamage`'s arm clears the pending shot
+   * (0x467BE8, `damage/hit-cancels-attack.md`), and the pig's update calls
+   * `Pig::Attack` only while that is up (0x46DBC3,
+   * `speech/line-handle.md`) — the line's wait included, since the fuse is
+   * the same pending shot until `Pig::Attack` lowers it. What has already
+   * left — a round, a throw's clip — is not this.
+   */
+  hurt(): void
   /** A new turn, or a warp: a charge belongs to the pig that started it. */
   reset(): void
 }
@@ -611,6 +621,9 @@ export function createAttack(parts: AttackParts): Attack {
     busy: () => gauge !== null || firing !== null || laying !== null,
     setSpeaking(saying) {
       speaking = saying
+    },
+    hurt() {
+      if (firing?.phase === 'fuse') firing = null
     },
     reset() {
       requested = false

@@ -19,12 +19,23 @@
 // The first pass here read the two literals 170 and 202 as fixed positions and
 // the frame as the only thing that moved — play's screenshot showed the lamp
 // stranded at the top while the third name was lit, which is what put it
-// right. The `selcog` carriage at (553, 180) really does not move; the arm
-// blits it at a literal. **The reel and the lamp are the kind's, not record
+// right. The `selcog` carriage at (553, 180) does not follow the row; the arm
+// blits it at a literal on the console's travel, and its cog turns with the
+// console's height. A `select` frame rides with the pair and boxes the lit
+// name (0x41EBD9). **The reel and the lamp are the kind's, not record
 // 3's**: the selection-changed routine's kind-2 arm aims widget 0 at five
 // frames a row and gives widget 1 script 1002 on every kind-2 record
 // (0x427E42..0x427E64); only the nation and the pig are record 3's
 // (0x427E0F).
+//
+// **The screen is BUILT in front of the player** (ui/kindTwoMotion.ts): the
+// rack swings in from the lower right, the right-hand group slides in from
+// the right, the arms drift down and the pig pops up; the console waits for
+// the rack and rises from below. What rides over the arm's furniture — the
+// right-hand group and the three selection pieces — is the widget pass's
+// kind-2 case, ui/kindTwoWidgets.ts. The draw list is flushed from its LAST
+// entry down (0x418489), so within the arm the last blit lies lowest: the
+// rack first, the skirt on top, and the whole widget pass over the arm.
 //
 // What the arm draws and this does not yet:
 // - MULTI-PLAYER's own furniture. Record 16 carries on from 0x41D099 into a
@@ -34,7 +45,9 @@
 import { loadFrontend, SCREEN, feText } from './barScreen'
 import type { Font } from './font'
 import { widget, LAMP_BLINK } from './frames'
-import { drive } from './drive'
+import { carriageFrame, consoleDrop, kindTwoDrive, pigDrop, scaleX, scaleY, selectionDrop } from './kindTwoMotion'
+import type { KindTwoCells, KindTwoPhase } from './kindTwoMotion'
+import { WIDGET_ART, cloneWidgetLayout, drawWidgets, WIDGET_LAYOUT } from './kindTwoWidgets'
 import { trackRows } from './mouseRows'
 import { controller } from '../input/controller'
 import { MENU_BINDINGS } from '../input/actions'
@@ -46,6 +59,8 @@ import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { Shade } from '../../../lib/game/textShade'
 import { reportFailure } from '../failures/report'
 import { drawParticles, tickParticles } from './particles/list'
+import { FrontendKind } from './particles/kinds'
+import { TitledKind, titleBox } from './titleBox'
 
 /** What the kind-2 loader arm (0x422270) decompresses, less the pieces this
  * kind's own arm never blits. `pigbkpc1` is the backdrop every screen sits
@@ -77,53 +92,61 @@ const ART = [
   'lit1',
   'lit2',
   'lit3',
-  'standpc'
+  'standpc',
+  ...WIDGET_ART
 ]
 
 /** `Fesounds.srl` entry 4 at volume 60 — the reel stopping (0x41F34F). */
 const CLICK = { name: 'CLICK1', gain: 0.6 }
+/** Entry 5 at volume 20 — the cog, while the console moves (0x424235,
+ * 0x425937). */
+const COG = { name: 'COG', gain: 0.2 }
 
 /** The global 50 the whole frontend widens itself by — `[0x4C0C5C]`, which
  * every x on this screen is written against. */
 const STRETCH = 50
 
 /**
- * Where each piece lands, at rest. The y's the arm computes as
- * `2·entrance + k` are marked: those pieces move at TWICE the screen's
- * entrance, which is the arm's own arithmetic and not a mistake here.
+ * Where each piece of the arm's furniture lands, at rest. The console, its
+ * skirt and the carriage ride `2·⌊scaleY(E)/2⌋` (0x41BF3E..0x41BF52), the
+ * console's own travel; the selection pieces, in `widgets`, ride twice it.
  */
 const LAYOUT = {
   /** `counsele`'s frame, the machine's three-piece stretch: source `0..128` at
    * x, a two-pixel column repeated 25 times from `repeat`, and `128..end` at
-   * `tail`. `y` rides 2× the entrance (0x41cc8b). */
+   * `tail` (0x41cc8b). */
   console: { x: 335, y: 160, seam: 128, repeat: 463, tail: 513 },
   /** Its SKIRT: source rows 290..294 blitted twenty-five times, stepping +4
    * down from y 450 — it runs off the bottom and the canvas clips it exactly
-   * as the flush does (0x41cbfe..0x41cc50). 2× the entrance. */
+   * as the flush does (0x41cbfe..0x41cc50). */
   skirt: { x: 335, y: 450, top: 290, bottom: 294, step: 4, times: 25 },
-  /** The carriage, at a literal, 2× the entrance (0x41cc61). */
+  /** The carriage, `selcog` at a literal (0x41cc61), its picture rebuilt
+   * from the console every tick (0x41FC97). */
   carriage: { x: 553, y: 180 },
-  /** The two arms of the panel, on widget 1's entrance rather than the
-   * screen's — which at rest is nought, so they simply sit (0x41cdc8/0x41cdea). */
+  /** The two arms of the panel, at `y = scaleY([0x512954])` (0x41cdb0). */
   namarm1: { x: 55 },
   namarm2: { x: 460 },
   /** The name band between them, stretched the machine's way again, at
    * `namarm + 24` — and eight pixels higher on one frame of six
    * (0x41ce23: `(frame + 6) % 6 == 3`). */
   band: { x: 98, repeat: 298, tail: 348, drop: 24, wobble: 8, wobbleOn: 3 },
-  /** ONE track, the mirrored one, where the machine draws two (0x41d072). */
-  track: { x: 651, y: 742, width: 64, height: 638 },
-  /** The two brackets round the lit row. Their y is
-   * `2·(scaleY(4·widget0.frame) + scaleY(entrance)) + literal` (0x41eb18 and
-   * 0x41eb51), so the literal is where row 0 puts them and the frame carries
-   * them down the list. */
-  emblem: { x: 298, y: 170 },
-  lamp: { x: 537, y: 202 }
+  /** ONE rack, where the machine draws two: source `{2, 2, 64, 480}` through
+   * the stretching blitter at (`scaleX([0x512CD8]) + 651`,
+   * `2·scaleY([0x512958]) + 742`) with width −64 and height `−101 − 480`, so
+   * the flush draws it turned half round over x 587..651 and y 161..742
+   * (0x41D00C..0x41D078). */
+  track: { x: 651, y: 742, left: 2, top: 2, width: 64, height: 581 },
+  /** The widget pass's pieces (ui/kindTwoWidgets.ts). */
+  widgets: WIDGET_LAYOUT
 }
 
 /**
- * The WORDS, out of the per-kind tables at 0x4C1548/0x4C15A8/0x4C1608 with the
- * -25 origin folded in, exactly as `MENU_TEXT` is. The item boxes are the
+ * The WORDS, out of the per-kind tables at 0x4C1548/0x4C15A8/0x4C1608. The
+ * TITLE is folded with this kind's own origin, a constant −50 on the x that
+ * does not ride the screen, and the arms' drop on the y (`ui/titleBox.ts`,
+ * `frontend/title-origin.md`). The rows are still folded with the main
+ * menu's −25, which is not this kind's either (`frontend/title-origin.md`
+ * § What is still open). The item boxes are the
  * KIND's, not the record's: the row drawer indexes 0x4C1728 by a running
  * total of the per-kind counts at 0x4C16C8 (0x428D09..0x428D18), so record 3
  * and record 16 write in the same boxes. Kind 2 carries EIGHT though no kind-2
@@ -156,7 +179,7 @@ const ROW_HEIGHT = 22
 export const EXE_ROW_X = 404
 
 const TEXT = {
-  title: { x: 101, y: 38, width: 425 },
+  title: titleBox(TitledKind.Team),
   /** The pitch is the exe's; the x is `ROW_X`, which is play's. */
   rows: [216, 238, 262, 286, 308, 332, 355, 379].map((y) => ({
     x: ROW_X,
@@ -165,18 +188,10 @@ const TEXT = {
   }))
 }
 
-/** Kind 2 comes DOWN from -700 — the per-screen table at 0x4C0A18. It is a
- * different loader family from ONE PLAYER's, so the entrance IS replayed. */
-const ENTERS_FROM = -700
-
 /** Widget 0 walks five frames for every row it moves (0x41F34F, asked for
  * by 0x427E4C). */
 const FRAMES_PER_ROW = 5
 const EMBLEMS = 6
-
-/** The frontend authors in 1024×820 and the screen is 640×480, so a y written
- * in its units comes back through this — the exe's `0x41ADD0`. */
-const scaleY = (value: number): number => Math.trunc((value * SCREEN.height) / 820)
 
 const TICK_MS = FRAME_SECONDS * 1000
 const MOST_TICKS = 4
@@ -193,8 +208,7 @@ const cloneLayout = (): KindTwoLayout => ({
   namarm2: { ...LAYOUT.namarm2 },
   band: { ...LAYOUT.band },
   track: { ...LAYOUT.track },
-  emblem: { ...LAYOUT.emblem },
-  lamp: { ...LAYOUT.lamp },
+  widgets: cloneWidgetLayout(),
   // The WORDS come along, because `rowX` is the one number here play has
   // already had to correct — `pow.screen.layout.team.text.rows[0].x -= 4`,
   // watch, `pow.screen.print()`.
@@ -210,19 +224,45 @@ export interface KindTwoRow {
   shade: Shade
 }
 
+/**
+ * A list that SCROLLS past the kind's boxes — CHEAT LEVEL SELECT's, record 44
+ * (`frontend/cheat-mission-select.md`). The selection routine holds the
+ * record's row on one box and folds every move into a cursor of its own
+ * (0x427D96..0x427DF1), so the reel, the lamp and the frame stay parked on
+ * that box and the WORDS move under them.
+ */
+export interface KindTwoScroll {
+  /** How many items the list holds. */
+  items: number
+  /** The box the lit item always stands in — the pinned row. */
+  pin: number
+  /** Where the cursor stands when the screen arrives. */
+  open(): number
+  /** Where one press up (−1) or down (+1) takes the cursor. */
+  step(cursor: number, by: number): number
+}
+
 /** What a kind-2 RECORD brings to the kind. */
 export interface KindTwoRecord {
   canvas: HTMLCanvasElement
   /** fetext: the record's title. */
   title: number
-  /** The record's item count. */
+  /** The record's item count — for a scrolling list, the boxes it is drawn
+   * in. */
   count: number
-  /** What every row prints, and in which shade, while `lit` is lit. */
+  /** What every row prints, and in which shade, while `lit` is lit — for a
+   * scrolling list `lit` is the cursor and a row is a box. */
   rows(lit: number): KindTwoRow[]
+  /** The record's scrolling list, or null where every item has a box of its
+   * own (records 3 and 16). */
+  scroll: KindTwoScroll | null
+  /** Whether the record switches the pig display `[0x513038]` on — record 3
+   * does, record 16 never (`docs/facts/menu.md`). */
+  pig: boolean
   /** Drawn straight after the backdrop, under every piece of the console —
-   * record 3's pig on its turntable. */
-  underlay(context: CanvasRenderingContext2D, art: SpriteSet, offset: number): void
-  /** The lit row moved to `row`. */
+   * record 3's pig on its turntable, `drop` pixels below its rest. */
+  underlay(context: CanvasRenderingContext2D, art: SpriteSet, drop: number): void
+  /** The lit row — the cursor, on a scrolling list — moved to `row`. */
   onStep(row: number): void
   /** SELECT on `row`: where to go once the screen has left, or null to stay. */
   choose(row: number): (() => void) | null
@@ -237,7 +277,18 @@ export interface KindTwoScreen {
   labels(): string[]
   values(): (string | null)[]
   flipping(): boolean
+  /** The machinery as the last frame drew it, for a spec to read the canvas
+   * against: the six moving numbers in the frontend's own units, the reel's
+   * and the lamp's frames, the phase, and the frontend ticks run. */
+  machinery(): KindTwoMachinery
   layout: KindTwoLayout
+}
+
+export interface KindTwoMachinery extends KindTwoCells {
+  reel: number
+  lamp: number
+  phase: KindTwoPhase
+  ticks: number
 }
 
 export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
@@ -253,9 +304,12 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
   let selection = 0
   let visible = false
   let loaded = false
+  /** Where the words and their mouse boxes stand: the console's travel. */
   let offset = 0
+  let ticks = 0
 
-  const driveOn = drive(ENTERS_FROM)
+  /** The six moving numbers, the exe's (ui/kindTwoMotion.ts). */
+  const driveOn = kindTwoDrive(record.pig)
   /** The REEL: five frames a row, and the emblem is `frame % 6`. */
   const reel = widget(0)
   /** The lamp, which blinks on the same script the machine's rack does. */
@@ -263,8 +317,22 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
   /** The name band, whose one-frame-in-six wobble is its own frame. */
   const band = widget(0)
   let leaving: (() => void) | null = null
+  const scroll = record.scroll
+  /** On a scrolling list, the item a click asked for: the cursor walks to it
+   * an item a tick and chooses it on arrival — the remake's pointer, below. */
+  let target: number | null = null
 
   const step = (by: number): void => {
+    if (scroll !== null) {
+      selection = scroll.step(selection, by)
+      // The row stays pinned: the reel is asked for the frame it already
+      // stands on, and the lamp's script starts again — the kind's tail on
+      // every move (0x427E42..0x427E64). Nothing walks, so nothing clicks.
+      reel.goTo(scroll.pin * FRAMES_PER_ROW)
+      lamp.play(LAMP_BLINK)
+      record.onStep(selection)
+      return
+    }
     const next = (selection + by + record.count) % record.count
     if (next === selection) return
     selection = next
@@ -283,12 +351,21 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     driveOn.leave()
   }
 
+  /** ESC goes to the parent through the same leave: every frontend
+   * navigation runs it (0x42DE40, `frontend/escape-and-pause.md`). */
+  const back = (): void => {
+    if (leaving !== null) return
+    leaving = record.onBack
+    driveOn.leave()
+  }
+
   controller.onAction((action) => {
     if (!visible) return
+    if (action === 'menuUp' || action === 'menuDown') target = null
     if (action === 'menuUp') step(-1)
     else if (action === 'menuDown') step(1)
     else if (action === 'menuSelect') choose()
-    else if (action === 'menuBack') navigate(record.onBack)
+    else if (action === 'menuBack') back()
   })
   controller.bindKeyboard(() => visible, MENU_BINDINGS)
 
@@ -313,9 +390,37 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
         }
       }),
     // Choosing rides the light: the click queues (ui/mouseRows.ts) and lands
-    // in `advance` when the reel's walk arrives at the row.
-    () => {}
+    // in `advance` when the reel's walk arrives at the row. A scrolling list
+    // has no light to walk — the lit box never moves — so a click there names
+    // the ITEM under it instead, and the cursor walks to that.
+    (row) => {
+      if (scroll === null || row < 0) return
+      const item = selection - scroll.pin + row
+      if (item >= 0 && item < scroll.items) target = item
+    }
   )
+
+  // …and the wheel is UP and DOWN on a scrolling list, the pointer's way
+  // through the items no box shows, as on CONTROLLER SETUP. None of the
+  // pointer is the exe's, which has none (`docs/facts/menu.md`).
+  canvas.addEventListener('wheel', (event) => {
+    if (!visible || scroll === null) return
+    event.preventDefault()
+    target = null
+    step(event.deltaY > 0 ? 1 : -1)
+  })
+
+  /** A scrolling list follows a clicked item an item a tick, as a held key
+   * would, and chooses it once it is lit and the screen has come to rest. */
+  const followTarget = (): void => {
+    mouse.clear()
+    if (target === null) return
+    if (target !== selection) step(target > selection ? 1 : -1)
+    else if (driveOn.phase() === 'here') {
+      target = null
+      choose()
+    }
+  }
 
   /**
    * A line in one of the exe's boxes: centred across it with its TOP at the
@@ -334,9 +439,9 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     const context = canvas.getContext('2d')
     if (!context || !art || !fonts) return
     const shades = fonts
-    offset = driveOn.offset()
-    /** The arm's `2·entrance + k` pieces (0x41cbfe onward). */
-    const twice = offset * 2
+    const cells = driveOn.cells()
+    /** The console's own travel, which the words ride too. */
+    offset = consoleDrop(cells.console)
 
     /** Source columns `from..to` of a sprite, at (x, y). */
     const slice = (s: Sprite, from: number, to: number, x: number, y: number): void =>
@@ -360,12 +465,53 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     // What the record lays under the console — record 3's pig — goes on
     // straight after the backdrop so every piece of the console can overlap
     // it, which is the order the original draws in.
-    record.underlay(context, art, offset)
+    record.underlay(context, art, pigDrop(cells.pig))
+
+    // THE ARM, lowest first: the flush takes its blits last to first.
+    // 7. ONE rack, turned half round, mostly off the screen and clipped by the
+    // canvas the way the flush clips it.
+    const track = art.get('track')
+    const rack = layout.track
+    context.save()
+    context.translate(rack.x + scaleX(cells.trackX), rack.y + 2 * scaleY(cells.trackY))
+    context.scale(-1, -1)
+    context.drawImage(
+      track.image,
+      rack.left,
+      rack.top,
+      track.width - rack.left,
+      track.height - rack.top,
+      0,
+      0,
+      rack.width,
+      rack.height
+    )
+    context.restore()
+
+    // 4-6. the panel: the band, then the two arms over it, on the arms' own
+    // spring (0x41cdb0).
+    const armY = scaleY(cells.arms)
+    const plate = art.get(`name${band.frame() % 6}`)
+    const wobbling = (band.frame() + 6) % 6 === layout.band.wobbleOn
+    const bandY = armY + layout.band.drop - (wobbling ? 0 : layout.band.wobble)
+    stretched(plate, 200, layout.band, bandY)
+    context.drawImage(art.get('namarm2').image, layout.namarm2.x, armY)
+    context.drawImage(art.get('namarm1').image, layout.namarm1.x, armY)
+
+    // 3. the console proper.
+    const console_ = art.get('counsele')
+    stretched(console_, layout.console.seam, layout.console, layout.console.y + offset)
+
+    // 2. the carriage, its cog turned by the console's own height.
+    context.drawImage(
+      art.get(`selcog${carriageFrame(cells.console) + 1}`).image,
+      layout.carriage.x,
+      layout.carriage.y + offset
+    )
 
     // 1. the console's skirt — one four-row band, twenty-five times down.
-    const console_ = art.get('counsele')
     const skirt = layout.skirt
-    for (let i = 0; i < skirt.times; i++) {
+    for (let i = skirt.times - 1; i >= 0; i--) {
       context.drawImage(
         console_.image,
         0,
@@ -373,49 +519,31 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
         console_.width,
         skirt.bottom - skirt.top,
         skirt.x,
-        skirt.y + twice + i * skirt.step,
+        skirt.y + offset + i * skirt.step,
         console_.width,
         skirt.bottom - skirt.top
       )
     }
 
-    // 2. the carriage, which does not move.
-    context.drawImage(art.get('selcog1').image, layout.carriage.x, layout.carriage.y + twice)
-
-    // 3. the console proper.
-    stretched(console_, layout.console.seam, layout.console, layout.console.y + twice)
-
-    // 4-6. the panel: two arms and the band between them. They ride widget 1's
-    // own entrance, which nothing seeds — so at rest they simply sit.
-    const arm1 = art.get('namarm1')
-    const armY = 0
-    context.drawImage(arm1.image, layout.namarm1.x, armY)
-    context.drawImage(art.get('namarm2').image, layout.namarm2.x, armY)
-    const plate = art.get(`name${band.frame() % 6}`)
-    const wobbling = (band.frame() + 6) % 6 === layout.band.wobbleOn
-    const bandY = armY + layout.band.drop - (wobbling ? 0 : layout.band.wobble)
-    stretched(plate, 200, layout.band, bandY)
-
-    // 7. ONE track, mirrored, mostly off the screen and clipped by the canvas
-    // the way the flush clips it.
-    const track = art.get('track')
-    context.save()
-    context.translate(layout.track.x + driveOn.trackShift(), 0)
-    context.scale(-1, 1)
-    context.drawImage(track.image, 0, -layout.track.y / 2, layout.track.width, layout.track.height)
-    context.restore()
-
-    // 8. the two brackets round the lit row, which SLIDE: their y carries
-    // widget 0's own frame, and widget 0 is the reel.
-    const slide = twice + 2 * scaleY(4 * reel.frame())
-    const emblem = art.get(`selec0${reel.frame() % EMBLEMS}`)
-    context.drawImage(emblem.image, layout.emblem.x, layout.emblem.y + slide)
-    context.drawImage(art.get(`lit${Math.min(lamp.frame(), 2) + 1}`).image, layout.lamp.x, layout.lamp.y + slide)
+    // THE WIDGET PASS over all of it: the right-hand group, and the plate,
+    // lamp and frame round the lit row, which SLIDE — their y carries widget
+    // 0's own frame, and widget 0 is the reel.
+    drawWidgets(context, art, layout.widgets, {
+      group: scaleX(cells.group),
+      selection: selectionDrop(cells.console) + 2 * scaleY(4 * reel.frame()),
+      emblem: `selec0${reel.frame() % EMBLEMS}`,
+      lamp: `lit${Math.min(lamp.frame(), 2) + 1}`
+    })
 
     // The title wears this family's LIGHT shade — its enter arm sets the
     // colour to (120, 120, 80), mean 107, and over 100 is the light one
     // (0x41B5F4, and 0x4317ed for the rule).
-    words(context, shades[Shade.Lit], feText(record.title), layout.text.title)
+    // It rides the ARMS' cell, [0x512954], not the console's travel: the
+    // update hands the title that cell as its origin's y (0x424171).
+    words(context, shades[Shade.Lit], feText(record.title), {
+      ...layout.text.title,
+      y: layout.text.title.y + armY - offset
+    })
     record.rows(selection).forEach((row, i) => {
       words(context, shades[row.shade], row.text, layout.text.rows[i])
     })
@@ -423,11 +551,14 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
 
   const advance = (): void => {
     driveOn.tick()
+    ticks += 1
+    if (driveOn.rumbled()) bank.play(COG.name, { gain: COG.gain })
     // The pointer moves the light one row a tick, exactly as a held key would
     // — never a jump, or the reel would be asked for a frame it cannot walk to
     // in time and the emblem would tear through five rows at once.
-    const hovered = mouse.hovered()
-    if (hovered >= 0) {
+    const hovered = scroll === null ? mouse.hovered() : -1
+    if (scroll !== null) followTarget()
+    else if (hovered >= 0) {
       if (hovered === selection) {
         const clicked = mouse.clicked()
         mouse.clear()
@@ -455,12 +586,14 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     ticked += due * TICK_MS
     if (due > MOST_TICKS) due = MOST_TICKS
     // Every frontend screen pumps the frontend's one particle list after its
-    // own update and paints it over itself (ui/particles/list.ts).
+    // own update and paints it over itself (ui/particles/list.ts). Records 3
+    // and 16 both wear kind 2 (`frontend/fifty-two-menus.md`), so both glint
+    // at kind 2's points and neither is crossed by the steam (0x419320).
     for (let i = 0; i < due; i++) {
       advance()
       tickParticles({
         settled: driveOn.phase() !== 'leaving' && driveOn.phase() !== 'gone',
-        ambientSteam: false
+        kind: FrontendKind.Team
       })
     }
     draw()
@@ -505,23 +638,38 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     enter() {
       visible = true
       driveOn.restart()
-      selection = 0
+      selection = scroll === null ? 0 : scroll.open()
+      target = null
       reel.set(0)
+      // The arrival's own selection call (0x42A4F6..0x42A502) aims the reel at
+      // the record's row from the frame the generic enter left it on: a
+      // scrolling list's pinned row is a walk, five frames a box, which lands
+      // with the reel's click.
+      if (scroll !== null) reel.goTo(scroll.pin * FRAMES_PER_ROW)
       lamp.set(0)
       band.set(0)
       leaving = null
+      ticks = 0
       lamp.play(LAMP_BLINK)
       // Paint the UN-ARRIVED state before the first tick. Without this the
       // canvas still holds the last frame drawn before `leave()` — the screen
       // settled — so coming back to it flashed the finished menu and only then
-      // drove in from the top.
+      // was built again.
       draw()
       run(true)
     },
     selected: () => selection,
     labels: () => record.rows(selection).map((row) => row.text),
     values: () => record.rows(selection).map(() => null),
-    flipping: () => reel.walking() || driveOn.phase() !== 'here',
+    // Still moving until the whole machine has come to rest, the arms last.
+    flipping: () => reel.walking() || !driveOn.settled(),
+    machinery: () => ({
+      ...driveOn.cells(),
+      reel: reel.frame(),
+      lamp: lamp.frame(),
+      phase: driveOn.phase(),
+      ticks
+    }),
     layout
   }
 }

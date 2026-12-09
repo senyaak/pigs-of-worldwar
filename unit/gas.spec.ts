@@ -70,6 +70,7 @@ const canister = (age = 0, skill = GAS): Lobbed => ({
   age,
   spin: { x: 0, y: 0, z: 0 },
   resting: false,
+  unturned: false,
   doused: false,
   sink: null,
   owner: 9
@@ -169,7 +170,8 @@ const battleField = (): {
     everyone: () => everyone,
     state,
     bus,
-    walkHome: { struck: () => {} },
+    walkHome: { struck: () => {}, hurt: () => {} },
+    attack: { hurt: () => {} },
     // The real tally the battle's core carries (lib/game/battle/core.ts):
     // the listener credits every hurt and kill to it.
     scoreboard: createScoreboard()

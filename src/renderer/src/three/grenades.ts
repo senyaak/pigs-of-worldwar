@@ -16,10 +16,15 @@ import type { Point } from '../../../lib/game/pose'
 import { WEAPON_TABLE, weaponModelName } from '../../../lib/game/weapons'
 import { projectileModel } from '../../../lib/game/ammo'
 import { isLobbed, isPlanted, lobOf } from '../../../lib/game/grenade'
+import { drawsNothing } from '../../../lib/game/droplet'
 import { createLobArt } from './lobArt'
+import { createLobMeshes } from './lobMeshes'
 import { NOSE_AXIS } from './noseAlong'
 import { poseLob } from './lobPose'
 import { createFuseFlames } from './fuse'
+import { createDropletFlames } from './dropletFlames'
+import type { DrawnFlame } from './dropletFlames'
+import { FlameCue, flameCue } from '../../../lib/game/dropletFlame'
 import { createLobTrails } from './lobTrail'
 import { createRocketTrails } from './rocketTrail'
 import { HUNG_TRAIL_KINDS, TRAILLESS_KINDS } from '../../../lib/game/rocketTrail'
@@ -75,6 +80,12 @@ export interface GrenadeArt {
   /** Where each of those flames sits, in the root's game space: the fuse tip
    * (`tipOf`). What a spec aims at to look at the canvas beside it. */
   tips(): Point[]
+  /** Every particle of the fire-rain droplets' flames as last laid out
+   * (three/dropletFlames.ts): all a droplet is on screen. */
+  dropletFlames(): readonly DrawnFlame[]
+  /** Lay those flames out as they are, or as if none were up, until the next
+   * `draw` — a paint check's with and without over one frozen frame. */
+  paintDropletFlames(live: boolean): void
   /** Every lob's mesh on the scene — what a spec reads to know WHICH model is
    * drawn, since the engine's list only knows the skill. */
   drawn(): DrawnLob[]
@@ -181,9 +192,6 @@ export function createGrenadeArt(
    * nothing to be drawn as. */
   spawn?: (name: string) => THREE.Mesh | null
 ): GrenadeArt {
-  /** The mesh drawn for each live grenade, by its index — null while the model
-   * is still loading, which is the one state that draws nothing at all. */
-  const meshes: (THREE.Mesh | null)[] = []
   const art = createLobArt()
   for (const name of HELD_LOB_MODELS) art.want(name)
   /** How the planted ones came out this frame — rebuilt every draw, since the
@@ -198,6 +206,9 @@ export function createGrenadeArt(
   const rockets = createRocketTrails(root)
   /** A planted charge's fuse, which burns rather than trails (lib/game/fuse.ts). */
   const flames = createFuseFlames(root)
+  /** …and a fire-rain droplet's flame, effect 0x23, which is all of it that is
+   * drawn (lib/game/dropletFlame.ts). */
+  const droplets = createDropletFlames(root)
   /** Where each fuse tip came out this frame, so the flame stands off the MESH's
    * own origin rather than off the lob's ground point — the lift is counted once. */
   const alight = new Map<number, { x: number; y: number; z: number }>()
@@ -217,39 +228,19 @@ export function createGrenadeArt(
     return art.take(held) ?? spawn?.(held) ?? null
   }
 
-  /** The mesh for the i-th live grenade, made on demand. Null until its model
-   * has arrived. */
-  const meshAt = (i: number, skill: number | null): THREE.Mesh | null => {
-    while (meshes.length <= i) meshes.push(null)
-    if (meshes[i]) return meshes[i]
-    const mesh = flying(skill)
-    if (!mesh) return null
-    mesh.scale.setScalar(MODEL_SCALE)
-    root.add(mesh)
-    meshes[i] = mesh
-    return mesh
-  }
-
-  /** Take every mesh off the scene — the list is index-aligned with the live
-   * one, so anything going away shifts the rest. */
-  const clearMeshes = (): void => {
-    for (const mesh of meshes) if (mesh) art.release(mesh)
-    meshes.length = 0
-  }
+  /** The mesh on the scene for each live lob (three/lobMeshes.ts). */
+  const meshes = createLobMeshes(root, flying, (mesh) => art.release(mesh))
 
   return {
     draw(live, delta, where) {
-      // Index-aligned with the engine's list, and a splice shifts everything
-      // after it, so the simplest correct thing is to rebuild rather than track
-      // identities: there is never more than a handful in the air.
-      if (meshes.length > live.length) clearMeshes()
+      const drawing = meshes.sync(live)
       standing.length = 0
       alight.clear()
       for (let i = 0; i < live.length; i++) {
         const shot = live[i]
         // What FLIES is not always what was in the hand — a bazooka's rocket is
         // `WE_BAZZ` and the launcher stays with the pig (lib/game/ammo.ts).
-        const mesh = meshAt(i, shot.skill)
+        const mesh = drawing[i]
         if (!mesh) continue
         mesh.visible = true
         const at = where(shot)
@@ -298,7 +289,15 @@ export function createGrenadeArt(
         // its kind lays none at all, the GAS SHELL's (`TRAILLESS_KINDS`). The
         // MINE SHELL's children lay the rocket's too, hung on them by the
         // shell (`HUNG_TRAIL_KINDS`).
+        // A fire-rain DROPLET lays none: the arm that makes it hangs its flame
+        // and nothing else (lib/game/droplet.ts, `drawsNothing`), on its centre
+        // as it is drawn — until water douses it, which finishes the flame at
+        // once (lib/game/dropletFlame.ts, `flameCue`).
+        const cue = flameCue(shot)
+        if (cue === FlameCue.Burns) droplets.follow(shot.id, where(shot))
+        else if (cue === FlameCue.Doused) droplets.douse(shot.id)
         const row = lobOf(shot.skill)
+        if (row !== null && drawsNothing(row.kind)) continue
         if (row !== null && HUNG_TRAIL_KINDS.has(row.kind)) rockets.follow(shot.id, where(shot))
         else if (row === null || !row.contact) trails.follow(shot.id, where(shot))
         else if (!TRAILLESS_KINDS.has(row.kind)) rockets.follow(shot.id, where(shot))
@@ -307,14 +306,16 @@ export function createGrenadeArt(
       rockets.update(delta)
       for (const [id, tip] of alight) flames.follow(id, tip)
       flames.update(delta)
+      droplets.update(delta)
     },
     charges: () => standing,
     trail: () => trails.live() + rockets.live(),
     burning: () => flames.burning(),
     tips: () => [...alight.values()],
+    dropletFlames: () => droplets.drawn(),
+    paintDropletFlames: (live) => droplets.paint(live),
     drawn: () =>
-      meshes.flatMap((mesh) => {
-        if (!mesh) return []
+      meshes.all().flatMap((mesh) => {
         // Shared geometry, so it is measured once and kept.
         if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
         const extent = mesh.geometry.boundingBox
@@ -333,19 +334,21 @@ export function createGrenadeArt(
         ]
       }),
     show(visible) {
-      for (const mesh of meshes) if (mesh) mesh.visible = visible
+      for (const mesh of meshes.all()) mesh.visible = visible
     },
     clear() {
       trails.clear()
       rockets.clear()
       flames.clear()
-      clearMeshes()
+      droplets.clear()
+      meshes.clear()
     },
     dispose() {
       trails.dispose()
       rockets.dispose()
       flames.dispose()
-      clearMeshes()
+      droplets.dispose()
+      meshes.clear()
       art.dispose()
     }
   }

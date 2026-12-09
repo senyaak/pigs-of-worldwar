@@ -21,6 +21,37 @@ async function toPlayerScreen(page: import('@playwright/test').Page): Promise<vo
   await expect(page.locator('#player')).toBeVisible()
 }
 
+/**
+ * Which rows of the BOARD carry lit letters, and where each run of them
+ * starts — read off the canvas, across a strip of the board's middle
+ * (x 300..345, around its centre 332) so that neither column's panel nor an
+ * icon riding beside the words joins in. Rows 330..440 cover every line the
+ * board writes.
+ */
+const boardBands = (page: import('@playwright/test').Page): Promise<{ lit: number[]; starts: number[] }> =>
+  page.evaluate(() => {
+    const canvas = document.getElementById('player-screen') as HTMLCanvasElement
+    const context = canvas.getContext('2d')
+    if (!context) return { lit: [], starts: [] }
+    const left = 300
+    const width = 46
+    const top = 330
+    const height = 111
+    const pixels = context.getImageData(left, top, width, height).data
+    const lit: number[] = []
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4
+        if ((pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3 > 100) {
+          lit.push(top + y)
+          break
+        }
+      }
+    }
+    const starts = lit.filter((y) => !lit.includes(y - 1))
+    return { lit, starts }
+  })
+
 test('the squad arrives with eight named pigs, all GRUNTs', async ({ app }) => {
   const { page } = app
   await toPlayerScreen(page)
@@ -137,33 +168,44 @@ test('the board names the NEXT MISSION while START MISSION is lit', async ({ app
   expect(await selection(page, 'playerScreen')).toBe(8)
   expect(await board()).toEqual(['0', 'NEXT MISSION =', 'THE WAR FOUNDATION'])
 
-  // AND IT IS PAINTED. A debug read says which words are up, never that a
-  // pixel was laid down (CLAUDE.md) — so count what the board's own rows
-  // carry with the mission on them against the same rows blanked. `pigpro`
-  // stands at (232, 304) 200 wide and the two lines this writes run
-  // y 382..406 (ui/playerScreen.ts, LAYOUT.board).
-  const inkInBoard = (): Promise<number> =>
-    page.evaluate(() => {
-      const canvas = document.getElementById('player-screen') as HTMLCanvasElement
-      const context = canvas.getContext('2d')
-      if (!context) return -1
-      // The canvas is drawn in 640x480 units and stretched, so measure in its
-      // own pixels rather than the layout's.
-      const scale = canvas.width / 640
-      const box = {
-        x: Math.round(232 * scale),
-        y: Math.round(330 * scale),
-        w: Math.round(200 * scale),
-        h: Math.round(96 * scale)
-      }
-      const pixels = context.getImageData(box.x, box.y, box.w, box.h).data
-      const seen = new Set<number>()
-      for (let i = 0; i < pixels.length; i += 4) {
-        seen.add((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2])
-      }
-      return seen.size
+  // AND IT IS PAINTED, at the exe's own lines. A debug read says which words
+  // are up, never that a pixel was laid down (CLAUDE.md) — so read where the
+  // board's letters START on the canvas. The title printer walks its pen
+  // from the board's top, 334, 17 a line and 2 a `/S` (ui/playerBoard.ts):
+  // exe: frontend/player-screen.md § The BOARD's words — the tokens at 336
+  // with a blank line under them, NEXT MISSION = at 374, the name at 391.
+  // A band's first lit row is the tallest letter's first inked row, the same
+  // few pixels under the line's top on every line of capitals, so the PITCH
+  // between two lines is exact and the line itself is held to that margin.
+  await expect
+    .poll(async () => {
+      const bands = await boardBands(page)
+      return { blank: bands.lit.some((y) => y >= 358 && y <= 372), starts: bands.starts.filter((y) => y >= 360) }
+    }, { message: 'the NEXT MISSION lines on the board' })
+    .toEqual({ blank: false, starts: [expect.any(Number), expect.any(Number)] })
+  const mission = (await boardBands(page)).starts.filter((y) => y >= 360)
+  expect(mission[0], 'NEXT MISSION = starts at 374').toBeGreaterThanOrEqual(374)
+  expect(mission[0], 'NEXT MISSION = starts at 374').toBeLessThanOrEqual(378)
+  // exe: 0x428ACE, one line advance between the caption and the name.
+  expect(mission[1] - mission[0], 'the name a line under the caption').toBe(17)
+
+  // …and a PIG's lines. SMITH is a GRUNT, which has a way out, so all four
+  // stand: exe: the same table — the name at 361, the class at 378, and the
+  // PROMOTE line at 397, two more than a line under it (its `/S`).
+  await tap(page, 'menuUp')
+  expect(await selection(page, 'playerScreen')).toBe(7)
+  await expect
+    .poll(async () => (await boardBands(page)).starts.filter((y) => y >= 358).length, {
+      message: "the lit pig's lines on the board"
     })
-  expect(await inkInBoard(), 'letters on the board, not just a black plate').toBeGreaterThan(4)
+    .toBeGreaterThanOrEqual(3)
+  const pig = (await boardBands(page)).starts.filter((y) => y >= 358)
+  expect(pig[0], 'the name starts at 361').toBeGreaterThanOrEqual(361)
+  expect(pig[0], 'the name starts at 361').toBeLessThanOrEqual(365)
+  // exe: 0x4289AE, a line between the name and the class.
+  expect(pig[1] - pig[0], 'the class a line under the name').toBe(17)
+  // exe: 0x4289EE and the promote string's own `/S` (0x4C0DB8).
+  expect(pig[2] - pig[1], 'PROMOTE a line and a /S under the class').toBe(19)
 
   // ESC off the squad asks REALLY QUIT?, and ESC on that is the MAIN MENU
   // (`leaveSquad`). It used to hand over to the NAME screen, which came up

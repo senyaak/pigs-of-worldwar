@@ -8,10 +8,11 @@
   line is walked in pieces no longer than `LOB_STEP` for what stands in the
   air, and its end is taken where the clock passes it. `src/lib/game/lobFlight.ts`,
   `src/lib/game/lobs.ts`.
-- `[exe]` **Every lob that bounces is a sphere of 64.** The grenades' kinds
-  take the arms 0x4322AE and 0x432278 of the switch at 0x432211
-  (`weapons/fire/collider-by-kind.md`); a contact round bursts and a laid
-  charge rests. `src/lib/game/projectileCollider.ts`;
+- `[exe]` **Every lob that bounces is a sphere of 64**, but the fire-rain
+  droplet, one of 128 (0x432232, [fire-rain-droplet.md](fire-rain-droplet.md)).
+  The grenades' kinds take the arms 0x4322AE and 0x432278 of the switch at
+  0x432211 (`weapons/fire/collider-by-kind.md`); a contact round bursts and a
+  laid charge rests. `src/lib/game/projectileCollider.ts`;
   `unit/lobContact.spec.ts` checks every bouncing row.
 - `[exe]` **A sunk grenade is put back on top straight up.** At a frame's
   end a centre less than 64 above the ground under it is seated 63 above

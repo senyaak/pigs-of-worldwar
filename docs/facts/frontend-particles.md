@@ -9,6 +9,11 @@
   0x4192E0 from 0x426C40). In the remake that is `ui/particles/list.ts`:
   every frontend screen pumps it in its tick and paints it last, and
   `main.ts` clears it when the view leaves the frontend.
+- `[exe]` **The pump asks the screen's kind.** Its ambient arms read the
+  layout of the deepest overlay over the record on show (0x419520, the
+  record's `+0x24`, `frontend/fifty-two-menus.md`), so every screen that
+  pumps the list says which it is (`ui/particles/kinds.ts`): the pig menu
+  (6) or CAREER PATH (13) over the squad (5) makes it theirs.
 - `[exe]` **The art is `Language/Tims/FEFXTIMS.MTD`.** Loaded at 0x486670
   into the base the particle draws add their own entry to (0x486688): 1
   `promopnt` the coin, 2 `sparkle`, 3 `steam` (`frontend/particles.md`, the
@@ -26,6 +31,36 @@
 - `[exe]` **Not settled, a cloud thins out.** While the screen in front is
   leaving — the exe's `[0x512E48]` clear, 0x42A27A — a cloud stops breathing
   and its puffs age three ticks a tick (0x419AF7 and 0x419E18).
+- `[exe]` **A sparkle** (`ui/particles/sparkles.ts`, class 0x4BC3A0,
+  `frontend/particles.md`, the 2026-12-08 re-read): one glint, born at its
+  point and never moved. It is drawn `sparkle` on a square centred on (x,
+  2y), its width by age 4 8 12 16 16 12 8 4 0 px (table 0x4C0958, written
+  once as the width edge to edge — not twice as the steam's), its grey 40
+  80 120 150 150 120 80 40 (table 0x4C0998), ADDED (flags 0x51). The update
+  that finds it at 8 kills it (0x419620), with no settled test: it lives
+  its life out whatever the screen does. A sparkle born inside the pump —
+  a coin's, or the ambient arm's — is drawn at age 0 that same tick and
+  first aged on the next (pushed at the head, 0x419540, behind the walk).
+- `[exe]` **The glints.** One settled tick in the kind's period a sparkle
+  is born at one of the kind's points (0x419320, ahead of the steam's
+  arm): the name entry one in 105 at (388, 61), (276, 31), (405, 182); the
+  machine — MAIN MENU, ONE PLAYER, OPTIONS — one in 90 at (22, 173),
+  (100, 76), (189, 112), (345, 85), (510, 114); SELECT TEAM and MULTI-PLAYER
+  one in 90 at (546, 206), (593, 90), (447, 82), (394, 75), (301, 207),
+  (96, 19); the squad one in 105 at (436, 227), (435, 197), (351, 157),
+  (37, 33), (185, 23) — with more teams than one in play (`[0x51C568]`,
+  0x4193B5) at (37, 33), (185, 23), (356, 157), (436, 133), (436, 106),
+  (436, 77) instead. Every other kind, none. Points in the frontend's
+  half-height space (tables 0x4C0798, 0x4C0740, 0x4C0768, 0x4C07B0,
+  0x4C07D8).
+- `[exe]` **The coin's trail.** Every tick of a flying coin, after its
+  motion and its landing test — the tick it lands or leaves included — one
+  sparkle at its point, `rand % 11 - 5` off it on each axis, y's drawn
+  first (0x4198E1..0x419928). The coin's own quad is centred at (x-10,
+  2(y-10)) (0x419950), so the trail runs 10 px right of it and 20 below.
+  The remake's coin still flies in `ui/playerScreen.ts`, which spawns the
+  trail from its update; the coin's own move onto the list is
+  [#796](https://github.com/senyaak/pigs-of-worldwar/issues/796).
 - `[exe]` **The menus' ambient steam.** On a screen of the main menu's kind —
   MAIN MENU, ONE PLAYER and OPTIONS — one settled
   tick in 120 a cloud crosses at mid-height, from (20, 117) drifting right or
@@ -58,13 +93,16 @@
   (`[0x512C34] < -2`, 0x424241), two: from (600, 110) and (600, 189) flying
   left five a tick (0x424264..0x4242A4). Neither while the screen leaves.
 - `[gap]` **SELECT TEAM's sparks are not built.** They are thrown off a
-  RISING console, and the remake's SELECT TEAM still drops in from above, so
-  no tick of it could throw them. They are built with the entrance from below,
-  in [#756](https://github.com/senyaak/pigs-of-worldwar/issues/756).
+  RISING console; the console rises from below now (`ui/kindTwoMotion.ts`,
+  [menu.md](menu.md)), and the bursts off it are senyaak/pigs-of-worldwar#840.
 - `[gap]` **The ambient gate's second flag.** The exe also holds the ambient
-  steam back while `[0x51ABA0]` is set (0x419630), a flag set by an
+  steam and the glints back while `[0x51ABA0]` is set (0x419630), a flag set by an
   unread per-frame arm (0x42CD36 in 0x42CCC0) — its read is
   pigs-disasm#560.
+- `[gap]` **The squad's other table.** The remake's frontend runs with one
+  team in play throughout: MULTI-PLAYER's team count and its PLAYER screen
+  (record 34), where the squad's second table glints, are
+  [#693](https://github.com/senyaak/pigs-of-worldwar/issues/693).
 - `[gap]` **The settled flag's one-tick drops.** The exe also clears
   `[0x512E48]` for a tick whenever a screen's update asks a widget for a
   frame other than the one it is on (0x423E60); the remake's screens settle

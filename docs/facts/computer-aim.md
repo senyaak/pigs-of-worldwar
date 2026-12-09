@@ -106,6 +106,23 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   ([code-layout.md](code-layout.md)). The error is rolled once a turn for the
   weapon it is rolled for.
 
+## The second press
+
+- `[exe]` **The computer sets off only the shot parked on its pig, and only
+  one whose row carries the hand-detonate flag.** Its second press answers
+  nothing with no shot in the pig's parked pointer, or with one whose flag
+  is clear — a doused grenade's included, the douse clearing it — and
+  otherwise measures that shot against the point it aimed at
+  (`ai/executor-arms.md` § 0x449E40: the second press;
+  `weapons/fire/water-douse.md`, 0x437D44). So it is the pointer the
+  player's press goes to (0x494829, [weapons/airburst.md](weapons/airburst.md)),
+  not what is in the air: an AIRBURST's sub-shells falling owe it no press,
+  and a turn the throw spent is done for the seat. `detonatorShot` in
+  `lib/game/battle/machineFacts.ts`, read by the brain's facts and the seat's
+  mull (`lib/game/battle/machine.ts`); `unit/armedParkedShot.spec.ts`.
+  When the brain presses inside that is still its own window
+  (`lib/game/grunt.ts`); the exe's is the gap below.
+
 ## Not built
 
 - `[gap]` **The light branch.** An unaimed weapon takes a smaller error: 2

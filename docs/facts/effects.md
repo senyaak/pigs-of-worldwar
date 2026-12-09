@@ -161,11 +161,38 @@
   `busy()` waits on a smoking pig, and their particles' own jitter rolls
   `Math.random`. A puff is laid over the map like every particle the remake
   draws, so the exe's fade to black goes onto the opacity.
-- `[gap]` **A falling bomb or fire-rain shell leaves no smoke yet.** `[exe]` The
-  contact arm for kinds 0x15 and 0x16 raises the word to 125 too
-  (0x477E05..0x477E13, `weapons/fire/contact-toss.md`); neither round is built —
-  [#57](https://github.com/senyaak/pigs-of-worldwar/issues/57) and
-  [#82](https://github.com/senyaak/pigs-of-worldwar/issues/82).
+- `[exe]` **A fire-rain droplet's touch smokes a pig too.** The contact arm
+  for kinds 0x15 and 0x16 raises the word to 125 (0x477E05..0x477E13,
+  `weapons/fire/contact-toss.md`). Kind 0x15 is the droplet
+  ([weapons/fire-rain-droplet.md](weapons/fire-rain-droplet.md),
+  `lib/game/droplet.ts`), not the air strike's bomb, which is kind 2; kind
+  0x16's id, 0x19A, is built nowhere.
+- **A fire-rain droplet is seen as its flame, effect 0x23: grey puffs added to
+  the picture.** `[exe]` The constructor's arm 0x4324BB hangs effect 0x23 on the
+  droplet at offset zero and leaves the droplet itself undrawn (0x4324ED,
+  0x4324F2). The id reads no row (0x4881DC, 0x48BC65): Init lays one particle of
+  type 0x1C where it is born (0x48912E), and the update arm two a frame on the
+  droplet's centre (0x48B0CF), laid still. Type 0x1C (the setter arm 0x486FDC) is
+  the 0x4210 grey at brightness 22, size 0 growing 12, jitter 30 a frame on every
+  axis, no gravity, and an age step of `rand() % 20 + 8` each: so a puff is
+  first drawn 112 to 400 across in a grey of 100 to 126, and in 3 to 12 frames
+  swells past a thousand while it fades to nothing, about a dozen alive at once.
+  It is ADDED (flags 0x5A, 0x489D9D), so it brightens what is behind it, and it is
+  drawn that way, the fade on the colour and none on the opacity
+  (`three/particleLook.ts`, `particleGlow`). In flight the puffs string out along
+  the path; lying, they heap on the spot. When the fuse ends or the droplet
+  touches a pig no more are laid and the last ones live out, twelve frames at
+  most (0x48A5FB, 0x48A607); on water the douse arm finishes the flame with all
+  its particles at once (0x437E0B..0x437E29) (`effects/fire-rain-flame.md`).
+  `lib/game/dropletFlame.ts` is the flame, `three/dropletFlames.ts` draws it, and
+  `unit/dropletFlame.spec.ts` and `e2e/002/droplet-flame.spec.ts` hold it to the
+  note and the canvas. Every setter particle's size divides `growth·age` by ten
+  whole, cut toward zero (0x489CDA..0x489CF3), which `lib/game/motes.ts`,
+  `moteSize`, does. Not built: the puff's texture is the remake's soft blob for
+  every effect sprite rather than `expltims.mad`'s `ptp0`, which nobody has looked
+  at (senyaak/pigs-of-worldwar#910); a second step the particle carries, which the draw does not read; and the effect
+  pool's fifty slots, of which each burning droplet keeps one
+  (`effects/pool.md`), since the remake has no pool to run out of.
 - `[gap]` **Whether a pig in a vehicle or a building smokes is not read.** The
   remake smokes it where its body is
   ([senyaak/pigs-disasm#159](https://github.com/senyaak/pigs-disasm/issues/159)).

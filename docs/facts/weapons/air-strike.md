@@ -1,5 +1,8 @@
 # AIR STRIKE
 
+59 CLUSTER AIR STRIKE is this with three fire bombs in the hold:
+[cluster-air-strike.md](cluster-air-strike.md).
+
 - `[exe]` **58 AIR STRIKE is aimed in the targeting view and fired with one
   press.** Taking it in hand raises the view 34 HOMING MISSILE uses
   ([homing-missile.md](homing-missile.md)) and zeroes the strike's bearing;
@@ -11,10 +14,17 @@
   bearing 0x49633F..0x49642B. `lib/game/targeting.ts`, `lib/game/homingAim.ts`,
   `unit/airStrike.spec.ts`.
 - `[exe]` **The pig whistles, and the airship comes at the end of its clip.**
-  The ten-frame fuse, then the slot is spent, clip 80 goes on and the pig
-  whistles (`P_WHISTL`, volume 90, pitch 100 + rand & 15); when the clip ends
-  the airship is sent. `weapons/fire/airstrike-press.md`, 0x469BC9;
-  `weapons/fire/hero-five.md`, 0x47CD2D. `lib/game/airStrike.ts`.
+  There is no fuse: on the press itself the slot is spent, clip 80 goes on
+  and the pig whistles (`P_WHISTL`, volume 90, pitch 100 + rand & 15); when
+  the clip ends the airship is sent. `Pig::Fire`'s arm for 58..62, 0x469579,
+  calls `Pig::Attack` 0x469610 in the press (57's 0x469554 falls into it), and
+  `Pig::Attack` clears the fuse flag first (0x46961B), so the ten frames the
+  MEDIC and the SHOCKWAVE wait never run for 57..62; a hurt after the press
+  finds no fuse to cancel, the pending-shot flag it clears (0x467BE8,
+  [bursts.md](bursts.md)) being already down. `objects/airship.md`
+  (senyaak/pigs-disasm#284); `weapons/fire/airstrike-press.md`, 0x469BC9;
+  `weapons/fire/hero-five.md`, 0x47CD2D. `lib/game/airStrike.ts`,
+  `unit/airStrike.spec.ts`.
 - `[exe]` **The airship flies straight in, stops over the target, bombs it and
   flies on out.** It comes in 16384 back along the bearing turned round,
   2048 over the map's highest ground, at 128 a frame, its hull turned onto the
@@ -78,5 +88,6 @@
   (`objects/airship-camera.md`, 0x4A0250); the remake holds on the burst
   point, which is what mode 2 does when nothing moves. Mode 2 is
   [#54](https://github.com/senyaak/pigs-of-worldwar/issues/54).
-- **Not built yet**: the effect-5 marker at the target
-  (senyaak/pigs-disasm#236).
+- `[exe]` **The press leaves the target marker**, effect 5, at the point
+  (0x494009, `effects/marker.md`): the one 34's placement leaves
+  ([homing-missile.md](homing-missile.md)). `lib/game/targetMarker.ts`.

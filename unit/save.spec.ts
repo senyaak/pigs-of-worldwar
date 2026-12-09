@@ -10,6 +10,7 @@ import { test, expect } from '@playwright/test'
 import { CAMPAIGN, CAMPAIGN_LENGTH, MAP_NAMES, mapAt, mapId, missionNameIndex } from '../src/lib/game/missions'
 import { RETURNING, SQUAD_SIZE, fall, newSquad, regroup, standing, standingCount, voiced } from '../src/lib/game/roster'
 import {
+  answerTraining,
   bankReplay,
   finishMission,
   foughtAt,
@@ -25,6 +26,7 @@ import {
   parse,
   SAVE_VERSION,
   serialise,
+  TrainingAnswer,
   type SaveGame
 } from '../src/lib/game/save'
 import { Rotation, freshRotations, type VoiceRotations } from '../src/lib/game/voiceRotations'
@@ -455,4 +457,43 @@ test('a pig that gets up keeps its rotations; a DRAFT starts fresh', { tag: '@no
   // The draft in JONES's place is `Recruit`, which builds it off `Pig::Init`
   // (0x48273B) and its zeroes.
   expect(next.find((pig) => pig.name === 'DRAFT1')).toMatchObject({ rotations: freshRotations() })
+})
+
+// PLAY TRAINING MISSION?, record 39 (issue #109). Both answers go on to the
+// one launch, record 22; what the launch opens is what the save then says.
+const ASKED_AT = '2026-12-09T00:00:00.000Z'
+const ANSWERED_AT = '2026-12-09T00:01:00.000Z'
+
+test('YES on PLAY TRAINING MISSION? launches the training ground', { tag: '@nodata' }, () => {
+  const save = newGame('RECRUITS', 0, squadOf(), ASKED_AT)
+  const after = answerTraining(save, TrainingAnswer.Yes, ANSWERED_AT)
+  // exe: frontend/confirm-box.md, record 39's YES is action 1 to record 22,
+  // the launch, and nothing moves the position byte — position 0 is CAMP.
+  expect(after.position).toBe(0)
+  expect(nextMap(after)).toBe('CAMP')
+  // Nothing changed, so nothing is written: the very same save comes back.
+  expect(after).toBe(save)
+})
+
+test('NO on PLAY TRAINING MISSION? launches the mission after it, not the squad', { tag: '@nodata' }, () => {
+  const save = newGame('RECRUITS', 0, squadOf(), ASKED_AT)
+  const after = answerTraining(save, TrainingAnswer.No, ANSWERED_AT)
+  // exe: frontend/confirm-box.md, 0x42C37E — NO writes the position byte to 1
+  // and takes the same navigation to record 22 YES takes: the launch opens
+  // position 1, ESTU (the campaign order, 0x4D17F0), and never the squad.
+  expect(after.position).toBe(1)
+  expect(nextMap(after)).toBe('ESTU')
+  // Skipped is not finished: the tutorial flag stays down, the squad and the
+  // tokens are the ones the question found.
+  expect(after.tutorial).toBe(false)
+  expect(after.squad).toEqual(save.squad)
+  expect(after.tokens).toBe(save.tokens)
+  expect(after.savedAt).toBe(ANSWERED_AT)
+})
+
+test('the training question only ever moves position 0', { tag: '@nodata' }, () => {
+  // exe: frontend/confirm-box.md, 0x42C10E — START MISSION asks record 39 only
+  // while the position byte is 0, so an answer never meets another position.
+  const later = { ...newGame('VETERANS', 0, squadOf(), ASKED_AT), position: 5 }
+  expect(answerTraining(later, TrainingAnswer.No, ANSWERED_AT)).toBe(later)
 })

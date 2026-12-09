@@ -30,9 +30,11 @@ import {
 } from './grenade'
 import { skipsOnWater } from './waterContact'
 import { sinkFor } from './waterSink'
-import { LAUNCH_HOLD, pigTouching, touchedPig } from './bodyTouch'
+import { LAUNCH_HOLD, lobBody, pigTouching, touchedPig } from './bodyTouch'
 import type { CrateContact } from './bodyTouch'
 import { laidBirth, stillsOnTouch } from './laidCharge'
+import { dropletBodies, dropletMeets, touchesDroplet } from './droplet'
+import type { ScorchWorld } from './droplet'
 import type { Sweep } from './blastSweep'
 import { shoveLob } from './shellShove'
 import type { Lob, Lobbed } from './grenade'
@@ -84,14 +86,13 @@ const levelTouch = (row: Lob): Touch => {
   return { normal: UP, lever: { x: 0, y: 'sphere' in collider ? lobLift(collider.sphere) : 0, z: 0 } }
 }
 
-/** The radius of a lob's sphere — every lob that bounces has one, of 64 (the
- * arms 0x4322AE and 0x432278 of the switch at 0x432211,
- * `weapons/fire/collider-by-kind.md`) — or null, said, for one that has not. */
+/** The radius of a lob's sphere — the grenades' of 64 (the arms 0x4322AE and
+ * 0x432278 of the switch at 0x432211, `weapons/fire/collider-by-kind.md`),
+ * the fire-rain droplet's of 128 (0x432232) — or null for 59's FIRE BOMB,
+ * the one timed lob whose collider is a box (64, 128, 64; 0x4322A2). */
 const sphereOf = (row: Lob): number | null => {
   const collider = projectileCollider(row.kind)
-  if ('sphere' in collider) return collider.sphere
-  console.warn(`lobs: kind ${row.kind} bounces but its collider is not a sphere`)
-  return null
+  return 'sphere' in collider ? collider.sphere : null
 }
 
 /**
@@ -108,7 +109,7 @@ const THROW_FROM: Point = { x: 0, y: 0, z: 0 }
 /** The world a grenade bounces around in — everything a BLAST needs (the pigs,
  * the dummies and the training rule, lib/game/blast.ts) plus the ground it
  * bounces off on the way there. */
-export interface LobWorld extends BlastWorld {
+export interface LobWorld extends BlastWorld, Pick<ScorchWorld, 'aloft' | 'toss'> {
   query: TerrainQuery
   obstacles: Obstruction
   /** What is buried in the ground: a thrown thing sets a mine off the same way a
@@ -167,7 +168,9 @@ export interface Lobs {
   /** One frame of every grenade in the air or rolling. */
   update(delta: number): void
   /** A blast went off: its one sweep shoves every lob it reaches and does not
-   * set any of them off (lib/game/shellShove.ts, `shoveLob`). */
+   * set any of them off (lib/game/shellShove.ts, `shoveLob`) — a laid charge
+   * lying still among them, which flies until it is stilled again where it
+   * comes down (`layDown`). */
   blasted(sweep: Sweep): void
   /**
    * `pig`'s second FIRE press: set off the shot it last fired and those
@@ -201,6 +204,10 @@ export interface Lobs {
    * read (senyaak/pigs-disasm#275, docs/facts/weapons/airburst.md).
    */
   parked(pig: Pig['id']): boolean
+  /** …and the shot itself, or null when `parked` is false: what a reader of
+   * the pointer measures, the computer's second press among them
+   * (`ai/executor-arms.md` § 0x449E40, lib/game/battle/machineFacts.ts). */
+  parkedShot(pig: Pig['id']): Lobbed | null
   /**
    * How many are LIVE — which a sinking one is not. It cannot be set off, it
    * cannot hurt anybody, and it must not hold the turn: this is what keeps the
@@ -232,6 +239,15 @@ export interface Lobs {
    * newest still flying, so a burst among five does not drop the camera.
    */
   head(): Lobbed | null
+  /**
+   * The child `shot` handed the camera when it burst into children — the head
+   * shard, the one every scattering destructor re-seats the camera on (see
+   * `head`) — or null for one that went off childless, was doused or is still
+   * up. The strike camera asks it of the fire bomb it rides, whose arm hands
+   * the camera its upright droplet (0x43447C..0x4344AE,
+   * lib/game/strikeCamera.ts).
+   */
+  heir(shot: Lobbed): Lobbed | null
   clear(): void
 }
 
@@ -281,6 +297,18 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * the air without a blast, a laid mine from now on; a charge lies where it
    * stopped with its fuse running. */
   const down = new Set<Lobbed>()
+  /** The lobs a fire-rain droplet that ended on them has STRUCK (lib/game/droplet.ts,
+   * `dropletMeets`): the one contact goes through both handlers, so each goes
+   * off at its next test, whichever of the two the update reached first. */
+  const struck = new Set<Lobbed>()
+  const strike = (other: Lobbed): void => {
+    struck.add(other)
+  }
+  /** What each burst that threw children handed the camera: its head shard
+   * (`heir`). Weak, so a burst nobody asks about is forgotten with it. */
+  const heirs = new WeakMap<Lobbed, Lobbed>()
+  /** The box lobs already said to have gone under the ground (`land`). */
+  const sunk = new WeakSet<Lobbed>()
   /**
    * `shot` has left the list: the destructor's tail (0x4357F9). A DOUSED one
    * goes there straight from the quiet flag's test (0x4328C9), past every arm,
@@ -291,6 +319,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     if (row === null) console.warn(`lobs: an ended shot of skill ${shot.skill} has no row`)
     const handsOn = shot.doused || (row !== null && !CLEARS_SEAT.has(row.kind))
     chain.retire(shot, shot.owner, handsOn)
+    struck.delete(shot)
   }
   /** `shot` is gone: whoever it made takes its seat — `born` is where they
    * begin in `flying` — else the newest left, else nobody. */
@@ -305,6 +334,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // No row and there is nothing to announce either: a lob without one cannot
     // have been thrown in the first place (`throwOne` refuses).
     if (!row) return
+    // A fire-rain DROPLET goes out with nothing: its destructor is the common
+    // tail (0x4357F9; lib/game/droplet.ts).
+    if (row.burnsOut === true) return
     // A GAS canister does not burst: its destructor is one last cloud and a
     // pop, with no 0x54 and no push — the exe's own shape (lib/game/gas.ts).
     if (row.gas !== undefined) {
@@ -332,6 +364,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       effect = row.marked
     }
     if (row.marks !== undefined) mark = row.marks
+    // 59's FIRE BOMB has no blast: its arm plays its sound first, then lets its
+    // droplets go (0x43425C..0x434270, lib/game/grenade.ts `blastless`).
+    if (row.blastless === true) emit({ kind: 'scattered', at: { x: shot.x, y: shot.y, z: shot.z }, skill: shot.skill })
     // A SCATTERING burst lets its children go on top of its own blast — the
     // CLUSTER's five bomblets, the MORTAR's three sub-shells, the AIRBURST's
     // five, the SUPER AIRBURST's two whole airbursts (lib/game/grenade.ts,
@@ -366,7 +401,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // …and into the shot's chain, behind it, in the order made: what a later
       // press reaches through it (lib/game/shotChain.ts).
       chain.insertAfter(shot, inOrderMade(made))
+      // The head is the one the camera riding this shot is handed (`heir`).
+      if (made.length > 0) heirs.set(shot, made[0])
     }
+    if (row.blastless === true) return
     burst(
       { x: shot.x, y: shot.y, z: shot.z },
       // The row's own effect id where it has one — the bomblet's 0x47 dry
@@ -414,6 +452,13 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // Its own row's physics material — the surface multiplies its half in.
     const row = lobOf(shot.skill)
     if (!row) return 'none'
+    // A fire-rain DROPLET meets things by its own handler (lib/game/droplet.ts)
+    // and ends, with nothing, on what stops it.
+    if (row.burnsOut === true) return dropletMeets(shot, row, flying, world, emit, strike) ? 'burst' : 'none'
+    // …and anything else that touches one goes off, whatever it is and
+    // whatever state it is in (0x43841E → 0x43845C): a grenade on its fuse, a
+    // laid charge on its way down, a mine-layer.
+    if (struck.delete(shot) || touchesDroplet(lobBody(shot, row), dropletBodies(flying))) return 'burst'
     if (stillsOnTouch(row.kind)) return stopOnBody(shot, row, wasY)
     if (row.contact) {
       const landed = contactLanding(shot, row)
@@ -447,11 +492,12 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * `stillsOnTouch`; `weapons/laid-charge-rest.md` § It stops dead at the
    * first thing it touches): its velocity and spin zeroed (0x4A9EE0), off the
    * world's list so nothing moves it (0x4A9E50), and its rotation set back to
-   * none (slot +0x48 with (0, 0, 0)) — which is what `resting` says of a laid
-   * charge (lib/game/projectilePose.ts, `lobPose`). Its underside is at
-   * `bottom`. A MINE-LAYER is a laid mine from then on (`Lob.lays`), handed to
-   * the mines with its age, whose arming it has partly run in the air; a
-   * charge lies there, its fuse running.
+   * none (slot +0x48 with (0, 0, 0)) — `unturned` (lib/game/projectilePose.ts,
+   * `lobPose`). Its underside is at `bottom`. A MINE-LAYER is a laid mine
+   * from then on (`Lob.lays`), handed to the mines with its age, whose arming
+   * it has partly run in the air; a charge lies there, its fuse running,
+   * until it goes off or an explosion throws it (`blasted`) — and is stilled
+   * here again where that throw brings it down.
    */
   const layDown = (shot: Lobbed, row: Lob, bottom: number): void => {
     shot.y = bottom
@@ -459,6 +505,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     shot.vy = 0
     shot.vz = 0
     shot.spin = { x: 0, y: 0, z: 0 }
+    shot.unturned = true
     if (row.lays === true) world.mines.put({ x: shot.x, y: bottom, z: shot.z }, shot.age)
     else shot.resting = true
     down.add(shot)
@@ -488,7 +535,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       }
     }
     const held = shot.age < fromExeFrames(LAUNCH_HOLD)
-    if (pigTouching(shot, shot.owner, held, world.pigs()) !== null) {
+    if (pigTouching(lobBody(shot, row), shot.owner, held, world.pigs()) !== null) {
       layDown(shot, row, shot.y)
       return 'settled'
     }
@@ -507,11 +554,22 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * same place (0x40E6D0; `weapons/laid-charge-rest.md` § Born with its box in
    * the ground): its underside under the ground is seated the same as one
    * that fell there.
+   *
+   * On WATER one an explosion threw always comes down steeper than it
+   * travels, so the plunge douses it whatever its speed (0x437C92) and it
+   * sinks without going off. One that came in grazing and fast enough to
+   * skim — only from a throw that lands well above where it began — has its
+   * skim (0x437E5D) and then falls through into the same landing code
+   * (0x437F10; map 0x438190 → 0x437FA5), stilled and seated on the water as
+   * on dry ground (`weapons/fire/blast-push-projectile.md` § A thrown charge
+   * coming down on water).
    */
   const seat = (shot: Lobbed, row: Lob): Landing => {
     if (wetAt(shot)) {
       tread(shot)
-      return intoWater(shot, row)
+      const landed = intoWater(shot, row)
+      if (!shot.doused) layDown(shot, row, world.query.surface(shot.x, shot.z))
+      return landed
     }
     const ground = world.query.height(shot.x, shot.z)
     if (shot.y < ground) return 'none'
@@ -615,7 +673,18 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   const land = (shot: Lobbed, row: Lob): Landing => {
     if (stillsOnTouch(row.kind)) return seat(shot, row)
     const radius = sphereOf(row)
-    if (radius === null) return 'none'
+    if (radius === null) {
+      // `[gap]` 59's FIRE BOMB is a timed BOX: it bursts in the air 8..15
+      // frames after it is let go, but let go less than about a thousand over
+      // the ground it can reach the ground first, and how its box meets the
+      // ground and the water is not built (#921). Said once a bomb, the
+      // moment it is under.
+      if (shot.y > world.query.height(shot.x, shot.z) && !sunk.has(shot)) {
+        sunk.add(shot)
+        console.warn(`lobs: a kind ${row.kind} box went under the ground: its landing is not built`)
+      }
+      return 'none'
+    }
     if (wetAt(shot)) {
       tread(shot)
       return intoWater(shot, row)
@@ -668,6 +737,21 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       if (shot.y > floor) shot.y = floor
     }
     return spent
+  }
+
+  /** Whether something touching `shot` where it lies ends it (`update`'s
+   * resting branch): a droplet's own contacts, or a droplet touching
+   * anything else. */
+  const touchedAtRest = (shot: Lobbed, row: Lob): boolean =>
+    row.burnsOut === true
+      ? dropletMeets(shot, row, flying, world, emit, strike)
+      : struck.delete(shot) || touchesDroplet(lobBody(shot, row), dropletBodies(flying))
+
+  /** The shot parked on `pig` when it is a thrown one — a planted one does
+   * not count (`Lobs.parked`). */
+  const parkedShot = (pig: Pig['id']): Lobbed | null => {
+    const shot = chain.parkedOn(pig)
+    return shot === undefined || isPlanted(shot.skill) ? null : shot
   }
 
   return {
@@ -771,10 +855,16 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         // the world's list and seats it level where it first touches
         // (0x437FA5..0x438048), so it never slides or rolls, on a slope either
         // (`weapons/laid-charge-rest.md`). Once `layDown` has stilled it, its
-        // fuse is the only thing about it that runs.
+        // fuse is the only thing about it that runs — until an explosion
+        // throws it (`blasted`), and it flies again.
         if (shot.resting) {
           shot.fuse -= delta
-          if (shot.fuse <= 0) {
+          // …and what touches it where it lies (lib/game/droplet.ts): a
+          // fire-rain DROPLET at rest meets what comes to it as it met things
+          // on its way, and anything else a droplet touches goes off
+          // (0x43841E → 0x43845C).
+          const struck = row !== null && touchedAtRest(shot, row)
+          if (shot.fuse <= 0 || struck) {
             detonate(shot)
             flying.splice(i, 1)
             ended(shot)
@@ -845,19 +935,19 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         ended(shot)
       }
     },
-    parked(pig) {
-      const shot = chain.parkedOn(pig)
-      return shot !== undefined && !isPlanted(shot.skill)
-    },
+    parked: (pig) => parkedShot(pig) !== null,
+    parkedShot,
     live: () => flying.filter((one) => !one.doused).length,
     thrown: () => flying.filter((one) => !one.doused && !isPlanted(one.skill)).length,
     all: () => flying,
     at: () => flying.map((one) => ({ x: one.x, y: one.y, z: one.z, fuse: one.fuse })),
     head: () => tracked,
+    heir: (shot) => heirs.get(shot) ?? null,
     clear() {
       flying.length = 0
       tracked = null
       down.clear()
+      struck.clear()
       chain.clear()
     }
   }

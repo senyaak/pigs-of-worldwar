@@ -180,6 +180,27 @@ export interface DebugParts {
   hurtSmoke: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number; width: number }[]
   /** Every pig still smoking, and the exe frames it has left (lib/game/hurtSmoke.ts). */
   smoking: () => { pig: number; left: number }[]
+  /** Lay the target markers out as they are, or as if none were up: in a
+   * pause, the same frozen world with them and without them
+   * (three/targetMarkerArt.ts). */
+  paintTargetMarker: (live: boolean) => void
+  /** …and where each of their particles was last drawn, WORLD space, with its
+   * age, drawn width and the colour it was drawn in, 0..1
+   * (e2e/002/target-marker.spec.ts). */
+  targetMarker: () => { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
+  /** Lay the fire-rain droplets' flames out as they are, or as if none were up:
+   * in a pause, the same frozen world with them and without them
+   * (three/dropletFlames.ts). */
+  paintDropletFlame: (live: boolean) => void
+  /** …and where each of their particles was last drawn, WORLD space, with its
+   * age, drawn width and the colour it was drawn in, 0..1
+   * (e2e/002/droplet-flame.spec.ts). */
+  dropletFlame: () => { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
+  /** Let a fire-rain droplet go from no hand, a little over the ground at this
+   * point, as a shell or a fire bomb sows one (lib/game/lobs.ts, `Lobs.drop`):
+   * nothing a player holds sows one yet (docs/facts/weapons/fire-rain-droplet.md).
+   * Its id, or null when the row is missing. */
+  sowDroplet: (x: number, z: number) => number | null
   /** What the map SCRIPT is still holding back, and what is in the air. */
   script: () => { absent: number[]; falling: number }
   /** How many bullets are in flight. */
@@ -315,6 +336,9 @@ export interface DebugParts {
   /** Where a tile's four corners land in the picture, in clip space: x and y −1..1
    * across the canvas, y up. What a paint check needs to know where to look. */
   tileOnScreen: (col: number, row: number) => { x: number; y: number; z: number }[] | null
+  /** Where points of the game's space land in the picture, in the same clip
+   * space: for a paint check that looks inside a tile, not only at its corners. */
+  groundOnScreen: (points: { x: number; y: number; z: number }[]) => { x: number; y: number; z: number }[]
   /** Make the acting pig this class, for what a class is gated on. */
   asClass: (pigClass: number) => void
   /** The dashboard's map from the side it is drawn for (lib/game/scanner.ts). */
@@ -588,6 +612,15 @@ export function exposeBattleDebug(parts: DebugParts): void {
       paintHurtSmoke: (live) => parts.paintHurtSmoke(live),
       hurtSmoke: () => parts.hurtSmoke(),
       smoking: () => parts.smoking(),
+      /** The marker a placed target leaves, effect 5: five rings of forty
+       * puffs (lib/game/targetMarker.ts). */
+      paintTargetMarker: (live) => parts.paintTargetMarker(live),
+      targetMarker: () => parts.targetMarker(),
+      /** The fire-rain droplets' flames, effect 0x23 (lib/game/dropletFlame.ts),
+       * and a droplet sown to burn one. */
+      paintDropletFlame: (live) => parts.paintDropletFlame(live),
+      dropletFlame: () => parts.dropletFlame(),
+      sowDroplet: (x, z) => parts.sowDroplet(x, z),
       /** The records still off the map, and how many crates are coming down
        * under a canopy right now (lib/game/script.ts). */
       script: () => parts.script(),
@@ -653,6 +686,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * mine is hidden unless a pig near it has the class to see one. */
       mineGround: () => parts.mineGround(),
       tileOnScreen: (col: number, row: number) => parts.tileOnScreen(col, row),
+      groundOnScreen: (points: { x: number; y: number; z: number }[]) => parts.groundOnScreen(points),
       asClass: (pigClass: number) => parts.asClass(pigClass),
       map: () => parts.map(),
       minesTripped: () => parts.minesTripped(),

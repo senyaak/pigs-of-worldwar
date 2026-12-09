@@ -4,7 +4,8 @@
 // `pigmap/notes.md` second pass): the OWN nation's front page stretched to
 // the screen — masthead, layout and headlines all baked into the localized
 // art — the STORY block colour-keyed at (23, 144) and the PHOTO at
-// (309, 111). Which story and photo is `lib/game/newspaper.ts`; the page
+// (309, 111), each on its own top-left texel's colour. No tint: the page is
+// the art as it ships. Which story and photo is `lib/game/newspaper.ts`; the page
 // leaves on any key or after ten seconds, the exe's own two exits.
 
 import { byId } from './dom'
@@ -33,6 +34,8 @@ export interface Newspaper {
     newPosition: number,
     completedMapId: number
   ): void
+  /** Whether the three bitmaps are in, so the next frame draws the page. */
+  ready(): boolean
   layout: Record<string, never>
 }
 
@@ -117,7 +120,10 @@ export function initNewspaper(handlers: { onDone: () => void }): Newspaper {
       const frontName = FRONT_PAGES[nationArt(nation)] ?? FRONT_PAGES[0]
       const storyName = `text${page.story}`
       const photoName = `pic${String(page.photo).padStart(2, '0')}`
-      loadLanguageSprites('Papers', [frontName, storyName, photoName], [storyName, photoName])
+      // The story and photo ship on a red field the exe keys out by reading
+      // it off each block's top-left texel (0x45C8E3/0x45C902 load them
+      // keyed, 0x44D9C0 → 0x44B170 with -1); the front page is opaque.
+      loadLanguageSprites('Papers', [frontName, storyName, photoName], [], [storyName, photoName])
         .then((art) => {
           front = art.get(frontName)
           story = art.get(storyName)
@@ -130,6 +136,7 @@ export function initNewspaper(handlers: { onDone: () => void }): Newspaper {
           finish()
         })
     },
+    ready: () => front !== null && story !== null && photo !== null,
     layout: {}
   }
 }

@@ -449,7 +449,9 @@ test('a landing inside a wall never RESTS — the touch-down throws it out', { t
   // again.
   const allWall = terrain(() => 0, () => ({ type: 0x80, slip: 0 }))
   const s = createLocomotion(allWall, 0, 0, NORTH)
-  s.airborne = { vx: 0, vy: 2000, vz: 0, bouncing: false, pushIn: null }
+  // Knocked back: a throw, so FLYING (lib/game/tumble.ts) — a plain fall lands
+  // through `Pig::Land` instead, which rests anywhere (0x470910).
+  s.airborne = { vx: 0, vy: 2000, vz: 0, bouncing: false, pushIn: null, hurled: true }
   s.y = allWall.height(0, 0) - 800
   let restedAcrossFrames = false
   let stoodUp = false

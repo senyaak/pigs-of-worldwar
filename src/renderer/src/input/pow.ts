@@ -9,6 +9,7 @@ import type { JetpackState } from '../../../lib/game/jetpack'
 import type { ActionEnd } from '../actions/actions'
 import type { PigPlate } from '../contracts/overlay'
 import type { CreditsPhase, DrawnCredit } from '../ui/credits'
+import type { KindTwoMachinery } from '../ui/kindTwo'
 import type { FrontendUnits } from '../../../lib/game/credits'
 import type { Controller } from './controller'
 
@@ -118,6 +119,21 @@ export interface DebugHooks {
   /** Every pig still smoking, by id, and the exe frames it has left
    * (lib/game/hurtSmoke.ts). */
   smoking(): { pig: number; left: number }[]
+  /** Lay the target markers out as they are, or as if none were up
+   * (three/targetMarkerArt.ts). */
+  paintTargetMarker(live: boolean): void
+  /** Each of their particles as last drawn: WORLD space, with its age, drawn
+   * width and the colour it was drawn in, 0..1 (three/targetMarkerArt.ts). */
+  targetMarker(): { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
+  /** Lay the fire-rain droplets' flames out as they are, or as if none were up
+   * (three/dropletFlames.ts). */
+  paintDropletFlame(live: boolean): void
+  /** Each of their particles as last drawn: WORLD space, with its age, drawn
+   * width and the colour it was drawn in, 0..1 (three/dropletFlames.ts). */
+  dropletFlame(): { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
+  /** Let a fire-rain droplet go a little over the ground at this point, from no
+   * hand (lib/game/lobs.ts, `Lobs.drop`): its id, or null with no row. */
+  sowDroplet(x: number, z: number): number | null
   /** What the map script is still holding back, and what is in the air. */
   script(): { absent: number[]; falling: number }
   /** How many bullets are in flight (three/shots.ts). */
@@ -258,6 +274,8 @@ export interface DebugHooks {
   mineGround(): { col: number; row: number }[]
   /** Where a tile's four corners land in the picture, in clip space. */
   tileOnScreen(col: number, row: number): { x: number; y: number; z: number }[] | null
+  /** Where points of the game's space land in the picture, in clip space. */
+  groundOnScreen(points: { x: number; y: number; z: number }[]): { x: number; y: number; z: number }[]
   /** Make the acting pig this class. */
   asClass(pigClass: number): void
   /** How many pairs of BOOTS are drawn — the renderer's word that a `remains`
@@ -491,6 +509,9 @@ declare global {
       /** MISSION SELECT — the completed missions and their PP records
        * (ui/missionSelect.ts). */
       missionSelect?: BarScreenView
+      /** CHEAT LEVEL SELECT — record 44, the seven boxes of the scrolling
+       * list; `selected` is the cursor (ui/cheatLevelSelect.ts). */
+      cheatLevelSelect?: BarScreenView
       /** PLAY TRAINING MISSION? — YES over NO (ui/confirmBox.ts). */
       askTraining?: BarScreenView
       /** REALLY QUIT? — record 24, YES over NO (ui/confirmBox.ts). */
@@ -517,8 +538,30 @@ declare global {
       /** The BRIEFING — whether the load is in and a key would start the
        * mission (ui/briefing.ts). */
       briefing?: { ready(): boolean }
-      /** SELECT TEAM — the six armies (ui/teamScreen.ts). */
-      teamScreen?: BarScreenView
+      /** THE DEBRIEF of a won mission at `position`, put up directly with
+       * `earned` points picked up (ui/debrief.ts); `paint` draws it at once
+       * with the tokens at `angle`, or without them; `close` goes to the menu. */
+      debrief?: {
+        open(position: number, earned: number): Promise<void>
+        paint(angle: number, tokens: boolean): void
+        close(): void
+      }
+      /** THE NEWSPAPER a campaign win prints, put up directly for `nation`
+       * with the win's numbers (ui/newspaper.ts); `ready` says whether its
+       * three bitmaps are in and the next frame draws them. */
+      paper?: {
+        open(
+          nation: number,
+          survivors: number,
+          points: number,
+          position: number,
+          mapId: number
+        ): void
+        ready(): boolean
+      }
+      /** SELECT TEAM — the six armies (ui/teamScreen.ts), and the kind-2
+       * machinery as the last frame drew it (ui/kindTwo.ts). */
+      teamScreen?: BarScreenView & { machinery(): KindTwoMachinery }
       /** PLEASE NAME YOUR TEAM (ui/nameScreen.ts). `selected` is the exe's own
        * cursor — an index into the alphabet, or one of the three keys past its
        * end — and `type` is the remake's keyboard, which the original has no
@@ -536,13 +579,16 @@ declare global {
       /** CAREER PATH, a GRUNT's four ways out (ui/careerPath.ts). */
       careerPath?: BarScreenView & { open(): boolean }
       /** The frontend's one particle list (ui/particles/list.ts): how many
-       * clouds and puffs, bursts and sparks are on it, and a steam cloud or a
-       * burst of sparks spawned at a point of the frontend's half-height
-       * space with a drift. */
+       * clouds and puffs, bursts and sparks and sparkles are on it, where each
+       * sparkle stands, and a steam cloud, a burst of sparks or a sparkle
+       * spawned at a point of the frontend's half-height space (with a drift,
+       * for the first two). */
       frontendParticles?: {
-        counts(): { clouds: number; puffs: number; bursts: number; sparks: number }
+        counts(): { clouds: number; puffs: number; bursts: number; sparks: number; sparkles: number }
+        sparkles(): { x: number; y: number; age: number }[]
         steam(x: number, y: number, vx: number, vy: number): void
         sparks(x: number, y: number, vx: number, vy: number): void
+        sparkle(x: number, y: number): void
       }
       /** The MULTI-PLAYER screen, read the same way (ui/multiPlayer.ts). */
       multiPlayer?: BarScreenView

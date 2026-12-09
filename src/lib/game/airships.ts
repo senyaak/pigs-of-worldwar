@@ -1,5 +1,5 @@
-// The STRIKE AIRSHIPS in the air — every one an AIR STRIKE or a SPECIAL OPS
-// has sent, flown a frame at a time (lib/game/airship.ts), its bombs let go
+// The STRIKE AIRSHIPS in the air — every one an AIR STRIKE, a CLUSTER AIR
+// STRIKE or a SPECIAL OPS has sent, flown a frame at a time (lib/game/airship.ts), its bombs let go
 // into the battle's lobs or its pig let fall, its drone and its drops
 // announced.
 //
@@ -8,8 +8,8 @@
 // its body is out of the world, and `carrying` is how the rest of the battle
 // knows (`objects/airship.md`).
 //
-// The camera each one takes as it is sent, and hands to its third bomb or its
-// pig, is lib/game/strikeCamera.ts; this tells it when.
+// The camera each one takes as it is sent, and hands to the bomb its cargo
+// arm names or to its pig, is lib/game/strikeCamera.ts; this tells it when.
 //
 // The world's, not the turn's: an airship is a vehicle the exe updates every
 // frame whoever's turn it is, and it flies on out after the turn it was sent
@@ -20,10 +20,11 @@
 
 import { FRAME_SECONDS } from './ballistics'
 import { Cargo, holdsTurn, launchAirship, stepAirship } from './airship'
-import type { Airship } from './airship'
+import type { Airship, BombCargo } from './airship'
 import type { Emit } from './events'
 import type { Pig } from './game'
-import { AIRSHIP_BOMB } from './grenade'
+import { AIRSHIP_BOMB, FIRE_BOMB } from './grenade'
+import type { Lobbed } from './grenade'
 import type { Lobs } from './lobs'
 import type { Point } from './pose'
 import type { StrikeCamera } from './strikeCamera'
@@ -54,9 +55,17 @@ export interface AirshipView {
   heading: number
 }
 
+/** The row each bomb cargo lets go: 390 `WE_BOMB` for cargo 1 (0x49B5A7),
+ * 391 `WE_FIRB` for cargo 2 (0x49B3A1). */
+export const BOMB_ROW: Record<BombCargo, Lobbed['skill']> = {
+  [Cargo.Bombs]: AIRSHIP_BOMB,
+  [Cargo.FireBombs]: FIRE_BOMB
+}
+
 export interface Airships {
-  /** Send one in at `target` on `bearing` (0x470430 with kind 5, cargo 1). */
-  launch(target: Point, bearing: number): void
+  /** Send one in at `target` on `bearing` with bombs (0x470430 with kind 5,
+   * cargo 1 for 58 or 2 for 59). */
+  launch(target: Point, bearing: number, cargo: BombCargo): void
   /** …and one with `pig` aboard (0x470430 with kind 5, cargo 4; 0x469B61). */
   airlift(target: Point, bearing: number, pig: Pig): void
   /** Whether `pig` is aboard one — not drawn, and nowhere on the field. */
@@ -93,13 +102,11 @@ export function createAirships(world: AirshipWorld, emit: Emit): Airships {
       const { id, flight } = ship
       const was = { playing: flight.playing, volume: flight.volume, pitch: flight.pitch }
       const drop = stepAirship(flight)
-      if (drop !== null && drop.cargo === Cargo.Bombs) {
-        const bomb = world.lobs.drop(AIRSHIP_BOMB, drop.at, headingOfYaw(drop.yaw), drop.aim, drop.charge)
+      if (drop !== null && drop.cargo !== Cargo.Pig) {
+        const bomb = world.lobs.drop(BOMB_ROW[drop.cargo], drop.at, headingOfYaw(drop.yaw), drop.aim, drop.charge)
         emit({ kind: 'bombDropped', at: { ...drop.at } })
-        // The arm tests the count before its closing `[veh+0x14C]++`
-        // (0x49B5E1, 0x49B26D); the flight has already counted this one.
         if (bomb === null) console.warn(`airship ${id} let go of a bomb with no row`)
-        else world.camera.bombAway(id, flight.dropped - 1, bomb)
+        else if (drop.followed) world.camera.bombAway(id, bomb)
       }
       if (drop !== null && drop.cargo === Cargo.Pig) {
         const pig = ship.pig
@@ -119,9 +126,9 @@ export function createAirships(world: AirshipWorld, emit: Emit): Airships {
   }
 
   return {
-    launch(target, bearing) {
+    launch(target, bearing, cargo) {
       const id = named++
-      ships.push({ id, flight: launchAirship(target, bearing, world.ceiling, Cargo.Bombs), pig: null })
+      ships.push({ id, flight: launchAirship(target, bearing, world.ceiling, cargo), pig: null })
       world.camera.seat(id, target, bearing, world.ceiling)
     },
     airlift(target, bearing, pig) {

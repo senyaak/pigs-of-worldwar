@@ -359,6 +359,58 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   state 3, which is not read. No arm asks it, since a pig in a standing vehicle
   prices every building 0 (`lib/game/mountTerms.ts`). The battle throws if it
   is ever asked. The read is senyaak/pigs-disasm#424.
+- `[exe]` **What a search leaves unringed besides the acting pig and what it
+  sits in is `[ai+0x108]`** (0x4625FA, `ai/path-search.md` § The other
+  pigs): the pig a shot's, a blow's or the advance's walk goes to, the
+  building or vehicle the walk into it goes to (0x445080, 0x445230), and the
+  one a pig is getting out of (below). The brain tells a pig from a mount
+  there, since the battle numbers each from its own count (`SearchKeep` in
+  `lib/game/pathSearch.ts`, `searchRings` in `lib/game/searchMarks.ts`).
+- `[exe]` **Out of a building, kind 0x100, or a vehicle, kind 0x400**
+  (0x445130..0x4451B4, 0x4452C0..0x445344; `ai/executor-arms.md` § The arms,
+  `ai/inside.md` § Getting out). The plan names the pig's own mount. Sitting
+  in it with nothing in hand the pig asks for 61 BUILDING INOUT or 60 VEHICLE
+  INOUT from where it sits, with no walk and no FIRE (0x445175, 0x445305);
+  with something in hand the arm answers 0 and the pig waits
+  (0x44517F..0x44518E, 0x44530F..0x44531E). The door is the player's own way
+  out (`askDoor` in `lib/game/battle/doors.ts`), and the seat asks the brain
+  nothing while its clip runs (`lib/game/battle/machine.ts`).
+  `lib/game/leaveArm.ts`, the leave rungs of `lib/game/grunt.ts`.
+- `[exe]` While it sits, the arm writes the mount into `[ai+0x108]`
+  (0x445138..0x445145, 0x4452C8..0x4452D5), so the mount is no wall in the
+  walk out.
+- `[exe]` **Out of it, the walk of a shot for the mount left**, 0x447A50
+  (`ai/executor-arms.md` § 0x447A50 for kinds 0x100, 0x400 and 0x10000): the
+  choosers of § The walk to shoot in their order, with the skill −1, so
+  neither a lob's spot nor a medic's healing advance; the range test reads
+  the target, but the advance goes to the mount, and within 4096 of it answers
+  no point (0x447E69..0x447E85). A walk that gets there turns the pig to face
+  the mount (0x447D57..0x447D5F). Then the pig thinks again the same turn as
+  a pig on foot, with its shots, blows, crates and charges, 0x2043
+  (0x44519D..0x4451AD). A point chosen sets the shot's walk flag `[ai+0x47C]`,
+  so the shot after it does not walk; no point leaves it (0x447D07 →
+  0x447AB2, 0x447D7A). Neither arm ever answers −2. `lib/game/leaveWalk.ts`.
+- `[exe]` On the PC every search is refused, so the pig out of its mount
+  thinks again on the step it is out, from where the door left it. The specs
+  switch the walk patch on to pin the walk.
+- `[exe]` The walk answers FORWARD at once for a pig whose feet are not down
+  while the plan last dropped was of kind 0x100 (0x447A85..0x447AA0); the
+  kind-0x100 arm never answers −2, so that is never met, and it is not built.
+- `[exe]` A mount destroyed since the think is a freed object to the walk
+  out, read only by the advance and the facing; on the PC neither changes the
+  answer, and the pig thinks again where it stands
+  ([exe-fixes.md](exe-fixes.md) for the walk patch).
+- `[gap]` The brain takes the weapon in hand before the aim's test flight; the
+  exe tests first and asks for the weapon only once the pig faces
+  (`ai/fire.md` § 3). So a pig in a gun or a pillbox whose line is blocked
+  holds the round when it re-thinks to get out, and the arm waits with it in
+  hand until the turn runs out
+  ([#574](https://github.com/senyaak/pigs-of-worldwar/issues/574)).
+- `[gap]` The other three places that run these arms with a shot's record are
+  not built: the roof test of a shot from inside a building or a vehicle
+  (0x44596B..0x445990, 0x4459B3..0x4459D7; senyaak/pigs-of-worldwar#897) and the fire's
+  get-out for a gun that does not turn (0x448C72..0x448C94;
+  [#574](https://github.com/senyaak/pigs-of-worldwar/issues/574)).
 
 ## The turn round it
 

@@ -137,7 +137,10 @@ shipped POGs).
     middle is the body's own point, `originY` (`lib/game/body.ts`), the
     remake's convention for where a blow meets a pig. A pig inside a mount,
     in disguise, gone, or a corpse whose dying plays is out of the physics
-    and touches nothing (0x406A3C);
+    and touches nothing (0x406A3C), so a carrier never picks up a pig
+    sitting in a building (`objects/building-to-vehicle.md` § A carrier's
+    pick-up never takes a pig inside; spec "…and a CARRIER never picks up a
+    pig sitting in a building");
   - **a crate is its record's box**, turned as its record is, and met where
     it now is, one still under its canopy higher up (the loader's tail,
     0x4A6245 → 0x4AA830, resized by 0x405650 at 0x4AA990;
@@ -275,9 +278,29 @@ settle frame, the world's edge),
   ours), moved up the same, and once there it stays. `wholeSetDown` in
   `lib/game/hullSetDown.ts`; specs `unit/hullSetDown.spec.ts` ("R2 the height
   is written back as a WHOLE number"), `unit/drive.spec.ts`.
-- `[gap]` **The ground under each probe is asked at whole x and z and its
-  height taken as a whole number** (0x49E50F, 0x49E51D, 0x49E52E), on the
-  exe's doubled heights; the remake asks its own ground as it is (#518).
+- `[exe]` **The ground under each probe is asked at whole x and z**
+  (`objects/vehicle-collision.md` § The contact gather): the body's x and z
+  are cut toward zero (0x49E3C5, 0x49E410), and each probe's x and z on them
+  are cut toward zero again (0x49E50F, 0x49E51D). So a probe whose point
+  falls a fraction past the foot of a rise does not stand on it. `probesBody`
+  in `lib/game/hullSetDown.ts`; spec `unit/hullSetDown.spec.ts` ("R1 (#518)
+  a probe asks the ground at a whole x and z").
+- `[exe]` **…and its height is the exe's whole number there**
+  (`objects/vehicle-collision.md` § The contact gather): `Map::SampleHeight`
+  (0x49E529, `terrain/height.md` § Two triangles, 0x4A5140) with its own
+  integer sums, its 16-bit answer sign-extended (0x49E52E), brought back to
+  ours through `fromExeY`. The sampler shifts each of its two products down
+  before it doubles their sum (0x4A51E9, 0x4A51EC on one triangle, 0x4A5227,
+  0x4A523E on the other), two floors of under one stored unit, so a probe
+  stands up to 4 of the exe's units (2 of ours) UNDER the drawn plane, never
+  over it; at a vertex and on a level tile the two agree. On OASIS the built
+  TANK #9 sinks 17 and #11 rises 46.5. `[measured]` No map that places a
+  ground vehicle has a vertex past the 16 bits, so the word never wraps there
+  (`e2e/002/hull-lean.spec.ts`).
+  `setDownGround` in `lib/game/hullSetDown.ts`, the hull's set-down's ground
+  as it is built, driven and settled; the lean still asks the plane (below).
+  Specs `unit/hullSetDown.spec.ts` ("R1 (#518) the height under a probe is the
+  exe's whole number"), `e2e/002/hull-lean.spec.ts`.
 
 ## The hull leans with the ground
 
@@ -305,6 +328,11 @@ settle frame, the world's edge),
   4096ths (0x49D65A). So a hull stopped on a steep slope is left short of
   lying flat on it.
 - `[exe]` **The two flyers never lean** (0x49A82C).
+- `[gap]` **The lean differences the gather's whole clearances**
+  (`objects/vehicle-collision.md` § Setting the hull down, 0x49E626): each is
+  asked at whole x and z, over a whole ground, and cut toward zero (0x49E50F,
+  0x49E51D, 0x49E52E, 0x49E53D); the remake's lean differences its exact
+  plane at the probes' own points (senyaak/pigs-of-worldwar#915).
 - `[exe]` **A leaning tank's barrel leans with it, and its round is born at
   the drawn muzzle**: the barrel hangs at the hull's 3×3 times its row and the
   tip is down the barrel's own matrix (`objects/barrels.md`, attach 0x43E7B0,

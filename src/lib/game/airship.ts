@@ -1,18 +1,20 @@
-// THE STRIKE AIRSHIP's flight — one airship sent by 58 AIR STRIKE or 57
-// SPECIAL OPS, from where it comes in to where it leaves the map, a frame at a
+// THE STRIKE AIRSHIP's flight — one airship sent by 58 AIR STRIKE, 59 CLUSTER
+// AIR STRIKE or 57 SPECIAL OPS, from where it comes in to where it leaves the map, a frame at a
 // time.
 //
 // Read in `objects/airship.md` (the disasm repo): the sender 0x470430, the
 // flight controller 0x49CBE0 that every frame of an airship with cargo runs,
 // and the over-the-target routine 0x49B000 it calls while it hovers, whose arm
-// for cargo 1 (0x49B48E) lets the bombs go and whose arm for cargo 4
-// (0x49B05F) lets the pig go. What the player sees:
+// for cargo 1 (0x49B48E) lets the bombs go, whose arm for cargo 2 (0x49B286)
+// lets the fire bombs go, and whose arm for cargo 4 (0x49B05F) lets the pig
+// go. What the player sees:
 //
 // - it appears 16384 units back from the target along the strike's bearing,
 //   2048 over the highest ground of the map, and flies straight at the
 //   target at 128 a frame, slowing to 16 over the last 2560;
 // - it stops dead over the target and lets go five bombs, one every five
-//   frames, fanned fore and aft along its course — or, carrying a pig, lets
+//   frames, fanned fore and aft along its course — three fire bombs, for 59,
+//   at the middle three of those pitches — or, carrying a pig, lets
 //   the pig fall on the fifth frame; then it speeds up again, flying on the
 //   way it came, up to 256 a frame;
 // - once past ±15871 it climbs, and thirty-five frames later it leaves,
@@ -90,12 +92,11 @@ export const DRONE_RAMP = 0x50
 export const DRONE_START = 0x18
 export const DRONE_STEP = 4
 
-/** The bombs (0x49B48E): one each fifth hover frame while fewer than five are
- * away; at count 25 the hover is cut short and the speed given back. */
+/** The bombs: one each fifth hover frame (`count % 5`, 0x49B4B3 and
+ * 0x49B2AB) while fewer than the load are away. */
 export const BOMB_EVERY = 5
-export const BOMBS = 5
-export const LAST_DROP = 0x19
-/** The bomb's charge, half the gauge (0x49B514..0x49B525). */
+/** The bomb's charge, half the gauge (0x49B514..0x49B525; cargo 2's
+ * 0x49B30E..0x49B31F the same). */
 export const BOMB_CHARGE = 0x800
 /** It leaves `y − radius − 0x20` under the airship (0x49B597..0x49B599), the
  * radius being its collider's `[shape+0x24]` (0x49B01E..0x49B040) — 1024 for
@@ -104,11 +105,41 @@ export const DROP_GAP = 0x20
 export const AIRSHIP_RADIUS = HULL_SHAPES[AIRSHIP_KIND].up
 
 /** What it carries, `[veh+0x138]` — the sender's second argument: 1 for 58
- * AIR STRIKE (0x47CD33), 4 for 57 SPECIAL OPS (0x469B58). 59's 2 is not
- * built. */
+ * AIR STRIKE (0x47CD33), 2 for 59 CLUSTER AIR STRIKE (0x47CD5F), 4 for 57
+ * SPECIAL OPS (0x469B58). */
 export enum Cargo {
   Bombs = 1,
+  FireBombs = 2,
   Pig = 4
+}
+
+/** The cargoes that are bombs. */
+export type BombCargo = Cargo.Bombs | Cargo.FireBombs
+
+/**
+ * What each bomb cargo's arm of 0x49B000 lets go. The two arms are the same
+ * code with four numbers apart (`objects/airship.md` § Over the target):
+ * cargo 1, 0x49B48E, and cargo 2, 0x49B286 — the same pushes, the same charge
+ * and yaw, the same drop under the hull and the same `L_MORT` tail
+ * (0x49B489 → 0x49B693).
+ */
+export interface BombLoad {
+  /** How many go, counted on the airship: 5 (0x49B4C3) or 3 (0x49B2BB). */
+  count: number
+  /** The hover count at which the hover is cut short and the speed given back:
+   * 25 (0x49B48E) or 15 (0x49B286). */
+  last: number
+  /** The aim is `((n − back) << 9) & 0xFFF` for the n-th: 4 (0x49B568) or 3
+   * (0x49B362). */
+  back: number
+  /** Which one is handed the camera, if the camera is still on the airship:
+   * the one made with 2 already away (0x49B5E1) or 1 (0x49B3DB). */
+  followed: number
+}
+
+export const BOMB_LOADS: Record<BombCargo, BombLoad> = {
+  [Cargo.Bombs]: { count: 5, last: 0x19, back: 4, followed: 2 },
+  [Cargo.FireBombs]: { count: 3, last: 0x0f, back: 3, followed: 1 }
 }
 
 /** Cargo 4 (0x49B05F): the pig goes on hover count 5, while it is still
@@ -169,13 +200,15 @@ export interface Airship {
 }
 
 /** A bomb let go: where, the aim (the exe's 4096ths pitch, 0 level, 0x400
- * up), the yaw (4096ths, forward `(cos a, sin a)`) and the charge. */
+ * up), the yaw (4096ths, forward `(cos a, sin a)`) and the charge — and
+ * whether it is the one the arm hands the camera (`BombLoad.followed`). */
 export interface BombDrop {
-  cargo: Cargo.Bombs
+  cargo: BombCargo
   at: Point
   aim: number
   yaw: number
   charge: number
+  followed: boolean
 }
 
 /** The pig let go: where its SOLES start (game space, Y-down, the quantity
@@ -240,19 +273,22 @@ export function launchAirship(target: Point, bearing: number, ceiling: number, c
  * tests first (`turns/aftermath.md`). */
 export const holdsTurn = (ship: Airship): boolean => !ship.gone && (!ship.arrived || ship.hovering)
 
-/** The cargo arm for 58, 0x49B48E, on hover count `ship.count`. */
-const bombs = (ship: Airship): BombDrop | null => {
-  if (ship.count === LAST_DROP) {
+/** The cargo arm for 58, 0x49B48E, or for 59, 0x49B286, on hover count
+ * `ship.count`. */
+const bombs = (ship: Airship, cargo: BombCargo): BombDrop | null => {
+  const load = BOMB_LOADS[cargo]
+  if (ship.count === load.last) {
     ship.count = HOVER_FRAMES
     ship.speed = ship.parked
   }
-  if (ship.count % BOMB_EVERY !== 0 || ship.dropped >= BOMBS) return null
+  if (ship.count % BOMB_EVERY !== 0 || ship.dropped >= load.count) return null
   const drop: BombDrop = {
-    cargo: Cargo.Bombs,
+    cargo,
     at: { x: Math.trunc(ship.x), y: Math.trunc(ship.y) + AIRSHIP_RADIUS + DROP_GAP, z: Math.trunc(ship.z) },
-    aim: turn((ship.dropped - 4) << 9),
+    aim: turn((ship.dropped - load.back) << 9),
     yaw: ship.yaw,
-    charge: BOMB_CHARGE
+    charge: BOMB_CHARGE,
+    followed: ship.dropped === load.followed
   }
   ship.dropped++
   return drop
@@ -287,7 +323,8 @@ const pig = (ship: Airship): PigDrop | null => {
 }
 
 /** 0x49B000: the arm for what it carries. */
-const cargoArm = (ship: Airship): CargoDrop | null => (ship.cargo === Cargo.Pig ? pig(ship) : bombs(ship))
+const cargoArm = (ship: Airship): CargoDrop | null =>
+  ship.cargo === Cargo.Pig ? pig(ship) : bombs(ship, ship.cargo)
 
 /**
  * One frame of 0x49CBE0 for an airship with cargo. Answers what it let go

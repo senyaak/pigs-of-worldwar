@@ -67,6 +67,13 @@ and a mistake in it stops it. The remake handles every defect the same way
   it cannot go to: what a freed object holds is the heap's, not a value any
   writer gives (`freed` in `lib/game/boardArm.ts`).
 
+  The walk out of a building or a vehicle destroyed since the think reads it
+  the same way, in the advance and in the facing at the walk's end
+  (`ai/executor-arms.md` § 0x447A50 for kinds 0x100, 0x400 and 0x10000).
+  On the PC neither changes the answer. `[exe-fix]` The patch takes the
+  advance as choosing no point and the pig as not turning to face it
+  (`lib/game/leaveWalk.ts`).
+
 ## Defects built as the exe has them
 
 - **The scorer's probe always reads one tile.**
@@ -81,7 +88,8 @@ and a mistake in it stops it. The remake handles every defect the same way
   - Source: `ai/scorer.md`, `ai/inside.md` (senyaak/pigs-disasm#281, #304);
     #441, #456. Built in the price of a shot: `centre` in
     `lib/game/battle/machineFacts.ts`, read by `lib/game/shotPrice.ts`
-    ([computer-plan.md](computer-plan.md)).
+    ([computer-plan.md](computer-plan.md)). The aim's half, the shell one
+    tile off the target, is not built yet (senyaak/pigs-of-worldwar#905).
 - **The 50/57 spot search gives a big gun the crate's price.** A BIG_GUN
   found after a crate overwrites the crate's point but skips its own 4000
   (0x443D1F..0x443DA3), so the plan carries the crate's price aimed at the
@@ -147,6 +155,17 @@ and a mistake in it stops it. The remake handles every defect the same way
   `objects/building-to-vehicle.md` § The scan does not run again while the pig
   sits (senyaak/pigs-disasm#305); #438. Built as the exe has it: `doorScan` in
   `lib/game/indoors.ts`.
+- **The friction cap of a two-body contact counts the second body with the
+  wrong sign.** 0x410F70 cuts the friction so that it changes the contact
+  point's relative velocity by no more than the slip, but it measures that
+  change as the first body's share MINUS the second's (0x4112BF..0x411310,
+  0x41137E, 0x4113B8), where the second body is handed `-F` and the change is
+  the sum. Between two pigs, mass 30 each, it measures nothing and never acts:
+  the full `mu J` is taken even where it reverses the slide. The one-body
+  contacts (the ground, a building, anything at rest) are not touched by it.
+  Source: `movement/pig-contact.md` § The friction cap with a second body; #194.
+  Built as the exe has it: `respondPigToBody` in `lib/game/pigContact.ts`,
+  which nothing calls yet (#769).
 - **The emitter's puffs drift mirrored.** The puff emitter 0x4754F0 builds
   each effect at the yaw `0x1000 − h` plus its arm's add, where `h` is the
   pig's heading (0x47552B..0x475535); a direction that turned with the pig

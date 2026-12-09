@@ -51,7 +51,7 @@ const seat = (over: {
   }
   const core = {
     game,
-    grenades: { thrown: (): number => 0 },
+    grenades: { parkedShot: (): null => null },
     emit: (): void => {},
     tumbles: { has: (): boolean => false },
     indoors: { inside: (): object | null => (over.inside === true ? { id: 1, mount: 'building' } : null) },

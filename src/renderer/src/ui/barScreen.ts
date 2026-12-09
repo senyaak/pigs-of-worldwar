@@ -56,6 +56,8 @@ import { trackRows } from './mouseRows'
 import { reportFailure } from '../failures/report'
 import { drawParticles, loadParticles, spawnSparks, tickParticles } from './particles/list'
 import { menuSparks } from './particles/sparks'
+import { TitledKind, titleBox } from './titleBox'
+import type { FrontendKind } from './particles/kinds'
 
 /** The frontend's own bank — 27 sounds, the menu's clicks among them. */
 const FRONTEND_SOUNDS = 'FESounds/Fesounds.srl'
@@ -162,8 +164,9 @@ export const LAYOUT = {
  * records at 0x4C1728, which every screen indexes from a running total of the
  * item counts at 0x4C16C8 — screen 1's four rows are records 1..4. The
  * numbers are in the frontend's 1024×820, squeezed here to pixels, and every
- * box is shifted by the frontend's own text origin (the screen's x offset
- * less 50/2 in the wide space, which is -25 at rest and is folded in).
+ * box is shifted by the main menu's own text origin (the screen's x offset
+ * less 50/2 in the wide space, which is -25 at rest and is folded in). The
+ * −25 is this kind's: the other kinds' titles are folded in `ui/titleBox.ts`.
  *
  * The rows do NOT carry the plates' stagger: all four boxes are the same x,
  * while rows 1 and 2 sit twelve pixels in. The words stay put and the plate
@@ -171,7 +174,7 @@ export const LAYOUT = {
  */
 export const MENU_TEXT = {
   /** exe (518, 227) 210+80 × 30 — one line of a 16-tall font in a 17-tall box. */
-  title: { x: 298, y: 132, width: 181 },
+  title: titleBox(TitledKind.Machine),
   /** exe (528, 329/398/468/537) 205+80 wide. The pitch is 40, 41, 41 — the
    * plates' own is a flat 40 with two rows nudged, so the two only agree at
    * the ends. */
@@ -409,9 +412,11 @@ export function initBarScreen(config: {
    * exe's per-screen table, and only the main menu's entry is claimed
    * (`entrance.ts`). Left out, the screen is simply there. */
   entersFrom?: number
-  /** Whether this screen is of the MAIN MENU's kind, the one the ambient
-   * steam crosses (ui/particles/list.ts). Left out, no steam of its own. */
-  ambientSteam?: boolean
+  /** The layout this screen's record wears — kind 1 for the machine, 2 for
+   * MULTI-PLAYER — which the particle list's ambient arms read: the steam
+   * crosses kind 1, and the sparkles glint at the kind's own points
+   * (ui/particles/list.ts). */
+  kind: FrontendKind
   /** The back key, where the screen has somewhere to go back to. */
   onBack?: () => void
   /** F1, the remake's own asset browsers. */
@@ -863,7 +868,7 @@ export function initBarScreen(config: {
     // (0x42766F after the walker) — and a screen leaving is not settled.
     tickParticles({
       settled: driveOn.phase() !== 'leaving' && driveOn.phase() !== 'gone',
-      ambientSteam: config.ambientSteam === true
+      kind: config.kind
     })
 
     if (driveOn.phase() === 'gone' && leaving) {

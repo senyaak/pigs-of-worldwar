@@ -119,9 +119,8 @@ quicksort (`lib/game/planList.ts`). The head is the plan; a plan its arm gives
 up is followed by the next in the list (`lib/game/plan.ts`,
 `lib/game/grunt.ts`). Getting into a building or a vehicle is priced and carried
 out (`lib/game/buildingPrice.ts`, `lib/game/vehiclePrice.ts`,
-`lib/game/boardArm.ts`). Getting out has its price built
-(`lib/game/leavePrice.ts`), which waits for its arms to be asked
-([#501](https://github.com/senyaak/pigs-of-worldwar/issues/501)). The special
+`lib/game/boardArm.ts`), and so is getting out (`lib/game/leavePrice.ts`,
+`lib/game/leaveArm.ts`, `lib/game/leaveWalk.ts`). The special
 kit waits for its price
 ([#567](https://github.com/senyaak/pigs-of-worldwar/issues/567)).
 
@@ -215,4 +214,7 @@ tiles and the turn clock bounds the search.
 orders); `unit/lister.spec.ts`, `unit/shotPrice.spec.ts` and
 `unit/planList.spec.ts` the exe's list; and
 `e2e/002/machine-mission.spec.ts` plays a whole mission machine against
-machine in plain Node — the one that says whether any of it works.
+machine in plain Node — the one that says whether any of it works; and
+`e2e/002/machine-soak.spec.ts` soaks DEVI, TWIN and SNIPER on several seeds
+each, failing on any turn that is never handed over and printing what it
+was waiting for.

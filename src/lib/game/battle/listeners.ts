@@ -31,6 +31,13 @@ export const listen = (core: BattleCore): void => {
       // Every hurt is credited to the acting pig when the hurt one is of
       // another side (lib/game/scoreboard.ts, 0x467C10..0x467C38).
       hurt: ({ pig, amount }) => {
+        // `Pig::TakeDamage`'s arm, on every hurt but one of exactly 0
+        // (0x467BD6..0x467C02, `damage/hit-cancels-attack.md`): the count of
+        // frames outside the box starts again (0x467BF4, lib/game/walkHome.ts)…
+        walkHome.hurt(pig)
+        // …and a shot still in its fuse never leaves (0x467BE8,
+        // lib/game/attack.ts). Only the acting pig has one.
+        if (pig === game.currentPig.id) core.attack.hurt()
         const hurt = everyone().find((one) => one.id === pig)
         if (!hurt) return
         // The damage it has taken this turn, `[pig+0x1AC]`, which the turn-end

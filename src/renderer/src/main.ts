@@ -13,6 +13,7 @@ import { initControllerSetup } from './ui/controllerSetup'
 import { initCredits } from './ui/credits'
 import { initLoadScreen } from './ui/loadScreen'
 import { initMissionSelect } from './ui/missionSelect'
+import { initCheatLevelSelect } from './ui/cheatLevelSelect'
 import { REALLY_QUIT, REALLY_QUIT_APP, TRAINING, initConfirmBox } from './ui/confirmBox'
 import { initPigMap } from './ui/pigMap'
 import { initBriefing } from './ui/briefing'
@@ -45,18 +46,28 @@ import { fieldedAt, mapAt, mapId } from '../../lib/game/missions'
 import {
   foughtAt,
   medalsWon,
+  newGame,
   nextMap,
+  TrainingAnswer,
   type FoughtPig,
   type Medals
 } from '../../lib/game/save'
 import { isTrainingGround } from '../../lib/game/tutorial'
+import { NAUGHTY_PIGS_TEXT, cheatPick, isNaughtyPigs } from '../../lib/game/cheatLevelSelect'
 import { PROVING_GROUND } from '../../lib/game/provingGround'
 import { costOf, promotionsFrom } from '../../lib/game/ranks'
 import { promote as promotePig, renamePig, swapPigs } from '../../lib/game/promotion'
 import * as campaign from './campaign'
 import { bootCampEnemy } from '../../lib/game/nations'
 import { reportFailure, watchFailures } from './failures/report'
-import { clearParticles, particleCounts, spawnSparks, spawnSteam } from './ui/particles/list'
+import {
+  clearParticles,
+  particleCounts,
+  sparklePoints,
+  spawnSparkle,
+  spawnSparks,
+  spawnSteam
+} from './ui/particles/list'
 
 watchFailures()
 
@@ -69,6 +80,7 @@ type View =
   | 'credits'
   | 'load'
   | 'missions'
+  | 'cheat'
   | 'ask'
   | 'reallyquit'
   | 'quitapp'
@@ -94,6 +106,7 @@ const panels: Record<View, HTMLElement[]> = {
   credits: [byId('credits')],
   load: [byId('load')],
   missions: [byId('missions')],
+  cheat: [byId('cheat')],
   ask: [byId('ask')],
   reallyquit: [byId('reallyquit')],
   quitapp: [byId('quitapp')],
@@ -504,14 +517,18 @@ const debrief = initDebrief({
 const newspaper = initNewspaper({ onDone: () => toSquad() })
 
 // PLAY TRAINING MISSION? — the original's record 39, asked once the campaign
-// stands at position 0. YES is the training ground, launched straight; NO
-// steps past it (0x42C37E's own move) and launches position 1 through the
-// full map chain, exactly the exe's path.
+// stands at position 0 (0x42C10E). BOTH answers launch, neither goes back to
+// the squad (`frontend/confirm-box.md`): YES is action 1 to record 22, the
+// launch, with the campaign still at position 0, so the training ground; NO
+// writes position 1 and takes the same navigation to record 22 (0x42C37E),
+// so the mission after it, through the full map chain. The campaign takes the
+// answer first (`answerTraining`), then the one launch START MISSION uses.
+const answerTraining = (answer: TrainingAnswer): void => {
+  void campaign.answerTraining(answer).then(() => startMission())
+}
 const ask = initConfirmBox(TRAINING, {
-  onYes: () => startMission(),
-  onNo: () => {
-    void campaign.skipTutorial().then(() => startMission())
-  },
+  onYes: () => answerTraining(TrainingAnswer.Yes),
+  onNo: () => answerTraining(TrainingAnswer.No),
   onBack: () => toSquad()
 })
 
@@ -521,11 +538,23 @@ const ask = initConfirmBox(TRAINING, {
 // it is the arm's general case: record 24 is none of the five it names, and
 // the squad under it carries no overlay link, so ESC goes to record 1 as YES
 // does (0x47ED2B → 0x47ED5F, `frontend/escape-and-pause.md`).
+//
+// ESC on CHEAT LEVEL SELECT opens the same box (0x47ECE1), and NO goes back to
+// the screen it was opened from: the ESC arm's navigation back-links the box
+// to the record it left (0x42DE40, `frontend/escape-and-pause.md`), so NO is
+// the cheat's list again, opened anew on the campaign's position.
+let quitFrom: 'player' | 'cheat' = 'player'
 const reallyQuit = initConfirmBox(REALLY_QUIT, {
   onYes: () => show('menu'),
-  onNo: () => toSquad(),
+  onNo: () => (quitFrom === 'cheat' ? toCheat() : toSquad()),
   onBack: () => show('menu')
 })
+/** ESC on a record whose ESC asks REALLY QUIT? — the squad or the cheat. */
+const askReallyQuit = (from: typeof quitFrom): void => {
+  quitFrom = from
+  show('reallyquit')
+  void reallyQuit.load()
+}
 
 // REALLY QUIT APP? — record 43, which QUIT APPLICATION and ESC on the main
 // menu open (0x47ECFC). YES is action 1 to record 42, kind 19, whose KIND is
@@ -611,6 +640,36 @@ const loadScreen = initLoadScreen({
   onBack: () => show('oneplayer')
 })
 
+// CHEAT LEVEL SELECT — record 44, what START MISSION opens for a team named
+// NAUGHTY PIGS (ui/cheatLevelSelect.ts). SELECT moves the campaign to the
+// chosen position and launches it the way START MISSION launches the next
+// one: the launch reads the map off the cursor and writes the cursor into the
+// position byte (0x41A2D5..0x41A2F7), and the mission chain then runs as for
+// any position — the world map from position 1 on, the training ground's own
+// page at 0. ESC asks REALLY QUIT? (0x47ECE1).
+const cheatLevelSelect = initCheatLevelSelect({
+  position: () => {
+    const save = campaign.current()
+    if (save) return save.position
+    // START MISSION needs a campaign to open this, so there is always one.
+    console.warn('CHEAT LEVEL SELECT opened with no campaign: the list opens on its first row')
+    return 0
+  },
+  onPick: (position) => {
+    void campaign
+      .amend((save) => {
+        const moved = cheatPick(save, position, new Date().toISOString())
+        return moved === save ? null : moved
+      })
+      .then(() => startMission())
+  },
+  onBack: () => askReallyQuit('cheat')
+})
+function toCheat(): void {
+  show('cheat')
+  void cheatLevelSelect.load()
+}
+
 // MISSION SELECT: replay a completed mission for its PROPOINT record
 // (ui/missionSelect.ts). Reached from the squad screen; BACK is the squad.
 const missionSelect = initMissionSelect({
@@ -674,6 +733,15 @@ const playerScreen = initPlayerScreen({
   onStart: () => {
     const save = campaign.current()
     if (!save) return
+    // A team named NAUGHTY PIGS gets the level select instead, PLAY TRAINING
+    // MISSION? included: the name compare on entering the squad raises the
+    // flag (0x42B1F0, 0x42B253) and START MISSION's arm tests it after the
+    // position, so the flag wins (0x42C10E..0x42C12A). The name cannot change
+    // while the squad stands, so the save's name is the flag.
+    if (isNaughtyPigs(save.name, feText(NAUGHTY_PIGS_TEXT))) {
+      toCheat()
+      return
+    }
     if (save.position === 0) {
       show('ask')
       void ask.load()
@@ -689,10 +757,7 @@ const playerScreen = initPlayerScreen({
   // MENU — where `[play]` remembered ESC landing: "если на экране отряда
   // нажать esc надо возвращаться на главное меню." It used to hand over to
   // the NAME screen, which came up black.
-  onBack: () => {
-    show('reallyquit')
-    void reallyQuit.load()
-  },
+  onBack: () => askReallyQuit('player'),
   promote: (slot) => {
     const save = campaign.current()
     const pig = save?.squad[slot]
@@ -794,6 +859,7 @@ const screens = {
   credits,
   load: loadScreen,
   missions: missionSelect,
+  cheat: cheatLevelSelect,
   ask,
   reallyquit: reallyQuit,
   quitapp: reallyQuitApp,
@@ -870,6 +936,7 @@ if (window.pow) {
   window.pow.credits = { ...view(credits), phase: credits.phase, scroll: credits.scroll, drawn: credits.drawn }
   window.pow.loadScreen = view(loadScreen)
   window.pow.missionSelect = view(missionSelect)
+  window.pow.cheatLevelSelect = view(cheatLevelSelect)
   window.pow.askTraining = view(ask)
   window.pow.reallyQuit = view(reallyQuit)
   window.pow.reallyQuitApp = view(reallyQuitApp)
@@ -877,8 +944,32 @@ if (window.pow) {
   // map stands in and whether the briefing would take a key.
   window.pow.pigMap = { phase: pigMap.phase, patches: pigMap.patches, flags: pigMap.flags }
   window.pow.briefing = { ready: briefing.ready }
-  window.pow.open = (map, drop = false) => openBattle(normalizeMap(map), drop)
-  window.pow.teamScreen = view(teamScreen)
+  // The DEBRIEF of a WON mission at any position, put up directly — a spec
+  // LOADS its state (docs/testing.md) — with the squad all standing and
+  // `earned` points picked up; `paint` draws it at a chosen angle, with the
+  // tokens or without, for a spec to read the canvas between the two.
+  window.pow.debrief = {
+    open: async (position, earned) => {
+      const squad = newSquad(Array.from({ length: SQUAD_SIZE }, (_, at) => `PIG ${at + 1}`), [])
+      const save = { ...newGame('DEBRIEF', 0, squad, new Date().toISOString()), position }
+      debrief.show(true, save, earned)
+      show('debrief')
+      await debrief.load()
+    },
+    paint: (angle, tokens) => debrief.paintAt(angle, tokens),
+    close: () => show('menu')
+  }
+  // THE NEWSPAPER, put up directly the way the debrief's CONTINUE puts it up
+  // on a win — only a campaign win reaches it, which no spec can play to.
+  window.pow.paper = {
+    open: (nation, survivors, points, position, mapId) => {
+      newspaper.show(nation, survivors, points, position, mapId)
+      show('paper')
+    },
+    ready: newspaper.ready
+  }
+  window.pow.open =(map, drop = false) => openBattle(normalizeMap(map), drop)
+  window.pow.teamScreen = { ...view(teamScreen), machinery: teamScreen.machinery }
   window.pow.nameScreen = { ...view(nameScreen), typed: nameScreen.typed, type: nameScreen.type }
   // …and the SQUAD screen carries one more read than the rack does: what its
   // BOARD is saying (ui/playerScreen.ts).
@@ -888,11 +979,14 @@ if (window.pow) {
   window.pow.pigMenu = playerScreen.menu
   window.pow.careerPath = playerScreen.career
   window.pow.multiPlayer = view(multiPlayer)
-  // The frontend's particle list: what is on it, and a cloud or a burst on demand.
+  // The frontend's particle list: what is on it, and a cloud, a burst or a
+  // sparkle on demand.
   window.pow.frontendParticles = {
     counts: particleCounts,
+    sparkles: sparklePoints,
     steam: (x, y, vx, vy) => spawnSteam({ x, y, vx, vy }),
-    sparks: (x, y, vx, vy) => spawnSparks({ x, y, vx, vy })
+    sparks: (x, y, vx, vy) => spawnSparks({ x, y, vx, vy }),
+    sparkle: (x, y) => spawnSparkle({ x, y })
   }
   // Each screen carries its OWN layout, so a nudge in the console moves the
   // screen being looked at rather than all of them.

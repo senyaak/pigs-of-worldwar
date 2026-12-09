@@ -80,17 +80,58 @@
   the plate and the lamp abutting: the clipper moves a blit's source rect by
   exactly what it moves the destination, so **x/y is the TOP LEFT corner**.
 
-- `[play]` **The MOUSE drives every menu screen, and the lit row is told
-  apart by its LETTERS.** The original is keyboard and pad (it ships
-  `nomouse.com`) and its LOAD screen never recolours a label — the plate
-  behind it blinks instead. Both are overridden: `ui/mouseRows.ts` is the one
+- `[exe]` **A screen's TITLE lands in its KIND's box, at its kind's own
+  origin** (`frontend/title-origin.md`, 0x4285A0, the update's tail
+  0x425375..0x4253BC). The four title tables are indexed by the kind, never
+  the record, and a table box is 80 wider than its row. The main menu's −25
+  is kind 1's alone: SELECT TEAM, MULTI-PLAYER and the confirm box (kinds 2
+  and 12) carry a constant −50 that does not ride the screen, the PLAYER
+  screen, LOAD GAME, CAREER PATH and CONTROLLER SETUP (kinds 5, 8, 13, 15)
+  none, and NAME ENTRY's arm prints in a box of its own, riding only the name
+  bar's fall. At rest, `ui/titleBox.ts`: NAME ENTRY (130, 21) 375, the
+  machine (298, 132) 181, SELECT TEAM (75, 38) 425, the PLAYER screen's team
+  name (201, 30) 250, LOAD GAME (133, 56) 206, the confirm box (136, 45) 300,
+  CAREER PATH (209, 339) 237, CONTROLLER SETUP (231, 55) 300. The PLAYER
+  screen's title IS the team's name (0x4287CB); its own fetext is never
+  printed.
+- `[exe]` **The PLAYER screen's BOARD is written by the title printer**, in
+  a box of its own after the team's name (0x4287CB, the box (344, 572) 375
+  at 0x4288F4: top 334, centred on 332). Every line's y is where its pen has
+  walked, 17 a line and 2 a `/S` of the arm's own strings, an icon 2 above
+  its letters: the tokens at 336; a lit pig's name, class, PROMOTE and counts
+  at 361, 378, 397 and 418, the counts at 397 when the class has no way out;
+  with an action lit, a blank line, NEXT MISSION = at 374 and the mission's
+  name at 391 (`frontend/player-screen.md` § The BOARD's words).
+  `ui/playerBoard.ts`.
+- `[exe]` **LOAD GAME writes every word in the PLAIN shade, and its frame
+  lies over its info panel** (`frontend/load-save.md`). Kinds 8 and 9 print
+  a slot's label in an arm of their own (0x429664..0x4296C5) that never reads
+  the lit flag and sets no colour, so every label wears the items' (70, 70,
+  50) (0x427B2D..0x427B49): the lit slot is told apart by its blinking plate
+  alone. The title is (100, 100, 60), the generic enter's (0x41B35E..0x41B379),
+  plain too. The draw arm queues the plates, the frame and the panel in that
+  order (0x41E273..0x41E338) after the words, and the flush lays the queue
+  from its last entry down (0x41887F..0x418884): the panel at the bottom, the
+  frame over its left edge, the plates over the frame, every word on top.
+  `ui/loadScreen.ts`.
+- `[gap]` **The ITEMS are still folded with the main menu's −25 on every
+  kind**, where kinds 2 and 12 carry −50 and kinds 5, 7, 13 and 15 nothing
+  (`frontend/title-origin.md` § What is still open) — SELECT TEAM's rows,
+  the confirm box's YES and NO, CAREER PATH's name, CONTROLLER SETUP's and
+  VOLUME CONTROL's rows: senyaak/pigs-of-worldwar#852.
+- `[gap]` **VOLUME CONTROL prints a title the exe's title printer never
+  prints** (kind 7 goes to its exit, 0x428B73): senyaak/pigs-of-worldwar#853.
+
+- `[play]` **The MOUSE drives every menu screen.** The original is keyboard and pad (it ships
+  `nomouse.com`); that is overridden: `ui/mouseRows.ts` is the one
   hit test (un-letterbox the canvas, hit the rows the screen is drawing with,
   walk the light one row a tick so nothing jumps — and a CLICK both SEEDS the
   hover and QUEUES: the light walks to the clicked row and the choice lands
   when it arrives, `clicked()`, because a screen entered under a parked
   pointer sees no `mousemove` and a click lost on an unlit row reads as a
   dead screen), and a lit row is written in
-  the light shade wherever a row is written at all. A LIST screen chooses
+  the light shade wherever the exe writes it so — LOAD GAME's labels it does
+  not, and there the exe is followed (`[exe]`, above). A LIST screen chooses
   ONLY through that queue in its `advance` — never in `onClick`, or a lit
   row would fire twice — a row's hit band runs to the NEXT row, not to the
   letters' own height (art taller than the pitch had START swallowing REPLAY
@@ -124,6 +165,41 @@
   between its screens, so only the plates turn over. BACK goes to the main
   menu, ESC's way off a screen with no parent of its own
   (`frontend/escape-and-pause.md`, 0x47ECC0). `ui/options.ts`.
+- `[exe]` **SELECT TEAM is BUILT in front of the player**, and so is every
+  kind-2 record (`frontend/select-team-machinery.md`, proved tick by tick by
+  `frontend/select-team-motion.py`). From outside the family a toothed RACK
+  swings in from the lower right, (1044, 1640) home on tick 10, drawn as one
+  stretched blit turned half round over x 587..651, y 161..742
+  (0x41B7F5, 0x41B809, 0x4241A6, 0x4241C8, 0x41D00C..0x41D078). In the same
+  ticks the RIGHT-HAND GROUP — the info shelf shut on `info1`, the YES/NO box
+  folded on `yesno01`, the pipes `mainbar0` and `mainbar1` — slides in from
+  1224 to the right (0x41B75B, 0x424177; drawn by the widget pass's kind-2
+  case 0x41E7CD..0x41EACD), the PANEL ARMS drift down from −150, the slow
+  one, home on tick 38 (0x41B7C1, 0x424135), and the PIG on its turntable
+  pops up from 1500 to 600 (0x41B6C1, 0x424369; `scaleY − 351` on both).
+  The CONSOLE waits for the rack and then rises from kind 2's 546 — from
+  BELOW — in three ticks (0x4241D8, 0x4241FF), on `2·⌊scaleY(E)/2⌋`; its
+  `selcog` carriage is rebuilt from that height every tick, so the cog turns
+  `selcog6 → 5 → 4 → 1` (0x41FC97); the cog sound (entry 5 at 20) plays
+  once a counter passes `max(1, 8 − |v|)` with it moving (0x424209). The
+  army plate, the lamp and a `select` frame round the lit name ride TWICE the
+  console's travel and land on row 0 (0x41EB25..0x41EC40). Every spring here
+  is called with no sound, so landing keeps its speed (`springSilent`,
+  0x41FDEC). Leaving for a screen outside the family — the name entry, or
+  ESC to ONE PLAYER, which navigates through the same leave (0x42DE40) — the
+  console drops and the pig sinks to 2000 at 20 units a tick, and only then
+  do the arms, the group and the rack go, all at once; done on tick 80
+  (0x425663, 0x4256C6, 0x4257D1..0x4258D8). The family's own leave and kind
+  17's are read and not built: no route of the remake's leaves a kind-2
+  record for one of them. The arm's draw list is flushed last entry first
+  (0x418489), so the rack lies lowest, the skirt over the console, and the
+  widget pass over all of it. `ui/kindTwoMotion.ts`, `ui/kindTwoWidgets.ts`,
+  `ui/kindTwo.ts`.
+- `[gap]` **What SELECT TEAM's arrival does not build yet**: the name band's
+  walk `name3 → name0` on arrival and to −3 on the leave (0x4240F2,
+  0x4256A2), senyaak/pigs-of-worldwar#839; the sparks off the rising console (0x42424A), senyaak/pigs-of-worldwar#840;
+  how the words move with the machinery, and the turntable's own draw
+  (0x41B010) — they ride the console's travel today — senyaak/pigs-disasm#660.
 - `[exe]` **MULTI-PLAYER is record 16 and wears SELECT TEAM's layout**, kind
   2 (`frontend/fifty-two-menus.md`): the same console, carriage, panel, rack,
   army plate and lamp, and the same motion, out of the one kind-2 draw arm
@@ -170,10 +246,61 @@
   (0x47ED2B → 0x47ED5F). ESC is a navigation, so the screen left runs its
   leave first (0x42DE40): the main menu climbs out on ESC as it does on a
   choice. `ui/confirmBox.ts`, wired in `main.ts`.
+- `[exe]` **YES and NO on PLAY TRAINING MISSION? both LAUNCH; neither goes
+  back to the squad.** START MISSION asks record 39 only while the campaign
+  stands at position 0 (0x42C10E). YES is action 1 to record 22, the launch,
+  with the position untouched, so the training ground; NO writes the position
+  to 1 and takes the same navigation to record 22 (0x42C37E), so the mission
+  after it, ESTU, through the map chain like any other START MISSION. The
+  tutorial flag stays down on NO: skipped is not finished
+  (`frontend/confirm-box.md`). The remake writes the stepped position to disk
+  at once, as it does every campaign change, where the original writes the
+  team in memory only. `answerTraining` in
+  `lib/game/save.ts`, wired in `main.ts`; spec `unit/save.spec.ts`.
 - `[gap]` **ESC on PLAY TRAINING MISSION? goes back to the squad**, where the
   same arm sends record 39 to the MAIN MENU (0x47ED2B → 0x47ED5F; its parent,
-  the squad, carries no overlay link): senyaak/pigs-of-worldwar#826. Records 21 SAVE ARMY and
-  44 CHEAT LEVEL SELECT, whose ESC also opens REALLY QUIT?, are not built.
+  the squad, carries no overlay link): senyaak/pigs-of-worldwar#826. Record 21 SAVE ARMY, whose ESC also opens REALLY
+  QUIT?, is not built.
+- `[exe]` **A team named NAUGHTY PIGS gets CHEAT LEVEL SELECT** — record 44,
+  kind 2, fetext 151 — from START MISSION in place of the next mission
+  (`frontend/cheat-mission-select.md`). Every entry to the squad compares the
+  team's name with fetext 747, NAUGHTY PIGS, letter for letter, and raises a
+  flag on a match (0x42B1F0, 0x42B253); START MISSION's arm tests it after
+  the position, so the flag wins over PLAY TRAINING MISSION? at position 0
+  (0x42C10E..0x42C12A). The name can be typed because a team's name takes
+  THIRTEEN letters (0x42CFBD; `lib/game/nameEntry.ts`). The list is the
+  campaign's 26 maps by their RAW names in campaign order, CAMP, ESTU, ROAD,
+  TRENCH… (0x427DE1, 0x429280: the tables 0x4D17F0 and 0x4D1990), on SELECT
+  TEAM's console. The lit item is PINNED to the fourth box and the list
+  scrolls past it: the record's row is held at 3 and every move folds into a
+  cursor clamped to 0..25, no wrap (0x427D96..0x427DF1); the items within
+  three of the cursor fill boxes 0..6 (0x4291D8..0x42920C), so the reel, the
+  lamp and the frame stay parked on box 3 — the reel walks there on arrival,
+  five frames a box, and clicks as it lands, and a move makes no sound of its
+  own. Every row is PLAIN, the lit one too (0x429191..0x4291BA). The list
+  opens on the campaign's position (0x42D2AC, folded by the arrival's
+  selection call, 0x42A4F6..0x42A502). SELECT on any row goes to the launch
+  (0x42BC0C..0x42BC15), which plays the lit mission and WRITES it into the
+  campaign's position (0x41A2D5..0x41A2F7): the cheat moves the campaign, up
+  or down, and the mission chain runs as for any position. ESC opens REALLY
+  QUIT? (0x47ECE1), whose NO comes back to the list, opened anew on the
+  position (0x42DE40 back-links the box to the record it left).
+  `lib/game/cheatLevelSelect.ts`, `ui/cheatLevelSelect.ts` on `ui/kindTwo.ts`'s
+  scrolling mode, wired in `main.ts`.
+- `[play]` **CHEAT LEVEL SELECT's pointer**, under the rule above that the
+  mouse works every menu: the lit box never moves, so hovering lights
+  nothing; the wheel is UP and DOWN, and a click names the item under it,
+  which the list walks to an item a tick and plays. The exe has no pointer;
+  this is the remake's.
+- `[gap]` **Whether the squad's PIG stands on CHEAT LEVEL SELECT's
+  turntable**: the squad's update switches the pig display on (0x424E2B) and
+  its leave (0x425E50) does not call the reset 0x426740, so the display may
+  still be on when record 44 arrives; nothing read settles it, and none is
+  drawn: senyaak/pigs-disasm#726.
+- `[gap]` **NAUGHTY PIGS's other half**: the same match sets the team's
+  promotion points to 99 every time the squad is entered (0x42B24D) and
+  marks the team (0x42B34D..0x42B35B, a byte whose reader is unread); neither
+  is built: senyaak/pigs-of-worldwar#892.
 - `[exe]` **CREDITS goes to CREDITS**, record 45, kind 16
   (`frontend/credits.md`). The bare backdrop: kind 16 has no draw arm and no
   title (0x41E71C, 0x428B73), and the pig display its update sets up draws
@@ -267,16 +394,28 @@
   is its SELECT and on VOICES flips it, a press or a drag on a slider's row
   walks that knob to the pointer a step a tick, and a click off the panel is
   the back key. The exe has no pointer; this is the remake's.
-- `[gap]` **NAME ENTRY's grid is ten letters across and five rows down, and
+- `[exe]` **NAME ENTRY's grid is ten letters across and five rows down, and
   the three keys are an eleventh column**: the DELETE icon, the SPACE icon and
-  the word OK. `frontend/name-entry.md`, the shape at 0x4313B6..0x431409 and
-  the keys' column at 0x431520. The remake's seven by six, `[play]` in
-  `ui/nameScreen.ts`, was taken off a screenshot of the PS1 version, which
-  lays the same 42 characters out in another shape. The owner put the PC
-  screenshot beside it and settled it for the exe on 2026-11-29
-  (senyaak/pigs-disasm#75): "а вот второй с пк) и там всё верно) так что
-  екзешник прав". senyaak/pigs-of-worldwar#106 builds it and retires the old
-  comment.
+  the word OK (fetext 462). `frontend/name-entry.md` § The grid: the text
+  object works the shape out from kind 0's item box, (360, 230) 230 + 80 ×
+  350, and two CHARS2 glyphs (0x4313B6..0x431409); the cells are 16 apart
+  across and 34 down (0x43148C..0x4314BA, 0x43143B, 0x4314FB), each letter
+  centred in a 7-wide cell; the keys' pens are x 164 (0x431520), the two icons
+  blitted 2 above theirs (0x431D2A). The origin is the screen's own x and y,
+  squeezed once, so at rest the grid's top-left is (225, 174) and the keys
+  stand at x 389. `ui/nameGrid.ts`; `unit/nameGrid.spec.ts` and the paint
+  check in `e2e/001/name.spec.ts`. The seven by six built before came off a
+  screenshot of the PS1 version; the owner put the PC one beside it and
+  settled it for the exe on 2026-11-29 (senyaak/pigs-disasm#75): "а вот второй
+  с пк) и там всё верно) так что екзешник прав".
+- `[play]` **NAME ENTRY's pointer**, under the rule above that the mouse
+  works every menu: its boxes tile the grid a step each, 16 × 34 around a
+  letter's cell and an icon's width plus the same margin for a key. The exe
+  has no pointer; this is the remake's.
+- `[gap]` **NAME ENTRY's lit cell blinks** in the exe, six frames in ten for a
+  letter or OK and seven for an icon (0x431650, `frontend/name-entry.md`
+  § The layout); the remake draws it in the light shade and boxes a lit icon
+  instead. senyaak/pigs-of-worldwar#862.
 - `[deliberate]` **A name is judged and kept TRIMMED.** The exe's ENTER tests
   the buffer's first byte alone (0x42AF50), so a team called one SPACE passes;
   `press` in `lib/game/nameEntry.ts` trims before it refuses and hands the

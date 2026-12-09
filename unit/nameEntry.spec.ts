@@ -21,9 +21,10 @@ import {
 } from '../src/lib/game/nameEntry'
 import type { Alphabet, NameEntry } from '../src/lib/game/nameEntry'
 
-/** Play's own layout, off a screenshot of the shipped game: seven letters
- * across, six rows down, and the keys as an eighth column. */
-const GRID: Alphabet = { letters: ALPHABET, columns: 7, rows: 6 }
+/** The exe's own shape: ten letters across, five rows down, and the keys as
+ * an eleventh column (`frontend/name-entry.md` § The shape, 0x4313B6..0x431409;
+ * `ui/nameGrid.ts` works it out and `unit/nameGrid.spec.ts` holds it). */
+const GRID: Alphabet = { letters: ALPHABET, columns: 10, rows: 5 }
 
 const typed = (text: string): NameEntry => ({ name: text, cursor: 0 })
 const at = (cursor: number): NameEntry => ({ name: '', cursor })
@@ -31,7 +32,10 @@ const at = (cursor: number): NameEntry => ({ name: '', cursor })
 test('the alphabet is the exe\'s own 42 characters', { tag: '@nodata' }, () => {
   expect(ALPHABET).toBe("ABCDEFGHIJKLMNOPQRSTUVWXYZ-*&'+,0123456789")
   expect(ALPHABET).toHaveLength(42)
-  expect(TEAM_NAME_MAX).toBe(11)
+  // exe: frontend/name-entry.md — record 18, PLEASE NAME YOUR TEAM, opens
+  // with the maximum at 13 (0x42CFBD in its arm 0x42CFB0); 11 is the level
+  // code's (0x42CE6E). Thirteen is what lets NAUGHTY PIGS, twelve, be typed.
+  expect(TEAM_NAME_MAX).toBe(13)
   expect(PIG_NAME_MAX).toBe(7)
 })
 
@@ -79,14 +83,17 @@ test('ENTER judges the name TRIMMED, and hands the trimmed one over', { tag: '@n
 })
 
 test('the cursor wraps both ways over the grid', { tag: '@nodata' }, () => {
-  // Row 0 is A..G; one left of A is the keys' column.
+  // exe: 0x42AE30 — ±1 in x and y over the 10 × 5, wrapping both ways, the
+  // keys' column one past the last (frontend/name-entry.md § The shape).
+  // Row 0 is A..J; one left of A is the keys' column.
   expect(moveCursor(at(0), -1, 0, GRID).cursor).toBe(42)
-  // One right of G wraps to the keys' column too, then round to A.
-  expect(moveCursor(at(6), 1, 0, GRID).cursor).toBe(42)
+  // One right of J wraps to the keys' column too, then round to A.
+  expect(moveCursor(at(9), 1, 0, GRID).cursor).toBe(42)
   expect(moveCursor(at(42), 1, 0, GRID).cursor).toBe(0)
-  // Down a row is seven along; up from the top row lands on the bottom one.
-  expect(moveCursor(at(0), 0, 1, GRID).cursor).toBe(7)
-  expect(moveCursor(at(0), 0, -1, GRID).cursor).toBe(35)
+  // Down a row is ten along; up from the top row lands on the bottom one,
+  // where 8 stands alone with 9.
+  expect(moveCursor(at(0), 0, 1, GRID).cursor).toBe(10)
+  expect(moveCursor(at(0), 0, -1, GRID).cursor).toBe(40)
 })
 
 test('the keys are a column three tall and wrap among themselves', { tag: '@nodata' }, () => {
@@ -96,15 +103,18 @@ test('the keys are a column three tall and wrap among themselves', { tag: '@noda
 })
 
 test('a place past the last letter lands on the last letter', { tag: '@nodata' }, () => {
-  // 42 letters in a 7 x 6 grid fill it exactly, so make one that does not.
+  // The shipped grid's bottom row is 8 and 9 alone: down from 7, the last
+  // column, lands on 9.
+  expect(moveCursor(at(39), 0, 1, GRID).cursor).toBe(41)
+  // And a smaller one, to see the tail.
   const ragged: Alphabet = { letters: 'ABCDEFGH', columns: 3, rows: 3 }
   // Row 2 is G, H and an empty place; moving down onto it lands on H.
   expect(moveCursor({ name: '', cursor: 5 }, 0, 1, ragged).cursor).toBe(7)
 })
 
 test('the field pads the name out with dots', { tag: '@nodata' }, () => {
-  expect(padded('', TEAM_NAME_MAX)).toBe('...........')
-  expect(padded('TOMMY', TEAM_NAME_MAX)).toBe('TOMMY......')
+  expect(padded('', TEAM_NAME_MAX)).toBe('.............')
+  expect(padded('TOMMY', TEAM_NAME_MAX)).toBe('TOMMY........')
   expect(padded('TOOLONGANAME', 4)).toBe('TOOLONGANAME')
 })
 

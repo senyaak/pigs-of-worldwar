@@ -136,6 +136,16 @@ export interface HomingShot extends FlightShot {
   heading: number
 }
 
+/** 16 GUIDED MISSILE in the air: a flight whose velocity is the one its
+ * latest frame MOVED it by — what its nose is turned to — and the way it is
+ * headed, along its own angles, which the camera rides behind. While a key
+ * turns it the two are a frame's turn apart: the exe moves it by the last
+ * frame's velocity before it sets the new one (lib/game/guided.ts, `step`).
+ * A heading of the remake's: forward `(sin h, cos h)`. */
+export interface GuidedShot extends FlightShot {
+  heading: number
+}
+
 /** A crate coming down under a canopy — only its height moves. */
 export interface DescentShot {
   id: number
@@ -240,7 +250,7 @@ export interface BattleSnapshot {
   tracked: number | null
   /** The GUIDED MISSILE the player is flying, or null — the camera rides it
    * (lib/game/guided.ts). */
-  missile: FlightShot | null
+  missile: GuidedShot | null
   /** …and which of mode 4's two rows it is ridden from: the one the turn
    * last left in force (lib/game/handRow.ts). */
   handRow: HandRow

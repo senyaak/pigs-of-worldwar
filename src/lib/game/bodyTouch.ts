@@ -17,7 +17,14 @@
 // `shellTouching`). A gun's round or a dart ends on a laid mine
 // (`mineTouching`).
 //
-// Game space (Y-down) throughout.
+// A round touches a pig or another projectile with its OWN body: its kind's
+// collider, placed and turned (lib/game/projectileBody.ts,
+// `weapons/fire/collider-by-kind.md`), by the pair test of the two shapes —
+// not the birth box of 35 every kind loses in its constructor (0x432211).
+// The map's boxes and the crates are still asked at its centre alone.
+//
+// Game space (Y-down) throughout; the pair tests in the exe's space
+// (lib/game/projectileBody.ts, `exeSpace`).
 
 import { originY } from './body'
 import { fromExeFrames } from './ballistics'
@@ -26,32 +33,56 @@ import type { Obstruction } from './obstacles'
 import { armed } from './grenade'
 import type { Lob, Lobbed } from './grenade'
 import type { Pig } from './game'
+import { chargeCentre, stillsOnTouch } from './laidCharge'
+import { lobCentre } from './lobFlight'
+import type { Oriented } from './orientedBox'
 import type { Pickup } from './pickups'
 import type { Point } from './pose'
-import { fromExeY } from './terrain'
+import { UNTURNED, birthAxes, bodyOf, exeSpace, flightAxes, meetsBox } from './projectileBody'
+import type { BoxBody, ProjectileBody } from './projectileBody'
+import { isNullPoint, projectileCollider } from './projectileCollider'
+import { lobPose, turnsToFlight } from './projectilePose'
+import { fromExeY, toExeY } from './terrain'
 import type { ProjectileKind } from './waterContact'
 
 /**
- * How big a round's own body is: the semi-axis its shape keeps.
- *
- * The body factory hands a projectile 0x23 for every kind but 12 and 40
- * (0x4A8ED5, `bulletSize` in lib/game/projectile.ts) and builds it in the
- * sphere class, `edx = 2` (0x4A8EDB), whose constructor halves what it is
- * handed into the semi-axes it keeps (0x405710, `[0x4BC08C]` = 0.5;
- * `movement/sweep.md` § What is IN the list). So 17.5 — the same halving that
- * makes a pig's 0xAA the 85 of `PIG_RADIUS`. Every lob is a kind other than
- * 12 and 40.
+ * A PIG's body as a round touches it: a box never turned, about the body's
+ * own point (`originY`), the same box a vehicle's hull meets
+ * (lib/game/hullBody.ts, `PIG_BOX`: the box class 0x4BC070, 0x4A8F02, its
+ * faces along the world's axes, `movement/collision-box.md` § A pig's box is
+ * not turned) — half-extent `PIG_RADIUS` each way — taken into the exe's
+ * space, where its height doubles. Its size is the remake's: the exe's
+ * 160 × 320 × 160 standing on the ground (0x466F19, 0x479860) is #575.
  */
-export const ROUND_RADIUS = 0x23 * 0.5
+export const pigBox = (pig: Pig): Oriented => ({
+  centre: exeSpace({ x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }),
+  axes: UNTURNED,
+  half: [PIG_RADIUS, toExeY(PIG_RADIUS), PIG_RADIUS]
+})
 
 /**
- * How near a pig's centre a round has to come to touch it: the two semi-axes
- * end to end. Both shapes keep three equal ones, so the touch is the same in
- * every direction. The fine test the pair goes through (0x406BB0's shape vtable)
- * has not been followed; two round bodies of these sizes touching at their sum
- * is what the semi-axes give.
+ * A LOB's body where it now is (lib/game/projectileBody.ts): its kind's
+ * collider about its centre — a sphere's centre is `lobCentre` over its
+ * place, a laid thing's `chargeCentre` over its underside
+ * (lib/game/laidCharge.ts), a contact round's its place — turned as its
+ * model is: to its flight for a
+ * row whose +0x26 is 1 (`turnsToFlight`, 0x4361F2), else the pose it was born
+ * or laid in (`lobPose`, 0x432371, 0x437FBD). One of the first that has
+ * stopped keeps the pose it was born in here, where the exe keeps its last
+ * flight's; a contact round has burst by then.
  */
-export const TOUCH_REACH = PIG_RADIUS + ROUND_RADIUS
+export function lobBody(shot: Lobbed, row: Lob): ProjectileBody {
+  const collider = projectileCollider(row.kind)
+  const centre =
+    'sphere' in collider
+      ? lobCentre(shot, collider.sphere)
+      : stillsOnTouch(row.kind)
+        ? chargeCentre(shot, row.kind)
+        : shot
+  const born = birthAxes(lobPose(shot))
+  const axes = turnsToFlight(row.kind) ? (flightAxes({ x: shot.vx, y: shot.vy, z: shot.vz }) ?? born) : born
+  return bodyOf(row.kind, centre, axes)
+}
 
 /**
  * The THROWER's launch hold, in the engine's frames.
@@ -78,27 +109,26 @@ export const LAUNCH_HOLD = 10
  */
 export function touchedPig(shot: Lobbed, row: Lob, pigs: readonly Pig[]): Pig | null {
   if (!row.contact || !armed(shot, row)) return null
-  return pigTouching(shot, shot.owner, shot.age < fromExeFrames(LAUNCH_HOLD), pigs)
+  return pigTouching(lobBody(shot, row), shot.owner, shot.age < fromExeFrames(LAUNCH_HOLD), pigs)
 }
 
 /**
- * The pig a round's body touches at `at`, or null — whatever the round, once
- * it is in a state that bursts on a touch. `owner` is passed over while
- * `held` is up: its thrower is out of the world for the launch hold.
+ * The pig a round's `body` touches, or null — whatever the round, once it is
+ * in a state that bursts on a touch: its own collider against the pig's box
+ * (`pigBox`), by the pair test of its shape (lib/game/projectileBody.ts,
+ * `meetsBox`). `owner` is passed over while `held` is up: its thrower is out
+ * of the world for the launch hold.
  */
 export function pigTouching(
-  at: { x: number; y: number; z: number },
-  owner: number | undefined,
+  body: ProjectileBody,
+  owner: Pig['id'] | undefined,
   held: boolean,
   pigs: readonly Pig[]
 ): Pig | null {
   for (const pig of pigs) {
     if (pig.gone) continue
     if (held && pig.id === owner) continue
-    const dx = at.x - pig.position.x
-    const dy = at.y - originY(pig.position.y, pig.body)
-    const dz = at.z - pig.position.z
-    if (dx * dx + dy * dy + dz * dz <= TOUCH_REACH * TOUCH_REACH) return pig
+    if (meetsBox(body, pigBox(pig))) return pig
   }
   return null
 }
@@ -150,9 +180,10 @@ export interface Bodies {
 }
 
 /**
- * Whether a round's body at `at` meets a BODY — a box (a building, a vehicle,
- * a prop), a crate or a pig — and the other side's half of it. `owner` is
- * passed over while `held` is up (`pigTouching`).
+ * Whether a round whose centre is at `at` meets a BODY — a box (a building, a
+ * vehicle, a prop) or a crate at that point, or a pig by its own `body`
+ * (`pigTouching`) — and the other side's half of it. `owner` is passed over
+ * while `held` is up.
  *
  * The other side takes nothing from the touch itself: a standing pig, a
  * vehicle, a building, a prop at rest and a crate on the ground answer a
@@ -163,43 +194,37 @@ export interface Bodies {
  * A gun's BARREL is no body to meet: it is out of the physics for good
  * (`objects/barrels.md`, 0x43E5F9), and a round meets its carrier's box.
  */
-export function bodyMet(at: Point, bodies: Bodies, owner: Pig['id'] | undefined, held: boolean): boolean {
+export function bodyMet(
+  body: ProjectileBody,
+  at: Point,
+  bodies: Bodies,
+  owner: Pig['id'] | undefined,
+  held: boolean
+): boolean {
   if (bodies.obstacles.stopper(at.x, at.y, at.z) !== null) return true
   const crate = bodies.crates.touching(at)
   if (crate !== null) {
     bodies.crates.touched(crate)
     return true
   }
-  return pigTouching(at, owner, held, bodies.pigs()) !== null
+  return pigTouching(body, owner, held, bodies.pigs()) !== null
 }
 
 /**
- * How near two projectiles' centres come to touch: both bodies' semi-axes end
- * to end, the rule `TOUCH_REACH` gives a round against a pig, with a round on
- * both sides. Each kind's own collider in place of the round's semi-axis is
- * senyaak/pigs-of-worldwar#483.
+ * Whether a round's BOX body touches another PROJECTILE's, one of `shells` —
+ * any, flying or lying, each its own kind's body where it is
+ * (lib/game/projectileBody.ts). Two projectiles are paired like any two
+ * bodies, with no test of what they are (`movement/pairing.md`, 0x407A6C), by
+ * the pair test of their shapes (`meetsBox`), and the contact reaches both
+ * handlers; the other side takes nothing from the touch of a missile
+ * (0x4382DE passes the damage call for a projectile toucher, and a missile's
+ * kind sends the other's handler on to nothing but its own a2 test, which
+ * only a missile passes, 0x438401 → 0x438462; `weapons/projectile-contacts.md`
+ * § Meeting another projectile). The rounds that ask are the two missiles,
+ * whose bodies are boxes (0x43225C).
  */
-export const SHELL_REACH = 2 * ROUND_RADIUS
-
-/**
- * Whether a round's body at `at` touches another PROJECTILE's, one of
- * `shells` — any, flying or lying. Two projectiles are paired like any two
- * bodies, with no test of what they are (`movement/pairing.md`, 0x407A6C),
- * and the contact reaches both handlers; the other side takes nothing from
- * the touch of a missile (0x4382DE passes the damage call for a projectile
- * toucher, and a missile's kind sends the other's handler on to nothing
- * but its own a2 test, which only a missile passes,
- * 0x438401 → 0x438462; `weapons/projectile-contacts.md` § Meeting another
- * projectile).
- */
-export function shellTouching(at: Point, shells: readonly Point[]): boolean {
-  for (const shell of shells) {
-    const dx = at.x - shell.x
-    const dy = at.y - shell.y
-    const dz = at.z - shell.z
-    if (dx * dx + dy * dy + dz * dz <= SHELL_REACH * SHELL_REACH) return true
-  }
-  return false
+export function shellTouching(own: BoxBody, shells: readonly ProjectileBody[]): boolean {
+  return shells.some((shell) => meetsBox(shell, own.box))
 }
 
 /**
@@ -215,21 +240,17 @@ export const ENDS_ON_A_MINE: ReadonlySet<ProjectileKind> = new Set([
   12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 36, 44, 45, 54
 ])
 
-/** The kinds whose body is the disabled null point: the guns' rounds, the
- * darts and the HMG's (0x432243, `weapons/projectile-contacts.md` § The
- * projectile's body; lib/game/projectileCollider.ts). */
-const NULL_POINT_KINDS: ReadonlySet<ProjectileKind> = new Set([12, 13, 14, 15, 16, 17, 18, 19, 36, 44, 54])
-
 /**
  * The kinds of `ENDS_ON_A_MINE` whose touch is built: those whose body is the
  * null point, which meets the mine's box as a point (`mineTouching`). The two
  * flames, kinds 23 and 45, are spheres of 64 (0x4322AE) and meet the box by
  * the box-against-sphere test 0x404200, whose face routine 0x405C80 is unread
  * (`movement/collision-box.md` § Open; senyaak/pigs-disasm#324): they fly on
- * past a mine for now. The fire-rain droplets (21, 22) do not exist yet (#502).
+ * past a mine for now. The fire-rain droplet (21) is a sphere too, and meets a
+ * laid mine by its box (`mineBox`; lib/game/lobs.ts).
  */
 export const MEETS_A_MINE_AS_A_POINT: ReadonlySet<ProjectileKind> = new Set(
-  [...ENDS_ON_A_MINE].filter((kind) => NULL_POINT_KINDS.has(kind))
+  [...ENDS_ON_A_MINE].filter(isNullPoint)
 )
 
 /** Half a laid mine's box, every side: kinds 38..41 get the box resized to 64
@@ -253,3 +274,16 @@ export function mineTouching(at: Point, mines: readonly Point[]): boolean {
   }
   return false
 }
+
+/**
+ * A laid mine's BOX where it lies on the ground, in the exe's space
+ * (lib/game/projectileBody.ts): 64 on every side (0x432226, halved by 0x405650
+ * at 0x4AA990), seated with its centre half its height over the ground under
+ * it and unturned (0x437FA5..0x438048) — the box `mineTouching` meets a point
+ * with, for a shape that is not a point.
+ */
+export const mineBox = (mine: Point): Oriented => ({
+  centre: exeSpace({ x: mine.x, y: mine.y - fromExeY(MINE_HALF), z: mine.z }),
+  axes: UNTURNED,
+  half: [MINE_HALF, MINE_HALF, MINE_HALF]
+})

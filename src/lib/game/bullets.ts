@@ -41,6 +41,9 @@ import type { TerrainQuery } from './terrain'
 import type { Emit, PigId, ShotEnd } from './events'
 import { HitBy } from './face/hit'
 import { MEETS_A_MINE_AS_A_POINT, mineTouching } from './bodyTouch'
+import { touchesDroplet } from './droplet'
+import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
+import type { SphereBody } from './projectileBody'
 import type { Sweep } from './blastSweep'
 import { shoveRound } from './shellShove'
 
@@ -135,6 +138,10 @@ export interface BulletWorld {
    * touches one ends there, and the mine stays (lib/game/bodyTouch.ts, `mineTouching`).
    * Optional the way `soak` is: a bare spec lays none. */
   laid?: () => readonly Point[]
+  /** The fire-rain DROPLETS' bodies (lib/game/droplet.ts, `dropletBodies`):
+   * a round that touches one goes off there (0x43841E → 0x43845C). Optional
+   * the way `laid` is: a bare spec sows none. */
+  droplets?: () => readonly SphereBody[]
   /** The training ground, where a PIG cannot be killed (lib/game/health.ts). */
   training: boolean
   /** A hidden pig's DECOY takes a round first and hands back the remainder
@@ -372,6 +379,17 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     if (world.laid !== undefined) {
       const row = projectileOf(shot.skill)
       if (row !== null && MEETS_A_MINE_AS_A_POINT.has(row.kind) && mineTouching(shot, world.laid())) return 'hard'
+    }
+    // …and a fire-rain DROPLET: any round that touches one goes off there, its
+    // body by its kind's collider against the droplet's sphere
+    // (lib/game/droplet.ts).
+    if (world.droplets !== undefined) {
+      const droplets = world.droplets()
+      const row = projectileOf(shot.skill)
+      if (droplets.length > 0 && row !== null) {
+        const body = bodyOf(row.kind, shot, flightAxes({ x: shot.vx, y: shot.vy, z: shot.vz }) ?? UNTURNED)
+        if (touchesDroplet(body, droplets)) return 'hard'
+      }
     }
     for (const pig of world.pigs()) {
       // Never the shooter's own body: the muzzle test in `fire` made the

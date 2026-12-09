@@ -57,6 +57,7 @@ import { createGrenadeArt } from './grenades'
 import { HAND, createHeldWeapons } from './heldWeapon'
 import { createHoofPuffArt } from './hoofPuffs'
 import { createHurtSmokeArt } from './hurtSmokeArt'
+import { createTargetMarkerArt } from './targetMarkerArt'
 import { buildMarker } from './marker'
 import { createMineArt } from './mineArt'
 import { createMarkArt } from './projectileMarks'
@@ -298,6 +299,9 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   /** …and the puffs a hurt pig lets go, heard off the engine's `smoked`
    * (three/hurtSmokeArt.ts). */
   const hurtSmokeArt = createHurtSmokeArt(root)
+  /** …and the marker a placed target leaves, heard off the engine's
+   * `targetPlaced` (three/targetMarkerArt.ts). */
+  const targetMarkerArt = createTargetMarkerArt(root)
 
   /**
    * The SCENE's subscription: everything the engine announces that has to be
@@ -324,6 +328,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     subject,
     hoofPuffArt,
     hurtSmokeArt,
+    targetMarkerArt,
     faces,
     remainsArt: () => remainsArt
   })
@@ -456,6 +461,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     effectArt,
     hoofPuffArt,
     hurtSmokeArt,
+    targetMarkerArt,
     airDrops,
     dropIn,
     weapons,
@@ -586,6 +592,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     effectArt.draw(state.now.effects)
     hoofPuffArt.draw(delta)
     hurtSmokeArt.draw(delta)
+    targetMarkerArt.draw(delta)
     airDropArt.draw(state.now.crates, (one) => drawnAt(core, `crate:${one.id}`, { x: 0, y: one.y, z: 0 }).y)
     // …and the shadow under everything that casts one, where it now stands
     // (three/battle/shadows.ts).
@@ -629,6 +636,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       effectArt.dispose()
       hoofPuffArt.dispose()
       hurtSmokeArt.dispose()
+      targetMarkerArt.dispose()
       bulletArt.dispose()
       grenadeArt.dispose()
       missileArt.dispose()

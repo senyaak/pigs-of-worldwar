@@ -21,7 +21,6 @@
 // writer is the landing of a LAID charge, which sets the 3×3 back to none
 // (`lobPose` below).
 
-import { isPlanted } from './grenade'
 import type { Lobbed } from './grenade'
 import { yawOfHeading } from './targeting'
 
@@ -83,8 +82,8 @@ const UNTURNED: BirthPose = { pitch: 0, yaw: 0 }
  * it (0x437FBD; 0x4384DF; `weapons/laid-charge-rest.md` § It stops dead), so
  * it lies level and turned the same way on the map whichever way its layer
  * faced; in the air it wears the layer's yaw at a pitch of 0 (0x432371).
- * A laid charge is `resting` from the moment it is stilled
- * (lib/game/lobs.ts, `layDown`) and never before.
+ * Nothing turns it after that: one an explosion throws flies and lands
+ * level (`Lobbed.unturned`, set by lib/game/lobs.ts `layDown`).
  */
-export const lobPose = (shot: Pick<Lobbed, 'skill' | 'aim' | 'heading' | 'resting'>): BirthPose =>
-  isPlanted(shot.skill) && shot.resting ? UNTURNED : birthPose(shot.aim, shot.heading)
+export const lobPose = (shot: Pick<Lobbed, 'aim' | 'heading' | 'unturned'>): BirthPose =>
+  shot.unturned ? UNTURNED : birthPose(shot.aim, shot.heading)

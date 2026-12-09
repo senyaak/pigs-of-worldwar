@@ -120,8 +120,8 @@ const roughness = (
         resolve({
           score: mean(jerks) / mean(moving.map(size)),
           frames: seen.length,
-          // …and how fast the app was actually drawing, because the score is not
-          // independent of it: see the opening drop's own bar below.
+          // …and how fast the app was actually drawing, which the readings
+          // are logged with.
           fps: took.filter((one) => one > 0).length / took.reduce((a, b) => a + b, 0)
         })
       }
@@ -138,23 +138,23 @@ test('the view comes down with the squad smoothly', async ({ app }) => {
   //
   // OPENED DROPPING. This used to open through `startGame`, which waits for
   // the landing before it hands back — so the sampler watched a pig already
-  // standing, scored the stillness 0 and passed without ever seeing a canopy.
+  // standing and passed without ever seeing a canopy.
   await openBattle(page, 'CAMP', Opening.Dropping)
   const { score, frames, fps } = await roughness(page, 900)
   console.log(
     `opening drop: view roughness ${score.toFixed(3)} over ${frames} frames at ${fps.toFixed(0)} fps`
   )
   expect(frames, 'the sampler actually ran').toBeGreaterThan(30)
-  // **This bar is 0.5 where the other two are 0.35, and the reason is measured
-  // rather than a shrug.** The score is a RATE now (`roughness` above) and no
-  // longer wanders with the machine's load — but it is not independent of the
-  // machine's frame RATE: this same drop reads 0.157 at 144 fps and 0.355 at 62,
-  // which is a hair over the engine's own 60 Hz step. Why the DESCENT should be
-  // the one that shows it is not answered — the pig itself is drawn between steps
-  // like everything else, so the suspect is `dropInArt.riseOver`, which the chase
-  // is handed separately and which nothing tweens. On the open list; the bar keeps
-  // the distance to the stepping case, which scores about 1.
-  expect(score, `view roughness ${score.toFixed(3)} at ${fps.toFixed(0)} fps`).toBeLessThan(0.5)
+  // **The same bar as the other two.** It was 0.5 once, for a reading of 0.157
+  // at 144 fps against 0.355 at 62 — but both were taken while this spec still
+  // opened through `startGame`, after the landing, so neither was of a canopy.
+  // The descent itself, watched since, scores alike at either rate: 0.039 at
+  // 140 fps and 0.008 with the app held to 61, against 1.8 at 140 for the same
+  // drop drawn straight off the engine's steps (the case this bar is here to
+  // catch; near 60 that case hides, every frame buying about one step).
+  // The battle steps on its own clock and the scene draws between its steps
+  // (three/tween.ts), so the display's frame rate has nothing to move.
+  expect(score, `view roughness ${score.toFixed(3)} at ${fps.toFixed(0)} fps`).toBeLessThan(0.35)
 })
 
 test('the view follows a walking pig smoothly', async ({ app }) => {

@@ -3,14 +3,14 @@
 // themselves).
 //
 // Pure, with no three.js in it, so a unit spec can hold it to the exe's numbers;
-// `three/jetpackArt.ts` and `three/hurtSmokeArt.ts` put what this returns on a
-// sprite and nothing else.
+// `three/jetpackArt.ts`, `three/hurtSmokeArt.ts` and `three/dropletFlames.ts` put
+// what this returns on a sprite and nothing else.
 //
 // Game space (Y-down), under the battle's converted root.
 
 import { moteWidth } from '../../../lib/game/motes'
 import type { Mote } from '../../../lib/game/motes'
-import { particleLook } from './particleLook'
+import { particleGlow, particleLook } from './particleLook'
 import type { ParticleLook } from './particleLook'
 
 /** What one particle comes to on screen. */
@@ -31,4 +31,14 @@ export const moteSprite = (one: Mote): MoteSprite => ({
   z: one.z,
   width: moteWidth(one),
   ...particleLook(one.kind.colour, one.kind.brightness, one.age)
+})
+
+/** …or lay one out added to the picture, in the exe's own blend
+ * (`particleGlow`): the fire-rain flame's (three/dropletFlames.ts). */
+export const moteGlow = (one: Mote): MoteSprite => ({
+  x: one.x,
+  y: one.y,
+  z: one.z,
+  width: moteWidth(one),
+  ...particleGlow(one.kind.colour, one.kind.brightness, one.age)
 })

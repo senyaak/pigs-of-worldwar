@@ -36,7 +36,7 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
   if (missile && acting) {
     const at = drawnAt(core, 'missile', missile)
     chase.follow(
-      { x: at.x, y: at.y, z: at.z, heading: Math.atan2(missile.vx, missile.vz), swimming: false },
+      { x: at.x, y: at.y, z: at.z, heading: missile.heading, swimming: false },
       at.y,
       0,
       delta,

@@ -14,7 +14,7 @@
 import { feText } from './barScreen'
 import { byId } from './dom'
 import { initKindTwo } from './kindTwo'
-import type { KindTwoLayout } from './kindTwo'
+import type { KindTwoLayout, KindTwoMachinery } from './kindTwo'
 import type { SpriteSet } from './sprites'
 import { SKIN_HATS, skinOf } from '../../../lib/game/nations'
 import { NATIONS } from '../../../lib/game/teams'
@@ -54,6 +54,7 @@ export interface TeamScreen {
   labels(): string[]
   values(): (string | null)[]
   flipping(): boolean
+  machinery(): KindTwoMachinery
   layout: TeamLayout
 }
 
@@ -117,16 +118,18 @@ export function initTeamScreen(handlers: {
     if (screen.selected() === nation) pig.reskin(outfit)
   }
 
-  /** The pig on its turntable, blitted out of its own scene. */
-  const underlay = (context: CanvasRenderingContext2D, art: SpriteSet, offset: number): void => {
-    context.drawImage(art.get('standpc').image, pigLayout.stand.x, pigLayout.stand.y + offset)
+  /** The pig on its turntable, blitted out of its own scene, `drop` below
+   * its rest: it pops up from 1500 to 600 as the screen arrives and sinks to
+   * 2000 as it leaves (ui/kindTwoMotion.ts, 0x418D74..0x418DE4). */
+  const underlay = (context: CanvasRenderingContext2D, art: SpriteSet, drop: number): void => {
+    context.drawImage(art.get('standpc').image, pigLayout.stand.x, pigLayout.stand.y + drop)
     // A canvas with no width cannot be drawn from at all — it throws, and a
     // throw in here stops the screen's own tick, which is how a hidden host
     // once left the whole screen frozen mid-entrance. Its host sits outside
     // this panel now (index.html); this is the belt as well as the braces.
     if (pig && pig.canvas.width > 0 && pig.canvas.height > 0) {
       const at = pigLayout.pig
-      context.drawImage(pig.canvas, at.x, at.y + offset, at.width, at.height)
+      context.drawImage(pig.canvas, at.x, at.y + drop, at.width, at.height)
     }
   }
 
@@ -134,6 +137,10 @@ export function initTeamScreen(handlers: {
     canvas: byId<HTMLCanvasElement>('team-screen'),
     title: TITLE_TEXT,
     count: NATIONS,
+    scroll: null,
+    // Record 3 switches the pig display on, in its selection change
+    // (0x427E0F..0x427E3A, `frontend/multi-player-rows.md`).
+    pig: true,
     rows: (lit) =>
       Array.from({ length: NATIONS }, (_, i) => ({
         text: names[i] ?? '',
