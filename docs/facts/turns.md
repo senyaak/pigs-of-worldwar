@@ -15,6 +15,15 @@
   another pig reaching the floor costs the acting pig nothing.
   `damage/training-floor.md`, 0x467c76; `lib/game/health.ts`, `hurtPig`. `[exe]`
 
+- **A blow on the pig being played ends its turn.** A bullet, a blade or a
+  blast that lands on the acting pig hands the turn on once the world is quiet,
+  on any number of points and whether or not it dies; a blow on any other pig
+  leaves the turn running. The water, a fall and the poison are not blows.
+  `turns/notes.md` (0x467C56..0x467C6B → 0x494430), `damage/dying-body.md`
+  § No blow kills on the spot (the bullet 0x478835 / 0x4788AC, the blade
+  0x47861E); `lib/game/battle/listeners.ts`, `damaged`;
+  `e2e/002/hit-ends-turn.spec.ts`, `e2e/002/mines.spec.ts`. `[exe]`
+
 - **The turn clock is held from the press to the shot.** It stops the moment
   FIRE is pressed — at once for a skill with no gauge, from the first frame of
   the charge for one with a gauge — and for an ordinary weapon it stays
