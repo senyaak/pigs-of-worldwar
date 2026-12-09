@@ -45,6 +45,7 @@ import { fieldedAt, mapAt, mapId } from '../../lib/game/missions'
 import {
   foughtAt,
   medalsWon,
+  newGame,
   nextMap,
   TrainingAnswer,
   type FoughtPig,
@@ -942,6 +943,21 @@ if (window.pow) {
   // map stands in and whether the briefing would take a key.
   window.pow.pigMap = { phase: pigMap.phase, patches: pigMap.patches, flags: pigMap.flags }
   window.pow.briefing = { ready: briefing.ready }
+  // The DEBRIEF of a WON mission at any position, put up directly — a spec
+  // LOADS its state (docs/testing.md) — with the squad all standing and
+  // `earned` points picked up; `paint` draws it at a chosen angle, with the
+  // tokens or without, for a spec to read the canvas between the two.
+  window.pow.debrief = {
+    open: async (position, earned) => {
+      const squad = newSquad(Array.from({ length: SQUAD_SIZE }, (_, at) => `PIG ${at + 1}`), [])
+      const save = { ...newGame('DEBRIEF', 0, squad, new Date().toISOString()), position }
+      debrief.show(true, save, earned)
+      show('debrief')
+      await debrief.load()
+    },
+    paint: (angle, tokens) => debrief.paintAt(angle, tokens),
+    close: () => show('menu')
+  }
   window.pow.open = (map, drop = false) => openBattle(normalizeMap(map), drop)
   window.pow.teamScreen = { ...view(teamScreen), machinery: teamScreen.machinery }
   window.pow.nameScreen = { ...view(nameScreen), typed: nameScreen.typed, type: nameScreen.type }

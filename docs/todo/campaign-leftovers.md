@@ -18,8 +18,6 @@ Section 0A of the old work list is closed and its record is
   clip events (#254) and its panting over 200 (`anim/audio-events.md`, event
   25), the distance-driven animation cursor. The flat 25 fps
   stays `[play]`.
-- **The debrief's token art**: which art the original page shows is unread.
-  The spinning PROPOINT is play's word, `[CHECK — remake]`.
 - **MISSION SELECT and the coin show**: the coin's `vp` art over the exe's
   `promopnt` ([#796](https://github.com/senyaak/pigs-of-worldwar/issues/796))
   and the second plate's y are `[CHECK — remake]`.
