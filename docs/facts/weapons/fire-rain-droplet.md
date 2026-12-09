@@ -69,8 +69,8 @@ sows one in a battle; `unit/droplet.spec.ts` lets one go from no hand.
 - `[gap]` **Its fuse ends three frames early**, as every lob's does: the exe
   counts a frame's timer before it tests it and finishes a shot the update
   after its state 6 (0x436938..0x436967, 0x436A62..0x436A6E), and the remake
-  ends a lob as its arming and fuse run out: @ISSUE-2@.
-- `[gap]` **The jetpack's pack does not meet a droplet**: @ISSUE-1@.
+  ends a lob as its arming and fuse run out: senyaak/pigs-of-worldwar#901.
+- `[gap]` **The jetpack's pack does not meet a droplet**: senyaak/pigs-of-worldwar#900.
 - `[gap]` **The droplet arm's own squeal is not played.** The arm plays sound
   0x59 or 0x5A at 100, behind a gate on the pig's body that is not read
-  (0x477E51..0x477EA5); the remake's hurt noise is the generic one: @ISSUE-3@.
+  (0x477E51..0x477EA5); the remake's hurt noise is the generic one: senyaak/pigs-disasm#753.
