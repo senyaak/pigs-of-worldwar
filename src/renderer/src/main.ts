@@ -36,6 +36,7 @@ import { feText } from './ui/barScreen'
 import { installSargeConsole } from './audio/sarge'
 import { installSoundConsole } from './audio/console'
 import { engineMix, sharedBank } from './audio/bank'
+import { followFocus } from './audio/focus'
 import { GAME_SOUNDS } from './audio/battleSound'
 import { fall, newSquad, SQUAD_SIZE, standingCount } from '../../lib/game/roster'
 import type { Pig } from '../../lib/game/roster'
@@ -1107,6 +1108,10 @@ async function showGame(dir: string): Promise<void> {
   show('menu')
   await menu.load()
 }
+
+// Every sound but the music goes quiet while the window is not in front, and
+// plays on unheard, whatever screen is up (audio/focus.ts).
+followFocus(window, document.hasFocus())
 
 initWelcome((dir) => void showGame(dir))
 

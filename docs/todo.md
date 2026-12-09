@@ -65,7 +65,6 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 ## Bugs and questions from play
 
 - [ai-grenade-from-riverbank.md](todo/ai-grenade-from-riverbank.md) — the grenade half of the report is unreproduced
-- [b4b-alt-tab.md](todo/b4b-alt-tab.md) — the sergeant talks on while the battle is stopped
 - [house-stone-fin.md](todo/house-stone-fin.md) — the house's corner stones reach past the wall
 
 ## Tests
@@ -94,7 +93,8 @@ above; closed ones are records in [history/worklist/](history/worklist/).
 | A4 | closed: [facts/tutorial.md](facts/tutorial.md) |
 | A0 | [play/2026-08-11.md](todo/play/2026-08-11.md) |
 | B00, B1, B2, B4, B5, B14, B15, B20, B21, B25, B26 | closed: `history/worklist/b*.md` |
-| B0, B3, B4b, B6..B13, B16..B19, B22..B24, B27, B28 | the `b*` files above |
+| B0, B3, B6..B13, B16..B19, B22..B24, B27, B28 | the `b*` files above |
+| B4b | closed: [facts/pause.md](facts/pause.md) |
 | C | [getting-inside.md](todo/getting-inside.md) |
 | D | closed: `history/worklist/d-reads-2026-08-11.md`; open: [loose-ends-2026-08-11-sweep.md](todo/loose-ends-2026-08-11-sweep.md) |
 | E | closed: `history/worklist/e-built.md`; open: [bigger-things.md](todo/bigger-things.md) |

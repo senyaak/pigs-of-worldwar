@@ -4,6 +4,8 @@
 
 import * as THREE from 'three'
 
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
+
 export interface SceneHost {
   scene: THREE.Scene
   camera: THREE.PerspectiveCamera
@@ -54,10 +56,11 @@ export function ensureScene(container: HTMLElement): SceneHost {
   /**
    * The longest step the world is ever advanced by, in seconds.
    *
-   * `getDelta` is wall-clock, and the browser stops calling `requestAnimationFrame`
-   * for a window nobody is looking at — so coming back from an alt-tab hands the
-   * first frame however long the player was away. A ten-second step runs the whole
-   * of a shot inside one pass: play saw it as "я как-то смог 2 раза вызвать выстрел,
+   * `getDelta` is wall-clock, and a frame that comes late — a stall, or a
+   * window the browser stopped drawing — hands the next one however long it
+   * waited. (The app's window is never throttled, src/main/index.ts: the
+   * battle runs on behind an alt-tab as the exe's does.) A ten-second step
+   * runs the whole of a shot inside one pass: play saw it as "я как-то смог 2 раза вызвать выстрел,
    * а цель стояла и не было прожектайла", which is a fuse, a flight and a landing
    * all resolved before anything was drawn.
    *
@@ -67,15 +70,38 @@ export function ensureScene(container: HTMLElement): SceneHost {
    * and nothing at all in multiplayer, which is play's rule.
    */
   const LONGEST_FRAME = 0.1
-  const animate = (): void => {
-    requestAnimationFrame(animate)
+  /** When the last frame ran, by either of the two callers below. */
+  let ran = performance.now()
+  const frame = (): void => {
+    ran = performance.now()
     const delta = Math.min(LONGEST_FRAME, clock.getDelta())
     if (framed) framed.rotation.y += delta * 0.6
     for (const read of onInput) read()
     for (const callback of onFrame) callback(delta)
     renderer.render(scene, camera)
   }
+  const animate = (): void => {
+    requestAnimationFrame(animate)
+    frame()
+  }
   animate()
+  /**
+   * …and a TIMER for when the browser stops giving frames: a MINIMISED window.
+   *
+   * The original's battle runs on behind the desktop at its usual 25 steps a
+   * second (`library/window-focus.md`, 0x47F9F1; docs/facts/pause.md). Even
+   * unthrottled (src/main/index.ts), Chromium calls `requestAnimationFrame`
+   * about three times a second for a minimised window — MEASURED for #121,
+   * the window minimised from the main process: 145 a second shown, 3
+   * minimised; e2e/002/alt-tab.spec.ts pins the pace — and with the clamp above the battle would crawl at a third of a second a
+   * second. So whenever no frame has run for longer than the exe's own frame
+   * (FRAME_SECONDS, 0x48F02B), the timer runs one; while frames come, it does
+   * nothing.
+   */
+  const FRAME_MS = FRAME_SECONDS * 1000
+  setInterval(() => {
+    if (performance.now() - ran > FRAME_MS) frame()
+  }, FRAME_MS)
 
   new ResizeObserver(() => {
     renderer.setSize(container.clientWidth, container.clientHeight)

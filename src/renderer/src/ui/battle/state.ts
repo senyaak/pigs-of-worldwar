@@ -64,11 +64,10 @@ export interface UiState {
   /**
    * THE PAUSE, and it is one flag with three consequences.
    *
-   * Play asked for it and gave the reason: alt-tabbing froze the world and
-   * left the sergeant talking — "надо в будущем паузу делать, эскейп меню"
-   * (`docs/todo.md` B4b). The frame clamp in `three/scene.ts` stops a ten
-   * second step resolving a whole shot at once; it was never a pause and says
-   * so.
+   * It is ESCAPE's, and nothing else's: an alt-tab stops nothing of the
+   * battle, in the exe or here (`docs/facts/pause.md`, audio/focus.ts). The
+   * frame clamp in `three/scene.ts` stops a long step resolving a whole shot
+   * at once; it was never a pause and says so.
    *
    * The three consequences, each in the domain that owns it:
    *

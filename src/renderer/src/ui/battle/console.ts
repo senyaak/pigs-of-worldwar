@@ -4,6 +4,7 @@
 import { Refusal } from '../../../../lib/failures'
 import { give } from '../../../../lib/game/inventory'
 import { TRAINING_STEPS } from '../../../../lib/game/training'
+import { audioClock } from '../../audio/bank'
 import { menuClickLoaded } from '../../audio/menuClick'
 import { reportFailure } from '../../failures/report'
 import { controller } from '../../input/controller'
@@ -55,6 +56,7 @@ export const exposeConsole = (core: UiCore): void => {
       return start(core, map, true)
     },
     pauseClickLoaded: menuClickLoaded,
+    audio: audioClock,
     // The bar has no script driving it yet, so this is how it is watched:
     // any line, or the tutorial's own long one by default.
     say: (text?: string) => hud.say(text ?? state.battleText[SAMPLE_LINE] ?? ''),
