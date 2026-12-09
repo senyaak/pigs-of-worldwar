@@ -112,16 +112,16 @@
   raises the same pending shot for every skill it is pressed with (0x469374),
   and the hit clears it for all of them (0x467BE8); the remake calls off only
   the attack's own fuse (lib/game/attack.ts), not those in lib/game/strikes.ts,
-  lib/game/firstAid.ts, lib/game/shockwave.ts and their like (@ISSUE-1@).
+  lib/game/firstAid.ts, lib/game/shockwave.ts and their like (senyaak/pigs-of-worldwar#871).
 - **Not read: the turn after a shot called off.** The remake's turn is spent
   at the press (lib/game/spend.ts) and ends on the quiet after it, shot or no
   shot. What the exe's turn does when no shot follows the press — the clock's
   hold raised at the press, `Pig::MayAct` open again — is not read
-  (@ISSUE-2@). A blow on the acting pig ends its turn anyway (0x467C6B).
+  (senyaak/pigs-disasm#696). A blow on the acting pig ends its turn anyway (0x467C6B).
 - **Not read: a hit while a throw's or a lay's clip runs.** The same arm
   lowers the mid-attack flag (0x467BDB); whether the clip's own event still
   throws the grenade or lays the charge after it is not read, so the remake
-  leaves a throw's wind-up and a lay alone (@ISSUE-3@).
+  leaves a throw's wind-up and a lay alone (senyaak/pigs-disasm#697).
 
 - `[gap]` **Where the rounds go after the first.** Each round leaves along the
   sights and the pig's heading as they stand. The exe calls `Pig::Aim` with 16
