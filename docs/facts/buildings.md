@@ -34,26 +34,26 @@
 ## A big gun's shells
 
 `lib/game/buildings.ts` (`buildingMagazine`), `lib/game/grenade.ts` (the rows
-of 39, 40, 41, 43 and 44), `lib/game/gas.ts` (41's stream), `lib/game/lobs.ts`
-and `lib/game/mines.ts` (40's mines), `lib/game/barrel.ts`; specs
-`unit/bigGun.spec.ts`, `unit/mineShell.spec.ts`, `unit/gasShell.spec.ts`,
-`unit/heavyShells.spec.ts`. The
-reading is `weapons/artillery.md`, read whole, and for 40
-`weapons/cluster.md` § 40 ARTILLERY CLUSTER.
+of 39..44), `lib/game/gas.ts` (41's stream), `lib/game/lobs.ts`
+and `lib/game/mines.ts` (40's mines), `lib/game/droplet.ts` (42's droplets),
+`lib/game/barrel.ts`; specs `unit/bigGun.spec.ts`, `unit/mineShell.spec.ts`,
+`unit/gasShell.spec.ts`, `unit/fireRainShell.spec.ts`,
+`unit/heavyShells.spec.ts`. The reading is `weapons/artillery.md`, read
+whole, for 40 `weapons/cluster.md` § 40 ARTILLERY CLUSTER, and for 42
+`weapons/fire/on-hit-body-switch.md`.
 
 - `[exe]` **There is no called-in artillery.** Skills 39..44 are the six cells
   of the BIG_GUN's own magazine: 39 LONG RANGE SHELL ×3, then one each of 40
   MINE SHELL, 41 GAS SHELL, 42 FIRE RAIN SHELL, 43 1000 LBS SHELL and 44 SHOCK
   SHELL (the constructor's arm, 0x43F4B1). No class kit carries them and no
-  shipped crate hands one over; the gun is the only source. **All but 42 are
-  built:** the remake's gun holds the other five cells, and 42 adds its own,
-  between the 41 and the 43, when its shell is built
+  shipped crate hands one over; the gun is the only source. All six are
+  built; none is drawn in flight yet
   ([b16-read-not-built.md](../todo/b16-read-not-built.md)).
 - `[exe]` **The shells are the gun's**, like a pillbox's rounds: its cells come
   first on the menu of the pig inside, then the pig's own 57..59, then SKIP
   TURN (0x468CA0), and a shot takes one off the gun's cell (0x469857), so the
   next pig to climb in finds what the last one left.
-- `[exe]` **39, 40, 41, 43 and 44 are fired from the seat and nowhere else.**
+- `[exe]` **39..44 are fired from the seat and nowhere else.**
   Their arm opens on `[pig+0x170]` (0x47B456, and 40's twin 0x47B521): on foot the
   press does nothing, as with the pillbox's two. In the seat it charges the power gauge (record +0x14) and
   leaves at `speed × charge` like the bazooka.
@@ -98,6 +98,24 @@ reading is `weapons/artillery.md`, read whole, and for 40
   (0x436F25..0x436F4D) — it goes off where it lies for twenty
   (`weapons/mines.md` § When it becomes the ground). It leaves with `L_ARTIL`
   (0x47B562).
+- `[exe]` **The FIRE RAIN SHELL rains eight burning droplets.** Row 5 of
+  0x4C20F8: speed 300, **twenty points** over a 2048 field, force 2600,
+  contact after two frames, and a second FIRE press sets it off in the air
+  (its row's hand-detonate byte, 0x4C2115). Where it goes off it blasts as effect 0x4D, the
+  bazooka's row-1 smoke (0x434595), with `E_1000P` at 100 and a pitch of
+  0x54 + (rand & 0x20) (0x4345B9..0x4345CD), and then lets go **eight
+  fire-rain droplets** ([weapons/fire-rain-droplet.md](weapons/fire-rain-droplet.md)):
+  seven at aim 0x3B6 round the shell's own yaw, 0°, 45°, …, 270° the exe's
+  way round, with **none at 315°** (0x43468C, 0x4346A0), and the eighth
+  straight up (aim 0x400, yaw 0, 0x434701); all at full charge, each born 40
+  higher than the one before, all the gunner's (destructor 0x434543,
+  `weapons/fire/on-hit-body-switch.md`). The camera, on the shell, goes to
+  the eighth (0x4347FD..0x43480C). It leaves with `L_ARTIL` (0x47B499) and
+  lays the rocket's trail (kind 5, slot 1 of 0x436D68).
+- `[gap]` **The camera on the fire rain's upright droplet** is the lobs'
+  chase, not the exe's mode 1, which stands where it is and turns after the
+  droplet (0x43480C); the MINE SHELL's upright mine-layer is the same
+  ([#690](https://github.com/senyaak/pigs-of-worldwar/issues/690)).
 - `[exe]` **The 1000 LBS SHELL is the biggest blast in the magazine**: row 9
   of 0x4C2198, speed 300, **a hundred points** over a 2048 field, force 5200,
   contact after two frames, no hand-detonate. It goes off as effect 0x51, the

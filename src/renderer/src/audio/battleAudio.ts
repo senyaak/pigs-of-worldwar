@@ -92,6 +92,9 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
   )
   /** …and the SHOCK SHELL's 0x50 plays P_BOUNCE before it (0x434CDE). */
   const shockEffect = lobOf(SKILL.SHOCK_SHELL)?.effect
+  /** …and the FIRE RAIN SHELL's 0x4D plays its E_1000P at a jittered pitch
+   * (0x4345B9..0x4345CD). */
+  const fireRainEffect = lobOf(SKILL.FIRE_RAIN_SHELL)?.effect
 
   return {
     fuseBurning(remaining, delta) {
@@ -183,9 +186,11 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
             ? BATTLE_SOUNDS.sacrifice
             : effect === bombEffect
               ? BATTLE_SOUNDS.bombBlast
-              : shellEffects.has(effect)
-                ? BATTLE_SOUNDS.shellBlast
-                : BATTLE_SOUNDS.blast
+              : effect === fireRainEffect
+                ? BATTLE_SOUNDS.fireRainShellBlast
+                : shellEffects.has(effect)
+                  ? BATTLE_SOUNDS.shellBlast
+                  : BATTLE_SOUNDS.blast
         )
       },
       // ——— the air strike ———
