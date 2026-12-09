@@ -18,6 +18,7 @@
 // `pending` and only `acceptMission` writes it over the live save.
 
 import {
+  answerTraining as answered,
   bankReplay,
   finishMission,
   medalsWon,
@@ -26,7 +27,8 @@ import {
   parse,
   serialise,
   type Medals,
-  type SaveGame
+  type SaveGame,
+  type TrainingAnswer
 } from '../../lib/game/save'
 import { drawEnemies } from '../../lib/game/enemies'
 import { bootCampEnemy } from '../../lib/game/nations'
@@ -116,7 +118,7 @@ export function adopt(from: { slot: string; save: SaveGame }): SaveGame {
  * CONTINUE takes it through `acceptMission`, which is the only reason RETRY
  * and EDIT SQUAD have nothing to undo (`docs/history/turns.md`). The four
  * writers in this file are `begin`, `acceptMission`, `amend` and
- * `skipTutorial`, and this is not one of them.
+ * `answerTraining`, and this is not one of them.
  *
  * The tokens earned are the manual's own rule; the
  * enemy nation comes off the table the campaign was born with (`enemies.ts`),
@@ -214,15 +216,17 @@ export async function amend(edit: (save: SaveGame) => SaveGame | null): Promise<
 }
 
 /**
- * The player declined the training ground: the campaign steps past position 0
- * with no reward and no roster change, and the tutorial flag stays down —
- * skipped is not finished. **The step is the exe's own** (0x42C37E writes
- * `team[0x53] = 1` on record 39's NO and launches); written at once because a
- * decline is a decision, which the original cannot do — it has no autosave.
+ * PLAY TRAINING MISSION? was answered: the campaign takes the answer before
+ * the launch (`answerTraining` in lib/game/save.ts holds the rule — YES leaves
+ * position 0, NO steps it to 1, the exe's own write at 0x42C37E). A step is
+ * written at once because a decline is a decision, which the original cannot
+ * do — it has no autosave; YES changes nothing and writes nothing.
  */
-export async function skipTutorial(): Promise<SaveGame | null> {
-  if (!save || save.position !== 0) return save
-  save = { ...save, position: 1, savedAt: new Date().toISOString() }
+export async function answerTraining(answer: TrainingAnswer): Promise<SaveGame | null> {
+  if (!save) return save
+  const next = answered(save, answer, new Date().toISOString())
+  if (next === save) return save
+  save = next
   await write()
   return save
 }

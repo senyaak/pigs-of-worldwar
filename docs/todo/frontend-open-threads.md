@@ -12,8 +12,6 @@ threads that record leaves open. Each one is small and none blocks play.
 - **The help line's markup**: `fetext` 770 carries `/Z(131,62)` and `/N`/`/S`
   escapes nothing parses yet. The escape list is in [low.md](low.md), the
   text-object entry.
-- **What YES and NO do in the original** on PLAY TRAINING MISSION? is unread.
-  The remake's fork is `[play]`.
 - **CHEAT LEVEL SELECT** (record 44, the team named NAUGHTY PIGS) is a `[gap]`,
   buildable on the existing machinery.
 - **The region-complete FMVs** (03..07, endings 08/09, Bink), the load

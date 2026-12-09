@@ -45,6 +45,7 @@ import {
   foughtAt,
   medalsWon,
   nextMap,
+  TrainingAnswer,
   type FoughtPig,
   type Medals
 } from '../../lib/game/save'
@@ -510,14 +511,18 @@ const debrief = initDebrief({
 const newspaper = initNewspaper({ onDone: () => toSquad() })
 
 // PLAY TRAINING MISSION? — the original's record 39, asked once the campaign
-// stands at position 0. YES is the training ground, launched straight; NO
-// steps past it (0x42C37E's own move) and launches position 1 through the
-// full map chain, exactly the exe's path.
+// stands at position 0 (0x42C10E). BOTH answers launch, neither goes back to
+// the squad (`frontend/confirm-box.md`): YES is action 1 to record 22, the
+// launch, with the campaign still at position 0, so the training ground; NO
+// writes position 1 and takes the same navigation to record 22 (0x42C37E),
+// so the mission after it, through the full map chain. The campaign takes the
+// answer first (`answerTraining`), then the one launch START MISSION uses.
+const answerTraining = (answer: TrainingAnswer): void => {
+  void campaign.answerTraining(answer).then(() => startMission())
+}
 const ask = initConfirmBox(TRAINING, {
-  onYes: () => startMission(),
-  onNo: () => {
-    void campaign.skipTutorial().then(() => startMission())
-  },
+  onYes: () => answerTraining(TrainingAnswer.Yes),
+  onNo: () => answerTraining(TrainingAnswer.No),
   onBack: () => toSquad()
 })
 

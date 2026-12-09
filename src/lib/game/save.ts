@@ -191,6 +191,26 @@ export function bankReplay(
 /** The map the next mission opens, or null for a finished campaign. */
 export const nextMap = (save: SaveGame): string | null => mapAt(save.position)
 
+/** PLAY TRAINING MISSION?'s two answers — record 39's two items. */
+export enum TrainingAnswer {
+  Yes,
+  No
+}
+
+/**
+ * The campaign as PLAY TRAINING MISSION? leaves it for the launch. Both
+ * answers LAUNCH, and the save says what: YES is record 22 with the position
+ * untouched, so the training ground; NO writes the position byte to 1 and
+ * takes the same navigation to record 22, so the mission after it — never
+ * back to the squad (`frontend/confirm-box.md`, 0x42C37E). Only position 0
+ * is ever asked (0x42C10E); a save standing anywhere else is left as it is.
+ * The tutorial flag stays down on NO: skipped is not finished.
+ */
+export function answerTraining(save: SaveGame, answer: TrainingAnswer, now: string): SaveGame {
+  if (answer === TrainingAnswer.Yes || save.position !== 0) return save
+  return { ...save, position: 1, savedAt: now }
+}
+
 export function newGame(
   name: string,
   nation: number,
