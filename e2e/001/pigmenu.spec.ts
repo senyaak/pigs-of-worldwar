@@ -65,7 +65,7 @@ const bandLetters = (page: Page): Promise<number> =>
 /**
  * Where the LETTERS painted in a band actually centre, across the board's own
  * face (x 232..432, so the squad's left column cannot join in). The board
- * centres its own lines on 332 (ui/playerScreen.ts, `board.centre`) and the
+ * centres its own lines on 332 (ui/playerBoard.ts, `boardCentre`) and the
  * career screen is drawn on the board, so its words have to agree — they were
  * 41 px left of it, on the exe's folded boxes, and play ruled that out
  * ("текст при повышении сильно в лево съехал"). Ink is a couple of pixels
