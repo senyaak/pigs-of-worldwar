@@ -185,6 +185,6 @@ and a mistake in it stops it. The remake handles every defect the same way
   is not read, the music is not kept and no battle can start; the keys still
   move the menu unseen, and only closing the window leaves. Source:
   `library/window-focus.md` § Exe defects (senyaak/pigs-disasm#648); #121.
-  Not built yet: @ISSUE-1@. `[exe-fix]` The patch, for rc2, sets the byte
+  Not built yet: senyaak/pigs-of-worldwar#955. `[exe-fix]` The patch, for rc2, sets the byte
   back to 1, the value its one writer gives (0x47F119, 0x47F18B), when the
   window is restored.

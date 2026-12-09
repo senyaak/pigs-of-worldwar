@@ -77,12 +77,12 @@ battle stood still on alt-tab while the sergeant talked on: that was the
 remake's window being throttled, not the original. What is not built yet:
 
 - the menus dead after a minimise, an exe defect
-  ([exe-fixes.md](exe-fixes.md)): @ISSUE-1@;
+  ([exe-fixes.md](exe-fixes.md)): senyaak/pigs-of-worldwar#955;
 - every other program's window disabled while the game runs (the window's
   creation, `library/window-focus.md` § How alt-tab reaches the game):
-  @ISSUE-2@;
+  senyaak/pigs-of-worldwar#956;
 - what the picture is on return (senyaak/pigs-disasm#848) and a film's
-  soundtrack on alt-tab, which is Bink's own DirectSound (@ISSUE-3@).
+  soundtrack on alt-tab, which is Bink's own DirectSound (senyaak/pigs-disasm#850).
 
 **ABORT is a LOSS, and there is no MISSION ABORTED screen.** gtext 189 carries
 those words and nothing in the executable reads it; the exe writes −2 into the
