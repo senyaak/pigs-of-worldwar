@@ -302,6 +302,23 @@ export interface Lob {
    * (lib/game/blast.ts). Read out of the exe 2026-08-28.
    */
   heals?: boolean
+  /**
+   * **A second jitter on the fuse**, `rand() & this` added after the first
+   * `rand() & 7`: the constructor rolls it for kind 0x15 alone, the fire-rain
+   * droplet (0x432092..0x4320AD, `effects/fire-rain-flame.md` § Its end).
+   * Absent on every other row.
+   */
+  fuseExtra?: number
+  /**
+   * **Whether it goes out with nothing**: its destructor slot is the common
+   * tail 0x4357F9 and makes nothing a player sees — no blast, no sound, no
+   * effect (`weapons/artillery.md` § 42 FIRE RAIN SHELL,
+   * `weapons/fire/explosion-in-destructor.md`). The fire-rain droplet's; it
+   * burns out where it lies. `lobs.ts` ends it at the one detonation seam
+   * without a burst, and meets what it touches by its own rules
+   * (lib/game/droplet.ts).
+   */
+  burnsOut?: boolean
 }
 
 /**
@@ -685,8 +702,23 @@ const LOBS: Record<number, Lob> = {
    * +0x08 3900, +0x0C 2560 (twenty points — what it blows for if its tile
    * refuses it at the turn's end, lib/game/mines.ts), 25 frames of arming,
    * a fuse of 25 nothing runs (+0x1C is 1: the click and state 3, `lays`), no
-   * hand-detonate, and the mines' 3686/40 material (0.90 / 0.0098). */
-  0x103: { id: 426, kind: 38, speed: 512, fuse: 25, arming: 25, damage: 2560, blast: 1024, force: 3900, friction: 3686 / FIXED, restitution: 40 / FIXED, contact: false, handDetonate: false, lays: true }
+   * hand-detonate, and the mines' 3686/40 material (0.90 / 0.0098). Should it
+   * go off in the air — a fire-rain droplet's touch sets it off (0x43841E,
+   * lib/game/droplet.ts) — its destructor is the laid mine's, entry 38 of
+   * 0x435A6C, 0x433CD0 (`weapons/tripped-mine.md`), drawn as the remake draws
+   * every mine's blast, effect 0x4C (lib/game/blast.ts, `MINE_EFFECT_ID`;
+   * 0x433CD0's own 0x55 is senyaak/pigs-of-worldwar#740). */
+  0x103: { id: 426, kind: 38, speed: 512, fuse: 25, arming: 25, damage: 2560, blast: 1024, force: 3900, friction: 3686 / FIXED, restitution: 40 / FIXED, contact: false, handDetonate: false, lays: true, effect: 0x4c },
+  /** …and the FIRE-RAIN DROPLET, `DROPLET` (0x104), id 409, kind **21**, on
+   * its row at 0x4C2378, read whole: speed 150, +0x04 512 (no destructor reads
+   * it), force 0, +0x0C 3200 — the 25 points its touch burns a pig for
+   * (0x477DC5..0x477DD6) — two frames of arming before a fuse of 100 under an
+   * a2 of 2 (state 0, then state 1), no hand-detonate, the 0.80 / 0.10
+   * material (3276 / 409), and +0x26 1. The fuse takes a second roll, `rand()
+   * & 0xF`, for this kind alone (0x432092..0x4320AD); its destructor makes
+   * nothing (0x4357F9). `weapons/artillery.md` § 42 FIRE RAIN SHELL,
+   * `effects/fire-rain-flame.md` § Its end. */
+  0x104: { id: 409, kind: 21, speed: 150, fuse: 100, arming: 2, damage: 3200, blast: 512, force: 0, friction: 3276 / FIXED, restitution: 409 / FIXED, contact: false, handDetonate: false, fuseExtra: 0xf, burnsOut: true }
 }
 
 /**
@@ -721,6 +753,13 @@ export const AIRSHIP_BOMB = 0x102
  * No pig holds one this way: the shell's destructor makes five.
  */
 export const MINE_LAYER = 0x103
+
+/**
+ * …and the FIRE-RAIN DROPLET, id 409, kind 21, that 42 FIRE RAIN SHELL's
+ * destructor sows eight of and each of 59 F-RAIN AIRSTRIKE's three fire bombs
+ * four (`weapons/fire/on-hit-body-switch.md`): no pig holds one.
+ */
+export const DROPLET = 0x104
 
 /** One child a scattering burst lets go, in the order the exe MAKES them —
  * which is what decides the spawn height each is given. */
@@ -862,12 +901,15 @@ export const FUSE_JITTER = 7
  *
  * `random` is injectable so a spec can pin the jitter.
  */
-export const fuseSeconds = (row: Lob, random: () => number = Math.random): number =>
-  row.contact || row.lays === true
-    ? // Nothing counts one down: it sits in state 2 — or a mine-layer in 3 —
-      // until something stops it.
-      Number.POSITIVE_INFINITY
-    : fromExeFrames(row.arming + row.fuse + Math.floor(random() * (FUSE_JITTER + 1)))
+export const fuseSeconds = (row: Lob, random: () => number = Math.random): number => {
+  // Nothing counts one down: it sits in state 2 — or a mine-layer in 3 —
+  // until something stops it.
+  if (row.contact || row.lays === true) return Number.POSITIVE_INFINITY
+  const jitter = Math.floor(random() * (FUSE_JITTER + 1))
+  // …and the droplet's second roll, after the first (0x43209D..0x4320AD).
+  const extra = row.fuseExtra === undefined ? 0 : Math.floor(random() * (row.fuseExtra + 1))
+  return fromExeFrames(row.arming + row.fuse + jitter + extra)
+}
 
 /**
  * Whether the shot is out of state 0, its row's +0x14 frames of ARMING: the

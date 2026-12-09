@@ -19,6 +19,7 @@ import {
   shadowOf
 } from '../../../../lib/game/shadow'
 import type { GroundAt } from '../../../../lib/game/shadow'
+import { drawsNothing } from '../../../../lib/game/droplet'
 import { SKILL } from '../../../../lib/game/skills'
 import { packLook } from '../../../../lib/game/packLook'
 import type { FlightShot } from '../../../../lib/game/snapshot'
@@ -64,6 +65,9 @@ export function castShadows(core: SceneCore): void {
       console.warn(`a flight of skill ${shot.skill} has no projectile kind to size its shadow by`)
       return
     }
+    // …and not a fire-rain DROPLET, which nothing draws (lib/game/droplet.ts,
+    // `drawsNothing`: the gate the object draw loop tests is cleared, 0x4324F2).
+    if (drawsNothing(kind)) return
     cast(key, drawnAt(core, key, shot), projectileShadowSize(kind))
   }
   for (const shot of state.now.bullets) flight(`shot:${shot.id}`, shot)

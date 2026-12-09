@@ -20,6 +20,7 @@
 // Pure, seconds and game space (Y-DOWN), like the rest of lib/game.
 
 import { FRAME_SECONDS, fromExeFrames } from './ballistics'
+import { drawsNothing } from './droplet'
 import { lobOf } from './grenade'
 import type { Lobbed } from './grenade'
 import type { Laid, Tripped } from './mines'
@@ -28,7 +29,8 @@ import { fromExeY } from './terrain'
 /**
  * The kinds whose row puts them in state 1, the FUSE, and so under the
  * countdown: `[+0xA2]` = 2, entered at 0x4369ED once the arming count runs out
- * (or at once, 0x43203C). The grenade family 24..33, kinds 3, 21, 22 and 37,
+ * (or at once, 0x43203C). The grenade family 24..33, kinds 3, 21, 22 and 37 —
+ * though 21 and 22 are never drawn, so print nothing (`lobMark`) —
  * the trodden mine 40/41, and TNT and SUPER TNT 52/53 (the same section of the
  * same note). A contact round sits in state 2 and a rocket in 4: neither is
  * here, and neither carries text.
@@ -83,6 +85,11 @@ export function lobMark(shot: Lobbed): string | null {
     return null
   }
   if (shot.doused) return null
+  // …and a projectile nothing draws prints nothing: the text is the
+  // projectile's own draw's, 0x45E110, behind the gate `[obj+0x30]` that a
+  // fire-rain droplet's constructor arm clears (0x4324F2;
+  // `weapons/mines/exclamation-mark.md`, `effects/fire-rain-flame.md`).
+  if (drawsNothing(row.kind)) return null
   // A MINE-LAYER in the air — the MINE SHELL's — is in state 3 once its
   // arming is up, and prints the "!" a laid one does.
   if (row.lays === true) return shot.age < fromExeFrames(row.arming) ? null : PARKED_MARK

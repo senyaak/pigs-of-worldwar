@@ -129,3 +129,27 @@ export function meetsBox(body: ProjectileBody, box: Oriented): boolean {
   if ('sphere' in body) return sphereTouches(box, body.sphere, body.radius)
   return overlap(body.box, box)
 }
+
+/** A sphere-shaped projectile body. */
+export type SphereBody = Extract<ProjectileBody, { sphere: Vec }>
+
+/**
+ * Whether a projectile's body touches a SPHERE (in the exe's space), by the
+ * pair test of its class with the sphere's (`movement/collision-box.md` § The
+ * vtable and the dispatch), each met where it stands:
+ *
+ * - the null point: strictly inside the radius — the sphere's slot +0xC,
+ *   0x408FC0, with no move, the distance against `[+0xC]` (0x409967..0x409971;
+ *   `ai/aim-solver.md`);
+ * - another sphere: closer than the two radii together, strictly — the
+ *   sphere's slot +8, 0x408D60, measured rather than read
+ *   (`weapons/fire/blast-push-projectile.md` § 5: out to R + 64, strictly);
+ * - a box: the box-and-sphere test 0x404200 (`sphereTouches`).
+ */
+export function meetsSphere(body: ProjectileBody, sphere: SphereBody): boolean {
+  if ('point' in body) return distance(body.point, sphere.sphere) < sphere.radius
+  if ('sphere' in body) return distance(body.sphere, sphere.sphere) < body.radius + sphere.radius
+  return sphereTouches(body.box, sphere.sphere, sphere.radius)
+}
+
+const distance = (a: Vec, b: Vec): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
