@@ -296,11 +296,11 @@
   turntable**: the squad's update switches the pig display on (0x424E2B) and
   its leave (0x425E50) does not call the reset 0x426740, so the display may
   still be on when record 44 arrives; nothing read settles it, and none is
-  drawn: @ISSUE-1@.
+  drawn: senyaak/pigs-disasm#726.
 - `[gap]` **NAUGHTY PIGS's other half**: the same match sets the team's
   promotion points to 99 every time the squad is entered (0x42B24D) and
   marks the team (0x42B34D..0x42B35B, a byte whose reader is unread); neither
-  is built: @ISSUE-2@.
+  is built: senyaak/pigs-of-worldwar#892.
 - `[exe]` **CREDITS goes to CREDITS**, record 45, kind 16
   (`frontend/credits.md`). The bare backdrop: kind 16 has no draw arm and no
   title (0x41E71C, 0x428B73), and the pig display its update sets up draws

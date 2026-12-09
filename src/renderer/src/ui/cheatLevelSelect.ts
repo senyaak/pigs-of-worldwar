@@ -14,7 +14,7 @@
 //   12's update switches the pig display on (0x424E2B) and kind 5's leave arm
 //   (0x425E50) does not call the reset 0x426740, so the display may still be
 //   on when record 44 arrives; nothing read says either way, so no pig is
-//   drawn: @ISSUE-1@.
+//   drawn: senyaak/pigs-disasm#726.
 
 import { byId } from './dom'
 import { initKindTwo } from './kindTwo'
