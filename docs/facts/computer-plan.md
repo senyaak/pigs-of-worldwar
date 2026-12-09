@@ -36,17 +36,13 @@ of each, and the order they are tried in. Whom it goes for is
   in SKIP TURN (`ai/walk.md` § The think, 0x4418B5..0x441929;
   `ai/late-drop.md` § An empty list). `lib/game/grunt.ts`.
 - `[gap]` **A shot, a blow, a heal, a crate, the late drop's list and getting
-  into a building or a vehicle are priced.** The special kit
+  into or out of a building or a vehicle are priced.** The special kit
   ([#567](https://github.com/senyaak/pigs-of-worldwar/issues/567)) and the
   target once more
   ([#594](https://github.com/senyaak/pigs-of-worldwar/issues/594)) are priced
-  0, so none of them is kept. Getting in is carried out
-  ([computer-walk.md](computer-walk.md)). Getting out has its price built
-  (below), but the think asks it only with the arms that carry such a plan
-  out ([#501](https://github.com/senyaak/pigs-of-worldwar/issues/501)): a
-  kept plan with no arm stops the brain. Till then kinds 0x100 and 0x400 are
-  priced 0, and a computer pig neither gets out nor uses its charges, jetpack
-  or air calls.
+  0, so none of them is kept: a kept plan with no arm stops the brain, and a
+  computer pig uses none of its charges, jetpack or air calls. Getting in and
+  getting out are carried out ([computer-walk.md](computer-walk.md)).
 
 ## When a plan cannot be done
 
@@ -64,8 +60,14 @@ of each, and the order they are tried in. Whom it goes for is
 - `[exe]` The shot's walk is walked once a turn, whatever plan comes after:
   `[ai+0x47C]` is cleared only by the turn's first think (0x444546).
 - `[exe]` When the give-up finds no next target, a pig inside with a slot of
-  19..34 that has an amount re-thinks to get out (priced 0 in the think until its arm,
-  [#501](https://github.com/senyaak/pigs-of-worldwar/issues/501)); any other
+  19..34 that has an amount re-thinks to get out, with the mask 0x100 in a
+  building or 0x400 in a vehicle alone, so getting out is priced at least
+  10000 (§ The price of getting out). Its target is 0 then (0x44A023): the
+  re-think starts afresh, the enemy list built again and the picker's target
+  taken before anything is listed (`ai/rethink-no-target.md` § A re-think
+  that starts with 0; `rethinkFresh` in `lib/game/grunt.ts`). With nobody
+  to pick, the exe faults there; the brain skips
+  ([#822](https://github.com/senyaak/pigs-of-worldwar/issues/822)). Any other
   makes the head of its enemy list the target and re-thinks with the late
   drop's kind 0x20000 — unless the plan it last dropped was of that kind —
   and only then skips (`ai/inside.md` § A failed plan, and the give-up, step
@@ -209,8 +211,8 @@ by the think for every vehicle of kind under 5 but the pig's own
 ## The price of getting out
 
 `lib/game/leavePrice.ts`, the scorer's kinds 0x100 and 0x400 read whole
-(`ai/scorer-arms.md` § Kind 0x100, § Kind 0x400). Not yet asked by the think
-([#501](https://github.com/senyaak/pigs-of-worldwar/issues/501)).
+(`ai/scorer-arms.md` § Kind 0x100, § Kind 0x400), asked by the think for the
+mount the pig sits in (`lib/game/plan.ts`).
 
 - `[exe]` **Out of a building**: +1000 under 25 points; out of a BIG_GUN or a
   PILLBOX with no round left +1000; out of a medic tent +1000 above a quarter

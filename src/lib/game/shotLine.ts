@@ -14,7 +14,7 @@
 // point and whether a path to it was found out. Coordinates are the exe's own
 // whole world units.
 
-import type { PathObject } from './pathSearch'
+import type { PathObject, SearchKeep } from './pathSearch'
 import { Refused, toWorld } from './pathSearch'
 import type { MapCells } from './mapCells'
 import { isOpen, tileOf } from './mapCells'
@@ -73,8 +73,7 @@ export interface LineAnswer {
  * **0x448570** with its second argument 0, as the shot's walk calls it.
  *
  * - `bearing` is `[ai+0x116]`, a word in 4096ths, or null for a word the
- *   exe never wrote; `count` is `[ai+0x4FC]`; `keep` is the pig walked to,
- *   `[ai+0x108]`.
+ *   exe never wrote; `count` is `[ai+0x4FC]`; `keep` is `[ai+0x108]`.
  * - The bearing is turned by (`count` mod 7 + 2) × 128, at most 0x400, added
  *   when `rand` is odd and taken away when even (0x44859F..0x4485DB).
  * - The length is max(5, (8 − `count` mod 7) × 3) tiles (0x4485DB..0x448614),
@@ -95,7 +94,7 @@ export function shotLine(
   from: { x: number; z: number },
   bearing: number | null,
   count: number,
-  keep: number | null,
+  keep: SearchKeep,
   roll: () => number
 ): LineAnswer {
   const step = count % CYCLE

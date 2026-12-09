@@ -119,9 +119,8 @@ quicksort (`lib/game/planList.ts`). The head is the plan; a plan its arm gives
 up is followed by the next in the list (`lib/game/plan.ts`,
 `lib/game/grunt.ts`). Getting into a building or a vehicle is priced and carried
 out (`lib/game/buildingPrice.ts`, `lib/game/vehiclePrice.ts`,
-`lib/game/boardArm.ts`). Getting out has its price built
-(`lib/game/leavePrice.ts`), which waits for its arms to be asked
-([#501](https://github.com/senyaak/pigs-of-worldwar/issues/501)). The special
+`lib/game/boardArm.ts`), and so is getting out (`lib/game/leavePrice.ts`,
+`lib/game/leaveArm.ts`, `lib/game/leaveWalk.ts`). The special
 kit waits for its price
 ([#567](https://github.com/senyaak/pigs-of-worldwar/issues/567)).
 

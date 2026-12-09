@@ -140,15 +140,17 @@ export function decoyMarks(decoys: readonly Pick<Decoy, 'model' | 'x' | 'z'>[]):
 
 /**
  * **What is ringed for the length of each search** (0x462530): every drawn
- * pig, vehicle and building but the acting pig, what it is inside, the pig it
- * walks to and the flying vehicles, and every PROPOINT, DRUM and DRUM2.
- * `pigs` are the other pigs, the acting one and the one walked to already
- * left out.
+ * pig, vehicle and building but the acting pig, what it is inside
+ * (0x4625F2), the search's keep (0x4625FA) and the flying vehicles, and every
+ * PROPOINT, DRUM and DRUM2. `pigs` are the other pigs, the acting one and a
+ * pig kept already left out; `kept` is a building or vehicle kept
+ * (lib/game/pathSearch.ts, `SearchKeep`).
  */
 export function searchRings(
   objects: readonly MapObject[],
   pigs: readonly { x: number; z: number }[],
-  inside: MapObject['id'] | null
+  inside: MapObject['id'] | null,
+  kept: MapObject['id'] | null = null
 ): SearchRing[] {
   const rings: SearchRing[] = pigs.map((pig) => ({
     x: Math.trunc(pig.x) + GRID_OFFSET,
@@ -156,7 +158,7 @@ export function searchRings(
     radius: PIG_CORNER
   }))
   for (const object of objects) {
-    if (object.id === inside) continue
+    if (object.id === inside || object.id === kept) continue
     const name = upper(object)
     const rung =
       BUILDINGS.has(name) ||

@@ -10,7 +10,7 @@
 //
 // Pure: the path object and two points in, a point out.
 
-import type { GridPoint, PathFound, PathObject } from './pathSearch'
+import type { GridPoint, PathFound, PathObject, SearchKeep } from './pathSearch'
 import { Refused, toWorld } from './pathSearch'
 
 /** The third: the float at 0x4BC6EC, 0x3EAAAAAB (the advance's 0x447EF9, the
@@ -23,14 +23,14 @@ export const found = (answer: PathFound | Refused): PathFound | null =>
 
 /**
  * The point a third of the way from `from` to `goal` along the path search's
- * answer: (4, 1) then (3, 0), `keep` the pig the search leaves unringed.
+ * answer: (4, 1) then (3, 0), `keep` what the search leaves unringed.
  * `goal` and `from` are whole world units, as the exe holds them in words.
  */
 export function thirdOfTheWay(
   paths: PathObject,
   from: { x: number; z: number },
   goal: { x: number; z: number },
-  keep: number | null
+  keep: SearchKeep
 ): { x: number; z: number } {
   const first = paths.find(goal, 4, true, keep)
   const answer = found(first) !== null ? first : paths.find(goal, 3, false, keep)

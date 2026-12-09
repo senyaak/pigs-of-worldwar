@@ -27,6 +27,7 @@ import { stillClock } from '../src/lib/game/searchClock'
 import { PIG_CORNER } from '../src/lib/game/searchMarks'
 import type { MapCells } from '../src/lib/game/mapCells'
 import { SKILL } from '../src/lib/game/skills'
+import { NO_SKILL } from '../src/lib/game/lister'
 
 /** The map's cells: open, dry and flat. */
 const OPEN: MapCells = { flags: () => 0, height: () => 0 }
@@ -262,4 +263,21 @@ test('R2: with the walk’s patch off, nothing of it runs, the first bearing inc
   // bearing, and any word the side has aimed on answers the same.
   expect(shotPoint(shipped, west, SKILL.RIFLE, memory()).point).toBeNull()
   expect(shotPoint(world({ patches: SHIPPED_PATCHES }), west, SKILL.RIFLE, memory({ aimed: 0 })).point).toBeNull()
+})
+
+test('#501: a walk for a mount left advances to the mount, and nowhere within 4096 of it', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § 0x447A50 for kinds 0x100, 0x400 and 0x10000 —
+  // the advance 0x447DC0 goes to the record's `+8` (0x447E17,
+  // 0x447E88..0x447EA6), and answers false within 4096 of it
+  // (0x447E69..0x447E85); the range test still reads the target `[ai+0x3C4]`
+  // (0x447BF8). A class-0 pig on an even count beyond 4096 of its target
+  // takes the advance (0x447CF1).
+  const walled = world({ tiles: LINE_GOALS })
+  const near = { goal: { x: 0, y: 0, z: 1000 }, keep: { mount: 50 } }
+  expect(shotPoint(walled, FAR, NO_SKILL, memory(), near).point).toBeNull()
+  // The mount 9000 off: one leg, a third of the way to it.
+  const far = { goal: { x: 0, y: 0, z: 9000 }, keep: { mount: 50 } }
+  expect(shotPoint(walled, FAR, NO_SKILL, memory(), far).point).toEqual(ADVANCED)
+  // Within 4096 of the target the skill −1 is no lob: no point (0x447C0D..0x447C22).
+  expect(shotPoint(walled, NEAR, NO_SKILL, memory(), far).point).toBeNull()
 })

@@ -28,6 +28,8 @@
 // search changes it, because the next search on the same grid (the retry,
 // the walk's own search after a chooser's) sees what this one left.
 
+import type { MapObject } from '../formats/pog'
+import type { Pig } from './game'
 import type { SearchGrid } from './searchGrid'
 import { SEARCH_BUDGET } from './searchClock'
 import type { Hundredths, SearchClock } from './searchClock'
@@ -372,7 +374,7 @@ export enum Refused {
  * other pigs and things are ringed for the search and taken off after.
  *
  * `rings` are the 0x462530 marks with the acting pig, what it is inside, the
- * pig it walks to (`[ai+0x108]`) and the flying vehicles already left out.
+ * search's keep (`[ai+0x108]`, `SearchKeep`) and the flying vehicles already left out.
  * `clock` is the battle clock the search's budget runs on; `bounds` the
  * bounds test, `exeBounds` in the core (lib/game/walkPatch.ts, `boundsFor`).
  */
@@ -412,15 +414,29 @@ export const toWorld = (point: GridPoint): { x: number; z: number } => ({
 export interface PathObject {
   /** `[path+0x20]`, `[path+0x24]`: the pig's x, z + 0x4000. */
   readonly start: GridPoint
-  /** 0x44A170(x, z, keep, nodes, reach): `keep` is the pig walked to,
-   * `[ai+0x108]`, never ringed. */
-  find(to: { x: number; z: number }, nodes: number, reach: boolean, keep: number | null): PathFound | Refused
+  /** 0x44A170(x, z, keep, nodes, reach): `keep` is `[ai+0x108]`, never
+   * ringed. */
+  find(to: { x: number; z: number }, nodes: number, reach: boolean, keep: SearchKeep): PathFound | Refused
 }
+
+/**
+ * **`[ai+0x108]`, what a search leaves unringed** besides the acting pig and
+ * what it is inside (0x4625FA, `ai/path-search.md` § The other pigs): the pig
+ * a walk goes to, or the building or vehicle a walk goes to or leaves
+ * (`ai/executor-arms.md` § The arms: 0x445080, 0x445230; 0x445145,
+ * 0x4452D5), or nothing. The field holds an object pointer, so a pig and a
+ * mount are told apart here: the battle numbers its pigs and its map's
+ * objects each from its own count.
+ */
+export type SearchKeep = { pig: Pig['id'] } | { mount: MapObject['id'] } | null
+
+/** A pig as the search's keep, or none for a pig the brain names no id. */
+export const pigKeep = (pig: { id?: Pig['id'] }): SearchKeep => (pig.id === undefined ? null : { pig: pig.id })
 
 export function createPathObject(
   grid: SearchGrid,
   start: GridPoint,
-  rings: (keep: number | null) => SearchRing[],
+  rings: (keep: SearchKeep) => SearchRing[],
   clock: SearchClock,
   bounds: BoundsTest
 ): PathObject {

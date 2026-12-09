@@ -9,17 +9,18 @@
 //
 // A shot, a blow (lib/game/blowPrice.ts), a heal (lib/game/healPrice.ts), a
 // crate (lib/game/cratePrice.ts), the late drop's list
-// (lib/game/standPrice.ts) and getting into a building or a vehicle
-// (lib/game/buildingPrice.ts, lib/game/vehiclePrice.ts) are priced. The prices
-// of every other kind are 0 here, so none of them is kept: the special kit and
-// the target once more until their own builds (#567, #594); getting out of a
-// building or a vehicle until its arms, which ask lib/game/leavePrice.ts
-// (#501) — a kept plan with no arm stops the brain.
+// (lib/game/standPrice.ts), getting into a building or a vehicle
+// (lib/game/buildingPrice.ts, lib/game/vehiclePrice.ts) and getting out of one
+// (lib/game/leavePrice.ts) are priced. The prices of every other kind are 0
+// here, so none of them is kept: the special kit and the target once more
+// until their own builds (#567, #594) — a kept plan with no arm stops the
+// brain.
 
 import type { AiWorld, Candidate, FieldPig } from './ai'
 import type { MountFact } from './ai'
 import { priceBlow } from './blowPrice'
 import { priceIntoBuilding } from './buildingPrice'
+import { priceLeaveBuilding, priceLeaveVehicle } from './leavePrice'
 import type { Seat } from './mountTerms'
 import { priceIntoVehicle } from './vehiclePrice'
 import { priceCrate } from './cratePrice'
@@ -113,6 +114,17 @@ export function thinkList(ask: ThinkAsk): Thinking {
       // `[ai+0x4F8]`: false while the shot's walk that writes it, and the
       // re-think after it, are not built (docs/facts/computer-walk.md).
       return priceIntoBuilding({ me, building: spot, seat, target, field: world.field, scriptPoint: false })
+    }
+    if (deed.kind === Kind.OutOfBuilding || deed.kind === Kind.OutOfVehicle) {
+      // The lister keeps no record without a target (`ai/rethink-no-target.md`
+      // § No record is ever kept with no target), and lists these only for a
+      // pig inside (0x441B58, 0x441C2B).
+      if (target === null) throw new Error(`a kind-${deed.kind} deed is priced with no target`)
+      if (seat === null) throw new Error(`a kind-${deed.kind} deed is priced for a pig on foot`)
+      // The scorer's second argument: the think's mask exactly the kind
+      // (0x441B7E..0x441B92, 0x441C4E..0x441C66).
+      const leave = { me, seat, target, field: world.field, alone: ask.mask === deed.kind }
+      return deed.kind === Kind.OutOfBuilding ? priceLeaveBuilding(leave) : priceLeaveVehicle(leave)
     }
     if (deed.target === null) return 0
     if (deed.kind === Kind.Blow) {
