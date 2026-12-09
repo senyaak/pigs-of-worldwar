@@ -203,6 +203,10 @@ export interface Lobs {
    * read (senyaak/pigs-disasm#275, docs/facts/weapons/airburst.md).
    */
   parked(pig: Pig['id']): boolean
+  /** …and the shot itself, or null when `parked` is false: what a reader of
+   * the pointer measures, the computer's second press among them
+   * (`ai/executor-arms.md` § 0x449E40, lib/game/battle/machineFacts.ts). */
+  parkedShot(pig: Pig['id']): Lobbed | null
   /**
    * How many are LIVE — which a sinking one is not. It cannot be set off, it
    * cannot hurt anybody, and it must not hold the turn: this is what keeps the
@@ -685,6 +689,13 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     return spent
   }
 
+  /** The shot parked on `pig` when it is a thrown one — a planted one does
+   * not count (`Lobs.parked`). */
+  const parkedShot = (pig: Pig['id']): Lobbed | null => {
+    const shot = chain.parkedOn(pig)
+    return shot === undefined || isPlanted(shot.skill) ? null : shot
+  }
+
   return {
     throwOne(pig, aim, charge, mounted) {
       const skill = pig.holding
@@ -861,10 +872,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         ended(shot)
       }
     },
-    parked(pig) {
-      const shot = chain.parkedOn(pig)
-      return shot !== undefined && !isPlanted(shot.skill)
-    },
+    parked: (pig) => parkedShot(pig) !== null,
+    parkedShot,
     live: () => flying.filter((one) => !one.doused).length,
     thrown: () => flying.filter((one) => !one.doused && !isPlanted(one.skill)).length,
     all: () => flying,
