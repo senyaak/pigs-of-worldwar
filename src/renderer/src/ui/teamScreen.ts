@@ -137,6 +137,7 @@ export function initTeamScreen(handlers: {
     canvas: byId<HTMLCanvasElement>('team-screen'),
     title: TITLE_TEXT,
     count: NATIONS,
+    scroll: null,
     // Record 3 switches the pig display on, in its selection change
     // (0x427E0F..0x427E3A, `frontend/multi-player-rows.md`).
     pig: true,

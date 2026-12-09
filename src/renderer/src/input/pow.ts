@@ -492,6 +492,9 @@ declare global {
       /** MISSION SELECT — the completed missions and their PP records
        * (ui/missionSelect.ts). */
       missionSelect?: BarScreenView
+      /** CHEAT LEVEL SELECT — record 44, the seven boxes of the scrolling
+       * list; `selected` is the cursor (ui/cheatLevelSelect.ts). */
+      cheatLevelSelect?: BarScreenView
       /** PLAY TRAINING MISSION? — YES over NO (ui/confirmBox.ts). */
       askTraining?: BarScreenView
       /** REALLY QUIT? — record 24, YES over NO (ui/confirmBox.ts). */

@@ -224,22 +224,45 @@ export interface KindTwoRow {
   shade: Shade
 }
 
+/**
+ * A list that SCROLLS past the kind's boxes — CHEAT LEVEL SELECT's, record 44
+ * (`frontend/cheat-mission-select.md`). The selection routine holds the
+ * record's row on one box and folds every move into a cursor of its own
+ * (0x427D96..0x427DF1), so the reel, the lamp and the frame stay parked on
+ * that box and the WORDS move under them.
+ */
+export interface KindTwoScroll {
+  /** How many items the list holds. */
+  items: number
+  /** The box the lit item always stands in — the pinned row. */
+  pin: number
+  /** Where the cursor stands when the screen arrives. */
+  open(): number
+  /** Where one press up (−1) or down (+1) takes the cursor. */
+  step(cursor: number, by: number): number
+}
+
 /** What a kind-2 RECORD brings to the kind. */
 export interface KindTwoRecord {
   canvas: HTMLCanvasElement
   /** fetext: the record's title. */
   title: number
-  /** The record's item count. */
+  /** The record's item count — for a scrolling list, the boxes it is drawn
+   * in. */
   count: number
-  /** What every row prints, and in which shade, while `lit` is lit. */
+  /** What every row prints, and in which shade, while `lit` is lit — for a
+   * scrolling list `lit` is the cursor and a row is a box. */
   rows(lit: number): KindTwoRow[]
+  /** The record's scrolling list, or null where every item has a box of its
+   * own (records 3 and 16). */
+  scroll: KindTwoScroll | null
   /** Whether the record switches the pig display `[0x513038]` on — record 3
    * does, record 16 never (`docs/facts/menu.md`). */
   pig: boolean
   /** Drawn straight after the backdrop, under every piece of the console —
    * record 3's pig on its turntable, `drop` pixels below its rest. */
   underlay(context: CanvasRenderingContext2D, art: SpriteSet, drop: number): void
-  /** The lit row moved to `row`. */
+  /** The lit row — the cursor, on a scrolling list — moved to `row`. */
   onStep(row: number): void
   /** SELECT on `row`: where to go once the screen has left, or null to stay. */
   choose(row: number): (() => void) | null
@@ -294,8 +317,22 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
   /** The name band, whose one-frame-in-six wobble is its own frame. */
   const band = widget(0)
   let leaving: (() => void) | null = null
+  const scroll = record.scroll
+  /** On a scrolling list, the item a click asked for: the cursor walks to it
+   * an item a tick and chooses it on arrival — the remake's pointer, below. */
+  let target: number | null = null
 
   const step = (by: number): void => {
+    if (scroll !== null) {
+      selection = scroll.step(selection, by)
+      // The row stays pinned: the reel is asked for the frame it already
+      // stands on, and the lamp's script starts again — the kind's tail on
+      // every move (0x427E42..0x427E64). Nothing walks, so nothing clicks.
+      reel.goTo(scroll.pin * FRAMES_PER_ROW)
+      lamp.play(LAMP_BLINK)
+      record.onStep(selection)
+      return
+    }
     const next = (selection + by + record.count) % record.count
     if (next === selection) return
     selection = next
@@ -324,6 +361,7 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
 
   controller.onAction((action) => {
     if (!visible) return
+    if (action === 'menuUp' || action === 'menuDown') target = null
     if (action === 'menuUp') step(-1)
     else if (action === 'menuDown') step(1)
     else if (action === 'menuSelect') choose()
@@ -352,9 +390,37 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
         }
       }),
     // Choosing rides the light: the click queues (ui/mouseRows.ts) and lands
-    // in `advance` when the reel's walk arrives at the row.
-    () => {}
+    // in `advance` when the reel's walk arrives at the row. A scrolling list
+    // has no light to walk — the lit box never moves — so a click there names
+    // the ITEM under it instead, and the cursor walks to that.
+    (row) => {
+      if (scroll === null || row < 0) return
+      const item = selection - scroll.pin + row
+      if (item >= 0 && item < scroll.items) target = item
+    }
   )
+
+  // …and the wheel is UP and DOWN on a scrolling list, the pointer's way
+  // through the items no box shows, as on CONTROLLER SETUP. None of the
+  // pointer is the exe's, which has none (`docs/facts/menu.md`).
+  canvas.addEventListener('wheel', (event) => {
+    if (!visible || scroll === null) return
+    event.preventDefault()
+    target = null
+    step(event.deltaY > 0 ? 1 : -1)
+  })
+
+  /** A scrolling list follows a clicked item an item a tick, as a held key
+   * would, and chooses it once it is lit and the screen has come to rest. */
+  const followTarget = (): void => {
+    mouse.clear()
+    if (target === null) return
+    if (target !== selection) step(target > selection ? 1 : -1)
+    else if (driveOn.phase() === 'here') {
+      target = null
+      choose()
+    }
+  }
 
   /**
    * A line in one of the exe's boxes: centred across it with its TOP at the
@@ -490,8 +556,9 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     // The pointer moves the light one row a tick, exactly as a held key would
     // — never a jump, or the reel would be asked for a frame it cannot walk to
     // in time and the emblem would tear through five rows at once.
-    const hovered = mouse.hovered()
-    if (hovered >= 0) {
+    const hovered = scroll === null ? mouse.hovered() : -1
+    if (scroll !== null) followTarget()
+    else if (hovered >= 0) {
       if (hovered === selection) {
         const clicked = mouse.clicked()
         mouse.clear()
@@ -571,8 +638,14 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     enter() {
       visible = true
       driveOn.restart()
-      selection = 0
+      selection = scroll === null ? 0 : scroll.open()
+      target = null
       reel.set(0)
+      // The arrival's own selection call (0x42A4F6..0x42A502) aims the reel at
+      // the record's row from the frame the generic enter left it on: a
+      // scrolling list's pinned row is a walk, five frames a box, which lands
+      // with the reel's click.
+      if (scroll !== null) reel.goTo(scroll.pin * FRAMES_PER_ROW)
       lamp.set(0)
       band.set(0)
       leaving = null

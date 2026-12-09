@@ -89,6 +89,7 @@ export function initMultiPlayer(handlers: {
     canvas: byId<HTMLCanvasElement>('mp-screen'),
     title: MULTI_PLAYER_TITLE,
     count: ROW_COUNT,
+    scroll: null,
     rows: (lit) =>
       multiPlayerRows(SLOTS, lit).map((row) => ({
         text: read(row),
