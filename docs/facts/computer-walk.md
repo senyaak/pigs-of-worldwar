@@ -408,7 +408,7 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   ([#574](https://github.com/senyaak/pigs-of-worldwar/issues/574)).
 - `[gap]` The other three places that run these arms with a shot's record are
   not built: the roof test of a shot from inside a building or a vehicle
-  (0x44596B..0x445990, 0x4459B3..0x4459D7; @ISSUE-1@) and the fire's
+  (0x44596B..0x445990, 0x4459B3..0x4459D7; senyaak/pigs-of-worldwar#897) and the fire's
   get-out for a gun that does not turn (0x448C72..0x448C94;
   [#574](https://github.com/senyaak/pigs-of-worldwar/issues/574)).
 
