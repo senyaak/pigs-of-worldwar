@@ -99,7 +99,7 @@ export interface AttackParts {
   /**
    * 57 SPECIAL OPS and 58 AIR STRIKE: the press puts the point down where
    * the targeting view looks and fires at once (0x493F93,
-   * lib/game/homingAim.ts) — 58's call runs its own fuse and clip
+   * lib/game/homingAim.ts) — 58's call has no fuse and runs its own clip
    * (lib/game/airStrike.ts), 57's airlift goes in the same frame
    * (lib/game/specialOps.ts). Absent in a spec that never holds either.
    */
