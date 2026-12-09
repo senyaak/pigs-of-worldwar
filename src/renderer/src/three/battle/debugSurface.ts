@@ -407,6 +407,11 @@ export const exposeDebug = (core: SceneCore): void => {
         return { x: at.x, y: at.y, z: at.z }
       })
     },
+    groundOnScreen: (points) =>
+      points.map((point) => {
+        const at = root.localToWorld(new THREE.Vector3(point.x, point.y, point.z)).project(host.camera)
+        return { x: at.x, y: at.y, z: at.z }
+      }),
     asClass: (pigClass) => {
       game.currentPig.pigClass = pigClass
     },

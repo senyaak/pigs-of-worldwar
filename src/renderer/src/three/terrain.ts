@@ -41,9 +41,14 @@ const SHADE_TO_LINEAR = Float32Array.from({ length: 256 }, (_, i) => {
   return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
 })
 
-/** Two triangles: ACB + BCD, counter-clockwise when seen from up (-Y in the
- * game's Y-down space), matching the models' convention. */
-export const TILE_TRIANGLES = [0, 2, 1, 1, 2, 3]
+/** Two triangles sharing the diagonal from the low corner to the far one,
+ * (x0, z0)–(x0 + 512, z0 + 512), the split the library draws a cell with:
+ * `0x1000A910` emits the quad it is handed as A B C, C D A, and the draw loop
+ * hands it the far record first and the low one third (0x10003877,
+ * 0x1000396D..0x10003975; the records' own x and z, `afSetMap` 0x100024FD..
+ * 0x10002514), `terrain/notes.md`. Counter-clockwise when seen from up (-Y in
+ * the game's Y-down space), matching the models' convention. */
+export const TILE_TRIANGLES = [0, 2, 3, 0, 3, 1]
 
 /** Where one tile is DRAWN: its four corners in game space, in `TILE_CORNERS`'
  * order, and the linear shade the ground gives each. */

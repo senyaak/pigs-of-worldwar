@@ -328,6 +328,9 @@ export interface DebugParts {
   /** Where a tile's four corners land in the picture, in clip space: x and y −1..1
    * across the canvas, y up. What a paint check needs to know where to look. */
   tileOnScreen: (col: number, row: number) => { x: number; y: number; z: number }[] | null
+  /** Where points of the game's space land in the picture, in the same clip
+   * space: for a paint check that looks inside a tile, not only at its corners. */
+  groundOnScreen: (points: { x: number; y: number; z: number }[]) => { x: number; y: number; z: number }[]
   /** Make the acting pig this class, for what a class is gated on. */
   asClass: (pigClass: number) => void
   /** The dashboard's map from the side it is drawn for (lib/game/scanner.ts). */
@@ -671,6 +674,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * mine is hidden unless a pig near it has the class to see one. */
       mineGround: () => parts.mineGround(),
       tileOnScreen: (col: number, row: number) => parts.tileOnScreen(col, row),
+      groundOnScreen: (points: { x: number; y: number; z: number }[]) => parts.groundOnScreen(points),
       asClass: (pigClass: number) => parts.asClass(pigClass),
       map: () => parts.map(),
       minesTripped: () => parts.minesTripped(),

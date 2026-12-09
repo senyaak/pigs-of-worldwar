@@ -56,10 +56,9 @@ import { fromExeY, toExeY } from './terrain'
  *
  * `[gap]` The exe takes `Map::SampleHeight`'s answer there as a whole number
  * (0x49E52E), its own integer sums (lib/game/mapCells.ts `sampleHeight`); the
- * remake asks its own plane, which splits a tile along the other diagonal
- * from the exe's sampler (#491), so the two disagree inside a tile by far
- * more than a whole step. Taken whole once the ground is the sampler's
- * (#518, after #491).
+ * remake asks its own plane — the sampler's triangles since #491, in real
+ * numbers rather than its floored sums, so the two differ by under 4 of the
+ * exe's units. Taken whole in #518.
  */
 export function probesBody(at: HullFootprint, lean: HullTilt, shape: HullShape, ground: Ground): number {
   const rotate = leanBasis(at.turn, lean)
