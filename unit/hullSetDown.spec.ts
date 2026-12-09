@@ -264,7 +264,7 @@ test.describe('R1 (#518) the height under a probe is the exe’s whole number', 
   })
 
   test('WHEN the sampler’s answer is past 16 bits THEN it is read as its signed low word', { tag: '@nodata' }, () => {
-    // exe: 0x49E52E — `movsx edx, ax`: only the low 16 bits of the sampler's
+    // exe: 0x49E52E — a signed word read: only the low 16 bits of the sampler's
     // answer, signed. A vertex 20000 up is 40000 of the exe's units, read as
     // 40000 − 65536 = −25536: the ground 12768 of ours DOWN, Y-down positive.
     // No map that places a ground vehicle reaches it (docs/facts/vehicles.md).
