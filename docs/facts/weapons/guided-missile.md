@@ -25,7 +25,13 @@ it (`three/battle/watch.ts`).
   building, a vehicle, a prop or a crate, in both handlers (0x437F37,
   0x438481; `weapons/missiles.md` § Meeting the ground, a body or a blast) —
   or by itself after 750 frames and up to seven more (0x436AB0), thirty
-  seconds at the exe's frame: seventy-five points at the core over 2048,
+  seconds at the exe's frame. The fuse is state 4's last test, after the
+  frame's move and the velocity: it only sets state 6 (0x436AC4), and the
+  burst comes the next frame, when the physics has moved it once more and
+  state 6's arm finishes it (0x43614C, deleted at 0x4A8985) — one movement,
+  249, past where the fuse ran out; a FIRE press in between is turned away
+  as for a blast's state 6 (`step` and `ending` in `lib/game/guided.ts`).
+  The burst: seventy-five points at the core over 2048,
   force 5200, effect 0x48 (0x433133). The touch itself gives nothing: a pig
   turns kind 34 away (0x478735..0x478756), and the rest take only the blast;
   a crate still under its canopy drops (0x4665B1..0x46664E). Its firer is

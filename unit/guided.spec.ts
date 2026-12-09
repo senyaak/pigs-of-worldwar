@@ -323,6 +323,41 @@ test('#409 R2 what it reports it MOVED by is the velocity the frame before set',
   }
 })
 
+test('#409 the fuse runs out after the frame has moved it, and it bursts one movement further on', { tag: '@nodata' }, () => {
+  const [pig] = field({ x: 0, z: 0 })
+  // Roll 0: the fuse is row +0x18's 750 and nothing more (0x43207A..0x432095).
+  const { guided, frame, blasts } = rig([pig])
+  // Level, so nothing but the fuse ends it.
+  guided.launch(pig, 0)
+  for (let k = 0; k < FUSE_FRAMES; k++) frame()
+  const before = guided.state().missile!
+  expect(before.timer).toBe(FUSE_FRAMES)
+  // The frame the timer passes the fuse. exe: 0x4A8945 before 0x4A8982 — the
+  // world step's physics moves it first; then the update counts the timer
+  // (0x436944), state 4 sets the velocity (0x436AAB), and the fuse
+  // (0x436AB0..0x436AC4) only sets state 6 and returns. The walk keeps it:
+  // it deletes on `[+0x31]` (0x4A8985), which only state 6's own arm sets.
+  frame()
+  const fused = guided.state().missile!
+  expect(fused.timer).toBe(FUSE_FRAMES + 1)
+  expect(Math.hypot(fused.x - before.x, fused.y - before.y, fused.z - before.z)).toBeCloseTo(LAUNCH_SPEED, 6)
+  expect(blasts()).toEqual([])
+  // exe: 0x435BB3 — the hand-detonate turns state 6 away.
+  expect(guided.detonate()).toBe(false)
+  // The next frame. exe: 0x4A8945 — the physics moves it once more, by the
+  // velocity the fuse's frame set; then the update's state 6 arm sets
+  // `[+0x31]` (0x43614C, table 0x436DA0 entry 6) and the walk deletes it
+  // (0x4A8985): its destructor bursts it where that move left it (0x433133).
+  frame()
+  expect(guided.live()).toBe(false)
+  expect(blasts()).toHaveLength(1)
+  const at = (blasts()[0] as { at: { x: number; y: number; z: number } }).at
+  expect(at.x).toBeCloseTo(fused.x + fused.vx, 6)
+  expect(at.y).toBeCloseTo(fused.y + fused.vy, 6)
+  expect(at.z).toBeCloseTo(fused.z + fused.vz, 6)
+  expect(Math.hypot(at.x - fused.x, at.y - fused.y, at.z - fused.z)).toBeCloseTo(LAUNCH_SPEED, 6)
+})
+
 test('R1 the stick turns it by half its bytes: +Y/2 on the pitch, −X/2 on the yaw', { tag: '@nodata' }, () => {
   // exe: weapons/missiles.md, frontend/analog-input.md, 0x4947FB..0x494831 —
   // each byte halved, rounded toward zero; 0x494900..0x494915 the
@@ -460,7 +495,9 @@ test('the nose never goes vertical: the turn that would take it there is refused
 
 test('it goes off by itself after 750 frames — and up to seven more', { tag: '@nodata' }, () => {
   // exe: weapons/missiles.md, 0x436AB0 — state 6 once the timer is past
-  // [+0xB8], row +0x18 plus `rand & 7`.
+  // [+0xB8], row +0x18 plus `rand & 7`: on frame fuse + 1. The update after
+  // that finishes it — state 6's arm sets `[+0x31]` (0x43614C) and the walk
+  // deletes it (0x4A8985) — so it is gone on frame fuse + 2.
   for (const [roll, jitter] of [
     [0, 0],
     [0.999, FUSE_JITTER]
@@ -469,7 +506,7 @@ test('it goes off by itself after 750 frames — and up to seven more', { tag: '
     const { guided, frame, blasts } = rig([pig], { roll })
     guided.launch(pig, AIM_45)
     const frames = flyOut(frame, () => guided.live(), 2000)
-    expect(frames).toBe(FUSE_FRAMES + jitter + 1)
+    expect(frames).toBe(FUSE_FRAMES + jitter + 2)
     // exe: 0x433133 — effect 0x48.
     expect(blasts()).toEqual([expect.objectContaining({ effect: GUIDED_EFFECT_ID })])
   }
