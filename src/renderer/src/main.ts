@@ -13,6 +13,7 @@ import { initControllerSetup } from './ui/controllerSetup'
 import { initCredits } from './ui/credits'
 import { initLoadScreen } from './ui/loadScreen'
 import { initMissionSelect } from './ui/missionSelect'
+import { initCheatLevelSelect } from './ui/cheatLevelSelect'
 import { REALLY_QUIT, REALLY_QUIT_APP, TRAINING, initConfirmBox } from './ui/confirmBox'
 import { initPigMap } from './ui/pigMap'
 import { initBriefing } from './ui/briefing'
@@ -50,6 +51,7 @@ import {
   type Medals
 } from '../../lib/game/save'
 import { isTrainingGround } from '../../lib/game/tutorial'
+import { NAUGHTY_PIGS_TEXT, cheatPick, isNaughtyPigs } from '../../lib/game/cheatLevelSelect'
 import { PROVING_GROUND } from '../../lib/game/provingGround'
 import { costOf, promotionsFrom } from '../../lib/game/ranks'
 import { promote as promotePig, renamePig, swapPigs } from '../../lib/game/promotion'
@@ -76,6 +78,7 @@ type View =
   | 'credits'
   | 'load'
   | 'missions'
+  | 'cheat'
   | 'ask'
   | 'reallyquit'
   | 'quitapp'
@@ -101,6 +104,7 @@ const panels: Record<View, HTMLElement[]> = {
   credits: [byId('credits')],
   load: [byId('load')],
   missions: [byId('missions')],
+  cheat: [byId('cheat')],
   ask: [byId('ask')],
   reallyquit: [byId('reallyquit')],
   quitapp: [byId('quitapp')],
@@ -532,11 +536,23 @@ const ask = initConfirmBox(TRAINING, {
 // it is the arm's general case: record 24 is none of the five it names, and
 // the squad under it carries no overlay link, so ESC goes to record 1 as YES
 // does (0x47ED2B → 0x47ED5F, `frontend/escape-and-pause.md`).
+//
+// ESC on CHEAT LEVEL SELECT opens the same box (0x47ECE1), and NO goes back to
+// the screen it was opened from: the ESC arm's navigation back-links the box
+// to the record it left (0x42DE40, `frontend/escape-and-pause.md`), so NO is
+// the cheat's list again, opened anew on the campaign's position.
+let quitFrom: 'player' | 'cheat' = 'player'
 const reallyQuit = initConfirmBox(REALLY_QUIT, {
   onYes: () => show('menu'),
-  onNo: () => toSquad(),
+  onNo: () => (quitFrom === 'cheat' ? toCheat() : toSquad()),
   onBack: () => show('menu')
 })
+/** ESC on a record whose ESC asks REALLY QUIT? — the squad or the cheat. */
+const askReallyQuit = (from: typeof quitFrom): void => {
+  quitFrom = from
+  show('reallyquit')
+  void reallyQuit.load()
+}
 
 // REALLY QUIT APP? — record 43, which QUIT APPLICATION and ESC on the main
 // menu open (0x47ECFC). YES is action 1 to record 42, kind 19, whose KIND is
@@ -622,6 +638,36 @@ const loadScreen = initLoadScreen({
   onBack: () => show('oneplayer')
 })
 
+// CHEAT LEVEL SELECT — record 44, what START MISSION opens for a team named
+// NAUGHTY PIGS (ui/cheatLevelSelect.ts). SELECT moves the campaign to the
+// chosen position and launches it the way START MISSION launches the next
+// one: the launch reads the map off the cursor and writes the cursor into the
+// position byte (0x41A2D5..0x41A2F7), and the mission chain then runs as for
+// any position — the world map from position 1 on, the training ground's own
+// page at 0. ESC asks REALLY QUIT? (0x47ECE1).
+const cheatLevelSelect = initCheatLevelSelect({
+  position: () => {
+    const save = campaign.current()
+    if (save) return save.position
+    // START MISSION needs a campaign to open this, so there is always one.
+    console.warn('CHEAT LEVEL SELECT opened with no campaign: the list opens on its first row')
+    return 0
+  },
+  onPick: (position) => {
+    void campaign
+      .amend((save) => {
+        const moved = cheatPick(save, position, new Date().toISOString())
+        return moved === save ? null : moved
+      })
+      .then(() => startMission())
+  },
+  onBack: () => askReallyQuit('cheat')
+})
+function toCheat(): void {
+  show('cheat')
+  void cheatLevelSelect.load()
+}
+
 // MISSION SELECT: replay a completed mission for its PROPOINT record
 // (ui/missionSelect.ts). Reached from the squad screen; BACK is the squad.
 const missionSelect = initMissionSelect({
@@ -685,6 +731,15 @@ const playerScreen = initPlayerScreen({
   onStart: () => {
     const save = campaign.current()
     if (!save) return
+    // A team named NAUGHTY PIGS gets the level select instead, PLAY TRAINING
+    // MISSION? included: the name compare on entering the squad raises the
+    // flag (0x42B1F0, 0x42B253) and START MISSION's arm tests it after the
+    // position, so the flag wins (0x42C10E..0x42C12A). The name cannot change
+    // while the squad stands, so the save's name is the flag.
+    if (isNaughtyPigs(save.name, feText(NAUGHTY_PIGS_TEXT))) {
+      toCheat()
+      return
+    }
     if (save.position === 0) {
       show('ask')
       void ask.load()
@@ -700,10 +755,7 @@ const playerScreen = initPlayerScreen({
   // MENU — where `[play]` remembered ESC landing: "если на экране отряда
   // нажать esc надо возвращаться на главное меню." It used to hand over to
   // the NAME screen, which came up black.
-  onBack: () => {
-    show('reallyquit')
-    void reallyQuit.load()
-  },
+  onBack: () => askReallyQuit('player'),
   promote: (slot) => {
     const save = campaign.current()
     const pig = save?.squad[slot]
@@ -805,6 +857,7 @@ const screens = {
   credits,
   load: loadScreen,
   missions: missionSelect,
+  cheat: cheatLevelSelect,
   ask,
   reallyquit: reallyQuit,
   quitapp: reallyQuitApp,
@@ -881,6 +934,7 @@ if (window.pow) {
   window.pow.credits = { ...view(credits), phase: credits.phase, scroll: credits.scroll, drawn: credits.drawn }
   window.pow.loadScreen = view(loadScreen)
   window.pow.missionSelect = view(missionSelect)
+  window.pow.cheatLevelSelect = view(cheatLevelSelect)
   window.pow.askTraining = view(ask)
   window.pow.reallyQuit = view(reallyQuit)
   window.pow.reallyQuitApp = view(reallyQuitApp)
