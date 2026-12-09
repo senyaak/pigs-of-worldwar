@@ -2,10 +2,12 @@
 //
 // The press is the targeting view's (lib/game/homingAim.ts): it puts the
 // strike down where the view looks and fires at once (0x493F93,
-// `weapons/fire/airstrike-press.md`). What the fire sets going is the shape the
-// SHOCKWAVE's has (lib/game/shockwave.ts), read in the same places:
+// `weapons/fire/airstrike-press.md`). What the fire sets going:
 //
-// - the ten-frame fuse `Pig::Fire` lights;
+// - no fuse: `Pig::Fire`'s arm for 58..62, 0x469579, calls `Pig::Attack` in
+//   the press itself, and `Pig::Attack` clears the fuse flag first
+//   (0x46961B; `objects/airship.md`, senyaak/pigs-disasm#284) — unlike the
+//   SHOCKWAVE's and the MEDIC's ten frames (lib/game/shockwave.ts);
 // - `Pig::Attack` (0x469610) spends the slot, puts the attack clip on — 80
 //   (lib/game/weapons.ts) — and its arm for 58, 0x469BC9, whistles: `P_WHISTL`
 //   at volume 90 and a pitch of 100 + (rand & 15);
@@ -22,7 +24,6 @@ import type { ClipTiming } from './clips'
 import type { Emit } from './events'
 import type { Pig } from './game'
 import { amountOf, spend } from './inventory'
-import { FIRE_FUSE } from './shot'
 import { SKILL } from './skills'
 import type { StrikeOrder } from './targeting'
 import { weaponOf } from './weapons'
@@ -35,13 +36,14 @@ export interface AirStrikeWorld {
 }
 
 export interface AirStrike {
-  /** The press put a strike down (`order`): the fuse is lit. False while one
-   * is already under way. */
+  /** The press put a strike down (`order`): `Pig::Attack` runs at once — the
+   * slot spent, clip 80 on, the whistle. False while one is already under
+   * way. */
   begin(pig: Pig, order: StrikeOrder): boolean
-  /** Whether a call is under way — the fuse or the clip. The pig is committed
+  /** Whether a call is under way — its clip is playing. The pig is committed
    * for the whole of it. */
   running(): boolean
-  /** Count the fuse and the clip down, and send the airship at the end. */
+  /** Count the clip down, and send the airship at its end. */
   update(delta: number): void
   /** A new turn, or a warp. A call cut short still sends its airship: the
    * press was answered, the rule the other gestures follow. */
@@ -49,9 +51,9 @@ export interface AirStrike {
 }
 
 export function createAirStrike(world: AirStrikeWorld, emit: Emit): AirStrike {
-  let pending: { pig: Pig; order: StrikeOrder; stage: 'fuse' | 'clip'; left: number } | null = null
+  let pending: { pig: Pig; order: StrikeOrder; left: number } | null = null
 
-  /** The fuse is out: `Pig::Attack` spends the slot, puts the clip on, and
+  /** `Pig::Attack`, in the press: it spends the slot, puts the clip on, and
    * the pig whistles. */
   const attack = (pig: Pig): number => {
     spend(pig.carrying, SKILL.AIR_STRIKE)
@@ -70,30 +72,24 @@ export function createAirStrike(world: AirStrikeWorld, emit: Emit): AirStrike {
 
   const finish = (): void => {
     if (!pending) return
-    const { pig, order, stage } = pending
+    const { pig, order } = pending
     pending = null
-    if (stage === 'fuse') attack(pig)
     send(pig, order)
   }
 
   return {
     begin(pig, order) {
       if (pending) return false
-      pending = { pig, order, stage: 'fuse', left: FIRE_FUSE }
+      pending = { pig, order, left: attack(pig) }
       return true
     },
     running: () => pending !== null,
     update(delta) {
       if (!pending) return
+      // A world with no clips to time (a bare spec) has no clip to wait for:
+      // the airship goes on the first update.
       pending.left -= delta
       if (pending.left > 0) return
-      if (pending.stage === 'fuse') {
-        const over = -pending.left
-        pending.stage = 'clip'
-        pending.left = attack(pending.pig) - over
-        // A world with no clips to time (a bare spec) has no clip to wait for.
-        if (pending.left > 0) return
-      }
       finish()
     },
     reset: finish
