@@ -85,20 +85,28 @@ interface Ink {
   bottom: number
 }
 
+/** A pixel of the canvas, `[x, y]`. */
+type Pixel = [number, number]
+
+/** The pieces `inkOf` can push off the canvas: the title's box, or the letter
+ * grid's (`pow.screen.layout.name`). */
+type Part = 'title' | 'grid'
+
 /**
- * Where the TITLE is painted: the canvas with the title on, against the same
- * canvas with the title's box pushed off it, and the pixels that differ are
- * the title's. A frontend particle passing through would differ too, so a
- * reading is only taken while the particle list is empty — null otherwise,
- * and the caller polls again.
+ * Where `part` is painted: the canvas with it on, against the same canvas
+ * with its box pushed off it, and the pixels that differ are its. A frontend
+ * particle passing through would differ too, so a reading is only taken while
+ * the particle list is empty — null otherwise, and the caller polls again.
  */
-const titleInk = (page: import('@playwright/test').Page): Promise<Ink | null> =>
-  page.evaluate(async () => {
+const inkOf = (page: import('@playwright/test').Page, part: Part): Promise<Pixel[] | null> =>
+  page.evaluate(async (which) => {
     const pow = (
       window as unknown as {
         pow: {
           frontendParticles: { counts(): { puffs: number; sparks: number; sparkles: number } }
-          screen: { layout: { name: { text: { title: { x: number } } } } }
+          screen: {
+            layout: { name: { text: { title: { x: number } }; grid: { x: number } } }
+          }
         }
       }
     ).pow
@@ -111,30 +119,65 @@ const titleInk = (page: import('@playwright/test').Page): Promise<Ink | null> =>
       const counts = pow.frontendParticles.counts()
       return counts.puffs + counts.sparks + counts.sparkles === 0
     }
-    const title = pow.screen.layout.name.text.title
-    const home = title.x
+    const layout = pow.screen.layout.name
+    const box = which === 'title' ? layout.text.title : layout.grid
+    const home = box.x
     await painted()
     if (!quiet()) return null
     const on = context.getImageData(0, 0, canvas.width, canvas.height).data
-    title.x = -10000
+    box.x = -100000
     await painted()
     const stillQuiet = quiet()
     const off = context.getImageData(0, 0, canvas.width, canvas.height).data
-    title.x = home
+    box.x = home
     if (!stillQuiet) return null
-    const ink = { left: canvas.width, right: -1, top: canvas.height, bottom: -1 }
+    const pixels: [number, number][] = []
     for (let y = 0; y < canvas.height; y++) {
       for (let x = 0; x < canvas.width; x++) {
         const i = (y * canvas.width + x) * 4
         if (on[i] === off[i] && on[i + 1] === off[i + 1] && on[i + 2] === off[i + 2]) continue
-        ink.left = Math.min(ink.left, x)
-        ink.right = Math.max(ink.right, x)
-        ink.top = Math.min(ink.top, y)
-        ink.bottom = Math.max(ink.bottom, y)
+        pixels.push([x, y])
       }
     }
-    return ink.right < 0 ? null : ink
-  })
+    return pixels.length === 0 ? null : pixels
+  }, part)
+
+/** The rectangle `pixels` fill. */
+const boundsOf = (pixels: Pixel[]): Ink => {
+  const ink = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity }
+  for (const [x, y] of pixels) {
+    ink.left = Math.min(ink.left, x)
+    ink.right = Math.max(ink.right, x)
+    ink.top = Math.min(ink.top, y)
+    ink.bottom = Math.max(ink.bottom, y)
+  }
+  return ink
+}
+
+/** Where runs of inked coordinates start: `values` sorted, a new run wherever
+ * a gap of more than `gap` opens. */
+const runStarts = (values: number[], gap: number): number[] => {
+  const sorted = [...new Set(values)].sort((a, b) => a - b)
+  return sorted.filter((value, i) => i === 0 || value - sorted[i - 1] > gap)
+}
+
+/** Polls `inkOf` until a frame with no particle on it gives a reading. */
+const readInk = async (page: import('@playwright/test').Page, part: Part): Promise<Pixel[]> => {
+  let ink: Pixel[] | null = null
+  await expect
+    .poll(
+      async () => {
+        ink = await inkOf(page, part)
+        return ink !== null
+      },
+      // The screen's sparkles come and go on their own clock, and a reading
+      // needs two quiet frames running; five seconds has missed them all.
+      { message: `a frame of the name screen with no particle on it, for the ${part}`, timeout: 20_000 }
+    )
+    .toBe(true)
+  if (ink === null) throw new Error(`no reading of the ${part}`)
+  return ink
+}
 
 test('the title is painted in the exe’s own box, centred on 317.5 with its top at 21', async ({ app }) => {
   const { page } = app
@@ -146,18 +189,7 @@ test('the title is painted in the exe’s own box, centred on 317.5 with its top
   await expect(page.locator('#name')).toBeVisible()
   await settled(page)
 
-  let ink: Ink | null = null
-  await expect
-    .poll(
-      async () => {
-        ink = await titleInk(page)
-        return ink !== null
-      },
-      { message: 'a frame of the name screen with no particle on it' }
-    )
-    .toBe(true)
-  if (ink === null) throw new Error('no reading of the title')
-  const read: Ink = ink
+  const read = boundsOf(await readInk(page, 'title'))
   // exe: frontend/title-origin.md, frontend/name-entry.md § The title — kind
   // 0's arm prints in its own box (208, 36) 600 wide at the origin
   // (0, [0x51296C]), 0x428754..0x428772, which folds at rest to x 130..505,
@@ -167,6 +199,63 @@ test('the title is painted in the exe’s own box, centred on 317.5 with its top
   expect(Math.abs((read.left + read.right + 1) / 2 - 317.5)).toBeLessThanOrEqual(2)
   expect(read.top).toBeGreaterThanOrEqual(21)
   expect(read.top).toBeLessThanOrEqual(23)
+  expect(app.errors()).toEqual([])
+})
+
+test('the grid is painted ten across and five down from (225, 174), the keys at x 389', async ({ app }) => {
+  const { page } = app
+  await choose(page, 'ONE PLAYER')
+  await expect(page.locator('#oneplayer')).toBeVisible()
+  await choose(page, 'NEW GAME', 'onePlayer')
+  await expect(page.locator('#team')).toBeVisible()
+  await choose(page, FIRST_ARMY, 'teamScreen')
+  await expect(page.locator('#name')).toBeVisible()
+  await settled(page)
+
+  const ink = await readInk(page, 'grid')
+  const whole = boundsOf(ink)
+  // exe: frontend/name-entry.md § Folded to the screen (name-grid.py) — at
+  // rest the first letter's pen is (225, 174), the two icons are blitted at
+  // (389, 172) and (389, 206) and OK printed at (389, 242); the last row,
+  // 8 and 9, at y 310. A glyph's ink can start a pixel or two inside its cell,
+  // and an icon inside its sprite, so each edge is held to a few pixels.
+  expect(whole.left).toBeGreaterThanOrEqual(225)
+  expect(whole.left).toBeLessThanOrEqual(227)
+  expect(whole.top).toBeGreaterThanOrEqual(172)
+  expect(whole.top).toBeLessThanOrEqual(176)
+  expect(whole.bottom).toBeGreaterThanOrEqual(320)
+  expect(whole.bottom).toBeLessThanOrEqual(326)
+
+  // The LETTERS are everything left of the keys' column, which starts at 389.
+  const letters = ink.filter(([x]) => x < 389)
+  const keys = ink.filter(([x]) => x >= 389)
+  // exe: frontend/name-entry.md § The layout, 0x43143B, 0x4314FB — rows 34
+  // apart: five bands of letters from 174, each starting within the first
+  // rows of its cell.
+  const rows = runStarts(letters.map(([, y]) => y), 4)
+  expect(rows).toHaveLength(5)
+  rows.forEach((top, row) => {
+    expect(top - (174 + 34 * row)).toBeGreaterThanOrEqual(0)
+    expect(top - (174 + 34 * row)).toBeLessThanOrEqual(2)
+  })
+  // exe: frontend/name-entry.md § The shape and § The layout,
+  // 0x4313B6..0x431409, 0x43148C..0x4314BA — ten letters across the first
+  // row, cells 16 apart from 225, each glyph centred in its 7-wide cell.
+  const firstRow = letters.filter(([, y]) => y < 174 + 34 - 4)
+  const columns = runStarts(firstRow.map(([x]) => x), 3)
+  expect(columns).toHaveLength(10)
+  columns.forEach((left, column) => {
+    expect(left - (225 + 16 * column)).toBeGreaterThanOrEqual(0)
+    expect(left - (225 + 16 * column)).toBeLessThanOrEqual(3)
+  })
+  // exe: frontend/name-entry.md § The layout, 0x431520..0x431610 — the keys'
+  // column at x 389, three tall: DELETE, SPACE and the word OK, one to each of
+  // the first three rows.
+  const keysAt = boundsOf(keys)
+  expect(keysAt.left).toBeLessThanOrEqual(391)
+  const keyRows = runStarts(keys.map(([, y]) => y), 4)
+  expect(keyRows).toHaveLength(3)
+  expect(keysAt.bottom).toBeLessThan(174 + 3 * 34)
   expect(app.errors()).toEqual([])
 })
 
@@ -185,8 +274,9 @@ test('the grid types, deletes and accepts', async ({ app }) => {
   await expect.poll(() => typed(page)).toBe('A')
 
   // Right off the end of a row lands in the keys' column — 42 is DELETE — and
-  // choosing it takes the A back off again.
-  for (let i = 0; i < 8; i++) {
+  // choosing it takes the A back off again. A row is ten letters
+  // (frontend/name-entry.md § The shape), so it is the eleventh step at most.
+  for (let i = 0; i < 11; i++) {
     if ((await selection(page, 'nameScreen')) >= 42) break
     await tap(page, 'menuRight')
   }
