@@ -155,6 +155,17 @@ and a mistake in it stops it. The remake handles every defect the same way
   `objects/building-to-vehicle.md` § The scan does not run again while the pig
   sits (senyaak/pigs-disasm#305); #438. Built as the exe has it: `doorScan` in
   `lib/game/indoors.ts`.
+- **The friction cap of a two-body contact counts the second body with the
+  wrong sign.** 0x410F70 cuts the friction so that it changes the contact
+  point's relative velocity by no more than the slip, but it measures that
+  change as the first body's share MINUS the second's (0x4112BF..0x411310,
+  0x41137E, 0x4113B8), where the second body is handed `-F` and the change is
+  the sum. Between two pigs, mass 30 each, it measures nothing and never acts:
+  the full `mu J` is taken even where it reverses the slide. The one-body
+  contacts (the ground, a building, anything at rest) are not touched by it.
+  Source: `movement/pig-contact.md` § The friction cap with a second body; #194.
+  Built as the exe has it: `respondPigToBody` in `lib/game/pigContact.ts`,
+  which nothing calls yet (#769).
 - **The emitter's puffs drift mirrored.** The puff emitter 0x4754F0 builds
   each effect at the yaw `0x1000 − h` plus its arm's add, where `h` is the
   pig's heading (0x47552B..0x475535); a direction that turned with the pig

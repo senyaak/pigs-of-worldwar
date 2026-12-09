@@ -38,8 +38,10 @@
 
 - `[exe]` **Landing on blocked ground answers to the full arrival speed.**
   Under 50 exe units a frame the pig is thrown out on the landing frame; at 50 or
-  over it bounces off the wall material, keeps its speed along the slope and is
-  thrown out once drag has it under. `movement/landing.md`, 0x471045. The remake's
+  over it bounces off the wall material, 0.01 / 0.99 times its own pair, keeps
+  almost all its speed along the slope and is thrown out once drag has it under;
+  every touch of a wall tile leaves it more slippery and livelier, toward 0.15 /
+  0.85 (`movement/pig-contact.md`, 0x477313..0x477350; [movement.md](movement.md)). `movement/landing.md`, 0x471045. The remake's
   own second test on the normal part of the arrival is gone; CAMP's tile 43,17
   still ends, at any entry speed (`e2e/002/wedge.spec.ts`). The eject is the
   landscape's contact alone (0x470fee): a roof over a blocked tile is landed on

@@ -73,7 +73,9 @@ export function groundMaterial(tileType: number, blocked: boolean): Bounciness {
   return TILE_MATERIALS[tileType & 0x1f] ?? GROUND_DEFAULT
 }
 
-/** Below this bounciness a landing does not bounce at all (exe 0xcc). */
+/** At or under this restitution the bounce arm adds no kick (exe 0xcc, 0x471247,
+ * lib/game/landing.ts), and the per-touch step takes it no lower
+ * (lib/game/pigContact.ts). */
 export const RESTITUTION_MIN = 0xcc / FIXED
 
 /**
@@ -142,19 +144,6 @@ export function easeBounciness(current: Bounciness, inWall: boolean, settled: bo
     friction: towards(current.friction, FRICTION_STUCK, FRICTION_STEP),
     restitution: towards(current.restitution, RESTITUTION_STUCK, RESTITUTION_STEP)
   }
-}
-
-/**
- * The upward speed a landing at `impact` bounces back with, or 0 for a
- * landing that just stops: the exe's `(impact >> 3) * restitution / 4096`.
- *
- * That `>> 3` was at first taken for a unit conversion and dropped, on the
- * grounds that the impact measure and the launch speed need not share units.
- * They do: a bounce keeping 85% of its impact sent pigs flying, and pigs
- * bounce on their behinds. It is damping, and the whole formula carries over.
- */
-export function bounceSpeed(impact: number, restitution: number): number {
-  return restitution > RESTITUTION_MIN ? (impact / 8) * restitution : 0
 }
 
 /**
@@ -229,69 +218,6 @@ export interface Velocity {
   x: number
   y: number
   z: number
-}
-
-/**
- * Hitting a surface, by the original's own rigid-body solver (exe 0x40f110,
- * the impulse at 0x40f690):
- *
- * ```
- * e = restitutionA * restitutionB        ; the coefficients MULTIPLY
- * mu = frictionA * frictionB
- * j = -(1 + e) * vn                      ; vn = closing speed along the normal
- * ```
- *
- * So it is NOT the old velocity plus a standard push. Split the velocity at
- * the contact normal: the part ALONG the normal is reflected and scaled by
- * `e` — that is the bounce — while the part ALONG THE SURFACE is kept whole
- * and only friction eats it. Which is why a pig that lands on a slope keeps
- * the speed it arrived with and carries on down it, and why gravity, still
- * pulling every frame after that, makes the slide accelerate.
- *
- * The ground is immovable, so its own coefficients are 1 and the pig's are
- * the product.
- *
- * `seconds` is the step this contact stands for. The exe's friction eats its
- * share once per SOLVE and the exe solves once a frame — a body rolling
- * along the ground is a contact every frame, so the eating is a RATE. This
- * engine contacts a rolling body at ITS OWN step (1/60), shorter than the
- * exe's frame, and charging the whole share per contact made a roll die twice as
- * fast as the original's — which was half of play's "трение слишком
- * большое". The share is raised to `seconds / FRAME_SECONDS` instead,
- * exact at the exe's own rate and honest at any other.
- */
-export function bounceOff(
-  v: Velocity,
-  pig: Bounciness,
-  ground: Bounciness,
-  normal: Velocity,
-  seconds: number = FRAME_SECONDS
-): Velocity {
-  // Both coefficients are the PRODUCT of the two bodies' — `fmul [ebx+5ch]`
-  // and `fmul [ebx+58h]` at 0x40f690.
-  const restitution = pig.restitution * ground.restitution
-  const friction = pig.friction * ground.friction
-  const vn = v.x * normal.x + v.y * normal.y + v.z * normal.z
-  // Leaving the surface already: nothing to respond to.
-  if (vn >= 0) return v
-  // Below a crawl there is no bounce left, only contact. Without this a
-  // discrete step bounces a pig forever: each landing returns a little, the
-  // next frame's gravity takes it back, and the pair never quite reaches
-  // zero.
-  //
-  // The threshold is the exe's — see BOUNCE_CUTOFF. The SOLVER has none, and
-  // that is a separate mechanism worth keeping in mind: every contact is
-  // born with 0.2 at +0xbc (exe 0x40f0c0, from the contact constructor),
-  // loses 0.005 a solve down to 0.02 (0x410685), and that scalar scales the
-  // correction vector (0x404f60), so a contact that persists is pushed apart
-  // by less and less. That part is still not modelled here — there is no
-  // positional correction to decay.
-  const e = -vn > BOUNCE_CUTOFF && restitution > RESTITUTION_MIN ? restitution : 0
-  // Tangential first, then the reflected normal part on top of it. The exe's
-  // `>> 3` damping rides on the normal part alone — see bounceSpeed.
-  const keep = Math.max(0, 1 - friction) ** (seconds / FRAME_SECONDS)
-  const along = (c: 'x' | 'y' | 'z'): number => (v[c] - vn * normal[c]) * keep - ((e * vn) / 8) * normal[c]
-  return { x: along('x'), y: along('y'), z: along('z') }
 }
 
 /**

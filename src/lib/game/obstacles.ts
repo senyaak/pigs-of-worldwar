@@ -21,6 +21,8 @@
 import { BOX_UNIT, SHAPE_BOX, modelRotationY } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
 import { colliderSpan } from './hullCollider'
+import type { Velocity } from './ballistics'
+import { buildingKind } from './buildings'
 import type { HullTilt } from './hullFrame'
 import { mountCentre } from './mountCentre'
 import { contains, overlap, turnedBox } from './orientedBox'
@@ -274,6 +276,28 @@ export interface Obstruction {
    * on, and neither is the one under a ramp it is climbing.
    */
   underfoot(x: number, z: number, footY: number): number | null
+  /**
+   * The top a FALLING body comes down on here — `standOn`'s with no reach, the
+   * highest face at or below the feet — with which way that face looks and
+   * whether it is a BUILDING's, or null for none.
+   *
+   * A flying pig's bounce off an object is answered by the object and never by
+   * the map under it (`movement/pig-contact.md`, 0x470FEE, 0x4711DE): a
+   * building with its own pair, anything else met at rest with the pig's own
+   * (lib/game/pigContact.ts), off the face's own normal.
+   */
+  roof(x: number, z: number, footY: number): Roof | null
+}
+
+/** What a falling body lands on (`Obstruction.roof`). */
+export interface Roof {
+  /** The face's height over the spot, game Y-down. */
+  top: number
+  /** The face's normal, out of it: up is −y. */
+  normal: Velocity
+  /** A building's (body type 0x1359, `buildingKind`): a static body with a
+   * pair of its own. Everything else in this world is met at rest. */
+  building: boolean
 }
 
 /** Nothing in the way — the default when a map's objects failed to load. */
@@ -282,7 +306,8 @@ export const NO_OBSTACLES: Obstruction = {
   blocks: () => false,
   solid: () => false,
   stopper: () => null,
-  underfoot: () => null
+  underfoot: () => null,
+  roof: () => null
 }
 
 /** The obstacle a POG record makes, or null when it is not solid: a vehicle's
@@ -464,6 +489,24 @@ export function topAt(obstacle: Obstacle, x: number, z: number): number {
 }
 
 /**
+ * Which way a box's upper face looks, out of it (up is −y): straight up on a
+ * level box; on a RAMP square to the slope `topAt` climbs, which rises along
+ * the box's own +x, `(cos turn, −sin turn)` in game (x, z); on a vehicle's body
+ * its own up as it leans.
+ */
+export function faceNormal(obstacle: Obstacle): Velocity {
+  if (obstacle.tilt !== undefined) {
+    const up = bodyBox(obstacle, obstacle.tilt).axes[1]
+    return { x: -up.x, y: -up.y, z: -up.z }
+  }
+  if (!obstacle.sloped) return { x: 0, y: -1, z: 0 }
+  // Y-down height per unit along: negative, since the top is the smaller y.
+  const rise = (obstacle.top - obstacle.bottom) / (2 * obstacle.halfX)
+  const size = Math.hypot(rise, 1)
+  return { x: (rise * Math.cos(obstacle.turn)) / size, y: -1 / size, z: (-rise * Math.sin(obstacle.turn)) / size }
+}
+
+/**
  * A vehicle's body's upper face over (x, z), game Y-down: the plane its top
  * face leans in, asked over the nearest point of its footprint — `top` itself
  * while it stands level.
@@ -544,12 +587,16 @@ export class ObstacleField implements Obstruction {
    * elsewhere can be told (`changes`). */
   private readonly shifted = new Set<number>()
   readonly obstacles: Obstacle[] = []
+  /** The records that are BUILDINGS (`buildingKind`), the one class here a
+   * flying pig meets with a pair of its own (`roof`). */
+  private readonly buildings = new Set<number>()
 
   constructor(objects: MapObject[]) {
     for (const object of objects) {
       const obstacle = obstacleOf(object)
       if (!obstacle) continue
       this.obstacles.push(obstacle)
+      if (buildingKind(object.name) !== null) this.buildings.add(object.id)
       // Turned any way, a box stays inside the circle round its corners.
       const span = spanOf(obstacle)
       const from = this.cell(obstacle.x - span, obstacle.z - span)
@@ -719,6 +766,12 @@ export class ObstacleField implements Obstruction {
     return best
   }
 
+  roof(x: number, z: number, footY: number): Roof | null {
+    const on = this.highestUnder(x, z, footY, 0)
+    if (on === null) return null
+    return { top: topAt(on, x, z), normal: faceNormal(on), building: this.buildings.has(on.id) }
+  }
+
   underfoot(x: number, z: number, footY: number): number | null {
     const on = this.highestUnder(x, z, footY, 0)
     if (on === null) return null
@@ -873,6 +926,7 @@ export function withPigs(field: Obstruction, pigs: PigBody[], at?: PigBody): Obs
     // bullet is resolved against bodies by its own test (lib/game/bullets.ts).
     stopper: (x, y, z) => field.stopper(x, y, z),
     // …and a pig is not a surface either: nothing stands on one.
-    underfoot: (x, z, footY) => field.underfoot(x, z, footY)
+    underfoot: (x, z, footY) => field.underfoot(x, z, footY),
+    roof: (x, z, footY) => field.roof(x, z, footY)
   }
 }
