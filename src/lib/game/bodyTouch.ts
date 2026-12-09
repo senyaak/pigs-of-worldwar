@@ -246,7 +246,8 @@ export const ENDS_ON_A_MINE: ReadonlySet<ProjectileKind> = new Set([
  * flames, kinds 23 and 45, are spheres of 64 (0x4322AE) and meet the box by
  * the box-against-sphere test 0x404200, whose face routine 0x405C80 is unread
  * (`movement/collision-box.md` § Open; senyaak/pigs-disasm#324): they fly on
- * past a mine for now. The fire-rain droplets (21, 22) do not exist yet (#502).
+ * past a mine for now. The fire-rain droplet (21) is a sphere too, and meets a
+ * laid mine by its box (`mineBox`; lib/game/lobs.ts).
  */
 export const MEETS_A_MINE_AS_A_POINT: ReadonlySet<ProjectileKind> = new Set(
   [...ENDS_ON_A_MINE].filter(isNullPoint)
@@ -273,3 +274,16 @@ export function mineTouching(at: Point, mines: readonly Point[]): boolean {
   }
   return false
 }
+
+/**
+ * A laid mine's BOX where it lies on the ground, in the exe's space
+ * (lib/game/projectileBody.ts): 64 on every side (0x432226, halved by 0x405650
+ * at 0x4AA990), seated with its centre half its height over the ground under
+ * it and unturned (0x437FA5..0x438048) — the box `mineTouching` meets a point
+ * with, for a shape that is not a point.
+ */
+export const mineBox = (mine: Point): Oriented => ({
+  centre: exeSpace({ x: mine.x, y: mine.y - fromExeY(MINE_HALF), z: mine.z }),
+  axes: UNTURNED,
+  half: [MINE_HALF, MINE_HALF, MINE_HALF]
+})

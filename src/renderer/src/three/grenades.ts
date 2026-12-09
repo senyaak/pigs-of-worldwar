@@ -16,6 +16,7 @@ import type { Point } from '../../../lib/game/pose'
 import { WEAPON_TABLE, weaponModelName } from '../../../lib/game/weapons'
 import { projectileModel } from '../../../lib/game/ammo'
 import { isLobbed, isPlanted, lobOf } from '../../../lib/game/grenade'
+import { drawsNothing } from '../../../lib/game/droplet'
 import { createLobArt } from './lobArt'
 import { NOSE_AXIS } from './noseAlong'
 import { poseLob } from './lobPose'
@@ -298,7 +299,11 @@ export function createGrenadeArt(
         // its kind lays none at all, the GAS SHELL's (`TRAILLESS_KINDS`). The
         // MINE SHELL's children lay the rocket's too, hung on them by the
         // shell (`HUNG_TRAIL_KINDS`).
+        // A fire-rain DROPLET lays none: the arm that makes it hangs its flame
+        // and nothing else (lib/game/droplet.ts, `drawsNothing`; the flame is
+        // senyaak/pigs-of-worldwar#503).
         const row = lobOf(shot.skill)
+        if (row !== null && drawsNothing(row.kind)) continue
         if (row !== null && HUNG_TRAIL_KINDS.has(row.kind)) rockets.follow(shot.id, where(shot))
         else if (row === null || !row.contact) trails.follow(shot.id, where(shot))
         else if (!TRAILLESS_KINDS.has(row.kind)) rockets.follow(shot.id, where(shot))

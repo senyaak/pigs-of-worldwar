@@ -161,11 +161,12 @@
   `busy()` waits on a smoking pig, and their particles' own jitter rolls
   `Math.random`. A puff is laid over the map like every particle the remake
   draws, so the exe's fade to black goes onto the opacity.
-- `[gap]` **A falling bomb or fire-rain shell leaves no smoke yet.** `[exe]` The
-  contact arm for kinds 0x15 and 0x16 raises the word to 125 too
-  (0x477E05..0x477E13, `weapons/fire/contact-toss.md`); neither round is built —
-  [#57](https://github.com/senyaak/pigs-of-worldwar/issues/57) and
-  [#82](https://github.com/senyaak/pigs-of-worldwar/issues/82).
+- `[exe]` **A fire-rain droplet's touch smokes a pig too.** The contact arm
+  for kinds 0x15 and 0x16 raises the word to 125 (0x477E05..0x477E13,
+  `weapons/fire/contact-toss.md`). Kind 0x15 is the droplet
+  ([weapons/fire-rain-droplet.md](weapons/fire-rain-droplet.md),
+  `lib/game/droplet.ts`), not the air strike's bomb, which is kind 2; kind
+  0x16's id, 0x19A, is built nowhere.
 - `[gap]` **Whether a pig in a vehicle or a building smokes is not read.** The
   remake smokes it where its body is
   ([senyaak/pigs-disasm#159](https://github.com/senyaak/pigs-disasm/issues/159)).

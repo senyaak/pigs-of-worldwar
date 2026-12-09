@@ -307,6 +307,16 @@ export interface Mines {
    * renderer and the specs. */
   laid(): readonly Laid[]
   /**
+   * A projectile's touch has set this LAID mine off where it lies: a
+   * fire-rain droplet's, which sends any other kind it touches to state 6
+   * (0x43841E → 0x43845C, `weapons/projectile-contacts.md` § Meeting another
+   * projectile; lib/game/droplet.ts). State 6 finishes the mine that update,
+   * and its destructor is the blast a refused one makes, on its own row
+   * (0x435A6C entries 38 and 39, `weapons/tripped-mine.md`) — at once, with
+   * no click and no fuse.
+   */
+  setOff(mine: Laid): void
+  /**
    * THE TURN ENDS: every laid mine tries to become its tile's bit, and one
    * that CANNOT explodes where it lies instead — a pig inside `PLANT_CLEAR`,
    * a tile already mined, or water (the exe's plant pass, top of this file).
@@ -389,6 +399,18 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
     return true
   }
 
+  /** A laid mine's own destructor: the blast at the MINE, on its row — the
+   * mine's effect 0x4c, which reads parameter row 14 (lib/game/effects.ts),
+   * not a grenade's. */
+  const blowLaid = (at: Point, damage: number): void => {
+    burst(
+      at,
+      { damage, reach: blastReach(MINE_BLAST), effect: MINE_EFFECT_ID, force: MINE_FORCE },
+      world,
+      emit
+    )
+  }
+
   /**
    * Whether the plant pass turns this one down — the exe's five tests.
    *
@@ -449,6 +471,15 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
       return true
     },
     laid: () => laid,
+    setOff(mine) {
+      const i = laid.indexOf(mine)
+      if (i < 0) {
+        console.warn('mines: a mine set off is not among the laid ones')
+        return
+      }
+      laid.splice(i, 1)
+      blowLaid({ x: mine.x, y: mine.y, z: mine.z }, laidDamage(mine.skill))
+    },
     bedAll() {
       for (const mine of laid.splice(0, laid.length)) {
         const tile = query.tileCentre(mine.x, mine.z)
@@ -494,19 +525,7 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
         mine.fuse -= delta
         if (mine.fuse > 0) continue
         counting.splice(i, 1)
-        // …and it does not look like a grenade. The mine's own destructor names
-        // effect 0x4c, which reads parameter row 14 (lib/game/effects.ts).
-        burst(
-          mine,
-          {
-            damage: mine.damage,
-            reach: blastReach(MINE_BLAST),
-            effect: MINE_EFFECT_ID,
-            force: MINE_FORCE
-          },
-          world,
-          emit
-        )
+        blowLaid({ x: mine.x, y: mine.y, z: mine.z }, mine.damage)
       }
     },
     revealed(watchers) {
