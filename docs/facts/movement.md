@@ -54,7 +54,7 @@
   #769.
 - `[gap]` **On a blocked tile the kick is tilted** up to 15/4096 of a turn off
   the vertical on a random bearing, two draws of the battle's stream
-  (0x471247..0x471305); here it goes straight up. @ISSUE-1@.
+  (0x471247..0x471305); here it goes straight up. senyaak/pigs-of-worldwar#937.
 - `[exe]` **Past 200 a flying contact HURTS, and sounds like it**
   (`movement/falling.md`, `lib/game/falling.ts`): the damage arm (0x4aa010) is
   gated on the same truncated speed, and over it plays P_LAND1 at volume 90

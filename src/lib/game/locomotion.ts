@@ -1052,7 +1052,7 @@ function fly(
   if (flying && arrival >= BOUNCE_CUTOFF) {
     // The kick is straight up, on the landscape alone (lib/game/landing.ts). On a
     // blocked tile the exe tilts it up to 15/4096 of a turn off the vertical on a
-    // random bearing (0x471247..0x471305): not built, @ISSUE-1@.
+    // random bearing (0x471247..0x471305): not built, senyaak/pigs-of-worldwar#937.
     const kick = bounceKick(arrival, own.restitution, !onObject)
     state.airborne = { ...a, vx: hit.x, vy: hit.y - kick, vz: hit.z, bouncing: true, touched: true }
     return
