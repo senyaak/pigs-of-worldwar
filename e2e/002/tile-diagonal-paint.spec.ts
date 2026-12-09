@@ -201,7 +201,7 @@ for (let a = 0.08; a < 0.93; a += 0.035) {
   for (let b = 0.08; b < 0.93; b += 0.035) SAMPLES.push([a, b])
 }
 
-test('R2 (#491) the ground is drawn cut from each tile\'s low corner to its far one', async ({ app }) => {
+test('UNCHANGED-unless-it-differs (#491) the ground is drawn cut from each tile\'s low corner to its far one', async ({ app }) => {
   const { page } = app
   await openBattle(page)
   const query = new TerrainQuery(parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.PMG'))))

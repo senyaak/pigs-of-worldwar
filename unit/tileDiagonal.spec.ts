@@ -98,7 +98,7 @@ test('R1 (#491) a sphere touches the triangles of the same diagonal', { tag: '@n
   expect(found.point.z).toBeCloseTo(256, 9)
 })
 
-test('R2 (#491) the drawn tile is two triangles sharing its low and far corners', { tag: '@nodata' }, () => {
+test('UNCHANGED-unless-it-differs (#491) the drawn tile is two triangles sharing its low and far corners', { tag: '@nodata' }, () => {
   // exe: terrain/notes.md — 0x1000A910 emits A B C, C D A, the draw loop hands
   // it the far record first and the low one third (0x10003877,
   // 0x1000396D..0x10003975), and `afSetMap` gives record +1 a z 512 on and
