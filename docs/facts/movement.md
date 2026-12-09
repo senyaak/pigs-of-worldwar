@@ -23,6 +23,38 @@
   from the landscape (0x4772b7) and 0 from an object (0x4777de): a landing on a
   roof or a deck has the thud, the dust, the fork and the fatigue, and no scuff
   and no eject.
+- `[exe]` **A flung pig's bounce is the pig body's own contact response**
+  (`movement/pig-contact.md`, `lib/game/pigContact.ts`). The pair is the
+  PRODUCT of the pig's and the other body's (0x41209e..0x4120ab): the ground
+  gives the tile type's pair under the contact (0x4C0088), or 0.01 / 0.99 on a
+  blocked tile; a building 0.6 / 0.4 (0x43F339); anything met at rest — a roof
+  piece never woken, a crate, a parked vehicle, a standing pig — the pig's own
+  pair, so it is squared and the thing does not move (0x411CD2..0x411CEC,
+  0x411662..0x41167C). The normal part comes back at `e` of itself and the
+  friction takes `mu (1 + e) |vn|` off the slide, never more than all of it
+  (0x412070). On the landscape the bounce arm then adds its kick straight up,
+  `((arrival >> 3) * restitution) >> 12` of the pig's own restitution, none at
+  or under 0xCC (0x471247..0x471305); an object's top gets none (0x471256). A
+  flight starts at 0.25 / 0.65 and every contact steps the pig's own pair: off
+  free ground or any object friction +0x15E and restitution −0x199, within
+  0.85 / 0.05; off a blocked tile the reverse, within 0.15 / 0.85
+  (0x4772C0..0x47736E, 0x477718..0x47777A). So a first touch of type-0 ground
+  sends back 0.26 of the fall (plus the kick), a wall tile 0.64 with almost all
+  the slide kept, a roof or crate 0.42 whatever tile is under it, a building's
+  top 0.26; and each touch after leaves the pig deader and grippier, or on a
+  wall livelier and more slippery. A plain jump or fall never bounces:
+  `Pig::Land` zeroes its velocity (0x47095c).
+- `[gap]` **A body on the exe's awake list is met with its own pair, and both
+  take the impulse** (slots 8 and 10's awake arms, `movement/pig-contact.md`):
+  a roof piece knocked loose and not yet at rest, a hull a pig walking home has
+  thrown. Nothing in the remake's obstacle world is awake (#590, #658), so every
+  object's top but a building's is met at rest. The two-body response, its
+  friction cap's defect included ([exe-fixes.md](exe-fixes.md)), is built
+  (`respondPigToBody`) and nothing calls it yet: two pigs meeting in the air is
+  #769.
+- `[gap]` **On a blocked tile the kick is tilted** up to 15/4096 of a turn off
+  the vertical on a random bearing, two draws of the battle's stream
+  (0x471247..0x471305); here it goes straight up. @ISSUE-1@.
 - `[exe]` **Past 200 a flying contact HURTS, and sounds like it**
   (`movement/falling.md`, `lib/game/falling.ts`): the damage arm (0x4aa010) is
   gated on the same truncated speed, and over it plays P_LAND1 at volume 90

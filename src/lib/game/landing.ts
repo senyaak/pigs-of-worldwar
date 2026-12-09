@@ -4,7 +4,8 @@
 // Every rung asks the one arrival speed, truncated to a whole exe unit a frame
 // (0x4ae390 sets the FPU to chop), so "over 75" starts at 76. The two rungs that
 // move the body, the eject under 50 and the bounce at 25, are in `fly`
-// (lib/game/locomotion.ts); these three are what is seen, heard and felt:
+// (lib/game/locomotion.ts), the bounce's kick here (`bounceKick`); these three
+// are what is seen, heard and felt:
 //
 // - over 75 a ring of dust, and over 25 the thud, both behind one gate:
 //   `[pig+0x1b2]`, a byte the pig update counts up every frame and the thud
@@ -17,7 +18,7 @@
 //
 // Pure: a pig, a locomotion state, an emit.
 
-import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
+import { FIXED, FRAME_SECONDS, RESTITUTION_MIN, fromExeSpeed } from './ballistics'
 import type { Emit } from './events'
 import { exert } from './exertion'
 import type { Pig } from './game'
@@ -42,6 +43,24 @@ export const LANDING_EXERTION = 0x3c
 /** The thud's loudness: a tenth of the arrival, up to 60 (0x471166..0x471181). */
 export const thudVolume = (speed: number): number =>
   Math.min(0x3c, Math.floor((speed * FRAME_SECONDS) / 10))
+
+/**
+ * The bounce arm's kick, straight up, in units a second (0x471247..0x471305):
+ * `((arrival >> 3) * restitution) >> 12` exe units a frame, the arrival the
+ * truncated one every rung asks and the restitution the PIG's own, in 4096ths,
+ * before the touch changes it. It is added through the add primitive 0x4a9260,
+ * on top of what the contact response left.
+ *
+ * None at or under 0xCC (`cmp word [esi+0x1ee], 0xcc; jle`, 0x471247), and none
+ * off an object's top: the arm asks the handler's first argument, 0 from an
+ * object (0x471256) — `landscape` false.
+ */
+export function bounceKick(arrival: number, restitution: number, landscape: boolean): number {
+  const bounciness = Math.round(restitution * FIXED)
+  if (!landscape || bounciness <= RESTITUTION_MIN * FIXED) return 0
+  const exe = Math.trunc(arrival * FRAME_SECONDS)
+  return fromExeSpeed(((exe >> 3) * bounciness) >> 12)
+}
 
 /** The ladder's three rungs, for the contact `fly` recorded (`LocomotionState`). */
 export function answerLanding(
