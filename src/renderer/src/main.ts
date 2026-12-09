@@ -958,7 +958,16 @@ if (window.pow) {
     paint: (angle, tokens) => debrief.paintAt(angle, tokens),
     close: () => show('menu')
   }
-  window.pow.open = (map, drop = false) => openBattle(normalizeMap(map), drop)
+  // THE NEWSPAPER, put up directly the way the debrief's CONTINUE puts it up
+  // on a win — only a campaign win reaches it, which no spec can play to.
+  window.pow.paper = {
+    open: (nation, survivors, points, position, mapId) => {
+      newspaper.show(nation, survivors, points, position, mapId)
+      show('paper')
+    },
+    ready: newspaper.ready
+  }
+  window.pow.open =(map, drop = false) => openBattle(normalizeMap(map), drop)
   window.pow.teamScreen = { ...view(teamScreen), machinery: teamScreen.machinery }
   window.pow.nameScreen = { ...view(nameScreen), typed: nameScreen.typed, type: nameScreen.type }
   // …and the SQUAD screen carries one more read than the rack does: what its

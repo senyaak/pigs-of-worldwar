@@ -215,12 +215,14 @@ export interface Api {
   loadFrontendImages(entryNames: string[]): Promise<FrontendImagesResult>
   /** The debrief's loose BMPs out of Language/Tims/debrief, magenta punched. */
   loadDebriefImages(names: string[], blackKeyed?: string[]): Promise<FrontendImagesResult>
-  /** Loose BMPs out of any Language/Tims folder — PigMap, Briefing — with
-   * only the `keyed` names magenta-punched (a full page is not). */
+  /** Loose BMPs out of any Language/Tims folder — PigMap, Briefing, Papers —
+   * with only the `keyed` names magenta-punched (a full page is not), and the
+   * `cornerKeyed` ones punched on their own top-left texel's colour. */
   loadLanguageImages(
     folder: string,
     names: string[],
-    keyed: string[]
+    keyed: string[],
+    cornerKeyed?: string[]
   ): Promise<FrontendImagesResult>
   loadFont(name: string): Promise<LoadFontResult>
   /** Every BMP in a MAD — the skill menu's frame and icons. */

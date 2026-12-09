@@ -538,6 +538,19 @@ declare global {
         paint(angle: number, tokens: boolean): void
         close(): void
       }
+      /** THE NEWSPAPER a campaign win prints, put up directly for `nation`
+       * with the win's numbers (ui/newspaper.ts); `ready` says whether its
+       * three bitmaps are in and the next frame draws them. */
+      paper?: {
+        open(
+          nation: number,
+          survivors: number,
+          points: number,
+          position: number,
+          mapId: number
+        ): void
+        ready(): boolean
+      }
       /** SELECT TEAM — the six armies (ui/teamScreen.ts), and the kind-2
        * machinery as the last frame drew it (ui/kindTwo.ts). */
       teamScreen?: BarScreenView & { machinery(): KindTwoMachinery }
