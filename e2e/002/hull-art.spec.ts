@@ -22,7 +22,8 @@ import { HULL_SHAPES } from '../../src/lib/game/vehicles'
 import { leanBasis } from '../../src/lib/game/hullFrame'
 import { levelLean } from '../../src/lib/game/hullLean'
 import { hullProbes } from '../../src/lib/game/hullProbes'
-import { bodyOf, setDownBody, setDownInPlace } from '../../src/lib/game/hullSetDown'
+import { bodyOf, setDownBody, setDownGround, setDownInPlace } from '../../src/lib/game/hullSetDown'
+import { cellsOf } from '../../src/lib/game/mapCells'
 import { mountCentre } from '../../src/lib/game/mountCentre'
 import { boxOf } from '../../src/lib/game/obstacles'
 import { MODEL_SCALE } from '../../src/lib/game/scale'
@@ -126,6 +127,10 @@ test("each ground kind's art, drawn at its body on flat ground, sinks into it by
 const flatTanks = (): { id: number; ground: number; body: number }[] => {
   const query = new TerrainQuery(parsePmg(readFileSync(path.join(MAPS, 'OASIS.PMG'))))
   const ground = (x: number, z: number): number => query.height(x, z)
+  // The set-down's probes stand on the exe's whole ground, the sampler's
+  // (exe: objects/vehicle-collision.md, 0x49E529, 0x49E52E); the leans ask the
+  // plane (lib/game/hullSetDown.ts, `setDownGround`).
+  const probed = setDownGround(cellsOf(query))
   const shape = HULL_SHAPES[VEHICLE_NAMES.indexOf('TANK')]
   return recordsOf('OASIS', 'TANK').flatMap((one) => {
     const box = boxOf(one)
@@ -135,7 +140,7 @@ const flatTanks = (): { id: number; ground: number; body: number }[] => {
       return ground(box.x + p.x, box.z + p.z)
     })
     if (under.some((height) => Math.abs(height - under[0]) > 1e-9)) return []
-    return [{ id: one.id, ground: under[0], body: setDownBody(box, levelLean(), shape, ground, bodyOf(box, shape)) }]
+    return [{ id: one.id, ground: under[0], body: setDownBody(box, levelLean(), shape, probed, bodyOf(box, shape)) }]
   })
 }
 

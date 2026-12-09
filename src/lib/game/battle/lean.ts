@@ -8,8 +8,9 @@ import { hullBlocked } from '../hullBody'
 import { colliderBox, colliderPose } from '../hullCollider'
 import { HULL_SHAPES } from '../vehicles'
 import { leanSettle, leans, settlesNow } from '../hullLean'
-import { setDownInPlace } from '../hullSetDown'
+import { setDownGround, setDownInPlace } from '../hullSetDown'
 import type { Building } from '../indoors'
+import { cellsOf } from '../mapCells'
 import type { ObstaclePose } from '../obstacles'
 import { hullOthers } from './bodies'
 import type { BattleCore } from './core'
@@ -18,6 +19,9 @@ import type { BattleCore } from './core'
 export const leanHulls = (core: BattleCore, delta: number): void => {
   const { indoors, query, scenery, everyone } = core
   const ground = (x: number, z: number): number => query.height(x, z)
+  // The set-down's probes stand on the exe's own whole ground (0x49E529,
+  // 0x49E52E); the lean's corners still ask the plane (lib/game/hullLean.ts).
+  const probed = setDownGround(cellsOf(query))
   // The hull's box, and whoever is inside it with it (lib/game/indoors.ts,
   // `driveTo`).
   const standAt = (one: Building, pose: ObstaclePose): void => {
@@ -35,7 +39,7 @@ export const leanHulls = (core: BattleCore, delta: number): void => {
     // sets the hull down (0x49D649) and leans it (0x49D655)…
     const before: ObstaclePose = { ...one.box }
     const { pitch, roll } = one.lean
-    standAt(one, setDownInPlace(one, ground))
+    standAt(one, setDownInPlace(one, probed))
     leanSettle(one.lean, one.box, shape, ground, delta)
     // …then gathers again (0x49D679), and a SOLID contact (`[+0x19C]`,
     // 0x49D67E) puts back x and z, the height and the rotation

@@ -103,7 +103,8 @@ import { wreckHulls } from './hullWreck'
 import { createHullWater } from './hullWater'
 import { leanBuilt, leans } from './hullLean'
 import { colliderBox } from './hullCollider'
-import { setDownInPlace } from './hullSetDown'
+import { setDownGround, setDownInPlace } from './hullSetDown'
+import { cellsOf } from './mapCells'
 import { mountCentre } from './mountCentre'
 import { barrelHinge, barrelOf } from './barrel'
 import { seatAtStart } from './startInside'
@@ -968,9 +969,11 @@ export function createEngine(parts: EngineParts): Engine {
   // …and then is set down on the ground under its probes, and its body in the
   // collision world with it, leaned as it now is (0x49E241, after the four
   // leans; lib/game/hullSetDown.ts, lib/game/obstacles.ts). Nobody is inside yet.
+  // Its probes stand on the exe's own whole ground (0x49E529, 0x49E52E).
+  const probed = setDownGround(cellsOf(query))
   for (const one of indoors.all()) {
     if (!leans(one)) continue
-    indoors.driveTo(one, setDownInPlace(one, (x, z) => query.height(x, z)), [])
+    indoors.driveTo(one, setDownInPlace(one, probed), [])
     obstacles.moveTo(one.id, colliderBox(one))
   }
   // …and the pigs that open the level already inside one, after the disguise

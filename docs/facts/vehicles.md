@@ -285,11 +285,22 @@ settle frame, the world's edge),
   falls a fraction past the foot of a rise does not stand on it. `probesBody`
   in `lib/game/hullSetDown.ts`; spec `unit/hullSetDown.spec.ts` ("R1 (#518)
   a probe asks the ground at a whole x and z").
-- `[gap]` **…and its height is taken as a whole number** (0x49E52E), the
-  integer sums of `Map::SampleHeight` (0x4A5140, `lib/game/mapCells.ts`
-  `sampleHeight`); the remake asks its own plane — the sampler's triangles
-  since #491, in real numbers rather than the sampler's floored sums, so the
-  two differ by under 4 of the exe's units. Taken whole in #518.
+- `[exe]` **…and its height is the exe's whole number there**
+  (`objects/vehicle-collision.md` § The contact gather): `Map::SampleHeight`
+  (0x49E529, `terrain/height.md` § Two triangles, 0x4A5140) with its own
+  integer sums, its 16-bit answer sign-extended (0x49E52E), brought back to
+  ours through `fromExeY`. The sampler shifts each of its two products down
+  before it doubles their sum (0x4A51E9, 0x4A51EC on one triangle, 0x4A5227,
+  0x4A523E on the other), two floors of under one stored unit, so a probe
+  stands up to 4 of the exe's units (2 of ours) UNDER the drawn plane, never
+  over it; at a vertex and on a level tile the two agree. On OASIS the built
+  TANK #9 sinks 17 and #11 rises 46.5. `[measured]` No map that places a
+  ground vehicle has a vertex past the 16 bits, so the word never wraps there
+  (`e2e/002/hull-lean.spec.ts`).
+  `setDownGround` in `lib/game/hullSetDown.ts`, the hull's set-down's ground
+  as it is built, driven and settled; the lean still asks the plane (below).
+  Specs `unit/hullSetDown.spec.ts` ("R1 (#518) the height under a probe is the
+  exe's whole number"), `e2e/002/hull-lean.spec.ts`.
 
 ## The hull leans with the ground
 
