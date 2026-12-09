@@ -41,6 +41,15 @@
   (`HELD_LOB_MODELS`), not on a lob's first draw, which drew nothing until the
   load came back (#481). `e2e/002/mines.spec.ts` checks a laid TNT is drawn on
   the frame it goes down.
+- `[exe]` **Each projectile keeps the model made for it.** The builder keeps
+  the model on the projectile it built it for (0x45E412) and the draw takes
+  it from there (0x45E125; `weapons/laid-mine-draw.md`), so a projectile is
+  drawn with its own whatever else is born or goes in the same frame. When the
+  MORTAR's shell bursts, the shell goes and its three sub-shells are born in
+  one step; each is `WESUBB` from its first frame, none the shell's `WE_BAZZ`.
+  The remake keeps a mesh per lob, by its id and skill (`three/lobMeshes.ts`);
+  it used to keep one per position in the engine's list, which handed the
+  first sub-shell the shell's mesh (#509). `unit/lobMeshes.spec.ts`.
 - `[measured]` **`WE_SMOK2` is in every one of the 61 `Maps/*.MAD` and not in
   `Chars/WEAPONS.MAD`; `WE_ROLL` is in all 61 AND in `Chars/WEAPONS.MAD`, as
   a different mesh.** The map's `WE_ROLL` is centred across x and z (x −83..83,

@@ -25,37 +25,57 @@ export function createLobMeshes(
   /** Take one off the scene again. */
   release: (mesh: THREE.Mesh) => void
 ): LobMeshes {
-  /** The mesh drawn for each live grenade, by its index — null while the model
-   * is still loading, which is the one state that draws nothing at all. */
-  const meshes: (THREE.Mesh | null)[] = []
+  /**
+   * The mesh drawn for each live lob, by the LOB — its id — and the skill it
+   * was made for.
+   *
+   * Each projectile keeps the model built for its own id and is drawn with
+   * that one (the builder 0x45E3A0 keeps it on the projectile at 0x45E412, the
+   * draw 0x45E110 takes it from there at 0x45E125; `weapons/laid-mine-draw.md`),
+   * whatever else is born or goes in the same frame. A pool by POSITION in the
+   * engine's list handed the mortar's first sub-shell the shell's `WE_BAZZ`:
+   * the shell goes and three are born in one step, so the list grows and
+   * nothing was let go (#509). A lob with no entry has no model yet and draws
+   * nothing; it is asked again next frame.
+   */
+  const meshes = new Map<LiveLob['id'], { skill: LiveLob['skill']; mesh: THREE.Mesh }>()
 
-  /** Take every mesh off the scene — the list is index-aligned with the live
-   * one, so anything going away shifts the rest. */
   const clear = (): void => {
-    for (const mesh of meshes) if (mesh) release(mesh)
-    meshes.length = 0
+    for (const { mesh } of meshes.values()) release(mesh)
+    meshes.clear()
   }
 
-  const at = (i: number, skill: LiveLob['skill'] | null): THREE.Mesh | null => {
-    while (meshes.length <= i) meshes.push(null)
-    if (meshes[i]) return meshes[i]
-    const mesh = make(skill)
+  const of = (shot: LiveLob): THREE.Mesh | null => {
+    const kept = meshes.get(shot.id)
+    if (kept && kept.skill === shot.skill) return kept.mesh
+    if (kept) {
+      // An id is the engine's count and is never handed out twice in a battle
+      // (lib/game/lobs.ts), so this is a state that should not happen.
+      console.warn(`lobMeshes: lob ${shot.id} was skill ${kept.skill} and is now ${shot.skill}`)
+      release(kept.mesh)
+      meshes.delete(shot.id)
+    }
+    const mesh = make(shot.skill)
     if (!mesh) return null
     mesh.scale.setScalar(MODEL_SCALE)
     root.add(mesh)
-    meshes[i] = mesh
+    meshes.set(shot.id, { skill: shot.skill, mesh })
     return mesh
   }
 
   return {
     sync(live) {
-      // Index-aligned with the engine's list, and a splice shifts everything
-      // after it, so the simplest correct thing is to rebuild rather than track
-      // identities: there is never more than a handful in the air.
-      if (meshes.length > live.length) clear()
-      return live.map((shot, i) => at(i, shot.skill))
+      // Whatever is no longer in the air goes off the scene; the rest keep
+      // what they were drawn with.
+      const ids = new Set(live.map((shot) => shot.id))
+      for (const [id, { mesh }] of meshes) {
+        if (ids.has(id)) continue
+        release(mesh)
+        meshes.delete(id)
+      }
+      return live.map(of)
     },
-    all: () => meshes.flatMap((mesh) => (mesh ? [mesh] : [])),
+    all: () => [...meshes.values()].map(({ mesh }) => mesh),
     clear
   }
 }
