@@ -51,7 +51,7 @@ export const thudVolume = (speed: number): number =>
  * before the touch changes it. It is added through the add primitive 0x4a9260,
  * on top of what the contact response left.
  *
- * None at or under 0xCC (`cmp word [esi+0x1ee], 0xcc; jle`, 0x471247), and none
+ * None at or under 0xCC (0x471247), and none
  * off an object's top: the arm asks the handler's first argument, 0 from an
  * object (0x471256) — `landscape` false.
  */

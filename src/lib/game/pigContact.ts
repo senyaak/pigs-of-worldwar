@@ -16,7 +16,7 @@
 import { FIXED } from './ballistics'
 import type { Bounciness, Velocity } from './ballistics'
 
-/** A pig's body mass, `[body+0x90]`: the 30 slot 9 multiplies the impulse by
+/** A pig's body mass: the 30 slot 9 multiplies the impulse by
  * (0x4121ab) and the two-body arm divides by (0x411d24). */
 export const PIG_MASS = 30
 
@@ -47,7 +47,7 @@ export enum MetKind {
 export type Met = { kind: MetKind.Ground; material: Bounciness } | { kind: MetKind.Building } | { kind: MetKind.Resting }
 
 /** The pair a contact uses: the PRODUCT of the pig's and the other's
- * (`e = other[+0x5C] * pig[+0x5C]`, `mu = other[+0x58] * pig[+0x58]`,
+ * (`e = e_pig * e_other`, `mu = mu_pig * mu_other`,
  * 0x41209e..0x4120ab). */
 export function contactPair(pig: Bounciness, met: Met): Bounciness {
   const other = met.kind === MetKind.Ground ? met.material : met.kind === MetKind.Building ? BUILDING_MATERIAL : pig
@@ -152,7 +152,7 @@ const MOST = 0xd99
  *   0x4772C4): the reverse (0x477313..0x477350), friction down to 0x266 and
  *   restitution up to 0xD99, slippery and lively.
  *
- * A value already past its limit is left where it is (the `jg`/`jl` skips at
+ * A value already past its limit is left where it is (the skips at
  * 0x4772D3, 0x4772FB, 0x477317, 0x47733F).
  */
 export function touched(pig: Bounciness, blocked: boolean): Bounciness {
