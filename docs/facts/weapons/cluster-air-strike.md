@@ -60,5 +60,5 @@ wreck, the random drop and the generated level's crates hand it out
   less than about a thousand units over the ground it lands before its fuse
   is out, and how a box meets the ground and the water is not built for a lob
   — it falls on through and bursts where its fuse finds it
-  ([#@ISSUE-2@](https://github.com/senyaak/pigs-of-worldwar/issues/@ISSUE-2@)).
+  ([#921](https://github.com/senyaak/pigs-of-worldwar/issues/921)).
   `lib/game/lobs.ts`, `land`.

@@ -677,7 +677,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // `[gap]` 59's FIRE BOMB is a timed BOX: it bursts in the air 8..15
       // frames after it is let go, but let go less than about a thousand over
       // the ground it can reach the ground first, and how its box meets the
-      // ground and the water is not built (#@ISSUE-2@). Said once a bomb, the
+      // ground and the water is not built (#921). Said once a bomb, the
       // moment it is under.
       if (shot.y > world.query.height(shot.x, shot.z) && !sunk.has(shot)) {
         sunk.add(shot)
