@@ -3,7 +3,7 @@
 // height, the contact a sphere makes with the ground, and the drawn mesh.
 //
 // `[exe]` `Map::SampleHeight` (0x4A5140, terrain/height.md) counts its rows
-// down z (`neg eax` at 0x4A517E) and takes its first plane while
+// down z (the negation at 0x4A517E) and takes its first plane while
 // `fz < 512 − fx` (0x4A51B1), which in the world is `tx < tz`: the planes meet
 // on the low–far diagonal. The heightfield's sphere test cuts the same way,
 // V0–V3 (0x40C420, movement/heightfield-sphere.md), and so does the library's
