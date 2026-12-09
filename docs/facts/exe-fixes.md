@@ -175,3 +175,16 @@ and a mistake in it stops it. The remake handles every defect the same way
   has it for the breath a pig lets out as it throws on a cold map:
   `emitterYaw` in `lib/game/heave.ts`
   ([weapons/throw.md](weapons/throw.md)).
+- **The menus stay dead after a minimise.** Code was written to stop the
+  menus' frame while the window is minimised: the minimise clears a byte of
+  the host (0x47EA4D) and the menus' loop runs its frame only while the byte
+  is set (0x4274DD). Nothing gives it back: the byte's only set is the host's
+  start, once a session (0x47F18B), and a window restored writes nothing
+  (0x47EA46). So from the first alt-tab to the end of the session — even one
+  made in a battle, met at the first menu after it — nothing is drawn, the pad
+  is not read, the music is not kept and no battle can start; the keys still
+  move the menu unseen, and only closing the window leaves. Source:
+  `library/window-focus.md` § Exe defects (senyaak/pigs-disasm#648); #121.
+  Not built yet: @ISSUE-1@. `[exe-fix]` The patch, for rc2, sets the byte
+  back to 1, the value its one writer gives (0x47F119, 0x47F18B), when the
+  window is restored.

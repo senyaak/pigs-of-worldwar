@@ -62,9 +62,7 @@ function createWindow(): void {
   // INACTIVE and parked off the desktop: it still exists and still draws,
   // it is simply nowhere anyone is looking.
   //
-  // It has to keep drawing — specs read the canvas back and time the frame
-  // loop — and Chromium throttles a window it believes nobody can see, so
-  // the throttle goes off with it.
+  // It still draws: background throttling is off for every window, below.
   const noFocus = process.env['POW_NO_FOCUS'] === '1'
   /** Far enough off any real desktop that no arrangement of monitors
    * reaches it, and not so far that a window manager refuses the move. */
@@ -75,7 +73,15 @@ function createWindow(): void {
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
-      ...(noFocus ? { backgroundThrottling: false } : {})
+      // THE GAME RUNS ON BEHIND THE DESKTOP. On alt-tab the original's battle
+      // does not stop: it steps, draws, counts the turn clock and plays the
+      // computer's turns (`library/window-focus.md`; the minimise's byte,
+      // 0x47EA4D, is read by the battle only in a mode it never enters,
+      // 0x47F9F1). Chromium throttles a window it believes nobody can see —
+      // no frames, timers slowed to a second — which would stop the battle
+      // the exe keeps running. So the throttle is off, always; the sound's
+      // half is audio/focus.ts.
+      backgroundThrottling: false
     }
   })
 

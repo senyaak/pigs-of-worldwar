@@ -17,6 +17,7 @@
 
 import type { SoundEntry } from '../api'
 import { reportFailure } from '../failures/report'
+import { quietWhenAway } from './focus'
 
 /** A sound playing round and round until it is stopped — what the exe's
  * looping `Sound::Play` makes, whose volume and pitch are set again on the
@@ -75,9 +76,6 @@ export function context(): AudioContext | null {
   if (shared) return shared
   try {
     shared = new AudioContext()
-    // Made while something holds the sound down — a hidden window — it
-    // starts held too, rather than playing until the next hold comes.
-    if (holds.size > 0) void shared.suspend()
   } catch {
     // not a failure: a machine with no audio device plays silent, and every
     // caller takes null as that.
@@ -101,8 +99,16 @@ export function context(): AudioContext | null {
  * everything else, and the master knob reaches it — which is what the exe does
  * too, its master path being re-applied to the music (0x43C720). The exe has
  * no separate music slider, and neither does this.
+ *
+ * **Between the master and everything but the music sits the FOCUS gain**, at
+ * zero while the window is not in front (audio/focus.ts). Every sound the exe
+ * plays through DirectSound goes quiet on alt-tab and plays on unheard; its
+ * music is a CD play DirectSound does not reach, and stays audible
+ * (`library/window-focus.md` § The sound). So the effects, the speech and a
+ * preview past the effects knob pass through it, and the music does not.
  */
 let masterGain: GainNode | null = null
+let focusGain: GainNode | null = null
 let sfxGain: GainNode | null = null
 let speechGain: GainNode | null = null
 let musicGain: GainNode | null = null
@@ -110,13 +116,16 @@ let musicGain: GainNode | null = null
 function mixer(): { sfx: GainNode; speech: GainNode; music: GainNode } | null {
   const ctx = context()
   if (!ctx) return null
-  if (!masterGain || !sfxGain || !speechGain || !musicGain) {
+  if (!masterGain || !focusGain || !sfxGain || !speechGain || !musicGain) {
     masterGain = ctx.createGain()
     masterGain.connect(ctx.destination)
+    focusGain = ctx.createGain()
+    focusGain.connect(masterGain)
+    quietWhenAway(focusGain)
     sfxGain = ctx.createGain()
-    sfxGain.connect(masterGain)
+    sfxGain.connect(focusGain)
     speechGain = ctx.createGain()
-    speechGain.connect(masterGain)
+    speechGain.connect(focusGain)
     musicGain = ctx.createGain()
     musicGain.connect(masterGain)
   }
@@ -126,8 +135,8 @@ function mixer(): { sfx: GainNode; speech: GainNode; music: GainNode } | null {
 /** Where a sound EFFECT goes. Null only when there is no audio at all. */
 export const sfxOut = (): AudioNode | null => mixer()?.sfx ?? null
 /** Where a sound goes that the effects knob must not reach — only the master
- * does. */
-const masterOut = (): AudioNode | null => (mixer() ? masterGain : null)
+ * does, and the window's focus like every other DirectSound sound. */
+const masterOut = (): AudioNode | null => (mixer() ? focusGain : null)
 /** Where a SPOKEN line goes — the sergeant, and a pig's own noises. */
 export const speechOut = (): AudioNode | null => mixer()?.speech ?? null
 /** Where the level's TRACK goes (audio/music.ts). */
@@ -194,7 +203,8 @@ export function setSpeechOn(on: boolean): void {
 }
 
 /**
- * STOP EVERY SOUND IN THE GAME, and start them again.
+ * STOP EVERY SOUND IN THE GAME, and start them again — the PAUSE's silence
+ * (`ui/battle/pause.ts`).
  *
  * One context is shared by the bank, the pig voices and the speech
  * (`context()` above), so suspending it is the whole of a pause's silence —
@@ -202,59 +212,45 @@ export function setSpeechOn(on: boolean): void {
  * what is playing exactly where it was: the sergeant resumes mid-word instead
  * of losing his line.
  *
- * Two things hold it down, and the context runs only when NEITHER does:
- *
- * - the PAUSE (`ui/battle/pause.ts`), which is the battle's own;
- * - the window being HIDDEN (`audio/visibility.ts`). The browser stops
- *   calling for frames when nobody can see the page, so the world stands
- *   still by itself — and the sound, on a clock of its own, played on. Play
- *   named it: "в игре при альт-табе останавливается — пуля например не летит
- *   дальше пока не вернусь, а вот инструктор говорит дальше"
- *   (`docs/facts/pause.md`).
- *
- * They are kept apart because either can end while the other stands: a pause
- * shut from a hidden window, a window shown over an open pause menu.
+ * Alt-tab is NOT this. There the sound plays on unheard and nothing stands
+ * still (audio/focus.ts, the FOCUS gain in the mixer above).
  */
-export enum AudioHold {
-  Pause = 'pause',
-  Hidden = 'hidden'
-}
+/** Whether the PAUSE is holding the context down — the difference between
+ * "suspended by the pause" and "suspended by Chromium's autoplay gate",
+ * which `wakeAudio` below must not confuse. */
+let held = false
 
-/** What holds the context down now — and the difference between "suspended
- * on purpose" and "suspended by Chromium's autoplay gate", which `wakeAudio`
- * below must not confuse. */
-const holds = new Set<AudioHold>()
-
-function hold(why: AudioHold): void {
-  holds.add(why)
+export function suspendAudio(): void {
+  held = true
   void shared?.suspend()
 }
 
-function letGo(why: AudioHold): void {
-  holds.delete(why)
-  if (holds.size === 0) void shared?.resume()
-}
-
-export const suspendAudio = (): void => hold(AudioHold.Pause)
-
-export const resumeAudio = (): void => letGo(AudioHold.Pause)
-
-/** The window hidden or shown again (`audio/visibility.ts`). */
-export function hideAudio(hidden: boolean): void {
-  if (hidden) hold(AudioHold.Hidden)
-  else letGo(AudioHold.Hidden)
+export function resumeAudio(): void {
+  held = false
+  void shared?.resume()
 }
 
 /**
- * Where the one context STANDS — its state and its own clock, which stops
- * while it is suspended. The only way a spec can tell a held mix from a
- * playing one, since the window is muted under the suite (src/main/index.ts).
+ * Where the one context STANDS — its state, its own clock (which runs on
+ * unless the pause suspends it), and how loud the DirectSound side of the mix
+ * is let through: 0 while the window is not in front (audio/focus.ts). The
+ * only way a spec can hear it, since the window is muted under the suite
+ * (src/main/index.ts).
  */
-export const audioClock = (): { state: AudioContextState; time: number } | null =>
-  shared ? { state: shared.state, time: shared.currentTime } : null
+export interface AudioReading {
+  state: AudioContextState
+  time: number
+  /** The FOCUS gain: what the effects and the speech pass through. */
+  sound: number
+}
+
+export function audioClock(): AudioReading | null {
+  if (!shared) return null
+  return { state: shared.state, time: shared.currentTime, sound: focusGain === null ? 1 : focusGain.gain.value }
+}
 
 /**
- * Wake the context for a sound about to play — UNLESS something holds it.
+ * Wake the context for a sound about to play — UNLESS the pause holds it.
  *
  * Chromium keeps a fresh context suspended until the page has been
  * interacted with, so every play site wants a resume in front of it; but a
@@ -263,7 +259,7 @@ export const audioClock = (): { state: AudioContextState; time: number } | null 
  * Every play site goes through this instead.
  */
 export function wakeAudio(): void {
-  if (holds.size > 0) return
+  if (held) return
   if (shared?.state === 'suspended') void shared.resume()
 }
 

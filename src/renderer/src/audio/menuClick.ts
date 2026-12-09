@@ -13,12 +13,19 @@
 // hand (0x43A5F0) and then plays the click on the same engine. One extra
 // context is the cheapest thing that gives both halves.
 //
+// It is a DirectSound sample in the exe like every other, so it goes quiet
+// with them while the window is not in front: its own output passes through
+// a focus gain (audio/focus.ts).
+//
 // It plays nothing else, ever. If a second in-battle menu wants a noise, it
 // wants this file's shape, not this file's buffer.
 
 import { reportFailure } from '../failures/report'
+import { quietWhenAway } from './focus'
 
 let ctx: AudioContext | null = null
+/** Where every click goes: silent while the window is not in front. */
+let out: GainNode | null = null
 let click: AudioBuffer | null = null
 let loading: Promise<void> | null = null
 
@@ -47,6 +54,9 @@ export function loadMenuClick(srlPath: string, name: string): Promise<void> {
     }
     try {
       ctx = new AudioContext()
+      out = ctx.createGain()
+      out.connect(ctx.destination)
+      quietWhenAway(out)
       // decodeAudioData detaches what it is given, so it gets a copy.
       const bytes = new Uint8Array(file.data)
       click = await ctx.decodeAudioData(bytes.buffer as ArrayBuffer)
@@ -72,7 +82,7 @@ export const menuClickLoaded = (): boolean => click !== null
  * at zero still clicked at full, which read as the settings doing nothing.
  */
 export function playMenuClick(rate: number, level = 1): void {
-  if (!ctx || !click) return
+  if (!ctx || !out || !click) return
   if (level <= 0) return
   // Chromium holds a fresh context suspended until the page has been clicked,
   // and a pause is a keypress rather than a click.
@@ -83,6 +93,6 @@ export function playMenuClick(rate: number, level = 1): void {
   const gain = ctx.createGain()
   gain.gain.value = Math.min(1, level)
   source.connect(gain)
-  gain.connect(ctx.destination)
+  gain.connect(out)
   source.start()
 }

@@ -37,20 +37,52 @@ lockstep battle cannot have one side stop the clock. What it is PRINTED in is
 `[play]` and the divergence list carries it: CHARS2, not the `FETEXT\small`
 the exe prints every line of this menu with.
 
-**A HIDDEN WINDOW holds the sound, and it is not the pause.** The browser
-stops calling for frames when nobody can see the page, so an alt-tabbed
-battle stands still by itself — and the sound, on the audio context's own
-clock, played on: "в игре при альт-табе останавливается — пуля например не
-летит дальше пока не вернусь, а вот инструктор говорит дальше" `[play]`. So
-`audio/visibility.ts` holds the one context while the page is hidden and lets
-it go when it is shown, through the same suspend the pause uses — the
-sergeant picks his line up mid-word. `audio/bank.ts` keeps the two holds
-apart, and the context runs only when neither holds it: a window shown over
-an open pause menu stays silent until the menu shuts, and a cue fired behind
-an alt-tab does not wake it. Nothing of the battle's own is stopped — no
-menu, no flag — so a game of more than one player is held the same way and
-never paused. What the original does when its window is minimised is not
-read yet: senyaak/pigs-disasm#648.
+**ALT-TAB IS NOT A PAUSE: the battle runs on, and every sound but the music
+goes silent and plays on.** `[exe]`, `library/window-focus.md`
+(senyaak/pigs-disasm#648):
+
+- **The battle does not stop.** The original runs full screen, and leaving it
+  minimises its window; the window procedure's only answer is to clear one
+  byte of the host (0x47EA4D). The battle reads that byte only in a mode it
+  never enters (0x47F9F1), so behind the desktop it steps, draws, counts the
+  turn clock and plays the computer's turns at its usual 25 steps a second.
+  Coming back, it is wherever it got to: nothing resumes, because nothing
+  stopped. A game of more than one machine is the same — nothing on that
+  path asks whether the game is networked. Here, `src/main/index.ts` turns
+  Chromium's background throttling off for every window, which would
+  otherwise stop the frames, and with them the battle, of a window nobody can
+  see. A MINIMISED window still gets only about three frames a second
+  (measured for #121 with the window minimised from the main process: 145 a
+  second shown, 3 minimised), so `three/scene.ts` runs a frame on a timer
+  whenever none has come for longer than the exe's own 40 ms;
+  `e2e/002/alt-tab.spec.ts` pins the turn clock's pace while minimised.
+- **The sound goes silent, and that is Windows', not the game's.** No
+  DirectSound buffer the exe makes asks for global focus — a sample's flags
+  are 0x100EA (0x43E15F), a streamed speech line's 0x100E0 (0x43D650) — so
+  while the game is not the foreground window, DirectSound silences every
+  effect, the ambience and every spoken line, the sergeant's included. They
+  keep PLAYING, unheard, and on return each is heard from where it has got
+  to. `audio/focus.ts` follows the window's focus and holds a FOCUS gain at
+  zero meanwhile: the bank's effects and speech pass through it
+  (`audio/bank.ts`), and so does the pause menu's click
+  (`audio/menuClick.ts`). A gain and not a suspend, because a suspended
+  context stops its clock and would bring every line back from where it was
+  cut.
+- **The music stays audible.** It is an MCI CD play (`anim/cd-music.md`),
+  which DirectSound's focus does not reach, so its path in the mix does not
+  pass through the focus gain.
+
+This replaces the `[play]` report this subject was opened on, that the
+battle stood still on alt-tab while the sergeant talked on: that was the
+remake's window being throttled, not the original. What is not built yet:
+
+- the menus dead after a minimise, an exe defect
+  ([exe-fixes.md](exe-fixes.md)): @ISSUE-1@;
+- every other program's window disabled while the game runs (the window's
+  creation, `library/window-focus.md` § How alt-tab reaches the game):
+  @ISSUE-2@;
+- what the picture is on return (senyaak/pigs-disasm#848) and a film's
+  soundtrack on alt-tab, which is Bink's own DirectSound (@ISSUE-3@).
 
 **ABORT is a LOSS, and there is no MISSION ABORTED screen.** gtext 189 carries
 those words and nothing in the executable reads it; the exe writes −2 into the

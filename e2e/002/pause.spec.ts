@@ -5,9 +5,8 @@
 // the world still stepping behind the menu, a key still reaching the pig, the
 // dashboard still animating over a frozen battle.
 //
-// Play asked for it and said why: alt-tabbing froze the world and left the
-// sergeant talking. So the assertion that matters most here is the FIRST one
-// — that nothing moves.
+// The assertion that matters most here is the FIRST one — that nothing
+// moves. (An alt-tab is not a pause and stops nothing: e2e/002/alt-tab.spec.ts.)
 
 import { expect, test } from '../app'
 import { startGame } from '../menu'
