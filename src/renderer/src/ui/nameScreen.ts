@@ -38,15 +38,13 @@
 // frame — a widget this screen never walks, so the step is 3 and the panel's x
 // is 168.
 //
-// The GRID itself is play's, off a screenshot of the shipped game — seven
-// letters across and six down with the three keys as an eighth column. Where it
-// sits ON the panel is the remake's own: the exe lays it out through the text
-// object, off record 15's first item box (raw (280, 250) 270×30, i.e. 150, 146)
-// and two font metrics filled at runtime, and that arm is not read. See
-// `COLUMNS` and `INNER`.
+// The GRID is the exe's too: ten letters across and five down, the three keys
+// an eleventh column, every pen worked out by the text object from kind 0's
+// item box and two CHARS2 glyphs (`ui/nameGrid.ts`).
 
 import { loadFrontend, SCREEN, feText } from './barScreen'
 import { byId } from './dom'
+import { FRONTEND_METRICS } from './font'
 import type { Font } from './font'
 import { launch, spring, still } from './springs'
 import type { Motion } from './springs'
@@ -73,6 +71,8 @@ import {
 import type { Alphabet, NameEntry } from '../../../lib/game/nameEntry'
 import { reportFailure } from '../failures/report'
 import { TitledKind, titleBox } from './titleBox'
+import { CHARS2_GLYPHS, GRID_BOX, ICON_RISE, gridCorner, keyPen, letterPen, nameGrid } from './nameGrid'
+import type { NameGrid } from './nameGrid'
 import { drawParticles, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
 
@@ -81,8 +81,15 @@ import { FrontendKind } from './particles/kinds'
  * `alpha08` is what the screen comes to rest wearing. */
 const PLATES = ['alpha02', 'alpha03', 'alpha04', 'alpha05', 'alpha06', 'alpha07', 'alpha08']
 
-/** What kind 0's loader arm (0x4228F9) brings that this screen blits. */
-const ART = ['pigbkpc1', 'propoint', ...PLATES, 'chardel', 'charspc', 'charent']
+/** What kind 0's loader arm (0x4228F9) brings that this screen blits. The
+ * loader brings `charent` too (0x423CF9), and the grid never asks for it: its
+ * third key is the word OK (`ui/nameGrid.ts`). */
+const ART = ['pigbkpc1', 'propoint', ...PLATES, 'chardel', 'charspc']
+
+/** The keys' column, top to bottom: two icons and a word — fetext 462, `OK`
+ * (0x431562, 0x4315AA, 0x431610). */
+const KEY_ICONS = { delete: 'chardel', space: 'charspc' } as const
+const OK_TEXT = 462
 
 /** `Fesounds.srl` entry 4 at volume 40 — every keypress (0x42AF71). */
 const KEYPRESS = { name: 'CLICK1', gain: 0.4 }
@@ -121,39 +128,20 @@ const FIELD_EXIT = -400
  * unrolling: frame 0 is `alpha02` and frame 6 `alpha08`. */
 const PLATE_FRAMES = PLATES.length - 1
 
-/**
- * The GRID: **seven letters across, six rows down**, and the three keys are an
- * EIGHTH column on the same plate.
- *
- * `[play]`, off a screenshot of the shipped game, and it settles what the
- * disassembly could not: 0x431380 computes the shape from the box and the font
- * and the two metrics it reads are filled at runtime, so there was nothing to
- * read. The picture shows `А В С Д Е Ы Ш` and then the back-arrow, six such
- * rows, with `_` and `OK` under the arrow — which is exactly the layout the
- * cursor walk describes (0x42AE30 treats any index at or past the count as one
- * more column, three tall).
- *
- * The ART agrees, which is the check. Eight columns and six rows want a plate
- * whose sides are as 8:6 for a square cell, and of the seven `alpha` plates
- * exactly one is: **`alpha03`, 352×256**, ratio 1.375, cell 44×42.7. The first
- * pass here took `alpha07` and 6×7 and spread the letters half the screen
- * apart, which is what play saw.
- */
-const COLUMNS = 7
-/** …and the keys' column is the one after the letters'. */
-const GRID_COLUMNS = COLUMNS + 1
+/** The grid for the alphabet the exe ships, before the strings are read; the
+ * screen works the same out again from `fetext` 0 when it loads. */
+const SHIPPED_GRID = nameGrid(ALPHABET, CHARS2_GLYPHS)
 
-const ALPHABET_GRID: Alphabet = {
-  letters: ALPHABET,
-  columns: COLUMNS,
-  rows: Math.ceil(ALPHABET.length / COLUMNS)
-}
+const alphabetOf = (letters: string, shape: NameGrid): Alphabet => ({
+  letters,
+  columns: shape.columns,
+  rows: shape.rows
+})
 
 /**
  * Where each piece lands, and every number here is the arm's own — see the
- * file's header for how each was read. Only `INNER` is eyework; nudge it from
- * the console (`pow.screen.layout.name.inner.top -= 4`, then
- * `pow.screen.print()`).
+ * file's header for how each was read. Nudge one from the console
+ * (`pow.screen.layout.name.grid.x += 8`, then `pow.screen.print()`).
  */
 const LAYOUT = {
   /** `propoint` tiled: the cap at `x`, middles from `repeat` stepping `step`
@@ -166,30 +154,9 @@ const LAYOUT = {
    * entrance), with two `band.height`-row bands of its own top (from source row
    * `band.rows`) at the two offsets above it. */
   plate: { x: 168, drop: -48, band: { rows: 2, height: 30, at: [-74, -102] } },
-  /**
-   * Where the letters sit ON the panel: inside its own dark WINDOW, and these
-   * four are MEASURED off `alpha08`'s art rather than guessed. Scanning the
-   * plate for pixels darker than 115 in every channel, the window's solid core
-   * runs **x 29..260, y 100..332** of 304×352 — so the letters are laid across
-   * 232×232 with the gold frame left clear. Two checks that it is the right
-   * rectangle: the frame is handed, 29 on the left against 43 on the right, the
-   * way the art's light is; and the window lands at 197..428 on screen, which
-   * centres on 312 against the screen's own 320.
-   *
-   * Spreading the grid over the whole PLATE is what play saw as "the letters
-   * are bigger than the black screen" — the last column and the three keys sat
-   * on the frame and past it.
-   *
-   * **The numbers below are play's, and they are that window pulled EVENLY
-   * in** — 16 more on each side and 24 more top and bottom, so the grid keeps
-   * the window's centre and stops short of its edges. `[play]`, off the console
-   * against the running screen.
-   *
-   * The `[CHECK — remake]` here is only the SPREAD: the exe's own grid is a
-   * fixed 16-pixel step (`frontend/notes.md`), which does not fill the window
-   * and disagrees with play's screenshot twice over. See `COLUMNS`.
-   */
-  inner: { left: 45, right: 59, top: 124, bottom: 43 }
+  /** The letter grid's box, in the frontend's units: where its pens start
+   * with the screen's own x and y as the origin (`ui/nameGrid.ts`). */
+  grid: { x: GRID_BOX.x, y: GRID_BOX.y }
 }
 
 /**
@@ -203,7 +170,7 @@ const LAYOUT = {
  * never drawn with: the (370, 94) 400 this used to fold was kind 15's row,
  * read by the record's number.
  *
- * The NAME's box was never the exe's — its item box, (150, 146), is where the
+ * The NAME's box was never the exe's — its item box, (360, 230), is where the
  * letter GRID goes — so its 268 is the bar's own width and the rest is play's.
  */
 const TEXT = {
@@ -219,7 +186,7 @@ export type NameLayout = typeof LAYOUT & { text: typeof TEXT }
 const cloneLayout = (): NameLayout => ({
   field: { ...LAYOUT.field },
   plate: { ...LAYOUT.plate, band: { ...LAYOUT.plate.band, at: [...LAYOUT.plate.band.at] } },
-  inner: { ...LAYOUT.inner },
+  grid: { ...LAYOUT.grid },
   text: { title: { ...TEXT.title }, name: { ...TEXT.name } }
 })
 
@@ -264,7 +231,8 @@ export function initNameScreen(handlers: {
 
   /** The alphabet is read from `fetext` the way the original reads it; the
    * constant is only the fallback for a stripped install. */
-  let grid: Alphabet = ALPHABET_GRID
+  let shape: NameGrid = SHIPPED_GRID
+  let grid: Alphabet = alphabetOf(ALPHABET, SHIPPED_GRID)
   let entry: NameEntry = newEntry()
   let naming: Naming = 'team'
   const nameMax = (): number => (naming === 'team' ? TEAM_NAME_MAX : PIG_NAME_MAX)
@@ -288,6 +256,10 @@ export function initNameScreen(handlers: {
     x: scaleX(at.x.value - REST.x),
     y: doubled() - 2 * scaleY(REST.y)
   })
+  /** The grid's corner: the screen's own x and y are the text object's
+   * origin, squeezed once (`ui/nameGrid.ts`). */
+  const corner = (): { x: number; y: number } =>
+    gridCorner({ x: at.x.value, y: at.y.value }, layout.grid)
   /** …and the field carries its own, undoubled. */
   const fieldOffset = (): number => scaleY(at.field.value - REST.field)
 
@@ -322,36 +294,37 @@ export function initNameScreen(handlers: {
   })
   controller.bindKeyboard(() => visible, MENU_BINDINGS)
 
-  /** The keyboard's cells as mouse boxes, in CURSOR order — the same
-   * geometry `draw` lays the letters over, box index = cursor index, the
-   * three keys after the alphabet exactly as the cursor space has them.
-   * Empty until the panel has unrolled: cells that are not drawn are not
-   * clicked. */
+  /** The keyboard's cells as mouse boxes, in CURSOR order, box index = cursor
+   * index, the three keys after the alphabet exactly as the cursor space has
+   * them. Each box is one step of the grid wide and tall with the cell's pen
+   * inside it, so the boxes tile the grid; the keys' are as wide as an icon
+   * and a step's margin. The pointer is the remake's, under play's rule that
+   * the mouse works every menu (`docs/facts/menu.md`). Empty until the panel has unrolled: cells that are
+   * not drawn are not clicked. */
   const cellBoxes = (): { x: number; y: number; width: number; height: number }[] => {
     if (!visible || phase !== 'here' || !art) return []
     if (Math.min(gate, PLATE_FRAMES) !== PLATE_FRAMES) return []
-    const plate = art.get(PLATES[PLATE_FRAMES])
-    const screen = screenOffset()
-    const inner = layout.inner
-    const gridX = layout.plate.x + screen.x + inner.left
-    const gridY = doubled() + layout.plate.drop + inner.top
-    const cellWidth = (plate.width - inner.left - inner.right) / GRID_COLUMNS
-    const cellHeight = (plate.height - inner.top - inner.bottom) / grid.rows
+    const topLeft = corner()
+    const marginX = Math.trunc((shape.step.x - shape.cell) / 2)
+    const marginY = Math.trunc((shape.step.y - CHARS2_GLYPHS.cell.height) / 2)
     const boxes: { x: number; y: number; width: number; height: number }[] = []
     for (let i = 0; i < grid.letters.length; i++) {
+      const pen = letterPen(shape, i, shape.cell)
       boxes.push({
-        x: gridX + (i % grid.columns) * cellWidth,
-        y: gridY + Math.floor(i / grid.columns) * cellHeight,
-        width: cellWidth,
-        height: cellHeight
+        x: topLeft.x + pen.x - marginX,
+        y: topLeft.y + pen.y - marginY,
+        width: shape.step.x,
+        height: shape.step.y
       })
     }
+    const icon = art.get(KEY_ICONS.delete)
     for (let i = 0; i < KEYS.length; i++) {
+      const pen = keyPen(shape, i)
       boxes.push({
-        x: gridX + grid.columns * cellWidth,
-        y: gridY + i * cellHeight,
-        width: cellWidth,
-        height: cellHeight
+        x: topLeft.x + pen.x - marginX,
+        y: topLeft.y + pen.y - marginY,
+        width: icon.width + 2 * marginX,
+        height: shape.step.y
       })
     }
     return boxes
@@ -440,49 +413,41 @@ export function initNameScreen(handlers: {
       y: layout.text.name.y + alongField - offset
     })
 
-    // Everything ON the panel: eight columns by six rows, the letters in the
-    // first seven and the three keys in the last. They wait for the panel to
-    // finish unrolling rather than swim about on it.
+    // Everything ON the panel: ten letters across and five rows down, and
+    // the keys' column beside them, at the text object's own pens. They wait
+    // for the panel to finish unrolling rather than swim about on it.
     if (frame === PLATE_FRAMES) {
-      const inner = layout.inner
-      const gridX = plateX + inner.left
-      const gridY = plateTop + inner.top
-      const cellWidth = (plate.width - inner.left - inner.right) / GRID_COLUMNS
-      const cellHeight = (plate.height - inner.top - inner.bottom) / grid.rows
-      /** The middle of a cell, in canvas coordinates. */
-      const cell = (column: number, row: number): { x: number; y: number } => ({
-        x: gridX + (column + 0.5) * cellWidth,
-        y: gridY + (row + 0.5) * cellHeight
-      })
-
+      const topLeft = corner()
       for (let i = 0; i < grid.letters.length; i++) {
         const letter = grid.letters[i]
-        const middle = cell(i % grid.columns, Math.floor(i / grid.columns))
+        // The cell centres the glyph's own `.tab` width, which is what a
+        // frontend font advances less its tracking.
+        const pen = letterPen(shape, i, plain.measure(letter) - FRONTEND_METRICS.tracking)
         const font = i === entry.cursor ? lit : plain
-        font.draw(
-          context,
-          letter,
-          Math.round(middle.x - font.measure(letter) / 2),
-          Math.round(middle.y - font.height / 2)
-        )
+        font.draw(context, letter, topLeft.x + pen.x, topLeft.y + pen.y)
       }
 
-      // The three keys — 24×28 sprites, one per row of the eighth column, and
-      // the lit one boxed the way the letters are told apart by their shade.
+      // The three keys, a row each: DELETE and SPACE are icons, blitted a
+      // little above their pens, and the lit one boxed the way the letters are
+      // told apart by their shade; OK is a word, printed from its pen.
       const key = keyAt(entry, grid)
-      KEYS.forEach((name, i) => {
-        const sprite = art!.get(
-          name === 'delete' ? 'chardel' : name === 'space' ? 'charspc' : 'charent'
-        )
-        const middle = cell(grid.columns, i)
-        const x = Math.round(middle.x - sprite.width / 2)
-        const y = Math.round(middle.y - sprite.height / 2)
-        context.drawImage(sprite.image, x, y)
+      for (let i = 0; i < KEYS.length; i++) {
+        const name = KEYS[i]
+        const pen = keyPen(shape, i)
+        const x = topLeft.x + pen.x
+        const y = topLeft.y + pen.y
+        if (name === 'enter') {
+          const font = key === name ? lit : plain
+          font.draw(context, feText(OK_TEXT), x, y)
+          continue
+        }
+        const sprite = art.get(KEY_ICONS[name])
+        context.drawImage(sprite.image, x, y - ICON_RISE)
         if (key === name) {
           context.strokeStyle = 'rgb(216, 216, 152)'
-          context.strokeRect(x - 0.5, y - 0.5, sprite.width + 1, sprite.height + 1)
+          context.strokeRect(x - 0.5, y - ICON_RISE - 0.5, sprite.width + 1, sprite.height + 1)
         }
-      })
+      }
     }
 
     // The title rides the field alone: its origin is (0, the field's y), so
@@ -591,7 +556,8 @@ export function initNameScreen(handlers: {
       // this, falling back to the constant only when the install has no
       // strings at all.
       const letters = feText(0) || ALPHABET
-      grid = { letters, columns: COLUMNS, rows: Math.ceil(letters.length / COLUMNS) }
+      shape = nameGrid(letters, CHARS2_GLYPHS)
+      grid = alphabetOf(letters, shape)
       loaded = true
       run(visible)
     },

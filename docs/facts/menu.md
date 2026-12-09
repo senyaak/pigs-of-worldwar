@@ -324,16 +324,28 @@
   is its SELECT and on VOICES flips it, a press or a drag on a slider's row
   walks that knob to the pointer a step a tick, and a click off the panel is
   the back key. The exe has no pointer; this is the remake's.
-- `[gap]` **NAME ENTRY's grid is ten letters across and five rows down, and
+- `[exe]` **NAME ENTRY's grid is ten letters across and five rows down, and
   the three keys are an eleventh column**: the DELETE icon, the SPACE icon and
-  the word OK. `frontend/name-entry.md`, the shape at 0x4313B6..0x431409 and
-  the keys' column at 0x431520. The remake's seven by six, `[play]` in
-  `ui/nameScreen.ts`, was taken off a screenshot of the PS1 version, which
-  lays the same 42 characters out in another shape. The owner put the PC
-  screenshot beside it and settled it for the exe on 2026-11-29
-  (senyaak/pigs-disasm#75): "а вот второй с пк) и там всё верно) так что
-  екзешник прав". senyaak/pigs-of-worldwar#106 builds it and retires the old
-  comment.
+  the word OK (fetext 462). `frontend/name-entry.md` § The grid: the text
+  object works the shape out from kind 0's item box, (360, 230) 230 + 80 ×
+  350, and two CHARS2 glyphs (0x4313B6..0x431409); the cells are 16 apart
+  across and 34 down (0x43148C..0x4314BA, 0x43143B, 0x4314FB), each letter
+  centred in a 7-wide cell; the keys' pens are x 164 (0x431520), the two icons
+  blitted 2 above theirs (0x431D2A). The origin is the screen's own x and y,
+  squeezed once, so at rest the grid's top-left is (225, 174) and the keys
+  stand at x 389. `ui/nameGrid.ts`; `unit/nameGrid.spec.ts` and the paint
+  check in `e2e/001/name.spec.ts`. The seven by six built before came off a
+  screenshot of the PS1 version; the owner put the PC one beside it and
+  settled it for the exe on 2026-11-29 (senyaak/pigs-disasm#75): "а вот второй
+  с пк) и там всё верно) так что екзешник прав".
+- `[play]` **NAME ENTRY's pointer**, under the rule above that the mouse
+  works every menu: its boxes tile the grid a step each, 16 × 34 around a
+  letter's cell and an icon's width plus the same margin for a key. The exe
+  has no pointer; this is the remake's.
+- `[gap]` **NAME ENTRY's lit cell blinks** in the exe, six frames in ten for a
+  letter or OK and seven for an icon (0x431650, `frontend/name-entry.md`
+  § The layout); the remake draws it in the light shade and boxes a lit icon
+  instead. senyaak/pigs-of-worldwar#862.
 - `[deliberate]` **A name is judged and kept TRIMMED.** The exe's ENTER tests
   the buffer's first byte alone (0x42AF50), so a team called one SPACE passes;
   `press` in `lib/game/nameEntry.ts` trims before it refuses and hands the
