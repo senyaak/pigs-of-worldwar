@@ -99,9 +99,11 @@ test.describe('the two weapons themselves', () => {
     expect(damageOf(46)).toBe(4)
   })
 
-  test('NEITHER THROWS ANYBODY — row +0x08 is zero on both', { tag: '@nodata' }, () => {
-    // Which is the opposite of what the names suggest, and the thing to watch
-    // for in play: a pillbox is a cheap position, not a hard-hitting one.
+  test('NEITHER HAS A BLAST — row +0x08 is zero on both', { tag: '@nodata' }, () => {
+    // exe: weapons/emplaced.md — the rows' +0x08 is zero, so a round of either
+    // goes off with no blast. That field is not the round's knock: the hit
+    // routine knocks every round of both with its own literal 48
+    // (weapons/fire/hit-by-projectile.md, 0x478A9D; unit/pillboxBursts.spec.ts).
     expect(projectileOf(45)!.blast).toBe(0)
     expect(projectileOf(46)!.blast).toBe(0)
   })

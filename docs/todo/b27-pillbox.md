@@ -16,8 +16,13 @@ not an omission (a crate hands both over, bytes 41 and 42).
 
 **What is worth watching in play, because it reads as a bug and is not:**
 
-- **A pillbox gun THROWS NOBODY.** Row +0x08 is zero on both, where a rifle's
-  bullet still shoves 48. Nothing an emplaced gun hits is moved by it.
+- **A pillbox round knocks like a rifle's.** Every round of 45 and 46 that
+  lands shoves its pig 48 along the round's line and knocks it down, the
+  absorbed rounds of a burst included: the knock is a literal of the hit
+  routine, not a field of the weapon row
+  ([docs/facts/weapons/bursts.md](../facts/weapons/bursts.md)). An earlier
+  reading here had the pair throw nobody, off a zero in the row the routine
+  never reads.
 - **And it barely hurts.** The HMG is **eight** points against the rifle's
   twenty; the flamethrower is **four**. They are the two weakest rows in the
   weapon table. A pillbox is a cheap position that never has to walk, not a
