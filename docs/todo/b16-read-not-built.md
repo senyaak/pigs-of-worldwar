@@ -17,8 +17,10 @@ opens on `[pig+0x170]`), and its lob row with its destructor
 (lib/game/grenade.ts). The row, the effect and the sound are in the note's
 § The six shells.
 
-- **42 FIRE RAIN SHELL** — eight droplets of id 409, kind 21, sown by the
-  destructor; the flame is `effects/fire-rain-flame.md`'s.
+- **42 FIRE RAIN SHELL** — its destructor sows eight fire-rain droplets,
+  which are built (`DROPLET` in lib/game/grenade.ts,
+  [docs/facts/weapons/fire-rain-droplet.md](../facts/weapons/fire-rain-droplet.md));
+  their flame is `effects/fire-rain-flame.md`'s (#503).
 
 **Also open: no shell is drawn in flight.** Ids 392..397 are `WE_REMO` in the
 name table (`objects/name-table.md`), and `WE_REMO` is in all 61 shipped map

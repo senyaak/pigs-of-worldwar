@@ -162,13 +162,15 @@ export const BARGE_SPEED = fromExeSpeed(0x40)
 export const BARGE_SPREAD = (0xff / 4096) * 2 * Math.PI
 
 /** The velocity a throw of this speed and bearing comes to — spherical, the way
- * `0x4a9100` builds it, and up is −Y. */
-export const flingVelocity = (speed: number, bearing: number): Velocity => ({
+ * `0x4a9100` builds it, and up is −Y. `pitch` is the call's second argument,
+ * radians up: the knocks' 45° unless a site hands another (the fire-rain
+ * droplet's 0x384, lib/game/droplet.ts). */
+export const flingVelocity = (speed: number, bearing: number, pitch: number = PITCH): Velocity => ({
   // Heading 0 faces +Z and x is its sine, which is the convention the walk and
   // the jump's own push already use (lib/game/locomotion.ts).
-  vx: Math.cos(PITCH) * speed * Math.sin(bearing),
-  vy: -Math.sin(PITCH) * speed,
-  vz: Math.cos(PITCH) * speed * Math.cos(bearing)
+  vx: Math.cos(pitch) * speed * Math.sin(bearing),
+  vy: -Math.sin(pitch) * speed,
+  vz: Math.cos(pitch) * speed * Math.cos(bearing)
 })
 
 /**

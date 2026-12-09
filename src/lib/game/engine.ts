@@ -63,6 +63,7 @@ import type { Hides } from './hide'
 import { createBullets } from './bullets'
 import type { Bullets } from './bullets'
 import { createLobs } from './lobs'
+import { dropletBodies } from './droplet'
 import type { Lobs } from './lobs'
 import { lobOf } from './grenade'
 import type { Lobbed } from './grenade'
@@ -702,6 +703,10 @@ export function createEngine(parts: EngineParts): Engine {
       obstacles,
       mines,
       laid: () => mines.laid(),
+      // …and a round that touches a fire-rain droplet goes off there
+      // (lib/game/droplet.ts). The lobs are built below and only asked once a
+      // round flies — the same late binding as the corpses' `cleared`.
+      droplets: () => dropletBodies(grenades.all()),
       training,
       pose,
       random,
@@ -774,7 +779,15 @@ export function createEngine(parts: EngineParts): Engine {
       wake,
       // The medicine ball's zero-amount cure gate: a pig at its ceiling is
       // healed anyway when a status is on it (lib/game/blast.ts, `mend`).
-      afflicted
+      afflicted,
+      // A fire-rain droplet's touch throws a pig that is not in the air
+      // already (lib/game/droplet.ts, `scorch`): lifted to `from` and thrown,
+      // knocked down on the flying clip 38 (0x470C70).
+      aloft: (pig) => battle.aloft(pig),
+      toss: (pig, velocity, from) => {
+        pig.position = { ...from }
+        battle.fling(pig, velocity, true, false, from)
+      }
     },
     bus.emit
   )

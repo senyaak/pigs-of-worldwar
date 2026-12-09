@@ -72,8 +72,9 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
 - `[gap]` **A laid AP MINE is not thrown**: the remake keeps a hand-laid
   mine in `src/lib/game/mines.ts`, out of the lobs a blast sweeps, until it is
   laid as a falling body: #758.
-- `[gap]` **A shell that touches a fire-rain droplet goes off** (0x43841E),
-  and a droplet ends on a mine; the remake has no droplet yet: #502.
+- `[exe]` **A shell that touches a fire-rain droplet goes off** (0x43841E →
+  0x43845C), and so does a laid mine a droplet touches, which ends the
+  droplet (0x438429): see [fire-rain-droplet.md](fire-rain-droplet.md).
 - `[gap]` **A flame flies on past a laid mine.** The two flame throwers'
   flames (kinds 23, 45) end on a mine too (0x438429), but their body is a
   sphere of 64 (0x4322AE), which meets the mine's box by the box-against-sphere

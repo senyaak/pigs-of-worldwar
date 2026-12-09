@@ -9,8 +9,9 @@
 // - a round of kind 0x17 or 0x2D — 14 FLAME THROWER and the pillbox's 46 — to
 //   125 (`Pig::HitByProjectile`, cases 2 and 4 of the table 0x478B00,
 //   0x478773..0x478781, `weapons/fire/hit-by-projectile.md`);
-// - a contact round of kind 0x15 or 0x16 — the air strike's bomb and the FIRE
-//   RAIN shell — to 125 (0x477E05..0x477E13, `weapons/fire/contact-toss.md`).
+// - the touch of kind 0x15, the FIRE-RAIN DROPLET, to 125 (0x477E05..0x477E13,
+//   `weapons/fire/contact-toss.md`; lib/game/droplet.ts). The arm takes kind
+//   0x16 too, whose id 0x19A is built nowhere.
 //
 // Each write is a `max`: a smaller hit never shortens a longer smoke. While the
 // word is above zero the pig's own update (0x46CC0A..0x46CD01) takes one in
@@ -40,8 +41,8 @@ import { fromExeY } from './terrain'
  * rounded toward zero (0x477C6A..0x477C8A). */
 export const blastSmoke = (points: number): number => Math.trunc((points * 25) / 30)
 
-/** What a flame-thrower round, or a falling bomb or fire-rain shell, raises the
- * word to (0x478781, 0x477E13). */
+/** What a flame-thrower round, or a fire-rain droplet's touch, raises the word
+ * to (0x478781, 0x477E13). */
 export const ROUND_SMOKE = 125
 
 /** The round kinds `Pig::HitByProjectile` sends to the smoke case 0x478773:
