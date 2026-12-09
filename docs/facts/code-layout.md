@@ -5,7 +5,7 @@ import whom, run ahead of the e2e build. TypeScript never caught any of this —
 every breach the repo has had compiled cleanly.
 
 - `src/lib/formats/` — one pure reader per format (mad, tim, mgl, bmp, model,
-  hir, mcap, pmg, ptg, pog, srl). Bytes in, structures out. May not know the
+  hir, mcap, pmg, ptg, pog, srl, bink). Bytes in, structures out. May not know the
   rules.
 - `src/lib/game/` — **the ENGINE**: the rules AND the battle, poses included —
   `clipPose.ts` samples a clip, `skeleton.ts` walks the bone chain and
