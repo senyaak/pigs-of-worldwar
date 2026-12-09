@@ -225,6 +225,35 @@ mount the pig sits in (`lib/game/plan.ts`).
 - `[exe]` **Asked alone**, the give-up's re-think with the mask exactly 0x100
   or 0x400, a price of exactly 0 is 10000; −500 stays.
 
+## A pig inside: what its turn comes to
+
+What the prices above make of a computer pig's turn in a building
+(`ai/inside.md` § Each building). Specs: `unit/grunt.spec.ts`, "#456".
+
+- `[exe]` **A BIG_GUN never shells a target within 2560.** Its rounds 39..44
+  are lobbed, and a lob at 2560 or nearer is priced 0 (0x442952..0x442958);
+  getting out of a loaded, whole gun is 0 too. With nothing kept the think
+  asks for SKIP TURN and the give-up skips at once (0x441914..0x441929): the
+  gunner stays in and passes, even with another enemy farther off.
+- `[exe]` **In a medic tent** it climbs out while it has more than a quarter
+  of its health; at a quarter or under it stays in, is healed by the tent
+  ([buildings.md](buildings.md)) and skips its turn. **In a SHELTER or a
+  TENT_S** it climbs out at half its health or more, and under half stays
+  and skips. **A building under 25 points** it leaves at any health
+  (0x443386..0x443430).
+- `[exe]` **No target left**: a pig inside whose plans have all failed on
+  every enemy re-thinks with getting out alone when it carries a slot of
+  19..34 with an amount, and climbs out at 10000 (§ When a plan cannot be
+  done); without one it tries the late drop's list and then skips. Out, it
+  fights on foot the same turn ([computer-walk.md](computer-walk.md)).
+- `[gap]` From inside, the air strikes 57..59 of its own kit are priced 0
+  until the special kit is
+  ([#567](https://github.com/senyaak/pigs-of-worldwar/issues/567)); the
+  climb-out when its target stands on a roof is
+  [#897](https://github.com/senyaak/pigs-of-worldwar/issues/897); where a
+  shell is aimed, the group's middle or one tile off the target on the
+  hazard-centre maps, is senyaak/pigs-of-worldwar#905 ([exe-fixes.md](exe-fixes.md)).
+
 ## The price of a shot
 
 `lib/game/shotPrice.ts`, the scorer's kind 1 read whole (`ai/scorer.md`
