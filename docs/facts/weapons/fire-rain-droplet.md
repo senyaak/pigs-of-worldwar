@@ -1,8 +1,8 @@
 # The fire-rain droplet (kind 21)
 
-What 42 FIRE RAIN SHELL and 59 F-RAIN AIRSTRIKE let go. 59's fire bombs sow
-them ([cluster-air-strike.md](cluster-air-strike.md)); 42 does not fire yet
-([#82](https://github.com/senyaak/pigs-of-worldwar/issues/82)), and
+What 42 FIRE RAIN SHELL and 59 F-RAIN AIRSTRIKE let go. 42 sows eight where
+it bursts ([../buildings.md](../buildings.md) § A big gun's shells), 59's fire
+bombs four each ([cluster-air-strike.md](cluster-air-strike.md)), and
 `unit/droplet.spec.ts` lets one go from no hand.
 
 - `[exe]` **It is projectile id 409, kind 21, and nobody holds it.** 42's

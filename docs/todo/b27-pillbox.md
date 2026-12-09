@@ -32,6 +32,6 @@ not an omission (a crate hands both over, bytes 41 and 42).
   0x11 for these two. Section C.
 
 **The BIG_GUN beside it** fires its own six shells, 39..44, out of its own
-magazine (`weapons/artillery.md`): 39 is built
-([docs/facts/buildings.md](../facts/buildings.md) § A big gun's shells), and
-the other five are [b16-read-not-built.md](b16-read-not-built.md)'s.
+magazine (`weapons/artillery.md`): all six are built
+([docs/facts/buildings.md](../facts/buildings.md) § A big gun's shells); none
+is drawn in flight yet ([b16-read-not-built.md](b16-read-not-built.md)).

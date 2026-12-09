@@ -149,20 +149,19 @@ export const TENT_BOOST = 0x1900 / 128
  *
  * **The BIG_GUN's magazine is its six shells**: `[exe]` its arm of the
  * constructor (0x43F4B1) writes {39, 3} first, then one each of 40..44, and a
- * count of six (`weapons/artillery.md` § The gun owns the shells). **Only the
- * built shells have their cells here, 39 LONG RANGE SHELL ×3, 40 MINE SHELL ×1,
- * 41 GAS SHELL ×1, 43 1000 LBS SHELL ×1 and 44 SHOCK SHELL ×1**
- * (lib/game/grenade.ts): a cell for a shell with no flight would put a choice
- * on the menu that the fire key does not answer. 42 adds its cell, between
- * the 41 and the 43, with its own build (docs/todo/b16-read-not-built.md).
+ * count of six (`weapons/artillery.md` § The gun owns the shells): 39 LONG
+ * RANGE SHELL ×3, 40 MINE SHELL, 41 GAS SHELL, 42 FIRE RAIN SHELL, 43 1000 LBS
+ * SHELL and 44 SHOCK SHELL ×1 each, every one of them built
+ * (lib/game/grenade.ts).
  */
 const BUILDING_MAGAZINE: readonly (readonly Slot[])[] = [
-  // 1 BIG_GUN — LONG RANGE SHELL ×3, MINE SHELL, GAS SHELL, 1000 LBS SHELL and
-  // SHOCK SHELL ×1 each; 42 comes with its build
+  // 1 BIG_GUN — LONG RANGE SHELL ×3, MINE SHELL, GAS SHELL, FIRE RAIN SHELL,
+  // 1000 LBS SHELL and SHOCK SHELL ×1 each
   [
     { skill: 39, amount: 3 },
     { skill: 40, amount: 1 },
     { skill: 41, amount: 1 },
+    { skill: 42, amount: 1 },
     { skill: 43, amount: 1 },
     { skill: 44, amount: 1 }
   ],

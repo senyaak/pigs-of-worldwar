@@ -120,6 +120,10 @@ export const SKILL = {
    * (lib/game/grenade.ts, `MINE_LAYER`; `weapons/cluster.md` § 40 ARTILLERY
    * CLUSTER). */
   MINE_SHELL: 40,
+  /** …and its FIRE RAIN SHELL, which bursts into eight fire-rain droplets
+   * (lib/game/grenade.ts, `DROPLET`; `weapons/artillery.md` § The six
+   * shells). */
+  FIRE_RAIN_SHELL: 42,
   /** …and its two plain blasts, the biggest in its magazine and the one that
    * throws hardest (lib/game/grenade.ts; `weapons/artillery.md` § The six
    * shells). */
