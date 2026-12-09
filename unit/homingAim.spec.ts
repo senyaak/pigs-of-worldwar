@@ -23,7 +23,7 @@ import { SNAP_REACH, TargetPress, headingOfYaw } from '../src/lib/game/targeting
 import { HandRow, TURN_ROW, switchedRow } from '../src/lib/game/handRow'
 import { BLADE_REST, THROWN_REST, openTargetView, restingCamera } from '../src/lib/game/targetView'
 import type { RestingView } from '../src/lib/game/targetView'
-import { modeOf } from '../src/lib/game/controls'
+import { modeOf, verbOf } from '../src/lib/game/controls'
 import type { Situation } from '../src/lib/game/controls'
 import type { Point } from '../src/lib/game/pose'
 import type { Bullets } from '../src/lib/game/bullets'
@@ -380,6 +380,36 @@ test.describe('R2 the presses in the fire ladder', () => {
       sighting: false
     }
     expect(modeOf(situation)).toBe('steering')
+  })
+
+  test('while the view is up the skill menu’s key opens nothing; once it is down it does', { tag: '@nodata' }, () => {
+    // exe: weapons/targeting.md § The skill menu cannot open while the view is
+    // up — the menu opens in the ordinary input handler alone (0x4929E3..
+    // 0x492A81), which the battle skips while the view's flag is up
+    // (0x4916DA → 0x495690, whose mode-9 arm tests no menu bit); placing the
+    // target takes the flag down (0x493992) and the next step runs the
+    // ordinary handler again.
+    const [shooter, mark] = field({ x: 0, z: 0 }, { x: 0, z: 500 })
+    shooter.holding = HOMING
+    const { aim } = rig([mark])
+    aim.hand(shooter, HOMING, TURN_ROW)
+    after(aim, shooter, 20)
+    const situation = (): Situation => ({
+      ending: false,
+      dropping: false,
+      missing: false,
+      starting: false,
+      inventory: false,
+      locked: false,
+      charging: false,
+      // The battle's own word for it (lib/game/battle/view.ts).
+      steering: aim.open(),
+      armed: false,
+      sighting: false
+    })
+    expect(verbOf(modeOf(situation()), 'skills')).toBeNull()
+    aim.place(shooter)
+    expect(verbOf(modeOf(situation()), 'skills')).toBe('openInventory')
   })
 })
 

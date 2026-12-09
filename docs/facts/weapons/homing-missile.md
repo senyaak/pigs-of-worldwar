@@ -6,8 +6,9 @@ presses, `lib/game/targetView.ts` the view, `lib/game/homingAim.ts` the two
 held for the battle, and `lib/game/homing.ts` the flight; the fire ladder
 answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
 `unit/homing.spec.ts`, `unit/homingScreen.spec.ts`, `unit/snapObjects.spec.ts`,
-`unit/targetView.spec.ts`, `e2e/002/homing-view.spec.ts`,
-`e2e/002/rocket-model.spec.ts`.
+`unit/targetView.spec.ts`, `unit/targetMarker.spec.ts`,
+`e2e/002/homing-view.spec.ts`, `e2e/002/rocket-model.spec.ts`,
+`e2e/002/target-marker.spec.ts`.
 
 - `[exe]` **Taking it in hand opens a targeting view** — the camera goes up
   over the field (mode 9) and stays up until a target is placed or the
@@ -128,14 +129,35 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   together by [#615](https://github.com/senyaak/pigs-of-worldwar/issues/615).
   Which way the 0xC8 runs from the missile is that issue's, on the reading
   senyaak/pigs-disasm#352 writes into the notes.
-- `[gap]` **Not built yet** (senyaak/pigs-of-worldwar#52): the marker the
-  placement leaves (effect 5 at the target, 0x493A4F — what it looks like is
-  not read, `weapons/targeting.md` § Still open).
-- `[gap]` **Whether the skill menu opens while the view is up** is not read:
-  the menu's key is not followed to the handler that answers it, so it is
-  not known whether 0x495690 standing in for 0x492820 (0x4916DA) takes it
-  away. The remake's targeting set, the guided missile's, does not open it
-  (senyaak/pigs-of-worldwar#52).
+- `[exe]` **The placement leaves a marker at the target**, effect 5
+  (0x493A4F; the air calls' press makes the same one, 0x494009): five rings
+  of forty dim puffs on one circle of radius 200 about the point, at the
+  target's own height — a pig's or an object's position when the target
+  snapped to one, the ground under the point otherwise. Each ring launches
+  its forty straight up at one speed, `rand() % 40 + 15`, in one faint tint,
+  three channels of `rand() % 5 + 2` out of 31; gravity 2 brings them back,
+  and when the ring is below the point it hops again from where it is with a
+  new speed and tint, so the five seethe on their own beats, from a sixth of a
+  pig's height to about twice it. The puffs are 500 across, ADDED to the
+  picture (flags 0x5A, 0x489D9D) and fading on their colour from 12..37 of
+  255 to nothing; the whole marker is gone on its hundredth frame, four
+  seconds, and it does not follow a target that moves
+  (`effects/marker.md`, 0x488511, 0x4883A2, 0x48AAB9, 0x486D1A).
+  `lib/game/targetMarker.ts` is the marker, `three/targetMarkerArt.ts` draws
+  it off the engine's `targetPlaced`, and `unit/targetMarker.spec.ts` and
+  `e2e/002/target-marker.spec.ts` hold it to the note and the canvas. Its
+  rolls take the renderer's `Math.random`, as every particle the scene keeps
+  beside it does ([../effects.md](../effects.md)).
+- `[gap]` **The marker's puffs wear the remake's soft blob**, not
+  `expltims.mad`'s `ptp1`, which type 7 names (`effects/marker.md`; senyaak/pigs-of-worldwar#944).
+- `[exe]` **The skill menu cannot open while the view is up**: it opens in
+  the ordinary input handler alone (0x4929E3..0x492A81), which the battle
+  skips while the view's flag is up (0x4916DA → 0x495690, whose mode-9 arm
+  tests no menu bit), so the menu's key does nothing until the target is
+  placed or the missile is put away (`weapons/targeting.md` § The skill
+  menu). The remake's targeting set, the guided missile's, answers the key
+  with nothing (`lib/game/controls.ts`, `verbOf`); `unit/homingAim.spec.ts`
+  and `e2e/002/target-marker.spec.ts`.
 - `[exe]` **A blast or another projectile sets it off**, in the twelve
   falling frames and in the seek alike. It goes off on touching any other
   projectile, flying or lying, which takes nothing from the touch

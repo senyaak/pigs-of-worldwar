@@ -10,9 +10,7 @@ What is still to build:
   are built and wired: the view opens on take-in-hand, the walk keys move
   its cursor, the first press places and the second fires
   ([docs/facts/weapons/homing-missile.md](../facts/weapons/homing-missile.md)).
-  Left: the effect-5 marker the placement leaves (what effect 5 looks like
-  is still to read, senyaak/pigs-of-worldwar#52), and the missile's trail
-  (senyaak/pigs-of-worldwar#615).
+  Left: the missile's trail (senyaak/pigs-of-worldwar#615).
 
 Smaller threads, none blocking: the per-turn pass's own gate
 `[[0x537f24]+0x510]` and the `0x47D080(0)` at its tail (B20);

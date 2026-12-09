@@ -1,0 +1,279 @@
+// PHASE 002 (app) — THE TARGET MARKER IS ON THE CANVAS (#522).
+//
+// 34 HOMING MISSILE's placing press leaves effect 5 at the target (exe:
+// weapons/targeting.md, 0x493A4F): five rings of forty dim puffs on one circle
+// of radius 200 about the point, each ring hopping straight up and back on its
+// own beat, ADDED to the picture and fading for four seconds (exe:
+// effects/marker.md; flags 0x5A at 0x489D9D). The numbers are pinned in
+// unit/targetMarker.spec.ts; a debug read says what the view thinks and the
+// canvas says what was laid down (docs/testing.md), so here the target is put
+// down through the controller and the canvas is read.
+//
+// On the way the skill menu's key is pressed with the view up: it opens nothing
+// (exe: weapons/targeting.md § The skill menu cannot open while the view is
+// up), so the FIRE press after it still places.
+//
+// The battle is frozen with the marker up. Frozen, nothing else moves, and the
+// same look drawn with the marker and without it differs by the marker and by
+// nothing else. Added, the marker can only brighten what is behind it. Then the
+// four seconds run out and the picture is the bare one again.
+
+import { existsSync } from 'node:fs'
+
+import { expect, test } from '../app'
+import { chooseSkill, hold, holding, tap } from '../controller'
+import { PHASE_ENV } from '../launch'
+import { openBattle } from '../load'
+import { PROVING_GROUND } from '../../src/lib/game/provingGround'
+
+type Page = import('@playwright/test').Page
+type Rgb = [number, number, number]
+type Pixel = [number, number]
+
+interface Spot {
+  x: number
+  y: number
+  z: number
+}
+
+interface Particle extends Spot {
+  age: number
+  width: number
+  colour: Rgb
+}
+
+interface Debug {
+  view(): string
+  holding(): number | null
+  targetMarker(): Particle[]
+  paintTargetMarker(live: boolean): void
+  paintPigs(live: boolean): void
+  lensFrom(eye: Spot, at: Spot): { view: number[]; projection: number[]; width: number; height: number }
+  pixelsFrom(eye: Spot, at: Spot, spots: readonly (readonly [number, number])[]): Rgb[]
+}
+
+interface Pow {
+  debug: Debug
+  battle: { pause(wanted?: boolean): boolean }
+  give(skill: number): boolean
+}
+
+const HOMING_MISSILE = 34
+
+/** exe: effects/marker.md — five rings of forty puffs (0x488539, the count
+ * table). */
+const PUFFS = 5 * 40
+/** exe: effects/marker.md — the circle's radius, 198..200 off the point. */
+const RADIUS = 200
+
+/** The looks at the frozen marker, world space (Y up): from each side and from
+ * over it, far enough out to take in a ring of puffs 500 across. */
+const SIDES: [number, number, number][] = [
+  [0, 2500, 1500],
+  [1800, 900, 0],
+  [-1800, 900, 0],
+  [0, 900, 1800],
+  [0, 900, -1800]
+]
+
+/** The marker is frozen once its puffs are this old: risen off the point, and
+ * still near their birth brightness (the fade is (100 − age)/100). */
+const FROZEN_AGE = 5
+/** How far a pixel must move for the marker to count as on it, summed over the
+ * channels. The two draws are otherwise the same to the last bit. */
+const MOVED = 15
+/** Each ring point's square is read on a grid this many a side, over its
+ * middle half, where the soft blob is solid enough to show. */
+const GRID = 3
+/** Pixels that must move from the best side. */
+const SHOWN_FLOOR = 40
+
+/** Watch in the page from now on, and freeze the battle once the marker's puffs
+ * have aged `FROZEN_AGE`. `markerOutcome` says how it went. */
+const watchForTheMarker = (page: Page): Promise<void> =>
+  page.evaluate((frozenAge) => {
+    const { debug, battle } = (window as unknown as { pow: Pow }).pow
+    const w = window as unknown as { __marker?: Promise<string> }
+    w.__marker = new Promise<string>((resolve) => {
+      const deadline = performance.now() + 10_000
+      const sample = (): void => {
+        const puffs = debug.targetMarker()
+        if (puffs.length > 0 && puffs[0].age >= frozenAge) {
+          battle.pause(true)
+          resolve('placed')
+        } else if (performance.now() >= deadline) {
+          resolve(`no marker in ten seconds: ${puffs.length} puffs up, the view ${debug.view()}`)
+        } else {
+          requestAnimationFrame(sample)
+        }
+      }
+      requestAnimationFrame(sample)
+    })
+  }, FROZEN_AGE)
+
+const markerOutcome = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const w = window as unknown as { __marker?: Promise<string> }
+    if (!w.__marker) throw new Error('nobody is watching for the marker')
+    return w.__marker
+  })
+
+/** Where the frozen marker is on the canvas, from one side: a grid over the
+ * middle of each distinct puff's square. */
+const lookAtTheMarker = (
+  page: Page,
+  middle: Spot,
+  side: [number, number, number]
+): Promise<{ eye: Spot; at: Spot; spots: Pixel[] }> =>
+  page.evaluate(
+    ({ middle, side, grid }) => {
+      const { debug } = (window as unknown as { pow: Pow }).pow
+      const shown = debug.targetMarker()
+      if (shown.length === 0) throw new Error('the frozen marker has gone')
+      const at = middle
+      const eye = { x: at.x + side[0], y: at.y + side[1], z: at.z + side[2] }
+      const { view, projection, width, height } = debug.lensFrom(eye, at)
+      const through = (m: number[], v: number[]): number[] =>
+        [0, 1, 2, 3].map((row) => m[row] * v[0] + m[row + 4] * v[1] + m[row + 8] * v[2] + m[row + 12] * v[3])
+      const toPixel = (point: number[]): [number, number] | null => {
+        const clip = through(projection, through(view, [...point, 1]))
+        if (clip[3] <= 0) return null
+        return [((clip[0] / clip[3] + 1) / 2) * width, ((1 - clip[1] / clip[3]) / 2) * height]
+      }
+      const spots: Pixel[] = []
+      const seen = new Set<string>()
+      for (const one of shown) {
+        const centre = toPixel([one.x, one.y, one.z])
+        const top = toPixel([one.x, one.y + one.width / 2, one.z])
+        if (centre === null || top === null) continue
+        // Over the middle half of the square: a quarter of its width either way.
+        const reach = Math.abs(centre[1] - top[1]) / 2
+        for (let row = 0; row < grid; row++) {
+          for (let col = 0; col < grid; col++) {
+            const x = Math.round(centre[0] + ((col / (grid - 1)) * 2 - 1) * reach)
+            const y = Math.round(centre[1] + ((row / (grid - 1)) * 2 - 1) * reach)
+            const key = `${x},${y}`
+            if (x < 0 || y < 0 || x >= width || y >= height || seen.has(key)) continue
+            seen.add(key)
+            spots.push([x, y])
+          }
+        }
+      }
+      return { eye, at, spots }
+    },
+    { middle, side, grid: GRID }
+  )
+
+/** The same look over the same frozen world, drawn with the marker and without,
+ * with no frame between the two, and the pigs off the picture for both. */
+const withAndWithout = (page: Page, eye: Spot, at: Spot, spots: Pixel[]): Promise<{ lit: Rgb[]; bare: Rgb[] }> =>
+  page.evaluate(
+    ({ eye, at, spots }) => {
+      const { debug } = (window as unknown as { pow: Pow }).pow
+      debug.paintPigs(false)
+      debug.paintTargetMarker(true)
+      const lit = debug.pixelsFrom(eye, at, spots)
+      debug.paintTargetMarker(false)
+      const bare = debug.pixelsFrom(eye, at, spots)
+      debug.paintTargetMarker(true)
+      debug.paintPigs(true)
+      return { lit, bare }
+    },
+    { eye, at, spots }
+  )
+
+const moved = (lit: Rgb, bare: Rgb): boolean =>
+  Math.abs(lit[0] - bare[0]) + Math.abs(lit[1] - bare[1]) + Math.abs(lit[2] - bare[2]) >= MOVED
+
+/** Added: no channel of a pixel the marker is on goes darker. */
+const brightened = (lit: Rgb, bare: Rgb): boolean => lit.every((channel, i) => channel >= bare[i])
+
+const pause = (page: Page, wanted: boolean): Promise<void> =>
+  page.evaluate((wanted) => {
+    ;(window as unknown as { pow: Pow }).pow.battle.pause(wanted)
+  }, wanted)
+
+const markerPuffs = (page: Page): Promise<Particle[]> =>
+  page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.targetMarker())
+
+const debugView = (page: Page): Promise<string> =>
+  page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.view())
+
+test.beforeAll(() => {
+  if (!existsSync(PHASE_ENV)) {
+    throw new Error('phase 002 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
+  }
+})
+
+test('R1 R2 the placed target wears the marker on the canvas for four seconds; the menu key opens nothing in the view', async ({
+  app
+}) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  await openBattle(page, PROVING_GROUND)
+  expect(await page.evaluate((s) => (window as unknown as { pow: Pow }).pow.give(s), HOMING_MISSILE)).toBe(true)
+  // The hand emptied through the menu and 34 taken out of it the way a player
+  // takes it, which is what opens the view (e2e/002/homing-view.spec.ts).
+  await tap(page, 'skills')
+  await tap(page, 'skills')
+  await expect.poll(() => holding(page), { message: 'the hand emptied' }).toBeNull()
+  expect(await chooseSkill(page, HOMING_MISSILE), '34 is not in the menu').toBe(true)
+  await expect.poll(() => debugView(page), { timeout: 5000, message: 'the targeting view to take the camera' }).toBe('target')
+  expect(await markerPuffs(page), 'no marker before a target').toHaveLength(0)
+
+  // The cursor off the pig, onto open ground.
+  await hold(page, 'turnRight', 600)
+
+  // R2: the menu's key, with the view up, opens nothing — the view keeps the
+  // camera, 34 stays in hand, and the FIRE press below still places.
+  await tap(page, 'skills')
+  expect(await debugView(page), 'the menu key took the view away').toBe('target')
+  expect(await holding(page), 'the menu key put 34 away').toBe(HOMING_MISSILE)
+
+  await watchForTheMarker(page)
+  await tap(page, 'fire')
+  expect(await markerOutcome(page)).toBe('placed')
+
+  // What the view thinks: two hundred puffs, all born together, on a circle
+  // of 200 about their middle, which stands a few units off the point: the
+  // ring has a wider gap before its first puff (unit/targetMarker.spec.ts).
+  const puffs = await markerPuffs(page)
+  expect(puffs).toHaveLength(PUFFS)
+  const middle = {
+    x: puffs.reduce((s, one) => s + one.x, 0) / puffs.length,
+    y: puffs.reduce((s, one) => s + one.y, 0) / puffs.length,
+    z: puffs.reduce((s, one) => s + one.z, 0) / puffs.length
+  }
+  for (const one of puffs) {
+    expect(one.age).toBe(puffs[0].age)
+    expect(Math.abs(Math.hypot(one.x - middle.x, one.z - middle.z) - RADIUS)).toBeLessThan(10)
+  }
+
+  // What the canvas says.
+  let best: { look: { eye: Spot; at: Spot; spots: Pixel[] }; shown: number } | null = null
+  for (const side of SIDES) {
+    const look = await lookAtTheMarker(page, middle, side)
+    const shot = await withAndWithout(page, look.eye, look.at, look.spots)
+    const shown = shot.lit.filter((pixel, i) => moved(pixel, shot.bare[i])).length
+    const darker = shot.lit.filter((pixel, i) => !brightened(pixel, shot.bare[i])).length
+    console.log(`from ${side}: ${look.spots.length} pixels over the puffs, ${shown} show the marker, ${darker} darker`)
+    console.log(`  lit ${JSON.stringify(shot.lit.slice(0, 4))} bare ${JSON.stringify(shot.bare.slice(0, 4))}`)
+    expect(darker, `from ${side}, the marker darkened the picture: it is added`).toBe(0)
+    if (best === null || shown > best.shown) best = { look, shown }
+  }
+  if (best === null) throw new Error('no look was taken')
+  expect(best.shown, 'the marker is not on the canvas from any side').toBeGreaterThanOrEqual(SHOWN_FLOOR)
+
+  // Four seconds, and it is gone — list and canvas both.
+  await pause(page, false)
+  await expect
+    .poll(async () => (await markerPuffs(page)).length, { timeout: 8_000, message: 'the marker outlived its four seconds' })
+    .toBe(0)
+  await pause(page, true)
+  const { look } = best
+  const gone = await withAndWithout(page, look.eye, look.at, look.spots)
+  expect(gone.lit, 'the marker has left the list and not the canvas').toEqual(gone.bare)
+  await pause(page, false)
+
+  expect(app.errors()).toEqual([])
+})
