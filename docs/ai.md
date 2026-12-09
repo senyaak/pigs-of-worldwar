@@ -214,4 +214,7 @@ tiles and the turn clock bounds the search.
 orders); `unit/lister.spec.ts`, `unit/shotPrice.spec.ts` and
 `unit/planList.spec.ts` the exe's list; and
 `e2e/002/machine-mission.spec.ts` plays a whole mission machine against
-machine in plain Node — the one that says whether any of it works.
+machine in plain Node — the one that says whether any of it works; and
+`e2e/002/machine-soak.spec.ts` soaks DEVI, TWIN and SNIPER on several seeds
+each, failing on any turn that is never handed over and printing what it
+was waiting for.
