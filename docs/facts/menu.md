@@ -94,6 +94,15 @@
   CAREER PATH (209, 339) 237, CONTROLLER SETUP (231, 55) 300. The PLAYER
   screen's title IS the team's name (0x4287CB); its own fetext is never
   printed.
+- `[exe]` **The PLAYER screen's BOARD is written by the title printer**, in
+  a box of its own after the team's name (0x4287CB, the box (344, 572) 375
+  at 0x4288F4: top 334, centred on 332). Every line's y is where its pen has
+  walked, 17 a line and 2 a `/S` of the arm's own strings, an icon 2 above
+  its letters: the tokens at 336; a lit pig's name, class, PROMOTE and counts
+  at 361, 378, 397 and 418, the counts at 397 when the class has no way out;
+  with an action lit, a blank line, NEXT MISSION = at 374 and the mission's
+  name at 391 (`frontend/player-screen.md` § The BOARD's words).
+  `ui/playerBoard.ts`.
 - `[gap]` **The ITEMS are still folded with the main menu's −25 on every
   kind**, where kinds 2 and 12 carry −50 and kinds 5, 7, 13 and 15 nothing
   (`frontend/title-origin.md` § What is still open) — SELECT TEAM's rows,

@@ -75,6 +75,7 @@ import { drawParticles, loadParticles, spawnCoinTrail, spawnSteam, tickParticles
 import { FrontendKind } from './particles/kinds'
 import { SQUAD_STEAM } from './particles/steam'
 import { TitledKind, titleBox } from './titleBox'
+import { ICON_RISE, boardCentre, missionRows, pigRows } from './playerBoard'
 
 /** A piece of one of the board's lines: words, or one of the markup icons.
  * `after` overrides the gap the board leaves before whatever comes next. */
@@ -100,9 +101,12 @@ const BADGE: Record<string, string> = {
 const GRUNT = 0
 
 /** Step 1 and step 2 of a career. Step 0 draws none, which is the exe's own
- * `jbe` on the table's second byte. **Which pair of the two the original uses
- * is `[CHECK — remake]`** — `pip1/2` (36×24) and `strp1/2` (52×24) are both
- * pairs and the slot array they come out of is not named. */
+ * `jbe` on the table's second byte (0x41D5A6). **They are `strp1` and
+ * `strp2`, not `pip1/2`**: the pass blits `[0x5119CC + 4·step]` (0x41D5EB),
+ * and kind 5's loader puts FEBMP 197 and 198 there — decompressed at
+ * 0x4234F4 and 0x423509, moved on at 0x423C46 and 0x423C64
+ * (`frontend/player-screen.md`). The pips sit at index 0 and below, which
+ * the step never reaches. */
 const STRIPES = ['strp1', 'strp2']
 
 const ART = [
@@ -289,28 +293,15 @@ const LAYOUT = {
    * `pigpro` 200×191 at the bottom centre — the arm's LAST blit (0x41DB85),
    * which would stand it in front of everything, and **play ruled it BEHIND
    * the two columns** instead, so `draw` puts it down first. It is **the
-   * BOARD**: a black face the screen writes the team's and the lit pig's
-   * numbers across (`[play]`). Five lines, centred on the board: the team's
-   * tokens, the pig's name, its class, what its next promotion costs, and its
-   * two counts side by side.
-   *
-   * The board's own x/y are the exe's; **every line's y is
-   * `[CHECK — remake]`** — nothing writes this text in any arm that has been
-   * read, so they are spaced by eye and meant to be nudged.
+   * BOARD**: a black face the title printer writes the team's and the lit
+   * pig's numbers across (0x4287CB): the team's tokens, the pig's name, its
+   * class, what its next promotion costs, and its two counts side by side.
+   * Where each line stands is the printer's own pen, `ui/playerBoard.ts`.
    */
   pigpro: { x: 232, y: 304 },
   board: {
-    centre: 332,
-    /** **The top line came DOWN twelve**, and the four under it were re-spaced
-     * to keep the last one where it is — `[play]`: the sides and the bottom
-     * sat right and the top did not ("паддинг норм слева права и снизу — с
-     * верху не хватает"). `pigpro` stands at y 304, so the first line now
-     * clears its edge by 30 rather than by 18. */
-    lines: { tokens: 334, name: 358, rank: 382, promote: 406, counts: 428 },
-    /** Between a piece of a line and the next, and how far the 22-tall icons
-     * ride above the letters' own top. */
+    /** Between a piece of a line and the next. */
     gap: 6,
-    lift: 2,
     /** …and between the two counts on the last line. */
     spread: 24
   },
@@ -385,7 +376,7 @@ const cloneLayout = (): PlayerLayout => ({
   team: { ...LAYOUT.team },
   flag: { ...LAYOUT.flag, x: [...LAYOUT.flag.x] },
   pigpro: { ...LAYOUT.pigpro },
-  board: { ...LAYOUT.board, lines: { ...LAYOUT.board.lines } },
+  board: { ...LAYOUT.board },
   options: {
     ...LAYOUT.options,
     rows: [...LAYOUT.options.rows],
@@ -1114,10 +1105,10 @@ export function initPlayerScreen(handlers: {
       (width, piece, i) => width + widthOf(piece) + (i < pieces.length - 1 ? after(piece) : 0),
       0
     )
-    let x = Math.round(board.centre - total / 2)
+    let x = Math.round(boardCentre() - total / 2)
     for (const piece of pieces) {
       if (piece.text !== undefined) font.draw(context, piece.text, x, y + offset)
-      else context.drawImage(sprites.get(piece.icon ?? '').image, x, y - board.lift + offset)
+      else context.drawImage(sprites.get(piece.icon ?? '').image, x, y - ICON_RISE + offset)
       x += widthOf(piece) + after(piece)
     }
   }
@@ -1184,13 +1175,13 @@ export function initPlayerScreen(handlers: {
     // while it is up. Leaving them was the bug play reported: the lit pig's
     // stale lines standing under the career words. `[play]`, 2026-08-26.
     if (career.state() === 'open') return
-    const lines = layout.board.lines
     const gap = layout.board.gap
     // The TOKENS are the TEAM's line, not a pig's, so they stand whatever is
-    // lit — the mission below included.
-    boardLine(context, sprites, font, lines.tokens, [{ icon: 'vp' }, { text: String(tokens) }])
-
+    // lit — the mission below included. Every line's y is the printer's pen
+    // (ui/playerBoard.ts), and the tokens' is the same whichever follows.
     const subject = boardSubject()
+    const tokensTop = missionRows(0).tokens
+    boardLine(context, sprites, font, tokensTop, [{ icon: 'vp' }, { text: String(tokens) }])
     if (!subject) return
 
     // The MISSION, in the arm's own shape (0x428A95): a BLANK line under the
@@ -1202,12 +1193,10 @@ export function initPlayerScreen(handlers: {
     // literal `/N` and no other name does, so the DATA does the one break that
     // is needed and this file does not measure anything.
     if (subject.kind === 'mission') {
-      boardLine(context, sprites, font, lines.rank, [{ text: feText(NEXT_MISSION_TEXT) }])
-      const rows = [lines.promote, lines.counts]
-      subject.name
-        .split(MARKUP_BREAK)
-        .slice(0, rows.length)
-        .forEach((line, i) => boardLine(context, sprites, font, rows[i], [{ text: line }]))
+      const parts = subject.name.split(MARKUP_BREAK)
+      const rows = missionRows(parts.length)
+      boardLine(context, sprites, font, rows.caption, [{ text: feText(NEXT_MISSION_TEXT) }])
+      parts.forEach((line, i) => boardLine(context, sprites, font, rows.name[i], [{ text: line }]))
       return
     }
 
@@ -1215,10 +1204,11 @@ export function initPlayerScreen(handlers: {
     // What the cheapest way out of this class costs. A HERO has none, and its
     // line is left off rather than written with a dash.
     const ways = promotionsFrom(pig.rank)
-    boardLine(context, sprites, font, lines.name, [{ text: pig.name }])
-    boardLine(context, sprites, font, lines.rank, [{ text: feText(rankText(pig.rank)) }])
-    if (ways.length > 0) {
-      boardLine(context, sprites, font, lines.promote, [
+    const rows = pigRows(ways.length > 0)
+    boardLine(context, sprites, font, rows.name, [{ text: pig.name }])
+    boardLine(context, sprites, font, rows.rank, [{ text: feText(rankText(pig.rank)) }])
+    if (rows.promote !== null) {
+      boardLine(context, sprites, font, rows.promote, [
         { text: feText(PROMOTE_TEXT) },
         { icon: 'vp' },
         { text: String(Math.min(...ways.map((way) => way.cost))) }
@@ -1231,7 +1221,7 @@ export function initPlayerScreen(handlers: {
     // сколько убил врагов". It was also what pushed this line past the board's
     // own 200 px, which is the crowding play saw. The count itself stays on
     // the roster (lib/game/roster.ts); nothing draws it now.
-    boardLine(context, sprites, font, lines.counts, [
+    boardLine(context, sprites, font, rows.counts, [
       { icon: 'battle' },
       { text: String(pig.missions), after: gap + layout.board.spread },
       { icon: 'kills' },
