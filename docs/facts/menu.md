@@ -259,8 +259,48 @@
   `lib/game/save.ts`, wired in `main.ts`; spec `unit/save.spec.ts`.
 - `[gap]` **ESC on PLAY TRAINING MISSION? goes back to the squad**, where the
   same arm sends record 39 to the MAIN MENU (0x47ED2B → 0x47ED5F; its parent,
-  the squad, carries no overlay link): senyaak/pigs-of-worldwar#826. Records 21 SAVE ARMY and
-  44 CHEAT LEVEL SELECT, whose ESC also opens REALLY QUIT?, are not built.
+  the squad, carries no overlay link): senyaak/pigs-of-worldwar#826. Record 21 SAVE ARMY, whose ESC also opens REALLY
+  QUIT?, is not built.
+- `[exe]` **A team named NAUGHTY PIGS gets CHEAT LEVEL SELECT** — record 44,
+  kind 2, fetext 151 — from START MISSION in place of the next mission
+  (`frontend/cheat-mission-select.md`). Every entry to the squad compares the
+  team's name with fetext 747, NAUGHTY PIGS, letter for letter, and raises a
+  flag on a match (0x42B1F0, 0x42B253); START MISSION's arm tests it after
+  the position, so the flag wins over PLAY TRAINING MISSION? at position 0
+  (0x42C10E..0x42C12A). The name can be typed because a team's name takes
+  THIRTEEN letters (0x42CFBD; `lib/game/nameEntry.ts`). The list is the
+  campaign's 26 maps by their RAW names in campaign order, CAMP, ESTU, ROAD,
+  TRENCH… (0x427DE1, 0x429280: the tables 0x4D17F0 and 0x4D1990), on SELECT
+  TEAM's console. The lit item is PINNED to the fourth box and the list
+  scrolls past it: the record's row is held at 3 and every move folds into a
+  cursor clamped to 0..25, no wrap (0x427D96..0x427DF1); the items within
+  three of the cursor fill boxes 0..6 (0x4291D8..0x42920C), so the reel, the
+  lamp and the frame stay parked on box 3 — the reel walks there on arrival,
+  five frames a box, and clicks as it lands, and a move makes no sound of its
+  own. Every row is PLAIN, the lit one too (0x429191..0x4291BA). The list
+  opens on the campaign's position (0x42D2AC, folded by the arrival's
+  selection call, 0x42A4F6..0x42A502). SELECT on any row goes to the launch
+  (0x42BC0C..0x42BC15), which plays the lit mission and WRITES it into the
+  campaign's position (0x41A2D5..0x41A2F7): the cheat moves the campaign, up
+  or down, and the mission chain runs as for any position. ESC opens REALLY
+  QUIT? (0x47ECE1), whose NO comes back to the list, opened anew on the
+  position (0x42DE40 back-links the box to the record it left).
+  `lib/game/cheatLevelSelect.ts`, `ui/cheatLevelSelect.ts` on `ui/kindTwo.ts`'s
+  scrolling mode, wired in `main.ts`.
+- `[play]` **CHEAT LEVEL SELECT's pointer**, under the rule above that the
+  mouse works every menu: the lit box never moves, so hovering lights
+  nothing; the wheel is UP and DOWN, and a click names the item under it,
+  which the list walks to an item a tick and plays. The exe has no pointer;
+  this is the remake's.
+- `[gap]` **Whether the squad's PIG stands on CHEAT LEVEL SELECT's
+  turntable**: the squad's update switches the pig display on (0x424E2B) and
+  its leave (0x425E50) does not call the reset 0x426740, so the display may
+  still be on when record 44 arrives; nothing read settles it, and none is
+  drawn: senyaak/pigs-disasm#726.
+- `[gap]` **NAUGHTY PIGS's other half**: the same match sets the team's
+  promotion points to 99 every time the squad is entered (0x42B24D) and
+  marks the team (0x42B34D..0x42B35B, a byte whose reader is unread); neither
+  is built: senyaak/pigs-of-worldwar#892.
 - `[exe]` **CREDITS goes to CREDITS**, record 45, kind 16
   (`frontend/credits.md`). The bare backdrop: kind 16 has no draw arm and no
   title (0x41E71C, 0x428B73), and the pig display its update sets up draws

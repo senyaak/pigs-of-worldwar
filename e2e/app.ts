@@ -49,6 +49,8 @@ const EXITS: [string, { click: string } | { fire: string } | { key: Action }][] 
   // on its own key rather than relying on this.
   ['#debrief', { key: 'menuSelect' }],
   ['#ask', { key: 'menuBack' }],
+  // ESC on CHEAT LEVEL SELECT asks REALLY QUIT? (0x47ECE1), the row below.
+  ['#cheat', { key: 'menuBack' }],
   // ESC on REALLY QUIT? is the MAIN MENU (0x47ED5F). REALLY QUIT APP? has no
   // row: every key out of it but NO quits the app, so a spec leaves it itself.
   ['#reallyquit', { key: 'menuBack' }],
