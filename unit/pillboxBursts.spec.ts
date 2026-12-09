@@ -16,8 +16,8 @@ import { createAttack } from '../src/lib/game/attack'
 import type { Anim } from '../src/lib/game/anim'
 import type { Mounted } from '../src/lib/game/barrel'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { createBullets } from '../src/lib/game/bullets'
-import type { Bullets } from '../src/lib/game/bullets'
+import { createBullets, SHOT_SHOVE } from '../src/lib/game/bullets'
+import type { Bullets, Knock } from '../src/lib/game/bullets'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
@@ -31,6 +31,7 @@ import { createLocomotion } from '../src/lib/game/locomotion'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Sights } from '../src/lib/game/sights'
 import type { Strikes } from '../src/lib/game/strikes'
+import type { Velocity } from '../src/lib/game/tumble'
 import type { MapObject } from '../src/lib/formats/pog'
 import { terrain } from './fixture'
 
@@ -85,8 +86,8 @@ const barrelOf = ({ pillbox }: Scene): Mounted => ({
 })
 
 /** The bullets of a field holding `victims` and nothing else, reporting to
- * `onEvent`. */
-const fieldBullets = (onEvent: (event: BattleEvent) => void, victims: Pig[] = []): Bullets =>
+ * `onEvent`, and throwing the bodies it hits through `knock` when given one. */
+const fieldBullets = (onEvent: (event: BattleEvent) => void, victims: Pig[] = [], knock?: Knock): Bullets =>
   createBullets(
     {
       pigs: () => victims,
@@ -98,7 +99,8 @@ const fieldBullets = (onEvent: (event: BattleEvent) => void, victims: Pig[] = []
       mines: { tread: () => false },
       // The barrel is the building's, handed in; the pig's hand is never asked.
       pose: { boneToWorld: () => null },
-      random: () => 0.5
+      random: () => 0.5,
+      knock
     },
     onEvent
   )
@@ -170,25 +172,48 @@ const victimAt = (health: number): Pig =>
     drop: null
   }) as unknown as Pig
 
+/** A body at rest: the speed the knock adds onto (lib/game/bullets.ts `Knock`). */
+const STILL: Velocity = { vx: 0, vy: 0, vz: 0 }
+
 /** One press of `skill` from the pillbox's seat into a pig a tile away: what
  * each round took off it, in the order they landed, the health it is left
- * with, and what each round raised its smoke to (lib/game/hurtSmoke.ts). */
-function hitsFrom(skill: number, health: number): { amounts: number[]; landed: number; left: number; scorched: number[] } {
+ * with, what each round raised its smoke to (lib/game/hurtSmoke.ts), and the
+ * velocity each knock threw it with — the victim is never moved by them, so
+ * every round lands. With `cutAfter`, the gunner is hurt once that many
+ * rounds have landed: the burst is over, and the rounds it still owes never
+ * leave (`Bullets.cut`). */
+function hitsFrom(
+  skill: number,
+  health: number,
+  cutAfter = Infinity
+): { amounts: number[]; landed: number; left: number; scorched: number[]; flung: Velocity[] } {
   const at = scene()
   at.gunner.holding = skill
   const victim = victimAt(health)
   const amounts: number[] = []
   let landed = 0
   const scorched: number[] = []
-  const bullets = fieldBullets((event) => {
-    if (event.kind === 'damaged') amounts.push(event.amount)
-    if (event.kind === 'hit') landed++
-    if (event.kind === 'scorched') scorched.push(event.frames)
-  }, [victim])
+  const flung: Velocity[] = []
+  const bullets = fieldBullets(
+    (event) => {
+      if (event.kind === 'damaged') amounts.push(event.amount)
+      if (event.kind === 'hit') landed++
+      if (event.kind === 'scorched') scorched.push(event.frames)
+    },
+    [victim],
+    { moving: () => STILL, fling: (_pig, velocity) => flung.push(velocity) }
+  )
   expect(bullets.fire(at.gunner, 0, barrelOf(at))).toBe(true)
-  for (let step = 0; step < 600 && bullets.busy(); step++) bullets.update(STEP)
+  let cut = false
+  for (let step = 0; step < 600 && bullets.busy(); step++) {
+    bullets.update(STEP)
+    if (!cut && landed >= cutAfter) {
+      bullets.cut(at.gunner.id)
+      cut = true
+    }
+  }
   expect(bullets.busy()).toBe(false)
-  return { amounts, landed, left: victim.health, scorched }
+  return { amounts, landed, left: victim.health, scorched, flung }
 }
 
 test.describe('R1 a pillbox burst runs on one hit counter, the first round ×5', () => {
@@ -216,6 +241,49 @@ test.describe('R1 a pillbox burst runs on one hit counter, the first round ×5',
     expect(landed).toBe(17)
     expect(left).toBe(100 - 68)
   })
+
+  test('(#463) a burst cut after two landed rounds has paid the first round\'s whole ×5', { tag: '@nodata' }, () => {
+    // exe: weapons/fire/hit-by-projectile.md, 0x478B18 — kind 0x2C is on the multiplier 5:
+    // the first round pays 8 × 5 (0x47882F), the second is absorbed (0x478893);
+    // the hurt on the gunner ends the burst (`Pig::TakeDamage` clears its flag,
+    // 0x467BD6, damage/hit-cancels-attack.md), so nothing more leaves.
+    const heavy = hitsFrom(HEAVY_M_GUN, 100, 2)
+    expect(heavy.landed).toBe(2)
+    expect(heavy.amounts).toEqual([40])
+    expect(heavy.left).toBe(100 - 40)
+    // exe: the same map, kind 0x2D case 4 (0x478773, the multiplier 5 at 0x478788):
+    // the row's 4 × 5, the second absorbed — and both rounds raise the smoke.
+    const flame = hitsFrom(FLAME_THROWER, 100, 2)
+    expect(flame.landed).toBe(2)
+    expect(flame.amounts).toEqual([20])
+    expect(flame.left).toBe(100 - 20)
+    expect(flame.scorched).toEqual([125, 125])
+  })
+})
+
+test.describe('(#463) R2 a pillbox round knocks the pig it hits', () => {
+  for (const [skill, rounds] of [
+    [HEAVY_M_GUN, 11],
+    [FLAME_THROWER, 17]
+  ] as const) {
+    test(`every round of ${skill} that lands adds the 0x30 along its own line`, { tag: '@nodata' }, () => {
+      const { flung, landed } = hitsFrom(skill, 100)
+      // exe: weapons/fire/hit-by-projectile.md — kinds 0x2C and 0x2D pass the
+      // routine's filter (0x478744, 0x478749), nothing between the damage and
+      // 0x478AA1 leaves it, and the knock's figure is the literal 0x30
+      // (0x478A9D) for every kind but 0x12 (0x478A92): no row field gates it.
+      // The absorbed rounds are knocked too (0x478893 jumps to the tail).
+      expect(landed).toBe(rounds)
+      expect(flung).toHaveLength(rounds)
+      // exe: 0x478AA1 — along the round's own pitch and bearing; the barrel is
+      // level down +z, so each knock is SHOT_SHOVE down +z onto a body at rest.
+      for (const velocity of flung) {
+        expect(velocity.vz).toBeCloseTo(SHOT_SHOVE, 5)
+        expect(velocity.vy).toBeCloseTo(0, 5)
+        expect(velocity.vx).toBeCloseTo(0, 5)
+      }
+    })
+  }
 })
 
 test.describe('R2 (#332) a pillbox flame round leaves its pig smoking', () => {
