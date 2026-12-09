@@ -43,10 +43,11 @@ it (`three/battle/watch.ts`).
   touching any other projectile, flying or lying, which takes nothing from
   the touch (0x4382DE → 0x438401 → 0x438481, `weapons/projectile-contacts.md`
   § Meeting another projectile); the engine meets the bullets, the lobs, the
-  jetpack's pack and the homing missile, none the water has put out, at the
-  two rounds' semi-axes end to end (`lib/game/bodyTouch.ts`,
-  `shellTouching`; each kind's own collider is
-  [#483](https://github.com/senyaak/pigs-of-worldwar/issues/483)).
+  jetpack's pack and the homing missile, none the water has put out, each by
+  its own kind's collider against the missile's box of 64 turned to its
+  flight ([shell-contacts.md](shell-contacts.md); `lib/game/bodyTouch.ts`,
+  `shellTouching`): a grenade's sphere of 64 sets it off 96 out from its
+  path, level and square to it.
   A blast sets it off at any age. A blast's effect sweeps once, at its
   first update, and finds the flying missile while the two centres are
   within the blast's radius and the missile's corner radius,

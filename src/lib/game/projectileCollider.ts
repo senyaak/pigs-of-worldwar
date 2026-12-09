@@ -47,3 +47,9 @@ const COLLIDERS: readonly Collider[] = (() => {
 
 /** The collider a projectile of this kind is given. */
 export const projectileCollider = (kind: ProjectileKind): Collider => COLLIDERS[kind] ?? sphere(64)
+
+/** Whether a projectile of this kind is the null point — the guns' rounds,
+ * the darts and the HMG's (0x432243): the point class 0x4BC0D0, whose pair
+ * tests take its position alone, its radius entering nowhere
+ * (`movement/collision-box.md` § Box and point). */
+export const isNullPoint = (kind: ProjectileKind): boolean => COLLIDERS[kind] === POINT

@@ -3,12 +3,16 @@
 // Read out of the exe (weapons/cluster.md, weapons/jetpack.md § The pack's side):
 // a projectile in state 2, the contact class, turns to state 6 and bursts on
 // touching any body that is not a projectile or an effect (0x438462); a pig is
-// type 0x1357 and goes straight there (0x4382D6). The touch is two bodies of the
-// shape table's sphere class meeting: a pig's handed 0xAA (0x4A8F02), a round's
-// 0x23 (0x4A8ED5, every kind but 12 and 40), and 0x405710 halves each into the
-// semi-axes the shape keeps (movement/sweep.md § What is IN the list) — 85 and
-// 17.5. The thrower's own body is out of the world for the ten frames of its
-// launch hold (weapons/missiles.md, 0x47AFED; weapons/fire/
+// type 0x1357 and goes straight there (0x4382D6). The touch is the round's own
+// collider against the pig's box: every kind loses its birth box of 35 to its
+// kind's collider in the constructor (weapons/fire/collider-by-kind.md, the
+// switch at 0x432211) — the bazooka's and the mortar's a box of 64 × 128 × 64
+// (0x4322A2), its long side along the flight (row +0x26 = 1,
+// weapons/fire/projectile-pose.md) — and the two boxes meet when they overlap
+// (movement/box-box.md, 0x402610). The pig's box is the remake's, `PIG_RADIUS`
+// each way of its middle (lib/game/bodyTouch.ts `pigBox`; the exe's
+// 160 × 320 × 160 is #575). The thrower's own body is out of the world for
+// the ten frames of its launch hold (weapons/missiles.md, 0x47AFED; weapons/fire/
 // blast-third-pass-phantom-sphere.md: every fire arm writes 0x0A, Update drains
 // it at 0x46D18F), and a round still ARMING is in state 0, which 0x438462 does
 // not take.
@@ -20,11 +24,13 @@ import { test, expect } from '@playwright/test'
 import { createLobs } from '../src/lib/game/lobs'
 import { SUB_SHELL } from '../src/lib/game/grenade'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { ObstacleField } from '../src/lib/game/obstacles'
+import { ObstacleField, PIG_RADIUS } from '../src/lib/game/obstacles'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import type { Point } from '../src/lib/game/pose'
 import type { BattleEvent } from '../src/lib/game/events'
+import { boxCorner } from '../src/lib/game/blastSweep'
+import { toExeY } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 
 const GRENADE = 19
@@ -39,12 +45,11 @@ const UP = 0x400
 /** A pig's feet are on the ground at 0 and its centre is this far over them. */
 const BODY = { footOffset: 100, crownRise: 80 }
 
-/**
- * Where the round goes off when it touches a pig: the two semi-axes, apart.
- * exe: movement/sweep.md, 0x4A8F02 (a pig, 0xAA) and 0x4A8ED5 (a round, 0x23),
- * each halved by 0x405710 — 85 + 17.5.
- */
-const TOUCH = 0xaa / 2 + 0x23 / 2
+/** The round's box, 64 × 128 × 64 (exe: 0x4322A2, halved by 0x405650): half
+ * its length along its flight, and its corner radius, the farthest it reaches
+ * any way (0x4056E2). */
+const ROUND_HALF_LENGTH = 64
+const ROUND_CORNER = boxCorner(0x40, 0x80, 0x40)
 /** The remake moves a round at most its own 35 between two tests (`LOB_STEP`,
  * lib/game/lobs.ts), so the first test that finds it touching is no further in
  * than that. The remake's, not the exe's: it is how finely this is sampled. */
@@ -65,6 +70,15 @@ const centreOf = (pig: Pig): Point => ({
 })
 
 const apart = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+
+/** Whether the round's centre at `burst` is no farther from the pig's box
+ * about `centre` than the round's corner radius on any axis — in the exe's
+ * space, where heights are doubled (`toExeY`): as far as the round's box can
+ * reach the pig's. */
+const withinReach = (burst: Point, centre: Point): boolean =>
+  Math.abs(burst.x - centre.x) <= PIG_RADIUS + ROUND_CORNER &&
+  Math.abs(toExeY(burst.y - centre.y)) <= toExeY(PIG_RADIUS) + ROUND_CORNER &&
+  Math.abs(burst.z - centre.z) <= PIG_RADIUS + ROUND_CORNER
 
 interface Flight {
   /** Where the round was after each step, until it went off. */
@@ -151,15 +165,44 @@ for (const [name, skill, aim] of [
     const flight = range([thrower, target], FROM).fire(skill, aim, FULL)
     const [burst] = flight.bursts
     // exe: weapons/cluster.md, 0x438462: state 2 goes to 6 on touching a body.
-    // The touch is the two semi-axes apart (movement/sweep.md, 0x4A8F02,
-    // 0x4A8ED5, 0x405710), found no further in than one step.
-    const off = apart(burst, centreOf(target))
-    expect(off).toBeLessThanOrEqual(TOUCH)
-    expect(off).toBeGreaterThan(TOUCH - STEP)
+    // The touch is the round's box on the pig's (0x4322A2, 0x402610), found
+    // no further in than one step: the flat rocket's nose, half its length
+    // ahead, on the pig's near face.
+    expect(withinReach(burst, centreOf(target))).toBe(true)
+    if (skill === BAZOOKA) {
+      expect(centreOf(target).z - burst.z).toBeGreaterThan(PIG_RADIUS + ROUND_HALF_LENGTH - STEP)
+    }
     // …and short of where it lands with nobody there.
     expect(apart(burst, FROM)).toBeLessThan(apart(landed, FROM))
   })
 }
+
+test('#483 R1 29 BAZOOKA touches a pig by its own box: 32 either side of its path', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/collider-by-kind.md — the bazooka's rocket, kind 10, is
+  // given MakeCollider(0, 0x40, 0x80, 0x40) by the arm 0x4322A2 (0x432211),
+  // halved by 0x405650: half-extents 32, 64, 32, its long side along its
+  // flight (row 10 +0x26 = 1, 0x4C21E6; weapons/fire/projectile-pose.md). Fired
+  // flat along z, it reaches 32 out of its path across x, beside the pig's
+  // box of `PIG_RADIUS` (lib/game/bodyTouch.ts `pigBox`, the remake's size,
+  // #575): a pig 110 to the side — past the birth sphere's 85 + 17.5 — is
+  // touched, one 125 out is not.
+  const free = freeFlight(BAZOOKA, FLAT, FROM)
+  const landed = free.bursts[0]
+  const spot = free.path[Math.floor(free.path.length / 2)]
+  for (const [side, touched] of [
+    [110, true],
+    [125, false]
+  ] as const) {
+    const [thrower, target] = squad(2)
+    target.position = { x: spot.x + side, y: 0, z: spot.z }
+    const flight = range([thrower, target], FROM).fire(BAZOOKA, FLAT, FULL)
+    // exe: weapons/cluster.md, 0x438462 — state 2 goes to 6 on the touch,
+    // short of where it lands; with no touch it lands where it would.
+    const [burst] = flight.bursts
+    if (touched) expect(apart(burst, FROM), `a pig ${side} beside the path`).toBeLessThan(apart(landed, FROM))
+    else expect(burst.z, `a pig ${side} beside the path`).toBeCloseTo(landed.z, 6)
+  }
+})
 
 test('a contact round goes ON past another projectile', { tag: '@nodata' }, () => {
   const free = freeFlight(BAZOOKA, FLAT, FROM)
@@ -196,9 +239,7 @@ test('the thrower is passed over at launch, and met once its hold is out', { tag
   expect(flight.path.length).toBeGreaterThan(10)
   const [burst] = flight.bursts
   const centre = centreOf(thrower)
-  const off = apart(burst, centre)
-  expect(off).toBeLessThanOrEqual(TOUCH)
-  expect(off).toBeGreaterThan(TOUCH - STEP)
+  expect(withinReach(burst, centre)).toBe(true)
   // …on its crown, coming down, not at its feet (Y-down: over is smaller).
   expect(burst.y).toBeLessThan(centre.y)
 })

@@ -84,9 +84,10 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   landscape's at 0x437F37, the object's at 0x438481 — with no test of the
   state (`weapons/missiles.md` § Meeting the ground, a body or a blast). Into
   water it goes out without a burst (0x437CC2). The engine tests the map's
-  boxes and the crates as points and a pig at the two bodies' semi-axes end
-  to end, along the frame's move in `LOB_STEP` pieces
-  (`lib/game/bodyTouch.ts`, `bodyMet`).
+  boxes and the crates at its centre and a pig by the missile's own box of
+  64, turned to its flight ([shell-contacts.md](shell-contacts.md)), along
+  the frame's move in `LOB_STEP` pieces (`lib/game/bodyTouch.ts`,
+  `bodyMet`).
 - `[exe]` **The touch itself does nothing to what it meets**: a pig turns
   kind 35 away (0x478735..0x478756), and a vehicle, a building, a prop at
   rest and a crate on the ground answer a projectile with nothing; it takes
@@ -140,10 +141,10 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   projectile, flying or lying, which takes nothing from the touch
   (0x4382DE → 0x438401 → 0x438481, `weapons/projectile-contacts.md` §
   Meeting another projectile); the engine meets the bullets, the lobs, the
-  jetpack's pack and the guided missile, none the water has put out, at the
-  two rounds' semi-axes end to end (`lib/game/bodyTouch.ts`,
-  `shellTouching`; each kind's own collider is
-  [#483](https://github.com/senyaak/pigs-of-worldwar/issues/483)).
+  jetpack's pack and the guided missile, none the water has put out, each by
+  its own kind's collider against the missile's box of 64 turned to its
+  flight ([shell-contacts.md](shell-contacts.md); `lib/game/bodyTouch.ts`,
+  `shellTouching`).
   A blast sets it off at any age. A blast's effect sweeps once, at its
   first update, and finds the flying missile while the two centres are
   within the blast's radius and the missile's corner radius,
