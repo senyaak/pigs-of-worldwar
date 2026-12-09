@@ -48,16 +48,16 @@ import type { Fan } from './bulletFan'
  * They differ in a handful of numbers and nothing else, so they are fields
  * rather than five branches:
  *
- * | | CLUSTER (0x43290E) | MORTAR (0x4339A6) | AIRBURST (0x4333DC) | SUPER AIRBURST (0x433763) | MINE SHELL (0x4348B4) |
- * | - | - | - | - | - | - |
- * | child | bomblet, id 421 | sub-shell, id 399 | sub-shell, id 399 | a whole AIRBURST, id 388 | a MINE-LAYER, id 426 |
- * | ring | four at 0x3E8 (≈88°) | three at 0x3B6 (83.5°) | four at 0x3B6 | two at 0x3E8 | four at **0x226** (48.3°) |
- * | yaw step | 0x400 — a quarter turn | 0x555 — a third | 0x400 | 0x800 — a half | 0x400 |
- * | upright | one more, dead vertical at 0x400 | none | one more at 0x400 | none | one more at 0x400 |
- * | seeded | no, the loop starts at 0 | yes, off the shell's own yaw | yes | yes | yes |
- * | lift | 40 | 40 | **200** | 40 | **128** |
- * | charge | 0xFFF | 0xFFF | 0xFFF | **0x9C4** | **0x200**, the upright **0x80** |
- * | owner | the thrower | the thrower | the thrower | the thrower | **nobody** |
+ * | | CLUSTER (0x43290E) | MORTAR (0x4339A6) | AIRBURST (0x4333DC) | SUPER AIRBURST (0x433763) | MINE SHELL (0x4348B4) | FIRE RAIN SHELL (0x434543) |
+ * | - | - | - | - | - | - | - |
+ * | child | bomblet, id 421 | sub-shell, id 399 | sub-shell, id 399 | a whole AIRBURST, id 388 | a MINE-LAYER, id 426 | a fire-rain droplet, id 409 |
+ * | ring | four at 0x3E8 (≈88°) | three at 0x3B6 (83.5°) | four at 0x3B6 | two at 0x3E8 | four at **0x226** (48.3°) | **seven** at 0x3B6 |
+ * | yaw step | 0x400 — a quarter turn | 0x555 — a third | 0x400 | 0x800 — a half | 0x400 | **0x200** — an eighth, none at 315° |
+ * | upright | one more, dead vertical at 0x400 | none | one more at 0x400 | none | one more at 0x400 | one more at 0x400 |
+ * | seeded | no, the loop starts at 0 | yes, off the shell's own yaw | yes | yes | yes | yes |
+ * | lift | 40 | 40 | **200** | 40 | **128** | 40 |
+ * | charge | 0xFFF | 0xFFF | 0xFFF | **0x9C4** | **0x200**, the upright **0x80** | 0xFFF |
+ * | owner | the thrower | the thrower | the thrower | the thrower | **nobody** | the thrower |
  *
  * Each steps the spawn HEIGHT per child so none is born inside the one
  * before it. The first three throw at FULL charge; the super's two leave at
@@ -70,7 +70,9 @@ export interface Scatter {
   /** How many go round, and the pitch they all leave at. */
   count: number
   aim: number
-  /** The yaw between them, in the engine's 4096 to a turn. */
+  /** The yaw between them, in the engine's 4096 to a turn, added to the
+   * engine heading — the 42 FIRE RAIN SHELL's is negative (its row says
+   * why). */
   step: number
   /** One MORE child thrown at this pitch and no yaw at all, or 0 for a family
    * that has none. The cluster's dead-vertical fifth. */
@@ -626,6 +628,40 @@ const LOBS: Record<number, Lob> = {
    * minefield nobody owns. Its arm leaves through 0x4357F4 (`CLEARS_SEAT`).
    */
   40: { id: 395, kind: 7, speed: 300, fuse: 0, arming: 5, damage: 3200, blast: 1024, force: 3900, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: true, effect: 0x4f, scatter: { child: 0x103, count: 4, aim: 0x226, step: 0x400, upright: 0x400, seeded: true, lift: 128, charge: 0x200, uprightCharge: 0x80, ownerless: true } },
+  /**
+   * **42 FIRE RAIN SHELL — the BIG_GUN's fire rain**, one in every gun's
+   * magazine (lib/game/buildings.ts), fired from its seat only by the arm 39
+   * takes (0x47B456). `weapons/artillery.md` § The six shells and
+   * `weapons/fire/on-hit-body-switch.md` are the read.
+   *
+   * Record 42 at 0x4D8020 names projectile 0x189 = 393, kind **5** (row
+   * 0x4C20F8, read whole): speed 300, a blast's range of 2048, a force of 2600,
+   * **2560 — twenty points**, two frames of arming in the contact state and no
+   * fuse, so it goes off on contact; its **hand-detonate byte is 1**, so a
+   * second FIRE press sets it off in the air, as 41's; the 0.0999 material,
+   * and the gauge. Its row is 41's to the byte but for the damage.
+   *
+   * Its destructor (kind 5's arm 0x434543, entry 0x435A80 of 0x435A6C) is the
+   * shells' blast — effect **0x4D** off the row's own numbers (0x434595),
+   * parameter row 1 (`FIRE_RAIN_SHELL_EFFECT`) — then **13, `E_1000P`**, at
+   * 100 and a pitch of 0x54 + (rand & 0x20) (0x4345B9..0x4345CD); then EIGHT
+   * fire-rain droplets (`DROPLET`, id 409; 0x4346D4, 0x4347B4) in one loop
+   * stepping a yaw offset 0..0xE00 by 0x200 (0x434836..0x434847): seven at
+   * aim **0x3B6** on the shell's own yaw + 0, 45°, …, 270° (0x43468C,
+   * 0x4346A0) — none at 315° — and the eighth (offset 0xE00, 0x4345E5 →
+   * 0x434701) straight up, aim 0x400, yaw 0; all at charge 0xFFF, each born
+   * 40 higher than the one before (0x4346B2..0x4346C1), all the shell's
+   * owner's (0x4346CB). The camera re-seats on the eighth
+   * (0x4347FD..0x43480C). It leaves through 0x4357F4 (`CLEARS_SEAT` has
+   * kind 5).
+   *
+   * `step` is **−0x200** where the exe steps +0x200: `shardsOf` adds the step
+   * to the ENGINE heading, which turns the other way from the exe's yaw
+   * (senyaak/pigs-of-worldwar#922), and this ring is not even round — its gap
+   * is at the exe's +315° — so the sign is turned here to put the gap, and each
+   * droplet's height, where the exe has them. The fix of #922 turns it back.
+   */
+  42: { id: 393, kind: 5, speed: 300, fuse: 0, arming: 2, damage: 2560, blast: 2048, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: true, effect: 0x4d, scatter: { child: 0x104, count: 7, aim: 0x3b6, step: -0x200, upright: 0x400, seeded: true, lift: 40, charge: 0xfff } },
   /**
    * **43 1000 LBS SHELL — the biggest blast in the BIG_GUN's magazine**, one
    * in every gun (lib/game/buildings.ts), fired from its seat only by the arm

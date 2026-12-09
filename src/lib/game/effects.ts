@@ -329,6 +329,15 @@ export const SHOCK_SHELL_EFFECT: HitEffect = { ...BAZOOKA_EFFECT, id: 0x50 }
 export const THOUSAND_LBS_EFFECT: HitEffect = { ...BAZOOKA_EFFECT, id: 0x51 }
 
 /**
+ * …and its 42 FIRE RAIN SHELL's, effect **0x4D** (kind 5's destructor arm
+ * 0x434543, 0x434595): `byte [0x489680 + 0x4D − 1]` is 0x34, the same slot as
+ * 0x4E's, whose arm 0x488FAA pushes 1 — parameter row 1
+ * (`weapons/artillery.md` § The six shells; `effects/parameters.md`, § Which
+ * ids read which row).
+ */
+export const FIRE_RAIN_SHELL_EFFECT: HitEffect = { ...BAZOOKA_EFFECT, id: 0x4d }
+
+/**
  * **A MINE does NOT go off like a grenade. It is parameter row 14.**
  *
  * The remake blew every charge up with row 0, which is what a grenade and a

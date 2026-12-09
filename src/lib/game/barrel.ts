@@ -25,21 +25,21 @@ import { vehicleKind } from './vehicles'
 
 /**
  * **The skills that belong to a mount rather than to a pig** — 39 LONG RANGE
- * SHELL, 40 MINE SHELL, 41 GAS SHELL, 43 1000 LBS SHELL and 44 SHOCK SHELL on a
- * BIG_GUN, 45 HEAVY M-GUN and 46
- * FLAME THROWER on a pillbox, 47/48/49 on a vehicle.
+ * SHELL, 40 MINE SHELL, 41 GAS SHELL, 42 FIRE RAIN SHELL, 43 1000 LBS SHELL and
+ * 44 SHOCK SHELL on a BIG_GUN, 45 HEAVY M-GUN and 46 FLAME THROWER on a
+ * pillbox, 47/48/49 on a vehicle.
  *
  * They are one group in the exe and the membership is not a guess: every
  * record carries model **0**, attack clip **-1** and the barrel-aiming byte
  * +0x15 of 1 (nothing in the trotters, no firing animation, the barrel follows
  * the aim), and every arm opens on the same test of `[pig+0x170]`
- * (`weapons/emplaced.md`; for 39, 41, 43 and 44, `weapons/artillery.md` §
- * The fire arm, 0x47B456, and for 40 its twin 0x47B521; their records at
- * 0x4D7F30, 0x4D7F80, 0x4D7FD0, 0x4D8070 and 0x4D80C0). 50 JETPACK shares the
- * empty model and is NOT one of them — its arm has no such gate. The BIG_GUN's
- * last shell, 42, joins when it is built.
+ * (`weapons/emplaced.md`; for 39, 41, 42, 43 and 44, `weapons/artillery.md` §
+ * The fire arm, 0x47B456 — entries 33 and 35..38 of the table at 0x47CF8C —
+ * and for 40 its twin 0x47B521; their records at 0x4D7F30, 0x4D7F80,
+ * 0x4D7FD0, 0x4D8020, 0x4D8070 and 0x4D80C0). 50 JETPACK shares the empty
+ * model and is NOT one of them — its arm has no such gate.
  */
-const EMPLACED = [39, 40, 41, 43, 44, 45, 46, 47, 48, 49]
+const EMPLACED = [39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49]
 
 /** Whether this skill's gun belongs to the thing the pig is sitting in. */
 export const isEmplaced = (skill: number | null): boolean =>

@@ -2,9 +2,9 @@
 // flies and lies as its row has it, burns out with nothing, burns and throws
 // a pig that touches it, and sets off the other projectiles it meets. Pure.
 //
-// 42 FIRE RAIN SHELL (#82) does not fire yet, and 59 F-RAIN AIRSTRIKE's sowing
-// is its own spec (unit/clusterAirStrike.spec.ts), so each spec here lets one
-// go from no hand (`Lobs.drop`).
+// 42 FIRE RAIN SHELL's sowing and 59 F-RAIN AIRSTRIKE's are their own specs
+// (unit/fireRainShell.spec.ts, unit/clusterAirStrike.spec.ts), so each spec
+// here lets one go from no hand (`Lobs.drop`).
 
 import { test, expect } from '@playwright/test'
 
