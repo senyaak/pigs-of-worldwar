@@ -87,8 +87,11 @@ export const advanceMotes = (motes: Mote[], random: Random): Mote[] => {
 }
 
 /** How big one is, in the setter's units: `size·10 + growth·age/10`
- * (`effects/particle-setter.md`, § What the draw makes of it). */
-export const moteSize = (one: Mote): number => one.kind.size * 10 + (one.kind.growth * one.age) / 10
+ * (`effects/particle-setter.md`, § What the draw makes of it), the division by
+ * ten a whole one, cut toward zero: the draw multiplies by 0x66666667 and
+ * shifts (0x489CDA..0x489CF3; `effects/fire-rain-flame.md` § Particle type
+ * 0x1C). */
+export const moteSize = (one: Mote): number => one.kind.size * 10 + Math.trunc((one.kind.growth * one.age) / 10)
 
 /** How wide one is drawn, world units, edge to edge: the draw's law
  * (lib/game/particleDraw.ts) on its size. */

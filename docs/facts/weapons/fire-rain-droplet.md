@@ -26,7 +26,8 @@ sows one in a battle; `unit/droplet.spec.ts` lets one go from no hand.
   neither its model, nor its shadow, nor a countdown over it is drawn
   (`effects/fire-rain-flame.md`, `weapons/mines/exclamation-mark.md`); the
   arm hangs no trail. `drawsNothing` in `src/lib/game/droplet.ts`, read by
-  `three/grenades.ts`, `three/battle/shadows.ts` and `lobMark`.
+  `three/grenades.ts`, `three/battle/shadows.ts`, `lobMark` and the flame's
+  `flameCue`.
 - `[exe]` **A pig that touches one burns for 25 and is thrown.** The pig's
   arm 0x477DAD of `Pig::OnHitObject` (`weapons/fire/contact-toss.md`): the
   row's 3200 through `TakeDamage`, flat, a blow; the smoke word to 125
@@ -54,9 +55,11 @@ sows one in a battle; `unit/droplet.spec.ts` lets one go from no hand.
 - `[exe]` **Water douses it whatever its speed** (kinds 0x0C..0x17,
   `src/lib/game/waterContact.ts`), and a blast neither sets it off nor moves
   it ([shell-contacts.md](shell-contacts.md)).
-- `[gap]` **Its flame is not drawn yet**: until effect 0x23 is, a droplet is
-  not seen at all
-  ([#503](https://github.com/senyaak/pigs-of-worldwar/issues/503)).
+- `[exe]` **What is seen of it is its flame**, effect 0x23: grey puffs added
+  to the picture on its centre, two a frame, each living 3 to 12 frames; they
+  live out when it ends, and go at once when water douses it
+  (`effects/fire-rain-flame.md`; [../effects.md](../effects.md),
+  `lib/game/dropletFlame.ts`).
 - `[gap]` **One lying on the flat clears a mine or a TNT beside it.** The
   remake seats a lob's sphere its radius over the ground in its own halved
   heights, twice the exe's over the ground once the pair is measured in the

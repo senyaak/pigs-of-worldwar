@@ -185,9 +185,11 @@ test('as drawn: a head is 40 across in the size law and a puff swells to 79', { 
   const puff = streamerMotes(child).find((m) => m.kind === STREAMER_TRAIL)
   if (!head || !puff) throw new Error('the first step laid no head or no puff')
   // exe: effects/streamers.md § The picture, 0x489CCB..0x489D16 — size·10 +
-  // growth·age/10: the head 40 throughout, a puff 40 growing to 79 by age 98.
+  // growth·age/10: the head 40 throughout, a puff 40 growing to 79 by age 98 —
+  // 4·98/10 is 39.2, and the draw's division by ten is a whole one, cut toward
+  // zero (0x489CDA..0x489CF3, `effects/fire-rain-flame.md` § Particle type 0x1C).
   expect(moteWidth(head)).toBe(particleWidth(40))
-  expect(moteWidth({ ...puff, age: 98 })).toBeCloseTo(particleWidth(79.2))
+  expect(moteWidth({ ...puff, age: 98 })).toBe(particleWidth(79))
   // exe: 0x489CD7..0x489CFE — a channel is c × brightness·(100 − age)/16 / 16: the
   // head 16·100/16 = 100 at birth, a puff 12·100/16 = 75, grey on every channel.
   expect(moteSprite({ ...head, age: 0 }).colour).toEqual([100 / 255, 100 / 255, 100 / 255])
