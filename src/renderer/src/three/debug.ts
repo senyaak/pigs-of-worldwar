@@ -180,6 +180,14 @@ export interface DebugParts {
   hurtSmoke: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number; width: number }[]
   /** Every pig still smoking, and the exe frames it has left (lib/game/hurtSmoke.ts). */
   smoking: () => { pig: number; left: number }[]
+  /** Lay the target markers out as they are, or as if none were up: in a
+   * pause, the same frozen world with them and without them
+   * (three/targetMarkerArt.ts). */
+  paintTargetMarker: (live: boolean) => void
+  /** …and where each of their particles was last drawn, WORLD space, with its
+   * age, drawn width and the colour it was drawn in, 0..1
+   * (e2e/002/target-marker.spec.ts). */
+  targetMarker: () => { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
   /** Lay the fire-rain droplets' flames out as they are, or as if none were up:
    * in a pause, the same frozen world with them and without them
    * (three/dropletFlames.ts). */
@@ -604,6 +612,10 @@ export function exposeBattleDebug(parts: DebugParts): void {
       paintHurtSmoke: (live) => parts.paintHurtSmoke(live),
       hurtSmoke: () => parts.hurtSmoke(),
       smoking: () => parts.smoking(),
+      /** The marker a placed target leaves, effect 5: five rings of forty
+       * puffs (lib/game/targetMarker.ts). */
+      paintTargetMarker: (live) => parts.paintTargetMarker(live),
+      targetMarker: () => parts.targetMarker(),
       /** The fire-rain droplets' flames, effect 0x23 (lib/game/dropletFlame.ts),
        * and a droplet sown to burn one. */
       paintDropletFlame: (live) => parts.paintDropletFlame(live),

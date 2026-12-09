@@ -15,6 +15,7 @@ import type { JetpackArt } from '../jetpackArt'
 import type { MapProps } from '../props'
 import type { RemainsArt } from '../remains'
 import type { Squad } from '../squad'
+import type { TargetMarkerArt } from '../targetMarkerArt'
 import type { Subject } from './subject'
 
 /** What the scene's listeners act on — hung before the engine is built, so
@@ -32,6 +33,8 @@ export interface SceneListeners {
   hoofPuffArt: HoofPuffArt
   /** …and the puffs a hurt pig lets go (three/hurtSmokeArt.ts). */
   hurtSmokeArt: HurtSmokeArt
+  /** …and the marker a placed target leaves (three/targetMarkerArt.ts). */
+  targetMarkerArt: TargetMarkerArt
   /** Every pig's face, which a blow sets (three/faces.ts). */
   faces: Faces
   /** Built after the engine, and asked for only when a death has finished. */
@@ -62,6 +65,7 @@ export const listen = (scene: SceneListeners): void => {
     subject,
     hoofPuffArt,
     hurtSmokeArt,
+    targetMarkerArt,
     faces,
     remainsArt,
     jetpackArt
@@ -134,8 +138,12 @@ export const listen = (scene: SceneListeners): void => {
       cameraReset: () => chase.reset(),
       // 34's target placed: the camera goes back from the targeting view
       // SNAPPING, `Camera::SetMode([game+0x51C], 1)` (0x493987) — it is
-      // put, not flown.
-      targetPlaced: () => chase.reset(),
+      // put, not flown. 34's and the air calls' both leave effect 5 at the
+      // target, the marker (0x493A4F, 0x494009; lib/game/targetMarker.ts).
+      targetPlaced: ({ at }) => {
+        chase.reset()
+        targetMarkerArt.place(at)
+      },
       collected: (one) => onCollected({ ...one, result: 'taken' }),
       refused: (one) => onCollected({ ...one, given: 0, result: 'full' })
     })

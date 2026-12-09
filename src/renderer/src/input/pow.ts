@@ -119,6 +119,12 @@ export interface DebugHooks {
   /** Every pig still smoking, by id, and the exe frames it has left
    * (lib/game/hurtSmoke.ts). */
   smoking(): { pig: number; left: number }[]
+  /** Lay the target markers out as they are, or as if none were up
+   * (three/targetMarkerArt.ts). */
+  paintTargetMarker(live: boolean): void
+  /** Each of their particles as last drawn: WORLD space, with its age, drawn
+   * width and the colour it was drawn in, 0..1 (three/targetMarkerArt.ts). */
+  targetMarker(): { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
   /** Lay the fire-rain droplets' flames out as they are, or as if none were up
    * (three/dropletFlames.ts). */
   paintDropletFlame(live: boolean): void
