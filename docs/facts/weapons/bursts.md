@@ -62,8 +62,14 @@
   the body's velocity along the round's own launch pitch and bearing
   (0x478AA1, `weapons/fire/hit-by-projectile.md`), so a
   burst's later round puts its 48 on top of whatever the flight has made of
-  the earlier ones by then, four frames on for 9 and 10, five for 14, ten for
-  8 — not a fresh throw of the burst's running total. Built as `Knock` in
+  the earlier ones by then, four frames on for 9, 10 and the pillbox's 45,
+  five for 14 and 46, ten for 8 — not a fresh throw of the burst's running
+  total. **The pillbox's rounds knock like the hand guns'**: kinds 0x2C and
+  0x2D pass the routine's filter (0x478744, 0x478749), the 48 is a literal
+  every kind but the shotgun's takes (0x478A92, 0x478A9D), and no field of
+  the weapon row gates it, so each of 45's eleven and 46's seventeen rounds
+  that lands adds its 48, an absorbed round's too
+  (`unit/pillboxBursts.spec.ts`). Built as `Knock` in
   lib/game/bullets.ts, the body's speed read through `Battle.motion`
   (lib/game/battle/flight.ts `motionOf`); a volley's pellets, landing with no
   frame between them, sum the same way

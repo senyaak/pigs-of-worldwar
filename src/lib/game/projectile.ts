@@ -210,10 +210,10 @@ const GUNS: Record<number, Projectile> = {
    *
    * The HMG fires the RIFLE's own bullet model, `BULL1`, at the rifle's own
    * speed, for **eight points where the rifle does twenty**. The flamethrower
-   * is **four**, at half that speed. Row +0x08 is zero on both, so neither
-   * throws anybody — an emplaced gun does not knock, whatever the name
-   * suggests. A pillbox is a cheap position that never has to walk, not a hard
-   * one, and that is worth watching for in play.
+   * is **four**, at half that speed. Their rounds KNOCK like any bullet's: the
+   * hit routine's 48 is a literal for every kind but the shotgun's (0x478A92,
+   * 0x478A9D, `weapons/fire/hit-by-projectile.md`) and reads no field of the
+   * row, so `shove` is absent here (lib/game/bullets.ts `SHOT_SHOVE`).
    *
    * Both kinds are past the lifetime switch's `cmp edi, 0x2a` (0x4320c2), so
    * they take its default of **a thousand frames** — the rocket's, which is
