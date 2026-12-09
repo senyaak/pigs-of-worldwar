@@ -159,3 +159,58 @@ test.describe('R2 the height is written back as a WHOLE number', () => {
     expect(setDownInPlace(one, () => -100.25)).toEqual({ x: 300, z: -200, turn: 0.4, top: -484.5, bottom: -100.5 })
   })
 })
+
+test.describe('R1 (#518) a probe asks the ground at a whole x and z', () => {
+  // exe: objects/vehicle-collision.md § The contact gather — the body's x and
+  // z cut toward zero (0x49E3C5, 0x49E410), the probe's x and z on them cut
+  // again (0x49E50F, 0x49E51D), all by 0x4AE390, which truncates.
+
+  /** Every point a set-down asks the ground at. */
+  const asking = (): { ground: Ground; asked: [number, number][] } => {
+    const asked: [number, number][] = []
+    const ground: Ground = (x, z) => {
+      asked.push([x, z])
+      return -500
+    }
+    return { ground, asked }
+  }
+
+  test('WHEN the hull stands at a fraction THEN each probe asks at whole x and z, cut toward zero', { tag: '@nodata' }, () => {
+    const { ground, asked } = asking()
+    probesBody({ x: 10.75, z: -20.5, turn: 0 }, level, tank, ground)
+    // Five probes, the centre first (the table at 0x4D94F8): at the body's
+    // x and z cut toward zero, 10 and −20 — not −21, a floor.
+    // The corners 96 along x and 176 along z from there (the probe loop,
+    // 0x49E378..0x49E4D4): whole too.
+    expect(asked).toEqual([
+      [10, -20],
+      [-86, -196],
+      [-86, 156],
+      [106, -196],
+      [106, 156]
+    ])
+  })
+
+  test('WHEN a rise begins inside the fraction THEN the probe does not stand on it', { tag: '@nodata' }, () => {
+    // Ground 100 up from x = 106.5 on (Y-down −100), 0 before it. The hull at
+    // x = 10.75: its +x corners stand at 106.75, on the rise, but ask at 106,
+    // before it — so the body is set 96 over the low ground, not the rise.
+    const rise: Ground = (x) => (x >= 106.5 ? -100 : 0)
+    expect(probesBody({ x: 10.75, z: 0, turn: 0 }, level, tank, rise)).toBe(-96)
+    // …and on the negative side the cut is toward zero too: at x = −10.75
+    // the −x corners ask at −10 − 96 = −106, short of a rise from −106.5.
+    const fall: Ground = (x) => (x <= -106.5 ? -100 : 0)
+    expect(probesBody({ x: -10.75, z: 0, turn: 0 }, level, tank, fall)).toBe(-96)
+  })
+
+  test('WHEN its probes turn to a fraction THEN each is cut toward zero again', { tag: '@nodata' }, () => {
+    const { ground, asked } = asking()
+    // Turned 0.5 and leaned: no probe's offset is whole.
+    probesBody({ x: 10.75, z: -20.5, turn: 0.5 }, { pitch: 40, roll: -30 }, tank, ground)
+    expect(asked).toHaveLength(5)
+    for (const [x, z] of asked) {
+      expect(Number.isInteger(x), `x ${x}`).toBe(true)
+      expect(Number.isInteger(z), `z ${z}`).toBe(true)
+    }
+  })
+})

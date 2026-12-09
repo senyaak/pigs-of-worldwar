@@ -44,18 +44,34 @@ import type { Building } from './indoors'
 import type { Obstacle, ObstaclePose } from './obstacles'
 import { fromExeY, toExeY } from './terrain'
 
-/** Where the probes ask the body's centre to be, Y-down, before the exe's
+/**
+ * Where the probes ask the body's centre to be, Y-down, before the exe's
  * whole-number write-back: `up/2` above the highest ground under its five
- * probes, the probes turned by the hull's yaw and lean. */
+ * probes, the probes turned by the hull's yaw and lean.
+ *
+ * **Each probe asks the ground at a WHOLE x and z.** `[exe]`
+ * objects/vehicle-collision.md § The contact gather: the body's x and z are
+ * cut toward zero (0x49E3C5, 0x49E410, by 0x4AE390, which truncates), and the
+ * probe's x and z on them are cut again (0x49E50F, 0x49E51D).
+ *
+ * `[gap]` The exe takes `Map::SampleHeight`'s answer there as a whole number
+ * (0x49E52E), its own integer sums (lib/game/mapCells.ts `sampleHeight`); the
+ * remake asks its own plane, which splits a tile along the other diagonal
+ * from the exe's sampler (#491), so the two disagree inside a tile by far
+ * more than a whole step. Taken whole once the ground is the sampler's
+ * (#518, after #491).
+ */
 export function probesBody(at: HullFootprint, lean: HullTilt, shape: HullShape, ground: Ground): number {
   const rotate = leanBasis(at.turn, lean)
+  const x = Math.trunc(at.x)
+  const z = Math.trunc(at.z)
   let body = Infinity
   for (const local of hullProbes(shape)) {
     const p = rotate(local)
     // The probe touches when the body stands at the ground under it less the
     // probe's own drop; the one that asks for the HIGHEST body (the smallest
     // Y-down) is the one the exe's least clearance picks.
-    body = Math.min(body, ground(at.x + p.x, at.z + p.z) - p.y)
+    body = Math.min(body, ground(Math.trunc(x + p.x), Math.trunc(z + p.z)) - p.y)
   }
   return body
 }
@@ -82,10 +98,6 @@ export function probesBody(at: HullFootprint, lean: HullTilt, shape: HullShape, 
  * remake's, so the cut is taken in the exe's units (`toExeY` in, `fromExeY`
  * out). The exe's Y is up and ours down; a cut toward zero is odd, so the
  * sign does not change the height.
- *
- * `[gap]` Not built here (#518): the ground under each probe is also asked at
- * whole x and z and answered as a whole number (0x49E50F, 0x49E51D,
- * 0x49E52E).
  */
 export function wholeSetDown(was: number, asked: number): number {
   const whole = Math.trunc(toExeY(was))
