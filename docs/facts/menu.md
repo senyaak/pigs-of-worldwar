@@ -103,6 +103,17 @@
   with an action lit, a blank line, NEXT MISSION = at 374 and the mission's
   name at 391 (`frontend/player-screen.md` § The BOARD's words).
   `ui/playerBoard.ts`.
+- `[exe]` **LOAD GAME writes every word in the PLAIN shade, and its frame
+  lies over its info panel** (`frontend/load-save.md`). Kinds 8 and 9 print
+  a slot's label in an arm of their own (0x429664..0x4296C5) that never reads
+  the lit flag and sets no colour, so every label wears the items' (70, 70,
+  50) (0x427B2D..0x427B49): the lit slot is told apart by its blinking plate
+  alone. The title is (100, 100, 60), the generic enter's (0x41B35E..0x41B379),
+  plain too. The draw arm queues the plates, the frame and the panel in that
+  order (0x41E273..0x41E338) after the words, and the flush lays the queue
+  from its last entry down (0x41887F..0x418884): the panel at the bottom, the
+  frame over its left edge, the plates over the frame, every word on top.
+  `ui/loadScreen.ts`.
 - `[gap]` **The ITEMS are still folded with the main menu's −25 on every
   kind**, where kinds 2 and 12 carry −50 and kinds 5, 7, 13 and 15 nothing
   (`frontend/title-origin.md` § What is still open) — SELECT TEAM's rows,
@@ -111,17 +122,16 @@
 - `[gap]` **VOLUME CONTROL prints a title the exe's title printer never
   prints** (kind 7 goes to its exit, 0x428B73): senyaak/pigs-of-worldwar#853.
 
-- `[play]` **The MOUSE drives every menu screen, and the lit row is told
-  apart by its LETTERS.** The original is keyboard and pad (it ships
-  `nomouse.com`) and its LOAD screen never recolours a label — the plate
-  behind it blinks instead. Both are overridden: `ui/mouseRows.ts` is the one
+- `[play]` **The MOUSE drives every menu screen.** The original is keyboard and pad (it ships
+  `nomouse.com`); that is overridden: `ui/mouseRows.ts` is the one
   hit test (un-letterbox the canvas, hit the rows the screen is drawing with,
   walk the light one row a tick so nothing jumps — and a CLICK both SEEDS the
   hover and QUEUES: the light walks to the clicked row and the choice lands
   when it arrives, `clicked()`, because a screen entered under a parked
   pointer sees no `mousemove` and a click lost on an unlit row reads as a
   dead screen), and a lit row is written in
-  the light shade wherever a row is written at all. A LIST screen chooses
+  the light shade wherever the exe writes it so — LOAD GAME's labels it does
+  not, and there the exe is followed (`[exe]`, above). A LIST screen chooses
   ONLY through that queue in its `advance` — never in `onClick`, or a lit
   row would fire twice — a row's hit band runs to the NEXT row, not to the
   letters' own height (art taller than the pitch had START swallowing REPLAY
