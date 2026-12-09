@@ -155,7 +155,7 @@ const scene = (skill: number, pigClass = COMMANDO, other = false): Scene => {
     guided: { live: () => false },
     skipLadder: { used: () => {} },
     scenery: { obstacles: NO_OBSTACLES },
-    walkHome: { struck: () => {} },
+    walkHome: { struck: () => {}, hurt: () => {} },
     training: false,
     scoreboard: createScoreboard()
   } as unknown as BattleCore
