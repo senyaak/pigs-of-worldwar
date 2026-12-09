@@ -57,10 +57,10 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   [#575](https://github.com/senyaak/pigs-of-worldwar/issues/575)).
 - `[gap]` **The map's boxes and the crates are met at a round's centre
   alone**, not by its collider (`lib/game/bodyTouch.ts` `bodyMet`,
-  `lib/game/lobs.ts`): @ISSUE-1@.
+  `lib/game/lobs.ts`): senyaak/pigs-of-worldwar#880.
 - `[gap]` **A gun's round, a flame and the 15 ROCKET meet a pig through the
   guns' own test** (`lib/game/bullets.ts`, `HIT_RADIUS`), not by their
-  collider: @ISSUE-2@.
+  collider: senyaak/pigs-of-worldwar#881.
 - `[exe]` **Two bullets pass through each other**: both shapes are disabled
   points, never paired (`movement/pairing.md`, 0x4073C2..0x4073DE, 0x406F43).
 - `[gap]` **The guns' other rounds, the darts and the flames are not
