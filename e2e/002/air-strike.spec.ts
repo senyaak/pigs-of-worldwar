@@ -130,6 +130,10 @@ const withAndWithout = (
     { at, radius, paint }
   )
 
+/** Draw the airships, or leave them out of the picture. */
+const paintAirships = (page: Page, live: boolean): Promise<void> =>
+  page.evaluate((live) => (window as unknown as { pow: { debug: Debug } }).pow.debug.paintAirships(live), live)
+
 /** Where the live camera stands, and how far off the line to `at` it looks,
  * radians. */
 const liveLook = (page: Page, at: Spot): Promise<{ eye: Spot; off: number }> =>
@@ -310,10 +314,14 @@ test('59: three fire bombs, drawn as WE_FIRB, burst with a bang into burning dro
     if (bomb === undefined) throw new Error('the fire bomb went while the battle was paused')
     const radius = Math.max(bomb.box.max.x - bomb.box.min.x, bomb.box.max.y - bomb.box.min.y, bomb.box.max.z - bomb.box.min.z) / 2
     // A PAINT check (docs/testing.md): the frozen frame with the lobs' meshes
-    // and without differs where the fire bomb projects.
+    // and without differs where the fire bomb projects. It is let go 32 under
+    // the airship's hull (0x49B391..0x49B393), so the airship is taken out of both
+    // pictures: from beside the bomb it would stand in front of it.
+    await paintAirships(page, false)
     const seen = await withAndWithout(page, bomb, radius, 'paintLobs')
     expect(seen.changed, `pixels the fire bomb changes, of ${seen.spots}`).toBeGreaterThan(seen.spots / 8)
   } finally {
+    await paintAirships(page, true)
     await pause(page, false)
   }
 
