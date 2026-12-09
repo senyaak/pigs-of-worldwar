@@ -16,9 +16,9 @@
 // sets the same level up again — while ours asks CONTINUE or RETRY in
 // gtext's own words (181/193), because a player unhappy with a WIN may take
 // the field again too (`[play]`, `campaign.ts` holds the un-written result).
-// The spinning `propoint.mad` token is stood in by the frontend's `vp` coin
-// until the model pipeline reaches this screen (`[CHECK — remake]`), and the
-// two fonts are BIG and GameChars where the exe builds its own gtext pair
+// The tokens are the exe's own: `chars\propoint.mad` spinning as a 3D object
+// in the page's own camera and light (`debrief/token.md`, three/tokenScene.ts).
+// The two fonts are BIG and GameChars where the exe builds its own gtext pair
 // (0x480D10, unread which files — `[CHECK — remake]`).
 
 import { SCREEN } from './barScreen'
@@ -28,9 +28,11 @@ import type { Font } from './font'
 import { controller } from '../input/controller'
 import { MENU_BINDINGS } from '../input/actions'
 import { trackRows } from './mouseRows'
-import { loadDebriefSprites, loadSprites } from './sprites'
+import { loadDebriefSprites } from './sprites'
 import type { SpriteSet } from './sprites'
-import { TOKEN_FRAMES, TOKEN_SIZE, renderTokenStrip } from '../three/tokenArt'
+import { advanceSpin, startSpin, tokenPlaces } from './debriefTokens'
+import { createTokenScene } from '../three/tokenScene'
+import type { TokenScene } from '../three/tokenScene'
 import { skinOf } from '../../../lib/game/nations'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { RETURNING, SQUAD_SIZE, standingCount } from '../../../lib/game/roster'
@@ -77,25 +79,18 @@ const DEBRIEF_ART = [
 ]
 
 /**
- * The token — `chars\propoint.mad` spinning in the exe, and the SAME MODEL
- * here, rendered once into a strip of yaw frames (three/tokenArt.ts) and
- * blitted spinning. Two of play's rulings converged on it: first "медали
- * под текстом, не иконки очков" (the `vp` coin went), then, against the
- * frontend's `pcmedal`, "это медаль класса герой — там прям сам объект с
- * карты стоять должен". The FRAMING is the remake's (`[CHECK — remake]`,
- * tokenArt.ts); `pcmedal` stays only as the fallback for an install whose
- * model would not load.
+ * The token — `chars\propoint.mad`, the map's own PROPOINT model, built once
+ * (0x482A00) and drawn live over the page each frame (three/tokenScene.ts).
  */
-const TOKEN = 'pcmedal'
 const TOKEN_ARCHIVE = 'Chars/PROPOINT.MAD'
 const TOKEN_MODEL = 'propoint'
 
 /**
  * Where everything lands — the exe's own numbers (0x4849A7..0x484D1A): five
  * rows with the portrait pitch 74 and the name pitch 73, which really do
- * differ by one; the right column centred on x 456. Only `token` is ours
- * (`[CHECK — remake]`) — the exe draws its tokens as a 3D model in world
- * coordinates. There is nothing here for the two KEYS: the backdrop paints
+ * differ by one; the right column centred on x 456. The tokens are not here:
+ * the exe stands them in world coordinates (ui/debriefTokens.ts). There is
+ * nothing here for the two KEYS: the backdrop paints
  * their bar itself, which is why the remake's own CONTINUE/RETRY rows are
  * gone.
  */
@@ -122,20 +117,8 @@ const LAYOUT = {
     failed: 226,
     survival: 225,
     none: 260,
-    special: 305,
-    // The step fits the 96-wide spinning token with a hair of air. Five
-    // tokens at this step overspill the page's edges; no shipped map pays
-    // five, and the row centres, so the middle ones stay on.
-    specialRow: { y: 330, step: 102 }
-  },
-  // BIG and UNDER THE TEXT — play, twice: first "медали под текстом", then,
-  // against a 32-px token beside the line, "нифига не видно — они должны
-  // быть большие и под текстом". `drop` is how far under the line's y the
-  // token's top sits; `size` is its drawn edge (the strip renders at twice
-  // it, three/tokenArt.ts).
-  // …and `size` doubled 48 → 96 on play's word: "надо побольше сделать их
-  // раза в 2".
-  token: { drop: 16, size: 96 }
+    special: 305
+  }
 }
 
 const TICK_MS = FRAME_SECONDS * 1000
@@ -152,8 +135,7 @@ const cloneLayout = (): DebriefLayout => ({
     name: { ...LAYOUT.rows.name },
     badge: { ...LAYOUT.rows.badge }
   },
-  column: { ...LAYOUT.column, specialRow: { ...LAYOUT.column.specialRow } },
-  token: { ...LAYOUT.token }
+  column: { ...LAYOUT.column }
 })
 
 /** A fielded slot's fate — the exe's three states (0x48486F/0x4848CF). */
@@ -181,6 +163,9 @@ export interface DebriefScreen {
   /** The mission's outcome and the save AS THE MISSION FOUND IT — position
    * still on the played mission, the squad carrying its `fell` marks. */
   show(won: boolean, save: SaveGame, earned: number): void
+  /** Draw the page now with the tokens at `angle`, or with none — a spec's
+   * way to read the tokens off the canvas against the page without them. */
+  paintAt(angle: number, tokens: boolean): void
   layout: DebriefLayout
 }
 
@@ -199,13 +184,12 @@ export function initDebrief(handlers: {
   canvas.height = SCREEN.height
 
   let art: SpriteSet | null = null
-  let coin: SpriteSet | null = null
-  /** The PROPOINT model's spin, as a strip of yaw frames (three/tokenArt.ts)
-   * — null falls back on the `pcmedal` sprite. */
-  let spinner: HTMLCanvasElement | null = null
-  /** Which yaw frame the spin stands at — stepped once per drawn tick, so
-   * the pause freezes it with everything else. */
-  let spin = 0
+  /** The PROPOINT tokens' scene — null while the model is not loaded. */
+  let tokens: TokenScene | null = null
+  /** The page's one angle, zeroed when the page opens (0x4845EE). */
+  let spin = startSpin()
+  /** The clock's whole milliseconds at the last turn of the spin. */
+  let clock = 0
   let big: Font | null = null
   let small: Font | null = null
   let strings: string[] = []
@@ -273,28 +257,7 @@ export function initDebrief(handlers: {
     y: number
   ): void => font.draw(context, text, centredAt(font, text, centre), y)
 
-  /** One token, CENTRED on `centre` with its top at `top` — under the text
-   * line that earned it, at the layout's own size. */
-  const token = (
-    context: CanvasRenderingContext2D,
-    centre: number,
-    top: number,
-    greyed: boolean
-  ): void => {
-    const size = layout.token.size
-    const x = Math.round(centre - size / 2)
-    if (greyed) context.globalAlpha = 0.35
-    if (spinner) {
-      const at = (spin % TOKEN_FRAMES) * TOKEN_SIZE
-      context.drawImage(spinner, at, 0, TOKEN_SIZE, TOKEN_SIZE, x, top, size, size)
-    } else if (coin) {
-      const sprite = coin.get(TOKEN)
-      context.drawImage(sprite.image, Math.round(centre - sprite.width / 2), top)
-    }
-    context.globalAlpha = 1
-  }
-
-  const draw = (): void => {
+  const draw = (angle: number, withTokens: boolean): void => {
     const context = canvas.getContext('2d')
     if (!context || !art || !big || !small || !save) return
     const sprites = art
@@ -373,16 +336,10 @@ export function initDebrief(handlers: {
       // A token is drawn only where one is PAID: boot camp is worth zero
       // (`paysPoints`), so it completes its level and earns nothing for it.
       const pays = paysPoints(save.position)
+      const survived = pays && survivalBonus(save.position, losses)
       write(context, small, gameText(COMPLETE_TEXT), centre, layout.column.complete)
-      if (pays) {
-        token(context, centre, layout.column.complete + layout.token.drop, false)
-      }
       write(context, small, gameText(SURVIVAL_TEXT), centre, layout.column.survival)
-      if (pays && survivalBonus(save.position, losses)) {
-        token(context, centre, layout.column.survival + layout.token.drop, false)
-      } else {
-        write(context, small, gameText(NONE_TEXT), centre, layout.column.none)
-      }
+      if (!survived) write(context, small, gameText(NONE_TEXT), centre, layout.column.none)
       // SPECIAL BONUS: the level's own tokens, the unearned greyed — and what
       // earns one is a PROMOTION POINT walked into on the field
       // (lib/game/scenery.ts). `bonusPoints` is the exe's own table and is
@@ -392,16 +349,12 @@ export function initDebrief(handlers: {
       const available = Math.max(bonusPoints(save.position), earned)
       if (available > 0) {
         write(context, small, gameText(SPECIAL_TEXT), centre, layout.column.special)
-        const step = layout.column.specialRow.step
-        for (let i = 0; i < available; i++) {
-          // Centres spread about the column's own middle, `step` apart.
-          token(
-            context,
-            Math.round(centre + step * (i - (available - 1) / 2)),
-            layout.column.specialRow.y,
-            i >= earned
-          )
-        }
+      }
+      // The tokens stand in the page's 3D world, the unearned ones of the row
+      // see-through, all turned by the page's one angle (ui/debriefTokens.ts).
+      if (tokens && withTokens) {
+        const places = tokenPlaces({ finishing: pays, survival: survived, row: available, earned })
+        context.drawImage(tokens.render(places, angle), 0, 0)
       }
     }
 
@@ -419,15 +372,17 @@ export function initDebrief(handlers: {
     const due = Math.floor((now - ticked) / TICK_MS)
     if (due <= 0) return
     ticked += Math.min(due, MOST_TICKS) * TICK_MS
-    // The token turns one yaw frame per drawn tick — a full turn in
-    // TOKEN_FRAMES of the exe's own frame rate. `[CHECK — remake]`: the
-    // exe's spin rate is unread.
-    spin++
-    draw()
+    // The spin runs on the wall clock, whole milliseconds, whatever the frame
+    // rate (0x484D40..0x484D80).
+    const at = Math.floor(now)
+    advanceSpin(spin, at - clock)
+    clock = at
+    draw(spin.angle, true)
   }
   const run = (on: boolean): void => {
     if (on && loaded && frame === 0) {
       ticked = performance.now()
+      clock = Math.floor(ticked)
       frame = requestAnimationFrame(paint)
     }
     if (!on && frame !== 0) {
@@ -440,27 +395,25 @@ export function initDebrief(handlers: {
     async load() {
       if (loaded) return
       try {
-        const [sprites, coinSet, bigFont, smallFont, text] = await Promise.all([
+        const [sprites, bigFont, smallFont, text] = await Promise.all([
           // The badges and pips ship on a BLACK field, not magenta — punched
           // on black, or a medic's little cross drowns in a 52×24 black
           // plate (play, mission 2: "иконка медика имеет чёрный фон").
           loadDebriefSprites(DEBRIEF_ART, [...Object.values(BADGE), ...PIPS]),
-          loadSprites([TOKEN]),
           loadFont('BIG'),
           loadFont('GameChars'),
           window.api.loadGameText('gtext')
         ])
         art = sprites
-        coin = coinSet
         big = bigFont
         small = smallFont
         if (text.ok) strings = text.strings
         else reportFailure("loading the debrief's words", text.error)
-        // The REAL token: the map's own PROPOINT model, rendered once into
-        // a spin strip. Failing that the medal sprite above stands in.
+        // The token: the map's own PROPOINT model, built once.
         const propoint = await window.api.loadModel(TOKEN_ARCHIVE, TOKEN_MODEL)
-        if (propoint.ok) spinner = renderTokenStrip(propoint.model, propoint.textures)
-        else reportFailure("loading the debrief's token", propoint.error)
+        if (propoint.ok) {
+          tokens = createTokenScene(propoint.model, propoint.textures, SCREEN.width, SCREEN.height)
+        } else reportFailure("loading the debrief's token", propoint.error)
       } catch (error) {
         reportFailure('loading the debrief', error)
         return
@@ -474,13 +427,18 @@ export function initDebrief(handlers: {
     },
     enter() {
       visible = true
-      draw()
+      // Every opening starts the spin over (0x4845EE).
+      spin = startSpin()
+      draw(spin.angle, true)
       run(true)
     },
     show(outcome, state, points) {
       won = outcome
       save = state
       earned = points
+    },
+    paintAt(angle, withTokens) {
+      draw(angle, withTokens)
     },
     layout
   }
