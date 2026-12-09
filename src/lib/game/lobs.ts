@@ -30,7 +30,7 @@ import {
 } from './grenade'
 import { skipsOnWater } from './waterContact'
 import { sinkFor } from './waterSink'
-import { LAUNCH_HOLD, pigTouching, touchedPig } from './bodyTouch'
+import { LAUNCH_HOLD, lobBody, pigTouching, touchedPig } from './bodyTouch'
 import type { CrateContact } from './bodyTouch'
 import { laidBirth, stillsOnTouch } from './laidCharge'
 import type { Sweep } from './blastSweep'
@@ -492,7 +492,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       }
     }
     const held = shot.age < fromExeFrames(LAUNCH_HOLD)
-    if (pigTouching(shot, shot.owner, held, world.pigs()) !== null) {
+    if (pigTouching(lobBody(shot, row), shot.owner, held, world.pigs()) !== null) {
       layDown(shot, row, shot.y)
       return 'settled'
     }

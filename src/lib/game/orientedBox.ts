@@ -74,6 +74,27 @@ export function contains(box: Oriented, point: Vec): boolean {
 }
 
 /**
+ * Whether a SPHERE of `radius` about `centre` touches the box, by the exe's
+ * box-and-sphere test (`movement/box-sphere.md` § When it hits, 0x404200 and
+ * its face routine 0x405C80). The centre is taken into the box's frame
+ * (0x40438F); with `out` how far it is outside the box along an axis (0 within
+ * the slab) and `plane` how far from that axis's nearer face plane, a face of
+ * axis k answers when `plane_k² + (the larger out of the other two)² < r²`.
+ * So past a box's edges it reaches out to a square, not a circle, and a
+ * sphere wholly inside, farther than r from every face plane, is no touch.
+ */
+export function sphereTouches(box: Oriented, centre: Vec, radius: number): boolean {
+  const from = { x: centre.x - box.centre.x, y: centre.y - box.centre.y, z: centre.z - box.centre.z }
+  const beyond = box.axes.map((axis, i) => Math.abs(dot(from, axis)) - box.half[i])
+  const out = beyond.map((by) => Math.max(0, by))
+  const reach = radius * radius
+  return beyond.some((by, k) => {
+    const far = Math.max(...out.filter((_, j) => j !== k))
+    return by * by + far * far < reach
+  })
+}
+
+/**
  * A box turned by a yaw and a lean (lib/game/hullFrame.ts, `leanBasis`): its
  * own x, y and z axes carried through that rotation, `half` along each.
  */

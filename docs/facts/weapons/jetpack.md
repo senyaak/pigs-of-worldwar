@@ -107,13 +107,15 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   contact slot 0x4381F0, a pig at 0x4382D6 and every other body at 0x4382EB →
   0x438330, both to 0x438462). In its first five frames and the four after a
   let-go it is not armed (0x435DC9..0x435DDD), and a body met then does
-  nothing. The engine tests the map's boxes and the crates as points and a
-  pig at the two bodies' semi-axes end to end, 85 + 17.5
-  (`lib/game/bodyTouch.ts`), along the frame's move in `LOB_STEP` pieces.
-  `[gap]` The 17.5 is the birth sphere of 35 halved, which the pack does not
-  keep: its collider is the 64 × 128 × 64 box (`weapons/projectile-contacts.md`,
-  0x4322A2), so the engine's touch reach is short
-  (senyaak/pigs-of-worldwar#554).
+  nothing. The pack touches a pig as **a box 64 × 128 × 64, its long side
+  along its flight**: kind 47's collider (`weapons/fire/collider-by-kind.md`,
+  `MakeCollider(0, 0x40, 0x80, 0x40)` at 0x4322B8, halved by 0x405650 at
+  0x4AA990), turned to each frame's move as row 47's +0x26 of 1 has it
+  (0x4C27AE, `weapons/fire/projectile-pose.md`). So it reaches 64 ahead and
+  behind and 32 to either side, past the pig's own box
+  ([shell-contacts.md](shell-contacts.md); `packBody`, `lib/game/jetpack.ts`).
+  The engine tests the map's boxes and the crates at the pack's centre, along
+  the frame's move in `LOB_STEP` pieces (`lib/game/bodyTouch.ts`, `bodyMet`).
 - `[exe]` **Only the pack touches**: the pilot's body is out of the physics
   for the ride (0x47C877), so a pig sunk into the rider is not met, and the
   pack never meets its own pilot.

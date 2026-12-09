@@ -46,13 +46,15 @@ import { createAirStrike } from './airStrike'
 import { createAirships } from './airships'
 import type { Airships } from './airships'
 import { createStrikeCamera, strikeShot } from './strikeCamera'
-import { createJetpack } from './jetpack'
-import { crateTouching } from './bodyTouch'
+import { createJetpack, packBody } from './jetpack'
+import { crateTouching, lobBody } from './bodyTouch'
 import type { CrateContact } from './bodyTouch'
 import type { Jetpack } from './jetpack'
-import { createGuided } from './guided'
+import { createGuided, guidedBody } from './guided'
 import type { Guided, GuidedState } from './guided'
-import { createHoming } from './homing'
+import { createHoming, homingBody } from './homing'
+import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
+import type { ProjectileBody } from './projectileBody'
 import type { Homing } from './homing'
 import { homingShot } from './homingShot'
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
@@ -62,6 +64,7 @@ import { createBullets } from './bullets'
 import type { Bullets } from './bullets'
 import { createLobs } from './lobs'
 import type { Lobs } from './lobs'
+import { lobOf } from './grenade'
 import type { Lobbed } from './grenade'
 import type { Sink } from './waterSink'
 import { lobPose } from './projectilePose'
@@ -114,6 +117,7 @@ import type { Patches } from './patches'
 import { createBonePose } from './bonePose'
 import type { BonePose } from './bonePose'
 import type { BattleSnapshot, DescentShot, FlightShot, GuidedShot, LobShot, PigShot } from './snapshot'
+import { projectileOf } from './projectile'
 import type { Shot } from './projectile'
 import type { ClipFrames } from './clipPose'
 import type { Point, Pose } from './pose'
@@ -850,13 +854,26 @@ export function createEngine(parts: EngineParts): Engine {
   /** Every projectile's body a missile can touch but the two missiles' own:
    * the bullets and the lobs, flying or lying, and the jetpack's pack — none
    * the water has put out, which is out of the physics while it sinks (bit 0
-   * of `[body+0x44]`, 0x437D57..0x437D60; `weapons/projectile-contacts.md`). */
-  const shells = (): Point[] => {
-    const out: Point[] = []
-    for (const one of shots.live()) if (one.sink === null) out.push(one)
-    for (const one of grenades.all()) if (!one.doused) out.push(one)
+   * of `[body+0x44]`, 0x437D57..0x437D60; `weapons/projectile-contacts.md`).
+   * Each is its own kind's collider where it is (lib/game/projectileBody.ts):
+   * a gun's round turned to its flight, as every gun's row is (+0x26 is 1,
+   * `weapons/fire/projectile-pose.md`). */
+  const shells = (): ProjectileBody[] => {
+    const out: ProjectileBody[] = []
+    for (const one of shots.live()) {
+      if (one.sink !== null) continue
+      const row = projectileOf(one.skill)
+      if (row === null) console.warn(`engine: a round of skill ${one.skill} is not a gun's`)
+      else out.push(bodyOf(row.kind, one, flightAxes({ x: one.vx, y: one.vy, z: one.vz }) ?? UNTURNED))
+    }
+    for (const one of grenades.all()) {
+      if (one.doused) continue
+      const row = lobOf(one.skill)
+      if (row === null) console.warn(`engine: a lob of skill ${one.skill} has no row`)
+      else out.push(lobBody(one, row))
+    }
     const pack = jetpack.state().pack
-    if (pack !== null && pack.sinking === 0) out.push(pack)
+    if (pack !== null && pack.sinking === 0) out.push(packBody(pack, { x: pack.vx, y: pack.vy, z: pack.vz }))
     return out
   }
 
@@ -883,7 +900,7 @@ export function createEngine(parts: EngineParts): Engine {
       pose,
       shells: () => {
         const other = homing.state().missile
-        return other === null ? shells() : [...shells(), other]
+        return other === null ? shells() : [...shells(), homingBody(other)]
       }
     },
     bus.emit
@@ -910,7 +927,7 @@ export function createEngine(parts: EngineParts): Engine {
       pose,
       shells: () => {
         const other = guided.state().missile
-        return other === null ? shells() : [...shells(), other]
+        return other === null ? shells() : [...shells(), guidedBody(other)]
       }
     },
     bus.emit
