@@ -10,9 +10,9 @@
 // (docs/testing.md), so here a droplet is sown beside the pig and the canvas is
 // read.
 //
-// Nothing a player holds sows a droplet yet (42 FIRE RAIN SHELL and 59 F-RAIN
-// AIRSTRIKE are #82 and #59), so the debug surface lets one go from no hand, as
-// the shell's destructor does (lib/game/lobs.ts, `Lobs.drop`).
+// The debug surface lets one go from no hand beside the pig, as a destructor
+// does (lib/game/lobs.ts, `Lobs.drop`): 59 F-RAIN AIRSTRIKE sows them high over
+// its target (e2e/002/air-strike.spec.ts) and 42 FIRE RAIN SHELL is #82.
 //
 // The battle is frozen with the flame up. Frozen, nothing else moves, and the
 // same look drawn with the flame and without it differs by the flame and by

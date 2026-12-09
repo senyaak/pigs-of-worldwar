@@ -160,7 +160,7 @@ export function createHomingAim(world: HomingAimWorld, emit: Emit): HomingAim {
       while (carry >= FRAME_SECONDS) {
         carry -= FRAME_SECONDS
         padTargetView(view, padOf(walk, turn), ground)
-        // The PAGE keys, for 57..59 alone (0x49633F); 57 and 58 are built.
+        // The PAGE keys, for 57..59 alone (0x49633F).
         if (pig.holding !== null && STRIKES.has(pig.holding)) turnBearing(targeting, aim)
         stepTargetView(view, subjectOf(pig))
       }

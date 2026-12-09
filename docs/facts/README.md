@@ -91,6 +91,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/airburst.md](weapons/airburst.md) — the airburst bursts on contact and throws five sub-shells
 - [weapons/blast.md](weapons/blast.md) — what a blast does to a pig, and where the remake is short of it
 - [weapons/bursts.md](weapons/bursts.md) — the rifle burst, the machine guns, the flame thrower and the pillbox's two guns loose a burst a press
+- [weapons/cluster-air-strike.md](weapons/cluster-air-strike.md) — the cluster air strike is the air strike with three fire bombs that burst in the air into twelve droplets
 - [weapons/fire-rain-droplet.md](weapons/fire-rain-droplet.md) — the fire-rain droplet flies and lies as a lob, burns a pig 25 and throws it, sets off what touches it, and burns out with nothing
 - [weapons/gas.md](weapons/gas.md) — the poison, freeze and madness gases stream; a frozen pig's side misses a turn, a mad pig runs
 - [weapons/gauge.md](weapons/gauge.md) — nothing leaves at less than a quarter; what leaves at full

@@ -35,7 +35,7 @@
 //
 // Pure: names only (plus the one pseudo-skill key the bomblet brings).
 
-import { AIRSHIP_BOMB, BOMBLET, MINE_LAYER, SUB_SHELL } from './grenade'
+import { AIRSHIP_BOMB, BOMBLET, FIRE_BOMB, MINE_LAYER, SUB_SHELL } from './grenade'
 
 /**
  * Models the ENGINE spawns that no map record places, so the map loader would
@@ -77,6 +77,9 @@ import { AIRSHIP_BOMB, BOMBLET, MINE_LAYER, SUB_SHELL } from './grenade'
 // in all 61 map archives and placed by none), and WE_BOMB, its bombs (row 390,
 // `objects/name-table.md`) — both in all 61 (measured, `grep -l` over
 // `Maps/*.MAD`, 2026-12-04).
+// …and WE_FIRB, 59's fire bombs (row 391, `objects/name-table.md`) — in all 61
+// (measured, `grep -l WE_FIRB.VTX` over `Maps/*.MAD`, 2026-12-09;
+// e2e/002/air-strike.spec.ts).
 export const SPAWNED_MODELS = [
   'AIRSHIP1',
   'WE_APMIN',
@@ -89,6 +92,7 @@ export const SPAWNED_MODELS = [
   'RPACK',
   'WE_BALL',
   'WE_BOMB',
+  'WE_FIRB',
   'WE_GRE2',
   'WE_ROCKT',
   'WE_ROLL',
@@ -182,6 +186,7 @@ export const PROJECTILE_MODEL: Record<number, string> = {
   [BOMBLET]: 'WE_SU_GR',
   [SUB_SHELL]: 'WESUBB',
   [AIRSHIP_BOMB]: 'WE_BOMB',
+  [FIRE_BOMB]: 'WE_FIRB',
   [MINE_LAYER]: 'WE_APMIN'
 }
 

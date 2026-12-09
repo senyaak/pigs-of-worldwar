@@ -1,5 +1,8 @@
 # AIR STRIKE
 
+59 CLUSTER AIR STRIKE is this with three fire bombs in the hold:
+[cluster-air-strike.md](cluster-air-strike.md).
+
 - `[exe]` **58 AIR STRIKE is aimed in the targeting view and fired with one
   press.** Taking it in hand raises the view 34 HOMING MISSILE uses
   ([homing-missile.md](homing-missile.md)) and zeroes the strike's bearing;

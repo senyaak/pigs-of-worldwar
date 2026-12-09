@@ -171,6 +171,11 @@ export type BattleEvent =
    * 0x03, set off at the corpse right after its blast (0x4689DD,
    * lib/game/corpses.ts; the picture is lib/game/streamers.ts). */
   | { kind: 'streamersThrown'; at: Point }
+  /** …and something burst with NO blast of its own and let its children go
+   * here: 59's fire bomb, `E_1000P` at 100 and a pitch of 0x54 + (rand &
+   * 0x20) with no effect (0x43425C..0x434270, lib/game/grenade.ts
+   * `Lob.blastless`). `skill` is the row it burst on. */
+  | { kind: 'scattered'; at: Point; skill: number }
   /** A pig was THROWN — a blast's, a melee's or an eject's fling, with the
    * velocity it left at (game space, up is −Y). Announced at the one seam
    * every throw crosses (lib/game/battle.ts `fling`), and put on the bus for
@@ -441,8 +446,8 @@ export type BattleEvent =
    */
   | { kind: 'targetPlaced'; at: Point; pig: PigId | null }
   /** The pig whistles for the airship as its AIR STRIKE's attack clip
-   * starts — `Pig::Attack`'s arm 0x469BC9, `P_WHISTL` at volume 90
-   * (lib/game/airStrike.ts). */
+   * starts — `Pig::Attack`'s arm 0x469BC9, `P_WHISTL` at volume 90, for 58
+   * and 59 alike (lib/game/airStrike.ts). */
   | { kind: 'strikeCalled'; pig: PigId }
   /** A strike airship let a bomb go at `at` — `L_MORT` at 100 per drop
    * (0x49B6BD, lib/game/airships.ts). */
