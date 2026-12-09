@@ -17,7 +17,7 @@ import { parseMcapClip } from '../lib/formats/mcap'
 import type { McapClip } from '../lib/formats/mcap'
 import { decodeMgl } from '../lib/formats/mgl'
 import { parseBmp } from '../lib/formats/bmp'
-import { punchBlack, punchIndexZero, punchMagenta } from '../lib/formats/alpha'
+import { punchBlack, punchCorner, punchIndexZero, punchMagenta } from '../lib/formats/alpha'
 import { parseTab } from '../lib/formats/tab'
 import type { GlyphTable } from '../lib/formats/tab'
 import { parseText } from '../lib/formats/text'
@@ -240,7 +240,12 @@ export async function loadLanguageImages(
    * twins are magenta-keyed and carry not one pure-black texel, so the black
    * here is all field and no art). Punched with the same test the skill
    * icons take (lib/formats/alpha.ts, punchBlack). */
-  blackKeyed: string[] = []
+  blackKeyed: string[] = [],
+  /** Names keyed on their own TOP-LEFT texel's colour — the exe's keyed
+   * loose-BMP load, which reads the key back off the surface (0x44D9C0 →
+   * 0x44B170 with -1; lib/formats/alpha.ts, punchCorner): the newspaper's
+   * story and photo, which ship on a red field. */
+  cornerKeyed: string[] = []
 ): Promise<FrontendImage[]> {
   const tims = path.join(gameDir, 'Language', 'Tims')
   const folders = await fs.readdir(tims)
@@ -251,16 +256,20 @@ export async function loadLanguageImages(
   const byName = new Map(siblings.map((file) => [file.toLowerCase(), file]))
   const punched = new Set(keyed.map((name) => name.toLowerCase()))
   const blacked = new Set(blackKeyed.map((name) => name.toLowerCase()))
+  const cornered = new Set(cornerKeyed.map((name) => name.toLowerCase()))
   return Promise.all(
     names.map(async (wanted) => {
       const file = byName.get(`${wanted.toLowerCase()}.bmp`)
       if (!file) throw new Error(`no ${wanted}.bmp in Language/Tims/${found}`)
       const bmp = parseBmp(await fs.readFile(path.join(dir, file)))
-      const rgba = blacked.has(wanted.toLowerCase())
-        ? punchBlack(bmp)
-        : punched.has(wanted.toLowerCase())
-          ? punchMagenta(bmp)
-          : bmp.rgba
+      const name = wanted.toLowerCase()
+      const rgba = cornered.has(name)
+        ? punchCorner(bmp)
+        : blacked.has(name)
+          ? punchBlack(bmp)
+          : punched.has(name)
+            ? punchMagenta(bmp)
+            : bmp.rgba
       return { name: wanted.toLowerCase(), width: bmp.width, height: bmp.height, rgba }
     })
   )

@@ -114,13 +114,15 @@ export async function loadDebriefSprites(
 }
 
 /** Loose BMPs out of any other Language/Tims folder — the pig map's world
- * picture, the briefing pages — punching only the `keyed` names. */
+ * picture, the briefing pages — punching the `keyed` names on magenta and
+ * the `cornerKeyed` ones on their own top-left texel's colour. */
 export async function loadLanguageSprites(
   folder: string,
   names: string[],
-  keyed: string[] = []
+  keyed: string[] = [],
+  cornerKeyed: string[] = []
 ): Promise<SpriteSet> {
-  const result = await window.api.loadLanguageImages(folder, names, keyed)
+  const result = await window.api.loadLanguageImages(folder, names, keyed, cornerKeyed)
   if (!result.ok) throw new Error(result.error)
   return spriteSet(result.images)
 }
