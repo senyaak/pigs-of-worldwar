@@ -57,6 +57,12 @@ Issue titles are `[<area>] <what>` — `[weapons] 31 AIRBURST`, `[read] who
 sends the ambient airship`. In an issue, "what the user sees" is what the
 PLAYER sees.
 
+**A `read` issue is a routine, not a question.** It names the routine (or a
+few that work together) by address, with the questions that led there as its
+acceptance; the reader reads the routine whole
+([reader.md](../../.claude/agents/reader.md) § Reading). A question about a
+routine already read whole is answered from its note, not filed again.
+
 ## Sources
 
 **The original is the spec, and every behaviour cites where it was read.**
@@ -267,7 +273,10 @@ npm run e2e:locked -- <each e2e spec the change touches or adds> > _tmp/e2e.log 
    passing.
 5. **The issue is answered**: every acceptance question with an address, or
    `Part of` and what is left.
-6. **What the player sees** is stated, in plain words.
+6. **The routine is read whole**: every arm and caller of each routine the
+   issue lands in is in the note, or filed as a new `read` issue because it
+   leads into another large system.
+7. **What the player sees** is stated, in plain words.
 
 **A code PR**, besides the shared checks: re-read the exe numbers the specs
 assert with `tools/xdis.py` in the disasm worktree, and keep that re-reading
