@@ -16,9 +16,17 @@
 //
 // The selection is shown by the PLATE, blinking `pclit1`/`pclit2` five ticks
 // a side (script 1006) while every other plate walks to `pclit0` — the label
-// never changes colour. The words ride in from 32 px left on a spring of
-// their own while the screen climbs; the panel's CONTENTS wait for the last
-// unroll frame, the way the exe's hide flag holds them (`[0x512EB4]`).
+// never changes colour, and the title is the same plain shade. The words ride
+// in from 32 px left on a spring of their own while the screen climbs; the
+// panel's CONTENTS wait for the last unroll frame, the way the exe's hide flag
+// holds them (`[0x512EB4]`).
+//
+// THE ORDER, bottom to top: the panel, the frame, the plates, then every word.
+// The draw arm blits plates, frame, panel in that order (0x41E273..0x41E338)
+// after the words were printed (0x427B7A before 0x427BC1), and the flush lays
+// its list from the LAST entry down (0x41887F..0x418884), so what was queued
+// last lies at the bottom. The frame covers the panel's left edge, about 75
+// pixels where both are opaque (`frontend/load-save.md`).
 
 import { loadFrontend, SCREEN, feText } from './barScreen'
 import { byId } from './dom'
@@ -151,7 +159,6 @@ export function initLoadScreen(handlers: {
   canvas.height = SCREEN.height
 
   let art: SpriteSet | null = null
-  let lit: Font | null = null
   let plain: Font | null = null
   let loaded = false
   let visible = false
@@ -299,35 +306,36 @@ export function initLoadScreen(handlers: {
 
   const draw = (): void => {
     const context = canvas.getContext('2d')
-    if (!context || !art || !lit || !plain) return
+    if (!context || !art || !plain) return
     const sprites = art
+    const font = plain
     const yOff = scaleY(y.value) - scaleY(REST.y)
     const wordsOff = -Math.trunc((REST.words - words.value) / 9)
     context.drawImage(sprites.get('pigbkpc1').image, 0, 0)
 
-    context.drawImage(sprites.get('pcsav').image, layout.frame.x, layout.frame.y + yOff)
-    plates.forEach((plate, i) => {
-      const shade = sprites.get(PLATES[plate.frame()] ?? PLATES[0])
-      context.drawImage(shade.image, layout.plates.x, layout.plates.y[i] + yOff)
-    })
+    // Panel, frame, plates — the exe's queue laid from its last entry down
+    // (see THE ORDER above): the frame covers the panel's left edge.
     context.drawImage(
       sprites.get(PANEL[panel.frame()] ?? PANEL[0]).image,
       layout.panel.x,
       layout.panel.y + yOff
     )
+    context.drawImage(sprites.get('pcsav').image, layout.frame.x, layout.frame.y + yOff)
+    plates.forEach((plate, i) => {
+      const shade = sprites.get(PLATES[plate.frame()] ?? PLATES[0])
+      context.drawImage(shade.image, layout.plates.x, layout.plates.y[i] + yOff)
+    })
 
-    // The labels: the team's name, or the exe's own `---`, and **the LIT slot
-    // is written in the light shade** — `[play]`: "выделенный вариант — текст
-    // не подсвечивается белым как в других меню". The exe does not do this
-    // (its selection is the plate's business alone and the words never change
-    // colour, which is what this file used to say and draw), but every other
-    // screen in the remake's frontend tells the lit row apart by its letters,
-    // and a plate blinking behind eight identical lines does not read as a
-    // cursor. Play's call overrides the read, by design (CLAUDE.md).
+    // The labels: the team's name, or the exe's own `---`, every one in the
+    // PLAIN shade, the lit slot's included. Kinds 8 and 9 print a label in an
+    // arm of their own (0x429664..0x4296C5) that never reads the lit flag and
+    // never sets a colour, so every label wears the colour the per-frame pass
+    // gives all items, (70, 70, 50) (0x427B2D..0x427B49, written at 0x41B37E
+    // and 0x41AF50): mean 63, the plain shade (0x431807..0x43181A). The
+    // selection is the plate's alone.
     entries.forEach((entry, i) => {
       const label = entry ? entry.save.name : EMPTY
-      const font = i === selection ? lit : plain
-      font?.draw(
+      font.draw(
         context,
         label,
         centred(font, label, layout.rows.x + wordsOff, layout.rows.width),
@@ -335,11 +343,14 @@ export function initLoadScreen(handlers: {
       )
     })
 
+    // The title is plain too: the generic enter gives the title (100, 100, 60)
+    // (0x41B35E..0x41B379), mean 86, and nothing on the way to kind 8 changes
+    // it (0x428C0C prints it as it stands).
     const title = feText(TITLE_TEXT)
-    lit.draw(
+    font.draw(
       context,
       title,
-      centred(lit, title, layout.text.title.x + wordsOff, layout.text.title.width),
+      centred(font, title, layout.text.title.x + wordsOff, layout.text.title.width),
       layout.text.title.y + yOff
     )
 
@@ -364,10 +375,10 @@ export function initLoadScreen(handlers: {
       }
     })
     const mission = `${feText(MISSION_TEXT)}${entry.save.position}`
-    plain.draw(
+    font.draw(
       context,
       mission,
-      centred(plain, mission, layout.mission.x, layout.mission.width),
+      centred(font, mission, layout.mission.x, layout.mission.width),
       layout.mission.y + yOff
     )
   }
@@ -406,7 +417,6 @@ export function initLoadScreen(handlers: {
       if (loaded) return
       try {
         const [shared, sprites] = await Promise.all([loadFrontend(), loadSprites(ART)])
-        lit = shared.lit
         plain = shared.plain
         art = sprites
       } catch (error) {
