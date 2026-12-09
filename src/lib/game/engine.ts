@@ -113,7 +113,7 @@ import { SHIPPED_PATCHES } from './patches'
 import type { Patches } from './patches'
 import { createBonePose } from './bonePose'
 import type { BonePose } from './bonePose'
-import type { BattleSnapshot, DescentShot, FlightShot, LobShot, PigShot } from './snapshot'
+import type { BattleSnapshot, DescentShot, FlightShot, GuidedShot, LobShot, PigShot } from './snapshot'
 import type { Shot } from './projectile'
 import type { ClipFrames } from './clipPose'
 import type { Point, Pose } from './pose'
@@ -1109,9 +1109,11 @@ export function createEngine(parts: EngineParts): Engine {
   let stepped = 0
 
   /** The guided missile as it is drawn: a flight like any other, whose
-   * velocity goes over in units a SECOND as a bullet's does, and whose fuse is
-   * what is left of its flight (lib/game/guided.ts). */
-  const missileOf = (one: GuidedState['missile']): FlightShot | null =>
+   * velocity — the one its latest frame moved it by, which its nose is turned
+   * to — goes over in units a SECOND as a bullet's does, whose heading is its
+   * velocity's, along its own angles, and whose fuse is what is left of its
+   * flight (lib/game/guided.ts). */
+  const missileOf = (one: GuidedState['missile']): GuidedShot | null =>
     one === null
       ? null
       : {
@@ -1121,9 +1123,10 @@ export function createEngine(parts: EngineParts): Engine {
           x: one.x,
           y: one.y,
           z: one.z,
-          vx: fromExeSpeed(one.vx),
-          vy: fromExeSpeed(one.vy),
-          vz: fromExeSpeed(one.vz),
+          vx: fromExeSpeed(one.mx),
+          vy: fromExeSpeed(one.my),
+          vz: fromExeSpeed(one.mz),
+          heading: Math.atan2(one.vx, one.vz),
           // Doused, it is gone on the same step (lib/game/guided.ts `touch`): it
           // never lies sinking.
           sinking: false
