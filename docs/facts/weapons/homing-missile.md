@@ -149,7 +149,7 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   rolls take the renderer's `Math.random`, as every particle the scene keeps
   beside it does ([../effects.md](../effects.md)).
 - `[gap]` **The marker's puffs wear the remake's soft blob**, not
-  `expltims.mad`'s `ptp1`, which type 7 names (`effects/marker.md`; @ISSUE-1@).
+  `expltims.mad`'s `ptp1`, which type 7 names (`effects/marker.md`; senyaak/pigs-of-worldwar#944).
 - `[exe]` **The skill menu cannot open while the view is up**: it opens in
   the ordinary input handler alone (0x4929E3..0x492A81), which the battle
   skips while the view's flag is up (0x4916DA → 0x495690, whose mode-9 arm
