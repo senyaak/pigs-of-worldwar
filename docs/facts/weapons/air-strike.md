@@ -11,10 +11,17 @@
   bearing 0x49633F..0x49642B. `lib/game/targeting.ts`, `lib/game/homingAim.ts`,
   `unit/airStrike.spec.ts`.
 - `[exe]` **The pig whistles, and the airship comes at the end of its clip.**
-  The ten-frame fuse, then the slot is spent, clip 80 goes on and the pig
-  whistles (`P_WHISTL`, volume 90, pitch 100 + rand & 15); when the clip ends
-  the airship is sent. `weapons/fire/airstrike-press.md`, 0x469BC9;
-  `weapons/fire/hero-five.md`, 0x47CD2D. `lib/game/airStrike.ts`.
+  There is no fuse: on the press itself the slot is spent, clip 80 goes on
+  and the pig whistles (`P_WHISTL`, volume 90, pitch 100 + rand & 15); when
+  the clip ends the airship is sent. `Pig::Fire`'s arm for 58..62, 0x469579,
+  calls `Pig::Attack` 0x469610 in the press (57's 0x469554 falls into it), and
+  `Pig::Attack` clears the fuse flag first (0x46961B), so the ten frames the
+  MEDIC and the SHOCKWAVE wait never run for 57..62; a hurt after the press
+  finds no fuse to cancel, the pending-shot flag it clears (0x467BE8,
+  [bursts.md](bursts.md)) being already down. `objects/airship.md`
+  (senyaak/pigs-disasm#284); `weapons/fire/airstrike-press.md`, 0x469BC9;
+  `weapons/fire/hero-five.md`, 0x47CD2D. `lib/game/airStrike.ts`,
+  `unit/airStrike.spec.ts`.
 - `[exe]` **The airship flies straight in, stops over the target, bombs it and
   flies on out.** It comes in 16384 back along the bearing turned round,
   2048 over the map's highest ground, at 128 a frame, its hull turned onto the
