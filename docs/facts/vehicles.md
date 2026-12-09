@@ -322,7 +322,7 @@ settle frame, the world's edge),
   (`objects/vehicle-collision.md` § Setting the hull down, 0x49E626): each is
   asked at whole x and z, over a whole ground, and cut toward zero (0x49E50F,
   0x49E51D, 0x49E52E, 0x49E53D); the remake's lean differences its exact
-  plane at the probes' own points (@ISSUE-1@).
+  plane at the probes' own points (senyaak/pigs-of-worldwar#915).
 - `[exe]` **A leaning tank's barrel leans with it, and its round is born at
   the drawn muzzle**: the barrel hangs at the hull's 3×3 times its row and the
   tip is down the barrel's own matrix (`objects/barrels.md`, attach 0x43E7B0,
