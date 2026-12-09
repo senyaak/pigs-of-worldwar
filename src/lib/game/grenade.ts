@@ -319,6 +319,17 @@ export interface Lob {
    * (lib/game/droplet.ts).
    */
   burnsOut?: boolean
+  /**
+   * **Whether it bursts with NO BLAST of its own**: its destructor plays a
+   * sound and lets its `scatter` go, and spawns no effect, takes no points off
+   * and throws nobody. The airship's FIRE BOMB's, kind 3's arm 0x434248, read
+   * whole (`objects/airship.md` § The bombs, `weapons/fire/on-hit-body-switch.md`):
+   * `E_1000P` at 100 and a pitch of 0x54 + (rand & 0x20) (0x43425C..0x434270),
+   * then its four droplets, and out through kind 5's tail (0x43484D). Its row's
+   * blast, force and damage (2048, 2600, 6400) have no reader in that arm.
+   * `lobs.ts` branches on this at the one detonation seam.
+   */
+  blastless?: boolean
 }
 
 /**
@@ -718,7 +729,20 @@ const LOBS: Record<number, Lob> = {
    * & 0xF`, for this kind alone (0x432092..0x4320AD); its destructor makes
    * nothing (0x4357F9). `weapons/artillery.md` § 42 FIRE RAIN SHELL,
    * `effects/fire-rain-flame.md` § Its end. */
-  0x104: { id: 409, kind: 21, speed: 150, fuse: 100, arming: 2, damage: 3200, blast: 512, force: 0, friction: 3276 / FIXED, restitution: 409 / FIXED, contact: false, handDetonate: false, fuseExtra: 0xf, burnsOut: true }
+  0x104: { id: 409, kind: 21, speed: 150, fuse: 100, arming: 2, damage: 3200, blast: 512, force: 0, friction: 3276 / FIXED, restitution: 409 / FIXED, contact: false, handDetonate: false, fuseExtra: 0xf, burnsOut: true },
+  /** …and 59's FIRE BOMB, `FIRE_BOMB` (0x105): id 391 `WE_FIRB`, kind **3**,
+   * read whole off 0x4C20A8 — speed 200, a blast of 2048, a force of 2600, damage 6400 (none read),
+   * THREE frames of arming before a fuse of FIVE under an a2 of 2 (state 0,
+   * then state 1: timed, so it bursts in the air 8 + (rand & 7) frames after
+   * it is let go), no hand-detonate, the 0.0999 material (409 / 409). Its
+   * destructor 0x434248 has no blast (`blastless`): the sound, then three
+   * droplets a third of a turn apart off its own yaw at aim 0x3E8 and charge
+   * 0xFFF (offsets 0, 0x555, 0xAAA, 0x434342, 0x43432F) and a fourth straight
+   * up (aim 0x400, yaw 0, 0x4343EA..0x4343EF), each made 40
+   * higher than the one before (0x434354..0x434363), all the bomb's owner's
+   * (0x43436C) — nobody's, as the airship's bombs are (`objects/airship.md`
+   * § The bombs, `weapons/fire/on-hit-body-switch.md`). */
+  0x105: { id: 391, kind: 3, speed: 200, fuse: 5, arming: 3, damage: 6400, blast: 2048, force: 2600, friction: 409 / FIXED, restitution: 409 / FIXED, contact: false, handDetonate: false, blastless: true, scatter: { child: 0x104, count: 3, aim: 0x3e8, step: 0x555, upright: 0x400, seeded: true, lift: 40, charge: 0xfff } }
 }
 
 /**
@@ -760,6 +784,12 @@ export const MINE_LAYER = 0x103
  * four (`weapons/fire/on-hit-body-switch.md`): no pig holds one.
  */
 export const DROPLET = 0x104
+
+/**
+ * …and 59's FIRE BOMB, id 391 `WE_FIRB`, kind 3: the airship lets three go
+ * (lib/game/airship.ts), and each bursts into four droplets.
+ */
+export const FIRE_BOMB = 0x105
 
 /** One child a scattering burst lets go, in the order the exe MAKES them —
  * which is what decides the spawn height each is given. */

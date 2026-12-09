@@ -13,7 +13,7 @@ import { test, expect } from '@playwright/test'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { STEP_SECONDS } from '../src/lib/game/engine'
-import { STRIKE_BACK, STRIKE_HEIGHT } from '../src/lib/game/airship'
+import { BOMB_LOADS, Cargo, STRIKE_BACK, STRIKE_HEIGHT } from '../src/lib/game/airship'
 import { createAirships } from '../src/lib/game/airships'
 import type { Airships } from '../src/lib/game/airships'
 import { AIRSHIP_BOMB } from '../src/lib/game/grenade'
@@ -22,7 +22,6 @@ import { createLobs } from '../src/lib/game/lobs'
 import type { Lobs } from '../src/lib/game/lobs'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import {
-  FOLLOWED_BOMB,
   SEAT_RANGE,
   StrikeLook,
   createStrikeCamera,
@@ -32,6 +31,10 @@ import {
 import type { StrikeCamera } from '../src/lib/game/strikeCamera'
 import { along } from '../src/lib/game/targetView'
 import { terrain } from './fixture'
+
+/** Which bomb of 58's five the camera goes down with: `[veh+0x14C] == 2`
+ * (0x49B5E1), the third. */
+const FOLLOWED_BOMB = BOMB_LOADS[Cargo.Bombs].followed
 
 /** Flat ground at height 0, so the ceiling is 0 too. */
 const field = terrain(() => 0)
@@ -77,7 +80,7 @@ const strike = (): { lobs: Lobs; airships: Airships; camera: StrikeCamera; relea
 const step = ({ lobs, airships, camera }: ReturnType<typeof strike>): void => {
   lobs.update(STEP_SECONDS)
   airships.update(STEP_SECONDS)
-  camera.update(lobs.all())
+  camera.update(lobs)
 }
 
 test.describe('the seat', () => {
@@ -104,7 +107,7 @@ test.describe('the seat', () => {
 
   test('sending the airship puts the camera there, on the airship', { tag: '@nodata' }, () => {
     const world = strike()
-    world.airships.launch(target, 0x123)
+    world.airships.launch(target, 0x123, Cargo.Bombs)
     // exe: 0x4705D1 — 0x49EC20(cam, airship); 0x4705E0 — mode 1.
     const view = world.camera.view()
     expect(view).toEqual({ look: StrikeLook.Ship, seat: seatOf(target, 0x123, ceiling), ship: 0 })
@@ -114,7 +117,7 @@ test.describe('the seat', () => {
 test.describe('the third bomb', () => {
   test('the camera goes down with the third, straight down; the seat stays', { tag: '@nodata' }, () => {
     const world = strike()
-    world.airships.launch(target, 0)
+    world.airships.launch(target, 0, Cargo.Bombs)
     const seat = seatOf(target, 0, ceiling)
     const bombs: Lobbed[] = []
     let followed: Lobbed | null = null
@@ -146,7 +149,7 @@ test.describe('the third bomb', () => {
 
   test('at its burst the camera holds on the point it went off at', { tag: '@nodata' }, () => {
     const world = strike()
-    world.airships.launch(target, 0)
+    world.airships.launch(target, 0, Cargo.Bombs)
     const seat = seatOf(target, 0, ceiling)
     let last: { x: number; y: number; z: number } | null = null
     for (let n = 0; n < 8000; n++) {
@@ -176,13 +179,13 @@ test.describe('the third bomb', () => {
 
   test('the third is not followed once the camera is off this airship', { tag: '@nodata' }, () => {
     const world = strike()
-    world.airships.launch(target, 0)
+    world.airships.launch(target, 0, Cargo.Bombs)
     const [first] = world.airships.flights()
     for (let n = 0; n < 4000 && !first.hovering; n++) step(world)
     // A second airship, sent while the first hovers, seats the camera on
     // itself (0x4705D1): the first's arm finds the camera not on it
     // (0x49B611) and leaves it be.
-    world.airships.launch({ x: -9000, y: 0, z: 9000 }, 0x800)
+    world.airships.launch({ x: -9000, y: 0, z: 9000 }, 0x800, Cargo.Bombs)
     for (let n = 0; n < 4000 && first.dropped < 3; n++) step(world)
     expect(first.dropped).toBe(3)
     expect(world.camera.view()).toEqual({ look: StrikeLook.Ship, seat: seatOf({ x: -9000, y: 0, z: 9000 }, 0x800, ceiling), ship: 1 })
@@ -192,8 +195,8 @@ test.describe('the third bomb', () => {
     const camera = createStrikeCamera()
     camera.seat(0, target, 0, ceiling)
     const bomb = { id: 7, x: 1, y: 2, z: 3, doused: true } as Lobbed
-    camera.bombAway(0, FOLLOWED_BOMB, bomb)
-    camera.update([])
+    camera.bombAway(0, bomb)
+    camera.update({ all: () => [], heir: () => null })
     // exe: 0x4328C9 — a doused shot leaves the destructor through the quiet
     // flag's test to its common tail, 0x4357F9..0x435886: the camera on this
     // shot and not in mode 2, with the gate set at 0x4327FE that only the

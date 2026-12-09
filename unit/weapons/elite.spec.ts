@@ -140,7 +140,7 @@ test.describe('the two rows past HERO — 15 and ACE', () => {
     expect(kitOf(BETWEEN).find(([skill]) => skill === 50)).toEqual([50, 3])
   })
 
-  test('ONE of 15 thirteen is inert', { tag: '@nodata' }, () => {
+  test('NONE of 15 thirteen is inert', { tag: '@nodata' }, () => {
     expect(routes(BETWEEN)).toEqual({
       '4 sword': 'melee',
       '29 bazooka': 'gauge',
@@ -151,7 +151,9 @@ test.describe('the two rows past HERO — 15 and ACE', () => {
       '10 hvmgun': 'gun',
       '57 specops': 'strike',
       '58 plane': 'strike',
-      '59 clustair': 'inert',
+      // exe: weapons/fire/airstrike-press.md — the fire switch's arm 0x493F93
+      // places and fires 57..59 at one press.
+      '59 clustair': 'strike',
       '18 trandart': 'gun',
       '26 poisong': 'gauge',
       '53 medic1': 'firstAid'

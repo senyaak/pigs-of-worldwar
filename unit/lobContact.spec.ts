@@ -11,7 +11,7 @@ import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
-import { bounceLob, isPlanted, lobBounce, lobOf } from '../src/lib/game/grenade'
+import { FIRE_BOMB, bounceLob, isPlanted, lobBounce, lobOf } from '../src/lib/game/grenade'
 import type { Lobbed } from '../src/lib/game/grenade'
 import { groundLob, lobLift } from '../src/lib/game/lobFlight'
 import { createLobs } from '../src/lib/game/lobs'
@@ -119,11 +119,17 @@ test('every lob that bounces meets the ground as a sphere of 64, the droplet as 
   // the MINE SHELL's mine-layer, kind 38, which stops dead where it first
   // touches (0x437FA5, 0x4384DF; weapons/laid-charge-rest.md) as the box of
   // 0x432226. The fire-rain droplet, kind 21, bounces too, as a sphere of
-  // 128 (0x432232).
+  // 128 (0x432232). 59's FIRE BOMB, kind 3, is the one timed lob with a box,
+  // 64 × 128 × 64 (0x4322A2): it bursts in the air (lib/game/lobs.ts, `land`,
+  // says what is not built of it meeting the ground).
   let bouncers = 0
   for (let skill = 0; skill < 0x200; skill++) {
     const row = lobOf(skill)
     if (!row || row.contact || row.lays === true || isPlanted(skill)) continue
+    if (skill === FIRE_BOMB) {
+      expect(projectileCollider(row.kind)).toEqual({ box: [64, 128, 64] })
+      continue
+    }
     bouncers++
     const radius = row.kind === DROPLET_KIND ? 128 : RADIUS
     expect(projectileCollider(row.kind), `skill ${skill}, kind ${row.kind}`).toEqual({ sphere: radius })

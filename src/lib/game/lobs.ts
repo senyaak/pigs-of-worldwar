@@ -86,15 +86,13 @@ const levelTouch = (row: Lob): Touch => {
   return { normal: UP, lever: { x: 0, y: 'sphere' in collider ? lobLift(collider.sphere) : 0, z: 0 } }
 }
 
-/** The radius of a lob's sphere — every lob that bounces has one, of 64 (the
- * arms 0x4322AE and 0x432278 of the switch at 0x432211,
- * `weapons/fire/collider-by-kind.md`), the fire-rain droplet one of 128
- * (0x432232) — or null, said, for one that has not. */
+/** The radius of a lob's sphere — the grenades' of 64 (the arms 0x4322AE and
+ * 0x432278 of the switch at 0x432211, `weapons/fire/collider-by-kind.md`),
+ * the fire-rain droplet's of 128 (0x432232) — or null for 59's FIRE BOMB,
+ * the one timed lob whose collider is a box (64, 128, 64; 0x4322A2). */
 const sphereOf = (row: Lob): number | null => {
   const collider = projectileCollider(row.kind)
-  if ('sphere' in collider) return collider.sphere
-  console.warn(`lobs: kind ${row.kind} bounces but its collider is not a sphere`)
-  return null
+  return 'sphere' in collider ? collider.sphere : null
 }
 
 /**
@@ -241,6 +239,15 @@ export interface Lobs {
    * newest still flying, so a burst among five does not drop the camera.
    */
   head(): Lobbed | null
+  /**
+   * The child `shot` handed the camera when it burst into children — the head
+   * shard, the one every scattering destructor re-seats the camera on (see
+   * `head`) — or null for one that went off childless, was doused or is still
+   * up. The strike camera asks it of the fire bomb it rides, whose arm hands
+   * the camera its upright droplet (0x43447C..0x4344AE,
+   * lib/game/strikeCamera.ts).
+   */
+  heir(shot: Lobbed): Lobbed | null
   clear(): void
 }
 
@@ -297,6 +304,11 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   const strike = (other: Lobbed): void => {
     struck.add(other)
   }
+  /** What each burst that threw children handed the camera: its head shard
+   * (`heir`). Weak, so a burst nobody asks about is forgotten with it. */
+  const heirs = new WeakMap<Lobbed, Lobbed>()
+  /** The box lobs already said to have gone under the ground (`land`). */
+  const sunk = new WeakSet<Lobbed>()
   /**
    * `shot` has left the list: the destructor's tail (0x4357F9). A DOUSED one
    * goes there straight from the quiet flag's test (0x4328C9), past every arm,
@@ -352,6 +364,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       effect = row.marked
     }
     if (row.marks !== undefined) mark = row.marks
+    // 59's FIRE BOMB has no blast: its arm plays its sound first, then lets its
+    // droplets go (0x43425C..0x434270, lib/game/grenade.ts `blastless`).
+    if (row.blastless === true) emit({ kind: 'scattered', at: { x: shot.x, y: shot.y, z: shot.z }, skill: shot.skill })
     // A SCATTERING burst lets its children go on top of its own blast — the
     // CLUSTER's five bomblets, the MORTAR's three sub-shells, the AIRBURST's
     // five, the SUPER AIRBURST's two whole airbursts (lib/game/grenade.ts,
@@ -386,7 +401,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // …and into the shot's chain, behind it, in the order made: what a later
       // press reaches through it (lib/game/shotChain.ts).
       chain.insertAfter(shot, inOrderMade(made))
+      // The head is the one the camera riding this shot is handed (`heir`).
+      if (made.length > 0) heirs.set(shot, made[0])
     }
+    if (row.blastless === true) return
     burst(
       { x: shot.x, y: shot.y, z: shot.z },
       // The row's own effect id where it has one — the bomblet's 0x47 dry
@@ -655,7 +673,18 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   const land = (shot: Lobbed, row: Lob): Landing => {
     if (stillsOnTouch(row.kind)) return seat(shot, row)
     const radius = sphereOf(row)
-    if (radius === null) return 'none'
+    if (radius === null) {
+      // `[gap]` 59's FIRE BOMB is a timed BOX: it bursts in the air 8..15
+      // frames after it is let go, but let go less than about a thousand over
+      // the ground it can reach the ground first, and how its box meets the
+      // ground and the water is not built (#@ISSUE-2@). Said once a bomb, the
+      // moment it is under.
+      if (shot.y > world.query.height(shot.x, shot.z) && !sunk.has(shot)) {
+        sunk.add(shot)
+        console.warn(`lobs: a kind ${row.kind} box went under the ground: its landing is not built`)
+      }
+      return 'none'
+    }
     if (wetAt(shot)) {
       tread(shot)
       return intoWater(shot, row)
@@ -913,6 +942,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     all: () => flying,
     at: () => flying.map((one) => ({ x: one.x, y: one.y, z: one.z, fuse: one.fuse })),
     head: () => tracked,
+    heir: (shot) => heirs.get(shot) ?? null,
     clear() {
       flying.length = 0
       tracked = null

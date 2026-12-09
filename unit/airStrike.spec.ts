@@ -177,7 +177,7 @@ test.describe('the airship comes in', () => {
       { ceiling, lobs: { drop: () => null }, camera: createStrikeCamera(), release: () => {} },
       () => {}
     )
-    airships.launch(target, bearing)
+    airships.launch(target, bearing, Cargo.Bombs)
     expect(airships.all()[0].heading).toBeCloseTo(headingOfYaw(ship.yaw), 9)
   })
 
@@ -301,7 +301,7 @@ test.describe('the five bombs', () => {
       },
       (event) => events.push(event)
     )
-    airships.launch(target, 0)
+    airships.launch(target, 0, Cargo.Bombs)
     expect(airships.holding()).toBe(true)
     for (let frame = 0; frame < 400; frame++) airships.update(FRAME_SECONDS)
     expect(dropped).toHaveLength(5)

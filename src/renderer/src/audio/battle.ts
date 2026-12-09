@@ -750,9 +750,18 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
   strikeWhistle: { sound: 'P_WHISTL', volume: 90, pitch: 100, jitter: 15 },
   /**
    * A strike airship letting a BOMB go: `Sound::Play(0x29, 100, 100)` at
-   * 0x49B6BD, the mortar's `L_MORT` (`objects/airship.md`, cargo 1).
+   * 0x49B6BD, the mortar's `L_MORT` (`objects/airship.md`, cargo 1; cargo
+   * 2's arm jumps into the same call, 0x49B489).
    */
   bombAway: { sound: 'L_MORT', volume: 100, pitch: 100 },
+  /**
+   * 59's FIRE BOMB bursting in the air: its destructor 0x434248 plays index
+   * 13, `E_1000P`, at 100 and a pitch of 0x54 + (rand & 0x20)
+   * (0x43425C..0x434270), and spawns no effect at all (`objects/airship.md`
+   * § The bombs). cargo 2's drops share cargo 1's `L_MORT` (0x49B489 →
+   * 0x49B693).
+   */
+  fireBombBurst: { sound: 'E_1000P', volume: 100, pitch: 0x54, jitter: 0x20 },
   /**
    * …and the bomb GOING OFF: its destructor 0x434115 plays index 13,
    * `E_1000P`, at 100 and a pitch of 0x5E + (rand & 0x20) before it spawns

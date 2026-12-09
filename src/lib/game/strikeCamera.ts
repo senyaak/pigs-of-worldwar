@@ -3,7 +3,8 @@
 //
 // Read in `objects/airship-camera.md` (the disasm repo):
 //
-// - the sender 0x470430, which 57 SPECIAL OPS and 58 AIR STRIKE share, ends by
+// - the sender 0x470430, which 57 SPECIAL OPS, 58 AIR STRIKE and 59 CLUSTER
+//   AIR STRIKE share, ends by
 //   handing the camera the airship (`0x49EC20`, 0x4705D1) in mode 1
 //   (`0x49F740(1, 1)`, 0x4705E0) and writing its position once: 4096 from the
 //   aimed point along `(−bearing) & 0xFFF`, level with the airship
@@ -12,11 +13,19 @@
 // - 58's cargo arm, after making its THIRD bomb (`[veh+0x14C] == 2`,
 //   0x49B5E1), hands the camera that bomb if the camera is still on the
 //   airship (0x49B5F8..0x49B616), the mode untouched: it follows the bomb
-//   down from the seat;
-// - that bomb's destructor (0x434115), the camera being on it, puts the camera
+//   down from the seat. 59's arm does the same with its SECOND fire bomb
+//   (made with one already away, 0x49B3DB..0x49B40C); which one is the airship's to
+//   say (lib/game/airship.ts, `BombLoad.followed`);
+// - that fire bomb's destructor, the camera being on it, hands the camera the
+//   upright droplet it made and sets mode 1 (0x43447C..0x4344AE): the camera
+//   stays at the seat and turns to follow the droplet. It clears the tail's
+//   gate as it does (0x4344B3), so the bomb itself leaves no marker;
+// - 58's bomb's destructor (0x434115), the camera being on it, puts the camera
 //   on a marker at the burst in mode 2 (0x4341A5..0x434221) — and a bomb the
 //   water took, through the destructor's common tail, on a marker where it
-//   ended, the same way (0x4328C9, 0x4357F9..0x435886). With no pig moving
+//   ended, the same way (0x4328C9, 0x4357F9..0x435886) — and so does the
+//   droplet, whose destructor is that tail (0x4357F9), when it burns out or
+//   ends on what it touches. With no pig moving
 //   mode 2 holds where it stands, looking at the burst (0x4A166D); a pig
 //   walking home or thrown is swung onto, which is camera mode 2's own build,
 //   #54 — until it lands, the view holds on the burst;
@@ -32,6 +41,7 @@ import { STRIKE_HEIGHT } from './airship'
 import type { AirshipView } from './airships'
 import type { Pig } from './game'
 import type { Lobbed } from './grenade'
+import type { Lobs } from './lobs'
 import type { Point } from './pose'
 import { ANGLE_UNITS } from './targeting'
 import { along } from './targetView'
@@ -40,18 +50,16 @@ import { along } from './targetView'
  * (0x4705AB). */
 export const SEAT_RANGE = 0x1000
 
-/** Which bomb of the five the camera goes down with: the one made with
- * `[veh+0x14C] == 2` (0x49B5E1), the third, dropped straight down. */
-export const FOLLOWED_BOMB = 2
-
 /** What the camera is on. */
 export enum StrikeLook {
   /** Mode 1 at the seat, turned on the airship (0x4705D1, 0x4705E0). */
   Ship = 'ship',
-  /** Mode 1 at the seat, turned on the third bomb (0x49B616). */
+  /** Mode 1 at the seat, turned on the bomb its cargo arm handed it
+   * (0x49B616, 0x49B40C) — or on the droplet that bomb handed it, 59's
+   * (0x43449F, 0x4344AE). */
   Bomb = 'bomb',
-  /** Mode 2 at the seat, on where the third bomb burst (0x434221) or the
-   * water took it (0x435886). */
+  /** Mode 2 at the seat, on where that bomb or droplet burst (0x434221) or
+   * ended (0x435886). */
   Burst = 'burst',
   /** Mode 0x0A on the pig 57's airship let go (0x49B1B6..0x49B1C5). */
   Pig = 'pig'
@@ -98,13 +106,14 @@ export interface StrikeCamera {
   /** 0x470430's tail: airship `ship`, sent at `target` on `bearing`, takes the
    * camera at its seat. */
   seat(ship: AirshipView['id'], target: Point, bearing: number, ceiling: number): void
-  /** 58's cargo arm made bomb number `n` (0 the first) of airship `ship`. */
-  bombAway(ship: AirshipView['id'], n: number, bomb: Lobbed): void
+  /** Airship `ship`'s cargo arm made the bomb it hands the camera
+   * (lib/game/airship.ts, `BombLoad.followed`). */
+  bombAway(ship: AirshipView['id'], bomb: Lobbed): void
   /** 57's cargo arm let airship `ship`'s pig go. */
   pigAway(ship: AirshipView['id'], pig: Pig['id']): void
-  /** Once a step, after the lobs have moved: `live` is every lob still in the
-   * battle. The bomb the camera is on having gone off, the burst takes it. */
-  update(live: readonly Lobbed[]): void
+  /** Once a step, after the lobs have moved. The bomb the camera is on having
+   * gone off, the child it handed the camera takes it, else the burst. */
+  update(lobs: Pick<Lobs, 'all' | 'heir'>): void
   /** What the camera is on, or null when no strike has it. */
   view(): StrikeView | null
   /** The turn is handed over, or the battle warped: the camera is the turn's
@@ -123,10 +132,10 @@ export function createStrikeCamera(): StrikeCamera {
       now = { look: StrikeLook.Ship, seat: seatOf(target, bearing, ceiling), ship }
       riding = null
     },
-    bombAway(ship, n, bomb) {
+    bombAway(ship, bomb) {
       // The re-seat is gated on the camera still being on this airship
-      // (0x49B611).
-      if (n !== FOLLOWED_BOMB || now === null || now.look !== StrikeLook.Ship || now.ship !== ship) return
+      // (0x49B611, 0x49B407).
+      if (now === null || now.look !== StrikeLook.Ship || now.ship !== ship) return
       now = { look: StrikeLook.Bomb, seat: now.seat, bomb: bomb.id }
       riding = bomb
     },
@@ -139,11 +148,21 @@ export function createStrikeCamera(): StrikeCamera {
       now = { look: StrikeLook.Pig, pig }
       riding = null
     },
-    update(live) {
+    update(lobs) {
       if (riding === null || now === null || now.look !== StrikeLook.Bomb) return
-      if (live.includes(riding)) return
+      if (lobs.all().includes(riding)) return
       const bomb = riding
       riding = null
+      // 59's fire bomb burst into droplets: its arm hands the camera the
+      // upright one, mode 1, and clears the tail's gate (0x43447C..0x4344B3),
+      // so the camera goes on turning from the seat, onto the droplet. Only a
+      // burst has children: a doused bomb has none and takes the tail below.
+      const heir = lobs.heir(bomb)
+      if (heir !== null) {
+        now = { look: StrikeLook.Bomb, seat: now.seat, bomb: heir.id }
+        riding = heir
+        return
+      }
       // Burst or doused, the same: a bomb the water took leaves the destructor
       // through the quiet flag's test (0x4328C9) to its common tail, which
       // does the kind-2 arm's hand-over for every arm that has not moved the
