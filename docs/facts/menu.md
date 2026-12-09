@@ -246,6 +246,17 @@
   (0x47ED2B → 0x47ED5F). ESC is a navigation, so the screen left runs its
   leave first (0x42DE40): the main menu climbs out on ESC as it does on a
   choice. `ui/confirmBox.ts`, wired in `main.ts`.
+- `[exe]` **YES and NO on PLAY TRAINING MISSION? both LAUNCH; neither goes
+  back to the squad.** START MISSION asks record 39 only while the campaign
+  stands at position 0 (0x42C10E). YES is action 1 to record 22, the launch,
+  with the position untouched, so the training ground; NO writes the position
+  to 1 and takes the same navigation to record 22 (0x42C37E), so the mission
+  after it, ESTU, through the map chain like any other START MISSION. The
+  tutorial flag stays down on NO: skipped is not finished
+  (`frontend/confirm-box.md`). The remake writes the stepped position to disk
+  at once, as it does every campaign change, where the original writes the
+  team in memory only. `answerTraining` in
+  `lib/game/save.ts`, wired in `main.ts`; spec `unit/save.spec.ts`.
 - `[gap]` **ESC on PLAY TRAINING MISSION? goes back to the squad**, where the
   same arm sends record 39 to the MAIN MENU (0x47ED2B → 0x47ED5F; its parent,
   the squad, carries no overlay link): senyaak/pigs-of-worldwar#826. Records 21 SAVE ARMY and
