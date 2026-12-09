@@ -252,7 +252,7 @@ What the prices above make of a computer pig's turn in a building
   climb-out when its target stands on a roof is
   [#897](https://github.com/senyaak/pigs-of-worldwar/issues/897); where a
   shell is aimed, the group's middle or one tile off the target on the
-  hazard-centre maps, is @ISSUE-1@ ([exe-fixes.md](exe-fixes.md)).
+  hazard-centre maps, is senyaak/pigs-of-worldwar#905 ([exe-fixes.md](exe-fixes.md)).
 
 ## The price of a shot
 

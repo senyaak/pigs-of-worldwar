@@ -89,7 +89,7 @@ and a mistake in it stops it. The remake handles every defect the same way
     #441, #456. Built in the price of a shot: `centre` in
     `lib/game/battle/machineFacts.ts`, read by `lib/game/shotPrice.ts`
     ([computer-plan.md](computer-plan.md)). The aim's half, the shell one
-    tile off the target, is not built yet (@ISSUE-1@).
+    tile off the target, is not built yet (senyaak/pigs-of-worldwar#905).
 - **The 50/57 spot search gives a big gun the crate's price.** A BIG_GUN
   found after a crate overwrites the crate's point but skips its own 4000
   (0x443D1F..0x443DA3), so the plan carries the crate's price aimed at the
