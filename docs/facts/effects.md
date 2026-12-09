@@ -190,7 +190,7 @@
   whole, cut toward zero (0x489CDA..0x489CF3), which `lib/game/motes.ts`,
   `moteSize`, does. Not built: the puff's texture is the remake's soft blob for
   every effect sprite rather than `expltims.mad`'s `ptp0`, which nobody has looked
-  at; the particle's `[+0x1E]` step, which the draw does not read; and the effect
+  at (senyaak/pigs-of-worldwar#910); a second step the particle carries, which the draw does not read; and the effect
   pool's fifty slots, of which each burning droplet keeps one
   (`effects/pool.md`), since the remake has no pool to run out of.
 - `[gap]` **Whether a pig in a vehicle or a building smokes is not read.** The
