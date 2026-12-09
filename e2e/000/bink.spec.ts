@@ -3,8 +3,8 @@
 // (docs/facts/films.md); this runs it over the install's own files and its
 // own binkw32.dll, whose tables the decoder reads.
 //
-// Each film is decoded whole, pictures and sound: about 25 s for the nine on
-// the development machine, FMV 01 and FMV 08 the longest at about 6 s each.
+// Each film is decoded whole, pictures and sound: 33..41 s for the nine on
+// the development machine, FMV 01 and FMV 08 the longest at about 8 and 7 s.
 //
 // The expected numbers are measured, never the reader's own output:
 // - frames, size and rate: `pigmap/films.md` (`pigmap/films.py`);
