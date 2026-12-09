@@ -29,8 +29,9 @@
 // (`objects/vehicle-art.md`, lib/game/mountCentre.ts), `up/2` over the box's
 // bottom.
 //
-// **The height is written back as a WHOLE number of the exe's units**, half
-// a unit of ours (`wholeSetDown`).
+// **The ground under each probe is the exe's whole number** (`setDownGround`),
+// and **the height is written back as a WHOLE number of the exe's units**,
+// half a unit of ours (`wholeSetDown`).
 //
 // Pure, game space, Y-down.
 
@@ -43,6 +44,34 @@ import { hullProbes } from './hullProbes'
 import type { Building } from './indoors'
 import type { Obstacle, ObstaclePose } from './obstacles'
 import { fromExeY, toExeY } from './terrain'
+import { sampleHeight } from './mapCells'
+import type { MapCells } from './mapCells'
+
+/** A 32-bit integer's low 16 bits, read signed: the exe's `movsx` of a word. */
+const signedWord = (v: number): number => (v << 16) >> 16
+
+/**
+ * **The ground under a set-down's probe**, a whole number of the exe's units:
+ * `Map::SampleHeight` at the whole x and z the probe asks at, with the
+ * sampler's own integer sums (lib/game/mapCells.ts `sampleHeight`), its
+ * answer taken as a 16-bit signed integer, and brought back to our units,
+ * Y-down, through `fromExeY`.
+ *
+ * `[exe]` objects/vehicle-collision.md § The contact gather: the probe loop
+ * calls `Map::SampleHeight` (0x49E529) at the cut x and z and sign-extends its
+ * word (0x49E52E) before the clearance is taken.
+ *
+ * So it is NOT the remake's plane cut whole: the sampler shifts each of its
+ * two products down 9 before it doubles their sum (terrain/height.md,
+ * 0x4A51E9 and 0x4A51EC on one triangle, 0x4A5227 and 0x4A523E on the
+ * other), two floors of under one stored unit each, so its answer is never
+ * above the plane and under it by less than 4 of the exe's units, 2 of ours.
+ * At a tile's vertex, and on any tile whose corners are level, the two agree.
+ */
+export const setDownGround =
+  (cells: MapCells): Ground =>
+  (x, z) =>
+    fromExeY(0 - signedWord(sampleHeight(cells, x, z)))
 
 /**
  * Where the probes ask the body's centre to be, Y-down, before the exe's
@@ -54,11 +83,9 @@ import { fromExeY, toExeY } from './terrain'
  * cut toward zero (0x49E3C5, 0x49E410, by 0x4AE390, which truncates), and the
  * probe's x and z on them are cut again (0x49E50F, 0x49E51D).
  *
- * `[gap]` The exe takes `Map::SampleHeight`'s answer there as a whole number
- * (0x49E52E), its own integer sums (lib/game/mapCells.ts `sampleHeight`); the
- * remake asks its own plane — the sampler's triangles since #491, in real
- * numbers rather than its floored sums, so the two differ by under 4 of the
- * exe's units. Taken whole in #518.
+ * The ground it is asked is the caller's: the engine hands it the exe's own,
+ * `setDownGround`, whole in the exe's units. The lean's four corner probes
+ * still ask the remake's plane (lib/game/hullLean.ts).
  */
 export function probesBody(at: HullFootprint, lean: HullTilt, shape: HullShape, ground: Ground): number {
   const rotate = leanBasis(at.turn, lean)
@@ -93,8 +120,9 @@ export function probesBody(at: HullFootprint, lean: HullTilt, shape: HullShape, 
  * up the same.
  *
  * Those heights are the exe's own, twice ours (`HEIGHT_SCALE`, lib/game/
- * terrain.ts): the body here is game space, the ground under its probes the
- * remake's, so the cut is taken in the exe's units (`toExeY` in, `fromExeY`
+ * terrain.ts): the body here is game space, and so is the ground under its
+ * probes (`setDownGround` brings the exe's back), so the cut is taken in the
+ * exe's units (`toExeY` in, `fromExeY`
  * out). The exe's Y is up and ours down; a cut toward zero is odd, so the
  * sign does not change the height.
  */

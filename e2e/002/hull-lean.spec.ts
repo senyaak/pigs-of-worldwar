@@ -21,7 +21,8 @@ import { colliderBox, colliderPose } from '../../src/lib/game/hullCollider'
 import { leanBasis } from '../../src/lib/game/hullFrame'
 import { leanAtBuild, leansWithGround, levelLean } from '../../src/lib/game/hullLean'
 import { hullProbes } from '../../src/lib/game/hullProbes'
-import { bodyOf, probesBody, setDownBody, setDownInPlace } from '../../src/lib/game/hullSetDown'
+import { bodyOf, probesBody, setDownBody, setDownGround, setDownInPlace } from '../../src/lib/game/hullSetDown'
+import { cellsOf } from '../../src/lib/game/mapCells'
 import type { HullLean } from '../../src/lib/game/hullLean'
 import { ObstacleField, boxOf, isPickup } from '../../src/lib/game/obstacles'
 import type { Obstacle } from '../../src/lib/game/obstacles'
@@ -80,6 +81,10 @@ const parked = (): Parked[] => {
   const maps = path.join(GAME_DIR, 'Maps')
   const query = new TerrainQuery(parsePmg(readFileSync(path.join(maps, `${MAP}.PMG`))))
   const ground = (x: number, z: number): number => query.height(x, z)
+  // The set-down's probes stand on the exe's whole ground, the sampler's
+  // (exe: objects/vehicle-collision.md, 0x49E529, 0x49E52E); the leans ask the
+  // plane (lib/game/hullSetDown.ts, `setDownGround`).
+  const probed = setDownGround(cellsOf(query))
   const shape = HULL_SHAPES[TANK]
   return parsePog(readFileSync(path.join(maps, `${MAP}.POG`)))
     .filter((one) => one.name.toUpperCase() === 'TANK')
@@ -98,7 +103,7 @@ const parked = (): Parked[] => {
         lean,
         // Set down from where its record stands it (0x49E241), written back
         // whole (0x49E767..0x49E788).
-        standsAt: setDownBody(box, lean, shape, ground, bodyOf(box, shape)),
+        standsAt: setDownBody(box, lean, shape, probed, bodyOf(box, shape)),
         rise: {
           across: at({ x: 0, y: 0, z: -shape.along / 2 }) - at({ x: 0, y: 0, z: shape.along / 2 }),
           along: at({ x: -shape.across / 2, y: 0, z: 0 }) - at({ x: shape.across / 2, y: 0, z: 0 })
@@ -184,6 +189,8 @@ test('every shipped hull on flat ground has its box’s bottom at the probes’ 
   const touching: string[] = []
   /** How far each one's box moves as it is built, Y-down. */
   const moved = new Map<string, number>()
+  /** The highest ground on those maps, in the exe's units. */
+  let highest = 0
   for (const file of pogs) {
     const records = parsePog(readFileSync(path.join(maps, file)))
     const vehicles = records.filter((one) => {
@@ -193,6 +200,16 @@ test('every shipped hull on flat ground has its box’s bottom at the probes’ 
     if (vehicles.length === 0) continue
     const query = new TerrainQuery(parsePmg(readFileSync(path.join(maps, file.replace(/\.pog$/i, '.PMG')))))
     const ground = (x: number, z: number): number => query.height(x, z)
+    // The set-down's probes stand on the exe's whole ground, the sampler's
+    // (exe: objects/vehicle-collision.md, 0x49E529, 0x49E52E); the leans ask the
+    // plane (lib/game/hullSetDown.ts, `setDownGround`).
+    const probed = setDownGround(cellsOf(query))
+    // The sampler's answer is read as a signed 16-bit word (exe: 0x49E52E):
+    // the highest of these maps' vertices, doubled (terrain/height.md, 0x4A5140).
+    const cells = cellsOf(query)
+    for (let tx = 0; tx < 64; tx++) {
+      for (let tz = 0; tz < 64; tz++) highest = Math.max(highest, Math.abs(2 * cells.height(tx, tz)))
+    }
     const field = new ObstacleField(records)
     // Every hull built as the engine builds it: four leans, then set down
     // (exe: objects/vehicle-collision.md, 0x49E200, the set-down 0x49E241).
@@ -203,7 +220,7 @@ test('every shipped hull on flat ground has its box’s bottom at the probes’ 
       const box = boxOf(one)
       const lean = levelLean()
       leanAtBuild(lean, box, shape, ground)
-      const set = setDownInPlace({ box, kind, lean }, ground)
+      const set = setDownInPlace({ box, kind, lean }, probed)
       // Its collider centred on the body the set-down gives it, as the engine
       // files it (exe: objects/vehicle-collision.md, 0x49E720;
       // lib/game/hullCollider.ts).
@@ -238,7 +255,7 @@ test('every shipped hull on flat ground has its box’s bottom at the probes’ 
       expect(box.bottom, `${name} bottom`).toBeCloseTo(under[0], 6)
       // …which is the probes' depth, half the body's height, under the body
       // the set-down gives it (exe: 0x49E720) — 96 for every ground kind.
-      expect(box.bottom - probesBody(box, levelLean(), shape, ground), `${name} depth`).toBeCloseTo(shape.up / 2, 6)
+      expect(box.bottom - probesBody(box, levelLean(), shape, probed), `${name} depth`).toBeCloseTo(shape.up / 2, 6)
       expect(shape.up / 2).toBe(96)
       // …so the build leaves it exactly where the map put it.
       expect(lean, `${name} lean`).toEqual(levelLean())
@@ -251,16 +268,20 @@ test('every shipped hull on flat ground has its box’s bottom at the probes’ 
   expect(hulls).toHaveLength(21)
   expect(flat).toHaveLength(12)
   expect(touching).toEqual([])
+  // measured: no ground a hull stands on reaches past that word, so it never
+  // wraps on a shipped map (lib/game/hullSetDown.ts, `setDownGround`).
+  expect(highest).toBeLessThan(0x8000)
   // The placements on a slope move as they are built: OASIS's TANK #11 rises
-  // 37 (Y-down, so its bottom goes up by that), #9 sinks 16 — the probes,
-  // asking the ground at whole x and z (0x49E50F, 0x49E51D), ask for 37.189
-  // and 16.344 (the exe's 74.379 and 32.688, twice ours:
-  // lib/game/terrain.ts, `toExeY`), and the height is written back whole in
-  // the exe's units, the fraction cut off on the side it came from: 74 and
-  // 32 of the exe's, 37 and 16 of ours (exe: objects/vehicle-collision.md,
-  // 0x49E767..0x49E788).
-  expect(moved.get('OASIS.POG TANK #11')).toBe(-37)
-  expect(moved.get('OASIS.POG TANK #9')).toBe(16)
+  // 46.5 (Y-down, so its bottom goes up by that), #9 sinks 17 — the probes,
+  // asking the ground at whole x and z (0x49E50F, 0x49E51D) and taking the
+  // sampler's whole answer there (0x49E529, 0x49E52E), ask for 46.979 and
+  // 17.094 (the exe's 93.958 and 34.188, twice ours: lib/game/terrain.ts,
+  // `toExeY`; the fraction is the leaned probes' own drop), and the height is
+  // written back whole in the exe's units, the fraction cut off on the side it
+  // came from: 93 and 34 of the exe's, 46.5 and 17 of ours (exe:
+  // objects/vehicle-collision.md, 0x49E767..0x49E788).
+  expect(moved.get('OASIS.POG TANK #11')).toBe(-46.5)
+  expect(moved.get('OASIS.POG TANK #9')).toBe(17)
 })
 
 test("OASIS's tanks are drawn leaning the way the ground under them does", async ({ app }) => {
