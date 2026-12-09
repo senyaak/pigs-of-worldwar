@@ -55,7 +55,7 @@ export const DROPLET_KIND = 21
  * on them and clears `[obj+0x30]` (0x4324F2), the gate of the object draw
  * loop, so neither the model nor the shadow behind it is drawn; and it hangs
  * no other trail (`effects/fire-rain-flame.md` § The spawn). The flame is
- * senyaak/pigs-of-worldwar#503.
+ * lib/game/dropletFlame.ts.
  */
 export const UNDRAWN_KINDS: ReadonlySet<ProjectileKind> = new Set([21, 22])
 

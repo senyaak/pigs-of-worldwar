@@ -22,6 +22,9 @@ import { createLobMeshes } from './lobMeshes'
 import { NOSE_AXIS } from './noseAlong'
 import { poseLob } from './lobPose'
 import { createFuseFlames } from './fuse'
+import { createDropletFlames } from './dropletFlames'
+import type { DrawnFlame } from './dropletFlames'
+import { FlameCue, flameCue } from '../../../lib/game/dropletFlame'
 import { createLobTrails } from './lobTrail'
 import { createRocketTrails } from './rocketTrail'
 import { HUNG_TRAIL_KINDS, TRAILLESS_KINDS } from '../../../lib/game/rocketTrail'
@@ -77,6 +80,12 @@ export interface GrenadeArt {
   /** Where each of those flames sits, in the root's game space: the fuse tip
    * (`tipOf`). What a spec aims at to look at the canvas beside it. */
   tips(): Point[]
+  /** Every particle of the fire-rain droplets' flames as last laid out
+   * (three/dropletFlames.ts): all a droplet is on screen. */
+  dropletFlames(): readonly DrawnFlame[]
+  /** Lay those flames out as they are, or as if none were up, until the next
+   * `draw` — a paint check's with and without over one frozen frame. */
+  paintDropletFlames(live: boolean): void
   /** Every lob's mesh on the scene — what a spec reads to know WHICH model is
    * drawn, since the engine's list only knows the skill. */
   drawn(): DrawnLob[]
@@ -197,6 +206,9 @@ export function createGrenadeArt(
   const rockets = createRocketTrails(root)
   /** A planted charge's fuse, which burns rather than trails (lib/game/fuse.ts). */
   const flames = createFuseFlames(root)
+  /** …and a fire-rain droplet's flame, effect 0x23, which is all of it that is
+   * drawn (lib/game/dropletFlame.ts). */
+  const droplets = createDropletFlames(root)
   /** Where each fuse tip came out this frame, so the flame stands off the MESH's
    * own origin rather than off the lob's ground point — the lift is counted once. */
   const alight = new Map<number, { x: number; y: number; z: number }>()
@@ -278,8 +290,12 @@ export function createGrenadeArt(
         // MINE SHELL's children lay the rocket's too, hung on them by the
         // shell (`HUNG_TRAIL_KINDS`).
         // A fire-rain DROPLET lays none: the arm that makes it hangs its flame
-        // and nothing else (lib/game/droplet.ts, `drawsNothing`; the flame is
-        // senyaak/pigs-of-worldwar#503).
+        // and nothing else (lib/game/droplet.ts, `drawsNothing`), on its centre
+        // as it is drawn — until water douses it, which finishes the flame at
+        // once (lib/game/dropletFlame.ts, `flameCue`).
+        const cue = flameCue(shot)
+        if (cue === FlameCue.Burns) droplets.follow(shot.id, where(shot))
+        else if (cue === FlameCue.Doused) droplets.douse(shot.id)
         const row = lobOf(shot.skill)
         if (row !== null && drawsNothing(row.kind)) continue
         if (row !== null && HUNG_TRAIL_KINDS.has(row.kind)) rockets.follow(shot.id, where(shot))
@@ -290,11 +306,14 @@ export function createGrenadeArt(
       rockets.update(delta)
       for (const [id, tip] of alight) flames.follow(id, tip)
       flames.update(delta)
+      droplets.update(delta)
     },
     charges: () => standing,
     trail: () => trails.live() + rockets.live(),
     burning: () => flames.burning(),
     tips: () => [...alight.values()],
+    dropletFlames: () => droplets.drawn(),
+    paintDropletFlames: (live) => droplets.paint(live),
     drawn: () =>
       meshes.all().flatMap((mesh) => {
         // Shared geometry, so it is measured once and kept.
@@ -321,12 +340,14 @@ export function createGrenadeArt(
       trails.clear()
       rockets.clear()
       flames.clear()
+      droplets.clear()
       meshes.clear()
     },
     dispose() {
       trails.dispose()
       rockets.dispose()
       flames.dispose()
+      droplets.dispose()
       meshes.clear()
       art.dispose()
     }
