@@ -36,6 +36,31 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   body is the null point (0x432243), which meets it inside the box or on a
   face (`movement/collision-box.md` § Box and point, 0x403ED0). The rocket and
   every other kind but the flames and the droplets pass on.
+- `[exe]` **Each projectile touches with its own kind's collider.** Every
+  projectile is born with a box of side 35, and its constructor at once gives
+  it its kind's own collider instead (`weapons/fire/collider-by-kind.md`, the
+  switch at 0x432211, `Object::MakeCollider` 0x4AA830): a grenade or a cluster
+  a sphere of 64 (0x4322AE), the jetpack's pack, the bazooka's rocket and the
+  mortar's shell a box of 64 × 128 × 64 (0x4322A2), the two missiles a box of
+  64 (0x43225C), a gun's round or a dart the null point (0x432243) — the
+  table there, every kind. It touches a pig or another projectile with that
+  shape, by the pair test of the two: a sphere and a box by 0x404200, which
+  reaches its radius past a face and a square past an edge
+  (`movement/box-sphere.md`); two boxes when they overlap (0x402610,
+  `movement/box-box.md`); a point inside a box or on a face (0x4084C0). A box
+  of a row whose +0x26 is 1 lies its long side along each frame's move
+  (`weapons/fire/projectile-pose.md`, 0x4361F2..0x436297); the others keep
+  the pose they were born or laid in. The engine measures each pair in the
+  exe's space, its heights doubled (`lib/game/projectileBody.ts`), against a
+  pig's box of the remake's size, 85 every way of its middle
+  (`lib/game/bodyTouch.ts`, `pigBox`; the exe's 160 × 320 × 160 is
+  [#575](https://github.com/senyaak/pigs-of-worldwar/issues/575)).
+- `[gap]` **The map's boxes and the crates are met at a round's centre
+  alone**, not by its collider (`lib/game/bodyTouch.ts` `bodyMet`,
+  `lib/game/lobs.ts`): @ISSUE-1@.
+- `[gap]` **A gun's round, a flame and the 15 ROCKET meet a pig through the
+  guns' own test** (`lib/game/bullets.ts`, `HIT_RADIUS`), not by their
+  collider: @ISSUE-2@.
 - `[exe]` **Two bullets pass through each other**: both shapes are disabled
   points, never paired (`movement/pairing.md`, 0x4073C2..0x4073DE, 0x406F43).
 - `[gap]` **The guns' other rounds, the darts and the flames are not

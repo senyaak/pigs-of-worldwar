@@ -21,6 +21,7 @@ import {
   LET_GO_JUMP,
   LET_GO_SPEED,
   PACK_BLAST,
+  PACK_CORNER,
   PACK_DAMAGE,
   PACK_FORCE,
   PilotPhase,
@@ -28,12 +29,15 @@ import {
   THROW_LIFT,
   THRUST,
   THRUST_FRAMES,
-  createJetpack
+  createJetpack,
+  packBody
 } from '../src/lib/game/jetpack'
 import type { JetpackWorld } from '../src/lib/game/jetpack'
 import { SINK_FRAMES, SINK_STEP } from '../src/lib/game/waterSink'
 import { NO_OBSTACLES, PIG_RADIUS } from '../src/lib/game/obstacles'
-import { TOUCH_REACH, crateTouching } from '../src/lib/game/bodyTouch'
+import { crateTouching, pigBox } from '../src/lib/game/bodyTouch'
+import { meetsBox } from '../src/lib/game/projectileBody'
+import { toExeY } from '../src/lib/game/terrain'
 import { createAirDrops } from '../src/lib/game/airDrop'
 import { LOB_STEP } from '../src/lib/game/lobs'
 import type { Pickup } from '../src/lib/game/pickups'
@@ -389,10 +393,13 @@ test('R1 an ARMED pack bursts on the pig it touches, as on landing', { tag: '@no
   expect(blasts(events)).toHaveLength(1)
   const [blast] = blasts(events)
   // exe: 0x434F91 — the burst is the landing's: effect 0x52, where it met
-  // the pig — the two bodies' semi-axes end to end, 85 + 17.5 (0x4A8F02,
-  // 0x4A8ED5, halved at 0x405710; lib/game/bodyTouch.ts).
+  // the pig — the pack's box (0x4322A2, its corner radius `PACK_CORNER`,
+  // 0x4056E2) on the pig's (lib/game/bodyTouch.ts `pigBox`), measured in the
+  // exe's space, where heights are doubled.
   expect(blast.effect).toBe(0x52)
-  expect(Math.hypot(blast.at.x - on.x, blast.at.y - on.y, blast.at.z - on.z)).toBeLessThanOrEqual(TOUCH_REACH)
+  expect(Math.abs(blast.at.x - on.x)).toBeLessThanOrEqual(PIG_RADIUS + PACK_CORNER)
+  expect(Math.abs(toExeY(blast.at.y - on.y))).toBeLessThanOrEqual(toExeY(PIG_RADIUS) + PACK_CORNER)
+  expect(Math.abs(blast.at.z - on.z)).toBeLessThanOrEqual(PIG_RADIUS + PACK_CORNER)
   // exe: 0x434F2D, 0x434F4E — the pilot lifted 180 (90 here) off the burst
   // and thrown, exactly as on landing.
   expect(knocked).toEqual([pig])
@@ -401,6 +408,31 @@ test('R1 an ARMED pack bursts on the pig it touches, as on landing', { tag: '@no
   // gives the pig nothing, so all it takes is the blast's share — inside the
   // core of 512 (lib/game/grenade.ts) the whole twenty, 2560 / 128.
   expect(health - other.health).toBe(PACK_DAMAGE / 128)
+})
+
+test('#483 R2 the flying pack touches a pig by its box: 32 either side of its line', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/collider-by-kind.md — kind 47's arm 0x4322A2 gives the
+  // pack MakeCollider(0, 0x40, 0x80, 0x40) at 0x4322B8, halved by 0x405650 at
+  // 0x4AA990: half-extents 32, 64, 32, its long side along the flight (row 47
+  // +0x26 = 1, 0x4C27AE; weapons/fire/projectile-pose.md, 0x4361F2..0x436297).
+  // Flying along z, its short side across is the world's x: it reaches 32 out
+  // of its line, and the pig's box `PIG_RADIUS` (lib/game/bodyTouch.ts
+  // `pigBox`, the remake's size, #575) — so a pig 110 to the side, past the
+  // birth sphere's 85 + 17.5, is touched; one 125 out is not.
+  for (const [side, touched] of [
+    [110, true],
+    [125, false]
+  ] as const) {
+    const { pig, other, pigs } = pilotAndOne()
+    const on = packAfter(10)
+    standAt(other, { x: on.x + side, y: on.y, z: on.z })
+    const { jetpack, frame, events } = rig(pigs)
+    jetpack.begin(pig, AIM_45)
+    for (let k = 0; k < 12 && jetpack.live(); k++) frame()
+    // exe: 0x4382D6 → 0x438462 — a pig met in state 2 bursts it.
+    expect(blasts(events).length, `a pig ${side} beside the line`).toBe(touched ? 1 : 0)
+    if (touched) expect(Math.abs(blasts(events)[0].at.x - on.x)).toBeLessThan(1)
+  }
 })
 
 test('R1 an unarmed pack flies on through a pig — its first five frames', { tag: '@nodata' }, () => {
@@ -420,6 +452,9 @@ test('R1 an unarmed pack flies on through a pig — its first five frames', { ta
   expect(other.health).toBe(health)
 })
 
+/** How far behind the let-go pack the pig stands in the spec below. */
+const BEHIND = 100
+
 test('R1 …and the four frames after a let-go', { tag: '@nodata' }, () => {
   const { pig, other, pigs } = pilotAndOne()
   const { jetpack, frame, events } = rig(pigs)
@@ -428,14 +463,19 @@ test('R1 …and the four frames after a let-go', { tag: '@nodata' }, () => {
   expect(jetpack.bail()).toBe(true)
   const cut = jetpack.state().pack
   if (cut === null) throw new Error('no pack after the let-go')
-  // A pig 50 behind where the pack now is, along the way it flew in: the
-  // pack, turned round, flies away from it — inside the touch for its first
-  // frames, out of it by the time it arms again.
-  standAt(other, { x: cut.x, y: cut.y, z: cut.z + 50 })
+  // A pig BEHIND where the pack now is, along the way it flew in: the pack,
+  // turned round, flies away from it — inside the touch for its first frame,
+  // its box reaching 64 along its flight (0x4322A2, lib/game/jetpack.ts
+  // `packBody`), out of it by the time it arms again.
+  standAt(other, { x: cut.x, y: cut.y, z: cut.z + BEHIND })
   const health = other.health
+  frame()
+  const first = jetpack.state().pack
+  if (first === null) throw new Error('no pack a frame after the let-go')
+  expect(meetsBox(packBody(first, { x: first.vx, y: first.vy, z: first.vz }), pigBox(other))).toBe(true)
   // exe: 0x435DC9..0x435DDD — state 0 and the timer at two: not armed again
   // until the timer is past five, so the touch does nothing.
-  for (let k = 0; k < 4; k++) frame()
+  for (let k = 1; k < 4; k++) frame()
   expect(jetpack.state().pack).not.toBeNull()
   expect(blasts(events)).toEqual([])
   expect(other.health).toBe(health)
@@ -487,9 +527,10 @@ test('R1 a crate bursts it, and the crate is told it was touched', { tag: '@noda
 test('R2 only the pack touches: a pig in the RIDER is not met', { tag: '@nodata' }, () => {
   const { pig, other, pigs } = pilotAndOne()
   // 150 to the side of the line: inside two pig bodies (85 + 85), outside
-  // the pack's touch (85 + 17.5).
+  // the pack's touch — its box's 32 across (0x4322A2, halved by 0x405650)
+  // and the pig's 85.
   const SIDE = 150
-  expect(SIDE).toBeGreaterThan(TOUCH_REACH)
+  expect(SIDE).toBeGreaterThan(PIG_RADIUS + 0x40 / 2)
   expect(SIDE).toBeLessThan(2 * PIG_RADIUS)
   const on = packAfter(10)
   standAt(other, { x: on.x + SIDE, y: on.y, z: on.z })

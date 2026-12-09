@@ -15,7 +15,6 @@ import { test, expect } from '@playwright/test'
 import { FRAME_SECONDS, fromExeFrames } from '../src/lib/game/ballistics'
 import { NO_BODY } from '../src/lib/game/body'
 import type { CrateContact } from '../src/lib/game/bodyTouch'
-import { TOUCH_REACH } from '../src/lib/game/bodyTouch'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { LAID_CHARGE } from '../src/lib/game/gauge'
@@ -25,7 +24,7 @@ import { LAID_BIRTH, chargeHalfHeight, laidBirth, stillsOnTouch } from '../src/l
 import { LOB_STEP, createLobs } from '../src/lib/game/lobs'
 import type { Lobs } from '../src/lib/game/lobs'
 import { createMines } from '../src/lib/game/mines'
-import { ObstacleField } from '../src/lib/game/obstacles'
+import { ObstacleField, PIG_RADIUS } from '../src/lib/game/obstacles'
 import { NO_POSE } from '../src/lib/game/pose'
 import { birthPose, lobPose } from '../src/lib/game/projectilePose'
 import { jointToWorld } from '../src/lib/game/skeleton'
@@ -234,10 +233,14 @@ test('R1: dropped onto another pig it rests on top of it, where it touched', { t
   const charge = lay(lobs, layer, TNT)
   for (let i = 0; i < 25 && !charge.resting; i++) frame(lobs)
   // exe: weapons/laid-charge-rest.md § A body — 0x4384DF stills it where it
-  // touched and takes no height: on top of the pig, not on the ground under it
+  // touched and takes no height: on top of the pig, not on the ground under it.
+  // It touches with its own box, TNT's 64 × 128 × 64 (0x4322A2), level and
+  // seated by its underside (lib/game/laidCharge.ts `chargeCentre`), on the
+  // pig's box `PIG_RADIUS` over its middle (lib/game/bodyTouch.ts `pigBox`):
+  // its underside comes to rest within one step of the pig's top.
   expect(charge.resting).toBe(true)
-  expect(charge.y).toBeLessThan(-TOUCH_REACH + LOB_STEP)
-  expect(charge.y).toBeGreaterThanOrEqual(-TOUCH_REACH)
+  expect(charge.y).toBeLessThan(-PIG_RADIUS + LOB_STEP)
+  expect(charge.y).toBeGreaterThan(-PIG_RADIUS)
   expect([charge.x, charge.z]).toEqual([below.x, below.z])
   // …and nothing goes off: the body's burst is state 2's alone (0x438462)
   expect(count(heard, 'blasted')).toBe(0)

@@ -48,6 +48,8 @@ import { LAUNCH_HOLD, bodyMet, shellTouching } from './bodyTouch'
 import { boxCorner, lastMove, strike } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import type { Bodies } from './bodyTouch'
+import { UNTURNED, boxBodyOf, flightAxes } from './projectileBody'
+import type { BoxBody, ProjectileBody } from './projectileBody'
 import { muzzleOffset } from './bullets'
 import { GAUGE_FULL } from './gauge'
 import { blastReach } from './grenade'
@@ -100,6 +102,18 @@ export const PITCH_DOWN = 0xc00
  * radius, √3072 ≈ 55.4, is how far past a blast's radius its sweep still
  * finds it (lib/game/blastSweep.ts). */
 export const GUIDED_CORNER = boxCorner(0x40, 0x40, 0x40)
+
+/**
+ * The missile's BODY where it is: that box, turned to its flight — row
+ * 34's +0x26 is 1, so the update turns it to each frame's movement
+ * (`weapons/fire/projectile-pose.md`, 0x4361F2..0x436297;
+ * lib/game/projectileBody.ts `flightAxes`), here the velocity its latest
+ * frame moved it by (`mx`, `my`, `mz`). It is what touches a pig or another
+ * projectile. A missile in flight always moves; one that did not is taken
+ * unturned.
+ */
+export const guidedBody = (one: Point & { mx: number; my: number; mz: number }): BoxBody =>
+  boxBodyOf(GUIDED_KIND, one, flightAxes({ x: one.mx, y: one.my, z: one.mz }) ?? UNTURNED)
 
 /** Whole angle units, wrapped to one turn. */
 const wrap = (angle: number): number => angle & (ANGLE_UNITS - 1)
@@ -187,9 +201,10 @@ export interface GuidedWorld extends BlastWorld {
   random: Random
   /** Where the hand is: the missile leaves from the muzzle off it. */
   pose: Pose
-  /** Where every OTHER projectile's body is, flying or lying: touching one
-   * sets it off (0x438481, lib/game/bodyTouch.ts `shellTouching`). */
-  shells: () => readonly Point[]
+  /** Every OTHER projectile's body, flying or lying, each its own kind's
+   * collider where it is (lib/game/projectileBody.ts): touching one sets it
+   * off (0x438481, lib/game/bodyTouch.ts `shellTouching`). */
+  shells: () => readonly ProjectileBody[]
 }
 
 /** The missile in the air. Game space; velocities are distances a frame. */
@@ -331,12 +346,13 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
     // The firer is out of the world for the launch hold its fire arm sets,
     // ten frames (0x47AB14, 0x47AB1E), and a body like any other after it
     // (`weapons/missiles.md`).
-    if (bodyMet(one, world, one.by, one.timer <= LAUNCH_HOLD)) {
+    const body = guidedBody(one)
+    if (bodyMet(body, one, world, one.by, one.timer <= LAUNCH_HOLD)) {
       blow(one)
       return true
     }
     // …and any other projectile (0x4382DE → 0x438401 → 0x438481).
-    if (shellTouching(one, world.shells())) {
+    if (shellTouching(body, world.shells())) {
       blow(one)
       return true
     }

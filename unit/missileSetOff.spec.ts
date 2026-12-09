@@ -15,7 +15,6 @@ import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { GUIDED_EFFECT_ID, HEAL_EFFECT_ID, HOMING_EFFECT_ID, LOB_EFFECT_ID } from '../src/lib/game/blast'
 import { PROJECTILE_MASS, pushes } from '../src/lib/game/blastSweep'
 import type { Sweep } from '../src/lib/game/blastSweep'
-import { ROUND_RADIUS, SHELL_REACH } from '../src/lib/game/bodyTouch'
 import type { Bodies } from '../src/lib/game/bodyTouch'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
@@ -24,6 +23,9 @@ import { GUIDED_CORNER, createGuided } from '../src/lib/game/guided'
 import { ARMING_FRAMES, HOMING_CORNER, createHoming } from '../src/lib/game/homing'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Point } from '../src/lib/game/pose'
+import { UNTURNED, bodyOf } from '../src/lib/game/projectileBody'
+import type { ProjectileBody } from '../src/lib/game/projectileBody'
+import { toExeY } from '../src/lib/game/terrain'
 import type { BattleEvent } from '../src/lib/game/events'
 import { terrain } from './fixture'
 
@@ -72,7 +74,7 @@ interface Rig {
   events: BattleEvent[]
 }
 
-const world = (pig: Pig, events: BattleEvent[], shells: () => readonly Point[]) => ({
+const world = (pig: Pig, events: BattleEvent[], shells: () => readonly ProjectileBody[]) => ({
   pigs: () => [pig],
   targets: [],
   present: () => true,
@@ -90,7 +92,7 @@ const burstsOf = (events: BattleEvent[], effect: number): Extract<BattleEvent, {
   events.flatMap((one) => (one.kind === 'blasted' && one.effect === effect ? [one] : []))
 
 /** 16 GUIDED, launched at 45° along heading 0 and left alone. */
-const guidedRig = (shells: () => readonly Point[] = () => []): Rig => {
+const guidedRig = (shells: () => readonly ProjectileBody[] = () => []): Rig => {
   const pig = firer()
   const events: BattleEvent[] = []
   const guided = createGuided(world(pig, events, shells), (event) => events.push(event))
@@ -109,7 +111,7 @@ const guidedRig = (shells: () => readonly Point[] = () => []): Rig => {
 
 /** 34 HOMING, launched at 45° along heading 0 at a full gauge, at a point far
  * ahead. */
-const homingRig = (shells: () => readonly Point[] = () => []): Rig => {
+const homingRig = (shells: () => readonly ProjectileBody[] = () => []): Rig => {
   const pig = firer()
   const events: BattleEvent[] = []
   const homing = createHoming(world(pig, events, shells), (event) => events.push(event))
@@ -284,13 +286,17 @@ test('R1 once a blast has the guided missile, a FIRE press does not set it off a
   expect(burstsOf(events, GUIDED_EFFECT_ID)).toHaveLength(1)
 })
 
-test('R2 the touch of two projectiles: both bodies\' semi-axes end to end', { tag: '@nodata' }, () => {
-  // The engine's round, the factory's 0x23 halved (0x4A8ED5, 0x405710;
-  // lib/game/bodyTouch.ts), on both sides — the rule a round meets a pig by.
-  // Each kind's own collider is senyaak/pigs-of-worldwar#483.
-  expect(ROUND_RADIUS).toBe(17.5)
-  expect(SHELL_REACH).toBe(35)
-})
+/** A GRENADE's kind, 24 (row 19, lib/game/grenade.ts): its collider is a
+ * sphere of 64 (exe: weapons/fire/collider-by-kind.md, the arm 0x4322AE of
+ * the switch at 0x432211). */
+const GRENADE_KIND = 24
+const GRENADE_SPHERE = 64
+/** Half the missiles' box, 64 on every side (exe: 0x43225C, halved by
+ * 0x405650). */
+const MISSILE_HALF = 32
+
+/** A grenade's body with its centre at `at`. */
+const grenadeAt = (at: Point): ProjectileBody => bodyOf(GRENADE_KIND, at, UNTURNED)
 
 /** Where the missile will be `frames` frames on, flying straight at its
  * velocity now — the guided missile always, the homing missile while its
@@ -304,7 +310,7 @@ const onPath = (flight: Flight, frames: number): Point => ({
 test('R2 it goes off on touching another projectile, which takes nothing', { tag: '@nodata' }, () => {
   for (const make of RIGS) {
     let shell: Point | null = null
-    const rig = make(() => (shell === null ? [] : [shell]))
+    const rig = make(() => (shell === null ? [] : [grenadeAt(shell)]))
     rig.frame()
     const was = { ...flying(rig) }
     // Another projectile lying on its path, a frame ahead.
@@ -318,7 +324,13 @@ test('R2 it goes off on touching another projectile, which takes nothing', { tag
     const blast = rig.bursts()
     expect(blast, rig.name).toHaveLength(1)
     const at = blast[0].at
-    expect(Math.hypot(at.x - placed.x, at.y - placed.y, at.z - placed.z)).toBeLessThanOrEqual(SHELL_REACH)
+    // Met where the missile's box reaches the grenade's sphere (0x404200):
+    // no farther on any axis than the box's corner radius and the sphere's
+    // radius, in the exe's space, where heights are doubled.
+    const reach = rig.corner + GRENADE_SPHERE
+    expect(Math.abs(at.x - placed.x)).toBeLessThanOrEqual(reach)
+    expect(Math.abs(toExeY(at.y - placed.y))).toBeLessThanOrEqual(reach)
+    expect(Math.abs(at.z - placed.z)).toBeLessThanOrEqual(reach)
     // exe: 0x4382DE — the touch passes the damage call for a projectile
     // toucher: nothing is said of the other before the missile's own burst,
     // and the other is left where it was.
@@ -329,7 +341,7 @@ test('R2 it goes off on touching another projectile, which takes nothing', { tag
 
 test('R2 the homing missile goes off on another projectile while it seeks', { tag: '@nodata' }, () => {
   let shell: Point | null = null
-  const rig = homingRig(() => (shell === null ? [] : [shell]))
+  const rig = homingRig(() => (shell === null ? [] : [grenadeAt(shell)]))
   // Past the arming: gravity off and steering, flying straight at its target.
   for (let k = 0; k < ARMING_FRAMES + 4; k++) rig.frame()
   // Another projectile right where it is: the seek turns the velocity
@@ -343,21 +355,30 @@ test('R2 the homing missile goes off on another projectile while it seeks', { ta
   expect(rig.bursts()).toHaveLength(1)
 })
 
-test('R2 a projectile beside the path, past the touch, is passed by', { tag: '@nodata' }, () => {
-  for (const make of RIGS) {
-    let shell: Point | null = null
-    const rig = make(() => (shell === null ? [] : [shell]))
-    rig.frame()
-    const was = { ...flying(rig) }
-    // A frame ahead and SHELL_REACH + 5 off to the side, level and square to
-    // the path.
-    const ahead = onPath(was, 1)
-    const flat = Math.hypot(was.vx, was.vz)
-    const off = SHELL_REACH + 5
-    shell = { x: ahead.x - (was.vz / flat) * off, y: ahead.y, z: ahead.z + (was.vx / flat) * off }
-    rig.frame()
-    rig.frame()
-    expect(rig.flight(), rig.name).not.toBeNull()
-    expect(rig.bursts(), rig.name).toHaveLength(0)
+test('#483 R1 a GRENADE beside the path touches it as a sphere of 64', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/collider-by-kind.md — a grenade is a sphere of 64
+  // (0x4322AE), the missile a box of 64 turned to its flight (0x43225C; row
+  // +0x26 = 1, weapons/fire/projectile-pose.md), and the box meets the sphere
+  // by 0x404200 (movement/box-sphere.md § When it hits): level and square to
+  // the path — along the box's own level axis — it reaches the box's 32 and
+  // the sphere's 64. So a grenade 90 off the path sets the missile off, past
+  // the birth boxes' 17.5 + 17.5, and one 101 off is passed by.
+  for (const [off, touched] of [
+    [MISSILE_HALF + GRENADE_SPHERE - 6, true],
+    [MISSILE_HALF + GRENADE_SPHERE + 5, false]
+  ] as const) {
+    for (const make of RIGS) {
+      let shell: Point | null = null
+      const rig = make(() => (shell === null ? [] : [grenadeAt(shell)]))
+      rig.frame()
+      const was = { ...flying(rig) }
+      // A frame ahead and `off` to the side, level and square to the path.
+      const ahead = onPath(was, 1)
+      const flat = Math.hypot(was.vx, was.vz)
+      shell = { x: ahead.x - (was.vz / flat) * off, y: ahead.y, z: ahead.z + (was.vx / flat) * off }
+      rig.frame()
+      rig.frame()
+      expect(rig.bursts(), `${rig.name}, a grenade ${off} off`).toHaveLength(touched ? 1 : 0)
+    }
   }
 })
