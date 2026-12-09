@@ -521,6 +521,14 @@ declare global {
       /** The BRIEFING — whether the load is in and a key would start the
        * mission (ui/briefing.ts). */
       briefing?: { ready(): boolean }
+      /** THE DEBRIEF of a won mission at `position`, put up directly with
+       * `earned` points picked up (ui/debrief.ts); `paint` draws it at once
+       * with the tokens at `angle`, or without them; `close` goes to the menu. */
+      debrief?: {
+        open(position: number, earned: number): Promise<void>
+        paint(angle: number, tokens: boolean): void
+        close(): void
+      }
       /** SELECT TEAM — the six armies (ui/teamScreen.ts), and the kind-2
        * machinery as the last frame drew it (ui/kindTwo.ts). */
       teamScreen?: BarScreenView & { machinery(): KindTwoMachinery }
