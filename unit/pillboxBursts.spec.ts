@@ -243,7 +243,7 @@ test.describe('R1 a pillbox burst runs on one hit counter, the first round ×5',
   })
 
   test('(#463) a burst cut after two landed rounds has paid the first round\'s whole ×5', { tag: '@nodata' }, () => {
-    // exe: weapons/fire/hit-by-projectile.md, 0x478B18 — kind 0x2C has `edi` 5:
+    // exe: weapons/fire/hit-by-projectile.md, 0x478B18 — kind 0x2C is on the multiplier 5:
     // the first round pays 8 × 5 (0x47882F), the second is absorbed (0x478893);
     // the hurt on the gunner ends the burst (`Pig::TakeDamage` clears its flag,
     // 0x467BD6, damage/hit-cancels-attack.md), so nothing more leaves.
@@ -251,7 +251,7 @@ test.describe('R1 a pillbox burst runs on one hit counter, the first round ×5',
     expect(heavy.landed).toBe(2)
     expect(heavy.amounts).toEqual([40])
     expect(heavy.left).toBe(100 - 40)
-    // exe: the same map, kind 0x2D case 4 (0x478773 -> `mov edi,5` at 0x478788):
+    // exe: the same map, kind 0x2D case 4 (0x478773, the multiplier 5 at 0x478788):
     // the row's 4 × 5, the second absorbed — and both rounds raise the smoke.
     const flame = hitsFrom(FLAME_THROWER, 100, 2)
     expect(flame.landed).toBe(2)
