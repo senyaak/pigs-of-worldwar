@@ -67,7 +67,8 @@ const field = (): { acting: Pig; other: Pig; emit: Emit; state: BattleState } =>
     everyone: () => everyone,
     state,
     bus,
-    walkHome: { struck: () => {} },
+    walkHome: { struck: () => {}, hurt: () => {} },
+    attack: { hurt: () => {} },
     // The real tally the battle's core carries (lib/game/battle/core.ts):
     // the listener credits every hurt and kill to it.
     scoreboard: createScoreboard()

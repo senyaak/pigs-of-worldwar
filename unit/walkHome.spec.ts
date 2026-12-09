@@ -492,9 +492,10 @@ test('a hit restarts the wait', { tag: '@nodata' }, () => {
   const pig = pigAt(-13000, 0)
   const { home, frames } = rig(flat(), [pig])
   frames(40)
-  pig.health -= 1
+  home.hurt(pig.id)
   frames(40)
-  // exe: terrain/boundary.md, 0x467BF4 — any damage above zero zeroes the counter.
+  // exe: terrain/boundary.md, 0x467BF4 — any damage above zero zeroes the counter
+  // (the battle's `hurt`, unit/hitCancelsShot.spec.ts).
   expect(home.walking(pig)).toBe(false)
   frames(12)
   expect(home.walking(pig)).toBe(true)
@@ -506,6 +507,8 @@ test('a blow stops the walk, and it stands the wait again', { tag: '@nodata' }, 
   const { home, frames, worn } = rig(flat(), [pig])
   frames(55)
   expect(home.walking(pig)).toBe(true)
+  // A blow is a hurt as well: the battle hears both (lib/game/battle/listeners.ts).
+  home.hurt(pig.id)
   home.struck(pig.id)
   // exe: terrain/boundary.md, 0x467C47..0x467C50 — a hit of cause 0 drops state 2.
   expect(home.walking(pig)).toBe(false)

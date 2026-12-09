@@ -6,7 +6,7 @@
 //
 // - the counter, `[pig+0x1A8]`, in the pig's per-frame update on every frame of
 //   every pig, 0x46CD20..0x46CEB0: frames outside the box, zero in the air and
-//   riding, and on any damage (0x467BF4);
+//   riding, and on any hurt but one of exactly 0 (0x467BF4, `hurt` below);
 // - past 0x32 of them the shore search, `Pig::MakeForShore` 0x472DD0 (`homeFrom`
 //   below), for any pig but the acting one, and for that one in mode 13 only;
 // - state 2, 0x46DCEB..0x46E10A: turn on the spot, then the pig's ordinary walk
@@ -155,8 +155,6 @@ export function homeFrom(
 interface Out {
   /** `[pig+0x1A8]`, as time. */
   seconds: number
-  /** Its health last step: any damage at all zeroes the counter (0x467BF4). */
-  health: number
   /** State 2, or null while it stands. */
   walk: Walk | null
 }
@@ -188,8 +186,16 @@ export interface WalkHome {
       fall: (loco: LocomotionState) => void
     }
   ): void
-  /** A blow landed on this pig: the walk is over and the wait starts again
-   * (0x467C47..0x467C50, 0x467BF4). */
+  /**
+   * This pig was hurt, for any amount but none, whatever hurt it: the wait
+   * starts again. `Pig::TakeDamage` zeroes the count on every call that is
+   * not for exactly 0 (0x467BF4; an amount of 0 jumps past it at 0x467B7F;
+   * `damage/hit-cancels-attack.md`), before the subtraction and the training
+   * floor — so a pig the floor holds at one point restarts it too.
+   */
+  hurt(pig: Pig['id']): void
+  /** A blow landed on this pig: the walk is over (0x467C47..0x467C50). The
+   * wait starting again is the hurt's (`hurt`). */
   struck(pig: Pig['id']): void
   /** Whether this pig is on its way home, which nothing else may dress or move. */
   walking(pig: Pig): boolean
@@ -447,10 +453,8 @@ export function createWalkHome(world: {
           out.delete(pig.id)
           return
         }
-        const record: Out = held ?? { seconds: 0, health: pig.health, walk: null }
+        const record: Out = held ?? { seconds: 0, walk: null }
         out.set(pig.id, record)
-        if (pig.health < record.health) record.seconds = 0
-        record.health = pig.health
         record.seconds = insideTheBox(x, z) ? 0 : record.seconds + delta
         // A get-up is the flight's last act, and the tumbles still own the body.
         if (world.tumbles.has(pig)) return
@@ -481,11 +485,13 @@ export function createWalkHome(world: {
         cells.set(pig.id, { x: pig.position.x, z: pig.position.z })
       }
     },
+    hurt(id) {
+      const record = out.get(id)
+      if (record !== undefined) record.seconds = 0
+    },
     struck(id) {
       const record = out.get(id)
-      if (record === undefined) return
-      record.seconds = 0
-      if (record.walk === null) return
+      if (record === undefined || record.walk === null) return
       const pig = world.pigs().find((one) => one.id === id)
       if (pig === undefined) {
         console.warn(`a struck pig ${id} is not on the map`)
