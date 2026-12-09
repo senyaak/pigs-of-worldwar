@@ -208,6 +208,156 @@ test('the walk keys fly it 0x40 a frame: UP noses it down, LEFT adds to the yaw'
   expect(guided.state().missile!.yaw).toBe(held.yaw)
 })
 
+// ——— #409: the order within a frame. The game logic runs first (0x47FB35)
+// and the pad turns the angles there (0x494888..0x4948E9); then the world
+// step (0x47FBD4) runs the physics (0x4A8945), which moves the missile by the
+// velocity the LAST frame's state 4 set, and only then does state 4 set the
+// velocity along the new angles (0x436AAB) (`weapons/fire/projectile-pose.md`
+// § The order within a frame). ———
+
+/** The unit vector `aim` sets the velocity along: pitch up-positive, yaw
+ * forward `(cos a, sin a)` on game x and z, y down. */
+const along = (pitch: number, yaw: number): { x: number; y: number; z: number } => {
+  const p = (pitch * 2 * Math.PI) / 4096
+  const a = (yaw * 2 * Math.PI) / 4096
+  return { x: Math.cos(a) * Math.cos(p), y: -Math.sin(p), z: Math.sin(a) * Math.cos(p) }
+}
+
+/** One frame of an unobstructed missile: the way it moved over the frame, a
+ * unit vector, and its angles after it. */
+const stepOnce = (guided: ReturnType<typeof rig>['guided'], frame: () => void) => {
+  const before = guided.state().missile!
+  frame()
+  const after = guided.state().missile!
+  const moved = { x: after.x - before.x, y: after.y - before.y, z: after.z - before.z }
+  const length = Math.hypot(moved.x, moved.y, moved.z)
+  return {
+    moved: { x: moved.x / length, y: moved.y / length, z: moved.z / length },
+    length,
+    after
+  }
+}
+
+const expectAlong = (
+  moved: { x: number; y: number; z: number },
+  direction: { x: number; y: number; z: number }
+): void => {
+  expect(moved.x).toBeCloseTo(direction.x, 9)
+  expect(moved.y).toBeCloseTo(direction.y, 9)
+  expect(moved.z).toBeCloseTo(direction.z, 9)
+}
+
+test('#409 R1 a key pressed on frame n first turns the path on frame n + 1', { tag: '@nodata' }, () => {
+  const [pig] = field({ x: 0, z: 0 })
+  const { guided, frame } = rig([pig])
+  guided.launch(pig, AIM_45)
+  // Straight for three frames.
+  for (let k = 0; k < 3; k++) frame()
+  const { pitch, yaw } = guided.state().missile!
+  // LEFT, +0x40 on the yaw a frame (0x4948C7), pressed on frame n.
+  guided.steer(keys(0, -1))
+  const n = stepOnce(guided, frame)
+  // exe: 0x494888 — the pad turns the angles in the game logic, first…
+  expect(n.after.yaw).toBe((yaw + STEER) & 0xfff)
+  // exe: 0x4A8930, 0x436A87 — …and the physics then moves it by the
+  // velocity the last frame set, along the angles BEFORE the turn.
+  expectAlong(n.moved, along(pitch, yaw))
+  // exe: 0x436AAB — state 4 sets the velocity along the turned angles last.
+  expectAlong(
+    { x: n.after.vx / LAUNCH_SPEED, y: n.after.vy / LAUNCH_SPEED, z: n.after.vz / LAUNCH_SPEED },
+    along(pitch, yaw + STEER)
+  )
+  // exe: the same — frame n + 1 moves along the angles frame n turned to.
+  const next = stepOnce(guided, frame)
+  expectAlong(next.moved, along(pitch, yaw + STEER))
+  expect(next.after.yaw).toBe((yaw + 2 * STEER) & 0xfff)
+  // UNCHANGED — exe: 0x436AAB, the speed [+0x8C] = 249 a frame.
+  expect(n.length).toBeCloseTo(LAUNCH_SPEED, 6)
+  expect(next.length).toBeCloseTo(LAUNCH_SPEED, 6)
+})
+
+test('#409 R1 a key let go on frame m: frame m still carries the last turn, straight from m + 1', { tag: '@nodata' }, () => {
+  const [pig] = field({ x: 0, z: 0 })
+  const { guided, frame } = rig([pig])
+  guided.launch(pig, AIM_45)
+  frame()
+  // UP held, −0x40 on the pitch a frame (0x49489D), for three frames.
+  guided.steer(keys(1, 0))
+  let last = stepOnce(guided, frame)
+  for (let k = 0; k < 2; k++) last = stepOnce(guided, frame)
+  const { pitch, yaw } = last.after
+  // Let go on frame m: no turn (0x494888 tests the bits, none are down).
+  guided.steer(keys(0, 0))
+  const m = stepOnce(guided, frame)
+  expect(m.after.pitch).toBe(pitch)
+  // exe: 0x4A8930, 0x436A87 — frame m moves by the velocity frame m − 1 set,
+  // along the angles of its turn: a turn on from frame m − 1's own movement.
+  expectAlong(m.moved, along(pitch, yaw))
+  expectAlong(last.moved, along(pitch + STEER, yaw))
+  // exe: the same — from frame m + 1 the path is straight.
+  const after = stepOnce(guided, frame)
+  expectAlong(after.moved, m.moved)
+})
+
+test('#409 R2 what it reports it MOVED by is the velocity the frame before set', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/projectile-pose.md, 0x436163..0x436297 — the body is
+  // turned to the frame's movement, which is the last frame's velocity
+  // (0x4A8930) while state 4 has already set the new one (0x436AAB): the
+  // draw turns the nose by `mx`, `my`, `mz` (lib/game/engine.ts).
+  const [pig] = field({ x: 0, z: 0 })
+  const { guided, frame } = rig([pig])
+  guided.launch(pig, AIM_45)
+  // Before its first frame: the launch's velocity, which that frame moves it
+  // by (the constructor, 0x43238E).
+  const born = guided.state().missile!
+  expect([born.mx, born.my, born.mz]).toEqual([born.vx, born.vy, born.vz])
+  guided.steer(keys(0, 1))
+  for (let k = 0; k < 3; k++) {
+    const before = guided.state().missile!
+    frame()
+    const now = guided.state().missile!
+    expect(now.mx).toBeCloseTo(now.x - before.x, 9)
+    expect(now.my).toBeCloseTo(now.y - before.y, 9)
+    expect(now.mz).toBeCloseTo(now.z - before.z, 9)
+    expect([now.mx, now.my, now.mz]).toEqual([before.vx, before.vy, before.vz])
+  }
+})
+
+test('#409 the fuse runs out after the frame has moved it, and it bursts one movement further on', { tag: '@nodata' }, () => {
+  const [pig] = field({ x: 0, z: 0 })
+  // Roll 0: the fuse is row +0x18's 750 and nothing more (0x43207A..0x432095).
+  const { guided, frame, blasts } = rig([pig])
+  // Level, so nothing but the fuse ends it.
+  guided.launch(pig, 0)
+  for (let k = 0; k < FUSE_FRAMES; k++) frame()
+  const before = guided.state().missile!
+  expect(before.timer).toBe(FUSE_FRAMES)
+  // The frame the timer passes the fuse. exe: 0x4A8945 before 0x4A8982 — the
+  // world step's physics moves it first; then the update counts the timer
+  // (0x436944), state 4 sets the velocity (0x436AAB), and the fuse
+  // (0x436AB0..0x436AC4) only sets state 6 and returns. The walk keeps it:
+  // it deletes on `[+0x31]` (0x4A8985), which only state 6's own arm sets.
+  frame()
+  const fused = guided.state().missile!
+  expect(fused.timer).toBe(FUSE_FRAMES + 1)
+  expect(Math.hypot(fused.x - before.x, fused.y - before.y, fused.z - before.z)).toBeCloseTo(LAUNCH_SPEED, 6)
+  expect(blasts()).toEqual([])
+  // exe: 0x435BB3 — the hand-detonate turns state 6 away.
+  expect(guided.detonate()).toBe(false)
+  // The next frame. exe: 0x4A8945 — the physics moves it once more, by the
+  // velocity the fuse's frame set; then the update's state 6 arm sets
+  // `[+0x31]` (0x43614C, table 0x436DA0 entry 6) and the walk deletes it
+  // (0x4A8985): its destructor bursts it where that move left it (0x433133).
+  frame()
+  expect(guided.live()).toBe(false)
+  expect(blasts()).toHaveLength(1)
+  const at = (blasts()[0] as { at: { x: number; y: number; z: number } }).at
+  expect(at.x).toBeCloseTo(fused.x + fused.vx, 6)
+  expect(at.y).toBeCloseTo(fused.y + fused.vy, 6)
+  expect(at.z).toBeCloseTo(fused.z + fused.vz, 6)
+  expect(Math.hypot(at.x - fused.x, at.y - fused.y, at.z - fused.z)).toBeCloseTo(LAUNCH_SPEED, 6)
+})
+
 test('R1 the stick turns it by half its bytes: +Y/2 on the pitch, −X/2 on the yaw', { tag: '@nodata' }, () => {
   // exe: weapons/missiles.md, frontend/analog-input.md, 0x4947FB..0x494831 —
   // each byte halved, rounded toward zero; 0x494900..0x494915 the
@@ -345,7 +495,9 @@ test('the nose never goes vertical: the turn that would take it there is refused
 
 test('it goes off by itself after 750 frames — and up to seven more', { tag: '@nodata' }, () => {
   // exe: weapons/missiles.md, 0x436AB0 — state 6 once the timer is past
-  // [+0xB8], row +0x18 plus `rand & 7`.
+  // [+0xB8], row +0x18 plus `rand & 7`: on frame fuse + 1. The update after
+  // that finishes it — state 6's arm sets `[+0x31]` (0x43614C) and the walk
+  // deletes it (0x4A8985) — so it is gone on frame fuse + 2.
   for (const [roll, jitter] of [
     [0, 0],
     [0.999, FUSE_JITTER]
@@ -354,7 +506,7 @@ test('it goes off by itself after 750 frames — and up to seven more', { tag: '
     const { guided, frame, blasts } = rig([pig], { roll })
     guided.launch(pig, AIM_45)
     const frames = flyOut(frame, () => guided.live(), 2000)
-    expect(frames).toBe(FUSE_FRAMES + jitter + 1)
+    expect(frames).toBe(FUSE_FRAMES + jitter + 2)
     // exe: 0x433133 — effect 0x48.
     expect(blasts()).toEqual([expect.objectContaining({ effect: GUIDED_EFFECT_ID })])
   }
