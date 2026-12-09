@@ -77,9 +77,21 @@
   it. `weapons/laid-mine-draw.md`, 0x431F8A, 0x4D9680, 0x45E3D3;
   `lib/game/ammo.ts` `PROJECTILE_MODEL`, `three/mineArt.ts`. `[exe]` It lays
   the projectiles' shadow, 72 across ([shadow.md](shadow.md)).
-- **A tile is two triangles**, split along (col+1,row)–(col,row+1) — the same
-  diagonal the mesh uses, so collision and visuals are one surface.
-  `TerrainQuery.patch`. `[exe]`
+- **A tile is two triangles**, split along the diagonal from its low corner
+  to its far one, (x0, z0)–(x0 + 512, z0 + 512), for the height, the sphere's
+  contact and the drawn mesh alike, so collision and visuals are one surface.
+  The sampler counts its rows down z, so its `(col+1,row)–(col,row+1)` is that
+  diagonal in the world (`terrain/height.md`, 0x4A5140, the compare at
+  0x4A51B1: the alongZ half strictly where `tx < tz`); the heightfield's
+  sphere test cuts V0–V3 (`movement/heightfield-sphere.md`, 0x40C420); the
+  library's cell is emitted A B C, C D A from the far record and the low one
+  (`terrain/notes.md`, 0x1000A910, 0x10003877, 0x1000396D). `TerrainQuery.patch`,
+  `lib/game/sphereGround.ts`, `TILE_TRIANGLES` in `three/terrain.ts`; specs
+  `unit/tileDiagonal.spec.ts`, `e2e/002/tile-diagonal.spec.ts` (every shipped
+  map's height inside its tiles against the sampler's port) and
+  `e2e/002/tile-diagonal-paint.spec.ts` (the picture). The remake cut the other
+  way until #491: the world had been mirrored when the split was chosen.
+  `[exe]`
 - **`MapTileSlip` is not slip**: it is which half or diagonal of a wall tile is
   solid, read by `Map::IsBlocked` (0x4a7000) and by no other reader of that
   byte. `[exe]`

@@ -287,10 +287,9 @@ settle frame, the world's edge),
   a probe asks the ground at a whole x and z").
 - `[gap]` **…and its height is taken as a whole number** (0x49E52E), the
   integer sums of `Map::SampleHeight` (0x4A5140, `lib/game/mapCells.ts`
-  `sampleHeight`); the remake asks its own plane, which splits a tile along
-  the other diagonal from the sampler (#491), so the two differ inside a tile
-  by far more than a whole step. Taken whole once the ground is the
-  sampler's (#518, after #491).
+  `sampleHeight`); the remake asks its own plane — the sampler's triangles
+  since #491, in real numbers rather than the sampler's floored sums, so the
+  two differ by under 4 of the exe's units. Taken whole in #518.
 
 ## The hull leans with the ground
 

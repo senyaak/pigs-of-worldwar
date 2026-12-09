@@ -268,6 +268,8 @@ export interface DebugHooks {
   mineGround(): { col: number; row: number }[]
   /** Where a tile's four corners land in the picture, in clip space. */
   tileOnScreen(col: number, row: number): { x: number; y: number; z: number }[] | null
+  /** Where points of the game's space land in the picture, in clip space. */
+  groundOnScreen(points: { x: number; y: number; z: number }[]): { x: number; y: number; z: number }[]
   /** Make the acting pig this class. */
   asClass(pigClass: number): void
   /** How many pairs of BOOTS are drawn — the renderer's word that a `remains`

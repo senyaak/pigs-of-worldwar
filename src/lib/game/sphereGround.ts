@@ -109,9 +109,11 @@ export function touchGround(query: TerrainQuery, centre: Point, radius: number):
       const corners = query.tileCorners((i + 0.5) * TILE_STEP, (j + 0.5) * TILE_STEP)
       if (corners === null) continue
       const { low, alongX, alongZ, far } = corners
+      // Cut along low–far, V0–V3: `V2 V0 V3` first, then `V1 V0 V3`
+      // (0x40C4DD..0x40C628, 0x40C62D, 0x40DCEA).
       for (const [a, b, c] of [
-        [low, alongX, alongZ],
-        [far, alongZ, alongX]
+        [alongX, low, far],
+        [alongZ, low, far]
       ]) {
         const near = nearestOnTriangle(centre, a, b, c)
         const gap = sub(centre, near.point)

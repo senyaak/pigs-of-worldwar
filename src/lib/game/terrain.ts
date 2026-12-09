@@ -315,9 +315,16 @@ export interface TileCorners {
 interface Patch {
   tx: number
   tz: number
-  near: Half
-  far: Half
+  /** The half with `tx > tz`: low, alongX, far. */
+  xSide: Half
+  /** The half with `tx < tz`: low, alongZ, far. */
+  zSide: Half
 }
+
+/** The half of a tile a point is on: the exe's sampler takes the `alongZ`
+ * half only strictly off the diagonal, `tx < tz` (0x4A51B1, `jge` to the
+ * other plane); on it the two planes agree. */
+const halfOf = (patch: Patch): Half => (patch.tx < patch.tz ? patch.zSide : patch.xSide)
 
 export class TerrainQuery {
   private readonly minX: number
@@ -393,11 +400,14 @@ export class TerrainQuery {
    * planes. Slopes are per unit of `tx` (running +x) and `tz` (running +z);
    * `origin` is the elevation those slopes start from.
    *
-   * The original's sampler (`Map::SampleHeight`, VA 0x4a5140) splits every
-   * tile along (col+1,row)-(col,row+1) — the same diagonal the ground mesh
-   * is built with, so the surface a pig walks on is exactly the one it is
-   * standing on visually. A bilinear patch is NOT that shape and pops along
-   * the edge.
+   * The original's sampler (`Map::SampleHeight`, 0x4A5140,
+   * `terrain/height.md`) splits every tile along the diagonal from its low
+   * corner to its far one, (x0, z0)–(x0 + 512, z0 + 512): it counts its rows
+   * down z, so its `(col+1,row)-(col,row+1)` is that diagonal in the world.
+   * The ground mesh is cut along the same one (0x1000A910,
+   * `terrain/notes.md`), so the surface a pig walks on is exactly the one it
+   * is standing on visually. A bilinear patch is NOT that shape and pops
+   * along the edge.
    */
   private patch(x: number, z: number): Patch | null {
     const col = Math.floor((x - this.minX) / BLOCK_SPAN)
@@ -415,20 +425,25 @@ export class TerrainQuery {
     const cz = clampIndex(Math.floor(fz), VERTS_PER_SIDE - 2)
     const h = (r: number, c: number): number =>
       block.heights[r * VERTS_PER_SIDE + c] * HEIGHT_SCALE
-    const half = (far: boolean): Half => {
-      const corner = far ? h(cz + 1, cx + 1) : h(cz, cx)
-      const alongX = far ? corner - h(cz + 1, cx) : h(cz, cx + 1) - corner
-      const alongZ = far ? corner - h(cz, cx + 1) : h(cz + 1, cx) - corner
-      return { origin: far ? corner - alongX - alongZ : corner, alongX, alongZ }
+    // Both halves start at the low corner and end at the far one; the third
+    // corner is the one along x or the one along z.
+    const low = h(cz, cx)
+    const far = h(cz + 1, cx + 1)
+    const xCorner = h(cz, cx + 1)
+    const zCorner = h(cz + 1, cx)
+    return {
+      tx: fx - cx,
+      tz: fz - cz,
+      xSide: { origin: low, alongX: xCorner - low, alongZ: far - xCorner },
+      zSide: { origin: low, alongX: far - zCorner, alongZ: zCorner - low }
     }
-    return { tx: fx - cx, tz: fz - cz, near: half(false), far: half(true) }
   }
 
   private elevation(x: number, z: number): number {
     const patch = this.patch(x, z)
     if (!patch) return 0
     const { tx, tz } = patch
-    const half = tx + tz < 1 ? patch.near : patch.far
+    const half = halfOf(patch)
     return half.origin + half.alongX * tx + half.alongZ * tz
   }
 
@@ -445,7 +460,7 @@ export class TerrainQuery {
   normal(x: number, z: number): { x: number; y: number; z: number } {
     const patch = this.patch(x, z)
     if (!patch) return { x: 0, y: -1, z: 0 }
-    const half = patch.tx + patch.tz < 1 ? patch.near : patch.far
+    const half = halfOf(patch)
     // elevation = origin + alongX·tx + alongZ·tz, with tx running +x and tz
     // running +z — `patch` measures both fractions the way the vertex grid
     // grows. Game height is -elevation, so both derivatives flip sign, and
@@ -465,8 +480,8 @@ export class TerrainQuery {
   /**
    * The four corners of the tile (x, z) falls in, in GAME space (Y down):
    * `low` at its least x and z, `alongX` and `alongZ` one tile along each,
-   * `far` across. `patch` cuts it along `alongX`–`alongZ` into the halves
-   * `low alongX alongZ` and `far alongZ alongX` — the surface `height` gives.
+   * `far` across. `patch` cuts it along `low`–`far` into the halves
+   * `low alongX far` and `low alongZ far` — the surface `height` gives.
    * Null off the map.
    */
   tileCorners(x: number, z: number): TileCorners | null {
