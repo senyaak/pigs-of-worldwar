@@ -9,7 +9,7 @@ import type { Outcome } from '../actuator'
 import { passOrder } from '../orders'
 import type { Order } from '../orders'
 import type { BattleCore } from './core'
-import { factsFor } from './machineFacts'
+import { detonatorShot, factsFor } from './machineFacts'
 
 /**
  * **PICK UP A DECISION THAT HAS COME BACK** — the second half of the ask
@@ -62,7 +62,9 @@ export const takeAnswer = (core: BattleCore, pig: Pig, step: number): void => {
 /**
  * **How long the seat mulls before the next ask**, after the last order.
  *
- * - None while the machine's own grenade is live (`AI_FUSE_SECONDS`).
+ * - None while the machine's own grenade is live (`AI_FUSE_SECONDS`): a
+ *   shot parked on its pig that its second press can set off
+ *   (lib/game/battle/machineFacts.ts, `detonatorShot`).
  * - None after a walk that ended well: a route is ONE plan, and it chains
  *   into the next corner with no mull at all.
  * - None after a frame of the step back: the exe's arm answers its word once
@@ -158,16 +160,17 @@ export const machineStep = (core: BattleCore, acting: Pig, delta: number): void 
     // runs, the world moves and the frame draws. A local brain never
     // reaches this branch at all; it answers on the step it was asked.
     takeAnswer(core, acting, delta)
-  } else if (state.spent && grenades.thrown() === 0) {
+  } else if (state.spent && detonatorShot(grenades, acting) === null) {
     // **THE WEAPON HAS SPENT THE TURN: the seat is DONE.** Without this
     // the mull ran on through the blow's own beat and the brain started
     // a plan it could never finish — telemetry caught NOBBY, throw
     // detonated, deciding `turnTo` a second later and spinning on the
     // spot until the handover ("крутился на месте"). The one exception
-    // is a THROWN grenade still live: the fire key is the detonator and
-    // the decision to press it is still owed.
+    // is a shot PARKED on the pig that its second press can set off: the
+    // decision to press it is still owed (0x449E40, `detonatorShot`) —
+    // and only that one, not whatever is in the air.
     state.mullSeconds = 0
-  } else if ((state.mullSeconds += delta) >= mullBefore(state.lastOrder, actuator.outcome(), grenades.thrown() > 0)) {
+  } else if ((state.mullSeconds += delta) >= mullBefore(state.lastOrder, actuator.outcome(), detonatorShot(grenades, acting) !== null)) {
     const facts = factsFor(core, acting)
     brain.ask(facts)
     takeAnswer(core, acting, delta)

@@ -8,6 +8,8 @@ import { cornerOf as recordCorner } from '../searchMarks'
 import { drowns } from '../drowning'
 import type { Pig } from '../game'
 import { blastRange, lobOf } from '../grenade'
+import type { Lobbed } from '../grenade'
+import type { Lobs } from '../lobs'
 import { isDead, maxHealthFor } from '../health'
 import { SKILL } from '../skills'
 import { walkGrantFor } from '../walkGrant'
@@ -68,6 +70,27 @@ const mountsOf = (core: BattleCore): MountFact[] =>
       }
     ]
   })
+
+/**
+ * **The shot the computer's second press can set off**: the one parked on
+ * its pig, when that shot carries its row's hand-detonate flag
+ * (`Lob.handDetonate`), which a douse clears. With no shot
+ * parked, or one without the flag, the second press 0x449E40 answers 0
+ * (`ai/executor-arms.md` § 0x449E40: the second press). So it follows the
+ * POINTER, as the player's press does (0x494829, `Lobs.parked`), and not what
+ * is in the air: an AIRBURST's five sub-shells falling with nothing parked
+ * owe no press. Null when there is none.
+ */
+export const detonatorShot = (grenades: Lobs, pig: Pig): Lobbed | null => {
+  const shot = grenades.parkedShot(pig.id)
+  if (shot === null || shot.doused) return null
+  const row = lobOf(shot.skill)
+  if (row === null) {
+    console.warn(`machineFacts: a parked shot of skill ${shot.skill} has no row`)
+    return null
+  }
+  return row.handDetonate ? shot : null
+}
 
 /** What the machine is told when it is asked. */
 export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
@@ -189,28 +212,31 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
       swimming: state.loco.swimming,
       swims: !drowns(acting.pigClass),
       players: game.playerCount,
-      // The machine's own live grenade: the newest lob while any
-      // THROWN one is live — planted charges are not it, and must
-      // never be detonated from beside (lib/game/lobs.ts).
+      // The machine's own shot its second press can set off — the parked
+      // one, measured where IT is (0x449E94..0x449EFC), not the camera's
+      // newest. Planted charges are never it (lib/game/lobs.ts `parked`).
       thrown: (() => {
-        if (grenades.thrown() === 0) return null
-        const head = grenades.head()
-        return head === null
-          ? null
-          : {
-              x: head.x,
-              z: head.z,
-              resting: head.resting,
-              // How fast it still moves: the brain's own "it is down"
-              // bar (lib/game/grunt.ts, SETTLED) — the draw flag's bar
-              // is so low a missed throw rolled until its fuse blew it
-              // (telemetry, GINGER 2026-08-24).
-              speed: Math.hypot(head.vx, head.vy, head.vz),
-              age: head.age,
-              // The blast's outer edge — what the dumbest detonation
-              // window is as wide as (lib/game/grunt.ts).
-              rim: blastRange(lobOf(head.skill) ?? lobOf(SKILL.GRENADE)!)
-            }
+        const shot = detonatorShot(grenades, acting)
+        if (shot === null) return null
+        const row = lobOf(shot.skill)
+        if (row === null) {
+          console.warn(`machineFacts: a parked shot of skill ${shot.skill} has no row`)
+          return null
+        }
+        return {
+          x: shot.x,
+          z: shot.z,
+          resting: shot.resting,
+          // How fast it still moves: the brain's own "it is down"
+          // bar (lib/game/grunt.ts, SETTLED) — the draw flag's bar
+          // is so low a missed throw rolled until its fuse blew it
+          // (telemetry, GINGER 2026-08-24).
+          speed: Math.hypot(shot.vx, shot.vy, shot.vz),
+          age: shot.age,
+          // The blast's outer edge — what the dumbest detonation
+          // window is as wide as (lib/game/grunt.ts).
+          rim: blastRange(row)
+        }
       })(),
       // …and a PLANTED one: live but not thrown — the newest lob is it,
       // because planting is the only other way a lob gets made.

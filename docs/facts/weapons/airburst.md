@@ -51,7 +51,12 @@
   that shell, which has no flag and is no steered shot, so nothing goes off
   and the pig's controls are not reached (0x494839, 0x494872).
   `parked` in `lobs.ts`, read by `attack.ts`, `battle/firing.ts` and
-  `battle/aftermathBeat.ts`; `unit/pressNoShotParked.spec.ts`.
+  `battle/aftermathBeat.ts`; `unit/pressNoShotParked.spec.ts`. The ARMED
+  control set, in which FIRE goes to the shot, follows the same pointer
+  (`battle/view.ts`): not armed while the sub-shells fall with nothing
+  parked, armed while a doused grenade still parked sinks
+  (`unit/armedParkedShot.spec.ts`). What the computer's second press does
+  with it is [../computer-aim.md](../computer-aim.md) § The second press.
 - `[gap]` **A charge the pig planted is not counted as parked.** The fire arm
   parks a laid charge on the pig too, and a parked shot that is not steered
   turns a press away before the pig's controls (0x494872); whether the

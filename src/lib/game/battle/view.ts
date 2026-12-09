@@ -62,10 +62,14 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
     // …and a let-go JETPACK pilot under its canopy: the walk keys and the
     // stick drift it (0x494945, lib/game/canopySteer.ts).
     steering: guided.live() || homingAim.open() || jetpack.steerable(),
-    // Something is still LIVE, and a second press of fire sets it off where
-    // it lies — "пока граната летит, не могу взорвать её."
+    // A shot is PARKED on the pig, and a second press of fire goes to it —
+    // "пока граната летит, не могу взорвать её." The pointer and not what is
+    // in the air: the battle input handler hands the press to the parked
+    // shot and, with that nil, to the pig's own controls (0x494829,
+    // lib/game/lobs.ts `parked`) — an AIRBURST's sub-shells falling with
+    // nothing parked are not armed, a sinking grenade still parked is.
     // …and so does a JETPACK being ridden: the press lets go of it.
-    armed: grenades.thrown() > 0 || jetpack.bailable(),
+    armed: grenades.parked(game.currentPig.id) || jetpack.bailable(),
     // …and the beat at the END of a turn takes control away too: mode 13 is
     // not a mode anybody drives in (lib/game/walkAway.ts). So does a turn a
     // weapon has SPENT: the blow is over, the handover has not happened yet,
