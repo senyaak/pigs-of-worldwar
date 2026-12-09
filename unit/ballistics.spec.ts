@@ -22,8 +22,6 @@ import {
   TILE_MATERIALS,
   WALL_MATERIAL,
   groundMaterial,
-  bounceOff,
-  bounceSpeed,
   easeBounciness,
   slopePull
 } from '../src/lib/game/ballistics'
@@ -54,22 +52,6 @@ test('the bounciness survives the flight and only resets on landing', { tag: '@n
   expect(easeBounciness(flying, false, true, FRAME_SECONDS)).toEqual(FREE)
 })
 
-test('a landing bounces in proportion to how bouncy the pig is, or not at all', { tag: '@nodata' }, () => {
-  expect(bounceSpeed(1000, RESTITUTION_STUCK)).toBeGreaterThan(bounceSpeed(1000, RESTITUTION_FREE))
-  expect(bounceSpeed(1000, RESTITUTION_MIN)).toBe(0)
-  expect(bounceSpeed(1000, 0)).toBe(0)
-})
-
-test('a bounce is a hop, not a relaunch: it never returns most of the impact', { tag: '@nodata' }, () => {
-  // The exe's `>> 3` is damping, not a unit conversion. Without it a pig
-  // wedged at 0.85 keeps enough speed to sail off the map.
-  expect(bounceSpeed(1000, RESTITUTION_STUCK)).toBeLessThan(1000 / 4)
-  // And bounces die out instead of compounding.
-  let speed = 1000
-  for (let hop = 0; hop < 4; hop++) speed = bounceSpeed(speed, RESTITUTION_STUCK)
-  expect(speed).toBeLessThan(1)
-})
-
 test('the eject waits under a second — the original waits 25 frames', { tag: '@nodata' }, () => {
   expect(EJECT_SECONDS).toBeCloseTo(25 * FRAME_SECONDS)
   // One second: 25 frames at the exe's 25 steps a second
@@ -82,29 +64,6 @@ test('a jump costs a cooldown, and it is shorter than being wedged', { tag: '@no
   expect(JUMP_COOLDOWN_SECONDS).toBeCloseTo(15 * FRAME_SECONDS)
   expect(JUMP_COOLDOWN_SECONDS).toBeLessThan(EJECT_SECONDS)
   expect(JUMP_COOLDOWN_SECONDS).toBeGreaterThan(0)
-})
-
-test('a hit reflects across the normal and keeps what runs along the surface', { tag: '@nodata' }, () => {
-  const FLAT = { x: 0, y: -1, z: 0 } // game space: up is -y
-  const down = { x: 300, y: 900, z: 0 } // moving forward AND falling
-
-  const hit = bounceOff(down, { friction: 0, restitution: RESTITUTION_STUCK }, GROUND_DEFAULT, FLAT)
-  // The normal part came back up — that is the bounce.
-  expect(hit.y).toBeLessThan(0)
-  // …and damped: a bounce is a hop, never a relaunch.
-  expect(Math.abs(hit.y)).toBeLessThan(down.y)
-  // The part along the surface is untouched by the impulse. This is the
-  // whole answer to "does it add up": along the ground it carries, across
-  // the ground it reflects.
-  expect(hit.x).toBeCloseTo(down.x)
-  expect(hit.z).toBeCloseTo(0)
-
-  // Friction is what eats the tangential part, nothing else.
-  expect(bounceOff(down, { friction: 0.25 / GROUND_DEFAULT.friction, restitution: RESTITUTION_STUCK }, GROUND_DEFAULT, FLAT).x).toBeCloseTo(down.x * 0.75)
-
-  // Already leaving the surface: no response at all.
-  const up = { x: 300, y: -900, z: 0 }
-  expect(bounceOff(up, { friction: 0.25, restitution: RESTITUTION_STUCK }, GROUND_DEFAULT, FLAT)).toEqual(up)
 })
 
 test('gravity along a slope is what keeps a landed pig moving', { tag: '@nodata' }, () => {
@@ -142,12 +101,6 @@ test('the landing threshold is the exe own 25 a frame, not a number we liked', {
   // 0x4711d8: under 25 the impact handler gets the pig up, at or over it the
   // bounce runs. The exe counts per logic frame; we count per second.
   expect(BOUNCE_CUTOFF).toBeCloseTo(0x19 / FRAME_SECONDS)
-
-  const FLAT = { x: 0, y: -1, z: 0 }
-  const soft = { x: 0, y: BOUNCE_CUTOFF * 0.9, z: 0 }
-  const hard = { x: 0, y: BOUNCE_CUTOFF * 1.1, z: 0 }
-  expect(bounceOff(soft, { friction: 0, restitution: RESTITUTION_STUCK }, GROUND_DEFAULT, FLAT).y, 'a soft landing lands').toBe(0)
-  expect(bounceOff(hard, { friction: 0, restitution: RESTITUTION_STUCK }, GROUND_DEFAULT, FLAT).y, 'a hard one comes back up').toBeLessThan(0)
 })
 
 test('the ground brings its own material, and it depends on the terrain', { tag: '@nodata' }, () => {

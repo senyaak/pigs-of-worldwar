@@ -42,7 +42,9 @@ const SPEED = flingSpeed(GRENADE_FORCE, 1)
  */
 function flown(query: TerrainQuery, v: Velocity): { touchdown: number; rest: number } {
   const s: LocomotionState = createLocomotion(query, 0, 0, 0)
-  s.airborne = { ...v, bouncing: true, pushIn: null }
+  // A throw: every one enters the exe's FLYING state (lib/game/tumble.ts), the
+  // one whose contacts bounce; a plain fall lands dead (0x47095c).
+  s.airborne = { ...v, bouncing: true, pushIn: null, hurled: true }
   let touchdown: number | null = null
   for (let frame = 0; frame < 1200 && s.airborne; frame++) {
     updateLocomotion(s, query, { walk: 0, turn: 0, jump: false }, STEP_SECONDS)
