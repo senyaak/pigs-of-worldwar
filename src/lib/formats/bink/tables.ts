@@ -10,7 +10,7 @@
 // out of the DLL the player owns, so nothing of RAD's is redistributed.
 //
 // Where each table sits in the DLL, and the checks that prove it is that
-// table, are `pigmap/bink-tables.md` and its script `pigmap/bink_tables.py`
+// table, are `pigmap/bink.md` § The tables and its script `pigmap/bink.py tables`
 // [measured]. The offsets are FILE offsets; the DLL's sections are stored
 // at their virtual addresses less the image base, so each is also its RVA.
 
@@ -38,10 +38,10 @@ export interface BinkTables {
   bandEdges: Uint32Array
 }
 
-/** The install's `binkw32.dll`, by its size (pigmap/bink-tables.md). */
+/** The install's `binkw32.dll`, by its size (pigmap/bink.md § The tables). */
 const DLL_BYTES = 172_032
 
-// File offsets, pigmap/bink-tables.md [measured].
+// File offsets, pigmap/bink.md § The tables [measured].
 const TREE_LENGTHS = 0x1ef2c
 const TREE_CODES = 0x1f02c
 const PATTERNS = 0x1e140
