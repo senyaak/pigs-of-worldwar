@@ -180,6 +180,19 @@ export interface DebugParts {
   hurtSmoke: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number; width: number }[]
   /** Every pig still smoking, and the exe frames it has left (lib/game/hurtSmoke.ts). */
   smoking: () => { pig: number; left: number }[]
+  /** Lay the fire-rain droplets' flames out as they are, or as if none were up:
+   * in a pause, the same frozen world with them and without them
+   * (three/dropletFlames.ts). */
+  paintDropletFlame: (live: boolean) => void
+  /** …and where each of their particles was last drawn, WORLD space, with its
+   * age, drawn width and the colour it was drawn in, 0..1
+   * (e2e/002/droplet-flame.spec.ts). */
+  dropletFlame: () => { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
+  /** Let a fire-rain droplet go from no hand, a little over the ground at this
+   * point, as a shell or a fire bomb sows one (lib/game/lobs.ts, `Lobs.drop`):
+   * nothing a player holds sows one yet (docs/facts/weapons/fire-rain-droplet.md).
+   * Its id, or null when the row is missing. */
+  sowDroplet: (x: number, z: number) => number | null
   /** What the map SCRIPT is still holding back, and what is in the air. */
   script: () => { absent: number[]; falling: number }
   /** How many bullets are in flight. */
@@ -588,6 +601,11 @@ export function exposeBattleDebug(parts: DebugParts): void {
       paintHurtSmoke: (live) => parts.paintHurtSmoke(live),
       hurtSmoke: () => parts.hurtSmoke(),
       smoking: () => parts.smoking(),
+      /** The fire-rain droplets' flames, effect 0x23 (lib/game/dropletFlame.ts),
+       * and a droplet sown to burn one. */
+      paintDropletFlame: (live) => parts.paintDropletFlame(live),
+      dropletFlame: () => parts.dropletFlame(),
+      sowDroplet: (x, z) => parts.sowDroplet(x, z),
       /** The records still off the map, and how many crates are coming down
        * under a canopy right now (lib/game/script.ts). */
       script: () => parts.script(),

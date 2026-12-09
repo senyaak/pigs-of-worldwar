@@ -119,6 +119,15 @@ export interface DebugHooks {
   /** Every pig still smoking, by id, and the exe frames it has left
    * (lib/game/hurtSmoke.ts). */
   smoking(): { pig: number; left: number }[]
+  /** Lay the fire-rain droplets' flames out as they are, or as if none were up
+   * (three/dropletFlames.ts). */
+  paintDropletFlame(live: boolean): void
+  /** Each of their particles as last drawn: WORLD space, with its age, drawn
+   * width and the colour it was drawn in, 0..1 (three/dropletFlames.ts). */
+  dropletFlame(): { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
+  /** Let a fire-rain droplet go a little over the ground at this point, from no
+   * hand (lib/game/lobs.ts, `Lobs.drop`): its id, or null with no row. */
+  sowDroplet(x: number, z: number): number | null
   /** What the map script is still holding back, and what is in the air. */
   script(): { absent: number[]; falling: number }
   /** How many bullets are in flight (three/shots.ts). */
