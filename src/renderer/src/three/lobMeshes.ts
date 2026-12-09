@@ -10,11 +10,9 @@ import type { LobShot } from '../../../lib/game/snapshot'
 export type LiveLob = Pick<LobShot, 'id' | 'skill'>
 
 export interface LobMeshes {
-  /** Line the pool up with this frame's list, before any `at`. */
-  sync(live: readonly LiveLob[]): void
-  /** The mesh for the i-th live lob, made on demand. Null until its model has
-   * arrived. */
-  at(i: number, skill: LiveLob['skill'] | null): THREE.Mesh | null
+  /** The mesh on the scene for each of this frame's live lobs, in the list's
+   * order — made on demand, and null for one whose model has not arrived. */
+  sync(live: readonly LiveLob[]): (THREE.Mesh | null)[]
   /** Every mesh on the scene. */
   all(): THREE.Mesh[]
   clear(): void
@@ -38,22 +36,24 @@ export function createLobMeshes(
     meshes.length = 0
   }
 
+  const at = (i: number, skill: LiveLob['skill'] | null): THREE.Mesh | null => {
+    while (meshes.length <= i) meshes.push(null)
+    if (meshes[i]) return meshes[i]
+    const mesh = make(skill)
+    if (!mesh) return null
+    mesh.scale.setScalar(MODEL_SCALE)
+    root.add(mesh)
+    meshes[i] = mesh
+    return mesh
+  }
+
   return {
     sync(live) {
       // Index-aligned with the engine's list, and a splice shifts everything
       // after it, so the simplest correct thing is to rebuild rather than track
       // identities: there is never more than a handful in the air.
       if (meshes.length > live.length) clear()
-    },
-    at(i, skill) {
-      while (meshes.length <= i) meshes.push(null)
-      if (meshes[i]) return meshes[i]
-      const mesh = make(skill)
-      if (!mesh) return null
-      mesh.scale.setScalar(MODEL_SCALE)
-      root.add(mesh)
-      meshes[i] = mesh
-      return mesh
+      return live.map((shot, i) => at(i, shot.skill))
     },
     all: () => meshes.flatMap((mesh) => (mesh ? [mesh] : [])),
     clear

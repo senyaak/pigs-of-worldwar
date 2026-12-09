@@ -221,14 +221,14 @@ export function createGrenadeArt(
 
   return {
     draw(live, delta, where) {
-      meshes.sync(live)
+      const drawing = meshes.sync(live)
       standing.length = 0
       alight.clear()
       for (let i = 0; i < live.length; i++) {
         const shot = live[i]
         // What FLIES is not always what was in the hand — a bazooka's rocket is
         // `WE_BAZZ` and the launcher stays with the pig (lib/game/ammo.ts).
-        const mesh = meshes.at(i, shot.skill)
+        const mesh = drawing[i]
         if (!mesh) continue
         mesh.visible = true
         const at = where(shot)
