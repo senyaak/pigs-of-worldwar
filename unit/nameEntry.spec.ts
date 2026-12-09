@@ -32,7 +32,10 @@ const at = (cursor: number): NameEntry => ({ name: '', cursor })
 test('the alphabet is the exe\'s own 42 characters', { tag: '@nodata' }, () => {
   expect(ALPHABET).toBe("ABCDEFGHIJKLMNOPQRSTUVWXYZ-*&'+,0123456789")
   expect(ALPHABET).toHaveLength(42)
-  expect(TEAM_NAME_MAX).toBe(11)
+  // exe: frontend/name-entry.md — record 18, PLEASE NAME YOUR TEAM, opens
+  // with the maximum at 13 (0x42CFBD in its arm 0x42CFB0); 11 is the level
+  // code's (0x42CE6E). Thirteen is what lets NAUGHTY PIGS, twelve, be typed.
+  expect(TEAM_NAME_MAX).toBe(13)
   expect(PIG_NAME_MAX).toBe(7)
 })
 
@@ -110,8 +113,8 @@ test('a place past the last letter lands on the last letter', { tag: '@nodata' }
 })
 
 test('the field pads the name out with dots', { tag: '@nodata' }, () => {
-  expect(padded('', TEAM_NAME_MAX)).toBe('...........')
-  expect(padded('TOMMY', TEAM_NAME_MAX)).toBe('TOMMY......')
+  expect(padded('', TEAM_NAME_MAX)).toBe('.............')
+  expect(padded('TOMMY', TEAM_NAME_MAX)).toBe('TOMMY........')
   expect(padded('TOOLONGANAME', 4)).toBe('TOOLONGANAME')
 })
 

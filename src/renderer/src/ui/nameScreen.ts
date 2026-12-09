@@ -96,7 +96,7 @@ const KEYPRESS = { name: 'CLICK1', gain: 0.4 }
 
 /**
  * fetext: record 15's title, and record 13's — the same kind-0 machine names
- * a TEAM (eleven letters) or a PIG (seven, 0x42CEB7's own max). Which is
+ * a TEAM (thirteen letters, 0x42CFBD) or a PIG (seven, 0x42CEB7's own max). Which is
  * `use`'s to say; the buffer starts empty either way, the exe's own.
  */
 const TITLES = { team: 57, pig: 52 } as const
