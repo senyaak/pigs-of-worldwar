@@ -137,7 +137,10 @@ shipped POGs).
     middle is the body's own point, `originY` (`lib/game/body.ts`), the
     remake's convention for where a blow meets a pig. A pig inside a mount,
     in disguise, gone, or a corpse whose dying plays is out of the physics
-    and touches nothing (0x406A3C);
+    and touches nothing (0x406A3C), so a carrier never picks up a pig
+    sitting in a building (`objects/building-to-vehicle.md` § A carrier's
+    pick-up never takes a pig inside; spec "…and a CARRIER never picks up a
+    pig sitting in a building");
   - **a crate is its record's box**, turned as its record is, and met where
     it now is, one still under its canopy higher up (the loader's tail,
     0x4A6245 → 0x4AA830, resized by 0x405650 at 0x4AA990;

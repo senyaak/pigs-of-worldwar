@@ -21,6 +21,7 @@ import { TURN_SPEED, createLocomotion } from '../src/lib/game/locomotion'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { driveHull } from '../src/lib/game/battle/hull'
+import { hullOthers } from '../src/lib/game/battle/bodies'
 import { leanHulls } from '../src/lib/game/battle/lean'
 import { WORLD_LIMIT } from '../src/lib/game/terrain'
 import type { BattleCore } from '../src/lib/game/battle/core'
@@ -1587,11 +1588,16 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
    * ahead, its driver inside — the battle as `driveHull` sees it. */
   const scene = (
     name: 'TANK' | 'CARRY',
-    side: 'mine' | 'theirs'
+    side: 'mine' | 'theirs',
+    seated: 'standing' | 'inTent' = 'standing'
   ): { core: BattleCore; hull: Building; driver: Pig; victim: Pig; heard: BattleEvent[]; flung: Pig['id'][] } => {
     const query = flat()
     const box = name === 'TANK' ? { x: 640, y: 384, z: 384 } : { x: 768, y: 384, z: 512 }
     const objects = [{ id: 7, name, x: 0, y: 0, z: 0, yaw: 0, shape: 0, box, contents: null } as unknown as MapObject]
+    // A TENT_S where the pig stands, for a pig that sits in it.
+    if (seated === 'inTent') {
+      objects.push({ id: 8, name: 'TENT_S', x: 0, y: 0, z: 1500, yaw: 0, shape: 0, box: { x: 400, y: 300, z: 400 }, contents: null } as unknown as MapObject)
+    }
     const game = new Game({
       players: [
         { name: 'A', pigNames: ['driver', 'chum'] },
@@ -1612,6 +1618,10 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
     indoors.driveTo(hull, setDownInPlace(hull, () => 0), [])
     obstacles.moveTo(hull.id, colliderBox(hull))
     indoors.seat(driver, hull, createLocomotion(query, driver.position.x, driver.position.z, driver.heading))
+    if (seated === 'inTent') {
+      const tent = indoors.all()[1]
+      indoors.seat(victim, tent, createLocomotion(query, victim.position.x, victim.position.z, victim.heading))
+    }
     const heard: BattleEvent[] = []
     const flung: Pig['id'][] = []
     const core = {
@@ -1686,6 +1696,23 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
     expect(driveToTouch(core, hull, driver).undone).toBe(true)
     expect(core.indoors.inside(victim)).toBe(null)
     expect(victim.health).toBe(health)
+    expect(flung).toEqual([])
+  })
+
+  test('R1: …and a CARRIER never picks up a pig sitting in a building', { tag: '@nodata' }, () => {
+    // exe: objects/building-to-vehicle.md § A carrier's pick-up never takes a
+    // pig inside — a seated pig's body carries bit 0 of `[body+0x44]`
+    // (0x46A3F4, 0x47D717..0x47D723), which keeps it out of every sweep
+    // (0x406A3F), so no hull's contact reaches it and the pick-up 0x4781F3
+    // never runs for it.
+    const { core, hull, driver, victim, flung } = scene('CARRY', 'mine', 'inTent')
+    const tent = core.indoors.inside(victim)
+    expect(tent).not.toBe(null)
+    expect(hullOthers(core).pigs.map((one) => one.id)).not.toContain(victim.id)
+    // Driven at the tent the chum sits in, the carrier stops at the tent's box
+    // and the chum stays in it.
+    expect(driveToTouch(core, hull, driver).undone).toBe(true)
+    expect(core.indoors.inside(victim)).toBe(tent)
     expect(flung).toEqual([])
   })
 
