@@ -8,7 +8,8 @@ import { HULL_SHAPES } from '../vehicles'
 import type { HullContact } from '../hullBody'
 import { leanDriven, leanDrivenTo } from '../hullLean'
 import { colliderBox } from '../hullCollider'
-import { setDownBody } from '../hullSetDown'
+import { setDownBody, setDownGround } from '../hullSetDown'
+import { cellsOf } from '../mapCells'
 import type { Pig } from '../game'
 import type { Building } from '../indoors'
 import { createLocomotion } from '../locomotion'
@@ -48,6 +49,9 @@ export const driveHull = (
   // (lib/game/hullBody.ts)…
   const shape = HULL_SHAPES[driving.kind]
   const ground = (x: number, z: number): number => query.height(x, z)
+  // The set-down's probes stand on the exe's own whole ground (0x49E529,
+  // 0x49E52E); the lean's corners still ask the plane (lib/game/hullLean.ts).
+  const probed = setDownGround(cellsOf(query))
   const others = hullOthers(core)
   // …and the pigs it touched, with where it stood when it did: the touch that
   // takes the frame back is the one whose contacts reach the pigs' `OnHit`
@@ -75,7 +79,7 @@ export const driveHull = (
       // The height it is set down from is the one the frame began with: the
       // box has not moved yet (0x49E720 reads the body's own height).
       setDown: (x, z, heading) =>
-        setDownBody({ x, z, turn: hullTurn(heading) }, driving.lean, shape, ground, centre),
+        setDownBody({ x, z, turn: hullTurn(heading) }, driving.lean, shape, probed, centre),
       // …and LEANED there, before the box is tested again (0x49E808, then
       // 0x49E82A; lib/game/hullLean.ts).
       lean: (x, z, heading, from) => leanDrivenTo(from, { x, z, turn: hullTurn(heading) }, shape, ground, delta)

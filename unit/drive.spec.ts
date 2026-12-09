@@ -27,7 +27,8 @@ import { WORLD_LIMIT } from '../src/lib/game/terrain'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import { createIndoors } from '../src/lib/game/indoors'
 import type { Building } from '../src/lib/game/indoors'
-import { bodyOf, boxHeight, probesBody, setDownBody, setDownBox, setDownInPlace } from '../src/lib/game/hullSetDown'
+import { bodyOf, boxHeight, probesBody, setDownBody, setDownBox, setDownGround, setDownInPlace } from '../src/lib/game/hullSetDown'
+import { cellsOf } from '../src/lib/game/mapCells'
 import { mountCentre } from '../src/lib/game/mountCentre'
 import { colliderBox } from '../src/lib/game/hullCollider'
 import { PIG_BOX, hullBlocked, hullContacts, hullReach, hullTouches } from '../src/lib/game/hullBody'
@@ -927,7 +928,7 @@ test.describe('R1 OFF A DROP — the hull is set down, it never falls', () => {
     // Pointing north, at the ledge, then set down where it stands, as the
     // engine builds it (lib/game/engine.ts).
     indoors.driveTo(tank, { ...tank.box, turn: hullTurn(NORTH) }, [])
-    indoors.driveTo(tank, setDownInPlace(tank, ground), [])
+    indoors.driveTo(tank, setDownInPlace(tank, setDownGround(cellsOf(query))), [])
     obstacles.moveTo(tank.id, colliderBox(tank))
     // The driver stood on the high ground beside it, and climbed in.
     driver.position.y = ground(driver.position.x, driver.position.z)
@@ -954,7 +955,9 @@ test.describe('R1 OFF A DROP — the hull is set down, it never falls', () => {
    * foot, checking every frame that it stands exactly where its probes set it. */
   const driveOff = (one: Scene, past: number): { bottoms: number[]; lean: { pitch: number; roll: number } } => {
     const { core, tank, driver } = one
-    const ground = (x: number, z: number): number => core.query.height(x, z)
+    // The set-down's probes stand on the exe's whole ground (0x49E529,
+    // 0x49E52E; lib/game/hullSetDown.ts, `setDownGround`).
+    const ground = setDownGround(cellsOf(core.query))
     const height = boxHeight(tank.box)
     const bottoms: number[] = [tank.box.bottom]
     let last = { pitch: tank.lean.pitch, roll: tank.lean.roll }
@@ -1426,22 +1429,29 @@ test.describe("R1 R2 A HULL'S x, z AND HEIGHT ARE WHOLE NUMBERS", () => {
     const was = bodyOf(tank.box, shape)
     // The record's box is centred on 0, 384 high: the body 96 over its bottom.
     expect(was).toBe(96)
-    const ground = (x: number, z: number): number => query.height(x, z)
-    // Where the probes ask for the body, a frame's step on: −196.84375.
-    expect(probesBody({ x: 256, z: 32, turn: hullTurn(NORTH) }, LEVEL, shape, ground)).toBeCloseTo(-196.84375, 9)
+    const plane = (x: number, z: number): number => query.height(x, z)
+    // Where the plane would ask for the body, a frame's step on: −196.84375…
+    const at = { x: 256, z: 32, turn: hullTurn(NORTH) }
+    expect(probesBody(at, LEVEL, shape, plane)).toBeCloseTo(-196.84375, 9)
+    // …but the probes stand on the exe's whole ground (0x49E529, 0x49E52E),
+    // the sampler, whose products are each shifted down before the sum is
+    // doubled (terrain/height.md, 0x4A51E9, 0x4A51EC; 0x4A5227, 0x4A523E):
+    // under the probes at x = 432 it is 2·(100 + (1·432 >> 9)) = 200 on the
+    // near triangle and 2·(101 + (−1·80 >> 9)) = 200 on the far one, 100 of
+    // ours. So the probes ask for −196, whole already.
+    expect(probesBody(at, LEVEL, shape, setDownGround(cellsOf(query)))).toBe(-196)
     driveHull(core, driver, tank, frame)
     // In the exe's heights, twice ours (lib/game/terrain.ts, `HEIGHT_SCALE`
-    // 1, `toExeY`): from 192, below it (Y-down), w − asked = 585.6875, cut to
-    // 585, so the body is −393 of the exe's, −196.5 of ours — 0.34375 short,
-    // on the side it came from (a cut in our own units would give −196).
+    // 1, `toExeY`): from 192, below it (Y-down), w − asked = 584, so the body
+    // is −392 of the exe's, −196 of ours — where the probes asked, not the
+    // −196.5 the plane's −196.84375 would be cut to.
     expect(tank.box.z).toBe(32)
-    expect(bodyOf(tank.box, shape)).toBe(-196.5)
-    expect(mountCentre(tank).y).toBe(-196.5)
-    // …and it stays there, frame after frame: the asked height is under one
-    // of the exe's units away and on the same side (0x49E767 takes off a
-    // clearance cut to 0).
+    expect(bodyOf(tank.box, shape)).toBe(-196)
+    expect(mountCentre(tank).y).toBe(-196)
+    // …and it stays there, frame after frame: the asked height is where it
+    // stands (0x49E767 takes off a clearance of 0).
     driveHull(core, driver, tank, frame)
-    expect(bodyOf(tank.box, shape)).toBe(-196.5)
+    expect(bodyOf(tank.box, shape)).toBe(-196)
   })
 })
 

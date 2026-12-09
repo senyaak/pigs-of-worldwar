@@ -22,7 +22,8 @@ import type { BarrelRow } from '../../src/lib/game/barrel'
 import type { HullTilt } from '../../src/lib/game/hullFrame'
 import { leanAtBuild, levelLean } from '../../src/lib/game/hullLean'
 import { HULL_SHAPES } from '../../src/lib/game/vehicles'
-import { bodyOf, setDownBody } from '../../src/lib/game/hullSetDown'
+import { bodyOf, setDownBody, setDownGround } from '../../src/lib/game/hullSetDown'
+import { cellsOf } from '../../src/lib/game/mapCells'
 import { boxOf } from '../../src/lib/game/obstacles'
 import type { Obstacle } from '../../src/lib/game/obstacles'
 import { provingGroundObjects } from '../../src/lib/game/provingGround'
@@ -126,6 +127,10 @@ const oasisTanks = (): Parked[] => {
   const maps = path.join(GAME_DIR, 'Maps')
   const query = new TerrainQuery(parsePmg(readFileSync(path.join(maps, 'OASIS.PMG'))))
   const ground = (x: number, z: number): number => query.height(x, z)
+  // The set-down's probes stand on the exe's whole ground, the sampler's
+  // (exe: objects/vehicle-collision.md, 0x49E529, 0x49E52E); the leans ask the
+  // plane (lib/game/hullSetDown.ts, `setDownGround`).
+  const probed = setDownGround(cellsOf(query))
   return parsePog(readFileSync(path.join(maps, 'OASIS.POG')))
     .filter((one) => one.name.toUpperCase() === 'TANK')
     .map((one) => {
@@ -137,7 +142,7 @@ const oasisTanks = (): Parked[] => {
         lean,
         // Set down from where its record stands it (0x49E241), written back
         // whole (0x49E767..0x49E788).
-        body: { x: box.x, y: setDownBody(box, lean, HULL_SHAPES[TANK], ground, bodyOf(box, HULL_SHAPES[TANK])), z: box.z }
+        body: { x: box.x, y: setDownBody(box, lean, HULL_SHAPES[TANK], probed, bodyOf(box, HULL_SHAPES[TANK])), z: box.z }
       }
     })
 }
