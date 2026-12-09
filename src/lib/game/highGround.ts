@@ -16,7 +16,7 @@
 // the exe's own: whole world units, y up and doubled
 // (`terrain/height.md`).
 
-import type { PathObject } from './pathSearch'
+import type { PathObject, SearchKeep } from './pathSearch'
 import { Refused, toWorld } from './pathSearch'
 import type { MapCells } from './mapCells'
 import { cornerOf, inLookRange, isOpen, sampleHeight, tileOf } from './mapCells'
@@ -114,14 +114,14 @@ const between = (a: ExePoint, b: ExePoint): number =>
  * corner, or the pig's own place. A top within 1536 of `P` answers `P`
  * (0x448378..0x4483B8); otherwise the top, when a path search to it, (4, 1)
  * then (3, 0), finds a path, or the nearest point the second came
- * (0x4483BB..0x448422). `keep` is the pig walked to, `[ai+0x108]`. It always
+ * (0x4483BB..0x448422). `keep` is `[ai+0x108]`. It always
  * answers a point (0x44842E).
  */
 export function highGround(
   paths: PathObject,
   cells: MapCells,
   pig: ExePoint,
-  keep: number | null
+  keep: SearchKeep
 ): { x: number; z: number } {
   let start: ExePoint = pig
   const highest = highestNear(cells, pig.x, pig.z, LOOK_OUT)

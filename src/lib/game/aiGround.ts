@@ -128,8 +128,9 @@ export function pathObjectFor(ground: AiGround, facts: AiFacts, clock: SearchClo
   return createPathObject(grid, start, (keep) =>
     searchRings(
       objects,
-      field.pigs.filter((pig) => keep === null || pig.id !== keep),
-      inside
+      field.pigs.filter((pig) => keep === null || !('pig' in keep) || pig.id !== keep.pig),
+      inside,
+      keep !== null && 'mount' in keep ? keep.mount : null
     ),
     clock,
     boundsFor(facts.patches)

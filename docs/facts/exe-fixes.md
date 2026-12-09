@@ -67,6 +67,13 @@ and a mistake in it stops it. The remake handles every defect the same way
   it cannot go to: what a freed object holds is the heap's, not a value any
   writer gives (`freed` in `lib/game/boardArm.ts`).
 
+  The walk out of a building or a vehicle destroyed since the think reads it
+  the same way, in the advance and in the facing at the walk's end
+  (`ai/executor-arms.md` § 0x447A50 for kinds 0x100, 0x400 and 0x10000).
+  On the PC neither changes the answer. `[exe-fix]` The patch takes the
+  advance as choosing no point and the pig as not turning to face it
+  (`lib/game/leaveWalk.ts`).
+
 ## Defects built as the exe has them
 
 - **The scorer's probe always reads one tile.**
