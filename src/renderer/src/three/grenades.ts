@@ -18,6 +18,7 @@ import { projectileModel } from '../../../lib/game/ammo'
 import { isLobbed, isPlanted, lobOf } from '../../../lib/game/grenade'
 import { drawsNothing } from '../../../lib/game/droplet'
 import { createLobArt } from './lobArt'
+import { createLobMeshes } from './lobMeshes'
 import { NOSE_AXIS } from './noseAlong'
 import { poseLob } from './lobPose'
 import { createFuseFlames } from './fuse'
@@ -191,9 +192,6 @@ export function createGrenadeArt(
    * nothing to be drawn as. */
   spawn?: (name: string) => THREE.Mesh | null
 ): GrenadeArt {
-  /** The mesh drawn for each live grenade, by its index — null while the model
-   * is still loading, which is the one state that draws nothing at all. */
-  const meshes: (THREE.Mesh | null)[] = []
   const art = createLobArt()
   for (const name of HELD_LOB_MODELS) art.want(name)
   /** How the planted ones came out this frame — rebuilt every draw, since the
@@ -230,39 +228,19 @@ export function createGrenadeArt(
     return art.take(held) ?? spawn?.(held) ?? null
   }
 
-  /** The mesh for the i-th live grenade, made on demand. Null until its model
-   * has arrived. */
-  const meshAt = (i: number, skill: number | null): THREE.Mesh | null => {
-    while (meshes.length <= i) meshes.push(null)
-    if (meshes[i]) return meshes[i]
-    const mesh = flying(skill)
-    if (!mesh) return null
-    mesh.scale.setScalar(MODEL_SCALE)
-    root.add(mesh)
-    meshes[i] = mesh
-    return mesh
-  }
-
-  /** Take every mesh off the scene — the list is index-aligned with the live
-   * one, so anything going away shifts the rest. */
-  const clearMeshes = (): void => {
-    for (const mesh of meshes) if (mesh) art.release(mesh)
-    meshes.length = 0
-  }
+  /** The mesh on the scene for each live lob (three/lobMeshes.ts). */
+  const meshes = createLobMeshes(root, flying, (mesh) => art.release(mesh))
 
   return {
     draw(live, delta, where) {
-      // Index-aligned with the engine's list, and a splice shifts everything
-      // after it, so the simplest correct thing is to rebuild rather than track
-      // identities: there is never more than a handful in the air.
-      if (meshes.length > live.length) clearMeshes()
+      const drawing = meshes.sync(live)
       standing.length = 0
       alight.clear()
       for (let i = 0; i < live.length; i++) {
         const shot = live[i]
         // What FLIES is not always what was in the hand — a bazooka's rocket is
         // `WE_BAZZ` and the launcher stays with the pig (lib/game/ammo.ts).
-        const mesh = meshAt(i, shot.skill)
+        const mesh = drawing[i]
         if (!mesh) continue
         mesh.visible = true
         const at = where(shot)
@@ -337,8 +315,7 @@ export function createGrenadeArt(
     dropletFlames: () => droplets.drawn(),
     paintDropletFlames: (live) => droplets.paint(live),
     drawn: () =>
-      meshes.flatMap((mesh) => {
-        if (!mesh) return []
+      meshes.all().flatMap((mesh) => {
         // Shared geometry, so it is measured once and kept.
         if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
         const extent = mesh.geometry.boundingBox
@@ -357,21 +334,21 @@ export function createGrenadeArt(
         ]
       }),
     show(visible) {
-      for (const mesh of meshes) if (mesh) mesh.visible = visible
+      for (const mesh of meshes.all()) mesh.visible = visible
     },
     clear() {
       trails.clear()
       rockets.clear()
       flames.clear()
       droplets.clear()
-      clearMeshes()
+      meshes.clear()
     },
     dispose() {
       trails.dispose()
       rockets.dispose()
       flames.dispose()
       droplets.dispose()
-      clearMeshes()
+      meshes.clear()
       art.dispose()
     }
   }
