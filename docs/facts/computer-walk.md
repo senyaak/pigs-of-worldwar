@@ -394,7 +394,8 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   (0x447BDB), is not kept, so kind 0x80 is priced as if it were clear
   (`lib/game/plan.ts`). Its writer's arm, the shot's re-think into the
   buildings after that walk (0x445B8D..0x445BD6, `ai/scorer-arms.md` § The
-  byte `[ai+0x4F8]`), is not built (#681). With the walk refused on the PC,
+  byte `[ai+0x4F8]`), is not built (#681), nor kind 0x10000's re-think with
+  0x80 after its walk (0x4448DB..0x4448F7). With the walk refused on the PC,
   the byte is never set.
 - `[gap]` 61 asked from inside a vehicle would run the building's arm in
   state 3, which is not read. No arm asks it, since a pig in a standing vehicle
@@ -452,6 +453,23 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   (0x44596B..0x445990, 0x4459B3..0x4459D7; senyaak/pigs-of-worldwar#897) and the fire's
   get-out for a gun that does not turn (0x448C72..0x448C94;
   [#574](https://github.com/senyaak/pigs-of-worldwar/issues/574)).
+- `[exe]` **The target once more, kind 0x10000** (0x4448A0..0x44491A;
+  `ai/executor-arms.md` § The arms, kind 0x10000): the plan the turn's
+  re-think makes the first time its list runs out
+  ([computer-plan.md](computer-plan.md) § When a plan cannot be done). A pig
+  in a building gives the target up, the give-up 0x449FC0(0)
+  (0x4448A8..0x4448BF; `ai/kind-10000-inside.md`). Any other takes the walk of
+  a shot toward its target, 0x447A50(record, 0) (0x4448C2..0x4448D1): the
+  choosers of § The walk to shoot in their order with the skill −1, the
+  advance to the target itself, radius 1, and a walk that gets there turns
+  the pig to face the target (0x447D57..0x447D5F). Its −1 — there, no point
+  or no path — clears the shot's walk flag `[ai+0x47C]`, so a shot may walk
+  again, and thinks again on the target with 0x2003, its shots, blows and
+  special kit (0x444901..0x444913). The arm never answers −2.
+  `lib/game/targetArm.ts`, the target rungs of `lib/game/grunt.ts`.
+- `[exe]` On the PC every search is refused, so the pig thinks again where it
+  stands on the step the plan runs. The specs switch the walk patch on to pin
+  the walk.
 
 ## The turn round it
 
