@@ -368,6 +368,10 @@ export interface Battle {
     steering: boolean
     armed: boolean
     sights: boolean
+    /** The acting pig is standing in the water, `[pig+0x384]` above 0: the
+     * skill menu does not open (0x468B90 at 0x492A29, `turns/kept-turn.md`
+     * § The skill menu opens again). */
+    wet: boolean
     /** The machine is playing this turn: input must drive nothing
      * (lib/game/ai.ts). */
     computerTurn: boolean

@@ -73,7 +73,8 @@ export interface BattleState {
    * is driving and anyone in the water is swimming out (lib/game/walkAway.ts). */
   walkAway: WalkAway | null
   /** …and the same mode 13 in the MIDDLE of a turn: a doused jetpack's pilot
-   * wading ashore, after which the turn goes on (lib/game/battle/wade.ts). */
+   * falling into the water, or a let-go one down on dry ground, after which
+   * the turn goes on (lib/game/battle/wade.ts). */
   wade: WalkAway | null
   /** …and MODE 3, a side missing its turn: the card is up and nothing plays
    * until the next side's handover (lib/game/battle/missedTurn.ts). */
