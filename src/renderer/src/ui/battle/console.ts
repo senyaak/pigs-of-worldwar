@@ -54,7 +54,7 @@ export const exposeConsole = (core: UiCore): void => {
         )
         return false
       }
-      return start(core, map, true)
+      return (await start(core, map, true)).ok
     },
     pauseClickLoaded: menuClickLoaded,
     audio: audioClock,
