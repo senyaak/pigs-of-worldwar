@@ -33,6 +33,7 @@ import type { Heals } from '../src/lib/game/healing'
 import type { Sights } from '../src/lib/game/sights'
 import type { Anim } from '../src/lib/game/anim'
 import type { Target } from '../src/lib/game/targets'
+import { toExeY } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 import { pigOf } from './weapons/kit'
 
@@ -118,6 +119,18 @@ interface Burst {
  * attack, whose answer with nothing parked is the pig's own hand
  * (unit/pressNoShotParked.spec.ts).
  */
+/**
+ * Whether a box round of sides `a` across and `b` along went off ON the flat
+ * ground at 0 here, at height `y`: where the step's lift left its box, its
+ * centre (a/2)·cos φ + (b/2)·sin φ less 1 to 2 over the ground for an arrival
+ * at φ (`weapons/fire/box-burst-height.md` § The lift, 0x40E875..0x40E8C2) —
+ * so between a/2 − 2 and √((a/2)² + (b/2)²) − 1, in the exe's units.
+ */
+const onTheGround = (y: number, a: number, b: number): boolean => {
+  const over = toExeY(-y)
+  return over >= a / 2 - 2 && over <= Math.hypot(a / 2, b / 2) - 1
+}
+
 function fireAndPress(
   skill: number,
   presses: number[] = [PRESS_AFTER],
@@ -264,7 +277,8 @@ test('a press after a 31 AIRBURST has burst reaches none of its sub-shells', { t
   expect(shells.map((one) => one.effect)).toEqual([0x4a, 0x4a, 0x4a, 0x4a, 0x4a])
   for (const one of shells) {
     expect(one.after).toBeGreaterThan(AGAIN)
-    expect(one.y).toBeCloseTo(0, 6)
+    // On the ground, where the lift left a box of 64 (box-burst-height.md).
+    expect(onTheGround(one.y, 64, 64)).toBe(true)
   }
 })
 
@@ -364,7 +378,7 @@ test('UNCHANGED: a 29 BAZOOKA rocket flies on to the ground through a second pre
   // the press does nothing to it; it goes off on the landscape (0x437F2C)
   expect(bursts).toHaveLength(1)
   expect(bursts[0].after).toBeGreaterThan(PRESS_AFTER)
-  expect(bursts[0].y).toBeCloseTo(0, 6)
+  expect(onTheGround(bursts[0].y, 64, 128)).toBe(true)
 })
 
 test('UNCHANGED: a 28 MORTAR shell flies on to the ground through a second press', { tag: '@nodata' }, () => {
@@ -374,7 +388,7 @@ test('UNCHANGED: a 28 MORTAR shell flies on to the ground through a second press
   // goes off where it lands (weapons/cluster.md, kind 42 a contact shell)
   expect(bursts[0].effect).toBe(0x58)
   expect(bursts[0].after).toBeGreaterThan(PRESS_AFTER)
-  expect(bursts[0].y).toBeCloseTo(0, 6)
+  expect(onTheGround(bursts[0].y, 64, 128)).toBe(true)
 })
 
 test('a planted TNT lying beside a thrown grenade is not set off by the press', { tag: '@nodata' }, () => {

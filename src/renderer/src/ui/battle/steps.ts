@@ -51,7 +51,7 @@ export const goToStep = async (core: UiCore, want: number): Promise<boolean> => 
     state.reloading = true
     const opened = await start(core, state.map, true)
     state.reloading = false
-    if (!opened) {
+    if (!opened.ok) {
       state.stepWanted = null
       return false
     }

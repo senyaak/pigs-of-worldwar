@@ -64,8 +64,7 @@ interface RowWhens {
 /**
  * Out of the table at 0x4D61E8, not out of the remake. Rows 0, 1, 2, 6 and 14 are
  * `effects/rows.md`, and rows 9 to 12 are `effects/melee-and-breaking.md`;
- * `python effects/row4.py <rows>` prints the bytes of any of them. Row 9's own
- * stage K is left out because the prod's burst is not built here: #179 owns it.
+ * `python effects/row4.py <rows>` prints the bytes of any of them.
  */
 const ROW_WHENS: RowWhens[] = [
   {
@@ -106,7 +105,15 @@ const ROW_WHENS: RowWhens[] = [
       { when: 2, count: 6 } // K
     ]
   },
-  { name: 'row 9, the cattle prod', effect: hitEffectOf(5)!, rings: [0, 3, 5], clouds: [], bursts: [] },
+  {
+    name: 'row 9, the cattle prod',
+    effect: hitEffectOf(5)!,
+    rings: [0, 3, 5], // F, G, H
+    clouds: [],
+    // exe: effects/melee-and-breaking.md, row 9's K, the table at 0x4D61E8 —
+    // `when` 0 (0x4D6761) and fifteen particles (0x4D6762).
+    bursts: [{ when: 0, count: 15 }] // K
+  },
   { name: 'row 10, the bayonet', effect: hitEffectOf(3)!, rings: [0, 3], clouds: [], bursts: [] },
   { name: 'row 11, the trotter', effect: hitEffectOf(1)!, rings: [0, 3], clouds: [], bursts: [] },
   { name: 'row 12, the sword', effect: hitEffectOf(4)!, rings: [0, 3, 5], clouds: [], bursts: [] },
@@ -151,6 +158,24 @@ test('row 4, the heal: both mote bursts are born on when + 1', { tag: '@nodata' 
   expect(effect.smoke).toHaveLength(20)
   frames(effect, 1)
   expect(effect.smoke).toHaveLength(20)
+})
+
+test("the prod's burst is row 9's K, and it stays on the strike point", { tag: '@nodata' }, () => {
+  // exe: effects/melee-and-breaking.md, row 9's K, the bytes from 0x4D6762 — fifteen,
+  // up 0, out 0, jitter 50, gravity 0, step 6, colour (11,7,15); the order of the
+  // twelve is effects/burst.md's for 0x48C860.
+  expect(hitEffectOf(5)!.bursts).toEqual([
+    { at: 1, count: 15, colour: [11, 7, 15], out: 0, up: 0, jitter: 50, gravity: 0, step: 6 }
+  ])
+  // Nothing else of the four melee rows has a burst (the same note: "alone of the four").
+  for (const skill of [1, 2, 3, 4]) expect(hitEffectOf(skill)!.bursts ?? []).toHaveLength(0)
+  const effect = beginEffect(hitEffectOf(5)!, { x: 100, y: -50, z: 200 })
+  frames(effect, 1)
+  expect(effect.smoke).toHaveLength(15)
+  frames(effect, 5)
+  // Thrown neither up nor out and nothing pulling it down: every particle is where
+  // the blow landed, six frames on.
+  for (const one of effect.smoke) expect(one).toMatchObject({ x: 100, y: -50, z: 200, age: 36 })
 })
 
 test('the bayonet throws two rings and the sword three', { tag: '@nodata' }, () => {

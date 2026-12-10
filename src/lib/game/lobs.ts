@@ -52,22 +52,26 @@ import type { Mounted } from './barrel'
 import { FRAME_SECONDS, fromExeFrames } from './ballistics'
 import type { Velocity } from './ballistics'
 import type { Touch } from './contactResponse'
+import { groundBox } from './boxGround'
+import type { BoxOnGround } from './boxGround'
+import type { ProjectileBody } from './projectileBody'
 import { driftLob, endLobFrame, framesFlown, groundLob, lobLift } from './lobFlight'
 import { projectileCollider } from './projectileCollider'
 import type { Random } from './random'
 import type { Pig } from './game'
 import type { Target } from './targets'
 import type { Obstruction } from './obstacles'
+import { fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import type { Emit } from './events'
 
 /**
  * How far a lob may move between its tests against what stands in the air —
- * a box, a pig — and, for a contact round, the ground: its own drawn size, so
- * it cannot step over a thing it is smaller than. 35 is what the body factory
- * gives a projectile (`bulletSize`, lib/game/projectile.ts). At full charge it
- * covers 7500 units a second, and a step of 512 walked a rocket clean through
- * a slope. A grenade meets the ground once a frame, by its sphere (`land`).
+ * a box, a pig: its own drawn size, so it cannot step over a thing it is
+ * smaller than. 35 is what the body factory gives a projectile (`bulletSize`,
+ * lib/game/projectile.ts). The ground is not one of them: every lob meets it
+ * once a frame, at the frame's end — a grenade by its sphere (`land`), a
+ * contact round by its box (`contactLanding`).
  */
 export const LOB_STEP = 35
 
@@ -76,10 +80,10 @@ const UP: Velocity = { x: 0, y: -1, z: 0 }
 
 /**
  * Flat ground or water met straight below. A sphere's contact lies `lobLift`
- * under its centre (lib/game/lobFlight.ts). A contact round's collider is a
- * box (`weapons/fire/collider-by-kind.md`), whose contact with the ground
- * (0x40E6D0) the remake does not build for a thrown thing: it is met at its
- * own place, as it always was.
+ * under its centre (lib/game/lobFlight.ts). A contact round meets the ground
+ * by its box's corners (`contactLanding`) and brings its own touch; the other
+ * boxes thrown — 59's fire bomb (#921) and the laid charges — are still met
+ * at their own place.
  */
 const levelTouch = (row: Lob): Touch => {
   const collider = projectileCollider(row.kind)
@@ -445,8 +449,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
 
   /**
    * What `shot` meets on its way through a frame, tested every `LOB_STEP`: a
-   * box, a pig, and — for a CONTACT round — the ground and the water, which a
-   * grenade meets only at the frame's end (`land`).
+   * box, a pig. The ground and the water it meets only at the frame's end
+   * (`land`, `contactLanding`).
    */
   const settle = (shot: Lobbed, wasY: number): Landing => {
     // Its own row's physics material — the surface multiplies its half in.
@@ -460,10 +464,6 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // laid charge on its way down, a mine-layer.
     if (struck.delete(shot) || touchesDroplet(lobBody(shot, row), dropletBodies(flying))) return 'burst'
     if (stillsOnTouch(row.kind)) return stopOnBody(shot, row, wasY)
-    if (row.contact) {
-      const landed = contactLanding(shot, row)
-      if (landed !== 'none') return landed
-    }
     // A box is a flat stop rather than a surface: the map's obstacles carry no
     // normal, so a grenade that goes into one is put back where it came from
     // and bounced off the vertical. Crude, and the same crudeness a bullet's
@@ -567,7 +567,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   const seat = (shot: Lobbed, row: Lob): Landing => {
     if (wetAt(shot)) {
       tread(shot)
-      const landed = intoWater(shot, row)
+      const landed = intoWater(shot, row, null)
       if (!shot.doused) layDown(shot, row, world.query.surface(shot.x, shot.z))
       return landed
     }
@@ -605,8 +605,14 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * the ground is are the same place. (The `Sound::Play(0x28)` this used to
    * name here belongs to the MINEFIELD arm of the same handler — see the
    * correction in `grenade.ts`.)
+   *
+   * `box` is a contact round's own contact, where its box's lift left it
+   * (`contactLanding`): a skim's response takes its lever from the corners
+   * and the material from the tile under them (0x414010 on the record
+   * 0x40E6D0 wrote, 0x415590 at the corners' mean). Null for the rest, which
+   * are put on the surface and touched straight below (`levelTouch`).
    */
-  const intoWater = (shot: Lobbed, row: Lob): Landing => {
+  const intoWater = (shot: Lobbed, row: Lob, box: BoxOnGround | null): Landing => {
     const level = world.query.surface(shot.x, shot.z)
     const on = { x: shot.x, y: level, z: shot.z }
     // The splash happens either way — the handler does it before it looks at
@@ -627,8 +633,13 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // whatever the speed are passed in with the row — none of the lobs is one:
     // lib/game/waterContact.ts.)
     if (skipsOnWater(row.kind, shot)) {
-      shot.y = level
-      bounceLob(shot, levelTouch(row), world.query.tileType(shot.x, shot.z), lobBounce(row))
+      if (box === null) {
+        shot.y = level
+        bounceLob(shot, levelTouch(row), world.query.tileType(shot.x, shot.z), lobBounce(row))
+      } else {
+        const touch = { normal: UP, lever: box.lever }
+        bounceLob(shot, touch, world.query.tileType(box.point.x, box.point.z), lobBounce(row))
+      }
       skipOffWater(shot)
       emit({ kind: 'skimmed', at: on })
       return 'settled'
@@ -646,20 +657,40 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     return 'settled'
   }
 
-  /** A CONTACT round against the ground and the water, every `LOB_STEP`:
-   * a rocket is stopped where it touched, and the caller sets it off there. */
-  const contactLanding = (shot: Lobbed, row: Lob): Landing => {
-    const ground = world.query.height(shot.x, shot.z)
-    const wet = wetAt(shot)
-    if (wet || shot.y >= ground) tread(shot)
-    if (wet) return intoWater(shot, row)
-    if (shot.y >= ground) {
-      // Checked BEFORE any bounce, or the blast would land at the reflected
-      // point rather than at the impact.
-      shot.y = ground
-      return 'burst'
-    }
-    return 'none'
+  /**
+   * The ground under a point as a contact round meets it: the water's surface
+   * over a wet tile, the ground elsewhere — the remake's water, whose bed is
+   * the same place (`intoWater`).
+   */
+  const groundUnder = (x: number, z: number): number =>
+    world.query.isWater(x, z) ? world.query.surface(x, z) : world.query.height(x, z)
+
+  /**
+   * A CONTACT round against the ground and the water, at a frame's end, after
+   * the frame's whole move and its gravity, as a grenade's (`land`): the
+   * physics integrates every body and then sweeps each, once a frame
+   * (0x4166A0; `weapons/fire/static-contact-response.md` § Where it runs).
+   * Its collider is a box (`weapons/fire/collider-by-kind.md`), and the ground
+   * meets it when a CORNER is at or under it, not its centre: the
+   * heightfield's box test (0x40E6D0, lib/game/boxGround.ts), inside the
+   * physics step, so a box more than 1 deep is lifted until its deepest corner
+   * is 1 to 2 under (0x40E875..0x40E8C2). The handler then runs where the
+   * lift left it, and judges water by the tile under the CENTRE
+   * (0x437BE9, 0x437C74; `weapons/fire/bazooka-after-skim.md` § The water
+   * contact): on land it goes off there (0x437F31), and the blast is centred
+   * on it (`weapons/fire/box-burst-height.md`).
+   *
+   * `body` is its box where the frame's move left it, turned along that
+   * move's velocity, before the frame's gravity changed it (`fly`).
+   */
+  const contactLanding = (shot: Lobbed, row: Lob, body: ProjectileBody): Landing => {
+    if (!('box' in body)) throw new Error(`lobs: a contact round of kind ${row.kind} has no box`)
+    const met = groundBox(body.box, groundUnder, true)
+    if (met === null) return 'none'
+    shot.y -= fromExeY(met.lift)
+    tread(shot)
+    if (world.query.isWater(shot.x, shot.z)) return intoWater(shot, row, met)
+    return 'burst'
   }
 
   /**
@@ -687,7 +718,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     }
     if (wetAt(shot)) {
       tread(shot)
-      return intoWater(shot, row)
+      return intoWater(shot, row, null)
     }
     const touched = groundLob(shot, world.query, radius)
     if (touched === null) return 'none'
@@ -701,8 +732,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * frames is a straight line at the velocity it began with, walked in steps
    * no longer than `LOB_STEP` for what the lob meets on the way (`settle`),
    * and ended where the battle's clock passes it: gravity, the spin drag, and
-   * for a grenade the ground (`land`). True when it is spent — its fuse ran
-   * out or a contact set it off.
+   * the ground (`land`, `contactLanding`). True when it is spent — its fuse
+   * ran out or a contact set it off.
    */
   const fly = (shot: Lobbed, from: number): boolean => {
     const row = lobOf(shot.skill)
@@ -713,8 +744,13 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       if (walk(shot, Math.max(0, to - at))) return true
       if (!ends || shot.doused || down.has(shot)) return false
       at = to
+      // A contact round's box as the frame's move left it, turned along that
+      // move: the frame's gravity below is the next move's.
+      const box = row !== null && row.contact ? lobBody(shot, row) : null
       endLobFrame(shot)
-      if (row !== null && !row.contact) land(shot, row)
+      if (row !== null && box !== null) {
+        if (contactLanding(shot, row, box) === 'burst') return true
+      } else if (row !== null) land(shot, row)
       if (shot.doused || down.has(shot)) return false
     }
   }
@@ -722,7 +758,6 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   /** `seconds` of a frame's straight line, in steps no longer than
    * `LOB_STEP`. True when it is spent. */
   const walk = (shot: Lobbed, seconds: number): boolean => {
-    const contact = lobOf(shot.skill)?.contact === true
     const speed = Math.hypot(shot.vx, shot.vy, shot.vz)
     const steps = Math.max(1, Math.ceil((speed * seconds) / LOB_STEP))
     let spent = false
@@ -730,11 +765,6 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       const wasY = shot.y
       spent = driftLob(shot, seconds / steps)
       if (settle(shot, wasY) === 'burst') spent = true
-      // A contact round that skimmed does not END below the ground. A grenade
-      // is seated by its own sphere at the frame's end (`land`).
-      if (!contact || shot.doused) continue
-      const floor = world.query.height(shot.x, shot.z)
-      if (shot.y > floor) shot.y = floor
     }
     return spent
   }

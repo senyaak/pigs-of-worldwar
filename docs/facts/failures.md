@@ -67,8 +67,14 @@ box (`src/main/ipc.ts`), and never reaches the renderer as `{ ok: false }`.
   not there, or has no `warhogs_.exe`, and the person is told which. It replaced
   the line under the field.
 - **A map name that is not a map**, typed at `pow.swapMap` (`ui/battle/console.ts`).
-- **A map that carries no spawn markers** (`ui/battle/open.ts`). No spec reaches
-  this one: it would need a map file made for it.
+- **A map that carries no spawn markers** (`ui/battle/open.ts`): the `GEN*` texture
+  sets in `Maps/` are such files, and `e2e/failures.spec.ts` opens `GENCHALK` to
+  reach it.
+
+Opening a battle answers whether it opened and, if not, the error it reported
+(`Opened`, `ui/battle/open.ts`), so `pow.open`'s action ends **refused** with the refusal's own words, and
+**failed** on anything else: a ground, words or pig art that will not load
+(`main.ts`, `openBattle`; `e2e/failures.spec.ts`).
 
 A file the game needs that is missing is not a refusal: the person did nothing
 wrong. So the same load in a campaign's battle is a failure.

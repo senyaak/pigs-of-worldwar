@@ -7,10 +7,8 @@
 // `main.ts` stays the composition root: it decides which screen to show, this
 // decides what is true when it asks.
 //
-// **The original keeps EIGHT slots**, `savearmy0..7` — `sprintf("%s%d")` at
-// 0x42C3E7, and the no-save arm at 0x42C52D walks exactly that range
-// (`army/notes.md`). Ours are the same eight names holding JSON instead of the
-// exe's 680-byte struct, which is the shape `lib/game/save.ts` owns.
+// **The original keeps EIGHT slots**, `savearmy0..7` (`army/notes.md`); their
+// names and which one a new campaign takes are `lib/game/saveSlots.ts`.
 //
 // **A won mission is not written until it is ACCEPTED** (`[play]`): the
 // debrief offers REPLAY to a player unhappy with the result, and a replay must
@@ -35,12 +33,10 @@ import { bootCampEnemy } from '../../lib/game/nations'
 import { credit, standingCount, SQUAD_SIZE, voiced, type Pig } from '../../lib/game/roster'
 import type { VoiceRotations } from '../../lib/game/voiceRotations'
 import { fieldedAt } from '../../lib/game/missions'
+import { SLOTS, slotForNewGame, type SaveName } from '../../lib/game/saveSlots'
 import { reportFailure } from './failures/report'
 
-/** The eight slot names, the original's own. */
-export const SLOTS = Array.from({ length: 8 }, (_, i) => `savearmy${i}`)
-
-let slot: string | null = null
+let slot: SaveName | null = null
 let save: SaveGame | null = null
 let pending: SaveGame | null = null
 
@@ -73,22 +69,30 @@ export async function listCampaigns(): Promise<{ slot: string; save: SaveGame }[
 }
 
 /**
- * Start a fresh campaign in the first FREE slot — or, all eight taken, over
- * the oldest, which is the listing's last (`src/main/saves.ts` sorts newest
- * first). The original makes the player pick a slot on a SAVE ARMY screen;
- * ours autosaves, so the slot is picked here and kept for the campaign's life.
+ * Start a fresh campaign in the slot `slotForNewGame` picks: the first FREE
+ * one or, all eight taken, the oldest — never a stray file in the folder, never
+ * a save the listing could not read (`lib/game/saveSlots.ts`).
  *
  * **A listing that failed picks no slot.** It says nothing about which slots
  * are free, and any slot picked blind could be a save the player has. So the
  * campaign goes on with none, `write` skips it, and the report says that this
  * campaign is not being saved (.claude/rules/failures.md, "Where a loop meets a
- * bad item").
+ * bad item"). So does a folder whose eight slots all hold saves it could not
+ * read: there is no slot to take without writing over one of them.
  */
 export async function begin(name: string, nation: number, squad: Pig[]): Promise<SaveGame> {
   const listed = await window.api.listSaves()
   if (listed.ok) {
-    const taken = listed.saves.map((file) => file.name)
-    slot = SLOTS.find((name_) => !taken.includes(name_)) ?? taken[taken.length - 1] ?? SLOTS[0]
+    slot = slotForNewGame(
+      listed.saves.map((file) => file.name),
+      listed.unreadable
+    )
+    if (!slot) {
+      reportFailure(
+        'finding a save slot, so this campaign is not being saved',
+        'every slot holds a save that could not be read'
+      )
+    }
   } else {
     reportFailure('listing the saves, so this campaign is not being saved', listed.error)
     slot = null
