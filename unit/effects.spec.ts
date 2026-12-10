@@ -24,6 +24,7 @@ import {
   spent
 } from '../src/lib/game/effects'
 import type { HitEffect } from '../src/lib/game/effects'
+import { seeded } from '../src/lib/game/random'
 
 /**
  * Step an effect by whole frames, the way the engine does — at the battle's
@@ -160,7 +161,7 @@ test('row 4, the heal: both mote bursts are born on when + 1', { tag: '@nodata' 
   expect(effect.smoke).toHaveLength(20)
 })
 
-test("the prod's burst is row 9's K, and it stays on the strike point", { tag: '@nodata' }, () => {
+test("the prod's burst is row 9's K, and it shivers on the strike point", { tag: '@nodata' }, () => {
   // exe: effects/melee-and-breaking.md, row 9's K, the bytes from 0x4D6762 — fifteen,
   // up 0, out 0, jitter 50, gravity 0, step 6, colour (11,7,15); the order of the
   // twelve is effects/burst.md's for 0x48C860.
@@ -170,12 +171,21 @@ test("the prod's burst is row 9's K, and it stays on the strike point", { tag: '
   // Nothing else of the four melee rows has a burst (the same note: "alone of the four").
   for (const skill of [1, 2, 3, 4]) expect(hitEffectOf(skill)!.bursts ?? []).toHaveLength(0)
   const effect = beginEffect(hitEffectOf(5)!, { x: 100, y: -50, z: 200 })
-  frames(effect, 1)
+  const random = seeded(9)
+  advanceEffect(effect, FRAME_SECONDS, random)
   expect(effect.smoke).toHaveLength(15)
-  frames(effect, 5)
-  // Thrown neither up nor out and nothing pulling it down: every particle is where
-  // the blow landed, six frames on.
-  for (const one of effect.smoke) expect(one).toMatchObject({ x: 100, y: -50, z: 200, age: 36 })
+  for (let i = 0; i < 5; i++) advanceEffect(effect, FRAME_SECONDS, random)
+  // Thrown neither up nor out and nothing pulling it down: no velocity at all, so
+  // all that moves a particle is its jitter, −50..+49 an axis a frame
+  // (effects/system.md, § The particle, 0x48A6D6..0x48A735) — six frames on it is
+  // within 6 × 50 of where the blow landed.
+  for (const one of effect.smoke) {
+    expect(one.age).toBe(36)
+    expect([one.dx, one.dy, one.dz].map(Math.abs)).toEqual([0, 0, 0])
+    expect(Math.abs(one.x - 100)).toBeLessThanOrEqual(300)
+    expect(Math.abs(one.y + 50)).toBeLessThanOrEqual(300)
+    expect(Math.abs(one.z - 200)).toBeLessThanOrEqual(300)
+  }
 })
 
 test('the bayonet throws two rings and the sword three', { tag: '@nodata' }, () => {

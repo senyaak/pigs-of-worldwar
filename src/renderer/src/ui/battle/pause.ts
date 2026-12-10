@@ -70,8 +70,12 @@ export const pauseVerb = (core: UiCore, verb: PauseVerb): void => {
   setSpeechOn(state.pause.speech)
   if (outcome.sound) playMenuClick(PAUSE_PITCH[outcome.sound], clickLevel(state.pause.master, state.pause.sfx))
   // Turning SPEECH off cuts the line in the air, rather than waiting for it
-  // to finish quietly (0x4923EB).
-  if (outcome.cutSpeech) speech.stop()
+  // to finish quietly (0x4923EB): the instructor's, and a pig's
+  // (0x43C270([mgr+0x148]) at 0x492406, audio/pigLines.ts).
+  if (outcome.cutSpeech) {
+    speech.stop()
+    if (state.sound !== null) state.sound.speechOff()
+  }
   if (outcome.resume) setPaused(core, false)
   if (outcome.abort) {
     // **AN ABORT IS A LOSS**, and that is not an interpretation: the exe

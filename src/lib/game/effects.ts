@@ -16,6 +16,7 @@ import { advanceCloud, cloudSpent, spawnCloud } from './cloud'
 import type { Cloud, CloudStage } from './cloud'
 import { advanceJet, jetSpent, spawnJets } from './smokeJets'
 import type { JetPuff, JetStage } from './smokeJets'
+import { particleJitter } from './motes'
 import { STREAMERS_ID, advanceStreamer, streamerSpent } from './streamers'
 import type { Streamer } from './streamers'
 
@@ -89,10 +90,11 @@ export interface BurstStage {
    * nothing to three times it (0x48c302). Never negative — which is one of
    * the four things that settle which way is up (`cloud.ts`). */
   up: number
-  /** `param(base+3)` → `[+0x1c]`, the amplitude of the three `rand()%1024`
-   * draws the per-frame loop adds. **Not applied here**: how the draws scale
-   * by it did not come out of the read, and a wobble invented to fit would be
-   * a stand-in. */
+  /** `param(base+3)` → `[+0x1c]`, the setter's a4: non-zero, it sets flag
+   * bit 0 and every frame each axis of the particle's position moves by
+   * `rand() % 1024 × g >> 9 − g`, so anywhere in ±g (`effects/system.md`,
+   * § The particle, 0x48a6d6..0x48a735). Zero, the particle moves on its
+   * velocity alone. */
   jitter: number
   /** `param(base+4)` → `[+0x1d]`, taken off the vertical every frame
    * (0x48a73e). GRAVITY — see the sign argument in `cloud.ts`. */
@@ -771,6 +773,8 @@ export interface Particle {
   age: number
   step: number
   gravity: number
+  /** The stage's jitter, `[+0x1c]`: how far each axis is nudged a frame. */
+  jitter: number
 }
 
 /** An effect in flight: the stages it has still to let go, and what it has. */
@@ -880,7 +884,8 @@ export function advanceEffect(effect: Effect, delta: number, random: Random = Ma
           dz: Math.sin(angle) * stage.out * 3,
           age: 0,
           step: stage.step,
-          gravity: stage.gravity
+          gravity: stage.gravity,
+          jitter: stage.jitter
         })
       }
     }
@@ -908,9 +913,17 @@ export function advanceEffect(effect: Effect, delta: number, random: Random = Ma
       one.growth += one.drift
     }
     effect.rings = effect.rings.filter((one) => one.age < RING_DEAD)
-    // …and the particles, in the engine's order: gravity onto the y velocity
-    // first, then the whole velocity added on (0x48a73e..0x48a774).
+    // …and the particles, in the engine's order: the jitter onto the position
+    // first, each axis, and only when there is one — flag bit 0
+    // (0x48a6d6..0x48a735); then gravity onto the y velocity, then the whole
+    // velocity added on (0x48a73e..0x48a774).
     for (const one of effect.smoke) {
+      if (one.jitter > 0) {
+        one.x += particleJitter(random, one.jitter)
+        // The exe's y is up: its nudge, taken Y-down.
+        one.y -= particleJitter(random, one.jitter)
+        one.z += particleJitter(random, one.jitter)
+      }
       one.dy += one.gravity
       one.x += one.dx
       one.y += one.dy
