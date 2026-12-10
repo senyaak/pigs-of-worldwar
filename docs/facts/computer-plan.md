@@ -36,10 +36,10 @@ of each, and the order they are tried in. Whom it goes for is
   in SKIP TURN (`ai/walk.md` § The think, 0x4418B5..0x441929;
   `ai/late-drop.md` § An empty list). `lib/game/grunt.ts`.
 - `[gap]` **A shot, a blow, a heal, a crate, the late drop's list and getting
-  into or out of a building or a vehicle are priced.** The special kit
-  ([#567](https://github.com/senyaak/pigs-of-worldwar/issues/567)) and the
-  target once more
-  ([#594](https://github.com/senyaak/pigs-of-worldwar/issues/594)) are priced
+  into or out of a building or a vehicle are priced and asked.** The special
+  kit is priced (§ The price of the special kit) but the think does not ask
+  it, and the target once more
+  ([#594](https://github.com/senyaak/pigs-of-worldwar/issues/594)) is priced
   0, so none of them is kept: a kept plan with no arm stops the brain, and a
   computer pig uses none of its charges, jetpack or air calls. Getting in and
   getting out are carried out ([computer-walk.md](computer-walk.md)).
@@ -246,9 +246,9 @@ What the prices above make of a computer pig's turn in a building
   19..34 with an amount, and climbs out at 10000 (§ When a plan cannot be
   done); without one it tries the late drop's list and then skips. Out, it
   fights on foot the same turn ([computer-walk.md](computer-walk.md)).
-- `[gap]` From inside, the air strikes 57..59 of its own kit are priced 0
-  until the special kit is
-  ([#567](https://github.com/senyaak/pigs-of-worldwar/issues/567)); the
+- `[gap]` From inside, the air strikes 57..59 of its own kit are not asked
+  until their arm is
+  ([#687](https://github.com/senyaak/pigs-of-worldwar/issues/687)); the
   climb-out when its target stands on a roof is
   [#897](https://github.com/senyaak/pigs-of-worldwar/issues/897); where a
   shell is aimed, the group's middle or one tile off the target on the
@@ -304,6 +304,58 @@ What the prices above make of a computer pig's turn in a building
   straight shot is another routine's leftover, not read; it is taken as none.
 - `[gap]` The pig a laid charge sets aside (`[ai+0x3C8]`), which 18's count
   skips, is not built ([#439](https://github.com/senyaak/pigs-of-worldwar/issues/439)).
+
+## The price of the special kit
+
+`lib/game/specialPrice.ts`, the scorer's kind 0x2000 read whole
+(`ai/scorer-kind-2000.md`, the switch 0x4436EC..0x443E17; the spot search of
+50 and 57, `ai/targeting-arm.md` § The spot of 50 and 57). Specs:
+`unit/specialPrice.spec.ts`.
+
+- `[exe]` **A charge** (35 MINE, 36 AP MINE, 37 TNT, 38): a quarter of its
+  row's damage (2560, 3200, 6400, 25600) + 50 × (the target's raw class
+  number + 20) − 15 for every whole 512 of distance, +1500 when it would kill
+  (0x443710..0x4437DE). So 1600 to 2600 close up and about 1000 less across
+  the map; a hero 700 to 800 more than a GRUNT; 38 about 8900. On the 20 maps
+  whose centre tile the probe finds, +7500 (0x443769; an exe defect,
+  [exe-fixes.md](exe-fixes.md)). Never 0 or below on a shipped map.
+- `[exe]` **34 HOMING MISSILE**: 7500 + 8500 for every other enemy within
+  1536 of the target, − 8500 for every one of the computer's own there, the
+  acting pig included: a pig next to its target with no other enemy there
+  does not keep it (0x443DA8..0x443DE5).
+- `[exe]` **58 AIR STRIKE and 59**: 5000 (5500) × n, n one plus the enemies
+  less the friends within 1536 of the target (0x443838..0x443911). At a lone
+  target (n ≤ 1) no price until round 21 (25 for 59), unless the campaign is
+  on its second lap, anyone has called one this battle, or the skip-turn
+  ladder has handed out its air strikes ([turns.md](turns.md)).
+- `[exe]` **51 SUICIDE**: only from a pig under 20 points; 500 with another
+  enemy near the target, else 250 at a target under 50 points, else 0
+  (0x4437E3..0x443833).
+- `[exe]` **50 JETPACK and 57 SPECIAL OPS**: nothing with 10 s or less of the
+  turn left or after a jetpack flight this think, nor for 57 up to round 20
+  (0x443916..0x443955). Otherwise a spot within 16384 (32768 for 57): in a
+  game of several players each skill crate at least 512 off on the flat is
+  kept on a one-in-three draw of the C runtime's `rand`, the nearest kept one
+  winning at (R − d)/4 + 2000, and the plan is then about that crate; in the
+  campaign the first crate that is a health crate while the pig is at a
+  quarter of its ceiling or under, + (R − d)/4 + 3500, or an air-strike crate,
+  + (R − d)/4 + 3000; in either, the first BIG_GUN of 100 points or more with
+  nobody in it, + (R − d)/4 + 4000 when no crate was taken. A gun found after
+  a crate moves the plan's point onto the gun and keeps the crate's price
+  (0x443D1F..0x443DA3; an exe defect, [exe-fixes.md](exe-fixes.md)). No spot,
+  no price.
+- `[exe]` **Just picked up**, any of them +5000, but a jetpack with no spot
+  stays 0 (0x443DE9..0x443E17).
+- `[gap]` **The think does not ask these prices yet**: a kept plan needs its
+  arm, and none of kind 0x2000's is built. Each skill is asked with its own:
+  35..38 [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439), 50
+  [#440](https://github.com/senyaak/pigs-of-worldwar/issues/440), 34 and
+  57..59 [#687](https://github.com/senyaak/pigs-of-worldwar/issues/687), and
+  51 with its walk to the target (0x445EAB). What the price reads that the
+  brain is not told yet goes with them: the campaign's second lap (the remake
+  has none), the air-call flag ([turns.md](turns.md)), the jetpack's flight
+  this think, and 34's aim point, the middle of the target's group
+  ([#830](https://github.com/senyaak/pigs-of-worldwar/issues/830)).
 
 ## The throw
 
