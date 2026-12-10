@@ -18,6 +18,7 @@
 import type { SoundEntry } from '../api'
 import { reportFailure } from '../failures/report'
 import { quietWhenAway } from './focus'
+import { panGains } from './placing'
 
 /** A sound playing round and round until it is stopped — what the exe's
  * looping `Sound::Play` makes, whose volume and pitch are set again on the
@@ -31,6 +32,27 @@ export interface Loop {
 /** A loop that makes no sound. */
 const NO_LOOP: Loop = { tune: () => {}, stop: () => {} }
 
+/** A sound played ONCE that can still be cut while it sounds — what the
+ * pause and the battle's end do to the ambience (audio/ambience.ts). */
+export interface OneShot {
+  /** Cut it now; nothing once it has ended. A play still waiting for its
+   * buffer never starts. */
+  stop(): void
+  /** Whether it has run to its end or been cut. */
+  done(): boolean
+}
+
+/** A one-shot that makes no sound, and is over before it began. */
+const NO_SHOT: OneShot = { stop: () => {}, done: () => true }
+
+/** How a placed one-shot is played: its volume and rate, 1 nominal for both,
+ * and the exe's pan, −100..100 (audio/placing.ts, `panGains`). */
+export interface Placement {
+  gain: number
+  rate: number
+  pan: number
+}
+
 export interface Bank {
   /** Start a sound. Silent and harmless if it is not in the bank. `full`
    * sends it past the effects knob, straight to the master — the exe's own
@@ -40,6 +62,9 @@ export interface Bank {
   /** Start one LOOPING, at this volume and rate, until it is stopped. Silent
    * and harmless if it is not in the bank. */
   loop(name: string, gain: number, rate: number): Loop
+  /** Start one ONCE, at this volume, rate and pan, kept so it can be cut.
+   * Silent and harmless if it is not in the bank. */
+  placed(name: string, placement: Placement): OneShot
   /** Whether a name is in this bank at all. */
   has(name: string): boolean
   /** Every name the bank carries, in index order. */
@@ -62,6 +87,7 @@ export interface Bank {
 export const SILENT: Bank = {
   play: () => {},
   loop: () => NO_LOOP,
+  placed: () => NO_SHOT,
   has: () => false,
   names: () => [],
   seconds: async () => 0,
@@ -356,7 +382,60 @@ export async function loadBank(srlPath: string): Promise<Bank> {
     return { source, volume }
   }
 
+  /** A one-shot on its own gain and the two channels' gains, kept so it can
+   * be cut; null until its buffer has arrived. The source is mono, so the
+   * pan is the two copies' levels into a stereo merger (audio/placing.ts). */
+  const startPlaced = (name: string, placement: Placement, ended: () => void): AudioBufferSourceNode | null => {
+    const ctx = context()
+    const buffer = buffers.get(name)
+    if (!ctx || !buffer || disposed) return null
+    wakeAudio()
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.playbackRate.value = placement.rate
+    const volume = ctx.createGain()
+    volume.gain.value = placement.gain
+    const { left, right } = panGains(placement.pan)
+    const leftGain = ctx.createGain()
+    leftGain.gain.value = left
+    const rightGain = ctx.createGain()
+    rightGain.gain.value = right
+    const merger = ctx.createChannelMerger(2)
+    source.connect(volume)
+    volume.connect(leftGain).connect(merger, 0, 0)
+    volume.connect(rightGain).connect(merger, 0, 1)
+    merger.connect(sfxOut() ?? ctx.destination)
+    source.onended = ended
+    source.start()
+    return source
+  }
+
   return {
+    placed(name, placement) {
+      if (!entries.has(name) || disposed) return NO_SHOT
+      heard.push(name)
+      let over = false
+      let source: AudioBufferSourceNode | null = null
+      const ended = (): void => {
+        over = true
+      }
+      const begin = (): void => {
+        if (over) return
+        source = startPlaced(name, placement, ended)
+        // no buffer, no context: nothing will sound, so it is already over
+        if (source === null) over = true
+      }
+      if (buffers.has(name)) begin()
+      else void fetch(name).then(begin)
+      return {
+        stop() {
+          if (over) return
+          over = true
+          if (source !== null) source.stop()
+        },
+        done: () => over
+      }
+    },
     loop(name, gain, rate) {
       if (!entries.has(name) || disposed) return NO_LOOP
       heard.push(name)
