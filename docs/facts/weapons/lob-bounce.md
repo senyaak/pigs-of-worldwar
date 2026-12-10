@@ -77,8 +77,27 @@
   into it, the friction reaches its cap and it rolls at once, bouncing off at
   38.2 (`weapons/fire/static-contact-response.md` § A grenade on a slope).
   `unit/lobContact.spec.ts`.
-- `[gap]` **A contact round's box is not seated.** A rocket's or a shell's
-  collider is a box (0x40E6D0, `movement/collision-box.md`); the remake still
-  tests it as a point against the ground every `LOB_STEP`, and a skim off
-  water meets it at its own place;
-  [#570](https://github.com/senyaak/pigs-of-worldwar/issues/570).
+- `[exe]` **A contact round meets the ground as its box.** A rocket's or a
+  shell's collider is a box turned along its flight
+  (`weapons/fire/collider-by-kind.md`, `src/lib/game/projectileCollider.ts`), and the ground meets it when a corner of the box is at or under it,
+  not its centre: flown flat and low over rising ground, its nose meets the
+  slope first (`movement/pig-ground-step.md` § 0x40E6D0, whole: the eight
+  corners, each counted when the whole ground under it is at or above its
+  whole height, 0x40E80C). Met inside the physics step, a box more than 1
+  deep is lifted straight up until its deepest corner is 1 to 2 under
+  (0x40E875..0x40E8C2), and it goes off where the lift left it: its centre
+  `(a/2)·cos φ + (b/2)·sin φ` less 1 to 2 over flat ground for an arrival at
+  φ — a bazooka or mortar round coming down at 45° about 66 over it in the
+  exe's units, an airburst shell up to 130 (`weapons/fire/box-burst-height.md`).
+  Skimming water, the response's lever runs from that centre to the mean of
+  the corners under, under the nose: 57.5 ahead and 42.6 under at 10°
+  (`weapons/fire/bazooka-after-skim.md` § The box is lifted onto the surface).
+  The water is judged by the tile under its centre (0x437BE9, 0x437C74). The
+  ground is tested once a frame, after the frame's whole move and its gravity,
+  as a grenade's is (`weapons/fire/static-contact-response.md` § Where it
+  runs, 0x4166A0): a round flies its frame's whole line before the ground can
+  stop it, so it goes off up to a frame's travel past the place its nose first
+  touched, and one that skims off water meets it again in a later frame only.
+  Its box there is turned along the move it has just made.
+  `groundBox` in `src/lib/game/boxGround.ts`, `contactLanding` in
+  `src/lib/game/lobs.ts`; `unit/contactRoundGround.spec.ts` (#570).
