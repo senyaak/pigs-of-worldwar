@@ -36,6 +36,7 @@ const at = (over: Partial<Situation> = {}): Situation => ({
   charging: false,
   steering: false,
   armed: false,
+  looking: false,
   sighting: false,
   ...over
 })
@@ -263,6 +264,25 @@ test('a live grenade gets its OWN set, or it could never be set off', { tag: '@n
     aim: 0,
     firing: true
   })
+})
+
+test('the camera a blast took gets its own set: the aim-view key and the walk keys, nothing else', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/follow-camera.md § By hand — in the wait the sights
+  // input runs while the aim-view key is held (0x495275), and in camera mode 2
+  // its arm turns and tilts the view with the walk keys (0x49647C); it is the
+  // turn's end, so nothing else is driven. It beats the lock the spent turn
+  // holds.
+  expect(modeOf(at({ looking: true, locked: true }))).toBe('looking')
+  expect(modeOf(at({ looking: true, armed: true }))).toBe('armed')
+  expect(readControls('looking', driving({ aim: 1, sighting: true, firing: true }))).toMatchObject({
+    walk: 1,
+    turn: 1,
+    walkKeys: true,
+    sighting: true,
+    aim: 0,
+    firing: false
+  })
+  expect(verbOf('looking', 'skills')).toBeNull()
 })
 
 test('the sights are NOT a lock — play caught that one', { tag: '@nodata' }, () => {

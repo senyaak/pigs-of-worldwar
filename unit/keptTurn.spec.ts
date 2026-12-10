@@ -167,6 +167,7 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
     shockwave: quiet,
     airStrike: quiet,
     homingAim: { open: () => false, putAway: () => {} },
+    blastCamera: { open: () => false },
     swings: { running: () => false },
     tumbles: { barge: () => {}, live: () => 0, has: () => false },
     walkHome: { walking: () => false, waiting: () => 0, struck: () => {}, hurt: () => {} },

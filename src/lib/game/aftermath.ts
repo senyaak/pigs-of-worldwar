@@ -2,21 +2,15 @@
 //
 // Knocking something down does not hand the turn straight back. The exe puts
 // the game into a WAIT (0x495288, and a second copy of the same at 0x495340)
-// and will not move on until every one of these agrees:
+// and will not move on until every one of these agrees (turns/aftermath.md
+// § The wait): no pig is still mad (0x495288); no projectile is still live
+// (0x49529b), and that has held for FIFTEEN frames (0x4952d3); nothing was
+// placed on the map this frame (0x4952dd); the sergeant has finished talking,
+// in training (0x4952fb); and no pig is still busy (0x49530b). Only then does
+// it go on with the turn (0x495316).
 //
-// ```
-// 495288  [0x537FC0] is clear
-// 49529b  0x436DD0()            ; no projectile is still live
-// 4952d3  0x415420(15)          ; ...and has been so for FIFTEEN frames
-// 4952dd  0x4661A0()            ; nothing was placed on the map this frame
-// 4952fb  0x43BB10() != 3       ; the sergeant has finished talking (training)
-// 49530b  0x47D800()            ; no pig is still busy
-// 495316  0x494570(game)        ; -> on with it
-// ```
-//
-// `0x415420(n)` is a plain frame counter at `[0x4de9d4]`: every call bumps it
-// and it reports true at `n`, but it is reset to zero the moment anything else
-// on that list objects — so the fifteen frames are fifteen QUIET ones, a beat
+// The fifteen frames are counted by one frame counter (0x415420) that every
+// objection on that list resets to zero, so they are fifteen QUIET ones, a beat
 // after the world has settled rather than a beat after the blow.
 //
 // And the camera goes to look. `0x4661a0` walks the pickup list for anything

@@ -1,21 +1,17 @@
 // Water HURTS, and the longer a pig is in it the faster.
 //
-// The tail of the pig's own ground update, read at 0x46fff3-0x470133:
-//
-// ```
-// 46fff3  IsInWater(x, z) != 1        -> [pig+0x384] = 0, done   (0x47013b)
-// 470000  [pig+0x384]++                                          ; FRAMES in water
-// 470012  state in {3,4,5,6,7}        -> done                     ; riding, in the air, dead
-// 47004a  more than 5 frames, no status timer, and either not the acting pig
-//         or the mode IS 13          -> 0x472DD0, make for the shore
-// 470087  eax = [pig+0x19C]           ; the CLASS
-// 47008d  eax == 4, or 14..16, AND [0x5206F0] <= 1:
-// 4700bc      health > 0x7f          -> done                     ; NOTHING happens
-// 4700c6      otherwise              -> TakeDamage(1, 1)
-// 4700e5  everyone else: TakeDamage(min([pig+0x384], 0x40), 1)
-// 470101  …and AGAIN, same amount, if this is the ACTING pig and the mode is
-//         not 13                                                 (0x47011c)
-// ```
+// The tail of the pig's own ground update, read at 0x46fff3-0x470133
+// (water/notes.md). A pig out of the water has its count of frames in it
+// cleared and nothing more happens (0x46fff3, 0x47013b); in it, the count goes
+// up by one each frame (0x470000). A pig riding, in the air or dead is left
+// there (0x470012). After more than 5 frames, with no status timer running and
+// either not the acting pig or the mode being 13, it makes for the shore
+// (0x47004a). Then the class decides (0x470087): class 4 and classes 14..16,
+// while the global at 0x5206F0 is at most 1 (0x47008d), take nothing above
+// 0x7f of health (0x4700bc) and a single 128th of a point below it (0x4700c6);
+// every other class takes the frame count, capped at 0x40 (0x4700e5), and the
+// acting pig takes that same amount AGAIN when the mode is not 13 (0x470101,
+// 0x47011c).
 //
 // Three things fall out of that and all three are here:
 //

@@ -2,8 +2,8 @@
 // it, against fixtures. What it holds the tree to is docs/fleet/project.md
 // § Repos: this repo carries citations, never a listing; what counts as one —
 // two consecutive comment lines that begin with an exe address, or a fenced
-// block of such lines — and the allowance whose count only goes down are
-// issue #152's acceptance.
+// block of such lines — is issue #152's acceptance, and that none is allowed,
+// anywhere, is #153's.
 
 import { expect, test } from '@playwright/test'
 import { spawnSync } from 'node:child_process'
@@ -19,14 +19,13 @@ interface Run {
   err: string
 }
 
-/** The guard over `src/one.ts` holding `source`, with `allowance` as its allowance file. */
-function guard(source: string, allowance = ''): Run {
+/** The guard over `src/one.ts` holding `source`. */
+function guard(source: string): Run {
   const dir = mkdtempSync(path.join(tmpdir(), 'pow-listings-'))
   try {
     mkdirSync(path.join(dir, 'src'))
     writeFileSync(path.join(dir, 'src', 'one.ts'), source)
-    writeFileSync(path.join(dir, 'allow'), allowance)
-    const run = spawnSync(process.execPath, [SCRIPT, 'allow', 'src'], { cwd: dir, encoding: 'utf8' })
+    const run = spawnSync(process.execPath, [SCRIPT, 'src'], { cwd: dir, encoding: 'utf8' })
     return { status: run.status, out: run.stdout, err: run.stderr }
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -76,29 +75,10 @@ passes('address lines in a string', 'const s = `\n400100  a\n400110  b\n`\n')
 passes('a fence with no address in it', '// ```\n// 100 ALPHA   104 GAMMA\n// 101 BETA    105 DELTA\n// ```\n')
 passes('hex-lettered words', '// facade  a word\n// deface  another\n')
 
-test('a listing the allowance names passes and is counted', { tag: '@nodata' }, () => {
-  const run = guard('// 400100  a\n// 400110  b\n', 'src/one.ts 1\n')
-  expect(run.err).toBe('')
-  expect(run.status).toBe(0)
-  expect(run.out).toContain('listings: 1 in 1 files')
-})
-
-test('a listing over the allowance fails and names every listing', { tag: '@nodata' }, () => {
-  const run = guard('// 400100  a\n// 400110  b\nconst c = 1\n// 400120  d\n// 400130  e\n', 'src/one.ts 1\n')
+test('every listing in a file is named, and counted', { tag: '@nodata' }, () => {
+  const run = guard('// 400100  a\n// 400110  b\nconst c = 1\n// 400120  d\n// 400130  e\n')
   expect(run.status).toBe(1)
   expect(run.err).toContain('src/one.ts:1  a listing')
   expect(run.err).toContain('src/one.ts:4  a listing')
-  expect(run.err).toContain('2 listings, over the 1 allowed')
-})
-
-test('under the allowance fails until its line is lowered', { tag: '@nodata' }, () => {
-  const run = guard('// 400100  a\nconst c = 1\n', 'src/one.ts 1\n')
-  expect(run.status).toBe(1)
-  expect(run.err).toContain('0 listings under the 1 allowed: lower its line')
-})
-
-test('the allowance takes comments and blank lines', { tag: '@nodata' }, () => {
-  const run = guard('// 400100  a\n// 400110  b\n', '# what is there today\n\nsrc/one.ts 1  # the header\n')
-  expect(run.err).toBe('')
-  expect(run.status).toBe(0)
+  expect(run.out).toContain('listings: 2 in 1 files')
 })

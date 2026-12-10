@@ -20,9 +20,12 @@ kits is like that any more.
 the canopy are in the engine, and the screen shows the ride in camera mode
 0x0A, the pack worn and let go, its exhaust, the let-go puff and the burst's
 row 1 ([../facts/weapons/jetpack.md](../facts/weapons/jetpack.md)). What is left
-of it is camera mode 2 on the burst, which is SUICIDE's mode below
-(senyaak/pigs-of-worldwar#54), and its sounds: E_1000P on the burst, L_ROC at
-the take-off and P_CHUTE on the canopy (senyaak/pigs-of-worldwar#300). The
+of it is camera mode 2 on the burst — the blast view SUICIDE takes is built
+([../facts/camera.md](../facts/camera.md)), the burst's own call of it
+(`weapons/jetpack.md`, 0x434E73..0x434EDE) is not (senyaak/pigs-of-worldwar#990)
+— and its sounds: E_1000P
+on the burst, L_ROC at the take-off and P_CHUTE on the canopy
+(senyaak/pigs-of-worldwar#300). The
 pack bursts on a box, a building, a vehicle, a crate or a pig in its way now; a blast
 setting it off waits on a read (senyaak/pigs-disasm#126), and so does what an
 unarmed pack does on meeting a body (senyaak/pigs-disasm#125).
@@ -34,10 +37,9 @@ pins them (`e2e/000/proving-bench-guns.spec.ts`). `18 TRANQUILLISER DART`
 freezes the pig it hits now
 ([../facts/weapons/gas.md](../facts/weapons/gas.md) § 24 FREEZE).
 
-**Two things this left open on purpose.** SUICIDE's camera mode **2** (7500,
-level) is still not built, so blowing yourself up moves nothing but the shake —
-one row of `chase.ts`'s table the day it is wanted. And the AI never picks
-skill 51: it is kind 0x2000's, which the remake prices as the exe's scorer
+**One thing this left open on purpose.** SUICIDE's camera mode 2 is built
+now (senyaak/pigs-of-worldwar#54, [../facts/camera.md](../facts/camera.md));
+the AI never picks skill 51: it is kind 0x2000's, which the remake prices as the exe's scorer
 does (`lib/game/specialPrice.ts`) but does not ask until SUICIDE's arm
 (senyaak/pigs-of-worldwar#976), the walk to the target, is built; on the PC
 that walk is refused, so the exe's

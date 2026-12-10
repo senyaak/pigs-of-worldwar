@@ -29,13 +29,9 @@
 // ## Which line, and the counter that picks it
 //
 // The caller passes a LINE NUMBER and the builder turns it into a category
-// and a variant (0x43b215):
-//
-// ```
-// if (line > 6) { category++; line -= 6 }
-// category++
-// if (category > 5) category = 1
-// ```
+// and a variant (0x43b215, speech/pigs.md § Which line): a line above 6 moves
+// to the next category and counts from 1 again, the category then goes up by
+// one more, and a category past 5 wraps round to 1 —
 //
 // so with the firing call's `category = 1` a line of 1..12 lands on category
 // **02** for the first six and **03** for the second. Twelve barks, and the
@@ -70,13 +66,9 @@ const FIRE_CATEGORY = 1
 /**
  * The line numbers `Pig::React(7)` walks at the TOP OF A TURN — and this arm
  * passes **category 0**, which is not a category at all but the builder's own
- * signal to pick the line off the pig's HEALTH (0x43b1e3):
- *
- * ```
- * health >  0xC80          -> line
- * health >  0x500          -> line + 2
- * otherwise                -> line + 4
- * ```
+ * signal to pick the line off the pig's HEALTH (0x43b1e3, speech/pigs.md
+ * § Which line): above 0xC80 it keeps the line, above 0x500 it takes the
+ * line two on, and otherwise the line four on —
  *
  * and `category++` afterwards makes every one of them file **01** — the
  * category nothing had been placed in. The exe stores health in 128ths of a
