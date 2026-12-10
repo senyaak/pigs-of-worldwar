@@ -69,10 +69,27 @@ export const values = (page: Page, screen: Screen = 'menu'): Promise<(string | n
     return hooks.values()
   }, screen)
 
+/** A bar as a failure names it: its row and what it says. */
+function bar(bars: string[], row: number): string {
+  const label = bars[row]
+  return label === undefined || label.length === 0 ? `${row} (blank)` : `${row} (${label})`
+}
+
+/** The bar one press should light: the next one, wrapping at both ends as
+ * the menus do (e2e/001/menu.spec.ts walks the wrap). */
+function nextBar(bars: string[], from: number, action: 'menuUp' | 'menuDown'): string {
+  if (bars.length === 0) return 'the next bar, on a screen with no labels'
+  const step = action === 'menuDown' ? 1 : -1
+  return bar(bars, (from + step + bars.length) % bars.length)
+}
+
 /**
  * One bar up or down. The press takes at once — nothing on the original's
  * menu gates one — but the screen may not be LISTENING yet, so this presses
- * until the bar moves and fails fast if it never does.
+ * until the bar moves. Its bound is the suite's assertion timeout
+ * (`playwright.config.ts`): a bar that never moves fails there, naming the
+ * bar it stayed on and the one it expected, instead of waiting out the
+ * test's own timeout.
  */
 export async function nudge(
   page: Page,
@@ -80,20 +97,29 @@ export async function nudge(
   screen: Screen = 'menu'
 ): Promise<void> {
   const from = await selection(page, screen)
-  await page.waitForFunction(
-    (o) => {
-      const pow = (window as unknown as PowScreens & {
-        pow?: { controller: { tap(a: string): void } }
-      }).pow
-      const hooks = pow?.[o.screen as Screen] as ScreenHooks | undefined
-      if (!hooks) throw new Error(`${o.screen} is not up — window.pow.${o.screen} is missing`)
-      if (hooks.selected() !== o.from) return true
-      pow?.controller.tap(o.action)
-      return false
-    },
-    { action, from, screen },
-    { polling: 50 }
-  )
+  const bars = await labels(page, screen)
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          (o) => {
+            const pow = (window as unknown as PowScreens & {
+              pow?: { controller: { tap(a: string): void } }
+            }).pow
+            if (!pow) throw new Error('window.pow is missing')
+            const hooks = pow[o.screen] as ScreenHooks | undefined
+            if (!hooks) throw new Error(`${o.screen} is not up — window.pow.${o.screen} is missing`)
+            if (hooks.selected() === o.from) pow.controller.tap(o.action)
+            return hooks.selected()
+          },
+          { action, from, screen }
+        ),
+      {
+        message: `${action} on ${screen} never moved the lit bar off ${bar(bars, from)}: it expected ${nextBar(bars, from, action)}`,
+        intervals: [50]
+      }
+    )
+    .not.toBe(from)
 }
 
 /**

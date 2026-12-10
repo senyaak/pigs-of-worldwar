@@ -167,6 +167,10 @@ expires.**
   on; the worker is replaced, and the specs after it get a fresh app.
   `e2e/harness.spec.ts` proves it on planted reports, run in a Playwright run of
   their own (`e2e/planted/`).
+- **A helper that presses until something moves has a bound of its own**, the
+  assertion timeout: `nudge` (`e2e/menu.ts`) fails there naming the bar it
+  stayed on and the one it expected. The planted run proves that too, on a
+  screen whose bar never moves.
 - **A spec that provokes a report names it at launch**, as narrowly as the text
   it expects: `launchApp({ …, expected: [/^\[failure\] reading the save BROKEN: /] })`.
   The shared app names none, so a spec that provokes one launches its own
