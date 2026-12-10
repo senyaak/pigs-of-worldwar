@@ -37,9 +37,37 @@ test('a re-think 5120 or more from where the count started starts it again', { t
   expect(thought(started, { x: 5119, y: 0, z: 0 })).toEqual({ count: 2, from: HERE })
   const far = { x: 5120, y: 0, z: 0 }
   expect(thought(started, far)).toEqual({ count: 0, from: far })
-  // Height counts too, in the exe's doubled units (0x44E850 is 3-D).
+  // Height counts too, in the exe's doubled units (0x44E850 is 3-D): the
+  // remake's 2560 is the exe's 5120 (lib/game/terrain.ts, `toExeY`).
   const below = { x: 0, y: 2560, z: 0 }
-  expect(thought(started, below)).toEqual({ count: 0, from: below })
+  expect(thought(started, below)).toEqual({ count: 0, from: { x: 0, y: 5120, z: 0 } })
+})
+
+test('#530 R1: carried 5119, the long move’s arm does not run', { tag: '@nodata' }, () => {
+  // exe: ai/rethink-long-move.md, 0x44461F..0x444624 — 0x44E850 below
+  // 0x1400 jumps past the arm (`jl`): the stored point and the count stay,
+  // the count one more for the re-think itself (0x444746).
+  const started = thought(thought(null, { x: 100.75, y: 0, z: -40.5 }), HERE)
+  expect(started).toEqual({ count: 1, from: { x: 100, y: 0, z: -40 } })
+  // 5119 in three dimensions from the stored (100, 0, −40): 3-D, truncated
+  // (0x44E850: the squares summed, `fsqrt`, 0x4AE390).
+  const near = { x: 100 + 3000.9, y: 2047.5 / 2, z: -40 + 3608.7 }
+  expect(Math.trunc(Math.hypot(3000, 2047, 3608))).toBe(5119)
+  expect(thought(started, near)).toEqual({ count: 2, from: { x: 100, y: 0, z: -40 } })
+})
+
+test('#530 R2: the long move’s arm stores the place made whole and the count 0', { tag: '@nodata' }, () => {
+  // exe: ai/rethink-long-move.md, 0x44465D..0x4446AE — the pig's x, y, z,
+  // each through 0x4AE390 (truncated toward 0), stored as `[ai+0x46C]`,
+  // `[ai+0x46E]`, `[ai+0x470]`; 0x4446BC — `[ai+0x4FC]` = 0.
+  const started = thought(thought(null, HERE), HERE)
+  expect(started.count).toBe(1)
+  const landed = { x: -5120.9, y: 10.75, z: 33.5 }
+  // exe: 0x44E850 — |(−5120, 21, 33)| truncates to 5120, 0x1400: the arm runs.
+  expect(Math.trunc(Math.hypot(-5120, 21, 33))).toBe(RECOUNT_RANGE)
+  expect(thought(started, landed)).toEqual({ count: 0, from: { x: -5120, y: 21, z: 33 } })
+  // The next re-think measures from there, whole against whole.
+  expect(thought(thought(started, landed), { x: -5120.2, y: 10.9, z: 33.9 })).toEqual({ count: 1, from: { x: -5120, y: 21, z: 33 } })
 })
 
 test('the fallback spot’s take, laid over the engine’s count of turns ended', { tag: '@nodata' }, () => {
