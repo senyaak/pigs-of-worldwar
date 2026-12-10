@@ -13,8 +13,8 @@
 // slot, reached from the hull's sweep at 0x4076E6): the box's eight corners,
 // `M·(±a, ±b, ±c)` about the body turned by its 3×3 (0x405810), each asked
 // `Map::SampleHeight` at its whole x and z (0x40E7FD), and COUNTED when that
-// ground is at or above the corner's whole height (0x40E80C, `cmp bx, ax;
-// jl`). None counted, no record (0x40E86C). The lift arm (0x40E875) needs
+// ground is at or above the corner's whole height (0x40E80C). None counted,
+// no record (0x40E86C). The lift arm (0x40E875) needs
 // `[0x4DE9D8]`, up only inside the physics step, and the gather runs in the
 // vehicle's own update: it never lifts here.
 //

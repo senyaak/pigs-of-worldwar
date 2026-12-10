@@ -99,7 +99,7 @@ test.describe('the ground half: a corner of the collider at or under the ground'
     const flat = plane(0)
     // A level TANK whose bottom face is at the exe's height 0, then 1 over it.
     const bottomAt = (exe: number): number => fromExeY(-exe) - tank.up
-    // exe: 0x40E80C — `cmp bx, ax; jl`: ground ≥ corner counts.
+    // exe: 0x40E80C — a corner whose ground is at or above it counts.
     expect(boxOnGround({ ...here, y: bottomAt(0), pitch: 0, roll: 0 }, tank, flat)).toBe(true)
     expect(boxOnGround({ ...here, y: bottomAt(1), pitch: 0, roll: 0 }, tank, flat)).toBe(false)
     // …and the corner's height is cut toward zero first (0x4AE390): 0.5 over
