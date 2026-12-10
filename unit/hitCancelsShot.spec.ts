@@ -127,6 +127,9 @@ const scene = (training = false): Scene => {
       drop: () => {}
     },
     wear: () => {},
+    worn: () => null,
+    soaked: () => 0,
+    mad: () => false,
     emit: bus.emit
   })
   listen({

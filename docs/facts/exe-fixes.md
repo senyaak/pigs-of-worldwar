@@ -150,6 +150,11 @@ and a mistake in it stops it. The remake handles every defect the same way
   `lib/game/groundSegment.ts`. Source: PR #984.
 - **A dart sinking more than 32769 under the map is put at the top of the
   world**: the 16-bit height clamp at 0x435F6A. Source: #256.
+- **Possibly: the acting pig flown more than 32767 high is put under the
+  map.** The air's hold on its height compares a 16-bit word (0x46D638,
+  0x46D67C), so a body over 32767 reads low and is put at −14968, and the arm
+  that puts it at 32734 is met by 32767 alone (`terrain/boundary.md`). Built
+  as the exe has it: `heightHold` in `lib/game/locomotion.ts` (#209).
 - **A leaning hull's step goes through its 3×3 transposed** (0x49BB76,
   0x4182A0). That is right only for a pure yaw. Source: PR #460,
   senyaak/pigs-disasm#310.
