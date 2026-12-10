@@ -8,6 +8,7 @@ import type { BarScreenView } from './input/pow'
 import { initWelcome } from './ui/welcome'
 import { initMenu } from './ui/menu'
 import { initOnePlayer } from './ui/onePlayer'
+import { createExitDoor } from './ui/exitDoor'
 import { initOptions } from './ui/options'
 import { initControllerSetup } from './ui/controllerSetup'
 import { initCredits } from './ui/credits'
@@ -620,6 +621,9 @@ const menu = initMenu({
   }
 })
 
+/** The one launch a menu may have under way (ui/exitDoor.ts). */
+const exitDoor = createExitDoor()
+
 const onePlayer = initOnePlayer({
   onNewGame: () => {
     show('team')
@@ -631,10 +635,17 @@ const onePlayer = initOnePlayer({
   },
   // No campaign is behind it, so no save is read or written, and leaving lands
   // on the main menu the way a skirmish does.
-  onProvingGround: () => {
-    campaignBattle = false
-    void battle.open(PROVING_GROUND, true).then((ok) => ok && show('battle'))
-  },
+  // Through the frontend's exit door: the screen stays up while the battle
+  // loads, and a double click's second press must not begin a second open
+  // (ui/exitDoor.ts).
+  onProvingGround: () =>
+    exitDoor.launch(
+      () => {
+        campaignBattle = false
+        return battle.open(PROVING_GROUND, true)
+      },
+      () => show('battle')
+    ),
   onBack: () => show('menu')
 })
 

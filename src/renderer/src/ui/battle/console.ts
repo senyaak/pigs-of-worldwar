@@ -32,6 +32,7 @@ export const exposeConsole = (core: UiCore): void => {
   window.pow = {
     ...(window.pow ?? { controller }),
     map: () => state.map,
+    opens: () => state.opens,
     swapMap: async (name?: string) => {
       if (!name) {
         const { shipping } = await openableMaps()

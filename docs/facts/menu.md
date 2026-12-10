@@ -155,6 +155,17 @@
   two rows**. Choosing it needs no campaign save and writes none; leaving that
   battle lands on the main menu, as a skirmish does (`ui/onePlayer.ts`,
   [proving-ground.md](proving-ground.md)).
+- `[exe]` **A battle launched off a menu is launched once.** The exe's launch
+  is a navigation onto record 22 GAME ENGINE, and the navigate arm moves
+  nowhere from a kind-10 record: the frontend loop exits there
+  (`pigmap/notes.md`, 0x42C5A0), so a second press has no menu left to land
+  on. Here a battle loads while the screen that launched it is still up and
+  listening, so `ui/exitDoor.ts` stands for record 22: while a launch is under
+  way another is refused, and a double click on PROVING GROUND opens one
+  battle (senyaak/pigs-of-worldwar#147). MULTI-PLAYER's DONE needs no door:
+  its screen leaves before it launches, and a screen leaving takes no second
+  choice (`ui/kindTwo.ts`). A launch that does not open leaves the menu free
+  to launch again — the original's cannot fail.
 - `[exe]` **OPTIONS is record 2, the same machine, three bars.** The main
   menu's third item is action 1 to screen 2 (`frontend/fifty-two-menus.md`);
   record 2 wears kind 1, the layout of the main menu and ONE PLAYER
