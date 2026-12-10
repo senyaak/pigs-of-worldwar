@@ -512,12 +512,10 @@ export function createEngine(parts: EngineParts): Engine {
   )
   const obstacles = scenery.obstacles
   /** …and what the hooves do on the way: a footstep is a key-frame event on the
-   * clip, so the cursor above is most of what it needs (lib/game/footsteps.ts).
-   * The rest is the collision world, because a hoof on a BRIDGE is not on the
-   * tile under it (lib/game/underfoot.ts) — which is why this is built here,
-   * after the scenery, rather than beside the clips. */
+   * clip, so the cursor above is most of what it needs; the rest is the tile
+   * under the pig and whose turn it is (lib/game/footsteps.ts). */
   const footsteps = createFootsteps(
-    { pigs, anim, clips: world.clips, query, obstruction: obstacles, pose },
+    { pigs, anim, clips: world.clips, query, acting: () => game.currentPig, pose },
     bus.emit
   )
   /** …and the throw's heave, clip 19's event 22: a grunt, the fatigue, and on a
@@ -637,6 +635,10 @@ export function createEngine(parts: EngineParts): Engine {
       obstacles,
       training,
       random,
+      // A flight's touch on a mine tile sets it off (lib/game/mineContact.ts).
+      // The mines are built below and a flight is only stepped inside a step,
+      // by which time they exist.
+      mines: { tread: (x, z) => mines.tread(x, z) },
       // A pig BOWLED OVER by a flying body is thrown like any other — through
       // the seam that decides whose state a throw lands on, because the one
       // knocked over may be the acting pig (`battle.fling`, below).

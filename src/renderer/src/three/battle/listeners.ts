@@ -126,6 +126,13 @@ export const listen = (scene: SceneListeners): void => {
       // …and so does a plain landing's footstep, at the feet (`Pig::Land`
       // 0x470b19 calls the same footstep; lib/game/landing.ts `answerPlain`).
       landed: ({ at, surface }) => hoofPuffArt.throw(at, surface),
+      // …and so does a flying contact's scuff on the landscape, at the feet: the
+      // thud calls the same footstep, `Pig::Footstep(0, 0x28, 0, 0)` (0x4711b8),
+      // whose whole-body point is the body less its foot offset (0x4751da..
+      // 0x475270). An object's contact has no scuff (`surface` null).
+      thudded: ({ at, surface }) => {
+        if (surface !== null) hoofPuffArt.throw(at, surface)
+      },
       // A HURT PIG SMOKES: effect 0x26 where the engine rolled it
       // (lib/game/hurtSmoke.ts, lib/game/hurtPuff.ts).
       smoked: ({ at }) => hurtSmokeArt.puff(at, NO_DRIFT),

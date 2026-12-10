@@ -380,7 +380,7 @@ test.describe('#537: thrown out of a wall, a mad pig faces the throw', () => {
       const pig = pigAt(0, 0)
       pig.position.y = query.height(0, 0) - 10
       const tumbles = createTumbles(
-        { query, pigs: () => [pig], obstacles: NO_OBSTACLES, training: false, random: CALM, facesThrow: () => mad },
+        { query, pigs: () => [pig], obstacles: NO_OBSTACLES, mines: { tread: () => false }, training: false, random: CALM, facesThrow: () => mad },
         () => {}
       )
       tumbles.fling(pig, { vx: 0, vy: 0, vz: 0 })

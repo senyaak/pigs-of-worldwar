@@ -53,13 +53,12 @@ const FINE_STEP = 1 / 600
 const STILL = { walk: 0, turn: 0, jump: false }
 
 /** A roof over the whole map: game space is Y-down, so 200 above the ground is
- * -200. Its `underfoot` answers a surface of its own, which no scuff may use. */
+ * -200. */
 const ROOF_TOP = -200
 const ROOF: Obstruction = {
   ...NO_OBSTACLES,
   standOn: (_x, _z, footY) => (footY <= ROOF_TOP ? ROOF_TOP : null),
-  roof: (_x, _z, footY) => (footY <= ROOF_TOP ? { top: ROOF_TOP, normal: { x: 0, y: -1, z: 0 }, building: false } : null),
-  underfoot: () => 3
+  roof: (_x, _z, footY) => (footY <= ROOF_TOP ? { top: ROOF_TOP, normal: { x: 0, y: -1, z: 0 }, building: false } : null)
 }
 
 /** One frame's contact at `across` and `down` exe units a frame: thrown, so the
@@ -523,12 +522,12 @@ test('a plain landing is I_PICKUP at 40 and 150, over the tile\'s scuff at 60', 
 test('a plain landing on a roof has the scuff too, of the tile under it', { tag: '@nodata' }, () => {
   // exe: movement/pig-lands-on-pig.md — an object's top is `Pig::OnHit`'s
   // `[pig+0x1FD]` arm, which calls the same `Pig::Land` (0x4775a6); the
-  // footstep's switch reads the tile alone (0x475010, lib/game/underfoot.ts).
+  // footstep's switch reads the tile (0x475010, lib/game/footsteps.ts).
   const state = plainContact(FREE_GROUND, 30, ROOF)
   expect(state.impact?.onObject).toBe(true)
   const { heard, played } = plainLanding(state)
   expect(heard).toMatchObject([{ kind: 'landed', surface: FREE_GROUND.tileType(state.x, state.z) }])
-  // Grass under the roof, not the roof's own surface (`ROOF.underfoot` is 3).
+  // Grass under the roof.
   expect(played.map((one) => one.name)).toEqual(['I_PICKUP', 'FT_GRASS', 'FT_SAND'])
 })
 

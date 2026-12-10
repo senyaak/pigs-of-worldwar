@@ -107,7 +107,7 @@ export function answerLanding(
  * The footstep's third argument, 1, reaches the controller's slot 7 for the
  * human at this machine, which starts a side pattern nothing on the PC shows
  * (`effects/hoof-puff.md`): nothing to build. The surface is the tile's, which
- * is all the footstep's switch reads (0x475010, lib/game/underfoot.ts).
+ * is what the footstep's switch reads (0x475010, lib/game/footsteps.ts).
  *
  * A plain fall into WET water is not `Pig::Land`'s: the landscape callback sends
  * it to 0x470B80 (`water/notes.md`), and `fly` makes no `impact` there.
