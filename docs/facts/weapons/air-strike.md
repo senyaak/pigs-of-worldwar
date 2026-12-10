@@ -66,15 +66,27 @@
   it, and stands there turning every frame to look straight at the airship
   (mode 1). When the third bomb — the one dropped straight down — is let go,
   it turns to follow that bomb instead, unless something has taken the camera
-  off the airship; at that bomb's burst it holds on the burst point. A third
-  bomb the water takes does not burst, but the view goes over to where it
-  ended just as at a burst. The camera is the turn's again when the turn is
-  handed over. `objects/airship-camera.md`, 0x4705AB..0x47064E, 0x4705D1,
-  0x4705E0, 0x49B5E1..0x49B616, 0x4341A5..0x434221; the doused bomb
-  0x4328C9, 0x4357F9..0x435886 (senyaak/pigs-disasm#267);
-  `lib/game/strikeCamera.ts`,
+  off the airship. At that bomb's burst the camera is put on a marker there in
+  mode 2, the blast view ([../camera.md](../camera.md)): it stays at the seat,
+  looking where it last looked, until a pig walking home or the pig moving
+  fastest — one a bomb has thrown — is swung onto and glided toward; with
+  nothing moving it holds on the burst. Its probe reaches row 2's 7500, the
+  marker leaving `[cam+0x7A]` at 0. The other bombs' bursts do not move it.
+  The camera is the turn's again when the turn is handed over.
+  `objects/airship-camera.md`, 0x4705AB..0x47064E, 0x4705D1, 0x4705E0,
+  0x49B5E1..0x49B616, 0x4341A5..0x434221, 0x4A0250, 0x4A166D;
+  `lib/game/strikeCamera.ts`, `lib/game/blastCamera.ts` (`marker`),
   `three/battle/strikeWatch.ts`, `unit/strikeCamera.spec.ts`,
   `e2e/002/air-strike.spec.ts`.
+- `[exe]` **The third bomb over water is doused, and the camera goes down with
+  it.** Dropped straight down it plunges, so water always douses it, never
+  skims it (0x437C92). The douse touches no camera for the bombs: mode 1 stays
+  on the bomb and turns down after it as it sinks, 25 frames (0x4A11E0,
+  0x435FC5); at the sink's end the camera takes mode 2 on a marker where the
+  bomb ended, as after a burst (0x4328C9, 0x4357F9..0x435886). The other
+  bombs bursting meanwhile do not move it. `objects/airship-camera.md` § When
+  the third bomb comes down on water (senyaak/pigs-disasm#404);
+  `lib/game/strikeCamera.ts`, `unit/strikeCamera.spec.ts`.
 - `[exe]` **Nothing can hit it.** The skills' airship has its body out of the
   physics from its birth: rounds, blasts and the ground pass through it, it is
   never wrecked, drops no crate, and always flies off past ±31230. The battle's
@@ -82,13 +94,6 @@
   ([../ambient-airship.md](../ambient-airship.md)).
   `objects/airship-hits.md`, 0x499EE1, 0x4A8B00; `lib/game/airships.ts`,
   `unit/strikeAirshipHits.spec.ts`.
-- `[gap]` **At the burst the view does not swing onto a thrown pig.** The exe's
-  burst puts the camera in mode 2, which turns onto a pig walking home or the
-  fastest pig the blast threw and glides toward it
-  (`objects/airship-camera.md`, 0x4A0250); the remake holds on the burst
-  point, which is what mode 2 does when nothing moves. Mode 2 itself is
-  built for 51 SUICIDE ([../camera.md](../camera.md), `lib/game/blastView.ts`);
-  the burst does not hand on to it yet (senyaak/pigs-of-worldwar#990).
 - `[exe]` **The press leaves the target marker**, effect 5, at the point
   (0x494009, `effects/marker.md`): the one 34's placement leaves
   ([homing-missile.md](homing-missile.md)). `lib/game/targetMarker.ts`.

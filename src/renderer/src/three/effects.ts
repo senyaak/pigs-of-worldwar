@@ -68,6 +68,13 @@ export interface DrawnBlob {
   age: Cloud['age']
 }
 
+/** One puff of a burst as the last draw left it: where its sprite stands, game
+ * space under the battle's root, and its age. */
+export interface DrawnPuff {
+  at: Spot
+  age: Particle['age']
+}
+
 /** One of a smoke jet's particles as the last draw left it: where its node
  * stands, game space under the battle's root, and its authored colour and age. */
 export interface DrawnJet {
@@ -96,6 +103,8 @@ export interface EffectArt {
   fireball(): readonly DrawnBlob[]
   /** …and every smoke-jet particle it put up (e2e/002/bazooka-jets.spec.ts). */
   jets(): readonly DrawnJet[]
+  /** …and every puff of a burst it put up (e2e/002/mortar-burst.spec.ts). */
+  puffs(): readonly DrawnPuff[]
   /** …and every streamer particle it put up (e2e/002/swamp-streamers.spec.ts). */
   streamers(): readonly DrawnStreamer[]
   /** Show the streamers the last draw laid out, or hide them: in a pause, the
@@ -211,6 +220,7 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
   /** …and one per particle of a smoke jet: fifteen a fan, for fifty frames. */
   const jetPuffs: THREE.Sprite[] = []
   let drawnJets: DrawnJet[] = []
+  let drawnPuffs: DrawnPuff[] = []
   /** …and one per particle of a swamp death's streamers: up to thirty a child,
    * three to seven children. */
   const streamerPuffs: THREE.Sprite[] = []
@@ -331,6 +341,7 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
     let child = 0
     drawn = []
     drawnJets = []
+    drawnPuffs = []
     drawnStreamers = []
     for (const effect of live) {
       for (const one of effect.rings) {
@@ -342,6 +353,8 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
         const sprite = puffAt(p++)
         sprite.visible = true
         drape(sprite, one, effect.at)
+        const { x, y, z } = sprite.position
+        drawnPuffs.push({ at: { x, y, z }, age: one.age })
       }
       for (const cloud of effect.clouds) {
         for (const blob of cloud.blobs) {
@@ -388,6 +401,7 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
     draw: redraw,
     fireball: () => drawn,
     jets: () => drawnJets,
+    puffs: () => drawnPuffs,
     streamers: () => drawnStreamers,
     paintStreamers(live) {
       streamerPuffs.forEach((sprite, n) => {
@@ -412,6 +426,7 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
       streamerPuffs.length = 0
       drawn = []
       drawnJets = []
+      drawnPuffs = []
       drawnStreamers = []
     }
   }
