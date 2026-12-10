@@ -17,3 +17,16 @@
   and the answer is that it should not be able to: a file describing a
   campaign that cannot exist must not get past `parse`. Repairs there are
   SEEDED off the save itself, so they are pure and a file reads the same twice.
+
+- **A new campaign takes the first free slot of the eight, or, all eight
+  taken, the oldest of them** (`slotForNewGame` in
+  `src/lib/game/saveSlots.ts`). The eight, `savearmy0..7`, are the exe's
+  (`army/notes.md`, 0x42C3E7, 0x42C52D); which one a new game takes is the
+  remake's own, because ours autosaves where the original asks on a SAVE ARMY
+  screen. Two things in the saves folder are never written over: a file that
+  is not one of the eight, though the listing holds it, and a save the listing
+  found and could not read — the main process reports it and names it
+  (`unreadable` in `listSaves`, `src/main/saves.ts`), and its slot is neither
+  free nor the oldest. Eight slots none of which could be read leave the
+  campaign unsaved, and the player is told. Specs: `unit/saveSlots.spec.ts`,
+  `e2e/001/load.spec.ts`.
