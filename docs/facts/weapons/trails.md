@@ -1,12 +1,14 @@
 # The trails: the smoke a projectile, or a pack let go, leaves behind it
 
 Every trail is a parented effect that follows what it hangs on and lays grey
-puffs along the way it came each frame. Four are built: 0x14, 0x15, 0x16 and
-0x17. The code: `lib/game/trail.ts` (what each lays), `lib/game/trailMap.ts`
-(who carries which), `lib/game/trailHang.ts` (when it is made and where it
-stands), drawn by `three/trailArt.ts` from `three/grenades.ts`,
-`three/shots.ts`, `three/missileTrails.ts` and `three/jetpackArt.ts`. Specs:
-`unit/trail.spec.ts`, `unit/trailMap.spec.ts`, `unit/trailHang.spec.ts`,
+puffs each frame. Five are built: 0x14, 0x15, 0x16 and 0x17 lay along the way
+they came, and the flame throwers' 0x1B lays a line ahead of its flame. The
+code: `lib/game/trail.ts` and `lib/game/flameTrail.ts` (what each lays),
+`lib/game/trailMap.ts` (who carries which), `lib/game/trailHang.ts` (when it
+is made and where it stands), drawn by `three/trailArt.ts` from
+`three/grenades.ts`, `three/shots.ts`, `three/missileTrails.ts` and
+`three/jetpackArt.ts`. Specs: `unit/trail.spec.ts`, `unit/flameTrail.spec.ts`,
+`unit/trailMap.spec.ts`, `unit/trailHang.spec.ts`,
 `unit/jetpackDoused.spec.ts`.
 
 ## What each effect lays
@@ -63,9 +65,43 @@ stands), drawn by `three/trailArt.ts` from `three/grenades.ts`,
   CLUSTER).
 - `[exe]` **A pack let go carries 0x14** at offset zero, hung by the let-go
   (0x435E1B), and it rides a doused pack down ([jetpack.md](jetpack.md)).
-- `[gap]` **0x1B, the flame throwers', is not built**: its arm 0x48B19D is not
-  read (senyaak/pigs-disasm#865). A flame thrower's round lays nothing until
-  it is.
+
+## The flame throwers' 0x1B
+
+Read in `weapons/fire/flame-trail.md` (senyaak/pigs-disasm#865): Init
+0x488E77, the update's arm 0x48B19D.
+
+- `[exe]` **A line of five ahead of the flame, every frame.** Init and every
+  update lay five type-0x1A puffs from where the flame is now forward, the
+  k-th `trunc(k·D / 5)` past it, k = 0..4 (0x488E97, 0x48B1AC..0x48B23C). `D`
+  is the flame's pitch and yaw at birth as a vector of length 128, each word
+  truncated (0x487780..0x48789A): the way it was sent (0x4A9100), kept
+  (`[+0xB8..+0xBC]`), never the way it came. For a level flame the puffs
+  stand 0, 25, 51, 76 and 102 ahead; they do not move. The remake takes the
+  direction from the round's velocity the first frame the trail follows it.
+- `[exe]` **Type 0x1A** (0x486FA2): grey 0x4210 at brightness 0x16, size 0,
+  growth 3, age step 9, jitter 10, no gravity — a point that swells to about
+  360 across and fades over eleven frames.
+- `[exe]` **Sixty at most** (the count table, 0x487DE3). The update skips its
+  five when sixty are up as it starts (0x48B19D), and each spawn is refused
+  by itself at sixty (0x48A91C..0x48A923). About ten frames in the trail is
+  full, the line comes short or not at all for two or three frames, then the
+  oldest ten die together and five a frame come again.
+- `[exe]` **Two drops, one update in three.** `rand() % 3` zero (0x48B24B)
+  lays two type-0x1B at the position of slot `rand() % count` of the
+  effect's particle array (0x48B25B, 0x48B2DD): a live puff, or a dead one
+  where it died, since a spawn takes the first dead slot (0x48A890). They
+  move at the flame's velocity / 512, truncated (0x48B29D): nothing, at a
+  flame's 149 a frame. Type 0x1B (0x486FB5): grey at brightness 0x20, size 1,
+  growth −1, age step 10, jitter 10, gravity 5 — a brighter drop that
+  shrinks and falls about 225 (the exe's doubled heights) over nine frames.
+- `[exe]` **It lays while the flame flies** — from its second frame (row
+  +0x14 is 0 for kinds 23 and 45) to its last, after its 20 or on touching
+  something — and what is up fades out within eleven frames after
+  (0x48A607, 0x48A9A4).
+- Not kept: the setter's `[+0x1F]` byte of a type-0x1A puff, which the draw
+  does not read (`effects/fire-rain-flame.md`), and the art of `ptp0`, which
+  the notes have not looked at: the puffs are the trails' soft blob.
 
 ## When a trail is made
 
