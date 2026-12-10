@@ -82,7 +82,7 @@ export const beginWade = (core: BattleCore, pig: Pig['id']): void => {
       pigs: everyone,
       query,
       soaked: drowning.soaked,
-      walkingHome: walkHome.walking,
+      outside: walkHome.outside,
       wear: (one, clip) => anim.setClip(one, clip),
       emit
     },

@@ -1051,6 +1051,9 @@ export function createEngine(parts: EngineParts): Engine {
     riding: (pig) => indoors.inside(pig) !== null,
     tumbles,
     wear: (pig, clip) => anim.setClip(pig, clip),
+    worn: (pig) => anim.wornBy(pig).index,
+    soaked: drowning.soaked,
+    mad: (pig) => madness.mad(pig),
     emit: bus.emit
   })
   /** …and what a MAD pig does every frame: twitch, then run (lib/game/madRun.ts).

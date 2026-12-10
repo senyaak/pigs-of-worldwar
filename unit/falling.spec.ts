@@ -54,6 +54,9 @@ function fallFrom(
 ): void {
   const query = terrain(() => 0)
   const state = createLocomotion(query, 0, 0, 0)
+  // The fall's own arithmetic, for a pig the line does not hold: a held one past
+  // its height is put back (lib/game/locomotion.ts, `heightHold`).
+  state.heldAtLimit = false
   state.y = -height
   state.airborne = { vx: 0, vy: 0, vz: 0, bouncing: hurled, pushIn: null, hurled }
   const emit = (event: BattleEvent): void => void heard.push(event)
