@@ -197,3 +197,12 @@ const METAL = new Set([
 
 /** Whether a blast on this model rings — `I_METAL` (audio/battle.ts). */
 export const isMetal = (name: string): boolean => METAL.has(name.toUpperCase())
+
+/**
+ * Whether this model is the OUTHOUSE, `BOG` — name-table index 0x3B, which the
+ * breakable keeps as `[+0x84]` = 0x1F. Its break handler 0x48D750 switches on
+ * that byte (0x48D842), and the 0x1F arm alone makes a noise of its own: a
+ * bang and a pig's squeal (`anim/moment-sounds.md` § A thing breaking;
+ * audio/battle.ts). Three of them in the shipped maps, all on SUPLINE.
+ */
+export const isBog = (name: string): boolean => name.toUpperCase() === 'BOG'

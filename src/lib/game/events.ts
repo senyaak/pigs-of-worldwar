@@ -19,6 +19,7 @@ import type { Thought } from './ai'
 import type { Outcome, Refusal } from './actuator'
 import type { HitBy } from './face/hit'
 import type { GasCloud } from './gasCloud'
+import type { DeathKind } from './corpses'
 
 /**
  * A pig, as it travels: its id and nothing else (lib/game/game.ts).
@@ -153,8 +154,9 @@ export type BattleEvent =
    * and, when `boots`, what is left on the spot is a pair of boots — a land
    * death's alone (lib/game/corpses.ts, `leavesBoots`). `at` is the soles,
    * `heading` the way the pig faced — where and which way the boots stand.
-   * The pig stops being drawn from here. */
-  | { kind: 'remains'; pig: PigId; at: Point; heading: number; boots: boolean }
+   * `death` is the dispatcher's kind, whose arm makes the noise
+   * (lib/game/corpses.ts, `DeathKind`). The pig stops being drawn from here. */
+  | { kind: 'remains'; pig: PigId; at: Point; heading: number; boots: boolean; death: DeathKind }
   /** …and on the proving ground its body is BACK: a dummy on its feet at the
    * start of a turn (lib/game/provingDummies.ts). `at` is the soles, `heading`
    * the way it faces. The boots stay where they were left. */
@@ -295,8 +297,9 @@ export type BattleEvent =
   | { kind: 'struckWood'; at: Point }
 
   // ——— the map ———
-  /** Something on it has been knocked down. */
-  | { kind: 'broke'; target: number; at: Point }
+  /** Something on it has been knocked down. `bog` when it is the outhouse,
+   * the one breakable whose break makes a noise (lib/game/targets.ts). */
+  | { kind: 'broke'; target: number; at: Point; bog: boolean }
   /** A BUILDING has run out of health and goes (lib/game/wreck.ts), or a ground
    * VEHICLE does (lib/game/hullWreck.ts): `at` is its own position, or the hull's
    * body, where its blast goes off right after this. Its art and its box come off
@@ -498,6 +501,9 @@ export type BattleEvent =
   /** …and something came OUT of it, into the pig's hands. The training
    * ground's script counts these (lib/game/tutorial.ts). */
   | { kind: 'chose'; skill: number }
+  /** …and the weapon came OUT: the draw clip crossed its key-frame event 45
+   * (lib/game/weaponDraw.ts). */
+  | { kind: 'drew'; pig: PigId; skill: number }
   /** The acting pig says a firing line — a shot's or a swing's battle cry,
    * one call in the exe (0x46949C, 0x469444) — in ITS OWN voice (`voice`,
    * 1..9) and its side's tongue, which `player` picks (audio/pigVoice.ts).

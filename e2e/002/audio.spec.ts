@@ -329,6 +329,33 @@ test('moving the highlight in the weapon menu CLICKS', async ({ app }) => {
   expect(app.errors()).toEqual([])
 })
 
+test('#122 R1 a skill CHOSEN clicks twice, and the weapon comes out with S_UNHOLS', async ({ app }) => {
+  // exe: anim/moment-sounds.md § A skill chosen — the pick plays 96 S_OPEN then
+  // 97 S_SELECT (0x493355, 0x49336E), and the draw clip's event 45 plays 98
+  // S_UNHOLS (0x474662). The mixes are unit/momentSounds.spec.ts's; this is
+  // the wiring, from the key to the bank.
+  const { page } = app
+  await openBattle(page)
+  await expect(page.locator('#battle')).toBeVisible()
+
+  const heard = (): Promise<string[]> => page.evaluate(() => window.pow!.debug!.sounds())
+  await expect.poll(async () => (await heard()).includes('P_HMMM')).toBe(true)
+
+  await press(page, 'skills')
+  await expect.poll(async () => (await heard()).includes(BATTLE_SOUNDS.menuOpen.sound)).toBe(true)
+  const before = (await heard()).length
+  // SPACE chooses inside the menu (lib/game/controls.ts).
+  await tap(page, 'jump')
+  await expect
+    .poll(
+      async () =>
+        (await heard()).slice(before).filter((name) => ['S_OPEN', 'S_SELECT', 'S_UNHOLS'].includes(name)),
+      { message: 'the choice and the draw' }
+    )
+    .toEqual(['S_OPEN', 'S_SELECT', 'S_UNHOLS'])
+  expect(app.errors()).toEqual([])
+})
+
 test('R1 a thrown grenade is heard as the pig: its line, a grunt, its steps — no report', async ({ app }) => {
   // exe: weapons/fire/throw-sounds.md — the fire arm 0x47B1CA plays nothing; the
   // press says the attack line (0x46949C), clip 19's event 22 grunts P_EXERT at

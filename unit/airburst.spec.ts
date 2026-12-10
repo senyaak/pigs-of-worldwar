@@ -109,7 +109,8 @@ function fireOne(aim: number): {
     z,
     health: 100000,
     structure: false,
-    metal: false
+    metal: false,
+    bog: false
   })
   let stood: { core: Target; rim: Target; past: Target } | null = null
   const lobs = createLobs(

@@ -30,6 +30,7 @@ import { createAnim } from './anim'
 import type { Anim } from './anim'
 import { createFootsteps } from './footsteps'
 import { createHeave } from './heave'
+import { createWeaponDraw } from './weaponDraw'
 import { NO_DROP_IN, createDropIn } from './dropIn'
 import type { DropIn } from './dropIn'
 import { createStrikes } from './strikes'
@@ -513,6 +514,9 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the throw's heave, clip 19's event 22: a grunt, the fatigue, and on a
    * cold map a breath (lib/game/heave.ts). */
   const heave = createHeave({ pigs, anim, clips: world.clips, pose, cold: idleColdFor(world.map) }, bus.emit)
+  /** …and the draw clip's event 45, the weapon out of the holster
+   * (lib/game/weaponDraw.ts). */
+  const weaponDraw = createWeaponDraw({ pigs, anim, clips: world.clips }, bus.emit)
   /** Crates that come down under a canopy, because the script says they are
    * pickups and the placer drops those from 0xC00 up — the DESCENT is the
    * engine's, because the beat after a blow waits on it (lib/game/airDrop.ts). */
@@ -1102,6 +1106,7 @@ export function createEngine(parts: EngineParts): Engine {
     // that landed during the step just taken (lib/game/footsteps.ts).
     footsteps.update()
     heave.update()
+    weaponDraw.update()
     numbers.update(STEP_SECONDS)
     effects.update(STEP_SECONDS)
     shots.update(STEP_SECONDS)
