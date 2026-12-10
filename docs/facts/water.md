@@ -42,6 +42,15 @@
   weapons/fire/water-one-handler-no-depth.md § And the douse STOPS it,
   0x4A9EE0, 0x437D3B, 0x435F8E..0x435FF0, 0x4328C9.
 
+- **A doused round or lob is already 32 under on the douse's own frame.** The
+  world step douses it in the contact pump before the object walk updates it,
+  so the sink's first frame is the douse's: frames 1..25 leave it 32 to 800
+  under where it touched, it is never seen at the touch itself, and frame 26
+  ends it. A camera riding it, as mode 1 rides 58 AIR STRIKE's third bomb,
+  turns onto 32, 64, … 800 under the touch. `startSink` in
+  `lib/game/waterSink.ts`. `[exe]` weapons/fire/water-douse.md § Step by
+  step, 0x4A8955, 0x4A895A, 0x435FC5.
+
 - **Every sinking frame holds the beat after the blow.** The sink raises the
   world's busy byte on each of its 25 frames, and both of the beat's waits stay
   while it is up, so the shot is not over, the world is still settling and the

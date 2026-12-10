@@ -261,6 +261,10 @@ test('58: one press whistles, the airship is drawn and drones, and its bombs go'
       message: 'five bombs away'
     })
     .toBe(5)
+  // exe: objects/airship-camera.md, 0x4341A5..0x434221 — the third bomb's
+  // burst hands the camera a marker there in mode 2, the blast view
+  // (lib/game/blastCamera.ts, `marker`; three/battle/blastWatch.ts).
+  await expect.poll(() => view(page), { timeout: 20_000, message: 'mode 2 after the third bomb' }).toBe('blast')
   expect(app.errors()).toEqual([])
 })
 

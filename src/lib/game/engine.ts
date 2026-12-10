@@ -879,8 +879,9 @@ export function createEngine(parts: EngineParts): Engine {
    * (lib/game/airships.ts), and the call that sends a bomber
    * (lib/game/airStrike.ts). The battle is built below and only stepped after
    * it exists, so the late binding is safe. */
-  /** …and the camera each one takes as it is sent (lib/game/strikeCamera.ts). */
-  const strikeCamera = createStrikeCamera()
+  /** …and the camera each one takes as it is sent, which hands on to mode 2
+   * at its bomb's end (lib/game/strikeCamera.ts). */
+  const strikeCamera = createStrikeCamera({ blast: blastCamera })
   const airships = createAirships(
     {
       ceiling: query.peak,

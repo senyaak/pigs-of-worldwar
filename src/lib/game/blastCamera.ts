@@ -10,6 +10,12 @@
 //   and sets the probe's reach to 4000 (0x49F6D0 at 0x47CC77). The camera then
 //   stands where the press view, mode 0x10, left it: close and low behind
 //   the pig, looking at it (lib/game/pressCamera.ts, lib/game/pressView.ts);
+// - a strike airship's bomb the camera rode, at its burst or the end of its
+//   sink, hands the camera a marker where it ended (0x49EC20 at 0x434212,
+//   0x435878) and asks for mode 2 (0x49F740 at 0x434221, 0x435886)
+//   (`objects/airship-camera.md` § The burst, § When the third bomb comes
+//   down on water). The camera then stands where mode 1 left it, at the
+//   strike's seat, turned on the bomb (lib/game/strikeCamera.ts);
 // - the camera is updated once a frame after the frame's steps (0x49FEA0 at
 //   0x47FC3E), the battle clock running in hundredths
 //   (`scale/frame-rate.md` § The battle clock);
@@ -32,11 +38,12 @@
 // is height-up, and the two meet here.
 
 import { FRAME_SECONDS } from './ballistics'
-import { lookByHand, openBlastView, stepBlastView, SubjectKind, SUICIDE_REACH } from './blastView'
+import { lookByHand, MARKER_REACH, openBlastView, stepBlastView, SubjectKind, SUICIDE_REACH } from './blastView'
 import type { BlastPig, BlastView } from './blastView'
 import { originY } from './body'
 import type { Pig } from './game'
 import type { TargetPose } from './homingAim'
+import type { Point } from './pose'
 import { pressEase, pressSpot } from './pressCamera'
 import type { GroundAt, Spot } from './pressCamera'
 import { pressHoldSeconds } from './pressView'
@@ -88,6 +95,11 @@ export interface BlastCamera {
   /** 51 SUICIDE's arm: the camera on the blast in mode 2, from where the
    * press view on `pig` stands (0x47CC4D..0x47CC77). */
   blast(pig: Pig): void
+  /** A strike's bomb ended with the camera on it: a marker where it ended,
+   * and mode 2, from a camera standing at `eye` and turned on `at` (game
+   * space, Y-down) as mode 1 left it (0x434212..0x434221,
+   * 0x435878..0x435886). */
+  marker(eye: Point, at: Point): void
   /** One battle step: a whole exe frame at a time, the hand first, then the
    * handler. */
   update(delta: number, look: BlastLook): void
@@ -102,6 +114,12 @@ export interface BlastCamera {
 /** A pig's body as the camera reads it: its origin (lib/game/body.ts), height
  * up. */
 const bodyOf = (pig: Pig): Spot => ({ x: pig.position.x, y: -originY(pig.position.y, pig.body), z: pig.position.z })
+
+/** A point as the camera's handlers take it: each axis truncated. */
+const whole = (p: Spot): Spot => ({ x: ftol(p.x), y: ftol(p.y), z: ftol(p.z) })
+
+/** A game-space point (Y-down) in the view's own frame, height up. */
+const upright = (p: Point): Spot => ({ x: p.x, y: -p.y, z: p.z })
 
 export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
   let view: BlastView | null = null
@@ -142,10 +160,21 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
       for (let frame = 0; frame < frames; frame++) {
         eye = pressEase(eye, pressSpot(eye, look, pig.heading, surface, world.inside(pig)), 1)
       }
-      const whole = (p: Spot): Spot => ({ x: ftol(p.x), y: ftol(p.y), z: ftol(p.z) })
       const aim = bearingPitch(whole(eye), whole(look))
       // The subject is the blast's effect, not a pig (0x47CC4D).
       view = openBlastView(eye, aim, { kind: SubjectKind.Thing }, read(), ground, SUICIDE_REACH)
+      carry = 0
+    },
+    marker(eye, at) {
+      // Mode 1 left the camera where it stood and turned on its subject: the
+      // handler takes both positions as words, 0x44E8E0 for the yaw and pitch
+      // (0x4A11E9..0x4A12F6), and the camera's setter, vtable +0x48 =
+      // 0x4A0220, writes them where mode 2 reads them (`[cam+0x88]`,
+      // `[cam+0x8C]`; 0x4A139B, 0x4A13A1). The marker is not a pig, so mode
+      // 2's entry drops it (0x4A1452..0x4A145F).
+      const camera = upright(eye)
+      const aim = bearingPitch(whole(camera), whole(upright(at)))
+      view = openBlastView(camera, aim, { kind: SubjectKind.Thing }, read(), ground, MARKER_REACH)
       carry = 0
     },
     update(delta, look) {
