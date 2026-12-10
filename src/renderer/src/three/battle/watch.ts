@@ -8,6 +8,7 @@ import { originY } from '../../../../lib/game/body'
 import { weaponLayer } from '../../../../lib/game/controls'
 import { HandRow } from '../../../../lib/game/handRow'
 import { StrikeLook } from '../../../../lib/game/strikeCamera'
+import { cutSpot } from '../../../../lib/game/subjectCut'
 import { DYING_DRIFT, DYING_DRIFT_MAX } from '../chase'
 import type { View } from '../chase'
 import type { Soldier } from '../squad'
@@ -89,6 +90,21 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
     )
     soldier.node.visible = true
     state.lastView = 'face'
+    return
+  }
+  // A PIG THE TURN'S END LEFT BADLY HURT is looked at from in front: camera
+  // mode 3's cut, made again every step for a living subject, so the camera
+  // stands 1000 out along its heading and looks at its body
+  // (lib/game/subjectCut.ts carries the read). The body is the pig's origin,
+  // as the press view takes it (docs/facts/camera.md).
+  if (soldier.pig.id === state.now.hurtWatch) {
+    const stance = drawnStance(core, soldier)
+    const body = { x: stance.x, y: -originY(stance.y, soldier.pig.body), z: stance.z }
+    // The collision ground, `Map::SampleHeight` (0x4A5140), up-positive.
+    const eye = cutSpot(body, stance.heading, (x, z) => -core.query.height(x, z))
+    chase.seat({ x: eye.x, y: -eye.y, z: eye.z }, { x: body.x, y: -body.y, z: body.z }, delta)
+    soldier.node.visible = true
+    state.lastView = 'cut'
     return
   }
   // A BODY A BLOW THREW is WATCHED, and the camera does not follow it —
