@@ -13,6 +13,8 @@ import { expect, test } from '@playwright/test'
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
+import { ActionName, ActionOutcome } from '../src/renderer/src/actions/actions'
+import type { ActionEnd } from '../src/renderer/src/actions/actions'
 import { tap } from './controller'
 import { GAME_DIR, TMP, launchApp, openAssets } from './launch'
 import { openBattle } from './load'
@@ -359,6 +361,65 @@ test('with no game folder yet nothing is reported, and a cold start still has it
         })
       )
       .toBeGreaterThan(0)
+    expect(launched.errors).toEqual([])
+  } finally {
+    await launched.app.close()
+  }
+})
+
+/** `pow.open`, as an action, and how it ended (src/renderer/src/actions/actions.ts). */
+const openAction = (page: Page, map: string): Promise<ActionEnd> =>
+  page.evaluate((wanted) => {
+    const pow = (window as unknown as { pow?: { open?(map: string, drop: boolean): Promise<ActionEnd> } }).pow
+    if (!pow?.open) throw new Error('pow.open is missing — is the app up?')
+    return pow.open(wanted, false)
+  }, map)
+
+test('a battle that will not load ends its action as failed, not refused', async () => {
+  // failures.md, "Kinds of failure": "not found" where the thing should be there
+  // is not a refusal. The fabricated install has no Maps/CAMP.PMG, which every
+  // install ships (ui/battle/open.ts, `start`; main.ts, `openBattle`).
+  const expected = /^\[failure\] opening CAMP: /
+  // …and what every open loads beside the map: the pause menu's click
+  // (audio/menuClick.ts) and the dashboard (ui/hud.ts), neither on this install.
+  const noClick = /^\[failure\] loading the menu click: /
+  const noDashboard = /^\[failure\] loading the dashboard: /
+  const launched = await launchApp({
+    envFile: ENV_FILE,
+    expected: [...FAKE, noClick, noDashboard, expected]
+  })
+  try {
+    const { page } = launched
+    await expect(line(page, 'loading the menu art')).toBeVisible()
+    const end = await openAction(page, 'CAMP')
+    expect(end).toMatchObject({ name: ActionName.OpenBattle, outcome: ActionOutcome.Failed })
+    await expect(line(page, 'opening CAMP')).toBeVisible()
+    await expect.poll(() => launched.errors.filter((e) => expected.test(e)).length).toBe(1)
+  } finally {
+    await launched.app.close()
+  }
+})
+
+test('a battle refused by its own rule ends its action as refused, by name', async () => {
+  // failures.md, "A refusal is not a failure". The six `GEN*` files are texture
+  // sets that carry no spawn markers (main.ts, `CAMPAIGN`'s note), so the open
+  // says no by a rule of the game's own (ui/battle/open.ts, `start`).
+  const realEnv = path.join(ROOT, 'real.env')
+  writeFileSync(realEnv, `GAME_DIR=${GAME_DIR}\n`)
+  const launched = await launchApp({ envFile: realEnv })
+  try {
+    const { page } = launched
+    const said: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'info') said.push(message.text())
+    })
+    await expect(page.locator('#menu')).toBeVisible()
+    const reason = 'GENCHALK carries no spawn markers — nothing to field'
+    const end = await openAction(page, 'GENCHALK')
+    expect(end).toMatchObject({ name: ActionName.OpenBattle, outcome: ActionOutcome.Refused })
+    expect(end.reason).toBe(reason)
+    await expect(page.locator('#failures .failure-line.refusal')).toHaveText(`opening GENCHALK: ${reason}`)
+    await expect.poll(() => said).toContain(`[refusal] opening GENCHALK: ${reason}`)
     expect(launched.errors).toEqual([])
   } finally {
     await launched.app.close()

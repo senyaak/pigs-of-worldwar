@@ -45,6 +45,7 @@ import { installSoundConsole } from './audio/console'
 import { engineMix, sharedBank } from './audio/bank'
 import { followFocus } from './audio/focus'
 import { GAME_SOUNDS } from './audio/battleSound'
+import { Refusal } from '../../lib/failures'
 import { fall, newSquad, SQUAD_SIZE, standingCount } from '../../lib/game/roster'
 import type { Pig } from '../../lib/game/roster'
 import { freshRotations } from '../../lib/game/voiceRotations'
@@ -491,7 +492,7 @@ function toBriefing(replayAt?: number, fought?: FoughtPig[]): void {
         }))
       }
     : undefined
-  briefing.show(position, enemy, battle.open(level, true, wearing, own))
+  briefing.show(position, enemy, battle.open(level, true, wearing, own).then((opened) => opened.ok))
 }
 
 // The world map → region → flags sequence, the exe's 0x482C30. Skippable —
@@ -773,7 +774,7 @@ const onePlayer = initOnePlayer({
       () => {
         campaignBattle = false
         skirmishBattle = false
-        return battle.open(PROVING_GROUND, true)
+        return battle.open(PROVING_GROUND, true).then((opened) => opened.ok)
       },
       () => show('battle')
     ),
@@ -984,7 +985,7 @@ const multiPlayer = initMultiPlayer({
   onStart: (map, players) => {
     campaignBattle = false
     skirmishBattle = true
-    void battle.open(map, true, [], undefined, players).then((ok) => ok && show('battle'))
+    void battle.open(map, true, [], undefined, players).then((opened) => opened.ok && show('battle'))
   },
   onBack: () => show('menu')
 })
@@ -1013,8 +1014,12 @@ const openBattle = (map: string, drop: boolean): Promise<ActionEnd> =>
   runAction(ActionName.OpenBattle, OPEN_BUDGET_MS, async () => {
     campaignBattle = false
     skirmishBattle = false
-    if (!(await battle.open(map, drop))) {
-      return { done: false, refusal: `${map} did not open — the strip says why` }
+    const opened = await battle.open(map, drop)
+    // Already on the strip; the end says which kind it was. A rule of the
+    // game's own is a refusal, anything else a failure (failures.md).
+    if (!opened.ok) {
+      if (opened.why instanceof Refusal) return { done: false, refusal: opened.why.message }
+      throw opened.why
     }
     show('battle')
     await firstValueFrom(animationFrames().pipe(filter(() => battle.arrived())))

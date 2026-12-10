@@ -163,9 +163,10 @@ const HITS: Record<number, HitEffect> = {
       ring(6, 0, 15, 0, 0, 6, 7, [11, 6, 15])
     ]
   },
-  // 5 CATTLE PROD — three. It also throws a BURST of fifteen particles
-  // (stage K, child id 0x1a), which is not built: the particle half of the
-  // system is undecoded past its 40-byte record.
+  // 5 CATTLE PROD — three, and alone of the four a BURST: stage K, fifteen
+  // particles on frame 1, thrown neither up nor out and with no gravity, so
+  // they sit on the strike point while they age (`effects/melee-and-breaking.md`,
+  // row 9's K, the row's bytes from 0x4D6760).
   5: {
     id: 0x39,
     kind: 0x09,
@@ -173,7 +174,8 @@ const HITS: Record<number, HitEffect> = {
       ring(1, 0, 50, 0, 0, 20, 3, [7, 7, 15]),
       ring(4, 0, 50, 0, 0, 20, 3, [11, 6, 15]),
       ring(6, 0, 50, 0, 0, 10, 3, [15, 6, 15])
-    ]
+    ],
+    bursts: [{ at: 1, count: 15, colour: [11, 7, 15], out: 0, up: 0, jitter: 50, gravity: 0, step: 6 }]
   }
 }
 

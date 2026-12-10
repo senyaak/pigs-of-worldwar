@@ -11,6 +11,7 @@ import { controller } from '../input/controller'
 import { exposeConsole } from './battle/console'
 import type { UiCore } from './battle/core'
 import { DEFAULT_MAP, leave, start } from './battle/open'
+import type { Opened } from './battle/open'
 import { isBattleUp, pauseVerb, setPaused } from './battle/pause'
 import { createUiState } from './battle/state'
 import type { LastScreen } from './battle/lastScreen'
@@ -53,7 +54,7 @@ export interface BattleView {
     wearing?: readonly number[],
     own?: OwnSquad,
     players?: number
-  ): Promise<boolean>
+  ): Promise<Opened>
   close(): void
   /** Whether the dashboard has finished arriving over the battle — what the
    * person is still waiting on once the view is up. */
