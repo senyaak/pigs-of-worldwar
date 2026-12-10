@@ -8,7 +8,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { ARRIVE_WITHIN, AIM_WITHIN, STUCK_SECONDS, createActuator, turnRadius } from '../src/lib/game/actuator'
+import { ARRIVE_WITHIN, STUCK_SECONDS, createActuator, turnRadius } from '../src/lib/game/actuator'
 import type { Order } from '../src/lib/game/orders'
 import { TURN_SPEED } from '../src/lib/game/locomotion'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
@@ -23,8 +23,6 @@ const STEP = 1 / 60
 function bench(
   options: {
     frozen?: boolean
-    aimFloor?: number
-    gaugeRate?: number
     wet?: (x: number, z: number) => boolean
     swims?: boolean
     /** How fast the toy pig walks — a grunt's unless a test says otherwise. */
@@ -48,6 +46,8 @@ function bench(
     swims: () => options.swims ?? false,
     walkSpeed: () => options.walk ?? WALK_SPEED,
     aim: () => aim,
+    barrel: () => null,
+    holding: () => (holding === 'untouched' ? null : holding),
     gauge: () => gauge,
     intent(walk, turn) {
       last.walk = walk
@@ -55,6 +55,9 @@ function bench(
     },
     aimStep(direction) {
       last.aim = direction
+    },
+    aimBy(units) {
+      aim += units
     },
     fire(held, pressed) {
       fires.push({ held, pressed })
@@ -77,10 +80,7 @@ function bench(
     pig.heading += last.turn * TURN_SPEED * STEP
     pig.x += Math.sin(pig.heading) * last.walk * (options.walk ?? WALK_SPEED) * STEP
     pig.z += Math.cos(pig.heading) * last.walk * (options.walk ?? WALK_SPEED) * STEP
-    aim = Math.max(options.aimFloor ?? -1023, Math.min(1023, aim + last.aim * 8))
-    if (gauge !== null && fires.at(-1)?.held) {
-      gauge = Math.min(1, gauge + (options.gaugeRate ?? 0.25))
-    }
+    aim = Math.max(-1023, Math.min(1023, aim + last.aim * 8))
   }
 
   const run = (order: Order, atMost = 2000): number => {
@@ -188,31 +188,15 @@ test('watch touches nothing and is done at once', { tag: '@nodata' }, () => {
   expect(b.actuator.outcome()).toBe('done')
 })
 
-test('aimTo pushes the aim key until the pitch is close', { tag: '@nodata' }, () => {
+test('fire presses and lets go on the next step', { tag: '@nodata' }, () => {
+  // A SKIP TURN, a blow, a laid charge, a hand-detonation: none charges a
+  // gauge (lib/game/gauge.ts), so the press is the whole of it.
   const b = bench()
-  b.run({ kind: 'aimTo', angle: 300 })
-  expect(b.actuator.outcome()).toBe('done')
-  expect(b.last.aim).toBe(0)
-})
-
-test('an aim the clamp refuses finishes blocked', { tag: '@nodata' }, () => {
-  // The toy clamp floors the pitch at 512 — a mortar refusing to level out
-  // (lib/game/aim.ts). Asking for level gets silence, and silence is blocked.
-  const b = bench({ aimFloor: 512 })
-  b.run({ kind: 'aimTo', angle: 512 + AIM_WITHIN * 4 })
-  expect(b.actuator.outcome()).toBe('done')
-  b.run({ kind: 'aimTo', angle: 0 })
-  expect(b.actuator.outcome()).toBe('blocked')
-})
-
-test('fire presses, holds the gauge to the charge, and lets go', { tag: '@nodata' }, () => {
-  const b = bench({ gaugeRate: 0.2 })
-  b.run({ kind: 'fire', charge: 0.6 })
-  expect(b.fires[0]).toEqual({ held: true, pressed: true })
-  expect(b.fires.at(-1)).toEqual({ held: false, pressed: false })
-  // Between the press and the release the button was only HELD.
-  expect(b.fires.slice(1, -1).every((f) => f.held && !f.pressed)).toBe(true)
-  expect(b.fires.length).toBeGreaterThan(2)
+  b.run({ kind: 'fire' })
+  expect(b.fires).toEqual([
+    { held: true, pressed: true },
+    { held: false, pressed: false }
+  ])
 })
 
 test('a gun answers the press itself: no gauge, one press, straight out', { tag: '@nodata' }, () => {
@@ -220,7 +204,6 @@ test('a gun answers the press itself: no gauge, one press, straight out', { tag:
   // The toy gauge only exists while fire is held AND the bench fills it; a
   // null gauge is the engine saying nothing in hand charges.
   b.fires.length = 0
-  // No charge given at all: a gun's press needs none.
   b.actuator.take({ kind: 'fire' })
   b.tick()
   b.tick()
