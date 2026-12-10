@@ -638,6 +638,10 @@ export function createEngine(parts: EngineParts): Engine {
       obstacles,
       training,
       random,
+      // A flight's touch on a mine tile sets it off (lib/game/mineContact.ts).
+      // The mines are built below and a flight is only stepped inside a step,
+      // by which time they exist.
+      mines: { tread: (x, z) => mines.tread(x, z) },
       // A pig BOWLED OVER by a flying body is thrown like any other — through
       // the seam that decides whose state a throw lands on, because the one
       // knocked over may be the acting pig (`battle.fling`, below).
