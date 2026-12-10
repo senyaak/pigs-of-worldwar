@@ -225,7 +225,7 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
       emit({ kind: 'struck', skill, at: dummy })
       if (isDead(dummy)) {
         standing.splice(i, 1)
-        emit({ kind: 'broke', target: dummy.id, at: { x: dummy.x, y: dummy.y, z: dummy.z } })
+        emit({ kind: 'broke', target: dummy.id, at: { x: dummy.x, y: dummy.y, z: dummy.z }, bog: dummy.bog })
       }
     }
 

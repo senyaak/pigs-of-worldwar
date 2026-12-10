@@ -57,8 +57,10 @@ export interface Bank {
   /** Start a sound. Silent and harmless if it is not in the bank. `full`
    * sends it past the effects knob, straight to the master — the exe's own
    * way of previewing a sound at full sfx whatever the knob says
-   * (lib/game/volumeControl.ts). */
-  play(name: string, options?: { gain?: number; rate?: number; full?: boolean }): void
+   * (lib/game/volumeControl.ts). `pan` is the exe's own, −100..100, for a
+   * sound played through its panned entry (audio/placing.ts, `panGains`);
+   * without one the sound is in the middle. */
+  play(name: string, options?: { gain?: number; rate?: number; full?: boolean; pan?: number }): void
   /** Start one LOOPING, at this volume and rate, until it is stopped. Silent
    * and harmless if it is not in the bank. */
   loop(name: string, gain: number, rate: number): Loop
@@ -345,7 +347,7 @@ export async function loadBank(srlPath: string): Promise<Bank> {
     }
   }
 
-  const start = (name: string, gain: number, rate: number, full: boolean): void => {
+  const start = (name: string, gain: number, rate: number, full: boolean, pan: number | null): void => {
     const ctx = context()
     const buffer = buffers.get(name)
     if (!ctx || !buffer || disposed) return
@@ -360,7 +362,22 @@ export async function loadBank(srlPath: string): Promise<Bank> {
     source.playbackRate.value = rate
     const volume = ctx.createGain()
     volume.gain.value = gain
-    source.connect(volume).connect((full ? masterOut() : sfxOut()) ?? ctx.destination)
+    const out = (full ? masterOut() : sfxOut()) ?? ctx.destination
+    source.connect(volume)
+    if (pan === null) volume.connect(out)
+    else {
+      // Each speaker on a gain of its own, the side the pan points away from
+      // turned down (audio/placing.ts).
+      const { left, right } = panGains(pan)
+      const sides = ctx.createChannelMerger(2)
+      const toLeft = ctx.createGain()
+      toLeft.gain.value = left
+      const toRight = ctx.createGain()
+      toRight.gain.value = right
+      volume.connect(toLeft).connect(sides, 0, 0)
+      volume.connect(toRight).connect(sides, 0, 1)
+      sides.connect(out)
+    }
     source.start()
   }
 
@@ -476,10 +493,11 @@ export async function loadBank(srlPath: string): Promise<Bank> {
       const gain = options?.gain ?? 1
       const rate = options?.rate ?? 1
       const full = options?.full ?? false
+      const pan = options?.pan ?? null
       // First time round the sound has to be fetched, so it lands a beat
       // late; every time after it is immediate.
-      if (buffers.has(name)) start(name, gain, rate, full)
-      else void fetch(name).then(() => start(name, gain, rate, full))
+      if (buffers.has(name)) start(name, gain, rate, full, pan)
+      else void fetch(name).then(() => start(name, gain, rate, full, pan))
     },
     dispose() {
       disposed = true
