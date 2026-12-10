@@ -96,12 +96,6 @@ export const SIDE_STEP = 150
  * already reached is never re-asked. */
 export const PITCH_WITHIN = 12
 
-/** Under this speed (units/s) a thrown grenade counts as DOWN to the brain
- * and the detonator is pressed — four exe-units a frame, a crawl.
- * `[deliberate]`. The FALLBACK bar: a solved throw carries a PLAN instead
- * (`LobAim['flight']`). */
-export const SETTLED = 60
-
 /** How long past the PLANNED landing the press waits, seconds — the dry run
  * lands on its first ground contact and the real throw's charge is wobbled,
  * so pressing dead on the plan can burst in the air short of the spot. A
@@ -311,12 +305,14 @@ export function createGruntBrain(): Brain {
         )
         // THE PLAN, not the sensors: the dry run that solved the throw
         // already flew it, so the press is a CLOCK — the planned flight,
-        // wobble applied, plus PRESS_GRACE. The sensors stay only for a throw
-        // that never carried a plan.
-        const due =
-          press !== null
-            ? thrown.age >= press + PRESS_GRACE
-            : thrown.resting || thrown.speed < SETTLED
+        // wobble applied, plus PRESS_GRACE. A throw that never carried a plan
+        // has no "it is down" to wait for: nothing stills a grenade, it bobs
+        // until its fuse (`weapons/fire/blast-push-projectile.md` § A grenade
+        // lying on the ground, 0x4322C7), and the exe's own wait holds on the
+        // projectile list while one is live — state 1, on its fuse
+        // (`turns/aftermath.md` § `0x436DD0`, 0x436DE5..0x436E00). So it is
+        // watched until it leaves the list, pressed only on a foe.
+        const due = press !== null && thrown.age >= press + PRESS_GRACE
         return due || near
           ? pressFire('detonate', { kind: 'fire' })
           : say('fuse', { kind: 'watch' })

@@ -30,7 +30,10 @@
   `fired` goes out once a round, where the shotgun's ten pellets are one call
   and one report.
 - `[exe]` **What a burst sounds like.** 10's round is its own `L_HVYMG` (index
-  0x26) at volume 100 and pitch 85 (0x47A6B2). 14's round makes no sound at
+  0x26) at volume 100 and pitch 85 (0x47A6B2). The PILLBOX's 45 is another
+  sample at the same pitch: its arm (0x47B5EC) plays index 0x27, `L_MGUN`, at
+  volume 100 and pitch 85 every round (0x47B62F, `weapons/emplaced.md`), so
+  its eleven rounds are eleven of those. 14's round makes no sound at
   all; the BURST plays `L_FLAME` (index 0x25) at 100/100 on frames 20 and 60
   (0x479D0C..0x479E3C), so a flame thrower's press is heard as two sounds,
   not seventeen. The test for that sound is for 14 and the pillbox's 46
@@ -136,7 +139,3 @@
   (0x479CF5); neither
   is read through (`weapons/fire/burst.md`, "What is still open"), so neither is
   built.
-- `[gap]` **What a pillbox's 45 sounds like a round.** Each of its eleven
-  rounds borrows the rifle's report (`BARREL_SOUND` names no sound for 45). The
-  exe's arm plays index 0x27 at volume 100 and pitch 85 (`weapons/emplaced.md`),
-  the index 9 MACHINE GUN also plays, which is not wired yet (#283).

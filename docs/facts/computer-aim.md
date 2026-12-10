@@ -134,6 +134,14 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   mull (`lib/game/battle/machine.ts`); `unit/armedParkedShot.spec.ts`.
   When the brain presses inside that is still its own window
   (`lib/game/grunt.ts`); the exe's is the gap below.
+- `[exe]` **A thrown grenade is never "down" to the computer.** Nothing
+  stills it ([weapons/lob-bounce.md](weapons/lob-bounce.md)), and the exe's
+  end-of-turn wait holds while a projectile is live in state 0..2 or 4..6 —
+  a grenade on its fuse is in state 1 (`turns/aftermath.md` § `0x436DD0`,
+  0x436DE5..0x436E00). So a throw with no planned press is watched until it
+  leaves the list, pressed only inside the brain's own window on a foe.
+  `lib/game/grunt.ts`;
+  `unit/grunt.spec.ts` (#569).
 
 ## Not built
 

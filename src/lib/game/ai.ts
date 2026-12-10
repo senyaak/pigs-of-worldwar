@@ -256,9 +256,7 @@ export interface AiFacts {
   thrown: {
     x: number
     z: number
-    resting: boolean
     rim: number
-    speed: number
     /** Seconds since the throw left the hand — what the PLANNED press is
      * measured against (lib/game/grunt.ts). */
     age: number
