@@ -2,7 +2,8 @@
 // (lib/game/hullLean.ts). The exe runs it in each vehicle's own per-frame
 // (0x49D5FA, inside 0x49D4C0), which is nobody's turn in particular: set down,
 // then leaned (lib/game/hullSetDown.ts), then tested for a solid contact, which
-// takes the frame back (lib/game/hullBody.ts).
+// takes the frame back (lib/game/hullBody.ts) and is the hull's ground contact
+// (`Building.onGround`).
 
 import { hullBlocked } from '../hullBody'
 import { colliderBox, colliderPose } from '../hullCollider'
@@ -52,11 +53,19 @@ export const leanHulls = (core: BattleCore, delta: number): void => {
     // Anything solid: a pig, a crate and another hull too (lib/game/hullBody.ts)
     // — and a pig touched here is not run over, the hull not being driven
     // (`[veh+0xC0]` is clear on a settle frame, 0x49D5DA; 0x478092).
-    if (hullBlocked(scenery.obstacles, hullOthers(core), one.id, shape, colliderPose(one))) {
+    const blocked = hullBlocked(scenery.obstacles, hullOthers(core), one.id, shape, colliderPose(one))
+    if (blocked) {
       standAt(one, before)
       one.lean.pitch = pitch
       one.lean.roll = roll
     }
+    // That gather is also the hull's ground contact, the water sink's gate
+    // (lib/game/hullWater.ts): 0 when it met another body (0x49E28D,
+    // 0x49E335 → 0x49E351), else 1, the set-down having put a corner of the
+    // box on the ground (0x49E337). The last settle frame's stays while the
+    // hull is parked (`objects/hull-wake.md` § `[veh+0x105]` when it goes back
+    // to sleep).
+    one.onGround = !blocked
     // Its body in the collision world, where the frame left it and leaned as it
     // now is: what a pig walks into and a round stops in (lib/game/obstacles.ts).
     // The test above passes its own record over, so it is moved once, here.
