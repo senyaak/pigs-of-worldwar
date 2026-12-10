@@ -150,6 +150,33 @@ export async function choose(
   await tap(page, 'menuSelect')
 }
 
+/** How many battle opens have begun since the app started (`pow.opens`). */
+export const opens = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const pow = (window as unknown as { pow?: { opens?(): number } }).pow
+    if (!pow || !pow.opens) throw new Error('window.pow.opens is missing')
+    return pow.opens()
+  })
+
+/**
+ * How far apart a player's two presses of a double click land. Inside the
+ * 500 ms Windows takes as a double click by default, and several frontend
+ * ticks long (FRAME_SECONDS, 40 ms): the screen has taken the first press
+ * before the second arrives, the way it does under a hand.
+ */
+const DOUBLE_CLICK_GAP_MS = 150
+
+/** A real double click at `at`: two presses, the second carrying the click
+ * count of two the system gives it. */
+export async function doubleClick(page: Page, at: { x: number; y: number }): Promise<void> {
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down()
+  await page.mouse.up()
+  await page.waitForTimeout(DOUBLE_CLICK_GAP_MS)
+  await page.mouse.down({ clickCount: 2 })
+  await page.mouse.up({ clickCount: 2 })
+}
+
 /** The first of the six armies — `fetext` 25, and the one SELECT TEAM opens on. */
 export const FIRST_ARMY = "TOMMY'S TROTTERS"
 

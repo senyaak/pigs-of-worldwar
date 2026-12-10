@@ -732,6 +732,10 @@ declare global {
       step?(want?: number): Promise<number>
       /** Which map the battle is on. */
       map?(): string
+      /** How many battle opens have begun since the app started — the
+       * menus', `pow.open`'s and `pow.swapMap`'s alike. A spec counts what a
+       * choice opened by it. */
+      opens?(): number
     }
   }
 }

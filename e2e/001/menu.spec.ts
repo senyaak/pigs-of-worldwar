@@ -23,7 +23,7 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV, TMP, launchApp, openAssets } from '../launch'
 import { expect, leaveBattle, test, toMenu } from '../app'
 import { tap } from '../controller'
-import { choose, labels, lightBar, nudge, selection, startGame } from '../menu'
+import { choose, doubleClick, labels, lightBar, nudge, opens, selection, startGame } from '../menu'
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -425,6 +425,33 @@ test('a real click on PROVING GROUND opens the map, with no save before or after
     await launched.app.close()
     rmSync(saveDir, { recursive: true, force: true })
   }
+})
+
+test('a double click on PROVING GROUND opens one battle', async ({ app }) => {
+  const { page } = app
+  await choose(page, 'ONE PLAYER')
+  await expect(page.locator('#oneplayer')).toBeVisible()
+  await lightBar(page, 'PROVING GROUND', 'onePlayer')
+
+  // The pointer rests on the lit bar first, so the first press chooses it on
+  // the next tick instead of walking the light there.
+  const bar = await rowOnPage(page, 'oneplayer', 2)
+  await page.mouse.move(bar.x, bar.y)
+  await expect.poll(() => selection(page, 'onePlayer'), { message: 'hover on PROVING GROUND' }).toBe(2)
+  const before = await opens(page)
+
+  await doubleClick(page, bar)
+  await expect(page.locator('#battle')).toBeVisible({ timeout: 15_000 })
+  // exe: pigmap/notes.md, 0x42C5A0 — a battle is launched by navigating to
+  // record 22 GAME ENGINE, the frontend's exit door: once on it the navigate
+  // arm moves nowhere else and the frontend loop exits. One choice, one battle.
+  expect(await opens(page), 'battles the double click began').toBe(before + 1)
+
+  // Off the rows first: the main menu comes up under the same pixel.
+  await page.mouse.move(0, 0)
+  await leaveBattle(page)
+  await expect(page.locator('#menu')).toBeVisible()
+  expect(app.errors()).toEqual([])
 })
 
 test('SELECT TEAM lists the six armies on the other layout', async ({ app }) => {
