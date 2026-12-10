@@ -439,6 +439,32 @@ export async function loadSound(full: string): Promise<Uint8Array> {
   return fs.readFile(full)
 }
 
+/** The one file of `dir` named `wanted`, matched case-insensitively. */
+async function fileIn(dir: string, wanted: string): Promise<string> {
+  const found = (await fs.readdir(dir)).find((file) => file.toLowerCase() === wanted.toLowerCase())
+  if (!found) throw new Error(`no ${wanted} in ${dir}`)
+  return path.join(dir, found)
+}
+
+/**
+ * One film's bytes, by the name the exe opens it by —
+ * `language\streams\<name>.bik` (`pigmap/films.md` § The player). The
+ * install spells the folder `Language/Streams` and the files `FMV 03.bik`,
+ * so both are matched case-insensitively. Decoding is the renderer's
+ * (`lib/formats/bink.ts`), like every other sound's.
+ */
+export async function loadFilm(gameDir: string, name: string): Promise<Uint8Array> {
+  const language = await fileIn(gameDir, 'Language')
+  const streams = await fileIn(language, 'Streams')
+  return fs.readFile(await fileIn(streams, `${name}.bik`))
+}
+
+/** The install's own film player, `binkw32.dll`, whose tables the decoder
+ * reads (`lib/formats/bink/tables.ts`). */
+export async function loadFilmPlayer(gameDir: string): Promise<Uint8Array> {
+  return fs.readFile(await fileIn(gameDir, 'binkw32.dll'))
+}
+
 export interface LoadedProp {
   /** The POG name this geometry answers to. */
   name: string

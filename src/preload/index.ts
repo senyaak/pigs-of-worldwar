@@ -31,6 +31,8 @@ contextBridge.exposeInMainWorld('api', {
   loadSoundBank: (relPath: string): Promise<unknown> =>
     ipcRenderer.invoke('sound:bank', relPath),
   loadSound: (relPath: string): Promise<unknown> => ipcRenderer.invoke('sound:load', relPath),
+  loadFilm: (name: string): Promise<unknown> => ipcRenderer.invoke('film:load', name),
+  loadFilmPlayer: (): Promise<unknown> => ipcRenderer.invoke('film:player'),
   loadFrontendImages: (entryNames: string[]): Promise<unknown> =>
     ipcRenderer.invoke('frontend:images', entryNames),
   loadDebriefImages: (names: string[], blackKeyed: string[] = []): Promise<unknown> =>

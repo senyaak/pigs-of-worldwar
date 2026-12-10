@@ -59,6 +59,8 @@ const EXITS: [string, { click: string } | { fire: string } | { key: Action }][] 
   ['#pigmap', { key: 'menuBack' }],
   ['#briefing', { key: 'menuSelect' }],
   ['#paper', { key: 'menuSelect' }],
+  // A FILM is left on a bound control (ui/film.ts); a list shows its next.
+  ['#film', { key: 'boundControl' }],
   ['#load', { key: 'menuBack' }],
   ['#oneplayer', { key: 'menuBack' }],
   ['#team', { key: 'menuBack' }],

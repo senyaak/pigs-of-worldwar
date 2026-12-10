@@ -14,6 +14,8 @@ import { BRAIN_SEND, sendToBrain } from './brainHost'
 import {
   loadArchiveBmps,
   loadClips,
+  loadFilm,
+  loadFilmPlayer,
   loadFont,
   loadLanguageImages,
   loadFrontendImages,
@@ -240,6 +242,28 @@ export function registerIpc(): void {
       return { ok: true, data: await loadSound(insideGameDir(relPath)) }
     } catch (error) {
       return fail(relPath, error)
+    }
+  })
+
+  // A film by the name the exe opens it by, and the player whose tables
+  // decode it (`lib/formats/bink.ts`): bytes both, decoded in the renderer.
+  ipcMain.handle('film:load', async (_event, name: string) => {
+    const gameDir = getGameDir()
+    if (!gameDir) return { ok: false, error: 'Game folder is not set' }
+    try {
+      return { ok: true, data: await loadFilm(gameDir, name) }
+    } catch (error) {
+      return fail(name, error)
+    }
+  })
+
+  ipcMain.handle('film:player', async () => {
+    const gameDir = getGameDir()
+    if (!gameDir) return { ok: false, error: 'Game folder is not set' }
+    try {
+      return { ok: true, data: await loadFilmPlayer(gameDir) }
+    } catch (error) {
+      return fail('binkw32.dll', error)
     }
   })
 

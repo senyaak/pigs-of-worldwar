@@ -36,6 +36,9 @@ export type Action =
   // (lib/game/training.ts).
   | 'trainingBack'
   | 'trainingNext'
+  // One of the player's sixteen bound keys, held: what leaves a film
+  // (input/actions.ts, ui/film.ts).
+  | 'boundControl'
 
 /**
  * Drive one method, then WAIT OUT A FRAME before handing control back.
