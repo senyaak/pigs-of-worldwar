@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test'
 
 import type { FieldPig } from '../src/lib/game/ai'
 import type { CrateSpot } from '../src/lib/game/lister'
-import { CHARGE_PROBE, chargeDamage, isCharge, priceCharge, priceSpecial, spotRange } from '../src/lib/game/specialPrice'
+import { CHARGE_PROBE, chargeDamage, isCharge, priceCharge, priceJetpack, priceSpecial, spotRange } from '../src/lib/game/specialPrice'
 import type { GunSpot, SpecialAsk, SpecialPrice } from '../src/lib/game/specialPrice'
 import { SKILL } from '../src/lib/game/skills'
 import { fieldPig } from './scorerPig'
@@ -340,4 +340,21 @@ test('#439: the think asks the charges’ price alone, the same as the whole cas
   }
   expect(priceCharge(ask({ skill: MINE, target: TOUGH(512), picked: MINE }))).toBe(1625 + 5000)
   expect(() => priceCharge(ask({ skill: JETPACK }))).toThrow(RangeError)
+})
+
+test('#440: the think asks the jetpack’s price alone, the same as the whole case', { tag: '@nodata' }, () => {
+  // exe: ai/scorer-kind-2000.md § Case 2 (0x443916..0x443DA6) and the end of
+  // every case (0x443DE9..0x443E17): 50, the spot search and the
+  // just-picked-up term, the point written with it.
+  for (const picked of [null, JETPACK]) {
+    for (const over of [{}, { buildings: [gun(8192)] }, { buildings: [gun(8192)], flown: true }, { timeLeft: 10 }]) {
+      const one = ask({ skill: JETPACK, picked, ...over })
+      expect(priceJetpack(one), `${picked} ${JSON.stringify(over)}`).toEqual(priceSpecial(one))
+    }
+  }
+  // Several sides, the crate the record turns to (0x443AD3).
+  const lying = crate(4096, RIFLE)
+  const several = ask({ skill: JETPACK, players: 2, crates: [lying], buildings: [gun(8192)], rand: draws(0).rand })
+  expect(priceJetpack(several)).toEqual({ price: 3072 + 2000, point: { x: 0, z: 8192 }, crate: lying })
+  expect(() => priceJetpack(ask({ skill: TNT }))).toThrow(RangeError)
 })

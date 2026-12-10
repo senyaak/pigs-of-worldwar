@@ -237,6 +237,10 @@ export interface BattleState {
    * hero or scout skill pressed, and the pig acting it out
    * (lib/game/pressView.ts). Null otherwise. */
   press: PressView | null
+  /** The battle clock `[0x520878]`, hundredths of a second since the battle
+   * began, run in every mode (`scale/frame-rate.md`): what the computer's
+   * jetpack times its let-go by (lib/game/jetpackArm.ts). */
+  clock: number
 }
 
 export const createState = (
@@ -293,5 +297,6 @@ export const createState = (
   speechOn: true,
   riding: false,
   bootsFor: 0,
-  press: null
+  press: null,
+  clock: 0
 })

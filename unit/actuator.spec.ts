@@ -265,3 +265,23 @@ test('#438: a walk watching a door ends the exe frame the door scan names it', {
   expect(pig.z).toBeLessThan(300 + WALK_SPEED * FRAME_SECONDS + 1)
   expect(last.walk).toBe(0)
 })
+
+test('#440: a keys order holds the arm’s word for one exe frame', { tag: '@nodata' }, () => {
+  // exe: ai/jetpack-arm.md — the jetpack's arm answers the frame's input word
+  // once an exe frame, FORWARD, BACK, a turn bit or none (0x446AA6, 0x446B43).
+  const b = bench()
+  b.actuator.take({ kind: 'keys', walk: 1, turn: 1 })
+  b.tick()
+  expect(b.last).toMatchObject({ walk: 1, turn: 1 })
+  let ticks = 1
+  while (!b.actuator.idle()) {
+    b.tick()
+    ticks++
+  }
+  expect(b.actuator.outcome()).toBe('done')
+  expect(ticks).toBe(Math.ceil(FRAME_SECONDS / STEP - 1e-9))
+  // No input is a frame of still keys.
+  b.actuator.take({ kind: 'keys', walk: 0, turn: 0 })
+  b.tick()
+  expect(b.last).toMatchObject({ walk: 0, turn: 0 })
+})

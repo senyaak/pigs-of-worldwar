@@ -8,12 +8,13 @@
 
 import { test, expect } from '@playwright/test'
 
-import { machineStep, mullBefore, takeAnswer } from '../src/lib/game/battle/machine'
+import { jetGoing, machineStep, mullBefore, takeAnswer } from '../src/lib/game/battle/machine'
 import { AI_FUSE_SECONDS, AI_MULL_SECONDS } from '../src/lib/game/ai'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import type { Pig } from '../src/lib/game/game'
 import type { Order } from '../src/lib/game/orders'
 import type { Decision } from '../src/lib/game/brainPort'
+import { SKILL } from '../src/lib/game/skills'
 
 interface Seat {
   core: BattleCore
@@ -38,6 +39,10 @@ const seat = (over: {
   lateDroppable?: boolean
   /** The decision the brain hands back when asked, or none. */
   answer?: Decision | null
+  /** The jetpack has the acting pig, on the pack or its canopy. */
+  riding?: boolean
+  /** A shot's press is in its fuse. */
+  fuse?: boolean
 }): Seat => {
   const did = { begun: 0, resets: 0, steps: 0, asks: 0 }
   const game = {
@@ -52,6 +57,9 @@ const seat = (over: {
   const core = {
     game,
     grenades: { parkedShot: (): null => null },
+    // No jetpack of the acting pig's going unless a test says so.
+    jetpack: { holds: (): boolean => over.riding ?? false },
+    attack: { firing: (): object | null => (over.fuse === true ? {} : null) },
     emit: (): void => {},
     tumbles: { has: (): boolean => false },
     indoors: { inside: (): object | null => (over.inside === true ? { id: 1, mount: 'building' } : null) },
@@ -165,9 +173,35 @@ test('#505 R2: a frame of the step back is followed by the next with no mull', {
   // exe: ai/executor-arms.md § The arms, the step back — 0x44A9E0 answers
   // its word on every step the heal's arm runs (0x446C32), so the seat asks
   // again at once after one, as after a walk that ended well.
-  expect(mullBefore('stepBack', 'done', false)).toBe(0)
-  expect(mullBefore('walkPath', 'done', false)).toBe(0)
-  expect(mullBefore('watch', 'done', false)).toBe(AI_MULL_SECONDS)
-  expect(mullBefore('fire', 'done', false)).toBe(AI_MULL_SECONDS)
-  expect(mullBefore('stepBack', 'done', true)).toBe(AI_FUSE_SECONDS)
+  expect(mullBefore('stepBack', 'done', false, false)).toBe(0)
+  expect(mullBefore('walkPath', 'done', false, false)).toBe(0)
+  expect(mullBefore('watch', 'done', false, false)).toBe(AI_MULL_SECONDS)
+  expect(mullBefore('fire', 'done', false, false)).toBe(AI_MULL_SECONDS)
+  expect(mullBefore('stepBack', 'done', true, false)).toBe(AI_FUSE_SECONDS)
+})
+
+test('#440: a frame of an arm’s keys is followed by the next with no mull', { tag: '@nodata' }, () => {
+  // exe: ai/jetpack-arm.md — the jetpack's arm 0x446860 answers its word on
+  // every exe frame of the flight and the canopy (0x446A88, 0x446AA6,
+  // 0x446B43), so the seat asks again at once after one.
+  expect(mullBefore('keys', 'done', false, false)).toBe(0)
+  expect(mullBefore('keys', 'blocked', false, false)).toBe(AI_MULL_SECONDS)
+})
+
+test('#440: while the machine’s own jetpack is going the seat does not mull', { tag: '@nodata' }, () => {
+  // exe: ai/jetpack-arm.md — from the take-off's FIRE the arm runs every
+  // frame: the stamp, the let-go's tests (0x4469F5..0x446AA6), the steering
+  // (0x446B43). A `watch` after the press is asked again on the next step.
+  expect(mullBefore('watch', 'done', false, true)).toBe(AI_FUSE_SECONDS)
+  expect(mullBefore('fire', 'done', false, true)).toBe(AI_FUSE_SECONDS)
+  // The seat reads it off the jetpack, or off 50's press in its fuse.
+  const riding = seat({ riding: true })
+  expect(jetGoing(riding.core, riding.pig)).toBe(true)
+  const fused = seat({ fuse: true, holding: SKILL.JETPACK })
+  expect(jetGoing(fused.core, fused.pig)).toBe(true)
+  // Another skill's fuse is mulled as before.
+  const rifle = seat({ fuse: true, holding: SKILL.RIFLE })
+  expect(jetGoing(rifle.core, rifle.pig)).toBe(false)
+  const idle = seat({})
+  expect(jetGoing(idle.core, idle.pig)).toBe(false)
 })

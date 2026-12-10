@@ -14,7 +14,7 @@ import { LIST_ROOM, crtSort, hasPlan, listPlans, nextPlan } from '../src/lib/gam
 import type { Entry } from '../src/lib/game/planList'
 
 /** A deed whose skill is its listed place, so the sorted order reads it back. */
-const deedAt = (place: number): Deed => ({ kind: Kind.Shot, skill: place, target: null, crate: null, mount: null })
+const deedAt = (place: number): Deed => ({ kind: Kind.Shot, skill: place, target: null, crate: null, mount: null, point: null })
 
 /** The listed places of `prices` in the order the sort leaves them. */
 const sortedPlaces = (prices: number[]): number[] => {

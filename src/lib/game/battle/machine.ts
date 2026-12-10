@@ -7,6 +7,7 @@ import type { Pig } from '../game'
 import { isDead } from '../health'
 import type { Outcome } from '../actuator'
 import { passOrder } from '../orders'
+import { SKILL } from '../skills'
 import type { Order } from '../orders'
 import type { BattleCore } from './core'
 import { detonatorShot, factsFor } from './machineFacts'
@@ -70,13 +71,28 @@ export const takeAnswer = (core: BattleCore, pig: Pig, step: number): void => {
  * - None after a frame of the step back: the exe's arm answers its word once
  *   an exe frame (`ai/executor-arms.md` § The arms, the step back, 0x44A9E0),
  *   and the next frame's word is owed on the next step (lib/game/stepBack.ts).
+ *   The same after a frame of an arm's keys.
+ * - None while the machine's own JETPACK is going, from its press through the
+ *   ride and the canopy (`jetGoing`): the arm 0x446860 answers its word on
+ *   every exe frame of it, the let-go and the steering included
+ *   (`ai/jetpack-arm.md`; lib/game/jetpackArm.ts).
  * - `AI_MULL_SECONDS` after anything else.
  */
-export const mullBefore = (lastOrder: Order['kind'] | null, outcome: Outcome | null, thrown: boolean): number => {
-  if (thrown) return AI_FUSE_SECONDS
-  const chained = lastOrder === 'walkTo' || lastOrder === 'walkPath' || lastOrder === 'stepBack'
+export const mullBefore = (
+  lastOrder: Order['kind'] | null,
+  outcome: Outcome | null,
+  thrown: boolean,
+  flying: boolean
+): number => {
+  if (thrown || flying) return AI_FUSE_SECONDS
+  const chained = lastOrder === 'walkTo' || lastOrder === 'walkPath' || lastOrder === 'stepBack' || lastOrder === 'keys'
   return chained && outcome === 'done' ? 0 : AI_MULL_SECONDS
 }
+
+/** **The acting pig's own jetpack is going**: 50's press in its fuse, or the
+ * jetpack has the pig, on the pack or under its canopy (lib/game/jetpack.ts). */
+export const jetGoing = (core: Pick<BattleCore, 'attack' | 'jetpack'>, acting: Pig): boolean =>
+  core.jetpack.holds(acting) || (acting.holding === SKILL.JETPACK && core.attack.firing() !== null)
 
 // **THE COMPUTER'S TURN.** The machine plays this side, so nothing the
 // player holds is read past here — input is muted at the source too
@@ -170,7 +186,10 @@ export const machineStep = (core: BattleCore, acting: Pig, delta: number): void 
     // decision to press it is still owed (0x449E40, `detonatorShot`) —
     // and only that one, not whatever is in the air.
     state.mullSeconds = 0
-  } else if ((state.mullSeconds += delta) >= mullBefore(state.lastOrder, actuator.outcome(), detonatorShot(grenades, acting) !== null)) {
+  } else if (
+    (state.mullSeconds += delta) >=
+    mullBefore(state.lastOrder, actuator.outcome(), detonatorShot(grenades, acting) !== null, jetGoing(core, acting))
+  ) {
     const facts = factsFor(core, acting)
     brain.ask(facts)
     takeAnswer(core, acting, delta)
