@@ -61,4 +61,5 @@ jetpack itself, its ride, its let-go and its canopy are the player's
   [#656](https://github.com/senyaak/pigs-of-worldwar/issues/656)).
 - `[gap]` A plan about a crate, in a game of several players, runs the arm the
   same; what the executor's head does with a crate as the plan's target is
-  not read (`ai/scorer-kind-2000.md` § What is still open).
+  not read (`ai/scorer-kind-2000.md` § What is still open;
+  senyaak/pigs-disasm#890).
