@@ -48,6 +48,23 @@ const COLLIDERS: readonly Collider[] = (() => {
 /** The collider a projectile of this kind is given. */
 export const projectileCollider = (kind: ProjectileKind): Collider => COLLIDERS[kind] ?? sphere(64)
 
+/**
+ * The corner radius of a box of these sides — what the exe keeps at
+ * `[shape+0xC]` for a box, the halves' diagonal (0x405650, which halves the
+ * sides and writes it at 0x4056E2; `library/shadow.md` § A pickup).
+ */
+export const cornerRadius = (a: number, b: number, c: number): number => Math.hypot(a / 2, b / 2, c / 2)
+
+/**
+ * A projectile's collider's `[shape+0xC]`: a sphere's radius — 16 for the
+ * null point — or a box's corner radius (`weapons/fire/collider-by-kind.md`
+ * § What MakeCollider writes to `[shape+0xC]`).
+ */
+export function colliderRadius(kind: ProjectileKind): number {
+  const collider = projectileCollider(kind)
+  return 'sphere' in collider ? collider.sphere : cornerRadius(...collider.box)
+}
+
 /** Whether a projectile of this kind is the null point — the guns' rounds,
  * the darts and the HMG's (0x432243): the point class 0x4BC0D0, whose pair
  * tests take its position alone, its radius entering nowhere
