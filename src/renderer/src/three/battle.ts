@@ -68,6 +68,7 @@ import { buildMapProps } from './props'
 import { createRemainsArt } from './remains'
 import type { SceneHost } from './scene'
 import { createBulletArt } from './shots'
+import { createMissileTrails } from './missileTrails'
 import { createRocketArt } from './rocketArt'
 import { createJetpackArt } from './jetpackArt'
 import { buildSky } from './sky'
@@ -396,9 +397,11 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   /** …and the rounds that wear a model of their own, the 15 ROCKET's
    * `WE_ROCKT`, nose along the flight (three/rocketArt.ts). */
   const rocketArt = createRocketArt(root, (name) => props.spawn(name))
-  /** …and the GUIDED MISSILE: its smoke, like any shot's (three/shots.ts)… */
-  const missileArt = createBulletArt(root)
-  /** …and its body, `WE_ROCKT` like the ROCKET's round (three/rocketArt.ts). */
+  /** …and the smoke behind the GUIDED and HOMING MISSILES
+   * (three/missileTrails.ts)… */
+  const missileTrails = createMissileTrails(root)
+  /** …and the guided one's body, `WE_ROCKT` like the ROCKET's round
+   * (three/rocketArt.ts). */
   const missileRocket = createRocketArt(root, (name) => props.spawn(name))
   /** …and the HOMING MISSILE's body, row 423's `WE_ROCKT` (three/rocketArt.ts). */
   const homingRocket = createRocketArt(root, (name) => props.spawn(name))
@@ -469,7 +472,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     bulletArt,
     rocketArt,
     grenadeArt,
-    missileArt,
+    missileTrails,
     missileRocket,
     homingRocket,
     jetpackArt,
@@ -551,7 +554,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     bulletArt.draw(state.now.bullets, delta, (shot) => drawnAt(core, `shot:${shot.id}`, shot))
     rocketArt.draw(state.now.bullets, (shot) => drawnAt(core, `shot:${shot.id}`, shot))
     grenadeArt.draw(state.now.lobs, delta, (lob) => drawnAt(core, `lob:${lob.id}`, lob))
-    missileArt.draw(state.now.missile ? [state.now.missile] : [], delta, (one) => drawnAt(core, 'missile', one))
+    missileTrails.draw(state.now.missile, state.now.homing, delta, (key, one) => drawnAt(core, key, one))
     missileRocket.draw(state.now.missile ? [state.now.missile] : [], (one) => drawnAt(core, 'missile', one))
     homingRocket.draw(state.now.homing ? [state.now.homing] : [], (one) => drawnAt(core, 'homing', one))
     const pack = state.now.jetpack.pack
@@ -639,7 +642,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       targetMarkerArt.dispose()
       bulletArt.dispose()
       grenadeArt.dispose()
-      missileArt.dispose()
+      missileTrails.dispose()
       missileRocket.dispose()
       homingRocket.dispose()
       jetpackArt.dispose()

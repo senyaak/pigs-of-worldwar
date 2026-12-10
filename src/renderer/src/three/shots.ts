@@ -4,9 +4,13 @@
 // this file owns a pool of spheres and nothing else. It used to own the flight
 // too, which meant a shot could not be resolved anywhere a scene graph was not.
 //
-// A round with a model of its own — the 15 ROCKET's `WE_ROCKT`, and the GUIDED
-// MISSILE's, drawn through a pool of its own — gets no sphere here, only its
-// smoke (three/rocketArt.ts).
+// A round with a model of its own — the 15 ROCKET's `WE_ROCKT` — gets no
+// sphere here, only its smoke (three/rocketArt.ts).
+//
+// The smoke is the trail effect each round's kind carries
+// (lib/game/trailMap.ts): the guns' and darts' 0x15, the shotguns' 0x16, the
+// ROCKET's 0x14 hung 200 behind it. The flame throwers' 0x1B is not built
+// (lib/game/trail.ts `trailEffect`).
 //
 // The bullet has a real body: `0x4a8ed5` is the only place a projectile's size
 // is decided and it reads the KIND — 35 model units for every gun but the
@@ -22,7 +26,8 @@ import type { FlightShot } from '../../../lib/game/snapshot'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import type { Point } from '../../../lib/game/pose'
 import { projectileModel } from '../../../lib/game/ammo'
-import { createLobTrails } from './lobTrail'
+import { createTrailArt } from './trailArt'
+import { trailOf } from '../../../lib/game/trailMap'
 
 export interface BulletArt {
   /**
@@ -47,17 +52,17 @@ export interface BulletArt {
 
 const BULLET_GEOMETRY = new THREE.SphereGeometry(1, 8, 6)
 
+/** A round's arming frames, its row's `+0x14`: none for every fired round
+ * (`weapons/fire/round-trails.md`). */
+const ROUND_ARMING = 0
+
 export function createBulletArt(root: THREE.Object3D): BulletArt {
   const meshes: THREE.Mesh[] = []
   const material = new THREE.MeshBasicMaterial({ color: 0xfff0b0, fog: false })
-  /**
-   * **A BULLET SMOKES TOO.** Play: "у пули тоже нет шлейфа — как было с гранатой
-   * давно." The same pool the grenade's trail uses (three/lobTrail.ts), because it
-   * is the same thing: the engine hangs a parented effect off a projectile in its
-   * CONSTRUCTOR (lib/game/trail.ts), and nothing in that constructor cares whether
-   * the projectile is thrown or fired.
-   */
-  const trails = createLobTrails(root)
+  /** **A BULLET SMOKES TOO**: the projectile update hangs its kind's trail on
+   * it on its second frame (0x436766, lib/game/trailMap.ts). A round's row
+   * arms in no frames (`+0x14` is 0, `weapons/fire/round-trails.md`). */
+  const trails = createTrailArt(root)
   /** `show`'s switch. */
   let shown = true
 
@@ -75,7 +80,11 @@ export function createBulletArt(root: THREE.Object3D): BulletArt {
     draw(live, delta, where) {
       // The trail follows what is still flying, at the point being DRAWN rather
       // than the stepping one; anything gone fades on its own.
-      for (const shot of live) trails.follow(shot.id, where(shot))
+      for (const shot of live) {
+        const kind = projectileOf(shot.skill)
+        const hang = kind === null ? null : trailOf(kind.kind)
+        if (hang !== null) trails.follow(shot.id, where(shot), hang, ROUND_ARMING)
+      }
       trails.update(delta)
       let i = 0
       for (const shot of live) {

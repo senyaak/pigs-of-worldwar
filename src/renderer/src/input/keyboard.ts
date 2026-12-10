@@ -1,0 +1,50 @@
+// THE KEYBOARD AS THE WINDOW SEES IT, for the whole session — which physical
+// keys are down, and the key-up latch the window procedure keeps
+// (`lib/game/keyUpLatch.ts`, `pigmap/films.md` § How a film is left).
+//
+// The exe's window procedure sees every key of the session whatever screen
+// is up, and so does this: it listens in the capture phase and only looks,
+// so no view's own binding (`input/controller.ts`, which stops an event it
+// consumes) hides a key from it. The keys DOWN are DirectInput's key state,
+// by scan code (`input/scanCodes.ts`); a film reads them once as it starts,
+// so a bound key already held ends it on its first pass.
+
+import { KeyUpLatch } from '../../../lib/game/keyUpLatch'
+import type { ScanCode } from '../../../lib/game/controlBindings'
+import { SCAN_CODES } from './scanCodes'
+
+const latch = new KeyUpLatch()
+const down = new Set<ScanCode>()
+const counted = new Set<() => void>()
+
+window.addEventListener(
+  'keydown',
+  (event) => {
+    const code = SCAN_CODES.get(event.code)
+    if (code !== undefined) down.add(code)
+    if (!latch.keyDown()) return
+    for (const listener of counted) listener()
+  },
+  true
+)
+window.addEventListener(
+  'keyup',
+  (event) => {
+    const code = SCAN_CODES.get(event.code)
+    if (code !== undefined) down.delete(code)
+    latch.keyUp()
+  },
+  true
+)
+// A window that loses focus never sees its keys come up: nothing is down
+// once it is away (the controller drops its own the same way).
+window.addEventListener('blur', () => down.clear())
+
+/** The keys down now, by scan code. */
+export const keysDown = (): ReadonlySet<ScanCode> => down
+
+/** Hear every key press the latch counts; returns the unsubscribe. */
+export function onCountedKey(listener: () => void): () => void {
+  counted.add(listener)
+  return () => counted.delete(listener)
+}

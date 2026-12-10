@@ -29,7 +29,8 @@ import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { createFreeze } from '../src/lib/game/freeze'
 import { createMadness } from '../src/lib/game/madness'
 import { createPoison } from '../src/lib/game/poison'
-import { TRAILLESS_KINDS } from '../src/lib/game/rocketTrail'
+import { trailOf } from '../src/lib/game/trailMap'
+import { TrailId } from '../src/lib/game/trail'
 import { SKILL } from '../src/lib/game/skills'
 import { endsTurn } from '../src/lib/game/spend'
 import { weaponOf } from '../src/lib/game/weapons'
@@ -178,8 +179,8 @@ test.describe('the shell itself', () => {
     // exe: weapons/artillery.md § The six shells — the trail map at 0x436D68
     // gives kind 4 slot 16, the exit; kinds 5..9, 39's 6 among them, slot 1,
     // the rocket's 0x14.
-    expect(TRAILLESS_KINDS.has(rowOf(SHELL).kind)).toBe(true)
-    expect(TRAILLESS_KINDS.has(rowOf(SKILL.LONG_RANGE_SHELL).kind)).toBe(false)
+    expect(trailOf(rowOf(SHELL).kind)).toBeNull()
+    expect(trailOf(rowOf(SKILL.LONG_RANGE_SHELL).kind)).toEqual({ effect: TrailId.Rocket, behind: 0, made: false })
   })
 
   test('it is heard: L_ARTIL as it leaves, E_1000P as it ends', { tag: '@nodata' }, () => {

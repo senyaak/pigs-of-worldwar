@@ -124,11 +124,9 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   itself with nothing added above it. The snapshot hands the scene that yaw
   as the missile's heading (`lib/game/homingShot.ts`); `lib/game/jetCamera.ts`,
   `rideJet` in `three/chase.ts`.
-- `[gap]` **Its trail is not drawn**: effect 0x14 hung 0xC8 off it (0x4367AD,
-  [rocket-trail.md](rocket-trail.md)), built for kinds 34, 35 and 46
-  together by [#615](https://github.com/senyaak/pigs-of-worldwar/issues/615).
-  Which way the 0xC8 runs from the missile is that issue's, on the reading
-  senyaak/pigs-disasm#352 writes into the notes.
+- `[exe]` **It trails the rocket's smoke 200 behind it** along its flight,
+  effect 0x14 from 0x4367AD, made on its second frame of seeking
+  ([trails.md](trails.md)); `three/missileTrails.ts`.
 - `[exe]` **The placement leaves a marker at the target**, effect 5
   (0x493A4F; the air calls' press makes the same one, 0x494009): five rings
   of forty dim puffs on one circle of radius 200 about the point, at the

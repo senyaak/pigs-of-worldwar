@@ -53,7 +53,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [effects.md](effects.md) — an explosion's sprites and puffs, an effect's collider
 - [exe-fixes.md](exe-fixes.md) — the exe's own defects: built as the exe has them, fixed by patches after rc1; the walk's patch already written
 - [failures.md](failures.md) — how a failure reaches the person: the strip, the log, the console, the reporters, the guard
-- [films.md](films.md) — the eleven Bink files: nine films and two one-byte placeholders, seven opening on black, the audio exactly each film's length; the decoder from the public description with binkw32.dll's own tables, FFmpeg's output to the bit
+- [films.md](films.md) — the eleven Bink files: nine films and two one-byte placeholders, seven opening on black, the audio exactly each film's length; the decoder from the public description with binkw32.dll's own tables, FFmpeg's output to the bit; the player, how a film is left, and the films after a won mission
 - [frontend-particles.md](frontend-particles.md) — the frontend's one particle list, its art, the steam clouds on the menus and the squad, the machinery's sparks, the sparkles and the coin's trail
 - [heal.md](heal.md) — the first-aid kit heals and cures its user, a refused heal says why, the medicine ball's cloud
 - [hud.md](hud.md) — the name plates' font, the dashboard's own numbers, the gauge and icons
@@ -109,7 +109,6 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/projectile-mark.md](weapons/projectile-mark.md) — a white "!" over a laid mine, a countdown over a burning fuse
 - [weapons/projectile-models.md](weapons/projectile-models.md) — a thrown grenade is drawn as `WE_GRE2`, a roller as `WE_ROLL`, a gas grenade as `WE_SMOK2`, a rocket or guided missile as `WE_ROCKT`, all off the map
 - [weapons/reachable.md](weapons/reachable.md) — which skills a player can get, and where: kits, crates, mounts and every drop
-- [weapons/rocket-trail.md](weapons/rocket-trail.md) — the rocket's trail, effect 0x14, lays two grey swelling puffs a frame
 - [weapons/shell-contacts.md](weapons/shell-contacts.md) — an explosion shoves the rocket and the grenades in flight, never the airburst's shells; a round ends on a laid mine
 - [weapons/shockwave.md](weapons/shockwave.md) — the ace's shockwave throws every pig near it, never the ace
 - [weapons/shotgun.md](weapons/shotgun.md) — ten pellets, capped and multiplied
@@ -118,3 +117,4 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/super-airburst.md](weapons/super-airburst.md) — the super airburst bursts and throws two whole airbursts
 - [weapons/super-grenade.md](weapons/super-grenade.md) — the super grenade's end leaves no shot to press, and it bursts childless
 - [weapons/throw.md](weapons/throw.md) — a hand throw is heard as the pig: a line or a sniff, a grunt, four steps, a breath on a cold map; no report
+- [weapons/trails.md](weapons/trails.md) — every projectile lays the trail its kind carries: the rocket's 0x14 (200 behind a missile), the grenade's 0x15, the shotguns' 0x16, the airburst children's 0x17

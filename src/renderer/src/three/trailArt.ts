@@ -1,24 +1,31 @@
-// Drawing the rocket's trail, effect 0x14 — behind a bazooka or mortar shell
-// and a jetpack's pack let go.
+// Drawing the trails behind projectiles and a jetpack's pack let go —
+// effects 0x14, 0x15, 0x16 and 0x17.
 //
-// The rules are pure and next door (`lib/game/rocketTrail.ts`): two grey
-// type-0x14 puffs a frame along the way the thing came. Its puffs are setter
-// particles, laid out by the same law as every other (three/moteSprite.ts);
-// this file is the sprite pool and nothing else.
+// The rules are pure and next door: which effect a carrier lays and where it
+// hangs (lib/game/trailMap.ts), when it is made and where it stands each frame
+// (lib/game/trailHang.ts), and what it lays (lib/game/trail.ts). Its puffs
+// are setter particles, laid out by the same law as every other
+// (three/moteSprite.ts); this file is the sprite pool and nothing else.
 //
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { Point } from '../../../lib/game/pose'
-import { advanceRocketTrail, beginRocketTrail, rocketTrailSpent } from '../../../lib/game/rocketTrail'
-import type { RocketTrail } from '../../../lib/game/rocketTrail'
+import { beginCarrier, carrierSpent, stepCarrier } from '../../../lib/game/trailHang'
+import type { TrailCarrier } from '../../../lib/game/trailHang'
+import type { TrailHang } from '../../../lib/game/trailMap'
 import { moteSprite } from './moteSprite'
 
-export interface RocketTrails {
-  /** Follow one projectile, keyed by its id (a snapshot is a fresh object
-   * every step). Call once a frame per live one, with where it is DRAWN. */
-  follow(who: number, at: Point): void
+/** What names a carrier: a projectile's id, or a name of its own for a
+ * thing that has none (the guided and homing missiles). */
+export type CarrierKey = number | string
+
+export interface TrailArt {
+  /** Follow one carrier, keyed by its id (a snapshot is a fresh object every
+   * step). Call once a frame per live one, with where it is DRAWN, the trail
+   * it lays (lib/game/trailMap.ts `trailOf`) and its row's arming frames. */
+  follow(who: CarrierKey, at: Point, hang: TrailHang, arming: number): void
   /** Anything not followed this frame lays nothing more and its puffs age
    * out. Call after every `follow` for the frame. */
   update(delta: number): void
@@ -53,9 +60,9 @@ function buildTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(canvas)
 }
 
-export function createRocketTrails(root: THREE.Object3D): RocketTrails {
-  const trails = new Map<number, RocketTrail>()
-  const where = new Map<number, Point>()
+export function createTrailArt(root: THREE.Object3D): TrailArt {
+  const carriers = new Map<CarrierKey, TrailCarrier>()
+  const where = new Map<CarrierKey, Point>()
   const pool: THREE.Sprite[] = []
   const texture = buildTexture()
   /** Fractional exe frames carried over between renderer steps. */
@@ -73,8 +80,9 @@ export function createRocketTrails(root: THREE.Object3D): RocketTrails {
 
   const redraw = (): void => {
     let n = 0
-    for (const trail of trails.values()) {
-      for (const one of trail.motes) {
+    for (const carrier of carriers.values()) {
+      if (carrier.trail === null) continue
+      for (const one of carrier.trail.motes) {
         const sprite = spriteAt(n++)
         const look = moteSprite(one)
         sprite.visible = shown
@@ -89,25 +97,25 @@ export function createRocketTrails(root: THREE.Object3D): RocketTrails {
 
   const count = (): number => {
     let n = 0
-    for (const trail of trails.values()) n += trail.motes.length
+    for (const carrier of carriers.values()) if (carrier.trail !== null) n += carrier.trail.motes.length
     return n
   }
 
   return {
-    follow(who, at) {
+    follow(who, at, hang, arming) {
       where.set(who, { x: at.x, y: at.y, z: at.z })
-      if (!trails.has(who)) trails.set(who, beginRocketTrail())
+      if (!carriers.has(who)) carriers.set(who, beginCarrier(hang, arming))
     },
     update(delta) {
       carry += delta / FRAME_SECONDS
       while (carry >= 1) {
         carry -= 1
-        for (const [who, trail] of trails) {
+        for (const [who, carrier] of carriers) {
           const at = where.get(who) ?? null
           // The renderer's own jitter: the battle's seeded stream is the
           // engine's, and this is only smoke.
-          advanceRocketTrail(trail, at, Math.random)
-          if (at === null && rocketTrailSpent(trail)) trails.delete(who)
+          stepCarrier(carrier, at, Math.random)
+          if (at === null && carrierSpent(carrier)) carriers.delete(who)
         }
       }
       where.clear()
@@ -120,7 +128,7 @@ export function createRocketTrails(root: THREE.Object3D): RocketTrails {
       redraw()
     },
     clear() {
-      trails.clear()
+      carriers.clear()
       where.clear()
       redraw()
     },
@@ -131,7 +139,7 @@ export function createRocketTrails(root: THREE.Object3D): RocketTrails {
       }
       texture.dispose()
       pool.length = 0
-      trails.clear()
+      carriers.clear()
     }
   }
 }

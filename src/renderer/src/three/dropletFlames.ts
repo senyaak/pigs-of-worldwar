@@ -11,7 +11,7 @@
 // (the note's § Still open). This file is the sprite pool and nothing else.
 //
 // The particles' jitter and age steps roll the renderer's own `Math.random`, as
-// the rocket's trail does (three/rocketTrail.ts): drawing never shifts the
+// the trails do (three/trailArt.ts): drawing never shifts the
 // battle's stream.
 //
 // Game space (Y-down), under the battle's converted root.

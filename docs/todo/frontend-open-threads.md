@@ -12,9 +12,8 @@ threads that record leaves open. Each one is small and none blocks play.
 - **The help line's markup**: `fetext` 770 carries `/Z(131,62)` and `/N`/`/S`
   escapes nothing parses yet. The escape list is in [low.md](low.md), the
   text-object entry.
-- **The films are decoded and not played**: the cold-start chain and the
-  region-complete and ending FMVs (03..07, endings 08/09) are read
-  (`pigmap/films.md`) and decode (`src/lib/formats/bink.ts`,
-  [films.md](../facts/films.md)); playing them, skipping them and their
-  sound are not built. The load screen's gamma fade and its tumbling-hat
-  overlay are read and not built.
+- **The films the player does not play yet**: the films after a won
+  mission play ([films.md](../facts/films.md)); the cold-start chain is
+  senyaak/pigs-of-worldwar#356 and the PRYING PIGS show
+  senyaak/pigs-of-worldwar#357. The load screen's pig is
+  senyaak/pigs-of-worldwar#111.
