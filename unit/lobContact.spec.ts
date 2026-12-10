@@ -11,7 +11,7 @@ import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
-import { FIRE_BOMB, bounceLob, isPlanted, lobBounce, lobOf } from '../src/lib/game/grenade'
+import { FIRE_BOMB, bounceLob, isPlanted, lobBounce, lobOf, lobSurface } from '../src/lib/game/grenade'
 import type { Lobbed } from '../src/lib/game/grenade'
 import { groundLob, lobLift } from '../src/lib/game/lobFlight'
 import { createLobs } from '../src/lib/game/lobs'
@@ -75,14 +75,14 @@ const FLAT = { normal: UP, lever: { x: 0, y: lobLift(RADIUS), z: 0 } }
 
 /** A battle of lobs on flat grass with nothing else in it, and one grenade
  * in it at `place` with `velocity` (units a frame), as a frame begins. */
-const battle = (place: Velocity, velocity: Velocity): { lobs: Lobs; shot: Lobbed } => {
+const battle = (place: Velocity, velocity: Velocity, tile = GRASS): { lobs: Lobs; shot: Lobbed } => {
   const lobs = createLobs(
     {
       pigs: () => [],
       targets: [],
       present: () => true,
       training: false,
-      query: terrain(() => 0),
+      query: terrain(() => 0, () => ({ type: tile })),
       obstacles: new ObstacleField([]),
       mines: { tread: () => false } as never,
       pose: { boneToWorld: () => null },
@@ -288,4 +288,81 @@ test('a centre farther than the radius from the ground is not touched', { tag: '
   shot.y = -1.5
   expect(groundLob(shot, query, RADIUS)).toBeNull()
   expect(shot.y).toBe(-1.5)
+})
+
+
+/** The centre of a lob over flat ground at 0, Y-down (`lobCentre`). */
+const centreUp = (shot: Lobbed): number => lobLift(RADIUS) - shot.y
+
+/** A grenade of skill 19 let go at rest on flat ground of `tile`, its centre
+ * `centre` over it and a fuse far longer than the run, stepped `frames` whole
+ * frames, a frame a call so each is read on its end: its centre over the
+ * ground and its speed up, a frame, at each. */
+const lie = (tile: number, centre: number, frames: number): { shot: Lobbed; lobs: Lobs; heights: number[]; ups: number[] } => {
+  const { lobs, shot } = battle({ x: 0, y: -(centre - lobLift(RADIUS)), z: 0 }, { x: 0, y: 0, z: 0 }, tile)
+  shot.fuse = 60
+  const heights: number[] = []
+  const ups: number[] = []
+  for (let frame = 0; frame < frames; frame++) {
+    lobs.update(FRAME_SECONDS)
+    heights.push(centreUp(shot))
+    ups.push(-perFrame(shot.vy))
+  }
+  return { shot, lobs, heights, ups }
+}
+
+test('#569 R1: a grenade lying on flat ground is never stilled — it bobs, stepped every frame until its fuse', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/blast-push-projectile.md § A grenade lying on the ground
+  // — the rest rule 0x415460 never puts a projectile to sleep (`[body+0x46]
+  // &= ~0x20` at 0x4322C7, read at 0x415477..0x415480;
+  // weapons/laid-charge-rest.md), and the landing switch has no arm for the
+  // grenade family (0x437F4B..0x437F57 → 0x43804B): it stays in the step and
+  // settles into a bob of two or three frames, its centre over the ground
+  // frame by frame. The note's table, kind 24's material on each tile, its
+  // script letting it go at rest with its centre 300 over the ground
+  // (blast-push-projectile.py § 6, `lie`):
+  const bobs: Array<{ tile: number; bob: number[] }> = [
+    // tiles 0, 1 (restitution 0.40): 63.00, 70.27, 67.54;
+    { tile: GRASS, bob: [63, 70.27, 67.54] },
+    // tiles 2, 3, 5, 6 (0.44): 63.00, 70.81, 68.62;
+    { tile: 2, bob: [63, 70.81, 68.62] },
+    // tiles 4, 7, 10, 11 (0.10): 63.00, 64.48.
+    { tile: 10, bob: [63, 64.48] }
+  ]
+  for (const { tile, bob } of bobs) {
+    const { lobs, shot, heights } = lie(tile, 300, 300)
+    // Still in the list and never stilled…
+    expect(lobs.all(), `tile ${tile}`).toContain(shot)
+    expect(shot.resting, `tile ${tile}`).toBe(false)
+    // …and its last frames are the bob, each of its heights in turn. The
+    // note prints two decimals.
+    const tail = heights.slice(-30)
+    for (const height of tail) {
+      expect(bob.some((one) => Math.abs(one - height) <= 0.01), `tile ${tile}: ${height}`).toBe(true)
+    }
+    for (const height of bob) {
+      expect(tail.some((one) => Math.abs(one - height) <= 0.01), `tile ${tile}: ${height} seen`).toBe(true)
+    }
+  }
+})
+
+test('#569 R1: under 1 a frame it is still stepped — let go on the ground it is sent up every frame', { tag: '@nodata' }, () => {
+  // The issue's repro: a grenade whose speed falls under 1 a frame used to be
+  // frozen there. Let go at rest with its centre 63 over tile 10, every frame
+  // takes it 10 down (0x410F12), the whole-number `y − 64` is under the ground
+  // so the lift seats it at 63 (0x40ABFF..0x40AC2B), and the response sends
+  // it back up at `e` of its fall (0x414010) — `e` the grenade's 0.80 times
+  // the tile's 0.10 (weapons/fire/blast-push-projectile.md § A grenade lying
+  // on the ground): from 0.8 up on the first touch to the `10e / (1 + e)` =
+  // 0.74 a frame that each frame's touch gives back, never 0.
+  const e = ROW.restitution * lobSurface(10).restitution
+  const { lobs, shot, heights, ups } = lie(10, lobLift(RADIUS), 100)
+  expect(lobs.all()).toContain(shot)
+  expect(shot.resting).toBe(false)
+  expect(Math.abs(ups[0] - 10 * e)).toBeLessThanOrEqual(0.001)
+  for (let frame = 0; frame < heights.length; frame++) {
+    expect(Math.abs(heights[frame] - 63), `frame ${frame}`).toBeLessThan(1e-6)
+    expect(ups[frame], `frame ${frame}`).toBeGreaterThan(0.7)
+  }
+  expect(Math.abs(ups[ups.length - 1] - (10 * e) / (1 + e))).toBeLessThanOrEqual(0.001)
 })

@@ -6,8 +6,8 @@
 // `skill - 6`, and every arm that makes a report plays it with
 // `Sound::Play(index, volume, pitch)` — both of the last two percentages of
 // nominal (anim/audio-events.md). Index to file is `Audio/sfxday.srl`'s own
-// order: 35 L_ARTIL, 36 L_BAZOO, 37 L_FLAME, 38 L_HVYMG, 41 L_MORT, 42 L_PISTOL,
-// 43 L_RIFLE, 44 L_ROC.
+// order: 35 L_ARTIL, 36 L_BAZOO, 37 L_FLAME, 38 L_HVYMG, 39 L_MGUN, 41 L_MORT,
+// 42 L_PISTOL, 43 L_RIFLE, 44 L_ROC, 45 L_SHOTG.
 
 import { test, expect } from '@playwright/test'
 
@@ -50,6 +50,27 @@ test('the SNIPER RIFLE is the rifle’s report played deeper, at pitch 90', { ta
 test('the HEAVY M-GUN is its own L_HVYMG, at pitch 85, every round', { tag: '@nodata' }, () => {
   // exe: weapons/fire/burst.md, skill 10's arm 0x47A67D — Sound::Play(0x26, 100, 0x55) at 0x47A6B2; 38 is L_HVYMG
   expect(report(10)).toEqual([{ name: 'L_HVYMG', gain: 1, rate: 0.85 }])
+})
+
+test('the SHOTGUN and the SUPER SHOTGUN are L_SHOTG, flat, once a volley', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/shotgun.md, the one arm 0x47a776 for 12 and 13 (entries 6
+  // and 7 of 0x47cf8c) — Sound::Play(0x2D, 100, 100) at 0x47a7ab, before the
+  // ten-pellet loop; 45 is L_SHOTG
+  for (const skill of [12, 13]) {
+    expect(report(skill), `skill ${skill}`).toEqual([{ name: 'L_SHOTG', gain: 1, rate: 1 }])
+  }
+})
+
+test('the ROCKET is L_ROC, flat', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles/fire-arms.md, skill 15's arm 0x47AA14 — Sound::Play(0x2C, 100, 100)
+  // at 0x47AA49; 44 is L_ROC
+  expect(report(15)).toEqual([{ name: 'L_ROC', gain: 1, rate: 1 }])
+})
+
+test('the PILLBOX\'s HEAVY M-GUN is L_MGUN, at pitch 85, every round', { tag: '@nodata' }, () => {
+  // exe: weapons/emplaced.md, skill 45's arm 0x47B5EC (entry 39 of 0x47cf8c) —
+  // Sound::Play(0x27, 100, 0x55) at 0x47B62F; 39 is L_MGUN
+  expect(report(45)).toEqual([{ name: 'L_MGUN', gain: 1, rate: 0.85 }])
 })
 
 test('a FLAME THROWER round makes no report; its burst plays L_FLAME', { tag: '@nodata' }, () => {
@@ -122,7 +143,7 @@ test('…and 40, fired from the arm’s twin, is the same L_ARTIL', { tag: '@nod
  * A list, not a reading: it is here so that an entry added to the table
  * without a case fails the check below instead of going unheard by the suite.
  */
-const PINNED = [6, 7, 10, 11, 14, 16, 28, 29, 30, 34, 39, 40, 41, 42, 43, 44, 46]
+const PINNED = [6, 7, 10, 11, 12, 13, 14, 15, 16, 28, 29, 30, 34, 39, 40, 41, 42, 43, 44, 45, 46]
 
 test('every entry of BARREL_SOUND has its case here', { tag: '@nodata' }, () => {
   const named = Object.keys(BARREL_SOUND).map(Number).sort((a, b) => a - b)

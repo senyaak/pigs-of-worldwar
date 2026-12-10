@@ -1,4 +1,4 @@
-# P2. THE SOUND BANK, IDENTIFIED BY EAR — 2026-08-21, and nine of them are unwired
+# P2. THE SOUND BANK, IDENTIFIED BY EAR — 2026-08-21: one report and the night ambience left
 
 Ninety-nine entries and the exe names them by NUMBER, so what a file IS was
 always a guess from its name. Play walked all thirty-seven that are neither a
@@ -24,12 +24,6 @@ So a charge's burn is its TIMER and nothing else, and that is an answer rather
 than a gap. Every identification is written up above `BATTLE_SOUNDS`
 (`src/renderer/src/audio/battle.ts`).
 
-**Two loose ends the same sweep turned up**: `Audio/AMB_1N.wav` and
-`AMB_2N.wav` — the NIGHT ambience pair — are indexed by nothing, because
-`sfxnight.srl` is byte-identical to `sfxday.srl` and names the DAY pair. And
-thirty-seven `FESounds/Indu0NN.wav` are in the folder and in no bank, two of
-them named "Looped".
-
 **How to hear any of it** (all installed from the app's own start, no mission
 needed): `pow.sfx.next(undefined, false)` steps all ninety-nine in bank order,
 `pow.sfx.next()` steps only what is not yet placed, `pow.sfx.left()` says
@@ -38,37 +32,15 @@ each sample's own length, `pow.sfx.file('FESounds/hiss1.wav')` plays anything
 in the install by path, and `pow.sfx.queue([...paths])` points the stepper at
 a shortlist. `pow.sfx.set('fuseTimer', 'NAME')` rebinds a moment live.
 
-**What is placed and wired to nothing**, roughly in the order it would be worth
-doing:
+## What is still open
 
-- ~~**`S_CLOCK` is the TURN CLOCK starting to run out**~~ **WIRED
-  2026-08-24** — `clockLow`, emitted on the crossing of `CLOCK_WARNING`
-  (10 s, lib/game/turns.ts — the same mark the exe's own late-turn window
-  opens on). It still plays for a charge's timer too; that was never the
-  problem, the silence was.
-- ~~**`I_BUILD` against `I_BULIT1`/`I_STAB`**~~ **WIRED** — `shotLanded`
-  carries the verdict and `hitHard`/`hitFlesh` answer it.
-- ~~**`I_METAL`** — a blast inside a bunker~~ **WIRED 2026-08-24, once play
-  re-read the sample**: it is not "inside" anything, it is a blast **ON
-  METAL** — "взрыв по танку, пушке и прочему" — which the engine can answer
-  where the other reading could not, because what a blow lands on is a
-  named model (`isMetal`, lib/game/breakable.ts). The BIG GUN and the
-  PILLBOX ring on the exe's own word now, on half the blasts
-  (lib/game/wreck.ts, 0x44070A); the TANK waits on a vehicle being broken
-  (#77).
-- ~~**`I_SWMISS`** is a swing that MISSED~~ **WIRED 2026-08-24** —
-  `swungWide` off lib/game/strikes.ts, beside the throw's own whoosh; two
-  moments, one sample, at slightly different pitches.
-- ~~**`S_UNHOLS`**~~ **WIRED** — the turn's end holsters what is in hand.
-- ~~**`BG_GAS`** — the gas grenade~~ **WIRED 2026-08-27**, with the weapon
-  itself: a poll beside the fuse's tick (`gasHissing`,
-  audio/battleAudio.ts), the 0.38-second sample laid end to end while a
-  canister is live; the pop is `I_BULIT1` at the exe's own half volume
-  (0x432d83), and the touch squeals through `damaged` like any hit.
-- ~~**`BATT_L1..3` and `BATT_S1..3`**~~ and ~~**`AMB_1D`/`AMB_2D`**~~
-  **BUILT** — `audio/ambience.ts`, the exe's own counters, rolls and pan
-  ([../facts/battle-sound.md](../facts/battle-sound.md)).
-- The weapon reports we do not field yet — `L_ARTIL`, `L_MORT`, `L_ROC`,
-  `L_SHOTG`, `L_MGUN` — one line each the day their weapon lands
-  (`BARREL_SOUND`). `L_HVYMG` (10's rounds) and `L_FLAME` (14's burst) are
-  wired ([../facts/weapons/bursts.md](../facts/weapons/bursts.md)).
+- **The hand 9 MACHINE GUN's report.** Its arm plays index 0x27, `L_MGUN`, at
+  100/100 (0x47A5BD, `weapons/fire/burst.md`); until it is wired its rounds
+  borrow the rifle's report. Issue #283. Every other weapon report is in
+  `BARREL_SOUND` (the PILLBOX's 45 already plays the same `L_MGUN`, at
+  pitch 85).
+- **Two loose ends the bank sweep turned up**: `Audio/AMB_1N.wav` and
+  `AMB_2N.wav` — the NIGHT ambience pair — are indexed by nothing, because
+  `sfxnight.srl` is byte-identical to `sfxday.srl` and names the DAY pair. And
+  thirty-seven `FESounds/Indu0NN.wav` are in the folder and in no bank, two
+  of them named "Looped".
