@@ -145,7 +145,8 @@
 - **Known gaps of the blast view.** The jetpack's landing burst asks for
   mode 2 too (`weapons/jetpack.md`, 0x434E73..0x434EDE), and the HERO's
   strike airship's bomb hands its look to mode 2 (lib/game/strikeCamera.ts);
-  neither is built. SHOCKWAVE's own mode 2 is its own issue.
+  neither is built (senyaak/pigs-of-worldwar#990). SHOCKWAVE's own mode 2
+  is its own issue (senyaak/pigs-of-worldwar#917).
 
 - `[play]` **A FLIGHT is kept inside the middle 60% of the frame.** Mode
   0x0D's aim point is the exe's (a sixth a frame toward a third of the

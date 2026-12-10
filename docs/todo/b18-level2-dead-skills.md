@@ -22,7 +22,8 @@ the canopy are in the engine, and the screen shows the ride in camera mode
 row 1 ([../facts/weapons/jetpack.md](../facts/weapons/jetpack.md)). What is left
 of it is camera mode 2 on the burst — the blast view SUICIDE takes is built
 ([../facts/camera.md](../facts/camera.md)), the burst's own call of it
-(`weapons/jetpack.md`, 0x434E73..0x434EDE) is not — and its sounds: E_1000P
+(`weapons/jetpack.md`, 0x434E73..0x434EDE) is not (senyaak/pigs-of-worldwar#990)
+— and its sounds: E_1000P
 on the burst, L_ROC at the take-off and P_CHUTE on the canopy
 (senyaak/pigs-of-worldwar#300). The
 pack bursts on a box, a building, a vehicle, a crate or a pig in its way now; a blast

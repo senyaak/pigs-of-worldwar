@@ -245,5 +245,5 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   `effects/parameters.md`).
 - `[gap]` Not built yet: camera mode 2 on the burst (0x434E73..0x434EDE) —
   the mode itself is built for 51 SUICIDE ([../camera.md](../camera.md)), the
-  burst's call of it is not — and the launch,
+  burst's call of it is not (senyaak/pigs-of-worldwar#990) — and the launch,
   burst and canopy sounds (senyaak/pigs-of-worldwar#300).
