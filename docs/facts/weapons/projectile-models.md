@@ -1,4 +1,4 @@
-# What a thrown grenade, roller, gas grenade or fired rocket is drawn as
+# What a thrown grenade, roller, gas grenade, fired rocket or airburst is drawn as
 
 - `[exe]` **A grenade in the air is `WE_GRE2`, not the `WE_GREN` that was in
   the hand.** A projectile's id indexes the object name table at 0x4D9680, and
@@ -81,6 +81,16 @@
   and past it three vertices at y 369..372 stand 160 off the axis, the fins.
   The model is centred along its length. Measured by
   `e2e/002/rocket-model.spec.ts`.
+- `[exe]` **The 31 AIRBURST and the 32 SUPER AIRBURST fly as `WE_SUPAB`.**
+  Their ids are 388 and 389 (the records at 0x4D7CB0 and 0x4D7D00,
+  `weapons/cluster.md`), and both rows of the name table at 0x4D9680 are
+  `WE_SUPAB` (`objects/name-table.md`); the super's two children are row 388.
+  The hand holds model 19, `airbrst`, for both. `PROJECTILE_MODEL` in
+  `src/lib/game/ammo.ts`; `unit/projectileModels.spec.ts`.
+- `[measured]` **`WE_SUPAB` is in every one of the 61 `Maps/*.MAD` and not in
+  `Chars/WEAPONS.MAD`**, so it is in `SPAWNED_MODELS` (`grep -l
+  WE_SUPAB.VTX` over `Maps/*.MAD` and `grep -c` over `Chars/WEAPONS.MAD`,
+  2026-12-11, #246).
 - `[exe]` **A rocket flies nose first.** The draw places a projectile's
   model at its body's position and by its body's 3×3 (0x45E1FA..0x45E246),
   and a row whose +0x26 is 1 has that 3×3 turned, every frame it moves, to
