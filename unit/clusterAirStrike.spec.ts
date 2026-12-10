@@ -376,7 +376,6 @@ test.describe('the camera', () => {
     const bombs: Lobbed[] = []
     const looks: StrikeLook[] = []
     let droplet: Lobbed | null = null
-    let ended: { x: number; y: number; z: number } | null = null
     for (let n = 0; n < 8000; n++) {
       step(world)
       for (const one of world.lobs.all()) if (one.skill === FIRE_BOMB && !bombs.includes(one)) bombs.push(one)
@@ -396,17 +395,20 @@ test.describe('the camera', () => {
           expect(on.skill).toBe(DROPLET)
           expect(on.aim).toBe(0x400)
           droplet = on
-          ended = { x: on.x, y: on.y, z: on.z }
         }
       }
       if (view.look === StrikeLook.Burst) break
     }
     // The airship, the bomb, the droplet riding it, then the tail's marker.
     expect(looks).toEqual([StrikeLook.Ship, StrikeLook.Bomb, StrikeLook.Burst])
-    expect(droplet).not.toBeNull()
+    if (droplet === null) throw new Error('the camera never rode a droplet')
     // exe: 0x4357F9..0x435886 — the droplet's destructor is the common tail:
     // the camera on it, not in mode 2, the gate up, a marker where it ended
-    // and mode 2.
+    // and mode 2. Where it ended is where its last step left it: nothing
+    // stills a droplet lying on the ground, it bobs to its end
+    // (weapons/fire/blast-push-projectile.md § A grenade lying on the ground,
+    // 0x4322C7).
+    const ended = { x: droplet.x, y: droplet.y, z: droplet.z }
     expect(world.camera.view()).toEqual({ look: StrikeLook.Burst, seat, at: ended })
   })
 })

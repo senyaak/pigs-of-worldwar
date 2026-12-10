@@ -1131,8 +1131,10 @@ export interface Lobbed {
    * birth (0x412430..0x412448), written by a contact's response (0x414480)
    * and losing 5% a frame (0x4147D0). Only the contacts read it. */
   spin: Velocity
-  /** Whether it has stopped moving. Only for what draws it; the fuse does not
-   * care. */
+  /** Whether a landing has STILLED it: a laid thing where it first touched
+   * (`layDown`, lib/game/lobs.ts; `weapons/laid-charge-rest.md`), off the
+   * step with only its fuse running. A grenade never is: nothing stills it
+   * (`bounceLob`). */
   resting: boolean
   /**
    * Whether a landing has turned its body back to none: the arms that still a
@@ -1389,8 +1391,9 @@ export function bounceLob(
   shot.vy = after.velocity.y
   shot.vz = after.velocity.z
   shot.spin = after.spin
-  // A grenade in the original never quite stops rolling, so "resting" is only
-  // for what DRAWS it and the bar is low.
-  shot.resting =
-    Math.abs(shot.vx) + Math.abs(shot.vy) + Math.abs(shot.vz) < fromExeSpeed(1)
+  // Nothing stills it, however slow: the world's rest rule never puts a
+  // projectile to sleep (`[body+0x46] &= ~0x20` at 0x4322C7, read at
+  // 0x415477..0x415480; `weapons/laid-charge-rest.md`), so a grenade lying on
+  // the ground goes on bobbing in the step until its fuse
+  // (`weapons/fire/blast-push-projectile.md` § A grenade lying on the ground).
 }
