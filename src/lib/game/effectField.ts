@@ -10,6 +10,7 @@
 // Nothing here draws. A renderer reads `all()` once a frame and shapes it.
 
 import {
+  AIRBURST_EFFECT,
   BAZOOKA_EFFECT,
   BLAST_EFFECT,
   BOMBLET_EFFECT,
@@ -26,10 +27,12 @@ import {
   HOMING_EFFECT,
   JETPACK_EFFECT,
   MINE_EFFECT,
+  MORTAR_EFFECT,
   SHELL_EFFECT,
   SHOCK_SHELL_EFFECT,
   SPLASH_EFFECT,
   STREAMERS_EFFECT,
+  SUB_SHELL_EFFECT,
   THOUSAND_LBS_EFFECT,
   TNT_EFFECT,
   advanceEffect,
@@ -60,8 +63,10 @@ export interface EffectField {
    * a near-black cloud and five jets of grey smoke, and both TNTs' 0x59 reads
    * row 15, a dim cloud under three rising rings, and the GUIDED and HOMING
    * MISSILES' 0x48 and 0x49 read row 16, seven rust smoke jets and two bursts,
-   * and the JETPACK's 0x52 reads the bazooka's row 1. Anything else falls back
-   * to the grenade's.
+   * and the JETPACK's 0x52 reads the bazooka's row 1, and the MORTAR's 0x58 and
+   * the AIRBURSTS' 0x5A read row 3, grey puffs and no fireball, and their
+   * sub-shells' 0x4A the bomblet's row 6. Anything else falls back to the
+   * grenade's.
    */
   blast(at: Point, effect: number): void
   /** …and something heavy LANDED here. Row 0's smoke without its fire, so a
@@ -115,6 +120,9 @@ const BLASTS: readonly HitEffect[] = [
   MINE_EFFECT,
   HEAL_EFFECT,
   BOMBLET_EFFECT,
+  SUB_SHELL_EFFECT,
+  MORTAR_EFFECT,
+  AIRBURST_EFFECT,
   BAZOOKA_EFFECT,
   TNT_EFFECT,
   GUIDED_EFFECT,
@@ -148,7 +156,9 @@ export function createEffectField(random: Random = Math.random): EffectField {
     // and the BIG_GUN shells' 0x4D, 0x4E, 0x50 and 0x51 row 1, the black cloud and
     // its five smoke jets, and the TNTs' 0x59 row 15,
     // three rings stacked over a dim cloud, and the missiles' 0x48 and 0x49 row
-    // 16, a fan of seven rust smoke jets. Everything else (the
+    // 16, a fan of seven rust smoke jets, the mortar's 0x58 and the airbursts'
+    // 0x5A row 3, grey puffs alone, and their sub-shells' 0x4A row 6, the
+    // bomblet's crack. Everything else (the
     // cluster's own 0x46 included — it reads row 0 too) falls to the grenade's
     // picture (lib/game/effects.ts).
     blast: (at, effect) =>

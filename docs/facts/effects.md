@@ -110,6 +110,27 @@
   holds it to the row and `e2e/002/tnt-burst.spec.ts` reads the rings on the
   canvas. What the charges do is unchanged: damage, reach and force are their rows'
   (`lib/game/grenade.ts`).
+- **A mortar shell and an airburst go off as row 3: grey puffs, and no fire.**
+  `[exe]` The 28 MORTAR's shell bursts as effect 0x58 and the 31 and 32
+  AIRBURSTS' as 0x5A (`weapons/cluster.md`, 0x4333DC, 0x433763), and both ids
+  read parameter row 3 (`effects/rows.md`, § Row 3). Stages I, J, K and L only,
+  no cloud and no ring. On frame 1 fourteen puffs in the burst spawner's grey:
+  I's seven thrown up (up 20, out 20, jitter 20, gravity 0) and J's seven flung
+  flat and falling (up 0, out 20, jitter 20, gravity 4); on frame 5 ten more,
+  K's five and L's five, the same pair again in the row's own (16,16,16). Every
+  puff's age step is 4, twenty-five frames. `MORTAR_EFFECT` and
+  `AIRBURST_EFFECT` in `lib/game/effects.ts` carry it,
+  `unit/mortarBurst.spec.ts` holds both ids to the row and
+  `e2e/002/mortar-burst.spec.ts` reads the puffs on the canvas, with no red
+  about them. A 31 drawn while the super's mark is set draws 0x53, row 1,
+  instead ([weapons/super-airburst.md](weapons/super-airburst.md)).
+- **Their sub-shells go off as row 6, the bomblet's dry crack.** `[exe]` The
+  mortar's three and the airburst's five are id 399, whose destructor 0x433249
+  spawns effect 0x4A (pushed at 0x433295); its slot byte at 0x4896C9 gives the
+  arm 0x488F8E, `push 6`, the bomblet's 0x47 arm (`effects/rows.md`, § Row 6).
+  Six grey puffs on frame 2 and six faintly warm (20,16,16) on frame 3, no
+  fireball. `SUB_SHELL_EFFECT` in `lib/game/effects.ts`;
+  `unit/mortarBurst.spec.ts`.
 - **A dart's finish is row 17: one small pale-green ring and nothing else.**
   `[exe]` The darts' destructor arm 0x434D73 spawns effect 0x3F where the dart
   is, and 0x3F's Init arm 0x489067 reads parameter row 17 (`effects/rows.md`,

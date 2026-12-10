@@ -41,6 +41,7 @@ import type { Lobs } from '../src/lib/game/lobs'
 import { CLEARS_SEAT } from '../src/lib/game/lobs'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { NO_POSE } from '../src/lib/game/pose'
+import type { Point } from '../src/lib/game/pose'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { SKILL } from '../src/lib/game/skills'
 import { endsTurn } from '../src/lib/game/spend'
@@ -87,7 +88,13 @@ const fly = (
 
 /** A battle of lobs on the flat ground with nobody in it, an airship sender
  * whose bombs go into it, and the strike camera between them. */
-const strike = (): { lobs: Lobs; airships: Airships; camera: StrikeCamera; events: BattleEvent[] } => {
+const strike = (): {
+  lobs: Lobs
+  airships: Airships
+  camera: StrikeCamera
+  events: BattleEvent[]
+  markers: { eye: Point; at: Point }[]
+} => {
   const events: BattleEvent[] = []
   const emit = (event: BattleEvent): void => {
     events.push(event)
@@ -106,9 +113,10 @@ const strike = (): { lobs: Lobs; airships: Airships; camera: StrikeCamera; event
     },
     emit
   )
-  const camera = createStrikeCamera()
+  const markers: { eye: Point; at: Point }[] = []
+  const camera = createStrikeCamera({ blast: { marker: (eye, at) => markers.push({ eye, at }) } })
   const airships = createAirships({ ceiling, lobs, camera, release: () => {} }, emit)
-  return { lobs, airships, camera, events }
+  return { lobs, airships, camera, events, markers }
 }
 
 /** One engine step of everything, in the engine's order (lib/game/engine.ts). */
@@ -380,7 +388,7 @@ test.describe('the camera', () => {
       step(world)
       for (const one of world.lobs.all()) if (one.skill === FIRE_BOMB && !bombs.includes(one)) bombs.push(one)
       const view = world.camera.view()
-      if (view === null) throw new Error('the camera let go')
+      if (view === null) break
       if (looks[looks.length - 1] !== view.look) looks.push(view.look)
       if (view.look === StrikeLook.Bomb) {
         expect(view.seat).toEqual(seat)
@@ -397,10 +405,11 @@ test.describe('the camera', () => {
           droplet = on
         }
       }
-      if (view.look === StrikeLook.Burst) break
     }
-    // The airship, the bomb, the droplet riding it, then the tail's marker.
-    expect(looks).toEqual([StrikeLook.Ship, StrikeLook.Bomb, StrikeLook.Burst])
+    // The airship, the bomb, the droplet riding it, then the tail's marker,
+    // which is mode 2's (lib/game/blastCamera.ts).
+    expect(looks).toEqual([StrikeLook.Ship, StrikeLook.Bomb])
+    expect(world.camera.view()).toBeNull()
     if (droplet === null) throw new Error('the camera never rode a droplet')
     // exe: 0x4357F9..0x435886 — the droplet's destructor is the common tail:
     // the camera on it, not in mode 2, the gate up, a marker where it ended
@@ -409,6 +418,6 @@ test.describe('the camera', () => {
     // (weapons/fire/blast-push-projectile.md § A grenade lying on the ground,
     // 0x4322C7).
     const ended = { x: droplet.x, y: droplet.y, z: droplet.z }
-    expect(world.camera.view()).toEqual({ look: StrikeLook.Burst, seat, at: ended })
+    expect(world.markers).toEqual([{ eye: seat, at: ended }])
   })
 })

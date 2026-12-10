@@ -40,7 +40,7 @@ test('a contact round inside a hovering strike airship falls through it, and the
     (event) => events.push(event)
   )
   const airships = createAirships(
-    { ceiling: field.peak, lobs, camera: createStrikeCamera(), release: () => {} },
+    { ceiling: field.peak, lobs, camera: createStrikeCamera({ blast: { marker: () => {} } }), release: () => {} },
     (event) => events.push(event)
   )
   airships.launch(target, 0, Cargo.Bombs)

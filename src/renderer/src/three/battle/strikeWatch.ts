@@ -1,7 +1,8 @@
 // THE CAMERA A STRIKE AIRSHIP TOOK: standing at its seat and turned on the
-// airship, its third bomb or that bomb's burst (lib/game/strikeCamera.ts says
-// which and where). The pig 57's airship lets go is watched by the ordinary
-// chain, in mode 0x0A (three/battle/watch.ts).
+// airship or its third bomb (lib/game/strikeCamera.ts says which and where).
+// At that bomb's end mode 2 has it (three/battle/blastWatch.ts), and the pig
+// 57's airship lets go is watched by the ordinary chain, in mode 0x0A
+// (three/battle/watch.ts).
 
 import { StrikeLook } from '../../../../lib/game/strikeCamera'
 import { unseen } from '../../../../lib/game/snapshot'
@@ -23,8 +24,6 @@ const lookAt = (core: SceneCore): { seat: Point; look: Point | null } | null => 
       const bomb = lobs.find((one) => one.id === strike.bomb)
       return { seat: strike.seat, look: bomb === undefined ? null : drawnAt(core, `lob:${bomb.id}`, bomb) }
     }
-    case StrikeLook.Burst:
-      return { seat: strike.seat, look: strike.at }
     case StrikeLook.Pig:
       return null
   }
@@ -40,8 +39,9 @@ const lookAt = (core: SceneCore): { seat: Point; look: Point | null } | null => 
 export const watchStrike = (core: SceneCore, active: Soldier, delta: number): boolean => {
   const seated = lookAt(core)
   if (seated === null) return false
-  // A subject gone — the bomb under the water, the airship out of the map — is
-  // looked after by nothing: the camera stands as it last stood.
+  // A subject gone — the airship out of the map — is looked after by
+  // nothing: the camera stands as it last stood. A sinking bomb is still in
+  // the lobs, and the camera turns down after it (lib/game/strikeCamera.ts).
   if (seated.look !== null) core.chase.seat(seated.seat, seated.look, delta)
   const shot = pigShot(core, active.pig.id)
   active.node.visible = shot === undefined || !unseen(shot)
