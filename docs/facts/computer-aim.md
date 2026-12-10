@@ -70,10 +70,12 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   `lineWorldFor`.
 - `[gap]` **A ramp on the line** is the remake's sloped box, asked at the
   shot's centre: the exe's tilted plank is not built anywhere in the remake
-  (`objects/ramps.md` § In the remake).
+  (`objects/ramps.md` § In the remake). Owned by #393, which builds a ramp
+  piece as the exe's turned box.
 - `[gap]` **What is awake during the test**: the exe steps every awake body
   with the second flight (`ai/aim-flight-awake.md`); the flights here treat
-  the world as standing still.
+  the world as standing still. Owned by #833 (R2, a flying body carried
+  along its flight for the length of the check).
 
 ## The divisor
 

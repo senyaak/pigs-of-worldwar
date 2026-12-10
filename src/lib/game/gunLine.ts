@@ -329,7 +329,8 @@ function inReach(shot: FlyingShot, near: Candidate): boolean {
  *
  * `[gap]` A ramp (`Obstacle.sloped`) is the remake's sloped box, asked at the
  * shot's centre: the exe's tilted plank is not built anywhere in the remake
- * (`objects/ramps.md` § In the remake).
+ * (`objects/ramps.md` § In the remake). Owned by #393, which builds a ramp
+ * piece as the exe's turned box.
  */
 export function lineWorldFor(world: LineAsk, shooter: { id: FieldPig['id']; x: number; z: number }): LineWorld {
   const cells = world.cells()
