@@ -1,6 +1,7 @@
 // Standalone spec (no phase): the first unexpected report ends the test at once,
 // with that report as the reason (.claude/rules/testing.md, "A failure fails the
-// test at once"; the watch is e2e/reports.ts).
+// test at once"; the watch is e2e/reports.ts) — and a wait that never ends
+// fails at its own bound, naming what it waited for (`nudge`, e2e/menu.ts).
 //
 // A test that is supposed to FAIL cannot prove it from inside itself, so the
 // tests in ./planted/planted.ts run in a Playwright run of their own, and this
@@ -82,10 +83,10 @@ function endedBy(title: string, reason: string): void {
 
 // ONE test, its cases as steps with soft checks: a failed test replaces the
 // worker, and every test after it would plant the whole run again.
-test('the first report nobody named ends the test, with that report as the reason', async () => {
-  // Five launches of the app; when the harness is broken, four of them wait out
+test('a planted failure ends its test at once, with its own reason', async () => {
+  // Six launches of the app; when the harness is broken, five of them wait out
   // PLANTED_TIMEOUT.
-  test.setTimeout(180_000)
+  test.setTimeout(210_000)
   await test.step('plant', plant)
 
   await test.step('a renderer console.error nobody named', () =>
@@ -107,5 +108,11 @@ test('the first report nobody named ends the test, with that report as the reaso
   })
   await test.step('naming one report lets no other through', () =>
     endedBy('a report beside the one named', 'the renderer reported what no spec expects: planted: not the one named')
+  )
+  // Not a report but a wait (issue #146): a nudge on a bar that never moves
+  // fails at its own bound, the assertion timeout, and names the bar it
+  // expected — up from the top of three is the third.
+  await test.step('a nudge on a bar that never moves fails at its own bound', () =>
+    endedBy('a nudge on a bar that never moves', 'menuUp on menu never moved the lit bar off 0 (ONE): it expected 2 (THREE)')
   )
 })
