@@ -260,6 +260,18 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   thud: { sound: 'I_PICKUP', volume: 60, pitch: 100, jitter: 63 },
   /**
+   * A FLYING pig skipping off the water — the impact handler's water arm, not
+   * the projectile's: index **0x12**, FT_MUD (the `skim` cue's index), at
+   * volume 0x3C and a flat pitch of 0x64 = 100 (0x470f34..0x470f42).
+   */
+  pigSkip: { sound: 'FT_MUD', volume: 60, pitch: 100 },
+  /**
+   * …and going in instead: the squeal pair `0x59 + (rand & 1)` at volume 0x3C
+   * and pitch 0x64 (0x470fa3..0x470fb9), quieter than a damage arm's 70.
+   */
+  wetSqueal: { sound: 'P_SQUEA1', volume: 60, pitch: 100 },
+  wetSqueal2: { sound: 'P_SQUEA2', volume: 60, pitch: 100 },
+  /**
    * Losing your footing. DECODED: the eject handler (0x470c70) plays **84
    * P_SLIP** at 100/100 when `Map::IsBlocked` says the pig's feet are in a
    * wall tile and it is arriving at under 50 (0x471045, 0x47104d) — which is

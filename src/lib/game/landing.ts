@@ -16,9 +16,15 @@
 //   object's contact has the thud alone.
 // - over 70 the pig is winded by 60, gate or no gate.
 //
+// Before the ladder, on a wet tile, the handler's WATER ARM (0x470d8a..0x470fc7),
+// which leaves past every rung: a skip at 120 that is not plunging, or a squeal
+// and the settle. `fly` takes the arm and `answerWater` makes its noise.
+//
 // Pure: a pig, a locomotion state, an emit.
 
+import { Approach, approachOf } from './approach'
 import { FIXED, FRAME_SECONDS, RESTITUTION_MIN, fromExeSpeed } from './ballistics'
+import type { Velocity } from './ballistics'
 import type { Emit } from './events'
 import { exert } from './exertion'
 import type { Pig } from './game'
@@ -82,4 +88,54 @@ export function answerLanding(
   if (landed.speed >= WINDED_SPEED) {
     exert(pig, LANDING_EXERTION)
   }
+}
+
+/** Which way the water arm went (0x470ecd..0x470ee1). */
+export enum WaterArm {
+  /** Off the water again: the spray, FT_MUD and the kick. */
+  Skip,
+  /** Into it: a squeal and the settle. */
+  Settle
+}
+
+/** The skip starts at 120 a frame: `cmp bp,78h ; jb` on the arrival, a whole
+ * exe unit (0x470edd), so 119.9 is 119 and settles. */
+export const WATER_SKIP_SPEED = fromExeSpeed(0x78)
+
+/** The kick is the arrival over this, a whole number: `imul 0x66666667 ; sar
+ * edx,1` with the sign's carry, a signed divide by five (0x470f62..0x470f7c). */
+export const WATER_SKIP_SHARE = 5
+
+/**
+ * Whether a flying contact on a wet tile SKIPS: its approach class is not
+ * plunging (the handler's third argument, the byte 0x409c10 reads, tested at
+ * 0x470ed1) and its arrival, truncated, is 120 or more (0x470edd). A contact
+ * coming down steeper than 45° goes in however hard it arrives
+ * (`weapons/fire/contact-speed-and-class.md`); the class asks the velocity
+ * before the response, `v` here.
+ */
+export const skipsOffWater = (v: Velocity, arrival: number): boolean =>
+  approachOf(v) !== Approach.Plunging && Math.trunc(arrival * FRAME_SECONDS) >= 0x78
+
+/** The skip's kick straight up, in units a second: a fifth of the truncated
+ * arrival, a whole exe unit, added through 0x4a9260 at pitch 0x400
+ * (0x470f62..0x470f86). */
+export const waterSkipKick = (arrival: number): number =>
+  fromExeSpeed(Math.trunc(Math.trunc(arrival * FRAME_SECONDS) / WATER_SKIP_SHARE))
+
+/**
+ * What the water arm `fly` recorded sounds and looks like
+ * (`LocomotionState.waterArm`). Clears the record.
+ *
+ * - The skip: effect 0xE where the pig is (0x470f1d) and sound 0x12, FT_MUD, at
+ *   volume 60 and pitch 100 (0x470f42).
+ * - The settle: a squeal, `0x59 + (rand & 1)` at 60/100 (0x470fa7..0x470fb9).
+ *
+ * Neither is behind the thud's gate: the arm leaves before it (0x471332).
+ */
+export function answerWater(pig: Pig, state: LocomotionState, emit: Emit): void {
+  const arm = state.waterArm
+  if (arm === null) return
+  state.waterArm = null
+  emit({ kind: arm === WaterArm.Skip ? 'pigSkipped' : 'pigSettledWet', pig: pig.id, at: { ...pig.position } })
 }

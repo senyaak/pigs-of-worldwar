@@ -16,6 +16,7 @@
 //
 // Pure, game space (Y-down), units a second like every speed in lib/game.
 
+import { Approach, approachOf } from './approach'
 import { FIXED, FRAME_SECONDS, PLAIN_GRAVITY, fromExeSpeed, groundMaterial } from './ballistics'
 import type { Bounciness, Velocity } from './ballistics'
 import { dragSpin, respondToSurface } from './contactResponse'
@@ -92,20 +93,6 @@ export interface DartWorld {
   meets: (shot: Shot) => ShotEnd | null
   /** The longest step the air test may be asked across, in world units. */
   reach: number
-}
-
-/** How the contact came in, `[contact+0x15]` built at 0x407772: rising,
- * grazing, or falling at least as fast as it travels. */
-enum Approach {
-  Plunging = 0,
-  Grazing = 1,
-  Rising = 2
-}
-
-/** The class 0x407772 gives a velocity — Y-down, so rising is a negative y. */
-const approachOf = (v: Velocity): Approach => {
-  if (v.y < 0) return Approach.Rising
-  return v.y * v.y < v.x * v.x + v.z * v.z ? Approach.Grazing : Approach.Plunging
 }
 
 /** A truncated coordinate read as a signed 16-bit word, as the update's

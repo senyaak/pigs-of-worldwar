@@ -437,6 +437,11 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
         if (surface === null) return
         for (const cue of scuffCues(surface)) playCue(bank(), cue)
       },
+      // …or meeting the water: FT_MUD off a skip, and the squeal pair going in,
+      // `rand() & 1` out here like the pain squeal's (lib/game/landing.ts).
+      pigSkipped: () => playCue(bank(), BATTLE_SOUNDS.pigSkip),
+      pigSettledWet: () =>
+        playCue(bank(), Math.random() < 0.5 ? BATTLE_SOUNDS.wetSqueal : BATTLE_SOUNDS.wetSqueal2),
       // …and one that came down past the fall damage's gate (lib/game/falling.ts).
       slammed: () => playCue(bank(), BATTLE_SOUNDS.slammed)
     }),
