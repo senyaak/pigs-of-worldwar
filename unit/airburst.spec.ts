@@ -29,6 +29,7 @@ import type { Sights } from '../src/lib/game/sights'
 import type { Anim } from '../src/lib/game/anim'
 import type { Target } from '../src/lib/game/targets'
 import type { BattleEvent } from '../src/lib/game/events'
+import { toExeY } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 import { pigOf } from './weapons/kit'
 
@@ -195,8 +196,13 @@ test('fired through the real attack, it bursts on CONTACT for 40 and its five ch
   // cracks of the kind-11 sub-shell (0x433249)
   expect(blasts.map((one) => one.effect)).toEqual([0x5a, 0x4a, 0x4a, 0x4a, 0x4a, 0x4a])
   // exe: weapons/cluster.md, 0x437F2C — state 2 turns to 6 on the landscape:
-  // it went off ON the ground (y 0 here), not in the air
-  expect(blasts[0].at.y).toBeCloseTo(0, 9)
+  // it went off on the ground (y 0 here), not in the air — where the step's
+  // lift left its box of 64 × 256 × 64 (weapons/fire/box-burst-height.md): its
+  // centre (a/2)·cos φ + (b/2)·sin φ less 1 to 2 over the ground, 30 to 130.9
+  // in the exe's units whatever its angle φ
+  const over = toExeY(-blasts[0].at.y)
+  expect(over).toBeGreaterThanOrEqual(30)
+  expect(over).toBeLessThanOrEqual(Math.hypot(32, 128) - 1)
   // exe: weapons/cluster.md, row 0 damage 5120 = 40, row 11 damage 2560 = 20
   expect(blasts.map((one) => one.core)).toEqual([40, 20, 20, 20, 20, 20])
   // exe: weapons/fire/damage.md, 0x48CC25 — a quarter of the core
