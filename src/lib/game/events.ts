@@ -332,8 +332,9 @@ export type BattleEvent =
    * hit does and plays a sound of its own (damage/notes.md). */
   | { kind: 'healed'; at: Point; amount: number; pig: PigId }
   /** The HEALING HANDS going ON — the act itself, before any points move.
-   * The exe plays P_HEAL here, at the charge's own decrement (0x47be0f);
-   * the points land later, at the clip's own beat (lib/game/healing.ts,
+   * The exe plays P_HEAL at the charge's own decrement (0x47be0f), in the
+   * arm clip 78's event 65 runs; here it rides the press, and the points
+   * land later, at that event (lib/game/healing.ts,
    * HEAL_PHASE). `at` is the healer.
    *
    * The MEDIC kit's arm plays the same P_HEAL at 100/100, before its own

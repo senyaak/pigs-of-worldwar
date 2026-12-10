@@ -165,12 +165,13 @@ export interface Cue {
  * blast ON METAL, "по танку, пушке и прочему" — which is a question the
  * engine can answer, where the other was not.
  *
- * STILL PLACED AND UNPLAYED: the weapon reports for weapons we do not field
- * yet (`L_ARTIL`, `L_ROC`, `L_SHOTG`, `L_HVYMG`, `L_MGUN`, `L_FLAME`), one
- * line each the day their weapon lands — `L_MORT` came off this list with the
- * MORTAR (2026-09-01), `E_1000P` with SUICIDE and `EN_BIP` with the AIR
- * STRIKE's airship, all wired off the exe's own index rather than by ear. See
- * `docs/todo.md`.
+ * Every sample of the weapon reports is played now, each off a fire arm's own
+ * index (`BARREL_SOUND`): `L_MORT` with the MORTAR (2026-09-01), `L_ARTIL`
+ * with the BIG_GUN, `L_HVYMG` and `L_FLAME` with the bursts, and `L_SHOTG`,
+ * `L_ROC` and the PILLBOX's `L_MGUN` for #141. Arms still unheard: the hand
+ * 9 MACHINE GUN's `L_MGUN` at 100/100 (0x47A5BD, on the rifle's report until
+ * #283), 31/32's `L_MORT` at 95 (0x47AF2A, docs/facts/weapons/airburst.md)
+ * and 50 JETPACK's `L_ROC` (0x47C72A, #300). See `docs/todo.md`.
  */
 /**
  * **WHAT IS ALREADY PLACED** — by ear, by wiring, or by the exe's own table.
@@ -625,6 +626,29 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   heavyMg: { sound: 'L_HVYMG', volume: 100, pitch: 85 },
   /**
+   * The SHOTGUN going off, once a VOLLEY. Skills 12 and 13 share the arm at
+   * 0x47a776 (entries 6 and 7 of the table at 0x47cf8c), which plays index
+   * **0x2D** at 100/100 at 0x47a7ab, BEFORE its loop of ten pellets — and
+   * index 45 of `Audio/sfxday.srl` is **`L_SHOTG`**. `weapons/fire/shotgun.md`.
+   */
+  shotgun: { sound: 'L_SHOTG', volume: 100, pitch: 100 },
+  /**
+   * The ROCKET leaving the launcher. Skill 15's arm (0x47AA14, entry 9 of the
+   * table at 0x47cf8c) plays index **0x2C** at 100/100 at 0x47AA49, and index
+   * 44 of `Audio/sfxday.srl` is **`L_ROC`** — the pitch the GUIDED MISSILE's
+   * 110 and the HOMING MISSILE's 90 sit either side of.
+   * `weapons/missiles/fire-arms.md`.
+   */
+  rocket: { sound: 'L_ROC', volume: 100, pitch: 100 },
+  /**
+   * The PILLBOX's HEAVY M-GUN going off, once a ROUND of its burst. Skill 45's
+   * arm (0x47B5EC, entry 39 of the table at 0x47cf8c) plays index **0x27** at
+   * volume 100 and pitch **0x55 = 85** at 0x47B62F — and index 39 of
+   * `Audio/sfxday.srl` is **`L_MGUN`**, not the hand HEAVY M-GUN's
+   * `L_HVYMG`, though at the same pitch. `weapons/emplaced.md`.
+   */
+  pillboxMg: { sound: 'L_MGUN', volume: 100, pitch: 85 },
+  /**
    * The FLAME THROWER's burst — the BURST's noise, not a round's: its arm plays
    * nothing a round (0x47A951..0x47AA0F), and the burst routine plays index
    * **0x25** at 100/100 on frames 20 and 60 of it (0x479D0C, 0x479DA4, the call
@@ -871,7 +895,11 @@ export const DRONE_SOUND = 'EN_BIP'
  * arm. 30 is heard when its lob leaves (lib/game/lobs.ts emits `fired`).
  * And two of the bursts, read for #201 (`weapons/fire/burst.md`): 10 HEAVY
  * M-GUN 38 `L_HVYMG` at pitch **85** a round (0x47A6B2), and 14 FLAME THROWER
- * no report a round at all.
+ * no report a round at all. And for #141: 12 and 13 SHOTGUN 45 `L_SHOTG`
+ * once a volley (0x47a7ab, `weapons/fire/shotgun.md`), 15 ROCKET 44 `L_ROC`
+ * flat (0x47AA49, `weapons/missiles/fire-arms.md`), and the PILLBOX's 45
+ * HEAVY M-GUN 39 `L_MGUN` at pitch **85** a round (0x47B62F,
+ * `weapons/emplaced.md`).
  *
  * **19/20 GRENADE is NOT here, and it is not a gap: a thrown grenade makes no
  * report.** Its fire arm, 0x47B1CA..0x47B2C3, serves 19..22, 24..27 and 33, and
@@ -884,16 +912,33 @@ export const DRONE_SOUND = 'EN_BIP'
  */
 export const BARREL_SOUND: Record<
   number,
-  'pistol' | 'rifle' | 'sniper' | 'heavyMg' | 'bazooka' | 'mortar' | 'guided' | 'homing' | 'artillery' | null
+  | 'pistol'
+  | 'rifle'
+  | 'sniper'
+  | 'heavyMg'
+  | 'shotgun'
+  | 'rocket'
+  | 'pillboxMg'
+  | 'bazooka'
+  | 'mortar'
+  | 'guided'
+  | 'homing'
+  | 'artillery'
+  | null
 > = {
   6: 'pistol',
   7: 'rifle',
   10: 'heavyMg',
   11: 'sniper',
+  // 12 and 13 are one arm, and its one report goes out before the ten
+  // pellets: `fired` is one a volley (lib/game/bullets.ts `loose`).
+  12: 'shotgun',
+  13: 'shotgun',
   // **14 FLAME THROWER makes no report a round**: its arm calls `Sound::Play`
   // nowhere (0x47A951..0x47AA0F), so its rounds are heard as nothing and
   // `BURST_SOUND` carries the gun.
   14: null,
+  15: 'rocket',
   16: 'guided',
   28: 'mortar',
   29: 'bazooka',
@@ -907,6 +952,9 @@ export const BARREL_SOUND: Record<
   42: 'artillery',
   43: 'artillery',
   44: 'artillery',
+  // 45, the PILLBOX's HEAVY M-GUN: `L_MGUN` at pitch 85 every round of its
+  // eleven (0x47B62F), where it used to borrow the rifle's.
+  45: 'pillboxMg',
   // **46, the PILLBOX's FLAME THROWER, makes no report a round either**: its
   // arm (0x47B6B7..0x47B76C) plays no sound at all (`weapons/emplaced.md`),
   // so its seventeen rounds are silent too and its burst's `BURST_SOUND` is

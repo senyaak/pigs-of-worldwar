@@ -187,8 +187,10 @@ crate (`lib/game/blowWalk.ts`, `lib/game/crateWalk.ts`;
 [facts/computer-walk.md](facts/computer-walk.md) § A blow's walk and a
 crate's). A medic's hands walk as a blade does, and after the heal it backs
 away 1536 from the friend and turns to the nearest enemy
-(`lib/game/healArm.ts`, `lib/game/stepBack.ts`). What that leaves of the pathfinder
-below: the flee from a planted charge and the swim to the shore.
+(`lib/game/healArm.ts`, `lib/game/stepBack.ts`). A mine or a charge is walked
+to and laid, and the pig backs away from it as the medic does
+(`lib/game/chargeArm.ts`). Nothing walks by the pathfinder below any more:
+the flee from a planted charge was its last caller.
 
 ## The pathfinder: ours, coarse, verified by the walk
 

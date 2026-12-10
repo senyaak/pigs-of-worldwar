@@ -7,6 +7,7 @@
 
 import { test, expect } from '@playwright/test'
 
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { Game } from '../src/lib/game/game'
 import {
   HEAL_POINTS,
@@ -113,9 +114,9 @@ test('a heal that lands spends the charge; a refused press spends nothing', { ta
   grunt.health = 25
   expect(heals.begin(medic)).toBe(true)
   expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(2)
-  // **THE ACT FIRST, THE POINTS LATER** — play's order: the press is the
-  // sound (`healBegan` → P_HEAL) and clip 78; the heal itself lands at the
-  // clip's own beat (HEAL_PHASE), not on the press.
+  // The press is the sound (`healBegan` → P_HEAL) and clip 78; the heal
+  // itself lands at the clip's event 65 (HEAL_PHASE, the R1 spec below),
+  // not on the press.
   expect(events).toContainEqual(expect.objectContaining({ kind: 'healBegan', pig: medic.id }))
   expect(events).toContainEqual(expect.objectContaining({ kind: 'clip', pig: medic.id, index: 78 }))
   expect(grunt.health).toBe(25)
@@ -125,11 +126,39 @@ test('a heal that lands spends the charge; a refused press spends nothing', { ta
   expect(heals.running()).toBe(true)
   expect(heals.begin(medic)).toBe(false)
   expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(2)
-  // Halfway through the one-second clip the hands are laid on: the points
+  // Past phase 1815 of the one-second clip the hands are laid on: the points
   // land and the number floats off the healed body.
   heals.update(0.6, medic)
   expect(grunt.health).toBe(45)
   expect(events).toContainEqual(expect.objectContaining({ kind: 'healed', amount: 20, pig: grunt.id }))
+})
+
+test('R1 the points go on at clip 78\'s event 65, phase 1815 — frame 33 of its 74', { tag: '@nodata' }, () => {
+  // Regression for #534: the heal landed at half the clip (frame 37).
+  // exe: `weapons/fire/press-camera.md` § How long it lasts — the skill's arm
+  // runs off clip 78's key-frame event 65 at phase 1815 of 4096 (the event
+  // switch's case, 0x474DA8), on frame 33 of the clip's 74.
+  const pigs = field([
+    { x: 0, z: 0, pigClass: 11 },
+    { x: 0, z: 200, pigClass: 0 }
+  ])
+  const [medic, grunt] = [pigs[0], pigs[1]]
+  grunt.health = 25
+  const events: BattleEvent[] = []
+  // Clip 78 runs 74 frames (`weapons/fire/press-camera.md`, the table).
+  const clips = Array.from({ length: 83 }, () => ({ frameCount: 74 }))
+  const heals = createHealing({ pigs: () => pigs, clips, afflicted: () => false }, (event) => events.push(event))
+  expect(heals.begin(medic)).toBe(true)
+
+  // 1815/4096 of 74 frames is 32.8: on frame 32 the hands are not yet on…
+  for (let frame = 1; frame <= 32; frame++) heals.update(FRAME_SECONDS, medic)
+  expect(grunt.health).toBe(25)
+  expect(events.some((one) => one.kind === 'healed')).toBe(false)
+  // …and on frame 33 the points land, the clip still playing to its 74th.
+  heals.update(FRAME_SECONDS, medic)
+  expect(grunt.health).toBe(45)
+  expect(events).toContainEqual(expect.objectContaining({ kind: 'healed', amount: 20, pig: grunt.id }))
+  expect(heals.running()).toBe(true)
 })
 
 test('the last charge puts the hands away, and none of it spends the turn', { tag: '@nodata' }, () => {

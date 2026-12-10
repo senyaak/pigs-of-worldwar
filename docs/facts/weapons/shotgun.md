@@ -17,3 +17,9 @@
   five") hid the prepay — an arm is not read until ITS OWN last instruction,
   and a branch is not read until its TARGET is. Do not "fix" the shotgun
   back to one round.
+- `[exe]` **A press is ONE report, `L_SHOTG` at 100/100, for both.** The arm
+  0x47a776 plays index 0x2D (45 of `Audio/sfxday.srl`, `L_SHOTG`) at volume
+  100 and pitch 100 at 0x47a7ab, once, before its loop of ten
+  (`weapons/fire/shotgun.md`). Built as `BARREL_SOUND` 12 and 13
+  (`src/renderer/src/audio/battle.ts`) off the one `fired` a volley that
+  `loose` emits (lib/game/bullets.ts).

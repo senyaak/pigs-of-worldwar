@@ -23,7 +23,8 @@ import { tierOf } from './ranks'
 import { standsOnTop } from './roofTest'
 import type { Footprint } from './roofTest'
 import { rowDamage } from './shotPrice'
-import { exeDistance } from './targetPick'
+import { exeDistance, isEnemy } from './targetPick'
+import type { Aside } from './targetPick'
 
 /** A building on the map as kind 0x80 prices it. */
 export interface BuildingSpot extends Footprint {
@@ -58,6 +59,9 @@ export interface IntoBuildingAsk {
   /** `[ai+0x4F8]`, the map script's point taken by the last walk
    * (`ai/scorer-arms.md` § The byte `[ai+0x4F8]`). */
   scriptPoint: boolean
+  /** The pig a laid charge set aside, `[ai+0x3C8]` (lib/game/targetPick.ts,
+   * `Aside`), which the enemy sum skips (0x44316E). */
+  aside: Aside
 }
 
 // The building kinds in the remake's count (lib/game/buildings.ts), the exe's
@@ -108,10 +112,10 @@ export function priceIntoBuilding(ask: IntoBuildingAsk): number {
     // Each enemy within 8192 of B: + 50 × its class + 100 × ((8192 − d_B) /
     // 512) (0x443133..0x4431D7). The test is the one shot 18's count makes:
     // not dead, not of this side, on the field, not hidden, not the pig a
-    // laid charge sets aside; the pig list holds no dead pig and no pig off
-    // the field, and no charge sets one aside yet (#439).
+    // laid charge sets aside (0x44316E); the pig list holds no dead pig and
+    // no pig off the field.
     for (const pig of ask.field) {
-      if (pig.side === me.side || pig.hidden) continue
+      if (!isEnemy(pig, me, ask.aside)) continue
       const d = exeDistance(building, pig)
       if (d >= GUN_REACH) continue
       price += 50 * pig.rank + 100 * Math.trunc((GUN_REACH - d) / 512)
