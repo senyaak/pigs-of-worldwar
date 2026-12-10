@@ -123,6 +123,9 @@ export const listen = (scene: SceneListeners): void => {
       // A HOOF HAS LANDED, and it throws the ground's puff where it touched
       // (lib/game/hoofPuff.ts; the sound is the audio's half of the same event).
       stepped: ({ at, surface }) => hoofPuffArt.throw(at, surface),
+      // …and so does a plain landing's footstep, at the feet (`Pig::Land`
+      // 0x470b19 calls the same footstep; lib/game/landing.ts `answerPlain`).
+      landed: ({ at, surface }) => hoofPuffArt.throw(at, surface),
       // A HURT PIG SMOKES: effect 0x26 where the engine rolled it
       // (lib/game/hurtSmoke.ts, lib/game/hurtPuff.ts).
       smoked: ({ at }) => hurtSmokeArt.puff(at, NO_DRIFT),

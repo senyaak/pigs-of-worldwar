@@ -10,7 +10,10 @@ the rule is.
   screen and the battle (`src/renderer/src/failures/strip.ts`). A click takes a
   line away; the newest five stay; a line already showing is not shown twice.
 - **The session log.** `_tmp/telemetry-<start>.log`, as `[failure] <what>: <why>`
-  or `[refusal] …` (`src/main/telemetry.ts`).
+  or `[refusal] …` (`src/main/telemetry.ts`). A session that begins in the same
+  second as another takes `telemetry-<start>-2.log`, `-3`, …: a name is never
+  written over, so each session keeps its own lines (`src/main/sessionLog.ts`,
+  `unit/sessionLog.spec.ts`).
 - **The console.** `console.error` with that same line, which `e2e/reports.ts`
   watches, so a spec that did not name it fails on it at once; the main
   process's own stderr line is watched the same way. A refusal is `console.info`
@@ -64,8 +67,14 @@ box (`src/main/ipc.ts`), and never reaches the renderer as `{ ok: false }`.
   not there, or has no `warhogs_.exe`, and the person is told which. It replaced
   the line under the field.
 - **A map name that is not a map**, typed at `pow.swapMap` (`ui/battle/console.ts`).
-- **A map that carries no spawn markers** (`ui/battle/open.ts`). No spec reaches
-  this one: it would need a map file made for it.
+- **A map that carries no spawn markers** (`ui/battle/open.ts`): the `GEN*` texture
+  sets in `Maps/` are such files, and `e2e/failures.spec.ts` opens `GENCHALK` to
+  reach it.
+
+Opening a battle answers whether it opened and, if not, the error it reported
+(`Opened`, `ui/battle/open.ts`), so `pow.open`'s action ends **refused** with the refusal's own words, and
+**failed** on anything else: a ground, words or pig art that will not load
+(`main.ts`, `openBattle`; `e2e/failures.spec.ts`).
 
 A file the game needs that is missing is not a refusal: the person did nothing
 wrong. So the same load in a campaign's battle is a failure.

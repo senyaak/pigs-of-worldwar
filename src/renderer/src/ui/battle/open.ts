@@ -59,6 +59,11 @@ export const normalizeMap = (name: string): string =>
     .replace(/\.pmg$/i, '')
     .toUpperCase()
 
+/** What opening a battle answers: opened, or why not, which is already on the
+ * strip — a `Refusal` when a rule of the game's own said no, any other error a
+ * failure (.claude/rules/failures.md, "Kinds of failure"). */
+export type Opened = { ok: true } | { ok: false; why: Error }
+
 /** (Re)start the battle on `name` — fresh spawns, fresh turn order. A load
  * failure leaves whatever battle was running untouched. `drop` is whether the
  * squads come down under canopies or stand on their markers at once. */
@@ -69,14 +74,15 @@ export const start = async (
   wearing: readonly number[] = [],
   own?: OwnSquad,
   players: number = PLAYERS
-): Promise<boolean> => {
+): Promise<Opened> => {
   const { canvasHost, hud, speech, input, state } = core
   state.opens += 1
   // A battle that cannot load stays unopened and says why on the strip: a file
   // it needs is a failure, a rule of the game's own a `Refusal`.
-  const refuse = (error: string | Refusal): false => {
-    reportFailure(state.scene ? `staying on ${state.map}` : `opening ${name}`, error)
-    return false
+  const refuse = (error: string | Refusal): Opened => {
+    const why = typeof error === 'string' ? new Error(error) : error
+    reportFailure(state.scene ? `staying on ${state.map}` : `opening ${name}`, why)
+    return { ok: false, why }
   }
   // The one sample the pause menu makes every one of its noises with, on a
   // context of its own because the pause suspends the game's. Only here: before
@@ -327,7 +333,7 @@ export const start = async (
   state.map = name
   updateHud(core)
   if (state.frame === 0) state.frame = requestAnimationFrame((now) => paint(core, now))
-  return true
+  return { ok: true }
 }
 
 /** Put the battle away: the LEAVE button, and the end of a mission. */

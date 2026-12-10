@@ -20,6 +20,9 @@
 // which leaves past every rung: a skip at 120 that is not plunging, or a squeal
 // and the settle. `fly` takes the arm and `answerWater` makes its noise.
 //
+// A PLAIN fall or jump climbs none of this: it lands through `Pig::Land`
+// (0x470910), whose ring, sound and scuff `answerPlain` announces.
+//
 // Pure: a pig, a locomotion state, an emit.
 
 import { Approach, approachOf } from './approach'
@@ -88,6 +91,33 @@ export function answerLanding(
   if (landed.speed >= WINDED_SPEED) {
     exert(pig, LANDING_EXERTION)
   }
+}
+
+/**
+ * What a PLAIN fall or jump raises as it comes down: `Pig::Land` (0x470910),
+ * which asks no speed and has no gate, so every plain landing has all three
+ * (`movement/landing.md` § A plain landing is another routine):
+ *
+ * - the ring at the feet, effect 0x1E (0x470ae9), the flying contact's dust;
+ * - I_PICKUP at 40 and pitch 150 (0x470b0c);
+ * - a whole-body footstep at volume 60, `Pig::Footstep(0, 0x3c, 1, 0)`
+ *   (0x470b19): the ground's file over the sand, and the hoof's puff at the feet
+ *   (`effects/hoof-puff.md`).
+ *
+ * The footstep's third argument, 1, reaches the controller's slot 7 for the
+ * human at this machine, which starts a side pattern nothing on the PC shows
+ * (`effects/hoof-puff.md`): nothing to build. The surface is the tile's, which
+ * is all the footstep's switch reads (0x475010, lib/game/underfoot.ts).
+ *
+ * A plain fall into WET water is not `Pig::Land`'s: the landscape callback sends
+ * it to 0x470B80 (`water/notes.md`), and `fly` makes no `impact` there.
+ */
+export function answerPlain(
+  pig: Pig,
+  landed: NonNullable<LocomotionState['impact']>,
+  emit: Emit
+): void {
+  emit({ kind: 'landed', pig: pig.id, at: { ...pig.position }, surface: landed.surface })
 }
 
 /** Which way the water arm went (0x470ecd..0x470ee1). */

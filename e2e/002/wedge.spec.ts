@@ -5,11 +5,13 @@
 // сюда скользит на 1м месте." 0x85 is a wall flag over terrain type 5.
 //
 // The cause was the landing rule reading the exe's stand-up gate as a refusal to
-// LAND. On blocked ground the arrival speed decides between a bounce and being
-// thrown out on the landing frame (exe: movement/landing.md, 0x471045, under 50).
-// Refused outright, a pig on a wall tile kept 99% of its slope-parallel speed off
-// `WALL_MATERIAL` every frame and the wedge counter relaunched it every 25, for
-// ever.
+// LAND. Refused outright, a pig on a wall tile kept 99% of its slope-parallel
+// speed off `WALL_MATERIAL` every frame and the wedge counter relaunched it every
+// 25, for ever. A slide off a rise is a PLAIN fall, and it lands through
+// `Pig::Land` (exe: movement/landing.md § A plain landing is another routine,
+// 0x470910): dead, at any speed, on the wall tile too — and the wedge counter
+// throws it out 25 frames later. Only a FLYING pig is thrown out on the landing
+// frame (0x471045, under 50) or bounces.
 
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
@@ -55,6 +57,7 @@ test('coming down on a wall tile it SETTLES, and is then thrown out', () => {
 
   let settled = false
   let settledBy = 0
+  let restedOnTheWall = false
   const seconds = 8
   const steps = Math.round(seconds / STEP_SECONDS)
   for (let i = 0; i < steps; i++) {
@@ -62,12 +65,16 @@ test('coming down on a wall tile it SETTLES, and is then thrown out', () => {
     if (state.airborne === null && !settled) {
       settled = true
       settledBy = i * STEP_SECONDS
+      // exe: movement/landing.md § A plain landing is another routine — no
+      // `IsBlocked` in `Pig::Land`: it rests where it came down, wall or not.
+      restedOnTheWall = !query.walkable(state.x, state.z)
     }
   }
 
   // The bug, in one assertion: it never once stopped being a flying body.
   expect(settled, 'it came to rest at all').toBe(true)
   expect(settledBy, `it rested after ${settledBy.toFixed(2)}s`).toBeLessThan(3)
+  expect(restedOnTheWall, 'it came to rest ON the wall tile, not thrown off it').toBe(true)
   // …and the wedge counter's whole job is that a pig does not stay in a wall:
   // eight seconds is four of its 25-frame throws.
   expect(query.walkable(state.x, state.z), 'and it is out of the wall').toBe(true)
@@ -75,9 +82,9 @@ test('coming down on a wall tile it SETTLES, and is then thrown out', () => {
 
 test('coming down FAST on the same tile, it slides on and is still out in time', () => {
   // The case a wall's second test used to guard: over the eject's 50 a frame
-  // (exe: movement/landing.md, 0x471045, the full arrival) the contact is a bounce
-  // off 99% restitution, and only drag brings it under the bar. The loop play
-  // reported must not come back through this door.
+  // (exe: movement/landing.md, 0x471045, the full arrival). A plain fall lands
+  // dead however fast (0x47095c), so the loop play reported cannot come back
+  // through this door: it rests, and the wedge counter throws it out.
   const query = new TerrainQuery(parsePmg(mapFile('CAMP.PMG')))
   const field = new ObstacleField(parsePog(mapFile('CAMP.POG')))
   const at = tileAt(query, 43, 17)
