@@ -112,6 +112,41 @@
   (`lib/game/homingAim.ts`, `three/chase.ts` `target`,
   `e2e/002/homing-view.spec.ts`).
 
+- `[exe]` **THE BLAST VIEW, mode 2**, which 51 SUICIDE asks for once the
+  blast is made. The camera does not cut or pull back: it stays where the
+  press view left it, close and low behind where the pig stood. When the
+  blast throws pigs it takes whichever is flying fastest, either side —
+  from the frame after the blast, when they have first moved — and swings
+  its view onto it a sixth of the remaining turn a frame, the short way
+  round, never more than 67.5° down; it does not move while the pig is
+  within 7000 on the flat, past that it glides a ninth of the extra a frame
+  along the bearing, and more than 3072 above or below it rises or sinks a
+  ninth of the extra a frame; ground within 4000 on the camera's side that
+  would block the view makes it climb round the pig a sixth of the gap a
+  frame; it is never lower than 768 above the ground inside ±15000. It
+  moves on when the pig followed is gone, or has slowed under 50 a frame
+  more than three seconds after the follow started, to the fastest flyer,
+  or freezes where it is when none is flying; a pig walking home from past
+  the edge is followed before any flyer. Holding the aim-view key in the
+  wait turns the view with the arrows: LEFT and RIGHT turn it 0x40 a frame,
+  UP tilts it down and DOWN up 0x40 a frame between level and 67.5° down,
+  the stick halved when no arrow is down; while it is held the camera
+  follows nothing, and 1.5 s after the last held frame it resumes.
+  `weapons/fire/follow-camera.md`: the handler 0x4A1320..0x4A19DA, the
+  picker 0x4A0250, the re-pick test 0x4A0320, the probe 0x4A0030, the hand
+  slots 0x49F3B0 and 0x49F430, the sights input's arm 0x49647C; the
+  suicide's arm 0x47CC4D..0x47CC77. The view only turns once its turning
+  latch is up, a defect built as the exe has it
+  ([exe-fixes.md](exe-fixes.md) § Defects built as the exe has them). Code:
+  `lib/game/blastView.ts`, `lib/game/blastCamera.ts`, the `looking` control
+  set (`lib/game/controls.ts`), `three/battle/blastWatch.ts`; spec
+  `unit/blastView.spec.ts`. The remake's suicider stays a corpse rather than
+  leaving the field, so it is never one of the pigs followed.
+- **Known gaps of the blast view.** The jetpack's landing burst asks for
+  mode 2 too (`weapons/jetpack.md`, 0x434E73..0x434EDE), and the HERO's
+  strike airship's bomb hands its look to mode 2 (lib/game/strikeCamera.ts);
+  neither is built. SHOCKWAVE's own mode 2 is its own issue.
+
 - `[play]` **A FLIGHT is kept inside the middle 60% of the frame.** Mode
   0x0D's aim point is the exe's (a sixth a frame toward a third of the
   flight's height) and has no vertical bound of its own, so a rocket or a

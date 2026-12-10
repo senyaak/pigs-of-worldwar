@@ -37,6 +37,7 @@ export type ControlMode =
   | 'charging'
   | 'steering'
   | 'armed'
+  | 'looking'
   | 'inventory'
   | 'locked'
 
@@ -149,6 +150,14 @@ export interface Situation {
    * of the fire key is what sets it off where it lies — and being locked used to
    * swallow that press, so a grenade in the air could not be detonated. */
   armed: boolean
+  /**
+   * The camera a BLAST took is up — the exe's camera mode 2 after 51 SUICIDE
+   * (lib/game/blastCamera.ts). Its own set, because in the wait it is the
+   * camera the keys reach: the sights input runs while the aim-view key is
+   * held (0x495275) and its mode-2 arm turns the view with the walk keys and
+   * the stick (0x49647C). Nothing else is driven.
+   */
+  looking: boolean
   /** The aim-view key is down and what is in hand can use it. */
   sighting: boolean
 }
@@ -242,6 +251,7 @@ export function modeOf(situation: Situation): ControlMode {
   if (situation.charging) return 'charging'
   if (situation.steering) return 'steering'
   if (situation.armed) return 'armed'
+  if (situation.looking) return 'looking'
   if (situation.locked) return 'locked'
   if (situation.sighting) return 'sights'
   return 'battle'
@@ -333,6 +343,12 @@ export function readControls(mode: ControlMode, held: Held): Intent {
   // `MayAct`.
   if (mode === 'charging' || mode === 'armed') {
     return { ...STILL, sighting: held.sighting, firing: held.firing, fired: held.fired }
+  }
+  // …and the blast camera's: the aim-view key and the four walk keys, which
+  // turn and tilt the view while the key is held (lib/game/blastView.ts,
+  // `lookByHand`), and nothing that drives a pig.
+  if (mode === 'looking') {
+    return { ...STILL, walk: held.walk, turn: held.turn, walkKeys: held.walkKeys, sighting: held.sighting }
   }
   // …and the missile's, which takes the WALK keys as well: they fly it, not
   // the pig (lib/game/battle/steer.ts). No aim and no aim view — the camera
@@ -435,7 +451,7 @@ export function verbOf(mode: ControlMode, action: string): Verb | null {
     if (action === 'skills') return 'closeInventory'
     return null
   }
-  if (mode === 'locked' || mode === 'charging' || mode === 'steering' || mode === 'armed') {
+  if (mode === 'locked' || mode === 'charging' || mode === 'steering' || mode === 'armed' || mode === 'looking') {
     // The one thing either of them answers, and it is the level's opening drop:
     // the jump key cuts the canopy and brings the crate down now.
     if (action === 'jump') return 'cutChute'

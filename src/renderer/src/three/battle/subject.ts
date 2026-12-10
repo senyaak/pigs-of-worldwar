@@ -7,6 +7,7 @@ import type { FlightShot } from '../../../../lib/game/snapshot'
 import type { Soldier } from '../squad'
 import type { SceneCore } from './core'
 import { watchStrike } from './strikeWatch'
+import { watchBlast } from './blastWatch'
 import { watch } from './watch'
 
 export interface Subject {
@@ -135,6 +136,12 @@ export const followSubject = (core: SceneCore, active: Soldier, delta: number): 
   // throw does not take it (lib/game/strikeCamera.ts). The end of a mission
   // and a death playing out come at the end of that wait, after it.
   if (!state.now.ending && subject.dyingWatch === null && watchStrike(core, active, delta)) return
+  // …and so does the camera a BLAST took, mode 2 after 51 SUICIDE: a body the
+  // blast throws is its own to follow, not the flung watch's
+  // (lib/game/blastCamera.ts). A death playing out still takes the camera
+  // once everything is still, as the end of the wait hands it to a pig that
+  // was hurt (`turns/mode-machine.md` § Mode 13).
+  if (!state.now.ending && subject.dyingWatch === null && watchBlast(core, active, delta)) return
   watch(core,
     (state.now.ending ? squad.of(state.now.ending.watching) : null) ??
       // …and under a DYING the subject is the dying pig itself — the exe's

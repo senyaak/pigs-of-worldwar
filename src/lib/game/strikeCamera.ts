@@ -27,8 +27,9 @@
 //   droplet, whose destructor is that tail (0x4357F9), when it burns out or
 //   ends on what it touches. With no pig moving
 //   mode 2 holds where it stands, looking at the burst (0x4A166D); a pig
-//   walking home or thrown is swung onto, which is camera mode 2's own build,
-//   #54 — until it lands, the view holds on the burst;
+//   walking home or thrown is swung onto — camera mode 2 is built for 51
+//   SUICIDE (lib/game/blastView.ts), and this burst does not hand on to it
+//   yet: the view holds on the burst;
 // - 57's cargo arm, letting its pig go, hands the camera the PIG in mode 0x0A
 //   (0x49B1B6..0x49B1C5, `objects/airship.md`) — the rig the jetpack's pilot
 //   is watched from (lib/game/jetCamera.ts).

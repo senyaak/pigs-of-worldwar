@@ -38,8 +38,14 @@ const squad = (spawns: { x: number; z: number; pigClass?: number }[]): Pig[] => 
 const field = (
   pigs: Pig[],
   training = false
-): { go: ReturnType<typeof createSacrifice>; events: BattleEvent[] } => {
+): {
+  go: ReturnType<typeof createSacrifice>
+  events: BattleEvent[]
+  /** Each call of the camera: the pig, and how many events had been said by then. */
+  blasts: { pig: Pig; after: number }[]
+} => {
   const events: BattleEvent[] = []
+  const blasts: { pig: Pig; after: number }[] = []
   const go = createSacrifice(
     {
       pigs: () => pigs,
@@ -49,11 +55,12 @@ const field = (
       // No clip timings: the gesture has no beat to wait for and lands at
       // the press, which is what a bare spec wants. The exe lands it at the
       // clip's end — the spec below that runs a clip.
-      clips: []
+      clips: [],
+      camera: { blast: (pig) => blasts.push({ pig, after: events.length }) }
     },
     (event) => events.push(event)
   )
-  return { go, events }
+  return { go, events, blasts }
 }
 
 test('the numbers are the arm literals: fifty over 2048, effect 0x56', { tag: '@nodata' }, () => {
@@ -84,6 +91,20 @@ test('the pig DIES, and it does not take its own blast', { tag: '@nodata' }, () 
   expect(amountOf(pigs[0].carrying, SKILL.SUICIDE)).toBe(0)
 })
 
+test('the arm puts the camera on the blast, once, after the blast is made', { tag: '@nodata' }, () => {
+  // exe: weapons/suicide.md, weapons/fire/follow-camera.md — 0x487AD0 makes
+  // the effect (0x47CC3D), and only then `0x49EC20(effect)` and
+  // `0x49F740(2, 0)` (0x47CC4D, 0x47CC67): camera mode 2 on the blast.
+  const pigs = squad([{ x: 0, z: 0, pigClass: 6 }])
+  const { go, events, blasts } = field(pigs)
+  go.begin(pigs[0])
+  expect(blasts).toHaveLength(1)
+  expect(blasts[0].pig).toBe(pigs[0])
+  const blasted = events.findIndex((one) => one.kind === 'blasted' && one.effect === SUICIDE_EFFECT_ID)
+  expect(blasted).toBeGreaterThanOrEqual(0)
+  expect(blasts[0].after).toBeGreaterThan(blasted)
+})
+
 test('whoever is standing next to it pays the fifty', { tag: '@nodata' }, () => {
   const pigs = squad([
     { x: 0, z: 0, pigClass: 6 },
@@ -110,7 +131,8 @@ test('a second press while the gesture runs is refused', { tag: '@nodata' }, () 
       targets: [],
       present: () => true,
       training: false,
-      clips: Array.from({ length: 82 }, () => ({ frameCount: 25 }) as never)
+      clips: Array.from({ length: 82 }, () => ({ frameCount: 25 }) as never),
+      camera: { blast: () => undefined }
     },
     (event) => events.push(event)
   )

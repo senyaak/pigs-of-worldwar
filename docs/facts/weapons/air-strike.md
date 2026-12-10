@@ -86,8 +86,9 @@
   burst puts the camera in mode 2, which turns onto a pig walking home or the
   fastest pig the blast threw and glides toward it
   (`objects/airship-camera.md`, 0x4A0250); the remake holds on the burst
-  point, which is what mode 2 does when nothing moves. Mode 2 is
-  [#54](https://github.com/senyaak/pigs-of-worldwar/issues/54).
+  point, which is what mode 2 does when nothing moves. Mode 2 itself is
+  built for 51 SUICIDE ([../camera.md](../camera.md), `lib/game/blastView.ts`);
+  the burst does not hand on to it yet.
 - `[exe]` **The press leaves the target marker**, effect 5, at the point
   (0x494009, `effects/marker.md`): the one 34's placement leaves
   ([homing-missile.md](homing-missile.md)). `lib/game/targetMarker.ts`.

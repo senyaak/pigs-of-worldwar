@@ -47,6 +47,7 @@ import { createAirStrike } from './airStrike'
 import { createAirships } from './airships'
 import type { Airships } from './airships'
 import { createStrikeCamera, strikeShot } from './strikeCamera'
+import { createBlastCamera } from './blastCamera'
 import { createJetpack, packBody } from './jetpack'
 import { crateTouching, lobBody } from './bodyTouch'
 import type { CrateContact } from './bodyTouch'
@@ -804,10 +805,35 @@ export function createEngine(parts: EngineParts): Engine {
   bus.on(handling({ blasted: (sweep) => grenades.blasted(sweep) }))
   bus.on(handling({ blasted: (sweep) => shots.blasted(sweep) }))
 
+  /** …and the camera a blast takes, mode 2 (lib/game/blastCamera.ts). The
+   * battle, the walk home and the buildings are built below and only asked
+   * once a step runs, so the late binding is safe. */
+  const blastCamera = createBlastCamera({
+    pigs,
+    height: (x, z) => query.height(x, z),
+    surface: (x, z) => query.surface(x, z),
+    aloft: (pig) => battle.aloft(pig),
+    motion: (pig) => battle.motion(pig),
+    walkingHome: (pig) => walkHome.walking(pig),
+    inside: (pig) => indoors.inside(pig) !== null
+  })
   /** …and SUICIDE, which is a blast rather than a projectile and so is built
    * with the blast's own world (lib/game/suicide.ts). */
   const sacrifice = createSacrifice(
-    { pigs, targets, present, training, fling, spin, groundNormal, soak, buildings, wake, clips: world.clips },
+    {
+      pigs,
+      targets,
+      present,
+      training,
+      fling,
+      spin,
+      groundNormal,
+      soak,
+      buildings,
+      wake,
+      clips: world.clips,
+      camera: blastCamera
+    },
     bus.emit
   )
   /** …and the MEDIC kit, which heals the pig that uses it — and cures it at
@@ -1051,6 +1077,7 @@ export function createEngine(parts: EngineParts): Engine {
     airStrike,
     airships,
     strikeCamera,
+    blastCamera,
     hullWater,
     jetpack,
     guided,
@@ -1299,6 +1326,7 @@ export function createEngine(parts: EngineParts): Engine {
         jetpack: jetpack.state(),
         airships: [...airships.all()],
         strike: strikeShot(strikeCamera.view()),
+        blast: blastCamera.pose(),
         crates: airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),
         decoys: hides.decoys().map((one) => ({ ...one })),
         mounts: indoors.all().map((one) => ({

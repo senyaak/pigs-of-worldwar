@@ -70,6 +70,7 @@ import type { Homing } from './homing'
 import type { AirStrike } from './airStrike'
 import type { Airships } from './airships'
 import type { StrikeCamera } from './strikeCamera'
+import type { BlastCamera } from './blastCamera'
 import type { HandRow } from './handRow'
 import type { HullWater } from './hullWater'
 import type { TargetPose } from './homingAim'
@@ -147,6 +148,8 @@ export interface BattleParts {
   airships: Airships
   /** …and the camera they take (lib/game/strikeCamera.ts). */
   strikeCamera: StrikeCamera
+  /** …and the camera a blast takes, mode 2 (lib/game/blastCamera.ts). */
+  blastCamera: BlastCamera
   /** What water costs a TANK or a CARRY resting on it, and whether that held
    * the turn this frame (lib/game/hullWater.ts). */
   hullWater: HullWater
@@ -367,6 +370,9 @@ export interface Battle {
     /** A GUIDED MISSILE is in the air, and the walk keys fly it. */
     steering: boolean
     armed: boolean
+    /** The camera a blast took is up, and the aim-view key turns it
+     * (lib/game/blastCamera.ts). */
+    looking: boolean
     sights: boolean
     /** The acting pig is standing in the water, `[pig+0x384]` above 0: the
      * skill menu does not open (0x468B90 at 0x492A29, `turns/kept-turn.md`
@@ -543,6 +549,9 @@ export function createBattle(parts: BattleParts): Battle {
     // …and so does the press view's hold: the beats below return early, and a
     // MEDIC's or a HIDE's view is held through the end-of-turn one.
     state.press = pressTicks(state.press, delta)
+    // …and the camera a blast took, in every beat, the hand on it first
+    // (lib/game/blastCamera.ts).
+    core.blastCamera.update(delta, { ...intent, stick: core.stick.now })
 
     // The ACTING pig's last ground contact, charged if it qualifies — a
     // flying arrival over the gate costs its flat four (lib/game/falling.ts).
@@ -654,7 +663,10 @@ export function createBattle(parts: BattleParts): Battle {
       sights.push(direction)
       intent.aim = direction
     },
-    setSighting: sights.setHeld,
+    setSighting(held) {
+      intent.sighting = held
+      sights.setHeld(held)
+    },
     setSpeaking: attack.setSpeaking,
     setSargeSpeaking(saying) {
       state.sargeSpeaking = saying
@@ -697,6 +709,7 @@ export function createBattle(parts: BattleParts): Battle {
       shockwave.reset()
       core.airStrike.reset()
       core.strikeCamera.clear()
+      core.blastCamera.reset()
       core.jetpack.reset()
       core.guided.reset()
       core.homing.reset()

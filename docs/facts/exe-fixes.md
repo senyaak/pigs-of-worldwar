@@ -218,3 +218,16 @@ and a mistake in it stops it. The remake handles every defect the same way
   Not built yet: senyaak/pigs-of-worldwar#955. `[exe-fix]` The patch, for rc2, sets the byte
   back to 1, the value its one writer gives (0x47F119, 0x47F18B), when the
   window is restored.
+- **The blast view starts turning off two stale stack slots.** Camera mode
+  2's handler starts turning onto the pig it follows only once the look is
+  more than 300 off in yaw or 150 in pitch from two stack slots
+  (0x4A184B..0x4A1871), and the only call that writes them is the
+  approach's 0x44E8E0 at 0x4A1578, on a frame the camera glides along the
+  flat. So a camera within 7000 of the pig, which never glides, compares
+  with whatever the slots held — and keeps its look, the pig off to the
+  side, until something else writes them; and the test takes no `& 0xFFF`,
+  so a look just under a full turn (0xFF0 against 0) starts the turning at
+  once. Source: `weapons/fire/follow-camera.md` § A defect of the exe; #54.
+  Built as the exe has it in `lib/game/blastView.ts`: the slots keep what
+  the last gliding frame wrote, and a fresh view's hold 0 — the remake has
+  no stack leftovers, as with `[pig+0x80]` above.
