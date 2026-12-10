@@ -7,7 +7,8 @@ import { hullContacts } from '../hullBody'
 import { HULL_SHAPES } from '../vehicles'
 import type { HullContact } from '../hullBody'
 import { leanDriven, leanDrivenTo } from '../hullLean'
-import { colliderBox } from '../hullCollider'
+import { colliderBox, colliderPose } from '../hullCollider'
+import { boxOnGround } from '../hullGround'
 import { setDownBody, setDownGround } from '../hullSetDown'
 import { cellsOf } from '../mapCells'
 import type { Pig } from '../game'
@@ -115,11 +116,10 @@ export const driveHull = (
     // drive ran gathers where it moved to (0x49E7AC) and, if that touched
     // nothing, again once set down and leaned (0x49E81B). A gather that meets
     // another body leaves `[veh+0x105]` at 0 (0x49E28D, 0x49E335 → 0x49E351)
-    // and undoes the frame (0x49E7CE, 0x49E82A); one that meets none, after
-    // the set-down has put the hull on its probes' highest ground, finds a
-    // corner of the box on it, 1 (0x49E337; `objects/hull-wake.md`
-    // § `[veh+0x105]` when it goes back to sleep).
-    driving.onGround = !frame.undone
+    // and undoes the frame (0x49E7CE, 0x49E82A); one that meets none writes 1
+    // only if the heightfield counted a corner of the box, as it stands after
+    // that set-down and lean (0x49E337; lib/game/hullGround.ts).
+    driving.onGround = !frame.undone && boxOnGround(colliderPose(driving), shape, probed)
   }
   // Its body in the collision world goes with it, leaned as it now is: what a
   // pig walks into and a round stops in (lib/game/obstacles.ts).

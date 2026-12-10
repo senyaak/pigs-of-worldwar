@@ -24,8 +24,9 @@
 //
 // Before the tile it asks the hull's GROUND CONTACT, `[veh+0x105]` (0x49C4B7,
 // `objects/vehicle-water.md`): 1 when the hull's last contact gather found a
-// corner of its box on the ground and touched no other body, 0 when it touched
-// a pig, a crate, another hull or any of the map's solid things
+// corner of its box on the ground (lib/game/hullGround.ts) and touched no
+// other body, 0 when it touched a pig, a crate, another hull or any of the
+// map's solid things, or met no ground
 // (`objects/hull-wake.md` § `[veh+0x105]` when it goes back to sleep). A parked
 // hull gathers nothing and keeps its last value. The remake keeps it as
 // `Building.onGround` (lib/game/indoors.ts), written by the drive's and the

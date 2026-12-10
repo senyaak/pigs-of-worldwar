@@ -80,8 +80,9 @@ export interface Building {
    */
   lean: HullLean
   /**
-   * Whether its hull's last contact gather met the ground and no other body —
-   * the gate of the water sink (lib/game/hullWater.ts). Written by every
+   * Whether its hull's last contact gather met the ground — a corner of its
+   * box at or under it (lib/game/hullGround.ts) — and no other body: the gate
+   * of the water sink (lib/game/hullWater.ts). Written by every
    * gather the remake runs: a frame it is driven (lib/game/battle/hull.ts) and
    * a frame it settles (lib/game/battle/lean.ts); kept unchanged while it is
    * parked. Meaningless for a building and for the two flyers.

@@ -92,12 +92,17 @@ interface Rig {
   frame: () => void
 }
 
-/** Flat ground whose tiles are `tile`, a lone pig far off, and these hulls on it. */
-function rig(objects: MapObject[], tile: (x: number, z: number) => number | null): Rig {
+/** Ground of this `shape` (flat unless given) whose tiles are `tile`, a lone
+ * pig far off, and these hulls on it. */
+function rig(
+  objects: MapObject[],
+  tile: (x: number, z: number) => number | null,
+  shape: (x: number, z: number) => number = () => 0
+): Rig {
   const events: BattleEvent[] = []
   const emit = (event: BattleEvent): void => void events.push(event)
   const query = terrain(
-    () => 0,
+    shape,
     (x, z) => {
       const type = tile(x, z)
       return type === null ? {} : { type }
@@ -411,6 +416,58 @@ test.describe('#562 R2 Touching another body: a TANK whose last gather touched o
     for (let frame = 0; frame < 200; frame++) one.frame()
     // exe: 0x49D679 — the settle's gather met the pig (0x49E31B): the flag 0,
     // and no sink (0x49C4B7).
+    expect(one.points(1)).toBe(150)
+  })
+})
+
+test.describe('#562 the gather’s ground half: a TANK whose box meets no ground takes nothing from the water', () => {
+  // `[exe]` objects/vehicle-collision.md § The contact gather: the flag is 1
+  // only on the landscape's record (0x49E337), which the heightfield's box test
+  // 0x40E6D0 makes when a corner of the collider is at or under the ground
+  // (0x40E80C); none counted, no record, and the flag stays 0 (0x49E28D).
+
+  test('settled on a slope of water, touching nothing, it still sinks: a corner is in the ground', { tag: '@nodata' }, () => {
+    // Ground rising 1 in 5 along x.
+    const one = rig([record(1, 'TANK', 0, 0)], sea, (x) => x / 5)
+    const tank = hullOf(one, 1)
+    tank.lean.settling = true
+    leanHulls(coreOf(one, 0), FRAME_SECONDS)
+    one.frame()
+    // exe: 0x40E80C — the collider reaches 192 under the body, the probes 96
+    // (objects/vehicle-collision.md, the table): its uphill corners are in the
+    // ground, so the gather 0x49D679 writes 1 and 0x49C4B7 lets the sink by.
+    expect(tank.onGround).toBe(true)
+    expect(one.points(1)).toBe(149)
+  })
+
+  test('settled on a peak of water that falls away under every corner, it keeps every point', { tag: '@nodata' }, () => {
+    // One vertex 2000 up under the TANK's centre, flat 0 a tile round it.
+    const one = rig([record(1, 'TANK', 0, 0)], sea, (x, z) => (x === 0 && z === 0 ? 2000 : 0))
+    const tank = hullOf(one, 1)
+    tank.lean.settling = true
+    leanHulls(coreOf(one, 0), FRAME_SECONDS)
+    for (let frame = 0; frame < 200; frame++) one.frame()
+    // exe: 0x40E86C — no corner counted, no landscape record: the flag stays
+    // the 0 written at 0x49E28D, and 0x49C4B7 skips the sink.
+    expect(tank.onGround).toBe(false)
+    expect(one.points(1)).toBe(150)
+    expect(one.water.holding()).toBe(false)
+  })
+
+  test('driven onto that peak, touching nothing, it keeps every point', { tag: '@nodata' }, () => {
+    // The TANK parked just off the peak, facing it; one frame's drive (16 on
+    // water, 0x49B97C) puts its centre 4 from the top.
+    const one = rig([record(1, 'TANK', 0, 20)], sea, (x, z) => (x === 0 && z === 0 ? 2000 : 0))
+    const tank = hullOf(one, 1)
+    one.indoors.driveTo(tank, { ...tank.box, turn: hullTurn(Math.PI) }, [])
+    one.obstacles.moveTo(tank.id, colliderBox(tank))
+    driveHull(coreOf(one, 1), driverOf(one, tank), tank, FRAME_SECONDS)
+    // The frame stood (0x49E7A0 answered 0): nothing solid was met.
+    expect(tank.box.z).not.toBe(20)
+    for (let frame = 0; frame < 200; frame++) one.frame()
+    // exe: 0x49E81B — the gather after the set-down and lean counted no
+    // corner (0x40E86C): the flag 0, no sink (0x49C4B7).
+    expect(tank.onGround).toBe(false)
     expect(one.points(1)).toBe(150)
   })
 })

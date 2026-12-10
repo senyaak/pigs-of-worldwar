@@ -461,15 +461,23 @@ is `objects/vehicles.md` § Water; where it can happen is
   ground and touched no other body, 0 when it touched a pig, a crate, another
   hull or any solid thing of the map (0x49E28D, 0x49E337, the gather stopping
   at the first record that is not the ground, 0x49E335 → 0x49E351;
-  `objects/hull-wake.md` § `[veh+0x105]` when it goes back to sleep). A hull
+  `objects/hull-wake.md` § `[veh+0x105]` when it goes back to sleep), and 0
+  too when no corner of its collider is at or under the ground: the
+  heightfield's box test counts the eight corners at whole heights against
+  `Map::SampleHeight` (0x40E6D0, 0x40E80C; `movement/pig-ground-step.md`).
+  The collider reaches 192 under the body and the probes 96, so a set-down
+  hull has a corner in the ground on any plane and on the flat whatever its
+  lean; only ground falling away under all four bottom corners, a peak or a
+  crest, leaves it 0, and the flood a TANK sinks in is flat
+  (`objects/hull-water-reach.md` § Water). A hull
   gathers on a frame it is driven and on each frame it settles after, and a
   parked one keeps its last value (0x49D5DA..0x49D602). So **a TANK or a
   CARRY left on water pressed against a pig, a crate or another hull does not
   sink**, however long it stays, until it is driven again with nothing in the
   way. The remake keeps the flag as `Building.onGround`
   (`lib/game/indoors.ts`), written by the drive (`lib/game/battle/hull.ts`) and
-  the settle (`lib/game/battle/lean.ts`), set down on its probes' ground as
-  each of the exe's last gathers is (#562). A hull in the air does not reach
+  the settle (`lib/game/battle/lean.ts`) on the pose the set-down and the lean
+  leave, its ground half `lib/game/hullGround.ts` (#562). A hull in the air does not reach
   the sink at all (0x49A86D); the remake has no airborne hull yet (#658).
 
 ## A vehicle breaks
