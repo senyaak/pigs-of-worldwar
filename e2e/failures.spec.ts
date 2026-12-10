@@ -16,7 +16,7 @@ import path from 'node:path'
 import { tap } from './controller'
 import { GAME_DIR, TMP, launchApp, openAssets } from './launch'
 import { openBattle } from './load'
-import { FIRST_ARMY, choose, nameTeam } from './menu'
+import { choose, raiseCampaign } from './menu'
 
 const ROOT = path.join(TMP, 'e2e-failures')
 const ENV_FILE = path.join(ROOT, '.env')
@@ -42,18 +42,6 @@ const sessionLogs = (started: number): string =>
     .filter((name) => name.startsWith('telemetry-') && statSync(path.join(LOG_DIR, name)).mtimeMs >= started)
     .map((name) => readFileSync(path.join(LOG_DIR, name), 'utf8'))
     .join('\n')
-
-/** NEW GAME, up to the player screen, with the army and team the walk needs. */
-async function raiseCampaign(page: Page, team: string): Promise<void> {
-  await choose(page, 'ONE PLAYER')
-  await expect(page.locator('#oneplayer')).toBeVisible()
-  await choose(page, 'NEW GAME', 'onePlayer')
-  await expect(page.locator('#team')).toBeVisible()
-  await choose(page, FIRST_ARMY, 'teamScreen')
-  await expect(page.locator('#name')).toBeVisible()
-  await nameTeam(page, team)
-  await expect(page.locator('#player')).toBeVisible()
-}
 
 /** The campaign's next write: NO to the training question autosaves, and the map
  * opens only once that write has been answered (campaign.answerTraining). */
@@ -136,6 +124,8 @@ test('a main-process failure reaches the screen, the console, stderr and the log
   try {
     const listed = await launched.page.evaluate(() => window.api.listSaves())
     expect(listed.ok && listed.saves.map((save) => save.name)).toEqual(['GOOD'])
+    // …and named, so a new game knows its slot is not free (#200).
+    expect(listed.ok && listed.unreadable).toEqual(['BROKEN'])
 
     await expect(line(launched.page, 'reading the save BROKEN')).toBeVisible()
     await expect.poll(() => launched.errors.filter((e) => expected.test(e)).length).toBe(1)
@@ -191,7 +181,7 @@ test('only "the file is not there" is the empty answer about saves', async () =>
       remove: await window.api.deleteSave('NOBODY')
     }))
     expect(answers).toEqual({
-      list: { ok: true, saves: [] },
+      list: { ok: true, saves: [], unreadable: [] },
       read: { ok: true, text: null },
       remove: { ok: true }
     })

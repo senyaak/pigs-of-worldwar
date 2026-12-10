@@ -216,16 +216,26 @@ export const FIRST_ARMY = "TOMMY'S TROTTERS"
  * there opens the battle.
  */
 export async function toBattle(page: Page): Promise<void> {
+  await raiseCampaign(page, TEST_TEAM)
+  await startMission(page)
+  await expect(page.locator('#battle')).toBeVisible()
+}
+
+/**
+ * NEW GAME up to the squad on the PLAYER screen: ONE PLAYER, NEW GAME, the
+ * first army, and `team` for its name. The campaign has autosaved by then —
+ * `campaign.begin` is awaited before the squad is shown (main.ts,
+ * `startCampaign`).
+ */
+export async function raiseCampaign(page: Page, team: string): Promise<void> {
   await choose(page, 'ONE PLAYER')
   await expect(page.locator('#oneplayer')).toBeVisible()
   await choose(page, 'NEW GAME', 'onePlayer')
   await expect(page.locator('#team')).toBeVisible()
   await choose(page, FIRST_ARMY, 'teamScreen')
   await expect(page.locator('#name')).toBeVisible()
-  await nameTeam(page, TEST_TEAM)
+  await nameTeam(page, team)
   await expect(page.locator('#player')).toBeVisible()
-  await startMission(page)
-  await expect(page.locator('#battle')).toBeVisible()
 }
 
 /** What the suite calls its army. Capitals and nothing the alphabet lacks —
