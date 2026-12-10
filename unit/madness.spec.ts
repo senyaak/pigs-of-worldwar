@@ -24,6 +24,7 @@ import { walkSpeed } from '../src/lib/game/movement'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { createPoison } from '../src/lib/game/poison'
 import type { Random } from '../src/lib/game/random'
+import { createTumbles } from '../src/lib/game/tumble'
 import { walkGrantFor } from '../src/lib/game/walkGrant'
 import { terrain } from './fixture'
 
@@ -311,5 +312,83 @@ test.describe('the gas bypass: MADNESS alone skips the wound', () => {
     for (let i = 0; i < FRAMES; i++) updateLocomotion(loco, query, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
     expect(loco.z).toBeCloseTo(walkSpeed(walkGrantFor(pig.record)) * WOUND_SPEED[1] * SECONDS, 0)
     expect(loco.clip).toBe(ANIM.RUN_WOUNDED)
+  })
+})
+
+test.describe('#537: thrown out of a wall, a mad pig faces the throw', () => {
+  /** Ground rising 2 units per unit north of z = 1024, every tile on it a whole
+   * wall (the locomotion spec's face): a pig running north is wedged in it,
+   * and the throw out is DOWNHILL, south. */
+  const wallFace = () =>
+    terrain(
+      (_x, z) => Math.max(0, z - 1024) * 2,
+      (_x, z) => (z >= 1024 ? { type: 0x80, slip: 0 } : {})
+    )
+
+  test('R1: a released mad pig that runs into a wall is thrown out facing the throw', { tag: '@nodata' }, () => {
+    const query = wallFace()
+    const madness = createMadness(() => {})
+    const aloft: Pig[] = []
+    const pig = pigAt(0, 1024 - 256)
+    const acting = pigAt(-6000, -6000, 99)
+    const pigs = [acting, pig]
+    const run = createMadRun({
+      pigs: () => pigs,
+      query,
+      obstacles: NO_OBSTACLES,
+      madness,
+      riding: () => false,
+      tumbles: { has: (one) => aloft.includes(one), adopt: (one) => void aloft.push(one) },
+      random: CALM,
+      wear: () => {},
+      emit: () => {}
+    })
+    const loco = createLocomotion(query, acting.position.x, acting.position.z, 0)
+    madness.afflict(pig)
+    madness.release(pigs)
+    // It runs north (heading 0, no jitter under CALM) into the face, and past 25
+    // frames wedged it is thrown out (0x46D79E, `Pig::EjectFromWall`).
+    for (let i = 0; i < 200 && aloft.length === 0; i++) run.update(FRAME_SECONDS, { acting, loco })
+    expect(aloft, 'thrown out of the wall, into the flight').toEqual([pig])
+    // exe: movement/flight-spin.md § The other turns, weapons/gas.md § MADNESS —
+    // `[pig+0x3AE] > 0` (0x46FC85) and `[pig+0x3B0] == 1` (0x46FC9A), so
+    // vtbl+0x48 turns it to the throw's bearing (0x46FCAB): downhill, south.
+    expect(Math.cos(pig.heading), 'faces south, the way it is thrown').toBeCloseTo(-1, 6)
+  })
+
+  test('R1: the acting pig\'s state turns on the throw only while it is mad and released', { tag: '@nodata' }, () => {
+    const { madness, acting, loco, frames, pigs } = field()
+    frames(1)
+    // exe: 0x46FC85..0x46FC9A — a sane pig keeps its facing.
+    expect(loco.facesThrow, 'sane').toBe(false)
+    madness.afflict(acting)
+    frames(1)
+    expect(loco.facesThrow, 'mad, the canister still flying: not released').toBe(false)
+    madness.release(pigs)
+    frames(1)
+    expect(loco.facesThrow, 'mad and released').toBe(true)
+    madness.cure(acting.id)
+    frames(1)
+    expect(loco.facesThrow, 'healed').toBe(false)
+  })
+
+  test('R1: a mad pig\'s flight that lands in a wall throws it out facing the throw', { tag: '@nodata' }, () => {
+    // A floor tilted down to the east, all wall: a slow landing on it is thrown
+    // out at once, east (the impact handler's 0x471041..0x47104D).
+    const query = terrain((x) => -x / 64, () => ({ type: 0x80, slip: 0 }))
+    const flightOf = (mad: boolean): Pig => {
+      const pig = pigAt(0, 0)
+      pig.position.y = query.height(0, 0) - 10
+      const tumbles = createTumbles(
+        { query, pigs: () => [pig], obstacles: NO_OBSTACLES, training: false, random: CALM, facesThrow: () => mad },
+        () => {}
+      )
+      tumbles.fling(pig, { vx: 0, vy: 0, vz: 0 })
+      for (let i = 0; i < 3; i++) tumbles.update(FRAME_SECONDS)
+      return pig
+    }
+    // exe: 0x46FCAB — turned to the bearing, east, by the madness's test alone.
+    expect(Math.sin(flightOf(true).heading), 'mad: faces east, the throw').toBeCloseTo(1, 6)
+    expect(flightOf(false).heading, 'sane: keeps its own').toBe(0)
   })
 })

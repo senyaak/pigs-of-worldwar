@@ -10,7 +10,7 @@
 //   drop hands over to the physics. A pig pressed into a wall KEEPS WALKING
 //   (and climbs the face) while `UpdateGroundState` (0x46fd50) counts the
 //   frames; past 25 the pig update calls `EjectFromWall` (0x46fbd0), which
-//   pushes the pig DOWNHILL and up — and does NOT turn it (see `eject`); past
+//   pushes the pig DOWNHILL and up — and turns only a MAD one (see `eject`); past
 //   250, which only a pig in the air with its feet down can reach, it is
 //   crushed (`crushed`). The elastic wall material only
 //   ever acts on a FALLING pig — a landing where `Map::IsBlocked` says yes
@@ -536,6 +536,17 @@ export interface LocomotionState {
    * which is what ends the walk (0x46B8CC).
    */
   goingHome: boolean
+  /**
+   * Whether a throw out of a wall TURNS the pig to face it: the eject's one
+   * write of the facing, 0x46FCAB, runs only while the madness timer is up and
+   * the canister that set it has finished (`[pig+0x3AE] > 0` and
+   * `[pig+0x3B0] == 1`, 0x46FC85..0x46FC9A, `weapons/gas.md`,
+   * `movement/flight-spin.md`); a sane pig keeps its own. Written by whoever
+   * owns the PIG before each step — the madness's run for its legs and the
+   * acting pig's (lib/game/madRun.ts), the tumbles for every other flight
+   * (lib/game/tumble.ts) — because this state knows no pig.
+   */
+  facesThrow: boolean
 }
 
 /**
@@ -651,7 +662,8 @@ export function createLocomotion(
     effort: Effort.Still,
     impact: null,
     heldAtLimit: true,
-    goingHome: false
+    goingHome: false,
+    facesThrow: false
   }
 }
 
@@ -1390,7 +1402,8 @@ function sidestep(
 }
 
 /**
- * `EjectFromWall` (0x46fbd0): pushed OUT and UP, and **the pig is not turned**.
+ * `EjectFromWall` (0x46fbd0): pushed OUT and UP, and **a sane pig is not
+ * turned** — a mad one faces the throw (`facesThrow`).
  *
  * Read to its last instruction after play stood on CAMP 18,12 — a wall tile
  * whose floor is 128 BELOW the open ground beside it — and reported "прыгает по
@@ -1413,13 +1426,18 @@ function sidestep(
  *
  * The second call's own horizontal is along bearing ZERO rather than the
  * gradient; three and a half units at a fixed world angle is noise, so it is
- * folded into `out` here. And where the exe's gradient is a flat zero its
- * `fpatan` gives bearing 0; the remake has no vector at all there
- * (`downhill` → null) and backwards is the least wrong thing left — it is only
- * a velocity now, so the eject itself turns nobody.
+ * folded into `out` here. And on a FLAT triangle the bearing is a fixed world
+ * one, +x or −x by where on the tile the pig stands, whatever way it faced
+ * (`movement/walls.md` § The hop out; lib/game/terrain.ts `ejectBearing`).
+ *
+ * **A MAD pig is turned to the bearing** — the eject's one write of the facing,
+ * `vtbl+0x48(0, bearing, 0)` at 0x46FCAB, behind the madness's test
+ * (0x46FC85..0x46FC9A, `movement/flight-spin.md`, `weapons/gas.md`). It is the
+ * bearing the pig is thrown along, flat ground's included, so it faces the way
+ * it flies.
  */
 function eject(state: LocomotionState, query: TerrainQuery): void {
-  const bearing = query.downhill(state.x, state.z) ?? state.heading + Math.PI
+  const bearing = query.ejectBearing(state.x, state.z)
   const out = EJECT_SPEED + Math.cos(EJECT_PITCH) * EJECT_SPEED
   state.airborne = {
     vx: Math.sin(bearing) * out,
@@ -1433,4 +1451,7 @@ function eject(state: LocomotionState, query: TerrainQuery): void {
   // The exe sets framesInWall back to 1, not 0 — the clock keeps running
   // while the pig is still inside.
   state.wedgedSeconds = FRAME_SECONDS
+  // …and a mad pig, the madness's timer up and released, faces the throw
+  // (0x46FC85..0x46FCAB).
+  if (state.facesThrow) state.heading = bearing
 }
