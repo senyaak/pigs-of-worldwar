@@ -134,7 +134,10 @@ interface Shot {
   bursts: Burst[]
   /** Seconds from the frame it left to the frame it burst. */
   burstAfter: number | null
-  /** Whether it was down on the ground on some frame before it burst. */
+  /** Whether it was still flying, unburst, more than an engine frame after
+   * it was first seen down on the ground: the ground is met at an engine
+   * frame's end (lib/game/lobs.ts, `fly`), so a round can be seen in it
+   * between two. */
   touched: boolean
 }
 
@@ -227,6 +230,7 @@ function fire(skill: number, detonateAfter: number | null = null): Shot {
   attack.hold(true)
   expect(attack.begin(pig, skill)).toBe('used')
   let settled = false
+  let grounded: number | null = null
   for (let frame = 0; frame < 1200 && !settled; frame++) {
     if (frame === HELD_FRAMES) {
       shot.gauge = attack.gauge(skill) ?? 0
@@ -239,7 +243,10 @@ function fire(skill: number, detonateAfter: number | null = null): Shot {
     attack.update(STEP, pig, skill)
     lobs.update(STEP)
     now += STEP
-    if (shot.bursts.length === 0 && lobs.all().some((one) => one.y >= -1)) shot.touched = true
+    if (shot.bursts.length === 0 && lobs.all().some((one) => one.y >= -1)) {
+      if (grounded === null) grounded = now
+      if (now - grounded > FRAME_SECONDS + 1e-9) shot.touched = true
+    }
     settled = attack.settled()
   }
   return shot

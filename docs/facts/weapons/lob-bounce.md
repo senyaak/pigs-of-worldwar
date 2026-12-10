@@ -93,9 +93,11 @@
   the corners under, under the nose: 57.5 ahead and 42.6 under at 10°
   (`weapons/fire/bazooka-after-skim.md` § The box is lifted onto the surface).
   The water is judged by the tile under its centre (0x437BE9, 0x437C74). The
-  exe sweeps it once a frame, after the frame's whole move (0x4166A0); the
-  remake tests it every `LOB_STEP` of the frame's line, once a frame at most,
-  so it goes off up to a frame's travel short of where the exe's does, and is
-  never drawn in the ground on the way.
+  ground is tested once a frame, after the frame's whole move and its gravity,
+  as a grenade's is (`weapons/fire/static-contact-response.md` § Where it
+  runs, 0x4166A0): a round flies its frame's whole line before the ground can
+  stop it, so it goes off up to a frame's travel past the place its nose first
+  touched, and one that skims off water meets it again in a later frame only.
+  Its box there is turned along the move it has just made.
   `groundBox` in `src/lib/game/boxGround.ts`, `contactLanding` in
   `src/lib/game/lobs.ts`; `unit/contactRoundGround.spec.ts` (#570).

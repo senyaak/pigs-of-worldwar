@@ -18,7 +18,8 @@ import { groundBox } from '../src/lib/game/boxGround'
 import type { BattleEvent } from '../src/lib/game/events'
 import { bounceLob, lobBounce, lobOf } from '../src/lib/game/grenade'
 import type { Lobbed } from '../src/lib/game/grenade'
-import { LOB_STEP, createLobs } from '../src/lib/game/lobs'
+import { createLobs } from '../src/lib/game/lobs'
+import { endLobFrame } from '../src/lib/game/lobFlight'
 import type { Lobs } from '../src/lib/game/lobs'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Oriented } from '../src/lib/game/orientedBox'
@@ -163,9 +164,15 @@ const blasts = (heard: BattleEvent[]): { x: number; y: number; z: number }[] =>
 
 /** How deep the deepest corner of `shot`'s box is under `elevation` (game
  * units, up-positive), in the exe's units: its body as the round touches
- * things (lib/game/bodyTouch.ts, `lobBody`). */
-const deepest = (shot: Lobbed, elevation: (x: number, z: number) => number): number => {
-  const body = lobBody(shot, ROW)
+ * things (lib/game/bodyTouch.ts, `lobBody`), turned along `moved`, the
+ * velocity of the frame's move that brought it there — the frame's gravity
+ * has gone into its own velocity since. */
+const deepest = (
+  shot: Lobbed,
+  moved: { x: number; y: number; z: number },
+  elevation: (x: number, z: number) => number
+): number => {
+  const body = lobBody({ ...shot, vx: moved.x, vy: moved.y, vz: moved.z }, ROW)
   if (!('box' in body)) throw new Error('the bazooka has no box')
   const { centre, axes, half } = body.box
   let depth = -Infinity
@@ -186,21 +193,27 @@ const deepest = (shot: Lobbed, elevation: (x: number, z: number) => number): num
   return depth
 }
 
-test('R1: fired flat with its centre clear of the ground and its box not, it goes off at once', { tag: '@nodata' }, () => {
+test('R1: fired flat with its centre clear of the ground and its box not, it goes off at its first frame\'s end', { tag: '@nodata' }, () => {
   const { lobs, heard } = battle(terrain(() => 0))
   // Its centre 10 over flat ground — 20 in the exe's units — so the bottom of
-  // its level box, 32 under its centre, is 12 in the ground: a contact on its
-  // first step (exe: movement/pig-ground-step.md, 0x40E80C). The centre alone
-  // is 10 over it, and would fly on into the next frame.
-  const shot = fired(lobs, { x: 0, y: -10, z: 0 }, { x: fromExeSpeed(250), y: 0, z: 0 })
+  // its level box, 32 under its centre, is 12 in the ground: a contact
+  // (exe: movement/pig-ground-step.md, 0x40E80C). The centre alone is 10 over
+  // it, and would fly on.
+  const velocity = { x: fromExeSpeed(250), y: 0, z: 0 }
+  const shot = fired(lobs, { x: 0, y: -10, z: 0 }, velocity)
+  // exe: weapons/fire/static-contact-response.md § Where it runs, 0x4166A0 —
+  // every body is moved and then swept, once a frame: nothing before the
+  // frame's end, and then where its whole move, 250, left it.
+  lobs.update(FRAME_SECONDS / 2)
+  expect(blasts(heard)).toHaveLength(0)
   lobs.update(FRAME_SECONDS / 2)
   const [blast] = blasts(heard)
   expect(blast).toBeDefined()
-  expect(blast.x).toBeLessThanOrEqual(LOB_STEP)
+  expect(blast.x).toBeCloseTo(250, 6)
   // exe: weapons/fire/box-burst-height.md § The lift — it goes off where the
   // step's lift left it (0x40E875..0x40E8C2): its deepest corner 1 to 2 under.
   expect(blast.y).toBe(shot.y)
-  const under = deepest(shot, () => 0)
+  const under = deepest(shot, velocity, () => 0)
   expect(under).toBeGreaterThanOrEqual(1)
   expect(under).toBeLessThan(2)
 })
@@ -209,20 +222,23 @@ test('R1: flown flat at rising ground, it meets the ground when its nose does, n
   // Level ground at 0 to x 1000, then rising half a unit a unit along x.
   const rise = (x: number): number => Math.max(0, (x - 1000) / 2)
   const { lobs, heard } = battle(terrain(rise))
-  // Level at 40 over the flat, along +x: its centre would reach the slope's
-  // ground at x 1080. Its box's nose-bottom edge — 64 ahead of its centre and
-  // 32 under it, 16 in game height — reaches it 64 + 32 earlier, at x 984.
-  const shot = fired(lobs, { x: 800, y: -40, z: 0 }, { x: fromExeSpeed(250), y: 0, z: 0 })
+  // Level at 40 over the flat, along +x, 250 a frame: its centre would reach
+  // the slope's ground at x 1080, two frames on at 1300. Its box's
+  // nose-bottom edge — 64 ahead of its centre and 32 under it, 16 in game
+  // height — is in it from x 984, so at the first frame's end, 1050.
+  const velocity = { x: fromExeSpeed(250), y: 0, z: 0 }
+  const shot = fired(lobs, { x: 800, y: -40, z: 0 }, velocity)
   lobs.update(FRAME_SECONDS)
   const [blast] = blasts(heard)
   // exe: movement/pig-ground-step.md, 0x40E80C — a corner at or under the
-  // ground is the contact: the first step whose nose is in it, before the
-  // centre's 1080.
+  // ground is the contact, swept once a frame after the move (0x4166A0): the
+  // first frame's end, where its nose is in the slope and its centre is
+  // still 15 over it.
   expect(blast).toBeDefined()
-  expect(blast.x).toBeGreaterThanOrEqual(984)
-  expect(blast.x).toBeLessThan(984 + LOB_STEP)
+  expect(blast.x).toBeCloseTo(1050, 6)
+  expect(rise(blast.x)).toBeLessThan(40)
   // …and lifted until that corner is 1 to 2 under (0x40E875..0x40E8C2).
-  const under = deepest(shot, rise)
+  const under = deepest(shot, velocity, rise)
   expect(under).toBeGreaterThanOrEqual(1)
   expect(under).toBeLessThan(2)
 })
@@ -246,15 +262,21 @@ test('R2: skimming water, the response takes its lever from the box\'s corners',
   const deep = reach({ centre: { x: 0, y: 0, z: 0 }, axes, half: HALF })
   const shot = fired(lobs, { x: 0, y: -fromExeY(deep - 30), z: 0 }, velocity)
   const before = { ...shot, spin: { ...shot.spin } }
+  // …and the physics sweeps it once a frame, after the frame's whole move
+  // (0x4166A0): no skim before the frame's end, and then one, not one every
+  // step it still touches.
+  const skims = (): number => heard.filter((event) => event.kind === 'skimmed').length
   lobs.update(FRAME_SECONDS / 2)
-  // …and the physics sweeps it once a frame (0x4166A0): one skim in it, not
-  // one every step it still touches.
-  expect(heard.filter((event) => event.kind === 'skimmed')).toHaveLength(1)
+  expect(skims()).toBe(0)
+  lobs.update(FRAME_SECONDS / 2)
+  expect(skims()).toBe(1)
   // exe: weapons/fire/static-contact-response.md § The response — 0x414010 on
   // the record 0x40E6D0 wrote, `r = p − x` the corners' mean from the lifted
   // centre: the skim's spin is the response's with the script's lever
   // (bazooka-after-skim.py part 3), not with a lever of nothing, which spins
-  // nothing.
+  // nothing. The response runs after the frame's gravity
+  // (`weapons/fire/static-contact-response.md` § Where it runs).
+  endLobFrame(before)
   bounceLob(before, { normal: { x: 0, y: -1, z: 0 }, lever: { x: ahead, y: -up, z: 0 } }, 4, lobBounce(ROW))
   expect(Math.abs(before.spin.z)).toBeGreaterThan(0)
   expect(Math.abs(shot.spin.z - before.spin.z)).toBeLessThan(Math.abs(before.spin.z) * 0.01)
