@@ -474,6 +474,9 @@ export function createEngine(parts: EngineParts): Engine {
       thudded: ({ at, dust }) => {
         if (dust) effects.landingDust(at)
       },
+      // …and every plain landing raises the same ring, `Pig::Land`'s 0x1E
+      // (0x470ae9), whatever its speed.
+      landed: ({ at }) => effects.landingDust(at),
       blasted: ({ at, effect }) => effects.blast(at, effect),
       // A swamp death's second effect, its grey streamers (lib/game/streamers.ts).
       streamersThrown: ({ at }) => effects.streamers(at),

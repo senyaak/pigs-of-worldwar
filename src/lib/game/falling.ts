@@ -31,7 +31,7 @@
 import { fromExeSpeed } from './ballistics'
 import { hurtPig, isDead } from './health'
 import { originY } from './body'
-import { answerLanding, answerWater } from './landing'
+import { answerLanding, answerPlain, answerWater } from './landing'
 import type { LocomotionState } from './locomotion'
 import type { Emit } from './events'
 import type { Pig } from './game'
@@ -63,7 +63,7 @@ export const FALL_POINTS = 508 / 128
  * A FLYING contact then climbs the impact handler's ladder, which the exe calls
  * straight after the damage arm (0x477282, then 0x4772bb): lib/game/landing.ts.
  * A plain contact does neither, because its landing path is another routine
- * (0x470910).
+ * (0x470910): its ring, sound and scuff, lib/game/landing.ts `answerPlain`.
  *
  * A flying contact on a wet tile makes no landing: the damage arm is passed by
  * there (0x47726c..0x477274) and the handler takes its water arm, whose noise
@@ -79,7 +79,10 @@ export function chargeLanding(
   const landed = state.impact
   if (!landed) return
   state.impact = null
-  if (!landed.flying) return
+  if (!landed.flying) {
+    answerPlain(pig, landed, emit)
+    return
+  }
   chargeFall(pig, landed.speed, training, emit)
   answerLanding(pig, state, landed, emit)
 }

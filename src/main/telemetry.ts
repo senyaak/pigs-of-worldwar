@@ -11,19 +11,16 @@
 // fifth was played (play: "каждая сессия свой файл").
 
 import { app } from 'electron'
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync } from 'node:fs'
 import path from 'node:path'
+import { openSessionLog } from './sessionLog'
 
 let file: string | null = null
 
 function telemetryFile(): string {
   if (file) return file
   const root = app.isPackaged ? path.dirname(app.getPath('exe')) : app.getAppPath()
-  const dir = path.join(root, '_tmp')
-  mkdirSync(dir, { recursive: true })
-  const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-')
-  file = path.join(dir, `telemetry-${stamp}.log`)
-  writeFileSync(file, `# session ${new Date().toISOString()}\n`)
+  file = openSessionLog(path.join(root, '_tmp'), new Date())
   return file
 }
 

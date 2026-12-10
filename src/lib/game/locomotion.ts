@@ -1133,29 +1133,31 @@ function fly(
    * **The landscape's contact only**: the eject's test opens by asking the
    * handler's first argument (0x470fee), so a pig coming down on a roof over a
    * blocked tile is on the roof, and takes the fork like any other.
+   *
+   * **And the FLYING pig's only.** A plain fall or jump comes down through
+   * `Pig::Land` (0x470910), which asks no `IsBlocked`: it rests on the wall tile
+   * like anywhere else, and the wedge counter throws it out 25 frames later
+   * (`movement/landing.md` § A plain landing is another routine).
    */
-  if (blocked && !onObject && arrival < EJECT_CUTOFF) {
+  if (flying && blocked && !onObject && arrival < EJECT_CUTOFF) {
     const thrown = eject(state, query)
     // The eject does not return out of the handler, and under 50 on blocked
     // ground every way down the ladder ends in the bounce arm: 25 or more at the
     // fork, under it through the second `IsBlocked` (0x4711d8, 0x471231 ->
     // 0x471247). So the kick, at most 6 units a frame, is ADDED to the eject's
     // launch (0x471305) — straight up, its tilt on blocked ground being
-    // senyaak/pigs-of-worldwar#937 as below — and clip 39 replaces the eject's 38 (0x471320), worn
-    // from here on (`Airborne.touched`). Only the handler's: a plain fall comes
-    // down through `Pig::Land` (#185).
-    if (flying) {
-      thrown.vy -= bounceKick(arrival, own.restitution, true)
-      thrown.touched = true
-      state.clip = ANIM.BOUNCE
-    }
+    // senyaak/pigs-of-worldwar#937 as below — and clip 39 replaces the eject's 38
+    // (0x471320), worn from here on (`Airborne.touched`).
+    thrown.vy -= bounceKick(arrival, own.restitution, true)
+    thrown.touched = true
+    state.clip = ANIM.BOUNCE
     return
   }
   // A PLAIN fall or jump never bounces: it comes down through `Pig::Land`, which
   // zeroes the velocity whatever the arrival (0x47095c, `movement/landing.md`
   // § A plain landing is another routine). Only a FLYING pig climbs the
-  // handler's fork. (The rest of `Pig::Land` — its ring, its sound, no eject — is
-  // #185.)
+  // handler's fork. What `Pig::Land` raises besides — the ring, I_PICKUP and the
+  // scuff — is the pig owner's, off `impact` (lib/game/landing.ts `answerPlain`).
   if (flying && arrival >= BOUNCE_CUTOFF) {
     // The kick is straight up, on the landscape alone (lib/game/landing.ts). On a
     // blocked tile the exe tilts it up to 15/4096 of a turn off the vertical on a
