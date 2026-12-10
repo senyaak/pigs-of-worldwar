@@ -176,9 +176,13 @@ disasm repo.
   the head with each shriek, the fart's 0x24 — are not read, so not drawn:
   their Init arms 0x488C57 and 0x4890A6 are unfollowed
   ([senyaak/pigs-disasm#309](https://github.com/senyaak/pigs-disasm/issues/309)).
-- `[gap]` **A mad pig thrown out of a wall does not take the facing it was
-  thrown** (`Pig::EjectFromWall`, 0x46FC85..0x46FCAB)
-  ([#537](https://github.com/senyaak/pigs-of-worldwar/issues/537)).
+- `[exe]` **A mad pig thrown out of a wall faces the throw**:
+  `Pig::EjectFromWall` turns a pig to the bearing it throws it along
+  (0x46FCAB) only while its timer is up and it is released (0x46FC85,
+  0x46FC9A), whether it was wedged walking or landed in the wall; a sane pig
+  keeps its own facing. `movement/flight-spin.md` § The other turns;
+  `facesThrow` in `lib/game/locomotion.ts`, written by `lib/game/madRun.ts`
+  and `lib/game/tumble.ts`; `unit/madness.spec.ts`, `unit/locomotion.spec.ts`.
 - `[exe]` **The computer prices the throw** as the scorer's kind 1 does: +350
   on a pig not mad when the probe finds, which reads the map's centre tile
   (0x442B07; [../computer-plan.md](../computer-plan.md)).
