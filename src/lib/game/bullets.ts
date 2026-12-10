@@ -20,7 +20,7 @@ import type { DartFlight, DartWorld } from './dart'
 import { ROUND_SMOKE, roundSmokes } from './hurtSmoke'
 import { roundFreezes } from './freeze'
 import type { Freeze } from './freeze'
-import type { Cadence, Shot } from './projectile'
+import type { Cadence, Projectile, Shot } from './projectile'
 import { PIG_RADIUS } from './obstacles'
 import type { Obstruction } from './obstacles'
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
@@ -335,6 +335,40 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     return null
   }
 
+  /**
+   * The common TAIL of `Pig::HitByProjectile` past the hit counter — every
+   * round that reaches a pig ends here, the medic dart's heal included
+   * (it rejoins at 0x478970, `weapons/medic.md` § The DART's heal).
+   *
+   * The KNOCK, along the round's own line (SHOT_SHOVE above). The exe's
+   * `0x4A9260` is an ADD (`weapons/fire/hit-by-projectile.md`, 0x478AA1): the
+   * round's knock goes on top of the speed the body has when the round lands.
+   * So a volley's pellets, landing with no frame between them, STACK — the
+   * shotgun climbs 6, 12, … 60 across its ten, the super shotgun 48, 96, …
+   * 480 — and a burst's later round adds its 48 to whatever the flight has
+   * made of the earlier ones by then (`weapons/fire/burst.md`), a single
+   * bullet its one 48 to a body at rest. Run after the kill is announced,
+   * because the exe's one gate is the body being GONE (state 8, 0x4789EF) — a
+   * fresh corpse is thrown as happily as a live pig.
+   */
+  const knockOver = (pig: Pig, shot: Shot, row: Projectile | null): void => {
+    if (pig.gone) return
+    if (world.knock) {
+      const unit = row !== null && row.shove !== undefined ? fromExeSpeed(row.shove) : SHOT_SHOVE
+      const add = unit / Math.hypot(shot.vx, shot.vy, shot.vz)
+      const now = world.knock.moving(pig)
+      world.knock.fling(pig, {
+        vx: now.vx + shot.vx * add,
+        vy: now.vy + shot.vy * add,
+        vz: now.vz + shot.vz * add
+      })
+    }
+    // The routine's tail, behind the same gate: the round sets the face, an
+    // absorbed pellet's and the medic dart's too (0x478AD9, 0x478AF1;
+    // lib/game/face/hit.ts).
+    emit({ kind: 'hit', pig: pig.id, by: HitBy.Projectile })
+  }
+
   /** What a round meets standing on the landscape, where it now is: a box, a
    * pig, a dummy. */
   const meets = (shot: Shot): ShotEnd | null => {
@@ -402,12 +436,12 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       if (!inside(shot, body)) continue
       const row = projectileOf(shot.skill)
       // **THE MEDIC DART PUTS POINTS ON** — kind 0x24's own arm inside
-      // `Pig::HitByProjectile` (0x4787D6): `min(deficit, 0x1400)` through
-      // `Pig::Heal`, and NO knock — the kind is filed "heals, no throw".
-      // The `healed` event is the heal's whole common tail: the pink number,
-      // the sigh, and the CURE (lib/game/poison.ts) — a dart into a pig at
-      // its ceiling heals nothing and still takes the poison off, which is
-      // the exe's own zero-amount heal let through for the status.
+      // `Pig::HitByProjectile` (0x4787F8): `min(deficit, 0x1400)` through
+      // `Pig::Heal`. The `healed` event is the heal's whole common tail: the
+      // pink number, the sigh, and the CURE (lib/game/poison.ts) — a dart
+      // into a pig at its ceiling heals nothing and still takes the poison
+      // off, which is the exe's own zero-amount heal let through for the
+      // status.
       if (row?.heal) {
         // A DISGUISED pig is a BUSH, and a bush is not healed: the dart
         // stops in the wood the way any round does (lib/game/hide.ts).
@@ -418,9 +452,11 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         )
         heal(pig, amount)
         emit({ kind: 'healed', at: body, amount, pig: pig.id })
-        // …and the dart is a round like any other to the routine's tail,
-        // which sets the face (0x478AD9, lib/game/face/hit.ts).
-        emit({ kind: 'hit', pig: pig.id, by: HitBy.Projectile })
+        // …and then it KNOCKS THE PIG OVER like a bullet: the arm jumps to
+        // 0x478970, past the damage and the hit counter but into the common
+        // tail, whose shove (0x478AA1) and clip 0x27 (0x478AC4) no kind test
+        // keeps the dart out of (`weapons/medic.md` § The DART's heal).
+        knockOver(pig, shot, row)
         return 'flesh'
       }
       // `Projectile.burst` — the exe's `edi`, and the FIRST hit PREPAYS the
@@ -467,32 +503,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // included: the case 0x478773 runs ahead of the hit counter
       // (lib/game/hurtSmoke.ts).
       if (row !== null && roundSmokes(row.kind)) emit({ kind: 'scorched', pig: pig.id, frames: ROUND_SMOKE })
-      // …and the KNOCK, along the round's own line (SHOT_SHOVE above). The
-      // exe's `0x4A9260` is an ADD (`weapons/fire/hit-by-projectile.md`,
-      // 0x478AA1): the round's knock goes on top of the speed the body has
-      // when the round lands. So a volley's pellets, landing with no frame between
-      // them, STACK — the shotgun climbs 6, 12, … 60 across its ten, the
-      // super shotgun 48, 96, … 480 — and a burst's later round adds its 48
-      // to whatever the flight has made of the earlier ones by then
-      // (`weapons/fire/burst.md`), a single bullet its one 48 to a body at
-      // rest. After the kill is announced, because the exe's one gate is the
-      // body being GONE (state 8, 0x4789EF) — a fresh corpse is thrown as
-      // happily as a live pig.
-      if (!pig.gone) {
-        if (world.knock) {
-          const unit = row?.shove !== undefined ? fromExeSpeed(row.shove) : SHOT_SHOVE
-          const add = unit / Math.hypot(shot.vx, shot.vy, shot.vz)
-          const now = world.knock.moving(pig)
-          world.knock.fling(pig, {
-            vx: now.vx + shot.vx * add,
-            vy: now.vy + shot.vy * add,
-            vz: now.vz + shot.vz * add
-          })
-        }
-        // The routine's tail, behind the same gate: the round sets the face,
-        // an absorbed pellet's too (0x478AD9, 0x478AF1; lib/game/face/hit.ts).
-        emit({ kind: 'hit', pig: pig.id, by: HitBy.Projectile })
-      }
+      knockOver(pig, shot, row)
       return 'flesh'
     }
     // …and a target with NO collider at all — a bush, a low prop, anything the
