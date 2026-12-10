@@ -9,6 +9,7 @@ import { expect, test } from '@playwright/test'
 
 import { launchApp } from '../launch'
 import type { LaunchOptions, Launched } from '../launch'
+import { nudge } from '../menu'
 import { ENV_FILE, SAVES } from './paths'
 
 /** Nothing comes: only the harness can end a test waiting on this. */
@@ -63,4 +64,30 @@ test('a report beside the one named', async () => {
     console.error('planted: not the one named')
   })
   await forever()
+})
+
+test('a nudge on a bar that never moves', async () => {
+  // Not a report: a broken SCREEN. Three bars, the lit one pinned to the top,
+  // so up off the top never wraps. `nudge` must fail at its own bound, naming
+  // the bar it stayed on and the one it expected, well inside PLANTED_TIMEOUT.
+  const { page } = await atTheMenu([])
+  await page.evaluate(() => {
+    const pow = (window as unknown as {
+      pow: {
+        menu: {
+          selected(): number
+          labels(): string[]
+          values(): null[]
+          flipping(): boolean
+        }
+      }
+    }).pow
+    pow.menu = {
+      selected: () => 0,
+      labels: () => ['ONE', 'TWO', 'THREE'],
+      values: () => [null, null, null],
+      flipping: () => false
+    }
+  })
+  await nudge(page, 'menuUp')
 })
