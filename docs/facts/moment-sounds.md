@@ -1,8 +1,8 @@
-# The sounds of a skill chosen, a weapon drawn, a promotion point and a break
+# The sounds of a skill chosen, a weapon drawn, a promotion point, a break and a grenade's bounce
 
-What the battle plays at four moments it already announced: a skill picked out
+What the battle plays at five moments: a skill picked out
 of the menu, the weapon coming out of the holster, a promotion point picked
-up, and a thing on the map knocked down. The read is `anim/moment-sounds.md`
+up, a thing on the map knocked down, and a grenade bouncing. The read is `anim/moment-sounds.md`
 in the disasm repo; the numbers are index, volume and pitch, the volume and
 the pitch percentages of nominal. The corpse's own noises are
 [remains.md](remains.md).
@@ -58,3 +58,26 @@ the pitch percentages of nominal. The corpse's own noises are
   0x48D8C9). Three stand on SUPLINE. `isBog` (`lib/game/breakable.ts`) marks
   the target, `broke` carries `bog`, `audio/battle.ts` (`bogBang`,
   `bogSqueal`). Spec `unit/momentSounds.spec.ts` (R4).
+- `[exe]` **A bouncing grenade clicks.** The projectile's landscape contact
+  0x4377D0 and object contact 0x4381F0 end in one switch on the kind, whose
+  arm for kinds 24..33 and 37 — the grenade family's rounds, ids 412..421,
+  and the medicine ball, 425 — plays 30 `I_PICKUP` at a tenth of the
+  contact's speed, up to 60, and a pitch of `100 + (rand & 63)` (0x438103..
+  0x43815E, 0x43837B..0x4383DA; `anim/moment-sounds.md` § The grenade's
+  bounce). Only when the speed, chopped to a whole exe unit a frame, is over
+  10, and the counter `[proj+0xC8]` is over 3: the update counts it once a
+  frame after the frame's contacts (0x435F39; 0x4A8955 before 0x4A8982) and
+  the click zeroes it, so a bounce is heard at most once in four frames. A
+  skip off water falls through into the same switch and clicks too
+  (0x437F10 → 0x43804B, `weapons/fire/water-skip.md`); a pig's body leaves
+  the object contact before it (0x4382D6), and a blast's push never reaches
+  it (`weapons/projectile-contacts.md`). `lib/game/lobClick.ts`, wired in
+  `lib/game/lobs.ts`; `lobBounced`, `audio/battle.ts` (`lobBounce`),
+  `audio/battleAudio.ts`. Spec `unit/lobClick.spec.ts` (R1).
+- `[exe]` **A grenade lying on the ground ticks.** Nothing stills a
+  grenade: on the ground it bobs, touching every two or three frames
+  (`weapons/fire/blast-push-projectile.md` § A grenade lying on the ground;
+  [weapons/lob-bounce.md](weapons/lob-bounce.md)). On grass those touches
+  come at about 12 a frame, over the gate, so a lying grenade clicks at a
+  volume of 2 every six frames until its fuse ends. Spec
+  `unit/lobClick.spec.ts`.

@@ -58,6 +58,7 @@ import { groundBox } from './boxGround'
 import type { BoxOnGround } from './boxGround'
 import type { ProjectileBody } from './projectileBody'
 import { driftLob, endLobFrame, framesFlown, groundLob, lobLift } from './lobFlight'
+import { clickOnBounce, countClickFrame } from './lobClick'
 import { projectileCollider } from './projectileCollider'
 import type { Random } from './random'
 import type { Pig } from './game'
@@ -535,7 +536,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         return 'burst'
       }
       shot.y = wasY
+      const speed = speedOf(shot)
       bounceLob(shot, levelTouch(row), 0, lobBounce(row))
+      // …and an object's handler clicks it like the ground's (0x43837B).
+      clickOnBounce(shot, row, speed, emit)
       return 'settled'
     }
     // …and a PIG: a contact round goes off on the body it touches, where it
@@ -650,6 +654,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     }
   }
 
+  /** How fast `shot` meets what it meets: the length of its velocity before
+   * the response, the contact's `+0x14` (lib/game/lobClick.ts). */
+  const speedOf = (shot: Lobbed): number => Math.hypot(shot.vx, shot.vy, shot.vz)
+
   /** Whether `shot` is in water: over a wet tile and at or under its surface. */
   const wetAt = (shot: Lobbed): boolean =>
     world.query.isWater(shot.x, shot.z) && shot.y >= world.query.surface(shot.x, shot.z)
@@ -691,6 +699,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // whatever the speed are passed in with the row — none of the lobs is one:
     // lib/game/waterContact.ts.)
     if (skipsOnWater(row.kind, shot)) {
+      const speed = speedOf(shot)
       if (box === null) {
         shot.y = level
         bounceLob(shot, levelTouch(row), world.query.tileType(shot.x, shot.z), lobBounce(row))
@@ -700,6 +709,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       }
       skipOffWater(shot)
       emit({ kind: 'skimmed', at: on })
+      // …and the skip falls through into the landing's switch, whose bounce
+      // arm clicks a grenade (0x437F10 → 0x43804B → 0x438103).
+      clickOnBounce(shot, row, speed, emit)
       return 'settled'
     }
     // …or it goes in and DOWN, and it does not go off. The quiet flag is the
@@ -781,7 +793,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     const touched = groundLob(shot, world.query, radius)
     if (touched === null) return 'none'
     tread(shot)
+    const speed = speedOf(shot)
     bounceLob(shot, touched.touch, world.query.tileType(touched.point.x, touched.point.z), lobBounce(row))
+    clickOnBounce(shot, row, speed, emit)
     return 'settled'
   }
 
@@ -809,6 +823,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       if (row !== null && box !== null) {
         if (contactLanding(shot, row, box) === 'burst') return true
       } else if (row !== null) land(shot, row)
+      // The update's count runs after the frame's contacts (lib/game/lobClick.ts).
+      countClickFrame(shot)
       if (shot.doused || down.has(shot)) return false
     }
   }

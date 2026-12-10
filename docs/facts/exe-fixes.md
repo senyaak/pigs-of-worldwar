@@ -191,6 +191,17 @@ and a mistake in it stops it. The remake handles every defect the same way
   1 — waits on the effect pool,
   [#807](https://github.com/senyaak/pigs-of-worldwar/issues/807). No patch
   is written.
+- **A grenade's click counter starts on whatever its heap block held.** The
+  bounce click's gate `[proj+0xC8]` is counted and zeroed
+  (0x435F39, 0x43815E, 0x4383DA) but written by nothing in the projectile's
+  construction: not the constructor 0x431F00..0x43258D, not its base
+  0x45DE90..0x45E02E nor the base's calls 0x4A7DB0 and 0x45E3A0, and `new`
+  stores nothing into a block (`ai/walk-state.md`). So whether a grenade's
+  first bounce in its first four frames clicks is the heap's. The core
+  starts it at 0, a fresh block's value, since the remake keeps no heap
+  (`lob` in `lib/game/grenade.ts`, pinned by `unit/lobClick.spec.ts`;
+  [moment-sounds.md](moment-sounds.md)). Source: `anim/moment-sounds.md`
+  § The grenade's bounce. No patch is written.
 - **A pig that goes from a building into a vehicle through 60 stays on the
   building's occupant list.** 0x43F880 is not called, so the building still
   counts the pig and stays its side's. A full building stays full, and
