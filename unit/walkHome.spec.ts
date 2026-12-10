@@ -12,11 +12,20 @@ import { expect, test } from '@playwright/test'
 import { NO_BODY } from '../src/lib/game/body'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
+import { createDrowning } from '../src/lib/game/drowning'
 import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { isDead } from '../src/lib/game/health'
-import { ANIM, GRAVITY, TURN_SPEED, WOUND_SPEED, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
+import {
+  ANIM,
+  GRAVITY,
+  TURN_SPEED,
+  WOUND_SPEED,
+  createLocomotion,
+  heightWord,
+  updateLocomotion
+} from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import { walkSpeed } from '../src/lib/game/movement'
 import { GRUNT_WALK_GRANT } from '../src/lib/game/walkGrant'
@@ -28,7 +37,7 @@ import { THROWN_LIMIT, WORLD_LIMIT } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { createTumbles, flingVelocity } from '../src/lib/game/tumble'
 import { WALK_AWAY_QUIET, beginWalkAway, shoreFrom } from '../src/lib/game/walkAway'
-import { createWalkHome, homeFrom } from '../src/lib/game/walkHome'
+import { createWalkHome, homeFrom, insideTheBox, pastTheBound } from '../src/lib/game/walkHome'
 import { terrain } from './fixture'
 
 /** The pig under test is a grunt: its record grants 13 (lib/game/walkGrant.ts). */
@@ -112,6 +121,9 @@ const thrown = (
     riding: () => false,
     tumbles,
     wear: () => {},
+    worn: () => null,
+    soaked: () => 0,
+    mad: () => false,
     emit
   })
   tumbles.fling(pig, flingVelocity(speed, Math.PI / 2))
@@ -140,15 +152,31 @@ interface Rig {
   steps(count: number, where?: { acting?: Pig; walkAway?: boolean }): void
 }
 
+/**
+ * The walk home over a world built to order. With `water`, the battle's own drowning
+ * runs before it every step, as battle.ts orders the two: its count of frames in the
+ * water is what the water's search waits on, and its bite is a hurt that restarts the
+ * counter (lib/game/battle/listeners.ts).
+ */
 const rig = (
   query: TerrainQuery,
   pigs: Pig[],
-  { obstacles = NO_OBSTACLES, training = false }: { obstacles?: Obstruction; training?: boolean } = {}
+  {
+    obstacles = NO_OBSTACLES,
+    training = false,
+    water = false,
+    mad = false
+  }: { obstacles?: Obstruction; training?: boolean; water?: boolean; mad?: boolean } = {}
 ): Rig => {
   const worn = new Map<number, number>()
   const adopted: LocomotionState[] = []
   const heard: BattleEvent[] = []
   const flying = new Map<number, LocomotionState>()
+  const emit = (event: BattleEvent): void => {
+    heard.push(event)
+    if (event.kind === 'hurt') home.hurt(event.pig)
+  }
+  const drowning = createDrowning({ pigs: () => pigs, query, training, poison: { afflict: () => {} } }, emit)
   const home = createWalkHome({
     pigs: () => pigs,
     query,
@@ -166,7 +194,10 @@ const rig = (
       drop: (pig) => flying.delete(pig.id)
     },
     wear: (pig, clip) => worn.set(pig.id, clip),
-    emit: (event) => void heard.push(event)
+    worn: (pig) => worn.get(pig.id) ?? null,
+    soaked: (pig) => drowning.soaked(pig),
+    mad: () => mad,
+    emit
   })
   // The engine's steps taken, and the time asked for so far in steps: a frame is not a
   // whole number of steps, so `frames` runs up to the nearest step of the total.
@@ -175,6 +206,7 @@ const rig = (
   const run = (where: { acting?: Pig; walkAway?: boolean }): void => {
     const { acting, walkAway = false } = where
     for (; taken < Math.round(asked); taken++) {
+      if (water) drowning.update(STEP_SECONDS, { acting: acting ?? null, walkAway, aloft: false })
       home.update(STEP_SECONDS, {
         acting: acting ?? null,
         walkAway,
@@ -226,6 +258,84 @@ test('a jump past the line is put at 12256 and stilled', { tag: '@nodata' }, () 
   expect(state.airborne?.vz).toBe(0)
   // Stilled, then the frame's own pull: it falls from rest.
   expect(state.airborne?.vy).toBeCloseTo(GRAVITY * STEP_SECONDS, 5)
+})
+
+/** A flight of one step from soles at `y`, falling from rest or as given. */
+const flightFrom = (y: number, held = true): LocomotionState => {
+  const query = flat()
+  const state = createLocomotion(query, 0, 0, 0)
+  state.heldAtLimit = held
+  state.y = y
+  state.airborne = { vx: 300, vy: 0, vz: 0, bouncing: false, pushIn: null }
+  updateLocomotion(state, query, { walk: 0, turn: 0, jump: false }, STEP_SECONDS)
+  return state
+}
+
+/** The soles under a body at this exe height: its body is 160 over them
+ * (`BODY_OVER_FEET`, 0x479878) and the exe's height is twice ours, up-positive. */
+const solesUnder = (height: number): number => (160 - height) / 2
+
+/** Where a step falling from rest starts, to end at `y`: the frame's own pull. */
+const before = (y: number): number => y - GRAVITY * STEP_SECONDS * STEP_SECONDS
+
+test('a flight under the line’s height is put at −14968 and stilled', { tag: '@nodata' }, () => {
+  const state = flightFrom(solesUnder(-15040))
+  // exe: terrain/boundary.md, 0x46D638 — a word under 0xC568 (−15000) is put at
+  // 0xC669E000 = −14968 (0x46D63E), then 0x4A9EE0 stills the body (0x46D64F).
+  expect(state.y).toBe(solesUnder(-14968))
+  expect(state.airborne?.vx).toBe(0)
+  expect(state.airborne?.vy).toBe(0)
+  expect(state.airborne?.vz).toBe(0)
+})
+
+test('a flight over the line’s height is put at 32734 and stilled', { tag: '@nodata' }, () => {
+  const state = flightFrom(before(solesUnder(32767.5)))
+  // exe: terrain/boundary.md, 0x46D67C — a word over 0x7FFE is put at 0x46FFBC00 =
+  // 32734 (0x46D682), stilled (0x46D693). `ftol` 0x4AE390 truncates: 32767.5 reads 32767.
+  expect(state.y).toBe(solesUnder(32734))
+  expect(state.airborne?.vy).toBe(0)
+})
+
+test('a flight past 32767 reads as a low word and is put under the map', { tag: '@nodata' }, () => {
+  const state = flightFrom(solesUnder(40000))
+  // exe: terrain/boundary.md, 0x46D638 — `cmp ax`, a 16-bit word: 40000 reads −25536,
+  // under −15000, so it is put at −14968 (docs/facts/exe-fixes.md).
+  expect(heightWord(state.y)).toBe(-14968)
+  expect(state.y).toBe(solesUnder(-14968))
+})
+
+test('in mode 13 the height holds nobody either', { tag: '@nodata' }, () => {
+  const state = flightFrom(solesUnder(40000), false)
+  // exe: terrain/boundary.md, 0x46D574 — mode 13 jumps past the whole hold.
+  expect(state.y).toBeLessThan(solesUnder(39990))
+  expect(state.airborne?.vx).toBeGreaterThan(0)
+})
+
+test('the box and the bound read the height as a word', { tag: '@nodata' }, () => {
+  const at = (y: number): Pig['position'] => ({ x: 0, y, z: 0 })
+  // exe: terrain/boundary.md, 0x46CDA0 and 0x46CDCC — inside 0x8002..0x7FFE, the body's
+  // height made whole (`ftol` 0x4AE390) and compared as a word (`cmp ax`).
+  expect(insideTheBox(at(0))).toBe(true)
+  expect(insideTheBox(at(solesUnder(32766)))).toBe(true)
+  expect(insideTheBox(at(solesUnder(32767.5)))).toBe(false)
+  expect(insideTheBox(at(solesUnder(-32766)))).toBe(true)
+  expect(insideTheBox(at(solesUnder(-32767)))).toBe(false)
+  // 40000 reads −25536: inside.
+  expect(insideTheBox(at(solesUnder(40000)))).toBe(true)
+  // exe: terrain/boundary.md, 0x46CF68 and 0x46CF94 — the bound's height is the same.
+  expect(pastTheBound(at(solesUnder(32767.5)))).toBe(true)
+  expect(pastTheBound(at(solesUnder(-32767)))).toBe(true)
+  expect(pastTheBound(at(0))).toBe(false)
+})
+
+test('standing past the bound’s height it dies at once', { tag: '@nodata' }, () => {
+  const pig = pigAt(0, 0)
+  pig.position.y = solesUnder(32767.5)
+  const { frames, heard } = rig(flat(), [pig])
+  frames(1)
+  // exe: terrain/boundary.md, 0x46CF94 -> 0x46CFF2..0x46D076 — the bound's arm.
+  expect(isDead(pig)).toBe(true)
+  expect(deaths(heard)).toEqual([{ pig: pig.id, gibbed: true }])
 })
 
 test('a throw carries past the line', { tag: '@nodata' }, () => {
@@ -535,44 +645,89 @@ test('the acting pig goes home only in mode 13', { tag: '@nodata' }, () => {
   expect(home.waiting()).toBe(1)
 })
 
-test('in the water out there the swim is what gets it out', { tag: '@nodata' }, () => {
-  const pig = pigAt(-13000, 0)
-  const query = columns((col) => (col < 8 ? 0x24 : 0))
-  const { home, frames } = rig(query, [pig])
-  frames(60)
-  // exe: terrain/boundary.md — the bite restarts the counter (0x467BF4), and the water's
-  // own search at 0x47004A gets there first. In this engine that is the walk-away beat,
-  // which counts its own swimmers, so this wait does not.
+/** Water out to the box's first column, dry ground from it on. */
+const lake = (): TerrainQuery => columns((col) => (col < 8 ? 0x24 : 0))
+
+test('in the water out there it sets off after more than five frames', { tag: '@nodata' }, () => {
+  const pig = pigAt(-13000, ROW)
+  const { home, frames, heard } = rig(lake(), [pig], { water: true })
+  frames(5)
+  // exe: water/notes.md, 0x47004A — `[pig+0x384]` more than 5, so not yet…
+  expect(home.walking(pig)).toBe(false)
+  // exe: water/notes.md, 0x47000D — every frame in the water raises `[0x537FC0]`.
+  expect(home.waiting()).toBe(1)
+  frames(1)
+  // …and on the sixth, for a pig not taking its turn, in any mode (0x470068 -> 0x472DD0).
+  expect(home.walking(pig)).toBe(true)
+  frames(250)
+  // exe: terrain/boundary.md — the search's walk, state 2 (0x473302), out on the first
+  // step on dry ground inside the box (0x46DFBC..0x46E0CD).
+  expect(pig.position.x).toBeGreaterThan(-WORLD_LIMIT)
+  expect(pig.position.x).toBeLessThan(-WORLD_LIMIT + 100)
   expect(home.walking(pig)).toBe(false)
   expect(home.waiting()).toBe(0)
-
-  const beat = beginWalkAway({
-    pigs: () => [pig],
-    query,
-    soaked: () => 1,
-    walkingHome: () => false,
-    wear: () => {},
-    emit: () => {}
-  }, WALK_AWAY_QUIET)
-  for (let step = 0; step < 600; step++) beat.update(STEP_SECONDS, false)
-  // exe: 0x46D574 — mode 13 holds nobody at the line: the swim crosses it.
-  expect(pig.position.x).toBeGreaterThan(-WORLD_LIMIT)
+  // The bite was paid all the way (0x4700E5), and it got out alive.
+  expect(heard.some((event) => event.kind === 'hurt')).toBe(true)
+  expect(isDead(pig)).toBe(false)
 })
 
-test('a pig wading on its walk home is not a swimmer of the beat', { tag: '@nodata' }, () => {
-  const pig = pigAt(-13000, 0)
+test('the acting pig in the water out there sets off only in mode 13', { tag: '@nodata' }, () => {
+  const pig = pigAt(-13000, ROW)
+  const { home, frames } = rig(lake(), [pig], { water: true })
+  frames(20, { acting: pig })
+  // exe: water/notes.md, 0x470072 — the acting pig only when the mode is 13; and the
+  // bite keeps the counter's own search from it (0x467BF4).
+  expect(home.walking(pig)).toBe(false)
+  expect(home.waiting()).toBe(0)
+  frames(1, { acting: pig, walkAway: true })
+  expect(home.walking(pig)).toBe(true)
+})
+
+test('a mad pig in the water out there does not set off', { tag: '@nodata' }, () => {
+  const pig = pigAt(-13000, ROW)
+  const { home, frames } = rig(lake(), [pig], { water: true, mad: true })
+  frames(60)
+  // exe: water/notes.md, 0x470053 — `[pig+0x3AE]` must be 0; and the bite keeps the
+  // counter's fifty frames from passing (0x467BF4).
+  expect(home.walking(pig)).toBe(false)
+  expect(isDead(pig)).toBe(false)
+})
+
+test('on the training ground a swimmer’s ray still ends at a wall', { tag: '@nodata' }, () => {
+  const pig = pigAt(-13000, 300)
+  const query = columns((col) => (col < 8 ? 0x24 : col === 8 ? 0x80 : 0))
+  const { worn, frames, heard } = rig(query, [pig], { training: true, water: true })
+  worn.set(pig.id, ANIM.SWIM)
+  frames(5)
+  expect(isDead(pig)).toBe(false)
+  frames(1)
+  // exe: water/notes.md, 0x472F40 — on the training ground the wall ends the ray for
+  // clips 5, 6 and 0x4A (0x470160): every ray in meets column 8, the rest skip tiles
+  // outside the box, and no ray found anything (0x4730D5..0x47320F).
+  expect(isDead(pig)).toBe(true)
+  expect(heard.filter((event) => event.kind === 'killed')).toEqual([
+    { kind: 'killed', pig: pig.id, drowned: true }
+  ])
+})
+
+test('a pig outside the box is not a swimmer of the end of a turn', { tag: '@nodata' }, () => {
+  const out = pigAt(-13000, 0)
+  const near = pigAt(0, 0, 2)
   const query = columns(() => 0x24)
+  const { home } = rig(query, [out, near])
   const beat = beginWalkAway({
-    pigs: () => [pig],
+    pigs: () => [out, near],
     query,
     soaked: () => 1,
-    walkingHome: () => true,
+    outside: home.outside,
     wear: () => {},
     emit: () => {}
   }, WALK_AWAY_QUIET)
   beat.update(STEP_SECONDS, false)
-  expect(beat.swimming()).toBe(0)
-  expect(pig.position.x).toBe(-13000)
+  // exe: water/notes.md, 0x472DD0 — out there the water's search is the walk home's
+  // (lib/game/walkHome.ts); the beat swims only the pig inside the box.
+  expect(beat.swimming()).toBe(1)
+  expect(out.position.x).toBe(-13000)
 })
 
 // ---- the three ways it never comes back ----
@@ -655,6 +810,9 @@ test('on the training ground past 15871 it is put on the line, alive, flying on'
     riding: () => false,
     tumbles,
     wear: () => {},
+    worn: () => null,
+    soaked: () => 0,
+    mad: () => false,
     emit
   })
   tumbles.fling(pig, flingVelocity(3000, Math.PI / 2))

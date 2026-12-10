@@ -4,8 +4,8 @@
 // `afInitScanner` FILLS once per battle (dll 0x1000A35D..0x1000A46C: it locks
 // a 64×64 texture surface, writes every texel, and hands it over with
 // `afOverwriteTexture`). Per texel, from the library's own 65×65 terrain grid
-// (`scanner/board.md`): the shade runs from 64 at the map's lowest ground to
-// 194 at its highest, in proportion to the height; the colour is the palette
+// (`scanner/board.md`): the shade runs from 64 at the lowest ground the library
+// copies to 194 at the highest, in proportion to the height; the colour is the palette
 // row of the tile's type, scaled by that shade over 512, five bits a channel;
 // and a tile with the mine bit is solid red, 31 on the red channel alone.
 //
@@ -115,14 +115,24 @@ export function mapRaster(blocks: readonly TerrainBlock[]): MapRaster {
   const half = RASTER_WORLD / 2
   const verts = TILES_PER_SIDE + 1
 
-  // The shade needs the whole map's range before any texel can be written,
-  // and the library keeps exactly that pair as it loads the ground.
+  // The shade needs the map's range before any texel can be written, and the
+  // library keeps that pair as it copies the ground — over what it COPIES, not
+  // over the file. `afSetMap` updates the pair inside the arm that writes a
+  // record (dll 0x1000252C..0x10002556), behind the skip at 0x10002517, and the
+  // exe's cells it copies hold vertex rows 1..4 and columns 0..3 of each block
+  // here (`scanner/board.md` § Which tile a texel shows). A block's row 0 and
+  // column 4 are its neighbour's edge, except along the map's z = −16384 and
+  // x = +16384 rims, which no cell holds. [measured] 14 of the 61 shipped maps
+  // have an extreme there (`docs/facts/scanner.md`).
   let lowest = Infinity
   let highest = -Infinity
   for (const block of blocks) {
-    for (const height of block.heights) {
-      if (height < lowest) lowest = height
-      if (height > highest) highest = height
+    for (let r = 1; r < verts; r++) {
+      for (let c = 0; c < TILES_PER_SIDE; c++) {
+        const height = block.heights[r * verts + c]
+        if (height < lowest) lowest = height
+        if (height > highest) highest = height
+      }
     }
   }
   const span = highest - lowest || 1

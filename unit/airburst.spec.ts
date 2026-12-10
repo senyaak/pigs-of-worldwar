@@ -98,6 +98,7 @@ function fireOne(aim: number): {
   gaugeBefore: number | null
   gaugeAtPress: number | null
   settled: boolean
+  fired: number[]
 } {
   const events: BattleEvent[] = []
   const targets: Target[] = []
@@ -184,7 +185,8 @@ function fireOne(aim: number): {
     lobs.update(1 / 60)
     settled = attack.settled()
   }
-  return { blasts, gaugeBefore, gaugeAtPress, settled }
+  const fired = events.flatMap((event) => (event.kind === 'fired' ? [event.skill] : []))
+  return { blasts, gaugeBefore, gaugeAtPress, settled, fired }
 }
 
 test('fired through the real attack, it bursts on CONTACT for 40 and its five children for 20 each', { tag: '@nodata' }, () => {
@@ -212,5 +214,14 @@ test('fired through the real attack, it bursts on CONTACT for 40 and its five ch
   expect(blasts.map((one) => one.past)).toEqual([0, 0, 0, 0, 0, 0])
   // The sequence ends once the last child is down.
   expect(settled).toBe(true)
+})
+
+test('R1 the throw is heard once, as skill 31 — the sub-shells make no report', { tag: '@nodata' }, () => {
+  const { fired } = fireOne(0x300)
+  // exe: weapons/cluster.md, the fire arm 0x47AF2A plays L_MORT at 100/95 once
+  // a throw (BARREL_SOUND[31], unit/barrelSounds.spec.ts); the five sub-shells
+  // are made by the destructor 0x4333DC, not by a fire arm, and the
+  // constructor 0x431F00 plays nothing for them (weapons/fire/throw-sounds.md)
+  expect(fired).toEqual([31])
 })
 
