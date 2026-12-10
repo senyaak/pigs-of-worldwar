@@ -194,8 +194,8 @@ export interface Lobs {
    * destructor); the blast is a new object appended to the world's list and
    * sweeps at its own first update, later in the walk
    * (`effects/child-first-update.md`, 0x48A579). So a grenade never hides
-   * anything from its own blast, nor do the shots one press sets off together
-   * from each other's.
+   * anything from its own blast, nor do any that go off in the same frame —
+   * by their fuses, on landing or at one press — from each other's.
    */
   spheres(): SightSphere[]
   /**
@@ -309,6 +309,13 @@ export const CLEARS_SEAT: ReadonlySet<Lob['kind']> = new Set([0, 3, 5, 7, 32, 39
 const inOrderMade = (children: readonly Lobbed[]): Lobbed[] =>
   children.length > 1 ? [...children.slice(1), children[0]] : [...children]
 
+/** One shot taken out of the list to go off, and whether `head()` is moved off
+ * it as it goes (`reseat`) — not for a laid charge going off where it lies. */
+interface GoingOff {
+  shot: Lobbed
+  seats: boolean
+}
+
 export function createLobs(world: LobWorld, emit: Emit): Lobs {
   const flying: Lobbed[] = []
   /** Named in the order they were thrown (lib/game/bullets.ts). */
@@ -362,10 +369,29 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     if (shot !== tracked) return
     tracked = flying[born] ?? flying[flying.length - 1] ?? null
   }
+  /** `flying[i]` goes off: out of the list and among the `going` at once,
+   * its blast in `off` for `goOff`. */
+  const takeOff = (off: GoingOff[], i: number, seats: boolean): void => {
+    const [shot] = flying.splice(i, 1)
+    going.add(shot)
+    off.push({ shot, seats })
+  }
+  /**
+   * The ones `takeOff` took, each bursting in turn — every one of them already
+   * out of the world, so none hides anything from another's blast
+   * (`spheres`). Whoever a burst makes begins where `flying` ends now.
+   */
+  const goOff = (off: readonly GoingOff[]): void => {
+    for (const { shot, seats } of off) {
+      const born = flying.length
+      detonate(shot)
+      if (seats) reseat(shot, born)
+      ended(shot)
+    }
+  }
 
   /** Everything within reach takes its share (lib/game/blast.ts). */
   const detonate = (shot: Lobbed): void => {
-    going.add(shot)
     const row = lobOf(shot.skill)
     // No row and there is nothing to announce either: a lob without one cannot
     // have been thrown in the first place (`throwOne` refuses).
@@ -877,6 +903,14 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       return shot
     },
     update(delta) {
+      // The ones that go off this step. Each leaves the list where the walk
+      // meets it, and all of them burst after the walk: the exe's world step
+      // deletes a projectile in the pass that runs its `Detonate`
+      // (0x4A8985..0x4A899F), and each blast is a new object at the list's end
+      // that sweeps at its own first update, later in the walk
+      // (`effects/child-first-update.md`, 0x48A579). So no two going off in one
+      // frame hide anything from each other's blast (`spheres`).
+      const off: GoingOff[] = []
       for (let i = flying.length - 1; i >= 0; i--) {
         const shot = flying[i]
         const was = shot.age
@@ -924,11 +958,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
           // off, as a droplet does anything it touches (0x43841E → 0x43845C,
           // lib/game/droplet.ts).
           const struck = row !== null && touchedAtRest(shot, row)
-          if (shot.fuse <= 0 || struck) {
-            detonate(shot)
-            flying.splice(i, 1)
-            ended(shot)
-          }
+          if (shot.fuse <= 0 || struck) takeOff(off, i, false)
           continue
         }
         if (!fly(shot, shot.age - delta)) {
@@ -941,18 +971,12 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
           }
           continue
         }
-        // The children a burst pushes begin where `flying` ends now, less the
-        // one about to go.
-        const born = flying.length - 1
-        detonate(shot)
-        flying.splice(i, 1)
-        reseat(shot, born)
-        ended(shot)
+        takeOff(off, i, true)
       }
+      goOff(off)
     },
     blasted(sweep) {
-      // The bursting one is still in the list while its own blast is told,
-      // and is spliced out right after: a push on it moves nothing.
+      // The bursting ones are out of the list before their blasts are told.
       for (const shot of flying) shoveLob(sweep, shot, world.sight)
     },
     spheres() {
@@ -998,19 +1022,16 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       })
       // All of them are out of the world before any of their blasts sweeps
       // (`spheres`).
-      for (const shot of reached) going.add(shot)
+      const off: GoingOff[] = []
       for (const shot of reached) {
         const i = flying.indexOf(shot)
         if (i < 0) {
           console.warn(`lobs: a reached shot of skill ${shot.skill} is not in the air`)
           continue
         }
-        const born = flying.length - 1
-        detonate(shot)
-        flying.splice(i, 1)
-        reseat(shot, born)
-        ended(shot)
+        takeOff(off, i, true)
       }
+      goOff(off)
     },
     parked: (pig) => parkedShot(pig) !== null,
     parkedShot,

@@ -60,9 +60,10 @@
   blast's list when it is nearer than the two radii together, and is asked through the
   sphere's slot 0x408FC0 whatever its owner's `[+0x29]` (0x40A19C, 0x40A231;
   `weapons/fire/blast-sight-rays.md` § What each shape answers). Never the fire-rain
-  droplets or the bomblet (`[body+0x44] & 2`), one the water doused, or the one going
-  off: the world step deletes a projectile in the pass that runs its `Detonate`
-  (0x4A8985..0x4A899F), before its blast sweeps (`effects/child-first-update.md`). The
+  droplets or the bomblet (`[body+0x44] & 2`), one the water doused, or any going off
+  in the same frame, the blast's own included: the world step deletes a projectile in
+  the pass that runs its `Detonate` (0x4A8985..0x4A899F), and every blast sweeps later,
+  at its own first update (`effects/child-first-update.md`). The
   slot normalises the line with the table root 0x417E90, so a ball is blind at its
   centre, shrinks to a ring or swells past its rim with the line's length, and from
   about 750 along cuts nothing for some lengths (`movement/sphere-point.md`; a defect,

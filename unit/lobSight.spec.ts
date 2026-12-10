@@ -97,3 +97,23 @@ test('R1 a grenade never hides anything from its own blast', { tag: '@nodata' },
   const damage = heard.reduce((sum, event) => (event.kind === 'damaged' ? sum + event.amount : sum), 0)
   expect(damage).toBeGreaterThan(0)
 })
+
+test('R1 two grenades going off in one frame never hide anything from each other\'s blast', { tag: '@nodata' }, () => {
+  const { lobs, heard } = field()
+  // Two dropped together on the same spot: the same fuse, so both go off in
+  // the same frame, and each one's ball lies across both of the other's lines.
+  lobs.drop(GRENADE, { x: 0, y: 0, z: Z }, 0, 0, 0)
+  lobs.drop(GRENADE, { x: 0, y: 0, z: Z }, 0, 0, 0)
+  let frame = 0
+  for (; lobs.live() === 2; frame++) {
+    if (frame > 400) throw new Error('the grenades never went off')
+    lobs.update(FRAME_SECONDS)
+  }
+  expect(lobs.live(), 'both went off in the same frame').toBe(0)
+  // exe: the world step deletes each projectile in the pass that runs its
+  // `Detonate` (0x4A8985..0x4A899F), and each blast sweeps at its own first
+  // update, later in the walk (`effects/child-first-update.md`, 0x48A579): so
+  // both grenades are gone before either blast asks its lines, and the pig is
+  // hurt by both.
+  expect(heard.filter((event) => event.kind === 'damaged')).toHaveLength(2)
+})
