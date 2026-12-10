@@ -4,6 +4,7 @@
 import { BLOCKS_PER_SIDE, TILES_PER_SIDE, TILE_MINE, TILE_STEP, TILE_WALL, TILE_WATER, VERTS_PER_SIDE } from '../formats/pmg'
 import type { TerrainBlock, TerrainTile } from '../formats/pmg'
 import type { PigSpawn } from './game'
+import { headingOfYaw } from './targeting'
 
 const BLOCK_SPAN = TILES_PER_SIDE * TILE_STEP
 
@@ -657,18 +658,52 @@ export class TerrainQuery {
   }
 
   /**
-   * The heading of steepest descent at (x, z), or null on flat ground.
-   *
-   * This is what `EjectFromWall` (0x46fbd0) launches a wedged pig along:
-   * 0x40c090 reads the tile's four corner heights (doubled, the collision
-   * scale) and the eject heading is the atan2 of that gradient — the pig is
-   * thrown off the wall DOWNHILL, not backwards. The surface normal's
-   * horizontal part points the same way (it is the direction `slopePull`
-   * pulls), so it is reused here.
+   * The heading of steepest descent at (x, z), or null on flat ground. The
+   * surface normal's horizontal part points that way (it is the direction
+   * `slopePull` pulls), so it is reused here. The wall eject asks
+   * `ejectBearing`, which takes the exe's own triangle and answers flat ground
+   * too.
    */
   downhill(x: number, z: number): number | null {
     const { x: nx, z: nz } = this.normal(x, z)
     if (Math.hypot(nx, nz) < 1e-6) return null
     return Math.atan2(nx, nz)
   }
+
+  /**
+   * The heading `EjectFromWall` (0x46fbd0) throws a wedged pig along, and
+   * turns a mad one to (`movement/walls.md` § The hop out).
+   *
+   * The bearing is the `fpatan` of the normal 0x40c090 returns at the pig's
+   * truncated (x, z) (0x46FC3C..0x46FC5A): DOWNHILL, on the triangle 0x40c090
+   * picks — the one through (x0, z0 + 512) when `z & 511 >= x & 511`, the
+   * diagonal included, where the height sampler takes the other
+   * (0x40C25B..0x40C26A, `movement/ground-normal.md`).
+   *
+   * On a FLAT triangle both level components are zero and their signs decide:
+   * bearing 0 (+x) in the triangle through (x0 + 512, z0), 2048 (−x) in the
+   * one through (x0, z0 + 512) — by where the pig stands, never by the way it
+   * faced (`movement/walls.md` § The hop out, `movement/eject-flat.py`).
+   */
+  ejectBearing(x: number, z: number): number {
+    const throughZ = (Math.trunc(z) & 0x1ff) >= (Math.trunc(x) & 0x1ff)
+    const patch = this.patch(x, z)
+    if (patch !== null) {
+      const half = throughZ ? patch.zSide : patch.xSide
+      // Game height is −elevation, so the normal's level part is
+      // (−alongX, −alongZ) scaled: downhill.
+      if (half.alongX !== 0 || half.alongZ !== 0) return Math.atan2(-half.alongX, -half.alongZ)
+    }
+    return headingOfYaw(throughZ ? FLAT_EJECT_YAW_Z : FLAT_EJECT_YAW_X)
+  }
 }
+
+/**
+ * The eject's bearing on a flat triangle, in 4096ths: the normal 0x40c090
+ * leaves is (+0, 1, −0) in the triangle through (x0 + 512, z0) and (−0, 1, +0)
+ * in the one through (x0, z0 + 512), which `fpatan(−n.z, n.x)`, truncated,
+ * negated and masked (0x46FC3C..0x46FC5A), makes 0 and 2048
+ * (`movement/walls.md` § The hop out, `movement/eject-flat.py`).
+ */
+const FLAT_EJECT_YAW_X = 0
+const FLAT_EJECT_YAW_Z = 2048

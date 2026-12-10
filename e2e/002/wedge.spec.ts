@@ -105,8 +105,9 @@ test('the tile play stood ON: pushed clear, not hopped in place', () => {
   const field = new ObstacleField(parsePog(mapFile('CAMP.POG')))
   const at = tileAt(query, 18, 12)
   expect(query.tileAddress(at.x, at.z)?.type).toBe(0x85)
-  // …and it is FLAT, which is what makes it the case that broke: the remake's
-  // eject asked for a downhill direction and there is none here.
+  // …and it is FLAT, which is what makes it the case that broke: there is no
+  // downhill here, and the exe throws along a fixed world bearing, +x or −x by
+  // where on the tile the pig stands (`movement/walls.md` § The hop out).
   expect(query.downhill(at.x, at.z), 'nothing to be thrown down').toBeNull()
 
   const state = createLocomotion(query, at.x, at.z, 0)

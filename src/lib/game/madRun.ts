@@ -25,6 +25,12 @@
 // for it (0x46C440, 0x46C4AF) — the one gas that does (`movement/walk-speed.md`,
 // `movement/clips.md`). Any other status leaves the wound's rule as it is.
 //
+// **And a mad pig thrown out of a wall faces the throw**: `Pig::EjectFromWall`
+// turns a pig to the bearing it throws it along only while its timer is up and
+// it is released (0x46FC85..0x46FCAB, `movement/flight-spin.md`). The eject is
+// the locomotion's; this writes the test onto the legs it steps and onto the
+// acting pig's state (`facesThrow`), and the tumbles onto every other flight.
+//
 // The two effects of the arm, 0x11 every frame and 0x12 off the head with the
 // shriek, and the fart's 0x24, are not built: what they look like is not read
 // (`weapons/gas.md` § Not established).
@@ -189,6 +195,9 @@ export function createMadRun(world: {
     // Released and mad: the wound's cut skipped and the healthy run kept
     // (0x46AD25, 0x46C4AF); twitching, the wound as ever.
     loco.wounded = world.madness.loose(pig) ? 0 : woundBand(pig.health)
+    // …and, released and mad, a throw out of a wall turns it to face the throw
+    // (0x46FC85..0x46FCAB, lib/game/locomotion.ts `facesThrow`).
+    loco.facesThrow = world.madness.loose(pig)
     loco.walkGrant = walkGrantFor(pig.record)
     loco.winded = winded(pig)
     if (pig !== acting) loco.armed = false
@@ -225,6 +234,11 @@ export function createMadRun(world: {
           }
         }
       }
+      // The acting pig's own state is the battle's, which steps its walk and its
+      // flight alike: whether a throw out of a wall turns it is written here
+      // every step, whoever steps it next, so a madness that ends — or a pig that
+      // never had one — leaves it false (0x46FC85..0x46FC9A).
+      loco.facesThrow = world.madness.loose(acting)
       for (const pig of pigs) {
         const own = legs.get(pig.id)
         if (own === undefined) continue
