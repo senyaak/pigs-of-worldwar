@@ -248,7 +248,7 @@ test('#553 R1 a pack hidden from the burst behind a wall is neither pushed nor s
   })
   let wall: Obstacle | null = null
   const ground = terrain(() => 0)
-  const { pig, jetpack, frame, pack, bursts } = rig(ground, { ground, boxes: () => (wall === null ? [] : [wall]) })
+  const { pig, jetpack, frame, pack, bursts } = rig(ground, { ground, boxes: () => (wall === null ? [] : [wall]), spheres: () => [] })
   jetpack.begin(pig, AIM_45)
   frame()
   const was = { ...pack() }
