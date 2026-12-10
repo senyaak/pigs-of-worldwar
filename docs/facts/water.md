@@ -37,10 +37,18 @@
   douse zeroes its velocity and spin where it touched and takes it out of the
   world; the update then lowers it 32 a frame (16 in this world) for 25
   frames, 800 under the line, through a bed that is the same plane as the
-  surface, and finishes it with no blast and no sound. Every sinking frame
-  holds the world's wait. The same for a round, a lob and the jetpack's pack.
-  `lib/game/waterSink.ts`. `[exe]` weapons/fire/water-one-handler-no-depth.md
-  § And the douse STOPS it, 0x4A9EE0, 0x437D3B, 0x435F8E..0x435FF0, 0x4328C9.
+  surface, and finishes it with no blast and no sound. The same for a round, a
+  lob and the jetpack's pack. `lib/game/waterSink.ts`. `[exe]`
+  weapons/fire/water-one-handler-no-depth.md § And the douse STOPS it,
+  0x4A9EE0, 0x437D3B, 0x435F8E..0x435FF0, 0x4328C9.
+
+- **Every sinking frame holds the beat after the blow.** The sink raises the
+  world's busy byte on each of its 25 frames, and both of the beat's waits stay
+  while it is up, so the shot is not over, the world is still settling and the
+  stage is not still until the last frame has run — for a drowning grenade as
+  for a drowning round. `busy` in `lib/game/bullets.ts`, `live` in
+  `lib/game/lobs.ts`. `[exe]` weapons/fire/water-douse.md § While it sinks,
+  0x435F97; turns/aftermath.md § `[0x537FC0]`, 0x495288, 0x49537E.
 
 - **A thrown pig skips off the water when it comes in at 120 or more and not
   plunging; otherwise it squeals and goes in.** A FLYING pig's contact with a
@@ -57,11 +65,6 @@
   `lib/game/locomotion.ts`. `[exe]` movement/landing.md § The water arm,
   0x470d8a..0x470fc7, 0x470ed1, 0x470edd, 0x470f1d, 0x470f42, 0x470f62..0x470f86,
   0x470fa7..0x470fb9; movement/falling.md, 0x47726c..0x477274.
-
-- `[gap]` **A sinking lob does not hold the wait here.** A sinking round does
-  (`busy` in `lib/game/bullets.ts`); `live` in `lib/game/lobs.ts` leaves a
-  doused lob out, so the beat after a grenade drowns does not wait out its 25
-  frames (0x435F97). (#582)
 
 - `[gap]` **A doused GUIDED or HOMING missile does not sink yet**: it is gone
   at the water line (`touch` in `lib/game/guided.ts` and `lib/game/homing.ts`).
