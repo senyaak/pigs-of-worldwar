@@ -875,7 +875,8 @@ const onDryGround = (): {
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
-      blast: bang.blast
+      blast: bang.blast,
+      handOut: () => {}
     },
     (event) => events.push(event)
   )
