@@ -217,6 +217,15 @@ colour's pixels (`greenPixels` in `e2e/002/pause.spec.ts`), or count the blits
 naming: a bare `return` in the middle of a long `draw` takes everything after
 it with it. Put the refusable part in a function of its own.
 
+**A PR shows the paint check, never the picture.** A screenshot of a drawn
+subject is the original's art, and the repo is public: nothing from the
+original is redistributed ([../CLAUDE.md](../CLAUDE.md)). The PR body gives
+the paint check's assertions in words — what the spec counts on the canvas
+and the floor it holds it to — and the local path of the picture the run
+wrote (Playwright's `test-results/`, which is ignored), for the reviewer to
+open on this machine. An issue that asks for a screenshot in the PR is read
+as asking for that.
+
 **A freeze is not free.** The frozen with-and-without read (`pow.battle.pause`
 around `pow.debug.paint*`) is the real pause: it suspends the one audio context
 and lets go of every held key (`ui/battle/pause.ts`). Freezing every frame from
