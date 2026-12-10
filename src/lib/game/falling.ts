@@ -39,9 +39,11 @@ import type { Pig } from './game'
 /**
  * The GATE: the arrival speed a landing must exceed to cost anything —
  * `cmp` against 0xc8 at 0x4aa02c, per frame, so `fromExeSpeed` like every
- * other speed in the engine. It is the same 200 the hardest knock is capped
- * at (lib/game/blast.ts FLING_CAP), which is the exe's own economy: a blast
- * can throw you exactly hard enough to get hurt coming down.
+ * other speed in the engine. It is the same number as the cattle prod's knock
+ * (lib/game/melee.ts), and that is all: the prod's throw is a launch the drag
+ * wears down, and on flat ground it arrives at 125, well under the gate
+ * (`weapons/melee.md` § "Where the throw lands"). A blast's throw is its row's
+ * force over the pig's mass, unclamped (lib/game/blast.ts `flingSpeed`).
  */
 export const FALL_GATE = fromExeSpeed(200)
 

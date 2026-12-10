@@ -168,7 +168,7 @@ test('a hard landing lays its ring on the canvas, and takes it off again', async
 
   // A grenade's own throw is not hard enough: it leaves at 87 a frame and comes
   // down at 65 on flat ground (measured through `fly`), under the dust's bar. 200 is
-  // the hardest knock there is (lib/game/falling.ts `FALL_GATE`).
+  // the fall gate itself (lib/game/falling.ts `FALL_GATE`).
   await freezeOnTheRing(page, fromExeSpeed(200))
   const look = await lookAtTheRing(page)
   // exe: effects/parameters.md, row 5, stage F — colour 7,7,7, so this is the

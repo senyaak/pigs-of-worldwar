@@ -46,10 +46,10 @@ export interface MeleeWeapon {
    *
    * **In the exe's own speed units, a distance a FRAME**, so it reaches the
    * engine through `fromExeSpeed` like every other speed here: a bayonet's 75
-   * is 1875 a second, which is five twelfths of a grenade at its core and five
-   * eighths of a mine (lib/game/blast.ts). The cattle prod's 200 is exactly
-   * `FLING_CAP`, so the hardest swing in the game throws a body as far as TNT
-   * does — which is the reading agreeing with itself.
+   * is 1875 a second. The cattle prod's 200 is the hardest swing. A blast
+   * throws on another scale, its row's force over the pig's mass
+   * (lib/game/blast.ts `flingSpeed`): 86.7 for a grenade at its core, 130 for
+   * a mine, 173 for TNT.
    *
    * It is LIVE now (lib/game/strikes.ts). It used to say "decoded and not
    * applied", from back when only the acting pig had a state to be pushed on;
