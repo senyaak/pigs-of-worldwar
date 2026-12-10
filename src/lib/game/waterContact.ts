@@ -27,17 +27,13 @@ export type Moving = Pick<Shot | Lobbed, 'vx' | 'vy' | 'vz'>
  * не взрываться". `0x437bfb` is the arm, gated on `0x4A6FA0(x, z)` — the map's
  * water test, tile flag **0x20** plus the art's own texel mask through
  * `[0x538128]`, which is the same pair `lib/game/watermask.ts` already builds.
- * Inside it:
- *
- * ```
- * 437c8c  cmp ax,96h                  ; [contact+0x14] against 150
- * 437c90  jb  0x437CCE                ; under it -> DOUSE
- * 437c9d  ...or kind 0x0C..0x17, 0x2C..0x2E, or [proj+0xA2] of 3 or 4
- * 437ccе  Sound::Play(0x19, 0x50, 0x5F + (rand & 0x1F))   ; 25 is FT_WATER
- * 437d26  0x487AD0(x, z, 0x0E, ...)   ; the splash effect
- * 437d34  [proj+0x84] = 1             ; the QUIET flag
- * 437d4b  0x4A9E50 ; 0x4A9EE0         ; ...and out of the world
- * ```
+ * Inside it (weapons/fire/water-douse.md), a contact speed under 150 DOUSES
+ * the projectile (0x437c8c, 0x437c90), and so does any speed for kinds
+ * 0x0C..0x17 and 0x2C..0x2E and for a projectile in mode 3 or 4 (0x437c9d,
+ * 0x437cbc). The douse plays sound 25, FT_WATER, at volume 0x50 and a pitch
+ * of 0x5F plus a random 0..31 (0x437cee); makes the splash effect, 0x0E
+ * (0x437d26); raises the projectile's QUIET flag (0x437d34); and takes it out
+ * of the world (0x437d4b).
  *
  * **`[contact+0x14]` is the TOTAL speed, and it is transcribed.** `0x4377d0` is
  * the projectile's `OnHitLandscape(contact)` — vtable slot **+0x50**, called from

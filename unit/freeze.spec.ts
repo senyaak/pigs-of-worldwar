@@ -135,6 +135,7 @@ const at = (over: Partial<Situation> = {}): Situation => ({
   charging: false,
   steering: false,
   armed: false,
+  looking: false,
   sighting: false,
   ...over
 })

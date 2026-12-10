@@ -9,18 +9,13 @@
 // blast looked like a crate and neither looked like anything.
 //
 // `0x48bff0(base)` is the big one. It reads eight parameters and builds a
-// CHILD effect that is not a normal particle effect at all:
-//
-// ```
-// 48c010  param(base+0)                ; the gate, AND the count
-// 48c022  [0x537dec] = 1               ; the child gets ONE ordinary particle
-// 48c059  child = new Effect(id 0x1a)  ; at the parent's own position
-// 48c08b  [child+0x6e] = param(base+0) ; …but its own array of THIS many
-// 48c0a0  [child+0x70] = malloc(n*20)  ; twenty bytes each
-// 48c10b  0x489740(p4, p5, p6, colour(p1,p2,p3), 0, 0)
-// 48c118  [child+0x76] = 5             ; the age step: 100/5 = TWENTY frames
-// 48c12b  [child+0x7e] = param(base+7) ; what scales the sprite
-// ```
+// CHILD effect that is not a normal particle effect at all (effects/cloud.md):
+// the first parameter is both its gate and its count (0x48c010); the child,
+// effect id 0x1a at the parent's own position, gets ONE ordinary particle
+// (0x48c022, 0x48c059) but also an array of its own, that many records of
+// twenty bytes each (0x48c08b, 0x48c0a0), filled from parameters 4..6 and a
+// colour made of parameters 1..3 (0x48c10b); its age steps by 5, so it lives
+// TWENTY frames (0x48c118); and parameter 7 scales the sprite (0x48c12b).
 //
 // A twenty-byte record is a light particle — position at `+0`/`+2`/`+4`,
 // velocity at `+8`/`+0xa`/`+0xc`, a colour word at `+0x10` and one byte of

@@ -43,12 +43,8 @@ import { HULL_SHAPES, vehicleKind } from './vehicles'
  * collider anywhere in the original.
  *
  * What a body's shape actually is comes off the type-keyed table at 0x4a90cc,
- * entered at 0x4a8ece with `type - 0x1357`. Slot 0 is the pig:
- *
- * ```
- * 4a8f02  edx = 2        ; shape kind 2 -- a sphere
- * 4a8f07  esi = 0xAA     ; ...of radius 170
- * ```
+ * entered at 0x4a8ece with `type - 0x1357`. Slot 0 is the pig: shape kind 2,
+ * a sphere (0x4a8f02), of radius 170 (0x4a8f07) (movement/collision-box.md).
  *
  * The same table's slot 7 gives the blast effect the radius 35 this engine
  * already uses (`weapons/fire.md`), which is the check that the units are the

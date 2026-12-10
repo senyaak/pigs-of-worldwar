@@ -283,6 +283,9 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   // end of the wait moves it on (`objects/airship-camera.md` § When it hands
   // back, 0x497760; lib/game/strikeCamera.ts).
   core.strikeCamera.clear()
+  // …and so is the one a blast took, after the suicide's cut short has gone
+  // off above: the next turn's camera takes over (lib/game/blastCamera.ts).
+  core.blastCamera.reset()
   // …and a jetpack belongs to the pig that took off on it.
   jetpack.reset()
   // …and a guided missile to the pig that fired it.

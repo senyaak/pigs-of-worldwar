@@ -41,15 +41,15 @@ const TWO_PI_EXE = 6.2831852
 const TO_UNITS = 651.8986469044033
 
 /** The exe's tables at `[0x51C4F8]`: cos at +0, sin at +0x8000. */
-const COS = Array.from({ length: 4096 }, (_, i) => Math.cos((i * TWO_PI_EXE) / 4096))
+export const COS = Array.from({ length: 4096 }, (_, i) => Math.cos((i * TWO_PI_EXE) / 4096))
 const SIN = Array.from({ length: 4096 }, (_, i) => Math.sin((i * TWO_PI_EXE) / 4096))
 
 /** `ftol` 0x4AE390: the rounding field set to 11, so toward zero. */
-const ftol = (v: number): number => Math.trunc(v)
+export const ftol = (v: number): number => Math.trunc(v)
 /** A position kept in a signed word. */
-const word = (v: number): number => (((v + 0x8000) & 0xffff) - 0x8000)
+export const word = (v: number): number => (((v + 0x8000) & 0xffff) - 0x8000)
 /** An angle kept to one turn. */
-const turn = (a: number): number => a & 0xfff
+export const turn = (a: number): number => a & 0xfff
 
 /** Row 9 of the mode table, 0x4D955E, column 0: the distance the camera is
  * pulled to — `[cam+0x7A]` adds nothing, it is 0 when 34 comes into the hand
@@ -116,7 +116,7 @@ const NO_PAD: Pad = { left: false, right: false, up: false, down: false }
 const angleOf = (b: number, a: number): number => (a === 0 && b === 0 ? 0 : turn(ftol(Math.atan2(b, a) * TO_UNITS)))
 
 /** 0x44E8E0: the bearing and the pitch of `to` seen from `from`. */
-const bearingPitch = (from: Spot, to: Spot): { yaw: number; pitch: number } => {
+export const bearingPitch = (from: Spot, to: Spot): { yaw: number; pitch: number } => {
   const dx = to.x - from.x
   const dy = to.y - from.y
   const dz = to.z - from.z
@@ -150,7 +150,7 @@ const rotate = (p: Spot, about: Spot, angle: number, plane: 1 | 2): Spot => {
 
 /** 0x44E800: swing `p` about `about` by `amount` in the vertical plane that
  * runs along `yaw` — into the ground plane's frame, round, and back. */
-const swing = (p: Spot, about: Spot, yaw: number, amount: number): Spot =>
+export const swing = (p: Spot, about: Spot, yaw: number, amount: number): Spot =>
   rotate(rotate(rotate(p, about, -yaw, 1), about, amount, 2), about, yaw, 1)
 
 /** 0x4A0960 for mode 9: a third of the error against `TARGET_RANGE` along

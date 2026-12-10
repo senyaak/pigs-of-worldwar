@@ -39,7 +39,10 @@ import {
   updateLocomotion
 } from '../src/lib/game/locomotion'
 import type { Intent, LocomotionState } from '../src/lib/game/locomotion'
-import { LOOK_AHEAD, walkBackSpeed, walkSpeed } from '../src/lib/game/movement'
+import { LOOK_AHEAD, WALK_REQUEST, walkBackSpeed, walkSpeed } from '../src/lib/game/movement'
+import { createAnim } from '../src/lib/game/anim'
+import { Effort } from '../src/lib/game/exertion'
+import { Game } from '../src/lib/game/game'
 import { recordFor } from '../src/lib/game/classRecords'
 import { GRUNT_WALK_GRANT, walkGrantFor } from '../src/lib/game/walkGrant'
 import { EJECT_SECONDS, FRAME_SECONDS, RESTITUTION_FREE } from '../src/lib/game/ballistics'
@@ -294,20 +297,27 @@ test('in a wall with ground ahead no higher, the pig runs', { tag: '@nodata' }, 
   expect(across.clip, 'on the level').toBe(ANIM.RUN)
 })
 
-test('only a forward step takes the wall slot; standing or backing does not scramble', { tag: '@nodata' }, () => {
+test('only a forward step scrambles; backing up a wall face stands, backing down it walks', { tag: '@nodata' }, () => {
   // exe: walls.md, 0x46ace5 — a backward step in that branch is zeroed, and a
-  // zero step leaves at 0x46ae16 with no bit raised. Backing uphill: south of
-  // the pig is the higher side of this face.
+  // zero step leaves at 0x46ae14 with no bit raised and no slot written: the pig
+  // stands. Backing uphill: south of the pig is the higher side of this face, and
+  // the probe goes the request's own way, 32 behind (0x46aa1a, 0x46ab37).
   const rising = terrain((_x, z) => Math.max(0, -z) * 2, () => ({ type: 0x80, slip: 0 }))
   const back = createLocomotion(rising, 0, -400, NORTH)
-  updateLocomotion(back, rising, { walk: -1, turn: 0, jump: false }, FRAME_SECONDS)
-  expect(back.clip, 'backing uphill').toBe(ANIM.WALK_BACK)
-  // …and with the higher side ahead of the pig, the request's own sign takes the
-  // probe the other way (0x46ab37), down the hill it is backing down.
+  run(back, rising, { walk: -1 }, 0.4)
+  expect(back.z, 'backing uphill does not move').toBe(-400)
+  expect(back.clip, 'backing uphill stands').toBe(ANIM.IDLE)
+  expect(back.effort, 'no bit raised').toBe(Effort.Still)
+  // A turn on top of it is the turn on the spot it would be with no walk at all.
+  updateLocomotion(back, rising, { walk: -1, turn: 1, jump: false }, FRAME_SECONDS)
+  expect(back.clip, 'backing uphill, turning').toBe(ANIM.TURN)
+  // …and with the higher side ahead of the pig, the probe goes down the hill it
+  // is backing down: no slot, the plain backward walk (0x46af18).
   const hill = terrain((_x, z) => Math.max(0, z) * 0.5, () => ({ type: 0x80, slip: 0 }))
   const downhill = createLocomotion(hill, 0, 1024, NORTH)
   updateLocomotion(downhill, hill, { walk: -1, turn: 0, jump: false }, FRAME_SECONDS)
   expect(downhill.clip, 'backing downhill').toBe(ANIM.WALK_BACK)
+  expect(downhill.z, 'backing downhill moves').toBeCloseTo(1024 - WALK_BACK_SPEED * FRAME_SECONDS, 6)
   const face = wallFace()
   const still = createLocomotion(face, 0, 1024 + 40, NORTH)
   updateLocomotion(still, face, { walk: 0, turn: 0, jump: false }, FRAME_SECONDS)
@@ -348,6 +358,67 @@ test('held at the base by the wall envelope, the pig scrambles on open ground to
   expect(cliff.walkable(s.x, s.z), 'on open ground').toBe(true)
   updateLocomotion(s, cliff, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
   expect(s.clip).toBe(ANIM.SCRAMBLE)
+})
+
+test('a step in the wall slot is 4 a frame, whatever the class or the wound', { tag: '@nodata' }, () => {
+  // exe: movement/walls.md, 0x46acee — `mov ebx,4` caps the step in the slot, and
+  // `test al,al / jne` at 0x46ad09 jumps past the class scale (0x46ad0d) and the
+  // wound (0x46ad38) for a step in it.
+  const face = wallFace()
+  const frames = 5
+  const crawled = (grant: 13 | 15, wounded: 0 | 2): number => {
+    const s = createLocomotion(face, 0, 1024 + 40, NORTH)
+    s.walkGrant = grant
+    s.wounded = wounded
+    run(s, face, { walk: 1 }, frames * FRAME_SECONDS)
+    expect(s.clip, 'in the slot').toBe(ANIM.SCRAMBLE)
+    return s.z - (1024 + 40)
+  }
+  // exe: movement/walk-speed.md, the class table at 0x4d02e0 — 13 for a grunt, 15
+  // for class 4; both crawl the same 4.
+  expect(crawled(13, 0)).toBeCloseTo(4 * frames, 6)
+  expect(crawled(15, 0)).toBeCloseTo(4 * frames, 6)
+  // …and a pig on 10 points or under, which walks a third on open ground
+  // (0x46ad3b), crawls the same 4.
+  expect(crawled(13, 2)).toBeCloseTo(4 * frames, 6)
+  // The computer's request (1..64, walk-speed.md, 0x492d70..0x492d81) under 4 is
+  // its own: 2 of 64 is 2 a frame.
+  const slow = createLocomotion(face, 0, 1024 + 40, NORTH)
+  run(slow, face, { walk: 2 / WALK_REQUEST }, frames * FRAME_SECONDS)
+  expect(slow.z - (1024 + 40)).toBeCloseTo(2 * frames, 6)
+})
+
+test("the Scramble's legs go by the distance: the slot's step over 4", { tag: '@nodata' }, () => {
+  // exe: movement/clips.md and walk-speed.md, 0x46C55F..0x46C573 — `cursor +=
+  // [pig+0x84] · step / 4` (`sar eax,2` at 0x46c570), where a frame at rate 1
+  // adds `[pig+0x84]` (damage/dying-body.md, 0x440E64..0x440E71). The capped 4
+  // is the clip's own rate; a step of 2 is half of it.
+  const face = wallFace()
+  const full = createLocomotion(face, 0, 1024 + 40, NORTH)
+  updateLocomotion(full, face, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
+  expect(full.clip).toBe(ANIM.SCRAMBLE)
+  expect(full.clipRate).toBe(1)
+  const slow = createLocomotion(face, 0, 1024 + 40, NORTH)
+  updateLocomotion(slow, face, { walk: 2 / WALK_REQUEST, turn: 0, jump: false }, FRAME_SECONDS)
+  expect(slow.clip).toBe(ANIM.SCRAMBLE)
+  expect(slow.clipRate).toBe(2 / 4)
+  // Every other clip keeps its own rate.
+  const flat = terrain(() => 0)
+  const runner = createLocomotion(flat, 0, 0, NORTH)
+  updateLocomotion(runner, flat, { walk: 2 / WALK_REQUEST, turn: 0, jump: false }, FRAME_SECONDS)
+  expect(runner.clip).toBe(ANIM.RUN)
+  expect(runner.clipRate).toBe(1)
+  // …and the rate is what the cursor runs at: half a frame's worth of clip.
+  const game = new Game({ players: [{ name: 'A', pigNames: ['one'] }], spawns: [{ x: 0, z: 0, heading: 0, pigClass: 0 }] })
+  const pig = game.players[0].pigs[0]
+  const anim = createAnim([])
+  anim.setClip(pig, slow.clip)
+  anim.pace(pig, slow.clipRate)
+  anim.update(FRAME_SECONDS)
+  expect(anim.wornBy(pig).elapsed).toBeCloseTo(FRAME_SECONDS / 2, 9)
+  // The pace is this frame's only: the next runs at the clip's own rate.
+  anim.update(FRAME_SECONDS)
+  expect(anim.wornBy(pig).elapsed).toBeCloseTo(FRAME_SECONDS * 1.5, 9)
 })
 
 test('real water swims: capped at 16 a frame, sunk below the surface', { tag: '@nodata' }, () => {

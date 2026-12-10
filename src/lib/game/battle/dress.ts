@@ -151,6 +151,8 @@ export const dressActing = (core: BattleCore, acting: Pig, weapon: Weapon): void
     idle(core, acting, acting)
   } else {
     anim.setClip(acting, state.loco.clip)
+    // …at the rate its legs say: the Scramble goes by the distance walked.
+    anim.pace(acting, state.loco.clipRate)
   }
 
   // And over the top of it, the arms: the weapon's aiming clip held at the

@@ -8,16 +8,11 @@
 // with nothing standing on it. What a detector sees there instead is `revealed`
 // below.
 //
-// The exe, end to end, and every step of it was read this pass:
-//
-// ```
-// 46bfd9  the pig's own tile, [pig+0x382] == 1        ; on the ground
-// 46c00c  the type byte >> 6 & 1                      ; a mine is here
-// 46c048  Map::SampleHeight(x, z)                     ; the tile's GROUND
-// 46c072  Sound::Play(0x28, 100, 100)                 ; 40 is L_MINETR
-// 46c0e3  Projectile(0x1AD or 0x1AC, at the tile)     ; 429 / 428 -- the BLAST
-// 46c169  Map::SetMine(col, row, 0, 0)                ; ...and the bit is CLEARED
-// ```
+// The exe, end to end, and every step of it was read this pass
+// (weapons/mines/tread.md): a pig standing on the ground (0x46bfd9) whose own
+// tile has the mine bit (0x46c00c) takes the height of that tile's ground
+// (0x46c048), plays sound 40, L_MINETR (0x46c072), spawns projectile 429 or
+// 428, the blast, at the tile (0x46c0e3), and clears the bit (0x46c169).
 //
 // So a mine is ONE-SHOT, it goes off at the TILE'S CENTRE rather than under the
 // foot that found it, and what it spawns is an ordinary projectile with no arming
@@ -68,14 +63,11 @@
 // five tests clear it: off the ground, **a pig within the row's own radius**
 // (field +0x00 = 512, one whole tile — 0x436f9c, 0x4370c5), **the tile
 // already mined** (0x4371ee), the AP flavour already there (0x437266), and
-// water (0x4372cf). The refusal branch (0x4374e4) is not a shrug:
-//
-// ```
-// 437596  Sound::Play(0x28)      ; the L_MINETR click
-// 43759d  [proj+0xb4] = 1        ; STATE 1 -- the fuse, byte for byte what
-// 4375a7  [proj+0xa8] = 0        ; ...the EXPLOSIVE arm writes at 0x4369e3
-// 4375b8  0x49EC20(proj)         ; and the camera cuts to it
-// ```
+// water (0x4372cf). The refusal branch (0x4374e4) is not a shrug
+// (weapons/mines/plant-pass.md): it plays the L_MINETR click (0x437596), puts
+// the mine in state 1, the fuse, with its counter zeroed (0x43759d, 0x4375a7)
+// — the same as the EXPLOSIVE arm does at 0x4369e3 — and the camera cuts to it
+// (0x4375b8).
 //
 // 25 frames later its destructor runs, and the table at 0x435a6c sends rows
 // 38/39 to the SAME handlers as the trodden 40/41. So it blows on its own
