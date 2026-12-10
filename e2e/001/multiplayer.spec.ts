@@ -17,7 +17,7 @@ import { FAMILY_HEALTH } from '../../src/lib/game/health'
 import { FAMILY_KIT } from '../../src/lib/game/kits'
 import { expect, leaveBattle, test } from '../app'
 import { tap } from '../controller'
-import { FIRST_ARMY, choose, labels, lightBar, selection } from '../menu'
+import { FIRST_ARMY, choose, doubleClick, labels, lightBar, opens, selection } from '../menu'
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -70,6 +70,22 @@ const rowBox = (page: Page, row: number): Promise<Box> =>
     const box = layout.text.rows[i]
     return { x: box.x, y: box.y, width: Math.min(box.width, 536 - box.x), height: 16 }
   }, row)
+
+/** The middle of item box `row` on the page, for the pointer: the canvas is
+ * laid out `object-fit: contain`, so the letterbox comes off first
+ * (ui/mouseRows.ts). */
+const rowOnPage = async (page: Page, row: number): Promise<{ x: number; y: number }> => {
+  const box = await rowBox(page, row)
+  return page.evaluate((b) => {
+    const canvas = document.getElementById('mp-screen') as HTMLCanvasElement
+    const rect = canvas.getBoundingClientRect()
+    const scale = Math.min(rect.width / canvas.width, rect.height / canvas.height)
+    return {
+      x: rect.left + (rect.width - canvas.width * scale) / 2 + (b.x + b.width / 2) * scale,
+      y: rect.top + (rect.height - canvas.height * scale) / 2 + (b.y + b.height / 2) * scale
+    }
+  }, box)
+}
 
 /** The whole screen. */
 const SCREEN: Box = { x: 0, y: 0, width: 640, height: 480 }
@@ -196,16 +212,7 @@ test('the mouse works the screen: hovering lights DONE, a click opens the battle
 
   // The pointer on DONE's box walks the light there a row a tick, and a click
   // on the lit row chooses it (ui/mouseRows.ts, docs/facts/menu.md).
-  const box = await rowBox(page, 4)
-  const at = await page.evaluate((b) => {
-    const canvas = document.getElementById('mp-screen') as HTMLCanvasElement
-    const rect = canvas.getBoundingClientRect()
-    const scale = Math.min(rect.width / canvas.width, rect.height / canvas.height)
-    return {
-      x: rect.left + (rect.width - canvas.width * scale) / 2 + (b.x + b.width / 2) * scale,
-      y: rect.top + (rect.height - canvas.height * scale) / 2 + (b.y + b.height / 2) * scale
-    }
-  }, box)
+  const at = await rowOnPage(page, 4)
   await page.mouse.move(at.x - 3, at.y)
   await page.mouse.move(at.x, at.y)
   await expect.poll(() => selection(page, 'multiPlayer')).toBe(4)
@@ -213,6 +220,32 @@ test('the mouse works the screen: hovering lights DONE, a click opens the battle
   await expect(page.locator('#battle')).toBeVisible()
   await page.mouse.move(0, 0)
 
+  await leaveBattle(page)
+  await expect(page.locator('#menu')).toBeVisible()
+  expect(app.errors()).toEqual([])
+})
+
+test('a double click on DONE opens one battle', async ({ app }) => {
+  const { page } = app
+  await open(page)
+  await lightBar(page, 'DONE', 'multiPlayer')
+
+  // The pointer rests on the lit row first, so the first press chooses it on
+  // the next tick instead of walking the light there.
+  const at = await rowOnPage(page, 4)
+  await page.mouse.move(at.x - 3, at.y)
+  await page.mouse.move(at.x, at.y)
+  await expect.poll(() => selection(page, 'multiPlayer')).toBe(4)
+  const before = await opens(page)
+
+  await doubleClick(page, at)
+  await expect(page.locator('#battle')).toBeVisible({ timeout: 15_000 })
+  // exe: pigmap/notes.md, 0x42C5A0 — a battle is launched by navigating to
+  // the frontend's exit door, which the navigate arm moves away from no more
+  // and where the frontend loop exits. One choice, one battle.
+  expect(await opens(page), 'battles the double click began').toBe(before + 1)
+
+  await page.mouse.move(0, 0)
   await leaveBattle(page)
   await expect(page.locator('#menu')).toBeVisible()
   expect(app.errors()).toEqual([])

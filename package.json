@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "boundaries": "node scripts/boundaries.mjs",
     "catches": "node scripts/catches.mjs",
+    "listings": "node scripts/listings.mjs",
     "links": "node .claude/fleet/links.mjs",
     "e2e:locked": "node scripts/e2e-lock.mjs",
     "test:unit": "playwright test --project=unit --project=weapons",
