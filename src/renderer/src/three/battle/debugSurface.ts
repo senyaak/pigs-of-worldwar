@@ -60,7 +60,6 @@ export const exposeDebug = (core: SceneCore): void => {
   exposeBattleDebug({
     game,
     query,
-    obstruction: engine.obstacles,
     squad,
     dropIn,
     props,

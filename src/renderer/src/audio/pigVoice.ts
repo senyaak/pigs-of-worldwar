@@ -48,6 +48,8 @@ import { Rotation, freshRotations, nextLine } from '../../../lib/game/voiceRotat
 import type { VoiceRotations } from '../../../lib/game/voiceRotations'
 import type { PigId } from '../../../lib/game/events'
 import { reportFailure } from '../failures/report'
+import { createPigLines } from './pigLines'
+import type { PigLine, PigLineGates } from './pigLines'
 
 /** What a pig speaks where nothing says otherwise — the British row. */
 const DEFAULT_LANGUAGE = SKIN_SPEECH[0]
@@ -135,10 +137,14 @@ export interface PigVoice {
   spoken(): string[]
   /** Whether a line is still going. The SHOT waits for it (lib/game/shot.ts). */
   saying(): boolean
-  /** The pigs with a line of their own still going — the exe's speech handle
-   * `[pig+0x24]`, held from the line's start (0x43C059) to its end
-   * (0x43DE26), which is what flaps a pig's lips (lib/game/face/roll.ts). */
+  /** The pig with a line of its own still going, at most one — the exe's
+   * speech handle `[pig+0x24]`, held from the line's start (0x43C059) to its
+   * end or its cut (0x43DE26), which is what flaps a pig's lips
+   * (lib/game/face/roll.ts). */
   speakers(): ReadonlySet<PigId>
+  /** SPEECH turned off in the pause: the pig line up is cut short
+   * (0x43C270([mgr+0x148]) at 0x492406), and a shot it held goes. */
+  speechOff(): void
   dispose(): void
 }
 
@@ -169,8 +175,15 @@ export function voiceFile(
  * `seeded` is where each pig stands in its lines as the battle opens — the
  * campaign's own pigs off the save; a pig it does not name starts fresh, as
  * `Pig::Init` leaves a slot (lib/game/voiceRotations.ts).
+ *
+ * `gates` say whether the sergeant or the training instructor is talking and
+ * whether SPEECH is on: no pig line starts under him or with SPEECH off
+ * (audio/pigLines.ts).
  */
-export function createPigVoice(seeded: ReadonlyMap<PigId, VoiceRotations> = new Map()): PigVoice {
+export function createPigVoice(
+  seeded: ReadonlyMap<PigId, VoiceRotations>,
+  gates: PigLineGates
+): PigVoice {
   const buffers = new Map<string, AudioBuffer | null>()
   const heard: string[] = []
   /** `[slot+4..+6]`, one set a PIG: the turn's over two, the attack's and the
@@ -189,31 +202,37 @@ export function createPigVoice(seeded: ReadonlyMap<PigId, VoiceRotations> = new 
   let disposed = false
 
   /**
-   * How many lines are in the air — what the SHOT waits for. Play: "надо ждать
-   * пока свинья договорит фразу, только потом стрелять." Counted rather than
-   * timed, because the file's own length is the answer and it is different for
-   * every line (0.2 s to 5.7 s over the shipped set).
+   * The ONE pig line up — what the SHOT waits for and whose lips move. Play:
+   * "надо ждать пока свинья договорит фразу, только потом стрелять." Held
+   * until the file ends rather than timed, because the file's own length is
+   * the answer and it is different for every line (0.2 s to 5.7 s over the
+   * shipped set).
    *
-   * It is raised the moment the line is ASKED for, not when the buffer is
-   * ready: a file still loading is a pig about to speak, and letting the shot
+   * It is up the moment the line is ASKED for, not when the buffer is ready:
+   * a file still loading is a pig about to speak, and letting the shot
    * through in that window is the very race this closes.
+   *
+   * One at a time, as the exe's manager has it: a new pig line cuts the one
+   * up, and none starts under the sergeant's or with SPEECH off
+   * (audio/pigLines.ts).
    */
-  let saying = 0
-  /** …and the same count, pig by pig: whose lips are moving. */
-  const talking = new Map<PigId, number>()
-  /** A line is over, or never got going: one fewer in the air. */
-  const ended = (pig: PigId): void => {
-    saying = Math.max(0, saying - 1)
-    const left = (talking.get(pig) ?? 0) - 1
-    if (left > 0) talking.set(pig, left)
-    else talking.delete(pig)
+  const lines = createPigLines(gates)
+  /** What is sounding for each line that got going. */
+  const sounding = new Map<PigLine, AudioBufferSourceNode>()
+  /** Cut `line` short: stopped if it got going, never started if not. */
+  const cut = (line: PigLine): void => {
+    const going = sounding.get(line)
+    sounding.delete(line)
+    if (going) going.stop()
   }
 
-  const start = (path: string, pig: PigId): void => {
+  const start = (path: string, line: PigLine): void => {
+    // Cut while its file loaded: a newer line has the manager now.
+    if (!lines.current(line)) return
     const ctx = context()
     const buffer = buffers.get(path)
     if (!ctx || !buffer || disposed) {
-      ended(pig)
+      lines.end(line)
       return
     }
     // Through the pause-aware wake (audio/bank.ts): a cue must not un-mute a pause.
@@ -221,7 +240,11 @@ export function createPigVoice(seeded: ReadonlyMap<PigId, VoiceRotations> = new 
     const playing = ctx.createBufferSource()
     playing.buffer = buffer
     playing.connect(speechOut() ?? ctx.destination)
-    playing.onended = (): void => ended(pig)
+    playing.onended = (): void => {
+      sounding.delete(line)
+      lines.end(line)
+    }
+    sounding.set(line, playing)
     playing.start()
   }
 
@@ -245,13 +268,22 @@ export function createPigVoice(seeded: ReadonlyMap<PigId, VoiceRotations> = new 
     }
   }
 
-  /** Ask for one file: counted as speech from the ASK, loaded if new. */
+  /**
+   * Ask for one file: refused under the sergeant's line or with SPEECH off,
+   * and otherwise the current line from the ASK, cutting the pig line before
+   * it, loaded if new.
+   * The caller has stepped the rotation already, refused or not: none of the
+   * exe's four callers reads what 0x43AF70 returns (`speech/line-handle.md`,
+   * 0x469449, 0x4694A1, 0x46F94C, 0x472570).
+   */
   const speak = (path: string, pig: PigId): void => {
+    const asked = lines.ask(pig)
+    if (!asked) return
+    if (asked.cut) cut(asked.cut)
     heard.push(path)
-    saying++
-    talking.set(pig, (talking.get(pig) ?? 0) + 1)
-    if (buffers.has(path)) start(path, pig)
-    else void load(path).then(() => start(path, pig))
+    const { line } = asked
+    if (buffers.has(path)) start(path, line)
+    else void load(path).then(() => start(path, line))
   }
 
   return {
@@ -270,12 +302,19 @@ export function createPigVoice(seeded: ReadonlyMap<PigId, VoiceRotations> = new 
     },
     rotations: (pig) => ({ ...rotationsOf(pig) }),
     spoken: () => [...heard],
-    saying: () => saying > 0,
-    speakers: () => new Set(talking.keys()),
+    saying: () => lines.speaker() !== null,
+    speakers: () => {
+      const pig = lines.speaker()
+      return new Set(pig === null ? [] : [pig])
+    },
+    speechOff() {
+      const up = lines.cut()
+      if (up) cut(up)
+    },
     dispose() {
       disposed = true
-      saying = 0
-      talking.clear()
+      lines.clear()
+      sounding.clear()
       buffers.clear()
     }
   }

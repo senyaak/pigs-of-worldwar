@@ -281,7 +281,9 @@ export const start = async (
   state.sound = createBattleSound(bus, {
     nations: squads.map((squad) => squad.nation),
     training: isTrainingGround(name),
-    rotations
+    rotations,
+    // A pig says nothing over the instructor (audio/pigLines.ts).
+    instructor: () => speech.saying() !== 0
   })
   // The instructor is a listener like any other. A crate the SCRIPT has just
   // put on the map is the half of the tutorial that says where to go next,

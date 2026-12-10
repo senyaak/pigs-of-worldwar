@@ -199,7 +199,7 @@ test.describe('R1 it touches things at the exe\'s heights', () => {
     expect(hullContacts(one.field, pigAt(-290), 7, shape, ahead).pigs).toEqual([])
     // A crate (its record's box): on the ground touched, 290 up not.
     const crate = (bottom: number): Obstacle => ({
-      id: 2, x: 0, z: 352 + 40, top: bottom - 64, bottom, halfX: 64, halfZ: 64, turn: 0, sloped: false, surface: null
+      id: 2, x: 0, z: 352 + 40, top: bottom - 64, bottom, halfX: 64, halfZ: 64, turn: 0, sloped: false
     })
     expect(hullContacts(one.field, { ...NONE, crates: [crate(0)] }, 7, shape, ahead).touched).toBe(true)
     expect(hullContacts(one.field, { ...NONE, crates: [crate(-290)] }, 7, shape, ahead).touched).toBe(false)

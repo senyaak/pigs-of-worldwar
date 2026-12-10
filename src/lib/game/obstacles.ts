@@ -31,7 +31,6 @@ import { isRamp, isWalkway } from './ramps'
 import { MODEL_SCALE } from './scale'
 import { isSpawnMarker } from './spawns'
 import { HEIGHT_SCALE, fromExeY } from './terrain'
-import { surfaceOf } from './underfoot'
 import { HULL_SHAPES, vehicleKind } from './vehicles'
 
 /**
@@ -212,11 +211,6 @@ export interface Obstacle {
    */
   sloped: boolean
   /**
-   * What this face SOUNDS like, as a terrain type — or null for "ask the
-   * ground", which is every record but a bridge (lib/game/underfoot.ts).
-   */
-  surface: number | null
-  /**
    * A VEHICLE's body, and how it leans: its pitch and roll after the yaw
    * (lib/game/hullFrame.ts), so the box is turned AND leaned as the hull is
    * (`vehicleBodyOf`). Absent on every other record, whose box stands upright.
@@ -263,16 +257,6 @@ export interface Obstruction {
    */
   stopper(x: number, y: number, z: number): number | null
   /**
-   * What the pig's feet are ON, as a terrain type, where that is one of OUR
-   * faces and it has a material of its own — null everywhere else, and the
-   * landscape's own tile answers instead (lib/game/underfoot.ts).
-   *
-   * The test is `standing`'s, not `standOn`'s: the face has to come back LEVEL
-   * with the feet. A deck the pig is falling past is not what it is standing
-   * on, and neither is the one under a ramp it is climbing.
-   */
-  underfoot(x: number, z: number, footY: number): number | null
-  /**
    * The top a FALLING body comes down on here — `standOn`'s with no reach, the
    * highest face at or below the feet — with which way that face looks and
    * whether it is a BUILDING's, or null for none.
@@ -302,7 +286,6 @@ export const NO_OBSTACLES: Obstruction = {
   blocks: () => false,
   solid: () => false,
   stopper: () => null,
-  underfoot: () => null,
   roof: () => null
 }
 
@@ -423,8 +406,7 @@ export function boxOf(object: MapObject): Obstacle {
     halfX: (across ? object.box.z : object.box.x) / 2,
     halfZ: (across ? object.box.x : object.box.z) / 2,
     turn: modelRotationY(object.yaw),
-    sloped: isRamp(object.name),
-    surface: surfaceOf(object.name)
+    sloped: isRamp(object.name)
   }
 }
 
@@ -780,12 +762,6 @@ export class ObstacleField implements Obstruction {
     return { top: topAt(on, x, z), normal: faceNormal(on), building: this.buildings.has(on.id) }
   }
 
-  underfoot(x: number, z: number, footY: number): number | null {
-    const on = this.highestUnder(x, z, footY, 0)
-    if (on === null) return null
-    return Math.abs(topAt(on, x, z) - footY) < STANDING_ON ? on.surface : null
-  }
-
   blocks(x: number, z: number, footY: number, reach: number): boolean {
     const here = this.near(x, z)
     for (const obstacle of here) {
@@ -933,8 +909,6 @@ export function withPigs(field: Obstruction, pigs: PigBody[], at?: PigBody): Obs
     // A PIG is not a record and has no id, so it can never be the stopper: a
     // bullet is resolved against bodies by its own test (lib/game/bullets.ts).
     stopper: (x, y, z) => field.stopper(x, y, z),
-    // …and a pig is not a surface either: nothing stands on one.
-    underfoot: (x, z, footY) => field.underfoot(x, z, footY),
     roof: (x, z, footY) => field.roof(x, z, footY)
   }
 }

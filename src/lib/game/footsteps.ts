@@ -25,10 +25,17 @@
 // module says only that a hoof landed, whose it was, and how hard — the bus
 // carries data, never a file name (lib/game/events.ts).
 //
-// The one thing the tile cannot answer is a BRIDGE, which the pig is over
-// rather than on. The exe does not ask anything else and the shipped maps
-// carry no wooden tile at all, so a deck sounding like a deck is the remake's
-// own line — the whole of it is `lib/game/underfoot.ts`.
+// The ground is the TILE's and nothing else's: the routine reads the pig's
+// tile and its feet-down flag, and nothing between its switch and the puff
+// asks the surface again (`effects/hoof-puff.md` § The call, 0x475421). Feet
+// held off the landscape — a bridge's deck, a roof, the air — take the
+// switch's default arm, stone's sound and no puff (0x4750e0). So a bridge has
+// no sound of its own: low over its bank it steps as the tile under it, and up
+// on its span as stone.
+//
+// And not every step is made. A pig that is not the acting one, turning on the
+// spot in clip 4, leaves the routine at its first test: no sound and no puff
+// (0x47503d..0x475049).
 //
 // WHERE the hoof is goes on the event too, because the exe puts both the sound
 // and the puff a step throws there (lib/game/hoofPuff.ts): hoof 1 is bone 11
@@ -42,7 +49,7 @@ import type { ClipTiming } from './clips'
 import type { Emit } from './events'
 import type { Pig } from './game'
 import { createKeyCursor } from './keyFrames'
-import type { Obstruction } from './obstacles'
+import { ANIM, feetDownAt, inWater } from './locomotion'
 import type { Point, Pose } from './pose'
 import type { TerrainQuery } from './terrain'
 
@@ -169,8 +176,9 @@ interface Parts {
   anim: Anim
   clips: ClipTiming[]
   query: TerrainQuery
-  /** What is under the hoof when the ground is not: a bridge. */
-  obstruction: Obstruction
+  /** The pig whose turn it is, `[[game+0x4FC]+0x10]`: the one a turn on the
+   * spot still steps for. */
+  acting: () => Pig
   /** Where the hooves are (lib/game/pose.ts). */
   pose: Pose
 }
@@ -198,23 +206,44 @@ export const hoofAt = (pose: Pose, pig: Pig, foot: Footfall['foot']): Point => {
 }
 
 /**
- * WHAT this hoof landed on, in the tile's own alphabet: the deck the pig is
- * standing on where there is one, and the tile it is over otherwise.
+ * The switch's DEFAULT arm: no tile type of its own, so stone's sound
+ * (`SURFACE_DEFAULT`) and effect 0x2D, which throws no cloud
+ * (`effects/hoof-puff.md` § Which id each ground gives). It is what the
+ * routine takes with the feet up (0x4750e0) and past type 11 (0x4750e9) —
+ * and what `tileType` answers off the map.
+ */
+export const DEFAULT_ARM = -1
+
+/**
+ * WHAT this hoof landed on, in the tile's own alphabet: the tile the pig is
+ * over, read only with its feet DOWN — within 32 of the landscape, the flag the
+ * routine tests before its switch (`[pig+0x382]`, 0x4750cd..0x4750e0,
+ * `anim/audio-events.md`). A deck, a roof or the air holds them up, and the
+ * step takes the default arm.
+ *
+ * A SWIMMER's feet are down: the exe's swimming is the feet down on a wet tile
+ * (`anim/standing-arm.md`, 0x46F268..0x46F338). The remake floats a swimmer off
+ * the water's surface (`restingY`), so the feet are asked of the water first.
  *
  * Positional, so it answers for every pig on the map and not only the one
- * being driven — the acting pig's `swimming` flag is the same question asked
- * once a frame, and a footfall can come off a clip any pig is wearing.
+ * being driven: a footfall can come off a clip any pig is wearing.
  */
-export const surfaceUnder = (
-  query: TerrainQuery,
-  obstruction: Obstruction,
-  pig: Pig
-): number =>
-  obstruction.underfoot(pig.position.x, pig.position.z, pig.position.y) ??
-  query.tileType(pig.position.x, pig.position.z)
+export const surfaceUnder = (query: TerrainQuery, pig: Pig): number => {
+  const { x, y, z } = pig.position
+  const down = inWater(query, x, z, y) || feetDownAt(query, x, y, z)
+  return down ? query.tileType(x, z) : DEFAULT_ARM
+}
+
+/**
+ * Whether the routine makes this pig's step at all: not for a pig that is not
+ * the acting one while it wears clip 4, turning on the spot (`[pig+0x36C] == 4`,
+ * 0x47503d..0x475049 → 0x4754a0, `effects/hoof-puff.md` § The call).
+ */
+export const stepsFor = (pig: Pig, acting: Pig, clip: number | null): boolean =>
+  pig.id === acting.id || clip !== ANIM.TURN
 
 export function createFootsteps(
-  { pigs, anim, clips, query, obstruction, pose }: Parts,
+  { pigs, anim, clips, query, acting, pose }: Parts,
   emit: Emit
 ): Footsteps {
   const cursor = createKeyCursor(anim, clips, footfallsOf)
@@ -222,7 +251,8 @@ export function createFootsteps(
   const step = (pig: Pig): void => {
     const falls = cursor.crossed(pig)
     if (!falls.length) return
-    const surface = surfaceUnder(query, obstruction, pig)
+    if (!stepsFor(pig, acting(), anim.wornBy(pig).index)) return
+    const surface = surfaceUnder(query, pig)
     for (const fall of falls) {
       emit({
         kind: 'stepped',

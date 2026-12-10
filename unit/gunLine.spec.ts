@@ -70,8 +70,7 @@ const box = (z: number): Obstacle => ({
   halfX: 100,
   halfZ: 50,
   turn: 0,
-  sloped: false,
-  surface: null
+  sloped: false
 })
 
 /** The brain's world for the line: flat cells, these boxes, these pigs, and
