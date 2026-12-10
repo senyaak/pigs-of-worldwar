@@ -35,11 +35,8 @@ inert skills, 16, 31, 32 and 34 come in crates on campaign maps. The artillery
 campaign map places. 49 is skirmish only.
 
 **What the coverage survey turned up beside it** (a read of every spec in
-`unit/` and `e2e/` against the 36 carried skills), worth picking off in that
-order:
+`unit/` and `e2e/` against the 36 carried skills), still open:
 
-- **weapon SOUND is asserted for exactly one skill**, 29 (`e2e/002/bazooka`).
-  `BARREL_SOUND[6]` and the new `[28]` are unpinned.
 - **the AI prices only 3, 7, 11, 19 and 37.** Nothing prices a gas, a mine, a
   heal, a steal or a mortar — and the mortar's is the pitch bisection this
   session added, which is the newest of them.

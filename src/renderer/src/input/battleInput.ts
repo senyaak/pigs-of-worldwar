@@ -166,6 +166,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     steering: false,
     armed: false,
     sights: false,
+    wet: false,
     computerTurn: false
   }
 
@@ -303,6 +304,10 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
       case 'openInventory': {
         // R opens what the pig is carrying — plus what it can always do. It
         // drives in from the right, with a noise.
+        // …but not for a pig standing in the water: the opening asks 0x468B90,
+        // which refuses `[pig+0x384]` above 0 (0x492A29, `turns/kept-turn.md`
+        // § The skill menu opens again; lib/game/battle/view.ts `wet`).
+        if (host.battle()?.situation().wet === true) return
         const offered = choosable()
         if (game && host.skills.toggle(offered)) {
           // What is in the FIRST cell goes with it: the training ground's script

@@ -156,8 +156,10 @@ export const drivePig = (
   // strand the sequence that is holding the turn open.
   //
   // A WEAPON, and only a weapon: SKIP TURN and its neighbours go in the hands
-  // the same way but are not something a pig could drop in the water, and
-  // taking one away mid-swim would leave the turn unendable.
+  // the same way but are not something a pig could drop in the water. None of
+  // them answers FIRE while the pig is in it — `Pig::MayAct` refuses every
+  // press there (0x467A88, lib/game/battle/firing.ts) — but one kept in hand
+  // is used the moment the pig is out.
   const armed = ['melee', 'gun', 'lob', 'charge'].includes(weaponLayer(acting.holding))
   if (state.loco.swimming && armed && !committed(core)) acting.holding = null
   // A pig going THROUGH a door is not being driven and is still MOVING: the

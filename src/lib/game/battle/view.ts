@@ -89,6 +89,11 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
       state.leaving !== null ||
       state.carry !== null,
     sights: layerSights(weaponLayer(game.currentPig.holding)) && !dropIn.running(),
+    // The skill menu's opening asks 0x468B90, which refuses a pig whose
+    // frames in water `[pig+0x384]` are above 0 (0x492A29,
+    // `turns/kept-turn.md` § The skill menu opens again): the input layer
+    // does not open it then (input/battleInput.ts).
+    wet: core.drowning.soaked(game.currentPig) > 0,
     // The machine is playing: the input layer reads this and drives nothing
     // (input/battleInput.ts). ESCAPE still pauses — it never reaches the
     // rules to begin with.

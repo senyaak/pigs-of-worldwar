@@ -6,12 +6,14 @@
 // `skill - 6`, and every arm that makes a report plays it with
 // `Sound::Play(index, volume, pitch)` — both of the last two percentages of
 // nominal (anim/audio-events.md). Index to file is `Audio/sfxday.srl`'s own
-// order: 36 L_BAZOO, 37 L_FLAME, 38 L_HVYMG, 41 L_MORT, 42 L_PISTOL, 43 L_RIFLE.
+// order: 35 L_ARTIL, 36 L_BAZOO, 37 L_FLAME, 38 L_HVYMG, 41 L_MORT, 42 L_PISTOL,
+// 43 L_RIFLE, 44 L_ROC.
 
 import { test, expect } from '@playwright/test'
 
 import { SILENT } from '../src/renderer/src/audio/bank'
 import type { Bank } from '../src/renderer/src/audio/bank'
+import { BARREL_SOUND } from '../src/renderer/src/audio/battle'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import type { BattleEvent } from '../src/lib/game/events'
 
@@ -72,13 +74,59 @@ test('the GRENADE LAUNCHER is the bazooka’s L_BAZOO', { tag: '@nodata' }, () =
   expect(report(30)).toEqual([{ name: 'L_BAZOO', gain: 1, rate: 1 }])
 })
 
-test('the reports already wired keep their own', { tag: '@nodata' }, () => {
-  // exe: anim/audio-events.md, skill 6's Sound::Play(0x2A, 100, 100) at 0x47a26f; 42 is L_PISTOL
+test('the PISTOL is L_PISTOL, flat', { tag: '@nodata' }, () => {
+  // exe: anim/audio-events.md, weapons/fire/bazooka.md — skill 6's arm 0x47a23a,
+  // Sound::Play(0x2A, 100, 100) at 0x47a26f; 42 is L_PISTOL
   expect(report(6)).toEqual([{ name: 'L_PISTOL', gain: 1, rate: 1 }])
-  // exe: weapons/fire/bazooka.md, skill 29's arm 0x47ae6e — Sound::Play(0x24, 100, 100) at 0x47ae9d
+})
+
+test('the BAZOOKA is L_BAZOO, flat', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/bazooka.md, skill 29's arm 0x47ae6e — Sound::Play(0x24, 100, 100) at 0x47ae9d; 36 is L_BAZOO
   expect(report(29)).toEqual([{ name: 'L_BAZOO', gain: 1, rate: 1 }])
-  // exe: weapons/cluster.md, skill 28's arm — Sound::Play(0x29, 100, 100) at 0x47ade5; 41 is L_MORT
+})
+
+test('the MORTAR is L_MORT, flat', { tag: '@nodata' }, () => {
+  // exe: weapons/cluster.md, skill 28's arm 0x47adb2 — Sound::Play(0x29, 100, 100) at 0x47ade5; 41 is L_MORT
   expect(report(28)).toEqual([{ name: 'L_MORT', gain: 1, rate: 1 }])
+})
+
+test('the GUIDED MISSILE is L_ROC a tenth high, at pitch 110', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles/fire-arms.md, skill 16's arm 0x47AB08 — Sound::Play(0x2C, 100, 0x6E)
+  // at 0x47AB40; 44 is L_ROC
+  expect(report(16)).toEqual([{ name: 'L_ROC', gain: 1, rate: 1.1 }])
+})
+
+test('the HOMING MISSILE is L_ROC a tenth low, at pitch 90', { tag: '@nodata' }, () => {
+  // exe: weapons/missiles/fire-arms.md, skill 34's arm 0x47AFE6 — Sound::Play(0x2C, 100, 0x5A)
+  // at 0x47B01B; 44 is L_ROC
+  expect(report(34)).toEqual([{ name: 'L_ROC', gain: 1, rate: 0.9 }])
+})
+
+test('every BIG_GUN shell but 40 is L_ARTIL, flat', { tag: '@nodata' }, () => {
+  // exe: weapons/artillery.md § The fire arm, weapons/fire/bazooka.md — one arm,
+  // 0x47B456, serves 39, 41, 42, 43 and 44 (the table at 0x47cf8c, `skill - 6`):
+  // Sound::Play(0x23, 100, 100) at 0x47B499; 35 is L_ARTIL
+  for (const skill of [39, 41, 42, 43, 44]) {
+    expect(report(skill), `skill ${skill}`).toEqual([{ name: 'L_ARTIL', gain: 1, rate: 1 }])
+  }
+})
+
+test('…and 40, fired from the arm’s twin, is the same L_ARTIL', { tag: '@nodata' }, () => {
+  // exe: weapons/artillery.md § The fire arm — 40's arm 0x47B521 is 0x47B456's
+  // copy, Sound::Play(0x23, 100, 100) at 0x47B564 (the 0x23 pushed at 0x47B562)
+  expect(report(40)).toEqual([{ name: 'L_ARTIL', gain: 1, rate: 1 }])
+})
+
+/**
+ * Every skill `BARREL_SOUND` names and a test above pins against its fire arm.
+ * A list, not a reading: it is here so that an entry added to the table
+ * without a case fails the check below instead of going unheard by the suite.
+ */
+const PINNED = [6, 7, 10, 11, 14, 16, 28, 29, 30, 34, 39, 40, 41, 42, 43, 44, 46]
+
+test('every entry of BARREL_SOUND has its case here', { tag: '@nodata' }, () => {
+  const named = Object.keys(BARREL_SOUND).map(Number).sort((a, b) => a - b)
+  expect(named).toEqual(PINNED)
 })
 
 test('37 TNT still plays none', { tag: '@nodata' }, () => {

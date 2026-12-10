@@ -45,7 +45,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [b22-what-is-left-to-read.md](todo/b22-what-is-left-to-read.md) — the fire table's build list: small threads
 - [b24-blast-throw.md](todo/b24-blast-throw.md) — the blast's throw takes the exe's doubled vertical
 - [b27-pillbox.md](todo/b27-pillbox.md) — the emplaced guns' camera
-- [b28-vehicles.md](todo/b28-vehicles.md) — a hull collecting a crate, the lean in the shot
+- [b28-vehicles.md](todo/b28-vehicles.md) — a hull collecting a crate
 - [bigger-things.md](todo/bigger-things.md) — the rest of the battle screen, gun damage rows
 - [campaign-leftovers.md](todo/campaign-leftovers.md) — what the 0A sessions left: AI pass 1, sound name picks, wound extras
 - [frontend-open-threads.md](todo/frontend-open-threads.md) — the campaign screens' loose threads
@@ -70,7 +70,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 ## Tests
 
 - [b17-untested-paths.md](todo/b17-untested-paths.md) — the jump's barge, the acting pig barged
-- [b19-weapons-suite-holes.md](todo/b19-weapons-suite-holes.md) — weapon sounds, what the AI prices
+- [b19-weapons-suite-holes.md](todo/b19-weapons-suite-holes.md) — what the AI prices
 
 ## Low — play's rulings, nothing scheduled
 
