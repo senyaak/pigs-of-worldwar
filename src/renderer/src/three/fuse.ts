@@ -11,8 +11,8 @@
 // The exe's records and sizes are world units, and the exe draws its models at half
 // size as the remake does (docs/facts/space-and-scale.md, 0x45de90, 0x45e443), so its
 // pig is this one: five box units, 320 (`PIG_HEIGHT`, `lib/game/obstacles.ts`). So
-// neither is scaled here, by `MODEL_SCALE` or by `fromExeY` (docs/facts/effects.md).
-// The fireball's halving (`three/effects.ts`, `RING_SCALE`) is the remake's own.
+// neither is scaled here, by `MODEL_SCALE` or by `fromExeY` (docs/facts/effects.md),
+// as a ring's and a fireball's are not (`three/effects.ts`, `three/cloudSprite.ts`).
 //
 // Game space (Y-down), under the battle's converted root.
 

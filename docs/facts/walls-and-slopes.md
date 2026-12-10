@@ -47,6 +47,20 @@
   landscape's contact alone (0x470fee): a roof over a blocked tile is landed on
   like any other.
 
+- `[exe]` **A landing eject also takes the bounce arm: a small kick and clip
+  39.** The eject does not leave the impact handler, and under 50 on blocked
+  ground every way down its ladder ends in the bounce arm (0x4711d8, 0x471231 →
+  0x471247). So the kick, `((arrival >> 3) · restitution) >> 12` exe units a
+  frame and so at most 6, is added to the eject's launch (0x471305), none at or
+  under a restitution of 0xCC; and clip 39 "Bouncing on B-Hind" replaces the
+  eject's 38 (0x471320) and loops for the rest of the flight
+  (`movement/flight-clip.md`), as it does after any bounce. A pig landing on a
+  wall tile is thrown out with a little extra lift. Only a FLYING pig's: a plain
+  fall lands through `Pig::Land`. The kick is built straight up; the exe tilts
+  it up to 15/4096 of a turn on a random bearing there (#937).
+  `movement/landing.md` § Blocked ground never settles. `fly` in
+  `lib/game/locomotion.ts`; pinned in `unit/landing.spec.ts`.
+
 - `[exe]` **Wedged past 250 frames, a pig is CRUSHED.** `movement/walls.md`, §
   Wedged in a wall. The wedge count runs only while the pig's own point is in a
   wall AND its feet are down — within 0x20 of its resting height (0x479b30,

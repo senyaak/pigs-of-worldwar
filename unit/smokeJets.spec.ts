@@ -15,8 +15,7 @@ import type { Effect } from '../src/lib/game/effects'
 import { lobOf } from '../src/lib/game/grenade'
 import { JET_DEAD, JET_STEP, jetChannel, jetWidth } from '../src/lib/game/smokeJets'
 import { cloudLit } from '../src/renderer/src/three/cloudSprite'
-import { BLOB_SCALE } from '../src/renderer/src/three/cloudSprite'
-import { jetSprite } from '../src/renderer/src/three/jetSprite'
+import { JET_FLIGHT, jetSprite } from '../src/renderer/src/three/jetSprite'
 
 const BAZOOKA = 29
 const GRENADE = 19
@@ -199,7 +198,7 @@ test('a jet particle is drawn the exe size, in its grey, fading out', { tag: '@n
   shown.colour.forEach((channel) => expect(channel).toBeCloseTo(50 / 255, 9))
   // The fade goes onto the opacity, linear over the hundred ticks.
   expect(shown.opacity).toBeCloseTo(0.98, 9)
-  // How far it has flown rides the model scale, as every effect's offset does.
-  expect(shown.x).toBeCloseTo(1000 + (one.x - 1000) * BLOB_SCALE, 9)
-  expect(shown.y).toBeCloseTo(-200 + (one.y + 200) * BLOB_SCALE, 9)
+  // How far it has flown is halved, the remake's own (three/jetSprite.ts, JET_FLIGHT).
+  expect(shown.x).toBeCloseTo(1000 + (one.x - 1000) * JET_FLIGHT, 9)
+  expect(shown.y).toBeCloseTo(-200 + (one.y + 200) * JET_FLIGHT, 9)
 })
