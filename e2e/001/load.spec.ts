@@ -10,33 +10,17 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 import { test } from '../app'
-import { SAVE_DIR } from '../launch'
+import { PHASE_ENV, SAVE_DIR, TMP, launchApp } from '../launch'
 import { tap } from '../controller'
-import {
-  FIRST_ARMY,
-  TEST_TEAM,
-  choose,
-  labels,
-  leaveSquad,
-  lightBar,
-  nameTeam,
-  values
-} from '../menu'
-import { newGame, serialise } from '../../src/lib/game/save'
+import { TEST_TEAM, choose, labels, leaveSquad, lightBar, raiseCampaign, values } from '../menu'
+import { newGame, parse, serialise } from '../../src/lib/game/save'
 import { newSquad } from '../../src/lib/game/roster'
 
 test('a saved campaign is listed and loads back to its squad', async ({ app }) => {
   const { page } = app
 
   // Raise a campaign, which autosaves on the way to the squad screen…
-  await choose(page, 'ONE PLAYER')
-  await expect(page.locator('#oneplayer')).toBeVisible()
-  await choose(page, 'NEW GAME', 'onePlayer')
-  await expect(page.locator('#team')).toBeVisible()
-  await choose(page, FIRST_ARMY, 'teamScreen')
-  await expect(page.locator('#name')).toBeVisible()
-  await nameTeam(page, TEST_TEAM)
-  await expect(page.locator('#player')).toBeVisible()
+  await raiseCampaign(page, TEST_TEAM)
 
   // …walk out to the MAIN MENU, through REALLY QUIT? (`leaveSquad`), and
   // come round to ONE PLAYER again…
@@ -291,4 +275,116 @@ test('the frame lies over the info panel, the way the exe lays its queue', async
 
   await backToMenu(page)
   expect(app.errors()).toEqual([])
+})
+
+// A NEW GAME's slot (#200): the first free of the eight, or, all eight taken,
+// the oldest of them — never another file in the folder, never a save the
+// listing could not read (lib/game/saveSlots.ts). Each launches an app of its
+// own on a saves folder of its own, so what it plants is all the folder holds.
+
+const PIG_NAMES = ['JONES', 'DEN', 'BASIL', 'GINGER', 'MONTY', 'SMITH', 'PONSONBY', 'PERCY']
+
+/** A saves folder of the test's own, empty. */
+const freshFolder = (name: string): string => {
+  const dir = path.join(TMP, name)
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+/** The team name in a save file, or null when it is no save. */
+const teamIn = (file: string): string | null => {
+  const save = parse(fs.readFileSync(file, 'utf8'))
+  return save ? save.name : null
+}
+
+/** Off the squad, round to LOAD GAME, and the campaign `team` is listed. */
+const listedOnLoad = async (page: Page, team: string): Promise<string[]> => {
+  await leaveSquad(page)
+  await choose(page, 'ONE PLAYER')
+  await expect(page.locator('#oneplayer')).toBeVisible()
+  await choose(page, 'LOAD GAME', 'onePlayer')
+  await expect(page.locator('#load')).toBeVisible()
+  await expect.poll(() => labels(page, 'loadScreen')).toContain(team)
+  return labels(page, 'loadScreen')
+}
+
+test('eight saves and an older stray file: a new game writes over the oldest slot, not the stray', async () => {
+  test.setTimeout(60_000)
+  const dir = freshFolder('saves-new-game-stray')
+  const squad = newSquad(PIG_NAMES, [0, 1, 2, 3, 4, 5, 6, 7])
+  const teams = ['ALPHA', 'BRAVO', 'CHARLIE', 'DELTA', 'ECHO', 'FOXTROT', 'GOLF', 'HOTEL']
+  const hour = 3600
+  const now = Date.now() / 1000
+  teams.forEach((team, i) => {
+    const file = path.join(dir, `savearmy${i}.json`)
+    fs.writeFileSync(file, serialise(newGame(team, 0, squad, new Date().toISOString())))
+    // savearmy5 is the oldest of the eight; the rest an hour old or less.
+    const age = i === 5 ? 2 * hour : hour - i * 60
+    fs.utimesSync(file, now - age, now - age)
+  })
+  // Older than every slot, and a name the listing takes: the folder listing's
+  // last name, which is where #200 says the campaign went.
+  const stray = path.join(dir, 'stray.json')
+  fs.writeFileSync(stray, 'a file that is not a save')
+  fs.utimesSync(stray, now - 3 * hour, now - 3 * hour)
+  const before = new Map(fs.readdirSync(dir).map((name) => [name, fs.readFileSync(path.join(dir, name), 'utf8')]))
+
+  const launched = await launchApp({ envFile: PHASE_ENV, saveDir: dir })
+  try {
+    const { page } = launched
+    await raiseCampaign(page, TEST_TEAM)
+
+    // The stray file is as it was, and the campaign is in the oldest slot.
+    expect(fs.readFileSync(stray, 'utf8')).toBe('a file that is not a save')
+    expect(teamIn(path.join(dir, 'savearmy5.json'))).toBe(TEST_TEAM)
+    // Nothing else in the folder was touched, and nothing was added.
+    expect(fs.readdirSync(dir).sort()).toEqual([...before.keys()].sort())
+    for (const [name, text] of before) {
+      if (name !== 'savearmy5.json') expect(fs.readFileSync(path.join(dir, name), 'utf8')).toBe(text)
+    }
+
+    // LOAD GAME lists it, and no longer the campaign it wrote over.
+    const listed = await listedOnLoad(page, TEST_TEAM)
+    expect(listed).not.toContain('FOXTROT')
+    await tap(page, 'menuBack')
+    await expect(page.locator('#oneplayer')).toBeVisible()
+    expect(launched.errors).toEqual([])
+  } finally {
+    await launched.app.close()
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a save that could not be read keeps its slot: a new game takes the next free one', async () => {
+  test.setTimeout(60_000)
+  const dir = freshFolder('saves-new-game-unreadable')
+  // A "save" that is a folder lists and cannot be read (src/main/saves.ts),
+  // in the first slot, the one a new game would take if it were free.
+  const unreadable = path.join(dir, 'savearmy0.json')
+  fs.mkdirSync(unreadable)
+  fs.writeFileSync(path.join(unreadable, 'inside'), 'what the slot holds')
+  const reading = /^\[failure\] reading the save savearmy0: /
+  const launched = await launchApp({ envFile: PHASE_ENV, saveDir: dir, expected: [reading] })
+  try {
+    const { page } = launched
+    await raiseCampaign(page, TEST_TEAM)
+    // The player is told the save could not be read.
+    await expect.poll(() => launched.errors.filter((e) => reading.test(e)).length).toBeGreaterThan(0)
+
+    // The unreadable save is as it was, and the campaign is in the next slot.
+    expect(fs.statSync(unreadable).isDirectory()).toBe(true)
+    expect(fs.readFileSync(path.join(unreadable, 'inside'), 'utf8')).toBe('what the slot holds')
+    expect(teamIn(path.join(dir, 'savearmy1.json'))).toBe(TEST_TEAM)
+    expect(fs.readdirSync(dir).sort()).toEqual(['savearmy0.json', 'savearmy1.json'])
+
+    // LOAD GAME lists it.
+    await listedOnLoad(page, TEST_TEAM)
+    await tap(page, 'menuBack')
+    await expect(page.locator('#oneplayer')).toBeVisible()
+    expect(launched.errors.filter((e) => !reading.test(e))).toEqual([])
+  } finally {
+    await launched.app.close()
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })

@@ -194,8 +194,10 @@ export interface SaveFile {
   text: string
 }
 
+/** `unreadable`: the saves the folder holds and the listing could not read —
+ * reported by the main process, and never written over (`lib/game/saveSlots.ts`). */
 export type ListSavesResult =
-  | { ok: true; saves: SaveFile[] }
+  | { ok: true; saves: SaveFile[]; unreadable: SaveFile['name'][] }
   | { ok: false; error: string }
 
 export type ReadSaveResult = { ok: true; text: string | null } | { ok: false; error: string }
