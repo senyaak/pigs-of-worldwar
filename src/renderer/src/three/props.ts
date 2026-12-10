@@ -13,6 +13,7 @@ import type { MapObject, MapProp } from '../api'
 import { buildModelGeometry, buildTextureMaterials, disposeMesh } from './modelMesh'
 import { signBoardLooks } from './signBoards'
 import { modelRotationY } from '../../../lib/formats/pog'
+import { asDrawn } from '../../../lib/game/buildingSets'
 import { RAMP_TILT, isRamp } from '../../../lib/game/ramps'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import { HEIGHT_SCALE } from '../../../lib/game/terrain'
@@ -119,18 +120,21 @@ export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps 
    * own: a proving-ground signpost wears a board of its own (three/signBoards.ts). */
   const lookById = new Map<number, string>()
   for (const prop of props) {
+    // As the original draws it: a building set without its see-through faces,
+    // the corner stones (lib/game/buildingSets.ts).
+    const model = asDrawn(prop.name, prop.model, prop.textures)
     const look = {
       // Each in its OWN archive's textures: a face group's texture index is a
       // place in the .mtd the model was read with, and the proving ground
       // draws out of four of them (main/provingGround.ts).
-      geometry: buildModelGeometry(prop.model, prop.textures),
+      geometry: buildModelGeometry(model, prop.textures),
       // **UNLIT, and `modelMesh.ts` says why in full**: half of what a prop's
       // NO2 holds is not normals but fragments of the game's own machine code,
       // and a quad's normal indices are its vertex indices, so the faces point
       // straight into it. The original cannot be lighting props off that. This
       // puts them on the same footing as the ground, which has always been unlit
       // because the art carries its own light.
-      materials: buildTextureMaterials(prop.model, prop.textures, { lit: false })
+      materials: buildTextureMaterials(model, prop.textures, { lit: false })
     }
     built.set(prop.name, look)
     for (const [id, worn] of signBoardLooks(prop, look)) {
@@ -254,12 +258,12 @@ export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps 
     mesh.scale.setScalar(MODEL_SCALE)
     // **A FIXED DRAW ORDER, and that is what stops the house flickering.**
     //
-    // Play: "дом имеет мерцающие текстуры." Measured, and it is the MAP's own
-    // art: CAMP's house is eighteen wall, floor and roof pieces, and the corner
-    // stones of two neighbouring wall pieces meet at their joint with a sliver
+    // Play: "дом имеет мерцающие текстуры." Measured, and it was the corner
+    // stones of two neighbouring wall pieces, meeting at their joint with a sliver
     // of each lying on the other, in one plane (docs/facts/wall-art.md). The
-    // walls themselves butt and do not overlap: the 64 units by which their
-    // bounding boxes do is the KEYED flank of those stones, which paints nothing.
+    // original never draws those stones (`asDrawn` above), so that pair is
+    // gone; whether any other two records still share a plane has not been
+    // measured, and the order stays until it is.
     //
     // The original never minded, because it has no depth buffer to fight over: a
     // PSX-style renderer sorts its polygons and draws them in that order, so the
@@ -267,9 +271,6 @@ export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps 
     // z-buffer and `LessEqualDepth`, so at equal depth the LAST one drawn wins —
     // and its opaque sort falls back to distance from the camera, which reorders
     // the pair as the camera moves. That flip, once a frame, IS the flicker.
-    //
-    // Inside ONE record this cannot help: a wall and its own stones are decided
-    // by a depth bias instead (`LAYER_DEPTH_STEPS`, three/modelMesh.ts).
     //
     // `renderOrder` is the first key of that sort, ahead of the material and the
     // distance, so one distinct value per record makes the order the map's own

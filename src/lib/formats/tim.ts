@@ -84,6 +84,25 @@ export function spritePadding(tim: Tim): number {
   return run
 }
 
+/**
+ * Whether the original counts this texture SEE-THROUGH: whether a palette index
+ * one of its texels uses carries the colour 0 once the semi-transparency bit
+ * (0x8000) is taken off. It is what `_d3d.dll`'s page fitter asks of a TIM and
+ * keeps with it (dll 0x100134FC..0x1001350E, objects/prop-texturing.md; the
+ * same test is `objects/prop-keyed-faces.py`'s), and what decides which faces
+ * the building sets never draw (lib/game/buildingSets.ts).
+ *
+ * Not the decoded alpha above, which keeps 0x8000 — black with the bit set —
+ * opaque.
+ */
+export function hasKeyColour(tim: Pick<Tim, 'palette' | 'indices'>): boolean {
+  const { palette, indices } = tim
+  for (const index of indices) {
+    if (index < palette.length && (palette[index] & 0x7fff) === 0) return true
+  }
+  return false
+}
+
 export function parseTim(data: Uint8Array): Tim {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
   if (view.getUint32(0, true) !== MAGIC) throw new Error('not a TIM: bad magic')

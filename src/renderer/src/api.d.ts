@@ -134,12 +134,20 @@ export interface MapObject {
   fields: Int16Array
 }
 
+/** A map archive's texture as a prop wears it: the picture, and the CLUT and
+ * every texel's palette index, which say whether the original counts it
+ * see-through (lib/formats/tim.ts, `hasKeyColour`). */
+export interface PropTexture extends Texture {
+  palette: Uint16Array
+  indices: Uint8Array
+}
+
 export interface MapProp {
   name: string
   model: Model
   /** The textures of the archive the model came out of — a face indexes its
    * own archive's `.mtd` (main/assets.ts, `LoadedProp`). */
-  textures: Texture[]
+  textures: PropTexture[]
   /** Records of this model that wear art of their own on one face group — the
    * proving ground's signposts, and nothing on a shipped map. */
   boards: SignBoard[]

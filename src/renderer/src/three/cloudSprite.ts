@@ -11,24 +11,17 @@
 // unit, `_d3d.dll` 0x1000F1B4). That is `cloudWidth` (`lib/game/cloud.ts`), which
 // the fuse draws by as well (`three/fuse.ts`).
 //
+// A record is drawn where it stands, as far from the blast as it has flown and no
+// less. Every record starts on the effect's own packed position (`[effect+0xa8]`,
+// 0x489740), its velocity goes onto it each step (0x48A7E0), and the draw hands its
+// x, y and z on as they are (0x489FA0): world units, with no scale between. The
+// exe's models are drawn at half size as the remake's are, so its pig is this one,
+// 320 (docs/facts/space-and-scale.md, 0x45de90, 0x45e443; `PIG_HEIGHT`).
+//
 // Game space (Y-down), under the battle's converted root.
 
 import { CLOUD_DEAD, cloudChannel, cloudWidth } from '../../../lib/game/cloud'
 import type { Blob, Cloud } from '../../../lib/game/cloud'
-import { MODEL_SCALE } from '../../../lib/game/scale'
-
-/** A point in game space, Y-down. */
-type Spot = { x: number; y: number; z: number }
-
-/**
- * How far a record has flown from where the blast went off is drawn at the model
- * scale, the same as a ring's radius, and **that halving is the remake's own**.
- *
- * The positions and the velocities go straight onto `[effect+0xa8]`, the world's
- * own packed position; the exe does not halve them. Only the OFFSET rides this:
- * where the blast happened is a world coordinate and stays one.
- */
-export const BLOB_SCALE = MODEL_SCALE
 
 /**
  * How solid a MATTER cloud's record is drawn: thin layers. It went to 0.8 chasing
@@ -98,12 +91,12 @@ export const cloudLit = (cloud: Pick<Cloud, 'colour' | 'matter'>): boolean =>
  * life takes the alpha out for the same reason the ring's does (`three/effects.ts`,
  * `shape`), and like the ring's that line is the remake's own.
  */
-export function cloudSprite(cloud: Cloud, blob: Blob, at: Spot): CloudSprite {
+export function cloudSprite(cloud: Cloud, blob: Blob): CloudSprite {
   const fade = Math.min(1, (CLOUD_DEAD - cloud.age) / (CLOUD_DEAD * 0.1))
   return {
-    x: at.x + (blob.x - at.x) * BLOB_SCALE,
-    y: at.y + (blob.y - at.y) * BLOB_SCALE,
-    z: at.z + (blob.z - at.z) * BLOB_SCALE,
+    x: blob.x,
+    y: blob.y,
+    z: blob.z,
     width: cloudWidth(cloud),
     colour: [
       cloudChannel(cloud.colour[0]) / 255,
