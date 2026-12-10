@@ -18,7 +18,6 @@ import { swapMap } from '../controller'
 import { openBattle } from '../load'
 import { fromExeSpeed } from '../../src/lib/game/ballistics'
 import { LANDING_DUST_EFFECT } from '../../src/lib/game/effects'
-import { MODEL_SCALE } from '../../src/lib/game/scale'
 
 type Page = import('@playwright/test').Page
 type Rgb = [number, number, number]
@@ -69,8 +68,8 @@ const freezeOnTheRing = (page: Page, speed: number): Promise<void> =>
   )
 
 /** Where the frozen ring is on the canvas, from above and to one side of it. */
-const lookAtTheRing = (page: Page, scale: number): Promise<RingLook> =>
-  page.evaluate((scale) => {
+const lookAtTheRing = (page: Page): Promise<RingLook> =>
+  page.evaluate(() => {
     const { pow } = window
     if (!pow || !pow.debug) throw new Error('no battle scene is up')
     const { debug } = pow
@@ -94,16 +93,17 @@ const lookAtTheRing = (page: Page, scale: number): Promise<RingLook> =>
         Math.floor(((1 - clip[1] / clip[3]) / 2) * height)
       ]
     }
-    const middle = (ring.radius - ring.width / 2) * scale
+    // The radius in world units, as the exe has it (three/effects.ts).
+    const middle = ring.radius - ring.width / 2
     const steps = Array.from({ length: 64 }, (_, step) => step)
     return {
       eye,
       at,
       band: steps.map((step) => onCanvas(middle, step)),
-      beyond: steps.map((step) => onCanvas(ring.radius * scale * 1.5, step)),
+      beyond: steps.map((step) => onCanvas(ring.radius * 1.5, step)),
       colour: ring.colour
     }
-  }, scale)
+  })
 
 /** The same look over the same frozen world, drawn with the effects and without,
  * with no frame between the two. */
@@ -170,7 +170,7 @@ test('a hard landing lays its ring on the canvas, and takes it off again', async
   // down at 65 on flat ground (measured through `fly`), under the dust's bar. 200 is
   // the hardest knock there is (lib/game/falling.ts `FALL_GATE`).
   await freezeOnTheRing(page, fromExeSpeed(200))
-  const look = await lookAtTheRing(page, MODEL_SCALE)
+  const look = await lookAtTheRing(page)
   // exe: effects/parameters.md, row 5, stage F — colour 7,7,7, so this is the
   // landing's ring and not some other effect's.
   expect(look.colour).toEqual(LANDING_DUST_EFFECT.rings[0].colour)

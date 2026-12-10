@@ -22,7 +22,7 @@ import type { Effect, Particle, Ring } from '../../../lib/game/effects'
 import { cloudChannel } from '../../../lib/game/cloud'
 import type { Cloud } from '../../../lib/game/cloud'
 import { MODEL_SCALE } from '../../../lib/game/scale'
-import { BLOB_SCALE, cloudSprite } from './cloudSprite'
+import { cloudSprite } from './cloudSprite'
 import type { CloudSprite } from './cloudSprite'
 import { jetSprite } from './jetSprite'
 import type { JetSprite } from './jetSprite'
@@ -30,19 +30,6 @@ import { moteSprite } from './moteSprite'
 import type { MoteSprite } from './moteSprite'
 import { streamerMotes } from '../../../lib/game/streamers'
 import type { Mote } from '../../../lib/game/motes'
-
-/**
- * A ring's sizes ride the model scale, and that halving is the remake's own.
- *
- * The exe computes the radius in WORLD units — it adds it straight to the
- * effect's position, no matrix involved — and that world holds the same pig as
- * this one: its models are drawn at half size too (`MODEL_SCALE`,
- * docs/facts/space-and-scale.md), and a pig stands 320 in both (`PIG_HEIGHT`,
- * `lib/game/obstacles.ts`). So a bayonet's 175 units is over half a pig in the
- * original and about a quarter of one here. The exe does not halve it; the
- * remake still does.
- */
-const RING_SCALE = MODEL_SCALE
 
 /** Two rings of vertices, one per segment boundary, closing where the exe's
  * angle step leaves off. */
@@ -60,6 +47,15 @@ const VERTS = (RING_SEGMENTS + 1) * 2
  */
 const PUFF_SIZE = 640 * MODEL_SCALE
 const PUFF_GROWTH = 1
+
+/**
+ * How far a burst's puff has drifted is drawn at the model scale, and that halving
+ * is the remake's own. It rests on the reason a ring's and a fireball's did, that
+ * the exe's world is twice this one, and that reason does not hold
+ * (docs/facts/space-and-scale.md): a ring and a fireball are drawn 1:1 now, and the
+ * puff's own flight is left for an issue of its own.
+ */
+const PUFF_DRIFT = MODEL_SCALE
 
 /** A point in game space, Y-down. */
 type Spot = { x: number; y: number; z: number }
@@ -139,10 +135,20 @@ function buildBand(): Band {
   return { mesh: new THREE.Mesh(geometry, material), geometry, material, position }
 }
 
-/** Lay one ring's vertices out. */
+/**
+ * Lay one ring's vertices out, at the exe's own radius and width: world units,
+ * with no scale.
+ *
+ * The exe adds the radius straight to the effect's position, no matrix involved
+ * (`effects/ring.md`, 0x48a0c0), and that world holds the same pig as this one:
+ * its models are drawn at half size too (docs/facts/space-and-scale.md, 0x45de90,
+ * 0x45e443), and a pig stands 320 in both (`PIG_HEIGHT`, `lib/game/obstacles.ts`).
+ * So a bayonet's ring, out to 175 (`effects/melee-and-breaking.md`, row 0x0A), is
+ * over half a pig across its radius in both (e2e/002/bayonet-ring.spec.ts).
+ */
 function shape(band: Band, one: Ring): void {
-  const outer = Math.max(0, one.radius) * RING_SCALE
-  const inner = Math.max(0, one.radius - one.width) * RING_SCALE
+  const outer = Math.max(0, one.radius)
+  const inner = Math.max(0, one.radius - one.width)
   const array = band.position.array as Float32Array
   for (let s = 0; s <= RING_SEGMENTS; s++) {
     const angle = (s / RING_SEGMENTS) * RING_SWEEP
@@ -270,12 +276,11 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
    * the dark smoke play remembers. */
   const drape = (sprite: THREE.Sprite, one: Particle, at: Spot): void => {
     const age = one.age / RING_DEAD
-    // The drift halves with the world the same way the fireball's does; the
-    // point it started from does not.
+    // The drift is halved (`PUFF_DRIFT`); the point it started from is not.
     sprite.position.set(
-      at.x + (one.x - at.x) * BLOB_SCALE,
-      at.y + (one.y - at.y) * BLOB_SCALE,
-      at.z + (one.z - at.z) * BLOB_SCALE
+      at.x + (one.x - at.x) * PUFF_DRIFT,
+      at.y + (one.y - at.y) * PUFF_DRIFT,
+      at.z + (one.z - at.z) * PUFF_DRIFT
     )
     const size = PUFF_SIZE * (1 + PUFF_GROWTH * age)
     sprite.scale.set(size, size, size)
@@ -340,7 +345,7 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
       }
       for (const cloud of effect.clouds) {
         for (const blob of cloud.blobs) {
-          const shown = cloudSprite(cloud, blob, effect.at)
+          const shown = cloudSprite(cloud, blob)
           const sprite = blobAt(b++, shown.lit)
           sprite.visible = true
           kindle(sprite, shown)
