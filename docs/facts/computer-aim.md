@@ -77,6 +77,57 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   the world as standing still. Owned by #833 (R2, a flying body carried
   along its flight for the length of the check).
 
+## A throw is searched, and taken only when it lands
+
+- `[exe]` **The computer searches a throw's aim** (`ai/aim-solver.md` § The
+  lobbed branch, 0x4158D2..0x415BC6). Every weapon whose row's +0x10 is not
+  1 — the grenades, the shells, the MORTAR — is aimed by flying the held aim
+  unseen (§ The flight 0x415E30) and nudging the pitch or the charge by a
+  step it halves each try, the best landing kept: a flight worse than the
+  best goes back to it before the nudge (the probe 0x415C00,
+  0x415C9B..0x415CDE). `lib/game/lobSolver.ts`, `solveLob`; the flight
+  `lib/game/aimFlight.ts`.
+  - The bearing is the one to the target, never searched; 20, 31, 32,
+    40..42 and 47 have the target raised 1000 first (0x415784..0x41579D).
+  - First full charge at 45°, one charge probe from a step of 0x7FF. Still
+    at full charge after it, the throw fell short at its longest reach and
+    goes straight to the check (0x4158E7..0x415935).
+  - Then 28 MORTAR: full charge, pitch 0x300, pitch probes from 0x80, then the
+    check (0x415ADC..0x415B12). A target over 0x800 higher with the pig not
+    in a building: charge 0xFF0, pitch 0x300, pitch probes from 0x80.
+    Anything else: charge 0x870, pitch 0x1E0, charge probes from 0x438
+    (0x41593B..0x4159CE).
+  - Still more than 256 off: up to two charge probes of 0x50; then pitch
+    probes from 0x10, and the pitch moved by the last step with one more
+    probe (0x4159D0..0x415AD5).
+  - A charge probe takes the step off when the flight came down past the
+    target and adds it when short, cut to a multiple of 80 and at most
+    0xFFF; its step halves to a multiple of 80 and ends under 0x50
+    (0x415D3F..0x415DA2, 0x415DE8..0x415E1A). A pitch probe above 45° pitches
+    up for a long flight and down for a short one, at 45° or under the other
+    way round (0x415DA4..0x415DD4).
+- `[exe]` **The check**: the last flight within 256 of the target across the
+  ground, the aim held — the last probe's, after its nudge — flies once
+  more with the object test on its 6th to 25th frame end, and must land
+  within 256 too (0x415B14..0x415B73). Otherwise the solver answers 0.
+- `[exe]` **A lob flies the gun's test flight with gravity from its first
+  frame**: its row's body carries gravity from birth, so the life never
+  matters (`weapons/fire/past-its-life.md` § Kind by kind). It stops on the
+  same frame ends as a gun's: under the ground plus its margin (96 for a
+  grenade's sphere), out of the cube, or under the target's height after
+  being at or over it.
+- `[exe]` **With no landing, the plan of kind 1 is given up** (−2,
+  0x445C7A..0x445C9A) for the next in the list; the late drop's kind 0x20000
+  throws the held aim anyway (0x445766..0x445797). `lib/game/grunt.ts`.
+- `[gap]` **Where the throw starts and what it is aimed at** are the pig's
+  body and the target's: a mount's round from the barrel is
+  [#859](https://github.com/senyaak/pigs-of-worldwar/issues/859), the aim
+  at the middle of the target's group
+  [#905](https://github.com/senyaak/pigs-of-worldwar/issues/905).
+- `[gap]` **The yield**: each probe of the exe may run one battle step first
+  when the computer's step time has passed (0x415C3F, `scale/frame-rate.md`
+  § The computer's yield); the search here takes no battle time.
+
 ## The divisor
 
 - `[exe]` It starts at 8 minus the shooting pig's TIER, the rung of its career

@@ -10,6 +10,7 @@
 // sign flips once, here, the way `cloud.ts` flips its own.
 
 import { fixed } from './cloud'
+import { particleJitter } from './motes'
 import { PARTICLE_DEAD, particleChannel, particleWidth } from './particleDraw'
 import type { Random } from './random'
 
@@ -133,11 +134,10 @@ export function spawnJets(
  * absolute height in the exe's world the remake's game space has no figure for.
  */
 export function advanceJet(one: JetPuff, random: Random): void {
-  const jitter = (): number => ((roll(random, 0x400) * JET_JITTER) >> 9) - JET_JITTER
-  one.x += jitter()
+  one.x += particleJitter(random, JET_JITTER)
   // The exe's y is up: its nudge, taken Y-down.
-  one.y -= jitter()
-  one.z += jitter()
+  one.y -= particleJitter(random, JET_JITTER)
+  one.z += particleJitter(random, JET_JITTER)
   // +y is up in the exe, so `dy -= g` is a fall; Y-down, it adds.
   one.dy += one.gravity
   one.x += one.dx

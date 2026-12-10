@@ -2,8 +2,7 @@
 
 Found 2026-08-25 while answering play's question about the frog effect, by
 re-reading `Projectile::OnHitLandscape` (0x437c74) and its two arms to their
-last instruction. The SKIP itself is right and is in the brain's dry run too
-(lib/game/lobAim.ts), and so are its gates: 150 on the total speed, the
+last instruction. The SKIP itself is right, and so are its gates: 150 on the total speed, the
 plunge refused by the approach class, and the kinds that douse whatever the
 speed ([../facts/water.md](../facts/water.md)). These are the leftovers,
 numbered as the issues that own them cite them:
