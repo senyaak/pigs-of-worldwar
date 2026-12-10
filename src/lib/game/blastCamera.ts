@@ -1,0 +1,173 @@
+// CAMERA MODE 2 IN THE BATTLE: what puts it up, what it reads of the field
+// each frame, and the keys that turn it by hand (lib/game/blastView.ts is the
+// handler itself).
+//
+// Read in `weapons/fire/follow-camera.md` and `weapons/suicide.md` (the
+// disasm repo):
+//
+// - 51 SUICIDE's arm, at the end of its clip, hands the camera the blast's
+//   effect (0x49EC20 at 0x47CC4D), asks for mode 2 (0x49F740 at 0x47CC67)
+//   and sets the probe's reach to 4000 (0x49F6D0 at 0x47CC77). The camera then
+//   stands where the press view, mode 0x10, left it: close and low behind
+//   the pig, looking at it (lib/game/pressCamera.ts, lib/game/pressView.ts);
+// - the camera is updated once a frame after the frame's steps (0x49FEA0 at
+//   0x47FC3E), the battle clock running in hundredths
+//   (`scale/frame-rate.md` § The battle clock);
+// - the sights input 0x495690 runs while the aim-view key is held in the
+//   turn's end wait (0x495275, 0x495375), before the camera's update, and in
+//   camera mode 2 its arm 0x49647C turns and tilts the view by hand.
+//
+// The camera is the battle's, so it is stepped here one exe frame at a time,
+// `FRAME_SECONDS`, like the targeting view (lib/game/homingAim.ts), and the
+// renderer puts its lens where this one stands (three/chase.ts, `target`).
+//
+// What the remake's world gives for what the picker reads of a pig's body
+// (§ The picker): a body on the physics' awake list is a pig in flight
+// (`aloft`, the remake's only moving bodies — lib/game/tumble.ts); how far
+// it moved in the last step is its body's move over the last camera frame;
+// its speed is its flight's velocity, a frame; state 8 is `gone`; state 2 is
+// walking home (lib/game/walkHome.ts).
+//
+// Pure, game space (Y-down), like the rest of lib/game; the view's own frame
+// is height-up, and the two meet here.
+
+import { FRAME_SECONDS } from './ballistics'
+import { lookByHand, openBlastView, stepBlastView, SubjectKind, SUICIDE_REACH } from './blastView'
+import type { BlastPig, BlastView } from './blastView'
+import { originY } from './body'
+import type { Pig } from './game'
+import type { TargetPose } from './homingAim'
+import { pressEase, pressSpot } from './pressCamera'
+import type { GroundAt, Spot } from './pressCamera'
+import { pressHoldSeconds } from './pressView'
+import { SKILL } from './skills'
+import type { StickBytes } from './stick'
+import { yawOfHeading } from './targeting'
+import { BLADE_REST, bearingPitch, ftol, restingCamera } from './targetView'
+import type { Velocity } from './tumble'
+
+/** The battle clock's hundredths in one exe frame (`[0x520878]`, real time in
+ * hundredths, `scale/frame-rate.md`; a frame is `FRAME_SECONDS`). */
+export const CLOCK_TICK = Math.round(FRAME_SECONDS * 100)
+
+export interface BlastCameraWorld {
+  /** Every pig, in the order the exe's list holds them (`[0x51EE18]`). */
+  pigs(): readonly Pig[]
+  /** The collision ground under a point, Y-down (`Map::SampleHeight`
+   * 0x4A5140, what the handler and its probe sample). */
+  height(x: number, z: number): number
+  /** The visible surface, Y-down — what the press view stands off
+   * (three/chase.ts, `press`). */
+  surface(x: number, z: number): number
+  /** Whether this pig is in flight: its body on the awake list. */
+  aloft(pig: Pig): boolean
+  /** Its flight's velocity, a second (lib/game/battle/flight.ts `motionOf`). */
+  motion(pig: Pig): Velocity
+  /** Whether it is walking home from past the edge (lib/game/walkHome.ts). */
+  walkingHome(pig: Pig): boolean
+  /** Whether it is inside a building or vehicle: the press view keeps twice
+   * the distance then (lib/game/pressCamera.ts `pressRange`). */
+  inside(pig: Pig): boolean
+}
+
+/** The keys as the sights input reads them, this step. */
+export interface BlastLook {
+  /** The aim-view key (input bits 0x100 / 0x1000, 0x495275). */
+  sighting: boolean
+  /** The walk keys: +1 forward is UP (bit 1), −1 back DOWN (bit 2)… */
+  walk: number
+  /** …the turn keys: −1 LEFT (bit 4), +1 RIGHT (bit 8)… */
+  turn: number
+  /** …and whether any of the four is down, a pair that cancels included. */
+  walkKeys: boolean
+  /** The stick's bytes this pass (lib/game/stick.ts). */
+  stick: StickBytes
+}
+
+export interface BlastCamera {
+  /** 51 SUICIDE's arm: the camera on the blast in mode 2, from where the
+   * press view on `pig` stands (0x47CC4D..0x47CC77). */
+  blast(pig: Pig): void
+  /** One battle step: a whole exe frame at a time, the hand first, then the
+   * handler. */
+  update(delta: number, look: BlastLook): void
+  /** Whether mode 2 has the camera. */
+  open(): boolean
+  /** Where its camera stands and looks, or null when it is not up. */
+  pose(): TargetPose | null
+  /** The turn handed over, or a warp: the turn's camera takes over. */
+  reset(): void
+}
+
+/** A pig's body as the camera reads it: its origin (lib/game/body.ts), height
+ * up. */
+const bodyOf = (pig: Pig): Spot => ({ x: pig.position.x, y: -originY(pig.position.y, pig.body), z: pig.position.z })
+
+export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
+  let view: BlastView | null = null
+  /** Real time not yet stepped, against `FRAME_SECONDS`. */
+  let carry = 0
+  /** Where each pig's body stood at the last camera frame. */
+  const last = new Map<Pig['id'], Spot>()
+  /** The handler's ground, height up. */
+  const ground: GroundAt = (x, z) => -world.height(x, z)
+
+  /** The field as the picker reads it, this frame. */
+  const read = (): BlastPig[] =>
+    world.pigs().map((pig) => {
+      const at = bodyOf(pig)
+      const was = last.get(pig.id) ?? at
+      const v = world.motion(pig)
+      return {
+        id: pig.id,
+        at,
+        awake: world.aloft(pig),
+        moved: (at.x - was.x) ** 2 + (at.y - was.y) ** 2 + (at.z - was.z) ** 2,
+        speed: ftol(Math.hypot(v.vx, v.vy, v.vz) * FRAME_SECONDS),
+        gone: pig.gone,
+        walkingHome: world.walkingHome(pig)
+      }
+    })
+
+  return {
+    blast(pig) {
+      // Where the press view has the camera after its hold: mode 4 on the
+      // blade row behind the pig, which 51 in the hand stands in (0x49F6F0(0),
+      // `weapons/fire/empty-hand-camera.md`), glided a frame at a time for the
+      // fuse and clip 81 (lib/game/pressView.ts). It looks at the pig.
+      const look = bodyOf(pig)
+      const surface: GroundAt = (x, z) => -world.surface(x, z)
+      let eye = restingCamera(look, yawOfHeading(pig.heading), BLADE_REST).camera
+      const frames = Math.round(pressHoldSeconds(SKILL.SUICIDE) / FRAME_SECONDS)
+      for (let frame = 0; frame < frames; frame++) {
+        eye = pressEase(eye, pressSpot(eye, look, pig.heading, surface, world.inside(pig)), 1)
+      }
+      const whole = (p: Spot): Spot => ({ x: ftol(p.x), y: ftol(p.y), z: ftol(p.z) })
+      const aim = bearingPitch(whole(eye), whole(look))
+      // The subject is the blast's effect, not a pig (0x47CC4D).
+      view = openBlastView(eye, aim, { kind: SubjectKind.Thing }, read(), ground, SUICIDE_REACH)
+      carry = 0
+    },
+    update(delta, look) {
+      carry += delta
+      while (carry >= FRAME_SECONDS) {
+        carry -= FRAME_SECONDS
+        const pigs = read()
+        if (view !== null) {
+          view.clock += CLOCK_TICK
+          if (look.sighting) {
+            const pad = { up: look.walk > 0, down: look.walk < 0, left: look.turn < 0, right: look.turn > 0 }
+            lookByHand(view, pad, look.walkKeys, look.stick)
+          }
+          stepBlastView(view, pigs, ground)
+        }
+        for (const pig of pigs) last.set(pig.id, pig.at)
+      }
+    },
+    open: () => view !== null,
+    pose: () => (view === null ? null : { camera: { ...view.camera }, yaw: view.yaw, pitch: view.pitch }),
+    reset() {
+      view = null
+    }
+  }
+}

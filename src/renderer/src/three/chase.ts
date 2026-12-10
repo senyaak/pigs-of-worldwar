@@ -342,7 +342,7 @@ export const SCOPE_BONE = 5
  * | **6 PISTOL, 11 SNIPER RIFLE, 12, 13, 15, 17, 18** | **mode 1** | 3072, level, no swing — and its handler only AIMS (`watch`) |
  * | **19..27 GRENADES, 28 MORTAR, 29 BAZOOKA, 30..33, 39..44, 47..49** | **mode 0x0B** | **3000, level, no swing** (`pursue`) |
  * | 34, 50 JETPACK | mode 0x0A | 5000 at 45° above and 45° round — `jet` on the jetpack's pig, `rideJet` on the homing missile (lib/game/jetCamera.ts) |
- * | 51 SUICIDE | mode 2 | 7500, level — not built |
+ * | 51 SUICIDE | mode 2 | holds where the press view left it and follows the thrown pig (lib/game/blastView.ts) |
  * | **7 RIFLE**, 8, 9 MACHINE GUN, 10 HEAVY M-GUN, 14, 16, 35..38, 45, 46, 52..55, 60, 61 | nothing | — |
  *
  * **NOBODY IS EVER IN MODE 0x0B — `0x49F740` REWRITES IT TO 0x0D ON ENTRY.**
@@ -877,6 +877,10 @@ export interface Chase {
    * lib/game/homingAim.ts); this only carries it into the scene's axes. No
    * spring of this rig's, and no ground floor: mode 9 never calls the common
    * tail (`weapons/fire/targeting-camera.md`).
+   *
+   * **…and THE BLAST VIEW, camera mode 2**, which the engine steps the same
+   * way and in the same frame (lib/game/blastView.ts, lib/game/blastCamera.ts):
+   * its own ground floor is in the handler, not here.
    */
   target(pose: TargetPose, delta: number | null): void
   /**

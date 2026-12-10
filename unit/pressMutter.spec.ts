@@ -45,7 +45,7 @@ test('51 SUICIDE: the press mutters once, before the clip', { tag: '@nodata' }, 
   const [pig] = field(6)
   const events: BattleEvent[] = []
   const go = createSacrifice(
-    { pigs: () => [pig], targets: [], present: () => true, training: false, clips },
+    { pigs: () => [pig], targets: [], present: () => true, training: false, clips, camera: { blast: () => undefined } },
     (event) => events.push(event)
   )
   expect(go.begin(pig)).toBe(true)

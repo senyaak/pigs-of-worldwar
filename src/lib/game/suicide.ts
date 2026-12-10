@@ -39,6 +39,7 @@ import { weaponOf } from './weapons'
 import type { Pig } from './game'
 import type { Emit } from './events'
 import { pressMutter } from './pressMutter'
+import type { BlastCamera } from './blastCamera'
 
 /**
  * **Fifty points at the core** — `0x1900` = 6400 in 128ths, the same figure
@@ -65,6 +66,8 @@ export interface SacrificeWorld extends BlastWorld {
   /** How long every clip runs — the gesture is timed off clip 81 the way a
    * heal is off 78 (lib/game/clips.ts). */
   clips: ClipTiming[]
+  /** The camera the arm puts on the blast, in mode 2 (lib/game/blastCamera.ts). */
+  camera: Pick<BlastCamera, 'blast'>
 }
 
 export interface Sacrifice {
@@ -113,6 +116,10 @@ export function createSacrifice(world: SacrificeWorld, emit: Emit): Sacrifice {
       emit,
       pig.id
     )
+    // …and then the camera on the blast, mode 2: `0x49EC20(effect)` and
+    // `0x49F740(2, 0)` come after the effect is made (0x47CC4D, 0x47CC67;
+    // `weapons/fire/follow-camera.md`).
+    world.camera.blast(pig)
   }
 
   return {

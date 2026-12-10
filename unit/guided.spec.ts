@@ -473,7 +473,7 @@ test('R1 the battle hands the missile this pass\'s stick bytes', { tag: '@nodata
   const pair = stillPair()
   passStick(pair, [127, 0, 0, 0])
   passStick(pair, [-127, 0, 0, 0])
-  steerMissile({ guided, intent: { walk: 0, turn: 0, walkKeys: false, aim: 0 }, stick: pair })
+  steerMissile({ guided, intent: { walk: 0, turn: 0, walkKeys: false, aim: 0, sighting: false }, stick: pair })
   frame()
   expect(guided.state().missile!.yaw).toBe((start.yaw + 63) & 0xfff)
 })
@@ -652,6 +652,7 @@ test('while it flies the walk keys are its own control set, and FIRE still answe
     charging: false,
     steering: true,
     armed: false,
+    looking: false,
     sighting: false
   }
   expect(modeOf(situation)).toBe('steering')
