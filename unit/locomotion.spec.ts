@@ -465,6 +465,43 @@ test('R1 #537: a sane pig landing in a wall is thrown out and keeps its facing',
   expect(s.heading, 'still facing north').toBe(NORTH)
 })
 
+test('R1 #537: on flat wall ground the throw is +x or -x by the triangle, and only a mad pig faces it', { tag: '@nodata' }, () => {
+  // exe: movement/walls.md § The hop out, movement/eject-flat.py — on a flat
+  // triangle the normal 0x40C090 leaves is (+0, 1, -0) in the one through
+  // (x0 + 512, z0) and (-0, 1, +0) in the one through (x0, z0 + 512), the
+  // diagonal included (0x40C25B..0x40C26A); `fpatan(-n.z, n.x)`, truncated,
+  // negated and masked (0x46FC3C..0x46FC5A) makes the bearing 0 (+x) and 2048
+  // (-x). The pig faced north: neither is backwards.
+  const flat = terrain(() => 0, () => ({ type: 0x80, slip: 0 }))
+  const thrownFrom = (x: number, z: number, mad: boolean): LocomotionState => {
+    const s = createLocomotion(flat, x, z, NORTH)
+    s.facesThrow = mad
+    s.airborne = { vx: 0, vy: 0, vz: 0, bouncing: false, pushIn: null, hurled: true }
+    s.y = flat.height(x, z) - 10
+    run(s, flat, {}, 1, (t) => t.airborne?.ejected === true)
+    expect(s.airborne?.ejected, 'the touch-down threw it out').toBe(true)
+    return s
+  }
+  for (const [x, z, east] of [
+    [300, 100, true], // z & 511 < x & 511: bearing 0
+    [100, 300, false], // z & 511 >= x & 511: bearing 2048
+    [200, 200, false] // on the diagonal: 0x40C090's jge takes the triangle through C
+  ] as const) {
+    const where = `(${x}, ${z})`
+    const sign = east ? 1 : -1
+    const mad = thrownFrom(x, z, true)
+    expect(Math.sign(mad.airborne!.vx), `mad ${where}: thrown ${east ? '+x' : '-x'}`).toBe(sign)
+    expect(mad.airborne!.vz, `mad ${where}: nothing along z`).toBeCloseTo(0, 6)
+    // exe: 0x46FCAB — a mad pig is turned to the bearing it is thrown along.
+    expect(Math.sin(mad.heading), `mad ${where}: faces the throw`).toBeCloseTo(sign, 6)
+    expect(Math.cos(mad.heading), `mad ${where}: faces the throw`).toBeCloseTo(0, 6)
+    const sane = thrownFrom(x, z, false)
+    expect(Math.sign(sane.airborne!.vx), `sane ${where}: thrown the same way`).toBe(sign)
+    // exe: 0x46FC85..0x46FC9A — a sane pig keeps its own facing.
+    expect(sane.heading, `sane ${where}: still facing north`).toBe(NORTH)
+  }
+})
+
 test('a wall is scraped along, not oscillated at: the sidestep remembers its side', { tag: '@nodata' }, () => {
   // The face again, but the pig walks at it OBLIQUELY: forward is refused,
   // and the original's answer (0x4790d9) is to probe both right angles and

@@ -1426,18 +1426,18 @@ function sidestep(
  *
  * The second call's own horizontal is along bearing ZERO rather than the
  * gradient; three and a half units at a fixed world angle is noise, so it is
- * folded into `out` here. And where the exe's gradient is a flat zero its
- * `fpatan` gives bearing 0; the remake has no vector at all there
- * (`downhill` → null) and backwards is the least wrong thing left.
+ * folded into `out` here. And on a FLAT triangle the bearing is a fixed world
+ * one, +x or −x by where on the tile the pig stands, whatever way it faced
+ * (`movement/walls.md` § The hop out; lib/game/terrain.ts `ejectBearing`).
  *
  * **A MAD pig is turned to the bearing** — the eject's one write of the facing,
  * `vtbl+0x48(0, bearing, 0)` at 0x46FCAB, behind the madness's test
  * (0x46FC85..0x46FC9A, `movement/flight-spin.md`, `weapons/gas.md`). It is the
- * bearing the pig is thrown along, the flat ground's backwards included, so it
- * faces the way it flies.
+ * bearing the pig is thrown along, flat ground's included, so it faces the way
+ * it flies.
  */
 function eject(state: LocomotionState, query: TerrainQuery): void {
-  const bearing = query.downhill(state.x, state.z) ?? state.heading + Math.PI
+  const bearing = query.ejectBearing(state.x, state.z)
   const out = EJECT_SPEED + Math.cos(EJECT_PITCH) * EJECT_SPEED
   state.airborne = {
     vx: Math.sin(bearing) * out,

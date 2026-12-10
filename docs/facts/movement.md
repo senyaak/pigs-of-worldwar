@@ -100,6 +100,12 @@
 - `[exe]` **A MAD pig thrown out of a wall faces the way it was thrown**
   (`movement/flight-spin.md` § The other turns, 0x46FC85..0x46FCAB); a sane
   one keeps its facing ([weapons/gas.md](weapons/gas.md) § 25 MADNESS).
+- `[exe]` **On flat wall ground the throw is +x or −x, by where on the tile
+  the pig stands**, never backwards: the eject's bearing is 0 in a tile's
+  triangle through (x0 + 512, z0) and 2048 in the one through (x0, z0 + 512),
+  the diagonal included, from the signs of the flat normal's zeros
+  (`movement/walls.md` § The hop out, `movement/eject-flat.py`;
+  `TerrainQuery.ejectBearing` in `lib/game/terrain.ts`).
 - `[gap]` **The other turn in flight is not built**
   (`movement/flight-spin.md` § The other turns): a flying pig landing on
   another is turned by up to 255/4096 (0x47781D..0x47785F, #769).
