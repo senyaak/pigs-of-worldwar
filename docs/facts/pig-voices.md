@@ -39,6 +39,15 @@ and death lines are written up where they are built,
   0x43B3A3, the steps 0x469449, 0x4694A1, 0x46F94C, 0x472570. Code:
   `src/renderer/src/audio/pigLines.ts`, played by `pigVoice.ts`. Spec:
   `unit/pigVoice.spec.ts`. The sergeant's own line cutting a pig's is #835.
+- **With SPEECH off no pig line starts, and turning it off cuts the one up.**
+  The head's second test refuses the line while the manager's speech flag is
+  clear — the pause's SPEECH, the frontend's VOICES — so the pig's mouth stays
+  still and its shot goes when the fuse runs out; the rotation steps all the
+  same. Turning SPEECH off in the pause cuts the pig line playing, and a shot
+  it held goes. `[exe]` `speech/line-handle.md` § When no line starts,
+  0x43AF9B..0x43AFB0; § How a line ends, road 2, 0x492406;
+  `anim/pause-sound.md`, 0x4923E1..0x492406. Code: `pigLines.ts`, cut by
+  `src/renderer/src/ui/battle/pause.ts`. Spec: `unit/pigVoice.spec.ts`.
 
 ## A pig's place in its lines is saved with the campaign
 

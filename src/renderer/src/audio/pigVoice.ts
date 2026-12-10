@@ -49,7 +49,7 @@ import type { VoiceRotations } from '../../../lib/game/voiceRotations'
 import type { PigId } from '../../../lib/game/events'
 import { reportFailure } from '../failures/report'
 import { createPigLines } from './pigLines'
-import type { PigLine } from './pigLines'
+import type { PigLine, PigLineGates } from './pigLines'
 
 /** What a pig speaks where nothing says otherwise — the British row. */
 const DEFAULT_LANGUAGE = SKIN_SPEECH[0]
@@ -142,6 +142,9 @@ export interface PigVoice {
    * end or its cut (0x43DE26), which is what flaps a pig's lips
    * (lib/game/face/roll.ts). */
   speakers(): ReadonlySet<PigId>
+  /** SPEECH turned off in the pause: the pig line up is cut short
+   * (0x43C270([mgr+0x148]) at 0x492406), and a shot it held goes. */
+  speechOff(): void
   dispose(): void
 }
 
@@ -173,12 +176,13 @@ export function voiceFile(
  * campaign's own pigs off the save; a pig it does not name starts fresh, as
  * `Pig::Init` leaves a slot (lib/game/voiceRotations.ts).
  *
- * `sergeant` says whether the sergeant or the training instructor is talking:
- * no pig line starts under him (audio/pigLines.ts).
+ * `gates` say whether the sergeant or the training instructor is talking and
+ * whether SPEECH is on: no pig line starts under him or with SPEECH off
+ * (audio/pigLines.ts).
  */
 export function createPigVoice(
   seeded: ReadonlyMap<PigId, VoiceRotations>,
-  sergeant: () => boolean
+  gates: PigLineGates
 ): PigVoice {
   const buffers = new Map<string, AudioBuffer | null>()
   const heard: string[] = []
@@ -209,9 +213,10 @@ export function createPigVoice(
    * through in that window is the very race this closes.
    *
    * One at a time, as the exe's manager has it: a new pig line cuts the one
-   * up, and none starts under the sergeant's (audio/pigLines.ts).
+   * up, and none starts under the sergeant's or with SPEECH off
+   * (audio/pigLines.ts).
    */
-  const lines = createPigLines(sergeant)
+  const lines = createPigLines(gates)
   /** What is sounding for each line that got going. */
   const sounding = new Map<PigLine, AudioBufferSourceNode>()
   /** Cut `line` short: stopped if it got going, never started if not. */
@@ -264,8 +269,9 @@ export function createPigVoice(
   }
 
   /**
-   * Ask for one file: refused under the sergeant's line, and otherwise the
-   * current line from the ASK, cutting the pig line before it, loaded if new.
+   * Ask for one file: refused under the sergeant's line or with SPEECH off,
+   * and otherwise the current line from the ASK, cutting the pig line before
+   * it, loaded if new.
    * The caller has stepped the rotation already, refused or not: none of the
    * exe's four callers reads what 0x43AF70 returns (`speech/line-handle.md`,
    * 0x469449, 0x4694A1, 0x46F94C, 0x472570).
@@ -300,6 +306,10 @@ export function createPigVoice(
     speakers: () => {
       const pig = lines.speaker()
       return new Set(pig === null ? [] : [pig])
+    },
+    speechOff() {
+      const up = lines.cut()
+      if (up) cut(up)
     },
     dispose() {
       disposed = true
