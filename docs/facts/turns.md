@@ -76,9 +76,11 @@
   raises too (0x494208): from then on the computer's price for 58 AIR STRIKE
   and 59 CLUSTER AIR STRIKE no longer waits out the early rounds before it
   will drop one on a single pig (read at 0x44387D and 0x4438E9).
-  `skills/crate-makers.md` § The skip-turn ladder. The remake's computer
-  prices no air strike yet, so the flag has nothing to open: it waits for the
-  price of kind 0x2000, [#567](https://github.com/senyaak/pigs-of-worldwar/issues/567).
+  `skills/crate-makers.md` § The skip-turn ladder. The price reads it
+  (`airCalled` in `lib/game/specialPrice.ts`), but the think does not ask
+  that price until the air calls' arm is built, so nothing keeps the flag
+  yet: it goes with that arm,
+  [#687](https://github.com/senyaak/pigs-of-worldwar/issues/687).
 
 - `[gap]` **Two sides, though a map offers up to six.** The spawn markers name
   six (FINAL uses all of them, the arenas four); the battle fields the first
