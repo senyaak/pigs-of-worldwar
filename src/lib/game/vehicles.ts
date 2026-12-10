@@ -54,13 +54,10 @@ export function vehicleKind(name: string): number | null {
 
 /**
  * **The vehicle table, 0x4D94A0 — twelve bytes a kind, and nothing had read
- * it.** The constructor takes two of the three:
- *
- * ```
- * 499916  eax = kind * 12
- * 49991d  [this+0x4c]  = [eax + 0x4d94a0]   ; health, 128ths
- * 499930  [this+0xa8]  = [eax + 0x4d94a4]   ; ...and this one
- * ```
+ * it.** The constructor takes two of the three, at twelve bytes a kind
+ * (0x499916): the first is the vehicle's health in 128ths (0x49991d), the
+ * second the number below (0x499930) (objects/vehicle-kinds.md § The stat
+ * table).
  *
  * The second column is the CAPACITY, and the proof is not in the exe alone —
  * it is the manual meeting the exe. Ten for AMLAUNCH and CARRY, one for
@@ -103,14 +100,10 @@ export const vehicleRoom = (kind: number): number => VEHICLE_ROW[kind]?.[1] ?? 1
  * the pillbox's pair was: by which kinds have a barrel that MOVES.
  *
  * `Vehicle::ChangeAim` (0x49b6e0) is the mirror of the building's, and its
- * clamp is a two-way switch on `[veh+0xa4]`:
- *
- * ```
- * 49b72f  dec eax ; je      -> kind 1, AM_TANK
- * 49b732  sub eax,2 ; je    -> kind 3, TANK
- * 49b737  else                 max 0
- * ...     the range is always [0, max]
- * ```
+ * clamp is a two-way switch on `[veh+0xa4]`, the kind (objects/vehicle-turret.md
+ * § The turret): kind 1, AM_TANK (0x49b72f), and kind 3, TANK (0x49b732),
+ * get a maximum elevation; every other kind gets 0 (0x49b737); and the range is
+ * always from level up to that maximum.
  *
  * So **AM_TANK and TANK elevate and nothing else does** — a CARRY is transport
  * and a BOAT is a hull. The three skills are the icon names' own claim as well:
@@ -190,13 +183,9 @@ export const turretRange = (kind: number): readonly [number, number] | null =>
  * refuses unless the pig hit is not the driver, the driver is in THIS vehicle,
  * and `[veh+0xc0]` — the motion register — is non-zero, i.e. **a parked
  * vehicle never touches anybody**. Then it switches on the kind through the
- * five-entry table at 0x478580:
- *
- * ```
- * 0 AMLAUNCH -> 0x4781f3      1 AM_TANK -> 0x4780bb
- * 2 BOAT     -> 0x4780bb      3 TANK    -> 0x4780bb
- * 4 CARRY    -> 0x4781f3
- * ```
+ * five-entry table at 0x478580 (movement/pig-onhit.md, objects/vehicle-ram.md):
+ * AMLAUNCH and CARRY go to the arm at 0x4781f3, AM_TANK, BOAT and TANK to the
+ * one at 0x4780bb.
  *
  * The two carriers take one arm and the three fighting vehicles the other, and
  * the manual says which is which: "be careful who you drive into when you are

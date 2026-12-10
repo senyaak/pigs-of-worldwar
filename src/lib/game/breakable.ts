@@ -7,15 +7,12 @@
 // all — it is the same class as a tree and a wall, with a different number out of
 // one table.
 //
-// The loader is legible end to end (0x4a58bb):
-//
-// ```
-// 4a58c4  kind = 0x4a6d20(record.name)      ; the name TABLE at 0x4d9680, 466 of them
-// 4a5964  if (kind <= 0x1b)     -> elsewhere ; 0..27: buildings, bunkers, barrels, pickups
-// 4a596d  if (kind >= 0x17c)    -> elsewhere ; 380..: animals, ammo, vehicles, pig markers
-// 4a5979  if (kind in 0x4b..0x4c) -> nothing  ; 75, 76 -- the two birds
-// 4a598b  0x48d000(model, x, y, z, ...)      ; ...and EVERYTHING ELSE is breakable
-// ```
+// The loader is legible end to end (0x4a58bb, objects/name-table.md): it
+// looks the record's name up in the name table of 466 (0x4a58c4); kinds 0..27
+// — buildings, bunkers, gun barrels, pickups — go elsewhere (0x4a5964), and so
+// do 380 and up — animals, ammo, vehicles, pig markers (0x4a596d); 75 and 76,
+// the two birds, make nothing (0x4a5979); and EVERYTHING ELSE is made a
+// breakable (0x4a598b).
 //
 // `0x4a6d20` walks the name table and returns the FIRST index whose string
 // matches, which is why CRATE4 is not in here: it appears twice, at 22 among the

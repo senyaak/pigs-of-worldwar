@@ -1,27 +1,16 @@
 // Firing is a SEQUENCE, not a keypress.
 //
 // Pressing fire with a gun out does not make a bullet. `Pig::Fire` (0x469360)
-// only sets three things —
-//
-// ```
-// 469371  [pig+0x300] = charge
-// 469374  [pig+0x230] = 1        ; "a shot is pending"
-// 46937b  [pig+0x231] = 0x0A     ; ...in ten frames
-// 469385  [pig+0x2FF] = 0
-// ```
-//
-// — and its own per-weapon switch, for every gun, asks the camera for mode 4
+// only records the charge (0x469371), marks a shot as pending (0x469374), due
+// in ten frames (0x46937b), and clears the attack flag (0x469385)
+// (weapons/fire/pig-fire-does-not-fire.md) — and its own per-weapon switch,
+// for every gun, asks the camera for mode 4
 // and makes the pig shout (0x46946d). Ten frames later `Pig::Attack`
 // (0x469610) clears `[pig+0x230]`, sets `[pig+0x2FF] = 1` and the attack clip
 // runs; the clip's own key-frame event fires the shot (0x479f60). The shot's
-// tail hands the camera the projectile and puts it in mode 1, so the view
-// flies along behind the bullet:
-//
-// ```
-// 47ad7e  [pig+0x16C] = the projectile
-// 47ad99  0x49ec20(camera, projectile)   ; the camera's subject
-// 47ada8  0x49f740(camera, 1, 0)         ; ...and mode 1
-// ```
+// tail keeps the projectile on the pig (0x47ad7e), makes it the camera's
+// subject (0x47ad99) and puts the camera in mode 1 (0x47ada8), so the view
+// flies along behind the bullet (weapons/fire/shot-camera-modes.md).
 //
 // Nothing may be done in the middle of that, and the gate is one function:
 // `Pig::MayAct` (0x467a10) returns false while `[pig+0x230]` is 1 — which is

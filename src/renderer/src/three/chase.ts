@@ -183,16 +183,11 @@ const RIFLE_CLOSE = 2048 / 3072
  *
  * The column had been guessed at as "a zoom in 1024ths" since the rifle cam was
  * read. It is not: `0x4A0900` is the camera's elevation spring and the column is
- * its CEILING.
- *
- * ```
- * 4a0908  ecx = (current + 0x400) & 0xFFF     ; 0x400 is LEVEL
- * 4a090e  eax = (wanted  + 0x400) & 0xFFF
- * 4a0926  edx = [0x4D952A + mode*6]           ; column 1
- * 4a092e  if (eax > edx)     eax = edx        ; ...the ceiling
- * 4a0936  if (eax < 0x100)   eax = 0x100      ; ...and the floor
- * 4a0942  return (ecx - eax) * scale
- * ```
+ * its CEILING (weapons/fire/weapon-in-hand-camera.md, the COLUMN 1 paragraph).
+ * The spring measures both the current and the wanted elevation from level,
+ * which is 1024 of 4096 (0x4a0908, 0x4a090e); it caps the wanted one at the
+ * mode's column 1 (0x4a0926, 0x4a092e) and floors it at 256 (0x4a0936); and
+ * it steps the current toward that by the caller's scale (0x4a0942).
  *
  * So a SMALLER column is a HIGHER camera, and the shipped rows read straight
  * off: the chase's 768 is 22.5° above level, the melee's and the barrel cam's
@@ -295,14 +290,11 @@ const THROW_CEILING = 1024
  * settles the argument the table could not. 0x4a2e30 does not build a
  * position from the mode table's 2048 at all — it takes a fixed point in
  * BONE 5's space and turns it into a world point with the very call the
- * muzzle and the bayonet use:
- *
- * ```
- * 4a2e72  eax = [0x4d0fa4]                 ; = 14, a constant
- * 4a2e86  dx  = [eax*8 + 0x4d0ee0]         ; 44
- * 4a2e8d  ax  = [eax*8 + 0x4d0ee2]         ; 230   (y is pushed as 0... see below)
- * 4a2ec0  0x440fb0(5, x, y, z, &out)       ; the HAND
- * ```
+ * muzzle and the bayonet use (weapons/fire/rifle-cam.md). It reads a row
+ * number that is a constant, 14 (0x4a2e72), takes that row's x and z out of
+ * the muzzle-offset table, 44 and 230, with y given as 0 (0x4a2e86,
+ * 0x4a2e8d), and turns the point into the world through bone 5, the HAND
+ * (0x4a2ec0) —
  *
  * and row 14 of that table is **(44, 32, 230)** — the PISTOL's muzzle offset,
  * used as the camera mount for every gun. `[cam+0x60]` is 0 for this mode
@@ -350,18 +342,15 @@ export const SCOPE_BONE = 5
  * | **6 PISTOL, 11 SNIPER RIFLE, 12, 13, 15, 17, 18** | **mode 1** | 3072, level, no swing — and its handler only AIMS (`watch`) |
  * | **19..27 GRENADES, 28 MORTAR, 29 BAZOOKA, 30..33, 39..44, 47..49** | **mode 0x0B** | **3000, level, no swing** (`pursue`) |
  * | 34, 50 JETPACK | mode 0x0A | 5000 at 45° above and 45° round — `jet` on the jetpack's pig, `rideJet` on the homing missile (lib/game/jetCamera.ts) |
- * | 51 SUICIDE | mode 2 | 7500, level — not built |
+ * | 51 SUICIDE | mode 2 | holds where the press view left it and follows the thrown pig (lib/game/blastView.ts) |
  * | **7 RIFLE**, 8, 9 MACHINE GUN, 10 HEAVY M-GUN, 14, 16, 35..38, 45, 46, 52..55, 60, 61 | nothing | — |
  *
  * **NOBODY IS EVER IN MODE 0x0B — `0x49F740` REWRITES IT TO 0x0D ON ENTRY.**
- * Four instructions at the top of the setter, before anything else happens:
- *
- * ```
- * 49f774  cmp ebp,0Bh
- * 49f79b  jne short 0049F7A9h        ; anything else: carry on
- * 49f79d  mov dword ptr [esp+34h],0Dh
- * 49f7a5  mov ebp,[esp+34h]          ; ...ask for 0x0B, GET 0x0D
- * ```
+ * Four instructions at the top of the setter, before anything else happens
+ * (weapons/fire/shot-camera-modes.md § NOBODY IS EVER IN MODE 0x0B): it
+ * compares the asked mode with 0x0B (0x49f774), lets anything else carry on
+ * (0x49f79b), and otherwise puts 0x0D in its place (0x49f79d, 0x49f7a5) — ask
+ * for 0x0B, GET 0x0D.
  *
  * Which is why 0x0B's own handler is `0x4199C0` — one `ret`, shared with modes
  * 5, 8 and 0x0C, four empty functions folded onto one address in a region
@@ -398,15 +387,13 @@ export const SCOPE_BONE = 5
  * `[cam+0x5C]` and the second phase begins. Until then the orbit is skipped
  * entirely, so the camera swings round to behind the flight first.
  *
- * **After that — ORBIT.** Once a frame, and this is the whole of it:
- *
- * ```
- * 4a3d65  radius = clamp(2/3 * separation, [cam+0x7A], 0x2710 = 10000)
- * 4a3d88  [cam+0x78] -= 0x0A                  ; TEN of 4096, every frame
- * 4a3d92  ...held within 0x300 of [cam+0xB6]  ; 67.5° either side of where it began
- * 4a3e04  0x44E620(radius, [cam+0x78], &dx, &dz)
- * 4a3e09  camera.x = subject.x + dx ; camera.z = subject.z + dz
- * ```
+ * **After that — ORBIT.** Once a frame, and this is the whole of it
+ * (weapons/fire/shot-camera-modes.md § Mode 0x0D): the radius is two thirds
+ * of the separation, held between the separation stamped at the lock and
+ * 10000 (0x4a3d65); the orbit's bearing turns by TEN of 4096 every frame
+ * (0x4a3d88), held within 768 of 4096, 67.5°, either side of the bearing it
+ * locked at (0x4a3d92); and the camera stands at that radius and bearing from
+ * the subject on the flat (0x4a3e04, 0x4a3e09).
  *
  * So: **0.879° of a turn per frame**, one way, up to 67.5° from the bearing it
  * locked at — a slow ride round the grenade, which is what play was describing.
@@ -492,15 +479,12 @@ const FLIGHT_TURN = 1 / 3
  * `[cam+0x64]`, `[cam+0x66]`, `[cam+0x68]` are an AIM POINT the handler keeps
  * of its own, and 0x4a3ed1 hands THAT to `0x4A0B50` as what to look at — not
  * the subject. Every frame it is sprung toward the flight, and the vertical is
- * not sprung toward the flight at all:
- *
- * ```
- * 4a3b69  ground = Map::SampleHeight(subject.x, subject.z)      ; 0x4A5140
- * 4a3ba8  wantY  = ground + (subject.y - ground) * 0.333        ; [0x4BD698]
- * 4a3bc2  [cam+0x66] += (wantY - [cam+0x66]) * 0.166667         ; [0x4BD6A8]
- * 4a3bf0  [cam+0x64] += (subject.x - [cam+0x64]) * 0.333        ; [0x4BD6C8]
- * 4a3c17  [cam+0x68] += (subject.z - [cam+0x68]) * 0.333        ; the same
- * ```
+ * not sprung toward the flight at all (weapons/fire/shot-camera-modes.md
+ * § …and the AIM POINT). It samples the ground under the subject (0x4a3b69)
+ * and wants a height a third of the way from that ground up to the subject
+ * (0x4a3ba8); the aim point's height moves a sixth of the way to that each
+ * frame (0x4a3bc2, the constant 0.166667), and its x and z a third of the way
+ * to the subject's (0x4a3bf0, 0x4a3c17, the constant 0.333).
  *
  * So the aim point chases the grenade a THIRD of the way each frame on the
  * flat, and climbs at a SIXTH toward a height that is itself only a third of
@@ -805,14 +789,11 @@ export interface Chase {
    * The moment a shot leaves, the exe hands the camera the PROJECTILE as its
    * subject (`0x49ec20`, from the shot's own tail at 0x47ad99) and puts it in
    * **mode 1** (`0x49f740(1, 0)`). Mode 1's handler is `0x4a11e0` and it is
-   * thirty instructions long — every one of them read:
-   *
-   * ```
-   * 4a11e9  [cam+0x18]+4  -> the CAMERA's own position, as three shorts
-   * 4a1254  [cam+0x54]    -> the SUBJECT's, the same way
-   * 4a12f6  0x44E8E0(camera, subject, &yaw, &pitch)     ; decompose
-   * 4a1310  [cam vtable+0x48](pitch, yaw, [cam+0x90])   ; ...and aim
-   * ```
+   * thirty instructions long — every one of them read
+   * (weapons/fire/shot-camera-modes.md § MODE 1 DOES NOT MOVE THE CAMERA). It
+   * takes the camera's own position (0x4a11e9) and the subject's (0x4a1254),
+   * turns the line between them into a yaw and a pitch (0x4a12f6), and aims
+   * the camera along it (0x4a1310).
    *
    * **No position is written, no spring is stepped and the common tail
    * (`0x4A0B50`) is never called** — so the row of the table this file used to
@@ -896,6 +877,10 @@ export interface Chase {
    * lib/game/homingAim.ts); this only carries it into the scene's axes. No
    * spring of this rig's, and no ground floor: mode 9 never calls the common
    * tail (`weapons/fire/targeting-camera.md`).
+   *
+   * **…and THE BLAST VIEW, camera mode 2**, which the engine steps the same
+   * way and in the same frame (lib/game/blastView.ts, lib/game/blastCamera.ts):
+   * its own ground floor is in the handler, not here.
    */
   target(pose: TargetPose, delta: number | null): void
   /**

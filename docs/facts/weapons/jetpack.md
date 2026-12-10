@@ -243,6 +243,7 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
 - `[exe]` **The burst draws as effect 0x52, parameter row 1** — the bazooka's
   near-black cloud and grey jets, not a grenade's fireball (0x434F91,
   `effects/parameters.md`).
-- `[gap]` Not built yet: camera mode 2 on the burst (0x434E73..0x434EDE),
-  which is 51 SUICIDE's mode (senyaak/pigs-of-worldwar#54), and the launch,
+- `[gap]` Not built yet: camera mode 2 on the burst (0x434E73..0x434EDE) —
+  the mode itself is built for 51 SUICIDE ([../camera.md](../camera.md)), the
+  burst's call of it is not (senyaak/pigs-of-worldwar#990) — and the launch,
   burst and canopy sounds (senyaak/pigs-of-worldwar#300).

@@ -69,7 +69,11 @@ export const walkSpeed = (grant: WalkGrant): number =>
  * BEFORE the grant scales it, so the -64 the player asks for arrives as
  * -32 and a grunt backs up at 26 units a frame, a commando at 30.
  */
-export const walkBackSpeed = (grant: WalkGrant): number => fromExeSpeed((32 * grant) / 16)
+export const walkBackSpeed = (grant: WalkGrant): number => fromExeSpeed((WALK_BACK_REQUEST * grant) / 16)
+
+/** The most a backward request can ask for: `Pig::Walk` clamps its argument at
+ * -32 (`cmp ebx,0FFFFFFE0h` at 0x46aa1a, again at 0x46aa7e). */
+export const WALK_BACK_REQUEST = 32
 
 /** Drop the feet this far looking for ground before declaring a fall
  * (exe 0x4bd340, in its own vertical scale — see `fromExeY`). */

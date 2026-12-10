@@ -17,15 +17,11 @@
 //   `[cam+0xBC]` every frame (0x4a0002). A decaying impulse — a blast — not
 //   something held.
 // - **The engine's held tremor is a RANDOM WALK**, at 0x49e030, and the game
-//   puts it on a body standing on terrain type 4 or 11:
-//
-//   ```
-//   49e056  if going down:  [obj+0x12C] -= 8 + (rand() & 7)
-//   49e06c                  if it passed -0x80, turn round
-//   49e07f  if going up:    [obj+0x12C] += 8 + (rand() & 7)
-//   49e091                  if it passed +0x80, turn round
-//   49e0a3  ...and the same again for [obj+0x12A]
-//   ```
+//   puts it on a body standing on terrain type 4 or 11
+//   (weapons/fire/shake-and-tremor.md): one axis steps down or up by a fresh
+//   8 plus a random 0..7 every frame (0x49e056, 0x49e07f), turns round when it
+//   passes -0x80 or +0x80 (0x49e06c, 0x49e091), and a second axis does the
+//   same (0x49e0a3).
 //
 //   Two axes, each stepping **8..15 a frame** between **±0x80**, changing
 //   speed every frame and reversing at the stops.
@@ -35,14 +31,10 @@
 // **A stick that never sits at zero.** Four passes looked for a tremor and
 // there is no dedicated one — but `0x495690`, the aim view's own handler,
 // ends by feeding the camera six signed bytes unpacked out of `[game+0x444]`
-// and `[game+0x44C]`, halved, on every frame no direction is held:
-//
-// ```
-// 495699  (s8)[game+0x444]        /2        -> vtable +0x20
-// 4956af  (s8)([game+0x444] >> 8) /2, neg   -> vtable +0x1C
-// 4956c0  (s8)([game+0x444] >>16) /2        -> vtable +0x0C
-// 4956cd  (s8)([game+0x444] >>24) /2, neg   -> vtable +0x04
-// ```
+// and `[game+0x44C]`, halved, on every frame no direction is held: its head
+// takes each byte signed, halves it toward zero and negates three of them
+// (0x495699..0x49570b), and the arm of the camera mode in force hands them to
+// the camera (frontend/analog-input.md § The readers, axis by axis).
 //
 // Those are the ANALOGUE STICK axes. On the machine this game was made for
 // the sights are wired straight to a stick, and a resting stick reads a few
