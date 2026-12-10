@@ -20,6 +20,7 @@ import type { Building } from '../indoors'
 import type { DoorSkill } from '../orders'
 import { copyLocomotion, createLocomotion } from '../locomotion'
 import { withPigs } from '../obstacles'
+import { outByDeath } from './bodies'
 import type { BattleCore } from './core'
 import { footingAt } from './handover'
 
@@ -88,11 +89,12 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
       state.loco.heading = exitHeading(within)
       acting.heading = state.loco.heading
       // The sweep counts every body still in the world, and one inside something
-      // has left it (0x47CB70, 0x47CABC).
+      // has left it (0x47CB70, 0x47CABC), as a dead one has (`outByDeath`).
+      const dead = outByDeath(core)
       const way = withPigs(
         scenery.obstacles,
         everyone()
-          .filter((pig) => pig !== acting && indoors.inside(pig) === null)
+          .filter((pig) => pig !== acting && indoors.inside(pig) === null && !dead(pig))
           .map((pig) => ({ ...pig.position }))
       )
       const { x, z } = exitSpot(within, state.loco)
