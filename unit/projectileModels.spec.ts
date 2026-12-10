@@ -1,5 +1,5 @@
-// PHASE 002 (domain) — what the ROLLER, the gas grenades and the two hand-fired
-// rockets fly as. Pure.
+// PHASE 002 (domain) — what the ROLLER, the gas grenades, the two hand-fired
+// rockets and the two airbursts fly as. Pure.
 //
 // exe: objects/name-table.md — a projectile's id (skill record +0x10 at
 // 0x4D7900 + 0x50·(skill − 19)) indexes the object name table at 0x4D9680, and
@@ -10,7 +10,7 @@
 import { test, expect } from '@playwright/test'
 
 import { PROJECTILE_MODEL, SPAWNED_MODELS, projectileModel } from '../src/lib/game/ammo'
-import { lobOf } from '../src/lib/game/grenade'
+import { BOMBLET, SUB_SHELL, lobOf } from '../src/lib/game/grenade'
 import { projectileOf } from '../src/lib/game/projectile'
 import { weaponModelName } from '../src/lib/game/weapons'
 
@@ -61,4 +61,39 @@ test('the ROCKET and the GUIDED MISSILE fly as WE_ROCKT, rows 434 and 422', { ta
   // It comes off the map, like every projectile's (weapons/laid-mine-draw.md,
   // 0x45E3D3 → 0x4A6D00); no POG record places one.
   expect(SPAWNED_MODELS).toContain('WE_ROCKT')
+})
+
+const AIRBURST = 31
+const SUPER_AIRBURST = 32
+
+test('the AIRBURST and the SUPER AIRBURST fly as WE_SUPAB, rows 388 and 389', { tag: '@nodata' }, () => {
+  // exe: weapons/cluster.md — skill 31's record (0x4D7CB0) has +0x10 0x184 =
+  // 388 and skill 32's (0x4D7D00) 0x185 = 389; objects/name-table.md, rows 388
+  // and 389 of 0x4D9680 are both `WE_SUPAB`.
+  expect(lobOf(AIRBURST)?.id).toBe(388)
+  expect(lobOf(SUPER_AIRBURST)?.id).toBe(389)
+  expect(projectileModel(AIRBURST)).toBe('WE_SUPAB')
+  expect(projectileModel(SUPER_AIRBURST)).toBe('WE_SUPAB')
+  // …and what is in the HAND for both is model 19, `airbrst` (weapons/cluster.md,
+  // their one fire arm 0x47AF2A), which is the point of the entry.
+  expect(weaponModelName(AIRBURST)).toBe('airbrst')
+  expect(weaponModelName(SUPER_AIRBURST)).toBe('airbrst')
+  // The super's two children are the airburst's own row 388 (weapons/cluster.md,
+  // 0x433986), so each flies as WE_SUPAB by skill 31's entry.
+  expect(lobOf(SUPER_AIRBURST)?.scatter?.child).toBe(AIRBURST)
+  // It comes off the map: `WE_SUPAB` is in all 61 `Maps/*.MAD` and not in
+  // `Chars/WEAPONS.MAD` (measured for #246), and no POG record places one.
+  expect(SPAWNED_MODELS).toContain('WE_SUPAB')
+})
+
+test('the projectile models already wired are unchanged by the airbursts', { tag: '@nodata' }, () => {
+  // exe: objects/name-table.md — 19, 20, 21, 27 `WE_GRE2` (412, 413, 417, 420),
+  // 28 `WE_BAZZ` (430), 29 `WE_BAZZ` (398), 33 `WE_BALL` (425); the bomblet's
+  // 421 `WE_SU_GR` and the sub-shell's 399 `WESUBB` (weapons/cluster.md).
+  for (const skill of [19, 20, 21, 27]) expect(projectileModel(skill), `skill ${skill}`).toBe('WE_GRE2')
+  expect(projectileModel(28)).toBe('WE_BAZZ')
+  expect(projectileModel(29)).toBe('WE_BAZZ')
+  expect(projectileModel(33)).toBe('WE_BALL')
+  expect(projectileModel(BOMBLET)).toBe('WE_SU_GR')
+  expect(projectileModel(SUB_SHELL)).toBe('WESUBB')
 })
