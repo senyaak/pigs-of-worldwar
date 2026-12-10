@@ -95,7 +95,7 @@ test.describe('set down', () => {
     const one = {
       kind: TANK,
       lean: levelLean(),
-      box: { id: 1, x: 300, z: -200, turn: 0.4, top: -1000, bottom: -616, halfX: 320, halfZ: 192, sloped: false, surface: null }
+      box: { id: 1, x: 300, z: -200, turn: 0.4, top: -1000, bottom: -616, halfX: 320, halfZ: 192, sloped: false }
     } as Pick<Building, 'box' | 'kind' | 'lean'>
     expect(setDownInPlace(one, () => -100)).toEqual({ x: 300, z: -200, turn: 0.4, top: -484, bottom: -100 })
   })
@@ -153,7 +153,7 @@ test.describe('R2 the height is written back as a WHOLE number', () => {
     const one = {
       kind: TANK,
       lean: levelLean(),
-      box: { id: 1, x: 300, z: -200, turn: 0.4, top: -1000, bottom: -616, halfX: 320, halfZ: 192, sloped: false, surface: null }
+      box: { id: 1, x: 300, z: -200, turn: 0.4, top: -1000, bottom: -616, halfX: 320, halfZ: 192, sloped: false }
     } as Pick<Building, 'box' | 'kind' | 'lean'>
     // From −712 (the exe's −1424), above it (Y-down): asked −196.25 (−392.5),
     // w − asked = −1031.5, cut toward zero to −1031, so the body is −393 of

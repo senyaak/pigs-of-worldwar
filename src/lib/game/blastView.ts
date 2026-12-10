@@ -93,6 +93,12 @@ export const HAND_STEP = 0x40
  * `0x49F6D0(0xFA0)` stamps to 4000 − 7500 (0x47CC77): the probe reaches 4000
  * (0x4A0079). */
 export const SUICIDE_REACH = 0xfa0
+/** Row 2's distance alone, 7500 (0x4D9534): `[cam+0x7A]` is 0 when
+ * `SetSubject` hands the camera a new subject (0x49ECD6, 0x49ED5C) and only
+ * the suicide's `0x49F6D0` sets it for mode 2 — so a marker handed over
+ * before `SetMode(2, 0)` (0x434212, 0x435878) leaves the probe 7500
+ * (`weapons/fire/shockwave-camera.md` § The probe reaches 7500, not 4000). */
+export const MARKER_REACH = 7500
 
 /** What the camera was handed as its subject (`[cam+0x54]`). Only a pig is
  * kept: `[S+0x38]` 0x1357 (0x4A1452). */

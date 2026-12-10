@@ -618,7 +618,7 @@ test('the give-up with its list spent re-thinks on the head with 0x20000, once',
   // A pig in a PILLBOX whose one round (a rifle's, the fixture's) cannot
   // make the aim's test flight past a wall: the kind-1 plan answers −2.
   const wall: Obstacle = {
-    id: 1, x: 0, z: 2093, top: -200, bottom: 0, halfX: 100, halfZ: 50, turn: 0, sloped: false, surface: null
+    id: 1, x: 0, z: 2093, top: -200, bottom: 0, halfX: 100, halfZ: 50, turn: 0, sloped: false
   }
   const pillbox = { id: 9, mount: 'building' as const, kind: PILLBOX, magazine: [{ skill: SKILL.RIFLE, amount: 3 }] }
   const scene = { inside: pillbox, carrying: [], foes: [foe({ z: 3000 })], solids: [wall], holding: SKILL.RIFLE }
@@ -664,7 +664,7 @@ test('R2: a gun shot the aim’s test flight cannot make is given up for the nex
   // 0x4158C6); the kind-1 arm answers −2 (0x445C93..0x445C9A) and the turn
   // drops the plan for the next (ai/walk.md § The turn, 0x4416E4).
   const wall: Obstacle = {
-    id: 1, x: 0, z: 2093, top: -200, bottom: 0, halfX: 100, halfZ: 50, turn: 0, sloped: false, surface: null
+    id: 1, x: 0, z: 2093, top: -200, bottom: 0, halfX: 100, halfZ: 50, turn: 0, sloped: false
   }
   const blocked = world({ holding: SKILL.RIFLE, foes: [foe({ z: 3000 })], solids: [wall] })
   const brain = createGruntBrain()
@@ -1131,7 +1131,7 @@ test('R2: nothing priced above 0 is no plan, and the pig skips', { tag: '@nodata
  * (7 × 299 = 2093): the aim's second test flight stops short of it
  * (unit/gunLine.spec.ts). */
 const ON_THE_LINE: Obstacle = {
-  id: 1, x: 0, z: 2093, top: -200, bottom: 0, halfX: 100, halfZ: 50, turn: 0, sloped: false, surface: null
+  id: 1, x: 0, z: 2093, top: -200, bottom: 0, halfX: 100, halfZ: 50, turn: 0, sloped: false
 }
 
 test('R3: a plan its arm gives up is followed by the next in the list', { tag: '@nodata' }, () => {
@@ -1538,7 +1538,7 @@ test('#594 R2: the re-think after it lists the shot again, and the shot walks ag
   // The rifle's shot given up for a box on its line (R2 of the aim above), the
   // list run out: the target once more.
   const wall: Obstacle = {
-    id: 1, x: 0, z: 2093, top: -200, bottom: 0, halfX: 100, halfZ: 50, turn: 0, sloped: false, surface: null
+    id: 1, x: 0, z: 2093, top: -200, bottom: 0, halfX: 100, halfZ: 50, turn: 0, sloped: false
   }
   const blocked = world({ holding: SKILL.RIFLE, foes: [foe({ z: 3000 })], solids: [wall] })
   const brain = createGruntBrain()

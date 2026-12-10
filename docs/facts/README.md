@@ -108,7 +108,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/jetpack.md](weapons/jetpack.md) — the jetpack rides a straight line, falls, and bursts or lets go
 - [weapons/laid-charge.md](weapons/laid-charge.md) — a laid TNT is born in front of its layer, drops or is lifted onto what is under it, and lies level, unturned; an explosion throws it
 - [weapons/lob-bounce.md](weapons/lob-bounce.md) — a thrown grenade is a sphere of 64 that bounces, spins and rolls by the exe's contact response
-- [weapons/mines.md](weapons/mines.md) — what a projectile does to a mine in the ground
+- [weapons/mines.md](weapons/mines.md) — what a projectile, or a thrown pig, does to a mine in the ground
 - [weapons/mortar.md](weapons/mortar.md) — a lob with no gauge fires at full charge
 - [weapons/projectile-mark.md](weapons/projectile-mark.md) — a white "!" over a laid mine, a countdown over a burning fuse
 - [weapons/projectile-models.md](weapons/projectile-models.md) — a thrown grenade is drawn as `WE_GRE2`, a roller as `WE_ROLL`, a gas grenade as `WE_SMOK2`, a rocket or guided missile as `WE_ROCKT`, an airburst as `WE_SUPAB`, all off the map

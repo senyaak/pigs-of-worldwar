@@ -60,7 +60,6 @@ export const exposeDebug = (core: SceneCore): void => {
   exposeBattleDebug({
     game,
     query,
-    obstruction: engine.obstacles,
     squad,
     dropIn,
     props,
@@ -171,6 +170,11 @@ export const exposeDebug = (core: SceneCore): void => {
       effectArt.jets().map(({ at, colour, age }) => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
         return { x, y, z, colour, age }
+      }),
+    puffs: () =>
+      effectArt.puffs().map(({ at, age }) => {
+        const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
+        return { x, y, z, age }
       }),
     paintStreamers: (live) => effectArt.paintStreamers(live),
     streamers: () =>

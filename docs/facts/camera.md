@@ -160,11 +160,17 @@
   set (`lib/game/controls.ts`), `three/battle/blastWatch.ts`; spec
   `unit/blastView.spec.ts`. The remake's suicider stays a corpse rather than
   leaving the field, so it is never one of the pigs followed.
+- `[exe]` **A strike airship's bomb hands the blast view on too.** The
+  bomb 58's and 59's camera rides, at its burst or the end of its sink, puts
+  the camera on a marker there in mode 2 from the strike's seat, looking
+  where mode 1 last turned it; its probe reaches row 2's 7500
+  ([weapons/air-strike.md](weapons/air-strike.md);
+  `objects/airship-camera.md`, 0x434212..0x434221, 0x435878..0x435886).
+  `lib/game/blastCamera.ts` (`marker`), `unit/strikeCamera.spec.ts`.
 - **Known gaps of the blast view.** The jetpack's landing burst asks for
-  mode 2 too (`weapons/jetpack.md`, 0x434E73..0x434EDE), and the HERO's
-  strike airship's bomb hands its look to mode 2 (lib/game/strikeCamera.ts);
-  neither is built (senyaak/pigs-of-worldwar#990). SHOCKWAVE's own mode 2
-  is its own issue (senyaak/pigs-of-worldwar#917).
+  mode 2 too (`weapons/jetpack.md`, 0x434E73..0x434EDE), not built
+  (senyaak/pigs-of-worldwar#990). SHOCKWAVE's own mode 2 is its own issue
+  (senyaak/pigs-of-worldwar#917).
 
 - `[play]` **A FLIGHT is kept inside the middle 60% of the frame.** Mode
   0x0D's aim point is the exe's (a sixth a frame toward a third of the

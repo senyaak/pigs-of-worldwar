@@ -51,6 +51,7 @@ function struckBy(shove: number): { held: number; clips: { index: number; once: 
       query: flat,
       pigs: () => [pig],
       obstacles: new ObstacleField([]),
+      mines: { tread: () => false },
       training: false,
       random: () => 0
     },

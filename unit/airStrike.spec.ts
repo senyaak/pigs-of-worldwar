@@ -174,7 +174,7 @@ test.describe('the airship comes in', () => {
     expect(Math.abs(ship.heading - ship.yaw)).toBeLessThanOrEqual(1)
     // As drawn: this engine's heading of that exe yaw.
     const airships = createAirships(
-      { ceiling, lobs: { drop: () => null }, camera: createStrikeCamera(), release: () => {} },
+      { ceiling, lobs: { drop: () => null }, camera: createStrikeCamera({ blast: { marker: () => {} } }), release: () => {} },
       () => {}
     )
     airships.launch(target, bearing, Cargo.Bombs)
@@ -296,7 +296,7 @@ test.describe('the five bombs', () => {
             return lob(skill, at, heading, aim, charge, () => 0)
           }
         },
-        camera: createStrikeCamera(),
+        camera: createStrikeCamera({ blast: { marker: () => {} } }),
         release: () => {}
       },
       (event) => events.push(event)

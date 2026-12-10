@@ -25,11 +25,12 @@
 //   water took, through the destructor's common tail, on a marker where it
 //   ended, the same way (0x4328C9, 0x4357F9..0x435886) — and so does the
 //   droplet, whose destructor is that tail (0x4357F9), when it burns out or
-//   ends on what it touches. With no pig moving
-//   mode 2 holds where it stands, looking at the burst (0x4A166D); a pig
-//   walking home or thrown is swung onto — camera mode 2 is built for 51
-//   SUICIDE (lib/game/blastView.ts), and this burst does not hand on to it
-//   yet: the view holds on the burst;
+//   ends on what it touches. From there the camera is mode 2's
+//   (lib/game/blastCamera.ts, `marker`): it holds where it stands, looking
+//   where mode 1 last turned it (0x4A166D), until a pig walking home or
+//   thrown is swung onto (0x4A0250). A bomb the water took is no burst until
+//   its sink is over: while it sinks it is still the camera's subject, and
+//   mode 1 turns down after it (0x4A11E0, 0x435FC5);
 // - 57's cargo arm, letting its pig go, hands the camera the PIG in mode 0x0A
 //   (0x49B1B6..0x49B1C5, `objects/airship.md`) — the rig the jetpack's pilot
 //   is watched from (lib/game/jetCamera.ts).
@@ -40,6 +41,7 @@
 
 import { STRIKE_HEIGHT } from './airship'
 import type { AirshipView } from './airships'
+import type { BlastCamera } from './blastCamera'
 import type { Pig } from './game'
 import type { Lobbed } from './grenade'
 import type { Lobs } from './lobs'
@@ -59,9 +61,6 @@ export enum StrikeLook {
    * (0x49B616, 0x49B40C) — or on the droplet that bomb handed it, 59's
    * (0x43449F, 0x4344AE). */
   Bomb = 'bomb',
-  /** Mode 2 at the seat, on where that bomb or droplet burst (0x434221) or
-   * ended (0x435886). */
-  Burst = 'burst',
   /** Mode 0x0A on the pig 57's airship let go (0x49B1B6..0x49B1C5). */
   Pig = 'pig'
 }
@@ -71,7 +70,6 @@ export enum StrikeLook {
 export type StrikeView =
   | { look: StrikeLook.Ship; seat: Point; ship: AirshipView['id'] }
   | { look: StrikeLook.Bomb; seat: Point; bomb: Lobbed['id'] }
-  | { look: StrikeLook.Burst; seat: Point; at: Point }
   | { look: StrikeLook.Pig; pig: Pig['id'] }
 
 /**
@@ -96,8 +94,6 @@ export const strikeShot = (view: StrikeView | null): StrikeView | null => {
       return { ...view, seat: { ...view.seat } }
     case StrikeLook.Bomb:
       return { ...view, seat: { ...view.seat } }
-    case StrikeLook.Burst:
-      return { ...view, seat: { ...view.seat }, at: { ...view.at } }
     case StrikeLook.Pig:
       return { ...view }
   }
@@ -113,16 +109,22 @@ export interface StrikeCamera {
   /** 57's cargo arm let airship `ship`'s pig go. */
   pigAway(ship: AirshipView['id'], pig: Pig['id']): void
   /** Once a step, after the lobs have moved. The bomb the camera is on having
-   * gone off, the child it handed the camera takes it, else the burst. */
+   * gone off, the child it handed the camera takes it, else mode 2 does. */
   update(lobs: Pick<Lobs, 'all' | 'heir'>): void
-  /** What the camera is on, or null when no strike has it. */
+  /** What the camera is on, or null when no strike has it — mode 2 after
+   * the burst included. */
   view(): StrikeView | null
   /** The turn is handed over, or the battle warped: the camera is the turn's
    * again. */
   clear(): void
 }
 
-export function createStrikeCamera(): StrikeCamera {
+export interface StrikeCameraWorld {
+  /** Camera mode 2, which a bomb ended under the camera hands it to. */
+  blast: Pick<BlastCamera, 'marker'>
+}
+
+export function createStrikeCamera(world: StrikeCameraWorld): StrikeCamera {
   let now: StrikeView | null = null
   /** The bomb itself while the camera is on it: where it went off is where it
    * last was. */
@@ -169,7 +171,11 @@ export function createStrikeCamera(): StrikeCamera {
       // does the kind-2 arm's hand-over for every arm that has not moved the
       // camera itself — a marker at the bomb's place, mode 2
       // (0x4357F9..0x435886; its gate set at 0x4327FE, cleared at 0x434226).
-      now = { look: StrikeLook.Burst, seat: now.seat, at: { x: bomb.x, y: bomb.y, z: bomb.z } }
+      // Mode 1 stood the camera at the seat turned on the bomb, the last
+      // frame on where it then was: the end of the sink for a doused one
+      // (0x435FC5), a burst's point give or take its last frame of fall.
+      world.blast.marker(now.seat, { x: bomb.x, y: bomb.y, z: bomb.z })
+      now = null
     },
     view: () => now,
     clear() {
