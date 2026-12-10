@@ -16,7 +16,7 @@ import { test, expect } from '@playwright/test'
 import { SILENT } from '../src/renderer/src/audio/bank'
 import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
-import { PAN_HARD, channelGains, directSoundPan } from '../src/renderer/src/audio/pan'
+import { panGains } from '../src/renderer/src/audio/placing'
 import { burst, SUICIDE_EFFECT_ID, LOB_EFFECT_ID } from '../src/lib/game/blast'
 import { isBog } from '../src/lib/game/breakable'
 import { DeathKind } from '../src/lib/game/corpses'
@@ -64,22 +64,11 @@ test('R1 a skill chosen clicks twice on the right: S_OPEN, then S_SELECT, both 9
 
 test('R1 pan 100 is hard right: the left speaker silent, the right whole', { tag: '@nodata' }, () => {
   // exe: anim/moment-sounds.md § The two entries, the pan setter 0x43CA60 —
-  // held to −100..100, times 40, past ±3500 snapped to ±10000 (0x43CAB3..0x43CAD6)
-  expect(directSoundPan(100)).toBe(PAN_HARD)
-  expect(directSoundPan(-100)).toBe(-PAN_HARD)
-  expect(directSoundPan(250)).toBe(PAN_HARD)
-  expect(directSoundPan(50)).toBe(2000)
-  expect(directSoundPan(-87)).toBe(-3480)
-  expect(directSoundPan(-88)).toBe(-PAN_HARD)
-  expect(directSoundPan(0)).toBe(0)
-  // DirectSound's SetPan: hundredths of a decibel off the other side — 10000
-  // is the left at −100 dB.
-  const right = channelGains(100)
-  expect(right.right).toBe(1)
-  expect(right.left).toBeCloseTo(1e-5, 10)
-  expect(channelGains(0)).toEqual({ left: 1, right: 1 })
-  // −20 dB on the right for −2000.
-  expect(channelGains(-50).right).toBeCloseTo(0.1, 10)
+  // held to −100..100, times 40, past ±3500 snapped to ±10000, hard to one
+  // side (0x43CAB3..0x43CAD6); DirectSound's SetPan takes that many hundredths
+  // of a decibel off the other side, and 10000 is it silent. The arithmetic's
+  // own spec is unit/soundPlacing.spec.ts; this pins the menu's pan.
+  expect(panGains(100)).toEqual({ left: 0, right: 1 })
 })
 
 test('R1 the draw is S_UNHOLS at volume 60, pitch 130', { tag: '@nodata' }, () => {

@@ -66,11 +66,8 @@ doing:
   canister is live; the pop is `I_BULIT1` at the exe's own half volume
   (0x432d83), and the touch squeals through `damaged` like any hit.
 - ~~**`BATT_L1..3` and `BATT_S1..3`**~~ and ~~**`AMB_1D`/`AMB_2D`**~~
-  **BUILT 2026-08-24** — `audio/ambience.ts`, a CLOCK rather than a
-  listener, because nothing on the field causes them: one distant round
-  every 9–22 s and a bird every 14–40 s, both stopped dead by a pause. The
-  cadence and the volumes are `[CHECK — remake]` — the samples are play's
-  ear, but how often the ORIGINAL fires one has not been looked for.
+  **BUILT** — `audio/ambience.ts`, the exe's own counters, rolls and pan
+  ([../facts/battle-sound.md](../facts/battle-sound.md)).
 - The weapon reports we do not field yet — `L_ARTIL`, `L_MORT`, `L_ROC`,
   `L_SHOTG`, `L_MGUN` — one line each the day their weapon lands
   (`BARREL_SOUND`). `L_HVYMG` (10's rounds) and `L_FLAME` (14's burst) are

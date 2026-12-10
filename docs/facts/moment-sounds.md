@@ -16,11 +16,12 @@ the pitch percentages of nominal. The corpse's own noises are
 - `[exe]` **Pan 100 is hard right.** The pan setter 0x43CA60 holds the pan to
   −100..100, multiplies it by 40, and past ±3500 snaps it to ±10000, hard to
   one side (0x43CAB3..0x43CAD6) — DirectSound's own pan, hundredths of a
-  decibel off the other speaker. `audio/pan.ts`; the bank (`audio/bank.ts`)
-  plays a sound with a pan through a gain per speaker. Every other sound is
-  played through the other entry, which works its pan out from the sound's
-  position; the remake places no sound, so those stay in the middle. Spec
-  `unit/momentSounds.spec.ts`.
+  decibel off the other speaker. `panGains` (`audio/placing.ts`,
+  [battle-sound.md](battle-sound.md)); the bank (`audio/bank.ts`) plays a
+  sound with a pan through a gain per speaker. Every other sound is played
+  through the other entry, which works its pan out from the sound's position;
+  the remake places only the ambience so far (#711 owns the rest), so those
+  stay in the middle. Spec `unit/momentSounds.spec.ts`.
 - `[gap]` **MONO does not centre it.** The exe's pan is zero when the sound
   MODE is MONO (0x43DF40); the remake's MODE changes nothing heard yet
   ([menu.md](menu.md), senyaak/pigs-disasm#582); #805 owns it.

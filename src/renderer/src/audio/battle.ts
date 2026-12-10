@@ -39,7 +39,7 @@ export interface Cue {
   duck?: number
   /** Where between the speakers, −100..100 — only a sound the exe plays
    * through its PANNED entry, 0x43A780, has one; every other is in the middle
-   * (audio/pan.ts). */
+   * (audio/placing.ts, `panGains`). */
   pan?: number
 }
 
