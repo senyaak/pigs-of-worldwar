@@ -23,8 +23,10 @@
   about 2×. Driving playback off the walking speed to close that (a `gait.ts`
   that scaled playback) was built and rejected on sight — the legs whirl, and
   the run clip is not foot-locked to begin with, its two hooves disagreeing by
-  40%. `lib/game/clips.ts` plays everything at a flat 25; `movement/stride.js`
-  is the measurement.
+  40%. `lib/game/clips.ts` plays everything at a flat 25 but the Scramble,
+  whose legs go by the wall slot's step and are the flat 25 at its cap
+  ([walls-and-slopes.md](walls-and-slopes.md)); `movement/stride.js` is the
+  measurement.
 
 - **A pig standing about re-picks its clip at the end of every pass.** The
   idle picker plays what it picks once, and the standing state asks it again
