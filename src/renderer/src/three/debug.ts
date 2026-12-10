@@ -19,7 +19,6 @@ import type { TerrainQuery } from '../../../lib/game/terrain'
 import { controller } from '../input/controller'
 import { inWater } from '../../../lib/game/locomotion'
 import { surfaceUnder } from '../../../lib/game/footsteps'
-import type { Obstruction } from '../../../lib/game/obstacles'
 import type { DropIn } from '../../../lib/game/dropIn'
 import type { MapProps } from './props'
 import { boardOnScreen, boardTexels, drawnMaps } from './signBoards'
@@ -100,9 +99,6 @@ export interface DrawnBarrel {
 export interface DebugParts {
   game: Game
   query: TerrainQuery
-  /** The collision world, for the ONE question the landscape cannot answer:
-   * what the acting pig is standing on (lib/game/underfoot.ts). */
-  obstruction: Obstruction
   squad: Squad
   dropIn: DropIn
   props: MapProps
@@ -507,7 +503,7 @@ export interface DebugParts {
 /** Hang the battle's debug surface off `window.pow`, keeping whatever else
  * is already there (the controller, the map selector, the HUD layout). */
 export function exposeBattleDebug(parts: DebugParts): void {
-  const { game, query, obstruction, squad, dropIn, props, camera } = parts
+  const { game, query, squad, dropIn, props, camera } = parts
   /** The chase's own lens, stood somewhere else: the chase is not touched. */
   const lookFrom = (eye: { x: number; y: number; z: number }, at: { x: number; y: number; z: number }): THREE.Camera => {
     const lens = camera.clone()
@@ -533,10 +529,10 @@ export function exposeBattleDebug(parts: DebugParts): void {
       faces: () =>
         squad.members.map((soldier) => ({ id: soldier.pig.id, name: soldier.pig.name, ...soldier.face() })),
       plates: parts.plates,
-      // What a hoof landing NOW would sound like — the deck under the pig where
-      // there is one and the tile it is over otherwise, which is the footstep's
-      // own question (lib/game/footsteps.ts).
-      surface: () => surfaceUnder(query, obstruction, game.currentPig),
+      // What a hoof landing NOW would sound like — the tile the pig is over with
+      // its feet down, the default arm with them held up, which is the
+      // footstep's own question (lib/game/footsteps.ts).
+      surface: () => surfaceUnder(query, game.currentPig),
       /** Whose turn it is and how it stands. */
       hud: () => ({
         turn: game.turn,

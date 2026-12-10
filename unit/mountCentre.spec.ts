@@ -35,8 +35,7 @@ const box = (): Obstacle => ({
   halfX: 320,
   halfZ: 192,
   turn: 0.4,
-  sloped: false,
-  surface: null
+  sloped: false
 })
 
 const vehicle = (kind: number, at: Obstacle): Pick<Building, 'box' | 'mount' | 'kind' | 'lean'> => ({

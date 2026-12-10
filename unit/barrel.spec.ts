@@ -49,8 +49,7 @@ const box = (turn = 0): Obstacle => ({
   halfX: 448,
   halfZ: 448,
   turn,
-  sloped: false,
-  surface: null
+  sloped: false
 })
 
 /** `box()`'s middle, where a building is drawn from. */

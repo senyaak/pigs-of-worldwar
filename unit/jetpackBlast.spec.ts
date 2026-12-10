@@ -243,8 +243,7 @@ test('#553 R1 a pack hidden from the burst behind a wall is neither pushed nor s
     halfX: 16,
     halfZ: 256,
     turn: 0,
-    sloped: false,
-    surface: null
+    sloped: false
   })
   let wall: Obstacle | null = null
   const ground = terrain(() => 0)
