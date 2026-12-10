@@ -12,6 +12,7 @@ import { test, expect } from '@playwright/test'
 
 import {
   FULL_CHARGE,
+  groundMargin,
   gunAim,
   gunLineClear,
   takesGunShot
@@ -84,8 +85,17 @@ const ask = (solids: Obstacle[], field: FieldPig[] = []): Ask => ({
   acting: { id: 0 }
 })
 
-const shoots = (world: Ask, d: number): boolean | null =>
-  gunLineClear(world, SKILL.RIFLE, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: d })
+const shoots = (world: Ask, d: number, skill: number = SKILL.RIFLE): boolean | null =>
+  gunLineClear(world, skill, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: d })
+
+/** 14 FLAME THROWER and 46, the pillbox's: speed 150, so at a full charge
+ * 150 · 0xFFF >> 12 = 149 a frame, frame end k at z = 149k — the 6th, the
+ * first the sweep tests, at 894; life 20 for 14, so a level shot stops at
+ * frame 23, 3427 out (lib/game/projectile.ts, the rows 411 and 433). */
+const FLAME = 14
+const PILLBOX_GUN = 46
+/** 15 ROCKET: speed 300, life 1000 (the row 434). */
+const ROCKET = 15
 
 test('R1: a gun is aimed straight at the target’s body at full charge', { tag: '@nodata' }, () => {
   // exe: ai/aim-solver.md § The straight branch — the bearing 1024 − atan2(dx,
@@ -104,15 +114,38 @@ test('R1: a gun is aimed straight at the target’s body at full charge', { tag:
   expect(gunAim(at(0), at(3000))).toEqual({ bearing: 1024, pitch: 0, charge: 0xfff })
 })
 
-test('R2: a crest under the line within 37 of it declines the shot', { tag: '@nodata' }, () => {
-  // exe: ai/aim-solver.md § The flight 0x415E30 — a frame end under the
-  // ground + the collider's radius + 32 stops it (0x4161B5..0x4161D3): the
-  // null collider's 5 (0x4A902E) and 32, 37 for the rifle. Flight 1 must
-  // then reach the target's distance (0x41587D). The shot is at 160 over the
-  // crest's frame end, so a crest of 124 (124 + 37 = 161) stops it there and
-  // one of 123 (160, not under) does not.
-  expect(takesGunShot(SKILL.RIFLE, at(0), at(3000), ground(124))).toBe(false)
-  expect(takesGunShot(SKILL.RIFLE, at(0), at(3000), ground(123))).toBe(true)
+test('R2: a crest under the line within 48 of it declines the shot', { tag: '@nodata' }, () => {
+  // exe: ai/aim-solver.md § For an unaimed weapon — a frame end under the
+  // ground + the collider's [collider+0xC] made whole + 32 stops it
+  // (0x415F59..0x415F64, 0x4161B5..0x4161D3): the null point's 16 (the last
+  // write, 0x4AAFAF, over the 5.0 of 0x4AAF9A) and 32, 48 for the rifle.
+  // Flight 1 must then reach the target's distance (0x41587D). The shot is at
+  // 160 over the crest's frame end, so a crest of 113 (113 + 48 = 161) stops
+  // it there and one of 112 (160, not under) does not.
+  expect(takesGunShot(SKILL.RIFLE, at(0), at(3000), ground(113))).toBe(false)
+  expect(takesGunShot(SKILL.RIFLE, at(0), at(3000), ground(112))).toBe(true)
+})
+
+test('R1: 14, 15 and 46 fly the same test, each with its own collider’s margin', { tag: '@nodata' }, () => {
+  // exe: ai/aim-solver.md § For an unaimed weapon, the table of margins —
+  // the line stays above the ground by [collider+0xC] + 32 (0x4161C5):
+  // 14 FLAME THROWER (kind 23) and 46 (kind 45) a sphere of 64 (0x4322AE,
+  // 0x4AAA95): 96; 15 ROCKET (kind 46) a box of 64, corner radius
+  // √(3 · 32²) = 55.4, made whole 55 (0x43225C, 0x405650, 0x4056E2): 87.
+  expect(groundMargin(23)).toBe(96)
+  expect(groundMargin(45)).toBe(96)
+  expect(groundMargin(46)).toBe(87)
+  // At 149 a frame, 14's and 46's frame end 8 (1192) is the one over the
+  // crest: 160 is under 65 + 96 = 161, not under 64 + 96.
+  for (const skill of [FLAME, PILLBOX_GUN]) {
+    expect(takesGunShot(skill, at(0), at(3000), ground(65)), `skill ${skill}`).toBe(false)
+    expect(takesGunShot(skill, at(0), at(3000), ground(64)), `skill ${skill}`).toBe(true)
+  }
+  // At 299 a frame, 15's frame end 4 (1196): under 74 + 87, not under 73 + 87.
+  expect(takesGunShot(ROCKET, at(0), at(3000), ground(74))).toBe(false)
+  expect(takesGunShot(ROCKET, at(0), at(3000), ground(73))).toBe(true)
+  // Still not flown: what is not a gun (lib/game/projectile.ts has no row).
+  expect(takesGunShot(SKILL.GRENADE, at(0), at(3000), ground())).toBeNull()
 })
 
 test('R2: past the gun’s straight range the shot is declined', { tag: '@nodata' }, () => {
@@ -177,6 +210,10 @@ test('R2: a pig on the line is its 160 × 320 × 160 box, square across', { tag:
   expect(shoots(ask([], [pig(5, 2163, { x: 75 })]), 5000)).toBe(false)
   // 81 aside: outside it, and frame end 8 (2392) is 229 past it — taken.
   expect(shoots(ask([], [pig(5, 2163, { x: 81 })]), 5000)).toBe(true)
+  // exe: movement/box-point.md § 0x405F00 — the static test is inclusive on
+  // every half-extent (0x4063A2..0x40640C): exactly 80 aside is on its face,
+  // declined.
+  expect(shoots(ask([], [pig(5, 2163, { x: 80 })]), 5000)).toBe(false)
   // Feet 79 of ours (158 of the exe's) below the line's: its body is 2 over
   // the shooter's soles, 158 under the shot — inside the box's 160, declined.
   expect(shoots(ask([], [pig(5, 2093, { y: 79 })]), 5000)).toBe(false)
@@ -184,10 +221,48 @@ test('R2: a pig on the line is its 160 × 320 × 160 box, square across', { tag:
   expect(shoots(ask([], [pig(5, 2093, { y: 81 })]), 5000)).toBe(true)
 })
 
-test('a gun whose collider radius is not read is not flown', { tag: '@nodata' }, () => {
-  // ai/aim-solver.md § What is still open — the sphere and box guns 14, 15,
-  // 16 and 46 have no ground margin yet (senyaak/pigs-disasm#278): 14 FLAME
-  // THROWER and 46, the pillbox's.
-  expect(takesGunShot(14, at(0), at(3000), ground())).toBeNull()
-  expect(takesGunShot(46, at(0), at(3000), ground())).toBeNull()
+test('R2: a frame end on a box’s face meets it', { tag: '@nodata' }, () => {
+  // exe: ai/aim-solver.md § When flight 2 stops in a box — the null point
+  // meets a box through 0x403ED0 with no move, the static test of 0x405F00:
+  // inside or on a face, every half-extent inclusive (0x4063A2..0x40640C;
+  // movement/box-point.md). Frame end 7 of the rifle is at z 2093; a box 50
+  // deep along the line centred at 2143 has its near face there — declined.
+  expect(shoots(ask([box(2143)]), 3000)).toBe(false)
+  // One further on, its face at 2094: frame end 7 is 1 short of it and frame
+  // end 8 (2392) past its far face (2194) — taken.
+  expect(shoots(ask([box(2144)]), 3000)).toBe(true)
+})
+
+test('R2: the sphere of 14 meets a pig by the box-and-sphere test, within the sweep’s reach', { tag: '@nodata' }, () => {
+  // exe: ai/aim-solver.md § When flight 2 stops in a box — 14 and 46, a
+  // sphere of 64, meet a box through 0x404200 (movement/box-sphere.md): past
+  // a face by less than 64, strictly. Frame end 6 at (0, 160, 894), a pig
+  // standing there 143 aside is 63 past its x face — declined; 144 aside is
+  // 64 past it — taken (frame end 7 is 149 on, past its far side).
+  expect(shoots(ask([], [pig(5, 894, { x: 143 })]), 3000, FLAME)).toBe(false)
+  expect(shoots(ask([], [pig(5, 894, { x: 144 })]), 3000, FLAME)).toBe(true)
+  // exe: movement/sweep.md § The candidates, the reach with no move — a
+  // candidate is tested only when its centre is within its [+0xC] plus the
+  // shot's, the equal case in (0x406985..0x406A36, 0x4073AF..0x4074B7); the
+  // sphere is not disabled (0x4AAAB7), so nothing widens it: 195.96 (the pig
+  // box's corner radius) + 64 = 259.96. A frame end 30 past each of three of
+  // a pig's faces — 110 aside, 190 over its body, 110 along — is in
+  // 0x404200's square (30² + 30² < 64²) and 245.6 from its centre: declined.
+  // The body is 160 over the feet, so feet 95 of ours (190 of the exe's)
+  // below the shooter's soles put it at −30.
+  expect(shoots(ask([], [pig(5, 784, { x: 110, y: 95 })]), 3000, FLAME)).toBe(false)
+  // 40 past each — 120, 200, 120 — is still in the square (40² + 40² < 64²)
+  // but 262.3 from its centre, out of reach: taken.
+  expect(shoots(ask([], [pig(5, 774, { x: 120, y: 100 })]), 3000, FLAME)).toBe(true)
+})
+
+test('R2: the box of 15 meets a pig when the two boxes overlap', { tag: '@nodata' }, () => {
+  // exe: ai/aim-solver.md § When flight 2 stops in a box — 15, a box of 64
+  // (half 32, kind 46, 0x43225C), meets a box through 0x402610
+  // (movement/box-box.md), flying in its birth pose (0x432371): level and
+  // along +z here, so square to a pig's box. Frame end 6 at (0, 160, 1794):
+  // a pig there 111 aside overlaps it (80 + 32 = 112) — declined; 113 aside
+  // is clear of it — taken.
+  expect(shoots(ask([], [pig(5, 1794, { x: 111 })]), 5000, ROCKET)).toBe(false)
+  expect(shoots(ask([], [pig(5, 1794, { x: 113 })]), 5000, ROCKET)).toBe(true)
 })

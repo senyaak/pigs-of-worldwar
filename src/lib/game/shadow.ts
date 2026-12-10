@@ -23,7 +23,7 @@ import { HOMING_KIND } from './homing'
 import { lobOf } from './grenade'
 import { ANIM } from './locomotion'
 import { projectileOf } from './projectile'
-import { projectileCollider } from './projectileCollider'
+import { colliderRadius, cornerRadius } from './projectileCollider'
 import { SKILL } from './skills'
 import { HOMING_SKILL } from './targeting'
 import { fromExeY, toExeY } from './terrain'
@@ -55,13 +55,6 @@ export const SHADOW_LIFT = fromExeY(5)
 const TILE = 512
 
 /**
- * The corner radius of a box of these sides — what the exe keeps at
- * `[shape+0xC]` for a box, the halves' diagonal (0x405650, which halves the
- * sides and writes it at 0x4056E2; `library/shadow.md` § A pickup).
- */
-export const cornerRadius = (a: number, b: number, c: number): number => Math.hypot(a / 2, b / 2, c / 2)
-
-/**
  * **A pig's size: 147**, the corner radius of the pig's 170 cube made whole
  * (`movement/collision-box.md`, 85·√3 = 147.2; `Pig::Draw` reads `[shape+0xC]`
  * at 0x440A7E). The same for every class: the pig's shape is one table slot.
@@ -74,9 +67,7 @@ export const PIG_SHADOW_SIZE = Math.trunc(cornerRadius(170, 170, 170))
  * 128, a dart's 32, a laid mine's 110.
  */
 export function projectileShadowSize(kind: ProjectileKind): number {
-  const collider = projectileCollider(kind)
-  const radius = 'sphere' in collider ? collider.sphere : cornerRadius(...collider.box)
-  return 2 * Math.trunc(radius)
+  return 2 * Math.trunc(colliderRadius(kind))
 }
 
 /** The exe's projectile kind of what this skill fires, throws or lays, or null
