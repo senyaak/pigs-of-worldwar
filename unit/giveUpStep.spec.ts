@@ -46,7 +46,7 @@ test('#595 R1: the clock is stamped on every step the skill is not in hand', { t
 })
 
 test('#595 R1: in hand, FIRE once MORE than 100 hundredths have passed and Pig::MayAct agrees', { tag: '@nodata' }, () => {
-  // exe: 0x44A11B..0x44A12C — `cmp ecx, 0x64` and `jbe`: 100 exactly still waits.
+  // exe: 0x44A11B..0x44A12C — FIRE only past 0x64 hundredths: 100 exactly still waits.
   expect(GIVE_UP_WAIT).toBe(0x64)
   const held = ask({ holding: SKILL.HIDE, stamp: 500 })
   expect(giveUpStep({ ...held, clock: 600 })).toEqual({ kind: 'wait' })
