@@ -167,10 +167,10 @@ export interface Cue {
  * Every sample of the weapon reports is played now, each off a fire arm's own
  * index (`BARREL_SOUND`): `L_MORT` with the MORTAR (2026-09-01), `L_ARTIL`
  * with the BIG_GUN, `L_HVYMG` and `L_FLAME` with the bursts, and `L_SHOTG`,
- * `L_ROC` and the PILLBOX's `L_MGUN` for #141. Arms still unheard: the hand
- * 9 MACHINE GUN's `L_MGUN` at 100/100 (0x47A5BD, on the rifle's report until
- * #283), 31/32's `L_MORT` at 95 (0x47AF2A, docs/facts/weapons/airburst.md)
- * and 50 JETPACK's `L_ROC` (0x47C72A, #300). See `docs/todo.md`.
+ * `L_ROC` and the PILLBOX's `L_MGUN` for #141, and the two AIRBURSTS' `L_MORT`
+ * at 95 for #247. Arms still unheard: the hand 9 MACHINE GUN's `L_MGUN` at
+ * 100/100 (0x47A5BD, on the rifle's report until #283) and 50 JETPACK's
+ * `L_ROC` (0x47C72A, #300). See `docs/todo.md`.
  */
 /**
  * **WHAT IS ALREADY PLACED** — by ear, by wiring, or by the exe's own table.
@@ -817,6 +817,14 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   mortar: { sound: 'L_MORT', volume: 100, pitch: 100 },
   /**
+   * 31 AIRBURST and 32 SUPER AIRBURST leaving the hand. DECODED: the two share
+   * one fire arm, 0x47AF2A, and it plays `Sound::Play(0x29, 100, 95)`
+   * (`weapons/cluster.md` § 31 AIRBURST and 32 SUPER) — the MORTAR's `L_MORT`
+   * a touch lower. Once a throw: the super's two airburst children are made
+   * by its destructor (0x433763), not by the fire arm, and are not heard here.
+   */
+  airburst: { sound: 'L_MORT', volume: 100, pitch: 95 },
+  /**
    * A pig SPENDING ITSELF (lib/game/suicide.ts). Decoded, mix and all: skill
    * 51's arm plays index **0x0D at 100/100** (0x47cbcd), and 13 of
    * `Audio/sfxday.srl` is **`E_1000P`** — the thousand-pounder, sitting
@@ -918,7 +926,8 @@ export const DRONE_SOUND = 'EN_BIP'
  * once a volley (0x47a7ab, `weapons/fire/shotgun.md`), 15 ROCKET 44 `L_ROC`
  * flat (0x47AA49, `weapons/missiles/fire-arms.md`), and the PILLBOX's 45
  * HEAVY M-GUN 39 `L_MGUN` at pitch **85** a round (0x47B62F,
- * `weapons/emplaced.md`).
+ * `weapons/emplaced.md`). And for #247: 31 AIRBURST and 32 SUPER AIRBURST,
+ * one arm, 41 `L_MORT` at pitch **95** (0x47AF2A, `weapons/cluster.md`).
  *
  * **19/20 GRENADE is NOT here, and it is not a gap: a thrown grenade makes no
  * report.** Its fire arm, 0x47B1CA..0x47B2C3, serves 19..22, 24..27 and 33, and
@@ -940,6 +949,7 @@ export const BARREL_SOUND: Record<
   | 'pillboxMg'
   | 'bazooka'
   | 'mortar'
+  | 'airburst'
   | 'guided'
   | 'homing'
   | 'artillery'
@@ -962,6 +972,9 @@ export const BARREL_SOUND: Record<
   28: 'mortar',
   29: 'bazooka',
   30: 'bazooka',
+  // 31 AIRBURST and 32 SUPER AIRBURST: one arm, `L_MORT` at 100/95 (0x47AF2A).
+  31: 'airburst',
+  32: 'airburst',
   34: 'homing',
   // 39, 41, 42, 43 and 44, the BIG_GUN's shells: one arm, `L_ARTIL` at
   // 100/100 (0x47B499); 40's arm is its twin, the same sound (0x47B562).
