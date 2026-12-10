@@ -80,9 +80,14 @@
   6, the bomblet's dry crack (`effects/rows.md`, § Row 3 and § Row 6).
   [effects.md](../effects.md) has both pictures. `AIRBURST_EFFECT` and
   `SUB_SHELL_EFFECT` in `lib/game/effects.ts`; `unit/mortarBurst.spec.ts`.
-- `[gap]` **It flies as the model in the hand**, `airbrst`: id 388 is
-  `WE_SUPAB` in the name table (`objects/name-table.md`), and
-  `lib/game/ammo.ts` does not wire it. [#246](https://github.com/senyaak/pigs-of-worldwar/issues/246)
+- `[exe]` **It flies as its shell, `WE_SUPAB`, not the `airbrst` in the
+  hand.** Record +0x10 is 388 (0x4D7CB0, `weapons/cluster.md`), and row 388
+  of the name table at 0x4D9680 is `WE_SUPAB` (`objects/name-table.md`); the
+  hand holds model 19, `airbrst` (the fire arm 0x47AF2A). `PROJECTILE_MODEL`
+  in `lib/game/ammo.ts`; `unit/projectileModels.spec.ts`. `[measured]` It is
+  in all 61 `Maps/*.MAD` and not in `Chars/WEAPONS.MAD`, so it comes off the
+  map with the scenery (`SPAWNED_MODELS`), as every projectile does
+  ([projectile-models.md](projectile-models.md)).
 - `[exe]` **Its report is the mortar's, a touch lower.** The fire arm plays
   index 0x29, `L_MORT`, at volume 100 and pitch 95 (0x47AF2A,
   `weapons/cluster.md`), where the mortar's own arm plays it at 100
