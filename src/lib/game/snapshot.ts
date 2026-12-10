@@ -36,6 +36,7 @@ import type { JetpackState } from './jetpack'
 import type { AirshipView } from './airships'
 import type { StrikeView } from './strikeCamera'
 import type { Point } from './pose'
+import type { PigId } from './events'
 
 /** One pig, as it is drawn. */
 export interface PigShot {
@@ -225,6 +226,10 @@ export interface BattleSnapshot {
   /** The mission being OVER, and which pig its camera is on — the exe's mode 2
    * (lib/game/endOfGame.ts). Null while there is a game to play. */
   ending: EndOfGame | null
+  /** The pig the turn's end has the camera on, left under twenty points — the
+   * exe's mode 16, watched from camera mode 3's cut (lib/game/hurtWatch.ts,
+   * lib/game/subjectCut.ts). Null when there is none. */
+  hurtWatch: PigId | null
   /** Whether a hand-to-hand swing is running — the camera goes side-on for it. */
   swinging: boolean
   /** Whether the PRESS VIEW is up: fire pressed with a mine, a charge or a

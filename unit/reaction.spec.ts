@@ -18,7 +18,7 @@ import type { Pig } from '../src/lib/game/game'
 import { SNEEZE_CLIP } from '../src/lib/game/gas'
 import { ANIM } from '../src/lib/game/locomotion'
 import { seeded } from '../src/lib/game/random'
-import { BRUSHOFF_CLIP, BRUSHOFFS, createReaction } from '../src/lib/game/reaction'
+import { BRUSHOFF_CLIP, BRUSHOFFS, WATCHED_BELOW, createReaction } from '../src/lib/game/reaction'
 import { terrain } from './fixture'
 
 const pigAt = (id: number, health = 50): Pig =>
@@ -181,6 +181,56 @@ test('no damage since the last pass, no brushoff', { tag: '@nodata' }, () => {
   reaction.settle()
   expect(played(), 'the next pass').toEqual([])
   expect(rolled()).toBe(1)
+})
+
+test('the walk stops on the first pig hurt and left under twenty points', { tag: '@nodata' }, () => {
+  const scratched = pigAt(1, 30)
+  const badly = pigAt(2, 12)
+  const after = pigAt(3, 5)
+  const { reaction, played } = field([scratched, badly, after], () => false, [0, 1, 2])
+  for (const pig of [scratched, badly, after]) reaction.hurt(pig.id)
+  // exe: turns/sarge-multiplayer.md, 0x49771A..0x497725 — the wound pass answers
+  // the damage it zeroed, and the walk stops on a pig that took some and is
+  // under `[pig+0x4C]` 0xA00, twenty points; 0x497760 hands that pig to mode 16
+  // (0x497868).
+  expect(WATCHED_BELOW).toBe(20)
+  expect(reaction.settle(), 'the pig under twenty').toBe(badly.id)
+  // …and the pigs after it are not walked yet: their reaction waits for the
+  // next pass, which mode 16 runs once its watch is over (0x491A67).
+  expect(played().map((one) => one.pig), 'the walk so far').toEqual([1, 2])
+  expect(reaction.settle(), 'the next pass finds the next one').toBe(after.id)
+  expect(played().map((one) => one.pig)).toEqual([3])
+  // exe: 0x497777 — the walk to the end finds nobody, and the turn goes on.
+  expect(reaction.settle(), 'nobody left').toBe(null)
+})
+
+test('a pig hurt but left on twenty points or more is not stopped on', { tag: '@nodata' }, () => {
+  const twenty = pigAt(1, 20)
+  const { reaction, played } = field([twenty], () => false, [0])
+  reaction.hurt(twenty.id)
+  // exe: turns/sarge-multiplayer.md, 0x49771E..0x497725 — `jl`, strictly under
+  // 0xA00: twenty points on the dot goes on.
+  expect(reaction.settle()).toBe(null)
+  expect(played().map((one) => one.pig), 'it still brushes itself off').toEqual([1])
+})
+
+test('a pig under twenty points that was not hurt since the last pass is not stopped on', { tag: '@nodata' }, () => {
+  const low = pigAt(1, 5)
+  const { reaction, played } = field([low], () => false)
+  // exe: turns/sarge-multiplayer.md, 0x49771A — the wound pass answers no damage
+  // (`jle`), so the walk goes past it whatever its health.
+  expect(reaction.settle()).toBe(null)
+  expect(played()).toEqual([])
+})
+
+test('a pig the poison has hurt is stopped on as well, after its sneeze', { tag: '@nodata' }, () => {
+  const sick = pigAt(1, 8)
+  const { reaction, sneezed } = field([sick], () => true)
+  reaction.hurt(sick.id)
+  // exe: turns/sarge-multiplayer.md, 0x49771A..0x497725 — the stop asks the
+  // damage and the health, not what the wound pass played (0x467F77).
+  expect(reaction.settle()).toBe(sick.id)
+  expect(sneezed()).toEqual([1])
 })
 
 test('a dead pig does not brush itself off', { tag: '@nodata' }, () => {

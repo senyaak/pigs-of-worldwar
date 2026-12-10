@@ -485,7 +485,9 @@ export function createEngine(parts: EngineParts): Engine {
       skimmed: ({ at }) => effects.splash(at),
       // A flying pig skipping off the water makes the same 0x0E (0x470f1d).
       pigSkipped: ({ at }) => effects.splash(at),
-      doused: ({ at }) => effects.splash(at)
+      doused: ({ at }) => effects.splash(at),
+      // A dart ended on dry ground: its destructor's ring (lib/game/dart.ts).
+      dartGrounded: ({ at }) => effects.dart(at)
     })
   )
 
@@ -1329,6 +1331,7 @@ export function createEngine(parts: EngineParts): Engine {
         // A copy, like everything else here: the ending is a live object in the
         // battle and a snapshot is data (lib/game/endOfGame.ts).
         ending: view.ending === null ? null : { ...view.ending },
+        hurtWatch: view.hurtWatch,
         swinging: swings.running(),
         pressing: view.pressing,
         target: view.target === null ? null : { ...view.target, camera: { ...view.target.camera } },

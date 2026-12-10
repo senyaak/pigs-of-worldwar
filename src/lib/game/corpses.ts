@@ -287,7 +287,7 @@ export interface Corpses {
    * turn's wind-down: a RIDING corpse is motionless by definition and must
    * not hold the beats that lead to the stillness it is itself waiting for
    * (`settling`, lib/game/battle.ts), while a PLAYING one holds them exactly
-   * the way the exe's mode 16 does.
+   * the way the exe's mode 15 does (0x4977FC, `turns/mode-machine.md`).
    */
   playing(): number
   /**
@@ -301,7 +301,7 @@ export interface Corpses {
   playingOut(pig: Pig): boolean
   /**
    * The body whose DYING is on right now — where it lies, or null while
-   * nobody's clip plays. The exe's mode 16, WATCHING DYING PIG: the battle
+   * nobody's clip plays. The exe's mode 15, the dying pig watched: the battle
    * mirrors this onto the aftermath camera every frame, the way it follows a
    * crate down (lib/game/battle.ts). The body lies where it came to rest
    * while its clip plays, or goes down with it when it falls (`CorpseFall`),

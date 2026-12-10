@@ -118,7 +118,7 @@ export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boo
       // pig when the canister ends (0x437600 -> 0x49EC20, lib/game/madRun.ts).
       const mad = core.madRun.watching()
       if (mad) watchAftermath(state.aftermath, mad)
-      // …and a body through its death: mode 16 watches the dying pig
+      // …and a body through its death: mode 15 watches the dying pig
       // (lib/game/corpses.ts, `watching`).
       const body = corpses.watching()
       if (body) watchAftermath(state.aftermath, body)

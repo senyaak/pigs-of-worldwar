@@ -451,6 +451,21 @@ export const TNT_EFFECT: HitEffect = {
 }
 
 /**
+ * **A DART's finish is parameter row 17**, effect id **0x3F**: the destructor
+ * arm both darts share, 0x434D73, spawns it where the dart is
+ * (`weapons/medic.md`), and id 0x3F's Init arm 0x489067 pushes row 17
+ * (`effects/rows.md`, § Row 17). Stage F alone, on the effect's first frame:
+ * one flat pale-green ring, radius 0 growing 25 a frame, its band 7 thicker a
+ * frame, age step 16. The row's clouds, its G and H rings and its bursts are
+ * authored with their enable bytes at 0.
+ */
+export const DART_EFFECT: HitEffect = {
+  id: 0x3f,
+  kind: 17,
+  rings: [ring(1, 0, 25, 0, 0, 7, 16, [16, 22, 15])]
+}
+
+/**
  * What a CRATE arriving under its canopy kicks up: row 0's smoke, and none of
  * its fire.
  *

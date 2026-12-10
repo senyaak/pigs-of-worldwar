@@ -14,11 +14,23 @@
 //   all come to the one arm 0x4723BA — the BRUSHOFF, clip 0x22 + rand() % 3
 //   (34, 35 or 36), one pass (0x4723c3..0x472421).
 //
+// **The walk STOPS on a pig left badly hurt** (`turns/sarge-multiplayer.md` in
+// the disasm repo, 0x4976E0..0x497751): the wound pass answers the damage it
+// zeroed, and a pig that took some and is under twenty points (0x49771A,
+// 0x49771E..0x497725) is the one the pass hands the camera (mode 16, 0x497868;
+// lib/game/battle/hurtWatch.ts). The pigs after it are not walked until the
+// next pass, which mode 16 runs once its watch is over (0x491A67) — so their
+// reaction plays then, not with the first one's.
+//
+// The walk also stops on a corpse, state 6 or 7 (0x49772F, 0x497734), for mode
+// 15. Nothing is dying by the time the remake's pass runs: the end-of-turn beat
+// holds until every corpse has played out (`corpses.live()`,
+// lib/game/battle/turnEnd.ts), so a dead pig is passed over here as before.
+//
 // That arm's other half, clip 27 for three passes when the pig has a model in
 // its hand (`[pig+0x58]`, 0x4727e4), is not built: no pig reaches the pass
 // holding anything here, the turn's end having put the weapon away at the top
-// of its beat (lib/game/battle/turnEnd.ts). Nor is the walk's camera visit to a
-// dying pig or one left under twenty points (0x497725, modes 15..17): #748.
+// of its beat (lib/game/battle/turnEnd.ts).
 //
 // Pure, like the rest of lib/game.
 
@@ -35,7 +47,13 @@ export const BRUSHOFF_CLIP = 0x22
 /** How many brushoffs there are: `rand() % 3` (0x4723c9). */
 export const BRUSHOFFS = 3
 
+/** The walk stops on a hurt pig under 0xA00 128ths — twenty points
+ * (`cmp [pig+0x4C], 0xA00` then `jl`, 0x49771E..0x497725). */
+export const WATCHED_BELOW = 0xa00 / 128
+
 export interface ReactionWorld {
+  /** Every pig, side by side and each side's own in order: the walk's order
+   * (`[0x537F30]`, each side's list at `+8`, 0x4976E4..0x497749). */
   pigs: () => Pig[]
   /** Whether a status bit is up on this pig (lib/game/poison.ts). */
   afflicted: (pig: Pig) => boolean
@@ -46,8 +64,13 @@ export interface ReactionWorld {
 export interface Reaction {
   /** This pig took damage; it has something to show at the next pass. */
   hurt(pig: PigId): void
-  /** The pass: everyone's damage is read and forgotten. */
-  settle(): void
+  /**
+   * The pass: each pig's damage is read and forgotten, in the walk's order,
+   * until a pig left under twenty points is found — that pig, or null when
+   * the walk got to the end. The pigs after the one found keep theirs for the
+   * next pass.
+   */
+  settle(): PigId | null
 }
 
 export function createReaction(world: ReactionWorld, emit: Emit): Reaction {
@@ -59,13 +82,20 @@ export function createReaction(world: ReactionWorld, emit: Emit): Reaction {
     },
     settle() {
       for (const pig of world.pigs()) {
-        if (!hurtSinceLastPass.has(pig.id)) continue
+        // The walk skips state 8, gone (0x497709).
+        if (pig.gone) continue
+        // The wound pass reads the damage and zeroes it (0x467ECA, 0x467EFD).
+        const hurt = hurtSinceLastPass.delete(pig.id)
+        if (!hurt) continue
         // A dead pig's arm is the corpse's and plays no reaction (0x467f06).
         if (isDead(pig)) continue
         const index = world.afflicted(pig) ? SNEEZE_CLIP : BRUSHOFF_CLIP + (world.roll() % BRUSHOFFS)
         emit({ kind: 'clip', pig: pig.id, index, once: true })
+        // Hurt and under twenty points: the walk stops here (0x49771A..0x497739).
+        if (pig.health < WATCHED_BELOW) return pig.id
       }
       hurtSinceLastPass.clear()
+      return null
     }
   }
 }

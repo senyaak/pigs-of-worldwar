@@ -2,6 +2,8 @@
 
 import * as THREE from 'three'
 import { flingSpeed } from '../../../../lib/game/blast'
+import { originY } from '../../../../lib/game/body'
+import { hurtPig } from '../../../../lib/game/health'
 import { DROPLET, lobOf } from '../../../../lib/game/grenade'
 import { flingVelocity } from '../../../../lib/game/tumble'
 import { AIM_UNITS } from '../../../../lib/game/aim'
@@ -85,6 +87,20 @@ export const exposeDebug = (core: SceneCore): void => {
       if (!pig) throw new Error(`no pig ${id} to fell`)
       pig.health = 0
       battle.announce({ kind: 'killed', pig: id })
+    },
+    // Hurt with no blow behind it, the fall's own shape (lib/game/falling.ts):
+    // the `hurt` and the `damaged` the turn's end reads (lib/game/reaction.ts).
+    wound: (id, points) => {
+      const pig = game.players.flatMap((player) => player.pigs).find((one) => one.id === id)
+      if (!pig) throw new Error(`no pig ${id} to wound`)
+      const outcome = hurtPig(pig, points, engine.training, battle.announce)
+      battle.announce({
+        kind: 'damaged',
+        at: { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z },
+        amount: points,
+        pig: id
+      })
+      if (outcome === 'died') battle.announce({ kind: 'killed', pig: id })
     },
     poison: (id) => {
       const pig = game.players.flatMap((player) => player.pigs).find((one) => one.id === id)
@@ -511,6 +527,7 @@ export const exposeDebug = (core: SceneCore): void => {
       }
     },
     walkAway: () => battle.view().walkAway,
+    hurtWatch: () => battle.view().hurtWatch,
     sergeant: () => battle.view().sergeant,
     sargeSpoken: () => sounds.sargeSpoken(),
     ending: () => {

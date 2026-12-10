@@ -30,6 +30,7 @@ const at = (over: Partial<Situation> = {}): Situation => ({
   ending: false,
   dropping: false,
   missing: false,
+  watching: false,
   starting: false,
   inventory: false,
   locked: false,
