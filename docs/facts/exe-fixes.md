@@ -98,6 +98,18 @@ and a mistake in it stops it. The remake handles every defect the same way
   takes the 768 step only on 2. Source: senyaak/pigs-disasm#303; #441. The
   price's own term, +800 or +2100, dropped when that point is out of bounds,
   is built as the exe has it in `lib/game/blowPrice.ts` (#565).
+- **The re-think after a long move calls a picker that answers nothing.**
+  A computer pig carried 5120 or more since its count last started has its
+  re-think call the target picker (0x444632), but the picker leaves at once
+  while its byte `[ai+0x110]` is clear (0x448F79..0x448F8B), and the
+  re-think clears it first (0x444716) and sets it again only after the call
+  (0x4446E0). So the pig goes on with the target it had, whoever that pig
+  now is. No patch is written: the call hands the picker the old target, not
+  the computer's own pig (0x44462A), so the fix is not obvious. Source:
+  `ai/rethink-long-move.md` (senyaak/pigs-disasm#265); #530. Built as the
+  exe has it: the brain keeps its target through the re-think
+  (`lib/game/grunt.ts`, `lib/game/walkMemory.ts`;
+  [computer-target.md](computer-target.md) § The give-up).
 - **Possibly: the medicine ball for a friend is priced with the shot's side
   sense** (0x447640(1), 0x442E69): 1000 more for every enemy near the friend
   and 1000 less for every friend there. Source: senyaak/pigs-disasm#303; #441.

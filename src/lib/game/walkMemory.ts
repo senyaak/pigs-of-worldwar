@@ -65,9 +65,12 @@ export function fallbackNow(engine: Fallback, takenAt: number | undefined): Fall
 }
 
 /** The re-think count `[ai+0x4FC]` and where the pig stood when it last
- * started, `[ai+0x46C..0x470]` (the remake's place, height Y-down). */
+ * started, `[ai+0x46C..0x470]`. */
 export interface RethinkCount {
   count: number
+  /** The exe's three words: the pig's x, height and z, each made whole
+   * (0x4AE390 truncates), the height in the exe's doubled space
+   * (lib/game/terrain.ts, `toExeY`) — not the remake's place. */
   from: { x: number; y: number; z: number }
 }
 
@@ -75,11 +78,20 @@ export interface RethinkCount {
  * starts it again (0x1400, 0x44461F). */
 export const RECOUNT_RANGE = 0x1400
 
-/** 0x44E850: the straight distance between two places, height included,
- * truncated. Heights are the remake's, put back into the exe's doubled
- * space (lib/game/terrain.ts, `toExeY`). */
-const between = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }): number =>
-  Math.trunc(Math.hypot(Math.trunc(a.x) - Math.trunc(b.x), toExeY(a.y - b.y), Math.trunc(a.z) - Math.trunc(b.z)))
+/** The pig's place as the reset stores it (0x44458D..0x444615 to measure,
+ * 0x44465D..0x4446AE to keep): each coordinate made whole, the height put
+ * back into the exe's doubled space. The field lies inside ±0x4000
+ * (lib/game/searchGrid.ts, `GRID_OFFSET`), so a word holds each. */
+const whole = (at: { x: number; y: number; z: number }): RethinkCount['from'] => ({
+  x: Math.trunc(at.x),
+  y: Math.trunc(toExeY(at.y)),
+  z: Math.trunc(at.z)
+})
+
+/** 0x44E850: the straight distance between two stored points, height
+ * included, truncated. */
+const between = (a: RethinkCount['from'], b: RethinkCount['from']): number =>
+  Math.trunc(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z))
 
 /**
  * **One think of the turn**: the turn's first (`last` null) starts the count
@@ -87,9 +99,19 @@ const between = (a: { x: number; y: number; z: number }, b: { x: number; y: numb
  * 0x4444E5..0x444539); every think after it is a re-think, 0x444740, which
  * adds one (0x444746) and starts the count again at 0 when the pig stands
  * 5120 or more from where it last started (0x44461A..0x4446BC).
+ *
+ * That arm also calls the target picker (0x444632), which answers nothing:
+ * its byte `[ai+0x110]` is clear there (0x444716, set again only at
+ * 0x4446E0), so the target is kept, whoever that pig now is
+ * (`ai/rethink-long-move.md`; an exe defect, docs/facts/exe-fixes.md). The
+ * brain keeps its target across every re-think, so nothing here touches it.
+ * The arm's `[pig+0x7C]` = 1 (0x4446B5) is not kept: the field's one reader
+ * in the controller, 0x447C2F, always finds 1 there, written just before by
+ * 0x448844 (`ai/walk-state.md` § `[pig+0x7C]` and `[pig+0x80]`;
+ * lib/game/shotWalk.ts).
  */
 export function thought(last: RethinkCount | null, at: { x: number; y: number; z: number }): RethinkCount {
-  const here = { x: at.x, y: at.y, z: at.z }
+  const here = whole(at)
   if (last === null || between(here, last.from) >= RECOUNT_RANGE) return { count: 0, from: here }
   return { count: last.count + 1, from: last.from }
 }
