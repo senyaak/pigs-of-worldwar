@@ -61,7 +61,7 @@ export interface Sights {
    * The analogue aim byte: at the end of this frame the aim moves by exactly
    * `units`, through the same clamps as the keys. Only the computer writes
    * it — its fire's last correction onto the pitch (`ai/fire.md` § 4,
-   * 0x448DBA; the handler halves it twice into `ChangeAimAngle`,
+   * 0x448DBF..0x448DCA; the handler halves it twice into `ChangeAimAngle`,
    * 0x49284E..0x492865, 0x492DAF..0x492DCA); a PC pad's byte 3 is always 0
    * (lib/game/stickDrive.ts).
    */

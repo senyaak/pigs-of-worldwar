@@ -173,10 +173,11 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   (0x4443FD), so the second is waited once a decision; a fire given again in
   the same decision does not wait (`wait` on the order). While FIRE is held
   it is skipped (0x448D01).
-- `[exe]` **Then the pitch**: the aim keys while it is more than 16 off, on
-  the engine's own accumulator, 2 up to 32 a frame (`lib/game/aim.ts`), and
-  one exact analogue step 6..16 off (0x448DBA; `lib/game/sights.ts`,
-  `nudge`); within 5 it goes on (0x448D99). Both sides are shifted a quarter
+- `[exe]` **Then the pitch**: the aim keys while it is more than 16 off
+  (0x448D99), on the engine's own accumulator, 2 up to 32 a frame
+  (`lib/game/aim.ts`), and one exact analogue step 6..16 off
+  (0x448DBF..0x448DCA; `lib/game/sights.ts`, `nudge`); within 5 (0x448DBA)
+  it goes on (0x448DDA). Both sides are shifted a quarter
   and masked, so a pitch below level compares with one masked above 0xC00
   (0x448D90). A pitch the weapon's or the mount's clamp refuses is never met,
   and the turn ends on its clock (`ai/fire.md` § 4).
@@ -191,7 +192,9 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
 - `[gap]` **The gauge fills smoothly here**: `lib/game/gauge.ts` adds 0x50 a
   frame spread over the engine's 60 steps a second, and the fire reads it once
   an exe frame, so the shot leaves anywhere from 79 under the charge to about
-  20 over it, not on the multiple of 80 under it.
+  20 over it, not on the multiple of 80 under it. The gauge's step of 80 a
+  frame is R4 of
+  [#574](https://github.com/senyaak/pigs-of-worldwar/issues/574), still open.
 - `[gap]` **Not built in the fire**: the step back of a weapon without the
   gauge under 300 from its target (0x448DDA..0x448E39), the get-out after a
   gun's or a hull's yaw stays put twelve frames (0x448BE8..0x448CA0), the swim

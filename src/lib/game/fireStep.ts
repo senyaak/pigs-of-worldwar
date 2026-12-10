@@ -39,7 +39,7 @@ export const FACING_WITHIN = 3
 
 /** The pitch is swept with the aim keys while it is off by more than 0x10,
  * and set with one exact step while it is off by more than 5
- * (0x448D99, 0x448DBA). */
+ * (0x448D99, 0x448DBA; the step 0x448DBF..0x448DCA). */
 export const PITCH_SWEEP = 0x10
 export const PITCH_WITHIN = 5
 
@@ -116,7 +116,8 @@ export type FireWord =
   | { kind: 'wait' }
   /** Aim up 0x800 or down 0x400 (0x448D99). */
   | { kind: 'aim'; up: boolean }
-  /** The aim byte `P · 4` (0x448DBA): `ChangeAimAngle` by exactly `units`. */
+  /** The aim byte `P · 4` (0x448DBF..0x448DCA): `ChangeAimAngle` by exactly
+   * `units`. */
   | { kind: 'aimBy'; units: number }
   /** FIRE, 0x20, held (0x448E94). */
   | { kind: 'fire' }

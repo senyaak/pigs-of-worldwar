@@ -251,8 +251,9 @@ test('#574 R2: the wait is once a decision, and never while FIRE is held', { tag
 test('#574 R3: the aim keys sweep 2 up to 32 a frame, then one exact correction', { tag: '@nodata' }, () => {
   // exe: ai/fire.md § 4 — past 0x10 off the aim key, the handler's
   // accumulator 2 on a fresh key and 2 more a frame to 0x20; 6..16 off the
-  // aim byte P·4, a change of exactly −P (0x448DBA, 0x49284E..0x492865,
-  // 0x492DAF..0x492DCA). Up to 510: 2+4+…+32 = 272, seven 32s to 496, 14.
+  // aim byte P·4, a change of exactly −P (0x448DBF..0x448DCA,
+  // 0x49284E..0x492865, 0x492DAF..0x492DCA). Up to 510: 2+4+…+32 = 272,
+  // seven 32s to 496, 14.
   const b = bench({ yaw: 1024, holding: SKILL.GRENADE })
   const frames = b.run(shoot({ ...GRENADE, pitch: 510 }))
   const pressed = b.fires.length
@@ -264,8 +265,9 @@ test('#574 R3: the aim keys sweep 2 up to 32 a frame, then one exact correction'
 })
 
 test('#574 R3: aimed within 5; a lower pitch is the aim-down key', { tag: '@nodata' }, () => {
-  // exe: ai/fire.md § 4, 0x448D99..0x448DBA — both sides shifted a quarter
-  // and masked; P ≤ 0 is 0x800, aim up.
+  // exe: ai/fire.md § 4 — keys over 16 (0x448D99), the step 6..16
+  // (0x448DBF..0x448DCA), within 5 (0x448DBA) on (0x448DDA); both sides
+  // shifted a quarter and masked; P ≤ 0 is 0x800, aim up.
   expect(word(GRENADE, { aim: 0x200 - 17 })).toEqual({ kind: 'aim', up: true })
   expect(word(GRENADE, { aim: 0x200 + 17 })).toEqual({ kind: 'aim', up: false })
   expect(word(GRENADE, { aim: 0x200 - 16 })).toEqual({ kind: 'aimBy', units: 16 })
