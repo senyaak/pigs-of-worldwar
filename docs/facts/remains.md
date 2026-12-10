@@ -54,6 +54,7 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   reach (`weapons/fire/phantom-sweep.md`, the type gate 0x40A2C8, the wake
   0x4A9720). The remake stands the crate on the body's soles where it is made,
   as it stands the skip-turn ladder's, and no blast moves a crate.
+  [#1075](https://github.com/senyaak/pigs-of-worldwar/issues/1075)
 - `[exe]` **The four bangs** (the arm table at 0x468B78):
 
   | kind | id | range | force | damage | heard |
