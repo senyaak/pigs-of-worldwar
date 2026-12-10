@@ -257,7 +257,8 @@ interface Corpse {
 
 export interface Corpses {
   /**
-   * This pig has just been killed: start its death playing out. `atOnce` is
+   * This pig has just been killed: start its death playing out — or, for a body
+   * already playing its death out, end it at once when `atOnce` says so. `atOnce` is
    * the kind of a death that skips the dying (`dispatchedAtOnce`: the
    * overkill, lib/game/health.ts GIB_BELOW, and the crush) — no clip, the
    * bang and the body gone on the spot — or null for one that rides its blow
@@ -416,7 +417,16 @@ export function createCorpses(
 
   return {
     claim(pig, atOnce, woken) {
-      if (pig.gone || dying.some((one) => one.pig === pig)) return
+      if (pig.gone) return
+      const already = dying.findIndex((one) => one.pig === pig)
+      if (already >= 0) {
+        // A body already dying takes a death that skips the dying: the map's bound, whose
+        // arm asks no health and calls the dispatcher at once, kind 3, on a corpse in
+        // state 6 or 7 (`terrain/boundary.md`, 0x46CEB6, 0x46D076). Its ride or its clip
+        // is cut short and it comes apart where it was put.
+        if (atOnce === null) return
+        dying.splice(already, 1)
+      }
       if (atOnce !== null) {
         // The dispatcher called straight away (`dispatchedAtOnce`): the body
         // goes on the spot, no dying clip. An overkill's bang is the GIB's

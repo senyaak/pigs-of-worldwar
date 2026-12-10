@@ -12,9 +12,15 @@ import { expect, test } from '@playwright/test'
 import { NO_BODY } from '../src/lib/game/body'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
+import type { Anim } from '../src/lib/game/anim'
+import type { BattleCore } from '../src/lib/game/battle/core'
+import { listen } from '../src/lib/game/battle/listeners'
+import { createState } from '../src/lib/game/battle/state'
+import { DeathKind, createCorpses, dispatchedAtOnce } from '../src/lib/game/corpses'
 import { createDrowning } from '../src/lib/game/drowning'
-import { createBus } from '../src/lib/game/events'
+import { createBus, handling } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
+import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { isDead } from '../src/lib/game/health'
 import {
@@ -130,7 +136,7 @@ const thrown = (
   let cell = { x: pig.position.x, z: pig.position.z }
   let now = cell
   let furthest = pig.position.x
-  for (let step = 0; step < 600 && !isDead(pig) && tumbles.has(pig); step++) {
+  for (let step = 0; step < 600 && deaths(heard).length === 0 && tumbles.has(pig); step++) {
     cell = now
     now = { x: pig.position.x, z: pig.position.z }
     home.update(STEP_SECONDS, { acting: null, walkAway: false, loco: createLocomotion(query, 0, 0, 0), fall: () => {} })
@@ -175,6 +181,12 @@ const rig = (
   const emit = (event: BattleEvent): void => {
     heard.push(event)
     if (event.kind === 'hurt') home.hurt(event.pig)
+    // A gibbed body is off the map on the spot, the corpse list's `finish`
+    // (lib/game/corpses.ts): the exe's state 8, which the bound lets out (0x46CEB6).
+    if (event.kind === 'killed' && event.gibbed === true) {
+      const gone = pigs.find((one) => one.id === event.pig)
+      if (gone !== undefined) gone.gone = true
+    }
   }
   const drowning = createDrowning({ pigs: () => pigs, query, training, poison: { afflict: () => {} } }, emit)
   const home = createWalkHome({
@@ -888,6 +900,153 @@ test('another pig dying past 15871 leaves the acting pig alone', { tag: '@nodata
   expect(isDead(acting)).toBe(false)
   expect(loco.x).toBe(before.x)
   expect(loco.z).toBe(before.z)
+})
+
+// ---- a corpse past the bound ----
+
+test('R1 a corpse thrown past 15871 comes apart at its own cell, killed again', { tag: '@nodata' }, () => {
+  const pig = pigAt(THROWN_LIMIT - 400, 300)
+  pig.health = 0
+  pig.position.y = -400
+  const { heard, tumbles, cell, furthest } = thrown(pig, 3000)
+  // exe: terrain/boundary.md, 0x46CEB6 — the states let out are 8, 3 and 4, not a
+  // corpse's 6 or 7, and the bound's test 0x46CF10..0x46CFEC asks no health.
+  expect(furthest).toBeGreaterThan(THROWN_LIMIT)
+  // exe: 0x46D044..0x46D06C the kill handler and the counters a second time, and
+  // 0x46D076 the death dispatcher's kind 3, the gib.
+  expect(deaths(heard)).toEqual([{ pig: pig.id, gibbed: true }])
+  // exe: 0x46CFF2..0x46D023 — put back at [pig+0x2C], [pig+0x2E] first: where it was a
+  // step ago.
+  expect(pig.position.x).toBe(cell.x)
+  expect(pig.position.z).toBe(cell.z)
+  expect(pig.position.x).toBeLessThanOrEqual(THROWN_LIMIT)
+  expect(tumbles.has(pig)).toBe(false)
+})
+
+test('R1 a corpse lying past 15871 on z comes apart too', { tag: '@nodata' }, () => {
+  const pig = pigAt(0, -(THROWN_LIMIT + 100))
+  pig.health = 0
+  const { frames, heard } = rig(flat(), [pig])
+  frames(1)
+  // exe: terrain/boundary.md, 0x46CF10..0x46CFEC — x or z outside ±0x3DFF, whatever
+  // the state 0x46CEB6 did not let out.
+  expect(deaths(heard)).toEqual([{ pig: pig.id, gibbed: true }])
+})
+
+test('a corpse inside 15871 lies where it is, however long', { tag: '@nodata' }, () => {
+  const pig = pigAt(-13000, ROW)
+  pig.health = 0
+  const { home, frames, heard } = rig(flat(), [pig])
+  frames(600)
+  // exe: terrain/boundary.md, 0x46CE66..0x46CEAA — states 6 and 7 zero the counter, so
+  // 0x46CEDC never finds it past [game+0x4E0]'s 500 frames; and at 0x7F or under it
+  // raises no wait (0x46CE46).
+  expect(deaths(heard)).toEqual([])
+  expect(pig.position.x).toBe(-13000)
+  expect(home.walking(pig)).toBe(false)
+  expect(home.waiting()).toBe(0)
+})
+
+test('on the training ground a corpse past 15871 is put on the line, still a corpse', { tag: '@nodata' }, () => {
+  const pig = pigAt(THROWN_LIMIT + 100, 0)
+  pig.health = 0
+  const { frames, heard, worn } = rig(flat(), [pig], { training: true })
+  frames(1)
+  // exe: terrain/boundary.md, 0x46D026 → 0x46D087..0x46D17C — on the training ground
+  // the same arm clamps x and z to ±12288, and calls neither the kill handler nor the
+  // dispatcher.
+  expect(pig.position.x).toBe(WORLD_LIMIT)
+  expect(deaths(heard)).toEqual([])
+  expect(pig.health).toBe(0)
+  // …and nothing in it touches the clip: the body keeps its death's.
+  expect(worn.has(pig.id)).toBe(false)
+})
+
+test('R1 the second death is tallied again, and the body comes apart', { tag: '@nodata' }, () => {
+  const game = new Game(
+    {
+      players: [
+        { name: 'ours', pigNames: ['a'], nation: 0 },
+        { name: 'theirs', pigNames: ['b'], nation: 1 }
+      ],
+      spawns: [0, 1].map((n) => ({ x: 600 * n, z: 0, y: 0, heading: 0, body: NO_BODY }))
+    },
+    2
+  )
+  const everyone = (): Pig[] => game.players.flatMap((player) => player.pigs)
+  const [ours, theirs] = everyone()
+  const query = flat()
+  const bus = createBus()
+  const heard: BattleEvent[] = []
+  bus.on((event) => void heard.push(event))
+  const credited: Pig['id'][] = []
+  const core = {
+    game,
+    bus,
+    emit: bus.emit,
+    everyone,
+    state: createState(game, query, () => false),
+    scoreboard: { killed: (acting: Pig) => void credited.push(acting.id), hurt: () => undefined }
+  } as unknown as BattleCore
+  listen(core)
+  // The engine's own wiring of a death to the corpse list (lib/game/engine.ts).
+  const anim = { setClip: () => {}, overlay: () => {}, playOnce: () => {}, animating: () => false } as unknown as Anim
+  const corpses = createCorpses(
+    {
+      anim,
+      query,
+      tumbling: () => false,
+      still: () => {},
+      cleared: () => false,
+      roll: () => 0,
+      sideOf: () => 1,
+      poisoned: () => false,
+      blast: () => {}
+    },
+    bus.emit
+  )
+  bus.on(
+    handling({
+      killed: ({ pig, gibbed, crushed, woken }) => {
+        const one = everyone().find((candidate) => candidate.id === pig)
+        if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true), woken === true)
+      }
+    })
+  )
+  // Its first death: it rides its blow out.
+  theirs.health = 0
+  bus.emit({ kind: 'killed', pig: theirs.id })
+  expect(core.state.tally.kills).toBe(1)
+  expect(corpses.live()).toBe(1)
+  // …and lies past the bound.
+  theirs.position = { x: THROWN_LIMIT + 100, y: 0, z: 0 }
+  const home = createWalkHome({
+    pigs: everyone,
+    query,
+    obstacles: NO_OBSTACLES,
+    training: false,
+    riding: () => false,
+    tumbles: { has: () => false, aloft: () => false, adopt: () => {}, flight: () => undefined, drop: () => {} },
+    wear: () => {},
+    worn: () => null,
+    soaked: () => 0,
+    mad: () => false,
+    emit: bus.emit
+  })
+  home.update(STEP_SECONDS, { acting: ours, walkAway: false, loco: groundState(query, ours), fall: () => {} })
+  // exe: terrain/boundary.md, 0x46D049..0x46D06C — the counters again, 0x537F14 for a pig
+  // of another side than the acting one's…
+  expect(core.state.tally.kills).toBe(2)
+  // …and 0x46D044, the kill handler, which credits the acting pig
+  // (damage/kill-handler.md, 0x467DB9..0x467DC5) a second time.
+  expect(credited).toEqual([ours.id, ours.id])
+  // exe: 0x46D076 — the dispatcher's kind 3 on the corpse: it comes apart, its ride cut
+  // short.
+  expect(corpses.live()).toBe(0)
+  expect(theirs.gone).toBe(true)
+  expect(heard.filter((event) => event.kind === 'remains')).toMatchObject([
+    { pig: theirs.id, death: DeathKind.Gibbed, boots: false }
+  ])
 })
 
 test('an object is sidestepped on the way home', { tag: '@nodata' }, () => {
