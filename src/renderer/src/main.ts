@@ -491,11 +491,13 @@ const debrief = initDebrief({
         // three at ESTU, five from then on — how many came back.
         const survivors = fieldedAt(before.position) - (SQUAD_SIZE - standingCount(before.squad))
         // …and the FILMS the win earns wait behind the paper: chosen by the
-        // position and lap byte `Team::EndOfMission` steps to, the fallen
-        // being every slot with a fall mark (lib/game/missionStep.ts). The
-        // save keeps no lap byte yet, so every finish is a first one
-        // (senyaak/pigs-of-worldwar#706). The training ground, which prints
-        // no paper, steps to position 1 and earns none either.
+        // position and lap byte `Team::EndOfMission` steps to
+        // (lib/game/missionStep.ts). The fallen passed are only the pigs down
+        // now: the exe's count also takes a reserve pig back from an earlier
+        // battle (`army/campaign-lap.md` § 1, 0x4509F5), and building it is
+        // senyaak/pigs-of-worldwar#706's R6. The save keeps no lap byte yet,
+        // so every finish is a first one (#706 too). The training ground,
+        // which prints no paper, steps to position 1 and earns none either.
         pendingFilms = filmsAfterWin(
           missionStep({ position: before.position, lap: 0 }, SQUAD_SIZE - standingCount(before.squad))
         )

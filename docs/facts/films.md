@@ -119,7 +119,16 @@ films are picked by the position and lap byte `Team::EndOfMission` stepped to
 
 A loss, a retry (ESC on the win's debrief) and a replay play none. ESC ends
 the film on screen only: the next still plays (0x47E7C9..0x47E7D4 read no
-skip-the-rest flag). Then the squad screen. The save keeps no lap byte yet and
+skip-the-rest flag). Then the squad screen.
+
+**The "three or more fallen" row counts only the pigs down now** in the
+remake. The exe counts every slot still carrying an order of death, and a pig
+that fell in an earlier battle and came back keeps its order until it fights
+again (0x4509F5), so a reserve pig back from an earlier battle counts on the
+FINAL win too — a defect of the exe (`army/campaign-lap.md` § 1); and after
+that stop's `fmv 07` the exe goes to MULTI-PLAYER SELECT LEVEL, not the squad
+(`army/campaign-lap.md` § 6, 0x47E823..0x47E82E). Both are
+senyaak/pigs-of-worldwar#706's R6. The save keeps no lap byte yet and
 steps 25 to 26 whatever the fallen, so every finish is a first one
 (senyaak/pigs-of-worldwar#706); the load screen between the films and the squad
 is senyaak/pigs-of-worldwar#111.
