@@ -306,7 +306,13 @@ test.describe('the third bomb', () => {
       const view = world.camera.view()
       if (view?.look === StrikeLook.Bomb) third = world.lobs.all().find((one) => one.id === view.bomb) ?? third
       if (third === null || !third.doused || world.markers.length > 0) continue
-      touch ??= third.y
+      // Where the water touched it: the douse's own report. The body is never
+      // there after a step (water-douse.md § Step by step).
+      if (touch === null) {
+        const doused = world.events.slice(heard).find((event) => event.kind === 'doused')
+        if (doused === undefined || doused.kind !== 'doused') throw new Error('the third was doused untold')
+        touch = doused.at.y
+      }
       // exe: objects/airship-camera.md § When the third bomb comes down on
       // water — the douse touches no camera for kind 2 (0x437D69, 0x437D8C):
       // mode 1 stays on the bomb, and the handler reads the body the sink
@@ -321,13 +327,15 @@ test.describe('the third bomb', () => {
     // exe: 0x437C92 — straight down it plunges, class 0, and is doused
     // whatever its speed, never skimmed.
     expect(world.events.filter((event) => event.kind === 'skimmed')).toHaveLength(0)
-    // exe: weapons/fire/water-douse.md — 0x20 a frame (0x435FCA) for 0x19
-    // frames (0x437D3B); the 25th step's frame ends it, so the camera saw 25
-    // heights, the touch and 24 steps down.
-    expect(sunk.map((y) => y - touch)).toEqual(Array.from({ length: SINK_FRAMES }, (_, k) => k * SINK_STEP))
+    // exe: weapons/fire/water-douse.md § Step by step — 0x20 a frame
+    // (0x435FCA) for 0x19 frames (0x437D3B), the first in the douse's own step
+    // (0x4A8955, then 0x4A895A): mode 1, updated after each step, turned onto
+    // 32, 64, … 800 under the touch, never onto the touch itself.
+    expect(sunk.map((y) => y - touch)).toEqual(Array.from({ length: SINK_FRAMES }, (_, k) => (k + 1) * SINK_STEP))
     expect(burstsWhileSinking).toBeGreaterThan(0)
-    // exe: 0x4357F9..0x435886 — at the sink's end the common tail puts the
-    // marker where the body is, SINK_FRAMES steps under the touch, in mode 2.
+    // exe: 0x4357F9..0x435886 — at the sink's end, step 26, the common tail
+    // puts the marker where the body is, 800 under the touch where mode 1 last
+    // looked, in mode 2.
     expect(world.markers).toEqual([{ eye: seat, at: { x: third.x, y: touch + SINK_FRAMES * SINK_STEP, z: third.z } }])
     expect(world.camera.view()).toBeNull()
   })

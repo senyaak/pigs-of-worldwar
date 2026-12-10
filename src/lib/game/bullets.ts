@@ -539,7 +539,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     shot.vx = 0
     shot.vy = 0
     shot.vz = 0
-    shot.sink = startSink()
+    shot.sink = startSink(shot)
   }
 
   /** A dart's air test and ground, for lib/game/dart.ts. */
