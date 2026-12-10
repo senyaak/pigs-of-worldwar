@@ -15,7 +15,8 @@
 //   anim/faces.md) — the whole model fades together.
 //
 // What the library does to its colours on this path (the light `+0x358` = 0,
-// dll 0x1000DAC4) is not read; the textures are drawn as they are.
+// dll 0x1000DAC4) is not read (senyaak/pigs-disasm#886); the textures are
+// drawn as they are.
 
 import * as THREE from 'three'
 
@@ -28,7 +29,8 @@ import type { Bone, Model, Texture } from '../api'
 import type { PosedBody } from '../../../lib/game/loadingPig/overlayPose'
 
 /** The grunt's art: class 0 is kind 1 (0x4C2E50), `pcgru`, its finest model
- * nearer than 1500 (frontend/detail-level.md). */
+ * nearer than 1500 (frontend/detail-level.md); Medium and Low Detail's
+ * models are #702's. */
 export const GRUNT_ART = 'pcgru_hi'
 
 /** What one draw places: the overlay's x, y, z and bearing, and the alpha. */

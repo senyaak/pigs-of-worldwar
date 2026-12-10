@@ -60,10 +60,16 @@ overlay 0x4808C0 (`frontend/display-overlay.md`). The timing is in
   together.
 - `[CHECK — remake]` **Its colours are the textures as they are**, unlit:
   what the library does with the overlay's light `+0x358` = 0 (dll
-  0x1000DAC4) is not read.
-- `[gap]` The face (`eyes001`, `gobs001`) is not drawn; which part of the
-  faces each bin holds is open (`anim/faces.md`). Medium and Low Detail
-  models are not drawn: the finest model always.
+  0x1000DAC4) is not read (senyaak/pigs-disasm#886).
+- `[gap]` The face (`eyes001`, `gobs001`, `pigmap/load-screen.md` § The
+  overlay call) is not drawn.
+- `[gap]` Medium and Low Detail models are not drawn: the finest model
+  always. The library's two distances cut the overlay pig as they cut a
+  battle pig (`frontend/detail-level.md`):
+  [#702](https://github.com/senyaak/pigs-of-worldwar/issues/702).
 - `[gap]` The visibility test is on the origin alone and only its `z > 0`
-  half is built; the slopes are not read. The farthest point the load screen
-  places, ±(W + 200) at z 1000, is off the screen either way.
+  half is built: the slopes are not read (senyaak/pigs-disasm#888). It is
+  reached: the origin crosses the screen's sides as the grunt runs in and
+  off, and at y −20 it falls below the bottom row once z is under about 140,
+  which the run at the camera's last frames and the whole fade-in at z 112
+  are. Where the exe stops drawing the grunt there is the read's question.

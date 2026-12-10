@@ -142,7 +142,8 @@ export function initLoadingPig(): LoadingPig {
       callOverlay(object, draw.clip, draw.phase, frameCount)
       // The library's visibility test: the origin in front of the eye, or
       // the draw is dropped and not counted (display-overlay.md § A clip
-      // change; dll 0x10011900, 0x1000DB69..0x1000DBC2).
+      // change; dll 0x10011900, 0x1000DB69..0x1000DBC2). Its side slopes
+      // are unread (senyaak/pigs-disasm#888), so only this half is built.
       const body = draw.z > 0 ? overlayPose(clips, drawOverlay(object)) : null
       context.drawImage(pig.render(draw, body), 0, 0)
     }
