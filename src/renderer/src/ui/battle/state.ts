@@ -18,6 +18,9 @@ export interface UiState {
   sound: BattleSound | null
   query: TerrainQuery | null
   map: string
+  /** How many opens have BEGUN since the app started (`open.ts`, `start`),
+   * whether they went on to finish or not — `pow.opens()`. */
+  opens: number
   /** What the opening card says on this map — null on a map the game names
    * nothing for (ui/titleCard.ts). */
   title: string | null
@@ -114,6 +117,7 @@ export const createUiState = (): UiState => ({
   sound: null,
   query: null,
   map: DEFAULT_MAP,
+  opens: 0,
   title: null,
   battleText: [],
   cued: new Set<Cue>(),
