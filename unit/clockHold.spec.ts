@@ -153,6 +153,9 @@ const scene = (skill: number, pigClass = COMMANDO, other = false): Scene => {
     // `worn`); nobody lets go here.
     jetpack: { bailable: () => false, live: () => up, worn: () => true },
     guided: { live: () => false },
+    // Dry ground: nobody is in the water, so `Pig::MayAct`'s water test
+    // refuses nothing (lib/game/battle/firing.ts).
+    drowning: { soaked: () => 0 },
     skipLadder: { used: () => {} },
     scenery: { obstacles: NO_OBSTACLES },
     walkHome: { struck: () => {}, hurt: () => {} },
