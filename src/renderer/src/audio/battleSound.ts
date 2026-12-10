@@ -43,6 +43,10 @@ export interface BattleSound extends SceneSound {
   /** Where `pig` stands in its three voice lines — what a won mission puts
    * on the roster (audio/pigVoice.ts, lib/game/voiceRotations.ts). */
   rotations(pig: PigId): VoiceRotations
+  /** The pause has opened: the ambience playing is cut for good — the pause
+   * releases the 2D channels and gives back only the others on close (0x43A5F0
+   * at 0x491FB0, 0x43A6D0; audio/ambience.ts). */
+  pauseOpened(): void
   dispose(): void
 }
 
@@ -97,9 +101,6 @@ export function createBattleSound(
 
   const audio = createBattleAudio(() => bank)
   bus.on(audio.listen)
-  /** …and the war beyond the map's edge, which is a CLOCK rather than a
-   * listener: nothing on the field causes it (audio/ambience.ts). */
-  const ambience = createAmbience(() => bank)
   /** The pigs' own barks. `Pig::Fire` says one every shot and every swing,
    * walking twelve lines in rotation (audio/pigVoice.ts) — and a pig DIES on
    * a line too: the exe speaks category 04/05 the moment the dying clip
@@ -133,6 +134,10 @@ export function createBattleSound(
    * moment to speak at.
    */
   const sarge: Sarge = theSarge()
+  /** …and the war beyond the map's edge, which is a CLOCK rather than a
+   * listener: nothing on the field causes it, and it ducks under any line
+   * in the air, a pig's or the sergeant's (audio/ambience.ts). */
+  const ambience = createAmbience(() => bank, { speaking: () => voice.saying() || sarge.saying() })
   bus.on(handling({ sergeant: ({ section, line }) => sarge.play(section, line) }))
 
   /**
@@ -204,7 +209,8 @@ export function createBattleSound(
     reset: () => sounds.reset(),
     fuseBurning: audio.fuseBurning,
     gasHissing: audio.gasHissing,
-    ambient: (delta, running) => ambience.update(delta, running),
+    ambient: (engineSteps) => ambience.update(engineSteps),
+    pauseOpened: () => ambience.silence(),
     played: () => bank.played(),
     spoken: () => voice.spoken(),
     sargeSaying: () => sarge.saying(),
@@ -219,6 +225,9 @@ export function createBattleSound(
       sarge.stop()
       // …and an airship's drone still looping (audio/battleAudio.ts).
       audio.silence()
+      // …and the ambience still sounding: the battle's end stops every
+      // channel (0x43C430 at 0x47E466).
+      ambience.silence()
       music.dispose()
       voice.dispose()
       // The BANK is borrowed the same way the sergeant is — `sharedBank` is
