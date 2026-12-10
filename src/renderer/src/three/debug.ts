@@ -158,6 +158,9 @@ export interface DebugParts {
   /** …and where each smoke-jet particle was last drawn, WORLD space, with its
    * jet's authored colour and age (e2e/002/bazooka-jets.spec.ts). */
   jets: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+  /** …and each puff of a burst as last drawn: WORLD space, with its age
+   * (e2e/002/mortar-burst.spec.ts). */
+  puffs: () => { x: number; y: number; z: number; age: number }[]
   /** Show a swamp death's streamers as the last draw laid them, or hide them: in
    * a pause, the same frozen world with them and without them
    * (three/effects.ts). */
@@ -607,6 +610,9 @@ export function exposeBattleDebug(parts: DebugParts): void {
       /** The particles of the smoke jets: fifteen a fan of five, for fifty
        * frames (lib/game/smokeJets.ts). */
       jets: () => parts.jets(),
+      /** The puffs of the bursts: fourteen on a mortar's first frame, none on a
+       * grenade's (lib/game/effects.ts). */
+      puffs: () => parts.puffs(),
       /** A swamp death's streamers: three to seven children, a head of three
        * and a trail of up to thirty particles each (lib/game/streamers.ts). */
       paintStreamers: (live) => parts.paintStreamers(live),
