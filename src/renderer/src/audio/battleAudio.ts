@@ -18,7 +18,17 @@ import { HEAL_EFFECT_ID, SUICIDE_EFFECT_ID } from '../../../lib/game/blast'
 import { lobOf, AIRSHIP_BOMB, FIRE_BOMB } from '../../../lib/game/grenade'
 import { SKILL } from '../../../lib/game/skills'
 import { DeathKind } from '../../../lib/game/corpses'
-import { BARREL_SOUND, BATTLE_SOUNDS, BURST_SOUND, DRONE_SOUND, playCue, scuffCues, stepCue, underlayCue } from './battle'
+import {
+  BARREL_SOUND,
+  BATTLE_SOUNDS,
+  BURST_SOUND,
+  DRONE_SOUND,
+  LAND_SCUFF_VOLUME,
+  playCue,
+  scuffCues,
+  stepCue,
+  underlayCue
+} from './battle'
 import type { Bank, Loop } from './bank'
 import { deathNoise } from './pigNoise'
 
@@ -436,6 +446,12 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
         playCue(bank(), { ...BATTLE_SOUNDS.thud, volume })
         if (surface === null) return
         for (const cue of scuffCues(surface)) playCue(bank(), cue)
+      },
+      // …and a PLAIN landing: `Pig::Land`'s I_PICKUP at 40/150, then its footstep
+      // at 60 on the tile, whatever the speed (0x470b0c, 0x470b19).
+      landed: ({ surface }) => {
+        playCue(bank(), BATTLE_SOUNDS.land)
+        for (const cue of scuffCues(surface, LAND_SCUFF_VOLUME)) playCue(bank(), cue)
       },
       // …or meeting the water: FT_MUD off a skip, and the squeal pair going in,
       // `rand() & 1` out here like the pain squeal's (lib/game/landing.ts).
