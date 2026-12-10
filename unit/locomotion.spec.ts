@@ -9,8 +9,9 @@
 //   the wedge counter — `UpdateGroundState` (0x46fd50) counts frames the
 //     pig stands in blocked ground; the pig update throws it out past 25
 //     (`cmp eax,19h` at 0x46d79e) and `EjectFromWall` (0x46fbd0) launches
-//     at speed 0x20, pitch 0x3b6, FACING DOWNHILL — 0x40c090 reads the four
-//     corner heights and the atan2 of that gradient is the eject heading
+//     at speed 0x20, pitch 0x3b6, DOWNHILL — 0x40c090 reads the four
+//     corner heights and the atan2 of that gradient is the eject bearing; only
+//     a mad pig is turned to it (0x46FC85..0x46FCAB)
 //   the scramble is the walk in a wall — `Pig::Walk` raises the wall bit
 //     (0x46ac0a..0x46acf3, 0x46ae2c) and the run-cycle picker answers it with
 //     clip 11 (0x46c49a..0x46c511); it is no property of the ground
@@ -413,6 +414,55 @@ test('a wall is not a ladder: the step-up envelope is all a pig ever gets', { ta
   // bearing on an impulse and writes no heading, and turning the pig is what
   // walked it back into the wall for another 25 frames (`002/wedge.spec.ts`).
   expect(Math.abs(s.heading - NORTH), 'the eject turned it').toBeLessThan(1e-6)
+})
+
+test('R1 #537: a MAD pig thrown out of a wall faces the throw', { tag: '@nodata' }, () => {
+  // exe: movement/flight-spin.md § The other turns, weapons/gas.md § MADNESS —
+  // `Pig::EjectFromWall` turns the pig to the bearing it throws it along
+  // (vtbl+0x48, 0x46FCAB) only while the madness timer is up and the pig is
+  // released (0x46FC85, 0x46FC9A); `facesThrow` is that test, written by the
+  // madness's run (lib/game/madRun.ts).
+  const face = wallFace()
+  const s = createLocomotion(face, 0, 1024 - 256, NORTH)
+  s.facesThrow = true
+  run(s, face, { walk: 1 }, EJECT_SECONDS + 1, (t) => t.airborne !== null)
+  expect(s.airborne?.ejected, 'thrown out').toBe(true)
+  // Downhill is south here: the throw's bearing, and the pig faces it — the
+  // way its flight goes. Forward is (sin h, cos h).
+  expect(Math.sin(s.heading), 'faces south, the throw').toBeCloseTo(0, 6)
+  expect(Math.cos(s.heading), 'faces south, the throw').toBeCloseTo(-1, 6)
+  expect(s.airborne!.vz, 'and it flies south').toBeLessThan(0)
+})
+
+test('R1 #537: a mad pig landing in a wall is thrown out facing the throw', { tag: '@nodata' }, () => {
+  // exe: the impact handler's landing arm calls the same `Pig::EjectFromWall`
+  // (0x471041..0x47104D), whose turn is the mad pig's (0x46FC85..0x46FCAB). A
+  // floor tilted down to the east, all wall, and a drop of ten — a slow
+  // arrival, under the 0x32 the arm tests — so the throw's bearing is east.
+  const tilted = terrain((x) => -x / 64, () => ({ type: 0x80, slip: 0 }))
+  const s = createLocomotion(tilted, 0, 0, NORTH)
+  s.facesThrow = true
+  s.airborne = { vx: 0, vy: 0, vz: 0, bouncing: false, pushIn: null, hurled: true }
+  s.y = tilted.height(0, 0) - 10
+  run(s, tilted, {}, 1, (t) => t.airborne?.ejected === true)
+  expect(s.airborne?.ejected, 'the touch-down threw it out').toBe(true)
+  expect(s.airborne!.vx, 'thrown east').toBeGreaterThan(0)
+  // exe: 0x46FCAB — turned to the bearing it is thrown along: east, a
+  // quarter turn from the north it fell facing.
+  expect(Math.sin(s.heading), 'faces east, the throw').toBeCloseTo(1, 6)
+  expect(Math.cos(s.heading), 'faces east, the throw').toBeCloseTo(0, 6)
+})
+
+test('R1 #537: a sane pig landing in a wall is thrown out and keeps its facing', { tag: '@nodata' }, () => {
+  // exe: movement/flight-spin.md — the turn at 0x46FCAB is behind the madness's
+  // test (0x46FC85..0x46FC9A); a sane pig keeps its own facing.
+  const tilted = terrain((x) => -x / 64, () => ({ type: 0x80, slip: 0 }))
+  const s = createLocomotion(tilted, 0, 0, NORTH)
+  s.airborne = { vx: 0, vy: 0, vz: 0, bouncing: false, pushIn: null, hurled: true }
+  s.y = tilted.height(0, 0) - 10
+  run(s, tilted, {}, 1, (t) => t.airborne?.ejected === true)
+  expect(s.airborne?.ejected, 'the touch-down threw it out').toBe(true)
+  expect(s.heading, 'still facing north').toBe(NORTH)
 })
 
 test('a wall is scraped along, not oscillated at: the sidestep remembers its side', { tag: '@nodata' }, () => {

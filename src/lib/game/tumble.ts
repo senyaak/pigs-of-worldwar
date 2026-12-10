@@ -65,6 +65,14 @@ export interface TumbleWorld {
    * rather than answered here (lib/game/battle.ts `aloft`).
    */
   inTheAir?: (pig: Pig) => boolean
+  /**
+   * Whether this pig is mad and released, so a throw out of a wall turns it to
+   * face the throw (`Pig::EjectFromWall`, 0x46FC85..0x46FCAB;
+   * lib/game/locomotion.ts `facesThrow`): the madness's to answer
+   * (lib/game/madness.ts `loose`). OPTIONAL — a spec about one flight needs no
+   * madness, and nobody is then turned.
+   */
+  facesThrow?: (pig: Pig) => boolean
 }
 
 /** A throw, as the velocity it starts with — game space, up is −Y. Built by
@@ -407,6 +415,10 @@ export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
           continue
         }
         const was = state.clip
+        // A landing in a wall throws the pig out of it, which turns a mad one
+        // (0x46FC85..0x46FCAB): asked every step, so a madness that ends in the
+        // air is heard.
+        state.facesThrow = world.facesThrow === undefined ? false : world.facesThrow(pig)
         // Nothing is DRIVEN here: no walk, no turn, no jump. The exe skips the
         // whole movement update for a pig in the air and so does this.
         updateLocomotion(state, query, { walk: 0, turn: 0, jump: false }, delta, around())

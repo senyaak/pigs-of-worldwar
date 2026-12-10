@@ -630,7 +630,10 @@ export function createEngine(parts: EngineParts): Engine {
       shove: (pig, velocity) => battle.fling(pig, velocity),
       // …and a pig already off the ground is not bowled over again — the
       // acting one's flight is the battle's to know about.
-      inTheAir: (pig) => battle.aloft(pig)
+      inTheAir: (pig) => battle.aloft(pig),
+      // …and a MAD pig the flight throws out of a wall faces the throw
+      // (0x46FC85..0x46FCAB): the madness, built below, answers.
+      facesThrow: (pig) => madness.loose(pig)
     },
     bus.emit
   )
