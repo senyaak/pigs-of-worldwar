@@ -7,25 +7,6 @@
 
 import * as THREE from 'three'
 import type { Model, Texture } from '../api'
-import { paintLayers } from '../../../lib/formats/paintLayers'
-
-/**
- * How far one painted layer is pulled toward the eye, in the depth buffer's own
- * smallest steps, on top of one step of the face's own slope.
- *
- * A wall's corner stones lie exactly on the wall's plane (lib/formats/paintLayers.ts),
- * and the two are different triangles, so each works out its own depth at a pixel
- * and rounds it its own way: at every pixel one or the other is a step nearer, and
- * the wall's stone comes through the corner stones in stripes and stipple that
- * move with the camera. Play: "Всё ещё текстуры странно себя ведут на стыках дома."
- * The rounding is worth a step or so: one step and four differ at one pixel in each
- * of 2 of the house's 10 views, and at none in the other 8 (docs/facts/wall-art.md).
- * Four is the remake's own margin, and the walls being 64 units thick it is nowhere
- * near showing through anything.
- *
- * A fade's clones copy all of this, so its depth prepass settles the same way.
- */
-const LAYER_DEPTH_STEPS = 4
 
 /**
  * One material per model group, in group order — which is also the order
@@ -61,16 +42,14 @@ export function buildTextureMaterials(
   { lit = true }: { lit?: boolean } = {}
 ): THREE.Material[] {
   const fallback = new THREE.MeshStandardMaterial({ color: 0xe8a2a2, side: THREE.DoubleSide })
-  const layers = paintLayers(model, textures)
-  return model.groups.map((group, index) => {
+  return model.groups.map((group) => {
     const texture = textures[group.texture]
-    return texture ? textureMaterial(texture, lit, layers[index]) : fallback
+    return texture ? textureMaterial(texture, lit) : fallback
   })
 }
 
-/** One face group's material, its map named after its texture, `layer` painted
- * layers toward the eye. */
-export function textureMaterial(texture: Texture, lit: boolean, layer = 0): THREE.Material {
+/** One face group's material, its map named after its texture. */
+export function textureMaterial(texture: Texture, lit: boolean): THREE.Material {
   const map = new THREE.DataTexture(texture.rgba, texture.width, texture.height, THREE.RGBAFormat)
   map.name = texture.name
   // TIM rows are top-down; the V flip in the UV build assumes the data is
@@ -83,10 +62,7 @@ export function textureMaterial(texture: Texture, lit: boolean, layer = 0): THRE
   const options = {
     map,
     side: THREE.DoubleSide,
-    alphaTest: 0.5,
-    polygonOffset: layer > 0,
-    polygonOffsetFactor: -layer,
-    polygonOffsetUnits: -layer * LAYER_DEPTH_STEPS
+    alphaTest: 0.5
   }
   return lit ? new THREE.MeshStandardMaterial(options) : new THREE.MeshBasicMaterial(options)
 }
@@ -116,6 +92,9 @@ export function buildModelGeometry(model: Model, textures: Texture[]): THREE.Buf
     const width = texture ? texture.width : 1
     const height = texture ? texture.height : 1
     for (let corner = group.start; corner < group.start + group.count; corner++) {
+      // Half a texel in: a UV byte names the CENTRE of its texel, `(u + X)/256 +
+      // 1/512` on the original's 256-texel page (objects/prop-texturing.md § The
+      // UV, dll 0x10008282, 0x10008862), and nothing else is done to it.
       uvs[corner * 2] = (model.uvs[corner * 2] + 0.5) / width
       uvs[corner * 2 + 1] = (model.uvs[corner * 2 + 1] + 0.5) / height
     }
