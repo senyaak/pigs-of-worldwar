@@ -70,7 +70,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 ## Tests
 
 - [b17-untested-paths.md](todo/b17-untested-paths.md) — the jump's barge, the acting pig barged
-- [b19-weapons-suite-holes.md](todo/b19-weapons-suite-holes.md) — weapon sounds, what the AI prices
+- [b19-weapons-suite-holes.md](todo/b19-weapons-suite-holes.md) — what the AI prices
 
 ## Low — play's rulings, nothing scheduled
 
