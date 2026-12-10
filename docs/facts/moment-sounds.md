@@ -23,7 +23,7 @@ the pitch percentages of nominal. The corpse's own noises are
   `unit/momentSounds.spec.ts`.
 - `[gap]` **MONO does not centre it.** The exe's pan is zero when the sound
   MODE is MONO (0x43DF40); the remake's MODE changes nothing heard yet
-  ([menu.md](menu.md), senyaak/pigs-disasm#582).
+  ([menu.md](menu.md), senyaak/pigs-disasm#582); #805 owns it.
 - `[exe]` **The weapon comes out with `S_UNHOLS` at 60/130.** The pick draws
   the skill only when its record's byte +8 is set (0x493BC8) — every skill
   but 53, 55, 56, 60, 61, 63 and 66 (`anim/draw-clips.py`) — and every draw
@@ -35,7 +35,16 @@ the pitch percentages of nominal. The corpse's own noises are
   `e2e/002/audio.spec.ts`.
 - `[gap]` **53, 55 and 56 still show their draw clip.** The remake plays
   every skill's `readyClip` as it changes hands (`lib/game/battle/hands.ts`),
-  byte +8 or not; their draw is silent, as the exe's is absent.
+  byte +8 or not; their draw is silent, as the exe's is absent. #979 owns
+  it.
+- `[gap]` **The menu's cursor and cancel are still name picks.** Each of the
+  four cursor moves plays 97 `S_SELECT` at 90, pan 100 (0x4930BF, 0x493164,
+  0x4931EB, 0x49328E), and the cancel 96 `S_OPEN` at 90 (0x4934D8); the
+  remake's `menuMove` is a pick by name and the cancel plays nothing
+  (`audio/battle.ts`). #979 owns it.
+- `[gap]` **The stow's `S_UNHOLS` is too loud.** Event 45's stowing arm
+  plays it at 60/100 (`anim/audio-events.md` id 45); the remake's `holster`
+  plays it at 100/100 (`audio/battle.ts`). #979 owns it.
 - `[exe]` **A promotion point whoops like a crate.** The pickup's kind-3 arm
   counts the point and calls 0x475960 (0x4659D2, 0x4659DB), the crate's own
   wrapper, which plays 94 `P_WHOOPE` at 50/100 (0x4759F4). `promotionPoint`,
