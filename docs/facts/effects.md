@@ -114,7 +114,10 @@
   (16,22,15). `DART_EFFECT` in `lib/game/effects.ts` carries it and
   `unit/dartGround.spec.ts` holds it to the row. Built for a dart that ends on
   dry ground ([water.md](water.md)); the same destructor runs for a dart that
-  hits a body or leaves at the map's edge, and those do not put it down yet.
+  hits a body or leaves at the map's edge, and those do not put it down yet
+  ([#1016](https://github.com/senyaak/pigs-of-worldwar/issues/1016)). The
+  guns' rounds share the arm and leave no puff yet either
+  ([#1017](https://github.com/senyaak/pigs-of-worldwar/issues/1017)).
 - **Every stage goes off on the tick the effect's counter reads `when + 1`.**
   `[exe]` All twelve take one off the counter before comparing, and the counter,
   0 at birth, has already ticked by then: a `when` byte of 0 is the effect's first
