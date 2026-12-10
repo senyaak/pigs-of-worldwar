@@ -73,6 +73,7 @@ import {
 import { reportFailure } from '../failures/report'
 import { drawParticles, loadParticles, spawnCoinTrail, spawnSteam, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
+import { coinQuad } from './particles/coin'
 import { SQUAD_STEAM } from './particles/steam'
 import { TitledKind, titleBox } from './titleBox'
 import { ICON_RISE, boardCentre, missionRows, pigRows } from './playerBoard'
@@ -545,7 +546,8 @@ export function initPlayerScreen(handlers: {
    * sites). The exe's quad is TEXTURED and additive, centred at
    * (x−10, (y−10)·2), and its art is entry 1 of the frontend's particle
    * archive, `promopnt` (docs/facts/frontend-particles.md); ours still
-   * wears the `vp` coin at 80×80, `[CHECK — remake]`, until the coin moves
+   * wears the `vp` coin on the exe's 40 px square (ui/particles/coin.ts),
+   * `[CHECK — remake]`, until the coin moves
    * onto the frontend's particle list (ui/particles/list.ts), where the
    * steam clouds already are. Every tick, after its motion and its
    * landing test, a coin leaves a SPARKLE behind it on that list
@@ -565,8 +567,6 @@ export function initPlayerScreen(handlers: {
   /** A spend coin dies past this (half-res) — off the bottom. */
   const COIN_GONE = 300
   const COIN_STAGGER = 5
-  /** The exe's own quad: half-extents 0x28 → 80 px, CENTRED on the point. */
-  const COIN_SIZE = 80
   let coins: Coin[] = []
   /** Coins still owed to each chain — the exe's `[0x511784]`, split by kind. */
   let owedIn = 0
@@ -1071,18 +1071,13 @@ export function initPlayerScreen(handlers: {
     if (spent) light.draw(context, String(spent.cost), SPENT.x, SPENT.y)
 
     // The FLYING TOKENS, over everything — the exe draws its coins after the
-    // whole frontend (0x418892). Half-res y doubled, the exe's own 80×80
-    // CENTRED on the point, the `vp` coin standing in for art the code
-    // never names (see the read above).
+    // whole frontend (0x418892). The exe's 40 px square, centred at
+    // (x − 10, 2(y − 10)) (ui/particles/coin.ts, 0x419950), the `vp` coin
+    // standing in for `promopnt` (see the read above).
     for (const coin of coins) {
       const face = sprites.get('vp')
-      context.drawImage(
-        face.image,
-        coin.x - 10 - COIN_SIZE / 2,
-        (coin.y - 10) * 2 - COIN_SIZE / 2,
-        COIN_SIZE,
-        COIN_SIZE
-      )
+      const quad = coinQuad(coin.x, coin.y)
+      context.drawImage(face.image, quad.left, quad.top, quad.size, quad.size)
     }
     // And the frontend's particle list over all of it (ui/particles/list.ts).
     drawParticles(context)
