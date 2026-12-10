@@ -60,6 +60,19 @@
   weapons/fire/water-skip.md § After the kick, 0x4C25F4, 0x410DEA,
   0x4368F5..0x436917, 0x436044..0x43614C.
 
+- **A dart that ends on dry ground plays I_BULIT1 at full volume and leaves a
+  small pale-green ring.** Not the impact noise of the other rounds: the
+  landscape handler sends both darts' kinds to an arm of their own, sound 0x1C
+  at 100/100 on the spot, and their destructor puts down effect 0x3F, parameter
+  row 17 ([effects.md](effects.md)). `lib/game/dart.ts` (`dartGrounded`),
+  `audio/battle.ts` (`dartGround`). `[exe]` weapons/fire/water-skip.md § What
+  ends it, map 0x4381C4, 0x43806C..0x4380FC, 0x434D73. The ring goes down in
+  the world update that finds the contact, where its step left the dart: the
+  contact pump (0x4A8955) sets state 6 before the object loop, whose update
+  finishes the dart (0x43614C, 0x4A8982) and runs the destructor straight after
+  (0x4A8985..0x4A8990). `[exe]` weapons/fire/blast-push-projectile.md § When it
+  runs.
+
 - **A dart skims at its frame's end, and the skim usually leaves it falling.**
   The ground test walks the frame's segment; a crossing of water, fast and
   grazing, first takes the physics' response, whose contact point lies back

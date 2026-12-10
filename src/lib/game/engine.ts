@@ -483,7 +483,9 @@ export function createEngine(parts: EngineParts): Engine {
       // The splash is drawn on the WATER LINE however deep it gets, because
       // effect 0x0E snaps its own y there (0x488c19).
       skimmed: ({ at }) => effects.splash(at),
-      doused: ({ at }) => effects.splash(at)
+      doused: ({ at }) => effects.splash(at),
+      // A dart ended on dry ground: its destructor's ring (lib/game/dart.ts).
+      dartGrounded: ({ at }) => effects.dart(at)
     })
   )
 

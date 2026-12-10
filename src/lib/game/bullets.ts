@@ -562,7 +562,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     if (landed) {
       flights.delete(shot.id)
       released.delete(shot.id)
-      emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: landed })
+      emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: landed, ownSound: false })
     }
     // …and one the water put out at birth stays, to sink.
     if (landed === 'water') douse(shot)
@@ -687,9 +687,15 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         }
         const flight = flights.get(shot.id)
         let done: ShotEnd | 'air' | null = null
+        /** Whether the arm that ended it played its own sound. */
+        let ownSound = false
         if (flight) {
-          // A DART flies the exe's frames, and its life never ends it.
-          done = flyDart(shot, flight, delta, dartWorld, emit)
+          // A DART flies the exe's frames, and its life never ends it. Dry
+          // ground ends it with a sound and a picture of its own, told by
+          // `dartGrounded` (lib/game/dart.ts); for the rest it is a hard end.
+          const ended = flyDart(shot, flight, delta, dartWorld, emit)
+          ownSound = ended === 'ground'
+          done = ended === 'ground' ? 'hard' : ended
         } else {
           // Substep so a slow frame cannot carry a bullet clean THROUGH a body:
           // a rifle covers 7500 units a second and a pig is 320 across.
@@ -705,7 +711,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
           // Wherever it ended — a body, the ground, a box, thin air — the
           // camera's beat wants the spot, and the EAR wants to know which
           // (lib/game/battle.ts, audio/battleAudio.ts).
-          emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: done })
+          emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: done, ownSound })
           // The water does not end it: it sinks first.
           if (done === 'water') douse(shot)
           else {
