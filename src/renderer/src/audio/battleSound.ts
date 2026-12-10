@@ -47,6 +47,9 @@ export interface BattleSound extends SceneSound {
    * releases the 2D channels and gives back only the others on close (0x43A5F0
    * at 0x491FB0, 0x43A6D0; audio/ambience.ts). */
   pauseOpened(): void
+  /** SPEECH has been turned off in the pause: the pig line up is cut short
+   * (0x492406; audio/pigVoice.ts). */
+  speechOff(): void
   dispose(): void
 }
 
@@ -67,7 +70,10 @@ export function createBattleSound(
     /** Where each pig the campaign fields stands in its lines, off the save;
      * every other pig starts fresh (audio/pigVoice.ts). */
     rotations?: ReadonlyMap<PigId, VoiceRotations>
-  } = {}
+    /** Whether the training instructor is talking (audio/speech.ts): no pig
+     * line starts under him, as under the sergeant (audio/pigLines.ts). */
+    instructor: () => boolean
+  }
 ): BattleSound {
   const nations = parts.nations ?? []
   let bank: Bank = SILENT
@@ -106,8 +112,14 @@ export function createBattleSound(
    * a line too: the exe speaks category 04/05 the moment the dying clip
    * starts (0x46f947, the state 6→7 edge — exactly what `dying` announces),
    * unless it drowned or was poisoned, whose noise is the gurgle or P_SICK
-   * instead (audio/pigNoise.ts, played by audio/battleAudio.ts). */
-  const voice: PigVoice = createPigVoice(parts.rotations)
+   * instead (audio/pigNoise.ts, played by audio/battleAudio.ts).
+   *
+   * …and none of them starts while the sergeant or the training instructor
+   * is talking, or with SPEECH off (audio/pigLines.ts). */
+  const voice: PigVoice = createPigVoice(parts.rotations ?? new Map(), {
+    sergeant: () => theSarge().saying() || parts.instructor(),
+    speechOn: speechIsOn
+  })
   /** What this side SPEAKS — its nation's skin's row, read 2026-08-24
    * (lib/game/nations.ts, `SKIN_SPEECH`). A battle with no nations handed in
    * (a console swap, a spec) is British throughout. */
@@ -211,6 +223,7 @@ export function createBattleSound(
     gasHissing: audio.gasHissing,
     ambient: (engineSteps) => ambience.update(engineSteps),
     pauseOpened: () => ambience.silence(),
+    speechOff: () => voice.speechOff(),
     played: () => bank.played(),
     spoken: () => voice.spoken(),
     sargeSaying: () => sarge.saying(),

@@ -159,7 +159,15 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   mass 30 (`weapons/fire/blast-push-projectile.md`, 0x40A500, 0x4321D7) —
   and the pack's effect arm sets it off in any state,
   its first five frames included (0x4383E6..0x4383F6 → 0x43845C): it moves one
-  frame along the pushed velocity and bursts there, the landing's burst. A gas
+  frame along the pushed velocity and bursts there, the landing's burst — in
+  the frame AFTER the blast's, never in the blast's own. The blast's effect is
+  made at the burst and updated after every projectile already in flight
+  (`effects/child-first-update.md`, 0x4A895A), so the push lands in that frame
+  and the next world update steps the physics (0x4A8945) before the pump sets
+  the pack off (0x4A8955; `weapons/fire/blast-push-projectile.md` § What the
+  push does next). The engine hands a step's sweeps to the pack and the two
+  missiles at the step's end, once every projectile has taken its frame
+  (`step` in `lib/game/engine.ts`; `e2e/002/blast-sets-off.spec.ts`). A gas
   or healing cloud, ids 0x5D..0x60, sets it off with no push (0x40A30E); only
   ids 0x42..0x62 sweep at all (0x489493). In the engine only the heal's
   sweep (`mend`) is handed to the pack: a gas cloud is swept by
