@@ -535,6 +535,14 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
   hitFlesh: { sound: 'I_BULIT1', volume: 100, pitch: 100 },
   hitHard: { sound: 'I_BUILD', volume: 80, pitch: 100, jitter: 15 },
   /**
+   * A DART ending on dry ground. DECODED with its mix: the landscape handler's
+   * second per-kind switch sends both darts' kinds to the arm that plays index
+   * **0x1C** at volume **100**, pitch **100**, on the spot (map 0x4381C4,
+   * 0x43806C..0x4380FC; `weapons/fire/water-skip.md` § What ends it), and index
+   * 28 of `Audio/sfxday.srl` is `I_BULIT1`.
+   */
+  dartGround: { sound: 'I_BULIT1', volume: 100, pitch: 100 },
+  /**
    * **SOMETHING METAL TAKING IT** — a gun, a machine, a drum, an iron gate.
    *
    * `I_METAL` had been written up as "a blast inside a bunker", which is a
