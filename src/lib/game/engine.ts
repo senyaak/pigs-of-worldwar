@@ -751,8 +751,12 @@ export function createEngine(parts: EngineParts): Engine {
    * same (`weapons/gas.md` § FREEZE).
    */
   const afflicted = (pig: Pig): boolean => poison.poisoned(pig) || freeze.frozen(pig) || madness.mad(pig)
-  /** …and the sneeze of a pig hurt with a bit on. */
-  const reaction = createReaction({ pigs, afflicted }, bus.emit)
+  /** …and the sneeze of a pig hurt with a bit on, the brushoff of one hurt
+   * with none, rolled off the battle's stream like everything else. */
+  const reaction = createReaction(
+    { pigs, afflicted, roll: () => Math.floor(random() * 0x8000) },
+    bus.emit
+  )
   /** …and the canister's stream itself (lib/game/gas.ts). */
   const gas = createGas({ pigs, training, poison, freeze, madness }, bus.emit)
   /** The crates as a flying round meets them: a crate still coming down is

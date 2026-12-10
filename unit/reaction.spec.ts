@@ -1,10 +1,11 @@
 // PHASE 002 (domain) — the reaction to having been hurt, and the sneeze of a
 // bystander lasting. Pure, no Electron.
 //
-// The exe's shape (`movement/clips.md` in the disasm repo): when a turn has played
-// out, a pass over every pig reads and zeroes the damage it took since the last one
-// (0x467ec0), and a living pig with some of it to show and a status bit up plays
-// clip 0x25, the Sneeze (0x467f77 -> 0x4726dc).
+// The exe's shape (`movement/clips.md` and `anim/idle.md` in the disasm repo):
+// when a turn has played out, a pass over every pig reads and zeroes the damage it
+// took since the last one (0x467ec0), and a living pig with some of it to show
+// plays clip 0x25, the Sneeze, with a status bit up (0x467f77 -> 0x4726dc), and a
+// Brushoff, clip 0x22 + rand() % 3, with none (kinds 0..3 -> 0x4723ba).
 
 import { test, expect } from '@playwright/test'
 
@@ -16,7 +17,8 @@ import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { SNEEZE_CLIP } from '../src/lib/game/gas'
 import { ANIM } from '../src/lib/game/locomotion'
-import { createReaction } from '../src/lib/game/reaction'
+import { seeded } from '../src/lib/game/random'
+import { BRUSHOFF_CLIP, BRUSHOFFS, createReaction } from '../src/lib/game/reaction'
 import { terrain } from './fixture'
 
 const pigAt = (id: number, health = 50): Pig =>
@@ -38,17 +40,38 @@ const pigAt = (id: number, health = 50): Pig =>
 
 const field = (
   pigs: Pig[],
-  afflicted: (pig: Pig) => boolean
-): { reaction: ReturnType<typeof createReaction>; sneezed: () => number[] } => {
+  afflicted: (pig: Pig) => boolean,
+  rolls: number[] = []
+): {
+  reaction: ReturnType<typeof createReaction>
+  sneezed: () => number[]
+  played: () => { pig: number; index: number; once: boolean }[]
+  rolled: () => number
+} => {
   const heard: BattleEvent[] = []
-  const reaction = createReaction({ pigs: () => pigs, afflicted }, (event) => heard.push(event))
+  let drawn = 0
+  const roll = (): number => {
+    const next = rolls[drawn]
+    drawn++
+    if (next === undefined) throw new Error(`roll ${drawn} asked for, ${rolls.length} given`)
+    return next
+  }
+  const reaction = createReaction({ pigs: () => pigs, afflicted, roll }, (event) => heard.push(event))
   return {
     reaction,
     sneezed: () => {
       const who = heard.flatMap((one) => (one.kind === 'clip' && one.index === SNEEZE_CLIP ? [one.pig] : []))
       heard.length = 0
       return who
-    }
+    },
+    played: () => {
+      const clips = heard.flatMap((one) =>
+        one.kind === 'clip' ? [{ pig: one.pig, index: one.index, once: one.once }] : []
+      )
+      heard.length = 0
+      return clips
+    },
+    rolled: () => drawn
   }
 }
 
@@ -79,10 +102,95 @@ test('the pass forgets: the next one has nothing to show', { tag: '@nodata' }, (
 test('no sneeze without both: hurt and afflicted', { tag: '@nodata' }, () => {
   const healthy = pigAt(1)
   const untouched = pigAt(2)
-  const { reaction, sneezed } = field([healthy, untouched], (pig) => pig === untouched)
+  const { reaction, sneezed } = field([healthy, untouched], (pig) => pig === untouched, [0])
   reaction.hurt(healthy.id)
   reaction.settle()
   expect(sneezed(), 'hurt with no bit up is the brushoff, not this').toEqual([])
+})
+
+test('hurt with no bit up, a pig brushes itself off at the pass, in one of three', { tag: '@nodata' }, () => {
+  // exe: anim/idle.md, 0x4723c3..0x4723d0 — clip 0x22 + rand() % 3; the three
+  // are 34, 35 and 36, BRUSHOFF 1..3 (animations/notes.md).
+  expect(BRUSHOFF_CLIP).toBe(0x22)
+  expect(BRUSHOFFS).toBe(3)
+  // One roll for each remainder, and the top of rand(): 0x7FFF % 3 is 1.
+  for (const [roll, clip] of [
+    [0, 34],
+    [1, 35],
+    [2, 36],
+    [0x7fff, 35]
+  ] as const) {
+    const hurt = pigAt(1)
+    const { reaction, played, rolled } = field([hurt], () => false, [roll])
+    reaction.hurt(hurt.id)
+    expect(played(), 'the damage alone plays nothing').toEqual([])
+    reaction.settle()
+    // exe: anim/idle.md, 0x472421 — `[pig+0x364]` = 1, one pass.
+    expect(played(), `rand() ${roll}`).toEqual([{ pig: 1, index: clip, once: true }])
+    expect(rolled(), 'one rand() for the brushoff').toBe(1)
+  }
+})
+
+test('the brushoff rolls in the pass order, and only for the pigs it plays on', { tag: '@nodata' }, () => {
+  const first = pigAt(1)
+  const sick = pigAt(2)
+  const spared = pigAt(3)
+  const dead = pigAt(4, 0)
+  const last = pigAt(5)
+  const { reaction, played, rolled } = field([first, sick, spared, dead, last], (pig) => pig === sick, [4, 2])
+  for (const pig of [first, sick, dead, last]) reaction.hurt(pig.id)
+  reaction.settle()
+  // exe: anim/idle.md, 0x4723c3 — the rand() is drawn inside the brushoff arm,
+  // so the sneeze (0x4726dc) and the pigs passed over draw none; 0x4976e0
+  // walks the pigs in their order.
+  expect(played()).toEqual([
+    { pig: 1, index: 35, once: true },
+    { pig: 2, index: SNEEZE_CLIP, once: true },
+    { pig: 5, index: 36, once: true }
+  ])
+  expect(rolled()).toBe(2)
+})
+
+test('the brushoff is the battle stream\'s: one seed, one choice', { tag: '@nodata' }, () => {
+  const choices = (seed: number): number[] => {
+    const random = seeded(seed)
+    const pigs = [pigAt(1), pigAt(2), pigAt(3), pigAt(4)]
+    const heard: BattleEvent[] = []
+    const reaction = createReaction(
+      { pigs: () => pigs, afflicted: () => false, roll: () => Math.floor(random() * 0x8000) },
+      (event) => heard.push(event)
+    )
+    for (const pig of pigs) reaction.hurt(pig.id)
+    reaction.settle()
+    return heard.flatMap((one) => (one.kind === 'clip' ? [one.index] : []))
+  }
+  const once = choices(7)
+  expect(choices(7), 'the same seed').toEqual(once)
+  for (const clip of once) expect([34, 35, 36]).toContain(clip)
+})
+
+test('no damage since the last pass, no brushoff', { tag: '@nodata' }, () => {
+  const hurt = pigAt(1)
+  const untouched = pigAt(2)
+  const { reaction, played, rolled } = field([hurt, untouched], () => false, [0])
+  reaction.hurt(hurt.id)
+  reaction.settle()
+  expect(played().map((one) => one.pig), 'only the one hurt').toEqual([1])
+  // exe: movement/clips.md, 0x467efd zeroes `[pig+0x1ac]`, and 0x467f5d calls
+  // no reaction on none.
+  reaction.settle()
+  expect(played(), 'the next pass').toEqual([])
+  expect(rolled()).toBe(1)
+})
+
+test('a dead pig does not brush itself off', { tag: '@nodata' }, () => {
+  const dead = pigAt(1, 0)
+  const { reaction, played, rolled } = field([dead], () => false)
+  reaction.hurt(dead.id)
+  reaction.settle()
+  // exe: movement/clips.md — 0x467f06 sends state 6 past the reaction.
+  expect(played()).toEqual([])
+  expect(rolled()).toBe(0)
 })
 
 test('a dead pig does not sneeze', { tag: '@nodata' }, () => {
