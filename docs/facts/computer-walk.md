@@ -175,9 +175,14 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   1 written there just before by 0x448844 (`ai/walk-state.md`
   § `[pig+0x7C]` and `[pig+0x80]`).
 - `[exe]` The pig a pig last dealt with, `[pig+0x80]`, kept the whole battle:
-  the crate's arm writes the target its picker took (0x445464) and a SKIP
-  TURN with the list run out writes no one (0x44183F, 0x44A023)
-  (`ai/walk-state.md` § `[pig+0x7C]` and `[pig+0x80]`; `lib/game/grunt.ts`).
+  the crate's arm writes the target its picker took (0x445464), and a SKIP
+  TURN writes its target, no one with the list run out (0x44183F, 0x44A023),
+  only when a plan's arm ran the turn out and handed the request for 65 to
+  the turn's tail (0x441817..0x44183F; `ai/skip-turn-dealt.md`). The
+  turn's first think listing nothing, its own re-think and give-up, the late
+  drop, a laid charge's re-think and a HIDE leave it as it was
+  (`ai/walk-state.md` § `[pig+0x7C]` and `[pig+0x80]`; `armAnswer` in
+  `lib/game/grunt.ts`).
 - `[exe]` The exe's turn writes its target there too, giving it up the
   second time it runs out of plans (0x441753..0x44175F;
   [computer-plan.md](computer-plan.md), `dropPlan` in `lib/game/grunt.ts`).

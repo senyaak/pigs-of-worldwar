@@ -86,7 +86,7 @@ import { TurnBit, turnCoin } from './stepBack'
 import { asideOf, createWalkMemory, dealtBy, fallbackNow, thought as rethought } from './walkMemory'
 import type { RethinkCount } from './walkMemory'
 import { enemyList, giveUp, pickTarget } from './targetPick'
-import { giveUpStep } from './giveUpStep'
+import { giveUpSkill, giveUpStep } from './giveUpStep'
 import type { EnemyList } from './targetPick'
 
 /** Close enough on the heading for the arms' turn to face a pig or a mount
@@ -261,6 +261,13 @@ export function createGruntBrain(): Brain {
   /** The turn has run out of plans: nothing more is thought, and every step
    * is the give-up's last (lib/game/giveUpStep.ts). */
   let spent = false
+  /** …and what ran it out answered the give-up's request: a list empty on a
+   * target that is not a friend (0x4447CE, 0x441914) or the give-up's own last
+   * step (0x44A09C → 0x44A0C1), not a friend's empty list, which answers 0
+   * and leaves the SKIP TURN to the think after it (0x4447C7). Only an arm
+   * hands that answer to the turn's tail, which writes `[pig+0x80]`
+   * (`armAnswer` below). */
+  let gaveUp = false
   /** `[ai+0x498]`, the clock the give-up's last step stamped when it asked
    * for its skill (0x44A0F2, 0x44A109), or null before it has asked. */
   let giveUpStamp: number | null = null
@@ -439,21 +446,29 @@ export function createGruntBrain(): Brain {
        * the pig itself, not inside. */
       const friendTarget = (): boolean =>
         chosen !== null && chosen.side === self.side && chosen.id !== self.id && chosen.inside === null
+      /** The turn runs out of plans: `spent`, and whether the answer that ran
+       * it out is the give-up's request (`gaveUp`). */
+      const runOut = (request: boolean): null => {
+        spent = true
+        gaveUp = request
+        return null
+      }
       /**
        * **A list that came out empty** (0x4418B5..0x441929, the re-think's
        * 0x444774..0x4447D9): a friend as the target gives way to the head of
        * the enemy list, `0x448F70(pig, 1)`, and the think runs again with the
        * full mask; any other target ends the turn in SKIP TURN, the give-up
-       * 0x449FC0(1).
+       * 0x449FC0(1). Only that first answer is the request: after a friend
+       * the SKIP TURN is the think's (0x441914).
        */
       const emptied = (): Plan | null => {
+        const enemy = !friendTarget()
         while (friendTarget()) {
           chosen = pickOff(enemies, true)
           const again = listOn(THINK_MASK)
           if (again !== null) return again
         }
-        spent = true
-        return null
+        return runOut(enemy)
       }
       /**
        * **The re-think 0x444740** with `mask` on the target (`ai/late-drop.md`
@@ -466,15 +481,11 @@ export function createGruntBrain(): Brain {
       const rethink = (mask: number): Plan | null => {
         const found = listOn(mask)
         if (found !== null) return found
-        if (!friendTarget()) {
-          spent = true
-          return null
-        }
+        if (!friendTarget()) return runOut(true)
         if (rethinks !== null) rethinks = { count: rethinks.count - 1, from: rethinks.from }
         chosen = pickOff(enemies, true)
         const again = chosen === null ? null : listed(THINK_MASK)
-        if (again === null) spent = true
-        return again
+        return again === null ? runOut(false) : again
       }
       /** **The re-think with kind 0x20000**: what can be used from where the
        * pig stands, on the target. */
@@ -503,10 +514,8 @@ export function createGruntBrain(): Brain {
         jetTook = false
         flown = false
         chosen = pickOff(enemies, false)
-        if (chosen === null) {
-          spent = true
-          return null
-        }
+        // The exe faults before it answers anything (#822): no request.
+        if (chosen === null) return runOut(false)
         return rethink(mask)
       }
       /**
@@ -528,12 +537,29 @@ export function createGruntBrain(): Brain {
         if (me.inside !== null && lobs) {
           return rethinkFresh(me.inside.mount === 'building' ? Kind.OutOfBuilding : Kind.OutOfVehicle)
         }
-        if (dropping === Kind.Stand) {
-          spent = true
-          return null
-        }
+        // The give-up's last step: its request (0x44A09C → 0x44A0C1).
+        if (dropping === Kind.Stand) return runOut(true)
         chosen = enemies.entries[0] ?? null
         return standRethink()
+      }
+      /**
+       * **An arm's answer through the turn's tail** (`ai/skip-turn-dealt.md`;
+       * 0x441817..0x44183F). The executor hands back every arm's answer as
+       * it is (0x444244..0x44437A), and each arm the answer of its re-think or
+       * its give-up (all but a charge's, which answers the record's address,
+       * 0x4462B2). When that answer is the request for 65 SKIP TURN — not 55
+       * HIDE, 0x441817 — the turn runs the give-up once more, which with the
+       * request made changes no target (0x449FEA), and writes `[pig+0x80]`:
+       * the target as it is, no one when the list is spent (0x44183F;
+       * lib/game/walkMemory.ts). The think's own empty list answers the turn
+       * directly (0x4415F3), and the turn's own re-think and give-up
+       * likewise (0x4417A5, 0x441783, 0x4417B1): none of them writes it.
+       */
+      const armAnswer = (answer: Plan | null): Plan | null => {
+        if (answer === null && gaveUp && giveUpSkill(me.rank, me.inside === null) === SKILL.SKIP_TURN) {
+          memory.dealt.set(me.id, chosen === null ? null : chosen.id)
+        }
+        return answer
       }
 
       // A target gone from the field — killed while the turn was on — is
@@ -602,9 +628,8 @@ export function createGruntBrain(): Brain {
         told.held = true
       }
       if (plan === null) {
-        // SKIP TURN: `[pig+0x80]` is the target the give-up left, no one
-        // (0x44183F, 0x44A023).
-        memory.dealt.set(me.id, null)
+        // SKIP TURN. `[pig+0x80]` is written only where an arm handed the
+        // request to the turn (`armAnswer`), never here.
         if (world.swimming) return say('pass-nothing', pass(world))
         // **The give-up's last step** (lib/game/giveUpStep.ts): 65 SKIP TURN,
         // or 55 HIDE for classes 8..10 on foot, asked for; in hand, FIRE once
@@ -696,7 +721,7 @@ export function createGruntBrain(): Brain {
         })
         if (answer.kind === 'giveUp') {
           // 0x449FC0(0) (0x445057): the next target, and its re-think.
-          plan = giveUpTarget(kind)
+          plan = armAnswer(giveUpTarget(kind))
           freshEntry()
           return say('board-give-up', { kind: 'watch' })
         }
@@ -706,7 +731,7 @@ export function createGruntBrain(): Brain {
           const bearing = Math.atan2(chosen.x - me.x, chosen.z - me.z)
           if (Math.abs(shortest(bearing - me.heading)) > FACING) return say('board-face', { kind: 'turnTo', heading: bearing })
           if (answer.head) chosen = pickOff(enemies, true)
-          plan = rethink(answer.mask)
+          plan = armAnswer(rethink(answer.mask))
           freshEntry()
           return say('board-rethink', { kind: 'watch' })
         }
@@ -778,7 +803,7 @@ export function createGruntBrain(): Brain {
         }
         // −1: the arm re-thinks as a pig on foot (0x44519D..0x4451AD,
         // 0x44532D..0x44533D).
-        plan = rethink(OUT_MASK)
+        plan = armAnswer(rethink(OUT_MASK))
         freshEntry()
         return say('leave-rethink', { kind: 'watch' })
       }
@@ -792,7 +817,7 @@ export function createGruntBrain(): Brain {
           // 0x449FC0(0) (0x4448A8..0x4448BF). The plan last dropped,
           // `[ai+0x3A4]`, is the one whose list ran out into this plan: a
           // think's, never of kind 0x20000 (`ai/kind-10000-inside.md`).
-          plan = giveUpTarget(Kind.Target)
+          plan = armAnswer(giveUpTarget(Kind.Target))
           freshEntry()
           return say('target-give-up', { kind: 'watch' })
         }
@@ -820,7 +845,7 @@ export function createGruntBrain(): Brain {
         // −1: `[ai+0x4F8]` is not kept (#681), so `[ai+0x47C]` = 0, a shot
         // may walk again, and the re-think with 0x2003 (0x444901..0x444913).
         shotWalked = false
-        plan = rethink(AGAIN_MASK)
+        plan = armAnswer(rethink(AGAIN_MASK))
         freshEntry()
         return say('target-rethink', { kind: 'watch' })
       }
@@ -889,7 +914,7 @@ export function createGruntBrain(): Brain {
         }
         // Down with the hand changed: a re-think with 0xC3 on the target. The
         // skill just picked up it writes, `[ai+0x4E4]` (0x446B16), is #656's.
-        plan = rethink(LANDED_MASK)
+        plan = armAnswer(rethink(LANDED_MASK))
         freshEntry()
         return say('jet-rethink', { kind: 'watch' })
       }
@@ -928,7 +953,7 @@ export function createGruntBrain(): Brain {
         // re-think with 0x2053; on a shut tile of its own, the step back's
         // re-think with the blows on the friend.
         if (next.kind === 'rethinkHead') chosen = pickOff(enemies, true)
-        plan = rethink(next.kind === 'rethinkHead' ? HEALED_MASK : BLOWS_MASK)
+        plan = armAnswer(rethink(next.kind === 'rethinkHead' ? HEALED_MASK : BLOWS_MASK))
         freshEntry()
         return say(next.kind === 'rethinkHead' ? 'heal-rethink' : 'heal-step-back-rethink', { kind: 'watch' })
       }
@@ -1035,7 +1060,8 @@ export function createGruntBrain(): Brain {
         // (0x448F70(pig, 1)) and a re-think with 0x2043 (0x44629D..0x4462AD).
         // The exe's word for this step is the record's address (0x4462B2),
         // a heap address; the brain presses nothing for it (the read:
-        // senyaak/pigs-disasm#883).
+        // senyaak/pigs-disasm#883). The re-think's own answer is dropped, so
+        // an empty list here writes no `[pig+0x80]` (`armAnswer`).
         if (chosen !== null) memory.aside.set(self.side, chosen.id)
         chosen = pickOff(enemies, true)
         plan = rethink(GIVE_UP_MASK)
@@ -1052,7 +1078,7 @@ export function createGruntBrain(): Brain {
         // On foot with a round of 39..49 — a mount's, the pig no longer
         // inside — it re-thinks with 0x20000 again (0x445578..0x445592).
         if (me.inside === null && skill >= 39 && skill <= 49) {
-          plan = standRethink()
+          plan = armAnswer(standRethink())
           freshEntry()
           return say('stand-again', { kind: 'watch' })
         }
@@ -1234,6 +1260,7 @@ export function createGruntBrain(): Brain {
       list = null
       chosen = null
       spent = false
+      gaveUp = false
       giveUpStamp = null
       exhausted = 0
       rethinks = null
