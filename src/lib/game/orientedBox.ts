@@ -106,3 +106,34 @@ export function turnedBox(centre: Vec, turn: number, tilt: HullTilt, half: reado
     half
   }
 }
+
+/** Directions closer to square with an axis than this cross no slab of it. */
+const ALONG_FACE = 1e-12
+
+/**
+ * Whether the SEGMENT from `a` to `b` meets the box, its faces included: each
+ * axis's slab cuts the segment's parameter to the part between the two face
+ * planes, and the segment meets the box when a part is left in all three.
+ * Geometry only; what a meeting means is the caller's (lib/game/blastSight.ts).
+ */
+export function segmentMeets(box: Oriented, a: Vec, b: Vec): boolean {
+  const from = { x: a.x - box.centre.x, y: a.y - box.centre.y, z: a.z - box.centre.z }
+  const travel = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }
+  let enter = 0
+  let leave = 1
+  for (let i = 0; i < 3; i++) {
+    const at = dot(from, box.axes[i])
+    const step = dot(travel, box.axes[i])
+    const half = box.half[i]
+    if (Math.abs(step) < ALONG_FACE) {
+      if (Math.abs(at) > half) return false
+      continue
+    }
+    const near = (-half - at) / step
+    const far = (half - at) / step
+    enter = Math.max(enter, Math.min(near, far))
+    leave = Math.min(leave, Math.max(near, far))
+    if (enter > leave) return false
+  }
+  return true
+}

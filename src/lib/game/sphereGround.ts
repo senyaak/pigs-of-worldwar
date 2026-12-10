@@ -54,7 +54,7 @@ export function liftCentre(query: TerrainQuery, centre: Point, radius: number): 
 
 /** The nearest point of the triangle `a b c` to `p`, and whether it lies
  * inside the face rather than on an edge or a corner. */
-function nearestOnTriangle(p: Point, a: Point, b: Point, c: Point): { point: Point; face: boolean } {
+export function nearestOnTriangle(p: Point, a: Point, b: Point, c: Point): { point: Point; face: boolean } {
   const ab = sub(b, a)
   const ac = sub(c, a)
   const ap = sub(p, a)

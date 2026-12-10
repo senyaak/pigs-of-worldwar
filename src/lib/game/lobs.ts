@@ -893,7 +893,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     blasted(sweep) {
       // The bursting one is still in the list while its own blast is told,
       // and is spliced out right after: a push on it moves nothing.
-      for (const shot of flying) shoveLob(sweep, shot)
+      for (const shot of flying) shoveLob(sweep, shot, world.sight)
     },
     detonateNow(pig) {
       // The press reaches the pig's parked shot and the run chained behind it,
