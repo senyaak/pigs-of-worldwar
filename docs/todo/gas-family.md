@@ -19,10 +19,6 @@ smallest first:
   Whether a cloud's sweep reaches a riding body at all is not read; the
   remake's gas touches no pig inside anything
   ([senyaak/pigs-disasm#311](https://github.com/senyaak/pigs-disasm/issues/311)).
-- **A mad pig thrown out of a wall** faces the way it was thrown
-  (`Pig::EjectFromWall`, 0x46FC85..0x46FCAB), where a sane one keeps its own;
-  the eject here keeps the facing for everybody (lib/game/locomotion.ts;
-  [#537](https://github.com/senyaak/pigs-of-worldwar/issues/537)).
 - **FREEZE's edges**: the SELECT PIG arm waits on the option
   ([#495](https://github.com/senyaak/pigs-of-worldwar/issues/495)).
 - **The AI does not know a PLUME lingers**: it prices the gas throws as the

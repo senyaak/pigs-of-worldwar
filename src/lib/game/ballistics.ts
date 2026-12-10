@@ -4,8 +4,8 @@
 // frame `Pig::UpdateGroundState` (exe VA 0x46fd50) sees it standing inside
 // the wall it eases the pig's friction DOWN and its bounciness UP; the pig
 // update (0x46c8f0) counts those frames, and once there are more than 25 it
-// calls `Pig::EjectFromWall` (0x46fbd0): lift 100 units, face away from the
-// wall, hop out, and fall. Landing on 0.85 bounciness instead of the usual
+// calls `Pig::EjectFromWall` (0x46fbd0): thrown out downhill and up — a mad
+// pig alone turned to face the throw (0x46FCAB) — and fall. Landing on 0.85 bounciness instead of the usual
 // 0.65 is what makes that read as coming off the wall with a bounce rather
 // than a step. Stay wedged past 250 frames — which only a pig in the air, its
 // feet still down, can, because the eject skips that state — and it dies, crushed.
