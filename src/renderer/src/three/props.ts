@@ -262,8 +262,11 @@ export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps 
     // stones of two neighbouring wall pieces, meeting at their joint with a sliver
     // of each lying on the other, in one plane (docs/facts/wall-art.md). The
     // original never draws those stones (`asDrawn` above), so that pair is
-    // gone; whether any other two records still share a plane has not been
-    // measured, and the order stays until it is.
+    // gone. Other records still do, faces turned the same way: over the 61 maps,
+    // 101 pairs of records on 24 maps have triangles in one plane overlapping, a
+    // bridge's sections, a windmill's two sails, a house's wall and its roof
+    // (measured for #170, the stones dropped and faces one-sided). So the order
+    // stays.
     //
     // The original never minded, because it has no depth buffer to fight over: a
     // PSX-style renderer sorts its polygons and draws them in that order, so the

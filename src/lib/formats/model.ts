@@ -79,8 +79,9 @@ export function parseModel(
   // triangles), and quad corners are PERIMETER-ordered ABCD — the split must
   // share the AC diagonal (ACB + ADC). A strip-style split shares a perimeter
   // edge instead: the halves overlap and leave notch-shaped holes on every
-  // curved surface. Windings agree with NO2 in the game's own Y-down space;
-  // the viewer mirrors Y and reverses winding again.
+  // curved surface. Reversed, a face's winding normal is −n of the file's own
+  // order: the side the original draws it from, so three's front face once the
+  // scene turns it upright, never mirroring it (three/modelMesh.ts).
   const triangles: { texture: number; corners: Corner[] }[] = []
 
   for (let i = 0; i < sourceTriangles; i++) {
