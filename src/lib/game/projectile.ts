@@ -95,12 +95,13 @@ export interface Projectile {
   burst?: number
   /**
    * The heal CAP of the one projectile that puts points ON — kind 0x24's own
-   * arm inside `Pig::HitByProjectile` (0x4787D6): `min(max − health, 0x1400)`
+   * arm inside `Pig::HitByProjectile` (0x4787F8): `min(max − health, 0x1400)`
    * through `Pig::Heal`, so it is clamped to the DEFICIT and never past forty
    * points. The 0x1400 is the arm's own literal, not a row field, and it
    * rides here because the row is where every other verdict about a bullet
-   * lives. The kind passes the function's filter and takes NO knock — the
-   * fire.md read files it as "MEDICINE DART (heals, no throw)". In 128ths.
+   * lives. The kind passes the function's filter and, healed, still takes a
+   * bullet's knock: the arm rejoins the common tail at 0x478970
+   * (`weapons/medic.md` § The DART's heal). In 128ths.
    */
   heal?: number
   /**
