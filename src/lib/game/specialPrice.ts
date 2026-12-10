@@ -19,10 +19,11 @@
 // moves the plan's point onto the gun but keeps the crate's price
 // (0x443D1F..0x443DA3).
 //
-// The think asks only the charges' price (lib/game/plan.ts, `priceCharge`),
-// whose arm is built (lib/game/chargeArm.ts): a kept plan of kind 0x2000
-// needs its arm, and the others' are not — the jetpack's #440, 34 and
-// 57..59's targeting view #687, and SUICIDE's walk #976.
+// The think asks the price of the charges (lib/game/plan.ts, `priceCharge`)
+// and of the jetpack (`priceJetpack`), whose arms are built
+// (lib/game/chargeArm.ts, lib/game/jetpackArm.ts): a kept plan of kind 0x2000
+// needs its arm, and the others' are not — 34 and 57..59's targeting view
+// #687, and SUICIDE's walk #976.
 //
 // Pure: the pig, its target, the field and the game's few flags in, a price
 // and the plan's point out.
@@ -235,7 +236,7 @@ const priceStrike = (ask: SpecialAsk): number => {
  * price, the point the arm goes for, and, in a game of several players, the
  * crate the record is now about.
  */
-const priceSpot = (ask: SpecialAsk): SpecialPrice => {
+const priceSpot = (ask: SpotPriceAsk): SpecialPrice => {
   const none: SpecialPrice = { price: 0, point: null, crate: null }
   if (ask.skill === SKILL.SPECIAL_OPS && ask.round <= SPECIAL_OPS_HELD) return none
   // ([game+0x490] − [game+0x4CC]) / 100 against 10, the division unsigned
@@ -306,6 +307,12 @@ const priceSpot = (ask: SpecialAsk): SpecialPrice => {
   return { price, point, crate }
 }
 
+/** What the spot search and the just-picked-up term read of `SpecialAsk`. */
+export type SpotPriceAsk = Pick<
+  SpecialAsk,
+  'skill' | 'me' | 'round' | 'players' | 'picked' | 'timeLeft' | 'flown' | 'crates' | 'buildings' | 'rand'
+>
+
 /** Just picked up, +5000, but not for a jetpack priced 0
  * (0x443DE9..0x443E17). */
 const justPicked = (ask: Pick<SpecialAsk, 'skill' | 'picked'>, price: number): number =>
@@ -319,6 +326,17 @@ const justPicked = (ask: Pick<SpecialAsk, 'skill' | 'picked'>, price: number): n
 export function priceCharge(ask: ChargePriceAsk): number {
   if (!isCharge(ask.skill)) throw new RangeError(`skill ${ask.skill} is no charge`)
   return justPicked(ask, priceChargeCase(ask))
+}
+
+/**
+ * **The price of 50 JETPACK**: case 2, the spot search, and the
+ * just-picked-up term (0x443916..0x443DA6, 0x443DE9..0x443E17). The point is
+ * where the arm flies to (lib/game/jetpackArm.ts); 0 or less is not kept.
+ */
+export function priceJetpack(ask: SpotPriceAsk): SpecialPrice {
+  if (ask.skill !== SKILL.JETPACK) throw new RangeError(`skill ${ask.skill} is no jetpack`)
+  const priced = priceSpot(ask)
+  return { ...priced, price: justPicked(ask, priced.price) }
 }
 
 /** **The price of kind 0x2000**, 0x4436EC..0x443E17. 0 or less is not kept. */

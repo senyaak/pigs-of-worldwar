@@ -53,6 +53,8 @@ const FACTS = {
   swims: false,
   thrown: null,
   chargeWait: false,
+  jet: null,
+  clock: 0,
   crates: [],
   pathField: { pigs: [], decoys: [], mines: [], loose: [] },
   mounts: [],

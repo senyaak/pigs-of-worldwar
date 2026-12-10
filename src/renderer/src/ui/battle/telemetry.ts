@@ -102,6 +102,8 @@ export const listenTelemetry = (core: UiCore, bus: BattleBus): void => {
             }
             case 'stepBack':
               return order.turn === 0 ? 'stepBack' : `stepBack turn ${order.turn}`
+            case 'keys':
+              return `keys walk ${order.walk} turn ${order.turn}`
             case 'turnTo':
               return `turnTo ${order.heading.toFixed(2)}`
             case 'shoot':
