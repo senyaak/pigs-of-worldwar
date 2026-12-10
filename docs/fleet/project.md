@@ -42,7 +42,11 @@ Two facts shape everything below:
   `Pairs with senyaak/pigs-disasm#<n>`.
 - **Nothing read out of the exe goes to the public repo** beyond the right
   column: not in code, docs, PR bodies, reviews, comments or commit messages.
-  A listing or pseudocode in a public PR is a defect.
+  A listing or pseudocode in a public PR is a defect. `npm run listings`
+  (`scripts/listings.mjs`) fails on one in a comment under `src/`, `e2e/`
+  and `unit/`: two or more consecutive comment lines that begin with an
+  exe address, or a fenced block holding such a line. The ones already there
+  are counted in `scripts/listings.allow`, and the count only goes down.
 
 ## Kinds
 
@@ -222,6 +226,7 @@ Each to its own log, then read the log:
 npm run typecheck > _tmp/typecheck.log 2>&1
 npm run boundaries > _tmp/boundaries.log 2>&1
 npm run catches > _tmp/catches.log 2>&1
+npm run listings > _tmp/listings.log 2>&1
 npm run links > _tmp/links.log 2>&1
 npm run test:unit > _tmp/unit.log 2>&1
 npm run build > _tmp/build.log 2>&1
@@ -250,8 +255,12 @@ npm run e2e:locked -- <each e2e spec the change touches or adds> > _tmp/e2e.log 
 - **The guard over the catches** is `npm run catches` (`scripts/catches.mjs`):
   it names every catch in `src/` that neither hands on, reports nor is marked,
   and fails when the count of `new UnknownFailure` is not its `CEILING`.
-- CI runs typecheck, boundaries, catches, build, the unit suite, the link check
-  and `fleet.mjs verify`; the e2e suite only runs locally.
+- **The guard over exe listings** is `npm run listings`
+  (`scripts/listings.mjs`, § Repos): it names every listing in a comment
+  that `scripts/listings.allow` does not allow, and fails when a file holds
+  fewer than its line there, so the line is lowered with the clean-up.
+- CI runs typecheck, boundaries, catches, listings, build, the unit suite, the
+  link check and `fleet.mjs verify`; the e2e suite only runs locally.
 - A disasm PR: `node tools/links.mjs .` in the disasm worktree.
 
 ## Review
@@ -287,8 +296,8 @@ detail in a comment on the disasm side.
 ## Merge
 
 - The base is `master` in both repos.
-- CI on a code PR: `ci.yml` (boundaries, catches, typecheck, build, unit) and
-  `docs.yml` (links, fleet verify). On a disasm PR: its `links.yml`.
+- CI on a code PR: `ci.yml` (boundaries, catches, listings, typecheck, build,
+  unit) and `docs.yml` (links, fleet verify). On a disasm PR: its `links.yml`.
 - A paired disasm PR merges before its code PR.
 
 ## Slots

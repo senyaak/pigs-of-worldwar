@@ -8,10 +8,12 @@
 // against CEILING. `root` and `ceiling` are for unit/catches.spec.ts.
 //
 // TypeScript 7 ships no parser to a script, so strings, comments and regex
-// literals are blanked first and the catches are found in what is left.
+// literals are blanked first (scripts/source-text.mjs) and the catches are
+// found in what is left.
 
-import { readFileSync, readdirSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { relative, resolve } from 'node:path'
+import { blank, sources } from './source-text.mjs'
 
 /** How many `new UnknownFailure`s src/ may hold. It only goes down: a change
  * that sorts one out lowers it in the same commit. */
@@ -19,109 +21,6 @@ const CEILING = 0
 
 const root = resolve(process.cwd(), process.argv[2] ?? 'src')
 const ceiling = process.argv[3] === undefined ? CEILING : Number(process.argv[3])
-
-const WORD_BEFORE_REGEX = /\b(return|typeof|case|in|of|delete|void|throw|new|else|do|yield|await)$/
-
-/**
- * The source with every string, comment and regex body replaced by spaces, so
- * offsets and line numbers still hold, and the comments as `{ at, text }`.
- * A template literal's `${…}` stays code.
- */
-function blank(source) {
-  const out = source.split('')
-  const comments = []
-  const clear = (from, to) => {
-    for (let at = from; at < to; at++) if (out[at] !== '\n') out[at] = ' '
-  }
-  /** Brace depth of each template's open `${`, innermost last. */
-  const templates = []
-  let depth = 0
-  let at = 0
-
-  const template = () => {
-    const from = at
-    while (at < source.length) {
-      if (source[at] === '\\') at += 2
-      else if (source[at] === '`') {
-        at++
-        clear(from, at)
-        return
-      } else if (source[at] === '$' && source[at + 1] === '{') {
-        clear(from, at)
-        at += 2
-        templates.push(depth)
-        depth++
-        return
-      } else at++
-    }
-    clear(from, at)
-  }
-
-  /** What the last code before `at` was decides whether a `/` opens a regex. */
-  const regexCanStart = () => {
-    let back = at - 1
-    while (back >= 0 && /\s/.test(out[back])) back--
-    if (back < 0) return true
-    if (/[(,=:[!&|?{};+\-*%<>~^]/.test(out[back])) return true
-    let start = back
-    while (start > 0 && /\w/.test(out[start - 1])) start--
-    return WORD_BEFORE_REGEX.test(out.slice(start, back + 1).join(''))
-  }
-
-  while (at < source.length) {
-    const char = source[at]
-    const next = source[at + 1]
-    if (char === '/' && next === '/') {
-      const end = source.indexOf('\n', at)
-      const to = end < 0 ? source.length : end
-      comments.push({ at, text: source.slice(at, to) })
-      clear(at, to)
-      at = to
-    } else if (char === '/' && next === '*') {
-      const end = source.indexOf('*/', at + 2)
-      const to = end < 0 ? source.length : end + 2
-      comments.push({ at, text: source.slice(at, to) })
-      clear(at, to)
-      at = to
-    } else if (char === '"' || char === "'") {
-      const from = at
-      at++
-      while (at < source.length && source[at] !== char && source[at] !== '\n') {
-        at += source[at] === '\\' ? 2 : 1
-      }
-      at++
-      clear(from, at)
-    } else if (char === '`') {
-      at++
-      template()
-    } else if (char === '/' && regexCanStart()) {
-      const from = at
-      at++
-      let inClass = false
-      while (at < source.length && source[at] !== '\n' && (inClass || source[at] !== '/')) {
-        if (source[at] === '\\') at++
-        else if (source[at] === '[') inClass = true
-        else if (source[at] === ']') inClass = false
-        at++
-      }
-      at++
-      clear(from, at)
-    } else {
-      if (char === '{') depth++
-      else if (char === '}') {
-        depth--
-        if (templates.length > 0 && templates[templates.length - 1] === depth) {
-          templates.pop()
-          at++
-          template()
-          continue
-        }
-      }
-      at++
-    }
-  }
-  return { code: out.join(''), comments }
-}
 
 /** The offset just past the bracket that closes the one at `open`. */
 function closing(code, open) {
@@ -171,14 +70,6 @@ function outcomeOf(one, code, comments) {
     ({ at, text }) => at >= one.from && at < one.to && /not a failure:\s*[^\s*]/.test(text)
   )
   return marked ? 'marked' : null
-}
-
-function* sources(dir) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name)
-    if (entry.isDirectory()) yield* sources(path)
-    else if (/\.(ts|tsx|mts|cts|js|mjs|cjs)$/.test(entry.name)) yield path
-  }
 }
 
 const tally = { 'hands on': 0, reports: 0, marked: 0 }
