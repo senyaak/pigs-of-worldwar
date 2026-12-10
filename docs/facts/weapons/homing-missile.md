@@ -184,6 +184,7 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
 - `[gap]` **A gas cloud does not set it off in the engine**: only the
   heal's sweep (`mend`) is handed on; a gas cloud is swept by
   `lib/game/gas.ts` itself, which emits no `blasted` ([#585](https://github.com/senyaak/pigs-of-worldwar/issues/585)).
-- `[gap]` **A blast reaches it through a wall**: the sweep's two
-  line-of-sight rays (0x40A12B) are cast by no blast of the engine
-  ([#553](https://github.com/senyaak/pigs-of-worldwar/issues/553)).
+- `[exe]` **A blast does not reach it through a wall**: hidden from both of the
+  sweep's sight lines, it is neither pushed nor set off
+  (`weapons/fire/blast-sight-rays.md`, 0x40A272; `lib/game/blastSight.ts`,
+  [blast.md](blast.md)).

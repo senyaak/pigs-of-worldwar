@@ -21,6 +21,8 @@ import { createHulls } from '../src/lib/game/hullDamage'
 import { ARMING_FRAMES, PACK_CORNER, PACK_DAMAGE, createJetpack } from '../src/lib/game/jetpack'
 import type { PackState } from '../src/lib/game/jetpack'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
+import type { Obstacle } from '../src/lib/game/obstacles'
+import type { SightWorld } from '../src/lib/game/blastSight'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { seeded } from '../src/lib/game/random'
 import { createWrecks } from '../src/lib/game/wreck'
@@ -42,7 +44,7 @@ const GRENADE_FORCE = 2600
 /** A commando at the origin, and a jetpack over flat ground at 0 that
  * records what it says, hears its own blasts' sweeps the way the engine
  * wires it (lib/game/engine.ts), and knocks nobody but into a list. */
-const rig = (query: TerrainQuery = terrain(() => 0)) => {
+const rig = (query: TerrainQuery = terrain(() => 0), sight?: SightWorld) => {
   const game = new Game({
     players: [{ name: 'A', pigNames: ['pilot', 'other'] }],
     spawns: [
@@ -67,7 +69,8 @@ const rig = (query: TerrainQuery = terrain(() => 0)) => {
       mines: { tread: () => false },
       knock: (pig) => knocked.push(pig),
       obstacles: NO_OBSTACLES,
-      crates: { touching: () => null, touched: () => {} }
+      crates: { touching: () => null, touched: () => {} },
+      sight
     },
     emit
   )
@@ -225,6 +228,39 @@ test('R3 a gas or healing cloud sets it off too, with no push', { tag: '@nodata'
     expect(at.y).toBeCloseTo(was.y + was.vy, 6)
     expect(at.z).toBeCloseTo(was.z + was.vz, 6)
   }
+})
+
+test('#553 R1 a pack hidden from the burst behind a wall is neither pushed nor set off', { tag: '@nodata' }, () => {
+  // A wall 512 across, standing from well under the pack to well over it,
+  // halfway between the pack and a grenade 512 to its side: both of the
+  // sweep's sight lines run through it.
+  const wallBetween = (pack: PackState): Obstacle => ({
+    id: 1,
+    x: pack.x - 256,
+    z: pack.z,
+    top: pack.y - 400,
+    bottom: pack.y + 400,
+    halfX: 16,
+    halfZ: 256,
+    turn: 0,
+    sloped: false,
+    surface: null
+  })
+  let wall: Obstacle | null = null
+  const ground = terrain(() => 0)
+  const { pig, jetpack, frame, pack, bursts } = rig(ground, { ground, boxes: () => (wall === null ? [] : [wall]) })
+  jetpack.begin(pig, AIM_45)
+  frame()
+  const was = { ...pack() }
+  wall = wallBetween(was)
+  jetpack.blasted(grenadeBeside(was, 512))
+  // exe: weapons/fire/blast-sight-rays.md, 0x40A272 — both lines cut: no
+  // contact, so the effect arm never sets it off (0x4383E6), and no push.
+  expect(pack().vx).toBe(was.vx)
+  expect(pack().vy).toBe(was.vy)
+  frame()
+  expect(bursts()).toHaveLength(0)
+  expect(jetpack.state().pack).not.toBeNull()
 })
 
 test('R3 only an effect with a phantom sweeps: ids 0x42..0x62', { tag: '@nodata' }, () => {

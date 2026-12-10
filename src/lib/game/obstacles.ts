@@ -363,6 +363,18 @@ const bodyBox = (body: Obstacle, tilt: HullTilt): Oriented =>
     body.halfZ
   ])
 
+/** A box that does not lean: every record but a vehicle's body. */
+const UPRIGHT: HullTilt = { pitch: 0, roll: 0 }
+
+/** Any box of this world as an oriented box, game space: a vehicle's body
+ * turned and leaned (`bodyBox`), every other record upright and turned by its
+ * yaw, from its `top` to its `bottom` — a ramp's whole box, the slope not
+ * cut off it. */
+export function orientedOf(box: Obstacle): Oriented {
+  if (box.tilt !== undefined) return bodyBox(box, box.tilt)
+  return bodyBox(box, UPRIGHT)
+}
+
 /** The world's axes: a box along them is not turned at all. */
 const WORLD_AXES = [
   { x: 1, y: 0, z: 0 },
