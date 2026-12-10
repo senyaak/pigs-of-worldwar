@@ -104,8 +104,9 @@ written down for the `net` worktree's day, and it arrived early because the
 frame needed it. And one trap with a name survives untouched: when the brain
 DRY-RUNS a candidate shot (`advanceShot`, `advanceLob` are pure — integrate
 and look), it hands the prediction a THROWAWAY rng, or the lookahead eats the
-stream it is standing on. The one dry run left is a throw's aim
-(`lib/game/lobAim.ts`).
+stream it is standing on. The dry runs left are the exe's own: the aim
+solver's test flights (`lib/game/aimFlight.ts`), which draw nothing from any
+stream.
 
 ## Which plan: the exe's
 
@@ -136,9 +137,8 @@ computer's one skill is its aim error, by the shooter's rank tier
 ([facts/computer-aim.md](facts/computer-aim.md)). The campaign ramp's dial
 (`lib/game/wits.ts`) chooses nothing now. Two things of the brain's own still
 read it: the detonation window — the dumbest presses as a grenade grazes a
-foe's rim, the sharpest not until its core (`lib/game/grunt.ts`) — and whether
-a throw's come-up is tuned over a ridge (`lib/game/lobAim.ts`), until the
-exe's own aim for a throw is built.
+foe's rim, the sharpest not until its core (`lib/game/grunt.ts`). A throw's
+aim is the exe's search ([facts/computer-aim.md](facts/computer-aim.md)).
 
 ## HIDE versus memory: armour, not invisibility
 
