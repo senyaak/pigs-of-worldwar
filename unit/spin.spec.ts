@@ -215,7 +215,7 @@ test('a pig nobody is driving faces the way its flight turns it', { tag: '@nodat
   const flat = terrain(() => 0)
   const pig = pigAt(0, 0)
   const tumbles = createTumbles(
-    { query: flat, pigs: () => [pig], obstacles: new ObstacleField([]), training: false, random: () => 0 },
+    { query: flat, pigs: () => [pig], obstacles: new ObstacleField([]), mines: { tread: () => false }, training: false, random: () => 0 },
     () => {}
   )
   tumbles.fling(pig, flingVelocity(flingSpeed(GRENADE_FORCE, 1), 0))
@@ -303,6 +303,7 @@ test('a flyer that bowls a pig over has met an object, and its spin halves', { t
       query: flat,
       pigs: () => [flyer, stander],
       obstacles: new ObstacleField([]),
+      mines: { tread: () => false },
       training: false,
       random: () => 0,
       shove: (pig) => void shoved.push(pig.id)
@@ -334,7 +335,7 @@ test('the camera on a thrown pig aims at where it is, never at which way it face
   const flat = terrain(() => 0)
   const pig = pigAt(0, 0)
   const tumbles = createTumbles(
-    { query: flat, pigs: () => [pig], obstacles: new ObstacleField([]), training: false, random: () => 0 },
+    { query: flat, pigs: () => [pig], obstacles: new ObstacleField([]), mines: { tread: () => false }, training: false, random: () => 0 },
     () => {}
   )
   tumbles.fling(pig, flingVelocity(flingSpeed(GRENADE_FORCE, 1), 0))

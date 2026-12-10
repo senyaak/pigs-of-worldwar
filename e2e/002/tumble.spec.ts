@@ -90,6 +90,9 @@ function fielded(apart: number): {
       query,
       pigs,
       obstacles: NO_OBSTACLES,
+      // The battle's own seam: a flight's touch on a mine tile sets it off
+      // (lib/game/mineContact.ts). The mines are built below.
+      mines: { tread: (x, z) => mines.tread(x, z) },
       training: true,
       random: () => 0,
       // The battle routes a bowled-over pig through its own fling seam, which
