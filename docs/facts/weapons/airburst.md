@@ -80,6 +80,11 @@
 - `[gap]` **It flies as the model in the hand**, `airbrst`: id 388 is
   `WE_SUPAB` in the name table (`objects/name-table.md`), and
   `lib/game/ammo.ts` does not wire it. [#246](https://github.com/senyaak/pigs-of-worldwar/issues/246)
-- `[gap]` **Its report is not played.** The fire arm plays index 0x29,
-  `L_MORT`, at pitch 95 (0x47AF2A, `weapons/cluster.md`); `BARREL_SOUND` has
-  no line for 31. [#247](https://github.com/senyaak/pigs-of-worldwar/issues/247)
+- `[exe]` **Its report is the mortar's, a touch lower.** The fire arm plays
+  index 0x29, `L_MORT`, at volume 100 and pitch 95 (0x47AF2A,
+  `weapons/cluster.md`), where the mortar's own arm plays it at 100
+  (0x47ADE5). Once a throw: the five sub-shells are made by the destructor,
+  not by a fire arm, and the constructor plays nothing for them
+  (`weapons/fire/throw-sounds.md`). `BARREL_SOUND` 31 in
+  `src/renderer/src/audio/battle.ts`; `unit/barrelSounds.spec.ts`,
+  `unit/airburst.spec.ts`.

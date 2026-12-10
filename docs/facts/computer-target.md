@@ -91,8 +91,6 @@ strays is [computer-aim.md](computer-aim.md).
   to get out, or the head for a heal or a shot that needs no walk, and only
   then skips or hides (`ai/inside.md`, steps 3 and 4;
   [computer-plan.md](computer-plan.md) § When a plan cannot be done).
-  `[gap]` HIDE for the espionage family is not built
-  ([#595](https://github.com/senyaak/pigs-of-worldwar/issues/595)).
 
 - `[exe]` **A medic's FRIEND target** is healed: the list on it holds the
   heals the medic carries, priced as [computer-plan.md](computer-plan.md)

@@ -35,6 +35,16 @@ of each, and the order they are tried in. Whom it goes for is
   nearest enemy and thinks again; with an enemy, or no target, the turn ends
   in SKIP TURN (`ai/walk.md` § The think, 0x4418B5..0x441929;
   `ai/late-drop.md` § An empty list). `lib/game/grunt.ts`.
+- `[exe]` **How a turn with no plan left ends**: the give-up's last step asks
+  for 55 HIDE when the pig is of class 8, 9 or 10 (SCOUT, SNIPER, SPY) and on
+  foot, and for 65 SKIP TURN for any other class or for those three inside a
+  building or a vehicle (0x44A0CE..0x44A118). With the skill in hand it
+  presses FIRE once more than 100 hundredths have passed since the last step
+  that asked, and `Pig::MayAct` agrees (0x44A11B..0x44A154; `ai/late-drop.md`
+  § An empty list; `ai/inside.md` § A failed plan, and the give-up, step 4).
+  Every way out of plans ends there, the late drop's included. The three
+  classes carry 55 unlimited in their own kits and in the family record 20
+  (`lib/game/kits.ts`). `lib/game/giveUpStep.ts`.
 - `[gap]` **A shot, a blow, a heal, a crate, the late drop's list, getting
   into or out of a building or a vehicle and the target once more are priced
   and asked.** The special kit is priced (§ The price of the special kit) but
