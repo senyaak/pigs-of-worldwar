@@ -161,8 +161,10 @@ export interface Heals {
  * of the clip's 74.
  *
  * The arm is one piece in the exe: the search, the debit, P_HEAL and the
- * heal all run off that event. Here only the points wait for it; the search,
- * the debit and `healBegan` still happen at the press.
+ * heal all run off that event, and the clip starts only after `Pig::Fire`'s
+ * ten-frame fuse (0x46937B). Here only the points wait for it; the search,
+ * the debit and `healBegan` still happen at the press, and the clip starts
+ * on it — both departures owned by #1001.
  */
 export const HEAL_PHASE = 1815
 

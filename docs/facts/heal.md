@@ -16,8 +16,10 @@
   event switch is the call into the fire routine, which runs the skill's arm
   (0x474DA8). `weapons/fire/press-camera.md` § How long it lasts.
   `lib/game/healing.ts` (`HEAL_PHASE`), `unit/healing.spec.ts`. The exe runs
-  the whole arm there — the search, the debit and P_HEAL too; the remake
-  still does those three at the press.
+  the whole arm there — the search, the debit and P_HEAL too — and starts
+  the clip only after `Pig::Fire`'s ten-frame fuse (0x46937B); the remake
+  still does those three at the press and starts the clip on it, both owned
+  by [#1001](https://github.com/senyaak/pigs-of-worldwar/issues/1001).
 
 - `[exe]` **The MEDIC kit (53) heals the pig that uses it: up to fifty points,
   never past its ceiling, and at full health it still runs when a status is
