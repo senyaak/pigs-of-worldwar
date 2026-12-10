@@ -48,9 +48,10 @@ export const show = (core: SceneCore, delta: number): void => {
     delta
   )
   // …and the war beyond the map's edge, which nothing on the field causes
-  // and so nothing announces (audio/ambience.ts). It stops with the world:
-  // `show` runs on a delta of zero under a pause.
-  sounds.ambient(delta, !state.now.over)
+  // and so nothing announces (audio/ambience.ts). It counts the battle's own
+  // steps, so it holds while they do — and it runs on through the end of
+  // the game's beat, as the exe's mode 2 does.
+  sounds.ambient(state.now.step)
   const active = squad.of(state.now.acting)
   if (!active) return
   if (!state.now.dropping && !state.now.starting && !state.now.over) {

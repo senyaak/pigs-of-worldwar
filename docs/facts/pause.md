@@ -6,7 +6,9 @@ way. The world stops because `running` gates the whole frame in
 `three/battle.ts`, so `engine.update` is never reached and the fixed-step
 accumulator never sees the time. The sound stops by suspending the one shared
 `AudioContext`, which holds a half-spoken line where it was instead of losing
-it. The dashboard keeps drawing on a delta of ZERO, so the bar stops scrolling
+it — all but the ambience, which the opening cuts for good, as the exe
+releases its 2D channels (0x43A5F0 at 0x491FB0,
+[battle-sound.md](battle-sound.md)). The dashboard keeps drawing on a delta of ZERO, so the bar stops scrolling
 and the plates stop fading — with the MAP the one exception, because its size
 belongs to the camera rather than the world.
 

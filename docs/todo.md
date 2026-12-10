@@ -39,7 +39,6 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 ## Build — read in the exe, not built
 
 - [ai-after-the-rewrite.md](todo/ai-after-the-rewrite.md) — the freeze found, its fix on #771; a foe as an obstacle, the plan's cost
-- [ambience.md](todo/ambience.md) — the distant battle and the birds must sound off-screen
 - [b16-read-not-built.md](todo/b16-read-not-built.md) — the BIG_GUN's and the tank's shells drawn in flight
 - [b18-level2-dead-skills.md](todo/b18-level2-dead-skills.md) — the jetpack's burst camera and sounds, the suicide camera
 - [b22-what-is-left-to-read.md](todo/b22-what-is-left-to-read.md) — the fire table's build list: small threads
