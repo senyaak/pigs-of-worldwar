@@ -11,6 +11,7 @@ import { updateLocomotion } from '../locomotion'
 import { buildingTurns } from '../gunTurn'
 import { mountArmed, mountBarrel } from '../mounts'
 import { withPigs } from '../obstacles'
+import { outByDeath } from './bodies'
 import type { BattleCore } from './core'
 import { turnGun } from './gun'
 import { driveHull } from './hull'
@@ -117,6 +118,12 @@ export const drivePig = (
     // The squad is in the way too: every pig but the acting one, as the body
     // its own spawn marker measured (lib/game/obstacles).
     //
+    // **…but not the dead.** `Pig::TryMove`'s sweep meets no body with bit 0
+    // of `[body+0x44]` (`movement/sweep.md`, 0x406A3F), and a death sets it on
+    // the way into the dying clip and again on the way off the map
+    // (`outByDeath`, lib/game/battle/bodies.ts). A corpse still riding its
+    // blow is in the way like anyone.
+    //
     // **WALKING ONLY.** A body in the air has the map's objects in its way
     // and nothing else — another pig is something to knock over up there, not
     // something to stop at, and holding a flyer off at 2·PIG_RADIUS is what
@@ -127,7 +134,7 @@ export const drivePig = (
       ? withPigs(
           scenery.obstacles,
           everyone()
-            .filter((pig) => pig !== acting)
+            .filter((pig) => pig !== acting && !outByDeath(core)(pig))
             .map((pig) => ({ ...pig.position })),
           { x: state.loco.x, y: state.loco.y, z: state.loco.z }
         )
