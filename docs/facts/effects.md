@@ -106,6 +106,15 @@
   holds it to the row and `e2e/002/tnt-burst.spec.ts` reads the rings on the
   canvas. What the charges do is unchanged: damage, reach and force are their rows'
   (`lib/game/grenade.ts`).
+- **A dart's finish is row 17: one small pale-green ring and nothing else.**
+  `[exe]` The darts' destructor arm 0x434D73 spawns effect 0x3F where the dart
+  is, and 0x3F's Init arm 0x489067 reads parameter row 17 (`effects/rows.md`,
+  § Row 17). Its one live stage is F, on frame 1: a flat ring, radius 0 growing
+  25 a frame, width 0 growing 7, age step 16, so gone on its seventh frame, in
+  (16,22,15). `DART_EFFECT` in `lib/game/effects.ts` carries it and
+  `unit/dartGround.spec.ts` holds it to the row. Built for a dart that ends on
+  dry ground ([water.md](water.md)); the same destructor runs for a dart that
+  hits a body or leaves at the map's edge, and those do not put it down yet.
 - **Every stage goes off on the tick the effect's counter reads `when + 1`.**
   `[exe]` All twelve take one off the counter before comparing, and the counter,
   0 at birth, has already ticked by then: a `when` byte of 0 is the effect's first

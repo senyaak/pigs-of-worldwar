@@ -12,11 +12,11 @@ import { test, expect } from '@playwright/test'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { flyDart, launchDart } from '../src/lib/game/dart'
 import { surfaceCrossing } from '../src/lib/game/groundSegment'
-import type { DartFlight, DartWorld } from '../src/lib/game/dart'
+import type { DartEnd, DartFlight, DartWorld } from '../src/lib/game/dart'
 import { fireShot } from '../src/lib/game/projectile'
 import type { Shot } from '../src/lib/game/projectile'
 import { fromExeY } from '../src/lib/game/terrain'
-import type { BattleEvent, ShotEnd } from '../src/lib/game/events'
+import type { BattleEvent } from '../src/lib/game/events'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
 
@@ -77,7 +77,7 @@ function arriving(degrees: number, f: number, x: number, frames: number): Flown 
 }
 
 /** One of the exe's frames, ended. */
-const frame = (flown: Flown): ShotEnd | 'air' | null =>
+const frame = (flown: Flown): DartEnd | null =>
   flyDart(flown.shot, flown.flight, FRAME_SECONDS, flown.world, (event) => flown.events.push(event))
 
 const perFrame = (perSecond: number): number => perSecond * FRAME_SECONDS
@@ -128,7 +128,7 @@ test('R1: a skim that leaves it heading down sends it on under the water to the 
   // script's frame 56 after the skim on the sixth) it is past x 15871 at
   // 16009, 6949.8 under, and the edge test finishes it (0x436044..0x43614C).
   const flown = arriving(20, 0.5, 150, 5)
-  let ended: ShotEnd | 'air' | null = null
+  let ended: DartEnd | null = null
   // The battle's own step, 1/60 s: the dart's frames are the exe's whatever
   // the step.
   for (let step = 0; step < 6000 && !ended; step++) {
@@ -158,7 +158,7 @@ test('R1: a dart sinking past 32769 under is put at 31766 over the same spot, st
   expect(perFrame(flown.shot.vy)).toBeCloseTo(410, 6)
   // …and it comes down onto the water as a plunge (class 0), doused
   // (0x437C92; dart-after-skim.py, the corner case: "DOUSED").
-  let ended: ShotEnd | 'air' | null = null
+  let ended: DartEnd | null = null
   for (let i = 0; i < 200 && !ended; i++) ended = frame(flown)
   expect(ended).toBe('water')
   expect(flown.events.map((one) => one.kind)).toEqual(['doused'])
@@ -186,7 +186,7 @@ test('R1: a skim that leaves it climbing but under the surface brings it out on 
   // on the script's frame 33 at 303 a frame: a skim with a kick of 60 that
   // leaves it heading down 8.8, under for good, and out at the edge on the
   // script's frame 53, at 15892, 2100.5 under.
-  let ended: ShotEnd | 'air' | null = null
+  let ended: DartEnd | null = null
   for (let i = 0; i < 200 && !ended; i++) ended = frame(flown)
   expect(skims(flown)).toBe(2)
   expect(ended).toBe('air')
@@ -225,7 +225,7 @@ test('R1: coming down onto water again, under about 60 down it skims up; at 100 
 test('R2: weightless while its age is 30 or under, then gravity of 10 a frame squared; its life never ends it', { tag: '@nodata' }, () => {
   const flown = dart(FIELD, { x: -15000, y: -10000, z: 100 }, 300, 0, 0)
   const falls: number[] = []
-  let ended: ShotEnd | 'air' | null = null
+  let ended: DartEnd | null = null
   for (let i = 0; i < 200 && !ended; i++) {
     ended = frame(flown)
     falls.push(perFrame(flown.shot.vy))
@@ -242,14 +242,17 @@ test('R2: weightless while its age is 30 or under, then gravity of 10 a frame sq
   // Its life of 30 (0x4320EE) did not end it…
   expect(falls.length).toBeGreaterThan(31)
   // …the ground did (R2's next scenario).
-  expect(ended).toBe('hard')
+  expect(ended).toBe('ground')
 })
 
 test('R2: it ends on dry ground, and at the map\'s edge', { tag: '@nodata' }, () => {
   // exe: water-skip.md — the ground: state 6 (0x437F31); the edge: x past
   // 15871 finishes it (0x436044..0x43614C).
   const ground = dart(FIELD, { x: 0, y: -40, z: 100 }, 200, 80, 3)
-  expect(frame(ground)).toBe('hard')
+  expect(frame(ground)).toBe('ground')
+  // …telling it where it stopped, for its sound and its ring (#558: map
+  // 0x4381C4, 0x43806C..0x4380FC; the destructor 0x434D73).
+  expect(ground.events).toEqual([{ kind: 'dartGrounded', at: { x: ground.shot.x, y: ground.shot.y, z: ground.shot.z } }])
   const edge = dart(FIELD, { x: 15700, y: -500, z: 100 }, 299, 0, 3)
   expect(frame(edge)).toBe('air')
   expect(edge.shot.x).toBeGreaterThan(15871)
