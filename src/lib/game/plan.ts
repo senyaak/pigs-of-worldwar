@@ -12,12 +12,12 @@
 // (lib/game/standPrice.ts), getting into a building or a vehicle
 // (lib/game/buildingPrice.ts, lib/game/vehiclePrice.ts) and getting out of one
 // (lib/game/leavePrice.ts) and the target once more (lib/game/targetArm.ts)
-// are priced, and of the special kit the charges 35..38
-// (lib/game/specialPrice.ts, `priceCharge`), whose arm is
-// lib/game/chargeArm.ts. The prices of the rest of the special kit are 0
-// here, so none of them is kept — a kept plan with no arm stops the brain —
-// until their arms are built, each skill asked here with its own arm (50
-// #440, 34 and 57..59 #687, 51's walk #976).
+// are priced, and of the special kit the charges 35..38 and 50 JETPACK
+// (lib/game/specialPrice.ts, `priceCharge`, `priceJetpack`), whose arms are
+// lib/game/chargeArm.ts and lib/game/jetpackArm.ts. The prices of the rest of
+// the special kit are 0 here, so none of them is kept — a kept plan with no
+// arm stops the brain — until their arms are built, each skill asked here
+// with its own arm (34 and 57..59 #687, 51's walk #976).
 
 import type { AiWorld, Candidate, FieldPig } from './ai'
 import type { MountFact } from './ai'
@@ -33,7 +33,9 @@ import type { Deed } from './lister'
 import { listPlans } from './planList'
 import type { Entry } from './planList'
 import { priceShot } from './shotPrice'
-import { isCharge, priceCharge } from './specialPrice'
+import { exeRand } from './ambientAirship'
+import { SKILL } from './skills'
+import { isCharge, priceCharge, priceJetpack } from './specialPrice'
 import { priceStand } from './standPrice'
 import { TARGET_PRICE } from './targetArm'
 import type { Aside } from './targetPick'
@@ -71,6 +73,9 @@ export interface ThinkAsk {
   /** `[ai+0x3C8]`, the pig a laid charge set aside (lib/game/targetPick.ts,
    * `Aside`). */
   aside: Aside
+  /** `[ai+0x51C]`: the pig has flown its jetpack this think (0x446BD1),
+   * which the spot search reads (0x443949). */
+  flown: boolean
 }
 
 /** A think's sorted list, and `[ai+0x4E8]` after its pricing. */
@@ -106,7 +111,7 @@ export function thinkList(ask: ThinkAsk): Thinking {
   // leftover, not read; taken here as none.
   let word: number | null = null
   let cratesCounted = ask.cratesCounted
-  const price = (deed: Deed): number => {
+  const price = (deed: Deed): number | Entry => {
     if (deed.kind === Kind.Crate) {
       if (deed.crate === null) throw new Error('a crate deed names no crate')
       const priced = priceCrate({ me, crate: deed.crate, counted: cratesCounted })
@@ -148,10 +153,34 @@ export function thinkList(ask: ThinkAsk): Thinking {
       })
     }
     if (deed.kind === Kind.Heal) return priceHeal({ skill: deed.skill, me, target: deed.target, field: world.field })
-    // Kind 0x2000: the charges alone, the skills whose arm is built.
+    // Kind 0x2000: the charges and the jetpack, the skills whose arm is built.
     if (deed.kind === Kind.Special) {
-      if (!isCharge(deed.skill)) return 0
-      return priceCharge({ skill: deed.skill, me, target: deed.target, centre: world.centre, picked: ask.picked })
+      if (isCharge(deed.skill)) {
+        return priceCharge({ skill: deed.skill, me, target: deed.target, centre: world.centre, picked: ask.picked })
+      }
+      if (deed.skill !== SKILL.JETPACK) return 0
+      const spot = priceJetpack({
+        skill: deed.skill,
+        me,
+        round: world.round,
+        players: world.players,
+        picked: ask.picked,
+        timeLeft: world.timeLeft,
+        flown: ask.flown,
+        crates: world.crates,
+        buildings: world.mounts.filter((one) => one.mount === 'building'),
+        // The spot search's `rand()` 0x4AE3E0 (0x443A9A) off the brain's
+        // stream (lib/game/ai.ts, `roll`).
+        rand: exeRand(world.roll)
+      })
+      // The record as the search left it: its point in `+0x14`, flag 8 of
+      // `+0x10` (0x443979..0x443DA6), and a crate taken in a game of several
+      // players as its `+8` (0x443AD3).
+      const rewritten: Deed =
+        spot.crate === null
+          ? { ...deed, point: spot.point }
+          : { ...deed, point: spot.point, target: null, crate: spot.crate }
+      return { deed: rewritten, price: spot.price }
     }
     if (deed.kind === Kind.Stand) {
       return priceStand({

@@ -130,5 +130,5 @@ that stop's `fmv 07` the exe goes to MULTI-PLAYER SELECT LEVEL, not the squad
 (`army/campaign-lap.md` § 6, 0x47E823..0x47E82E). Both are
 senyaak/pigs-of-worldwar#706's R6. The save keeps no lap byte yet and
 steps 25 to 26 whatever the fallen, so every finish is a first one
-(senyaak/pigs-of-worldwar#706); the load screen between the films and the squad
-is senyaak/pigs-of-worldwar#111.
+(senyaak/pigs-of-worldwar#706). Between the films and the squad the grunt
+crosses `pigbkpc1` ([load-screen.md](load-screen.md)).

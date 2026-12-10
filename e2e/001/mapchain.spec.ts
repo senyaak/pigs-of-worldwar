@@ -8,6 +8,7 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 import { leaveBattle, test } from '../app'
+import { passLoadingPig } from '../loadingPig'
 import { FIRST_ARMY, TEST_TEAM, choose, nameTeam } from '../menu'
 import { tap } from '../controller'
 
@@ -83,7 +84,9 @@ test('declining the tutorial launches through the map: world, zoom, region, brie
   await expect(page.locator('#ask')).toBeVisible()
   await choose(page, 'NO', 'askTraining')
 
-  // The world map first, then a key a phase — the exe's own skip.
+  // The load screen first, its grunt running off into the world map
+  // (exe: 0x47E8CA); then the world map, a key a phase — the exe's own skip.
+  await passLoadingPig(page)
   await expect(page.locator('#pigmap')).toBeVisible()
   await expect.poll(() => mapPhase(page)).toBe('world')
   // …and it is PAINTED. A miss of the art is reported, on the strip and
@@ -171,6 +174,7 @@ test('the key that leaves the briefing does not cut the squad loose', async ({ a
   // and whose one pig comes down under a canopy of its own (CAMP flags its
   // single marker, `parachute/notes.md`).
   await choose(page, 'YES', 'askTraining')
+  await passLoadingPig(page)
   await expect(page.locator('#briefing')).toBeVisible()
   await expect.poll(() => briefingReady(page), { message: 'the level is still loading' }).toBe(true)
 
@@ -256,6 +260,7 @@ test('back on the map skips the whole chain to the briefing', async ({ app }) =>
   await tap(page, 'menuSelect')
   await expect(page.locator('#ask')).toBeVisible()
   await choose(page, 'NO', 'askTraining')
+  await passLoadingPig(page)
   await expect(page.locator('#pigmap')).toBeVisible()
   await expect.poll(() => mapPhase(page)).toBe('world')
 

@@ -9,6 +9,7 @@ import type { Cue } from '../../../../lib/game/tutorial'
 import type { BattleSound } from '../../audio/battleSound'
 import type { BattleScene } from '../../three/battle'
 import type { BattleExit } from '../battle'
+import type { LastScreen } from './lastScreen'
 import { DEFAULT_MAP } from './open'
 
 export interface UiState {
@@ -109,6 +110,9 @@ export interface UiState {
    * and what the save records medal by medal (lib/game/scenery.ts,
    * lib/game/save.ts `Medals`). */
   points: number[]
+  /** The screen as the battle left it, and the skins its sides wore — what
+   * the load screen after it lies over and picks among (ui/battle/lastScreen.ts). */
+  lastScreen: LastScreen | null
 }
 
 export const createUiState = (): UiState => ({
@@ -133,5 +137,6 @@ export const createUiState = (): UiState => ({
   verdict: null,
   fallen: [],
   kills: [],
-  points: []
+  points: [],
+  lastScreen: null
 })

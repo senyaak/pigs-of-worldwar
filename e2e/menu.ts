@@ -13,6 +13,7 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 import { beginTurn, landed, tap } from './controller'
+import { passLoadingPig } from './loadingPig'
 
 /** Which screen's bars to read. The names are the `window.pow` keys. */
 export type Screen =
@@ -324,6 +325,9 @@ export async function startMission(page: Page): Promise<void> {
   await tap(page, 'menuSelect')
   await expect(page.locator('#ask')).toBeVisible()
   await choose(page, 'YES', 'askTraining')
+  // The training ground's load screen first: the squad dims and a grunt runs
+  // across it (`pigmap/load-screen.md`, 0x4820E0, 0x47E8AC).
+  await passLoadingPig(page)
   await expect(page.locator('#briefing')).toBeVisible()
   await expect
     .poll(

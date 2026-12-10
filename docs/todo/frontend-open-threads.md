@@ -15,5 +15,4 @@ threads that record leaves open. Each one is small and none blocks play.
 - **The films the player does not play yet**: the films after a won
   mission play ([films.md](../facts/films.md)); the cold-start chain is
   senyaak/pigs-of-worldwar#356 and the PRYING PIGS show
-  senyaak/pigs-of-worldwar#357. The load screen's pig is
-  senyaak/pigs-of-worldwar#111.
+  senyaak/pigs-of-worldwar#357.

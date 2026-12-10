@@ -46,6 +46,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [class-records.md](class-records.md) — which record of the class table a pig is built from: its class with one player, its family 17..22 with more
 - [code-layout.md](code-layout.md) — the domains, fixed steps and one random stream, the brain's process, the snapshot, the bus
 - [computer-aim.md](computer-aim.md) — a gun aimed straight and taken only on the exe's clear line; no level to choose: the computer's one skill is its aim error, sized by rank tier, sides, range and map id
+- [computer-jetpack.md](computer-jetpack.md) — how a computer pig flies its jetpack: the walk to the take-off, the turn onto the spot and FIRE, the let-go, the canopy steered to the spot and the landing
 - [computer-plan.md](computer-plan.md) — which plan the computer makes: the exe's lister, the price of a shot, a blow, a heal and a crate, the list's order and what follows a plan given up
 - [computer-target.md](computer-target.md) — whom the computer goes for: the exe's picker, its enemy list, the give-up's next target, the kills and damage it reads
 - [computer-walk.md](computer-walk.md) — the computer's path search and walk, the walk to shoot, a blow's and a crate's, the turn's opening and its late drop
@@ -60,6 +61,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [hud.md](hud.md) — the name plates' font, the dashboard's own numbers, the gauge and icons
 - [input.md](input.md) — the controller, one keydown one action, an action spent by a view change, the joystick's stick
 - [knock-and-throw.md](knock-and-throw.md) — a flight bowls a pig over, a bullet's knock, damage throws
+- [load-screen.md](load-screen.md) — the grunt that crosses the screen after every battle, before a one-player mission and back to the squad: its two branches, the nation, the overlay pig
 - [map-limit.md](map-limit.md) — who the line holds, a thrown pig's walk home, the turn waiting for it
 - [map-records.md](map-records.md) — player counts, true world coordinates, spawn slots, solidity
 - [menu.md](menu.md) — the bar machine's layout and motion, the mouse, names

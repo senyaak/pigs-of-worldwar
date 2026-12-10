@@ -91,6 +91,8 @@ const facts = (field: PathField, rank = 0, seen: { foes?: Seen[]; friends?: Seen
   swims: false,
   thrown: null,
   chargeWait: false,
+  jet: null,
+  clock: 0,
   crates: [],
   pathField: field,
   mounts: [],

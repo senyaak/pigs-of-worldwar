@@ -75,6 +75,10 @@ export interface PigMap {
   /** What the map is about: the campaign position 1..25, the nation holding
    * each position (`save.enemies`), and the player's own. */
   show(position: number, enemies: number[], ownNation: number): Promise<void>
+  /** The world map as the composer 0x483980 lays it for the same three
+   * things — the picture the load screen brings in behind its pig
+   * (pigmap/load-screen.md § The two branches). Null with no art. */
+  worldMap(position: number, enemies: number[], ownNation: number): Promise<HTMLCanvasElement | null>
   phase(): Phase
   /** How many of the 25 territories were tinted and laid down last frame. */
   patches(): number
@@ -342,24 +346,58 @@ export function initPigMap(handlers: { onDone: () => void }): PigMap {
     }
   }
 
-  return {
-    async load() {
-      if (loaded) return
+  const load = async (): Promise<void> => {
+    if (loaded) return
+    try {
+      const [bigmap, pmap, lang] = await Promise.all([
+        loadLanguageSprites('PigMap', ['bigmap']),
+        loadTims('Language/Tims/PigMap/PMAPTIMS.MAD'),
+        loadTims('Language/Tims/PigMap/LANGTIMS.MAD')
+      ])
+      world = bigmap
+      tims = pmap
+      banners = lang
+    } catch (error) {
+      reportFailure('loading the pig map', error)
+      return
+    }
+    loaded = true
+  }
+
+  /**
+   * Everything the map needs for position `pos` — the art, the region's page,
+   * every tint — loaded and painted up front. False when there is no art.
+   */
+  const prepare = async (pos: number, held: number[], nation: number): Promise<boolean> => {
+    position = Math.max(1, Math.min(SITES.length, pos))
+    enemies = held
+    own = nation
+    await load()
+    if (!loaded || !tims) return false
+    // The region page the zoom lands on, fetched once per region.
+    const region = REGION_PAGES[regionOf(position)]
+    if (!pages.has(region.art)) {
       try {
-        const [bigmap, pmap, lang] = await Promise.all([
-          loadLanguageSprites('PigMap', ['bigmap']),
-          loadTims('Language/Tims/PigMap/PMAPTIMS.MAD'),
-          loadTims('Language/Tims/PigMap/LANGTIMS.MAD')
-        ])
-        world = bigmap
-        tims = pmap
-        banners = lang
+        const phy = await loadTims(`Language/Tims/PigMap/${region.art}.mad`)
+        pages.set(region.art, phy.get(region.art))
       } catch (error) {
-        reportFailure('loading the pig map', error)
-        return
+        reportFailure(`loading the pig map's page ${region.art}`, error)
       }
-      loaded = true
-    },
+    }
+    // Every tint the three phases will ask for, painted up front.
+    const jobs: Promise<unknown>[] = []
+    SITES.forEach((site, i) => jobs.push(tintOf(tims!, site.art, holder(i + 1))))
+    const [from, to] = regionSpan(regionOf(position))
+    for (let pos_ = from; pos_ < to; pos_++) jobs.push(tintOf(tims, 'flag', holder(pos_)))
+    for (const part of ['ar1', 'ar2', 'ar3', 'ar4']) {
+      jobs.push(tintOf(tims, part, own))
+    }
+    await Promise.all(jobs)
+    return true
+  }
+
+  return {
+    load,
     enter() {
       visible = true
       run(true)
@@ -368,37 +406,27 @@ export function initPigMap(handlers: { onDone: () => void }): PigMap {
       visible = false
       run(false)
     },
+    async worldMap(pos, held, nation) {
+      if (!(await prepare(pos, held, nation))) return null
+      const picture = document.createElement('canvas')
+      picture.width = SCREEN.width
+      picture.height = SCREEN.height
+      const context = picture.getContext('2d')
+      if (!context) {
+        console.warn('no 2D context to compose the world map on: the load screen goes on over the old screen')
+        return null
+      }
+      worldScene(context, false)
+      return picture
+    },
     async show(pos, held, nation) {
-      position = Math.max(1, Math.min(SITES.length, pos))
-      enemies = held
-      own = nation
       done = false
-      await this.load()
-      if (!loaded || !tims) {
+      if (!(await prepare(pos, held, nation))) {
         // No art is no show: the chain carries on to the briefing rather
         // than standing on a black screen.
         finish()
         return
       }
-      // The region page the zoom lands on, fetched once per region.
-      const region = REGION_PAGES[regionOf(position)]
-      if (!pages.has(region.art)) {
-        try {
-          const phy = await loadTims(`Language/Tims/PigMap/${region.art}.mad`)
-          pages.set(region.art, phy.get(region.art))
-        } catch (error) {
-          reportFailure(`loading the pig map's page ${region.art}`, error)
-        }
-      }
-      // Every tint the three phases will ask for, painted up front.
-      const jobs: Promise<unknown>[] = []
-      SITES.forEach((site, i) => jobs.push(tintOf(tims!, site.art, holder(i + 1))))
-      const [from, to] = regionSpan(regionOf(position))
-      for (let pos_ = from; pos_ < to; pos_++) jobs.push(tintOf(tims, 'flag', holder(pos_)))
-      for (const part of ['ar1', 'ar2', 'ar3', 'ar4']) {
-        jobs.push(tintOf(tims, part, own))
-      }
-      await Promise.all(jobs)
       phase = 'world'
       phaseBegan = performance.now()
     },

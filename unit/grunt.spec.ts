@@ -39,6 +39,7 @@ import type { Fallback } from '../src/lib/game/fallbackSpot'
 import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 import type { Patches } from '../src/lib/game/patches'
 import { boundsFor } from '../src/lib/game/walkPatch'
+import { PilotPhase } from '../src/lib/game/jetpack'
 
 /** The walk's patch on (lib/game/walkPatch.ts): the worlds below pin the
  * walk the exe would take were its search allowed to run, unless a test
@@ -100,6 +101,9 @@ const world = (over: {
   thrown?: AiWorld['thrown']
   /** `[game+0x519]`: a planted charge's wait, down unless a test raises it. */
   chargeWait?: boolean
+  /** The jetpack's hold on the acting pig, and the battle clock in hundredths. */
+  jet?: AiWorld['jet']
+  hundredths?: number
   crates?: AiWorld['crates']
   wet?: AiWorld['wet']
   swimming?: boolean
@@ -222,6 +226,8 @@ const world = (over: {
   solids: () => over.solids ?? [],
   thrown: over.thrown ?? null,
   chargeWait: over.chargeWait ?? false,
+  jet: over.jet ?? null,
+  clock: over.hundredths ?? 0,
   crates: over.crates ?? [],
   pathField: { pigs: [], decoys: [], mines: [], loose: [] },
   mounts: (() => {
@@ -2050,4 +2056,134 @@ test('#439 R3: farther with no wait, it sets the target aside, takes the head an
   brain.reset()
   brain.decide(world(two))
   expect(listedAt(brain)).toEqual([[Kind.Special, SKILL.TNT, 6000, 0]])
+})
+
+// **#440: THE JETPACK, kind 0x2000's arm 0x446860** (lib/game/jetpackArm.ts).
+
+/** An empty BIG_GUN of 100 points 8192 up +z: the jetpack's spot. */
+const JET_GUN: AiWorld['mounts'][number] = {
+  id: 9,
+  mount: 'building',
+  kind: 1,
+  x: 0,
+  y: 0,
+  z: 8192,
+  radius: 300,
+  health: 100 * 128,
+  magazine: [],
+  room: 1,
+  aboard: 0,
+  holder: 0
+}
+
+/** A GRUNT at the origin with one JETPACK and nothing else, a foe 3000 up
+ * +z, the gun beyond it. */
+const FLIER = {
+  carrying: [{ skill: SKILL.JETPACK, amount: 1 }],
+  foes: [foe({ z: 3000 })],
+  mounts: [JET_GUN],
+  cells: OPEN_CELLS
+}
+
+/** Soles that put the pig's body at an exe height (lib/game/aiGround.ts). */
+const jetSoles = (height: number): number => (160 - height) / 2
+
+test('#440: the think prices the jetpack with its spot, and it is the plan', { tag: '@nodata' }, () => {
+  // exe: ai/scorer-kind-2000.md § Case 2, 0x443CC1..0x443DA3 — an empty
+  // BIG_GUN of 100 points within 0x4000: (0x4000 − 8192) / 4 + 4000.
+  const brain = createGruntBrain()
+  brain.decide(world(FLIER))
+  const head = brain.explain?.()?.candidates[0]
+  expect([head?.kind, head?.skill, head?.price]).toEqual([Kind.Special, SKILL.JETPACK, 2048 + 4000])
+  // Flown this think, the scorer prices it 0 (0x443949), so it is not listed.
+})
+
+test('#440 R1: with the walk patch the pig walks to the spot with radius 20', { tag: '@nodata' }, () => {
+  // exe: ai/jetpack-arm.md — the walk 0x444920 to the record's packed point,
+  // radius 0x14 (0x446888..0x4468D5).
+  expect(walkEnd(createGruntBrain().decide(world(FLIER)))).toEqual({ end: { x: 0, z: 8192 }, radius: 20 })
+})
+
+test('#440 R1: there, the walk drops the plan', { tag: '@nodata' }, () => {
+  // exe: 0x4468E8..0x4468F2 — "there": `[ai+0x4EC]` = 1 and −2.
+  const brain = createGruntBrain()
+  expect(brain.decide(world(FLIER)).kind).toBe('walkPath')
+  expect(brain.decide(world({ ...FLIER, at: { x: 0, z: 8192 - 20 }, previous: 'done' }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('jet-there')
+})
+
+test('#440 R1, R2: the shipped core takes off from where it stands, turned to the spot at 45° with no charge', { tag: '@nodata' }, () => {
+  // exe: ai/walk/refusal.md — the walk answers −2, straight on to the take-off
+  // (0x4468DA); 0x446B8E..0x446BC1 — the bearing to Q, the pitch 0x200, the
+  // charge 0, the fire.
+  const brain = createGruntBrain()
+  expect(brain.decide(world({ ...FLIER, patches: SHIPPED_PATCHES }))).toEqual({
+    kind: 'shoot',
+    aim: { bearing: 0x400, pitch: 0x200, charge: 0, skill: SKILL.JETPACK, aimed: false, mount: null },
+    wait: true
+  })
+  expect(brain.explain?.()?.rung).toBe('take-off')
+})
+
+/** A brain whose pig has taken off: the shipped core's take-off carried out. */
+const flownBy = (): ReturnType<typeof createGruntBrain> => {
+  const brain = createGruntBrain()
+  expect(brain.decide(world({ ...FLIER, patches: SHIPPED_PATCHES })).kind).toBe('shoot')
+  return brain
+}
+
+test('#440 R3: in flight it holds on, then FIRE lets go once the spot is within 512', { tag: '@nodata' }, () => {
+  // exe: 0x4469F5..0x446AA6 — the stamp the first frame the jetpack has the
+  // pig, nothing for 100 hundredths, then FIRE within 0x40000 squared.
+  const brain = flownBy()
+  const flying = { ...FLIER, patches: SHIPPED_PATCHES, holding: SKILL.JETPACK, jet: PilotPhase.Riding, previous: 'done' as const }
+  const high = jetSoles(3000)
+  expect(brain.decide(world({ ...flying, at: { x: 0, z: 100 }, hundredths: 1000 }))).toEqual({ kind: 'keys', walk: 0, turn: 0 })
+  expect(brain.explain?.()?.rung).toBe('jet-fly')
+  // Near the spot inside the 100 hundredths: still on.
+  const near = { x: 0, z: 8192 - 400 }
+  const at = (hundredths: number): AiWorld => {
+    const one = world({ ...flying, at: near, hundredths })
+    return { ...one, acting: { ...one.acting, y: high } }
+  }
+  expect(brain.decide(at(1100))).toEqual({ kind: 'keys', walk: 0, turn: 0 })
+  expect(brain.decide(at(1101))).toEqual({ kind: 'fire' })
+  expect(brain.explain?.()?.rung).toBe('jet-let-go')
+})
+
+test('#440 R4: under the canopy it steers to the spot; down with 50 in hand the plan is dropped', { tag: '@nodata' }, () => {
+  // exe: 0x446AB2 — aloft, the steering 0x44A1E0; on foot with 50 in hand
+  // `[ai+0x45C]` = 0 (0x446AD4), and the next frame −2 for `[ai+0x51C]`
+  // (0x446BAD).
+  const brain = flownBy()
+  const flying = { ...FLIER, patches: SHIPPED_PATCHES, holding: SKILL.JETPACK, previous: 'done' as const }
+  const near = { x: 0, z: 8192 - 400 }
+  // The first frame the jetpack has the pig stamps the clock; FIRE past 100.
+  expect(brain.decide(world({ ...flying, jet: PilotPhase.Riding, at: { x: 0, z: 100 }, hundredths: 4800 })).kind).toBe('keys')
+  expect(brain.decide(world({ ...flying, jet: PilotPhase.Riding, at: near, hundredths: 5000 }))).toEqual({ kind: 'fire' })
+  // The canopy open, the spot behind and to the pig's left (facing +z).
+  expect(brain.decide(world({ ...flying, jet: PilotPhase.Canopy, at: { x: 2000, z: 8192 + 100 }, hundredths: 5004 }))).toEqual({
+    kind: 'keys',
+    walk: 0,
+    turn: -1
+  })
+  expect(brain.explain?.()?.rung).toBe('jet-steer')
+  // Down, 50 still in hand.
+  expect(brain.decide(world({ ...flying, at: { x: 0, z: 8192 }, hundredths: 5100 }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('jet-down')
+  brain.decide(world({ ...flying, at: { x: 0, z: 8192 }, hundredths: 5104 }))
+  expect(brain.explain?.()?.rung).toBe('jet-flown')
+})
+
+test('#440 R4: down with the hand changed, it thinks again with 0xC3', { tag: '@nodata' }, () => {
+  // exe: 0x446AEA..0x446B27 — `[game+0x458]` not 0x32: the re-think 0x444740
+  // with 0xC3, the shots, blows, crates and buildings.
+  const brain = flownBy()
+  const flying = { ...FLIER, patches: SHIPPED_PATCHES, previous: 'done' as const }
+  expect(brain.decide(world({ ...flying, holding: SKILL.JETPACK, jet: PilotPhase.Riding, at: { x: 0, z: 100 }, hundredths: 4800 })).kind).toBe('keys')
+  expect(brain.decide(world({ ...flying, holding: SKILL.JETPACK, jet: PilotPhase.Riding, at: { x: 0, z: 8000 }, hundredths: 5000 }))).toEqual({
+    kind: 'fire'
+  })
+  expect(brain.decide(world({ ...flying, holding: null, at: { x: 0, z: 8192 }, hundredths: 5100 }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('jet-rethink')
 })

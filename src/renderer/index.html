@@ -227,6 +227,7 @@
       #paper,
       #film,
       #debrief,
+      #loading-pig,
       #team,
       #name,
       #player,
@@ -252,6 +253,7 @@
       #paper-screen,
       #film-screen,
       #debrief-screen,
+      #loading-pig-screen,
       #team-screen,
       #name-screen,
       #player-screen,
@@ -261,6 +263,13 @@
         height: 100%;
         object-fit: contain;
         image-rendering: pixelated;
+      }
+      /* The load screen after a battle lies over the battle's own last frame,
+         so it covers the window the way the battle did (ui/loadingPig.ts). */
+      #loading-pig.over-battle {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
       }
       /* THE BATTLE IS EDGE-TO-EDGE. Play: "убрать рамку эту тупую и только
          саму игру рендерить" — so the view covers the window whole, over the
@@ -376,6 +385,9 @@
       </div>
       <div id="debrief" class="hidden">
         <canvas id="debrief-screen"></canvas>
+      </div>
+      <div id="loading-pig" class="hidden">
+        <canvas id="loading-pig-screen"></canvas>
       </div>
       <div id="team" class="hidden">
         <canvas id="team-screen"></canvas>

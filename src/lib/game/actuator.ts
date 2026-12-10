@@ -215,7 +215,7 @@ export function createActuator(rig: Rig): Actuator {
    * (`ai/walk.md` § The turn: the input routine is asked once a fixed step). */
   let walk: WalkState | null = null
   let frame = 0
-  /** The step back's keys are down for this order. */
+  /** The step back's keys, or a `keys` order's, are down for this order. */
   let backing = false
   /** The fire's own fields (lib/game/fireStep.ts), its exe frames counted,
    * and the turn key held and its accumulator. */
@@ -286,6 +286,17 @@ export function createActuator(rig: Rig): Actuator {
           backing = true
           frame = FRAME_SECONDS
           rig.intent(-1, order.turn)
+        }
+        frame -= delta
+        if (frame <= 0) finish('done')
+        return
+      }
+      case 'keys': {
+        // The arm's word for one exe frame, held to its end, as the step back's.
+        if (!backing) {
+          backing = true
+          frame = FRAME_SECONDS
+          rig.intent(order.walk, order.turn)
         }
         frame -= delta
         if (frame <= 0) finish('done')

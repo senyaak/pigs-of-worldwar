@@ -28,6 +28,7 @@ import type { Outcome } from './actuator'
 import type { Slot } from './inventory'
 import type { Pig } from './game'
 import type { Building, DoorScan } from './indoors'
+import type { PilotPhase } from './jetpack'
 import type { BuildingSpot } from './buildingPrice'
 import type { MountClass } from './mounts'
 import type { PathObject } from './pathSearch'
@@ -261,6 +262,14 @@ export interface AiFacts {
      * measured against (lib/game/grunt.ts). */
     age: number
   } | null
+  /** The jetpack's hold on the acting pig (lib/game/jetpack.ts): on the pack,
+   * under its canopy, or null. The computer's jetpack arm reads it as the
+   * camera's mode 0x0A and as the pig still in the air (lib/game/jetpackArm.ts). */
+  jet: PilotPhase | null
+  /** The battle clock `[0x520878]`, whole hundredths of a second since the
+   * battle began (`scale/frame-rate.md`): what the jetpack arm times its
+   * let-go by (lib/game/jetpackArm.ts). */
+  clock: number
   /** `[game+0x519]`: a planted charge's wait is running, from the plant to
    * the turn's end (lib/game/battle/state.ts, `chargeWait`). The computer's
    * charge arm stands while it is up (lib/game/chargeArm.ts). */

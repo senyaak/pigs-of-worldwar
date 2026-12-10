@@ -11,6 +11,7 @@ import type { Page } from '@playwright/test'
 
 import { PHASE_ENV, SAVE_DIR } from '../launch'
 import { expect, test } from '../app'
+import { passLoadingPig } from '../loadingPig'
 import { tap } from '../controller'
 import { FIRST_ARMY, TEST_TEAM, choose, labels, nameTeam, nudge, selection } from '../menu'
 import { parse } from '../../src/lib/game/save'
@@ -149,8 +150,10 @@ test('NAUGHTY PIGS gets the level select, and SELECT plays the lit mission', asy
 
   // exe: 0x42BC0C..0x42BC15, 0x41A2DE..0x41A2F7 — SELECT launches the lit
   // item and writes it into the campaign's position: TRENCH is position 3,
-  // past the training ground, so the mission chain opens on the world map.
+  // past the training ground, so the mission chain opens on the world map,
+  // after the load screen (exe: 0x47E8CA).
   await tap(page, 'menuSelect')
+  await passLoadingPig(page)
   await expect(page.locator('#pigmap')).toBeVisible()
   expect(savedPosition()).toBe(3)
 
@@ -201,6 +204,7 @@ test('the mouse works the list: the wheel scrolls it, a click plays the item', a
   const road = await clientPoint(page, await rowBox(page, 4))
   expect((await labels(page, 'cheatLevelSelect'))[4]).toBe('ROAD')
   await page.mouse.click(road.x, road.y)
+  await passLoadingPig(page)
   await expect(page.locator('#pigmap')).toBeVisible()
   await page.mouse.move(0, 0)
   expect(savedPosition()).toBe(2)

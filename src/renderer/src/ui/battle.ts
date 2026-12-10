@@ -14,6 +14,7 @@ import { DEFAULT_MAP, leave, start } from './battle/open'
 import type { Opened } from './battle/open'
 import { isBattleUp, pauseVerb, setPaused } from './battle/pause'
 import { createUiState } from './battle/state'
+import type { LastScreen } from './battle/lastScreen'
 import { goToStep, standingStep } from './battle/steps'
 import { byId } from './dom'
 import { createHud } from './hud'
@@ -58,6 +59,9 @@ export interface BattleView {
   /** Whether the dashboard has finished arriving over the battle — what the
    * person is still waiting on once the view is up. */
   arrived(): boolean
+  /** The last battle's last frame and its sides' skins, once it has been put
+   * away (ui/battle/lastScreen.ts). */
+  lastScreen(): LastScreen | null
 }
 
 /**
@@ -164,6 +168,7 @@ export function initBattle(onLeave: UiCore['onLeave']): BattleView {
     open: (name, drop, wearing, own, players) =>
       start(core, name ?? DEFAULT_MAP, drop, wearing, own, players),
     arrived: () => hud.arrived(),
+    lastScreen: () => state.lastScreen,
     close() {
       state.scene?.dispose()
       state.scene = null

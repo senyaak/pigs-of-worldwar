@@ -34,6 +34,7 @@ import { artFor, classArt } from '../../three/soldiers'
 import { loadMapData } from '../mapData'
 import { missionTitle } from '../titleCard'
 import { collected, listenBar } from './bar'
+import { captureScreen } from './lastScreen'
 import type { UiCore } from './core'
 import { paint, updateHud, updateTileText } from './paint'
 import { isRunning } from './pause'
@@ -344,6 +345,8 @@ export const leave = (core: UiCore): void => {
   // `voiced`).
   const { game, sound } = state
   const rotations = game && sound ? game.players[0].pigs.map((pig) => sound.rotations(pig.id)) : []
+  // …and its last frame, before the scene that drew it is let go.
+  state.lastScreen = captureScreen(core)
   controller.releaseAll()
   state.scene?.dispose()
   state.scene = null

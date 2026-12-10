@@ -38,10 +38,10 @@ of each, and the order they are tried in. Whom it goes for is
 - `[gap]` **A shot, a blow, a heal, a crate, the late drop's list, getting
   into or out of a building or a vehicle and the target once more are priced
   and asked.** The special kit is priced (§ The price of the special kit) but
-  the think does not ask it, so none of it is kept: a kept plan with no arm
-  stops the brain, and a computer pig uses none of its charges, jetpack or air
-  calls. Getting in, getting out and the target once more are carried out
-  ([computer-walk.md](computer-walk.md)).
+  the think asks only the charges and the jetpack, whose arms are built; the
+  rest is not kept: a kept plan with no arm stops the brain, and a computer
+  pig uses none of 34, 51 or 57..59. Getting in, getting out and the target
+  once more are carried out ([computer-walk.md](computer-walk.md)).
 - `[exe]` **The target once more, kind 0x10000, is a flat 10000**, kept while
   the list has room (`ai/scorer-arms.md` § Kinds 0x10000 and 0x20000,
   0x443E1C..0x443E21 → 0x443F5F). `TARGET_PRICE` in `lib/game/targetArm.ts`.
@@ -352,16 +352,17 @@ What the prices above make of a computer pig's turn in a building
   stays 0 (0x443DE9..0x443E17).
 - `[exe]` The think asks the charges' price, 35..38, whose arm is built
   (`priceCharge`; [computer-walk.md](computer-walk.md) § A blow's walk and a
-  crate's).
+  crate's), and the jetpack's, 50, its spot written into the plan, with the
+  brain's flight this think and the spot search's `rand` off the brain's
+  stream (`priceJetpack`; [computer-jetpack.md](computer-jetpack.md)).
 - `[gap]` **The think does not ask the rest yet**: a kept plan needs its
-  arm. Each skill is asked with its own: 50
-  [#440](https://github.com/senyaak/pigs-of-worldwar/issues/440), 34 and
+  arm. Each skill is asked with its own: 34 and
   57..59 [#687](https://github.com/senyaak/pigs-of-worldwar/issues/687), and
   51 with its walk to the target (0x445EAB,
   [#976](https://github.com/senyaak/pigs-of-worldwar/issues/976)). What the
   price reads that the brain is not told yet goes with them: the campaign's
   second lap (the remake has none), the air-call flag
-  ([turns.md](turns.md)), the jetpack's flight this think, and 34's aim point,
+  ([turns.md](turns.md)), and 34's aim point,
   the middle of the target's group
   ([#830](https://github.com/senyaak/pigs-of-worldwar/issues/830)).
 

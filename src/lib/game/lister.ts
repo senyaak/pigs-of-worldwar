@@ -97,6 +97,10 @@ export interface Deed {
   mount: MountSpot | null
   /** `+0xC`; `NO_SKILL` for a deed that names none. */
   skill: Slot['skill']
+  /** The packed point `+0x14`, whole x and z, with flag 8 of `+0x10` set:
+   * where the arm goes instead of the target. The lister writes none; the
+   * scorer's spot search of 50 and 57 does (lib/game/specialPrice.ts). */
+  point: { x: number; z: number } | null
 }
 
 /** What the lister is asked with. */
@@ -143,7 +147,7 @@ export function listDeeds(ask: ListerAsk): Deed[] {
   const { mask, me, carrying, inside, target } = ask
   const deeds: Deed[] = []
   const add = (kind: Kind, skill: number, about: Partial<Pick<Deed, 'target' | 'crate' | 'mount'>> = {}): void => {
-    deeds.push({ kind, skill, target: about.target ?? null, crate: about.crate ?? null, mount: about.mount ?? null })
+    deeds.push({ kind, skill, target: about.target ?? null, crate: about.crate ?? null, mount: about.mount ?? null, point: null })
   }
   // Own: the target's controller is this one, `[+0x194]` (0x441D12 and on).
   const own = target !== null && target.side === me.side ? target : null

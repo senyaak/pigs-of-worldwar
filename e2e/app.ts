@@ -20,6 +20,7 @@ import { existsSync } from 'node:fs'
 import { PHASE_ENV, launchApp } from './launch'
 import type { Launched } from './launch'
 import { tap } from './controller'
+import { CROSSING_MS } from './loadingPig'
 import type { Action } from './controller'
 
 /**
@@ -27,7 +28,7 @@ import type { Action } from './controller'
  * a FRONTEND screen has none — it is drawn on a canvas in the game's own art
  * and is left the way a player leaves it, on the back key.
  */
-const EXITS: [string, { click: string } | { fire: string } | { key: Action }][] = [
+const EXITS: [string, { click: string } | { fire: string } | { key: Action } | { pass: true }][] = [
   // **The BATTLE's is `fire`, not `click`, because the toolbar is not on the
   // screen any more.** `02a36f3` took the frame off the battle — `#battle-toolbar`
   // is `display: none` — and the button behind it stayed, wired, as the remake's
@@ -48,6 +49,9 @@ const EXITS: [string, { click: string } | { fire: string } | { key: Action }][] 
   // now — `e2e/002/pause.spec.ts` aborts a mission — but that spec leaves it
   // on its own key rather than relying on this.
   ['#debrief', { key: 'menuSelect' }],
+  // The LOAD SCREEN takes no key: it runs its crossing out and hands on to
+  // whatever follows it (src/renderer/src/ui/loadingPig.ts).
+  ['#loading-pig', { pass: true }],
   ['#ask', { key: 'menuBack' }],
   // ESC on CHEAT LEVEL SELECT asks REALLY QUIT? (0x47ECE1), the row below.
   ['#cheat', { key: 'menuBack' }],
@@ -81,10 +85,10 @@ export async function toMenu(page: Page): Promise<void> {
       if (await page.locator(view).isVisible()) {
         if ('click' in exit) await page.locator(exit.click).click()
         else if ('fire' in exit) await page.locator(exit.fire).dispatchEvent('click')
-        else await tap(page, exit.key)
+        else if ('key' in exit) await tap(page, exit.key)
         // Several screens LEAVE the way they arrived — springs and launchers,
         // half a second of travel — so wait the exit out before walking on.
-        await expect(page.locator(view)).toBeHidden()
+        await expect(page.locator(view)).toBeHidden({ timeout: 'pass' in exit ? CROSSING_MS : undefined })
         break
       }
     }

@@ -102,7 +102,10 @@ function rig(skill: number, wet = false): Rig {
     tumbles: { has: () => false },
     indoors: { inside: () => null },
     actuator: { idle: () => true, outcome: () => null },
-    brain: { thinking: () => false }
+    brain: { thinking: () => false },
+    // No jetpack of the pig's going (lib/game/battle/machine.ts, `jetGoing`).
+    jetpack: { holds: () => false },
+    attack: { firing: () => null }
   }
   const seat = new Proxy(seatParts, {
     get: (target, key) => {
