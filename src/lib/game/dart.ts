@@ -20,12 +20,12 @@ import { FIXED, FRAME_SECONDS, PLAIN_GRAVITY, fromExeSpeed, groundMaterial } fro
 import type { Bounciness, Velocity } from './ballistics'
 import { dragSpin, respondToSurface } from './contactResponse'
 import { WATER_SKIP_KICK } from './grenade'
+import { surfaceCrossing } from './groundSegment'
 import { advanceShot } from './projectile'
 import type { Projectile, Shot } from './projectile'
 import { fromExeY, toExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import { WATER_DOUSE_SPEED } from './waterContact'
-import { TILE_STEP } from '../formats/pmg'
 import type { Mines } from './mines'
 import type { Point } from './pose'
 import type { Emit, ShotEnd } from './events'
@@ -57,13 +57,6 @@ const HEIGHT_CLAMP = 31766
 const EDGE = 15871
 /** …and the same test's bound on the height, ±32766 (0x43607C..0x4360C4). */
 const EDGE_HEIGHT = 32766
-
-/** How finely a frame's segment is searched for the surface, in world units:
- * the exe walks every cell's two triangles; this samples the segment and
- * then closes on the crossing. */
-const PROBE = 64
-/** How many halvings close on the crossing: far under a unit for any frame. */
-const NARROWING = 30
 
 /** A dart's flight, beside its `Shot`: what the frame step keeps. */
 export interface DartFlight {
@@ -108,53 +101,6 @@ enum Approach {
 const approachOf = (v: Velocity): Approach => {
   if (v.y < 0) return Approach.Rising
   return v.y * v.y < v.x * v.x + v.z * v.z ? Approach.Grazing : Approach.Plunging
-}
-
-/** The tile a point is over: the cells the exe's walk steps through are the
- * map's 512 tiles, edged on multiples of 512 (`movement/heightfield-segment.md`). */
-const tileOf = (p: Point): string => `${Math.floor(p.x / TILE_STEP)},${Math.floor(p.z / TILE_STEP)}`
-
-/** Whether a point is at or under the ground (Y-down). */
-const under = (query: TerrainQuery, p: Point): boolean => p.y >= query.height(p.x, p.z)
-
-const along = (a: Point, b: Point, t: number): Point => ({
-  x: a.x + (b.x - a.x) * t,
-  y: a.y + (b.y - a.y) * t,
-  z: a.z + (b.z - a.z) * t
-})
-
-/** The crossing between `t = clear` (one side) and `t = beyond` (the other). */
-const narrow = (query: TerrainQuery, a: Point, b: Point, clear: number, beyond: number): Point => {
-  const side = under(query, along(a, b, clear))
-  for (let i = 0; i < NARROWING; i++) {
-    const mid = (clear + beyond) / 2
-    if (under(query, along(a, b, mid)) === side) clear = mid
-    else beyond = mid
-  }
-  return along(a, b, beyond)
-}
-
-/**
- * The ground test on one frame's segment, the null point's 0x40B980: where it
- * crosses the surface, or null for nothing reported.
- *
- * From above, the first crossing (0x40AEF0, the earlier of the two kept,
- * 0x40B88D..0x40B91B). From at or under the surface the walk reports nothing
- * unless the segment comes up through it inside one tile: under water there is
- * no floor (`movement/heightfield-segment.md`, `weapons/fire/water-skip.md`
- * § Under the surface; `dart-after-skim.py` part 2).
- */
-export function surfaceCrossing(query: TerrainQuery, a: Point, b: Point): Point | null {
-  if (under(query, a)) {
-    if (under(query, b) || tileOf(a) !== tileOf(b)) return null
-    return narrow(query, a, b, 0, 1)
-  }
-  const samples = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / PROBE))
-  for (let i = 1; i <= samples; i++) {
-    const t = i / samples
-    if (under(query, along(a, b, t))) return narrow(query, a, b, (i - 1) / samples, t)
-  }
-  return null
 }
 
 /** A truncated coordinate read as a signed 16-bit word, as the update's
