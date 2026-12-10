@@ -383,7 +383,7 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     blasted(sweep) {
       // Row 35's a2 of 4 sets it off in any state, the arming fall included
       // (0x438481), after the push the sweep has already added (`strike`).
-      if (missile !== null && strike(sweep, missile, HOMING_CORNER)) missile.struck = true
+      if (missile !== null && strike(sweep, missile, HOMING_CORNER, world.sight)) missile.struck = true
     },
     live: () => missile !== null,
     update(delta) {

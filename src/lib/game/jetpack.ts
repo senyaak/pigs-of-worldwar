@@ -624,7 +624,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       // The push lands whatever the state (`strike`), and the effect arm sets
       // state 6 in any state but 6, for kind 47 alone (0x4383E6..0x4383F6 →
       // 0x43845C).
-      if (strike(sweep, pack, PACK_CORNER)) pack.struck = true
+      if (strike(sweep, pack, PACK_CORNER, world.sight)) pack.struck = true
     },
     steer(input) {
       if (canopy !== null) canopy.input = input

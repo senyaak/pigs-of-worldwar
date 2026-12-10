@@ -174,11 +174,11 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   pack's own burst does, the pilot thrown off first (0x434E48). The engine
   counts the rider with the pigs inside a building (`lib/game/wreck.ts`,
   `sheltered`).
-- `[gap]` **Line of sight is not tested.** The sweep casts two rays to what it
-  finds, blocked only by another body it found (0x40A12B..0x40A26D), and a gas
-  cloud skips them; no blast of the remake casts them, for a pig either, and
-  what a box blocker's `[owner+0x29]` asks is unread (`movement/pairing.md`
-  § What is still open; senyaak/pigs-of-worldwar#553).
+- `[exe]` **Hidden from the burst, the pack is not reached.** The sweep casts two
+  lines to the pack's centre, from the burst and from 128 above it, and both cut
+  by the ground or a box leave it unpushed and not set off; a gas cloud skips
+  them (`weapons/fire/blast-sight-rays.md`, 0x40A125..0x40A274;
+  `lib/game/blastSight.ts`, [blast.md](blast.md)).
 - `[gap]` **The reach is the candidate's.** The sphere-against-box test that
   follows (0x404200) narrows it at the rim by up to the box's own size, as the
   pack's pose lies; its face routine 0x405C80 is unread

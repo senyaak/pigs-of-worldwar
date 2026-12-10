@@ -68,9 +68,10 @@ it (`three/battle/watch.ts`).
 - `[gap]` **A gas cloud does not set it off in the engine**: only the
   heal's sweep (`mend`) is handed on; a gas cloud is swept by
   `lib/game/gas.ts` itself, which emits no `blasted` ([#585](https://github.com/senyaak/pigs-of-worldwar/issues/585)).
-- `[gap]` **A blast reaches it through a wall**: the sweep's two
-  line-of-sight rays (0x40A12B) are cast by no blast of the engine
-  ([#553](https://github.com/senyaak/pigs-of-worldwar/issues/553)).
+- `[exe]` **A blast does not reach it through a wall**: hidden from both of the
+  sweep's sight lines, it is neither pushed nor set off
+  (`weapons/fire/blast-sight-rays.md`, 0x40A272; `lib/game/blastSight.ts`,
+  [blast.md](blast.md)).
 - `[exe]` **A second FIRE press blows it up where it is**, from its first
   frame: row 34 carries the hand-detonate flag and its flight state is never
   one the routine turns away (0x494839, 0x435BB3..0x435BCD).
