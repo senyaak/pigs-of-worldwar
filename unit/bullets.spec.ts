@@ -546,10 +546,9 @@ test('the live muzzle never guns the shooter down', { tag: '@nodata' }, () => {
   expect(events.some((one) => one.kind === 'damaged' && one.pig === victim.id)).toBe(true)
 })
 
-test('the medic dart heals its cap of forty — no damage, no shove', { tag: '@nodata' }, () => {
-  // Kind 0x24's own arm in `Pig::HitByProjectile` (0x4787D6):
-  // `min(deficit, 0x1400)` through `Pig::Heal`, and the kind is on the
-  // no-throw list — "MEDICINE DART (heals, no throw)" (`weapons/fire.md`).
+test('R1: the medic dart heals its cap of forty, no damage — then knocks the pig over like a bullet', { tag: '@nodata' }, () => {
+  // exe: weapons/medic.md § The DART's heal, 0x4787F8 — kind 0x24's own arm
+  // in `Pig::HitByProjectile`: `min(deficit, 0x1400)` through `Pig::Heal`.
   // A grunt at 5 of its 50 is 45 short, so the cap is what lands.
   const victim = pigAt(0, 512, 1, 5)
   const { fire, flung, events } = range(victim, undefined, MEDIC_DART)
@@ -558,7 +557,19 @@ test('the medic dart heals its cap of forty — no damage, no shove', { tag: '@n
   expect(healed).toEqual([40])
   expect(victim.health).toBe(45)
   expect(events.some((one) => one.kind === 'damaged')).toBe(false)
-  expect(flung).toHaveLength(0)
+  // exe: weapons/medic.md § The DART's heal, 0x478970, 0x478AA1, 0x478AC4 —
+  // the heal arm rejoins the common tail, and nothing before the shove tests
+  // the kind but the shotgun's: 0x4A9260(0x30, the dart's pitch, its bearing)
+  // and clip 0x27, the knockdown `knock.fling` throws (lib/game/engine.ts,
+  // STRUCK). Fired level down +z, so the knock is the rifle round's 48, level.
+  expect(flung).toHaveLength(1)
+  const { vx, vy, vz } = flung[0].velocity
+  expect(vz).toBeCloseTo(SHOT_SHOVE, 5)
+  expect(vy).toBeCloseTo(0, 5)
+  expect(vx).toBeCloseTo(0, 5)
+  // …the heal first, then the tail: the face the round sets (0x478AD9).
+  const order = events.flatMap((one) => (one.kind === 'healed' || one.kind === 'hit' ? [one.kind] : []))
+  expect(order).toEqual(['healed', 'hit'])
 })
 
 test('…and is clamped to the deficit, never past the ceiling', { tag: '@nodata' }, () => {

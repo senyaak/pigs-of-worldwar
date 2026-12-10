@@ -20,6 +20,15 @@
   0x469751; the clip's end `weapons/espionage.md`, 0x473638.
   `lib/game/firstAid.ts`, `unit/firstAid.spec.ts`.
 
+- `[exe]` **The MEDIC DART (17) heals up to forty points, never past the
+  ceiling, deals no damage — and then knocks the pig onto its behind as a
+  bullet does.** The heal arm jumps into the common tail of
+  `Pig::HitByProjectile` past the damage and the hit counter, and the tail
+  shoves the pig a rifle round's 48 along the dart's own line and plays clip
+  0x27 "Bouncing on B-Hind". `weapons/medic.md` § The DART's heal: the heal
+  0x4787F8, the rejoin 0x478970, the shove 0x478AA1, the clip 0x478AC4.
+  `lib/game/bullets.ts` (`knockOver`), `unit/bullets.spec.ts`.
+
 - `[deliberate]` **A REFUSED HEAL says so — sound and words — and the
   original says nothing.** The skill-52 arm's failure exits are blank: no
   string, and its one `Sound::Play` is P_HEAL on the success path. The game
