@@ -42,6 +42,22 @@
   `lib/game/waterSink.ts`. `[exe]` weapons/fire/water-one-handler-no-depth.md
   § And the douse STOPS it, 0x4A9EE0, 0x437D3B, 0x435F8E..0x435FF0, 0x4328C9.
 
+- **A thrown pig skips off the water when it comes in at 120 or more and not
+  plunging; otherwise it squeals and goes in.** A FLYING pig's contact with a
+  wet tile (type 4 or 0xB that `IsInWater` takes) runs the impact handler's
+  water arm, which leaves before every rung of the landing ladder: no thud, no
+  dust, no winding, and no fall damage, whose arm is passed by on a water tile.
+  With the contact's approach class not plunging (its fall less than its
+  travel) and its speed, truncated, at 120 a frame or more, it skips: the 0x0E
+  splash, FT_MUD at volume 60 and pitch 100, clip 39, and a fifth of the speed,
+  a whole unit, added straight up to what the contact's response left.
+  Otherwise one of the squeal pair at 60/100 and the settle into the swim. A
+  plain fall or jump has no such arm and always goes in. `skipsOffWater`,
+  `answerWater` in `lib/game/landing.ts`, the water branch of `fly` in
+  `lib/game/locomotion.ts`. `[exe]` movement/landing.md § The water arm,
+  0x470d8a..0x470fc7, 0x470ed1, 0x470edd, 0x470f1d, 0x470f42, 0x470f62..0x470f86,
+  0x470fa7..0x470fb9; movement/falling.md, 0x47726c..0x477274.
+
 - `[gap]` **A sinking lob does not hold the wait here.** A sinking round does
   (`busy` in `lib/game/bullets.ts`); `live` in `lib/game/lobs.ts` leaves a
   doused lob out, so the beat after a grenade drowns does not wait out its 25

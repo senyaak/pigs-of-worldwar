@@ -21,17 +21,15 @@
 //      after a heal by hand, the step back and the re-think
 //      (lib/game/healArm.ts); a mine or a charge, its walk, its press and the
 //      step back after it (lib/game/chargeArm.ts).
-//   3. the plan's weapon not in hand — take it out.
-//   4. a friend on a GUN's firing line — step aside instead of shooting
+//   3. a friend on a GUN's firing line — step aside instead of shooting
 //      through him.
-//   5. facing off — turn onto the bearing.
-//   6. pitch once — a GUN at the target, soles to soles; a lob at the come-up
-//      its throw is solved at (lib/game/lobAim.ts). What the clamp refuses
-//      stays refused.
-//   7. fire, at the throw's own charge.
-//
-//   An AIMED weapon's bearing, pitch and charge each carry the exe's aim
-//   error on top (lib/game/aimError.ts).
+//   4. the aim, once a plan: a GUN's line tested (lib/game/gunLine.ts), a
+//      throw solved (lib/game/lobAim.ts). An AIMED weapon's bearing, pitch
+//      and charge each carry the exe's aim error on top
+//      (lib/game/aimError.ts).
+//   5. the exe's fire, one order the hands carry out frame by frame
+//      (lib/game/fireStep.ts): the turn onto the bearing, the weapon taken
+//      facing it, the second's wait, the pitch, and FIRE let go on the gauge.
 //
 // **A PLAN ITS ARM GIVES UP is followed by the next one in the list**; with
 // the list run out, the first time in a turn the pig thinks again on its
@@ -64,6 +62,7 @@ import { chargeGoal, chargeStep } from './chargeArm'
 import { pigKeep } from './pathSearch'
 import { isCharge } from './specialPrice'
 import { GAUGE_FULL } from './gauge'
+import { TURN_UNITS } from './fireStep'
 import { BLAST_CORE, lobOf } from './grenade'
 import { gunLineClear } from './gunLine'
 import { GIVE_UP_MASK, Kind, RETRY_MASK, THINK_MASK } from './lister'
@@ -84,7 +83,9 @@ import type { RethinkCount } from './walkMemory'
 import { enemyList, giveUp, pickTarget } from './targetPick'
 import type { EnemyList } from './targetPick'
 
-/** Close enough on the heading to trust the shot — under two turn steps. */
+/** Close enough on the heading for the arms' turn to face a pig or a mount
+ * (0x448860) — under two turn steps. The shot's own facing is the fire's
+ * (lib/game/fireStep.ts). */
 export const FACING = 0.02
 
 /** A friend within this of the firing line is IN THE WAY (a pig's body is
@@ -93,11 +94,6 @@ export const FRIEND_CLEARANCE = 60
 
 /** How far aside the grunt steps to clear a friend off the line. */
 export const SIDE_STEP = 150
-
-/** The pitch is corrected when it is off by more than this (aim units) —
- * twice the actuator's own arrival tolerance, so a wanted angle it has
- * already reached is never re-asked. */
-export const PITCH_WITHIN = 12
 
 /** How long past the PLANNED landing the press waits, seconds — the dry run
  * lands on its first ground contact and the real throw's charge is wobbled,
@@ -160,8 +156,14 @@ export function createGruntBrain(): Brain {
   let grounded = false
   /** …and how many refusals it has taken so far this turn. */
   let refusals = 0
-  /** The pitch has been set (or refused by the clamp): do not chase it. */
-  let pitched = false
+  /** `[ai+0x44C]` set: the fire's second's wait has been stamped since the
+   * last think's reset (0x4443FD), so it is waited once a decision
+   * (`ai/fire.md` § 3). */
+  let stamped = false
+  /** The fire the hands were last given, and whether its weapon is AIMED:
+   * carried out to its end it has counted the press (`[ai+0x45C]`,
+   * 0x448E5A), which only an aimed weapon's does. */
+  let shooting: { aimed: boolean } | null = null
   /** The PLANNED press: seconds after the release the solved throw comes
    * down (the dry run's own clock, wobble applied), or null for a throw
    * fired without one. */
@@ -291,6 +293,18 @@ export function createGruntBrain(): Brain {
         if (refusals >= REFUSALS_BEFORE_GROUNDED) grounded = true
       }
 
+      // **The fire carried out to its end** (lib/game/fireStep.ts): an aimed
+      // weapon's press is counted on its release, `[ai+0x45C]` + 1
+      // (0x448E5A..0x448E69), and the late drop's gate shuts. A fire cut short
+      // reads no outcome and counts nothing.
+      if (shooting !== null) {
+        if (world.previous === 'done' && shooting.aimed) {
+          presses++
+          fired = true
+        }
+        shooting = null
+      }
+
       // IN THE WATER a non-swimmer has exactly one thought: THE SHORE.
       if (world.swimming && !world.swims) return say('shore', shore(world))
 
@@ -366,6 +380,7 @@ export function createGruntBrain(): Brain {
         presses = 0
         ashore = false
         coin = null
+        stamped = false
         return listed(mask)
       }
       /** The list-and-sort alone, with no reset and no count: the think
@@ -967,8 +982,6 @@ export function createGruntBrain(): Brain {
       // hands, or a grounded pig flip-flops between the weapon and SKIP TURN.
       if (friend !== null && grounded) return say('pass-hopeless', pass(world))
 
-      if (me.holding !== skill) return say('hold', { kind: 'hold', skill })
-
       if (friend !== null) {
         // Step off the line the OTHER way from where the friend leans.
         const ux = dx / distance
@@ -980,7 +993,8 @@ export function createGruntBrain(): Brain {
       // **THE AIM'S TEST OF A GUN SHOT** (lib/game/gunLine.ts;
       // `ai/aim-solver.md`): when either test flight fails, the kind-1 arm
       // answers −2 (0x445C93..0x445C9A) and the plan is dropped for the next.
-      // Once a plan, from where the walk left the pig.
+      // Once a plan, from where the walk left the pig, before the fire asks
+      // for the weapon (`ai/fire.md` § 3).
       if (!lobbed && lined !== entry) {
         lined = entry
         if (gunLineClear(world, skill, me, target) === false) return dropPlan('gun-no-line')
@@ -1019,46 +1033,59 @@ export function createGruntBrain(): Brain {
         }
       }
       const push = error.push
-      const bearing =
-        Math.atan2(dx, dz) + (push === null ? 0 : (push.bearing / AIM_UNITS) * 2 * Math.PI)
-      // …which the aim leaves in `[ai+0x116]`, the side's, in the solver's
-      // measure (0x41585F, 0x446F85..0x4470E0; lib/game/walkMemory.ts).
-      memory.aimed.set(self.side, solverBearing(me, target) - (push === null ? 0 : push.bearing))
-      if (Math.abs(shortest(bearing - me.heading)) > FACING) {
-        return say('turn', { kind: 'turnTo', heading: bearing })
-      }
+      // The bearing the aim leaves in `[ai+0x116]`, in the solver's measure,
+      // masked (0x41585F, 0x446D6B, 0x446F85..0x4470E0) — the side's, too
+      // (lib/game/walkMemory.ts).
+      const bearing = solverBearing(me, target) - (push === null ? 0 : push.bearing)
+      memory.aimed.set(self.side, bearing)
 
-      // The pitch: Y-DOWN, so standing ABOVE the target means my y is the
-      // smaller and the barrel goes DOWN — for a GUN; a throw's is its
-      // solved come-up. The error's push goes on top. Once.
-      if (!pitched) {
-        const solved =
-          throwAim === null
-            ? Math.round((Math.atan2(me.y - target.y, distance) / (2 * Math.PI)) * AIM_UNITS)
-            : (throwAim.aim ?? AIM_LOB)
-        const wanted = solved + (push === null ? 0 : push.pitch)
-        if (Math.abs(wanted - me.aim) > PITCH_WITHIN) {
-          pitched = true
-          return say('pitch', { kind: 'aimTo', angle: wanted })
-        }
-      }
-      if (throwAim === null) return pressFire('fire', { kind: 'fire' })
-      // The solved gauge, pushed — in the gauge's own units of 0xFFF, where
-      // the exe's clamp works (lib/game/aimError.ts, `pushedCharge`).
-      const solvedCharge = throwAim.charge * GAUGE_FULL
-      const charge =
-        push === null ? solvedCharge : pushedCharge(Math.round(solvedCharge), push.charge)
-      // The press is PLANNED here, before the button goes down: the dry run's
-      // flight, stretched as the charge was.
-      press = throwAim.flight * (solvedCharge > 0 ? charge / solvedCharge : 1)
-      return pressFire('fire', { kind: 'fire', charge: charge / GAUGE_FULL })
+      // The press counted for this plan: the arm calls the second press
+      // instead of the fire (0x4457D2, 0x445CA9), which with nothing parked
+      // on the pig answers nothing (docs/facts/computer-aim.md § The second
+      // press). A shot in the air is the detonation's, above.
+      if (presses > 0) return say('second-press', { kind: 'watch' })
+
+      // The pitch `[ai+0x114]`: Y-DOWN, so standing ABOVE the target means my
+      // y is the smaller and the barrel goes DOWN — for a GUN; a throw's is
+      // its solved come-up. The error's push goes on top.
+      const solved =
+        throwAim === null
+          ? Math.round((Math.atan2(me.y - target.y, distance) / (2 * Math.PI)) * AIM_UNITS)
+          : (throwAim.aim ?? AIM_LOB)
+      const pitch = solved + (push === null ? 0 : push.pitch)
+      // The charge `[ai+0x112]`: the throw's solved gauge, or the aim step's
+      // preset full charge (0x446D3D), pushed — in the gauge's own units of
+      // 0xFFF, where the exe's clamp works (lib/game/aimError.ts,
+      // `pushedCharge`).
+      const solvedCharge = throwAim === null ? GAUGE_FULL : throwAim.charge * GAUGE_FULL
+      const charge = push === null ? Math.round(solvedCharge) : pushedCharge(Math.round(solvedCharge), push.charge)
+      // A throw's press is PLANNED here, before the button goes down: the dry
+      // run's flight, stretched as the charge was.
+      if (throwAim !== null) press = throwAim.flight * (solvedCharge > 0 ? charge / solvedCharge : 1)
+      const aimed = isAimed(skill)
+      const wait = !stamped
+      stamped = true
+      shooting = { aimed }
+      return say('shoot', {
+        kind: 'shoot',
+        aim: {
+          bearing: bearing & (TURN_UNITS - 1),
+          pitch,
+          charge,
+          skill,
+          aimed,
+          mount: me.inside === null ? null : me.inside.mount
+        },
+        wait
+      })
     },
     explain: () => thought,
     lateDroppable: () => plan !== null && !dropped && !fired,
     reset() {
       grounded = false
       refusals = 0
-      pitched = false
+      stamped = false
+      shooting = null
       press = null
       thought = null
       error = null

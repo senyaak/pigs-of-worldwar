@@ -22,7 +22,9 @@
   counted at 0x46cbd7). The handler's first argument says which contact it is, 1
   from the landscape (0x4772b7) and 0 from an object (0x4777de): a landing on a
   roof or a deck has the thud, the dust, the fork and the fatigue, and no scuff
-  and no eject.
+  and no eject. The landscape's contact on a wet tile climbs none of it: the
+  handler's water arm skips it or settles it first (0x470d8a..0x470fc7,
+  [water.md](water.md)).
 - `[exe]` **A flung pig's bounce is the pig body's own contact response**
   (`movement/pig-contact.md`, `lib/game/pigContact.ts`). The pair is the
   PRODUCT of the pig's and the other body's (0x41209e..0x4120ab): the ground
@@ -132,7 +134,9 @@
   damage, the melee's knockback and the key-frame events 22 and 36 — #254.
 - `[gap]` **The turn ramp is not modelled.** The original accelerates a turn
   over eight frames to the 32/4096-of-a-circle cap that `TURN_SPEED` now is;
-  here the cap applies from the first frame. A tenth of a second.
+  here the cap applies from the first frame. A tenth of a second. Only the
+  computer's fire carries the ramp, in its own hands
+  ([computer-aim.md](computer-aim.md) § The fire).
 - `[gap]` **The edge look-ahead is a grunt's step.** A pig walks at its
   record's grant ([class-records.md](class-records.md)), but the test one
   step ahead (`TryMove`) still looks a grunt's 52 out (`LOOK_AHEAD` in

@@ -38,7 +38,7 @@ import { MODEL_SCALE } from './scale'
 import { WORLD_LIMIT, clampToWorld, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import { Effort } from './exertion'
-import { bounceKick } from './landing'
+import { WaterArm, bounceKick, skipsOffWater, waterSkipKick } from './landing'
 import { NO_OBSTACLES, STANDING_ON } from './obstacles'
 import type { Obstruction } from './obstacles'
 import { MetKind, contactPair, respondToStill, touched } from './pigContact'
@@ -546,6 +546,15 @@ export interface LocomotionState {
    */
   impact: { speed: number; flying: boolean; onObject: boolean; surface: number } | null
   /**
+   * The WATER ARM a flying contact took this frame, or null: the impact
+   * handler's arm for the landscape on a wet tile (0x470d8a..0x470fc7), which
+   * leaves before every rung of the ladder and so makes no `impact`. `fly`
+   * writes it, `updateLocomotion` clears it at the top of every frame, and
+   * whoever owns the PIG answers it with the sound and the spray
+   * (lib/game/landing.ts `answerWater`).
+   */
+  waterArm: WaterArm | null
+  /**
    * Whether the line holds this pig: the exe's one gate on every ±0x3000 test of
    * a pig's own move, "the acting pig, and the mode is not 13"
    * (`terrain/boundary.md`). True for the pig being driven; a blow on it ends its
@@ -686,6 +695,7 @@ export function createLocomotion(
     winded: false,
     effort: Effort.Still,
     impact: null,
+    waterArm: null,
     heldAtLimit: true,
     goingHome: false,
     facesThrow: false
@@ -732,6 +742,7 @@ export function updateLocomotion(
   // Last frame's contact has been read by now or never will be
   // (lib/game/falling.ts runs off it each frame).
   state.impact = null
+  state.waterArm = null
   // Every clip plays at its own rate unless this frame's walk says otherwise.
   state.clipRate = 1
   // Turning on the spot works in every grounded state; the air steers
@@ -987,11 +998,51 @@ function fly(
   // the FULL speed, the reflection off the BOTTOM's slope (`query.normal`
   // reads the bed, not the sheet) keeps feeding it horizontal, and a
   // blast-thrown pig skimmed the waterline in BOUNCE for 1–1.5 s before the
-  // settle ever reached the swim. Water is not a surface to skip off — the
-  // splash ends the flight where it happens. A roof under the feet is not
+  // settle ever reached the swim. Water is not a surface to BOUNCE off — the
+  // ladder's 25 is never asked there — and the one way off it is the water
+  // arm's own skip below, at 120 and coming in flat, which a few contacts
+  // wear down under; everything else ends the flight where it touches. The
+  // bed the exe's contact meets is the landscape's own (no water line is kept,
+  // `weapons/fire/water-one-handler-no-depth.md`), so the skip's response asks
+  // `query.normal` like any landing. A roof under the feet is not
   // water, whatever the tile says — that is the bridge rule (`inWater`
   // above) — and BLOCKED ground keeps its wall arm whole.
   if (!blocked && !onObject && query.isWater(state.x, state.z)) {
+    // A FLYING contact is the impact handler's, and its water arm asks the
+    // approach and the speed (0x470ecd..0x470ee1, lib/game/landing.ts): a fast
+    // contact that is not plunging SKIPS. A plain fall is `Pig::Land`'s, which
+    // has no such arm, and settles like the slow one.
+    const arrival = Math.hypot(a.vx, a.vy, a.vz)
+    if (flying && skipsOffWater({ x: a.vx, y: a.vy, z: a.vz }, arrival)) {
+      // The step's own response off the landscape comes first, the tile's
+      // pair with the pig's own (`movement/pig-contact.md`), and the skip's
+      // kick, a fifth of the arrival, is ADDED to what it left, straight up
+      // (0x470f62..0x470f86, through the add primitive 0x4a9260).
+      const own = state.bounciness
+      const hit = respondToStill(
+        { x: a.vx, y: a.vy, z: a.vz },
+        query.normal(state.x, state.z),
+        contactPair(own, { kind: MetKind.Ground, material: groundMaterial(query.tileType(state.x, state.z), false) })
+      )
+      // The landscape callback halves the spin before it asks anything
+      // (0x47725c), and steps the pig's pair after the handler whatever the
+      // handler did (0x4772c0..0x47736e).
+      state.spin = halveSpin(state.spin)
+      state.bounciness = touched(own, false)
+      state.y = floor
+      state.airborne = {
+        ...a,
+        vx: hit.x,
+        vy: hit.y - waterSkipKick(arrival),
+        vz: hit.z,
+        bouncing: true,
+        touched: true
+      }
+      // Clip 39, "Bouncing on B-Hind", unless it is on already (0x470f47..0x470f5d).
+      state.clip = ANIM.BOUNCE
+      state.waterArm = WaterArm.Skip
+      return
+    }
     state.y = floor
     state.airborne = null
     // The water arm ends in the settle (0x470FC2), whose tail zeroes the spin
@@ -1001,6 +1052,8 @@ function fly(
     state.getUp = 0
     state.clip = ANIM.SWIM
     state.commit = false
+    // …and squeals first, a flying contact only (0x470f90..0x470fb9).
+    if (flying) state.waterArm = WaterArm.Settle
     return
   }
   // What the contact met, and its pair (`movement/pig-contact.md`): the
@@ -1044,7 +1097,9 @@ function fly(
   // THE CONTACT, recorded for whoever owns the pig. Every non-water ground
   // contact makes one, the bounce arm's included: the exe charges a hard bounce
   // per contact (lib/game/falling.ts). Water made none above, which is the
-  // exe's own skip: its water arm returns before the ladder (0x470d8a..0x470fc7).
+  // exe's own skip: the fall-damage arm is passed by on a water tile
+  // (0x47726c..0x477274), and the water arm returns before the ladder
+  // (0x470d8a..0x470fc7) — what it does instead is `waterArm`.
   state.impact = {
     speed: arrival,
     flying,

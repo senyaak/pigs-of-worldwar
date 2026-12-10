@@ -1,7 +1,8 @@
 // PHASE 002 (domain) — the trail effects a projectile lays: 0x15, the
 // grenade's six type-0x16 puffs a frame; 0x16, the shotguns' three type-0x19;
 // 0x17, two type-0x15; and each one's Init particle. Pure, no Electron.
-// 0x14, the rocket's, is pinned in unit/jetpackDoused.spec.ts.
+// 0x14, the rocket's, is pinned in unit/jetpackDoused.spec.ts; 0x1B, the flame
+// throwers', in unit/flameTrail.spec.ts.
 //
 // Read in the disasm repo: `weapons/fire/grenade-trail-and-friction.md`,
 // `weapons/fire/rocket-trail.md` (the update's arm map indexed from id 2,
@@ -138,10 +139,9 @@ test('R2 effect 0x17, the airburst children\'s, lays two type-0x15 puffs a frame
   expect(trailSpent(trail)).toBe(true)
 })
 
-test('R2 effect 0x1B, the flame throwers\', is not built', { tag: '@nodata' }, () => {
-  // exe: weapons/fire/round-trails.md § What is still open — 0x1B's arm
-  // 0x48B19D is not read.
-  expect(trailEffect(TrailId.Flame)).toBeNull()
-  expect(TrailId.Flame).toBe(0x1b)
-  expect([TrailId.Rocket, TrailId.Grenade, TrailId.Shotgun, TrailId.Burst].map((id) => trailEffect(id))).toEqual([TRAIL_14, TRAIL_15, TRAIL_16, TRAIL_17])
+test('R2 each of the four ids gives its own effect', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/rocket-trail.md — the update's arm map, indexed from id
+  // 2 (0x48A9BD): 0x14 → 0x48ACFE, 0x15 → 0x48B024, 0x16 → 0x48B0F5, 0x17 →
+  // 0x48AF85. The fifth, 0x1B, is unit/flameTrail.spec.ts.
+  expect(([TrailId.Rocket, TrailId.Grenade, TrailId.Shotgun, TrailId.Burst] as const).map((id) => trailEffect(id))).toEqual([TRAIL_14, TRAIL_15, TRAIL_16, TRAIL_17])
 })

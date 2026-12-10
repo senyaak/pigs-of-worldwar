@@ -423,6 +423,11 @@ export type BattleEvent =
    * null on an object because only the landscape's contact has one, and at the
    * hardest speeds the ring of dust. */
   | { kind: 'thudded'; at: Point; volume: number; surface: number | null; dust: boolean }
+  /** …or met WATER fast and flat, and skipped off it: the 0x0E spray and
+   * FT_MUD (lib/game/landing.ts `answerWater`; 0x470f1d, 0x470f42). */
+  | { kind: 'pigSkipped'; pig: PigId; at: Point }
+  /** …or met it slow or plunging, and went in with a squeal (0x470fb9). */
+  | { kind: 'pigSettledWet'; pig: PigId; at: Point }
   /** …and over the fall damage's gate it SLAMMED: the damage arm plays P_LAND1
    * before it charges the body (lib/game/falling.ts; 0x4aa08f). */
   | { kind: 'slammed'; pig: PigId; at: Point }

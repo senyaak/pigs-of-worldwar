@@ -1,9 +1,10 @@
 // Drawing the trails behind projectiles and a jetpack's pack let go —
-// effects 0x14, 0x15, 0x16 and 0x17.
+// effects 0x14, 0x15, 0x16, 0x17 and the flame throwers' 0x1B.
 //
 // The rules are pure and next door: which effect a carrier lays and where it
 // hangs (lib/game/trailMap.ts), when it is made and where it stands each frame
-// (lib/game/trailHang.ts), and what it lays (lib/game/trail.ts). Its puffs
+// (lib/game/trailHang.ts), and what it lays (lib/game/trail.ts,
+// lib/game/flameTrail.ts). Its puffs
 // are setter particles, laid out by the same law as every other
 // (three/moteSprite.ts); this file is the sprite pool and nothing else.
 //
@@ -12,7 +13,7 @@
 import * as THREE from 'three'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { Point } from '../../../lib/game/pose'
-import { beginCarrier, carrierSpent, stepCarrier } from '../../../lib/game/trailHang'
+import { beginCarrier, carrierMotes, carrierSpent, stepCarrier } from '../../../lib/game/trailHang'
 import type { TrailCarrier } from '../../../lib/game/trailHang'
 import type { TrailHang } from '../../../lib/game/trailMap'
 import { moteSprite } from './moteSprite'
@@ -24,8 +25,9 @@ export type CarrierKey = number | string
 export interface TrailArt {
   /** Follow one carrier, keyed by its id (a snapshot is a fresh object every
    * step). Call once a frame per live one, with where it is DRAWN, the trail
-   * it lays (lib/game/trailMap.ts `trailOf`) and its row's arming frames. */
-  follow(who: CarrierKey, at: Point, hang: TrailHang, arming: number): void
+   * it lays (lib/game/trailMap.ts `trailOf`) and its row's arming frames —
+   * and, for a flame (`TrailId.Flame`), its velocity, a distance a frame. */
+  follow(who: CarrierKey, at: Point, hang: TrailHang, arming: number, velocity?: Point): void
   /** Anything not followed this frame lays nothing more and its puffs age
    * out. Call after every `follow` for the frame. */
   update(delta: number): void
@@ -63,6 +65,7 @@ function buildTexture(): THREE.CanvasTexture {
 export function createTrailArt(root: THREE.Object3D): TrailArt {
   const carriers = new Map<CarrierKey, TrailCarrier>()
   const where = new Map<CarrierKey, Point>()
+  const speeds = new Map<CarrierKey, Point>()
   const pool: THREE.Sprite[] = []
   const texture = buildTexture()
   /** Fractional exe frames carried over between renderer steps. */
@@ -81,8 +84,7 @@ export function createTrailArt(root: THREE.Object3D): TrailArt {
   const redraw = (): void => {
     let n = 0
     for (const carrier of carriers.values()) {
-      if (carrier.trail === null) continue
-      for (const one of carrier.trail.motes) {
+      for (const one of carrierMotes(carrier)) {
         const sprite = spriteAt(n++)
         const look = moteSprite(one)
         sprite.visible = shown
@@ -97,13 +99,14 @@ export function createTrailArt(root: THREE.Object3D): TrailArt {
 
   const count = (): number => {
     let n = 0
-    for (const carrier of carriers.values()) if (carrier.trail !== null) n += carrier.trail.motes.length
+    for (const carrier of carriers.values()) n += carrierMotes(carrier).length
     return n
   }
 
   return {
-    follow(who, at, hang, arming) {
+    follow(who, at, hang, arming, velocity) {
       where.set(who, { x: at.x, y: at.y, z: at.z })
+      if (velocity !== undefined) speeds.set(who, { x: velocity.x, y: velocity.y, z: velocity.z })
       if (!carriers.has(who)) carriers.set(who, beginCarrier(hang, arming))
     },
     update(delta) {
@@ -114,11 +117,12 @@ export function createTrailArt(root: THREE.Object3D): TrailArt {
           const at = where.get(who) ?? null
           // The renderer's own jitter: the battle's seeded stream is the
           // engine's, and this is only smoke.
-          stepCarrier(carrier, at, Math.random)
+          stepCarrier(carrier, at, Math.random, speeds.get(who) ?? null)
           if (at === null && carrierSpent(carrier)) carriers.delete(who)
         }
       }
       where.clear()
+      speeds.clear()
       redraw()
     },
     live: count,
@@ -130,6 +134,7 @@ export function createTrailArt(root: THREE.Object3D): TrailArt {
     clear() {
       carriers.clear()
       where.clear()
+      speeds.clear()
       redraw()
     },
     dispose() {
