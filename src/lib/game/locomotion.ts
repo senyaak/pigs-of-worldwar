@@ -359,6 +359,12 @@ export const ANIM = {
   AIRLIFT_DROP: 80
 } as const
 
+/** The clips 0x470160 answers swimming for: 5, 6 and 0x4A (0x470171..0x470185;
+ * `ai/fire.md` § 1. Swimming). */
+const SWIM_CLIPS: ReadonlySet<number> = new Set([5, 6, 0x4a])
+/** Whether a worn clip is one of them; the bind pose (null) is not. */
+export const swimClip = (index: number | null): boolean => index !== null && SWIM_CLIPS.has(index)
+
 export interface Airborne {
   vx: number
   vy: number
