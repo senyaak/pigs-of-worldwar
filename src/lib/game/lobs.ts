@@ -213,13 +213,18 @@ export interface Lobs {
    * (`ai/executor-arms.md` § 0x449E40, lib/game/battle/machineFacts.ts). */
   parkedShot(pig: Pig['id']): Lobbed | null
   /**
-   * How many are LIVE — which a sinking one is not. It cannot be set off, it
-   * cannot hurt anybody, and it must not hold the turn: this is what keeps the
-   * shot sequence open and what the end of a turn waits for.
+   * How many are still LIVE: what keeps the shot sequence open and what the
+   * battle's waits wait for.
+   *
+   * A SINKING one is: nothing sets it off and it hurts nobody, but every frame
+   * of its sink raises the world's wait `[0x537FC0]` (0x435F97,
+   * `weapons/fire/water-douse.md` § While it sinks) and the beat's waits stay
+   * while that is up (0x495288, 0x49537E; `turns/aftermath.md`), the same as
+   * for a sinking round (lib/game/bullets.ts `busy`).
    */
   live(): number
   /**
-   * …and how many of those were THROWN rather than planted.
+   * …and how many of the ones not sinking were THROWN rather than planted.
    *
    * The difference is the whole of "plant it and run": a grenade in the air holds
    * the pig still and turns the fire key into a detonator, and a charge lying at
@@ -965,7 +970,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     },
     parked: (pig) => parkedShot(pig) !== null,
     parkedShot,
-    live: () => flying.filter((one) => !one.doused).length,
+    live: () => flying.length,
     thrown: () => flying.filter((one) => !one.doused && !isPlanted(one.skill)).length,
     all: () => flying,
     at: () => flying.map((one) => ({ x: one.x, y: one.y, z: one.z, fuse: one.fuse })),
