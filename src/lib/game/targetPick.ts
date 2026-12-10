@@ -88,10 +88,21 @@ export interface EnemyList {
   skip: FieldPig['id'] | null
 }
 
+/**
+ * The pig a laid charge set aside, `[ai+0x3C8]` (written 0x446297,
+ * lib/game/chargeArm.ts), or null for none: every enemy test of the
+ * controller skips it, until the reset of a fresh think clears it
+ * (0x444582) — after that reset has built the enemy list with it
+ * (0x4444BA, 0x44A824).
+ */
+export type Aside = FieldPig['id'] | null
+
 /** Whether `pig` is an enemy of `me` for every loop here (e.g.
- * 0x448FBE..0x448FF4): on another side and not hidden. The field holds only
- * pigs alive on the map, so the exe's states 8 and 1 are not in it. */
-const isEnemy = (pig: FieldPig, me: FieldPig): boolean => pig.side !== me.side && !pig.hidden
+ * 0x448FBE..0x448FF4): on another side, not hidden and not the pig set aside
+ * (0x448FE9). The field holds only pigs alive on the map, so the exe's states
+ * 8 and 1 are not in it. */
+export const isEnemy = (pig: FieldPig, me: FieldPig, aside: Aside): boolean =>
+  pig.side !== me.side && !pig.hidden && pig.id !== aside
 
 /** A friend of `me` for the medics (0x4497CC..0x4497FA): its own side, not
  * itself, not in a vehicle or a building. */
@@ -105,9 +116,9 @@ const isFriend = (pig: FieldPig, me: FieldPig): boolean =>
  * at exactly the same flat distance was not read; this one keeps the pig
  * list's.
  */
-export function enemyList(field: readonly FieldPig[], me: FieldPig): EnemyList {
+export function enemyList(field: readonly FieldPig[], me: FieldPig, aside: Aside): EnemyList {
   const entries = field
-    .filter((pig) => isEnemy(pig, me))
+    .filter((pig) => isEnemy(pig, me, aside))
     .slice(0, LIST_ROOM)
     .map((pig) => ({ pig, key: flat(pig, me) }))
     .sort((a, b) => a.key - b.key)
@@ -162,6 +173,8 @@ export interface PickAsk {
   /** The picker's second argument: set, the head is the answer whatever
    * else holds (0x449024, 0x441A70 passes 0, 0x44190B passes 1). */
   head: boolean
+  /** The pig a laid charge set aside (`Aside`). */
+  aside: Aside
 }
 
 /** Stage 3's kit test (0x449062..0x44909C): a slot with an amount holding a
@@ -201,12 +214,12 @@ const percent = (pig: FieldPig): number =>
  * (0x449BA0..0x449BC5), so a later equal is taken only when it is nearer than
  * every tie seen before it.
  */
-const mostDamage = (field: readonly FieldPig[], me: FieldPig): FieldPig | null => {
+const mostDamage = (field: readonly FieldPig[], me: FieldPig, aside: Aside): FieldPig | null => {
   let best = 0
   let near = 0xffff
   let pick: FieldPig | null = null
   for (const pig of field) {
-    if (!isEnemy(pig, me)) continue
+    if (!isEnemy(pig, me, aside)) continue
     if (pig.dealt > best) {
       best = pig.dealt
       pick = pig
@@ -227,12 +240,12 @@ const mostDamage = (field: readonly FieldPig[], me: FieldPig): FieldPig | null =
  * distance moves only when it is the nearer — so a later equal wins only
  * when nearer than that (0x44961C..0x449657).
  */
-const healthiest = (field: readonly FieldPig[], me: FieldPig): FieldPig | null => {
+const healthiest = (field: readonly FieldPig[], me: FieldPig, aside: Aside): FieldPig | null => {
   let best = 0
   let near = 0xffff
   let pick: FieldPig | null = null
   for (const pig of field) {
-    if (!isEnemy(pig, me)) continue
+    if (!isEnemy(pig, me, aside)) continue
     if (pig.health > best) {
       best = pig.health
       pick = pig
@@ -270,7 +283,7 @@ const nearest = (
 
 /** Stage 4, the rank switch (bytes 0x449568, dwords 0x449544). */
 const byRank = (ask: PickAsk): Pick | null => {
-  const { field, me, list, players } = ask
+  const { field, me, list, players, aside } = ask
   const head = (why: string): Pick | null =>
     list.entries[0] ? { target: list.entries[0], why } : null
   const rank = me.rank
@@ -280,7 +293,7 @@ const byRank = (ask: PickAsk): Pick | null => {
   // player (0x4495A8..0x4495BC), the healthiest in one.
   if (rank >= 1 && rank <= 3) {
     if (players > 1) return head(`rank ${rank}: the head (0x4495B7)`)
-    const pick = healthiest(field, me)
+    const pick = healthiest(field, me, aside)
     return pick ? { target: pick, why: `rank ${rank}: the healthiest (0x44962A)` } : null
   }
   // 4 COMMANDO: 0x449970 — the most kills, the first on a tie
@@ -289,13 +302,13 @@ const byRank = (ask: PickAsk): Pick | null => {
     let best = 0
     let pick: FieldPig | null = null
     for (const pig of field) {
-      if (isEnemy(pig, me) && pig.kills > best) {
+      if (isEnemy(pig, me, aside) && pig.kills > best) {
         best = pig.kills
         pick = pig
       }
     }
     if (pick) return { target: pick, why: 'rank 4: the most kills (0x4499CA)' }
-    const dealt = mostDamage(field, me)
+    const dealt = mostDamage(field, me, aside)
     return dealt ? { target: dealt, why: 'rank 4: the most damage dealt (0x449B40)' } : null
   }
   // 5..7 the engineers: 0x449740 — 0x449B10 with 13, 12, 11, then the head.
@@ -310,9 +323,9 @@ const byRank = (ask: PickAsk): Pick | null => {
   // the first enemy of the pig list, because the running best is compared
   // against the pig's own address on that path (0x449702..0x449708).
   if (rank === 9 || rank === 10) {
-    const weak = nearest(field, me, (pig) => isEnemy(pig, me) && pig.health < WEAK_BELOW)
+    const weak = nearest(field, me, (pig) => isEnemy(pig, me, aside) && pig.health < WEAK_BELOW)
     if (weak) return { target: weak, why: `rank ${rank}: the nearest under 30 points (0x4496FC)` }
-    const first = field.find((pig) => isEnemy(pig, me)) ?? null
+    const first = field.find((pig) => isEnemy(pig, me, aside)) ?? null
     return first ? { target: first, why: `rank ${rank}: the first enemy listed (0x449724)` } : null
   }
   // 11..13 the medics: 0x4497A0.
@@ -321,14 +334,14 @@ const byRank = (ask: PickAsk): Pick | null => {
     if (poisoned) return { target: poisoned, why: `rank ${rank}: a poisoned friend (0x449820)` }
     const hurt = nearest(field, me, (pig) => isFriend(pig, me) && percent(pig) <= FRIEND_WOUNDED)
     if (hurt) return { target: hurt, why: `rank ${rank}: a friend at 60% or less (0x4498B9)` }
-    const wounded = nearest(field, me, (pig) => isEnemy(pig, me) && percent(pig) <= ENEMY_WOUNDED)
+    const wounded = nearest(field, me, (pig) => isEnemy(pig, me, aside) && percent(pig) <= ENEMY_WOUNDED)
     if (wounded) return { target: wounded, why: `rank ${rank}: an enemy at 50% or less (0x449935)` }
     return head(`rank ${rank}: the head (0x44994E)`)
   }
   // 14..16 the heroes: 0x449A00 looks for an enemy near a wounded friend but
   // stores a register its loop has left empty (0x449AD4), so 0x449B40 decides.
   if (rank >= 14 && rank <= 16) {
-    const dealt = mostDamage(field, me)
+    const dealt = mostDamage(field, me, aside)
     return dealt ? { target: dealt, why: `rank ${rank}: the most damage dealt (0x449AF9)` } : null
   }
   // Above 16 the switch has no case (0x449355).
@@ -340,11 +353,11 @@ const byRank = (ask: PickAsk): Pick | null => {
  * when no stage gives a pig: no enemy left.
  */
 export function pickTarget(ask: PickAsk): Pick | null {
-  const { field, me, list } = ask
+  const { field, me, list, aside } = ask
   const head = list.entries[0] ?? null
   // Stage 1 (0x448F95..0x449022 → 0x449480).
   const inPillbox = me.inside !== null && me.inside.mount === 'building' && me.inside.kind === PILLBOX
-  const close = field.some((pig) => isEnemy(pig, me) && exeDistance(me, pig) < NEAR_RANGE)
+  const close = field.some((pig) => isEnemy(pig, me, aside) && exeDistance(me, pig) < NEAR_RANGE)
   if (ask.head || inPillbox || close) {
     if (head === null) return null
     const why = ask.head
@@ -359,7 +372,7 @@ export function pickTarget(ask: PickAsk): Pick | null {
     field,
     me,
     (pig) =>
-      isEnemy(pig, me) &&
+      isEnemy(pig, me, aside) &&
       pig.inside !== null &&
       (pig.inside.mount === 'vehicle' || pig.inside.kind !== SHELTER)
   )
@@ -369,7 +382,7 @@ export function pickTarget(ask: PickAsk): Pick | null {
     let best = 1
     let pick: FieldPig | null = null
     for (const pig of field) {
-      if (!isEnemy(pig, me)) continue
+      if (!isEnemy(pig, me, aside)) continue
       const n = crowd(field, me, pig)
       if (n > best) {
         best = n

@@ -65,6 +65,7 @@ const price = (
     picked: null,
     centre: false,
     word: null,
+    aside: null,
     ...over
   }).price
 
@@ -97,7 +98,8 @@ test('R4: ESTU’s opening — the near GRUNT takes the rifle, the far two lob',
       players: 1,
       picked: null,
       centre: false,
-      word: null
+      word: null,
+      aside: null
     }).price
   }
   // rec 1 at d = 3642: the RIFLE 640 + 1000 (within 4096, 0x442D00) = 1640,
@@ -216,6 +218,10 @@ test('R4: the TRANQUILLISER DART’s +250 for exactly one enemy in sight', { tag
   const seen = pig({ id: 4, side: 0, z: -9000 })
   expect(price(18, me, target, { field: [me, target, hiding] })).toBe(640 + 250)
   expect(price(18, me, target, { field: [me, target, seen] })).toBe(640)
+  // #439 R3: the pig a laid charge set aside is not counted either.
+  // exe: ai/scorer.md § Kind 1, 0x442A3E — not `[ai+0x3C8]`, written by the
+  // charge arm (0x446297).
+  expect(price(18, me, target, { field: [me, target, seen], aside: seen.id })).toBe(640 + 250)
 })
 
 test('R4: the airbursts are held until round 15 in the campaign, unless just picked up', { tag: '@nodata' }, () => {

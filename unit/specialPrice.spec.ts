@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test'
 
 import type { FieldPig } from '../src/lib/game/ai'
 import type { CrateSpot } from '../src/lib/game/lister'
-import { CHARGE_PROBE, chargeDamage, priceSpecial, spotRange } from '../src/lib/game/specialPrice'
+import { CHARGE_PROBE, chargeDamage, isCharge, priceCharge, priceSpecial, spotRange } from '../src/lib/game/specialPrice'
 import type { GunSpot, SpecialAsk, SpecialPrice } from '../src/lib/game/specialPrice'
 import { SKILL } from '../src/lib/game/skills'
 import { fieldPig } from './scorerPig'
@@ -326,4 +326,18 @@ test('R6: just picked up is 5000 more, but a jetpack with no spot stays 0', { ta
   // 50: none with no spot (0x443DFE..0x443E09); with one, +5000.
   expect(price({ skill: JETPACK, picked: JETPACK })).toBe(0)
   expect(price({ skill: JETPACK, picked: JETPACK, buildings: [gun(8192)] })).toBe(6048 + 5000)
+})
+
+test('#439: the think asks the charges’ price alone, the same as the whole case', { tag: '@nodata' }, () => {
+  // exe: ai/scorer-kind-2000.md § Case 1 (0x443710..0x4437DE) and the end of
+  // every case (0x443DE9..0x443E17): 35..38, the charges.
+  expect([34, MINE, AP_MINE, TNT, SUPER_TNT, JETPACK].map(isCharge)).toEqual([false, true, true, true, true, false])
+  for (const skill of [MINE, AP_MINE, TNT, SUPER_TNT]) {
+    for (const picked of [null, skill]) {
+      const one = ask({ skill, target: TOUGH(2048), picked })
+      expect(priceCharge(one), `${skill} ${picked}`).toBe(priceSpecial(one).price)
+    }
+  }
+  expect(priceCharge(ask({ skill: MINE, target: TOUGH(512), picked: MINE }))).toBe(1625 + 5000)
+  expect(() => priceCharge(ask({ skill: JETPACK }))).toThrow(RangeError)
 })

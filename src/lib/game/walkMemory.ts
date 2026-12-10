@@ -13,6 +13,10 @@
 //   `Game::NextTurn` write (lib/game/game.ts), and the brain the take.
 // - `[ai+0x4FC]`, the turn's re-think count, and the place it last started
 //   from (`[ai+0x46C..0x470]`).
+// - `[ai+0x3C8]`, the pig a laid charge set aside: one per side, from the
+//   charge arm's write (0x446297, lib/game/chargeArm.ts) to the reset of the
+//   side's next fresh think, which builds its enemy list with it and only then
+//   clears it (0x4444BA, 0x444582) — so across a handover.
 //
 // Pure functions over plain state; the brain holds the state
 // (lib/game/grunt.ts).
@@ -31,9 +35,18 @@ export interface WalkMemory {
    * turns it had ended when it last did (`Fallback['ended']` as the engine
    * keeps it). */
   taken: Map<FieldPig['id'], number>
+  /** `[ai+0x3C8]` per side; absent is none. */
+  aside: Map<FieldPig['side'], FieldPig['id']>
 }
 
-export const createWalkMemory = (): WalkMemory => ({ aimed: new Map(), dealt: new Map(), taken: new Map() })
+export const createWalkMemory = (): WalkMemory => ({ aimed: new Map(), dealt: new Map(), taken: new Map(), aside: new Map() })
+
+/** **`[ai+0x3C8]`** of a side: the pig its last laid charge set aside, or
+ * null for none. */
+export function asideOf(memory: WalkMemory, side: FieldPig['side']): FieldPig['id'] | null {
+  const one = memory.aside.get(side)
+  return one === undefined ? null : one
+}
 
 /**
  * **`[pig+0x80]`**: the pig this one last dealt with, or null for no one.

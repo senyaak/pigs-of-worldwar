@@ -25,7 +25,8 @@ import type { Slot } from './inventory'
 import type { MountClass } from './mounts'
 import { projectileOf } from './projectile'
 import { tierOf } from './ranks'
-import { crowd, exeDistance } from './targetPick'
+import { crowd, exeDistance, isEnemy } from './targetPick'
+import type { Aside } from './targetPick'
 
 /** What a shot is priced with. */
 export interface ShotAsk {
@@ -54,6 +55,9 @@ export interface ShotAsk {
   /** The word 24 FREEZE's +450 reads, `[esp+0x80]`: the bearing an earlier
    * straight shot of the same listing left there, or null when none has. */
   word: number | null
+  /** The pig a laid charge set aside, `[ai+0x3C8]` (lib/game/targetPick.ts,
+   * `Aside`), which 18's count skips. */
+  aside: Aside
 }
 
 /** A shot priced, and the bearing a straight shot on foot leaves in
@@ -127,12 +131,12 @@ const bearingAndPitch = (me: FieldPig, target: FieldPig): { bearing: number; pit
 /**
  * **18 TRANQUILLISER DART's count** (0x442A05..0x442A6B): the pigs of the
  * list not dead, not of this side, not off the field, not hidden and not the
- * pig set aside by a laid charge — the enemy test of `ai/walk-choice.md`.
- * The pig list holds no dead pig and no pig off the field; no charge sets one
- * aside in the remake yet (`[ai+0x3C8]`, #439).
+ * pig set aside by a laid charge (0x442A3E) — the enemy test of
+ * `ai/walk-choice.md`. The pig list holds no dead pig and no pig off the
+ * field.
  */
-const enemiesInSight = (field: readonly FieldPig[], me: FieldPig): number =>
-  field.filter((pig) => pig.side !== me.side && !pig.hidden).length
+const enemiesInSight = (field: readonly FieldPig[], me: FieldPig, aside: Aside): number =>
+  field.filter((pig) => isEnemy(pig, me, aside)).length
 
 /** **0x447940**'s price (0x447940..0x447A37): with the target's feet down
  * and its class not 4 and under 14, `(4 − step) × 525` when the probe finds,
@@ -171,7 +175,7 @@ export function priceShot(ask: ShotAsk): ShotPrice {
     } else if (skill === 46 && d < 0xe00) price += 1000
   }
   // 18: exactly one enemy in sight, +250 (0x442A5E..0x442A63).
-  if (skill === 18 && enemiesInSight(ask.field, me) === 1) price += 250
+  if (skill === 18 && enemiesInSight(ask.field, me, ask.aside) === 1) price += 250
   // 0x447640: n = 1 + E − F round the target; a lob gains 1000 × (E − F)
   // (0x447803, 0x447891), and a straight gun of 6..18 with n ≤ 0 gets +1000
   // (0x442A9B..0x442AA5).

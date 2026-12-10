@@ -1,0 +1,77 @@
+// PHASE 002 (domain) — `[game+0x519]`, a planted charge's wait
+// (lib/game/battle/state.ts, `chargeWait`): raised with the clock's cut,
+// lowered with the turn. The computer's charge arm stands while it is up
+// (lib/game/chargeArm.ts). Pure, no Electron: the fire button over a stub
+// battle whose press always goes off.
+
+import { expect, test } from '@playwright/test'
+
+import type { BattleCore } from '../src/lib/game/battle/core'
+import { fireButton } from '../src/lib/game/battle/firing'
+import type { BattleState } from '../src/lib/game/battle/state'
+import { ClockHold } from '../src/lib/game/clockHold'
+import type { Pig } from '../src/lib/game/game'
+import { HandRow } from '../src/lib/game/handRow'
+import { SKILL } from '../src/lib/game/skills'
+
+const MINE = 35
+const SUPER_TNT = 38
+
+/** A turn begun, nothing used: the state's fields the fire button writes. */
+const fresh = (): BattleState =>
+  ({
+    struck: false,
+    holding: null,
+    clockHold: ClockHold.Down,
+    press: null,
+    handRow: HandRow.Thrown,
+    weaponUses: 0,
+    spent: false,
+    minesLaid: 0,
+    chargeWait: false
+  }) as unknown as BattleState
+
+/** Presses FIRE with `skill` in hand on a battle whose press goes off; the
+ * seconds the clock was cut to, if it was. */
+const press = (state: BattleState, skill: number): number | null => {
+  let hurried: number | null = null
+  const core = {
+    game: { hurryTurn: (seconds: number) => (hurried = seconds) },
+    grenades: { parked: () => false },
+    jetpack: { bailable: () => false, worn: () => true },
+    guided: { live: () => false },
+    emit: () => {},
+    attack: { swallow: () => {}, begin: () => 'used' },
+    state,
+    drowning: { soaked: () => 0 },
+    skipLadder: { used: () => {} }
+  } as unknown as BattleCore
+  fireButton(core, { id: 1, holding: skill } as unknown as Pig)
+  return hurried
+}
+
+test('#439: a TNT or a SUPER TNT planted raises the wait with the clock’s cut', { tag: '@nodata' }, () => {
+  // exe: turns/kept-turn.md § `[game+0x519]` — the arm that cuts the turn's
+  // clock to the record's wait (0x4945C9..0x4945F7) raises it (0x494627).
+  for (const skill of [SKILL.TNT, SUPER_TNT]) {
+    const state = fresh()
+    expect(press(state, skill), `${skill}`).toBe(4)
+    expect(state.chargeWait, `${skill}`).toBe(true)
+  }
+})
+
+test('#439: a first mine, a shot or a heal leaves it down; the mine whose wait is forced raises it', { tag: '@nodata' }, () => {
+  // exe: 0x494627 is written in the waiting arm alone: a press that cuts no
+  // clock leaves the byte as it was.
+  for (const skill of [SKILL.RIFLE, SKILL.HEALING_HANDS, MINE]) {
+    const state = fresh()
+    press(state, skill)
+    expect(state.chargeWait, `${skill}`).toBe(false)
+  }
+  // The second mine of a turn is the one whose wait is forced (play's
+  // budget, lib/game/spend.ts `MINE_HURRY_SECONDS`): the same arm.
+  const state = fresh()
+  press(state, MINE)
+  expect(press(state, MINE)).toBe(5)
+  expect(state.chargeWait).toBe(true)
+})

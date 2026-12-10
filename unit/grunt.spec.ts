@@ -101,9 +101,9 @@ const world = (over: {
    * hurts them. */
   friendCeiling?: number
   previous?: 'done' | 'blocked' | null
-  route?: AiWorld['route']
   thrown?: AiWorld['thrown']
-  planted?: AiWorld['planted']
+  /** `[game+0x519]`: a planted charge's wait, down unless a test raises it. */
+  chargeWait?: boolean
   crates?: AiWorld['crates']
   wet?: AiWorld['wet']
   swimming?: boolean
@@ -142,8 +142,6 @@ const world = (over: {
 }): AiWorld => {
   const patches = over.patches ?? WALK_PATCH
   const at = over.at ?? { x: 0, z: 0 }
-  // An open field unless a test says otherwise: the route is the goal.
-  const legs = over.route ?? ((to: { x: number; z: number }) => [to])
   // Every pig named, the way the battle names them, and the PIG LIST the
   // target pick walks (lib/game/targetPick.ts): the acting pig, its friends,
   // then its foes, each a grunt at full health on foot.
@@ -210,7 +208,6 @@ const world = (over: {
     ...friends.map((one) => ({ ...listed(one, 0), maxHealth: over.friendCeiling ?? one.health })),
     ...foes.map((one) => listed(one, 1))
   ],
-  route: legs,
   groundAt: () => 0,
   wet: over.wet ?? (() => false),
   swimming: over.swimming ?? false,
@@ -228,7 +225,7 @@ const world = (over: {
   // No box stands on the field: a gun line meets only the pigs (lib/game/gunLine.ts).
   solids: () => over.solids ?? [],
   thrown: over.thrown ?? null,
-  planted: over.planted ?? null,
+  chargeWait: over.chargeWait ?? false,
   crates: over.crates ?? [],
   pathField: { pigs: [], decoys: [], mines: [], loose: [] },
   mounts: (() => {
@@ -879,22 +876,6 @@ test('a SWIMMER with nothing to swim FOR makes for the shore like anybody', { ta
     world({ swims: true, swimming: true, wet: (_x, z) => z < 400, foes: [], carrying: [] })
   )
   expect(order).toEqual({ kind: 'walkTo', x: 0, z: 450 })
-})
-
-test('a charge planted at its feet: RUN out of the rim, then watch', { tag: '@nodata' }, () => {
-  const brain = createGruntBrain()
-  // Planted at our own feet, facing the foe (heading 0): the flee runs
-  // BACKWARDS, out of the rim.
-  const fleeing = brain.decide(
-    world({ carrying: [], holding: SKILL.TNT, foes: [foe({ z: 300 })], planted: { x: 0, z: 0 } })
-  )
-  expect(fleeing.kind).toBe('walkTo')
-  if (fleeing.kind !== 'walkTo') return
-  expect(fleeing.z).toBeLessThan(-1000)
-  // …and far enough out, it just watches the show.
-  expect(
-    brain.decide(world({ carrying: [], holding: SKILL.TNT, planted: { x: 0, z: 2000 } }))
-  ).toEqual({ kind: 'watch' })
 })
 
 test('blocked in range: shoot from where it stands', { tag: '@nodata' }, () => {
@@ -1835,4 +1816,131 @@ test('#530 R1: carried 5120 or more, a medic’s re-think keeps the friend it wa
     [Kind.Stand, SKILL.HEALING_HANDS, 0, 1000],
     [Kind.Stand, SKILL.MEDIC_DART, 0, 1000]
   ])
+})
+
+// **#439: A MINE OR A CHARGE, kind 0x2000's arm 0x446010** (lib/game/chargeArm.ts).
+
+/**
+ * A GRUNT at the origin with one TNT and nothing else, a foe 3000 up +z: the
+ * picker's head, within 4144 (lib/game/targetPick.ts). The walk's patch is on
+ * unless a test plays the shipped core; the map's cells open, so the step
+ * back finds the tile behind it open.
+ */
+const LAYER = {
+  carrying: [{ skill: SKILL.TNT, amount: 1 }],
+  foes: [foe({ z: 3000 })],
+  cells: OPEN_CELLS
+}
+
+/** Where the walk to lay left the pig: 340 short of the foe. */
+const LAID_AT = { x: 0, z: 3000 - 340 }
+
+/** A brain that has walked up to the foe, taken the TNT and pressed FIRE. */
+const layingBy = (over: Parameters<typeof world>[0] = {}): ReturnType<typeof createGruntBrain> => {
+  const brain = createGruntBrain()
+  expect(brain.decide(world({ ...LAYER, ...over })).kind).toBe('walkPath')
+  const there = { ...LAYER, ...over, at: LAID_AT }
+  expect(brain.decide(world(there))).toEqual({ kind: 'hold', skill: SKILL.TNT })
+  expect(brain.decide(world({ ...there, holding: SKILL.TNT }))).toEqual({ kind: 'fire' })
+  expect(brain.explain?.()?.rung).toBe('lay')
+  return brain
+}
+
+test('#439: the think prices a charge as the scorer does, and it is the plan', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  brain.decide(world(LAYER))
+  // exe: ai/scorer-kind-2000.md § Case 1, 0x443710..0x4437DE — 37 TNT's row
+  // 6400 / 4, − 15 × (3000 / 512), + 50 × (class 0 + 20), + 1500 as 6400
+  // raw kills a foe of 50 points.
+  expect(brain.explain?.()?.candidates.map((one) => [one.kind, one.skill, one.price])).toEqual([
+    [Kind.Special, SKILL.TNT, 1600 - 15 * 5 + 1000 + 1500]
+  ])
+})
+
+test('#439 R1: WHEN nothing is laid THEN the pig walks to the target with radius 340', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x446010 — no point (bit 3) on a
+  // charge's record, so the goal is the target (0x4460EF..0x446165); the walk
+  // 0x444920 with radius 0x154 (0x446242).
+  const order = createGruntBrain().decide(world(LAYER))
+  expect(walkEnd(order)).toEqual({ end: { x: 0, z: 3000 }, radius: 340 })
+})
+
+test('#439 R1: the shipped core refuses the walk, and the plan is dropped for the next', { tag: '@nodata' }, () => {
+  // exe: ai/aim-flight-awake.md § A charge: never, on the PC — the walk
+  // answers −2 (ai/walk/refusal.md), the arm hands it back (0x4463D5) and
+  // the turn drops the plan (0x4416E4): the computer never lays one.
+  const brain = createGruntBrain()
+  expect(brain.decide(world({ ...LAYER, patches: SHIPPED_PATCHES }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('lay-no-path')
+})
+
+test('#439 R2: WHEN it is there THEN it takes the charge in hand and presses FIRE', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x446010 — the skill asked for
+  // while another is in hand (0x446342..0x446361), then `Pig::MayAct` and
+  // FIRE (0x446364..0x446392).
+  layingBy()
+})
+
+test('#439 R2: while it may not act it presses nothing', { tag: '@nodata' }, () => {
+  // exe: 0x446367..0x44636E — no `Pig::MayAct`, −1: no input, the plan kept.
+  const brain = createGruntBrain()
+  brain.decide(world(LAYER))
+  const there = { ...LAYER, at: LAID_AT, holding: SKILL.TNT }
+  expect(brain.decide(world({ ...there, mayAct: false }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('lay-stand')
+  expect(brain.decide(world(there))).toEqual({ kind: 'fire' })
+})
+
+test('#439 R3: WHEN it is within 3072 of the goal THEN it steps back', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x446010 — bit 2 set with the press
+  // (0x446392); under 0xC00 of the goal (0x446260) the step back with 1
+  // (0x44626C): BACK with the tile 768 behind open (0x44AADB..0x44AC04).
+  const brain = layingBy()
+  const after = { ...LAYER, at: LAID_AT, holding: SKILL.TNT }
+  expect(brain.decide(world(after))).toEqual({ kind: 'stepBack', turn: 0 })
+  expect(brain.explain?.()?.rung).toBe('lay-step-back')
+  // One unit inside 3072 still steps back.
+  expect(brain.decide(world({ ...after, at: { x: 0, z: 3000 - 0xc00 + 1 } }))).toEqual({ kind: 'stepBack', turn: 0 })
+})
+
+test('#439 R3: with the tile behind shut the step back turns too, the way the coin chose', { tag: '@nodata' }, () => {
+  // exe: the step back, 0x44ABFE..0x44AC04 — BACK with `[ai+0x504]`, 4 LEFT
+  // on an even `rand`, 8 RIGHT on an odd one (0x444481..0x4444A0). Facing +z
+  // at z 2660 (row 37), the tile 768 behind is row 35.
+  const shut: MapCells = { flags: (_tx, tz) => (tz === 35 ? 0x80 : 0), height: () => 0 }
+  for (const [roll, turn] of [[0, -1], [0.75, 1]] as const) {
+    const brain = layingBy({ cells: shut })
+    expect(brain.decide(world({ ...LAYER, cells: shut, at: LAID_AT, holding: SKILL.TNT, roll: () => roll }))).toEqual({
+      kind: 'stepBack',
+      turn
+    })
+  }
+})
+
+test('#439 R3: farther, with the charge’s wait running, it stands', { tag: '@nodata' }, () => {
+  // exe: 0x446275..0x446287 — `[game+0x519]` up (turns/kept-turn.md §
+  // `[game+0x519]`): 0, no input, the plan kept.
+  const brain = layingBy()
+  const off = { ...LAYER, at: { x: 0, z: 3000 - 0xc00 }, holding: SKILL.TNT, chargeWait: true }
+  expect(brain.decide(world(off))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('lay-stand')
+})
+
+test('#439 R3: farther with no wait, it sets the target aside, takes the head and thinks again with 0x2043', { tag: '@nodata' }, () => {
+  // exe: 0x446289..0x4462AD — `[ai+0x3C8]` = the target, the picker's head
+  // 0x448F70(pig, 1), a re-think with 0x2043: the shots, blows, crates and
+  // the special kit on it. A second foe 6000 down +x.
+  const two = { ...LAYER, foes: [foe({ z: 3000 }), foe({ x: 6000, z: 0 })] }
+  const brain = layingBy(two)
+  expect(brain.decide(world({ ...two, at: { x: 0, z: 3000 - 0xc00 }, holding: SKILL.TNT }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('lay-rethink')
+  // The head is the foe it laid at: the list the turn's think built.
+  expect(listedAt(brain)).toEqual([[Kind.Special, SKILL.TNT, 0, 3000]])
+  // exe: ai/walk-choice.md § The opening target — the side's next fresh
+  // think builds its enemy list with `[ai+0x3C8]` still set (0x4444BA) and
+  // only then clears it (0x444582): the foe set aside is not in it, and the
+  // head is the other.
+  brain.reset()
+  brain.decide(world(two))
+  expect(listedAt(brain)).toEqual([[Kind.Special, SKILL.TNT, 6000, 0]])
 })
