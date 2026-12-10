@@ -351,10 +351,12 @@ What the prices above make of a computer pig's turn in a building
   35..38 [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439), 50
   [#440](https://github.com/senyaak/pigs-of-worldwar/issues/440), 34 and
   57..59 [#687](https://github.com/senyaak/pigs-of-worldwar/issues/687), and
-  51 with its walk to the target (0x445EAB). What the price reads that the
-  brain is not told yet goes with them: the campaign's second lap (the remake
-  has none), the air-call flag ([turns.md](turns.md)), the jetpack's flight
-  this think, and 34's aim point, the middle of the target's group
+  51 with its walk to the target (0x445EAB,
+  [#976](https://github.com/senyaak/pigs-of-worldwar/issues/976)). What the
+  price reads that the brain is not told yet goes with them: the campaign's
+  second lap (the remake has none), the air-call flag
+  ([turns.md](turns.md)), the jetpack's flight this think, and 34's aim point,
+  the middle of the target's group
   ([#830](https://github.com/senyaak/pigs-of-worldwar/issues/830)).
 
 ## The throw

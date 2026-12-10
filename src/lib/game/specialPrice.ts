@@ -21,7 +21,7 @@
 //
 // The think does not ask this yet (lib/game/plan.ts): a kept plan of kind
 // 0x2000 needs its arm, and none is built — the charges' walk #439, the
-// jetpack's #440, 34 and 57..59's targeting view #687, and SUICIDE's walk.
+// jetpack's #440, 34 and 57..59's targeting view #687, and SUICIDE's walk #976.
 //
 // Pure: the pig, its target, the field and the game's few flags in, a price
 // and the plan's point out.

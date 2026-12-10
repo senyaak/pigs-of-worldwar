@@ -16,7 +16,7 @@
 // the target once more until its build (#594), and the special kit, whose
 // price is lib/game/specialPrice.ts, until its arms are built, each skill
 // asked here with its own arm (35..38 #439, 50 #440, 34 and 57..59 #687,
-// 51's walk).
+// 51's walk #976).
 
 import type { AiWorld, Candidate, FieldPig } from './ai'
 import type { MountFact } from './ai'

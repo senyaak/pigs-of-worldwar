@@ -38,6 +38,7 @@ freezes the pig it hits now
 level) is still not built, so blowing yourself up moves nothing but the shake —
 one row of `chase.ts`'s table the day it is wanted. And the AI never picks
 skill 51: it is kind 0x2000's, which the remake prices as the exe's scorer
-does (`lib/game/specialPrice.ts`) but does not ask until SUICIDE's arm, the
-walk to the target, is built; on the PC that walk is refused, so the exe's
+does (`lib/game/specialPrice.ts`) but does not ask until SUICIDE's arm
+(senyaak/pigs-of-worldwar#976), the walk to the target, is built; on the PC
+that walk is refused, so the exe's
 computer never blows itself up either (`weapons/suicide.md`).
