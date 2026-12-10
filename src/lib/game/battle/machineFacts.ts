@@ -28,6 +28,10 @@ const TILE_HALF = 256
  * (lib/game/mines.ts). */
 const MINE_BIT = 0x40
 
+/** What the battle clock's sum of steps may fall short of a whole hundredth
+ * by in floating point (`state.clock`). */
+const CLOCK_SLACK = 1e-6
+
 /** 64 BINOCULARS in hand, which `Pig::MayAct` refuses as it refuses an
  * empty hand (`[pig+0x2F4]` 0x40, 0x467A49). */
 const BINOCULARS = 64
@@ -211,6 +215,14 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
         .map(seen),
       swimming: state.loco.swimming,
       swims: !drowns(acting.pigClass),
+      // The jetpack's hold on the acting pig, the pack or its canopy
+      // (lib/game/jetpack.ts).
+      jet: (() => {
+        const pilot = core.jetpack.state().pilot
+        return pilot === null || pilot.pig !== acting.id ? null : pilot.phase
+      })(),
+      // Whole hundredths: the exe's clock counts them (`scale/frame-rate.md`).
+      clock: Math.floor(state.clock + CLOCK_SLACK),
       players: game.playerCount,
       // The machine's own shot its second press can set off — the parked
       // one, measured where IT is (0x449E94..0x449EFC), not the camera's

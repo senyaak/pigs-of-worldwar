@@ -44,6 +44,7 @@ import { SKILL } from '../skills'
 import { airlift } from '../specialOps'
 import type { SkipLadder } from '../skipLadder'
 import { walkGrantFor } from '../walkGrant'
+import { outByDeath } from './bodies'
 import { askDoor } from './doors'
 import { createState } from './state'
 import type { BattleState } from './state'
@@ -133,7 +134,7 @@ export function createCore(parts: BattleParts): BattleCore {
         withPigs(
           scenery.obstacles,
           everyone()
-            .filter((pig) => pig !== leaving && indoors.inside(pig) === null)
+            .filter((pig) => pig !== leaving && indoors.inside(pig) === null && !outByDeath(parts)(pig))
             .map((pig) => ({ ...pig.position }))
         ),
       anim,

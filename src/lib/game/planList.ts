@@ -103,14 +103,18 @@ export function crtSort(list: Entry[]): void {
 /**
  * **The list a think makes**: each deed priced in the lister's order, the
  * ones above 0 kept until sixteen are (the count refuses a record before it
- * is priced, 0x4423D5), then sorted (0x441980).
+ * is priced, 0x4423D5), then sorted (0x441980). The scorer prices a record
+ * and may write into it — the spot search of kind 0x2000 its point and, in a
+ * game of several players, its crate (0x443979..0x443DA6) — so a price comes
+ * back as a number or as the record rewritten with its price.
  */
-export function listPlans(deeds: readonly Deed[], price: (deed: Deed) => number): Entry[] {
+export function listPlans(deeds: readonly Deed[], price: (deed: Deed) => number | Entry): Entry[] {
   const list: Entry[] = []
   for (const deed of deeds) {
     if (list.length >= LIST_ROOM) break
     const priced = price(deed)
-    if (priced > 0) list.push({ deed, price: priced })
+    const entry = typeof priced === 'number' ? { deed, price: priced } : priced
+    if (entry.price > 0) list.push(entry)
   }
   crtSort(list)
   return list

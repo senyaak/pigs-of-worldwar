@@ -20,7 +20,9 @@
 //      its face, strike;
 //      after a heal by hand, the step back and the re-think
 //      (lib/game/healArm.ts); a mine or a charge, its walk, its press and the
-//      step back after it (lib/game/chargeArm.ts).
+//      step back after it (lib/game/chargeArm.ts); the jetpack, its walk to
+//      the take-off, the flight, the let-go and the canopy's steering
+//      (lib/game/jetpackArm.ts).
 //   3. a friend on a GUN's firing line — step aside instead of shooting
 //      through him.
 //   4. the aim, once a plan: a GUN's line tested (lib/game/gunLine.ts), a
@@ -59,6 +61,8 @@ import { bearingTo, leaveWalk } from './leaveWalk'
 import { AGAIN_MASK, targetWalk } from './targetArm'
 import { crateWalk } from './crateWalk'
 import { chargeGoal, chargeStep } from './chargeArm'
+import { JET_PITCH, LANDED_MASK, freshJetMemory, jetStep, keysOf } from './jetpackArm'
+import type { JetAsk, JetMemory } from './jetpackArm'
 import { pigKeep } from './pathSearch'
 import { isCharge } from './specialPrice'
 import { GAUGE_FULL } from './gauge'
@@ -235,6 +239,18 @@ export function createGruntBrain(): Brain {
    * one, off its own stream, and holds it to the next: the same coin for the
    * same span, with no draw where nothing reads it. */
   let coin: TurnBit | null = null
+  /** `[ai+0x4EC]`: the jetpack's walk is behind its take-off, there or with no
+   * path (0x4468E8, 0x446901); `[ai+0x51C]`: the pig has flown this think
+   * (0x446BD1). Both cleared only by a fresh reset (0x44455E, 0x444564): the
+   * turn's first think, or a re-think with no target. */
+  let jetTook = false
+  let flown = false
+  /** The jetpack arm's stamp, distance and height, which every reset puts back
+   * (lib/game/jetpackArm.ts, `freshJetMemory`). */
+  let jet: JetMemory = freshJetMemory()
+  /** The take-off's fire handed to the hands: carried out to its end it has
+   * pressed FIRE, `[ai+0x45C]` = 1 and `[ai+0x51C]` = 1 (0x446BC6..0x446BD1). */
+  let launching = false
   /** **WHOM THE TURN IS FOR** (lib/game/targetPick.ts): the enemy list built
    * at the turn's first think, and the target `[ai+0x3C4]`. Held to the
    * handover; the give-up moves it down the list. */
@@ -303,6 +319,16 @@ export function createGruntBrain(): Brain {
           fired = true
         }
         shooting = null
+      }
+      // …and the jetpack's take-off carried out to its end: its FIRE
+      // (0x446BC6..0x446BD1). A fire cut short pressed nothing.
+      if (launching) {
+        if (world.previous === 'done') {
+          presses = 1
+          flown = true
+          fired = true
+        }
+        launching = false
       }
 
       // IN THE WATER a non-swimmer has exactly one thought: THE SHORE.
@@ -381,6 +407,7 @@ export function createGruntBrain(): Brain {
         ashore = false
         coin = null
         stamped = false
+        jet = freshJetMemory()
         return listed(mask)
       }
       /** The list-and-sort alone, with no reset and no count: the think
@@ -393,7 +420,8 @@ export function createGruntBrain(): Brain {
           mask: cratesOff ? mask & ~Kind.Crate : mask,
           picked: null,
           cratesCounted,
-          aside: asideOf(memory, self.side)
+          aside: asideOf(memory, self.side),
+          flown
         })
         cratesCounted = thinking.cratesCounted
         const sorted = thinking.list
@@ -466,6 +494,8 @@ export function createGruntBrain(): Brain {
         handed = false
         cratesCounted = 0
         exhausted = 0
+        jetTook = false
+        flown = false
         chosen = pickOff(enemies, false)
         if (chosen === null) {
           spent = true
@@ -770,6 +800,75 @@ export function createGruntBrain(): Brain {
         plan = rethink(AGAIN_MASK)
         freshEntry()
         return say('target-rethink', { kind: 'watch' })
+      }
+
+      // **50 JETPACK, kind 0x2000** (lib/game/jetpackArm.ts;
+      // `ai/jetpack-arm.md`): the walk to the point the scorer chose, radius
+      // 20 — on the PC refused, so the take-off from where the pig stands —
+      // the turn onto it and FIRE, the let-go, the canopy steered toward the
+      // point, and on landing the plan dropped or a re-think with 0xC3.
+      if (entry.deed.kind === Kind.Special && entry.deed.skill === SKILL.JETPACK) {
+        const point = entry.deed.point
+        // The scorer keeps a jetpack only with a spot, which writes the point
+        // (lib/game/specialPrice.ts, `priceJetpack`).
+        if (point === null) throw new Error('a jetpack plan carries no point')
+        const ask = (): JetAsk => ({
+          took: jetTook,
+          handed,
+          walked: armWalked,
+          presses,
+          flown,
+          me,
+          point,
+          ride: world.jet !== null,
+          aloft: world.jet !== null,
+          clock: world.clock,
+          holding: me.holding,
+          cells: world.cells()
+        })
+        let step = jetStep(ask(), jet)
+        if (step.kind === 'walk') {
+          armWalked = true
+          // The record's `+8` is the walk's `keep` (0x44688F): the target, or
+          // a crate the search rings nothing for (lib/game/crateWalk.ts).
+          const keep = entry.deed.target === null ? null : pigKeep(entry.deed.target)
+          const order = walkOrder(world, step.to, step.radius, keep, null)
+          if (order !== null) return say('walk-to-take-off', order)
+          // No path: straight on to the take-off, the same frame (0x4468DA).
+          jetTook = true
+          step = jetStep(ask(), jet)
+        }
+        if (step.kind === 'walk') throw new Error('the jetpack arm walks again past its walk')
+        if (step.kind === 'there') {
+          jetTook = true
+          return dropPlan('jet-there')
+        }
+        if (step.kind === 'drop') return dropPlan('jet-flown')
+        if (step.kind === 'launch') {
+          launching = true
+          const wait = !stamped
+          stamped = true
+          return say('take-off', {
+            kind: 'shoot',
+            aim: { bearing: step.bearing, pitch: JET_PITCH, charge: 0, skill: SKILL.JETPACK, aimed: false, mount: null },
+            wait
+          })
+        }
+        if (step.kind === 'fly') return say('jet-fly', { kind: 'keys', walk: 0, turn: 0 })
+        if (step.kind === 'letGo') {
+          presses = 2
+          return pressFire('jet-let-go', { kind: 'fire' })
+        }
+        if (step.kind === 'steer') return say('jet-steer', { kind: 'keys', ...keysOf(step.bit) })
+        if (step.kind === 'down') {
+          presses = 0
+          return say('jet-down', { kind: 'watch' })
+        }
+        // Down with the hand changed: a re-think with 0xC3 on the target. The
+        // skill just picked up it writes, `[ai+0x4E4]` (0x446B16), is #656's.
+        plan = rethink(LANDED_MASK)
+        freshEntry()
+        return say('jet-rethink', { kind: 'watch' })
       }
 
       const target = pigOf(entry)
@@ -1105,6 +1204,10 @@ export function createGruntBrain(): Brain {
       laid = false
       ashore = false
       coin = null
+      jetTook = false
+      flown = false
+      jet = freshJetMemory()
+      launching = false
       list = null
       chosen = null
       spent = false

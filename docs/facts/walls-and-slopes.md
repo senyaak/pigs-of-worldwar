@@ -36,6 +36,23 @@
   бок идёт и обход цели — не проход насквозь." That corrects "passes through"
   to "goes round"; it does not say the original stops.
 
+- `[exe]` **A dead pig is in a walker's way only until its dying starts.** The
+  walk's sweep takes its candidates off the map's grid and drops every body
+  with bit 0 of `[body+0x44]` (`movement/sweep.md` § The candidates,
+  0x406A3C..0x406A42). A death raises that bit on the way into the dying clip,
+  state 7 (`damage/dying-body.md`, 0x46F6EF..0x46F6F9), and again on the way
+  off the map, state 8 (`damage/remains.md`, 0x4682D5). So a corpse still
+  riding its blow (state 6) is gone round like a living pig, and once its
+  dying is on or over a pig walks straight across where it lay. The same
+  holds for the way out of a door and a carrier's eject. `outByDeath`
+  (`lib/game/battle/bodies.ts`) in `lib/game/battle/driving.ts`,
+  `lib/game/battle/doors.ts` and `lib/game/battle/core.ts`; spec
+  `e2e/002/dead-pig-walk.spec.ts`, on ESTU. While the clip plays nobody walks
+  (the battle watches the dying pig), so the spec walks across a finished
+  death. The BOOTS a land death leaves are a prop with a box of their own in
+  the exe (`damage/remains.md` § The boots' body), which this engine does not
+  keep yet ([#591](https://github.com/senyaak/pigs-of-worldwar/issues/591)).
+
 - `[exe]` **Landing on blocked ground answers to the full arrival speed.**
   Under 50 exe units a frame the pig is thrown out on the landing frame; at 50 or
   over it bounces off the wall material, 0.01 / 0.99 times its own pair, keeps

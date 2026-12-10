@@ -13,18 +13,28 @@ import type { Obstacle } from '../obstacles'
 import type { BattleCore } from './core'
 
 /**
+ * Whether this pig's DEATH has taken its body out of the physics: a corpse
+ * whose dying plays (state 7, bit 0 of `[body+0x44]` set on the way in,
+ * 0x46F6EF..0x46F6F9, `damage/dying-body.md`) and a pig gone from the map
+ * (state 8, 0x4682D5, `damage/remains.md`). A corpse still riding its blow
+ * (state 6) is in it, as a living pig is.
+ */
+export const outByDeath =
+  (core: Pick<BattleCore, 'corpses'>) =>
+  (pig: Pig): boolean =>
+    pig.gone || core.corpses.playingOut(pig)
+
+/**
  * Whether this pig's body is OUT of the physics, so no sweep finds it: the
  * candidates come from 0x406660, which drops every body with `[body+0x44] & 1`
  * (0x406A3C..0x406A42, `movement/sweep.md` § The candidates) — a pig inside a
  * mount (0x46A3F4, 0x46A0ED), the one driving or turning it among them, one
- * hidden under a disguise (0x47D3B0), a corpse whose dying plays (state 7, set
- * on the way in at 0x46F6F4) and a pig gone from the map (state 8, 0x4682D5).
- * A corpse still riding its blow is not out.
+ * hidden under a disguise (0x47D3B0), and a dead one (`outByDeath`).
  */
-export const outOfPhysics =
-  (core: BattleCore) =>
-  (pig: Pig): boolean =>
-    core.indoors.inside(pig) !== null || pig.hidden || pig.gone || core.corpses.playingOut(pig)
+export const outOfPhysics = (core: BattleCore): ((pig: Pig) => boolean) => {
+  const dead = outByDeath(core)
+  return (pig) => core.indoors.inside(pig) !== null || pig.hidden || dead(pig)
+}
 
 /**
  * The crates where they now are: each its record's box (`Pickup.body`), raised

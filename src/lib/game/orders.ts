@@ -78,6 +78,15 @@ export type Order =
    * hands, which for a brain in this process is the next step.
    */
   | { kind: 'stepBack'; turn: -1 | 0 | 1 }
+  /**
+   * **One exe frame of the walk keys**, the word an arm answers for that
+   * frame: `walk` +1 FORWARD, −1 BACK; `turn` −1 the turn 4, LEFT, +1 the
+   * turn 8, RIGHT; all 0 for no input. The computer's jetpack answers it in
+   * flight and under the canopy, whose drift the keys are
+   * (lib/game/jetpackArm.ts, lib/game/canopySteer.ts). Done when the frame is
+   * spent.
+   */
+  | { kind: 'keys'; walk: -1 | 0 | 1; turn: -1 | 0 | 1 }
   /** Turn on the spot to face a heading, radians in the engine's own frame
    * (0 is +z, positive toward +x — lib/game/movement.ts). */
   | { kind: 'turnTo'; heading: number }
