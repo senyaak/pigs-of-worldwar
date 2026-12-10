@@ -51,8 +51,13 @@ export interface Mote {
   kind: MoteKind
 }
 
-/** The per-frame jitter on one axis: `rand() % 1024 · j >> 9 − j` (0x48A6D6). */
-const shake = (random: Random, jitter: number): number =>
+/**
+ * The per-frame jitter on one axis: `rand() % 1024 · j >> 9 − j`, so anywhere in
+ * ±j (0x48A6D6..0x48A735, `effects/system.md` § The particle). One draw of the
+ * stream each call; a particle whose jitter is 0 has flag bit 0 clear and draws
+ * none (`effects/particle-setter.md`, a4). Every effect's particles share it.
+ */
+export const particleJitter = (random: Random, jitter: number): number =>
   ((Math.floor(random() * 1024) * jitter) >> 9) - jitter
 
 /**
@@ -62,9 +67,9 @@ const shake = (random: Random, jitter: number): number =>
  */
 export const stepMote = (one: Mote, random: Random): void => {
   if (one.kind.jitter > 0) {
-    one.x += shake(random, one.kind.jitter)
-    one.y -= fromExeY(shake(random, one.kind.jitter))
-    one.z += shake(random, one.kind.jitter)
+    one.x += particleJitter(random, one.kind.jitter)
+    one.y -= fromExeY(particleJitter(random, one.kind.jitter))
+    one.z += particleJitter(random, one.kind.jitter)
   }
   // Up-positive in the exe, so the sign turns on the way into game space.
   one.dy += fromExeY(one.kind.gravity)

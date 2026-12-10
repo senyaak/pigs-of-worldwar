@@ -276,3 +276,11 @@ and a mistake in it stops it. The remake handles every defect the same way
   Source: `frontend/display-overlay.md` § Every call. Built as the exe has it
   in `lib/game/loadingPig/overlayPose.ts`, pinned by
   `unit/loadingPig.spec.ts` ([load-screen.md](load-screen.md)).
+- **Possibly: a corpse thrown past ±15871 is killed a second time.** The
+  map bound's arm asks no health and lets out only states 8, 3 and 4
+  (0x46CEB6), so a corpse in state 6 or 7 goes through it: the kill handler
+  and the side's counters a second time (0x46D044..0x46D06C), then the gib
+  (0x46D076). Source: `terrain/boundary.md`; #232. Built as the exe has it:
+  `offTheMap` in `lib/game/walkHome.ts`, `claim` in `lib/game/corpses.ts`,
+  pinned by `unit/walkHome.spec.ts` and `unit/corpses.spec.ts`
+  ([map-limit.md](map-limit.md)). No patch is written.
