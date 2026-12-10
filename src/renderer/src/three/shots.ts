@@ -9,8 +9,8 @@
 //
 // The smoke is the trail effect each round's kind carries
 // (lib/game/trailMap.ts): the guns' and darts' 0x15, the shotguns' 0x16, the
-// ROCKET's 0x14 hung 200 behind it. The flame throwers' 0x1B is not built
-// (lib/game/trail.ts `trailEffect`).
+// ROCKET's 0x14 hung 200 behind it, the flame throwers' 0x1B its line ahead
+// of the flame (lib/game/flameTrail.ts), which takes the round's velocity.
 //
 // The bullet has a real body: `0x4a8ed5` is the only place a projectile's size
 // is decided and it reads the KIND — 35 model units for every gun but the
@@ -21,6 +21,7 @@
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { bulletSize, projectileOf } from '../../../lib/game/projectile'
 import type { FlightShot } from '../../../lib/game/snapshot'
 import { MODEL_SCALE } from '../../../lib/game/scale'
@@ -83,7 +84,9 @@ export function createBulletArt(root: THREE.Object3D): BulletArt {
       for (const shot of live) {
         const kind = projectileOf(shot.skill)
         const hang = kind === null ? null : trailOf(kind.kind)
-        if (hang !== null) trails.follow(shot.id, where(shot), hang, ROUND_ARMING)
+        // A round's velocity is a distance a second; a trail's step is a frame.
+        const velocity = { x: shot.vx * FRAME_SECONDS, y: shot.vy * FRAME_SECONDS, z: shot.vz * FRAME_SECONDS }
+        if (hang !== null) trails.follow(shot.id, where(shot), hang, ROUND_ARMING, velocity)
       }
       trails.update(delta)
       let i = 0
