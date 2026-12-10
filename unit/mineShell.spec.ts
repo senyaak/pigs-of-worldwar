@@ -25,7 +25,8 @@ import { CLEARS_SEAT, createLobs } from '../src/lib/game/lobs'
 import { ARM_FRAMES, PLANT_OFF_GROUND, SHELL_MINE, createMines, laidDamage } from '../src/lib/game/mines'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { PARKED_MARK, laidMark, lobMark } from '../src/lib/game/projectileMark'
-import { HUNG_TRAIL_KINDS } from '../src/lib/game/rocketTrail'
+import { trailOf } from '../src/lib/game/trailMap'
+import { TrailId } from '../src/lib/game/trail'
 import { SKILL } from '../src/lib/game/skills'
 import { endsTurn } from '../src/lib/game/spend'
 import { weaponOf } from '../src/lib/game/weapons'
@@ -249,7 +250,7 @@ test.describe('the shell and its children', () => {
     // exe: weapons/cluster.md § 40 ARTILLERY CLUSTER — 0x487620(child, 0x14, …)
     // at 0x434A99 for the ring and 0x434BBD for the upright; the update's map
     // gives kind 38 none of its own ([0x436D68 + 0x26] = 0x10).
-    expect(HUNG_TRAIL_KINDS.has(rowOf(MINE_LAYER).kind)).toBe(true)
+    expect(trailOf(rowOf(MINE_LAYER).kind)).toEqual({ effect: TrailId.Rocket, behind: 0, made: true })
   })
 })
 

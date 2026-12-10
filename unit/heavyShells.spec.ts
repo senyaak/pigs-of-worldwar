@@ -23,7 +23,8 @@ import type { Lob } from '../src/lib/game/grenade'
 import { CLEARS_SEAT, createLobs } from '../src/lib/game/lobs'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { projectileCollider } from '../src/lib/game/projectileCollider'
-import { TRAILLESS_KINDS } from '../src/lib/game/rocketTrail'
+import { trailOf } from '../src/lib/game/trailMap'
+import { TrailId } from '../src/lib/game/trail'
 import { rowDamage } from '../src/lib/game/shotPrice'
 import { SKILL } from '../src/lib/game/skills'
 import { endsTurn } from '../src/lib/game/spend'
@@ -168,8 +169,8 @@ test.describe('the two rows', () => {
     expect(projectileCollider(rowOf(SHOCK).kind)).toEqual({ box: [128, 320, 128] })
     // exe: weapons/artillery.md § The six shells — kinds 5..9 take slot 1 of
     // the trail map at 0x436D68, the rocket's 0x14.
-    expect(TRAILLESS_KINDS.has(rowOf(THOUSAND).kind)).toBe(false)
-    expect(TRAILLESS_KINDS.has(rowOf(SHOCK).kind)).toBe(false)
+    expect(trailOf(rowOf(THOUSAND).kind)).toEqual({ effect: TrailId.Rocket, behind: 0, made: false })
+    expect(trailOf(rowOf(SHOCK).kind)).toEqual({ effect: TrailId.Rocket, behind: 0, made: false })
   })
 })
 

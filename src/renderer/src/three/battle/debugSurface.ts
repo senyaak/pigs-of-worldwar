@@ -252,7 +252,7 @@ export const exposeDebug = (core: SceneCore): void => {
       core.missileRocket.show(live)
       core.homingRocket.show(live)
     },
-    shotSpheres: () => [...core.bulletArt.drawn(), ...core.missileArt.drawn()],
+    shotSpheres: () => core.bulletArt.drawn(),
     marks: () =>
       markArt.drawn().map(({ text, at }) => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))

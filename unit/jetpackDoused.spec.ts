@@ -26,14 +26,7 @@ import {
   exhaustAt
 } from '../src/lib/game/packSmoke'
 import type { PackFrame, PackSmoke } from '../src/lib/game/packSmoke'
-import {
-  ROCKET_PUFF,
-  ROCKET_PUFFS_A_FRAME,
-  ROCKET_TRAIL_ID,
-  advanceRocketTrail,
-  beginRocketTrail,
-  rocketTrailSpent
-} from '../src/lib/game/rocketTrail'
+import { PUFF_14, TRAIL_14, TrailId, advanceTrail, hangTrail, trailSpent } from '../src/lib/game/trail'
 import { SINK_FRAMES, SINK_STEP } from '../src/lib/game/waterSink'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { TerrainQuery } from '../src/lib/game/terrain'
@@ -178,8 +171,10 @@ test('R1 the ridden pack doused: its grey jet stops, its dark smoke follows it d
     const pack = jetpack.state().pack
     if (pack === null) throw new Error(`gone after ${k} frames`)
     advancePackSmoke(smoke, frameOf(pack), STILL)
-    // Laid this frame: the ones not yet aged (the step comes first, packSmoke.ts).
-    const fresh = smoke.smoke.filter((one) => one.age === 0)
+    // Laid this frame: the ones aged once — the arm lays before the particle
+    // loop ages them (0x48A68F, 0x48A6AB), so a fresh one ends its frame at
+    // type 0x18's age step.
+    const fresh = smoke.smoke.filter((one) => one.age === EXHAUST_SMOKE.ageStep)
     expect(fresh).toHaveLength(SMOKE_A_FRAME)
     expect(fresh.every((one) => one.kind === EXHAUST_SMOKE)).toBe(true)
     expect(fresh.at(-1)).toMatchObject({ x: start.x, y: start.y + k * SINK_STEP, z: start.z })
@@ -253,16 +248,15 @@ test('R2 a pack let go, then doused: its dark smoke is finished and the rocket t
   advancePackSmoke(smoke, at, STILL)
   expect(smoke.smoke).toEqual([])
   // exe: 0x48ACFE — the trail lays two a frame down the pack's way.
-  const trail = beginRocketTrail()
-  advanceRocketTrail(trail, doused, STILL)
+  const trail = hangTrail(TRAIL_14, doused)
   for (let k = 1; k < SINK_FRAMES; k++) {
     frame()
     const pack = jetpack.state().pack
     if (pack === null) throw new Error(`gone after ${k} frames`)
-    advanceRocketTrail(trail, pack, STILL)
+    advanceTrail(trail, pack, STILL)
     // The two this frame: halfway down the 0x20 the sink took (0x435FCA), and
     // where the pack is now.
-    expect(trail.motes.slice(-ROCKET_PUFFS_A_FRAME).map((one) => [one.x, one.y, one.z])).toEqual([
+    expect(trail.motes.slice(-TRAIL_14.count).map((one) => [one.x, one.y, one.z])).toEqual([
       [doused.x, doused.y + (k - 0.5) * SINK_STEP, doused.z],
       [doused.x, doused.y + k * SINK_STEP, doused.z]
     ])
@@ -272,44 +266,45 @@ test('R2 a pack let go, then doused: its dark smoke is finished and the rocket t
 test('R3 the 0x14 trail lays two grey type-0x14 puffs a frame, halfway and where it is now', { tag: '@nodata' }, () => {
   // exe: weapons/fire/rocket-trail.md — the update indexes its map from id 2
   // (0x48A9BD): id 0x14 → slot 9 → 0x48ACFE.
-  expect(ROCKET_TRAIL_ID).toBe(0x14)
-  expect(ROCKET_PUFFS_A_FRAME).toBe(2)
+  expect(TRAIL_14.id).toBe(TrailId.Rocket)
+  expect(TrailId.Rocket).toBe(0x14)
+  expect(TRAIL_14.count).toBe(2)
   // exe: 0x486EEB — type 0x14: grey 0x4210, size 2, growth 6, age step 8,
   // jitter 30, no gravity, brightness 16 (0x486EEB..0x486F07).
-  expect(ROCKET_PUFF).toEqual({ type: 0x14, size: 2, growth: 6, ageStep: 8, jitter: 30, gravity: 0, colour: [16, 16, 16], brightness: 16 })
-  const trail = beginRocketTrail()
-  // The frame it is hung there is no way come yet.
-  advanceRocketTrail(trail, { x: 0, y: 0, z: 0 }, STILL)
-  expect(trail.motes).toEqual([])
-  advanceRocketTrail(trail, { x: 600, y: -300, z: 40 }, STILL)
+  expect(TRAIL_14.puff).toBe(PUFF_14)
+  expect(PUFF_14).toEqual({ type: 0x14, size: 2, growth: 6, ageStep: 8, jitter: 30, gravity: 0, colour: [16, 16, 16], brightness: 16 })
+  // The frame it is hung there is no way come yet: only Init's one type-0x14
+  // particle where it is born (0x488CCC).
+  const trail = hangTrail(TRAIL_14, { x: 0, y: 0, z: 0 })
+  expect(trail.motes.map((one) => [one.x, one.y, one.z, one.kind.type])).toEqual([[0, 0, 0, 0x14]])
+  advanceTrail(trail, { x: 600, y: -300, z: 40 }, STILL)
   // exe: 0x48AD19..0x48AD72 — one at (last + now) / 2; 0x48AD93 — one at now.
-  expect(trail.motes.map((one) => [one.x, one.y, one.z])).toEqual([
+  expect(trail.motes.slice(1).map((one) => [one.x, one.y, one.z])).toEqual([
     [300, -150, 20],
     [600, -300, 40]
   ])
   // Still: type 0x14 carries no velocity; the arm runs before the particle
   // loop (0x48A68F, 0x48A6AB), so a puff is aged the frame it is laid.
-  expect(trail.motes.map((one) => [one.dx, one.dy, one.dz, one.age])).toEqual([
+  expect(trail.motes.slice(1).map((one) => [one.dx, one.dy, one.dz, one.age])).toEqual([
     [0, 0, 0, 8],
     [0, 0, 0, 8]
   ])
-  advanceRocketTrail(trail, { x: 1200, y: -600, z: 80 }, STILL)
-  expect(trail.motes).toHaveLength(4)
+  advanceTrail(trail, { x: 1200, y: -600, z: 80 }, STILL)
+  expect(trail.motes).toHaveLength(5)
   // Gone: nothing more laid, and the last ones age out — age step 8 against
   // the 100 a particle dies at (0x48A783): drawn at 8, 16 … 96, twelve frames.
-  for (let k = 0; k < 11; k++) advanceRocketTrail(trail, null, STILL)
-  expect(rocketTrailSpent(trail)).toBe(false)
-  advanceRocketTrail(trail, null, STILL)
-  expect(rocketTrailSpent(trail)).toBe(true)
+  for (let k = 0; k < 11; k++) advanceTrail(trail, null, STILL)
+  expect(trailSpent(trail)).toBe(false)
+  advanceTrail(trail, null, STILL)
+  expect(trailSpent(trail)).toBe(true)
 })
 
 test('R3 the 0x14 trail shakes 30 a frame on each axis', { tag: '@nodata' }, () => {
   // exe: 0x48A6D6 — `rand() % 1024 · j >> 9 − j` on each axis: a draw of 0 is
   // −30, of the top is +29.
-  const trail = beginRocketTrail()
-  advanceRocketTrail(trail, { x: 0, y: 0, z: 0 }, () => 0)
-  advanceRocketTrail(trail, { x: 600, y: 0, z: 0 }, () => 0)
-  expect(trail.motes.map((one) => [one.x, one.z])).toEqual([
+  const trail = hangTrail(TRAIL_14, { x: 0, y: 0, z: 0 })
+  advanceTrail(trail, { x: 600, y: 0, z: 0 }, () => 0)
+  expect(trail.motes.slice(1).map((one) => [one.x, one.z])).toEqual([
     [270, -30],
     [570, -30]
   ])

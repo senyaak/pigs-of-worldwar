@@ -16,6 +16,7 @@ import type { DropInArt } from '../dropIn'
 import type { EffectArt } from '../effects'
 import type { GrenadeArt } from '../grenades'
 import type { BulletArt } from '../shots'
+import type { MissileTrails } from '../missileTrails'
 import type { RocketArt } from '../rocketArt'
 import type { JetpackArt } from '../jetpackArt'
 import type { HeldWeapons } from '../heldWeapon'
@@ -81,13 +82,14 @@ export interface SceneCore {
   /** …and the rounds that wear a model, `WE_ROCKT` (three/rocketArt.ts). */
   rocketArt: RocketArt
   grenadeArt: GrenadeArt
-  /** The guided missile the player is flying (lib/game/guided.ts): its
-   * smoke… */
-  missileArt: BulletArt
-  /** …and its body, `WE_ROCKT` (three/rocketArt.ts). */
+  /** The smoke behind the guided and homing missiles
+   * (three/missileTrails.ts)… */
+  missileTrails: MissileTrails
+  /** …the guided missile's body, `WE_ROCKT` (three/rocketArt.ts,
+   * lib/game/guided.ts)… */
   missileRocket: RocketArt
-  /** The HOMING MISSILE's body, `WE_ROCKT` nose first (three/rocketArt.ts,
-   * lib/game/homing.ts). Its trail is not drawn yet (#615). */
+  /** …and the HOMING MISSILE's, `WE_ROCKT` nose first (three/rocketArt.ts,
+   * lib/game/homing.ts). */
   homingRocket: RocketArt
   /** 50 JETPACK drawn (three/jetpackArt.ts). */
   jetpackArt: JetpackArt

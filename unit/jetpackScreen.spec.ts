@@ -159,10 +159,12 @@ test('R2 the exhaust lays six grey and four dark a frame, and moves with the pac
   const y = smoke.sparks[0].y
   advancePackSmoke(smoke, pack(600), STILL)
   expect(smoke.sparks[0].y).toBe(y + SPARK_DROP)
-  // Ten frames for the grey (age step 10), twenty for the dark (5).
-  for (let n = 0; n < 8; n++) advancePackSmoke(smoke, null, STILL)
-  // The first frame's six are at 90, the second's at 80; a step more and the
-  // first six are dead (age 100), and one more takes the rest.
+  // Ten frames for the grey (age step 10), twenty for the dark (5). Each
+  // frame's are aged the frame they are laid (0x48A68F before 0x48A6AB), so
+  // after seven more the first frame's six are at 90, the second's at 80; a
+  // step more and the first six are dead (age 100), and one more takes the
+  // rest.
+  for (let n = 0; n < 7; n++) advancePackSmoke(smoke, null, STILL)
   expect(smoke.sparks.map((one) => one.age)).toEqual([90, 90, 90, 90, 90, 90, 80, 80, 80, 80, 80, 80])
   advancePackSmoke(smoke, null, STILL)
   expect(smoke.sparks).toHaveLength(6)
@@ -172,6 +174,20 @@ test('R2 the exhaust lays six grey and four dark a frame, and moves with the pac
   for (let n = 0; n < 10; n++) advancePackSmoke(smoke, null, STILL)
   expect(smoke.smoke).toHaveLength(0)
   expect(MOTE_DEAD).toBe(100)
+})
+
+test('R4 the arms lay before the particle loop: a puff laid this frame is aged this frame', { tag: '@nodata' }, () => {
+  // exe: effects/fuse.md § The frame — Effect::Update 0x48A570 calls the
+  // update arm 0x48A990 at 0x48A68F, and only then runs the particle loop
+  // 0x48A6AB..0x48A788 (jitter, gravity, move, age). The remake stepped the
+  // particles first and laid after, so a fresh puff ended its frame at age 0.
+  const smoke = beginPackSmoke()
+  const pack = (x: number): PackFrame => ({ at: { x, y: -1000, z: 0 }, launch: 0, velocity: { x: 0, y: 0, z: 0 }, sparking: true, smoking: true })
+  advancePackSmoke(smoke, pack(0), STILL)
+  advancePackSmoke(smoke, pack(600), STILL)
+  // Type 0x17's age step 10 (0x486F2D), type 0x18's 5 (0x486F16).
+  expect(smoke.sparks.map((one) => one.age)).toEqual([10, 10, 10, 10, 10, 10])
+  expect(smoke.smoke.map((one) => one.age)).toEqual([5, 5, 5, 5])
 })
 
 test('R3 letting go puffs where the pack was, and the pack flies the other way at half speed', { tag: '@nodata' }, () => {

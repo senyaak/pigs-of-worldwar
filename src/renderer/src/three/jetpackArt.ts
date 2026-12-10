@@ -15,7 +15,7 @@
 //   puff goes up (effect 6, 0x435C7F), the pack is drawn on its own (0x435DE9)
 //   as row 435's `RPACK` out of the MAP's archive, nose along its flight like
 //   any rocket (row 47's +0x26 is 1, `weapons/fire/projectile-pose.md`), and it
-//   trails the rocket's smoke, effect 0x14 (0x435E1B; lib/game/rocketTrail.ts);
+//   trails the rocket's smoke, effect 0x14 (0x435E1B; lib/game/trail.ts);
 // - the water putting it out (`weapons/jetpack-doused.md`): a ridden pack
 //   stays undrawn, its grey jet stops and its dark smoke follows it down; a
 //   pack let go slides down fading, its dark smoke stopped and its rocket's
@@ -35,7 +35,8 @@ import { SKILL } from '../../../lib/game/skills'
 import { SPINE, createHeldWeapons } from './heldWeapon'
 import { moteSprite } from './moteSprite'
 import { createRocketArt } from './rocketArt'
-import { createRocketTrails } from './rocketTrail'
+import { createTrailArt } from './trailArt'
+import { PACK_TRAIL } from '../../../lib/game/trailMap'
 import type { DrawnRocket } from './rocketArt'
 import type { Squad } from './squad'
 
@@ -106,7 +107,7 @@ export function createJetpackArt(
 ): JetpackArt {
   const worn = createHeldWeapons(SPINE)
   const flying = createRocketArt(root, spawn)
-  const trails = createRocketTrails(root)
+  const trails = createTrailArt(root)
   const smoke = beginPackSmoke()
   const texture = buildTexture()
   const sprites: THREE.Sprite[] = []
@@ -166,7 +167,7 @@ export function createJetpackArt(
       flying.draw(loose === null ? [] : [loose], (one) => one)
       if (loose !== null && look !== null) flying.fade(PACK_ID, look.alpha / SOLID_ALPHA)
       // …and the rocket's smoke behind it, down into the water too.
-      if (loose !== null && look !== null && look.trailing) trails.follow(PACK_ID, loose)
+      if (loose !== null && look !== null && look.trailing) trails.follow(PACK_ID, loose, PACK_TRAIL, 0)
       trails.update(delta)
       // THE EXHAUST, in whole exe frames off where the pack is drawn.
       frame =
