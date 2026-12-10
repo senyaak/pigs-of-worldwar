@@ -29,9 +29,12 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   pass** (0x41587D, 0x4158B5..0x4158C3; `ai/aim-solver.md` § The flight
   0x415E30, § For an unaimed weapon). Both fly at the gun's real speed, 299 a
   frame for a speed-300 gun, straight for its life and then falling under
-  gravity 10. A flight stops at the first frame end under the ground plus 37
-  (the null collider's 5 and 32), outside ±16384, or under the target's height
-  after having been at or above it.
+  gravity 10. A flight stops at the first frame end under the ground plus its
+  margin, outside ±16384, or under the target's height after having been at
+  or above it. The margin is the shot's collider's `[collider+0xC]` made whole
+  plus 32 (0x415F59..0x415F64, 0x4161C5; `ai/aim-solver.md` § For an unaimed
+  weapon): 48 for a bullet's null point, 96 for the sphere of 14 FLAME THROWER
+  and 46, 87 for the box of 15 ROCKET. `lib/game/gunLine.ts`, `groundMargin`.
   - The first must stop no nearer the shooter than the target. So a rise of
     the ground under the line, or a target past the gun's straight range,
     declines the shot: the level RIFLE reaches 33 × 299 = 9867, worked from
@@ -43,15 +46,21 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
     target itself too, when a frame end lands on the near side of its box.
     Anything nearer than the 6th frame end, or filed beyond the block, is shot
     through. A pig in a building or a vehicle, or hidden, is never found.
+  - A frame end meets a pig or a box by the pair test of the shot's shape
+    with a box, the shape standing still (`ai/aim-solver.md` § When flight 2
+    stops in a box): a bullet's point when it is inside the box or on a face,
+    every face counted (0x403ED0, its static test 0x4063A2..0x40640C); the
+    sphere of 14 and 46 when it comes within 64 of a face, out to a square
+    past the edges (0x404200); the box of 15 when the two boxes overlap
+    (0x402610), flying level in the pose it was fired in (0x432371). Only a
+    thing whose centre is within its own corner radius plus the shot's is
+    tested at all (`movement/sweep.md` § The candidates, 0x406985..0x406A36),
+    which keeps the sphere off a box's far corners.
 - `[exe]` A declined shot is given up: the kind-1 arm answers −2
   (0x445C93..0x445C9A) and the turn drops the plan for the next in its list
   ([computer-plan.md](computer-plan.md)). The brain tests once a plan, from
   where the walk left the pig (`lib/game/grunt.ts`). None of it is seen: the
   shot actually fired flies as `lib/game/bullets.ts` has it.
-- `[gap]` **The ground margin of the sphere and box guns** 14, 15, 16 and 46:
-  their collider's radius is not worked into a number, so they are not flown.
-  14, 15 and 46 get no test when fired (senyaak/pigs-disasm#278; the build
-  is #572).
 - `[exe]` **The points are the pigs' bodies, 160 over their feet**, and a
   pig on the line is its box: 80 either side along x and along z, never
   turned, and 160 above and below the body (`Pig::Pig` resizes it to 160 ×
@@ -59,11 +68,12 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   0x479878; `movement/collision-box.md` § A pig's box, § Where the box
   stands). `lib/game/aiGround.ts`, `exeBodyY`; `lib/game/gunLine.ts`,
   `lineWorldFor`.
-- `[gap]` **The point against a box**, 0x403ED0, is not read: a frame end is
-  found inside a box when it is inside it or on its face
-  (senyaak/pigs-disasm#278).
-- `[gap]` **Whether anything is awake during the test**: the flights treat the
-  world as standing still (senyaak/pigs-disasm#278).
+- `[gap]` **A ramp on the line** is the remake's sloped box, asked at the
+  shot's centre: the exe's tilted plank is not built anywhere in the remake
+  (`objects/ramps.md` § In the remake).
+- `[gap]` **What is awake during the test**: the exe steps every awake body
+  with the second flight (`ai/aim-flight-awake.md`); the flights here treat
+  the world as standing still.
 
 ## The divisor
 
