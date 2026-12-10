@@ -10,7 +10,8 @@
 import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
-import { flyDart, launchDart, surfaceCrossing } from '../src/lib/game/dart'
+import { flyDart, launchDart } from '../src/lib/game/dart'
+import { surfaceCrossing } from '../src/lib/game/groundSegment'
 import type { DartFlight, DartWorld } from '../src/lib/game/dart'
 import { fireShot } from '../src/lib/game/projectile'
 import type { Shot } from '../src/lib/game/projectile'

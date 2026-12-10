@@ -15,7 +15,9 @@
 //   running on; the plain MINE never moves (`BLAST_PROOF`);
 // - the airburst's shells, the cluster's bomblets and the rest of
 //   `BLAST_PROOF` are neither set off nor moved;
-// - a gas or healing cloud shoves nothing (lib/game/blastSweep.ts, `pushes`).
+// - a gas or healing cloud shoves nothing (lib/game/blastSweep.ts, `pushes`);
+// - a shell hidden from the burst behind a wall or a hill is not shoved
+//   (lib/game/blastSight.ts, the sweep's two sight lines).
 //
 // The sweep itself — whether it reaches, and the push — is
 // lib/game/blastSweep.ts (`shove`); this is where each kind of shell keeps its
@@ -27,6 +29,7 @@
 // sweep's push a distance a frame.
 
 import { fromExeSpeed } from './ballistics'
+import type { SightWorld } from './blastSight'
 import { shove } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import { lobOf } from './grenade'
@@ -70,14 +73,14 @@ const add = (shell: Velocity, push: Velocity): void => {
  * (bit 0 of `[body+0x44]`, 0x437D57..0x437D60; the sweep's candidates skip it,
  * 0x406A3F).
  */
-export function shoveLob(sweep: Sweep, shot: Lobbed): boolean {
+export function shoveLob(sweep: Sweep, shot: Lobbed, sight?: SightWorld): boolean {
   if (shot.doused) return false
   const row = lobOf(shot.skill)
   if (row === null) {
     console.warn(`shellShove: a lob of skill ${shot.skill} has no row`)
     return false
   }
-  const push = shove(sweep, row.kind, bodyCentre(shot, row.kind))
+  const push = shove(sweep, row.kind, bodyCentre(shot, row.kind), sight)
   if (push === null) return false
   add(shot, push)
   shot.resting = false
@@ -112,7 +115,7 @@ const bodyCentre = (shot: Lobbed, kind: ProjectileKind): Point => {
  * `advanceShot`), so they are left as they fly. A round the water put out is
  * out of the physics (0x437D57..0x437D60).
  */
-export function shoveRound(sweep: Sweep, shot: Shot): boolean {
+export function shoveRound(sweep: Sweep, shot: Shot, sight?: SightWorld): boolean {
   if (shot.sink !== null) return false
   const row = projectileOf(shot.skill)
   if (row === null) {
@@ -120,7 +123,7 @@ export function shoveRound(sweep: Sweep, shot: Shot): boolean {
     return false
   }
   if (row.kind !== ROCKET_KIND) return false
-  const push = shove(sweep, row.kind, shot)
+  const push = shove(sweep, row.kind, shot, sight)
   if (push === null) return false
   add(shot, push)
   return true

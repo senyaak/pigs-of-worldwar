@@ -860,8 +860,7 @@ export function createGruntBrain(): Brain {
       // **THE AIM'S TEST OF A GUN SHOT** (lib/game/gunLine.ts;
       // `ai/aim-solver.md`): when either test flight fails, the kind-1 arm
       // answers −2 (0x445C93..0x445C9A) and the plan is dropped for the next.
-      // Once a plan, from where the walk left the pig. A gun whose margin is
-      // not read (`groundMargin`) is not tested.
+      // Once a plan, from where the walk left the pig.
       if (!lobbed && lined !== entry) {
         lined = entry
         if (gunLineClear(world, skill, me, target) === false) return dropPlan('gun-no-line')

@@ -57,7 +57,9 @@
   READ: `weapons/fire.md` §"phantom sweep". GREP THE DISASM REPO BEFORE
   CONCLUDING.** The mechanism is the effect's own one-shot world sweep
   (0x409EF0), writing body velocity directly and bypassing both impulse
-  primitives: sphere of the whole RANGE centred 128 above the blast,
+  primitives: sphere of the whole RANGE centred on the blast (128 above
+  it is where its second sight line starts, `weapons/fire/blast-sight-rays.md`,
+  0x409F7E..0x409FA8),
   impulse `strength · (1 − 3d/4R)` along centre→body (25% at the rim),
   VERTICAL DOUBLED, **divided by the body's mass (a pig's is 30)**, plus a
   coin-flip spin; `strength` is the effect's own field (weapon-row FORCE:

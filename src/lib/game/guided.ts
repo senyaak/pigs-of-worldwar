@@ -444,7 +444,7 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
     blasted(sweep) {
       // Row 34's a2 of 3 sets it off in any state (0x438481), after the push
       // the sweep has already added (`strike`).
-      if (missile !== null && strike(sweep, missile, GUIDED_CORNER)) missile.ending = true
+      if (missile !== null && strike(sweep, missile, GUIDED_CORNER, world.sight)) missile.ending = true
     },
     live: () => missile !== null,
     update(delta) {

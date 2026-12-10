@@ -56,7 +56,7 @@ export const isOpen = (flags: number): boolean =>
  * whole (x, z), clamped to ±0x3DFF, on the tile's two triangles, every
  * product shifted down 9 (`sar`, which floors), the sum doubled. Up-positive.
  */
-export function sampleHeight(cells: MapCells, x: number, z: number): number {
+export function sampleHeight(cells: Pick<MapCells, 'height'>, x: number, z: number): number {
   const cx = Math.max(-0x3dff, Math.min(0x3dff, x))
   const cz = -Math.max(-0x3dff, Math.min(0x3dff, z))
   const col = (cx + ORIGIN) >> 9
@@ -75,7 +75,7 @@ export function sampleHeight(cells: MapCells, x: number, z: number): number {
 
 /** The cells of a terrain: the flag byte of the tile and the stored height
  * of its low-x, high-z vertex. */
-export function cellsOf(query: TerrainQuery): MapCells {
+export function cellsOf(query: Pick<TerrainQuery, 'tileAddress' | 'storedHeight'>): MapCells {
   return {
     flags: (tx, tz) => {
       const tile = query.tileAddress(cornerOf(tx) + TILE / 2, cornerOf(tz) + TILE / 2)

@@ -83,5 +83,6 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
 - `[gap]` **A round meets only the mines still laid**, not one counting down
   after a trip: where a tripped mine's body (kinds 40, 41) sits after its
   birth at the tile is not read: senyaak/pigs-disasm#359.
-- `[gap]` **No line of sight**: the sweep's two rays are cast by no blast,
-  #553.
+- `[exe]` **A shell hidden from a blast is not shoved**: the sweep's two sight
+  lines gate it as they gate a pig (`weapons/fire/blast-sight-rays.md`,
+  0x40A272; `lib/game/blastSight.ts`, [blast.md](blast.md)).
