@@ -93,7 +93,8 @@ and a mistake in it stops it. The remake handles every defect the same way
 - **The 50/57 spot search gives a big gun the crate's price.** A BIG_GUN
   found after a crate overwrites the crate's point but skips its own 4000
   (0x443D1F..0x443DA3), so the plan carries the crate's price aimed at the
-  gun. Source: senyaak/pigs-disasm#286; #441.
+  gun. Source: senyaak/pigs-disasm#286; #441. Built as the exe has it in
+  `lib/game/specialPrice.ts` (#567).
 - **The blow's hazard step never runs.** 0x447A3E writes 1, and 0x444D70
   takes the 768 step only on 2. Source: senyaak/pigs-disasm#303; #441. The
   price's own term, +800 or +2100, dropped when that point is out of bounds,
