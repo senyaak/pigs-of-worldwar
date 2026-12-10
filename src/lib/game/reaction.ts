@@ -18,7 +18,7 @@
 // its hand (`[pig+0x58]`, 0x4727e4), is not built: no pig reaches the pass
 // holding anything here, the turn's end having put the weapon away at the top
 // of its beat (lib/game/battle/turnEnd.ts). Nor is the walk's camera visit to a
-// dying pig or one left under twenty points (0x497725, modes 15..17).
+// dying pig or one left under twenty points (0x497725, modes 15..17): #748.
 //
 // Pure, like the rest of lib/game.
 

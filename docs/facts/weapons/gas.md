@@ -29,7 +29,7 @@
   built: that arm's clip 27 for a pig with a model in hand (0x4727E4), which no
   pig reaches here because the turn's end holsters first
   (`lib/game/battle/turnEnd.ts`), and the camera's visit to whoever the pass
-  finds (modes 15..17).
+  finds (modes 15..17, 0x497725; #748).
 - `[exe]` `[measured]` **23 CONFUSION GAS does nothing, because no player can
   get it.** It is met nowhere in the shipped game — no class kit, no crate on
   any of the 61 maps, no drop, no mount ([reachable.md](reachable.md), #129,
