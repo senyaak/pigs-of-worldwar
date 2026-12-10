@@ -141,6 +141,13 @@ and a mistake in it stops it. The remake handles every defect the same way
   the turn. Source: `turns/clock-hold.md` (#532).
 - **A computer's charge pushed below 0 by its aim error comes back full**:
   the clamp at 0x446EC9 is unsigned. Source: PR #459.
+- **Possibly: the ground walk misses ground a segment dips under between two
+  cell edges.** 0x40B980 looks at the ground only where the segment crosses a
+  512 cell's edge and at its end; a dart's frame or a blast's sight line that
+  is above the ground at both, under a crest between them, is not stopped
+  (`movement/heightfield-segment.md` § The walk's numbers,
+  `movement/heightfield-segment.py` A). Built as the exe has it in
+  `lib/game/groundSegment.ts`. Source: PR #984.
 - **A dart sinking more than 32769 under the map is put at the top of the
   world**: the 16-bit height clamp at 0x435F6A. Source: #256.
 - **A leaning hull's step goes through its 3×3 transposed** (0x49BB76,

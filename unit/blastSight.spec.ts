@@ -239,6 +239,18 @@ test('R1 a burst on the ground is hidden by it from a target over its own tile; 
   expect(hidden(grenade({ x: -100, y: 0, z: Z }), target, world([overhang(250)]))).toBe(false)
 })
 
+test('R1 a burst on the ground is hidden by a ridge its lines meet after being seen above the ground', { tag: '@nodata' }, () => {
+  // measured: movement/heightfield-segment.py C (the disasm repo) — a ridge
+  // 200 high across x = 512 and a burst on the flat at x = −100: the line from
+  // the burst is above the ground at the edge x = 0, under it at x = 512, and
+  // the cell 0..512 cuts it (0x40B980: 0x40BD34, then 0x40BCA5..0x40BD28); the
+  // line from 128 above is cut there too. Both cut: spared.
+  expect(hidden(grenade({ x: -100, y: 0, z: Z }), PIG_CENTRE, world([], ridge(200)))).toBe(true)
+  // From x = 100 the line from the burst is under the ground at the one edge
+  // it crosses and never seen above it: not cut (0x40BED5), and the pig is hit.
+  expect(hidden(grenade({ x: 100, y: 0, z: Z }), PIG_CENTRE, world([], ridge(200)))).toBe(false)
+})
+
 test('R2 a gas or healing cloud reaches a pig behind a blocker', { tag: '@nodata' }, () => {
   // exe: weapons/fire/phantom-sweep.md, 0x489AAA..0x489AB3 — ids 0x5D..0x60
   // get the phantom flags (0, 0, 1), and `[ph+0x52]` skips the lines

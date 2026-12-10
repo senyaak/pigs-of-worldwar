@@ -43,8 +43,13 @@
   and by a box the sphere reaches — a building, a ground vehicle, a wall piece, a tree
   — but never by a pig, a crate, the airship or PP1, or the eight turning props WIN_SH,
   WIN_SV, WIND2H, WIND2V, PIST, SWILL1, SWILL2 and RADAR1 (`[obj+0x29]` 0, read at
-  0x40A19E and 0x40A233). A burst on or under the ground is hidden by it from a target
-  over its own 512 tile, and the upper line decides (0x40C010 → 0x40B980). The gases and
+  0x40A19E and 0x40A233). The ground is asked by the segment walk 0x40C010 → 0x40B980,
+  which looks at it only at the 512 cells' edges and the line's end
+  (`movement/heightfield-segment.md`, `movement/heightfield-segment.py`): a line that
+  dips under a crest between two edges, above the ground at both, is not cut; a line
+  from a burst on or under the ground is cut over the burst's own cell, or by ground it
+  meets after it has been seen above the surface at an edge, and otherwise the upper
+  line decides (`lib/game/groundSegment.ts`). The gases and
   the heal skip the lines (`[ph+0x52]`, 0x40A12B). Pigs, corpses, dummies, buildings,
   hulls and every projectile the sweep reaches are gated alike (`lib/game/blastSight.ts`,
   `lib/game/blast.ts`, `lib/game/blastSweep.ts`); the boxes are the collision world's,

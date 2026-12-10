@@ -21,6 +21,7 @@ import type { Bounciness, Velocity } from './ballistics'
 import { dragSpin, respondToSurface } from './contactResponse'
 import { WATER_SKIP_KICK } from './grenade'
 import { surfaceCrossing } from './groundSegment'
+import { cellsOf } from './mapCells'
 import { advanceShot } from './projectile'
 import type { Projectile, Shot } from './projectile'
 import { fromExeY, toExeY } from './terrain'
@@ -137,7 +138,7 @@ export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, e
   // (0x410EAD). The drag stays off (0x410DEA..0x410DF1).
   if (flight.frames > shot.life) shot.vy += PLAIN_GRAVITY * FRAME_SECONDS
   flight.spin = dragSpin(flight.spin)
-  const at = surfaceCrossing(query, flight.from, shot)
+  const at = surfaceCrossing(cellsOf(query), flight.from, shot)
   if (at) {
     const velocity = { x: shot.vx, y: shot.vy, z: shot.vz }
     // The contact's speed and class, built from the velocity before the

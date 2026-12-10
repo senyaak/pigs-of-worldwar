@@ -24,9 +24,12 @@
 //
 // What is not here: a SPHERE blocker — a grenade lying about — which the exe
 // asks through 0x408FC0 with its table inverse root; the blast's world does
-// not carry the lobs. The landscape's own quirk is here as the exe has it: a
-// burst on or under the ground is hidden by it from a target over the same
-// 512 tile (`surfaceCrossing`), and the upper line decides.
+// not carry the lobs. The landscape is asked by the exe's own walk
+// (`surfaceCrossing`), quirks and all: it looks at the ground only at the 512
+// cells' edges and the line's end, so a line from a burst on or under the
+// ground is cut over the burst's own cell, or by ground it meets after it has
+// been seen above the surface at an edge, and the upper line decides
+// otherwise; a line dipping under a crest between two edges is not cut.
 //
 // Pure, game space (Y-down). The sphere's reach is measured in the exe's own
 // space, where heights are doubled (`exeSpace`), as lib/game/blastSweep.ts
@@ -36,6 +39,7 @@ import { TILE_STEP } from '../formats/pmg'
 import type { MapObject } from '../formats/pog'
 import type { Sweep } from './blastSweep'
 import { surfaceCrossing } from './groundSegment'
+import { cellsOf } from './mapCells'
 import { orientedOf } from './obstacles'
 import type { Obstacle, ObstacleField } from './obstacles'
 import { contains, segmentMeets, sphereTouches } from './orientedBox'
@@ -73,8 +77,9 @@ export const CLEAR_MODELS: ReadonlySet<MapObject['name']> = new Set([
 
 /** What a blast's lines can be cut by. */
 export interface SightWorld {
-  /** The ground: its height under a point and its tiles' corners. */
-  ground: Pick<TerrainQuery, 'height' | 'tileCorners'>
+  /** The ground: its tiles' corners, and its stored height words for the
+   * walk (lib/game/mapCells.ts `cellsOf`). */
+  ground: Pick<TerrainQuery, 'tileCorners' | 'tileAddress' | 'storedHeight'>
   /** Every box still in the world that can cut a line (`sightWorld`). */
   boxes: () => readonly Obstacle[]
 }
@@ -173,12 +178,13 @@ export function hiddenFrom(sweep: Pick<Sweep, 'at' | 'effect' | 'radius'>, world
     .map((box) => ({ id: box.id, box: orientedOf(box) }))
     .filter((one) => sphereTouches(exeBox(one.box), centre, sweep.radius))
   const ground = groundWithin(world.ground, sweep.at, sweep.radius)
+  const cells = cellsOf(world.ground)
   // Y-down: 128 above in the exe's space is this far less y.
   const raised = { x: sweep.at.x, y: sweep.at.y - fromExeY(SIGHT_LIFT), z: sweep.at.z }
   return (target, own) => {
     const cut = (from: Point): boolean =>
       blockers.some((one) => one.id !== own && boxCuts(one.box, from, target)) ||
-      (ground && surfaceCrossing(world.ground, from, target) !== null)
+      (ground && surfaceCrossing(cells, from, target) !== null)
     return cut(sweep.at) && cut(raised)
   }
 }
