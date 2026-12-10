@@ -13,10 +13,11 @@
 // whose process is gone, or that has held it past STALE_MINUTES, is cleared.
 // Waiting happens here, inside Node, so the caller never needs a shell sleep.
 
-import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { playwright } from './playwright.mjs'
 
 const STALE_MINUTES = 45
 const POLL_MS = 5000
@@ -88,8 +89,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   })
 }
 
-const args = ['playwright', 'test', '--project=e2e', ...process.argv.slice(2)]
-const run = spawn('npx', args, { cwd: repo, stdio: 'inherit', shell: true })
+const run = playwright(['test', '--project=e2e', ...process.argv.slice(2)], { cwd: repo })
 run.on('exit', (code) => {
   release()
   process.exit(code ?? 1)
