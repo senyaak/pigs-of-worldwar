@@ -739,13 +739,12 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     return spent
   }
 
-  /** Whether something touching `shot` where it lies ends it (`update`'s
-   * resting branch): a droplet's own contacts, or a droplet touching
-   * anything else. */
+  /** Whether a droplet touching the laid thing `shot` where it lies ends it
+   * (`update`'s resting branch). A droplet itself is never at rest: nothing
+   * stills a projectile but a laid kind's landing (lib/game/grenade.ts,
+   * `bounceLob`), so it meets things in its flight (`settle`). */
   const touchedAtRest = (shot: Lobbed, row: Lob): boolean =>
-    row.burnsOut === true
-      ? dropletMeets(shot, row, flying, world, emit, strike)
-      : struck.delete(shot) || touchesDroplet(lobBody(shot, row), dropletBodies(flying))
+    struck.delete(shot) || touchesDroplet(lobBody(shot, row), dropletBodies(flying))
 
   /** The shot parked on `pig` when it is a thrown one — a planted one does
    * not count (`Lobs.parked`). */
@@ -859,10 +858,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         // throws it (`blasted`), and it flies again.
         if (shot.resting) {
           shot.fuse -= delta
-          // …and what touches it where it lies (lib/game/droplet.ts): a
-          // fire-rain DROPLET at rest meets what comes to it as it met things
-          // on its way, and anything else a droplet touches goes off
-          // (0x43841E → 0x43845C).
+          // …and a fire-rain DROPLET that touches it where it lies sets it
+          // off, as a droplet does anything it touches (0x43841E → 0x43845C,
+          // lib/game/droplet.ts).
           const struck = row !== null && touchedAtRest(shot, row)
           if (shot.fuse <= 0 || struck) {
             detonate(shot)
