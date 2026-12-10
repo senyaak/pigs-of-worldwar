@@ -95,8 +95,10 @@ function fireSuper(): {
   heading: number
   settled: boolean
   after: (skill: number) => number[]
+  fired: number[]
 } {
   const effects: number[] = []
+  const fired: number[] = []
   const body: Target = { id: 1000, x: 0, y: 0, z: 0, health: 100000, structure: false, metal: false, bog: false }
   const targets: Target[] = [body]
   let taken = 0
@@ -115,6 +117,7 @@ function fireSuper(): {
       random: () => 0
     },
     (event) => {
+      if (event.kind === 'fired') fired.push(event.skill)
       if (event.kind === 'blasted') {
         // Announced before it is dealt (lib/game/blast.ts `burst`): the body
         // stood at the core now is what this blast hits.
@@ -172,7 +175,7 @@ function fireSuper(): {
     for (let i = 0; i < 2400 && lobs.live() > 0; i++) lobs.update(1 / 60)
     return effects.slice(from)
   }
-  return { effects, taken, children, head, heading: pig.heading, settled, after }
+  return { effects, taken, children, head, heading: pig.heading, settled, after, fired }
 }
 
 test('it bursts for fifty, then twelve more follow from it: 330 on one body', { tag: '@nodata' }, () => {
@@ -190,6 +193,17 @@ test('it bursts for fifty, then twelve more follow from it: 330 on one body', { 
   expect(taken).toBe(330)
   // The sequence ends once the last sub-shell is down.
   expect(settled).toBe(true)
+})
+
+test('R1 the throw is heard once, as skill 32 — its two airbursts make no report', { tag: '@nodata' }, () => {
+  const { fired, settled } = fireSuper()
+  expect(settled).toBe(true)
+  // exe: weapons/cluster.md, 32 shares 31's fire arm 0x47AF2A, L_MORT at
+  // 100/95 once a throw (BARREL_SOUND[32], unit/barrelSounds.spec.ts); its two
+  // airburst children are made by its destructor 0x433763 (read whole: sound
+  // 12 is its one play), not by the fire arm, and the constructor 0x431F00
+  // plays nothing for them (weapons/fire/throw-sounds.md)
+  expect(fired).toEqual([32])
 })
 
 test('its two children leave at charge 0x9C4, half a turn apart, the camera on the second', { tag: '@nodata' }, () => {

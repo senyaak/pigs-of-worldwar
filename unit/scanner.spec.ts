@@ -215,6 +215,59 @@ test('the picture lights the PEAKS, and high ground CLAMPS to white', { tag: '@n
   expect(texel(4, 2)[0]).toBeGreaterThan(texel(0, 2)[0])
 })
 
+test('the shade runs over the heights the library COPIES, not the rims it skips', { tag: '@nodata' }, () => {
+  // exe: scanner/board.md § Which tile a texel shows, dll 0x10002503 — `afSetMap`
+  // skips grid z j = 0, and its lowest/highest pair is updated only in the arm
+  // that copies a record (dll 0x1000252C..0x10002556, behind 0x10002517). Grid
+  // x i = 64 is no file vertex either: it wraps onto the next cell row's first
+  // cell. So a block's vertex row 0 at the map's −z rim and its column 4 at the
+  // +x rim never count. [measured] 14 of the 61 shipped maps have an extreme
+  // there (docs/facts/scanner.md).
+  const verts = TILES_PER_SIDE + 1
+  // Type 1, `40,70,40`, does not saturate at 194, so both ends show.
+  const low = flatBlock(0, 0, 1000, 1)
+  const high = flatBlock(4, 0, 2000, 1)
+  const rim = flatBlock(60, 4, 1500, 1)
+  // Lower than anything copied, on the −z rim only…
+  for (let c = 0; c < verts; c++) low.heights[c] = 0
+  // …and higher than anything copied, on the +x rim only.
+  for (let r = 0; r < verts; r++) rim.heights[r * verts + TILES_PER_SIDE] = 3000
+  const raster = mapRaster([low, high, rim])
+  const texel = (x: number, z: number): number[] => {
+    const at = (x * RASTER_SIZE + z) * 4
+    return [raster.rgba[at], raster.rgba[at + 1], raster.rgba[at + 2]]
+  }
+  // The lowest COPIED height is shade 64: `40,70,40 * 64 >> 9` is 5,8,5 in five
+  // bits, 41,66,41 in eight. Over the file's range it would be shade 107.
+  expect(texel(0, 2)).toEqual([41, 66, 41])
+  // The highest COPIED height is 194: 15,26,15, so 123,214,123.
+  expect(texel(4, 2)).toEqual([123, 214, 123])
+})
+
+test('the +z and −x rims ARE copied, and their heights count as today', { tag: '@nodata' }, () => {
+  // exe: scanner/board.md § Which tile a texel shows — grid z j = 64 is cell
+  // row 0 and grid x i = 0 is cell column 0, both copied, so the pair at dll
+  // 0x1000252C..0x10002556 sees them, though the +z rim is off the picture
+  // (the fill stops at column 63, dll 0x1000A448).
+  const verts = TILES_PER_SIDE + 1
+  const top = flatBlock(0, 60, 1000, 1)
+  const side = flatBlock(0, 8, 1000, 1)
+  // The lowest height only on the +z rim, the highest only on the −x rim.
+  for (let c = 0; c < verts; c++) top.heights[TILES_PER_SIDE * verts + c] = 0
+  for (let r = 0; r < verts; r++) side.heights[r * verts] = 2000
+  const raster = mapRaster([top, side])
+  const texel = (x: number, z: number): number[] => {
+    const at = (x * RASTER_SIZE + z) * 4
+    return [raster.rgba[at], raster.rgba[at + 1], raster.rgba[at + 2]]
+  }
+  // 1000 sits mid-range, shade 64 + 1000 * 130 / 2000 = 129: `40,70,40 * 129
+  // >> 9` is 10,17,10, so 82,140,82. Without the +z rim it would be shade 64.
+  expect(texel(1, 62)).toEqual([82, 140, 82])
+  expect(texel(1, 10)).toEqual([82, 140, 82])
+  // The −x rim itself is the highest, shade 194: 123,214,123.
+  expect(texel(0, 10)).toEqual([123, 214, 123])
+})
+
 test('the first column of the picture is a copy of the second', { tag: '@nodata' }, () => {
   // The library's fill loop writes the texel TWICE when it reaches column 1
   // (`cmp edi,1 / jne / sub ebp,2 / mov [ebp],cx`, dll 0x1000A431), so column
