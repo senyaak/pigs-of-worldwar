@@ -127,14 +127,20 @@ export interface PackFrame {
 }
 
 /**
- * One exe frame: what is already up moves and ages first — the effect's own
- * step comes ahead of its arm (`effects/fuse.md` § The frame) — and then the
- * two arms lay this frame's along the way the exhaust came.
+ * One exe frame: the two arms lay this frame's along the way the exhaust
+ * came, and then the particle loop moves and ages everything up, the new ones
+ * with the rest — the effect's update calls its arm (0x48A68F) before the
+ * particle loop runs (0x48A6AB..0x48A788).
  */
 export function advancePackSmoke(smoke: PackSmoke, frame: PackFrame | null, random: Random): void {
+  layPackSmoke(smoke, frame)
   smoke.sparks = advanceMotes(smoke.sparks, random)
   smoke.smoke = advanceMotes(smoke.smoke, random)
   smoke.puffs = advanceMotes(smoke.puffs, random)
+}
+
+/** The two arms' share of a frame: what goes down, and what a finish takes. */
+function layPackSmoke(smoke: PackSmoke, frame: PackFrame | null): void {
   if (frame === null) {
     smoke.last = null
     return

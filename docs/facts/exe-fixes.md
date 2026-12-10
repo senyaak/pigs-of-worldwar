@@ -135,6 +135,16 @@ and a mistake in it stops it. The remake handles every defect the same way
   senyaak/pigs-disasm#251.
 - **Possibly: the effect pool keeps stale fields** `[+0x6C]` and `[+0xA0]`.
   Source: senyaak/pigs-disasm#249.
+- **A missile's trail is born on a stale rotate byte.** 0x487620 takes the
+  effect's first position (0x48A3D0 at 0x487756) before it writes the rotate
+  byte `[+0xD0]` (0x4878DB), and neither the allocator 0x4874F0 nor the
+  destructor 0x487340 clears it, so the 0x14 that 0x4367AD hangs 200 behind
+  the 15 ROCKET, the 16 GUIDED and the 34 HOMING MISSILE is first placed by
+  the slot's last effect's byte: in a fresh slot, 200 straight below the
+  missile, where its first puff goes (`weapons/fire/rocket-trail.md`). The
+  core builds it so, in a fresh slot every time, since the remake keeps no
+  pool of slots (`lib/game/trailHang.ts`, `unit/trailHang.spec.ts`;
+  [weapons/trails.md](weapons/trails.md)). No patch is written.
 - **A pig that goes from a building into a vehicle through 60 stays on the
   building's occupant list.** 0x43F880 is not called, so the building still
   counts the pig and stays its side's. A full building stays full, and

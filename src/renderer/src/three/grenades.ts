@@ -25,9 +25,8 @@ import { createFuseFlames } from './fuse'
 import { createDropletFlames } from './dropletFlames'
 import type { DrawnFlame } from './dropletFlames'
 import { FlameCue, flameCue } from '../../../lib/game/dropletFlame'
-import { createLobTrails } from './lobTrail'
-import { createRocketTrails } from './rocketTrail'
-import { HUNG_TRAIL_KINDS, TRAILLESS_KINDS } from '../../../lib/game/rocketTrail'
+import { createTrailArt } from './trailArt'
+import { trailOf } from '../../../lib/game/trailMap'
 import { fromExeY } from '../../../lib/game/terrain'
 
 /**
@@ -197,13 +196,11 @@ export function createGrenadeArt(
   /** How the planted ones came out this frame — rebuilt every draw, since the
    * meshes are a pool and there is nothing to keep. */
   const standing: DrawnCharge[] = []
-  /** The smoke behind each one. The engine hangs it off the projectile in the
-   * CONSTRUCTOR — a parented effect of id 0x15 — so it is born with the grenade
-   * and dies a few frames after it (lib/game/trail.ts). */
-  const trails = createLobTrails(root)
-  /** …and a contact round's, the rocket's effect 0x14 the projectile update
-   * hangs on it (lib/game/rocketTrail.ts). */
-  const rockets = createRocketTrails(root)
+  /** The smoke behind each one: the trail effect its kind carries — a
+   * grenade's 0x15 from its constructor, a shell's 0x14 from the update, and
+   * so on (lib/game/trailMap.ts) — born with it or on its second counted
+   * frame, and fading a few frames after it (lib/game/trailHang.ts). */
+  const trails = createTrailArt(root)
   /** A planted charge's fuse, which burns rather than trails (lib/game/fuse.ts). */
   const flames = createFuseFlames(root)
   /** …and a fire-rain droplet's flame, effect 0x23, which is all of it that is
@@ -284,11 +281,9 @@ export function createGrenadeArt(
       // which is why this is the end of the frame and not the top of it.
       for (const shot of live) {
         if (isPlanted(shot.skill)) continue
-        // …and a contact round — the bazooka's kind 10 among them — lays the
-        // rocket's, effect 0x14 (0x43676D; lib/game/rocketTrail.ts), unless
-        // its kind lays none at all, the GAS SHELL's (`TRAILLESS_KINDS`). The
-        // MINE SHELL's children lay the rocket's too, hung on them by the
-        // shell (`HUNG_TRAIL_KINDS`).
+        // …and the trail its kind carries, or none (lib/game/trailMap.ts):
+        // the grenade family's 0x15, the shells' and the bazooka's 0x14, the
+        // airburst's children's 0x17; none for the GAS SHELL, kind 4.
         // A fire-rain DROPLET lays none: the arm that makes it hangs its flame
         // and nothing else (lib/game/droplet.ts, `drawsNothing`), on its centre
         // as it is drawn — until water douses it, which finishes the flame at
@@ -297,19 +292,17 @@ export function createGrenadeArt(
         if (cue === FlameCue.Burns) droplets.follow(shot.id, where(shot))
         else if (cue === FlameCue.Doused) droplets.douse(shot.id)
         const row = lobOf(shot.skill)
-        if (row !== null && drawsNothing(row.kind)) continue
-        if (row !== null && HUNG_TRAIL_KINDS.has(row.kind)) rockets.follow(shot.id, where(shot))
-        else if (row === null || !row.contact) trails.follow(shot.id, where(shot))
-        else if (!TRAILLESS_KINDS.has(row.kind)) rockets.follow(shot.id, where(shot))
+        if (row === null || drawsNothing(row.kind)) continue
+        const hang = trailOf(row.kind)
+        if (hang !== null) trails.follow(shot.id, where(shot), hang, row.arming)
       }
       trails.update(delta)
-      rockets.update(delta)
       for (const [id, tip] of alight) flames.follow(id, tip)
       flames.update(delta)
       droplets.update(delta)
     },
     charges: () => standing,
-    trail: () => trails.live() + rockets.live(),
+    trail: () => trails.live(),
     burning: () => flames.burning(),
     tips: () => [...alight.values()],
     dropletFlames: () => droplets.drawn(),
@@ -338,14 +331,12 @@ export function createGrenadeArt(
     },
     clear() {
       trails.clear()
-      rockets.clear()
       flames.clear()
       droplets.clear()
       meshes.clear()
     },
     dispose() {
       trails.dispose()
-      rockets.dispose()
       flames.dispose()
       droplets.dispose()
       meshes.clear()

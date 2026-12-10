@@ -27,8 +27,8 @@
   kind 30 to the grenade family's arm 0x43247B (map 0x4326E8, entry 9 is 2),
   which hangs the trail effect 0x15 on it. The update's own dispatch gives
   kind 30 nothing (map 0x436D68, slot 16 is the exit), and that is the "no
-  trail" the fire-table note means. The remake lays `LOB_TRAIL` on every
-  timed lob (`src/renderer/src/three/grenades.ts`).
+  trail" the fire-table note means. The remake lays it by the kind
+  (`trailOf` in `src/lib/game/trailMap.ts`, [trails.md](trails.md)).
 - `[exe]` **Two players or more only**: the family records hand it out, no
   kit, crate, mount or drop does ([reachable.md](reachable.md)).
 - `[exe]` **It is held as `grenlau`.** Record +0x0C is model 28, the 28th

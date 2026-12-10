@@ -25,7 +25,8 @@ import type { Lob } from '../src/lib/game/grenade'
 import { CLEARS_SEAT, createLobs } from '../src/lib/game/lobs'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { projectileCollider } from '../src/lib/game/projectileCollider'
-import { TRAILLESS_KINDS } from '../src/lib/game/rocketTrail'
+import { trailOf } from '../src/lib/game/trailMap'
+import { TrailId } from '../src/lib/game/trail'
 import { rowDamage } from '../src/lib/game/shotPrice'
 import { SKILL } from '../src/lib/game/skills'
 import { endsTurn } from '../src/lib/game/spend'
@@ -160,7 +161,7 @@ test.describe('the shell', () => {
     expect(projectileCollider(rowOf(SHELL).kind)).toEqual({ box: [128, 320, 128] })
     // exe: weapons/artillery.md § The six shells — kinds 5..9 take slot 1 of
     // the trail map at 0x436D68, the rocket's 0x14.
-    expect(TRAILLESS_KINDS.has(rowOf(SHELL).kind)).toBe(false)
+    expect(trailOf(rowOf(SHELL).kind)).toEqual({ effect: TrailId.Rocket, behind: 0, made: false })
   })
 
   test("it is the gun's: inert on foot, a gauge in the seat, nothing in the trotters", { tag: '@nodata' }, () => {

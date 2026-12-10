@@ -26,7 +26,7 @@ import type { Point } from '../../../lib/game/pose'
 export interface FuseFlames {
   /** This charge's fuse tip this frame. Call once a frame per burning charge,
    * before `update`; one not followed has gone, and its flame goes with it. Keyed
-   * by the projectile's id, as `three/lobTrail.ts` is and for the same reason. */
+   * by the projectile's id, as `three/trailArt.ts` is and for the same reason. */
   follow(who: number, tip: Point): void
   /** Step whichever frames have come due, and lay the sprites out. */
   update(delta: number): void

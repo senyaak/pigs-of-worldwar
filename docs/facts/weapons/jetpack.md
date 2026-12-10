@@ -202,7 +202,7 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   (0x435DF8 finishes the first effect parented to it, 0x21); and the pack is
   drawn on its own from then (0x435DE9), as the map's row 435 `RPACK` nose
   along its flight, trailing the rocket's smoke (0x435E1B, effect 0x14,
-  [rocket-trail.md](rocket-trail.md)).
+  [trails.md](trails.md)).
 - `[exe]` **A pack ridden into the water is never drawn**: its draw flag
   stays 0 from 0x432557, and the douse arm 0x437CCE..0x437E58 writes none
   (`weapons/jetpack-doused.md` § What is on screen while the pack sinks), so
