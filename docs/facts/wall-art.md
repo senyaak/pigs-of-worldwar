@@ -49,8 +49,22 @@ every shipped map's `.POG`, `.MAD` and `.mtd`. The paint check is
   `TREEPH`, `TREEPH1`, `TREEPH2`, `TREEW`). No group gets a bias: on OASIS's `TANK`,
   a bias of `TANK1011` over `TANK1001` turns the ends of the tracks from a light
   riveted plate with stipple at its edges to a dark face all over, 1 to 5100 pixels
-  across 8 views. [#170](https://github.com/senyaak/pigs-of-worldwar/issues/170)
-  owns them.
+  across 8 views.
+
+- `[exe]` **Faces are one-sided.** The library sets its cull mode to
+  counter-clockwise once at start-up and nothing changes it (`library/coplanar-faces.md`
+  § Culling, `_d3d.dll` 0x10006404), so a face shows only from the side −n points
+  to, n worked on the file's own corners in the file's own order, and is never drawn
+  from behind. Every opaque-on-opaque and keyed-on-keyed pair above that is wound
+  opposite ways is the two sides of one card, on the same corners, so one shows from
+  each side and the two never fight: the `TANK`'s track ends show the light
+  `TANK1001` from outside and the dark `TANK1011` only from between plate and hull;
+  TREEG's first card shows `TREE1B` from −z and `TREE1A` from +z. The pairs wound
+  the same way, `BIG_GUN`'s and `SWILL2`'s seams, overlap by a sliver one unit wide.
+  `three/modelMesh.ts` draws every model's faces three's front side only, which is
+  that side: `lib/formats/model.ts` stores each face reversed and the scene turns,
+  never mirrors. `[measured]` `unit/modelSides.spec.ts` on a card built to order;
+  `e2e/000/model-sides.spec.ts` on OASIS's `TANK` and BAY's `TREEG`.
 
 - `[play]` "Всё ещё текстуры странно себя ведут на стыках дома." **It was the
   stones against their OWN wall**, two triangles in one plane each rounding its own

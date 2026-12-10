@@ -87,7 +87,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [turns.md](turns.md) — the second pig opens, the skip-turn ladder hands a passing computer pig crates, two sides fielded, who drops in and from how high
 - [tutorial.md](tutorial.md) — clip 22's building is no building in particular
 - [vehicles.md](vehicles.md) — a tank drives 32 a frame and a carrier 64, half on water, a hull's one box, turned and leaned with it, a contact takes the frame back, the ground never stops it, a tank's magazine (47 once and 48, or 48 and 49 once), a carrier's EJECT puts its last passenger out
-- [wall-art.md](wall-art.md) — a wall piece's corner stones, which the original never draws
+- [wall-art.md](wall-art.md) — a wall piece's corner stones, which the original never draws, and a model's faces, drawn from one side only
 - [walls-and-slopes.md](walls-and-slopes.md) — walls, the wall envelope, hillsides, the scrabble clip
 - [water.md](water.md) — water is see-through art, how it is drawn, and when a thrown thing skips off it
 - [weapons/air-strike.md](weapons/air-strike.md) — the air strike is aimed in the targeting view, and the airship flies in, bombs and flies out

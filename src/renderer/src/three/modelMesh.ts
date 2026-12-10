@@ -9,6 +9,19 @@ import * as THREE from 'three'
 import type { Model, Texture } from '../api'
 
 /**
+ * **A model's faces are one-sided**, as the original draws them: the library
+ * sets CULLMODE to D3DCULL_CCW once at start-up and nothing changes it
+ * (`library/coplanar-faces.md` § Culling, `_d3d.dll` 0x10006404), so a face
+ * shows only from the side −n points to, n worked on the file's own corners in
+ * the file's own order, and is never drawn from behind. A card wound both ways
+ * — a tree's leaf card, the TANK's track-end plates — so shows one face from
+ * each side, never both. `lib/formats/model.ts` stores every face's corners
+ * reversed, and the way to the camera is a proper turn (the battle root's half
+ * turn about x, never a mirror), so the side the exe draws is three's FRONT.
+ */
+const ONE_SIDE = THREE.FrontSide
+
+/**
  * One material per model group, in group order — which is also the order
  * the geometry's draw groups are added in.
  *
@@ -41,7 +54,7 @@ export function buildTextureMaterials(
   textures: Texture[],
   { lit = true }: { lit?: boolean } = {}
 ): THREE.Material[] {
-  const fallback = new THREE.MeshStandardMaterial({ color: 0xe8a2a2, side: THREE.DoubleSide })
+  const fallback = new THREE.MeshStandardMaterial({ color: 0xe8a2a2, side: ONE_SIDE })
   return model.groups.map((group) => {
     const texture = textures[group.texture]
     return texture ? textureMaterial(texture, lit) : fallback
@@ -61,7 +74,7 @@ export function textureMaterial(texture: Texture, lit: boolean): THREE.Material 
   map.needsUpdate = true
   const options = {
     map,
-    side: THREE.DoubleSide,
+    side: ONE_SIDE,
     alphaTest: 0.5
   }
   return lit ? new THREE.MeshStandardMaterial(options) : new THREE.MeshBasicMaterial(options)
