@@ -11,12 +11,13 @@
 // crate (lib/game/cratePrice.ts), the late drop's list
 // (lib/game/standPrice.ts), getting into a building or a vehicle
 // (lib/game/buildingPrice.ts, lib/game/vehiclePrice.ts) and getting out of one
-// (lib/game/leavePrice.ts) are priced. The prices of every other kind are 0
-// here, so none of them is kept — a kept plan with no arm stops the brain:
-// the target once more until its build (#594), and the special kit, whose
-// price is lib/game/specialPrice.ts, until its arms are built, each skill
-// asked here with its own arm (35..38 #439, 50 #440, 34 and 57..59 #687,
-// 51's walk #976).
+// (lib/game/leavePrice.ts) are priced, and of the special kit the charges
+// 35..38 (lib/game/specialPrice.ts, `priceCharge`), whose arm is
+// lib/game/chargeArm.ts. The prices of every other kind are 0 here, so none
+// of them is kept — a kept plan with no arm stops the brain: the target once
+// more until its build (#594), and the rest of the special kit until its arms
+// are built, each skill asked here with its own arm (50 #440, 34 and 57..59
+// #687, 51's walk #976).
 
 import type { AiWorld, Candidate, FieldPig } from './ai'
 import type { MountFact } from './ai'
@@ -32,7 +33,9 @@ import type { Deed } from './lister'
 import { listPlans } from './planList'
 import type { Entry } from './planList'
 import { priceShot } from './shotPrice'
+import { isCharge, priceCharge } from './specialPrice'
 import { priceStand } from './standPrice'
+import type { Aside } from './targetPick'
 
 /** One turn's plan: the sorted list and the cursor `[ai+0x10E]` on it. */
 export interface Plan {
@@ -64,6 +67,9 @@ export interface ThinkAsk {
   /** `[ai+0x4E8]`, the crates priced since the turn's think
    * (lib/game/cratePrice.ts). */
   cratesCounted: number
+  /** `[ai+0x3C8]`, the pig a laid charge set aside (lib/game/targetPick.ts,
+   * `Aside`). */
+  aside: Aside
 }
 
 /** A think's sorted list, and `[ai+0x4E8]` after its pricing. */
@@ -115,7 +121,7 @@ export function thinkList(ask: ThinkAsk): Thinking {
       if (deed.kind === Kind.IntoVehicle) return priceIntoVehicle({ me, vehicle: spot, seat, target })
       // `[ai+0x4F8]`: false while the shot's walk that writes it, and the
       // re-think after it, are not built (docs/facts/computer-walk.md).
-      return priceIntoBuilding({ me, building: spot, seat, target, field: world.field, scriptPoint: false })
+      return priceIntoBuilding({ me, building: spot, seat, target, field: world.field, scriptPoint: false, aside: ask.aside })
     }
     if (deed.kind === Kind.OutOfBuilding || deed.kind === Kind.OutOfVehicle) {
       // The lister keeps no record without a target (`ai/rethink-no-target.md`
@@ -140,6 +146,11 @@ export function thinkList(ask: ThinkAsk): Thinking {
       })
     }
     if (deed.kind === Kind.Heal) return priceHeal({ skill: deed.skill, me, target: deed.target, field: world.field })
+    // Kind 0x2000: the charges alone, the skills whose arm is built.
+    if (deed.kind === Kind.Special) {
+      if (!isCharge(deed.skill)) return 0
+      return priceCharge({ skill: deed.skill, me, target: deed.target, centre: world.centre, picked: ask.picked })
+    }
     if (deed.kind === Kind.Stand) {
       return priceStand({
         skill: deed.skill,
@@ -163,7 +174,8 @@ export function thinkList(ask: ThinkAsk): Thinking {
       players: world.players,
       picked: ask.picked,
       centre: world.centre,
-      word
+      word,
+      aside: ask.aside
     })
     word = priced.word
     return priced.price

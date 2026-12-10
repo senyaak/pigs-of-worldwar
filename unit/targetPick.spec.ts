@@ -62,10 +62,11 @@ const opening = (field: FieldPig[], rec: number, players = ONE_PLAYER): Pick | n
   return pickTarget({
     field,
     me,
-    list: enemyList(field, me),
+    list: enemyList(field, me, null),
     carrying: outfit(recordFor(me.rank, players)),
     players,
-    head: false
+    head: false,
+    aside: null
   })
 }
 
@@ -261,7 +262,7 @@ const FAR = 2 * NEAR_RANGE
 
 const pickFor = (field: FieldPig[], players = ONE_PLAYER): Pick | null => {
   const me = field[0]
-  return pickTarget({ field, me, list: enemyList(field, me), carrying: [], players, head: false })
+  return pickTarget({ field, me, list: enemyList(field, me, null), carrying: [], players, head: false, aside: null })
 }
 
 test('R1: a COMMANDO goes for the most kills, else the most damage dealt, else the nearest', { tag: '@nodata' }, () => {
@@ -362,11 +363,32 @@ test('R1: a hidden pig is never the target, but stands in the crowd stage 3 coun
   const hidden = pig({ id: 3, side: 0, z: 3 * FAR + 600, hidden: true })
   const field = [me, lone, crowded, hidden]
   const carrying = [{ skill: SKILL.GRENADE, amount: 3 }]
-  const pick = pickTarget({ field, me, list: enemyList(field, me), carrying, players: 1, head: false })
+  const pick = pickTarget({ field, me, list: enemyList(field, me, null), carrying, players: 1, head: false, aside: null })
   expect(pick?.target.id).toBe(2)
   // Without the grenade (19), stage 3 is not run and the GRUNT takes the head.
-  const bare = pickTarget({ field, me, list: enemyList(field, me), carrying: [{ skill: SKILL.RIFLE, amount: UNLIMITED }], players: 1, head: false })
+  const bare = pickTarget({ field, me, list: enemyList(field, me, null), carrying: [{ skill: SKILL.RIFLE, amount: UNLIMITED }], players: 1, head: false, aside: null })
   expect(bare?.target.id).toBe(1)
+})
+
+test('#439 R3: the pig a laid charge set aside is no enemy to the picker or to the list built after', { tag: '@nodata' }, () => {
+  // exe: ai/walk-choice.md, its head — every enemy test skips `[ai+0x3C8]`
+  // (0x448FE9 in the picker, 0x44A824 in the list's build 0x44A7D0), the pig
+  // the charge arm sets aside (0x446297; ai/executor-arms.md § The arms).
+  const me = pig({ id: 0, rank: 2 })
+  const near = pig({ id: 1, side: 0, z: FAR, health: 50 })
+  const healthy = pig({ id: 2, side: 0, z: 3 * FAR, health: 120 })
+  const field = [me, near, healthy]
+  const asked = (aside: number | null): number | undefined =>
+    pickTarget({ field, me, list: enemyList(field, me, aside), carrying: [], players: ONE_PLAYER, head: false, aside })?.target.id
+  // exe: 0x4495A0 — the healthiest (0x44962A), unless it is the one set aside.
+  expect(asked(null)).toBe(2)
+  expect(asked(2)).toBe(1)
+  // …and the list a fresh reset builds before it clears the field
+  // (0x4444BA, then 0x444582) leaves it out.
+  expect(enemyList(field, me, 1).entries.map((one) => one.id)).toEqual([2])
+  // Asked for the head, the picker answers it whoever it is (0x449480).
+  const list = enemyList(field, me, null)
+  expect(pickTarget({ field, me, list, carrying: [], players: ONE_PLAYER, head: true, aside: 1 })?.target.id).toBe(1)
 })
 
 test('R1: the list holds the first fourteen enemies of the pig list, nearest first', { tag: '@nodata' }, () => {
@@ -375,7 +397,7 @@ test('R1: the list holds the first fourteen enemies of the pig list, nearest fir
   const me = pig({ id: 0 })
   const enemies = Array.from({ length: LIST_ROOM }, (_, at) => pig({ id: at + 1, side: 0, z: FAR + 1000 * (LIST_ROOM - at) }))
   const nearest = pig({ id: 99, side: 0, z: FAR - 1000 })
-  const list = enemyList([me, ...enemies, nearest], me)
+  const list = enemyList([me, ...enemies, nearest], me, null)
   expect(list.entries.map((one) => one.id)).toEqual(enemies.map((one) => one.id).reverse())
 })
 
@@ -384,7 +406,7 @@ test('R2: the give-up takes the next nearest, passing over the target given up',
   const a = pig({ id: 1, side: 0, z: 3 * FAR })
   const b = pig({ id: 2, side: 0, z: FAR })
   const c = pig({ id: 3, side: 0, z: 2 * FAR })
-  const list = enemyList([me, a, b, c], me)
+  const list = enemyList([me, a, b, c], me, null)
   // The target was c, chosen by some stage other than the head.
   // exe: 0x449FC0 sets [0x51BCD8] to the target and the cursor to 0 on its
   // first call (0x449FFC..0x44A010), then pulls 0x44A890 (0x44A01C).
@@ -399,7 +421,7 @@ test('R2: with the give-up begun, the fourteenth entry is never answered', { tag
   // fourteen is dropped.
   const me = pig({ id: 0 })
   const enemies = Array.from({ length: LIST_ROOM }, (_, at) => pig({ id: at + 1, side: 0, z: FAR + 1000 * at }))
-  const list = enemyList([me, ...enemies], me)
+  const list = enemyList([me, ...enemies], me, null)
   const seen: number[] = []
   let next = giveUp(list, 1)
   while (next !== null) {

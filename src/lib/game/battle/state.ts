@@ -131,6 +131,15 @@ export interface BattleState {
    * zeroed every handover (0x48f539): the budget the mine branch below
    * spends. */
   minesLaid: number
+  /**
+   * **A planted charge's wait is running**, the exe's `[game+0x519]`: raised
+   * by the arm that cuts the turn's clock to the wait (0x494627, beside
+   * 0x4945C9..0x4945F7), lowered only at the turn's end (0x49466B,
+   * `Game::NextTurn` 0x48F51B; `turns/kept-turn.md` § `[game+0x519]`). The
+   * computer's charge arm stands while it is up (0x44627B,
+   * lib/game/chargeArm.ts).
+   */
+  chargeWait: boolean
   /** Which of mode 4's two rows the turn has left in force — what a ridden
    * guided missile is watched from (lib/game/handRow.ts). */
   handRow: HandRow
@@ -258,6 +267,7 @@ export const createState = (
   clockHold: ClockHold.Down,
   struck: false,
   minesLaid: 0,
+  chargeWait: false,
   handRow: TURN_ROW,
   weaponUses: 0,
   readying: 0,
