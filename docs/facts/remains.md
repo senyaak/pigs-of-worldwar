@@ -26,6 +26,34 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   `leavesBoots` (`lib/game/corpses.ts`) sets `boots` on the `remains`, and the
   scene stands a pair up only then (`three/battle/listeners.ts`). Specs
   `unit/corpses.spec.ts`, `e2e/002/swamp-streamers.spec.ts`.
+- `[exe]` **A land death spills, as crates, the first four slots the pig
+  filled in the battle.** In the same kind-0 block, with the body strictly
+  inside ±0x3000 on x and z (0x468362..0x4683DD), the dispatcher makes a crate
+  (model 0x14, 0x4684F7) of each slot whose byte +8 is 1 (0x468477) while the
+  bearing is under 0x1000 (0x46846B), holding that slot's skill and amount,
+  0x84 out from the body at bearings 0, 0x400, 0x800 and 0xC00 (cos into x,
+  sin into z, each cut toward zero off the exe's tables: 132 at bearing 0, 131
+  at the other three; 0x44E620), at the body's height; the bearing moves only after a
+  crate is made (0x468504; `damage/remains.md` § Kind 0 only). The byte is 1
+  only on a new slot from a crate (0x4657B6) or a theft (0x47C63A); the kit
+  copy writes it 0 (0x466CD7) and adding to a slot already held leaves it
+  (`skills/shockwave-held.md`). The exe keeps the slots in rising skill order
+  (the re-sort 0x468F80), so the four are the lowest four skills so marked; the
+  rest of the inventory is gone with the pig, and the kit never spills. A
+  spilled crate is an ordinary one: any pig that walks into it takes it, into
+  a new slot of its own that it spills in turn. The byte is the remake's
+  `Slot.gained` (`lib/game/inventory.ts`, `lib/game/pickpocket.ts`), the
+  spill `lib/game/deathSpill.ts`, made at the corpse's end
+  (`lib/game/corpses.ts`) through the scenery's `handOut`. Spec
+  `unit/deathSpill.spec.ts`.
+- `[gap]` **Where a spilled crate ends up.** The exe makes it asleep with its
+  centre at the body's centre, which is 64 above where a crate standing on
+  the ground has its own (0x464150 wakes nothing for a crate with no
+  parachute, `objects/airship-crate-fall.md`), and the land death's own blast,
+  set off after it, wakes and throws every pickup without a canopy within its
+  reach (`weapons/fire/phantom-sweep.md`, the type gate 0x40A2C8, the wake
+  0x4A9720). The remake stands the crate on the body's soles where it is made,
+  as it stands the skip-turn ladder's, and no blast moves a crate.
 - `[exe]` **The four bangs** (the arm table at 0x468B78):
 
   | kind | id | range | force | damage | heard |

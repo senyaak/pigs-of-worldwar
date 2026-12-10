@@ -139,7 +139,8 @@ test('a death on land: the ride, THEN the clip, then the bang, then the boots', 
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
-      blast: bang.blast
+      blast: bang.blast,
+      handOut: () => {}
     },
     (event) => events.push(event)
   )
@@ -225,7 +226,8 @@ test('the falls are ROLLED off the battle stream — seventeen, exe range', { ta
       roll: () => rolls[handed++ % rolls.length],
       sideOf: () => 0,
       poisoned: () => false,
-      blast: () => {}
+      blast: () => {},
+      handOut: () => {}
     },
     () => {}
   )
@@ -253,7 +255,8 @@ test('an overkill skips the CLIP — and its bang is wider and weaker', { tag: '
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
-      blast: bang.blast
+      blast: bang.blast,
+      handOut: () => {}
     },
     (event) => events.push(event)
   )
@@ -297,7 +300,8 @@ test('a death in the water lies still WHILE the clip plays and goes off under th
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
-      blast: bang.blast
+      blast: bang.blast,
+      handOut: () => {}
     },
     (event) => events.push(event)
   )
@@ -355,7 +359,8 @@ test('the dying carries the gas bit, for the noise it dies on', { tag: '@nodata'
       roll: () => 0,
       sideOf: () => 0,
       poisoned: (pig) => pig === sick,
-      blast: () => {}
+      blast: () => {},
+      handOut: () => {}
     },
     (event) => events.push(event)
   )
@@ -441,7 +446,8 @@ const dieOn = (
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
-      blast: bang.blast
+      blast: bang.blast,
+      handOut: () => {}
     },
     (event) => events.push(event)
   )
@@ -575,7 +581,8 @@ const unsettled = (
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
-      blast: () => {}
+      blast: () => {},
+      handOut: () => {}
     },
     (event) => events.push(event)
   )
@@ -788,7 +795,8 @@ test('the boots are a land death’s alone', { tag: '@nodata' }, () => {
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
-      blast: () => {}
+      blast: () => {},
+      handOut: () => {}
     },
     (event) => events.push(event)
   )
@@ -819,7 +827,8 @@ test('R1 a crushed pig dies the swamp’s death at once, on any ground, and leav
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
-      blast: bang.blast
+      blast: bang.blast,
+      handOut: () => {}
     },
     (event) => events.push(event)
   )

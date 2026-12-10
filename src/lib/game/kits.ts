@@ -8,8 +8,8 @@
 // `weapons/mines.md` its first twelve rows). A pig in the original steps onto
 // the field already armed — a grunt with its bayonet, rifle and three
 // grenades before it has seen a crate — so the crates are a top-up, not the
-// source, and the inventory rules it is given through already exist
-// (lib/game/inventory.ts).
+// source; the kit is copied into the slots of lib/game/inventory.ts
+// (`outfit`).
 //
 // The rows below were read whole out of `warhogs_.exe` on 2026-08-19 — all
 // twenty-four records, where the notes' table had stopped at class 11 and had
@@ -22,7 +22,7 @@
 // Pure: the tables, and the slots a record starts a pig with.
 
 import type { ClassRecord } from './classRecords'
-import { give, UNLIMITED } from './inventory'
+import { UNLIMITED } from './inventory'
 import type { Slot } from './inventory'
 
 const INF = UNLIMITED
@@ -107,14 +107,14 @@ export const FAMILY_KIT: ReadonlyMap<ClassRecord, Kit> = new Map<ClassRecord, Ki
 ])
 
 /**
- * The slots a pig built from `record` starts the battle with, given through
- * the inventory's own rules. A record off the end of the table is a grunt —
- * the same fallback its health and its art take.
+ * The slots a pig built from `record` starts the battle with: the record's
+ * pairs copied straight into the slots, as `Pig::Pig` copies them
+ * (0x466CB7..0x466CEB) — not handed over like a crate, so no slot carries the
+ * byte a crate's new slot gets (`gained`, written 0 at 0x466CD7;
+ * `skills/shockwave-held.md`). No kit names a skill twice. A record off the
+ * end of the table is a grunt — the same fallback its health and its art take.
  */
 export function outfit(record: ClassRecord): Slot[] {
-  const slots: Slot[] = []
-  for (const [skill, amount] of CLASS_KIT[record] ?? FAMILY_KIT.get(record) ?? CLASS_KIT[0]) {
-    give(slots, skill, amount)
-  }
-  return slots
+  const kit = CLASS_KIT[record] ?? FAMILY_KIT.get(record) ?? CLASS_KIT[0]
+  return kit.map(([skill, amount]) => ({ skill, amount }))
 }
