@@ -8,7 +8,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { TRAIL_BIRTH_AGE, beginCarrier, carrierSpent, hangPoint, stepCarrier } from '../src/lib/game/trailHang'
+import { TRAIL_BIRTH_AGE, beginCarrier, carrierMotes, carrierSpent, hangPoint, stepCarrier } from '../src/lib/game/trailHang'
 import type { TrailCarrier } from '../src/lib/game/trailHang'
 import { TrailId } from '../src/lib/game/trail'
 import { trailOf } from '../src/lib/game/trailMap'
@@ -26,10 +26,7 @@ const hangOf = (kind: number): TrailHang => {
   return hang
 }
 
-const motesOf = (carrier: TrailCarrier): number[][] => {
-  if (carrier.trail === null) return []
-  return carrier.trail.motes.map((one) => [one.x, one.y, one.z])
-}
+const motesOf = (carrier: TrailCarrier): number[][] => carrierMotes(carrier).map((one) => [one.x, one.y, one.z])
 
 const close = (got: number[][], want: number[][]): void => {
   expect(got).toHaveLength(want.length)
@@ -140,8 +137,39 @@ test('R2 gone, a carrier lays nothing more and is spent once its puffs age out',
   expect(carrierSpent(carrier)).toBe(true)
 })
 
-test('R2 the flame throwers\' 0x1B, not built, is never made', { tag: '@nodata' }, () => {
+test('R2 the flame throwers\' 0x1B is made on the flame\'s second frame and lays its line along the way it was sent', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/flame-trail.md — the update's map hangs 0x1B on kinds
+  // 23 and 45 (slots 5 and 10, 0x4368A2), made the update the age reaches 2
+  // with no arming (row +0x14 is 0); Init 0x488E77 lays five from the flame
+  // forward along its pitch and yaw at birth, 25, 51, 76 and 102 for a level
+  // shot (the direction (128, 0, 0)).
+  for (const kind of [23, 45]) {
+    const carrier = beginCarrier(hangOf(kind), 0)
+    const sent = { x: 149, y: 0, z: 0 }
+    stepCarrier(carrier, { x: 0, y: 0, z: 0 }, STILL, sent)
+    expect(carrier.trail).toBeNull()
+    // A blast's shove after birth turns the flight, not the line: the
+    // direction is the pitch and yaw the flame was made with (0x4368BF,
+    // 0x4368C6).
+    stepCarrier(carrier, { x: 149, y: 0, z: 0 }, STILL, { x: 0, y: 0, z: 149 })
+    expect(carrier.trail === null ? null : carrier.trail.effect.id).toBe(TrailId.Flame)
+    expect(motesOf(carrier)).toEqual([
+      [149, 0, 0],
+      [174, 0, 0],
+      [200, 0, 0],
+      [225, 0, 0],
+      [251, 0, 0]
+    ])
+    // exe: 0x48B19D — and five a frame from the next, from where it is now.
+    stepCarrier(carrier, { x: 298, y: 0, z: 0 }, STILL, sent)
+    expect(motesOf(carrier).slice(5).map((one) => one[0])).toEqual([298, 323, 349, 374, 400])
+    stepCarrier(carrier, null, STILL)
+    expect(carrierSpent(carrier)).toBe(false)
+  }
+})
+
+test('R2 a flame followed without its velocity is a caller\'s mistake, said at once', { tag: '@nodata' }, () => {
   const carrier = beginCarrier(hangOf(23), 0)
-  for (let k = 0; k < 5; k++) stepCarrier(carrier, { x: k * 300, y: 0, z: 0 }, STILL)
-  expect(carrier.trail).toBeNull()
+  stepCarrier(carrier, { x: 0, y: 0, z: 0 }, STILL)
+  expect(() => stepCarrier(carrier, { x: 149, y: 0, z: 0 }, STILL)).toThrow(/velocity/)
 })

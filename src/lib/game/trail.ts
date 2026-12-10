@@ -1,5 +1,7 @@
 // THE TRAIL EFFECTS: the smoke a projectile, or a jetpack's pack let go,
-// leaves behind it — effects 0x14, 0x15, 0x16 and 0x17.
+// leaves behind it — effects 0x14, 0x15, 0x16 and 0x17. The fifth, 0x1B, the
+// flame throwers', lays a line ahead of its flame instead and is
+// lib/game/flameTrail.ts.
 //
 // Each is a parented effect (0x487620) that follows the thing it hangs on.
 // Who hangs which, where and when is lib/game/trailMap.ts and
@@ -102,10 +104,13 @@ export enum Lay {
   Along
 }
 
+/** The four ids that lay along the way they came. */
+export type AlongId = Exclude<TrailId, TrailId.Flame>
+
 /** One trail effect: what its Init lays, what its update arm lays a frame,
  * and how. */
 export interface TrailEffect {
-  id: TrailId
+  id: AlongId
   /** The arm's particle, which Init lays one of too. */
   puff: MoteKind
   lay: Lay
@@ -122,14 +127,15 @@ export const TRAIL_16: TrailEffect = { id: TrailId.Shotgun, puff: PUFF_19, lay: 
 /** Effect 0x17: Init 0x488D6D, update 0x48AF85, two type-0x15 a frame. */
 export const TRAIL_17: TrailEffect = { id: TrailId.Burst, puff: PUFF_15, lay: Lay.Halfway, count: 2 }
 
-const BUILT: ReadonlyMap<TrailId, TrailEffect> = new Map(
-  [TRAIL_14, TRAIL_15, TRAIL_16, TRAIL_17].map((one) => [one.id, one])
-)
+const ALONG: Readonly<Record<AlongId, TrailEffect>> = {
+  [TrailId.Rocket]: TRAIL_14,
+  [TrailId.Grenade]: TRAIL_15,
+  [TrailId.Shotgun]: TRAIL_16,
+  [TrailId.Burst]: TRAIL_17
+}
 
-/** The trail effect of an id, or null for the one not built: 0x1B, the flame
- * throwers', whose arm 0x48B19D is not read (`weapons/fire/round-trails.md`
- * § What is still open). */
-export const trailEffect = (id: TrailId): TrailEffect | null => BUILT.get(id) ?? null
+/** The trail effect of an id that lays along the way it came. */
+export const trailEffect = (id: AlongId): TrailEffect => ALONG[id]
 
 /** One trail: its particles, and where the effect stood last frame — the
  * engine's `[+0xB0..0xB4]`. */
