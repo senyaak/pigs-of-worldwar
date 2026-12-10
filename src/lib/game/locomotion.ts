@@ -8,7 +8,8 @@
 //   walking is KINEMATIC — `TryMove` (0x478ca0) pins the pig to the ground
 //   however steep, wall tile or not; only the world edge refuses and only a
 //   drop hands over to the physics. A pig pressed into a wall KEEPS WALKING
-//   (and climbs the face) while `UpdateGroundState` (0x46fd50) counts the
+//   (and climbs the face, at the wall slot's 4 units a frame — `wallSlotStep`)
+//   while `UpdateGroundState` (0x46fd50) counts the
 //   frames; past 25 the pig update calls `EjectFromWall` (0x46fbd0), which
 //   pushes the pig DOWNHILL and up — and turns only a MAD one (see `eject`); past
 //   250, which only a pig in the air with its feet down can reach, it is
@@ -32,7 +33,7 @@ import {
   groundMaterial
 } from './ballistics'
 import type { Bounciness } from './ballistics'
-import { FALL_SPEED_FACTOR, STEP_DOWN, WALK_REQUEST, step, walkBackSpeed, walkSpeed } from './movement'
+import { FALL_SPEED_FACTOR, STEP_DOWN, WALK_BACK_REQUEST, WALK_REQUEST, step, walkBackSpeed, walkSpeed } from './movement'
 import { MODEL_SCALE } from './scale'
 import { WORLD_LIMIT, clampToWorld, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
@@ -194,12 +195,31 @@ export const EJECT_SPEED = fromExeSpeed(0x20)
  */
 export const WALL_CLIMB = fromExeY(128)
 /**
- * A pig walking home up a wall tile: 4 units a frame, the step `Pig::Walk` caps
- * to in the wall slot (0x46ACEE, `movement/walls.md`). A driven pig has the
- * remake's `WALL_CLIMB` envelope instead; the walk home cannot be wedged
- * (0x46FF91), so the crawl is what the wall ring costs it.
+ * The step in the WALL SLOT, exe units a frame: `Pig::Walk` caps it at 4 and
+ * zeroes a backward one (0x46acdc..0x46acf3, `movement/walls.md`), and the slot
+ * skips the class scale and the wound (`test al,al / jne` at 0x46ad09) — so 4
+ * for every pig the player drives, whatever its class or health, and the
+ * computer's smaller request (1..64, `movement/walk-speed.md`) when it is under
+ * 4. A zero step leaves `Pig::Walk` with no bit raised and no slot written
+ * (`test ebx,ebx / jle` at 0x46ae14): the pig stands. The walk home goes
+ * through the same branch; it cannot be wedged (0x46FF91), so the crawl is all
+ * a wall ring costs it.
  */
-export const WALL_CRAWL = fromExeSpeed(4)
+export const wallSlotStep = (walk: Intent['walk']): number =>
+  walk <= 0 ? 0 : Math.min(walk * WALK_REQUEST, WALL_SLOT_CAP)
+/** The wall slot's cap: `mov ebx,4` at 0x46acee. */
+export const WALL_SLOT_CAP = 4
+/**
+ * How far the Scramble's cursor goes for a unit walked: `cursor += step ·
+ * [pig+0x84] / 4` (0x46C55F..0x46C573, `movement/clips.md`), where a frame at
+ * rate 1 adds `[pig+0x84]`, one keyframe (`damage/dying-body.md`, 0x440E64..
+ * 0x440E71). So the slot's step over 4 of the clip's own rate: the capped 4 is
+ * the flat rate exactly, and a smaller step plays the legs slower. The exe's
+ * `sar` truncates to a 4096th of the clip, which this does not.
+ */
+export const scrambleRate = (step: number): number => step / SCRAMBLE_STRIDE
+/** The Scramble's D: `sar eax,2` at 0x46c570. */
+export const SCRAMBLE_STRIDE = 4
 /**
  * How near the landscape the feet are DOWN: `0x479b30` sets `[pig+0x382]` while
  * the body is under `Pig::GetGroundY` plus 0x20 (`add edi,20h` at 0x479b9f,
@@ -457,6 +477,10 @@ export interface LocomotionState {
   bounciness: Bounciness
   /** Which clip this frame wants on the pig. */
   clip: number
+  /** How fast that clip's cursor runs this frame, against the clip's own rate:
+   * the Scramble's goes by the distance (`scrambleRate`), every other clip is
+   * played at 1. */
+  clipRate: number
   /**
    * Whether the pig is IN the water, which is not the same question as whether
    * there is water under it: a pig on a bridge is over the ditch and not in it.
@@ -651,6 +675,7 @@ export function createLocomotion(
     commit: false,
     bounciness: FREE,
     clip: ANIM.IDLE,
+    clipRate: 1,
     // …and a pig on a deck over water is not in the water, on the frame the
     // turn starts as much as on any other (`inWater`, and the whole of the bug
     // above is this question asked in a second place).
@@ -707,6 +732,8 @@ export function updateLocomotion(
   // Last frame's contact has been read by now or never will be
   // (lib/game/falling.ts runs off it each frame).
   state.impact = null
+  // Every clip plays at its own rate unless this frame's walk says otherwise.
+  state.clipRate = 1
   // Turning on the spot works in every grounded state; the air steers
   // nothing (`UpdateMovement` returns at once on state 5), and neither does
   // a pig already crouched to jump.
@@ -1175,9 +1202,13 @@ function ground(
     return
   }
 
-  if (intent.walk !== 0) {
-    // `Pig::Walk` decides before the step is taken, from where the pig is now.
-    const wallSlot = !swimming && inWallSlot(state, query, obstruction, onWalkway, intent.walk)
+  // `Pig::Walk` decides before the step is taken, from where the pig is now.
+  const wallSlot = intent.walk !== 0 && !swimming && inWallSlot(state, query, obstruction, onWalkway, intent.walk)
+  // The step the slot holds: capped at 4, and 0 backward — and a zero step
+  // raises no bit and moves nothing (0x46ae14), so a pig backing into the slot
+  // stands, as if nothing drove it.
+  const slotStep = wallSlotStep(intent.walk)
+  if (intent.walk !== 0 && !(wallSlot && slotStep === 0)) {
     // …and raises one bit for it: the water, then the wall slot, then the
     // direction (0x46adfe, 0x46ae2c, 0x46ae44, 0x46af18).
     state.effort = swimming || wallSlot ? Effort.Hard : intent.walk > 0 ? Effort.Forward : Effort.Back
@@ -1190,8 +1221,9 @@ function ground(
     // branch below the one that is.
     const holds = (x: number, z: number): boolean =>
       obstruction.standOn(x, z, footY, WALL_CLIMB) !== null
-    const pace = state.goingHome && wallSlot ? WALL_CRAWL : speed
-    const move = step(query, state.x, state.z, state.heading, pace * delta * intent.walk, holds, state.heldAtLimit)
+    // The slot's step is what `UpdateMovement` hands `TryMove` (0x46b26b), unscaled.
+    const dist = wallSlot ? fromExeSpeed(slotStep) * delta : speed * delta * intent.walk
+    const move = step(query, state.x, state.z, state.heading, dist, holds, state.heldAtLimit)
     // …and walking OFF a walkway is a fall the landscape cannot see either:
     // over the far end of CAMP's bridge the ground below reads level all the
     // way, so the pig snapped 650 units down into the water without ever
@@ -1232,7 +1264,7 @@ function ground(
       } else {
         pressing =
           intent.walk > 0 && !swimming && !onWalkway && !objectInTheWay(query, obstruction, footY, move.x, move.z)
-        sidestep(state, query, obstruction, footY, speed * delta * intent.walk, delta)
+        sidestep(state, query, obstruction, footY, dist, delta)
       }
       state.clip = swimming
         ? ANIM.SWIM
@@ -1243,7 +1275,13 @@ function ground(
           : ANIM.WALK_BACK
       // The wall bit wins over the run cycle (0x46c49a jumps past the health
       // bands, and 0x46c507 turns the bit into clip 11).
-      if (wallSlot || pressing) state.clip = ANIM.SCRAMBLE
+      // Its legs go by the slot's step (0x46C55F..0x46C573) — the pig the
+      // envelope holds at the base is the stand-in for one in the slot, so its
+      // too.
+      if (wallSlot || pressing) {
+        state.clip = ANIM.SCRAMBLE
+        state.clipRate = scrambleRate(slotStep)
+      }
       // The pig pressing up the face is the one in the wall slot, so it pays
       // the slot's two as well.
       if (pressing) state.effort = Effort.Hard
@@ -1297,15 +1335,16 @@ function standing(state: LocomotionState, obstruction: Obstruction): boolean {
  * step is taken:
  *
  * - the feet are down (`[pig+0x382]`, 0x46abfd), which a deck holds them off;
- * - the spot one full request ahead is clear of everything but the landscape
- *   (0x478b80, 0x46ac0e);
+ * - the spot one request away — the request as asked, after the clamp at -32
+ *   (0x46aa1a), so behind a pig backing — is clear of everything but the
+ *   landscape (`0x44e620(request, heading)` at 0x46ab37; 0x478b80, 0x46ac0e);
  * - the ground there is HIGHER than the ground here (0x46ac83) — so a pig
  *   walking out of a wall downhill, or across flat wall, runs;
  * - and the pig's own point is in a wall (`Map::IsBlocked`, 0x46acd3).
  *
- * Forward only: a backward step in that branch is zeroed (0x46ace5), and a
- * zero step raises no bit at all (0x46ae16). The water's arm comes first when
- * the pig is wet, which is the caller's `swimming`.
+ * Both ways: a backward step in that branch is zeroed (0x46ace5), and the
+ * caller makes that zero step the stand it is (`wallSlotStep`). The water's arm
+ * comes first when the pig is wet, which is the caller's `swimming`.
  */
 function inWallSlot(
   state: LocomotionState,
@@ -1314,9 +1353,10 @@ function inWallSlot(
   onWalkway: boolean,
   walk: number
 ): boolean {
-  if (walk <= 0 || onWalkway || query.walkable(state.x, state.z)) return false
-  const x = state.x + Math.sin(state.heading) * WALK_REQUEST
-  const z = state.z + Math.cos(state.heading) * WALK_REQUEST
+  if (walk === 0 || onWalkway || query.walkable(state.x, state.z)) return false
+  const request = Math.max(walk * WALK_REQUEST, -WALK_BACK_REQUEST)
+  const x = state.x + Math.sin(state.heading) * request
+  const z = state.z + Math.cos(state.heading) * request
   const ahead = query.height(x, z)
   // Game space is Y-down: higher ground is a SMALLER height value.
   return ahead < query.height(state.x, state.z) && !obstruction.blocks(x, z, ahead, 0)
