@@ -117,7 +117,6 @@ const world = (over: {
     doors: { building: null, vehicle: null },
     // The neutral roll: `rand` odd, the line turned the + way.
     roll: () => 0.5,
-    groundAt: () => 0,
     wet: () => false,
     pathObject: () => {
       if (paths === null) {

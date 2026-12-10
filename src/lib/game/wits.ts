@@ -26,8 +26,7 @@
 // the exe's (lib/game/plan.ts), and so is the AIM — its error, by the
 // shooter's rank tier and the map id (lib/game/aimError.ts); the exe has no
 // level at all (`ai/aim-error.md`). What it still slides is the brain's own
-// detonation window (lib/game/grunt.ts) and whether a throw's come-up is
-// tuned (lib/game/lobAim.ts).
+// detonation window (lib/game/grunt.ts).
 
 import { CAMPAIGN_LENGTH, campaignPosition } from './missions'
 import { regionOf } from './pigmap'

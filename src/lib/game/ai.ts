@@ -158,8 +158,7 @@ export interface AiFacts {
   timeLeft: number
   /** The campaign ramp's dial, 0..1 (lib/game/wits.ts). The choice is the
    * exe's and has no level; the dial still sets the brain's own detonation
-   * window and whether it tunes a throw's come-up (lib/game/grunt.ts,
-   * lib/game/lobAim.ts). */
+   * window (lib/game/grunt.ts). */
   wits: number
   /** The map's id, `[0x520700]` — what the computer's aim error steps back
    * by, one step per four ids (lib/game/aimError.ts). */
@@ -324,11 +323,6 @@ export interface AiOracles {
    * thoughts (docs/ai.md, "the brain is a PLAYER").
    */
   roll(): number
-  /** The collision ground at a point, Y-DOWN — what a dry-run throw lands
-   * against (lib/game/lobAim.ts). Over water this is the SURFACE, not the
-   * seabed: the engine douses a lob at the waterline, and a dry run that
-   * flies on down to the basin floor invents an arc the throw cannot have. */
-  groundAt(x: number, z: number): number
   /** Whether a point is WATER — a glance any player takes. */
   wet(x: number, z: number): boolean
   /**

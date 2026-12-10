@@ -19,8 +19,8 @@
 
 import type { AiWorld, FieldPig } from './ai'
 import { BODY_OVER_FEET, exeBodyY } from './aiGround'
-import { gunFlight, word } from './aimFlight'
-import type { ExePoint, FlyingShot, GunAim, LineWorld } from './aimFlight'
+import { FlightMode, aimFlight, word } from './aimFlight'
+import type { ExePoint, FlightRow, FlyingShot, GunAim, LineWorld } from './aimFlight'
 import { sampleHeight } from './mapCells'
 import { holds } from './obstacles'
 import type { Obstacle } from './obstacles'
@@ -61,8 +61,11 @@ export function gunAim(from: ExePoint, to: ExePoint): GunAim {
  * horizontal distance. Null for a skill that is not a gun.
  */
 export function takesGunShot(skill: number, from: ExePoint, to: ExePoint, world: LineWorld): boolean | null {
-  const row = projectileOf(skill)
-  if (row === null) return null
+  const gun = projectileOf(skill)
+  if (gun === null) return null
+  // A gun's row: +0x14 zero and no gravity at birth, so it falls once past
+  // its life (`weapons/fire/past-its-life.md` § Kind by kind).
+  const row: FlightRow = { kind: gun.kind, speed: gun.speed, straight: gun.life }
   const aim = gunAim(from, to)
   const sx = Math.trunc(from.x)
   const sz = Math.trunc(from.z)
@@ -71,8 +74,8 @@ export function takesGunShot(skill: number, from: ExePoint, to: ExePoint, world:
   const reach2 = dx * dx + dz * dz
   const ty = word(to.y)
   const out = (end: ExePoint): number => (end.x - sx) * (end.x - sx) + (end.z - sz) * (end.z - sz)
-  if (out(gunFlight(row, from, aim, ty, world, false)) < reach2) return false
-  return out(gunFlight(row, from, aim, ty, world, true)) + 0x10000 >= reach2
+  if (out(aimFlight(row, from, aim, ty, world, FlightMode.Ground).end) < reach2) return false
+  return out(aimFlight(row, from, aim, ty, world, FlightMode.Line).end) + 0x10000 >= reach2
 }
 
 /** The map's object grid: 16 by 16 cells of 2048 over −0x4000..0x3FFF; off it

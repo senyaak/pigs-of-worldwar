@@ -10,7 +10,7 @@
 import { test, expect } from '@playwright/test'
 
 import { createGruntBrain, SIDE_STEP, FRIEND_CLEARANCE } from '../src/lib/game/grunt'
-import { lobAim } from '../src/lib/game/lobAim'
+import { lobFrom } from '../src/lib/game/lobSolver'
 import { PILLBOX } from '../src/lib/game/targetPick'
 import { Kind } from '../src/lib/game/lister'
 import { rowDamage } from '../src/lib/game/shotPrice'
@@ -31,7 +31,7 @@ import { PIG_CORNER } from '../src/lib/game/searchMarks'
 import { SHOT_RANGE } from '../src/lib/game/shotWalk'
 import type { MapCells } from '../src/lib/game/mapCells'
 import type { Obstacle } from '../src/lib/game/obstacles'
-import { AIM_LOB, AIM_UNITS } from '../src/lib/game/aim'
+import { AIM_UNITS } from '../src/lib/game/aim'
 import { GAUGE_FULL } from '../src/lib/game/gauge'
 import { mapId } from '../src/lib/game/missions'
 import { NO_FALLBACK } from '../src/lib/game/fallbackSpot'
@@ -208,7 +208,6 @@ const world = (over: {
     ...friends.map((one) => ({ ...listed(one, 0), maxHealth: over.friendCeiling ?? one.health })),
     ...foes.map((one) => listed(one, 1))
   ],
-  groundAt: () => 0,
   wet: over.wet ?? (() => false),
   swimming: over.swimming ?? false,
   swims: over.swims ?? false,
@@ -806,8 +805,8 @@ test('a lob is fired WITH its solved charge, an aimed weapon', { tag: '@nodata' 
   const kit = [{ skill: SKILL.GRENADE, amount: 3 }]
   const order = handsTo(brain, { carrying: kit, foes: [foe({ z: 3000 })] })
   if (order.kind !== 'shoot') throw new Error(`no fire: ${order.kind}`)
-  // The charge is the throw's AIM: solved, not the preset full one
-  // (lib/game/lobAim.ts).
+  // The charge is the throw's AIM: searched, not the preset full one
+  // (lib/game/lobSolver.ts).
   expect(order.aim.charge).toBeGreaterThan(0)
   expect(order.aim.charge).toBeLessThan(GAUGE_FULL)
   // exe: ai/fire.md, 0x448A70..0x448A98 — 19 is in the aimed set.
@@ -862,7 +861,7 @@ test('#569 R2: a grenade lying far from anybody holds the wait until it leaves t
 test('a SOLVED throw is pressed on the PLAN, not the sensors', { tag: '@nodata' }, () => {
   // Play: "разбор до нажатия броска идёт — траектория уже должна быть у
   // мозга и он точно должен знать когда нажать." The same brain that fires
-  // the throw carries its dry-run flight; the press is a clock.
+  // the throw carries its search's last flight; the press is a clock.
   const brain = createGruntBrain()
   const kit = [{ skill: SKILL.GRENADE, amount: 3 }]
   // Held, then turned and pitched onto the aim and its error: the throw.
@@ -980,12 +979,12 @@ const throwAt = (over: Parameters<typeof world>[0] = {}): AiWorld =>
     ...over
   })
 
-/** The charge the throw is solved at from where the pig stands, gauge units
- * (lib/game/lobAim.ts). */
-const solvedCharge = (at: AiWorld): number => {
-  const aim = lobAim(at, SKILL.GRENADE, at.acting, at.foes[0])
-  if (aim === null) throw new Error('no throw was solved')
-  return aim.charge * GAUGE_FULL
+/** The aim the lobbed branch searches from where the pig stands
+ * (lib/game/lobSolver.ts): the error's pushes go on top of it. */
+const searched = (at: AiWorld): { pitch: number; charge: number } => {
+  const solved = lobFrom(at, SKILL.GRENADE, at.acting, at.foes[0], false)
+  if (solved === null) throw new Error('no throw was searched')
+  return solved.aim
 }
 
 /** The aim a fire order carries out. */
@@ -999,12 +998,12 @@ test('R1: a GRUNT on ROAD throws with the exe’s error at divisor 8', { tag: '@
   // (map 0) has a divisor of 8; at the top of every draw the bearing is
   // pushed by −(8 + 3·7) = −29, the pitch by −(8 + 2·7) = −22, the charge by
   // −(7·64 + 8) = −456 (§ What that makes the error, last paragraph).
-  // The bearing word is the solver's 1024, less the push (0x446F63): the
-  // 45° come-up the throw is solved at (AIM_LOB), pushed.
+  // The bearing word is the solver's 1024, less the push (0x446F63); the
+  // pitch and the charge are the searched ones, pushed.
   expect(aimOf(afterWalk(createGruntBrain(), throwAt()))).toMatchObject({
     bearing: 1024 + 29,
-    pitch: AIM_LOB - 22,
-    charge: Math.round(solvedCharge(throwAt())) - 456
+    pitch: searched(throwAt()).pitch - 22,
+    charge: searched(throwAt()).charge - 456
   })
 })
 
@@ -1015,8 +1014,8 @@ test('R2: in a skirmish the same throw is at the floor, divisor 2', { tag: '@nod
   const skirmish = { players: 2, mapId: mapId('PLAY1'), rank: 16 }
   expect(aimOf(afterWalk(createGruntBrain(), throwAt(skirmish)))).toMatchObject({
     bearing: 1024 + 5,
-    pitch: AIM_LOB - 4,
-    charge: Math.round(solvedCharge(throwAt(skirmish))) - 66
+    pitch: searched(throwAt(skirmish)).pitch - 4,
+    charge: searched(throwAt(skirmish)).charge - 66
   })
 })
 
@@ -1146,6 +1145,35 @@ test('R3: a plan its arm gives up is followed by the next in the list', { tag: '
   expect(brain.explain?.()?.rung).toBe('gun-no-line')
   // The grenade, from where the pig stands: the shot's walk was this turn's.
   expect(shot(brain.decide(scene))).toBe(SKILL.GRENADE)
+})
+
+test('#593 R3: a throw the lobbed branch cannot land is given up for the next plan', { tag: '@nodata' }, () => {
+  // exe: ai/aim-solver.md § The lobbed branch — at 10376 the grenade's full
+  // charge at 45° comes down 9302 out (unit/lobSolver.spec.ts), short, so
+  // the branch answers 0 (0x41590C..0x415935, 0x415B75); the aim step answers
+  // a distance and the kind-1 arm gives the shot up, −2 (0x445C7A..0x445C9A;
+  // ai/shot-arm.md § The walk, and the aim). The grenade heads the list there
+  // (960 against the rifle's 640), and the next entry is the rifle.
+  const scene = world({ holding: SKILL.GRENADE, carrying: RIFLE_AND_GRENADE, foes: [foe({ z: 10376 })] })
+  const brain = createGruntBrain()
+  expect(afterWalk(brain, scene)).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('lob-no-landing')
+  expect(brain.explain?.()?.chose?.skill).toBe(SKILL.GRENADE)
+})
+
+test('#593 R3: kind 0x20000 throws the held aim with no landing', { tag: '@nodata' }, () => {
+  // exe: ai/late-drop.md § A list: the plan that runs — the arm 0x4454A0
+  // takes any answer of a lobbed skill as aimed (0x445766..0x445797), so the
+  // grenade the late drop lists at 10376 is thrown on the aim the branch
+  // held: full charge at 45° (step 2, 0x4158E7..0x415935), the error on top.
+  const kit = [{ skill: SKILL.GRENADE, amount: 3 }]
+  const far = { foes: [foe({ z: 10376 })], cells: OPEN_CELLS, tiles: LINE_WALLED, maxHealth: HALF_HEALTH }
+  const brain = createGruntBrain()
+  brain.decide(world({ ...far, carrying: kit, timeLeft: 30 }))
+  expect(brain.decide(world({ ...far, carrying: kit, timeLeft: 5 }))).toEqual({ kind: 'watch' })
+  expect(standList(brain)[0]).toMatchObject({ kind: Kind.Stand, skill: SKILL.GRENADE })
+  const order = brain.decide(world({ ...far, carrying: kit, timeLeft: 4, roll: () => 0.5 }))
+  expect(shot(order)).toBe(SKILL.GRENADE)
 })
 
 test('R3: in a building, the list run out gives the target up for the next', { tag: '@nodata' }, () => {

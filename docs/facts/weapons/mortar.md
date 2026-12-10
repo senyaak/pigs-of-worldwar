@@ -8,7 +8,7 @@
   replaces it with a full 0xFFF (0x493f25, `weapons/fire/gauge.md` § 2); the
   planted charges are made with a charge of 0 instead, whatever the routine
   floored theirs to ([gauge.md](gauge.md)). `attack.ts`,
-  `unit/gaugeFloor.spec.ts`. **The AI follows it**: `lobAim.ts` bisects the PITCH rather than
-  the gauge for such a weapon — not gated on wits, because with no gauge there
-  is nothing else to aim with — and `grunt.ts` moves the hands' shake onto the
-  pitch with it, or an AI mortar never misses.
+  `unit/gaugeFloor.spec.ts`. **The computer aims it by the pitch**: the aim
+  solver's lobbed branch searches the MORTAR's pitch from 0x300 at full charge
+  (`ai/aim-solver.md` § The lobbed branch, 0x415ADC..0x415B12;
+  `lib/game/lobSolver.ts`).

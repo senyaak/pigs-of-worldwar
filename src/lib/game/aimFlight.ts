@@ -16,7 +16,6 @@
 import { birthAxes, bodyOf } from './projectileBody'
 import type { Axes, ProjectileBody } from './projectileBody'
 import { colliderRadius } from './projectileCollider'
-import type { Projectile } from './projectile'
 import { QUARTER, TO_UNITS } from './shotLine'
 import { fromExeY } from './terrain'
 import type { ProjectileKind } from './waterContact'
@@ -104,59 +103,102 @@ const shotAt = (kind: ProjectileKind, axes: Axes, x: number, y: number, z: numbe
   radius: colliderRadius(kind)
 })
 
+/** The flight's three modes, its second argument: how long it tests objects
+ * (0x415EEF..0x415F44). */
+export enum FlightMode {
+  /** Never: the probes' flights (0x4157FD, 0x415C50). */
+  Ground = 0,
+  /** 20 frames, its 6th frame end to its 25th (0x415F3A): the lobbed
+   * branch's check (0x415B41). */
+  Check = 1,
+  /** 100000 frames, so always (0x415F30): the straight branch's second flight
+   * (0x41588A). */
+  Line = 2
+}
+
+/** How many frame ends each mode tests objects on, from the sixth. */
+const OBJECT_FRAMES: Readonly<Record<FlightMode, number>> = {
+  [FlightMode.Ground]: 0,
+  [FlightMode.Check]: 20,
+  [FlightMode.Line]: 100000
+}
+
+/** What of the projectile's row the flight reads. */
+export interface FlightRow {
+  /** The row, `id − 0x184`: its collider and so its margin and its body. */
+  kind: ProjectileKind
+  /** Row +0x00, exe units a frame at full charge. */
+  speed: number
+  /** The frames it flies before gravity is added, `[proj+0xBC]` +
+   * `[proj+0xAC]`, row +0x14 and the life (0x415FE1..0x415FFE); null for a
+   * row whose body carries gravity from its birth, which that call then adds
+   * nothing to (row +0x24, attached at 0x4A8E4B..0x4A8E55; 0x4164FD..0x41650F;
+   * `weapons/fire/past-its-life.md` § Kind by kind). */
+  straight: number | null
+}
+
+/** Where a test flight stopped, and on which frame end. */
+export interface Flown {
+  /** Each axis a word, absolute (0x4161F0..0x416263). */
+  end: ExePoint
+  /** The frame ends it flew, the last the one it stopped on. */
+  frames: number
+}
+
 /**
- * **One test flight, 0x415E30**, as a gun is flown: built at the shooter's
- * point with the solved aim at its real speed, `row speed · charge >> 12`
- * (0x432159..0x432173: 299 a frame for a speed-300 gun), and stepped a frame
- * at a time — the position on the old velocity, then the velocity
- * (`movement/physics.md` § The integrator). It goes straight for its life and
- * then falls: the row's +0x14 is zero on every gun, so gravity is added once
- * the frame count passes the life (0x415FE1..0x415FFE). It stops at the
- * first frame end that is
+ * **One test flight, 0x415E30**: built at the shooter's point with the held
+ * aim at its real speed, `row speed · charge >> 12` (0x432159..0x432173, the
+ * charge handed over as an unsigned word, 0x415E96: 299 a frame for a
+ * speed-300 gun at 0xFFF), and stepped a frame at a time — the position on
+ * the old velocity, then the velocity (`movement/physics.md` § The
+ * integrator). A gun goes straight for its life and then falls: its row's
+ * +0x14 is zero and it has no gravity at birth, so gravity is added once the
+ * frame count passes the life (0x415FE1..0x415FFE). A lob falls from its
+ * first frame. It stops at the first frame end that is
  *
- * - meeting something the sweep finds, from the sixth on, when `objects` is
- *   set (mode 2, 0x415F90..0x415FDB);
+ * - meeting something the sweep finds, on the frame ends `mode` tests
+ *   (0x415F90..0x415FDB);
  * - under the target's height after having been at or above it (0x416034);
  * - outside the ±16384 cube (0x41606C..0x416149);
  * - under the ground plus the kind's `groundMargin` (0x4161B5..0x4161D3).
- *
- * Its answer is where it stopped, each axis a word (0x4161F0..0x416263).
  */
-export function gunFlight(
-  row: Pick<Projectile, 'speed' | 'life' | 'kind'>,
+export function aimFlight(
+  row: FlightRow,
   from: ExePoint,
   aim: GunAim,
   targetY: number,
   world: LineWorld,
-  objects: boolean
-): ExePoint {
+  mode: FlightMode
+): Flown {
   const margin = groundMargin(row.kind)
   const axes = flightAxes(aim)
-  const speed = (row.speed * aim.charge) >> 12
+  const speed = (row.speed * (aim.charge & 0xffff)) >> 12
   const pitch = aim.pitch / TO_UNITS
   const yaw = (QUARTER - aim.bearing) / TO_UNITS
   const flat = speed * Math.cos(pitch)
   const vx = flat * Math.sin(yaw)
   const vz = flat * Math.cos(yaw)
+  const tested = FIRST_TESTED_FRAME + OBJECT_FRAMES[mode]
   let vy = speed * Math.sin(pitch)
   let x = Math.trunc(from.x)
   let y = Math.trunc(from.y)
   let z = Math.trunc(from.z)
-  let falling = false
+  let falling = row.straight === null
   let above = false
   const outside = (value: number): boolean => word(value) < LOW || word(value) > HIGH
-  for (let frame = 1; ; frame++) {
+  let frame = 1
+  for (; ; frame++) {
     x += vx
     y += vy
     z += vz
     if (falling) vy -= GRAVITY
-    if (objects && frame >= FIRST_TESTED_FRAME && world.struck(shotAt(row.kind, axes, x, y, z))) break
-    if (frame > row.life) falling = true
+    if (frame >= FIRST_TESTED_FRAME && frame < tested && world.struck(shotAt(row.kind, axes, x, y, z))) break
+    if (row.straight !== null && frame > row.straight) falling = true
     const high = word(y)
     if (high >= targetY) above = true
     else if (above) break
     if (outside(x) || outside(y) || outside(z)) break
     if (high < word(world.ground(word(x), word(z))) + margin) break
   }
-  return { x: word(x), y: word(y), z: word(z) }
+  return { end: { x: word(x), y: word(y), z: word(z) }, frames: frame }
 }
