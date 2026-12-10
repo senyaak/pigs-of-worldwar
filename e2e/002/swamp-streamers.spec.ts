@@ -11,7 +11,10 @@
 //
 // Each frame the battle is frozen and the same look, from a fixed eye, is drawn
 // with the streamers and without them (`pow.debug.paintStreamers`, which touches
-// nothing else): frozen, the two differ by the streamers alone. The pixels read
+// nothing else): frozen, the two differ by the streamers alone. The freezing
+// starts only once the heads are up, not across the death that throws them: a
+// pause suspends the one audio context and lets go of every held key
+// (ui/battle/pause.ts) — docs/testing.md, "A freeze is not free" (#528). The pixels read
 // are those under the centre of each child's first head particle and under its
 // trail puffs (`pow.debug.streamers`, the nodes as drawn). A head turns to the
 // streamers' neutral GREY whatever was under it, and the heads stand apart: several
@@ -140,6 +143,13 @@ const watchTheStreamers = (page: Page): Promise<void> =>
         const sample = (): void => {
           if (performance.now() >= deadline) {
             reject(new Error(`the streamers did not come and go: ${frames.length} frames seen`))
+            return
+          }
+          // No freeze until the heads are up (the header says why): what the
+          // last frame drew is read as it stands.
+          if (!debug.streamers().some((one) => one.type === head)) {
+            if (frames.length > 0) resolve(frames)
+            else requestAnimationFrame(sample)
             return
           }
           battle.pause(true)

@@ -10,7 +10,11 @@
 //
 // Each frame the battle is frozen and the same look, from a fixed eye, is drawn with
 // the effects and without them: frozen, the two differ by the effects and nothing
-// else. The pixels read are those under each fireball sprite's centre
+// else. The freezing starts only once the fireball is up, never across the press
+// that sets the grenade off: a pause suspends the one audio context and lets go of
+// every held and latched key (ui/battle/pause.ts), so a freeze every frame from
+// before the press could take the press with it (docs/testing.md, "A freeze is
+// not free"; #528). The pixels read are those under each fireball sprite's centre
 // (`pow.debug.fireball`, the nodes as drawn). A red sprite's pixel has RED added; a
 // black one's has gone DARK; and the black ones that went dark inside the box the
 // red ones covered are the smoke where the red ball was.
@@ -100,6 +104,13 @@ const watchTheBlast = (page: Page): Promise<void> =>
         const sample = (): void => {
           if (performance.now() >= deadline) {
             reject(new Error(`the blast did not come and go: ${frames.length} frames seen`))
+            return
+          }
+          // No freeze until the fireball is up (the header says why): what the
+          // last frame drew is read as it stands.
+          if (debug.fireball().length === 0) {
+            if (frames.length > 0) resolve(frames)
+            else requestAnimationFrame(sample)
             return
           }
           battle.pause(true)
