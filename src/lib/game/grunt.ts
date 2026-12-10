@@ -9,7 +9,8 @@
 //   1. no plan — think: list on the target and take the head. An empty list
 //      is the exe's answer (`ai/walk.md` § The think, 0x4418B5..0x441929): a
 //      friend as the target gives way to the nearest enemy, anything else is
-//      SKIP TURN.
+//      the give-up's SKIP TURN, or HIDE for classes 8..10 on foot
+//      (lib/game/giveUpStep.ts).
 //   2. the walk the exe's arm for the plan takes — a shot's
 //      (lib/game/shotWalk.ts), a blow's (lib/game/blowWalk.ts), a crate's
 //      (lib/game/crateWalk.ts), a building's or a vehicle's, door and all
@@ -85,6 +86,7 @@ import { TurnBit, turnCoin } from './stepBack'
 import { asideOf, createWalkMemory, dealtBy, fallbackNow, thought as rethought } from './walkMemory'
 import type { RethinkCount } from './walkMemory'
 import { enemyList, giveUp, pickTarget } from './targetPick'
+import { giveUpStep } from './giveUpStep'
 import type { EnemyList } from './targetPick'
 
 /** Close enough on the heading for the arms' turn to face a pig or a mount
@@ -256,8 +258,12 @@ export function createGruntBrain(): Brain {
    * handover; the give-up moves it down the list. */
   let list: EnemyList | null = null
   let chosen: FieldPig | null = null
-  /** The turn has ended in SKIP TURN: nothing more is thought. */
+  /** The turn has run out of plans: nothing more is thought, and every step
+   * is the give-up's last (lib/game/giveUpStep.ts). */
   let spent = false
+  /** `[ai+0x498]`, the clock the give-up's last step stamped when it asked
+   * for its skill (0x44A0F2, 0x44A109), or null before it has asked. */
+  let giveUpStamp: number | null = null
   /** `[ai+0x490]`, how many times this turn the list has run out
    * (0x441738..0x441741). */
   let exhausted = 0
@@ -599,7 +605,24 @@ export function createGruntBrain(): Brain {
         // SKIP TURN: `[pig+0x80]` is the target the give-up left, no one
         // (0x44183F, 0x44A023).
         memory.dealt.set(me.id, null)
-        return say('pass-nothing', pass(world))
+        if (world.swimming) return say('pass-nothing', pass(world))
+        // **The give-up's last step** (lib/game/giveUpStep.ts): 65 SKIP TURN,
+        // or 55 HIDE for classes 8..10 on foot, asked for; in hand, FIRE once
+        // more than a second has passed and `Pig::MayAct` agrees.
+        const last = giveUpStep({
+          rank: me.rank,
+          onFoot: me.inside === null,
+          holding: me.holding,
+          clock: world.clock,
+          stamp: giveUpStamp,
+          mayAct: world.mayAct
+        })
+        if (last.kind === 'hold') {
+          giveUpStamp = last.stamp
+          return say('pass-nothing', { kind: 'hold', skill: last.skill })
+        }
+        if (last.kind === 'wait') return say('pass-wait', { kind: 'watch' })
+        return say('pass-nothing', { kind: 'fire' })
       }
       const held: Plan = plan
       const entry = planEntry(held)
@@ -1211,6 +1234,7 @@ export function createGruntBrain(): Brain {
       list = null
       chosen = null
       spent = false
+      giveUpStamp = null
       exhausted = 0
       rethinks = null
     }
