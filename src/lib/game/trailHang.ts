@@ -26,7 +26,10 @@
 //   is taken unturned, 200 straight BELOW the missile, and that is where
 //   Init's particle goes and what the first update measures its halfway
 //   particle from. The remake keeps no pool of slots, so every trail is born
-//   in a fresh one (docs/facts/exe-fixes.md).
+//   in a fresh one (docs/facts/exe-fixes.md). The reused slot's case — the
+//   first puff turned behind the missile when the slot's last effect left a
+//   byte of 1 — waits on the effect pool,
+//   https://github.com/senyaak/pigs-of-worldwar/issues/807.
 //
 // Pure, game space (Y-down), stepped in whole exe frames.
 

@@ -98,4 +98,7 @@ stands), drawn by `three/trailArt.ts` from `three/grenades.ts`,
   A slot no effect has used holds 0: the first puff stands 200 straight below
   the missile, and the next frame's halfway puff is measured from there. The
   remake keeps no pool of effect slots, so every missile trail is born in a
-  fresh one ([../exe-fixes.md](../exe-fixes.md)).
+  fresh one ([../exe-fixes.md](../exe-fixes.md)). The reused slot's case —
+  the first puff turned behind the missile when the slot's last effect left
+  a byte of 1 — waits on the effect pool,
+  [#807](https://github.com/senyaak/pigs-of-worldwar/issues/807).
