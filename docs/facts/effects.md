@@ -129,10 +129,18 @@
   0x48BC81..0x48BEE3; `effects/fuse.md`, 0x48A5D6). A stage's `at` in
   `lib/game/effects.ts` is that figure for every stage taken from a row: rows 0, 2,
   4, 6 and 14 are `effects/rows.md`, rows 9 to 12 `effects/melee-and-breaking.md`.
-  `unit/effects.spec.ts` holds those rows to it, all but two parts: of row 4 it holds
+  `unit/effects.spec.ts` holds those rows to it, all but one part: of row 4 it holds
   the two bursts, since the heal's clouds are the `[play]` staging
-  ([heal.md](heal.md)), and row 9's burst is not built
-  ([#179](https://github.com/senyaak/pigs-of-worldwar/issues/179)).
+  ([heal.md](heal.md)).
+- **A cattle prod's hit throws, beside its three rings, fifteen puffs that stay
+  where the blow landed.** `[exe]` Row 9, alone of the four melee rows, has a live
+  burst, its stage K: fifteen particles on the effect's first frame, up 0, out 0,
+  gravity 0, jitter 50, age step 6, colour (11,7,15) (`effects/melee-and-breaking.md`,
+  row 9's K, the table's bytes from 0x4D6760; the order of the twelve is
+  `effects/burst.md`'s). `hitEffectOf(5)` in `lib/game/effects.ts` carries it and
+  `unit/effects.spec.ts` holds it to the row. They are painted in the one grey every
+  burst puff is ([#411](https://github.com/senyaak/pigs-of-worldwar/issues/411)), and
+  the jitter is not applied (`BurstStage.jitter`).
 - **Every hoof that lands throws a little puff in the ground's colour.** `[exe]`
   The footstep routine ends by building one effect at the hoof — bone 11 for foot
   1, bone 14 for foot 2, the feet for a whole-body scuff — and the ground's switch
