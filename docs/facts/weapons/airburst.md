@@ -73,10 +73,13 @@
   frames (row 0 +0x14 is 0, state 2 from the constructor, 0x43200C), so a
   press on its first frame bursts it. `armed` in `lib/game/grenade.ts`, read
   by `detonateNow` in `lobs.ts`; `unit/armingPress.spec.ts`.
-- `[gap]` **Its bursts are drawn as a grenade's.** The shell's effect 0x5A is
-  parameter row 3 and its children's 0x4A is row 6 (`weapons/cluster.md`);
-  `effectField.ts` draws neither row for those ids and falls to row 0, and so
-  do the mortar's 0x58 (row 3 too) and its sub-shells. [#245](https://github.com/senyaak/pigs-of-worldwar/issues/245)
+- `[exe]` **It bursts as the mortar does: grey puffs, and no fireball.** The
+  shell's effect 0x5A, drawn while the global at 0x51BAB8 is nil (0x4333DC,
+  `weapons/cluster.md`), reads parameter row 3, the mortar's 0x58's row; each
+  sub-shell's 0x4A (id 399, destructor 0x433249, pushed at 0x433295) reads row
+  6, the bomblet's dry crack (`effects/rows.md`, § Row 3 and § Row 6).
+  [effects.md](../effects.md) has both pictures. `AIRBURST_EFFECT` and
+  `SUB_SHELL_EFFECT` in `lib/game/effects.ts`; `unit/mortarBurst.spec.ts`.
 - `[gap]` **It flies as the model in the hand**, `airbrst`: id 388 is
   `WE_SUPAB` in the name table (`objects/name-table.md`), and
   `lib/game/ammo.ts` does not wire it. [#246](https://github.com/senyaak/pigs-of-worldwar/issues/246)

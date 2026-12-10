@@ -659,6 +659,49 @@ export const BOMBLET_EFFECT: HitEffect = {
 }
 
 /**
+ * …and a SUB-SHELL's, effect id **0x4A**: the mortar's three and the airburst's
+ * five (id 399, destructor 0x433249, pushed at 0x433295). Its slot byte at
+ * 0x4896C9 gives the same arm as the bomblet's, 0x488F8E, `push 6`, so it is
+ * row 6 to the number (`effects/rows.md`, § Row 6; `weapons/cluster.md`).
+ */
+export const SUB_SHELL_EFFECT: HitEffect = { ...BOMBLET_EFFECT, id: 0x4a }
+
+/**
+ * A MORTAR shell going off — effect id **0x58**, parameter row **3**
+ * (`effects/rows.md`, § Row 3; `python effects/row4.py 3` prints it). Live
+ * stages I, J, K and L only: no clouds and no rings, so no fireball. Fourteen
+ * grey puffs on the effect's first frame, seven thrown up and seven flung flat
+ * and falling, and ten more on its fifth, the same pair again in the row's own
+ * (16,16,16). Every one lives `100 / 4` = 25 frames.
+ *
+ * | stage | frame | |
+ * | ----- | ----- | - |
+ * | I | 1 | seven puffs, up 20, out 20, jitter 20, gravity 0, step 4 (0x48C160's grey) |
+ * | J | 1 | seven puffs, up 0, out 20, jitter 20, gravity 4, step 4 (0x48C160's grey) |
+ * | K | 5 | five, (16,16,16), up 20, out 20, jitter 20, gravity 0, step 4 |
+ * | L | 5 | five, (16,16,16), up 20, out 20, jitter 20, gravity 4, step 4 |
+ */
+export const MORTAR_EFFECT: HitEffect = {
+  id: 0x58,
+  kind: 3,
+  rings: [],
+  bursts: [
+    { at: 1, count: 7, colour: [16, 16, 16], out: 20, up: 20, jitter: 20, gravity: 0, step: 4 },
+    { at: 1, count: 7, colour: [16, 16, 16], out: 20, up: 0, jitter: 20, gravity: 4, step: 4 },
+    { at: 5, count: 5, colour: [16, 16, 16], out: 20, up: 20, jitter: 20, gravity: 0, step: 4 },
+    { at: 5, count: 5, colour: [16, 16, 16], out: 20, up: 20, jitter: 20, gravity: 4, step: 4 }
+  ]
+}
+
+/**
+ * …and an AIRBURST's, effect id **0x5A** — the 31 AIRBURST's own burst while
+ * the global at 0x51BAB8 is nil (0x4333DC), and the 32 SUPER AIRBURST's
+ * (0x433763) with no test at all (`weapons/cluster.md`). It reads row 3 too
+ * (`effects/rows.md`, § Row 3), the mortar's picture to the number.
+ */
+export const AIRBURST_EFFECT: HitEffect = { ...MORTAR_EFFECT, id: 0x5a }
+
+/**
  * A SWAMP DEATH's second effect, id **0x03**: it has no parameter row
  * (`[+0xDC]` is −1, 0x4881DC) and no stage, and draws nothing of its own. Its
  * Init throws three to seven STREAMERS (lib/game/streamers.ts), which is all of

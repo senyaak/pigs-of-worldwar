@@ -45,7 +45,11 @@
   play is sound 12), not by the fire arm, and make no report.
   `BARREL_SOUND` 32 in `src/renderer/src/audio/battle.ts`;
   `unit/barrelSounds.spec.ts`, `unit/superAirburst.spec.ts`.
-- `[gap]` **The airburst's other two gaps are the super's too.** Its own 0x5A is row 3,
-  drawn here as row 0 ([#245](https://github.com/senyaak/pigs-of-worldwar/issues/245)); id 389 is `WE_SUPAB` in the name table
-  (`objects/name-table.md`), and it flies as the hand's `airbrst` ([#246](https://github.com/senyaak/pigs-of-worldwar/issues/246)).
-  [airburst.md](airburst.md) has each in full.
+- `[exe]` **Its own burst is the airburst's, row 3: grey puffs, and no
+  fireball.** The destructor's 0x5A (0x433763) reads parameter row 3
+  (`effects/rows.md`, § Row 3; [effects.md](../effects.md)). `AIRBURST_EFFECT`
+  in `lib/game/effects.ts`; `unit/mortarBurst.spec.ts`.
+- `[gap]` **The airburst's other gap is the super's too.** Id 389 is `WE_SUPAB`
+  in the name table (`objects/name-table.md`), and it flies as the hand's
+  `airbrst` ([#246](https://github.com/senyaak/pigs-of-worldwar/issues/246)).
+  [airburst.md](airburst.md) has it in full.
