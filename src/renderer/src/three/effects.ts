@@ -53,7 +53,7 @@ const PUFF_GROWTH = 1
  * is the remake's own. It rests on the reason a ring's and a fireball's did, that
  * the exe's world is twice this one, and that reason does not hold
  * (docs/facts/space-and-scale.md): a ring and a fireball are drawn 1:1 now, and the
- * puff's own flight is left for an issue of its own.
+ * puff's own flight is left to #1005.
  */
 const PUFF_DRIFT = MODEL_SCALE
 

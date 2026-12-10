@@ -59,7 +59,8 @@
   remake's own: a jet is laid over the map like every particle it draws, so the
   exe's fade to black goes onto the opacity; and how far a jet has flown is halved
   by the model scale (`JET_FLIGHT`), on the reason the ring's and the fireball's
-  halving had, which does not hold ([space-and-scale.md](space-and-scale.md)).
+  halving had, which does not hold ([space-and-scale.md](space-and-scale.md));
+  drawing it 1:1 is [#1005](https://github.com/senyaak/pigs-of-worldwar/issues/1005).
   Not built: the
   particle's retirement under y −5000 (0x48a75a), an absolute exe height, and the
   child's flag `[+0xD1]`, whose reader is not traced. The shells' and missiles' ids

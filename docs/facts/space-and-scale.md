@@ -21,8 +21,9 @@
   and flies by its own velocity (`effects/cloud.md`, 0x489740, 0x48A7E0, 0x489FA0).
   `three/effects.ts` and `three/cloudSprite.ts` draw both with no scale, and
   `e2e/002/bayonet-ring.spec.ts` reads the bayonet's ring on the canvas against the
-  pig. A burst's puffs and a smoke jet's flight are still halved, the remake's own
-  (`PUFF_DRIFT`, `JET_FLIGHT`). `[exe]`
+  pig. `[exe]` A burst's puffs and a smoke jet's flight are still halved, the
+  remake's own (`PUFF_DRIFT`, `JET_FLIGHT`); drawing them 1:1 is
+  [#1005](https://github.com/senyaak/pigs-of-worldwar/issues/1005).
 - **`HEIGHT_SCALE` is 1** in `lib/game/terrain.ts`, though the exe doubles the
   PMG heights in three places. Vertical constants lifted from the exe go through
   `fromExeY`, so they follow the knob. `[exe]` for the doubling, `[play]` for
