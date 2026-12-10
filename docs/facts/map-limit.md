@@ -13,7 +13,13 @@
 - `[exe]` **It holds one pig: the acting one, and only until its turn ends.** Every
   ±0x3000 test of a pig's own move sits behind that gate: on foot 0x478D32, in the air
   0x46D57D. In the air that pig is put at ±12256 and stilled, and falls from there
-  (0x46D5B2..0x46D721). `heldAtLimit`, `lib/game/locomotion.ts`.
+  (0x46D5B2..0x46D721). The air holds its height too: a body under −15000 is put at
+  −14968 and one over 32766 at 32734, stilled the same way (0x46D638..0x46D693). Each
+  height test of the line reads the body's height, 160 over the soles, truncated to a
+  16-bit word (`ftol` 0x4AE390, `cmp ax`), so a body past 32767 reads low and is put
+  under the map ([exe-fixes.md](exe-fixes.md)). The box the counter tests holds the same
+  height, ±32766 (0x46CDA0, 0x46CDCC). `heldAtLimit`, `heightHold`,
+  `lib/game/locomotion.ts`; `insideTheBox`, `lib/game/walkHome.ts`.
 - `[exe]` `[play]` **A blast throws any pig past it.** No other pig is ever held, and
   a blow on the acting pig ends its turn at once (0x467C6B), so its own blast throws it
   out too. Play, 2026-08-26: "там можно чтобы взрывом отбросило за проходимую границу
@@ -43,12 +49,18 @@
   until the beat runs, or the quiet would wait for a walk only the beat can start.
 - `[deliberate]` **The search's accept is the remake's own `blocks`**, a pig's body at
   the tile's centre. The exe's 0x478B80 sweeps a box of 256 by twice the pig's height.
-- `[gap]` **A pig standing in the water out there** waits for the walk-away beat to swim
-  home, where the exe's water search starts it after five frames in any mode but the
-  acting pig's. `lib/game/walkAway.ts`, which aims at the pig's own offset in the shore
-  tile rather than the centre.
-- `[exe]` **Past ±15871 it dies at once, flying or not**, and so does a pig **still out
-  after 500 frames**, walk or no walk, about 33 seconds (0x46CF10, 0x46CEDC against
+- `[exe]` **A pig standing in the water out there sets off after five frames.** The bite
+  restarts the counter every frame, so the walk home starts from the water's own call of
+  the same search: after more than five frames in it, not while mad, in any mode, and the
+  acting pig in mode 13 only (0x47004A..0x470079, `water/notes.md`). It runs before the
+  state switch, so the walk takes its first step that frame (0x46D799, 0x46DCE7), and the
+  wait holds for it from its first frame in the water (0x47000D). On the training ground a
+  wall still ends its rays, since it wears the swim (0x472F40, 0x470160). `walkHome.ts`;
+  the end of a turn's swim (`lib/game/walkAway.ts`) leaves every pig outside the box to
+  it.
+- `[exe]` **Past ±15871, or with its height's word outside ±32766, it dies at once,
+  flying or not**, and so does a pig **still out after 500 frames**, walk or no walk,
+  about 33 seconds (0x46CF10, the height at 0x46CF68 and 0x46CF94, 0x46CEDC against
   `[game+0x4E0]`, 0x1F4 written at 0x48F2F4). It is put back at its own cell first, which
   is where it stood a frame before, and comes apart there: no dying, the gib's bang
   (0x46CFF2, 0x46D076, kind 3). It is tallied as killed, and if it was the pig whose turn
@@ -64,6 +76,6 @@
   `noWayHome`, `lib/game/walkHome.ts`.
 - `[gap]` **A corpse thrown past ±15871** is killed again by the exe's same arm (it asks
   no health): tallied a second time and gibbed. Here a dead pig is left out of the test
-  and flies on. The height half of the test (0x8002..0x7FFE) is not built either.
+  and flies on.
 - **The AI's grid does not move with this.** `lib/game/pathgrid.ts` is derived from the
   line, which is why its plans sit on ±12032: the grid's own corner, not a map edge.

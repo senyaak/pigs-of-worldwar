@@ -120,7 +120,7 @@ export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
         pigs: everyone,
         query,
         soaked: drowning.soaked,
-        walkingHome: walkHome.walking,
+        outside: walkHome.outside,
         wear: (pig, clip) => anim.setClip(pig, clip),
         emit
       },
