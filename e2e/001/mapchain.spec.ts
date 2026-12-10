@@ -86,9 +86,10 @@ test('declining the tutorial launches through the map: world, zoom, region, brie
   // The world map first, then a key a phase — the exe's own skip.
   await expect(page.locator('#pigmap')).toBeVisible()
   await expect.poll(() => mapPhase(page)).toBe('world')
-  // …and it is PAINTED. The art loads through the main process and a miss is
-  // only a console warning, so a spec that watched the phases alone would
-  // pass over a black screen.
+  // …and it is PAINTED. A miss of the art is reported, on the strip and
+  // through `console.error`, which ends this test at once (e2e/reports.ts);
+  // art that loads and draws nothing reports nothing, so a spec that watched
+  // the phases alone would pass over a black screen.
   await expect
     .poll(() => painted(page, 'pigmap-screen'), { message: 'the world map is blank' })
     .toBeGreaterThan(50)
