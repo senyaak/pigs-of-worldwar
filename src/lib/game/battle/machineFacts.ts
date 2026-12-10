@@ -14,7 +14,7 @@ import { isDead, maxHealthFor } from '../health'
 import { SKILL } from '../skills'
 import { walkGrantFor } from '../walkGrant'
 import { walkStep } from '../computerWalk'
-import { feetDownAt } from '../locomotion'
+import { feetDownAt, swimClip } from '../locomotion'
 import { cellsOf, cornerOf, isOpen } from '../mapCells'
 import { pathFieldOf } from '../pathField'
 import type { BattleCore } from './core'
@@ -35,12 +35,6 @@ const CLOCK_SLACK = 1e-6
 /** 64 BINOCULARS in hand, which `Pig::MayAct` refuses as it refuses an
  * empty hand (`[pig+0x2F4]` 0x40, 0x467A49). */
 const BINOCULARS = 64
-
-/** The clips 0x470160 answers swimming for: 5, 6 and 0x4A (0x470171..0x470185;
- * `ai/fire.md` § 1. Swimming). */
-const SWIM_CLIPS: ReadonlySet<number> = new Set([5, 6, 0x4a])
-/** Whether a worn clip is one of them; the bind pose (null) is not. */
-const swimClip = (index: number | null): boolean => index !== null && SWIM_CLIPS.has(index)
 
 /**
  * **Every building and ground vehicle as the computer reads it**: its body's

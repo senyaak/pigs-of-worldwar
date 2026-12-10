@@ -21,7 +21,8 @@
 // time, up to 16 tiles (0x472e8b, 0x4730a3). A ray ends off the map (0x472ea9)
 // and at a WALL tile (0x472f3e, 0x473092). A tile outside tiles 8..55 is
 // skipped and the ray goes on, so a pig thrown past the line and into the
-// water out there still finds its way in (0x472ec9). A water tile, type 4 or
+// water out there still finds its way in (0x472ec9) — that one is the walk
+// home's here, in every mode (lib/game/walkHome.ts). A water tile, type 4 or
 // 11 with the water bit, is still water and the ray goes on (0x472f6f); any
 // other tile is offered to the pig's own placement test, and the first one it
 // accepts is that ray's candidate (0x473007, 0x473031). Of the eight, the one
@@ -159,9 +160,10 @@ export function beginWalkAway(
     pigs: () => Pig[]
     query: TerrainQuery
     soaked: (pig: Pig) => number
-    /** Whether a pig is on its way home from past the line: wading through water on
-     * that walk it is not a swimmer here (lib/game/walkHome.ts). */
-    walkingHome: (pig: Pig) => boolean
+    /** Whether a pig is the line's to bring home: outside the box, or on its way
+     * back from there. The water's own search starts its walk there, so it is not a
+     * swimmer here (lib/game/walkHome.ts). */
+    outside: (pig: Pig) => boolean
     /** Put a clip on a pig — the swim, and standing about once it is out. */
     wear: (pig: Pig, clip: number) => void
     emit: Emit
@@ -218,7 +220,7 @@ export function beginWalkAway(
           going.delete(pig.id)
           continue
         }
-        if (world.walkingHome(pig)) continue
+        if (world.outside(pig)) continue
         // A pig on a BRIDGE is not in the water it crosses, whatever the tile
         // under it says (`inWater`). Without that test this beat took a pig
         // standing on CAMP's deck for a swimmer and dropped it to the waterline

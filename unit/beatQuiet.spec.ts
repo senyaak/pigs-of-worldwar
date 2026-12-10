@@ -21,7 +21,7 @@ const dryBeat = () =>
       pigs: () => [],
       query: terrain(() => 0),
       soaked: () => 0,
-      walkingHome: () => false,
+      outside: () => false,
       wear: () => {},
       emit: () => {}
     },
