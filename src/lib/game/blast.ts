@@ -29,6 +29,8 @@ import { blastOnHull } from './hullDamage'
 import { blastSpin } from './spin'
 import type { Spin } from './spin'
 import type { Random } from './random'
+import { hiddenFrom } from './blastSight'
+import type { Seen, SightWorld } from './blastSight'
 
 /** What a blast is, once everything about WHERE it came from is forgotten. */
 export interface Charge {
@@ -155,6 +157,14 @@ export interface BlastWorld {
    * `fling` is: a world with no corpses list has nobody lying about.
    */
   wake?: (pig: Pig) => boolean
+  /**
+   * What can hide a body from the blast: the ground and the boxes its two
+   * sight lines may be cut by (lib/game/blastSight.ts). A body hidden from it
+   * is neither hurt nor thrown (`weapons/fire/blast-sight-rays.md`,
+   * 0x40A272). Optional the way `fling` is: the pure specs that measure a
+   * blast in the open have no ground and no boxes.
+   */
+  sight?: SightWorld
 }
 
 /**
@@ -248,6 +258,12 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
       : { kind: 'blasted', at: { x: at.x, y: at.y, z: at.z }, effect, radius, force }
   )
   const buildings = world.buildings
+  // The sweep's two sight lines run to each body's centre before it is hurt or
+  // thrown, and a body hidden from both is passed over (0x40A125..0x40A274,
+  // lib/game/blastSight.ts). A pig and a corpse have no record of their own;
+  // a dummy, a building and a hull leave theirs out of their own lines.
+  const sight = world.sight
+  const unseen: Seen = sight === undefined ? () => false : hiddenFrom({ at, effect, radius }, sight)
   const took = (dx: number, dy: number, dz: number): number =>
     Math.round((charge.damage * blastShare(Math.hypot(dx, dy, dz), charge.reach)) / DAMAGE_UNIT)
   for (const pig of world.pigs()) {
@@ -258,6 +274,7 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
     const dx = body.x - at.x
     const dy = body.y - at.y
     const dz = body.z - at.z
+    if (unseen(body)) continue
     if (isDead(pig)) {
       // A CORPSE takes no damage — `TakeDamage` returns at once for states 6,
       // 7 and 8 (0x467ac9) — but one still lying in state 6 is in the sweep,
@@ -331,6 +348,7 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
   for (let i = standing.length - 1; i >= 0; i--) {
     const dummy = standing[i]
     if (!world.present(dummy.id)) continue
+    if (unseen(dummy, dummy.id)) continue
     const amount = took(dummy.x - at.x, dummy.y - at.y, dummy.z - at.z)
     if (amount <= 0) continue
     hurt(dummy, amount, false)
@@ -346,6 +364,7 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
   const fallen: Wreckable[] = []
   for (let i = buildings.standing.length - 1; i >= 0; i--) {
     const building = buildings.standing[i]
+    if (unseen(building, building.id)) continue
     const amount = took(building.x - at.x, building.y - at.y, building.z - at.z)
     if (amount <= 0) continue
     building.health -= amount
@@ -364,6 +383,7 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
   for (const one of buildings.hulls.standing()) {
     const share = blastShare(Math.hypot(one.at.x - at.x, one.at.y - at.y, one.at.z - at.z), charge.reach)
     if (share <= 0) continue
+    if (unseen(one.at, one.hull.id)) continue
     buildings.hulls.blasted(one, blastOnHull(charge.damage, share))
   }
   // Each one that went: off the map, its pigs put out, and THEN its own blast,

@@ -234,6 +234,9 @@ npm run build > _tmp/build.log 2>&1
 npm run e2e:locked -- <each e2e spec the change touches or adds> > _tmp/e2e.log 2>&1
 ```
 
+- **No auto-fix step here**: the repo has no eslint config, so the
+  `eslint --fix` of `.claude/rules/running-tests.md` is skipped and the
+  checks above start with `typecheck`.
 - **e2e runs one at a time on the whole machine**: `npm run e2e:locked`
   takes a lock in the game folder that every slot shares and waits inside
   Node while another slot holds it. Run it with `run_in_background` and read

@@ -35,3 +35,27 @@
   like any pig (`weapons/missiles.md`, 0x47AFED). The round's own first contact ends
   the hold early (0x43828C); the remake leaves that out, since a contact round that
   touches anything but water has burst by then.
+- `[exe]` **A body hidden from the burst twice over is neither hurt nor thrown.** Before
+  the sweep queues a body's contact it casts two lines to the body's centre, from the
+  burst and from 128 above it; both cut, the body is passed over
+  (`weapons/fire/blast-sight-rays.md`, 0x40A125..0x40A274, −128.0 at 0x4BC130). A line is
+  cut by the ground where it rises over it, when the blast's sphere reaches the ground,
+  and by a box the sphere reaches — a building, a ground vehicle, a wall piece, a tree
+  — but never by a pig, a crate, the airship or PP1, or the eight turning props WIN_SH,
+  WIN_SV, WIND2H, WIND2V, PIST, SWILL1, SWILL2 and RADAR1 (`[obj+0x29]` 0, read at
+  0x40A19E and 0x40A233). The ground is asked by the segment walk 0x40C010 → 0x40B980,
+  which looks at it only at the 512 cells' edges and the line's end
+  (`movement/heightfield-segment.md`, `movement/heightfield-segment.py`): a line that
+  dips under a crest between two edges, above the ground at both, is not cut; a line
+  from a burst on or under the ground is cut over the burst's own cell, or by ground it
+  meets after it has been seen above the surface at an edge, and otherwise the upper
+  line decides (`lib/game/groundSegment.ts`). The gases and
+  the heal skip the lines (`[ph+0x52]`, 0x40A12B). Pigs, corpses, dummies, buildings,
+  hulls and every projectile the sweep reaches are gated alike (`lib/game/blastSight.ts`,
+  `lib/game/blast.ts`, `lib/game/blastSweep.ts`); the boxes are the collision world's,
+  the shapes the remake gives them.
+- `[gap]` **A sphere does not cut a blast's line yet.** A grenade lying about (the
+  sphere kinds 23..32, 37, 45) is asked through the sphere slot 0x408FC0, which
+  normalises the line with the table inverse root 0x417E90 — a defect that leaves rays
+  within a few units of its centre uncut (`weapons/fire/blast-sight-rays.md` § What each
+  shape answers). The blast's world does not carry the lobs, so no sphere is asked.

@@ -25,9 +25,9 @@
 // every projectile system hears every blast at the one seam a blast crosses
 // (lib/game/blast.ts, `burst` and `mend`; lib/game/engine.ts hangs them on).
 //
-// The two line-of-sight rays (0x40A12B) are not built: no blast of this
-// engine casts them, for a pig either, and what blocks them is in part unread
-// (`movement/pairing.md` § What is still open, 0x40A19E).
+// - a shell hidden from the burst twice over — from it and from 128 above
+//   it — is neither pushed nor set off: the sweep's two sight lines gate it as
+//   they gate a pig (0x40A125..0x40A274, lib/game/blastSight.ts, `hidden`).
 //
 // Pure, game space (Y-down), like the rest of lib/game — but the exe measures
 // body − burst in its own space, where heights are doubled, against a radius
@@ -39,6 +39,8 @@
 import type { Point } from './pose'
 import { projectileCollider } from './projectileCollider'
 import type { Collider } from './projectileCollider'
+import { hidden } from './blastSight'
+import type { SightWorld } from './blastSight'
 import { toExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import type { Velocity } from './tumble'
@@ -106,14 +108,16 @@ export const BLAST_PROOF: ReadonlySet<ProjectileKind> = new Set([0, 2, 3, 11, 21
  * does not reach it, blast-proof (`BLAST_PROOF`) or out of reach (`reaches`,
  * with its kind's own collider) — or reaches it with no push: a gas or
  * healing cloud's phantom neither wakes nor pushes (`pushes`,
- * 0x40A2FA..0x40A30E), so a shell lying still stays still. The handler does
+ * 0x40A2FA..0x40A30E), so a shell lying still stays still — or hides it from
+ * the burst behind what `sight` holds (`hidden`, 0x40A272). The handler does
  * nothing with the contact (0x438462 → 0x438481 → 0x43849B), so the shell
  * flies on along `v + push` (`weapons/projectile-contacts.md` § Meeting a
  * blast).
  */
-export function shove(sweep: Sweep, kind: ProjectileKind, centre: Point): Velocity | null {
+export function shove(sweep: Sweep, kind: ProjectileKind, centre: Point, sight?: SightWorld): Velocity | null {
   if (BLAST_PROOF.has(kind) || !pushes(sweep.effect)) return null
   if (!reaches(sweep, centre, colliderCorner(projectileCollider(kind)))) return null
+  if (sight !== undefined && hidden(sweep, centre, sight)) return null
   return sweepPush(sweep, centre)
 }
 
@@ -165,13 +169,16 @@ export function sweepPush(sweep: Sweep, body: Point): Velocity {
 /**
  * The sweep over one projectile that its handler SETS OFF — the jetpack's
  * pack, the guided and the homing missile: true when it reaches it
- * (`reaches`), and then its push is already on its velocity. The push lands
+ * (`reaches`) and it is not hidden from the burst behind what `sight` holds
+ * (`hidden`, 0x40A272: no contact and no push), and then its push is already
+ * on its velocity. The push lands
  * whatever the projectile's state: it is the sweep's (0x40A364), not the
  * handler's; the handler's state 6 comes with the next frame's pump
  * (`weapons/projectile-contacts.md` § Meeting a blast).
  */
-export function strike(sweep: Sweep, one: Flying, corner: number): boolean {
+export function strike(sweep: Sweep, one: Flying, corner: number, sight?: SightWorld): boolean {
   if (!reaches(sweep, one, corner)) return false
+  if (sight !== undefined && hidden(sweep, one, sight)) return false
   const push = sweepPush(sweep, one)
   one.vx += push.vx
   one.vy += push.vy
