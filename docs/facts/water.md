@@ -91,3 +91,12 @@
   every patterned attempt read wrong. What those two grey TIMs and the DLL's
   under-landscape 49×49 water grid are actually FOR is still open (play memory
   says a sink/kill layer, not the visible water).
+
+- `[exe]` **A pig standing in the water fires nothing and opens no skill menu.**
+  `Pig::MayAct` refuses every press while the pig's frames in water,
+  `[pig+0x384]`, are above 0 (`weapons/fire/may-act.md`, 0x467A88, asked by
+  the press handler at 0x493739), SKIP TURN's included (`Pig::Attack`,
+  0x46963A); and the menu's opening asks 0x468B90, which refuses the same
+  (`turns/kept-turn.md` § The skill menu opens again, 0x492A29). Such a turn
+  ends on the clock or once the pig is out. `fireButton`,
+  `lib/game/battle/firing.ts`; `wet`, `lib/game/battle/view.ts`.

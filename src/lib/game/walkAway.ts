@@ -156,8 +156,8 @@ export interface WalkAway {
  *
  * `settle` is the quiet it ends on: the wait asks for fifteen quiet frames when
  * `[game+0x518]` is up and ONE when it is down (0x4952BC, `turns/aftermath.md`).
- * The end of a turn is the fifteen (`WALK_AWAY_QUIET`); the WALK AWAY a doused
- * jetpack's pilot wades through is the one (lib/game/battle/wade.ts).
+ * The end of a turn is the fifteen (`WALK_AWAY_QUIET`); the WALK AWAY a
+ * jetpack's pilot is in with the turn kept is the one (lib/game/battle/wade.ts).
  */
 export function beginWalkAway(
   world: {

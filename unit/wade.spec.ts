@@ -1,10 +1,13 @@
-// PHASE 002 (domain) — 50 JETPACK DOUSED: its pilot wades ashore and keeps the turn.
+// PHASE 002 (domain) — 50 JETPACK DOUSED: its pilot keeps the turn, and is the
+// player's again the moment it lands in the water.
 //
-// Read whole in `weapons/jetpack-doused.md` (the disasm repo). What the douse
-// does to the pack and the pilot's lift is unit/jetpack.spec.ts; this is the
-// battle's half, the beat the pilot is in from the splash to the shore
-// (lib/game/battle/wade.ts), driven in the battle's own order: the water, the
-// landing's charge, then the beat. The rest of the battle is stubbed quiet.
+// Read whole in `weapons/jetpack-doused.md` § The turn comes back in the water
+// (the disasm repo). What the douse does to the pack and the pilot's lift is
+// unit/jetpack.spec.ts; this is the battle's half, the beat the pilot is in
+// from the splash to the landing (lib/game/battle/wade.ts), driven in the
+// battle's own order: the water, the landing's charge, then the beat. The rest
+// of the battle is stubbed quiet. FIRE and the menu in the water are
+// unit/keptTurn.spec.ts's.
 
 import { expect, test } from '@playwright/test'
 
@@ -13,17 +16,18 @@ import type { Attack, AttackParts } from '../src/lib/game/attack'
 import type { Anim } from '../src/lib/game/anim'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import type { BattleCore } from '../src/lib/game/battle/core'
-import { fling } from '../src/lib/game/battle/flight'
+import { fling, flyOn } from '../src/lib/game/battle/flight'
 import { listen } from '../src/lib/game/battle/listeners'
+import { clockBeat } from '../src/lib/game/battle/turnEnd'
 import { createState } from '../src/lib/game/battle/state'
 import { WADE_QUIET, wadeBeat, walkingAway } from '../src/lib/game/battle/wade'
 import { NO_BODY } from '../src/lib/game/body'
-import { createDrowning } from '../src/lib/game/drowning'
+import { createDrowning, soakDamage } from '../src/lib/game/drowning'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
 import { chargeLanding } from '../src/lib/game/falling'
-import { Game } from '../src/lib/game/game'
+import { GRUNT, Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { createScoreboard } from '../src/lib/game/scoreboard'
 import { isDead } from '../src/lib/game/health'
@@ -38,7 +42,7 @@ import { SKILL } from '../src/lib/game/skills'
 import type { Strikes } from '../src/lib/game/strikes'
 import { inWater } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
-import { SOAK_BEFORE_SHORE, WALK_AWAY_QUIET } from '../src/lib/game/walkAway'
+import { WALK_AWAY_QUIET } from '../src/lib/game/walkAway'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
@@ -69,15 +73,18 @@ interface Scene {
   step: () => boolean
 }
 
-/** A commando 90 over the water at (-600, 0) — the pack's last seat and the
- * douse's lift — and the douse heard. */
-const doused = (query: TerrainQuery): Scene => {
+/** A pig of `pigClass` (a commando unless asked) with 50 in hand, 90 over the
+ * water at (-600, 0) — the pack's last seat and the douse's lift — and the
+ * douse heard. */
+const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
   const game = new Game({
     players: [{ name: 'A', pigNames: ['pilot'] }],
-    spawns: [{ x: -600, z: 0, y: 0, body: NO_BODY, pigClass: COMMANDO }]
+    spawns: [{ x: -600, z: 0, y: 0, body: NO_BODY, pigClass }]
   })
   const pigs = game.players.flatMap((player) => player.pigs)
   const pig = pigs[0]
+  // The jetpack it rode: the douse writes nothing to the hand (0x437CCE..0x437E58).
+  pig.holding = SKILL.JETPACK
   const bus = createBus()
   const heard: BattleEvent[] = []
   bus.on((event) => heard.push(event))
@@ -103,6 +110,9 @@ const doused = (query: TerrainQuery): Scene => {
       busy: () => false,
       hurt: () => {}
     },
+    // The run-out's holster puts 50 away, which closes 34's view were it up
+    // (lib/game/battle/turnEnd.ts); it is not.
+    homingAim: { open: () => false, putAway: () => {} },
     swings: { running: () => false },
     tumbles: { barge: () => {}, live: () => 0, has: () => false },
     walkHome: { walking: () => false, waiting: () => 0, struck: () => {}, hurt: () => {} },
@@ -164,7 +174,18 @@ test('R1 the pilot falls from rest into the water, and the fall costs nothing', 
   expect(pig.health).toBe(health)
 })
 
-test('R2 the turn is kept, and the controls are off from the douse on', { tag: '@nodata' }, () => {
+/** Steps until the pilot's flight is over; throws if it never is. */
+const fall = (scene: Scene): number => {
+  let steps = 0
+  while (scene.core.state.loco.airborne !== null && steps < 600) {
+    scene.step()
+    steps++
+  }
+  if (scene.core.state.loco.airborne !== null) throw new Error('the pilot never came down')
+  return steps
+}
+
+test('#519 R1 the turn is kept, and the controls are off while the pilot falls', { tag: '@nodata' }, () => {
   const { core, step, swallowed } = doused(shore())
   // exe: 0x437E58 — the douse calls no `Game::EndTurn`, and 50's press spent
   // nothing (`weapons/jetpack-let-go.md`, 0x49432E..0x494340: `[game+0x518]`
@@ -173,129 +194,115 @@ test('R2 the turn is kept, and the controls are off from the douse on', { tag: '
   expect(core.state.wade).not.toBeNull()
   // exe: 0x470101 — mode 13, the mode the doubled bite is taken off in.
   expect(walkingAway(core.state)).toBe(true)
-  for (let k = 1; k <= stepsIn(10); k++) {
+  let k = 0
+  while (core.state.loco.airborne !== null) {
+    k++
     // exe: 0x495283 → 0x4947F0 → 0x49518A — the pad steers nothing.
     expect(step()).toBe(true)
     expect(swallowed()).toBe(k)
   }
+  expect(k).toBeGreaterThan(1)
 })
 
-test('R2 after five frames in the water it wades to the nearest shore by itself', { tag: '@nodata' }, () => {
+test('#519 R1 WHEN the doused pilot lands in the water THEN the turn comes back at once, standing in it', { tag: '@nodata' }, () => {
   const { core, pig, heard, step } = doused(shore())
-  const start = { x: pig.position.x, heading: pig.heading }
-  let steps = 0
-  let wading = true
-  while (wading && steps < 3000) {
-    wading = step()
-    steps++
-    // exe: water/notes.md, 0x47004A — more than five frames of `[pig+0x384]`
-    // before 0x472DD0 is called (0x470072): until then it neither turns nor moves.
-    if (inWater(core.query, pig.position.x, pig.position.z, pig.position.y) &&
-        core.drowning.soaked(pig) <= SOAK_BEFORE_SHORE) {
-      expect(pig.position.x).toBe(start.x)
-      expect(pig.heading).toBe(start.heading)
-    }
-  }
-  expect(wading).toBe(false)
-  // Ashore: the nearest dry ground is east, over x = 0.
-  expect(pig.position.x).toBeGreaterThanOrEqual(0)
-  expect(inWater(core.query, pig.position.x, pig.position.z, pig.position.y)).toBe(false)
-  // exe: 0x494729 — NORMAL MODE on the same pig, the camera on it: the turn
-  // goes on.
+  const from = { x: pig.position.x, z: pig.position.z, heading: pig.heading }
+  fall({ core, pig, heard, step, swallowed: () => 0 })
+  // exe: turns/kept-turn.md, weapons/jetpack-doused.md § The turn comes back
+  // in the water, 0x4714B4..0x4714E0 — the settle's arm 1 on a water tile,
+  // 50 in hand and `[game+0x518]` down, calls 0x494570, which takes 0x494729:
+  // NORMAL MODE on the same pig, not WALK AWAY…
   expect(core.state.wade).toBeNull()
+  expect(core.state.walkAway).toBeNull()
+  expect(walkingAway(core.state)).toBe(false)
   expect(core.state.spent).toBe(false)
-  expect(isDead(pig)).toBe(false)
   expect(core.game.currentPig).toBe(pig)
-  expect(core.state.loco.airborne).toBeNull()
-  expect(core.state.loco.swimming).toBe(false)
-  expect([core.state.loco.x, core.state.loco.z]).toEqual([pig.position.x, pig.position.z])
+  // …the camera on it (0x494735..0x49475E)…
   expect(heard.at(-1)).toEqual({ kind: 'cameraReset' })
+  // …standing in the water where it fell: nothing walked it (`Pig::MakeForShore`
+  // runs for the acting pig only in mode 13, water/notes.md 0x470072).
+  expect(inWater(core.query, pig.position.x, pig.position.z, pig.position.y)).toBe(true)
+  expect(core.state.loco.swimming).toBe(true)
+  expect([pig.position.x, pig.position.z, pig.heading]).toEqual([from.x, from.z, from.heading])
+  // exe: turns/press-flag.md § The jetpack's pilot, 0x494781..0x4947DD — with
+  // jetpacks left 50 stays in hand.
+  expect(pig.holding).toBe(SKILL.JETPACK)
+  // The beat is over: the next step is the battle's own.
+  expect(step()).toBe(false)
 })
 
-test('R2 ashore, the wait passes on ONE quiet frame', { tag: '@nodata' }, () => {
-  const { core, pig, step } = doused(shore())
-  /** The step the pilot came out of the water in, and the one the wade ended in. */
-  let dry = -1
-  let steps = 0
-  for (; steps < 3000 && core.state.wade !== null; steps++) {
-    step()
-    const wet = inWater(core.query, pig.position.x, pig.position.z, pig.position.y)
-    if (dry < 0 && core.drowning.soaked(pig) > 0 && !wet) dry = steps
-  }
-  expect(dry).toBeGreaterThan(0)
+test('#519 R1 handed back in the water, the pilot takes the water\'s bite twice', { tag: '@nodata' }, () => {
+  // A GRUNT, with a jetpack out of a crate (docs/facts/weapons/reachable.md,
+  // the random drop and the generated level's crates): the commando and the heroes, the classes
+  // whose kits carry 50, take no bite at all in a game of one player
+  // (water/notes.md, 0x47008D..0x4700BC; lib/game/drowning.ts `SWIMMERS`).
+  const { core, pig, heard, step } = doused(shore(), GRUNT)
+  fall({ core, pig, heard, step, swallowed: () => 0 })
   expect(core.state.wade).toBeNull()
-  // exe: turns/aftermath.md, 0x4952BC — `[game+0x518]` is 0 for skill 50
-  // (0x4D82A0, +0x1D = 0), so ONE quiet frame, not the end of a turn's fifteen.
-  expect(WADE_QUIET).toBe(FRAME_SECONDS)
-  // exe: turns/aftermath.md, 0x4952BC — the end of a turn's is fifteen.
-  expect(WALK_AWAY_QUIET).toBe(15 * FRAME_SECONDS)
-  // One exe frame of engine steps after the step it came out in: the first
-  // step past 2.4 of them (the last may spill a step over on the float sum).
-  const quiet = steps - 1 - dry
-  expect(quiet).toBeGreaterThanOrEqual(Math.ceil(STEPS_PER_FRAME))
-  expect(quiet).toBeLessThanOrEqual(Math.ceil(STEPS_PER_FRAME) + 1)
+  const soaked = core.drowning.soaked(pig)
+  const before = heard.length
+  core.drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(core.state), aloft: false })
+  const bites = heard.slice(before).filter((event) => event.kind === 'hurt')
+  expect(bites).toHaveLength(1)
+  // exe: water/notes.md, 0x470101..0x47011C — the bite again, the same
+  // amount, for the ACTING pig when the mode is not 13.
+  const bite = bites[0]
+  if (bite.kind !== 'hurt') throw new Error('not a bite')
+  expect(bite.amount).toBeCloseTo(soakDamage(soaked + STEP_SECONDS, true, STEP_SECONDS), 9)
+  expect(bite.amount).toBeCloseTo(2 * soakDamage(soaked + STEP_SECONDS, false, STEP_SECONDS), 9)
 })
 
-test('R2 with no dry tile in reach the pilot drowns, and the beat lets go', { tag: '@nodata' }, () => {
-  const { core, pig, heard, step } = doused(sea())
-  let steps = 0
-  while (step() && steps < 3000) steps++
-  // exe: water/notes.md, 0x4731F5 → 0x4680E0 — no ray found a tile: dead on
-  // the spot, which hands the turn on (0x4731FA → 0x494430; the clock's beat
-  // sees the acting pig dead, lib/game/battle/turnEnd.ts).
-  expect(isDead(pig)).toBe(true)
-  expect(heard).toContainEqual({ kind: 'killed', pig: pig.id, drowned: true })
-  expect(core.state.wade).toBeNull()
-  // The swim that never began: it drowned where it fell.
-  expect(pig.position.x).toBe(-600)
-})
-
-test('R2 the turn clock runs while the pilot wades', { tag: '@nodata' }, () => {
+test('#519 R1 the turn clock runs while the pilot falls', { tag: '@nodata' }, () => {
   const { core, step } = doused(shore())
   core.game.cutTurnStart()
   const left = core.game.timeLeft
   let steps = 0
-  for (; steps < stepsIn(20) && core.state.wade !== null; steps++) step()
-  expect(core.state.wade).not.toBeNull()
+  for (; core.state.wade !== null && steps < 600; steps++) step()
+  expect(steps).toBeGreaterThan(1)
   // exe: turns/clock-hold.md — mode 13 holds the clock only while
   // `[game+0x4D8]` is up (0x48FECD..0x48FEE8), and `Pig::Shoot` let it go at
   // the launch for skill 50, whose record has no wait and no watch-the-hurt
   // (0x479F8C..0x479FAF; 0x4D82A0 +0x18 = 0, +0x1D = 0). So every step of the
-  // wade comes off the turn.
+  // fall comes off the turn.
   expect(core.game.timeLeft).toBeCloseTo(left - steps * STEP_SECONDS, 6)
 })
 
-test('R2 if the clock runs out in the wade, the swim goes on and the turn passes once it is still', { tag: '@nodata' }, () => {
+test('#519 R1 if the clock ran out before the pilot came down, it swims ashore by itself and the turn passes once it is still', { tag: '@nodata' }, () => {
   const { core, pig, step } = doused(shore())
   core.game.cutTurnStart()
-  // Half a second of the turn left, well short of the shore.
-  core.game.hurryTurn(0.5)
+  // One step of the turn left: it runs out while the pilot is still falling.
+  core.game.hurryTurn(STEP_SECONDS)
   const wade = core.state.wade
-  let steps = 0
-  while (core.state.wade !== null && steps < 3000) {
-    step()
-    steps++
-  }
+  step()
   // exe: turns/clock-hold.md, 0x4900FF..0x4901D8 — run out in mode 13, the
-  // mode stays 13 with `[game+0x518]` up (0x49004E): the turn is now ending…
+  // mode stays 13 with `[game+0x518]` up (0x49004E): the turn is now ending,
+  // through the SAME walk.
   expect(core.game.timeLeft).toBeLessThanOrEqual(0)
   expect(core.state.wade).toBeNull()
-  expect(core.state.walkAway).not.toBeNull()
-  // …through the SAME swim, not a new one: still in the water and making for
-  // the shore it was making for.
   expect(core.state.walkAway).toBe(wade)
-  expect(inWater(core.query, pig.position.x, pig.position.z, pig.position.y)).toBe(true)
+  expect(core.state.loco.airborne).not.toBeNull()
   const walk = core.state.walkAway
   if (walk === null) throw new Error('no walk')
   let dry = -1
   let done = false
   let k = 0
+  let landed = false
   for (; k < 6000 && !done; k++) {
-    core.drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(core.state), aloft: false })
-    done = walk.update(STEP_SECONDS, false)
-    if (dry < 0 && !inWater(core.query, pig.position.x, pig.position.z, pig.position.y)) dry = k
+    core.drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(core.state), aloft: core.state.loco.airborne !== null })
+    done = walk.update(STEP_SECONDS, core.state.loco.airborne !== null)
+    flyOn(core, STEP_SECONDS)
+    if (!landed && core.state.loco.airborne === null) {
+      landed = true
+      // exe: weapons/jetpack-doused.md, 0x4714CC — with `[game+0x518]` up the
+      // landing's arm is skipped: down in the water, still mode 13.
+      expect(inWater(core.query, pig.position.x, pig.position.z, pig.position.y)).toBe(true)
+      expect(core.state.walkAway).toBe(walk)
+    }
+    if (landed && dry < 0 && !inWater(core.query, pig.position.x, pig.position.z, pig.position.y)) dry = k
   }
   expect(done).toBe(true)
+  // exe: water/notes.md, 0x470072 → 0x472DD0 — the acting pig makes for the
+  // nearest shore by itself in mode 13: dry ground is east, over x = 0.
   expect(pig.position.x).toBeGreaterThanOrEqual(0)
   // exe: 0x4952BC — with `[game+0x518]` up the wait asks the end of a turn's
   // fifteen frames (WALK_AWAY_QUIET), not the wade's one; 0x494570 then takes
@@ -304,6 +311,25 @@ test('R2 if the clock runs out in the wade, the swim goes on and the turn passes
   const quiet = (k - 1 - dry) * STEP_SECONDS
   expect(quiet).toBeGreaterThanOrEqual(WALK_AWAY_QUIET - STEP_SECONDS)
   expect(quiet).toBeLessThanOrEqual(WALK_AWAY_QUIET + STEP_SECONDS)
+})
+
+test('#519 R1 …and with no dry tile in reach it drowns where it fell', { tag: '@nodata' }, () => {
+  const { core, pig, heard, step } = doused(sea())
+  core.game.cutTurnStart()
+  core.game.hurryTurn(STEP_SECONDS)
+  step()
+  const walk = core.state.walkAway
+  if (walk === null) throw new Error('no walk')
+  for (let k = 0; k < 6000 && !isDead(pig); k++) {
+    core.drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(core.state), aloft: core.state.loco.airborne !== null })
+    walk.update(STEP_SECONDS, core.state.loco.airborne !== null)
+    flyOn(core, STEP_SECONDS)
+  }
+  // exe: water/notes.md, 0x4731F5 → 0x4680E0 — no ray found a tile: dead on
+  // the spot, which hands the turn on (0x4731FA → 0x494430).
+  expect(isDead(pig)).toBe(true)
+  expect(heard).toContainEqual({ kind: 'killed', pig: pig.id, drowned: true })
+  expect(pig.position.x).toBe(-600)
 })
 
 // ---- the clock from the douse on, with the battle's own shot and pack ----
@@ -378,6 +404,16 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     scenery: { obstacles: NO_OBSTACLES },
     anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {} },
     attack,
+    // What the clock's beat asks after the handback (lib/game/battle/waits.ts
+    // `committed`): nothing of these runs here.
+    heals: { running: () => false },
+    pockets: { running: () => false },
+    hides: { running: () => false },
+    sacrifice: { running: () => false },
+    firstAid: { running: () => false },
+    shockwave: { running: () => false },
+    airStrike: { running: () => false },
+    homingAim: { open: () => false },
     swings: { running: () => false },
     tumbles: { barge: () => {}, live: () => 0, has: () => false },
     walkHome: { walking: () => false, waiting: () => 0, struck: () => {}, hurt: () => {} },
@@ -418,14 +454,15 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
   const step = (): boolean => {
     drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(state), aloft: state.loco.airborne !== null })
     chargeLanding(pig, state.loco, false, bus.emit)
-    const had = wadeBeat(battle, STEP_SECONDS)
+    // The wade, and once the pilot is handed back the battle's own clock.
+    const had = wadeBeat(battle, STEP_SECONDS) || clockBeat(battle, STEP_SECONDS)
     jetpack.update(STEP_SECONDS)
     return had
   }
   return { core: battle, pig, heard, swallowed: () => 0, step, attack, jetpack }
 }
 
-test('R2 the clock runs from the douse, while the doused pack still sinks', { tag: '@nodata' }, () => {
+test('#519 R1 the clock runs from the douse, while the doused pack still sinks', { tag: '@nodata' }, () => {
   const { core, attack, jetpack, step } = rodeIn()
   // exe: weapons/jetpack-doused.md, 0x437D34 — the pack out and sinking, and
   // the shot is not over until it has sunk (lib/game/attack.ts `settled`).
@@ -441,12 +478,15 @@ test('R2 the clock runs from the douse, while the doused pack still sinks', { ta
     step()
     // exe: turns/clock-hold.md, 0x48FECD..0x48FEE8 — mode 13 holds the clock
     // only while `[game+0x4D8]` is up, and 0x479FAF let it go at the launch
-    // for skill 50 (0x4D82A0 +0x18 = 0, +0x1D = 0): every step of the sink
-    // comes off the turn, however busy the shot still is.
+    // for skill 50 (0x4D82A0 +0x18 = 0, +0x1D = 0); normal mode after the
+    // handback holds nothing either: every step of the sink comes off the
+    // turn, however busy the shot still is.
     expect(core.game.timeLeft, `step ${steps + 1}`).toBeCloseTo(left - (steps + 1) * STEP_SECONDS, 6)
   }
-  // The sink ran its frames inside the wade, and then the shot settled.
+  // The sink ran its frames, and the pilot came down in the water and was
+  // handed back before it was over (0x4714B4..0x4714E0).
   expect(jetpack.state().pack).toBeNull()
   expect(steps).toBeGreaterThan(STEPS_PER_FRAME)
-  expect(core.state.wade).not.toBeNull()
+  expect(core.state.wade).toBeNull()
+  expect(core.state.walkAway).toBeNull()
 })

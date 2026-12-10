@@ -396,8 +396,8 @@ export type BattleEvent =
   /** …and it has touched down. */
   | { kind: 'dropLanded'; pig: PigId }
   /** A JETPACK the water put out has dropped its pilot in: no blast, the turn
-   * kept, and the pilot wades ashore by itself (lib/game/jetpack.ts `douse`,
-   * lib/game/battle/wade.ts). */
+   * kept, and the pilot the player's again once it lands in the water
+   * (lib/game/jetpack.ts `douse`, lib/game/battle/wade.ts). */
   | { kind: 'pilotDoused'; pig: PigId }
   /** A JETPACK came down or burst with its pilot still on it: the pilot is
    * thrown off, and if it is the acting pig its turn ends there (the

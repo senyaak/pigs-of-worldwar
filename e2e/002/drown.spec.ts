@@ -20,7 +20,7 @@ import path from 'node:path'
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
-import { beginTurn, hud, press, release, tap, warp } from '../controller'
+import { beginTurn, debugState, hud, press, release, tap, warp } from '../controller'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import { TRAINING_FLOOR } from '../../src/lib/game/health'
@@ -42,6 +42,20 @@ const endTurn = async (page: Page): Promise<void> => {
   await press(page, 'fire')
   await release(page, 'fire')
 }
+
+/**
+ * End the turn of a pig standing in the WATER, which a player cannot: its
+ * SKIP TURN is a press like any other, and `Pig::MayAct` refuses every press
+ * while the pig's frames in water are above 0 (`weapons/fire/may-act.md`,
+ * 0x467A88; lib/game/battle/firing.ts). The clock is what ends such a turn, so
+ * this leaves a moment of it.
+ */
+const runOut = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const pow = (window as unknown as { pow?: { debug?: { hurryTurn(seconds: number): void } } }).pow
+    if (!pow?.debug) throw new Error('no battle scene is up — window.pow.debug is missing')
+    pow.debug.hurryTurn(0.1)
+  })
 
 /** The middle of CAMP's pond, and a dry spot well away from it — both off the
  * map's own water flags, the same way `sink.spec.ts` finds them. */
@@ -158,15 +172,58 @@ test('the turn ends with a BEAT, and it swims a pig out of the water first', asy
 
   // In the water it holds until the pig is ashore: the exe calls
   // `Pig::MakeForShore` for the ACTING pig only while mode 13 is up, so this is
-  // the one moment it happens.
+  // the one moment it happens. The turn ends on the clock: in the water SKIP
+  // TURN is refused (`runOut`).
   await beginTurn(page)
   await warp(page, at.wet.x, at.wet.z, 0)
   expect((await hud(page)).swimming).toBe(true)
   const swimming = beatSeconds(page)
-  await endTurn(page)
+  await runOut(page)
   const wetBeat = await swimming
   expect(wetBeat, 'the beat waited for the swim').toBeGreaterThan(dryBeat)
   expect((await hud(page)).swimming, 'and it reached dry land').toBe(false)
+
+  expect(app.errors()).toEqual([])
+})
+
+test('standing in the water, the skill menu does not open and FIRE does nothing', async ({ app }) => {
+  const { page } = app
+  const at = camp()
+  await openBattle(page)
+  await warp(page, at.wet.x, at.wet.z, 0)
+  await beginTurn(page)
+  expect((await hud(page)).swimming, 'the warp put it in the water').toBe(true)
+  const turn = (await hud(page)).turn
+
+  // exe: turns/kept-turn.md § The skill menu opens again — the opening asks
+  // 0x468B90, which refuses a pig whose frames in water `[pig+0x384]` are
+  // above 0 (0x492A29). R does nothing, so the walk keys still drive: an open
+  // menu would have them step its cursor instead (e2e/002/battle.spec.ts).
+  await tap(page, 'skills')
+  const before = await debugState(page)
+  await press(page, 'walkForward')
+  await page.waitForTimeout(400)
+  await release(page, 'walkForward')
+  const after = await debugState(page)
+  expect(Math.hypot(after.x - before.x, after.z - before.z), 'the menu took the walk keys').toBeGreaterThan(20)
+  expect((await hud(page)).swimming, 'still in the water').toBe(true)
+
+  // exe: weapons/fire/may-act.md, 0x467A88 — `Pig::MayAct` refuses the press
+  // in the water, SKIP TURN's included (`Pig::Attack`, 0x46963A): the turn
+  // does not end.
+  await endTurn(page)
+  await page.waitForTimeout(1500)
+  const still = await hud(page)
+  expect(still.swimming, 'still in the water').toBe(true)
+  expect(still.turn, 'SKIP TURN ended the turn from the water').toBe(turn)
+  expect(
+    await page.evaluate(() => {
+      const pow = (window as unknown as { pow?: { debug?: { walkAway(): unknown } } }).pow
+      if (!pow?.debug) throw new Error('no battle scene is up — window.pow.debug is missing')
+      return pow.debug.walkAway()
+    }),
+    'the end of the turn began'
+  ).toBeNull()
 
   expect(app.errors()).toEqual([])
 })

@@ -447,6 +447,11 @@ export interface DebugHooks {
    * reason: there is no player input for it at all, and a spec that is not about
    * the beat should not spend a second a turn on it (lib/game/walkAway.ts). */
   cutTurnBeat(): void
+  /** Leave this many seconds on the turn clock (lib/game/game.ts
+   * `hurryTurn`): the way a spec ends a turn whose pig can do nothing to end
+   * it — one standing in the water, whose SKIP TURN is refused
+   * (lib/game/battle/firing.ts). */
+  hurryTurn(seconds: number): void
 }
 
 /** How a spec reads a frontend screen: the frontend draws on a canvas, so

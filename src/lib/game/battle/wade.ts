@@ -1,32 +1,36 @@
-// THE DOUSED PILOT'S WADE: a jetpack the water put out drops its pilot in, and
-// the pilot makes for the shore by itself and then plays on. And the same
-// mode 13 for a pilot that LET GO and came down on dry ground: nobody drives,
-// and once everything is still the pig is the player's again
-// (`weapons/jetpack-let-go.md` § The turn: 0x495288..0x49531C → 0x494570 →
-// 0x494729).
+// THE JETPACK PILOT'S MODE 13 with the turn kept: a jetpack the water put out
+// drops its pilot in, and a pilot that LET GO comes down on dry ground. Nobody
+// drives until the pig is the player's again (`weapons/jetpack-doused.md`
+// § The turn comes back in the water; `weapons/jetpack-let-go.md` § The turn).
 //
-// Read whole in `weapons/jetpack-doused.md` (the disasm repo). The press has
-// already put the game into WALK AWAY, mode 13, and the douse keeps it there
-// with no `Game::EndTurn` (0x437D89..0x437E58). In mode 13 the pad does nothing
-// (0x495283 → 0x4947F0 returns at 0x49518A), and the water's tail sends the
-// ACTING pig to the shore after five frames in it — in that mode only
-// (0x470072 → 0x472DD0); with no dry tile in reach it drowns (0x4680E0), and
-// that hands the turn on. Ashore, the wait passes on ONE quiet frame
-// (`[game+0x518]` is 0, 0x4952BC..0x4952D3) and 0x494570 takes 0x494729:
-// NORMAL MODE on the same pig, the camera on it (0x494735..0x49475E). The
-// pilot keeps the turn.
+// The press has already put the game into WALK AWAY, mode 13, and the douse
+// keeps it there with no `Game::EndTurn` (0x437D89..0x437E58). In mode 13 the
+// pad does nothing (0x495283 → 0x4947F0 returns at 0x49518A).
 //
-// The swim is the end-of-turn beat's own (lib/game/walkAway.ts) — the exe
-// runs the same water tail in both — and only what comes after it differs:
-// this one gives the pig back instead of handing the turn over.
+// - **The doused pilot lands in the water and is handed back there.** The
+//   impact handler's water arm settles it with argument 1 (0x470FBE..0x470FC2),
+//   and the settle's arm for that, on a water tile with 50 JETPACK in hand and
+//   `[game+0x518]` down, calls 0x494570 itself (0x4714B4..0x4714E0): NORMAL
+//   MODE on the same pig, the camera on it (0x494729). Nothing walks it out —
+//   `Pig::MakeForShore` runs for the acting pig only in mode 13 (0x470072) —
+//   so the player has it in the water, where the water bites it twice a frame
+//   (0x470101..0x47011C, lib/game/drowning.ts), FIRE does nothing (0x467A88,
+//   lib/game/battle/firing.ts) and the skill menu does not open (0x468B90 at
+//   0x492A29, `turns/kept-turn.md`).
+// - **On dry ground nothing is called** (the settle's dry path 0x4714E7, the
+//   canopy's 0x4717D0), and mode 13's wait hands the pig back once everything
+//   is still: ONE quiet frame with `[game+0x518]` down (0x4952BC..0x4952D3),
+//   then 0x494570 takes 0x494729.
 //
 // The turn clock runs through it, from the douse on, the pack's sinking
 // included (`turns/clock-hold.md`): mode 13 holds the clock only while
 // `[game+0x4D8]` is up (0x48FEE1), and `Pig::Shoot` let that go at the launch
-// for skill 50 (0x479FAF). If it runs out before the pilot is
-// ashore, the mode stays 13 with `[game+0x518]` up (0x49004E, 0x4901D8): the
-// same swim goes on, its wait asks the end of a turn's fifteen frames
-// (0x4952BC), and the turn passes (0x494676 → 0x497760).
+// for skill 50 (0x479FAF). If it runs out before the pilot is down, the mode
+// stays 13 with `[game+0x518]` up (0x49004E, 0x4901D8): the landing's arm is
+// skipped (0x4714CC), the pilot makes for the nearest shore by itself after
+// five frames in the water (0x470072 → 0x472DD0) — the end-of-turn beat's own
+// swim (lib/game/walkAway.ts) — the wait asks the end of a turn's fifteen
+// frames (0x4952BC), and the turn passes (0x494676 → 0x497760).
 
 import { FRAME_SECONDS } from '../ballistics'
 import type { Pig } from '../game'
@@ -34,6 +38,7 @@ import { HANDBACK_ROW } from '../handRow'
 import { isDead } from '../health'
 import { amountOf } from '../inventory'
 import { inWater } from '../locomotion'
+import { SKILL } from '../skills'
 import { WALK_AWAY_QUIET, beginWalkAway } from '../walkAway'
 import type { BattleCore } from './core'
 import type { BattleState } from './state'
@@ -53,8 +58,10 @@ export const walkingAway = (state: BattleState): boolean => state.walkAway !== n
 
 /**
  * The pack is out and its pilot thrown (`pilotDoused`, lib/game/jetpack.ts),
- * or a let-go pilot is down on dry ground (`pilotLanded`): the wade begins.
- * Neither calls `Game::EndTurn` (0x437E58; 0x4717D0 calls no turn routine) and
+ * or a let-go pilot is down on dry ground (`pilotLanded`): the wade begins,
+ * and lasts until the doused pilot lands in the water (`wadeBeat`) or the wait
+ * hands the pig back. Neither calls `Game::EndTurn` (0x437E58; 0x4717D0 calls
+ * no turn routine) and
  * the press spent nothing (lib/game/spend.ts), so the turn is kept — unless
  * the clock already ran out under the ride, which spent it: then the wait
  * passes the turn (0x47721A..0x477222, 0x494676), which is the spent turn's
@@ -154,6 +161,7 @@ export const wadeBeat = (core: BattleCore, delta: number): boolean => {
     return true
   }
   const done = wade.update(delta, settling(core) || state.pending.length > 0)
+  const aloft = state.loco.airborne !== null
   flyOn(core, delta)
   // The swim moves the pig itself, so what the scene draws it from follows.
   if (state.loco.airborne === null) {
@@ -165,6 +173,19 @@ export const wadeBeat = (core: BattleCore, delta: number): boolean => {
   state.loco.swimming = inWater(query, state.loco.x, state.loco.z, state.loco.y)
   // The shot is over once the pack has sunk (lib/game/attack.ts `settled`).
   attack.settled()
+  // **A FLIGHT THAT ENDS IN THE WATER WITH 50 IN HAND HANDS THE PIG BACK**
+  // there and then: the impact handler's water arm settles the pilot with
+  // argument 1 (0x470FBE..0x470FC2), and the settle's arm, on a water tile,
+  // with skill 50 in hand (0x4714B4) and `[game+0x518]` down — the clock has
+  // not run out, or this beat would be the end of the turn's by now —
+  // clears `[game+0x517]` and calls 0x494570 (0x4714D4..0x4714E0), which
+  // takes 0x494729 (`weapons/jetpack-doused.md` § The turn comes back in the
+  // water). The pilot stands in the water, nobody walking it out.
+  if (aloft && state.loco.airborne === null && state.loco.swimming && acting.holding === SKILL.JETPACK) {
+    state.wade = null
+    handBack(core)
+    return true
+  }
   if (done) {
     state.wade = null
     handBack(core)

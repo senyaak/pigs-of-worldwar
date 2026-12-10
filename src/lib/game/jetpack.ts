@@ -29,8 +29,9 @@
 //   while the rider, out of the physics, is not reached at all;
 // - or the pack meets WATER slowly or plunging and is put out
 //   (`weapons/jetpack-doused.md`, 0x437CCE): a splash, no blast, the pilot
-//   lifted and dropped into the water — the battle has it wade ashore and
-//   keep its turn (lib/game/battle/wade.ts) — and the pack sinks out of sight.
+//   lifted and dropped into the water — the battle hands it back to the
+//   player there, the turn kept (lib/game/battle/wade.ts) — and the pack
+//   sinks out of sight.
 //
 // The pack is a projectile in the exe, stepped once a frame by the projectile
 // update and the physics world, so it is stepped here in whole frames of the
