@@ -56,9 +56,14 @@ export function asideOf(memory: WalkMemory, side: FieldPig['side']): FieldPig['i
  * and `[pig+0x80]`), so its one reader 0x447C3C compares the target with
  * what the heap block held. The remake keeps no heap: a field it never wrote
  * holds no pig and equals no target. That is also the walk's patch's value,
- * 0, the exe's own "no one", which its SKIP TURN stores there (0x44A023 →
- * 0x44183F; § What the two early reads expect), so the patch changes
- * nothing here.
+ * 0, the exe's own "no one", which a SKIP TURN stores there when the give-up
+ * has run through the list (0x44A023 → 0x44183F; § What the two early reads
+ * expect), so the patch changes nothing here.
+ *
+ * A SKIP TURN writes it only when an arm hands the request for 65 to the
+ * turn's tail (0x441817..0x44183F; `ai/skip-turn-dealt.md`): the think's
+ * empty list, the turn's own re-think and give-up and a HIDE leave it as it
+ * was (lib/game/grunt.ts, `armAnswer`).
  */
 export function dealtBy(memory: WalkMemory, pig: FieldPig['id']): FieldPig['id'] | null {
   const one = memory.dealt.get(pig)

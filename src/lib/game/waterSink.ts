@@ -17,6 +17,13 @@
 // on the shipped maps is the same plane as the surface (the same note § The
 // measurement that matters).
 //
+// The first of those frames is the douse's own: the world step runs the
+// contact pump, where the douse happens, before the object walk that updates
+// it (0x4A8955, then the walk from 0x4A895A). So the douse's frame already
+// leaves it 32 under where it touched, the 25th leaves it 800 under, and the
+// 26th, the whole update with state 6, ends it.
+// `weapons/fire/water-douse.md` § Step by step.
+//
 // Pure, seconds and game space (Y-down), like the rest of lib/game.
 
 import { FRAME_SECONDS } from './ballistics'
@@ -29,33 +36,50 @@ export const SINK_STEP = fromExeY(0x20)
  * (0x437D3B). */
 export const SINK_FRAMES = 0x19
 
-/** A doused projectile's sink: the exe's frames still to go, and the battle's
- * seconds not yet spent as a whole frame. */
+/** A doused projectile's sink: the exe's count `[proj+0x86]` as its last
+ * frame left it, and the battle's seconds not yet spent as a whole frame. */
 export interface Sink {
   frames: number
   carry: number
 }
 
-/** The sink a douse starts: every frame still to go, none of them run. The
- * first runs on the frame after the douse's, the update coming after the
- * physics' contact within a frame (0x4A8930). */
-export const startSink = (): Sink => ({ frames: SINK_FRAMES, carry: 0 })
+/** One frame of the sink arm: the body 0x20 lower and the count one down
+ * (0x435FA1, 0x435FC5). */
+const sinkFrame = (body: { y: number }, sink: Sink): void => {
+  body.y += SINK_STEP
+  sink.frames -= 1
+}
 
 /**
- * Run `delta` seconds of a sink on the exe's frames: each whole frame lowers
- * `body` by `SINK_STEP` and takes one off the count. Nothing else moves it —
- * it is out of the world, so neither the ground nor a body stops it.
+ * The sink a douse starts, with the douse's own frame already run on `body`,
+ * which must stand where it touched: the count set to 0x19 (0x437D3B) and the
+ * sink arm run once in the same world step, the contact pump coming before the
+ * object walk (0x4A8955, then 0x4A895A; `weapons/fire/water-douse.md` § Step
+ * by step). It leaves the body 32 under the touch and 24 frames to go.
+ */
+export function startSink(body: { y: number }): Sink {
+  const sink = { frames: SINK_FRAMES, carry: 0 }
+  sinkFrame(body, sink)
+  return sink
+}
+
+/**
+ * Run `delta` seconds of a sink on the exe's frames. A whole frame with the
+ * count above nought lowers `body` by `SINK_STEP` and takes one off; the
+ * frame after the one that brought it to nought is the whole update, whose
+ * state 6 ends it (0x435FF0, 0x43614C). Nothing else moves it — it is out of
+ * the world, so neither the ground nor a body stops it.
  *
- * True once the last frame has run: the thing is finished, quietly.
+ * True on that last frame: the thing is finished, quietly.
  */
 export function sinkFor(body: { y: number }, sink: Sink, delta: number): boolean {
   sink.carry += delta
   // The nudge keeps a sum of the battle's steps from landing a hair short of
   // a frame, as the burst's clock does (lib/game/bullets.ts).
-  while (sink.frames > 0 && sink.carry + 1e-9 >= FRAME_SECONDS) {
+  while (sink.carry + 1e-9 >= FRAME_SECONDS) {
     sink.carry -= FRAME_SECONDS
-    body.y += SINK_STEP
-    sink.frames -= 1
+    if (sink.frames === 0) return true
+    sinkFrame(body, sink)
   }
-  return sink.frames === 0
+  return false
 }
