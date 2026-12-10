@@ -14,8 +14,7 @@
 //
 // Pure, game space, Y-DOWN — like the rest of lib/game.
 
-import { route } from './pathfind'
-import type { RouteAsk, WaterMemo } from './pathgrid'
+import type { WaterMemo } from './pathgrid'
 import type { TerrainQuery } from './terrain'
 import { isPickup, pickupBox } from './obstacles'
 import type { Obstacle, ObstacleField } from './obstacles'
@@ -155,19 +154,9 @@ export function swimAtOn(ground: AiGround, x: number, z: number): boolean {
 }
 
 /**
- * The five oracles for ONE decision, over `ground`, for the pig `facts` is
+ * The oracles for ONE decision, over `ground`, for the pig `facts` is
  * about. `clock` is the one the path search's budget runs on
  * (lib/game/searchClock.ts).
- *
- * The ask is rebuilt per call rather than held, exactly as the seat used to
- * build it: `bodies` and the start move between one search and the next.
- *
- * **THE SQUAD IS IN THE ASK.** Play watched what leaving it out costs: "он не
- * обходит свина, а толкается в него". Only OUR OWN pigs, though — a foe is
- * what the walk is aimed AT, and a body you mean to reach cannot be a wall —
- * and the actuator's `blocked` still guards the difference between the plan
- * and the ground truth. `friends` IS that list: everybody alive on this side
- * bar the actor, which is what the seat filtered twice before.
  */
 export function oraclesFor(
   ground: AiGround,
@@ -175,25 +164,10 @@ export function oraclesFor(
   roll: () => number,
   clock: SearchClock
 ): AiOracles {
-  const here = (): { x: number; z: number; y: number } => ({
-    x: facts.acting.x,
-    z: facts.acting.z,
-    y: facts.acting.y
-  })
-  const ask = (): RouteAsk => ({
-    ground: ground.query,
-    obstruction: ground.obstacles,
-    // The pig's CLASS (lib/game/drowning.ts): a swimmer's route may cross
-    // water, priced at the swim's own slowness, where a grunt's never does.
-    swims: facts.swims,
-    water: ground.water,
-    bodies: facts.friends.map((one) => ({ x: one.x, z: one.z }))
-  })
   let paths: PathObject | null = null
   const cells = cellsOf(ground.query)
   return {
     roll,
-    route: (to) => route(ask(), here(), to),
     // What a dry-run throw lands against: over water that is the SURFACE,
     // not the seabed under it — the engine douses a lob at the waterline
     // (lib/game/grenade.ts), and a dry run that flew on to the basin floor

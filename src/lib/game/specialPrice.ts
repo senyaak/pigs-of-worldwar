@@ -19,9 +19,10 @@
 // moves the plan's point onto the gun but keeps the crate's price
 // (0x443D1F..0x443DA3).
 //
-// The think does not ask this yet (lib/game/plan.ts): a kept plan of kind
-// 0x2000 needs its arm, and none is built — the charges' walk #439, the
-// jetpack's #440, 34 and 57..59's targeting view #687, and SUICIDE's walk #976.
+// The think asks only the charges' price (lib/game/plan.ts, `priceCharge`),
+// whose arm is built (lib/game/chargeArm.ts): a kept plan of kind 0x2000
+// needs its arm, and the others' are not — the jetpack's #440, 34 and
+// 57..59's targeting view #687, and SUICIDE's walk #976.
 //
 // Pure: the pig, its target, the field and the game's few flags in, a price
 // and the plan's point out.
@@ -106,6 +107,10 @@ const HOMING_MISSILE = 34
 const FIRST_CHARGE = 35
 const LAST_CHARGE = 38
 
+/** **A charge**: 35..38, case 1 of the switch (skill − 34, 0x4436EC) and the
+ * skills kind 0x2000's executor sends to 0x446010 (`ai/executor-arms.md`). */
+export const isCharge = (skill: Slot['skill']): boolean => skill >= FIRST_CHARGE && skill <= LAST_CHARGE
+
 /** The probe's find at step 0, `1500 × (5 − 0)` (0x443769..0x44378E): the
  * probe reads tile (32, 32), which it finds at its first step or not at all
  * (`ai/scorer.md` § The probe 0x447110 reads the map's centre). */
@@ -177,8 +182,11 @@ export function chargeDamage(skill: Slot['skill']): number {
   return lob.damage
 }
 
+/** What a charge's price reads of `SpecialAsk`. */
+export type ChargePriceAsk = Pick<SpecialAsk, 'skill' | 'me' | 'target' | 'centre' | 'picked'>
+
 /** **Case 1, a charge**, 0x443710..0x4437DE. */
-const priceCharge = (ask: SpecialAsk): number => {
+const priceChargeCase = (ask: ChargePriceAsk): number => {
   const dmg = chargeDamage(ask.skill)
   // `d`, the head's 3-D distance pig to target, masked to 16 bits.
   const d = exeDistance(ask.me, ask.target)
@@ -298,20 +306,32 @@ const priceSpot = (ask: SpecialAsk): SpecialPrice => {
   return { price, point, crate }
 }
 
+/** Just picked up, +5000, but not for a jetpack priced 0
+ * (0x443DE9..0x443E17). */
+const justPicked = (ask: Pick<SpecialAsk, 'skill' | 'picked'>, price: number): number =>
+  ask.picked !== null && ask.skill === ask.picked && !(ask.skill === SKILL.JETPACK && price === 0) ? price + JUST_PICKED : price
+
+/**
+ * **The price of a charge**, 35..38: case 1 and the just-picked-up term
+ * (0x443710..0x4437DE, 0x443DE9..0x443E17). It writes no point, so the arm
+ * goes for the target. 0 or less is not kept.
+ */
+export function priceCharge(ask: ChargePriceAsk): number {
+  if (!isCharge(ask.skill)) throw new RangeError(`skill ${ask.skill} is no charge`)
+  return justPicked(ask, priceChargeCase(ask))
+}
+
 /** **The price of kind 0x2000**, 0x4436EC..0x443E17. 0 or less is not kept. */
 export function priceSpecial(ask: SpecialAsk): SpecialPrice {
   const { skill } = ask
+  if (isCharge(skill)) return { price: priceCharge(ask), point: null, crate: null }
   let priced: SpecialPrice = { price: 0, point: null, crate: null }
-  if (skill >= FIRST_CHARGE && skill <= LAST_CHARGE) priced.price = priceCharge(ask)
-  else if (skill === HOMING_MISSILE) priced.price = priceHoming(ask)
+  if (skill === HOMING_MISSILE) priced.price = priceHoming(ask)
   else if (skill === SKILL.SUICIDE) priced.price = priceSuicide(ask)
   else if (skill === SKILL.AIR_STRIKE || skill === SKILL.CLUSTER_AIR_STRIKE) priced.price = priceStrike(ask)
   else if (skill === SKILL.JETPACK || skill === SKILL.SPECIAL_OPS) priced = priceSpot(ask)
   // Case 7, any other skill, adds nothing (0x443DE9); the lister makes none.
   // Every case ends in the just-picked-up term, which a 50 at 0 does not get
   // (0x443DE9..0x443E0F).
-  if (ask.picked !== null && skill === ask.picked && !(skill === SKILL.JETPACK && priced.price === 0)) {
-    priced = { ...priced, price: priced.price + JUST_PICKED }
-  }
-  return priced
+  return { ...priced, price: justPicked(ask, priced.price) }
 }

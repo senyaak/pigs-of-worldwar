@@ -238,13 +238,7 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
           rim: blastRange(row)
         }
       })(),
-      // …and a PLANTED one: live but not thrown — the newest lob is it,
-      // because planting is the only other way a lob gets made.
-      planted: (() => {
-        if (grenades.live() <= grenades.thrown()) return null
-        const head = grenades.head()
-        return head === null ? null : { x: head.x, z: head.z }
-      })(),
+      chargeWait: state.chargeWait,
       crates: scenery
         .remaining()
         .filter((one) => one.kind === 'crate')

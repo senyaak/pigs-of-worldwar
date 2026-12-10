@@ -17,7 +17,8 @@
 //      (lib/game/leaveArm.ts, lib/game/leaveWalk.ts) — and a blow's own end,
 //      its face, strike;
 //      after a heal by hand, the step back and the re-think
-//      (lib/game/healArm.ts).
+//      (lib/game/healArm.ts); a mine or a charge, its walk, its press and the
+//      step back after it (lib/game/chargeArm.ts).
 //   3. the plan's weapon not in hand — take it out.
 //   4. a friend on a GUN's firing line — step aside instead of shooting
 //      through him.
@@ -56,6 +57,9 @@ import { boardArm } from './boardArm'
 import { OUT_MASK, leaveArm } from './leaveArm'
 import { bearingTo, leaveWalk } from './leaveWalk'
 import { crateWalk } from './crateWalk'
+import { chargeGoal, chargeStep } from './chargeArm'
+import { pigKeep } from './pathSearch'
+import { isCharge } from './specialPrice'
 import { GAUGE_FULL } from './gauge'
 import { BLAST_CORE, lobOf } from './grenade'
 import { gunLineClear } from './gunLine'
@@ -63,7 +67,6 @@ import { GIVE_UP_MASK, Kind, RETRY_MASK, THINK_MASK } from './lister'
 import { lobAim } from './lobAim'
 import type { LobAim } from './lobAim'
 import { BLOWS_MASK, HEALED_MASK, afterHeal } from './healArm'
-import { GRID_STEP } from './pathfind'
 import type { Plan } from './plan'
 import { candidatesOf, planEntry, thinkList } from './plan'
 import { hasPlan, nextPlan } from './planList'
@@ -73,7 +76,7 @@ import { walkOrder } from './walkOrder'
 import { SKILL } from './skills'
 import { solverBearing } from './shotLine'
 import { TurnBit, turnCoin } from './stepBack'
-import { createWalkMemory, dealtBy, fallbackNow, thought as rethought } from './walkMemory'
+import { asideOf, createWalkMemory, dealtBy, fallbackNow, thought as rethought } from './walkMemory'
 import type { RethinkCount } from './walkMemory'
 import { enemyList, giveUp, pickTarget } from './targetPick'
 import type { EnemyList } from './targetPick'
@@ -92,11 +95,6 @@ export const SIDE_STEP = 150
  * twice the actuator's own arrival tolerance, so a wanted angle it has
  * already reached is never re-asked. */
 export const PITCH_WITHIN = 12
-
-/** How far a pig runs from a charge it has planted before it stops
- * worrying — TNT's own rim is ~1700 (lib/game/grenade.ts, `blastReach`),
- * and the margin is a stride. `[deliberate]`. */
-export const FLEE_CLEAR = 1900
 
 /** Under this speed (units/s) a thrown grenade counts as DOWN to the brain
  * and the detonator is pressed — four exe-units a frame, a crawl.
@@ -218,10 +216,20 @@ export function createGruntBrain(): Brain {
    * late drop's gate stays shut (0x441693, 0x44152E) until a re-think's reset
    * clears them (0x444409, 0x444710..0x444722). */
   let fired = false
-  /** `[ai+0x45C]` counted by the heal's arm on 52's FIRE (0x446C84..0x446C8D):
-   * from then on the arm steps back or re-thinks (lib/game/healArm.ts).
-   * Cleared by a re-think's reset (0x444409), as `fired` is. */
-  let handsLaid = false
+  /** `[ai+0x45C]`, the presses counted for the plan: by the heal's arm on
+   * 52's FIRE (0x446C84..0x446C8D), from then on stepping back or re-thinking
+   * (lib/game/healArm.ts), and by the charge arm's press (0x44638C;
+   * lib/game/chargeArm.ts). Cleared by a re-think's reset (0x444409), as
+   * `fired` is. */
+  let presses = 0
+  /** Bit 2 of the plan record's flags, set with the charge arm's press
+   * (0x446392, 0x4463C9): the charge is laid. The record's own, so a fresh
+   * entry starts without it. */
+  let laid = false
+  /** `[ai+0x500]`, the shore's latch the charge arm sets with
+   * `Pig::MakeForShore` (0x446305) and clears once the pig faces again
+   * (0x44632D); every reset clears it (0x4446E7). */
+  let ashore = false
   /** `[ai+0x504]`, the turn bit the step back adds when the tile behind is
    * shut (lib/game/stepBack.ts). The exe tosses it at every reset
    * (0x444481..0x4444A0); the brain tosses it on the first step back after
@@ -316,25 +324,6 @@ export function createGruntBrain(): Brain {
 
       const me = world.acting
 
-      // A charge of OURS is armed in the ground: BE SOMEWHERE ELSE. Run out
-      // of its rim — away from it, or straight backwards when it lies at
-      // our own feet.
-      if (world.planted !== null) {
-        const charge = world.planted
-        const away = Math.hypot(me.x - charge.x, me.z - charge.z)
-        if (away >= FLEE_CLEAR) return say('fled', { kind: 'watch' })
-        const dirX = away < 1 ? -Math.sin(me.heading) : (me.x - charge.x) / away
-        const dirZ = away < 1 ? -Math.cos(me.heading) : (me.z - charge.z) / away
-        const corners = world.route({
-          x: charge.x + dirX * FLEE_CLEAR,
-          z: charge.z + dirZ * FLEE_CLEAR
-        })
-        const next = corners?.find(
-          (corner) => Math.hypot(corner.x - me.x, corner.z - me.z) > GRID_STEP / 2
-        )
-        return say('flee', next ? { kind: 'walkTo', x: next.x, z: next.z } : { kind: 'watch' })
-      }
-
       // **THE TARGET, the exe's pick at the turn's first think** (lib/game/
       // targetPick.ts; `ai/walk-choice.md` § The opening target).
       const self = world.field.find((pig) => pig.id === me.id)
@@ -347,12 +336,20 @@ export function createGruntBrain(): Brain {
           list: enemies,
           carrying: me.carrying,
           players: world.players,
-          head
+          head,
+          aside: asideOf(memory, self.side)
         })
         return pick === null ? null : pick.target
       }
+      /** The fresh reset's enemy list (0x4444BA), built with the side's
+       * set-aside pig, which the reset clears only after it (0x444582). */
+      const freshList = (): EnemyList => {
+        const built = enemyList(world.field, self, asideOf(memory, self.side))
+        memory.aside.delete(self.side)
+        return built
+      }
       if (list === null) {
-        list = enemyList(world.field, self)
+        list = freshList()
         chosen = pickOff(list, false)
       }
       let enemies = list
@@ -367,7 +364,8 @@ export function createGruntBrain(): Brain {
         // (0x44444D) and the press (0x444409; 0x444700 clears `[ai+0x460]`).
         dropped = false
         fired = false
-        handsLaid = false
+        presses = 0
+        ashore = false
         coin = null
         return listed(mask)
       }
@@ -380,7 +378,8 @@ export function createGruntBrain(): Brain {
           target: chosen,
           mask: cratesOff ? mask & ~Kind.Crate : mask,
           picked: null,
-          cratesCounted
+          cratesCounted,
+          aside: asideOf(memory, self.side)
         })
         cratesCounted = thinking.cratesCounted
         const sorted = thinking.list
@@ -446,7 +445,7 @@ export function createGruntBrain(): Brain {
        * turn there as on any empty list.
        */
       const rethinkFresh = (mask: number): Plan | null => {
-        list = enemyList(world.field, self)
+        list = freshList()
         enemies = list
         rethinks = null
         shotWalked = false
@@ -502,6 +501,7 @@ export function createGruntBrain(): Brain {
       const freshEntry = (): void => {
         armWalked = false
         arrived = false
+        laid = false
       }
 
       // **THE LATE DROP** (`ai/late-drop.md` § The gate, 0x44165C..0x4416CB),
@@ -730,7 +730,7 @@ export function createGruntBrain(): Brain {
       const heal = entry.deed.kind === Kind.Heal
       const byHand = heal && skill === SKILL.HEALING_HANDS
 
-      if (byHand && handsLaid) {
+      if (byHand && presses > 0) {
         const friend = world.field.find((pig) => pig.id === target.id)
         // A target gone from the field has dropped the plan above.
         if (friend === undefined) throw new Error('the pig a heal was laid on is not on the field')
@@ -782,8 +782,85 @@ export function createGruntBrain(): Brain {
         if (blowTooHigh(me, target)) return dropPlan('blow-too-high')
         if (me.holding !== skill) return say('hold', { kind: 'hold', skill })
         // 52's FIRE counts `[ai+0x45C]` (0x446C7F..0x446C8D).
-        if (byHand) handsLaid = true
+        if (byHand) presses++
         return pressFire('strike', { kind: 'fire' })
+      }
+
+      // **A MINE OR A CHARGE, kind 0x2000 with 35..38** (lib/game/chargeArm.ts;
+      // `ai/executor-arms.md` § The arms, 0x446010): the walk to the target
+      // with radius 340, there the skill in hand and FIRE, and after it the
+      // step back within 3072, a stand while the charge's wait runs, or the
+      // head of the enemy list and a re-think with 0x2043.
+      if (entry.deed.kind === Kind.Special && isCharge(skill)) {
+        const tossed = (): TurnBit => {
+          if (coin === null) coin = turnCoin(world.roll())
+          return coin
+        }
+        const step = chargeStep({
+          skill,
+          laid,
+          presses,
+          ashore,
+          walked: armWalked,
+          me,
+          // No charge record carries a point: the scorer packs one only for
+          // 50, 57 and 34 (`ai/executor-arms.md` § What was searched).
+          goal: chargeGoal(null, target),
+          swimming: self.swimming,
+          holding: me.holding,
+          mayAct: world.mayAct,
+          waiting: world.chargeWait,
+          cells: world.cells(),
+          coin: tossed
+        })
+        if (step.kind === 'walk') {
+          armWalked = true
+          const order = walkOrder(world, step.to, step.radius, pigKeep(target), null)
+          if (order !== null) return say('walk-to-lay', order)
+          return dropPlan('lay-no-path')
+        }
+        if (step.kind === 'stand') return say('lay-stand', { kind: 'watch' })
+        if (step.kind === 'hold') return say('hold', { kind: 'hold', skill: step.skill })
+        if (step.kind === 'press') {
+          presses = step.presses
+          laid = true
+          return pressFire('lay', { kind: 'fire' })
+        }
+        if (step.kind === 'count') {
+          presses = 2
+          return say('lay-count', { kind: 'watch' })
+        }
+        if (step.kind === 'back') {
+          return say('lay-step-back', {
+            kind: 'stepBack',
+            turn: step.turn === null ? 0 : step.turn === TurnBit.Left ? -1 : 1
+          })
+        }
+        if (step.kind === 'face') {
+          // 0x448860(record, 0): facing the target `[ai+0x3C4]`; faced, the
+          // latch cleared and 0 (0x446325..0x44633F).
+          const bearing = Math.atan2(dx, dz)
+          if (Math.abs(shortest(bearing - me.heading)) > FACING) return say('lay-face', { kind: 'turnTo', heading: bearing })
+          ashore = false
+          return say('lay-faced', { kind: 'watch' })
+        }
+        if (step.kind === 'shore') {
+          // `Pig::MakeForShore` 0x472DD0 on the acting pig while its turn
+          // runs: the exe's swim to the shore, which the battle runs only in
+          // mode 13 (lib/game/walkAway.ts). Not built for the computer's turn.
+          ashore = true
+          throw new Error('the charge arm makes for the shore (0x446300), which the computer’s turn does not build')
+        }
+        // Far from a charge laid with no wait running: the target set aside
+        // (`[ai+0x3C8]`, 0x446297), the head of the enemy list
+        // (0x448F70(pig, 1)) and a re-think with 0x2043 (0x44629D..0x4462AD).
+        // The exe's word for this step is the record's address (0x4462B2),
+        // a heap address; the brain presses nothing for it.
+        if (chosen !== null) memory.aside.set(self.side, chosen.id)
+        chosen = pickOff(enemies, true)
+        plan = rethink(GIVE_UP_MASK)
+        freshEntry()
+        return say('lay-rethink', { kind: 'watch' })
       }
 
       /** **Kind 0x20000, the late drop's plan** (`ai/late-drop.md` § A list:
@@ -954,7 +1031,9 @@ export function createGruntBrain(): Brain {
       cratesCounted = 0
       dropped = false
       fired = false
-      handsLaid = false
+      presses = 0
+      laid = false
+      ashore = false
       coin = null
       list = null
       chosen = null

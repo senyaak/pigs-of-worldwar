@@ -263,9 +263,10 @@ export interface AiFacts {
      * measured against (lib/game/grunt.ts). */
     age: number
   } | null
-  /** A charge PLANTED and armed — the brain's business is being somewhere
-   * else when it goes off (lib/game/grunt.ts, the flee). */
-  planted: { x: number; z: number } | null
+  /** `[game+0x519]`: a planted charge's wait is running, from the plant to
+   * the turn's end (lib/game/battle/state.ts, `chargeWait`). The computer's
+   * charge arm stands while it is up (lib/game/chargeArm.ts). */
+  chargeWait: boolean
   /** The crates still on the ground: what walking over one would hand out —
    * a skill and rounds, or health when `skill` is null. `y` is the record's
    * own place, which the scorer's distance measures to (lib/game/cratePrice.ts). */
@@ -316,13 +317,6 @@ export interface AiOracles {
    * thoughts (docs/ai.md, "the brain is a PLAYER").
    */
   roll(): number
-  /**
-   * The route from where the acting pig stands to a point, as the corners
-   * of a walk — BEST EFFORT, the nearest reachable approach when the goal
-   * cannot be had (lib/game/pathfind.ts). Null only when the start is
-   * outside the world. Empty when standing as close as the ground allows.
-   */
-  route(to: { x: number; z: number }): { x: number; z: number }[] | null
   /** The collision ground at a point, Y-DOWN — what a dry-run throw lands
    * against (lib/game/lobAim.ts). Over water this is the SURFACE, not the
    * seabed: the engine douses a lob at the waterline, and a dry run that
