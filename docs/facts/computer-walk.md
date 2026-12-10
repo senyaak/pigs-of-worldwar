@@ -158,13 +158,22 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
 - `[exe]` The re-think count `[ai+0x4FC]` is 0 at the turn's first think and
   one more at every re-think, back to 0 when a re-think finds the pig 5120 or
   more from where the count last started (`ai/walk-state.md` § `[ai+0x4FC]`,
-  0x444576, 0x444746, 0x44461A..0x4446BC). In the brain each listing of the
-  turn after its first, a plan given up or dropped included, is a re-think
+  0x444576, 0x444746, 0x44461A..0x4446BC). The place is kept as the exe's
+  three words, x, height and z each made whole, the height in the exe's
+  doubled space, and measured in three dimensions, truncated (0x44458D..0x444615,
+  0x44465D..0x4446AE, 0x44E850). In the brain each listing of the turn after
+  its first, a plan given up or dropped included, is a re-think
   (`lib/game/walkMemory.ts`, `thought`).
-- `[gap]` That restart also hands the picker the old target again
-  (0x444632, `ai/walk-choice.md` § The picker's other callers), which keeps
-  it unless it has gone or hidden; the brain keeps its target
-  ([#530](https://github.com/senyaak/pigs-of-worldwar/issues/530)).
+- `[exe]` That restart keeps the target: it calls the picker (0x444632),
+  but the picker answers nothing there, its byte `[ai+0x110]` cleared at the
+  re-think's start (0x444716) and set again only after the call (0x4446E0;
+  0x448F79..0x448F8B). So a pig carried 5120 or more re-thinks on the pig it
+  was after, hidden or a friend alike (`ai/rethink-long-move.md`;
+  [exe-fixes.md](exe-fixes.md)); the brain keeps its target across every
+  re-think (`lib/game/grunt.ts`). The arm's `[pig+0x7C]` = 1 (0x4446B5) is
+  not kept: the field's one reader in the controller, 0x447C2F, always finds
+  1 written there just before by 0x448844 (`ai/walk-state.md`
+  § `[pig+0x7C]` and `[pig+0x80]`).
 - `[exe]` The pig a pig last dealt with, `[pig+0x80]`, kept the whole battle:
   the crate's arm writes the target its picker took (0x445464) and a SKIP
   TURN with the list run out writes no one (0x44183F, 0x44A023)

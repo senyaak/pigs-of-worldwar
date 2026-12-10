@@ -1781,3 +1781,62 @@ test('#456 R2: under half in a shelter, with no target left it gets out when it 
   empty.decide(scene([]))
   expect(empty.decide(scene([]))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
 })
+
+/** The long move's scene: the late drop's walk plan, on A, the foe 9000 up
+ * the axis, with a second foe B off to the side, hidden at the turn's first
+ * think so the opening pick cannot take it (a hidden pig is never an enemy
+ * to the picker, lib/game/targetPick.ts). `now` rewrites the pig list as it
+ * stands at a later decision. */
+const LONG_A = { x: 0, y: 0, z: 9000, health: 50 }
+const LONG_B = { x: 5200, y: 0, z: 9000, health: 50 }
+const longMove = (over: { at?: { x: number; z: number }; timeLeft: number }, now: (pig: FieldPig) => FieldPig): AiWorld => {
+  const scene = world({ ...FAR, foes: [LONG_A, LONG_B], ...over })
+  return { ...scene, field: scene.field.map(now) }
+}
+const hiding = (id: number) => (pig: FieldPig): FieldPig => (pig.id === id ? { ...pig, hidden: true } : pig)
+/** Where the long move carries the pig: 5200 across, past 5120. */
+const CARRIED = { x: 5200, z: 0 }
+/** Whom a decision's list is about. */
+const listedAt = (brain: ReturnType<typeof createGruntBrain>): [number, number, number | undefined, number | undefined][] =>
+  (brain.explain?.()?.candidates ?? []).map((one) => [one.kind, one.skill, one.at?.x, one.at?.z])
+
+test('#530 R1: carried 5120 or more, the re-think keeps its target, now hidden', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  expect(brain.decide(longMove({ timeLeft: 30 }, hiding(FOE_IDS + 1))).kind).toBe('walkPath')
+  expect(listedAt(brain).map(([, , x, z]) => [x, z])).toEqual([[LONG_A.x, LONG_A.z]])
+  // Carried 5200 across; A is now hidden, B in the open. The late drop's
+  // re-think with 0x20000 (ai/late-drop.md § The gate, 0x4416B4..0x4416BF).
+  expect(brain.decide(longMove({ at: CARRIED, timeLeft: 5 }, hiding(FOE_IDS)))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('late')
+  // exe: ai/rethink-long-move.md § The re-think's call, 0x444632 — the
+  // picker answers nothing there (`[ai+0x110]` clear, 0x444716;
+  // 0x448F79..0x448F8B), so the re-think lists on the target it had, A
+  // (`[ai+0x3C4]` as 0x4444AC left it).
+  expect(listedAt(brain)).toEqual([[Kind.Stand, SKILL.RIFLE, LONG_A.x, LONG_A.z]])
+  // A fresh pick from there takes B: a turn's first think on the same pig
+  // list (exe: ai/walk-choice.md § The opening target; a hidden pig is no
+  // enemy there, 0x448FBE..0x448FF4).
+  const fresh = createGruntBrain()
+  fresh.decide(longMove({ at: CARRIED, timeLeft: 30 }, hiding(FOE_IDS)))
+  expect(listedAt(fresh).map(([, , x, z]) => [x, z])).toEqual([[LONG_B.x, LONG_B.z]])
+})
+
+test('#530 R1: carried 5120 or more, a medic’s re-think keeps the friend it was healing', { tag: '@nodata' }, () => {
+  // The medic's scene of #505 with a MEDIC DART as well: its plan is the
+  // walk to lay its hands on the friend 1000 up the axis (exe:
+  // ai/executor-arms.md § The arms, 0x444CF0).
+  const scene = { ...MEDIC_HANDS, carrying: [...MEDIC_HANDS.carrying, { skill: SKILL.MEDIC_DART, amount: UNLIMITED }] }
+  const brain = createGruntBrain()
+  expect(brain.decide(world({ ...scene, timeLeft: 30 })).kind).toBe('walkPath')
+  expect(listedAt(brain)).toEqual([[Kind.Heal, SKILL.HEALING_HANDS, 0, 1000]])
+  // Carried 5200 across, the late drop's re-think (0x4416B4..0x4416BF).
+  expect(brain.decide(world({ ...scene, at: CARRIED, timeLeft: 5 }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('late')
+  // exe: ai/rethink-long-move.md § The re-think's call — the arm does not
+  // look at its target, a friend included: the list is on the friend, not
+  // on the enemy 5000 up.
+  expect(listedAt(brain)).toEqual([
+    [Kind.Stand, SKILL.HEALING_HANDS, 0, 1000],
+    [Kind.Stand, SKILL.MEDIC_DART, 0, 1000]
+  ])
+})
