@@ -9,6 +9,7 @@
 // moves. (An alt-tab is not a pause and stops nothing: e2e/002/alt-tab.spec.ts.)
 
 import { expect, test } from '../app'
+import { passLoadingPig } from '../loadingPig'
 import { startGame } from '../menu'
 import { debugState, hud, press, release, tap } from '../controller'
 import type { Page } from '@playwright/test'
@@ -208,14 +209,18 @@ test('confirming the abort ends the mission on the LOSS debrief', async ({ app }
   // AND IT IS THE ORDINARY LOSS PAGE. There is no MISSION ABORTED screen:
   // gtext 189 carries those words and nothing in the exe reads it. The abort
   // writes −2 into the outcome word and falls into the same debrief call the
-  // normal end takes, and the page only ever asks `outcome == 0`.
+  // normal end takes, and the page only ever asks `outcome == 0` — through
+  // the load screen every battle ends with (exe: 0x47E588).
+  await passLoadingPig(page)
   await expect(page.locator('#debrief')).toBeVisible()
   await expect(page.locator('#battle')).toBeHidden()
   expect(await paused(page)).toBe(false)
 
   // ESCAPE is EDIT SQUAD, which walks away with the mission still waiting —
-  // the exe's own second key on this page.
+  // the exe's own second key on this page — and back to the front end
+  // through the load screen over `pigbkpc1` (exe: 0x47E809).
   await tap(page, 'menuBack')
+  await passLoadingPig(page)
   await expect(page.locator('#player')).toBeVisible()
   expect(app.errors()).toEqual([])
 })

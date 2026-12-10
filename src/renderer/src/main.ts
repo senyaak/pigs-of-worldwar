@@ -21,6 +21,9 @@ import { initBriefing } from './ui/briefing'
 import { initNewspaper } from './ui/newspaper'
 import { initFilm } from './ui/film'
 import { initDebrief } from './ui/debrief'
+import { initLoadingPig } from './ui/loadingPig'
+import type { CrossingRequest } from './ui/loadingPig'
+import { loadSprites } from './ui/sprites'
 import { initTeamScreen } from './ui/teamScreen'
 import { initNameScreen } from './ui/nameScreen'
 import { initPlayerScreen } from './ui/playerScreen'
@@ -30,11 +33,13 @@ import { initArchiveView } from './ui/archiveView'
 import { initModelViewer } from './ui/modelViewer'
 import { initTerrainViewer } from './ui/terrainViewer'
 import { initBattle } from './ui/battle'
+import type { BattleExit } from './ui/battle'
+import type { UiCore } from './ui/battle/core'
 import { normalizeMap } from './ui/battle/open'
 import { animationFrames, filter, firstValueFrom } from 'rxjs'
 import { ActionName, runAction } from './actions/actions'
 import type { ActionEnd } from './actions/actions'
-import { feText } from './ui/barScreen'
+import { SCREEN, feText } from './ui/barScreen'
 import { installSargeConsole } from './audio/sarge'
 import { installSoundConsole } from './audio/console'
 import { engineMix, sharedBank } from './audio/bank'
@@ -62,7 +67,18 @@ import { PROVING_GROUND } from '../../lib/game/provingGround'
 import { costOf, promotionsFrom } from '../../lib/game/ranks'
 import { promote as promotePig, renamePig, swapPigs } from '../../lib/game/promotion'
 import * as campaign from './campaign'
-import { bootCampEnemy } from '../../lib/game/nations'
+import { bootCampEnemy, skinOf } from '../../lib/game/nations'
+import { CrossingBranch } from '../../lib/game/loadingPig/crossing'
+import {
+  ALL_PRESENT,
+  BACK_TO_FRONTEND_PICTURE,
+  BeforeMission,
+  afterBattle,
+  beforeMission,
+  oddSide,
+  pickSkin,
+  presentAfterBattle
+} from '../../lib/game/loadingPig/when'
 import { reportFailure, watchFailures } from './failures/report'
 import {
   clearParticles,
@@ -93,6 +109,7 @@ type View =
   | 'paper'
   | 'film'
   | 'debrief'
+  | 'crossing'
   | 'team'
   | 'name'
   | 'player'
@@ -120,6 +137,7 @@ const panels: Record<View, HTMLElement[]> = {
   paper: [byId('paper')],
   film: [byId('film')],
   debrief: [byId('debrief')],
+  crossing: [byId('loading-pig')],
   team: [byId('team')],
   name: [byId('name')],
   player: [byId('player')],
@@ -155,6 +173,9 @@ function show(view: View): void {
   // Every visit to the main menu picks the joystick: the first that answers
   // (`frontend/analog-input.md`, 0x426D4E..0x426D70).
   if (view === 'menu') probePad()
+  // A battle frees the overlay's pig objects (0x4864C0, before every
+  // battle): the load screen after it starts with a new one.
+  if (view === 'battle') loadingPig.free()
   for (const [name, elements] of Object.entries(panels)) {
     for (const element of elements) element.classList.toggle('hidden', name !== view)
   }
@@ -281,6 +302,85 @@ function toSquad(): void {
 }
 
 /**
+ * THE LOAD SCREEN (ui/loadingPig.ts): a grunt crossing the screen between a
+ * battle and what follows it, and before a one-player mission
+ * (`pigmap/load-screen.md`, 0x47FCD0).
+ */
+const loadingPig = initLoadingPig()
+
+/** The C library's `rand()`: 0..0x7FFF. The exe's own rolls (0x4AE3E0). */
+const rand = (): number => Math.floor(Math.random() * 0x8000)
+
+/** The screen as it stands: a copy of the view that is up — what the
+ * crossing first lies over (0x47FEB7..0x47FEE5, 0x480327..0x480385). */
+function screenCopy(): HTMLCanvasElement {
+  const copy = document.createElement('canvas')
+  copy.width = SCREEN.width
+  copy.height = SCREEN.height
+  const context = copy.getContext('2d')
+  const shown = shownView === null ? null : panels[shownView][0].querySelector('canvas')
+  if (!context) console.warn('no 2D context to copy the screen into: the load screen lies over black')
+  else if (shown) context.drawImage(shown, 0, 0, copy.width, copy.height)
+  else console.warn(`the ${shownView} view has no canvas to copy: the load screen lies over black`)
+  return copy
+}
+
+/** Put the load screen up and run one crossing over `copy`. */
+function cross(request: Omit<CrossingRequest, 'odd'>, overBattle: boolean): Promise<void> {
+  byId('loading-pig').classList.toggle('over-battle', overBattle)
+  show('crossing')
+  return loadingPig.run({ ...request, odd: oddSide(rand()) })
+}
+
+/** The player's own skin in a one-player game not being quit (0x47FD08..
+ * 0x47FD22): every campaign. */
+const ownSkin = (): number | null => {
+  const save = campaign.current()
+  return save ? skinOf(save.nation) : null
+}
+
+/** Which battles end through the load screen: the campaign's and a
+ * skirmish's. A battle opened straight onto a map (`pow.open`) and the
+ * proving ground are the remake's own doors and have no original to cross. */
+let skirmishBattle = false
+
+/** After a battle, before what follows it (0x47E588): the zero branch over
+ * its last frame. A battle walked out of is being quit and shows none. */
+function crossAfterBattle(exit: BattleExit, then: () => void): void {
+  const last = battle.lastScreen()
+  const branch = afterBattle(exit === 'aborted')
+  if (!branch || !last || !(campaignBattle || skirmishBattle)) {
+    then()
+    return
+  }
+  const skin = pickSkin(rand(), campaignBattle ? ownSkin() : null, presentAfterBattle(last.skins))
+  void cross({ branch, copy: last.copy, picture: null, skin, dim: false }, true).then(then)
+}
+
+/** Back to the front end after the debrief, the films or none played
+ * (0x47E7DC..0x47E809): the picture branch over `pigbkpc1`, then the squad. */
+function backToFrontend(): void {
+  const copy = screenCopy()
+  void loadSprites([BACK_TO_FRONTEND_PICTURE])
+    .then((art) => art.get(BACK_TO_FRONTEND_PICTURE).image)
+    .then(
+      (picture) =>
+        cross(
+          {
+            branch: CrossingBranch.Picture,
+            copy,
+            picture,
+            skin: pickSkin(rand(), ownSkin(), ALL_PRESENT),
+            dim: false
+          },
+          false
+        ),
+      (error) => reportFailure('loading the load screen\'s picture', error)
+    )
+    .then(() => toSquad())
+}
+
+/**
  * Open the campaign's next mission — through the ORIGINAL's own chain
  * (`pigmap/notes.md`): the world map, the zoom and the region with its flags
  * (position 1 on), then the briefing page, which is the loading screen, and
@@ -290,14 +390,38 @@ function toSquad(): void {
 function startMission(): void {
   const save = campaign.current()
   campaignBattle = true
+  skirmishBattle = false
   replaying = null
   replaySquad = []
-  if (!save || save.position === 0) {
+  if (!save) {
     toBriefing()
     return
   }
-  show('pigmap')
-  void pigMap.show(save.position, save.enemies, save.nation)
+  // The load screen first (0x47E06B, 0x47E8AC..0x47E8CA): the training
+  // ground's screen dims and the grunt runs in over it; any other mission
+  // has the grunt walk away into the world map.
+  const copy = screenCopy()
+  const skin = pickSkin(rand(), skinOf(save.nation), ALL_PRESENT)
+  const before = beforeMission(1, mapId(mapAt(save.position) ?? ''))
+  if (before === BeforeMission.Dimmed) {
+    void cross({ branch: CrossingBranch.Over, copy, picture: null, skin, dim: true }, false).then(() =>
+      toBriefing()
+    )
+    return
+  }
+  if (before === BeforeMission.None) {
+    toBriefing()
+    return
+  }
+  void pigMap
+    .worldMap(save.position, save.enemies, save.nation)
+    .then((picture) =>
+      cross({ branch: CrossingBranch.Picture, copy, picture, skin, dim: false }, false)
+    )
+    .then(() => {
+      show('pigmap')
+      void pigMap.show(save.position, save.enemies, save.nation)
+    })
 }
 
 /**
@@ -314,6 +438,7 @@ function replayMission(position: number): void {
   // SELECT locks such a row, so this is the door being bolted as well.
   if (!fought) return
   campaignBattle = true
+  skirmishBattle = false
   replaying = position
   replaySquad = fought
   toBriefing(position, fought)
@@ -393,7 +518,12 @@ const briefing = initBriefing({
 // carries those words and has no reader anywhere in the executable. What is
 // left calling itself `aborted` is the toolbar's walk-out, which is the
 // remake's own button and has no original to be faithful to.
-const battle = initBattle((exit, fallen, kills, points, rotations) => {
+const battle = initBattle((exit, fallen, kills, points, rotations) =>
+  crossAfterBattle(exit, () => afterTheBattle(exit, fallen, kills, points, rotations))
+)
+
+/** Where a battle lands once the load screen after it has run. */
+function afterTheBattle(...[exit, fallen, kills, points, rotations]: Parameters<UiCore['onLeave']>): void {
   if (!campaignBattle || !campaign.current()) {
     show('menu')
     return
@@ -453,7 +583,7 @@ const battle = initBattle((exit, fallen, kills, points, rotations) => {
   debrief.show(exit === 'won', save, points.length)
   show('debrief')
   void debrief.load()
-})
+}
 
 // The keys are the backdrop's own, and each of the four words it paints ends
 // up here. A WIN: SPACE is CONTINUE, which takes the settled result — roster,
@@ -477,7 +607,7 @@ const debrief = initDebrief({
       replayMedals = null
       void campaign.bankReplayResult(position, won).then((after) => {
         if (before && after) pendingAward = after.tokens - before.tokens
-        toSquad()
+        backToFrontend()
       })
       return
     }
@@ -512,7 +642,7 @@ const debrief = initDebrief({
         show('paper')
         return
       }
-      toSquad()
+      backToFrontend()
     })
   },
   onRetry: () => {
@@ -527,20 +657,20 @@ const debrief = initDebrief({
     campaign.discardMission()
     replaying = null
     replaySquad = []
-    toSquad()
+    backToFrontend()
   }
 })
 
 // After the paper, the win's films, and then the squad
-// (`pigmap/films.md` § 2, 0x47E730..0x47E82E). The load screen the exe puts
-// up between, `pigbkpc1.bmp` with its pig, is senyaak/pigs-of-worldwar#111.
+// (`pigmap/films.md` § 2, 0x47E730..0x47E82E), through the load screen over
+// `pigbkpc1.bmp` (`backToFrontend`, 0x47E809).
 /** The films the last CONTINUE earned, played once the paper is left. */
 let pendingFilms: readonly Film[] = []
 const newspaper = initNewspaper({
   onDone: () => {
     const films = pendingFilms
     pendingFilms = []
-    filmPlayer.play(films, toSquad)
+    filmPlayer.play(films, backToFrontend)
   }
 })
 const filmPlayer = initFilm({ onShow: () => show('film') })
@@ -642,6 +772,7 @@ const onePlayer = initOnePlayer({
     exitDoor.launch(
       () => {
         campaignBattle = false
+        skirmishBattle = false
         return battle.open(PROVING_GROUND, true)
       },
       () => show('battle')
@@ -852,6 +983,7 @@ async function startCampaign(name: string, nation: number): Promise<void> {
 const multiPlayer = initMultiPlayer({
   onStart: (map, players) => {
     campaignBattle = false
+    skirmishBattle = true
     void battle.open(map, true, [], undefined, players).then((ok) => ok && show('battle'))
   },
   onBack: () => show('menu')
@@ -880,6 +1012,7 @@ const OPEN_BUDGET_MS = 5_000
 const openBattle = (map: string, drop: boolean): Promise<ActionEnd> =>
   runAction(ActionName.OpenBattle, OPEN_BUDGET_MS, async () => {
     campaignBattle = false
+    skirmishBattle = false
     if (!(await battle.open(map, drop))) {
       return { done: false, refusal: `${map} did not open — the strip says why` }
     }
@@ -913,7 +1046,7 @@ const screens = {
  * original's own page, whose two keys are painted into the backdrop, so there
  * is no cursor to report and no rows to name.
  */
-const passages = { pigmap: pigMap, briefing, paper: newspaper, film: filmPlayer, debrief }
+const passages = { pigmap: pigMap, briefing, paper: newspaper, film: filmPlayer, debrief, crossing: loadingPig }
 byId<HTMLButtonElement>('browser-menu').addEventListener('click', () => show('menu'))
 
 // The frontend is drawn on a canvas, so what a screen says and which bar is
@@ -983,6 +1116,19 @@ if (window.pow) {
   // map stands in and whether the briefing would take a key.
   window.pow.pigMap = { phase: pigMap.phase, patches: pigMap.patches, flags: pigMap.flags }
   window.pow.briefing = { ready: briefing.ready }
+  // THE LOAD SCREEN: the phase its grunt is in, the skin it wore, the last
+  // frame drawn, and one frame painted at once for a spec to read the canvas.
+  window.pow.loadingPig = {
+    phase: loadingPig.phase,
+    skin: loadingPig.skin,
+    drawn: loadingPig.drawn,
+    paint: async (skin, draw, pig) => {
+      byId('loading-pig').classList.remove('over-battle')
+      show('crossing')
+      await loadingPig.paint(skin, draw, pig)
+    },
+    close: () => show('menu')
+  }
   // The DEBRIEF of a WON mission at any position, put up directly — a spec
   // LOADS its state (docs/testing.md) — with the squad all standing and
   // `earned` points picked up; `paint` draws it at a chosen angle, with the
@@ -1013,7 +1159,7 @@ if (window.pow) {
   // THE FILM PLAYER: what is on it, and a list of films played straight off,
   // landing where the films after a win land.
   window.pow.film = {
-    play: (films) => filmPlayer.play(films, toSquad),
+    play: (films) => filmPlayer.play(films, backToFrontend),
     playing: filmPlayer.playing,
     shown: filmPlayer.shown,
     frame: filmPlayer.frame,

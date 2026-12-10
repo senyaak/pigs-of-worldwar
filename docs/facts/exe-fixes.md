@@ -238,3 +238,11 @@ and a mistake in it stops it. The remake handles every defect the same way
   Built as the exe has it in `lib/game/blastView.ts`: the slots keep what
   the last gliding frame wrote, and a fresh view's hold 0 — the remake has
   no stack leftovers, as with `[pig+0x80]` above.
+- **A display-overlay pig at phase 4095 shows the next clip's first frame.**
+  The frame is `count · phase / 4095`, so a phase of exactly 4095 is the
+  clip's frame count, one past its last keyframe, and the library reads the
+  keyframes of the clips laid end to end (dll 0x10011FD1..0x10011FF3). The
+  load screen's look-around reaches 4095 at t = 585 ms. One frame long.
+  Source: `frontend/display-overlay.md` § Every call. Built as the exe has it
+  in `lib/game/loadingPig/overlayPose.ts`, pinned by
+  `unit/loadingPig.spec.ts` ([load-screen.md](load-screen.md)).
