@@ -24,7 +24,8 @@
 //
 // **AND THE THREE WAYS IT NEVER COMES BACK** (`terrain/boundary.md`):
 //
-// - past ±0x3DFF on x or z, at once, flying or not (0x46CF10), and
+// - past ±0x3DFF on x or z, at once, flying or not (0x46CF10) — a corpse too, since
+//   the test asks no health (0x46CEB6 lets out states 8, 3 and 4 only) — and
 // - still out after 500 frames, walk or no walk (0x46CEDC):
 //   the pig is put back at its own cell — `[pig+0x2C]`, where the world step filed it
 //   at the end of the last frame — and comes apart there, tallied as killed, the turn
@@ -286,6 +287,10 @@ export function createWalkHome(world: {
    * On the training ground x and z are clamped to ±12288 (0x46D087..0x46D17C) and the pig
    * lives. Nothing there stills the body, so a flight flies on from the line.
    *
+   * The arm asks no health, so a corpse comes here too: killed again, which is the
+   * tallies a second time, and gibbed — the corpse list dispatches a body already dying
+   * (lib/game/corpses.ts, `claim`).
+   *
    * `flight` is the state stepping this pig through the air, if anything is.
    */
   const offTheMap = (pig: Pig, flight: LocomotionState | undefined, flies: () => void): void => {
@@ -302,7 +307,8 @@ export function createWalkHome(world: {
       flight.z = at.z
     }
     if (world.training) {
-      if (!aloft) stand(pig)
+      // A corpse keeps the clip its death put on it.
+      if (!aloft && !isDead(pig)) stand(pig)
       return
     }
     flies()
@@ -456,8 +462,17 @@ export function createWalkHome(world: {
         }
         // Dead, riding or off the field, the counter is at zero (0x46CE66..0x46CEAA),
         // and riding or gone none of the rest is asked (0x46CEB6..0x46CECB).
-        if (isDead(pig) || pig.gone || world.riding(pig)) {
+        if (pig.gone || world.riding(pig)) {
           out.delete(pig.id)
+          return
+        }
+        // …but a corpse, states 6 and 7, is not among the states 0x46CEB6 lets out, and
+        // the bound asks no health: thrown past it, the body is killed again, tallied a
+        // second time and gibbed (0x46CF10, 0x46D044..0x46D076). Its counter is at zero,
+        // so it is never out too long.
+        if (isDead(pig)) {
+          out.delete(pig.id)
+          if (pastTheBound(pig.position)) offTheMap(pig, flight, flies)
           return
         }
         const held = out.get(pig.id)

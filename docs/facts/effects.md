@@ -153,16 +153,29 @@
   `unit/effects.spec.ts` holds those rows to it, all but one part: of row 4 it holds
   the two bursts, since the heal's clouds are the `[play]` staging
   ([heal.md](heal.md)).
-- **A cattle prod's hit throws, beside its three rings, fifteen puffs that stay
-  where the blow landed.** `[exe]` Row 9, alone of the four melee rows, has a live
+- **A cattle prod's hit throws, beside its three rings, fifteen puffs that
+  shiver where the blow landed.** `[exe]` Row 9, alone of the four melee rows, has a live
   burst, its stage K: fifteen particles on the effect's first frame, up 0, out 0,
   gravity 0, jitter 50, age step 6, colour (11,7,15) (`effects/melee-and-breaking.md`,
   row 9's K, the table's bytes from 0x4D6760; the order of the twelve is
   `effects/burst.md`'s). `hitEffectOf(5)` in `lib/game/effects.ts` carries it and
   `unit/effects.spec.ts` holds it to the row. They are painted in the one grey every
-  burst puff is ([#411](https://github.com/senyaak/pigs-of-worldwar/issues/411)), and
-  the jitter is not applied (`BurstStage.jitter`,
-  [#252](https://github.com/senyaak/pigs-of-worldwar/issues/252)).
+  burst puff is ([#411](https://github.com/senyaak/pigs-of-worldwar/issues/411)).
+- **A burst's puffs wobble: every frame each axis of a puff's position is nudged
+  by anything in ±its stage's jitter.** `[exe]` The jitter, `param(base+3)`, lands
+  in the particle's `[+0x1C]` as the setter's a4, and non-zero sets flag bit 0
+  (`effects/burst.md`; `effects/particle-setter.md`); with that bit set the
+  per-frame loop adds `rand() % 1024 × g >> 9 − g` to x, y and z in turn, before
+  gravity and the velocity (`effects/system.md`, § The particle,
+  0x48A6D6..0x48A735). A stage whose jitter is 0 — row 0's K, row 6's K — has the
+  bit clear, draws nothing and moves on its velocity alone. For stages K and L the
+  slot is the notes' reading by parallel with 0x48C160 (`effects/burst.md`, § Open).
+  The advance loop of `lib/game/effects.ts` applies it through the one law every
+  setter particle shares (`particleJitter`, `lib/game/motes.ts`), rolled off the
+  battle's seeded stream, three draws a puff a frame; `unit/burstJitter.spec.ts`
+  holds it. The vertical nudge is taken in the exe's units, as the burst's own
+  velocity and gravity are, not through `fromExeY`
+  ([#811](https://github.com/senyaak/pigs-of-worldwar/issues/811)).
 - **Every hoof that lands throws a little puff in the ground's colour.** `[exe]`
   The footstep routine ends by building one effect at the hoof — bone 11 for foot
   1, bone 14 for foot 2, the feet for a whole-body scuff — and the ground's switch

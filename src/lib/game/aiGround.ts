@@ -168,13 +168,6 @@ export function oraclesFor(
   const cells = cellsOf(ground.query)
   return {
     roll,
-    // What a dry-run throw lands against: over water that is the SURFACE,
-    // not the seabed under it — the engine douses a lob at the waterline
-    // (lib/game/grenade.ts), and a dry run that flew on to the basin floor
-    // once priced an 8700-unit "arc" off a clifftop and threw grenades into
-    // the bay every turn for a simulated hour.
-    groundAt: (x, z) =>
-      ground.query.isWater(x, z) ? ground.query.surface(x, z) : ground.query.height(x, z),
     wet: (x, z) => swimAtOn(ground, x, z),
     // Built once a decision, on the first ask: every search of the decision
     // shares its grid, as the exe's do (lib/game/pathSearch.ts).

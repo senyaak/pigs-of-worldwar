@@ -74,8 +74,14 @@
   No training-ground test stands in that arm, so it kills there too. Which dying it gets
   is not read; it takes the ordinary one, as the swim's no-shore death does.
   `noWayHome`, `lib/game/walkHome.ts`.
-- `[gap]` **A corpse thrown past ±15871** is killed again by the exe's same arm (it asks
-  no health): tallied a second time and gibbed. Here a dead pig is left out of the test
-  and flies on.
+- `[exe]` **A corpse thrown past ±15871 is killed again and comes apart.** The arm asks
+  no health, and a corpse, riding its blow or playing its dying, is not among the states
+  let out (0x46CEB6): it is put back at its own cell, the kill is tallied a second time,
+  the acting pig credited and the side's counters raised (0x46D044..0x46D06C), and the
+  gib's bang goes off there, its ride or its clip cut short (0x46D076). Its counter is at
+  zero (0x46CE66..0x46CEAA), so a corpse inside ±15871 lies where it is however long, and
+  raises no wait (0x46CE46). On the training ground it is put on the line and stays a
+  corpse. `offTheMap`, `lib/game/walkHome.ts`; `claim`, `lib/game/corpses.ts`;
+  `terrain/boundary.md`.
 - **The AI's grid does not move with this.** `lib/game/pathgrid.ts` is derived from the
   line, which is why its plans sit on ±12032: the grid's own corner, not a map edge.
