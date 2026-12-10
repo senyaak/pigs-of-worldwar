@@ -86,6 +86,25 @@
   a pig walking out of a wall downhill or over flat wall runs, and a pig backing
   or standing there does not scramble. A pig the wall envelope holds at the base
   wears it too, because the envelope is the stand-in above for the pig the exe
-  lets one step in. The 4-unit cap of the same slot and the Scramble's
-  distance-driven cursor are not built. `lib/game/locomotion.ts`, pinned in
+  lets one step in. `lib/game/locomotion.ts`, pinned in
   `unit/locomotion.spec.ts`.
+- `[exe]` **A step in the wall slot is 4 units a frame, whatever the pig.** The
+  slot caps the step at 4 (0x46acee) and skips the class scale and the wound
+  (0x46ad09), so every pig the player drives crawls up a wall face at 4 units a
+  frame, a grunt or a commando, sound or crippled; the computer's request is
+  smaller near a waypoint, and under 4 it is its own. `movement/walls.md`,
+  `movement/walk-speed.md`. `wallSlotStep` in `lib/game/locomotion.ts`.
+- `[exe]` **A pig backing up a wall face stands.** The same branch asks about
+  the spot the request reaches, which for a backward request is up to 32 units
+  BEHIND the pig (0x46aa1a, 0x46ab37), zeroes a backward step (0x46ace5), and a
+  zero step leaves with no bit raised (0x46ae14): the pig does not move, wears
+  no gait and pays no exertion. Backing down out of a wall is an ordinary
+  backward walk. `movement/walls.md`. `lib/game/locomotion.ts`.
+- `[exe]` **The Scramble's legs go by the distance walked.** Its cursor advances
+  the slot's step over 4 of a rate-1 frame (0x46C55F..0x46C573,
+  `movement/clips.md`; `[pig+0x84]` is one keyframe a frame,
+  `damage/dying-body.md`), so at the cap it plays at the clip's own rate and a
+  smaller step plays it slower. The only clip whose cursor the remake drives by
+  distance; the run cycles keep the flat rate (`movement/walk-speed.md`, "In the
+  remake"). `scrambleRate` in `lib/game/locomotion.ts`, `pace` in
+  `lib/game/anim.ts`.
