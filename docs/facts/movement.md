@@ -57,6 +57,18 @@
 - `[gap]` **On a blocked tile the kick is tilted** up to 15/4096 of a turn off
   the vertical on a random bearing, two draws of the battle's stream
   (0x471247..0x471305); here it goes straight up. senyaak/pigs-of-worldwar#937.
+- `[exe]` **A plain jump or fall lands dead, with a ring, a sound and a scuff,
+  at any speed** (`movement/landing.md` § A plain landing is another routine,
+  `lib/game/landing.ts` `answerPlain`). It comes down through `Pig::Land`
+  (0x470910), which asks no speed and has no gate: the velocity zeroed
+  (0x47095c), clip 10, effect 0x1E at the feet — the same small grey ring as a
+  hard flying landing's dust (0x470ae9) — I_PICKUP at volume 40 and pitch 150
+  (0x470b0c), and a whole-body footstep at volume 60 (0x470b19), the tile's file
+  over the sand with the ground's hoof puff (`effects/hoof-puff.md`). On an
+  object's top it is the same routine (0x4775a6), and the scuff is the tile's
+  under it. No bounce, and no eject on a wall tile ([walls-and-slopes.md](walls-and-slopes.md)).
+  A plain fall into wet water is another routine again, 0x470B80, with a splash
+  and none of these (`water/notes.md`).
 - `[exe]` **Past 200 a flying contact HURTS, and sounds like it**
   (`movement/falling.md`, `lib/game/falling.ts`): the damage arm (0x4aa010) is
   gated on the same truncated speed, and over it plays P_LAND1 at volume 90
@@ -134,7 +146,9 @@
   damage, the melee's knockback and the key-frame events 22 and 36 — #254.
 - `[gap]` **The turn ramp is not modelled.** The original accelerates a turn
   over eight frames to the 32/4096-of-a-circle cap that `TURN_SPEED` now is;
-  here the cap applies from the first frame. A tenth of a second.
+  here the cap applies from the first frame. A tenth of a second. Only the
+  computer's fire carries the ramp, in its own hands
+  ([computer-aim.md](computer-aim.md) § The fire).
 - `[gap]` **The edge look-ahead is a grunt's step.** A pig walks at its
   record's grant ([class-records.md](class-records.md)), but the test one
   step ahead (`TryMove`) still looks a grunt's 52 out (`LOOK_AHEAD` in

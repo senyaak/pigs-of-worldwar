@@ -399,6 +399,37 @@ test('a hard landing\'s ring is the engine\'s, and only the hardest throw one', 
   expect(engine.effects.rings(), 'the dust never reached the field').toBe(1)
 })
 
+test('a plain jump lands through `Pig::Land`: one ring and one `landed`, at any speed', async () => {
+  if (!existsSync(path.join(GAME_DIR, 'warhogs_.exe'))) {
+    test.skip(true, `no game install at ${GAME_DIR}`)
+  }
+  const { engine, game, heard } = await buildHeadless(7)
+  while (engine.dropIn.running()) engine.update(FRAME)
+  game.cutTurnStart()
+  engine.effects.clear()
+  heard.length = 0
+  const pig = game.currentPig
+
+  // A hop on the spot: far under the flying contact's 75 (lib/game/landing.ts
+  // `DUST_SPEED`), which is where a thrown pig's ring starts.
+  engine.battle.jump()
+  for (let frame = 0; frame < 15 * 3 && !heard.some((one) => one.kind === 'landed'); frame++) {
+    engine.update(FRAME)
+  }
+  // The field takes a new effect in on its next step, as the thud's test above
+  // does; the ring lives five frames, so one more update still holds it.
+  engine.update(FRAME)
+  const rings = engine.effects.rings()
+  // exe: movement/landing.md § A plain landing is another routine — `Pig::Land`
+  // (0x470910) asks no speed: effect 0x1E (0x470ae9), I_PICKUP (0x470b0c) and a
+  // footstep (0x470b19) on every plain landing.
+  const landed = heard.filter((one) => one.kind === 'landed')
+  expect(landed, 'the hop came down once').toHaveLength(1)
+  expect(landed[0]).toMatchObject({ pig: pig.id, surface: engine.query.tileType(pig.position.x, pig.position.z) })
+  expect(heard.filter((one) => one.kind === 'thudded'), 'and climbed none of the flying ladder').toEqual([])
+  expect(rings, 'the landing raised its ring').toBe(1)
+})
+
 test('THE SERGEANT says well done, and the turn waits for him', async () => {
   if (!existsSync(path.join(GAME_DIR, 'warhogs_.exe'))) {
     test.skip(true, `no game install at ${GAME_DIR}`)

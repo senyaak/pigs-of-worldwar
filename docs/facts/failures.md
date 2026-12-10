@@ -10,7 +10,10 @@ the rule is.
   screen and the battle (`src/renderer/src/failures/strip.ts`). A click takes a
   line away; the newest five stay; a line already showing is not shown twice.
 - **The session log.** `_tmp/telemetry-<start>.log`, as `[failure] <what>: <why>`
-  or `[refusal] …` (`src/main/telemetry.ts`).
+  or `[refusal] …` (`src/main/telemetry.ts`). A session that begins in the same
+  second as another takes `telemetry-<start>-2.log`, `-3`, …: a name is never
+  written over, so each session keeps its own lines (`src/main/sessionLog.ts`,
+  `unit/sessionLog.spec.ts`).
 - **The console.** `console.error` with that same line, which `e2e/reports.ts`
   watches, so a spec that did not name it fails on it at once; the main
   process's own stderr line is watched the same way. A refusal is `console.info`

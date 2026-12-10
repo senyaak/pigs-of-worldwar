@@ -442,12 +442,10 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   out, read only by the advance and the facing; on the PC neither changes the
   answer, and the pig thinks again where it stands
   ([exe-fixes.md](exe-fixes.md) for the walk patch).
-- `[gap]` The brain takes the weapon in hand before the aim's test flight; the
-  exe tests first and asks for the weapon only once the pig faces
-  (`ai/fire.md` § 3). So a pig in a gun or a pillbox whose line is blocked
-  holds the round when it re-thinks to get out, and the arm waits with it in
-  hand until the turn runs out
-  ([#574](https://github.com/senyaak/pigs-of-worldwar/issues/574)).
+- `[exe]` The aim's test flight comes before the weapon: the fire asks for it
+  only once the pig faces (`ai/fire.md` § 3; [computer-aim.md](computer-aim.md)
+  § The fire). So a pig in a gun or a pillbox whose line is blocked gives the
+  plan up with nothing new taken in hand.
 - `[gap]` The other three places that run these arms with a shot's record are
   not built: the roof test of a shot from inside a building or a vehicle
   (0x44596B..0x445990, 0x4459B3..0x4459D7; senyaak/pigs-of-worldwar#897) and the fire's

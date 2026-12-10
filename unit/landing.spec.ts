@@ -10,6 +10,7 @@ import {
   BOUNCE_CUTOFF,
   EJECT_CUTOFF,
   EJECT_PITCH,
+  EJECT_SECONDS,
   FIXED,
   FRAME_SECONDS,
   FRICTION_FREE,
@@ -109,12 +110,12 @@ test('blocked ground under 50 throws the pig out on the landing frame, at 50 it 
 })
 
 /** A head-on landing on wall ground at `down` exe units a frame, the pig's own
- * restitution `restitution` in 4096ths: thrown (FLYING), or a plain fall. */
-function wallLanding(down: number, restitution: number, flying = true) {
+ * restitution `restitution` in 4096ths, thrown (FLYING). */
+function wallLanding(down: number, restitution: number) {
   const state = createLocomotion(WALL_GROUND, 0, 0, 0)
   state.y -= 0.05
   state.bounciness = { friction: FRICTION_FREE, restitution: restitution / FIXED }
-  state.airborne = { vx: 0, vy: fromExeSpeed(down), vz: 0, bouncing: !flying, pushIn: null, hurled: flying }
+  state.airborne = { vx: 0, vy: fromExeSpeed(down), vz: 0, bouncing: false, pushIn: null, hurled: true }
   updateLocomotion(state, WALL_GROUND, STILL, FINE_STEP)
   expect(state.airborne?.ejected, 'thrown out of the wall').toBe(true)
   return state
@@ -161,12 +162,29 @@ test('a landing eject under 0xCC of restitution gets no kick, but clip 39 all th
   expect(state.clip).toBe(ANIM.BOUNCE)
 })
 
-test('a plain fall ejected off a wall has neither the kick nor clip 39', { tag: '@nodata' }, () => {
-  // exe: movement/landing.md § Which airborne pigs come here — a plain fall
-  // lands through `Pig::Land` (0x470910), never the impact handler's bounce arm.
-  const state = wallLanding(40, 0xa66, false)
-  expect(state.airborne!.vy).toBeCloseTo(EJECT_LIFT, 6)
-  expect(state.clip).toBe(ANIM.EJECTED)
+test('a plain fall onto a wall tile rests there, and only the wedge counter throws it out', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md § A plain landing is another routine — `Pig::Land`
+  // (0x470910) asks no `IsBlocked`: no eject on the landing frame, no kick, no
+  // clip 39. The same 40 a frame thrown is ejected at once, above.
+  for (const down of [20, 40, 49.5]) {
+    const state = createLocomotion(WALL_GROUND, 0, 0, 0)
+    state.y -= 0.05
+    state.airborne = { vx: 0, vy: fromExeSpeed(down), vz: 0, bouncing: false, pushIn: null }
+    updateLocomotion(state, WALL_GROUND, STILL, FINE_STEP)
+    expect(state.airborne, `at ${down} it rests on the wall tile`).toBeNull()
+    expect(state.clip).toBe(ANIM.LAND)
+    expect(state.impact).toMatchObject({ flying: false, onObject: false })
+    // exe: movement/walls.md, 0x46d8b9 — the wedge counter throws a pig out past
+    // 25 frames with its feet down in blocked ground (EJECT_SECONDS).
+    let frames = 0
+    while (state.airborne === null && frames < 100) {
+      updateLocomotion(state, WALL_GROUND, STILL, FRAME_SECONDS)
+      frames++
+    }
+    expect(state.airborne?.ejected, 'the wedge counter threw it out').toBe(true)
+    expect(frames * FRAME_SECONDS + FINE_STEP).toBeGreaterThanOrEqual(EJECT_SECONDS)
+    expect(frames * FRAME_SECONDS).toBeLessThanOrEqual(EJECT_SECONDS + 2 * FRAME_SECONDS)
+  }
 })
 
 test('a roof over a blocked tile is landed on, and throws nobody out', { tag: '@nodata' }, () => {
@@ -427,9 +445,10 @@ test('a thud is I_PICKUP at the event\'s volume, over the ground\'s scuff at 40'
   expect(played[1].rate).toBe(1)
 })
 
-test('coming to rest is `Pig::Land`\'s sound for a plain flight, and silence for a flying one', { tag: '@nodata' }, () => {
-  // exe: anim/audio-events.md, 0x470b0c plays I_PICKUP at 40 and 150 in
-  // `Pig::Land`; movement/landing.md, the flying settle 0x471350 plays nothing.
+test('coming to rest makes no sound of the follower\'s own, plain or flying', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md, the flying settle 0x471350 plays nothing; a plain
+  // landing's I_PICKUP is `Pig::Land`'s (0x470b0c), heard through `landed` below
+  // for every pig, so the acting pig's follower must not play it a second time.
   const rests = (hurled: boolean): string[] => {
     const { bank, played } = listening()
     const sounds = createBattleSounds(bank)
@@ -442,8 +461,85 @@ test('coming to rest is `Pig::Land`\'s sound for a plain flight, and silence for
     sounds.follow(state, false)
     return played.map((one) => one.name)
   }
-  expect(rests(false)).toEqual(['I_PICKUP'])
+  expect(rests(false)).toEqual([])
   expect(rests(true)).toEqual([])
+})
+
+// ——— `Pig::Land`: a plain landing's ring, sound and scuff ———
+
+/** A plain fall's real contact, `down` exe units a frame, on `ground`. */
+function plainContact(ground: typeof FREE_GROUND, down: number, obstruction: Obstruction = NO_OBSTACLES) {
+  const state = createLocomotion(ground, 0, 0, 0)
+  state.y = obstruction === NO_OBSTACLES ? state.y - 0.05 : ROOF_TOP - 0.05
+  state.airborne = { vx: 0, vy: fromExeSpeed(down), vz: 0, bouncing: false, pushIn: null }
+  updateLocomotion(state, ground, STILL, FINE_STEP, obstruction)
+  expect(state.impact, 'the fixture made a ground contact').toMatchObject({ flying: false })
+  return state
+}
+
+/** What a plain landing announces, and what the real audio plays for it. */
+function plainLanding(state: ReturnType<typeof plainContact>) {
+  const pig = pigAt()
+  const heard: BattleEvent[] = []
+  chargeLanding(pig, state, false, (event) => void heard.push(event))
+  const { bank, played } = listening()
+  const audio = createBattleAudio(() => bank)
+  for (const event of heard) audio.listen(event)
+  return { pig, heard, played }
+}
+
+test('a plain landing raises the ring, I_PICKUP and the scuff, at any speed and with no gate', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md § A plain landing is another routine — `Pig::Land`
+  // asks no speed: 0x470ae9 effect 0x1E, 0x470b0c I_PICKUP, 0x470b19 a footstep.
+  // Nothing tests `[pig+0x1b2]`, so two landings in a row both have it all.
+  for (const down of [1, 30, 500]) {
+    const state = plainContact(FREE_GROUND, down)
+    const first = plainLanding(state)
+    expect(first.heard, `at ${down} a frame`).toEqual([
+      { kind: 'landed', pig: first.pig.id, at: first.pig.position, surface: FREE_GROUND.tileType(state.x, state.z) }
+    ])
+    const again = plainLanding(plainContact(FREE_GROUND, down))
+    expect(again.heard.map((one) => one.kind)).toEqual(['landed'])
+  }
+})
+
+test('a plain landing is I_PICKUP at 40 and 150, over the tile\'s scuff at 60', { tag: '@nodata' }, () => {
+  // exe: anim/audio-events.md and movement/landing.md — 0x470b0c `Sound::Play(30
+  // I_PICKUP, 40, 150)`; 0x470b19 `Pig::Footstep(0, 0x3c, 1, 0)`: foot 0, flat
+  // (0x475275), the tile's file over FT_SAND (0x4753fd), each at 60 less `rand & 15`.
+  // The fixture's tile is type 0, grass: FT_GRASS (anim/audio-events.md, the
+  // footstep's switch).
+  const { played } = plainLanding(plainContact(FREE_GROUND, 30))
+  expect(played.map((one) => one.name)).toEqual(['I_PICKUP', 'FT_GRASS', 'FT_SAND'])
+  expect(played[0].gain).toBeCloseTo(0.4, 6)
+  expect(played[0].rate).toBeCloseTo(1.5, 6)
+  for (const scuff of played.slice(1)) {
+    expect(scuff.gain).toBeGreaterThanOrEqual(0.45)
+    expect(scuff.gain).toBeLessThanOrEqual(0.6)
+    expect(scuff.rate).toBe(1)
+  }
+})
+
+test('a plain landing on a roof has the scuff too, of the tile under it', { tag: '@nodata' }, () => {
+  // exe: movement/pig-lands-on-pig.md — an object's top is `Pig::OnHit`'s
+  // `[pig+0x1FD]` arm, which calls the same `Pig::Land` (0x4775a6); the
+  // footstep's switch reads the tile alone (0x475010, lib/game/underfoot.ts).
+  const state = plainContact(FREE_GROUND, 30, ROOF)
+  expect(state.impact?.onObject).toBe(true)
+  const { heard, played } = plainLanding(state)
+  expect(heard).toMatchObject([{ kind: 'landed', surface: FREE_GROUND.tileType(state.x, state.z) }])
+  // Grass under the roof, not the roof's own surface (`ROOF.underfoot` is 3).
+  expect(played.map((one) => one.name)).toEqual(['I_PICKUP', 'FT_GRASS', 'FT_SAND'])
+})
+
+test('a plain landing on a wall tile has them all, and throws nobody out', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md § A plain landing is another routine — no `IsBlocked`
+  // in `Pig::Land`, and its ring, sound and footstep are unconditional
+  // (0x470ae9..0x470b19).
+  const state = plainContact(WALL_GROUND, 40)
+  expect(state.airborne).toBeNull()
+  const { heard } = plainLanding(state)
+  expect(heard.map((one) => one.kind)).toEqual(['landed'])
 })
 
 // ——— the water arm: 0x470d8a..0x470fc7 ———
@@ -541,6 +637,12 @@ test('a plain fall into the water has no water arm: it is `Pig::Land`\'s', { tag
   expect(state.waterArm).toBeNull()
   expect(state.airborne).toBeNull()
   expect(state.swimming).toBe(true)
+  // exe: water/notes.md — nor is it `Pig::Land`'s: a plain fall into wet water
+  // lands through 0x470B80 (one caller, 0x477156), which has no ring, no
+  // I_PICKUP and no footstep. No contact is recorded, so nothing is announced.
+  const heard: BattleEvent[] = []
+  chargeLanding(pigAt(), state, false, (event) => void heard.push(event))
+  expect(heard).toEqual([])
 })
 
 /** What a wet contact is heard and seen as, through the real audio. */
