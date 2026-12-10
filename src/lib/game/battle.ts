@@ -78,6 +78,7 @@ import type { TargetPose } from './homingAim'
 import type { Lobs } from './lobs'
 import { createLocomotion } from './locomotion'
 import type { LocomotionState } from './locomotion'
+import { tripOnContact } from './mineContact'
 import type { Mines } from './mines'
 import type { Point } from './pose'
 import type { Pockets } from './pickpocket'
@@ -567,11 +568,13 @@ export function createBattle(parts: BattleParts): Battle {
     // (lib/game/blastCamera.ts).
     core.blastCamera.update(delta, { ...intent, stick: core.stick.now })
 
-    // The ACTING pig's last ground contact, charged if it qualifies — a
+    // The ACTING pig's last ground contact: a mine under it first
+    // (lib/game/mineContact.ts), then charged if it qualifies — a
     // flying arrival over the gate costs its flat four (lib/game/falling.ts).
     // Here, before the branches, so it runs whichever beat stepped the
     // flight: the contact sits on `loco` from last frame's fly and is
     // cleared by the charge (or by the next locomotion frame).
+    tripOnContact(game.currentPig, state.loco, parts.mines, emit)
     chargeLanding(game.currentPig, state.loco, parts.training, emit)
     // …and its wedge clock, past 250 frames: crushed, which ends its turn the
     // way any death of the acting pig does (lib/game/crush.ts).

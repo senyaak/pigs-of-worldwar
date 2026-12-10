@@ -112,7 +112,7 @@ const thrown = (
   const pigs = [pig, ...others]
   const heard: BattleEvent[] = []
   const emit = (event: BattleEvent): void => void heard.push(event)
-  const tumbles = createTumbles({ query, pigs: () => pigs, obstacles: NO_OBSTACLES, training, random: seeded(1) }, emit)
+  const tumbles = createTumbles({ query, pigs: () => pigs, obstacles: NO_OBSTACLES, mines: { tread: () => false }, training, random: seeded(1) }, emit)
   const home = createWalkHome({
     pigs: () => pigs,
     query,
@@ -342,7 +342,7 @@ test('a throw carries past the line', { tag: '@nodata' }, () => {
   const query = flat()
   const pig = pigAt(WORLD_LIMIT - 100, 0)
   const tumbles = createTumbles(
-    { query, pigs: () => [pig], obstacles: NO_OBSTACLES, training: false, random: seeded(1) },
+    { query, pigs: () => [pig], obstacles: NO_OBSTACLES, mines: { tread: () => false }, training: false, random: seeded(1) },
     createBus().emit
   )
   tumbles.fling(pig, flingVelocity(1800, Math.PI / 2))
@@ -799,7 +799,7 @@ test('on the training ground past 15871 it is put on the line, alive, flying on'
   const heard: BattleEvent[] = []
   const emit = (event: BattleEvent): void => void heard.push(event)
   const tumbles = createTumbles(
-    { query, pigs: () => pigs, obstacles: NO_OBSTACLES, training: true, random: seeded(1) },
+    { query, pigs: () => pigs, obstacles: NO_OBSTACLES, mines: { tread: () => false }, training: true, random: seeded(1) },
     emit
   )
   const home = createWalkHome({
