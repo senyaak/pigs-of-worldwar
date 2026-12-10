@@ -24,6 +24,8 @@
 import { createLocomotion, updateLocomotion } from './locomotion'
 import type { LocomotionState } from './locomotion'
 import { chargeLanding } from './falling'
+import { tripOnContact } from './mineContact'
+import type { Mines } from './mines'
 import { crushWedged } from './crush'
 import { fromExeSpeed } from './ballistics'
 import { halveSpin } from './spin'
@@ -42,6 +44,9 @@ export interface TumbleWorld {
   /** The map's own objects — a flung pig hits a crate the way a jumping one
    * does. */
   obstacles: Obstruction
+  /** The minefields: a flying body's touch on the landscape sets off the mine
+   * in the tile under it (lib/game/mineContact.ts). */
+  mines: Pick<Mines, 'tread'>
   /** The training ground spares a hard landing the way it spares any hit
    * (lib/game/falling.ts → health.ts). */
   training: boolean
@@ -429,6 +434,10 @@ export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
         // …and whoever it has just run into goes over (`BARGE_SPEED`). After
         // the move, because what it has run into is decided by where it now is.
         bargeInto(pig, state)
+        // Its touch on the landscape finds a mine before anything else is made of
+        // it: the pig's ground contact reads the tile first (0x476D62), ahead of
+        // the landing it hands on to (lib/game/mineContact.ts).
+        tripOnContact(pig, state, world.mines, emit)
         // A hard arrival costs its flat four — a thrown pig is FLYING and the
         // ground charges it per qualifying contact (lib/game/falling.ts).
         chargeLanding(pig, state, world.training, emit)

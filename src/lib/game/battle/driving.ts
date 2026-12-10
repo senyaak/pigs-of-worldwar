@@ -196,7 +196,9 @@ export const drivePig = (
     // `[pig+0x382]` (feet down) would say the same thing.
     if (indoors.inside(pig)) continue
     // …nor does a pig a blast has THROWN find one in mid-air: the tile under a
-    // flying pig is not the tile it is standing on (lib/game/tumble.ts).
+    // flying pig is not the tile it is standing on (lib/game/tumble.ts). What
+    // its body TOUCHES on the way is its flight's contact, which finds a mine
+    // the frame it touches (lib/game/mineContact.ts).
     if (tumbles.has(pig)) continue
     if (mines.tread(pig.position.x, pig.position.z)) {
       emit({ kind: 'mineTripped', at: { ...pig.position } })

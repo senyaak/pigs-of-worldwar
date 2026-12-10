@@ -100,7 +100,7 @@ const carrier = (
     heard.push(event)
   }
   const tumbles = createTumbles(
-    { query, pigs: () => pigs, obstacles, training: false, random: seeded(1) },
+    { query, pigs: () => pigs, obstacles, mines: { tread: () => false }, training: false, random: seeded(1) },
     emit
   )
   const ejects = createEjects(
