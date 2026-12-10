@@ -18,6 +18,7 @@ import type { ActionEnd } from '../src/renderer/src/actions/actions'
 import { tap } from './controller'
 import { GAME_DIR, TMP, launchApp, openAssets } from './launch'
 import { openBattle } from './load'
+import { passLoadingPig } from './loadingPig'
 import { choose, raiseCampaign } from './menu'
 
 const ROOT = path.join(TMP, 'e2e-failures')
@@ -61,6 +62,8 @@ async function declineTraining(page: Page): Promise<void> {
   await tap(page, 'menuSelect')
   await expect(page.locator('#ask')).toBeVisible()
   await choose(page, 'NO', 'askTraining')
+  // The load screen's grunt runs off into the world map first (0x47E8CA).
+  await passLoadingPig(page)
   await expect(page.locator('#pigmap')).toBeVisible()
 }
 

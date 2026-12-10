@@ -12,6 +12,7 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 import { test } from '../app'
+import { passLoadingPig } from '../loadingPig'
 import { FIRST_ARMY, TEST_TEAM, choose, nameTeam } from '../menu'
 import { press, release, tap } from '../controller'
 
@@ -112,8 +113,9 @@ test('a region won: the paper, fmv 04 over the whole screen, a bound control, th
   expect(await film(page, 'sound')).toBeGreaterThan(0.78)
 
   // A bound control held ends it (exe: 0x480870 → 0x45D700), and the squad
-  // comes up.
+  // comes up — through the load screen over `pigbkpc1` (exe: 0x47E809).
   await press(page, 'boundControl')
+  await passLoadingPig(page)
   await expect(page.locator('#player')).toBeVisible()
   await release(page, 'boundControl')
   await expect(page.locator('#film')).toBeHidden()

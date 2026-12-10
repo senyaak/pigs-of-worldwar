@@ -7,6 +7,7 @@ import type { Pig } from '../../../lib/game/game'
 import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
 import type { Film } from '../../../lib/game/films'
+import type { CrossingDraw } from '../../../lib/game/loadingPig/crossing'
 import type { ActionEnd } from '../actions/actions'
 import type { PigPlate } from '../contracts/overlay'
 import type { CreditsPhase, DrawnCredit } from '../ui/credits'
@@ -551,6 +552,17 @@ declare global {
       /** The BRIEFING — whether the load is in and a key would start the
        * mission (ui/briefing.ts). */
       briefing?: { ready(): boolean }
+      /** THE LOAD SCREEN's grunt (ui/loadingPig.ts): the phase it is in
+       * ('off' between crossings), the skin it last wore, the last frame it
+       * drew, and one frame painted at once over black with the pig or
+       * without — the screen is put up for it; `close` goes to the menu. */
+      loadingPig?: {
+        phase(): string
+        skin(): number
+        drawn(): CrossingDraw | null
+        paint(skin: number, draw: CrossingDraw, pig: boolean): Promise<void>
+        close(): void
+      }
       /** THE DEBRIEF of a won mission at `position`, put up directly with
        * `earned` points picked up (ui/debrief.ts); `paint` draws it at once
        * with the tokens at `angle`, or without them; `close` goes to the menu. */
