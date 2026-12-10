@@ -160,6 +160,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     ending: false,
     dropping: false,
     missing: false,
+    watching: false,
     starting: false,
     locked: false,
     charging: false,
@@ -366,6 +367,9 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
       case 'cutMissedTurn':
         // Same shape again: `liveMode` has already offered the press.
         return
+      case 'cutHurtWatch':
+        // …and again: offered by the poll, held keys included.
+        return
       case 'beginTurn':
         // Unreachable: `liveMode` has already resolved the beat away, because a
         // queued verb is exactly what `wakes` counts. Named so the switch is
@@ -485,6 +489,11 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     }
 
     let mode = liveMode(down('aimMode'), wakes(freshHeld(), verbs.length))
+    // The camera on a hurt pig at the turn's end takes a key HELD as well as a
+    // fresh one: mode 16's arm reads the whole acting word, held or new
+    // (0x491A37, `frontend/battle-input-bits.md` § The readers that take any
+    // key; lib/game/hurtWatch.ts).
+    if (mode === 'watching' && wakes(readHeld(), verbs.length)) battle.cutHurtWatch()
     // The VERBS go first, because one of them hands over a different set — R
     // opens the inventory — and the axes belong to the set that is live after it
     // rather than to the one before. Then ask again: the change is what drops

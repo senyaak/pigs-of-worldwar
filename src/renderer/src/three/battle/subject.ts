@@ -135,18 +135,25 @@ export const followSubject = (core: SceneCore, active: Soldier, delta: number): 
   // (`objects/airship-camera.md` § When it hands back), so a body its bombs
   // throw does not take it (lib/game/strikeCamera.ts). The end of a mission
   // and a death playing out come at the end of that wait, after it.
-  if (!state.now.ending && subject.dyingWatch === null && watchStrike(core, active, delta)) return
+  // …and the pass over who was hurt takes it from both: mode 13's wait hands on
+  // to the pass 0x497760 (`objects/airship-camera.md`), which puts the camera
+  // on a hurt pig (lib/game/battle/hurtWatch.ts).
+  const hurt = state.now.hurtWatch
+  if (!state.now.ending && subject.dyingWatch === null && hurt === null && watchStrike(core, active, delta)) return
   // …and so does the camera a BLAST took, mode 2 after 51 SUICIDE: a body the
   // blast throws is its own to follow, not the flung watch's
   // (lib/game/blastCamera.ts). A death playing out still takes the camera
   // once everything is still, as the end of the wait hands it to a pig that
   // was hurt (`turns/mode-machine.md` § Mode 13).
-  if (!state.now.ending && subject.dyingWatch === null && watchBlast(core, active, delta)) return
+  if (!state.now.ending && subject.dyingWatch === null && hurt === null && watchBlast(core, active, delta)) return
   watch(core,
     (state.now.ending ? squad.of(state.now.ending.watching) : null) ??
       // …and under a DYING the subject is the dying pig itself — the exe's
-      // mode 16 subject swap. `remains` buries it and hands the camera back.
+      // mode 15 subject swap. `remains` buries it and hands the camera back.
       (subject.dyingWatch !== null ? squad.of(subject.dyingWatch) : null) ??
+      // …and at the turn's end a pig left badly hurt, the exe's mode 16: the
+      // pass makes it the camera's subject (0x49780B..0x497812).
+      (hurt !== null ? squad.of(hurt) : null) ??
       // …under a FLING, the body in the air — play's rule, above — but ONLY
       // once the sky is empty. A cluster's first bomblet hurts somebody
       // while four more are still falling, and the body was stealing the

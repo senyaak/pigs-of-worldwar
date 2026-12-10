@@ -179,7 +179,9 @@ export const listen = (core: BattleCore): void => {
         if (core.shots.bursting()) return
         if (!state.aftermath) state.aftermath = beginAftermath(at)
       },
-      // **WATCHING DYING PIG — the exe's mode 16.** The dying clip starting
+      // **THE DYING PIG WATCHED — the exe's mode 15** (0x4977FC; the name array's
+      // "WATCHING DYING PIG" is 16, one off, `turns/mode-machine.md`; 16 is the
+      // hurt pig's, lib/game/battle/hurtWatch.ts). The dying clip starting
       // (lib/game/corpses.ts, the state 6 → 7 edge) is the frame the exe's
       // 0x497760 re-points the camera at whoever was hurt, and the beat to
       // show it in already exists: `settling()` counts the corpses, so the

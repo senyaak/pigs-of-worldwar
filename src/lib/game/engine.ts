@@ -1327,6 +1327,7 @@ export function createEngine(parts: EngineParts): Engine {
         // A copy, like everything else here: the ending is a live object in the
         // battle and a snapshot is data (lib/game/endOfGame.ts).
         ending: view.ending === null ? null : { ...view.ending },
+        hurtWatch: view.hurtWatch,
         swinging: swings.running(),
         pressing: view.pressing,
         target: view.target === null ? null : { ...view.target, camera: { ...view.target.camera } },

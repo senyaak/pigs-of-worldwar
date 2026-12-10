@@ -32,6 +32,7 @@ export const viewOf = (core: BattleCore): BattleView => {
     // talking about rather than snapping to the next turn's.
     sergeant: state.sarge !== null,
     missing: state.missed !== null,
+    hurtWatch: state.hurtWatch === null ? null : state.hurtWatch.pig,
     ending: state.ending,
     inside,
     aboard: inside === null ? 0 : indoors.occupants(inside.id),
@@ -51,6 +52,9 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
     // …and a side MISSING its turn, whose card is not GET READY: the game's
     // own beat is set by the handover all the same, and no turn starts.
     missing: state.missed !== null,
+    // …and the camera on a pig the turn's end left badly hurt, mode 16, whose
+    // arm takes any key past half its watch (lib/game/hurtWatch.ts).
+    watching: state.hurtWatch !== null,
     starting: game.starting && state.missed === null,
     // A gauge filling is its OWN control set rather than a hole in the lock,
     // which is what it was for a commit and what play corrected.
@@ -85,6 +89,7 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
       state.spent ||
       state.aftermath !== null ||
       state.walkAway !== null ||
+      state.hurtWatch !== null ||
       // …and so does the wade of a doused jetpack's pilot (lib/game/battle/wade.ts).
       state.wade !== null ||
       state.sarge !== null ||
