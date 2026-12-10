@@ -23,7 +23,7 @@ import {
   SURFACE_DEFAULT,
   SURFACE_SOUNDS
 } from '../../src/renderer/src/audio/battle'
-import { WOOD } from '../../src/lib/game/underfoot'
+import { DEFAULT_ARM } from '../../src/lib/game/footsteps'
 import {
   beginTurn,
   debugState,
@@ -173,13 +173,12 @@ test('a walking pig sounds like the ground it is on', async ({ app }) => {
   expect(app.errors()).toEqual([])
 })
 
-test('…and on a BRIDGE it sounds like the bridge, not like the ditch', async ({ app }) => {
-  // The exe cannot do this: its footstep reads the pig's TILE and nothing else
-  // (0x475010), and no shipped map carries a tile of type 3 — over all 61 of
-  // them the WOOD and METAL arms of its own switch are unreachable, and
-  // `FT_WOOD.wav` ships unplayed. So crossing CAMP's deck the original hears
-  // the ditch, and ISLAND's spans splash. This is the remake's line
-  // (lib/game/underfoot.ts), and it is one table to correct in play.
+test('…and up on a BRIDGE the feet are held off the ground: the default arm, stone', async ({ app }) => {
+  // exe: effects/hoof-puff.md § The call, anim/audio-events.md — the footstep
+  // reads the pig's TILE and its feet-down flag and nothing else (0x475010);
+  // with the feet more than 32 over the landscape (0x4750cd..0x4750e0) it takes
+  // the switch's default arm, FT_STONE. A deck has no sound of its own, and up
+  // on CAMP's span the feet are held off the ditch.
   const { page } = app
   await openBattle(page)
   await expect(page.locator('#battle')).toBeVisible()
@@ -194,8 +193,9 @@ test('…and on a BRIDGE it sounds like the bridge, not like the ditch', async (
   await hold(page, 'walkForward', 1400)
   expect((await debugState(page)).x, 'it walked onto the bridge').toBeLessThan(256)
 
-  // What a hoof landing here would play — the deck, and not the tile it spans.
-  expect(await page.evaluate(() => window.pow!.debug!.surface())).toBe(WOOD)
+  // What a hoof landing here would play — neither a deck of its own nor the
+  // tile it spans, but the default arm.
+  expect(await page.evaluate(() => window.pow!.debug!.surface())).toBe(DEFAULT_ARM)
 
   // And it is heard. Turning on the spot rather than walking on: clip 4 carries
   // two footfalls a lap (lib/game/footsteps.ts) and the pig stays on the deck.
@@ -212,7 +212,7 @@ test('…and on a BRIDGE it sounds like the bridge, not like the ditch', async (
 
   expect(steps.length, 'the hooves').toBeGreaterThan(2)
   for (let i = 0; i < steps.length; i += 2) {
-    expect(steps[i]).toBe(SURFACE_SOUNDS[WOOD])
+    expect(steps[i]).toBe(SURFACE_DEFAULT)
     expect(steps[i + 1]).toBe(STEP_UNDERLAY)
   }
 

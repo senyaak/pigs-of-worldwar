@@ -474,7 +474,6 @@ test.describe('THE HULL IS A BODY — one box against the world', () => {
     halfZ: 32,
     turn: 0,
     sloped: false,
-    surface: null,
     ...over
   })
   /** A TANK level on the ground, its centre 192 up (Y-down), long axis on +x. */
@@ -1757,8 +1756,7 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
       halfX: 96,
       halfZ: 96,
       turn: 0,
-      sloped: false,
-      surface: null
+      sloped: false
     }
     const stopped = driveInto(new ObstacleField([]), { hulls: [], crates: [crate], pigs: [] }, -192)
     expect(stopped + 352).toBeLessThanOrEqual(1500 - 96)

@@ -402,7 +402,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * whole to a knock on wood, sound 26 = FT_WOOD (0x4760F1,
    * `weapons/espionage.md` in the disasm repo). The one thing in the game
    * that plays this sample: no shipped map has a wood tile underfoot
-   * (lib/game/underfoot.ts), so the footstep never reaches it.
+   * (`anim/audio-events.md`), so the footstep never reaches it.
    */
   knockWood: { sound: 'FT_WOOD', volume: 100, pitch: 100 },
   /**

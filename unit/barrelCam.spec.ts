@@ -65,8 +65,7 @@ test("in a pillbox it lands just past a level barrel's muzzle, outside the wall"
     halfX: 448,
     halfZ: 448,
     turn: 0.7,
-    sloped: false,
-    surface: null
+    sloped: false
   }
   const centre = { x: box.x, y: -1000, z: box.z }
   const row = barrelOf('building', 4)

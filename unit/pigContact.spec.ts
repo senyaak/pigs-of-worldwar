@@ -339,7 +339,7 @@ test('an object\'s top looks up, a ramp\'s square to its slope', { tag: '@nodata
   // Not the exe's: its bridge and ramp pieces are ellipsoids (docs/facts/
   // bridges-and-ramps.md), and the remake's box with a sloped top is its own
   // stand-in. The normal is that face's, and never the ground's under it.
-  const box: Obstacle = { id: 1, x: 0, z: 0, top: -512, bottom: 0, halfX: 256, halfZ: 256, turn: 0, sloped: false, surface: null }
+  const box: Obstacle = { id: 1, x: 0, z: 0, top: -512, bottom: 0, halfX: 256, halfZ: 256, turn: 0, sloped: false }
   expect(faceNormal(box)).toEqual(UP)
   const ramp = faceNormal({ ...box, sloped: true })
   // Rising 512 over 512 along +x: 45°, facing back down towards −x.

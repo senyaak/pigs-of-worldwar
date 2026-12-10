@@ -72,7 +72,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 
 ## Low — play's rulings, nothing scheduled
 
-- [low.md](todo/low.md) — FT_WOOD, the water textures, the tile turn, the fish, the airship props, the text object
+- [low.md](todo/low.md) — the water textures, the tile turn, the fish, the airship props, the text object
 
 ## Where the old ids went
 
