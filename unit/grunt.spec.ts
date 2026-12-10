@@ -321,12 +321,64 @@ const walkEnd = (order: Order): { end: { x: number; z: number }; radius: number 
 test('no gun is the stub game: SKIP TURN in hand, then the pass', { tag: '@nodata' }, () => {
   const brain = createGruntBrain()
   expect(brain.decide(world({ carrying: [] }))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
-  expect(brain.decide(world({ carrying: [], holding: SKILL.SKIP_TURN }))).toEqual({ kind: 'fire' })
+  // exe: ai/late-drop.md § An empty list, 0x44A11B..0x44A154 — FIRE once more
+  // than 100 hundredths have passed since the stamp.
+  expect(brain.decide(world({ carrying: [], holding: SKILL.SKIP_TURN, hundredths: 101 }))).toEqual({ kind: 'fire' })
 })
 
 test('no foes left is a pass too', { tag: '@nodata' }, () => {
   const brain = createGruntBrain()
   expect(brain.decide(world({ foes: [] }))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+})
+
+test('#595 R1: a SCOUT, SNIPER or SPY on foot that gives up asks for 55 HIDE and presses FIRE a second later', { tag: '@nodata' }, () => {
+  for (const rank of [8, 9, 10]) {
+    const brain = createGruntBrain()
+    // exe: ai/late-drop.md § An empty list, 0x44A0CE..0x44A0ED — the class
+    // `[pig+0x19C]` from 8 to 10 and `[pig+0x170]` clear: 0x37020000, 55 HIDE,
+    // with the clock stamped (0x44A0F2).
+    expect(brain.decide(world({ foes: [], rank, hundredths: 1000 })), `class ${rank}`).toEqual({ kind: 'hold', skill: SKILL.HIDE })
+    expect(brain.explain?.()?.rung).toBe('pass-nothing')
+    // exe: 0x44A11B..0x44A12C — with 55 in hand nothing until MORE than 0x64
+    // hundredths have passed since the stamp…
+    expect(brain.decide(world({ foes: [], rank, holding: SKILL.HIDE, hundredths: 1100 }))).toEqual({ kind: 'watch' })
+    expect(brain.explain?.()?.rung).toBe('pass-wait')
+    // …and `Pig::MayAct` 0x467A10 agrees (0x44A12E..0x44A138)…
+    expect(brain.decide(world({ foes: [], rank, holding: SKILL.HIDE, hundredths: 1101, mayAct: false }))).toEqual({ kind: 'watch' })
+    // …then FIRE (0x44A13A..0x44A154; ai/inside.md § A failed plan, and the
+    // give-up, step 4).
+    expect(brain.decide(world({ foes: [], rank, holding: SKILL.HIDE, hundredths: 1101 }))).toEqual({ kind: 'fire' })
+    expect(brain.explain?.()?.rung).toBe('pass-nothing')
+  }
+})
+
+test('#595 R1: the late drop\'s give-up HIDEs a SPY on foot too', { tag: '@nodata' }, () => {
+  // The scene of R2 below (#441): a foe 40000 off, nothing listed late.
+  const scene = { ...FAR, foes: [foe({ z: 40000 })], rank: 10 }
+  const brain = createGruntBrain()
+  brain.decide(world({ ...scene, timeLeft: 30 }))
+  expect(brain.decide(world({ ...scene, timeLeft: 5 }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('late')
+  // exe: ai/late-drop.md § An empty list — the give-up 0x449FC0(1) asks for
+  // 55 HIDE for classes 8..10 on foot (0x44A0C1..0x44A118).
+  expect(brain.decide(world({ ...scene, timeLeft: 5 }))).toEqual({ kind: 'hold', skill: SKILL.HIDE })
+})
+
+test('#595 R2: any other class, and a SCOUT, SNIPER or SPY inside, gives up with 65 SKIP TURN', { tag: '@nodata' }, () => {
+  // exe: ai/late-drop.md § An empty list, 0x44A0CE..0x44A10F — a class under 8
+  // or over 10 asks for 0x41020000, 65 SKIP TURN.
+  for (const rank of [0, 7, 11, 16]) {
+    expect(createGruntBrain().decide(world({ foes: [], rank })), `class ${rank}`).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+  }
+  // exe: 0x449FE3..0x449FE5, 0x44A0DE — `[pig+0x170]` set, inside, is 65 for
+  // classes 8..10 as well. A BIG_GUN with its target within 2560 lists
+  // nothing (#456 R1 below).
+  const gun = { id: 50, mount: 'building' as const, kind: 1, magazine: [{ skill: 39, amount: 1 }] }
+  for (const rank of [8, 9, 10]) {
+    const brain = createGruntBrain()
+    expect(brain.decide(world({ inside: gun, carrying: [], rank, foes: [foe({ z: 0xa00 })] })), `class ${rank}`).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+    expect(brain.decide(world({ inside: gun, carrying: [], rank, foes: [foe({ z: 0xa00 })], holding: SKILL.SKIP_TURN, hundredths: 101 }))).toEqual({ kind: 'fire' })
+  }
 })
 
 test('past the walk the plan’s gun is fired — taken in hand by the fire itself', { tag: '@nodata' }, () => {
@@ -559,7 +611,8 @@ test('R2: WHEN nothing can be listed THEN the turn is skipped', { tag: '@nodata'
   // 0x449FC0(1), whose request for 65 SKIP TURN comes on the next step
   // (0x44155A..0x44156E).
   expect(brain.decide(world({ ...scene, timeLeft: 5 }))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
-  expect(brain.decide(world({ ...scene, timeLeft: 4, holding: SKILL.SKIP_TURN }))).toEqual({ kind: 'fire' })
+  // exe: 0x44A11B..0x44A154 — FIRE once more than 100 hundredths have passed.
+  expect(brain.decide(world({ ...scene, timeLeft: 4, holding: SKILL.SKIP_TURN, hundredths: 101 }))).toEqual({ kind: 'fire' })
 })
 
 test('the give-up with its list spent re-thinks on the head with 0x20000, once', { tag: '@nodata' }, () => {
