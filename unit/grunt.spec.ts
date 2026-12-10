@@ -767,7 +767,7 @@ test('a lob is fired WITH its solved charge, facing the target', { tag: '@nodata
   expect(order.charge!).toBeLessThan(1)
 })
 
-test('a grenade in flight is WATCHED; landed or on a foe, DETONATED', { tag: '@nodata' }, () => {
+test('a grenade with no plan is WATCHED while it lives, DETONATED on a foe', { tag: '@nodata' }, () => {
   const brain = createGruntBrain()
   const kit = [{ skill: SKILL.GRENADE, amount: 3 }]
   // Mid-flight, far from anybody: nothing to do this beat.
@@ -776,20 +776,10 @@ test('a grenade in flight is WATCHED; landed or on a foe, DETONATED', { tag: '@n
       world({
         carrying: kit,
         holding: SKILL.GRENADE,
-        thrown: { x: 0, z: 300, resting: false, rim: 600, speed: 2000, age: 0.5 }
+        thrown: { x: 0, z: 300, rim: 600, age: 0.5 }
       })
     )
   ).toEqual({ kind: 'watch' })
-  // Rolled to a stop: the second press, wherever it lies.
-  expect(
-    brain.decide(
-      world({
-        carrying: kit,
-        holding: SKILL.GRENADE,
-        thrown: { x: 0, z: 700, resting: true, rim: 600, speed: 0, age: 2 }
-      })
-    )
-  ).toEqual({ kind: 'fire' })
   // Still moving but INSIDE a foe's core: full damage, no reason to let it
   // roll away again.
   expect(
@@ -798,22 +788,28 @@ test('a grenade in flight is WATCHED; landed or on a foe, DETONATED', { tag: '@n
         carrying: kit,
         holding: SKILL.GRENADE,
         foes: [foe({ z: 800 })],
-        thrown: { x: 0, z: 750, resting: false, rim: 600, speed: 2000, age: 1 }
+        thrown: { x: 0, z: 750, rim: 600, age: 1 }
       })
     )
   ).toEqual({ kind: 'fire' })
-  // CREEPING far from anybody — under the brain's own SETTLED bar though
-  // the draw flag never set: press, don't let the fuse beat you to it
-  // (telemetry, GINGER 2026-08-24 — a missed throw rolled six seconds).
-  expect(
-    brain.decide(
-      world({
-        carrying: kit,
-        holding: SKILL.GRENADE,
-        thrown: { x: 0, z: 5000, resting: false, rim: 600, speed: 30, age: 3 }
-      })
-    )
-  ).toEqual({ kind: 'fire' })
+})
+
+test('#569 R2: a grenade lying far from anybody holds the wait until it leaves the list — no speed test', { tag: '@nodata' }, () => {
+  // exe: turns/aftermath.md § `0x436DD0` — the wait holds while a projectile
+  // is in state 0..2 or 4..6 (0x436DE5..0x436E00), and a grenade on its fuse
+  // is in state 1 until the fuse sends it to 6; nothing stills it on the
+  // ground (weapons/fire/blast-push-projectile.md § A grenade lying on the
+  // ground, 0x4322C7). So long after the throw, lying out of every foe's
+  // reach, it is still watched, never pressed for being down.
+  const brain = createGruntBrain()
+  const kit = [{ skill: SKILL.GRENADE, amount: 3 }]
+  const lying = world({
+    carrying: kit,
+    holding: SKILL.GRENADE,
+    foes: [foe({ z: 20000 })],
+    thrown: { x: 0, z: 5000, rim: 600, age: 4 }
+  })
+  expect(brain.decide(lying)).toEqual({ kind: 'watch' })
 })
 
 test('a SOLVED throw is pressed on the PLAN, not the sensors', { tag: '@nodata' }, () => {
@@ -831,7 +827,7 @@ test('a SOLVED throw is pressed on the PLAN, not the sensors', { tag: '@nodata' 
       carrying: kit,
       holding: SKILL.GRENADE,
       foes: [foe({ z: 3000 })],
-      thrown: { x: 0, z: 6000, resting: false, rim: 600, speed: 2000, age }
+      thrown: { x: 0, z: 6000, rim: 600, age }
     })
   expect(brain.decide(flying(0.5))).toEqual({ kind: 'watch' })
   // Past the planned landing: press, still rolling or not.
@@ -850,7 +846,7 @@ test('the detonation window is the wits dial: the dumb press at the RIM', { tag:
       foes: [foe({ z: 800 })],
       // The grenade grazes the blast's outer edge of the foe: outside the
       // core, inside the rim.
-      thrown: { x: 0, z: 800 - (BLAST_CORE + 300), resting: false, rim: BLAST_CORE + 400, speed: 2000, age: 1 }
+      thrown: { x: 0, z: 800 - (BLAST_CORE + 300), rim: BLAST_CORE + 400, age: 1 }
     })
   expect(createGruntBrain().decide(rolling(0))).toEqual({ kind: 'fire' })
   expect(createGruntBrain().decide(rolling(1))).toEqual({ kind: 'watch' })

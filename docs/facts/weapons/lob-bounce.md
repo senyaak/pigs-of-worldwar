@@ -58,6 +58,17 @@
   restitution of 0.80 (the grenade's, the launcher's) on grass (`e` = 0.32). It goes off wherever its fuse
   finds it in that hop, never under the ground (the lift is inside the step,
   0x4166B0). `unit/grenadeLauncher.spec.ts`.
+- `[exe]` **Nothing stills a grenade lying on the ground, however slow.** It
+  is stepped every frame until its fuse, and the bob it settles into is the
+  note's: let go at rest 300 over flat ground, its centre goes 63, 70.27,
+  67.54 over grass, 63, 70.81, 68.62 over tiles 2, 3, 5 and 6, and 63, 64.48
+  over tiles 4, 7, 10 and 11 (`weapons/fire/blast-push-projectile.md` § A
+  grenade lying on the ground, 0x4322C7, 0x437F4B..0x437F57). One let go at
+  rest on tile 10 is sent up at 0.8 a frame and stays touched every frame,
+  never frozen. Only a laid kind's landing stills a lob
+  ([laid-charge.md](laid-charge.md)); the fire-rain droplet bobs as a grenade
+  does. `bounceLob` in `src/lib/game/grenade.ts`; `unit/lobContact.spec.ts`
+  (#569).
 - `[exe]` **On a slope the same rules hold square to the slope.** It bounces
   off along the slope's normal, tilted downhill, and loses speed along the
   slope by the share of what it brought into it: landing at 80 down and 100
