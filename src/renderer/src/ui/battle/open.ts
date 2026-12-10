@@ -71,6 +71,7 @@ export const start = async (
   players: number = PLAYERS
 ): Promise<boolean> => {
   const { canvasHost, hud, speech, input, state } = core
+  state.opens += 1
   // A battle that cannot load stays unopened and says why on the strip: a file
   // it needs is a failure, a rule of the game's own a `Refusal`.
   const refuse = (error: string | Refusal): false => {
