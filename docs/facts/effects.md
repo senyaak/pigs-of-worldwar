@@ -184,9 +184,19 @@
   something the player sees: the puffs live beside the scene rather than in the
   engine's effect field, so nothing that waits on `busy()` waits on a step, and
   they roll `Math.random` the way the fuse does, off the battle's seeded stream.
-  On a BRIDGE the puff follows the step's surface, which is the remake's wooden
-  deck ([bridges-and-ramps.md](bridges-and-ramps.md), `[CHECK — remake]`), so a
-  bridge throws none where the exe throws what is under it.
+  On a BRIDGE the puff is the tile's with the feet within 32 of the landscape,
+  and none with them held higher: the default arm, 0x2D
+  ([bridges-and-ramps.md](bridges-and-ramps.md)).
+- **A bystander turning on the spot makes no step.** `[exe]` A pig that is not
+  the acting one and wears clip 4 leaves the footstep routine at its first test
+  (0x47503d..0x475049 → 0x4754a0, `effects/hoof-puff.md` § The call): no sound
+  and no puff. The acting pig's turn steps as any clip does. `stepsFor` in
+  `lib/game/footsteps.ts`.
+- **A flying pig's scuff on the landscape throws the ground's puff at its
+  feet.** `[exe]` The thud's footstep, `Pig::Footstep(0, 0x28, 0, 0)` (0x4711b8,
+  a landscape contact only, `movement/landing.md`), is the same routine as a
+  step: its sound and its puff, at the body's position less its foot offset
+  (0x4751da..0x475270). `three/battle/listeners.ts` throws it off `thudded`.
 - **A pig a blast or a flame-thrower round has hurt smokes for a while after.**
   `[exe]` The pig's word `[pig+0x1B4]` is raised, never lowered, by a blast to
   `points·25/30` (0x477C91, `weapons/fire/blast-throw-not-in-onhit.md`) and by a

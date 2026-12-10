@@ -176,7 +176,10 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   across by `F·(1 − 3d/4R)`, up by twice that whatever the side, over the
   mass 30 (`weapons/fire/blast-push-projectile.md`, 0x40A500, 0x4321D7) —
   and its own handler sets it off in any state (0x438481): it moves one
-  frame along the pushed velocity and bursts there, its own burst. A gas or
+  frame along the pushed velocity and bursts there, its own burst, in the
+  frame after the blast's and never in the blast's own, as the jetpack's pack
+  does ([jetpack.md](jetpack.md); `weapons/fire/blast-push-projectile.md`
+  § What the push does next, 0x4A895A, 0x4A8945, 0x4A8955). A gas or
   healing cloud sets it off with no push (0x40A30E). A blast only reaches
   what is in its reach at its first moment (0x48A579..0x48A593).
   `lib/game/blastSweep.ts` (`strike`, `lastMove`), `blasted` in

@@ -572,7 +572,7 @@ test('R4 a crate under its canopy loses it at the touch and drops', { tag: '@nod
     kind: 'crate',
     skill: null,
     amount: 10,
-    body: { id: CRATE, x: 0, z: 0, top: -64, bottom: 64, halfX: 64, halfZ: 64, turn: 0, sloped: false, surface: null }
+    body: { id: CRATE, x: 0, z: 0, top: -64, bottom: 64, halfX: 64, halfZ: 64, turn: 0, sloped: false }
   }
   const lift = descent.drop.y
   expect(crateTouching({ x: 0, y: lift, z: 0 }, [crate], () => lift)).toBe(CRATE)

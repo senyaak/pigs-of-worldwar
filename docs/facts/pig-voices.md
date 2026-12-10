@@ -27,9 +27,27 @@ and death lines are written up where they are built,
   the melee arm returns right after the call (0x46946A, 0x469585) and the
   ten-frame fuse runs down in `Pig::Update` (0x46DBB1) into `Pig::Attack`.
   `[exe]` `weapons/melee.md` for the swing; the shot's wait is `[play]`.
-- **A line already playing does not stop a new one.** The head of 0x43AF70
-  refuses while a line is up; the remake speaks every one it is asked for.
-  `[gap]` `speech/pigs.md`.
+- **One line at a time, and a pig's new line cuts the one up.** The test at
+  the head of 0x43AF70, 0x43BB10, looks at the sound manager's one current
+  line, whoever started it, not at the pig's own. So a pig's line asked for
+  while any pig's line is still going (its own swing's, say, when it fires
+  before that ends) starts at once and cuts the old one short, whose pig
+  stops talking; and a pig's line asked for while the sergeant or the
+  training instructor is talking is not said at all. Either way the pig's
+  rotation steps, so the line a refused call would have said is skipped.
+  `[exe]` `speech/line-handle.md`, 0x43BB10..0x43BB7A, 0x43AF85, the cut
+  0x43B3A3, the steps 0x469449, 0x4694A1, 0x46F94C, 0x472570. Code:
+  `src/renderer/src/audio/pigLines.ts`, played by `pigVoice.ts`. Spec:
+  `unit/pigVoice.spec.ts`. The sergeant's own line cutting a pig's is #835.
+- **With SPEECH off no pig line starts, and turning it off cuts the one up.**
+  The head's second test refuses the line while the manager's speech flag is
+  clear — the pause's SPEECH, the frontend's VOICES — so the pig's mouth stays
+  still and its shot goes when the fuse runs out; the rotation steps all the
+  same. Turning SPEECH off in the pause cuts the pig line playing, and a shot
+  it held goes. `[exe]` `speech/line-handle.md` § When no line starts,
+  0x43AF9B..0x43AFB0; § How a line ends, road 2, 0x492406;
+  `anim/pause-sound.md`, 0x4923E1..0x492406. Code: `pigLines.ts`, cut by
+  `src/renderer/src/ui/battle/pause.ts`. Spec: `unit/pigVoice.spec.ts`.
 
 ## A pig's place in its lines is saved with the campaign
 
