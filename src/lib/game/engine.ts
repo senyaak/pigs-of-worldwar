@@ -574,7 +574,7 @@ export function createEngine(parts: EngineParts): Engine {
   })
   /** …and what water costs a TANK or a CARRY resting on it, every frame of
    * every hull (lib/game/hullWater.ts). */
-  const hullWater = createHullWater({ hulls: buildings.hulls, query })
+  const hullWater = createHullWater({ hulls: buildings.hulls, mounts: () => indoors.all(), query })
 
   /** What a bayonet does when the fire key goes down, blade and all. */
   const swings = createStrikes(

@@ -7,7 +7,8 @@ import { hullContacts } from '../hullBody'
 import { HULL_SHAPES } from '../vehicles'
 import type { HullContact } from '../hullBody'
 import { leanDriven, leanDrivenTo } from '../hullLean'
-import { colliderBox } from '../hullCollider'
+import { colliderBox, colliderPose } from '../hullCollider'
+import { boxOnGround } from '../hullGround'
 import { setDownBody, setDownGround } from '../hullSetDown'
 import { cellsOf } from '../mapCells'
 import type { Pig } from '../game'
@@ -57,7 +58,7 @@ export const driveHull = (
   // takes the frame back is the one whose contacts reach the pigs' `OnHit`
   // (0x49E913), so at most one test a frame finds any.
   const met: { contact: HullContact; x: number; z: number }[] = []
-  driveStep(
+  const frame = driveStep(
     hull,
     {
       query,
@@ -107,7 +108,19 @@ export const driveHull = (
   // or as it was when something solid took the frame back (lib/game/hullLean.ts).
   // A frame with a key down is a frame the drive ran, moved or not: the exe's
   // motion register.
-  if (intent.walk !== 0 || intent.turn !== 0) leanDriven(driving.lean, hull.lean)
+  if (intent.walk !== 0 || intent.turn !== 0) {
+    leanDriven(driving.lean, hull.lean)
+    // **…and its ground contact is what the frame's LAST gather met**, the
+    // gate of the water sink (lib/game/hullWater.ts). `[exe]`
+    // objects/vehicle-collision.md § Where it runs, 0x49E7A0: a frame the
+    // drive ran gathers where it moved to (0x49E7AC) and, if that touched
+    // nothing, again once set down and leaned (0x49E81B). A gather that meets
+    // another body leaves `[veh+0x105]` at 0 (0x49E28D, 0x49E335 → 0x49E351)
+    // and undoes the frame (0x49E7CE, 0x49E82A); one that meets none writes 1
+    // only if the heightfield counted a corner of the box, as it stands after
+    // that set-down and lean (0x49E337; lib/game/hullGround.ts).
+    driving.onGround = !frame.undone && boxOnGround(colliderPose(driving), shape, probed)
+  }
   // Its body in the collision world goes with it, leaned as it now is: what a
   // pig walks into and a round stops in (lib/game/obstacles.ts).
   scenery.obstacles.moveTo(driving.id, colliderBox(driving))
