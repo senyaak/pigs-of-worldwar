@@ -6,10 +6,10 @@
 // wrong z, so no assertion about the engine could see it. What catches it
 // is arithmetic taken from the disassembly and applied to the shipped maps:
 //
-//   Map::Load  0x4a570c   block (R, C), vertex (r, c) -> cell (4R+r, 4C+c)
-//   SampleHeight 0x4a5140 col = (x + 0x4000) >> 9 and row = (-z + 0x4000) >> 9
-//                         — NOTE the negation: cell row r sits at
-//                         z = 16384 - 512*r, so a file row runs -z
+// `Map::Load` (0x4a570c) puts vertex (r, c) of block (R, C) at cell
+// (4R + r, 4C + c), and `SampleHeight` (0x4a5140) finds a cell 512 units a
+// side, counted from -16384: the column from x and the row from -z. NOTE the
+// negation: cell row r sits at z = 16384 - 512·r, so a file row runs -z.
 //
 // Compose those and a vertex's world position is fixed with no freedom left.
 // The heights below are pulled out of the PMG's bytes rather than out of

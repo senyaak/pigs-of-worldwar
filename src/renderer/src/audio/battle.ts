@@ -683,13 +683,9 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * A grenade going off. DECODED, out of the projectile's own DESTRUCTOR
    * (0x432730, which writes the projectile vtable 0x4BC468 over itself): its
    * kind picks one of forty arms through the 55-entry table at 0x435A6C, and
-   * kind 24's — the plain grenade's — ends
-   *
-   * ```
-   * 435393  push 0Ch                ; index 12, E_1
-   * 43538f  push 64h ; push 64h     ; volume 100, pitch 100
-   * 4353a0  call 0043A9D0h
-   * ```
+   * kind 24's — the plain grenade's — ends by playing sound 12 at volume 100
+   * and pitch 100 (0x43538f..0x4353a0, weapons/fire/explosion-in-destructor.md
+   * § Kind 24).
    *
    * Index 12 of `Audio/sfxday.srl` is `E_1`, with `E_1000P` beside it at 13 —
    * `E_` for explosion. A neighbouring arm (kind 25, 0x432998) plays the same
@@ -958,17 +954,11 @@ export function playCue(bank: Bank, cue: Cue, random: () => number = Math.random
  * events (lib/game/footsteps.ts). It takes the pig's tile, masks the type byte
  * with `0x1F` — the same low five bits the swamp test and the material
  * lookup take (lib/game/terrain.ts) — and jumps through a twelve-entry table
- * at `0x4754B8`. Each arm loads three registers; the first is the sound index,
- * and the other two are the puff of dust it throws, which is not built here.
- *
- * ```
- *  0  esi=0x0E FT_GRASS      6  -> default
- *  1  esi=0x0E FT_GRASS      7  esi=0x15 FT_SAND
- *  2  esi=0x11 FT_METAL      8  esi=0x0F FT_ICE
- *  3  esi=0x1A FT_WOOD       9  esi=0x16 FT_SNOW
- *  4  esi=0x19 FT_WATER     10  esi=0x19 FT_WATER
- *  5  -> default            11  esi=0x10 FT_LAVA
- * ```
+ * at `0x4754B8`. Each arm picks a sound and the puff of dust it throws, which
+ * is not built here (anim/audio-events.md § The ground, and the twelve-way
+ * switch). Type by type: 0 and 1 are grass (sound 14), 2 metal (17), 3 wood
+ * (26), 4 and 10 water (25), 7 sand (21), 8 ice (15), 9 snow (22), 11 lava
+ * (16), and 5, 6 and anything else fall to the default, stone (23).
  *
  * The shipped maps agree with it type by type, which is the check that matters
  * more than any single arm: MAZE and both training grounds are wall-to-wall

@@ -1,6 +1,6 @@
 // Does a comment carry a listing of the exe (docs/fleet/project.md § Repos)?
 //
-//   node scripts/listings.mjs [allowance] [root...]
+//   node scripts/listings.mjs [root...]
 //
 // This repo is public: it carries the exe's behaviour in words, the numbers
 // the code needs, and citations, never a listing. A listing here is either
@@ -15,18 +15,15 @@
 // `0x` and 6 to 8 hex digits, then two spaces or a tab. `0x48c010: the gate`
 // and `0x48c010) and ...` are how prose cites an address, and pass.
 //
-// The listings already in the tree are in the allowance file, one
-// `<path> <count>` line per file. A file over its count fails, and so does one
-// under it: the count only goes down, and the change that clears a listing
-// lowers its line in the same commit. Both arguments are for
-// unit/listings.spec.ts; the paths are relative to the working directory.
+// There is no allowance: every listing fails, wherever it is. The roots
+// argument is for unit/listings.spec.ts; the paths are relative to the
+// working directory.
 
 import { existsSync, readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import { blank, sources } from './source-text.mjs'
 
-const allowance = process.argv[2] ?? 'scripts/listings.allow'
-const roots = process.argv.length > 3 ? process.argv.slice(3) : ['src', 'e2e', 'unit']
+const roots = process.argv.length > 2 ? process.argv.slice(2) : ['src', 'e2e', 'unit']
 
 const ADDRESS = /^(?:(?=[0-9a-fA-F]*[0-9])[0-9a-fA-F]{6,8}[:\s]|0x[0-9a-fA-F]{6,8}:?(?: {2,}|\t))/
 const FENCE = /^```/
@@ -102,23 +99,8 @@ function listingsIn(source) {
   return found.sort((a, b) => a.from - b.from)
 }
 
-/** The allowance file as path → count. */
-function allowed(path) {
-  const counts = new Map()
-  for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
-    const content = line.replace(/#.*/, '').trim()
-    if (content === '') continue
-    const match = /^(\S+)\s+(\d+)$/.exec(content)
-    if (match === null) throw new Error(`${path}: not a "<path> <count>" line: ${line}`)
-    counts.set(match[1], Number(match[2]))
-  }
-  return counts
-}
-
-const allow = allowed(allowance)
-const counts = new Map()
-let broken = 0
 let total = 0
+let files = 0
 
 for (const root of roots) {
   if (!existsSync(root)) throw new Error(`no such root: ${root}`)
@@ -126,29 +108,18 @@ for (const root of roots) {
     const where = relative(process.cwd(), file).replace(/\\/g, '/')
     const listings = listingsIn(readFileSync(file, 'utf8'))
     if (listings.length === 0) continue
-    counts.set(where, listings.length)
     total += listings.length
-    const ceiling = allow.get(where) ?? 0
-    if (listings.length <= ceiling) continue
+    files++
     for (const { from, length } of listings) {
       console.error(`${where}:${from}  a listing of the exe, ${length} lines`)
     }
-    console.error(`${where}: ${listings.length} listings, over the ${ceiling} allowed`)
-    broken++
   }
 }
 
-for (const [where, ceiling] of allow) {
-  const count = counts.get(where) ?? 0
-  if (count >= ceiling) continue
-  console.error(`${where}: ${count} listings under the ${ceiling} allowed: lower its line in ${allowance}`)
-  broken++
-}
-
-if (broken > 0) {
+if (total > 0) {
   console.error(
     '  Say what the exe does in words and cite the note and the address (docs/fleet/project.md § Repos).\n'
   )
 }
-console.log(`listings: ${total} in ${counts.size} files`)
-process.exit(broken > 0 ? 1 : 0)
+console.log(`listings: ${total} in ${files} files`)
+process.exit(total > 0 ? 1 : 0)

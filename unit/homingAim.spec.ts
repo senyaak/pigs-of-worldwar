@@ -377,6 +377,7 @@ test.describe('R2 the presses in the fire ladder', () => {
       charging: false,
       steering: true,
       armed: false,
+      looking: false,
       sighting: false
     }
     expect(modeOf(situation)).toBe('steering')
@@ -405,6 +406,7 @@ test.describe('R2 the presses in the fire ladder', () => {
       // The battle's own word for it (lib/game/battle/view.ts).
       steering: aim.open(),
       armed: false,
+      looking: false,
       sighting: false
     })
     expect(verbOf(modeOf(situation()), 'skills')).toBeNull()

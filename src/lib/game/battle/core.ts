@@ -61,7 +61,7 @@ export interface BattleCore extends BattleParts {
    * and the aim keys, which a targeting view reads as PAGE UP and PAGE DOWN
    * (lib/game/homingAim.ts). `walkKeys` is whether a walk key is down at all,
    * a cancelling pair included (`Intent['walkKeys']`). */
-  intent: Pick<Intent, 'walk' | 'turn' | 'walkKeys' | 'aim'>
+  intent: Pick<Intent, 'walk' | 'turn' | 'walkKeys' | 'aim' | 'sighting'>
   /** The stick's bytes, this pass's and last pass's (lib/game/stick.ts). */
   stick: StickPair
   sights: Sights
@@ -117,7 +117,7 @@ export function createCore(parts: BattleParts): BattleCore {
   /** Every pig on the map, as bodies to walk into. */
   const everyone = (): Pig[] => game.players.flatMap((player) => player.pigs)
 
-  const intent: BattleCore['intent'] = { walk: 0, turn: 0, walkKeys: false, aim: 0 }
+  const intent: BattleCore['intent'] = { walk: 0, turn: 0, walkKeys: false, aim: 0, sighting: false }
   /** Where the weapon points, the tremor that rides it and the sniper's zoom —
    * one thing, because they only ever move together (lib/game/sights.ts). */
   const sights = createSights(parts.random)

@@ -265,6 +265,9 @@ export interface BattleSnapshot {
   /** What a strike airship has put the camera on, or null when none has it
    * (lib/game/strikeCamera.ts). */
   strike: StrikeView | null
+  /** Where the camera a BLAST took stands and looks, camera mode 2, or null
+   * when it is not up (lib/game/blastCamera.ts). */
+  blast: TargetPose | null
   crates: DescentShot[]
   /** Every disguise standing (lib/game/hide.ts). */
   decoys: DecoyShot[]

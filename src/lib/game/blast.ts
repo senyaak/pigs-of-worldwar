@@ -188,16 +188,15 @@ export interface BlastWorld {
  * most — that was double.
  *
  * **The exe's own model** (`weapons/fire.md` §"phantom sweep", 0x40A500) is the
- * EFFECT's one-shot world sweep, not any arm of the pig's:
+ * EFFECT's one-shot world sweep, not any arm of the pig's
+ * (weapons/fire/phantom-sweep.md). Each body is pushed
+ * straight away from the burst, or straight up when it sits on it; the push is
+ * the row's FORCE scaled by the SAME falloff the damage runs, three quarters
+ * of it gone at the rim; its vertical part is not the direction's at all but
+ * twice that strength, so a blast always tosses UP (0x40A82A..0x40A83A); and
+ * the whole is divided by the body's MASS, which for a pig is 30.
  *
- * ```
- * dir = normalize(body - burst)      (zero distance -> straight up)
- * M   = FORCE * (1 - 3d/4R)          the SAME falloff the damage runs
- * v   = dir * M ;  v.y *= 2          the vertical always doubles
- * dv  = v / [body+0x90]              the body's MASS -- a pig's is 30
- * ```
- *
- * Two of those four lines were already here and stay: the falloff is
+ * Two of those four steps were already here and stay: the falloff is
  * `blastShare`, which every blast already computes for the damage, and the
  * DIRECTION is `hurlVelocity`'s — four passes of play shaped it (the paragraph
  * below) and none of what play tuned there is about how HARD the throw is.

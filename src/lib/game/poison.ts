@@ -5,13 +5,8 @@
 // the gas cloud's contact arm (lib/game/gas.ts) — and by the SWAMP, in the
 // water's tick (lib/game/drowning.ts). There is NO timer on it. The per-turn
 // pass over the acting pig (`0x4703A0`, five call sites in the turn machine)
-// is two instructions:
-//
-// ```
-// 47040a  test [pig+0x3a4], 8
-// 470413  TakeDamage(0x500, kind 3)      ; ten points, at the pig's own turn
-// ```
-//
+// is two instructions: it tests the poison bit (0x47040a) and, when it is set,
+// deals 0x500 of damage, kind 3 — ten points, at the pig's own turn (0x470413)
 // — so a poisoned pig pays ten at the start of every turn it takes, for ever,
 // with no floor: under eleven it dies the moment its turn comes round, which
 // is how the fan FAQ describes it too — and its side misses that turn, the
