@@ -189,8 +189,14 @@ export type BattleEvent =
    * water that put it out, or the end of its reach (lib/game/bullets.ts).
    * What the beat after a blow hangs off for a gun: the exe's wait runs after
    * EVERY weapon use, not only the ones that break something
-   * (`turns/aftermath.md`). */
-  | { kind: 'shotLanded'; at: Point; hit: ShotEnd | 'air' }
+   * (`turns/aftermath.md`). `ownSound` is set when the arm that ended it
+   * played a sound of its own — a dart on dry ground, `dartGrounded` — so the
+   * ear adds no impact noise. */
+  | { kind: 'shotLanded'; at: Point; hit: ShotEnd | 'air'; ownSound: boolean }
+  /** A DART (17 MEDIC, 18 TRANQUILLISER) ended on dry ground, here: the
+   * landscape handler's I_BULIT1 at 100/100 on the spot, and its destructor's
+   * effect 0x3F (lib/game/dart.ts). */
+  | { kind: 'dartGrounded'; at: Point }
   /** This pig has JUMPED INTO a building, and stops being drawn from here
    * (lib/game/indoors.ts). */
   | { kind: 'wentIn'; pig: PigId; building: number }

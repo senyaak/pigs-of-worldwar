@@ -431,6 +431,9 @@ export interface DebugParts {
   /** The beat at the END of a turn, and how many pigs are still in the water
    * (lib/game/walkAway.ts). Null while a turn is being played. */
   walkAway: () => { swimming: number } | null
+  /** The pig the turn's end has the camera on, left under twenty points —
+   * the exe's mode 16 (lib/game/battle/hurtWatch.ts) — or null. */
+  hurtWatch: () => Pig['id'] | null
   /** The SERGEANT's own beat, between the walk away and the handover
    * (lib/game/sergeant.ts). */
   sergeant: () => boolean
@@ -483,6 +486,10 @@ export interface DebugParts {
    * a paint spec can look at the empty spot from the view it had
    * (e2e/002/proving-dummies.spec.ts). */
   fell: (pig: Pig['id']) => void
+  /** Take these points off this pig through the damage path, with nobody's
+   * blow behind it, as a fall's are taken (lib/game/falling.ts): the turn is
+   * not spent, and the turn's end sees the pig hurt (lib/game/reaction.ts). */
+  wound: (pig: Pig['id'], points: Pig['health']) => void
   /** Put the gas's bite on this pig (lib/game/poison.ts). */
   poison: (pig: Pig['id']) => void
   /** …and the freeze's bit (lib/game/freeze.ts). */
@@ -516,6 +523,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       currentHeading: () => game.currentPig.heading,
       flingOther: parts.flingOther,
       fell: parts.fell,
+      wound: parts.wound,
       poison: parts.poison,
       freeze: parts.freeze,
       madden: parts.madden,
@@ -712,6 +720,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * can drive, the clock is stopped and `swimming` is how many pigs are
        * still making for the shore (lib/game/walkAway.ts). */
       walkAway: () => parts.walkAway(),
+      hurtWatch: () => parts.hurtWatch(),
       sergeant: () => parts.sergeant(),
       sargeSpoken: () => parts.sargeSpoken(),
       /** The mission being over — the exe's mode 2, END OF GAME. Nothing else a

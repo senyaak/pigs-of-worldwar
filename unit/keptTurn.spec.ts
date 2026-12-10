@@ -173,7 +173,7 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
     walkHome: { walking: () => false, waiting: () => 0, struck: () => {}, hurt: () => {} },
     madRun: { holding: () => false },
     madness: { settle: () => {} },
-    reaction: { settle: () => {} },
+    reaction: { settle: () => null },
     jetpack,
     guided: { live: () => false },
     homing: { live: () => false },

@@ -230,10 +230,15 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // A round ARRIVING: meat and masonry sound different, thin air is
       // nothing at all, and a round the water put out has already made its
       // noise — `doused`, below (lib/game/bullets.ts carries the verdict).
-      shotLanded: ({ hit }) => {
-        if (hit === 'air' || hit === 'water') return
+      // …unless the arm that ended it played its own: a dart on dry ground,
+      // `dartGrounded`, below.
+      shotLanded: ({ hit, ownSound }) => {
+        if (hit === 'air' || hit === 'water' || ownSound) return
         playCue(bank(), hit === 'flesh' ? BATTLE_SOUNDS.hitFlesh : BATTLE_SOUNDS.hitHard)
       },
+      // A DART ending on dry ground: the landscape handler's I_BULIT1 at
+      // 100/100 (0x43806C..0x4380FC, lib/game/dart.ts).
+      dartGrounded: () => playCue(bank(), BATTLE_SOUNDS.dartGround),
       // A PIG hurting: `pig` is only on the event when the body is one — a
       // dummy takes its points in silence.
       // …with the SQUEAL, `0x59 + (rand & 1)` — the exe's one pain noise,

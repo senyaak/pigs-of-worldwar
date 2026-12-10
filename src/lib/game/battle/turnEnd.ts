@@ -15,8 +15,7 @@ import { WALK_AWAY_QUIET, beginWalkAway } from '../walkAway'
 import type { WalkAway } from '../walkAway'
 import type { BattleCore } from './core'
 import { flyOn } from './flight'
-import { handOver } from './handover'
-import { beginSarge } from './sargeBeat'
+import { turnEndPass } from './hurtWatch'
 import { committed, settling } from './waits'
 
 /**
@@ -134,7 +133,7 @@ export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
 
 /** The WALK AWAY beat, while it runs; true while it has the frame. */
 export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
-  const { game, query, corpses, attack, reaction, state } = core
+  const { game, query, corpses, attack, state } = core
   // The beat at the END of a turn: mode 13, WALK AWAY. Nobody is driving, the
   // clock does not run, and everyone still in the water makes for the nearest
   // shore (lib/game/walkAway.ts). It holds until they are all out and the
@@ -179,12 +178,13 @@ export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
     if (done) {
       state.walkAway = null
       // The mode machine goes on from mode 13 to the pass over who was hurt
-      // (0x494570, `[game+0x518]` -> 0x497760).
-      reaction.settle()
-      // …whose per-pig arm also zeroes the madness timer and released
-      // (0x467EC0, 0x467EDE): nobody stays released into the next turn.
+      // (0x494570, `[game+0x518]` -> 0x497760): the camera to each pig left
+      // badly hurt, then the sergeant or the handover
+      // (lib/game/battle/hurtWatch.ts).
+      // Its per-pig arm also zeroes the madness timer and released (0x467EC0,
+      // 0x467EDE): nobody stays released into the next turn.
       core.madness.settle()
-      if (!beginSarge(core)) handOver(core)
+      turnEndPass(core)
     }
     return true
   }

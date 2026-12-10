@@ -14,6 +14,7 @@ import {
   BLAST_EFFECT,
   BOMBLET_EFFECT,
   BREAK_EFFECT,
+  DART_EFFECT,
   DUST_EFFECT,
   FIRE_RAIN_SHELL_EFFECT,
   LANDING_DUST_EFFECT,
@@ -77,6 +78,9 @@ export interface EffectField {
    * rings and a white cloud. Pass the WATER LINE, not where the thing is — the
    * engine's own arm snaps its y to the surface. */
   splash(at: Point): void
+  /** …and a DART finished here: effect 0x3F, row 17, one small pale-green
+   * ring (lib/game/effects.ts). */
+  dart(at: Point): void
   /** …and a body BURNED in the swamp here: effect 0x03, three to seven grey
    * streamers thrown out of it (lib/game/streamers.ts). Their launches are
    * rolled now, off the battle's stream, as the exe rolls them in the death's
@@ -153,6 +157,7 @@ export function createEffectField(random: Random = Math.random): EffectField {
     landingDust: (at) => void live.push(beginEffect(LANDING_DUST_EFFECT, at)),
     gas: (at, cloud) => void live.push(beginEffect(GAS_EFFECTS[cloud], at)),
     splash: (at) => void live.push(beginEffect(SPLASH_EFFECT, at)),
+    dart: (at) => void live.push(beginEffect(DART_EFFECT, at)),
     streamers(at) {
       const effect = beginEffect(STREAMERS_EFFECT, at)
       effect.streamers = throwStreamers(at, random)
