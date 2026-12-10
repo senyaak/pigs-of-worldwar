@@ -31,6 +31,7 @@ export type ControlMode =
   | 'ending'
   | 'dropping'
   | 'missing'
+  | 'watching'
   | 'starting'
   | 'battle'
   | 'sights'
@@ -127,6 +128,13 @@ export interface Situation {
    * not read again, because there is no turn behind it to read it in.
    */
   missing: boolean
+  /**
+   * The camera is on a pig the turn's end left badly hurt — the exe's mode 16
+   * (lib/game/hurtWatch.ts). Nothing drives anything, and any key past half
+   * the watch ends it; the press is not read again, there being no turn
+   * behind it.
+   */
+  watching: boolean
   /** The beat at the top of a turn — "START OF TURN, press any key". */
   starting: boolean
   /** The skill menu is up. */
@@ -246,6 +254,7 @@ export function modeOf(situation: Situation): ControlMode {
   // still in the air, and the turn's own beat has not started counting yet.
   if (situation.dropping) return 'dropping'
   if (situation.missing) return 'missing'
+  if (situation.watching) return 'watching'
   if (situation.starting) return 'starting'
   if (situation.inventory) return 'inventory'
   if (situation.charging) return 'charging'
@@ -369,6 +378,7 @@ export function readControls(mode: ControlMode, held: Held): Intent {
     mode === 'locked' ||
     mode === 'dropping' ||
     mode === 'missing' ||
+    mode === 'watching' ||
     mode === 'starting' ||
     mode === 'ending'
   ) {
@@ -426,6 +436,7 @@ export type Verb =
   | 'closeInventory'
   | 'beginTurn'
   | 'cutMissedTurn'
+  | 'cutHurtWatch'
   | 'holdSkipTurn'
   | 'enterBuilding'
 
@@ -441,6 +452,9 @@ export function verbOf(mode: ControlMode, action: string): Verb | null {
   // A side missing its turn: ANY key offers to cut the card, as the exe's
   // mode 3 takes any input but the pause bit (0x491085).
   if (mode === 'missing') return 'cutMissedTurn'
+  // The camera on a hurt pig: ANY key offers to end the watch, as mode 16's arm
+  // takes any input but the pause bit (0x491A37..0x491A43).
+  if (mode === 'watching') return 'cutHurtWatch'
   // Coming down: the jump key cuts the canopy and NOTHING else answers. It is
   // deliberately not 'beginTurn' — the card belongs to the ground.
   if (mode === 'dropping') return action === 'jump' ? 'cutChute' : null

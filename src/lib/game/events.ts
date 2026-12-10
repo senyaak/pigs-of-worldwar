@@ -189,8 +189,14 @@ export type BattleEvent =
    * water that put it out, or the end of its reach (lib/game/bullets.ts).
    * What the beat after a blow hangs off for a gun: the exe's wait runs after
    * EVERY weapon use, not only the ones that break something
-   * (`turns/aftermath.md`). */
-  | { kind: 'shotLanded'; at: Point; hit: ShotEnd | 'air' }
+   * (`turns/aftermath.md`). `ownSound` is set when the arm that ended it
+   * played a sound of its own — a dart on dry ground, `dartGrounded` — so the
+   * ear adds no impact noise. */
+  | { kind: 'shotLanded'; at: Point; hit: ShotEnd | 'air'; ownSound: boolean }
+  /** A DART (17 MEDIC, 18 TRANQUILLISER) ended on dry ground, here: the
+   * landscape handler's I_BULIT1 at 100/100 on the spot, and its destructor's
+   * effect 0x3F (lib/game/dart.ts). */
+  | { kind: 'dartGrounded'; at: Point }
   /** This pig has JUMPED INTO a building, and stops being drawn from here
    * (lib/game/indoors.ts). */
   | { kind: 'wentIn'; pig: PigId; building: number }
@@ -417,6 +423,11 @@ export type BattleEvent =
    * null on an object because only the landscape's contact has one, and at the
    * hardest speeds the ring of dust. */
   | { kind: 'thudded'; at: Point; volume: number; surface: number | null; dust: boolean }
+  /** …or met WATER fast and flat, and skipped off it: the 0x0E spray and
+   * FT_MUD (lib/game/landing.ts `answerWater`; 0x470f1d, 0x470f42). */
+  | { kind: 'pigSkipped'; pig: PigId; at: Point }
+  /** …or met it slow or plunging, and went in with a squeal (0x470fb9). */
+  | { kind: 'pigSettledWet'; pig: PigId; at: Point }
   /** …and over the fall damage's gate it SLAMMED: the damage arm plays P_LAND1
    * before it charges the body (lib/game/falling.ts; 0x4aa08f). */
   | { kind: 'slammed'; pig: PigId; at: Point }

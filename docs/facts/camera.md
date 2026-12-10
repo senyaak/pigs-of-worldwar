@@ -41,6 +41,24 @@
   view, though in the exe `Pig::Fire` has already asked for it
   (senyaak/pigs-of-worldwar#341).
 
+- `[exe]` **THE CUT TO A HURT PIG, mode 3.** When the turn's end looks at a
+  pig it left under twenty points ([turns.md](turns.md)), the camera is put
+  1000 out in front of the pig along the way it faces, 300 above its body and
+  never lower than 768 over the ground under the camera (inside ±15000 of the
+  middle), looking at the body — on flat ground 768 up, about 31° down. It is
+  put there again every step, not eased, so it stays in front of the pig
+  whatever the pig does. `damage/dying-camera.md` § The cut (0x4A1AB9..0x4A1C7F),
+  `scanner/plates-up.md` § Mode 3's cut (0x4A1C8D: under state 6 the settled
+  flag stays down); asked for by the pass at 0x49780B..0x497821. Code:
+  `lib/game/subjectCut.ts`, `three/battle/watch.ts` (the `cut` view, on
+  `chase.seat`); specs `unit/subjectCut.spec.ts`,
+  `e2e/002/hurt-visit.spec.ts`. As for the press view, the body is the pig's
+  origin, the hip (`lib/game/body.ts`). Not built: the extra distance a pig on
+  a parachute adds, 25 a step (0x4A1E31..0x4A1E5E), which no pig carries at
+  the end of a turn; and the same mode on a dying pig, which drifts back
+  (`damage/dying-camera.md`), for which the remake keeps its own death view
+  (`three/chase.ts` `DYING_DRIFT`, senyaak/pigs-of-worldwar#748).
+
 - `[exe]` **THE BARREL CAM, mode 0x11.** Holding the aim view with a
   pillbox's 45 HEAVY M-GUN or 46 FLAME THROWER takes the camera off the
   pig and out to the barrel: 160 in front of the barrel's hinge along the

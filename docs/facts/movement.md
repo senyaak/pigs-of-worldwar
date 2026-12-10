@@ -22,7 +22,9 @@
   counted at 0x46cbd7). The handler's first argument says which contact it is, 1
   from the landscape (0x4772b7) and 0 from an object (0x4777de): a landing on a
   roof or a deck has the thud, the dust, the fork and the fatigue, and no scuff
-  and no eject.
+  and no eject. The landscape's contact on a wet tile climbs none of it: the
+  handler's water arm skips it or settles it first (0x470d8a..0x470fc7,
+  [water.md](water.md)).
 - `[exe]` **A flung pig's bounce is the pig body's own contact response**
   (`movement/pig-contact.md`, `lib/game/pigContact.ts`). The pair is the
   PRODUCT of the pig's and the other body's (0x41209e..0x4120ab): the ground
