@@ -79,7 +79,7 @@ export const WET_DEATH_EFFECT = 0x5b
  * and reach, the gib's force. 0x42 reads parameter row 0 (`effects/
  * parameters.md`), the grenade's own picture, which is what the effect
  * field falls back on. Its noises are the arm's, not the blast's: `L_FLAME`
- * and a squeal, no `E_1` (audio/battleAudio.ts, off this id).
+ * and a squeal, no `E_1` (audio/battleAudio.ts, off the `remains`).
  *
  * The arm's second effect, id 3 (0x4689DD), goes off at the same point: three
  * to seven grey STREAMERS thrown out of the body (`effects/streamers.md`,
@@ -137,31 +137,38 @@ export const dispatchedAtOnce = (gibbed: boolean, crushed: boolean): DeathKind |
  */
 export const leavesBoots = (kind: DeathKind): boolean => kind === DeathKind.Land
 
-/** Each kind's own bang, the numbers above (`finish` carries the read). */
+/** Each kind's own bang, the numbers above (`finish` carries the read).
+ * Every one is QUIET: each arm of the dispatcher plays its own sounds and the
+ * effect it raises plays none (`anim/moment-sounds.md` § The boots), so the
+ * noise is the `remains`'s, by its kind (audio/battleAudio.ts). */
 export const DEATH_CHARGES: Readonly<Record<DeathKind, Charge>> = {
   [DeathKind.Land]: {
     damage: LAND_DEATH_DAMAGE,
     reach: blastReach(LAND_DEATH_RANGE),
     effect: DEATH_EFFECT,
-    force: LAND_DEATH_FORCE
+    force: LAND_DEATH_FORCE,
+    quiet: true
   },
   [DeathKind.Water]: {
     damage: WET_DEATH_DAMAGE,
     reach: blastReach(WET_DEATH_RANGE),
     effect: WET_DEATH_EFFECT,
-    force: WET_DEATH_FORCE
+    force: WET_DEATH_FORCE,
+    quiet: true
   },
   [DeathKind.Swamp]: {
     damage: SWAMP_DEATH_DAMAGE,
     reach: blastReach(SWAMP_DEATH_RANGE),
     effect: SWAMP_DEATH_EFFECT,
-    force: SWAMP_DEATH_FORCE
+    force: SWAMP_DEATH_FORCE,
+    quiet: true
   },
   [DeathKind.Gibbed]: {
     damage: WET_DEATH_DAMAGE,
     reach: blastReach(WET_DEATH_RANGE),
     effect: DEATH_EFFECT,
-    force: WET_DEATH_FORCE
+    force: WET_DEATH_FORCE,
+    quiet: true
   }
 }
 
@@ -402,7 +409,8 @@ export function createCorpses(
       pig: pig.id,
       at: { ...pig.position },
       heading: pig.heading,
-      boots: leavesBoots(kind)
+      boots: leavesBoots(kind),
+      death: kind
     })
   }
 

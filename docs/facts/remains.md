@@ -30,10 +30,17 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
 
   | kind | id | range | force | damage | heard |
   | - | - | - | - | - | - |
-  | 0 land | 0x56 | 0x400 | 0xCB2 | 0xA00 (0x4688AD) | `E_1` |
-  | 1 water | 0x5B | 0x800 | 0xA28 | 0x500 (0x468927) | `E_1` and `I_SPLASH` |
+  | 0 land | 0x56 | 0x400 | 0xCB2 | 0xA00 (0x4688AD) | `E_1` at 80/100 (0x4688B2..0x4688C9) |
+  | 1 water | 0x5B | 0x800 | 0xA28 | 0x500 (0x468927) | `E_1` at 100/100 (0x46894B), then `I_SPLASH` at 100/100 (0x468AA3) |
   | 2 swamp | 0x42 | 0x800 | 0xFA0 | 0x500 (0x4689A3) | `L_FLAME` at 100/110 (0x468A01), then `P_SQUEA1` or `P_SQUEA2` at 90/120 (0x468AA3) |
-  | 3 gib | 0x56 | 0x800 | 0xFA0 | 0x500 (0x468A5F) | `I_STAB` and `P_FART2` |
+  | 3 gib | 0x56 | 0x800 | 0xFA0 | 0x500 (0x468A5F) | `I_STAB` at 80/130 (0x468A86), then `P_FART2` at 100/120 (0x468AA3) |
+
+- `[exe]` **The noises are the arm's, not the blast's.** Each arm plays its own
+  sounds and the effect it raises plays none (`anim/moment-sounds.md` § The
+  boots), so the corpse's charges are `quiet` (`DEATH_CHARGES`) and the
+  `remains` carries the kind (`death`), which `audio/battleAudio.ts` plays the
+  table's sounds off (`audio/battle.ts`, `deathLand` … `gibFart`). Specs
+  `unit/momentSounds.spec.ts` (R3), `unit/corpses.spec.ts`.
 
 - `[exe]` **Where the dying body is.** No pig code moves a corpse while its
   dying clip plays: state 7 writes no position, and its clip's events move
@@ -78,8 +85,8 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   water's (the drown clip, as on type 4), and then its bang is
   kind 2's: id 0x42, which reads the grenade's picture, parameter row 0
   (`effects/parameters.md`), heard as a flame and a squeal and no `E_1`
-  (`src/renderer/src/audio/battleAudio.ts`, off the id). Spec
-  `unit/corpses.spec.ts`. Reachable: all 1865 type-11 tiles of
+  (`src/renderer/src/audio/battleAudio.ts`, off the `remains`). Spec
+  `unit/momentSounds.spec.ts`. Reachable: all 1865 type-11 tiles of
   the shipped maps carry the water bit and wet art ([terrain.md](terrain.md)).
 - `[exe]` **The burning body throws three to seven grey STREAMERS.** Kind 2's
   second effect, id 3, goes off at the same point as its blast (0x4689DD), the
@@ -102,10 +109,5 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   `three/effects.ts` draws each particle as every setter particle is drawn
   (`three/moteSprite.ts`). Specs `unit/streamers.spec.ts`,
   `e2e/002/swamp-streamers.spec.ts` (the canvas).
-- `[gap]` **The other bangs' noises.** The land death and the gib share id
-  0x56 with the suicide (`SUICIDE_EFFECT_ID`, `lib/game/blast.ts`), so both
-  are heard as `E_1000P`, and the wet death plays no `I_SPLASH`
-  ([#401](https://github.com/senyaak/pigs-of-worldwar/issues/401)); the gib's
-  force is 0xA28 here, not 0xFA0
-  ([#402](https://github.com/senyaak/pigs-of-worldwar/issues/402)). Only
-  kind 2's are built to the table above.
+- `[gap]` **The gib's force** is 0xA28 here, not the table's 0xFA0
+  ([#402](https://github.com/senyaak/pigs-of-worldwar/issues/402)).

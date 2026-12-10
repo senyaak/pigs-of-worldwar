@@ -47,7 +47,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [b27-pillbox.md](todo/b27-pillbox.md) — the emplaced guns' camera
 - [b28-vehicles.md](todo/b28-vehicles.md) — a hull collecting a crate
 - [bigger-things.md](todo/bigger-things.md) — the rest of the battle screen, gun damage rows
-- [campaign-leftovers.md](todo/campaign-leftovers.md) — what the 0A sessions left: AI pass 1, sound name picks, wound extras
+- [campaign-leftovers.md](todo/campaign-leftovers.md) — what the 0A sessions left: AI pass 1, the moments still unheard, wound extras
 - [frontend-open-threads.md](todo/frontend-open-threads.md) — the campaign screens' loose threads
 - [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) — CONTROLLER SETUP's rest
 - [gas-family.md](todo/gas-family.md) — MADNESS's effects, FREEZE's edges, the AI and plumes

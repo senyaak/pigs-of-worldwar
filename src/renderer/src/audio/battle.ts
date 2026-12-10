@@ -37,6 +37,10 @@ export interface Cue {
    * which is what the footstep handler does (`45 − (rand & 15)`, 0x4753b3)
    * where the jump jitters its pitch instead. */
   duck?: number
+  /** Where between the speakers, −100..100 — only a sound the exe plays
+   * through its PANNED entry, 0x43A780, has one; every other is in the middle
+   * (audio/pan.ts). */
+  pan?: number
 }
 
 /**
@@ -92,9 +96,9 @@ export interface Cue {
  * 44 L_ROC    1.54  a rocket
  * 45 L_SHOTG  0.81  a shotgun
  * 95 S_CLOCK  1.06  the TURN CLOCK starting to run out
- * 96 S_OPEN   0.83  (wired: the weapon menu)
- * 97 S_SELECT 0.46  (wired: a skill used)
- * 98 S_UNHOLS 0.60  (wired: the turn's end puts the weapon away)
+ * 96 S_OPEN   0.83  (wired: the weapon menu, and a skill chosen out of it)
+ * 97 S_SELECT 0.46  (wired: a skill used, and a skill chosen)
+ * 98 S_UNHOLS 0.60  (wired: the turn's end puts the weapon away; a draw takes it out)
  * ```
  *
  * **AND THE PIG'S OWN FORTY-ONE**, walked the same evening. Eight were already
@@ -462,6 +466,22 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * to say which index it asks for. */
   menuOpen: { sound: 'S_OPEN', volume: 100, pitch: 100 },
   /**
+   * A skill CHOSEN out of the menu. DECODED: the menu's handler 0x493020, on a
+   * fresh SELECT over a cell that holds a skill and passes its state test,
+   * plays two sounds back to back through the PANNED entry 0x43A780 —
+   * **96 S_OPEN, then 97 S_SELECT, each at volume 90, pitch 100, pan 100**,
+   * hard right, the side the menu sits on (0x493355, 0x49336E;
+   * `anim/moment-sounds.md` § A skill chosen).
+   */
+  choseOpen: { sound: 'S_OPEN', volume: 90, pitch: 100, pan: 100 },
+  choseSelect: { sound: 'S_SELECT', volume: 90, pitch: 100, pan: 100 },
+  /**
+   * …and the weapon coming OUT: the draw clip's key-frame event 45 plays
+   * **98 S_UNHOLS at volume 60, pitch 130** (0x474662; `anim/audio-events.md`,
+   * id 45) — the holster sound pitched up (lib/game/weaponDraw.ts).
+   */
+  unholster: { sound: 'S_UNHOLS', volume: 60, pitch: 130 },
+  /**
    * The cursor STEPPING inside the menu — the tick the highlight moves on,
    * which played nothing at all until play said so ("нет звука когда в
    * инвентаре перемещаешь выделение вообще"). A NAME PICK like both its
@@ -613,12 +633,28 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   flame: { sound: 'L_FLAME', volume: 100, pitch: 100 },
   /**
-   * A body BURNING in the swamp — the death dispatcher's kind 2, the arm at
-   * 0x468967 (`damage/remains.md`). DECODED, mix and all: index **37
+   * **A CORPSE GOING OFF**, by the death dispatcher's kind (0x4680E0, its arms
+   * the table at 0x468B78; `damage/remains.md`, `anim/moment-sounds.md` § The
+   * boots). Every arm plays its own sounds and the blast it raises plays
+   * nothing, so they are heard off the `remains`, by its kind
+   * (lib/game/corpses.ts, `DeathKind`), and the corpse's blast is quiet.
+   *
+   * Kind 0, on LAND: **12 `E_1` at 80/100** (0x4688B2..0x4688C9).
+   */
+  deathLand: { sound: 'E_1', volume: 80, pitch: 100 },
+  /** Kind 1, in WATER: **12 `E_1` at 100/100** (0x46894B), then **31
+   * `I_SPLASH` at 100/100** (0x468AA3). */
+  deathWet: { sound: 'E_1', volume: 100, pitch: 100 },
+  deathSplash: { sound: 'I_SPLASH', volume: 100, pitch: 100 },
+  /** Kind 3, GIBBED: **32 `I_STAB` at 80/130** (0x468A86), then **63
+   * `P_FART2` at 100/120** (0x468AA3). */
+  gibStab: { sound: 'I_STAB', volume: 80, pitch: 130 },
+  gibFart: { sound: 'P_FART2', volume: 100, pitch: 120 },
+  /**
+   * Kind 2, a body BURNING in the swamp — the arm at 0x468967. Index **37
    * `L_FLAME` at 100/110** (0x468A01), then **89 or 90, `P_SQUEA1` or
    * `P_SQUEA2` by `rand() & 1`, at 90/120** (0x468AA3). No `E_1`: the arm
-   * plays only these two. Heard off the swamp death's blast id
-   * (audio/battleAudio.ts).
+   * plays only these two.
    */
   swampFlame: { sound: 'L_FLAME', volume: 100, pitch: 110 },
   swampSqueal: { sound: 'P_SQUEA1', volume: 90, pitch: 120 },
@@ -692,6 +728,15 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * `objects/vehicle-wreck.md`, lib/game/hullWreck.ts).
    */
   wreck: { sound: 'E_1', volume: 100, pitch: 90 },
+  /**
+   * The OUTHOUSE going up. A thing on the map breaking plays nothing of its
+   * own — the break handler 0x48D750's arms for a dummy, a target, a tree or a
+   * wall piece call no play — but for the `BOG`, `[+0x84]` = 0x1F, which plays
+   * **12 `E_1` at 100/100, then 89 `P_SQUEA1` at 100/100** (0x48D8AC,
+   * 0x48D8C9; `anim/moment-sounds.md` § A thing breaking).
+   */
+  bogBang: { sound: 'E_1', volume: 100, pitch: 100 },
+  bogSqueal: { sound: 'P_SQUEA1', volume: 100, pitch: 100 },
   /**
    * A blast reaching a ground VEHICLE (lib/game/hullDamage.ts). Decoded, mix
    * and all: `Vehicle::OnHit` plays index **0x1D at volume 80, pitch 100** at
@@ -900,7 +945,8 @@ export function playCue(bank: Bank, cue: Cue, random: () => number = Math.random
   const off = cue.duck ? Math.floor(random() * (cue.duck + 1)) : 0
   bank.play(cue.sound, {
     gain: Math.max(0, cue.volume - off) / 100,
-    rate: (cue.pitch + spread) / 100
+    rate: (cue.pitch + spread) / 100,
+    ...(cue.pan === undefined ? {} : { pan: cue.pan })
   })
 }
 
