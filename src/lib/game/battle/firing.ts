@@ -58,6 +58,13 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
   // taken in hand again (`weapons/jetpack-let-go.md`, lib/game/jetpack.ts
   // `worn`).
   if (acting.holding === SKILL.JETPACK && !jetpack.worn(acting)) attack.swallow()
+  // **NOTHING IS FIRED STANDING IN THE WATER.** `Pig::MayAct` refuses every
+  // press while `[pig+0x384]`, the frames in water, is above 0 (0x467A88,
+  // asked at 0x493739; `weapons/fire/may-act.md`) — SKIP TURN's included,
+  // whose answer is the same press (`Pig::Attack`, 0x46963A). A doused or
+  // let-go jetpack pilot handed back in the water flies again only once it is
+  // out (`weapons/jetpack-doused.md` § The turn comes back in the water).
+  if (core.drowning.soaked(acting) > 0) attack.swallow()
 
   // What the fire button set going — the whole of it, including WHICH weapon
   // answers (lib/game/attack.ts). SKIP TURN is the one answer this frame has

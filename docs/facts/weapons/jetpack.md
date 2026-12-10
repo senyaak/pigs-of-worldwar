@@ -69,29 +69,49 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   pack last seated it, into the water, with no landing damage (0x47724B). No
   blast and no end of turn (0x4328C9; no call of 0x494430). `douse`,
   `lib/game/jetpack.ts`.
-- `[exe]` **The doused pilot wades ashore and keeps the turn.** The game is in
-  WALK AWAY, mode 13: the controls are off (0x49518A), and after five frames
-  in the water the pilot makes for the nearest shore by itself (0x470072 →
-  0x472DD0), the end-of-turn beat's own swim (`lib/game/walkAway.ts`); with
-  no dry tile in reach it drowns and the turn passes (0x4680E0). Ashore, the
-  wait passes on one quiet frame (0x4952BC) and the turn goes on in normal
-  mode with the camera on the pilot (0x494729). `lib/game/battle/wade.ts`.
-- `[exe]` **The turn clock runs while the pilot wades**, from the douse on,
-  while the pack is still sinking too. Mode 13 holds the clock only while
+- `[exe]` **The doused pilot is the player's again the moment it lands in the
+  water, standing in it.** The game is in WALK AWAY, mode 13, from the launch:
+  the controls are off while the pilot falls (0x49518A). The impact handler's
+  water arm settles it with argument 1, and the settle's arm for that, on a
+  water tile with 50 in hand and `[game+0x518]` down, calls 0x494570 itself
+  (`weapons/jetpack-doused.md` § The turn comes back in the water,
+  0x4714B4..0x4714E0): normal mode, the camera on the pilot (0x494729), the
+  same handback as a let-go pilot's, press flag and all
+  (`turns/press-flag.md` § The jetpack's pilot). Nothing walks it out —
+  `Pig::MakeForShore` runs for the acting pig only in mode 13 (0x470072).
+  `wadeBeat`, `lib/game/battle/wade.ts`.
+- `[exe]` **In the water it is the player's to walk out, and can do nothing
+  else there**: the water bites the acting pig twice a frame outside mode 13
+  (0x470101..0x47011C, `lib/game/drowning.ts`), FIRE does nothing while its
+  frames in water are above 0 (`Pig::MayAct`, 0x467A88; `fireButton`,
+  `lib/game/battle/firing.ts`), and the skill menu does not open (0x468B90 at
+  0x492A29, `turns/kept-turn.md` § The skill menu opens again; `wet`,
+  `lib/game/battle/view.ts`). Out of the water it may walk, choose from the
+  menu and fire again as in any turn (`turns/kept-turn.md` § What the player
+  sees); with jetpacks left the pack is still on its back and FIRE flies it.
+- `[exe]` **The turn clock runs through it**, from the douse on, while the
+  pack is still sinking too. Mode 13 holds the clock only while
   `[game+0x4D8]` is up, and `Pig::Shoot` lets that go at the launch for skill
   50, whose record has no wait and no "watch the hurt" (`turns/clock-hold.md`,
-  0x48FECD..0x48FEE8, 0x479F8C..0x479FAF), though the shot stays busy until
-  the sunk pack lets it settle. If it runs out before the pilot is ashore, the swim goes on, the
-  wait asks the end of a turn's quiet (`[game+0x518]` up, 0x49004E,
-  0x4952BC) and the turn passes (0x494676 → 0x497760). `runClock`,
-  `lib/game/battle/turnEnd.ts`; the wade hands its walk to `endTurnBeat`.
-- `[exe]` **Ashore, the doused pilot is handed back as the let-go one is**:
-  the press flag is still up there too (`turns/press-flag.md` § The jetpack's
-  pilot), so the same handback runs, and it may fire again.
-- `[gap]` **A pilot down in water while its abandoned pack still flies** is
-  handed back at once in the exe; the engine keeps the controls until the
-  pack is gone, because the shot's sequence holds the pig until it has
-  settled (`lib/game/battle/waits.ts`, `committed`;
+  0x48FECD..0x48FEE8, 0x479F8C..0x479FAF); normal mode after the handback
+  holds nothing either. `runClock`, `lib/game/battle/turnEnd.ts`.
+- `[exe]` **If the clock runs out before the pilot is down**, the landing's arm
+  is skipped (`[game+0x518]` up, 0x49004E, 0x4714CC) and mode 13 goes on: after
+  five frames in the water the pilot makes for the nearest shore by itself
+  (0x470072 → 0x472DD0), the end-of-turn beat's own swim
+  (`lib/game/walkAway.ts`), drowning on the spot with no dry tile in reach
+  (0x4680E0), and once all is still the wait takes fifteen quiet frames
+  (0x4952BC) and the turn passes (0x494676 → 0x497760). The wade hands its
+  walk to `endTurnBeat`.
+- `[exe]` **A doused pilot that comes down on dry ground** is not handed back
+  by the landing (the settle's dry path, 0x4714E7): mode 13's wait does it
+  once everything is still (0x4952BC), as for a let-go pilot down on dry
+  ground.
+- `[gap]` **A pilot down in water while its abandoned pack still flies**, and
+  **a doused pilot down in water while its pack still sinks**, are handed
+  back at once in the exe; the engine keeps the controls until the pack is
+  gone, because the shot's sequence holds the pig until it has settled
+  (`lib/game/battle/waits.ts`, `committed`;
   [#600](https://github.com/senyaak/pigs-of-worldwar/issues/600)).
 - `[gap]` **A canopy that comes down on an object or a pig** is not built:
   the engine lands it on the ground only. The exe's landing on an object goes
