@@ -6,6 +6,7 @@
 import type { Pig } from '../../../lib/game/game'
 import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
+import type { Film } from '../../../lib/game/films'
 import type { ActionEnd } from '../actions/actions'
 import type { PigPlate } from '../contracts/overlay'
 import type { CreditsPhase, DrawnCredit } from '../ui/credits'
@@ -558,6 +559,17 @@ declare global {
           mapId: number
         ): void
         ready(): boolean
+      }
+      /** THE FILM PLAYER (ui/film.ts): `play` runs a list of films and lands
+       * on the squad as the films after a win do; `playing` is the film on
+       * the screen, `shown` the films the last list showed, `frame` the
+       * frame drawn last and `sound` the seconds of soundtrack queued. */
+      film?: {
+        play(films: Film[]): void
+        playing(): Film | null
+        shown(): Film[]
+        frame(): number
+        sound(): number
       }
       /** SELECT TEAM — the six armies (ui/teamScreen.ts), and the kind-2
        * machinery as the last frame drew it (ui/kindTwo.ts). */

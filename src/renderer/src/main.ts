@@ -18,6 +18,7 @@ import { REALLY_QUIT, REALLY_QUIT_APP, TRAINING, initConfirmBox } from './ui/con
 import { initPigMap } from './ui/pigMap'
 import { initBriefing } from './ui/briefing'
 import { initNewspaper } from './ui/newspaper'
+import { initFilm } from './ui/film'
 import { initDebrief } from './ui/debrief'
 import { initTeamScreen } from './ui/teamScreen'
 import { initNameScreen } from './ui/nameScreen'
@@ -43,6 +44,8 @@ import type { Pig } from '../../lib/game/roster'
 import { freshRotations } from '../../lib/game/voiceRotations'
 import type { VoiceRotations } from '../../lib/game/voiceRotations'
 import { fieldedAt, mapAt, mapId } from '../../lib/game/missions'
+import { filmsAfterWin, type Film } from '../../lib/game/films'
+import { missionStep } from '../../lib/game/missionStep'
 import {
   foughtAt,
   medalsWon,
@@ -87,6 +90,7 @@ type View =
   | 'pigmap'
   | 'briefing'
   | 'paper'
+  | 'film'
   | 'debrief'
   | 'team'
   | 'name'
@@ -113,6 +117,7 @@ const panels: Record<View, HTMLElement[]> = {
   pigmap: [byId('pigmap')],
   briefing: [byId('briefing')],
   paper: [byId('paper')],
+  film: [byId('film')],
   debrief: [byId('debrief')],
   team: [byId('team')],
   name: [byId('name')],
@@ -485,6 +490,15 @@ const debrief = initDebrief({
         // Of the pigs that actually FOUGHT — one on the training ground,
         // three at ESTU, five from then on — how many came back.
         const survivors = fieldedAt(before.position) - (SQUAD_SIZE - standingCount(before.squad))
+        // …and the FILMS the win earns wait behind the paper: chosen by the
+        // position and lap byte `Team::EndOfMission` steps to, the fallen
+        // being every slot with a fall mark (lib/game/missionStep.ts). The
+        // save keeps no lap byte yet, so every finish is a first one
+        // (senyaak/pigs-of-worldwar#706). The training ground, which prints
+        // no paper, steps to position 1 and earns none either.
+        pendingFilms = filmsAfterWin(
+          missionStep({ position: before.position, lap: 0 }, SQUAD_SIZE - standingCount(before.squad))
+        )
         newspaper.show(
           after.nation,
           survivors,
@@ -514,7 +528,19 @@ const debrief = initDebrief({
   }
 })
 
-const newspaper = initNewspaper({ onDone: () => toSquad() })
+// After the paper, the win's films, and then the squad
+// (`pigmap/films.md` § 2, 0x47E730..0x47E82E). The load screen the exe puts
+// up between, `pigbkpc1.bmp` with its pig, is senyaak/pigs-of-worldwar#111.
+/** The films the last CONTINUE earned, played once the paper is left. */
+let pendingFilms: readonly Film[] = []
+const newspaper = initNewspaper({
+  onDone: () => {
+    const films = pendingFilms
+    pendingFilms = []
+    filmPlayer.play(films, toSquad)
+  }
+})
+const filmPlayer = initFilm({ onShow: () => show('film') })
 
 // PLAY TRAINING MISSION? — the original's record 39, asked once the campaign
 // stands at position 0 (0x42C10E). BOTH answers launch, neither goes back to
@@ -874,7 +900,7 @@ const screens = {
  * original's own page, whose two keys are painted into the backdrop, so there
  * is no cursor to report and no rows to name.
  */
-const passages = { pigmap: pigMap, briefing, paper: newspaper, debrief }
+const passages = { pigmap: pigMap, briefing, paper: newspaper, film: filmPlayer, debrief }
 byId<HTMLButtonElement>('browser-menu').addEventListener('click', () => show('menu'))
 
 // The frontend is drawn on a canvas, so what a screen says and which bar is
@@ -960,13 +986,25 @@ if (window.pow) {
     close: () => show('menu')
   }
   // THE NEWSPAPER, put up directly the way the debrief's CONTINUE puts it up
-  // on a win — only a campaign win reaches it, which no spec can play to.
+  // on a win — only a campaign win reaches it, which no spec can play to —
+  // with the films the stepped position earns waiting behind it on the first
+  // lap, as CONTINUE leaves them.
   window.pow.paper = {
     open: (nation, survivors, points, position, mapId) => {
+      pendingFilms = filmsAfterWin({ position, lap: 0 })
       newspaper.show(nation, survivors, points, position, mapId)
       show('paper')
     },
     ready: newspaper.ready
+  }
+  // THE FILM PLAYER: what is on it, and a list of films played straight off,
+  // landing where the films after a win land.
+  window.pow.film = {
+    play: (films) => filmPlayer.play(films, toSquad),
+    playing: filmPlayer.playing,
+    shown: filmPlayer.shown,
+    frame: filmPlayer.frame,
+    sound: filmPlayer.sound
   }
   window.pow.open =(map, drop = false) => openBattle(normalizeMap(map), drop)
   window.pow.teamScreen = { ...view(teamScreen), machinery: teamScreen.machinery }
