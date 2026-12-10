@@ -133,6 +133,8 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
       state.minesLaid++
       if (state.minesLaid >= 2) {
         game.hurryTurn(MINE_HURRY_SECONDS)
+        // …the wait forced, and with it `[game+0x519]` (0x494627).
+        state.chargeWait = true
         state.struck = true
       }
     }
@@ -140,7 +142,11 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
     // instead: enough to get clear of the thing, and not enough to do anything
     // else with. TNT's own fuse is nearer six, so it goes off in the beat the
     // turn ends through (lib/game/walkAway.ts waits for it).
-    else if (hurryFor(acting.holding) > 0) game.hurryTurn(hurryFor(acting.holding))
+    else if (hurryFor(acting.holding) > 0) {
+      game.hurryTurn(hurryFor(acting.holding))
+      // `[game+0x519]` goes up in the same arm as the clock's cut (0x494627).
+      state.chargeWait = true
+    }
   }
   return false
 }

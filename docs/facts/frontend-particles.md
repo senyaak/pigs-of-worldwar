@@ -53,6 +53,14 @@
   (436, 77) instead. Every other kind, none. Points in the frontend's
   half-height space (tables 0x4C0798, 0x4C0740, 0x4C0768, 0x4C07B0,
   0x4C07D8).
+- `[exe]` **The coin's quad** (`ui/particles/coin.ts`, class 0x4BC3B0,
+  `frontend/coins.md` § The quad): a 40 px square on the 640x480 screen,
+  centred at (x-10, 2(y-10)). Its draw 0x419950 writes 0x28 as the record's
+  width and height (0x419980..0x419989), and under the record's flag 0x10 the
+  library halves each to put the corners 20 either side of the centre
+  (`_d3d.dll` 0x1000F292..0x1000F2B6): 0x28 is the whole width, not a
+  half-extent. Its art is still the `vp` icon over the exe's `promopnt`,
+  `[CHECK — remake]`, until [#796](https://github.com/senyaak/pigs-of-worldwar/issues/796).
 - `[exe]` **The coin's trail.** Every tick of a flying coin, after its
   motion and its landing test — the tick it lands or leaves included — one
   sparkle at its point, `rand % 11 - 5` off it on each axis, y's drawn

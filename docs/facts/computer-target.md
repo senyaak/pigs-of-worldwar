@@ -109,12 +109,16 @@ strays is [computer-aim.md](computer-aim.md).
   [exe-fixes.md](exe-fixes.md)). The brain keeps it through the re-think
   (`lib/game/grunt.ts`; [computer-walk.md](computer-walk.md) § The walk to
   shoot).
+- `[exe]` After laying a mine or a charge and getting 3072 from it with no
+  wait running, the pig sets its target aside (`[ai+0x3C8]`, 0x446297) and
+  takes the head of the enemy list (0x448F70(pig, 1) at 0x44629D). Every
+  enemy test that reads the word skips the pig set aside — the picker
+  (0x448FBE..0x448FF4), the enemy list (0x44A803..0x44A82C) — until the
+  side's next fresh think has built its list with it and cleared it
+  (0x4444BA, 0x444582; `lib/game/targetPick.ts`, `Aside`;
+  [computer-walk.md](computer-walk.md) § A blow's walk and a crate's).
 
 ## Not built yet
 
-- `[gap]` The pig set aside by a laid charge (`[ai+0x3C8]`, 0x446297), which
-  every enemy test skips: [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439).
 - `[exe]` In its own PILLBOX, faced, a pig takes the head of the enemy list
   (0x445037; [computer-walk.md](computer-walk.md)).
-- `[gap]` The picker's other caller: a charge left behind (0x44629D,
-  [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439)).
