@@ -62,7 +62,8 @@ overlay 0x4808C0 (`frontend/display-overlay.md`). The timing is in
   what the library does with the overlay's light `+0x358` = 0 (dll
   0x1000DAC4) is not read (senyaak/pigs-disasm#886).
 - `[gap]` The face (`eyes001`, `gobs001`, `pigmap/load-screen.md` § The
-  overlay call) is not drawn.
+  overlay call) is not drawn:
+  [#1037](https://github.com/senyaak/pigs-of-worldwar/issues/1037).
 - `[gap]` Medium and Low Detail models are not drawn: the finest model
   always. The library's two distances cut the overlay pig as they cut a
   battle pig (`frontend/detail-level.md`):
