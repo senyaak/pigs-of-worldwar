@@ -10,14 +10,10 @@
 
 import { test, expect } from '@playwright/test'
 
-import {
-  FULL_CHARGE,
-  groundMargin,
-  gunAim,
-  gunLineClear,
-  takesGunShot
-} from '../src/lib/game/gunLine'
-import type { ExePoint, LineAsk, LineWorld } from '../src/lib/game/gunLine'
+import { groundMargin } from '../src/lib/game/aimFlight'
+import { FULL_CHARGE, gunAim, gunLineClear, takesGunShot } from '../src/lib/game/gunLine'
+import type { LineAsk } from '../src/lib/game/gunLine'
+import type { ExePoint, LineWorld } from '../src/lib/game/aimFlight'
 import type { AiWorld, FieldPig } from '../src/lib/game/ai'
 import type { Obstacle } from '../src/lib/game/obstacles'
 import { SKILL } from '../src/lib/game/skills'

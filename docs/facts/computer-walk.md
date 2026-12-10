@@ -508,8 +508,9 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   or 33 from where the pig stands is carried
   out as a shot at the friend; one with 52 HEALING HANDS is kept only when
   the exe's lobbed solver lands a grenade within 256 of the friend
-  (`ai/late-drop.md` § 52 HEALING HANDS through the aim), which is not built
-  ([#593](https://github.com/senyaak/pigs-of-worldwar/issues/593)): the brain
+  (`ai/late-drop.md` § 52 HEALING HANDS through the aim). The solver is
+  built (`lib/game/lobSolver.ts`); 52 through it is not
+  ([#611](https://github.com/senyaak/pigs-of-worldwar/issues/611)): the brain
   refuses that plan with an error.
 - `[gap]` The give-up leaves the pig standing with SKIP TURN in hand,
   unpressed, when the last key the turn stored was FIRE (`ai/late-drop.md`

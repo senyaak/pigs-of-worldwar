@@ -27,7 +27,7 @@
 //   3. a friend on a GUN's firing line — step aside instead of shooting
 //      through him.
 //   4. the aim, once a plan: a GUN's line tested (lib/game/gunLine.ts), a
-//      throw solved (lib/game/lobAim.ts). An AIMED weapon's bearing, pitch
+//      throw searched (lib/game/lobSolver.ts). An AIMED weapon's bearing, pitch
 //      and charge each carry the exe's aim error on top
 //      (lib/game/aimError.ts).
 //   5. the exe's fire, one order the hands carry out frame by frame
@@ -52,7 +52,8 @@ import { lateInTurn } from './ai'
 import { passOrder } from './orders'
 import type { Order } from './orders'
 import { shortest } from './actuator'
-import { AIM_LOB, AIM_UNITS } from './aim'
+import { AIM_UNITS } from './aim'
+import { FRAME_SECONDS } from './ballistics'
 import { aimDivisor, aimPushes, exeRange, isAimed, pushedCharge } from './aimError'
 import type { AimPush } from './aimError'
 import { blowTooHigh, blowWalk, blowWalks } from './blowWalk'
@@ -71,8 +72,8 @@ import { TURN_UNITS } from './fireStep'
 import { BLAST_CORE, lobOf } from './grenade'
 import { gunLineClear } from './gunLine'
 import { GIVE_UP_MASK, Kind, RETRY_MASK, THINK_MASK } from './lister'
-import { lobAim } from './lobAim'
-import type { LobAim } from './lobAim'
+import { lobFrom } from './lobSolver'
+import type { LobSolution } from './lobSolver'
 import { BLOWS_MASK, HEALED_MASK, afterHeal } from './healArm'
 import type { Plan } from './plan'
 import { candidatesOf, planEntry, thinkList } from './plan'
@@ -101,8 +102,9 @@ export const FRIEND_CLEARANCE = 60
 /** How far aside the grunt steps to clear a friend off the line. */
 export const SIDE_STEP = 150
 
-/** How long past the PLANNED landing the press waits, seconds — the dry run
- * lands on its first ground contact and the real throw's charge is wobbled,
+/** How long past the PLANNED landing the press waits, seconds — the search's
+ * flight stops where it comes down past the target's height or onto the
+ * ground (lib/game/aimFlight.ts) and the real throw's charge is wobbled,
  * so pressing dead on the plan can burst in the air short of the spot. A
  * beat late is a landed grenade; early is a wasted one. `[deliberate]`. */
 export const PRESS_GRACE = 0.2
@@ -186,7 +188,7 @@ export function createGruntBrain(): Brain {
    * plan (lib/game/gunLine.ts). */
   let lined: Entry | null = null
   /** The plan entry whose throw is solved, and the solve. */
-  let thrown: { entry: Entry; aim: LobAim } | null = null
+  let thrown: { entry: Entry; solved: LobSolution } | null = null
   /** The arm's walk is behind this plan: the walk answers "there" at once
    * from then on (`[ai+0x43C]` below 0, `ai/walk.md` § The walk, step 1). */
   let armWalked = false
@@ -359,9 +361,9 @@ export function createGruntBrain(): Brain {
         const near = world.foes.some(
           (foe) => Math.hypot(foe.x - thrown.x, foe.z - thrown.z) <= trigger
         )
-        // THE PLAN, not the sensors: the dry run that solved the throw
-        // already flew it, so the press is a CLOCK — the planned flight,
-        // wobble applied, plus PRESS_GRACE. A throw that never carried a plan
+        // THE PLAN, not the sensors: the search that aimed the throw
+        // already flew it (lib/game/lobSolver.ts), so the press is a CLOCK —
+        // the planned flight, wobble applied, plus PRESS_GRACE. A throw that never carried a plan
         // has no "it is down" to wait for: nothing stills a grenade, it bobs
         // until its fuse (`weapons/fire/blast-push-projectile.md` § A grenade
         // lying on the ground, 0x4322C7), and the exe's own wait holds on the
@@ -1084,9 +1086,10 @@ export function createGruntBrain(): Brain {
         }
         // 52 HEALING HANDS is aimed as a grenade is lobbed and kept only when
         // that throw would land within 256 of the friend (`ai/late-drop.md`
-        // § 52 HEALING HANDS through the aim): the exe's lobbed solver, which
-        // is not built (docs/facts/computer-aim.md).
-        if (skill === SKILL.HEALING_HANDS) throw new Error('52 HEALING HANDS from where the pig stands needs the lobbed solver')
+        // § 52 HEALING HANDS through the aim): the lobbed branch
+        // (lib/game/lobSolver.ts) on the grenade's row, and the heal after
+        // it, are #611's.
+        if (skill === SKILL.HEALING_HANDS) throw new Error('52 HEALING HANDS from where the pig stands is not carried out yet (#611)')
       }
 
       // **A SHOT, kind 1, WALKS THE EXE'S WAY** (lib/game/shotWalk.ts): to the
@@ -1148,14 +1151,22 @@ export function createGruntBrain(): Brain {
         if (gunLineClear(world, skill, me, target) === false) return dropPlan('gun-no-line')
       }
 
-      // A throw is solved once a plan, from where the pig stands
-      // (lib/game/lobAim.ts).
+      // **A THROW IS SEARCHED** by the aim solver's lobbed branch, once a
+      // plan, from where the pig stands (lib/game/lobSolver.ts;
+      // `ai/aim-solver.md` § The lobbed branch). With no landing the aim step
+      // answers a distance: the kind-1 arm gives the shot up, −2
+      // (0x445C7A..0x445C9A), and the plan is dropped for the next; kind
+      // 0x20000's arm takes any answer of a lobbed skill as aimed and throws
+      // the held aim (0x445766..0x445797; `ai/late-drop.md` § A list: the
+      // plan that runs).
       if (lobbed && (thrown === null || thrown.entry !== entry)) {
-        const aim = lobAim(world, skill, me, target)
-        if (aim === null) throw new Error(`skill ${skill} has no throw to solve`)
-        thrown = { entry, aim }
+        const inBuilding = me.inside !== null && me.inside.mount === 'building'
+        const solved = lobFrom(world, skill, me, target, inBuilding)
+        if (solved === null) throw new Error(`skill ${skill} has no throw to solve`)
+        thrown = { entry, solved }
+        if (!solved.landed && !stand) return dropPlan('lob-no-landing')
       }
-      const throwAim = lobbed && thrown !== null ? thrown.aim : null
+      const throwAim = lobbed && thrown !== null ? thrown.solved : null
 
       // Kind 0x20000 aimed: until FIRE is pressed `[pig+0x80]` is the target
       // (0x4457F3..0x44580F; lib/game/walkMemory.ts).
@@ -1184,7 +1195,8 @@ export function createGruntBrain(): Brain {
       // The bearing the aim leaves in `[ai+0x116]`, in the solver's measure,
       // masked (0x41585F, 0x446D6B, 0x446F85..0x4470E0) — the side's, too
       // (lib/game/walkMemory.ts).
-      const bearing = solverBearing(me, target) - (push === null ? 0 : push.bearing)
+      const bearing =
+        (throwAim === null ? solverBearing(me, target) : throwAim.aim.bearing) - (push === null ? 0 : push.bearing)
       memory.aimed.set(self.side, bearing)
 
       // The press counted for this plan: the arm calls the second press
@@ -1195,21 +1207,22 @@ export function createGruntBrain(): Brain {
 
       // The pitch `[ai+0x114]`: Y-DOWN, so standing ABOVE the target means my
       // y is the smaller and the barrel goes DOWN — for a GUN; a throw's is
-      // its solved come-up. The error's push goes on top.
+      // the searched one. The error's push goes on top.
       const solved =
         throwAim === null
           ? Math.round((Math.atan2(me.y - target.y, distance) / (2 * Math.PI)) * AIM_UNITS)
-          : (throwAim.aim ?? AIM_LOB)
+          : throwAim.aim.pitch
       const pitch = solved + (push === null ? 0 : push.pitch)
-      // The charge `[ai+0x112]`: the throw's solved gauge, or the aim step's
+      // The charge `[ai+0x112]`: the throw's searched one, or the aim step's
       // preset full charge (0x446D3D), pushed — in the gauge's own units of
       // 0xFFF, where the exe's clamp works (lib/game/aimError.ts,
       // `pushedCharge`).
-      const solvedCharge = throwAim === null ? GAUGE_FULL : throwAim.charge * GAUGE_FULL
+      const solvedCharge = throwAim === null ? GAUGE_FULL : throwAim.aim.charge
       const charge = push === null ? Math.round(solvedCharge) : pushedCharge(Math.round(solvedCharge), push.charge)
-      // A throw's press is PLANNED here, before the button goes down: the dry
-      // run's flight, stretched as the charge was.
-      if (throwAim !== null) press = throwAim.flight * (solvedCharge > 0 ? charge / solvedCharge : 1)
+      // A throw's press is PLANNED here, before the button goes down: the
+      // search's last flight, stretched as the charge was.
+      if (throwAim !== null)
+        press = throwAim.last.frames * FRAME_SECONDS * (solvedCharge > 0 ? charge / solvedCharge : 1)
       const aimed = isAimed(skill)
       const wait = !stamped
       stamped = true

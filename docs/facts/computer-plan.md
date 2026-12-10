@@ -376,10 +376,3 @@ What the prices above make of a computer pig's turn in a building
   the middle of the target's group
   ([#830](https://github.com/senyaak/pigs-of-worldwar/issues/830)).
 
-## The throw
-
-- `[gap]` **How hard and how steep a throw goes is still the brain's
-  own**, solved from where the pig stands when it fires by a dry run through
-  the engine's ballistics (`lib/game/lobAim.ts`): the exe's aim solver's
-  lobbed branch is not built (`ai/aim-solver.md` § The lobbed branch;
-  [#593](https://github.com/senyaak/pigs-of-worldwar/issues/593)). A throw out of reach goes at a full gauge.
