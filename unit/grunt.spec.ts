@@ -1557,6 +1557,83 @@ test('#594 R2: in a building the plan gives the target up', { tag: '@nodata' }, 
   expect(brain.decide(world(inBuilding))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
 })
 
+/** The scene of the target once more with the line walled off (#594 R2
+ * above), turn after turn on one brain. */
+const WALLED_RUN_OUT = { ...LIST_RUN_OUT, tiles: LINE_WALLED }
+
+/**
+ * **One turn of it, up to the first step of the target's arm**: the rung that
+ * step answers. The turn's re-think leaves the re-think count at 1, and beyond
+ * 4096 at an odd count the first test of the shot's walk advances on the
+ * target only when it is the pig this one last dealt with, `[pig+0x80]`
+ * (exe: ai/walk/shot-walk.md, 0x447C2C..0x447C87; unit/shotWalk.spec.ts R1):
+ * then the arm walks. Otherwise the line, walled off, chooses nothing and the
+ * arm thinks again where it stands (0x447C8C..0x447CA5, 0x444901..0x444913).
+ */
+const targetArmStep = (brain: ReturnType<typeof createGruntBrain>, over: Parameters<typeof world>[0] = {}): Order => {
+  brain.reset()
+  expect(brain.decide(world({ ...WALLED_RUN_OUT, ...over })).kind).toBe('walkPath')
+  brain.decide(world({ ...WALLED_RUN_OUT, ...over }))
+  expect(brain.explain?.()?.rung).toBe('board-there')
+  return brain.decide(world({ ...WALLED_RUN_OUT, ...over }))
+}
+
+/** Where the first test's advance ends on the foe 9000 up +z: a third of the
+ * way, 9000 − 6000 (exe: ai/walk/choosers.md, 0x447EE8..0x447F35), with the
+ * radius 1 of the walk of kind 0x10000 (ai/executor-arms.md, 0x447D39). */
+const ADVANCED_ON_TARGET = { end: { x: 0, z: 3000 }, radius: 1 }
+
+test('#613 R2: an arm whose re-think lists nothing answers 65 SKIP TURN, and the target becomes the pig last dealt with', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  // The first turn: dealt with no one, the arm thinks again where it stands,
+  // and with nothing carried and no building in 0x2003 its list is empty.
+  expect(targetArmStep(brain)).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('target-rethink')
+  expect(brain.explain?.()?.candidates).toEqual([])
+  expect(brain.decide(world(WALLED_RUN_OUT))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+  // exe: ai/skip-turn-dealt.md — the re-think's give-up 0x449FC0(1) answers
+  // 0x41020000 (0x4447CE..0x4447D9), the arm hands it back (0x444913), the
+  // executor too (0x44435E), and the turn's tail, on 65, writes the target
+  // `[ai+0x3C4]` into `[pig+0x80]` (0x441817..0x44183F). So the next turn the
+  // first test advances on it.
+  const order = targetArmStep(brain)
+  expect(brain.explain?.()?.rung).toBe('walk-to-target')
+  expect(walkEnd(order)).toEqual(ADVANCED_ON_TARGET)
+})
+
+test('#613 R2: a SCOUT’s give-up asks for 55 HIDE, and the pig last dealt with is not written', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  const scout = { rank: 8 }
+  expect(targetArmStep(brain, scout)).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('target-rethink')
+  expect(brain.decide(world({ ...WALLED_RUN_OUT, ...scout }))).toEqual({ kind: 'hold', skill: SKILL.HIDE })
+  // exe: ai/skip-turn-dealt.md, 0x441817 — the tail compares the answer with
+  // 0x41020000 alone; 0x37020000, 55 HIDE, passes it by, so `[pig+0x80]` is
+  // not written and the next turn the arm thinks again where it stands.
+  expect(targetArmStep(brain, scout)).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('target-rethink')
+})
+
+test('#613 R1: a turn whose think lists nothing leaves the pig last dealt with as it was', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  // The first turn writes the target (R2 above).
+  targetArmStep(brain)
+  expect(brain.explain?.()?.rung).toBe('target-rethink')
+  brain.decide(world(WALLED_RUN_OUT))
+  // The second: nothing carried and nothing to climb into, the think lists
+  // nothing and the pig skips. exe: ai/skip-turn-dealt.md, 0x441914..0x441929
+  // — the think asks for 65 SKIP TURN and its answer is the turn's (0x4415F3),
+  // never through the tail 0x441817..0x44183F: `[pig+0x80]` is not written.
+  brain.reset()
+  expect(brain.decide(world({ ...WALLED_RUN_OUT, mounts: [] }))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+  expect(brain.explain?.()?.rung).toBe('pass-nothing')
+  expect(brain.explain?.()?.candidates).toEqual([])
+  // The third: still the target, so the first test advances on it.
+  const order = targetArmStep(brain)
+  expect(brain.explain?.()?.rung).toBe('walk-to-target')
+  expect(walkEnd(order)).toEqual(ADVANCED_ON_TARGET)
+})
+
 test('#438: the building destroyed since the think: the plan is dropped for the next', { tag: '@nodata' }, () => {
   const brain = createGruntBrain()
   expect(brain.decide(world({ carrying: [], mounts: [bigGun()] })).kind).toBe('walkPath')

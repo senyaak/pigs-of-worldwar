@@ -17,8 +17,8 @@ import { test, expect } from '@playwright/test'
 import { HEAL_EFFECT_ID, LOB_EFFECT_ID, burst, mend } from '../src/lib/game/blast'
 import type { BlastWorld } from '../src/lib/game/blast'
 import { CLEAR_MODELS, SIGHT_LIFT, hidden, looks, sightWorld } from '../src/lib/game/blastSight'
-import type { SightWorld } from '../src/lib/game/blastSight'
-import { strike } from '../src/lib/game/blastSweep'
+import type { SightSphere, SightWorld } from '../src/lib/game/blastSight'
+import { sightSphere, strike } from '../src/lib/game/blastSweep'
 import type { Flying, Sweep } from '../src/lib/game/blastSweep'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
@@ -71,7 +71,11 @@ const wall = (tall: number, id = 1, x = 500): Obstacle => ({
   surface: null
 })
 
-const world = (boxes: Obstacle[], ground: TerrainQuery = FLAT): SightWorld => ({ ground, boxes: () => boxes })
+const world = (boxes: Obstacle[], ground: TerrainQuery = FLAT, spheres: SightSphere[] = []): SightWorld => ({
+  ground,
+  boxes: () => boxes,
+  spheres: () => spheres
+})
 
 /** A ridge across the map at x = 512, `high` of the exe's units, falling to the
  * flat a tile either side. */
@@ -186,11 +190,11 @@ test('R1 what never cuts a line: the props whose [obj+0x29] is 0, a box out of t
   )
   // A wall 128 tall of the collision world cuts both lines…
   const solid = [record({})]
-  expect(hidden(grenade(), PIG_CENTRE, sightWorld(FLAT, new ObstacleField(solid), solid))).toBe(true)
+  expect(hidden(grenade(), PIG_CENTRE, sightWorld(FLAT, new ObstacleField(solid), solid, () => []))).toBe(true)
   // …and the same box as a windmill's sail cuts neither.
   for (const name of ['WIN_SH', 'WIN_SV', 'WIND2H', 'WIND2V', 'PIST', 'SWILL1', 'SWILL2', 'RADAR1']) {
     const clear = [record({ name })]
-    expect(hidden(grenade(), PIG_CENTRE, sightWorld(FLAT, new ObstacleField(clear), clear)), name).toBe(false)
+    expect(hidden(grenade(), PIG_CENTRE, sightWorld(FLAT, new ObstacleField(clear), clear, () => [])), name).toBe(false)
   }
   // exe: 0x406AD0 at 0x40A0DD — the list is the bodies the blast's sphere
   // touches; a wall beyond a sphere of 100 is not in it.
@@ -249,6 +253,77 @@ test('R1 a burst on the ground is hidden by a ridge its lines meet after being s
   // From x = 100 the line from the burst is under the ground at the one edge
   // it crosses and never seen above it: not cut (0x40BED5), and the pig is hit.
   expect(hidden(grenade({ x: 100, y: 0, z: Z }), PIG_CENTRE, world([], ridge(200)))).toBe(false)
+})
+
+/** A grenade lying about, a ball of 64 (kind 24, the plain grenade; 0x4322AE),
+ * its centre `high` of the exe's units over the ground at `x`, `off` across
+ * the lines. */
+const lying = (x: number, high: number, off = 0): SightSphere => {
+  const ball = sightSphere(24, { x, y: -fromExeY(high), z: Z + off }, {})
+  if (ball === null) throw new Error('kind 24 is a ball')
+  return ball
+}
+/** The worked case's two lines at `x`, in the exe's heights: from the burst,
+ * 20 up, and from 128 above it, both to the pig's centre 160 up at 1000. */
+const lower = (x: number): number => 20 + ((160 - 20) * x) / 1000
+const upper = (x: number): number => 148 + ((160 - 148) * x) / 1000
+
+test('R1 a grenade lying across a line cuts it; across both, the pig is spared', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/blast-sight-rays.md § What each shape answers — a
+  // sphere is asked through its slot 0x408FC0 whatever its owner's [+0x29]
+  // (0x40A19C, 0x40A231 jump past it); movement/sphere-point.md § What the
+  // player sees — close to the burst a grenade hides almost its own disc.
+  const onLower = lying(100, lower(100), 30)
+  const onUpper = lying(100, upper(100), 30)
+  // One across the line from the burst: the upper line decides, and the pig is hit.
+  expect(hidden(grenade(), PIG_CENTRE, world([], FLAT, [onLower]))).toBe(false)
+  expect(hidden(grenade(), PIG_CENTRE, world([], FLAT, [onUpper]))).toBe(false)
+  // One across each: both cut, spared (0x40A272).
+  expect(hidden(grenade(), PIG_CENTRE, world([], FLAT, [onLower, onUpper]))).toBe(true)
+  // …and the pig takes no damage and no push.
+  const spared = blasted(world([], FLAT, [onLower, onUpper]))
+  expect(spared.damage).toBe(0)
+  expect(spared.thrown).toBeNull()
+  // exe: 0x406AD0 at 0x40A0DD — only what the blast's sphere reaches is in
+  // the list: a sphere of 30, 105 from these balls, does not reach them
+  // (the sphere's slot +8 0x408D60: nearer than the two radii, strictly;
+  // weapons/fire/blast-push-projectile.md § 5).
+  expect(hidden(grenade(BURST, LOB_EFFECT_ID, 30), PIG_CENTRE, world([], FLAT, [onLower, onUpper]))).toBe(false)
+})
+
+test('R1 a line straight through a grenade\'s centre, more than its radius along, is not cut', { tag: '@nodata' }, () => {
+  // exe: movement/sphere-point.md § The defect, number for number — near the
+  // centre the ball is blind: the table root 0x417E90 leaves the offset W a
+  // sliver along the line, and d comes out near ±u, 300 here (0x40921E,
+  // 0x4094FD..0x409645). A true sphere would cut it.
+  // An overhang across the upper line only, 140 to 175 up at x = 700.
+  const overhang: Obstacle = { ...wall(0, 4, 700), top: -fromExeY(175), bottom: -fromExeY(140) }
+  expect(hidden(grenade(), PIG_CENTRE, world([overhang]))).toBe(false)
+  // A grenade whose centre lies on the lower line, 300 along: not cut, hit.
+  expect(hidden(grenade(), PIG_CENTRE, world([overhang], FLAT, [lying(300, lower(300))]))).toBe(false)
+  // …the same grenade 20 off the line: cut, spared.
+  expect(hidden(grenade(), PIG_CENTRE, world([overhang], FLAT, [lying(300, lower(300), 20)]))).toBe(true)
+})
+
+test('R1 which balls can cut a line, and never the target\'s own', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/blast-sight-rays.md § [obj+0x29], the projectile rows —
+  // the sphere kinds 23..32, 37 and 45 are balls of 64 (0x4322AE, 0x432278);
+  // the droplets 21, 22 and the bomblet 33 carry [body+0x44] & 2 and are in
+  // no sweep's list (0x406A44, 0x40A182); a box's owner, a projectile,
+  // carries [+0x29] 0 (0x4321EA).
+  for (const kind of [23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 37, 45]) {
+    expect(sightSphere(kind, PIG_CENTRE, {}), `kind ${kind}`).toMatchObject({ radius: 64 })
+  }
+  for (const kind of [21, 22, 33, 46, 15, 38, 52]) expect(sightSphere(kind, PIG_CENTRE, {}), `kind ${kind}`).toBeNull()
+  // exe: 0x40A16E, 0x40A203 — the target's own record is never asked: a ball
+  // whose centre lies 20 off a target 200 from the burst cuts both its lines
+  // (a line ending inside the ball, movement/sphere-point.md § What the
+  // player sees)…
+  const near = { x: 200, y: -fromExeY(100), z: Z }
+  const round = lying(200, 100, 20)
+  expect(hidden(grenade(), near, world([], FLAT, [round]))).toBe(true)
+  // …unless it is the target's own.
+  expect(hidden(grenade(), near, world([], FLAT, [round]), round.key)).toBe(false)
 })
 
 test('R2 a gas or healing cloud reaches a pig behind a blocker', { tag: '@nodata' }, () => {

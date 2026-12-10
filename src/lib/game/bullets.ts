@@ -17,7 +17,7 @@ import { dousedByWater } from './waterContact'
 import { sinkFor, startSink } from './waterSink'
 import { flyDart, isDart, launchDart } from './dart'
 import type { DartFlight, DartWorld } from './dart'
-import type { SightWorld } from './blastSight'
+import type { SightSphere, SightWorld } from './blastSight'
 import { ROUND_SMOKE, roundSmokes } from './hurtSmoke'
 import { roundFreezes } from './freeze'
 import type { Freeze } from './freeze'
@@ -45,6 +45,7 @@ import { MEETS_A_MINE_AS_A_POINT, mineTouching } from './bodyTouch'
 import { touchesDroplet } from './droplet'
 import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
 import type { SphereBody } from './projectileBody'
+import { sightSphere } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import { shoveRound } from './shellShove'
 
@@ -240,6 +241,12 @@ export interface Bullets {
   /** A blast went off: its one sweep shoves the 15 ROCKET in flight, which
    * flies on (lib/game/shellShove.ts, `shoveRound`). */
   blasted(sweep: Sweep): void
+  /** The balls among them that can cut a blast's sight line
+   * (lib/game/blastSight.ts): the pillbox's flame round, kind 45, a ball of
+   * 64 centred on its place (lib/game/blastSweep.ts, `sightSphere`). Not one
+   * the water put out, which is out of the physics while it sinks
+   * (0x437D57..0x437D60; the sweep's candidates skip it, 0x406A3F). */
+  spheres(): SightSphere[]
   /** The newest one out of a MUZZLE, for the camera to ride — null when none
    * is up. One `release` let go is never it. */
   head(): Shot | null
@@ -735,6 +742,20 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     },
     blasted(sweep) {
       for (const shot of flying) shoveRound(sweep, shot, world.sight)
+    },
+    spheres() {
+      const out: SightSphere[] = []
+      for (const shot of flying) {
+        if (shot.sink !== null) continue
+        const row = projectileOf(shot.skill)
+        if (row === null) {
+          console.warn(`bullets: a live round of skill ${shot.skill} is not a gun's`)
+          continue
+        }
+        const ball = sightSphere(row.kind, shot, shot)
+        if (ball !== null) out.push(ball)
+      }
+      return out
     },
     head() {
       for (let i = flying.length - 1; i >= 0; i--) if (!released.has(flying[i].id)) return flying[i]
