@@ -356,7 +356,7 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
     emit({ kind: 'damaged', at: dummy, amount, structure: dummy.structure, metal: dummy.metal })
     if (isDead(dummy)) {
       standing.splice(i, 1)
-      emit({ kind: 'broke', target: dummy.id, at: { x: dummy.x, y: dummy.y, z: dummy.z } })
+      emit({ kind: 'broke', target: dummy.id, at: { x: dummy.x, y: dummy.y, z: dummy.z }, bog: dummy.bog })
     }
   }
   if (buildings === undefined || !hurtsBuildings(effect)) return

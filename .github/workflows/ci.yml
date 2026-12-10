@@ -49,6 +49,10 @@ jobs:
       # (.claude/rules/failures.md, scripts/catches.mjs).
       - run: npm run catches
 
+      # This repo is public: a comment cites the exe, it never lists it
+      # (docs/fleet/project.md § Repos, scripts/listings.mjs).
+      - run: npm run listings
+
       - run: npm run typecheck
 
       - run: npm run build

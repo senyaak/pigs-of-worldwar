@@ -17,7 +17,7 @@
 // Pure: records in, targets out, plus the reach test the melee shares.
 
 import type { MapObject } from '../formats/pog'
-import { breakableHealth, isMetal, isStructure } from './breakable'
+import { breakableHealth, isBog, isMetal, isStructure } from './breakable'
 import { caught, strikeGap } from './melee'
 import type { Point } from './melee'
 import { HEIGHT_SCALE } from './terrain'
@@ -65,6 +65,9 @@ export interface Target {
   /** …and whether it is METAL, which is what a blast on it SOUNDS like
    * (lib/game/breakable.ts, `isMetal`). */
   metal: boolean
+  /** …and whether it is the OUTHOUSE, whose break alone makes a noise
+   * (lib/game/breakable.ts, `isBog`). */
+  bog: boolean
 }
 
 /**
@@ -88,7 +91,8 @@ export function targetsOf(objects: MapObject[]): Target[] {
       z: object.z,
       health: ownHealth(object) ?? fromTable,
       structure: isStructure(object.name),
-      metal: isMetal(object.name)
+      metal: isMetal(object.name),
+      bog: isBog(object.name)
     })
   }
   return out

@@ -97,7 +97,7 @@ function fireSuper(): {
   after: (skill: number) => number[]
 } {
   const effects: number[] = []
-  const body: Target = { id: 1000, x: 0, y: 0, z: 0, health: 100000, structure: false, metal: false }
+  const body: Target = { id: 1000, x: 0, y: 0, z: 0, health: 100000, structure: false, metal: false, bog: false }
   const targets: Target[] = [body]
   let taken = 0
   let children: Lobbed[] = []

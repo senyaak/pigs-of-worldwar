@@ -10,10 +10,10 @@ Section 0A of the old work list is closed and its record is
   § Not built): the light branch for an unaimed weapon, the second-press
   window `[ai+0x488]`, the campaign's second lap, and the hands' tolerances
   that swallow a skirmish's few-unit pushes (senyaak/pigs-disasm#244).
-- **Sound name picks, not wiring**: `broke`, `chose`, `promotionPoint`, the
-  parachute trio (`dropOpened`/`dropCut`/`canopiesCut`, P_CHUTE1 is the tear),
-  `wentIn`/`cameOut`, `remains`, and the grenade's bounce, which has no event
-  yet. Each wants an ear on the bank first.
+- **The moments still unheard**: the parachute trio
+  (`dropOpened`/`dropCut`/`canopiesCut`, #248), `wentIn`/`cameOut` (#250),
+  and the grenade's bounce, which has no event yet (#249). Each is read in
+  `anim/moment-sounds.md`.
 - **The wound, read and not built**: the exertion counter's blows, melee and
   clip events (#254) and its panting over 200 (`anim/audio-events.md`, event
   25), the distance-driven animation cursor. The flat 25 fps

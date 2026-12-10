@@ -17,7 +17,7 @@ import { isGun } from '../../../lib/game/projectile'
 import { HEAL_EFFECT_ID, SUICIDE_EFFECT_ID } from '../../../lib/game/blast'
 import { lobOf, AIRSHIP_BOMB, FIRE_BOMB } from '../../../lib/game/grenade'
 import { SKILL } from '../../../lib/game/skills'
-import { SWAMP_DEATH_EFFECT } from '../../../lib/game/corpses'
+import { DeathKind } from '../../../lib/game/corpses'
 import { BARREL_SOUND, BATTLE_SOUNDS, BURST_SOUND, DRONE_SOUND, playCue, scuffCues, stepCue, underlayCue } from './battle'
 import type { Bank, Loop } from './bank'
 import { deathNoise } from './pigNoise'
@@ -167,18 +167,11 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // played `E_1000P` before it ever spawned the effect, and the effect
       // carries no sound of its own (lib/game/suicide.ts), so the blast id is
       // what tells the two apart here.
-      // …and a body burning in the SWAMP (0x42, lib/game/corpses.ts) is not
-      // the bang either: the dispatcher's kind-2 arm plays L_FLAME and a
-      // squeal, and no E_1 (0x468A01, 0x468AA3).
-      // …and a building's own blast is silent: its bang is `wrecked`'s, below.
+      // …and a building's own blast is silent: its bang is `wrecked`'s, below,
+      // as a corpse's is `remains`'s.
       blasted: ({ effect, quiet }) => {
         if (quiet === true) return
         if (effect === HEAL_EFFECT_ID) return
-        if (effect === SWAMP_DEATH_EFFECT) {
-          playCue(bank(), BATTLE_SOUNDS.swampFlame)
-          playCue(bank(), Math.random() < 0.5 ? BATTLE_SOUNDS.swampSqueal : BATTLE_SOUNDS.swampSqueal2)
-          return
-        }
         if (effect === shockEffect) playCue(bank(), BATTLE_SOUNDS.shockBounce)
         playCue(
           bank(),
@@ -262,6 +255,37 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
         if (ownSound === true) return
         playCue(bank(), Math.random() < 0.5 ? BATTLE_SOUNDS.squeal : BATTLE_SOUNDS.squeal2)
       },
+      // A corpse GOING OFF: the death dispatcher's arm for its kind plays its
+      // own sounds, and the blast it raises none (audio/battle.ts).
+      remains: ({ death }) => {
+        switch (death) {
+          case DeathKind.Land:
+            playCue(bank(), BATTLE_SOUNDS.deathLand)
+            return
+          case DeathKind.Water:
+            playCue(bank(), BATTLE_SOUNDS.deathWet)
+            playCue(bank(), BATTLE_SOUNDS.deathSplash)
+            return
+          case DeathKind.Swamp:
+            // `rand() & 1` over the squeal pair (0x468AA3) — presentation, so
+            // out here like the pain squeal's.
+            playCue(bank(), BATTLE_SOUNDS.swampFlame)
+            playCue(bank(), Math.random() < 0.5 ? BATTLE_SOUNDS.swampSqueal : BATTLE_SOUNDS.swampSqueal2)
+            return
+          case DeathKind.Gibbed:
+            playCue(bank(), BATTLE_SOUNDS.gibStab)
+            playCue(bank(), BATTLE_SOUNDS.gibFart)
+            return
+        }
+      },
+      // Something on the map knocked down: in silence — the blow that broke it
+      // is what is heard — but for the outhouse, which goes up with a bang and
+      // a pig's squeal in it (0x48D8AC, 0x48D8C9; audio/battle.ts).
+      broke: ({ bog }) => {
+        if (!bog) return
+        playCue(bank(), BATTLE_SOUNDS.bogBang)
+        playCue(bank(), BATTLE_SOUNDS.bogSqueal)
+      },
       // The dying CLIP starting — everything at rest, the body about to go
       // down for good (lib/game/corpses.ts). The wet arm is where the drown
       // sample belongs (0x46f854 plays it exactly here, pitch 90), a poisoned
@@ -304,6 +328,9 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // The pig cheers: the exe plays 0x5E at its own position the moment the
       // skill is in.
       collected: () => playCue(bank(), BATTLE_SOUNDS.pickup),
+      // …and a PROMOTION POINT whoops the very same, through the same wrapper
+      // (0x4659DB → 0x475960).
+      promotionPoint: () => playCue(bank(), BATTLE_SOUNDS.pickup),
       refused: () => playCue(bank(), BATTLE_SOUNDS.tooMany),
       // …and a health crate sighs instead, which is the heal's own sound and
       // arrives beside the cheer the crate already made.
@@ -382,6 +409,15 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       },
       menuOpened: () => bank().play(BATTLE_SOUNDS.menuOpen.sound),
       menuMoved: () => playCue(bank(), BATTLE_SOUNDS.menuMove),
+      // A skill CHOSEN out of it: two clicks on the right-hand speaker
+      // (0x493355, 0x49336E)…
+      chose: () => {
+        playCue(bank(), BATTLE_SOUNDS.choseOpen)
+        playCue(bank(), BATTLE_SOUNDS.choseSelect)
+      },
+      // …and the weapon coming out, on its draw clip's event 45
+      // (lib/game/weaponDraw.ts).
+      drew: () => playCue(bank(), BATTLE_SOUNDS.unholster),
 
       // ——— things coming down ———
       // The aeroplane first, then the canopy a beat later.

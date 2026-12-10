@@ -21,8 +21,6 @@ import {
   DeathKind,
   deathKind,
   SWAMP_DEATH_EFFECT,
-  SWAMP_DEATH_FORCE,
-  SWAMP_DEATH_RANGE,
   DEATH_QUIET,
   LAND_DEATH_DAMAGE,
   LAND_DEATH_FORCE,
@@ -45,9 +43,6 @@ import type { Pig } from '../src/lib/game/game'
 import { TerrainQuery, fromExeY } from '../src/lib/game/terrain'
 import { buildWaterMask } from '../src/lib/game/watermask'
 import type { TerrainArt } from '../src/lib/game/watermask'
-import { SILENT } from '../src/renderer/src/audio/bank'
-import type { Bank } from '../src/renderer/src/audio/bank'
-import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain, terrainBlocks } from './fixture'
 
 /** The calls corpses makes of the clip state, and a hand on the answer. */
@@ -201,7 +196,8 @@ test('a death on land: the ride, THEN the clip, then the bang, then the boots', 
       damage: LAND_DEATH_DAMAGE,
       reach: blastReach(LAND_DEATH_RANGE),
       effect: DEATH_EFFECT,
-      force: LAND_DEATH_FORCE
+      force: LAND_DEATH_FORCE,
+      quiet: true
     }
   ])
   // The picture carries the DEATH's own effect id — 0x56, whose parameter row
@@ -272,7 +268,8 @@ test('an overkill skips the CLIP — and its bang is wider and weaker', { tag: '
       damage: WET_DEATH_DAMAGE,
       reach: blastReach(WET_DEATH_RANGE),
       effect: DEATH_EFFECT,
-      force: WET_DEATH_FORCE
+      force: WET_DEATH_FORCE,
+      quiet: true
     }
   ])
   expect(pig.gone).toBe(true)
@@ -334,7 +331,8 @@ test('a death in the water lies still WHILE the clip plays and goes off under th
       damage: WET_DEATH_DAMAGE,
       reach: blastReach(WET_DEATH_RANGE),
       effect: WET_DEATH_EFFECT,
-      force: WET_DEATH_FORCE
+      force: WET_DEATH_FORCE,
+      quiet: true
     }
   ])
   expect(pig.gone).toBe(true)
@@ -495,7 +493,7 @@ test('a pig that dies in the wet of the swamp BURNS: its own blast, not the spla
   expect(death.events.map((one) => one.kind)).toEqual(['dying', 'blasted', 'streamersThrown', 'remains'])
   // exe: damage/remains.md, 0x468967 (table 0x468B78), the blast at 0x4689A3 —
   // id 0x42, range 0x800, force 0xFA0, damage 0x500.
-  expect(death.charges).toEqual([{ damage: 0x500, reach: blastReach(0x800), effect: 0x42, force: 0xfa0 }])
+  expect(death.charges).toEqual([{ damage: 0x500, reach: blastReach(0x800), effect: 0x42, force: 0xfa0, quiet: true }])
   expect(death.events[1]).toMatchObject({ kind: 'blasted', effect: SWAMP_DEATH_EFFECT })
   // exe: damage/remains.md, 0x4689DD — then effect 0x03, the streamers, at the
   // same point P (effects/streamers.md).
@@ -726,7 +724,7 @@ test('a pig that dies on the dry half of a swamp tile takes the land death', { t
   death.finish()
   // exe: damage/remains.md, 0x46FB84 → kind 0, the arm at 0x4688AD: id 0x56,
   // range 0x400, force 0xCB2, damage 0xA00.
-  expect(death.charges).toEqual([{ damage: 0xa00, reach: blastReach(0x400), effect: 0x56, force: 0xcb2 }])
+  expect(death.charges).toEqual([{ damage: 0xa00, reach: blastReach(0x400), effect: 0x56, force: 0xcb2, quiet: true }])
   // …and no streamers: effect 0x03 is kind 2's alone (exe: damage/remains.md, 0x4689DD).
   expect(death.events.map((one) => one.kind)).not.toContain('streamersThrown')
 })
@@ -736,32 +734,27 @@ test('a pig that dies in open water still takes the wet death', { tag: '@nodata'
   death.finish()
   // exe: damage/remains.md, 0x46FB1C → kind 1, the arm at 0x468927: id 0x5B,
   // range 0x800, force 0xA28, damage 0x500.
-  expect(death.charges).toEqual([{ damage: 0x500, reach: blastReach(0x800), effect: 0x5b, force: 0xa28 }])
+  expect(death.charges).toEqual([{ damage: 0x500, reach: blastReach(0x800), effect: 0x5b, force: 0xa28, quiet: true }])
   expect(death.events.map((one) => one.kind)).not.toContain('streamersThrown')
 })
 
-test('the swamp death is heard as a flame and a squeal, and no bang', { tag: '@nodata' }, () => {
-  const played: { name: string; gain: number; rate: number }[] = []
-  const bank: Bank = {
-    ...SILENT,
-    play: (name, options) => void played.push({ name, gain: options?.gain ?? 1, rate: options?.rate ?? 1 })
+test('R3 every death’s blast is QUIET, and its `remains` carries the kind that makes the noise', { tag: '@nodata' }, () => {
+  // exe: anim/moment-sounds.md § The boots — each arm of 0x4680E0 plays its
+  // own sounds (0x4688B2, 0x46894B, 0x468A01, 0x468A86, the shared 0x468AA3)
+  // and the effect it raises plays none; unit/momentSounds.spec.ts hears them.
+  for (const kind of [DeathKind.Land, DeathKind.Water, DeathKind.Swamp, DeathKind.Gibbed]) {
+    expect(DEATH_CHARGES[kind].quiet, `kind ${kind}`).toBe(true)
   }
-  createBattleAudio(() => bank).listen({
-    kind: 'blasted',
-    at: { x: 0, y: 0, z: 0 },
-    effect: SWAMP_DEATH_EFFECT,
-    radius: SWAMP_DEATH_RANGE,
-    force: SWAMP_DEATH_FORCE
-  })
-  expect(played).toHaveLength(2)
-  // exe: damage/remains.md, 0x468A01 — Sound::Play(37 L_FLAME, 100, 110).
-  expect(played[0]).toEqual({ name: 'L_FLAME', gain: 1, rate: 1.1 })
-  // exe: damage/remains.md, 0x468AA3 — 89 + (rand & 1), P_SQUEA1 or P_SQUEA2, at 90, 120.
-  expect(['P_SQUEA1', 'P_SQUEA2']).toContain(played[1].name)
-  expect(played[1].gain).toBeCloseTo(0.9, 6)
-  expect(played[1].rate).toBeCloseTo(1.2, 6)
-  // …and the kind-2 arm plays no E_1 (0x468967..0x468AA3): no bang of its own.
-  expect(played.map((one) => one.name)).not.toContain('E_1')
+  const land = dieOn(watered(SWAMP), pigAt(256, 0, -500))
+  land.finish()
+  expect(remainsOf(land.events).death).toBe(DeathKind.Land)
+  expect(land.events.find((one) => one.kind === 'blasted')).toMatchObject({ quiet: true })
+  const water = dieOn(watered(OPEN_WATER), pigAt(256, 0, 1500))
+  water.finish()
+  expect(remainsOf(water.events).death).toBe(DeathKind.Water)
+  const swamp = dieOn(watered(SWAMP), pigAt(256, 0, 1500))
+  swamp.finish()
+  expect(remainsOf(swamp.events).death).toBe(DeathKind.Swamp)
 })
 
 /** The `remains` a death ended with. */
@@ -839,7 +832,7 @@ test('R1 a crushed pig dies the swamp’s death at once, on any ground, and leav
   expect(events.map((one) => one.kind)).toEqual(['blasted', 'streamersThrown', 'remains'])
   // exe: damage/remains.md, 0x4689A3 — kind 2's blast: id 0x42, range 0x800,
   // force 0xFA0, damage 0x500.
-  expect(bang.charges).toEqual([{ damage: 0x500, reach: blastReach(0x800), effect: 0x42, force: 0xfa0 }])
+  expect(bang.charges).toEqual([{ damage: 0x500, reach: blastReach(0x800), effect: 0x42, force: 0xfa0, quiet: true }])
   // exe: damage/remains.md, 0x4689DD — effect 0x03, the streamers, at the same
   // point, the body's own (0x46824B).
   const [blasted, streamers] = [events[0], events[1]]
