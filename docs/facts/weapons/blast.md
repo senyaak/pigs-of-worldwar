@@ -54,8 +54,17 @@
   hulls and every projectile the sweep reaches are gated alike (`lib/game/blastSight.ts`,
   `lib/game/blast.ts`, `lib/game/blastSweep.ts`); the boxes are the collision world's,
   the shapes the remake gives them.
-- `[gap]` **A sphere does not cut a blast's line yet.** A grenade lying about (the
-  sphere kinds 23..32, 37, 45) is asked through the sphere slot 0x408FC0, which
-  normalises the line with the table inverse root 0x417E90 — a defect that leaves rays
-  within a few units of its centre uncut (`weapons/fire/blast-sight-rays.md` § What each
-  shape answers). The blast's world does not carry the lobs, so no sphere is asked.
+- `[exe]` **A grenade lying about or in the air cuts a blast's line, erratically.**
+  Every projectile whose collider is a ball of 64 — the grenades, the gas canisters,
+  the medicine ball (kinds 23..32, 37) and the pillbox's flame round (45) — is in the
+  blast's list when it is nearer than the two radii together, and is asked through the
+  sphere's slot 0x408FC0 whatever its owner's `[+0x29]` (0x40A19C, 0x40A231;
+  `weapons/fire/blast-sight-rays.md` § What each shape answers). Never the fire-rain
+  droplets or the bomblet (`[body+0x44] & 2`), one the water doused, or the one going
+  off: the world step deletes a projectile in the pass that runs its `Detonate`
+  (0x4A8985..0x4A899F), before its blast sweeps (`effects/child-first-update.md`). The
+  slot normalises the line with the table root 0x417E90, so a ball is blind at its
+  centre, shrinks to a ring or swells past its rim with the line's length, and from
+  about 750 along cuts nothing for some lengths (`movement/sphere-point.md`; a defect,
+  [../exe-fixes.md](../exe-fixes.md)). `lib/game/spherePoint.ts`,
+  `lib/game/blastSight.ts`, the lobs' and the rounds' `spheres`.

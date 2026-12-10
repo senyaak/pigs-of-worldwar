@@ -35,8 +35,10 @@ import type { CrateContact } from './bodyTouch'
 import { laidBirth, stillsOnTouch } from './laidCharge'
 import { dropletBodies, dropletMeets, touchesDroplet } from './droplet'
 import type { ScorchWorld } from './droplet'
+import { sightSphere } from './blastSweep'
 import type { Sweep } from './blastSweep'
-import { shoveLob } from './shellShove'
+import type { SightSphere } from './blastSight'
+import { bodyCentre, shoveLob } from './shellShove'
 import type { Lob, Lobbed } from './grenade'
 import { createShotChain } from './shotChain'
 import { burst, mend } from './blast'
@@ -177,6 +179,26 @@ export interface Lobs {
    * comes down (`layDown`). */
   blasted(sweep: Sweep): void
   /**
+   * The balls among them that can cut a blast's sight line
+   * (lib/game/blastSight.ts): every grenade, gas canister and medicine ball
+   * in the air or lying about, its sphere where its body is
+   * (lib/game/blastSweep.ts, `sightSphere`).
+   *
+   * Not one the water doused, which is out of the physics while it sinks
+   * (bit 0 of `[body+0x44]`, 0x437D57..0x437D60; the sweep's candidates skip
+   * it, 0x406A3F). And not one going off: the world step runs a projectile's
+   * `Detonate`, which makes its blast, and deletes it in the same pass
+   * (0x4A8985..0x4A899F, `weapons/fire/explosion-in-destructor.md`), its body
+   * going with it through the base destructor 0x45E060 (0x4327BC,
+   * `weapons/projectile-destructor.md`; `objects/vehicle-wreck.md` § The
+   * destructor); the blast is a new object appended to the world's list and
+   * sweeps at its own first update, later in the walk
+   * (`effects/child-first-update.md`, 0x48A579). So a grenade never hides
+   * anything from its own blast, nor do the shots one press sets off together
+   * from each other's.
+   */
+  spheres(): SightSphere[]
+  /**
    * `pig`'s second FIRE press: set off the shot it last fired and those
    * chained behind it, now.
    *
@@ -293,6 +315,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   let named = 0
   /** The one `head()` answers with (see the interface). */
   let tracked: Lobbed | null = null
+  /** The ones going off now, out of the world before their blasts sweep
+   * (`spheres`); each leaves the set as it ends. */
+  const going = new Set<Lobbed>()
   /**
    * The SUPER AIRBURST's mark, the exe's `[0x51BAB8]` (lib/game/grenade.ts,
    * `marks`). Nothing in the exe resets it; here it lives as long as the
@@ -329,6 +354,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     const handsOn = shot.doused || (row !== null && !CLEARS_SEAT.has(row.kind))
     chain.retire(shot, shot.owner, handsOn)
     struck.delete(shot)
+    going.delete(shot)
   }
   /** `shot` is gone: whoever it made takes its seat — `born` is where they
    * begin in `flying` — else the newest left, else nobody. */
@@ -339,6 +365,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
 
   /** Everything within reach takes its share (lib/game/blast.ts). */
   const detonate = (shot: Lobbed): void => {
+    going.add(shot)
     const row = lobOf(shot.skill)
     // No row and there is nothing to announce either: a lob without one cannot
     // have been thrown in the first place (`throwOne` refuses).
@@ -928,6 +955,20 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // and is spliced out right after: a push on it moves nothing.
       for (const shot of flying) shoveLob(sweep, shot, world.sight)
     },
+    spheres() {
+      const out: SightSphere[] = []
+      for (const shot of flying) {
+        if (shot.doused || going.has(shot)) continue
+        const row = lobOf(shot.skill)
+        if (row === null) {
+          console.warn(`lobs: a live shot of skill ${shot.skill} has no row`)
+          continue
+        }
+        const ball = sightSphere(row.kind, bodyCentre(shot, row.kind), shot)
+        if (ball !== null) out.push(ball)
+      }
+      return out
+    },
     detonateNow(pig) {
       // The press reaches the pig's parked shot and the run chained behind it,
       // all of it gathered before any goes off — the exe sets each one's state
@@ -955,6 +996,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         // frames does nothing to it and passes nothing on down its chain.
         return row.handDetonate && armed(shot, row)
       })
+      // All of them are out of the world before any of their blasts sweeps
+      // (`spheres`).
+      for (const shot of reached) going.add(shot)
       for (const shot of reached) {
         const i = flying.indexOf(shot)
         if (i < 0) {
@@ -979,6 +1023,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     clear() {
       flying.length = 0
       tracked = null
+      going.clear()
       down.clear()
       struck.clear()
       chain.clear()

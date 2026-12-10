@@ -654,10 +654,12 @@ export function createEngine(parts: EngineParts): Engine {
   // rather than the sky's (lib/game/tumble.ts, `hurlVelocity`).
   const groundNormal = (x: number, z: number): { x: number; y: number; z: number } =>
     query.normal(x, z)
-  /** …and what hides a body from a blast's two sight lines: the ground and the
-   * collision world's live boxes, less the props that never cut one
-   * (lib/game/blastSight.ts). */
-  const sight = sightWorld(query, obstacles, objects)
+  /** …and what hides a body from a blast's two sight lines: the ground, the
+   * collision world's live boxes, less the props that never cut one, and the
+   * balls in the air or lying about (lib/game/blastSight.ts). The lobs and the
+   * rounds are built below and a blast only goes off inside a step, by which
+   * time they exist. */
+  const sight = sightWorld(query, obstacles, objects, () => [...grenades.spheres(), ...shots.spheres()])
   const fling = (pig: Pig, velocity: Velocity, ejected?: boolean, struck?: boolean): void =>
     battle.fling(pig, velocity, ejected, struck)
   /** …and the SPIN a blast gives a pig it throws (lib/game/spin.ts): its sign off
