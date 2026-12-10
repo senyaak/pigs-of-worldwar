@@ -1,5 +1,5 @@
 // The source text of the repo's own TypeScript and JavaScript, for the guards
-// that read it (scripts/catches.mjs).
+// that read it (scripts/catches.mjs, scripts/listings.mjs).
 //
 // TypeScript 7 ships no parser to a script, so a guard blanks strings,
 // comments and regex literals here and reads what is left, or reads the
