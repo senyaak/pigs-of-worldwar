@@ -121,8 +121,8 @@ up is followed by the next in the list (`lib/game/plan.ts`,
 out (`lib/game/buildingPrice.ts`, `lib/game/vehiclePrice.ts`,
 `lib/game/boardArm.ts`), and so is getting out (`lib/game/leavePrice.ts`,
 `lib/game/leaveArm.ts`, `lib/game/leaveWalk.ts`). The special
-kit waits for its price
-([#567](https://github.com/senyaak/pigs-of-worldwar/issues/567)).
+kit is priced (`lib/game/specialPrice.ts`) and waits for its arms
+([computer-plan.md](facts/computer-plan.md) § The price of the special kit).
 
 The brain's own price list — one currency, the HP differential, the firing
 mark searched for round the target, the crate as an errand, the march — is
