@@ -4,12 +4,22 @@
 // `objects/airship-camera.md` (the disasm repo): the sender 0x470430 seats
 // the camera (0x4705AB..0x47064E) on the airship in mode 1 (0x4705D1,
 // 0x4705E0); 58's cargo arm hands it the third bomb (0x49B5E1..0x49B616); that
-// bomb's destructor puts it on the burst in mode 2 (0x4341A5..0x434221).
-// `objects/airship.md`: 57's cargo arm hands it the pig in mode 0x0A
-// (0x49B1B6..0x49B1C5). lib/game/strikeCamera.ts, lib/game/airships.ts.
+// bomb's destructor puts it on a marker at the burst in mode 2
+// (0x4341A5..0x434221), and a bomb the water took does the same at the end of
+// its sink (§ When the third bomb comes down on water); mode 2 is
+// lib/game/blastCamera.ts. `objects/airship.md`: 57's cargo arm hands it the
+// pig in mode 0x0A (0x49B1B6..0x49B1C5). lib/game/strikeCamera.ts,
+// lib/game/airships.ts.
 
 import { test, expect } from '@playwright/test'
 
+import { TILE_WATER } from '../src/lib/formats/pmg'
+import type { TerrainTile } from '../src/lib/formats/pmg'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { createBlastCamera } from '../src/lib/game/blastCamera'
+import type { BlastCamera } from '../src/lib/game/blastCamera'
+import { MARKER_REACH } from '../src/lib/game/blastView'
+import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { STEP_SECONDS } from '../src/lib/game/engine'
@@ -21,6 +31,8 @@ import type { Lobbed } from '../src/lib/game/grenade'
 import { createLobs } from '../src/lib/game/lobs'
 import type { Lobs } from '../src/lib/game/lobs'
 import { ObstacleField } from '../src/lib/game/obstacles'
+import type { Point } from '../src/lib/game/pose'
+import { STILL_STICK } from '../src/lib/game/stick'
 import {
   SEAT_RANGE,
   StrikeLook,
@@ -29,7 +41,8 @@ import {
   strikeShot
 } from '../src/lib/game/strikeCamera'
 import type { StrikeCamera } from '../src/lib/game/strikeCamera'
-import { along } from '../src/lib/game/targetView'
+import { along, bearingPitch, ftol } from '../src/lib/game/targetView'
+import { SINK_FRAMES, SINK_STEP } from '../src/lib/game/waterSink'
 import { terrain } from './fixture'
 
 /** Which bomb of 58's five the camera goes down with: `[veh+0x14C] == 2`
@@ -49,35 +62,63 @@ const pigAt = (x: number, z: number): Pig => {
   return game.players[0].pigs[0]
 }
 
-/** A battle of lobs on the flat ground with nobody in it, an airship sender
- * whose bombs go into it, and the camera between them. */
-const strike = (): { lobs: Lobs; airships: Airships; camera: StrikeCamera; released: Pig[] } => {
+/** What the strike camera handed mode 2: a marker, from where it stood. */
+interface Marked {
+  eye: Point
+  at: Point
+}
+
+interface Strike {
+  lobs: Lobs
+  airships: Airships
+  camera: StrikeCamera
+  released: Pig[]
+  events: BattleEvent[]
+  markers: Marked[]
+}
+
+/** A battle of lobs on the flat ground with nobody in it — its tiles
+ * `tile`'s — an airship sender whose bombs go into it, and the camera between
+ * them; what it hands mode 2 is kept, and passed on to `blast` when given. */
+const strike = (
+  tile: (x: number, z: number) => Partial<TerrainTile> = () => ({}),
+  blast: Pick<BlastCamera, 'marker'> | null = null
+): Strike => {
+  const events: BattleEvent[] = []
   const lobs = createLobs(
     {
       pigs: () => [],
       targets: [],
       present: () => true,
       training: false,
-      query: field,
+      query: terrain(() => 0, tile),
       obstacles: new ObstacleField([]),
       mines: { tread: () => false } as never,
       pose: { boneToWorld: () => null },
       random: () => 0
     },
-    () => {}
+    (event) => events.push(event)
   )
-  const camera = createStrikeCamera()
+  const markers: Marked[] = []
+  const camera = createStrikeCamera({
+    blast: {
+      marker: (eye, at) => {
+        markers.push({ eye: { ...eye }, at: { ...at } })
+        if (blast !== null) blast.marker(eye, at)
+      }
+    }
+  })
   const released: Pig[] = []
   const airships = createAirships(
     { ceiling, lobs, camera, release: (pig) => released.push(pig) },
     () => {}
   )
-  return { lobs, airships, camera, released }
+  return { lobs, airships, camera, released, events, markers }
 }
 
 /** One engine step of everything, in the engine's order: the lobs, the
  * airships, then the camera (lib/game/engine.ts). */
-const step = ({ lobs, airships, camera }: ReturnType<typeof strike>): void => {
+const step = ({ lobs, airships, camera }: Strike): void => {
   lobs.update(STEP_SECONDS)
   airships.update(STEP_SECONDS)
   camera.update(lobs)
@@ -147,34 +188,91 @@ test.describe('the third bomb', () => {
     expect(Math.abs(bombs[2].vx) + Math.abs(bombs[2].vz)).toBeLessThan(1e-6)
   })
 
-  test('at its burst the camera holds on the point it went off at', { tag: '@nodata' }, () => {
+  test('R2: at its burst the camera goes to mode 2 on a marker there, from the seat', { tag: '@nodata' }, () => {
     const world = strike()
     world.airships.launch(target, 0, Cargo.Bombs)
     const seat = seatOf(target, 0, ceiling)
-    let last: { x: number; y: number; z: number } | null = null
-    for (let n = 0; n < 8000; n++) {
+    let riding: Lobbed | null = null
+    for (let n = 0; n < 8000 && world.markers.length === 0; n++) {
       step(world)
       const view = world.camera.view()
-      if (view?.look === StrikeLook.Bomb) {
-        const bomb = world.lobs.all().find((one) => one.id === view.bomb)
-        if (bomb) last = { x: bomb.x, y: bomb.y, z: bomb.z }
-      }
-      if (view?.look === StrikeLook.Burst) break
+      if (view?.look === StrikeLook.Bomb) riding = world.lobs.all().find((one) => one.id === view.bomb) ?? riding
     }
-    const view = world.camera.view()
-    // exe: 0x4341A5..0x434221 — the bomb the camera is on, bursting, puts it
-    // on a marker at the bomb's own point in mode 2; with no pig moving mode
-    // 2 writes back where it stands (0x4A166D, 0x4A1986..0x4A19D0).
-    expect(view?.look).toBe(StrikeLook.Burst)
-    if (view?.look !== StrikeLook.Burst || last === null) throw new Error('no burst seen')
-    expect(view.seat).toEqual(seat)
+    if (riding === null) throw new Error('the camera never rode the bomb')
+    // exe: objects/airship-camera.md, 0x4341A5..0x434221 — the bomb the camera
+    // is on, bursting, puts it on a marker at the bomb's own point (0x434212)
+    // in mode 2 (0x434221); the camera stands where mode 1 left it, the seat.
+    expect(world.markers).toEqual([{ eye: seat, at: { x: riding.x, y: riding.y, z: riding.z } }])
     // On the ground under the airship, which stopped over the target.
-    expect(Math.abs(view.at.y)).toBeLessThan(200)
-    expect(Math.hypot(view.at.x - target.x, view.at.z - target.z)).toBeLessThan(0x88 + 1)
+    const [{ at }] = world.markers
+    expect(Math.abs(at.y)).toBeLessThan(200)
+    expect(Math.hypot(at.x - target.x, at.z - target.z)).toBeLessThan(0x88 + 1)
+    // The strike has let the camera go: mode 2 has it.
+    expect(world.camera.view()).toBeNull()
     // …and the other two bombs, still to burst, take nothing (0x4341A5: only
     // the bomb the camera is on).
     for (let n = 0; n < 4000 && world.lobs.all().length > 0; n++) step(world)
-    expect(world.camera.view()).toEqual(view)
+    expect(world.markers).toHaveLength(1)
+    expect(world.camera.view()).toBeNull()
+  })
+
+  test('R2: mode 2 holds on the burst while nothing moves, then swings onto the thrown pig', { tag: '@nodata' }, () => {
+    const game = new Game({
+      players: [{ name: 'A', pigNames: ['one'] }],
+      spawns: [{ x: target.x + 3000, z: target.z + 1500, heading: 0, pigClass: 14 }]
+    })
+    const [thrown] = game.players[0].pigs
+    let aloft = false
+    const blast = createBlastCamera({
+      pigs: () => [thrown],
+      height: () => 0,
+      surface: () => 0,
+      aloft: () => aloft,
+      motion: () => (aloft ? { vx: 600, vy: -900, vz: 0 } : { vx: 0, vy: 0, vz: 0 }),
+      walkingHome: () => false,
+      inside: () => false
+    })
+    const world = strike(() => ({}), blast)
+    world.airships.launch(target, 0x300, Cargo.Bombs)
+    for (let n = 0; n < 8000 && world.markers.length === 0; n++) step(world)
+    const [{ eye, at }] = world.markers
+    const opened = blast.pose()
+    if (opened === null) throw new Error('mode 2 did not open')
+    // exe: objects/airship-camera.md § Mode 1 — the camera stands at the seat
+    // and turns on its subject every frame: 0x44E8E0 on the two positions as
+    // words (0x4A11E9..0x4A12F6), written by the camera's setter vtable +0x48
+    // = 0x4A0220 into `[cam+0x88]`/`[cam+0x8C]`, which mode 2 reads
+    // (weapons/fire/follow-camera.md, 0x4A139B, 0x4A13A1). Height up here.
+    const up = (p: Point): Point => ({ x: ftol(p.x), y: ftol(-p.y), z: ftol(p.z) })
+    expect(opened.camera).toEqual(up(eye))
+    expect({ yaw: opened.yaw, pitch: opened.pitch }).toEqual(bearingPitch(up(eye), up(at)))
+    // exe: 0x4A166D — nothing moving, the handler returns once its latch is
+    // up: the camera stays at the seat, looking at the burst.
+    const still = { sighting: false, walk: 0, turn: 0, walkKeys: false, stick: STILL_STICK }
+    blast.update(1, still)
+    expect(blast.pose()).toEqual(opened)
+    // exe: 0x4A0250 — the pig the blast threw, its body awake and moving, is
+    // picked and the view swings onto it a sixth of the gap a frame
+    // (0x4A1764..0x4A1846).
+    aloft = true
+    for (let k = 0; k < 50; k++) {
+      thrown.position.x += 24
+      thrown.position.y -= 36
+      blast.update(FRAME_SECONDS, still)
+    }
+    const swung = blast.pose()
+    if (swung === null) throw new Error('mode 2 let go')
+    const toPig = bearingPitch(up(eye), { x: thrown.position.x, y: -thrown.position.y, z: thrown.position.z }).yaw
+    const off = (yaw: number): number => Math.abs((((yaw - toPig) % 4096) + 6144) % 4096 - 2048)
+    expect(off(swung.yaw)).toBeLessThan(off(opened.yaw))
+    expect(off(swung.yaw)).toBeLessThan(0x40)
+  })
+
+  test('R2: the marker\'s probe reaches row 2\'s 7500', { tag: '@nodata' }, () => {
+    // exe: objects/airship-camera.md, mode 2's row 0x4D9534 = 7500; SetSubject
+    // zeroes `[cam+0x7A]` for the marker (0x49ED5C) and nothing sets it before
+    // SetMode(2, 0) (weapons/fire/shockwave-camera.md § The probe reaches 7500).
+    expect(MARKER_REACH).toBe(7500)
   })
 
   test('the third is not followed once the camera is off this airship', { tag: '@nodata' }, () => {
@@ -191,19 +289,47 @@ test.describe('the third bomb', () => {
     expect(world.camera.view()).toEqual({ look: StrikeLook.Ship, seat: seatOf({ x: -9000, y: 0, z: 9000 }, 0x800, ceiling), ship: 1 })
   })
 
-  test('a third bomb the water takes hands the camera on as a burst does', { tag: '@nodata' }, () => {
-    const camera = createStrikeCamera()
-    camera.seat(0, target, 0, ceiling)
-    const bomb = { id: 7, x: 1, y: 2, z: 3, doused: true } as Lobbed
-    camera.bombAway(0, bomb)
-    camera.update({ all: () => [], heir: () => null })
-    // exe: 0x4328C9 — a doused shot leaves the destructor through the quiet
-    // flag's test to its common tail, 0x4357F9..0x435886: the camera on this
-    // shot and not in mode 2, with the gate set at 0x4327FE that only the
-    // arms moving the camera themselves clear (the kind-2 arm at 0x434226),
-    // it puts a marker at the shot's place as the subject (0x435878) in mode
-    // 2 (0x435886) — the burst's own view (senyaak/pigs-disasm#267).
-    expect(camera.view()).toEqual({ look: StrikeLook.Burst, seat: seatOf(target, 0, ceiling), at: { x: 1, y: 2, z: 3 } })
+  test('R4: over water the third is doused, the camera turns down after it as it sinks, then mode 2 on where it sank', { tag: '@nodata' }, () => {
+    // Water on the tiles round the target alone: the bombs fanned ahead and
+    // behind come down on dry ground and burst.
+    const near = (x: number, z: number): boolean => Math.abs(x - target.x) < 600 && Math.abs(z - target.z) < 600
+    const world = strike((x, z) => (near(x, z) ? { type: TILE_WATER | 4 } : {}))
+    world.airships.launch(target, 0, Cargo.Bombs)
+    const seat = seatOf(target, 0, ceiling)
+    let third: Lobbed | null = null
+    let touch: number | null = null
+    const sunk: number[] = []
+    let burstsWhileSinking = 0
+    for (let n = 0; n < 8000 && world.markers.length === 0; n++) {
+      const heard = world.events.length
+      step(world)
+      const view = world.camera.view()
+      if (view?.look === StrikeLook.Bomb) third = world.lobs.all().find((one) => one.id === view.bomb) ?? third
+      if (third === null || !third.doused || world.markers.length > 0) continue
+      touch ??= third.y
+      // exe: objects/airship-camera.md § When the third bomb comes down on
+      // water — the douse touches no camera for kind 2 (0x437D69, 0x437D8C):
+      // mode 1 stays on the bomb, and the handler reads the body the sink
+      // lowers (0x4A1254..0x4A12D7, 0x435FC5).
+      expect(view).toEqual({ look: StrikeLook.Bomb, seat, bomb: third.id })
+      if (sunk[sunk.length - 1] !== third.y) sunk.push(third.y)
+      // exe: 0x4341A5, 0x435814 — another bomb bursting is not the subject,
+      // and takes nothing.
+      burstsWhileSinking += world.events.slice(heard).filter((event) => event.kind === 'blasted').length
+    }
+    if (third === null || touch === null) throw new Error('the third bomb was not doused')
+    // exe: 0x437C92 — straight down it plunges, class 0, and is doused
+    // whatever its speed, never skimmed.
+    expect(world.events.filter((event) => event.kind === 'skimmed')).toHaveLength(0)
+    // exe: weapons/fire/water-douse.md — 0x20 a frame (0x435FCA) for 0x19
+    // frames (0x437D3B); the 25th step's frame ends it, so the camera saw 25
+    // heights, the touch and 24 steps down.
+    expect(sunk.map((y) => y - touch)).toEqual(Array.from({ length: SINK_FRAMES }, (_, k) => k * SINK_STEP))
+    expect(burstsWhileSinking).toBeGreaterThan(0)
+    // exe: 0x4357F9..0x435886 — at the sink's end the common tail puts the
+    // marker where the body is, SINK_FRAMES steps under the touch, in mode 2.
+    expect(world.markers).toEqual([{ eye: seat, at: { x: third.x, y: touch + SINK_FRAMES * SINK_STEP, z: third.z } }])
+    expect(world.camera.view()).toBeNull()
   })
 })
 
@@ -226,7 +352,7 @@ test.describe('57 SPECIAL OPS', () => {
 })
 
 test('the turn handed over, the camera is the turn\'s again', { tag: '@nodata' }, () => {
-  const camera = createStrikeCamera()
+  const camera = createStrikeCamera({ blast: { marker: () => {} } })
   camera.seat(0, target, 0, ceiling)
   // exe: objects/airship-camera.md § When it hands back — the pass 0x497760
   // at the end of mode 13's wait moves the camera on.
@@ -235,7 +361,7 @@ test('the turn handed over, the camera is the turn\'s again', { tag: '@nodata' }
 })
 
 test('a snapshot\'s copy is data: the live camera moving does not move it', { tag: '@nodata' }, () => {
-  const camera = createStrikeCamera()
+  const camera = createStrikeCamera({ blast: { marker: () => {} } })
   camera.seat(0, target, 0, ceiling)
   const shot = strikeShot(camera.view())
   camera.clear()

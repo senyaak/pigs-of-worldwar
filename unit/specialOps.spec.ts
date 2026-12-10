@@ -159,7 +159,7 @@ test.describe('the airlift', () => {
       {
         ceiling,
         lobs: { drop: () => null },
-        camera: createStrikeCamera(),
+        camera: createStrikeCamera({ blast: { marker: () => {} } }),
         release: (pig, at, heading) => released.push({ pig, at, heading })
       },
       (event) => events.push(event)
@@ -249,7 +249,7 @@ test.describe('the drop', () => {
     const hero = pigAt(0, 0)
     const falls: { at: Point; heading: number }[] = []
     const airships = createAirships(
-      { ceiling, lobs: { drop: () => null }, camera: createStrikeCamera(), release: (_pig, at, heading) => falls.push({ at, heading }) },
+      { ceiling, lobs: { drop: () => null }, camera: createStrikeCamera({ blast: { marker: () => {} } }), release: (_pig, at, heading) => falls.push({ at, heading }) },
       () => {}
     )
     airships.airlift(target, 0x123, hero)
