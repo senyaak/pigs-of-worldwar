@@ -218,7 +218,8 @@ test('…but WATER takes what cannot skip: it sinks, and nothing goes off', () =
 
   expect(heard.some((one) => one.kind === 'doused'), 'it did not go in').toBe(true)
   expect(heard.filter((one) => one.kind === 'blasted'), 'it went off in the water').toHaveLength(0)
-  expect(lobs.live(), 'a sinking rocket is not live').toBe(0)
+  // …and it is gone once its 25 sink frames have run (0x435F8E..0x435FF0).
+  expect(lobs.live(), 'it is still sinking').toBe(0)
 })
 
 test('IN THE APP: it is fired with the gauge, and the rocket flattens a dummy', async ({ app }) => {
