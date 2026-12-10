@@ -14,6 +14,7 @@
 // brain only ever says what it WANTS.
 
 import type { BUILDING_DOOR, VEHICLE_DOOR } from './boardArm'
+import type { FireAim } from './fireStep'
 import type { Pig } from './game'
 import type { Building } from './indoors'
 import type { MountClass } from './mounts'
@@ -80,15 +81,21 @@ export type Order =
   /** Turn on the spot to face a heading, radians in the engine's own frame
    * (0 is +z, positive toward +x — lib/game/movement.ts). */
   | { kind: 'turnTo'; heading: number }
-  /** Pitch the weapon to an angle, in aim units (lib/game/aim.ts, 4096 a
-   * turn, +1023..-1023). Finishes `blocked` when the clamp refuses it. */
-  | { kind: 'aimTo'; angle: number }
-  /** Press fire; for a gauge weapon hold until it reads `charge` (0..1) and
-   * let go. A gun answers the press itself, so `charge` is optional and
-   * means nothing to one. Firing SKIP TURN is the pass, and firing over a
-   * grenade ALREADY IN THE AIR is the hand-detonator — both the player's
-   * own roads (lib/game/battle.ts). */
-  | { kind: 'fire'; charge?: number }
+  /**
+   * **The computer's fire** (lib/game/fireStep.ts; `ai/fire.md`): once an exe
+   * frame the input word of 0x448A60 for this aim — the turn keys onto the
+   * bearing, the weapon taken facing, the second's wait when `wait`, the aim
+   * keys onto the pitch, then FIRE, held until the gauge is within 79 of the
+   * charge for an aimed weapon. Done when the shot is away or let go; never
+   * done while the bearing or the pitch is out of reach, which the turn's
+   * clock ends.
+   */
+  | { kind: 'shoot'; aim: FireAim; wait: boolean }
+  /** Press fire and let go: a SKIP TURN, a blow, a laid charge, a
+   * hand-detonation — none of them charges a gauge. Firing SKIP TURN is the
+   * pass, and firing over a grenade ALREADY IN THE AIR is the
+   * hand-detonator — both the player's own roads (lib/game/battle.ts). */
+  | { kind: 'fire' }
   /** Nothing THIS beat — the brain is watching something develop (a thrown
    * grenade rolling home) and wants asking again after the seat's mull.
    * Tactical, not theatre: the wait has a subject. */
