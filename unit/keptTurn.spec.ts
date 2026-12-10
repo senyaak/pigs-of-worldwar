@@ -26,7 +26,8 @@ import { rideBeat } from '../src/lib/game/battle/ride'
 import { createState } from '../src/lib/game/battle/state'
 import { steerCanopy } from '../src/lib/game/battle/steer'
 import { clockBeat, spentBeat, walkAwayBeat } from '../src/lib/game/battle/turnEnd'
-import { wadeBeat } from '../src/lib/game/battle/wade'
+import { situationOf } from '../src/lib/game/battle/view'
+import { wadeBeat, walkingAway } from '../src/lib/game/battle/wade'
 import { NO_BODY } from '../src/lib/game/body'
 import { ClockHold } from '../src/lib/game/clockHold'
 import type { Bullets } from '../src/lib/game/bullets'
@@ -186,6 +187,10 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
     numbers: { live: () => 0 },
     airDrops: { falling: () => 0 },
     skipLadder: { used: () => {} },
+    // What the control set's situation asks besides (lib/game/battle/view.ts):
+    // no opening drop, no machine.
+    dropIn: { running: () => false },
+    computerTurn: () => false,
     training: false,
     scoreboard: createScoreboard()
   } as unknown as BattleCore
@@ -194,7 +199,12 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
   let pressed = false
   const step = (): void => {
     // The battle's frame, in lib/game/battle.ts's order, as far as it goes
-    // for one pig and a jetpack.
+    // for one pig and a jetpack: the water first, in every mode.
+    drowning.update(STEP_SECONDS, {
+      acting: pig,
+      walkAway: walkingAway(state),
+      aloft: state.loco.airborne !== null
+    })
     steerCanopy(battle)
     const had =
       walkAwayBeat(battle, STEP_SECONDS) ||
@@ -395,4 +405,63 @@ test('R4 …and with none left the back stays empty and 50 is put away', { tag: 
   expect(one.jetpack.worn(one.pig)).toBe(false)
   expect(one.pig.holding).toBeNull()
   expect(one.core.state.spent).toBe(false)
+})
+
+test('#519 R1 WHEN a ridden pack is doused THEN its pilot is handed back the moment it lands in the water', { tag: '@nodata' }, () => {
+  const one = scene(lake(), 2)
+  one.press()
+  one.until(() => one.heard.some((event) => event.kind === 'pilotDoused'))
+  // exe: weapons/jetpack-doused.md, 0x437CCE — a pack meeting water plunging
+  // is put out: no blast, no end of turn; still mode 13 while the pilot falls.
+  expect(one.heard.some((event) => event.kind === 'pilotThrown')).toBe(false)
+  expect(one.core.state.wade).not.toBeNull()
+  one.until(() => one.core.state.wade === null)
+  // exe: § The turn comes back in the water, 0x4714B4..0x4714E0 → 0x494570 →
+  // 0x494729 — normal mode on the same pig, standing in the water, nobody
+  // walking it out (`Pig::MakeForShore` is mode 13's only, 0x470072).
+  expect(one.core.state.walkAway).toBeNull()
+  expect(one.core.state.spent).toBe(false)
+  expect(one.core.game.currentPig).toBe(one.pig)
+  expect(inWater(one.core.query, one.pig.position.x, one.pig.position.z, one.pig.position.y)).toBe(true)
+  // exe: turns/press-flag.md § The jetpack's pilot, 0x494781..0x4947DD — one
+  // jetpack left: 50 stays in hand, the pack on its back.
+  expect(one.pig.holding).toBe(SKILL.JETPACK)
+  expect(one.jetpack.worn(one.pig)).toBe(true)
+  expect(one.core.state.handRow).toBe(HandRow.Blade)
+  // The pilot stays where it came down: nothing swims it ashore.
+  const at = { x: one.pig.position.x, z: one.pig.position.z }
+  for (let k = 0; k < 120; k++) one.step()
+  expect([one.pig.position.x, one.pig.position.z]).toEqual([at.x, at.z])
+  expect(one.core.state.walkAway).toBeNull()
+})
+
+test('#519 R1 standing in the water, FIRE does nothing and the skill menu stays shut; out of it, FIRE flies again', { tag: '@nodata' }, () => {
+  const one = scene(lake(), 2)
+  one.press()
+  one.until(() => one.heard.some((event) => event.kind === 'pilotDoused'))
+  one.until(() => one.core.state.wade === null)
+  // The doused pack sunk and the shot over.
+  one.until(() => !one.jetpack.live() && !one.attack.busy())
+  expect(one.core.drowning.soaked(one.pig)).toBeGreaterThan(0)
+  // exe: turns/kept-turn.md § The skill menu opens again — 0x468B90 refuses
+  // `[pig+0x384]` above 0 (0x492A29): the input layer reads it off the
+  // situation (input/battleInput.ts).
+  expect(situationOf(one.core).wet).toBe(true)
+  // exe: weapons/fire/may-act.md, 0x467A88 — `Pig::MayAct` refuses the press
+  // while the frames in water are above 0 (asked at 0x493739).
+  one.press()
+  for (let k = 0; k < 60; k++) one.step()
+  expect(one.jetpack.live()).toBe(false)
+  expect(one.attack.busy()).toBe(false)
+  expect(amountOf(one.pig.carrying, SKILL.JETPACK)).toBe(1)
+  // Out of the water — staged: put on the dry shore, as the walk out would.
+  one.pig.position = { x: one.pig.position.x, y: 0, z: 0 }
+  one.step()
+  expect(one.core.drowning.soaked(one.pig)).toBe(0)
+  expect(situationOf(one.core).wet).toBe(false)
+  // exe: turns/kept-turn.md § FIRE again — the pack is on its back, and FIRE
+  // flies it.
+  one.press()
+  one.until(() => phase(one) === PilotPhase.Riding)
+  expect(amountOf(one.pig.carrying, SKILL.JETPACK)).toBe(0)
 })

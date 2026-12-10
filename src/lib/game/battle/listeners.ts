@@ -100,7 +100,8 @@ export const listen = (core: BattleCore): void => {
       // сапоги - а не сразу возвращается к стрелявшему." `[play]` — the exe's
       // own pacing here is not read.
       // **A JETPACK THE WATER PUT OUT KEEPS THE TURN**: no blast and no
-      // `Game::EndTurn` in the douse, and its pilot wades ashore by itself
+      // `Game::EndTurn` in the douse; mode 13 goes on until the pilot lands
+      // in the water, which hands it back to the player there
       // (lib/game/battle/wade.ts, `weapons/jetpack-doused.md`).
       pilotDoused: ({ pig }) => {
         beginWade(core, pig)

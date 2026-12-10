@@ -845,7 +845,11 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * player has no way to do this — a turn ending is not something anybody
        * hurries — so it is here for the specs that are not about the beat, the
        * same as `beginTurn` (lib/game/walkAway.ts). */
-      cutTurnBeat: () => parts.cutTurnBeat()
+      cutTurnBeat: () => parts.cutTurnBeat(),
+      /** Leave this many seconds on the turn clock, so it runs out on its own
+       * — a pig standing in the water has no other way to end its turn, its
+       * SKIP TURN refused like every press (lib/game/battle/firing.ts). */
+      hurryTurn: (seconds: number) => game.hurryTurn(seconds)
     }
   }
 }
