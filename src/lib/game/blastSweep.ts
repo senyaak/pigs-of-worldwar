@@ -37,10 +37,10 @@
 // lib/game/aimError.ts do.
 
 import type { Point } from './pose'
-import { projectileCollider } from './projectileCollider'
+import { isNullPoint, projectileCollider } from './projectileCollider'
 import type { Collider } from './projectileCollider'
 import { hidden } from './blastSight'
-import type { SightWorld } from './blastSight'
+import type { Own, SightSphere, SightWorld } from './blastSight'
 import { toExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import type { Velocity } from './tumble'
@@ -101,6 +101,25 @@ export const colliderCorner = (collider: Collider): number =>
 export const BLAST_PROOF: ReadonlySet<ProjectileKind> = new Set([0, 2, 3, 11, 21, 22, 33, 38, 48, 50])
 
 /**
+ * A projectile of `kind` centred at `centre` as a ball that can cut a blast's
+ * sight line, or null when it cannot: only a collider that is a SPHERE is
+ * asked — a box's owner, a projectile, carries `[obj+0x29]` 0 (0x4321EA) and
+ * is passed over, and the null point never answers (0x4087A0; its collider is
+ * a sphere of 16 only as far as `[shape+0xC]` goes) — and never one
+ * the sweep drops, whose body carries `[body+0x44] & 2` (`BLAST_PROOF`;
+ * 0x406A44, 0x40A182). So the grenades, the gas canisters, the medicine ball
+ * and the pillbox's flame round, each a ball of 64 (0x4322AE, 0x432278), and
+ * not the fire-rain droplets or the bomblet
+ * (`weapons/fire/blast-sight-rays.md` § `[obj+0x29]`, the table's projectile
+ * rows; `movement/sphere-point.md` § What the player sees).
+ */
+export function sightSphere(kind: ProjectileKind, centre: Point, key: SightSphere['key']): SightSphere | null {
+  if (BLAST_PROOF.has(kind) || isNullPoint(kind)) return null
+  const collider = projectileCollider(kind)
+  return 'sphere' in collider ? { key, centre, radius: collider.sphere } : null
+}
+
+/**
  * The sweep over a projectile of `kind` whose body is centred at `centre` and
  * whose own handler does NOT set it off — the 15 ROCKET, the grenades, every
  * kind but the jetpack's pack and the two missiles (`strike` is theirs): the
@@ -109,15 +128,22 @@ export const BLAST_PROOF: ReadonlySet<ProjectileKind> = new Set([0, 2, 3, 11, 21
  * with its kind's own collider) — or reaches it with no push: a gas or
  * healing cloud's phantom neither wakes nor pushes (`pushes`,
  * 0x40A2FA..0x40A30E), so a shell lying still stays still — or hides it from
- * the burst behind what `sight` holds (`hidden`, 0x40A272). The handler does
+ * the burst behind what `sight` holds (`hidden`, 0x40A272), its own ball
+ * `own` never asked about its own line (0x40A16E). The handler does
  * nothing with the contact (0x438462 → 0x438481 → 0x43849B), so the shell
  * flies on along `v + push` (`weapons/projectile-contacts.md` § Meeting a
  * blast).
  */
-export function shove(sweep: Sweep, kind: ProjectileKind, centre: Point, sight?: SightWorld): Velocity | null {
+export function shove(
+  sweep: Sweep,
+  kind: ProjectileKind,
+  centre: Point,
+  sight?: SightWorld,
+  own?: Own
+): Velocity | null {
   if (BLAST_PROOF.has(kind) || !pushes(sweep.effect)) return null
   if (!reaches(sweep, centre, colliderCorner(projectileCollider(kind)))) return null
-  if (sight !== undefined && hidden(sweep, centre, sight)) return null
+  if (sight !== undefined && hidden(sweep, centre, sight, own)) return null
   return sweepPush(sweep, centre)
 }
 

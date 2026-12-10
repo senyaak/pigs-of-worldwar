@@ -80,6 +80,9 @@ import { AIRSHIP_BOMB, BOMBLET, FIRE_BOMB, MINE_LAYER, SUB_SHELL } from './grena
 // …and WE_FIRB, 59's fire bombs (row 391, `objects/name-table.md`) — in all 61
 // (measured, `grep -l WE_FIRB.VTX` over `Maps/*.MAD`, 2026-12-09;
 // e2e/002/air-strike.spec.ts).
+// …and WE_SUPAB, the AIRBURST's and the SUPER AIRBURST's shell (rows 388 and
+// 389, `objects/name-table.md`) — in all 61 and not in `Chars/WEAPONS.MAD`
+// (measured, `grep -l WE_SUPAB.VTX` over `Maps/*.MAD`, 2026-12-11, #246).
 export const SPAWNED_MODELS = [
   'AIRSHIP1',
   'WE_APMIN',
@@ -98,6 +101,7 @@ export const SPAWNED_MODELS = [
   'WE_ROLL',
   'WE_SMOK2',
   'WE_SU_GR',
+  'WE_SUPAB',
   'WESUBB'
 ]
 
@@ -163,6 +167,12 @@ export const REMAINS_MODEL = 'BOOTS'
 // back while it holds skill 50 (`weapons/notes.md`, 0x4702E9). It is drawn on
 // its own only once its rider lets go (`[+0x30] = 1` at 0x435DE9,
 // `weapons/jetpack.md`; three/jetpackArt.ts).
+// The AIRBURST's shell is row **388** and the SUPER AIRBURST's **389**, both
+// `WE_SUPAB` (`objects/name-table.md`; record +0x10 at 0x4D7CB0 is 0x184 and at
+// 0x4D7D00 is 0x185, `weapons/cluster.md`). What is in the hand for both is
+// model 19, `airbrst` (their one fire arm 0x47AF2A, `weapons/cluster.md`), so
+// without this a fired shell flew as the hand's copy. The super's two children
+// are the airburst's own row 388 (0x433986), so they fly as `WE_SUPAB` too.
 export const PROJECTILE_MODEL: Record<number, string> = {
   15: 'WE_ROCKT',
   16: 'WE_ROCKT',
@@ -178,6 +188,8 @@ export const PROJECTILE_MODEL: Record<number, string> = {
   28: 'WE_BAZZ',
   29: 'WE_BAZZ',
   30: 'WE_ROLL',
+  31: 'WE_SUPAB',
+  32: 'WE_SUPAB',
   33: 'WE_BALL',
   34: 'WE_ROCKT',
   35: 'WE_APMIN',

@@ -148,8 +148,27 @@ and a mistake in it stops it. The remake handles every defect the same way
   (`movement/heightfield-segment.md` § The walk's numbers,
   `movement/heightfield-segment.py` A). Built as the exe has it in
   `lib/game/groundSegment.ts`. Source: PR #984.
+- **A ball cuts a blast's sight line by a table root.** The sphere's slot
+  0x408FC0 makes the line's direction unit with the inverse root 0x417E90,
+  which is off its table with no correction step, so the direction is off
+  unit by −0.00185..+0.00192, set by the line's length alone, and the
+  centre's offset from the line keeps a sliver along it. A grenade lying
+  across a blast's line is blind at its centre, and farther along the line
+  either shrinks to a ring and then to nothing (past about 750 at the worst
+  lengths) or swells up to an eighth past its rim. Source:
+  `movement/sphere-point.md` § The defect, number for number
+  (senyaak/pigs-disasm#874); #553. Built as the exe has it in
+  `lib/game/spherePoint.ts`, pinned by `unit/spherePoint.spec.ts`. The
+  values a patch would take: the direction made exactly unit, or the
+  centre's distance from the line taken as the length of the offset itself
+  (0x40921E..0x409600). No patch is written.
 - **A dart sinking more than 32769 under the map is put at the top of the
   world**: the 16-bit height clamp at 0x435F6A. Source: #256.
+- **Possibly: the acting pig flown more than 32767 high is put under the
+  map.** The air's hold on its height compares a 16-bit word (0x46D638,
+  0x46D67C), so a body over 32767 reads low and is put at −14968, and the arm
+  that puts it at 32734 is met by 32767 alone (`terrain/boundary.md`). Built
+  as the exe has it: `heightHold` in `lib/game/locomotion.ts` (#209).
 - **A leaning hull's step goes through its 3×3 transposed** (0x49BB76,
   0x4182A0). That is right only for a pure yaw. Source: PR #460,
   senyaak/pigs-disasm#310.

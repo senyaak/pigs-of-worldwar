@@ -769,6 +769,8 @@ test('falling pulls at GRAVITY from rest and stops accelerating at the cap', { t
   // ground: a smaller y.
   const flat = terrain(() => 0)
   const s = createLocomotion(flat, 0, 0, NORTH)
+  // A height the line does not hold this pig at (lib/game/locomotion.ts, `heightHold`).
+  s.heldAtLimit = false
   s.y = -400_000
   s.airborne = { vx: 0, vy: 0, vz: 0, bouncing: false, pushIn: null }
   updateLocomotion(s, flat, { walk: 0, turn: 0, jump: false }, FRAME_SECONDS)
@@ -789,6 +791,8 @@ test('the horizontal bleeds while the fall does not', { tag: '@nodata' }, () => 
   // going anywhere long before it lands.
   const flat = terrain(() => 0)
   const s = createLocomotion(flat, 0, 0, NORTH)
+  // A height the line does not hold this pig at (lib/game/locomotion.ts, `heightHold`).
+  s.heldAtLimit = false
   s.y = -400_000
   s.airborne = { vx: 0, vy: 0, vz: 3000, bouncing: false, pushIn: null }
   // Two seconds, not one: the bleed is 32 FRAMES, and a frame is twice as

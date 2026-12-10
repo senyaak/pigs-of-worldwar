@@ -80,7 +80,8 @@ export function shoveLob(sweep: Sweep, shot: Lobbed, sight?: SightWorld): boolea
     console.warn(`shellShove: a lob of skill ${shot.skill} has no row`)
     return false
   }
-  const push = shove(sweep, row.kind, bodyCentre(shot, row.kind), sight)
+  // …its own ball never asked about its own line (0x40A16E).
+  const push = shove(sweep, row.kind, bodyCentre(shot, row.kind), sight, shot)
   if (push === null) return false
   add(shot, push)
   shot.resting = false
@@ -93,7 +94,7 @@ export function shoveLob(sweep: Sweep, shot: Lobbed, sight?: SightWorld): boolea
  * its underside (lib/game/laidCharge.ts, `chargeCentre`); any other box's
  * centre is the place.
  */
-const bodyCentre = (shot: Lobbed, kind: ProjectileKind): Point => {
+export const bodyCentre = (shot: Lobbed, kind: ProjectileKind): Point => {
   const collider = projectileCollider(kind)
   if ('sphere' in collider) return lobCentre(shot, collider.sphere)
   if (stillsOnTouch(kind)) return chargeCentre(shot, kind)
@@ -123,7 +124,7 @@ export function shoveRound(sweep: Sweep, shot: Shot, sight?: SightWorld): boolea
     return false
   }
   if (row.kind !== ROCKET_KIND) return false
-  const push = shove(sweep, row.kind, shot, sight)
+  const push = shove(sweep, row.kind, shot, sight, shot)
   if (push === null) return false
   add(shot, push)
   return true
