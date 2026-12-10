@@ -30,12 +30,10 @@ export const scopeEye = (core: SceneCore, soldier: Soldier): { x: number; y: num
   state.eyeFrame = frame
   const eyeAt = engine.pose.boneToWorld(soldier.pig, SCOPE_BONE, SCOPE_MOUNT) ?? state.heldEye
   // …and the HEIGHT LAGS. The exe does not put the camera at the hand's y —
-  // it moves a THIRD of the way there each frame and no further:
-  //
-  //   4a304e  eax = boneY - cameraY
-  //   4a3072  ...times the double at 0x4bd6c8, which is 0.333
-  //   4a3082  bp += that
-  //
+  // it moves a THIRD of the way there each frame and no further: the gap from
+  // the camera's height to the hand's (0x4a304e), times the constant 0.333
+  // (0x4a3072), is added to the camera's height (0x4a3082)
+  // (weapons/fire/rifle-cam.md § …and that is where the wobble is).
   // x and z are taken outright. So the picture snaps sideways with the hand
   // and drags vertically behind it, which is a good deal less steady than
   // either axis is on its own. `eyeFrame < 0` is the first frame of a

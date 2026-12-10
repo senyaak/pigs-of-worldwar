@@ -70,6 +70,9 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
     // nothing parked are not armed, a sinking grenade still parked is.
     // …and so does a JETPACK being ridden: the press lets go of it.
     armed: grenades.parked(game.currentPig.id) || jetpack.bailable(),
+    // …and the camera a BLAST took: in the wait, the aim-view key and the
+    // walk keys turn it by hand (0x495275 → 0x49647C, lib/game/blastCamera.ts).
+    looking: core.blastCamera.open(),
     // …and the beat at the END of a turn takes control away too: mode 13 is
     // not a mode anybody drives in (lib/game/walkAway.ts). So does a turn a
     // weapon has SPENT: the blow is over, the handover has not happened yet,

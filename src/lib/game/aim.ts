@@ -35,14 +35,10 @@ export const AIM_TOP = 32
  * The aim view is not driven by the ordinary pad handler at all. Holding it
  * puts the game in camera mode 0x0E and hands input to `0x495690`, which
  * dispatches per mode through the byte map at 0x496514 — and mode 0x0E's arm
- * is **0x495b29**, with numbers of its own:
- *
- * ```
- * 495b32  ebp = 0x10                              ; the cap, not 0x20
- * 495b5a  [game+0x300]++  (the TURN accumulator)  ; by ONE, not two
- * 495b6d  ...clamped to ebp
- * 495db8  [game+0x304]++  (the AIM accumulator)   ; the same again
- * ```
+ * is **0x495b29**, with numbers of its own: its cap is 0x10, not 0x20
+ * (0x495b32); the aim accumulator steps by ONE a frame, not two (0x495b5a),
+ * and is held to that cap (0x495b6d); and the turn accumulator does the same
+ * again (0x495db8) (weapons/fire/aim-view-input.md).
  *
  * So in the sights both axes ramp by **1 a frame to a cap of 16** — half the
  * speed and half the acceleration of aiming while walking about, and

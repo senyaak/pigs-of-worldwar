@@ -7,18 +7,13 @@
 //
 // The player's memory is right and the arm is decoded. `0x43B850` is
 // `Sound::PlaySargeSpeech`, `__thiscall` with five stack arguments, and it
-// builds its own path:
-//
-// ```
-// 43b8cb  cmp ebx,0x16 ; jl        ; 22 SECTIONS, anything over is CLAMPED to 0
-// 43b8d5  push 0x4c2b14            ; …with "eSpeechSection is wrong = %d"
-// 43b8e9  cmp esi,-1 ; je          ; a range of -1 means the line is passed WHOLE
-// 43b8ee  rand() % (hi - lo + 1) + lo
-// 43b90d  cmp ebp,8 ; jle          ; a line past EIGHT spills into the next
-// 43b912  inc ebx ; sub ebp,8      ;   category — which is how 13 and 14 are
-// 43b920  inc ebx                  ;   one pool of sixteen
-// 43ba22  "speech\sku1\sarge\SGEN%02d%02d.wav"
-// ```
+// builds its own path (speech/sarge-builder.md). There are 22 SECTIONS, and a
+// section past them is CLAMPED to 0 with a complaint (0x43b8cb, 0x43b8d5). A
+// range whose top is -1 means the line is given WHOLE (0x43b8e9); otherwise a
+// line is picked at random, evenly, from the range (0x43b8ee). A line past
+// EIGHT spills into the next category, eight lower (0x43b90d, 0x43b912), which
+// is how 13 and 14 are one pool of sixteen; the file number is the section
+// plus one (0x43b920), put into `speech\sku1\sarge\SGEN%02d%02d.wav` (0x43ba22).
 //
 // **No language.** The pig voices carry one (`01EN0201.wav`) and the training
 // instructor carries one (`tr1_en01.wav`); this builder never reads the language

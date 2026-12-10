@@ -67,6 +67,10 @@ export interface Anim {
   /** This frame the pig's cursor stands still: the next `update` leaves it
    * where it is. */
   hold(pig: Pig): void
+  /** This frame the pig's cursor runs at `rate` times the clip's own: the next
+   * `update` moves it that much — the exe's cursor that goes by the distance
+   * walked (`movement/clips.md`, the Scramble). */
+  pace(pig: Pig, rate: number): void
   /** Lay a clip's upper body over whatever is worn, held at `phase`; -1
    * clears it. */
   overlay(pig: Pig, index: number, phase: number): void
@@ -85,8 +89,9 @@ export interface Anim {
 export function createAnim(clips: ClipTiming[]): Anim {
   const worn = new Map<Pig, WornClip>()
   const over = new Map<Pig, WornOverlay>()
-  /** The pigs whose cursor the next `update` does not move. */
-  const held = new Set<Pig>()
+  /** The pigs whose cursor the next `update` moves at other than its own
+   * rate — 0 for one held still. */
+  const paced = new Map<Pig, number>()
   let revision = 0
 
   const start = (pig: Pig, index: number | null, once: boolean, fromPhase = 0): void => {
@@ -112,7 +117,10 @@ export function createAnim(clips: ClipTiming[]): Anim {
       start(pig, index, true, fromPhase)
     },
     hold(pig) {
-      held.add(pig)
+      paced.set(pig, 0)
+    },
+    pace(pig, rate) {
+      paced.set(pig, rate)
     },
     overlay(pig, index, phase) {
       if (index < 0) over.delete(pig)
@@ -121,18 +129,18 @@ export function createAnim(clips: ClipTiming[]): Anim {
     animating: (pig) => (worn.get(pig)?.left ?? 0) > 0,
     update(delta) {
       for (const [pig, one] of worn) {
-        if (held.has(pig)) continue
-        one.elapsed += delta
-        if (one.left > 0) one.left = Math.max(0, one.left - delta)
+        const step = delta * (paced.get(pig) ?? 1)
+        one.elapsed += step
+        if (one.left > 0) one.left = Math.max(0, one.left - step)
       }
-      held.clear()
+      paced.clear()
     },
     wornBy: (pig) => worn.get(pig) ?? NOTHING,
     overlayOf: (pig) => over.get(pig) ?? NO_OVERLAY,
     clear() {
       worn.clear()
       over.clear()
-      held.clear()
+      paced.clear()
     }
   }
 }
