@@ -17,6 +17,7 @@ import { dousedByWater } from './waterContact'
 import { sinkFor, startSink } from './waterSink'
 import { flyDart, isDart, launchDart } from './dart'
 import type { DartFlight, DartWorld } from './dart'
+import type { SightWorld } from './blastSight'
 import { ROUND_SMOKE, roundSmokes } from './hurtSmoke'
 import { roundFreezes } from './freeze'
 import type { Freeze } from './freeze'
@@ -130,6 +131,9 @@ export interface BulletWorld {
   query: TerrainQuery
   /** The map's boxes, so it cannot fly through a wall either. */
   obstacles: Obstruction
+  /** What hides the 15 ROCKET from a blast's sweep (lib/game/blastSight.ts,
+   * `shoveRound`). Optional the way `BlastWorld.sight` is. */
+  sight?: SightWorld
   /** What is buried in the ground: a round that meets the ground sets a mine
    * off the same way a foot does (lib/game/mines.ts). */
   mines: Pick<Mines, 'tread'>
@@ -724,7 +728,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       if (burst && burst.pig.id === pig) burst = null
     },
     blasted(sweep) {
-      for (const shot of flying) shoveRound(sweep, shot)
+      for (const shot of flying) shoveRound(sweep, shot, world.sight)
     },
     head() {
       for (let i = flying.length - 1; i >= 0; i--) if (!released.has(flying[i].id)) return flying[i]

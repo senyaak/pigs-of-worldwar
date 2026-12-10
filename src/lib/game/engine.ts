@@ -86,6 +86,7 @@ import type { Tumbles, Velocity } from './tumble'
 import { createCorpses, dispatchedAtOnce } from './corpses'
 import { burst } from './blast'
 import type { BlastWorld } from './blast'
+import { sightWorld } from './blastSight'
 import { createEffectField } from './effectField'
 import { createHurtSmoke } from './hurtSmoke'
 import type { HurtSmoke } from './hurtSmoke'
@@ -641,6 +642,10 @@ export function createEngine(parts: EngineParts): Engine {
   // rather than the sky's (lib/game/tumble.ts, `hurlVelocity`).
   const groundNormal = (x: number, z: number): { x: number; y: number; z: number } =>
     query.normal(x, z)
+  /** …and what hides a body from a blast's two sight lines: the ground and the
+   * collision world's live boxes, less the props that never cut one
+   * (lib/game/blastSight.ts). */
+  const sight = sightWorld(query, obstacles, objects)
   const fling = (pig: Pig, velocity: Velocity, ejected?: boolean, struck?: boolean): void =>
     battle.fling(pig, velocity, ejected, struck)
   /** …and the SPIN a blast gives a pig it throws (lib/game/spin.ts): its sign off
@@ -678,7 +683,7 @@ export function createEngine(parts: EngineParts): Engine {
       // are one path; nobody is credited with the kill, because the exe
       // credits nobody either.
       blast: (at, charge) =>
-        burst(at, charge, { pigs, targets, present, training, fling, spin, groundNormal, soak, buildings, wake }, bus.emit)
+        burst(at, charge, { pigs, targets, present, training, fling, spin, groundNormal, sight, soak, buildings, wake }, bus.emit)
     },
     bus.emit
   )
@@ -687,7 +692,7 @@ export function createEngine(parts: EngineParts): Engine {
    * the guns and the grenades, because a bullet or a thrown thing sets one off
    * the same way a foot does. */
   const mines = createMines(
-    { pigs, targets, present, query, training, random, fling, spin, groundNormal, soak, pose, buildings, wake },
+    { pigs, targets, present, query, training, random, fling, spin, groundNormal, sight, soak, pose, buildings, wake },
     bus.emit
   )
   /** The freeze's bit (lib/game/freeze.ts) — before the guns, because a
@@ -705,6 +710,7 @@ export function createEngine(parts: EngineParts): Engine {
       present,
       query,
       obstacles,
+      sight,
       mines,
       laid: () => mines.laid(),
       // …and a round that touches a fire-rain droplet goes off there
@@ -778,6 +784,7 @@ export function createEngine(parts: EngineParts): Engine {
       fling,
       spin,
       groundNormal,
+      sight,
       soak,
       buildings,
       wake,
@@ -803,7 +810,7 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and SUICIDE, which is a blast rather than a projectile and so is built
    * with the blast's own world (lib/game/suicide.ts). */
   const sacrifice = createSacrifice(
-    { pigs, targets, present, training, fling, spin, groundNormal, soak, buildings, wake, clips: world.clips },
+    { pigs, targets, present, training, fling, spin, groundNormal, sight, soak, buildings, wake, clips: world.clips },
     bus.emit
   )
   /** …and the MEDIC kit, which heals the pig that uses it — and cures it at
@@ -819,7 +826,7 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the ACE's SHOCKWAVE, a blast with no projectile like the suicide's,
    * whose burst sweeps the pig that set it off (lib/game/shockwave.ts). */
   const shockwave = createShockwave(
-    { pigs, targets, present, training, fling, spin, groundNormal, soak, buildings, wake, clips: world.clips },
+    { pigs, targets, present, training, fling, spin, groundNormal, sight, soak, buildings, wake, clips: world.clips },
     bus.emit
   )
 
@@ -853,6 +860,7 @@ export function createEngine(parts: EngineParts): Engine {
       fling,
       spin,
       groundNormal,
+      sight,
       soak,
       buildings,
       wake,
@@ -906,6 +914,7 @@ export function createEngine(parts: EngineParts): Engine {
       fling,
       spin,
       groundNormal,
+      sight,
       soak,
       buildings,
       wake,
@@ -933,6 +942,7 @@ export function createEngine(parts: EngineParts): Engine {
       fling,
       spin,
       groundNormal,
+      sight,
       soak,
       buildings,
       wake,
@@ -1126,7 +1136,7 @@ export function createEngine(parts: EngineParts): Engine {
     // update: its pigs out, and its own blast after them (lib/game/hullWreck.ts).
     // Water's last point goes in the same update (0x49ABB9 follows 0x49C430).
     // Before the tumbles, so the pigs it throws fly on this step.
-    wreckHulls({ pigs, targets, present, training, fling, spin, groundNormal, soak, buildings, wake }, bus.emit)
+    wreckHulls({ pigs, targets, present, training, fling, spin, groundNormal, sight, soak, buildings, wake }, bus.emit)
     // …and every pig a blast threw, which is a flight of its own for each of them
     // (lib/game/tumble.ts). After the mines, because a mine going off this step is
     // what launched them.
