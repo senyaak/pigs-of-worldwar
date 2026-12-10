@@ -165,12 +165,13 @@ export interface Cue {
  * blast ON METAL, "по танку, пушке и прочему" — which is a question the
  * engine can answer, where the other was not.
  *
- * The weapon reports are all played now, each off its fire arm's own index
- * (`BARREL_SOUND`): `L_MORT` with the MORTAR (2026-09-01), `L_ARTIL` with
- * the BIG_GUN, `L_HVYMG` and `L_FLAME` with the bursts, and `L_SHOTG`,
- * `L_ROC` and the PILLBOX's `L_MGUN` for #141. What is left is the hand 9
- * MACHINE GUN's own `L_MGUN` at 100/100 (0x47A5BD), still on the rifle's
- * report until #283. See `docs/todo.md`.
+ * Every sample of the weapon reports is played now, each off a fire arm's own
+ * index (`BARREL_SOUND`): `L_MORT` with the MORTAR (2026-09-01), `L_ARTIL`
+ * with the BIG_GUN, `L_HVYMG` and `L_FLAME` with the bursts, and `L_SHOTG`,
+ * `L_ROC` and the PILLBOX's `L_MGUN` for #141. Arms still unheard: the hand
+ * 9 MACHINE GUN's `L_MGUN` at 100/100 (0x47A5BD, on the rifle's report until
+ * #283), 31/32's `L_MORT` at 95 (0x47AF2A, docs/facts/weapons/airburst.md)
+ * and 50 JETPACK's `L_ROC` (0x47C72A, #300). See `docs/todo.md`.
  */
 /**
  * **WHAT IS ALREADY PLACED** — by ear, by wiring, or by the exe's own table.
