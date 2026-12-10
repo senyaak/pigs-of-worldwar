@@ -2,16 +2,9 @@
 
 Written down because they were raised in one sitting and answered in one:
 **"запиши всё в туду как лоу - потом посмотрим если надо будет."** Nothing
-here is scheduled. Each carries what play said, because on four of the six
+here is scheduled. Each carries what play said, because on several of them
 the ruling changes what the work IS.
 
-- **`FT_WOOD` is a KNOCK ON WOOD** — `[play]`, and it settles the footstep
-  divergence rather than leaving it a guess. Over all 61 shipped maps there is
-  **not one tile of type 2 or 3**, so two arms of `Pig::Footstep`'s twelve-way
-  switch are unreachable and the file ships unplayed: the original crosses a
-  deck to the sound of the ditch. `lib/game/underfoot.ts` already gives the
-  bridge pieces their own material by NAME, and this says that is the right
-  sound to be giving them.
 - **`wat01`/`wat02` and the DLL's 49×49 grid are WATER TEXTURES** — `[play]`:
   "просто на пс1 их не было, на пк добавили - потом попробуем." So the open
   question is closed, and what is left is an experiment rather than a read.

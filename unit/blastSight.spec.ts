@@ -67,8 +67,7 @@ const wall = (tall: number, id = 1, x = 500): Obstacle => ({
   halfX: 16,
   halfZ: 256,
   turn: 0,
-  sloped: false,
-  surface: null
+  sloped: false
 })
 
 const world = (boxes: Obstacle[], ground: TerrainQuery = FLAT): SightWorld => ({ ground, boxes: () => boxes })
