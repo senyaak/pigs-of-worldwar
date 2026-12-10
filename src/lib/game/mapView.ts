@@ -10,16 +10,11 @@
 //
 // Every number here is read out of the per-frame handler 0x4A4D40, which was
 // disassembled to its last instruction on 2026-08-19 after a first pass had
-// missed the whole of the flight:
-//
-// ```
-// 4a4e51  mov ax,[ebp+7Ah]                 ; the bearing
-// 4a4e5e  add eax,6                        ; +6 of 4096, EVERY FRAME
-// 4a4e64  fld  qword ptr [edx+ecx*8]       ; cos(theta)
-// 4a4e67  add  ecx,ecx                     ; the sine's index is DOUBLED
-// 4a4e74  fld  qword ptr [edx+ecx*8+8000h] ; sin(2*theta)
-// 4a4e83  fmul dword ptr [4BD6E8h]         ; x 11000.0f
-// ```
+// missed the whole of the flight (scanner/map-view.md): the camera's bearing
+// (0x4a4e51) goes up by 6 of 4096 EVERY FRAME (0x4a4e5e); one axis takes the
+// cosine of the bearing (0x4a4e64), the other the sine of TWICE the bearing —
+// the table index is doubled (0x4a4e67, 0x4a4e74) — and both are multiplied by
+// 11000 (0x4a4e83).
 //
 // So the flight path is `x = R·cos(θ)`, `z = R·sin(2θ)` — a 1:2 Lissajous,
 // which is a FIGURE-EIGHT and not a circle, around the world origin. The

@@ -7,13 +7,9 @@
 //
 // Everything here but the last table is measured. The name table's BUILDINGS
 // group is indices 1..6, and the constructor (0x43f1c2) reads an 8-byte row per
-// kind out of **0x4c2e08**:
-//
-// ```
-// 43f1c2  eax = kind - 1
-// 43f1ce  eax = [eax*8 + 0x4c2e08]   ->  [this+0x4c]   ; health, 128ths
-// 43f1e2  eax = [eax*8 + 0x4c2e0c]   ->  [this+0xd8]   ; and the other one
-// ```
+// kind out of **0x4c2e08**, indexed by the kind less one: its first word is the
+// building's health in 128ths (0x43f1ce), its second the other number below
+// (0x43f1e2) (objects/buildings.md § Its row: health AND how many pigs fit):
 //
 // | kind | name | +0 | in points | +4 |
 // | - | - | - | - | - |
@@ -87,7 +83,8 @@ export const buildingRoom = (kind: number): number => BUILDING_ROW[kind - 1][1]
  * 2 M_TENT2  -> 2     5 TENT_S  -> 3
  * ```
  *
- * and 0x470340 does `deficit = [pig+0x3B8] − [pig+0x4C]`, then: code 0 and
+ * and 0x470340 takes the pig's missing health, its maximum less its current,
+ * as the deficit, then: code 0 and
  * code 3 return, **code 1 heals `min(deficit, 0x1900)`** — fifty points — and
  * **code 2 heals the whole deficit**. So `M_TENT1` is the MEDIC tent and
  * `M_TENT2` the MASH one, which their rows agree with from the other side:
@@ -191,13 +188,11 @@ export const buildingArmed = (kind: number): boolean => buildingSkills(kind).len
  * circle** — and it belongs to the BUILDING, not to the pig.
  *
  * `Building::ChangeAim` (0x4401d0) adds the pig's aim delta to `[building+0xe2]`
- * and then clamps it on `[building+0xd4]`, the kind less one:
- *
- * ```
- * 0 (BIG_GUN):  [0,      0x200]     ; level to 45° up, and it cannot depress
- * 3 (PILLBOX):  [-0x200, 0x200]     ; a full 45° each way
- * else:         [0,      0]         ; no barrel — the table's way of saying so
- * ```
+ * and then clamps it on `[building+0xd4]`, the kind less one
+ * (weapons/emplaced.md § Aiming a thing you are sitting in): the BIG_GUN runs
+ * 0..0x200, level to 45° up, and cannot depress; the PILLBOX runs -0x200..0x200,
+ * a full 45° each way; every other kind is clamped to 0, which is the table's
+ * way of saying it has no barrel.
  *
  * So **sitting in a pillbox costs half the elevation** a pig has on its feet:
  * `AIM_LIMIT` is 1023 either way and this is 512. The clamp is the mount's and
@@ -237,16 +232,11 @@ export const barrelRange = (kind: number): readonly [number, number] | null =>
  *
  * Where the clip lives is read off `Pig::Attack` instruction by instruction rather
  * than off a transcription — a second mistake in the same hour, from grepping the
- * repo's own table with a regex that was two rows out:
- *
- * ```
- * 469682  eax = [pig+0x2f4]                 ; the skill
- * 46968e  eax = eax*5 + [pig+0x368]         ; ...five SLOTS per skill
- * 469693  eax <<= 4                         ; ...sixteen bytes each
- * 469696  ecx = [eax + 0x4d7320]            ; = record base + 0x20
- * ```
- *
- * So the clip is `[0x4d7320 + skill*80 + slot*16]`, and slot 0 read off the shipped
+ * repo's own table with a regex that was two rows out (objects/getting-inside.md
+ * § The IN/OUT animation is clip 7): the skill (0x469682) picks a record of
+ * five slots of sixteen bytes each (0x46968e, 0x469693), and the clip is read
+ * out of the table at 0x4d7320 (0x469696). So the clip sits at 0x4d7320 plus
+ * 80 a skill plus 16 a slot, and slot 0 read off the shipped
  * exe checks out against everything already known: skill 1 TROTTER 21, 3 BAYONET 22,
  * 19 GRENADE 19, **37 TNT 77** — the lay clip, which is the pin. And **60 VEHICLE
  * INOUT and 61 BUILDING INOUT are both clip 7**.

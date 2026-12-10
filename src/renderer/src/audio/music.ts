@@ -20,15 +20,12 @@
 // The three level sites (0x48fc43, 0x490dd5, 0x491240) all build the clip the
 // same way, and 0x491240 is the one that says WHEN — it sits in mode 4, the
 // "START OF TURN" card, and only on the arm the local human's controller
-// takes (`call [vtbl+0x18]; cmp eax,2; jne`). Disassembled:
-//
-//     00491222  mov   ecx, [eax + 0x10]        ; the acting pig
-//     00491227  movsx eax, byte [eax + 0x106]  ; the counter, 0..3
-//     0049122e  mov   dl,  byte [ecx + 0x1e9]  ; the SET
-//     00491234  push  0x46                     ; volume
-//     00491236  lea   ecx, [eax + edx*4]       ; clip = counter + 4·set
-//     00491240  call  0x43b4c0
-//     0049124b  inc; cmp 3; jle; else 0        ; and the counter steps
+// takes (`call [vtbl+0x18]; cmp eax,2; jne`). It takes the acting pig
+// (0x491222), a counter of the acting side's that runs 0..3 (0x491227) and
+// the pig's SET (0x49122e), and plays clip `counter + 4·set` at volume 70
+// (0x491234..0x491240); then the counter steps, wrapping from 3 back to 0
+// (0x49124b..0x49125b). The notes: speech/pigs.md § The MUSIC is the same
+// byte, anim/cd-music.md § Every play.
 //
 // So a side owns FOUR clips and walks them in order, **one a turn**, and only
 // on the turns the player is given. It does not loop and it is not re-triggered

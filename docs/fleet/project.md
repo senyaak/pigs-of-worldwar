@@ -45,8 +45,9 @@ Two facts shape everything below:
   A listing or pseudocode in a public PR is a defect. `npm run listings`
   (`scripts/listings.mjs`) fails on one in a comment under `src/`, `e2e/`
   and `unit/`: two or more consecutive comment lines that begin with an
-  exe address, or a fenced block holding such a line. The ones already there
-  are counted in `scripts/listings.allow`, and the count only goes down.
+  exe address, or a fenced block holding such a line. None is allowed:
+  pseudocode with no address, which the guard cannot see, is under the same
+  rule, and is written as words and citations too.
 
 ## Kinds
 
@@ -257,8 +258,7 @@ npm run e2e:locked -- <each e2e spec the change touches or adds> > _tmp/e2e.log 
   and fails when the count of `new UnknownFailure` is not its `CEILING`.
 - **The guard over exe listings** is `npm run listings`
   (`scripts/listings.mjs`, § Repos): it names every listing in a comment
-  that `scripts/listings.allow` does not allow, and fails when a file holds
-  fewer than its line there, so the line is lowered with the clean-up.
+  and fails on any.
 - CI runs typecheck, boundaries, catches, listings, build, the unit suite, the
   link check and `fleet.mjs verify`; the e2e suite only runs locally.
 - A disasm PR: `node tools/links.mjs .` in the disasm worktree.
