@@ -301,6 +301,15 @@ export function createCore(parts: BattleParts): BattleCore {
     swims: () => !drowns(game.currentPig.pigClass),
     walkSpeed: () => walkSpeed(walkGrantFor(game.currentPig.record)),
     aim: () => sights.angle(),
+    // The barrel the computer's fire turns in a vehicle (`ai/fire.md` § 2,
+    // 0x43EB70): the same line the round leaves along.
+    barrel() {
+      const housing = indoors.inside(game.currentPig)
+      if (housing === null || housing.mount !== 'vehicle') return null
+      const { heading, aim } = barrelBearing(housing.mount, housing.box, sights.angle(), housing.lean)
+      return { heading, aim }
+    },
+    holding: () => game.currentPig.holding,
     gauge: () => attack.gauge(game.currentPig.holding),
     intent(walk, turn) {
       intent.walk = walk
@@ -310,6 +319,7 @@ export function createCore(parts: BattleParts): BattleCore {
       intent.walkKeys = walk !== 0 || turn !== 0
     },
     aimStep: sights.push,
+    aimBy: sights.nudge,
     fire: applyFiring,
     hold(skill) {
       game.currentPig.holding = skill

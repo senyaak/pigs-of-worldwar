@@ -19,7 +19,11 @@ import { TURN_SPEED } from './locomotion'
 import { FRAME_SECONDS } from './ballistics'
 import { startWalk, stepWalk } from './computerWalk'
 import type { WalkState } from './computerWalk'
+import { fireStep, TURN_UNITS } from './fireStep'
+import type { FireMemory } from './fireStep'
+import { GAUGE_FULL } from './gauge'
 import { WALK_REQUEST } from './movement'
+import { TurnBit } from './stepBack'
 
 /** How an order ended: carried out, or the world refused it. */
 export type Outcome = 'done' | 'blocked'
@@ -27,11 +31,11 @@ export type Outcome = 'done' | 'blocked'
 /**
  * WHAT refused it — telemetry's half of `blocked`. The brain deliberately
  * never reads this: to it every refusal is the same "think of something
- * else". But to a person watching for stupidity they are three different
- * stories — a wall (or a body, or the wedge) under a walk, the water guard,
- * and the aim clamp — and a log that collapses them says only "stuck".
+ * else". But to a person watching for stupidity they are two different
+ * stories — a wall (or a body, or the wedge) under a walk, and the water
+ * guard — and a log that collapses them says only "stuck".
  */
-export type Refusal = 'stuck' | 'water' | 'clamp'
+export type Refusal = 'stuck' | 'water'
 
 /** What the actuator holds — the player's own controls, and the readings a
  * player has anyway. Handed in by the battle (lib/game/battle.ts). */
@@ -52,12 +56,22 @@ export interface Rig {
   walkSpeed(): number
   /** The weapon's pitch, aim units (lib/game/sights.ts). */
   aim(): number
+  /** The barrel of the vehicle the acting pig sits in, its world heading
+   * (radians, as `at`'s) and elevation (aim units), the lean of the hull in
+   * both (lib/game/barrel.ts, `barrelBearing`); null on foot or in a
+   * building. */
+  barrel(): { heading: number; aim: number } | null
+  /** What the pig holds — the skill menu's own record. */
+  holding(): number | null
   /** The power gauge, 0..1 while one is filling, null otherwise. */
   gauge(): number | null
   /** Tank controls: walk -1|0|1, turn -1|0|1 — `Battle.setIntent`. */
   intent(walk: number, turn: number): void
   /** The aim keys: -1 down, 0 nothing, +1 up — `Battle.setAim`. */
   aimStep(direction: number): void
+  /** The analogue aim byte for one frame: `ChangeAimAngle` by exactly
+   * `units`, under the same clamps (lib/game/sights.ts, `nudge`). */
+  aimBy(units: number): void
   /** The fire button — `Battle.setFiring`, airborne guard included. */
   fire(held: boolean, pressed: boolean): void
   /** The skill menu's write: what the pig holds. */
@@ -107,9 +121,6 @@ const PROGRESS = 1
 /** How long a walk may fail to progress before it is `blocked`. */
 export const STUCK_SECONDS = 1.5
 
-/** Close enough on the pitch — under two taps of the aim key. */
-export const AIM_WITHIN = 6
-
 /**
  * How far ahead of the feet the walk looks for WATER — a stride and a half.
  *
@@ -122,10 +133,6 @@ export const AIM_WITHIN = 6
  * already swimming is walking OUT, and stopping it would drown it.
  */
 export const WATER_PROBE = 150
-
-/** How long the pitch may fail to move before the clamp is taken for an
- * answer. */
-const AIM_STUCK_SECONDS = 0.5
 
 /**
  * A walk is TURN FIRST, THEN GO — play's own spec ("надо сделать повороты и
@@ -165,9 +172,24 @@ const REALIGN = Math.PI / 3
 /** The keys' turn, 4096ths of a circle a frame (`TURN_SPEED`). */
 const TURN_STEP = 0x20
 
+/**
+ * **The turn key's accumulator**, `[game+0x304]`: 4 on a fresh bit and 4 more
+ * each frame the same bit is held, to 0x20 (0x4929DE, 0x492BF5; `ai/fire.md`
+ * § 2). A frame without the bit, or with the other one, starts it again.
+ */
+const TURN_RAMP = 4
+
 export const turnRadius = (walk: number): number => walk / TURN_SPEED
 
 
+
+/** An engine heading as an exe yaw, 0..4096 and not rounded: the same
+ * direction, a quarter turn the other way round (lib/game/targeting.ts,
+ * `yawOfHeading`). */
+const yawOf = (heading: number): number => {
+  const yaw = ((Math.PI / 2 - heading) * TURN_UNITS) / (2 * Math.PI)
+  return ((yaw % TURN_UNITS) + TURN_UNITS) % TURN_UNITS
+}
 
 /** The shortest way round: (-π, π]. Brains borrow it (lib/game/grunt.ts). */
 export const shortest = (angle: number): number => {
@@ -180,9 +202,7 @@ export function createActuator(rig: Rig): Actuator {
   let order: Order | null = null
   let ended: Outcome | null = null
   let refused: Refusal | null = null
-  /** The fire order's charge, normalised once at `take`. */
-  let charge = 0
-  /** The walk's (or the aim's) best distance so far, and how long since it
+  /** The walk's best distance so far, and how long since it
    * improved. */
   let best = Infinity
   let stalled = 0
@@ -197,6 +217,12 @@ export function createActuator(rig: Rig): Actuator {
   let frame = 0
   /** The step back's keys are down for this order. */
   let backing = false
+  /** The fire's own fields (lib/game/fireStep.ts), its exe frames counted,
+   * and the turn key held and its accumulator. */
+  const fire: FireMemory = { stamp: null, held: false }
+  let fireFrames = 0
+  let turnKey: TurnBit | null = null
+  let turnRate = 0
 
   const finish = (how: Outcome, why: Refusal | null = null): void => {
     order = null
@@ -359,47 +385,92 @@ export function createActuator(rig: Rig): Actuator {
         }
         return
       }
-      case 'aimTo': {
-        const off = order.angle - rig.aim()
-        if (Math.abs(off) <= AIM_WITHIN) {
-          rig.aimStep(0)
-          finish('done')
-          return
-        }
-        rig.aimStep(Math.sign(off))
-        // The clamp answers some asks with silence (lib/game/aim.ts,
-        // `clampAim`) — a mortar refuses to level out. Silence is `blocked`.
-        if (Math.abs(off) < best - PROGRESS) {
-          best = Math.abs(off)
-          stalled = 0
-        } else if ((stalled += delta) >= AIM_STUCK_SECONDS) {
-          rig.aimStep(0)
-          finish('blocked', 'clamp')
-        }
-        return
-      }
       case 'fire': {
         if (!pressed) {
           pressed = true
           rig.fire(true, true)
           return
         }
-        const gauge = rig.gauge()
-        if (gauge === null || gauge >= charge) {
-          // Letting go is what looses a charged weapon; a gun already went
-          // on the press and reads null here.
-          rig.fire(false, false)
+        rig.fire(false, false)
+        finish('done')
+        return
+      }
+      case 'shoot': {
+        // Once an exe frame, as the exe asks its input routine (`ai/walk.md`
+        // § The turn), the word held to the next.
+        frame -= delta
+        if (frame > 0) return
+        frame += FRAME_SECONDS
+        const stop = (): void => {
+          rig.intent(0, 0)
+          rig.aimStep(0)
           finish('done')
+        }
+        // Pressed, and no gauge: the shot went on the press.
+        const reading = rig.gauge()
+        if (pressed && reading === null) {
+          rig.fire(false, false)
+          stop()
           return
         }
-        rig.fire(true, false)
+        const { aim } = order
+        const barrel = aim.mount === 'vehicle' ? rig.barrel() : null
+        const word = fireStep(
+          aim,
+          {
+            yaw: yawOf(barrel === null ? rig.at().heading : barrel.heading),
+            aim: barrel === null ? rig.aim() : barrel.aim,
+            holding: rig.holding(),
+            gauge: reading === null ? 0 : reading * GAUGE_FULL,
+            frame: fireFrames
+          },
+          fire
+        )
+        fireFrames++
+        // The turn: the key's accumulator, or the analogue byte's exact
+        // step, as a share of the keys' 32 a frame. A positive share lowers
+        // the yaw, as bit 8 and `Pig::Turn` do (0x46AFA2..0x46AFB4).
+        let share = 0
+        if (word.kind === 'turn') {
+          turnRate = turnKey === word.bit ? Math.min(TURN_STEP, turnRate + TURN_RAMP) : TURN_RAMP
+          turnKey = word.bit
+          share = (word.bit === TurnBit.Left ? -turnRate : turnRate) / TURN_STEP
+        } else {
+          turnKey = null
+          turnRate = 0
+          if (word.kind === 'turnBy') share = word.units / TURN_STEP
+        }
+        // On its feet the pig turns at the share's rate for as long as the
+        // word is held, so the share is stretched over the engine steps this
+        // exe frame takes and the frame's turn is whole. A gun or a hull
+        // cuts the share to its own whole step (lib/game/gunTurn.ts,
+        // lib/game/drive.ts), and takes it as the keys give it.
+        const steps = Math.max(1, Math.ceil(frame / delta - 1e-9))
+        rig.intent(0, aim.mount === null ? (share * FRAME_SECONDS) / (steps * delta) : share)
+        rig.aimStep(word.kind === 'aim' ? (word.up ? 1 : -1) : 0)
+        if (word.kind === 'aimBy') rig.aimBy(word.units)
+        if (word.kind === 'take') rig.hold(word.skill)
+        if (word.kind === 'fire') {
+          rig.fire(true, !pressed)
+          pressed = true
+          return
+        }
+        // FIRE let go — on the gauge, or by a frame that turned or aimed
+        // instead — looses the gauge as it stands (0x4937A5..0x4937B7).
+        if (pressed) {
+          rig.fire(false, false)
+          stop()
+          return
+        }
+        // Let go before it was pressed: a charge of 0x4F or less is never
+        // pressed at all (0x448E44..0x448E91).
+        if (word.kind === 'release') stop()
         return
       }
     }
   }
 
   const clear = (): void => {
-    charge = 0
     best = Infinity
     stalled = 0
     pressed = false
@@ -407,6 +478,11 @@ export function createActuator(rig: Rig): Actuator {
     walk = null
     frame = 0
     backing = false
+    fire.stamp = null
+    fire.held = false
+    fireFrames = 0
+    turnKey = null
+    turnRate = 0
   }
 
   return {
@@ -418,7 +494,9 @@ export function createActuator(rig: Rig): Actuator {
       // the step back's, is let go here (the next order's own step, the same
       // engine step, sets them again when it walks).
       rig.intent(0, 0)
-      if (next.kind === 'fire') charge = Math.max(0, Math.min(1, next.charge ?? 0))
+      // A shoot order whose decision has had its second's wait finds the
+      // stamp long past (`[ai+0x44C]` is cleared only by a think's reset).
+      if (next.kind === 'shoot' && !next.wait) fire.stamp = -Infinity
     },
     step,
     outcome: () => ended,
