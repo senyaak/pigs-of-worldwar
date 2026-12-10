@@ -1,13 +1,18 @@
 // PHASE 002 (domain) — the sapper LAYS a mine. Pure, no Electron.
 //
-// The shape is PLAY's, over the disassembly's first reading
-// (lib/game/mines.ts): the lay drops a visible object at the layer's feet,
-// it arms after 25 frames with the L_MINETR click, and it stays FURNITURE
-// through the turn — at the TURN'S END every laid mine beds into its tile's
-// bit, and one bedded under somebody's feet goes off then and there. Two on
-// one spot bed into ONE bit.
+// The shape is the exe's (weapons/mines/laying.md and
+// weapons/mines/plant-pass.md; lib/game/mines.ts): the lay drops a visible
+// object IN FRONT of the layer, off the hand, it arms after 25 frames with
+// the L_MINETR click, and it stays FURNITURE through the turn. At the TURN'S
+// END the plant pass (0x436e40) beds each laid mine into its tile's bit —
+// unless a pig stands within a tile of it, the layer included (0x4370c5), or
+// the tile already carries a mine (0x4371ee). A refused mine is not wasted:
+// it goes off where it lies, on its own row's fuse and damage. The tile holds
+// a bit and not a count, so two laid on one spot bury ONE and blow the other.
+// A detector lights a buried mine's tile; the map's picture never changes.
 //
-// …and what a projectile does to a mine already in the ground, at the end.
+// …and what a projectile does to a mine already in the ground, at the end
+// (docs/facts/weapons/mines.md).
 
 import { test, expect } from '@playwright/test'
 import { NO_POSE } from '../src/lib/game/pose'
