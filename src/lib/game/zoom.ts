@@ -3,23 +3,13 @@
 // `fire.md` used to list "where the sniper's extra magnification comes from"
 // as unsettled. It comes from the view manager, not from the camera:
 // `afSetZoom` is a library entry the exe looks up by name (0x4ad14b) and
-// keeps at `[0x537fd4]`, and two thin wrappers drive it —
-//
-// ```
-// 44f7f0  SetZoom(v)    [view+0x1172c] = clamp(v, 0, 0x1000); afSetZoom(it)
-// 44f790  AddZoom(step) [view+0x1172c] += step; clamp to 0x4a0550(camera)
-//                        (which answers 0x1000 unless it has a reason not to)
-// 44f7e0  GetZoom()
-// ```
-//
-// and the input handler creeps it in, once a frame, for exactly two skills:
-//
-// ```
-// 495e59  eax = [game+0x458]            ; what is in hand
-// 495e5f  edi = 0x20
-// 495e64  if (eax == 0x0B || eax == 0x40)   ; SNIPER RIFLE, or BINOCULARS
-// 495e75    0x44f790(0x20)              ; ...zoom in by 32 a frame
-// ```
+// keeps, and thin wrappers drive it (weapons/fire/sniper-magnification.md): a
+// setter that clamps the zoom to 0..0x1000 and hands it on (0x44f7f0), an
+// adder that adds a step and clamps it to a limit the camera answers, 0x1000
+// unless it has a reason not to (0x44f790), and a getter (0x44f7e0). The
+// input handler creeps it in, once a frame, for exactly two skills:
+// with the SNIPER RIFLE (11) or the BINOCULARS (64) in hand (0x495e59,
+// 0x495e64) it adds 32 a frame (0x495e5f, 0x495e75).
 //
 // Nobody ever calls the setter with anything but zero, so the ONLY way the
 // view zooms is this creep, and letting the aim view go resets it (0x492907).
@@ -29,16 +19,10 @@
 // ## …and the aim slows down as it closes in
 //
 // The same handler scales the aim step by what is left of the zoom
-// (0x495df4):
-//
-// ```
-// zoom = GetZoom()
-// step = ((0x1000 - zoom) * accumulator) >> 12
-// if (step < base) step = base
-// Pig::Aim(step)
-// ```
-//
-// so at full magnification the sights crawl at the base step and no faster.
+// (0x495df4): the step is the aim accumulator times the share of the zoom
+// still to come, (0x1000 less the zoom) in 4096ths, and never less than the
+// base step (weapons/fire/sniper-magnification.md § …and the aim gets finer).
+// So at full magnification the sights crawl at the base step and no faster.
 // Every other weapon passes the accumulator through untouched.
 //
 // Pure. What a zoom of 0x1000 does to a field of view is the renderer's, and

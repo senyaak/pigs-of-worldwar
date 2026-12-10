@@ -2,19 +2,17 @@
 //
 // The ENGINEER, the SABOTEUR and the SNIPER each carry one (lib/game/kits.ts),
 // and it is the only skill whose arm never makes a projectile. Read out of the
-// exe 2026-09-01, arm **0x47CBA0** off the fire table at 0x47CF8C, and it is
-// short enough to quote whole:
-//
-// ```
-// 47cba0  0x43AF30([pig+0x20])                 ; the pig's own sound handle, stopped
-// 47cbcd  Sound::Play(0x0D, 100, 100, x, z)    ; index 13 of sfxday.srl -- E_1000P
-// 47cbd7  [pig+0x4c] = 0 ; [pig+0x30] = 0      ; ...and the pig is TAKEN OUT:
-// 47cbf3  0x4A8BA0 / 0x4A9EE0 / 0x4A9E50       ; unlinked, stilled, undrawn
-// 47cc06  0x487AD0(x, z, 0x56, 0x800, 1, 0x1450, 0x1900)
-// 47cc4d  0x49EC20(effect) ; 0x49F740(2, 0)    ; the camera on the blast, mode 2
-// 47cc72  0x49F6D0(0xFA0)
-// 47cc8a  [[pig+0x194]+0x18]++                 ; a counter on its controller
-// ```
+// exe 2026-09-01, arm **0x47CBA0** off the fire table at 0x47CF8C
+// (weapons/suicide.md), and it is short. The pig's own sound is stopped
+// (0x47cba0) and sound 13 of sfxday.srl, E_1000P, plays at full volume where
+// it stands (0x47cbcd). Then the pig is TAKEN OUT: its health zeroed, its
+// state set to removed and its body put out of the physics
+// (0x47cbd7..0x47cbe8), and it is unlinked, stilled and taken off the world's
+// awake list (0x47cbf3..0x47cc01). Only then is the blast made where it stood
+// (0x47cc06, 0x47cc3d): effect 0x56, a range of 0x800, 0x1450 in the field no
+// reader is known for, and 0x1900 of damage. The camera goes to the blast in
+// mode 2 (0x47cc58), 0xFA0 is handed to 0x49F6D0 (0x47cc77), and the pig's
+// team counter is copied onto the pig and goes up by one (0x47cc8a).
 //
 // So: **fifty points over a field of 2048, and a RANGE argument of 5200 — the
 // widest thing in the game** — with no row behind any of it. The three

@@ -3,18 +3,17 @@
 // `map1.tim`, MAPICONS' first entry, is a 64×64 scratch surface that
 // `afInitScanner` FILLS once per battle (dll 0x1000A35D..0x1000A46C: it locks
 // a 64×64 texture surface, writes every texel, and hands it over with
-// `afOverwriteTexture`). Per texel, from the library's own 65×65 terrain grid:
-//
-//     lo    = height - lowestHeight
-//     shade = lo * 130 / (highest - lowest) + 64            // 64..194
-//     rgb   = PALETTE[flags & 0x1F] * shade >> 9            // 5 bits a channel
-//     if (flags & 0x40) rgb = (31, 0, 0)                    // a MINE, solid red
+// `afOverwriteTexture`). Per texel, from the library's own 65×65 terrain grid
+// (`scanner/board.md`): the shade runs from 64 at the map's lowest ground to
+// 194 at its highest, in proportion to the height; the colour is the palette
+// row of the tile's type, scaled by that shade over 512, five bits a channel;
+// and a tile with the mine bit is solid red, 31 on the red channel alone.
 //
 // Three things follow that are worth stating plainly.
 //
 // **The white on it is the ORIGINAL's**, and it was checked when play reported
-// it. The clamp is the library's own — `cmp ecx,1Fh / jle / mov ecx,1Fh` on
-// each channel in turn (dll 0x1000A3F4..0x1000A40D) — and the channel really
+// it. The clamp is the library's own — each channel in turn held to 31
+// (dll 0x1000A3F4..0x1000A40D) — and the channel really
 // is five bits: the mine writes 31, not 255. So any palette row over 82 blows
 // out at high ground, and row 9 is `100,100,100`: on CAMP, whose boundary
 // plateau averages 3087 against 1489 in the middle, the whole rim clamps to

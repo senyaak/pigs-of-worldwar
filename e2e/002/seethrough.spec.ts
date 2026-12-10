@@ -2,16 +2,12 @@
 //
 // Play: "здание не просвечивает когда свинья внутри", and then "там
 // полупрозрачность — в exe посмотри." He is right that the original has one, and
-// this is what it is:
-//
-// ```
-// 44e441  eax = [obj+0x38]                 ; the body type
-// 44e45a  jmp [eax*4 + 0x44e5e8]           ; ...twelve draw arms, one per type
-// 44e486  ; --- type 0x1359, a BUILDING ---
-// 44e48a  cmp [[esp+0x10]+0x170], esi      ; is the watched pig INSIDE this one?
-// 44e493  call [0x53804c]                  ; afForceTransparencyOff(building)
-// 44e49e  0x45e110(building)               ; ...and then draw it
-// ```
+// this is what it is (objects/buildings.md § It goes SEE-THROUGH when the pig
+// you watch is inside it). The draw loop picks one of twelve draw arms by the
+// body's type (0x44e441, 0x44e45a). The BUILDING's arm (0x44e486) asks whether
+// the pig the camera watches is inside this building (0x44e48a); if it is, it
+// hands the building to the transparency hook (0x44e493), and then draws it
+// either way (0x44e49e).
 //
 // `[0x53804c]` is `_d3d.dll`'s `afForceTransparencyOff`, resolved by name at
 // 0x4ac916, and `[pig+0x170]` is what a pig has ENTERED — the same field the pig's
