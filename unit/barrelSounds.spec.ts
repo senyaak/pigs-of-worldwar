@@ -111,6 +111,17 @@ test('the MORTAR is L_MORT, flat', { tag: '@nodata' }, () => {
   expect(report(28)).toEqual([{ name: 'L_MORT', gain: 1, rate: 1 }])
 })
 
+test('R1 the AIRBURST and the SUPER AIRBURST are L_MORT a touch low, at pitch 95', { tag: '@nodata' }, () => {
+  // exe: weapons/cluster.md § 31 AIRBURST and 32 SUPER, the one fire arm 0x47AF2A
+  // for 31 and 32 — Sound::Play(0x29 L_MORT, 100, 95); 41 is L_MORT
+  for (const skill of [31, 32]) {
+    expect(report(skill), `skill ${skill}`).toEqual([{ name: 'L_MORT', gain: 1, rate: 0.95 }])
+  }
+  // UNCHANGED: the MORTAR's own arm is still the same sample at 100
+  // (exe: weapons/cluster.md, 0x47ade5 — Sound::Play(0x29, 100, 100))
+  expect(report(28)).toEqual([{ name: 'L_MORT', gain: 1, rate: 1 }])
+})
+
 test('the GUIDED MISSILE is L_ROC a tenth high, at pitch 110', { tag: '@nodata' }, () => {
   // exe: weapons/missiles/fire-arms.md, skill 16's arm 0x47AB08 — Sound::Play(0x2C, 100, 0x6E)
   // at 0x47AB40; 44 is L_ROC
@@ -143,7 +154,7 @@ test('…and 40, fired from the arm’s twin, is the same L_ARTIL', { tag: '@nod
  * A list, not a reading: it is here so that an entry added to the table
  * without a case fails the check below instead of going unheard by the suite.
  */
-const PINNED = [6, 7, 10, 11, 12, 13, 14, 15, 16, 28, 29, 30, 34, 39, 40, 41, 42, 43, 44, 45, 46]
+const PINNED = [6, 7, 10, 11, 12, 13, 14, 15, 16, 28, 29, 30, 31, 32, 34, 39, 40, 41, 42, 43, 44, 45, 46]
 
 test('every entry of BARREL_SOUND has its case here', { tag: '@nodata' }, () => {
   const named = Object.keys(BARREL_SOUND).map(Number).sort((a, b) => a - b)
