@@ -140,7 +140,8 @@
   `effects/burst.md`'s). `hitEffectOf(5)` in `lib/game/effects.ts` carries it and
   `unit/effects.spec.ts` holds it to the row. They are painted in the one grey every
   burst puff is ([#411](https://github.com/senyaak/pigs-of-worldwar/issues/411)), and
-  the jitter is not applied (`BurstStage.jitter`).
+  the jitter is not applied (`BurstStage.jitter`,
+  [#252](https://github.com/senyaak/pigs-of-worldwar/issues/252)).
 - **Every hoof that lands throws a little puff in the ground's colour.** `[exe]`
   The footstep routine ends by building one effect at the hoof — bone 11 for foot
   1, bone 14 for foot 2, the feet for a whole-body scuff — and the ground's switch
