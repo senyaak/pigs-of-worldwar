@@ -16,25 +16,20 @@
 // "когда кончается ход — управление отключается и все кто в воде плывут к берегу
 // ближайшим путём."
 //
-// `Pig::MakeForShore` itself, instruction for instruction:
-//
-// ```
-// 472e44  eight (dx, dz) pairs off the table at 0x4D1010 — the compass
-// 472e8b  each ray walked a TILE at a time, up to 0x10 of them (0x4730a3)
-// 472ea9  off the map            -> that ray is done
-// 472ec9  outside tiles 8..55    -> skip the tile, keep going, so a pig thrown past
-//         the line and into the water out there still finds its way in
-// 472f3e  a WALL tile            -> that ray is done (0x473092)
-// 472f6f  type 4 or 11 with the water bit -> keep going, it is still water
-// 473007  otherwise 0x478B80 validates it; on success the offset is kept and
-//         the ray ends (0x473031)
-// 47321f  the eight candidates are compared by dx*dx + dz*dz and the SMALLEST
-//         wins ("Distance=%d", "Direction = %d", 0x473250)
-// 4732c4  its tile centre goes to [pig+0x306], and the pig enters STATE 2 —
-//         walk to a target — keeping its old state at [pig+0x2F0]
-// 4731f5  nothing found at all -> 0x4680E0(2 on a type-11 tile, else 0): the
-//         pig DROWNS, and the turn is handed on if it was the acting one
-// ```
+// `Pig::MakeForShore` itself (water/notes.md) casts EIGHT rays, the compass
+// directions off the table at 0x4D1010 (0x472e44), and walks each a TILE at a
+// time, up to 16 tiles (0x472e8b, 0x4730a3). A ray ends off the map (0x472ea9)
+// and at a WALL tile (0x472f3e, 0x473092). A tile outside tiles 8..55 is
+// skipped and the ray goes on, so a pig thrown past the line and into the
+// water out there still finds its way in (0x472ec9). A water tile, type 4 or
+// 11 with the water bit, is still water and the ray goes on (0x472f6f); any
+// other tile is offered to the pig's own placement test, and the first one it
+// accepts is that ray's candidate (0x473007, 0x473031). Of the eight, the one
+// nearest by squared distance in tiles wins (0x47321f); the pig is sent to that
+// tile's centre and walks there, in its walk-to-a-target state, keeping the
+// state it was in (0x4732c4..0x473302). With nothing found at all the pig
+// DROWNS on the spot, and the turn is handed on if it was the acting one
+// (0x4731f5).
 //
 // Pure: pigs, a terrain query and a clock in, positions out.
 

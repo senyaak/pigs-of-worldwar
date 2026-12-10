@@ -41,14 +41,10 @@ export const ABSENT_OPCODES = [21, 23]
 
 /**
  * The opcodes whose arm is GUARDED — 22 and 23, the ones that run 0x4aa6e7
- * rather than the plain 0x4aa619. Its guard is the first thing it does:
- *
- * ```
- * 4aa6f5  for every other object with a command:
- * 4aa700    if ([other->cmd + 2] == [runner->cmd + 2]) -> place NOTHING
- * ```
- *
- * — `+2` on both sides, so the test is "is anyone else still waiting on the
+ * rather than the plain 0x4aa619. Its guard is the first thing it does
+ * (script/notes.md): it walks every other object that still holds a command
+ * (0x4aa6f5) and, when one of them waits on the same label as the runner did,
+ * places NOTHING (0x4aa700). So the test is "is anyone else still waiting on the
  * label I waited on". Two dummies raised by the same signal are a PAIR: the
  * first one to fall finds the second still holding its command and does
  * nothing, and the second finds nobody and places the next step. **That is

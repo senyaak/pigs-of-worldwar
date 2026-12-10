@@ -265,10 +265,9 @@ export const BLINK_SECONDS = BLINK_FRAMES * BLINK_TICK_SECONDS
 
 /**
  * **The espionage classes are not on the enemy's map.** `Pig::Draw` at
- * 0x440C67:
- *
- *     if (class >= 8 && class <= 10 && pig.team != game.turnTeam)
- *         model.marker = 0xFF          // 0x440C89 — the library drops it
+ * 0x440C67 (`scanner/visibility.md`) takes the blip away from a pig of class
+ * 8, 9 or 10 that is not on the side whose turn it is: it gives the model the
+ * library's no-blip marker, 0xFF, and the library drops it (0x440C89).
  *
  * 8, 9 and 10 are SCOUT, SNIPER and SPY (`gtext 63 + class`), the same three
  * that carry PICK POCKET in the class kits at 0x4D02E0. `[game+0x4FC]` is the

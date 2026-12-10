@@ -114,13 +114,10 @@ export interface Lob {
    * (0x43200c); state 0 counts `[proj+0xBC]` = row +0x14 = **3 frames** and
    * then dispatches on row +0x1C's low byte, which for the whole family is 2
    * — the arm that zeroes the counter and moves to **state 1** (0x4369e3).
-   * And state 1 is three instructions:
-   *
-   * ```
-   * 436a62  cmp ecx,[esi+0B8h]      ; the counter against the fuse
-   * 436a68  jbe ...                 ; not yet
-   * 436a6e  [proj+0xB4] = 6         ; ...and state 6 is [proj+0x31] = 1, done
-   * ```
+   * And state 1 is three instructions (weapons/fire/grenade-state-machine.md):
+   * it compares the counter against the fuse (0x436a62), waits while the fuse
+   * is not yet reached, and then moves to state 6 (0x436a6e), which marks the
+   * projectile done.
    *
    * `[proj+0xB8]` is this field plus `rand() & 7`, written once in the
    * constructor (0x43208b, 0x432095). So a hundred and fifty frames and a
@@ -183,14 +180,8 @@ export interface Lob {
    * of the update that do nothing at all (0x436150). It has no fuse to run.
    *
    * What ends it is the landscape handler, three instructions into its
-   * not-water branch:
-   *
-   * ```
-   * 437f1d  eax = [proj+0xB4]          ; the state
-   * 437f2c  cmp eax,2
-   * 437f2f  jne short 00437F37h
-   * 437f31  mov [esi+0B4h],ecx         ; ...ecx is 6 -> [proj+0x31] = 1, finished
-   * ```
+   * not-water branch (weapons/fire/bazooka.md): it reads the state (0x437f1d),
+   * and a projectile in state 2 is moved to state 6, finished (0x437f31).
    *
    * — and the destructor is where the blast is. So state 2 IS the
    * contact-detonating class. (`[+0xA2]` of 3 or 4 is destroyed on contact by
@@ -909,13 +900,10 @@ export const isPlanted = (skill: number | null): boolean =>
  * skills carry attack clip **77** (the record's +0x20), the clip is "Lay Mine",
  * and its event list — `afGetKeyFrameList`, `_d3d.dll` 0x1002c778 + clip*88, the
  * same table the bayonet's four strikes come out of (`weapons/melee.md`) — is
- *
- * ```
- *  584  id 2     ; a footstep (lib/game/footsteps.ts) -- the 0x2d beside it is
- *                ; the VOLUME the arm pushes, not a sound index
- * 1314  id 65    ; -> Pig::Shoot (0x479f60) -- THE CHARGE GOES DOWN
- * 3796  id 2     ; ...and the same foot again, standing back up
- * ```
+ * three events (weapons/mines/lay-clip.md): a footstep at phase 584
+ * (lib/game/footsteps.ts; the 0x2d beside it is the VOLUME the arm pushes, not
+ * a sound index), event 65 at **1314**, which is `Pig::Shoot` (0x479f60) — THE
+ * CHARGE GOES DOWN — and the same foot again at 3796, standing back up.
  *
  * Event 65's arm is three instructions (0x474da8) and the middle one is the shot
  * itself, so a planted charge appears when the pig has bent over — not when the
@@ -933,15 +921,10 @@ export const PLANT_PHASE = 1314
  * wound up behind a grenade already in the air. The exe does what it does for
  * the charge above — `Pig::Attack` puts the clip on and the throw waits for the
  * clip's own event (`weapons/fire.md`: "then on the attack clip's own key-frame
- * events"). Clip 19's six rows, out of the same table (`anim/key-events.js 19`):
- *
- * ```
- * 1170  id 22         ; f10
- * 1638  id 2 + 65     ; f14 -- a footstep, AND THE THROW (id 65 -> Pig::Shoot)
- * 3159  id 5          ; f27  footstep
- * 3627  id 1          ; f31  footstep
- * 3978  id 5          ; f34  footstep
- * ```
+ * events"). Clip 19's six rows, out of the same table (`anim/key-events.js 19`,
+ * weapons/fire/throw-sounds.md): event 22 at phase 1170 (frame 10); at **1638**
+ * (frame 14) a footstep and event 65, `Pig::Shoot` — THE THROW; and footsteps
+ * at 3159, 3627 and 3978 (frames 27, 31 and 34).
  *
  * Every lobbed skill in `WEAPON_TABLE` carries attack clip 19 (the record's
  * +0x20), so one number serves the whole family; a lob whose record has no
@@ -989,20 +972,12 @@ export const armed = (shot: Lobbed, row: Lob): boolean => shot.age >= fromExeFra
 
 /**
  * The blast, DECODED end to end — `0x48CBA0`, which `Pig::OnHit`'s
- * effect arm calls to work out how much (0x4778e8).
- *
- * ```
- * 48cc25  d = |pig.pos - effect.pos|
- * 48cc33  esi = d - 0x200 ; if (esi < 0) esi = 0
- * 48cc54  edi = [effect+0x68]              ; the FULL damage, row +0x0C
- * 48cc57  ecx = the range                  ; [effect+0x60] and two more terms
- * 48cc59  if (ecx <= 0) return edi         ; no range -> flat, which is a GUN
- * 48cc5d  esi *= edi
- * 48cc62  eax = (esi << 2) - esi           ; 3 * esi
- * 48cc67  eax = -eax
- * 48cc6d  eax /= (ecx << 2)                ; ...over 4 * range
- * 48cc6f  return edi + eax
- * ```
+ * effect arm calls to work out how much (0x4778e8;
+ * weapons/fire/damage.md § The falloff). It takes the pig's distance from the
+ * blast (0x48cc25) less 512, floored at zero (0x48cc33); the FULL damage is row
+ * +0x0C (0x48cc54); with no range the full damage is the answer, flat, which
+ * is a GUN (0x48cc59); otherwise the full damage loses three quarters of
+ * itself times that distance over the range (0x48cc5d..0x48cc6f).
  *
  * So: **a core of 512 units at full damage, then linear down to a QUARTER of
  * it at the rim** — never to nothing, which is why standing back helps and
@@ -1261,17 +1236,11 @@ export function lob(
  * took being told twice to go and find it.**
  *
  * The arm the fast case takes, 0x437e5d, was skimmed and written off as "a sound
- * and an effect". Its last act is not either of those:
- *
- * ```
- * 437e99  Sound::Play(0x12, 0x3C, 0x5A + (rand & 0x3F))
- * 437ecb  0x487AD0(x, z, 0x0D, 0x3E8, ...)          ; the spray
- * 437ed6  fld [contact+0x14]
- * 437eea  ftol
- * 437ef2  imul 66666667h ; sar edx,1                ; ...divided by FIVE
- * 437ee5  push 400h
- * 437f0b  0x4A9260(scalar / 5, 0x400, 0, 0)
- * ```
+ * and an effect". Its last act is not either of those
+ * (weapons/fire/water-skip.md): after the sound, 18 (0x437e99), and the spray,
+ * effect 0x0D (0x437ecb), it takes the contact's speed (0x437ed6), divides it
+ * by FIVE (0x437ef2), and gives the body that speed at an angle of 0x400
+ * (0x437f0b).
  *
  * `0x4A9260(speed, angleA, angleB, ?)` sets a body's velocity — `[body+0x64]`,
  * the same field the integrator advances — along a direction built from two

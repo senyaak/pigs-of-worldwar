@@ -2,9 +2,9 @@
 //
 // Read out of the exe 2026-09-01, arm 0x47CBA0: the pig is taken out of the
 // world FIRST (0x4A8BA0 / 0x4A9EE0 / 0x4A9E50) and only then is the blast
-// spawned — `0x487AD0(x, z, 0x56, 0x800, 1, 0x1450, 0x1900)`, fifty points
-// over a field of 2048. So it does not take its own fifty; it simply dies,
-// and everybody standing near it pays. lib/game/suicide.ts.
+// spawned (0x47CC3D, weapons/suicide.md): effect 0x56, fifty points over a
+// field of 2048. So it does not take its own fifty; it simply dies, and
+// everybody standing near it pays. lib/game/suicide.ts.
 
 import { test, expect } from '@playwright/test'
 
