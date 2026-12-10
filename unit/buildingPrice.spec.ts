@@ -57,7 +57,7 @@ const building = (kind: number, over: Partial<BuildingSpot> = {}): BuildingSpot 
 
 const price = (b: BuildingSpot, over: Partial<IntoBuildingAsk> = {}): number => {
   const me = over.me ?? ME()
-  return priceIntoBuilding({ me, building: b, seat: null, target: FAR_TARGET, field: [me, FAR_TARGET], scriptPoint: false, ...over })
+  return priceIntoBuilding({ me, building: b, seat: null, target: FAR_TARGET, field: [me, FAR_TARGET], scriptPoint: false, aside: null, ...over })
 }
 
 /** + 10 × (B's points − h + c) for the pig at full health: B's points × 10
@@ -113,6 +113,10 @@ test('R1: each enemy within 8192 of a gun or a pillbox adds its class and its ne
   // exe: 0x443157, 0x443164 — of the computer's side, or hidden, nothing.
   expect(withPig(at({ side: 1 })) - 3936).toBe(0)
   expect(withPig(at({ hidden: true })) - 3936).toBe(0)
+  // #439 R3: exe: 0x44316E — nor the pig a laid charge set aside,
+  // `[ai+0x3C8]` (0x446297, ai/executor-arms.md § The arms).
+  const aside = at({ rank: 13 })
+  expect(price(building(PILLBOX), { me, field: [me, FAR_TARGET, aside], aside: aside.id }) - 3936).toBe(0)
 })
 
 test('R1: a medic tent is nothing until the pig is down to a quarter, then 5000 more', { tag: '@nodata' }, () => {

@@ -302,8 +302,9 @@ What the prices above make of a computer pig's turn in a building
   is 5520 and at a hero 2220 (`unit/shotPrice.spec.ts`).
 - `[gap]` What the stack word 24 FREEZE reads holds before the listing's first
   straight shot is another routine's leftover, not read; it is taken as none.
-- `[gap]` The pig a laid charge sets aside (`[ai+0x3C8]`), which 18's count
-  skips, is not built ([#439](https://github.com/senyaak/pigs-of-worldwar/issues/439)).
+- `[exe]` 18's count skips the pig a laid charge set aside, `[ai+0x3C8]`
+  (0x442A3E; [computer-walk.md](computer-walk.md) § A blow's walk and a
+  crate's), and so does a building's enemy sum (0x44316E).
 
 ## The price of the special kit
 
@@ -346,9 +347,11 @@ What the prices above make of a computer pig's turn in a building
   no price.
 - `[exe]` **Just picked up**, any of them +5000, but a jetpack with no spot
   stays 0 (0x443DE9..0x443E17).
-- `[gap]` **The think does not ask these prices yet**: a kept plan needs its
-  arm, and none of kind 0x2000's is built. Each skill is asked with its own:
-  35..38 [#439](https://github.com/senyaak/pigs-of-worldwar/issues/439), 50
+- `[exe]` The think asks the charges' price, 35..38, whose arm is built
+  (`priceCharge`; [computer-walk.md](computer-walk.md) § A blow's walk and a
+  crate's).
+- `[gap]` **The think does not ask the rest yet**: a kept plan needs its
+  arm. Each skill is asked with its own: 50
   [#440](https://github.com/senyaak/pigs-of-worldwar/issues/440), 34 and
   57..59 [#687](https://github.com/senyaak/pigs-of-worldwar/issues/687), and
   51 with its walk to the target (0x445EAB,

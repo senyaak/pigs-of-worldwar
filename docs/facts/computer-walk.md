@@ -317,6 +317,38 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   and keeps it to the next. `lib/game/stepBack.ts`; the hands' `stepBack`
   order holds the keys one exe frame and the seat asks again with no mull
   (`lib/game/actuator.ts`, `mullBefore` in `lib/game/battle/machine.ts`).
+- `[exe]` **A mine or a charge, kind 0x2000 with 35..38** (0x446010,
+  `ai/executor-arms.md` § The arms): the goal is the target, as no charge's
+  record carries a point; nothing laid, the pig walks to it with radius 340
+  (0x154, 0x446242). On the PC the walk is refused and the plan dropped
+  (`ai/aim-flight-awake.md` § A charge: never, on the PC), so the computer
+  never lays one; the specs switch the walk patch on. There, it asks for the
+  skill and presses FIRE once `Pig::MayAct` lets it, counting `[ai+0x45C]` and
+  marking the charge laid (0x446342..0x446392); 35 MINE alone waits a step
+  after the press and presses again on the next (0x4463A4..0x4463D0).
+  Laid, under 3072 (0xC00) from the goal, measured in 3-D, it steps back,
+  never testing its own tile (0x44624B..0x44626C); farther, while the
+  charge's wait runs (`[game+0x519]`, from the plant to the turn's end,
+  `turns/kept-turn.md`) it stands (0x446275..0x446287); with none running it
+  sets the target aside (`[ai+0x3C8]`), takes the head of the enemy list and
+  thinks again with 0x2043 (0x446289..0x4462AD). `lib/game/chargeArm.ts`,
+  its rung in `lib/game/grunt.ts`, `chargeWait` in
+  `lib/game/battle/state.ts`. This replaces the remake's own flee from a
+  planted charge, a route out of its rim that the exe has no reading for.
+- `[exe]` **The pig set aside** is no enemy to any test that reads
+  `[ai+0x3C8]`: the picker, the enemy list, 18's count and a building's
+  enemy sum; the crowd count does not read it. It is the side's, and the
+  side's next fresh think builds its list with it before clearing it
+  (0x4444BA, 0x444582), so it outlives the turn. `WalkMemory['aside']` in
+  `lib/game/walkMemory.ts`.
+- `[gap]` The exe's word for the step of that far re-think is the record's
+  heap address (0x4462B2), which no static reading gives; the brain presses
+  nothing on it (the read: senyaak/pigs-disasm#883).
+- `[gap]` In a swimming clip the arm sends the pig for the shore with
+  `Pig::MakeForShore` (0x446300), which the computer's turn does not build: the
+  brain refuses that step with an error. It needs the walk patch and a pig
+  that swims to reach
+  ([#1002](https://github.com/senyaak/pigs-of-worldwar/issues/1002)).
 - `[exe]` No plan is ever of kind 4: the scorer gives kind 4 no price
   (0x442609..0x442623 → 0x443F67) and keeps only a record priced above 0
   (0x443F85; `ai/skill-choice.md`, "Kind 4 has no arm in the scorer"), so its

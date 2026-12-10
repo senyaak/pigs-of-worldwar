@@ -23,9 +23,13 @@
   0x467ec0) plays it on every living pig that took damage since the last pass
   with a status bit up (0x467f77 -> 0x4726dc): `movement/clips.md`,
   `lib/game/reaction.ts`. The poison's own ten counts as damage, so a poisoned
-  pig sneezes at the end of each of its turns. The rest of that pass is not
-  built: the brushoff of a pig hurt with no bit up (kinds 0..3, 0x4723BA), and
-  the camera's visit to whoever it finds (modes 15..17).
+  pig sneezes at the end of each of its turns. A pig hurt with no bit up
+  brushes itself off instead, one pass of clip 34, 35 or 36 by `rand() % 3` off
+  the battle's stream (kinds 0..3, 0x4723BA..0x472421, `anim/idle.md`). Not
+  built: that arm's clip 27 for a pig with a model in hand (0x4727E4), which no
+  pig reaches here because the turn's end holsters first
+  (`lib/game/battle/turnEnd.ts`), and the camera's visit to whoever the pass
+  finds (modes 15..17, 0x497725; #748).
 - `[exe]` `[measured]` **23 CONFUSION GAS does nothing, because no player can
   get it.** It is met nowhere in the shipped game — no class kit, no crate on
   any of the 61 maps, no drop, no mount ([reachable.md](reachable.md), #129,

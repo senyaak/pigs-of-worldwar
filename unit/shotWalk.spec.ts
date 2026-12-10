@@ -108,14 +108,13 @@ const world = (over: {
     swims: false,
     players: over.players ?? 1,
     thrown: null,
-    planted: null,
+    chargeWait: false,
     crates: [],
     pathField: { pigs: [], decoys: [], mines: [], loose: [] },
     mounts: [],
     doors: { building: null, vehicle: null },
     // The neutral roll: `rand` odd, the line turned the + way.
     roll: () => 0.5,
-    route: (to) => [to],
     groundAt: () => 0,
     wet: () => false,
     pathObject: () => {
