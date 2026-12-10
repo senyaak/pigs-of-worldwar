@@ -20,7 +20,7 @@
 import { heal, isDead, maxHealthFor } from './health'
 import { originY } from './body'
 import { amountOf, spend } from './inventory'
-import { turnBetween } from './melee'
+import { PHASE_UNITS, turnBetween } from './melee'
 import { SKILL } from './skills'
 import { weaponOf } from './weapons'
 import { clipSeconds } from './clips'
@@ -154,17 +154,17 @@ export interface Heals {
 }
 
 /**
- * How far into the Heal clip the points actually land, as a fraction.
+ * Where in the Heal clip the points land, in the clip's own phase (of
+ * `PHASE_UNITS`): clip 78's key-frame event 65 at phase 1815, whose case in
+ * the event switch hands to the fire routine and so to this skill's arm
+ * (0x474DA8, `weapons/fire/press-camera.md` § How long it lasts) — frame 33
+ * of the clip's 74.
  *
- * The EXE heals on the spot — sound, sparks and the vtable call all sit in
- * the one arm — and play overrode the order (2026-08-26): "они должны звук
- * применять - эффект вроде даже и только потом хил проходит, а у тебя сразу
- * хил и анимация." So the press is the SOUND and the clip, and the number
- * comes up as the hands are laid on mid-clip. No key-frame event of clip 78
- * has been read to pin the moment, so halfway is `[deliberate]` — play's
- * dial. `[play]` for the order itself.
+ * The arm is one piece in the exe: the search, the debit, P_HEAL and the
+ * heal all run off that event. Here only the points wait for it; the search,
+ * the debit and `healBegan` still happen at the press.
  */
-export const HEAL_PHASE = 0.5
+export const HEAL_PHASE = 1815
 
 export function createHealing(world: HealWorld, emit: Emit): Heals {
   /** Seconds left of the Heal clip, and its whole length. */
@@ -232,8 +232,9 @@ export function createHealing(world: HealWorld, emit: Emit): Heals {
         return false
       }
       spend(pig.carrying, SKILL.HEALING_HANDS)
-      // The ACT first — P_HEAL at the charge's own decrement, the exe's
-      // moment (0x47be0f) — and the points later, at the clip's beat.
+      // P_HEAL now, beside the charge's decrement (0x47be0f) — the exe plays
+      // both at clip 78's event 65 with the points; here only the points wait
+      // for it (HEAL_PHASE).
       emit({ kind: 'healBegan', pig: pig.id, at })
       // Clip 78 is "Heal" — the record's own attack clip (lib/game/weapons.ts).
       const clip = weaponOf(SKILL.HEALING_HANDS).attackClip
@@ -249,7 +250,7 @@ export function createHealing(world: HealWorld, emit: Emit): Heals {
     update(delta, actor) {
       if (playing <= 0) return
       playing -= delta
-      if (total - playing >= total * HEAL_PHASE) land()
+      if (total - playing >= (total * HEAL_PHASE) / PHASE_UNITS) land()
       if (playing > 0) return
       playing = 0
       // The last charge puts the skill away, the way the last bayonet does

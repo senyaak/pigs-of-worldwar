@@ -10,6 +10,15 @@
   readers of `[pig+0x3A4]`), `weapons/gas.md`. `lib/game/healing.ts`,
   `unit/healing.spec.ts`.
 
+- `[exe]` **The HEALING HANDS' points go on at clip 78's key-frame event 65,
+  phase 1815 of 4096 — frame 33 of the clip's 74**, not at the press and not
+  at the clip's end; the clip then plays on to its end. Event 65's case in the
+  event switch is the call into the fire routine, which runs the skill's arm
+  (0x474DA8). `weapons/fire/press-camera.md` § How long it lasts.
+  `lib/game/healing.ts` (`HEAL_PHASE`), `unit/healing.spec.ts`. The exe runs
+  the whole arm there — the search, the debit and P_HEAL too; the remake
+  still does those three at the press.
+
 - `[exe]` **The MEDIC kit (53) heals the pig that uses it: up to fifty points,
   never past its ceiling, and at full health it still runs when a status is
   on the pig — which takes the poison off.** No cone and no target. A kit used
