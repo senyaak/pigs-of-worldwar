@@ -35,7 +35,8 @@ import {
 import type { Bounciness } from './ballistics'
 import { FALL_SPEED_FACTOR, STEP_DOWN, WALK_BACK_REQUEST, WALK_REQUEST, step, walkBackSpeed, walkSpeed } from './movement'
 import { MODEL_SCALE } from './scale'
-import { WORLD_LIMIT, clampToWorld, fromExeY } from './terrain'
+import { WORLD_LIMIT, clampToWorld, fromExeY, toExeY } from './terrain'
+import { BODY_OVER_FEET } from './aiGround'
 import type { TerrainQuery } from './terrain'
 import { Effort } from './exertion'
 import { WaterArm, bounceKick, skipsOffWater, waterSkipKick } from './landing'
@@ -238,6 +239,26 @@ const COUNT_SLACK = 1e-6
  * stilled (0x46D5B8, 0x46D5FB, 0x46D6C9, 0x46D710, each followed by 0x4A9EE0).
  */
 export const AIR_HOLD = 12256
+
+/**
+ * The line's height, as the exe reads it: the body's height, `BODY_OVER_FEET`
+ * over the soles in its up-positive doubled units (`toExeY`), made whole by
+ * `ftol` 0x4AE390 and compared as a signed 16-bit word (`cmp ax`). Every
+ * height test of the line reads it so: the air's hold (0x46D638, 0x46D67C), the
+ * box's (0x46CDA0, 0x46CDCC) and the bound's (0x46CF68, 0x46CF94).
+ */
+export const heightWord = (soles: number): number =>
+  ((Math.trunc(BODY_OVER_FEET - toExeY(soles)) & 0xffff) ^ 0x8000) - 0x8000
+
+/** Under this word the air puts the acting pig at `AIR_LOW_HOLD` (`cmp ax,0xC568`,
+ * 0x46D638)… */
+export const AIR_LOW = -15000
+/** …−14968, the float 0xC669E000 (0x46D63E). */
+export const AIR_LOW_HOLD = -14968
+/** Over this word it is put at `AIR_HIGH_HOLD` (`cmp ax,0x7FFE`, 0x46D67C)… */
+export const AIR_HIGH = 0x7ffe
+/** …32734, the float 0x46FFBC00 (0x46D682). */
+export const AIR_HIGH_HOLD = 32734
 /** The sidestep's scrape along a wall: 8 units a logic frame (0x4790d9). */
 export const SIDESTEP_SPEED = fromExeSpeed(8)
 
@@ -358,6 +379,12 @@ export const ANIM = {
    * `objects/airship.md`). */
   AIRLIFT_DROP: 80
 } as const
+
+/** The clips 0x470160 answers swimming for: 5, 6 and 0x4A (0x470171..0x470185;
+ * `ai/fire.md` § 1. Swimming). */
+const SWIM_CLIPS: ReadonlySet<number> = new Set([5, 6, 0x4a])
+/** Whether a worn clip is one of them; the bind pose (null) is not. */
+export const swimClip = (index: number | null): boolean => index !== null && SWIM_CLIPS.has(index)
 
 export interface Airborne {
   vx: number
@@ -852,6 +879,25 @@ function flightStep(state: LocomotionState, a: Airborne, delta: number): { x: nu
   return { x: hold(x), z: hold(z) }
 }
 
+/**
+ * …and its height half (0x46D638..0x46D693): the body's height read as the word
+ * the exe compares (`heightWord`), under −15000 is put at −14968 and over 0x7FFE
+ * at 32734, stilled the same way (0x4A9EE0). Being a word, a body that climbs
+ * past 32767 reads under −15000 and is put at −14968, under the map
+ * (docs/facts/exe-fixes.md).
+ */
+function heightHold(state: LocomotionState, a: Airborne, y: number): number {
+  if (!state.heldAtLimit) return y
+  const word = heightWord(y)
+  const put = word < AIR_LOW ? AIR_LOW_HOLD : word > AIR_HIGH ? AIR_HIGH_HOLD : null
+  if (put === null) return y
+  a.vx = 0
+  a.vy = 0
+  a.vz = 0
+  // The soles under a body put at that height.
+  return fromExeY(BODY_OVER_FEET - put)
+}
+
 /** Momentum carries; gravity does the rest. */
 function fly(
   state: LocomotionState,
@@ -969,7 +1015,7 @@ function fly(
   const bleed = Math.max(0, 1 - delta * (1 / FALL_TAU + 1 / DRAG_TAU))
   a.vx *= bleed
   a.vz *= bleed
-  const y = state.y + a.vy * delta
+  const y = heightHold(state, a, state.y + a.vy * delta)
   // A roof to land on: the highest object top still BELOW the falling pig.
   // `standOn`'s reach is what makes it that — nothing above the feet counts.
   const ground = restingY(query, state.x, state.z)
