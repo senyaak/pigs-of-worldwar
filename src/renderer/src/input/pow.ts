@@ -104,6 +104,9 @@ export interface DebugHooks {
   /** …and each smoke-jet particle as last drawn: WORLD space, with its jet's
    * authored colour and age (three/effects.ts). */
   jets(): { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+  /** …and each puff of a burst as last drawn: WORLD space, with its age
+   * (three/effects.ts). */
+  puffs(): { x: number; y: number; z: number; age: number }[]
   /** Show a swamp death's streamers as last laid out, or hide them, and nothing
    * else (three/effects.ts). */
   paintStreamers(live: boolean): void
