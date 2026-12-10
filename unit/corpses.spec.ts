@@ -845,3 +845,77 @@ test('R1 a crushed pig dies the swamp’s death at once, on any ground, and leav
   expect(pig.gone).toBe(true)
   expect(corpses.live()).toBe(0)
 })
+
+/** A corpse list on dry ground with the stage still, its bang recorded. */
+const onDryGround = (): {
+  anim: ReturnType<typeof stubAnim>
+  events: BattleEvent[]
+  bang: ReturnType<typeof blaster>
+  corpses: ReturnType<typeof createCorpses>
+} => {
+  const anim = stubAnim()
+  const events: BattleEvent[] = []
+  const bang = blaster(events)
+  const corpses = createCorpses(
+    {
+      anim,
+      query: terrain(() => 0),
+      tumbling: () => false,
+      still: () => {},
+      cleared: () => true,
+      roll: () => 0,
+      sideOf: () => 0,
+      poisoned: () => false,
+      blast: bang.blast
+    },
+    (event) => events.push(event)
+  )
+  return { anim, events, bang, corpses }
+}
+
+test('R1 a corpse still riding its blow, killed past the bound, comes apart at once', { tag: '@nodata' }, () => {
+  const { events, bang, corpses } = onDryGround()
+  const pig = pigAt(0, 0, 0)
+  corpses.claim(pig, null, true)
+  expect(corpses.live()).toBe(1)
+  // exe: terrain/boundary.md, 0x46CEB6 — a corpse in state 6 is not let out of the
+  // bound's arm, which calls the dispatcher with kind 3 (0x46D076): the gib's bang.
+  corpses.claim(pig, DeathKind.Gibbed, false)
+  expect(events.map((one) => one.kind)).toEqual(['blasted', 'remains'])
+  // exe: damage/remains.md, 0x468A5F — the gib's own charge, half a whole body's
+  // damage over twice its reach.
+  expect(bang.charges).toEqual([DEATH_CHARGES[DeathKind.Gibbed]])
+  expect(remainsOf(events)).toMatchObject({ pig: pig.id, death: DeathKind.Gibbed, boots: false })
+  expect(pig.gone).toBe(true)
+  expect(corpses.live()).toBe(0)
+  // …and its ride is over: nothing of it plays later.
+  for (let step = 0; step < QUIET_STEPS + 1; step++) corpses.update(STEP_SECONDS)
+  expect(events.map((one) => one.kind)).toEqual(['blasted', 'remains'])
+})
+
+test('R1 a corpse whose dying clip is on, killed past the bound, comes apart too', { tag: '@nodata' }, () => {
+  const { anim, events, corpses } = onDryGround()
+  const pig = pigAt(0, 0, 0)
+  corpses.claim(pig, null, false)
+  for (let step = 0; step < QUIET_STEPS; step++) corpses.update(STEP_SECONDS)
+  expect(corpses.playingOut(pig)).toBe(true)
+  // exe: terrain/boundary.md, 0x46CEB6 — state 7 is not let out either; 0x46D076.
+  corpses.claim(pig, DeathKind.Gibbed, false)
+  expect(events.map((one) => one.kind)).toEqual(['dying', 'blasted', 'remains'])
+  expect(remainsOf(events).death).toBe(DeathKind.Gibbed)
+  expect(corpses.live()).toBe(0)
+  expect(corpses.watching()).toBeNull()
+  anim.busy = false
+  corpses.update(STEP_SECONDS)
+  expect(events.map((one) => one.kind)).toEqual(['dying', 'blasted', 'remains'])
+})
+
+test('a body already dying is not claimed again by a death that plays out', { tag: '@nodata' }, () => {
+  const { anim, events, corpses } = onDryGround()
+  const pig = pigAt(0, 0, 0)
+  corpses.claim(pig, null, false)
+  corpses.claim(pig, null, false)
+  expect(corpses.live()).toBe(1)
+  expect(anim.worn).toEqual([ANIM.WOUNDED])
+  expect(events).toEqual([])
+})
