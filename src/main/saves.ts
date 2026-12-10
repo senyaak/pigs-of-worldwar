@@ -39,17 +39,26 @@ function fileFor(name: string): string {
   return path.join(savesDir(), name + EXTENSION)
 }
 
-/** Every save there is, newest first — what LOAD GAME lists. */
-export async function listSaves(): Promise<{ name: string; text: string }[]> {
+/**
+ * Every save there is, newest first — what LOAD GAME lists — and, by name, the
+ * ones the folder holds that could not be read. Those are reported and left
+ * out of `saves`, but NAMED: a slot holding one is not free, and a new
+ * campaign must not take it (`lib/game/saveSlots.ts`).
+ */
+export async function listSaves(): Promise<{
+  saves: { name: string; text: string }[]
+  unreadable: string[]
+}> {
   let entries: string[]
   try {
     entries = await fs.readdir(savesDir())
   } catch (error) {
     if (!isNotThere(error)) throw error
     // No folder yet is no saves, not an error: nobody has played.
-    return []
+    return { saves: [], unreadable: [] }
   }
   const saves: { name: string; text: string; at: number }[] = []
+  const unreadable: string[] = []
   for (const entry of entries) {
     if (!entry.endsWith(EXTENSION)) continue
     const name = entry.slice(0, -EXTENSION.length)
@@ -61,10 +70,11 @@ export async function listSaves(): Promise<{ name: string; text: string }[]> {
     } catch (error) {
       // A file that cannot be read is one the list does without.
       reportFailure(`reading the save ${name}`, error)
+      unreadable.push(name)
     }
   }
   saves.sort((a, b) => b.at - a.at)
-  return saves.map(({ name, text }) => ({ name, text }))
+  return { saves: saves.map(({ name, text }) => ({ name, text })), unreadable }
 }
 
 export async function readSave(name: string): Promise<string | null> {
