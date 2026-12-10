@@ -57,6 +57,15 @@ export interface Sights {
   refuse(): void
   /** Which way the aim keys are pushing: -1 down, 0 nothing, +1 up. */
   push(direction: number): void
+  /**
+   * The analogue aim byte: at the end of this frame the aim moves by exactly
+   * `units`, through the same clamps as the keys. Only the computer writes
+   * it — its fire's last correction onto the pitch (`ai/fire.md` § 4,
+   * 0x448DBA; the handler halves it twice into `ChangeAimAngle`,
+   * 0x49284E..0x492865, 0x492DAF..0x492DCA); a PC pad's byte 3 is always 0
+   * (lib/game/stickDrive.ts).
+   */
+  nudge(units: number): void
   /** A new weapon is in hand: it comes up pointing where its own record says —
    * a rifle level, a grenade already lobbing at 45°. */
   rearm(holding: number | null, barrel?: readonly [number, number] | null): void
@@ -107,6 +116,8 @@ export function createSights(random: Random = Math.random): Sights {
   let refused = false
   /** Which way the aim keys are pushing. */
   let push = 0
+  /** The analogue aim byte's change, waiting for the frame's end. */
+  let nudged = 0
   /** The tremor's share of the pig's TURN, as the last frame left it — the aim
    * view's handler feeds one stick axis to `Pig::Aim` and the other to the
    * turn (lib/game/wobble.ts). */
@@ -131,6 +142,9 @@ export function createSights(random: Random = Math.random): Sights {
     },
     push(direction) {
       push = direction
+    },
+    nudge(units) {
+      nudged += units
     },
     rearm(holding, barrel = null) {
       aim = createAim(holding, barrel)
@@ -169,6 +183,10 @@ export function createSights(random: Random = Math.random): Sights {
         sighted ? SIGHT_TOP : AIM_TOP,
         barrel
       )
+      // …and the analogue byte, on the same terms as the keys: nothing moves
+      // it once the trigger is down or for a weapon that does not aim.
+      if (nudged !== 0 && !committed && weapon.aims) aim.angle = clampAim(holding, aim.angle + nudged, barrel)
+      nudged = 0
 
       // The tremor steps once an ENGINE frame at 25 a second, which is
       // what makes it a jitter rather than a glide. **It FREEZES for the fuse

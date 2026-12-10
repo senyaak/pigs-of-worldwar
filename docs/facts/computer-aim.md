@@ -23,8 +23,8 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   6..18, 45 and 46, its aim solver points the shot at the target's body: the
   bearing to it, the pitch of the straight line to it, and a full charge
   (`ai/aim-solver.md` § The straight branch, 0x415767, 0x4157F3, 0x4157F7).
-  `lib/game/gunLine.ts`, `gunAim`. The brain's hands turn and pitch the gun
-  along that line in our space (`lib/game/grunt.ts`).
+  `lib/game/gunLine.ts`, `gunAim`. The fire turns and pitches onto that
+  bearing and pitch (§ The fire).
 - `[exe]` **It keeps the shot only when two unseen test flights of that aim
   pass** (0x41587D, 0x4158B5..0x4158C3; `ai/aim-solver.md` § The flight
   0x415E30, § For an unaimed weapon). Both fly at the gun's real speed, 299 a
@@ -143,6 +143,63 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   `lib/game/grunt.ts`;
   `unit/grunt.spec.ts` (#569).
 
+## The fire
+
+- `[exe]` **The computer works the player's keys, a frame at a time**
+  (`ai/fire.md` § The routine, 0x448A60). With the aim solved and pushed, it
+  answers each exe frame's input word, and the hands carry it out as one
+  order: `lib/game/fireStep.ts`, the `shoot` order of `lib/game/actuator.ts`,
+  given by the brain's shot (`lib/game/grunt.ts`). The bearing is
+  `[ai+0x116]`, the solver's word less the error's push, masked to 0xFFF
+  (0x446D6B); the pitch `[ai+0x114]`; the charge `[ai+0x112]`, a throw's
+  solved one or the aim step's preset 0xFFF (0x446D3D), pushed.
+- `[exe]` **It turns first.** Off by more than 31 of 4096 on foot, 1 in a
+  building and 5 in a vehicle, it holds the turn key the shorter way round
+  (0x448B18..0x448BD7), and the key's accumulator turns it 4 on the first
+  frame and 4 more each frame to 32 (0x4929DE, 0x492BF5); a frame without the
+  key, or with the other one, starts it again at 4. On foot, 4..31 off, one
+  exact analogue step puts it on the bearing (0x448C38), so it faces within 3
+  (0x448C22), usually exactly. A vehicle compares the barrel's world heading,
+  both sides shifted a quarter and masked (0x448B33, 0x43EB70); on foot the
+  two are compared unwrapped (0x448B99). A gun turns a quarter of the request
+  and a hull half of it (`lib/game/gunTurn.ts`, `lib/game/drive.ts`). The
+  bearing is tested on every frame, FIRE held or not: a frame that turns
+  instead lets FIRE go.
+- `[exe]` **Facing, it takes the weapon** (0x448CC8): it turns with whatever it
+  held. The brain's aim, the gun's test flights and the throw's solve, comes
+  before it, so a plan given up there never took the weapon.
+- `[exe]` **Then it stands one second**: 25 frames from the stamp `[ai+0x44C]`
+  (0x448D0B..0x448D3A). Only a think's or a re-think's reset clears the stamp
+  (0x4443FD), so the second is waited once a decision; a fire given again in
+  the same decision does not wait (`wait` on the order). While FIRE is held
+  it is skipped (0x448D01).
+- `[exe]` **Then the pitch**: the aim keys while it is more than 16 off, on
+  the engine's own accumulator, 2 up to 32 a frame (`lib/game/aim.ts`), and
+  one exact analogue step 6..16 off (0x448DBA; `lib/game/sights.ts`,
+  `nudge`); within 5 it goes on (0x448D99). Both sides are shifted a quarter
+  and masked, so a pitch below level compares with one masked above 0xC00
+  (0x448D90). A pitch the weapon's or the mount's clamp refuses is never met,
+  and the turn ends on its clock (`ai/fire.md` § 4).
+- `[exe]` **Then FIRE.** An AIMED weapon holds it and lets go on the first
+  frame the gauge is within 0x4F of the charge (0x448E44..0x448E91), so the
+  shot leaves at the charge rounded down to the gauge's step of 80, raised to
+  a quarter by the fire routine (`weapons/fire/gauge.md` § 2, 0x493E63;
+  `lib/game/gauge.ts`, `leavesWith`); a charge of 0x4F or less is never
+  pressed. Any other weapon gets FIRE at once (0x448E54..0x448E94). The
+  release counts the press `[ai+0x45C]` (0x448E5A); from then on the arm calls
+  the second press (§ The second press) instead of the fire.
+- `[gap]` **The gauge fills smoothly here**: `lib/game/gauge.ts` adds 0x50 a
+  frame spread over the engine's 60 steps a second, and the fire reads it once
+  an exe frame, so the shot leaves anywhere from 79 under the charge to about
+  20 over it, not on the multiple of 80 under it.
+- `[gap]` **Not built in the fire**: the step back of a weapon without the
+  gauge under 300 from its target (0x448DDA..0x448E39), the get-out after a
+  gun's or a hull's yaw stays put twelve frames (0x448BE8..0x448CA0), the swim
+  to the shore (0x448AB2..0x448AFF; the brain's own shore rung stands in) and
+  `Pig::MayAct` false skipping the wait and the pitch (0x448CF4; the seat
+  drives only a pig in control). The rest of
+  [#574](https://github.com/senyaak/pigs-of-worldwar/issues/574).
+
 ## Not built
 
 - `[gap]` **The light branch.** An unaimed weapon takes a smaller error: 2
@@ -156,8 +213,3 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
 - `[gap]` **The campaign's second lap** has no error at all (0x446DF5, the
   flag set at 0x430A25); the remake has no second lap. Whether a saved army
   brings the flag into a skirmish is not read (§ Open).
-- `[gap]` The hands' own tolerances are coarser than the skirmish's error:
-  the brain stops turning within `FACING` (about 13 units of 4096) and
-  re-pitches only past `PITCH_WITHIN` (12), so a push of a few units can be
-  lost in them (`lib/game/grunt.ts`); how the exe lines up and how close it
-  stops is senyaak/pigs-disasm#244.
