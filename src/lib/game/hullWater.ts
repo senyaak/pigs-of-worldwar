@@ -22,12 +22,19 @@
 // Where a TANK meets such water is `objects/hull-water-reach.md`: never on the
 // campaign's maps, but on a generated level's pools.
 //
-// `[gap]` The exe also asks the hull's ground contact, `[veh+0x105]` — a corner
-// of its box at or under the ground at the last gather (0x49C4B7,
-// `objects/vehicle-collision.md` § The contact gather) — and keeps no such
-// contact in the remake, whose hull is always set down on its probes' ground
-// (lib/game/hullSetDown.ts) and so is taken as touching it (docs/facts/vehicles.md
-// § A hull on water).
+// Before the tile it asks the hull's GROUND CONTACT, `[veh+0x105]` (0x49C4B7,
+// `objects/vehicle-water.md`): 1 when the hull's last contact gather found a
+// corner of its box on the ground (lib/game/hullGround.ts) and touched no
+// other body, 0 when it touched a pig, a crate, another hull or any of the
+// map's solid things, or met no ground
+// (`objects/hull-wake.md` § `[veh+0x105]` when it goes back to sleep). A parked
+// hull gathers nothing and keeps its last value. The remake keeps it as
+// `Building.onGround` (lib/game/indoors.ts), written by the drive's and the
+// settle's gathers (lib/game/battle/hull.ts, lean.ts).
+//
+// A hull in the air never reaches the sink at all: its update takes the
+// airborne arm, not the drive wrapper (0x49A86D, `objects/hull-wake.md`
+// § What follows).
 //
 // Pure, seconds, game space — like the rest of lib/game.
 
@@ -53,6 +60,9 @@ export const sinksInWater = (kind: Building['kind']): boolean => isGroundHull(ki
 export interface HullWaterWorld {
   /** Every ground hull's health, where it now stands (lib/game/hullDamage.ts). */
   hulls: Pick<Hulls, 'standing'>
+  /** Every mount still on the map, its ground contact among it
+   * (lib/game/indoors.ts, `Indoors.all`). */
+  mounts: () => readonly Pick<Building, 'id' | 'onGround'>[]
   /** Whether a point is water a hull sinks in: type 4 or 0xB under the water
    * bit, with `IsInWater` agreeing (lib/game/terrain.ts). */
   query: Pick<TerrainQuery, 'isWater'>
@@ -72,7 +82,11 @@ export function createHullWater(world: HullWaterWorld): HullWater {
   /** One exe frame of 0x49C430, for every ground hull on the map. */
   const frame = (): void => {
     held = false
+    const mounts = world.mounts()
     for (const one of world.hulls.standing()) {
+      // Off the ground at its last gather, or touching another body there:
+      // nothing (0x49C4B7). `standing` lists only hulls among the mounts.
+      if (!mounts.some((mount) => mount.id === one.hull.id && mount.onGround)) continue
       if (!sinksInWater(one.hull.kind)) continue
       if (!world.query.isWater(one.at.x, one.at.z)) continue
       // A wreck takes nothing and raises nothing (0x49A1F8 returns before

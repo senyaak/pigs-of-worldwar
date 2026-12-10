@@ -80,6 +80,20 @@ export interface Building {
    */
   lean: HullLean
   /**
+   * Whether its hull's last contact gather met the ground — a corner of its
+   * box at or under it (lib/game/hullGround.ts) — and no other body: the gate
+   * of the water sink (lib/game/hullWater.ts). Written by every
+   * gather the remake runs: a frame it is driven (lib/game/battle/hull.ts) and
+   * a frame it settles (lib/game/battle/lean.ts); kept unchanged while it is
+   * parked. Meaningless for a building and for the two flyers.
+   *
+   * **The mount's**: `[exe]` `[veh+0x105]`, written 0 by the gather 0x49E270
+   * (0x49E28D) and 1 on a ground record (0x49E337), the gather stopping at the
+   * first record that is not the ground (0x49E335 → 0x49E351)
+   * (`objects/hull-wake.md` § `[veh+0x105]` when it goes back to sleep).
+   */
+  onGround: boolean
+  /**
    * Its own rounds, cell by cell — what the skill menu lists inside it and
    * what a shot fired from its seat is paid out of (lib/game/magazine.ts).
    *
@@ -295,6 +309,13 @@ export function createIndoors(
       tilt: 0,
       // Level until something leans it (lib/game/hullLean.ts).
       lean: levelLean(),
+      // On the ground until a gather says otherwise. The exe's value here is
+      // its build gathers' (0x49E200: 0x49E213, 0x49E235, before the first
+      // set-down), which the sink never meets: no TANK or CARRY is placed on
+      // water it sinks in, on a shipped map or a generated one, so it reaches
+      // water only by a drive, whose gathers write the flag first
+      // (`objects/hull-water-reach.md`).
+      onGround: true,
       // …and fills its own magazine, full (lib/game/mounts.ts).
       magazine: mountMagazine(mount, kind)
     })

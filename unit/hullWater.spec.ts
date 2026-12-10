@@ -19,6 +19,7 @@ import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { aftermathBeat } from '../src/lib/game/battle/aftermathBeat'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import { driveHull } from '../src/lib/game/battle/hull'
+import { leanHulls } from '../src/lib/game/battle/lean'
 import { createState } from '../src/lib/game/battle/state'
 import type { BlastWorld } from '../src/lib/game/blast'
 import { hullTurn } from '../src/lib/game/drive'
@@ -91,12 +92,17 @@ interface Rig {
   frame: () => void
 }
 
-/** Flat ground whose tiles are `tile`, a lone pig far off, and these hulls on it. */
-function rig(objects: MapObject[], tile: (x: number, z: number) => number | null): Rig {
+/** Ground of this `shape` (flat unless given) whose tiles are `tile`, a lone
+ * pig far off, and these hulls on it. */
+function rig(
+  objects: MapObject[],
+  tile: (x: number, z: number) => number | null,
+  shape: (x: number, z: number) => number = () => 0
+): Rig {
   const events: BattleEvent[] = []
   const emit = (event: BattleEvent): void => void events.push(event)
   const query = terrain(
-    () => 0,
+    shape,
     (x, z) => {
       const type = tile(x, z)
       return type === null ? {} : { type }
@@ -113,7 +119,7 @@ function rig(objects: MapObject[], tile: (x: number, z: number) => number | null
     obstacles.moveTo(one.id, colliderBox(one))
   }
   const hulls = createHulls({ objects, mounts: () => indoors.all() }, emit)
-  const water = createHullWater({ hulls, query })
+  const water = createHullWater({ hulls, mounts: () => indoors.all(), query })
   const pigs = (): Pig[] => game.players.flatMap((player) => player.pigs)
   const world = {
     pigs,
@@ -145,6 +151,39 @@ function rig(objects: MapObject[], tile: (x: number, z: number) => number | null
 
 /** Water everywhere. */
 const sea = (): number => WATER
+
+/** The battle around the rig, as a hull's own frame asks it: the drive
+ * (lib/game/battle/hull.ts) with these keys, and the settle
+ * (lib/game/battle/lean.ts). */
+const coreOf = (one: Rig, walk: number): BattleCore =>
+  ({
+    game: one.game,
+    query: one.query,
+    scenery: { obstacles: one.obstacles, remaining: (): never[] => [] },
+    airDrops: { live: (): never[] => [] },
+    corpses: { playingOut: (): boolean => false },
+    indoors: one.indoors,
+    tumbles: { fling: () => {} },
+    everyone: () => one.game.players.flatMap((player) => player.pigs),
+    intent: { walk, turn: 0 },
+    emit: () => {},
+    training: false,
+    state: { struck: false, spent: false }
+  }) as unknown as BattleCore
+
+/** The rig's lone pig, seated at the wheel of this hull. */
+const driverOf = (one: Rig, hull: Building): Pig => {
+  const driver = one.game.players[0].pigs[0]
+  one.indoors.seat(driver, hull, createLocomotion(one.query, driver.position.x, driver.position.z, driver.heading))
+  return driver
+}
+
+/** The hull with this record id. */
+const hullOf = (one: Rig, id: number): Building => {
+  const hull = one.indoors.all().find((each) => each.id === id)
+  if (hull === undefined) throw new Error(`no hull ${id} on the map`)
+  return hull
+}
 
 test.describe('R1 Amphibious: an AMLAUNCH, AM_TANK or BOAT on water comes to no harm', () => {
   test('each spared kind rests 200 frames on water and keeps every point', { tag: '@nodata' }, () => {
@@ -216,25 +255,10 @@ test.describe('R2 Sinking: a TANK or CARRY on water loses one point a frame, qui
     one.obstacles.moveTo(tank.id, colliderBox(tank))
     for (let frame = 0; frame < 50; frame++) one.frame()
     expect(one.points(1)).toBe(100)
-    const driver = one.game.players[0].pigs[0]
-    one.indoors.seat(driver, tank, createLocomotion(one.query, driver.position.x, driver.position.z, driver.heading))
-    const core = {
-      game: one.game,
-      query: one.query,
-      scenery: { obstacles: one.obstacles, remaining: (): never[] => [] },
-      airDrops: { live: (): never[] => [] },
-      corpses: { playingOut: (): boolean => false },
-      indoors: one.indoors,
-      tumbles: { fling: () => {} },
-      everyone: () => one.game.players.flatMap((player) => player.pigs),
-      intent: { walk: 1, turn: 0 },
-      emit: () => {},
-      training: false,
-      state: { struck: false, spent: false }
-    } as unknown as BattleCore
+    const driver = driverOf(one, tank)
     // One frame of the drive, then the sink at the end of the same update:
     // the TANK's 32 halved on water is 16 (0x49B97C), which puts it ashore.
-    driveHull(core, driver, tank, FRAME_SECONDS)
+    driveHull(coreOf(one, 1), driver, tank, FRAME_SECONDS)
     one.frame()
     expect(tank.box.z).toBeGreaterThanOrEqual(512)
     // exe: 0x49C4C0 — the tile under its centre is dry now: nothing taken.
@@ -308,5 +332,142 @@ test.describe('R3 The turn waits: while a hull loses points to water, the turn i
     const ended = beatEnds(one, 400, () => {})
     // Only the beat's own fifteen quiet frames (turns/aftermath.md, 0x4952BC).
     expect(ended).toBeLessThanOrEqual(BEAT_QUIET_FRAMES + 1)
+  })
+})
+
+// #562 — the sink's ground-contact gate. `[exe]` `objects/vehicle-water.md`,
+// 0x49C4B7: the sink runs only while `[veh+0x105]` is 1, which the hull's
+// contact gather 0x49E270 writes 0 (0x49E28D) and then 1 on a ground record,
+// stopping at the first record that is not the ground (0x49E335 → 0x49E351):
+// 1 when a corner is on the ground and the box touches no other body
+// (`objects/hull-wake.md` § `[veh+0x105]` when it goes back to sleep). A parked
+// hull keeps its last gather's value (0x49D5DA..0x49D602).
+
+test.describe('#562 R1 Sink: a TANK whose last gather touched only the ground loses a point a frame', () => {
+  test('driven a frame on water, touching nothing, it sinks from that frame on', { tag: '@nodata' }, () => {
+    const one = rig([record(1, 'TANK', 0, 0)], sea)
+    const tank = hullOf(one, 1)
+    driveHull(coreOf(one, 1), driverOf(one, tank), tank, FRAME_SECONDS)
+    one.frame()
+    // The frame stood: it moved (0x49E7A0 answered 0).
+    expect(tank.box.z).not.toBe(0)
+    // exe: 0x49E82A — the gather after the set-down met only the ground, so
+    // 0x49C4B7 lets the sink through: TakeDamage(0x80, 1), 0x49C53A.
+    expect(one.points(1)).toBe(149)
+    for (let frame = 0; frame < 9; frame++) one.frame()
+    expect(one.points(1)).toBe(140)
+    // exe: 0x49A21A — still without a number.
+    expect(one.events.filter((event) => event.kind === 'damaged')).toEqual([])
+  })
+
+  test('a settle that touches nothing leaves it sinking', { tag: '@nodata' }, () => {
+    const one = rig([record(1, 'TANK', 0, 0)], sea)
+    const tank = hullOf(one, 1)
+    tank.lean.settling = true
+    leanHulls(coreOf(one, 0), FRAME_SECONDS)
+    one.frame()
+    // exe: 0x49D679 — the settle's gather, ground only: the flag 1 (0x49E337).
+    expect(one.points(1)).toBe(149)
+  })
+})
+
+test.describe('#562 R2 Touching another body: a TANK whose last gather touched one takes nothing from the water', () => {
+  test('driven into another hull, the frame undone: it keeps every point, parked so', { tag: '@nodata' }, () => {
+    // An AM_TANK astride the TANK's nose; the AM_TANK is spared on water itself
+    // (0x49C528), so whatever is lost here is the TANK's.
+    const one = rig([record(1, 'TANK', 0, 0), record(2, 'AM_TANK', 100, 100)], sea)
+    const tank = hullOf(one, 1)
+    driveHull(coreOf(one, 1), driverOf(one, tank), tank, FRAME_SECONDS)
+    // exe: 0x49E7CE — the contact undid the frame.
+    expect([tank.box.x, tank.box.z]).toEqual([0, 0])
+    for (let frame = 0; frame < 200; frame++) one.frame()
+    // exe: 0x49E335 → 0x49E351 — the gather stopped at the other hull's record
+    // with `[veh+0x105]` still 0 (0x49E28D), and 0x49C4B7 skips the sink.
+    expect(one.points(1)).toBe(150)
+    expect(one.water.holding()).toBe(false)
+  })
+
+  test('the flag is the last gather’s: the other hull gone, it still takes nothing until it is driven', { tag: '@nodata' }, () => {
+    const one = rig([record(1, 'TANK', 0, 0), record(2, 'AM_TANK', 100, 100)], sea)
+    const tank = hullOf(one, 1)
+    const driver = driverOf(one, tank)
+    driveHull(coreOf(one, 1), driver, tank, FRAME_SECONDS)
+    // The AM_TANK taken far off.
+    const other = hullOf(one, 2)
+    one.indoors.driveTo(other, { ...other.box, x: 4000, z: 4000 }, [])
+    one.obstacles.moveTo(other.id, colliderBox(other))
+    for (let frame = 0; frame < 100; frame++) one.frame()
+    // exe: 0x49D5DA..0x49D602 — a parked hull gathers nothing: it keeps the 0.
+    expect(one.points(1)).toBe(150)
+    // Driven again with nothing in the way, the gather writes 1 (0x49E337).
+    driveHull(coreOf(one, 1), driver, tank, FRAME_SECONDS)
+    one.frame()
+    expect(one.points(1)).toBe(149)
+  })
+
+  test('a settle whose box touches a pig: the TANK takes nothing', { tag: '@nodata' }, () => {
+    const one = rig([record(1, 'TANK', 0, 0)], sea)
+    const tank = hullOf(one, 1)
+    // The lone pig standing against the TANK's side, in its box.
+    const pig = one.game.players[0].pigs[0]
+    pig.position = { x: 0, y: 0, z: 150 }
+    tank.lean.settling = true
+    leanHulls(coreOf(one, 0), FRAME_SECONDS)
+    for (let frame = 0; frame < 200; frame++) one.frame()
+    // exe: 0x49D679 — the settle's gather met the pig (0x49E31B): the flag 0,
+    // and no sink (0x49C4B7).
+    expect(one.points(1)).toBe(150)
+  })
+})
+
+test.describe('#562 the gather’s ground half: a TANK whose box meets no ground takes nothing from the water', () => {
+  // `[exe]` objects/vehicle-collision.md § The contact gather: the flag is 1
+  // only on the landscape's record (0x49E337), which the heightfield's box test
+  // 0x40E6D0 makes when a corner of the collider is at or under the ground
+  // (0x40E80C); none counted, no record, and the flag stays 0 (0x49E28D).
+
+  test('settled on a slope of water, touching nothing, it still sinks: a corner is in the ground', { tag: '@nodata' }, () => {
+    // Ground rising 1 in 5 along x.
+    const one = rig([record(1, 'TANK', 0, 0)], sea, (x) => x / 5)
+    const tank = hullOf(one, 1)
+    tank.lean.settling = true
+    leanHulls(coreOf(one, 0), FRAME_SECONDS)
+    one.frame()
+    // exe: 0x40E80C — the collider reaches 192 under the body, the probes 96
+    // (objects/vehicle-collision.md, the table): its uphill corners are in the
+    // ground, so the gather 0x49D679 writes 1 and 0x49C4B7 lets the sink by.
+    expect(tank.onGround).toBe(true)
+    expect(one.points(1)).toBe(149)
+  })
+
+  test('settled on a peak of water that falls away under every corner, it keeps every point', { tag: '@nodata' }, () => {
+    // One vertex 2000 up under the TANK's centre, flat 0 a tile round it.
+    const one = rig([record(1, 'TANK', 0, 0)], sea, (x, z) => (x === 0 && z === 0 ? 2000 : 0))
+    const tank = hullOf(one, 1)
+    tank.lean.settling = true
+    leanHulls(coreOf(one, 0), FRAME_SECONDS)
+    for (let frame = 0; frame < 200; frame++) one.frame()
+    // exe: 0x40E86C — no corner counted, no landscape record: the flag stays
+    // the 0 written at 0x49E28D, and 0x49C4B7 skips the sink.
+    expect(tank.onGround).toBe(false)
+    expect(one.points(1)).toBe(150)
+    expect(one.water.holding()).toBe(false)
+  })
+
+  test('driven onto that peak, touching nothing, it keeps every point', { tag: '@nodata' }, () => {
+    // The TANK parked just off the peak, facing it; one frame's drive (16 on
+    // water, 0x49B97C) puts its centre 4 from the top.
+    const one = rig([record(1, 'TANK', 0, 20)], sea, (x, z) => (x === 0 && z === 0 ? 2000 : 0))
+    const tank = hullOf(one, 1)
+    one.indoors.driveTo(tank, { ...tank.box, turn: hullTurn(Math.PI) }, [])
+    one.obstacles.moveTo(tank.id, colliderBox(tank))
+    driveHull(coreOf(one, 1), driverOf(one, tank), tank, FRAME_SECONDS)
+    // The frame stood (0x49E7A0 answered 0): nothing solid was met.
+    expect(tank.box.z).not.toBe(20)
+    for (let frame = 0; frame < 200; frame++) one.frame()
+    // exe: 0x49E81B — the gather after the set-down and lean counted no
+    // corner (0x40E86C): the flag 0, no sink (0x49C4B7).
+    expect(tank.onGround).toBe(false)
+    expect(one.points(1)).toBe(150)
   })
 })
