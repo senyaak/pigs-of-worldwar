@@ -80,8 +80,10 @@ strays is [computer-aim.md](computer-aim.md).
   thinks again on the next one. The executor arms that give up are
   [#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)..[#440](https://github.com/senyaak/pigs-of-worldwar/issues/440).
 - `[deliberate]` A target gone from the field during the turn is given up for
-  the next (`lib/game/grunt.ts`); what the exe's executor does then is not
-  read.
+  the next (`lib/game/grunt.ts`). The exe does not: it keeps the dead target
+  and goes on with the plan it holds, re-think after a long move included
+  (`ai/dying-target.md`; `ai/rethink-long-move.md`). Replacing this rule with
+  the exe's is [#961](https://github.com/senyaak/pigs-of-worldwar/issues/961).
 - `[exe]` At a crate its arm takes a new target off the picker,
   0x448F70(pig, 0), from where the pig now stands (0x44544B;
   [computer-walk.md](computer-walk.md) § A blow's walk and a crate's).
