@@ -1127,6 +1127,12 @@ export interface Lobbed {
   /** Seconds since the throw — what the brain's PLANNED press is measured
    * against (lib/game/grunt.ts). */
   age: number
+  /** Frames since its last bounce CLICK, `[proj+0xC8]`: counted up once a
+   * frame and zeroed by the click (lib/game/lobClick.ts). Nothing in its
+   * construction writes the exe's word, so a fresh one is whatever its heap
+   * block held; the remake keeps no heap and starts it at 0
+   * (docs/facts/exe-fixes.md). */
+  sinceClick: number
   /** Its body's spin, `[body+0x94]`, a turn a second about each axis: zero at
    * birth (0x412430..0x412448), written by a contact's response (0x414480)
    * and losing 5% a frame (0x4147D0). Only the contacts read it. */
@@ -1207,6 +1213,7 @@ export function lob(
     aim,
     fuse: fuseSeconds(row, random),
     age: 0,
+    sinceClick: 0,
     spin: { x: 0, y: 0, z: 0 },
     resting: false,
     unturned: false,
