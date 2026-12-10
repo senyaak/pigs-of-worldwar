@@ -847,7 +847,8 @@ export function createGruntBrain(): Brain {
         if (step.kind === 'shore') {
           // `Pig::MakeForShore` 0x472DD0 on the acting pig while its turn
           // runs: the exe's swim to the shore, which the battle runs only in
-          // mode 13 (lib/game/walkAway.ts). Not built for the computer's turn.
+          // mode 13 (lib/game/walkAway.ts). Not built for the computer's turn
+          // (#1002).
           ashore = true
           throw new Error('the charge arm makes for the shore (0x446300), which the computer’s turn does not build')
         }
@@ -855,7 +856,8 @@ export function createGruntBrain(): Brain {
         // (`[ai+0x3C8]`, 0x446297), the head of the enemy list
         // (0x448F70(pig, 1)) and a re-think with 0x2043 (0x44629D..0x4462AD).
         // The exe's word for this step is the record's address (0x4462B2),
-        // a heap address; the brain presses nothing for it.
+        // a heap address; the brain presses nothing for it (the read:
+        // senyaak/pigs-disasm#883).
         if (chosen !== null) memory.aside.set(self.side, chosen.id)
         chosen = pickOff(enemies, true)
         plan = rethink(GIVE_UP_MASK)

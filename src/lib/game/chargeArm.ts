@@ -113,7 +113,8 @@ export type ChargeStep =
   /** No input this frame, the plan kept: 0, or −1 cut by the turn
    * (0x4417C7). */
   | { kind: 'stand' }
-  /** `Pig::MakeForShore` 0x472DD0 and `[ai+0x500]` = 1; 0 (0x4462FD..0x44630C). */
+  /** `Pig::MakeForShore` 0x472DD0 and `[ai+0x500]` = 1; 0 (0x4462FD..0x44630C).
+   * The brain does not carry it out yet (#1002). */
   | { kind: 'shore' }
   /** 0x448860(record, 0): turn to face the target; facing, `[ai+0x500]` and
    * `[ai+0x111]` cleared and 0 (0x44631B..0x44633F). */

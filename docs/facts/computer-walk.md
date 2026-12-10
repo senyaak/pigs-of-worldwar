@@ -343,11 +343,12 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   `lib/game/walkMemory.ts`.
 - `[gap]` The exe's word for the step of that far re-think is the record's
   heap address (0x4462B2), which no static reading gives; the brain presses
-  nothing on it.
+  nothing on it (the read: senyaak/pigs-disasm#883).
 - `[gap]` In a swimming clip the arm sends the pig for the shore with
   `Pig::MakeForShore` (0x446300), which the computer's turn does not build: the
   brain refuses that step with an error. It needs the walk patch and a pig
-  that swims to reach.
+  that swims to reach
+  ([#1002](https://github.com/senyaak/pigs-of-worldwar/issues/1002)).
 - `[exe]` No plan is ever of kind 4: the scorer gives kind 4 no price
   (0x442609..0x442623 → 0x443F67) and keeps only a record priced above 0
   (0x443F85; `ai/skill-choice.md`, "Kind 4 has no arm in the scorer"), so its
