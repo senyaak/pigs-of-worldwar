@@ -1314,17 +1314,19 @@ export const WATER_DOUSE_EFFECT = 0x0e
  * destructor's first test at 0x4328c9 takes the branch with no effect and no
  * sound at all). The douse STOPS it where it touched — 0x4A9EE0 zeroes the
  * body's velocity and its spin — and sets the sink going (0x437D3B), 32 a frame
- * for 25 frames (lib/game/waterSink.ts).
+ * for 25 frames, the first of them in the douse's own frame
+ * (lib/game/waterSink.ts).
  */
 export function douseInWater(shot: Lobbed, level: number): void {
   shot.doused = true
-  shot.sink = startSink()
   shot.resting = false
   shot.y = level
   shot.vx = 0
   shot.vy = 0
   shot.vz = 0
   shot.spin = { x: 0, y: 0, z: 0 }
+  // …and the douse's own frame of the sink, from where it touched.
+  shot.sink = startSink(shot)
 }
 
 /**

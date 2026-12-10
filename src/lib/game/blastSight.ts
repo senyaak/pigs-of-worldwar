@@ -19,12 +19,16 @@
 //   flyer, or the turning parts — the windmill's sails, the swill arms, the
 //   piston, the radar dish — whose owner's `[+0x29]` is 0 (read only at
 //   0x40A19E and 0x40A233; `CLEAR_MODELS`);
+// - …and by a ball the blast's sphere reaches: a grenade, a gas canister or
+//   the medicine ball lying about or in the air, or the pillbox's flame
+//   round, through the sphere's own slot 0x408FC0 and its table root, defect
+//   and all (lib/game/spherePoint.ts) — but never by the one going off, nor
+//   by a fire-rain droplet or a bomblet, which no sweep finds (`[body+0x44]
+//   & 2`, lib/game/blastSweep.ts `sightSphere`);
 // - a gas or healing cloud looks no further: its phantom skips the rays
 //   (`[ph+0x52]`, 0x40A12B; `looks`).
 //
-// What is not here: a SPHERE blocker — a grenade lying about — which the exe
-// asks through 0x408FC0 with its table inverse root; the blast's world does
-// not carry the lobs. The landscape is asked by the exe's own walk
+// The landscape is asked by the exe's own walk
 // (`surfaceCrossing`), quirks and all: it looks at the ground only at the 512
 // cells' edges and the line's end, so a line from a burst on or under the
 // ground is cut over the burst's own cell, or by ground it meets after it has
@@ -47,6 +51,7 @@ import type { Oriented, Vec } from './orientedBox'
 import type { Point } from './pose'
 import { exeSpace } from './projectileBody'
 import { nearestOnTriangle } from './sphereGround'
+import { sphereCutsTravel } from './spherePoint'
 import { fromExeY, toExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 
@@ -75,6 +80,18 @@ export const CLEAR_MODELS: ReadonlySet<MapObject['name']> = new Set([
   'PP1'
 ])
 
+/** A ball that can cut a line: a projectile whose collider is a sphere
+ * (lib/game/blastSweep.ts, `sightSphere`). */
+export interface SightSphere {
+  /** What it is, so that a projectile is never asked about its own line
+   * (0x40A16E, 0x40A203): the lob or the round itself. */
+  key: object
+  /** Its body's centre, game space. */
+  centre: Point
+  /** Its sphere's radius, `[shape+0xC]`, the exe's units. */
+  radius: number
+}
+
 /** What a blast's lines can be cut by. */
 export interface SightWorld {
   /** The ground: its tiles' corners, and its stored height words for the
@@ -82,17 +99,22 @@ export interface SightWorld {
   ground: Pick<TerrainQuery, 'tileCorners' | 'tileAddress' | 'storedHeight'>
   /** Every box still in the world that can cut a line (`sightWorld`). */
   boxes: () => readonly Obstacle[]
+  /** Every ball in the world at the moment a blast goes off: the lobs' and
+   * the rounds' (lib/game/lobs.ts and lib/game/bullets.ts, `spheres`). */
+  spheres: () => readonly SightSphere[]
 }
 
-/** The sight world of a map: its ground, and the collision world's live boxes
- * less the records whose model is in `CLEAR_MODELS`. */
+/** The sight world of a map: its ground, the collision world's live boxes
+ * less the records whose model is in `CLEAR_MODELS`, and the balls in the
+ * air or lying about. */
 export function sightWorld(
   ground: SightWorld['ground'],
   field: Pick<ObstacleField, 'live'>,
-  objects: readonly MapObject[]
+  objects: readonly MapObject[],
+  spheres: SightWorld['spheres']
 ): SightWorld {
   const clear = new Set(objects.filter((one) => CLEAR_MODELS.has(one.name.toUpperCase())).map((one) => one.id))
-  return { ground, boxes: () => field.live().filter((box) => !clear.has(box.id)) }
+  return { ground, boxes: () => field.live().filter((box) => !clear.has(box.id)), spheres }
 }
 
 /** Whether a blast of this effect casts the lines at all: every phantom but
@@ -155,10 +177,13 @@ function groundWithin(ground: SightWorld['ground'], at: Point, radius: Sweep['ra
 const boxCuts = (box: Oriented, from: Point, to: Point): boolean =>
   contains(box, to) || (!contains(box, from) && segmentMeets(box, from, to))
 
+/** A body's own record in this world: a box's id, or a ball's key. */
+export type Own = Obstacle['id'] | SightSphere['key']
+
 /** Whether a body centred at `target` is hidden from one blast; `own` is the
  * body's own record, never asked about its own line (0x40A16E, 0x40A203) — a
- * pig or a projectile has none in this world. */
-export type Seen = (target: Point, own?: Obstacle['id']) => boolean
+ * pig has none in this world. */
+export type Seen = (target: Point, own?: Own) => boolean
 
 /**
  * What hides a body from the blast `sweep`: true when both its lines to the
@@ -166,9 +191,12 @@ export type Seen = (target: Point, own?: Obstacle['id']) => boolean
  * body.
  *
  * What cuts a line is what the blast's sphere reaches, nothing farther: the
- * boxes it touches by the box-and-sphere test (`sphereTouches`, 0x404200) and
- * the ground when it reaches that (`groundWithin`). A gas's or the heal's
- * hides nothing (`looks`).
+ * boxes it touches by the box-and-sphere test (`sphereTouches`, 0x404200),
+ * the balls nearer than the two radii together, strictly (the sphere's slot +8
+ * 0x408D60, `weapons/fire/blast-push-projectile.md` § 5), and the ground when
+ * it reaches that (`groundWithin`). A ball cuts a line by its slot against a
+ * point, 0x408FC0 (`sphereCutsTravel`). A gas's or the heal's hides nothing
+ * (`looks`).
  */
 export function hiddenFrom(sweep: Pick<Sweep, 'at' | 'effect' | 'radius'>, world: SightWorld): Seen {
   if (!looks(sweep.effect)) return () => false
@@ -177,13 +205,19 @@ export function hiddenFrom(sweep: Pick<Sweep, 'at' | 'effect' | 'radius'>, world
     .boxes()
     .map((box) => ({ id: box.id, box: orientedOf(box) }))
     .filter((one) => sphereTouches(exeBox(one.box), centre, sweep.radius))
+  const balls = world
+    .spheres()
+    .map((one) => ({ key: one.key, centre: exeSpace(one.centre), radius: one.radius }))
+    .filter((one) => distance(one.centre, centre) < sweep.radius + one.radius)
   const ground = groundWithin(world.ground, sweep.at, sweep.radius)
   const cells = cellsOf(world.ground)
   // Y-down: 128 above in the exe's space is this far less y.
   const raised = { x: sweep.at.x, y: sweep.at.y - fromExeY(SIGHT_LIFT), z: sweep.at.z }
   return (target, own) => {
+    const end = exeSpace(target)
     const cut = (from: Point): boolean =>
       blockers.some((one) => one.id !== own && boxCuts(one.box, from, target)) ||
+      balls.some((one) => one.key !== own && sphereCutsTravel(exeSpace(from), end, one.centre, one.radius)) ||
       (ground && surfaceCrossing(cells, from, target) !== null)
     return cut(sweep.at) && cut(raised)
   }
@@ -194,5 +228,7 @@ export const hidden = (
   sweep: Pick<Sweep, 'at' | 'effect' | 'radius'>,
   target: Point,
   world: SightWorld,
-  own?: Obstacle['id']
+  own?: Own
 ): boolean => hiddenFrom(sweep, world)(target, own)
+
+const distance = (a: Vec, b: Vec): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)

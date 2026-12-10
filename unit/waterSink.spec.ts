@@ -8,6 +8,10 @@
 // counter `[proj+0x86]` = 0x19 (0x437D3B); the update lowers it 0x20 a frame
 // while the counter runs (0x435F8E..0x435FE0) and finishes it with state 6
 // (0x435FF0), the destructor taking its quiet branch (0x4328C9).
+// `weapons/fire/water-douse.md` § Step by step: the douse's own world step
+// already runs the sink arm, the contact pump coming before the object walk
+// (0x4A8955, then 0x4A895A) — steps 1..25 leave it 32..800 under the touch,
+// and step 26 ends it.
 
 import { test, expect } from '@playwright/test'
 
@@ -82,8 +86,9 @@ const pond = (from: { x: number; y: number; z: number }) => {
 }
 
 /** What a sink looks like from outside, run at the engine's own step: where
- * the thing stood after each step from the douse on, and how many steps it
- * lasted. `where` is null once it is gone. */
+ * the water touched it (the douse's own report), where the thing stood after
+ * each step from the douse's on, and how many steps it lasted after the
+ * douse's. `where` is null once it is gone. */
 const watch = (
   step: () => void,
   where: () => { x: number; y: number; z: number } | null,
@@ -95,8 +100,10 @@ const watch = (
     steps++
     if (steps > 600) throw new Error('it never met the water')
   }
-  const at = where()
-  if (at === null) throw new Error('it was gone on the step the water put it out')
+  const doused = heard.find((one) => one.kind === 'doused')
+  if (doused === undefined || doused.kind !== 'doused') throw new Error('no douse was told')
+  const at = doused.at
+  if (where() === null) throw new Error('it was gone on the step the water put it out')
   const told = heard.length
   const depths: number[] = []
   let gone = 0
@@ -117,12 +124,14 @@ const FRAMES = 0x19
 /** exe: 0x435FCA — the body's y lowered by 0x20 a frame; a height, so through
  * `fromExeY` (16 in this world). */
 const STEP = fromExeY(0x20)
-/** The steps of the battle's clock that 25 of the exe's frames take — the
- * first sink frame being the one after the douse's (0x4A8930). */
+/** The steps of the battle's clock that 25 of the exe's frames take: from the
+ * douse's frame, whose step lowers it, to the 26th, which ends it
+ * (water-douse.md § Step by step). */
 const SINK_STEPS = Math.round((FRAMES * FRAME_SECONDS) / STEP_SECONDS)
-/** Where it stands after each of its frames but the last, below where it
- * stopped: 0, 16, … 384. */
-const DEPTHS = Array.from({ length: FRAMES }, (_, k) => k * STEP)
+/** exe: water-douse.md § Step by step — where it stands after each of steps
+ * 1..25, below where it touched: 32 to 800, so 16 to 400 in this world. It
+ * is never seen at the touch itself. */
+const DEPTHS = Array.from({ length: FRAMES }, (_, k) => (k + 1) * STEP)
 
 test('R1: a 15 ROCKET the water puts out stops dead and sinks 32 a frame for 25 frames, then is gone in silence', { tag: '@nodata' }, () => {
   const { bullets, heard, shooter } = pond({ x: 0, y: -160, z: 0 })
@@ -175,14 +184,26 @@ test('R1: a grenade the water puts out does the same: 25 frames, 800 under the l
   expect(lobs.all()).toHaveLength(0)
 })
 
-test('the last frame leaves it 800 under the line, and finishes it', { tag: '@nodata' }, () => {
-  // exe: water-one-handler-no-depth.md § The measurement that matters — 32 a
-  // frame for 25 frames, 800 units under the line, before it is finished
-  // (0x435F8E..0x435FF0).
+test("the douse's own frame lowers it: 32..800 under the touch on frames 1..25, and the 26th ends it", { tag: '@nodata' }, () => {
   const body = { y: 0 }
-  const sink = startSink()
-  let frames = 0
-  while (!sinkFor(body, sink, FRAME_SECONDS)) frames++
-  expect(frames + 1).toBe(FRAMES)
+  // exe: water-douse.md § Step by step — the contact pump douses before the
+  // object walk updates (0x4A8955, then 0x4A895A), so the douse's frame, step
+  // 1, already runs the sink arm: 32 under the touch, the count at 24.
+  const sink = startSink(body)
+  const heights = [body.y]
+  let finished = false
+  for (let frame = 2; frame <= 26; frame++) {
+    finished = sinkFor(body, sink, FRAME_SECONDS)
+    // exe: water-douse.md § Step by step — step 25 brings the count to 0 and
+    // sets state 6 (0x435FF0); step 26 is the whole update, and the walk
+    // destroys it (0x43614C, 0x4A8985..0x4A899F). Not a frame before.
+    expect(finished).toBe(frame === 26)
+    if (!finished) heights.push(body.y)
+  }
+  // exe: water-douse.md § Step by step, 0x435FC5 — 32 lower on each of
+  // steps 1..25: 32, 64, … 800 under where it touched.
+  expect(heights).toEqual(Array.from({ length: FRAMES }, (_, k) => fromExeY(32 * (k + 1))))
+  // exe: water-one-handler-no-depth.md § The measurement that matters — 800
+  // units under the line before it is finished.
   expect(body.y).toBe(fromExeY(800))
 })
