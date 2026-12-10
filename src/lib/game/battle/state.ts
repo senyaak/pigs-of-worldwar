@@ -8,6 +8,7 @@ import type { Carry } from '../doorway'
 import type { EndOfGame } from '../endOfGame'
 import type { Game, Pig } from '../game'
 import type { HandRow } from '../handRow'
+import type { HurtWatch } from '../hurtWatch'
 import type { Building } from '../indoors'
 import { TURN_ROW } from '../handRow'
 import { createLocomotion } from '../locomotion'
@@ -79,6 +80,10 @@ export interface BattleState {
   /** …and MODE 3, a side missing its turn: the card is up and nothing plays
    * until the next side's handover (lib/game/battle/missedTurn.ts). */
   missed: MissedTurn | null
+  /** …and MODE 16 at the end of a turn: the camera on a pig the turn left
+   * under twenty points, until its watch is over and the pass looks for the
+   * next (lib/game/battle/hurtWatch.ts). */
+  hurtWatch: HurtWatch | null
   /** …and the one past that: the MISSION being over, the exe's mode 2
    * (lib/game/endOfGame.ts). Once this is set nothing ever clears it — a battle
    * that has ended has ended, and what happens next is whoever is presenting it
@@ -255,6 +260,7 @@ export const createState = (
   walkAway: null,
   wade: null,
   missed: null,
+  hurtWatch: null,
   ending: null,
   ended: false,
   cheeredPigs: new Set<number>(),

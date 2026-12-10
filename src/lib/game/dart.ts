@@ -16,6 +16,7 @@
 //
 // Pure, game space (Y-down), units a second like every speed in lib/game.
 
+import { Approach, approachOf } from './approach'
 import { FIXED, FRAME_SECONDS, PLAIN_GRAVITY, fromExeSpeed, groundMaterial } from './ballistics'
 import type { Bounciness, Velocity } from './ballistics'
 import { dragSpin, respondToSurface } from './contactResponse'
@@ -59,6 +60,10 @@ const EDGE = 15871
 /** …and the same test's bound on the height, ±32766 (0x43607C..0x4360C4). */
 const EDGE_HEIGHT = 32766
 
+/** What ended a dart: a round's end, the map's edge (`'air'`), or DRY GROUND,
+ * which plays its own sound and has its own picture (`dartGrounded`). */
+export type DartEnd = ShotEnd | 'air' | 'ground'
+
 /** A dart's flight, beside its `Shot`: what the frame step keeps. */
 export interface DartFlight {
   /** Where this frame's travel began — the old position the step copies
@@ -90,20 +95,6 @@ export interface DartWorld {
   reach: number
 }
 
-/** How the contact came in, `[contact+0x15]` built at 0x407772: rising,
- * grazing, or falling at least as fast as it travels. */
-enum Approach {
-  Plunging = 0,
-  Grazing = 1,
-  Rising = 2
-}
-
-/** The class 0x407772 gives a velocity — Y-down, so rising is a negative y. */
-const approachOf = (v: Velocity): Approach => {
-  if (v.y < 0) return Approach.Rising
-  return v.y * v.y < v.x * v.x + v.z * v.z ? Approach.Grazing : Approach.Plunging
-}
-
 /** A truncated coordinate read as a signed 16-bit word, as the update's
  * clamp and edge test read it (`ftol` 0x4AE390, then `cmp ax`). */
 const word = (value: number): number => ((Math.trunc(value) & 0xffff) ^ 0x8000) - 0x8000
@@ -129,7 +120,7 @@ function clampAndEdge(shot: Shot): boolean {
  * `flight.from` to where the shot is now. What ended it, or null when it flies
  * on.
  */
-export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, emit: Emit): ShotEnd | 'air' | null {
+export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, emit: Emit): DartEnd | null {
   const { query } = world
   // Gravity from the frame after its age passed its life: the tail calls
   // 0x4AA0D0 once `[proj+0xA4]` is over the life (0x4368F5..0x436917), which
@@ -169,8 +160,14 @@ export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, e
       emit({ kind: 'mineTripped', at: { x: shot.x, y: query.height(shot.x, shot.z), z: shot.z } })
     }
     // …dry ground ends it, a rising contact out of it included: state 6
-    // (0x437BED..0x437BF5, 0x437C7B, 0x437F31)…
-    if (!query.isWater(shot.x, shot.z)) return 'hard'
+    // (0x437BED..0x437BF5, 0x437C7B, 0x437F31). The first per-kind switch
+    // does nothing for either dart (0x437F4B); the second plays 0x1C I_BULIT1
+    // at 100/100 on the spot (map 0x4381C4, 0x43806C..0x4380FC), and the
+    // destructor puts down effect 0x3F where it is (0x434D73)…
+    if (!query.isWater(shot.x, shot.z)) {
+      emit({ kind: 'dartGrounded', at: { x: shot.x, y: shot.y, z: shot.z } })
+      return 'ground'
+    }
     const level = { x: shot.x, y: query.surface(shot.x, shot.z), z: shot.z }
     // …water douses a slow or plunging contact (0x437C8C, 0x437C92), as it
     // douses any round (lib/game/bullets.ts)…
@@ -200,7 +197,7 @@ export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, e
  * air test at steps no longer than `world.reach`, and ending each of the
  * exe's frames where the battle's clock passes it.
  */
-export function flyDart(shot: Shot, flight: DartFlight, delta: number, world: DartWorld, emit: Emit): ShotEnd | 'air' | null {
+export function flyDart(shot: Shot, flight: DartFlight, delta: number, world: DartWorld, emit: Emit): DartEnd | null {
   let left = delta
   while (left > 0) {
     const toFrame = (flight.frames + 1 - shot.age) * FRAME_SECONDS

@@ -6,8 +6,17 @@
 
 import { test, expect } from '@playwright/test'
 
-import { BOUNCE_CUTOFF, EJECT_CUTOFF, FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
-import { LANDING_DUST_EFFECT } from '../src/lib/game/effects'
+import {
+  BOUNCE_CUTOFF,
+  EJECT_CUTOFF,
+  EJECT_PITCH,
+  FIXED,
+  FRAME_SECONDS,
+  FRICTION_FREE,
+  fromExeSpeed
+} from '../src/lib/game/ballistics'
+import { TILE_WATER } from '../src/lib/formats/pmg'
+import { LANDING_DUST_EFFECT, SPLASH_EFFECT } from '../src/lib/game/effects'
 import { createEffectField } from '../src/lib/game/effectField'
 import type { BattleEvent } from '../src/lib/game/events'
 import { chargeLanding, FALL_GATE } from '../src/lib/game/falling'
@@ -16,10 +25,13 @@ import {
   DUST_SPEED,
   THUD_QUIET_SECONDS,
   THUD_SPEED,
+  WATER_SKIP_SPEED,
   WINDED_SPEED,
-  thudVolume
+  WaterArm,
+  thudVolume,
+  waterSkipKick
 } from '../src/lib/game/landing'
-import { createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
+import { ANIM, EJECT_SPEED, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
 import { SILENT } from '../src/renderer/src/audio/bank'
@@ -94,6 +106,67 @@ test('blocked ground under 50 throws the pig out on the landing frame, at 50 it 
   const over = contact(WALL_GROUND, 0, 50)
   expect(over.airborne, 'a bounce stays in the air').not.toBeNull()
   expect(over.airborne?.ejected ?? false).toBe(false)
+})
+
+/** A head-on landing on wall ground at `down` exe units a frame, the pig's own
+ * restitution `restitution` in 4096ths: thrown (FLYING), or a plain fall. */
+function wallLanding(down: number, restitution: number, flying = true) {
+  const state = createLocomotion(WALL_GROUND, 0, 0, 0)
+  state.y -= 0.05
+  state.bounciness = { friction: FRICTION_FREE, restitution: restitution / FIXED }
+  state.airborne = { vx: 0, vy: fromExeSpeed(down), vz: 0, bouncing: !flying, pushIn: null, hurled: flying }
+  updateLocomotion(state, WALL_GROUND, STILL, FINE_STEP)
+  expect(state.airborne?.ejected, 'thrown out of the wall').toBe(true)
+  return state
+}
+
+/** What the eject alone leaves upward: 32 a frame at pitch 0x3B6 (0x46FC79),
+ * game space Y-down. */
+const EJECT_LIFT = -Math.sin(EJECT_PITCH) * EJECT_SPEED
+
+test('a landing eject takes the bounce arm too: its kick is added to the launch', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md § Blocked ground never settles, 0x471247..0x471305 —
+  // the eject (0x47104d) does not leave the handler, so the bounce's kick
+  // `((arrival >> 3) * [pig+0x1ee]) >> 12` is ADDED through 0x4a9260. A pig on
+  // open ground carries 0xA66 (movement/walls.md, 0x1ee): 40 gives (5 * 0xA66) >> 12 = 3.
+  const at40 = wallLanding(40, 0xa66)
+  expect(at40.airborne!.vy - EJECT_LIFT).toBeCloseTo(-fromExeSpeed(3), 6)
+  // exe: 0x4711d8, 0x471231 -> 0x471247 — under the fork's 25 the second
+  // `IsBlocked` sends it to the bounce as well: 20 gives (2 * 0xA66) >> 12 = 1.
+  const at20 = wallLanding(20, 0xa66)
+  expect(at20.airborne!.vy - EJECT_LIFT).toBeCloseTo(-fromExeSpeed(1), 6)
+  // exe: movement/landing.md, "at most 6 units a frame" — the arrival is under
+  // 50, so `arrival >> 3` is 6 at most; at the wedged 0xD99 (movement/walls.md)
+  // 49 gives (6 * 0xD99) >> 12 = 5.
+  const at49 = wallLanding(49.5, 0xd99)
+  expect(at49.airborne!.vy - EJECT_LIFT).toBeCloseTo(-fromExeSpeed(5), 6)
+})
+
+test('a landing eject plays clip 39 in place of the eject\'s 38, and keeps it', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md, 0x471320 — the bounce arm puts on clip 39 after
+  // the eject's 38 (0x470cf5); movement/flight-clip.md — 39 loops for the whole
+  // flight (repeats 0xFFFF), the flying arm puts on no clip of its own.
+  const state = wallLanding(40, 0xa66)
+  expect(state.clip).toBe(ANIM.BOUNCE)
+  updateLocomotion(state, WALL_GROUND, STILL, FINE_STEP)
+  expect(state.airborne, 'still in the air').not.toBeNull()
+  expect(state.clip, 'the next frame of the flight').toBe(ANIM.BOUNCE)
+})
+
+test('a landing eject under 0xCC of restitution gets no kick, but clip 39 all the same', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md § The bounce — `cmp word [esi+0x1ee],0xcc; jle`
+  // skips the IMPULSE only; the clip-39 play still runs.
+  const state = wallLanding(40, 0xcc)
+  expect(state.airborne!.vy).toBeCloseTo(EJECT_LIFT, 6)
+  expect(state.clip).toBe(ANIM.BOUNCE)
+})
+
+test('a plain fall ejected off a wall has neither the kick nor clip 39', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md § Which airborne pigs come here — a plain fall
+  // lands through `Pig::Land` (0x470910), never the impact handler's bounce arm.
+  const state = wallLanding(40, 0xa66, false)
+  expect(state.airborne!.vy).toBeCloseTo(EJECT_LIFT, 6)
+  expect(state.clip).toBe(ANIM.EJECTED)
 })
 
 test('a roof over a blocked tile is landed on, and throws nobody out', { tag: '@nodata' }, () => {
@@ -371,4 +444,140 @@ test('coming to rest is `Pig::Land`\'s sound for a plain flight, and silence for
   }
   expect(rests(false)).toEqual(['I_PICKUP'])
   expect(rests(true)).toEqual([])
+})
+
+// ——— the water arm: 0x470d8a..0x470fc7 ———
+
+/** Open water everywhere: type 4 with the water bit, which `isWater` takes. */
+const WATER = terrain(
+  () => 0,
+  () => ({ type: TILE_WATER | 4 })
+)
+
+/** One contact with the water at `across` and `down` exe units a frame:
+ * thrown, unless `flying` says it is a plain fall. */
+function wetContact(across: number, down: number, flying = true) {
+  const state = createLocomotion(WATER, 0, 0, 0)
+  state.y -= 0.05
+  state.swimming = false
+  state.spin = 8
+  state.airborne = {
+    vx: fromExeSpeed(across),
+    vy: fromExeSpeed(down),
+    vz: 0,
+    bouncing: !flying,
+    pushIn: null,
+    hurled: flying
+  }
+  updateLocomotion(state, WATER, STILL, FINE_STEP)
+  // exe: movement/falling.md, 0x47726c..0x477274 — the damage arm is passed by
+  // on a water tile, and the water arm leaves before the ladder (0x471332).
+  expect(state.impact, 'a wet contact makes no landing').toBeNull()
+  return state
+}
+
+test('a flying pig skips off the water at 120 a frame, and goes in at 119', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md § The water arm, 0x470edd — `cmp bp,78h ; jb`, the
+  // truncated arrival. Flat in, so the class is grazing, not 0 (0x470ed1).
+  expect(WATER_SKIP_SPEED).toBeCloseTo(fromExeSpeed(0x78), 6)
+  const skipped = wetContact(120, 10)
+  expect(skipped.waterArm).toBe(WaterArm.Skip)
+  expect(skipped.airborne, 'a skip stays in the air').not.toBeNull()
+  // exe: 0x470f47..0x470f5d — clip 39, "Bouncing on B-Hind".
+  expect(skipped.clip).toBe(ANIM.BOUNCE)
+  expect(skipped.clip).toBe(39)
+  expect(skipped.swimming).toBe(false)
+  // exe: movement/flight-spin.md, 0x47725c — halved before the handler asks anything.
+  expect(skipped.spin).toBe(4)
+  // hypot(119, 10) is 119.4: truncated, 119, under the bar — the settle.
+  const settled = wetContact(119, 10)
+  expect(settled.waterArm).toBe(WaterArm.Settle)
+  expect(settled.airborne).toBeNull()
+  expect(settled.swimming).toBe(true)
+  // exe: 0x470fc2 -> 0x471600, the settle's tail zeroes the spin.
+  expect(settled.spin).toBe(0)
+})
+
+test('the skip\'s kick is a fifth of the arrival, added straight up to the response', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md § The water arm, 0x470f62..0x470f86 — `imul
+  // 0x66666667 ; sar edx,1`, a signed fifth of the truncated speed, a whole exe
+  // unit: 120 gives 24, 249.9 is 249 and gives 49, not 49.98.
+  expect(waterSkipKick(fromExeSpeed(120))).toBeCloseTo(fromExeSpeed(24), 6)
+  expect(waterSkipKick(fromExeSpeed(124.9))).toBeCloseTo(fromExeSpeed(24), 6)
+  expect(waterSkipKick(fromExeSpeed(249.9))).toBeCloseTo(fromExeSpeed(49), 6)
+  // …through the add primitive 0x4a9260 at pitch 0x400: straight up, on top of
+  // what the response left — at most the 10 a frame it came down with,
+  // reflected. Game space is Y-down, so up is a negative y.
+  for (const [across, kick] of [
+    [120, 24],
+    [249, 49]
+  ]) {
+    const state = wetContact(across, 10)
+    const flight = state.airborne
+    if (flight === null) throw new Error('a skip stays in the air')
+    expect(-flight.vy).toBeGreaterThanOrEqual(fromExeSpeed(kick) - 1e-6)
+    expect(-flight.vy).toBeLessThanOrEqual(fromExeSpeed(kick + 10.1))
+    // …and the travel along the water goes on.
+    expect(flight.vx).toBeGreaterThan(fromExeSpeed(across / 2))
+  }
+})
+
+test('a plunging pig goes in however hard it arrives', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md § The water arm, 0x470ed1 — the third argument is
+  // the contact's approach class (weapons/fire/contact-speed-and-class.md,
+  // 0x407772): 0, steeper than 45°, is the squeal and the settle at any speed.
+  const state = wetContact(200, 300)
+  expect(state.waterArm).toBe(WaterArm.Settle)
+  expect(state.airborne).toBeNull()
+  expect(state.clip).toBe(ANIM.SWIM)
+  // …and 45° exactly is still plunging (`vy² ≥ vx² + vz²`).
+  expect(wetContact(200, 200).waterArm).toBe(WaterArm.Settle)
+})
+
+test('a plain fall into the water has no water arm: it is `Pig::Land`\'s', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md § A plain landing is another routine — only a
+  // FLYING contact reaches 0x470d10.
+  const state = wetContact(300, 10, false)
+  expect(state.waterArm).toBeNull()
+  expect(state.airborne).toBeNull()
+  expect(state.swimming).toBe(true)
+})
+
+/** What a wet contact is heard and seen as, through the real audio. */
+function splashOf(across: number, down: number) {
+  const state = wetContact(across, down)
+  const pig = pigAt()
+  const heard: BattleEvent[] = []
+  chargeLanding(pig, state, false, (event) => void heard.push(event))
+  expect(state.waterArm, 'the answer clears the record').toBeNull()
+  const { bank, played } = listening()
+  const audio = createBattleAudio(() => bank)
+  for (const event of heard) audio.listen(event)
+  return { pig, heard, played }
+}
+
+test('the skip is the 0x0E spray and FT_MUD at 60/100, with no thud and no damage', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md § The water arm — effect 0xE (0x470f1d) and sound
+  // 0x12 at volume 0x3C, pitch 0x64 (0x470f34..0x470f42); index 18 of
+  // `Audio/sfxday.srl` is FT_MUD (audio/battle.ts `skim`). 300 a frame is past
+  // the damage gate and the thud's, and neither is asked (0x47726c, 0x471332).
+  const { pig, heard, played } = splashOf(300, 10)
+  expect(heard.map((one) => one.kind)).toEqual(['pigSkipped'])
+  expect(heard[0]).toMatchObject({ pig: pig.id, at: pig.position })
+  expect(played).toEqual([{ name: 'FT_MUD', gain: 0.6, rate: 1 }])
+  expect(pig.health).toBe(75)
+  expect(pig.exertion).toBe(0)
+  // exe: lib/game/effects.ts — 0x0E is the splash effect the engine draws for it.
+  expect(SPLASH_EFFECT.id).toBe(0x0e)
+})
+
+test('the settle squeals, one of the pair at 60/100', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md § The water arm, 0x470fa3..0x470fb9 — `0x59 +
+  // (rand & 1)` at 0x3C / 0x64: P_SQUEA1 or P_SQUEA2 (audio/battle.ts `squeal`).
+  const { pig, heard, played } = splashOf(100, 300)
+  expect(heard.map((one) => one.kind)).toEqual(['pigSettledWet'])
+  expect(played).toHaveLength(1)
+  expect(['P_SQUEA1', 'P_SQUEA2']).toContain(played[0].name)
+  expect(played[0]).toMatchObject({ gain: 0.6, rate: 1 })
+  expect(pig.health).toBe(75)
 })

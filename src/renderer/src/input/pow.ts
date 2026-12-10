@@ -33,6 +33,10 @@ export interface DebugHooks {
   flingOther(speed?: number, spin?: number): { pig: number; x: number; z: number } | null
   /** Bring this pig down with nobody's blow behind it, and the turn unspent. */
   fell(pig: Pig['id']): void
+  /** Take these points off this pig with nobody's blow behind it, as a fall
+   * does: the turn unspent, and the pig hurt for the turn's end to find.
+   * Staging, like `poison`. */
+  wound(pig: Pig['id'], points: Pig['health']): void
   /** Put the gas's bite on this pig, as a cloud's touch does (lib/game/poison.ts).
    * Staging, not a move: no spec should have to throw a canister to get one. */
   poison(pig: Pig['id']): void
@@ -303,6 +307,9 @@ export interface DebugHooks {
    * many pigs it is still waiting to see out of the water. Null while a turn is
    * being played (lib/game/walkAway.ts). */
   walkAway(): { swimming: number } | null
+  /** The pig the turn's end has the camera on, left under twenty points —
+   * the exe's mode 16 (lib/game/battle/hurtWatch.ts). Null when there is none. */
+  hurtWatch(): Pig['id'] | null
   /** The SERGEANT's own beat, between the walk away and the handover — he says
    * well done for a kill and bad luck for a loss (lib/game/sergeant.ts). */
   sergeant(): boolean

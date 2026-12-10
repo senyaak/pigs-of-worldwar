@@ -64,7 +64,6 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 ## Bugs and questions from play
 
 - [ai-grenade-from-riverbank.md](todo/ai-grenade-from-riverbank.md) — the grenade half of the report is unreproduced
-- [house-stone-fin.md](todo/house-stone-fin.md) — the house's corner stones reach past the wall
 
 ## Tests
 

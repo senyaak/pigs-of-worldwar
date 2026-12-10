@@ -31,7 +31,7 @@
 import { fromExeSpeed } from './ballistics'
 import { hurtPig, isDead } from './health'
 import { originY } from './body'
-import { answerLanding } from './landing'
+import { answerLanding, answerWater } from './landing'
 import type { LocomotionState } from './locomotion'
 import type { Emit } from './events'
 import type { Pig } from './game'
@@ -39,9 +39,11 @@ import type { Pig } from './game'
 /**
  * The GATE: the arrival speed a landing must exceed to cost anything —
  * `cmp` against 0xc8 at 0x4aa02c, per frame, so `fromExeSpeed` like every
- * other speed in the engine. It is the same 200 the hardest knock is capped
- * at (lib/game/blast.ts FLING_CAP), which is the exe's own economy: a blast
- * can throw you exactly hard enough to get hurt coming down.
+ * other speed in the engine. It is the same number as the cattle prod's knock
+ * (lib/game/melee.ts), and that is all: the prod's throw is a launch the drag
+ * wears down, and on flat ground it arrives at 125, well under the gate
+ * (`weapons/melee.md` § "Where the throw lands"). A blast's throw is its row's
+ * force over the pig's mass, unclamped (lib/game/blast.ts `flingSpeed`).
  */
 export const FALL_GATE = fromExeSpeed(200)
 
@@ -62,6 +64,10 @@ export const FALL_POINTS = 508 / 128
  * straight after the damage arm (0x477282, then 0x4772bb): lib/game/landing.ts.
  * A plain contact does neither, because its landing path is another routine
  * (0x470910).
+ *
+ * A flying contact on a wet tile makes no landing: the damage arm is passed by
+ * there (0x47726c..0x477274) and the handler takes its water arm, whose noise
+ * `answerWater` makes.
  */
 export function chargeLanding(
   pig: Pig,
@@ -69,6 +75,7 @@ export function chargeLanding(
   training: boolean,
   emit: Emit
 ): void {
+  answerWater(pig, state, emit)
   const landed = state.impact
   if (!landed) return
   state.impact = null

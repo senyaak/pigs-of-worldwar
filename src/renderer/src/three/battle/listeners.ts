@@ -84,8 +84,8 @@ export const listen = (scene: SceneListeners): void => {
       packLetGo: ({ at }) => jetpackArt.letGo(at),
       // A DYING has begun: the camera comes to the pig's FACE for the length
       // of the clip — play's word on the original ("камера на свинью С ЛИЦА,
-      // и она умирает"). The exe re-points its subject the same way (mode 16,
-      // WATCHING DYING PIG); the FRAMING is play's, on the rig the canopy
+      // и она умирает"). The exe re-points its subject the same way (mode 15,
+      // the dying pig watched, 0x4977FC); the FRAMING is play's, on the rig the canopy
       // already uses. The frame loop reads this id (see `watch`).
       dying: ({ pig }) => {
         subject.dyingWatch = pig

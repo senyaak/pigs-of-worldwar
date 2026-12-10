@@ -260,6 +260,18 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   thud: { sound: 'I_PICKUP', volume: 60, pitch: 100, jitter: 63 },
   /**
+   * A FLYING pig skipping off the water — the impact handler's water arm, not
+   * the projectile's: index **0x12**, FT_MUD (the `skim` cue's index), at
+   * volume 0x3C and a flat pitch of 0x64 = 100 (0x470f34..0x470f42).
+   */
+  pigSkip: { sound: 'FT_MUD', volume: 60, pitch: 100 },
+  /**
+   * …and going in instead: the squeal pair `0x59 + (rand & 1)` at volume 0x3C
+   * and pitch 0x64 (0x470fa3..0x470fb9), quieter than a damage arm's 70.
+   */
+  wetSqueal: { sound: 'P_SQUEA1', volume: 60, pitch: 100 },
+  wetSqueal2: { sound: 'P_SQUEA2', volume: 60, pitch: 100 },
+  /**
    * Losing your footing. DECODED: the eject handler (0x470c70) plays **84
    * P_SLIP** at 100/100 when `Map::IsBlocked` says the pig's feet are in a
    * wall tile and it is arriving at under 50 (0x471045, 0x47104d) — which is
@@ -534,6 +546,14 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   hitFlesh: { sound: 'I_BULIT1', volume: 100, pitch: 100 },
   hitHard: { sound: 'I_BUILD', volume: 80, pitch: 100, jitter: 15 },
+  /**
+   * A DART ending on dry ground. DECODED with its mix: the landscape handler's
+   * second per-kind switch sends both darts' kinds to the arm that plays index
+   * **0x1C** at volume **100**, pitch **100**, on the spot (map 0x4381C4,
+   * 0x43806C..0x4380FC; `weapons/fire/water-skip.md` § What ends it), and index
+   * 28 of `Audio/sfxday.srl` is `I_BULIT1`.
+   */
+  dartGround: { sound: 'I_BULIT1', volume: 100, pitch: 100 },
   /**
    * **SOMETHING METAL TAKING IT** — a gun, a machine, a drum, an iron gate.
    *

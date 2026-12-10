@@ -11,13 +11,13 @@
 // crate (lib/game/cratePrice.ts), the late drop's list
 // (lib/game/standPrice.ts), getting into a building or a vehicle
 // (lib/game/buildingPrice.ts, lib/game/vehiclePrice.ts) and getting out of one
-// (lib/game/leavePrice.ts) are priced, and of the special kit the charges
-// 35..38 (lib/game/specialPrice.ts, `priceCharge`), whose arm is
-// lib/game/chargeArm.ts. The prices of every other kind are 0 here, so none
-// of them is kept — a kept plan with no arm stops the brain: the target once
-// more until its build (#594), and the rest of the special kit until its arms
-// are built, each skill asked here with its own arm (50 #440, 34 and 57..59
-// #687, 51's walk #976).
+// (lib/game/leavePrice.ts) and the target once more (lib/game/targetArm.ts)
+// are priced, and of the special kit the charges 35..38
+// (lib/game/specialPrice.ts, `priceCharge`), whose arm is
+// lib/game/chargeArm.ts. The prices of the rest of the special kit are 0
+// here, so none of them is kept — a kept plan with no arm stops the brain —
+// until their arms are built, each skill asked here with its own arm (50
+// #440, 34 and 57..59 #687, 51's walk #976).
 
 import type { AiWorld, Candidate, FieldPig } from './ai'
 import type { MountFact } from './ai'
@@ -35,6 +35,7 @@ import type { Entry } from './planList'
 import { priceShot } from './shotPrice'
 import { isCharge, priceCharge } from './specialPrice'
 import { priceStand } from './standPrice'
+import { TARGET_PRICE } from './targetArm'
 import type { Aside } from './targetPick'
 
 /** One turn's plan: the sorted list and the cursor `[ai+0x10E]` on it. */
@@ -135,6 +136,7 @@ export function thinkList(ask: ThinkAsk): Thinking {
       return deed.kind === Kind.OutOfBuilding ? priceLeaveBuilding(leave) : priceLeaveVehicle(leave)
     }
     if (deed.target === null) return 0
+    if (deed.kind === Kind.Target) return TARGET_PRICE
     if (deed.kind === Kind.Blow) {
       return priceBlow({
         skill: deed.skill,

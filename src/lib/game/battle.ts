@@ -33,6 +33,7 @@ import { airDrop, fling, motionOf, spin, still } from './battle/flight'
 import { tiltBarrel } from './battle/gun'
 import { focus, handOver, openingDrop } from './battle/handover'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
+import { hurtWatchBeat, offerHurtWatchKey } from './battle/hurtWatch'
 import { watchObjectives } from './battle/objectives'
 import { advanceHands } from './battle/hands'
 import { rideBeat } from './battle/ride'
@@ -57,7 +58,7 @@ import type { DropIn } from './dropIn'
 import type { Drowning } from './drowning'
 import type { EffectField } from './effectField'
 import type { EndOfGame } from './endOfGame'
-import type { BattleBus, Emit } from './events'
+import type { BattleBus, Emit, PigId } from './events'
 import { chargeLanding } from './falling'
 import { crushWedged } from './crush'
 import type { Game, Pig } from './game'
@@ -274,6 +275,9 @@ export interface BattleView {
   /** A side is MISSING its turn — the card ">S MISSES A TURN!" is up, the
    * exe's mode 3 (lib/game/battle/missedTurn.ts). */
   missing: boolean
+  /** The pig the turn's end has the camera on, left under twenty points — the
+   * exe's mode 16 (lib/game/battle/hurtWatch.ts). Null when there is none. */
+  hurtWatch: PigId | null
   /** The MISSION being over, and which pig the tour is on — the exe's mode 2
    * (lib/game/endOfGame.ts). Null for as long as there is a game to play. */
   ending: EndOfGame | null
@@ -364,6 +368,9 @@ export interface Battle {
     /** A side is missing its turn, and any key past two seconds cuts the
      * card (lib/game/missedTurn.ts). */
     missing: boolean
+    /** The camera is on a pig the turn's end left badly hurt, and any key past
+     * half the watch ends it (lib/game/hurtWatch.ts). */
+    watching: boolean
     starting: boolean
     locked: boolean
     charging: boolean
@@ -394,6 +401,11 @@ export interface Battle {
    * card's first two seconds take none (lib/game/missedTurn.ts).
    */
   cutMissedTurn(): void
+  /**
+   * Any key while the camera is on a hurt pig at the turn's end: it only offers
+   * the press — the first half of the watch takes none (lib/game/hurtWatch.ts).
+   */
+  cutHurtWatch(): void
   /**
    * End the beat at the END of a turn now, handing over on the spot.
    *
@@ -567,8 +579,10 @@ export function createBattle(parts: BattleParts): Battle {
     // whatever their wait is doing (0x494945, lib/game/battle/steer.ts).
     steerCanopy(core)
 
-    // The beat at the end of a turn (mode 13), then the sergeant's remark.
+    // The beat at the end of a turn (mode 13), the hurt pigs watched (mode
+    // 16), then the sergeant's remark.
     if (walkAwayBeat(core, delta)) return
+    if (hurtWatchBeat(core, delta)) return
     if (sargeBeat(core, delta)) return
     // A side missing its turn: the card, then the next side's handover.
     if (missedTurnBeat(core, delta)) return
@@ -682,6 +696,7 @@ export function createBattle(parts: BattleParts): Battle {
     situation: () => situationOf(core),
     beginTurn: () => game.beginTurn(),
     cutMissedTurn: () => offerMissedTurnKey(core),
+    cutHurtWatch: () => offerHurtWatchKey(core),
     cutTurnBeat() {
       if (state.walkAway === null) return
       state.walkAway = null

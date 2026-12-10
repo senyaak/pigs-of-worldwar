@@ -34,8 +34,9 @@
   not matter is drawn whole, opacity 1 (`three/cloudSprite.ts`). At that size
   seventy red records no longer pile into a ball, and the near-black cloud, laid
   over rather than added (`LIT`, the remake's split), shows dark among them from
-  its first frames (`e2e/002/black-smoke.spec.ts`). How far a record has flown is
-  still halved by the model scale, and that is the remake's own (`BLOB_SCALE`).
+  its first frames (`e2e/002/black-smoke.spec.ts`). A record is drawn as far from
+  the blast as it has flown, world units with no scale
+  ([space-and-scale.md](space-and-scale.md); `unit/cloudSprite.spec.ts`).
   The gas's and the heal's records keep the width play ruled on ("чуть побольше"):
   their size is carried into the exe's unit, 67.5 for the 18 they had under the
   remake's old sixty-fourth, and matter stays thin (`MATTER_ALPHA`).
@@ -56,8 +57,11 @@
   draw's law, `three/jetSprite.ts` lays one out, and
   `e2e/002/bazooka-jets.spec.ts` reads the five on the canvas. Two choices are the
   remake's own: a jet is laid over the map like every particle it draws, so the
-  exe's fade to black goes onto the opacity; and how far a jet has flown rides the
-  model scale (`BLOB_SCALE`), as every effect's offset does. Not built: the
+  exe's fade to black goes onto the opacity; and how far a jet has flown is halved
+  by the model scale (`JET_FLIGHT`), on the reason the ring's and the fireball's
+  halving had, which does not hold ([space-and-scale.md](space-and-scale.md));
+  drawing it 1:1 is [#1005](https://github.com/senyaak/pigs-of-worldwar/issues/1005).
+  Not built: the
   particle's retirement under y −5000 (0x48a75a), an absolute exe height, and the
   child's flag `[+0xD1]`, whose reader is not traced. The shells' and missiles' ids
   that read row 1 too (0x44, 0x45, 0x4D, 0x4E, 0x50..0x52) reach it with their
@@ -106,6 +110,18 @@
   holds it to the row and `e2e/002/tnt-burst.spec.ts` reads the rings on the
   canvas. What the charges do is unchanged: damage, reach and force are their rows'
   (`lib/game/grenade.ts`).
+- **A dart's finish is row 17: one small pale-green ring and nothing else.**
+  `[exe]` The darts' destructor arm 0x434D73 spawns effect 0x3F where the dart
+  is, and 0x3F's Init arm 0x489067 reads parameter row 17 (`effects/rows.md`,
+  § Row 17). Its one live stage is F, on frame 1: a flat ring, radius 0 growing
+  25 a frame, width 0 growing 7, age step 16, so gone on its seventh frame, in
+  (16,22,15). `DART_EFFECT` in `lib/game/effects.ts` carries it and
+  `unit/dartGround.spec.ts` holds it to the row. Built for a dart that ends on
+  dry ground ([water.md](water.md)); the same destructor runs for a dart that
+  hits a body or leaves at the map's edge, and those do not put it down yet
+  ([#1016](https://github.com/senyaak/pigs-of-worldwar/issues/1016)). The
+  guns' rounds share the arm and leave no puff yet either
+  ([#1017](https://github.com/senyaak/pigs-of-worldwar/issues/1017)).
 - **Every stage goes off on the tick the effect's counter reads `when + 1`.**
   `[exe]` All twelve take one off the counter before comparing, and the counter,
   0 at birth, has already ticked by then: a `when` byte of 0 is the effect's first
