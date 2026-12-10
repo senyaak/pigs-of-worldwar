@@ -3,7 +3,7 @@
 What a map's wall model is made of, and how its joints are drawn. Measured with
 one-off scripts over `Maps/CAMP.POG`, `CAMP.MAD` and `camp.mtd`, the survey over
 every shipped map's `.POG`, `.MAD` and `.mtd`. The paint check is
-`e2e/002/seams.spec.ts`.
+`e2e/002/seams.spec.ts`; the rule is `lib/game/buildingSets.ts`.
 
 - `[measured]` **A wall piece does not overlap its neighbour.** Its outer face runs
   exactly to the joint, and its ends are mitred inward: STW07PWW's outer face ends
@@ -12,66 +12,68 @@ every shipped map's `.POG`, `.MAD` and `.mtd`. The paint check is
   pieces' bounding boxes overlap are not wall: they are the flank of the stones
   below.
 
-- `[measured]` **Each end of a wall piece carries CORNER STONES**, a second quad
-  on the wall's own outer plane, overlapping it. On the house they are `ST018` and
-  `ST019`, 12×30 texels over 192×512 units. Their keyed texels leave 6 opaque columns
-  (`....######..` and its mirror), lying over the wall's last 96 units; the flank
-  hangs past the wall's end and paints nothing. The other wall families do the
-  same with `BRIC018`/`019` and `MET018`/`019`.
+- `[measured]` **Each end of a wall piece carries CORNER STONES in the art**, a
+  second quad on the wall's own outer plane, overlapping it. On the house they are
+  `ST018` and `ST019`, 12×30 texels over 192×512 units. Their keyed texels leave 6
+  opaque columns (`....######..` and its mirror), lying over the wall's last 96
+  units; the flank hangs past the wall's end. The other wall families do the same
+  with `BRIC018`/`019`, `MET018`/`019`, `MET006`/`007`, `MET_1000`/`1001`,
+  `MET_2000`/`2002` and `W1018`/`019`.
 
-- `[measured]` **A keyed group painted on an opaque one of its own model is a fact
-  of the art across the game.** Counting a model once per map that places it, 77 of
-  the 673 the shipped maps place have one; counting distinct names, 31 of 142. All
-  of them are wall families: `ST`, `BR`, `M1` and `W1`. The models in `Chars/` have
-  none. So the rule in `lib/formats/paintLayers.ts` is the art's and the geometry's,
-  not a list of names, and not the model's group order: `M1W05PPP` lists its stones
-  after its wall on five maps and before it on SEPIA1.
+- `[exe]` **The PC original never draws them.** A placed object whose name-table
+  index is 0xAD..0x17B — `STF01PPP` to `W1W07PWW`, the ST, BR, M1, SN, CA and W1
+  building sets — is built with a flag under which every face whose texture is
+  see-through gets the texture −1, and the draw skips such a face
+  (`objects/prop-texturing.md` § The building sets never draw a see-through face:
+  0x45DF70..0x45DF81, pushed at 0x45E3F1 / 0x45E4A6; dll 0x10012E4B, 0x10012EA3;
+  skipped at dll 0x1000D5B9, 0x1000D5EC). A texture is see-through when a texel
+  uses a colour that is 0 once its semi-transparency bit is off (dll 0x1001350E,
+  `objects/prop-keyed-faces.py`; `hasKeyColour`, `lib/formats/tim.ts`).
+  `[measured]` over all 61 maps, by that script and by the remake's own readers
+  alike: 31 models in the range have such faces, placed by 189 records, and every
+  one loses exactly its two corner-stone groups; no wall body is lost. Out of the
+  range 50 models keep theirs — trees, bushes, grass, barbed wire, crates, tents,
+  vehicles. So a wall piece shows its own texture to its mitred end, with nothing
+  laid over it.
 
-- `[measured]` **Two other kinds of group share a plane and overlap, and the art
-  does not say which one the player sees.** Opaque on opaque: 18 of the 673, or 3 of
-  the 142 names (`TANK`, `BIG_GUN`, `SWILL2`). Keyed on keyed: 116 of the 673, or 10
-  of the 142 (`BUSH2`, `BUSH2H`, `TREEG`, `TREEGH`, `TREEGH1`, `TREEGH2`, `TREEPH`,
-  `TREEPH1`, `TREEPH2`, `TREEW`). They get no bias and stay as they were, because a
-  bias picks a winner: on OASIS's `TANK`, `TANK1011` over `TANK1001` turns the ends of
-  the tracks from a light riveted plate with stipple at its edges to a dark face all
-  over, 1 to 5100 pixels across 8 views. Without one, those 8 views match
-  `polygonOffset: false` to the pixel. [#170](https://github.com/senyaak/pigs-of-worldwar/issues/170)
+- `[measured]` **A keyed group painted on an opaque one of its own model is in the
+  art of those 31 names only**: the remake's survey over every model of every
+  `.MAD` in the installation, maps and `Chars/` alike, finds no other, and none at
+  all once the building sets' see-through groups are left out. So nothing drawn
+  has a painted layer to settle, and no group is given a depth bias for one.
+
+- `[measured]` **Two other kinds of group share a plane and overlap.** Opaque on
+  opaque: 18 of the 673 models the shipped maps place, counting a model once per
+  map, or 3 of 142 names (`TANK`, `BIG_GUN`, `SWILL2`). Keyed on keyed: 116 of the
+  673, or 10 of the 142 (`BUSH2`, `BUSH2H`, `TREEG`, `TREEGH`, `TREEGH1`, `TREEGH2`,
+  `TREEPH`, `TREEPH1`, `TREEPH2`, `TREEW`). No group gets a bias: on OASIS's `TANK`,
+  a bias of `TANK1011` over `TANK1001` turns the ends of the tracks from a light
+  riveted plate with stipple at its edges to a dark face all over, 1 to 5100 pixels
+  across 8 views. [#170](https://github.com/senyaak/pigs-of-worldwar/issues/170)
   owns them.
 
 - `[play]` "Всё ещё текстуры странно себя ведут на стыках дома." **It was the
-  stones against their OWN wall.** The two are different triangles in one plane, so
-  each rounds its own depth at a pixel, and the wall's stone came through the corner
-  stones in stripes and stipple that moved with the camera. It is worst on a wall
-  seen at an angle and barely there on one seen face-on. A fixed draw order between
-  records cannot reach this, since both faces are one record. `[measured]`, on a
-  house drawn alone from 10 views, settling it changes 66 to 3831 pixels (3831 of
-  277182 close at a corner, 878 of 151545 from chase range on the south face). On
-  the canvas, of the spots of stones in the paint check's four looks at the joints,
-  698 of 4623 showed the wall before and 0 after.
+  stones against their OWN wall**, two triangles in one plane each rounding its own
+  depth at a pixel, so the wall's stone came through the corner stones in stripes
+  and stipple that moved with the camera. The stones being faces the original never
+  draws, there is nothing left at a joint to fight. `[measured]` on the canvas, in
+  the paint check's four looks at the joints: of the 1099 spots where the stones
+  would lie over their wall, all 1099 show the wall (789 showed the stones while
+  they were drawn); of the 252 spots of the fin over the next piece's wall, seen
+  from close by, all 252 show that wall (126 showed the stones).
 
 - `[measured]` **The two earlier suspects were measured and are not it.** Swapping
-  every record's draw order moves 2 to 235 pixels, all of them the sliver described
+  every record's draw order moved 2 to 235 pixels, all of them the stones' fin
   below, and the order is fixed for good, so nothing moves in play. Turning off
   minification's filtering moves no pixel at a joint: the change is on the wall tops,
   seen edge-on, and at close range it is 0 or 1 pixels. There is no atlas for a UV
   edge to bleed across here either: each TIM is its own texture, clamped.
 
-- `[deliberate]` **The fix is a depth bias, ours.** A keyed group painted on an opaque
-  one of its model's is pulled one layer toward the eye (`LAYER_DEPTH_STEPS`,
-  `three/modelMesh.ts`), wherever the model lists it. Which face wins there is the
-  art's own answer, since a texture's holes are there to show what is under it; how
-  the original keeps the two apart is not read and need not be. Four steps is the
-  remake's own margin, on top of one step of the face's slope. `[measured]`, on the
-  house drawn alone, one step and four differ at one pixel in `north-joint-far` (of
-  163625) and one in `south-far` (of 151545), and at none in the other eight views:
-  `along-east`, `along-north`, `ne-corner`, `ne-corner-near`, `north-joint-near`,
-  `north-joint-oblique`, `south-near`, `sw-corner`. At both pixels one step draws what
-  no bias draws, and four does not.
-
-- `[gap]` **The stones reach about 3 units past the wall's end**, a fin 1 to 2
-  pixels wide up the wall's full height, and that is the sliver at a joint where
-  two pieces' stones overlap. It is the half texel in `three/modelMesh.ts`: 11
-  texels' worth of UV is spread over the 192-unit quad, so the opaque column begins
-  61 units along it and the wall ends at 64. How the original maps a prop's UV to
-  its texture page has not been read, so the half texel stands.
-  [house-stone-fin.md](../todo/house-stone-fin.md).
+- `[exe]` **The fin was the stones, not the half texel.** Drawn, the stones
+  reached about 3 units past the wall's end, a fin 1 to 2 pixels wide up the
+  wall's full height: 11 texels' worth of UV spread over the 192-unit quad put the
+  opaque column 61 units along it, and the wall ends at 64. The half texel that
+  does it is the original's own — a UV byte lands on its texel's centre,
+  `(u + X)/256 + 1/512` (`objects/prop-texturing.md` § The UV, dll 0x10008282,
+  0x10008862) — and stays in `three/modelMesh.ts`. The original simply never draws
+  the stones, so there is no fin.
