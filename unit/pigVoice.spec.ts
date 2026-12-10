@@ -12,12 +12,14 @@
 
 import { test, expect } from '@playwright/test'
 
-import { voiceFile, voiceFor, VOICES } from '../src/renderer/src/audio/pigVoice'
+import { createPigVoice, voiceFile, voiceFor, VOICES } from '../src/renderer/src/audio/pigVoice'
+import { createPigLines } from '../src/renderer/src/audio/pigLines'
+import type { PigLine, PigLineGates, PigLines } from '../src/renderer/src/audio/pigLines'
 import { SKIN_SPEECH, speechOf, LARD } from '../src/lib/game/nations'
 import { mapSquads } from '../src/lib/game/muster'
 import type { Team } from '../src/lib/game/teams'
 import type { MapObject } from '../src/lib/formats/pog'
-import type { BattleEvent } from '../src/lib/game/events'
+import type { BattleEvent, PigId } from '../src/lib/game/events'
 import { deathNoise, turnNoise } from '../src/renderer/src/audio/pigNoise'
 import { SILENT } from '../src/renderer/src/audio/bank'
 import type { Bank } from '../src/renderer/src/audio/bank'
@@ -232,4 +234,140 @@ test('the three are three bytes: stepping one leaves the others', { tag: '@nodat
   // its SIXTH line, not its first — the save is the slot (0x42C414).
   expect(nextLine(at, Rotation.Fire).line).toBe(6)
   expect(nextLine(at, Rotation.Turn).line).toBe(1)
+})
+
+// ——— ONE LINE AT A TIME: the manager's current line (audio/pigLines.ts) ———
+//
+// The line test 0x43BB10 looks at the manager's ONE current line
+// `[mgr+0x148]`, whoever started it, and takes no pig (read whole,
+// 0x43BB10..0x43BB7A, `speech/line-handle.md` § When no line starts). The
+// pigs' builder refuses on 2 or 3 — the instructor's or the sergeant's line
+// still playing — and on 1, a pig's line, it goes on and cuts it.
+
+/** No sergeant talking and SPEECH on: nothing at the head refuses. */
+const open: PigLineGates = { sergeant: () => false, speechOn: () => true }
+
+/** Ask for `pig`'s line where the spec expects it to start. */
+const started = (lines: PigLines, pig: PigId): { line: PigLine; cut: PigLine | null } => {
+  const asked = lines.ask(pig)
+  if (asked === null) throw new Error(`pig ${pig}'s line was refused`)
+  return asked
+}
+
+test('a pig that fires before its swing\'s line ends: one line, the new one', { tag: '@nodata' }, () => {
+  const lines = createPigLines(open)
+  // The swing's attack line starts (0x469444).
+  const swing = started(lines, 7)
+  expect(swing.cut).toBeNull()
+  // The shot's, before the swing's has ended (0x46949C): not refused — the
+  // test answers 1 for a pig's line (exe: speech/line-handle.md, 0x43BB73;
+  // the head refuses only on 2 or more, 0x43AF85) — and it CUTS the line up
+  // (exe: 0x43C270([mgr+0x148]) at 0x43B3A3), so two never play at once.
+  const shot = started(lines, 7)
+  expect(shot.cut).toBe(swing.line)
+  expect(lines.current(swing.line)).toBe(false)
+  expect(lines.current(shot.line)).toBe(true)
+  expect(lines.speaker()).toBe(7)
+  // Another pig's line is cut the same way: the test takes no pig
+  // (exe: 0x43BB10 reads only the manager, `ecx`).
+  const other = started(lines, 9)
+  expect(other.cut).toBe(shot.line)
+  expect(lines.speaker()).toBe(9)
+})
+
+test('no pig line starts while the sergeant talks, and the next one after him does', { tag: '@nodata' }, () => {
+  let sergeant = true
+  const lines = createPigLines({ sergeant: () => sergeant, speechOn: () => true })
+  // His line up: the test answers 3 (SGEN) or 2 (the instructor), and the
+  // builder returns −1 before anything else (exe: speech/line-handle.md,
+  // 0x43AF85..0x43AF98).
+  expect(lines.ask(7)).toBeNull()
+  expect(lines.speaker()).toBeNull()
+  // He has finished: the test answers 0 (`[slot+9]` clear, 0x43BB4C..0x43BB57)
+  // and the next line asked for is spoken.
+  sergeant = false
+  expect(started(lines, 7).cut).toBeNull()
+  expect(lines.speaker()).toBe(7)
+})
+
+test('when a pig\'s line has ended, the next line asked for is spoken, cutting nothing', { tag: '@nodata' }, () => {
+  const lines = createPigLines(open)
+  const first = started(lines, 7)
+  // Played out: the handle back to −1 (exe: speech/line-handle.md, 0x43DE26).
+  lines.end(first.line)
+  expect(lines.speaker()).toBeNull()
+  const next = started(lines, 7)
+  expect(next.cut).toBeNull()
+  // …and a cut line's own end, coming after the cut (its stopped source
+  // still fires `onended`), leaves the line that cut it up.
+  const cutter = started(lines, 9)
+  lines.end(next.line)
+  expect(lines.current(cutter.line)).toBe(true)
+  expect(lines.speaker()).toBe(9)
+})
+
+test('a refused line is not spoken, and still steps its rotation', { tag: '@nodata' }, () => {
+  // The sergeant is talking throughout: every line is refused.
+  const voice = createPigVoice(new Map(), { sergeant: () => true, speechOn: () => true })
+  voice.fire(7, 1)
+  voice.turn(7, 1, 100)
+  voice.death(7, 1)
+  expect(voice.spoken()).toEqual([])
+  expect(voice.saying()).toBe(false)
+  expect(voice.speakers().size).toBe(0)
+  // None of the four callers reads what 0x43AF70 returns: each steps its
+  // counter all the same (exe: speech/line-handle.md, 0x4694A1, 0x472570,
+  // 0x46F94C), so the pig's next line is the one after the line it missed.
+  expect(voice.rotations(7)).toEqual({ [Rotation.Turn]: 1, [Rotation.Fire]: 1, [Rotation.Death]: 1 })
+})
+
+// ——— SPEECH off: the head's second refusal, and the pause's cut ———
+//
+// The manager's speech flag `[mgr+0x18]` is the pause's SPEECH and the
+// frontend's VOICES; clear, the head of 0x43AF70 refuses the line
+// (0x43AF9B..0x43AFB0, `speech/line-handle.md` § When no line starts), and
+// turning it off in the pause cuts the line up (0x43C270([mgr+0x148]) at
+// 0x492406, § How a line ends, road 2; `anim/pause-sound.md`, 0x4923E1..0x492406).
+
+test('no pig line starts with SPEECH off, and the next one after it is on does', { tag: '@nodata' }, () => {
+  let on = false
+  const lines = createPigLines({ sergeant: () => false, speechOn: () => on })
+  // exe: 0x43AF9B..0x43AFB0, the flag clear → the builder returns −1.
+  expect(lines.ask(7)).toBeNull()
+  expect(lines.speaker()).toBeNull()
+  on = true
+  expect(started(lines, 7).cut).toBeNull()
+  expect(lines.speaker()).toBe(7)
+})
+
+test('with SPEECH off a line is not said, holds no shot, and still steps its rotation', { tag: '@nodata' }, () => {
+  const voice = createPigVoice(new Map(), { sergeant: () => false, speechOn: () => false })
+  voice.fire(7, 1)
+  voice.fire(7, 1)
+  voice.turn(7, 1, 100)
+  // Not said, and nothing for the shot to wait on: the handle `[pig+0x24]`
+  // stays −1, so the gate passes when the fuse runs out
+  // (exe: speech/line-handle.md § When no line starts, 0x43AF9B..0x43AFB0).
+  expect(voice.spoken()).toEqual([])
+  expect(voice.saying()).toBe(false)
+  expect(voice.speakers().size).toBe(0)
+  // The callers step their counters whatever came back
+  // (exe: speech/line-handle.md, 0x4694A1, 0x472570).
+  expect(voice.rotations(7)).toEqual({ [Rotation.Turn]: 1, [Rotation.Fire]: 2, [Rotation.Death]: 0 })
+})
+
+test('SPEECH turned off in the pause cuts the pig line up, and a held shot goes', { tag: '@nodata' }, () => {
+  const lines = createPigLines(open)
+  const up = started(lines, 7)
+  // exe: 0x43C270([mgr+0x148]) at 0x492406 — the current line is cut.
+  expect(lines.cut()).toBe(up.line)
+  expect(lines.current(up.line)).toBe(false)
+  // Nothing up: the shot it held goes (`speech/line-handle.md` § What the
+  // player sees), and the lips stop.
+  expect(lines.speaker()).toBeNull()
+  // Its stopped source's own end, coming after, changes nothing.
+  lines.end(up.line)
+  expect(lines.speaker()).toBeNull()
+  // Nothing up to cut: nothing returned.
+  expect(lines.cut()).toBeNull()
 })
