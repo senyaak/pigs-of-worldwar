@@ -6,5 +6,21 @@
 
 import { defaultBindings } from '../../../lib/game/controlBindings'
 import type { Bindings } from '../../../lib/game/controlBindings'
+import type { Action } from './actions'
+import { SCAN_CODES } from './scanCodes'
 
 export const bindings: Bindings = defaultBindings()
+
+/**
+ * The browser's keys that are bound to one of the sixteen words now, each
+ * as `boundControl` — the map a film reads its keys through
+ * (`lib/game/boundControls.ts`). Asked afresh each time, since CONTROLLER
+ * SETUP rebinds them.
+ */
+export function boundControlKeys(): Record<string, Action> {
+  const keys: Record<string, Action> = {}
+  for (const [code, scan] of SCAN_CODES) {
+    if (bindings.keys.includes(scan)) keys[code] = 'boundControl'
+  }
+  return keys
+}

@@ -23,7 +23,11 @@ export const ACTIONS = [
   'skills',
   'assets',
   'trainingBack',
-  'trainingNext'
+  'trainingNext',
+  // ONE OF THE PLAYER'S SIXTEEN BOUND KEYS, held — what a film's poll asks
+  // (0x480870 → 0x45D700, `lib/game/boundControls.ts`). Only a film binds it,
+  // by whatever the keys are bound to now (`input/bindings.ts`).
+  'boundControl'
 ] as const
 
 export type Action = (typeof ACTIONS)[number]
@@ -94,7 +98,10 @@ export const HELD_ACTIONS: readonly Action[] = [
   // (0x493796, `lib/game/gauge.ts`). A weapon without one still goes off on
   // the press, so the scene reads the EDGE for those — held here means the
   // scene is told both edges rather than only the first.
-  'fire'
+  'fire',
+  // A film is left while a bound control is HELD, polled every pass with no
+  // latch (`pigmap/films.md`, 0x43EFE6).
+  'boundControl'
 ]
 
 /** Physical keys → actions, in the battle. Several keys may share one. */

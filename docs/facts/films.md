@@ -3,8 +3,11 @@
 The films under `Language/Streams` are RAD Game Tools' Bink. The reader is
 [`src/lib/formats/bink.ts`](../../src/lib/formats/bink.ts), its parts in
 [`src/lib/formats/bink/`](../../src/lib/formats/bink/); the specs are
-`e2e/000/bink.spec.ts` over the install and `unit/bink.spec.ts`. Nothing plays
-them yet.
+`e2e/000/bink.spec.ts` over the install and `unit/bink.spec.ts`. The player
+is [`src/renderer/src/ui/film.ts`](../../src/renderer/src/ui/film.ts), and the
+films after a won mission are the one place it plays yet; the cold start's are
+senyaak/pigs-of-worldwar#356 and the PRYING PIGS show's
+senyaak/pigs-of-worldwar#357.
 
 ## The files
 
@@ -54,3 +57,78 @@ them yet.
 - **A picture is YUV 4:2:0 as decoded**: a 320×240 luma plane and two
   160×120 chroma planes, the blue-difference one first. Turning it into
   colours is the player's, with the drawing.
+
+## The player
+
+Every film goes through one routine, 0x43EE10 `[exe]` (`pigmap/films.md`
+§ The player); the remake's is `ui/film.ts`, its passes `lib/game/filmRun.ts`
+(`unit/films.spec.ts`, `e2e/001/films.spec.ts`).
+
+- **The picture is 320×240 drawn at twice its size over the 640×480 screen**
+  `[exe]`: the rects (0,0)-(640,480) and (0,0)-(320,240), 0x43EE25..0x43EE4D,
+  the blit 0x43EFB1..0x43EFD1. The remake doubles each texel.
+- **It runs on its own clock, 25 frames a second**, a frame decoded when Bink
+  says it is time (BinkWait, 0x43EF92) `[exe]`; **the film ends when its last
+  frame comes due, and that frame is never drawn** (0x43F130, 0x43EFA9) — FMV 03
+  closes 45.96 s in. The remake decodes every frame come due since the last
+  pass and draws the newest.
+- **Its own soundtrack plays** (BinkSetSoundSystem with DirectSound,
+  0x43EEE5) `[exe]`, and stops when the film closes (BinkClose, 0x43F000). The
+  remake queues each frame's samples end to end from the film's start
+  (`audio/filmSound.ts`).
+- **A film that does not open shows nothing and costs no time** (0x43EF22)
+  `[exe]`: the screen before it stays up and the next follows.
+- The colours are BT.601's at studio range, the conversion FFmpeg applies to
+  the reference decode (`ui/film/picture.ts`).
+
+## How a film is left
+
+`[exe]` (`pigmap/films.md` § How a film is left):
+
+- **One of the player's bound controls held** — the sixteen bound keys, or a
+  pad button bound to words 4..15, never the stick — ends it on the pass it is
+  seen, with no latch: held, it ends each film as it starts (0x480870 →
+  0x45D700, 0x48089D; `lib/game/boundControls.ts`). In the remake the keys
+  reach it through the controller as `boundControl`, and a bound key already
+  down when a film starts counts as held (`input/keyboard.ts`).
+- **A key press, after a key-up since the last one that counted**: the
+  window's key-up latch (0x47EB54..0x47EB9E, 0x47F043), which lives the whole
+  session; the first key of a session only arms it, and a key held down ends
+  one film only (`lib/game/keyUpLatch.ts`).
+- **Quitting the application** (0x43EF8C).
+- **A mouse button ends no film**: the window procedure gives the buttons to
+  the default handler (0x47EE14..0x47EE29) and 0x45D700 reads only the
+  keyboard and the pad. A film is not a menu.
+
+## After a won mission
+
+`[exe]` (`pigmap/films.md` § 2, 0x47E6F2..0x47E7D9; `lib/game/films.ts`):
+after the debrief continued with SPACE on a win, and the newspaper, the
+films are picked by the position and lap byte `Team::EndOfMission` stepped to
+(`lib/game/missionStep.ts`, `army/campaign-lap.md` § 1), through the table
+0x4D18D0:
+
+| won | steps to | plays |
+| - | - | - |
+| 5, 10, 15, 20 | 6, 11, 16, 21 | `fmv 03`, `04`, `05`, `06` |
+| 24 | 25 | `fmv 07` |
+| 25, first time, two or fewer fallen | 1, lap byte 1 | `fmv 08`, then `fmv 09` (nothing) |
+| 25, first time, three or more fallen | 26 | `fmv 07` again |
+| 25 on a later lap | 1, lap byte 2 | `fmv 08`, then `fmv 09` |
+| anything else, boot camp included | | nothing |
+
+A loss, a retry (ESC on the win's debrief) and a replay play none. ESC ends
+the film on screen only: the next still plays (0x47E7C9..0x47E7D4 read no
+skip-the-rest flag). Then the squad screen.
+
+**The "three or more fallen" row counts only the pigs down now** in the
+remake. The exe counts every slot still carrying an order of death, and a pig
+that fell in an earlier battle and came back keeps its order until it fights
+again (0x4509F5), so a reserve pig back from an earlier battle counts on the
+FINAL win too — a defect of the exe (`army/campaign-lap.md` § 1); and after
+that stop's `fmv 07` the exe goes to MULTI-PLAYER SELECT LEVEL, not the squad
+(`army/campaign-lap.md` § 6, 0x47E823..0x47E82E). Both are
+senyaak/pigs-of-worldwar#706's R6. The save keeps no lap byte yet and
+steps 25 to 26 whatever the fallen, so every finish is a first one
+(senyaak/pigs-of-worldwar#706); the load screen between the films and the squad
+is senyaak/pigs-of-worldwar#111.

@@ -212,6 +212,11 @@ export interface Api {
   loadProvingGround(): Promise<LoadProvingGroundResult>
   loadSoundBank(relPath: string): Promise<LoadSoundBankResult>
   loadSound(relPath: string): Promise<LoadSoundResult>
+  /** One film's bytes, by the name the exe opens it by: `fmv 03` is
+   * `Language/Streams/FMV 03.bik` (ui/film.ts). */
+  loadFilm(name: string): Promise<LoadSoundResult>
+  /** The install's `binkw32.dll`, whose tables decode the films. */
+  loadFilmPlayer(): Promise<LoadSoundResult>
   loadFrontendImages(entryNames: string[]): Promise<FrontendImagesResult>
   /** The debrief's loose BMPs out of Language/Tims/debrief, magenta punched. */
   loadDebriefImages(names: string[], blackKeyed?: string[]): Promise<FrontendImagesResult>
