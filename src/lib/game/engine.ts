@@ -88,6 +88,7 @@ import type { Tumbles, Velocity } from './tumble'
 import { createCorpses, dispatchedAtOnce } from './corpses'
 import { burst } from './blast'
 import type { BlastWorld } from './blast'
+import type { Sweep } from './blastSweep'
 import { sightWorld } from './blastSight'
 import { createEffectField } from './effectField'
 import { createHurtSmoke } from './hurtSmoke'
@@ -917,10 +918,6 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
-  // …and every blast's one sweep reaches the pack in flight and sets it off
-  // (lib/game/blastSweep.ts): hung on the bus here, once the jetpack exists.
-  bus.on(handling({ blasted: (sweep) => jetpack.blasted(sweep) }))
-
   /** Every projectile's body a missile can touch but the two missiles' own:
    * the bullets and the lobs, flying or lying, and the jetpack's pack — none
    * the water has put out, which is out of the physics while it sinks (bit 0
@@ -1004,10 +1001,27 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
-  // …and every blast's one sweep reaches either missile in flight and sets it
-  // off (lib/game/blastSweep.ts).
-  bus.on(handling({ blasted: (sweep) => guided.blasted(sweep) }))
-  bus.on(handling({ blasted: (sweep) => homing.blasted(sweep) }))
+  /**
+   * …and every blast's one sweep reaches the jetpack's pack and either missile
+   * in flight, pushes it and sets it off (lib/game/blastSweep.ts) — but only
+   * once every projectile has taken this step's frame: the blast's effect is
+   * made at the burst, so it is the newest object and is updated after every
+   * projectile already in flight (`effects/child-first-update.md`, 0x4A895A),
+   * and its push lands in that frame; the next world update steps the physics
+   * (0x4A8945) and the pump then sets the shell off (0x4A8955, 0x4381F0). So a
+   * blast in frame N sets it off in frame N + 1, never in N
+   * (`weapons/fire/blast-push-projectile.md` § What the push does next). Held
+   * here and handed over at the step's end (`step`), whatever made the blast.
+   */
+  const sweeps: Sweep[] = []
+  bus.on(handling({ blasted: (sweep) => sweeps.push(sweep) }))
+  const sweepFlying = (): void => {
+    for (const sweep of sweeps.splice(0)) {
+      jetpack.blasted(sweep)
+      guided.blasted(sweep)
+      homing.blasted(sweep)
+    }
+  }
 
   /** The level's opening. A map whose squad has no canopy stands on its markers
    * instead, which is what `NO_DROP_IN` is. */
@@ -1198,6 +1212,9 @@ export function createEngine(parts: EngineParts): Engine {
     // (lib/game/hurtSmoke.ts).
     hurtSmoke.update(STEP_SECONDS)
     airDrops.update(STEP_SECONDS)
+    // …and last, this step's blasts reach the pack and the missiles, every
+    // projectile's frame taken: they go off in their next one.
+    sweepFlying()
   }
 
   /** Real time that has arrived and not been stepped yet. */
