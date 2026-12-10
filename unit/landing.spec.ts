@@ -6,7 +6,15 @@
 
 import { test, expect } from '@playwright/test'
 
-import { BOUNCE_CUTOFF, EJECT_CUTOFF, FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
+import {
+  BOUNCE_CUTOFF,
+  EJECT_CUTOFF,
+  EJECT_PITCH,
+  FIXED,
+  FRAME_SECONDS,
+  FRICTION_FREE,
+  fromExeSpeed
+} from '../src/lib/game/ballistics'
 import { LANDING_DUST_EFFECT } from '../src/lib/game/effects'
 import { createEffectField } from '../src/lib/game/effectField'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -19,7 +27,7 @@ import {
   WINDED_SPEED,
   thudVolume
 } from '../src/lib/game/landing'
-import { createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
+import { ANIM, EJECT_SPEED, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
 import { SILENT } from '../src/renderer/src/audio/bank'
@@ -94,6 +102,67 @@ test('blocked ground under 50 throws the pig out on the landing frame, at 50 it 
   const over = contact(WALL_GROUND, 0, 50)
   expect(over.airborne, 'a bounce stays in the air').not.toBeNull()
   expect(over.airborne?.ejected ?? false).toBe(false)
+})
+
+/** A head-on landing on wall ground at `down` exe units a frame, the pig's own
+ * restitution `restitution` in 4096ths: thrown (FLYING), or a plain fall. */
+function wallLanding(down: number, restitution: number, flying = true) {
+  const state = createLocomotion(WALL_GROUND, 0, 0, 0)
+  state.y -= 0.05
+  state.bounciness = { friction: FRICTION_FREE, restitution: restitution / FIXED }
+  state.airborne = { vx: 0, vy: fromExeSpeed(down), vz: 0, bouncing: !flying, pushIn: null, hurled: flying }
+  updateLocomotion(state, WALL_GROUND, STILL, FINE_STEP)
+  expect(state.airborne?.ejected, 'thrown out of the wall').toBe(true)
+  return state
+}
+
+/** What the eject alone leaves upward: 32 a frame at pitch 0x3B6 (0x46FC79),
+ * game space Y-down. */
+const EJECT_LIFT = -Math.sin(EJECT_PITCH) * EJECT_SPEED
+
+test('a landing eject takes the bounce arm too: its kick is added to the launch', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md § Blocked ground never settles, 0x471247..0x471305 —
+  // the eject (0x47104d) does not leave the handler, so the bounce's kick
+  // `((arrival >> 3) * [pig+0x1ee]) >> 12` is ADDED through 0x4a9260. A pig on
+  // open ground carries 0xA66 (movement/walls.md, 0x1ee): 40 gives (5 * 0xA66) >> 12 = 3.
+  const at40 = wallLanding(40, 0xa66)
+  expect(at40.airborne!.vy - EJECT_LIFT).toBeCloseTo(-fromExeSpeed(3), 6)
+  // exe: 0x4711d8, 0x471231 -> 0x471247 — under the fork's 25 the second
+  // `IsBlocked` sends it to the bounce as well: 20 gives (2 * 0xA66) >> 12 = 1.
+  const at20 = wallLanding(20, 0xa66)
+  expect(at20.airborne!.vy - EJECT_LIFT).toBeCloseTo(-fromExeSpeed(1), 6)
+  // exe: movement/landing.md, "at most 6 units a frame" — the arrival is under
+  // 50, so `arrival >> 3` is 6 at most; at the wedged 0xD99 (movement/walls.md)
+  // 49 gives (6 * 0xD99) >> 12 = 5.
+  const at49 = wallLanding(49.5, 0xd99)
+  expect(at49.airborne!.vy - EJECT_LIFT).toBeCloseTo(-fromExeSpeed(5), 6)
+})
+
+test('a landing eject plays clip 39 in place of the eject\'s 38, and keeps it', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md, 0x471320 — the bounce arm puts on clip 39 after
+  // the eject's 38 (0x470cf5); movement/flight-clip.md — 39 loops for the whole
+  // flight (repeats 0xFFFF), the flying arm puts on no clip of its own.
+  const state = wallLanding(40, 0xa66)
+  expect(state.clip).toBe(ANIM.BOUNCE)
+  updateLocomotion(state, WALL_GROUND, STILL, FINE_STEP)
+  expect(state.airborne, 'still in the air').not.toBeNull()
+  expect(state.clip, 'the next frame of the flight').toBe(ANIM.BOUNCE)
+})
+
+test('a landing eject under 0xCC of restitution gets no kick, but clip 39 all the same', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md § The bounce — `cmp word [esi+0x1ee],0xcc; jle`
+  // skips the IMPULSE only; the clip-39 play still runs.
+  const state = wallLanding(40, 0xcc)
+  expect(state.airborne!.vy).toBeCloseTo(EJECT_LIFT, 6)
+  expect(state.clip).toBe(ANIM.BOUNCE)
+})
+
+test('a plain fall ejected off a wall has neither the kick nor clip 39', { tag: '@nodata' }, () => {
+  // exe: movement/landing.md § Which airborne pigs come here — a plain fall
+  // lands through `Pig::Land` (0x470910), never the impact handler's bounce arm.
+  const state = wallLanding(40, 0xa66, false)
+  expect(state.airborne!.vy).toBeCloseTo(EJECT_LIFT, 6)
+  expect(state.clip).toBe(ANIM.EJECTED)
 })
 
 test('a roof over a blocked tile is landed on, and throws nobody out', { tag: '@nodata' }, () => {

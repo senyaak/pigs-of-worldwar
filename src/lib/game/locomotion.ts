@@ -854,13 +854,14 @@ function fly(
   a.aloft = (a.aloft ?? 0) + delta
   const flying = isFlying(a)
   // FLYING until it has hit something, BOUNCING after (`Airborne.touched`);
-  // an eject flies the whole way, which is what it was already doing — and a
-  // long plain fall wears the same clip 38 from the conversion on, which is
-  // the exe's own dressing for it (0x470cf5).
+  // an eject is FLYING too, until the ground's bounce arm puts on 39 like any
+  // other's (0x471320, `movement/flight-clip.md`) — and a long plain fall
+  // wears the same clip 38 from the conversion on, which is the exe's own
+  // dressing for it (0x470cf5).
   state.clip =
     a.dropped === true && !a.touched
       ? ANIM.AIRLIFT_DROP
-      : a.ejected || (flying && !a.touched) || (a.bouncing && !a.touched)
+      : (flying && !a.touched) || (a.bouncing && !a.touched)
         ? ANIM.EJECTED
         : a.bouncing
           ? ANIM.BOUNCE
@@ -1079,8 +1080,20 @@ function fly(
    * blocked tile is on the roof, and takes the fork like any other.
    */
   if (blocked && !onObject && arrival < EJECT_CUTOFF) {
-    state.airborne = null
-    eject(state, query)
+    const thrown = eject(state, query)
+    // The eject does not return out of the handler, and under 50 on blocked
+    // ground every way down the ladder ends in the bounce arm: 25 or more at the
+    // fork, under it through the second `IsBlocked` (0x4711d8, 0x471231 ->
+    // 0x471247). So the kick, at most 6 units a frame, is ADDED to the eject's
+    // launch (0x471305) — straight up, its tilt on blocked ground being
+    // senyaak/pigs-of-worldwar#937 as below — and clip 39 replaces the eject's 38 (0x471320), worn
+    // from here on (`Airborne.touched`). Only the handler's: a plain fall comes
+    // down through `Pig::Land` (#185).
+    if (flying) {
+      thrown.vy -= bounceKick(arrival, own.restitution, true)
+      thrown.touched = true
+      state.clip = ANIM.BOUNCE
+    }
     return
   }
   // A PLAIN fall or jump never bounces: it comes down through `Pig::Land`, which
@@ -1476,10 +1489,10 @@ function sidestep(
  * bearing the pig is thrown along, flat ground's included, so it faces the way
  * it flies.
  */
-function eject(state: LocomotionState, query: TerrainQuery): void {
+function eject(state: LocomotionState, query: TerrainQuery): Airborne {
   const bearing = query.ejectBearing(state.x, state.z)
   const out = EJECT_SPEED + Math.cos(EJECT_PITCH) * EJECT_SPEED
-  state.airborne = {
+  const thrown: Airborne = {
     vx: Math.sin(bearing) * out,
     vz: Math.cos(bearing) * out,
     vy: -Math.sin(EJECT_PITCH) * EJECT_SPEED,
@@ -1487,6 +1500,7 @@ function eject(state: LocomotionState, query: TerrainQuery): void {
     pushIn: null,
     ejected: true
   }
+  state.airborne = thrown
   state.clip = ANIM.EJECTED
   // The exe sets framesInWall back to 1, not 0 — the clock keeps running
   // while the pig is still inside.
@@ -1494,4 +1508,5 @@ function eject(state: LocomotionState, query: TerrainQuery): void {
   // …and a mad pig, the madness's timer up and released, faces the throw
   // (0x46FC85..0x46FCAB).
   if (state.facesThrow) state.heading = bearing
+  return thrown
 }

@@ -628,10 +628,10 @@ test('R2: a gun shot the aim’s test flight cannot make is given up for the nex
   expect(brain.explain?.()?.rung).toBe('gun-no-line')
   // With the rifle the only weapon the list is run out: the first time in a
   // turn the pig thinks again on its target with kind 0x10000 alone
-  // (ai/walk.md § The turn, 0x441798), which this build prices 0, and an
-  // empty list on an enemy is SKIP TURN (ai/late-drop.md § An empty list,
-  // 0x4447CE).
-  expect(brain.decide(blocked)).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+  // (ai/walk.md § The turn, 0x441798), the target once more (#594's specs).
+  // exe: ai/scorer-arms.md § Kinds 0x10000 and 0x20000, 0x443E1C..0x443E21 —
+  // a flat 10000.
+  expect(brain.explain?.()?.candidates.map((one) => [one.kind, one.price])).toEqual([[Kind.Target, 10000]])
   // The same shot with nothing on the line is fired.
   const clear = world({ holding: SKILL.RIFLE, foes: [foe({ z: 3000 })] })
   expect(afterWalk(createGruntBrain(), clear)).toEqual({ kind: 'fire' })
@@ -1380,15 +1380,144 @@ test('#438 R1: "there" drops the plan for the next; the core refuses the walk an
   expect(brain.decide(world(scene)).kind).toBe('walkPath')
   brain.decide(world(scene))
   expect(brain.explain?.()?.rung).toBe('board-there')
-  // …and the plan is gone: the list run out, the turn's re-think finds nothing
-  // and the turn is SKIP TURN (`ai/walk.md` § The turn, 0x441798).
-  brain.decide(world(scene))
-  expect(brain.explain?.()?.rung).toBe('pass-nothing')
+  // …and the plan is gone: the list run out, the turn's re-think lists the
+  // target once more (`ai/walk.md` § The turn, 0x441798; #594's specs).
+  expect(brain.explain?.()?.candidates.map((one) => one.kind)).toEqual([Kind.Target])
   // exe: ai/walk.md § The refusal — on the PC every search is refused: no path,
   // −2 (0x444A24..0x444A3A).
   const core = createGruntBrain()
   core.decide(world({ ...scene, patches: SHIPPED_PATCHES }))
   expect(core.explain?.()?.rung).toBe('board-no-path')
+})
+
+/** A building plan whose walk ends "there" runs the list out (#438 above):
+ * the scene of the target once more, its target beyond 4096, the map's cells
+ * open, the map script's point untaken. */
+const LIST_RUN_OUT = {
+  carrying: [],
+  mounts: [bigGun()],
+  foes: [foe({ z: 9000 })],
+  cells: OPEN_CELLS,
+  maxHealth: HALF_HEALTH
+}
+
+/** The brain with the list run out on foot: the walk to the building, then
+ * its "there" (#438 R1 above). */
+const ranOut = (over: Parameters<typeof world>[0] = {}): ReturnType<typeof createGruntBrain> => {
+  const brain = createGruntBrain()
+  expect(brain.decide(world({ ...LIST_RUN_OUT, ...over })).kind).toBe('walkPath')
+  brain.decide(world({ ...LIST_RUN_OUT, ...over }))
+  expect(brain.explain?.()?.rung).toBe('board-there')
+  return brain
+}
+
+test('#594 R1: the list run out on foot, the re-think lists the target once more at 10000 and keeps it', { tag: '@nodata' }, () => {
+  const brain = ranOut()
+  // exe: ai/walk.md § The turn, 0x441798 — the first time a turn runs out of
+  // plans, a pig on foot re-thinks on its target with kind 0x10000 alone;
+  // exe: ai/scorer-arms.md § Kinds 0x10000 and 0x20000, 0x443E1C..0x443E21 →
+  // 0x443F5F — the record `{0x10000, pig, target, −1}` is a flat 10000, kept.
+  expect(brain.explain?.()?.candidates.map((one) => [one.kind, one.price, one.at])).toEqual([
+    [Kind.Target, 10000, expect.objectContaining({ id: FOE_IDS })]
+  ])
+  // The shipped core: the walk to the building is refused and the plan dropped
+  // at once (#438), and the re-think is the same (exe: 0x441798, the turn's
+  // own; the scorer reads no walk).
+  const core = createGruntBrain()
+  core.decide(world({ ...LIST_RUN_OUT, patches: SHIPPED_PATCHES }))
+  expect(core.explain?.()?.rung).toBe('board-no-path')
+  expect(core.explain?.()?.candidates.map((one) => [one.kind, one.price])).toEqual([[Kind.Target, 10000]])
+})
+
+test('#594 R2: the plan walks toward the target, faces it, then thinks again with 0x2003', { tag: '@nodata' }, () => {
+  const brain = ranOut()
+  // exe: ai/executor-arms.md § The arms, kind 0x10000, 0x4448C2..0x4448D1 —
+  // 0x447A50(record, 0), the shot's walk with the skill −1 (§ 0x447A50 for
+  // kinds 0x100, 0x400 and 0x10000). The line of the last shot comes first
+  // (ai/walk/shot-walk.md, 0x447B7D): at the re-think count 1 that the
+  // turn's re-think left, its point on a roll of 0.5 is (−3982, 5959)
+  // (`LINE_WALLED` above), open here; the walk's radius is 1 (0x447D39).
+  const order = brain.decide(world({ ...LIST_RUN_OUT, previous: 'done' }))
+  expect(brain.explain?.()?.rung).toBe('walk-to-target')
+  expect(brain.explain?.()?.chose?.kind).toBe(Kind.Target)
+  expect(walkEnd(order)).toEqual({ end: { x: -3982, z: 5959 }, radius: 1 })
+  // exe: 0x447D57..0x447D5F — the walk there turns the pig to face the target,
+  // 0x448860(record, 0) facing `[ai+0x3C4]` (0x4488D8).
+  const away = brain.decide(world({ ...LIST_RUN_OUT, previous: 'done', heading: Math.PI }))
+  expect(away.kind).toBe('turnTo')
+  if (away.kind !== 'turnTo') return
+  expect(away.heading).toBeCloseTo(0, 5)
+  expect(brain.explain?.()?.rung).toBe('target-face')
+  // exe: 0x444901..0x444913 — its −1 with `[ai+0x4F8]` clear: a re-think with
+  // 0x2003, the shots, blows and special kit. The building, kind 0x80, is not
+  // in it, and the pig carries nothing, so the list is empty: SKIP TURN
+  // (ai/late-drop.md § An empty list, 0x4447CE).
+  expect(brain.decide(world({ ...LIST_RUN_OUT, previous: 'done' }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('target-rethink')
+  expect(brain.explain?.()?.candidates).toEqual([])
+  expect(brain.decide(world(LIST_RUN_OUT))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+})
+
+test('#594 R2: no point chosen, the pig thinks again where it stands', { tag: '@nodata' }, () => {
+  const walled = { ...LIST_RUN_OUT, tiles: LINE_WALLED }
+  const brain = ranOut(walled)
+  // exe: ai/walk/shot-walk.md, 0x447C8C..0x447CA5 — beyond 4096, an odd
+  // re-think count takes the line again, walled off here, so no point is
+  // chosen: −1 at once (0x447D07 → 0x447AB2), no facing, and the arm's
+  // re-think with 0x2003 (ai/executor-arms.md, 0x444901..0x444913).
+  expect(brain.decide(world({ ...walled, heading: Math.PI }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('target-rethink')
+})
+
+test('#594 R2: the re-think after it lists the shot again, and the shot walks again', { tag: '@nodata' }, () => {
+  // The rifle's shot given up for a box on its line (R2 of the aim above), the
+  // list run out: the target once more.
+  const wall: Obstacle = {
+    id: 1, x: 0, z: 2093, top: -200, bottom: 0, halfX: 100, halfZ: 50, turn: 0, sloped: false, surface: null
+  }
+  const blocked = world({ holding: SKILL.RIFLE, foes: [foe({ z: 3000 })], solids: [wall] })
+  const brain = createGruntBrain()
+  afterWalk(brain, blocked)
+  expect(brain.explain?.()?.rung).toBe('gun-no-line')
+  expect(brain.explain?.()?.candidates.map((one) => one.kind)).toEqual([Kind.Target])
+  // Its walk, ended where it began, then the re-think: exe: 0x444901..0x444913
+  // — 0x2003 lists the rifle's shot (kind 1) on the target, and `[ai+0x47C]` =
+  // 0 lets that shot walk again (0x445B60).
+  expect(brain.decide(blocked).kind).toBe('walkPath')
+  expect(brain.explain?.()?.rung).toBe('walk-to-target')
+  brain.decide(blocked)
+  expect(brain.explain?.()?.rung).toBe('target-rethink')
+  expect(brain.explain?.()?.candidates.map((one) => [one.kind, one.skill])).toEqual([[Kind.Shot, SKILL.RIFLE]])
+  expect(brain.decide(blocked).kind).toBe('walkPath')
+  expect(brain.explain?.()?.rung).toBe('walk-to-shoot')
+})
+
+test('#594 R2: on the PC the walk is refused, and the pig thinks again where it stands', { tag: '@nodata' }, () => {
+  const core = createGruntBrain()
+  const shipped = { ...LIST_RUN_OUT, patches: SHIPPED_PATCHES }
+  core.decide(world(shipped))
+  expect(core.explain?.()?.candidates.map((one) => one.kind)).toEqual([Kind.Target])
+  // exe: ai/executor-arms.md § 0x447A50 for kinds 0x100, 0x400 and 0x10000 —
+  // on the PC every walk is refused (ai/walk/refusal.md), so kind 0x10000
+  // re-thinks on the first call that reaches 0x447A50 (0x4448D9..0x444913).
+  expect(core.decide(world(shipped))).toEqual({ kind: 'watch' })
+  expect(core.explain?.()?.rung).toBe('target-rethink')
+})
+
+test('#594 R2: in a building the plan gives the target up', { tag: '@nodata' }, () => {
+  const brain = ranOut()
+  // A pig that has climbed in while it holds the plan (ai/kind-10000-inside.md
+  // § The window: the climb into a building).
+  // exe: ai/executor-arms.md § The arms, kind 0x10000, 0x4448A8..0x4448BF —
+  // the record's pig in state 4: the give-up 0x449FC0(0). With one enemy the
+  // list is spent (0x44A023), the pig holds no slot of 19..34 (0x44A990), the
+  // head becomes the target and the re-think with 0x20000 finds nothing in an
+  // empty magazine (ai/inside.md § A failed plan, and the give-up, step 3):
+  // SKIP TURN.
+  const inBuilding = { ...LIST_RUN_OUT, ...sitting(TENT_S) }
+  expect(brain.decide(world(inBuilding))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('target-give-up')
+  expect(brain.decide(world(inBuilding))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
 })
 
 test('#438: the building destroyed since the think: the plan is dropped for the next', { tag: '@nodata' }, () => {

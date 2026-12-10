@@ -12,6 +12,18 @@
   `afScaleObj` (0x45e443), whose unity is 4096, and the pig and POG paths pass
   0x800. The POG's collision box follows — its unit is 64 world units, and that
   unit lives in `formats/pog.ts` alone. `[exe]`
+- **An effect's sizes and flight are world units, and drawn 1:1.** The exe's world
+  holds the same pig as this one: its models are at half size too (above), and a
+  pig stands 320 in both (`PIG_HEIGHT`, `lib/game/obstacles.ts`). A ring's radius is
+  added straight to the effect's position, no matrix involved (`effects/ring.md`,
+  0x48a0c0), so a bayonet's, out to 175 (`effects/melee-and-breaking.md`, row
+  0x0A), is over half a pig; a cloud record starts on the effect's packed position
+  and flies by its own velocity (`effects/cloud.md`, 0x489740, 0x48A7E0, 0x489FA0).
+  `three/effects.ts` and `three/cloudSprite.ts` draw both with no scale, and
+  `e2e/002/bayonet-ring.spec.ts` reads the bayonet's ring on the canvas against the
+  pig. `[exe]` A burst's puffs and a smoke jet's flight are still halved, the
+  remake's own (`PUFF_DRIFT`, `JET_FLIGHT`); drawing them 1:1 is
+  [#1005](https://github.com/senyaak/pigs-of-worldwar/issues/1005).
 - **`HEIGHT_SCALE` is 1** in `lib/game/terrain.ts`, though the exe doubles the
   PMG heights in three places. Vertical constants lifted from the exe go through
   `fromExeY`, so they follow the knob. `[exe]` for the doubling, `[play]` for

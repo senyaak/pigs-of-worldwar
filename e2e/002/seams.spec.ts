@@ -1,14 +1,19 @@
-// PHASE 002 — THE HOUSE'S JOINTS.
+// PHASE 002 — THE HOUSE'S JOINTS: no corner stones.
 //
-// Play: "Всё ещё текстуры странно себя ведут на стыках дома." A wall piece carries
-// corner stones on its own outer plane (docs/facts/wall-art.md), and two coplanar
-// faces of one mesh fight over the depth buffer pixel by pixel: the wall's stone
-// shows through the corner stones in stripes and stipple, right at the joints.
+// A wall piece of a building set carries corner stones over each end, a keyed
+// quad on its own outer plane (docs/facts/wall-art.md), and the PC original never
+// draws them: a building set's see-through faces are given the texture -1 at load
+// and skipped by the draw (objects/prop-texturing.md, 0x45DF70..0x45DF81, dll
+// 0x10012E4B, 0x1000D5B9). So each wall shows its own texture to its mitred end,
+// and the fin the stones made at a joint, reaching about 3 units past the wall's
+// end, is not there either.
 //
 // This reads the CANVAS. Each opaque texel of the corner stones is projected onto
 // the screen through a look at the house, drawn for the purpose, and the pixel there
 // is compared with both things it could be: that texel of the stones, and the
 // wall's own texel behind it, as read out of the game's own CAMP.MAD and camp.mtd.
+// The fin's texels, the stones' opaque ones past the end of their own wall, are
+// looked at from close by and must not show the stones either.
 
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -21,11 +26,11 @@ import type { DebugHooks } from '../../src/renderer/src/input/pow'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseModel } from '../../src/lib/formats/model'
 import type { Model, ModelGroup } from '../../src/lib/formats/model'
-import { paintLayers } from '../../src/lib/formats/paintLayers'
 import { modelRotationY, parsePog } from '../../src/lib/formats/pog'
 import type { MapObject } from '../../src/lib/formats/pog'
 import { parseTim } from '../../src/lib/formats/tim'
 import type { Tim } from '../../src/lib/formats/tim'
+import { asDrawn } from '../../src/lib/game/buildingSets'
 import { boxOf } from '../../src/lib/game/obstacles'
 import { MODEL_SCALE } from '../../src/lib/game/scale'
 import { crosses } from '../../src/lib/game/seeThrough'
@@ -81,7 +86,8 @@ interface Corner {
 
 const cornerOf = (model: Model, index: number): Corner => ({
   at: [model.positions[index * 3], model.positions[index * 3 + 1], model.positions[index * 3 + 2]],
-  // Half a texel in, as three/modelMesh.ts draws them.
+  // Half a texel in, as the original lands a UV byte on its texel's centre
+  // (objects/prop-texturing.md, dll 0x10008862) and three/modelMesh.ts draws it.
   u: model.uvs[index * 2] + 0.5,
   v: model.uvs[index * 2 + 1] + 0.5
 })
@@ -108,7 +114,8 @@ interface Look {
   at: { x: number; y: number; z: number }
 }
 
-/** One spot of the stones where the stones and the wall disagree in colour. */
+/** One spot of the corner stones — an opaque texel of them, where it lies — that
+ * the canvas can tell from the wall under it. */
 interface Sample {
   world: Vector
   /** Away from the wall's middle, in the world: which way these stones look. */
@@ -119,18 +126,65 @@ interface Sample {
   /** The record it is a part of, whose own box a sight of it does not count. */
   record: MapObject['id']
   stones: Rgb
+  /** The wall's texel under it, far from `stones` in colour. */
   wall: Rgb
+  /** Under its own record's wall; else past that wall's end, in the fin. */
+  own: boolean
 }
 
-/** The wall's own texel at a point of the model, or null off the wall's faces. */
-function wallBehind(model: Model, at: Vector, plane: 0 | 1 | 2): Rgb | null {
-  const [across, along] = plane === 0 ? [1, 2] : plane === 1 ? [0, 2] : [0, 1]
+/** A record's own model space and the world the camera stands in, both ways. */
+interface Placed {
+  record: MapObject
+  model: Model
+  toWorld(at: Vector): Vector
+  fromWorld(world: Vector): Vector
+}
+
+function placed(record: MapObject): Placed {
+  const turn = modelRotationY(record.yaw)
+  const cos = Math.cos(turn)
+  const sin = Math.sin(turn)
+  return {
+    record,
+    model: modelOf(record.name),
+    // As three/props.ts places a record, and then the battle's root, which is a
+    // half turn about x: game (x, y, z) is world (x, -y, -z).
+    toWorld: (at) => {
+      const x = at[0] * MODEL_SCALE
+      const y = at[1] * MODEL_SCALE
+      const z = at[2] * MODEL_SCALE
+      return [record.x + x * cos + z * sin, record.y * HEIGHT_SCALE - y, -(record.z - x * sin + z * cos)]
+    },
+    fromWorld: (world) => {
+      const dx = world[0] - record.x
+      const dz = -world[2] - record.z
+      return [
+        (dx * cos - dz * sin) / MODEL_SCALE,
+        (record.y * HEIGHT_SCALE - world[1]) / MODEL_SCALE,
+        (dx * sin + dz * cos) / MODEL_SCALE
+      ]
+    }
+  }
+}
+
+/** Off a face's plane by less than this, in model units, a point is on it: a
+ * neighbour's point comes back from the world with the float's rounding. */
+const ON_PLANE = 0.01
+
+/** The wall's texel at a point of the model — on any face but the stones whose
+ * plane it lies on — and whether the point is well inside that texel; null off
+ * the wall's faces. */
+function wallAt(model: Model, at: Vector): { rgb: Rgb; inside: boolean } | null {
   for (const group of model.groups) {
     if (isStones(group)) continue
     const { tim } = textureOf(group.texture)
     for (let start = group.start; start < group.start + group.count; start += 3) {
       const tri = [0, 1, 2].map((k) => cornerOf(model, start + k))
-      if (tri.some((corner) => corner.at[plane] !== at[plane])) continue
+      const plane = ([0, 1, 2] as const).find(
+        (axis) => tri[0].at[axis] === tri[1].at[axis] && tri[1].at[axis] === tri[2].at[axis]
+      )
+      if (plane === undefined || Math.abs(tri[0].at[plane] - at[plane]) > ON_PLANE) continue
+      const [across, along] = plane === 0 ? [1, 2] : plane === 1 ? [0, 2] : [0, 1]
       const found = weights(
         [
           [tri[0].at[across], tri[0].at[along]],
@@ -143,11 +197,16 @@ function wallBehind(model: Model, at: Vector, plane: 0 | 1 | 2): Rgb | null {
       if (!found) continue
       const u = found[0] * tri[0].u + found[1] * tri[1].u + found[2] * tri[2].u
       const v = found[0] * tri[0].v + found[1] * tri[1].v + found[2] * tri[2].v
-      return texel(tim, u, v).rgb
+      const central = (x: number): boolean => Math.abs((x % 1) - 0.5) <= INSIDE
+      return { rgb: texel(tim, u, v).rgb, inside: central(u) && central(v) }
     }
   }
   return null
 }
+
+/** How far from a wall texel's middle a spot may be, in texels, and still have its
+ * pixel round into that texel and not the next, whose colour may be the stones'. */
+const INSIDE = 0.25
 
 /** A distance between two colours that only a different texel reaches. */
 const apart = (a: Rgb, b: Rgb): number =>
@@ -165,20 +224,22 @@ const WITHIN = [0.3, 0.5, 0.7]
  * the next texel over, whose colour may be the very wall colour being looked for. */
 const LEGIBLE_TEXEL = 3
 
-function samplesOf(record: MapObject): Sample[] {
-  const model = modelOf(record.name)
-  const turn = modelRotationY(record.yaw)
-  const toWorld = (at: Vector): Vector => {
-    // As three/props.ts places a record, and then the battle's root, which is a
-    // half turn about x: game (x, y, z) is world (x, -y, -z).
-    const x = at[0] * MODEL_SCALE
-    const y = at[1] * MODEL_SCALE
-    const z = at[2] * MODEL_SCALE
-    return [
-      record.x + x * Math.cos(turn) + z * Math.sin(turn),
-      -(-record.y * HEIGHT_SCALE + y),
-      -(record.z - x * Math.sin(turn) + z * Math.cos(turn))
-    ]
+/** Spots across a texel for the FIN, which is a sixth of one wide: fine enough
+ * that some land in it. */
+const FINELY = [0.025, 0.075, 0.125, 0.175, 0.225, 0.775, 0.825, 0.875, 0.925, 0.975]
+
+/** Every opaque texel spot of a record's corner stones that the canvas can tell
+ * from the walls under it: over its own wall, or past its end, the fin, over the
+ * next piece's. */
+function samplesOf(one: Placed, walls: readonly Placed[]): Sample[] {
+  const { model, toWorld } = one
+  /** The wall under a world point, of whichever record's wall is there. */
+  const wallUnder = (world: Vector): ReturnType<typeof wallAt> => {
+    for (const wall of walls) {
+      const found = wallAt(wall.model, wall.fromWorld(world))
+      if (found) return found
+    }
+    return null
   }
   const samples: Sample[] = []
   for (const group of model.groups.filter(isStones)) {
@@ -214,7 +275,7 @@ function samplesOf(record: MapObject): Sample[] {
       // the roof, and an antialiased edge there is a third colour altogether.
       for (let row = 1; row < tim.height - 1; row++) {
         for (let column = 0; column < tim.width; column++) {
-          for (const fx of WITHIN) {
+          for (const fx of [...WITHIN, ...FINELY]) {
             for (const fy of WITHIN) {
               const found = weights(uv, column + fx, row + fy)
               if (!found) continue
@@ -225,9 +286,16 @@ function samplesOf(record: MapObject): Sample[] {
                 found[0] * tri[0].at[1] + found[1] * tri[1].at[1] + found[2] * tri[2].at[1],
                 found[0] * tri[0].at[2] + found[1] * tri[1].at[2] + found[2] * tri[2].at[2]
               ]
-              const wall = wallBehind(model, at, plane)
-              if (!wall || apart(rgb, wall) < DIFFERENT) continue
+              const own = wallAt(model, at) !== null
+              // Over the wall, the coarse spots do; the fine ones are for the fin.
+              if (own && !WITHIN.includes(fx)) continue
               const world = toWorld(at)
+              const under = wallUnder(world)
+              // Nothing under it to show instead — a fin round a corner, against
+              // whatever is beyond — a spot near a wall texel's edge, or a wall
+              // texel near the stones' colour: the canvas cannot say which of the
+              // two it is looking at.
+              if (!under || !under.inside || apart(under.rgb, rgb) < DIFFERENT) continue
               const middle = toWorld([
                 plane === 0 ? 0 : at[0],
                 plane === 1 ? 0 : at[1],
@@ -238,9 +306,10 @@ function samplesOf(record: MapObject): Sample[] {
                 outward: [world[0] - middle[0], world[1] - middle[1], world[2] - middle[2]],
                 across,
                 down,
-                record: record.id,
+                record: one.record.id,
                 stones: rgb,
-                wall
+                wall: under.rgb,
+                own
               })
             }
           }
@@ -287,29 +356,33 @@ const BLOCKERS = CAMP.filter((object) => /^ST/.test(object.name)).map((object) =
   id: object.id,
   box: boxOf(object)
 }))
+
+/** How far a fin spot's sight line stops short of it, out along the wall's face:
+ * the fin stands inside its neighbour's box, and its own face is that box's side. */
+const CLEAR_OF_THE_FACE = 2
+
 function inSight(sample: Sample, eye: { x: number; y: number; z: number }): boolean {
+  const fin = !sample.own
   const [x, y, z] = sample.world
   const faces =
     (eye.x - x) * sample.outward[0] + (eye.y - y) * sample.outward[1] + (eye.z - z) * sample.outward[2]
   if (faces <= 0) return false
+  const length = Math.hypot(...sample.outward)
+  const lift = fin && length > 0 ? CLEAR_OF_THE_FACE / length : 0
   // World to game, the battle's root: a half turn about x.
   const from = { x: eye.x, y: -eye.y, z: -eye.z }
-  const to = { x, y: -y, z: -z }
-  return !BLOCKERS.some(({ id, box }) => id !== sample.record && crosses(box, from, to))
+  const to = {
+    x: x + sample.outward[0] * lift,
+    y: -(y + sample.outward[1] * lift),
+    z: -(z + sample.outward[2] * lift)
+  }
+  return !BLOCKERS.some(({ id, box }) => (fin || id !== sample.record) && crosses(box, from, to))
 }
 
-interface Count {
-  /** Spots on the screen at all. */
-  seen: number
-  /** …showing the stones, as they should. */
-  stones: number
-  /** …showing the wall behind the stones: the fight, lost. */
-  wall: number
-}
-
-/** Look at the house from there, at the stones that face the eye, and count. */
-async function count(page: Page, all: readonly Sample[], look: Look): Promise<Count> {
-  const lens = await lensFrom(page, look)
+/** Where a sample lands on a look's screen, and how wide a texel of it is there. */
+function screenOf(
+  lens: Awaited<ReturnType<typeof lensFrom>>
+): (sample: Sample) => { spot: [number, number]; texel: number } | null {
   const onScreen = (world: Vector): [number, number] | null => {
     const clip = through(lens.projection, through(lens.view, [...world, 1]))
     if (clip[3] <= 0) return null
@@ -319,18 +392,41 @@ async function count(page: Page, all: readonly Sample[], look: Look): Promise<Co
     const to = onScreen([world[0] + step[0], world[1] + step[1], world[2] + step[2]])
     return to ? Math.hypot(to[0] - from[0], to[1] - from[1]) : 0
   }
+  return (sample) => {
+    const at = onScreen(sample.world)
+    if (!at) return null
+    const px = Math.floor(at[0])
+    const py = Math.floor(at[1])
+    if (px < 0 || py < 0 || px >= lens.width || py >= lens.height) return null
+    const texel = Math.min(span(at, sample.world, sample.across), span(at, sample.world, sample.down))
+    return { spot: [px, py], texel }
+  }
+}
+
+interface Count {
+  /** Spots on the screen at all. */
+  seen: number
+  /** …showing the stones: what the original never draws. */
+  stones: number
+  /** …showing the wall under them. */
+  wall: number
+}
+
+/** A texel this wide on the screen puts the fin, a sixth of one, a few pixels across,
+ * so a fin spot rounds to a pixel of the fin and not of what is beside it. */
+const LEGIBLE_FIN_TEXEL = 24
+
+/** Look at the house from there, at the spots of the stones that face the eye, and
+ * count what the canvas shows at each. */
+async function count(page: Page, all: readonly Sample[], look: Look): Promise<Count> {
+  const place = screenOf(await lensFrom(page, look))
   const spots: [number, number][] = []
   const samples: Sample[] = []
   for (const sample of all) {
     if (!inSight(sample, look.eye)) continue
-    const at = onScreen(sample.world)
-    if (!at) continue
-    if (span(at, sample.world, sample.across) < LEGIBLE_TEXEL) continue
-    if (span(at, sample.world, sample.down) < LEGIBLE_TEXEL) continue
-    const px = Math.floor(at[0])
-    const py = Math.floor(at[1])
-    if (px < 0 || py < 0 || px >= lens.width || py >= lens.height) continue
-    spots.push([px, py])
+    const at = place(sample)
+    if (!at || at.texel < (sample.own ? LEGIBLE_TEXEL : LEGIBLE_FIN_TEXEL)) continue
+    spots.push(at.spot)
     samples.push(sample)
   }
   const pixels = await pixelsFrom(page, look, spots)
@@ -350,34 +446,61 @@ const world = (x: number, y: number, z: number): { x: number; y: number; z: numb
   z: -z
 })
 
-test('the corner stones of each wall piece are the one thing painted on it', () => {
-  // Measured, CAMP.MAD: each wall piece's two stone groups are painted on its wall,
-  // and nothing else of it is on anything.
+/** How far out from a fin a close look at it stands, in world units. */
+const FIN_LOOK = 160
+
+/** A close look at each record's fin, face on, at its middle: one per record whose
+ * stones have one. */
+function finLooks(fin: readonly Sample[]): [string, Look][] {
+  const byRecord = new Map<MapObject['id'], Sample[]>()
+  for (const sample of fin) {
+    const list = byRecord.get(sample.record)
+    if (list) list.push(sample)
+    else byRecord.set(sample.record, [sample])
+  }
+  const looks: [string, Look][] = []
+  for (const [record, samples] of byRecord) {
+    const sorted = [...samples].sort((a, b) => a.world[1] - b.world[1])
+    const middle = sorted[Math.floor(sorted.length / 2)]
+    const length = Math.hypot(...middle.outward)
+    if (length === 0) continue
+    const [x, y, z] = middle.world
+    const out = middle.outward.map((one) => (one / length) * FIN_LOOK)
+    looks.push([
+      `record ${record}'s fin`,
+      { eye: { x: x + out[0], y: y + out[1], z: z + out[2] }, at: { x, y, z } }
+    ])
+  }
+  return looks
+}
+
+test('the house is drawn without its corner stones, and with every wall', () => {
+  // exe: objects/prop-texturing.md, 0x45DF70..0x45DF81, dll 0x10012E4B / 0x10012EA3 —
+  // on CAMP's house the faces the PC build drops are the `ST018`/`ST019` quads, and
+  // no wall body is lost (measured over all 61 maps, objects/prop-keyed-faces.py).
   expect(WALLS.length, 'the house has its wall pieces').toBeGreaterThanOrEqual(12)
+  const tims = TEXTURES.map((_, index) => textureOf(index).tim)
   for (const name of new Set(WALLS.map((wall) => wall.name))) {
     const model = modelOf(name)
-    const layers = paintLayers(model, TEXTURES.map((_, index) => textureOf(index).tim))
-    model.groups.forEach((group, index) => {
-      const texture = textureOf(group.texture).name
-      expect(layers[index], `${name}'s ${texture}`).toBe(isStones(group) ? 1 : 0)
-    })
+    const kept = asDrawn(name, model, tims).groups
+    expect(kept, `${name} keeps every group but its stones`).toEqual(
+      model.groups.filter((group) => !isStones(group))
+    )
   }
 })
 
-test('the stones are drawn, not the wall through them, at the joints of the house', async ({
-  app
-}) => {
-  test.setTimeout(60_000)
+test('no corner stones and no fin at the joints of the house', async ({ app }) => {
+  test.setTimeout(90_000)
   const { page } = app
   await openBattle(page)
   // Out of the way, so nothing is faded and no pig stands in the picture.
   await warp(page, 3000, 3000, 0)
   await expect.poll(() => fadedNow(page), { message: 'nothing to be faded' }).toBe(0)
 
-  // [play]: the house's joints. The fight is worst on a wall seen at an angle, where
-  // the depth runs fastest across a pixel, and a face-on wall barely shows it; the
-  // chase's own eye is too far off for its texels to be told apart there. So these
-  // stand nearer than the chase does, the way the aim and the melee views do.
+  // The house's joints. A wall seen at an angle is where the stones used to fight the
+  // wall most, and the chase's own eye is too far off for its texels to be told apart
+  // there. So these stand nearer than the chase does, the way the aim and the melee
+  // views do.
   const GROUND = -1024 // CAMP's house, game space: the walls' foot, CAMP.MAD.
   const looks: [string, Look][] = [
     ['south-east corner', {
@@ -397,20 +520,44 @@ test('the stones are drawn, not the wall through them, at the joints of the hous
       at: world(-9216, GROUND - 256, -800)
     }]
   ]
-  const all = WALLS.flatMap(samplesOf)
+  const walls = WALLS.map(placed)
+  const samples = walls.flatMap((one) => samplesOf(one, walls))
+  const over = samples.filter((sample) => sample.own)
+  const fin = samples.filter((sample) => !sample.own)
   const counts: string[] = []
+  let stones = 0
   let wall = 0
   let fewest = Infinity
   for (const [name, look] of looks) {
-    const counted = await count(page, all, look)
-    counts.push(`${name}: ${counted.stones} stones, ${counted.wall} wall, of ${counted.seen}`)
+    const counted = await count(page, over, look)
+    counts.push(`${name}: ${counted.wall} wall, ${counted.stones} stones, of ${counted.seen}`)
+    stones += counted.stones
     wall += counted.wall
-    fewest = Math.min(fewest, counted.stones)
+    fewest = Math.min(fewest, counted.wall)
   }
+  // The fin: the stones' opaque texels past the end of their own wall, over the
+  // next piece's, from close by.
+  const fins: Count = { seen: 0, stones: 0, wall: 0 }
+  let finLooked = 0
+  for (const [, look] of finLooks(fin)) {
+    const counted = await count(page, fin, look)
+    if (counted.seen === 0) continue
+    finLooked++
+    fins.seen += counted.seen
+    fins.stones += counted.stones
+    fins.wall += counted.wall
+  }
+  counts.push(`the fins: ${fins.wall} wall, ${fins.stones} stones, of ${fins.seen} in ${finLooked} looks`)
   console.log(counts.join(', '))
-  // A floor on what is told apart, or a projection gone wrong would pass as zero
-  // wall: the stones have to be seen where they are computed to be, in every look.
-  expect(fewest, counts.join('; ')).toBeGreaterThan(100)
-  expect(wall, counts.join('; ')).toBe(0)
+  // A floor on what is told apart, or a projection gone wrong would pass as no
+  // stones: the wall has to be seen where the stones would lie, in every look —
+  // fewest along the west wall, seen at a slant, where a wall texel is narrow.
+  expect(fewest, counts.join('; ')).toBeGreaterThan(20)
+  expect(wall, counts.join('; ')).toBeGreaterThan(1000)
+  expect(stones, counts.join('; ')).toBe(0)
+  // …and the fins have to be on the screen, showing the wall, to be found gone.
+  expect(finLooked, counts.join('; ')).toBeGreaterThanOrEqual(4)
+  expect(fins.wall, counts.join('; ')).toBeGreaterThan(100)
+  expect(fins.stones, counts.join('; ')).toBe(0)
   expect(app.errors()).toEqual([])
 })

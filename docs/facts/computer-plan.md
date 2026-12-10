@@ -35,14 +35,16 @@ of each, and the order they are tried in. Whom it goes for is
   nearest enemy and thinks again; with an enemy, or no target, the turn ends
   in SKIP TURN (`ai/walk.md` § The think, 0x4418B5..0x441929;
   `ai/late-drop.md` § An empty list). `lib/game/grunt.ts`.
-- `[gap]` **A shot, a blow, a heal, a crate, the late drop's list and getting
-  into or out of a building or a vehicle are priced and asked.** The special
-  kit is priced (§ The price of the special kit) but the think does not ask
-  it, and the target once more
-  ([#594](https://github.com/senyaak/pigs-of-worldwar/issues/594)) is priced
-  0, so none of them is kept: a kept plan with no arm stops the brain, and a
-  computer pig uses none of its charges, jetpack or air calls. Getting in and
-  getting out are carried out ([computer-walk.md](computer-walk.md)).
+- `[gap]` **A shot, a blow, a heal, a crate, the late drop's list, getting
+  into or out of a building or a vehicle and the target once more are priced
+  and asked.** The special kit is priced (§ The price of the special kit) but
+  the think does not ask it, so none of it is kept: a kept plan with no arm
+  stops the brain, and a computer pig uses none of its charges, jetpack or air
+  calls. Getting in, getting out and the target once more are carried out
+  ([computer-walk.md](computer-walk.md)).
+- `[exe]` **The target once more, kind 0x10000, is a flat 10000**, kept while
+  the list has room (`ai/scorer-arms.md` § Kinds 0x10000 and 0x20000,
+  0x443E1C..0x443E21 → 0x443F5F). `TARGET_PRICE` in `lib/game/targetArm.ts`.
 
 ## When a plan cannot be done
 
@@ -55,8 +57,9 @@ of each, and the order they are tried in. Whom it goes for is
   of its enemy list, thinking again on that one with kinds 1, 2, 0x40 and
   0x2000 (0x44174F..0x4417B1, 0x449FC0); the first time a pig in a building
   does the same at once, and any other thinks again on its target with kind
-  0x10000 alone (0x44178F, 0x441798). That kind is priced 0 here, so the first
-  time ends in SKIP TURN ([#594](https://github.com/senyaak/pigs-of-worldwar/issues/594)). `lib/game/grunt.ts`, `dropPlan`.
+  0x10000 alone (0x44178F, 0x441798): the target once more, at 10000, whose
+  arm walks toward the target and thinks again
+  ([computer-walk.md](computer-walk.md)). `lib/game/grunt.ts`, `dropPlan`.
 - `[exe]` The shot's walk is walked once a turn, whatever plan comes after:
   `[ai+0x47C]` is cleared only by the turn's first think (0x444546).
 - `[exe]` When the give-up finds no next target, a pig inside with a slot of

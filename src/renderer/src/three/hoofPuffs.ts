@@ -18,18 +18,11 @@ import { advanceCloud, cloudSpent } from '../../../lib/game/cloud'
 import type { Cloud } from '../../../lib/game/cloud'
 import type { BattleEvent } from '../../../lib/game/events'
 import { throwHoofPuff } from '../../../lib/game/hoofPuff'
-import type { Point } from '../../../lib/game/pose'
 import { cloudSprite } from './cloudSprite'
 import { buildPuffTexture } from './effects'
 import type { DrawnBlob } from './effects'
 
 type Step = Extract<BattleEvent, { kind: 'stepped' }>
-
-/** One puff in the air: its records, and the hoof they left. */
-interface Puff {
-  cloud: Cloud
-  at: Point
-}
 
 export interface HoofPuffArt {
   /** A hoof landed here, on this ground: throw its puff, if the ground has one. */
@@ -46,7 +39,8 @@ export interface HoofPuffArt {
 }
 
 export function createHoofPuffArt(root: THREE.Object3D): HoofPuffArt {
-  const puffs: Puff[] = []
+  /** One cloud a puff in the air; its records stand where they have flown. */
+  const puffs: Cloud[] = []
   const sprites: THREE.Sprite[] = []
   const texture = buildPuffTexture()
   let drawn: DrawnBlob[] = []
@@ -74,9 +68,9 @@ export function createHoofPuffArt(root: THREE.Object3D): HoofPuffArt {
     let n = 0
     drawn = []
     if (live) {
-      for (const { cloud, at } of puffs) {
+      for (const cloud of puffs) {
         for (const blob of cloud.blobs) {
-          const shown = cloudSprite(cloud, blob, at)
+          const shown = cloudSprite(cloud, blob)
           const sprite = spriteAt(n++, shown.lit)
           sprite.visible = true
           sprite.position.set(shown.x, shown.y, shown.z)
@@ -93,14 +87,14 @@ export function createHoofPuffArt(root: THREE.Object3D): HoofPuffArt {
   return {
     throw(at, surface) {
       const cloud = throwHoofPuff(surface, at, Math.random)
-      if (cloud !== null) puffs.push({ cloud, at: { ...at } })
+      if (cloud !== null) puffs.push(cloud)
     },
     draw(delta) {
       carry += delta / FRAME_SECONDS
       while (carry >= 1) {
         carry -= 1
-        for (const { cloud } of puffs) advanceCloud(cloud)
-        for (let i = puffs.length - 1; i >= 0; i--) if (cloudSpent(puffs[i].cloud)) puffs.splice(i, 1)
+        for (const cloud of puffs) advanceCloud(cloud)
+        for (let i = puffs.length - 1; i >= 0; i--) if (cloudSpent(puffs[i])) puffs.splice(i, 1)
       }
       layout(true)
     },
