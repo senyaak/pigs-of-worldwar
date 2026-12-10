@@ -9,11 +9,20 @@
 
 import { JET_BRIGHTNESS, jetWidth } from '../../../lib/game/smokeJets'
 import type { JetPuff } from '../../../lib/game/smokeJets'
-import { BLOB_SCALE } from './cloudSprite'
+import { MODEL_SCALE } from '../../../lib/game/scale'
 import { particleLook } from './particleLook'
 
 /** A point in game space, Y-down. */
 type Spot = { x: number; y: number; z: number }
+
+/**
+ * How far a jet particle has flown is drawn at the model scale, and that halving is
+ * the remake's own. It rests on the reason a ring's and a fireball's did, that the
+ * exe's world is twice this one, and that reason does not hold
+ * (docs/facts/space-and-scale.md): a ring and a fireball are drawn 1:1 now, and the
+ * jet's own flight is left to #1005.
+ */
+export const JET_FLIGHT = MODEL_SCALE
 
 /** What one jet particle comes to on screen. */
 export interface JetSprite {
@@ -31,18 +40,17 @@ export interface JetSprite {
 /**
  * Lay one particle out.
  *
- * How far it has flown rides `BLOB_SCALE` like every effect's offset does, and
- * like theirs that halving is the remake's own (`three/cloudSprite.ts`). The width
- * is the exe's (`jetWidth`), not halved, as a cloud's is not.
+ * How far it has flown rides `JET_FLIGHT`. The width is the exe's (`jetWidth`),
+ * not halved, as a cloud's is not.
  *
  * Its colour and how solid it is are the exe's carried into the remake's blend
  * (`three/particleLook.ts`).
  */
 export function jetSprite(one: JetPuff, at: Spot): JetSprite {
   return {
-    x: at.x + (one.x - at.x) * BLOB_SCALE,
-    y: at.y + (one.y - at.y) * BLOB_SCALE,
-    z: at.z + (one.z - at.z) * BLOB_SCALE,
+    x: at.x + (one.x - at.x) * JET_FLIGHT,
+    y: at.y + (one.y - at.y) * JET_FLIGHT,
+    z: at.z + (one.z - at.z) * JET_FLIGHT,
     width: jetWidth(one),
     ...particleLook(one.colour, JET_BRIGHTNESS, one.age)
   }

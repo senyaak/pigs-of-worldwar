@@ -19,7 +19,6 @@ import { expect, test } from '../app'
 import { debugState, swapMap, tap, warp } from '../controller'
 import { openBattle } from '../load'
 import { TNT_EFFECT } from '../../src/lib/game/effects'
-import { MODEL_SCALE } from '../../src/lib/game/scale'
 
 type Page = import('@playwright/test').Page
 type Rgb = [number, number, number]
@@ -99,9 +98,9 @@ const freezeOnTheRing = (page: Page, colour: Rgb): Promise<void> =>
 
 /** Where the frozen ring and the fireball are on the canvas, from above and to one
  * side of the ring. */
-const lookAtTheBurst = (page: Page, scale: number, colour: Rgb): Promise<BurstLook> =>
+const lookAtTheBurst = (page: Page, colour: Rgb): Promise<BurstLook> =>
   page.evaluate(
-    ({ scale, colour }) => {
+    (colour) => {
       const { pow } = window
       if (!pow || !pow.debug) throw new Error('no battle scene is up')
       const { debug } = pow
@@ -124,8 +123,8 @@ const lookAtTheBurst = (page: Page, scale: number, colour: Rgb): Promise<BurstLo
         return [x, y]
       }
       // The band's vertices, three/effects.ts `shape`: game space, in the XZ plane
-      // at the ring's own (lifted) y.
-      const middle = (ring.radius - ring.width / 2) * scale
+      // at the ring's own (lifted) y, the radius in world units as the exe has it.
+      const middle = ring.radius - ring.width / 2
       const band = Array.from({ length: 64 }, (_, step) => {
         const angle = (step / 64) * 2 * Math.PI
         return pixelOf([ring.x + Math.cos(angle) * middle, -ring.y, -(ring.z + Math.sin(angle) * middle), 1])
@@ -144,7 +143,7 @@ const lookAtTheBurst = (page: Page, scale: number, colour: Rgb): Promise<BurstLo
         redSprites: sprites.filter((one) => one.colour[0] === 16 && one.colour[1] === 0).length
       }
     },
-    { scale, colour }
+    colour
   )
 
 /** The same look over the same frozen world, drawn with the effects and without,
@@ -206,7 +205,7 @@ test('TNT goes off with a warm ring over the charge, and no red fireball', async
   const colour: Rgb = [15, 13, 7]
   expect(TNT_EFFECT.rings.map((one) => one.colour)).toEqual([colour, colour, colour])
   await freezeOnTheRing(page, colour)
-  const look = await lookAtTheBurst(page, MODEL_SCALE, colour)
+  const look = await lookAtTheBurst(page, colour)
   expect(look.colour).toEqual(colour)
 
   // The ring is on the canvas: a grenade's row 0 has none to draw.
