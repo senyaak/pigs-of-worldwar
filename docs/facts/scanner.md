@@ -37,6 +37,21 @@
   ground: row 9 is `100,100,100`, and CAMP's boundary plateau turns the whole
   rim pure white. Play reported that as four white stripes; it is what the exe
   draws, and `unit/scanner.spec.ts` pins both ends of the scale. `[exe]`
+- **The shade's range is over the ground the library COPIES, not over the
+  file.** `afSetMap` takes the map's lowest and highest heights only in the
+  arm that copies a record (dll 0x1000252C..0x10002556, behind the skip at
+  0x10002517), and what it copies is the exe's 64×64 cells: each block's
+  vertex rows 1..4 and columns 0..3 as the remake counts them. The rims no
+  cell holds — the vertex row at z = −16384 and the column at x = +16384 —
+  never count, though the remake's blocks carry them. `[exe]`
+  `scanner/board.md` § Which tile a texel shows. `[measured]` with a
+  throwaway script over `Maps/*.PMG`: 14 of the 61 shipped maps have an
+  extreme only on those rims, so their boards shade over a narrower range
+  than the file's — BOOM, BRIDGE, CMASS, DBOWL, DVAL, DVAL2, FJORDS, FOOT,
+  GENBRACK, GENCHALK, GENLAVA, LUNAR1, RUMBLE, ZULUS (BRIDGE and the three
+  GEN maps 384..10624 rather than 64..10624; DBOWL 64..15360 rather than
+  64..16000). `lib/game/mapRaster.ts`. `unit/scanner.spec.ts` pins both
+  rims.
 - **The board is stretched BILINEARLY**, which was the last open question about
   the widget. The library writes `D3DTSS_MAGFILTER` and `MINFILTER` = LINEAR
   once at start-up (dll 0x10006518/0x1000652C — the only two filter writes in
