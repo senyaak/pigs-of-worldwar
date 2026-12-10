@@ -18,7 +18,6 @@
 // the clip says when a hoof lands (lib/game/footsteps.ts) and the ground says
 // what it lands on.
 
-import { isFlying } from '../../../lib/game/locomotion'
 import type { LocomotionState } from '../../../lib/game/locomotion'
 import type { Bank } from './bank'
 
@@ -1097,9 +1096,13 @@ export const underlayCue = (foot: number, soft: boolean): Cue => ({
  * the ground's file over the sand like any step. */
 export const SCUFF_VOLUME = 40
 
-export const scuffCues = (surface: number): Cue[] => [
-  { ...stepCue(surface, 0, false), volume: SCUFF_VOLUME },
-  { ...underlayCue(0, false), volume: SCUFF_VOLUME }
+/** …and the louder one under a PLAIN landing: `Pig::Land` calls the same footstep
+ * as `Pig::Footstep(0, 0x3c, 1, 0)` (0x470b19), foot 0 at volume 60. */
+export const LAND_SCUFF_VOLUME = 0x3c
+
+export const scuffCues = (surface: number, volume: number = SCUFF_VOLUME): Cue[] => [
+  { ...stepCue(surface, 0, false), volume },
+  { ...underlayCue(0, false), volume }
 ]
 
 export interface BattleSounds {
@@ -1111,7 +1114,6 @@ export interface BattleSounds {
 
 export function createBattleSounds(bank: Bank): BattleSounds {
   let airborne = false
-  let hurled = false
   let ejected = false
   let wet = false
   let fresh = true
@@ -1130,14 +1132,13 @@ export function createBattleSounds(bank: Bank): BattleSounds {
       } else {
         if (thrown && !ejected) playCue(bank, BATTLE_SOUNDS.ejected)
         else if (flying && !airborne) playCue(bank, BATTLE_SOUNDS.jump)
-        // Only a plain landing has this sound: a FLYING body comes to rest
-        // through 0x471350, which plays nothing, and has made its thuds already.
-        if (!flying && airborne && !hurled) playCue(bank, BATTLE_SOUNDS.land)
+        // Coming to rest plays nothing here: a FLYING body settles through
+        // 0x471350, which plays nothing, and a plain landing's sound is the
+        // engine's `landed` (audio/battleAudio.ts), every pig's and not only this one.
         if (swimming !== wet) playCue(bank, BATTLE_SOUNDS.splash)
       }
 
       airborne = flying
-      hurled = state.airborne !== null && isFlying(state.airborne)
       ejected = thrown
       wet = swimming
     }

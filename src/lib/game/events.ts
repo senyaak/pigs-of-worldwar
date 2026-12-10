@@ -423,6 +423,11 @@ export type BattleEvent =
    * null on an object because only the landscape's contact has one, and at the
    * hardest speeds the ring of dust. */
   | { kind: 'thudded'; at: Point; volume: number; surface: number | null; dust: boolean }
+  /** A PLAIN fall or jump came down, through `Pig::Land` (lib/game/landing.ts
+   * `answerPlain`): at any speed the ring of dust at `at`, the feet, I_PICKUP at
+   * 40/150, and a whole-body footstep at 60 on `surface`, the tile's type, with
+   * its puff. */
+  | { kind: 'landed'; pig: PigId; at: Point; surface: number }
   /** …or met WATER fast and flat, and skipped off it: the 0x0E spray and
    * FT_MUD (lib/game/landing.ts `answerWater`; 0x470f1d, 0x470f42). */
   | { kind: 'pigSkipped'; pig: PigId; at: Point }
