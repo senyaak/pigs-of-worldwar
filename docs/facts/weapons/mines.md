@@ -18,7 +18,8 @@
   gate that let bullets trip a mine and stopped grenades. Its one reader
   (0x436201) only turns the body along its flight, which is why it is 1 on what
   flies nose first and 0 on what tumbles (`weapons/mines.md`). The remake reads
-  it only in the draw (`lib/game/projectilePose.ts`, `TURNS_TO_FLIGHT`).
+  it only to turn a lob's model and its collider
+  (`lib/game/projectilePose.ts`, `TURNS_TO_FLIGHT`; lib/game/bodyTouch.ts).
 
 ## A thrown pig
 
