@@ -19,6 +19,7 @@ import type { Pig } from './game'
 import type { Building } from './indoors'
 import type { MountClass } from './mounts'
 import { SKILL } from './skills'
+import type { TurnBit } from './stepBack'
 
 /** The two door requests (lib/game/boardArm.ts). */
 export type DoorSkill = typeof BUILDING_DOOR | typeof VEHICLE_DOOR
@@ -94,12 +95,26 @@ export type Order =
    * **The computer's fire** (lib/game/fireStep.ts; `ai/fire.md`): once an exe
    * frame the input word of 0x448A60 for this aim — the turn keys onto the
    * bearing, the weapon taken facing, the second's wait when `wait`, the aim
-   * keys onto the pitch, then FIRE, held until the gauge is within 79 of the
-   * charge for an aimed weapon. Done when the shot is away or let go; never
-   * done while the bearing or the pitch is out of reach, which the turn's
-   * clock ends.
+   * keys onto the pitch, an unaimed weapon's step back while it is under 300
+   * from `target`, then FIRE, held until the gauge is within 79 of the charge
+   * for an aimed weapon. Done when the shot is away or let go; ended with the
+   * fire's own answer for the arm when the mount will not turn, the step back
+   * re-thinks, or the pig is out past 300 and aims again
+   * (lib/game/actuator.ts, `FireEnd`); never done while the bearing or the
+   * pitch is out of reach, which the turn's clock ends.
+   *
+   * `target` is the controller's target `[ai+0x3C4]` as the brain sees it,
+   * null with none; `coin` the step back's turn bit `[ai+0x504]`
+   * (lib/game/stepBack.ts), tossed when the step back can be reached, else
+   * null.
    */
-  | { kind: 'shoot'; aim: FireAim; wait: boolean }
+  | {
+      kind: 'shoot'
+      aim: FireAim
+      wait: boolean
+      target: { x: number; y: number; z: number } | null
+      coin: TurnBit | null
+    }
   /** Press fire and let go: a SKIP TURN, a blow, a laid charge, a
    * hand-detonation — none of them charges a gauge. Firing SKIP TURN is the
    * pass, and firing over a grenade ALREADY IN THE AIR is the

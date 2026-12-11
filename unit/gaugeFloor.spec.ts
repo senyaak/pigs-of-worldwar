@@ -71,10 +71,10 @@ const madeWith = (skill: number, aim: number, charge: number): Made => {
 }
 
 /**
- * Press FIRE with `skill` in the trotters, hold it for `frames` engine frames
- * of charging (the update that sees the button up charges too, so the release
- * comes on the last of them), and run on until the thing leaves the hand — or
- * the laying clip puts it down.
+ * Press FIRE with `skill` in the trotters, hold it for `frames` exe frames of
+ * charging, let go, and run on until the thing leaves the hand — or the
+ * laying clip puts it down. The update that sees the button up adds nothing
+ * (0x4937b7 → 0x493b46; lib/game/gauge.ts).
  */
 function fireAfter(skill: number, frames: number): Fired {
   const fired: Fired = { thrown: null, planted: null, laid: 0 }
@@ -123,10 +123,10 @@ function fireAfter(skill: number, frames: number): Fired {
   attack.press()
   attack.hold(true)
   expect(attack.begin(pig, skill)).toBe('used')
-  // The whole hold in one update, with the button already up: the gauge adds
-  // `GAUGE_STEP` an engine frame and lets go on that same update.
+  // The hold, an exe frame an update: the gauge adds `GAUGE_STEP` on each,
+  // the press's own first (0x493812..0x493822, 0x493ad8..0x493ae1).
+  for (let frame = 0; frame < frames; frame++) attack.update(FRAME_SECONDS, pig, skill)
   attack.hold(false)
-  attack.update(frames * FRAME_SECONDS, pig, skill)
   for (let frame = 0; frame < 200 && !done(); frame++) {
     attack.update(FRAME_SECONDS, pig, skill)
   }
@@ -146,12 +146,14 @@ test('R1: a grenade let go after ONE frame of charging leaves at a quarter, 75 a
   expect(early!.perFrame).toBeCloseTo(75, 9)
 })
 
-test('R1: a grenade let go at 0x800 leaves with its charge unchanged', { tag: '@nodata' }, () => {
-  const half = fireAfter(GRENADE, 0x800 / GAUGE_STEP).thrown
+test('R1: a grenade let go after 26 frames leaves with its charge unchanged, 0x820', { tag: '@nodata' }, () => {
+  const half = fireAfter(GRENADE, 26).thrown
   expect(half, 'the grenade left the hand').not.toBeNull()
   // exe: weapons/fire/gauge.md § 2, 0x493e63 — the floor only raises; the
-  // grenades' arm 0x493f0c hands on `[game+0x4e4]` as it stands
-  expect(half!.charge).toBeCloseTo(0x800, 6)
+  // grenades' arm 0x493f0c hands on `[game+0x4e4]` as it stands: 26 frames of
+  // 0x50 (0x493812), the release adding nothing (ai/fire.md § 6, 0x4937B7)
+  expect(half!.charge).toBe(26 * GAUGE_STEP)
+  expect(half!.charge).toBe(0x820)
 })
 
 test('R1: the floor is a quarter and only raises', { tag: '@nodata' }, () => {

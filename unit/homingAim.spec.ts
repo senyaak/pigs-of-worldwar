@@ -356,11 +356,12 @@ test.describe('R2 the presses in the fire ladder', () => {
     for (let k = 0; k < 20; k++) attack.update(FRAME_SECONDS, shooter, HOMING)
     expect(fired).toEqual([])
     // …and the release arms the fuse, at whose end it fires with the charge
-    // the gauge reached — twenty-one frames of 0x50, the release's own frame
-    // included (lib/game/attack.ts) — at the target the first press placed.
+    // the gauge reached — twenty frames of 0x50, the release's own frame
+    // adding nothing (ai/fire.md § 6, 0x4937B7; lib/game/gauge.ts) — at the
+    // target the first press placed.
     attack.hold(false)
     for (let k = 0; k < 40 && fired.length === 0; k++) attack.update(FRAME_SECONDS, shooter, HOMING)
-    expect(fired).toEqual([{ charge: 21 * GAUGE_STEP, target: { x: 0, y: 0, z: 500 } }])
+    expect(fired).toEqual([{ charge: 20 * GAUGE_STEP, target: { x: 0, y: 0, z: 500 } }])
     expect(barks).toBe(1)
   })
 
