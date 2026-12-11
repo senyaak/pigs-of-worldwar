@@ -105,9 +105,22 @@ export interface DebugHooks {
   /** Each of those sprites as last drawn: WORLD space, with its cloud's authored
    * colour and age (three/effects.ts). */
   fireball(): { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
-  /** …and each smoke-jet particle as last drawn: WORLD space, with its jet's
-   * authored colour and age (three/effects.ts). */
-  jets(): { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+  /** …and each smoke-jet particle as last drawn: WORLD space, its jet, its
+   * particle type (2 the head, 0x1E the trail), authored colour, age and drawn
+   * width (three/effects.ts). */
+  jets(): {
+    x: number
+    y: number
+    z: number
+    child: number
+    type: number
+    colour: [number, number, number]
+    age: number
+    width: number
+  }[]
+  /** Show the smoke-jet particles of the listed types as last laid out, hide
+   * the rest, and nothing else (three/effects.ts). */
+  paintJets(types: readonly number[]): void
   /** …and each puff of a burst as last drawn: WORLD space, with its age
    * (three/effects.ts). */
   puffs(): { x: number; y: number; z: number; age: number }[]
