@@ -107,6 +107,7 @@ import { createWrecks } from './wreck'
 import { createHulls } from './hullDamage'
 import { wreckHulls } from './hullWreck'
 import { createHullWater } from './hullWater'
+import { createGunMotors } from './gunMotor'
 import { leanBuilt, leans } from './hullLean'
 import { colliderBox } from './hullCollider'
 import { setDownGround, setDownInPlace } from './hullSetDown'
@@ -1032,6 +1033,9 @@ export function createEngine(parts: EngineParts): Engine {
   /** The BUILDINGS on the map and who is standing in one — a shelter a pig can
    * jump into (lib/game/indoors.ts). */
   const indoors = createIndoors(world.objects, bus.emit, sideOf)
+  /** …and every BIG_GUN's and PILLBOX's motor, off the keys its turn and tilt
+   * raised (lib/game/gunMotor.ts). */
+  const gunMotors = createGunMotors({ mounts: () => indoors.all() }, bus.emit)
   // Every hull leans onto the ground it was placed on, as it is built
   // (lib/game/hullLean.ts).
   leanBuilt(indoors.all(), (x, z) => query.height(x, z))
@@ -1194,6 +1198,10 @@ export function createEngine(parts: EngineParts): Engine {
     // …and every TANK and CARRY on water loses its point a frame, at the end of
     // the hull's own update, after this step's drive (lib/game/hullWater.ts)…
     hullWater.update(STEP_SECONDS)
+    // …and every turning gun's motor, off the keys this step's turn and tilt
+    // raised: the building's own update, which reads them and clears them
+    // (lib/game/gunMotor.ts).
+    gunMotors.update(STEP_SECONDS)
     // …and every hull this step's blows left with nothing goes, on its own next
     // update: its pigs out, and its own blast after them (lib/game/hullWreck.ts).
     // Water's last point goes in the same update (0x49ABB9 follows 0x49C430).

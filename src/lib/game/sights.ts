@@ -85,6 +85,13 @@ export interface Sights {
   /** Where the weapon points, engine units — the tremor is already IN it. One
    * number, read by the camera, the barrel and the dial alike. */
   angle(): number
+  /**
+   * The change the last `advance` handed the aim from the keys and the
+   * analogue byte, before any clamp — what `Pig::ChangeAimAngle` passes on to
+   * the mount the pig sits in (0x46A8A4), and what raises a gun's aim keys
+   * (lib/game/gunMotor.ts). 0 when nothing moved it. The tremor is not in it.
+   */
+  handed(): number
   /** Whether the view is actually down the barrel. */
   scoped(holding: number | null): boolean
   /**
@@ -118,6 +125,8 @@ export function createSights(random: Random = Math.random): Sights {
   let push = 0
   /** The analogue aim byte's change, waiting for the frame's end. */
   let nudged = 0
+  /** What the last `advance` handed the aim, before the clamps. */
+  let handed = 0
   /** The tremor's share of the pig's TURN, as the last frame left it — the aim
    * view's handler feeds one stick axis to `Pig::Aim` and the other to the
    * turn (lib/game/wobble.ts). */
@@ -172,7 +181,7 @@ export function createSights(random: Random = Math.random): Sights {
       // it is false, and it is false from the press until the attack — play:
       // "будто секунду в сторону движения прицела продолжал двигаться".
       const weapon = weaponOf(holding)
-      updateAim(
+      handed = updateAim(
         aim,
         holding,
         committed ? 0 : weapon.aims ? push : 0,
@@ -185,7 +194,10 @@ export function createSights(random: Random = Math.random): Sights {
       )
       // …and the analogue byte, on the same terms as the keys: nothing moves
       // it once the trigger is down or for a weapon that does not aim.
-      if (nudged !== 0 && !committed && weapon.aims) aim.angle = clampAim(holding, aim.angle + nudged, barrel)
+      if (nudged !== 0 && !committed && weapon.aims) {
+        aim.angle = clampAim(holding, aim.angle + nudged, barrel)
+        handed += nudged
+      }
       nudged = 0
 
       // The tremor steps once an ENGINE frame at 25 a second, which is
@@ -206,6 +218,7 @@ export function createSights(random: Random = Math.random): Sights {
       updateZoom(zoom, frames, sighted && zoomsIn(holding))
     },
     angle: () => aim.angle,
+    handed: () => handed,
     scoped: (holding) => held && isGun(holding),
     // Held is enough. The exe's aim branch is entered on the pad bit alone
     // (0x4928dc); `Pig::MayAct` — false with an empty hand, false from the
