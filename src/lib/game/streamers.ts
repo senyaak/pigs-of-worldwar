@@ -21,7 +21,7 @@
 // Pure, game space (Y-down), stepped in whole exe frames. A vertical length out
 // of the exe goes through `fromExeY`, as lib/game/motes.ts has it.
 
-import { MOTE_DEAD, moteSpent, stepMote } from './motes'
+import { moteSpent, stepMote } from './motes'
 import type { Mote, MoteKind } from './motes'
 import type { Point } from './pose'
 import type { Random } from './random'
@@ -94,13 +94,6 @@ export const STREAMER_SLOTS = 30
 /** The trail is laid while particle 0's age is under 90 (0x48A9D8). */
 export const TRAIL_UNTIL = 0x5a
 
-/**
- * The loop's floor: a particle whose exe y falls under −5000 (0xEC78, a signed
- * compare) has its age set to 100 and is gone (0x48A75A..0x48A762). An absolute
- * height, so in game space (Y-down) it is a y past this.
- */
-export const STREAMER_FLOOR = -fromExeY(-5000)
-
 /** One id-0x02 child in flight. */
 export interface Streamer {
   /** The thirty slots, in the exe's order: a dead slot is null. */
@@ -168,8 +161,9 @@ export function throwStreamers(at: Point, random: Random): Streamer[] {
  * where it is now, both with no speed (0x48A9E3..0x48AAAF). So on the first
  * step both land on the point it was thrown from.
  *
- * The pass, slot by slot: the setter particle's step (lib/game/motes.ts), the
- * floor, and a particle at age 100 is gone (0x48A6AB..0x48A7B6).
+ * The pass, slot by slot: the setter particle's step, the floor at exe y −5000
+ * within it (lib/game/motes.ts), and a particle at age 100 is gone
+ * (0x48A6AB..0x48A7B6).
  */
 export function advanceStreamer(one: Streamer, random: Random): void {
   if (one.lead.age < TRAIL_UNTIL) {
@@ -183,7 +177,6 @@ export function advanceStreamer(one: Streamer, random: Random): void {
     const mote = one.slots[i]
     if (mote === null) continue
     stepMote(mote, random)
-    if (mote.y > STREAMER_FLOOR) mote.age = Math.max(mote.age, MOTE_DEAD)
     if (moteSpent(mote)) one.slots[i] = null
   }
 }

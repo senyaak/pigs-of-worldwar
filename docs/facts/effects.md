@@ -225,6 +225,20 @@
   holds it. The vertical nudge is taken in the exe's units, as the burst's own
   velocity and gravity are, not through `fromExeY`
   ([#811](https://github.com/senyaak/pigs-of-worldwar/issues/811)).
+- **Every particle that falls under the exe's y −5000 is gone that frame, young
+  as it is.** `[exe]` In the one per-frame pass every effect's particles take, the
+  y move is followed by a signed compare against −5000 (0xEC78): under it the age
+  is set to 100, and the particle is retired with the dead ones (0x48A75A..0x48A762,
+  `jge` at 0x48A760, so exactly −5000 lives; `effects/streamers.md` § The
+  particles; retired through 0x48CB60, `effects/system.md` § The particle). An
+  absolute height: it bites only for a particle that falls far below the map's
+  zero, as a streamer's head does when the pass, which has no ground test, lets
+  it fall through. `lib/game/motes.ts` holds it in the one step every setter
+  particle takes (`MOTE_FLOOR`, `stepMote`), so the motes, a flame thrower's
+  trail and every streamer and smoke jet take it, and the advance loop of
+  `lib/game/effects.ts` applies it to a burst's puffs; `unit/particleFloor.spec.ts`
+  holds it, and `unit/streamers.spec.ts` and `unit/smokeJets.spec.ts` for the
+  streamers and the jets.
 - **Every hoof that lands throws a little puff in the ground's colour.** `[exe]`
   The footstep routine ends by building one effect at the hoof — bone 11 for foot
   1, bone 14 for foot 2, the feet for a whole-body scuff — and the ground's switch
