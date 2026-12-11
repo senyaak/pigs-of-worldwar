@@ -17,6 +17,7 @@
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
+import { setByteColour } from './byteColour'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { cloudChannel, cloudWidth } from '../../../lib/game/cloud'
 import { advanceFuse, beginFuse, fuseSpent } from '../../../lib/game/fuse'
@@ -73,11 +74,11 @@ export function createFuseFlames(root: THREE.Object3D): FuseFlames {
         sprite.visible = true
         sprite.position.set(tip.x + record.x, tip.y + record.y, tip.z + record.z)
         sprite.scale.setScalar(size)
-        sprite.material.color.setRGB(
+        setByteColour(sprite.material.color, [
           cloudChannel(r) / 255,
           cloudChannel(g) / 255,
           cloudChannel(b) / 255
-        )
+        ])
       })
     }
     for (let rest = n; rest < sprites.length; rest++) sprites[rest].visible = false

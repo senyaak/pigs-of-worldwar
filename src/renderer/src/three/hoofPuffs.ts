@@ -13,6 +13,7 @@
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
+import { setByteColour } from './byteColour'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { advanceCloud, cloudSpent } from '../../../lib/game/cloud'
 import type { Cloud } from '../../../lib/game/cloud'
@@ -75,7 +76,7 @@ export function createHoofPuffArt(root: THREE.Object3D): HoofPuffArt {
           sprite.visible = true
           sprite.position.set(shown.x, shown.y, shown.z)
           sprite.scale.setScalar(shown.width)
-          sprite.material.color.setRGB(...shown.colour)
+          setByteColour(sprite.material.color, shown.colour)
           sprite.material.opacity = shown.opacity
           drawn.push({ at: { x: shown.x, y: shown.y, z: shown.z }, colour: cloud.colour, age: cloud.age })
         }
