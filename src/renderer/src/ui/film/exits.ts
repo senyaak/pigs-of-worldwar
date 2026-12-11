@@ -9,6 +9,9 @@
 // mouse button is neither: the window procedure gives the buttons to the
 // default handler (0x47EE14..0x47EE29) and 0x45D700 reads only the keyboard
 // and the pad.
+//
+// The title screen polls the same two (0x45D243, 0x45D259) and takes this
+// poll too (`ui/titleScreen.ts`); the click it also takes is its own.
 
 import { controller } from '../../input/controller'
 import { bindings, boundControlKeys } from '../../input/bindings'
