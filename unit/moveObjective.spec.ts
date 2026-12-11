@@ -72,7 +72,8 @@ const bench = (
     },
     () => GROUND,
     () => ROLL,
-    (event) => heard.push(event)
+    (event) => heard.push(event),
+    () => false
   )
   return { heard, scenery }
 }

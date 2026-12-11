@@ -3,7 +3,8 @@
 // (lib/game/aftermath.ts). The turn clock is the hold's, not this beat's
 // (lib/game/clockHold.ts).
 
-import { advanceAftermath, watchAftermath } from '../aftermath'
+import { advanceAftermath, SETTLE, watchAftermath } from '../aftermath'
+import { crateTurnTakesCamera } from '../crateTurn'
 import type { Pig } from '../game'
 import { ANIM } from '../locomotion'
 import type { BattleCore } from './core'
@@ -87,6 +88,20 @@ export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boo
     // nothing knocks one into the water yet.
     const held = state.pending.length > 0 || swings.running() || anim.animating(acting) || settling(core)
     if (advanceAftermath(state.aftermath, delta, held)) {
+      // **THE CRATE TURN** (lib/game/crateTurn.ts): once the quiet frames are
+      // counted, a crate or a medal a command made is switched on and sent
+      // down, and the wait stays (0x4952DD → 0x4661A0). The counter starts
+      // again from nought (0x415430), and the descent holds it there until the
+      // crate is down (`settling`, `airDrops.falling()`).
+      if (core.scenery.crateTurn().length > 0) {
+        state.aftermath.quiet = SETTLE
+        // The camera takes the crate — the chase follows it down through
+        // `airDrops.watching()` below — unless the follow camera, mode 2,
+        // has the view: then it is refused, and the view stops where it
+        // stands (0x49EC2B..0x49EC3F, 0x4A0EEB..0x4A0EF0).
+        if (!crateTurnTakesCamera(core.blastCamera.open())) core.blastCamera.freeze()
+        return true
+      }
       // **THE CAMERA NEVER GOES BACK TO THE SHOOTER.** The exe's wait exits
       // straight into WALK AWAY (0x495316 → 0x494570), and play remembers no
       // return: "возврата к свинье в оригинале вообще нет". So when the

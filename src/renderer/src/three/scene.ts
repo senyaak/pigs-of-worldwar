@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
+import { opaqueOrder } from './drawOrder'
 
 export interface SceneHost {
   scene: THREE.Scene
@@ -38,6 +39,9 @@ export function ensureScene(container: HTMLElement): SceneHost {
   // preserveDrawingBuffer lets tests read pixels back (docs/testing.md).
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true })
   renderer.setSize(container.clientWidth, container.clientHeight)
+  // A model's see-through faces after its opaque ones, in the opaque pass
+  // (three/drawOrder.ts).
+  renderer.setOpaqueSort(opaqueOrder)
   container.appendChild(renderer.domElement)
 
   const scene = new THREE.Scene()

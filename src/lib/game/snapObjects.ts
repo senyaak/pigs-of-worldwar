@@ -5,7 +5,7 @@
 // nobody (0x497D45), the snap walks the world's object list and takes the
 // bodies of four types — 0x1358 VEHICLE, 0x1359 BUILDING, 0x135A BREAKABLE
 // and 0x135B PICKUP (0x497D67..0x497D84) — each by its own position. This is
-// that list, as this engine keeps the four apart:
+// that list, as this engine keeps it apart:
 //
 // - the buildings and vehicles, where their records stand
 //   (lib/game/indoors.ts);
@@ -18,6 +18,17 @@
 //   map's script still holds back is NOT left out: it is on the list from
 //   load (`tutorial/ending.md` § What ENDS a training mission), and the pass
 //   tests nothing but the body type (0x497D67..0x497D84);
+// - HIDE's decoys standing (lib/game/hide.ts): each is a breakable too, built
+//   by 0x48D000 at the disguise (the call 0x47D2F6, body type 0x135A at
+//   0x48D063, `objects/breakable-box.md`), at the centre of the box its kind
+//   is built with, which stands on the pig's box's floor: its half-height
+//   over the pig's soles (`weapons/espionage.md` § Where the decoy stands,
+//   0x47D31B..0x47D3A6). One whose pig was shown again is marked finished and
+//   deleted by the world step (0x47D3F4..0x47D408,
+//   `turns/top-of-turn-pass.md`), so a standing one is all there is. The
+//   hidden pig itself is still on the pig list, which skips states 8 and 1
+//   alone (0x497B93..0x497BA5), and stands on its decoy's spot: the pig pass
+//   takes it first;
 // - the pickups not yet collected (lib/game/scenery.ts), one the script still
 //   holds back included, at the spot its record put it: the loader builds it
 //   at the record's x, y, z and only hides it, so it is on the list from load
@@ -34,10 +45,13 @@
 // them (`objects/load-order.md`). This engine's ids say exactly that: a map
 // object's is its record's 1-based place (lib/formats/pog.ts), and a crate
 // the battle makes takes the next id past every record's
-// (lib/game/scenery.ts), so the candidates are ordered by id.
+// (lib/game/scenery.ts), and so does a decoy, from the same counter
+// (`Scenery.claimId`), so the candidates are ordered by id.
 //
-// Pure: the four lists in, candidate points out, game space (Y-down).
+// Pure: the lists in, candidate points out, game space (Y-down).
 
+import { builtHalfHeight } from './breakableBox'
+import type { Decoy } from './hide'
 import type { Building } from './indoors'
 import type { Pickup } from './pickups'
 import type { Point } from './pose'
@@ -48,6 +62,8 @@ export interface SnapObjectsWorld {
   buildings: readonly Building[]
   /** The breakable props still standing (0x135A). */
   breakables: readonly Target[]
+  /** HIDE's decoys standing (0x135A), `y` the pig's soles. */
+  decoys: readonly Pick<Decoy, 'id' | 'model' | 'x' | 'y' | 'z'>[]
   /** The pickups not yet collected, a held-back one included (0x135B). */
   pickups: readonly Pickup[]
   /** Where a pickup the map's script still holds back stands — its record's
@@ -63,6 +79,7 @@ export function snapObjects(world: SnapObjectsWorld): Point[] {
   const listed: { id: number; at: Point }[] = [
     ...world.buildings.map((one) => ({ id: one.id, at: { x: one.box.x, y: one.box.bottom, z: one.box.z } })),
     ...world.breakables.map((one) => ({ id: one.id, at: { x: one.x, y: one.y, z: one.z } })),
+    ...world.decoys.map((one) => ({ id: one.id, at: { x: one.x, y: one.y - builtHalfHeight(one.model), z: one.z } })),
     ...world.pickups.map((one) => ({
       id: one.id,
       at: world.heldAt(one.id) ?? { x: one.x, y: world.height(one.x, one.z), z: one.z }

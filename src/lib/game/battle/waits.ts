@@ -192,6 +192,7 @@ export const stageStill = ({
   jetpack,
   guided,
   homing,
+  scenery,
   state
 }: BattleCore): boolean =>
   walkHome.waiting() === 0 &&
@@ -215,5 +216,9 @@ export const stageStill = ({
   !swings.running() &&
   !anim.animating(game.currentPig) &&
   state.pending.length === 0 &&
+  // …and a crate a command made, still waiting for the crate turn: the turn
+  // is on mode 13's list (0x4952DD), and a death is marked only by the pass
+  // that comes after it (`turns/aftermath.md`), so the crate comes down first.
+  !scenery.holding() &&
   (state.walkAway === null || state.walkAway.swimming() === 0) &&
   (state.wade === null || state.wade.swimming() === 0)
