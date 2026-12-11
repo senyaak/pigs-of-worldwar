@@ -76,6 +76,10 @@ export const takeAnswer = (core: BattleCore, pig: Pig, step: number): void => {
  *   ride and the canopy (`jetGoing`): the arm 0x446860 answers its word on
  *   every exe frame of it, the let-go and the steering included
  *   (`ai/jetpack-arm.md`; lib/game/jetpackArm.ts).
+ * - None after a fire that handed its arm a step of its own — the get-out,
+ *   the step back's re-think, the aim again past 300 (lib/game/actuator.ts,
+ *   `FireEnd`): the fire answers its word on every exe frame
+ *   (`ai/fire.md`, 0x448A60), and the arm's is owed on the next.
  * - `AI_MULL_SECONDS` after anything else.
  */
 export const mullBefore = (
@@ -85,6 +89,7 @@ export const mullBefore = (
   flying: boolean
 ): number => {
   if (thrown || flying) return AI_FUSE_SECONDS
+  if (outcome === 'getOut' || outcome === 'rethink' || outcome === 'reaim') return 0
   const chained = lastOrder === 'walkTo' || lastOrder === 'walkPath' || lastOrder === 'stepBack' || lastOrder === 'keys'
   return chained && outcome === 'done' ? 0 : AI_MULL_SECONDS
 }

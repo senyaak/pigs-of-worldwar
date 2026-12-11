@@ -216,6 +216,23 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   and a hull half of it (`lib/game/gunTurn.ts`, `lib/game/drive.ts`). The
   bearing is tested on every frame, FIRE held or not: a frame that turns
   instead lets FIRE go.
+- `[exe]` **A gun or a hull that does not turn sends the pig out.** In a
+  building or a vehicle, each frame past the tolerance compares the pig's own
+  yaw with the one it kept, `[ai+0x50C]`: a changed one is kept, an unchanged
+  one counts `[ai+0x510]` up, and on the twelfth unchanged frame the fire
+  gives the shot up for the get-out arm with the shot's record, 0x445130 from
+  a building or 0x4452C0 from a vehicle (0x448BE8..0x448CA0; `ai/fire.md`
+  § 2). The count is never cleared by a change, only by a think's reset with
+  the stamp (0x44446B, 0x444475), so it lasts the decision across the fires
+  given in it. A tent or a shelter never turns (0x4402CC). The get-out asks
+  for the door with nothing in hand, and with something in hand answers
+  nothing and the fire runs again (0x445175, 0x44517F..0x44518E;
+  `ai/executor-arms.md` § The arms, kinds 0x100 and 0x400).
+  `lib/game/fireStep.ts`; the `getOut` end of the `shoot` order
+  (`lib/game/actuator.ts`, `FireEnd`) and the brain's door
+  (`lib/game/grunt.ts`, `lib/game/leaveArm.ts`). The exe's yaw is whole; the
+  remake's heading is compared as it is, which any turn moves and a mount
+  that does not turn leaves exactly.
 - `[exe]` **Facing, it takes the weapon** (0x448CC8): it turns with whatever it
   held. The brain's aim, the gun's test flights and the throw's solve, comes
   before it, so a plan given up there never took the weapon.
@@ -232,6 +249,20 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   and masked, so a pitch below level compares with one masked above 0xC00
   (0x448D90). A pitch the weapon's or the mount's clamp refuses is never met,
   and the turn ends on its clock (`ai/fire.md` § 4).
+- `[exe]` **An unaimed weapon closer than 300 to its target steps back
+  first.** Past the pitch, a weapon outside the AIMED set — the guns, 45, 46,
+  the jetpack — under 0x12C from the controller's target `[ai+0x3C4]` by
+  0x4A8800 (0x448DE2..0x448DFB) latches `[ai+0x508]` and answers the step
+  back 0x44A9E0(record, 0) (0x448E02..0x448E15): BACK, with the coin's turn
+  bit `[ai+0x504]` when the tile 768 behind is shut, and a re-think with the
+  blows when the pig's own tile is water, a wall or a mine
+  (`lib/game/stepBack.ts`). The bearing and the pitch are still tested first
+  on every frame. The first frame at 300 or more with the latch up clears it
+  and the aimed flag and answers 0 (0x448E18..0x448E39), so the shot's arm
+  aims again from there and the gun's test flights fly once more. The `back`
+  word of `lib/game/fireStep.ts` is walked by the `shoot` order frame by
+  frame; its `rethink` and `reaim` ends go to the brain
+  (`lib/game/grunt.ts`), which tosses the coin when it gives such a shot.
 - `[exe]` **Then FIRE.** An AIMED weapon holds it and lets go on the first
   frame the gauge is within 0x4F of the charge (0x448E44..0x448E91), so the
   shot leaves at the charge rounded down to the gauge's step of 80, raised to
@@ -240,16 +271,17 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   pressed. Any other weapon gets FIRE at once (0x448E54..0x448E94). The
   release counts the press `[ai+0x45C]` (0x448E5A); from then on the arm calls
   the second press (§ The second press) instead of the fire.
-- `[gap]` **The gauge fills smoothly here**: `lib/game/gauge.ts` adds 0x50 a
-  frame spread over the engine's 60 steps a second, and the fire reads it once
-  an exe frame, so the shot leaves anywhere from 79 under the charge to about
-  20 over it, not on the multiple of 80 under it. The gauge's step of 80 a
-  frame is R4 of
-  [#574](https://github.com/senyaak/pigs-of-worldwar/issues/574), still open.
-- `[gap]` **Not built in the fire**: the step back of a weapon without the
-  gauge under 300 from its target (0x448DDA..0x448E39), the get-out after a
-  gun's or a hull's yaw stays put twelve frames (0x448BE8..0x448CA0), the swim
-  to the shore (0x448AB2..0x448AFF; the brain's own shore rung stands in) and
+- `[exe]` **The gauge the fire reads climbs 0x50 whole once an exe frame**,
+  the press's own frame first, and the release's adds nothing
+  (0x493812..0x493822, 0x493AD8..0x493AE1, 0x4937B7 → 0x493B46; `ai/fire.md`
+  § 6), so the first reading within 0x4F of the charge is the largest
+  multiple of 80 not above it: a wanted 0x6E0 leaves at 0x6E0, 0x700 at 0x6E0
+  and a full 0xFFF at 0xFF0. The battle's gauge steps on its own exe frames
+  inside the engine's 60 steps a second ([weapons/gauge.md](weapons/gauge.md)),
+  and the hands read it once theirs, one step apart at most, so every reading
+  is the last one plus 80.
+- `[gap]` **Not built in the fire**: the swim to the shore
+  (0x448AB2..0x448AFF; the brain's own shore rung stands in) and
   `Pig::MayAct` false skipping the wait and the pitch (0x448CF4; the seat
   drives only a pig in control). The rest of
   [#574](https://github.com/senyaak/pigs-of-worldwar/issues/574).
