@@ -554,6 +554,9 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
   return {
     begin(pig, angle) {
       if (pack || canopy) return false
+      // The arm's first call is the rocket's launch sound, L_ROC at 100/100
+      // (`weapons/jetpack.md`, 0x47C70A): the battle hears it as the shot.
+      emit({ kind: 'fired', skill: SKILL.JETPACK })
       const { x, z } = pig.position
       // From the root bone with no offset, which is the hip (0x47C745).
       let hip = originY(pig.position.y, pig.body)
@@ -612,7 +615,8 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       canopy = { pig, drop: { y: pig.position.y, vy: 0, chute: true, landed: false }, input: CANOPY_STILL }
       canopyCarry = 0
       bare.add(pig.id)
-      emit({ kind: 'dropOpened', pig: pig.id })
+      // …called with 1 (0x435DB8), so the canopy opens with P_CHUTE.
+      emit({ kind: 'dropOpened', pig: pig.id, sounded: true })
       emit({ kind: 'clip', pig: pig.id, index: ANIM.PARACHUTE, once: false })
       return true
     },
