@@ -1327,7 +1327,7 @@ function ground(
       obstruction.standOn(x, z, footY, WALL_CLIMB) !== null
     // The slot's step is what `UpdateMovement` hands `TryMove` (0x46b26b), unscaled.
     const dist = wallSlot ? fromExeSpeed(slotStep) * delta : speed * delta * intent.walk
-    const move = step(query, state.x, state.z, state.heading, dist, holds, state.heldAtLimit)
+    const move = step(query, state.x, state.z, state.heading, dist, state.walkGrant, holds, state.heldAtLimit)
     // …and walking OFF a walkway is a fall the landscape cannot see either:
     // over the far end of CAMP's bridge the ground below reads level all the
     // way, so the pig snapped 650 units down into the water without ever
