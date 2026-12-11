@@ -22,7 +22,6 @@ import { BODY_OVER_FEET, exeBodyY } from './aiGround'
 import { FlightMode, aimFlight, word } from './aimFlight'
 import type { ExePoint, FlightRow, FlyingShot, GunAim, LineWorld } from './aimFlight'
 import { sampleHeight } from './mapCells'
-import { holds } from './obstacles'
 import type { Obstacle } from './obstacles'
 import { turnedBox } from './orientedBox'
 import type { Oriented, Vec } from './orientedBox'
@@ -30,7 +29,7 @@ import { projectileOf } from './projectile'
 import { UNTURNED, meetsBox } from './projectileBody'
 import type { ProjectileBody } from './projectileBody'
 import { TO_UNITS, solverBearing } from './shotLine'
-import { fromExeY, toExeY } from './terrain'
+import { toExeY } from './terrain'
 
 /** The full charge, 0xFFF, that the straight branch aims every gun at
  * (0x4157F7). */
@@ -191,17 +190,14 @@ function inReach(shot: FlyingShot, near: Candidate): boolean {
  * (`movement/box-point.md`) — the sphere of 14 and 46 by 0x404200, the box of
  * 15 by 0x402610 (`ai/aim-solver.md` § When flight 2 stops in a box).
  *
- * `[gap]` A ramp (`Obstacle.sloped`) is the remake's sloped box, asked at the
- * shot's centre: the exe's tilted plank is not built anywhere in the remake
- * (`objects/ramps.md` § In the remake). Owned by #393, which builds a ramp
- * piece as the exe's turned box.
+ * A tilted piece is one of the boxes, its plank turned as the art is
+ * (`objects/ramps.md` § The tilted piece's box, 0x4AAD65; lib/game/ramps.ts).
  */
 export function lineWorldFor(world: LineAsk, shooter: { id: FieldPig['id']; x: number; z: number }): LineWorld {
   const cells = world.cells()
   const home = gridCell(shooter.x, shooter.z)
   const solids: readonly Obstacle[] =
     home === null ? [] : world.solids().filter((box) => filedRound(home, box.x, box.z))
-  const ramps = solids.filter((solid) => solid.sloped)
   const pigs: readonly FieldPig[] =
     home === null
       ? []
@@ -209,15 +205,12 @@ export function lineWorldFor(world: LineAsk, shooter: { id: FieldPig['id']; x: n
           (pig) => pig.id !== shooter.id && pig.inside === null && !pig.hidden && filedRound(home, pig.x, pig.z)
         )
   const candidates: readonly Candidate[] = [
-    ...solids.filter((solid) => !solid.sloped).map(solidCandidate),
+    ...solids.map(solidCandidate),
     ...pigs.map(pigCandidate)
   ]
   return {
     ground: (x, z) => sampleHeight(cells, x, z),
     struck(shot) {
-      // A ramp is in our own space: Y-down, heights halved.
-      const at = centreOf(shot.body)
-      if (ramps.some((ramp) => holds(ramp, at.x, fromExeY(at.y), at.z))) return true
       return candidates.some((near) => inReach(shot, near) && meetsBox(shot.body, near.box))
     }
   }

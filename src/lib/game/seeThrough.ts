@@ -18,7 +18,7 @@
 import { boxOf, isSolid } from './obstacles'
 import type { Obstacle } from './obstacles'
 import { buildingKind } from './buildings'
-import { isRamp } from './ramps'
+import { isTilted } from './ramps'
 import type { MapObject } from '../formats/pog'
 
 export interface Spot {
@@ -31,12 +31,12 @@ export interface Spot {
  * The boxes worth asking about: everything solid enough to hide something, which
  * is the same test the collision world makes, **less the BUILDINGS**. Built once.
  *
- * **A RAMP is not in the way either.** Play: "просвечивание включается на рампе —
- * не должно, ведь она за свином, не между ним и камерой." A ramp's box is the
- * whole triangular prism (lib/game/ramps.ts) and a pig standing on its LOW end
- * has its middle well below the box's top, so a camera behind and above looks
- * down THROUGH the slab to reach it. It is a walkway, not a wall: you stand on
- * it, and what you stand on is never between you and anything.
+ * **A TILTED PIECE is not in the way either** — a ramp, step or roof
+ * (lib/game/ramps.ts). Play: "просвечивание включается на рампе — не должно,
+ * ведь она за свином, не между ним и камерой." A pig standing on a ramp's LOW
+ * end has its middle well below the record's box top, so a camera behind and
+ * above looks down THROUGH that box to reach it. It is stood on, not a wall,
+ * and what you stand on is never between you and anything.
  *
  * Play: "просвечивать должны стены, которые мы взрываем — не бомбоубежище." And a
  * building is the one case where fading is not merely unwanted but pointless: a
@@ -75,7 +75,7 @@ export const sightBlockers = (
   artOf?: (name: string) => ArtExtent | null
 ): Obstacle[] =>
   objects
-    .filter((one) => isSolid(one) && buildingKind(one.name) === null && !isRamp(one.name))
+    .filter((one) => isSolid(one) && buildingKind(one.name) === null && !isTilted(one))
     .map((one) => {
       const box = boxOf(one)
       const art = artOf?.(one.name.toUpperCase()) ?? null

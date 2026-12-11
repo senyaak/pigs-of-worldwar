@@ -1,126 +1,89 @@
-// The bridge and step pieces — the 94 records that carry collision shape kind
-// ONE, which is the exe building mass properties and no collider at all. Two
-// things about them live here, and both are measurements off the shipped maps
-// rather than reads: which of them are drawn TILTED (below), and which of them
-// a pig can WALK on (`isWalkway`, at the end).
+// THE TILTED PIECES — the ramps, the steps and three roofs: drawn turned out of
+// the way their art is authored, and met as a thin turned box.
 //
-// The RAMPS first, and the one thing that is special about them: they are
-// drawn TILTED half a right angle, and no field in the record says so.
+// `[exe]` objects/ramps.md, objects/pog-format.md § Field 11. Every record
+// that is not a pig reaches `Object::MakeCollider` with its field 11 and its
+// box (0x4A6226..0x4A6245). Field 11 = 1 takes the arm at 0x4AA99A, which
+// tests the piece's KIND — its name-table index less 0x1C, kept at
+// `[obj+0x84]` by the breakable constructor (0x48D070) — not its name:
+// kind 9 or kind 110 and up (0x4AA9A0..0x4AA9A8) goes to 0x4AAD65, which
 //
-// A ramp's art is authored lying down. `BRID2_S` — CAMP's second bridge, the
-// one the tutorial raises — is a triangular prism 1451 × 1028 model units
-// with a flat face, a 45° face and a third side that carries NO geometry at
-// all. Placed as the record reads it, that flat face is horizontal and the
-// piece is a slab with a keel hanging under it. Turned **−45° about its own
-// z** the flat face becomes the SLOPE, the 45° face becomes the vertical wall
-// at the top end, and the unfaced side becomes the bottom — which is why it
-// was never modelled: it is under the ground. That last point is also the
-// SIGN: at +45° the unfaced side stands up as a wall and a modelled face goes
-// underground instead.
+// - turns the body's own 3×3 about the piece's own z by the angle of its box,
+//   the box's rise over its run, in whole 4096ths of a turn (0x4AAD82,
+//   0x4AAD8D), composed inside the yaw the constructor was handed (0x4AAE86);
+// - and resizes its box into a PLANK through the piece's centre: 16 thick,
+//   with the record's WIDTH along the turned x and the slope's length across
+//   it (0x4AAED8..0x4AAF3E) — length and width exchanged, a defect of the exe
+//   (docs/facts/exe-fixes.md).
 //
-// **Nothing in the exe has been found that applies this**, and that is worth
-// saying twice. `Map::Load` reads field 5 and no other angle — ten sites read
-// `[record+0x2A]` and not one reads `+0x28` or `+0x2C`, the stored pitch and
-// roll, which are zero on every shipped record anyway — and both the ramps
-// and the abutments that must NOT tilt go through the same constructor arm
-// (0x4a5987, types 0x1C..0x17B). An object does carry a full 3×3 orientation,
-// handed to the library as one (0x45e110), so a tilt is representable; where
-// it would be written is not found. `objects/notes.md` has the search.
+// The draw takes the same 3×3 (0x45E110 copies `[body+0x20]` whole), so the
+// art lies the way the box does. Every other piece of field 11 = 1 —
+// `BRIDGE_S`, `D_BRID` — keeps the record's own box, upright (0x4AA9AA..0x4AA9FD).
 //
-// So the rule is MEASURED, and the measurement that decides it is the
-// record's OWN COLLISION BOX — fields 8-10, which the exe reads as the
-// collider's extents (0x4a6236). Over every shape-1 record on all 61 maps,
-// the box matches one orientation of the art and misses the other by about
-// 360 units, and there is no in-between case:
+// Over the 61 shipped maps 94 records carry field 11 = 1, of nine models, and
+// seven of those are of the tilted kinds (objects/ramp-tilt.py, the table in
+// objects/ramps.md § Which pieces, and how far). The remake has no name table
+// for the kind, so the seven are named below.
 //
-//     model      box (x,y,z)   flat art       tilted art     off by
-//     BRID2_S    512,512,512   726,365,514    512,514,514    363 / 4
-//     M1S_ST01   512,512,256   724,362,256    512,512,256    362 / 0
-//     STS_ST01   512,512,256   724,362,256    512,512,256    362 / 0
-//     BRR02PPP   512,512,1024  724,407,1056   512,512,1056   349 / 32
-//     BRIDGE_S   512,512,512   513,512,512    363,724,512      1 / 361
-//     D_BRID     512,512,512   512,512,512    362,724,512      0 / 362
-//     STR06PPP   1024,512,2048 1144,516,2080  991,809,2080   156 / 362
-//     W1R06PPP   1024,512,2048 1144,516,2080  991,809,2080   156 / 362
-//     SNR05PPP   1024,512,1024 1144,516,1056  991,809,1056   156 / 362
-//
-// The four at the top are the ramps: their box's y extent is the RISE and its
-// x extent the RUN, which is what a 45° slope's bounding box is. The five
-// below are drawn as they stand — `BRIDGE_S` and `D_BRID` are the flat-topped
-// abutments, and the three long ones are ARCH bridges whose deck is at the
-// origin with the arch hanging below, which is why their art sits off its own
-// centre without being tilted.
-//
-// Two placements then fit to the unit, and they are what pin the sign:
-//
-//  - **CAMP's second bridge.** Deck top 2240; the two `BRID2_S` run
-//    2240 → 1728 over x 3072..3584 and 1728 → 1216 over 3584..4096, and 1216
-//    is the terrain there. The four `M1S_SU03` legs that arrive in the same
-//    script group stand 1216..1728 under exactly the first piece's footprint —
-//    they are the underside it needs, and nothing else explains them.
-//    Untilted the pieces are 725 across a 512 spacing, overlap by 213, and
-//    their tops sit 256 BELOW the deck.
-//  - **ISLAND's twelve.** Each tops out at its own deck's walking surface,
-//    with a footprint butting the deck end, and the yaw picks which way it
-//    climbs — 0 climbs +z, 2048 −z, 1024 +x, 3072 −x. At +45° every one of
-//    them would climb away from its deck.
-//
-// `e2e/002/ramp.spec.ts` pins all of it.
+// Pure: a record in, its turn and its plank out.
+
+import { SHAPE_PIECE } from '../formats/pog'
+import type { MapObject } from '../formats/pog'
 
 /**
- * The turn a ramp piece is drawn with, about the model's OWN z axis, applied
- * INSIDE the yaw: `R_y(modelRotationY(yaw)) · R_z(RAMP_TILT)`.
- *
- * Model space is Y-down like every other model (CLAUDE.md), so this is the
- * turn that lifts the model's +x end — and the model's +x is the HIGH end.
+ * The models of the tilted kinds, by the name a record pairs them with — the
+ * kind test of 0x4AA9A0..0x4AA9A8 over the nine models that carry field 11 = 1
+ * on the shipped maps (objects/ramps.md § Which pieces, and how far).
  */
-export const RAMP_TILT = -Math.PI / 4
-
-/**
- * The models drawn tilted, by the name a POG record pairs them with.
- *
- * All four are field-11 shape 1 — the bodiless "bridge and step piece" kind —
- * and they are four of that kind's nine names. Which four is the box table
- * above; it is a measurement and not a read, so a name here is a claim about
- * the shipped art rather than about the exe.
- */
-const TILTED = new Set([
-  // The ▽ prism, 1451 model units across: 512 run × 512 rise once turned.
-  'BRID2_S', // CAMP, ISLAND, LAKE, OASIS — 512 deep
-  'M1S_ST01', // DEMO2, ICEFLOW, SEPIA1 — 256 deep
-  'STS_ST01', // RIDGE — the same piece under another name
-  'BRR02PPP' // RUMBLE — the same prism, bevelled, 1024 deep
+const TILTED_KINDS = new Set([
+  'BRID2_S', // index 37, kind 9 — CAMP, ISLAND, LAKE, OASIS
+  'STS_ST01', // index 186, kind 158 — RIDGE
+  'M1S_ST01', // index 254, kind 226 — DEMO2, ICEFLOW, SEPIA1
+  'BRR02PPP', // index 215, kind 187 — RUMBLE
+  'STR06PPP', // index 185, kind 157 — MASHED, a roof
+  'SNR05PPP', // index 288, kind 260 — DEMO2, ICEFLOW, a roof
+  'W1R06PPP' // index 358, kind 330 — BAY, a roof
 ])
 
-/** Whether this model's art is authored lying down and drawn tilted. */
-export const isRamp = (name: string): boolean => TILTED.has(name.toUpperCase())
+/** 4096ths of a turn per radian as the exe truncates them: `[0x4BD790]`
+ * (0x4AAD8D, objects/ramps.md). */
+const UNITS_PER_RADIAN = 651.94
+
+/** The plank's thickness, the 16 0x4AAF3E hands the box's y (objects/ramps.md
+ * § The tilted piece's box). */
+export const PLANK_THICKNESS = 16
+
+/** Whether the record is a piece the exe tilts: field 11 = 1 and one of the
+ * tilted kinds (0x4AA99A..0x4AA9A8). */
+export const isTilted = (object: Pick<MapObject, 'name' | 'shape'>): boolean =>
+  object.shape === SHAPE_PIECE && TILTED_KINDS.has(object.name.toUpperCase())
 
 /**
- * The bodiless pieces a pig can WALK on, by the same kind of measurement.
- *
- * Nothing in the exe puts these in its collision world — kind 1 is no collider
- * — so a remake that wants a bridge walked over has to say which face is the
- * walkway. The record's box is the obvious candidate and it turns out to be
- * exactly right for six of the nine, and exactly wrong for the other three.
- * Per model, the top of the box against the top of the ART, both measured up
- * from the record's own y:
- *
- *     BRID2_S  M1S_ST01  STS_ST01  BRR02PPP  BRIDGE_S  D_BRID    +256 / +256
- *     STR06PPP  W1R06PPP  SNR05PPP                              +57.5 / +256
- *
- * So the six are pieces whose collider IS the surface they draw, and the box
- * can be walked on as it stands — the four ramps with a top that climbs across
- * it (`isRamp`), `BRIDGE_S` and `D_BRID` flat, which is what makes them the
- * ABUTMENTS at a bridge's ends: their top lands within 4 units of the deck
- * sections beside them (CAMP: 1724 and 1733 against 1728).
- *
- * **The three that are left are ARCH bridges and are still fallen through.**
- * Their deck is 198.5 units BELOW the box's own face, so walking them on the
- * box would hold a pig in the air over the arch. What they want is a collider
- * taken off the art rather than off the record, and nobody has played MASHED,
- * BAY or ICEFLOW to say what else is wrong with them first.
+ * The turn a tilted piece is drawn and met with, in 4096ths of a turn, about
+ * its own z inside the yaw, lifting its own +x: `atan2(field 9, field 10)`
+ * truncated to whole 4096ths (0x4AAD65..0x4AAD8D). 512 (45°) on the ramps and
+ * steps, 302 (26.54°) on the roofs. Zero for a piece that is not tilted.
  */
-const WALKWAYS = new Set([...TILTED, 'BRIDGE_S', 'D_BRID'])
+export function tiltUnits(object: Pick<MapObject, 'name' | 'shape' | 'box'>): number {
+  if (!isTilted(object)) return 0
+  return Math.trunc(Math.atan2(object.box.y, object.box.x) * UNITS_PER_RADIAN)
+}
 
-/** Whether this bodiless piece's own box is the surface it draws. */
-export const isWalkway = (name: string): boolean => WALKWAYS.has(name.toUpperCase())
+/** …the same turn in radians, positive: the art's +x is lifted by it. */
+export const tiltRadians = (object: Pick<MapObject, 'name' | 'shape' | 'box'>): number =>
+  (tiltUnits(object) / 4096) * 2 * Math.PI
+
+/**
+ * **A tilted piece's box**, as 0x4AAF3E resizes it: half-extents along the
+ * piece's own x, y and z before the turn. The x takes field 8 — the record's
+ * width, `box.z` — and the z the slope's length, `hypot(field 9, field 10)`
+ * truncated (objects/ramps.md § The tilted piece's box): on `BRID2_S` a plank
+ * 512 along the 724 slope and 724 across its 514 width.
+ */
+export function plankOf(object: Pick<MapObject, 'box'>): { halfX: number; halfY: number; halfZ: number } {
+  return {
+    halfX: object.box.z / 2,
+    halfY: PLANK_THICKNESS / 2,
+    halfZ: Math.trunc(Math.hypot(object.box.y, object.box.x)) / 2
+  }
+}
