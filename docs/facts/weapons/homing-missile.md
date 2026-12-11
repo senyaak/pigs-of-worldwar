@@ -119,7 +119,7 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   fire arm takes the pig's body out of the world (0x47AFED,
   0x47AFF6..0x47AFFC) — and a pig like any other after it.
 - `[exe]` **Its burst is row 16**, the guided missile's: effect 0x49 reads the
-  same row as 0x48 (`effects/rows.md`, § Row 16), so seven rust smoke jets,
+  same row as 0x48 (`effects/rows.md`, § Row 16), so seven grey smoke jets trailing rust,
   six puffs and six dark particles, and no fireball
   ([../effects.md](../effects.md)). `HOMING_EFFECT` in `lib/game/effects.ts`.
 - `[exe]` **The view itself** — where the camera comes to rest, the cursor

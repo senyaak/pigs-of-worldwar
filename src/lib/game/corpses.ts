@@ -67,6 +67,10 @@ export const WET_DEATH_RANGE = 0x800
  */
 export const LAND_DEATH_FORCE = 3250
 export const WET_DEATH_FORCE = 2600
+/** The GIB throws harder than either: the kind-3 arm (0x468A23) sets its
+ * 0x56 off with the wet death's range and damage but **force 0xFA0 = 4000**,
+ * the swamp's (`damage/remains.md`, 0x468A5F). */
+export const GIB_FORCE = 0xfa0
 /** The effect ids the arms name: 0x56 on land and for a gib (parameter row
  * 7), 0x5B in the water (row 8). Neither row is transcribed, so the picture
  * falls back on the grenade's (lib/game/effectField.ts). */
@@ -169,7 +173,7 @@ export const DEATH_CHARGES: Readonly<Record<DeathKind, Charge>> = {
     damage: WET_DEATH_DAMAGE,
     reach: blastReach(WET_DEATH_RANGE),
     effect: DEATH_EFFECT,
-    force: WET_DEATH_FORCE,
+    force: GIB_FORCE,
     quiet: true
   }
 }
@@ -356,6 +360,13 @@ export function createCorpses(
      * (lib/game/scenery.ts): what a land death spills (lib/game/deathSpill.ts).
      */
     handOut: (skill: Slot['skill'], amount: Slot['amount'], at: Point) => void
+    /**
+     * Run the command this pig carries — the one its map marker hung on it
+     * (0x4A62A7) — the way any finished object's runs (`Object::RunScript`,
+     * 0x4AA170; lib/game/scenery.ts, `advance`). `fromY` is where the body
+     * was, the finisher's height a canopy drop is measured from.
+     */
+    runScript: (pig: Pig, fromY: number) => void
   },
   emit: Emit
 ): Corpses {
@@ -431,6 +442,12 @@ export function createCorpses(
       boots: leavesBoots(kind),
       death: kind
     })
+    // …and last of all, every kind, the pig's own command: the shared tail
+    // turns the camera on the dying pig (0x468AA8) and then calls
+    // `Object::RunScript` on it (0x468AE5, `damage/remains.md` § The end,
+    // `script/notes.md` § Who runs it). A crate it makes waits, hidden, for the
+    // crate turn like a broken carrier's (lib/game/crateTurn.ts).
+    world.runScript(pig, pig.position.y)
   }
 
   return {

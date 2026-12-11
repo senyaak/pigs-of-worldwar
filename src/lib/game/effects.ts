@@ -14,8 +14,8 @@ import { FRAME_SECONDS } from './ballistics'
 import type { Random } from './random'
 import { advanceCloud, cloudSpent, spawnCloud } from './cloud'
 import type { Cloud, CloudStage } from './cloud'
-import { advanceJet, jetSpent, spawnJets } from './smokeJets'
-import type { JetPuff, JetStage } from './smokeJets'
+import { spawnJets } from './smokeJets'
+import type { JetStage } from './smokeJets'
 import { particleJitter } from './motes'
 import { STREAMERS_ID, advanceStreamer, streamerSpent } from './streamers'
 import type { Streamer } from './streamers'
@@ -794,7 +794,9 @@ export interface Effect {
   rings: Ring[]
   smoke: Particle[]
   clouds: Cloud[]
-  jets: JetPuff[]
+  /** The smoke jets its fans threw: id-0x02 children, a grey head and a trail
+   * in the row's colour each (lib/game/smokeJets.ts). */
+  jets: Streamer[]
   /** The id-0x02 children effect 0x03 threw (lib/game/streamers.ts). */
   streamers: Streamer[]
   at: { x: number; y: number; z: number }
@@ -960,8 +962,8 @@ export function advanceEffect(
     effect.smoke = effect.smoke.filter((one) => one.age < RING_DEAD)
     for (const one of effect.clouds) advanceCloud(one)
     effect.clouds = effect.clouds.filter((one) => !cloudSpent(one))
-    for (const one of effect.jets) advanceJet(one, random)
-    effect.jets = effect.jets.filter((one) => !jetSpent(one))
+    for (const one of effect.jets) advanceStreamer(one, random)
+    effect.jets = effect.jets.filter((one) => !streamerSpent(one))
     for (const one of effect.streamers) advanceStreamer(one, random)
     effect.streamers = effect.streamers.filter((one) => !streamerSpent(one))
   }

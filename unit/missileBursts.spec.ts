@@ -1,5 +1,5 @@
 // PHASE 002 (domain) — the GUIDED and HOMING MISSILES go off as effects 0x48 and
-// 0x49, which both read parameter row 16: a fan of seven rust smoke jets, six puffs
+// 0x49, which both read parameter row 16: a fan of seven smoke jets trailing rust, six puffs
 // and six dark particles, and no fireball. Not the grenade's 0x54 on row 0. Pure,
 // no Electron.
 //
@@ -15,9 +15,14 @@ import { GUIDED_EFFECT_ID, HOMING_EFFECT_ID, LOB_EFFECT_ID } from '../src/lib/ga
 import { createEffectField } from '../src/lib/game/effectField'
 import { GUIDED_EFFECT, HOMING_EFFECT, advanceEffect, beginEffect } from '../src/lib/game/effects'
 import type { Effect, HitEffect } from '../src/lib/game/effects'
-import { JET_PUFFS } from '../src/lib/game/smokeJets'
+import { JET_HEAD_TYPE, JET_PUFFS } from '../src/lib/game/smokeJets'
+import { streamerMotes } from '../src/lib/game/streamers'
 
 const AT = { x: 0, y: 0, z: 0 }
+
+/** Every jet's head particles (lib/game/smokeJets.ts). */
+const heads = (effect: Effect): number =>
+  effect.jets.flatMap((jet) => streamerMotes(jet).filter((one) => one.kind.type === JET_HEAD_TYPE)).length
 
 const frames = (effect: Effect, n: number): void => {
   for (let i = 0; i < n; i++) advanceEffect(effect, FRAME_SECONDS, () => 0)
@@ -59,7 +64,7 @@ for (const row of ROW_16) {
       frames(effect, 1)
       // exe: effects/rows.md, § Row 16 — D on when 0, three particles a jet
       // (effects/smoke-jets.md, 0x48C410); they live fifty frames, past frame 9.
-      expect(effect.jets, `jet particles on frame ${frame}`).toHaveLength(7 * JET_PUFFS)
+      expect(heads(effect), `jet head particles on frame ${frame}`).toBe(7 * JET_PUFFS)
       // exe: effects/rows.md, § Row 16 — I (6) on when 2, K (6) on when 8; I's step
       // of 11 keeps them nine frames, so all six are still up on frame 9.
       const puffs = (frame >= 3 ? 6 : 0) + (frame >= 9 ? 6 : 0)
@@ -76,7 +81,7 @@ for (const row of ROW_16) {
     // exe: effects/rows.md, § Row 16 — frame 1 is D's seven jets alone: no fireball.
     expect(field.fire()).toBe(0)
     expect(field.smoke()).toBe(0)
-    expect(field.all()[0].jets).toHaveLength(7 * JET_PUFFS)
+    expect(heads(field.all()[0])).toBe(7 * JET_PUFFS)
     field.update(2 * FRAME_SECONDS)
     // exe: effects/rows.md, § Row 16 — I's six puffs on frame 3.
     expect(field.smoke()).toBe(6)

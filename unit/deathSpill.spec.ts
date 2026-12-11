@@ -103,7 +103,8 @@ const die = (pig: Pig, scenery: Scenery, heard: BattleEvent[], query: TerrainQue
       sideOf: () => 0,
       poisoned: () => false,
       blast: (_at, charge) => charges.push(charge),
-      handOut: (skill, amount, at) => scenery.handOut(skill, amount, at)
+      handOut: (skill, amount, at) => scenery.handOut(skill, amount, at),
+      runScript: () => {}
     },
     (event) => heard.push(event)
   )

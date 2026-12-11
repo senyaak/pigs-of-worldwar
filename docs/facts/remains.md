@@ -64,6 +64,10 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   | 2 swamp | 0x42 | 0x800 | 0xFA0 | 0x500 (0x4689A3) | `L_FLAME` at 100/110 (0x468A01), then `P_SQUEA1` or `P_SQUEA2` at 90/120 (0x468AA3) |
   | 3 gib | 0x56 | 0x800 | 0xFA0 | 0x500 (0x468A5F) | `I_STAB` at 80/130 (0x468A86), then `P_FART2` at 100/120 (0x468AA3) |
 
+  The gib throws hardest of the three that reach 0x800: the wet death's range
+  and damage with the swamp's force. `DEATH_CHARGES` (`lib/game/corpses.ts`);
+  spec `unit/corpses.spec.ts`, which throws a pig standing 1024 from a gib.
+
 - `[exe]` **The noises are the arm's, not the blast's.** Each arm plays its own
   sounds and the effect it raises plays none (`anim/moment-sounds.md` § The
   boots), so the corpse's charges are `quiet` (`DEATH_CHARGES`) and the
@@ -138,5 +142,3 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   `three/effects.ts` draws each particle as every setter particle is drawn
   (`three/moteSprite.ts`). Specs `unit/streamers.spec.ts`,
   `e2e/002/swamp-streamers.spec.ts` (the canvas).
-- `[gap]` **The gib's force** is 0xA28 here, not the table's 0xFA0
-  ([#402](https://github.com/senyaak/pigs-of-worldwar/issues/402)).

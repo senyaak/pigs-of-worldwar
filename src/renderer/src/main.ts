@@ -21,6 +21,7 @@ import { initBriefing } from './ui/briefing'
 import { initNewspaper } from './ui/newspaper'
 import { initFilm } from './ui/film'
 import { initColdStart } from './ui/coldStart'
+import { initPryingPigsShow } from './ui/pryingPigsShow'
 import { initDebrief } from './ui/debrief'
 import { initLoadingPig } from './ui/loadingPig'
 import type { CrossingRequest } from './ui/loadingPig'
@@ -66,6 +67,15 @@ import {
 } from '../../lib/game/save'
 import { isTrainingGround } from '../../lib/game/tutorial'
 import { NAUGHTY_PIGS_TEXT, cheatPick, isNaughtyPigs } from '../../lib/game/cheatLevelSelect'
+import {
+  CAMPAIGN_SIDES,
+  FrontendVisit,
+  PRYING_FLAG_AT_START,
+  PRYING_PIGS_TEXT,
+  PryingEvent,
+  pryingFlag,
+  showInsteadOfMission
+} from '../../lib/game/pryingPigs'
 import { PROVING_GROUND } from '../../lib/game/provingGround'
 import { costOf, promotionsFrom } from '../../lib/game/ranks'
 import { promote as promotePig, renamePig, swapPigs } from '../../lib/game/promotion'
@@ -176,6 +186,8 @@ function show(view: View): void {
   // Every visit to the main menu picks the joystick: the first that answers
   // (`frontend/analog-input.md`, 0x426D4E..0x426D70).
   if (view === 'menu') probePad()
+  // …and lowers the PRYING PIGS flag (the main menu's enter action, 0x42CE48).
+  if (view === 'menu') pryingPigs = pryingFlag(pryingPigs, { kind: PryingEvent.MainMenu })
   // A battle frees the overlay's pig objects (0x4864C0, before every
   // battle): the load screen after it starts with a new one.
   if (view === 'battle') loadingPig.free()
@@ -247,6 +259,14 @@ const NO_CAMPAIGN_MAP = 'CAMP'
  * skirmish leaves the way it always has, back to the main menu. */
 let campaignBattle = false
 
+/** The PRYING PIGS flag, `[0x5207AA]`: raised by the team's name on the
+ * squad's entry, lowered by the main menu (lib/game/pryingPigs.ts). */
+let pryingPigs = PRYING_FLAG_AT_START
+/** Which visit to the frontend is open: the launch's first until a battle
+ * has come back, a between-missions one after (0x47E82E). Only the second's
+ * exit to a mission tests the flag (0x47E88B). */
+let frontendVisit = FrontendVisit.Cold
+
 /**
  * The position MISSION SELECT is replaying, or null for the ordinary
  * campaign battle. A replay never moves the campaign: the debrief reads
@@ -292,6 +312,15 @@ function toSquad(): void {
     show('menu')
     return
   }
+  // The squad's entry runs the team-name compare (0x42CEAD → 0x42B1F0), which
+  // raises the PRYING PIGS flag on that name; a campaign is one side
+  // (0x426FA4, 0x42CE2E), so its tail leaves the flag up (0x42B362).
+  pryingPigs = pryingFlag(pryingPigs, {
+    kind: PryingEvent.Compare,
+    team: save.name,
+    prying: feText(PRYING_PIGS_TEXT),
+    sides: CAMPAIGN_SIDES
+  })
   playerScreen.show(save.squad, save.name, save.tokens, nextMission(save))
   show('player')
   // Points earned since the squad last stood: the coins fly in (the exe's
@@ -428,6 +457,24 @@ function startMission(): void {
 }
 
 /**
+ * The frontend's exit to the next mission — START MISSION, either answer of
+ * PLAY TRAINING MISSION?, SELECT on CHEAT LEVEL SELECT: each goes to the
+ * launch, record 22, and the frontend returns to the host. After a
+ * between-missions visit the host then tests the PRYING PIGS flag
+ * (0x47E88B): raised, the show plays and the frontend opens again in mode 1,
+ * the squad, with no mission launched (0x47E894..0x47E89B — straight back,
+ * no load screen). A RETRY off the debrief never comes through here: it
+ * relaunches without visiting the frontend.
+ */
+function leaveForMission(): void {
+  if (!showInsteadOfMission(pryingPigs, frontendVisit)) {
+    startMission()
+    return
+  }
+  void pryingPigsShow.play().then(() => toSquad())
+}
+
+/**
  * MISSION SELECT chose a completed position: the replay goes straight to
  * the briefing — the world map is the campaign's own march, and this is
  * not one (`[deliberate]`).
@@ -521,9 +568,15 @@ const briefing = initBriefing({
 // carries those words and has no reader anywhere in the executable. What is
 // left calling itself `aborted` is the toolbar's walk-out, which is the
 // remake's own button and has no original to be faithful to.
-const battle = initBattle((exit, fallen, kills, points, rotations) =>
+const battle = initBattle((exit, fallen, kills, points, rotations) => {
+  // Every way out of a battle comes back into the frontend through the host's
+  // between-missions call (0x47E82E, `frontend/level-source-reset.md` § Every
+  // way out of a battle); the cold visit is over for this launch. The
+  // remake's own doors — a map opened straight, the proving ground — have no
+  // original and leave it as it was.
+  if (campaignBattle || skirmishBattle) frontendVisit = FrontendVisit.BetweenMissions
   crossAfterBattle(exit, () => afterTheBattle(exit, fallen, kills, points, rotations))
-)
+})
 
 /** Where a battle lands once the load screen after it has run. */
 function afterTheBattle(...[exit, fallen, kills, points, rotations]: Parameters<UiCore['onLeave']>): void {
@@ -680,6 +733,8 @@ const filmPlayer = initFilm({ onShow: () => show('film') })
 // Once per launch, before the frontend opens (`pigmap/films.md` § 1).
 const coldStart = initColdStart(filmPlayer, { onBegin: () => show('film') })
 let coldStartPlayed = false
+// The PRYING PIGS show, in place of a mission (`pigmap/films.md` § 3).
+const pryingPigsShow = initPryingPigsShow(filmPlayer, { onBegin: () => show('film') })
 
 // PLAY TRAINING MISSION? — the original's record 39, asked once the campaign
 // stands at position 0 (0x42C10E). BOTH answers launch, neither goes back to
@@ -689,7 +744,7 @@ let coldStartPlayed = false
 // so the mission after it, through the full map chain. The campaign takes the
 // answer first (`answerTraining`), then the one launch START MISSION uses.
 const answerTraining = (answer: TrainingAnswer): void => {
-  void campaign.answerTraining(answer).then(() => startMission())
+  void campaign.answerTraining(answer).then(() => leaveForMission())
 }
 const ask = initConfirmBox(TRAINING, {
   onYes: () => answerTraining(TrainingAnswer.Yes),
@@ -837,7 +892,7 @@ const cheatLevelSelect = initCheatLevelSelect({
         const moved = cheatPick(save, position, new Date().toISOString())
         return moved === save ? null : moved
       })
-      .then(() => startMission())
+      .then(() => leaveForMission())
   },
   onBack: () => askReallyQuit('cheat')
 })
@@ -923,7 +978,7 @@ const playerScreen = initPlayerScreen({
       void ask.load()
       return
     }
-    startMission()
+    leaveForMission()
   },
   onSelectMission: () => {
     show('missions')
@@ -1178,6 +1233,9 @@ if (window.pow) {
   // THE COLD START: the step on the screen, the steps that showed and how
   // long the picture stood.
   window.pow.coldStart = { step: coldStart.step, shown: coldStart.shown, held: coldStart.held }
+  // THE PRYING PIGS SHOW: whether the flag is up, which visit to the frontend
+  // is open, and the films the last show opened.
+  window.pow.pryingPigs = { flag: () => pryingPigs, visit: () => frontendVisit, shown: pryingPigsShow.shown }
   window.pow.open =(map, drop = false) => openBattle(normalizeMap(map), drop)
   window.pow.teamScreen = { ...view(teamScreen), machinery: teamScreen.machinery }
   window.pow.nameScreen = { ...view(nameScreen), typed: nameScreen.typed, type: nameScreen.type }

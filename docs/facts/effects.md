@@ -64,31 +64,45 @@
   is a seventy-sprite near-black (3,2,0) cloud and a ten-particle grey burst on
   frame 1, then on frame 3 a four-puff burst and a fan of five smoke jets
   (`effects/smoke-jets.md`, 0x48C410): round one circle, each leaving at 200 a frame
-  out and half to all of 200 up, gravity 20, three particles of (8,8,8) a jet, size
-  3 + rand % 2, an age step of 2, so fifty frames. A jet particle is drawn
-  `size × 125` world units across, 375 or 500 against a pig of 320 (0x489D01, in
-  the size unit above), its channels `c × 16 × (100 − age) / 256`, 50 of 255 at
-  birth and fading to nothing (0x489CD7..0x489D90), and each frame it is nudged
-  anywhere in ±10 on every axis (`effects/system.md`, § The particle, 0x48a6d6).
-  `lib/game/smokeJets.ts` steps the jets, `lib/game/particleDraw.ts` is the
-  draw's law, `three/jetSprite.ts` lays one out, and
-  `e2e/002/bazooka-jets.spec.ts` reads the five on the canvas. Two choices are the
-  remake's own: a jet is laid over the map like every particle it draws, so the
-  exe's fade to black goes onto the opacity; and how far a jet has flown is halved
-  by the model scale (`JET_FLIGHT`), on the reason the ring's and the fireball's
-  halving had, which does not hold ([space-and-scale.md](space-and-scale.md));
-  drawing it 1:1 is [#1005](https://github.com/senyaak/pigs-of-worldwar/issues/1005).
-  Not built: the
-  particle's retirement under y −5000 (0x48a75a), an absolute exe height, and the
-  child's flag `[+0xD1]`, whose reader is not traced. The shells' and missiles' ids
-  that read row 1 too (0x44, 0x45, 0x4D, 0x4E, 0x50..0x52) reach it with their
-  weapons.
-- **The guided and homing missiles go off as row 16: seven rust smoke jets, no
-  fire.** `[exe]` Kind 34's destructor arm (0x433133, 16 GUIDED) spawns effect
+  out and half to all of 200 up, gravity 20, jet colour (8,8,8), size 3 + rand % 2,
+  an age step of 2, so fifty frames. Each jet is an id-2 child, the swamp death's
+  STREAMER (`effects/streamers.md`, made at 0x48C49C): the spawner retires its
+  Init's head (0x48c50f) and lays three particles of its own, and the child's
+  update arm lays the trail (0x48A9D8). A head particle is drawn `size × 125`
+  world units across, 375 or 500 against a pig of 320 (0x489D01, in the size unit
+  above), in the setter's grey 0x4210, whatever the row's colour: the draw reads
+  the particle's own colour word and tests no bit of it (0x48c62b, 0x489CFA). Its
+  channels are `c × 16 × (100 − age) / 256`, 100 of 255 at birth and fading to
+  nothing (0x489CD7..0x489D90), and each frame it is nudged anywhere in ±10 on
+  every axis (`effects/system.md`, § The particle, 0x48a6d6). The jet's colour goes
+  onto the child at `[+0xD2]` (0x48c4c8), and the arm copies it into the global
+  `[0x537DCC]` (0x48AA87) that type 0x1E's setter takes (0x487043): so behind each
+  grey head, two puffs a step in the row's colour, laid where the head stood and
+  halfway back, swelling and gone in fifteen steps — row 1's (8,8,8) at brightness
+  12, 37 of 255. A particle that falls under the exe's y −5000 is retired
+  (0x48A75A), and the trail stops when the head's first particle has gone.
+  `lib/game/smokeJets.ts` lets the fan go, `lib/game/streamers.ts` steps each jet,
+  `lib/game/particleDraw.ts` is the draw's law, `three/jetSprite.ts` lays a
+  particle out, `unit/smokeJets.spec.ts` holds the head and the trail to the exe
+  for rows 1 and 16, and `e2e/002/bazooka-jets.spec.ts` reads the five heads and
+  their trails on the canvas. Two choices are the remake's own: a jet is laid over
+  the map like every particle it draws, so the exe's fade to black goes onto the
+  opacity; and how far a jet has flown sideways is halved by the model scale
+  (`JET_FLIGHT`), on the reason the ring's and the fireball's halving had, which
+  does not hold ([space-and-scale.md](space-and-scale.md)); drawing it 1:1 is
+  [#1005](https://github.com/senyaak/pigs-of-worldwar/issues/1005). Its height
+  goes through `fromExeY`, as every setter particle's does (`lib/game/motes.ts`).
+  Not built: the child's flag `[+0xD1]`, whose reader is not traced. The shells'
+  and missiles' ids that read row 1 too (0x44, 0x45, 0x4D, 0x4E, 0x50..0x52) reach
+  it with their weapons.
+- **The guided and homing missiles go off as row 16: seven grey smoke jets
+  trailing rust, no fire.** `[exe]` Kind 34's destructor arm (0x433133, 16 GUIDED) spawns effect
   0x48 and kind 35's (0x433182, 34 HOMING) 0x49, and both ids read parameter row
   16 (`weapons/missiles.md`, § Destructors; `effects/rows.md`, § Row 16). On frame
   1 a fan of seven smoke jets (`effects/smoke-jets.md`, § Where they are on): up
-  200, out 200, gravity 20, colour (17,8,3), size 3 + rand % 2. On frame 3 six
+  200, out 200, gravity 20, jet colour (17,8,3), size 3 + rand % 2: grey heads,
+  as row 1's, each trailing (17,8,3) rust (the bazooka's paragraph above says
+  how). On frame 3 six
   puffs in the burst spawner's grey, up 20, out 20, jitter 45, gravity 18, step
   11; on frame 9 six particles of (5,5,5), up 30, out 10, jitter 35, gravity 4,
   step 2. The row's A cloud, E fan and C block are authored with their enable
@@ -99,13 +113,6 @@
   to 1 and row 1 to 0 (`effects/smoke-jets.md`, the spawner's write at 0x48C502),
   and its reader is not traced (`effects/smoke-jets.md`, § Open). The read is
   [senyaak/pigs-disasm#206](https://github.com/senyaak/pigs-disasm/issues/206).
-- `[gap]` **A smoke jet is drawn in its own colour, with no trail.** `[exe]` A
-  jet's own three particles are drawn in the 0x4210 grey: the draw tests no bit of
-  their colour word (0x489CFA). The jet's colour goes to type-0x1E particles its
-  update arm lays behind it (0x48AA87, 0x48AA8E, 0x48AAAF; the setter 0x487043)
-  (`effects/smoke-jets.md`). `lib/game/smokeJets.ts` draws the three in the jet's
-  colour and lays no trail, so row 16's rust and row 1's (8,8,8) both sit on the
-  wrong particles — [#410](https://github.com/senyaak/pigs-of-worldwar/issues/410).
 - `[gap]` **A burst's puffs are all drawn one grey.** `[exe]` The K and L spawner
   0x48C860 takes its colour from the row, `param(base+6..8)`; only the I and J
   spawner 0x48C160 hard-codes the 0x4210 grey (0x48c35d) (`effects/burst.md`).
