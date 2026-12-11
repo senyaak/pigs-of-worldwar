@@ -295,6 +295,18 @@ real control path breaks. The keyboard is just one more thing that calls
 acting pig actually is, so movement specs assert on the world rather than on
 the HUD's description of it.
 
+**`pow.give()` hands a skill over; it does not take it in hand.** The
+console's `give(skill, amount = 5)` (`src/renderer/src/ui/battle/console.ts`)
+puts the skill in the acting pig's kit, writes it straight into the pig's
+`holding`, and re-seats the battle on the pig (`updateHud` →
+`battle.focus`: the camera and the marker). `pow.debug.holding()` reads the
+skill at once, but nothing a player's take does has happened: what opens
+on taking a skill — the homing missile's targeting view, for one — stays
+shut. A spec that needs the skill IN HAND (its view, its presses) gives it,
+empties the hand through the menu (`tap(page, 'skills')` twice: cancelling
+puts the weapon away), then takes it the player's way with `chooseSkill`
+from `e2e/controller.ts` (`e2e/002/homing-view.spec.ts`).
+
 ## Native dialogs are undrivable
 
 Playwright cannot operate OS file pickers. Every flow that opens one must have
