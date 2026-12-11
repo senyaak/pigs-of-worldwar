@@ -51,6 +51,22 @@ import { reportFailure } from '../failures/report'
 import { createPigLines } from './pigLines'
 import type { PigLine, PigLineGates } from './pigLines'
 
+/**
+ * How loud a pig line is played, on the exe's scale where 100 is nominal: the
+ * builder's sixth argument (`speech/pig-line-placing.md`), kept on the line's
+ * slot as its base volume (0x43D462) and played as volume / 100 like every
+ * other sound here. All four callers pass 100 (0x469439, 0x469491, 0x46F936,
+ * 0x47252A)…
+ */
+export const LINE_VOLUME = 100
+/**
+ * …but for the TURN's opening line of a pig inside a vehicle or a building,
+ * `[pig+0x2EC]` 3 or 4, which passes 50 (0x4724FE, 0x47255B; `speech/pigs.md`,
+ * `anim/idle.md`). Which it is is audio/pigNoise.ts's to say, beside the
+ * poisoned pig's P_SICK that the same test makes quieter.
+ */
+export const SHELTERED_TURN_VOLUME = 50
+
 /** What a pig speaks where nothing says otherwise — the British row. */
 const DEFAULT_LANGUAGE = SKIN_SPEECH[0]
 /** Six variants a category, five categories — the shipped layout. */
@@ -111,6 +127,12 @@ export const VOICES = 9
  */
 export const voiceFor = (identity: number): number => (Math.max(0, identity) % VOICES) + 1
 
+/** One line asked for and not refused: its file and its volume. */
+export interface PigSaid {
+  file: string
+  volume: number
+}
+
 export interface PigVoice {
   /** Say this pig's next firing line — a shot's or a swing's, the one
    * rotation. `pig` is who says it, `voice` its own 1..9 (the battle carries
@@ -123,8 +145,11 @@ export interface PigVoice {
    * controller before it gets here (`cmp eax,2` at 0x4724e5): the local human's
    * pig gets a plain grunt instead, which is the bank's business rather than
    * the voice's (audio/battleSound.ts).
+   *
+   * `volume` is `LINE_VOLUME`, or `SHELTERED_TURN_VOLUME` for a pig inside a
+   * vehicle or a building (audio/pigNoise.ts, `turnNoise`).
    */
-  turn(pig: PigId, voice: number, health: number, language?: string): void
+  turn(pig: PigId, voice: number, health: number, volume: number, language?: string): void
   /** …and the DEATH line, spoken as the dying clip starts (the `dying`
    * event, lib/game/corpses.ts) — never at the blow, and never for a
    * drowned or a poisoned pig, whose noise is the gurgle or P_SICK
@@ -135,6 +160,8 @@ export interface PigVoice {
   rotations(pig: PigId): VoiceRotations
   /** Every file played, in order: the only way a spec can hear this. */
   spoken(): string[]
+  /** …and each with the volume it was asked at. */
+  said(): PigSaid[]
   /** Whether a line is still going. The SHOT waits for it (lib/game/shot.ts). */
   saying(): boolean
   /** The pig with a line of its own still going, at most one — the exe's
@@ -185,7 +212,7 @@ export function createPigVoice(
   gates: PigLineGates
 ): PigVoice {
   const buffers = new Map<string, AudioBuffer | null>()
-  const heard: string[] = []
+  const heard: PigSaid[] = []
   /** `[slot+4..+6]`, one set a PIG: the turn's over two, the attack's and the
    * death's over twelve. Three counters, because the exe keeps them in three
    * bytes: a shot must not step a turn's line on. */
@@ -226,7 +253,7 @@ export function createPigVoice(
     if (going) going.stop()
   }
 
-  const start = (path: string, line: PigLine): void => {
+  const start = (path: string, volume: number, line: PigLine): void => {
     // Cut while its file loaded: a newer line has the manager now.
     if (!lines.current(line)) return
     const ctx = context()
@@ -239,7 +266,10 @@ export function createPigVoice(
     wakeAudio()
     const playing = ctx.createBufferSource()
     playing.buffer = buffer
-    playing.connect(speechOut() ?? ctx.destination)
+    // The line's base volume, on the scale every cue here uses (audio/battle.ts).
+    const loudness = ctx.createGain()
+    loudness.gain.value = volume / 100
+    playing.connect(loudness).connect(speechOut() ?? ctx.destination)
     playing.onended = (): void => {
       sounding.delete(line)
       lines.end(line)
@@ -276,32 +306,33 @@ export function createPigVoice(
    * exe's four callers reads what 0x43AF70 returns (`speech/line-handle.md`,
    * 0x469449, 0x4694A1, 0x46F94C, 0x472570).
    */
-  const speak = (path: string, pig: PigId): void => {
+  const speak = (path: string, pig: PigId, volume: number): void => {
     const asked = lines.ask(pig)
     if (!asked) return
     if (asked.cut) cut(asked.cut)
-    heard.push(path)
+    heard.push({ file: path, volume })
     const { line } = asked
-    if (buffers.has(path)) start(path, line)
-    else void load(path).then(() => start(path, line))
+    if (buffers.has(path)) start(path, volume, line)
+    else void load(path).then(() => start(path, volume, line))
   }
 
   return {
     fire(pig, voice, language = DEFAULT_LANGUAGE) {
       if (disposed) return
-      speak(voiceFile(voice, step(pig, Rotation.Fire), FIRE_CATEGORY, language), pig)
+      speak(voiceFile(voice, step(pig, Rotation.Fire), FIRE_CATEGORY, language), pig, LINE_VOLUME)
     },
-    turn(pig, voice, health, language = DEFAULT_LANGUAGE) {
+    turn(pig, voice, health, volume, language = DEFAULT_LANGUAGE) {
       if (disposed) return
       const band = health > TURN_HEALTHY ? 0 : health > TURN_HURT ? 2 : 4
-      speak(voiceFile(voice, step(pig, Rotation.Turn) + band, TURN_CATEGORY, language), pig)
+      speak(voiceFile(voice, step(pig, Rotation.Turn) + band, TURN_CATEGORY, language), pig, volume)
     },
     death(pig, voice, language = DEFAULT_LANGUAGE) {
       if (disposed) return
-      speak(voiceFile(voice, step(pig, Rotation.Death), DEATH_CATEGORY, language), pig)
+      speak(voiceFile(voice, step(pig, Rotation.Death), DEATH_CATEGORY, language), pig, LINE_VOLUME)
     },
     rotations: (pig) => ({ ...rotationsOf(pig) }),
-    spoken: () => [...heard],
+    spoken: () => heard.map((said) => said.file),
+    said: () => heard.map((said) => ({ ...said })),
     saying: () => lines.speaker() !== null,
     speakers: () => {
       const pig = lines.speaker()

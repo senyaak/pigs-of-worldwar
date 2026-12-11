@@ -35,8 +35,9 @@ const CHASE_DELAY = 0.5
  * the original — under a note that moving it was play's call, the whole feel
  * hanging off it. Play called it (2026-08-28), screenshot in hand: "в
  * оригинале камера чуть больше показывает — толи фов больше, толи дальше от
- * свина." The FOV is 45° in both (scale/notes.md, π/4); the distance was the
- * whole difference.
+ * свина." Both, as it turned out: the distance was the bigger part, and the
+ * view is 53.13° tall in the original against the remake's 45° of then
+ * (`library/projection.md`, three/fieldOfView.ts).
  */
 const CHASE_RANGE = 3072
 /** `elevationOf(768)`, written out because the helper is declared below. */
@@ -532,7 +533,7 @@ const FLIGHT_ROOM_RATE = 4
  * (above) climbs a sixth a frame toward a THIRD of the flight's height, and
  * the camera itself rides 17.6° above the flight, so a high, fast shot — the
  * rocket at 500 a frame, a lob thrown steep — climbs straight out of the top
- * of a 45° frame while the lens is still looking at the ground under it.
+ * of the 53° frame while the lens is still looking at the ground under it.
  * Nothing in mode 0x0D bounds that (its only vertical limits are the
  * elevation spring's own and the map's ±12288), so this is the remake's rule
  * over the exe's: the aim point is lifted (or lowered) just enough that the
