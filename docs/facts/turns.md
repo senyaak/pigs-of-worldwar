@@ -87,11 +87,24 @@
   `damage/dying-body.md` (0x46F62B); `BEAT_QUIET_FRAMES` in
   `lib/game/aftermath.ts`, `WALK_AWAY_QUIET`, `DEATH_QUIET`. `[exe]`
 
-- `[gap]` **The map script's crate and medal commands also hold the clock**
-  until their crate lands (0x4A7A5F, 0x4A7CB1, lowered at 0x466421 and
-  0x46651C, `turns/clock-hold.md`). The remake does not model that hold: the
-  beat after a break no longer stops the clock on its own. It waits for
-  [#533](https://github.com/senyaak/pigs-of-worldwar/issues/533).
+- **A map script's crate or medal holds the clock until that crate is down.**
+  When a pig reaching its drop point makes a crate or a medal, the clock
+  stops; it runs again when that crate lands, or the moment anything touches
+  it — a pig walking into it, a full one included, or a round meeting it on
+  the way down — whoever stopped the clock meanwhile, and only once. A crate
+  any other command makes holds nothing. A door clip that ends while such a
+  crate is still coming down starts the clock again from the clip's end: the
+  door's clip ends in a shot of 60 or 61, which lets the hold go like a
+  mine's. `turns/clock-hold.md` § `[game+0x4D8]` and § The door button,
+  `script/move-to-objective.md` (0x4A7A5F, 0x4A7CB1 raise it with the
+  pickup's own flag; 0x466421, the landing, and 0x46651C, any touch, lower
+  both; 0x47361D → 0x479FAF, the door's shot); `lib/game/crateClock.ts`,
+  `lib/game/battle/doors.ts`; `unit/crateHoldsClock.spec.ts`,
+  `unit/doorway.spec.ts`. `[exe]` Today the drop point's crate appears at the
+  pig's feet and is taken at once, so the stop is over within the step; the
+  wait and the canopy that make it last are
+  [#743](https://github.com/senyaak/pigs-of-worldwar/issues/743)'s
+  ([objectives.md](objectives.md)).
 
 - **A computer pig that keeps passing is handed crates.** Every pig counts
   the turns in a row it ended with 65 SKIP TURN; any other skill used puts the

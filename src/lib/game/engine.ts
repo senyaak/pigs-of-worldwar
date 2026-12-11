@@ -423,6 +423,9 @@ export function createEngine(parts: EngineParts): Engine {
       // art — the canopy coming off is the scene's half of the same event.
       crateLanded: ({ id, at }) => {
         obstacles.restore(id)
+        // …and its landing slot lets go of the turn clock an arrival's crate
+        // holds (0x466421, lib/game/crateClock.ts).
+        scenery.touched(id)
         // A crate arriving kicks something up. Play named it — "там ещё эффект
         // от падения" — and this is the remake's own: nothing has been read that
         // spawns an effect for a placed object. It takes row 0's SMOKE and not
@@ -802,6 +805,8 @@ export function createEngine(parts: EngineParts): Engine {
       }),
     touched: (id) => {
       airDrops.touched(id)
+      // The contact slot's head, for any toucher (0x46651C).
+      scenery.touched(id)
     }
   }
   /** …and what a GRENADE does, which is a parabola rather than a line. */

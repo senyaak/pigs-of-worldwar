@@ -14,9 +14,10 @@ import {
   heightOnLeaving,
   wedgeOnLeaving
 } from '../doorway'
-import { BUILDING_DOOR } from '../boardArm'
+import { BUILDING_DOOR, VEHICLE_DOOR } from '../boardArm'
 import type { Pig } from '../game'
 import type { Building } from '../indoors'
+import type { MountClass } from '../mounts'
 import type { DoorSkill } from '../orders'
 import { copyLocomotion, createLocomotion } from '../locomotion'
 import { setWedge } from '../wedge'
@@ -24,6 +25,30 @@ import { withPigs } from '../obstacles'
 import { outByDeath } from './bodies'
 import type { BattleCore } from './core'
 import { footingAt } from './handover'
+
+/** The door's skill for a mount of this class: 60 VEHICLE INOUT or 61
+ * BUILDING INOUT, the one the door button puts in hand (0x492F6C..0x492F84). */
+const doorSkillOf = (mount: MountClass): DoorSkill => (mount === 'vehicle' ? VEHICLE_DOOR : BUILDING_DOOR)
+
+/**
+ * **THE DOOR'S CLIP ENDS IN A SHOT.** At the clip's end the pig update calls
+ * `Pig::Shoot` with the door's skill in hand (0x473638 → 0x47361D), and both
+ * records carry neither a wait nor "watch the hurt", so its head lets the turn
+ * clock go (0x479FAF) — before the toggle puts the pig in or out
+ * (`turns/clock-hold.md` § The door button). Nothing else listens; the hold
+ * only matters when something else raised it, such as a map script's crate
+ * still coming down (lib/game/crateClock.ts).
+ */
+const doorShot = (core: BattleCore, acting: Pig): void => {
+  const { state } = core
+  const skill = state.doorSkill
+  state.doorSkill = null
+  if (skill === null) {
+    console.warn(`doors: pig ${acting.id} finished a door clip with no door skill in hand`)
+    return
+  }
+  core.emit({ kind: 'shot', pig: acting.id, skill })
+}
 
 /** The door key, and a climb or a leap finishing; true when the door has the frame. */
 export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
@@ -61,6 +86,7 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
     // straight on the first marker for one (0x46A24A, 0x469F43).
     const inTheAir = state.loco.airborne !== null
     state.climbing = acting
+    state.doorSkill = doorSkillOf(doorway.mount)
     state.doorstep = copyLocomotion(state.loco)
     state.carry = carryIn(doorway, state.loco, clipSeconds(core.clips[INOUT_CLIP]), inTheAir)
     anim.playOnce(acting, INOUT_CLIP, inTheAir ? DOOR_FROM : 0)
@@ -102,6 +128,7 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
       const to = { x, y: clearHeight(query.height(x, z), way, x, z), z }
       state.carry = carryOut(state.loco, to, clipSeconds(core.clips[INOUT_CLIP]))
       state.leaving = { pig: acting, mount: within.mount }
+      state.doorSkill = doorSkillOf(within.mount)
       anim.playOnce(acting, INOUT_CLIP, DOOR_FROM)
       return true
     }
@@ -121,6 +148,7 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
   if (state.climbing === acting && !anim.animating(acting)) {
     state.climbing = null
     state.carry = null
+    doorShot(core, acting)
     // …and the footing he climbed FROM goes in with him, to be handed back at
     // the door — not the one the glide ended on, which is the middle of a box.
     // The computer's climb goes into the mount it named (`goIn`).
@@ -146,6 +174,7 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
     const { mount } = state.leaving
     state.leaving = null
     state.carry = null
+    doorShot(core, acting)
     const { x, z, heading } = state.loco
     const ground = query.height(x, z)
     const y = heightOnLeaving(mount, ground, state.loco.y)

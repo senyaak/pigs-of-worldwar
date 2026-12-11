@@ -16,6 +16,7 @@ import { pickupsOf, reached, worthOf } from './pickups'
 import type { Pickup } from './pickups'
 import { createScript } from './script'
 import { HELD_LIFT, createCrateTurn } from './crateTurn'
+import { createCrateClock } from './crateClock'
 import { DROP_HEIGHT } from './parachute'
 import { CRATE_RECORDS, SARGE_DROP_LINES, crateFields, crateRecord } from './scriptDrop'
 import type { ScriptDrop } from './scriptDrop'
@@ -167,6 +168,13 @@ export interface Scenery {
    * ground and the pig whose turn it is, it runs (lib/game/moveObjective.ts).
    */
   moved(pig: Pig, record: number): void
+  /**
+   * A pickup has LANDED, or a body has touched it: its two contact slots, the
+   * landing (+0x50) and any toucher (+0x54). A crate an arrival made lets the
+   * turn clock go there, once (0x466421, 0x46651C; lib/game/crateClock.ts).
+   * Collecting one is such a touch, and `collect` says so itself.
+   */
+  touched(id: number): void
   /** Take a broken record off the map and out of the collision world. */
   remove(id: number): void
   /** Where a record rests, or null if the map carries no such object. */
@@ -231,6 +239,9 @@ export function createScenery(
   const tiles = new Map<Pig['id'], { tx: number; tz: number }>()
   /** The made pickups waiting for the crate turn (lib/game/crateTurn.ts). */
   const turn = createCrateTurn()
+  /** The made pickups holding the turn clock until they are down
+   * (lib/game/crateClock.ts). */
+  const clock = createCrateClock()
 
   /**
    * A pickup the script has just MADE (lib/game/scriptDrop.ts) when record
@@ -249,7 +260,7 @@ export function createScenery(
    * 0x4AA2CE and 0x4AA5DB, `script/notes.md`; the arrival's 0x4A7C82,
    * `script/move-to-objective.md`).
    */
-  const make = (drop: ScriptDrop, by: number, held: boolean): void => {
+  const make = (drop: ScriptDrop, by: number, held: boolean): MapObject['id'] => {
     const record = crateRecord(drop, nextId++, groundAt(drop.x, drop.z))
     const place = restingPlaceOf(record)
     places.set(record.id, place)
@@ -262,8 +273,14 @@ export function createScenery(
       // Not drawn (`[obj+0x30]` = 0, 0x464559) until 0x466010 draws it again.
       emit({ kind: 'shown', id: record.id, visible: false })
     }
-    if (speaking()) return
-    emit({ kind: 'sergeant', section: drop.section, line: 1 + Math.floor(roll() * SARGE_DROP_LINES) })
+    if (!speaking()) emit({ kind: 'sergeant', section: drop.section, line: 1 + Math.floor(roll() * SARGE_DROP_LINES) })
+    return record.id
+  }
+
+  /** The pickup's contact slots: the hold its arrival raised is let go, once
+   * (0x466413..0x466421, 0x46650E..0x46651C). */
+  const touched = (id: number): void => {
+    if (clock.letGo(id)) emit({ kind: 'crateFreedClock', id })
   }
 
   /** A pig has just walked this one out of `pickups`. */
@@ -354,13 +371,20 @@ export function createScenery(
     // …and only down on the ground (0x4A78B4).
     if (!downOn(pig.position.y, groundAt(pig.position.x, pig.position.z))) return
     const made = script.arrive(record, pig.position.x, pig.position.z)
-    if (made) make(made, record, false)
+    if (!made) return
+    const id = make(made, record, false)
+    // exe: script/move-to-objective.md, 0x4A7A5F/0x4A7A66 and 0x4A7CB1/0x4A7CB8
+    // — after the crate or the medal, the arm raises the game's clock hold and
+    // the pickup's own flag beside it: the clock stands until it is down.
+    clock.hold(id)
+    emit({ kind: 'crateHeldClock', id })
   }
 
   return {
     obstacles,
     objects,
     moved,
+    touched,
     absent: (id) => script.absent(id),
     waiting: () => script.waiting(),
     remaining: () => pickups.filter((one) => !script.absent(one.id) && !turn.held(one.id)),
@@ -431,6 +455,10 @@ export function createScenery(
         // physics (0x464553), for the crate turn.
         if (turn.held(pickup.id)) continue
         if (!reached(pickup, pig.position.x, pig.position.z)) continue
+        // The pig touches it: the contact slot's head lets the clock go before
+        // it asks anything else — what the crate is, whether the kit is full
+        // (0x46650E..0x46651C, `objects/vehicle-touch.md`).
+        touched(pickup.id)
         // **A PROMOTION POINT IS NOT A CRATE.** It never reaches the pig's
         // inventory, it cannot be refused, and what it is worth is not in the
         // record — the ten live ones all read the same (lib/game/obstacles.ts):
