@@ -36,7 +36,7 @@ import { parsePog } from '../../src/lib/formats/pog'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { HEIGHT_SCALE, TerrainQuery } from '../../src/lib/game/terrain'
 import { boxOf, isSolid } from '../../src/lib/game/obstacles'
-import { isRamp } from '../../src/lib/game/ramps'
+import { isTilted } from '../../src/lib/game/ramps'
 import {
   crossedBy,
   crossedTowards,
@@ -144,7 +144,7 @@ test('a RAMP is never in the way, and only what COVERS the pig fades', () => {
   // (lib/game/ramps.ts), so a pig on its LOW end has its middle well below the
   // box's top and a camera behind and above looks down THROUGH the slab to reach
   // it. What you stand on is never between you and anything.
-  const ramps = CAMP.filter((one) => isRamp(one.name) && isSolid(one))
+  const ramps = CAMP.filter((one) => isTilted(one) && isSolid(one))
   expect(ramps.length, 'CAMP carries ramps').toBeGreaterThan(0)
   const blockers = sightBlockers(CAMP)
   for (const ramp of ramps) {

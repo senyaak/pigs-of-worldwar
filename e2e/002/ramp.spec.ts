@@ -1,19 +1,19 @@
-// PHASE 002 — the BRIDGE and STEP pieces: the tilt nothing in the record asks
-// for, and walking on them.
+// PHASE 002 — the BRIDGE, RAMP, STEP and ROOF pieces: the tilt the exe gives
+// them, and walking on them.
 //
 // Pure, all but the last one: the shipped CAMP and ISLAND files, read through
 // the readers, with the same composition `three/props.ts` builds — the yaw about
-// the vertical, outside a −45° turn about the model's own z (lib/game/ramps.ts).
+// the vertical, outside the piece's own turn about its z (lib/game/ramps.ts).
 // The last test drives the APP, because the bug it is about was fixed purely
 // once already and came back through a second place that builds the same state.
 //
-// What it pins is the MEASUREMENT the rules rest on, because the exe puts none
-// of these in its collision world and applies no tilt on any path read so far:
-// which of the nine bodiless models are drawn lying down (their own collision
-// box says, and it is not close), that tilted, CAMP's second bridge and
-// ISLAND's twelve ramps land on their decks and on the ground to the unit, and
-// that a pig then walks the whole of both bridges — up 1024 of ramp, over a
-// ditch, over water, and into the gap the tutorial says to jump.
+// The tilt is the exe's (objects/ramps.md, 0x4AA99A, 0x4AAD65): the piece's
+// kind picks it and its box's rise over run is the angle. What this pins
+// against the shipped files is that the art, turned so, fills its record's
+// box; that CAMP's second bridge and ISLAND's twelve ramps land on their decks
+// and on the ground to the unit; and that a pig walks the whole of both
+// bridges — up 1024 of ramp, over a ditch, over water, and into the gap the
+// tutorial says to jump.
 
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -21,7 +21,7 @@ import path from 'node:path'
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
 import { beginTurn, debugState, hold, hud, releaseAll, skipTurn, tap, warp } from '../controller'
-import { BOX_UNIT, modelRotationY, parsePog } from '../../src/lib/formats/pog'
+import { modelRotationY, parsePog } from '../../src/lib/formats/pog'
 import type { MapObject } from '../../src/lib/formats/pog'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseModel } from '../../src/lib/formats/model'
@@ -29,7 +29,7 @@ import { parsePmg } from '../../src/lib/formats/pmg'
 import { STEP_SECONDS } from '../../src/lib/game/engine'
 import { createLocomotion, inWater, updateLocomotion } from '../../src/lib/game/locomotion'
 import { ObstacleField, PIG_HOLD } from '../../src/lib/game/obstacles'
-import { RAMP_TILT, isRamp } from '../../src/lib/game/ramps'
+import { isTilted, tiltRadians } from '../../src/lib/game/ramps'
 import { MODEL_SCALE } from '../../src/lib/game/scale'
 import { HEIGHT_SCALE, TerrainQuery } from '../../src/lib/game/terrain'
 import { openBattle } from '../load'
@@ -58,10 +58,11 @@ function vertices(map: string, name: string): number[][] {
  * the POG and the PMG share) against world x and z.
  *
  * The transform is `props.ts`'s: position, then the yaw about the vertical,
- * then the ramp's own tilt inside it, then MODEL_SCALE.
+ * then the piece's own tilt inside it, then MODEL_SCALE.
  */
 function placed(object: MapObject, model: number[][]): { x: number; z: number; elevation: number }[] {
-  const tilt = isRamp(object.name) ? RAMP_TILT : 0
+  // Game space is Y-down: the turn that lifts the art's +x is negative here.
+  const tilt = -tiltRadians(object)
   const phi = modelRotationY(object.yaw)
   return model.map(([mx, my, mz]) => {
     // About the model's own z: (x, y) → (x cos − y sin, x sin + y cos).
@@ -101,13 +102,14 @@ const PLACED = 16
  */
 const near = (a: number, b: number, slack: number): boolean => Math.abs(a - b) <= slack
 
-test("the record's own collision box says which art is drawn lying down", () => {
-  // The witness the rule rests on. Fields 8-10 are the collider's extents, in
-  // the order (z, y, x) and counts of BOX_UNIT (formats/pog.ts), and the exe
-  // reads them at 0x4a6236 — so the box is the game's own statement about how
-  // big the piece is. For every one of the nine shape-1 models it matches ONE
-  // orientation of the art and misses the other by about 360 units.
-  const check = (map: string, name: string, ramp: boolean): void => {
+test("each tilted piece is drawn at its box's own angle, and fills that box", () => {
+  // exe: objects/ramps.md § Which pieces, and how far — the kind test
+  // 0x4AA9A0..0x4AA9A8 tilts BRID2_S and the six building-set pieces, and
+  // 0x4AAD65 turns each by atan2(field 9, field 10) in whole 4096ths: 512 (45°)
+  // on the ramps and steps, 302 (26.54°) on the roofs. BRIDGE_S and D_BRID are
+  // not turned. Turned so, the art's height is its record's box height within
+  // the art's own few units of noise (the table's "art as drawn" column).
+  const check = (map: string, name: string, tilted: boolean): void => {
     const record = parsePog(mapFile(`${map}.POG`)).find((one) => one.name === name)
     expect(record, `${name} on ${map}`).toBeDefined()
     const model = vertices(map, name)
@@ -122,19 +124,12 @@ test("the record's own collision box says which art is drawn lying down", () => 
         return (hi - lo) * MODEL_SCALE
       })
     }
-    // The HEIGHT is what decides, because a 45° turn is what moves it most:
-    // the box's y extent lands on the drawn orientation within the art's own
-    // few units of noise, and 300 or more off the other one. (The x and z
-    // extents agree, but a collider is not the art — a tree's box is its
-    // trunk — so they are allowed their slack and this is not.)
-    const flat = Math.abs(at(0)[1] - record!.box.y)
-    const tilted = Math.abs(at(RAMP_TILT)[1] - record!.box.y)
-    const [near_, far] = ramp ? [tilted, flat] : [flat, tilted]
-    expect(isRamp(name), `${name} is in the family`).toBe(ramp)
-    expect(near_, `${name}: ${near_} off as drawn`).toBeLessThanOrEqual(ART)
-    // …and the other way round it is out by more than a whole BOX_UNIT: 105
-    // at the closest (BRR02PPP), 297 at the furthest.
-    expect(far, `${name}: only ${far} off the other way`).toBeGreaterThan(BOX_UNIT)
+    expect(isTilted(record!), `${name} is of a tilted kind`).toBe(tilted)
+    // The HEIGHT is what the turn moves most; a collider is not the art — a
+    // tree's box is its trunk — so x and z are allowed their slack and this is
+    // not.
+    const drawn = Math.abs(at(-tiltRadians(record!))[1] - record!.box.y)
+    expect(drawn, `${name}: ${drawn} off as drawn`).toBeLessThanOrEqual(ART)
   }
   check('CAMP', 'BRID2_S', true)
   check('ICEFLOW', 'M1S_ST01', true)
@@ -142,16 +137,16 @@ test("the record's own collision box says which art is drawn lying down", () => 
   check('RUMBLE', 'BRR02PPP', true)
   check('CAMP', 'BRIDGE_S', false)
   check('MASHED', 'D_BRID', false)
-  // The three long ones are ARCH bridges, deck at the origin and the arch
-  // hanging below — which is why their art is off its own centre without
-  // being tilted, and why the centre alone is not the test.
-  check('MASHED', 'STR06PPP', false)
-  check('BAY', 'W1R06PPP', false)
-  check('ICEFLOW', 'SNR05PPP', false)
+  // The three roofs of the ST, W1 and SN building sets, at 26.54°.
+  check('MASHED', 'STR06PPP', true)
+  check('BAY', 'W1R06PPP', true)
+  check('ICEFLOW', 'SNR05PPP', true)
 
-  // The turn is half a right angle exactly: the art is 1451 model units
-  // across and 1451/√2 is the 725 that halves to the box's 512.
-  const origin = { name: 'BRID2_S', yaw: 0, x: 0, y: 0, z: 0 } as MapObject
+  // The ramp's turn is half a right angle: the art is 1451 model units across
+  // and 1451/√2 is the 725 that halves to the box's 512, centred on the
+  // record's own place.
+  const record = parsePog(mapFile('CAMP.POG')).find((one) => one.name === 'BRID2_S')!
+  const origin = { ...record, yaw: 0, x: 0, y: 0, z: 0 }
   const tilted = span(placed(origin, vertices('CAMP', 'BRID2_S')).map((p) => p.elevation))
   expect(near((tilted.lo + tilted.hi) / 2, 0, ART)).toBe(true)
   expect(near(tilted.hi - tilted.lo, 512, ART)).toBe(true)
@@ -248,8 +243,8 @@ test('a pig walks up the ramp and onto the deck', () => {
 
 test("CAMP's first bridge is walked over, and the gap in it is not", () => {
   // The bridge the tutorial says JUMP THE GAP at. Its abutments are `BRIDGE_S`
-  // — flat-topped, bodiless, and walkable by the same rule the ramps are
-  // (lib/game/ramps.ts, `isWalkway`) — and there is a 512 hole between its two
+  // — flat-topped, untilted (0x4AA9AA), and walkable by the same stand-in the
+  // ramps are (lib/game/ramps.ts, `isWalkway`) — and there is a 512 hole between its two
   // deck sections that no piece covers at all.
   const CAMP = parsePog(mapFile('CAMP.POG'))
   const query = new TerrainQuery(parsePmg(mapFile('CAMP.PMG')))
