@@ -14,6 +14,7 @@ import type { MountArt } from '../mountArt'
 import type { AirshipArt } from '../airshipArt'
 import type { DropInArt } from '../dropIn'
 import type { EffectArt } from '../effects'
+import type { Faces } from '../faces'
 import type { GrenadeArt } from '../grenades'
 import type { BulletArt } from '../shots'
 import type { MissileTrails } from '../missileTrails'
@@ -53,6 +54,8 @@ export interface SceneCore {
   props: MapProps
   blockers: Obstacle[]
   squad: Squad
+  /** Every pig's face (three/faces.ts). */
+  faces: Faces
   dropInArt: DropInArt
   marker: ActiveMarker
   chase: Chase

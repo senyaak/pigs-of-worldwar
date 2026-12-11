@@ -131,7 +131,15 @@ export function createDropIn(
         // else, because the renderer will not let the walking cut it short.
         furl(arrival)
         emit({ kind: 'clip', pig: arrival.pig.id, index: ANIM.LAND, once: true })
-        emit({ kind: 'dropLanded', pig: arrival.pig.id })
+        // Which routine ends it is the landscape callback's pick: the water's
+        // 0x471BE0 where `IsInWater` agrees, else 0x4717D0 (0x477186,
+        // parachute/notes.md § Landing).
+        emit({
+          kind: 'dropLanded',
+          pig: arrival.pig.id,
+          surface: query.tileType(x, z),
+          wet: query.isWater(x, z)
+        })
         arrival.done = true
       }
       return busy

@@ -335,7 +335,9 @@ export interface AiOracles {
    * **The map's cells** as the computer's choosers read them
    * (lib/game/mapCells.ts): each tile's flag byte and stored height. The lob's
    * spot and the high ground look round a point tile by tile
-   * (`ai/walk-choice.md` § The shot's spots).
+   * (`ai/walk-choice.md` § The shot's spots). The flag byte is the live one:
+   * a mine that has gone off is open ground (lib/game/aiGround.ts,
+   * `liveFlags`; `ai/path-search.md` § A mine that has gone off, 0x4A6F82).
    */
   cells(): MapCells
   /**

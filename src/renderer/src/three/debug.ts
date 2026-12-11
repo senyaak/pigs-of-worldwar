@@ -14,6 +14,7 @@ import type * as THREE from 'three'
 import type { Game, Pig } from '../../../lib/game/game'
 import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
+import type { EyesFile, MouthFile } from '../../../lib/game/face/art'
 import type { PigPlate } from '../contracts/overlay'
 import type { TerrainQuery } from '../../../lib/game/terrain'
 import { controller } from '../input/controller'
@@ -291,6 +292,15 @@ export interface DebugParts {
   /** …and EVERY pig's, the same way: what a puff born inside a body is read
    * against (e2e/002/hurt-smoke.spec.ts). */
   paintPigs: (live: boolean) => void
+  /** Where a pig's HEAD bone is drawn, world space, where a lens stands
+   * (`lensFrom`); null for a pig no soldier was built for. */
+  headAt: (id: number) => { x: number; y: number; z: number } | null
+  /** Every face roll from now on comes out this, or the stream again on null
+   * (three/faces.ts, `pin`). */
+  pinFaceRolls: (roll: number | null) => void
+  /** Draw a pig's face in these files until the next frame, or its rolled one
+   * again (three/faces.ts, `paint`). */
+  paintFace: (id: number, eyes?: EyesFile, mouth?: MouthFile) => void
   /** The weapon in the acting pig's hand, off the DRAWN node (three/heldWeapon.ts):
    * the model's name, the centre and radius of its bounds, world space, and the
    * bone it hangs off. Null when the hand is empty. */
@@ -668,6 +678,9 @@ export function exposeBattleDebug(parts: DebugParts): void {
       paintHull: (id: number, live: boolean) => parts.paintHull(id, live),
       paintActing: (live: boolean) => parts.paintActing(live),
       paintPigs: (live: boolean) => parts.paintPigs(live),
+      headAt: (id) => parts.headAt(id),
+      pinFaceRolls: (roll) => parts.pinFaceRolls(roll),
+      paintFace: (id, eyes, mouth) => parts.paintFace(id, eyes, mouth),
       /** What is in the acting pig's hand, read off the node the scene draws:
        * `rocklau` for the rocket, `grenlau` for the grenade launcher
        * (lib/game/weapons.ts). */

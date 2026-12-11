@@ -265,7 +265,7 @@ test('a press lets go once the pack has armed — and not before', { tag: '@noda
   expect(pig.position.y).toBeCloseTo(0, 9)
   expect(events).toContainEqual({ kind: 'dropCut', pig: pig.id })
   expect(events).toContainEqual({ kind: 'clip', pig: pig.id, index: ANIM.LAND, once: true })
-  expect(events).toContainEqual({ kind: 'dropLanded', pig: pig.id })
+  expect(events).toContainEqual(expect.objectContaining({ kind: 'dropLanded', pig: pig.id, wet: false }))
   expect(jetpack.holds(pig)).toBe(false)
   // exe: weapons/jetpack-let-go.md, 0x477241 → 0x4717D0 — on dry ground, and
   // the battle is told the pilot is down with its turn (lib/game/battle/wade.ts).
