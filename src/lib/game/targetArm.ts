@@ -22,10 +22,11 @@
 //    skill −1, so no lob's spot and no healing advance; the advance goes to the
 //    record's `+8`, the target itself; the walk that gets there turns the pig
 //    to face the target (0x447D57..0x447D5F, 0x448860 handed 0);
-// 3. its −1 — there, no point, or no path — re-thinks: with 0x80 when
-//    `[ai+0x4F8]` is set (0x4448DB..0x4448F7), which the brain does not keep
-//    yet (#681; never set on the PC), otherwise `[ai+0x47C]` = 0, so a shot
-//    may walk again, and a re-think with `AGAIN_MASK` (0x444901..0x444913);
+// 3. its −1 — there, no point, or no path — re-thinks: with `[ai+0x4F8]` set,
+//    the map script's point taken (never on the PC), the byte cleared and the
+//    buildings alone, 0x80 (0x4448DB..0x4448F7; lib/game/scriptPoint.ts);
+//    otherwise `[ai+0x47C]` = 0, so a shot may walk again, and a re-think
+//    with `AGAIN_MASK` (0x444901..0x444913);
 // 4. any other answer of the walk is handed back: 0 while it walks. The arm
 //    never answers −2.
 //
@@ -33,11 +34,9 @@
 // Carrying it out is the brain's (lib/game/grunt.ts).
 
 import type { AiWorld, Seen } from './ai'
-import type { Fallback } from './fallbackSpot'
 import { NO_SKILL } from './lister'
-import type { Order } from './orders'
 import { shotWalk } from './shotWalk'
-import type { ShotMemory } from './shotWalk'
+import type { ShotMemory, ShotWalk } from './shotWalk'
 
 /** The scorer's price of a kind-0x10000 record: a flat 10000, whatever the
  * record (0x443E1C..0x443E21 → 0x443F5F). Kept while the list has room. */
@@ -53,10 +52,6 @@ export const AGAIN_MASK = 0x2003
  * order, or null for none (no point chosen, or no path to `point`: −1 at
  * once).
  */
-export function targetWalk(
-  world: AiWorld,
-  target: Seen,
-  memory: ShotMemory
-): { order: Order | null; point: { x: number; z: number } | null; fallback: Fallback } {
+export function targetWalk(world: AiWorld, target: Seen, memory: ShotMemory): ShotWalk {
   return shotWalk(world, target, NO_SKILL, memory)
 }
