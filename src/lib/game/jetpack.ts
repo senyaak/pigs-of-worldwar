@@ -547,7 +547,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
     if (wet && pig.holding === SKILL.JETPACK && amountOf(pig.carrying, SKILL.JETPACK) !== 0) bare.delete(pig.id)
     emit({ kind: 'dropCut', pig: pig.id })
     emit({ kind: 'clip', pig: pig.id, index: ANIM.LAND, once: true })
-    emit({ kind: 'dropLanded', pig: pig.id })
+    emit({ kind: 'dropLanded', pig: pig.id, surface: world.query.tileType(x, z), wet })
     emit({ kind: 'pilotLanded', pig: pig.id, wet })
   }
 

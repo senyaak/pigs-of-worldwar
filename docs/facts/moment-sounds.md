@@ -1,8 +1,9 @@
-# The sounds of a skill chosen, a weapon drawn, a promotion point, a break and a grenade's bounce
+# The sounds of a skill chosen, a weapon drawn, a promotion point, a break, a grenade's bounce and a parachute
 
-What the battle plays at five moments: a skill picked out
+What the battle plays at six moments: a skill picked out
 of the menu, the weapon coming out of the holster, a promotion point picked
-up, a thing on the map knocked down, and a grenade bouncing. The read is `anim/moment-sounds.md`
+up, a thing on the map knocked down, a grenade bouncing, and a pig coming
+down under a canopy. The read is `anim/moment-sounds.md`
 in the disasm repo; the numbers are index, volume and pitch, the volume and
 the pitch percentages of nominal. The corpse's own noises are
 [remains.md](remains.md).
@@ -81,3 +82,38 @@ the pitch percentages of nominal. The corpse's own noises are
   come at about 12 a frame, over the gate, so a lying grenade clicks at a
   volume of 2 every six frames until its fuse ends. Spec
   `unit/lobClick.spec.ts`.
+- `[exe]` **The level's opening drop opens in silence.** `StartParachuting`
+  (0x4716C0) plays 53 `P_CHUTE` at 80/100 only when its argument is 1
+  (0x471737, the skip 0x471755, the play 0x471777); the loader's drop-in pass
+  pushes 0 (0x4A67BC, the call 0x4A67CF) and the constructor's arm passes a
+  zeroed `ebx` (0x46703E), so no canopy that opens a level sounds
+  (`anim/moment-sounds.md` § The parachute). `dropOpened` plays nothing,
+  `lib/game/dropIn.ts`. Specs `unit/parachuteSounds.spec.ts` (R1),
+  `e2e/002/parachute.spec.ts`.
+- `[exe]` **The canopy hangs in silence.** Clip 82, which `StartParachuting`
+  puts on for ever (0x471789), has one key-frame row, event 54 at phase 0,
+  whose arm would play 54 `P_CHUTE1` at 50 (0x474962); the clip setter
+  counts a lone phase-0 row as none (0x440EED..0x440EF6) and the pump never
+  reads past the count (0x473427..0x47342F), so the row never fires
+  (`anim/clip-event-sounds.md` § Which rows fire at all). Nothing is wired to
+  clip 82's laps. Spec `unit/parachuteSounds.spec.ts` (R2).
+- `[exe]` **A cut is silent; the ground is what sounds.** The cut 0x4678F0
+  and the FIRE press's blocks that walk the pigs into it (0x490C20,
+  0x491160) reach no play site, and the cut's clip 9 has no rows. The
+  ground's end on dry land is 0x4717D0: 30 `I_PICKUP` at 40/150 (0x4719DC)
+  and `Pig::Footstep(0, 0x3C, 1, 0)` (0x4719E9), the tile's `FT_` over
+  `FT_SAND` at 60, pitch 100 — `Pig::Land`'s own pair. In water (`IsInWater`,
+  the landscape callback 0x477186) it is 0x471BE0, which plays 25 `FT_WATER`
+  at 100/100 (0x470272) and nothing else. `dropLanded` carries the tile's
+  type and `wet`, raised by the drop-in and by 50 JETPACK's let-go canopy
+  alike (`lib/game/dropIn.ts`, `lib/game/jetpack.ts`); `audio/battleAudio.ts`
+  plays `land` and `scuffCues` at `LAND_SCUFF_VOLUME`, or `chuteSplash`
+  (`audio/battle.ts`). Spec `unit/parachuteSounds.spec.ts` (R3).
+- `[gap]` **The get-up's coin-flip fart.** The dry landing's clip 10
+  (`SetAnim(0x0A, 0, 1, 1)` at 0x4717F5) has one row, event 43 at frame 8
+  of 11 (phase 2976), whose arm 0x474432 plays one of `P_FART1..3` half the
+  time (`anim/moment-sounds.md` § …and the ground's cut is the landing,
+  `anim/clip-event-sounds.js`). Clip 10 is every landing's get-up (0x470944),
+  so every jump landing owes it too. The remake rolls that coin for clip 81
+  alone (`strained`, `lib/game/hide.ts`), so no get-up farts yet:
+  [#1098](https://github.com/senyaak/pigs-of-worldwar/issues/1098).

@@ -442,7 +442,18 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       crateSent: () => playCue(bank(), BATTLE_SOUNDS.plane),
       crateChuted: () => playCue(bank(), BATTLE_SOUNDS.chute),
       crateLanded: () => playCue(bank(), BATTLE_SOUNDS.land),
-      dropLanded: () => playCue(bank(), BATTLE_SOUNDS.land),
+      // A canopy's pig down: on dry ground `Pig::Land`'s own pair, I_PICKUP at
+      // 40/150 and the whole-body footstep at 60 (0x4719DC, 0x4719E9); in
+      // water FT_WATER alone (0x470272). The opening, the hanging and the cut
+      // play nothing (`anim/moment-sounds.md` § The parachute).
+      dropLanded: ({ surface, wet }) => {
+        if (wet) {
+          playCue(bank(), BATTLE_SOUNDS.chuteSplash)
+          return
+        }
+        playCue(bank(), BATTLE_SOUNDS.land)
+        for (const cue of scuffCues(surface, LAND_SCUFF_VOLUME)) playCue(bank(), cue)
+      },
       // A flying pig meeting the ground: the thud at its own speed's volume, and
       // on the landscape the whole-body scuff the ground picks (audio/battle.ts).
       thudded: ({ volume, surface }) => {
