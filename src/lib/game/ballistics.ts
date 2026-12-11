@@ -3,7 +3,7 @@
 // A pig pressed into a wall is not simply stopped in the original. Every
 // frame `Pig::UpdateGroundState` (exe VA 0x46fd50) sees it standing inside
 // the wall it eases the pig's friction DOWN and its bounciness UP; the pig
-// update (0x46c8f0) counts those frames, and once there are more than 25 it
+// update (0x46c8f0) counts those frames (lib/game/wedge.ts), and once there are more than 25 it
 // calls `Pig::EjectFromWall` (0x46fbd0): thrown out downhill and up — a mad
 // pig alone turned to face the throw (0x46FCAB) — and fall. Landing on 0.85 bounciness instead of the usual
 // 0.65 is what makes that read as coming off the wall with a bounce rather
@@ -95,12 +95,6 @@ export const RESTITUTION_MIN = 0xcc / FIXED
  * convert at this.
  */
 export const FRAME_SECONDS = 1 / 25
-/** Frames wedged in a wall before the pig is thrown out (exe `cmp eax,19h`). */
-export const EJECT_SECONDS = 25 * FRAME_SECONDS
-/** …and before it is crushed instead (exe `cmp eax,0FAh`, 0x46d7a4): past this
- * the pig dies (`crushed`, lib/game/locomotion.ts; lib/game/crush.ts). Only a
- * pig in the air can stay that long — the eject skips state 5 (0x46d8ae). */
-export const CRUSH_SECONDS = 250 * FRAME_SECONDS
 
 /**
  * A jump costs 15 frames before the next one is allowed: `TryJump` refuses

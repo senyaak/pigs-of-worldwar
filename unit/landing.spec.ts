@@ -10,12 +10,12 @@ import {
   BOUNCE_CUTOFF,
   EJECT_CUTOFF,
   EJECT_PITCH,
-  EJECT_SECONDS,
   FIXED,
   FRAME_SECONDS,
   FRICTION_FREE,
   fromExeSpeed
 } from '../src/lib/game/ballistics'
+import { EJECT_FRAMES } from '../src/lib/game/wedge'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { LANDING_DUST_EFFECT, SPLASH_EFFECT } from '../src/lib/game/effects'
 import { createEffectField } from '../src/lib/game/effectField'
@@ -174,15 +174,14 @@ test('a plain fall onto a wall tile rests there, and only the wedge counter thro
     expect(state.clip).toBe(ANIM.LAND)
     expect(state.impact).toMatchObject({ flying: false, onObject: false })
     // exe: movement/walls.md, 0x46d8b9 — the wedge counter throws a pig out past
-    // 25 frames with its feet down in blocked ground (EJECT_SECONDS).
+    // 25 frames with its feet down in blocked ground (lib/game/wedge.ts): on the 26th.
     let frames = 0
     while (state.airborne === null && frames < 100) {
       updateLocomotion(state, WALL_GROUND, STILL, FRAME_SECONDS)
       frames++
     }
     expect(state.airborne?.ejected, 'the wedge counter threw it out').toBe(true)
-    expect(frames * FRAME_SECONDS + FINE_STEP).toBeGreaterThanOrEqual(EJECT_SECONDS)
-    expect(frames * FRAME_SECONDS).toBeLessThanOrEqual(EJECT_SECONDS + 2 * FRAME_SECONDS)
+    expect(frames).toBe(EJECT_FRAMES + 1)
   }
 })
 
