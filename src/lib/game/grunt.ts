@@ -270,6 +270,12 @@ export function createGruntBrain(): Brain {
    * handover; the give-up moves it down the list. */
   let list: EnemyList | null = null
   let chosen: FieldPig | null = null
+  /** **The last body the field showed of each pig** this turn. A pig that
+   * dies leaves the field (lib/game/battle/machineFacts.ts), but the exe
+   * keeps a dead target `[ai+0x3C4]` and reads its body on
+   * (`ai/dying-target.md` § The dead pig keeps its body, 0x468232): the
+   * brain holds the last one it saw. */
+  const bodies = new Map<FieldPig['id'], FieldPig>()
   /** The turn has run out of plans: nothing more is thought, and every step
    * is the give-up's last (lib/game/giveUpStep.ts). */
   let spent = false
@@ -324,6 +330,13 @@ export function createGruntBrain(): Brain {
         handed = true
       }
       lastCrates = now
+
+      // Every pig's body as the field now shows it; a pig gone from the field
+      // keeps the last (`bodies` above).
+      for (const pig of world.field) bodies.set(pig.id, pig)
+      /** A pig's body as the brain now knows it: the field's, or the last the
+       * field showed of a pig that has died. */
+      const bodyOf = (pig: FieldPig): FieldPig => bodies.get(pig.id) ?? pig
 
       // A REFUSAL is the world saying no. The first one drops the plan — the
       // ground is not what the route thought it was, or a body is standing
@@ -408,7 +421,7 @@ export function createGruntBrain(): Brain {
           head,
           aside: asideOf(memory, self.side)
         })
-        return pick === null ? null : pick.target
+        return pick === null ? null : bodyOf(pick.target)
       }
       /** The fresh reset's enemy list (0x4444BA), built with the side's
        * set-aside pig, which the reset clears only after it (0x444582). */
@@ -460,10 +473,16 @@ export function createGruntBrain(): Brain {
         return hasPlan(sorted) ? { list: sorted, cursor: 0 } : null
       }
       /** A friend as the target, as the think and the re-think test it
-       * (0x4418CD..0x4418FF, 0x444774..0x4447AC): alive, of this side, not
-       * the pig itself, not inside. */
+       * (0x4418CD..0x4418FF, 0x444774..0x4447AC): not in state 8, of this
+       * side, not the pig itself, not inside. A dead friend whose corpse
+       * still lies, 6 or 7, passes (`ai/dying-target.md` § Empty list on a
+       * dead target). */
       const friendTarget = (): boolean =>
-        chosen !== null && chosen.side === self.side && chosen.id !== self.id && chosen.inside === null
+        chosen !== null &&
+        !world.gone.includes(chosen.id) &&
+        chosen.side === self.side &&
+        chosen.id !== self.id &&
+        chosen.inside === null
       /** The turn runs out of plans: `spent`, and whether the answer that ran
        * it out is the give-up's request (`gaveUp`). */
       const runOut = (request: boolean): null => {
@@ -550,7 +569,8 @@ export function createGruntBrain(): Brain {
        * then skips (0x44A092..0x44A0B5).
        */
       const giveUpTarget = (dropping: Kind): Plan | null => {
-        chosen = giveUp(enemies, chosen === null ? null : chosen.id)
+        const next = giveUp(enemies, chosen === null ? null : chosen.id)
+        chosen = next === null ? null : bodyOf(next)
         if (chosen !== null) return listOn(GIVE_UP_MASK) ?? emptied()
         const lobs = me.carrying.some((slot) => slot.skill >= 19 && slot.skill <= 34 && slot.amount !== 0)
         if (me.inside !== null && lobs) {
@@ -558,7 +578,8 @@ export function createGruntBrain(): Brain {
         }
         // The give-up's last step: its request (0x44A09C → 0x44A0C1).
         if (dropping === Kind.Stand) return runOut(true)
-        chosen = enemies.entries[0] ?? null
+        const head = enemies.entries[0] ?? null
+        chosen = head === null ? null : bodyOf(head)
         return standRethink()
       }
       /**
@@ -581,16 +602,12 @@ export function createGruntBrain(): Brain {
         return answer
       }
 
-      // A target gone from the field — killed while the turn was on — is
-      // given up for the next entry of the list (lib/game/targetPick.ts).
-      if (chosen !== null) {
-        const id = chosen.id
-        const still = world.field.find((pig) => pig.id === id)
-        if (still === undefined) {
-          plan = null
-          chosen = giveUp(enemies, id)
-        } else chosen = still
-      }
+      // **A TARGET THAT DIES IS KEPT** (`ai/dying-target.md`): nothing of the
+      // computer's turn reads its target's state but the friend test on an
+      // empty list (`friendTarget`) and the tests for a pig inside, so the
+      // plan it holds goes on against the body (`bodyOf`), and it never turns
+      // to a new target because the old one died.
+      if (chosen !== null) chosen = bodyOf(chosen)
 
       /** The arm's state for a fresh plan entry. */
       const freshEntry = (): void => {
@@ -1012,9 +1029,8 @@ export function createGruntBrain(): Brain {
       const byHand = heal && skill === SKILL.HEALING_HANDS
 
       if (byHand && presses > 0) {
-        const friend = world.field.find((pig) => pig.id === target.id)
-        // A target gone from the field has dropped the plan above.
-        if (friend === undefined) throw new Error('the pig a heal was laid on is not on the field')
+        // A friend that died since is kept, its body read on (`bodyOf`).
+        const friend = bodyOf(target)
         const tossed = (): TurnBit => {
           if (coin === null) coin = turnCoin(world.roll())
           return coin
@@ -1374,6 +1390,7 @@ export function createGruntBrain(): Brain {
       launching = false
       list = null
       chosen = null
+      bodies.clear()
       spent = false
       gaveUp = false
       giveUpStamp = null

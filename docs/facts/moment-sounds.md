@@ -87,9 +87,11 @@ the pitch percentages of nominal. The corpse's own noises are
   (0x471737, the skip 0x471755, the play 0x471777); the loader's drop-in pass
   pushes 0 (0x4A67BC, the call 0x4A67CF) and the constructor's arm passes a
   zeroed `ebx` (0x46703E), so no canopy that opens a level sounds
-  (`anim/moment-sounds.md` § The parachute). `dropOpened` plays nothing,
-  `lib/game/dropIn.ts`. Specs `unit/parachuteSounds.spec.ts` (R1),
-  `e2e/002/parachute.spec.ts`.
+  (`anim/moment-sounds.md` § The parachute). `dropOpened` carries that
+  argument as `sounded`, false from `lib/game/dropIn.ts`, and plays `P_CHUTE`
+  only when it is true — the jetpack's let-go, which passes 1 (0x435DB8,
+  [weapons/jetpack.md](weapons/jetpack.md)). Specs
+  `unit/parachuteSounds.spec.ts` (R1), `e2e/002/parachute.spec.ts`.
 - `[exe]` **The canopy hangs in silence.** Clip 82, which `StartParachuting`
   puts on for ever (0x471789), has one key-frame row, event 54 at phase 0,
   whose arm would play 54 `P_CHUTE1` at 50 (0x474962); the clip setter

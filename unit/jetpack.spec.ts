@@ -232,8 +232,9 @@ test('a press lets go once the pack has armed — and not before', { tag: '@noda
   const before = jetpack.state().pack!
   const where = { ...pig.position }
   expect(jetpack.bail()).toBe(true)
-  // exe: 0x4716C0 — `Pig::StartParachuting`: the canopy, clip 82.
-  expect(events).toContainEqual({ kind: 'dropOpened', pig: pig.id })
+  // exe: 0x4716C0 — `Pig::StartParachuting`: the canopy, clip 82; called with
+  // 1 (0x435DB8), the argument that plays its sound (0x471755).
+  expect(events).toContainEqual({ kind: 'dropOpened', pig: pig.id, sounded: true })
   expect(events).toContainEqual({ kind: 'clip', pig: pig.id, index: ANIM.PARACHUTE, once: false })
   expect(jetpack.state().pilot).toEqual({ pig: pig.id, phase: PilotPhase.Canopy })
   // exe: 0x435CD3..0x435D81 — turned round and put 356 back along the new

@@ -34,7 +34,20 @@ export const BUILT_SIDES: ReadonlyMap<string, readonly [number, number, number]>
  * this model is built with. Throws for a model the table does not hold: only
  * a decoy's is ever asked. */
 export function builtHalves(model: string): [number, number] {
+  const sides = builtSides(model)
+  return [sides[0] / 2, sides[2] / 2]
+}
+
+/** The half-height `[shape+0x24]` of the box this model is built with, the
+ * middle side's half: how far over the pig's soles a decoy's centre stands
+ * (`weapons/espionage.md` § Where the decoy stands, 0x47D31B..0x47D3A6).
+ * Throws as `builtHalves` does. */
+export function builtHalfHeight(model: string): number {
+  return builtSides(model)[1] / 2
+}
+
+const builtSides = (model: string): readonly [number, number, number] => {
   const sides = BUILT_SIDES.get(model.toUpperCase())
   if (sides === undefined) throw new Error(`no built box for ${model}: not a model HIDE stands`)
-  return [sides[0] / 2, sides[2] / 2]
+  return sides
 }
