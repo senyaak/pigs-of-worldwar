@@ -20,6 +20,7 @@
 // record and only zeroes the byte at +0x00 — which is why `fell` lives on the
 // pig here rather than in a list beside it.
 
+import type { Pig as BattlePig } from './game'
 import { freshRotations, type VoiceRotations } from './voiceRotations'
 
 /** Eight slots, and the original never has more or fewer (0x482820). */
@@ -125,10 +126,9 @@ export function newSquad(names: string[], identities: number[]): Pig[] {
  * `pig+0x08`++ (0x450993) and `pig+0x0A += pig+0x18` (0x450996). Copying,
  * like `regroup`: the squad handed in is not written to.
  *
- * `kills` is the battle's tally by SLOT — what the bus's `killed` events say
- * a pig brought down (lib/game/events.ts) — and a slot it names nothing for
- * scored nothing. Runs before `regroup`, the original's own order, so a pig
- * that fell and comes back keeps the kills it took with it.
+ * `kills` is the battle's tally by SLOT (`killsBySlot` below), and a slot it
+ * names nothing for scored nothing. Runs before `regroup`, the original's own
+ * order, so a pig that fell and comes back keeps the kills it took with it.
  */
 export function credit(squad: Pig[], fielded: number, kills: readonly number[]): Pig[] {
   return squad.map((pig, slot) =>
@@ -136,6 +136,24 @@ export function credit(squad: Pig[], fielded: number, kills: readonly number[]):
       ? { ...pig, missions: pig.missions + 1, score: pig.score + (kills[slot] ?? 0) }
       : pig
   )
+}
+
+/**
+ * Side 0's KILLS by roster SLOT, for `credit`: each battle pig's own tally,
+ * `kills`, put at its squad index. The roster writeback copies the battle
+ * pig's `+0x1D0` into the slot's `+0x18` (`debrief/notes.md` § The battle →
+ * roster writeback, 0x497930), and `+0x1D0` is the kill handler's alone: one
+ * for every pig of another side that dies on this pig's TURN, whoever's
+ * weapon it was (`damage/kill-handler.md`, 0x467DB9..0x467DC5, 0x467E11;
+ * lib/game/scoreboard.ts).
+ */
+export const killsBySlot = (
+  pigs: readonly BattlePig[],
+  kills: (pig: BattlePig['id']) => number
+): number[] => {
+  const bySlot: number[] = []
+  for (const pig of pigs) bySlot[pig.index] = kills(pig.id)
+  return bySlot
 }
 
 /**
