@@ -99,7 +99,7 @@ const said = (heard: BattleEvent[]): string[] =>
 test('a finished record of opcode 2 makes a MEDAL at its tile, unguarded', { tag: '@nodata' }, () => {
   const gun = carrier(6, 2, 0, KEEP_GUN.value, KEEP_GUN.amount, KEEP_GUN.at)
   const twin = carrier(7, 2, 0, 1, 0, { x: 5414, z: -766 })
-  const { placed, drop, takeBack } = createScript([gun, twin]).finish(gun.id)
+  const { placed, drop, takeBack } = createScript([gun, twin], false).finish(gun.id)
   expect(placed).toEqual([])
   expect(takeBack).toBeNull()
   // exe: script/notes.md, 0x4AA814 sends 2 straight to 0x4AA2E0, so a partner
@@ -116,7 +116,7 @@ test('a finished record of opcode 2 makes a MEDAL at its tile, unguarded', { tag
 test('opcode 14 waits for its group: only the LAST of three makes the medal', { tag: '@nodata' }, () => {
   // OASIS: three TANKs of opcode 14, every one waiting on label 2, value 1.
   const tanks = [9, 10, 11].map((id) => carrier(id, 14, 2, 1, 0, { x: -3842, z: -233 }, 'TANK'))
-  const script = createScript(tanks)
+  const script = createScript(tanks, false)
   // exe: script/notes.md — the head of 13..18 (0x4AA369..0x4AA393) does
   // NOTHING while another live command waits on the same `[cmd+2]`; 14 then
   // goes to 0x4AA3FB (0x4AA3A5).
@@ -229,7 +229,7 @@ test('with a line of his still playing, the medals go and the sergeant says noth
 
 test('opcode 16 waits for its group, then takes back like 4', { tag: '@nodata' }, () => {
   const pair = [1, 2].map((id) => carrier(id, 16, 5, 2, 0, { x: 0, z: 0 }))
-  const script = createScript(pair)
+  const script = createScript(pair, false)
   // exe: 0x4AA369..0x4AA393 — a partner still waiting on label 5: nothing.
   expect(script.finish(pair[0].id).takeBack).toBeNull()
   // exe: 0x4AA3A7 — 16 falls into 4's arm: field 15's high byte, 2.

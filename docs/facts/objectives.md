@@ -26,6 +26,22 @@ object is finished.
   crate comes when the LAST of them goes. `lib/game/script.ts`,
   `e2e/002/objective-drop.spec.ts`. `[exe]`
 
+- **A record of field 14 = 19 gets a command on the training ground only.**
+  The loader's crate arm builds one only while the training flag is up
+  (0x4A62B2) and field 15's low byte, the label, is not 0 (0x4A62BB): opcode
+  21 on that label (0x4A62C2). The pickup arm hides such a pickup on the same
+  terms (0x4A5C2A..0x4A5C49). Off the training ground nothing hides it and it
+  holds no command, so it is no partner to the head of 13..18 either.
+  `script/notes.md` § The crate arm. `lib/game/script.ts` (`commandOf`,
+  `startsAbsent`), `unit/crateCommand.spec.ts`, `e2e/002/script.spec.ts`.
+  `[exe]`
+  - Over the 61 shipped POGs, nine records have field 14 = 19 and a wait
+    label: CAMP's eight crates and BHILL's BIG_GUN #18, waiting on 3. So
+    BHILL's second gun stands from the first frame. And RUMBLE's HV_ME, opcode
+    13 on label 0, waits only for SN_ME's command, not for the four health
+    crates beside it. `[measured]` for #394, a throwaway script over the
+    repo's `pog.ts` reader.
+
 - **The sergeant remarks on it**: section 4, file 05 (a supply drop), after
   CRATE1; section 5, file 06 (medical supplies), after CRATE2 — one tail for
   both opcodes (0x4AA5EB), its line rolled from 1..8 (`0x43B850(n, 1, 8, 100,
