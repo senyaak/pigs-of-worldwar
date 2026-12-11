@@ -152,8 +152,8 @@
   `[exe]` The darts' destructor arm 0x434D73 spawns effect 0x3F where the dart
   is, and 0x3F's Init arm 0x489067 reads parameter row 17 (`effects/rows.md`,
   § Row 17). Its one live stage is F, on frame 1: a flat ring, radius 0 growing
-  25 a frame, width 0 growing 7, age step 16, so gone on its seventh frame, in
-  (16,22,15). `DART_EFFECT` in `lib/game/effects.ts` carries it and
+  25 a frame, width 0 growing 7, age step 16, so drawn first at its birth values
+  and gone on its eighth frame (the next bullet), in (16,22,15). `DART_EFFECT` in `lib/game/effects.ts` carries it and
   `unit/dartGround.spec.ts` holds it to the row. Built for a dart that ends on
   dry ground ([water.md](water.md)); the same destructor runs for a dart that
   hits a body or leaves at the map's edge, and those do not put it down yet
@@ -170,6 +170,25 @@
   `unit/effects.spec.ts` holds those rows to it, all but one part: of row 4 it holds
   the two bursts, since the heal's clouds are the `[play]` staging
   ([heal.md](heal.md)).
+- **A ring an effect throws on its first frame is first drawn as it was made,
+  and grows from the frame after.** `[exe]` A stage's child is a world object
+  appended after every other (the constructor 0x4A7DB0), built inside its
+  parent's update; the world step saves the next object before each update
+  (0x4A896B), so a child is stepped the step it is born only when its parent
+  had a next object then, and otherwise first in the next step, while the draw
+  after the step shows it either way (`effects/child-first-update.md`). So a
+  `when`-0 ring of a fresh effect with nothing after it is drawn first at its
+  birth values: a hand-to-hand ring at radius 0, width 0, age 0, which shows
+  nothing, and at its first-step size and fade a frame later, its life of
+  steps unchanged. A ring whose parent still has a child of its own alive (the
+  bayonet's second ring, on frame 4) or a later effect running is stepped on its
+  birth frame. `advanceEffect` in `lib/game/effects.ts` takes the gate, and
+  `lib/game/effectField.ts` passes a later effect of its list;
+  `unit/effects.spec.ts` holds both cases. Not built: the same gate for the
+  other children (clouds, bursts, smoke jets), which are still stepped on their
+  birth step, and the world's other objects built after an effect (a
+  projectile, a damage number, an earlier effect's newer child), which the
+  remake keeps on no list beside the effects.
 - **A cattle prod's hit throws, beside its three rings, fifteen puffs that
   shiver where the blow landed.** `[exe]` Row 9, alone of the four melee rows, has a live
   burst, its stage K: fifteen particles on the effect's first frame, up 0, out 0,

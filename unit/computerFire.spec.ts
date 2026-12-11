@@ -6,7 +6,7 @@
 // answers the hands the way the exe's input handler does, a frame at a time:
 // the turn at the share it is given, the aim keys on their own accumulator
 // (2 on a fresh key, 2 more a frame, to 32), the gauge 0x50 a frame from the
-// press, the release adding nothing.
+// press, the release adding nothing, BACK at a backward step a frame.
 
 import { test, expect } from '@playwright/test'
 
@@ -14,9 +14,10 @@ import { createActuator } from '../src/lib/game/actuator'
 import type { Order } from '../src/lib/game/orders'
 import { TURN_SPEED } from '../src/lib/game/locomotion'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { GAUGE_FULL, GAUGE_STEP, leavesWith } from '../src/lib/game/gauge'
-import { fireStep } from '../src/lib/game/fireStep'
+import { GAUGE_FULL, GAUGE_STEP, beginGauge, chargeGauge, gaugeFraction, leavesWith } from '../src/lib/game/gauge'
+import { ROOM, STILL_FRAMES, fireStep } from '../src/lib/game/fireStep'
 import type { FireAim, FireMemory, FireSight } from '../src/lib/game/fireStep'
+import type { MapCells } from '../src/lib/game/mapCells'
 import { TurnBit } from '../src/lib/game/stepBack'
 import { SKILL } from '../src/lib/game/skills'
 
@@ -42,11 +43,19 @@ interface BenchOptions {
   gauge?: boolean
   /** The engine's step: an exe frame unless a test says otherwise. */
   step?: number
+  /** What the pig sits in does not turn: a tent, a blocked gun. */
+  stuck?: boolean
+  /** The map's cells: open, dry, flat unless a test says otherwise. */
+  cells?: MapCells
 }
+
+/** A backward step, the request clamped to −32: 26 a frame for a grunt
+ * (docs/facts/time.md; movement/walk-speed.md, 0x46aa1a). */
+const BACK_STEP = 26
 
 function bench(options: BenchOptions) {
   const step = options.step ?? FRAME_SECONDS
-  const pig = { x: 0, z: 0, heading: headingOf(options.yaw) }
+  const pig = { x: 0, y: 0, z: 0, heading: headingOf(options.yaw) }
   let aim = options.aim ?? 0
   let holding: number | null = options.holding ?? null
   /** The gauge in exe units, null while nothing charges. */
@@ -54,6 +63,8 @@ function bench(options: BenchOptions) {
   /** What the gauge read when FIRE came up. */
   let left: number | null = null
   let turn = 0
+  let walk = 0
+  const walks: number[] = []
   let aimKey = 0
   let aimRate = 0
   let aimDir = 0
@@ -70,7 +81,8 @@ function bench(options: BenchOptions) {
     barrel: () => null,
     holding: () => holding,
     gauge: () => (gauge !== null ? gauge / GAUGE_FULL : options.gauge === true ? 0 : null),
-    intent(_walk, share) {
+    intent(walking, share) {
+      walk = walking
       turn = share
     },
     aimStep(direction) {
@@ -92,13 +104,20 @@ function bench(options: BenchOptions) {
       holding = skill
     },
     door() {},
-    doorNamed: () => false
+    doorNamed: () => false,
+    cells: () => options.cells ?? { flags: () => 0, height: () => 0 }
   })
 
   /** One engine step: the hands write, then the toy pig answers. */
   const tick = (): void => {
     actuator.step(step)
-    pig.heading += turn * TURN_SPEED * step
+    walks.push(walk)
+    if (options.stuck !== true) pig.heading += turn * TURN_SPEED * step
+    // BACK: the heading's way round, +z at heading 0 (lib/game/movement.ts).
+    if (walk < 0) {
+      pig.x -= Math.sin(pig.heading) * BACK_STEP * (step / FRAME_SECONDS)
+      pig.z -= Math.cos(pig.heading) * BACK_STEP * (step / FRAME_SECONDS)
+    }
     if (aimKey === 0) aimRate = 0
     else aimRate = aimRate === 0 || aimDir !== aimKey ? AIM_RAMP : Math.min(AIM_TOP, aimRate + AIM_RAMP)
     aimDir = aimKey
@@ -120,7 +139,7 @@ function bench(options: BenchOptions) {
     return frames
   }
 
-  return { pig, fires, holds, actuator, run, tick, left: () => left, aim: () => aim, holding: () => holding }
+  return { pig, fires, holds, walks, actuator, run, tick, left: () => left, aim: () => aim, holding: () => holding }
 }
 
 /** A rifle's aim straight up +z, level: yaw 1024 (exe: the solver's bearing,
@@ -130,7 +149,13 @@ const RIFLE: FireAim = { bearing: 1024, pitch: 0, charge: GAUGE_FULL, skill: SKI
 /** A grenade's, at 45° (lib/game/aim.ts, `AIM_LOB`). */
 const GRENADE: FireAim = { bearing: 1024, pitch: 0x200, charge: 0x6e0, skill: SKILL.GRENADE, aimed: true, mount: null }
 
-const shoot = (aim: FireAim, wait = false): Order => ({ kind: 'shoot', aim, wait })
+const shoot = (aim: FireAim, wait = false, target: { x: number; y: number; z: number } | null = null, coin: TurnBit | null = null): Order => ({
+  kind: 'shoot',
+  aim,
+  wait,
+  target,
+  coin
+})
 
 /** The change from one frame to the next, `from` first. */
 const changes = (from: number, values: number[]): number[] =>
@@ -189,9 +214,23 @@ test('#574 R1: at the engine’s 60 steps a second each exe frame’s turn is st
   expect(frames.find((frame) => frame.holding === SKILL.RIFLE)?.yaw).toBeCloseTo(1024, 6)
 })
 
+/** The fire's fields as a decision whose second has been waited leaves them. */
+const waited = (over: Partial<FireMemory> = {}): FireMemory => ({
+  stamp: -Infinity,
+  held: false,
+  lastYaw: null,
+  still: 0,
+  backing: false,
+  ...over
+})
+
 /** A frame of the fire in the pure form, everything on its aim but `sight`. */
-const word = (aim: FireAim, sight: Partial<FireSight>, memory: FireMemory = { stamp: -Infinity, held: false }) =>
-  fireStep(aim, { yaw: aim.bearing, aim: aim.pitch, holding: aim.skill, gauge: 0, frame: 0, ...sight }, memory)
+const word = (aim: FireAim, sight: Partial<FireSight>, memory: FireMemory = waited()) =>
+  fireStep(
+    aim,
+    { yaw: aim.bearing, aim: aim.pitch, holding: aim.skill, gauge: 0, frame: 0, pigYaw: aim.bearing, near: false, ...sight },
+    memory
+  )
 
 test('#574 R1: in a building within 1, in a vehicle within 5 on the barrel, with no exact step', { tag: '@nodata' }, () => {
   // exe: ai/fire.md § 2 — the tolerance is 1 in a building and 5 in a vehicle
@@ -208,6 +247,54 @@ test('#574 R1: in a building within 1, in a vehicle within 5 on the barrel, with
   // (0x448B99) and the pig turns.
   expect(word({ ...vehicle, bearing: 0xffe }, { yaw: 3 }).kind).toBe('fire')
   expect(word({ ...RIFLE, bearing: 0xffe }, { yaw: 3 })).toEqual({ kind: 'turn', bit: TurnBit.Right })
+})
+
+test('#574 R1: a gun or a hull whose pig’s yaw stays put on twelve turning frames gets out', { tag: '@nodata' }, () => {
+  // exe: ai/fire.md § 2, a mount that does not turn — past the tolerance in a
+  // building or a vehicle, a yaw the same as `[ai+0x50C]` counts `[ai+0x510]`
+  // up, and with the count already over ten (`jg` at 0x448BFF) the fire runs
+  // the get-out arm (0x448BE8..0x448C1F, 0x448C72..0x448CA0). The first
+  // frame after a reset finds 0xFFFF there, never a yaw, and only keeps it.
+  for (const mount of ['building', 'vehicle'] as const) {
+    const aim: FireAim = { ...RIFLE, mount }
+    const memory = waited()
+    const words = Array.from({ length: 13 }, () => word(aim, { yaw: 1024 + 100, pigYaw: 77 }, memory).kind)
+    expect(words.slice(0, 12), mount).toEqual(Array<string>(12).fill('turn'))
+    expect(words[12], mount).toBe('getOut')
+    expect(memory.still).toBe(STILL_FRAMES + 1)
+  }
+  // A yaw that moved is kept, and clears nothing: the count only goes up
+  // (0x448C12; cleared only by the reset, 0x444475).
+  const moving = waited({ lastYaw: 5, still: 11 })
+  expect(word({ ...RIFLE, mount: 'building' }, { yaw: 1024 + 100, pigYaw: 6 }, moving).kind).toBe('turn')
+  expect(moving).toMatchObject({ lastYaw: 6, still: 11 })
+  expect(word({ ...RIFLE, mount: 'building' }, { yaw: 1024 + 100, pigYaw: 6 }, moving).kind).toBe('getOut')
+  // On foot nothing is counted (0x448BDA).
+  const foot = waited({ lastYaw: 77, still: 11 })
+  expect(word(RIFLE, { yaw: 1024 + 100, pigYaw: 77 }, foot)).toEqual({ kind: 'turn', bit: TurnBit.Right })
+  expect(foot.still).toBe(11)
+})
+
+test('#574 R1: the hands end the shot for the get-out, and the count lasts the decision', { tag: '@nodata' }, () => {
+  // exe: ai/fire.md § 2 — a tent never turns (0x4402CC): twelve frames on
+  // which the yaw stayed put after the one that kept it, then the get-out
+  // (0x448C72). The count and its yaw are cleared only by a think's reset
+  // (0x44446B, 0x444475), as the second's stamp is (0x4443FD).
+  const tent = bench({ yaw: 1024 + 100, stuck: true })
+  const frames = tent.run(shoot({ ...RIFLE, mount: 'building' }, true))
+  expect(frames).toHaveLength(1 + 12)
+  expect(tent.actuator.outcome()).toBe('getOut')
+  expect(tent.holds, 'turned with nothing taken').toEqual([])
+  // The fire again in the same decision gets out on its first frame…
+  expect(tent.run(shoot({ ...RIFLE, mount: 'building' }))).toHaveLength(1)
+  expect(tent.actuator.outcome()).toBe('getOut')
+  // …and after a think's reset it counts from the start.
+  expect(tent.run(shoot({ ...RIFLE, mount: 'building' }, true))).toHaveLength(13)
+  // A gun that turns is never given up (0x448C12).
+  const gun = bench({ yaw: 1024 + 100 })
+  gun.run(shoot({ ...RIFLE, mount: 'building' }, true))
+  expect(gun.actuator.outcome()).toBe('done')
+  expect(gun.fires.map((one) => one.pressed)).toEqual([true, false])
 })
 
 // ——— R2: order ———
@@ -236,14 +323,70 @@ test('#574 R2: the wait is once a decision, and never while FIRE is held', { tag
   const frames = again.run(shoot({ ...GRENADE, pitch: 300 }))
   expect(frames[0].aim).toBeGreaterThan(0)
   // exe: 0x448D01 — byte [ai+0x458] set skips the stamp and the wait.
-  const held: FireMemory = { stamp: null, held: true }
+  const held: FireMemory = waited({ stamp: null, held: true })
   expect(word(GRENADE, {}, held).kind).toBe('fire')
   expect(held.stamp).toBeNull()
-  const fresh: FireMemory = { stamp: null, held: false }
+  const fresh: FireMemory = waited({ stamp: null })
   expect(word(GRENADE, { frame: 7 }, fresh)).toEqual({ kind: 'wait' })
   expect(fresh.stamp).toBe(7)
   expect(word(GRENADE, { frame: 7 + 24 }, fresh)).toEqual({ kind: 'wait' })
   expect(word(GRENADE, { frame: 7 + 25 }, fresh).kind).toBe('fire')
+})
+
+test('#574 R2: an unaimed weapon under 300 from its target steps back, then aims again', { tag: '@nodata' }, () => {
+  // exe: ai/fire.md § 5 — past the pitch, a weapon outside the aimed set
+  // under 0x12C from `[ai+0x3C4]` latches `[ai+0x508]` and answers the step
+  // back 0x44A9E0(record, 0) (0x448DDA..0x448E15); the first frame at 300 or
+  // more with the latch up clears it and the aimed flag and answers 0
+  // (0x448E18..0x448E39). An aimed weapon never asks (0x448DDA).
+  const memory = waited()
+  expect(word(RIFLE, { near: true }, memory)).toEqual({ kind: 'back' })
+  expect(memory.backing).toBe(true)
+  expect(word(RIFLE, { near: true }, memory)).toEqual({ kind: 'back' })
+  expect(word(RIFLE, { near: false }, memory)).toEqual({ kind: 'reaim' })
+  expect(memory.backing).toBe(false)
+  expect(word(RIFLE, { near: false }, memory)).toEqual({ kind: 'fire' })
+  expect(word(GRENADE, { near: true }).kind).toBe('fire')
+  // The bearing and the pitch still come first, every frame (§ 2, § 4).
+  expect(word(RIFLE, { near: true, yaw: 1024 + 100 }).kind).toBe('turn')
+  expect(word({ ...RIFLE, pitch: 100 }, { near: true, aim: 0 }).kind).toBe('aim')
+  expect(ROOM).toBe(0x12c)
+})
+
+test('#574 R2: the hands walk the step back a frame at a time, out past 300', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, the step back — 2, BACK, while the
+  // tile 768 behind is open (0x44ABFE..0x44AC04). A foe 200 up +z, BACK at 26
+  // a frame: four frames take the pig to 304 off, and the fifth aims again.
+  const b = bench({ yaw: 1024, holding: SKILL.RIFLE })
+  const foe = { x: 0, y: 0, z: 200 }
+  b.run(shoot(RIFLE, false, foe))
+  expect(b.walks).toEqual([-1, -1, -1, -1, 0])
+  expect(b.actuator.outcome()).toBe('reaim')
+  expect(b.fires).toEqual([])
+  expect(b.pig.z).toBeCloseTo(-4 * BACK_STEP, 6)
+  // Out past 300 from the start: FIRE (0x448E94).
+  const far = bench({ yaw: 1024, holding: SKILL.RIFLE })
+  far.run(shoot(RIFLE, false, { x: 0, y: 0, z: ROOM }))
+  expect(far.walks).toEqual([0, 0])
+  expect(far.fires.map((one) => one.pressed)).toEqual([true, false])
+})
+
+test('#574 R2: a tile shut behind adds the coin’s turn; its own tile shut re-thinks', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, the step back — the tile 768 behind
+  // shut, BACK with the turn bit `[ai+0x504]` (0x44ABFE..0x44AC04); with its
+  // second argument 0, as the fire calls it (0x448E09), the pig's own tile
+  // water, a wall or a mine re-thinks with 2 (0x44A9F5..0x44AACC). Tile 30 is
+  // 768 behind a pig at the origin facing +z; tile 32 its own.
+  const behind = bench({ yaw: 1024, holding: SKILL.RIFLE, cells: { flags: (_tx, tz) => (tz === 30 ? 0x80 : 0), height: () => 0 } })
+  behind.actuator.take(shoot(RIFLE, false, { x: 0, y: 0, z: 200 }, TurnBit.Right))
+  behind.tick()
+  expect(behind.walks).toEqual([-1])
+  // Bit 8 lowers the yaw, a fresh key 4 (0x492BEF..0x492C8D, 0x4929DE).
+  expect(yawOf(behind.pig.heading)).toBeCloseTo(1024 - 4, 6)
+  const own = bench({ yaw: 1024, holding: SKILL.RIFLE, cells: { flags: (_tx, tz) => (tz === 32 ? 0x80 : 0), height: () => 0 } })
+  own.run(shoot(RIFLE, false, { x: 0, y: 0, z: 200 }, TurnBit.Right))
+  expect(own.actuator.outcome()).toBe('rethink')
+  expect(own.walks).toEqual([0])
 })
 
 // ——— R3: pitch ———
@@ -278,6 +421,75 @@ test('#574 R3: aimed within 5; a lower pitch is the aim-down key', { tag: '@noda
 })
 
 // ——— R4: release ———
+
+test('#574 R4: the gauge climbs 0x50 whole once an exe frame, the press’s own first', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/gauge.md § 1 — 0x50 a frame from a fresh press
+  // (0x493812..0x493822, 0x493AD8..0x493AE1), clamped and fired at 0xFFF
+  // (0x493B39..0x493B40). At the engine's 1/60 the frames start at 0, 40,
+  // 80, 120 and 160 ms: eleven steps (183 ms) hold five of them.
+  const gauge = beginGauge()
+  const seen: number[] = []
+  for (let k = 0; k < 11; k++) {
+    chargeGauge(gauge, 1 / 60)
+    seen.push(gauge.power)
+  }
+  expect(seen).toEqual([80, 80, 160, 160, 240, 240, 240, 320, 320, 400, 400])
+  // At the exe's own step: the 51st frame reads 4080 and the 52nd tops out.
+  const full = beginGauge()
+  for (let k = 0; k < 51; k++) expect(chargeGauge(full, FRAME_SECONDS)).toBe(false)
+  expect(full.power).toBe(51 * GAUGE_STEP)
+  expect(chargeGauge(full, FRAME_SECONDS)).toBe(true)
+  expect(full.power).toBe(GAUGE_FULL)
+})
+
+test('#574 R4: at the engine’s 60 steps a second the shot still leaves on the gauge’s step of 80', { tag: '@nodata' }, () => {
+  // exe: ai/fire.md § 6, where the charge lands — the gauge climbs 0x50 once
+  // an exe frame (0x493812..0x493822, 0x493AD8..0x493AE1) and the release
+  // adds nothing (0x4937B7 → 0x493B46), so the first gauge within 0x4F of
+  // the charge is the largest multiple of 80 not above it. An exe frame is
+  // 2.4 engine steps (docs/facts/time.md): the battle's own gauge
+  // (lib/game/gauge.ts) and the hands' frame keep one step each a frame.
+  for (const [wanted, leaves] of [
+    [0x6e0, 0x6e0],
+    [0x700, 0x6e0],
+    [0xfff, 0xff0]
+  ]) {
+    const b = bench({ yaw: 1024, aim: 0x200, holding: SKILL.GRENADE, step: 1 / 60 })
+    let gauge: ReturnType<typeof beginGauge> | null = null
+    let thrown: number | null = null
+    const actuator = createActuator({
+      at: () => ({ ...b.pig }),
+      wet: () => false,
+      swims: () => false,
+      walkSpeed: () => 0,
+      aim: () => 0x200,
+      barrel: () => null,
+      holding: () => SKILL.GRENADE,
+      gauge: () => (gauge === null ? null : gaugeFraction(gauge)),
+      intent() {},
+      aimStep() {},
+      aimBy() {},
+      fire(held, pressed) {
+        if (pressed) gauge = beginGauge()
+        if (!held && gauge !== null) {
+          thrown = gauge.power
+          gauge = null
+        }
+      },
+      hold() {},
+      door() {},
+      doorNamed: () => false,
+      cells: () => ({ flags: () => 0, height: () => 0 })
+    })
+    actuator.take(shoot({ ...GRENADE, charge: wanted }))
+    for (let ticks = 0; !actuator.idle() && ticks < 600; ticks++) {
+      actuator.step(1 / 60)
+      // The battle's update after the hands, as lib/game/attack.ts runs it.
+      if (gauge !== null) chargeGauge(gauge, 1 / 60)
+    }
+    expect(thrown, `wanted ${wanted}`).toBe(leaves)
+  }
+})
 
 test('#574 R4: FIRE is held and let go within 0x4F of the charge, on the gauge’s steps of 80', { tag: '@nodata' }, () => {
   // exe: ai/fire.md § 6 — FIRE held while [ai+0x112] − gauge > 0x4F, let go

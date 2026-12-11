@@ -27,12 +27,14 @@ const DUMMIES = CAMP.filter((object) => object.name.toUpperCase() === DUMMY_MODE
 const FIRST = targetsOf(DUMMIES)[0]
 
 /** The band the flight is kept inside, as the elevation above the look axis
- * at which it would sit a fifth of the frame from the edge — 45° vertical
- * fov, so tan⁻¹(0.6 · tan 22.5°) ≈ 14° — plus two degrees of slack: the lens
- * is aimed at the flight as it was DRAWN last frame and the sampler reads the
- * engine's own position, and a rocket at 500 a frame moves ~1.7° at a
- * pursuit's distance in one 144 Hz frame (measured 15.3° against 14.0°). */
-const CEILING = (Math.atan(0.6 * Math.tan((45 * Math.PI) / 360)) * 180) / Math.PI + 2
+ * at which it would sit a fifth of the frame from the edge — the view is
+ * 53.13° tall, its half-height over the focal a half (exe: library/projection.md,
+ * dll 0x10006709), so tan⁻¹(0.6 · ½) ≈ 16.7° — plus two degrees of slack: the
+ * lens is aimed at the flight as it was DRAWN last frame and the sampler reads
+ * the engine's own position, and a rocket at 500 a frame moves ~1.7° at a
+ * pursuit's distance in one 144 Hz frame (measured 15.3° against 14.0° when the
+ * view was 45° tall). */
+const CEILING = (Math.atan(0.6 * 0.5) * 180) / Math.PI + 2
 
 type Page = import('@playwright/test').Page
 

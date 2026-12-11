@@ -1,5 +1,16 @@
 # The power gauge, and the charge a weapon leaves with
 
+- `[exe]` **THE GAUGE CLIMBS 0x50 WHOLE, ONCE A FRAME.** A fresh press adds
+  0x50 on its own frame and every held frame 0x50 more; the frame the button
+  comes up adds nothing and fires the gauge as it stands; the 52nd frame
+  passes 0xFFF, is clamped to it and fires (0x493812..0x493822,
+  0x493ad8..0x493ae1, 0x4937a5..0x4937b7 → 0x493b46, 0x493b39..0x493b40;
+  `weapons/fire/gauge.md` § 1; `ai/fire.md` § 6). So a gauge is always a
+  multiple of 80 below the top, and it stands still between frames: the
+  engine's 60 steps a second hold an exe frame every 2.4 of them
+  ([../time.md](../time.md)). `chargeGauge` in `src/lib/game/gauge.ts`, from
+  the update in `src/lib/game/attack.ts`; `unit/gaugeFloor.spec.ts`,
+  `unit/computerFire.spec.ts`.
 - `[exe]` **NOTHING LEAVES AT LESS THAN A QUARTER.** The fire routine
   0x493e40 opens with a floor: a charge under 0x400 is raised to 0x400
   (0x493e58..0x493e6b, unsigned), before any of its arms hands the charge to
