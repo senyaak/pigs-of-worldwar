@@ -201,6 +201,10 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
           }
         ]
       }),
+      // …and the pigs of that list whose body is off the map, the exe's
+      // state 8 (lib/game/corpses.ts): the friend test on a dead target
+      // reads it (lib/game/grunt.ts).
+      gone: game.pigList.filter((id) => game.players.some((player) => player.pigs.some((pig) => pig.id === id && pig.gone))),
       friends: game.currentPlayer.pigs
         .filter((pig) => pig !== acting && !isDead(pig))
         .map(seen),

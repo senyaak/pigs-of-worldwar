@@ -143,6 +143,12 @@ test('the HOMING MISSILE is L_ROC a tenth low, at pitch 90', { tag: '@nodata' },
   expect(report(34)).toEqual([{ name: 'L_ROC', gain: 1, rate: 0.9 }])
 })
 
+test('R1 the JETPACK takes off with L_ROC, flat', { tag: '@nodata' }, () => {
+  // exe: weapons/jetpack.md § The fire arm, skill 50's arm 0x47C70A — Sound::Play(0x2C, 100, 100)
+  // first; 44 is L_ROC
+  expect(report(50)).toEqual([{ name: 'L_ROC', gain: 1, rate: 1 }])
+})
+
 test('every BIG_GUN shell but 40 is L_ARTIL, flat', { tag: '@nodata' }, () => {
   // exe: weapons/artillery.md § The fire arm, weapons/fire/bazooka.md — one arm,
   // 0x47B456, serves 39, 41, 42, 43 and 44 (the table at 0x47cf8c, `skill - 6`):
@@ -163,7 +169,7 @@ test('…and 40, fired from the arm’s twin, is the same L_ARTIL', { tag: '@nod
  * A list, not a reading: it is here so that an entry added to the table
  * without a case fails the check below instead of going unheard by the suite.
  */
-const PINNED = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 28, 29, 30, 31, 32, 34, 39, 40, 41, 42, 43, 44, 45, 46]
+const PINNED = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 28, 29, 30, 31, 32, 34, 39, 40, 41, 42, 43, 44, 45, 46, 50]
 
 test('every entry of BARREL_SOUND has its case here', { tag: '@nodata' }, () => {
   const named = Object.keys(BARREL_SOUND).map(Number).sort((a, b) => a - b)
