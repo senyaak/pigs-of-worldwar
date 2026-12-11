@@ -117,7 +117,7 @@ export type BattleEvent =
    * snout. */
   | { kind: 'exerted'; pig: PigId; at: Point }
   /** …and on a cold, night, ominous or sunrise map breathed out a puff there,
-   * effect 0x10, drifting `drift` a frame (0x4754F0; lib/game/heave.ts,
+   * effect 0x10, drifting `drift` a frame (0x4754F0; lib/game/snoutBreath.ts,
    * lib/game/hurtPuff.ts). */
   | { kind: 'breathed'; pig: PigId; at: Point; drift: Point }
   /** This pig has just gone down. `by` is the pig whose weapon did it — the

@@ -137,7 +137,7 @@ export const listen = (scene: SceneListeners): void => {
       // (lib/game/hurtSmoke.ts, lib/game/hurtPuff.ts).
       smoked: ({ at }) => hurtSmokeArt.puff(at, NO_DRIFT),
       // …and a heaving pig's breath on a cold map, effect 0x10: the same grey
-      // puff, drifting off the snout (lib/game/heave.ts).
+      // puff, drifting off the snout (lib/game/snoutBreath.ts).
       breathed: ({ at, drift }) => hurtSmokeArt.puff(at, drift),
       // A BLOW LANDED: the pig's face is set on the spot (lib/game/face/hit.ts).
       hit: ({ pig, by }) => faces.hit(pig, by),
