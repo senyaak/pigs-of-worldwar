@@ -351,8 +351,9 @@ const LOBS: Record<number, Lob> = {
   /** 20 CLUSTER GRENADE — a grenade's own flight and blast, plus the five
    * bomblets its destructor lets go (`scatter` above). Its own pop is effect
    * **0x46** (0x43290E), which resolves to parameter row 0 like the
-   * grenade's 0x54, so the picture is the same and the id is kept for
-   * faithfulness' sake. Worst case on one body: 30 + 5×15. */
+   * grenade's 0x54 (slot 46 → arm 0x488F80 → row 0, `effects/parameters.md`
+   * § Which ids read which row), so the picture is the same. Worst case on
+   * one body: 30 + 5×15. */
   20: { id: 413, kind: 25, speed: 300, fuse: 150, arming: 3, damage: 3840, blast: 1024, force: 2600, friction: 1228 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, effect: 0x46, scatter: { child: 0x100, count: 4, aim: 0x3e8, step: 0x400, upright: 0x400, seeded: false, lift: 40, charge: 0xfff } },
   /** 21 HIGH EXPLOSIVE — sixty points at the core over a 1536 field: the
    * heaviest thing a pig throws. */
@@ -375,8 +376,11 @@ const LOBS: Record<number, Lob> = {
   /** 27 SUPER GRENADE — a grenade's flight and blast, then TEN BULLETS on
    * 6 PISTOL's row (id 0x190, pushed at 0x432FEA), yaw 0, 0x199, … while
    * under 0xFFA, level, from where it burst (`fan`; kind 32's arm 0x432E7C,
-   * `weapons/missiles.md`). */
-  27: { id: 420, kind: 32, speed: 300, fuse: 150, arming: 3, damage: 3840, blast: 1024, force: 2600, friction: 1228 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, fan: { round: 6, step: 0x199, end: 0xffa, aim: 0 } },
+   * `weapons/missiles.md`). Its blast is effect **0x46** (0x432ECE,
+   * `weapons/fire/grenade-centre.md` § The burst), the CLUSTER's id, not the
+   * family's 0x54 — parameter row 0 all the same (`effects/parameters.md`
+   * § Which ids read which row). */
+  27: { id: 420, kind: 32, speed: 300, fuse: 150, arming: 3, damage: 3840, blast: 1024, force: 2600, friction: 1228 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, effect: 0x46, fan: { round: 6, step: 0x199, end: 0xffa, aim: 0 } },
   /** 33 MEDICINE BALL — the MEDIC's thrown AREA heal, every field read out of
    * the exe's own row (kind 37, VA 0x4C25F8, 2026-08-28): a grenade's throw
    * (gauge, clip 19) on a BOUNCIER material (0.5/0.8 against the grenade's

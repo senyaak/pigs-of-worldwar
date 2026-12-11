@@ -25,3 +25,12 @@
   the pointer to, the press does nothing. `Lob.fan` in `lib/game/grenade.ts`,
   `lib/game/bulletFan.ts`, `Bullets.release` in `lib/game/bullets.ts`;
   `unit/superGrenadeFan.spec.ts`.
+- `[exe]` **Its own blast is effect 0x46, the cluster grenade's id, not the
+  family's 0x54.** Kind 32's arm makes it at 0x432ECE
+  (`weapons/fire/grenade-centre.md` § The burst;
+  `weapons/missiles/press-chain.md`), with the row's own reach, force and
+  damage. 0x46 reads parameter row 0, as 0x54 does (slot 46, arm 0x488F80,
+  `effects/parameters.md` § Which ids read which row), so the picture is the
+  grenade's: a dark red fireball, a near-black one, grey puffs
+  (`effects/rows.md` § Row 0). `Lob.effect` on row 27 in
+  `lib/game/grenade.ts`; `unit/superGrenadeFan.spec.ts`.
