@@ -136,6 +136,19 @@ and a mistake in it stops it. The remake handles every defect the same way
   `lib/game/credits.ts`.
 - **Possibly: 62 EJECT PIG leaves the turn clock stopped** for the rest of
   the turn. Source: `turns/clock-hold.md` (#532).
+- **A late-drop computer never lays its hands on a friend.** The late drop
+  lists 52 HEALING HANDS for a friend and aims it on the grenade's row
+  (0x445724..0x445731), but the fire's pitch step (0x448D3D..0x448DD7) waits
+  for the pig's aim to reach the lob's pitch, and 52, whose record's `+0x15`
+  is 0, has its aim put back to 0 at its draw's end and by every change
+  (0x46E7E0..0x46E7EE, 0x46A940..0x46A942). So the pig stands with 52 in
+  hand, the aim-up key pressed, until the turn ends: no gesture and no heal.
+  Source: `ai/late-drop.md` § The fire's pitch step (senyaak/pigs-disasm#905);
+  #611. Built as the exe has it: the brain hands the fire the throw's aim
+  (`lib/game/grunt.ts`), the fire waits on the pitch (`lib/game/fireStep.ts`),
+  pinned by `unit/computerFire.spec.ts`; the remake's sights still hold such
+  a weapon at 0x200 ([computer-walk.md](computer-walk.md) § The turn round
+  it). No patch is written.
 - **A computer's charge pushed below 0 by its aim error comes back full**:
   the clamp at 0x446EC9 is unsigned. Source: PR #459.
 - **Possibly: the ground walk misses ground a segment dips under between two
