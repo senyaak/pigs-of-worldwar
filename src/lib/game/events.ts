@@ -222,6 +222,10 @@ export type BattleEvent =
   | { kind: 'splashed'; at: Point }
   | { kind: 'skimmed'; at: Point }
   | { kind: 'doused'; at: Point }
+  /** A grenade BOUNCED hard enough to be heard, off the ground, the water it
+   * skipped off or an object: I_PICKUP at this `volume`, a tenth of its speed
+   * up to 60 (0x438159, 0x4383D5; lib/game/lobClick.ts). */
+  | { kind: 'lobBounced'; at: Point; volume: number }
   /** A GAS canister opened its valve — frame 15 of the flight, where the exe
    * starts BG_GAS on the projectile (0x4365e8). Once per throw; the hiss
    * itself is a POLL like the fuse's tick (contracts/sound.ts). */
