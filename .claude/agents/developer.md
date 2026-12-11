@@ -88,6 +88,12 @@ Open the PR with `Closes #<n>` and these sections:
 
   A check is never reported in other words ("works", "verified", "should
   pass"), and a check that did not run is never left out.
-- `## Play` — what the owner should look at, in plain words, and what a bug
-  would look like against what is deliberate. Empty if nothing is visible.
-  The merger labels the issue `needs-play` when it is not empty.
+- `## Play` — what is seen in the running build, in plain words, and what a
+  bug would look like against what is deliberate; empty if nothing is
+  visible. It is for the reviewer, who checks it.
+  Its last line is `Owner: <why>` only when what is seen is the project's
+  own design with no source, a matter of taste. A behaviour its source
+  settles never carries it, even one that changes what the owner once said,
+  and neither does an unread or unsettled source: that is a gap for an
+  issue, not for the owner.
+  The merger labels the issue `needs-play` only when that line is there.

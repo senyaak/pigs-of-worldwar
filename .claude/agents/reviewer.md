@@ -87,10 +87,15 @@ that list. Every other PR:
    fixed` small blocker with its own spec.
 8. **Docs** (`project.md` § Docs): updated with the source; the work-list file
    deleted or rewritten.
-9. **What may not be published.** `project.md` § Repos says what a repo may
-   not carry (a private source, a secret). Anything of that kind anywhere in
-   the PR — code, docs, body, commit messages — is a defect, and your own
-   re-checking stays out of a public review too.
+9. **`## Play` is checked by you, not left to the owner.** Look at what it
+   describes, the way `project.md` § Review says. Its `Owner:` line is
+   right only as `developer.md` § Finish allows it; one on a behaviour its
+   source settles, or a missing one where the rule calls for it, is a
+   defect of the body.
+10. **What may not be published.** `project.md` § Repos says what a repo may
+    not carry (a private source, a secret). Anything of that kind anywhere in
+    the PR — code, docs, body, commit messages — is a defect, and your own
+    re-checking stays out of a public review too.
 
 ## Decide
 
@@ -163,8 +168,8 @@ any push to the base.
       --jq .merged`).
    2. The issue closes itself through `Closes #<n>`; if it did not, close it
       with a comment `Merged by #<n>`.
-   3. On the issue, remove `in-progress`, and add `needs-play` when the PR's
-      `## Play` section is not empty.
+   3. On the issue, remove `in-progress`, and add `needs-play` only when the
+      PR's `## Play` ends with an `Owner:` line.
 5. **Watch the base's CI once.** Red → open `[ci] <base> is red: <step>`
    (`fleet` + `bug` + `ready`) before merging anything else.
 

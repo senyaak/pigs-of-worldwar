@@ -1,8 +1,8 @@
 # Roles, lifecycle and labels
 
 A planner files small issues, workers take one each, reviewers check them, one
-merger lands them. The owner answers what only the owner can, and plays what
-lands.
+merger lands them. The owner answers what only the owner can, and looks at
+what only the owner can judge.
 
 ## Roles
 
@@ -24,9 +24,11 @@ names them); they follow [workflow.md](workflow.md) like these.
 3. A reviewer either labels the PR `approved` or posts a verdict and labels it
    `changes-requested`; the next run fixes it on the same branch.
 4. The merger merges an approved PR into the base, closes the issue,
-   and labels it **`needs-play`** when the change is something a user can
-   see. The owner's play queue is the closed issues carrying that label; the
-   owner removes it after looking.
+   and labels it **`needs-play`** only when the PR's `## Play` ends with an
+   `Owner:` line: what is seen is the project's own design with no source, a
+   matter of taste ([developer.md](../agents/developer.md) § Finish). Everything else that is
+   visible the reviewer checks. The owner's play queue is the closed issues
+   carrying that label; the owner removes it after looking.
 5. A question only the owner can answer goes into a **`needs-owner`** issue.
    The owner answers in a comment, in any language, and labels it `answered`.
 

@@ -79,7 +79,9 @@ commands with their log files; which of them CI already runs; locks and order.
 ## Review
 
 Checklists for kinds the shared reviewer does not cover (a project role's
-PRs), and extra checks for the ones it does.
+PRs), and extra checks for the ones it does. How a reviewer looks at what a
+PR's `## Play` describes: the build it runs, the pictures it may take for
+itself.
 
 ## Merge
 

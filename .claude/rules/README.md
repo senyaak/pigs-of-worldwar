@@ -19,7 +19,7 @@ own docs.
 
 - [commits.md](commits.md) — the owner authors, Claude commits, staged by name, no trailer
 - [investigating.md](investigating.md) — search before reading, a negative is a list of searches, prove the cause
-- [owner.md](owner.md) — English in the repo, the owner's language in chat; terms explained, lists citable, plain reports, no estimates
+- [owner.md](owner.md) — English in the repo, other languages only in separate localization files, the owner's language in chat; terms explained, lists citable, plain reports, no estimates
 - [running-tests.md](running-tests.md) — only what changed, output to a file, one heavy run at a time
 
 ## With matching files
