@@ -39,9 +39,8 @@ export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boo
       emit({ kind: 'canopiesCut' })
     }
     state.jumpRequested = false
-    // **AND SO IS THE HAND-DETONATOR, for the same reason the ONE BLOW A TURN
-    // guard makes room for it below: setting off what is already in the air is
-    // the end of the first blow rather than a second one.** Play, of the
+    // **AND SO IS THE HAND-DETONATOR: setting off what is already in the air
+    // is the end of the first blow rather than a second one.** Play, of the
     // cluster: "разлётные сами только могут взорваться по времени." The five
     // bomblets are born INSIDE this beat — the canister's own burst is what
     // opens it — and `settling()` counts them, so the wait cannot end while

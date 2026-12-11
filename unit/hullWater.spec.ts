@@ -168,7 +168,7 @@ const coreOf = (one: Rig, walk: number): BattleCore =>
     intent: { walk, turn: 0 },
     emit: () => {},
     training: false,
-    state: { struck: false, spent: false }
+    state: { spent: false }
   }) as unknown as BattleCore
 
 /** The rig's lone pig, seated at the wheel of this hull. */
