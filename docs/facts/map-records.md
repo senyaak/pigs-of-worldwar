@@ -29,9 +29,10 @@
   survey.
 
 - `[CHECK — remake]` **One line about solidity is still the remake's own.** The
-  record says most of it — field 11 picks the collision shape and only kind 0
-  is a box, so every bridge and step piece is bodiless in the original too, and
-  a crate is a pickup exactly when it carries something. What the data does NOT
+  record says most of it — field 11 picks the collision shape, kinds 0 and 1
+  are both boxes (`objects/pog-format.md` § Field 11; the bridge, ramp, step
+  and roof pieces are kind 1, [bridges-and-ramps.md](bridges-and-ramps.md)),
+  and a crate is a pickup exactly when it carries something. What the data does NOT
   say is whether grass belongs in the collision world at all — and the sweep
   (0x406bb0, read 2026-09-15, `movement/sweep.md`) does not say either: every
   kind-0 record gets its box and the sweep walks every box, so in the exe a
