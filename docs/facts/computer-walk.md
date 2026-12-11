@@ -46,7 +46,11 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   `objects/breakable-box.md`, 0x48D2CB). A mine that has gone off is ground
   to every grid built after it, and one a sapper bedded is a mine: the grid
   reads the live tile flag `Map::SetMine` writes (§ A mine that has gone off,
-  0x4A6F00). A floor or roof of the `S1` and `ST` sets is no obstacle as the
+  0x4A6F00). So do the choosers' tile tests, which read the same byte — the
+  lob's spot (0x449CDD), the high ground (0x447380, 0x44752E), the shot's
+  line (0x44876C) and the step back (0x44AA7F): a spent mine's tile is open
+  to them too (`lib/game/aiGround.ts`, `oraclesFor`;
+  `unit/searchField.spec.ts`, #592). A floor or roof of the `S1` and `ST` sets is no obstacle as the
   map places it, and rings once loose: more than 20 of its 60 points taken
   (0x48DBE7), or knocked loose (0x4A97EC); never on CAMP and DEMO, whose
   floors carry the fixed bit (§ Which floors and roofs are rings,
@@ -395,13 +399,24 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   with the pig already in a vehicle faces and thinks again without reading it
   (0x4451CF). `ai/plan-mount-freed.md`; `freed` in `lib/game/boardArm.ts`. The
   walk patch drops it the same ([exe-fixes.md](exe-fixes.md)).
-- `[gap]` `[ai+0x4F8]`, the map script's point taken by a shot's walk
-  (0x447BDB), is not kept, so kind 0x80 is priced as if it were clear
-  (`lib/game/plan.ts`). Its writer's arm, the shot's re-think into the
-  buildings after that walk (0x445B8D..0x445BD6, `ai/scorer-arms.md` § The
-  byte `[ai+0x4F8]`), is not built (#681), nor kind 0x10000's re-think with
-  0x80 after its walk (0x4448DB..0x4448F7). With the walk refused on the PC,
-  the byte is never set.
+- `[exe]` **`[ai+0x4F8]`, the map script's point taken.** Every walk of
+  0x447A50 that asks the map script's chooser writes its answer there
+  (0x447BDB): set when the chooser took the point and found a path to it,
+  which only a game of one player can, clear otherwise. A fresh reset clears
+  it (0x444380 with 0, 0x44456A), and kind 0x80's price reads it
+  (`ai/scorer-arms.md` § The byte `[ai+0x4F8]`; `scriptPoint` in
+  `lib/game/grunt.ts`, `lib/game/plan.ts`). The walks of kinds 0x100 and
+  0x400 write it and do not test it.
+- `[exe]` **The shot's walk ended with the byte set** (its −1 or −2,
+  0x445B8D..0x445BD6): the byte cleared, and instead of the aim the pig thinks
+  again, about the buildings alone, 0x80, when a building stands within 1536
+  of it (0x44A2C0, 0x4A8800 at 0x600 or less, any building whatever its side
+  or room), otherwise with 0x2043. **Kind 0x10000's walk** ending with it set
+  (its −1, 0x4448DB..0x4448F7) clears it and thinks again with 0x80.
+  Either re-think meets the byte clear. `lib/game/scriptPoint.ts`, the shot
+  and target rungs of `lib/game/grunt.ts`. With the walk refused on the PC
+  the chooser never finds its path and the byte is never set, so these run
+  only with the walk patch on ([exe-fixes.md](exe-fixes.md)).
 - `[gap]` 61 asked from inside a vehicle would run the building's arm in
   state 3, which is not read. No arm asks it, since a pig in a standing vehicle
   prices every building 0 (`lib/game/mountTerms.ts`). The battle throws if it

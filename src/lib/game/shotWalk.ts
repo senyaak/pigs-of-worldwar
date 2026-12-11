@@ -19,7 +19,8 @@
 //
 // The walk 0x444920 takes it there with radius 1. The pig then turns to face
 // the target and fires — from wherever the walk ended, whether it arrived,
-// stalled, or found no path at all.
+// stalled, or found no path at all — unless the walk took the map script's
+// point: then it thinks again instead (lib/game/scriptPoint.ts).
 //
 // The same order of choosers is the walk of a plan out of a building or a
 // vehicle (lib/game/leaveWalk.ts), whose record names the mount left, not the
@@ -150,11 +151,19 @@ export interface ShotMemory {
   fallback: Fallback
 }
 
-/** Where the walk to shoot ends, or null for none, and the fallback state
- * the map script's chooser leaves. */
+/** Where the walk to shoot ends, or null for none, the fallback state the
+ * map script's chooser leaves, and its answer. */
 export interface ShotChoice {
   point: { x: number; z: number } | null
   fallback: Fallback
+  /** 0x448440's answer, which 0x447BDB writes into `[ai+0x4F8]` on every
+   * call (lib/game/scriptPoint.ts). */
+  scriptPoint: boolean
+}
+
+/** The walk of 0x447A50 as an order (`shotWalk`). */
+export interface ShotWalk extends ShotChoice {
+  order: Order | null
 }
 
 /**
@@ -196,15 +205,21 @@ export function shotPoint(
     first.point
   )
   const fallback = spot.state
+  // Its answer, written into `[ai+0x4F8]` whatever it is (0x447BDB).
+  const scriptPoint = spot.answer
   if (spot.answer) chosen = true
-  if (chosen) return { point: spot.point, fallback }
+  if (chosen) return { point: spot.point, fallback, scriptPoint }
 
   // 3. The range test (0x447BF8..0x447C0B): within 4096 only a lobbed skill
   // has a spot (0x447C0D..0x447C22), and any other chooses nothing (0x447CFF).
   if (distanceTo(world, target) < SHOT_RANGE) {
-    if (!isLobbed(skill)) return { point: null, fallback }
+    if (!isLobbed(skill)) return { point: null, fallback, scriptPoint }
     const inVehicle = me.inside !== null && me.inside.mount === 'vehicle'
-    return { point: lobSpot(world.pathObject(), world.cells(), me, target, skill, inVehicle, world.roll), fallback }
+    return {
+      point: lobSpot(world.pathObject(), world.cells(), me, target, skill, inVehicle, world.roll),
+      fallback,
+      scriptPoint
+    }
   }
 
   // 4. Beyond 4096, the first test (0x447C2C..0x447C87): `[pig+0x7C]` is 1
@@ -217,15 +232,15 @@ export function shotPoint(
     // (0x447E69..0x447E85), never met by a shot, which comes here only beyond
     // 4096 of its target. A mount destroyed since the think: lib/game/
     // leaveWalk.ts.
-    if (goal === null || exeDistance(me, goal) < SHOT_RANGE) return { point: null, fallback }
-    return { point: advancePoint(world.pathObject(), me, goal, keep), fallback }
+    if (goal === null || exeDistance(me, goal) < SHOT_RANGE) return { point: null, fallback, scriptPoint }
+    return { point: advancePoint(world.pathObject(), me, goal, keep), fallback, scriptPoint }
   }
   const same = memory.dealt !== null && memory.dealt === (target.id ?? null) && !isMedic(me.rank)
   if (same || (me.inside !== null && me.inside.mount === 'vehicle')) return advance()
   // …else an odd re-think count takes the line again (0x447C8C..0x447CA5)…
   const again = (): ShotChoice => {
     const next = line()
-    return { point: next.found ? next.point : null, fallback }
+    return { point: next.found ? next.point : null, fallback, scriptPoint }
   }
   if (memory.count % 2 !== 0) return again()
   // …and an even one the class's chooser (0x447CAC..0x447CF4).
@@ -234,7 +249,7 @@ export function shotPoint(
       return advance()
     case ClassChooser.HighGround: {
       const pig = { x: Math.trunc(me.x), y: exeBodyY(me.y), z: Math.trunc(me.z) }
-      return { point: highGround(world.pathObject(), world.cells(), pig, keep), fallback }
+      return { point: highGround(world.pathObject(), world.cells(), pig, keep), fallback, scriptPoint }
     }
     case ClassChooser.Medic:
       return HEALING.has(skill) ? advance() : again()
@@ -257,7 +272,8 @@ export function shotWalk(
   skill: number,
   memory: ShotMemory,
   record: WalkRecord = { goal: target, keep: pigKeep(target) }
-): { order: Order | null; point: ShotChoice['point']; fallback: Fallback } {
-  const { point, fallback } = shotPoint(world, target, skill, memory, record)
-  return { order: point === null ? null : walkOrder(world, point, SHOT_RADIUS, record.keep, null), point, fallback }
+): ShotWalk {
+  const choice = shotPoint(world, target, skill, memory, record)
+  const point = choice.point
+  return { ...choice, order: point === null ? null : walkOrder(world, point, SHOT_RADIUS, record.keep, null) }
 }

@@ -710,10 +710,12 @@ const LOBS: Record<number, Lob> = {
    * (lib/game/spend.ts). Only the hand model differs — record +0x0C is 26,
    * `WE_BANG`, where TNT holds 15 `WE_TNT`.
    *
-   * **Nothing hands it out.** No class kit carries it and the crate byte table
-   * (0x4D9DC8) skips 38 entirely — byte 34 gives 37 and byte 35 gives 39 — so
-   * it is a complete weapon with no door, in the original as much as here.
-   * `pow.give(38)` is the only way to hold one.
+   * **Crates hand it out.** No class kit carries it, but the crate byte table
+   * (0x4D9DC8) gathers it at its tail: crate byte 67 is 38, and it stands on
+   * DESVAL, GUNS, SEPIA1 and TWIN (`[measured]` weapons/fire/crate-table.md
+   * § What the shipped maps actually place). The random drop and the
+   * generated level's table hold it too; it counts as CAMPAIGN in
+   * `docs/facts/weapons/reachable.md`.
    */
   38: { id: 440, kind: 52, speed: 50, fuse: 125, arming: 50, damage: 25600, blast: 2048, force: 6500, friction: 409 / FIXED, restitution: 409 / FIXED, contact: false, handDetonate: false, effect: 0x59 },
   /** The CLUSTER's bomblet, keyed by the `BOMBLET` pseudo-skill (0x100,
