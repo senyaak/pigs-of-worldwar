@@ -830,17 +830,43 @@ export const spent = (effect: Effect): boolean =>
   effect.jets.length === 0 &&
   effect.streamers.length === 0
 
+/** Whether any child it built is still alive: in the exe each is a world object
+ * of its own, appended after its parent (`effects/child-first-update.md`). */
+const hasChildren = (effect: Effect): boolean =>
+  effect.rings.length > 0 ||
+  effect.smoke.length > 0 ||
+  effect.clouds.length > 0 ||
+  effect.jets.length > 0 ||
+  effect.streamers.length > 0
+
 /**
  * Step it. The engine counts FRAMES, so `delta` is converted and whole frames
  * are taken one at a time — a long frame must not let a stage go by unfired
  * or a ring skip its whole life.
  *
  * The rate is the battle's step, `FRAME_SECONDS`.
+ *
+ * `followed` says whether something built after this effect is still in the
+ * world — a later effect of the field. With that, or with a child of its own
+ * still alive, the effect is not the last object of the world's list, and a
+ * ring it builds is stepped in the same step; otherwise the walk ends with the
+ * effect and the newborn ring is first drawn at its birth values, stepped one
+ * frame later (`effects/child-first-update.md`, the walk 0x4A8930, the saved
+ * next at 0x4A896B).
  */
-export function advanceEffect(effect: Effect, delta: number, random: Random = Math.random): void {
+export function advanceEffect(
+  effect: Effect,
+  delta: number,
+  random: Random = Math.random,
+  followed = false
+): void {
   effect.carry += delta / FRAME_SECONDS
   while (effect.carry >= 1) {
     effect.carry -= 1
+    // Decided before its stages run: the walk saves the next object before the
+    // update that builds the children (0x4A896B).
+    const notLast = followed || hasChildren(effect)
+    const settled = effect.rings.length
     effect.frame++
     for (let i = effect.pending.length - 1; i >= 0; i--) {
       const stage = effect.pending[i]
@@ -905,8 +931,9 @@ export function advanceEffect(effect: Effect, delta: number, random: Random = Ma
       effect.jets.push(...spawnJets(stage, effect.at, random))
     }
     // 0x48a840, in its own order: the age first, then the width, then the
-    // radius, and the growth last off its own second difference.
-    for (const one of effect.rings) {
+    // radius, and the growth last off its own second difference. A ring born
+    // this step to the last object of the list waits for the next step's walk.
+    for (const one of notLast ? effect.rings : effect.rings.slice(0, settled)) {
       one.age += one.step
       one.width += one.spread
       one.radius += one.growth

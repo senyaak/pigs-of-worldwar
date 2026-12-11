@@ -8,6 +8,7 @@ import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { CLOUD_DEAD, CLOUD_STEP, cloudChannel, cloudSize } from '../src/lib/game/cloud'
+import { createEffectField } from '../src/lib/game/effectField'
 import {
   BAZOOKA_EFFECT,
   BLAST_EFFECT,
@@ -209,8 +210,13 @@ test('a bayonet ring grows 25 a frame and lives seven of them', { tag: '@nodata'
   const effect = beginEffect(hitEffectOf(3)!, { x: 100, y: -50, z: 200 })
   frames(effect, 1)
   const [first] = effect.rings
-  // Born at nothing and already stepped once by the frame it appears on.
-  expect(first).toMatchObject({ x: 100, y: -50, z: 200, radius: 25, width: 5, age: 14 })
+  // exe: effects/child-first-update.md, § The two cases — a `when`-0 ring whose
+  // parent is the last object of the list (0x4A896B saves no next) is drawn
+  // first at its birth values, radius 0, width 0, age 0 (0x488E2D)…
+  expect(first).toMatchObject({ x: 100, y: -50, z: 200, radius: 0, width: 0, age: 0 })
+  frames(effect, 1)
+  // …and stepped one frame later: 25, 5, 14 (0x48A840..0x48A882).
+  expect(first).toMatchObject({ radius: 25, width: 5, age: 14 })
   frames(effect, 3)
   expect(effect.rings[0].radius).toBe(100)
   expect(effect.rings[0].age).toBe(56)
@@ -221,10 +227,43 @@ test('a bayonet ring grows 25 a frame and lives seven of them', { tag: '@nodata'
   expect(effect.rings.map((one) => one.age)).not.toContain(112)
 })
 
+test('a ring born to a parent with a next object is stepped on its birth frame', { tag: '@nodata' }, () => {
+  // exe: effects/child-first-update.md, § The two cases — when the parent had a
+  // next when its update began, the walk reaches the newborn the same step.
+  // Something built after it in the world:
+  const followed = beginEffect(hitEffectOf(3)!, { x: 0, y: 0, z: 0 })
+  advanceEffect(followed, FRAME_SECONDS, Math.random, true)
+  expect(followed.rings[0]).toMatchObject({ radius: 25, width: 5, age: 14 })
+  // …or its own earlier ring still alive: the bayonet's stage G on frame 4 finds
+  // stage F's ring after its parent (the note's bayonet example).
+  const effect = beginEffect(hitEffectOf(3)!, { x: 0, y: 0, z: 0 })
+  frames(effect, 4)
+  expect(effect.rings.map((one) => [one.radius, one.width, one.age])).toEqual([
+    [75, 15, 42], // F, born on frame 1 and stepped on 2, 3 and 4
+    [25, 5, 14] // G, stepped on its birth frame
+  ])
+})
+
+test('in the field, an effect with a later one is not the last object', { tag: '@nodata' }, () => {
+  // exe: effects/child-first-update.md — the world list is in creation order
+  // (0x4A7DB0 appends), so the first hit is followed by the second and its ring
+  // is stepped at once; the second is the last and its ring waits a frame.
+  const field = createEffectField(() => 0)
+  field.hit(3, { x: 0, y: 0, z: 0 })
+  field.hit(3, { x: 500, y: 0, z: 0 })
+  field.update(FRAME_SECONDS)
+  const [early, late] = field.all()
+  expect(early.rings[0]).toMatchObject({ radius: 25, width: 5, age: 14 })
+  expect(late.rings[0]).toMatchObject({ radius: 0, width: 0, age: 0 })
+})
+
 test("the sword's big rings SLOW as they go out — the only negative drift", { tag: '@nodata' }, () => {
   const effect = beginEffect(hitEffectOf(4)!, { x: 0, y: 0, z: 0 })
   frames(effect, 1)
   const one = effect.rings[0]
+  // exe: effects/child-first-update.md — drawn first unstepped, at the row's 50.
+  expect(one.growth).toBe(50)
+  frames(effect, 1)
   expect(one.growth).toBe(48) // 50, less the drift, once
   frames(effect, 9)
   expect(one.growth).toBe(30)
@@ -234,7 +273,9 @@ test("the sword's big rings SLOW as they go out — the only negative drift", { 
 
 test('a hit is a white flash that collapses into the row own colour', { tag: '@nodata' }, () => {
   const effect = beginEffect(hitEffectOf(3)!, { x: 0, y: 0, z: 0 })
-  frames(effect, 1)
+  // The ring's first stepped frame, the second it is drawn on: the first is its
+  // birth, radius and width 0 (effects/child-first-update.md).
+  frames(effect, 2)
   const one = effect.rings[0]
   // c * 400 / (age + 1): at an age of fourteen red and blue are both over
   // the top and green is nearly — so the flash is a hot pink-white, not a

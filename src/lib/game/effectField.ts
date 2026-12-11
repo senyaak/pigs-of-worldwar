@@ -174,7 +174,10 @@ export function createEffectField(random: Random = Math.random): EffectField {
       live.push(effect)
     },
     update(delta) {
-      for (const effect of live) advanceEffect(effect, delta, random)
+      // The list is in the order they were made, as the exe's world list is
+      // (`effects/child-first-update.md`, the constructor 0x4A7DB0 appends): an
+      // effect with a later one still running is not the last object.
+      live.forEach((effect, i) => advanceEffect(effect, delta, random, i < live.length - 1))
       for (let i = live.length - 1; i >= 0; i--) if (spent(live[i])) live.splice(i, 1)
     },
     all: () => live,
