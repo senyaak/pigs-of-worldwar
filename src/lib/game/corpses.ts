@@ -67,6 +67,10 @@ export const WET_DEATH_RANGE = 0x800
  */
 export const LAND_DEATH_FORCE = 3250
 export const WET_DEATH_FORCE = 2600
+/** The GIB throws harder than either: the kind-3 arm (0x468A23) sets its
+ * 0x56 off with the wet death's range and damage but **force 0xFA0 = 4000**,
+ * the swamp's (`damage/remains.md`, 0x468A5F). */
+export const GIB_FORCE = 0xfa0
 /** The effect ids the arms name: 0x56 on land and for a gib (parameter row
  * 7), 0x5B in the water (row 8). Neither row is transcribed, so the picture
  * falls back on the grenade's (lib/game/effectField.ts). */
@@ -169,7 +173,7 @@ export const DEATH_CHARGES: Readonly<Record<DeathKind, Charge>> = {
     damage: WET_DEATH_DAMAGE,
     reach: blastReach(WET_DEATH_RANGE),
     effect: DEATH_EFFECT,
-    force: WET_DEATH_FORCE,
+    force: GIB_FORCE,
     quiet: true
   }
 }
