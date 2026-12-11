@@ -48,6 +48,7 @@ import type { LocomotionState } from './locomotion'
 import type { Obstruction } from './obstacles'
 import type { TerrainQuery } from './terrain'
 import type { Tumbles } from './tumble'
+import { setWedge } from './wedge'
 
 /**
  * The carrier's EJECT cell's amount: the pigs aboard besides the first.
@@ -97,6 +98,9 @@ export interface Ejects {
   /** How many are still on their way out — a turn is not handed over on top of
    * one (lib/game/battle/waits.ts). */
   live(): number
+  /** Whether this pig is on its way out: the glide has its place
+   * (lib/game/standingWedge.ts leaves it to the glide). */
+  has(pig: Pig): boolean
 }
 
 interface Glide {
@@ -162,11 +166,12 @@ export function createEjects(parts: EjectParts, emit: Emit): Ejects {
           obstruction: parts.way(pig)
         })
         footing.y = y
-        footing.wedgedSeconds = wedged
+        setWedge(footing, wedged)
         if (y !== ground) footing.airborne = { vx: 0, vy: 0, vz: 0, bouncing: false, pushIn: null }
         parts.tumbles.adopt(pig, footing)
       }
     },
-    live: () => glides.length
+    live: () => glides.length,
+    has: (pig) => glides.some((glide) => glide.pig === pig)
   }
 }

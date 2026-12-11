@@ -68,9 +68,13 @@ it (`three/battle/watch.ts`).
   `lib/game/blastSweep.ts` (`strike`, `lastMove`), `blasted` in
   `lib/game/guided.ts`. Once a blast has it, a FIRE press no longer sets it
   off: the hand-detonate turns state 6 away (0x435BB3..0x435BCD).
-- `[gap]` **A gas cloud does not set it off in the engine**: only the
-  heal's sweep (`mend`) is handed on; a gas cloud is swept by
-  `lib/game/gas.ts` itself, which emits no `blasted` ([#585](https://github.com/senyaak/pigs-of-worldwar/issues/585)).
+- `[exe]` **A gas cloud sets it off too**, with no push, out to the cloud's
+  row radius (512 for a canister, 2048 for the GAS SHELL's pop) and the
+  missile's corner radius, and only at the cloud's first moment
+  (`weapons/projectile-contacts.md` § Meeting a blast, 0x489AAA..0x489AB3,
+  0x40A30E, 0x48A579..0x48A593). `lib/game/gas.ts` says each cloud as
+  `gasPuffed` with its radius, and `lib/game/flightSweeps.ts` hands it on with
+  the blasts' sweeps (`unit/gasSetsOffInFlight.spec.ts`).
 - `[exe]` **A blast does not reach it through a wall**: hidden from both of the
   sweep's sight lines, it is neither pushed nor set off
   (`weapons/fire/blast-sight-rays.md`, 0x40A272; `lib/game/blastSight.ts`,

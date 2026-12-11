@@ -19,6 +19,7 @@ import type { Pig } from '../game'
 import type { Building } from '../indoors'
 import type { DoorSkill } from '../orders'
 import { copyLocomotion, createLocomotion } from '../locomotion'
+import { setWedge } from '../wedge'
 import { withPigs } from '../obstacles'
 import { outByDeath } from './bodies'
 import type { BattleCore } from './core'
@@ -153,7 +154,7 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
     const wedged = wedgeOnLeaving(mount, ground, state.loco.y, !query.walkable(x, z))
     state.loco = createLocomotion(query, x, z, heading, { y, obstruction: scenery.obstacles })
     state.loco.y = y
-    state.loco.wedgedSeconds = wedged
+    setWedge(state.loco, wedged)
     if (y !== ground) state.loco.airborne = { vx: 0, vy: 0, vz: 0, bouncing: false, pushIn: null }
     return true
   }

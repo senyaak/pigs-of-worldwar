@@ -42,6 +42,8 @@ import type { Scoreboard } from '../scoreboard'
 import { createSkipLadder } from '../skipLadder'
 import { SKILL } from '../skills'
 import { airlift } from '../specialOps'
+import { createStandingWedge } from '../standingWedge'
+import type { StandingWedge } from '../standingWedge'
 import type { SkipLadder } from '../skipLadder'
 import { walkGrantFor } from '../walkGrant'
 import { outByDeath } from './bodies'
@@ -71,6 +73,8 @@ export interface BattleCore extends BattleParts {
   brain: BrainPort
   /** Passengers a troop carrier's EJECT is putting out (lib/game/ejectPig.ts). */
   ejects: Ejects
+  /** The wedge count of every pig nothing else steps (lib/game/standingWedge.ts). */
+  standingWedge: StandingWedge
   /** The proving ground's dummies, and each one's place on the strip
    * (lib/game/provingDummies.ts). */
   dummies: ProvingDummies
@@ -140,6 +144,21 @@ export function createCore(parts: BattleParts): BattleCore {
       anim,
       clips: parts.clips,
       tumbles: parts.tumbles
+    },
+    emit
+  )
+  /** …and the wedge count of the pigs nobody steps: thrown out of a wall past
+   * 25 frames like the acting one (lib/game/standingWedge.ts). */
+  const standingWedge = createStandingWedge(
+    {
+      pigs: everyone,
+      query,
+      obstacles: scenery.obstacles,
+      riding: (pig) => indoors.inside(pig) !== null,
+      tumbles: parts.tumbles,
+      walkHome: parts.walkHome,
+      madRun: parts.madRun,
+      ejects
     },
     emit
   )
@@ -380,6 +399,7 @@ export function createCore(parts: BattleParts): BattleCore {
     actuator,
     brain,
     ejects,
+    standingWedge,
     homingAim,
     skipLadder: createSkipLadder(),
     scoreboard: createScoreboard(),
