@@ -5,8 +5,8 @@ The films under `Language/Streams` are RAD Game Tools' Bink. The reader is
 [`src/lib/formats/bink/`](../../src/lib/formats/bink/); the specs are
 `e2e/000/bink.spec.ts` over the install and `unit/bink.spec.ts`. The player
 is [`src/renderer/src/ui/film.ts`](../../src/renderer/src/ui/film.ts). It
-plays the cold start's films and the films after a won mission; the PRYING
-PIGS show's are senyaak/pigs-of-worldwar#357.
+plays the cold start's films, the films after a won mission and the PRYING
+PIGS show.
 
 ## The files
 
@@ -167,3 +167,39 @@ senyaak/pigs-of-worldwar#706's R6. The save keeps no lap byte yet and
 steps 25 to 26 whatever the fallen, so every finish is a first one
 (senyaak/pigs-of-worldwar#706). Between the films and the squad the grunt
 crosses `pigbkpc1` ([load-screen.md](load-screen.md)).
+
+## The PRYING PIGS show
+
+`[exe]` (`pigmap/films.md` § 3, 0x4821C0; `lib/game/pryingPigs.ts`,
+`ui/pryingPigsShow.ts`; `unit/pryingPigs.spec.ts`,
+`e2e/001/pryingPigs.spec.ts`): a name cheat. A one-player team named
+PRYING PIGS gets every film in a row from START in place of the mission,
+and is back on the squad after.
+
+- **The flag is raised by the name.** Every entry to the squad runs the
+  team-name compare, which tests fetext 751, PRYING PIGS, letter for letter
+  (0x42B1F0, `push 0x2EF` at 0x42B305), and a match raises the flag
+  (0x42B346). More than one side lowers it again (0x42B362..0x42B36B); a
+  campaign is one side (0x426FA4, 0x42CE2E). Another name leaves it as it
+  was. **The main menu lowers it** (0x42CE48), so a new or loaded campaign
+  of another name starts its missions.
+- **Only after a battle.** The host tests the flag when the frontend
+  returns after a between-missions visit (0x47E88B); the launch's first
+  visit returns along the cold path, which does not (0x47E009..0x47E0F7). So
+  the first mission of a launch starts whatever the name, and once any
+  campaign or skirmish battle has come back, every exit to a mission — START
+  MISSION, either answer of PLAY TRAINING MISSION?, SELECT on CHEAT LEVEL
+  SELECT — plays the show instead (0x47E894), and the frontend opens again
+  in mode 1, the squad, straight away, no load screen (0x47E899..0x47E89B).
+  The position NO or the cheat's SELECT wrote stays written.
+- **The show**: `fmv 01`, `fmv 02` (nothing), then `fmv 03` … `fmv 09`
+  (nothing) — the table of the films after a win (0x4821C6, 0x4821D3, the
+  table 0x4D18D0..0x4D18EC). The skip-the-rest flag ESC raises is wiped
+  after `fmv 02` (0x4821DB) and tested before each film after
+  (0x4821E7..0x482204): **ESC from `fmv 03` on ends the show after the film
+  on the screen**; ESC during `fmv 01` ends that film only.
+- **It plays again on every START**: nothing in the show lowers the flag.
+- The other ways to the flag are not built: the multi-player RENAME TEAM,
+  which runs the same compare and lowers it with two or more sides, has no
+  screen in the remake; the name given after the campaign's second
+  completion (0x4270A2..0x4270E3) is senyaak/pigs-of-worldwar#706's R5.
