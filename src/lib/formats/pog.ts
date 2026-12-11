@@ -125,8 +125,10 @@ export const POG_RECORD_SIZE = NAME_SIZE * 2 + FIELD_COUNT * 2
 
 /** The collision shape kinds field 11 selects (exe jump table 0x4AAFE0). */
 export const SHAPE_BOX = 0
-/** Mass properties only — no collider. Every bridge and step piece. */
-export const SHAPE_NONE = 1
+/** A bridge, ramp, step or roof piece: the arm at 0x4AA99A, which turns the
+ * tilted kinds with their box's angle (lib/game/ramps.ts; objects/pog-format.md
+ * § Field 11). */
+export const SHAPE_PIECE = 1
 
 /** Full circle, in the units the game stores angles in. */
 const TURN = 4096
