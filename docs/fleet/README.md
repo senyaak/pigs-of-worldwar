@@ -1,8 +1,8 @@
 # The agent fleet — index
 
 Autonomous Claude sessions that read the original and build the remake from it
-through GitHub issues and pull requests. The owner plays what they build and
-answers what only play can answer.
+through GitHub issues and pull requests. The owner looks at what only the
+owner can judge and answers what only the owner can answer.
 
 The roles and the process are shared with the owner's other fleets: a pinned
 version of `senyaak/claude-fleet`, copied into `.claude/` and never edited

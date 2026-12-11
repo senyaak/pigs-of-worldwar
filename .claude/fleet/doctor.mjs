@@ -39,7 +39,7 @@ export const LABELS = [
   ['approved', '0e8a16', 'Fleet: reviewed, waiting for the merger'],
   ['needs-owner', 'b60205', 'Only the owner can answer, or a stranger wrote it'],
   ['answered', '1d76db', 'The owner answered; the planner records it'],
-  ['needs-play', 'c5def5', 'Landed and visible: the owner should look'],
+  ['needs-play', 'c5def5', 'Landed; only the owner can judge it: the owner should look'],
   ['fleet-process', '5319e7', 'A problem with how the fleet works'],
   ...PRIORITIES,
 ]

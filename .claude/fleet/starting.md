@@ -46,5 +46,6 @@ assets a slot does not copy. That work is a kind of its own (`project.md`
    only when started with the variable set at launch, `FLEET_SLOT=<n> claude`;
    set in the checkout's settings, it would make the owner's own sessions
    fleet sessions too.
-4. **The owner checks what only running it shows**: the merger labels such an
-   issue `needs-play` ([lifecycle.md](lifecycle.md) § An issue's way).
+4. **The owner looks only at what only the owner can judge**: the merger
+   labels such an issue `needs-play` ([lifecycle.md](lifecycle.md) § An
+   issue's way).

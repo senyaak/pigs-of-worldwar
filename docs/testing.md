@@ -235,6 +235,12 @@ wrote (Playwright's `test-results/`, which is ignored), for the reviewer to
 open on this machine. An issue that asks for a screenshot in the PR is read
 as asking for that.
 
+**A screenshot is a helper, not a spec.** While developing or reviewing, take
+a picture of the running build (`page.screenshot` into `test-results/`) and
+open it to see what `## Play` describes. A committed spec never reads a
+picture: none loads, compares or judges an image file. What a spec proves
+about the screen, it proves with a paint check above.
+
 **A freeze is not free.** The frozen with-and-without read (`pow.battle.pause`
 around `pow.debug.paint*`) is the real pause: it suspends the one audio context
 and lets go of every held key (`ui/battle/pause.ts`). Freezing every frame from

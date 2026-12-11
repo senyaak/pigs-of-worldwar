@@ -298,6 +298,12 @@ out of the public review — there, write which citations were checked and
 whether they agree; a disagreement names the note and address, with the
 detail in a comment on the disasm side.
 
+**`## Play`, on a code PR**, is looked at by the developer and again by the
+reviewer, never left to the owner: drive the scene in the e2e harness, take a
+screenshot of it and open it ([../testing.md](../testing.md) § A debug read
+is not a paint check). The original is not run; the exe's reading is what the
+picture is held to.
+
 ## Merge
 
 - The base is `master` in both repos.
