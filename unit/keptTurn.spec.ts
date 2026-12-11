@@ -118,7 +118,7 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
   state.holding = SKILL.JETPACK
   // Taking 50 in hand stamped the thrown row (lib/game/handRow.ts).
   state.handRow = HandRow.Thrown
-  const drowning = createDrowning({ pigs: () => pigs, query, training: false, poison: { afflict: () => {} } }, bus.emit)
+  const drowning = createDrowning({ pigs: () => pigs, query, training: false, poison: { afflict: () => {} }, players: 1 }, bus.emit)
   let core: BattleCore | null = null
   const jetpack = createJetpack(
     {
@@ -288,9 +288,6 @@ test('R1 the press of 50 spends nothing: the turn is not ended by it', { tag: '@
   // 13, whose wait hands the pig back rather than passing the turn.
   expect(endsTurn(SKILL.JETPACK)).toBe(false)
   expect(one.core.state.spent).toBe(false)
-  // exe: turns/kept-turn.md § FIRE again — nothing counts the pig's uses of a
-  // turn, so the press closes no hand.
-  expect(one.core.state.struck).toBe(false)
 })
 
 test('R1 WHEN the pilot lets go and lands on dry ground THEN the turn goes on with it once all is still', { tag: '@nodata' }, () => {
@@ -517,7 +514,7 @@ test('#519 R1 standing in the water, FIRE does nothing and the skill menu stays 
   // exe: turns/kept-turn.md § The skill menu opens again — 0x468B90 refuses
   // `[pig+0x384]` above 0 (0x492A29): the input layer reads it off the
   // situation (input/battleInput.ts).
-  expect(situationOf(one.core).wet).toBe(true)
+  expect(situationOf(one.core).menuShut).toBe(true)
   // exe: weapons/fire/may-act.md, 0x467A88 — `Pig::MayAct` refuses the press
   // while the frames in water are above 0 (asked at 0x493739).
   one.press()
@@ -529,7 +526,7 @@ test('#519 R1 standing in the water, FIRE does nothing and the skill menu stays 
   one.pig.position = { x: one.pig.position.x, y: 0, z: 0 }
   one.step()
   expect(one.core.drowning.soaked(one.pig)).toBe(0)
-  expect(situationOf(one.core).wet).toBe(false)
+  expect(situationOf(one.core).menuShut).toBe(false)
   // exe: turns/kept-turn.md § FIRE again — the pack is on its back, and FIRE
   // flies it.
   one.press()

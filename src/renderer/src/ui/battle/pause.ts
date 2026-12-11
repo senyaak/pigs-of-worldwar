@@ -26,6 +26,13 @@ export const isRunning = (core: UiCore): boolean => {
 export const setPaused = (core: UiCore, wanted: boolean): void => {
   const { state } = core
   if (state.paused === wanted || !isBattleUp(core)) return
+  // The menu names its abort row by the battle's player count
+  // (lib/game/pauseMenu.ts, `rowLabel`): no game, no menu to name.
+  const { game } = state
+  if (wanted && game === null) {
+    console.warn('a pause asked for with the battle shown and no game in it')
+    return
+  }
   state.paused = wanted
   // Opening and closing make the same noise the cursor does — the exe plays
   // its one sample at 0x64 on both (0x491F84, 0x491FC7) — at the mix's own
@@ -33,10 +40,10 @@ export const setPaused = (core: UiCore, wanted: boolean): void => {
   // (audio/menuClick.ts).
   const mix = engineMix()
   playMenuClick(PAUSE_PITCH.plain, clickLevel(mix.master, mix.sfx))
-  if (state.paused) {
+  if (state.paused && game !== null) {
     // The menu opens on the engine's own levels, which VOLUME CONTROL on the
     // frontend writes too (audio/bank.ts, `engineMix`).
-    state.pause = newPause(mix)
+    state.pause = newPause(game.playerCount, mix)
     // The ambience playing is cut for good: the pause releases the 2D
     // channels it plays on and gives back only the others (0x43A5F0 at
     // 0x491FB0, audio/ambience.ts).

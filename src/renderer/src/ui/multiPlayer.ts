@@ -66,9 +66,11 @@ export type MultiPlayerScreen = KindTwoScreen
 /**
  * How many PLAYERS a battle off this screen is for: every slot that is not
  * OFF, a CPU slot included (`frontend/multi-player-slots.md`, 0x42BFB6). Two
- * today, both PLAYER. It is the count the pig constructor asks
- * (lib/game/classRecords.ts): with more than one, every pig is built from its
- * family's record.
+ * today, both PLAYER. It is the battle's `[0x5206F0]` everywhere the exe asks
+ * it: which map records exist (lib/game/muster.ts, `fieldMap`), the record each
+ * pig is built from (lib/game/classRecords.ts), who drops in, whether the
+ * commando is spared the water (lib/game/drowning.ts) and the pause's abort
+ * row (lib/game/pauseMenu.ts).
  */
 export const playersFielded = (): number => fielded(SLOTS)
 

@@ -51,7 +51,7 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   `turns/press-flag.md`). `lib/game/battle/wade.ts`, `handBack`.
 - `[exe]` **A pig that kept its turn may fire again**, the same skill or
   another: nothing counts its uses (`turns/kept-turn.md` § FIRE again), so
-  the jetpack is not a blow that closes the hand (`lib/game/battle/firing.ts`).
+  no use closes the hand (`lib/game/battle/firing.ts`).
 - `[exe]` **Down on dry ground the pack is gone from its back** (`[pig+0x5C]`
   = 0, 0x471835), and `Pig::MayAct` refuses 50 without it (0x467A49): FIRE does
   nothing until 50 is chosen again from the menu, whose draw puts the pack
@@ -85,7 +85,7 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   (0x470101..0x47011C, `lib/game/drowning.ts`), FIRE does nothing while its
   frames in water are above 0 (`Pig::MayAct`, 0x467A88; `fireButton`,
   `lib/game/battle/firing.ts`), and the skill menu does not open (0x468B90 at
-  0x492A29, `turns/kept-turn.md` § The skill menu opens again; `wet`,
+  0x492A29, `turns/kept-turn.md` § The skill menu opens again; `menuShut`,
   `lib/game/battle/view.ts`). Out of the water it may walk, choose from the
   menu and fire again as in any turn (`turns/kept-turn.md` § What the player
   sees); with jetpacks left the pack is still on its back and FIRE flies it.

@@ -50,7 +50,7 @@ test('five rows, in the jump table’s own order', { tag: '@nodata' }, () => {
 })
 
 test('the cursor clamps at both ends and never wraps', { tag: '@nodata' }, () => {
-  const state = newPause()
+  const state = newPause(1)
   expect(state.row).toBe(0)
   // UP on the top row is refused, and a refusal makes no noise (0x4922FE).
   expect(pausePress(state, 'up')).toMatchObject({ sound: null })
@@ -62,7 +62,7 @@ test('the cursor clamps at both ends and never wraps', { tag: '@nodata' }, () =>
 })
 
 test('a volume steps five at a time between nothing and a hundred', { tag: '@nodata' }, () => {
-  const state = newPause()
+  const state = newPause(1)
   state.row = 1
   expect(pausePress(state, 'left')).toMatchObject({ sound: 'volume' })
   expect(state.master).toBe(VOLUME_MAX - VOLUME_STEP)
@@ -92,7 +92,7 @@ test('the bar is twenty cells, one per five', { tag: '@nodata' }, () => {
 })
 
 test('SPEECH is written, not flipped — and turning it off cuts the line', { tag: '@nodata' }, () => {
-  const state = newPause()
+  const state = newPause(1)
   state.row = 3
   expect(state.speech).toBe(true)
   // LEFT is OFF. It cuts what is being said, once.
@@ -108,7 +108,7 @@ test('SPEECH is written, not flipped — and turning it off cuts the line', { ta
 })
 
 test('only two rows answer SELECT at all', { tag: '@nodata' }, () => {
-  const state = newPause()
+  const state = newPause(1)
   // CONTINUE lets the game go.
   expect(pausePress(state, 'select')).toMatchObject({ sound: 'plain', resume: true })
   // The sliders and the switch do nothing at all with it — they are worked
@@ -125,7 +125,7 @@ test('only two rows answer SELECT at all', { tag: '@nodata' }, () => {
 })
 
 test('the confirm starts on NO and only YES ends the mission', { tag: '@nodata' }, () => {
-  const state = newPause()
+  const state = newPause(1)
   state.row = 4
   pausePress(state, 'select')
   // NO is where it opens (0x492221) — so a player who mashes SELECT twice
@@ -145,7 +145,7 @@ test('the confirm starts on NO and only YES ends the mission', { tag: '@nodata' 
 })
 
 test('ESCAPE steps back one level, not two', { tag: '@nodata' }, () => {
-  const state = newPause()
+  const state = newPause(1)
   // On the menu it is the key that opened it, so it closes it.
   expect(pausePress(state, 'back')).toMatchObject({ resume: true })
   // Over an armed confirm it takes the confirm down and leaves the pause up.
@@ -165,7 +165,7 @@ test('every noise is one sample at one of three pitches', { tag: '@nodata' }, ()
 })
 
 test('a pause opens on the settings it is handed, and on row zero', { tag: '@nodata' }, () => {
-  const state = newPause({ master: 40, sfx: 15, speech: false })
+  const state = newPause(1, { master: 40, sfx: 15, speech: false })
   expect(state).toMatchObject({ row: 0, confirming: false, yes: false, master: 40, sfx: 15, speech: false })
 })
 
