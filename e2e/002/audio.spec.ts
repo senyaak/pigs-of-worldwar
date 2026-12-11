@@ -86,6 +86,11 @@ test('the sound banks are numbered lists of files', () => {
   // A cue the exe names by NUMBER is the bank's entry at that number.
   // exe: weapons/fire/hero-five.md, 0x469547 — the press of 51..53 plays 0x4E.
   expect(battle.entries[0x4e].name).toBe(BATTLE_SOUNDS.pressMutter.sound)
+  // exe: weapons/fire/burst.md, 0x47A6B2 — 10 HEAVY M-GUN's round plays 0x26.
+  expect(battle.entries[0x26].name).toBe(BATTLE_SOUNDS.heavyMg.sound)
+  // exe: weapons/fire/burst.md, 0x479E3C — 14 FLAME THROWER's burst plays 0x25
+  // on frames 20 and 60.
+  expect(battle.entries[0x25].name).toBe(BATTLE_SOUNDS.flame.sound)
 
   // The night bank ships too and is the same list — the PC release has no
   // separate night set, whatever the two file names promise.
