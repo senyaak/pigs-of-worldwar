@@ -80,8 +80,9 @@ test('ARTGUN: the mask finds the swamp the byte hid', () => {
 test('the shipped maps: what the swamp wears, and the water bit on other types', () => {
   // Over every map in Maps/ with its PTG: the type-11 tiles and the art they
   // wear, and the water-flagged tiles whose type is neither 4 nor 11, which the
-  // swim skips (exe: water/mask.md, 0x46ad8b..0x46ad93) and `IsInWater` does not
-  // (0x4a6fa0, water/notes.md 0x46fff3) — docs/facts/terrain.md cites this.
+  // swim skips (exe: water/mask.md, 0x46ad8b..0x46ad93) and the water's bite
+  // skips too (water/notes.md, 0x46FF9B..0x46FFA3), though `IsInWater` alone
+  // asks no type (0x4a6fa0) — docs/facts/terrain.md cites this.
   const tally = { maps: 0, swamp: 0, swampFlagged: 0, swampAllWet: 0, swampMixedWet: 0, other: 0, otherWet: 0, otherNoArt: 0 }
   for (const file of readdirSync(path.join(GAME_DIR, 'Maps')).filter((one) => one.endsWith('.PMG'))) {
     const name = file.slice(0, -4)
