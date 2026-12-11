@@ -38,7 +38,7 @@ import type { BinkFilm, BinkPicture, BinkTables } from '../../../lib/formats/bin
 import { FilmRun } from '../../../lib/game/filmRun'
 import type { FrameIndex } from '../../../lib/game/filmRun'
 import { boundButtonHeld, boundKeyHeld } from '../../../lib/game/boundControls'
-import type { Film } from '../../../lib/game/films'
+import type { Film } from '../../../lib/game/filmNames'
 import { reportFailure } from '../failures/report'
 
 /** The off-screen surface every film decodes into: 320×240

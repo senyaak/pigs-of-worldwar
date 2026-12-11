@@ -51,7 +51,8 @@ import type { Pig } from '../../lib/game/roster'
 import { freshRotations } from '../../lib/game/voiceRotations'
 import type { VoiceRotations } from '../../lib/game/voiceRotations'
 import { fieldedAt, mapAt, mapId } from '../../lib/game/missions'
-import { filmsAfterWin, type Film } from '../../lib/game/films'
+import { filmsAfterWin } from '../../lib/game/films'
+import type { Film } from '../../lib/game/filmNames'
 import { missionStep } from '../../lib/game/missionStep'
 import {
   foughtAt,
