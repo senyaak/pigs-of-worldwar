@@ -114,9 +114,9 @@ modding, then rc2's patches). Until then, in fleet work:
 - "Follow the exe or keep ours?" is never a question: follow the exe.
 - Scope is the exe's too. What the exe does is built the way it does it, and
   what it does not do is not built. A remake departure already on master — a
-  play-only factor such as `WALK_SCALE`, an input or a screen the exe lacks —
-  is removed; a feature the exe has, such as a pad's analog steering, is
-  built. Neither is put to the owner.
+  play-only factor (as `WALK_SCALE` was, until #388 removed it), an input or
+  a screen the exe lacks — is removed; a feature the exe has, such as a pad's
+  analog steering, is built. Neither is put to the owner.
 - The enemy AI is read from the exe like the rest: [../ai.md](../ai.md)'s
   "our own brain" waits until after rc1.
 - A defect of the exe itself — its own code written to do a thing and a
