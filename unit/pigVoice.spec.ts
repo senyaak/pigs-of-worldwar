@@ -200,18 +200,18 @@ const turnVolume = (sheltered: boolean): number => {
 }
 
 test('the voice plays the turn line at the volume it is given, and every other line at 100', { tag: '@nodata' }, async () => {
-  // The line's file is loaded through the preload's `loadSound`; with no
-  // audio context here it is never played, and only what was asked is kept.
+  // The line's file is loaded through the preload's `loadSound`. Here the file
+  // never arrives, so nothing is decoded or played and only what was asked is
+  // kept — whatever audio context an earlier spec in this worker left the
+  // bank (unit/audioFocus.spec.ts leaves its stand-in for the whole worker).
   const host = globalThis as unknown as { window?: unknown }
-  host.window = { api: { loadSound: async () => ({ ok: true, data: new ArrayBuffer(0) }) } }
+  host.window = { api: { loadSound: () => new Promise<never>(() => {}) } }
   try {
     const voice = createPigVoice(new Map(), open)
     voice.turn(7, 1, 100, turnVolume(true))
     voice.turn(8, 2, 100, turnVolume(false))
     voice.fire(7, 1)
     voice.death(8, 2)
-    // Let the loads settle before the stand-in window goes.
-    await new Promise((settled) => setTimeout(settled, 0))
     expect(voice.said()).toEqual([
       // exe: 0x47255B — 50 inside a vehicle or a building…
       { file: 'Speech/Sku1/Pig01/01EN0101.wav', volume: 50 },
