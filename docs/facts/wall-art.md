@@ -66,6 +66,36 @@ every shipped map's `.POG`, `.MAD` and `.mtd`. The paint check is
   never mirrors. `[measured]` `unit/modelSides.spec.ts` on a card built to order;
   `e2e/000/model-sides.spec.ts` on OASIS's `TANK` and BAY's `TREEG`.
 
+- `[exe]` **A model's texture is sampled bilinearly, both ways, with no mip
+  levels.** The library sets one filter state for everything it draws:
+  MAGFILTER and MINFILTER once each, both LINEAR, at start-up only, and
+  MIPFILTER never (`objects/prop-texturing.md` § The states it is drawn under,
+  dll 0x10006521, 0x10006535, in dll 0x10006380). So a prop, a pig or a face
+  alternate seen close up shades smoothly from texel to texel, never in blocks.
+  `modelMap` in `three/modelMesh.ts`, the face alternates' upload too
+  (`three/faces.ts`). The remake magnified NEAREST until #353.
+
+- `[exe]` **A see-through texel is cut once its smoothed alpha is under 8 of
+  255, and blended above it.** The alpha test is on with ALPHAREF 8 and
+  ALPHAFUNC GREATEREQUAL (dll 0x10006547, 0x10006556, 0x10006565), a key-colour
+  texel being uploaded with alpha 0 (`library/notes.md` § Sprite TIM
+  transparency); the object arm of the flush turns ALPHABLENDENABLE on (dll
+  0x10004831) and sets no factors, so the device's start-up SRCALPHA /
+  INVSRCALPHA stand (dll 0x100063E6, 0x100063F5); Z writes stay on
+  (`library/coplanar-faces.md`, dll 0x1000638C). So a fir's leaves, grass and
+  barbed wire end in a soft edge that fades into what is behind, not a stepped
+  one. `ALPHA_CUT` and `textureMaterial` in `three/modelMesh.ts`: a material
+  whose texture has a texel of alpha 0 is blended, in three's transparent
+  pass, which draws after every opaque face as the original draws an object's
+  see-through faces after its opaque ones (dll 0x1000D730..0x1000D797); an
+  opaque texture blends to itself and stays in the opaque pass. Specs
+  `unit/modelFilter.spec.ts` and `e2e/002/model-filter-paint.spec.ts` (a wall
+  texel edge of CAMP's house is a ramp on the canvas; a fir's leaf edge fades
+  into what is behind it, still there past the half). The remake cut at alpha
+  0.5, unblended, until #353. Still open in the note: what puts SRCALPHA back
+  if a kind-3 entry's ONE / ONE (dll 0x10003FB3) is the last blend set before
+  an object; the remake blends every object by the start-up pair.
+
 - `[play]` "Всё ещё текстуры странно себя ведут на стыках дома." **It was the
   stones against their OWN wall**, two triangles in one plane each rounding its own
   depth at a pixel, so the wall's stone came through the corner stones in stripes

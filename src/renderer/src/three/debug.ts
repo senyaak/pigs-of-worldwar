@@ -823,8 +823,16 @@ export function exposeBattleDebug(parts: DebugParts): void {
           height: parts.canvas.height
         }
       },
-      pixelsFrom: (eye, at, spots) => {
+      pixelsFrom: (eye, at, spots, without = []) => {
+        // Left out of this one drawing, and put back as they were.
+        const hidden = without.flatMap((id) => {
+          const mesh = props.meshOf(id)
+          if (mesh === null || !mesh.visible) return []
+          mesh.visible = false
+          return [mesh]
+        })
         parts.drawThrough(lookFrom(eye, at))
+        for (const mesh of hidden) mesh.visible = true
         const { canvas } = parts
         const copy = document.createElement('canvas')
         copy.width = canvas.width
