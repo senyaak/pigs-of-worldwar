@@ -50,6 +50,10 @@ interface BenchOptions {
   /** How many exe frames the draw runs after a take, `Pig::MayAct` false
    * through it (exe: weapons/fire/may-act.md, 0x467A92..0x467AA2). */
   draw?: number
+  /** The weapon in hand does not aim, its record's `+0x15` 0: every change
+   * of the aim puts it back to 0 (exe: ai/late-drop.md § The fire's pitch
+   * step, `Pig::ChangeAimAngle` 0x46A8D8..0x46A942). */
+  aimless?: boolean
 }
 
 /** A backward step, the request clamped to −32: 26 a frame for a grunt
@@ -134,6 +138,7 @@ function bench(options: BenchOptions) {
     else aimRate = aimRate === 0 || aimDir !== aimKey ? AIM_RAMP : Math.min(AIM_TOP, aimRate + AIM_RAMP)
     aimDir = aimKey
     aim += aimKey * aimRate + nudge
+    if (options.aimless === true && (aimKey !== 0 || nudge !== 0)) aim = 0
     nudge = 0
     // A fresh FIRE adds 0x50 on its own frame, and each held frame 0x50 more
     // (exe: ai/fire.md § 6, 0x493812..0x493822, 0x493AD8..0x493AE1).
@@ -586,6 +591,29 @@ test('#574: with Pig::MayAct false the step back and the release still run, the 
   // the test at 0x448CF4.
   expect(word(RIFLE, { yaw: 1024 + 100, mayAct: false })).toEqual({ kind: 'turn', bit: TurnBit.Right })
   expect(word(RIFLE, { holding: null, mayAct: false })).toEqual({ kind: 'take', skill: SKILL.RIFLE })
+})
+
+test('#611 exe defect: 52 HEALING HANDS on a grenade throw’s pitch is never pressed', { tag: '@nodata' }, () => {
+  // exe: ai/late-drop.md § The fire's pitch step — 52's record `+0x15` is 0
+  // (`bytes 4D8355 1`), so its draw's end stores the aim 0
+  // (0x46E7E0..0x46E7EE → 0x46A940..0x46A942); the pitch the grenade's
+  // search leaves is 0x1E0 or more (ai/aim-solver.md § The lobbed branch),
+  // so the fire answers the aim-up key (ai/fire.md § 4, 0x448D9E), and each
+  // key's `Pig::ChangeAimAngle` puts the aim back to 0. Nothing is pressed
+  // while the turn lasts: 400 frames, 16 s.
+  const hands: FireAim = { bearing: 1024, pitch: 0x1e0, charge: 0x870, skill: SKILL.HEALING_HANDS, aimed: false, mount: null }
+  const b = bench({ yaw: 1024, holding: SKILL.HEALING_HANDS, aimless: true })
+  const frames = b.run(shoot(hands), 400)
+  expect(frames).toHaveLength(400)
+  expect(b.actuator.idle(), 'the order never ends').toBe(false)
+  expect(b.fires.filter((one) => one.pressed)).toEqual([])
+  expect(frames.every((frame) => frame.aim === 0)).toBe(true)
+  // Within 300 of the friend it does not step back either: the room test
+  // comes after the pitch (0x448DDA).
+  const near = bench({ yaw: 1024, holding: SKILL.HEALING_HANDS, aimless: true })
+  near.run(shoot(hands, false, { x: 0, y: 0, z: 200 }, TurnBit.Left), 400)
+  expect(near.walks.filter((walk) => walk < 0)).toEqual([])
+  expect(near.fires.filter((one) => one.pressed)).toEqual([])
 })
 
 test('#574: the second is counted from the end of the draw, and nothing is pressed inside it', { tag: '@nodata' }, () => {

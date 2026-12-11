@@ -2105,6 +2105,162 @@ test('#530 R1: carried 5120 or more, a medic’s re-think keeps the friend it wa
   ])
 })
 
+// **#611: the late drop on a friend** — the medic's scene of #505, its plan
+// the walk to lay its hands on the friend 1000 up the axis, dropped at 5 s.
+
+/** The friend of a world, as the brain's field shows it. */
+const friendIn = (at: AiWorld): FieldPig => {
+  const friend = at.field.find((pig) => pig.id === FRIEND_IDS)
+  if (friend === undefined) throw new Error('the scene has no friend')
+  return friend
+}
+
+/** The grenade's throw from the acting pig onto the friend, as the aim step
+ * flies it for 52 (exe: ai/late-drop.md § 52 HEALING HANDS through the aim,
+ * 0x445724..0x445731 — the record's projectile id 412, the grenade's). */
+const handsThrow = (at: AiWorld): ReturnType<typeof lobFrom> =>
+  lobFrom(at, SKILL.GRENADE, at.acting, friendIn(at), false)
+
+test('#611 R1: WHEN the solver keeps 52 THEN the fire is handed 52 on the grenade throw’s aim', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  expect(brain.decide(world({ ...MEDIC_HANDS, timeLeft: 30 })).kind).toBe('walkPath')
+  expect(brain.decide(world({ ...MEDIC_HANDS, timeLeft: 5 }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('late')
+  // exe: ai/late-drop.md § What it lists — on a friend, each heal with an
+  // amount: 52 alone in this kit.
+  expect(listedAt(brain)).toEqual([[Kind.Stand, SKILL.HEALING_HANDS, 0, 1000]])
+  const late = world({ ...MEDIC_HANDS, timeLeft: 4 })
+  const solved = handsThrow(late)
+  if (solved === null) throw new Error('the grenade has no throw')
+  // exe: 0x446D75..0x446D90 — the solver's 1: the aim step answers 0, and the
+  // arm takes it as aimed (0x445766..0x445797).
+  expect(solved.landed).toBe(true)
+  // exe: 0x4457F3..0x44580F — aimed, the fire with the plan's skill on the
+  // bearing and the pitch the aim step left; 52 is not an aimed weapon
+  // (0x4454B6..0x4454E6), so no gauge is waited for. 1000 off, past 300: no
+  // coin for a step back (ai/fire.md § 5).
+  expect(brain.decide(late)).toEqual({
+    kind: 'shoot',
+    aim: {
+      bearing: solved.aim.bearing & 0xfff,
+      pitch: solved.aim.pitch,
+      charge: Math.round(solved.aim.charge),
+      skill: SKILL.HEALING_HANDS,
+      aimed: false,
+      mount: null
+    },
+    wait: true,
+    target: { x: 0, y: 0, z: 1000 },
+    coin: null
+  })
+  // exe: ai/late-drop.md § 52 HEALING HANDS through the aim — the press is
+  // never counted for an unaimed weapon (0x448E54, 0x448E58 → 0x448E94) and
+  // the executor never re-plans: the same plan hands the fire 52 again, its
+  // second already waited; with 52 in hand the gate stays shut (0x44169B).
+  const again = brain.decide(world({ ...MEDIC_HANDS, timeLeft: 3, previous: 'done', holding: SKILL.HEALING_HANDS }))
+  expect(again).toMatchObject({ kind: 'shoot', wait: false, aim: { skill: SKILL.HEALING_HANDS } })
+  expect(brain.explain?.()?.rung).toBe('shoot')
+  expect(brain.lateDroppable()).toBe(false)
+})
+
+/** Past the grenade's reach from the friend 1000 up the axis. */
+const CARRIED_FAR = { x: 20000, z: 0 }
+
+test('#611 R1: WHEN the solver does not keep 52 THEN the next plan in the list', { tag: '@nodata' }, () => {
+  // The scene of #530: 52 and a MEDIC DART, the pig carried 20000 across
+  // before the drop, past any grenade's reach and short of where the price
+  // runs out (exe: ai/late-drop.md, 0x443F39..0x443F59).
+  const scene = { ...MEDIC_HANDS, carrying: [...MEDIC_HANDS.carrying, { skill: SKILL.MEDIC_DART, amount: UNLIMITED }] }
+  const brain = createGruntBrain()
+  expect(brain.decide(world({ ...scene, timeLeft: 30 })).kind).toBe('walkPath')
+  expect(brain.decide(world({ ...scene, at: CARRIED_FAR, timeLeft: 5 }))).toEqual({ kind: 'watch' })
+  expect(listedAt(brain)).toEqual([
+    [Kind.Stand, SKILL.HEALING_HANDS, 0, 1000],
+    [Kind.Stand, SKILL.MEDIC_DART, 0, 1000]
+  ])
+  const late = world({ ...scene, at: CARRIED_FAR, timeLeft: 4 })
+  const solved = handsThrow(late)
+  if (solved === null) throw new Error('the grenade has no throw')
+  expect(solved.landed, 'the grenade cannot land 20000 off').toBe(false)
+  // exe: ai/late-drop.md § 52 HEALING HANDS through the aim — the solver's 0:
+  // the aim step answers the miss, above 256 (0x446D9A..0x446DD8); 52 is not
+  // lobbed, so the arm answers −2 (0x44576A..0x44577E) and the turn takes
+  // the list's next entry (0x4416E4..0x441729).
+  expect(brain.decide(late)).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('hands-no-landing')
+  // The next entry is the plan: 17 from where the pig stands, which at
+  // 20000 its own aim's test flight gives up in its turn (ai/aim-solver.md).
+  brain.decide(world({ ...scene, at: CARRIED_FAR, timeLeft: 4 }))
+  expect(brain.explain?.()?.chose).toMatchObject({ kind: Kind.Stand, skill: SKILL.MEDIC_DART })
+})
+
+test('#611 R1: 17 MEDIC DART from where the pig stands is a shot at the friend', { tag: '@nodata' }, () => {
+  // The medic of #565's dart: the friend is its target when 52 is not in
+  // the kit (exe: ai/scorer-arms.md § Kind 0x10).
+  const scene = {
+    rank: 12,
+    maxHealth: 80,
+    carrying: [{ skill: SKILL.MEDIC_DART, amount: 3 }],
+    friends: [{ x: 0, y: 0, z: 1000, health: 10 }],
+    friendCeiling: 80,
+    foes: [foe({ z: 12000 })],
+    cells: OPEN_CELLS
+  }
+  const brain = createGruntBrain()
+  brain.decide(world({ ...scene, timeLeft: 30 }))
+  expect(brain.decide(world({ ...scene, timeLeft: 5 }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('late')
+  expect(listedAt(brain)).toEqual([[Kind.Stand, SKILL.MEDIC_DART, 0, 1000]])
+  // exe: ai/late-drop.md § A list: the plan that runs — aimed from where the
+  // pig stands and fired at the target, the friend (0x4457F3..0x44580F); 17
+  // is not an aimed weapon (0x4454B6..0x4454E6).
+  const dart = brain.decide(world({ ...scene, timeLeft: 4 }))
+  expect(dart).toMatchObject({ kind: 'shoot', aim: { skill: SKILL.MEDIC_DART, aimed: false }, target: { x: 0, y: 0, z: 1000 } })
+})
+
+test('#611 R1: 33 MEDICINE BALL heads a friend’s list and is thrown at the friend', { tag: '@nodata' }, () => {
+  const scene = {
+    ...MEDIC_HANDS,
+    carrying: [...MEDIC_HANDS.carrying, { skill: SKILL.MEDICINE_BALL, amount: 3 }, { skill: SKILL.MEDIC_DART, amount: 3 }]
+  }
+  const brain = createGruntBrain()
+  brain.decide(world({ ...scene, timeLeft: 30 }))
+  expect(brain.decide(world({ ...scene, timeLeft: 5 }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('late')
+  // exe: ai/late-drop.md § What it lists, and the price — 33 lobbed, +1000
+  // (0x443F13); the list highest first (0x4419BA..0x4419C9).
+  expect(listedAt(brain).map(([kind, skill]) => [kind, skill])).toEqual([
+    [Kind.Stand, SKILL.MEDICINE_BALL],
+    [Kind.Stand, SKILL.HEALING_HANDS],
+    [Kind.Stand, SKILL.MEDIC_DART]
+  ])
+  // exe: ai/late-drop.md § A list: the plan that runs — a lobbed skill is
+  // aimed whatever the solver answers (0x445766..0x445797) and thrown at the
+  // friend, an aimed weapon on its gauge (ai/fire.md § 6).
+  const ball = brain.decide(world({ ...scene, timeLeft: 4 }))
+  expect(ball).toMatchObject({ kind: 'shoot', aim: { skill: SKILL.MEDICINE_BALL, aimed: true }, target: { x: 0, y: 0, z: 1000 } })
+})
+
+test('#611 R1: WHEN the friend’s list is empty THEN the nearest enemy, and the latch stays set', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  expect(brain.decide(world({ ...MEDIC_HANDS, timeLeft: 30 })).kind).toBe('walkPath')
+  // Carried 40000 across before the drop, the foe beside it: every heal is
+  // priced out, (50 − 78) × 100 (exe: ai/late-drop.md, 0x443F39..0x443F85).
+  const far = { ...MEDIC_HANDS, at: { x: 40000, z: 0 }, foes: [foe({ x: 40000, z: 3000 })] }
+  expect(brain.decide(world({ ...far, timeLeft: 5 }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('late')
+  // exe: ai/late-drop.md § An empty list — a friend: the picker's head, the
+  // enemy list's first at the turn's first think (0x4447B0..0x4447CB), and a
+  // think with the full mask on it with no reset of its own
+  // (0x441874..0x4418A1): the rifle's shot at that foe.
+  expect(listedAt(brain)).toEqual([[Kind.Shot, SKILL.RIFLE, 40000, 3000]])
+  // exe: ai/late-drop.md § The latch — that think does not clear
+  // `[ai+0x494]`, so the late drop does not come again for its plan.
+  expect(brain.lateDroppable()).toBe(false)
+  brain.decide(world({ ...far, timeLeft: 4 }))
+  expect(brain.explain?.()?.rung).not.toBe('late')
+})
+
 // **#439: A MINE OR A CHARGE, kind 0x2000's arm 0x446010** (lib/game/chargeArm.ts).
 
 /**

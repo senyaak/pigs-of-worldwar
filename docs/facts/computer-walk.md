@@ -532,11 +532,20 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   and its re-think lists the heals it carries on that friend. A heal with 17
   or 33 from where the pig stands is carried
   out as a shot at the friend; one with 52 HEALING HANDS is kept only when
-  the exe's lobbed solver lands a grenade within 256 of the friend
-  (`ai/late-drop.md` § 52 HEALING HANDS through the aim). The solver is
-  built (`lib/game/lobSolver.ts`); 52 through it is not
-  ([#611](https://github.com/senyaak/pigs-of-worldwar/issues/611)): the brain
-  refuses that plan with an error.
+  the exe's lobbed solver lands a grenade within 256 of the friend, and is
+  otherwise given up for the next entry (`ai/late-drop.md` § 52 HEALING
+  HANDS through the aim, 0x445724..0x445731, 0x44576A..0x44577E;
+  `lib/game/grunt.ts`, `lib/game/lobSolver.ts`).
+- `[exe]` **A kept 52 is never pressed** (an exe defect,
+  [exe-fixes.md](exe-fixes.md)): the brain hands the fire 52 on the grenade
+  throw's bearing and pitch, and the fire waits for the pig's aim to reach
+  that pitch, which the aim of a weapon that does not aim never leaves 0 to
+  do. The pig turns to the friend, takes 52 in hand and stands until the
+  turn ends; a friend under 300 may first see it step back during the draw
+  (`ai/late-drop.md` § The fire's pitch step, 0x46A940..0x46A942,
+  0x448D3D..0x448DD7). `[gap]` The remake's sights hold a weapon that does
+  not aim at 0x200 rather than 0, so a throw whose pitch the search left
+  within 5 of 0x200 is pressed here.
 - `[gap]` The give-up leaves the pig standing with SKIP TURN in hand,
   unpressed, when the last key the turn stored was FIRE (`ai/late-drop.md`
   § `[ai+0x440]` at the give-up's FIRE). That needs a re-think after a press
