@@ -407,8 +407,12 @@ export type BattleEvent =
   | { kind: 'dropOpened'; pig: PigId }
   /** …cut, by the ground or by the player. */
   | { kind: 'dropCut'; pig: PigId }
-  /** …and it has touched down. */
-  | { kind: 'dropLanded'; pig: PigId }
+  /** …and it has touched down: on dry ground through 0x4717D0, whose sound is
+   * `Pig::Land`'s, I_PICKUP at 40/150 and a whole-body footstep at 60 on
+   * `surface`, the tile's type (0x4719DC, 0x4719E9); or, `wet`, through the
+   * water's 0x471BE0, which plays FT_WATER at 100/100 and nothing else
+   * (0x470272; `anim/moment-sounds.md` § The parachute). */
+  | { kind: 'dropLanded'; pig: PigId; surface: number; wet: boolean }
   /** A JETPACK the water put out has dropped its pilot in: no blast, the turn
    * kept, and the pilot the player's again once it lands in the water
    * (lib/game/jetpack.ts `douse`, lib/game/battle/wade.ts). */
