@@ -29,10 +29,10 @@ const scripted = (...values: number[]): Random => {
     return values[next++]
   }
 }
-/** A roll that comes out `rand() & 1 == 0`, and one that comes out 1. */
+/** The coin's two sides: TAILS lands even, HEADS odd (`anim/faces.md`, the over-25 coin 0x472BFA and 0x472C00). */
 const TAILS = 0
 const HEADS = 0.75
-/** A roll whose `rand() % n` is `k`. */
+/** A roll that lands on outcome `k` of a one-in-`n` draw (`anim/faces.md`: the mouth's one in five, 0x472C07..0x472C2E). */
 const mod = (k: number, n: number): number => (k + 0.5) / n
 
 /** A grunt standing about with all its health: the default arm's top band. */
