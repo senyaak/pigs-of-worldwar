@@ -8,7 +8,6 @@
 import { test, expect } from '@playwright/test'
 
 import {
-  EJECT_SECONDS,
   JUMP_COOLDOWN_SECONDS,
   FRAME_SECONDS,
   FREE,
@@ -23,8 +22,10 @@ import {
   WALL_MATERIAL,
   groundMaterial,
   easeBounciness,
-  slopePull
+  slopePull,
+  fromExeFrames
 } from '../src/lib/game/ballistics'
+import { EJECT_FRAMES } from '../src/lib/game/wedge'
 
 test('the wedged pig is the slippery one, and the free pig the grippy one', { tag: '@nodata' }, () => {
   expect(FRICTION_STUCK).toBeLessThan(FRICTION_FREE)
@@ -53,16 +54,17 @@ test('the bounciness survives the flight and only resets on landing', { tag: '@n
 })
 
 test('the eject waits under a second — the original waits 25 frames', { tag: '@nodata' }, () => {
-  expect(EJECT_SECONDS).toBeCloseTo(25 * FRAME_SECONDS)
+  // exe: movement/walls.md, 0x46d8a9 — `cmp eax,19h`.
+  expect(EJECT_FRAMES).toBe(25)
   // One second: 25 frames at the exe's 25 steps a second
   // (exe: scale/frame-rate.md, 0x48F02B).
-  expect(EJECT_SECONDS).toBeCloseTo(1, 6)
+  expect(fromExeFrames(EJECT_FRAMES)).toBeCloseTo(1, 6)
 })
 
 test('a jump costs a cooldown, and it is shorter than being wedged', { tag: '@nodata' }, () => {
   // 15 frames of recharge against the 25 a wall takes to give up on you.
   expect(JUMP_COOLDOWN_SECONDS).toBeCloseTo(15 * FRAME_SECONDS)
-  expect(JUMP_COOLDOWN_SECONDS).toBeLessThan(EJECT_SECONDS)
+  expect(JUMP_COOLDOWN_SECONDS).toBeLessThan(fromExeFrames(EJECT_FRAMES))
   expect(JUMP_COOLDOWN_SECONDS).toBeGreaterThan(0)
 })
 
