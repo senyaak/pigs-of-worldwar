@@ -26,7 +26,6 @@ import { MODEL_SCALE } from '../../../lib/game/scale'
 import { cloudSprite } from './cloudSprite'
 import type { CloudSprite } from './cloudSprite'
 import { jetSprite } from './jetSprite'
-import type { JetSprite } from './jetSprite'
 import { moteSprite } from './moteSprite'
 import type { MoteSprite } from './moteSprite'
 import { streamerMotes } from '../../../lib/game/streamers'
@@ -77,11 +76,16 @@ export interface DrawnPuff {
 }
 
 /** One of a smoke jet's particles as the last draw left it: where its node
- * stands, game space under the battle's root, and its authored colour and age. */
+ * stands, game space under the battle's root, which jet it belongs to, its
+ * particle type (2 the head, 0x1E the trail), its authored colour, age and drawn
+ * width. */
 export interface DrawnJet {
   at: Spot
-  colour: [number, number, number]
-  age: number
+  child: number
+  type: Mote['kind']['type']
+  colour: Mote['kind']['colour']
+  age: Mote['age']
+  width: number
 }
 
 /** One particle of a swamp death's streamers as the last draw left it: where
@@ -104,6 +108,10 @@ export interface EffectArt {
   fireball(): readonly DrawnBlob[]
   /** …and every smoke-jet particle it put up (e2e/002/bazooka-jets.spec.ts). */
   jets(): readonly DrawnJet[]
+  /** Show the smoke-jet particles of the listed types the last draw laid out,
+   * and hide the rest: in a pause, the same frozen world with a jet's head and
+   * without it, its trail and without it, and nothing else changed. */
+  paintJets(types: readonly DrawnJet['type'][]): void
   /** …and every puff of a burst it put up (e2e/002/mortar-burst.spec.ts). */
   puffs(): readonly DrawnPuff[]
   /** …and every streamer particle it put up (e2e/002/swamp-streamers.spec.ts). */
@@ -217,7 +225,8 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
   const blobs: THREE.Sprite[] = []
   /** …and what the last draw put on them. */
   let drawn: DrawnBlob[] = []
-  /** …and one per particle of a smoke jet: fifteen a fan, for fifty frames. */
+  /** …and one per particle of a smoke jet, its head's and its trail's: up to
+   * thirty a jet, five or seven jets a fan. */
   const jetPuffs: THREE.Sprite[] = []
   let drawnJets: DrawnJet[] = []
   let drawnPuffs: DrawnPuff[] = []
@@ -254,8 +263,8 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
     return puffs[i]
   }
 
-  /** A jet's particle is smoke laid over the map, as a puff is
-   * (`three/jetSprite.ts`). */
+  /** A jet's particle is laid over the map like every setter particle
+   * (`three/jetSprite.ts`, `three/particleLook.ts`). */
   const jetAt = (i: number): THREE.Sprite => {
     while (jetPuffs.length <= i) jetPuffs.push(newSprite(THREE.NormalBlending))
     return jetPuffs[i]
@@ -316,15 +325,8 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
     sprite.material.opacity = shown.opacity
   }
 
-  /** Lay one jet particle out, as `jetSprite` has it. */
-  const plume = (sprite: THREE.Sprite, shown: JetSprite): void => {
-    sprite.position.set(shown.x, shown.y, shown.z)
-    sprite.scale.set(shown.width, shown.width, shown.width)
-    setByteColour(sprite.material.color, shown.colour)
-    sprite.material.opacity = shown.opacity
-  }
-
-  /** Lay one streamer particle out, as `moteSprite` has it. */
+  /** Lay one setter particle out, a streamer's as `moteSprite` has it or a smoke
+   * jet's as `jetSprite` has it. */
   const streak = (sprite: THREE.Sprite, shown: MoteSprite): void => {
     sprite.position.set(shown.x, shown.y, shown.z)
     sprite.scale.set(shown.width, shown.width, shown.width)
@@ -339,6 +341,7 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
     let j = 0
     let s = 0
     let child = 0
+    let jet = 0
     drawn = []
     drawnJets = []
     drawnPuffs = []
@@ -366,12 +369,22 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
           drawn.push({ at: { x, y, z }, colour: cloud.colour, age: cloud.age })
         }
       }
-      for (const one of effect.jets) {
-        const sprite = jetAt(j++)
-        sprite.visible = true
-        plume(sprite, jetSprite(one, effect.at))
-        const { x, y, z } = sprite.position
-        drawnJets.push({ at: { x, y, z }, colour: one.colour, age: one.age })
+      for (const streamer of effect.jets) {
+        for (const one of streamerMotes(streamer)) {
+          const shown = jetSprite(one, effect.at)
+          const sprite = jetAt(j++)
+          sprite.visible = true
+          streak(sprite, shown)
+          drawnJets.push({
+            at: { x: shown.x, y: shown.y, z: shown.z },
+            child: jet,
+            type: one.kind.type,
+            colour: one.kind.colour,
+            age: one.age,
+            width: shown.width
+          })
+        }
+        jet++
       }
       for (const streamer of effect.streamers) {
         for (const one of streamerMotes(streamer)) {
@@ -401,6 +414,11 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
     draw: redraw,
     fireball: () => drawn,
     jets: () => drawnJets,
+    paintJets(types) {
+      jetPuffs.forEach((sprite, n) => {
+        sprite.visible = n < drawnJets.length && types.includes(drawnJets[n].type)
+      })
+    },
     puffs: () => drawnPuffs,
     streamers: () => drawnStreamers,
     paintStreamers(live) {

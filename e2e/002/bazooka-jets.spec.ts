@@ -17,10 +17,14 @@
 // firing line before it leaves (lib/game/shot.ts, `advanceFiring`) — so a freeze
 // every frame from the press on lets go of FIRE at once and holds the line, and the
 // rocket, in the fuse for good (#453). The pixels read are those under the centre of each jet's lead particle
-// (`pow.debug.jets`, the nodes as drawn) and under every fireball sprite
-// (`pow.debug.fireball`). A jet's pixel turns to the jet's own neutral GREY, whatever
-// the ground was — smoke laid over it — and nothing anywhere turns red, because row 1
-// has no red cloud.
+// and of its youngest trail puff (`pow.debug.jets`, the nodes as drawn) and under
+// every fireball sprite (`pow.debug.fireball`). Each jet is an id-2 streamer: its
+// head is drawn in the particle setter's grey 0x4210 and the trail it lays in the
+// row's colour (exe: effects/smoke-jets.md, 0x48c62b, 0x48A9D8), so a head is drawn
+// alone over the frozen frame (`pow.debug.paintJets`) and so is its trail, each
+// against the frame with no jet at all. A head's pixel turns to 0x4210's grey and a
+// trail puff's to row 1's darker (8,8,8), whatever the ground was — smoke laid over
+// it — and nothing anywhere turns red, because row 1 has no red cloud.
 
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -38,26 +42,38 @@ type Page = import('@playwright/test').Page
 
 const BAZOOKA = 29
 
-/** exe: effects/smoke-jets.md, row 1 — five jets of three particles each. */
+/** exe: effects/smoke-jets.md, row 1 — five jets of three head particles each. */
 const JETS = 5
 const PER_JET = 3
+
+/** exe: effects/smoke-jets.md, 0x48c5fd — a head particle is type 2; the trail the
+ * child's arm lays is type 0x1E (0x48AA8E, 0x48AAAF). */
+const HEAD = 2
+const TRAIL = 0x1e
 
 /** The jets' ages read: the first fifteen of their fifty frames, while they are
  * still up off the ground (an age step of 2, 0x48c647). */
 const LAST_AGE = 30
 
-/** A jet's pixel: changed from the bare draw by at least this much, summed over
- * the channels, and no channel more than NEUTRAL off another. Row 1's jet is
- * (8,8,8), the same on all three (unit/smokeJets.spec.ts), and laid over the ground
- * whole at its centre, so it stands grey on snow and on grass alike. */
+/** A jet's pixel: changed from the drawing with no jet by at least this much,
+ * summed over the channels, and no channel more than NEUTRAL off another. A head is
+ * 0x4210, (16,16,16), and row 1's trail (8,8,8), the same on all three
+ * (unit/smokeJets.spec.ts), each laid over the ground whole at its centre, so both
+ * stand grey on snow and on grass alike. */
 const DRAWN = 30
 const NEUTRAL = 8
 
-/** A jet's channel as the exe hands it to the card: (8,8,8) at brightness 16, at
- * birth, `c × 16 × 100 / 256` = 50 of 255, the byte itself in the vertex's diffuse
- * (exe: effects/particle-sprite.md, 0x489CD7..0x489D90; library/notes.md,
- * `afAdd2dPolyToSortList`, +0x14 copied to the vertices at 0x1000F38D). */
-const JET_BYTE = 50
+/** A head's channel as the exe hands it to the card: 0x4210's 16 at brightness 16,
+ * at birth, `c × 16 × 100 / 256` = 100 of 255, the byte itself in the vertex's
+ * diffuse (exe: effects/smoke-jets.md, 0x48c62b; effects/particle-sprite.md,
+ * 0x489CD7..0x489D90; library/notes.md, `afAdd2dPolyToSortList`, +0x14 copied to
+ * the vertices at 0x1000F38D). */
+const HEAD_BYTE = 100
+
+/** …and a trail puff's: row 1's 8 at type 0x1E's brightness 12, `8 × 75 / 16` = 37
+ * of 255 (exe: effects/smoke-jets.md, 0x48c4c8; effects/streamers.md, § The
+ * particles, setter 0x487043). */
+const TRAIL_BYTE = 37
 
 /** How far a jet's pixel may stand off the byte, a channel, beyond what its fade
  * lets the ground through: the map's fog over 4 000 units and the blob's soft
@@ -68,8 +84,8 @@ const BYTE_SLACK = 10
  * effects/particle-sprite.md, 0x489CD7..0x489CFE). The remake carries that fade
  * onto the opacity of a particle it lays over (three/particleLook.ts,
  * `particleLook`), so at age `a` one particle lets `a / LIFE` of the ground
- * through: the farthest from the byte its pixel can be, since the jet's other two
- * particles laid over it only bring it nearer. */
+ * through: the farthest from the byte its pixel can be, since the particles of the
+ * same colour laid over it only bring it nearer. */
 const LIFE = 100
 
 /** Two jets' pixels at least this far apart: the five are apart, not one blot. */
@@ -89,14 +105,20 @@ interface Frame {
   grey: number
   /** Whether every grey jet's pixel is APART from every other's. */
   apart: boolean
-  /** Jets whose pixel is the exe's byte, as near as the fade lets it be. */
+  /** Jets whose head's pixel is the exe's byte, as near as the fade lets it be. */
   atByte: number
+  /** Jets whose youngest trail puff is in the picture, how many of them show
+   * grey, and how many are the trail's byte, as near as the fade lets it be. */
+  trailShown: number
+  trailGrey: number
+  trailAtByte: number
   /** Fireball sprites in the picture, and the spots of any kind that gained red. */
   fireShown: number
   red: number
   /** Fireball sprites the view reports in row 0's red (16,0,0). */
   redSprites: number
-  /** Each shown jet's pixel, drawn with the effects and without, for the record. */
+  /** Each shown jet's head pixel and trail pixel, drawn with it and without, for
+   * the record. */
   pixels: string[]
 }
 
@@ -147,17 +169,22 @@ const charging = (page: Page): Promise<number | null> =>
  * once their first LAST_AGE ticks are over. */
 const watchTheJets = (page: Page): Promise<void> =>
   page.evaluate(
-    ({ jets, perJet, lastAge, drawn, neutral, apartPx, redGain, jetByte, byteSlack, life }) => {
+    ({ jets, perJet, head, trail, lastAge, drawn, neutral, apartPx, redGain, headByte, trailByte, byteSlack, life }) => {
       const { pow } = window
       if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
       const { debug, battle } = pow
       type Spot = { x: number; y: number; z: number }
+      type Pixel = [number, number]
+      type Rgb = [number, number, number]
       type Frame = {
         age: number
         shown: number
         grey: number
         apart: boolean
         atByte: number
+        trailShown: number
+        trailGrey: number
+        trailAtByte: number
         fireShown: number
         red: number
         redSprites: number
@@ -169,6 +196,7 @@ const watchTheJets = (page: Page): Promise<void> =>
         let look: { eye: Spot; at: Spot } | null = null
         let last = -1
         const deadline = performance.now() + 30_000
+        const heads = (): ReturnType<typeof debug.jets> => debug.jets().filter((one) => one.type === head)
         const sample = (): void => {
           if (performance.now() >= deadline) {
             reject(new Error(`the jets did not come and go: ${frames.length} frames seen`))
@@ -176,7 +204,7 @@ const watchTheJets = (page: Page): Promise<void> =>
           }
           // No freeze until the jets are up (the header says why): what the
           // last frame drew is read as it stands.
-          if (debug.jets().length === 0) {
+          if (heads().length === 0) {
             if (frames.length > 0) resolve(frames)
             else requestAnimationFrame(sample)
             return
@@ -184,13 +212,14 @@ const watchTheJets = (page: Page): Promise<void> =>
           battle.pause(true)
           debug.paintEffects(true)
           const particles = debug.jets()
-          if (particles.length === 0) {
+          const up = particles.filter((one) => one.type === head)
+          if (up.length === 0) {
             battle.pause(false)
             if (frames.length > 0) resolve(frames)
             else requestAnimationFrame(sample)
             return
           }
-          const age = particles[0].age
+          const age = up[0].age
           if (age === last) {
             battle.pause(false)
             requestAnimationFrame(sample)
@@ -202,12 +231,24 @@ const watchTheJets = (page: Page): Promise<void> =>
             resolve(frames)
             return
           }
-          if (particles.length !== jets * perJet) {
+          if (up.length !== jets * perJet) {
             battle.pause(false)
-            reject(new Error(`${particles.length} jet particles up, not ${jets * perJet}`))
+            reject(new Error(`${up.length} jet head particles up, not ${jets * perJet}`))
             return
           }
-          const leads = Array.from({ length: jets }, (_, n) => particles[n * perJet])
+          const leads = Array.from({ length: jets }, (_, n) => {
+            const lead = up.find((one) => one.child === n)
+            if (lead === undefined) throw new Error(`jet ${n} has no head`)
+            return lead
+          })
+          // Each jet's newest trail puff: of the youngest, the one nearest its head.
+          const newest = leads.map((lead) => {
+            const puffs = particles.filter((one) => one.type === trail && one.child === lead.child)
+            if (puffs.length === 0) return null
+            const youngest = Math.min(...puffs.map((one) => one.age))
+            const near = (one: Spot): number => Math.hypot(one.x - lead.x, one.y - lead.y, one.z - lead.z)
+            return puffs.filter((one) => one.age === youngest).sort((a, b) => near(a) - near(b))[0]
+          })
           if (look === null) {
             // From above and behind, fixed for the whole read, far enough back that
             // the fan stays in the picture as it spreads. World space, Y up.
@@ -222,7 +263,7 @@ const watchTheJets = (page: Page): Promise<void> =>
           const { view, projection, width, height } = debug.lensFrom(eye, at)
           const through = (m: number[], v: number[]): number[] =>
             [0, 1, 2, 3].map((row) => m[row] * v[0] + m[row + 4] * v[1] + m[row + 8] * v[2] + m[row + 12] * v[3])
-          const pixelOf = (one: Spot): [number, number] | null => {
+          const pixelOf = (one: Spot): Pixel | null => {
             const clip = through(projection, through(view, [one.x, one.y, one.z, 1]))
             if (clip[3] <= 0) return null
             const x = Math.floor(((clip[0] / clip[3] + 1) / 2) * width)
@@ -231,47 +272,68 @@ const watchTheJets = (page: Page): Promise<void> =>
             return [x, y]
           }
           const fire = debug.fireball()
-          const jetSpots = leads.map(pixelOf).filter((one): one is [number, number] => one !== null)
-          const fireSpots = fire.map(pixelOf).filter((one): one is [number, number] => one !== null)
-          const spots = [...jetSpots, ...fireSpots]
-          const lit = debug.pixelsFrom(eye, at, spots)
+          const headSpots = leads.map(pixelOf).filter((one): one is Pixel => one !== null)
+          const shownPuffs = newest.flatMap((one) => {
+            if (one === null) return []
+            const spot = pixelOf(one)
+            return spot === null ? [] : [{ spot, age: one.age }]
+          })
+          const trailSpots = shownPuffs.map((one) => one.spot)
+          const fireSpots = fire.map(pixelOf).filter((one): one is Pixel => one !== null)
+          // Everything, then the heads alone, the trail alone, no jet, and nothing.
+          const all = debug.pixelsFrom(eye, at, [...headSpots, ...fireSpots])
+          debug.paintJets([head])
+          const headLit = debug.pixelsFrom(eye, at, headSpots)
+          debug.paintJets([trail])
+          const trailLit = debug.pixelsFrom(eye, at, trailSpots)
+          debug.paintJets([])
+          const noJet = debug.pixelsFrom(eye, at, [...headSpots, ...trailSpots])
           debug.paintEffects(false)
-          const bare = debug.pixelsFrom(eye, at, spots)
+          const bare = debug.pixelsFrom(eye, at, [...headSpots, ...fireSpots])
           debug.paintEffects(true)
           battle.pause(false)
 
-          const solid = Math.max(0, (life - age) / life)
-          const atByte = jetSpots.filter((_, i) =>
-            lit[i].every((c, k) => {
-              const mixed = solid * jetByte + (1 - solid) * bare[i][k]
-              return c >= Math.min(jetByte, mixed) - byteSlack && c <= Math.max(jetByte, mixed) + byteSlack
+          const noJetHead = noJet.slice(0, headSpots.length)
+          const noJetTrail = noJet.slice(headSpots.length)
+          const nearByte = (lit: Rgb, under: Rgb, byte: number, particleAge: number): boolean => {
+            const solid = Math.max(0, (life - particleAge) / life)
+            return lit.every((c, k) => {
+              const mixed = solid * byte + (1 - solid) * under[k]
+              return c >= Math.min(byte, mixed) - byteSlack && c <= Math.max(byte, mixed) + byteSlack
             })
-          ).length
-          const greySpots: [number, number][] = []
-          jetSpots.forEach((spot, i) => {
-            const [r, g, b] = lit[i]
-            const [br, bg, bb] = bare[i]
-            const changed = Math.abs(r - br) + Math.abs(g - bg) + Math.abs(b - bb)
-            if (changed >= drawn && Math.max(r, g, b) - Math.min(r, g, b) <= neutral) greySpots.push(spot)
-          })
+          }
+          const isGrey = (lit: Rgb, under: Rgb): boolean => {
+            const changed = Math.abs(lit[0] - under[0]) + Math.abs(lit[1] - under[1]) + Math.abs(lit[2] - under[2])
+            return changed >= drawn && Math.max(...lit) - Math.min(...lit) <= neutral
+          }
+          const atByte = headSpots.filter((_, i) => nearByte(headLit[i], noJetHead[i], headByte, age)).length
+          const greySpots = headSpots.filter((_, i) => isGrey(headLit[i], noJetHead[i]))
           const apart = greySpots.every(([x, y], i) =>
             greySpots.every(([u, v], k) => k === i || Math.hypot(x - u, y - v) >= apartPx)
           )
-          const red = spots.filter((_, i) => {
-            const [r, g, b] = lit[i]
+          const trailGrey = shownPuffs.filter((_, i) => isGrey(trailLit[i], noJetTrail[i])).length
+          const trailAtByte = shownPuffs.filter((one, i) => nearByte(trailLit[i], noJetTrail[i], trailByte, one.age)).length
+          const red = all.filter((lit, i) => {
+            const [r, g, b] = lit
             return r - bare[i][0] >= redGain && r >= g + redGain && r >= b + redGain
           }).length
           frames.push({
             age,
-            shown: jetSpots.length,
+            shown: headSpots.length,
             grey: greySpots.length,
             apart,
             atByte,
+            trailShown: shownPuffs.length,
+            trailGrey,
+            trailAtByte,
             fireShown: fireSpots.length,
             red,
             // exe: effects/rows.md, row 0 — the grenade's red cloud is (16,0,0).
             redSprites: fire.filter((one) => one.colour[0] === 16 && one.colour[1] === 0).length,
-            pixels: jetSpots.map((spot, i) => `${spot.join(',')}:${lit[i].join(',')}/${bare[i].join(',')}`)
+            pixels: [
+              ...headSpots.map((spot, i) => `head ${spot.join(',')}:${headLit[i].join(',')}/${noJetHead[i].join(',')}`),
+              ...trailSpots.map((spot, i) => `trail ${spot.join(',')}:${trailLit[i].join(',')}/${noJetTrail[i].join(',')}`)
+            ]
           })
           requestAnimationFrame(sample)
         }
@@ -281,12 +343,15 @@ const watchTheJets = (page: Page): Promise<void> =>
     {
       jets: JETS,
       perJet: PER_JET,
+      head: HEAD,
+      trail: TRAIL,
       lastAge: LAST_AGE,
       drawn: DRAWN,
       neutral: NEUTRAL,
       apartPx: APART,
       redGain: RED_GAIN,
-      jetByte: JET_BYTE,
+      headByte: HEAD_BYTE,
+      trailByte: TRAIL_BYTE,
       byteSlack: BYTE_SLACK,
       life: LIFE
     }
@@ -325,10 +390,10 @@ test("a bazooka's blast throws five jets of smoke, and no red fireball", async (
   await release(page, 'fire')
   const frames = await jetFrames(page)
 
-  console.log('age | jets shown/grey | apart | at the byte | fire shown | red spots | red sprites')
+  console.log('age | heads shown/grey | apart | at the byte | trail shown/grey | at the byte | fire shown | red spots | red sprites')
   for (const one of frames) {
     console.log(
-      `${one.age} | ${one.shown}/${one.grey} | ${one.apart} | ${one.atByte} | ${one.fireShown} | ${one.red} | ${one.redSprites} | ${one.pixels.join(' ')}`
+      `${one.age} | ${one.shown}/${one.grey} | ${one.apart} | ${one.atByte} | ${one.trailShown}/${one.trailGrey} | ${one.trailAtByte} | ${one.fireShown} | ${one.red} | ${one.redSprites} | ${one.pixels.join(' ')}`
     )
   }
 
@@ -339,15 +404,28 @@ test("a bazooka's blast throws five jets of smoke, and no red fireball", async (
   // …and no red, in the picture or in the view.
   expect(frames.every((one) => one.red === 0), `a spot gained red: ${JSON.stringify(frames)}`).toBe(true)
   expect(frames.every((one) => one.redSprites === 0), 'a red fireball sprite went up').toBe(true)
-  // …and each jet is the exe's byte on the canvas, (50,50,50), as near as its fade
-  // lets it be, on at least one frame all five (exe: effects/particle-sprite.md,
-  // 0x489CD7..0x489D90; library/notes.md, the diffuse at 0x1000F38D).
+  // …and each jet's head is 0x4210's byte on the canvas, (100,100,100), as near as
+  // its fade lets it be, on at least one frame all five (exe: effects/smoke-jets.md,
+  // 0x48c62b; effects/particle-sprite.md, 0x489CD7..0x489D90; library/notes.md, the
+  // diffuse at 0x1000F38D).
   const atTheByte = frames.filter((one) => one.shown === JETS && one.atByte === JETS)
   expect(
     atTheByte.length,
-    `no frame showed all ${JETS} jets at (${JET_BYTE},${JET_BYTE},${JET_BYTE}): ${JSON.stringify(frames)}`
+    `no frame showed all ${JETS} heads at (${HEAD_BYTE},${HEAD_BYTE},${HEAD_BYTE}): ${JSON.stringify(frames)}`
   ).toBeGreaterThan(0)
-  console.log(`${atTheByte.length} frames of ${frames.length} with every jet at the byte`)
+  console.log(`${atTheByte.length} frames of ${frames.length} with every head at the byte`)
+  // …and R1: behind each head its trail, in row 1's (8,8,8) and not the head's grey:
+  // on at least one frame all five jets' newest puffs are drawn grey and at the
+  // trail's byte, (37,37,37), as near as their fade lets them be (exe:
+  // effects/smoke-jets.md, 0x48c4c8, 0x48A9D8; effects/streamers.md, setter 0x487043).
+  const trailed = frames.filter(
+    (one) => one.trailShown === JETS && one.trailGrey === JETS && one.trailAtByte === JETS
+  )
+  expect(
+    trailed.length,
+    `no frame showed all ${JETS} trails at (${TRAIL_BYTE},${TRAIL_BYTE},${TRAIL_BYTE}): ${JSON.stringify(frames)}`
+  ).toBeGreaterThan(0)
+  console.log(`${trailed.length} frames of ${frames.length} with every trail at its byte`)
 
   expect(app.errors()).toEqual([])
 })
