@@ -19,7 +19,8 @@
 // 3. the pig's fatigue, `[pig+0x1B8]`, up by 50 (0x473C0F; lib/game/exertion.ts).
 //
 // Event 22 is authored on seven other clips too (7, 8, 15, 21, 40, 42, 43,
-// `anim/key-events.js`); they are not built here.
+// `anim/key-events.js`). Clip 7's, the doorway's, is fired by the doorway's own
+// pump into `heave` below (lib/game/doorRows.ts); the rest are not built.
 //
 // Pure, like the rest of lib/game: clips and the pose in, events out.
 

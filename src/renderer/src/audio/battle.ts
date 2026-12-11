@@ -400,13 +400,15 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
   /**
    * The DISGUISE gesture's own gag — DECODED: clip 81's phase-2310 keyframe
    * dispatches event 43, which flips a coin and FARTS — sound 62/63/64
-   * P_FART1-3, volume 50..65, pitch 100..115, silent half the time
-   * (0x474432, anim/audio-events.md). The flip and both rolls live in
-   * battleAudio, because sound is presentation.
+   * P_FART1-3, volume `0x32 + (rand & 0xF)`, 50..65, pitch `0x64 + (rand &
+   * 0xF)`, 100..115, silent half the time (0x474432, anim/audio-events.md).
+   * The doorway's clip 7 carries the same event at phase 1800
+   * (lib/game/doorRows.ts). The flip lives in battleAudio and the rolls on
+   * the cue, because sound is presentation.
    */
-  fart1: { sound: 'P_FART1', volume: 57, pitch: 107 },
-  fart2: { sound: 'P_FART2', volume: 57, pitch: 107 },
-  fart3: { sound: 'P_FART3', volume: 57, pitch: 107 },
+  fart1: { sound: 'P_FART1', volume: 65, pitch: 100, jitter: 15, duck: 15 },
+  fart2: { sound: 'P_FART2', volume: 65, pitch: 100, jitter: 15, duck: 15 },
+  fart3: { sound: 'P_FART3', volume: 65, pitch: 100, jitter: 15, duck: 15 },
   /**
    * A blade meeting a DISGUISE — DECODED: the strike on a hidden pig diverts
    * whole to a knock on wood, sound 26 = FT_WOOD (0x4760F1,
@@ -466,6 +468,15 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * off its top.
    */
   exert: { sound: 'P_EXERT', volume: 55, pitch: 90, jitter: 31, duck: 15 },
+  /**
+   * A pig SNORTING as it goes through a door — clip 7's event 16, at frame 4
+   * going in and on the first frame coming out (lib/game/doorRows.ts).
+   * DECODED: the arm plays index **0x58**, 88 **P_SNORT2**, at a volume of
+   * `0x28 + (rand & 0xF)`, 40..55, and a pitch of `0x5A + (rand & 0x1F)`,
+   * 90..121 (0x473999 → 0x473DEB..0x473E49, `anim/moment-sounds.md` § Going in
+   * and coming out).
+   */
+  doorSnort: { sound: 'P_SNORT2', volume: 55, pitch: 90, jitter: 31, duck: 15 },
   /**
    * A HIDDEN pig sneezing in its bush: one pick of its idle in 32
    * (`Pig::ChooseIdleAnim`'s first arm, 0x47204D..0x472098, `anim/idle.md`)
