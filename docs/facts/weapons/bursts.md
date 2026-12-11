@@ -46,6 +46,9 @@
   `weapons/fire/burst.md`. Built as `BARREL_SOUND` and
   `BURST_SOUND` (`src/renderer/src/audio/battle.ts`), the burst's frames as
   `Cadence.noise` and the `burstNoise` event (lib/game/bullets.ts).
+- `[measured]` **The two indices are those files.** Entry 0x26 of
+  `Audio/sfxday.srl` is `L_HVYMG` and entry 0x25 is `L_FLAME`
+  (`e2e/002/audio.spec.ts`, "the sound banks are numbered lists of files").
 - `[exe]` **The press spends one round of the slot; the burst's rounds spend
   none** (0x469795, `weapons/fire/burst.md`). `attack.ts` spends at the press,
   as for every gun; a pillbox's 45 or 46 spends one round of the building's
