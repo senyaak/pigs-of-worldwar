@@ -103,6 +103,7 @@ const world = (over: {
     centre: false,
     foes: [],
     field: [],
+    gone: [],
     friends: [],
     swimming: false,
     swims: false,

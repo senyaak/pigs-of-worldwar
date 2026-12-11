@@ -23,4 +23,8 @@
   clip's sound is DECODED (anim/audio-events.md): a fatigue-gated breath at
   phase 1078 (silent here — fatigue is not modelled, and a fresh pig's is
   silent in the exe too) and a COIN-FLIP FART at phase 2310 (P_FART1-3,
-  half the plays silent). `[exe]`.
+  half the plays silent). `[exe]`. The decoy is a breakable on the
+  object list, so 34 HOMING MISSILE's snap meets it, at the centre of its
+  box, which stands on the hidden pig's floor; the pig itself, on the same
+  spot, is taken first ([homing-missile.md](homing-missile.md),
+  `weapons/espionage.md` § Where the decoy stands). `[exe]`
