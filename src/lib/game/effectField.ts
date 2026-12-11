@@ -159,8 +159,9 @@ export function createEffectField(random: Random = Math.random): EffectField {
     // 16, a fan of seven smoke jets trailing rust, the mortar's 0x58 and the airbursts'
     // 0x5A row 3, grey puffs alone, and their sub-shells' 0x4A row 6, the
     // bomblet's crack. Everything else (the
-    // cluster's own 0x46 included — it reads row 0 too) falls to the grenade's
-    // picture (lib/game/effects.ts).
+    // cluster's and the super grenade's own 0x46 included — it reads row 0
+    // too, slot 46 → arm 0x488F80, `effects/parameters.md` § Which ids read
+    // which row) falls to the grenade's picture (lib/game/effects.ts).
     blast: (at, effect) =>
       void live.push(beginEffect(BLASTS.find((one) => one.id === effect) ?? BLAST_EFFECT, at)),
     dust: (at) => void live.push(beginEffect(DUST_EFFECT, at)),
