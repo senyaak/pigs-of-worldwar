@@ -107,12 +107,18 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   by the landing (the settle's dry path, 0x4714E7): mode 13's wait does it
   once everything is still (0x4952BC), as for a let-go pilot down on dry
   ground.
-- `[gap]` **A pilot down in water while its abandoned pack still flies**, and
-  **a doused pilot down in water while its pack still sinks**, are handed
-  back at once in the exe; the engine keeps the controls until the pack is
-  gone, because the shot's sequence holds the pig until it has settled
-  (`lib/game/battle/waits.ts`, `committed`;
-  [#600](https://github.com/senyaak/pigs-of-worldwar/issues/600)).
+- `[exe]` **Whatever the pack is still doing, the pilot down in water is the
+  player's on that frame**: a let-go pilot with its abandoned pack still
+  flying, "the pack, if it is still flying, flying on"
+  (`weapons/jetpack-let-go.md` § The turn, 0x477235 → 0x494729), and a
+  doused pilot with its pack still sinking (`weapons/jetpack-doused.md`
+  § The turn comes back in the water, 0x4714E0). Normal mode holds the pig
+  for nothing of the shot's — the let-go cleared it (0x435DC3) — so the
+  handback lets the shot's sequence go (`release`, `lib/game/attack.ts`;
+  `handBack`, `lib/game/battle/wade.ts`) and the pack holds only the waits
+  (`settling`, `lib/game/battle/waits.ts`). The let-go pack then bursts on its
+  own, and with no pilot on it the burst does not end the turn (0x434F81).
+  `unit/keptTurn.spec.ts`.
 - `[gap]` **A canopy that comes down on an object or a pig** is not built:
   the engine lands it on the ground only. The exe's landing on an object goes
   behind the gate 0x479AD0 (senyaak/pigs-disasm#127).

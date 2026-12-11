@@ -113,7 +113,9 @@ export interface Cue {
  * P_BRUSH   brushing itself down
  * P_BURP    a burp
  * P_BUSH    walking through bushes
- * P_CHUTE1  something tearing
+ * P_CHUTE1  something tearing — and NEVER PLAYED under a canopy: its event
+ *           54 is clip 82's lone phase-0 row, which the clip setter counts as
+ *           none (`anim/moment-sounds.md` § The parachute, 0x440EF6)
  * P_CLAP    clapping its trotters
  * P_COUGH1  a cough — and NEVER PLAYED: its one site is a key-frame event no
  *           clip carries (`anim/faces.md`, 0x473A1B). A poisoned pig makes
@@ -722,6 +724,15 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * sound rather than a collision of numbers.
    */
   chute: { sound: 'P_CHUTE', volume: 80, pitch: 100 },
+  /**
+   * A pig's canopy ending in WATER. DECODED: the water's touchdown 0x471BE0
+   * calls 0x470190 (0x471C19), which plays **25 FT_WATER** at volume 100 and
+   * pitch 100 (0x470272) and nothing else on the way (`anim/moment-sounds.md`
+   * § The ground's cut is the landing). On dry ground the canopy ends with
+   * `land` and the footstep at `LAND_SCUFF_VOLUME` instead (0x4719DC,
+   * 0x4719E9).
+   */
+  chuteSplash: { sound: 'FT_WATER', volume: 100, pitch: 100 },
   /**
    * The aeroplane that brings a crate, heard before the canopy opens. Play
    * named it — "там ещё звук самолёта перед парашютом" — and the bank has

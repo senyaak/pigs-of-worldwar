@@ -74,7 +74,9 @@
   gated on the same truncated speed, and over it plays P_LAND1 at volume 90
   (0x4aa08f) before it charges the flat four points (0x4aa0a4); the ladder
   above runs after it. At 200 or under the arm does nothing at all, so a soft
-  landing has only the ladder's thud.
+  landing has only the ladder's thud. On an object's top the gate is **250**
+  and the price five points, 635/128: the object hit calls the same arm with
+  0xfa (0x47770b, 0x477713), so it charges only from a whole 251.
 - `[exe]` **A pig a blast throws spins about its own axis**
   (`movement/flight-spin.md`, `lib/game/spin.ts`). `[play]`: "Летящая свинья
   вроде ещё крутится вокруг своей оси." The blast's sweep gives the pig a spin
@@ -123,9 +125,6 @@
 - `[gap]` **The other turn in flight is not built**
   (`movement/flight-spin.md` § The other turns): a flying pig landing on
   another is turned by up to 255/4096 (0x47781D..0x47785F, #769).
-- `[gap]` **The fall gate is not truncated here.** `FALL_GATE` compares the
-  full speed, where the arm truncates it first (0x4aa01e), so an arrival
-  between 200 and 201 hurts, and sounds, here and not in the original.
 - `[gap]` **The counter wraps in the original.** That byte wraps at 256, which
   shuts the gate for three frames in each lap. Not kept: a countdown stands in.
 - `[exe]` **A pig's legs wind it, a frame at a time** (`movement/walk-speed.md`,
