@@ -13,6 +13,7 @@ import { SHADOW_ARCHIVE, SHADOW_IMAGE } from '../../../../lib/game/shadow'
 import { PAUSE_SOUND } from '../../../../lib/game/pauseMenu'
 import { PLAYERS, fieldMap, musterGame } from '../../../../lib/game/muster'
 import type { OwnSquad } from '../../../../lib/game/muster'
+import { killsBySlot } from '../../../../lib/game/roster'
 import {
   HAT_ARCHIVE,
   HAT_CLASSES,
@@ -113,7 +114,6 @@ export const start = async (
   state.step = 0
   state.verdict = null
   state.fallen = []
-  state.kills = []
   state.points = []
   // A fresh level is the tutorial's first rung again, whoever asked for it —
   // the menu, `pow.swapMap`, or a step BACK, which sets its own want on the
@@ -345,8 +345,12 @@ export const leave = (core: UiCore): void => {
   // Where side 0's pigs left off in their lines, by roster slot, read before
   // the game is let go — a won mission saves them (lib/game/roster.ts,
   // `voiced`).
-  const { game, sound } = state
+  const { game, sound, scene } = state
   const rotations = game && sound ? game.players[0].pigs.map((pig) => sound.rotations(pig.id)) : []
+  // …and their KILLS by slot, off the engine's scoreboard: each enemy that
+  // died on a pig's turn, whoever's weapon it was (lib/game/roster.ts,
+  // `killsBySlot`).
+  const kills = game && scene ? killsBySlot(game.players[0].pigs, scene.battle.kills) : []
   // …and its last frame, before the scene that drew it is let go.
   state.lastScreen = captureScreen(core)
   controller.releaseAll()
@@ -358,5 +362,5 @@ export const leave = (core: UiCore): void => {
   state.painted = 0
   speech.stop()
   hud.clear()
-  onLeave(state.verdict ?? 'aborted', state.fallen, state.kills, state.points, rotations)
+  onLeave(state.verdict ?? 'aborted', state.fallen, kills, state.points, rotations)
 }
