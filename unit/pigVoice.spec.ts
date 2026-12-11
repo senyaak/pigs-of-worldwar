@@ -12,7 +12,14 @@
 
 import { test, expect } from '@playwright/test'
 
-import { createPigVoice, voiceFile, voiceFor, VOICES } from '../src/renderer/src/audio/pigVoice'
+import {
+  createPigVoice,
+  voiceFile,
+  voiceFor,
+  VOICES,
+  LINE_VOLUME,
+  SHELTERED_TURN_VOLUME
+} from '../src/renderer/src/audio/pigVoice'
 import { createPigLines } from '../src/renderer/src/audio/pigLines'
 import type { PigLine, PigLineGates, PigLines } from '../src/renderer/src/audio/pigLines'
 import { SKIN_SPEECH, speechOf, LARD } from '../src/lib/game/nations'
@@ -137,7 +144,7 @@ const turn = (computer: boolean, poisoned: boolean, sheltered = false) =>
 test('a poisoned pig\'s turn opens on P_SICK, the speaking arm\'s and the hum\'s', { tag: '@nodata' }, () => {
   // Unpoisoned, unchanged: the speaking arm says its line, the other hums
   // P_HMMM at 60 (exe: anim/idle.md, Pig::React(7) 0x4724DA; 0x4725FF).
-  expect(turn(true, false)).toEqual({ speaks: true })
+  expect(turn(true, false)).toEqual({ speaks: true, volume: 100 })
   expect(turn(false, false)).toEqual({
     speaks: false,
     cue: { sound: 'P_HMMM', volume: 60, pitch: 90, jitter: 15 }
@@ -165,9 +172,65 @@ test('a poisoned pig\'s turn opens on P_SICK, the speaking arm\'s and the hum\'s
       }
 })
 
+// ——— a SHELTERED pig: its turn line at half volume ———
+
+test('a pig\'s turn line plays at 50 inside a vehicle or a building, 100 in the open', { tag: '@nodata' }, () => {
+  // exe: speech/pigs.md and speech/pig-line-placing.md, 0x47255B — the
+  // builder's volume, argument 6, is 50 for the turn's opening line while the
+  // pig is inside a vehicle or a building (`[pig+0x2EC]` 3 or 4, 0x4724FE)…
+  expect(turn(true, false, true)).toEqual({ speaks: true, volume: 50 })
+  expect(SHELTERED_TURN_VOLUME).toBe(50)
+  // …and 100 in the open (exe: 0x47252A), as at every other caller
+  // (0x469439 the swing, 0x469491 the shot, 0x46F936 the death).
+  expect(turn(true, false, false)).toEqual({ speaks: true, volume: 100 })
+  expect(LINE_VOLUME).toBe(100)
+  // The hum's arm says no line and asks about no shelter (exe: anim/idle.md,
+  // 0x4725BE..0x4725FF): P_HMMM at 60 either way.
+  expect(turn(false, false, true)).toEqual(turn(false, false, false))
+  // UNCHANGED: a poisoned pig's P_SICK, 60 inside and 90 in the open
+  // (exe: anim/faces.md, 0x4725B4, 0x47262C) — the test above.
+})
+
+/** The volume the speaking arm's turn line is asked at, as the battle's
+ * sound asks it (audio/battleSound.ts, `turnBegan`). */
+const turnVolume = (sheltered: boolean): number => {
+  const noise = turn(true, false, sheltered)
+  if (!noise.speaks) throw new Error('an unpoisoned speaking arm says no line')
+  return noise.volume
+}
+
+test('the voice plays the turn line at the volume it is given, and every other line at 100', { tag: '@nodata' }, async () => {
+  // The line's file is loaded through the preload's `loadSound`; with no
+  // audio context here it is never played, and only what was asked is kept.
+  const host = globalThis as unknown as { window?: unknown }
+  host.window = { api: { loadSound: async () => ({ ok: true, data: new ArrayBuffer(0) }) } }
+  try {
+    const voice = createPigVoice(new Map(), open)
+    voice.turn(7, 1, 100, turnVolume(true))
+    voice.turn(8, 2, 100, turnVolume(false))
+    voice.fire(7, 1)
+    voice.death(8, 2)
+    // Let the loads settle before the stand-in window goes.
+    await new Promise((settled) => setTimeout(settled, 0))
+    expect(voice.said()).toEqual([
+      // exe: 0x47255B — 50 inside a vehicle or a building…
+      { file: 'Speech/Sku1/Pig01/01EN0101.wav', volume: 50 },
+      // …0x47252A, 100 in the open…
+      { file: 'Speech/Sku1/Pig02/02EN0101.wav', volume: 100 },
+      // …and 100 for the shot (0x469491) and the death (0x46F936).
+      { file: 'Speech/Sku1/Pig01/01EN0201.wav', volume: 100 },
+      { file: 'Speech/Sku1/Pig02/02EN0401.wav', volume: 100 }
+    ])
+    expect(voice.spoken()).toEqual(voice.said().map((said) => said.file))
+    voice.dispose()
+  } finally {
+    delete host.window
+  }
+})
+
 test('a poisoned pig dies on P_SICK, not its line; a drowned one only gurgles', { tag: '@nodata' }, () => {
   // Unpoisoned and dry, unchanged: the death line (exe: speech/pigs.md, 0x46F947).
-  expect(deathNoise({ wet: false, poisoned: false })).toEqual({ speaks: true })
+  expect(deathNoise({ wet: false, poisoned: false })).toEqual({ speaks: true, volume: 100 })
   // exe: anim/faces.md, 0x46F881 → 0x46F920 — sound 0x52 at 0x64, pitch 0x64,
   // then a jump past the line's call (0x46F925 → 0x46F965).
   expect(deathNoise({ wet: false, poisoned: true })).toEqual({
@@ -310,7 +373,7 @@ test('a refused line is not spoken, and still steps its rotation', { tag: '@noda
   // The sergeant is talking throughout: every line is refused.
   const voice = createPigVoice(new Map(), { sergeant: () => true, speechOn: () => true })
   voice.fire(7, 1)
-  voice.turn(7, 1, 100)
+  voice.turn(7, 1, 100, LINE_VOLUME)
   voice.death(7, 1)
   expect(voice.spoken()).toEqual([])
   expect(voice.saying()).toBe(false)
@@ -344,7 +407,7 @@ test('with SPEECH off a line is not said, holds no shot, and still steps its rot
   const voice = createPigVoice(new Map(), { sergeant: () => false, speechOn: () => false })
   voice.fire(7, 1)
   voice.fire(7, 1)
-  voice.turn(7, 1, 100)
+  voice.turn(7, 1, 100, LINE_VOLUME)
   // Not said, and nothing for the shot to wait on: the handle `[pig+0x24]`
   // stays −1, so the gate passes when the fuse runs out
   // (exe: speech/line-handle.md § When no line starts, 0x43AF9B..0x43AFB0).
