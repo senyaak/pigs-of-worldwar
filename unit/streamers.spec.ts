@@ -13,11 +13,10 @@ import { test, expect } from '@playwright/test'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { createEffectField } from '../src/lib/game/effectField'
 import { STREAMERS_EFFECT } from '../src/lib/game/effects'
-import { moteWidth } from '../src/lib/game/motes'
+import { MOTE_FLOOR, moteWidth } from '../src/lib/game/motes'
 import { particleWidth } from '../src/lib/game/particleDraw'
 import type { Random } from '../src/lib/game/random'
 import {
-  STREAMER_FLOOR,
   STREAMER_HEAD,
   STREAMER_SLOTS,
   STREAMER_TRAIL,
@@ -155,7 +154,7 @@ test('the head arcs over and falls: up first, then down by 30 a step', { tag: '@
 test('the floor at exe y −5000 retires the head and cuts the trail short', { tag: '@nodata' }, () => {
   // exe: 0x48A75A..0x48A762 — y under −5000 (0xEC78) sets the age to 100. In game
   // space that is a y past fromExeY(5000).
-  expect(STREAMER_FLOOR).toBe(fromExeY(5000))
+  expect(MOTE_FLOOR).toBe(fromExeY(5000))
   // From a start at the exe's y = 0 with an up of 300 the head is under −5000 on
   // step 31 (exe: effects/streamers.py, "dy 300: … under -5000 on step 31").
   const random = scripted([0, 0.5, 0.5, 0.5])
