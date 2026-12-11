@@ -343,6 +343,9 @@ export interface Battle {
    * same reason as the one above.
    */
   setSargeSpeaking(saying: boolean): void
+  /** …as last told: a line of his still playing, `0x43BB10() == 3` — what a
+   * made crate's line is skipped on (lib/game/scenery.ts, `make`). */
+  sargeSpeaking(): boolean
   /**
    * …and whether SPEECH is switched on in the pause menu: with it off the
    * sergeant's turn-start arm says nothing and latches nothing (0x497FCE,
@@ -693,6 +696,7 @@ export function createBattle(parts: BattleParts): Battle {
     setSargeSpeaking(saying) {
       state.sargeSpeaking = saying
     },
+    sargeSpeaking: () => state.sargeSpeaking,
     setSpeechOn(on) {
       state.speechOn = on
     },

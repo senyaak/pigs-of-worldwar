@@ -134,7 +134,8 @@ test("the crate appears at the pig's feet, a crate like any other", { tag: '@nod
       throw new Error("the ladder's crate stands where the pig does, not on a sampled ground")
     },
     () => 0,
-    (event) => heard.push(event)
+    (event) => heard.push(event),
+    () => false
   )
   expect(scenery.alive()).toBe(0)
   scenery.handOut(29, UNLIMITED, pig.position)

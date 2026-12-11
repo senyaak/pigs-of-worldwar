@@ -53,6 +53,7 @@ import type { Sights } from '../src/lib/game/sights'
 import type { Anim } from '../src/lib/game/anim'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { TerrainQuery } from '../src/lib/game/terrain'
+import { DROP_HEIGHT } from '../src/lib/game/parachute'
 import { terrain } from './fixture'
 
 /** 45° in the aim's own units, the jetpack's floor (lib/game/aim.ts). */
@@ -553,7 +554,7 @@ test('R4 a crate under its canopy loses it at the touch and drops', { tag: '@nod
     { groundOf: () => 0, at: () => ({ x: 0, y: 0, z: 0 }) },
     (event) => events.push(event)
   )
-  drops.send(CRATE, 0)
+  drops.send(CRATE, 0, DROP_HEIGHT)
   drops.update(1)
   const [descent] = drops.live()
   expect(descent.drop.chute).toBe(true)
