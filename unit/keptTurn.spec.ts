@@ -107,7 +107,7 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
   state.holding = SKILL.JETPACK
   // Taking 50 in hand stamped the thrown row (lib/game/handRow.ts).
   state.handRow = HandRow.Thrown
-  const drowning = createDrowning({ pigs: () => pigs, query, training: false, poison: { afflict: () => {} } }, bus.emit)
+  const drowning = createDrowning({ pigs: () => pigs, query, training: false, poison: { afflict: () => {} }, players: 1 }, bus.emit)
   let core: BattleCore | null = null
   const jetpack = createJetpack(
     {

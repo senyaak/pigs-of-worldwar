@@ -37,7 +37,7 @@ import { FRAME_SECONDS } from './ballistics'
 import { hurtPig, isDead } from './health'
 import { inWater } from './locomotion'
 import type { Emit } from './events'
-import type { Pig } from './game'
+import type { Game, Pig } from './game'
 import type { Poison } from './poison'
 import { SWAMP_TILE } from './terrain'
 import type { TerrainQuery } from './terrain'
@@ -65,19 +65,17 @@ export const SOAK_FULL = SOAK_CAP * FRAME_SECONDS
 export const SWIMMERS = new Set([4, 14, 15, 16])
 
 /**
- * How many PLAYERS the battle is for — the exe's `[0x5206F0]`, which the pig
- * constructor reads the same way (0x4669de).
+ * Whether water hurts this class at all, in a game of `players` — the exe's
+ * `[0x5206F0]`, which the pig constructor reads the same way (0x4669de).
  *
- * The exemption above is gated on it being 1: a campaign game, which is what
- * this remake plays. Field an arena and NOBODY is exempt, which is the exe's own
- * rule and not a simplification. Deliberately not `SIDES_FIELDED`
+ * The exemption above holds only while that count is at most 1 (0x47008d): the
+ * campaign and the training ground. In a MULTI-PLAYER battle NOBODY is exempt —
+ * a COMMANDO in the water drowns like a grunt. The count is the battle's own
+ * (lib/game/game.ts, `playerCount`), never `SIDES_FIELDED`
  * (lib/game/muster.ts): that counts the sides standing on the map, and a
  * campaign map has two of them for one player.
  */
-export const PLAYERS = 1
-
-/** Whether water hurts this class at all. */
-export const drowns = (pigClass: number, players: number = PLAYERS): boolean =>
+export const drowns = (pigClass: Pig['pigClass'], players: Game['playerCount']): boolean =>
   players > 1 || !SWIMMERS.has(pigClass)
 
 /** What one step of water costs `pig`, in points. */
@@ -116,6 +114,9 @@ export function createDrowning(
     training: boolean
     /** The swamp's bit goes on through this (lib/game/poison.ts). */
     poison: Pick<Poison, 'afflict'>
+    /** How many PLAYERS the battle is for, which decides whether the
+     * swimmers' group is spared (`drowns`). */
+    players: Game['playerCount']
   },
   emit: Emit
 ): Drowning {
@@ -138,7 +139,7 @@ export function createDrowning(
         // The swamp: the bit, and no exemption (0x470082 -> 0x4700de). Masked,
         // because a shipped swamp tile stores 0x2b, never a bare 0x0b.
         if (world.query.tileType(pig.position.x, pig.position.z) === SWAMP_TILE) world.poison.afflict(pig)
-        else if (!drowns(pig.pigClass)) continue
+        else if (!drowns(pig.pigClass, world.players)) continue
         const damage = soakDamage(seconds, pig === acting && !walkAway, delta)
         const outcome = hurtPig(pig, damage, world.training, emit)
         if (outcome === 'died' || outcome === 'gibbed')

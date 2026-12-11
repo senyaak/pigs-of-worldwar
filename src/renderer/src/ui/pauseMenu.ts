@@ -28,7 +28,8 @@ import {
   PAUSE_TITLE,
   SPEECH_OFF,
   SPEECH_ON,
-  barCells
+  barCells,
+  rowLabel
 } from '../../../lib/game/pauseMenu'
 import type { PauseState } from '../../../lib/game/pauseMenu'
 import { FRONTEND_METRICS, loadFont } from './font'
@@ -267,11 +268,10 @@ export function createPauseMenu(): PauseMenu {
           centred(ink, `${say(strings, row.label)} ${say(strings, on)}`, y)
           return
         }
-        // ABORT MISSION alone, or ABORT SKIRMISH with anybody else on the map
-        // — the exe switches on the PLAYER COUNT (0x45B490), and the remake
-        // has one player, so `ABORT_SKIRMISH` in lib/game/pauseMenu.ts is the
-        // id waiting for the day it fields more.
-        centred(ink, say(strings, row.label), y)
+        // ABORT MISSION in a game of one player, ABORT SKIRMISH in any other
+        // — the exe switches on the PLAYER COUNT (0x45B061;
+        // lib/game/pauseMenu.ts, `rowLabel`).
+        centred(ink, say(strings, rowLabel(row, state.players)), y)
         if (row.kind !== 'master' && row.kind !== 'sfx') return
         // …and under a volume, its bar: the track in the row's own colour and
         // the fill over it, one cell per five.

@@ -94,6 +94,12 @@ that page only ever asks `outcome == 0`. So the pause's ABORT leaves with the
 — while `aborted` keeps meaning the TOOLBAR's walk-out, which is the remake's
 own button and has no original to be faithful to.
 
+**The abort row is ABORT MISSION in a game of one player and ABORT SKIRMISH in
+any other.** `[exe]` the draw switches on `[0x5206F0] == 1` (0x45B061,
+`frontend/escape-and-pause.md`): gtext 179 or 180, one row with two names. A
+MULTI-PLAYER battle is for two, so its pause reads ABORT SKIRMISH.
+`rowLabel` in `lib/game/pauseMenu.ts`; spec `unit/twoPlayerBattle.spec.ts`.
+
 **A battle does not step until it is SHOWN.** The scene is built when
 `battle.open()` resolves, which is exactly when the briefing's loading bar
 fills — so `three/battle.ts` takes a `running` predicate and the frame is a
