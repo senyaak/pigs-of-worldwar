@@ -118,7 +118,9 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   being at or over it.
 - `[exe]` **With no landing, the plan of kind 1 is given up** (−2,
   0x445C7A..0x445C9A) for the next in the list; the late drop's kind 0x20000
-  throws the held aim anyway (0x445766..0x445797). `lib/game/grunt.ts`.
+  throws the held aim anyway (0x445766..0x445797), but gives up 52 HEALING
+  HANDS, aimed on the grenade's row, for the next (0x44576A..0x44577E;
+  `ai/late-drop.md` § 52 HEALING HANDS through the aim). `lib/game/grunt.ts`.
 - `[gap]` **Where the throw starts and what it is aimed at** are the pig's
   body and the target's: a mount's round from the barrel is
   [#859](https://github.com/senyaak/pigs-of-worldwar/issues/859), the aim
