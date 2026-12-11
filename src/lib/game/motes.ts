@@ -39,6 +39,15 @@ export interface MoteKind {
 /** A particle's age dies at 100 (0x48A783). */
 export const MOTE_DEAD = PARTICLE_DEAD
 
+/**
+ * The loop's floor: a particle whose exe y falls under −5000 (0xEC78, a signed
+ * compare, `jge` past it) has its age set to 100 and is gone (0x48A75A..0x48A762,
+ * `effects/streamers.md` § The particles, retired through 0x48CB60 as
+ * `effects/system.md` § The particle has it). An absolute height, so in game
+ * space (Y-down) it is a y past this.
+ */
+export const MOTE_FLOOR = -fromExeY(-5000)
+
 /** One particle. Game space; a velocity is a distance a frame. */
 export interface Mote {
   x: number
@@ -62,8 +71,9 @@ export const particleJitter = (random: Random, jitter: number): number =>
 
 /**
  * One exe frame of ONE particle in the per-frame loop (0x48A6AB..0x48A790): the
- * jitter on each axis, the gravity onto the vertical velocity, the move, the
- * age. Whether it has reached 100 and gone is the caller's to look at.
+ * jitter on each axis, the gravity onto the vertical velocity, the move — and
+ * between the y and the z of it the floor (0x48A75A) — the age, held at 100 once
+ * it gets there (the retire, 0x48CB60). Taking a dead one out is the caller's.
  */
 export const stepMote = (one: Mote, random: Random): void => {
   if (one.kind.jitter > 0) {
@@ -75,8 +85,12 @@ export const stepMote = (one: Mote, random: Random): void => {
   one.dy += fromExeY(one.kind.gravity)
   one.x += one.dx
   one.y += one.dy
+  if (one.y > MOTE_FLOOR) one.age = MOTE_DEAD
   one.z += one.dz
   one.age += one.kind.ageStep
+  // At 100 or past it the pass retires it, and the retire writes the age as 100
+  // (0x48A783, 0x48CB60; `effects/streamers.md` § The particles, step 4).
+  if (one.age >= MOTE_DEAD) one.age = MOTE_DEAD
 }
 
 /** Whether a particle's age has reached 100: it is gone (0x48A783). */
