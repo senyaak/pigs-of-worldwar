@@ -80,6 +80,7 @@ import { candidatesOf, planEntry, thinkList } from './plan'
 import { hasPlan, nextPlan } from './planList'
 import type { Entry } from './planList'
 import { shotWalk, walksToShoot } from './shotWalk'
+import { TARGET_SCRIPT_MASK, shotRethinkMask } from './scriptPoint'
 import { walkOrder } from './walkOrder'
 import { SKILL } from './skills'
 import { solverBearing } from './shotLine'
@@ -211,6 +212,14 @@ export function createGruntBrain(): Brain {
    * walk): cleared only by the turn's first think (0x444546, on the reset's
    * fresh path), so it walks once a turn, whatever plan comes after. */
   let shotWalked = false
+  /** `[ai+0x4F8]`, the map script's point taken (lib/game/scriptPoint.ts):
+   * written by every walk of 0x447A50 that asks the chooser (0x447BDB),
+   * cleared by the two re-thinks that test it (0x4448E5, 0x445BA1) and by a
+   * fresh reset (0x44456A). Kind 0x80's price reads it. */
+  let scriptPoint = false
+  /** The shot's walk is out: the arm's next step is that walk's end, its −1
+   * or −2 (0x445B7F..0x445B87). The plan entry's own. */
+  let shotWalkOut = false
   /** `[ai+0x4E8]`, the crates priced since the turn's think: the scorer
    * prices eight at most (lib/game/cratePrice.ts). Zeroed only by the turn's
    * first think, as `shotWalked` is (the reset 0x444380(0) at 0x444558). */
@@ -436,7 +445,8 @@ export function createGruntBrain(): Brain {
           picked: null,
           cratesCounted,
           aside: asideOf(memory, self.side),
-          flown
+          flown,
+          scriptPoint
         })
         cratesCounted = thinking.cratesCounted
         const sorted = thinking.list
@@ -510,6 +520,7 @@ export function createGruntBrain(): Brain {
         enemies = list
         rethinks = null
         shotWalked = false
+        scriptPoint = false
         handed = false
         cratesCounted = 0
         exhausted = 0
@@ -580,6 +591,7 @@ export function createGruntBrain(): Brain {
         armWalked = false
         arrived = false
         laid = false
+        shotWalkOut = false
       }
 
       // **THE LATE DROP** (`ai/late-drop.md` § The gate, 0x44165C..0x4416CB),
@@ -786,8 +798,11 @@ export function createGruntBrain(): Brain {
             dealt: dealtBy(memory, me.id),
             fallback: fallbackNow(engine, memory.taken.get(me.id))
           })
-          // The map script's chooser took the spot (0x44851C..0x448525).
+          // The map script's chooser took the spot (0x44851C..0x448525), and
+          // its answer is `[ai+0x4F8]` (0x447BDB), which this arm does not
+          // test (0x44519D..0x4451AD).
           if (walk.fallback.ended === -1) memory.taken.set(me.id, engine.ended)
+          scriptPoint = walk.scriptPoint
           if (walk.order !== null) return say('walk-out', walk.order)
           // A point with no path to it: the walk's −2 made −1, `[ai+0x47C]`
           // set (0x447D48..0x447D7A). No point at all is −1 with the flag left
@@ -835,8 +850,10 @@ export function createGruntBrain(): Brain {
             dealt: dealtBy(memory, me.id),
             fallback: fallbackNow(engine, memory.taken.get(me.id))
           })
-          // The map script's chooser took the spot (0x44851C..0x448525).
+          // The map script's chooser took the spot (0x44851C..0x448525), and
+          // its answer is `[ai+0x4F8]` (0x447BDB).
           if (walk.fallback.ended === -1) memory.taken.set(me.id, engine.ended)
+          scriptPoint = walk.scriptPoint
           if (walk.order !== null) return say('walk-to-target', walk.order)
         } else {
           // The walk there: 0x448860(record, 0) turns the pig to face the
@@ -844,8 +861,17 @@ export function createGruntBrain(): Brain {
           const bearing = Math.atan2(chosen.x - me.x, chosen.z - me.z)
           if (Math.abs(shortest(bearing - me.heading)) > FACING) return say('target-face', { kind: 'turnTo', heading: bearing })
         }
-        // −1: `[ai+0x4F8]` is not kept (#681), so `[ai+0x47C]` = 0, a shot
-        // may walk again, and the re-think with 0x2003 (0x444901..0x444913).
+        // −1 with the map script's point taken, `[ai+0x4F8]`: the byte
+        // cleared and a re-think with the buildings alone, 0x80
+        // (0x4448DB..0x4448F7; lib/game/scriptPoint.ts).
+        if (scriptPoint) {
+          scriptPoint = false
+          plan = armAnswer(rethink(TARGET_SCRIPT_MASK))
+          freshEntry()
+          return say('target-script-rethink', { kind: 'watch' })
+        }
+        // −1 otherwise: `[ai+0x47C]` = 0, a shot may walk again, and the
+        // re-think with 0x2003 (0x444901..0x444913).
         shotWalked = false
         plan = armAnswer(rethink(AGAIN_MASK))
         freshEntry()
@@ -1095,6 +1121,9 @@ export function createGruntBrain(): Brain {
       // **A SHOT, kind 1, WALKS THE EXE'S WAY** (lib/game/shotWalk.ts): to the
       // first of the exe's choosers to answer, then it fires from wherever
       // the walk ended. The walk comes first, wet or dry.
+      /** The walk's −1 or −2 reaches the arm on this step: at once when it
+       * walks nowhere, else on the step after the walk (0x445B7F..0x445B87). */
+      let walkEnded = false
       if (!stand && !shotWalked) {
         shotWalked = true
         if (walksToShoot(world)) {
@@ -1105,10 +1134,29 @@ export function createGruntBrain(): Brain {
             dealt: dealtBy(memory, me.id),
             fallback: fallbackNow(engine, memory.taken.get(me.id))
           })
-          // The map script's chooser took the spot (0x44851C..0x448525).
+          // The map script's chooser took the spot (0x44851C..0x448525), and
+          // its answer is `[ai+0x4F8]` (0x447BDB).
           if (walk.fallback.ended === -1) memory.taken.set(me.id, engine.ended)
-          if (walk.order !== null) return say('walk-to-shoot', walk.order)
+          scriptPoint = walk.scriptPoint
+          if (walk.order !== null) {
+            shotWalkOut = true
+            return say('walk-to-shoot', walk.order)
+          }
+          walkEnded = true
         }
+      } else if (shotWalkOut) {
+        shotWalkOut = false
+        walkEnded = true
+      }
+      // **The walk ended with the map script's point taken**, `[ai+0x4F8]`:
+      // the byte cleared, and instead of the aim a re-think, with the
+      // buildings alone when one stands within 1536, else with 0x2043
+      // (0x445B8D..0x445BD6; lib/game/scriptPoint.ts).
+      if (walkEnded && scriptPoint) {
+        scriptPoint = false
+        plan = armAnswer(rethink(shotRethinkMask(self, world.mounts)))
+        freshEntry()
+        return say('shot-script-rethink', { kind: 'watch' })
       }
 
       // A SWIMMER with no walk to make: nothing is done IN the water.
@@ -1259,6 +1307,8 @@ export function createGruntBrain(): Brain {
       handed = false
       lastCrates = null
       shotWalked = false
+      scriptPoint = false
+      shotWalkOut = false
       cratesCounted = 0
       dropped = false
       fired = false

@@ -76,6 +76,9 @@ export interface ThinkAsk {
   /** `[ai+0x51C]`: the pig has flown its jetpack this think (0x446BD1),
    * which the spot search reads (0x443949). */
   flown: boolean
+  /** `[ai+0x4F8]`, the map script's point taken by the last walk of a shot
+   * (lib/game/scriptPoint.ts), which kind 0x80's price reads. */
+  scriptPoint: boolean
 }
 
 /** A think's sorted list, and `[ai+0x4E8]` after its pricing. */
@@ -125,9 +128,8 @@ export function thinkList(ask: ThinkAsk): Thinking {
       if (target === null) throw new Error(`a kind-${deed.kind} deed is priced with no target`)
       const spot = mountOf(world, deed.mount.id)
       if (deed.kind === Kind.IntoVehicle) return priceIntoVehicle({ me, vehicle: spot, seat, target })
-      // `[ai+0x4F8]`: false while the shot's walk that writes it, and the
-      // re-think after it, are not built (docs/facts/computer-walk.md).
-      return priceIntoBuilding({ me, building: spot, seat, target, field: world.field, scriptPoint: false, aside: ask.aside })
+      // `[ai+0x4F8]` as the last walk left it (0x4431F5, 0x44322C, 0x443259).
+      return priceIntoBuilding({ me, building: spot, seat, target, field: world.field, scriptPoint: ask.scriptPoint, aside: ask.aside })
     }
     if (deed.kind === Kind.OutOfBuilding || deed.kind === Kind.OutOfVehicle) {
       // The lister keeps no record without a target (`ai/rethink-no-target.md`

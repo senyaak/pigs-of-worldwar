@@ -40,6 +40,8 @@ import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 import type { Patches } from '../src/lib/game/patches'
 import { boundsFor } from '../src/lib/game/walkPatch'
 import { PilotPhase } from '../src/lib/game/jetpack'
+import { thinkList } from '../src/lib/game/plan'
+import { BUILDING_NEAR } from '../src/lib/game/scriptPoint'
 
 /** The walk's patch on (lib/game/walkPatch.ts): the worlds below pin the
  * walk the exe would take were its search allowed to run, unless a test
@@ -87,6 +89,17 @@ const foe = (over: Partial<Seen> = {}): Seen => ({ x: 0, y: 0, z: NEAR, health: 
 const FOE_IDS = 100
 const FRIEND_IDS = 200
 
+/** 50 points of a 100-point ceiling: not under 30%, so a pig with no spot of
+ * its own does not take the map script's chooser (0x4484BD..0x4484D8). The
+ * acting pig's ceiling unless a test says otherwise. */
+const HALF_HEALTH = 100
+
+/** 50 points of a 500-point ceiling: under 30%, so the map script's chooser
+ * takes the point the line of the last shot left, and answers whether a path
+ * leads there (0x4484BD..0x4484D8, 0x448547..0x448557); and under a quarter,
+ * so a tent is worth having (`ai/scorer-arms.md` § Kind 0x80). */
+const LOW_HEALTH = 500
+
 const world = (over: {
   holding?: number | null
   carrying?: { skill: number; amount: number }[]
@@ -111,6 +124,8 @@ const world = (over: {
   wits?: number
   roll?: AiWorld['roll']
   timeLeft?: number
+  /** The acting pig's ceiling in points, its health being 50: `HALF_HEALTH`
+   * unless a test says otherwise. */
   maxHealth?: number
   rank?: number
   players?: number
@@ -184,7 +199,7 @@ const world = (over: {
     heading: over.heading ?? 0,
     aim: over.aim ?? 0,
     health: 50,
-    maxHealth: over.maxHealth ?? 500,
+    maxHealth: over.maxHealth ?? HALF_HEALTH,
     // A healthy grunt's stride, 64 × 13 / 16 (lib/game/computerWalk.ts).
     walkStep: 52,
     rank: over.rank ?? 0,
@@ -202,7 +217,7 @@ const world = (over: {
     {
       ...listed({ id: 0, x: at.x, y: 0, z: at.z, health: 50 }, 0),
       rank: over.rank ?? 0,
-      maxHealth: over.maxHealth ?? 500,
+      maxHealth: over.maxHealth ?? HALF_HEALTH,
       inside: over.inside === undefined || over.inside === null ? null : { mount: over.inside.mount, kind: over.inside.kind }
     },
     ...friends.map((one) => ({ ...listed(one, 0), maxHealth: over.friendCeiling ?? one.health })),
@@ -307,10 +322,6 @@ const afterWalk = (brain: ReturnType<typeof createGruntBrain>, at: AiWorld): Ord
  */
 const LINE_WALLED = (tx: number, tz: number): number =>
   tz >= 42 && tz <= 47 && ((tx >= 23 && tx <= 26) || (tx >= 37 && tx <= 40)) ? 0x80 : 0
-
-/** 50 points of a 100-point ceiling: not under 30%, so a pig with no spot of
- * its own does not take the map script's chooser (0x4484BD..0x4484D8). */
-const HALF_HEALTH = 100
 
 /** Where a computer's walk ends and with what radius — or, for any other
  * order, its kind. */
@@ -1692,7 +1703,8 @@ test('#438 R1: in its gun it faces the target, then thinks again', { tag: '@noda
 test('#438 R1: in its tent it gives the target up', { tag: '@nodata' }, () => {
   const tent = bigGun({ kind: 6, magazine: [], health: 30 * 128 })
   const brain = createGruntBrain()
-  expect(brain.decide(world({ carrying: [], mounts: [tent], doors: { building: 50, vehicle: null } }))).toEqual({
+  // A tent is listed for a pig under a quarter of its health (0x443246).
+  expect(brain.decide(world({ carrying: [], mounts: [tent], doors: { building: 50, vehicle: null }, maxHealth: LOW_HEALTH }))).toEqual({
     kind: 'door',
     skill: 61
   })
@@ -2344,4 +2356,133 @@ test('#440 R4: down with the hand changed, it thinks again with 0xC3', { tag: '@
   })
   expect(brain.decide(world({ ...flying, holding: null, at: { x: 0, z: 8192 }, hundredths: 5100 }))).toEqual({ kind: 'watch' })
   expect(brain.explain?.()?.rung).toBe('jet-rethink')
+})
+
+// #681: the map script's point taken by a walk, `[ai+0x4F8]`, and the
+// re-thinks after it (exe: ai/scorer-arms.md § The byte `[ai+0x4F8]`). The
+// pig below has 50 points of a 180-point ceiling: under 30%, so the map
+// script's chooser takes the point the line of the last shot left and finds a
+// path there (0x4484BD..0x4484D8, 0x448547..0x448557); over a quarter, so a
+// SHELTER is worth −1000 by its health and +1000 with the byte
+// (0x443219..0x443244).
+const UNDER_30 = 180
+
+/** The rifle in hand, a foe within 4096, and a whole shelter 1000 off the
+ * pig: the shot, 1640, outprices the shelter, 995, at the turn's think. */
+const SHOT_BY_SHELTER = { holding: SKILL.RIFLE, maxHealth: UNDER_30, mounts: [shelter()] }
+
+/** The shelter's price with the byte clear: 10 × (100 − 50 + 180), −1000 for
+ * a pig over a quarter, + 5 × (40 − 1000 / 512), −500 for no round in it
+ * (exe: ai/scorer-arms.md § Kind 0x80, 0x443051, 0x443246, 0x443277,
+ * 0x4432D3); with the byte set the −1000 is +1000 (0x44322C). */
+const SHELTER_CLEAR = 2300 - 1000 + 195 - 500
+const SHELTER_SET = SHELTER_CLEAR + 2000
+
+test('#681 R1: kind 0x80 is priced with the byte as the brain keeps it', { tag: '@nodata' }, () => {
+  const at = world(SHOT_BY_SHELTER)
+  const me = at.field[0]
+  const price = (scriptPoint: boolean): number[] =>
+    thinkList({
+      world: at,
+      me,
+      target: at.field[1],
+      mask: Kind.IntoBuilding,
+      picked: null,
+      cratesCounted: 0,
+      aside: null,
+      flown: false,
+      scriptPoint
+    }).list.map((entry) => entry.price)
+  // exe: ai/scorer-arms.md § Kind 0x80, 0x443219..0x443244 — `[ai+0x4F8]`
+  // read by the SHELTER's term (0x44322C).
+  expect(price(false)).toEqual([SHELTER_CLEAR])
+  expect(price(true)).toEqual([SHELTER_SET])
+})
+
+test('#681 R1, R2: the shot walks for the map script’s point, and at its end thinks again on the buildings near', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  // The turn's think: the byte clear (the fresh reset, 0x44456A), the shot
+  // first.
+  expect(brain.decide(world(SHOT_BY_SHELTER)).kind).toBe('walkPath')
+  expect(brain.explain?.()?.rung).toBe('walk-to-shoot')
+  expect(brain.explain?.()?.candidates.map((one) => [one.kind, one.price])).toEqual([
+    [Kind.Shot, 1640],
+    [Kind.IntoBuilding, SHELTER_CLEAR]
+  ])
+  // The walk ends: exe: ai/shot-arm.md, 0x445B7F..0x445BD6 — the walk's −1 or
+  // −2 with `[ai+0x4F8]` set (written on the call that chose, 0x447BDB, and
+  // kept to here): the byte cleared (0x445BA1), a building within 1536
+  // (0x44A2C0), and the re-think with 0x80 alone instead of the aim. The byte
+  // is clear in it: the shelter is priced −1000 by its health.
+  expect(brain.decide(world({ ...SHOT_BY_SHELTER, previous: 'done' }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('shot-script-rethink')
+  expect(brain.explain?.()?.candidates.map((one) => [one.kind, one.price])).toEqual([[Kind.IntoBuilding, SHELTER_CLEAR]])
+  // …and the plan is the shelter's: the walk to it.
+  expect(brain.decide(world({ ...SHOT_BY_SHELTER, previous: 'done' })).kind).toBe('walkPath')
+  expect(brain.explain?.()?.rung).toBe('walk-to-board')
+})
+
+test('#681 R2: no building within 1536, the shot thinks again with 0x2043', { tag: '@nodata' }, () => {
+  // exe: 0x44A2C0..0x44A2E3 — 0x4A8800 to each building at 0x600 or less;
+  // 1537 is not.
+  const far = { ...SHOT_BY_SHELTER, mounts: [shelter({ x: BUILDING_NEAR + 1 })] }
+  const brain = createGruntBrain()
+  expect(brain.decide(world(far)).kind).toBe('walkPath')
+  // exe: 0x445BAF..0x445BBC — the re-think with 0x2043: the shots, blows,
+  // crates and charges, no building.
+  expect(brain.decide(world({ ...far, previous: 'done' }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('shot-script-rethink')
+  expect(brain.explain?.()?.candidates.map((one) => one.kind)).toEqual([Kind.Shot])
+  // The shot after it does not walk: `[ai+0x47C]` is set (0x445B93), so it
+  // aims and fires from where the walk left it.
+  expect(brain.decide(world({ ...far, previous: 'done' })).kind).toBe('shoot')
+  // At 1536 the building is near (`jle`, 0x44A2E3): 0x80.
+  const edge = { ...SHOT_BY_SHELTER, mounts: [shelter({ x: BUILDING_NEAR })] }
+  const near = createGruntBrain()
+  near.decide(world(edge))
+  near.decide(world({ ...edge, previous: 'done' }))
+  expect(near.explain?.()?.candidates.map((one) => one.kind)).toEqual([Kind.IntoBuilding])
+})
+
+test('#681 R1: a walk that did not take the point leaves the shot to aim at its end', { tag: '@nodata' }, () => {
+  // exe: 0x445B9A..0x445B9C — `[ai+0x4F8]` clear: on to the aim (0x445BE5).
+  // At half its health the chooser does not take the point (0x4484BD..0x4484D8)
+  // and answers false, which 0x447BDB writes.
+  const half = { ...SHOT_BY_SHELTER, maxHealth: HALF_HEALTH }
+  const brain = createGruntBrain()
+  expect(brain.decide(world(half)).kind).toBe('walkPath')
+  expect(brain.decide(world({ ...half, previous: 'done' })).kind).toBe('shoot')
+})
+
+test('#681 R3: kind 0x10000’s walk for the map script’s point thinks again on the buildings alone', { tag: '@nodata' }, () => {
+  // The list run out on foot (#594 above), a pig under 30%.
+  const low = { ...LIST_RUN_OUT, maxHealth: LOW_HEALTH, previous: 'done' as const }
+  const brain = ranOut(low)
+  expect(brain.explain?.()?.candidates.map((one) => one.kind)).toEqual([Kind.Target])
+  // exe: ai/executor-arms.md § The arms, kind 0x10000, 0x4448C2..0x4448D1 —
+  // the walk of 0x447A50, whose chooser takes the point (0x447BDB).
+  expect(brain.decide(world(low)).kind).toBe('walkPath')
+  expect(brain.explain?.()?.rung).toBe('walk-to-target')
+  // exe: 0x4448DB..0x4448F7 — its −1 with `[ai+0x4F8]` set: the byte cleared
+  // and the re-think with 0x80, the buildings alone, whatever stands near.
+  expect(brain.decide(world(low))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('target-script-rethink')
+  expect(brain.explain?.()?.candidates.map((one) => one.kind)).toEqual([Kind.IntoBuilding])
+  // With the byte clear it is 0x2003 (0x444901..0x444913): #594 R2 above.
+})
+
+test('#681 UNCHANGED: the shipped core never sets the byte, and the shot aims where it stands', { tag: '@nodata' }, () => {
+  // exe: ai/walk/refusal.md — every search refused: the chooser finds no path
+  // (0x448547..0x448557), the byte stays clear (0x447BDB), the walk walks
+  // nowhere, and the arm goes on to the aim (0x445BE5).
+  const core = { ...SHOT_BY_SHELTER, patches: SHIPPED_PATCHES }
+  const brain = createGruntBrain()
+  const order = brain.decide(world(core))
+  expect(order.kind).toBe('shoot')
+  expect(brain.explain?.()?.rung).toBe('shoot')
+  // The shelter priced with the byte clear.
+  expect(brain.explain?.()?.candidates.map((one) => [one.kind, one.price])).toEqual([
+    [Kind.Shot, 1640],
+    [Kind.IntoBuilding, SHELTER_CLEAR]
+  ])
 })
