@@ -9,6 +9,7 @@ import type { JetpackState } from '../../../lib/game/jetpack'
 import type { EyesFile, MouthFile } from '../../../lib/game/face/art'
 import type { Film } from '../../../lib/game/filmNames'
 import type { ColdPicture } from '../../../lib/game/coldStart'
+import type { WordPlace } from '../../../lib/game/titleScreen'
 import type { FrontendVisit, PryingFlag } from '../../../lib/game/pryingPigs'
 import type { CrossingDraw } from '../../../lib/game/loadingPig/crossing'
 import type { ActionEnd } from '../actions/actions'
@@ -642,6 +643,15 @@ declare global {
         step(): Film | ColdPicture | null
         shown(): (Film | ColdPicture)[]
         held(): number
+      }
+      /** THE TITLE SCREEN (ui/titleScreen.ts): whether it waits for its key,
+       * how often it opened this launch, where PRESS, ANY and KEY were drawn
+       * last, and the front end's sounds played so far. */
+      title?: {
+        up(): boolean
+        opened(): number
+        words(): WordPlace[]
+        heard(): string[]
       }
       /** THE PRYING PIGS SHOW (ui/pryingPigsShow.ts, lib/game/pryingPigs.ts):
        * whether the flag `[0x5207AA]` is up, which visit to the frontend is
