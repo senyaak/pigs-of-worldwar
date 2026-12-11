@@ -17,6 +17,7 @@
 // the same as the pigs and the props.
 
 import * as THREE from 'three'
+import { setByteColour } from './byteColour'
 import { RING_DEAD, RING_SEGMENTS, RING_SWEEP, ringColour } from '../../../lib/game/effects'
 import type { Effect, Particle, Ring } from '../../../lib/game/effects'
 import { cloudChannel } from '../../../lib/game/cloud'
@@ -173,8 +174,7 @@ function shape(band: Band, one: Ring): void {
   }
   band.position.needsUpdate = true
   band.geometry.computeBoundingSphere()
-  const [r, g, b] = ringColour(one)
-  band.material.color.setRGB(r, g, b)
+  setByteColour(band.material.color, ringColour(one))
   // Nothing in the exe fades the alpha — the colour going dark IS the fade —
   // but an additive band never quite leaves, so the last tenth of the life
   // takes it out. The remake's own, and the only line here that is.
@@ -304,7 +304,7 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
     // draws a particle is not read), set where fourteen puffs read as a rolling
     // cloud instead of a handful of beads.
     const grey = cloudChannel(16) / 255
-    sprite.material.color.setRGB(grey, grey, grey)
+    setByteColour(sprite.material.color, [grey, grey, grey])
     sprite.material.opacity = 1 - age
   }
 
@@ -312,7 +312,7 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
   const kindle = (sprite: THREE.Sprite, shown: CloudSprite): void => {
     sprite.position.set(shown.x, shown.y, shown.z)
     sprite.scale.set(shown.width, shown.width, shown.width)
-    sprite.material.color.setRGB(...shown.colour)
+    setByteColour(sprite.material.color, shown.colour)
     sprite.material.opacity = shown.opacity
   }
 
@@ -320,7 +320,7 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
   const plume = (sprite: THREE.Sprite, shown: JetSprite): void => {
     sprite.position.set(shown.x, shown.y, shown.z)
     sprite.scale.set(shown.width, shown.width, shown.width)
-    sprite.material.color.setRGB(...shown.colour)
+    setByteColour(sprite.material.color, shown.colour)
     sprite.material.opacity = shown.opacity
   }
 
@@ -328,7 +328,7 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
   const streak = (sprite: THREE.Sprite, shown: MoteSprite): void => {
     sprite.position.set(shown.x, shown.y, shown.z)
     sprite.scale.set(shown.width, shown.width, shown.width)
-    sprite.material.color.setRGB(...shown.colour)
+    setByteColour(sprite.material.color, shown.colour)
     sprite.material.opacity = shown.opacity
   }
 

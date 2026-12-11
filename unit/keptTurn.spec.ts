@@ -18,6 +18,7 @@ import { expect, test } from '@playwright/test'
 import { createAttack } from '../src/lib/game/attack'
 import type { Attack, AttackParts } from '../src/lib/game/attack'
 import type { Anim } from '../src/lib/game/anim'
+import { aftermathBeat } from '../src/lib/game/battle/aftermathBeat'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import { fireButton } from '../src/lib/game/battle/firing'
 import { fling } from '../src/lib/game/battle/flight'
@@ -65,6 +66,16 @@ const dry = (): TerrainQuery => terrain(() => 0)
 /** Flat ground at 0, water past z = 3000: the take-off is on dry land, heading
  * +z, and a pilot let go past it comes down in the water. */
 const lake = (): TerrainQuery => terrain(() => 0, (_x, z) => (z > 3000 ? WATER : {}))
+/** Flat ground at 0 with water from z = 512 on: the take-off is on the dry tile
+ * at the origin, and a pilot let go just past it comes down into the water from
+ * a little way up. Behind the take-off the ground falls 30000 away, so the
+ * pack, turned round at the let-go and flying back, is still falling long
+ * after its pilot is down, and bursts far below it. */
+const brink = (): TerrainQuery =>
+  terrain(
+    (_x, z) => (z <= -512 ? -30000 : 0),
+    (_x, z) => (z >= 512 ? WATER : {})
+  )
 
 interface Scene {
   core: BattleCore
@@ -168,10 +179,10 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
     airStrike: quiet,
     homingAim: { open: () => false, putAway: () => {} },
     blastCamera: { open: () => false },
-    swings: { running: () => false },
+    swings: { running: () => false, swinging: () => false, update: () => {} },
     tumbles: { barge: () => {}, live: () => 0, has: () => false },
     walkHome: { walking: () => false, outside: () => false, waiting: () => 0, struck: () => {}, hurt: () => {} },
-    madRun: { holding: () => false },
+    madRun: { holding: () => false, watching: () => null, running: () => false },
     madness: { settle: () => {} },
     reaction: { settle: () => null },
     jetpack,
@@ -184,9 +195,9 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
     shots: { busy: () => false },
     grenades: { parked: () => false, live: () => 0, thrown: () => 0, all: () => [] },
     mines: { live: () => 0, bedAll: () => {} },
-    corpses: { playing: () => 0, live: () => 0 },
+    corpses: { playing: () => 0, live: () => 0, watching: () => null },
     numbers: { live: () => 0 },
-    airDrops: { falling: () => 0 },
+    airDrops: { falling: () => 0, watching: () => null, cut: () => {} },
     skipLadder: { used: () => {} },
     // What the control set's situation asks besides (lib/game/battle/view.ts):
     // no opening drop, no machine.
@@ -211,6 +222,7 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
       walkAwayBeat(battle, STEP_SECONDS) ||
       wadeBeat(battle, STEP_SECONDS) ||
       clockBeat(battle, STEP_SECONDS) ||
+      aftermathBeat(battle, pig, STEP_SECONDS) ||
       spentBeat(battle, pig)
     if (!had) {
       if (pressed) attack.press()
@@ -408,7 +420,65 @@ test('R4 …and with none left the back stays empty and 50 is put away', { tag: 
   expect(one.core.state.spent).toBe(false)
 })
 
-test('#519 R1 WHEN a ridden pack is doused THEN its pilot is handed back the moment it lands in the water', { tag: '@nodata' }, () => {
+test('#600 R1 WHEN the let-go pilot lands in water while its pack still flies THEN the controls come back on that frame, and its burst does not end the turn',{ tag: '@nodata' }, () => {
+  const one = scene(brink(), 2)
+  // Let go over the water, as low as the pack allows: just armed, past z = 512.
+  letGo(one, () => one.pig.position.z > 600)
+  one.until(() => landed(one).length > 0)
+  expect(landed(one)).toEqual([{ kind: 'pilotLanded', pig: one.pig.id, wet: true }])
+  // The abandoned pack is still in the air, flying back over the drop.
+  expect(one.jetpack.state().pack).toMatchObject({ cut: true, sinking: 0 })
+  // exe: weapons/jetpack-let-go.md § The turn, 0x477208..0x477235 → 0x494570
+  // → 0x494729 — down in water the pig is handed back at once, "the pack, if
+  // it is still flying, flying on": normal mode, which holds the pig for
+  // nothing of the shot's (the let-go cleared it, 0x435DC3).
+  expect(one.core.state.wade).toBeNull()
+  expect(one.attack.busy()).toBe(false)
+  expect(one.attack.firing()).toBeNull()
+  expect(situationOf(one.core).locked).toBe(false)
+  expect(one.heard.at(-1)).toEqual({ kind: 'cameraReset' })
+  const down = one.heard.length
+  // The pack flies on and bursts on its own, far below.
+  one.until(() => one.jetpack.state().pack === null)
+  const after = one.heard.slice(down)
+  expect(after.some((event) => event.kind === 'blasted')).toBe(true)
+  // exe: weapons/jetpack.md, 0x434F81 — the burst ends the turn only with the
+  // acting pig on it; let go, it ends nothing…
+  expect(after.some((event) => event.kind === 'pilotThrown')).toBe(false)
+  expect(one.core.state.spent).toBe(false)
+  expect(one.core.state.wade).toBeNull()
+  // The remake's beat after a blow shows the burst (lib/game/battle/aftermathBeat.ts),
+  // and the turn is still the pilot's once it is over.
+  one.until(() => one.core.state.aftermath === null)
+  expect(one.core.state.spent).toBe(false)
+  expect(one.core.state.walkAway).toBeNull()
+  expect(one.core.game.currentPig).toBe(one.pig)
+  expect(situationOf(one.core).locked).toBe(false)
+})
+
+test('#600 R1 WHEN a doused pilot lands in the water while its pack still sinks THEN the controls come back on that frame', { tag: '@nodata' }, () => {
+  const one = scene(lake(), 2)
+  one.press()
+  one.until(() => one.heard.some((event) => event.kind === 'pilotDoused'))
+  one.until(() => one.core.state.wade === null)
+  // The doused pack is still going down its 25 frames
+  // (`weapons/jetpack-doused.md` § The pack sinks and is gone, 0x435F8E).
+  expect(one.jetpack.state().pack).toMatchObject({ cut: false })
+  expect(one.jetpack.live()).toBe(true)
+  // exe: weapons/jetpack-doused.md § The turn comes back in the water,
+  // 0x4714B4..0x4714E0 → 0x494570 → 0x494729 — the pig is the player's the
+  // moment it lands: the sinking pack holds it for nothing.
+  expect(one.attack.busy()).toBe(false)
+  expect(situationOf(one.core).locked).toBe(false)
+  expect(one.heard.at(-1)).toEqual({ kind: 'cameraReset' })
+  const down = one.heard.length
+  one.until(() => !one.jetpack.live())
+  expect(one.heard.slice(down).some((event) => event.kind === 'cameraReset')).toBe(false)
+  expect(one.core.state.spent).toBe(false)
+  expect(situationOf(one.core).locked).toBe(false)
+})
+
+test('#519 R1 WHEN a ridden pack is doused THEN its pilot is handed back the moment it lands in the water',{ tag: '@nodata' }, () => {
   const one = scene(lake(), 2)
   one.press()
   one.until(() => one.heard.some((event) => event.kind === 'pilotDoused'))

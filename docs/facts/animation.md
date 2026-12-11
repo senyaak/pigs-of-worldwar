@@ -99,7 +99,9 @@
   `2 + rand%3`. A round — a pellet the volley absorbed and the medic's dart
   included: the eyes `rand%5` and the mouth `2 + rand%3`. Set after the clip
   the blow starts has rolled, it holds until the next blink ends; a blast sets
-  no face of its own. `lib/game/face/hit.ts`, the `hit` event. `[exe]`
-  `anim/faces.md`, 0x4786D1, 0x4786E9; 0x478AD9, 0x478AF1.
+  no face of its own. `lib/game/face/hit.ts`, the `hit` event; read off the
+  canvas in the frame the blow lands, for a rifle round and a bayonet, by
+  `e2e/002/hit-face.spec.ts`. `[exe]` `anim/faces.md`, 0x4786D1, 0x4786E9;
+  0x478AD9, 0x478AF1.
 - A Lard pig's resting eyes read the English row its voice speaks, where the
   exe reads its origin nation's (`[deliberate]`, lib/game/nations.ts).

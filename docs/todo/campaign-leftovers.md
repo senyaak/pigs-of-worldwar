@@ -10,9 +10,8 @@ Section 0A of the old work list is closed and its record is
   § Not built): the light branch for an unaimed weapon, the second-press
   window `[ai+0x488]`, the campaign's second lap, and the hands' tolerances
   that swallow a skirmish's few-unit pushes (senyaak/pigs-disasm#244).
-- **The moments still unheard**: the parachute trio
-  (`dropOpened`/`dropCut`/`canopiesCut`, #248) and `wentIn`/`cameOut` (#250).
-  Each is read in `anim/moment-sounds.md`.
+- **The moments still unheard**: `wentIn`/`cameOut` (#250), read in
+  `anim/moment-sounds.md`.
 - **The wound, read and not built**: the exertion counter's blows, melee and
   clip events (#254) and its panting over 200 (`anim/audio-events.md`, event
   25), the distance-driven animation cursor. The flat 25 fps

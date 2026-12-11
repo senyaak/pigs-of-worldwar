@@ -447,6 +447,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     props,
     blockers,
     squad,
+    faces,
     dropInArt,
     marker,
     chase,

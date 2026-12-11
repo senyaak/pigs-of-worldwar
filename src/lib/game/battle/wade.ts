@@ -97,10 +97,20 @@ export const beginWade = (core: BattleCore, pig: Pig['id']): void => {
  * the blade row (0x49476C, `weapons/fire/weapon-in-hand-stamp.md`), and the
  * skill put away when no rounds of it are left (0x494781..0x494794) — with
  * jetpacks left it stays in hand.
+ *
+ * **Whatever the pack is still doing.** Down in water the pilot is handed back
+ * with the abandoned pack flying on (`weapons/jetpack-let-go.md` § The turn,
+ * 0x477235) or the doused one still sinking (`weapons/jetpack-doused.md`
+ * § The turn comes back in the water): normal mode holds the pig for neither,
+ * so the shot's sequence lets go of it here (lib/game/attack.ts `release`),
+ * and the pack holds only the waits, through `settling`. The let-go pack's
+ * burst is no pilot's and ends nothing (0x434F81 asks for the acting pilot on
+ * it, lib/game/jetpack.ts `end`).
  */
 export const handBack = (core: BattleCore): void => {
-  const { game, emit, state } = core
+  const { game, attack, emit, state } = core
   const acting = game.currentPig
+  attack.release()
   state.loco = footingAt(core, acting)
   state.handRow = HANDBACK_ROW
   if (acting.holding !== null && amountOf(acting.carrying, acting.holding) === 0) acting.holding = null
@@ -152,8 +162,7 @@ export const wadeBeat = (core: BattleCore, delta: number): boolean => {
   // clock is the mode machine's head, before the mode's own arm (0x48FEAE).
   // Mode 13's one hold is `[game+0x4D8]` (0x48FEE1), and the launch let it
   // go (0x479FAF): nothing holds it here from the douse on, though the shot
-  // is still `busy` until the doused pack has sunk (lib/game/attack.ts
-  // `settled`).
+  // is still `busy` until the pilot is handed back (`handBack`).
   if (runClock(core, delta, clockHeld(core))) {
     state.wade = null
     wade.settleOn(WALK_AWAY_QUIET)
@@ -171,7 +180,8 @@ export const wadeBeat = (core: BattleCore, delta: number): boolean => {
     state.loco.heading = acting.heading
   }
   state.loco.swimming = inWater(query, state.loco.x, state.loco.z, state.loco.y)
-  // The shot is over once the pack has sunk (lib/game/attack.ts `settled`).
+  // The shot is over once the pack has gone, or once the pig is handed back
+  // (`handBack`), whichever comes first (lib/game/attack.ts).
   attack.settled()
   // **A FLIGHT THAT ENDS IN THE WATER WITH 50 IN HAND HANDS THE PIG BACK**
   // there and then: the impact handler's water arm settles the pilot with
