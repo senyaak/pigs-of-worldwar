@@ -11,13 +11,9 @@
 // (0x43EF22): the screen before it stays up and the next one follows.
 //
 // How it is left (§ How a film is left): one of the player's bound controls
-// held, polled every pass with no latch (0x480870 → 0x45D700,
-// `lib/game/boundControls.ts`) — the keys through the controller as
-// `boundControl`, the pad's buttons read off the pad; or a key press the
-// window's key-up latch counts (`input/keyboard.ts`). A mouse button ends no
-// film: the window procedure passes the buttons to the default handler
-// (0x47EE14..0x47EE29) and 0x45D700 reads only the keyboard and the pad. A
-// film is not a menu, so the mouse-drives-every-menu rule does not reach it.
+// held, or a key press the window's key-up latch counts (`film/exits.ts`). A
+// mouse button ends no film (0x47EE14..0x47EE29). A film is not a menu, so
+// the mouse-drives-every-menu rule does not reach it.
 //
 // A list of films plays to its end: leaving one film starts the next. ESC is
 // one of the bound keys (word 14), and nothing here reads the
@@ -26,18 +22,13 @@
 import { byId } from './dom'
 import { SCREEN } from './barScreen'
 import { pictureToRgba } from './film/picture'
-import { controller } from '../input/controller'
-import { bindings, boundControlKeys } from '../input/bindings'
-import { keysDown, onCountedKey } from '../input/keyboard'
-import { readButtons } from '../input/pad'
-import type { Action } from '../input/actions'
+import { filmExits } from './film/exits'
 import { FilmSound } from '../audio/filmSound'
 import type { Seconds } from '../audio/filmSound'
 import { binkTables, openFilm } from '../../../lib/formats/bink'
 import type { BinkFilm, BinkPicture, BinkTables } from '../../../lib/formats/bink'
 import { FilmRun } from '../../../lib/game/filmRun'
 import type { FrameIndex } from '../../../lib/game/filmRun'
-import { boundButtonHeld, boundKeyHeld } from '../../../lib/game/boundControls'
 import type { Film } from '../../../lib/game/filmNames'
 import { reportFailure } from '../failures/report'
 
@@ -78,16 +69,7 @@ export function initFilm(handlers: {
   let showed: Film[] = []
   let drawn: FrameIndex = -1
   let sound: FilmSound | null = null
-  /** A key press the latch counted since the last pass. */
-  let counted = false
-
-  // The bound keys, rebuilt as each film starts: CONTROLLER SETUP rebinds
-  // them, and the controller reads this object on every key.
-  const keys: Record<string, Action> = {}
-  controller.bindKeyboard(() => visible, keys)
-  onCountedKey(() => {
-    if (current !== null) counted = true
-  })
+  const exits = filmExits(() => visible)
 
   const blank = (): void => {
     const context = canvas.getContext('2d')
@@ -120,13 +102,7 @@ export function initFilm(handlers: {
     new Promise((done) => {
       const { header } = film
       const filmRun = new FilmRun({ frames: film.frameCount, num: header.rate.num, den: header.rate.den })
-      // A press left over from before the film is not this film's; a bound
-      // key already held is, as DirectInput's key state would have it.
-      controller.tookPress('boundControl')
-      Object.keys(keys).forEach((code) => delete keys[code])
-      Object.assign(keys, boundControlKeys())
-      if (boundKeyHeld(bindings, keysDown())) controller.press('boundControl')
-      counted = false
+      exits.arm()
       current = name
       showed.push(name)
       drawn = -1
@@ -137,17 +113,11 @@ export function initFilm(handlers: {
         if (sound) sound.stop()
         sound = null
         current = null
+        exits.disarm()
         done()
       }
       const pass = (now: number): void => {
-        const step = filmRun.pass(now - began, {
-          controlHeld:
-            controller.isDown('boundControl') ||
-            controller.tookPress('boundControl') ||
-            boundButtonHeld(bindings, readButtons()),
-          keyCounted: counted
-        })
-        counted = false
+        const step = filmRun.pass(now - began, exits.read())
         let picture: BinkPicture | null = null
         for (let decoded = 0; decoded < step.decode.length; decoded++) {
           const frame = film.nextFrame()
