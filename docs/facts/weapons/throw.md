@@ -54,7 +54,7 @@ frame 14, and footsteps at frames 27, 31 and 34.
   (0x4755C9..0x4755E8). It is built at bone 2, the head, plus (150, 0, 0)
   (0x47561F), before the grunt, and the grunt plays from that point.
   `weapons/fire/throw-sounds.md`, `effects/coloured-puffs.md`. Code:
-  `heave.ts` (the `breathed` event), drawn by
+  `snoutBreath.ts` (the `breathed` event), drawn by
   `src/renderer/src/three/hurtSmokeArt.ts`. Spec: `unit/heave.spec.ts`, on the
   canvas in `e2e/002/hurt-smoke.spec.ts`.
 - `[exe]` **The breath is the hurt pig's grey puff with a drift**: effects

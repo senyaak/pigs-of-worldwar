@@ -241,6 +241,15 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   (`ai/walk.md` § The walk: 0x444920, § The request). `lib/game/
   computerWalk.ts`, carried out by the hands (`lib/game/actuator.ts`, the
   `walkPath` order) through the same walk and turn the keys drive.
+- `[exe]` The hands write the walk's word once an exe frame and hold it to
+  the next, and the battle steps it once a battle frame whatever the drawing
+  does (`docs/facts/time.md`, `scale/frame-rate.md`, 0x48F02B). So the app's
+  input layer stills the player's controls once, on the first frame of the
+  machine's turn, and writes nothing after: stilled every frame, it wrote
+  over the word between the hands' writes and the walk took about three times
+  its battle frames (`input/battleInput.ts`; `[measured]` senyaak/pigs-of-worldwar#621,
+  `e2e/002/machine-input.spec.ts`: LIBERATE's first walk to shoot, 961 steps
+  under the app's poll as headless).
 - `[exe]` A frame that walks and gains nothing on the waypoint counts; five
   end the walk where the pig stands (0x444C51..0x444C8A).
 - `[exe]` The stride the walk slows over is the pig's walk step, its grant

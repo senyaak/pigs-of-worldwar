@@ -1,12 +1,20 @@
 // A clip's KEY-FRAME ROWS, and which of them a pig's clip crossed this frame.
 //
 // Each clip carries up to six `(phase, id, id)` rows out of
-// `afGetKeyFrameList` (`_d3d.dll` 0x1002c778 + clip*88), and the exe's pump
-// fires every row the cursor has passed this frame (0x4733d0), handing each id
+// `afGetKeyFrameList` (`_d3d.dll` 0x1002c778 + clip*88), handed one at a time
 // to the 74-way switch 0x4736a0 (`anim/audio-events.md`). A footstep is one
 // family of those ids (lib/game/footsteps.ts), the throw's effort another
 // (lib/game/heave.ts); each keeps its own rows and its own cursor, and this is
 // the cursor.
+//
+// The exe's pump fires ONE row per call, once a frame: it compares the cursor
+// with the next row, dispatches it if the cursor has reached it, and steps the
+// row index `[pig+0x394]` (0x473467..0x473498; `anim/clip-event-sounds.md`
+// § Which rows fire at all). `createKeyCursor` fires every row crossed in the
+// frame, which is the same wherever a family's rows come at least a frame
+// apart and the clip is played from its start. Where rows come due together —
+// a clip put on past some of them, as the doorway's way out is — that is not
+// the same, and `createRowPump` is the exe's own one-a-frame pump.
 //
 // Pure, like the rest of lib/game: clips in, rows out.
 
@@ -76,6 +84,50 @@ export function createKeyCursor<Row extends KeyRow>(
         if (lapsIn < 0) return false
         return row.phase + lapsIn * PHASE_UNITS > from
       })
+    }
+  }
+}
+
+/**
+ * The exe's own pump, ONE row a frame (0x473467..0x473498): the next row fires
+ * once the cursor has reached its phase (`jl` past it at 0x47348C, so a row AT
+ * the cursor fires), and the index steps on. The index starts over only when
+ * the clip is put on again (0x4735C0, called by `SetAnim` at 0x471F41), so a
+ * clip put on past several rows plays them on that many frames in a row.
+ *
+ * For a COMMITTED clip, played once: `rowsOf` must give the clip's rows from
+ * its first, in order, so the index here is the exe's. A family may stop short
+ * of the clip's later rows when nothing could reach those before this pump
+ * has stepped past every row it holds.
+ */
+export function createRowPump<Row extends KeyRow>(
+  anim: Anim,
+  clips: ClipTiming[],
+  rowsOf: (clip: number | null) => readonly Row[]
+): KeyCursor<Row> {
+  /** Each pig's row index, `[pig+0x394]`, and the clip REVISION it counts. */
+  const indices = new Map<number, { revision: number; next: number }>()
+
+  return {
+    crossed(pig) {
+      const worn = anim.wornBy(pig)
+      const rows = rowsOf(worn.index)
+      if (!rows.length || worn.index === null) {
+        indices.delete(pig.id)
+        return []
+      }
+      if (!worn.once) throw new Error(`the row pump was given clip ${worn.index}, which loops`)
+      const frames = worn.index < clips.length ? clips[worn.index].frameCount : 0
+      if (frames <= 0) return []
+      const was = indices.get(pig.id)
+      const index = was && was.revision === worn.revision ? was : { revision: worn.revision, next: 0 }
+      indices.set(pig.id, index)
+      const row = rows[index.next]
+      if (row === undefined) return []
+      const now = Math.min((worn.elapsed / (frames / CLIP_FPS)) * PHASE_UNITS, PHASE_UNITS)
+      if (now < row.phase) return []
+      index.next++
+      return [row]
     }
   }
 }

@@ -49,20 +49,28 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   broken one is off the exe's object list (`anim/moment-sounds.md` § A thing
   breaking, 0x48DBA0, 0x4A8985..0x4A899F), and one the map's script still
   holds back is on it (`tutorial/ending.md` § What ENDS a training mission),
-  since the pass tests the body type alone. A pig it
+  since the pass tests the body type alone. So is a crate the script holds
+  back — on the shipped maps CAMP's alone (`script/held-crates.py`) — at the
+  spot its record put it, unseen: the loader builds it there and only hides
+  it (`script/notes.md` § A held-back object is on the object list all the
+  time, 0x4A5BD9..0x4A5BF6, 0x4A5C42; `weapons/targeting.md` § The snap,
+  0x497D67). A pig it
   snaps onto squeals (`P_SQUEA1`, volume 90, pitch 120, 0x497F06). The
   acting pig is a pig like any other here: a press with the cursor not
   moved snaps onto the shooter itself. The camera goes back SNAPPING to the
   mode it came from (`Camera::SetMode([game+0x51C], 1)`, 0x493987); put
   away, it glides back (`SetMode(4, 0)`, 0x493D38).
-- `[gap]` **A tie in the second pass goes by kind, not by creation order**
-  (senyaak/pigs-of-worldwar#610): the exe walks its object list from the
-  head, in the order things were made (0x4A7DB0 appends,
-  `effects/child-first-update.md` § The list), and its strict test keeps the
-  first of two at the same flat distance (0x497E23).
-  `lib/game/snapObjects.ts` puts the buildings and vehicles first, then the
-  breakable props, then the pickups, so of two at exactly the same
-  whole-unit distance the remake can take the other one.
+- `[exe]` **A tie in the second pass goes to the object the exe made
+  first**: the walk runs from the head of the object list, and its strict
+  test keeps the first of two at the same flat distance (0x497E23). The list
+  is in creation order (its one insert, 0x4A7DB0, appends), a map's objects
+  are made in POG record order whatever their class, and what the battle
+  makes — a crate dropped by the script or a dying pig, one the skip-turn
+  ladder hands out — comes after every one of them, in the order made
+  (`objects/load-order.md`; `weapons/targeting.md` § The snap). The engine
+  orders the candidates by id, a record's being its 1-based place in the file
+  and a made crate's the next past every record's
+  (`lib/game/snapObjects.ts`, `lib/game/scenery.ts`).
 - `[exe]` **It leaves from the ROCKET's muzzle**, row 1 of 0x4D0EE0 off the
   hand: index 28 of the shot routine's byte map is 0x0D, whose arm is
   0x47A076 (`weapons/missiles.md` § In flight).

@@ -12,7 +12,6 @@ threads that record leaves open. Each one is small and none blocks play.
 - **The help line's markup**: `fetext` 770 carries `/Z(131,62)` and `/N`/`/S`
   escapes nothing parses yet. The escape list is in [low.md](low.md), the
   text-object entry.
-- **The films the player does not play yet**: the films after a won
-  mission play ([films.md](../facts/films.md)); the cold-start chain is
-  senyaak/pigs-of-worldwar#356 and the PRYING PIGS show
-  senyaak/pigs-of-worldwar#357.
+- **The films the player does not play yet**: the cold start and the films
+  after a won mission play ([films.md](../facts/films.md)); the PRYING PIGS
+  show is senyaak/pigs-of-worldwar#357.
