@@ -11,6 +11,7 @@
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
+import { setByteColour } from './byteColour'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { Point } from '../../../lib/game/pose'
 import { beginCarrier, carrierMotes, carrierSpent, stepCarrier } from '../../../lib/game/trailHang'
@@ -90,7 +91,7 @@ export function createTrailArt(root: THREE.Object3D): TrailArt {
         sprite.visible = shown
         sprite.position.set(look.x, look.y, look.z)
         sprite.scale.setScalar(look.width)
-        sprite.material.color.setRGB(...look.colour)
+        setByteColour(sprite.material.color, look.colour)
         sprite.material.opacity = look.opacity
       }
     }

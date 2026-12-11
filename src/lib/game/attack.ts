@@ -198,6 +198,19 @@ export interface Attack {
    * left — a round, a throw's clip — is not this.
    */
   hurt(): void
+  /**
+   * The JETPACK's pilot is the player's again — 0x494729, NORMAL MODE on the
+   * same pig — while what the press loosed may still be out: a let-go pack
+   * flying on, a doused one sinking. The sequence lets go of the pig there:
+   * the let-go cleared the pig's shot (0x435DC3) and `Pig::Attack` raised
+   * `[pig+0x2FF]` long before (0x469622), so nothing of the shot holds it
+   * (`weapons/jetpack-let-go.md` § The turn, 0x477235;
+   * `weapons/jetpack-doused.md` § The turn comes back in the water). What is
+   * still out holds the waits (lib/game/battle/waits.ts `settling`), not the
+   * pig; its end is no settling of the sequence, and the camera stays on the
+   * pig the handback put it on.
+   */
+  release(): void
   /** A new turn, or a warp: a charge belongs to the pig that started it. */
   reset(): void
 }
@@ -624,6 +637,14 @@ export function createAttack(parts: AttackParts): Attack {
     },
     hurt() {
       if (firing?.phase === 'fuse') firing = null
+    },
+    release() {
+      if (firing === null) return
+      if (firing.phase !== 'flight') {
+        console.warn(`a jetpack's pilot handed back with its shot in the ${firing.phase}`)
+        return
+      }
+      firing = null
     },
     reset() {
       requested = false
