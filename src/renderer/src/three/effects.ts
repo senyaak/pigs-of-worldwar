@@ -18,9 +18,8 @@
 
 import * as THREE from 'three'
 import { setByteColour } from './byteColour'
-import { RING_DEAD, RING_SEGMENTS, RING_SWEEP, ringColour } from '../../../lib/game/effects'
+import { RING_DEAD, RING_SEGMENTS, RING_SWEEP, puffColour, ringColour } from '../../../lib/game/effects'
 import type { Effect, Particle, Ring } from '../../../lib/game/effects'
-import { cloudChannel } from '../../../lib/game/cloud'
 import type { Cloud } from '../../../lib/game/cloud'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import { cloudSprite } from './cloudSprite'
@@ -69,9 +68,10 @@ export interface DrawnBlob {
 }
 
 /** One puff of a burst as the last draw left it: where its sprite stands, game
- * space under the battle's root, and its age. */
+ * space under the battle's root, its stage's authored colour and its age. */
 export interface DrawnPuff {
   at: Spot
+  colour: Particle['colour']
   age: Particle['age']
 }
 
@@ -114,6 +114,11 @@ export interface EffectArt {
   paintJets(types: readonly DrawnJet['type'][]): void
   /** …and every puff of a burst it put up (e2e/002/mortar-burst.spec.ts). */
   puffs(): readonly DrawnPuff[]
+  /** Show only the burst puffs of the listed authored colours the last draw laid
+   * out, and hide every other sprite and band of the effects: in a pause, the same
+   * frozen world with those puffs and with no effect at all, and nothing else
+   * changed (e2e/002/burst-colour.spec.ts). */
+  paintPuffs(colours: readonly DrawnPuff['colour'][]): void
   /** …and every streamer particle it put up (e2e/002/swamp-streamers.spec.ts). */
   streamers(): readonly DrawnStreamer[]
   /** Show the streamers the last draw laid out, or hide them: in a pause, the
@@ -290,9 +295,10 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
     return sprite
   }
 
-  /** Lay one puff out. Row 0's colour is 0x4210 — sixteen of thirty-one on
-   * every channel, which is the particle setter's own default and reads as
-   * the dark smoke play remembers. */
+  /** Lay one puff out, in its own stage's colour (`puffColour`): row 0's is
+   * 0x4210 — sixteen of thirty-one on every channel, the particle setter's own
+   * default, which reads as the dark smoke play remembers — and a row's K and L
+   * are the row's own. */
   const drape = (sprite: THREE.Sprite, one: Particle, at: Spot): void => {
     const age = one.age / RING_DEAD
     // The drift is halved (`PUFF_DRIFT`); the point it started from is not.
@@ -311,9 +317,9 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
     // takes row 0's sixteen to 100 of 255 rather than 132 — and the SIZE is the
     // remake's, like every particle size here (`docs`: the half of the engine that
     // draws a particle is not read), set where fourteen puffs read as a rolling
-    // cloud instead of a handful of beads.
-    const grey = cloudChannel(16) / 255
-    setByteColour(sprite.material.color, [grey, grey, grey])
+    // cloud instead of a handful of beads. Each puff is its own stage's colour
+    // (`effects/burst.md`): it was the one grey for all of them (#411).
+    setByteColour(sprite.material.color, puffColour(one))
     sprite.material.opacity = 1 - age
   }
 
@@ -357,7 +363,7 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
         sprite.visible = true
         drape(sprite, one, effect.at)
         const { x, y, z } = sprite.position
-        drawnPuffs.push({ at: { x, y, z }, age: one.age })
+        drawnPuffs.push({ at: { x, y, z }, colour: one.colour, age: one.age })
       }
       for (const cloud of effect.clouds) {
         for (const blob of cloud.blobs) {
@@ -420,6 +426,15 @@ export function createEffectArt(root: THREE.Object3D): EffectArt {
       })
     },
     puffs: () => drawnPuffs,
+    paintPuffs(colours) {
+      const listed = (colour: DrawnPuff['colour']): boolean =>
+        colours.some((one) => one.every((c, k) => c === colour[k]))
+      puffs.forEach((sprite, n) => {
+        sprite.visible = n < drawnPuffs.length && listed(drawnPuffs[n].colour)
+      })
+      for (const band of bands) band.mesh.visible = false
+      for (const sprite of [...blobs, ...jetPuffs, ...streamerPuffs]) sprite.visible = false
+    },
     streamers: () => drawnStreamers,
     paintStreamers(live) {
       streamerPuffs.forEach((sprite, n) => {
