@@ -18,6 +18,8 @@ import { fromExeY } from '../src/lib/game/terrain'
 import { BLAST_CORE } from '../src/lib/game/grenade'
 import type { AiWorld, FieldPig, MountFact, Seen } from '../src/lib/game/ai'
 import type { Order } from '../src/lib/game/orders'
+import type { Outcome } from '../src/lib/game/actuator'
+import { TurnBit } from '../src/lib/game/stepBack'
 import type { FireAim } from '../src/lib/game/fireStep'
 import { SKILL } from '../src/lib/game/skills'
 import { UNLIMITED } from '../src/lib/game/inventory'
@@ -110,7 +112,7 @@ const world = (over: {
   /** The friends' ceiling in points: their health, at full, unless a test
    * hurts them. */
   friendCeiling?: number
-  previous?: 'done' | 'blocked' | null
+  previous?: Outcome | null
   thrown?: AiWorld['thrown']
   /** `[game+0x519]`: a planted charge's wait, down unless a test raises it. */
   chargeWait?: boolean
@@ -2290,7 +2292,11 @@ test('#440 R1, R2: the shipped core takes off from where it stands, turned to th
   expect(brain.decide(world({ ...FLIER, patches: SHIPPED_PATCHES }))).toEqual({
     kind: 'shoot',
     aim: { bearing: 0x400, pitch: 0x200, charge: 0, skill: SKILL.JETPACK, aimed: false, mount: null },
-    wait: true
+    wait: true,
+    // The fire's room test measures to `[ai+0x3C4]` (ai/fire.md § 5,
+    // 0x448DEC), out past 300 here: no coin tossed.
+    target: { x: 0, y: 0, z: 3000 },
+    coin: null
   })
   expect(brain.explain?.()?.rung).toBe('take-off')
 })
@@ -2485,4 +2491,59 @@ test('#681 UNCHANGED: the shipped core never sets the byte, and the shot aims wh
     [Kind.Shot, 1640],
     [Kind.IntoBuilding, SHELTER_CLEAR]
   ])
+})
+
+// ——— #574: the fire's own steps, handed back to the arm ———
+
+test('#574 R2: an unaimed shot under 300 from the target carries it and the step back’s coin', { tag: '@nodata' }, () => {
+  // exe: ai/fire.md § 5 — the room test measures to `[ai+0x3C4]` with
+  // 0x4A8800 (0x448DE2..0x448DFB), and the step back it leads to reads the
+  // coin `[ai+0x504]`, 8 on an odd roll (0x444481..0x4444A0;
+  // lib/game/stepBack.ts, `turnCoin`). A roll of 0.5 is odd.
+  const close = foe({ z: 200 })
+  const order = afterWalk(createGruntBrain(), world({ holding: SKILL.RIFLE, foes: [close], cells: OPEN_CELLS }))
+  expect(order).toMatchObject({ kind: 'shoot', target: { x: 0, y: 0, z: 200 }, coin: TurnBit.Right })
+  // Out past 300 nothing is tossed: nothing will read it.
+  const far = afterWalk(createGruntBrain(), world({ holding: SKILL.RIFLE, foes: [foe({ z: 3000 })] }))
+  expect(far).toMatchObject({ kind: 'shoot', target: { x: 0, y: 0, z: 3000 }, coin: null })
+})
+
+test('#574 R2: out past 300 after the step back the gun’s line is tested again; on a shut tile it re-thinks', { tag: '@nodata' }, () => {
+  // exe: ai/fire.md § 5 — the aimed flag `[ai+0x111]` cleared (0x448E29),
+  // the shot's arm aims again (0x445BE5, 0x445CFA): the aim's test flights fly
+  // from where the pig now stands, and a box now on the line gives the shot
+  // up (ai/aim-solver.md § For an unaimed weapon; the arm's −2, 0x445C93).
+  const brain = createGruntBrain()
+  expect(shot(afterWalk(brain, world({ holding: SKILL.RIFLE, foes: [foe({ z: 3000 })] })))).toBe(SKILL.RIFLE)
+  const walled = { holding: SKILL.RIFLE, foes: [foe({ z: 3000 })], solids: [ON_THE_LINE] }
+  // A fire cut short asks nothing again: the line was tested once a plan.
+  expect(shot(brain.decide(world({ ...walled, previous: null })))).toBe(SKILL.RIFLE)
+  expect(brain.decide(world({ ...walled, previous: 'reaim' }))).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('gun-no-line')
+  // exe: ai/executor-arms.md § The arms, the step back — the pig's own tile
+  // water, a wall or a mine, the re-think with 2, the blows
+  // (0x44A9F5..0x44AACC), handed back by the fire and the arm (0x448E15).
+  const shut = createGruntBrain()
+  expect(shot(afterWalk(shut, world({ holding: SKILL.RIFLE, foes: [foe({ z: 3000 })] })))).toBe(SKILL.RIFLE)
+  expect(shut.decide(world({ holding: SKILL.RIFLE, foes: [foe({ z: 3000 })], previous: 'rethink' }))).toEqual({ kind: 'watch' })
+  expect(shut.explain?.()?.rung).toBe('fire-step-back-rethink')
+  expect(shut.explain?.()?.candidates.every((one) => one.kind === Kind.Blow)).toBe(true)
+})
+
+test('#574 R1: a gun that will not turn sends the pig out through the door, or holds it while its hand is full', { tag: '@nodata' }, () => {
+  // exe: ai/fire.md § 2 — the get-out arm with the shot's record, 0x445130
+  // from a building (0x448C72..0x448C8A): with nothing in hand it asks for
+  // 61 BUILDING INOUT (0x445175), with something in hand it answers 0
+  // (0x44517F..0x44518E; ai/executor-arms.md § The arms, kinds 0x100 and 0x400).
+  const pillbox = { id: 9, mount: 'building' as const, kind: PILLBOX, magazine: [{ skill: 45, amount: 3 }] }
+  const scene = { inside: pillbox, foes: [foe({ z: 9000 })] }
+  const empty = createGruntBrain()
+  expect(empty.decide(world({ ...scene, holding: 45 })).kind).toBe('shoot')
+  expect(empty.decide(world({ ...scene, holding: null, previous: 'getOut' }))).toEqual({ kind: 'door', skill: 61 })
+  const full = createGruntBrain()
+  expect(full.decide(world({ ...scene, holding: 45 })).kind).toBe('shoot')
+  expect(full.decide(world({ ...scene, holding: 45, previous: 'getOut' }))).toEqual({ kind: 'watch' })
+  expect(full.explain?.()?.rung).toBe('fire-get-out-wait')
+  // …and the fire again on the next step.
+  expect(full.decide(world({ ...scene, holding: 45, previous: 'done' })).kind).toBe('shoot')
 })

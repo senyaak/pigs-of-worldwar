@@ -68,7 +68,8 @@ import type { JetAsk, JetMemory } from './jetpackArm'
 import { pigKeep } from './pathSearch'
 import { isCharge } from './specialPrice'
 import { GAUGE_FULL } from './gauge'
-import { TURN_UNITS } from './fireStep'
+import { ROOM, TURN_UNITS } from './fireStep'
+import type { FireAim } from './fireStep'
 import { BLAST_CORE, lobOf } from './grenade'
 import { gunLineClear } from './gunLine'
 import { GIVE_UP_MASK, Kind, RETRY_MASK, THINK_MASK } from './lister'
@@ -87,7 +88,7 @@ import { solverBearing } from './shotLine'
 import { TurnBit, turnCoin } from './stepBack'
 import { asideOf, createWalkMemory, dealtBy, fallbackNow, thought as rethought } from './walkMemory'
 import type { RethinkCount } from './walkMemory'
-import { enemyList, giveUp, pickTarget } from './targetPick'
+import { enemyList, exeDistance, giveUp, pickTarget } from './targetPick'
 import { giveUpSkill, giveUpStep } from './giveUpStep'
 import type { EnemyList } from './targetPick'
 
@@ -342,6 +343,11 @@ export function createGruntBrain(): Brain {
           presses++
           fired = true
         }
+        // Out past 300 after the step back: the aimed flag `[ai+0x111]` is
+        // cleared (0x448E29), and the shot's arm aims again from where the
+        // pig now stands (0x445BE5, 0x445CFA): the gun's test flights fly
+        // once more.
+        if (world.previous === 'reaim') lined = null
         shooting = null
       }
       // …and the jetpack's take-off carried out to its end: its FIRE
@@ -668,6 +674,51 @@ export function createGruntBrain(): Brain {
       told.chose = told.candidates[held.cursor] ?? candidatesOf([entry])[0]
 
       /**
+       * **The computer's fire for `aim`** (lib/game/fireStep.ts): the room
+       * test measures to the controller's target `[ai+0x3C4]`
+       * (0x448DEC), and the step back it may lead to reads the coin
+       * `[ai+0x504]` (lib/game/stepBack.ts), tossed here when an unaimed
+       * weapon stands under 300 from it.
+       */
+      const fireOrder = (aim: FireAim, wait: boolean): Order => {
+        const near = !aim.aimed && chosen !== null && exeDistance(me, chosen) < ROOM
+        if (near && coin === null) coin = turnCoin(world.roll())
+        return {
+          kind: 'shoot',
+          aim,
+          wait,
+          target: chosen === null ? null : { x: chosen.x, y: chosen.y, z: chosen.z },
+          coin
+        }
+      }
+
+      // **The fire's own steps, handed back by the arm that ran it**
+      // (lib/game/actuator.ts, `FireEnd`). The step back found the pig's own
+      // tile water, a wall or a mine: its re-think with the blows, on the
+      // target (0x44AAC7..0x44AACC through 0x448E09 and the arm's call).
+      if (world.previous === 'rethink') {
+        plan = armAnswer(rethink(BLOWS_MASK))
+        freshEntry()
+        return say('fire-step-back-rethink', { kind: 'watch' })
+      }
+      // The gun or the hull did not turn: the get-out arm with the shot's
+      // record, 0x445130 from a building or 0x4452C0 from a vehicle
+      // (0x448C72..0x448CA0; lib/game/leaveArm.ts): the door with nothing in
+      // hand, else nothing this step and the fire again on the next.
+      if (world.previous === 'getOut') {
+        const seat = me.inside
+        if (seat === null) throw new Error('the fire got out of a mount the pig is not in')
+        const answer = leaveArm({
+          kind: seat.mount === 'building' ? Kind.OutOfBuilding : Kind.OutOfVehicle,
+          seat: { mount: seat.mount },
+          holding: me.holding !== null
+        })
+        if (answer.kind === 'door') return say('fire-get-out', { kind: 'door', skill: answer.skill })
+        if (answer.kind === 'wait') return say('fire-get-out-wait', { kind: 'watch' })
+        throw new Error('the fire’s get-out found the pig out of its mount')
+      }
+
+      /**
        * **−2 from an arm**: the plan is dropped for the next in the list
        * (0x4416E4..0x441729). With none left (`[ai+0x490]`): the second time
        * in a turn `[pig+0x80]` is the target and the target is given up
@@ -924,11 +975,10 @@ export function createGruntBrain(): Brain {
           launching = true
           const wait = !stamped
           stamped = true
-          return say('take-off', {
-            kind: 'shoot',
-            aim: { bearing: step.bearing, pitch: JET_PITCH, charge: 0, skill: SKILL.JETPACK, aimed: false, mount: null },
-            wait
-          })
+          return say(
+            'take-off',
+            fireOrder({ bearing: step.bearing, pitch: JET_PITCH, charge: 0, skill: SKILL.JETPACK, aimed: false, mount: null }, wait)
+          )
         }
         if (step.kind === 'fly') return say('jet-fly', { kind: 'keys', walk: 0, turn: 0 })
         if (step.kind === 'letGo') {
@@ -1275,18 +1325,20 @@ export function createGruntBrain(): Brain {
       const wait = !stamped
       stamped = true
       shooting = { aimed }
-      return say('shoot', {
-        kind: 'shoot',
-        aim: {
-          bearing: bearing & (TURN_UNITS - 1),
-          pitch,
-          charge,
-          skill,
-          aimed,
-          mount: me.inside === null ? null : me.inside.mount
-        },
-        wait
-      })
+      return say(
+        'shoot',
+        fireOrder(
+          {
+            bearing: bearing & (TURN_UNITS - 1),
+            pitch,
+            charge,
+            skill,
+            aimed,
+            mount: me.inside === null ? null : me.inside.mount
+          },
+          wait
+        )
+      )
     },
     explain: () => thought,
     lateDroppable: () => plan !== null && !dropped && !fired,

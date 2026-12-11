@@ -7,17 +7,20 @@
 //
 //   1. the bearing first, on every frame, FIRE held or not: a turn key while
 //      the pig is off by more than its tolerance, then on foot one exact
-//      analogue step when it is 4..31 off;
+//      analogue step when it is 4..31 off; a gun or a hull whose pig's yaw
+//      stays put through twelve such frames gives the shot up and gets out;
 //   2. facing, the weapon: asked for until it is in hand;
 //   3. then the second's wait, once a decision (`[ai+0x44C]`), skipped while
 //      FIRE is held;
 //   4. then the pitch: an aim key past 16 off, one exact analogue step 6..16
 //      off;
-//   5. then FIRE, held until the gauge is within 79 of the charge, and let go.
+//   5. an unaimed weapon under 300 from the target steps back, and once out
+//      past 300 aims again;
+//   6. then FIRE, held until the gauge is within 79 of the charge, and let go.
 //
-// Steps 1 (swimming) and 5 (room for an unaimed weapon) of the routine are not
-// here (docs/facts/computer-aim.md § The fire). The hands carry the word out
-// (lib/game/actuator.ts, the `shoot` order). Pure: numbers in, a word out.
+// The routine's swim to the shore is not here (docs/facts/computer-aim.md
+// § The fire). The hands carry the word out (lib/game/actuator.ts, the
+// `shoot` order). Pure: numbers in, a word out.
 
 import type { MountClass } from './mounts'
 import { TurnBit } from './stepBack'
@@ -46,6 +49,15 @@ export const PITCH_WITHIN = 5
 /** FIRE is let go once the charge is no more than 0x4F over the gauge
  * (0x448E44). */
 export const RELEASE_WITHIN = 0x4f
+
+/** Closer than this to the target an unaimed weapon steps back first: 0x12C
+ * (0x448DEC). */
+export const ROOM = 300
+
+/** A gun or a hull whose pig's yaw has stayed put on more than this many
+ * turning frames gives the shot up: `jg` over 10 at 0x448BFF, so the twelfth
+ * (0x448BE8..0x448C1F). */
+export const STILL_FRAMES = 10
 
 /** The second's wait, in exe frames: 100 hundredths of the battle clock
  * (0x448D2C), 4 hundredths a frame (`scale/frame-rate.md`). */
@@ -92,6 +104,14 @@ export interface FireSight {
   gauge: number
   /** The battle clock, in exe frames. */
   frame: number
+  /** The pig's own yaw `[pig+0x174]`, its slot +0x44's second out-value
+   * (0x448B15): what the still count compares, in a vehicle too. Any
+   * measure the engine keeps it in: only whether it changed is read. */
+  pigYaw: number
+  /** The pig under 300 from the controller's target `[ai+0x3C4]` by 0x4A8800,
+   * masked to 16 bits (0x448DE2..0x448DFB; lib/game/targetPick.ts,
+   * `exeDistance`). */
+  near: boolean
 }
 
 /** The controller's fields the fire keeps across frames. */
@@ -101,6 +121,15 @@ export interface FireMemory {
   stamp: number | null
   /** Byte `[ai+0x458]`: FIRE held (0x448EA0, 0x448E81). */
   held: boolean
+  /** `[ai+0x50C]`, the pig's yaw on the last turning frame in a mount, or
+   * null after a reset (0xFFFF, 0x44446B, never a yaw). */
+  lastYaw: number | null
+  /** `[ai+0x510]`, the turning frames in a mount whose yaw had not changed,
+   * cleared only by the reset (0x444475), never by a change. */
+  still: number
+  /** Byte `[ai+0x508]`, the step back's latch (0x448E02), cleared by the
+   * first frame out past 300 (0x448E22) and by the reset (0x44445F). */
+  backing: boolean
 }
 
 /** One frame's input word. */
@@ -123,6 +152,16 @@ export type FireWord =
   | { kind: 'fire' }
   /** FIRE let go and the press counted, `[ai+0x45C]` + 1 (0x448E5A..0x448E91). */
   | { kind: 'release' }
+  /** The mount did not turn: the get-out arm with the shot's record,
+   * 0x445130 from a building or 0x4452C0 from a vehicle (0x448C72..0x448CA0). */
+  | { kind: 'getOut' }
+  /** The step back 0x44A9E0(record, 0), under 300 from the target
+   * (0x448E02..0x448E15; lib/game/stepBack.ts). */
+  | { kind: 'back' }
+  /** Out past 300 after stepping back: the latch and the aimed flag
+   * `[ai+0x111]` cleared, 0 answered, so the arm aims again from here
+   * (0x448E18..0x448E39). */
+  | { kind: 'reaim' }
 
 /** How far off the bearing the pig may be before it turns (0x448B18). */
 export const bearingWithin = (mount: MountClass | null): number =>
@@ -144,7 +183,18 @@ export function fireStep(aim: FireAim, sight: FireSight, memory: FireMemory): Fi
     // Bit 4 raises the yaw and bit 8 lowers it: the shorter way round
     // (0x448BB1..0x448BD7).
     const raise = (off < 0 && off >= -HALF) || off > HALF
-    return { kind: 'turn', bit: raise ? TurnBit.Left : TurnBit.Right }
+    const turn: FireWord = { kind: 'turn', bit: raise ? TurnBit.Left : TurnBit.Right }
+    if (aim.mount === null) return turn
+    // In a building or a vehicle: a yaw the same as on the last turning frame
+    // is counted, and past ten the pig gets out; a changed one is kept
+    // (0x448BE8..0x448C1F).
+    if (sight.pigYaw !== memory.lastYaw) {
+      memory.lastYaw = sight.pigYaw
+      return turn
+    }
+    if (memory.still > STILL_FRAMES) return { kind: 'getOut' }
+    memory.still++
+    return turn
   }
   // On foot, 4..31 off: one exact step (0x448C22..0x448C48). A vehicle goes on
   // within 5, a building is within 1.
@@ -166,6 +216,18 @@ export function fireStep(aim: FireAim, sight: FireSight, memory: FireMemory): Fi
   const pitchOff = wrap(sight.aim + QUARTER) - wrap(aim.pitch + QUARTER)
   if (Math.abs(pitchOff) > PITCH_SWEEP) return { kind: 'aim', up: pitchOff <= 0 }
   if (Math.abs(pitchOff) > PITCH_WITHIN) return { kind: 'aimBy', units: -pitchOff }
+
+  // An unaimed weapon: room to shoot (0x448DDA..0x448E39).
+  if (!aim.aimed) {
+    if (sight.near) {
+      memory.backing = true
+      return { kind: 'back' }
+    }
+    if (memory.backing) {
+      memory.backing = false
+      return { kind: 'reaim' }
+    }
+  }
 
   // The gauge: an aimed weapon within 0x4F of its charge is let go; anything
   // else gets FIRE (0x448E44..0x448EB3).
