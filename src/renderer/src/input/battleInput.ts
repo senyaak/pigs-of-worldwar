@@ -155,6 +155,13 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
    * two of the sets, and releasing them would flap straight back out again.
    */
   let wasMode: ControlMode | null = null
+  /**
+   * The battle whose machine turn the player's controls were last stilled
+   * for, or null once a frame of a player's turn has been read. The machine's
+   * turn stills them ONCE, on its first frame, and then writes nothing: from
+   * there the controls are the hands' (lib/game/actuator.ts).
+   */
+  let stilledFor: Battle | null = null
 
   const blank = {
     ending: false,
@@ -479,15 +486,29 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     // Whether the skill menu is up, on every turn: the sergeant's clock line
     // asks it of the machine's too (lib/game/sargeMultiplayer.ts).
     battle.setSkillMenu(host.skills.open())
+    //
+    // **THE CONTROLS ARE STILLED ONCE, NOT EVERY FRAME.** The machine's hands
+    // write the same controls the player's keys do, and hold the walk's word
+    // from one exe frame to the next (lib/game/actuator.ts, `walkPath`;
+    // `ai/walk.md` § The walk, 0x444920). Stilling them on every frame wrote
+    // over that word between the hands' writes, so the walk strode only on
+    // the steps between and took about three times its battle frames
+    // (senyaak/pigs-of-worldwar#621; e2e/002/machine-input.spec.ts). Once, on
+    // the turn's first frame, still lets go of a key the player held over the
+    // handover.
     if (battle.situation().computerTurn && !battle.situation().ending) {
-      battle.setIntent(0, 0, false)
-      battle.setStick(STILL_STICK)
-      battle.setAim(0)
-      battle.setSighting(false)
-      battle.setFiring(false, false)
+      if (stilledFor !== battle) {
+        battle.setIntent(0, 0, false)
+        battle.setStick(STILL_STICK)
+        battle.setAim(0)
+        battle.setSighting(false)
+        battle.setFiring(false, false)
+        stilledFor = battle
+      }
       stepped = { x: 0, y: 0 }
       return
     }
+    stilledFor = null
 
     let mode = liveMode(down('aimMode'), wakes(freshHeld(), verbs.length))
     // The camera on a hurt pig at the turn's end takes a key HELD as well as a
