@@ -117,7 +117,8 @@ const bench = (objects: MapObject[], roll: () => number, standing = 1): Bench =>
     },
     () => 0,
     roll,
-    emit
+    emit,
+    () => false
   )
   const computer = (side: number): boolean => side === 1
   const inside = new Set<Pig>()

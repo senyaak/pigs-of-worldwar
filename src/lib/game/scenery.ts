@@ -15,6 +15,8 @@
 import { pickupsOf, reached, worthOf } from './pickups'
 import type { Pickup } from './pickups'
 import { createScript } from './script'
+import { HELD_LIFT, createCrateTurn } from './crateTurn'
+import { DROP_HEIGHT } from './parachute'
 import { CRATE_RECORDS, SARGE_DROP_LINES, crateFields, crateRecord } from './scriptDrop'
 import type { ScriptDrop } from './scriptDrop'
 import { SARGE_TAKE_BACK, medalTaken, medalsTakenBack } from './medalTally'
@@ -91,7 +93,8 @@ export interface Scenery {
    */
   collect(pig: Pig): number | null
   /** What is still on the ground AND placed — the pickups an AI weighs
-   * walking to; a script-held record is not on the map yet. */
+   * walking to; a script-held record is not on the map yet, nor a made one
+   * the crate turn has still to switch on (lib/game/crateTurn.ts). */
   remaining(): readonly Pickup[]
   /**
    * Every pickup not yet collected, one the script still holds back included:
@@ -103,8 +106,9 @@ export interface Scenery {
    */
   uncollected(): readonly Pickup[]
   /** Where a record the script still holds back stands — the spot its record
-   * put it, which the hide leaves alone (0x4A5BD9..0x4A5BF6) — or null for one
-   * on the map. */
+   * put it, which the hide leaves alone (0x4A5BD9..0x4A5BF6) — or a made one
+   * waiting for the crate turn, `HELD_LIFT` over its place
+   * (lib/game/crateTurn.ts); null for one on the map. */
   heldAt(id: number): Point | null
   /**
    * How many pickups are ALIVE — the exe's `[0x51ED94]`, which the pickup
@@ -137,6 +141,16 @@ export interface Scenery {
    * canopy drop from rather than the crate's own ground (0x4aa755).
    */
   advance(id: number, fromY: number): void
+  /** Whether a crate or a medal a command made is waiting, hidden, for the
+   * crate turn (lib/game/crateTurn.ts). */
+  holding(): boolean
+  /**
+   * The CRATE TURN, 0x4661A0: every made pickup still waiting is switched on
+   * and sent down under its canopy from where it waits, `HELD_LIFT` over its
+   * resting place (0x466010; `turns/crate-turn-camera.md`). The ids, in the
+   * order made — the first is the one handed to the camera (0x4661C9).
+   */
+  crateTurn(): number[]
   /**
    * The pig built from record `record` is where it is this frame. On the
    * frame it enters another tile — the exe's re-file, 0x4A7730, called from
@@ -169,17 +183,20 @@ export function createScenery(
   returning: boolean,
   /** Whose inventory a placed crate clears — the acting pig. */
   actingPig: () => Pig,
-  /** Send a record down under a canopy from `fromY` (lib/game/airDrop.ts).
-   * A domain call rather than an event: the descent is part of the game, and
-   * the battle waits on it. */
-  drop: (id: number, fromY: number) => void,
+  /** Send a record down under a canopy from `lift` over `fromY`
+   * (lib/game/airDrop.ts). A domain call rather than an event: the descent is
+   * part of the game, and the battle waits on it. */
+  drop: (id: number, fromY: number, lift: number) => void,
   /** The ground at a point, game space — `Map::SampleHeight`'s answer, where a
    * crate the script MAKES is put (lib/game/scriptDrop.ts). */
   groundAt: (x: number, z: number) => number,
   /** The battle's one random stream, in [0, 1) (lib/game/random.ts) — the
    * sergeant's line over a made crate is a roll. */
   roll: () => number,
-  emit: Emit
+  emit: Emit,
+  /** Whether a line of the sergeant's is still playing, `0x43BB10() == 3` —
+   * the scene's poll (lib/game/battle/state.ts, `sargeSpeaking`). */
+  speaking: () => boolean
 ): Scenery {
   const obstacles = new ObstacleField(objects)
   /** The crates that carry something. A collected one is spliced out, so the
@@ -203,19 +220,27 @@ export function createScenery(
   /** The tile each pig was last seen in — the exe's words `[obj+0x2C]`,
    * `[obj+0x2E]`, which only a re-file or a move inside the tile rewrites. */
   const tiles = new Map<Pig['id'], { tx: number; tz: number }>()
+  /** The made pickups waiting for the crate turn (lib/game/crateTurn.ts). */
+  const turn = createCrateTurn()
 
   /**
    * A pickup the script has just MADE (lib/game/scriptDrop.ts) when record
    * `by` was finished, or when the pig it built arrived at its drop point
-   * (lib/game/moveObjective.ts): a record of its own, stood on the ground where
-   * the drop says, for the taking — and the sergeant says what it is.
+   * (lib/game/moveObjective.ts): a record of its own, at the spot the drop
+   * says — and the sergeant says what it is.
    *
-   * The exe goes on to say the line only when he is not already talking
-   * (`0x43BB10() == 3` skips it, 0x4AA5DB) and that half is not here, for the
-   * reason `weaponUses` gives in lib/game/battle/state.ts: the engine has no
-   * speech.
+   * `held` is `Object::RunScript`'s maker: it builds the pickup with its "just
+   * placed" byte set, so it waits hidden and out of the world for the crate
+   * turn (0x46422D, 0x46450D..0x464559; lib/game/crateTurn.ts). The arrival's
+   * makers pass 0 there (0x4A79FA, 0x4A7B5B, 0x4A7C42), and their own wait is
+   * senyaak/pigs-of-worldwar#743's.
+   *
+   * **One voice.** The line is said only when no line of his is still playing:
+   * `0x43BB10() == 3` jumps past the speech call, roll and all (RunScript's
+   * 0x4AA2CE and 0x4AA5DB, `script/notes.md`; the arrival's 0x4A7C82,
+   * `script/move-to-objective.md`).
    */
-  const make = (drop: ScriptDrop, by: number): void => {
+  const make = (drop: ScriptDrop, by: number, held: boolean): void => {
     const record = crateRecord(drop, nextId++, groundAt(drop.x, drop.z))
     const place = restingPlaceOf(record)
     places.set(record.id, place)
@@ -223,6 +248,12 @@ export function createScenery(
     for (const one of made) if (one.kind === 'point') madeBy.set(one.id, by)
     pickups.push(...made)
     emit({ kind: 'crateMade', id: record.id, name: record.name, at: place })
+    if (held) {
+      turn.hold(record.id)
+      // Not drawn (`[obj+0x30]` = 0, 0x464559) until 0x466010 draws it again.
+      emit({ kind: 'shown', id: record.id, visible: false })
+    }
+    if (speaking()) return
     emit({ kind: 'sergeant', section: drop.section, line: 1 + Math.floor(roll() * SARGE_DROP_LINES) })
   }
 
@@ -253,18 +284,18 @@ export function createScenery(
 
   /**
    * Medals taken back (lib/game/medalTally.ts): `value` off the tally of the
-   * pig whose turn it is, and the sergeant says so. The exe skips his line
-   * while one is still playing (0x4AA3D8); the engine has no speech, as `make`
-   * says.
+   * pig whose turn it is, and the sergeant says so — unless a line of his is
+   * still playing (`cmp eax, 3` at 0x4AA3D8), the one voice `make` keeps.
    */
   const takeBack = (value: number): void => {
     medalsTakenBack(actingPig(), value)
+    if (speaking()) return
     emit({ kind: 'sergeant', section: SARGE_TAKE_BACK, line: 1 + Math.floor(roll() * SARGE_DROP_LINES) })
   }
 
   const advance = (id: number, fromY: number): void => {
     const { placed, drop: made, takeBack: medals } = script.finish(id)
-    if (made) make(made, id)
+    if (made) make(made, id, true)
     if (medals !== null) takeBack(medals)
     // Putting a CRATE down takes everything off the acting pig: the exe calls
     // `Pig::ClearInventory` (0x468f50) from the placement arms — but only on
@@ -285,7 +316,7 @@ export function createScenery(
       if (one.parachute) {
         // The collision world waits for the landing; a crate still in the air
         // is not standing anywhere.
-        drop(one.id, fromY)
+        drop(one.id, fromY, DROP_HEIGHT)
         // …and this is the moment the training ground's script talks at. The
         // exe announces it from the same arm, between setting the crate's own
         // "just placed" byte and clearing the pig (0x4aa69c..0x4aa6b7), and
@@ -314,7 +345,7 @@ export function createScenery(
     // …and only down on the ground (0x4A78B4).
     if (!downOn(pig.position.y, groundAt(pig.position.x, pig.position.z))) return
     const made = script.arrive(record, pig.position.x, pig.position.z)
-    if (made) make(made, record)
+    if (made) make(made, record, false)
   }
 
   return {
@@ -323,9 +354,17 @@ export function createScenery(
     moved,
     absent: (id) => script.absent(id),
     waiting: () => script.waiting(),
-    remaining: () => pickups.filter((one) => !script.absent(one.id)),
+    remaining: () => pickups.filter((one) => !script.absent(one.id) && !turn.held(one.id)),
     uncollected: () => pickups,
-    heldAt: (id) => (script.absent(id) ? (places.get(id) ?? null) : null),
+    heldAt(id) {
+      const place = places.get(id)
+      if (place === undefined) return null
+      if (script.absent(id)) return place
+      // A made one waiting for the crate turn is where the hold put it, 0xA00
+      // over its place (0x46450D..0x464559).
+      if (turn.held(id)) return { x: place.x, y: place.y - HELD_LIFT, z: place.z }
+      return null
+    },
     alive: () => pickups.length,
     medalCommands: () => script.live(MEDAL_OPCODES).filter((id) => !script.absent(id)),
     handOut(skill, amount, at) {
@@ -343,6 +382,19 @@ export function createScenery(
       emit({ kind: 'crateMade', id: record.id, name: record.name, at: place })
     },
     advance,
+    holding: () => turn.holding(),
+    crateTurn() {
+      const switched = turn.take()
+      for (const id of switched) {
+        const place = places.get(id)
+        if (place === undefined) {
+          console.warn(`scenery: made pickup ${id} has no place`)
+          continue
+        }
+        drop(id, place.y, HELD_LIFT)
+      }
+      return switched
+    },
     remove(id) {
       emit({ kind: 'taken', id })
       obstacles.remove(id)
@@ -365,6 +417,9 @@ export function createScenery(
         const pickup = pickups[i]
         // A crate the script has not placed yet is not there to be walked into.
         if (script.absent(pickup.id)) continue
+        // …nor one a command made that is still waiting 2560 up, out of the
+        // physics (0x464553), for the crate turn.
+        if (turn.held(pickup.id)) continue
         if (!reached(pickup, pig.position.x, pig.position.z)) continue
         // **A PROMOTION POINT IS NOT A CRATE.** It never reaches the pig's
         // inventory, it cannot be refused, and what it is worth is not in the

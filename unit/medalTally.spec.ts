@@ -68,27 +68,29 @@ const pigAt = (id: number, x: number, z: number): Pig =>
   ({ id, health: 50, medals: 0, carrying: [], holding: null, body: NO_BODY, position: { x, y: 0, z } }) as unknown as Pig
 
 /** A scenery over these records, with flat ground at `GROUND`, a roll that
- * always answers `ROLL`, and `acting` as the pig whose turn it is. */
+ * always answers `ROLL`, `acting` as the pig whose turn it is, and the
+ * sergeant talking or not. */
 const GROUND = -500
 const ROLL = 0.3
 const bench = (
   objects: MapObject[],
-  acting: Pig
-): { heard: BattleEvent[]; scenery: ReturnType<typeof createScenery> } => {
+  acting: Pig,
+  talking = false
+): { heard: BattleEvent[]; sent: number[]; scenery: ReturnType<typeof createScenery> } => {
   const heard: BattleEvent[] = []
+  const sent: number[] = []
   const scenery = createScenery(
     objects,
     false,
     false,
     () => acting,
-    () => {
-      throw new Error('a made pickup is not dropped in under a canopy')
-    },
+    (id) => sent.push(id),
     () => GROUND,
     () => ROLL,
-    (event) => heard.push(event)
+    (event) => heard.push(event),
+    () => talking
   )
-  return { heard, scenery }
+  return { heard, sent, scenery }
 }
 
 const said = (heard: BattleEvent[]): string[] =>
@@ -128,7 +130,7 @@ test('opcode 14 waits for its group: only the LAST of three makes the medal', { 
 test('the made medal is on the ground, the sergeant says file 07, and walking into it is one on the tally', { tag: '@nodata' }, () => {
   const gun = carrier(6, 2, 0, KEEP_GUN.value, KEEP_GUN.amount, KEEP_GUN.at)
   const acting = pigAt(1, 0, 0)
-  const { heard, scenery } = bench([gun], acting)
+  const { heard, sent, scenery } = bench([gun], acting)
   scenery.advance(gun.id, 0)
 
   const made = heard.find((event) => event.kind === 'crateMade')
@@ -143,6 +145,14 @@ test('the made medal is on the ground, the sergeant says file 07, and walking in
   // exe: 0x4AA4BE — `0x43B850(6, 1, 8, 100, 0)`: section 6 is file 07, its line
   // `rand() % 8 + 1` (0x43B8EE) — 0.3 of eight is the third.
   expect(said(heard)).toEqual(['Speech/Sku1/Sarge/SGEN0703.wav'])
+
+  // exe: turns/crate-turn-camera.md § Which crates it meets — opcode 2's
+  // maker pushes 1 for the "just placed" byte too (0x4AA345, call 0x4AA35B):
+  // the medal waits hidden for the crate turn, then comes down like a crate.
+  expect(heard).toContainEqual({ kind: 'shown', id: made.id, visible: false })
+  expect(scenery.remaining()).toEqual([])
+  expect(scenery.crateTurn()).toEqual([made.id])
+  expect(sent).toEqual([made.id])
 
   // It is a PROPOINT like a placed one: a point, not a crate.
   const medal = scenery.remaining()
@@ -203,6 +213,18 @@ test('a tally goes below nought, and the value is not read through any table', {
   // …and a finished object is finished: a second finish takes nothing more.
   scenery.advance(wall.id, 0)
   expect(acting.medals).toBe(-3)
+})
+
+test('with a line of his still playing, the medals go and the sergeant says nothing', { tag: '@nodata' }, () => {
+  const wall = carrier(24, 4, 0, 1, 0, { x: 0, z: 0 }, 'W1R06PPP')
+  const acting = pigAt(1, 0, 0)
+  acting.medals = 1
+  const { heard, scenery } = bench([wall], acting, true)
+  scenery.advance(wall.id, 0)
+  // exe: script/notes.md — opcode 4's arm skips its speech call when
+  // `0x43BB10()` says 3 (0x4AA3D8); the tally is taken all the same.
+  expect(acting.medals).toBe(0)
+  expect(said(heard)).toEqual([])
 })
 
 test('opcode 16 waits for its group, then takes back like 4', { tag: '@nodata' }, () => {

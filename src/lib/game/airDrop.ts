@@ -14,7 +14,7 @@
 // the beat after a blow does not end while anything is still in the air, and
 // the camera sits on whatever is coming down. Game space, Y-down.
 
-import { DROP_HEIGHT, cutChute, updateDrop } from './parachute'
+import { cutChute, updateDrop } from './parachute'
 import type { DropState } from './parachute'
 import type { Point } from './pose'
 import type { Emit } from './events'
@@ -43,11 +43,13 @@ export interface AirDropWorld {
 
 export interface AirDrops {
   /**
-   * Send one record down. `fromY` is the y of whatever signalled — the exe
-   * reads the FINISHER's height and not the crate's own ground, so a dummy
-   * broken on a rise drops its crate from higher up.
+   * Send one record down from `lift` above `fromY`. The placer's crate
+   * starts `DROP_HEIGHT` over the y of whatever signalled — the exe reads the
+   * FINISHER's height and not the crate's own ground, so a dummy broken on a
+   * rise drops its crate from higher up; a crate a command MADE starts
+   * `HELD_LIFT` over its own resting place (lib/game/crateTurn.ts).
    */
-  send(id: number, fromY: number): void
+  send(id: number, fromY: number, lift: number): void
   /** One frame of every descent. */
   update(delta: number): void
   /** How many are still in the air. */
@@ -98,12 +100,12 @@ export function createAirDrops(world: AirDropWorld, emit: Emit): AirDrops {
   }
 
   return {
-    send(id, fromY) {
+    send(id, fromY, lift) {
       const ground = world.groundOf(id)
       if (ground === null) return
       live.push({
         id,
-        drop: { y: fromY - DROP_HEIGHT, vy: 0, chute: true, landed: false },
+        drop: { y: fromY - lift, vy: 0, chute: true, landed: false },
         ground,
         chuteIn: CHUTE_DELAY
       })

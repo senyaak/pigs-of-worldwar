@@ -96,7 +96,8 @@ test('every record exists in a one-player game and stands from the first frame',
     () => {
       throw new Error('nothing rolls while the map is built')
     },
-    () => {}
+    () => {},
+    () => false
   )
   expect(scenery.waiting()).toEqual([])
   expect(scenery.remaining().length).toBe(CRATE_SKILLS.length)

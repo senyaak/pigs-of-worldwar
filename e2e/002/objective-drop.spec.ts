@@ -11,7 +11,8 @@
 // Engine-headless, on the real map data: no app, no renderer. The bridge is
 // broken by real TNT bursts (lib/game/blast.ts), the battle pays the script step
 // the break owes (lib/game/battle/aftermathBeat.ts), and the crate comes out of
-// the scenery.
+// the scenery — hidden, until the beat after the blow switches it on and the
+// camera follows it down (lib/game/crateTurn.ts, `turns/crate-turn-camera.md`).
 
 import path from 'node:path'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -29,6 +30,8 @@ import { bodyExtent } from '../../src/lib/game/body'
 import { burst } from '../../src/lib/game/blast'
 import { blastRange, lobOf } from '../../src/lib/game/grenade'
 import { CRATE_RECORDS, tileCentre } from '../../src/lib/game/scriptDrop'
+import { HELD_LIFT } from '../../src/lib/game/crateTurn'
+import type { Descent } from '../../src/lib/game/airDrop'
 import { sargeFile } from '../../src/lib/game/sergeant'
 import { SKILL } from '../../src/lib/game/skills'
 
@@ -122,6 +125,15 @@ test("blowing up MASHED's bridge drops the SUPER TNT crate, and the sergeant say
   const heard: BattleEvent[] = []
   const bus = createBus()
   bus.on((event) => heard.push(event))
+  /** The descent as the crate turn sent it, read on the event itself: `send`
+   * has put it on the list before it announces it (lib/game/airDrop.ts). */
+  const sentAs: { descent: Descent | null } = { descent: null }
+  bus.on((event) => {
+    if (event.kind !== 'crateSent') return
+    const descent = engine.airDrops.live().find((one) => one.id === event.id)
+    if (descent === undefined) throw new Error(`crate ${event.id} announced but not on its way down`)
+    sentAs.descent = { ...descent, drop: { ...descent.drop } }
+  })
   const engine = createEngine({
     world: {
       game,
@@ -157,6 +169,29 @@ test("blowing up MASHED's bridge drops the SUPER TNT crate, and the sergeant say
   const row = lobOf(SKILL.TNT)
   if (!row) throw new Error('TNT has no lob row')
   const charge = { damage: row.damage, reach: blastRange(row), force: row.force }
+  /** What each frame after the break saw of the made crate, once it is made. */
+  interface Seen {
+    sent: boolean
+    held: boolean
+    hidden: boolean
+    waiting: boolean
+    camera: { x: number; y: number; z: number } | null
+    descent: { x: number; y: number; z: number } | null
+  }
+  const seen: Seen[] = []
+  const look = (): void => {
+    const made = heard.find((event) => event.kind === 'crateMade')
+    if (made?.kind !== 'crateMade') return
+    const aftermath = engine.battle.view().aftermath
+    seen.push({
+      sent: heard.some((event) => event.kind === 'crateSent' && event.id === made.id),
+      held: engine.scenery.holding(),
+      hidden: !engine.scenery.remaining().some((one) => one.id === made.id),
+      waiting: aftermath !== null,
+      camera: aftermath === null ? null : { ...aftermath.at },
+      descent: engine.airDrops.watching()
+    })
+  }
   const blow = (at: { x: number; y: number; z: number }): void => {
     burst(
       at,
@@ -170,7 +205,10 @@ test("blowing up MASHED's bridge drops the SUPER TNT crate, and the sergeant say
       bus.emit
     )
     // …and let the battle pay what the breaks owe once the burst has played.
-    for (let frame = 0; frame < 15 * 8; frame++) engine.update(FRAME)
+    for (let frame = 0; frame < 15 * 8; frame++) {
+      engine.update(FRAME)
+      look()
+    }
   }
   const made = (): BattleEvent[] => heard.filter((event) => event.kind === 'crateMade')
   const standing = (id: number): boolean => engine.targets.some((one) => one.id === id)
@@ -213,4 +251,47 @@ test("blowing up MASHED's bridge drops the SUPER TNT crate, and the sergeant say
   expect(said).toHaveLength(1)
   if (said[0].kind !== 'sergeant') throw new Error('not a line')
   expect(sargeFile(said[0].section, said[0].line)).toMatch(/SGEN05\d\d\.wav$/)
+
+  // Let the crate come all the way down, should the last burst's frames not
+  // have been enough.
+  const landed = (): boolean => heard.some((one) => one.kind === 'crateLanded')
+  for (let frame = 0; frame < 15 * 30 && !landed(); frame++) {
+    engine.update(FRAME)
+    look()
+  }
+
+  // R1..R3: the made crate SHOWN. exe: turns/crate-turn-camera.md § Which
+  // crates it meets — 13's maker builds it with the "just placed" byte
+  // (0x4AA592, call 0x4AA5A8; 0x46422D), so it waits hidden and out of the
+  // world (0x46450D..0x464559) …
+  expect(heard).toContainEqual({ kind: 'shown', id: event.id, visible: false })
+  expect(seen.length, 'frames after the crate was made').toBeGreaterThan(0)
+  expect(seen[0]).toMatchObject({ sent: false, held: true, hidden: true })
+  // …through the beat the maker calls (0x495420 at 0x4AA2BB): the wait
+  // stands from the make to the switch-on (R3) …
+  const unswitched = seen.filter((one) => !one.sent)
+  expect(unswitched.length, 'frames between the make and the switch-on').toBeGreaterThan(0)
+  expect(unswitched.every((one) => one.waiting && one.held && one.hidden)).toBe(true)
+  // …until the crate turn on the wait's list (0x4952DD → 0x4661A0) switches it
+  // on with 0x466010 and sends it down under its canopy from 0xA00 over its
+  // place (R2) …
+  expect(heard.filter((one) => one.kind === 'crateSent')).toEqual([{ kind: 'crateSent', id: event.id }])
+  const sent = sentAs.descent
+  if (sent === null) throw new Error('the crate was never sent down')
+  expect(sent.drop.y).toBeCloseTo(event.at.y - HELD_LIFT, 6)
+  expect(sent.drop.chute).toBe(true)
+  // …and the camera takes it: mode 0 on the crate, in any camera mode but the
+  // follow camera's (0x4661C9, 0x4661D8, 0x49EC7E) — a burst with no shot
+  // leaves no follow camera up — the chase on the crate all the way down (R1).
+  const falling = seen.filter((one) => one.sent && one.descent !== null)
+  expect(falling.length, 'frames of the descent').toBeGreaterThan(5)
+  for (const one of falling) {
+    expect(one.waiting).toBe(true)
+    expect(one.held).toBe(false)
+    if (one.camera === null) throw new Error('the wait stands with no camera spot')
+    expect({ x: one.camera.x, z: one.camera.z }).toEqual({ x: event.at.x, z: event.at.z })
+    expect(one.camera.y).toBeLessThan(event.at.y)
+  }
+  // It came down: on the ground and in the world.
+  expect(heard.filter((one) => one.kind === 'crateLanded').map((one) => (one.kind === 'crateLanded' ? one.id : 0))).toEqual([event.id])
 })
