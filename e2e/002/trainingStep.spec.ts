@@ -81,21 +81,25 @@ const fromCrate = async (page: Page, crate: number): Promise<number> => {
 
 test('the step table is CAMP\'s own chain', () => {
   expect(TRAINING_STEPS).toHaveLength(LAST_TRAINING_STEP + 1)
-  const commands = new Map(CAMP.map((one) => [one.id, commandOf(one)]))
+  const commands = new Map(CAMP.map((one) => [one.id, commandOf(one, true)]))
 
   for (const [index, step] of TRAINING_STEPS.entries()) {
     if (step.crate === null) continue
-    const crate = commands.get(step.crate)
-    expect(crate, `step ${index} names record ${step.crate}, which carries no command`).toBeTruthy()
+    // A crate with no wait label carries no command at all and is on the
+    // ground from the first frame, which is what the bayonet's is (exe:
+    // script/notes.md, 0x4A62BB — a low byte of 0 builds none).
+    const crate = commands.get(step.crate) ?? null
+    let waits = 0
+    if (crate === null) {
+      expect(record(step.crate).fields[15] & 0xff, `step ${index}: crate ${step.crate} waits but has no command`).toBe(0)
+    } else {
+      waits = crate.waits
+    }
 
-    // The LAST thing the step breaks is what puts its crate on the map — and a
-    // crate with no wait label is on the ground from the first frame, which is
-    // what the bayonet's is.
+    // The LAST thing the step breaks is what puts its crate on the map.
     const last = step.finishes[step.finishes.length - 1]
     const signalled = last === undefined ? 0 : (commands.get(last)?.signals ?? -1)
-    expect(signalled, `step ${index}: record ${last} does not place crate ${step.crate}`).toBe(
-      crate!.waits
-    )
+    expect(signalled, `step ${index}: record ${last} does not place crate ${step.crate}`).toBe(waits)
 
     // …and a GUARDED group is broken WHOLE. The exe places nothing while anyone
     // else is still waiting on the label the runner waited on (0x4aa6f5), so

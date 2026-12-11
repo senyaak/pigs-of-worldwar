@@ -128,10 +128,13 @@ export type BattleEvent =
    * lib/game/hurtPuff.ts). */
   | { kind: 'breathed'; pig: PigId; at: Point; drift: Point }
   /** This pig has just gone down. `by` is the pig whose weapon did it — the
-   * bullet's firer, the lob's thrower, the blade's swinger — the same attacker
-   * the exe's damage handler tallies kills against (0x467c30, 0x467E11).
-   * Water, a minefield and the nowhere-to-swim drown have no attacker and
-   * carry none. `gibbed` is the messier death — sixty points PAST dead
+   * bullet's firer, the lob's thrower, the blade's swinger; water, a
+   * minefield and the nowhere-to-swim drown have no attacker and carry none.
+   * It is NOT who the kill counts for: the exe's kill handler credits the pig
+   * whose TURN it is, `[[game+0x4FC]+0x10]`, and only for a victim of another
+   * side, whatever did the killing (`damage/kill-handler.md`,
+   * 0x467DB9..0x467DC5, 0x467E11) — lib/game/scoreboard.ts, fed from the
+   * battle's own listener (lib/game/battle/listeners.ts). `gibbed` is the messier death — sixty points PAST dead
    * (lib/game/health.ts, GIB_BELOW): no dying clip, the body simply goes
    * (lib/game/corpses.ts). `woken` is a kill by a blast: its phantom sweep woke
    * the body before the damage landed (`damage/dying-body.md`, 0x40A309), and

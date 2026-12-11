@@ -1,9 +1,11 @@
-// PHASE 002 (domain) — the map's script, read off the shipped CAMP.
+// PHASE 002 (domain) — the map's script, read off the shipped CAMP (and
+// BHILL, for a crate-coded record off the training ground).
 //
 // Field 14 is an opcode and the objects are the program: each carries one
 // command, and it runs when the object is FINISHED. Field 15's low byte is
 // the label it waits for and its high byte the one it signals — except on a
-// crate, where the high byte is the contents instead.
+// crate, where the high byte is the contents instead, and a crate gets its
+// command on the training ground only.
 // `script/notes.md`.
 
 import { test, expect } from '@playwright/test'
@@ -12,15 +14,18 @@ import path from 'node:path'
 
 import { GAME_DIR } from '../launch'
 import { parsePog } from '../../src/lib/formats/pog'
-import { CRATE, commandOf, createScript, startsAbsent } from '../../src/lib/game/script'
+import { CRATE, CRATE_OPCODE, commandOf, createScript, startsAbsent } from '../../src/lib/game/script'
 
 const CAMP = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.POG')))
+/** Not the training ground, and the one other map with a crate-coded record
+ * waiting on a label. */
+const BHILL = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', 'BHILL.POG')))
 const byId = (id: number): (typeof CAMP)[number] => CAMP.find((one) => one.id === id)!
 /** The record at a given index of the file, which is what the notes name. */
 const at = (index: number): (typeof CAMP)[number] => CAMP[index]
 
 test('CAMP holds most of itself back — the script is why the map fills in', () => {
-  const absent = CAMP.filter(startsAbsent)
+  const absent = CAMP.filter((one) => startsAbsent(one, true))
   expect(absent.length).toBeGreaterThan(10)
   // The tutorial's second bridge is in there: seven records — two ramps, four
   // supports and a centre — all waiting on the same label, which is why it
@@ -32,25 +37,51 @@ test('CAMP holds most of itself back — the script is why the map fills in', ()
 })
 
 test("a crate's high byte is its CONTENTS, so it signals nothing", () => {
+  // #11 is the rifle crate: waits on 2, and its high byte is 7, the rifle.
+  // exe: script/notes.md, 0x4A62C2 — the crate arm builds opcode 21 on the low
+  // byte and never hands the high one over.
+  const rifle = at(11)
+  expect(rifle.fields[14]).toBe(CRATE)
+  expect(rifle.contents?.weapon).toBe(7)
+  expect(commandOf(rifle, true)).toMatchObject({ opcode: CRATE_OPCODE, waits: 2, signals: 0 })
+})
+
+test('the bayonet crate, with no wait label, has no command and is there from the start', () => {
   // #6 is the bayonet crate: field 15 is 768, whose high byte is 3 — the
-  // skill — and whose low byte is 0, so it is on the ground from the start.
+  // skill — and whose low byte is 0.
   const bayonet = at(6)
   expect(bayonet.fields[14]).toBe(CRATE)
-  const command = commandOf(bayonet)!
-  expect(command.waits).toBe(0)
-  expect(command.signals).toBe(0)
-  expect(startsAbsent(bayonet)).toBe(false)
   expect(bayonet.contents?.weapon).toBe(3)
+  // exe: script/notes.md, 0x4A62BB — a low byte of 0 builds no command, even
+  // on the training ground; 0x4A5C37 — and the pickup arm does not hide it.
+  expect(commandOf(bayonet, true)).toBeNull()
+  expect(startsAbsent(bayonet, true)).toBe(false)
+})
+
+test("off the training ground BHILL's BIG_GUN #18 stands from the first frame", () => {
+  // The one record over the 61 shipped POGs, outside CAMP, with field 14 = 19
+  // and a wait label: BHILL's #18, waiting on 3 (measured for #394).
+  const gun = BHILL[18]
+  expect(gun.name).toBe('BIG_GUN')
+  expect(gun.fields[14]).toBe(CRATE)
+  expect(gun.fields[15] & 0xff).toBe(3)
+  // exe: script/notes.md, 0x4A62B2 — the training flag down, the crate arm
+  // builds no command; 0x4A62E2..0x4A62F6 — only 21 and 23 start absent.
+  expect(commandOf(gun, false)).toBeNull()
+  expect(startsAbsent(gun, false)).toBe(false)
+  const script = createScript(BHILL, false)
+  expect(script.absent(gun.id)).toBe(false)
+  expect(script.waiting()).toEqual([])
 })
 
 test('a dummy signals, and what waits on it comes on', () => {
   // #0 is the dummy that is there from the first frame — opcode 20, which is
   // not one of the two the loader hides. It signals 2.
   const first = at(0)
-  expect(startsAbsent(first)).toBe(false)
-  expect(commandOf(first)!.signals).toBe(2)
+  expect(startsAbsent(first, true)).toBe(false)
+  expect(commandOf(first, true)!.signals).toBe(2)
 
-  const script = createScript(CAMP)
+  const script = createScript(CAMP, true)
   // The two dummies waiting on 2 are held back until it breaks.
   expect(script.absent(at(7).id)).toBe(true)
   expect(script.absent(at(10).id)).toBe(true)
@@ -71,9 +102,9 @@ test('killing the FIRST dummy drops a crate in, and it holds the rifle', () => {
   const rifle = at(11)
   expect(rifle.name).toBe('CRATE1')
   expect(rifle.contents?.weapon).toBe(7)
-  expect(commandOf(rifle)!.waits).toBe(2)
+  expect(commandOf(rifle, true)!.waits).toBe(2)
 
-  const script = createScript(CAMP)
+  const script = createScript(CAMP, true)
   expect(script.absent(rifle.id)).toBe(true)
   const placed = script.finish(at(0).id).placed
   const crate = placed.find((one) => one.id === rifle.id)
@@ -92,9 +123,9 @@ test('a PAIR must both fall — the sniper rifle waits for the second dummy', ()
   // any other object is still waiting on the label IT waited on, and does
   // nothing if there is (0x4aa700). So the first of the pair is silent and
   // the second speaks for both.
-  const script = createScript(CAMP)
-  expect(commandOf(at(7))!.signals).toBe(3)
-  expect(commandOf(at(10))!.signals).toBe(3)
+  const script = createScript(CAMP, true)
+  expect(commandOf(at(7), true)!.signals).toBe(3)
+  expect(commandOf(at(10), true)!.signals).toBe(3)
 
   // The whole chain, from the top, because the guard counts what is LEFT: the
   // rifle crate waits on 2 as well, and only breaking the first dummy takes
@@ -118,7 +149,7 @@ test('a placed DUMMY keeps its script; a placed CRATE loses it', () => {
   // path clears the placed object's command (0x4aa6d0) and the dummy path
   // jumps straight over that line (0x4aa659). If a dummy lost its command
   // the chain could never run more than one step, and CAMP runs seven.
-  const script = createScript(CAMP)
+  const script = createScript(CAMP, true)
   script.finish(at(0).id)
   // #7 and #10 were just placed, and they still signal — proved by the pair
   // above going on to drop the sniper. The crate placed alongside them does
@@ -128,7 +159,7 @@ test('a placed DUMMY keeps its script; a placed CRATE loses it', () => {
 
 test('a record with no command finishes quietly', () => {
   const plain = CAMP.find((one) => one.fields[14] === 0)!
-  expect(commandOf(plain)).toBeNull()
-  expect(createScript(CAMP).finish(plain.id).placed).toEqual([])
+  expect(commandOf(plain, true)).toBeNull()
+  expect(createScript(CAMP, true).finish(plain.id).placed).toEqual([])
   expect(byId(plain.id)).toBeDefined()
 })

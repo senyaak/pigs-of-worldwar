@@ -131,6 +131,12 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   is 1 (0x4C25CE), so its body is turned to each frame's movement
   (`weapons/fire/projectile-pose.md`; [projectile-models.md](projectile-models.md)).
   `PROJECTILE_MODEL` in `lib/game/ammo.ts`, drawn by `three/rocketArt.ts`.
+- `[exe]` **It casts a shadow on the ground under it**, as every projectile
+  above water does: the generic draw takes it by its type (0x45E267) and lays
+  the spot at 0x45E351 with twice its collider's radius — kind 35's box of 64,
+  size 110, 72 across on the ground (`library/shadow.md` § A pickup and a
+  projectile; `weapons/fire/collider-by-kind.md`). None once doused and
+  sinking (0x45E343). [../shadow.md](../shadow.md); `three/battle/shadows.ts`.
 - `[exe]` **Its launch is `L_ROC` at volume 100, pitch 90** — the ROCKET's
   sample a tenth under the ROCKET's own pitch, the GUIDED MISSILE's a tenth
   over (0x47AFE6). **Its burst is `E_1` at 100/100**, the destructors'

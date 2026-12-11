@@ -32,7 +32,3 @@ marker's command runs at the end of the death dispatcher (0x468AE5)
   beat's own wait, so a dead pig's crate made with no wait open (the map's
   bound on a walk, a crush) is held until the next one (0x495420)
   ([../facts/objectives.md](../facts/objectives.md)).
-- **A crate off the training ground has no command in the exe** (0x4A62B2 needs
-  the training flag and a non-zero wait byte); `commandOf` gives every crate
-  one. Nothing reads the difference yet but the opcode-13 guard, and only for a
-  group waiting on label 0.

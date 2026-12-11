@@ -216,7 +216,7 @@ test('a rifle shot knocks a dummy down from across the yard', async ({ app }) =>
   // CAMP's are not there until something signals for them, and one that is
   // not placed is not a target (lib/game/script.ts). Breaking the first is
   // what placed these.
-  const placed = createScript(CAMP).finish(first.id).placed.map((one) => one.id)
+  const placed = createScript(CAMP, true).finish(first.id).placed.map((one) => one.id)
   const target = targetsOf(CAMP).find((one) => placed.includes(one.id))!
   expect(target, 'breaking the first dummy placed another to shoot at').toBeDefined()
   const standing = (await look(page)).dummies

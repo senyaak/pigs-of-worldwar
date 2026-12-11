@@ -17,8 +17,10 @@
   from 0 by 0x199 while under 0xFFA (0x433021..0x43302D), so 0, 0x199, …
   0xE61, world-aligned (0x432FAD); aim 0 (0x432FBF), level; charge 0xFFF
   (0x432F59), a gun's full speed; from the burst shot's own place, with no
-  lift; and the thrower as owner (0x432FE9), so a kill by one is the
-  thrower's (`weapons/missiles.md` § What that makes of a press). The arm
+  lift; and the thrower as owner (0x432FE9), so the `killed` one raises
+  names the thrower (`weapons/missiles.md` § What that makes of a press);
+  the kill itself counts for the pig whose turn it is
+  ([../debrief.md](../debrief.md)). The arm
   re-seats the camera on none of them, so the camera stays where the burst
   left it. Row 12 has no hand-detonate flag (0x4C222D): a press after the
   burst sets none of them off, and whichever of them a bullet's end hands

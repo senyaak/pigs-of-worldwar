@@ -16,7 +16,7 @@ import { advanceCloud, cloudChannel, cloudSpent, spawnCloud } from './cloud'
 import type { Cloud, CloudStage } from './cloud'
 import { spawnJets } from './smokeJets'
 import type { JetStage } from './smokeJets'
-import { particleJitter } from './motes'
+import { MOTE_FLOOR, particleJitter } from './motes'
 import { STREAMERS_ID, advanceStreamer, streamerSpent } from './streamers'
 import type { Streamer } from './streamers'
 
@@ -949,7 +949,9 @@ export function advanceEffect(
     // …and the particles, in the engine's order: the jitter onto the position
     // first, each axis, and only when there is one — flag bit 0
     // (0x48a6d6..0x48a735); then gravity onto the y velocity, then the whole
-    // velocity added on (0x48a73e..0x48a774).
+    // velocity added on (0x48a73e..0x48a774), and between the y and the z of it
+    // the floor: under the exe's y −5000 the age goes to 100 (0x48a75a,
+    // lib/game/motes.ts).
     for (const one of effect.smoke) {
       if (one.jitter > 0) {
         one.x += particleJitter(random, one.jitter)
@@ -960,6 +962,7 @@ export function advanceEffect(
       one.dy += one.gravity
       one.x += one.dx
       one.y += one.dy
+      if (one.y > MOTE_FLOOR) one.age = RING_DEAD
       one.z += one.dz
       one.age += one.step
     }

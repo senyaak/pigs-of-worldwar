@@ -89,7 +89,7 @@ const bench = (
 
 test('a finished record of opcode 13 makes a SUPPLY crate at its tile', { tag: '@nodata' }, () => {
   const bridge = carrier(1, 13, 30, SUPER_TNT_BYTE, 1, DROP_AT)
-  const { placed, drop } = createScript([bridge]).finish(bridge.id)
+  const { placed, drop } = createScript([bridge], false).finish(bridge.id)
   expect(placed).toEqual([])
   // exe: script/notes.md, 0x4AA170 opcode 13 → 0x4AA4C8: a value byte that is
   // not 0xFF makes model 0x14, row 20 of the name table — CRATE1.
@@ -108,7 +108,7 @@ test('a finished record of opcode 1 makes a crate too, unguarded', { tag: '@noda
   // ARTGUN's dummies are opcode 1 with value 51; the same arm shape, 0x4AA1BD.
   const dummy = carrier(1, 1, 0, 51, 1, { x: -9468, z: -9472 })
   const twin = carrier(2, 1, 0, 51, 1, { x: 9462, z: 9464 })
-  const script = createScript([dummy, twin])
+  const script = createScript([dummy, twin], false)
   // exe: 0x4AA170 — opcode 1 goes straight to 0x4AA1BD through 0x4AA814, so a
   // partner on the same label stops nothing, unlike 13's shared head.
   const drop = script.finish(dummy.id).drop
@@ -121,7 +121,7 @@ test('a finished record of opcode 1 makes a crate too, unguarded', { tag: '@noda
 test('a value byte of 0xFF makes a MEDICAL crate holding the amount', { tag: '@nodata' }, () => {
   // GENMUD's five records of opcode 13 carry 0xFF for 25.
   const gun = carrier(1, 13, 10, 0xff, 25, { x: 0, z: 0 })
-  const drop = createScript([gun]).finish(gun.id).drop
+  const drop = createScript([gun], false).finish(gun.id).drop
   // exe: 0x4AA4E8 — `[cmd+3] == 0xFF` makes model 0x15, CRATE2, amount `[cmd+4]`
   // and no skill (0x4AA547).
   expect(drop?.name).toBe('CRATE2')
@@ -134,7 +134,7 @@ test('a value byte of 0xFF makes a MEDICAL crate holding the amount', { tag: '@n
 test('opcode 13 waits for its group: only the LAST of five pieces drops', { tag: '@nodata' }, () => {
   // MASHED: five bridge pieces, every one opcode 13 waiting on 30.
   const pieces = [1, 2, 3, 4, 5].map((id) => carrier(id, 13, 30, SUPER_TNT_BYTE, 1, DROP_AT))
-  const script = createScript(pieces)
+  const script = createScript(pieces, false)
   // exe: script/notes.md — the head of 13..18 (0x4AA369..0x4AA393) walks the
   // live commands for another with the same `[cmd+2]` and does NOTHING while one
   // exists.
