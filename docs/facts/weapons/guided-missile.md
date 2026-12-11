@@ -133,7 +133,7 @@ it (`three/battle/watch.ts`).
   `lib/game/guided.ts`; the drawn flight carries the movement (`GuidedShot`,
   `lib/game/snapshot.ts`).
 - `[exe]` **Its burst is row 16**, not the grenade's fireball: effect 0x48
-  (0x433133) reads parameter row 16, a fan of seven rust smoke jets on the
+  (0x433133) reads parameter row 16, a fan of seven grey smoke jets trailing rust on the
   first frame, six puffs on the third and six dark particles on the ninth
   (`effects/rows.md`, § Row 16; [../effects.md](../effects.md)).
   `GUIDED_EFFECT` in `lib/game/effects.ts`, `unit/missileBursts.spec.ts`.

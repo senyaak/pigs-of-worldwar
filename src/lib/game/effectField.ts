@@ -62,7 +62,7 @@ export interface EffectField {
    * thrown straight up (lib/game/effects.ts), and a BAZOOKA's 0x53 reads row 1,
    * a near-black cloud and five jets of grey smoke, and both TNTs' 0x59 reads
    * row 15, a dim cloud under three rising rings, and the GUIDED and HOMING
-   * MISSILES' 0x48 and 0x49 read row 16, seven rust smoke jets and two bursts,
+   * MISSILES' 0x48 and 0x49 read row 16, seven grey smoke jets trailing rust and two bursts,
    * and the JETPACK's 0x52 reads the bazooka's row 1, and the MORTAR's 0x58 and
    * the AIRBURSTS' 0x5A read row 3, grey puffs and no fireball, and their
    * sub-shells' 0x4A the bomblet's row 6. Anything else falls back to the
@@ -156,7 +156,7 @@ export function createEffectField(random: Random = Math.random): EffectField {
     // and the BIG_GUN shells' 0x4D, 0x4E, 0x50 and 0x51 row 1, the black cloud and
     // its five smoke jets, and the TNTs' 0x59 row 15,
     // three rings stacked over a dim cloud, and the missiles' 0x48 and 0x49 row
-    // 16, a fan of seven rust smoke jets, the mortar's 0x58 and the airbursts'
+    // 16, a fan of seven smoke jets trailing rust, the mortar's 0x58 and the airbursts'
     // 0x5A row 3, grey puffs alone, and their sub-shells' 0x4A row 6, the
     // bomblet's crack. Everything else (the
     // cluster's own 0x46 included — it reads row 0 too) falls to the grenade's
