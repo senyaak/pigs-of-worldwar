@@ -507,10 +507,12 @@ export function createEngine(parts: EngineParts): Engine {
     training,
     isProvingGround(world.map),
     () => game.currentPig,
-    (id, fromY) => airDrops.send(id, fromY),
+    (id, fromY, lift) => airDrops.send(id, fromY, lift),
     (x, z) => query.height(x, z),
     random,
-    bus.emit
+    bus.emit,
+    // Asked only from inside a battle frame, so the battle is there by then.
+    () => battle.sargeSpeaking()
   )
   const obstacles = scenery.obstacles
   /** …and what the hooves do on the way: a footstep is a key-frame event on the

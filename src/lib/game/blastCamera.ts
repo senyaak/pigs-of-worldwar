@@ -103,7 +103,17 @@ export interface BlastCamera {
   /** One battle step: a whole exe frame at a time, the hand first, then the
    * handler. */
   update(delta: number, look: BlastLook): void
-  /** Whether mode 2 has the camera. */
+  /**
+   * The crate turn asked for the chase on a crate it may not have
+   * (lib/game/crateTurn.ts): `SetSubject` refuses it in mode 2
+   * (0x49EC2B..0x49EC3F), `SetMode(0, 0)` finds no subject to copy
+   * (0x49FCF8..0x49FD86), and mode 0's handler with none writes nothing
+   * (0x4A0EEB..0x4A0EF0). So the view stops dead where it stands, the hand
+   * no longer turns it, and it stays so until `reset`
+   * (`turns/crate-turn-camera.md` § The crate turn, 0x4661A0).
+   */
+  freeze(): void
+  /** Whether mode 2 has the camera — or the view it left, frozen. */
   open(): boolean
   /** Where its camera stands and looks, or null when it is not up. */
   pose(): TargetPose | null
@@ -123,6 +133,8 @@ const upright = (p: Point): Spot => ({ x: p.x, y: -p.y, z: p.z })
 
 export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
   let view: BlastView | null = null
+  /** Mode 2 gave the view up to a crate it could not take: it stands still. */
+  let frozen = false
   /** Real time not yet stepped, against `FRAME_SECONDS`. */
   let carry = 0
   /** Where each pig's body stood at the last camera frame. */
@@ -163,6 +175,7 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
       const aim = bearingPitch(whole(eye), whole(look))
       // The subject is the blast's effect, not a pig (0x47CC4D).
       view = openBlastView(eye, aim, { kind: SubjectKind.Thing }, read(), ground, SUICIDE_REACH)
+      frozen = false
       carry = 0
     },
     marker(eye, at) {
@@ -175,6 +188,7 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
       const camera = upright(eye)
       const aim = bearingPitch(whole(camera), whole(upright(at)))
       view = openBlastView(camera, aim, { kind: SubjectKind.Thing }, read(), ground, MARKER_REACH)
+      frozen = false
       carry = 0
     },
     update(delta, look) {
@@ -182,7 +196,7 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
       while (carry >= FRAME_SECONDS) {
         carry -= FRAME_SECONDS
         const pigs = read()
-        if (view !== null) {
+        if (view !== null && !frozen) {
           view.clock += CLOCK_TICK
           if (look.sighting) {
             const pad = { up: look.walk > 0, down: look.walk < 0, left: look.turn < 0, right: look.turn > 0 }
@@ -193,10 +207,15 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
         for (const pig of pigs) last.set(pig.id, pig.at)
       }
     },
+    freeze() {
+      if (view === null) console.warn('blastCamera: frozen with no view up')
+      frozen = true
+    },
     open: () => view !== null,
     pose: () => (view === null ? null : { camera: { ...view.camera }, yaw: view.yaw, pitch: view.pitch }),
     reset() {
       view = null
+      frozen = false
     }
   }
 }

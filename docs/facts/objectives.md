@@ -31,6 +31,40 @@ object is finished.
   both opcodes (0x4AA5EB), its line rolled from 1..8 (`0x43B850(n, 1, 8, 100,
   0)`, 0x43B8EE). `[exe]`
 
+- **One voice: not while he is still talking.** Every arm that speaks skips
+  its speech call, roll and all, while a line of his is still playing
+  (`0x43BB10() == 3`): opcode 1 at 0x4AA2CE, 13 at 0x4AA5DB, the medal's at
+  0x4AA4A5 and the take-back at 0x4AA3D8 (`script/notes.md`), the
+  arrival's at 0x4A7C82 (`script/move-to-objective.md`). What is made or
+  taken is made or taken all the same. `lib/game/scenery.ts` (`make`,
+  `takeBack`), on the scene's poll `sargeSpeaking`; `unit/scriptDrop.spec.ts`,
+  `unit/medalTally.spec.ts`. `[exe]`
+
+- **A made crate or medal waits, hidden, for the beat after the blow.** The
+  six makers of opcodes 1, 2, 13 and 14 build it with the "just placed" byte
+  (the pickup constructor's seventh argument, 0x46422D), so it is put 0xA00
+  over its place, out of the physics and not drawn (0x46450D..0x464559). The
+  maker calls the settle beat, the wait after the blow (0x495420 at 0x4AA2BB,
+  0x4AA495, 0x4AA5CB), and once everything has been quiet for that wait's
+  frames its CRATE TURN switches it on (0x4952DD → 0x4661A0 → 0x466010):
+  drawn, under a new canopy, with the plane drone BG_PLANE at volume 70
+  (0x46606B), coming down from 2560 over its spot while the wait holds; the
+  pass that marks a death comes after. `turns/crate-turn-camera.md`,
+  `turns/aftermath.md`, `objects/vehicle-touch.md` § What brings it back.
+  `lib/game/crateTurn.ts`, `lib/game/battle/aftermathBeat.ts`;
+  `unit/crateTurn.spec.ts`, `unit/scriptDrop.spec.ts`,
+  `e2e/002/objective-drop.spec.ts`. `[exe]`
+
+- **The camera follows it down — unless the follow camera has the view.**
+  The crate turn hands the first crate to the camera in the ordinary chase
+  (0x4661C9, 0x4661D8): in every camera mode but 2 it is the subject
+  (0x49EC7E) and the descent is watched. Camera mode 2, the follow camera,
+  refuses anything but a pig (0x49EC2B..0x49EC3F); after a SUICIDE or a strike
+  bomb its subject is nothing, and the view stops dead where it stands until
+  the wait's way out (0x4A0EEB..0x4A0EF0). `turns/crate-turn-camera.md`.
+  `lib/game/crateTurn.ts` (`crateTurnTakesCamera`),
+  `lib/game/blastCamera.ts` (`freeze`). `[exe]`
+
 - **A made crate is a record like a placed one.** The remake gives it the type
   and box every shipped CRATE1 (type 67, box counts 4, 3, 3) or CRATE2 (type 68,
   4, 2, 2) carries — 411 and 129 records, no exception — and stands its box on
@@ -156,10 +190,18 @@ object is finished.
   building, a vehicle and a pig dying run their command in the exe (0x43F68A,
   0x49A1BA, 0x468AE5) and not yet here — [#379](https://github.com/senyaak/pigs-of-worldwar/issues/379).
 
-- `[gap]` **Not shown yet**, for a made crate and a made medal alike: the
-  camera going to look at it (the
-  "just placed" byte it is built with, read by 0x4661A0), the sound and canopy
-  of its switch-on (0x466010), the settle beat (0x495420), and the sergeant
-  keeping quiet while he is already talking (`0x43BB10() == 3`, 0x4AA5DB) —
-  the engine has no speech (`lib/game/battle/state.ts`, `weaponUses`).
-  [#378](https://github.com/senyaak/pigs-of-worldwar/issues/378).
+- `[gap]` **A made crate after an ordinary shot is watched here, where the
+  exe stops the view.** In the exe a projectile the camera rode puts up a
+  blast marker in camera mode 2, which drops it (0x4327FE, 0x4357F9..0x435886),
+  so the crate turn meets the follow camera with no subject and the crate is
+  not followed (`turns/crate-turn-camera.md` § The blast marker). The remake
+  raises mode 2 only after a SUICIDE and a strike bomb, so after any other
+  shot the crate is watched. Which projectile kinds clear the marker's flag,
+  and the follow camera on a pig (SHOCKWAVE, a blade's hit, the madness gas,
+  `EndTurn`) — the crate left alone and the chase behind that pig — are open
+  in the same note.
+- `[gap]` **The beat is always fifteen quiet frames.** Outside a shot's way
+  the settle beat lowers `[game+0x518]` (0x495435..0x495450), and the wait
+  then asks one quiet frame, not fifteen, before the crate turn
+  (`turns/aftermath.md` § The wait); the remake's wait has the flag up
+  always (`lib/game/aftermath.ts`, `BEAT_QUIET_FRAMES`).

@@ -54,7 +54,8 @@ const bench = (returning: boolean): Bench => {
     () => {
       throw new Error('nothing rolls while a crate is collected')
     },
-    (event) => heard.push(event)
+    (event) => heard.push(event),
+    () => false
   )
   const crate = scenery.remaining().find((one) => one.skill === SKILL_IN_CRATE)
   if (!crate) throw new Error(`no crate of skill ${SKILL_IN_CRATE}`)
