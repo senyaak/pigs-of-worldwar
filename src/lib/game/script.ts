@@ -32,6 +32,12 @@ import type { MapObject } from '../formats/pog'
 export const CRATE = 19
 
 /**
+ * The opcode the loader's crate arm gives a record of field 14 = 19 — on the
+ * training ground, and only there (0x4A62C2, below).
+ */
+export const CRATE_OPCODE = 21
+
+/**
  * The two opcodes the loader answers by taking the object OFF the map:
  * `[obj+0x30] = 0` and the body's no-draw bit set (0x4a62f2). CAMP's field-14
  * of 23 is the one play remembers — the eight dummies and the whole second
@@ -73,7 +79,7 @@ export const HEADED_OPCODES = [13, 14, 15, 16, 17, 18]
 export interface Command {
   /** The record's own id. */
   id: number
-  /** Field 14. */
+  /** Field 14 — or `CRATE_OPCODE` for a crate on the training ground. */
   opcode: number
   /** The label this object WAITS for — field 15's LOW byte, which the loader
    * puts at `[cmd+2]` and the placer matches on (0x4aa63f). */
@@ -100,11 +106,30 @@ export interface Command {
   parachute: boolean
 }
 
-/** The command a record carries, or null for the ones that carry none. */
-export function commandOf(object: MapObject): Command | null {
+/**
+ * The command a record carries, or null for the ones that carry none.
+ *
+ * Field 14 = 19 has an arm of its own in the loader, and it is the TRAINING
+ * GROUND's alone (`script/notes.md` § The crate arm): with the training flag
+ * down it builds no command whatever (0x4A62B2), and with it up only when
+ * field 15's low byte, the label, is not 0 (0x4A62BB) — then opcode 21 on that
+ * label, the high byte never handed over (0x4A62C2). It tests field 14 and
+ * nothing else, so BHILL's BIG_GUN #18, whose field 14 is 19, goes the same way.
+ */
+export function commandOf(object: MapObject, training: boolean): Command | null {
   const opcode = object.fields[14]
   if (!opcode) return null
   const label = object.fields[15]
+  if (opcode === CRATE) {
+    if (!training || (label & 0xff) === 0) return null
+    return {
+      id: object.id,
+      opcode: CRATE_OPCODE,
+      waits: label & 0xff,
+      signals: 0,
+      parachute: isPickup(object)
+    }
+  }
   return {
     id: object.id,
     opcode,
@@ -117,17 +142,21 @@ export function commandOf(object: MapObject): Command | null {
 /**
  * Whether the map starts without this object on it.
  *
- * The two opcodes are READ. The crate is an INFERENCE and worth saying so:
- * the loader's own hide is only for 21 and 23, but a crate with a wait label
- * gets a command all the same (opcode 21, 0x4a62c2) and the placer's job is
- * to switch it on — which would be nothing to do if it had never been off. A
- * crate with no wait label is on the map from the first frame, which is what
- * CAMP's bayonet crate is.
+ * Two hides, both read (`script/notes.md`). The loader's tail takes off every
+ * record whose field 14 is 21 or 23 (0x4A62E2..0x4A62F6). The pickup arm takes
+ * off a pickup whose field 15 low byte is not 0, but only while the training
+ * flag is up (0x4A5C2A..0x4A5C49). Off the training ground a crate with a wait
+ * label is on the map from the first frame; so is CAMP's bayonet crate, whose
+ * low byte is 0.
+ *
+ * The pickup arm tests the low byte and not field 14. `isPickup` asks for
+ * contents, which only field 14 = 19 gives; over the 61 shipped POGs every
+ * pickup with a wait label is one of CAMP's eight crates, all of field 14 = 19
+ * (`script/held-crates.py`), so the two tests pick out the same records.
  */
-export function startsAbsent(object: MapObject): boolean {
-  const opcode = object.fields[14]
-  if (ABSENT_OPCODES.includes(opcode)) return true
-  return opcode === CRATE && (object.fields[15] & 0xff) !== 0
+export function startsAbsent(object: MapObject, training: boolean): boolean {
+  if (ABSENT_OPCODES.includes(object.fields[14])) return true
+  return training && isPickup(object) && (object.fields[15] & 0xff) !== 0
 }
 
 /** What one signal puts on the map. */
@@ -187,7 +216,11 @@ export interface MapScript {
   live(opcodes: readonly number[]): number[]
 }
 
-export function createScript(objects: MapObject[]): MapScript {
+export function createScript(
+  objects: MapObject[],
+  /** The training ground, the one map whose crates carry commands. */
+  training: boolean
+): MapScript {
   const commands = new Map<number, Command>()
   /** The pickup each record of opcode 1, 2, 13 or 14 makes when it is
    * finished. */
@@ -209,7 +242,7 @@ export function createScript(objects: MapObject[]): MapScript {
    */
   const spent = new Set<number>()
   for (const object of objects) {
-    const command = commandOf(object)
+    const command = commandOf(object, training)
     if (command) commands.set(object.id, command)
     const drop = dropOf(object)
     if (drop) drops.set(object.id, drop)
@@ -217,7 +250,7 @@ export function createScript(objects: MapObject[]): MapScript {
     if (takeBack !== null) takeBacks.set(object.id, takeBack)
     const objective = objectiveOf(object)
     if (objective) objectives.set(object.id, objective)
-    if (startsAbsent(object)) absent.add(object.id)
+    if (startsAbsent(object, training)) absent.add(object.id)
   }
 
   /** Whether anyone ELSE is still waiting on the label this one waited on. */
