@@ -170,9 +170,8 @@ export interface Cue {
  * index (`BARREL_SOUND`): `L_MORT` with the MORTAR (2026-09-01), `L_ARTIL`
  * with the BIG_GUN, `L_HVYMG` and `L_FLAME` with the bursts, and `L_SHOTG`,
  * `L_ROC` and the PILLBOX's `L_MGUN` for #141, and the two AIRBURSTS' `L_MORT`
- * at 95 for #247, and the hand 9 MACHINE GUN's `L_MGUN` at 100/100 for #283.
- * Arm still unheard: 50 JETPACK's `L_ROC` (0x47C72A, #300). See
- * `docs/todo.md`.
+ * at 95 for #247, the hand 9 MACHINE GUN's `L_MGUN` at 100/100 for #283, and
+ * 50 JETPACK's `L_ROC` at 100/100 for #300.
  */
 /**
  * **WHAT IS ALREADY PLACED** — by ear, by wiring, or by the exe's own table.
@@ -792,6 +791,19 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   homing: { sound: 'L_ROC', volume: 100, pitch: 90 },
   /**
+   * 50 JETPACK taking off. DECODED: its fire arm opens with
+   * `Sound::Play(0x2C, 100, 100)` (0x47C70A, `weapons/jetpack.md` § The fire
+   * arm) — the ROCKET's own L_ROC, flat.
+   */
+  jetpack: { sound: 'L_ROC', volume: 100, pitch: 100 },
+  /**
+   * …and its pack BURSTING, ridden or let go: the destructor 0x434E48 plays
+   * index 13, `E_1000P`, at 100/100 (0x434E66, `weapons/jetpack.md` § Coming
+   * down) before its blast, effect 0x52, which plays nothing of its own. A
+   * doused pack never reaches the destructor and plays none of it.
+   */
+  jetpackBurst: { sound: 'E_1000P', volume: 100, pitch: 100 },
+  /**
    * A pig CRUSHED in a wall (lib/game/crush.ts). Decoded, mix and all: the pig
    * update's crush arm plays index **0x0C at 100/100** at the pig (0x46d851..
    * 0x46d857, `movement/walls.md`) — the same 12, `E_1`, a grenade goes off
@@ -996,6 +1008,7 @@ export const BARREL_SOUND: Record<
   | 'airburst'
   | 'guided'
   | 'homing'
+  | 'jetpack'
   | 'artillery'
   | null
 > = {
@@ -1040,7 +1053,9 @@ export const BARREL_SOUND: Record<
   // arm (0x47B6B7..0x47B76C) plays no sound at all (`weapons/emplaced.md`),
   // so its seventeen rounds are silent too and its burst's `BURST_SOUND` is
   // all that is heard.
-  46: null
+  46: null,
+  // 50, the JETPACK's take-off: `L_ROC` at 100/100 (0x47C70A).
+  50: 'jetpack'
   // **37 TNT is NOT here: its fire arm plays nothing.** The arm for 37 and 38,
   // 0x47B3B1..0x47B455, calls `Sound::Play` nowhere (the charge's constructor
   // starts its own `BG_GAS`, 0x432471, `effects/fuse.md`); the 35 `L_ARTIL` once

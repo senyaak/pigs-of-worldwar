@@ -412,8 +412,11 @@ export type BattleEvent =
   | { kind: 'crateCut'; id: number }
   /** …and it is down. */
   | { kind: 'crateLanded'; id: number; at: Point }
-  /** A pig arrives by parachute: hang one over it. */
-  | { kind: 'dropOpened'; pig: PigId }
+  /** A pig arrives by parachute: hang one over it. `sounded` is the one
+   * argument of `Pig::StartParachuting`: true plays P_CHUTE at 80/100, false
+   * opens the canopy in silence (`anim/moment-sounds.md` § The parachute,
+   * 0x471755, 0x471777). */
+  | { kind: 'dropOpened'; pig: PigId; sounded: boolean }
   /** …cut, by the ground or by the player. */
   | { kind: 'dropCut'; pig: PigId }
   /** …and it has touched down: on dry ground through 0x4717D0, whose sound is

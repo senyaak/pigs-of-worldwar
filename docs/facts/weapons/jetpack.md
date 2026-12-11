@@ -257,7 +257,16 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
 - `[exe]` **The burst draws as effect 0x52, parameter row 1** — the bazooka's
   near-black cloud and grey jets, not a grenade's fireball (0x434F91,
   `effects/parameters.md`).
+- `[exe]` **Its sounds.** The take-off is the ROCKET's `L_ROC` at volume 100,
+  pitch 100, the fire arm's first call (`weapons/jetpack.md`, 0x47C70A; the
+  `fired` event of skill 50). The burst, ridden or let go, is `E_1000P` at
+  100/100, the destructor's (0x434E66), and its blast, effect 0x52, plays
+  nothing of its own; a doused pack never reaches the destructor and plays
+  none of it. Letting go opens the canopy with `P_CHUTE` at volume 80, pitch
+  100: `Pig::StartParachuting(owner, 1)` (0x435DB8 → 0x471777), where the
+  level's opening drop passes 0 and opens in silence
+  ([../moment-sounds.md](../moment-sounds.md)). Specs
+  `unit/jetpackSounds.spec.ts`, `unit/barrelSounds.spec.ts`.
 - `[gap]` Not built yet: camera mode 2 on the burst (0x434E73..0x434EDE) —
   the mode itself is built for 51 SUICIDE ([../camera.md](../camera.md)), the
-  burst's call of it is not (senyaak/pigs-of-worldwar#990) — and the launch,
-  burst and canopy sounds (senyaak/pigs-of-worldwar#300).
+  burst's call of it is not (senyaak/pigs-of-worldwar#990).
