@@ -79,11 +79,23 @@ strays is [computer-aim.md](computer-aim.md).
   0x44174F..0x4417B1; [computer-plan.md](computer-plan.md)), and the give-up
   thinks again on the next one. The executor arms that give up are
   [#438](https://github.com/senyaak/pigs-of-worldwar/issues/438)..[#440](https://github.com/senyaak/pigs-of-worldwar/issues/440).
-- `[deliberate]` A target gone from the field during the turn is given up for
-  the next (`lib/game/grunt.ts`). The exe does not: it keeps the dead target
-  and goes on with the plan it holds, re-think after a long move included
-  (`ai/dying-target.md`; `ai/rethink-long-move.md`). Replacing this rule with
-  the exe's is [#961](https://github.com/senyaak/pigs-of-worldwar/issues/961).
+- `[exe]` **A target that dies in the computer's turn is kept.** Nothing of
+  the turn reads its target's state but the friend test on an empty list and
+  the tests for a pig inside, so the pig goes on with the plan it holds
+  against the dead pig's body, re-thinks on it included, and never turns to a
+  new target because the old one died: after planting TNT it still steps
+  back near the charge, or stands for the four seconds (`ai/dying-target.md`
+  § What the player sees; 0x468232). The battle shows the brain only the
+  living (`lib/game/battle/machineFacts.ts`), so the brain keeps the last body
+  the field showed of each pig through the turn (`lib/game/grunt.ts`,
+  `bodies`); the corpse's own place in the field is
+  [#634](https://github.com/senyaak/pigs-of-worldwar/issues/634)'s.
+- `[exe]` **An empty list on a dead target.** A target off the map, the exe's
+  state 8, fails the friend test, so the turn gives up with SKIP TURN (or
+  HIDE) rather than trading a dead friend for the nearest enemy; a friend
+  whose corpse still lies, 6 or 7, passes and is traded (0x4418D5, 0x444782;
+  `ai/dying-target.md` § Empty list on a dead target). The brain reads state
+  8 off `AiFacts.gone` (`lib/game/ai.ts`).
 - `[exe]` At a crate its arm takes a new target off the picker,
   0x448F70(pig, 0), from where the pig now stands (0x44544B;
   [computer-walk.md](computer-walk.md) § A blow's walk and a crate's).
@@ -102,7 +114,7 @@ strays is [computer-aim.md](computer-aim.md).
   0x446C44; [computer-walk.md](computer-walk.md) § A blow's walk and a
   crate's).
 - `[exe]` A re-think after the pig has been carried 5120 or more keeps the
-  target it had, hidden or a friend alike: the picker it calls answers
+  target it had, hidden, a friend or dead alike: the picker it calls answers
   nothing there (0x444632; `ai/rethink-long-move.md`;
   [exe-fixes.md](exe-fixes.md)). The brain keeps it through the re-think
   (`lib/game/grunt.ts`; [computer-walk.md](computer-walk.md) § The walk to
