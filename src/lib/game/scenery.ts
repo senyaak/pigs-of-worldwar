@@ -130,6 +130,14 @@ export interface Scenery {
    */
   handOut(skill: number, amount: number, at: Point): void
   /**
+   * The id the next object the battle makes takes — past every record's, and
+   * past every one made before it, crates and HIDE's decoys alike: the order
+   * the exe's object list has them in, its one insert appending
+   * (`objects/load-order.md`), which 34's snap breaks a tie by
+   * (lib/game/snapObjects.ts).
+   */
+  claimId(): MapObject['id']
+  /**
    * Something has been finished — a crate collected, a dummy broken — so run
    * its command and put on the map whatever was waiting on it.
    *
@@ -197,8 +205,9 @@ export function createScenery(
   /** The record a medal the script MADE is counted against: the object whose
    * command made it (lib/game/events.ts, `promotionPoint`). */
   const madeBy = new Map<number, number>()
-  /** The id the next crate the script MAKES takes — past every record's, so
-   * its art and its pickup are told apart from the map's own. */
+  /** The id the next object the battle MAKES takes — past every record's, so
+   * a made crate's art and its pickup are told apart from the map's own
+   * (`claimId`). */
   let nextId = objects.reduce((most, one) => Math.max(most, one.id), 0) + 1
   /** The tile each pig was last seen in — the exe's words `[obj+0x2C]`,
    * `[obj+0x2E]`, which only a re-file or a move inside the tile rewrites. */
@@ -328,6 +337,7 @@ export function createScenery(
     heldAt: (id) => (script.absent(id) ? (places.get(id) ?? null) : null),
     alive: () => pickups.length,
     medalCommands: () => script.live(MEDAL_OPCODES).filter((id) => !script.absent(id)),
+    claimId: () => nextId++,
     handOut(skill, amount, at) {
       const crate = CRATE_RECORDS.supply
       const x = Math.round(at.x)

@@ -30,7 +30,9 @@
 // point hands the REMAINDER to the pig and reveals); a BLAST never asks it —
 // the blast arm sheds the disguise BEFORE dealing its damage (0x477C2F) —
 // and a blade knocks on wood for nothing (lib/game/strikes.ts). `absorb`
-// below is that handler; lib/game/bullets.ts is its one caller.
+// below is that handler; lib/game/bullets.ts is its one caller. A breakable on
+// the object list, it is also one of what 34 HOMING MISSILE's target snaps
+// onto (lib/game/snapObjects.ts).
 //
 // The disguise lands at the END of the gesture clip (81), the exe's own
 // shape: both espionage skills resolve through the end-of-sequence path
@@ -123,6 +125,12 @@ export function nearestDisguise(
  * `y` is the pig's SOLES; the art lifts by the model's own extent, the way
  * the boots do (three/decoyArt.ts). */
 export interface Decoy {
+  /** Its place in the order the battle made things: `SetHidden` builds the
+   * decoy at the disguise (0x47D254..0x47D2F6) and the base constructor
+   * appends it to the object list (`objects/load-order.md`), after every
+   * record of the map and every object made before it — the order 34's snap
+   * breaks a tie by (lib/game/snapObjects.ts). */
+  id: MapObject['id']
   pig: PigId
   model: string
   x: number
@@ -176,6 +184,9 @@ export interface HideWorld {
   /** What times the gesture clip — empty in a bare spec's world, where the
    * disguise then lands at the press. */
   clips: ClipTiming[]
+  /** The id the next object the battle makes takes, past every record's
+   * (lib/game/scenery.ts `claimId`) — what a new decoy is numbered by. */
+  claimId: () => MapObject['id']
 }
 
 /** Where in clip 81 the STRAIN lands — the clip's own second keyframe:
@@ -208,6 +219,7 @@ export function createHide(world: HideWorld, emit: Emit): Hides {
     pig.hidden = true
     const model = nearestDisguise(world.objects, pig.position)
     standing.set(pig.id, {
+      id: world.claimId(),
       pig: pig.id,
       model,
       x: pig.position.x,

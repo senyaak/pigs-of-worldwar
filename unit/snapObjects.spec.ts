@@ -12,6 +12,8 @@ import type { Pig } from '../src/lib/game/game'
 import { pickupsOf } from '../src/lib/game/pickups'
 import { snapObjects } from '../src/lib/game/snapObjects'
 import { createIndoors } from '../src/lib/game/indoors'
+import { createHide } from '../src/lib/game/hide'
+import type { Decoy, Hides } from '../src/lib/game/hide'
 import { createScenery } from '../src/lib/game/scenery'
 import type { Scenery } from '../src/lib/game/scenery'
 import { HEIGHT_SCALE } from '../src/lib/game/terrain'
@@ -68,7 +70,7 @@ test.describe('R1 the snap’s second pass takes breakable props too', () => {
     const objects = [tree, crate(2, 0, 600)]
     const breakables = targetsOf(objects)
     expect(breakables).toHaveLength(1)
-    const things = snapObjects({ buildings: [], breakables, pickups: pickupsOf(objects), heldAt: () => null, height: () => 0 })
+    const things = snapObjects({ buildings: [], breakables, decoys: [], pickups: pickupsOf(objects), heldAt: () => null, height: () => 0 })
     const snapped = snapTarget(ORIGIN, field({ x: 5000, z: 0 }), things)
     // exe: weapons/targeting.md § The snap, 0x497D67..0x497D84 — the second
     // pass takes body type 0x135A BREAKABLE beside 0x1358, 0x1359 and 0x135B,
@@ -85,7 +87,7 @@ test.describe('R1 the snap’s second pass takes breakable props too', () => {
     // (0x497B59); its own `jge` is at 0x497E23.
     const at = (x: number) => {
       const breakables = targetsOf([record('BUSH2', 1, x, 0, 0)])
-      return snapTarget(ORIGIN, [], snapObjects({ buildings: [], breakables, pickups: [], heldAt: () => null, height: () => 0 }))
+      return snapTarget(ORIGIN, [], snapObjects({ buildings: [], breakables, decoys: [], pickups: [], heldAt: () => null, height: () => 0 }))
     }
     expect(at(1024).target).toEqual(ORIGIN)
     expect(at(1023).target.x).toBe(1023)
@@ -96,7 +98,7 @@ test.describe('R1 the snap’s second pass takes breakable props too', () => {
     // walked only when the pig pass took nobody.
     const pigs = field({ x: 0, z: -1000 })
     const breakables = targetsOf([record('TREEG', 1, 100, 352, 0)])
-    const snapped = snapTarget(ORIGIN, pigs, snapObjects({ buildings: [], breakables, pickups: [], heldAt: () => null, height: () => 0 }))
+    const snapped = snapTarget(ORIGIN, pigs, snapObjects({ buildings: [], breakables, decoys: [], pickups: [], heldAt: () => null, height: () => 0 }))
     expect(snapped.pig).toBe(pigs[0])
   })
 
@@ -111,7 +113,7 @@ test.describe('R1 the snap’s second pass takes breakable props too', () => {
     // 0x48DBA0 flags it and the world step deletes it (0x4A8985..0x4A899F),
     // off the object list.
     breakables.splice(0, 1)
-    const things = snapObjects({ buildings: [], breakables, pickups: [], heldAt: () => null, height: () => 0 })
+    const things = snapObjects({ buildings: [], breakables, decoys: [], pickups: [], heldAt: () => null, height: () => 0 })
     // exe: tutorial/ending.md § What ENDS a training mission — a dummy the
     // script still holds back is on the object list from load; and the second
     // pass tests the body type alone (0x497D67..0x497D84), not the placed flag.
@@ -139,10 +141,11 @@ const sceneryOf = (objects: MapObject[]): Scenery => {
 }
 
 /** The snap's candidates as the battle hands them over (lib/game/battle/core.ts). */
-const candidatesOf = (objects: MapObject[], scenery: Scenery = sceneryOf(objects)) =>
+const candidatesOf = (objects: MapObject[], scenery: Scenery = sceneryOf(objects), decoys: readonly Decoy[] = []) =>
   snapObjects({
     buildings: createIndoors(objects, () => {}, () => 0).all(),
     breakables: targetsOf(objects),
+    decoys,
     pickups: scenery.uncollected(),
     heldAt: (id) => scenery.heldAt(id),
     height: () => 0
@@ -223,5 +226,100 @@ test.describe('R2 a pickup the map script holds back is a candidate at its recor
     expect(snapTarget(ORIGIN, [], candidatesOf(heldFirst)).target.z).toBe(700)
     const treeFirst = [record('TREEG', 1, 700, 352, 0), held(2, 0, 700)]
     expect(snapTarget(ORIGIN, [], candidatesOf(treeFirst)).target.x).toBe(700)
+  })
+})
+
+/** HIDE as the battle wires it: the decoy numbered by the scenery's counter
+ * (lib/game/engine.ts). No clips, so the disguise lands at the press. */
+const hidesOf = (scenery: Scenery, pigs: Pig[], objects: MapObject[] = []): Hides =>
+  createHide({ pigs: () => pigs, objects, clips: [], claimId: () => scenery.claimId() }, () => {})
+
+test.describe('R1 (#607) a HIDE decoy is a candidate as a breakable', () => {
+  // exe: weapons/targeting.md § The snap, 0x497D67..0x497D84 — the second pass
+  // takes every body of type 0x135A; weapons/espionage.md and
+  // objects/breakable-box.md — the decoy is a breakable built by 0x48D000
+  // (the call 0x47D2F6), body type 0x135A (0x48D063), on the object list from
+  // the base constructor (objects/load-order.md).
+
+  test('its pig out of the pig pass, a decoy strictly within 1024 takes the target at its box’s centre', { tag: '@nodata' }, () => {
+    const scenery = sceneryOf([])
+    const [scout] = field({ x: 300, z: 0 })
+    const hides = hidesOf(scenery, [scout])
+    expect(hides.begin(scout)).toBe(true)
+    // Nothing disguisable near: CRATE4, the fallback (weapons/espionage.md).
+    expect(hides.decoys()[0].model).toBe('CRATE4')
+    // The pig pass is left out here so the second pass is seen alone.
+    const snapped = snapTarget(ORIGIN, [], candidatesOf([], scenery, hides.decoys()))
+    expect(snapped.pig).toBeNull()
+    // exe: weapons/espionage.md § Where the decoy stands, 0x47D31B..0x47D3A6 —
+    // the decoy's centre is the pig's box's floor plus its own half-height;
+    // a CRATE4 is built 0xC0 tall (objects/breakable-box.md, arm 0x48D307), so
+    // 96 over the soles, up being −y here.
+    expect(snapped.target).toEqual({ x: 300, y: scout.position.y - 96, z: 0 })
+  })
+
+  test('a tree’s decoy stands as tall as its kind is built', { tag: '@nodata' }, () => {
+    const scenery = sceneryOf([])
+    const [scout] = field({ x: 0, z: 500 })
+    const hides = hidesOf(scenery, [scout], [record('TREEP', 1, 0, 0, 900)])
+    hides.begin(scout)
+    expect(hides.decoys()[0].model).toBe('TREEP')
+    // exe: objects/breakable-box.md, arm 0x48D37C — TREEP is built 0x5C0
+    // tall, its half 736; weapons/espionage.md § Where the decoy stands.
+    expect(snapTarget(ORIGIN, [], candidatesOf([], scenery, hides.decoys())).target).toEqual({
+      x: 0,
+      y: scout.position.y - 736,
+      z: 500
+    })
+  })
+
+  test('UNCHANGED: the hidden pig itself, standing on its decoy, is taken first', { tag: '@nodata' }, () => {
+    const scenery = sceneryOf([])
+    const pigs = field({ x: 300, z: 0 })
+    const hides = hidesOf(scenery, pigs)
+    hides.begin(pigs[0])
+    // exe: weapons/targeting.md § The snap — the pig pass skips states 8 and
+    // 1 alone (0x497B93..0x497BA5), not a hidden pig, and the object list is
+    // walked only when it took nobody (0x497D45).
+    const snapped = snapTarget(ORIGIN, pigs, candidatesOf([], scenery, hides.decoys()))
+    expect(snapped.pig).toBe(pigs[0])
+  })
+
+  test('a shed disguise is no candidate', { tag: '@nodata' }, () => {
+    const scenery = sceneryOf([])
+    const [scout] = field({ x: 300, z: 0 })
+    const hides = hidesOf(scenery, [scout])
+    hides.begin(scout)
+    hides.reveal(scout.id)
+    // exe: turns/top-of-turn-pass.md — the unhide marks the decoy finished
+    // (0x47D3F4..0x47D408) and the world step deletes it, off the object list.
+    expect(snapTarget(ORIGIN, [], candidatesOf([], scenery, hides.decoys())).target).toEqual(ORIGIN)
+  })
+
+  test('a tie: every object of the map wins over a decoy, and a decoy and a made crate go by which came first', { tag: '@nodata' }, () => {
+    // exe: weapons/targeting.md § The snap, 0x497E23 — of two at one flat
+    // distance the first on the list is kept; objects/load-order.md — what
+    // the battle makes is appended after every object the map placed, in the
+    // order it is made.
+    const tree = [record('TREEG', 1, 600, 352, 0)]
+    const withTree = sceneryOf(tree)
+    const [left] = field({ x: -600, z: 0 })
+    const treeHides = hidesOf(withTree, [left])
+    treeHides.begin(left)
+    expect(snapTarget(ORIGIN, [], candidatesOf(tree, withTree, treeHides.decoys())).target.x).toBe(600)
+
+    const crateFirst = sceneryOf([])
+    crateFirst.handOut(7, 1, { x: 0, y: 0, z: 600 })
+    const [early] = field({ x: -600, z: 0 })
+    const lateHides = hidesOf(crateFirst, [early])
+    lateHides.begin(early)
+    expect(snapTarget(ORIGIN, [], candidatesOf([], crateFirst, lateHides.decoys())).target).toEqual({ x: 0, y: 0, z: 600 })
+
+    const decoyFirst = sceneryOf([])
+    const [first] = field({ x: -600, z: 0 })
+    const firstHides = hidesOf(decoyFirst, [first])
+    firstHides.begin(first)
+    decoyFirst.handOut(7, 1, { x: 0, y: 0, z: 600 })
+    expect(snapTarget(ORIGIN, [], candidatesOf([], decoyFirst, firstHides.decoys())).target.x).toBe(-600)
   })
 })
