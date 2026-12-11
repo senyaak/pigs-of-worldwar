@@ -37,7 +37,13 @@ it (`three/battle/watch.ts`).
   a crate still under its canopy drops (0x4665B1..0x46664E). Its firer is
   out of the world for the ten-frame launch hold (0x47AB14, 0x47AB1E) and a
   pig like any other after it. Into water it goes out without a burst
-  (0x437CC2). The engine meets the bodies as the homing missile does
+  (0x437CC2): it stops where it touched and sinks, 32 a frame for 25 frames,
+  then is gone ([../water.md](../water.md); 0x437D3B). While it sinks a FIRE
+  press passes it by (the douse clears `[+0xA3]`, 0x437D44; the press needs
+  it at 1, 0x494839), no blast or other projectile reaches it, and the keys
+  still turn its angles (0x494872), though nothing moves it along them: the
+  sink returns before the state machine (0x435F8E..0x43600C; `sinkStep` in
+  `lib/game/guided.ts`). The engine meets the bodies as the homing missile does
   (`lib/game/bodyTouch.ts`, `bodyMet`).
 - `[exe]` **A blast or another projectile sets it off.** It goes off on
   touching any other projectile, flying or lying, which takes nothing from

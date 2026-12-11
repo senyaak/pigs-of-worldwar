@@ -37,10 +37,14 @@
   douse zeroes its velocity and spin where it touched and takes it out of the
   world; the update then lowers it 32 a frame (16 in this world) for 25
   frames, 800 under the line, through a bed that is the same plane as the
-  surface, and finishes it with no blast and no sound. The same for a round, a
-  lob and the jetpack's pack. `lib/game/waterSink.ts`. `[exe]`
-  weapons/fire/water-one-handler-no-depth.md § And the douse STOPS it,
-  0x4A9EE0, 0x437D3B, 0x435F8E..0x435FF0, 0x4328C9.
+  surface, and finishes it with no blast and no sound. The same for every kind
+  the water puts out — a round (the 15 ROCKET's included), a lob, the
+  jetpack's pack and the 16 GUIDED and 34 HOMING MISSILES: the update's one
+  kind test before the sink belongs to the height clamp above 31766, not to
+  the sink. `lib/game/waterSink.ts`; `touch` in `lib/game/guided.ts` and
+  `lib/game/homing.ts`. `[exe]` weapons/fire/water-one-handler-no-depth.md
+  § And the douse STOPS it, 0x4A9EE0, 0x437D3B, 0x435F8E..0x435FF0, 0x4328C9;
+  weapons/jetpack-doused.md § The pack sinks and is gone, 0x435F6E.
 
 - **A doused round or lob is already 32 under on the douse's own frame.** The
   world step douses it in the contact pump before the object walk updates it,
@@ -55,8 +59,8 @@
   world's busy byte on each of its 25 frames, and both of the beat's waits stay
   while it is up, so the shot is not over, the world is still settling and the
   stage is not still until the last frame has run — for a drowning grenade as
-  for a drowning round. `busy` in `lib/game/bullets.ts`, `live` in
-  `lib/game/lobs.ts`. `[exe]` weapons/fire/water-douse.md § While it sinks,
+  for a drowning round or missile. `busy` in `lib/game/bullets.ts`, `live` in
+  `lib/game/lobs.ts`, `lib/game/guided.ts` and `lib/game/homing.ts`. `[exe]` weapons/fire/water-douse.md § While it sinks,
   0x435F97; turns/aftermath.md § `[0x537FC0]`, 0x495288, 0x49537E.
 
 - **A thrown pig skips off the water when it comes in at 120 or more and not
@@ -74,10 +78,6 @@
   `lib/game/locomotion.ts`. `[exe]` movement/landing.md § The water arm,
   0x470d8a..0x470fc7, 0x470ed1, 0x470edd, 0x470f1d, 0x470f42, 0x470f62..0x470f86,
   0x470fa7..0x470fb9; movement/falling.md, 0x47726c..0x477274.
-
-- `[gap]` **A doused GUIDED or HOMING missile does not sink yet**: it is gone
-  at the water line (`touch` in `lib/game/guided.ts` and `lib/game/homing.ts`).
-  (#583)
 
 - **A dart flies weightless for its first 30 frames, and its life never ends
   it.** 17 MEDIC DART and 18 TRANQUILLISER DART fly a straight line at their
