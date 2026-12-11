@@ -66,6 +66,20 @@
   `turns/notes.md` § The per-SKILL wait; `weapons/fire/press-camera.md`;
   `lib/game/clockHold.ts`, `lib/game/battle/turnEnd.ts`. `[exe]`
 
+- **Nothing counts a pig's uses of a turn.** After a skill that keeps the
+  turn the pig is the player's again: it walks, opens the skill menu, chooses
+  any skill it holds and fires again, as often as it has rounds and time.
+  What stops it is the skill itself: one that ends the turn ends it, and a
+  planted charge empties the hand and shuts the skill menu to the turn's end
+  — 37 TNT and 38 SUPER TNT with their four seconds, and a mine from the
+  second of the turn on, whose wait is forced to the same four seconds.
+  Standing in the water the pig can neither fire nor open the menu
+  ([water.md](water.md)). `turns/kept-turn.md` § FIRE again (0x493E40..0x493E9C),
+  § The skill menu opens again (0x492A36) and § `[game+0x519]` (0x494627);
+  `turns/mine-four-seconds.md` § The time test beside it (0x4942E6..0x494359).
+  `lib/game/battle/firing.ts`, `menuShut` in `lib/game/battle/view.ts`;
+  `unit/keptTurnLimits.spec.ts`. `[exe]`
+
 - **The beats wait fifteen quiet frames, 0.6 s.** The end of a turn, the
   aftermath of a blow and a dead pig's wait before its dying all hold until
   everything has been still for fifteen frames; anything that moves again

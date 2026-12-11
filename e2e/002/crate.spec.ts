@@ -197,8 +197,9 @@ test('a finite crate STACKS onto the kit, and spending takes one off', async ({ 
   expect(await chooseSkill(page, TNT)).toBe(true)
 
   // The charge goes down on the clip's own frame and the round with it. ONE
-  // plant is all a turn allows — TNT keeps the turn but takes its one blow
-  // (lib/game/battle.ts, `struck`) — so what the app can show is the slot going
+  // plant is all a turn allows — TNT keeps the turn, but the plant empties the
+  // hand (lib/game/attack.ts) and its wait shuts the skill menu
+  // (lib/game/battle/view.ts, `menuShut`) — so what the app can show is the slot going
   // DOWN by one. That a slot reaching zero is DROPPED rather than kept at
   // nothing is `spend`'s own arithmetic and is pinned where it lives, in
   // `unit/inventory.spec.ts`.

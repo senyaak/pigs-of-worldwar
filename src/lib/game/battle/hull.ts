@@ -149,8 +149,8 @@ export const driveHull = (
       emit
     )
     // **RUNNING SOMEBODY OVER IS AN ATTACK.** Play: "если наехать на когото
-    // — будет урон и конец хода — считается атакой." So it spends the
-    // turn's one blow and ends the turn, exactly as firing a weapon does —
+    // — будет урон и конец хода — считается атакой." So it ends the turn,
+    // exactly as firing a weapon does —
     // and it needs saying here because nothing else about it goes through
     // `attack.ts`: there is no skill in hand, no `used` answer, and the
     // ladder never runs. Twenty points arrive from the hull instead.
@@ -160,9 +160,6 @@ export const driveHull = (
     // driving them all across the map in one go." A group, in one go — so
     // the first pickup cannot be the end of the turn. Only the knock is a
     // blow. `[play]` + `[manual]`.
-    if (ramWasAttack(over)) {
-      state.struck = true
-      state.spent = true
-    }
+    if (ramWasAttack(over)) state.spent = true
   }
 }
