@@ -29,19 +29,7 @@ export const payScriptStep = (core: BattleCore): void => {
 
 /** The beat after a blow, while it runs; true while it has the frame. */
 export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boolean => {
-  const {
-    anim,
-    shots,
-    grenades,
-    swings,
-    effects,
-    numbers,
-    corpses,
-    airDrops,
-    emit,
-    attack,
-    state
-  } = core
+  const { anim, grenades, swings, corpses, airDrops, emit, attack, state } = core
   // …but nothing is answered at all while the blow is being shown. The jump
   // key is the exception, and it is the same exception the level's opening
   // drop makes: it cuts the canopy and brings the crate down now.
@@ -67,12 +55,14 @@ export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boo
     else attack.swallow()
     // The world keeps going — the crate has to reach the ground for the wait
     // to end, and the smoke off the thing that broke is what is being
-    // watched.
-    effects.update(delta)
-    shots.update(delta)
-    grenades.update(delta)
-    airDrops.update(delta)
-    numbers.update(delta)
+    // watched — but it is the ENGINE's step that moves it, once a step, in
+    // this beat as in every other (lib/game/engine.ts `step`). The exe's
+    // driver runs the world step once per logic step whatever the mode
+    // (`scale/frame-rate.md`, 0x47FBD4), and that walk updates each object
+    // once (`objects/inside-update.md`, 0x4A8930). Stepping the effects, the
+    // shots, the lobs, the air drops and the numbers here as well ran them
+    // at twice their speed for as long as the beat lasted (#281,
+    // unit/beatSingleStep.spec.ts).
     // …AND THE BLOW ITSELF. The wait used to freeze the pig and put IDLE on
     // it on the very frame the blow connected, which cut off the animation it
     // was gating everything else on: a bayonet strikes on frames 11-14 of a
