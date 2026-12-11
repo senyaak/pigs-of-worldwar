@@ -4,6 +4,7 @@
 // every view hangs its own part off it.
 
 import type { Pig } from '../../../lib/game/game'
+import type { Pig as SquadPig } from '../../../lib/game/roster'
 import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
 import type { Film } from '../../../lib/game/films'
@@ -567,10 +568,11 @@ declare global {
         close(): void
       }
       /** THE DEBRIEF of a won mission at `position`, put up directly with
-       * `earned` points picked up (ui/debrief.ts); `paint` draws it at once
-       * with the tokens at `angle`, or without them; `close` goes to the menu. */
+       * `earned` points picked up and slot `i` of class `ranks[i]` (a GRUNT
+       * where it gives none) (ui/debrief.ts); `paint` draws it at once with
+       * the tokens at `angle`, or without them; `close` goes to the menu. */
       debrief?: {
-        open(position: number, earned: number): Promise<void>
+        open(position: number, earned: number, ranks: readonly SquadPig['rank'][]): Promise<void>
         paint(angle: number, tokens: boolean): void
         close(): void
       }

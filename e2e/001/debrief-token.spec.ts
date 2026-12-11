@@ -24,7 +24,7 @@ type Box = { left: number; top: number; right: number; bottom: number }
 type Pixel = { x: number; y: number; under: number[]; over: number[] }
 /** The page's debug surface, as far as this spec reaches into it (input/pow.ts). */
 type Pow = {
-  debrief?: { open(position: number, earned: number): Promise<void>; paint(angle: number, tokens: boolean): void; close(): void }
+  debrief?: { open(position: number, earned: number, ranks: number[]): Promise<void>; paint(angle: number, tokens: boolean): void; close(): void }
 }
 
 /** The model's corners, as the file has them. */
@@ -147,7 +147,7 @@ async function painted(
 test('the tokens stand where the exe projects them, about 53 px tall', async ({ app }) => {
   const { page } = app
   await page.evaluate(
-    (position) => (window as unknown as { pow: Pow }).pow.debrief?.open(position, 2),
+    (position) => (window as unknown as { pow: Pow }).pow.debrief?.open(position, 2, []),
     TWO_BONUSES
   )
   await expect(page.locator('#debrief')).toBeVisible()
@@ -194,7 +194,7 @@ test('an unearned special token is see-through, its colours unchanged', async ({
   const open = (earned: number): Promise<void> =>
     page.evaluate(
       ({ position, earned }) =>
-        (window as unknown as { pow: Pow }).pow.debrief?.open(position, earned),
+        (window as unknown as { pow: Pow }).pow.debrief?.open(position, earned, []),
       { position: ONE_BONUS, earned }
     )
   const angle = 0x300

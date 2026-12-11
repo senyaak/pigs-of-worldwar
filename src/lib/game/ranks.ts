@@ -74,6 +74,71 @@ export function stepOf(rank: number): number {
 }
 
 /**
+ * The debrief's badge pictures, numbered as the page loads them into its
+ * picture array (`debrief/notes.md` § The art): the six career badges, then
+ * the two pips.
+ */
+export enum DebriefPicture {
+  Heavy = 0,
+  Sniper = 1,
+  Engineer = 2,
+  Medic = 3,
+  Commando = 4,
+  Legend = 5,
+  Pip1 = 6,
+  Pip2 = 7
+}
+
+/** A row of the debrief's table: the picture, and the second picture or pip;
+ * null where the exe has −1, nothing drawn. */
+type DebriefRow = readonly [DebriefPicture | null, DebriefPicture | null]
+
+const P = DebriefPicture
+
+/**
+ * What the DEBRIEF pins on a class: the page has a table of its own at
+ * **0x4D35C8** (`debrief/notes.md` in the disasm repo), seventeen rows of two
+ * dwords — the picture, then a second picture or a pip, −1 for none — and
+ * does not read 0x4D29C0 (0x484A45, 0x484A55).
+ *
+ * Rows 0..15 pin what `careerOf`/`stepOf` say; row 16 is the legend TWICE
+ * (0x4D3648: 5, 5), so class 16 wears two medals here and one everywhere else.
+ */
+const DEBRIEF_TABLE: readonly DebriefRow[] = [
+  [null, null], //          0  GRUNT — bare
+  [P.Heavy, null], //       1  GUNNER
+  [P.Heavy, P.Pip1], //     2  BOMBARDIER
+  [P.Heavy, P.Pip2], //     3  PYROTECH
+  [P.Commando, null], //    4  COMMANDO
+  [P.Engineer, null], //    5  SAPPER
+  [P.Engineer, P.Pip1], //  6  ENGINEER
+  [P.Engineer, P.Pip2], //  7  SABOTEUR
+  [P.Sniper, null], //      8  SCOUT
+  [P.Sniper, P.Pip1], //    9  SNIPER
+  [P.Sniper, P.Pip2], //    10 SPY
+  [P.Medic, null], //       11 ORDERLY
+  [P.Medic, P.Pip1], //     12 MEDIC
+  [P.Medic, P.Pip2], //     13 SURGEON
+  [P.Legend, null], //      14 HERO
+  [P.Legend, null], //      15
+  [P.Legend, P.Legend] //   16
+]
+
+/**
+ * The debrief's pictures for a class: none, one, or two — the second drawn
+ * beside the first, straddling the same centre (0x484AAA..0x484B38). A class
+ * outside 0..16 reads row 0, the GRUNT's nothing: the page takes the class
+ * through 0x450810, which answers 0 for anything below 0 or past 16
+ * (0x450817..0x450820).
+ */
+export function debriefBadgeOf(rank: number): readonly DebriefPicture[] {
+  const row = rank >= 0 && rank < DEBRIEF_TABLE.length ? DEBRIEF_TABLE[rank] : DEBRIEF_TABLE[0]
+  const [first, second] = row
+  if (first === null) return []
+  return second === null ? [first] : [first, second]
+}
+
+/**
  * Class → its TIER, the rung of the career ladder: a GRUNT 0, the three rungs
  * of each career 1, 2 and 3, COMMANDO 4, the three heroes 5, 6 and 7. The
  * byte table at **0x4C2F10**, which the computer's aim error reads for the
