@@ -29,7 +29,6 @@
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { clampToWorld, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
-import { GRUNT_WALK_GRANT } from './walkGrant'
 import type { WalkGrant } from './walkGrant'
 
 /**
@@ -57,7 +56,7 @@ export const WALK_REQUEST = 64
  * Health is absolute, not a fraction: the bands bite at 25 and 10 points
  * whatever the pig started with (lib/game/locomotion.ts, `WOUND_SPEED`).
  * Nothing stands over that distance: the frame's step is the exe's, and so
- * is everything taken off it — `LOOK_AHEAD`, the running jump, the fall's
+ * is everything taken off it — `lookAhead`, the running jump, the fall's
  * 1.5 (`movement/walk-speed.md`).
  */
 export const walkSpeed = (grant: WalkGrant): number =>
@@ -89,7 +88,7 @@ export const STEP_DOWN = fromExeY(32)
  * DIAL. The exe starts a fall when the step's endpoint finds no ground
  * within 32 below the feet (`TryMove` step 6, movement/notes.md); naively
  * converted to this engine's halved heights that is a slope test at 17.1°,
- * and the first build compared terrain a whole LOOK_AHEAD out instead of a
+ * and the first build compared terrain a whole look-ahead out instead of a
  * stride, which pushed it to 13.0° — under CAMP's own median slope of 14°,
  * so most descents were a stutter of launches ("спускаюсь с горки —
  * стукаюсь: падаю - иду - падаю - иду"). And there is no natural line to
@@ -108,12 +107,15 @@ export const WALK_OFF_GRADE = Math.tan((60 * Math.PI) / 180)
 
 /**
  * How far ahead the ground is checked for an edge: one of the original's
- * walking steps. Its `TryMove` runs once a logic frame and moves `nDist`, so
- * the check and the step were the same distance; ours must not shrink with
- * the frame rate. A GRUNT's step: the reach does not follow the pig's own
- * grant yet.
+ * walking steps, the pig's OWN. Its `TryMove` takes the candidate spot one
+ * `nDist` along the heading (step 1, 0x478E12..0x478E69) and drops the feet
+ * looking for ground there (step 6, 0x47956F; movement/step.md), and `nDist`
+ * is the request scaled by the pig's grant (0x46AD0D, `walkSpeed`), so the
+ * check and the step were the same distance: 52 for a grunt's 13, 56 for a
+ * 14, 60 for a 15. Ours must not shrink with the frame rate, so it is the
+ * step of a whole logic frame.
  */
-export const LOOK_AHEAD = walkSpeed(GRUNT_WALK_GRANT) * FRAME_SECONDS
+export const lookAhead = (grant: WalkGrant): number => walkSpeed(grant) * FRAME_SECONDS
 /** A fall keeps this much of the walking speed horizontally
  * (exe `|nDist| * 3 / 2`). */
 export const FALL_SPEED_FACTOR = 1.5
@@ -142,6 +144,9 @@ export function step(
   z: number,
   heading: number,
   distance: number,
+  /** The pig's walk grant (lib/game/walkGrant.ts): how far ahead the edge is
+   * looked for (`lookAhead`). */
+  grant: WalkGrant,
   /**
    * Whether something OTHER than the landscape holds a pig up at (x, z) — a
    * bridge deck or a ramp (lib/game/obstacles.ts). The look-ahead below is the
@@ -182,7 +187,7 @@ export function step(
   // within ONE probe, which walked ground never does and a cliff wall always
   // does — still a whole walking step out, so a running pig still leaves
   // from the lip.
-  const reach = Math.max(Math.abs(distance), LOOK_AHEAD)
+  const reach = Math.max(Math.abs(distance), lookAhead(grant))
   const dirX = Math.sin(heading) * Math.sign(distance)
   const dirZ = Math.cos(heading) * Math.sign(distance)
   if (!query.isWater(toX, toZ)) {

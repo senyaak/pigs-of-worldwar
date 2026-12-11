@@ -158,7 +158,8 @@ export function createBattleSound(
    * controller the acting pig has:
    *
    * - **anybody else's pig SPEAKS**, a line its own health picks out of
-   *   category 01 (audio/pigVoice.ts);
+   *   category 01 (audio/pigVoice.ts), at half volume from inside a vehicle
+   *   or a building (0x47255B, audio/pigNoise.ts);
    * - **your own pig only GRUNTS** — P_HMMM, no words — and the side's MUSIC
    *   steps instead, which is the one place a level's track is asked for
    *   (0x491240, audio/music.ts).
@@ -178,7 +179,7 @@ export function createBattleSound(
       turnBegan: (turn) => {
         const { pig, player, computer, health, voice: who } = turn
         const noise = turnNoise(turn)
-        if (noise.speaks) voice.turn(pig, who, health, tongue(player))
+        if (noise.speaks) voice.turn(pig, who, health, noise.volume, tongue(player))
         else cue(noise.cue)
         if (computer) return
         // The side's set is its nation's SKIN — read 2026-08-24

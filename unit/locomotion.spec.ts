@@ -39,7 +39,7 @@ import {
   updateLocomotion
 } from '../src/lib/game/locomotion'
 import type { Intent, LocomotionState } from '../src/lib/game/locomotion'
-import { LOOK_AHEAD, WALK_REQUEST, walkBackSpeed, walkSpeed } from '../src/lib/game/movement'
+import { WALK_REQUEST, lookAhead, walkBackSpeed, walkSpeed } from '../src/lib/game/movement'
 import { createAnim } from '../src/lib/game/anim'
 import { Effort } from '../src/lib/game/exertion'
 import { Game } from '../src/lib/game/game'
@@ -157,9 +157,13 @@ test('the walking speeds are the exe’s: 52 units a frame, half that back', { t
 // R2 (#388): what hangs off the stride is taken off the exe's own step, with
 // no scaled copy of it anywhere.
 test('what hangs off the stride is the exe’s step: look-ahead, running jump, fall', { tag: '@nodata' }, () => {
-  // exe: movement/step.md, step 6 (0x47956f) — the ground is tested one `nDist`
-  // on, and a grunt's `nDist` is 52 (movement/walk-speed.md, 0x46ad0d)
-  expect(LOOK_AHEAD).toBeCloseTo(52, 6)
+  // exe: movement/step.md, steps 1 and 6 (0x478e12..0x478e69, 0x47956f) — the
+  // ground is tested one `nDist` on, and `nDist` is 64 × grant / 16
+  // (movement/walk-speed.md, 0x46ad0d): a grunt's 13 is 52, a 14 is 56, a 15 is 60
+  // (R1, #348; the grants are skills/class-records.md's)
+  expect(lookAhead(13)).toBeCloseTo(52, 6)
+  expect(lookAhead(14)).toBeCloseTo(56, 6)
+  expect(lookAhead(15)).toBeCloseTo(60, 6)
   const flat = terrain(() => 0)
   const runUp = createLocomotion(flat, 0, 0, NORTH)
   updateLocomotion(runUp, flat, { walk: 1, turn: 0, jump: true }, FRAME_SECONDS)
