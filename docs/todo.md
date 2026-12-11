@@ -54,7 +54,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [objectives-machine.md](todo/objectives-machine.md) — how a drop point's crate is shown, carriers that cannot finish yet
 - [projectile-mark-doused-lob.md](todo/projectile-mark-doused-lob.md) — a doused lob keeps its countdown, frozen, sinking with it for 24 steps
 - [sergeant-medals.md](todo/sergeant-medals.md) — the medal tally's way to the debrief, the ceremony after a mission (file 22) and the 02/04 goad gap
-- [sound-bank-unwired.md](todo/sound-bank-unwired.md) — the hand machine gun's report, the night ambience
+- [sound-bank-unwired.md](todo/sound-bank-unwired.md) — the night ambience
 - [water-skip-disagreements.md](todo/water-skip-disagreements.md) — the kick on total speed
 
 ## Read — not read in the exe yet

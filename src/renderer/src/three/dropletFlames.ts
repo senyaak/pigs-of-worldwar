@@ -17,6 +17,7 @@
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
+import { setByteColour } from './byteColour'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { advanceDropletFlame, beginDropletFlame, dropletFlameSpent } from '../../../lib/game/dropletFlame'
 import type { DropletFlame } from '../../../lib/game/dropletFlame'
@@ -91,7 +92,7 @@ export function createDropletFlames(root: THREE.Object3D): DropletFlames {
           sprite.visible = true
           sprite.position.set(shown.x, shown.y, shown.z)
           sprite.scale.setScalar(shown.width)
-          sprite.material.color.setRGB(...shown.colour)
+          setByteColour(sprite.material.color, shown.colour)
           sprite.material.opacity = shown.opacity
           drawn.push({ at: { x: shown.x, y: shown.y, z: shown.z }, age: one.age, width: shown.width, colour: shown.colour })
         }

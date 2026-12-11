@@ -1,4 +1,4 @@
-# P2. THE SOUND BANK, IDENTIFIED BY EAR — 2026-08-21: one report and the night ambience left
+# P2. THE SOUND BANK, IDENTIFIED BY EAR — 2026-08-21: the night ambience left
 
 Ninety-nine entries and the exe names them by NUMBER, so what a file IS was
 always a guess from its name. Play walked all thirty-seven that are neither a
@@ -34,11 +34,6 @@ a shortlist. `pow.sfx.set('fuseTimer', 'NAME')` rebinds a moment live.
 
 ## What is still open
 
-- **The hand 9 MACHINE GUN's report.** Its arm plays index 0x27, `L_MGUN`, at
-  100/100 (0x47A5BD, `weapons/fire/burst.md`); until it is wired its rounds
-  borrow the rifle's report. Issue #283. Every other weapon report is in
-  `BARREL_SOUND` (the PILLBOX's 45 already plays the same `L_MGUN`, at
-  pitch 85).
 - **Two loose ends the bank sweep turned up**: `Audio/AMB_1N.wav` and
   `AMB_2N.wav` — the NIGHT ambience pair — are indexed by nothing, because
   `sfxnight.srl` is byte-identical to `sfxday.srl` and names the DAY pair. And
