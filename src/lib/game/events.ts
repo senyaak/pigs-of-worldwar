@@ -119,6 +119,11 @@ export type BattleEvent =
    * `weapons/fire/throw-sounds.md`; lib/game/heave.ts, lib/game/doorRows.ts).
    * `at` is the snout on a cold map, the body's middle otherwise. */
   | { kind: 'exerted'; pig: PigId; at: Point }
+  /** A WINDED pig panted: clip event 25 with its fatigue over 201, 48
+   * `P_BREAT2` at `volume` (half the fatigue over 200, up to 40) and `pitch`
+   * (97..104, off the battle's stream), at the body (0x473CE1,
+   * `anim/audio-events.md`; lib/game/panting.ts). */
+  | { kind: 'panted'; pig: PigId; volume: number; pitch: number; at: Point }
   /** A pig SNORTED, going through a door: clip 7's event 16, 88 `P_SNORT2`
    * played where the snout's emitter put it (0x473999 → 0x473DEB,
    * `anim/moment-sounds.md` § Going in and coming out; lib/game/doorRows.ts). */
@@ -302,9 +307,9 @@ export type BattleEvent =
   /** Key-frame event 43, where the exe rolls a coin and FARTS (0x474432:
    * P_FART1-3 half the time, anim/audio-events.md): the DISGUISE gesture's
    * clip 81 at phase 2310 (lib/game/hide.ts), and the doorway's clip 7 at
-   * phase 1800 (lib/game/doorRows.ts). Clip 81's other keyframe, a winded
-   * breath at phase 1078, is gated on a fatigue counter this engine does not
-   * read yet (#43), so a fresh pig's is silent there — as it is in the exe. */
+   * phase 1800 (lib/game/doorRows.ts). Clip 81's other keyframe, event 25 at
+   * phase 1078, is the winded pant, silent for a fresh pig (`panted`,
+   * lib/game/panting.ts). */
   | { kind: 'strained'; pig: PigId }
   /** This pig took the DISGUISE — it stops being drawn and a decoy prop
    * stands where it does (lib/game/hide.ts). */

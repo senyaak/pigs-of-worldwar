@@ -1,4 +1,4 @@
-# The pigs' own lines: the attack's, the press's mutter, and the poisoned pig's noise
+# The pigs' own lines: the attack's, the press's mutter, the poisoned pig's noise and the winded pig's pant
 
 What a pig SAYS when it attacks — not the sergeant, the pig itself, in its own
 voice and its side's tongue. The file-name builder, the voices and the turn
@@ -142,3 +142,25 @@ and death lines are written up where they are built,
   comes first. `[exe]` `anim/faces.md`, 0x46F881, 0x46F920, 0x46f854. Code:
   `pigNoise.ts` (`deathNoise`), off the `dying` event's `poisoned`. Spec:
   `unit/pigVoice.spec.ts`, `unit/corpses.spec.ts`.
+
+## A winded pig pants
+
+- `[exe]` **Over 201 on its exertion counter, a pig pants on its clips'
+  event-25 frames.** Key-frame event 25's arm reads the counter
+  ([movement.md](movement.md), `lib/game/exertion.ts`) and at 201 or less
+  does nothing; above, it plays 48 `P_BREAT2` at a volume of half the counter
+  over 200, capped at 40 — 20 at 240, 40 from 280 — and a pitch of 97 plus a
+  random 0..7, at the pig. `anim/audio-events.md`, 0x473CE1 (the gate
+  0x473CE7, the cap 0x473CFE, the sound 0x473D31). The rows that carry it,
+  counted the way the exe counts them (`anim/clip-event-sounds.js 25`): the
+  run cycle 0 at frame 5 of 17, the blade's draw 18 at 14 of 21, STANDING 1
+  27 at 11.9 of 36, FLASH-HEART 30 at 5 of 69 and the disguise's gesture 81
+  at 13.9 of 53. So a pig running from rest starts panting after some 200
+  frames of it, once a lap of the run cycle, louder and louder until 280.
+  The random draw is the battle's own stream, taken only past the gate.
+  Code: `src/lib/game/panting.ts`, the `panted` event, the cue `pant` in
+  `src/renderer/src/audio/battle.ts`. Spec: `unit/panting.spec.ts`.
+- `[gap]` **Its twin, event 26, is not built**: the same gate and volume,
+  with the snout's emitter first and 47 `P_BREAT1` at a pitch of 95..110
+  (`anim/clip-event-sounds.md`, 0x473D4A), on clips 0, 18, 27 and 30 and
+  seven more.
