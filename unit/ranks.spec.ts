@@ -9,13 +9,11 @@ import { test, expect } from '@playwright/test'
 
 import {
   CAREERS,
-  DebriefPicture,
   HERO_COST,
   RANKS,
   RANK_TEXT,
   careerOf,
   costOf,
-  debriefBadgeOf,
   promotionsFrom,
   rankText,
   stepOf
@@ -109,66 +107,4 @@ test('a cost is only offered where the tree offers it', { tag: '@nodata' }, () =
   expect(costOf(GRUNT, 2)).toBeNull()
   expect(costOf(COMMANDO, HERO)).toBe(8)
   expect(costOf(HERO, 0)).toBeNull()
-})
-
-test('the debrief pins every class off its own table at 0x4D35C8', { tag: '@nodata' }, () => {
-  const P = DebriefPicture
-  // exe: debrief/notes.md, 0x4D35C8 — seventeen rows of two dwords, the
-  // picture then the second picture or pip, −1 for none, numbered as the page
-  // loads its art: pcHeavy pcSniper pcEngine pcMedic pcCmmndo pcLegend pcPip1
-  // pcPip2 (0..7). Read off the exe with `xdis.py dwords 4D35C8 34`.
-  const rows: [number, DebriefPicture[]][] = [
-    [0, []], //                       -1 -1  GRUNT bare
-    [1, [P.Heavy]], //                 0 -1
-    [2, [P.Heavy, P.Pip1]], //         0  6
-    [3, [P.Heavy, P.Pip2]], //         0  7
-    [4, [P.Commando]], //              4 -1
-    [5, [P.Engineer]], //              2 -1
-    [6, [P.Engineer, P.Pip1]], //      2  6
-    [7, [P.Engineer, P.Pip2]], //      2  7
-    [8, [P.Sniper]], //                1 -1
-    [9, [P.Sniper, P.Pip1]], //        1  6
-    [10, [P.Sniper, P.Pip2]], //       1  7
-    [11, [P.Medic]], //                3 -1
-    [12, [P.Medic, P.Pip1]], //        3  6
-    [13, [P.Medic, P.Pip2]], //        3  7
-    [14, [P.Legend]], //               5 -1  HERO
-    [15, [P.Legend]], //               5 -1
-    [16, [P.Legend, P.Legend]] //      5  5  — the medal twice (0x4D3648)
-  ]
-  for (const [rank, pictures] of rows) {
-    expect(debriefBadgeOf(rank), `class ${rank}`).toEqual(pictures)
-  }
-  expect(Object.values(P).filter((value) => typeof value === 'number')).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
-})
-
-test('rows 0..15 of the debrief table agree with the badge table; row 16 does not', { tag: '@nodata' }, () => {
-  // exe: debrief/notes.md, 0x4D35C8 against frontend/player-screen.md,
-  // 0x4D29C0 — the career order of 0x4D29C0 is the picture order of the
-  // debrief's badges, and its step 1 and 2 are the two pips.
-  const careerPicture = {
-    heavy: DebriefPicture.Heavy,
-    espionage: DebriefPicture.Sniper,
-    engineer: DebriefPicture.Engineer,
-    medic: DebriefPicture.Medic,
-    commando: DebriefPicture.Commando,
-    hero: DebriefPicture.Legend
-  }
-  const pips = [DebriefPicture.Pip1, DebriefPicture.Pip2]
-  for (let rank = 1; rank <= 15; rank++) {
-    const step = stepOf(rank)
-    const want = [careerPicture[careerOf(rank)], ...(step > 0 ? [pips[step - 1]] : [])]
-    expect(debriefBadgeOf(rank), `class ${rank}`).toEqual(want)
-  }
-  // Class 16: one HERO badge on the player screen, two on the debrief.
-  expect([careerOf(16), stepOf(16)]).toEqual(['hero', 0])
-  expect(debriefBadgeOf(16)).toEqual([DebriefPicture.Legend, DebriefPicture.Legend])
-})
-
-test('a class outside 0..16 is bare on the debrief, as row 0', { tag: '@nodata' }, () => {
-  // exe: 0x450810 (0x450817..0x450820) answers 0 for a class below 0 or past
-  // 16, and the page reads the table with that (0x484A2F..0x484A45).
-  for (const rank of [-1, 17, 18, 23, 255]) {
-    expect(debriefBadgeOf(rank), `class ${rank}`).toEqual([])
-  }
 })

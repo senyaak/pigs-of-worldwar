@@ -40,7 +40,7 @@ import type { Pig } from '../../../lib/game/roster'
 import type { SaveGame } from '../../../lib/game/save'
 import { paysPoints, survivalBonus } from '../../../lib/game/save'
 import { bonusPoints, fieldedAt } from '../../../lib/game/missions'
-import { DebriefPicture, debriefBadgeOf } from '../../../lib/game/ranks'
+import { careerOf, stepOf } from '../../../lib/game/ranks'
 import { reportFailure } from '../failures/report'
 
 /** gtext: the page's own words — the same ids the exe prints (0x484B90 on). */
@@ -56,18 +56,16 @@ const FACES = Array.from({ length: 9 }, (_, i) => `Facepc${i + 1}`)
 const WOUNDED = Array.from({ length: 9 }, (_, i) => `facepcw${i + 1}`)
 const RIP = 'r_i_p'
 
-/** The badge pictures — the six career badges and the two pips — by the
- * number the page's own table gives them (`debriefBadgeOf`, lib/game/ranks.ts). */
-const BADGES: Record<DebriefPicture, string> = {
-  [DebriefPicture.Heavy]: 'pcHeavy',
-  [DebriefPicture.Sniper]: 'pcSniper',
-  [DebriefPicture.Engineer]: 'pcEngine',
-  [DebriefPicture.Medic]: 'pcMedic',
-  [DebriefPicture.Commando]: 'pcCmmndo',
-  [DebriefPicture.Legend]: 'pcLegend',
-  [DebriefPicture.Pip1]: 'pcPip1',
-  [DebriefPicture.Pip2]: 'pcPip2'
+/** The class badges, by career, and the two pips a step wears. */
+const BADGE: Record<string, string> = {
+  heavy: 'pcHeavy',
+  espionage: 'pcSniper',
+  engineer: 'pcEngine',
+  medic: 'pcMedic',
+  commando: 'pcCmmndo',
+  hero: 'pcLegend'
 }
+const PIPS = ['pcPip1', 'pcPip2']
 
 /** The uniforms in FILE order — which is SKIN order, so `skinOf` picks one
  * (lib/game/nations.ts). */
@@ -76,7 +74,7 @@ const UNIFORMS = ['unifeng', 'unifusa', 'uniffren', 'unifgerm', 'unifruss', 'uni
 const DEBRIEF_ART = [
   'Pigbkpc1', 'Pigbkpc2',
   ...FACES, ...WOUNDED, RIP,
-  ...Object.values(BADGES),
+  ...Object.values(BADGE), ...PIPS,
   ...UNIFORMS
 ]
 
@@ -307,21 +305,23 @@ export function initDebrief(handlers: {
       }
       write(context, smallFont, pig.name, layout.rows.name.x, nameTop)
 
-      // The class's pictures out of the page's own table (0x4D35C8): none,
-      // one centred, or a pair straddling the same centre — the first at
-      // x − ¾ of its width, the second at x − ¼ of its own (0x484A81,
-      // 0x484AF7, 0x484B25). The second is a pip, or for class 16 the legend
-      // again.
-      const pictures = debriefBadgeOf(pig.rank).map((picture) => sprites.get(BADGES[picture]))
-      const badgeY = nameTop + layout.rows.badge.drop
-      const badgeX = layout.rows.badge.x
-      if (pictures.length === 1) {
-        const [badge] = pictures
-        context.drawImage(badge.image, Math.round(badgeX - badge.width / 2), badgeY)
-      } else if (pictures.length === 2) {
-        const [first, second] = pictures
-        context.drawImage(first.image, Math.round(badgeX - (3 * first.width) / 4), badgeY)
-        context.drawImage(second.image, Math.round(badgeX - second.width / 4), badgeY)
+      // The badge, or the badge-and-pip pair straddling the same centre
+      // (0x484A81/0x484AF7). A GRUNT wears none.
+      if (pig.rank !== 0) {
+        const badge = sprites.get(BADGE[careerOf(pig.rank)] ?? 'pcHeavy')
+        const badgeY = nameTop + layout.rows.badge.drop
+        const step = stepOf(pig.rank)
+        if (step > 0) {
+          const pip = sprites.get(PIPS[step - 1] ?? PIPS[0])
+          context.drawImage(
+            badge.image,
+            Math.round(layout.rows.badge.x - (3 * badge.width) / 4),
+            badgeY
+          )
+          context.drawImage(pip.image, Math.round(layout.rows.badge.x - pip.width / 4), badgeY)
+        } else {
+          context.drawImage(badge.image, Math.round(layout.rows.badge.x - badge.width / 2), badgeY)
+        }
       }
     })
 
@@ -399,7 +399,7 @@ export function initDebrief(handlers: {
           // The badges and pips ship on a BLACK field, not magenta — punched
           // on black, or a medic's little cross drowns in a 52×24 black
           // plate (play, mission 2: "иконка медика имеет чёрный фон").
-          loadDebriefSprites(DEBRIEF_ART, Object.values(BADGES)),
+          loadDebriefSprites(DEBRIEF_ART, [...Object.values(BADGE), ...PIPS]),
           loadFont('BIG'),
           loadFont('GameChars'),
           window.api.loadGameText('gtext')

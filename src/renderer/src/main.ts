@@ -1135,15 +1135,12 @@ if (window.pow) {
     close: () => show('menu')
   }
   // The DEBRIEF of a WON mission at any position, put up directly — a spec
-  // LOADS its state (docs/testing.md) — with the squad all standing, of the
-  // classes `ranks` gives slot by slot, and `earned` points picked up; `paint`
-  // draws it at a chosen angle, with the tokens or without, for a spec to read
-  // the canvas between the two.
+  // LOADS its state (docs/testing.md) — with the squad all standing and
+  // `earned` points picked up; `paint` draws it at a chosen angle, with the
+  // tokens or without, for a spec to read the canvas between the two.
   window.pow.debrief = {
-    open: async (position, earned, ranks) => {
-      const squad = newSquad(Array.from({ length: SQUAD_SIZE }, (_, at) => `PIG ${at + 1}`), []).map(
-        (pig, at) => ({ ...pig, rank: ranks[at] ?? pig.rank })
-      )
+    open: async (position, earned) => {
+      const squad = newSquad(Array.from({ length: SQUAD_SIZE }, (_, at) => `PIG ${at + 1}`), [])
       const save = { ...newGame('DEBRIEF', 0, squad, new Date().toISOString()), position }
       debrief.show(true, save, earned)
       show('debrief')
