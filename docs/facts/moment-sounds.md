@@ -109,3 +109,11 @@ the pitch percentages of nominal. The corpse's own noises are
   alike (`lib/game/dropIn.ts`, `lib/game/jetpack.ts`); `audio/battleAudio.ts`
   plays `land` and `scuffCues` at `LAND_SCUFF_VOLUME`, or `chuteSplash`
   (`audio/battle.ts`). Spec `unit/parachuteSounds.spec.ts` (R3).
+- `[gap]` **The get-up's coin-flip fart.** The dry landing's clip 10
+  (`SetAnim(0x0A, 0, 1, 1)` at 0x4717F5) has one row, event 43 at frame 8
+  of 11 (phase 2976), whose arm 0x474432 plays one of `P_FART1..3` half the
+  time (`anim/moment-sounds.md` § …and the ground's cut is the landing,
+  `anim/clip-event-sounds.js`). Clip 10 is every landing's get-up (0x470944),
+  so every jump landing owes it too. The remake rolls that coin for clip 81
+  alone (`strained`, `lib/game/hide.ts`), so no get-up farts yet:
+  [#1098](https://github.com/senyaak/pigs-of-worldwar/issues/1098).
