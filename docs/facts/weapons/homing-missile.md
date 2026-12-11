@@ -84,7 +84,10 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   a crate. Both contact handlers ask only the row's a2 of 4 — the
   landscape's at 0x437F37, the object's at 0x438481 — with no test of the
   state (`weapons/missiles.md` § Meeting the ground, a body or a blast). Into
-  water it goes out without a burst (0x437CC2). The engine tests the map's
+  water it goes out without a burst (0x437CC2): it stops where it touched and
+  sinks, 32 a frame for 25 frames, then is gone, and no blast or other
+  projectile reaches it while it sinks ([../water.md](../water.md); 0x437D3B).
+  The engine tests the map's
   boxes and the crates at its centre and a pig by the missile's own box of
   64, turned to its flight ([shell-contacts.md](shell-contacts.md)), along
   the frame's move in `LOB_STEP` pieces (`lib/game/bodyTouch.ts`,
