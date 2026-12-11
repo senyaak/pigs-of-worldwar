@@ -823,6 +823,11 @@ export function exposeBattleDebug(parts: DebugParts): void {
           height: parts.canvas.height
         }
       },
+      placeProp: (id, at) => {
+        const mesh = props.meshOf(id)
+        if (mesh === null) throw new Error(`no record ${id} is drawn`)
+        mesh.position.set(at.x, at.y, at.z)
+      },
       pixelsFrom: (eye, at, spots, without = []) => {
         // Left out of this one drawing, and put back as they were.
         const hidden = without.flatMap((id) => {

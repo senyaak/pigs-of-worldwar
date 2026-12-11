@@ -67,17 +67,22 @@ test('R2 (#353) a fragment is cut under alpha 8 of 255 and a see-through texture
     const leaf = textureMaterial(texture(true), lit)
     expect(leaf.alphaTest).toBe(8 / 255)
     // exe: dll 0x10004831 ALPHABLENDENABLE 1, factors the device's start-up
-    // SRCALPHA / INVSRCALPHA (0x100063E6, 0x100063F5): three's normal blending.
-    expect(leaf.transparent).toBe(true)
-    expect(leaf.blending).toBe(THREE.NormalBlending)
+    // SRCALPHA / INVSRCALPHA (0x100063E6, 0x100063F5): three's normal blending,
+    // written out so it holds in the opaque pass (three/drawOrder.ts).
+    expect(leaf.transparent).toBe(false)
+    expect(leaf.blending).toBe(THREE.CustomBlending)
+    expect(leaf.blendEquation).toBe(THREE.AddEquation)
+    expect(leaf.blendSrc).toBe(THREE.SrcAlphaFactor)
+    expect(leaf.blendDst).toBe(THREE.OneMinusSrcAlphaFactor)
     // exe: library/coplanar-faces.md, 0x1000638C — Z writes stay on.
     expect(leaf.depthWrite).toBe(true)
 
     // UNCHANGED: an opaque texture blends to itself, so it stays in the opaque
-    // pass; the same cut, which none of its texels reaches.
+    // pass unblended; the same cut, which none of its texels reaches.
     const wall = textureMaterial(texture(false), lit)
     expect(wall.alphaTest).toBe(8 / 255)
     expect(wall.transparent).toBe(false)
+    expect(wall.blending).toBe(THREE.NormalBlending)
   }
 })
 

@@ -37,6 +37,7 @@ import { GAME_DIR } from '../launch'
 import { openBattle } from '../load'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseModel } from '../../src/lib/formats/model'
+import { parsePmg, TILE_STEP } from '../../src/lib/formats/pmg'
 import type { Model } from '../../src/lib/formats/model'
 import { modelRotationY, parsePog } from '../../src/lib/formats/pog'
 import type { MapObject } from '../../src/lib/formats/pog'
@@ -44,7 +45,7 @@ import { parseTim } from '../../src/lib/formats/tim'
 import type { Tim } from '../../src/lib/formats/tim'
 import { asDrawn } from '../../src/lib/game/buildingSets'
 import { MODEL_SCALE } from '../../src/lib/game/scale'
-import { HEIGHT_SCALE } from '../../src/lib/game/terrain'
+import { HEIGHT_SCALE, openWaterMask, waterLevelGrid } from '../../src/lib/game/terrain'
 import type { DebugHooks } from '../../src/renderer/src/input/pow'
 
 type Rgb = readonly [number, number, number]
@@ -397,4 +398,313 @@ test('R2 (#353) a fir\'s see-through edge fades into what is behind it', async (
     return
   }
   throw new Error(`none of ${tried} see-through edges of the firs could be seen face on against a brighter background`)
+})
+
+// ---------------------------------------------------------------------------
+// R3 and R4 (#353, round 1): WHAT IS BLENDED AND WRITES NO DEPTH STILL LANDS
+// OVER A SEE-THROUGH MODEL IN FRONT OF IT.
+//
+// `[exe]` The library draws one model whole, its opaque faces and then its
+// keyed ones (library/coplanar-faces.md, dll 0x1000D6C7..0x1000D797), and the
+// flush walks its depth buckets far to near, the models, the sprites and the
+// particles among each other (weapons/fire/mark-over-projectile.md § The
+// order, dll 0x10003BEF..0x10003C24). So a puff in front of a fir is drawn
+// after it and lands on it. The remake draws every model's faces first,
+// blended where the texture is see-through, and everything blended that
+// writes no depth after them (three/drawOrder.ts): the same picture for a
+// thing in front of the fir. These two checks fail if a fir's see-through
+// faces are drawn after such a thing — they would cover it.
+
+/** Every corner of a model, as three/props.ts places this record: world space. */
+function cornersOf(record: MapObject): Vector[] {
+  const model = modelOf(record.name)
+  const toWorld = toWorldOf(record)
+  const out: Vector[] = []
+  for (let c = 0; c * 3 < model.positions.length; c++) {
+    out.push(toWorld([model.positions[c * 3], model.positions[c * 3 + 1], model.positions[c * 3 + 2]]))
+  }
+  return out
+}
+
+/** Where a record stands, world space: its origin, which the POG puts at the
+ * model's centre (three/props.ts). */
+const originOf = (record: MapObject): Vector => [record.x, record.y * HEIGHT_SCALE, -record.z]
+
+/** How far a pixel must move to count, summed over the channels; two draws of
+ * the same frozen world are otherwise the same to the last bit
+ * (e2e/002/droplet-flame.spec.ts). */
+const MOVED = 15
+const moved = (a: Rgb, b: Rgb): boolean => apart(a, b) >= MOVED
+/** At least this many pixels must have the fir behind and the thing in front. */
+const BOTH_FLOOR = 8
+/** Of those, at most this share may show the fir alone: the thing is drawn on
+ * every one of them (an added flame adds the same over the fir as over what
+ * stands behind it). */
+const HIDDEN_SHARE = 0.05
+
+/** Sown this far beyond the fir's own reach toward the eye: a flame puff is
+ * laid on the droplet and shaken up to 30 a frame for twelve frames (exe:
+ * effects/fire-rain-flame.md, 0x48A6D6..0x48A735), so every puff stays in
+ * front of every face of the fir. */
+const SOW_CLEAR = 500
+/** The eye, this far out past the flame, world units, and this far up: puffs
+ * swell past a thousand across (e2e/002/droplet-flame.spec.ts). */
+const FLAME_EYE_OUT = 1500
+const FLAME_EYE_UP = 200
+/** As e2e/002/droplet-flame.spec.ts: down within this, then frozen once this
+ * many puffs are up. */
+const LANDED_MS = 1000
+const FROZEN_COUNT = 8
+/** Each puff's square is read on a grid this many a side, over its middle half. */
+const PUFF_GRID = 5
+
+const sowAndFreeze = (page: Page, x: number, z: number): Promise<string> =>
+  page.evaluate(
+    ({ x, z, landed, frozenCount }) => {
+      const { pow } = window
+      if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
+      const { debug, battle } = pow
+      if (debug.sowDroplet(x, z) === null) return 'no droplet row'
+      return new Promise<string>((resolve) => {
+        const sown = performance.now()
+        const sample = (): void => {
+          const up = debug.dropletFlame().length
+          if (debug.grenades().length === 0) resolve(`the droplet ended with ${up} puffs up`)
+          else if (performance.now() - sown >= landed && up >= frozenCount) {
+            battle.pause(true)
+            resolve('burning')
+          } else if (performance.now() - sown >= 15_000) resolve(`no flame in fifteen seconds: ${up} puffs up`)
+          else requestAnimationFrame(sample)
+        }
+        requestAnimationFrame(sample)
+      })
+    },
+    { x, z, landed: LANDED_MS, frozenCount: FROZEN_COUNT }
+  )
+
+/** The frozen flame from `eye`: a grid over each puff's middle, and the four
+ * draws — with and without the flame, with and without the fir. */
+const flameReads = (
+  page: Page,
+  away: Vector,
+  fir: MapObject['id']
+): Promise<{ lit: Rgb[]; bare: Rgb[]; litNoFir: Rgb[]; bareNoFir: Rgb[] }> =>
+  page.evaluate(
+    ({ away, fir, out, up, grid }) => {
+      const { pow } = window
+      if (!pow || !pow.debug) throw new Error('no battle scene is up')
+      const { debug } = pow
+      const shown = debug.dropletFlame().filter((one) => one.width > 0)
+      if (shown.length === 0) throw new Error('the frozen flame has gone')
+      const mean = (k: 'x' | 'y' | 'z'): number => shown.reduce((sum, one) => sum + one[k], 0) / shown.length
+      const at = { x: mean('x'), y: mean('y'), z: mean('z') }
+      const eye = { x: at.x + away[0] * out, y: at.y + up, z: at.z + away[2] * out }
+      const { view, projection, width, height } = debug.lensFrom(eye, at)
+      const through = (m: number[], v: number[]): number[] =>
+        [0, 1, 2, 3].map((row) => m[row] * v[0] + m[row + 4] * v[1] + m[row + 8] * v[2] + m[row + 12] * v[3])
+      const toPixel = (point: number[]): [number, number] | null => {
+        const clip = through(projection, through(view, [...point, 1]))
+        if (clip[3] <= 0) return null
+        return [((clip[0] / clip[3] + 1) / 2) * width, ((1 - clip[1] / clip[3]) / 2) * height]
+      }
+      const spots: [number, number][] = []
+      const seen = new Set<string>()
+      for (const one of shown) {
+        const centre = toPixel([one.x, one.y, one.z])
+        const top = toPixel([one.x, one.y + one.width / 2, one.z])
+        if (centre === null || top === null) continue
+        const reach = Math.abs(centre[1] - top[1]) / 2
+        for (let row = 0; row < grid; row++) {
+          for (let col = 0; col < grid; col++) {
+            const x = Math.round(centre[0] + ((col / (grid - 1)) * 2 - 1) * reach)
+            const y = Math.round(centre[1] + ((row / (grid - 1)) * 2 - 1) * reach)
+            const key = `${x},${y}`
+            if (x < 0 || y < 0 || x >= width || y >= height || seen.has(key)) continue
+            seen.add(key)
+            spots.push([x, y])
+          }
+        }
+      }
+      debug.paintPigs(false)
+      debug.paintDropletFlame(true)
+      const lit = debug.pixelsFrom(eye, at, spots, [])
+      const litNoFir = debug.pixelsFrom(eye, at, spots, [fir])
+      debug.paintDropletFlame(false)
+      const bare = debug.pixelsFrom(eye, at, spots, [])
+      const bareNoFir = debug.pixelsFrom(eye, at, spots, [fir])
+      debug.paintDropletFlame(true)
+      debug.paintPigs(true)
+      return { lit, bare, litNoFir, bareNoFir }
+    },
+    { away, fir, out: FLAME_EYE_OUT, up: FLAME_EYE_UP, grid: PUFF_GRID }
+  )
+
+const pause = (page: Page, wanted: boolean): Promise<void> =>
+  page.evaluate((wanted) => {
+    const { pow } = window
+    if (!pow || !pow.battle) throw new Error('no battle scene is up')
+    pow.battle.pause(wanted)
+  }, wanted)
+
+const burning = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const { pow } = window
+    if (!pow || !pow.debug) throw new Error('no battle scene is up')
+    return pow.debug.grenades().length + pow.debug.dropletFlame().length
+  })
+
+test('R3 (#353) a flame in front of a fir is drawn over it', async ({ app }) => {
+  test.setTimeout(120_000)
+  const { page } = app
+  await ready(page)
+  const fir = CAMP.find((record) => record.name === 'TREEP' && Math.hypot(record.x - ASIDE.x, record.z - ASIDE.z) > 2500)
+  if (!fir) throw new Error('CAMP has its firs')
+  const origin = originOf(fir)
+  const reach = Math.max(...cornersOf(fir).map((at) => Math.hypot(at[0] - origin[0], at[2] - origin[2])))
+
+  // Four sides of the fir, world space; the first with enough of the fir behind
+  // the flame is the one judged.
+  const sides: Vector[] = [[1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1]]
+  let tried = 0
+  for (const away of sides) {
+    tried++
+    // World (x, z) is game (x, −z).
+    const sowX = origin[0] + away[0] * (reach + SOW_CLEAR)
+    const sowZ = -(origin[2] + away[2] * (reach + SOW_CLEAR))
+    const outcome = await sowAndFreeze(page, sowX, sowZ)
+    expect(outcome, `the droplet sown ${reach + SOW_CLEAR} from record ${fir.id}`).toBe('burning')
+    const { lit, bare, litNoFir, bareNoFir } = await flameReads(page, away, fir.id)
+    // The fir behind: it changes the pixel when the flame is not drawn. The
+    // flame in front: it changes the pixel when the fir is not drawn.
+    const both = lit.flatMap((_, i) => (moved(bare[i], bareNoFir[i]) && moved(litNoFir[i], bareNoFir[i]) ? [i] : []))
+    const hidden = both.filter((i) => !moved(lit[i], bare[i]))
+    test.info().annotations.push({
+      type: 'flame over a fir',
+      description: `record ${fir.id}, side ${away}: ${lit.length} pixels over the puffs, ${both.length} with the fir behind, ${hidden.length} of them showing the fir alone`
+    })
+    await pause(page, false)
+    if (both.length >= BOTH_FLOOR) {
+      // exe: weapons/fire/mark-over-projectile.md, dll 0x10003BEF — the flush
+      // draws far to near, so the flame nearer than the fir lands on it…
+      // library/coplanar-faces.md, 0x1000D730 — …the fir's keyed faces drawn
+      // within its own model, before the flame, never after it.
+      expect(hidden.length, `the flame is drawn over the fir: ${hidden.length} of ${both.length} pixels show the fir alone`)
+        .toBeLessThanOrEqual(both.length * HIDDEN_SHARE)
+      expect(app.errors()).toEqual([])
+      return
+    }
+    // The next side's flame with this one burnt out, so only one is up.
+    await expect.poll(() => burning(page), { timeout: 15_000, message: 'the flame burns out' }).toBe(0)
+  }
+  throw new Error(`from none of ${tried} sides did the flame stand in front of enough of the fir`)
+})
+
+/** The fir stands with its centre at the surface, so its lower half is under
+ * the water, and — for the look without water in front — this much higher,
+ * all of it over the surface. */
+const DRY_LIFT = 1000
+/** The eye: this far out from the fir along the water, and this far over the
+ * surface; it looks at the fir this far under the surface. */
+const WATER_EYE_OUT = 700
+const WATER_EYE_UP = 150
+const UNDER = 400
+/** The look's square, world units either way of where it looks, read on a grid
+ * this many a side. */
+const SQUARE = 150
+const SQUARE_GRID = 9
+/** At least this many pixels of the grid must be the fir. */
+const FIR_FLOOR = 20
+
+/** CAMP's open water, from the map's own ground: the cell farthest inside it,
+ * game space, and the level of its region (lib/game/terrain.ts). */
+function widestWater(): { x: number; z: number; level: number; reach: number } {
+  const blocks = parsePmg(mapFile('CAMP.PMG'))
+  const open = openWaterMask(blocks)
+  const levels = waterLevelGrid(blocks)
+  const minX = Math.min(...blocks.map((block) => block.x))
+  const minZ = Math.min(...blocks.map((block) => block.z))
+  let best = { x: 0, z: 0, level: 0, reach: -1 }
+  for (let row = 0; row < open.length; row++) {
+    for (let col = 0; col < open[row].length; col++) {
+      const level = levels[row][col]
+      if (!open[row][col] || level === null) continue
+      let reach = 0
+      const ring = (r: number): boolean => {
+        for (let dr = -r; dr <= r; dr++) for (let dc = -r; dc <= r; dc++) if (!open[row + dr]?.[col + dc]) return false
+        return true
+      }
+      while (ring(reach + 1)) reach++
+      if (reach > best.reach) best = { x: minX + (col + 0.5) * TILE_STEP, z: minZ + (row + 0.5) * TILE_STEP, level, reach }
+    }
+  }
+  return best
+}
+
+const placeProp = (page: Page, id: MapObject['id'], at: { x: number; y: number; z: number }): Promise<void> =>
+  page.evaluate(
+    ({ id, at }) => {
+      const { pow } = window
+      if (!pow || !pow.debug) throw new Error('no battle scene is up')
+      pow.debug.placeProp(id, at)
+    },
+    { id, at }
+  )
+
+test('R4 (#353) the water over a fir\'s lower half is drawn over it', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  await ready(page)
+  const fir = CAMP.find((record) => record.name === 'TREEP')
+  if (!fir) throw new Error('CAMP has its firs')
+  // CAMP's firs all stand on dry ground, so one is stood in the pond for the
+  // look: what is judged is the draw order, not where the map puts the fir.
+  const water = widestWater()
+  expect(water.reach, 'CAMP has open water two tiles in every way').toBeGreaterThanOrEqual(2)
+
+  /** One look at the fir, its centre this far over the surface: the eye and
+   * the square move with it, so only what stands between them changes. */
+  const lookAt = async (lift: number, without: readonly MapObject['id'][]): Promise<Rgb[]> => {
+    const elevation = water.level + lift
+    // Game space is Y-down; world is (x, −y, −z) of it.
+    await placeProp(page, fir.id, { x: water.x, y: -elevation, z: water.z })
+    const look: Look = {
+      eye: { x: water.x + WATER_EYE_OUT, y: elevation + WATER_EYE_UP, z: -water.z },
+      at: { x: water.x, y: elevation - UNDER, z: -water.z }
+    }
+    const lens = await lensFrom(page, look)
+    const screen = (world: Vector): [number, number] => {
+      const clip = through(lens.projection, through(lens.view, [...world, 1]))
+      return [((clip[0] / clip[3] + 1) / 2) * lens.width, ((1 - clip[1] / clip[3]) / 2) * lens.height]
+    }
+    const centre = screen([look.at.x, look.at.y, look.at.z])
+    const top = screen([look.at.x, look.at.y + SQUARE, look.at.z])
+    const half = Math.abs(centre[1] - top[1])
+    const spots: [number, number][] = []
+    for (let row = 0; row < SQUARE_GRID; row++) {
+      for (let col = 0; col < SQUARE_GRID; col++) {
+        const f = (k: number): number => (k / (SQUARE_GRID - 1)) * 2 - 1
+        spots.push([Math.round(centre[0] + f(col) * half), Math.round(centre[1] + f(row) * half)])
+      }
+    }
+    return pixelsFrom(page, look, spots, without)
+  }
+
+  const dry = await lookAt(DRY_LIFT, [])
+  const dryBare = await lookAt(DRY_LIFT, [fir.id])
+  const wet = await lookAt(0, [])
+  // The fir: it changes the pixel over the surface. Under it, the same pixels
+  // with the water in front.
+  const firThere = dry.flatMap((pixel, i) => (moved(pixel, dryBare[i]) ? [i] : []))
+  const untinted = firThere.filter((i) => !moved(wet[i], dry[i]))
+  test.info().annotations.push({
+    type: 'water over a fir',
+    description: `record ${fir.id} in CAMP's water at (${water.x}, ${water.z}), level ${water.level}: ${firThere.length} pixels of the fir, ${untinted.length} of them untinted under the surface`
+  })
+  expect(firThere.length, 'the look takes in the fir').toBeGreaterThanOrEqual(FIR_FLOOR)
+  // The water sheet is blended and writes no depth (three/terrain.ts); drawn
+  // after every model's faces (three/drawOrder.ts), it tints what lies under
+  // it, a see-through fir's faces as much as the ground's.
+  expect(untinted.length, `the water is drawn over the fir: ${untinted.length} of ${firThere.length} pixels untinted`)
+    .toBeLessThanOrEqual(firThere.length * HIDDEN_SHARE)
+  expect(app.errors()).toEqual([])
 })

@@ -85,16 +85,45 @@ every shipped map's `.POG`, `.MAD` and `.mtd`. The paint check is
   (`library/coplanar-faces.md`, dll 0x1000638C). So a fir's leaves, grass and
   barbed wire end in a soft edge that fades into what is behind, not a stepped
   one. `ALPHA_CUT` and `textureMaterial` in `three/modelMesh.ts`: a material
-  whose texture has a texel of alpha 0 is blended, in three's transparent
-  pass, which draws after every opaque face as the original draws an object's
-  see-through faces after its opaque ones (dll 0x1000D730..0x1000D797); an
-  opaque texture blends to itself and stays in the opaque pass. Specs
-  `unit/modelFilter.spec.ts` and `e2e/002/model-filter-paint.spec.ts` (a wall
-  texel edge of CAMP's house is a ramp on the canvas; a fir's leaf edge fades
-  into what is behind it, still there past the half). The remake cut at alpha
-  0.5, unblended, until #353. Still open in the note: what puts SRCALPHA back
-  if a kind-3 entry's ONE / ONE (dll 0x10003FB3) is the last blend set before
-  an object; the remake blends every object by the start-up pair.
+  whose texture has a texel of alpha 0 is blended (`BLEND_IN_PLACE`,
+  `three/drawOrder.ts`); an opaque texture blends to itself and is not
+  blended. Specs `unit/modelFilter.spec.ts` and
+  `e2e/002/model-filter-paint.spec.ts` (a wall texel edge of CAMP's house is a
+  ramp on the canvas; a fir's leaf edge fades into what is behind it, still
+  there past the half). The remake cut at alpha 0.5, unblended, until #353.
+  Still open in the note: what puts SRCALPHA back if a kind-3 entry's ONE /
+  ONE (dll 0x10003FB3) is the last blend set before an object; the remake
+  blends every object by the start-up pair.
+
+- `[exe]` **The order they are drawn in: one model whole, its keyed faces
+  after its own opaque ones, and the models, sprites and particles far to
+  near among each other.** `afDrawObj` draws every opaque page of the model,
+  then every keyed page (`library/coplanar-faces.md` § The order `afDrawObj`
+  draws one model's faces, dll 0x1000D6C7..0x1000D72E, 0x1000D730..0x1000D797);
+  each model is one node of the sort list, in the bucket of its depth
+  (dll 0x10008CA0), and the flush walks the buckets far to near after the
+  water grid and the landscape (`weapons/fire/mark-over-projectile.md` § The
+  order, dll 0x10003BEF..0x10003C24; `water/drawing.md` § What the water
+  hides). So smoke, a flame or a ring in front of a fir is drawn after the fir
+  and lands on it.
+  **The remake's order, not the exe's:** every model's faces are drawn in
+  three's opaque pass, the see-through ones blended there, and in the map's
+  record order for the props (the fixed order of `three/props.ts`); within
+  one record its see-through faces after its opaque ones (`opaqueOrder` in
+  `three/drawOrder.ts`, on the battle's renderer, `three/scene.ts`). What is
+  blended and writes no depth — the water sheet, the effects' puffs, rings and
+  trails — is drawn after all of it, in three's transparent pass, so it lands
+  over a fir in front of which it stands, as in the original, and under the
+  water a see-through face is tinted as the ground is. Where the two orders
+  part: the original draws a nearer model's soft edge over a farther model or
+  puff already down; the remake draws records in map order and puffs last, so
+  a farther record drawn after a nearer one, or a puff behind a fir, is cut
+  where the nearer soft edge wrote its depth (alpha 8/255 and up), and what
+  was drawn before shows there instead. Specs `unit/drawOrder.spec.ts` (three's own
+  render list) and `e2e/002/model-filter-paint.spec.ts` R3 (a fire-rain
+  flame in front of a CAMP fir is drawn on it) and R4 (a fir stood in CAMP's
+  pond is tinted under the surface); before round 1 of #353 a fir's blended
+  faces were sorted after the water and the effects and covered them.
 
 - `[play]` "Всё ещё текстуры странно себя ведут на стыках дома." **It was the
   stones against their OWN wall**, two triangles in one plane each rounding its own

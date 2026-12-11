@@ -377,6 +377,11 @@ export interface DebugHooks {
     spots: readonly (readonly [number, number])[],
     without?: readonly MapObject['id'][]
   ): [number, number, number][]
+  /** Stand a map record's drawn mesh at this point, game space (Y down), until
+   * it is moved again. Only the drawing moves — nothing of the battle's own
+   * state — so a paint check can stand a see-through prop under the water
+   * (e2e/002/model-filter-paint.spec.ts). */
+  placeProp(id: MapObject['id'], at: Spot): void
   /**
    * The dashboard's map, from the side it is drawn for: where it is centred
    * and turned, and one entry per marker on it.

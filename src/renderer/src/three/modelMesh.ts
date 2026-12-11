@@ -7,6 +7,7 @@
 
 import * as THREE from 'three'
 import type { Model, Texture } from '../api'
+import { BLEND_IN_PLACE } from './drawOrder'
 
 /**
  * **A model's faces are one-sided**, as the original draws them: the library
@@ -110,24 +111,26 @@ export function hasSeeThrough(rgba: Texture['rgba']): boolean {
 /**
  * One face group's material, its map named after its texture.
  *
- * **A see-through texture is BLENDED, and so drawn in three's transparent
- * pass.** The object arm of the library's flush turns ALPHABLENDENABLE on
- * (dll 0x10004831) and sets no blend factors, so the device's own start-up
- * pair stands, SRCALPHA and INVSRCALPHA (dll 0x100063E6, 0x100063F5) — three's
- * normal blending. With the filter smoothing the alpha, a leaf's edge fades
- * into what is behind it instead of stopping at a step. Z writes stay on, as
- * the library leaves them (ZWRITEENABLE 1 at dll 0x1000638C,
- * `library/coplanar-faces.md`). Three draws its transparent pass after every
- * opaque mesh, so an object's see-through faces come after its opaque ones,
- * the original's order. An opaque texture blends to itself, so it stays in the
- * opaque pass, where the fixed order of three/props.ts holds.
+ * **A see-through texture is BLENDED, in three's OPAQUE pass.** The object
+ * arm of the library's flush turns ALPHABLENDENABLE on (dll 0x10004831) and
+ * sets no blend factors, so the device's own start-up pair stands, SRCALPHA
+ * and INVSRCALPHA (dll 0x100063E6, 0x100063F5) — `BLEND_IN_PLACE`
+ * (three/drawOrder.ts). With the filter smoothing the alpha, a leaf's edge
+ * fades into what is behind it instead of stopping at a step. Z writes stay
+ * on, as the library leaves them (ZWRITEENABLE 1 at dll 0x1000638C,
+ * `library/coplanar-faces.md`). Kept in the opaque pass so that every model's
+ * faces are down before the water and the effects, which are blended and
+ * write no depth and so land over a leaf in front of which they stand; an
+ * object's see-through faces come after its own opaque ones, the original's
+ * order inside one model (three/drawOrder.ts). An opaque texture blends to
+ * itself, so it is not blended at all.
  */
 export function textureMaterial(texture: Texture, lit: boolean): THREE.Material {
   const options = {
     map: modelMap(texture, texture.name),
     side: ONE_SIDE,
     alphaTest: ALPHA_CUT,
-    transparent: hasSeeThrough(texture.rgba)
+    ...(hasSeeThrough(texture.rgba) ? BLEND_IN_PLACE : {})
   }
   return lit ? new THREE.MeshStandardMaterial(options) : new THREE.MeshBasicMaterial(options)
 }
