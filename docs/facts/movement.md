@@ -148,7 +148,11 @@
   here the cap applies from the first frame. A tenth of a second. Only the
   computer's fire carries the ramp, in its own hands
   ([computer-aim.md](computer-aim.md) § The fire).
-- `[gap]` **The edge look-ahead is a grunt's step.** A pig walks at its
-  record's grant ([class-records.md](class-records.md)), but the test one
-  step ahead (`TryMove`) still looks a grunt's 52 out (`LOOK_AHEAD` in
-  `src/lib/game/movement.ts`), where a 15's step is 60 — #348.
+- `[exe]` **The edge look-ahead is the pig's own step.** `TryMove` takes its
+  candidate one `nDist` along the heading and looks for ground there
+  (`movement/step.md`, steps 1 and 6: 0x478E12..0x478E69, 0x47956F), and
+  `nDist` is the request scaled by the pig's record's grant
+  (`movement/walk-speed.md`, 0x46AD0D; [class-records.md](class-records.md)).
+  So the edge is looked for 52 ahead of a grunt's 13, 56 of a 14 and 60 of a
+  15 (`lookAhead` in `src/lib/game/movement.ts`), a whole logic frame's step
+  however short the frame's own.
