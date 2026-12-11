@@ -22,7 +22,7 @@
 import * as THREE from 'three'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { FACE_FILES, faceFiles, wearerOf } from '../../../lib/game/face/art'
-import type { Wearer } from '../../../lib/game/face/art'
+import type { EyesFile, MouthFile, Wearer } from '../../../lib/game/face/art'
 import { wasHit } from '../../../lib/game/face/hit'
 import type { HitBy } from '../../../lib/game/face/hit'
 import { pickFace } from '../../../lib/game/face/pick'
@@ -44,11 +44,19 @@ export interface Faces {
   draw(pigs: readonly PigShot[], seconds: number, speakers: ReadonlySet<PigId>): void
   /** A blow landed on this pig (lib/game/events.ts, `hit`). */
   hit(pig: PigId, by: HitBy): void
+  /** For a paint check: every roll the faces take comes out `roll`, in
+   * [0, 1), until it is put back with null — so a spec knows which face the
+   * exe's arithmetic gives (e2e/002/hit-face.spec.ts). */
+  pin(roll: number | null): void
+  /** For a paint check: draw this pig's face in these files, the part not
+   * named in the one it has rolled — or, with neither, the rolled face again.
+   * The next frame's `draw` puts the rolled face back whatever this did. */
+  paint(pig: PigId, eyes?: EyesFile, mouth?: MouthFile): void
   dispose(): void
 }
 
 /** No face art in the install: every pig keeps the face its head bakes in. */
-const NOTHING: Faces = { draw: () => {}, hit: () => {}, dispose: () => {} }
+const NOTHING: Faces = { draw: () => {}, hit: () => {}, pin: () => {}, paint: () => {}, dispose: () => {} }
 
 /** The same upload the model's own skins get (three/modelMesh.ts) — the
  * alternates are drop-in replacements at identical sizes, so the UVs hold.
@@ -73,7 +81,7 @@ interface Kept {
   elapsed: PigShot['clipElapsed']
 }
 
-export function createFaces(squad: Squad, art: readonly TimImage[], random: Random = Math.random): Faces {
+export function createFaces(squad: Squad, art: readonly TimImage[], stream: Random = Math.random): Faces {
   const textures = new Map<string, THREE.Texture>()
   for (const name of FACE_FILES) {
     const image = art.find((one) => one.name.toLowerCase().startsWith(name))
@@ -88,6 +96,10 @@ export function createFaces(squad: Squad, art: readonly TimImage[], random: Rand
     if (!found) throw new Error(`no face texture ${name}`)
     return found
   }
+
+  /** The roll a paint check has pinned, or null for the stream's own. */
+  let pinned: number | null = null
+  const random: Random = () => pinned ?? stream()
 
   const kept = new Map<PigShot['id'], Kept>()
   /** The blows since the last draw, in the order they landed. */
@@ -136,6 +148,16 @@ export function createFaces(squad: Squad, art: readonly TimImage[], random: Rand
     },
     hit(pig, by) {
       hits.push({ pig, by })
+    },
+    pin(roll) {
+      pinned = roll
+    },
+    paint(id, eyes, mouth) {
+      const pig = kept.get(id)
+      const soldier = squad.of(id)
+      if (!pig || !soldier) throw new Error(`pig ${id} has no face drawn`)
+      const files = faceFiles(pig.roll.face, pig.wearer)
+      soldier.wearFace(texture(eyes ?? files.eyes), texture(mouth ?? files.mouth))
     },
     dispose() {
       for (const one of textures.values()) one.dispose()
