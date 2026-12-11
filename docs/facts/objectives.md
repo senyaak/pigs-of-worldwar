@@ -80,6 +80,21 @@ object is finished.
   SUPLINE's five CO_ME. `[measured]`, `e2e/002/objective-drop.spec.ts`
   asserts the list.
 
+- **Every carrier runs its command when it is finished**: a breakable broken
+  (0x48D972), a building destroyed (0x43F68A) and a vehicle destroyed
+  (0x49A1BA) on the break's step (`lib/game/battle/listeners.ts`, `broke` and
+  `wrecked`; [buildings.md](buildings.md), [vehicles.md](vehicles.md)), and a
+  PIG dying: the death dispatcher's shared tail, every kind it builds a corpse
+  for (land, water, swamp, the gib; not the departed network side's kind 4),
+  turns the camera on the dying pig (0x468AA8) and then runs the command its
+  marker hung on it (0x468AE5; 0x4A62A7) — after the corpse's bang, in the
+  same frame. So RUMBLE's HV_ME and SN_ME, LIBERATE's HV_ME and SUPLINE's five
+  CO_ME drop their crate when their pig dies, held for the crate turn like
+  any made crate, and KEEP's, SNAKE's and TESTER's markers their medal.
+  `damage/remains.md` § The end, `script/notes.md` § Who runs it.
+  `lib/game/corpses.ts` (`runScript`), `lib/game/engine.ts`;
+  `unit/deadPigCommand.spec.ts`, `e2e/002/objective-dead-pig.spec.ts`. `[exe]`
+
 - **Opcodes 2 and 14 make a MEDAL at the command's own tile**: model 0x17,
   row 23 of the name table, PROPOINT (0x4AA357, 0x4AA46E) — the promotion
   point a map places — at the crate's spot and height. 2 goes straight to its
@@ -186,9 +201,12 @@ object is finished.
   (`[0x520700] == 0x10`, 0x484846; `debrief/notes.md`), which is what BAY's
   take-back takes away — BAY's own PROPOINT is inert, field 14 being 0.
 
-- `[gap]` **Only the breakable scenery among those carriers finishes today.** A
-  building, a vehicle and a pig dying run their command in the exe (0x43F68A,
-  0x49A1BA, 0x468AE5) and not yet here — [#379](https://github.com/senyaak/pigs-of-worldwar/issues/379).
+- `[gap]` **A dead pig's crate made outside any wait waits for the next.**
+  The maker's settle beat puts the game in mode 13 from any mode under 11
+  (0x495420, `turns/crate-turn-camera.md`); the remake has no wait without a
+  spot for the camera, so a death no blow and no dying clip opened one for —
+  the map's bound on a walk, a crush under a driven vehicle — leaves its
+  pig's crate held until the next wait's crate turn.
 
 - `[gap]` **A made crate after an ordinary shot is watched here, where the
   exe stops the view.** In the exe a projectile the camera rode puts up a
