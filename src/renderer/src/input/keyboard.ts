@@ -16,12 +16,16 @@ import { SCAN_CODES } from './scanCodes'
 const latch = new KeyUpLatch()
 const down = new Set<ScanCode>()
 const counted = new Set<() => void>()
+const escapes = new Set<() => void>()
 
 window.addEventListener(
   'keydown',
   (event) => {
     const code = SCAN_CODES.get(event.code)
     if (code !== undefined) down.add(code)
+    // ESC raises the skip-the-rest flag BEFORE the latch is tested, armed or
+    // not (0x47EB5D..0x47EB62, `lib/game/coldStart.ts`).
+    if (event.code === 'Escape') for (const listener of escapes) listener()
     if (!latch.keyDown()) return
     for (const listener of counted) listener()
   },
@@ -47,4 +51,12 @@ export const keysDown = (): ReadonlySet<ScanCode> => down
 export function onCountedKey(listener: () => void): () => void {
   counted.add(listener)
   return () => counted.delete(listener)
+}
+
+/** Hear every ESC key-down, auto-repeats too, latch or no latch — the
+ * window procedure's skip-the-rest flag (0x47EB5D..0x47EB62); returns the
+ * unsubscribe. */
+export function onEscape(listener: () => void): () => void {
+  escapes.add(listener)
+  return () => escapes.delete(listener)
 }

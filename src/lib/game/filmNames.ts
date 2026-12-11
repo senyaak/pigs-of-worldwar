@@ -5,6 +5,13 @@
 
 /** A film, by the name the exe opens. */
 export enum Film {
+  // The cold start's (`pigmap/films.md` § 1; strings 0x4D2100, 0x4D20E4,
+  // 0x4D20C8, 0x4D20AC).
+  InfoLogo = 'infologo',
+  Sheff = 'sheff',
+  Fmv01 = 'fmv 01',
+  Fmv02 = 'fmv 02',
+  // The table 0x4D18D0's, after a won mission (§ 2).
   Fmv03 = 'fmv 03',
   Fmv04 = 'fmv 04',
   Fmv05 = 'fmv 05',

@@ -77,6 +77,14 @@ export interface LaunchOptions {
    * the report as the reason.
    */
   expected?: RegExp[]
+  /**
+   * Whether the launch plays the cold start — InfoLogo, Sheff, `bruno1` and
+   * FMV 01, two minutes and more before the menu (`ui/coldStart.ts`). Off
+   * unless asked, as the sound is: a spec reaches the menu at once, and a
+   * fabricated install, which has no films, says nothing about them. The
+   * spec whose subject is the chain turns it on.
+   */
+  coldStart?: boolean
 }
 
 /**
@@ -113,7 +121,9 @@ export async function launchApp(options: LaunchOptions): Promise<Launched> {
       POW_NO_FOCUS: '1',
       // …and do it QUIETLY. A phase is minutes of gunfire and squealing that
       // nobody is listening to. Set POW_MUTE=0 to hear a run.
-      POW_MUTE: process.env['POW_MUTE'] ?? '1'
+      POW_MUTE: process.env['POW_MUTE'] ?? '1',
+      // …and straight to the menu, past the cold start (`coldStart` above).
+      POW_COLD_START: options.coldStart === true ? '1' : '0'
     } as Record<string, string>
   })
   const reports = new Reports(options.expected ?? [])

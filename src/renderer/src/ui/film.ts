@@ -17,18 +17,23 @@
 //
 // A list of films plays to its end: leaving one film starts the next. ESC is
 // one of the bound keys (word 14), and nothing here reads the
-// skip-the-rest flag it also raises (0x47E7C9..0x47E7D4).
+// skip-the-rest flag it also raises (0x47E7C9..0x47E7D4); the cold start
+// reads it between its steps (`ui/coldStart.ts`).
+//
+// The screen also holds the cold start's `bruno1` picture, left the same
+// ways a film is (`film/hold.ts`, 0x45D540).
 
 import { byId } from './dom'
 import { SCREEN } from './barScreen'
 import { pictureToRgba } from './film/picture'
 import { filmExits } from './film/exits'
+import { holdPicture } from './film/hold'
 import { FilmSound } from '../audio/filmSound'
 import type { Seconds } from '../audio/filmSound'
 import { binkTables, openFilm } from '../../../lib/formats/bink'
 import type { BinkFilm, BinkPicture, BinkTables } from '../../../lib/formats/bink'
 import { FilmRun } from '../../../lib/game/filmRun'
-import type { FrameIndex } from '../../../lib/game/filmRun'
+import type { FilmMs, FrameIndex } from '../../../lib/game/filmRun'
 import type { Film } from '../../../lib/game/filmNames'
 import { reportFailure } from '../failures/report'
 
@@ -41,6 +46,9 @@ export interface FilmPlayer {
   leave(): void
   /** Play `films` one after the other, then `then`. */
   play(films: readonly Film[], then: () => void): void
+  /** Hold `picture` over the whole screen for at most `ms`, left the way a
+   * film is (`film/hold.ts`); resolves with how long it stood. */
+  hold(picture: ImageBitmap, ms: FilmMs): Promise<FilmMs>
   /** The film on the screen, or null. */
   playing(): Film | null
   /** The films the last list actually showed, in order. */
@@ -174,6 +182,10 @@ export function initFilm(handlers: {
     },
     play(films, then) {
       void playAll(films).then(then)
+    },
+    hold(picture, ms) {
+      if (!visible) handlers.onShow()
+      return holdPicture(canvas, picture, ms, exits)
     },
     playing: () => current,
     shown: () => [...showed],

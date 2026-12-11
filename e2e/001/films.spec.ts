@@ -15,6 +15,7 @@ import { test } from '../app'
 import { passLoadingPig } from '../loadingPig'
 import { FIRST_ARMY, TEST_TEAM, choose, nameTeam } from '../menu'
 import { press, release, tap } from '../controller'
+import { filmPaint } from '../film'
 
 type FilmView = {
   play(films: string[]): void
@@ -40,36 +41,6 @@ const film = <K extends FilmRead>(page: Page, read: K): Promise<ReturnType<FilmV
     if (!pow.film) throw new Error('no pow.film')
     return pow.film[key]()
   }, read) as Promise<ReturnType<FilmView[K]>>
-
-/** What the film canvas carries: its distinct colours, whether every 2×2
- * block is one colour, and the box the non-black pixels span. */
-const filmPaint = (page: Page): Promise<{ colours: number; blocks: boolean; box: number[] }> =>
-  page.evaluate(() => {
-    const canvas = document.getElementById('film-screen') as HTMLCanvasElement | null
-    const context = canvas?.getContext('2d')
-    if (!canvas || !context) throw new Error('no film canvas')
-    const { width, height } = canvas
-    const data = context.getImageData(0, 0, width, height).data
-    const at = (x: number, y: number): number =>
-      (data[(y * width + x) * 4] << 16) | (data[(y * width + x) * 4 + 1] << 8) | data[(y * width + x) * 4 + 2]
-    const seen = new Set<number>()
-    let blocks = true
-    const box = [width, height, -1, -1]
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const colour = at(x, y)
-        seen.add(colour)
-        if (blocks && at(x & ~1, y & ~1) !== colour) blocks = false
-        if (colour !== 0) {
-          box[0] = Math.min(box[0], x)
-          box[1] = Math.min(box[1], y)
-          box[2] = Math.max(box[2], x)
-          box[3] = Math.max(box[3], y)
-        }
-      }
-    }
-    return { colours: seen.size, blocks, box }
-  })
 
 test('a region won: the paper, fmv 04 over the whole screen, a bound control, the squad', async ({ app }) => {
   const { page } = app
