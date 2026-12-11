@@ -14,7 +14,7 @@ import { handling } from '../../../lib/game/events'
 import type { Emit, PigId } from '../../../lib/game/events'
 import { meleeOf } from '../../../lib/game/melee'
 import { isGun } from '../../../lib/game/projectile'
-import { HEAL_EFFECT_ID, SUICIDE_EFFECT_ID } from '../../../lib/game/blast'
+import { HEAL_EFFECT_ID, JETPACK_EFFECT_ID, SUICIDE_EFFECT_ID } from '../../../lib/game/blast'
 import { lobOf, AIRSHIP_BOMB, FIRE_BOMB } from '../../../lib/game/grenade'
 import { SKILL } from '../../../lib/game/skills'
 import { DeathKind } from '../../../lib/game/corpses'
@@ -177,6 +177,8 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // played `E_1000P` before it ever spawned the effect, and the effect
       // carries no sound of its own (lib/game/suicide.ts), so the blast id is
       // what tells the two apart here.
+      // …and so is the JETPACK's 0x52: its destructor plays `E_1000P` just
+      // before it (0x434E66), the pack's alone (lib/game/jetpack.ts).
       // …and a building's own blast is silent: its bang is `wrecked`'s, below,
       // as a corpse's is `remains`'s.
       blasted: ({ effect, quiet }) => {
@@ -187,13 +189,15 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
           bank(),
           effect === SUICIDE_EFFECT_ID
             ? BATTLE_SOUNDS.sacrifice
-            : effect === bombEffect
-              ? BATTLE_SOUNDS.bombBlast
-              : effect === fireRainEffect
-                ? BATTLE_SOUNDS.fireRainShellBlast
-                : shellEffects.has(effect)
-                  ? BATTLE_SOUNDS.shellBlast
-                  : BATTLE_SOUNDS.blast
+            : effect === JETPACK_EFFECT_ID
+              ? BATTLE_SOUNDS.jetpackBurst
+              : effect === bombEffect
+                ? BATTLE_SOUNDS.bombBlast
+                : effect === fireRainEffect
+                  ? BATTLE_SOUNDS.fireRainShellBlast
+                  : shellEffects.has(effect)
+                    ? BATTLE_SOUNDS.shellBlast
+                    : BATTLE_SOUNDS.blast
         )
       },
       // ——— the air strike ———
@@ -446,10 +450,16 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       crateSent: () => playCue(bank(), BATTLE_SOUNDS.plane),
       crateChuted: () => playCue(bank(), BATTLE_SOUNDS.chute),
       crateLanded: () => playCue(bank(), BATTLE_SOUNDS.land),
+      // A pig's canopy: P_CHUTE only when `StartParachuting` was called with 1,
+      // the jetpack's let-go (0x435DB8); the level's opening drop passes 0
+      // (0x471755, 0x471777; `anim/moment-sounds.md` § The parachute).
+      dropOpened: ({ sounded }) => {
+        if (sounded) playCue(bank(), BATTLE_SOUNDS.chute)
+      },
       // A canopy's pig down: on dry ground `Pig::Land`'s own pair, I_PICKUP at
       // 40/150 and the whole-body footstep at 60 (0x4719DC, 0x4719E9); in
-      // water FT_WATER alone (0x470272). The opening, the hanging and the cut
-      // play nothing (`anim/moment-sounds.md` § The parachute).
+      // water FT_WATER alone (0x470272). The hanging and the cut play nothing
+      // (`anim/moment-sounds.md` § The parachute).
       dropLanded: ({ surface, wet }) => {
         if (wet) {
           playCue(bank(), BATTLE_SOUNDS.chuteSplash)

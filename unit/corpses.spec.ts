@@ -32,7 +32,7 @@ import {
 } from '../src/lib/game/corpses'
 import { burst } from '../src/lib/game/blast'
 import { blastReach } from '../src/lib/game/grenade'
-import type { Charge } from '../src/lib/game/blast'
+import type { BlastWorld, Charge } from '../src/lib/game/blast'
 import { ANIM } from '../src/lib/game/locomotion'
 import { NO_BODY, originY } from '../src/lib/game/body'
 import { STEP_SECONDS } from '../src/lib/game/engine'
@@ -40,6 +40,7 @@ import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import type { Anim } from '../src/lib/game/anim'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
+import type { Point } from '../src/lib/game/pose'
 import { TerrainQuery, fromExeY } from '../src/lib/game/terrain'
 import { buildWaterMask } from '../src/lib/game/watermask'
 import type { TerrainArt } from '../src/lib/game/watermask'
@@ -243,7 +244,7 @@ test('the falls are ROLLED off the battle stream — seventeen, exe range', { ta
   for (const clip of anim.played) expect(ANIM.DEATHS).toContain(clip)
 })
 
-test('an overkill skips the CLIP — and its bang is wider and weaker', { tag: '@nodata' }, () => {
+test('an overkill skips the CLIP — and its bang is wider and weaker, and throws harder',{ tag: '@nodata' }, () => {
   const anim = stubAnim()
   const events: BattleEvent[] = []
   const bang = blaster(events)
@@ -268,18 +269,62 @@ test('an overkill skips the CLIP — and its bang is wider and weaker', { tag: '
   expect(anim.played).toEqual([])
   expect(anim.worn).toEqual([])
   // No dying clip, and the body goes at once — but the GIB has a blast of its
-  // own (0x468a5f), half a whole body's damage over twice its reach.
+  // own, half a whole body's damage over twice its reach, and thrown HARDER
+  // than either: exe: damage/remains.md, the kind-3 arm 0x468A23 — id 0x56,
+  // range 0x800, force 0xFA0, damage 0x500 (0x468A5F).
   expect(events.map((one) => one.kind)).toEqual(['blasted', 'remains'])
-  expect(bang.charges).toEqual([
-    {
-      damage: WET_DEATH_DAMAGE,
-      reach: blastReach(WET_DEATH_RANGE),
-      effect: DEATH_EFFECT,
-      force: WET_DEATH_FORCE,
-      quiet: true
-    }
-  ])
+  expect(bang.charges).toEqual([{ damage: 0x500, reach: blastReach(0x800), effect: 0x56, force: 0xfa0, quiet: true }])
   expect(pig.gone).toBe(true)
+})
+
+test('R1 a gib throws the pig 1024 from it with force 0xFA0 over range 0x800', { tag: '@nodata' }, () => {
+  // The neighbour stands 1024 off, alive, and the gib's bang goes through the
+  // REAL sweep (lib/game/blast.ts) over a world that holds it.
+  const flungBy = (at: Point, charge: Charge): number => {
+    let speed = 0
+    const neighbour = { ...pigAt(1024, 0, 0, 2), health: 100 * 128 } as Pig
+    const world: BlastWorld = {
+      pigs: () => [neighbour],
+      targets: [],
+      present: () => true,
+      training: false,
+      fling: (_pig, v) => {
+        speed = Math.hypot(v.vx, v.vy, v.vz)
+      }
+    }
+    burst(at, charge, world, () => {})
+    return speed
+  }
+  const shots: { at: Point; charge: Charge }[] = []
+  const corpses = createCorpses(
+    {
+      anim: stubAnim(),
+      query: terrain(() => 0),
+      tumbling: () => false,
+      still: () => {},
+      cleared: () => true,
+      roll: () => 0,
+      sideOf: () => 0,
+      poisoned: () => false,
+      blast: (at, charge) => {
+        shots.push({ at, charge })
+      },
+      handOut: () => {}
+    },
+    () => {}
+  )
+  corpses.claim(pigAt(0, 0, 0), DeathKind.Gibbed, false)
+  expect(shots).toHaveLength(1)
+  for (const { at, charge } of shots) {
+    const gib = flungBy(at, charge)
+    // What the exe's kind-3 arm sets off: exe: damage/remains.md, 0x468A23 —
+    // the sweep's push of force 0xFA0 over range 0x800, damage 0x500 (0x468A5F).
+    const exe = flungBy(at, { damage: 0x500, reach: blastReach(0x800), force: 0xfa0 })
+    expect(exe).toBeGreaterThan(0)
+    expect(gib).toBeCloseTo(exe, 6)
+    // …not the wet death's 0xA28 (exe: damage/remains.md, 0x468927).
+    expect(gib).toBeGreaterThan(flungBy(at, { damage: 0x500, reach: blastReach(0x800), force: 0xa28 }))
+  }
 })
 
 test('a death in the water lies still WHILE the clip plays and goes off under the bed', { tag: '@nodata' }, () => {

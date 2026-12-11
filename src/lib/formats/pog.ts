@@ -45,10 +45,10 @@ export interface MapObject {
    * ground (a TREEG by 352, a CRATE1 by 96), which is that model's own
    * centre. */
   y: number
-  /** World z, already NEGATED out of the file's convention — POG counts z
-   * down where the game counts it up, exactly like the PMG's block offsets
-   * (docs/formats.md). Measured, not read: of the eight sign-and-swap
-   * combinations this is the one that puts objects on the ground. */
+  /** World z: the file's own z, stored as it is. The file's z is the
+   * world's, now that the map is no longer mirrored (`formats/pmg.ts`,
+   * `TerrainBlock.z`); see `modelRotationY` below, and `objectFromFields`,
+   * which stores it unchanged. */
   z: number
   /** Yaw about the vertical, radians, from the file's 4096ths of a turn. */
   yaw: number
