@@ -754,12 +754,14 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
   chuteSplash: { sound: 'FT_WATER', volume: 100, pitch: 100 },
   /**
    * The aeroplane that brings a crate, heard before the canopy opens. Play
-   * named it — "там ещё звук самолёта перед парашютом" — and the bank has
-   * exactly one candidate, `BG_PLANE` at index 10. A NAME pick, still: `BG_`
-   * is the bank's prefix for background beds and nothing has been traced
-   * starting this one.
+   * named it — "там ещё звук самолёта перед парашютом" — and the switch-on
+   * that sends a crate down plays it: 0x466010 calls `0x43A780(9 BG_PLANE,
+   * 70, 0, 100, …)` (0x46606B; `objects/vehicle-touch.md` § What brings it
+   * back, `parachute/drop-heights.md`) — volume 70 (the "0x46" the script
+   * notes give), pan 0, the middle, and pitch 100, in the entry's order
+   * (`anim/moment-sounds.md` § A skill chosen).
    */
-  plane: { sound: 'BG_PLANE', volume: 100, pitch: 100 },
+  plane: { sound: 'BG_PLANE', volume: 70, pitch: 100 },
   /**
    * A grenade going off. DECODED, out of the projectile's own DESTRUCTOR
    * (0x432730, which writes the projectile vtable 0x4BC468 over itself): its

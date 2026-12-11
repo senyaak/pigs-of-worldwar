@@ -14,6 +14,8 @@ import { NO_BODY } from '../src/lib/game/body'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { amountOf } from '../src/lib/game/inventory'
+import { HELD_LIFT } from '../src/lib/game/crateTurn'
+import { fromExeY } from '../src/lib/game/terrain'
 import { createScenery } from '../src/lib/game/scenery'
 import { createScript } from '../src/lib/game/script'
 import { dropOf, tileCentre } from '../src/lib/game/scriptDrop'
@@ -50,25 +52,39 @@ const DROP_AT = { x: 10001, z: 505 }
 const pigAt = (x: number, z: number): Pig =>
   ({ id: 0, health: 50, medals: 0, carrying: [], holding: null, body: NO_BODY, position: { x, y: 0, z } }) as unknown as Pig
 
-/** A scenery over these records, with flat ground at `GROUND` and a roll that
- * always answers `ROLL`. */
+/** One canopy drop the scenery asked for (lib/game/airDrop.ts, `send`). */
+interface Sent {
+  id: number
+  fromY: number
+  lift: number
+}
+
+/** A scenery over these records, with flat ground at `GROUND`, a roll that
+ * always answers `ROLL` and counts itself, and the sergeant talking or not. */
 const GROUND = -500
 const ROLL = 0.3
-const bench = (objects: MapObject[]): { heard: BattleEvent[]; scenery: ReturnType<typeof createScenery> } => {
+const bench = (
+  objects: MapObject[],
+  talking = false
+): { heard: BattleEvent[]; sent: Sent[]; rolls: () => number; scenery: ReturnType<typeof createScenery> } => {
   const heard: BattleEvent[] = []
+  const sent: Sent[] = []
+  let rolled = 0
   const scenery = createScenery(
     objects,
     false,
     false,
     () => pigAt(0, 0),
-    () => {
-      throw new Error('a made crate is not dropped in under a canopy')
-    },
+    (id, fromY, lift) => sent.push({ id, fromY, lift }),
     () => GROUND,
-    () => ROLL,
-    (event) => heard.push(event)
+    () => {
+      rolled++
+      return ROLL
+    },
+    (event) => heard.push(event),
+    () => talking
   )
-  return { heard, scenery }
+  return { heard, sent, rolls: () => rolled, scenery }
 }
 
 test('a finished record of opcode 13 makes a SUPPLY crate at its tile', { tag: '@nodata' }, () => {
@@ -130,9 +146,9 @@ test('opcode 13 waits for its group: only the LAST of five pieces drops', { tag:
   expect(script.finish(pieces[4].id).drop).toBeNull()
 })
 
-test('the made crate is on the ground for the taking, and the sergeant says file 05', { tag: '@nodata' }, () => {
+test('the made crate waits hidden for the crate turn, comes down from 2560 over its spot, and the sergeant says file 05', { tag: '@nodata' }, () => {
   const bridge = carrier(7, 13, 30, SUPER_TNT_BYTE, 1, DROP_AT)
-  const { heard, scenery } = bench([bridge])
+  const { heard, sent, scenery } = bench([bridge])
   expect(scenery.remaining()).toEqual([])
   scenery.advance(bridge.id, 0)
 
@@ -146,6 +162,33 @@ test('the made crate is on the ground for the taking, and the sergeant says file
   // bottom on the ground (objects/placement.md), the box CRATE1's records carry.
   expect({ x: made.at.x, z: made.at.z }).toEqual({ x: 9984, z: 256 })
   expect(made.at.y).toBeLessThan(GROUND)
+
+  // R1, R2: exe: turns/crate-turn-camera.md § Which crates it meets — the
+  // maker pushes 1 for the constructor's seventh argument (0x4AA592, call
+  // 0x4AA5A8), the "just placed" byte (0x46422D), and the hold-back test
+  // (0x46449F..0x4644B7) keeps it out: not drawn (0x464559), out of the
+  // physics (0x464553). Hidden, nothing to walk into, and nothing yet sent.
+  expect(heard).toContainEqual({ kind: 'shown', id: made.id, visible: false })
+  expect(scenery.holding()).toBe(true)
+  expect(scenery.remaining()).toEqual([])
+  expect(scenery.collect(pigAt(made.at.x, made.at.z))).toBeNull()
+  expect(heard.some((event) => event.kind === 'taken')).toBe(false)
+  expect(sent).toEqual([])
+  // …and where it waits: 0xA00 over its place (0x46450D..0x464559), the spot
+  // 34 HOMING's snap finds it at (lib/game/snapObjects.ts).
+  expect(scenery.heldAt(made.id)).toEqual({ x: made.at.x, y: made.at.y - HELD_LIFT, z: made.at.z })
+
+  // R2: exe: 0x4661A0 — the crate turn switches it on (0x466010) and clears
+  // the byte (0x4661DF): it is sent down under its canopy from where the hold
+  // put it, 0xA00 = 2560 over its place (0x46450D..0x464559), a height out
+  // of the exe and so halved like every other (`fromExeY`).
+  expect(HELD_LIFT).toBe(fromExeY(0xa00))
+  expect(scenery.crateTurn()).toEqual([made.id])
+  expect(sent).toEqual([{ id: made.id, fromY: made.at.y, lift: HELD_LIFT }])
+  expect(scenery.holding()).toBe(false)
+  expect(scenery.heldAt(made.id)).toBeNull()
+  // …once: the byte is down, so a second turn finds nothing.
+  expect(scenery.crateTurn()).toEqual([])
 
   // exe: 0x4AA5A8 — model 0x14 with `[cmd+3]` as the skill and `[cmd+4]` the
   // count; the byte was a crate byte, read through 0x4D9DC8 (0x4A627E).
@@ -173,6 +216,7 @@ test('a medical crate heals the amount, and the sergeant says file 06', { tag: '
   const tent = carrier(3, 13, 10, 0xff, 25, { x: 0, z: 0 })
   const { heard, scenery } = bench([tent])
   scenery.advance(tent.id, 0)
+  scenery.crateTurn()
   // exe: 0x4AA547 — model 0x15, no skill, `[cmd+4]` = 25 as the amount.
   const crate = scenery.remaining()
   expect(crate).toHaveLength(1)
@@ -196,4 +240,31 @@ test('a record whose opcode makes nothing finishes quietly', { tag: '@nodata' },
   const { heard, scenery } = bench([marker])
   scenery.advance(marker.id, 0)
   expect(heard.filter((event) => event.kind === 'crateMade' || event.kind === 'sergeant')).toEqual([])
+})
+
+test('R4 one voice: with a line of his still playing the made crate comes, and he says nothing', { tag: '@nodata' }, () => {
+  const bridge = carrier(7, 13, 30, SUPER_TNT_BYTE, 1, DROP_AT)
+  const { heard, rolls, scenery } = bench([bridge], true)
+  scenery.advance(bridge.id, 0)
+  // exe: script/notes.md — opcode 13's tail skips the speech call when
+  // `0x43BB10()` says 3 (0x4AA5DB): no line, and no roll either, the roll
+  // being inside `0x43B850` (0x43B8EE).
+  expect(heard.some((event) => event.kind === 'crateMade')).toBe(true)
+  expect(heard.filter((event) => event.kind === 'sergeant')).toEqual([])
+  expect(rolls()).toBe(0)
+})
+
+test('R4 one voice: opcode 1 keeps quiet the same way', { tag: '@nodata' }, () => {
+  const dummy = carrier(1, 1, 0, 51, 1, { x: -9468, z: -9472 })
+  const quiet = bench([dummy], true)
+  quiet.scenery.advance(dummy.id, 0)
+  // exe: script/notes.md — opcode 1's arm tests `0x43BB10()` against 3 at
+  // 0x4AA2CE before it jumps into 13's speech tail.
+  expect(quiet.heard.filter((event) => event.kind === 'sergeant')).toEqual([])
+  expect(quiet.rolls()).toBe(0)
+  // …and with him quiet the line is said: section 4, file 05 (0x4AA60D).
+  const spoken = bench([dummy], false)
+  spoken.scenery.advance(dummy.id, 0)
+  expect(spoken.heard.filter((event) => event.kind === 'sergeant')).toEqual([{ kind: 'sergeant', section: 4, line: 3 }])
+  expect(spoken.rolls()).toBe(1)
 })

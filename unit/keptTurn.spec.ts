@@ -167,7 +167,7 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
     drowning,
     intent: { walk: 0, turn: 0, walkKeys: false, aim: 0, sighting: false, firing: false, fired: false, cursor: { x: 0, y: 0 } },
     stick: { now: [0, 0, 0, 0], last: [0, 0, 0, 0] },
-    scenery: { obstacles: NO_OBSTACLES },
+    scenery: { obstacles: NO_OBSTACLES, holding: () => false, crateTurn: () => [] },
     anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {} },
     attack,
     heals: quiet,

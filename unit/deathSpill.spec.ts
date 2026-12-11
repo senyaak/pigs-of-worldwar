@@ -77,7 +77,8 @@ const field = (heard: BattleEvent[], acting: () => Pig): Scenery =>
     },
     () => 0,
     () => 0,
-    (event) => heard.push(event)
+    (event) => heard.push(event),
+    () => false
   )
 
 interface Death {

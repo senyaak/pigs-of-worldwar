@@ -29,11 +29,13 @@ when a pig reaches its marker's drop point, with files 09 and 10
   walls, ARTGUN's dummies). The medal's carriers are the same kinds: the
   markers among them (KEEP's LE_ME, SNAKE's HV_ME, TESTER's four LE_ME) wait
   on the same. [#379](https://github.com/senyaak/pigs-of-worldwar/issues/379).
-- **What the made crate and the made medal do not show yet**: the camera going
-  to look at it (0x4661A0 on its "just placed" byte), the switch-on's sound 0x46 and canopy
-  (0x466010), the settle beat 0x495420, its blip on the battle map, and the
-  sergeant keeping quiet while a line of his is still playing (0x43BB10).
-  [#378](https://github.com/senyaak/pigs-of-worldwar/issues/378).
+- **What the made crate and the made medal do not show yet**: its blip on the
+  battle map; the follow camera after an ordinary shot, which in the exe
+  leaves the crate unwatched with the view stopped dead, and the follow camera
+  on a pig, which leaves it for the chase behind that pig
+  (`turns/crate-turn-camera.md`); and the beat's one quiet frame outside a
+  shot's way (`[game+0x518]` lowered, 0x495435..0x495450)
+  ([../facts/objectives.md](../facts/objectives.md)).
 - **A crate off the training ground has no command in the exe** (0x4A62B2 needs
   the training flag and a non-zero wait byte); `commandOf` gives every crate
   one. Nothing reads the difference yet but the opcode-13 guard, and only for a
