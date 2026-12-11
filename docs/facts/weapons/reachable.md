@@ -8,7 +8,12 @@ table is the reference; this file says what it found.
 ## The verdicts
 
 - `[exe]` `[measured]` **CAMPAIGN** — the player can have it in the campaign:
-  1..21, 26..29, 31..48, 50..55, 57..59 and 65.
+  1..21, 26..29, 31..48, 50..55, 57..62 and 65. Three of them are controls,
+  met without a slot (`skills/menu.md` § Reachability): **60 VEHICLE INOUT**
+  by the door button beside a vehicle (OASIS's TANKs, SNAKE's CARRYs, BAY's
+  AMLAUNCH), **61 BUILDING INOUT** by the door button beside a building (the
+  BIG_GUNs, PILLBOXes, tents and shelters of seventeen campaign maps), and
+  **62 EJECT PIG** in a troop carrier's first cell (BAY, SNAKE).
 - `[exe]` `[measured]` **CAMPAIGN-ENEMY — 56 SHOCKWAVE.** Only the ACE carries
   it (class 16's kit, exe 0x4d02e0, its last pair 56 ∞ at 0x4D0B50), and the
   only marker naming class 16 is an enemy `AC_ME` on FINAL. The ACE never
@@ -34,13 +39,14 @@ table is the reference; this file says what it found.
   computer's, has it from the first turn (`skills/class-records.md`,
   0x4669DE..0x466A65, the kit copied at 0x466CB7). The campaign is a
   one-player game, so it never meets it.
-- `[exe]` `[measured]` **NOWHERE** — **0 NONE, 23 CONFUSION GAS, and 60..64
-  and 66** (VEHICLE INOUT, BUILDING INOUT, EJECT PIG, MAP VIEW, BINOCULARS,
-  SURRENDER). Nothing below hands them over. For 60..64 and
-  66 this does not mean the player never has them. They are controls, and
-  what puts them on a pig's menu has not been read yet
-  ([senyaak/pigs-disasm#113](https://github.com/senyaak/pigs-disasm/issues/113)).
-  The routes searched are the ones listed below.
+- `[exe]` `[measured]` **NOWHERE** — **0 NONE, 23 CONFUSION GAS, 63 MAP
+  VIEW, 64 BINOCULARS and 66 SURRENDER.** Nothing below hands them over. The
+  three controls never reach a menu: the menu builder's one literal skill is
+  65 (0x468F13), no class record, map byte, building or vehicle magazine
+  holds them, and no literal 63, 64 or 66 is handed to a pig anywhere in the
+  code (`skills/menu.md` § 63 MAP VIEW, 64 BINOCULARS, 66 SURRENDER). The one
+  writer of the skill in hand not ruled out is the AI's own request, whose
+  records are not read (the note's Open).
 
 ## The routes, and where each was read
 
@@ -71,7 +77,17 @@ table is the reference; this file says what it found.
 - `[exe]` `[measured]` **Mounts.** A pig inside fires from the mount's own
   magazine: BIG_GUN 39..44 (`weapons/artillery.md`, 0x43F4B1), PILLBOX 45 and
   46 (`weapons/emplaced.md`, 0x43F439), TANK 47 and 48 (0x499B09), AM_TANK 48
-  and 49 (0x499B90).
+  and 49 (0x499B90), and the troop carriers AMLAUNCH and CARRY 62 EJECT PIG,
+  the menu's first cell, its amount the passengers aboard besides the first
+  (`skills/menu.md` § A vehicle's magazine, 0x499C15).
+- `[exe]` `[measured]` **The door button.** By a vehicle it puts 60 in the
+  pig's hand, by a building 61, without the menu (`skills/menu.md` § 60
+  VEHICLE INOUT and 61 BUILDING INOUT, 0x492997 and 0x492F0C); a carrier
+  driven into a team-mate hands him 60 too (0x4782B0). The scans that pick
+  what a pig may get into refuse no kind of building and, of the vehicles,
+  only PP1, which no map places (`objects/door-scan.md`, 0x46C742). So every
+  BIG_GUN, M_TENT1, M_TENT2, PILLBOX, SHELTER and TENT_S a map places counts
+  for 61, and every AMLAUNCH, AM_TANK, TANK and CARRY for 60.
 - `[exe]` **The airship's wreck.** 57, 58 or 59 at `rand % 3`, on any map but
   the training ground, while fewer than five crates are on the field
   (`objects/airship.md`, 0x49AD7C).
