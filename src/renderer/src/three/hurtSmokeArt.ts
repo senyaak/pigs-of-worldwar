@@ -17,6 +17,7 @@
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
+import { setByteColour } from './byteColour'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { advanceHurtPuff, beginHurtPuff, hurtPuffSpent } from '../../../lib/game/hurtPuff'
 import type { HurtPuff } from '../../../lib/game/hurtPuff'
@@ -79,7 +80,7 @@ export function createHurtSmokeArt(root: THREE.Object3D): HurtSmokeArt {
           sprite.visible = true
           sprite.position.set(shown.x, shown.y, shown.z)
           sprite.scale.setScalar(shown.width)
-          sprite.material.color.setRGB(...shown.colour)
+          setByteColour(sprite.material.color, shown.colour)
           sprite.material.opacity = shown.opacity
           drawn.push({ at: { x: shown.x, y: shown.y, z: shown.z }, colour: one.kind.colour, age: one.age, width: shown.width })
         }

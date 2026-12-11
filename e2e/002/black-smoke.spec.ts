@@ -16,8 +16,8 @@
 // before the press could take the press with it (docs/testing.md, "A freeze is
 // not free"; #528). The pixels read are those under each fireball sprite's centre
 // (`pow.debug.fireball`, the nodes as drawn). A red sprite's pixel has RED added; a
-// black one's has gone DARK; and the black ones that went dark inside the box the
-// red ones covered are the smoke where the red ball was.
+// black one's is the exe's own near-black byte, (25,18,0); and the black ones that
+// went dark inside the box the red ones covered are the smoke where the red ball was.
 
 import { existsSync } from 'node:fs'
 
@@ -49,10 +49,15 @@ interface Frame {
 /** A red sprite's pixel: red gained this much over the bare draw, and more than the
  * other two channels gained. Row 0's red is `cloudChannel(16)` = 100 of 255, added. */
 const RED_GAIN = 20
-/** A black sprite's pixel: at most half as bright as the bare draw, and no channel
- * past this. Row 0's black is (25,18,0), laid over (three/cloudSprite.ts). */
-const DARK_SHARE = 0.5
-const DARK_MAX = 110
+/** A black sprite's pixel is the exe's byte: row 0's black (4,3,0) through the
+ * cloud draw's `c × 400 >> 6` is (25,18,0), handed to the card as it is (exe:
+ * effects/cloud.md, the draw 0x489FA0, the colour packed at 0x48A04A..0x48A086;
+ * library/notes.md, `afAdd2dPolyToSortList`, +0x14 copied to the vertices at
+ * 0x1000F38D). Laid over whole (three/cloudSprite.ts), so its centre is the byte
+ * itself, give or take DARK_SLACK a channel: the map's fog and the blob's soft
+ * edge filtered into its centre. */
+const BLACK: [number, number, number] = [25, 18, 0]
+const DARK_SLACK = 10
 
 /** Black sprites that must show dark inside the red one's box, on one frame while
  * the red cloud is still up. */
@@ -80,7 +85,7 @@ const holding = (page: Page): Promise<number | null> =>
  * once it has gone. */
 const watchTheBlast = (page: Page): Promise<void> =>
   page.evaluate(
-    ({ redGain, darkShare, darkMax }) => {
+    ({ redGain, black, darkSlack }) => {
       const { pow } = window
       if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
       const { debug, battle } = pow
@@ -192,7 +197,7 @@ const watchTheBlast = (page: Page): Promise<void> =>
               }
             } else {
               frame.blackShown++
-              if (r + g + b <= darkShare * (br + bg + bb) && Math.max(r, g, b) <= darkMax) {
+              if ([r, g, b].every((c, k) => Math.abs(c - black[k]) <= darkSlack)) {
                 frame.dark++
                 darkSpots.push(one.pixel)
               }
@@ -207,7 +212,7 @@ const watchTheBlast = (page: Page): Promise<void> =>
         requestAnimationFrame(sample)
       })
     },
-    { redGain: RED_GAIN, darkShare: DARK_SHARE, darkMax: DARK_MAX }
+    { redGain: RED_GAIN, black: BLACK, darkSlack: DARK_SLACK }
   )
 
 const blastFrames = (page: Page): Promise<Frame[]> =>
