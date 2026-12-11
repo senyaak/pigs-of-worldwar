@@ -48,6 +48,9 @@ function bench(
     aim: () => aim,
     barrel: () => null,
     holding: () => (holding === 'untouched' ? null : holding),
+    // `Pig::MayAct`'s empty-hand test alone (exe: weapons/fire/may-act.md,
+    // 0x467A49): the toy draws nothing.
+    mayAct: () => holding !== 'untouched' && holding !== null,
     gauge: () => gauge,
     intent(walk, turn) {
       last.walk = walk

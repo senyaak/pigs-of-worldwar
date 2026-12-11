@@ -1,6 +1,6 @@
 // EFFECT 0x26: the puff a hurt pig lets go (lib/game/hurtSmoke.ts says when),
 // and EFFECT 0x10, the same grey puff breathed out at the snout as a pig heaves
-// (lib/game/heave.ts).
+// (lib/game/snoutBreath.ts).
 //
 // `[exe]` `effects/hurt-smoke.md` § What effect 0x26 is, in the disasm repo. The
 // id reads no parameter row, so no stage runs; it is two arms:
@@ -94,7 +94,7 @@ export interface HurtPuff {
   /** Where it was made: it does not follow the pig (0x487AD0 takes no parent). */
   at: Point
   /** What every particle it lays sets off with, a frame: `NO_DRIFT` for a
-   * hurt pig's, `puffDrift` for a breath (lib/game/heave.ts). */
+   * hurt pig's, `puffDrift` for a breath (lib/game/snoutBreath.ts). */
   drift: Point
   /** `[+0x9C]`, the effect's tick. */
   tick: number

@@ -29,6 +29,7 @@ import type { AirDrops } from './airDrop'
 import { createAnim } from './anim'
 import type { Anim } from './anim'
 import { createFootsteps } from './footsteps'
+import { createDoorRows } from './doorRows'
 import { createHeave } from './heave'
 import { createWeaponDraw } from './weaponDraw'
 import { NO_DROP_IN, createDropIn } from './dropIn'
@@ -525,6 +526,9 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the throw's heave, clip 19's event 22: a grunt, the fatigue, and on a
    * cold map a breath (lib/game/heave.ts). */
   const heave = createHeave({ pigs, anim, clips: world.clips, pose, cold: idleColdFor(world.map) }, bus.emit)
+  /** …and the doorway's clip 7: its snort, its heave and its coin-flip fart,
+   * one row a frame (lib/game/doorRows.ts). */
+  const doorRows = createDoorRows({ pigs, anim, clips: world.clips, pose, cold: idleColdFor(world.map) }, bus.emit)
   /** …and the draw clip's event 45, the weapon out of the holster
    * (lib/game/weaponDraw.ts). */
   const weaponDraw = createWeaponDraw({ pigs, anim, clips: world.clips }, bus.emit)
@@ -1168,6 +1172,7 @@ export function createEngine(parts: EngineParts): Engine {
     // that landed during the step just taken (lib/game/footsteps.ts).
     footsteps.update()
     heave.update()
+    doorRows.update()
     weaponDraw.update()
     numbers.update(STEP_SECONDS)
     effects.update(STEP_SECONDS)

@@ -5,7 +5,8 @@
 
 import { test, expect } from '@playwright/test'
 
-import { Film, filmsAfterWin } from '../src/lib/game/films'
+import { filmsAfterWin } from '../src/lib/game/films'
+import { Film } from '../src/lib/game/filmNames'
 import { missionStep } from '../src/lib/game/missionStep'
 import { FilmRun, filmOver, frameDue } from '../src/lib/game/filmRun'
 import { KeyUpLatch } from '../src/lib/game/keyUpLatch'

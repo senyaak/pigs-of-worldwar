@@ -13,19 +13,8 @@
 // and the cheat show, so ESC ends the film on screen and the next still
 // plays (0x47E7C9..0x47E7D4 read no `[0x520848]`).
 
+import { Film } from './filmNames'
 import type { CampaignStep } from './missionStep'
-
-/** A film, by the name the exe opens: `language\streams\<name>.bik`
- * (`pigmap/films.md` § The player, 0x43EE5B..0x43EEAF). */
-export enum Film {
-  Fmv03 = 'fmv 03',
-  Fmv04 = 'fmv 04',
-  Fmv05 = 'fmv 05',
-  Fmv06 = 'fmv 06',
-  Fmv07 = 'fmv 07',
-  Fmv08 = 'fmv 08',
-  Fmv09 = 'fmv 09'
-}
 
 /** The table 0x4D18D0, in its order: `fmv 03` … `fmv 09`
  * (strings 0x4D2054..0x4D1FAC). */

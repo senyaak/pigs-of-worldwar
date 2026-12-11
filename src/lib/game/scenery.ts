@@ -97,6 +97,20 @@ export interface Scenery {
    * the crate turn has still to switch on (lib/game/crateTurn.ts). */
   remaining(): readonly Pickup[]
   /**
+   * Every pickup not yet collected, one the script still holds back included:
+   * the loader builds that one too and only hides it, so it stays on the exe's
+   * object list from load (`script/notes.md` § A held-back object is on the
+   * object list all the time, 0x4A5C42) — what 34 HOMING MISSILE's snap walks
+   * (lib/game/snapObjects.ts). In the order made: the map's records first,
+   * then each crate the battle makes.
+   */
+  uncollected(): readonly Pickup[]
+  /** Where a record the script still holds back stands — the spot its record
+   * put it, which the hide leaves alone (0x4A5BD9..0x4A5BF6) — or a made one
+   * waiting for the crate turn, `HELD_LIFT` over its place
+   * (lib/game/crateTurn.ts); null for one on the map. */
+  heldAt(id: number): Point | null
+  /**
    * How many pickups are ALIVE — the exe's `[0x51ED94]`, which the pickup
    * constructor counts up (0x464393) and its destructor down (0x46461A): every
    * crate and point not yet taken, a script-held one included, since the
@@ -341,6 +355,16 @@ export function createScenery(
     absent: (id) => script.absent(id),
     waiting: () => script.waiting(),
     remaining: () => pickups.filter((one) => !script.absent(one.id) && !turn.held(one.id)),
+    uncollected: () => pickups,
+    heldAt(id) {
+      const place = places.get(id)
+      if (place === undefined) return null
+      if (script.absent(id)) return place
+      // A made one waiting for the crate turn is where the hold put it, 0xA00
+      // over its place (0x46450D..0x464559).
+      if (turn.held(id)) return { x: place.x, y: place.y - HELD_LIFT, z: place.z }
+      return null
+    },
     alive: () => pickups.length,
     medalCommands: () => script.live(MEDAL_OPCODES).filter((id) => !script.absent(id)),
     handOut(skill, amount, at) {

@@ -15,14 +15,8 @@ import { CLIP_FPS } from '../src/lib/game/clips'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
-import {
-  HEAVES,
-  HEAVE_EXERTION,
-  SNOUT_BONE,
-  SNOUT_ROW,
-  createHeave,
-  emitterYaw
-} from '../src/lib/game/heave'
+import { HEAVES, HEAVE_EXERTION, createHeave } from '../src/lib/game/heave'
+import { SNOUT_BONE, SNOUT_ROW, emitterYaw } from '../src/lib/game/snoutBreath'
 import { puffDrift } from '../src/lib/game/hurtPuff'
 import type { Point, Pose } from '../src/lib/game/pose'
 

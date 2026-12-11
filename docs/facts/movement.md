@@ -142,7 +142,10 @@
   idle one frame in eight and plays the clip it picks; here the stand is worn
   for as long as the test holds, as test 8's always was.
 - `[gap]` **The counter's other writers are not built**: a blow's twice its
-  damage, the melee's knockback and the key-frame events 22 and 36 — #254.
+  damage, the melee's knockback, event 22 on clips 8, 15, 21, 40, 42 and 43,
+  and event 36 — #254. Event 22's 50 (0x473C0F) is built on the throw's clip 19
+  (`lib/game/heave.ts`) and the doorway's clip 7 (`lib/game/doorRows.ts`,
+  [doors.md](doors.md)).
 - `[gap]` **The turn ramp is not modelled.** The original accelerates a turn
   over eight frames to the 32/4096-of-a-circle cap that `TURN_SPEED` now is;
   here the cap applies from the first frame. A tenth of a second. Only the

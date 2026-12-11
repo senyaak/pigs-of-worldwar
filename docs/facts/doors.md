@@ -54,6 +54,30 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   its box's bottom (`objects/vehicle-collision.md`, 0x49E720), not the box's middle;
   a building's is its box's middle. `mountCentre` in `lib/game/mountCentre.ts`, used
   by the door, the scan and the start; spec `unit/hullCollider.spec.ts`, R2.
+- `[exe]` **The doors make no sound of their own; clip 7's rows do**
+  (`anim/moment-sounds.md` § Going in and coming out): the four arms reach no
+  play site. Going in, at frames 4, 13, 24 and 44 of the 54: event 16, 88
+  `P_SNORT2` at volume 40..55 and pitch 90..121 (0x473999 → 0x473DEB..0x473E49);
+  event 22, the heave — 61 `P_EXERT` at the same and 50 on the fatigue (0x473C0A,
+  0x473C0F); event 43, half the time one of `P_FART1..3` at 50..65, pitch
+  100..115 (0x474432); and event 3, the scuff, foot 0 at 45. Events 16 and 22
+  each breathe a puff at the snout first on a cold map (the emitter
+  0x4754F0(0, 0, 5)). Coming out, the arm writes the cursor straight to 1950
+  (0x46A1F9..0x46A20B, the vehicle's 0x469EF8..0x469F05) and the pump fires one
+  row a frame (0x473467..0x473498), so the snort, the effort and the coin flip
+  come on the first three frames out, and the scuff when the cursor reaches
+  3300, eighteen frames on. A pig going in from the air has its cursor jumped
+  the same way (0x46A238..0x46A25C) and sounds the same as one coming out; so
+  does the passenger the remake's EJECT PIG puts out on clip 7 from 1950
+  (`lib/game/ejectPig.ts`). `lib/game/doorRows.ts`
+  (`snorted`, `exerted`, `strained`), the scuff `FOOTFALLS[7]` in
+  `lib/game/footsteps.ts`; the cues `doorSnort`, `exert`, `fart1..3` in
+  `audio/battle.ts`. Specs `unit/doorRows.spec.ts`, `unit/momentSounds.spec.ts`,
+  `e2e/002/audio.spec.ts`.
+- `[gap]` **Event 43's puff is not drawn**: on its played half the arm calls
+  the emitter 0x4754F0(4, 0, 6) at 0x474451, effect 0x24 at the rump
+  (`effects/coloured-puffs.md` § Who makes them), before the fart; the remake
+  rolls the coin in the sound alone, for the disguise and the doorway alike.
 - `[exe]` **The glide runs between clip 7's events 68 and 69**, phases 1950 and
   3300 (0x4734B0; the test at 0x46E148). The same for all four arms.
 - `[exe]` **Each step is a seventeenth of the way, and eighteen of them land.** The

@@ -174,6 +174,9 @@ test('the made crate waits hidden for the crate turn, comes down from 2560 over 
   expect(scenery.collect(pigAt(made.at.x, made.at.z))).toBeNull()
   expect(heard.some((event) => event.kind === 'taken')).toBe(false)
   expect(sent).toEqual([])
+  // …and where it waits: 0xA00 over its place (0x46450D..0x464559), the spot
+  // 34 HOMING's snap finds it at (lib/game/snapObjects.ts).
+  expect(scenery.heldAt(made.id)).toEqual({ x: made.at.x, y: made.at.y - HELD_LIFT, z: made.at.z })
 
   // R2: exe: 0x4661A0 — the crate turn switches it on (0x466010) and clears
   // the byte (0x4661DF): it is sent down under its canopy from where the hold
@@ -183,6 +186,7 @@ test('the made crate waits hidden for the crate turn, comes down from 2560 over 
   expect(scenery.crateTurn()).toEqual([made.id])
   expect(sent).toEqual([{ id: made.id, fromY: made.at.y, lift: HELD_LIFT }])
   expect(scenery.holding()).toBe(false)
+  expect(scenery.heldAt(made.id)).toBeNull()
   // …once: the byte is down, so a second turn finds nothing.
   expect(scenery.crateTurn()).toEqual([])
 

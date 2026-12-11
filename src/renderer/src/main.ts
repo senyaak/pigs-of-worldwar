@@ -20,6 +20,7 @@ import { initPigMap } from './ui/pigMap'
 import { initBriefing } from './ui/briefing'
 import { initNewspaper } from './ui/newspaper'
 import { initFilm } from './ui/film'
+import { initColdStart } from './ui/coldStart'
 import { initDebrief } from './ui/debrief'
 import { initLoadingPig } from './ui/loadingPig'
 import type { CrossingRequest } from './ui/loadingPig'
@@ -51,7 +52,8 @@ import type { Pig } from '../../lib/game/roster'
 import { freshRotations } from '../../lib/game/voiceRotations'
 import type { VoiceRotations } from '../../lib/game/voiceRotations'
 import { fieldedAt, mapAt, mapId } from '../../lib/game/missions'
-import { filmsAfterWin, type Film } from '../../lib/game/films'
+import { filmsAfterWin } from '../../lib/game/films'
+import type { Film } from '../../lib/game/filmNames'
 import { missionStep } from '../../lib/game/missionStep'
 import {
   foughtAt,
@@ -675,6 +677,9 @@ const newspaper = initNewspaper({
   }
 })
 const filmPlayer = initFilm({ onShow: () => show('film') })
+// Once per launch, before the frontend opens (`pigmap/films.md` § 1).
+const coldStart = initColdStart(filmPlayer, { onBegin: () => show('film') })
+let coldStartPlayed = false
 
 // PLAY TRAINING MISSION? — the original's record 39, asked once the campaign
 // stands at position 0 (0x42C10E). BOTH answers launch, neither goes back to
@@ -1170,6 +1175,9 @@ if (window.pow) {
     frame: filmPlayer.frame,
     sound: filmPlayer.sound
   }
+  // THE COLD START: the step on the screen, the steps that showed and how
+  // long the picture stood.
+  window.pow.coldStart = { step: coldStart.step, shown: coldStart.shown, held: coldStart.held }
   window.pow.open =(map, drop = false) => openBattle(normalizeMap(map), drop)
   window.pow.teamScreen = { ...view(teamScreen), machinery: teamScreen.machinery }
   window.pow.nameScreen = { ...view(nameScreen), typed: nameScreen.typed, type: nameScreen.type }
@@ -1307,6 +1315,12 @@ async function showGame(dir: string): Promise<void> {
   // the table is a name pick and only an ear settles one (audio/console.ts).
   // Only here: the bank is kept once loaded (audio/bank.ts), and it needs a folder.
   installSoundConsole(() => sharedBank(GAME_SOUNDS))
+  // The cold start plays once per launch, the frontend after it (0x47DF14..
+  // 0x47DFEA); its films and picture are the install's, so it waits for one.
+  if (!coldStartPlayed) {
+    coldStartPlayed = true
+    if (await window.api.coldStart()) await coldStart.play()
+  }
   show('menu')
   await menu.load()
 }
