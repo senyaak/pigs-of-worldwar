@@ -42,10 +42,12 @@ const STEP = 1 / 60
  * and has the rest of its fuse to bounce and roll in. */
 const HELD_FRAMES = 30
 const AIM = 0x200
-/** What the gauge holds when it is let go: it fills on every update the
- * button is down and on the one that sees it come up (lib/game/attack.ts),
- * `GAUGE_STEP` an engine frame (lib/game/gauge.ts). */
-const CHARGE = GAUGE_STEP * (HELD_FRAMES + 1) * (STEP / FRAME_SECONDS)
+/** What the gauge holds when it is let go: `GAUGE_STEP` on every exe frame
+ * that starts while the button is down, the press's own first, and nothing
+ * on the update that sees it come up (ai/fire.md § 6, 0x493812..0x493822,
+ * 0x4937B7; lib/game/gauge.ts). Thirty engine steps are half a second,
+ * twelve and a half exe frames: thirteen of them start in it. */
+const CHARGE = GAUGE_STEP * Math.ceil(HELD_FRAMES * (STEP / FRAME_SECONDS))
 
 test('the row is the read: id 418, kind 30, a TIMED grenade at the bazooka speed', { tag: '@nodata' }, () => {
   const row = lobOf(LAUNCHER)!
@@ -262,7 +264,7 @@ test('fired through the real attack: it leaves at the bazooka’s speed and burs
   // gauge, the same speed as the bazooka's rocket at the same charge — a shift
   // by 12, rounded toward zero (weapons/fire/gauge.md § 3, 0x432164..0x43216D).
   expect(launcher.gauge).toBeGreaterThan(0)
-  expect(launcher.gauge).toBeLessThan(CHARGE / GAUGE_FULL)
+  expect(launcher.gauge).toBe(CHARGE / GAUGE_FULL)
   expect(launcher.gauge).toBe(bazooka.gauge)
   expect(launcher.launch).toBeCloseTo(fromExeSpeed(Math.trunc((500 * CHARGE) / 4096)), 6)
   expect(launcher.launch).toBeCloseTo(bazooka.launch, 9)

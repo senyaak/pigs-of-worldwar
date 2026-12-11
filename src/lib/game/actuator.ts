@@ -19,14 +19,30 @@ import { TURN_SPEED } from './locomotion'
 import { FRAME_SECONDS } from './ballistics'
 import { startWalk, stepWalk } from './computerWalk'
 import type { WalkState } from './computerWalk'
-import { fireStep, TURN_UNITS } from './fireStep'
+import { ROOM, fireStep, TURN_UNITS } from './fireStep'
 import type { FireMemory } from './fireStep'
 import { GAUGE_FULL } from './gauge'
+import type { MapCells } from './mapCells'
 import { WALK_REQUEST } from './movement'
-import { TurnBit } from './stepBack'
+import { TurnBit, stepBack } from './stepBack'
+import { exeDistance } from './targetPick'
 
-/** How an order ended: carried out, or the world refused it. */
-export type Outcome = 'done' | 'blocked'
+/**
+ * **The fire's own answers for the arm** (lib/game/fireStep.ts), which end a
+ * `shoot` order for the brain to carry on:
+ *
+ * - `getOut`: the gun or the hull did not turn, and the get-out arm runs with
+ *   the shot's record (0x448C72..0x448CA0);
+ * - `rethink`: the step back found the pig's own tile water, a wall or a
+ *   mine, and re-thinks with the blows (0x44A9F5..0x44AACC);
+ * - `reaim`: out past 300 after stepping back, the aimed flag cleared, so the
+ *   arm aims again from there (0x448E18..0x448E39).
+ */
+export type FireEnd = 'getOut' | 'rethink' | 'reaim'
+
+/** How an order ended: carried out, the world refused it, or the fire handed
+ * the arm a step of its own. */
+export type Outcome = 'done' | 'blocked' | FireEnd
 
 /**
  * WHAT refused it — telemetry's half of `blocked`. The brain deliberately
@@ -41,7 +57,7 @@ export type Refusal = 'stuck' | 'water'
  * player has anyway. Handed in by the battle (lib/game/battle.ts). */
 export interface Rig {
   /** Where the acting pig stands and faces. */
-  at(): { x: number; z: number; heading: number }
+  at(): { x: number; y: number; z: number; heading: number }
   /** Whether that point is WATER — what a player sees at a glance, and what
    * the hands refuse to march into (the walk guard below). */
   wet(x: number, z: number): boolean
@@ -76,6 +92,9 @@ export interface Rig {
   fire(held: boolean, pressed: boolean): void
   /** The skill menu's write: what the pig holds. */
   hold(skill: number | null): void
+  /** The map's cells, what the computer's step back looks at behind the pig
+   * and under it (lib/game/stepBack.ts): the ground a player sees. */
+  cells(): MapCells
   /** The computer's door request, 60 or 61 (lib/game/battle/doors.ts,
    * `askDoor`). */
   door(skill: DoorSkill): void
@@ -218,8 +237,10 @@ export function createActuator(rig: Rig): Actuator {
   /** The step back's keys, or a `keys` order's, are down for this order. */
   let backing = false
   /** The fire's own fields (lib/game/fireStep.ts), its exe frames counted,
-   * and the turn key held and its accumulator. */
-  const fire: FireMemory = { stamp: null, held: false }
+   * and the turn key held and its accumulator. The still count and the yaw
+   * it compares outlive the order: only a think's reset clears them
+   * (0x44446B, 0x444475), as it clears the stamp, so they go with `wait`. */
+  const fire: FireMemory = { stamp: null, held: false, lastYaw: null, still: 0, backing: false }
   let fireFrames = 0
   let turnKey: TurnBit | null = null
   let turnRate = 0
@@ -424,28 +445,58 @@ export function createActuator(rig: Rig): Actuator {
           stop()
           return
         }
-        const { aim } = order
+        const { aim, target, coin } = order
         const barrel = aim.mount === 'vehicle' ? rig.barrel() : null
+        const me = rig.at()
         const word = fireStep(
           aim,
           {
-            yaw: yawOf(barrel === null ? rig.at().heading : barrel.heading),
+            yaw: yawOf(barrel === null ? me.heading : barrel.heading),
             aim: barrel === null ? rig.aim() : barrel.aim,
             holding: rig.holding(),
-            gauge: reading === null ? 0 : reading * GAUGE_FULL,
-            frame: fireFrames
+            // The gauge is whole in the exe, 0x50 a frame (lib/game/gauge.ts).
+            gauge: reading === null ? 0 : Math.round(reading * GAUGE_FULL),
+            frame: fireFrames,
+            pigYaw: me.heading,
+            near: target !== null && exeDistance(me, target) < ROOM
           },
           fire
         )
         fireFrames++
+        // The fire's answers for the arm end the order, the controls stilled.
+        const end = (how: FireEnd): void => {
+          rig.intent(0, 0)
+          rig.aimStep(0)
+          finish(how)
+        }
+        if (word.kind === 'getOut' || word.kind === 'reaim') {
+          end(word.kind)
+          return
+        }
+        // The step back's word for this frame, 0x44A9E0(record, 0): the pig's
+        // own tile tested first (lib/game/stepBack.ts).
+        let backBit: TurnBit | null = null
+        if (word.kind === 'back') {
+          const answer = stepBack(rig.cells(), me, true, () => {
+            if (coin === null) throw new Error('the fire steps back with no coin tossed for it')
+            return coin
+          })
+          if (answer.kind === 'rethink') {
+            end('rethink')
+            return
+          }
+          backBit = answer.turn
+        }
         // The turn: the key's accumulator, or the analogue byte's exact
         // step, as a share of the keys' 32 a frame. A positive share lowers
-        // the yaw, as bit 8 and `Pig::Turn` do (0x46AFA2..0x46AFB4).
+        // the yaw, as bit 8 and `Pig::Turn` do (0x46AFA2..0x46AFB4). The step
+        // back's turn bit is the same key (0x44ABFE..0x44AC04).
+        const bit = word.kind === 'turn' ? word.bit : backBit
         let share = 0
-        if (word.kind === 'turn') {
-          turnRate = turnKey === word.bit ? Math.min(TURN_STEP, turnRate + TURN_RAMP) : TURN_RAMP
-          turnKey = word.bit
-          share = (word.bit === TurnBit.Left ? -turnRate : turnRate) / TURN_STEP
+        if (bit !== null) {
+          turnRate = turnKey === bit ? Math.min(TURN_STEP, turnRate + TURN_RAMP) : TURN_RAMP
+          turnKey = bit
+          share = (bit === TurnBit.Left ? -turnRate : turnRate) / TURN_STEP
         } else {
           turnKey = null
           turnRate = 0
@@ -455,9 +506,13 @@ export function createActuator(rig: Rig): Actuator {
         // word is held, so the share is stretched over the engine steps this
         // exe frame takes and the frame's turn is whole. A gun or a hull
         // cuts the share to its own whole step (lib/game/gunTurn.ts,
-        // lib/game/drive.ts), and takes it as the keys give it.
+        // lib/game/drive.ts), and takes it as the keys give it. The step
+        // back is BACK, 2, held for the frame (lib/game/stepBack.ts).
         const steps = Math.max(1, Math.ceil(frame / delta - 1e-9))
-        rig.intent(0, aim.mount === null ? (share * FRAME_SECONDS) / (steps * delta) : share)
+        rig.intent(
+          word.kind === 'back' ? -1 : 0,
+          aim.mount === null ? (share * FRAME_SECONDS) / (steps * delta) : share
+        )
         rig.aimStep(word.kind === 'aim' ? (word.up ? 1 : -1) : 0)
         if (word.kind === 'aimBy') rig.aimBy(word.units)
         if (word.kind === 'take') rig.hold(word.skill)
@@ -491,6 +546,7 @@ export function createActuator(rig: Rig): Actuator {
     backing = false
     fire.stamp = null
     fire.held = false
+    fire.backing = false
     fireFrames = 0
     turnKey = null
     turnRate = 0
@@ -501,6 +557,12 @@ export function createActuator(rig: Rig): Actuator {
     take(next) {
       order = next
       clear()
+      // A think's reset since the last fire: the still count and its yaw go
+      // with the stamp (0x44446B, 0x444475).
+      if (next.kind === 'shoot' && next.wait) {
+        fire.lastYaw = null
+        fire.still = 0
+      }
       // Every order starts from still legs: the one that leaves them moving,
       // the step back's, is let go here (the next order's own step, the same
       // engine step, sets them again when it walks).
@@ -517,6 +579,8 @@ export function createActuator(rig: Rig): Actuator {
       ended = null
       refused = null
       clear()
+      fire.lastYaw = null
+      fire.still = 0
       rig.intent(0, 0)
       rig.aimStep(0)
       rig.fire(false, false)

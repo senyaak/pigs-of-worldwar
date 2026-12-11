@@ -140,7 +140,7 @@ test('R2: effect 0x3F is row 17 — one ring, stage F, to the number', { tag: '@
   expect(DART_EFFECT.jets).toBeUndefined()
 })
 
-test('R2: the dart on dry ground leaves that ring where it stopped, gone on its seventh frame', { tag: '@nodata' }, () => {
+test('R2: the dart on dry ground leaves that ring where it stopped, gone on its eighth frame', { tag: '@nodata' }, () => {
   const events = fieldShot(MEDIC_DART)
   const effects = createEffectField(() => 0)
   // The engine's wiring: `dartGrounded` → the field's `dart` (lib/game/engine.ts).
@@ -154,9 +154,13 @@ test('R2: the dart on dry ground leaves that ring where it stopped, gone on its 
   // dart's own x, y and z (0x487AD0's packed x | y << 16 and z), lift 0.
   const [ring] = effects.all()[0].rings
   expect(ring).toMatchObject({ x: spot.x, y: spot.y, z: spot.z })
+  // exe: effects/child-first-update.md, § The two cases — the effect is the last
+  // object, so its frame-1 ring is drawn at its birth values, age 0, and stepped
+  // from frame 2 on.
+  expect(ring).toMatchObject({ radius: 0, width: 0, age: 0 })
   // exe: effects/ring.md, 0x48a840 — the age steps 16 a frame and the ring dies
-  // at 100: alive through its sixth frame (96), gone on its seventh (112).
-  for (let frame = 2; frame <= 6; frame++) effects.update(FRAME_SECONDS)
+  // at 100: alive through its seventh frame (96), gone on its eighth (112).
+  for (let frame = 2; frame <= 7; frame++) effects.update(FRAME_SECONDS)
   expect(effects.rings()).toBe(1)
   effects.update(FRAME_SECONDS)
   expect(effects.rings()).toBe(0)

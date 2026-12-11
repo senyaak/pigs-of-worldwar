@@ -9,7 +9,10 @@
 //
 // - **with a gauge**, a fresh press starts `[game+0x4e4]` charging **0x50 a
 //   frame toward 0xfff** (0x493812) and the throw happens on RELEASE — or on
-//   its own the moment the charge tops out (0x493b39);
+//   its own the moment the charge tops out (0x493b39). The 0x50 comes whole,
+//   once an exe frame: on the press's own frame and on each held one after,
+//   never on the release's (0x493812..0x493822, 0x493ad8..0x493ae1;
+//   0x4937b7 → 0x493b46; `ai/fire.md` § 6, where the charge lands);
 // - **without one**, the press writes `[game+0x4e4] = 1` and fires in the same
 //   breath (0x493a98).
 //
@@ -34,7 +37,7 @@ import { FRAME_SECONDS } from './ballistics'
 /** What a full charge reads — `[game+0x4e4]`'s ceiling, 0x493812. */
 export const GAUGE_FULL = 0xfff
 
-/** What one engine frame adds. */
+/** What one exe frame adds. */
 export const GAUGE_STEP = 0x50
 
 /**
@@ -54,25 +57,37 @@ export interface Gauge {
    * fires by itself, and the button is then held over nothing until it is
    * let go. */
   spent: boolean
+  /** Seconds from the start of the next update to the next exe frame's
+   * step: 0 at the press, whose own frame adds one. */
+  due: number
 }
 
-export const beginGauge = (): Gauge => ({ power: 0, spent: false })
+export const beginGauge = (): Gauge => ({ power: 0, spent: false, due: 0 })
 
 /**
- * One frame of charging. `frames` is ENGINE frames — `delta /
- * FRAME_SECONDS`, since 0x50 is a per-frame step off the exe.
+ * One engine step of charging, `delta` seconds, the button held: a whole
+ * `GAUGE_STEP` on every exe frame that starts in it, the press's own first.
+ * An exe frame is 2.4 of the engine's steps (docs/facts/time.md), so the
+ * gauge stands still between its steps.
  *
- * True on the frame it TOPS OUT, which is one of the two ways a throw
+ * True on the step it TOPS OUT, which is one of the two ways a throw
  * happens — the other is the button coming up, and that is the caller's to
- * notice.
+ * notice: that step adds nothing.
  */
-export function chargeGauge(gauge: Gauge, frames: number): boolean {
+export function chargeGauge(gauge: Gauge, delta: number): boolean {
   if (gauge.spent) return false
-  gauge.power += GAUGE_STEP * frames
-  if (gauge.power < GAUGE_FULL) return false
-  gauge.power = GAUGE_FULL
-  gauge.spent = true
-  return true
+  // Each exe frame that starts inside this step adds its 0x50.
+  while (gauge.due < delta) {
+    gauge.due += FRAME_SECONDS
+    gauge.power += GAUGE_STEP
+    if (gauge.power >= GAUGE_FULL) {
+      gauge.power = GAUGE_FULL
+      gauge.spent = true
+      return true
+    }
+  }
+  gauge.due -= delta
+  return false
 }
 
 /** How full it is, 0..1 — what the dashboard draws and nothing else. */
