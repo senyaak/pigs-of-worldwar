@@ -24,6 +24,7 @@ import { createGruntBrain } from '../grunt'
 import { createHomingAim } from '../homingAim'
 import { TargetPress } from '../targeting'
 import type { HomingAim } from '../homingAim'
+import { mayAct } from '../mayAct'
 import { mountArmed } from '../mounts'
 import { mountCentre } from '../mountCentre'
 import { walkSpeed } from '../movement'
@@ -52,6 +53,7 @@ import { outByDeath } from './bodies'
 import { askDoor } from './doors'
 import { createState } from './state'
 import type { BattleState } from './state'
+import { committed } from './waits'
 
 export interface BattleCore extends BattleParts {
   /** The bus's emitter (`BattleParts.bus`). */
@@ -337,6 +339,23 @@ export function createCore(parts: BattleParts): BattleCore {
       return { heading, aim }
     },
     holding: () => game.currentPig.holding,
+    // `Pig::MayAct` as the computer's fire asks it (lib/game/mayAct.ts;
+    // `ai/fire.md` § 3, 0x448CF4): the draw on foot is the clip the hands
+    // started when the skill in hand changed (lib/game/battle/hands.ts).
+    // `core` is built below and only asked inside a step.
+    mayAct() {
+      const pig = game.currentPig
+      return mayAct({
+        holding: pig.holding,
+        airborne: state.loco.airborne !== null,
+        gettingUp: state.loco.getUp > 0,
+        packOn: jetpack.worn(pig),
+        drawing: state.readying > 0 && indoors.inside(pig) === null,
+        soaked: core.drowning.soaked(pig) > 0,
+        committed: committed(core),
+        charging: attack.charging()
+      })
+    },
     gauge: () => attack.gauge(game.currentPig.holding),
     intent(walk, turn) {
       intent.walk = walk

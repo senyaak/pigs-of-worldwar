@@ -14,7 +14,7 @@ import { buildModelGeometry, buildTextureMaterials, disposeMesh } from './modelM
 import { signBoardLooks } from './signBoards'
 import { modelRotationY } from '../../../lib/formats/pog'
 import { asDrawn } from '../../../lib/game/buildingSets'
-import { RAMP_TILT, isRamp } from '../../../lib/game/ramps'
+import { tiltRadians } from '../../../lib/game/ramps'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import { HEIGHT_SCALE } from '../../../lib/game/terrain'
 
@@ -39,9 +39,9 @@ import { HEIGHT_SCALE } from '../../../lib/game/terrain'
  */
 const SEE_THROUGH = 0.4
 
-/** The vertical the yaw turns about, and the ramp's own tilt — built once. */
+/** The vertical the yaw turns about, and the axis a tilted piece turns about. */
 const UP = new THREE.Vector3(0, 1, 0)
-const TILT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), RAMP_TILT)
+const OWN_Z = new THREE.Vector3(0, 0, 1)
 
 /**
  * Where the fade draws in the transparent queue: every faded record's DEPTH
@@ -246,11 +246,13 @@ export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps 
     // the negation.
     mesh.position.set(object.x, -object.y * HEIGHT_SCALE, object.z)
     restingY.set(object.id, mesh.position.y)
-    // The yaw is about the vertical and outside everything else; a RAMP is
-    // then tilted about its OWN z, which is what stands its flat face up as
-    // the slope (lib/game/ramps.ts).
+    // The yaw is about the vertical and outside everything else; a tilted
+    // piece is then turned about its OWN z, lifting its +x (lib/game/ramps.ts,
+    // 0x4AAD65, drawn through 0x45E110). Game space is Y-down, so the lift is
+    // a negative turn here.
     mesh.quaternion.setFromAxisAngle(UP, modelRotationY(object.yaw))
-    if (isRamp(object.name)) mesh.quaternion.multiply(TILT)
+    const tilt = tiltRadians(object)
+    if (tilt !== 0) mesh.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(OWN_Z, -tilt))
     // A VTX unit is half a world unit (lib/game/scale.ts). The record's
     // position is already the world's, so the scale goes on the mesh alone
     // and a prop shrinks about its own origin — which the POG puts at the

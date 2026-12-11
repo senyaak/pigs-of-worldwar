@@ -83,7 +83,7 @@ object is finished.
   POGs, every one with value 1): opcode 2 on KEEP's two BIG_GUN and LE_ME
   marker, MEDIX's two BIG_GUN, SNAKE's HV_ME, SUPLINE's three BOG and TESTER's
   four LE_ME; opcode 14 on BRIDGE's four M_TENT1, OASIS's three TANK and
-  SNAKE's two CARRY; opcode 4 on BAY's arch bridge, W1R06PPP — blow it up and
+  SNAKE's two CARRY; opcode 4 on BAY's roof, W1R06PPP — blow it up and
   the acting pig loses a medal. No record carries 16. `[measured]`,
   `e2e/002/objective-medal.spec.ts` asserts the list.
 

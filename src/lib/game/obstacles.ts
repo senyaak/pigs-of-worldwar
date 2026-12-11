@@ -27,7 +27,7 @@ import type { HullTilt } from './hullFrame'
 import { mountCentre } from './mountCentre'
 import { contains, overlap, turnedBox } from './orientedBox'
 import type { Oriented } from './orientedBox'
-import { isRamp, isWalkway } from './ramps'
+import { isTilted, isWalkway } from './ramps'
 import { MODEL_SCALE } from './scale'
 import { isSpawnMarker } from './spawns'
 import { HEIGHT_SCALE, fromExeY } from './terrain'
@@ -156,21 +156,14 @@ export const MIN_SOLID = BOX_UNIT
 /**
  * Whether a record is something a pig can run into at all.
  *
- * The first test is the exe's own: field 11 picks the collision shape, and
- * only kind 0 builds a box. Kind 1 sets the body's mass properties and no
- * collider — and the 94 records carrying it are every bridge and step piece
- * on every map, which is exactly why the original lets a pig over a bridge
- * instead of walling it off.
- *
- * A WALKWAY is the exception, and it is the remake's own — flagged as such
- * because it is the only line here that a record does not draw. In the original
- * nothing about a bridge is a collider and terrain height is all a pig is
- * pinned to; play says plainly that you walk up a ramp and over a bridge, so
- * something has to carry those surfaces. The shape is nonetheless the record's
- * own: for six of the nine bodiless models the box's upper face is exactly the
- * face the art draws, and `lib/game/ramps.ts` has that measurement and the
- * three it leaves out. A ramp's box then gets a top that CLIMBS across it — its
- * y extent is the rise and its x extent the run — and an abutment's stays flat.
+ * The first test is field 11, the collision shape: kind 0 is a box. Kind 1 —
+ * every bridge, ramp, step and roof piece, 94 records of nine models — is a
+ * box in the exe too, a thin turned plank for the tilted kinds
+ * (objects/ramps.md § How a pig walks on one); building that is the rest of
+ * #393. Until it is, the remake walks the record's own box for six of the nine
+ * (`isWalkway`, lib/game/ramps.ts): a ramp's box gets a top that CLIMBS across
+ * it — its y extent is the rise and its x extent the run — and an abutment's
+ * stays flat.
  */
 export function isSolid(object: MapObject): boolean {
   if (isSpawnMarker(object)) return false
@@ -204,10 +197,11 @@ export interface Obstacle {
    * points along `(cos turn, −sin turn)` in game (x, z). */
   turn: number
   /**
-   * A RAMP's upper face is not level: it climbs from `bottom` at the box's
-   * local −x end to `top` at its +x end, which is the way the art's own slope
-   * runs once it is tilted (lib/game/ramps.ts). False everywhere else, where
-   * `top` is the whole face.
+   * A tilted piece's upper face is not level: it climbs from `bottom` at the
+   * box's local −x end to `top` at its +x end, the way the art's own slope runs
+   * once it is tilted (lib/game/ramps.ts) — the remake's stand-in for the exe's
+   * turned plank (`isWalkway`). False everywhere else, where `top` is the
+   * whole face.
    */
   sloped: boolean
   /**
@@ -406,7 +400,7 @@ export function boxOf(object: MapObject): Obstacle {
     halfX: (across ? object.box.z : object.box.x) / 2,
     halfZ: (across ? object.box.x : object.box.z) / 2,
     turn: modelRotationY(object.yaw),
-    sloped: isRamp(object.name)
+    sloped: isTilted(object)
   }
 }
 
@@ -794,8 +788,9 @@ export class ObstacleField implements Obstruction {
    *
    * What it costs is written down: a pig can walk through the pillars UNDER a
    * bridge, since their tops are under the same walkway. Nothing in the exe
-   * has been read either way — a ramp is bodiless there and this whole surface
-   * is the remake's (lib/game/ramps.ts).
+   * has been read either way: the exe's ramp is a turned plank, and this
+   * whole surface is the remake's stand-in for it (lib/game/ramps.ts,
+   * `isWalkway`).
    */
 
   solid(x: number, y: number, z: number): boolean {

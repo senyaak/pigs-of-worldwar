@@ -18,6 +18,10 @@
 //      past 300 aims again;
 //   6. then FIRE, held until the gauge is within 79 of the charge, and let go.
 //
+// With the weapon in hand and `Pig::MayAct` false — the draw still running,
+// the pig in the water — 3 and 4 are skipped and 6 answers no FIRE
+// (lib/game/mayAct.ts).
+//
 // The routine's swim to the shore is not here (docs/facts/computer-aim.md
 // § The fire). The hands carry the word out (lib/game/actuator.ts, the
 // `shoot` order). Pure: numbers in, a word out.
@@ -112,6 +116,9 @@ export interface FireSight {
    * masked to 16 bits (0x448DE2..0x448DFB; lib/game/targetPick.ts,
    * `exeDistance`). */
   near: boolean
+  /** `Pig::MayAct` 0x467A10 on the controller's pig (lib/game/mayAct.ts),
+   * asked with the skill in hand (0x448CF4) and before FIRE (0x448E97). */
+  mayAct: boolean
 }
 
 /** The controller's fields the fire keeps across frames. */
@@ -141,7 +148,8 @@ export type FireWord =
   | { kind: 'turnBy'; units: number }
   /** The weapon request, `skill << 24 | 0x20000` (0x448CC8). */
   | { kind: 'take'; skill: number }
-  /** Nothing: the stamp, or the wait (0x448D29). */
+  /** Nothing: the stamp, or the wait (0x448D29); or FIRE refused by
+   * `Pig::MayAct` (0x448E97 → 0x448EB6). */
   | { kind: 'wait' }
   /** Aim up 0x800 or down 0x400 (0x448D99). */
   | { kind: 'aim'; up: boolean }
@@ -203,19 +211,23 @@ export function fireStep(aim: FireAim, sight: FireSight, memory: FireMemory): Fi
   // Facing: the weapon in hand (0x448CC8..0x448CEE).
   if (sight.holding !== aim.skill) return { kind: 'take', skill: aim.skill }
 
-  // The second's wait, while FIRE is not held (0x448D01..0x448D3A).
-  if (!memory.held) {
-    if (memory.stamp === null) {
-      memory.stamp = sight.frame
-      return { kind: 'wait' }
+  // `Pig::MayAct` false skips the wait and the pitch (0x448CF4 → 0x448DDA):
+  // no stamp is set, so the second counts from the first frame it may act.
+  if (sight.mayAct) {
+    // The second's wait, while FIRE is not held (0x448D01..0x448D3A).
+    if (!memory.held) {
+      if (memory.stamp === null) {
+        memory.stamp = sight.frame
+        return { kind: 'wait' }
+      }
+      if (sight.frame - memory.stamp < WAIT_FRAMES) return { kind: 'wait' }
     }
-    if (sight.frame - memory.stamp < WAIT_FRAMES) return { kind: 'wait' }
-  }
 
-  // The pitch, both sides shifted by a quarter and masked (0x448D3D..0x448DD7).
-  const pitchOff = wrap(sight.aim + QUARTER) - wrap(aim.pitch + QUARTER)
-  if (Math.abs(pitchOff) > PITCH_SWEEP) return { kind: 'aim', up: pitchOff <= 0 }
-  if (Math.abs(pitchOff) > PITCH_WITHIN) return { kind: 'aimBy', units: -pitchOff }
+    // The pitch, both sides shifted by a quarter and masked (0x448D3D..0x448DD7).
+    const pitchOff = wrap(sight.aim + QUARTER) - wrap(aim.pitch + QUARTER)
+    if (Math.abs(pitchOff) > PITCH_SWEEP) return { kind: 'aim', up: pitchOff <= 0 }
+    if (Math.abs(pitchOff) > PITCH_WITHIN) return { kind: 'aimBy', units: -pitchOff }
+  }
 
   // An unaimed weapon: room to shoot (0x448DDA..0x448E39).
   if (!aim.aimed) {
@@ -230,11 +242,13 @@ export function fireStep(aim: FireAim, sight: FireSight, memory: FireMemory): Fi
   }
 
   // The gauge: an aimed weapon within 0x4F of its charge is let go; anything
-  // else gets FIRE (0x448E44..0x448EB3).
+  // else gets FIRE (0x448E44..0x448EB3), if `Pig::MayAct` agrees: else 0,
+  // the FIRE byte left as it was (0x448E94..0x448E9E → 0x448EB6).
   if (aim.aimed && aim.charge - sight.gauge <= RELEASE_WITHIN) {
     memory.held = false
     return { kind: 'release' }
   }
+  if (!sight.mayAct) return { kind: 'wait' }
   memory.held = true
   return { kind: 'fire' }
 }

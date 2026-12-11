@@ -18,6 +18,7 @@ import { feetDownAt, swimClip } from '../locomotion'
 import { cellsOf, cornerOf, isOpen } from '../mapCells'
 import { pathFieldOf } from '../pathField'
 import type { BattleCore } from './core'
+import { BINOCULARS } from '../mayAct'
 import { committed } from './waits'
 
 /** The tile the scorer's probe reads on both axes, 32 (`ai/scorer.md`
@@ -31,10 +32,6 @@ const MINE_BIT = 0x40
 /** What the battle clock's sum of steps may fall short of a whole hundredth
  * by in floating point (`state.clock`). */
 const CLOCK_SLACK = 1e-6
-
-/** 64 BINOCULARS in hand, which `Pig::MayAct` refuses as it refuses an
- * empty hand (`[pig+0x2F4]` 0x40, 0x467A49). */
-const BINOCULARS = 64
 
 /**
  * **Every building and ground vehicle as the computer reads it**: its body's
