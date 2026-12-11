@@ -100,11 +100,6 @@ export interface UiState {
    * off the bus's own `killed` and handed out with the verdict, because the
    * campaign's fall marks are exactly this list (lib/game/roster.ts). */
   fallen: number[]
-  /** Side 0's KILLS, by roster slot — every enemy a pig's weapon brought down,
-   * off the same `killed` events' `by`. Same-side kills are deliberately not
-   * counted, the exe's own split (its friendly tally has no reader), and a
-   * death with no attacker — water, a mine — is nobody's. */
-  kills: number[]
   /** WHICH promotion points were picked up off the ground this battle, by
    * the map object's own id - what the debrief pays as its SPECIAL BONUS,
    * and what the save records medal by medal (lib/game/scenery.ts,
@@ -136,7 +131,6 @@ export const createUiState = (): UiState => ({
   pause: null,
   verdict: null,
   fallen: [],
-  kills: [],
   points: [],
   lastScreen: null
 })
