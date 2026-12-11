@@ -7,7 +7,8 @@ import type { Pig } from '../../../lib/game/game'
 import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
 import type { EyesFile, MouthFile } from '../../../lib/game/face/art'
-import type { Film } from '../../../lib/game/films'
+import type { Film } from '../../../lib/game/filmNames'
+import type { ColdPicture } from '../../../lib/game/coldStart'
 import type { CrossingDraw } from '../../../lib/game/loadingPig/crossing'
 import type { ActionEnd } from '../actions/actions'
 import type { PigPlate } from '../contracts/overlay'
@@ -607,6 +608,13 @@ declare global {
         shown(): Film[]
         frame(): number
         sound(): number
+      }
+      /** THE COLD START (ui/coldStart.ts): the step on the screen, the steps
+       * that showed, in order, and how long the picture stood (−1 before). */
+      coldStart?: {
+        step(): Film | ColdPicture | null
+        shown(): (Film | ColdPicture)[]
+        held(): number
       }
       /** SELECT TEAM — the six armies (ui/teamScreen.ts), and the kind-2
        * machinery as the last frame drew it (ui/kindTwo.ts). */
