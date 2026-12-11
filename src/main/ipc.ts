@@ -56,9 +56,10 @@ export function registerIpc(): void {
 
   ipcMain.handle('game:getDir', () => getGameDir())
 
-  // Whether this launch plays the cold start (ui/coldStart.ts). Always, but
-  // for POW_COLD_START=0: the e2e suite sets it on every launch but the one
-  // spec about the chain, as POW_MUTE silences a run (e2e/launch.ts).
+  // Whether this launch plays the cold start (ui/coldStart.ts) and the title
+  // screen after it (ui/titleScreen.ts). Always, but for POW_COLD_START=0:
+  // the e2e suite sets it on every launch but the specs about the two, as
+  // POW_MUTE silences a run (e2e/launch.ts).
   ipcMain.handle('app:coldStart', () => process.env['POW_COLD_START'] !== '0')
 
   // The dialog below is a native picker no e2e test can drive — this is the
