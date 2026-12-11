@@ -45,6 +45,7 @@
 
 import * as THREE from 'three'
 
+import { FIELD_OF_VIEW } from './fieldOfView'
 import { buildModelGeometry } from './modelMesh'
 import { lightColour } from './objectLight'
 import { tokenRows, turned } from './tokenTurn'
@@ -62,10 +63,6 @@ export interface TokenPlace {
 /** The camera stands 50 up: `AddDisplayWindow`'s third position (0x481BE7),
  * the library's height (`_d3d.dll` 0x10004F8F..0x10004FBB). */
 export const EYE_HEIGHT = 50
-
-/** The vertical field of view, degrees: the focal length is the screen's
- * height, so the half-height over it is a half (`_d3d.dll` 0x10006709). */
-export const FIELD_OF_VIEW = (2 * Math.atan(0.5) * 180) / Math.PI
 
 /** A dimmed token's alpha (0x480C84..0x480CA0). */
 export const DIM_ALPHA = 100 / 255
