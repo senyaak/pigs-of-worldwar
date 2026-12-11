@@ -52,6 +52,7 @@ import { createMountArt } from './mountArt'
 import { createAirshipArt } from './airshipArt'
 import { createDropInArt } from './dropIn'
 import { createEffectArt } from './effects'
+import { FIELD_OF_VIEW } from './fieldOfView'
 import { createFaces } from './faces'
 import { createGrenadeArt } from './grenades'
 import { HAND, createHeldWeapons } from './heldWeapon'
@@ -381,6 +382,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   host.scene.add(root)
   host.camera.near = 10
   host.camera.far = 100_000
+  host.camera.fov = FIELD_OF_VIEW
   host.camera.updateProjectionMatrix()
 
   /** The weapons in hand, one mesh per pig that has one out. */
@@ -389,7 +391,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
    * running (three/effects.ts). */
   const effectArt = createEffectArt(root)
   /** The field of view the camera had before anything magnified it. */
-  const openFov = host.camera.fov
+  const openFov = FIELD_OF_VIEW
   /** The spheres that show the bullets (three/shots.ts). */
   const bulletArt = createBulletArt(root)
   /** The grenade models and the smoke behind them (three/grenades.ts). */

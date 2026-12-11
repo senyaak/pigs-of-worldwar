@@ -4,7 +4,8 @@
 // - Where: its model's own origin at the call's (x, y, z), seen by the camera
 //   the debrief's token is seen by — a level camera 50 up looking straight
 //   along +z, the focal length the screen's height (0x481BB0;
-//   debrief/token.md § The camera; three/tokenScene.ts holds the numbers).
+//   debrief/token.md § The camera; three/tokenScene.ts holds the height and
+//   three/fieldOfView.ts the field of view).
 // - How it turns: rows `(c, 0, s)`, `(0, −1, 0)`, `(−s, 0, c)` of
 //   `bearing − 0x400` (0x480AB1..0x480B2E) — the token's own matrix, so
 //   `three/tokenTurn.ts` builds it; the model stays y-down inside it.
@@ -23,7 +24,8 @@ import * as THREE from 'three'
 import { buildTextureMaterials } from './modelMesh'
 import { buildPig } from './pig'
 import type { Pig } from './pig'
-import { EYE_HEIGHT, FIELD_OF_VIEW } from './tokenScene'
+import { FIELD_OF_VIEW } from './fieldOfView'
+import { EYE_HEIGHT } from './tokenScene'
 import { tokenRows } from './tokenTurn'
 import type { Bone, Model, Texture } from '../api'
 import type { PosedBody } from '../../../lib/game/loadingPig/overlayPose'

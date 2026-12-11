@@ -25,6 +25,7 @@ import { HAND_ROWS, HandRow, elevationOfColumn } from '../src/lib/game/handRow'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { createChase } from '../src/renderer/src/three/chase'
 import type { View } from '../src/renderer/src/three/chase'
+import { FIELD_OF_VIEW } from '../src/renderer/src/three/fieldOfView'
 import { terrain } from './fixture'
 
 /** The pig, standing on flat ground at the origin facing game +z (the rig's
@@ -36,7 +37,7 @@ const ORIGIN_Y = -150
 const SUBJECT = new THREE.Vector3(0, 150, 0)
 
 const rig = (): { camera: THREE.PerspectiveCamera; chase: ReturnType<typeof createChase> } => {
-  const camera = new THREE.PerspectiveCamera(45, 4 / 3, 1, 100000)
+  const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 4 / 3, 1, 100000)
   return { camera, chase: createChase(camera, terrain(() => 0)) }
 }
 

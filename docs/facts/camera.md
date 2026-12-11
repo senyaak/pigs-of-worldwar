@@ -1,5 +1,20 @@
 # The battle camera
 
+- `[exe]` **THE VIEW IS 53.13° TALL, 67.38° wide at 4:3.** The library
+  projects the battle itself, with a focal length equal to the screen's
+  height on a 4:3 screen at rest — the models' `⌊2·cy/15⌋·live` with `live`
+  15 (`_d3d.dll` 0x10006709..0x10006731), the ground's two factors (0x100076A5..
+  0x100076C7) — so the view is 2·atan(1/2) tall and 2·atan(2/3) wide, at every
+  4:3 resolution. The π/4 matrix the library hands Direct3D (0x100096FC) places
+  no vertex. `library/projection.md`, `scale/notes.md`. Code:
+  `three/fieldOfView.ts`, set on the battle's camera in `three/battle.ts`;
+  every per-mode position and distance is unchanged and `frameLimit` in
+  `three/chase.ts` takes the figure from the camera. Specs
+  `unit/fieldOfView.spec.ts`, `e2e/002/battle-view.spec.ts` (the focal length
+  measured on the canvas). The canvas keeps the window's aspect, so at any
+  other aspect than 4:3 the width differs; which resolution the battle runs at
+  is senyaak/pigs-of-worldwar#702.
+
 - `[exe]` **THE PRESS VIEW, mode 0x10.** Pressing fire with a mine, TNT,
   SUPER TNT, SUICIDE, HEALING HANDS, MEDIC, PICK POCKET, HIDE or SHOCKWAVE
   (35..38, 51..56) slides the camera round to a low three-quarter view of
