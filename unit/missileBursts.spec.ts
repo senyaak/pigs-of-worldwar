@@ -13,7 +13,8 @@ import { test, expect } from '@playwright/test'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { GUIDED_EFFECT_ID, HOMING_EFFECT_ID, LOB_EFFECT_ID } from '../src/lib/game/blast'
 import { createEffectField } from '../src/lib/game/effectField'
-import { GUIDED_EFFECT, HOMING_EFFECT, advanceEffect, beginEffect } from '../src/lib/game/effects'
+import { cloudChannel } from '../src/lib/game/cloud'
+import { GUIDED_EFFECT, HOMING_EFFECT, advanceEffect, beginEffect, puffColour } from '../src/lib/game/effects'
 import type { Effect, HitEffect } from '../src/lib/game/effects'
 import { JET_HEAD_TYPE, JET_PUFFS } from '../src/lib/game/smokeJets'
 import { streamerMotes } from '../src/lib/game/streamers'
@@ -72,6 +73,24 @@ for (const row of ROW_16) {
       expect(effect.clouds, `fireball on frame ${frame}`).toHaveLength(0)
       expect(effect.rings, `rings on frame ${frame}`).toHaveLength(0)
     }
+  })
+
+  test(`#411 R1, ${row.name}: 0x${row.id.toString(16)}'s K puffs are drawn in row 16's (5,5,5)`, { tag: '@nodata' }, () => {
+    const effect = beginEffect(row.effect, AT)
+    frames(effect, 9)
+    // exe: effects/rows.md, § Row 16 — I's six (when 2) and K's six (when 8) are up
+    // on frame 9; the K and L spawner 0x48C860 takes its colour out of the row,
+    // `param(base+6..8)`, and row 16's K is (5,5,5), while 0x48C160 paints I's in
+    // the grey 0x4210 it hard-codes at 0x48c35d (effects/burst.md).
+    const colours = effect.smoke.map((one) => one.colour.join(','))
+    expect(colours.filter((one) => one === '5,5,5'), 'K puffs in row 16\'s (5,5,5)').toHaveLength(6)
+    expect(colours.filter((one) => one === '16,16,16'), "I puffs in 0x48C160's grey").toHaveLength(6)
+    // Each is painted its own colour, through the puff's law (`cloudChannel`): K's
+    // five comes to 31 of 255, where it was the one grey of sixteen, 100, for all.
+    const painted = effect.smoke.map((one) => puffColour(one).map((c) => Math.round(c * 255)).join(','))
+    expect(painted.filter((one) => one === `${cloudChannel(5)},${cloudChannel(5)},${cloudChannel(5)}`)).toHaveLength(6)
+    expect(painted.filter((one) => one === '100,100,100')).toHaveLength(6)
+    expect(cloudChannel(5)).toBe(31)
   })
 
   test(`${row.name}: the field draws 0x${row.id.toString(16)} with row 16, not the grenade's`, { tag: '@nodata' }, () => {
