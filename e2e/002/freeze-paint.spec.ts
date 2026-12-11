@@ -62,6 +62,14 @@ const cyanShown = (page: Page, drawn: [number, number, number]): Promise<{ shown
             )
             return
           }
+          // No freeze until a cyan cloud is up: a pause suspends the one audio
+          // context and lets go of every held key (ui/battle/pause.ts), so the
+          // frozen reads start once the thing to be read is there
+          // (docs/testing.md, "A freeze is not free"; #528).
+          if (!debug.fireball().some((one) => one.colour.every((channel, i) => channel === authored[i]))) {
+            requestAnimationFrame(sample)
+            return
+          }
           battle.pause(true)
           debug.paintEffects(true)
           const sprites = debug

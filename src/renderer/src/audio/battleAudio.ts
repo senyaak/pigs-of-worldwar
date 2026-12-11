@@ -322,6 +322,9 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       splashed: () => playCue(bank(), BATTLE_SOUNDS.splash),
       skimmed: () => playCue(bank(), BATTLE_SOUNDS.skim),
       doused: () => playCue(bank(), BATTLE_SOUNDS.doused),
+      // A grenade bouncing: I_PICKUP at the bounce's own volume
+      // (lib/game/lobClick.ts).
+      lobBounced: ({ volume }) => playCue(bank(), { ...BATTLE_SOUNDS.lobBounce, volume }),
       // The gas canister's own end: not a blast — the exe's destructor arm
       // plays I_BULIT1 at HALF volume and nothing else (0x432d83). The touch
       // needs no line of its own here: its fifteen rides `damaged` and
