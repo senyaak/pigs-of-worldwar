@@ -22,11 +22,9 @@
 // Pure: the brain's world and the walk's memory in, an order or nothing out.
 
 import type { AiWorld, MountFact, Seen } from './ai'
-import type { Fallback } from './fallbackSpot'
 import { NO_SKILL } from './lister'
-import type { Order } from './orders'
 import { shotWalk } from './shotWalk'
-import type { ShotMemory } from './shotWalk'
+import type { ShotMemory, ShotWalk } from './shotWalk'
 
 /**
  * **0x447A50(record, the mount)**: the walk out, as an order, or null for
@@ -48,7 +46,7 @@ export function leaveWalk(
   named: MountFact['id'],
   mount: MountFact | null,
   memory: ShotMemory
-): { order: Order | null; point: { x: number; z: number } | null; fallback: Fallback } {
+): ShotWalk {
   return shotWalk(world, target, NO_SKILL, memory, { goal: mount, keep: { mount: named } })
 }
 

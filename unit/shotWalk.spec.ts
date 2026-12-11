@@ -155,19 +155,33 @@ test('R1: the map script’s point next, and over the line’s in a game of one 
   // spot over the line's point before any test (0x448493..0x4484B6), while
   // `[ai+0x462]` keeps the line's true (0x447B82): the pig walks to its spot
   // though the chooser did not take it.
+  // Its answer, false, is what 0x447BDB writes into `[ai+0x4F8]`.
   const kept = shotPoint(world({}), NEAR, SKILL.RIFLE, memory({ fallback: spot }))
-  expect(kept).toEqual({ point: CORNER, fallback: spot })
+  expect(kept).toEqual({ point: CORNER, fallback: spot, scriptPoint: false })
   // The line walled off: a first-turn spot is taken (0x4484E1..0x4484F0),
-  // the state left at 0 and −1 (0x44851C..0x448525).
+  // the state left at 0 and −1 (0x44851C..0x448525), and the search to it
+  // finds a path, so the answer is true (0x448547..0x448557; `ai/scorer-arms.md`
+  // § The byte `[ai+0x4F8]`, 0x447BDB).
   const first: Fallback = { tile: SPOT, when: 0, ended: 0 }
   const taken = shotPoint(world({ tiles: LINE_GOALS }), FAR, SKILL.RIFLE, memory({ fallback: first }))
-  expect(taken).toEqual({ point: CORNER, fallback: { tile: SPOT, when: 0, ended: -1 } })
+  expect(taken).toEqual({ point: CORNER, fallback: { tile: SPOT, when: 0, ended: -1 }, scriptPoint: true })
   // exe: 0x448474..0x448484 — in a game of two the chooser answers false
   // and writes nothing: the line's point stands.
   expect(shotPoint(world({ players: 2 }), NEAR, SKILL.RIFLE, memory({ fallback: first }))).toEqual({
     point: { x: -3134, z: 7568 },
-    fallback: first
+    fallback: first,
+    scriptPoint: false
   })
+})
+
+test('#681 R1: the shipped core — the chooser takes the spot, but finds no path, so the answer is false', { tag: '@nodata' }, () => {
+  // exe: ai/walk/refusal.md — on the PC every search is refused, so 0x448440's
+  // search to a spot it takes finds no path (0x448547..0x448557) and 0x447BDB
+  // writes `[ai+0x4F8]` clear (`ai/scorer-arms.md` § The byte `[ai+0x4F8]`).
+  const first: Fallback = { tile: SPOT, when: 0, ended: 0 }
+  const core = shotPoint(world({ tiles: LINE_GOALS, patches: SHIPPED_PATCHES }), FAR, SKILL.RIFLE, memory({ fallback: first }))
+  expect(core.fallback).toEqual({ tile: SPOT, when: 0, ended: -1 })
+  expect(core.scriptPoint).toBe(false)
 })
 
 test('R1: then the range test — within 4096 a lob’s spot, any other shot from where it stands', { tag: '@nodata' }, () => {

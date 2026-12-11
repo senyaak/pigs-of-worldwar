@@ -25,6 +25,8 @@
 //   health. `skills/crate-makers.md`.
 // - MOUNT — a building or vehicle whose own magazine the pig fires from
 //   while inside (`MOUNT_SKILLS` below).
+// - DOOR — a building or vehicle a pig can get into: the door button by it
+//   puts 60 or 61 in the pig's hand without the menu (`DOOR_MODELS` below).
 // - DROPS that no map data names: the airship's wreck, the random drop, the
 //   generated level's crates and the AI's skip-turn ladder (the constants
 //   below).
@@ -46,8 +48,10 @@ import { CLASS_KIT, FAMILY_KIT } from '../../src/lib/game/kits'
 import { CAMPAIGN, MAP_NAMES } from '../../src/lib/game/missions'
 import { pickupsOf } from '../../src/lib/game/pickups'
 import { promotionsFrom } from '../../src/lib/game/ranks'
+import { BUILDING_NAMES } from '../../src/lib/game/buildings'
 import { SKILL_COUNT, skillFromCrate, skillName } from '../../src/lib/game/skills'
 import { mapSpawns } from '../../src/lib/game/spawns'
+import { VEHICLE_NAMES } from '../../src/lib/game/vehicles'
 
 /** exe: objects/airship.md, 0x49AD7C — `rand % 3` picks 57, 58 or 59, on any
  * map but the training ground, while fewer than five crates are alive. */
@@ -87,13 +91,31 @@ const HEALTH_BYTE = 0xff
  * - BIG_GUN — exe: weapons/artillery.md, 0x43F4B1: 39..44, its six shells;
  * - PILLBOX — exe: weapons/emplaced.md, 0x43F439: 45 and 46;
  * - TANK — exe: skills/crate-makers.md, 0x499B09: 47 and 48;
- * - AM_TANK — exe: skills/crate-makers.md, 0x499B90: 48 and 49.
+ * - AM_TANK — exe: skills/crate-makers.md, 0x499B90: 48 and 49;
+ * - AMLAUNCH and CARRY, the troop carriers — exe: skills/menu.md § A
+ *   vehicle's magazine, 0x499C15: 62 EJECT PIG, the menu's first cell.
  */
 const MOUNT_SKILLS: ReadonlyMap<string, readonly number[]> = new Map([
   ['BIG_GUN', [39, 40, 41, 42, 43, 44]],
   ['PILLBOX', [45, 46]],
   ['TANK', [47, 48]],
-  ['AM_TANK', [48, 49]]
+  ['AM_TANK', [48, 49]],
+  ['AMLAUNCH', [62]],
+  ['CARRY', [62]]
+])
+
+/**
+ * What the door button hands a pig by a building or vehicle it can get into,
+ * and by which model names a POG record places one (exe: skills/menu.md § 60
+ * VEHICLE INOUT and 61 BUILDING INOUT, the door button's writes 0x492997 and
+ * 0x492F0C): 60 by a vehicle, 61 by a building. The scans that pick what a pig
+ * may get into (objects/door-scan.md, 0x46C680 for a vehicle, 0x46C8F0 for a
+ * building) refuse no kind of building and, of the vehicles, only PP1
+ * (0x46C742). Every building kind has room (objects/buildings.md, 0x4c2e08).
+ */
+const DOOR_MODELS: ReadonlyMap<number, readonly string[]> = new Map([
+  [60, VEHICLE_NAMES.filter((name) => name !== 'PP1')],
+  [61, BUILDING_NAMES]
 ])
 
 /** Which part of the game a POG belongs to. */
@@ -188,6 +210,8 @@ interface Row {
   crates: string[]
   objectives: string[]
   mounts: string[]
+  /** The buildings or vehicles whose door hands it over → `MODEL@MAP,…`. */
+  doors: string[]
   drops: string[]
   verdict: Verdict
 }
@@ -207,7 +231,8 @@ function measure(maps: GameMap[], strings: string[]): Row[] {
   // Every hit, per skill, as the map name it was on.
   const crateHits = new Map<number, string[]>()
   const objectiveHits = new Map<number, string[]>()
-  const mountMaps = new Map<string, Set<string>>()
+  // The maps every model name stands on, for the mounts and the doors.
+  const modelMaps = new Map<string, Set<string>>()
   const markerSides = new Map<number, Set<string>>()
   const push = <K>(into: Map<K, string[]>, key: K, map: string): void => {
     into.set(key, [...(into.get(key) ?? []), map])
@@ -223,10 +248,8 @@ function measure(maps: GameMap[], strings: string[]): Row[] {
         const skill = skillFromCrate(byte)
         if (skill !== null) push(objectiveHits, skill, map.name)
       }
-      const mount = object.name.toUpperCase()
-      if (MOUNT_SKILLS.has(mount)) {
-        mountMaps.set(mount, (mountMaps.get(mount) ?? new Set()).add(map.name))
-      }
+      const model = object.name.toUpperCase()
+      modelMaps.set(model, (modelMaps.get(model) ?? new Set()).add(map.name))
     }
     for (const spawn of mapSpawns(map.objects)) {
       if (tree.has(spawn.pigClass)) continue
@@ -252,12 +275,15 @@ function measure(maps: GameMap[], strings: string[]): Row[] {
       .flatMap((pigClass) => [...(markerSides.get(pigClass) ?? [])].map((at) => `${pigClass}:${at}`))
     const crates = tally(crateHits.get(skill) ?? [])
     const objectives = tally(objectiveHits.get(skill) ?? [])
+    const placed = (model: string): string[] => {
+      const on = [...(modelMaps.get(model) ?? [])]
+      return on.length === 0 ? [] : [`${model}@${on.join(',')}`]
+    }
     const mounts = [...MOUNT_SKILLS]
       .filter(([, skills]) => skills.includes(skill))
-      .flatMap(([mount]) => {
-        const on = [...(mountMaps.get(mount) ?? [])]
-        return on.length === 0 ? [] : [`${mount}@${on.join(',')}`]
-      })
+      .flatMap(([mount]) => placed(mount))
+    const doorModels = DOOR_MODELS.get(skill) ?? []
+    const doors = doorModels.flatMap(placed)
     const drops = [
       WRECK.includes(skill) ? 'wreck' : '',
       RANDOM_DROP.includes(skill) ? 'random' : '',
@@ -268,10 +294,12 @@ function measure(maps: GameMap[], strings: string[]): Row[] {
 
     const onCampaign = (entries: string[]): boolean =>
       entries.some((entry) => campaignMaps.has(entry.split('×')[0]))
+    const onCampaignMap = (model: string): boolean =>
+      [...(modelMaps.get(model) ?? [])].some((m) => campaignMaps.has(m))
     const mountOnCampaign = [...MOUNT_SKILLS].some(
-      ([mount, skills]) =>
-        skills.includes(skill) && [...(mountMaps.get(mount) ?? [])].some((m) => campaignMaps.has(m))
+      ([mount, skills]) => skills.includes(skill) && onCampaignMap(mount)
     )
+    const doorOnCampaign = doorModels.some(onCampaignMap)
     const markedOn = (side: string, campaign: boolean): boolean =>
       marked.some((entry) => {
         const [, at] = entry.split(':')
@@ -284,6 +312,7 @@ function measure(maps: GameMap[], strings: string[]): Row[] {
       onCampaign(crates) ||
       onCampaign(objectives) ||
       mountOnCampaign ||
+      doorOnCampaign ||
       WRECK.includes(skill) ||
       ALWAYS_ON_MENU.includes(skill) ||
       markedOn('player', true)
@@ -296,6 +325,7 @@ function measure(maps: GameMap[], strings: string[]): Row[] {
       crates.length > 0 ||
       objectives.length > 0 ||
       mounts.length > 0 ||
+      doors.length > 0 ||
       GENERATED.includes(skill) ||
       markedOn('player', false) ||
       markedOn('enemy', false)
@@ -313,6 +343,7 @@ function measure(maps: GameMap[], strings: string[]): Row[] {
       crates,
       objectives,
       mounts,
+      doors,
       drops,
       verdict
     })
@@ -330,6 +361,7 @@ const line = (row: Row): string =>
     `crate ${row.crates.join(' ') || '-'}`,
     `objective ${row.objectives.join(' ') || '-'}`,
     `mount ${row.mounts.join(' ') || '-'}`,
+    `door ${row.doors.join(' ') || '-'}`,
     `drop ${row.drops.join(',') || '-'}`
   ].join(' | ')
 
@@ -355,7 +387,7 @@ test('R1: 23 CONFUSION, 24 FREEZE and 25 MADNESS', () => {
   // (measured: the 61 POGs), and on neither drop table (exe 0x465A28,
   // 0x4532B0) — nowhere.
   expect(line(confusion)).toBe(
-    '23 CONFUSION GAS | NOWHERE | kit - | family - | marker - | crate - | objective - | mount - | drop -'
+    '23 CONFUSION GAS | NOWHERE | kit - | family - | marker - | crate - | objective - | mount - | door - | drop -'
   )
   // FREEZE and MADNESS: in no kit and on no campaign map, but placed crates
   // carry them on skirmish arenas (measured: the 61 POGs, contents through
@@ -363,10 +395,10 @@ test('R1: 23 CONFUSION, 24 FREEZE and 25 MADNESS', () => {
   // two or more players) and the generated level's table (exe 0x4532B0, the
   // GEN* sets) — skirmish only.
   expect(line(freeze)).toBe(
-    '24 FREEZE GAS | SKIRMISH | kit - | family - | marker - | crate DVAL×6 ICE DVAL2×6 | objective - | mount - | drop random,generated'
+    '24 FREEZE GAS | SKIRMISH | kit - | family - | marker - | crate DVAL×6 ICE DVAL2×6 | objective - | mount - | door - | drop random,generated'
   )
   expect(line(madness)).toBe(
-    '25 MADNESS GAS | SKIRMISH | kit - | family - | marker - | crate DBOWL×12 CMASS×9 DEMO2 | objective - | mount - | drop random,generated'
+    '25 MADNESS GAS | SKIRMISH | kit - | family - | marker - | crate DBOWL×12 CMASS×9 DEMO2 | objective - | mount - | door - | drop random,generated'
   )
 })
 
@@ -379,7 +411,7 @@ test('R1: 30 GRENADE LAUNCHER, with two or more players', () => {
   // 0x49AD7C, 0x465A28, 0x4532B0, 0x496FDD..0x4972CA) — so only in a game of
   // two or more players.
   expect(line(rows[30])).toBe(
-    '30 GRENADE LAUNCHER | TWO-OR-MORE-PLAYERS | kit - | family 17,19,20,21 | marker - | crate - | objective - | mount - | drop -'
+    '30 GRENADE LAUNCHER | TWO-OR-MORE-PLAYERS | kit - | family 17,19,20,21 | marker - | crate - | objective - | mount - | door - | drop -'
   )
 })
 
@@ -393,6 +425,52 @@ test('the skills had only with two or more players', () => {
   ).toEqual([30])
 })
 
+test('R1: the controls 60, 61, 62 in the campaign; 63, 64, 66 nowhere', () => {
+  const campaign = new Set<string>(CAMPAIGN.map((id) => MAP_NAMES[id]))
+  /** The campaign maps a `MODEL@MAP,…` list names, sorted. */
+  const campaignMapsOf = (entries: string[]): string[] =>
+    [...new Set(entries.flatMap((entry) => entry.split('@')[1].split(',')))]
+      .filter((map) => campaign.has(map))
+      .sort()
+  const [vehicle, building, eject] = [60, 61, 62].map((skill) => rows[skill])
+
+  // exe: skills/menu.md § 60 VEHICLE INOUT and 61 BUILDING INOUT, 0x492997 —
+  // the door button by a vehicle puts 60 in hand, never the menu; the scan
+  // 0x46C680 refuses only PP1 (0x46C742). The campaign places vehicles on
+  // three maps (objects/vehicle-kinds.md, over the 61 POGs): six TANKs on
+  // OASIS, two CARRYs on SNAKE, one AMLAUNCH on BAY.
+  expect(vehicle.verdict).toBe(Verdict.Campaign)
+  expect(campaignMapsOf(vehicle.doors)).toEqual(['BAY', 'OASIS', 'SNAKE'])
+
+  // exe: skills/menu.md, 0x492F0C — by a building the door button puts 61 in
+  // hand; the scan 0x46C8F0 refuses no kind (objects/door-scan.md). Every
+  // kind is placed on a campaign map: the BIG_GUNs of GUNS, MEDIX and KEEP
+  // and the PILLBOXes of TWIN, FJORDS, SNAKE, KEEP, TESTER and FINAL
+  // (weapons/artillery.md § Where the guns stand), and the tents and shelters
+  // (measured: the 61 POGs) — seventeen campaign maps in all.
+  expect(building.verdict).toBe(Verdict.Campaign)
+  expect(building.doors.map((entry) => entry.split('@')[0])).toEqual(BUILDING_NAMES)
+  expect(campaignMapsOf(building.doors)).toEqual([
+    'BRIDGE', 'CAMP', 'EMPLACE', 'FINAL', 'FJORDS', 'GUNS', 'KEEP', 'LIBERATE', 'MASHED',
+    'MEDIX', 'RUMBLE', 'SNAKE', 'SNIPER', 'SUPLINE', 'TESTER', 'TRENCH', 'TWIN'
+  ])
+
+  // exe: skills/menu.md § A vehicle's magazine, 0x499C15 — the troop
+  // carriers, AMLAUNCH and CARRY, hold {62, 0} as the menu's first cell;
+  // menu-skills.py finds them on BAY (one AMLAUNCH) and SNAKE (two CARRYs).
+  expect(eject.verdict).toBe(Verdict.Campaign)
+  expect(eject.mounts).toEqual(['AMLAUNCH@BAY', 'CARRY@SNAKE'])
+
+  // exe: skills/menu.md § 63 MAP VIEW, 64 BINOCULARS, 66 SURRENDER — the
+  // builder's one literal skill is 65 (0x468F13), and no slot, magazine or
+  // map byte ever holds them: no route.
+  for (const skill of [63, 64, 66]) {
+    expect(line(rows[skill])).toBe(
+      `${skill} ${rows[skill].name} | NOWHERE | kit - | family - | marker - | crate - | objective - | mount - | door - | drop -`
+    )
+  }
+})
+
 test('the skills found nowhere', () => {
   expect(rows.filter((row) => row.verdict === Verdict.Nowhere).map((row) => row.skill)).toEqual(
     NOWHERE
@@ -400,75 +478,75 @@ test('the skills found nowhere', () => {
 })
 
 /** measured: the skills that no route above reaches. */
-const NOWHERE = [0, 23, 60, 61, 62, 63, 64, 66]
+const NOWHERE = [0, 23, 63, 64, 66]
 
 /** measured: the table, as the first run over the install printed it. */
 const PINNED = [
-  '0 NONE | NOWHERE | kit - | family - | marker - | crate - | objective - | mount - | drop -',
-  '1 TROTTER | CAMPAIGN | kit 1,2,3,5,6,7 | family 18,19 | marker - | crate - | objective - | mount - | drop -',
-  '2 KNIFE | CAMPAIGN | kit 4,8,9,10,11,12,13 | family 20,21 | marker - | crate - | objective - | mount - | drop -',
-  '3 BAYONET | CAMPAIGN | kit 0 | family 17 | marker - | crate CAMP | objective - | mount - | drop -',
-  '4 SWORD | CAMPAIGN | kit 14 | family - | marker 16:FINAL(enemy) | crate - | objective - | mount - | drop -',
-  '5 CATTLE PROD | CAMPAIGN | kit 10 | family 22 | marker - | crate LECPROD×4 | objective - | mount - | drop random',
-  '6 PISTOL | CAMPAIGN | kit 1,2,3 | family 18 | marker - | crate - | objective - | mount - | drop random',
-  '7 RIFLE | CAMPAIGN | kit 0,8,11,12,13 | family 17 | marker - | crate CAMP | objective - | mount - | drop -',
-  '8 RIFLE BURST | CAMPAIGN | kit 13 | family 21 | marker - | crate DEVI SEPIA1 | objective - | mount - | drop random',
-  '9 MACHINE GUN | CAMPAIGN | kit 4 | family 22 | marker - | crate DEMO ICE×2 DEMO2 | objective - | mount - | drop random',
-  '10 HEAVY M-GUN | CAMPAIGN | kit 14 | family - | marker 16:FINAL(enemy) | crate ICE MAZE×4 | objective - | mount - | drop random,generated',
-  '11 SNIPER RIFLE | CAMPAIGN | kit 4,9,10,14 | family 20 | marker - | crate CAMP ESTU DEMO | objective - | mount - | drop generated',
-  '12 SHOTGUN | CAMPAIGN | kit 5,6 | family 19 | marker - | crate - | objective - | mount - | drop -',
-  '13 SUPER SHOTGUN | CAMPAIGN | kit 7 | family - | marker - | crate - | objective - | mount - | drop generated',
-  '14 FLAME THROWER | CAMPAIGN | kit 3 | family 18 | marker - | crate DEMO ICE | objective - | mount - | drop random',
-  '15 ROCKET LAUNCHER | CAMPAIGN | kit - | family - | marker - | crate SNIPER SNAKE SUPLINE×4 KEEP DEMO ICE×3 SEPIA1 MLAKE×12 ICEFLOW×4 RIDGE×2 ARCHI×2 DEMO2 ISLAND LAKE×2 ONEWAY×4 | objective FJORDS×5 BAY×5 | mount - | drop random,generated',
-  '16 GUIDED MISSILE | CAMPAIGN | kit - | family - | marker - | crate TESTER FOOT×3 DVAL×2 MLAKE×2 DVAL2×4 ISLAND LAKE×3 ONEWAY | objective SUPLINE×5 | mount - | drop random,generated',
-  '17 MEDICINE DART | CAMPAIGN | kit 4,12,13,14 | family - | marker - | crate - | objective - | mount - | drop random',
-  '18 TRANQUILISER | CAMPAIGN | kit 13 | family 21 | marker 16:FINAL(enemy) | crate DVAL×6 DVAL2×6 | objective - | mount - | drop random,generated',
-  '19 GRENADE | CAMPAIGN | kit 0,11,12,13 | family - | marker - | crate CAMP×2 | objective - | mount - | drop -',
-  '20 CLUSTER GRENADE | CAMPAIGN | kit 4,14 | family 17 | marker 16:FINAL(enemy) | crate TRENCH×2 MASHED MEDIX BRIDGE DESVAL TESTER SEPIA1 MLAKE CMASS×19 | objective - | mount - | drop random',
-  '21 H-EXPL. GRENADE | CAMPAIGN | kit - | family 17 | marker - | crate ICE×4 MAZE×4 | objective EMPLACE×5 | mount - | drop random,generated',
-  '22 ROLLER GRENADE | SKIRMISH | kit - | family - | marker - | crate LECPROD×4 MLAKE | objective - | mount - | drop random',
-  '23 CONFUSION GAS | NOWHERE | kit - | family - | marker - | crate - | objective - | mount - | drop -',
-  '24 FREEZE GAS | SKIRMISH | kit - | family - | marker - | crate DVAL×6 ICE DVAL2×6 | objective - | mount - | drop random,generated',
-  '25 MADNESS GAS | SKIRMISH | kit - | family - | marker - | crate DBOWL×12 CMASS×9 DEMO2 | objective - | mount - | drop random,generated',
-  '26 POISON GAS | CAMPAIGN | kit 4,8,9,10,14 | family 20 | marker 16:FINAL(enemy) | crate - | objective - | mount - | drop random,generated',
-  '27 SHRAPNEL GRENADE | CAMPAIGN | kit 6,7 | family 19 | marker - | crate RIDGE×4 | objective - | mount - | drop -',
-  '28 MORTAR | CAMPAIGN | kit 2,3 | family 18 | marker - | crate DEVI MASHED×3 GUNS BHILL×10 LECPROD×6 ARTGUN×4 | objective - | mount - | drop random,generated',
-  '29 BAZOOKA | CAMPAIGN | kit 1,2,3,4,14 | family 18,22 | marker 16:FINAL(enemy) | crate CAMP ESTU ROAD ARTGUN×4 | objective - | mount - | drop random,ladder(AI)',
-  '30 GRENADE LAUNCHER | TWO-OR-MORE-PLAYERS | kit - | family 17,19,20,21 | marker - | crate - | objective - | mount - | drop -',
-  '31 AIRBURST | CAMPAIGN | kit 3,4,14 | family - | marker 16:FINAL(enemy) | crate EYRIE×5 DEMO BOOM×4 LECPROD×4 DVAL×8 ICE SEPIA1 DVAL2×8 DEMO2 | objective DEVI×5 RUMBLE BHILL | mount - | drop random,generated',
-  '32 SUPER AIRBURST | CAMPAIGN | kit - | family - | marker - | crate ZULUS DVAL×4 DVAL2×4 | objective - | mount - | drop random,generated',
-  '33 MEDICINE BALL | CAMPAIGN | kit 12,13 | family - | marker - | crate MEDIX EMPLACE×10 ICE×2 | objective - | mount - | drop random',
-  '34 HOMING MISSILE | CAMPAIGN | kit - | family - | marker - | crate LIBERATE EYRIE EMPLACE×4 KEEP TESTER ICE×2 | objective LIBERATE OASIS×5 | mount - | drop random,generated',
-  '35 MINE | CAMPAIGN | kit 5,6,7 | family - | marker - | crate MLAKE RIDGE×2 ARCHI ISLAND | objective - | mount - | drop random',
-  '36 ANTI-P MINE | CAMPAIGN | kit - | family - | marker - | crate FJORDS MLAKE | objective - | mount - | drop random',
-  '37 TNT | CAMPAIGN | kit 4,5,6,7,10,14 | family 19 | marker 16:FINAL(enemy) | crate CAMP ESTU ROAD GUNS ICEFLOW×3 ARCHI DEMO2 ONEWAY×2 | objective TRENCH×2 | mount - | drop random',
-  '38 SUPER TNT | CAMPAIGN | kit - | family - | marker - | crate TWIN×2 GUNS DESVAL SEPIA1 | objective MASHED×5 MEDIX×5 | mount - | drop random,generated',
-  '39 LONG RANGE SHELL | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount BIG_GUN@GUNS,MEDIX,KEEP,BHILL,ICE,ARTGUN,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | drop -',
-  '40 MINE SHELL | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount BIG_GUN@GUNS,MEDIX,KEEP,BHILL,ICE,ARTGUN,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | drop -',
-  '41 GAS SHELL | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount BIG_GUN@GUNS,MEDIX,KEEP,BHILL,ICE,ARTGUN,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | drop -',
-  '42 FIRE RAIN SHELL | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount BIG_GUN@GUNS,MEDIX,KEEP,BHILL,ICE,ARTGUN,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | drop -',
-  '43 1000 LBS SHELL | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount BIG_GUN@GUNS,MEDIX,KEEP,BHILL,ICE,ARTGUN,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | drop -',
-  '44 SHOCK SHELL | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount BIG_GUN@GUNS,MEDIX,KEEP,BHILL,ICE,ARTGUN,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | drop -',
-  '45 HEAVY M-GUN | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount PILLBOX@TWIN,FJORDS,SNAKE,KEEP,TESTER,FINAL,SEPIA1,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | drop -',
-  '46 FLAME THROWER | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount PILLBOX@TWIN,FJORDS,SNAKE,KEEP,TESTER,FINAL,SEPIA1,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | drop -',
-  '47 AIRBURST | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount TANK@OASIS,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | drop -',
-  '48 BAZOOKA | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount TANK@OASIS,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA AM_TANK@GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | drop -',
-  '49 MORTAR | SKIRMISH | kit - | family - | marker - | crate - | objective - | mount AM_TANK@GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | drop -',
-  '50 JETPACK | CAMPAIGN | kit 4,14 | family 22 | marker 16:FINAL(enemy) | crate SNIPER×2 MASHED FJORDS BAY SNAKE KEEP×3 TESTER DEMO BHILL×12 LECPROD×8 DVAL×10 ICE×5 BUTE×8 SEPIA1 DBOWL×8 MLAKE×8 ARTGUN×5 DVAL2×12 ICEFLOW ARCHI ISLAND×4 | objective LIBERATE FINAL×2 BOOM×10 ARTGUN×4 | mount - | drop random,generated,ladder(AI)',
-  '51 SUICIDE | CAMPAIGN | kit 6,7,9 | family - | marker - | crate - | objective - | mount - | drop -',
-  '52 HEALING HANDS | CAMPAIGN | kit 11,12,13 | family 21 | marker - | crate - | objective - | mount - | drop -',
-  '53 SELF HEAL | CAMPAIGN | kit 14 | family - | marker 16:FINAL(enemy) | crate - | objective - | mount - | drop -',
-  '54 PICK POCKET | CAMPAIGN | kit 8,9,10 | family - | marker - | crate - | objective - | mount - | drop generated',
-  '55 HIDE | CAMPAIGN | kit 4,8,9,10,14 | family 20 | marker - | crate - | objective - | mount - | drop -',
-  '56 SHOCKWAVE | CAMPAIGN-ENEMY | kit - | family - | marker 16:FINAL(enemy) | crate - | objective - | mount - | drop random',
-  '57 SPECIAL OPS | CAMPAIGN | kit 14 | family - | marker 16:FINAL(enemy) | crate - | objective - | mount - | drop wreck,random,ladder(AI)',
-  '58 AIRSTRIKE | CAMPAIGN | kit 14 | family - | marker 16:FINAL(enemy) | crate MASHED LIBERATE OASIS×2 FJORDS×2 BAY SNAKE KEEP DVAL×2 ICE BUTE×8 | objective FINAL×2 | mount - | drop wreck,random,generated,ladder(AI)',
-  '59 F-RAIN AIRSTRIKE | CAMPAIGN | kit - | family - | marker 16:FINAL(enemy) | crate ICE | objective RUMBLE | mount - | drop wreck,random,generated',
-  '60 VEHICLE INOUT | NOWHERE | kit - | family - | marker - | crate - | objective - | mount - | drop -',
-  '61 BUILDING INOUT | NOWHERE | kit - | family - | marker - | crate - | objective - | mount - | drop -',
-  '62 EJECT PIG | NOWHERE | kit - | family - | marker - | crate - | objective - | mount - | drop -',
-  '63 MAP VIEW | NOWHERE | kit - | family - | marker - | crate - | objective - | mount - | drop -',
-  '64 BINOCULARS | NOWHERE | kit - | family - | marker - | crate - | objective - | mount - | drop -',
-  '65 SKIP TURN | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount - | drop menu',
-  '66 SURRENDER | NOWHERE | kit - | family - | marker - | crate - | objective - | mount - | drop -'
+  '0 NONE | NOWHERE | kit - | family - | marker - | crate - | objective - | mount - | door - | drop -',
+  '1 TROTTER | CAMPAIGN | kit 1,2,3,5,6,7 | family 18,19 | marker - | crate - | objective - | mount - | door - | drop -',
+  '2 KNIFE | CAMPAIGN | kit 4,8,9,10,11,12,13 | family 20,21 | marker - | crate - | objective - | mount - | door - | drop -',
+  '3 BAYONET | CAMPAIGN | kit 0 | family 17 | marker - | crate CAMP | objective - | mount - | door - | drop -',
+  '4 SWORD | CAMPAIGN | kit 14 | family - | marker 16:FINAL(enemy) | crate - | objective - | mount - | door - | drop -',
+  '5 CATTLE PROD | CAMPAIGN | kit 10 | family 22 | marker - | crate LECPROD×4 | objective - | mount - | door - | drop random',
+  '6 PISTOL | CAMPAIGN | kit 1,2,3 | family 18 | marker - | crate - | objective - | mount - | door - | drop random',
+  '7 RIFLE | CAMPAIGN | kit 0,8,11,12,13 | family 17 | marker - | crate CAMP | objective - | mount - | door - | drop -',
+  '8 RIFLE BURST | CAMPAIGN | kit 13 | family 21 | marker - | crate DEVI SEPIA1 | objective - | mount - | door - | drop random',
+  '9 MACHINE GUN | CAMPAIGN | kit 4 | family 22 | marker - | crate DEMO ICE×2 DEMO2 | objective - | mount - | door - | drop random',
+  '10 HEAVY M-GUN | CAMPAIGN | kit 14 | family - | marker 16:FINAL(enemy) | crate ICE MAZE×4 | objective - | mount - | door - | drop random,generated',
+  '11 SNIPER RIFLE | CAMPAIGN | kit 4,9,10,14 | family 20 | marker - | crate CAMP ESTU DEMO | objective - | mount - | door - | drop generated',
+  '12 SHOTGUN | CAMPAIGN | kit 5,6 | family 19 | marker - | crate - | objective - | mount - | door - | drop -',
+  '13 SUPER SHOTGUN | CAMPAIGN | kit 7 | family - | marker - | crate - | objective - | mount - | door - | drop generated',
+  '14 FLAME THROWER | CAMPAIGN | kit 3 | family 18 | marker - | crate DEMO ICE | objective - | mount - | door - | drop random',
+  '15 ROCKET LAUNCHER | CAMPAIGN | kit - | family - | marker - | crate SNIPER SNAKE SUPLINE×4 KEEP DEMO ICE×3 SEPIA1 MLAKE×12 ICEFLOW×4 RIDGE×2 ARCHI×2 DEMO2 ISLAND LAKE×2 ONEWAY×4 | objective FJORDS×5 BAY×5 | mount - | door - | drop random,generated',
+  '16 GUIDED MISSILE | CAMPAIGN | kit - | family - | marker - | crate TESTER FOOT×3 DVAL×2 MLAKE×2 DVAL2×4 ISLAND LAKE×3 ONEWAY | objective SUPLINE×5 | mount - | door - | drop random,generated',
+  '17 MEDICINE DART | CAMPAIGN | kit 4,12,13,14 | family - | marker - | crate - | objective - | mount - | door - | drop random',
+  '18 TRANQUILISER | CAMPAIGN | kit 13 | family 21 | marker 16:FINAL(enemy) | crate DVAL×6 DVAL2×6 | objective - | mount - | door - | drop random,generated',
+  '19 GRENADE | CAMPAIGN | kit 0,11,12,13 | family - | marker - | crate CAMP×2 | objective - | mount - | door - | drop -',
+  '20 CLUSTER GRENADE | CAMPAIGN | kit 4,14 | family 17 | marker 16:FINAL(enemy) | crate TRENCH×2 MASHED MEDIX BRIDGE DESVAL TESTER SEPIA1 MLAKE CMASS×19 | objective - | mount - | door - | drop random',
+  '21 H-EXPL. GRENADE | CAMPAIGN | kit - | family 17 | marker - | crate ICE×4 MAZE×4 | objective EMPLACE×5 | mount - | door - | drop random,generated',
+  '22 ROLLER GRENADE | SKIRMISH | kit - | family - | marker - | crate LECPROD×4 MLAKE | objective - | mount - | door - | drop random',
+  '23 CONFUSION GAS | NOWHERE | kit - | family - | marker - | crate - | objective - | mount - | door - | drop -',
+  '24 FREEZE GAS | SKIRMISH | kit - | family - | marker - | crate DVAL×6 ICE DVAL2×6 | objective - | mount - | door - | drop random,generated',
+  '25 MADNESS GAS | SKIRMISH | kit - | family - | marker - | crate DBOWL×12 CMASS×9 DEMO2 | objective - | mount - | door - | drop random,generated',
+  '26 POISON GAS | CAMPAIGN | kit 4,8,9,10,14 | family 20 | marker 16:FINAL(enemy) | crate - | objective - | mount - | door - | drop random,generated',
+  '27 SHRAPNEL GRENADE | CAMPAIGN | kit 6,7 | family 19 | marker - | crate RIDGE×4 | objective - | mount - | door - | drop -',
+  '28 MORTAR | CAMPAIGN | kit 2,3 | family 18 | marker - | crate DEVI MASHED×3 GUNS BHILL×10 LECPROD×6 ARTGUN×4 | objective - | mount - | door - | drop random,generated',
+  '29 BAZOOKA | CAMPAIGN | kit 1,2,3,4,14 | family 18,22 | marker 16:FINAL(enemy) | crate CAMP ESTU ROAD ARTGUN×4 | objective - | mount - | door - | drop random,ladder(AI)',
+  '30 GRENADE LAUNCHER | TWO-OR-MORE-PLAYERS | kit - | family 17,19,20,21 | marker - | crate - | objective - | mount - | door - | drop -',
+  '31 AIRBURST | CAMPAIGN | kit 3,4,14 | family - | marker 16:FINAL(enemy) | crate EYRIE×5 DEMO BOOM×4 LECPROD×4 DVAL×8 ICE SEPIA1 DVAL2×8 DEMO2 | objective DEVI×5 RUMBLE BHILL | mount - | door - | drop random,generated',
+  '32 SUPER AIRBURST | CAMPAIGN | kit - | family - | marker - | crate ZULUS DVAL×4 DVAL2×4 | objective - | mount - | door - | drop random,generated',
+  '33 MEDICINE BALL | CAMPAIGN | kit 12,13 | family - | marker - | crate MEDIX EMPLACE×10 ICE×2 | objective - | mount - | door - | drop random',
+  '34 HOMING MISSILE | CAMPAIGN | kit - | family - | marker - | crate LIBERATE EYRIE EMPLACE×4 KEEP TESTER ICE×2 | objective LIBERATE OASIS×5 | mount - | door - | drop random,generated',
+  '35 MINE | CAMPAIGN | kit 5,6,7 | family - | marker - | crate MLAKE RIDGE×2 ARCHI ISLAND | objective - | mount - | door - | drop random',
+  '36 ANTI-P MINE | CAMPAIGN | kit - | family - | marker - | crate FJORDS MLAKE | objective - | mount - | door - | drop random',
+  '37 TNT | CAMPAIGN | kit 4,5,6,7,10,14 | family 19 | marker 16:FINAL(enemy) | crate CAMP ESTU ROAD GUNS ICEFLOW×3 ARCHI DEMO2 ONEWAY×2 | objective TRENCH×2 | mount - | door - | drop random',
+  '38 SUPER TNT | CAMPAIGN | kit - | family - | marker - | crate TWIN×2 GUNS DESVAL SEPIA1 | objective MASHED×5 MEDIX×5 | mount - | door - | drop random,generated',
+  '39 LONG RANGE SHELL | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount BIG_GUN@GUNS,MEDIX,KEEP,BHILL,ICE,ARTGUN,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | door - | drop -',
+  '40 MINE SHELL | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount BIG_GUN@GUNS,MEDIX,KEEP,BHILL,ICE,ARTGUN,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | door - | drop -',
+  '41 GAS SHELL | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount BIG_GUN@GUNS,MEDIX,KEEP,BHILL,ICE,ARTGUN,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | door - | drop -',
+  '42 FIRE RAIN SHELL | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount BIG_GUN@GUNS,MEDIX,KEEP,BHILL,ICE,ARTGUN,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | door - | drop -',
+  '43 1000 LBS SHELL | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount BIG_GUN@GUNS,MEDIX,KEEP,BHILL,ICE,ARTGUN,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | door - | drop -',
+  '44 SHOCK SHELL | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount BIG_GUN@GUNS,MEDIX,KEEP,BHILL,ICE,ARTGUN,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | door - | drop -',
+  '45 HEAVY M-GUN | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount PILLBOX@TWIN,FJORDS,SNAKE,KEEP,TESTER,FINAL,SEPIA1,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | door - | drop -',
+  '46 FLAME THROWER | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount PILLBOX@TWIN,FJORDS,SNAKE,KEEP,TESTER,FINAL,SEPIA1,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | door - | drop -',
+  '47 AIRBURST | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount TANK@OASIS,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | door - | drop -',
+  '48 BAZOOKA | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount TANK@OASIS,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA AM_TANK@GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | door - | drop -',
+  '49 MORTAR | SKIRMISH | kit - | family - | marker - | crate - | objective - | mount AM_TANK@GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA | door - | drop -',
+  '50 JETPACK | CAMPAIGN | kit 4,14 | family 22 | marker 16:FINAL(enemy) | crate SNIPER×2 MASHED FJORDS BAY SNAKE KEEP×3 TESTER DEMO BHILL×12 LECPROD×8 DVAL×10 ICE×5 BUTE×8 SEPIA1 DBOWL×8 MLAKE×8 ARTGUN×5 DVAL2×12 ICEFLOW ARCHI ISLAND×4 | objective LIBERATE FINAL×2 BOOM×10 ARTGUN×4 | mount - | door - | drop random,generated,ladder(AI)',
+  '51 SUICIDE | CAMPAIGN | kit 6,7,9 | family - | marker - | crate - | objective - | mount - | door - | drop -',
+  '52 HEALING HANDS | CAMPAIGN | kit 11,12,13 | family 21 | marker - | crate - | objective - | mount - | door - | drop -',
+  '53 SELF HEAL | CAMPAIGN | kit 14 | family - | marker 16:FINAL(enemy) | crate - | objective - | mount - | door - | drop -',
+  '54 PICK POCKET | CAMPAIGN | kit 8,9,10 | family - | marker - | crate - | objective - | mount - | door - | drop generated',
+  '55 HIDE | CAMPAIGN | kit 4,8,9,10,14 | family 20 | marker - | crate - | objective - | mount - | door - | drop -',
+  '56 SHOCKWAVE | CAMPAIGN-ENEMY | kit - | family - | marker 16:FINAL(enemy) | crate - | objective - | mount - | door - | drop random',
+  '57 SPECIAL OPS | CAMPAIGN | kit 14 | family - | marker 16:FINAL(enemy) | crate - | objective - | mount - | door - | drop wreck,random,ladder(AI)',
+  '58 AIRSTRIKE | CAMPAIGN | kit 14 | family - | marker 16:FINAL(enemy) | crate MASHED LIBERATE OASIS×2 FJORDS×2 BAY SNAKE KEEP DVAL×2 ICE BUTE×8 | objective FINAL×2 | mount - | door - | drop wreck,random,generated,ladder(AI)',
+  '59 F-RAIN AIRSTRIKE | CAMPAIGN | kit - | family - | marker 16:FINAL(enemy) | crate ICE | objective RUMBLE | mount - | door - | drop wreck,random,generated',
+  '60 VEHICLE INOUT | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount - | door AMLAUNCH@BAY AM_TANK@GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA TANK@OASIS,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA CARRY@SNAKE | drop -',
+  '61 BUILDING INOUT | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount - | door BIG_GUN@GUNS,MEDIX,KEEP,BHILL,ICE,ARTGUN,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA M_TENT1@BRIDGE M_TENT2@SNIPER,GUNS,EMPLACE PILLBOX@TWIN,FJORDS,SNAKE,KEEP,TESTER,FINAL,SEPIA1,GENSNOW,GENDESRT,GENBRACK,GENMUD,GENCHALK,GENLAVA SHELTER@CAMP,TRENCH,RUMBLE,SNIPER,MASHED,LIBERATE,SUPLINE,KEEP,TESTER TENT_S@TRENCH,MASHED | drop -',
+  '62 EJECT PIG | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount AMLAUNCH@BAY CARRY@SNAKE | door - | drop -',
+  '63 MAP VIEW | NOWHERE | kit - | family - | marker - | crate - | objective - | mount - | door - | drop -',
+  '64 BINOCULARS | NOWHERE | kit - | family - | marker - | crate - | objective - | mount - | door - | drop -',
+  '65 SKIP TURN | CAMPAIGN | kit - | family - | marker - | crate - | objective - | mount - | door - | drop menu',
+  '66 SURRENDER | NOWHERE | kit - | family - | marker - | crate - | objective - | mount - | door - | drop -'
 ]
