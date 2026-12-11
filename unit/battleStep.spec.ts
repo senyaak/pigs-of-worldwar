@@ -7,7 +7,8 @@
 import { test, expect } from '@playwright/test'
 
 import * as ballistics from '../src/lib/game/ballistics'
-import { CRUSH_SECONDS, EJECT_SECONDS, FRAME_SECONDS, fromExeFrames } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS, fromExeFrames } from '../src/lib/game/ballistics'
+import { CRUSH_FRAMES, EJECT_FRAMES } from '../src/lib/game/wedge'
 import { advanceLob, fuseSeconds, lob, lobOf } from '../src/lib/game/grenade'
 import { GAUGE_FULL } from '../src/lib/game/gauge'
 import { AIM_UNITS } from '../src/lib/game/aim'
@@ -75,7 +76,7 @@ test('R1: the decoded timers last what they lasted: the fuse, the crush, the wed
   if (row === null) return
   expect(fuseSeconds(row, () => 0)).toBeCloseTo(6.12, 6)
   // exe: movement/walls.md, 0x46D7A4 — the crush counter's 250, ten seconds…
-  expect(CRUSH_SECONDS).toBeCloseTo(10, 6)
+  expect(fromExeFrames(CRUSH_FRAMES)).toBeCloseTo(10, 6)
   // …and 0x46D8A9 — the wedge counter's 25, one second.
-  expect(EJECT_SECONDS).toBeCloseTo(1, 6)
+  expect(fromExeFrames(EJECT_FRAMES)).toBeCloseTo(1, 6)
 })
