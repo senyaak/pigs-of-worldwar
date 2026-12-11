@@ -7,7 +7,12 @@
   Confusing them cost ROAD its whole squad: its five scripted markers carry
   low byte 0x71, the first player bit only, so at two players the player's
   side vanished and the enemy's four-player pair was promoted to ours.
-  `PLAYERS` in `lib/game/muster.ts`, pinned in `e2e/002/spawns.spec.ts`. `[exe]`
+  `PLAYERS` in `lib/game/muster.ts`, pinned in `e2e/002/spawns.spec.ts`. A
+  MULTI-PLAYER battle asks with its own count, two: the battle opens through
+  `fieldMap` in `lib/game/muster.ts`, which hands the one count to the record
+  filter and to the squads (`unit/twoPlayerBattle.spec.ts`,
+  `e2e/001/multiplayer.spec.ts`). On LIBERATE, the map DONE opens, the one-
+  and two-player records are the same. `[exe]`; `[measured]` for LIBERATE.
 
 - **The POG stores true world coordinates**, paired to geometry in the map's own
   `.MAD` by NAME, with y an ELEVATION of the model's CENTRE — so props hover

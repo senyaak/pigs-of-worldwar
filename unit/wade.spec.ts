@@ -90,7 +90,7 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
   bus.on((event) => heard.push(event))
   const state = createState(game, query, () => false)
   // Open water, never a swamp: nothing here poisons (lib/game/poison.ts).
-  const drowning = createDrowning({ pigs: () => pigs, query, training: false, poison: { afflict: () => {} } }, bus.emit)
+  const drowning = createDrowning({ pigs: () => pigs, query, training: false, poison: { afflict: () => {} }, players: 1 }, bus.emit)
   let swallowed = 0
   const core = {
     game,
@@ -356,7 +356,7 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
   const heard: BattleEvent[] = []
   bus.on((event) => heard.push(event))
   const state = createState(game, query, () => false)
-  const drowning = createDrowning({ pigs: () => pigs, query, training: false, poison: { afflict: () => {} } }, bus.emit)
+  const drowning = createDrowning({ pigs: () => pigs, query, training: false, poison: { afflict: () => {} }, players: 1 }, bus.emit)
   let core: BattleCore | null = null
   const jetpack = createJetpack(
     {

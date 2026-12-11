@@ -188,7 +188,7 @@ const rig = (
       if (gone !== undefined) gone.gone = true
     }
   }
-  const drowning = createDrowning({ pigs: () => pigs, query, training, poison: { afflict: () => {} } }, emit)
+  const drowning = createDrowning({ pigs: () => pigs, query, training, poison: { afflict: () => {} }, players: 1 }, emit)
   const home = createWalkHome({
     pigs: () => pigs,
     query,
