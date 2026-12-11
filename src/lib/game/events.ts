@@ -20,6 +20,8 @@ import type { Outcome, Refusal } from './actuator'
 import type { HitBy } from './face/hit'
 import type { GasCloud } from './gasCloud'
 import type { DeathKind } from './corpses'
+import type { MotorAxis } from './gunMotor'
+import type { Building } from './indoors'
 
 /**
  * A pig, as it travels: its id and nothing else (lib/game/game.ts).
@@ -506,6 +508,14 @@ export type BattleEvent =
    * are the exe's, 100 nominal.
    */
   | { kind: 'drone'; ship: number; playing: boolean; volume: number; pitch: number }
+  /**
+   * A turning gun's MOTOR, `EN_TANK` looping on a BIG_GUN or a PILLBOX, one
+   * loop for its turn and one for its tilt: started, changed, or (`playing`
+   * false) stopped — whenever its volume or pitch moves (`objects/buildings.md`
+   * § The motor, lib/game/gunMotor.ts). Volume and pitch are the exe's, 100
+   * nominal.
+   */
+  | { kind: 'gunMotor'; gun: Building['id']; axis: MotorAxis; playing: boolean; volume: number; pitch: number }
   /**
    * The turn's CLOCK ran out with no weapon used all turn — the exe counts them
    * in `[gameMode+0x334]` and the training ground has a line for it

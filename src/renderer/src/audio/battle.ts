@@ -72,7 +72,7 @@ export interface Cue {
  *  8 BG_GAS   0.38  THE GAS GRENADE
  *  9 BG_PLANE 1.08  (wired: the plane overhead)
  * 10 EN_BIP   1.15  (wired: the air strike's airship, `DRONE_SOUND`)
- * 11 EN_TANK  1.34  a stationary machine turning, perhaps
+ * 11 EN_TANK  1.34  (wired: a turning gun's motor, `MOTOR_SOUND`)
  * 12 E_1      1.48  (wired: the blast)
  * 13 E_1000P  2.05  a blast with echo
  * 27 I_BUILD  0.80  a round hitting a WALL
@@ -957,6 +957,11 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
  * (0x49D001, `objects/airship.md` § The flight). Its volume and pitch are the
  * flight's own (lib/game/airship.ts). */
 export const DRONE_SOUND = 'EN_BIP'
+
+/** A turning gun's motor: `EN_TANK`, index 0x0B, looping on the building
+ * (0x43FADC, 0x43FCFB; `objects/buildings.md` § The motor). Its volume and
+ * pitch are the ramp's own (lib/game/motorRamp.ts). */
+export const MOTOR_SOUND = 'EN_TANK'
 
 /**
  * Which barrel makes which noise, by skill.

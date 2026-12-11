@@ -18,11 +18,14 @@ import { HEAL_EFFECT_ID, JETPACK_EFFECT_ID, SUICIDE_EFFECT_ID } from '../../../l
 import { lobOf, AIRSHIP_BOMB, FIRE_BOMB } from '../../../lib/game/grenade'
 import { SKILL } from '../../../lib/game/skills'
 import { DeathKind } from '../../../lib/game/corpses'
+import type { MotorAxis } from '../../../lib/game/gunMotor'
+import type { Building } from '../../../lib/game/indoors'
 import {
   BARREL_SOUND,
   BATTLE_SOUNDS,
   BURST_SOUND,
   DRONE_SOUND,
+  MOTOR_SOUND,
   LAND_SCUFF_VOLUME,
   playCue,
   scuffCues,
@@ -48,8 +51,8 @@ export interface BattleAudio {
    * fired at its own length while any canister is live.
    */
   gasHissing(streaming: boolean, delta: number): void
-  /** Stop every LOOP still going — a strike airship's drone outliving the
-   * battle it was sent in. */
+  /** Stop every LOOP still going — a strike airship's drone or a gun's motor
+   * outliving the battle it was in. */
   silence(): void
 }
 
@@ -90,6 +93,8 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
   let untilHiss = 0
   /** Every strike airship's drone sounding, by airship. */
   const drones = new Map<number, Loop>()
+  /** Every gun's motor sounding, by gun and then by which of its two. */
+  const motors = new Map<Building['id'], Map<MotorAxis, Loop>>()
   /** The air strike's bomb's blast id, 0x57 (lib/game/grenade.ts). */
   const bombEffect = lobOf(AIRSHIP_BOMB)?.effect
   /** …and the BIG_GUN shells', 0x4E, the MINE SHELL's 0x4F, the 1000 LBS
@@ -230,6 +235,24 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
         }
         if (loop !== undefined) loop.tune(volume / 100, pitch / 100)
         else drones.set(ship, bank().loop(DRONE_SOUND, volume / 100, pitch / 100))
+      },
+      // A turning gun's motor: one looping EN_TANK for its turn and one for
+      // its tilt, retuned whenever the ramp moves it (lib/game/gunMotor.ts).
+      gunMotor: ({ gun, axis, playing, volume, pitch }) => {
+        let axes = motors.get(gun)
+        if (axes === undefined) {
+          axes = new Map()
+          motors.set(gun, axes)
+        }
+        const loop = axes.get(axis)
+        if (!playing) {
+          if (loop === undefined) console.warn(`gun ${gun}'s ${axis} motor stopped with no loop sounding`)
+          else loop.stop()
+          axes.delete(axis)
+          return
+        }
+        if (loop !== undefined) loop.tune(volume / 100, pitch / 100)
+        else axes.set(axis, bank().loop(MOTOR_SOUND, volume / 100, pitch / 100))
       },
       // A pig wedged in a wall past 250 frames (lib/game/crush.ts).
       crushed: () => playCue(bank(), BATTLE_SOUNDS.crushed),
@@ -492,6 +515,8 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
     silence() {
       for (const loop of drones.values()) loop.stop()
       drones.clear()
+      for (const axes of motors.values()) for (const loop of axes.values()) loop.stop()
+      motors.clear()
     }
   }
 }
