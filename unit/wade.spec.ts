@@ -108,7 +108,8 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
       },
       settled: () => false,
       busy: () => false,
-      hurt: () => {}
+      hurt: () => {},
+      release: () => {}
     },
     // The run-out's holster puts 50 away, which closes 34's view were it up
     // (lib/game/battle/turnEnd.ts); it is not.
@@ -465,16 +466,21 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
 test('#519 R1 the clock runs from the douse, while the doused pack still sinks', { tag: '@nodata' }, () => {
   const { core, attack, jetpack, step } = rodeIn()
   // exe: weapons/jetpack-doused.md, 0x437D34 — the pack out and sinking, and
-  // the shot is not over until it has sunk (lib/game/attack.ts `settled`).
+  // the shot not over while the pilot falls (lib/game/battle/wade.ts `handBack`).
   expect(jetpack.state().pack?.sinking).toBe(SINK_FRAMES)
   expect(attack.busy()).toBe(true)
   core.game.cutTurnStart()
   const left = core.game.timeLeft
   let steps = 0
+  /** Steps the pig was free with the pack still sinking. */
+  let freed = 0
   // The sink's frames in engine steps, and one more for the float sum's spill.
   for (; steps < stepsIn(SINK_FRAMES) + 1 && jetpack.state().pack !== null; steps++) {
-    // The battle's own hold is up all the while: the pack has not sunk yet.
-    expect(attack.busy(), `step ${steps + 1}`).toBe(true)
+    // The shot holds the pig while the pilot falls, and not a frame past the
+    // handback, the pack still sinking (`weapons/jetpack-doused.md` § The
+    // turn comes back in the water, 0x4714E0 → 0x494729).
+    expect(attack.busy(), `step ${steps + 1}`).toBe(core.state.wade !== null)
+    if (!attack.busy()) freed++
     step()
     // exe: turns/clock-hold.md, 0x48FECD..0x48FEE8 — mode 13 holds the clock
     // only while `[game+0x4D8]` is up, and 0x479FAF let it go at the launch
@@ -487,6 +493,7 @@ test('#519 R1 the clock runs from the douse, while the doused pack still sinks',
   // handed back before it was over (0x4714B4..0x4714E0).
   expect(jetpack.state().pack).toBeNull()
   expect(steps).toBeGreaterThan(STEPS_PER_FRAME)
+  expect(freed).toBeGreaterThan(0)
   expect(core.state.wade).toBeNull()
   expect(core.state.walkAway).toBeNull()
 })
