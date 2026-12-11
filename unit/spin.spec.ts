@@ -27,6 +27,7 @@ import type { Pig } from '../src/lib/game/game'
 import { NO_BODY } from '../src/lib/game/body'
 import { createBus } from '../src/lib/game/events'
 import { createChase } from '../src/renderer/src/three/chase'
+import { FIELD_OF_VIEW } from '../src/renderer/src/three/fieldOfView'
 import { terrain } from './fixture'
 
 const STILL = { walk: 0, turn: 0, jump: false }
@@ -328,7 +329,7 @@ test('the camera on a thrown pig aims at where it is, never at which way it face
   // turns onto the bearing from the camera to the pig. Neither reads the
   // pig's yaw, so a spinning subject turns no camera. The remake's thrown-pig
   // camera is `watch` (three/battle/watch.ts, `flungWatch`).
-  const camera = new THREE.PerspectiveCamera(45, 4 / 3, 1, 100000)
+  const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 4 / 3, 1, 100000)
   const chase = createChase(camera, terrain(() => 0))
   chase.follow({ x: 0, y: 0, z: -3000, heading: 0, swimming: false }, 0, 0, null, 'chase')
   const stood = camera.position.clone()
