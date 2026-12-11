@@ -1,6 +1,6 @@
 // What becomes of a body: it RIDES the blow out first, the dying plays only
 // once the world is still, the corpse BLOWS UP, and on dry ground a pair of
-// boots is all that stays on the spot.
+// boots stays on the spot, with crates of what it took in the battle round it.
 //
 // The death is TWO phases, and the order is play's and the exe's both. Play:
 // "сначала идёт урон, потом когда все остановились, выплыли из воды — тогда
@@ -16,11 +16,11 @@
 // body lies — no pig code moves it while it plays — unless a blast woke the
 // body and it dies in wet water: then the physics carries it down through the
 // bed for the whole clip (`damage/dying-body.md`, `CorpseFall`). The corpse
-// explodes, and only the boots are left; a death in the water goes off deep
-// under the bed, one in the swamp's wet burns (`DeathKind.Swamp`), and neither
-// leaves boots (`leavesBoots`); an overkill (`gibbed`, lib/game/health.ts) and
-// a crush (lib/game/crush.ts) skip all of it, the body simply goes
-// (`dispatchedAtOnce`).
+// explodes, leaving the boots and its spilled crates (lib/game/deathSpill.ts);
+// a death in the water goes off deep under the bed, one in the swamp's wet
+// burns (`DeathKind.Swamp`), and neither leaves boots or crates
+// (`leavesBoots`); an overkill (`gibbed`, lib/game/health.ts) and a crush
+// (lib/game/crush.ts) skip all of it, the body simply goes (`dispatchedAtOnce`).
 //
 // Pure, like the rest of lib/game: pigs, the clips' state and a terrain query
 // in; `dying`, `blasted` and `remains` out. What the boots LOOK like is the
@@ -36,6 +36,8 @@ import type { Point } from './pose'
 import type { Anim } from './anim'
 import type { Emit } from './events'
 import type { Pig } from './game'
+import type { Slot } from './inventory'
+import { spillOf } from './deathSpill'
 import { SWAMP_TILE, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 
@@ -348,13 +350,19 @@ export function createCorpses(
      * every grenade uses.
      */
     blast: (at: Point, charge: Charge) => void
+    /**
+     * Put a crate holding `amount` of `skill` on the field at `at` (game
+     * space, `y` what it stands on) — the scenery's `handOut`
+     * (lib/game/scenery.ts): what a land death spills (lib/game/deathSpill.ts).
+     */
+    handOut: (skill: Slot['skill'], amount: Slot['amount'], at: Point) => void
   },
   emit: Emit
 ): Corpses {
   const dying: Corpse[] = []
 
   /**
-   * The end of it: the bang, the boots on land, and the pig is off the map — for good
+   * The end of it: the crates and the boots on land, the bang, and the pig is off the map — for good
    * everywhere but the proving ground (lib/game/provingDummies.ts).
    *
    * **THE CORPSE'S BANG IS A REAL BLAST** — read out of the exe 2026-08-25
@@ -389,6 +397,16 @@ export function createCorpses(
    * neither transcribed, so `effectField` falls back on row 0.
    */
   const finish = (pig: Pig, kind: DeathKind): void => {
+    // A land death first spills, as crates, the first four slots the pig
+    // filled in the battle — the kind-0 block, before the shared tail and the
+    // blast (`damage/remains.md` § Kind 0 only, 0x468335..0x468504;
+    // lib/game/deathSpill.ts). Each stands at the body's own height, the way
+    // the skip-turn ladder's crate stands at the pig's (lib/game/battle/handover.ts).
+    if (kind === DeathKind.Land) {
+      for (const crate of spillOf(pig.carrying, pig.position.x, pig.position.z)) {
+        world.handOut(crate.skill, crate.amount, { x: crate.x, y: pig.position.y, z: crate.z })
+      }
+    }
     // Centred on the body rather than its soles, where it lies or where its
     // fall has taken it (`CorpseFall`) — the dispatcher's `P`, the body's own
     // point (0x46824B). The wet death alone goes off deep under the bed instead
