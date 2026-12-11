@@ -108,7 +108,7 @@ export interface Cue {
  * ```
  * P_BOUNCE  the clock stopping, and something sticking in
  * P_BREAT1  a sigh — pigs make these when you stand near one or walk past
- * P_BREAT2  another sigh
+ * P_BREAT2  another sigh — a winded pig's pant, read since (`pant` below)
  * P_BRRR    they are COLD
  * P_BRUSH   brushing itself down
  * P_BURP    a burp
@@ -467,6 +467,15 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * off its top.
    */
   exert: { sound: 'P_EXERT', volume: 55, pitch: 90, jitter: 31, duck: 15 },
+  /**
+   * A WINDED pig panting — key-frame event 25 on the run cycle and four clips
+   * more, once its fatigue is over 201 (lib/game/panting.ts). DECODED: the arm
+   * plays index **0x30**, 48 **P_BREAT2** (0x473D31, `anim/audio-events.md`).
+   * Its volume and pitch ride the `panted` event — half the fatigue over 200
+   * up to 40, and `0x61 + (rand & 7)` off the battle's stream — so the 40 and
+   * 97 here are only the loudest and the lowest of them.
+   */
+  pant: { sound: 'P_BREAT2', volume: 40, pitch: 97 },
   /**
    * A pig SNORTING as it goes through a door — clip 7's event 16, at frame 4
    * going in and on the first frame coming out (lib/game/doorRows.ts).

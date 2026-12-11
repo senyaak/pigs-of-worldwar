@@ -91,6 +91,9 @@ test('the sound banks are numbered lists of files', () => {
   // exe: weapons/fire/burst.md, 0x479E3C — 14 FLAME THROWER's burst plays 0x25
   // on frames 20 and 60.
   expect(battle.entries[0x25].name).toBe(BATTLE_SOUNDS.flame.sound)
+  // exe: anim/audio-events.md, 0x473D31 — key-frame event 25, the winded
+  // pant, plays 0x30.
+  expect(battle.entries[0x30].name).toBe(BATTLE_SOUNDS.pant.sound)
 
   // The night bank ships too and is the same list — the PC release has no
   // separate night set, whatever the two file names promise.

@@ -11,8 +11,8 @@ Section 0A of the old work list is closed and its record is
   window `[ai+0x488]`, the campaign's second lap, and the hands' tolerances
   that swallow a skirmish's few-unit pushes (senyaak/pigs-disasm#244).
 - **The wound, read and not built**: the exertion counter's blows, melee and
-  clip events (#254) and its panting over 200 (`anim/audio-events.md`, event
-  25), the distance-driven animation cursor. The flat 25 fps
+  clip events (#254), the second pant, event 26 (`anim/clip-event-sounds.md`,
+  0x473D4A), the distance-driven animation cursor. The flat 25 fps
   stays `[play]`.
 - **MISSION SELECT and the coin show**: the coin's `vp` art over the exe's
   `promopnt` ([#796](https://github.com/senyaak/pigs-of-worldwar/issues/796))
