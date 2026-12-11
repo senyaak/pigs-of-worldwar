@@ -48,6 +48,7 @@ const FACTS = {
   players: 1,
   foes: [],
   field: [],
+  gone: [],
   friends: [],
   swimming: false,
   swims: false,

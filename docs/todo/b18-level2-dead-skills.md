@@ -17,15 +17,14 @@ was reachable in play: the mortar is in two shipped kits. Nothing in the four
 kits is like that any more.
 
 **50 JETPACK** (kits 4, 14, 15, 16) answers now — the ride, the landing and
-the canopy are in the engine, and the screen shows the ride in camera mode
+the canopy are in the engine, the take-off, the burst and the canopy are
+heard, and the screen shows the ride in camera mode
 0x0A, the pack worn and let go, its exhaust, the let-go puff and the burst's
 row 1 ([../facts/weapons/jetpack.md](../facts/weapons/jetpack.md)). What is left
 of it is camera mode 2 on the burst — the blast view SUICIDE takes is built
 ([../facts/camera.md](../facts/camera.md)), the burst's own call of it
-(`weapons/jetpack.md`, 0x434E73..0x434EDE) is not (senyaak/pigs-of-worldwar#990)
-— and its sounds: E_1000P
-on the burst, L_ROC at the take-off and P_CHUTE on the canopy
-(senyaak/pigs-of-worldwar#300). The
+(`weapons/jetpack.md`, 0x434E73..0x434EDE) is not (senyaak/pigs-of-worldwar#990).
+The
 pack bursts on a box, a building, a vehicle, a crate or a pig in its way now; a blast
 setting it off waits on a read (senyaak/pigs-disasm#126), and so does what an
 unarmed pack does on meeting a body (senyaak/pigs-disasm#125).

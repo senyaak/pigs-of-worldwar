@@ -16,6 +16,7 @@ import type { PigPlate } from '../contracts/overlay'
 import type { CreditsPhase, DrawnCredit } from '../ui/credits'
 import type { KindTwoMachinery } from '../ui/kindTwo'
 import type { FrontendUnits } from '../../../lib/game/credits'
+import type { MapObject } from '../../../lib/formats/pog'
 import type { Controller } from './controller'
 
 type Spot = { x: number; y: number; z: number }
@@ -369,8 +370,20 @@ export interface DebugHooks {
    * which pixel to read (e2e/002/seams.spec.ts). World space, as `camera()` is. */
   lensFrom(eye: Spot, at: Spot): { view: number[]; projection: number[]; width: number; height: number }
   /** That look, drawn once on the canvas, and what these pixels of it came out as.
-   * The next frame draws over it, and nothing else about the battle moves. */
-  pixelsFrom(eye: Spot, at: Spot, spots: readonly (readonly [number, number])[]): [number, number, number][]
+   * The next frame draws over it, and nothing else about the battle moves.
+   * `without` leaves these map records out of that one drawing, so a paint check
+   * can read what stands behind a see-through edge (e2e/002/model-filter-paint.spec.ts). */
+  pixelsFrom(
+    eye: Spot,
+    at: Spot,
+    spots: readonly (readonly [number, number])[],
+    without?: readonly MapObject['id'][]
+  ): [number, number, number][]
+  /** Stand a map record's drawn mesh at this point, game space (Y down), until
+   * it is moved again. Only the drawing moves — nothing of the battle's own
+   * state — so a paint check can stand a see-through prop under the water
+   * (e2e/002/model-filter-paint.spec.ts). */
+  placeProp(id: MapObject['id'], at: Spot): void
   /**
    * The dashboard's map, from the side it is drawn for: where it is centred
    * and turned, and one entry per marker on it.

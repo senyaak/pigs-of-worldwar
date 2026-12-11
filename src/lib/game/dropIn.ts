@@ -91,7 +91,7 @@ export function createDropIn(
     if (pig.drop === null) continue
     const drop = createDrop(restingY(query, pig.position.x, pig.position.z), spread(), pig.drop)
     pig.position = { ...pig.position, y: drop.y }
-    emit({ kind: 'dropOpened', pig: pig.id })
+    emit({ kind: 'dropOpened', pig: pig.id, sounded: false })
     emit({ kind: 'clip', pig: pig.id, index: ANIM.PARACHUTE, once: false })
     arrivals.push({ pig, drop, chute: true, done: false })
   }

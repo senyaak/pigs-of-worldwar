@@ -508,10 +508,12 @@ export function createEngine(parts: EngineParts): Engine {
     training,
     isProvingGround(world.map),
     () => game.currentPig,
-    (id, fromY) => airDrops.send(id, fromY),
+    (id, fromY, lift) => airDrops.send(id, fromY, lift),
     (x, z) => query.height(x, z),
     random,
-    bus.emit
+    bus.emit,
+    // Asked only from inside a battle frame, so the battle is there by then.
+    () => battle.sargeSpeaking()
   )
   const obstacles = scenery.obstacles
   /** …and what the hooves do on the way: a footstep is a key-frame event on the
@@ -614,7 +616,7 @@ export function createEngine(parts: EngineParts): Engine {
   const pockets = createPockets({ pigs, clips: world.clips, random }, bus.emit)
   /** …and HIDE: the disguise, the decoy and every way it is shed
    * (lib/game/hide.ts). */
-  const hides = createHide({ pigs, objects, clips: world.clips }, bus.emit)
+  const hides = createHide({ pigs, objects, clips: world.clips, claimId: () => scenery.claimId() }, bus.emit)
   /** The decoy's soak, for the bullets: the cover takes a round first and
    * hands back what broke through (lib/game/hide.ts `absorb`). */
   const soak = (pig: Pig, amount: number): number => hides.absorb(pig, amount)

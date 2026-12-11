@@ -91,6 +91,7 @@ const facts = (field: PathField, rank = 0, seen: { foes?: Seen[]; friends?: Seen
   players: 1,
   foes: seen.foes ?? [],
   field: [],
+  gone: [],
   friends: seen.friends ?? [],
   swimming: false,
   swims: false,
