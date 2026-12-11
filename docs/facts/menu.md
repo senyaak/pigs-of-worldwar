@@ -1,5 +1,33 @@
 # The menus
 
+- `[exe]` **The front end opens on the TITLE SCREEN, once a launch**
+  (`frontend/title-screen.md`, 0x45CFD0, called at 0x427299). After the
+  opening films, or ESC through them, the install's 640×480 `title.bmp`
+  fills the screen at (0, 0) and the words `PRESS.bmp`, `ANY.bmp` and
+  `KEY.bmp` stand on y 443 under it: ANY at x 323, PRESS ending 10 pixels
+  before it and KEY starting 10 after it, by the words' own widths
+  (0x45D14E..0x45D170) — 251, 323 and 373 on the shipped art; the x the exe
+  stores for PRESS and KEY are never read. Each word bobs 5 pixels about its
+  line on the sine of the clock, truncated, a turn every 819.2 ms, PRESS,
+  ANY and KEY a quarter turn apart, timed by the clock of the pass before
+  last (0x45D1CD..0x45D296). Every blit is opaque, the words' white ground
+  over the picture's white band (0x44D4D0 with no flags). `COINFLIP`, entry
+  23 of the front end's bank, sounds once at full volume as it opens
+  (0x45D1C8). A bound control or a counted key leaves it for the main menu,
+  with no time limit (0x45D243, 0x45D259); it is shown only as the front end
+  opens at launch, and clears its own latch (0x427270..0x427297, 0x45D0E0),
+  so the main menu reached again never shows it. `lib/game/titleScreen.ts`,
+  `ui/titleScreen.ts`; specs `unit/titleScreen.spec.ts`,
+  `e2e/001/title.spec.ts`. The e2e suite's switch that keeps the cold start
+  off a launch keeps the title off too (`POW_COLD_START=0`).
+- `[play]` **The TITLE SCREEN's pointer**, under the rule below that the
+  mouse works every menu: a click anywhere is the any-key. The exe has no
+  pointer; this is the remake's.
+- `[gap]` **A German install's title places ANY at x 513** and the other two
+  words off it (`[g+0x20C]` the language letter `'G'`, 0x45D0CC); the remake
+  does not know the install's language letter, the registry's
+  `LanguageLetter` (`library/startup-checks.md`), and places the words as on
+  any other install.
 - `[exe]` **The menu's LAYOUT is the exe's, bar two pieces.** The exe computes
   its screen coordinates in the draw code rather than storing them, and screen
   1's arm has been read blit by blit (`frontend/notes.md`), so `LAYOUT` in

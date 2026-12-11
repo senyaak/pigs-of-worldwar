@@ -126,8 +126,9 @@ globals):
   latch or no latch (0x47EB5D..0x47EB62); the chain clears it first and
   tests it after each of the first four steps (0x47DF25; 0x47DF3A, 0x47DF50,
   0x47DF70, 0x47DF86), so ESC on any of them ends that step as a bound key
-  and opens the menus. Another key ends the step on the screen only, and the
-  chain goes on. In the remake ESC reaches the chain through the window's
+  and opens the front end. Another key ends the step on the screen only, and
+  the chain goes on. Either way the front end opens on its title screen
+  ([menu.md](menu.md), 0x427299). In the remake ESC reaches the chain through the window's
   look at the keyboard (`input/keyboard.ts`) as the controller's `skipRest`,
   heard only while the chain plays.
 - **The chain is silent** besides the films' own soundtracks
