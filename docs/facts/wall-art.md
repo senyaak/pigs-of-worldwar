@@ -106,7 +106,10 @@ every shipped map's `.POG`, `.MAD` and `.mtd`. The paint check is
   order, dll 0x10003BEF..0x10003C24; `water/drawing.md` § What the water
   hides). So smoke, a flame or a ring in front of a fir is drawn after the fir
   and lands on it.
-  **The remake's order, not the exe's:** every model's faces are drawn in
+
+- `[gap]` **The remake's order, not the exe's**, owned by
+  [#1133](https://github.com/senyaak/pigs-of-worldwar/issues/1133), which
+  builds the far-to-near order above: every model's faces are drawn in
   three's opaque pass, the see-through ones blended there, and in the map's
   record order for the props (the fixed order of `three/props.ts`); within
   one record its see-through faces after its opaque ones (`opaqueOrder` in
