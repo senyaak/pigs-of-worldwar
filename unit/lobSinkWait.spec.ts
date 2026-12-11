@@ -90,6 +90,7 @@ const stillBut = (shots: Bullets, grenades: Lobs): BattleCore => {
     tumbles: no,
     corpses: { playing: () => 0 },
     airDrops: { falling: () => 0 },
+    scenery: { holding: () => false },
     walkHome: no,
     madRun: no,
     jetpack: { live: () => false },

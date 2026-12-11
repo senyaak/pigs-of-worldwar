@@ -136,7 +136,8 @@ const sceneryOf = (objects: MapObject[]): Scenery => {
     },
     () => 0,
     () => 0,
-    () => {}
+    () => {},
+    () => false
   )
 }
 

@@ -182,6 +182,14 @@
   ([weapons/air-strike.md](weapons/air-strike.md);
   `objects/airship-camera.md`, 0x434212..0x434221, 0x435878..0x435886).
   `lib/game/blastCamera.ts` (`marker`), `unit/strikeCamera.spec.ts`.
+- `[exe]` **A crate switched on in the wait stops it dead.** The crate turn
+  asks for the chase on the crate; mode 2 refuses a subject that is not a pig
+  and, its own being nothing after a SUICIDE or a strike bomb, mode 0 finds
+  none and writes nothing, so the view stays where it stood, the aim-view key
+  turning it no more, until the turn hands the camera on
+  ([objectives.md](objectives.md); `turns/crate-turn-camera.md`, 0x49EC2B..0x49EC3F,
+  0x4A0EEB..0x4A0EF0). `lib/game/blastCamera.ts` (`freeze`),
+  `unit/crateTurn.spec.ts`.
 - **Known gaps of the blast view.** The jetpack's landing burst asks for
   mode 2 too (`weapons/jetpack.md`, 0x434E73..0x434EDE), not built
   (senyaak/pigs-of-worldwar#990). SHOCKWAVE's own mode 2 is its own issue
