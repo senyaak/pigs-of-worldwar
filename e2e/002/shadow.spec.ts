@@ -1,5 +1,6 @@
-// PHASE 002 — THE SHADOW: a round dark spot on the ground under a pig and under
-// a laid mine, the size the exe gives it, on the canvas.
+// PHASE 002 — THE SHADOW: a round dark spot on the ground under a pig, under
+// a laid mine and under 34's homing missile in flight, the size the exe gives
+// it, on the canvas.
 //
 // exe: library/shadow.md (disasm repo) — 0x44EBA0 lays a square of the expltims
 // TIM `Shad_org` under a pig (`Pig::Draw` 0x440A20) and a projectile (the
@@ -19,7 +20,7 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
-import { beginTurn, holding, press, release, warp } from '../controller'
+import { beginTurn, chooseSkill, hold, holding, press, release, tap, warp } from '../controller'
 import { openBattle } from '../load'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parsePmg } from '../../src/lib/formats/pmg'
@@ -27,6 +28,7 @@ import { parsePog } from '../../src/lib/formats/pog'
 import { parseTim } from '../../src/lib/formats/tim'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import { PICKUP_MODELS, SHADOW_ALPHA, SHADOW_ARCHIVE } from '../../src/lib/game/shadow'
+import { PROVING_GROUND } from '../../src/lib/game/provingGround'
 import { SKILL } from '../../src/lib/game/skills'
 import { vehicleKind } from '../../src/lib/game/vehicles'
 
@@ -296,6 +298,82 @@ test('a pig on flat ground has a disc 98 across under it, and so does a laid min
   expect(app.errors()).toEqual([])
 })
 
+const HOMING_MISSILE = 34
+
+test('34 HOMING MISSILE in flight has its disc on the ground under it (#618)', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  await openBattle(page, PROVING_GROUND)
+  expect(
+    await page.evaluate((skill) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(skill), HOMING_MISSILE)
+  ).toBe(true)
+  // Taken in hand and fired the way e2e/002/rocket-model.spec.ts fires it: the
+  // menu put away whatever the give seated, 34 out of it, the cursor walked
+  // out and placed, then the gauge's press and its release.
+  await tap(page, 'skills')
+  await tap(page, 'skills')
+  await expect.poll(() => holding(page), { message: 'the hand emptied' }).toBeNull()
+  expect(await chooseSkill(page, HOMING_MISSILE), '34 is not in the menu').toBe(true)
+  const view = (): Promise<string> => page.evaluate(() => window.pow!.debug!.view())
+  await expect.poll(view, { timeout: 5000, message: 'the targeting view to take the camera' }).toBe('target')
+  await hold(page, 'walkForward', 2500)
+  await tap(page, 'fire')
+  await expect.poll(view, { timeout: 3000, message: 'the targeting view to close' }).not.toBe('target')
+  await hold(page, 'fire', 700)
+
+  // Frame by frame, in the page: the first frame the missile's disc is laid
+  // well clear of the pig, and the world frozen there.
+  const caught = await page.evaluate(async () => {
+    const { debug, battle } = window.pow!
+    if (!debug || !battle) throw new Error('no battle scene is up')
+    const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()))
+    const until = performance.now() + 10_000
+    while (performance.now() < until) {
+      await frame()
+      const pig = debug.currentPig()
+      // World space: a game z is a world −z (docs/facts/space-and-scale.md).
+      const spot = debug.shadows().find((one) => one.of === 'homing' && Math.hypot(one.x - pig.x, one.z + pig.z) > 600)
+      if (spot === undefined) continue
+      battle.pause(true)
+      return spot
+    }
+    return null
+  })
+  expect(caught, 'no shadow was laid under the homing missile clear of the pig').not.toBeNull()
+  if (caught === null) return
+  let seen: Seen
+  try {
+    // The missile's own mesh and the mark over it off the picture, so nothing
+    // stands over the spot.
+    await page.evaluate(() => {
+      window.pow!.debug!.paintRockets(false)
+      window.pow!.debug!.paintMarks(false)
+    })
+    seen = await measure(page, caught, GREY)
+    await page.evaluate(() => {
+      window.pow!.debug!.paintRockets(true)
+      window.pow!.debug!.paintMarks(true)
+    })
+  } finally {
+    await pause(page, false)
+  }
+  // exe: library/shadow.md § A pickup and a projectile — the generic draw
+  // takes the projectile type (0x45E267) and lays its shadow at 0x45E351 with
+  // twice the collider's radius: kind 35, a box of 64, size 110
+  // (weapons/fire/collider-by-kind.md § Every kind). § The size
+  // (0x44EBA6..0x44EC47): r is 110/3 = 36 on the ground, less 5 every 512 up,
+  // never under 110/4 + 5 = 32 — a side of 64..72 whatever its height.
+  expect(caught.side).toBeGreaterThanOrEqual(64)
+  expect(caught.side).toBeLessThanOrEqual(72)
+  // ON THE CANVAS: the disc darkens the ground across and down, the image's
+  // share of the square, give or take a pixel's worth of world and the rim.
+  for (const width of [seen.across, seen.down]) expect(Math.abs(width - discOf(caught.side))).toBeLessThan(4)
+  // exe: § What the library does with it — 0.749 of the ground, 0.251 of the grey.
+  expect(seen.inside).toBeGreaterThan(20)
+  expect(seen.off).toBeLessThan(6)
+  expect(app.errors()).toEqual([])
+})
+
 /** The pig shadows near a spot (game x, z): world z is the game's −z
  * (docs/facts/space-and-scale.md). */
 const pigShadowsAt = async (page: Page, at: { x: number; z: number }): Promise<Shadow[]> =>
@@ -454,7 +532,7 @@ test('no shadow under a vehicle, a building, a prop or a tree', async ({ app }) 
   const cast = await shadows(page)
   for (const one of cast) {
     expect(one.of, 'only a pig, a pickup or a projectile casts one').toMatch(
-      /^(pig:\d+|pickup:\d+|shot:\d+|lob:\d+|missile|pack|laid:\d+|trodden:\d+)$/
+      /^(pig:\d+|pickup:\d+|shot:\d+|lob:\d+|missile|homing|pack|laid:\d+|trodden:\d+)$/
     )
   }
   const under = (record: { x: number; z: number }): Shadow[] =>
