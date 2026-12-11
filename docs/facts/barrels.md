@@ -114,6 +114,27 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   `objects/buildings.md` § Open), is not read, so a pig it leaves out of the
   turn is not ruled out.
 
-- `[gap]` **The turn runs a tank-engine loop** that rises in pitch while it
-  moves and fades over 25 frames after (`objects/buildings.md` § The motor).
-  Not played: [#265](https://github.com/senyaak/pigs-of-worldwar/issues/265).
+- `[exe]` **Turning or tilting a BIG_GUN or a PILLBOX runs a tank-engine
+  loop**, `EN_TANK`, one for the turn and one for the tilt, each on its own
+  (`objects/buildings.md` § The motor; the building's update 0x43F970, kinds 0
+  and 3 only, 0x43F99D). The first frame of a turn or a tilt starts it at
+  volume 0 and pitch 50 (0x43FADC, 0x43FCFB); held, the volume rises 5 a frame
+  to 100 and the pitch 4 a frame to 150, so it is full after 20 frames and at
+  its top after 25 (0x43FB50); let go, both fall back along the same curve and
+  the loop is stopped 25 frames after the release (0x43FA31, 0x43FA1D). A press
+  during the fade picks the pitch up where it is, on the same loop
+  (0x43FAEF..0x43FB21). The turn's key is up whenever the request over four is
+  not nought, a blocked turn's included (0x4402DD..0x4402F2); the tilt's
+  whenever the aim hands the building a change while the weapon in hand aims,
+  held against a stop included (`Building::ChangeAim`, 0x440200,
+  0x440258..0x44026D). `lib/game/gunMotor.ts`, `lib/game/motorRamp.ts`.
+  Not built: the keys `Pig::ReadyWeapon` raises as it jumps the angle when a
+  weapon comes out or goes away inside (0x46927C, 0x469281), which start a
+  silent loop that stops the next frame, or lift a fading one for a frame.
+  Heard without the fall-off and pan from the camera, like every battle sound
+  but the ambience ([battle-sound.md](battle-sound.md), #711). Open: a gun
+  gone while its loop sounds. Nothing in the building's class stops the loop
+  (`[+0x138]` and `[+0x13C]` searched over 0x43E500..0x4407DF: the constructor
+  0x43F270, 0x43F276 and the update only), so the remake leaves it sounding
+  until the battle's end stops every loop; what the sound manager does with a
+  channel whose emitter is gone is not read.
