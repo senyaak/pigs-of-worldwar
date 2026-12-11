@@ -49,7 +49,16 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   broken one is off the exe's object list (`anim/moment-sounds.md` § A thing
   breaking, 0x48DBA0, 0x4A8985..0x4A899F), and one the map's script still
   holds back is on it (`tutorial/ending.md` § What ENDS a training mission),
-  since the pass tests the body type alone. So is a crate the script holds
+  since the pass tests the body type alone. So is a HIDE decoy standing — a
+  breakable built at the disguise, at the centre of the box its kind is built
+  with, its half-height over the hidden pig's soles (`weapons/espionage.md`
+  § Where the decoy stands, 0x47D31B..0x47D3A6; `lib/game/snapObjects.ts`) —
+  though the hidden pig, which the pig pass does not skip (0x497B93..0x497BA5)
+  and which stands on its decoy's spot, is taken first. The exe makes no
+  flying debris to take: the breakable's constructor 0x48D000 has five
+  callers — the map's props, the decoy, a dead pig's boots and a crate's
+  canopy twice (`objects/breakable-box.md`) — and 0x48D2C6 is its own call
+  of the moving-body maker, which every breakable gets. So is a crate the script holds
   back — on the shipped maps CAMP's alone (`script/held-crates.py`) — at the
   spot its record put it, unseen: the loader builds it there and only hides
   it (`script/notes.md` § A held-back object is on the object list all the
@@ -66,10 +75,10 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   is in creation order (its one insert, 0x4A7DB0, appends), a map's objects
   are made in POG record order whatever their class, and what the battle
   makes — a crate dropped by the script or a dying pig, one the skip-turn
-  ladder hands out — comes after every one of them, in the order made
+  ladder hands out, a HIDE decoy — comes after every one of them, in the order made
   (`objects/load-order.md`; `weapons/targeting.md` § The snap). The engine
   orders the candidates by id, a record's being its 1-based place in the file
-  and a made crate's the next past every record's
+  and a made crate's or decoy's the next past every record's
   (`lib/game/snapObjects.ts`, `lib/game/scenery.ts`).
 - `[exe]` **It leaves from the ROCKET's muzzle**, row 1 of 0x4D0EE0 off the
   hand: index 28 of the shot routine's byte map is 0x0D, whose arm is
@@ -157,6 +166,9 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   `e2e/002/target-marker.spec.ts` hold it to the note and the canvas. Its
   rolls take the renderer's `Math.random`, as every particle the scene keeps
   beside it does ([../effects.md](../effects.md)).
+- `[gap]` **The snap does not take a dead pig's boots or a crate's
+  canopy**, though both are breakables the second pass meets
+  (`objects/breakable-box.md`; senyaak/pigs-of-worldwar#1125).
 - `[gap]` **The marker's puffs wear the remake's soft blob**, not
   `expltims.mad`'s `ptp1`, which type 7 names (`effects/marker.md`; senyaak/pigs-of-worldwar#944).
 - `[exe]` **The skill menu cannot open while the view is up**: it opens in

@@ -232,6 +232,11 @@ export interface AiFacts {
   /** Every pig alive on the map, in the pig list's order (`FieldPig`): what the
    * target pick walks (lib/game/targetPick.ts). */
   field: FieldPig[]
+  /** The pigs of the pig list whose body is off the map (`Pig.gone`): the
+   * exe's state 8, against a corpse still lying, 6 or 7. Neither is in
+   * `field`; the friend test on the computer's target tells them apart
+   * (0x4418D5, 0x444782; `ai/dying-target.md`; lib/game/grunt.ts). */
+  gone: FieldPig['id'][]
   /** Everybody alive on this side, the acting pig excepted. */
   friends: Seen[]
   /** Whether the acting pig is IN the water right now. Water KILLS a
