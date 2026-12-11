@@ -33,7 +33,8 @@ const MORTAR = 28
 
 /** A puff's pixel: changed from the bare draw by at least this much, summed over
  * the channels, and no channel more than NEUTRAL off another. A puff is laid over
- * the ground in one grey (three/effects.ts, `cloudChannel(16)`), so it stands grey
+ * the ground in its stage's colour (lib/game/effects.ts, `puffColour`), and every
+ * stage of row 3 is the grey (16,16,16) (exe: effects/rows.md, § Row 3), so it stands grey
  * on snow and on grass alike (e2e/002/bazooka-jets.spec.ts). */
 const DRAWN = 30
 const NEUTRAL = 8

@@ -172,9 +172,10 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   but the picker answers nothing there, its byte `[ai+0x110]` cleared at the
   re-think's start (0x444716) and set again only after the call (0x4446E0;
   0x448F79..0x448F8B). So a pig carried 5120 or more re-thinks on the pig it
-  was after, hidden or a friend alike (`ai/rethink-long-move.md`;
-  [exe-fixes.md](exe-fixes.md)); the brain keeps its target across every
-  re-think (`lib/game/grunt.ts`). The arm's `[pig+0x7C]` = 1 (0x4446B5) is
+  was after, hidden, a friend or dead alike (`ai/rethink-long-move.md`;
+  `ai/dying-target.md`; [exe-fixes.md](exe-fixes.md)); the brain keeps its
+  target across every re-think, a dead one's last body included
+  (`lib/game/grunt.ts`, `bodies`). The arm's `[pig+0x7C]` = 1 (0x4446B5) is
   not kept: the field's one reader in the controller, 0x447C2F, always finds
   1 written there just before by 0x448844 (`ai/walk-state.md`
   § `[pig+0x7C]` and `[pig+0x80]`).

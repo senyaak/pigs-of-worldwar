@@ -16,11 +16,12 @@ import { test, expect } from '@playwright/test'
 import { createLobs } from '../src/lib/game/lobs'
 import { createBullets } from '../src/lib/game/bullets'
 import type { Bullets } from '../src/lib/game/bullets'
-import { blastRange, lobOf } from '../src/lib/game/grenade'
+import { blastRadius, blastRange, lobOf } from '../src/lib/game/grenade'
 import { fanRounds } from '../src/lib/game/bulletFan'
 import { projectileOf, rangeOf } from '../src/lib/game/projectile'
 import { AIM_UNITS } from '../src/lib/game/aim'
-import { fromExeFrames, fromExeSpeed } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS, fromExeFrames, fromExeSpeed } from '../src/lib/game/ballistics'
+import { createEffectField } from '../src/lib/game/effectField'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
@@ -28,6 +29,8 @@ import type { BattleEvent } from '../src/lib/game/events'
 import type { Point } from '../src/lib/game/pose'
 import { terrain } from './fixture'
 import { pigOf } from './weapons/kit'
+
+type Blasted = Extract<BattleEvent, { kind: 'blasted' }>
 
 const SUPER_GRENADE = 27
 const PISTOL = 6
@@ -66,11 +69,11 @@ function burstOne(victimAt: number | null = null): {
   thrower: Pig
   at: Point
   victim: Pig | null
-  blasts: Point[]
+  blasts: Blasted[]
   shotEvents: BattleEvent[]
   press: () => void
 } {
-  const blasts: Point[] = []
+  const blasts: Blasted[] = []
   const shotEvents: BattleEvent[] = []
   let victim: Pig | null = null
   const bullets = createBullets(
@@ -102,7 +105,7 @@ function burstOne(victimAt: number | null = null): {
     },
     (event) => {
       if (event.kind !== 'blasted') return
-      blasts.push({ ...event.at })
+      blasts.push({ ...event, at: { ...event.at } })
       if (victimAt !== null && victim === null) {
         victim = standing(77, { x: event.at.x, y: event.at.y, z: event.at.z + victimAt }, 10)
       }
@@ -119,7 +122,7 @@ function burstOne(victimAt: number | null = null): {
   return {
     bullets,
     thrower,
-    at: blasts[0],
+    at: blasts[0].at,
     victim,
     blasts,
     shotEvents,
@@ -218,6 +221,43 @@ test('R1: FIRE pressed after the burst sets off no bullet of the fan', { tag: '@
   expect(blasts).toHaveLength(1)
   expect(shotEvents.filter((event) => event.kind === 'shotLanded')).toHaveLength(0)
   expect(bullets.live().map((shot) => ({ ...shot }))).toEqual(before)
+})
+
+// #625 — the burst's own effect id.
+
+test('R1 (#625): a 27 that bursts draws effect 0x46, not the family default 0x54', { tag: '@nodata' }, () => {
+  const { blasts } = burstOne()
+  // exe: weapons/fire/grenade-centre.md § The burst, the table's 27 SUPER
+  // GRENADE line — kind 32's arm (0x432E7C, table entry 0x435AEC) makes its
+  // own blast with effect 0x46 at 0x432ECE (weapons/missiles/press-chain.md,
+  // the calls between 0x432E7C and 0x433033)
+  expect(blasts.map((one) => one.effect)).toEqual([0x46])
+  // UNCHANGED: its reach and force are the row's own, as before (lib/game/
+  // grenade.ts row 27, untouched here)
+  const row = lobOf(SUPER_GRENADE)
+  if (row === null) throw new Error('the 27 row is the read')
+  expect(blasts[0].radius).toBe(blastRadius(blastRange(row)))
+  expect(blasts[0].force).toBe(row.force)
+})
+
+test('R1 (#625): effect 0x46 is drawn on parameter row 0 — the red fireball, the near-black one, the grey puffs', { tag: '@nodata' }, () => {
+  // exe: effects/parameters.md § Which ids read which row — `[0x489680 + 0x46 −
+  // 1]` is slot 46, whose arm 0x488F80 sets row 0 (§ A grenade explodes on row
+  // 0), the same row 0x54 reads; effects/rows.md § Row 0 — B's seventy on
+  // frame 1, A's seventy and I's four on frame 2, J's four and K's six on
+  // frame 3, and no rings
+  const want = [
+    { fire: 70, smoke: 0 },
+    { fire: 140, smoke: 4 },
+    { fire: 140, smoke: 14 }
+  ]
+  const field = createEffectField(() => 0)
+  field.blast({ x: 0, y: 0, z: 0 }, 0x46)
+  for (const [index, counts] of want.entries()) {
+    field.update(FRAME_SECONDS)
+    expect({ fire: field.fire(), smoke: field.smoke() }, `frame ${index + 1}`).toEqual(counts)
+    expect(field.rings(), `frame ${index + 1}`).toBe(0)
+  }
 })
 
 test('a round out of a muzzle is the one the camera rides, and a released one never', { tag: '@nodata' }, () => {
