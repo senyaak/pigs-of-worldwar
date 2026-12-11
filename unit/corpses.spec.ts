@@ -309,7 +309,8 @@ test('R1 a gib throws the pig 1024 from it with force 0xFA0 over range 0x800', {
       blast: (at, charge) => {
         shots.push({ at, charge })
       },
-      handOut: () => {}
+      handOut: () => {},
+      runScript: () => {}
     },
     () => {}
   )
