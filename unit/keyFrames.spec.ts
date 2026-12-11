@@ -1,10 +1,12 @@
 // PHASE 002 (domain) — a clip's key-frame rows, and which of them a pig's
 // clip crossed this frame. Pure, no Electron.
 //
-// The exe's pump fires every row of `afGetKeyFrameList` the clip's cursor has
-// passed this frame (0x4733d0, `anim/audio-events.md` § Where the events are):
-// a row authored at phase p of a clip of n frames fires on frame p·n/4096.
-// lib/game/footsteps.ts and lib/game/heave.ts each keep a cursor of this kind.
+// A row authored at phase p of a clip of n frames comes due on frame p·n/4096.
+// The exe's pump fires ONE due row a frame (0x473467..0x473498,
+// `anim/clip-event-sounds.md` § Which rows fire at all): `createRowPump`.
+// `createKeyCursor` fires every row crossed in the frame, the same wherever a
+// family's rows come a frame apart; lib/game/footsteps.ts and lib/game/heave.ts
+// each keep one, lib/game/doorRows.ts the pump.
 
 import { test, expect } from '@playwright/test'
 
@@ -12,17 +14,18 @@ import { createAnim } from '../src/lib/game/anim'
 import { CLIP_FPS } from '../src/lib/game/clips'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
-import { createKeyCursor } from '../src/lib/game/keyFrames'
+import { createKeyCursor, createRowPump } from '../src/lib/game/keyFrames'
 import type { KeyRow } from '../src/lib/game/keyFrames'
 
-/** A 20-frame clip at index 1 and a 35-frame one at index 2 — clip 0 and
- * clip 19 of the shipped library in length. */
-const CLIPS = [{ frameCount: 1 }, { frameCount: 20 }, { frameCount: 35 }]
+/** A 20-frame clip at index 1 and 35-frame ones at 2 and 3 — clip 0 and
+ * clip 19 of the shipped library in length; 3 carries rows of its own. */
+const CLIPS = [{ frameCount: 1 }, { frameCount: 20 }, { frameCount: 35 }, { frameCount: 35 }]
 const FRAME = 1 / CLIP_FPS
 
 const ROWS: Readonly<Record<number, readonly KeyRow[]>> = {
   1: [{ phase: 0 }, { phase: 1920 }],
-  2: [{ phase: 1170 }]
+  2: [{ phase: 1170 }],
+  3: [{ phase: 1170 }, { phase: 1300 }, { phase: 1400 }, { phase: 3000 }]
 }
 const rowsOf = (clip: number | null): readonly KeyRow[] => (clip === null ? [] : (ROWS[clip] ?? []))
 
@@ -51,6 +54,14 @@ const fired = (setUp: (anim: ReturnType<typeof createAnim>, pig: Pig) => void, f
 test('a committed clip fires its row once, on the frame its phase falls on', { tag: '@nodata' }, () => {
   // anim/key-events.js — clip 19's event 22 at phase 1170 of 35 frames is frame 10.
   expect(fired((anim, pig) => anim.playOnce(pig, 2), 60)).toEqual([[10, 1170]])
+  // …and every row crossed in a frame fires in it: clip 3's are this spec's own,
+  // at frames 10, 11.1, 12 and 25.6.
+  expect(fired((anim, pig) => anim.playOnce(pig, 3), 60)).toEqual([
+    [10, 1170],
+    [12, 1300],
+    [12, 1400],
+    [26, 3000]
+  ])
 })
 
 test('a looping clip fires its rows every lap, the one at phase 0 on its first frame', { tag: '@nodata' }, () => {
@@ -81,4 +92,56 @@ test('a clip with no rows fires nothing, and a restart starts the count again', 
     anim.update(FRAME)
   }
   expect(seen.filter((n) => n > 0)).toEqual([1, 1])
+})
+
+/** The same run through the exe's one-a-frame pump. */
+const pumped = (fromPhase: number, frames: number): [number, number][] => {
+  const anim = createAnim(CLIPS)
+  const pig = onePig()
+  anim.playOnce(pig, 3, fromPhase)
+  const pump = createRowPump(anim, CLIPS, rowsOf)
+  const out: [number, number][] = []
+  for (let frame = 0; frame <= frames; frame++) {
+    for (const row of pump.crossed(pig)) out.push([frame, row.phase])
+    anim.update(FRAME)
+  }
+  return out
+}
+
+test('the row pump fires ONE row a frame: two rows due together come a frame apart', { tag: '@nodata' }, () => {
+  // exe: 0x473467..0x473498 — the pump compares the cursor with the next row,
+  // dispatches it and steps the index, then returns: one row per call
+  expect(pumped(0, 60)).toEqual([
+    [10, 1170],
+    [12, 1300],
+    [13, 1400],
+    [26, 3000]
+  ])
+})
+
+test('…so a clip put on past several rows plays them on that many frames in a row', { tag: '@nodata' }, () => {
+  // exe: anim/moment-sounds.md § Going in and coming out — the OUT arm writes the
+  // cursor past three rows (0x46A1F9) and they play on the first three frames
+  expect(pumped(2000, 60)).toEqual([
+    [0, 1170],
+    [1, 1300],
+    [2, 1400],
+    [9, 3000]
+  ])
+})
+
+test('…and its count starts over only when the clip is put on again', { tag: '@nodata' }, () => {
+  // exe: 0x4735C0 sets [pig+0x394] back to 0, called by SetAnim (0x471F41)
+  const anim = createAnim(CLIPS)
+  const pig = onePig()
+  const pump = createRowPump(anim, CLIPS, rowsOf)
+  const seen: number[] = []
+  for (const from of [2000, 2000]) {
+    anim.playOnce(pig, 3, from)
+    for (let frame = 0; frame < 3; frame++) {
+      seen.push(...pump.crossed(pig).map((row) => row.phase))
+      anim.update(FRAME)
+    }
+  }
+  expect(seen).toEqual([1170, 1300, 1400, 1170, 1300, 1400])
 })

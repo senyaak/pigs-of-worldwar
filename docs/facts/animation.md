@@ -13,6 +13,17 @@
   (`afGetKeyFrameList`, 0x1002c778 + clip*88), which is where footsteps, the
   grenade release, the blade's strikes and the doorway's glide all come from.
   `lib/game/footsteps.ts`, `lib/game/melee.ts`. `[exe]`
+- **The pump fires ONE row a frame**: it compares the clip's cursor with the
+  next row, dispatches it once the cursor has reached it, and steps the row
+  index, which only putting the clip on again sets back to 0 (0x473467..0x473498,
+  0x4735C0; `anim/clip-event-sounds.md` § Which rows fire at all). So a clip put
+  on past several rows plays them on that many frames in a row.
+  `createRowPump` in `lib/game/keyFrames.ts`, used for the doorway's clip 7
+  ([doors.md](doors.md)); spec `unit/keyFrames.spec.ts`. `[exe]`
+- `[gap]` The other families — the footsteps, the heave, the draw — each keep a
+  cursor that fires every row crossed in the frame (`createKeyCursor`), the
+  same as the pump wherever their rows come a frame apart from a clip played
+  from its start.
 
 - **Never read a clip index off the exe's name table**; take it from `ANIM`,
   where every entry cites the call site that plays it. `animations/notes.md`

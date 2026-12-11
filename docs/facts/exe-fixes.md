@@ -240,7 +240,7 @@ and a mistake in it stops it. The remake handles every defect the same way
   faces along the map's x axis, and at the mirrored one otherwise. Source:
   `effects/coloured-puffs.md` § The point and the direction. Built as the exe
   has it for the breath a pig lets out as it throws on a cold map:
-  `emitterYaw` in `lib/game/heave.ts`
+  `emitterYaw` in `lib/game/snoutBreath.ts`
   ([weapons/throw.md](weapons/throw.md)).
 - **The menus stay dead after a minimise.** Code was written to stop the
   menus' frame while the window is minimised: the minimise clears a byte of

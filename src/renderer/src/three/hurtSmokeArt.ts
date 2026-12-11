@@ -1,7 +1,7 @@
 // A HURT PIG's SMOKE, DRAWN: every puff the engine announces (`smoked`), five
 // grey particles each, as lib/game/hurtPuff.ts lays and steps them — and the
 // same grey puff a heaving pig breathes out on a cold map (`breathed`,
-// lib/game/heave.ts), which sets off with a drift of its own.
+// lib/game/snoutBreath.ts), which sets off with a drift of its own.
 //
 // Kept here and not in the engine's effect field, as the hoof's puff is
 // (three/hoofPuffs.ts): nothing in the battle waits for one — the field's

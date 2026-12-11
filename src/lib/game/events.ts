@@ -112,12 +112,17 @@ export type BattleEvent =
   | { kind: 'scorched'; pig: PigId; frames: number }
   /** …and a smoking pig let a puff go here, effect 0x26 (lib/game/hurtPuff.ts). */
   | { kind: 'smoked'; pig: PigId; at: Point }
-  /** A pig HEAVED: clip event 22 of its throw, the grunt played at its snout
-   * (0x473C0A, `weapons/fire/throw-sounds.md`; lib/game/heave.ts). `at` is the
-   * snout. */
+  /** A pig HEAVED: clip event 22 of its throw or of the doorway's clip 7, the
+   * grunt played where the snout's emitter put it (0x473C0A,
+   * `weapons/fire/throw-sounds.md`; lib/game/heave.ts, lib/game/doorRows.ts).
+   * `at` is the snout on a cold map, the body's middle otherwise. */
   | { kind: 'exerted'; pig: PigId; at: Point }
+  /** A pig SNORTED, going through a door: clip 7's event 16, 88 `P_SNORT2`
+   * played where the snout's emitter put it (0x473999 → 0x473DEB,
+   * `anim/moment-sounds.md` § Going in and coming out; lib/game/doorRows.ts). */
+  | { kind: 'snorted'; pig: PigId; at: Point }
   /** …and on a cold, night, ominous or sunrise map breathed out a puff there,
-   * effect 0x10, drifting `drift` a frame (0x4754F0; lib/game/heave.ts,
+   * effect 0x10, drifting `drift` a frame (0x4754F0; lib/game/snoutBreath.ts,
    * lib/game/hurtPuff.ts). */
   | { kind: 'breathed'; pig: PigId; at: Point; drift: Point }
   /** This pig has just gone down. `by` is the pig whose weapon did it — the
@@ -289,11 +294,12 @@ export type BattleEvent =
    * reach that far...") or a victim with nothing left (`nothing`). P_OWW,
    * the exe's own two exits. */
   | { kind: 'stealFailed'; pig: PigId; at: Point; reason: 'reach' | 'nothing' }
-  /** The DISGUISE gesture's own sound keyframe — clip 81 phase 2310, where
-   * the exe rolls a coin and FARTS (id 43 → P_FART1-3 half the time,
-   * anim/audio-events.md). The clip's other keyframe, a winded breath at
-   * phase 1078, is gated on a fatigue counter this engine does not read yet
-   * (#43), so a fresh pig's is silent there — as it is in the exe. */
+  /** Key-frame event 43, where the exe rolls a coin and FARTS (0x474432:
+   * P_FART1-3 half the time, anim/audio-events.md): the DISGUISE gesture's
+   * clip 81 at phase 2310 (lib/game/hide.ts), and the doorway's clip 7 at
+   * phase 1800 (lib/game/doorRows.ts). Clip 81's other keyframe, a winded
+   * breath at phase 1078, is gated on a fatigue counter this engine does not
+   * read yet (#43), so a fresh pig's is silent there — as it is in the exe. */
   | { kind: 'strained'; pig: PigId }
   /** This pig took the DISGUISE — it stops being drawn and a decoy prop
    * stands where it does (lib/game/hide.ts). */
