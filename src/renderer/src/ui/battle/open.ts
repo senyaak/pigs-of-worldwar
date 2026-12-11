@@ -11,7 +11,7 @@ import { mapRaster } from '../../../../lib/game/mapRaster'
 import { MINE_GROUND_ART } from '../../../../lib/game/mines'
 import { SHADOW_ARCHIVE, SHADOW_IMAGE } from '../../../../lib/game/shadow'
 import { PAUSE_SOUND } from '../../../../lib/game/pauseMenu'
-import { PLAYERS, fielded, mapSquads, musterGame } from '../../../../lib/game/muster'
+import { PLAYERS, fieldMap, musterGame } from '../../../../lib/game/muster'
 import type { OwnSquad } from '../../../../lib/game/muster'
 import {
   HAT_ARCHIVE,
@@ -128,15 +128,15 @@ export const start = async (
   if (!objectsResult.ok) reportFailure(`opening ${name} without its objects`, objectsResult.error)
   if (!clipsResult.ok) reportFailure(`opening ${name} without its animations`, clipsResult.error)
 
-  // Only the records this many players get: a map does not place the same
-  // things in every game (lib/game/muster.ts).
-  const objects = fielded(objectsResult.ok ? objectsResult.objects : [])
+  // Only the records this many players get, and the squads off them: a map
+  // does not place the same things in every game, and the count is the
+  // battle's own — two off MULTI-PLAYER (lib/game/muster.ts, `fieldMap`).
+  const { objects, squads } = fieldMap(objectsResult.ok ? objectsResult.objects : [], teams, wearing, own, players)
 
   // The map as the rules see it, built ONCE and handed to the scene, which
   // hands it to the engine — the water mask walks every texel of the ground
   // and there was a second copy of it here (lib/game/engine.ts).
   state.query = buildQuery(terrainResult.blocks, terrainResult.textures)
-  const squads = mapSquads(objects, teams, wearing, own, players)
   if (squads.length === 0) return refuse(new Refusal(`${name} carries no spawn markers — nothing to field`))
 
   // Who is fighting where, at the top of every battle's telemetry — the

@@ -158,9 +158,9 @@ test('a SECOND press sets it off where it lies', async ({ app }) => {
   expect(left, 'it has seconds to run').toBeGreaterThan(2)
 
   // Play's own rule — "при повторном нажатии f граната должна взрываться" — and it
-  // survived being broken once: ONE BLOW A TURN swallowed the press before the
-  // detonator could see it (lib/game/battle.ts), which is exactly the kind of thing
-  // that stays broken quietly. Setting off what is already in the air is the END of
+  // survived being broken once: a rule of one blow a turn, since removed,
+  // swallowed the press before the detonator could see it, which is exactly the
+  // kind of thing that stays broken quietly. Setting off what is already in the air is the END of
   // a blow, not a second one.
   await press(page, 'fire')
   await release(page, 'fire')

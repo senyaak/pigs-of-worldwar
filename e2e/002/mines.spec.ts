@@ -708,7 +708,8 @@ test('TNT goes down IN FRONT of the pig, keeps the turn, and leaves four seconds
   // …and the HANDS ARE EMPTY: the charge left them, and the round went with it.
   expect(await holdingOf(page), 'it is still holding the thing it put down').toBeNull()
 
-  // …and it cannot plant a SECOND one: one blow a turn (lib/game/battle.ts).
+  // …and it cannot plant a SECOND one: nothing is in hand, and the charge's
+  // wait shuts the skill menu (lib/game/battle/view.ts, `menuShut`).
   await page.evaluate(() => {
     const c = (
       window as unknown as { pow: { controller: { press(a: string): void; release(a: string): void } } }

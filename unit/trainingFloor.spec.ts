@@ -95,7 +95,7 @@ const CAUSES: Record<Cause, (pig: Pig, emit: Emit) => void> = {
       () => ({ type: TILE_WATER | 4 })
     )
     const poison = createPoison({ training: true }, emit)
-    const drowning = createDrowning({ pigs: () => [pig], query, training: true, poison }, emit)
+    const drowning = createDrowning({ pigs: () => [pig], query, training: true, poison, players: 1 }, emit)
     for (let frame = 0; frame < SOAK_FRAMES; frame++) {
       drowning.update(FRAME_SECONDS, { acting: null, walkAway: false, aloft: false })
     }

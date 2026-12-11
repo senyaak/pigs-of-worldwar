@@ -218,6 +218,25 @@ export function mapSquads(
   })
 }
 
+/**
+ * What a map fields for a game of this many players: the records that exist
+ * in it (`fielded`) and the squads off those records (`mapSquads`), asked with
+ * ONE count. The battle hands in its own — 1 for the campaign, what the
+ * MULTI-PLAYER screen fields for a skirmish (ui/multiPlayer.ts,
+ * `playersFielded`) — and the loader asks that same `[0x5206F0]` both for which
+ * records it builds (0x4a58cb) and for who drops in (`opening`).
+ */
+export function fieldMap(
+  objects: MapObject[],
+  teams: Team[],
+  nations: readonly number[],
+  own: OwnSquad | undefined,
+  players: number
+): { objects: MapObject[]; squads: Squad[] } {
+  const placed = fielded(objects, players)
+  return { objects: placed, squads: mapSquads(placed, teams, nations, own, players) }
+}
+
 export interface MusterParts {
   squads: Squad[]
   /** Which map this is: a turn's length is the LEVEL's, not a constant — 99

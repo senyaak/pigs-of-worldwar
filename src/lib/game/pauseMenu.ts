@@ -14,6 +14,8 @@
 //
 // Pure: state in, state out. No canvas, no audio, no Electron.
 
+import type { Game } from './game'
+
 /** `-GAME PAUSED-`, drawn green above the rows (0x45ACD8). */
 export const PAUSE_TITLE = 173
 
@@ -30,12 +32,17 @@ export const PAUSE_ROWS: readonly { kind: PauseRowKind; label: number }[] = [
 ]
 
 /**
- * The last row is `ABORT MISSION` in a campaign and `ABORT SKIRMISH` outside
- * one — the exe switches on `[0x5206F0] == 1` (0x45B061). The remake has no
- * skirmish yet, so nothing asks for 180; the id is here because the row is
- * one row with two names, not two rows.
+ * The last row is `ABORT MISSION` (179) in a game of one player and `ABORT
+ * SKIRMISH` (180) in any other — the exe switches on `[0x5206F0] == 1`
+ * (0x45B061), the battle's player count, so a MULTI-PLAYER battle reads
+ * SKIRMISH. One row with two names, not two rows.
  */
 export const ABORT_SKIRMISH = 180
+
+/** What row `row` reads in a game of `players`: its own label, but for the
+ * abort row's second name with more than one player (0x45B061). */
+export const rowLabel = (row: (typeof PAUSE_ROWS)[number], players: Game['playerCount']): number =>
+  row.kind === 'abort' && players !== 1 ? ABORT_SKIRMISH : row.label
 
 /** `ON` and `OFF`, drawn after the SPEECH row's own label. */
 export const SPEECH_ON = 176
@@ -95,6 +102,9 @@ export interface PauseState {
   master: number
   sfx: number
   speech: boolean
+  /** How many PLAYERS the battle is for, which names the abort row
+   * (`rowLabel`). */
+  players: Game['playerCount']
 }
 
 /**
@@ -102,15 +112,17 @@ export interface PauseState {
  *
  * The row and the confirm start where the exe puts them; the three settings
  * do not, because the exe's are the engine's own and live between missions
- * while these are handed in by whoever owns the sound.
+ * while these are handed in by whoever owns the sound. `players` is the
+ * battle's own count (lib/game/game.ts, `playerCount`).
  */
 export const newPause = (
+  players: Game['playerCount'],
   settings: { master: number; sfx: number; speech: boolean } = {
     master: VOLUME_MAX,
     sfx: VOLUME_MAX,
     speech: true
   }
-): PauseState => ({ row: 0, confirming: false, yes: false, ...settings })
+): PauseState => ({ row: 0, confirming: false, yes: false, players, ...settings })
 
 /** What a player can do to the menu. */
 export type PauseVerb = 'up' | 'down' | 'left' | 'right' | 'select' | 'back'

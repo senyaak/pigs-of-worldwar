@@ -12,10 +12,9 @@
 // (0x4358C3..0x4358D9).
 //
 // What the pig's own controls then do is the remake's path with nothing in
-// the air: the hand answers it (lib/game/attack.ts), and the turn's ONE BLOW
-// rule (lib/game/battle/firing.ts) and the beat after a blow
-// (lib/game/battle/aftermathBeat.ts) take it as they take any press. With the
-// airburst still in hand that answer is nothing whichever way the press goes —
+// the air: the hand answers it (lib/game/attack.ts), and the beat after a
+// blow (lib/game/battle/aftermathBeat.ts) takes it as it takes any press.
+// With the airburst still in hand that answer is nothing whichever way the press goes —
 // the throw's own sequence refuses a second one until its shots are down — so
 // these specs put a hand in the trotters that answers ANY press it reaches,
 // and count whether it was reached.
@@ -28,7 +27,6 @@ import { createLobs } from '../src/lib/game/lobs'
 import type { Lobs } from '../src/lib/game/lobs'
 import { beginAftermath } from '../src/lib/game/aftermath'
 import { aftermathBeat } from '../src/lib/game/battle/aftermathBeat'
-import { fireButton } from '../src/lib/game/battle/firing'
 import { createState } from '../src/lib/game/battle/state'
 import type { BattleState } from '../src/lib/game/battle/state'
 import type { BattleCore } from '../src/lib/game/battle/core'
@@ -65,9 +63,8 @@ interface Rig {
   /** How many shots have left a hand, and every blast's effect, in order. */
   fired: () => number
   blasts: number[]
-  /** How many presses reached the HEALING HANDS and the SUICIDE. */
+  /** How many presses reached the HEALING HANDS. */
   heals: () => number
-  sacrifices: () => number
   /** One frame of the attack and the lobs. */
   step: () => void
 }
@@ -78,7 +75,6 @@ function rig(): Rig {
   const blasts: number[] = []
   let fired = 0
   let heals = 0
-  let sacrifices = 0
   const lobs = createLobs(
     {
       pigs: () => [],
@@ -108,12 +104,7 @@ function rig(): Rig {
     } as unknown as Heals,
     pockets: { begin: () => false },
     hides: { begin: () => false },
-    sacrifice: {
-      begin: () => {
-        sacrifices++
-        return true
-      }
-    },
+    sacrifice: { begin: () => false },
     firstAid: { begin: () => false },
     shockwave: { begin: () => false },
     jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
@@ -149,7 +140,6 @@ function rig(): Rig {
     fired: () => fired,
     blasts,
     heals: () => heals,
-    sacrifices: () => sacrifices,
     step
   }
 }
@@ -158,12 +148,6 @@ function rig(): Rig {
 const attackPress = (one: Rig): string => {
   one.attack.press()
   return one.attack.begin(one.pig, one.pig.holding)
-}
-
-/** The turn's fire button, ONE BLOW A TURN and all. */
-const buttonPress = (one: Rig): void => {
-  one.attack.press()
-  fireButton(one.core, one.pig)
 }
 
 /**
@@ -209,36 +193,6 @@ test('R1: with the sub-shells falling and nothing parked, a press reaches the pi
   // …and none of the sub-shells was set off by it.
   expect(one.blasts).toEqual([0x5a])
   expect(one.lobs.thrown()).toBe(5)
-})
-
-test('UNCHANGED: through the turn’s fire button that press meets the one blow already struck', { tag: '@nodata' }, () => {
-  // With nothing in the air: a pig that has struck has its press swallowed,
-  // whatever it holds but the four exempt hands (lib/game/battle/firing.ts).
-  const empty = rig()
-  empty.state.struck = true
-  empty.pig.holding = SKILL.SUICIDE
-  buttonPress(empty)
-  expect(empty.sacrifices()).toBe(0)
-
-  const one = rig()
-  burstInFlight(one, buttonPress)
-  // The throw struck the turn's one blow.
-  expect(one.state.struck).toBe(true)
-  // exe: weapons/missiles.md, 0x494829 — the press is the pig's own, and the
-  // pig's own controls with the turn's blow struck take it as with nothing in
-  // the air: swallowed, the hand never reached
-  one.pig.holding = SKILL.SUICIDE
-  buttonPress(one)
-  expect(one.sacrifices()).toBe(0)
-  // …and with the airburst back in hand no second one is charged or thrown,
-  // while the five sub-shells come down on their own.
-  one.pig.holding = AIRBURST
-  one.attack.hold(true)
-  buttonPress(one)
-  expect(one.attack.charging()).toBe(false)
-  for (let frame = 0; frame < 600 && one.lobs.thrown() > 0; frame++) one.step()
-  expect(one.fired()).toBe(1)
-  expect(one.blasts).toEqual([0x5a, 0x4a, 0x4a, 0x4a, 0x4a, 0x4a])
 })
 
 test('UNCHANGED: in the beat after a blow that press is swallowed, sub-shells falling or not', { tag: '@nodata' }, () => {

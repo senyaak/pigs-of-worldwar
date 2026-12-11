@@ -382,10 +382,10 @@ export interface Battle {
      * (lib/game/blastCamera.ts). */
     looking: boolean
     sights: boolean
-    /** The acting pig is standing in the water, `[pig+0x384]` above 0: the
-     * skill menu does not open (0x468B90 at 0x492A29, `turns/kept-turn.md`
-     * § The skill menu opens again). */
-    wet: boolean
+    /** The skill menu does not open: the acting pig stands in the water
+     * (0x468B90 at 0x492A29) or a planted charge's wait has run this turn
+     * (`[game+0x519]`, 0x492A36; lib/game/battle/view.ts `menuShut`). */
+    menuShut: boolean
     /** The machine is playing this turn: input must drive nothing
      * (lib/game/ai.ts). */
     computerTurn: boolean
