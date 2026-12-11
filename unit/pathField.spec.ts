@@ -62,7 +62,7 @@ test('R1: a pig is drawn alive and while dying; not once gone, hidden or inside'
     pigs: [acting, dying, dead, hidden, inside],
     acting,
     away: (pig) => pig === inside,
-    decoys: [{ pig: hidden.id, model: 'BUSH1', x: 3000, y: 0, z: 0, yaw: 0, health: 50 }],
+    decoys: [{ id: 1, pig: hidden.id, model: 'BUSH1', x: 3000, y: 0, z: 0, yaw: 0, health: 50 }],
     mines: [],
     objects: [],
     targets: []
