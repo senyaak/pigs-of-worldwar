@@ -12,11 +12,11 @@
 
 import { FRAME_SECONDS } from './ballistics'
 import type { Random } from './random'
-import { advanceCloud, cloudSpent, spawnCloud } from './cloud'
+import { advanceCloud, cloudChannel, cloudSpent, spawnCloud } from './cloud'
 import type { Cloud, CloudStage } from './cloud'
 import { spawnJets } from './smokeJets'
 import type { JetStage } from './smokeJets'
-import { particleJitter } from './motes'
+import { MOTE_FLOOR, particleJitter } from './motes'
 import { STREAMERS_ID, advanceStreamer, streamerSpent } from './streamers'
 import type { Streamer } from './streamers'
 
@@ -775,6 +775,9 @@ export interface Particle {
   gravity: number
   /** The stage's jitter, `[+0x1c]`: how far each axis is nudged a frame. */
   jitter: number
+  /** Its stage's colour, five bits a channel: the row's own for K and L, and the
+   * hard-coded 0x4210 grey for I and J (`effects/burst.md`; `BurstStage`). */
+  colour: [number, number, number]
 }
 
 /** An effect in flight: the stages it has still to let go, and what it has. */
@@ -913,7 +916,8 @@ export function advanceEffect(
           age: 0,
           step: stage.step,
           gravity: stage.gravity,
-          jitter: stage.jitter
+          jitter: stage.jitter,
+          colour: stage.colour
         })
       }
     }
@@ -945,7 +949,9 @@ export function advanceEffect(
     // …and the particles, in the engine's order: the jitter onto the position
     // first, each axis, and only when there is one — flag bit 0
     // (0x48a6d6..0x48a735); then gravity onto the y velocity, then the whole
-    // velocity added on (0x48a73e..0x48a774).
+    // velocity added on (0x48a73e..0x48a774), and between the y and the z of it
+    // the floor: under the exe's y −5000 the age goes to 100 (0x48a75a,
+    // lib/game/motes.ts).
     for (const one of effect.smoke) {
       if (one.jitter > 0) {
         one.x += particleJitter(random, one.jitter)
@@ -956,6 +962,7 @@ export function advanceEffect(
       one.dy += one.gravity
       one.x += one.dx
       one.y += one.dy
+      if (one.y > MOTE_FLOOR) one.age = RING_DEAD
       one.z += one.dz
       one.age += one.step
     }
@@ -979,4 +986,18 @@ export function advanceEffect(
 export function ringColour(one: Ring): [number, number, number] {
   const fade = (c: number): number => Math.min(255, (c * RING_GAIN) / (one.age + 1)) / 255
   return [fade(one.colour[0]), fade(one.colour[1]), fade(one.colour[2])]
+}
+
+/**
+ * What a burst's puff is painted, 0..1 per channel: its OWN stage's colour, each
+ * five-bit channel through the flat law the fireball's sprites go through
+ * (`cloudChannel`, `c * 400 >> 6`). The colour is the exe's: 0x48C860 takes a K or
+ * L particle's out of the row, `param(base+6..8)`, and only 0x48C160 hard-codes
+ * I's and J's 0x4210 (`effects/burst.md`; `effects/rows.md`, row 16's K (5,5,5),
+ * row 15's (13,13,6)). The law is the remake's choice for a puff, and so is its
+ * size (three/effects.ts, `drape`).
+ */
+export function puffColour(one: Particle): [number, number, number] {
+  const channel = (c: number): number => cloudChannel(c) / 255
+  return [channel(one.colour[0]), channel(one.colour[1]), channel(one.colour[2])]
 }

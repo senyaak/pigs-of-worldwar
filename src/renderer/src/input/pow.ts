@@ -9,6 +9,7 @@ import type { JetpackState } from '../../../lib/game/jetpack'
 import type { EyesFile, MouthFile } from '../../../lib/game/face/art'
 import type { Film } from '../../../lib/game/filmNames'
 import type { ColdPicture } from '../../../lib/game/coldStart'
+import type { WordPlace } from '../../../lib/game/titleScreen'
 import type { FrontendVisit, PryingFlag } from '../../../lib/game/pryingPigs'
 import type { CrossingDraw } from '../../../lib/game/loadingPig/crossing'
 import type { ActionEnd } from '../actions/actions'
@@ -121,9 +122,12 @@ export interface DebugHooks {
   /** Show the smoke-jet particles of the listed types as last laid out, hide
    * the rest, and nothing else (three/effects.ts). */
   paintJets(types: readonly number[]): void
-  /** …and each puff of a burst as last drawn: WORLD space, with its age
-   * (three/effects.ts). */
-  puffs(): { x: number; y: number; z: number; age: number }[]
+  /** …and each puff of a burst as last drawn: WORLD space, with its stage's
+   * authored colour and its age (three/effects.ts). */
+  puffs(): { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+  /** Show only the burst puffs of the listed authored colours as last laid out,
+   * and hide every other effect (three/effects.ts). */
+  paintPuffs(colours: readonly [number, number, number][]): void
   /** Show a swamp death's streamers as last laid out, or hide them, and nothing
    * else (three/effects.ts). */
   paintStreamers(live: boolean): void
@@ -642,6 +646,15 @@ declare global {
         step(): Film | ColdPicture | null
         shown(): (Film | ColdPicture)[]
         held(): number
+      }
+      /** THE TITLE SCREEN (ui/titleScreen.ts): whether it waits for its key,
+       * how often it opened this launch, where PRESS, ANY and KEY were drawn
+       * last, and the front end's sounds played so far. */
+      title?: {
+        up(): boolean
+        opened(): number
+        words(): WordPlace[]
+        heard(): string[]
       }
       /** THE PRYING PIGS SHOW (ui/pryingPigsShow.ts, lib/game/pryingPigs.ts):
        * whether the flag `[0x5207AA]` is up, which visit to the frontend is

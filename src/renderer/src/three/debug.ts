@@ -169,9 +169,13 @@ export interface DebugParts {
    * them, and hide the rest: in a pause, the same frozen world with a jet's head
    * or trail and without it (three/effects.ts). */
   paintJets: (types: readonly number[]) => void
-  /** …and each puff of a burst as last drawn: WORLD space, with its age
-   * (e2e/002/mortar-burst.spec.ts). */
-  puffs: () => { x: number; y: number; z: number; age: number }[]
+  /** …and each puff of a burst as last drawn: WORLD space, with its stage's
+   * authored colour and its age (e2e/002/mortar-burst.spec.ts). */
+  puffs: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+  /** Show only the burst puffs of the listed authored colours as the last draw
+   * laid them, and hide every other effect: in a pause, the same frozen world with
+   * those puffs and with no effect at all (e2e/002/burst-colour.spec.ts). */
+  paintPuffs: (colours: readonly [number, number, number][]) => void
   /** Show a swamp death's streamers as the last draw laid them, or hide them: in
    * a pause, the same frozen world with them and without them
    * (three/effects.ts). */
@@ -635,6 +639,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       /** The puffs of the bursts: fourteen on a mortar's first frame, none on a
        * grenade's (lib/game/effects.ts). */
       puffs: () => parts.puffs(),
+      paintPuffs: (colours) => parts.paintPuffs(colours),
       /** A swamp death's streamers: three to seven children, a head of three
        * and a trail of up to thirty particles each (lib/game/streamers.ts). */
       paintStreamers: (live) => parts.paintStreamers(live),

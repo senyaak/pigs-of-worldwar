@@ -1,6 +1,7 @@
 // PHASE 001 (frame) — THE COLD START: InfoLogo, Sheff, the `bruno1` picture
-// held 3 s, FMV 01, then the menus (`pigmap/films.md` § 1,
-// 0x47DF14..0x47DF92).
+// held 3 s, FMV 01, then the front end, which opens on the title screen
+// (`pigmap/films.md` § 1, 0x47DF14..0x47DF92; the title is
+// `e2e/001/title.spec.ts`).
 //
 // Every other launch of the suite goes straight to the menu
 // (`POW_COLD_START=0`, e2e/launch.ts); these two ask for the chain. A film
@@ -37,6 +38,20 @@ const film = <K extends keyof FilmView>(page: Page, read: K): Promise<ReturnType
     if (!pow.film) throw new Error('no pow.film')
     return pow.film[key]()
   }, read) as Promise<ReturnType<FilmView[K]>>
+
+/** Wait until the title screen is up and waiting for its key
+ * (ui/titleScreen.ts), so a control now is its own. */
+const titleUp = async (page: Page): Promise<void> => {
+  await expect(page.locator('#title')).toBeVisible()
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const view = (window as unknown as { pow: { title?: { up(): boolean } } }).pow.title
+        return view ? view.up() : false
+      })
+    )
+    .toBe(true)
+}
 
 /** The one entry of `dir` named `wanted`, whatever its case. */
 const entry = (dir: string, wanted: string): string => {
@@ -83,7 +98,7 @@ const filmUp = async (page: Page, name: string): Promise<void> => {
   await expect.poll(() => film(page, 'frame')).toBeGreaterThanOrEqual(0)
 }
 
-test('the cold start: InfoLogo, Sheff, bruno1 for 3000 ms, FMV 01, then the menu', async () => {
+test('the cold start: InfoLogo, Sheff, bruno1 for 3000 ms, FMV 01, then the title', async () => {
   test.setTimeout(60_000)
   const launched = await launchApp({ envFile: PHASE_ENV, coldStart: true })
   const { page } = launched
@@ -132,7 +147,10 @@ test('the cold start: InfoLogo, Sheff, bruno1 for 3000 ms, FMV 01, then the menu
     await filmUp(page, 'fmv 01')
 
     // FMV 01 ended, fmv 02.bik is the one-byte file and shows nothing
-    // (exe: 0x47DF8D, 0x43EF22), and the frontend opens (0x47DFEA).
+    // (exe: 0x47DF8D, 0x43EF22), and the frontend opens (0x47DFEA) on the
+    // title screen (0x427299), which a bound control leaves for the menu.
+    await tap(page, 'boundControl')
+    await titleUp(page)
     await tap(page, 'boundControl')
     await expect(page.locator('#menu')).toBeVisible()
     expect(await cold(page, 'shown')).toEqual(['infologo', 'sheff', 'bruno1', 'fmv 01'])
@@ -142,7 +160,7 @@ test('the cold start: InfoLogo, Sheff, bruno1 for 3000 ms, FMV 01, then the menu
   }
 })
 
-test('ESC during InfoLogo skips the rest of the chain to the menu', async () => {
+test('ESC during InfoLogo skips the rest of the chain to the title', async () => {
   const launched = await launchApp({ envFile: PHASE_ENV, coldStart: true })
   const { page } = launched
   try {
@@ -153,7 +171,9 @@ test('ESC during InfoLogo skips the rest of the chain to the menu', async () => 
     await tap(page, 'skipRest')
     await tap(page, 'boundControl')
     // exe: [0x520848] tested after step 1, `jne 0x47DF95` — the end of the
-    // chain, then the frontend (0x47DFEA).
+    // chain, then the frontend (0x47DFEA), on its title screen (0x427299).
+    await titleUp(page)
+    await tap(page, 'boundControl')
     await expect(page.locator('#menu')).toBeVisible()
     expect(await cold(page, 'shown')).toEqual(['infologo'])
     expect(launched.errors).toEqual([])

@@ -50,7 +50,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [computer-plan.md](computer-plan.md) — which plan the computer makes: the exe's lister, the price of a shot, a blow, a heal and a crate, the list's order and what follows a plan given up
 - [computer-target.md](computer-target.md) — whom the computer goes for: the exe's picker, its enemy list, the give-up's next target, the kills and damage it reads
 - [computer-walk.md](computer-walk.md) — the computer's path search and walk, the walk to shoot, a blow's and a crate's, the turn's opening and its late drop
-- [debrief.md](debrief.md) — who the debrief lists, the training ground's debrief, the roster's deaths
+- [debrief.md](debrief.md) — who the debrief lists, the training ground's debrief, the roster's deaths, whose turn a kill counts for
 - [doors.md](doors.md) — the four door arms: the glide's window and steps, the way out of a building and of a vehicle
 - [effects.md](effects.md) — an explosion's sprites and puffs, an effect's collider
 - [exe-fixes.md](exe-fixes.md) — the exe's own defects: built as the exe has them, fixed by patches after rc1; the walk's patch already written
@@ -71,7 +71,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [newspaper.md](newspaper.md) — the page a campaign win prints: the own front page opaque, the story and photo keyed on their own corner, no tint
 - [objectives.md](objectives.md) — a finished object's command: opcodes 1 and 13 make a supply or medical crate at its tile, and the sergeant says so
 - [pause.md](pause.md) — the pause, its flying camera, its menu and font, ABORT, a battle stepping only once shown
-- [pig-voices.md](pig-voices.md) — a shot and a swing say one line from one rotation; the swing does not wait for it; a pig's place in its lines is saved with the campaign; the press of 51..53 mutters; a poisoned pig makes P_SICK, never a cough
+- [pig-voices.md](pig-voices.md) — a shot and a swing say one line from one rotation; the swing does not wait for it; a pig's place in its lines is saved with the campaign; the press of 51..53 mutters; a poisoned pig makes P_SICK, never a cough; a winded pig pants P_BREAT2
 - [pigmap.md](pigmap.md) — territories are grey masks added to the map
 - [proving-ground.md](proving-ground.md) — the remake's own test map: its layout, where its ground, records and models come from
 - [ranks.md](ranks.md) — a class's badge and stripes, the two rows past HERO, and what lies past the table

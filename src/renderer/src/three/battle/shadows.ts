@@ -73,6 +73,9 @@ export function castShadows(core: SceneCore): void {
   for (const shot of state.now.bullets) flight(`shot:${shot.id}`, shot)
   for (const lob of state.now.lobs) flight(`lob:${lob.id}`, lob)
   if (state.now.missile) flight('missile', state.now.missile)
+  // …34's homing missile among them: a projectile like 16's, kind 35, which
+  // the generic draw takes by its type (0x45E267) and lays at 0x45E351.
+  if (state.now.homing) flight('homing', state.now.homing)
   // …the jetpack's pack, once it is let go and drawn on its own, and not
   // while the water has it (lib/game/packLook.ts), where the pack is drawn…
   const pack = state.now.jetpack.pack

@@ -22,6 +22,8 @@ import { initNewspaper } from './ui/newspaper'
 import { initFilm } from './ui/film'
 import { initColdStart } from './ui/coldStart'
 import { initPryingPigsShow } from './ui/pryingPigsShow'
+import { initTitleScreen } from './ui/titleScreen'
+import { FrontendEntry, titleShows } from '../../lib/game/titleScreen'
 import { initDebrief } from './ui/debrief'
 import { initLoadingPig } from './ui/loadingPig'
 import type { CrossingRequest } from './ui/loadingPig'
@@ -121,6 +123,7 @@ type View =
   | 'briefing'
   | 'paper'
   | 'film'
+  | 'title'
   | 'debrief'
   | 'crossing'
   | 'team'
@@ -149,6 +152,7 @@ const panels: Record<View, HTMLElement[]> = {
   briefing: [byId('briefing')],
   paper: [byId('paper')],
   film: [byId('film')],
+  title: [byId('title')],
   debrief: [byId('debrief')],
   crossing: [byId('loading-pig')],
   team: [byId('team')],
@@ -733,6 +737,8 @@ const filmPlayer = initFilm({ onShow: () => show('film') })
 // Once per launch, before the frontend opens (`pigmap/films.md` § 1).
 const coldStart = initColdStart(filmPlayer, { onBegin: () => show('film') })
 let coldStartPlayed = false
+// The title screen, as the front end opens at launch (`frontend/title-screen.md`).
+const titleScreen = initTitleScreen({ onBegin: () => show('title') })
 // The PRYING PIGS show, in place of a mission (`pigmap/films.md` § 3).
 const pryingPigsShow = initPryingPigsShow(filmPlayer, { onBegin: () => show('film') })
 
@@ -1111,7 +1117,15 @@ const screens = {
  * original's own page, whose two keys are painted into the backdrop, so there
  * is no cursor to report and no rows to name.
  */
-const passages = { pigmap: pigMap, briefing, paper: newspaper, film: filmPlayer, debrief, crossing: loadingPig }
+const passages = {
+  pigmap: pigMap,
+  briefing,
+  paper: newspaper,
+  film: filmPlayer,
+  title: titleScreen,
+  debrief,
+  crossing: loadingPig
+}
 byId<HTMLButtonElement>('browser-menu').addEventListener('click', () => show('menu'))
 
 // The frontend is drawn on a canvas, so what a screen says and which bar is
@@ -1233,6 +1247,9 @@ if (window.pow) {
   // THE COLD START: the step on the screen, the steps that showed and how
   // long the picture stood.
   window.pow.coldStart = { step: coldStart.step, shown: coldStart.shown, held: coldStart.held }
+  // THE TITLE SCREEN: whether it waits, how often it opened, where its words
+  // stood last and what the front end's bank has played.
+  window.pow.title = { up: titleScreen.up, opened: titleScreen.opened, words: titleScreen.words, heard: titleScreen.heard }
   // THE PRYING PIGS SHOW: whether the flag is up, which visit to the frontend
   // is open, and the films the last show opened.
   window.pow.pryingPigs = { flag: () => pryingPigs, visit: () => frontendVisit, shown: pryingPigsShow.shown }
@@ -1375,9 +1392,15 @@ async function showGame(dir: string): Promise<void> {
   installSoundConsole(() => sharedBank(GAME_SOUNDS))
   // The cold start plays once per launch, the frontend after it (0x47DF14..
   // 0x47DFEA); its films and picture are the install's, so it waits for one.
+  // The frontend, entered at launch, opens on the title screen (0x427299),
+  // which waits for a key: the switch that keeps the chain off a spec's
+  // launch keeps it off too.
   if (!coldStartPlayed) {
     coldStartPlayed = true
-    if (await window.api.coldStart()) await coldStart.play()
+    if (await window.api.coldStart()) {
+      await coldStart.play()
+      if (titleShows(FrontendEntry.Launch)) await titleScreen.play()
+    }
   }
   show('menu')
   await menu.load()

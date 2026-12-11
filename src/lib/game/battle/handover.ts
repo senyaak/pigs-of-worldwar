@@ -249,6 +249,7 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   // …and so does a door half-opened: the glide belongs to the pig that started
   // it (lib/game/doorway.ts).
   state.leaving = null
+  state.doorSkill = null
   state.carry = null
   state.doorstep = null
   state.holding = pig.holding

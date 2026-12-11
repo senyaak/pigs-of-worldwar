@@ -15,7 +15,7 @@ import { createLocomotion } from '../locomotion'
 import type { LocomotionState } from '../locomotion'
 import type { MissedTurn } from '../missedTurn'
 import type { MountClass } from '../mounts'
-import type { Order } from '../orders'
+import type { DoorSkill, Order } from '../orders'
 import type { PressView } from '../pressView'
 import { freshClockLatch, noPassTally } from '../sargeMultiplayer'
 import type { ClockLatch, NationLines, PassTally } from '../sargeMultiplayer'
@@ -47,6 +47,12 @@ export interface BattleState {
    * — the clip has to run first (`INOUT_CLIP`, lib/game/buildings.ts) — and until
    * it has, nothing drives it and the turn cannot end. */
   climbing: Pig | null
+  /** The door's skill in hand while its clip runs, in or out: 60 for a
+   * vehicle, 61 for a building (`Pig::SetWeapon` at the door button,
+   * 0x492F6C..0x492F84). The clip's end shoots it, which lets the turn clock
+   * go (0x47361D → 0x479FAF, `turns/clock-hold.md` § The door button). Null
+   * with no door clip running. */
+  doorSkill: DoorSkill | null
   /** What the acting pig had chosen last frame — a change is what brings a
    * weapon out. */
   holding: number | null
@@ -248,6 +254,7 @@ export const createState = (
   doorInto: null,
   climbingInto: null,
   climbing: null,
+  doorSkill: null,
   holding: null,
   cardSeconds: 0,
   mullSeconds: 0,

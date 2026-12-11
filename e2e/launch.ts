@@ -79,10 +79,11 @@ export interface LaunchOptions {
   expected?: RegExp[]
   /**
    * Whether the launch plays the cold start — InfoLogo, Sheff, `bruno1` and
-   * FMV 01, two minutes and more before the menu (`ui/coldStart.ts`). Off
-   * unless asked, as the sound is: a spec reaches the menu at once, and a
-   * fabricated install, which has no films, says nothing about them. The
-   * spec whose subject is the chain turns it on.
+   * FMV 01, two minutes and more before the menu (`ui/coldStart.ts`) — and
+   * the title screen after it, which waits for a key (`ui/titleScreen.ts`).
+   * Off unless asked, as the sound is: a spec reaches the menu at once, and
+   * a fabricated install, which has no films, says nothing about them. The
+   * specs whose subject is the chain or the title turn it on.
    */
   coldStart?: boolean
 }

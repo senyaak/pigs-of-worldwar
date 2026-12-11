@@ -113,12 +113,18 @@
   to 1 and row 1 to 0 (`effects/smoke-jets.md`, the spawner's write at 0x48C502),
   and its reader is not traced (`effects/smoke-jets.md`, § Open). The read is
   [senyaak/pigs-disasm#206](https://github.com/senyaak/pigs-disasm/issues/206).
-- `[gap]` **A burst's puffs are all drawn one grey.** `[exe]` The K and L spawner
+- **A burst's puffs are their own stage's colour.** `[exe]` The K and L spawner
   0x48C860 takes its colour from the row, `param(base+6..8)`; only the I and J
   spawner 0x48C160 hard-codes the 0x4210 grey (0x48c35d) (`effects/burst.md`).
-  Row 16's K particles are (5,5,5) and row 15's (13,13,6) (`effects/rows.md`).
-  `three/effects.ts` paints every burst puff the one grey of `cloudChannel(16)` —
-  [#411](https://github.com/senyaak/pigs-of-worldwar/issues/411).
+  Row 16's K particles are (5,5,5), row 15's (13,13,6) and row 9's (11,7,15)
+  (`effects/rows.md`; `effects/melee-and-breaking.md`). Each `BurstStage` carries
+  its colour, every particle it lets go keeps it, and `puffColour` in
+  `lib/game/effects.ts` paints it through the flat law `cloudChannel`
+  (`c * 400 >> 6`), the law and the puff's size being the remake's
+  (`three/effects.ts`, `drape`): row 16's K comes to 31 of 255 where the I grey is
+  100. `unit/missileBursts.spec.ts` holds 0x48's and 0x49's K to (5,5,5), and
+  `e2e/002/burst-colour.spec.ts` reads the cattle prod's stack on the canvas in
+  (68,43,93).
 - **TNT and the SUPER TNT go off as row 15: a dim cloud under three rising rings,
   no red.** `[exe]` Rows 53 and 52 share the destructor arm 0x4340c6, which spawns
   effect 0x59 where a grenade's spawns 0x54 (`weapons/mines.md`), and 0x59 is the
@@ -202,8 +208,8 @@
   gravity 0, jitter 50, age step 6, colour (11,7,15) (`effects/melee-and-breaking.md`,
   row 9's K, the table's bytes from 0x4D6760; the order of the twelve is
   `effects/burst.md`'s). `hitEffectOf(5)` in `lib/game/effects.ts` carries it and
-  `unit/effects.spec.ts` holds it to the row. They are painted in the one grey every
-  burst puff is ([#411](https://github.com/senyaak/pigs-of-worldwar/issues/411)).
+  `unit/effects.spec.ts` holds it to the row, and `e2e/002/burst-colour.spec.ts`
+  reads them on the canvas in the row's colour.
 - **A burst's puffs wobble: every frame each axis of a puff's position is nudged
   by anything in ±its stage's jitter.** `[exe]` The jitter, `param(base+3)`, lands
   in the particle's `[+0x1C]` as the setter's a4, and non-zero sets flag bit 0
@@ -219,6 +225,20 @@
   holds it. The vertical nudge is taken in the exe's units, as the burst's own
   velocity and gravity are, not through `fromExeY`
   ([#811](https://github.com/senyaak/pigs-of-worldwar/issues/811)).
+- **Every particle that falls under the exe's y −5000 is gone that frame, young
+  as it is.** `[exe]` In the one per-frame pass every effect's particles take, the
+  y move is followed by a signed compare against −5000 (0xEC78): under it the age
+  is set to 100, and the particle is retired with the dead ones (0x48A75A..0x48A762,
+  `jge` at 0x48A760, so exactly −5000 lives; `effects/streamers.md` § The
+  particles; retired through 0x48CB60, `effects/system.md` § The particle). An
+  absolute height: it bites only for a particle that falls far below the map's
+  zero, as a streamer's head does when the pass, which has no ground test, lets
+  it fall through. `lib/game/motes.ts` holds it in the one step every setter
+  particle takes (`MOTE_FLOOR`, `stepMote`), so the motes, a flame thrower's
+  trail and every streamer and smoke jet take it, and the advance loop of
+  `lib/game/effects.ts` applies it to a burst's puffs; `unit/particleFloor.spec.ts`
+  holds it, and `unit/streamers.spec.ts` and `unit/smokeJets.spec.ts` for the
+  streamers and the jets.
 - **Every hoof that lands throws a little puff in the ground's colour.** `[exe]`
   The footstep routine ends by building one effect at the hoof — bone 11 for foot
   1, bone 14 for foot 2, the feet for a whole-body scuff — and the ground's switch

@@ -299,6 +299,11 @@ export interface Battle {
   /** Take the battle to a pig: a new turn, or a warp. */
   focus(pig: Pig): void
   view(): BattleView
+  /** A pig's KILLS this battle, the exe's `[pig+0x1D0]`: the pigs of other
+   * sides that died on its turns, whoever's weapon did it
+   * (lib/game/scoreboard.ts, 0x467E11) — what the debrief puts on its roster
+   * slot (lib/game/roster.ts, `killsBySlot`). */
+  kills(pig: Pig['id']): number
   /** Whether the stage is STILL — nothing in flight, nobody swimming for the
    * shore — the gate a death waits behind before it plays out
    * (lib/game/corpses.ts). */
@@ -659,6 +664,7 @@ export function createBattle(parts: BattleParts): Battle {
     focus: (pig) => focus(core, pig),
     stageStill: () => stageStill(core),
     view: () => viewOf(core),
+    kills: (pig) => core.scoreboard.kills(pig),
     setIntent(walk, turn, walkKeys) {
       intent.walk = walk
       intent.turn = turn

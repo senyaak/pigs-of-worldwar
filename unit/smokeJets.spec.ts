@@ -14,12 +14,12 @@ import { createEffectField } from '../src/lib/game/effectField'
 import { BAZOOKA_EFFECT, BLAST_EFFECT, MINE_EFFECT, advanceEffect, beginEffect, spent } from '../src/lib/game/effects'
 import type { Effect } from '../src/lib/game/effects'
 import { lobOf } from '../src/lib/game/grenade'
-import { MOTE_DEAD, moteWidth } from '../src/lib/game/motes'
+import { MOTE_DEAD, MOTE_FLOOR, moteWidth } from '../src/lib/game/motes'
 import type { Mote } from '../src/lib/game/motes'
 import { particleChannel } from '../src/lib/game/particleDraw'
 import type { Random } from '../src/lib/game/random'
 import { JET_HEAD_TYPE, JET_STEP, spawnJets } from '../src/lib/game/smokeJets'
-import { STREAMER_FLOOR, STREAMER_TRAIL, streamerMotes } from '../src/lib/game/streamers'
+import { STREAMER_TRAIL, streamerMotes } from '../src/lib/game/streamers'
 import { fromExeY } from '../src/lib/game/terrain'
 import { cloudLit } from '../src/renderer/src/three/cloudSprite'
 import { JET_FLIGHT, jetSprite } from '../src/renderer/src/three/jetSprite'
@@ -227,7 +227,7 @@ test('the floor at exe y −5000 retires a jet\'s head and cuts its trail short'
     steps++
   }
   expect(steps).toBeLessThan(MOTE_DEAD / JET_STEP)
-  expect(lead.y).toBeGreaterThan(STREAMER_FLOOR)
+  expect(lead.y).toBeGreaterThan(MOTE_FLOOR)
   expect(lead.age).toBe(MOTE_DEAD)
   // …and no trail is laid after it: one more step lays nothing new.
   const before = trail(effect).length

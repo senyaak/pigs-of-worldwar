@@ -31,6 +31,7 @@ import type { Anim } from './anim'
 import { createFootsteps } from './footsteps'
 import { createDoorRows } from './doorRows'
 import { createHeave } from './heave'
+import { createPanting } from './panting'
 import { createWeaponDraw } from './weaponDraw'
 import { createDropIn } from './dropIn'
 import type { DropIn } from './dropIn'
@@ -425,6 +426,9 @@ export function createEngine(parts: EngineParts): Engine {
       // art — the canopy coming off is the scene's half of the same event.
       crateLanded: ({ id, at }) => {
         obstacles.restore(id)
+        // …and its landing slot lets go of the turn clock an arrival's crate
+        // holds (0x466421, lib/game/crateClock.ts).
+        scenery.touched(id)
         // A crate arriving kicks something up. Play named it — "там ещё эффект
         // от падения" — and this is the remake's own: nothing has been read that
         // spawns an effect for a placed object. It takes row 0's SMOKE and not
@@ -529,6 +533,12 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the throw's heave, clip 19's event 22: a grunt, the fatigue, and on a
    * cold map a breath (lib/game/heave.ts). */
   const heave = createHeave({ pigs, anim, clips: world.clips, pose, cold: idleColdFor(world.map) }, bus.emit)
+  /** …and event 25 on the run cycle and four clips more: a winded pig pants,
+   * its pitch rolled off the battle's stream (lib/game/panting.ts). */
+  const panting = createPanting(
+    { pigs, anim, clips: world.clips, roll: () => Math.floor(random() * 0x8000) },
+    bus.emit
+  )
   /** …and the doorway's clip 7: its snort, its heave and its coin-flip fart,
    * one row a frame (lib/game/doorRows.ts). */
   const doorRows = createDoorRows({ pigs, anim, clips: world.clips, pose, cold: idleColdFor(world.map) }, bus.emit)
@@ -804,6 +814,8 @@ export function createEngine(parts: EngineParts): Engine {
       }),
     touched: (id) => {
       airDrops.touched(id)
+      // The contact slot's head, for any toucher (0x46651C).
+      scenery.touched(id)
     }
   }
   /** …and what a GRENADE does, which is a parabola rather than a line. */
@@ -1187,6 +1199,7 @@ export function createEngine(parts: EngineParts): Engine {
     // that landed during the step just taken (lib/game/footsteps.ts).
     footsteps.update()
     heave.update()
+    panting.update()
     doorRows.update()
     weaponDraw.update()
     numbers.update(STEP_SECONDS)

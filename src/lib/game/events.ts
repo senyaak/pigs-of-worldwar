@@ -119,6 +119,11 @@ export type BattleEvent =
    * `weapons/fire/throw-sounds.md`; lib/game/heave.ts, lib/game/doorRows.ts).
    * `at` is the snout on a cold map, the body's middle otherwise. */
   | { kind: 'exerted'; pig: PigId; at: Point }
+  /** A WINDED pig panted: clip event 25 with its fatigue over 201, 48
+   * `P_BREAT2` at `volume` (half the fatigue over 200, up to 40) and `pitch`
+   * (97..104, off the battle's stream), at the body (0x473CE1,
+   * `anim/audio-events.md`; lib/game/panting.ts). */
+  | { kind: 'panted'; pig: PigId; volume: number; pitch: number; at: Point }
   /** A pig SNORTED, going through a door: clip 7's event 16, 88 `P_SNORT2`
    * played where the snout's emitter put it (0x473999 → 0x473DEB,
    * `anim/moment-sounds.md` § Going in and coming out; lib/game/doorRows.ts). */
@@ -128,10 +133,13 @@ export type BattleEvent =
    * lib/game/hurtPuff.ts). */
   | { kind: 'breathed'; pig: PigId; at: Point; drift: Point }
   /** This pig has just gone down. `by` is the pig whose weapon did it — the
-   * bullet's firer, the lob's thrower, the blade's swinger — the same attacker
-   * the exe's damage handler tallies kills against (0x467c30, 0x467E11).
-   * Water, a minefield and the nowhere-to-swim drown have no attacker and
-   * carry none. `gibbed` is the messier death — sixty points PAST dead
+   * bullet's firer, the lob's thrower, the blade's swinger; water, a
+   * minefield and the nowhere-to-swim drown have no attacker and carry none.
+   * It is NOT who the kill counts for: the exe's kill handler credits the pig
+   * whose TURN it is, `[[game+0x4FC]+0x10]`, and only for a victim of another
+   * side, whatever did the killing (`damage/kill-handler.md`,
+   * 0x467DB9..0x467DC5, 0x467E11) — lib/game/scoreboard.ts, fed from the
+   * battle's own listener (lib/game/battle/listeners.ts). `gibbed` is the messier death — sixty points PAST dead
    * (lib/game/health.ts, GIB_BELOW): no dying clip, the body simply goes
    * (lib/game/corpses.ts). `woken` is a kill by a blast: its phantom sweep woke
    * the body before the damage landed (`damage/dying-body.md`, 0x40A309), and
@@ -299,9 +307,9 @@ export type BattleEvent =
   /** Key-frame event 43, where the exe rolls a coin and FARTS (0x474432:
    * P_FART1-3 half the time, anim/audio-events.md): the DISGUISE gesture's
    * clip 81 at phase 2310 (lib/game/hide.ts), and the doorway's clip 7 at
-   * phase 1800 (lib/game/doorRows.ts). Clip 81's other keyframe, a winded
-   * breath at phase 1078, is gated on a fatigue counter this engine does not
-   * read yet (#43), so a fresh pig's is silent there — as it is in the exe. */
+   * phase 1800 (lib/game/doorRows.ts). Clip 81's other keyframe, event 25 at
+   * phase 1078, is the winded pant, silent for a fresh pig (`panted`,
+   * lib/game/panting.ts). */
   | { kind: 'strained'; pig: PigId }
   /** This pig took the DISGUISE — it stops being drawn and a decoy prop
    * stands where it does (lib/game/hide.ts). */
@@ -346,6 +354,13 @@ export type BattleEvent =
    * PROPOINT; `at` the centre of its box, standing on the ground. From here on
    * it is a pickup like any other — `taken` when it is collected. */
   | { kind: 'crateMade'; id: number; name: string; at: Point }
+  /** …and the one a pig's arrival at its drop point made holds the turn clock
+   * until it is down or touched: the move-to-objective arms raise the game's
+   * hold beside the pickup's own flag (0x4A7A5F, 0x4A7CB1; lib/game/crateClock.ts). */
+  | { kind: 'crateHeldClock'; id: number }
+  /** …and it landed, or something touched it: its contact slots let the hold
+   * go (0x466421, 0x46651C), whoever raised it. */
+  | { kind: 'crateFreedClock'; id: number }
   /** A crate the pig walked into — `given` is what it actually got. */
   | { kind: 'collected'; skill: number | null; amount: number; given: number; pig: PigId }
   /** …and points went BACK in: the number floats off the pig and it sighs.

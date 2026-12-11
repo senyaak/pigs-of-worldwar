@@ -13,6 +13,11 @@ import { turnGun } from '../src/lib/game/battle/gun'
 import { carrierHeading } from '../src/lib/game/barrel'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import type { BattleState } from '../src/lib/game/battle/state'
+import { listen } from '../src/lib/game/battle/listeners'
+import { clockHeld } from '../src/lib/game/battle/turnEnd'
+import { ClockHold } from '../src/lib/game/clockHold'
+import { createBus } from '../src/lib/game/events'
+import type { BattleEvent } from '../src/lib/game/events'
 import { EJECT_FRAMES } from '../src/lib/game/wedge'
 import { INOUT_CLIP } from '../src/lib/game/buildings'
 import {
@@ -69,6 +74,7 @@ interface Scene {
   state: BattleState
   pig: Pig
   mount: Building
+  heard: BattleEvent[]
 }
 
 /** A pig already inside one mount on flat ground, at the door beat's mercy. */
@@ -102,19 +108,30 @@ const inside = (
     doorstep: null,
     doorRequested: false,
     doorInto: null,
-    climbingInto: null
+    climbingInto: null,
+    doorSkill: null,
+    clockHold: ClockHold.Down
   } as unknown as BattleState
+  const bus = createBus()
+  const heard: BattleEvent[] = []
+  bus.on((event) => heard.push(event))
   const core = {
+    game,
     query,
     scenery: { obstacles },
     indoors,
     anim,
     state,
     clips,
+    bus,
+    emit: bus.emit,
     everyone: () => game.players.flatMap((player) => player.pigs)
   } as unknown as BattleCore
+  // The battle's own ears: the turn clock's hold hears the door's shot
+  // (lib/game/battle/listeners.ts).
+  listen(core)
   expect(indoors.enter(pig, loco)).toBe(true)
-  return { core, state, pig, mount: indoors.all()[0] }
+  return { core, state, pig, mount: indoors.all()[0], heard }
 }
 
 /** Frames of the battle's own order: the door, then the carry, then the clock. */
@@ -536,7 +553,9 @@ test("#438: the computer's 60 from a full building goes into the vehicle its sca
     doorstep: null,
     doorRequested: false,
     doorInto: null,
-    climbingInto: null
+    climbingInto: null,
+    doorSkill: null,
+    clockHold: ClockHold.Down
   } as unknown as BattleState
   const core = {
     query,
@@ -545,6 +564,7 @@ test("#438: the computer's 60 from a full building goes into the vehicle its sca
     anim: createAnim(clips as never),
     state,
     clips,
+    emit: () => {},
     everyone: () => [pig]
   } as unknown as BattleCore
   // exe: objects/building-to-vehicle.md § The scan does not run again while the
@@ -562,4 +582,55 @@ test("#438: the computer's 60 from a full building goes into the vehicle its sca
   // exe: § What the IN arm does with a pig that is in a building — no remover.
   expect(indoors.occupants(tent.id)).toBe(1)
   expect(indoors.occupants(tank.id)).toBe(1)
+})
+
+test.describe('the clip ends in a shot that lets the turn clock go', () => {
+  // `turns/clock-hold.md` § The door button: the door button puts 60 or 61 in
+  // hand (0x492F6C..0x492F84) and never passes the press, so it raises no hold
+  // of its own; at the clip's end the pig update calls `Pig::Shoot` with it
+  // (0x473638 → 0x47361D), and both records have +0x18 = 0 and +0x1D = 0, so
+  // Shoot's head writes the hold 0 (0x479FAF) — before the toggle.
+  const shots = (heard: BattleEvent[]): number[] =>
+    heard.flatMap((event) => (event.kind === 'shot' ? [event.skill] : []))
+
+  test('WHEN a door climb ends while the script\'s crate falls THEN the clock runs from the climb\'s end', { tag: '@nodata' }, () => {
+    const scene = inside('SHELTER', (3 * Math.PI) / 2)
+    const { core, state, heard } = scene
+    // A pig of the squad reached its drop point: the arm raises the hold
+    // (0x4A7A5F, 0x4A7CB1) and its crate is still coming down.
+    core.emit({ kind: 'crateHeldClock', id: 99 })
+    expect(clockHeld(core)).toBe(true)
+    pressDoor(scene)
+    // Through the leap the clock stays held: nothing on the door's way writes
+    // the hold until the clip's end. The way out starts at the first marker
+    // (0x46A200), so what is left of the clip is the leap.
+    run(scene, core.anim.wornBy(scene.pig).left - 2 * FRAME)
+    expect(state.leaving, 'still leaping').not.toBeNull()
+    expect(shots(heard)).toEqual([])
+    expect(clockHeld(core)).toBe(true)
+    run(scene, 4 * FRAME)
+    expect(state.leaving, 'out').toBeNull()
+    // exe: 0x47361D, 0x479FAF — out of a building is 61 (state 4, 0x492F0C),
+    // and the shot lets the hold go before the crate's own slots would
+    // (0x466421, 0x46651C).
+    expect(shots(heard)).toEqual([61])
+    expect(state.clockHold).toBe(ClockHold.Down)
+    expect(clockHeld(core)).toBe(false)
+  })
+
+  test('going into a vehicle shoots 60 at the clip\'s end', { tag: '@nodata' }, () => {
+    const scene = inside('TANK', 0, 0, 0)
+    const { core, state, pig, heard } = scene
+    core.indoors.leave(pig)
+    state.loco = createLocomotion(core.query, 420, 0, 0)
+    pig.position = { x: 420, y: 0, z: 0 }
+    core.emit({ kind: 'crateHeldClock', id: 99 })
+    pressDoor(scene)
+    expect(state.climbing, 'climbing in').toBe(pig)
+    run(scene, CLIP_SECONDS + 4 * FRAME)
+    expect(core.indoors.inside(pig)?.mount).toBe('vehicle')
+    // exe: 0x492F6C..0x492F84 — a vehicle candidate puts 60 in hand; 0x479FAF.
+    expect(shots(heard)).toEqual([60])
+    expect(state.clockHold).toBe(ClockHold.Down)
+  })
 })

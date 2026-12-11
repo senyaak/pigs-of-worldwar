@@ -93,6 +93,16 @@ export const listen = (core: BattleCore): void => {
       shot: ({ skill }) => {
         state.clockHold = holdAfterShot(state.clockHold, skill)
       },
+      // **A CRATE THE MAP SCRIPT DROPS HOLDS THE CLOCK UNTIL IT IS DOWN**: the
+      // move-to-objective arms raise the hold (0x4A7A5F, 0x4A7CB1), and the
+      // crate's landing or a touch lets it go, whoever raised it (0x466421,
+      // 0x46651C; lib/game/crateClock.ts).
+      crateHeldClock: () => {
+        state.clockHold = ClockHold.Up
+      },
+      crateFreedClock: () => {
+        state.clockHold = ClockHold.Down
+      },
       // THE BOOTS GET THEIR SECOND. The walk-away beat holds while a corpse
       // is playing out and could end the very frame the boots land — which
       // yanked the camera to the shooter for the sergeant's praise with the

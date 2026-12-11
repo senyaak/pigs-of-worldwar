@@ -2754,6 +2754,9 @@ test('#961 R1: the target its TNT killed is kept: farther out the pig stands whi
 })
 
 test('#961 R2: carried 5120 or more, the re-think keeps its dead target and aims at its body', { tag: '@nodata' }, () => {
+  // Also #530 R1's dead scenario: the long move's re-think keeps the same
+  // pig as its target when that pig is now dead (the hidden and friend
+  // scenarios are the two #530 R1 specs above).
   for (const gone of [false, true]) {
     const brain = createGruntBrain()
     // The turn's first think: B hidden, so the target is A (the long move's
