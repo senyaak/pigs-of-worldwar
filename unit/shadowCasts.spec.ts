@@ -13,7 +13,7 @@ import { test, expect } from '@playwright/test'
 import * as THREE from 'three'
 
 import { SKILL } from '../src/lib/game/skills'
-import type { FlightShot } from '../src/lib/game/snapshot'
+import type { FlightShot, HomingShot } from '../src/lib/game/snapshot'
 import type { PackState } from '../src/lib/game/jetpack'
 import { castShadows } from '../src/renderer/src/three/battle/shadows'
 import type { SceneCore } from '../src/renderer/src/three/battle/core'
@@ -21,6 +21,8 @@ import { createShadowArt } from '../src/renderer/src/three/shadowArt'
 import type { ShadowCast } from '../src/renderer/src/three/shadowArt'
 
 const GRENADE = 19
+/** 34 HOMING MISSILE (lib/game/targeting.ts `HOMING_SKILL`). */
+const HOMING = 34
 
 const flight = (id: number, skill: number, sinking: boolean): FlightShot => ({
   id,
@@ -54,6 +56,7 @@ interface Frame {
   bullets?: FlightShot[]
   lobs?: FlightShot[]
   missile?: FlightShot | null
+  homing?: HomingShot | null
   pack?: PackState | null
 }
 
@@ -71,6 +74,7 @@ function gather(frame: Frame): ShadowCast[] {
         bullets: frame.bullets ?? [],
         lobs: frame.lobs ?? [],
         missile: frame.missile ?? null,
+        homing: frame.homing ?? null,
         jetpack: { pack: frame.pack ?? null, pilot: null }
       }
     },
@@ -112,6 +116,27 @@ test('a projectile sinking in water lays none', { tag: '@nodata' }, () => {
     missile: flight(3, SKILL.GUIDED_MISSILE, true)
   })
   expect(whose(casts)).toEqual(['shot:4'])
+})
+
+test('the homing missile in the air lays one, the size of its kind, and none once it sinks', { tag: '@nodata' }, () => {
+  // exe: library/shadow.md § A pickup and a projectile — the generic draw
+  // takes every object of the projectile type (0x45E267) and lays its shadow
+  // at 0x45E351 while the sink flag is clear (0x45E343): 34's missile, kind 35
+  // (weapons/missiles.md, the rows table), is one like 16's. Its size is twice
+  // its collider's radius made whole: kind 35 is a box of 64, corner radius
+  // 55.4, size 110 (weapons/fire/collider-by-kind.md § Every kind), so its
+  // square is 72 on the ground: r = 36, 110/3 made whole (0x44EBA6).
+  const homing = (sinking: boolean): HomingShot => ({ ...flight(5, HOMING, sinking), y: 0, heading: 0 })
+  const casts = gather({ homing: homing(false) })
+  expect(whose(casts)).toEqual(['homing'])
+  expect(casts[0].laid.r).toBe(36)
+  // …16's own beside it, unchanged.
+  expect(whose(gather({ homing: homing(false), missile: flight(3, SKILL.GUIDED_MISSILE, false) }))).toEqual([
+    'homing',
+    'missile'
+  ])
+  // exe: 0x45E343 — doused, it sinks and lays none (lib/game/homing.ts `touch`).
+  expect(whose(gather({ homing: homing(true) }))).toEqual([])
 })
 
 test('the let-go jetpack lays one in the air and none once the water has it', { tag: '@nodata' }, () => {

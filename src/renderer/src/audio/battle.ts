@@ -92,7 +92,7 @@ export interface Cue {
  * 41 L_MORT   1.44  a mortar
  * 42 L_PISTOL 0.87  another pistol
  * 43 L_RIFLE  1.12  (wired: every gun this engine has)
- * 44 L_ROC    1.54  a rocket
+ * 44 L_ROC    1.54  (wired: the ROCKET, both missiles and the jetpack)
  * 45 L_SHOTG  0.81  a shotgun
  * 95 S_CLOCK  1.06  the TURN CLOCK starting to run out
  * 96 S_OPEN   0.83  (wired: the weapon menu, and a skill chosen out of it)
@@ -170,8 +170,9 @@ export interface Cue {
  * index (`BARREL_SOUND`): `L_MORT` with the MORTAR (2026-09-01), `L_ARTIL`
  * with the BIG_GUN, `L_HVYMG` and `L_FLAME` with the bursts, and `L_SHOTG`,
  * `L_ROC` and the PILLBOX's `L_MGUN` for #141, and the two AIRBURSTS' `L_MORT`
- * at 95 for #247, the hand 9 MACHINE GUN's `L_MGUN` at 100/100 for #283, and
- * 50 JETPACK's `L_ROC` at 100/100 for #300.
+ * at 95 for #247, the hand 9 MACHINE GUN's `L_MGUN` at 100/100 for #283,
+ * 50 JETPACK's `L_ROC` at 100/100 for #300, and the two missiles' `L_ROC`,
+ * 16 GUIDED at pitch 110 (0x47AB08) and 34 HOMING at pitch 90 (0x47AFE6, #452).
  */
 /**
  * **WHAT IS ALREADY PLACED** — by ear, by wiring, or by the exe's own table.
