@@ -62,6 +62,7 @@ import type { Homing } from './homing'
 import { homingShot } from './homingShot'
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { SKILL } from './skills'
+import { ANGLE_UNITS } from './targeting'
 import type { Hides } from './hide'
 import { createBullets } from './bullets'
 import type { Bullets } from './bullets'
@@ -955,7 +956,9 @@ export function createEngine(parts: EngineParts): Engine {
 
   /** …and the GUIDED MISSILE, flown off the acting pig's muzzle and steered by
    * the battle's own walk keys (lib/game/guided.ts). It goes off on touching
-   * any other projectile, the homing missile's included (0x438481). */
+   * any other projectile, the homing missile's included (0x438481) — not one
+   * the water has put out, which is out of the physics while it sinks
+   * (0x437D57..0x437D60). */
   const guided = createGuided(
     {
       pigs,
@@ -977,7 +980,7 @@ export function createEngine(parts: EngineParts): Engine {
       pose,
       shells: () => {
         const other = homing.state().missile
-        return other === null ? shells() : [...shells(), homingBody(other)]
+        return other === null || other.sinking ? shells() : [...shells(), homingBody(other)]
       }
     },
     bus.emit
@@ -1005,7 +1008,7 @@ export function createEngine(parts: EngineParts): Engine {
       pose,
       shells: () => {
         const other = guided.state().missile
-        return other === null ? shells() : [...shells(), guidedBody(other)]
+        return other === null || other.sinking ? shells() : [...shells(), guidedBody(other)]
       }
     },
     bus.emit
@@ -1218,26 +1221,30 @@ export function createEngine(parts: EngineParts): Engine {
   /** The guided missile as it is drawn: a flight like any other, whose
    * velocity — the one its latest frame moved it by, which its nose is turned
    * to — goes over in units a SECOND as a bullet's does, whose heading is its
-   * velocity's, along its own angles, and whose fuse is what is left of its
-   * flight (lib/game/guided.ts). */
-  const missileOf = (one: GuidedState['missile']): GuidedShot | null =>
-    one === null
-      ? null
-      : {
-          id: 0,
-          skill: SKILL.GUIDED_MISSILE,
-          fuse: Math.max(0, one.fuse - one.timer) * FRAME_SECONDS,
-          x: one.x,
-          y: one.y,
-          z: one.z,
-          vx: fromExeSpeed(one.mx),
-          vy: fromExeSpeed(one.my),
-          vz: fromExeSpeed(one.mz),
-          heading: Math.atan2(one.vx, one.vz),
-          // Doused, it is gone on the same step (lib/game/guided.ts `touch`): it
-          // never lies sinking.
-          sinking: false
-        }
+   * own yaw's, the way its velocity is set along it, and whose fuse is what is
+   * left of its flight (lib/game/guided.ts). One the water has put out keeps
+   * the nose and the heading it had — its velocity is zeroed, its pose no
+   * longer turned (lib/game/waterSink.ts) — and its fuse travels as −1, as
+   * every doused flight's does (`flightOf`). */
+  const missileOf = (one: GuidedState['missile']): GuidedShot | null => {
+    if (one === null) return null
+    const yaw = (one.yaw * 2 * Math.PI) / ANGLE_UNITS
+    return {
+      id: 0,
+      skill: SKILL.GUIDED_MISSILE,
+      fuse: one.sinking ? -1 : Math.max(0, one.fuse - one.timer) * FRAME_SECONDS,
+      x: one.x,
+      y: one.y,
+      z: one.z,
+      vx: fromExeSpeed(one.mx),
+      vy: fromExeSpeed(one.my),
+      vz: fromExeSpeed(one.mz),
+      // Its velocity's (vx, vz) is (cos, sin) of the yaw times a length its
+      // pitch never makes nought (lib/game/guided.ts `aim`, `pitchBy`).
+      heading: Math.atan2(Math.cos(yaw), Math.sin(yaw)),
+      sinking: one.sinking
+    }
+  }
 
   const flightOf = (one: {
     id: number

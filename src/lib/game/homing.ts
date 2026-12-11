@@ -16,7 +16,10 @@
 // - it bursts when it is within 512 of the point on every axis, when 250
 //   frames (and up to seven more) of seeking run out, or when it touches
 //   anything — the ground, a pig, a box (a building, a vehicle, a prop) or a
-//   crate — falling or seeking alike; in water it goes out without a burst.
+//   crate — falling or seeking alike; in water it goes out without a burst:
+//   it stops where it touched and sinks, 32 a frame for 25 frames, then is
+//   gone (lib/game/waterSink.ts), and no blast or other projectile reaches it
+//   while it sinks.
 //   Forty points over a field of 2048, the burst's own effect 0x49. The touch
 //   itself hurts nothing. Its own firer is no body to it for the ten-frame
 //   launch hold, and one like any other after it;
@@ -62,6 +65,8 @@ import type { Pig } from './game'
 import { muzzleOffset } from './bullets'
 import type { Emit } from './events'
 import { ANGLE_UNITS, HOMING_SKILL, bearingOf, yawOfHeading } from './targeting'
+import { sinkFor, startSink } from './waterSink'
+import type { Sink } from './waterSink'
 
 /** Kind 35, id 423 — record +0x10 of skill 34, less 388. */
 export const HOMING_KIND = 35
@@ -178,6 +183,9 @@ interface Missile {
   /** A blast's sweep has reached it: state 6 from the next frame's pump
    * (0x438481), so it moves once more and bursts (`lastMove`). */
   struck: boolean
+  /** Its sink, once water has put it out — null before
+   * (lib/game/waterSink.ts). */
+  sink: Sink | null
 }
 
 export interface HomingState {
@@ -194,6 +202,9 @@ export interface HomingState {
     timer: number
     /** The frames of seeking it was given. */
     fuse: number
+    /** Water has put it out and it is going down: out of the world, so
+     * nothing touches it (lib/game/waterSink.ts). */
+    sinking: boolean
   } | null
 }
 
@@ -213,7 +224,9 @@ export interface Homing {
   /** A blast went off: its one sweep, which reaches the missile in flight
    * (lib/game/blastSweep.ts) and sets it off. */
   blasted(sweep: Sweep): void
-  /** Whether one is in the air — what the turn waits on. */
+  /** Whether one is in the air, or going down in the water — every sinking
+   * frame raises the world's wait (0x435F97, lib/game/waterSink.ts). What
+   * the turn waits on. */
   live(): boolean
   update(delta: number): void
   state(): HomingState
@@ -267,12 +280,20 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     // WATER first: the water arm douses a2 3 and 4 whatever the speed
     // (0x437CBC) — out, with no burst (lib/game/waterContact.ts). The splash
     // comes first either way, as every projectile's does (lib/game/lobs.ts).
+    // The douse stops it dead where it touched, on the line (0x4A9EE0), and
+    // sets the sink going (0x437D3B) — every kind the arm takes sinks, the
+    // update's one kind test before the sink belonging to the height clamp
+    // (`weapons/jetpack-doused.md` § The pack sinks and is gone, 0x435F6E).
     const { query } = world
     if (query.isWater(one.x, one.z) && one.y >= query.surface(one.x, one.z)) {
       const on = { x: one.x, y: query.surface(one.x, one.z), z: one.z }
       emit({ kind: 'splashed', at: on })
       emit({ kind: 'doused', at: on })
-      missile = null
+      one.y = on.y
+      one.vx = 0
+      one.vy = 0
+      one.vz = 0
+      one.sink = startSink(one)
       return true
     }
     // …then the ground (0x437F45).
@@ -361,7 +382,8 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
         fuse: SEEK_FRAMES + Math.floor(world.random() * (SEEK_JITTER + 1)),
         target: { x: target.x, y: target.y, z: target.z },
         by: pig.id,
-        struck: false
+        struck: false,
+        sink: null
       }
       aim(missile)
       carry = 0
@@ -383,7 +405,12 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     blasted(sweep) {
       // Row 35's a2 of 4 sets it off in any state, the arming fall included
       // (0x438481), after the push the sweep has already added (`strike`).
-      if (missile !== null && strike(sweep, missile, HOMING_CORNER, world.sight)) missile.struck = true
+      // Not one the water has put out, which is out of the physics while it
+      // sinks (bit 0 of `[body+0x44]`, 0x437D57..0x437D60; the sweep's
+      // candidates skip it, 0x406A3F).
+      if (missile !== null && missile.sink === null && strike(sweep, missile, HOMING_CORNER, world.sight)) {
+        missile.struck = true
+      }
     },
     live: () => missile !== null,
     update(delta) {
@@ -394,7 +421,12 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
       carry += delta
       while (missile && carry >= FRAME_SECONDS) {
         carry -= FRAME_SECONDS
-        if (missile.struck) {
+        // Put out: nothing of the flight runs, the update's sink arm returning
+        // before the state machine (0x435F8E..0x43600C), and after its 25
+        // frames it is gone with no burst (lib/game/waterSink.ts).
+        if (missile.sink !== null) {
+          if (sinkFor(missile, missile.sink, FRAME_SECONDS)) missile = null
+        } else if (missile.struck) {
           lastMove(missile, world.query)
           blow(missile)
         } else step(missile)
@@ -413,7 +445,8 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
             yaw: missile.yaw,
             seeking: missile.seeking,
             timer: missile.timer,
-            fuse: missile.fuse
+            fuse: missile.fuse,
+            sinking: missile.sink !== null
           }
         : null
     }),
