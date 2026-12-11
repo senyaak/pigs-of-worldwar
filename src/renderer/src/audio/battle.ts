@@ -78,7 +78,7 @@ export interface Cue {
  * 27 I_BUILD  0.80  a round hitting a WALL
  * 28 I_BULIT1 0.36  a round hitting MEAT
  * 29 I_METAL  1.11  a blast inside a bunker, a tank, a machine
- * 30 I_PICKUP 0.29  (wired: landing)
+ * 30 I_PICKUP 0.29  (wired: landing, a grenade's bounce)
  * 31 I_SPLASH 1.80  (wired: water)
  * 32 I_STAB   0.66  into meat
  * 33 I_SWMISS 0.30  a swing that MISSED
@@ -258,6 +258,14 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * (lib/game/landing.ts).
    */
   thud: { sound: 'I_PICKUP', volume: 60, pitch: 100, jitter: 63 },
+  /**
+   * A GRENADE BOUNCING, off the ground or an object: the projectile handlers'
+   * bounce arm, 30 I_PICKUP at `100 + (rand() & 63)`, the volume a tenth of
+   * the contact's speed up to 60 (0x438159, 0x4383D5; `anim/moment-sounds.md`
+   * § The grenade's bounce). The `volume` here is that ceiling; the event
+   * brings the one this bounce earned (lib/game/lobClick.ts).
+   */
+  lobBounce: { sound: 'I_PICKUP', volume: 60, pitch: 100, jitter: 63 },
   /**
    * A FLYING pig skipping off the water — the impact handler's water arm, not
    * the projectile's: index **0x12**, FT_MUD (the `skim` cue's index), at
