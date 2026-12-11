@@ -35,6 +35,8 @@ export const eye = (core: SceneCore): Eye => {
  * asked whether the record is still standing.
  */
 export const blips = ({ assets, game, props }: SceneCore): Blip[] => [
-  ...pigBlips(game.players, game.players.indexOf(game.currentPlayer), performance.now() / 1000),
+  ...pigBlips(game.players, game.players.indexOf(game.currentPlayer), performance.now() / 1000, (pig) =>
+    game.waiting(pig)
+  ),
   ...objectBlips(assets.objects, (id) => !props.drawn(id))
 ]

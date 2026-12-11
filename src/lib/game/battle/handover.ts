@@ -14,6 +14,7 @@ import { mountBarrel } from '../mounts'
 import { isDummySide } from '../provingDummies'
 import { sargeAtTurnStart, sargeHint } from '../sergeant'
 import { pickupCap } from '../skipLadder'
+import { letIn } from './arrival'
 import type { BattleCore } from './core'
 import { watchable } from './ending'
 import { hintField } from './hintField'
@@ -102,9 +103,16 @@ export const handOver = (core: BattleCore): void => {
   // **A SIDE OF DUMMIES IS NEVER DOWN** (lib/game/provingDummies.ts): every one
   // of them coming back is what bringing them all down leads to, whether its
   // death has finished yet or not.
+  //
+  // **A SIDE WHOSE ONLY PIGS LEFT ARE OFF THE FIELD IS DOWN**: the counters
+  // 0x496660 fills ask 0x4990D0, which calls a side out when each of its pigs
+  // is in state 8 or, outside the score game, state 1 (0x4990D0..0x499111;
+  // `objects/dead-pig-put-out.md`). The verdict is asked before the walker
+  // lets anyone in (lib/game/battle/arrival.ts).
   const sidesUp = game.players.map(
     (player, side) =>
-      (core.proving && isDummySide(side)) || player.pigs.some((pig) => !isDead(pig))
+      (core.proving && isDummySide(side)) ||
+      player.pigs.some((pig) => !isDead(pig) && !game.waiting(pig))
   )
   const othersUp = sidesUp.filter((up, side) => up && side > 0).length
   // The turn's weapon count starts over — from 1 or less, because 2 is what
@@ -168,6 +176,10 @@ export const handOver = (core: BattleCore): void => {
     return
   }
   ladderAtTurnStart(core)
+  // **THE OFF-FIELD PIGS COME IN** — after the ladder, in the same 0x496E00
+  // (the ladder 0x496EB7..0x4972F9, the walker from 0x4973A2). While any is
+  // coming down the card waits for it (`arrivalBeat`).
+  if (letIn(core)) return
   announceTurn(core)
 }
 
@@ -308,25 +320,50 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   emit({ kind: 'cameraReset' })
 }
 
+/** One frame of whatever is coming down; whether anyone still is. The ONE
+ * thing it answers is the jump key, which cuts the canopies away — so
+ * `jumpRequested` is spent here rather than saved up for the first frame of
+ * the turn. */
+const descend = (core: BattleCore, delta: number): boolean => {
+  const { dropIn, attack, state } = core
+  if (!dropIn.update(delta, state.jumpRequested)) return false
+  state.jumpRequested = false
+  attack.swallow()
+  return true
+}
+
 /** The level's opening drop, and the first turn's card the frame it lands. */
 export const openingDrop = (core: BattleCore, delta: number): boolean => {
-  const { dropIn, attack, state } = core
+  const { state } = core
+  // Once it has landed it is over: a pig that comes in later is the
+  // arrival's (`arrivalBeat`).
+  if (!state.wasDropping) return false
   // The level's opening drop stops everything else: no turn clock, no
   // walking, because the original's parachute branch does nothing else
-  // either. The ONE thing it does answer is the jump key, which cuts the
-  // canopies away — so `jumpRequested` is spent here rather than saved up
-  // for the first frame of the turn.
-  if (dropIn.update(delta, state.jumpRequested)) {
-    state.jumpRequested = false
-    attack.swallow()
-    return true
-  }
+  // either.
+  if (descend(core, delta)) return true
   // …and the frame it lands is the frame the FIRST turn's card goes up. Every
   // later one is announced by the handover; this one has no handover behind
   // it, and the drop is what has been holding it off.
-  if (state.wasDropping) {
-    state.wasDropping = false
-    announceTurn(core)
-  }
+  state.wasDropping = false
+  announceTurn(core)
+  return false
+}
+
+/**
+ * The pigs from off the field coming down at the top of a turn, and that
+ * turn's card the frame they land. Mode 4's arm, with `[game+0x535]` up, cuts
+ * a canopy on the press and waits for the world to be still before it puts
+ * the camera on the acting pig and goes on to the card (0x491119..0x4911E0;
+ * `parachute/notes.md` § The player can cut the canopy): no turn clock and no
+ * driving meanwhile. The world's own step goes on, so it is held below the
+ * frame's every-pig updates (lib/game/battle.ts).
+ */
+export const arrivalBeat = (core: BattleCore, delta: number): boolean => {
+  const { state } = core
+  if (!state.arriving) return false
+  if (descend(core, delta)) return true
+  state.arriving = false
+  announceTurn(core)
   return false
 }

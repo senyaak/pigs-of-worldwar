@@ -275,6 +275,11 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   // What could stand between the camera and the pig (`battle/seeThrough.ts`).
   const blockers = buildBlockers(assets)
   const squad = fieldSquad(assets, game.players.map((player) => player.pigs), query, root)
+  // A pig that starts OFF THE FIELD is not drawn until it comes in: its drawn
+  // byte is cleared by the constructor's off-field arm (0x466FB9,
+  // `objects/getting-inside.md`). Off the scene like a finished body, and back
+  // on it at `arrived` (three/battle/listeners.ts).
+  for (const pig of game.players.flatMap((player) => player.pigs)) if (game.waiting(pig)) squad.bury(pig.id)
   // The level opens with whoever the map's markers say drops in. Built after
   // the squad because it LIFTS them off it.
   const dropInArt = createDropInArt(squad, assets.canopy)

@@ -86,7 +86,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [sprites.md](sprites.md) — sprite TIMs are trimmed of their alignment padding
 - [terrain.md](terrain.md) — tile type bits, block placement, baked light, triangles, wall halves, the turn byte
 - [time.md](time.md) — the battle's step: 40 ms, 25 a second, one clock
-- [turns.md](turns.md) — the second pig opens, a kept turn counts no uses, the skip-turn ladder hands a passing computer pig crates, two sides fielded, who drops in and from how high
+- [turns.md](turns.md) — the second pig opens, a kept turn counts no uses, the skip-turn ladder hands a passing computer pig crates, two sides fielded, who drops in and from how high, the off-field computer pigs who arrive later
 - [tutorial.md](tutorial.md) — clip 22's building is no building in particular
 - [vehicles.md](vehicles.md) — a tank drives 32 a frame and a carrier 64, half on water, a hull's one box, turned and leaned with it, a contact takes the frame back, the ground never stops it, a tank's magazine (47 once and 48, or 48 and 49 once), a carrier's EJECT puts its last passenger out
 - [wall-art.md](wall-art.md) — a wall piece's corner stones, which the original never draws, and a model's faces, drawn from one side only, their texture sampled bilinearly and cut at alpha 8, blended, drawn before the water and the effects in front of them

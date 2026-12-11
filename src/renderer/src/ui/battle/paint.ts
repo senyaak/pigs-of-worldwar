@@ -80,12 +80,15 @@ export const paint = (core: UiCore, now: number): void => {
     // the side whose turn it is can see (lib/game/scanner.ts).
     eye: state.scene.eye(),
     blips: state.scene.blips(),
-    // The card carries the mission's name for as long as anyone is still in the
-    // air, "MISSION ACCOMPLISHED!" once it is over, ">S MISSES A TURN!" while a
-    // side loses one to the freeze (mode 3, 0x45BD43), and "GET READY >S..."
-    // for the beat at the top of every turn — all the same centred card the
-    // exe draws off its own mode (0x45B94B).
-    title: state.scene.dropping()
+    // The card carries the mission's name for as long as the level's opening
+    // drop is in the air, "MISSION ACCOMPLISHED!" once it is over, ">S MISSES
+    // A TURN!" while a side loses one to the freeze (mode 3, 0x45BD43), and
+    // "GET READY >S..." for the beat at the top of every turn — all the same
+    // centred card the exe draws off its own mode (0x45B94B). A pig coming in
+    // from off the field comes down in mode 4, START OF TURN, so GET READY
+    // stays up over it (`frontend/centred-cards.md`, 0x45BDBD); the opening
+    // is the one drop with no handover before it.
+    title: state.scene.dropping() && state.game.handovers === 0
       ? state.title
       : ended
         ? (state.battleText[ended.won ? MISSION_ACCOMPLISHED : MISSION_FAILED] ?? '')

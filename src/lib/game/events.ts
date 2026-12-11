@@ -414,6 +414,11 @@ export type BattleEvent =
   | { kind: 'crateCut'; id: number }
   /** …and it is down. */
   | { kind: 'crateLanded'; id: number; at: Point }
+  /** A pig that waited OFF THE FIELD comes in: its body is back on the map,
+   * and the aeroplane that brings it is heard, BG_PLANE at volume 70 (the
+   * arrival 0x467820, 0x4678D6; `parachute/drop-heights.md` § The arrival).
+   * Its canopy follows as `dropOpened` (lib/game/dropIn.ts, `arrive`). */
+  | { kind: 'arrived'; pig: PigId }
   /** A pig arrives by parachute: hang one over it. `sounded` is the one
    * argument of `Pig::StartParachuting`: true plays P_CHUTE at 80/100, false
    * opens the canopy in silence (`anim/moment-sounds.md` § The parachute,

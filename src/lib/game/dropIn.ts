@@ -8,12 +8,16 @@
 // and no input while a pig is under a canopy. The battle asks `running()` every
 // frame, which is why this cannot live behind a renderer.
 //
+// …and a pig that comes in later from OFF THE FIELD comes down through the
+// same phase, at the top of the turn it is let in on (`arrive`;
+// lib/game/battle/arrival.ts holds the turn while it does).
+//
 // Drop state lives HERE, keyed by pig, rather than as fields on the pig —
 // arriving is a phase the battle passes through once, and nothing about
 // standing and walking should carry a nullable canopy around forever.
 
 import { ANIM, restingY } from './locomotion'
-import { createDrop, cutChute, updateDrop } from './parachute'
+import { createArrival, createDrop, cutChute, updateDrop } from './parachute'
 import type { DropState } from './parachute'
 import type { Pig } from './game'
 import type { TerrainQuery } from './terrain'
@@ -54,17 +58,15 @@ export interface DropIn {
    * says. A pig whose canopy has been CUT is still on this list: it is falling
    * free, and it still has to be drawn falling. */
   live(): readonly Arrival[]
+  /**
+   * Bring in a pig from OFF THE FIELD — the arrival 0x467820, read whole
+   * (`parachute/drop-heights.md` § The arrival): lifted exactly 2560 above
+   * where it waited (`createArrival`), the aeroplane at volume 70 (0x4678D6,
+   * `anim/moment-sounds.md`), then `Pig::StartParachuting(1)` (0x4678DF), the
+   * canopy WITH its sound.
+   */
+  arrive(pig: Pig): void
   state(): DropInState
-}
-
-/** A drop-in that is already over: what a map whose markers all stand gets,
- * and what a map with no canopy art gets too. */
-export const NO_DROP_IN: DropIn = {
-  update: () => false,
-  underCanopy: () => false,
-  running: () => false,
-  live: () => [],
-  state: () => ({ running: false, pigs: [] })
 }
 
 /**
@@ -79,6 +81,10 @@ export const NO_DROP_IN: DropIn = {
  * `dropOpened` hangs the canopy and nothing else: both lifts call
  * `StartParachuting` with 0, which plays no canopy sound
  * (parachute/drop-heights.md, 0x46702C; parachute/notes.md).
+ *
+ * `pigs` is who opens the level: none on a map with no canopy art, whose
+ * squad stands on its markers. An arrival later comes down either way — a
+ * pig that waited off the field has nowhere to have been standing.
  */
 export function createDropIn(
   pigs: Pig[],
@@ -95,7 +101,6 @@ export function createDropIn(
     emit({ kind: 'clip', pig: pig.id, index: ANIM.PARACHUTE, once: false })
     arrivals.push({ pig, drop, chute: true, done: false })
   }
-  if (arrivals.length === 0) return NO_DROP_IN
 
   /** Take a canopy away, whether the player cut it or the ground did. */
   const furl = (arrival: Arrival): void => {
@@ -147,6 +152,16 @@ export function createDropIn(
     underCanopy: (pig) => arrivals.find((arrival) => arrival.pig === pig)?.chute === true,
     running: () => arrivals.some((arrival) => !arrival.done),
     live: () => arrivals.filter((arrival) => !arrival.done),
+    arrive(pig) {
+      const drop = createArrival(restingY(query, pig.position.x, pig.position.z))
+      pig.position = { ...pig.position, y: drop.y }
+      // The aeroplane first (0x4678D6), then the canopy and its sound
+      // (0x4678DF): `StartParachuting` with 1 plays P_CHUTE (0x471755).
+      emit({ kind: 'arrived', pig: pig.id })
+      emit({ kind: 'dropOpened', pig: pig.id, sounded: true })
+      emit({ kind: 'clip', pig: pig.id, index: ANIM.PARACHUTE, once: false })
+      arrivals.push({ pig, drop, chute: true, done: false })
+    },
     state: () => ({
       running: arrivals.some((arrival) => !arrival.done),
       pigs: arrivals

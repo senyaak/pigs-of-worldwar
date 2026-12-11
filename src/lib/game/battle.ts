@@ -31,7 +31,7 @@ import { fireButton } from './battle/firing'
 import { pressTicks } from './pressView'
 import { airDrop, fling, motionOf, spin, still } from './battle/flight'
 import { tiltBarrel } from './battle/gun'
-import { focus, handOver, openingDrop } from './battle/handover'
+import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
 import { hurtWatchBeat, offerHurtWatchKey } from './battle/hurtWatch'
 import { watchObjectives } from './battle/objectives'
@@ -367,7 +367,9 @@ export interface Battle {
    * (lib/game/controls.ts). */
   situation(): {
     ending: boolean
-    /** The opening drop is still in the air, and answers only the chute cut. */
+    /** The opening drop, or a pig from off the field, is still in the air,
+     * and answers only the chute cut (mode 1's arm and mode 4's with
+     * `[game+0x535]` up, `parachute/notes.md`). */
     dropping: boolean
     /** A side is missing its turn, and any key past two seconds cuts the
      * card (lib/game/missedTurn.ts). */
@@ -599,6 +601,8 @@ export function createBattle(parts: BattleParts): Battle {
     if (missedTurnBeat(core, delta)) return
     // A doused jetpack's pilot wading ashore: mode 13 with the turn kept.
     if (wadeBeat(core, delta)) return
+    // Pigs from off the field coming down at the top of the turn, its card held.
+    if (arrivalBeat(core, delta)) return
     // The turn clock, and a dead acting pig: either ends the turn.
     if (clockBeat(core, delta)) return
 

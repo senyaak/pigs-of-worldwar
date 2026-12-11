@@ -27,7 +27,7 @@
 
 import { skinOf } from './nations'
 import type { MapObject } from '../formats/pog'
-import type { Player } from './game'
+import type { Pig, Player } from './game'
 
 /** Resting size — `afSetScannerSizeSmall(0)`, `[0x1002C680]` (0x1000FFA0). */
 export const SCANNER_SCALE = 0.151072
@@ -310,9 +310,18 @@ export const BLIP_OBJECTS: Readonly<Record<string, { icon: BlipIcon; colour: [nu
  * Every pig the map shows, for the team whose turn it is.
  *
  * `clock` is seconds since the battle opened — what the acting pig's flashing
- * is timed off.
+ * is timed off. `away` names a pig still OFF THE FIELD (lib/game/game.ts,
+ * `waiting`): the constructor's off-field arm clears its draw byte `[pig+0x30]`
+ * (0x466FB9, `objects/getting-inside.md`), and the frame's object loop sends a
+ * pig with that byte clear to `Pig::Draw`, which files the blip, only when it
+ * is inside something (0x44E4E4, `scanner/inside-blip.md`).
  */
-export function pigBlips(players: readonly Player[], acting: number, clock: number): Blip[] {
+export function pigBlips(
+  players: readonly Player[],
+  acting: number,
+  clock: number,
+  away: (pig: Pig) => boolean
+): Blip[] {
   const blips: Blip[] = []
   // The exe's own halfway flip, on a clock this side counts in seconds.
   const flash = Math.floor(clock / BLINK_SECONDS) % 2 === 1
@@ -322,6 +331,7 @@ export function pigBlips(players: readonly Player[], acting: number, clock: numb
       // A dead pig never reaches the sort list at all: `Pig::Draw` returns at
       // 0x440A44 on state 8 before it touches the model.
       if (pig.health <= 0) continue
+      if (away(pig)) continue
       if (HIDDEN_CLASSES.has(pig.pigClass) && !own) continue
       // A DISGUISED pig is off the board for EVERYONE, its own side included
       // — the exe never submits a hidden pig to the draw at all, blip and

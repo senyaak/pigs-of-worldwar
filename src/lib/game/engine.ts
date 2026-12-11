@@ -32,7 +32,7 @@ import { createFootsteps } from './footsteps'
 import { createDoorRows } from './doorRows'
 import { createHeave } from './heave'
 import { createWeaponDraw } from './weaponDraw'
-import { NO_DROP_IN, createDropIn } from './dropIn'
+import { createDropIn } from './dropIn'
 import type { DropIn } from './dropIn'
 import { createStrikes } from './strikes'
 import type { Strikes } from './strikes'
@@ -362,7 +362,9 @@ export interface Engine {
 export function createEngine(parts: EngineParts): Engine {
   const { world, bus, onChanged } = parts
   const { game, objects } = world
-  const pigs = (): Pig[] => game.players.flatMap((player) => player.pigs)
+  /** Every pig ON THE FIELD: one still off it is not drawn and is no body for
+   * anything here to reach (lib/game/game.ts, `onField`). */
+  const pigs = (): Pig[] => game.onField()
   /** The bus carries ids, not pigs (lib/game/events.ts) — this is the engine's
    * own way back. Nothing outside it needs one. */
   const pigOf = (id: number): Pig | undefined => pigs().find((pig) => pig.id === id)
@@ -1029,9 +1031,10 @@ export function createEngine(parts: EngineParts): Engine {
    * (`step`), whatever made the blast (lib/game/flightSweeps.ts). */
   const flightSweeps = createFlightSweeps(bus, [jetpack, guided, homing])
 
-  /** The level's opening. A map whose squad has no canopy stands on its markers
-   * instead, which is what `NO_DROP_IN` is. */
-  const dropIn = world.parachutes ? createDropIn(pigs(), query, bus.emit, random) : NO_DROP_IN
+  /** The level's opening, and every pig that comes in from off the field
+   * after it. A map whose squad has no canopy stands on its markers instead:
+   * nobody opens the level under one. */
+  const dropIn = createDropIn(world.parachutes ? pigs() : [], query, bus.emit, random)
 
   /** What the water costs whoever stands in it (lib/game/drowning.ts). Its own
    * domain because it is nobody's turn in particular: the exe runs it over the

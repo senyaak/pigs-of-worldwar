@@ -31,6 +31,9 @@ import type { MapObject } from '../src/lib/formats/pog'
 import type { Pig, Player } from '../src/lib/game/game'
 import { LARD } from '../src/lib/game/nations'
 
+/** Nobody off the field (lib/game/game.ts, `waiting`). */
+const NONE_AWAY = (): boolean => false
+
 const pig = (name: string, pigClass: number, x = 0, z = 0, health = 50): Pig =>
   ({ id: name.length, name, index: 0, health, carrying: [], holding: null, position: { x, y: 0, z }, heading: 0, pigClass, record: pigClass, drop: null }) as unknown as Pig
 
@@ -47,15 +50,15 @@ test('a SCOUT, SNIPER or SPY is off the map on anybody else\'s turn', { tag: '@n
   const theirs = team('THEIRS', [pig('THEIRGRUNT', 0, 300), pig('THEIRSPY', 10, 400)])
 
   // My turn: both of mine, and only their grunt.
-  expect(pigBlips([mine, theirs], 0, 0).map((one) => one.x)).toEqual([100, 200, 300])
+  expect(pigBlips([mine, theirs], 0, 0, NONE_AWAY).map((one) => one.x)).toEqual([100, 200, 300])
   // Their turn: their spy comes back and MINE goes. It is the turn and
   // nothing else — no range, no spotting, and it cuts both ways.
-  expect(pigBlips([mine, theirs], 1, 0).map((one) => one.x)).toEqual([100, 300, 400])
+  expect(pigBlips([mine, theirs], 1, 0, NONE_AWAY).map((one) => one.x)).toEqual([100, 300, 400])
 })
 
 test('a dead pig has no blip', { tag: '@nodata' }, () => {
   const squad = team('MINE', [pig('UP', 0), pig('DOWN', 0, 0, 0, 0)])
-  expect(pigBlips([squad], 0, 0)).toHaveLength(1)
+  expect(pigBlips([squad], 0, 0, NONE_AWAY)).toHaveLength(1)
 })
 
 test('the acting pig flashes white, once every two seconds, and nobody else does', { tag: '@nodata' }, () => {
@@ -64,8 +67,8 @@ test('the acting pig flashes white, once every two seconds, and nobody else does
   // -- "раз в 2 секунды". So a state is a second and a cycle is two.
   expect(BLINK_SECONDS).toBeCloseTo(1, 6)
   const squad = team('MINE', [pig('ACTING', 0), pig('OTHER', 0)], 0)
-  const dark = pigBlips([squad], 0, 0)
-  const lit = pigBlips([squad], 0, BLINK_SECONDS)
+  const dark = pigBlips([squad], 0, 0, NONE_AWAY)
+  const lit = pigBlips([squad], 0, BLINK_SECONDS, NONE_AWAY)
   expect(dark[0].colour).toEqual(BLIP_COLOURS[0])
   expect(lit[0].colour).toEqual(BLIP_WHITE)
   // The pig that is not acting keeps its team's colour through the flash.
@@ -78,11 +81,11 @@ test("a blip takes its side's NATION colour, through the skin", { tag: '@nodata'
   // cyan — so the pair proves the remap rather than the ordering
   // (lib/game/nations.ts, `Team::SkinOf` 0x4508E0).
   const sides = [team('BR', [pig('A1', 0)], 0, 0), team('FR', [pig('B1', 0)], 0, 1), team('US', [pig('C1', 0)], 0, 2)]
-  const blips = pigBlips(sides, 0, 0)
+  const blips = pigBlips(sides, 0, 0, NONE_AWAY)
   expect(blips.map((one) => one.colour)).toEqual([BLIP_COLOURS[0], BLIP_COLOURS[2], BLIP_COLOURS[1]])
   // Six colours and no seventh: Team Lard has none in either table.
   expect(BLIP_COLOURS).toHaveLength(6)
-  expect(pigBlips([team('LARD', [pig('L', 0)], 0, LARD)], 0, 0)[0].colour).toEqual(BLIP_WHITE)
+  expect(pigBlips([team('LARD', [pig('L', 0)], 0, LARD)], 0, 0, NONE_AWAY)[0].colour).toEqual(BLIP_WHITE)
 })
 
 test('only crates and propoints get a marker — a drum does not', { tag: '@nodata' }, () => {

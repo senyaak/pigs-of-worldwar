@@ -12,7 +12,7 @@
 import { Game } from './game'
 import type { PigSpawn } from './game'
 import { battleSides } from './spawns'
-import type { SpawnPoint } from './spawns'
+import type { OffField, SpawnPoint } from './spawns'
 import type { Team } from './teams'
 import { turnSecondsFor } from './turns'
 import { restingY } from './locomotion'
@@ -128,14 +128,23 @@ export function fielded(objects: MapObject[], players: number = PLAYERS): MapObj
  * field 28 and the parachute bit (`objects/getting-inside.md`,
  * `start-inside.py`), and a pig that is in a pillbox from the first frame has
  * nothing to fall from.
+ *
+ * **A computer marker whose pig starts OFF THE FIELD** (field 28 bit 6,
+ * lib/game/spawns.ts `arrivalOf`) neither drops nor stands: it waits, and
+ * comes in later (lib/game/battle/arrival.ts). Off the field wins over the
+ * drop — the constructor's off-field arm ends in a jump past the lift
+ * (0x466FE2, `parachute/drop-heights.md`). The bit reaches the constructor
+ * through the computer's call 0x4A6110 only; all eighteen shipped markers
+ * that carry it are the computer's (`start-inside.py`).
  */
 const opening = (
   at: SpawnPoint,
   players: number
-): { drop: DropLift | undefined; startsInside: boolean } => {
-  if (at.player && players > 1) return { drop: DropLift.Built, startsInside: false }
-  if (at.startsInside || !at.parachutes) return { drop: undefined, startsInside: at.startsInside }
-  return { drop: at.player ? DropLift.Pass : DropLift.Built, startsInside: false }
+): { drop: DropLift | undefined; startsInside: boolean; offField: OffField | undefined } => {
+  if (!at.player && at.startsOff !== null) return { drop: undefined, startsInside: at.startsInside, offField: at.startsOff }
+  if (at.player && players > 1) return { drop: DropLift.Built, startsInside: false, offField: undefined }
+  if (at.startsInside || !at.parachutes) return { drop: undefined, startsInside: at.startsInside, offField: undefined }
+  return { drop: at.player ? DropLift.Pass : DropLift.Built, startsInside: false, offField: undefined }
 }
 
 /**

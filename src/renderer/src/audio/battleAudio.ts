@@ -473,8 +473,13 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       crateSent: () => playCue(bank(), BATTLE_SOUNDS.plane),
       crateChuted: () => playCue(bank(), BATTLE_SOUNDS.chute),
       crateLanded: () => playCue(bank(), BATTLE_SOUNDS.land),
+      // A pig from off the field: the same aeroplane, BG_PLANE at 70, ahead of
+      // its canopy (the arrival 0x467820, 0x4678D6;
+      // `parachute/drop-heights.md` § The arrival).
+      arrived: () => playCue(bank(), BATTLE_SOUNDS.plane),
       // A pig's canopy: P_CHUTE only when `StartParachuting` was called with 1,
-      // the jetpack's let-go (0x435DB8); the level's opening drop passes 0
+      // the jetpack's let-go (0x435DB8) and the off-field pig's arrival
+      // (0x4678DF); the level's opening drop passes 0
       // (0x471755, 0x471777; `anim/moment-sounds.md` § The parachute).
       dropOpened: ({ sounded }) => {
         if (sounded) playCue(bank(), BATTLE_SOUNDS.chute)

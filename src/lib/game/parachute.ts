@@ -111,6 +111,22 @@ export function createDrop(groundY: number, roll: number, lift: DropLift): DropS
 }
 
 /**
+ * How far above where it waited a pig that comes in from OFF THE FIELD
+ * starts: the arrival 0x467820 lifts it `y + 0xA00` (0x46789E..0x4678C9),
+ * exactly 2560 with no roll (`parachute/drop-heights.md` § The arrival).
+ * Through `fromExeY` for the reason `DROP_HEIGHT` is. The arrival cuts the sum
+ * to 16 bits (0x4678AA), which, as for `BUILT_DROP_HEIGHT`, no shipped marker
+ * comes near.
+ */
+export const ARRIVAL_HEIGHT = fromExeY(0xa00)
+
+/** An off-field pig's descent onto ground at `groundY`: from `ARRIVAL_HEIGHT`,
+ * every arrival from the same height. */
+export function createArrival(groundY: number): DropState {
+  return { y: groundY - ARRIVAL_HEIGHT, vy: 0, chute: true, landed: false }
+}
+
+/**
  * Cut the canopy away and fall the rest.
  *
  * The original's own impatience button: 0x4678f0 puts the FALLING force back
