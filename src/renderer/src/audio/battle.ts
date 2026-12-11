@@ -170,9 +170,9 @@ export interface Cue {
  * index (`BARREL_SOUND`): `L_MORT` with the MORTAR (2026-09-01), `L_ARTIL`
  * with the BIG_GUN, `L_HVYMG` and `L_FLAME` with the bursts, and `L_SHOTG`,
  * `L_ROC` and the PILLBOX's `L_MGUN` for #141, and the two AIRBURSTS' `L_MORT`
- * at 95 for #247. Arms still unheard: the hand 9 MACHINE GUN's `L_MGUN` at
- * 100/100 (0x47A5BD, on the rifle's report until #283) and 50 JETPACK's
- * `L_ROC` (0x47C72A, #300). See `docs/todo.md`.
+ * at 95 for #247, and the hand 9 MACHINE GUN's `L_MGUN` at 100/100 for #283.
+ * Arm still unheard: 50 JETPACK's `L_ROC` (0x47C72A, #300). See
+ * `docs/todo.md`.
  */
 /**
  * **WHAT IS ALREADY PLACED** — by ear, by wiring, or by the exe's own table.
@@ -648,6 +648,14 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   sniper: { sound: 'L_RIFLE', volume: 100, pitch: 90 },
   /**
+   * The MACHINE GUN going off, once a ROUND of its burst. Skill 9's arm
+   * (0x47A588, entry 0x47CF98 of the table at 0x47cf8c) plays index **0x27**
+   * at volume 100 and pitch 100 at 0x47A5BD — and index 39 of
+   * `Audio/sfxday.srl` is **`L_MGUN`**: the PILLBOX's sample, at full pitch
+   * where the pillbox plays it at 85. `weapons/fire/burst.md`.
+   */
+  machineGun: { sound: 'L_MGUN', volume: 100, pitch: 100 },
+  /**
    * The HEAVY M-GUN going off, once a ROUND of its burst. Skill 10's arm
    * (0x47A67D, entry 0x47CF9C of the table at 0x47cf8c) plays index **0x26**
    * at volume 100 and pitch **0x55 = 85** at 0x47A6B2 — and index 38 of
@@ -947,6 +955,9 @@ export const DRONE_SOUND = 'EN_BIP'
  * HEAVY M-GUN 39 `L_MGUN` at pitch **85** a round (0x47B62F,
  * `weapons/emplaced.md`). And for #247: 31 AIRBURST and 32 SUPER AIRBURST,
  * one arm, 41 `L_MORT` at pitch **95** (0x47AF2A, `weapons/cluster.md`).
+ * And for #283, the other two bursts (`weapons/fire/burst.md`, "One round,
+ * one call"): 8 RIFLE BURST the rifle's 43 `L_RIFLE` flat a round (0x47A41F),
+ * and 9 MACHINE GUN the pillbox's 39 `L_MGUN`, but flat, a round (0x47A5BD).
  *
  * **19/20 GRENADE is NOT here, and it is not a gap: a thrown grenade makes no
  * report.** Its fire arm, 0x47B1CA..0x47B2C3, serves 19..22, 24..27 and 33, and
@@ -962,6 +973,7 @@ export const BARREL_SOUND: Record<
   | 'pistol'
   | 'rifle'
   | 'sniper'
+  | 'machineGun'
   | 'heavyMg'
   | 'shotgun'
   | 'rocket'
@@ -976,6 +988,11 @@ export const BARREL_SOUND: Record<
 > = {
   6: 'pistol',
   7: 'rifle',
+  // 8 and 9, the two bursts with a report a round: 8's arm plays the rifle's
+  // own 0x2B at 100/100 (0x47A41F), 9's the pillbox's 0x27 at 100/100
+  // (0x47A5BD), each once a round of its burst.
+  8: 'rifle',
+  9: 'machineGun',
   10: 'heavyMg',
   11: 'sniper',
   // 12 and 13 are one arm, and its one report goes out before the ten

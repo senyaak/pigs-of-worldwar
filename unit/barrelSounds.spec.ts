@@ -47,6 +47,15 @@ test('the SNIPER RIFLE is the rifle’s report played deeper, at pitch 90', { ta
   expect(report(11)).toEqual([{ name: 'L_RIFLE', gain: 1, rate: 0.9 }])
 })
 
+test('R1 the MACHINE GUN is L_MGUN, flat, every round', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/burst.md "One round, one call", skill 9's arm 0x47A588 —
+  // Sound::Play(0x27, 100, 100) at 0x47A5BD, once a round; 39 is L_MGUN
+  expect(report(9)).toEqual([{ name: 'L_MGUN', gain: 1, rate: 1 }])
+  // UNCHANGED: the RIFLE BURST keeps the rifle's report — skill 8's arm
+  // 0x47A3EA, Sound::Play(0x2B, 100, 100) at 0x47A41F; 43 is L_RIFLE
+  expect(report(8)).toEqual([{ name: 'L_RIFLE', gain: 1, rate: 1 }])
+})
+
 test('the HEAVY M-GUN is its own L_HVYMG, at pitch 85, every round', { tag: '@nodata' }, () => {
   // exe: weapons/fire/burst.md, skill 10's arm 0x47A67D — Sound::Play(0x26, 100, 0x55) at 0x47A6B2; 38 is L_HVYMG
   expect(report(10)).toEqual([{ name: 'L_HVYMG', gain: 1, rate: 0.85 }])
@@ -154,7 +163,7 @@ test('…and 40, fired from the arm’s twin, is the same L_ARTIL', { tag: '@nod
  * A list, not a reading: it is here so that an entry added to the table
  * without a case fails the check below instead of going unheard by the suite.
  */
-const PINNED = [6, 7, 10, 11, 12, 13, 14, 15, 16, 28, 29, 30, 31, 32, 34, 39, 40, 41, 42, 43, 44, 45, 46]
+const PINNED = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 28, 29, 30, 31, 32, 34, 39, 40, 41, 42, 43, 44, 45, 46]
 
 test('every entry of BARREL_SOUND has its case here', { tag: '@nodata' }, () => {
   const named = Object.keys(BARREL_SOUND).map(Number).sort((a, b) => a - b)
