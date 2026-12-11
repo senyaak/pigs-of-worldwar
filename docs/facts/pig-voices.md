@@ -49,6 +49,22 @@ and death lines are written up where they are built,
   `anim/pause-sound.md`, 0x4923E1..0x492406. Code: `pigLines.ts`, cut by
   `src/renderer/src/ui/battle/pause.ts`. Spec: `unit/pigVoice.spec.ts`.
 
+## A pig inside a vehicle or a building says its turn line at half volume
+
+- **A pig whose turn begins inside a TANK, a PILLBOX or a hut says its turn
+  line at volume 50; in the open, at 100.** The builder's sixth argument is the
+  line's volume, and the turn's opening passes 50 for it while the pig is
+  inside a vehicle or a building (`[pig+0x2EC]` 3 or 4) and 100 otherwise;
+  the swing's, the shot's and the death's callers always pass 100. It plays
+  as volume / 100, like every sound here. Only the arm that speaks asks about the shelter: the
+  arm that hums `P_HMMM` plays it at 60 wherever its pig is. `[exe]`
+  `speech/pigs.md`, `speech/pig-line-placing.md`, `anim/idle.md`, 0x4724FE,
+  0x47255B, 0x47252A; the other callers 0x469439, 0x469491, 0x46F936. Code:
+  `turnNoise` in `src/renderer/src/audio/pigNoise.ts` says the volume, off the
+  `turnBegan` event's `sheltered`, and `PigVoice.turn`
+  (`src/renderer/src/audio/pigVoice.ts`) plays it. Spec:
+  `unit/pigVoice.spec.ts`. A poisoned pig's `P_SICK` in its place is below.
+
 ## A pig's place in its lines is saved with the campaign
 
 - **A campaign pig picks up its lines where the last mission left them**: it

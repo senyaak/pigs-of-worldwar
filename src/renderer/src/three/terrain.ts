@@ -66,12 +66,14 @@ export interface Terrain {
   dispose(): void
 }
 
-/** A ground texture as the ground draws one: the art's rows as stored, sharp up
- * close. */
+/** A ground texture as the ground draws one: the art's rows as stored, sampled
+ * bilinearly both ways with no mip levels — the library's one filter state for
+ * everything it draws (objects/prop-texturing.md, dll 0x10006521 MAGFILTER and
+ * 0x10006535 MINFILTER, both LINEAR; MIPFILTER never written). */
 export function groundMap(rgba: Uint8Array, width: number, height: number): THREE.DataTexture {
   const map = new THREE.DataTexture(rgba, width, height, THREE.RGBAFormat)
   map.flipY = false
-  map.magFilter = THREE.NearestFilter
+  map.magFilter = THREE.LinearFilter
   map.minFilter = THREE.LinearFilter
   map.colorSpace = THREE.SRGBColorSpace
   map.needsUpdate = true
