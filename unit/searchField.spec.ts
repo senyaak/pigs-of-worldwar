@@ -1,6 +1,7 @@
 // The computer's path grid on a field the battle has changed, built the way
 // the brain builds it (lib/game/aiGround.ts, `pathObjectFor`) on a synthetic
-// map. Pure, no Electron.
+// map, and the map's cells its walk choosers read off the same field
+// (`oraclesFor`). Pure, no Electron.
 //
 // The map is flat open ground. The acting pig stands at tile (30, 25) and
 // walks to tile (30, 35); what is under test stands at tile (30, 30), on the
@@ -17,17 +18,21 @@ import { test, expect } from '@playwright/test'
 
 import { objectFromFields } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
-import type { AiFacts } from '../src/lib/game/ai'
-import { pathObjectFor } from '../src/lib/game/aiGround'
+import type { AiFacts, AiOracles } from '../src/lib/game/ai'
+import { oraclesFor, pathObjectFor } from '../src/lib/game/aiGround'
 import type { AiGround } from '../src/lib/game/aiGround'
 import { NO_FALLBACK } from '../src/lib/game/fallbackSpot'
+import { LOOK_OUT, highestNear } from '../src/lib/game/highGround'
+import { lobDirection, lookOut } from '../src/lib/game/lobSpot'
 import { tileOf } from '../src/lib/game/mapCells'
+import type { MapCells } from '../src/lib/game/mapCells'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { createWaterMemo } from '../src/lib/game/pathfind'
 import type { PathField } from '../src/lib/game/pathField'
 import type { Seen } from '../src/lib/game/ai'
 import { stillClock } from '../src/lib/game/searchClock'
 import type { SearchKeep } from '../src/lib/game/pathSearch'
+import { SKILL } from '../src/lib/game/skills'
 import { terrain } from './fixture'
 
 /** A tile's middle, in world units. */
@@ -220,4 +225,54 @@ test('#501 R3: a pig kept is no wall', { tag: '@nodata' }, () => {
   const answer = pathObjectFor(ground([]), said, stillClock).find(TO, 4, true, { pig: 7 })
   if (typeof answer === 'string') throw new Error(`the search refused: ${answer}`)
   expect(answer.found && answer.legs === 1).toBe(true)
+})
+
+/** The world's oracles for the pig at `FROM` on `where`, as the brain asks
+ * them (lib/game/aiGround.ts, `oraclesFor`). */
+const oracles = (where: AiGround, field: PathField): AiOracles =>
+  oraclesFor(where, facts(field), () => 0, stillClock)
+
+/** The mine of the file at the middle tile, set off. */
+const SPENT: PathField = { ...NOTHING, mines: [{ x: centre(MIDDLE), z: centre(MIDDLE), live: false }] }
+
+test('#592 R1: the lob spot takes a spent mine\'s tile as open', { tag: '@nodata' }, () => {
+  // The target seven tiles short of the middle along x, so direction 2,
+  // (1, 0), looks 3584 out at the middle tile (exe: 0xE00, 0x447FE4; the
+  // pairs of 0x4C2F00).
+  const target = { x: centre(MIDDLE - 7), z: centre(MIDDLE) }
+  const out = lookOut(SKILL.GRENADE, false)
+  // A roll of 0.3 picks index 2 of those kept: direction 2 with all eight
+  // open, direction 3 with the middle shut (exe: `rand` modulo the count,
+  // 0x449D6C..0x449D78).
+  const pick = (cells: MapCells): number => lobDirection(cells, target, out, () => 0.3)
+  // exe: ai/walk-choice.md § The lobbed shot's spot — 0x449BE0 shuts a tile
+  // whose flag byte, the map's +0x13B0E, has bit 6 (0x449CC0..0x449D16).
+  expect(pick(oracles(ground([], true), NOTHING).cells())).toBe(3)
+  // exe: ai/path-search.md § A mine that has gone off — that byte is the live
+  // one, [[0x537FA0]+0x14] + 0x13B0E, which Map::SetMine 0x4A6F00 clears when
+  // the mine goes off (0x4A6F82, 0x4A6F90): the tile is open again.
+  expect(pick(oracles(ground([], true), SPENT).cells())).toBe(2)
+})
+
+test('#592 R1: the high ground takes a spent mine\'s tile as open', { tag: '@nodata' }, () => {
+  // Flat ground but the middle tile's stored corner, its low-x high-z vertex
+  // (lib/game/mapCells.ts), raised: the one tile above 0, five tiles from the
+  // pig along +z.
+  const corner = { x: (MIDDLE - 32) * 512, z: (MIDDLE + 1 - 32) * 512 }
+  const hill = (mined: boolean): AiGround => ({
+    ...ground([], mined),
+    query: terrain(
+      (x, z) => (tileOf(x) === tileOf(corner.x) && tileOf(z) === tileOf(corner.z) ? 200 : 0),
+      (x, z) => (mined && tileOf(x) === MIDDLE && tileOf(z) === MIDDLE ? { type: 0x40 } : {})
+    )
+  })
+  const near = (where: AiGround, field: PathField): ReturnType<typeof highestNear> =>
+    highestNear(oracles(where, field).cells(), FROM.x, FROM.z, LOOK_OUT)
+  expect(near(hill(false), NOTHING)).toEqual({ direction: 0, step: MIDDLE - 25 })
+  // exe: ai/walk-choice.md § The high ground — 0x447280 skips a tile whose
+  // flag byte has bit 6 (0x447380..0x4473C7).
+  expect(near(hill(true), NOTHING)).toBeNull()
+  // exe: ai/path-search.md § A mine that has gone off — the same live byte,
+  // cleared by Map::SetMine 0x4A6F00 (0x4A6F82): the tile counts again.
+  expect(near(hill(true), SPENT)).toEqual({ direction: 0, step: MIDDLE - 25 })
 })

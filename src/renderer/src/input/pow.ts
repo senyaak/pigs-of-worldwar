@@ -6,6 +6,7 @@
 import type { Pig } from '../../../lib/game/game'
 import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
+import type { EyesFile, MouthFile } from '../../../lib/game/face/art'
 import type { Film } from '../../../lib/game/films'
 import type { CrossingDraw } from '../../../lib/game/loadingPig/crossing'
 import type { ActionEnd } from '../actions/actions'
@@ -239,6 +240,15 @@ export interface DebugHooks {
   paintActing(live: boolean): void
   /** …and every pig, the same way. */
   paintPigs(live: boolean): void
+  /** Where a pig's head bone is drawn, world space; null for a pig with no
+   * soldier. */
+  headAt(id: number): Spot | null
+  /** Every face roll from now on comes out `roll`, in [0, 1), or the stream
+   * again on null (three/faces.ts). */
+  pinFaceRolls(roll: number | null): void
+  /** Draw a pig's face in these files until the next frame — the part not
+   * named as rolled — or, with neither, its rolled face again. */
+  paintFace(id: number, eyes?: EyesFile, mouth?: MouthFile): void
   /** The weapon in the acting pig's hand, off the drawn node (three/heldWeapon.ts):
    * its model's name and the centre and radius of its bounds, world space; null
    * when the hand is empty. */
