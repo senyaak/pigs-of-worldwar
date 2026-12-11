@@ -25,7 +25,10 @@
 //   one more movement on (0x436AB0..0x436AC4, 0x43614C);
 //   The touch itself hurts nothing; the burst does. Its own firer is no body
 //   to it for the ten-frame launch hold, and one like any other after it. In
-//   water it goes out without a burst;
+//   water it goes out without a burst: it stops where it touched and sinks,
+//   32 a frame for 25 frames, then is gone (lib/game/waterSink.ts) — no FIRE
+//   press, blast or other projectile reaches it while it sinks, and the keys
+//   still turn its angles though nothing moves it along them (`sinkStep`);
 // - it goes off on touching any other projectile, flying or lying, and that
 //   one takes nothing from the touch (0x438481,
 //   `weapons/projectile-contacts.md` § Meeting another projectile);
@@ -66,6 +69,8 @@ import { SKILL } from './skills'
 import { STILL_STICK } from './stick'
 import type { StickByte, StickBytes } from './stick'
 import { ANGLE_UNITS, yawOfHeading } from './targeting'
+import { sinkFor, startSink } from './waterSink'
+import type { Sink } from './waterSink'
 
 /** Kind 34, id 422 — record +0x10 of skill 16, less 388. */
 export const GUIDED_KIND = 34
@@ -236,6 +241,9 @@ interface Missile {
    * the next frame's physics moves it once more and the update's state 6
    * arm finishes it there (0x43614C): it bursts (`lastMove`). */
   ending: boolean
+  /** Its sink, once water has put it out — null before
+   * (lib/game/waterSink.ts). */
+  sink: Sink | null
 }
 
 export interface GuidedState {
@@ -255,6 +263,9 @@ export interface GuidedState {
     yaw: number
     timer: number
     fuse: number
+    /** Water has put it out and it is going down: out of the world, so
+     * nothing touches it (lib/game/waterSink.ts). */
+    sinking: boolean
   } | null
 }
 
@@ -275,7 +286,9 @@ export interface Guided {
   /** A blast went off: its one sweep, which reaches the missile in flight
    * (lib/game/blastSweep.ts) and sets it off. */
   blasted(sweep: Sweep): void
-  /** Whether one is in the air — what the turn waits on. */
+  /** Whether one is in the air, or going down in the water — every sinking
+   * frame raises the world's wait (0x435F97, lib/game/waterSink.ts). What
+   * the turn waits on. */
   live(): boolean
   update(delta: number): void
   state(): GuidedState
@@ -326,12 +339,20 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
   const touch = (one: Missile): boolean => {
     const { query } = world
     // Row +0x1C's low byte is 3, and the water arm douses 3 whatever the speed
-    // (0x437CBC, lib/game/waterContact.ts): out, with no burst.
+    // (0x437CBC, lib/game/waterContact.ts): out, with no burst. The douse
+    // stops it dead where it touched, on the line (0x4A9EE0), and sets the
+    // sink going (0x437D3B) — every kind the arm takes sinks, the update's one
+    // kind test before the sink belonging to the height clamp
+    // (`weapons/jetpack-doused.md` § The pack sinks and is gone, 0x435F6E).
     if (query.isWater(one.x, one.z) && one.y >= query.surface(one.x, one.z)) {
       const on = { x: one.x, y: query.surface(one.x, one.z), z: one.z }
       emit({ kind: 'splashed', at: on })
       emit({ kind: 'doused', at: on })
-      missile = null
+      one.y = on.y
+      one.vx = 0
+      one.vy = 0
+      one.vz = 0
+      one.sink = startSink(one)
       return true
     }
     const ground = query.height(one.x, one.z)
@@ -359,6 +380,29 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
     return false
   }
 
+  /** The pad's turn of its angles, this frame (0x494888..0x494938). */
+  const padTurns = (one: Missile): void => {
+    const turn = flyTurn(held)
+    if (turn.pitch !== 0) one.pitch = pitchBy(one.pitch, turn.pitch)
+    if (turn.yaw !== 0) one.yaw = yawBy(one.yaw, turn.yaw)
+  }
+
+  /**
+   * One exe frame of a missile the water has put out. The pad still turns
+   * its angles: the handler steers the shot parked on the pig whenever its
+   * `[+0xA2]` is 3 (0x494829, 0x494872; `weapons/missiles/pad-steering.md`),
+   * and the douse leaves that byte (`weapons/fire/water-douse.md` § While it
+   * sinks, the douse's writes). Nothing else of the flight runs: the update's
+   * sink arm returns before the state machine (0x435F8E..0x43600C), so its
+   * velocity is never set again, its nose is not turned to a movement, and
+   * its timer and fuse stand. It goes down, and after its 25 frames it is
+   * gone with no burst (lib/game/waterSink.ts).
+   */
+  const sinkStep = (one: Missile, sink: Sink): void => {
+    padTurns(one)
+    if (sinkFor(one, sink, FRAME_SECONDS)) missile = null
+  }
+
   /**
    * One exe frame: the pad, the physics step and what it meets, then state 4
    * and its fuse.
@@ -375,9 +419,7 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
    */
   const step = (one: Missile): void => {
     one.timer += 1
-    const turn = flyTurn(held)
-    if (turn.pitch !== 0) one.pitch = pitchBy(one.pitch, turn.pitch)
-    if (turn.yaw !== 0) one.yaw = yawBy(one.yaw, turn.yaw)
+    padTurns(one)
     // The integrator, in pieces no longer than a lob's so a frame of 249
     // cannot carry it through a pig or a wall (lib/game/lobs.ts, `LOB_STEP`).
     one.mx = one.vx
@@ -420,7 +462,8 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
         timer: 0,
         fuse: FUSE_FRAMES + Math.floor(world.random() * (FUSE_JITTER + 1)),
         by: pig.id,
-        ending: false
+        ending: false,
+        sink: null
       }
       // The constructor sets the velocity along the launch angles (0x43238E):
       // what the first frame moves it by.
@@ -437,14 +480,21 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       held = input
     },
     detonate() {
-      if (!missile || missile.ending) return false
+      // A doused one is passed by: the douse clears `[+0xA3]` (0x437D44), and
+      // the press is taken only with it at 1 (0x494839;
+      // `weapons/missiles/pad-steering.md`).
+      if (!missile || missile.ending || missile.sink !== null) return false
       blow(missile)
       return true
     },
     blasted(sweep) {
       // Row 34's a2 of 3 sets it off in any state (0x438481), after the push
-      // the sweep has already added (`strike`).
-      if (missile !== null && strike(sweep, missile, GUIDED_CORNER, world.sight)) missile.ending = true
+      // the sweep has already added (`strike`). Not one the water has put out,
+      // which is out of the physics while it sinks (bit 0 of `[body+0x44]`,
+      // 0x437D57..0x437D60; the sweep's candidates skip it, 0x406A3F).
+      if (missile !== null && missile.sink === null && strike(sweep, missile, GUIDED_CORNER, world.sight)) {
+        missile.ending = true
+      }
     },
     live: () => missile !== null,
     update(delta) {
@@ -455,7 +505,8 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       carry += delta
       while (missile && carry >= FRAME_SECONDS) {
         carry -= FRAME_SECONDS
-        if (missile.ending) {
+        if (missile.sink !== null) sinkStep(missile, missile.sink)
+        else if (missile.ending) {
           lastMove(missile, world.query)
           blow(missile)
         } else step(missile)
@@ -476,7 +527,8 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
             pitch: missile.pitch,
             yaw: missile.yaw,
             timer: missile.timer,
-            fuse: missile.fuse
+            fuse: missile.fuse,
+            sinking: missile.sink !== null
           }
         : null
     }),

@@ -3,7 +3,8 @@
 //
 // A flight like the guided missile's, whose velocity goes over in units a
 // SECOND as a bullet's does, and whose fuse is what is left of the arming and
-// the seek (lib/game/homing.ts). Its heading is its own yaw `[+0x94]`, which
+// the seek (lib/game/homing.ts) — or −1 once the water has put it out, as every
+// doused flight's (lib/game/engine.ts `flightOf`). Its heading is its own yaw `[+0x94]`, which
 // camera mode 0x0A turns by for a projectile subject (`weapons/missiles.md`
 // § Camera mode 0x0A, 0x4A444F), as a heading of the remake's.
 //
@@ -21,14 +22,14 @@ export const homingShot = (one: HomingState['missile']): HomingShot | null =>
     : {
         id: 0,
         skill: HOMING_SKILL,
-        fuse: Math.max(0, (one.seeking ? 0 : ARMING_FRAMES) + one.fuse - one.timer) * FRAME_SECONDS,
+        fuse: one.sinking ? -1 : Math.max(0, (one.seeking ? 0 : ARMING_FRAMES) + one.fuse - one.timer) * FRAME_SECONDS,
         x: one.x,
         y: one.y,
         z: one.z,
         vx: fromExeSpeed(one.vx),
         vy: fromExeSpeed(one.vy),
         vz: fromExeSpeed(one.vz),
-        // Doused, it is gone on the same step (lib/game/homing.ts `touch`).
-        sinking: false,
+        // Doused, it sinks (lib/game/homing.ts `touch`, lib/game/waterSink.ts).
+        sinking: one.sinking,
         heading: headingOfYaw(one.yaw)
       }

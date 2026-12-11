@@ -351,9 +351,14 @@ test.describe('the flight', () => {
     const { homing, frame, blasts, events } = rig([pig], { wet: true })
     homing.launch(pig, { x: 0, y: -50, z: 0 }, -AIM_45, GAUGE_FULL, { x: 8000, y: 0, z: 0 })
     frame()
+    expect(events.some((one) => one.kind === 'doused')).toBe(true)
+    // exe: weapons/fire/water-one-handler-no-depth.md, 0x437D3B — put out, it
+    // sinks rather than going at the water line (unit/missileSink.spec.ts)…
+    expect(homing.state().missile).toMatchObject({ sinking: true })
+    flyOut(homing, frame, 200)
+    // …and is gone with no burst (0x4328C9).
     expect(homing.live()).toBe(false)
     expect(blasts()).toHaveLength(0)
-    expect(events.some((one) => one.kind === 'doused')).toBe(true)
   })
 
   test('one at a time', { tag: '@nodata' }, () => {
