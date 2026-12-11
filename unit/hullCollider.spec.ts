@@ -100,7 +100,7 @@ const scene = (more: MapObject[] = []): Scene => {
     intent: { walk: 1, turn: 0 },
     emit: () => {},
     training: false,
-    state: { struck: false, spent: false }
+    state: { spent: false }
   } as unknown as BattleCore
   return { core, tank, driver, field }
 }

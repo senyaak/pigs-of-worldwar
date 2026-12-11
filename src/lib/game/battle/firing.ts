@@ -1,6 +1,14 @@
-// THE FIRE BUTTON, seen from the turn: its one write, ONE BLOW A TURN, and what
-// a use spends (lib/game/spend.ts). What the press sets going is
-// lib/game/attack.ts.
+// THE FIRE BUTTON, seen from the turn: its one write, and what a use spends
+// (lib/game/spend.ts). What the press sets going is lib/game/attack.ts.
+//
+// **NOTHING COUNTS A PIG'S USES OF A TURN.** After a skill that keeps the turn
+// the pig is the player's again and may fire again, the same skill or
+// another, as often as it has rounds, the clock runs and `Pig::MayAct` says
+// yes (`turns/kept-turn.md` § FIRE again: the fire routine asks nothing of the
+// turn before its switch, 0x493E40..0x493E9C). What stops a second blow is
+// elsewhere: a skill that ends the turn ends it (`spent`, the beat swallows the
+// press), a planted charge empties the hand (lib/game/attack.ts) and shuts the
+// skill menu for the rest of the turn (`chargeWait`, lib/game/battle/view.ts).
 
 import { ClockHold } from '../clockHold'
 import type { Pig } from '../game'
@@ -8,50 +16,13 @@ import { firedRow } from '../handRow'
 import { isMine } from '../mines'
 import { pressBegins } from '../pressView'
 import { SKILL } from '../skills'
-import { MINE_HURRY_SECONDS, endsTurn, hurryFor } from '../spend'
+import { PLANTED_SECONDS, endsTurn, hurryFor } from '../spend'
 import type { BattleCore } from './core'
 import { endTurnBeat } from './turnEnd'
 
 /** The press answered; true when it was SKIP TURN and the turn is ending. */
 export const fireButton = (core: BattleCore, acting: Pig): boolean => {
-  const { game, grenades, jetpack, guided, emit, attack, state } = core
-  // ONE BLOW A TURN: a pig that has already used a weapon answers the fire key
-  // with nothing at all. Everything that ENDS the turn takes care of itself —
-  // the beat is running by then and swallows the press anyway — so this is here
-  // for the charges, which keep the turn and must not be planted twice.
-  //
-  // **Except while something it THREW is still live.** Play: "ты сломал взрывание
-  // гранаты — больше нельзя нажать F чтобы подорвать по желанию." Right: the
-  // hand-detonator lives inside `attack.begin`, so swallowing the press took the
-  // grenade's own second use with it. Setting off what is already in the air is
-  // not a second blow — it is the end of the first one.
-  // …and neither is a HEAL: the hands are not a blow (they never set `struck`
-  // below), and a pig that HAS struck — a charge planted, say — may still lay
-  // them on inside the same turn. A MINE needs no exemption: the FIRST lay
-  // does not set `struck` at all, and the SECOND sets it deliberately —
-  // that is the "нельзя больше ничего использовать" half of its budget.
-  if (
-    state.struck &&
-    acting.holding !== SKILL.SKIP_TURN &&
-    acting.holding !== SKILL.HEALING_HANDS &&
-    // A pocket picked is not a blow either — the exe's record keeps the
-    // turn whole (lib/game/pickpocket.ts).
-    acting.holding !== SKILL.PICK_POCKET &&
-    // …and neither is putting a passenger out of a carrier: 62 keeps the turn
-    // and costs nothing of its own (lib/game/spend.ts, lib/game/ejectPig.ts).
-    acting.holding !== SKILL.EJECT_PIG &&
-    // The exemption is the shot the press GOES to, `[pig+0x16C]`, not a shot
-    // in the air: with none parked the press is the pig's own (0x494829) and
-    // this rule answers it — an AIRBURST's sub-shells falling make no second
-    // blow (lib/game/lobs.ts `parked`).
-    !grenades.parked(acting.id) &&
-    // …and letting go of a JETPACK is the end of the ride, not a second blow.
-    !jetpack.bailable() &&
-    // …nor is blowing up the GUIDED MISSILE in flight.
-    !guided.live()
-  ) {
-    attack.swallow()
-  }
+  const { game, jetpack, emit, attack, state } = core
   // **A JETPACK NOT ON THE BACK DOES NOT FIRE.** `Pig::MayAct` refuses 50
   // unless the pack is worn (0x467A49..0x467A61, asked at 0x493739): after a
   // let-go pilot's landing on dry ground the press does nothing until 50 is
@@ -101,41 +72,22 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
     // …and what the fire does to mode 4's row: a mine or a charge leaves the
     // blade row, SHOCKWAVE the thrown one (lib/game/handRow.ts).
     state.handRow = firedRow(pressed, state.handRow)
-    // HEALING HANDS is the one use that is not a BLOW: the turn is not spent
-    // (lib/game/spend.ts), and it does not take the turn's one strike either —
-    // heal, walk on, and the rifle still answers. What it cannot do twice is
-    // covered by its own bookkeeping: the charge only goes on a heal that
-    // LANDED (lib/game/healing.ts). A MINE spends no strike either — its
-    // budget below closes the hand itself, on the second lay.
-    // …and neither does the JETPACK: a pilot that let go keeps its turn and
-    // may fire again, the same skill or another, as the exe counts no uses
-    // (`turns/kept-turn.md` § FIRE again); the pack's burst with its pilot on
-    // is what ends the turn (lib/game/spend.ts).
-    if (
-      acting.holding !== SKILL.HEALING_HANDS &&
-      acting.holding !== SKILL.PICK_POCKET &&
-      acting.holding !== SKILL.EJECT_PIG &&
-      acting.holding !== SKILL.JETPACK &&
-      !isMine(acting.holding)
-    )
-      state.struck = true
     // The exe counts it here too — this is the arm its own fire dispatcher
     // increments `[gameMode+0x334]` from (0x493E7A).
     state.weaponUses++
     if (endsTurn(acting.holding)) state.spent = true
-    // A MINE has a BUDGET instead of a bill, and the numbers are PLAY's
-    // (lib/game/spend.ts): the FIRST lay of a turn is free and the clock
-    // runs on; the SECOND squeezes the clock to five seconds and closes
-    // the hand — `struck` from here, so nothing else is used this turn
-    // ("вторая мина уже не бесплатна - остаётся 5 секунд и нельзя больше
-    // ничего использовать").
+    // A MINE keeps the turn, and the fire routine counts the mines laid this
+    // turn, `[game+0x534]` (0x493ED9): from the SECOND on — or on any mine
+    // laid with under four seconds left, which is #933's — the tail forces
+    // the wait to 400 hundredths and `[game+0x516]` up (0x4942E6..0x494359):
+    // four seconds, and the turn runs out at their end
+    // (`turns/mine-four-seconds.md`).
     else if (isMine(acting.holding)) {
       state.minesLaid++
       if (state.minesLaid >= 2) {
-        game.hurryTurn(MINE_HURRY_SECONDS)
+        game.hurryTurn(PLANTED_SECONDS)
         // …the wait forced, and with it `[game+0x519]` (0x494627).
         state.chargeWait = true
-        state.struck = true
       }
     }
     // A PLANTED charge keeps the turn and takes the clock down to four seconds

@@ -6,6 +6,9 @@
 // mode machine's "go to WALK AWAY" — mode 13, the beat a turn ends through
 // (`turns/notes.md`). One press, one blow, one turn.
 //
+// What a skill that keeps the turn leaves is the pig's to use again: nothing
+// counts its uses (`turns/kept-turn.md` § FIRE again).
+//
 // Which skills are the exception is MEASURED over the shipped exe, all 67
 // records, and not read off a summary: `+0x1c` is 0 on thirteen of them and 1 on
 // everything else, `+0x18` (the wait the exception plays on) is 0 everywhere but
@@ -72,15 +75,12 @@ export const endsTurn = (skill: number | null): boolean =>
  * it (0x4945d9), so a pig with ninety seconds left has four the moment the charge
  * goes down.
  *
- * **The MINES have their own arm and it is not this one** — and its NUMBERS
- * are play's, over the disassembly's. The exe was read (0x4942e6 with
- * `[game+0x534]`, a mines-laid-this-turn byte zeroed every handover) as "two
- * free, the third squeezes to four seconds"; play remembers the original
- * otherwise (2026-08-26): "вторая мина уже не бесплатна - а остаётся 5 секунд
- * и нельзя больше ничего использовать." So the FIRST lay is free, the SECOND
- * squeezes the clock to `MINE_HURRY_SECONDS` and closes the hand for the
- * turn. The battle implements it beside the `hurryFor` call
- * (lib/game/battle.ts, `minesLaid`). `[play]`.
+ * **The MINES have their own arm and it is not this one**: their records'
+ * wait is nil, and the fire routine's tail forces it to the same 400
+ * hundredths from the SECOND mine of a turn on (`[game+0x534]`, the mines
+ * laid this turn, 0x4942E6..0x494359; `turns/mine-four-seconds.md`). The
+ * battle does that beside the `hurryFor` call (lib/game/battle/firing.ts,
+ * `minesLaid`).
  */
 export const hurryFor = (skill: number | null): number =>
   skill === 37 || skill === 38 ? PLANTED_SECONDS : 0
@@ -88,6 +88,3 @@ export const hurryFor = (skill: number | null): number =>
 /** `+0x18` = 400 hundredths — four seconds, on the two charges that carry one. */
 export const PLANTED_SECONDS = 4
 
-/** What the SECOND mine of a turn leaves on the clock — play's five, not the
- * exe reading's four (the note above). `[play]`. */
-export const MINE_HURRY_SECONDS = 5
