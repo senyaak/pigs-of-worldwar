@@ -180,6 +180,14 @@ test('#505 R2: a frame of the step back is followed by the next with no mull', {
   expect(mullBefore('stepBack', 'done', true, false)).toBe(AI_FUSE_SECONDS)
 })
 
+test('#574: a fire that hands its arm a step of its own is followed by it with no mull', { tag: '@nodata' }, () => {
+  // exe: ai/fire.md — 0x448A60 answers its word on every exe frame; the
+  // get-out (0x448C72), the step back's re-think (0x448E09 → 0x44AACC) and
+  // the aim again past 300 (0x448E39) are the arm's on the next.
+  for (const end of ['getOut', 'rethink', 'reaim'] as const) expect(mullBefore('shoot', end, false, false), end).toBe(0)
+  expect(mullBefore('shoot', 'done', false, false)).toBe(AI_MULL_SECONDS)
+})
+
 test('#440: a frame of an arm’s keys is followed by the next with no mull', { tag: '@nodata' }, () => {
   // exe: ai/jetpack-arm.md — the jetpack's arm 0x446860 answers its word on
   // every exe frame of the flight and the canopy (0x446A88, 0x446AA6,
