@@ -1,5 +1,22 @@
 # Effects
 
+- **An effect's colour on the canvas is the exe's byte.** `[exe]` The exe packs
+  an effect's colour into the record it hands the library one byte a channel — a
+  particle's at 0x489D5E..0x489D90 (`effects/particle-sprite.md`), a cloud
+  record's at 0x48A04A..0x48A086 (`effects/cloud.md`) — and the library copies the
+  word into the quad's vertices as their diffuse (`library/notes.md`,
+  `afAdd2dPolyToSortList`, 0x1000F38D), which the card draws as it is. So a
+  bazooka's jet, 50 of 255, is (50,50,50) on the screen, and row 0's black cloud
+  (25,18,0). Three.js takes a bare colour as linear and encodes it to sRGB on the
+  way out, which drew those as (124,124,124) and a mid brown
+  (senyaak/pigs-of-worldwar#251); every effect's colour is now set as sRGB
+  (`three/byteColour.ts`), as the sky's haze already was. The rings, the
+  fireball and its smoke, the jets, the burst puffs, the streamers, the hoof
+  puffs, the fuse, the hurt smoke, the jetpack's smoke and trails, the fire-rain
+  flame and the target marker all go through it; textures that declare sRGB
+  (terrain, models, sky, faces, weather) were already right.
+  `e2e/002/bazooka-jets.spec.ts` and `e2e/002/black-smoke.spec.ts` read the bytes
+  on the canvas.
 - **An explosion is 140 sprites and 14 puffs, not six.** Row 0 — which both id 0x54
   and id 0x3e resolve to, so a blast and a crate coming apart are the same picture
   — has five live stages. The two big ones go through `0x48bff0`, which is not a

@@ -53,6 +53,25 @@ const LAST_AGE = 30
 const DRAWN = 30
 const NEUTRAL = 8
 
+/** A jet's channel as the exe hands it to the card: (8,8,8) at brightness 16, at
+ * birth, `c × 16 × 100 / 256` = 50 of 255, the byte itself in the vertex's diffuse
+ * (exe: effects/particle-sprite.md, 0x489CD7..0x489D90; library/notes.md,
+ * `afAdd2dPolyToSortList`, +0x14 copied to the vertices at 0x1000F38D). */
+const JET_BYTE = 50
+
+/** How far a jet's pixel may stand off the byte, a channel, beyond what its fade
+ * lets the ground through: the map's fog over 4 000 units and the blob's soft
+ * edge filtered into its centre. */
+const BYTE_SLACK = 10
+
+/** A particle's life, over which the exe fades it linearly to nothing (exe:
+ * effects/particle-sprite.md, 0x489CD7..0x489CFE). The remake carries that fade
+ * onto the opacity of a particle it lays over (three/particleLook.ts,
+ * `particleLook`), so at age `a` one particle lets `a / LIFE` of the ground
+ * through: the farthest from the byte its pixel can be, since the jet's other two
+ * particles laid over it only bring it nearer. */
+const LIFE = 100
+
 /** Two jets' pixels at least this far apart: the five are apart, not one blot. */
 const APART = 8
 
@@ -70,6 +89,8 @@ interface Frame {
   grey: number
   /** Whether every grey jet's pixel is APART from every other's. */
   apart: boolean
+  /** Jets whose pixel is the exe's byte, as near as the fade lets it be. */
+  atByte: number
   /** Fireball sprites in the picture, and the spots of any kind that gained red. */
   fireShown: number
   red: number
@@ -126,7 +147,7 @@ const charging = (page: Page): Promise<number | null> =>
  * once their first LAST_AGE ticks are over. */
 const watchTheJets = (page: Page): Promise<void> =>
   page.evaluate(
-    ({ jets, perJet, lastAge, drawn, neutral, apartPx, redGain }) => {
+    ({ jets, perJet, lastAge, drawn, neutral, apartPx, redGain, jetByte, byteSlack, life }) => {
       const { pow } = window
       if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
       const { debug, battle } = pow
@@ -136,6 +157,7 @@ const watchTheJets = (page: Page): Promise<void> =>
         shown: number
         grey: number
         apart: boolean
+        atByte: number
         fireShown: number
         red: number
         redSprites: number
@@ -218,6 +240,13 @@ const watchTheJets = (page: Page): Promise<void> =>
           debug.paintEffects(true)
           battle.pause(false)
 
+          const solid = Math.max(0, (life - age) / life)
+          const atByte = jetSpots.filter((_, i) =>
+            lit[i].every((c, k) => {
+              const mixed = solid * jetByte + (1 - solid) * bare[i][k]
+              return c >= Math.min(jetByte, mixed) - byteSlack && c <= Math.max(jetByte, mixed) + byteSlack
+            })
+          ).length
           const greySpots: [number, number][] = []
           jetSpots.forEach((spot, i) => {
             const [r, g, b] = lit[i]
@@ -237,6 +266,7 @@ const watchTheJets = (page: Page): Promise<void> =>
             shown: jetSpots.length,
             grey: greySpots.length,
             apart,
+            atByte,
             fireShown: fireSpots.length,
             red,
             // exe: effects/rows.md, row 0 — the grenade's red cloud is (16,0,0).
@@ -255,7 +285,10 @@ const watchTheJets = (page: Page): Promise<void> =>
       drawn: DRAWN,
       neutral: NEUTRAL,
       apartPx: APART,
-      redGain: RED_GAIN
+      redGain: RED_GAIN,
+      jetByte: JET_BYTE,
+      byteSlack: BYTE_SLACK,
+      life: LIFE
     }
   )
 
@@ -292,10 +325,10 @@ test("a bazooka's blast throws five jets of smoke, and no red fireball", async (
   await release(page, 'fire')
   const frames = await jetFrames(page)
 
-  console.log('age | jets shown/grey | apart | fire shown | red spots | red sprites')
+  console.log('age | jets shown/grey | apart | at the byte | fire shown | red spots | red sprites')
   for (const one of frames) {
     console.log(
-      `${one.age} | ${one.shown}/${one.grey} | ${one.apart} | ${one.fireShown} | ${one.red} | ${one.redSprites} | ${one.pixels.join(' ')}`
+      `${one.age} | ${one.shown}/${one.grey} | ${one.apart} | ${one.atByte} | ${one.fireShown} | ${one.red} | ${one.redSprites} | ${one.pixels.join(' ')}`
     )
   }
 
@@ -306,6 +339,15 @@ test("a bazooka's blast throws five jets of smoke, and no red fireball", async (
   // …and no red, in the picture or in the view.
   expect(frames.every((one) => one.red === 0), `a spot gained red: ${JSON.stringify(frames)}`).toBe(true)
   expect(frames.every((one) => one.redSprites === 0), 'a red fireball sprite went up').toBe(true)
+  // …and each jet is the exe's byte on the canvas, (50,50,50), as near as its fade
+  // lets it be, on at least one frame all five (exe: effects/particle-sprite.md,
+  // 0x489CD7..0x489D90; library/notes.md, the diffuse at 0x1000F38D).
+  const atTheByte = frames.filter((one) => one.shown === JETS && one.atByte === JETS)
+  expect(
+    atTheByte.length,
+    `no frame showed all ${JETS} jets at (${JET_BYTE},${JET_BYTE},${JET_BYTE}): ${JSON.stringify(frames)}`
+  ).toBeGreaterThan(0)
+  console.log(`${atTheByte.length} frames of ${frames.length} with every jet at the byte`)
 
   expect(app.errors()).toEqual([])
 })

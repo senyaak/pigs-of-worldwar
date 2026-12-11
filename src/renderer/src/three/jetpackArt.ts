@@ -25,6 +25,7 @@
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
+import { setByteColour } from './byteColour'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { BattleSnapshot, FlightShot } from '../../../lib/game/snapshot'
 import type { Point } from '../../../lib/game/pose'
@@ -135,7 +136,7 @@ export function createJetpackArt(
       sprite.visible = motesShown
       sprite.position.set(shown.x, shown.y, shown.z)
       sprite.scale.setScalar(shown.width)
-      sprite.material.color.setRGB(...shown.colour)
+      setByteColour(sprite.material.color, shown.colour)
       sprite.material.opacity = shown.opacity
     })
     for (let rest = motes.length; rest < sprites.length; rest++) sprites[rest].visible = false

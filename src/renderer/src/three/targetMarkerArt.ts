@@ -17,6 +17,7 @@
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
+import { setByteColour } from './byteColour'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { Mote } from '../../../lib/game/motes'
 import type { Point } from '../../../lib/game/pose'
@@ -86,7 +87,7 @@ export function createTargetMarkerArt(root: THREE.Object3D): TargetMarkerArt {
             sprite.visible = true
             sprite.position.set(at.x, at.y, at.z)
             sprite.scale.setScalar(shown.width)
-            sprite.material.color.setRGB(...shown.colour)
+            setByteColour(sprite.material.color, shown.colour)
             sprite.material.opacity = shown.opacity
             drawn.push({ at, age: one.age, width: shown.width, colour: shown.colour })
           }
