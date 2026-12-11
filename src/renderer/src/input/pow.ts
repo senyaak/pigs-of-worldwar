@@ -9,6 +9,7 @@ import type { JetpackState } from '../../../lib/game/jetpack'
 import type { EyesFile, MouthFile } from '../../../lib/game/face/art'
 import type { Film } from '../../../lib/game/filmNames'
 import type { ColdPicture } from '../../../lib/game/coldStart'
+import type { FrontendVisit, PryingFlag } from '../../../lib/game/pryingPigs'
 import type { CrossingDraw } from '../../../lib/game/loadingPig/crossing'
 import type { ActionEnd } from '../actions/actions'
 import type { PigPlate } from '../contracts/overlay'
@@ -615,6 +616,14 @@ declare global {
         step(): Film | ColdPicture | null
         shown(): (Film | ColdPicture)[]
         held(): number
+      }
+      /** THE PRYING PIGS SHOW (ui/pryingPigsShow.ts, lib/game/pryingPigs.ts):
+       * whether the flag `[0x5207AA]` is up, which visit to the frontend is
+       * open, and the films the last show opened, in order. */
+      pryingPigs?: {
+        flag(): PryingFlag
+        visit(): FrontendVisit
+        shown(): Film[]
       }
       /** SELECT TEAM — the six armies (ui/teamScreen.ts), and the kind-2
        * machinery as the last frame drew it (ui/kindTwo.ts). */
