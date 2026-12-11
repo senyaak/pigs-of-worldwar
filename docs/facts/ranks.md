@@ -26,9 +26,23 @@
   legend twice**, so on the debrief a class-16 pig wears two medals, the
   first at x − 39 and the second at x − 13 (0x484AF7, 0x484B25). The class
   comes through 0x450810, which answers 0 below 0 and past 16: an
-  out-of-range class is bare there, not a heavy. `lib/game/ranks.ts`
-  (`debriefBadgeOf`), `ui/debrief.ts`. No player pig is shown to reach class
-  16 — the only one is FINAL's enemy ACE ([weapons/reachable.md](weapons/reachable.md)).
+  out-of-range class is bare there, not a heavy.
+- `[exe]` **No player squad reaches class 16 or leaves 0..16, so the
+  debrief's own table changes nothing a player sees.** A squad pig's class is
+  set by the promotion tree, which ends at the HERO: `0x4D29A8[14]` is 0, so
+  the 14 → 15 → 16 rows past its end are reached by nothing
+  (`army/notes.md` § The tree itself); by the CAREER PATH screen, 1, 5, 8 or
+  11 (`frontend/career-path.md`); by a new team or the campaign's lap, 0
+  (`frontend/mardy-pigs.md`, `army/campaign-lap.md`); and in MULTI-PLAYER by
+  the defaults 4, 1, 8, 5, 0, 4, 4, 4 (0x450B20) and the rank cycle over
+  {4, 1, 8, 5, 11, 0} (0x42B7C6, `frontend/multi-player-setup.md`), whose
+  results are the skirmish table, not this page (0x4845E0 runs only when
+  `[0x5206F0]` is 1, `debrief/notes.md`). A saved army carries back what
+  these wrote. The only class-16 pig is FINAL's enemy ACE
+  ([weapons/reachable.md](weapons/reachable.md)), never on the player's
+  debrief. Over 0..15 the page's table gives what 0x4D29C0 gives, so
+  `ui/debrief.ts` draws off `careerOf`/`stepOf` (a GRUNT bare) and matches the
+  exe for every class a player can have.
 - `[exe]` **A class's tier is the rung of its career ladder**, the byte table
   at 0x4C2F10: a GRUNT 0, each career's three rungs 1..3, COMMANDO 4, the
   heroes 5..7. The computer's aim error reads it
