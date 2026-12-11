@@ -168,7 +168,9 @@ export function createCore(parts: BattleParts): BattleCore {
   )
   /** 34 HOMING MISSILE's view and target. What its target snaps onto with no
    * pig in reach: the buildings and vehicles, the breakable props still
-   * standing and the pickups on the ground (0x497D67, lib/game/snapObjects.ts). */
+   * standing and the pickups not yet collected, a held-back one at its
+   * record's spot, in the exe's creation order (0x497D67,
+   * lib/game/snapObjects.ts). */
   const homingAim = createHomingAim(
     {
       height: (x, z) => query.height(x, z),
@@ -177,7 +179,8 @@ export function createCore(parts: BattleParts): BattleCore {
         snapObjects({
           buildings: indoors.all(),
           breakables: parts.targets,
-          pickups: scenery.remaining(),
+          pickups: scenery.uncollected(),
+          heldAt: (id) => scenery.heldAt(id),
           height: (x, z) => query.height(x, z)
         })
     },

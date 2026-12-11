@@ -24,10 +24,16 @@ import {
   SURFACE_SOUNDS
 } from '../../src/renderer/src/audio/battle'
 import { DEFAULT_ARM } from '../../src/lib/game/footsteps'
+import { parsePog } from '../../src/lib/formats/pog'
+import { boxOf } from '../../src/lib/game/obstacles'
+import { SKILL } from '../../src/lib/game/skills'
 import {
   beginTurn,
+  chooseSkill,
+  cutTurnBeat,
   debugState,
   hold,
+  hud,
   press,
   release,
   releaseAll,
@@ -390,6 +396,71 @@ test('R1 a thrown grenade is heard as the pig: its line, a grunt, its steps — 
   expect(slice.indexOf(BATTLE_SOUNDS.exert.sound)).toBeLessThan(slice.findIndex((sound) => sound.startsWith('FT_')))
   // …and the grenade leaves the hand with no report of its own.
   expect(slice.filter((sound) => sound.startsWith('L_')), 'a report').toEqual([])
+
+  expect(app.errors()).toEqual([])
+})
+
+test('#250 going into the shelter snorts, strains and scuffs; coming out snorts and strains at once', async ({ app }) => {
+  // exe: anim/moment-sounds.md § Going in and coming out — the door arms play
+  // nothing; clip 7's rows do: event 16 P_SNORT2 at frame 4, event 22 P_EXERT at
+  // 13, event 43 the coin-flip fart at 24, event 3 the scuff at 44. Coming out
+  // the cursor is written to 1950 (0x46A1F9) and the pump fires one row a frame
+  // (0x473467..0x473498): the snort and the effort on the first two frames out.
+  const { page } = app
+  await openBattle(page)
+  await expect(page.locator('#battle')).toBeVisible()
+  const heard = (): Promise<string[]> => page.evaluate(() => window.pow!.debug!.sounds())
+  const shelter = (): Promise<{ inside: number | null; doorway: number | null }> =>
+    page.evaluate(() => window.pow!.debug!.shelter())
+  /** What the pig itself made since `from`: the turn's own grunt left out, as it
+   * lands wherever the handover falls. */
+  const since = async (from: number): Promise<string[]> =>
+    (await heard()).slice(from).filter((sound) => sound !== BATTLE_SOUNDS.ready.sound)
+  const snort = BATTLE_SOUNDS.doorSnort.sound
+  const exert = BATTLE_SOUNDS.exert.sound
+
+  // Against the CAMP SHELTER's long face, facing its middle (e2e/002/shelter.spec.ts).
+  const camp = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.POG')))
+  const record = camp.find((one) => one.name.toUpperCase() === 'SHELTER')
+  if (record === undefined) throw new Error('CAMP has no SHELTER')
+  const box = boxOf(record)
+  const x = box.x + Math.cos(box.turn) * (box.halfX + 40)
+  const z = box.z - Math.sin(box.turn) * (box.halfX + 40)
+  await warp(page, x, z, Math.atan2(box.x - x, box.z - z))
+  await expect.poll(async () => (await heard()).includes(BATTLE_SOUNDS.ready.sound)).toBe(true)
+  await expect.poll(async () => (await shelter()).doorway, { timeout: 4000 }).not.toBeNull()
+
+  // IN: the snort, then the effort, then the scuff — 54 frames, two seconds.
+  const beforeIn = (await heard()).length
+  await tap(page, 'enter')
+  await expect.poll(async () => (await shelter()).inside, { timeout: 6000 }).not.toBeNull()
+  const goingIn = await since(beforeIn)
+  expect(goingIn.filter((sound) => sound === snort || sound === exert), 'the snort and the effort').toEqual([
+    snort,
+    exert
+  ])
+  const scuff = goingIn.findIndex((sound) => sound.startsWith('FT_'))
+  expect(scuff, 'the scuff at frame 44').toBeGreaterThan(goingIn.indexOf(exert))
+
+  // The turn skipped from inside, and back to the same pig: CAMP fields one.
+  const turn = (await hud(page)).turn
+  expect(await chooseSkill(page, SKILL.SKIP_TURN)).toBe(true)
+  await press(page, 'fire')
+  await release(page, 'fire')
+  await expect.poll(async () => (await hud(page)).turn, { timeout: 6000 }).toBeGreaterThan(turn)
+  await cutTurnBeat(page)
+
+  // OUT: the snort and the effort come first, before any scuff or landing.
+  const beforeOut = (await heard()).length
+  await tap(page, 'enter')
+  await expect.poll(async () => (await shelter()).inside, { timeout: 4000 }).toBeNull()
+  await expect
+    .poll(async () => (await since(beforeOut)).filter((sound) => sound === snort || sound === exert), {
+      message: 'the snort and the effort coming out'
+    })
+    .toEqual([snort, exert])
+  const comingOut = await since(beforeOut)
+  expect(comingOut.slice(0, 2), 'on the first frames out, ahead of anything else').toEqual([snort, exert])
 
   expect(app.errors()).toEqual([])
 })

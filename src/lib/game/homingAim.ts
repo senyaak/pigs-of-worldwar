@@ -63,7 +63,8 @@ export interface HomingAimWorld {
   /** Every pig on the field: what the target snaps onto first (0x497B40). */
   pigs(): readonly Pig[]
   /** …and with no pig in reach, the vehicles, buildings, breakable props and
-   * pickups, each by its own position (0x497D67, lib/game/snapObjects.ts). */
+   * pickups, each by its own position, in the order the exe made them
+   * (0x497D67, 0x497E23, lib/game/snapObjects.ts). */
   things(): readonly Point[]
 }
 
