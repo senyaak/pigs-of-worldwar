@@ -35,6 +35,7 @@ import { skinOf } from '../../../lib/game/nations'
 import type { Random } from '../../../lib/game/random'
 import type { PigShot } from '../../../lib/game/snapshot'
 import type { TimImage } from '../api'
+import { modelMap } from './modelMesh'
 import type { Squad } from './squad'
 
 export interface Faces {
@@ -58,20 +59,6 @@ export interface Faces {
 /** No face art in the install: every pig keeps the face its head bakes in. */
 const NOTHING: Faces = { draw: () => {}, hit: () => {}, pin: () => {}, paint: () => {}, dispose: () => {} }
 
-/** The same upload the model's own skins get (three/modelMesh.ts) — the
- * alternates are drop-in replacements at identical sizes, so the UVs hold.
- * Named after its entry, which is what the debug surface reads back. */
-function upload(image: TimImage, name: string): THREE.Texture {
-  const map = new THREE.DataTexture(image.rgba, image.width, image.height, THREE.RGBAFormat)
-  map.name = name
-  map.flipY = false
-  map.magFilter = THREE.NearestFilter
-  map.minFilter = THREE.LinearFilter
-  map.colorSpace = THREE.SRGBColorSpace
-  map.needsUpdate = true
-  return map
-}
-
 /** One pig's face as it stands, and what it last saw of its clip. */
 interface Kept {
   roll: FaceRoll
@@ -85,7 +72,10 @@ export function createFaces(squad: Squad, art: readonly TimImage[], stream: Rand
   const textures = new Map<string, THREE.Texture>()
   for (const name of FACE_FILES) {
     const image = art.find((one) => one.name.toLowerCase().startsWith(name))
-    if (image) textures.set(name, upload(image, name))
+    // The same upload the model's own skins get (three/modelMesh.ts) — the
+    // alternates are drop-in replacements at identical sizes, so the UVs hold.
+    // Named after its entry, which is what the debug surface reads back.
+    if (image) textures.set(name, modelMap(image, name))
   }
   if (textures.size < FACE_FILES.length) {
     for (const texture of textures.values()) texture.dispose()
