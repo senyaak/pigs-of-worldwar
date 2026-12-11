@@ -50,7 +50,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [computer-plan.md](computer-plan.md) — which plan the computer makes: the exe's lister, the price of a shot, a blow, a heal and a crate, the list's order and what follows a plan given up
 - [computer-target.md](computer-target.md) — whom the computer goes for: the exe's picker, its enemy list, the give-up's next target, the kills and damage it reads
 - [computer-walk.md](computer-walk.md) — the computer's path search and walk, the walk to shoot, a blow's and a crate's, the turn's opening and its late drop
-- [debrief.md](debrief.md) — who the debrief lists, the training ground's debrief, the roster's deaths
+- [debrief.md](debrief.md) — who the debrief lists, the training ground's debrief, the roster's deaths, whose turn a kill counts for
 - [doors.md](doors.md) — the four door arms: the glide's window and steps, the way out of a building and of a vehicle
 - [effects.md](effects.md) — an explosion's sprites and puffs, an effect's collider
 - [exe-fixes.md](exe-fixes.md) — the exe's own defects: built as the exe has them, fixed by patches after rc1; the walk's patch already written

@@ -1,5 +1,5 @@
 // WHAT THE BATTLE HANDS BACK when it is put away: the verdict, side 0's fallen
-// and kills by roster slot, and the promotion points picked up.
+// by roster slot, and the promotion points picked up.
 
 import { handling } from '../../../../lib/game/events'
 import type { BattleBus } from '../../../../lib/game/events'
@@ -16,15 +16,12 @@ export const listenRecord = (core: UiCore, bus: BattleBus): void => {
       // **A pig of OURS went down.** Its squad index is its slot in the
       // save's roster — side 0 fields `squad.slice(0, fieldedAt(position))`
       // in roster order — and the ORDER of this list is what `fell` encodes
-      // (lib/game/roster.ts). **And a pig of ours may have done it**: `by`
-      // is the weapon's owner, and an enemy it brought down goes on that
-      // slot's kill tally — the count the squad screen's board prints.
-      killed: ({ pig, by }) => {
+      // (lib/game/roster.ts). The KILLS are not counted here: they are the
+      // engine's scoreboard, read when the battle is put away (./open.ts,
+      // `leave`).
+      killed: ({ pig }) => {
         const one = state.game?.players[0]?.pigs.find((p) => p.id === pig)
         if (one && !state.fallen.includes(one.index)) state.fallen.push(one.index)
-        if (by === undefined || one) return
-        const killer = state.game?.players[0]?.pigs.find((p) => p.id === by)
-        if (killer) state.kills[killer.index] = (state.kills[killer.index] ?? 0) + 1
       },
       promotionPoint: ({ id }) => {
         if (!state.points.includes(id)) state.points.push(id)

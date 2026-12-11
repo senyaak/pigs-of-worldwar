@@ -66,7 +66,7 @@ test('the live medal commands are opcodes 2 and 8, unspent', { tag: '@nodata' },
   const gun = carrier(6, 2, 'BIG_GUN')
   const tent = carrier(7, 14, 'M_TENT1')
   const marker = carrier(MARKER, 8, 'GR_ME')
-  const script = createScript([gun, tent, marker])
+  const script = createScript([gun, tent, marker], false)
   expect(script.live(MEDAL_OPCODES).sort()).toEqual([MARKER, 6])
   // exe: `[obj+0x48] = 0` once the command has run (script/notes.md;
   // 0x4A7CD3 for the arrival) — a finished gun and an arrived pig carry none.

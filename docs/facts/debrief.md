@@ -22,6 +22,17 @@
   "третья иконка не нужна — только сколько битв и сколько убил врагов". The
   board is the original's two counts. `lib/game/roster.ts`,
   `ui/playerScreen.ts`.
+- `[exe]` **A kill counts for the pig whose TURN it is, not the weapon's
+  owner, and only for a victim of another side.** The slot's kills are the
+  battle pig's `+0x1D0`, copied over by the roster writeback
+  (`debrief/notes.md` § The battle → roster writeback, 0x497930), and that
+  byte has one writer, the kill handler, which credits the acting pig
+  `[[game+0x4FC]+0x10]` whoever did the killing (`damage/kill-handler.md`,
+  0x467DB9..0x467DC5, 0x467E11): a mine laid earlier, a charge or a shot that
+  lands next turn counts for whoever is playing when the victim dies, and a
+  victim of that pig's own side is no kill (0x467DCE). The debrief reads the
+  engine's scoreboard (`lib/game/scoreboard.ts`, `killsBySlot` in
+  `lib/game/roster.ts`); `unit/kills.spec.ts`, R1 and R2.
 
 ## The spinning tokens
 

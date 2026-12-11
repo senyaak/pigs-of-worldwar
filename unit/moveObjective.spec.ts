@@ -177,7 +177,7 @@ test('the acting pig entering the drop tile on its feet gets the crate, and the 
   walk(scenery, pig, bay.id, ON_BAY)
   expect(made(heard)).toHaveLength(1)
   // …and in the script itself: the second arrival of one record runs nothing.
-  const script = createScript([bay])
+  const script = createScript([bay], false)
   expect(script.arrive(bay.id, NEXT_TO_BAY.x, NEXT_TO_BAY.z)).toBeNull()
   expect(script.arrive(bay.id, ON_BAY.x, ON_BAY.z)?.name).toBe('CRATE1')
   expect(script.arrive(bay.id, ON_BAY.x, ON_BAY.z)).toBeNull()
