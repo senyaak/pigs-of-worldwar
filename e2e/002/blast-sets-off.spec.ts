@@ -1,6 +1,7 @@
 // PHASE 002 — a blast beside a flying 50 JETPACK or 16 GUIDED MISSILE: the
 // push lands in the frame the blast goes off (frame N), and the pack or the
-// missile goes off in the frame after it (N + 1), never in the same one.
+// missile goes off in the frame after it (N + 1), never in the same one. And
+// a gas cloud let go beside it does the same with no push (#585).
 //
 // Headless on the real map data, engine-headless style: no app, no renderer.
 // unit/missileSetOff.spec.ts pins what a sweep does to one missile between
@@ -229,6 +230,76 @@ for (const rig of RIGS) {
     expect(after[0].at.x).toBeCloseTo(pushed.x + pushed.vx, 6)
     expect(after[0].at.y).toBeCloseTo(pushed.y + pushed.vy, 6)
     expect(after[0].at.z).toBeCloseTo(pushed.z + pushed.vz, 6)
+    expect(rig.now(engine)).toBeNull()
+  })
+}
+
+for (const rig of RIGS) {
+  test(`#585 R1 a gas canister popping beside ${rig.name} sets it off the frame after, with no push`, async () => {
+    // The control, as above: in which steps the flying one takes its frames,
+    // and what it does with no cloud.
+    const control = await launched(rig)
+    const at = rig.now(control.engine)
+    if (at === null) throw new Error(`${rig.name} is gone before the cloud`)
+    const steps: Flight[] = []
+    for (let k = 0; k < 8; k++) {
+      control.engine.update(STEP_SECONDS)
+      const now = rig.now(control.engine)
+      if (now === null) throw new Error(`${rig.name} went off on its own`)
+      steps.push(now)
+    }
+    const moved = (k: number): boolean => {
+      const was = k === 0 ? at : steps[k - 1]
+      return steps[k].x !== was.x || steps[k].y !== was.y || steps[k].z !== was.z
+    }
+    const n = [1, 2, 3].find(moved)
+    if (n === undefined) throw new Error(`${rig.name} took no frame in three steps`)
+    const next = [n + 1, n + 2, n + 3].find(moved)
+    if (next === undefined) throw new Error(`${rig.name} took no frame after its frame N`)
+
+    const built = await launched(rig)
+    const { engine, heard } = built
+    expect(rig.now(engine), 'the two battles do not step alike').toEqual(at)
+    for (let k = 0; k < n; k++) {
+      expect(stepHeard(built)).toHaveLength(0)
+      expect(rig.now(engine)).toEqual(steps[k])
+    }
+    // A POISON canister 300 across from it, level, with no speed, whose fuse
+    // runs out in the next step: its pop lets one last cloud go there.
+    // exe: weapons/gas.md § The stream — the pop is one more 0x5E off the
+    // canister's own row, radius 512, and no blast (0x432d83).
+    const from = steps[n - 1]
+    const lob = engine.grenades.drop(SKILL.POISON_GAS, { x: from.x - 300, y: from.y, z: from.z }, 0, 0, 0)
+    if (lob === null) throw new Error('no canister to drop')
+    lob.fuse = STEP_SECONDS / 2
+
+    // Frame N: the cloud goes; the flying one takes its own frame exactly as
+    // with no cloud, and is not pushed: a gas phantom's push gate is shut
+    // (weapons/projectile-contacts.md § Meeting a blast; `[ph+0x51]` 0,
+    // 0x40A30E).
+    const puffs = heard.length
+    const frameN = stepHeard(built)
+    expect(frameN.filter((event) => event.effect === rig.effect), `${rig.name} went off in frame N`).toHaveLength(0)
+    const clouds = heard.slice(puffs).flatMap((event) => (event.kind === 'gasPuffed' ? [event] : []))
+    expect(clouds, 'the canister let no cloud go in frame N').toHaveLength(1)
+    expect(clouds[0].radius).toBe(512)
+    expect(rig.now(engine)).toEqual(steps[n])
+
+    // Frame N + 1: the pump delivers the cloud's contact, state 6 (0x4A8955;
+    // 0x4383F6 → 0x43845C for the pack, 0x438481 for the missile), and it
+    // bursts one frame along its own velocity.
+    for (let k = n + 1; k < next; k++) {
+      expect(
+        stepHeard(built).filter((event) => event.effect === rig.effect),
+        `${rig.name} went off between its frames`
+      ).toHaveLength(0)
+    }
+    const own = steps[n]
+    const after = stepHeard(built).filter((event) => event.effect === rig.effect)
+    expect(after, `${rig.name} did not go off in frame N + 1`).toHaveLength(1)
+    expect(after[0].at.x).toBeCloseTo(own.x + own.vx, 6)
+    expect(after[0].at.y).toBeCloseTo(own.y + own.vy, 6)
+    expect(after[0].at.z).toBeCloseTo(own.z + own.vz, 6)
     expect(rig.now(engine)).toBeNull()
   })
 }
