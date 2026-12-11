@@ -74,7 +74,9 @@
   gated on the same truncated speed, and over it plays P_LAND1 at volume 90
   (0x4aa08f) before it charges the flat four points (0x4aa0a4); the ladder
   above runs after it. At 200 or under the arm does nothing at all, so a soft
-  landing has only the ladder's thud.
+  landing has only the ladder's thud. On an object's top the gate is **250**
+  and the price five points, 635/128: the object hit calls the same arm with
+  0xfa (0x47770b, 0x477713), so it charges only from a whole 251.
 - `[exe]` **A pig a blast throws spins about its own axis**
   (`movement/flight-spin.md`, `lib/game/spin.ts`). `[play]`: "Летящая свинья
   вроде ещё крутится вокруг своей оси." The blast's sweep gives the pig a spin

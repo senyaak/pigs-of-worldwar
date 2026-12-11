@@ -15,16 +15,17 @@
 // (threshold 250). Read to its ret: the impact speed — `[hit+0x14]`, the full
 // length of the relative velocity per frame — is only the GATE; the damage is
 // FLAT, `threshold/50` points (200·1/50 = 4, snapped to 508/128ths by a
-// divide-through-127 dance), kind 4, with sound 0x47 — 71, P_LAND1, at volume
-// 90 — played ahead of it (`slammed`; audio/battle.ts). Water tiles and
-// a handful of object types are skipped at the call sites. So: a qualifying
-// contact costs four points, a soft one nothing, and a chain of hard bounces
-// is charged per bounce.
+// divide-through-127 dance; 250·1/50 = 5, to 635/128ths), kind 4, with sound
+// 0x47 — 71, P_LAND1, at volume 90 — played ahead of it (`slammed`;
+// audio/battle.ts). Water tiles and a handful of object types are skipped at
+// the call sites. So: a qualifying contact costs four points on the ground and
+// five on an object's top, a soft one nothing, and a chain of hard bounces is
+// charged per bounce.
 //
-// The remake folds the object case into the landscape's (one gate of 200 —
-// the 250 object threshold is noted and not built; a roof landing here is
-// rare and reads the same). The full read is `movement/falling.md` in the
-// disasm repo.
+// Both call sites are built: a contact on a roof (`onObject`, a map object's
+// top — never a projectile, an effect or an animal, the object types the
+// object site skips) takes the object's gate and price. The full read is
+// `movement/falling.md` in the disasm repo.
 //
 // Pure: a pig, a locomotion state, an emit.
 
@@ -58,6 +59,20 @@ export const FALL_GATE = fromExeSpeed(0xc8 + 1)
 export const FALL_POINTS = 508 / 128
 
 /**
+ * The OBJECT hit's gate: the same arm, called with `push 0xfa` (0x47770b) from
+ * the object hit (0x477713), so a landing on an object's top costs anything
+ * only from a whole 251 a frame — the truncation is the arm's, not the site's.
+ */
+export const OBJECT_FALL_GATE = fromExeSpeed(0xfa + 1)
+
+/**
+ * …and its price: `(250 · 1 / 50) << 7` is 640, and the arm's
+ * divide-through-127 (0x4aa053..0x4aa079) leaves 5 · 127 = 635 of 128ths —
+ * 4.96 points, kind 4.
+ */
+export const OBJECT_FALL_POINTS = 635 / 128
+
+/**
  * Take the landing recorded on `state` (lib/game/locomotion.ts `fly` writes
  * one per ground contact) and charge it if it qualifies: a FLYING body,
  * arriving harder than the gate. Clears the record either way, so a caller
@@ -86,12 +101,21 @@ export function chargeLanding(
     answerPlain(pig, landed, emit)
     return
   }
-  chargeFall(pig, landed.speed, training, emit)
+  chargeFall(pig, landed, training, emit)
   answerLanding(pig, state, landed, emit)
 }
 
-function chargeFall(pig: Pig, speed: number, training: boolean, emit: Emit): void {
-  if (speed < FALL_GATE) return
+function chargeFall(
+  pig: Pig,
+  landed: NonNullable<LocomotionState['impact']>,
+  training: boolean,
+  emit: Emit
+): void {
+  // Which call site: the landscape hit passes 0xc8 (0x47727a), the object hit
+  // 0xfa (0x47770b); the arm's gate and price are both its argument's.
+  const gate = landed.onObject ? OBJECT_FALL_GATE : FALL_GATE
+  const points = landed.onObject ? OBJECT_FALL_POINTS : FALL_POINTS
+  if (landed.speed < gate) return
   // The arm's own noise comes first, P_LAND1 (0x4aa08f): behind the gate, and
   // ahead of both the test of what the body is (0x4aa094) and the TakeDamage
   // call, so the arm asks nothing about the body's life before it sounds.
@@ -100,13 +124,14 @@ function chargeFall(pig: Pig, speed: number, training: boolean, emit: Emit): voi
   // the exe's own arm goes through TakeDamage, which a dead pig's death path
   // has already run.
   if (isDead(pig)) return
-  const outcome = hurtPig(pig, FALL_POINTS, training, emit)
+  const outcome = hurtPig(pig, points, training, emit)
   emit({
     kind: 'damaged',
     at: { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z },
-    amount: Math.round(FALL_POINTS),
+    amount: Math.round(points),
     pig: pig.id
   })
-  // Kind 4 is gib-capable in the exe, and four points never reach the line.
+  // Kind 4 is gib-capable in the exe, and four or five points never reach the
+  // line.
   if (outcome === 'died') emit({ kind: 'killed', pig: pig.id })
 }
