@@ -22,6 +22,7 @@ import type { AiFacts, AiOracles } from './ai'
 import type { MapObject } from '../formats/pog'
 import { GRID_OFFSET, buildGrid } from './searchGrid'
 import { cellsOf, tileOf } from './mapCells'
+import type { MapCells } from './mapCells'
 import { createPathObject } from './pathSearch'
 import { boundsFor } from './walkPatch'
 import type { PathObject } from './pathSearch'
@@ -68,7 +69,7 @@ const MINE_BIT = 0x40
  * **The tile flags as the battle has left them** — the file's, with the mine
  * bit of every tile `Map::SetMine` has written since put as it now stands
  * (`ai/path-search.md` § A mine that has gone off: the grid reads the live
- * byte, 0x461F5A..0x461F80).
+ * byte, 0x461F5A..0x461F80, and so do the walk choosers, `oraclesFor`).
  */
 export function liveFlags(
   flags: (tx: number, tz: number) => number,
@@ -165,7 +166,13 @@ export function oraclesFor(
   clock: SearchClock
 ): AiOracles {
   let paths: PathObject | null = null
-  const cells = cellsOf(ground.query)
+  // The choosers read the same live flag byte the grid does: every one of
+  // them reads `[[0x537FA0]+0x14] + 0x13B0E` (the lob's spot 0x449CDD, the
+  // high ground 0x447380 and 0x44752E, the shot's line 0x44876C, the step
+  // back 0x44AA7F), the byte `Map::SetMine` clears when a mine goes off
+  // (`ai/path-search.md` § A mine that has gone off, 0x4A6F82).
+  const map = cellsOf(ground.query)
+  const cells: MapCells = { ...map, flags: liveFlags(map.flags, facts.pathField.mines) }
   return {
     roll,
     wet: (x, z) => swimAtOn(ground, x, z),
