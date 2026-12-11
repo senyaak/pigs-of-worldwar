@@ -181,3 +181,59 @@ test('R4 a blast that breaks the BOG says so on its `broke`', { tag: '@nodata' }
     { target: 1, bog: true }
   ])
 })
+
+// ——— #250 the doorway's clip 7 ———
+
+/** Every sound the event asks for, with `Math.random` held at `at`. */
+const heardAt = (event: BattleEvent, at: number): Heard[] => {
+  const random = Math.random
+  Math.random = () => at
+  try {
+    return heard(event)
+  } finally {
+    Math.random = random
+  }
+}
+
+test('#250 R1 the doorway snorts P_SNORT2 at volume 40..55, pitch 90..121', { tag: '@nodata' }, () => {
+  const snort: BattleEvent = { kind: 'snorted', pig: 1, at: AT }
+  // exe: anim/moment-sounds.md § Going in and coming out, 0x473999 → 0x473DEB..0x473E49 —
+  // Sound::Play(0x58 P_SNORT2, 0x28 + (rand & 0xF), 0x5A + (rand & 0x1F))
+  const low = heardAt(snort, 0.9999)
+  const high = heardAt(snort, 0)
+  expect(low.map(({ name }) => name)).toEqual(['P_SNORT2'])
+  expect(low[0].gain).toBeCloseTo(0.4, 6)
+  expect(low[0].rate).toBeCloseTo(1.21, 6)
+  expect(high[0].gain).toBeCloseTo(0.55, 6)
+  expect(high[0].rate).toBeCloseTo(0.9, 6)
+})
+
+test('#250 R1 the effort is P_EXERT at the same 40..55, 90..121', { tag: '@nodata' }, () => {
+  // exe: 0x473C0A — Sound::Play(61 P_EXERT, 0x28 + (rand & 0xF), 0x5A + (rand & 0x1F))
+  const low = heardAt({ kind: 'exerted', pig: 1, at: AT }, 0.9999)
+  expect(low.map(({ name }) => name)).toEqual(['P_EXERT'])
+  expect(low[0].gain).toBeCloseTo(0.4, 6)
+  expect(low[0].rate).toBeCloseTo(1.21, 6)
+})
+
+test('#250 R1 the coin-flip fart: nothing half the time, else P_FART1..3 at 50..65, 100..115', { tag: '@nodata' }, () => {
+  const strain: BattleEvent = { kind: 'strained', pig: 1 }
+  // exe: anim/audio-events.md id 43, 0x474432..0x474439 — `rand & 1` set leaves the arm
+  expect(heardAt(strain, 0.25)).toEqual([])
+  // exe: 0x474466..0x474497 — Sound::Play(0x3E + rand % 3, 0x32 + (rand & 0xF), 0x64 + (rand & 0xF))
+  const loud = heardAt(strain, 0.9999)
+  expect(loud.map(({ name }) => name)).toEqual(['P_FART3'])
+  expect(loud[0].gain).toBeCloseTo(0.5, 6)
+  expect(loud[0].rate).toBeCloseTo(1.15, 6)
+  const random = Math.random
+  const rolls = [0.75, 0, 0, 0]
+  Math.random = () => rolls.shift() ?? 0
+  try {
+    const first = heard(strain)
+    expect(first.map(({ name }) => name)).toEqual(['P_FART1'])
+    expect(first[0].gain).toBeCloseTo(0.65, 6)
+    expect(first[0].rate).toBeCloseTo(1, 6)
+  } finally {
+    Math.random = random
+  }
+})

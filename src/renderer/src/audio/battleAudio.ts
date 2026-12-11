@@ -368,6 +368,9 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // A pig heaving into a throw grunts: clip 19's event 22 (0x473C0A,
       // lib/game/heave.ts). The grenade itself leaves with no report.
       exerted: () => playCue(bank(), BATTLE_SOUNDS.exert),
+      // …and a pig going through a door snorts first: clip 7's event 16
+      // (0x473999, lib/game/doorRows.ts).
+      snorted: () => playCue(bank(), BATTLE_SOUNDS.doorSnort),
       // A bush that sneezes is a pig hidden in it (lib/game/idlePick.ts).
       bushSneezed: () => playCue(bank(), BATTLE_SOUNDS.bushSneeze),
       // The pocket picked: the thief sniggers — the exe's own rand%3 over
@@ -388,9 +391,10 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // …and the tiptoe clip's own keyframe: the innocent whistle, P_WHIST1
       // at phase 640 (lib/game/pickpocket.ts).
       whistled: () => playCue(bank(), BATTLE_SOUNDS.whistle),
-      // The disguise gesture's strain: the exe's own coin flip — half the
-      // plays are silent, the other half one of the three farts
-      // (audio/battle.ts; the flip is presentation, like the laugh's roll).
+      // Key-frame event 43, the disguise's strain and the doorway's: the exe's
+      // own coin flip — half the plays are silent, the other half one of the
+      // three farts, `rand % 3` (0x474432; audio/battle.ts; the flip is
+      // presentation, like the laugh's roll).
       strained: () => {
         if (Math.random() < 0.5) return
         const farts = [BATTLE_SOUNDS.fart1, BATTLE_SOUNDS.fart2, BATTLE_SOUNDS.fart3]

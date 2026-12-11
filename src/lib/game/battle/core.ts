@@ -24,6 +24,7 @@ import { createGruntBrain } from '../grunt'
 import { createHomingAim } from '../homingAim'
 import { TargetPress } from '../targeting'
 import type { HomingAim } from '../homingAim'
+import { mayAct } from '../mayAct'
 import { mountArmed } from '../mounts'
 import { mountCentre } from '../mountCentre'
 import { walkSpeed } from '../movement'
@@ -52,6 +53,7 @@ import { outByDeath } from './bodies'
 import { askDoor } from './doors'
 import { createState } from './state'
 import type { BattleState } from './state'
+import { committed } from './waits'
 
 export interface BattleCore extends BattleParts {
   /** The bus's emitter (`BattleParts.bus`). */
@@ -166,7 +168,9 @@ export function createCore(parts: BattleParts): BattleCore {
   )
   /** 34 HOMING MISSILE's view and target. What its target snaps onto with no
    * pig in reach: the buildings and vehicles, the breakable props still
-   * standing and the pickups on the ground (0x497D67, lib/game/snapObjects.ts). */
+   * standing and the pickups not yet collected, a held-back one at its
+   * record's spot, in the exe's creation order (0x497D67,
+   * lib/game/snapObjects.ts). */
   const homingAim = createHomingAim(
     {
       height: (x, z) => query.height(x, z),
@@ -175,7 +179,8 @@ export function createCore(parts: BattleParts): BattleCore {
         snapObjects({
           buildings: indoors.all(),
           breakables: parts.targets,
-          pickups: scenery.remaining(),
+          pickups: scenery.uncollected(),
+          heldAt: (id) => scenery.heldAt(id),
           height: (x, z) => query.height(x, z)
         })
     },
@@ -333,6 +338,23 @@ export function createCore(parts: BattleParts): BattleCore {
       return { heading, aim }
     },
     holding: () => game.currentPig.holding,
+    // `Pig::MayAct` as the computer's fire asks it (lib/game/mayAct.ts;
+    // `ai/fire.md` § 3, 0x448CF4): the draw on foot is the clip the hands
+    // started when the skill in hand changed (lib/game/battle/hands.ts).
+    // `core` is built below and only asked inside a step.
+    mayAct() {
+      const pig = game.currentPig
+      return mayAct({
+        holding: pig.holding,
+        airborne: state.loco.airborne !== null,
+        gettingUp: state.loco.getUp > 0,
+        packOn: jetpack.worn(pig),
+        drawing: state.readying > 0 && indoors.inside(pig) === null,
+        soaked: core.drowning.soaked(pig) > 0,
+        committed: committed(core),
+        charging: attack.charging()
+      })
+    },
     gauge: () => attack.gauge(game.currentPig.holding),
     intent(walk, turn) {
       intent.walk = walk

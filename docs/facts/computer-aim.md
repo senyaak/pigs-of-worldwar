@@ -241,6 +241,20 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   (0x4443FD), so the second is waited once a decision; a fire given again in
   the same decision does not wait (`wait` on the order). While FIRE is held
   it is skipped (0x448D01).
+- `[exe]` **Not while it may not act.** With the weapon in hand and
+  `Pig::MayAct` false, the wait and the pitch are skipped (0x448CF4 →
+  0x448DDA): no stamp is set, and the room test and the gauge answer 0, the
+  step back, a re-aim or a release; FIRE itself is asked of `Pig::MayAct`
+  again and refused answers 0 (0x448E97 → 0x448EB6; `ai/fire.md` § 3). On
+  foot the draw holds it from the take to the clip's end
+  (`weapons/fire/may-act.md`, 0x467A67..0x467A7C, 0x467A92..0x467AA2), so
+  the second is counted from the end of the draw and nothing is pressed
+  inside it. `lib/game/mayAct.ts` answers the gate from what the engine
+  keeps — the hand, the air, the get-up, 50's pack, the draw clip on foot,
+  the water, a blow committed — and a filling gauge holds nothing, since no
+  test reads it and the shot pending rises at `Pig::Fire`, after the release
+  (0x469374). The brain's own `mayAct` fact (`lib/game/ai.ts`) is narrower:
+  it has no draw, water or pack test.
 - `[exe]` **Then the pitch**: the aim keys while it is more than 16 off
   (0x448D99), on the engine's own accumulator, 2 up to 32 a frame
   (`lib/game/aim.ts`), and one exact analogue step 6..16 off
@@ -281,10 +295,11 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   and the hands read it once theirs, one step apart at most, so every reading
   is the last one plus 80.
 - `[gap]` **Not built in the fire**: the swim to the shore
-  (0x448AB2..0x448AFF; the brain's own shore rung stands in) and
-  `Pig::MayAct` false skipping the wait and the pitch (0x448CF4; the seat
-  drives only a pig in control). The rest of
-  [#574](https://github.com/senyaak/pigs-of-worldwar/issues/574).
+  (0x448AB2..0x448AFF; the brain's own shore rung stands in). It sends the
+  acting pig ashore with `Pig::MakeForShore` mid-turn, which the computer's
+  turn does not build yet
+  ([#1002](https://github.com/senyaak/pigs-of-worldwar/issues/1002)). The
+  rest of [#574](https://github.com/senyaak/pigs-of-worldwar/issues/574).
 
 ## Not built
 

@@ -188,6 +188,15 @@ expires.**
   themselves: the cold start, the warm start, the fullscreen launch, Exit,
   closing the window, and the `--game-dir` CLI. Everything else was flashing
   a window up and killing it just to reach a menu.
+- **Every launch skips the game's own cold start** — InfoLogo, Sheff,
+  `bruno1` and FMV 01, more than two minutes before the menu
+  ([facts/films.md](facts/films.md)). `launchApp` sets `POW_COLD_START=0`
+  the way it sets `POW_MUTE=1`, so a launch lands where it did before the
+  chain was built, and a fabricated install, which has no films, reports
+  nothing about them. The one spec about the chain,
+  `e2e/001/coldStart.spec.ts`, launches with `coldStart: true` and leaves it
+  the player's way, through the controller: a bound control, and ESC as the
+  two things it is, `skipRest` and a bound control.
 
   Playwright groups the specs sharing a worker fixture, so they no longer run
   strictly in phase order. Nothing depends on that beyond `PHASE_ENV` having

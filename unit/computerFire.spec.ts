@@ -47,6 +47,9 @@ interface BenchOptions {
   stuck?: boolean
   /** The map's cells: open, dry, flat unless a test says otherwise. */
   cells?: MapCells
+  /** How many exe frames the draw runs after a take, `Pig::MayAct` false
+   * through it (exe: weapons/fire/may-act.md, 0x467A92..0x467AA2). */
+  draw?: number
 }
 
 /** A backward step, the request clamped to −32: 26 a frame for a grunt
@@ -71,6 +74,8 @@ function bench(options: BenchOptions) {
   let nudge = 0
   const fires: { held: boolean; pressed: boolean }[] = []
   const holds: number[] = []
+  /** Exe frames of the draw still to run. */
+  let drawing = 0
 
   const actuator = createActuator({
     at: () => ({ ...pig }),
@@ -80,6 +85,9 @@ function bench(options: BenchOptions) {
     aim: () => aim,
     barrel: () => null,
     holding: () => holding,
+    // An empty hand and the draw (exe: weapons/fire/may-act.md, 0x467A49,
+    // 0x467A92..0x467AA2).
+    mayAct: () => holding !== null && drawing === 0,
     gauge: () => (gauge !== null ? gauge / GAUGE_FULL : options.gauge === true ? 0 : null),
     intent(walking, share) {
       walk = walking
@@ -102,6 +110,7 @@ function bench(options: BenchOptions) {
     hold(skill) {
       holds.push(skill ?? -1)
       holding = skill
+      drawing = options.draw ?? 0
     },
     door() {},
     doorNamed: () => false,
@@ -110,7 +119,10 @@ function bench(options: BenchOptions) {
 
   /** One engine step: the hands write, then the toy pig answers. */
   const tick = (): void => {
+    // The draw runs down a frame at a time from the frame after the take.
+    const drew = drawing
     actuator.step(step)
+    if (drew > 0) drawing--
     walks.push(walk)
     if (options.stuck !== true) pig.heading += turn * TURN_SPEED * step
     // BACK: the heading's way round, +z at heading 0 (lib/game/movement.ts).
@@ -228,7 +240,7 @@ const waited = (over: Partial<FireMemory> = {}): FireMemory => ({
 const word = (aim: FireAim, sight: Partial<FireSight>, memory: FireMemory = waited()) =>
   fireStep(
     aim,
-    { yaw: aim.bearing, aim: aim.pitch, holding: aim.skill, gauge: 0, frame: 0, pigYaw: aim.bearing, near: false, ...sight },
+    { yaw: aim.bearing, aim: aim.pitch, holding: aim.skill, gauge: 0, frame: 0, pigYaw: aim.bearing, near: false, mayAct: true, ...sight },
     memory
   )
 
@@ -465,6 +477,7 @@ test('#574 R4: at the engine’s 60 steps a second the shot still leaves on the 
       aim: () => 0x200,
       barrel: () => null,
       holding: () => SKILL.GRENADE,
+      mayAct: () => true,
       gauge: () => (gauge === null ? null : gaugeFraction(gauge)),
       intent() {},
       aimStep() {},
@@ -532,4 +545,66 @@ test('#574 R4: a charge of 0x4F or less is never pressed; an unaimed weapon is, 
   gun.run(shoot({ ...RIFLE, charge: 0 }))
   expect(gun.actuator.outcome()).toBe('done')
   expect(gun.fires.map((one) => one.pressed)).toEqual([true, false])
+})
+
+// ——— Pig::MayAct false: the wait and the pitch skipped, no FIRE ———
+
+test('#574: with the weapon in hand and Pig::MayAct false, no stamp, no pitch and no FIRE', { tag: '@nodata' }, () => {
+  // exe: ai/fire.md § 3 — Pig::MayAct false at 0x448CF4 jumps to 0x448DDA,
+  // past the stamp (0x448D01..0x448D3A) and the pitch (0x448D3D..0x448DD7);
+  // at the press it is asked again and false answers 0 with the FIRE byte
+  // left alone (0x448E97..0x448E9E → 0x448EB6).
+  const fresh = waited({ stamp: null })
+  expect(word({ ...GRENADE, pitch: 300 }, { aim: 0, frame: 7, mayAct: false }, fresh)).toEqual({ kind: 'wait' })
+  expect(fresh.stamp, 'the stamp is not set').toBeNull()
+  expect(fresh.held).toBe(false)
+  // An unaimed weapon is not pressed either, whatever its charge (0x448E54 →
+  // 0x448E94).
+  expect(word(RIFLE, { mayAct: false })).toEqual({ kind: 'wait' })
+  // FIRE held: the byte stays set, so the next frame skips the wait too.
+  const held = waited({ held: true })
+  expect(word(GRENADE, { gauge: 0x100, mayAct: false }, held)).toEqual({ kind: 'wait' })
+  expect(held.held).toBe(true)
+  // Once it may act the stamp is set on that frame (0x448D1A).
+  expect(word(GRENADE, { frame: 9 }, fresh)).toEqual({ kind: 'wait' })
+  expect(fresh.stamp).toBe(9)
+})
+
+test('#574: with Pig::MayAct false the step back and the release still run, the bearing and the weapon first', { tag: '@nodata' }, () => {
+  // exe: ai/fire.md § 3 — the false branch goes on to the room test and the
+  // gauge (0x448DDA..0x448E91): 0, the step back, a re-aim or a release.
+  const memory = waited()
+  expect(word(RIFLE, { near: true, mayAct: false }, memory)).toEqual({ kind: 'back' })
+  expect(word(RIFLE, { near: false, mayAct: false }, memory)).toEqual({ kind: 'reaim' })
+  // A charge of 0x4F or less is let go and counted (0x448E44..0x448E91).
+  expect(word({ ...GRENADE, charge: 0x4f }, { mayAct: false })).toEqual({ kind: 'release' })
+  // …and the gauge within 0x4F of the charge, FIRE held.
+  const held = waited({ held: true })
+  expect(word({ ...GRENADE, charge: 0x6e0 }, { gauge: 0x6e0, mayAct: false }, held)).toEqual({ kind: 'release' })
+  expect(held.held).toBe(false)
+  // The bearing (0x448B15..0x448CA0) and the request (0x448CC8) come before
+  // the test at 0x448CF4.
+  expect(word(RIFLE, { yaw: 1024 + 100, mayAct: false })).toEqual({ kind: 'turn', bit: TurnBit.Right })
+  expect(word(RIFLE, { holding: null, mayAct: false })).toEqual({ kind: 'take', skill: SKILL.RIFLE })
+})
+
+test('#574: the second is counted from the end of the draw, and nothing is pressed inside it', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/may-act.md — Pig::MayAct is false from the draw's start
+  // to its end on foot (0x467A67..0x467A7C, 0x467A92..0x467AA2), so the fire
+  // stamps the second on the first frame after it (ai/fire.md § 3, 0x448CF4,
+  // 0x448D0B..0x448D3A). A draw of 10 frames: the take, ten frames refused,
+  // the stamp and 24 more, then the aim.
+  const DRAW = 10
+  const b = bench({ yaw: 1024, draw: DRAW })
+  const frames = b.run(shoot({ ...GRENADE, pitch: 300 }, true))
+  const taken = frames.findIndex((frame) => frame.holding === SKILL.GRENADE)
+  const aimed = frames.findIndex((frame) => frame.aim !== 0)
+  expect(aimed - taken).toBe(DRAW + 1 + 25)
+  // A decision whose second is spent presses as soon as the draw is over,
+  // never inside it (0x448E97).
+  const gun = bench({ yaw: 1024, draw: DRAW })
+  const shots = gun.run(shoot(RIFLE))
+  expect(gun.fires.map((one) => one.pressed)).toEqual([true, false])
+  const pressedAt = shots.length - 2
+  expect(pressedAt, 'the take, then the draw').toBe(1 + DRAW)
 })
