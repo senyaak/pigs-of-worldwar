@@ -159,7 +159,10 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
     if (row.gas === undefined) return
     const cloud = row.gas
     const at = { x: shot.x, y: shot.y, z: shot.z }
-    emit({ kind: 'gasPuffed', at, cloud })
+    // …with the phantom it sweeps with, the row's radius and force
+    // (`0x487AD0`'s fourth and sixth arguments), which is what reaches a
+    // projectile in flight (lib/game/flightSweeps.ts).
+    emit({ kind: 'gasPuffed', at, cloud, radius: row.blast, force: row.force })
     const paid = serviced.get(shot.id) ?? new Set<number>()
     serviced.set(shot.id, paid)
     const reach = blastRange(row)

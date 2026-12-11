@@ -34,3 +34,10 @@
   one step: near 60 a stutter hardly shows, so the spec's bar is read at the
   display's own rate. `[measured]` `e2e/002/camera-smooth.spec.ts`, and for
   the held runs the same sampler paced to 60 a second (#124)
+- **The world moves once a step, in every beat.** The driver runs the world
+  step once per logic step after the mode machine, whatever the mode but 7, 8
+  and 9 (0x47FBD4), and that step updates every object once (0x4A8930). So
+  the beat after a blow moves the effects, the shots, the lobs, the air drops
+  and the damage numbers at their ordinary speed: the engine's `step` moves
+  them, and no beat moves them again (#281, `unit/beatSingleStep.spec.ts`).
+  `[exe]` `scale/frame-rate.md`, `objects/inside-update.md`

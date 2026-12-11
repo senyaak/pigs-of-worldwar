@@ -95,8 +95,30 @@
   in the air with its feet down — skimming a wall tile — for 250 frames running;
   no blow, no number, and the proving ground crushes too (the arm has no
   training test). The death is the dispatcher's kind 2, the swamp's, at once
-  ([remains.md](remains.md)). `crushed` in `lib/game/locomotion.ts`, the death in
+  ([remains.md](remains.md)). `crushed` in `lib/game/wedge.ts`, the death in
   `lib/game/crush.ts`; pinned in `unit/crush.spec.ts`.
+
+- `[exe]` **The wedge count is a whole number of frames: thrown out on the 26th
+  frame in the wall, never the 25th.** `[pig+0x388]` goes up by one a frame
+  (0x46fe8a) and the eject's test is `cmp eax,19h ; jle` (0x46d8a9), so 25 is
+  not past it and 26 is; the crush's is `cmp eax,0FAh ; jle` (0x46d7a4), so 251.
+  The engine steps a sixtieth and a frame is 2.4 of those steps
+  ([time.md](time.md)): the steps are carried until a whole frame has run, so
+  the 26th frame is the 63rd step, however the sixtieths add up.
+  `movement/walls.md` § Wedged in a wall. `lib/game/wedge.ts`; pinned in
+  `unit/locomotion.spec.ts` (R1 #238).
+
+- `[exe]` **Every pig is on the wedge count, the ones standing about included.**
+  `Pig::UpdateGroundState` (0x46fd50) runs off every pig's own update
+  (0x46cb50), so a pig that is not acting and stands still in a wall is thrown
+  out on its 26th frame there like the acting one (0x46d8a9..0x46d8b9), and
+  crushed past 250 if it stays in the wall with its feet down (0x46d7a4).
+  There is one count per pig: whatever steps the pig keeps it — the acting
+  pig's walk, a flight, a mad pig's legs — and a pig nothing steps is counted by
+  `lib/game/standingWedge.ts`, which goes on from the count it was let go at and
+  hands a pig past 25 to the flights, whose first step throws it out.
+  `movement/walls.md` § Wedged in a wall; pinned in `unit/standingWedge.spec.ts`
+  (R2 #238).
 
 - `[play]` **A hillside is walked DOWN, and only a face past WALK_OFF_GRADE
   (60°) is fallen off — and that number is PLAY'S DIAL.** The first build's

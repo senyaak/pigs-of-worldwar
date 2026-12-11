@@ -43,7 +43,7 @@
 // Pure, game space (Y-DOWN) like the rest of lib/game: up is −y, so the higher of
 // two heights is the SMALLER number.
 
-import { FRAME_SECONDS } from './ballistics'
+import type { WedgeCount } from './wedge'
 import type { Pig } from './game'
 import type { Building } from './indoors'
 import type { LocomotionState } from './locomotion'
@@ -247,8 +247,12 @@ export const EXIT_WEDGE_FRAMES = 0x1a
  *
  * @param blocked whether a pig may not BE at the spot (`TerrainQuery.walkable`).
  */
-export const wedgeOnLeaving = (mount: MountClass, ground: number, y: number, blocked: boolean): number =>
-  stoodOnLeaving(mount, ground, y) && blocked ? EXIT_WEDGE_FRAMES * FRAME_SECONDS : 0
+export const wedgeOnLeaving = (
+  mount: MountClass,
+  ground: number,
+  y: number,
+  blocked: boolean
+): WedgeCount['wedgedFrames'] => (stoodOnLeaving(mount, ground, y) && blocked ? EXIT_WEDGE_FRAMES : 0)
 
 /**
  * One frame of it. Moves the carry along and writes it onto the footing, which

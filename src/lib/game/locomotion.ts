@@ -13,7 +13,7 @@
 //   frames; past 25 the pig update calls `EjectFromWall` (0x46fbd0), which
 //   pushes the pig DOWNHILL and up — and turns only a MAD one (see `eject`); past
 //   250, which only a pig in the air with its feet down can reach, it is
-//   crushed (`crushed`). The elastic wall material only
+//   crushed (lib/game/wedge.ts). The elastic wall material only
 //   ever acts on a FALLING pig — a landing where `Map::IsBlocked` says yes
 //   is refused, so a body in a wall bounces until it is out or ejected.
 //
@@ -21,10 +21,8 @@
 
 import {
   BOUNCE_CUTOFF,
-  CRUSH_SECONDS,
   EJECT_CUTOFF,
   EJECT_PITCH,
-  EJECT_SECONDS,
   FRAME_SECONDS,
   FREE,
   JUMP_COOLDOWN_SECONDS,
@@ -47,6 +45,8 @@ import { GRUNT_WALK_GRANT } from './walkGrant'
 import { halveSpin, spinTurn } from './spin'
 import type { Spin } from './spin'
 import type { WalkGrant } from './walkGrant'
+import { countWedge, crushed, ejectDue, setWedge } from './wedge'
+import type { WedgeCount } from './wedge'
 
 /**
  * Swimming is a CAP, not a fraction of walking: `Pig::Walk`'s water branch
@@ -228,12 +228,6 @@ export const SCRAMBLE_STRIDE = 4
  * ground. A deck holds them off it, and so does the air.
  */
 export const FEET_DOWN = fromExeY(0x20)
-/**
- * The wedge count is a sum of engine steps, and a sum of steps lands a hair
- * either side of a whole number of frames; this keeps "past 250" from firing on
- * the 250th. Far below a step (1/60 s).
- */
-const COUNT_SLACK = 1e-6
 /**
  * Where the air puts the acting pig that passes the line, on either axis: 12256,
  * stilled (0x46D5B8, 0x46D5FB, 0x46D6C9, 0x46D710, each followed by 0x4A9EE0).
@@ -451,7 +445,7 @@ export interface Intent {
   jump: boolean
 }
 
-export interface LocomotionState {
+export interface LocomotionState extends WedgeCount {
   x: number
   z: number
   /** The FEET's game-space height: the ground when settled (plus the swim
@@ -468,9 +462,6 @@ export interface LocomotionState {
    */
   spin: Spin
   airborne: Airborne | null
-  /** How long the pig has been in blocked ground (`Map::IsBlocked` at its
-   * own feet) with its feet down — the original's framesInWall, in seconds. */
-  wedgedSeconds: number
   /** Ground height of the last footing on UNBLOCKED ground — what the
    * step-up allowance is measured from. */
   freeY: number
@@ -697,7 +688,11 @@ export function createLocomotion(
     heading,
     spin: 0,
     airborne: null,
-    wedgedSeconds: 0,
+    // The wedge count (lib/game/wedge.ts): frames in blocked ground
+    // (`Map::IsBlocked` at its own feet) with its feet down, the exe's
+    // `[pig+0x388]`.
+    wedgedFrames: 0,
+    wedgeCarry: 0,
     // Standing on something is open footing, and its top is where the feet are
     // — the step-up allowance is measured from there and not from the ground
     // under the deck, which is the same rule `ground` applies at its tail.
@@ -803,21 +798,16 @@ export function updateLocomotion(
   // `Map::IsBlocked` only while `[pig+0x382]` is 1 (0x46fe0b) and zeroes the
   // count otherwise (0x470149). A pig high in the air is off the clock; one
   // skimming a wall tile is on it.
-  const wedged =
-    !state.goingHome &&
-    feetDown(state, query) &&
-    !query.walkable(state.x, state.z) &&
-    !standing(state, obstruction)
-  if (!wedged) state.wedgedSeconds = 0
-  else {
-    state.wedgedSeconds += delta
+  const wedged = !state.goingHome && wedgedAt(query, obstruction, state.x, state.y, state.z)
+  countWedge(state, wedged, delta)
+  if (wedged) {
     // The pig update's ladder, in its own order (0x46d79e..0x46d8b9): past 250
-    // frames the pig is CRUSHED (`crushed` below; whoever owns the pig kills
+    // frames the pig is CRUSHED (`crushed`, lib/game/wedge.ts; whoever owns the pig kills
     // it, lib/game/crush.ts), and only under that is it thrown out past 25 —
     // and never in the air: the eject is skipped in state 5 (`cmp [esi+2ech],5`
     // at 0x46d8ae), which every flight is. That gate is the one way the count
     // climbs past 25 at all.
-    if (!crushed(state) && state.airborne === null && state.wedgedSeconds >= EJECT_SECONDS) {
+    if (!crushed(state) && state.airborne === null && ejectDue(state)) {
       eject(state, query)
     }
   }
@@ -829,16 +819,14 @@ export function updateLocomotion(
 export const feetDownAt = (query: TerrainQuery, x: number, y: number, z: number): boolean =>
   query.height(x, z) - y < FEET_DOWN
 
-const feetDown = (state: LocomotionState, query: TerrainQuery): boolean => feetDownAt(query, state.x, state.y, state.z)
-
 /**
- * Whether the wedge clock has run past 250 frames — the pig update's
- * `cmp eax,0FAh ; jle` at 0x46d7a4 (`movement/walls.md`). The pig is crushed:
- * this state knows no pig, so it only says so, and the pig's owner kills it
- * (lib/game/crush.ts) — the same split as `impact`.
+ * Whether a pig whose feet are at (x, y, z) is WEDGED: its own point in blocked
+ * ground (`Map::IsBlocked`, 0x46fe8a) with its feet down (`[pig+0x382]`,
+ * 0x46fe0b), and not standing on a walkway or an object over it
+ * (lib/game/obstacles.ts). What the wedge count counts (lib/game/wedge.ts).
  */
-export const crushed = (state: LocomotionState): boolean =>
-  state.wedgedSeconds > CRUSH_SECONDS + COUNT_SLACK
+export const wedgedAt = (query: TerrainQuery, obstruction: Obstruction, x: number, y: number, z: number): boolean =>
+  feetDownAt(query, x, y, z) && !query.walkable(x, z) && !standsOn(obstruction, x, y, z)
 
 /**
  * How long a plain fall stays harmless: the exe's conversion counter — 25
@@ -1441,8 +1429,13 @@ function ground(
  * pig is standing on.
  */
 function standing(state: LocomotionState, obstruction: Obstruction): boolean {
-  const on = obstruction.standOn(state.x, state.z, state.y, 0)
-  return on !== null && Math.abs(on - state.y) < STANDING_ON
+  return standsOn(obstruction, state.x, state.y, state.z)
+}
+
+/** Whether feet at (x, y, z) stand on something of `obstruction`'s. */
+function standsOn(obstruction: Obstruction, x: number, y: number, z: number): boolean {
+  const on = obstruction.standOn(x, z, y, 0)
+  return on !== null && Math.abs(on - y) < STANDING_ON
 }
 
 /**
@@ -1606,8 +1599,8 @@ function eject(state: LocomotionState, query: TerrainQuery): Airborne {
   state.airborne = thrown
   state.clip = ANIM.EJECTED
   // The exe sets framesInWall back to 1, not 0 — the clock keeps running
-  // while the pig is still inside.
-  state.wedgedSeconds = FRAME_SECONDS
+  // while the pig is still inside (0x46fc92).
+  setWedge(state, 1)
   // …and a mad pig, the madness's timer up and released, faces the throw
   // (0x46FC85..0x46FCAB).
   if (state.facesThrow) state.heading = bearing

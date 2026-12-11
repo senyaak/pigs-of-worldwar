@@ -527,6 +527,9 @@ export function createBattle(parts: BattleParts): Battle {
     })
     // …and every MAD pig twitches or runs, the same way (lib/game/madRun.ts).
     parts.madRun.update(delta, { acting: game.currentPig, loco: state.loco })
+    // …and every pig's wedge count, the one nothing else steps included
+    // (lib/game/standingWedge.ts).
+    core.standingWedge.update(delta, { acting: game.currentPig, loco: state.loco })
     // …and every pig's legs on its exertion counter, the same way
     // (lib/game/battle/exertion.ts).
     tireEveryone(core, delta)
