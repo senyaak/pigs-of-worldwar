@@ -24,8 +24,8 @@
 // off-by-one, kept because it is what the game does.
 //
 // Keeps the turn (record +0x1C/+0x1D = 0 — lib/game/spend.ts has 54 in its
-// keep list) and is not a blow (lib/game/battle.ts exempts it from `struck`
-// beside the heal).
+// keep list), and nothing counts a pig's uses of a turn
+// (lib/game/battle/firing.ts).
 
 import { UNLIMITED, amountOf, spend } from './inventory'
 import type { Slot } from './inventory'

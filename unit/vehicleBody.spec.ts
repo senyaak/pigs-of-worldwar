@@ -247,7 +247,7 @@ test.describe('R1 R2 the battle keeps the body leaned as the hull is', () => {
       intent: { walk: 1, turn: 0 },
       emit: () => {},
       training: false,
-      state: { struck: false, spent: false }
+      state: { spent: false }
     } as unknown as BattleCore
     return { core, field, driver }
   }

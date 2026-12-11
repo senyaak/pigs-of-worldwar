@@ -140,4 +140,4 @@
   0x46963A); and the menu's opening asks 0x468B90, which refuses the same
   (`turns/kept-turn.md` § The skill menu opens again, 0x492A29). Such a turn
   ends on the clock or once the pig is out. `fireButton`,
-  `lib/game/battle/firing.ts`; `wet`, `lib/game/battle/view.ts`.
+  `lib/game/battle/firing.ts`; `menuShut`, `lib/game/battle/view.ts`.

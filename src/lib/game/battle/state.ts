@@ -121,17 +121,6 @@ export interface BattleState {
    * raised by a press of FIRE and by the end of a turn, let go at the shot of
    * a skill that keeps the turn, and at the handover. */
   clockHold: ClockHold
-  /**
-   * …and whether a weapon has been used AT ALL this turn.
-   *
-   * **ONE BLOW A TURN.** Play, of the charges: "можно ставить много тнт подряд — а
-   * после первого нельзя использовать оружие." It is the same rule the turn ending
-   * is, seen from the side of the two skills that do NOT end it (lib/game/spend.ts):
-   * a pig gets one use, and a planted charge spends it without handing the turn
-   * over — the four seconds it gives back are for RUNNING, not for a second
-   * charge. SKIP TURN is not a weapon and is never refused.
-   */
-  struck: boolean
   /** Mines laid THIS TURN — the exe's saturating byte at `[game+0x534]`,
    * zeroed every handover (0x48f539): the budget the mine branch below
    * spends. */
@@ -141,7 +130,8 @@ export interface BattleState {
    * by the arm that cuts the turn's clock to the wait (0x494627, beside
    * 0x4945C9..0x4945F7), lowered only at the turn's end (0x49466B,
    * `Game::NextTurn` 0x48F51B; `turns/kept-turn.md` § `[game+0x519]`). The
-   * computer's charge arm stands while it is up (0x44627B,
+   * skill menu does not open while it is up (0x492A36, lib/game/battle/view.ts
+   * `menuShut`), and the computer's charge arm stands (0x44627B,
    * lib/game/chargeArm.ts).
    */
   chargeWait: boolean
@@ -275,7 +265,6 @@ export const createState = (
   doorstep: null,
   spent: false,
   clockHold: ClockHold.Down,
-  struck: false,
   minesLaid: 0,
   chargeWait: false,
   handRow: TURN_ROW,

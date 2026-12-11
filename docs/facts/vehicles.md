@@ -416,9 +416,9 @@ settle frame, the world's edge),
   `Audio/sfxday.srl`).
 - `[exe]` **It costs nothing and keeps the turn**: the spend leaves 62's cell
   alone (0x46982B), and record 62 is one of the thirteen that do not end a turn
-  (`lib/game/spend.ts`). The remake does not count it as the turn's one blow
-  either, the same as the healing hands and the pick-pocket, so a driver can
-  put out one passenger after another.
+  (`lib/game/spend.ts`). Nothing counts a pig's uses of a turn
+  (`turns/kept-turn.md` § FIRE again), so a driver can put out one passenger
+  after another.
 - The remake does not hand the turn over while a passenger is still gliding
   out (`lib/game/battle/waits.ts`, `settling`).
 

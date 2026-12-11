@@ -20,7 +20,6 @@ const SUPER_TNT = 38
 /** A turn begun, nothing used: the state's fields the fire button writes. */
 const fresh = (): BattleState =>
   ({
-    struck: false,
     holding: null,
     clockHold: ClockHold.Down,
     press: null,
@@ -68,10 +67,11 @@ test('#439: a first mine, a shot or a heal leaves it down; the mine whose wait i
     press(state, skill)
     expect(state.chargeWait, `${skill}`).toBe(false)
   }
-  // The second mine of a turn is the one whose wait is forced (play's
-  // budget, lib/game/spend.ts `MINE_HURRY_SECONDS`): the same arm.
+  // exe: turns/mine-four-seconds.md § The time test beside it — the second
+  // mine of a turn forces the wait to 400 hundredths and `[game+0x516]` up
+  // (0x494348..0x494359): the same arm.
   const state = fresh()
   press(state, MINE)
-  expect(press(state, MINE)).toBe(5)
+  expect(press(state, MINE)).toBe(4)
   expect(state.chargeWait).toBe(true)
 })
