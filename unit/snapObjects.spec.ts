@@ -123,12 +123,14 @@ test.describe('R1 the snap’s second pass takes breakable props too', () => {
   })
 })
 
-/** The map's crates and what the battle makes, on flat ground at height 0. */
-const sceneryOf = (objects: MapObject[]): Scenery => {
+/** The map's crates and what the battle makes, on flat ground at height 0 —
+ * on the training ground when `training` says so, the one map whose crates the
+ * script holds back (script/notes.md, 0x4A5C2A). */
+const sceneryOf = (objects: MapObject[], training = false): Scenery => {
   const [acting] = field({ x: 9000, z: 9000 })
   return createScenery(
     objects,
-    false,
+    training,
     false,
     () => acting,
     () => {
@@ -209,7 +211,8 @@ test.describe('R2 a pickup the map script holds back is a candidate at its recor
 
   test('a held-back crate, off the map, takes the target at its record’s x, y, z', { tag: '@nodata' }, () => {
     const objects = [held(1, 0, 700)]
-    const scenery = sceneryOf(objects)
+    // On CAMP: only the training ground holds a crate back (0x4A5C2A).
+    const scenery = sceneryOf(objects, true)
     expect(scenery.absent(1)).toBe(true)
     expect(scenery.remaining()).toHaveLength(0)
     // exe: script/notes.md § A held-back object is on the object list all the
