@@ -13,14 +13,24 @@
 // bit — swims where its texels are wet and walks where they are dry, exactly
 // like a shore of type 4; and a water-flagged tile of any OTHER type never
 // swims, however wet its art.
+//
+// The water's BITE asks the same pair first: the tail of `Pig::UpdateGroundState`
+// tests the masked type for 4 or 0xB (0x46FF9B..0x46FFA3) before it asks
+// `IsInWater` (0x46FFF3, water/notes.md). So the tiles that never swim never
+// bite either.
 
 import { test, expect } from '@playwright/test'
 
 import { ANIM, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { NO_BODY } from '../src/lib/game/body'
+import { createDrowning } from '../src/lib/game/drowning'
+import { createPoison } from '../src/lib/game/poison'
 import { TerrainQuery } from '../src/lib/game/terrain'
 import { buildWaterMask, textureKind } from '../src/lib/game/watermask'
 import type { TerrainArt } from '../src/lib/game/watermask'
+import type { Pig } from '../src/lib/game/game'
+import type { TerrainBlock } from '../src/lib/formats/pmg'
 import { terrainBlocks } from './fixture'
 
 const TRANSLUCENT = 0x8000 | 0x1234
@@ -45,11 +55,43 @@ const TEXTURES = [art([TRANSLUCENT]), art([TRANSLUCENT, OPAQUE], [0, 1, 0, 1])]
  * beyond it. The south is plain dry ground.
  */
 const ground = (type: number): TerrainQuery => {
-  const blocks = terrainBlocks(
+  const blocks = groundBlocks(type)
+  return new TerrainQuery(blocks, buildWaterMask(blocks, TEXTURES))
+}
+
+function groundBlocks(type: TerrainBlock['tiles'][number]['type']): TerrainBlock[] {
+  return terrainBlocks(
     () => 0,
     (_x, z) => (z > 512 ? { type, texture: 0 } : z > 0 ? { type, texture: 1 } : {})
   )
-  return new TerrainQuery(blocks, buildWaterMask(blocks, TEXTURES))
+}
+
+/** A grunt-ranked pig (class 8, outside the swimmers' group) standing at (x, z). */
+const pigAt = (x: Pig['position']['x'], z: Pig['position']['z']): Pig =>
+  ({
+    id: 1,
+    name: 'SCOUT',
+    index: 0,
+    health: 75,
+    carrying: [],
+    holding: null,
+    position: { x, y: 0, z },
+    body: NO_BODY,
+    heading: 0,
+    pigClass: 8,
+    record: 8,
+    gone: false,
+    drop: null
+  }) as unknown as Pig
+
+/** The health a pig at (x, z) has left after one exe frame of the water's tick,
+ * not its turn, in a one-player game. */
+const afterTick = (query: TerrainQuery, x: Pig['position']['x'], z: Pig['position']['z']): Pig['health'] => {
+  const pig = pigAt(x, z)
+  const poison = createPoison({ training: false }, () => {})
+  const drowning = createDrowning({ pigs: () => [pig], query, training: false, poison, players: 1 }, () => {})
+  drowning.update(FRAME_SECONDS, { acting: null, walkAway: false, aloft: false })
+  return pig.health
 }
 
 /** The clip a pig settles into after one frame at (x, z), standing or walking north. */
@@ -103,5 +145,38 @@ test('a water-flagged tile of any other type never swims, however wet its art', 
     expect(other.isWater(256, 1500), `type ${type & 0x1f}, all-wet art`).toBe(false)
     expect(other.isWater(100, 768), `type ${type & 0x1f}, the wet half`).toBe(false)
     expect(clipAt(other, 256, 1500, 1), `type ${type & 0x1f} is walked`).toBe(ANIM.RUN)
+  }
+})
+
+test('the water bites on type 4 over wet texels and not over dry ones', { tag: '@nodata' }, () => {
+  // The baseline the next test is read against. exe: water/notes.md,
+  // 0x46FF9B — type 4 passes the tail's type test; 0x46FFF3 — `IsInWater`
+  // then asks the art; 0x470000..0x4700E5 — in it, the bite lands.
+  const sea = ground(0x24)
+  expect(afterTick(sea, 256, 1500), 'all-wet art').toBeLessThan(75)
+  expect(afterTick(sea, 100, 768), 'the wet half').toBeLessThan(75)
+  // exe: water/notes.md, 0x46FFFA -> 0x47013B — `IsInWater` says no over a
+  // dry texel, and the tail is left with nothing taken.
+  expect(afterTick(sea, 400, 768), 'the dry half').toBe(75)
+})
+
+test('the water never bites on a water-flagged tile of another type, however wet its art', { tag: '@nodata' }, () => {
+  // #375 R1, read against the exe: the tail asks the masked type for 4 or 0xB
+  // BEFORE `IsInWater` — exe: water/notes.md, 0x46FF9B..0x46FFA3, `jne 0x47013B`
+  // — so a pig on one of these tiles takes no bite where the art under it is
+  // wet, the same pair that keeps it from swimming there (0x46AD8B..0x46AD93).
+  // 216 such tiles on the shipped maps wear wet art (types 0, 1, 6, 7 and 9;
+  // e2e/002/tiles.spec.ts).
+  for (const type of [0x20, 0x21, 0x26, 0x27, 0x29]) {
+    const blocks = groundBlocks(type)
+    const mask = buildWaterMask(blocks, TEXTURES)
+    if (mask === null) throw new Error('the shore art is not all solid, so the mask is built')
+    // `IsInWater` alone (the bit and the texels, no type) calls these points wet.
+    expect(mask.wet(256, 1500), `type ${type & 0x1f}: IsInWater on the all-wet art`).toBe(true)
+    expect(mask.wet(100, 768), `type ${type & 0x1f}: IsInWater on the wet half`).toBe(true)
+    const other = new TerrainQuery(blocks, mask)
+    expect(afterTick(other, 256, 1500), `type ${type & 0x1f}, all-wet art`).toBe(75)
+    expect(afterTick(other, 100, 768), `type ${type & 0x1f}, the wet half`).toBe(75)
+    expect(afterTick(other, 400, 768), `type ${type & 0x1f}, the dry half`).toBe(75)
   }
 })
