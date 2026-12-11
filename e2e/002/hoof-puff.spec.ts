@@ -180,17 +180,25 @@ const SHOWN_FLOOR = 4
 
 /** How far a pixel must move for a sprite to count as on it, summed over the
  * channels. The two draws are otherwise the same to the last bit. */
-const MOVED = 15
+const MOVED = 8
+
+/** The dust's colour on the canvas is the exe's byte: (7,5,0) through the cloud
+ * draw's `c × 400 >> 6` is (43,31,0), handed to the card as it is (exe:
+ * effects/hoof-puff.md, 0x1CA0; effects/cloud.md, the colour packed at
+ * 0x48A04A..0x48A086; library/notes.md, `afAdd2dPolyToSortList`, +0x14 copied to
+ * the vertices at 0x1000F38D). Laid over whole (three/cloudSprite.ts), so a
+ * record's centre is that byte, give or take DUST_SLACK a channel. */
+const SAND_DUST: Rgb = [43, 31, 0]
+const DUST_SLACK = 6
 
 /**
- * Whether the dust is what moved a pixel: it changed, and toward the dust's own
- * cast — more red over blue than the ground had, because the puff is (7,5,0) and
- * adds no blue at all (exe: effects/hoof-puff.md, 0x1CA0). Brighter or darker is
- * the map's light, not the puff's: OASIS's sunset sand draws darker than the dust.
+ * Whether the dust is what moved a pixel: it changed, and to the dust's own byte.
+ * OASIS's sunset sand is at times darker than the dust and at times lighter, so the
+ * byte is the check and not the direction.
  */
 const dusty = (lit: Rgb, bare: Rgb): boolean =>
   Math.abs(lit[0] - bare[0]) + Math.abs(lit[1] - bare[1]) + Math.abs(lit[2] - bare[2]) >= MOVED &&
-  lit[0] - lit[2] > bare[0] - bare[2]
+  lit.every((c, k) => Math.abs(c - SAND_DUST[k]) <= DUST_SLACK)
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
