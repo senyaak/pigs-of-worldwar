@@ -27,7 +27,12 @@ export const ACTIONS = [
   // ONE OF THE PLAYER'S SIXTEEN BOUND KEYS, held — what a film's poll asks
   // (0x480870 → 0x45D700, `lib/game/boundControls.ts`). Only a film binds it,
   // by whatever the keys are bound to now (`input/bindings.ts`).
-  'boundControl'
+  'boundControl',
+  // ESC'S SKIP-THE-REST FLAG `[0x520848]`, which every ESC key-down raises
+  // besides being a bound key (0x47EB5D..0x47EB62). Only the cold start
+  // hears it, and only while it plays (`ui/coldStart.ts`); the key reaches it
+  // through the window's own look at the keyboard (`input/keyboard.ts`).
+  'skipRest'
 ] as const
 
 export type Action = (typeof ACTIONS)[number]

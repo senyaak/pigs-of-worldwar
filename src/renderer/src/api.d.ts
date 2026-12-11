@@ -206,6 +206,8 @@ export type WriteSaveResult = { ok: true } | { ok: false; error: string }
 
 export interface Api {
   getGameDir(): Promise<string | null>
+  /** Whether this launch plays the cold start (src/main/ipc.ts). */
+  coldStart(): Promise<boolean>
   selectGameDir(): Promise<string | null>
   setGameDir(dir: string): Promise<SetDirResult>
   listFiles(): Promise<FileEntry[]>
