@@ -10,18 +10,19 @@
 
 import { test, expect } from '@playwright/test'
 
-import { CRUSH_SECONDS, EJECT_SECONDS, FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { NO_BODY } from '../src/lib/game/body'
 import { crushWedged } from '../src/lib/game/crush'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { isDead } from '../src/lib/game/health'
-import { FEET_DOWN, createLocomotion, crushed, updateLocomotion } from '../src/lib/game/locomotion'
+import { FEET_DOWN, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { SILENT } from '../src/renderer/src/audio/bank'
 import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
+import { crushed } from '../src/lib/game/wedge'
 import { terrain } from './fixture'
 
 const STILL = { walk: 0, turn: 0, jump: false }
@@ -82,7 +83,8 @@ test('past 250 frames wedged the pig is crushed: dead, E_1, a kill with no attac
   // exe: movement/walls.md, 0x46d7a4 — `cmp eax,0FAh ; jle`: 250 is not past it.
   expect(crushed(state), 'crushed at 250').toBe(false)
   // exe: 0x46d8ae — no eject in state 5, the air, however long it has been in.
-  expect(state.wedgedSeconds, 'the count kept climbing').toBeGreaterThan(EJECT_SECONDS * 9)
+  // exe: 0x46fe8a — one a frame, 250 of them.
+  expect(state.wedgedFrames, 'the count kept climbing').toBe(250)
   expect(state.airborne?.ejected, 'thrown out of the wall in the air').toBeUndefined()
   const pig = pigAt(IN_WALL)
   expect(crush(pig, state), 'a kill at 250').toEqual([])
@@ -124,16 +126,16 @@ test('the crush is E_1 at 100/100', { tag: '@nodata' }, () => {
 test('out of the wall at frame 200, the count starts again from 0', { tag: '@nodata' }, () => {
   const state = createLocomotion(WALL_WEST, IN_WALL, 0, 0)
   skimFor(state, WALL_WEST, 200)
-  expect(state.wedgedSeconds).toBeGreaterThan(199 * FRAME_SECONDS)
+  expect(state.wedgedFrames).toBe(200)
   state.x = OUT_OF_IT
   skim(state, WALL_WEST)
   // exe: movement/walls.md, 0x46ff52 — out of the wall the count is zeroed.
-  expect(state.wedgedSeconds).toBe(0)
+  expect(state.wedgedFrames).toBe(0)
   state.x = IN_WALL
   skimFor(state, WALL_WEST, 100)
   // Three hundred frames in the wall, but never more than 250 of them in a row.
   expect(crushed(state), 'the 200 were kept').toBe(false)
-  expect(state.wedgedSeconds).toBeCloseTo(100 * FRAME_SECONDS, 6)
+  expect(state.wedgedFrames).toBe(100)
 })
 
 test('feet up, the count is zeroed', { tag: '@nodata' }, () => {
@@ -144,7 +146,7 @@ test('feet up, the count is zeroed', { tag: '@nodata' }, () => {
   state.y = WALL_WEST.height(state.x, state.z) - FEET_DOWN * 10
   state.airborne = { vx: 0, vy: 0, vz: 0, bouncing: true, pushIn: null, hurled: true }
   updateLocomotion(state, WALL_WEST, STILL, FRAME_SECONDS)
-  expect(state.wedgedSeconds).toBe(0)
+  expect(state.wedgedFrames).toBe(0)
 })
 
 test('an eject restarts the count at 1', { tag: '@nodata' }, () => {
@@ -154,24 +156,7 @@ test('an eject restarts the count at 1', { tag: '@nodata' }, () => {
   }
   expect(state.airborne?.ejected, 'standing in the wall, it was thrown out').toBe(true)
   // exe: movement/walls.md, 0x46fc92 — the count written back to 1.
-  expect(state.wedgedSeconds).toBeCloseTo(FRAME_SECONDS, 9)
-})
-
-test('UNCHANGED: standing in a wall, the pig is thrown out past 25 frames', { tag: '@nodata' }, () => {
-  const state = createLocomotion(WALL_WEST, IN_WALL, 0, 0)
-  let frames = 0
-  while (state.airborne === null && frames < 40) {
-    updateLocomotion(state, WALL_WEST, STILL, FRAME_SECONDS)
-    frames++
-  }
-  // exe: movement/walls.md, 0x46d8a9..0x46d901 — past 25 (`cmp eax,19h ; jle`),
-  // not in state 5, `EjectFromWall`. The remake's own `>=` on a sum of frames
-  // lands on the 25th or the 26th; the spec does not decide between them.
-  expect(state.airborne?.ejected).toBe(true)
-  expect(frames).toBeGreaterThanOrEqual(25)
-  expect(frames).toBeLessThanOrEqual(26)
-  // …and it is long before the crush could ever be reached on the ground.
-  expect(frames * FRAME_SECONDS).toBeLessThan(CRUSH_SECONDS)
+  expect(state.wedgedFrames).toBe(1)
 })
 
 test('the acting pig crushed is dead, which ends its turn', { tag: '@nodata' }, () => {

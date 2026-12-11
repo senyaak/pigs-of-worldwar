@@ -18,7 +18,7 @@ import type { Pig } from '../src/lib/game/game'
 import { choosableIn, createIndoors } from '../src/lib/game/indoors'
 import type { Indoors } from '../src/lib/game/indoors'
 import { UNLIMITED } from '../src/lib/game/inventory'
-import { EJECT_SECONDS, FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { EJECT_FRAMES } from '../src/lib/game/wedge'
 import { createLocomotion } from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import { PHASE_UNITS } from '../src/lib/game/melee'
@@ -335,13 +335,13 @@ test.describe('put out onto a WALL tile', () => {
     // at the spot it stood him on and writes the wedge counter 26, one past the 25 a
     // pig that walked in waits (0x46D8A9); so the next frame's pig update throws him
     // off at once, Pig::EjectFromWall (0x46D901 → 0x46FBD0), up and out.
-    expect(EXIT_WEDGE_FRAMES * FRAME_SECONDS).toBeGreaterThan(EJECT_SECONDS)
+    expect(EXIT_WEDGE_FRAMES).toBeGreaterThan(EJECT_FRAMES)
     expect(scene.tumbles.aloft(out)).toBe(true)
     const flight = scene.tumbles.flight(out)
     expect(flight?.airborne?.ejected).toBe(true)
     expect(flight?.airborne?.vy, 'up').toBeLessThan(0)
     // exe: movement/walls.md, 0x46FC92 — the throw puts the count back to 1.
-    expect(flight?.wedgedSeconds).toBeCloseTo(FRAME_SECONDS, 9)
+    expect(flight?.wedgedFrames).toBe(1)
   })
 
   test('…and comes down on a tile a pig may stand on', { tag: '@nodata' }, () => {
@@ -387,7 +387,7 @@ test.describe('put out where he is not thrown', () => {
     expect(state.y, 'above the ground').toBeLessThan(0)
     // exe: objects/getting-inside.md, 0x47C95A — higher than 0x20 over the ground the
     // whole branch is jumped, IsBlocked included: no wedge count.
-    expect(state.wedgedSeconds).toBe(0)
+    expect(state.wedgedFrames).toBe(0)
     expect(state.airborne).not.toBeNull()
     expect(state.airborne?.ejected).toBeFalsy()
   })
