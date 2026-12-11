@@ -198,8 +198,8 @@ object is finished.
   (0x4A7A2E, 0x4A7C72), and has the acting pig whistle, `Pig::React(14)`,
   clip 0x50 and P_WHISTL (0x4A7CCE, `anim/idle.md`). The remake's appears at
   once, at the pig's feet, and the pig walks into it. The clock hold the two
-  arms raise (0x4A7A5F, 0x4A7CB1) is
-  [#533](https://github.com/senyaak/pigs-of-worldwar/issues/533)'s.
+  arms raise (0x4A7A5F, 0x4A7CB1) is built ([turns.md](turns.md)); it lasts
+  until that crate lands or is touched, so today it is over at once.
 
 - `[gap]` **A medal taken back does not reach the debrief yet.** The remake
   pays the SPECIAL BONUS off its own per-position record, which names each

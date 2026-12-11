@@ -15,7 +15,11 @@
 //   neither a wait (+0x18) nor "watch the hurt" (+0x1D);
 // - the post-shot wait's planted-charge arm lets it go (0x494607), the moment
 //   it hands the pig back with the charge's seconds;
-// - `Game::NextTurn` lets it go (0x48F591).
+// - `Game::NextTurn` lets it go (0x48F591);
+// - the map script's move-to-objective crate and medal raise it (0x4A7A5F,
+//   0x4A7CB1), and that crate's landing or a touch lets it go (0x466421,
+//   0x46651C; lib/game/crateClock.ts). A door clip's end is a shot of 60 or
+//   61, which lets it go too (lib/game/battle/doors.ts).
 //
 // So an ordinary weapon holds the clock from its press to the end of the
 // turn, and the skills that keep the turn without a wait let it run again

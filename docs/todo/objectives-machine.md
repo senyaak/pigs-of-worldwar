@@ -21,7 +21,8 @@ marker's command runs at the end of the death dispatcher (0x468AE5)
   `[pickup+0x8D]` before they switch on under a canopy with the camera on
   them (0x464BBD), the settle beat (0x4A7A2E, 0x4A7C72) and the acting pig's
   whistle `Pig::React(14)` (0x4A7CCE). Today they appear at once at the pig's
-  feet. The clock hold is [#533](https://github.com/senyaak/pigs-of-worldwar/issues/533).
+  feet. The clock hold they raise is built, and lasts until the crate lands
+  or is touched ([../facts/turns.md](../facts/turns.md)).
 - **What the made crate and the made medal do not show yet**: its blip on the
   battle map; the follow camera after an ordinary shot, which in the exe
   leaves the crate unwatched with the view stopped dead, and the follow camera

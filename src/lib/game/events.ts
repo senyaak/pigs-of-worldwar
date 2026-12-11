@@ -354,6 +354,13 @@ export type BattleEvent =
    * PROPOINT; `at` the centre of its box, standing on the ground. From here on
    * it is a pickup like any other — `taken` when it is collected. */
   | { kind: 'crateMade'; id: number; name: string; at: Point }
+  /** …and the one a pig's arrival at its drop point made holds the turn clock
+   * until it is down or touched: the move-to-objective arms raise the game's
+   * hold beside the pickup's own flag (0x4A7A5F, 0x4A7CB1; lib/game/crateClock.ts). */
+  | { kind: 'crateHeldClock'; id: number }
+  /** …and it landed, or something touched it: its contact slots let the hold
+   * go (0x466421, 0x46651C), whoever raised it. */
+  | { kind: 'crateFreedClock'; id: number }
   /** A crate the pig walked into — `given` is what it actually got. */
   | { kind: 'collected'; skill: number | null; amount: number; given: number; pig: PigId }
   /** …and points went BACK in: the number floats off the pig and it sighs.
