@@ -79,6 +79,9 @@ export interface Rig {
   barrel(): { heading: number; aim: number } | null
   /** What the pig holds — the skill menu's own record. */
   holding(): number | null
+  /** `Pig::MayAct` on the acting pig (lib/game/mayAct.ts): whether a press
+   * would be taken now — the weapon drawn, the pig out of the water. */
+  mayAct(): boolean
   /** The power gauge, 0..1 while one is filling, null otherwise. */
   gauge(): number | null
   /** Tank controls: walk -1|0|1, turn -1|0|1 — `Battle.setIntent`. */
@@ -458,7 +461,8 @@ export function createActuator(rig: Rig): Actuator {
             gauge: reading === null ? 0 : Math.round(reading * GAUGE_FULL),
             frame: fireFrames,
             pigYaw: me.heading,
-            near: target !== null && exeDistance(me, target) < ROOM
+            near: target !== null && exeDistance(me, target) < ROOM,
+            mayAct: rig.mayAct()
           },
           fire
         )
