@@ -158,11 +158,27 @@
   until rc1 the exe wins over a `[play]` line it contradicts
   ([../fleet/project.md](../fleet/project.md) § Sources).
 
-- `[gap]` **A computer pig that starts off the field never arrives.** Eighteen
-  computer markers on seven maps (EMPLACE, FINAL, KEEP, MASHED, MEDIX, SNAKE,
-  SNIPER) start their pig off the field, and the exe brings each one in later
-  by plane, from exactly 2560 above its marker, with the canopy's sound
-  (`parachute/drop-heights.md`, 0x467820, 0x4678A3, 0x4678DF; `[measured]`
-  `parachute/ai-drop.py`). The remake has no off-field pigs: those markers'
-  pigs stand from the first frame. Open in
-  [#461](https://github.com/senyaak/pigs-of-worldwar/issues/461), its R4.
+- **A computer pig that starts off the field waits, and arrives by plane at
+  its handover.** Eighteen computer markers on seven maps (EMPLACE 4, FINAL 5,
+  KEEP 2, MASHED 1, MEDIX 3, SNAKE 1, SNIPER 2) carry field 28's bit 6, and
+  their pig starts off the field: not drawn, no body, and handed no turn
+  (`objects/getting-inside.md`, the constructor's arm 0x466FAD..0x466FDD;
+  `Team::NextPig` 0x4993CB..0x4993ED; `[measured]` `start-inside.py`). Off
+  the field wins over the canopy bit (0x466FE2). It comes in on the handover
+  field 29 names — `[game+0x40C]` equal or past it — at the top of that turn,
+  after the turn's pig is picked and after the skip-turn ladder, while its
+  side has fewer than seven on the field that are neither removed nor
+  waiting; a field 29 of nought never comes in (the walker 0x4973A2..0x49743C,
+  0x499040; 0x4A6150..0x4A6159, 0x466DFC). It comes down from exactly 2560
+  above where it waited, with no roll, the aeroplane BG_PLANE at volume 70 and
+  the canopy's P_CHUTE (the arrival 0x467820, 0x46789E..0x4678DF;
+  `parachute/drop-heights.md` § The arrival), and the turn's GET READY card
+  waits until it is down (mode 4's arm, 0x491119..0x4911E0). A side whose
+  only pigs left are off the field is out at the handover, which asks before
+  the walker lets anyone in (0x4990D0..0x499111,
+  `objects/dead-pig-put-out.md`), so clearing KEEP's field before handover 30
+  wins it. `Game.letIn`, lib/game/battle/arrival.ts, `DropIn.arrive`.
+
+- `[gap]` **What else the walker does for an arrival is not built**: it puts
+  the camera on the arriving pig (0x4973FE, camera mode 3 at 0x49740C) and
+  plays the event sting (0x49741D..0x49742F, `speech/pigs.md`).

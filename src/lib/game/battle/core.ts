@@ -123,8 +123,9 @@ export function createCore(parts: BattleParts): BattleCore {
   const state = createState(game, query, computer)
   const computerTurn = (): boolean => state.machineTurn
 
-  /** Every pig on the map, as bodies to walk into. */
-  const everyone = (): Pig[] => game.players.flatMap((player) => player.pigs)
+  /** Every pig on the map, as bodies to walk into — none still off the field
+   * (lib/game/game.ts, `onField`). */
+  const everyone = (): Pig[] => game.onField()
 
   const intent: BattleCore['intent'] = { walk: 0, turn: 0, walkKeys: false, aim: 0, sighting: false }
   /** Where the weapon points, the tremor that rides it and the sniper's zoom —

@@ -768,7 +768,9 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * 70, 0, 100, …)` (0x46606B; `objects/vehicle-touch.md` § What brings it
    * back, `parachute/drop-heights.md`) — volume 70 (the "0x46" the script
    * notes give), pan 0, the middle, and pitch 100, in the entry's order
-   * (`anim/moment-sounds.md` § A skill chosen).
+   * (`anim/moment-sounds.md` § A skill chosen). A pig that comes in from off
+   * the field is brought by the same call with the same arguments (the
+   * arrival, 0x4678D6).
    */
   plane: { sound: 'BG_PLANE', volume: 70, pitch: 100 },
   /**

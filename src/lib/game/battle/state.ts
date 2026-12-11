@@ -72,8 +72,12 @@ export interface BattleState {
   lateDroppable: boolean
   /** Whether the opening drop was still running LAST step. The FIRST turn's
    * card goes up the frame this falls (`announceTurn`); every later one goes
-   * up in `handOver`. */
+   * up in `handOver`, or, on a turn an off-field pig comes in on, the frame
+   * `arriving` falls. */
   wasDropping: boolean
+  /** Pigs from off the field are coming down at the top of this turn
+   * (lib/game/battle/arrival.ts): the turn and its card wait for them. */
+  arriving: boolean
   /** The beat after a kill: the camera stays on the spot. */
   aftermath: Aftermath | null
   /** …and the beat at the END of a turn: the exe's mode 13, WALK AWAY. Nobody
@@ -257,6 +261,7 @@ export const createState = (
   lastOrder: null,
   lateDroppable: false,
   wasDropping: true,
+  arriving: false,
   aftermath: null,
   walkAway: null,
   wade: null,

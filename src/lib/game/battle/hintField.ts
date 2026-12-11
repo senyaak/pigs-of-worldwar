@@ -9,9 +9,11 @@ import type { BattleCore } from './core'
 /**
  * Whether a pig is on the map as the exe's `[pig+0x30]` has it: not removed
  * (state 8, `Pig.gone`, which clears the byte at 0x4682C0) and not inside a
- * vehicle or a building (`objects/inside-not-drawn.md`).
+ * vehicle or a building (`objects/inside-not-drawn.md`), and not still off
+ * the field, whose arm clears the byte at 0x466FB9 (`objects/getting-inside.md`).
  */
-const onMap = (core: BattleCore, pig: Pig): boolean => !pig.gone && core.indoors.inside(pig) === null
+const onMap = (core: BattleCore, pig: Pig): boolean =>
+  !pig.gone && !core.game.waiting(pig) && core.indoors.inside(pig) === null
 
 /** The battle's answer to everything `sargeHint` asks. */
 export const hintField = (core: BattleCore): HintField => {
@@ -23,9 +25,10 @@ export const hintField = (core: BattleCore): HintField => {
   const pigs = side < 0 ? [] : game.players[side].pigs
   const gone = pigs.filter((pig) => pig.gone).length
   // A pig carries its marker's command (0x4A62A7), so a live medal command
-  // on a marker counts only while the pig built from it is on the map.
+  // on a marker counts only while the pig built from it is on the map — every
+  // pig built, the ones still off the field among them.
   const carriers = new Map<number, Pig>()
-  for (const pig of core.everyone()) {
+  for (const pig of game.players.flatMap((player) => player.pigs)) {
     const record = game.recordOf(pig.id)
     if (record !== null) carriers.set(record, pig)
   }

@@ -31,6 +31,7 @@ import { parachutesIn } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
 import { fallbackOf } from './fallbackSpot'
 import type { Fallback } from './fallbackSpot'
+import type { Game } from './game'
 
 export interface SpawnPoint {
   x: number
@@ -52,6 +53,9 @@ export interface SpawnPoint {
   /** Whether this marker's pig opens the level INSIDE the nearest building or
    * vehicle — field 28's bit 5 (lib/game/startInside.ts). */
   startsInside: boolean
+  /** Whether this marker's pig starts OFF THE FIELD — field 28's bit 6 — and
+   * the handover it comes in on (`arrivalOf`); null for a pig that stands. */
+  startsOff: OffField | null
   /** Its place among the map's markers, file order: where its pig stands in
    * the pig list (lib/game/game.ts, `Game.pigList`). */
   listed: number
@@ -94,6 +98,36 @@ const STARTS_INSIDE = 0x20
  */
 export const startsInsideAt = (object: MapObject): boolean =>
   (object.fields[SCRIPTED_FIELD] & STARTS_INSIDE) !== 0
+
+/** Field 28's bit that says the marker's pig starts off the field. */
+const STARTS_OFF_FIELD = 0x40
+/** The field that holds the handover an off-field pig comes in on. */
+const ARRIVAL_FIELD = 29
+
+/**
+ * A pig that starts off the field: when it is let in. `arrives` is the
+ * handover count `[game+0x40C]` it waits for — the exe's `[pig+0x3A2]` — or
+ * null for one that never comes in, the constructor's 0xFFFF (0x466DFC) left
+ * standing by a field 29 of nought (0x4A6154..0x4A6157).
+ */
+export interface OffField {
+  arrives: Game['handovers'] | null
+}
+
+/**
+ * Whether a marker's pig starts OFF THE FIELD, and when it comes in —
+ * `[exe]` `objects/getting-inside.md`: bit 6 of field 28 is the constructor's
+ * fifth argument for a computer marker (0x4A5CF9..0x4A5D04, the call
+ * 0x4A6110; `parachute/drop-heights.md` § Who passes the gate), and field 29
+ * is written into `[pig+0x3A2]` when it is not nought (0x4A6150..0x4A6159,
+ * `objects/pog-format.md`). Eighteen computer markers on seven maps carry it
+ * (`start-inside.py`).
+ */
+export const arrivalOf = (object: MapObject): OffField | null => {
+  if ((object.fields[SCRIPTED_FIELD] & STARTS_OFF_FIELD) === 0) return null
+  const arrives = object.fields[ARRIVAL_FIELD]
+  return { arrives: arrives === 0 ? null : arrives }
+}
 
 /** Which side a marker belongs to, or -1 if it names none. */
 export function spawnTeam(object: MapObject): number {
@@ -138,6 +172,7 @@ export function mapSpawns(objects: MapObject[]): SpawnPoint[] {
       marker: object.name,
       parachutes: parachutesIn(object),
       startsInside: startsInsideAt(object),
+      startsOff: arrivalOf(object),
       listed: spawns.length,
       fallback: fallbackOf(object),
       record: object.id

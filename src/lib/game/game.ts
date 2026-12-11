@@ -16,6 +16,7 @@ import type { BodyExtent } from './body'
 import { NO_FALLBACK, turnEnded } from './fallbackSpot'
 import type { Fallback } from './fallbackSpot'
 import type { DropLift } from './parachute'
+import type { OffField } from './spawns'
 import type { MapObject } from '../formats/pog'
 
 export interface PigSpawn {
@@ -41,6 +42,10 @@ export interface PigSpawn {
   /** Whether the pig opens the level inside the nearest building or vehicle
    * (lib/game/startInside.ts). */
   startsInside?: boolean
+  /** Whether the pig starts OFF THE FIELD, and the handover it comes in on
+   * (lib/game/spawns.ts, `arrivalOf`). Absent for a pig on the field from the
+   * first frame. */
+  offField?: OffField
   /** Its marker's place among the map's markers, file order
    * (lib/game/spawns.ts): where `Map::Load` builds its pig into the pig list
    * (`Game.pigList`). Absent for a battle no map fielded, whose pigs are
@@ -187,6 +192,14 @@ export interface Player {
  */
 export const NO_CURSOR = -1
 
+/**
+ * How many pigs a side may have on the field before an off-field one waits
+ * on: the walker lets one in only while the side has fewer than seven that
+ * are neither removed nor waiting (the test at 0x4973E4 on the count
+ * 0x499040; `damage/respawn.md` § Back on the field).
+ */
+export const FIELD_CAP = 7
+
 export interface GameConfig {
   /**
    * The sides. `nation` dresses them (lib/game/nations.ts) and defaults to the
@@ -293,6 +306,15 @@ export class Game {
   private readonly fallbacks = new Map<Pig['id'], Fallback>()
   /** The marker record each map-fielded pig was built from (`PigSpawn.record`). */
   private readonly records = new Map<Pig['id'], MapObject['id']>()
+  /**
+   * **THE PIGS OFF THE FIELD** — the exe's state 1, each with the handover it
+   * comes in on (`OffField.arrives`, `[pig+0x3A2]`). The constructor's arm
+   * 0x466FAD gives such a pig state 1 (0x466FBC), clears its drawn byte
+   * (0x466FB9) and takes its body out of the physics and the world's list
+   * (0x466FD1..0x466FDD; `objects/getting-inside.md`): it is not drawn, is no
+   * body and takes no turn until `letIn` brings it in.
+   */
+  private readonly offField = new Map<Pig['id'], OffField['arrives']>()
   /** `[game+0x40C]`: the handovers so far, 0 from the game record's
    * constructor (0x48F133), one more at each `Game::NextPlayer` (0x496609;
    * `turns/top-of-turn-pass.md`). */
@@ -342,6 +364,7 @@ export class Game {
           if (at.startsInside === true) inside.add(id)
           this.fallbacks.set(id, at.fallback ?? NO_FALLBACK)
           if (at.record !== undefined) this.records.set(id, at.record)
+          if (at.offField !== undefined) this.offField.set(id, at.offField.arrives)
           return {
             id: id++,
             name,
@@ -393,6 +416,53 @@ export class Game {
    * fielded (`records`). */
   recordOf(id: Pig['id']): MapObject['id'] | null {
     return this.records.get(id) ?? null
+  }
+
+  /** Whether this pig is still off the field (`offField`). */
+  waiting(pig: Pig): boolean {
+    return this.offField.has(pig.id)
+  }
+
+  /** Every pig on the field — every pig but those still off it, side by side
+   * in squad order: what is drawn, what is a body, what a blow can reach. */
+  onField(): Pig[] {
+    return this.players.flatMap((player) => player.pigs).filter((pig) => !this.offField.has(pig.id))
+  }
+
+  /**
+   * **THE WALKER THAT LETS THE OFF-FIELD PIGS IN** — 0x4973A2..0x49743C in
+   * 0x496E00, which `Game::NextTurn` runs as a turn starts, after it has picked
+   * the turn's pig (`army/final-army.md` § 5, `parachute/drop-heights.md`
+   * § The arrival). It walks the pig list `[0x51EE18]` and lets in every pig in
+   * state 1 whose `[pig+0x3A2]` the handover count `[game+0x40C]` has reached,
+   * equal or past (0x4973CD..0x4973D3), while its side has fewer than `FIELD_CAP` pigs that are
+   * neither removed (state 8, `Pig.gone`) nor waiting (0x499040, tested at
+   * 0x4973E4). It does not stop after one, and a pig let in counts for the
+   * next: the arrival leaves it in state 5 (`StartParachuting`, 0x47173D).
+   *
+   * Answers the pigs let in, in the order the list met them; the caller lifts
+   * each one (lib/game/battle/arrival.ts).
+   */
+  letIn(): Pig[] {
+    const out: Pig[] = []
+    for (const id of this.pigList) {
+      // Not waiting at all (state 1, 0x4973B5)…
+      const arrives = this.offField.get(id)
+      if (arrives === undefined) continue
+      // …waiting for nothing (0xFFFF, 0x4973C4), or not yet (0x4973CD).
+      if (arrives === null || this.handoverCount < arrives) continue
+      const side = this.players.find((player) => player.pigs.some((pig) => pig.id === id))
+      const pig = side === undefined ? undefined : side.pigs.find((one) => one.id === id)
+      if (side === undefined || pig === undefined) {
+        console.warn(`pig ${id} is on the pig list and on no side`)
+        continue
+      }
+      const fielded = side.pigs.filter((one) => !one.gone && !this.offField.has(one.id)).length
+      if (fielded >= FIELD_CAP) continue
+      this.offField.delete(id)
+      out.push(pig)
+    }
+    return out
   }
 
   get currentPlayer(): Player {
@@ -496,14 +566,28 @@ export class Game {
     this.currentPig.heading = heading
   }
 
-  /** Whether this side still has anyone standing. */
+  /**
+   * Whether this pig can be handed a turn: standing, and ON THE FIELD.
+   * `Team::NextPig` 0x499370 and `FirstAlive` 0x4992D0 pass over state 1
+   * outside the score game (0x4993CB..0x4993ED; `army/final-army.md` § 5),
+   * which the remake does not have (lib/game/skipLadder.ts).
+   */
+  private canAct(pig: Pig): boolean {
+    return !isDead(pig) && !this.offField.has(pig.id)
+  }
+
+  /** Whether this side still has anyone standing ON THE FIELD. A side whose
+   * only pigs left are off it is out: 0x4990D0 answers so for a side whose
+   * every pig is in state 8 or, outside the score game, state 1
+   * (0x4990D0..0x499111), and `NextPlayer` picks no side it says that of
+   * (0x496619..0x496628; `objects/barrel-hidden.md`). */
   private standing(player: Player): boolean {
-    return player.pigs.some((pig) => !isDead(pig))
+    return player.pigs.some((pig) => this.canAct(pig))
   }
 
   /** The first pig of a squad still standing, or −1 for one wiped out. */
   private firstStanding(player: Player): number {
-    return player.pigs.findIndex((pig) => !isDead(pig))
+    return player.pigs.findIndex((pig) => this.canAct(pig))
   }
 
   /** Where an unseated side's first turn falls: the pig AFTER its first
@@ -518,7 +602,7 @@ export class Game {
   private nextStanding(player: Player, from: number): number {
     for (let step = 1; step <= player.pigs.length; step++) {
       const at = (from + step) % player.pigs.length
-      if (!isDead(player.pigs[at])) return at
+      if (this.canAct(player.pigs[at])) return at
     }
     return -1
   }
@@ -533,8 +617,11 @@ export class Game {
    *
    * The DEAD are stepped over on both counts — a fallen pig is handed no turn,
    * and a side with none left is passed by rather than handed a turn it cannot
-   * take. Only the proving ground's dummies ever come up again, and they are up
-   * before this is asked (lib/game/provingDummies.ts). A battle with nobody
+   * take. A pig still off the field is passed over the same way (`canAct`), and
+   * so is a side with nobody else. Only the proving ground's dummies ever come
+   * up again, and they are up before this is asked
+   * (lib/game/provingDummies.ts); an off-field pig comes in after it, the
+   * turn's pig already picked (`letIn`). A battle with nobody
    * standing leaves everything where it is: `over` is what says so.
    */
   endTurn(): void {
@@ -558,7 +645,7 @@ export class Game {
       // The pig THIS side left off on may have fallen since — it advances
       // when its own turn ends, so a squad coming back up can be pointing at
       // a body. Step it on before handing anything over.
-      else if (isDead(next.pigs[next.activePig])) {
+      else if (!this.canAct(next.pigs[next.activePig])) {
         next.activePig = this.nextStanding(next, next.activePig)
       }
       // Coming back round to a side we have already had is a new turn — the

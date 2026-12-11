@@ -168,16 +168,19 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
           ? []
           : // A DISGUISED pig is not on the list at all — the exe's
             // `Team::BuildTargetList` skips the hidden flag before
-            // anything is priced (lib/game/hide.ts).
-            player.pigs.filter((pig) => !isDead(pig) && !pig.hidden).map(seen)
+            // anything is priced (lib/game/hide.ts). Nor is a pig still
+            // OFF THE FIELD: the enemy list's test skips states 8 and 1
+            // (0x44A803..0x44A82C, `objects/dead-pig-put-out.md`).
+            player.pigs.filter((pig) => !isDead(pig) && !pig.hidden && !game.waiting(pig)).map(seen)
       ),
       // The pig list in the exe's order, everyone alive on it, the hidden
       // too: the target pick counts them in a crowd and never targets one
-      // (lib/game/targetPick.ts).
+      // (lib/game/targetPick.ts). A pig off the field is no body on it
+      // (lib/game/game.ts, `onField`).
       field: game.pigList.flatMap((id) => {
         const side = game.players.findIndex((player) => player.pigs.some((pig) => pig.id === id))
         const pig = game.players[side].pigs.find((one) => one.id === id)
-        if (pig === undefined || isDead(pig) || pig.gone) return []
+        if (pig === undefined || isDead(pig) || pig.gone || game.waiting(pig)) return []
         const mount = core.indoors.inside(pig)
         return [
           {
@@ -206,7 +209,7 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
       // reads it (lib/game/grunt.ts).
       gone: game.pigList.filter((id) => game.players.some((player) => player.pigs.some((pig) => pig.id === id && pig.gone))),
       friends: game.currentPlayer.pigs
-        .filter((pig) => pig !== acting && !isDead(pig))
+        .filter((pig) => pig !== acting && !isDead(pig) && !game.waiting(pig))
         .map(seen),
       swimming: state.loco.swimming,
       swims: !drowns(acting.pigClass, game.playerCount),
