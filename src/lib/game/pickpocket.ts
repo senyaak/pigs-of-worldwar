@@ -142,7 +142,10 @@ export function createPockets(world: PocketWorld, emit: Emit): Pockets {
       else held.amount += slot.amount
       return
     }
-    if (thief.carrying.length < STEAL_SLOT_CAP) thief.carrying.push({ ...slot })
+    // A new slot of the thief's is one filled in the battle, whatever the
+    // victim's was: its byte is written 1 (`skills/shockwave-held.md`,
+    // 0x47C63A), so a land death spills it (lib/game/deathSpill.ts).
+    if (thief.carrying.length < STEAL_SLOT_CAP) thief.carrying.push({ skill: slot.skill, amount: slot.amount, gained: true })
   }
 
   return {

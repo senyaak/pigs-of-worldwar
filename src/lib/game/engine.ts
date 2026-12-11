@@ -700,7 +700,10 @@ export function createEngine(parts: EngineParts): Engine {
       // are one path; nobody is credited with the kill, because the exe
       // credits nobody either.
       blast: (at, charge) =>
-        burst(at, charge, { pigs, targets, present, training, fling, spin, groundNormal, sight, soak, buildings, wake }, bus.emit)
+        burst(at, charge, { pigs, targets, present, training, fling, spin, groundNormal, sight, soak, buildings, wake }, bus.emit),
+      // …and the crates a land death spills (lib/game/deathSpill.ts) go on the
+      // field the way every crate the battle makes does.
+      handOut: (skill, amount, at) => scenery.handOut(skill, amount, at)
     },
     bus.emit
   )

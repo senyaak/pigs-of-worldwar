@@ -133,7 +133,8 @@ const scene = (more: (spot: { x: number; z: number }) => MapObject[] = () => [])
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
-      blast: () => {}
+      blast: () => {},
+      handOut: () => {}
     },
     () => {}
   )
