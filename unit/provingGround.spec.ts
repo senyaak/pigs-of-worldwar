@@ -81,7 +81,7 @@ test('every record exists in a one-player game and stands from the first frame',
   expect(objects.every((one) => existsForPlayers(one, 1))).toBe(true)
   // exe: script/notes.md — opcodes 21 and 23 and a crate with a wait label
   // start off the map; none is here.
-  expect(createScript(objects).waiting()).toEqual([])
+  expect(createScript(objects, false).waiting()).toEqual([])
   const scenery = createScenery(
     objects,
     false,

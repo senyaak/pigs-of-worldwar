@@ -210,7 +210,7 @@ export function createScenery(
   /** The crates that carry something. A collected one is spliced out, so the
    * list is what is still on the ground. */
   const pickups: Pickup[] = pickupsOf(objects)
-  const script = createScript(objects)
+  const script = createScript(objects, training)
   const places = new Map<number, Point>()
   for (const object of objects) places.set(object.id, restingPlaceOf(object))
   /** Crates a full pig has already been told it cannot carry: the refusal is
