@@ -52,6 +52,16 @@
   fits a light straight overhead with almost no ambient (ARCHI R² 0.81) and
   neighbouring blocks agree on shared vertices. `three/terrain.ts` draws it
   unlit, texture × shade. `[measured]`
+- **The ground's art is sampled bilinearly, both ways, with no mip levels.**
+  The library sets one filter state for everything it draws, the ground
+  included: MAGFILTER and MINFILTER once each, both LINEAR, at start-up only,
+  and MIPFILTER never (`objects/prop-texturing.md` § The states it is drawn
+  under, dll 0x10006521, 0x10006535, in dll 0x10006380; the ground's draw loop
+  is the library's, `terrain/notes.md`). So a tile seen close up shades
+  smoothly from texel to texel, never in blocks. `groundMap` in
+  `three/terrain.ts`; specs `unit/groundFilter.spec.ts` and
+  `e2e/002/ground-filter-paint.spec.ts` (a texel edge on the canvas is a
+  ramp). The remake magnified NEAREST until #354. `[exe]`
 - **A buried mine shows as ground, to a detector and nobody else.** Each mine
   tile within one tile of a COMMANDO, SAPPER, ENGINEER, SABOTEUR or HERO (classes
   4, 5, 6, 7, 14), on both axes, wears `Language/Tims/Mine.tim` in place of its
