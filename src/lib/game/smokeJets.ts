@@ -1,18 +1,23 @@
 // The SMOKE JETS — stages D and E of a parameter row, through `0x48C410`.
 //
-// A fan of child effects round one circle, each throwing three long-lived
-// particles of smoke along one velocity: hard out, half to fully as hard up,
-// pulled back down, and fifty frames before they are gone. Row 1, the
-// bazooka's blast, throws five of them on its third frame (`effects/rows.md`,
+// A fan of child effects round one circle. Each child is an id-0x02 STREAMER
+// (lib/game/streamers.ts, `effects/streamers.md`), re-headed by the spawner: its
+// head is three grey particles thrown along one velocity, hard out, half to
+// fully as hard up, pulled back down and fifty frames before they are gone, and
+// behind the head the streamer's arm lays its trail in the ROW's colour. Row 1,
+// the bazooka's blast, throws five of them on its third frame (`effects/rows.md`,
 // § Row 1; `effects/smoke-jets.md`).
 //
-// Pure, and in the remake's game space (Y-DOWN): the launch is upward, so its
-// sign flips once, here, the way `cloud.ts` flips its own.
+// Pure, and in the remake's game space (Y-down), the streamers' own: the launch
+// is upward, so its sign flips once, here, and a vertical length out of the exe
+// goes through `fromExeY` as every setter particle's does (lib/game/motes.ts).
 
 import { fixed } from './cloud'
-import { particleJitter } from './motes'
-import { PARTICLE_DEAD, particleChannel, particleWidth } from './particleDraw'
+import type { MoteKind } from './motes'
 import type { Random } from './random'
+import { GREY_4210, STREAMER_HEADS, STREAMER_TRAIL, layParticle, throwStreamer } from './streamers'
+import type { Streamer } from './streamers'
+import { fromExeY } from './terrain'
 
 /** One stage's worth: what `0x48C410` reads off the row (`effects/smoke-jets.md`,
  * § The spawner, the table of `param(b + n)`). Exe units and exe frames. */
@@ -30,40 +35,27 @@ export interface JetStage {
   out: number
   /** `param(b+3)`, taken off the climb every frame (0x48c638, 0x48a73e). */
   gravity: number
-  /** `param(b+4..6)`, five bits each, onto the child at `[+0xD2]` — the
-   * particles keep the 0x4210 sentinel, so the draw takes this one
-   * (0x48c4c8..0x48c4fb; `effects/particle-setter.md`). */
+  /** `param(b+4..6)`, five bits each, onto the child at `[+0xD2]`
+   * (0x48c4c8..0x48c4fb): the colour of the TRAIL its arm lays (0x48AA87,
+   * `effects/smoke-jets.md`). The head keeps the setter's 0x4210 grey. */
   colour: [number, number, number]
-  /** `param(b+7)`: a particle's size at birth… */
+  /** `param(b+7)`: a head particle's size at birth… */
   size: number
   /** …plus `rand % param(b+8)` of it, rolled per particle (0x48c64e..0x48c66e). */
   roll: number
-}
-
-/** One of a jet's particles: the 40-byte record, game space and exe units. */
-export interface JetPuff {
-  x: number
-  y: number
-  z: number
-  dx: number
-  dy: number
-  dz: number
-  /** 0..100, stepped `JET_STEP` a frame. */
-  age: number
-  /** The setter's a1, `[+0x14]`: the size at birth, with no growth after. */
-  size: number
-  gravity: number
-  colour: [number, number, number]
 }
 
 /** A full turn of the fan, in the raw count: the accumulator steps a whole 0x648
  * a jet and is divided by the count (0x48c698, 0x48c525). */
 const TURN = 0x648
 
-/** Particles per jet: the inner loop runs `edi` 0, 0x28, 0x50 (0x48c682). */
-export const JET_PUFFS = 3
+/** Head particles per jet: the inner loop runs `edi` 0, 0x28, 0x50 (0x48c682). */
+export const JET_PUFFS = STREAMER_HEADS
 
-/** The age step every jet particle is given, so fifty frames a life (0x48c647,
+/** The type the spawner hands 0x48A8B0 for each head particle (0x48c5fd). */
+export const JET_HEAD_TYPE = 2
+
+/** The age step every head particle is given, so fifty frames a life (0x48c647,
  * `push 2`, the setter's a3). */
 export const JET_STEP = 2
 
@@ -73,8 +65,27 @@ export const JET_JITTER = 0x0a
 /** …and its brightness, `push 0x10` (0x48c62b, the setter's a10). */
 export const JET_BRIGHTNESS = 0x10
 
-/** The age a particle dies at (0x48a783). */
-export const JET_DEAD = PARTICLE_DEAD
+/**
+ * A head particle as the spawner sets it, through the setter 0x486B30 on the
+ * record itself (0x48c62b): size at birth `size`, no growth, the age step 2,
+ * jitter 0x0A, the row's gravity, the 0x4210 grey and brightness 0x10. The draw
+ * reads that grey off the particle and tests no bit of it (0x489CFA), so the
+ * head is grey whatever the row's colour (`effects/smoke-jets.md`).
+ */
+export const jetHead = (stage: JetStage, size: number): MoteKind => ({
+  type: JET_HEAD_TYPE,
+  size,
+  growth: 0,
+  ageStep: JET_STEP,
+  jitter: JET_JITTER,
+  gravity: stage.gravity,
+  colour: GREY_4210,
+  brightness: JET_BRIGHTNESS
+})
+
+/** …and the trail behind it: type 0x1E (setter 0x487043) in the row's colour,
+ * the child's `[+0xD2]` (0x48c4c8, 0x48AA87). */
+export const jetTrail = (stage: JetStage): MoteKind => ({ ...STREAMER_TRAIL, colour: stage.colour })
 
 /** The angle of jet `n` of `count`, in radians: the accumulator over the count,
  * as a short, times 5 and halved (0x48c525..0x48c532), then a 4096th of a turn
@@ -88,73 +99,39 @@ const angleOfJet = (n: number, count: number): number => {
 const roll = (random: Random, n: number): number => (n > 0 ? Math.floor(random() * n) : 0)
 
 /**
- * Let a fan go: `count` jets round the circle, three particles each, all at the
- * effect's own position (0x48c603..0x48c622).
+ * Let a fan go: `count` children round the circle, all at the effect's own
+ * position, in the spawner's order, a jet at a time (0x48c466..0x48c682):
  *
- * The climb is rolled once a jet and shared by its three; the size is rolled
- * once a particle. Upward is negative here, the remake being Y-down.
+ * - the child is built, and its own Init rolls a launch and lays a head of its
+ *   own (0x48c466; `effects/streamers.md`, Init 0x4882BC);
+ * - the row's colour goes onto it, the trail's (0x48c4c8);
+ * - Init's head is retired, all three (0x48c50f);
+ * - the climb is rolled once for the jet, and three head particles go into the
+ *   slots that left, the first dead ones (0x48A890), each with its size rolled
+ *   (0x48c5c7, 0x48c5fd..0x48c670).
+ *
+ * Upward is negative here, the remake being Y-down.
  */
-export function spawnJets(
-  stage: JetStage,
-  at: { x: number; y: number; z: number },
-  random: Random
-): JetPuff[] {
-  const puffs: JetPuff[] = []
-  if (stage.count <= 0) return puffs
+export function spawnJets(stage: JetStage, at: { x: number; y: number; z: number }, random: Random): Streamer[] {
+  const jets: Streamer[] = []
+  if (stage.count <= 0) return jets
   for (let n = 0; n < stage.count; n++) {
+    const child = throwStreamer(at, random)
+    child.trail = jetTrail(stage)
+    child.slots.fill(null, 0, STREAMER_HEADS)
     const angle = angleOfJet(n, stage.count)
     // `cdq; and edx, 0xff; add; sar 8` is a division by 256 toward zero.
     const dx = Math.trunc((stage.out * fixed(Math.cos(angle))) / 256)
     const dz = Math.trunc((stage.out * fixed(Math.sin(angle))) / 256)
     const climb = Math.trunc((stage.up * (roll(random, 0x40) + 0x40)) / 128)
     for (let p = 0; p < JET_PUFFS; p++) {
-      puffs.push({
-        x: at.x,
-        y: at.y,
-        z: at.z,
-        dx,
-        dy: -climb,
-        dz,
-        age: 0,
-        size: stage.size + roll(random, stage.roll),
-        gravity: stage.gravity,
-        colour: stage.colour
-      })
+      const kind = jetHead(stage, stage.size + roll(random, stage.roll))
+      layParticle(child, { x: at.x, y: at.y, z: at.z, dx, dy: -fromExeY(climb), dz, age: 0, kind })
     }
+    const lead = child.slots[0]
+    if (lead === null) throw new Error('smokeJets: the head was not laid')
+    child.lead = lead
+    jets.push(child)
   }
-  return puffs
+  return jets
 }
-
-/**
- * One frame of a particle, in the engine's order (0x48a6d1..0x48a77f): the
- * jitter onto the POSITION first, `rand % 1024 × g >> 9 − g` on each axis, so
- * anywhere in ±g; gravity onto the climb; the velocity on; the age last.
- *
- * Not built: the retirement of a particle that falls past y −5000 (0x48a75a), an
- * absolute height in the exe's world the remake's game space has no figure for.
- */
-export function advanceJet(one: JetPuff, random: Random): void {
-  one.x += particleJitter(random, JET_JITTER)
-  // The exe's y is up: its nudge, taken Y-down.
-  one.y -= particleJitter(random, JET_JITTER)
-  one.z += particleJitter(random, JET_JITTER)
-  // +y is up in the exe, so `dy -= g` is a fall; Y-down, it adds.
-  one.dy += one.gravity
-  one.x += one.dx
-  one.y += one.dy
-  one.z += one.dz
-  one.age += JET_STEP
-}
-
-/** Whether it has gone (0x48a783). */
-export const jetSpent = (one: Pick<JetPuff, 'age'>): boolean => one.age >= JET_DEAD
-
-/**
- * How wide a jet particle is drawn, world units, edge to edge: the draw's law
- * (lib/game/particleDraw.ts) at `a1·10`, with no growth, a2 being 0 (0x48c649).
- */
-export const jetWidth = (one: Pick<JetPuff, 'size'>): number => particleWidth(one.size * 10)
-
-/** A colour channel as the draw makes it, 0..255, at the jet's brightness
- * (lib/game/particleDraw.ts): it fades linearly to nothing over the hundred ticks. */
-export const jetChannel = (c: number, age: number): number => particleChannel(c, JET_BRIGHTNESS, age)

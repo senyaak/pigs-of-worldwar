@@ -152,9 +152,23 @@ export interface DebugParts {
    * authored colour and age: what a paint check needs to know where to look
    * (e2e/002/black-smoke.spec.ts). */
   fireball: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
-  /** …and where each smoke-jet particle was last drawn, WORLD space, with its
-   * jet's authored colour and age (e2e/002/bazooka-jets.spec.ts). */
-  jets: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+  /** …and where each smoke-jet particle was last drawn, WORLD space: which jet,
+   * its particle type (2 the head, 0x1E the trail), its authored colour, age and
+   * drawn width (e2e/002/bazooka-jets.spec.ts). */
+  jets: () => {
+    x: number
+    y: number
+    z: number
+    child: number
+    type: number
+    colour: [number, number, number]
+    age: number
+    width: number
+  }[]
+  /** Show the smoke-jet particles of the listed types as the last draw laid
+   * them, and hide the rest: in a pause, the same frozen world with a jet's head
+   * or trail and without it (three/effects.ts). */
+  paintJets: (types: readonly number[]) => void
   /** …and each puff of a burst as last drawn: WORLD space, with its age
    * (e2e/002/mortar-burst.spec.ts). */
   puffs: () => { x: number; y: number; z: number; age: number }[]
@@ -613,9 +627,11 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * peak, over two clouds a frame apart (lib/game/cloud.ts). */
       fire: () => parts.fire(),
       fireball: () => parts.fireball(),
-      /** The particles of the smoke jets: fifteen a fan of five, for fifty
-       * frames (lib/game/smokeJets.ts). */
+      /** The particles of the smoke jets: a grey head of three a jet, for
+       * fifty frames, and the trail it lays in the row's colour
+       * (lib/game/smokeJets.ts). */
       jets: () => parts.jets(),
+      paintJets: (types) => parts.paintJets(types),
       /** The puffs of the bursts: fourteen on a mortar's first frame, none on a
        * grenade's (lib/game/effects.ts). */
       puffs: () => parts.puffs(),

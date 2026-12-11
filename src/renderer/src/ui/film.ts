@@ -18,7 +18,8 @@
 // A list of films plays to its end: leaving one film starts the next. ESC is
 // one of the bound keys (word 14), and nothing here reads the
 // skip-the-rest flag it also raises (0x47E7C9..0x47E7D4); the cold start
-// reads it between its steps (`ui/coldStart.ts`).
+// and the PRYING PIGS show read it between their films (`ui/coldStart.ts`,
+// `ui/pryingPigsShow.ts`).
 //
 // The screen also holds the cold start's `bruno1` picture, left the same
 // ways a film is (`film/hold.ts`, 0x45D540).

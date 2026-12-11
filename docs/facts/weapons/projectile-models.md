@@ -99,12 +99,14 @@
   along the movement, and the fins stand as that turn stands them: tilted
   over from upright, then swung round to the heading
   (`weapons/fire/projectile-pose.md`). +0x26 — row +0x26 of the table at
-  0x4C2030, 40 bytes a kind — is 1 on 15's kind 46 and 16's kind 34, on the
-  bazooka's kind 10 and on the mortar's shell, kind 42 (byte 0x4C26E6), and on
-  every other lob that is a rocket or a shell: the airbursts' kinds 0 and 1
-  (0x4C2056, 0x4C207E), the airship's bomb 2 (0x4C20A6), the mortar's
-  sub-shell 11 (0x4C220E) and the tank's 48, 49 and 51 (0x4C27D6, 0x4C27FE,
-  0x4C284E). `lib/game/flightFacing.ts` works out the two angles,
+  0x4C2030, 40 bytes a kind, read at 0x4361F2 and compared with 1 at
+  0x436201 — was measured over all 55 rows (`projectile-pose.py`, #624): 0
+  on kinds 24..33, 37..41, 52 and 53, the grenades, the mines and the
+  charges, and 1 on every other kind of 0..54 — the bullets and darts, the
+  rockets and missiles, the bazooka's and mortar's rounds, the airbursts and
+  their sub-shells, the airship's bomb, the FIRE BOMB and its droplets, the
+  BIG_GUN's six shells, the tank's rounds and the jetpack's pack.
+  `lib/game/flightFacing.ts` works out the two angles,
   `three/noseAlong.ts` turns the mesh; every such lob goes through it too, by
   its row's kind (`lib/game/projectilePose.ts`, `TURNS_TO_FLIGHT`).
   `e2e/002/rocket-model.spec.ts` finds the rocket on the canvas with its nose

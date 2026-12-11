@@ -9,6 +9,10 @@
 // gravity (the HEAD), and behind it two grey puffs a step that stay where they
 // are laid, swell and fade (the TRAIL, the update arm 0x48A9D8).
 //
+// A smoke jet is the same id-0x02 child (0x48C49C), re-headed by its spawner
+// (lib/game/smokeJets.ts): the same arm, the same pass, its own head and the
+// row's colour on its trail.
+//
 // Built on the setter particle every effect shares (lib/game/motes.ts): the
 // particles are `Mote`s, stepped by the same loop and drawn by the same law. A
 // child keeps them in the exe's thirty fixed slots, because WHICH slot a puff
@@ -44,9 +48,10 @@ export const STREAMER_UP_LEAST = 0xc8
  * launch (0x48830A, `0x48A8B0(3, 6, …)`). */
 export const STREAMER_HEADS = 3
 
-/** The colour the child carries at `[+0xD2]`, 0x4210 (0x48830F): five bits a
- * channel, 16 each, a mid grey. */
-const GREY_4210: [number, number, number] = [16, 16, 16]
+/** The colour the child's Init gives it at `[+0xD2]`, 0x4210 (0x48830F): five
+ * bits a channel, 16 each, a mid grey — the particle setter's own grey too
+ * (`effects/particle-setter.md`, a9). */
+export const GREY_4210: [number, number, number] = [16, 16, 16]
 
 /**
  * Type 6, the head (setter 0x486CCD): size 4, no growth, an age step of 2 so
@@ -67,7 +72,9 @@ export const STREAMER_HEAD: MoteKind = {
  * Type 0x1E, the trail (setter 0x487043): size 4 growing by 4, an age step of 7
  * so fifteen frames, jitter 40 (0x28), no gravity, at brightness 12. Its colour
  * is the global `[0x537DCC]`, which the arm sets from the child's `[+0xD2]`
- * just before it lays the two (0x48AA87): 0x4210 here.
+ * just before it lays the two (0x48AA87): this is the one in Init's 0x4210, a
+ * swamp death's; a smoke jet's child carries the row's colour instead
+ * (`Streamer.trail`).
  */
 export const STREAMER_TRAIL: MoteKind = {
   type: 0x1e,
@@ -104,6 +111,12 @@ export interface Streamer {
   /** The child's own position `[+0xA8]`: where its head stood after the step
    * before. */
   at: Point
+  /** What the arm lays behind the head: type 0x1E in the child's colour
+   * `[+0xD2]`, which the arm copies into the global `[0x537DCC]` the type's
+   * setter reads (0x48AA87, setter 0x487043). Init's 0x4210 for a swamp death's
+   * child (`STREAMER_TRAIL`); a smoke jet's spawner writes the row's own over it
+   * (lib/game/smokeJets.ts). */
+  trail: MoteKind
 }
 
 /** `rand() % n` the way `0x487290` takes it (`effects/streamers.md`, § The
@@ -115,14 +128,16 @@ const still = (kind: MoteKind, at: Point): Mote => ({ x: at.x, y: at.y, z: at.z,
 
 /** Put a particle in the first dead slot, or refuse it at the cap (0x48A890,
  * 0x48A920). */
-const lay = (one: Streamer, mote: Mote): void => {
+export const layParticle = (one: Streamer, mote: Mote): void => {
   const free = one.slots.indexOf(null)
   if (free >= 0) one.slots[free] = mote
 }
 
 /** One child's Init (0x4882BC): its launch rolled x, up, z, and the head's three
- * particles on it at `at`. Up is negative here, the remake being Y-down. */
-const throwOne = (at: Point, random: Random): Streamer => {
+ * particles on it at `at`. Up is negative here, the remake being Y-down. Every
+ * id-2 child is built through it, a smoke jet's too (0x48C49C,
+ * `effects/streamers.md` § Who makes them). */
+export const throwStreamer = (at: Point, random: Random): Streamer => {
   const dx = roll(random, STREAMER_SIDEWAYS) - STREAMER_SIDEWAYS_OFF
   const up = roll(random, STREAMER_UP) + STREAMER_UP_LEAST
   const dz = roll(random, STREAMER_SIDEWAYS) - STREAMER_SIDEWAYS_OFF
@@ -132,7 +147,7 @@ const throwOne = (at: Point, random: Random): Streamer => {
   }
   const lead = slots[0]
   if (lead === null) throw new Error('streamers: the head was not laid')
-  return { slots, lead, at: { ...at } }
+  return { slots, lead, at: { ...at }, trail: STREAMER_TRAIL }
 }
 
 /**
@@ -141,7 +156,7 @@ const throwOne = (at: Point, random: Random): Streamer => {
  */
 export function throwStreamers(at: Point, random: Random): Streamer[] {
   const count = roll(random, STREAMERS_SPREAD) + STREAMERS_FEWEST
-  return Array.from({ length: count }, () => throwOne(at, random))
+  return Array.from({ length: count }, () => throwStreamer(at, random))
 }
 
 /**
@@ -161,8 +176,8 @@ export function advanceStreamer(one: Streamer, random: Random): void {
     const was = one.at
     const now = { x: one.lead.x, y: one.lead.y, z: one.lead.z }
     one.at = now
-    lay(one, still(STREAMER_TRAIL, { x: (was.x + now.x) / 2, y: (was.y + now.y) / 2, z: (was.z + now.z) / 2 }))
-    lay(one, still(STREAMER_TRAIL, now))
+    layParticle(one, still(one.trail, { x: (was.x + now.x) / 2, y: (was.y + now.y) / 2, z: (was.z + now.z) / 2 }))
+    layParticle(one, still(one.trail, now))
   }
   for (let i = 0; i < one.slots.length; i++) {
     const mote = one.slots[i]

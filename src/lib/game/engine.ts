@@ -711,7 +711,15 @@ export function createEngine(parts: EngineParts): Engine {
         burst(at, charge, { pigs, targets, present, training, fling, spin, groundNormal, sight, soak, buildings, wake }, bus.emit),
       // …and the crates a land death spills (lib/game/deathSpill.ts) go on the
       // field the way every crate the battle makes does.
-      handOut: (skill, amount, at) => scenery.handOut(skill, amount, at)
+      handOut: (skill, amount, at) => scenery.handOut(skill, amount, at),
+      // …and its command is its marker's: the record it was built from
+      // (`Game.recordOf`; the loader hangs the marker's command on the pig,
+      // 0x4A62A7). A pig no map fielded carries none.
+      runScript: (pig, fromY) => {
+        const record = game.recordOf(pig.id)
+        if (record === null) return
+        scenery.advance(record, fromY)
+      }
     },
     bus.emit
   )

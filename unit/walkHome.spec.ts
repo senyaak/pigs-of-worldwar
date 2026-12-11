@@ -1002,7 +1002,8 @@ test('R1 the second death is tallied again, and the body comes apart', { tag: '@
       sideOf: () => 1,
       poisoned: () => false,
       blast: () => {},
-      handOut: () => {}
+      handOut: () => {},
+      runScript: () => {}
     },
     bus.emit
   )
