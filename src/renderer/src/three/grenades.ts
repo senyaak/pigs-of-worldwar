@@ -242,8 +242,8 @@ export function createGrenadeArt(
         mesh.visible = true
         const at = where(shot)
         // How it SITS in the air: in the pose it was born in, and nose first
-        // along its movement for a row with +0x26 set — the rockets and shells,
-        // not the grenades (three/lobPose.ts;
+        // along its movement for a row with +0x26 set — every lob but the
+        // grenades, mines and charges (three/lobPose.ts;
         // `weapons/fire/projectile-pose.md`). A laid charge wears the layer's
         // yaw while it drops and none once it has come down, so it lies turned
         // the same way on the map whoever laid it (lib/game/projectilePose.ts,
