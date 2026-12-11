@@ -101,13 +101,15 @@ test('…and a plain LONG fall converts mid-air and pays like a thrown one', { t
 })
 
 test('the gate is the exe\'s 200 a frame, and under it nothing is owed', { tag: '@nodata' }, () => {
-  expect(FALL_GATE).toBeCloseTo(fromExeSpeed(200), 6)
+  // exe: movement/falling.md, 0x4aa01e, 0x4aa02c — the speed is truncated, then
+  // must be over 0xc8: a whole 201.
+  expect(FALL_GATE).toBeCloseTo(fromExeSpeed(201), 6)
   const pig = pigAt()
   const heard: BattleEvent[] = []
   const query = terrain(() => 0)
   const state = createLocomotion(query, 0, 0, 0)
   // A soft flying contact, written the way `fly` writes one.
-  state.impact = { speed: FALL_GATE, flying: true, onObject: false, surface: 0 }
+  state.impact = { speed: fromExeSpeed(200), flying: true, onObject: false, surface: 0 }
   chargeLanding(pig, state, false, (event) => void heard.push(event))
   expect(pig.health).toBe(75)
   expect(state.impact).toBeNull()
@@ -157,7 +159,7 @@ test('a landing that hurts plays P_LAND1 at 90, ahead of the damage and the thud
 test('a soft landing plays what it played before, and no P_LAND1', { tag: '@nodata' }, () => {
   // exe: movement/falling.md, 0x4aa02c — `jbe` to the ret at 0x4aa0b9 when the
   // speed is not over the gate: no sound, no damage, the arm does nothing.
-  const soft = slamAt(FALL_GATE)
+  const soft = slamAt(fromExeSpeed(200))
   expect(soft.heard).toEqual(['thudded'])
   expect(soft.played.map((one) => one.name)).not.toContain('P_LAND1')
   // …and what it does play is the impact handler's alone, the same as the hard
@@ -178,4 +180,26 @@ test('a corpse slammed down makes the noise and pays nothing', { tag: '@nodata' 
   expect(heard).toEqual(['slammed', 'thudded'])
   expect(pig.health).toBe(0)
   expect(played[0]).toEqual({ name: 'P_LAND1', gain: 0.9, rate: 1 })
+})
+
+// ——— the gate on the whole speed ———
+
+test('at 200.5 a frame the landing is soft: the arm cuts the speed to 200 first', { tag: '@nodata' }, () => {
+  // exe: movement/falling.md, 0x4aa01e, 0x4aa02c — `[hit+0x14]` is truncated
+  // through 0x4ae390 (the FPU set to chop) before the `cmp` with 200, and
+  // `jbe` leaves the arm with no sound and no damage.
+  const { pig, heard, played } = slamAt(fromExeSpeed(200.5))
+  expect(pig.health).toBe(75)
+  expect(heard).toEqual(['thudded'])
+  expect(played.map((one) => one.name)).not.toContain('P_LAND1')
+})
+
+test('at 201 a frame the landing hurts: four points and P_LAND1', { tag: '@nodata' }, () => {
+  // exe: movement/falling.md, 0x4aa02c — 201 is over 200; the arm plays 0x47,
+  // P_LAND1, at 0x4aa08f and charges `(200 / 50) << 7` through the
+  // divide-through-127, 508/128ths (0x4aa032..0x4aa079, 0x4aa0a4).
+  const { pig, heard, played } = slamAt(fromExeSpeed(201))
+  expect(pig.health).toBeCloseTo(75 - 508 / 128, 6)
+  expect(heard).toEqual(['slammed', 'damaged', 'thudded'])
+  expect(played.filter((one) => one.name === 'P_LAND1')).toHaveLength(1)
 })

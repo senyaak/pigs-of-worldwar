@@ -37,15 +37,18 @@ import type { Emit } from './events'
 import type { Pig } from './game'
 
 /**
- * The GATE: the arrival speed a landing must exceed to cost anything —
- * `cmp` against 0xc8 at 0x4aa02c, per frame, so `fromExeSpeed` like every
+ * The GATE: the arrival speed a landing must reach to cost anything. The arm
+ * truncates the speed first (0x4aa01e, through 0x4ae390, which sets the FPU to
+ * chop) and only then compares it with 0xc8 (0x4aa02c, `jbe` past everything),
+ * so "over 200" is a whole 201: 200.9 a frame costs nothing — the same cut every
+ * rung of lib/game/landing.ts makes. Per frame, so `fromExeSpeed` like every
  * other speed in the engine. It is the same number as the cattle prod's knock
  * (lib/game/melee.ts), and that is all: the prod's throw is a launch the drag
  * wears down, and on flat ground it arrives at 125, well under the gate
  * (`weapons/melee.md` § "Where the throw lands"). A blast's throw is its row's
  * force over the pig's mass, unclamped (lib/game/blast.ts `flingSpeed`).
  */
-export const FALL_GATE = fromExeSpeed(200)
+export const FALL_GATE = fromExeSpeed(0xc8 + 1)
 
 /**
  * …and the FLAT price of crossing it: `(200 · 1 / 50) << 7`, then the
@@ -88,7 +91,7 @@ export function chargeLanding(
 }
 
 function chargeFall(pig: Pig, speed: number, training: boolean, emit: Emit): void {
-  if (speed <= FALL_GATE) return
+  if (speed < FALL_GATE) return
   // The arm's own noise comes first, P_LAND1 (0x4aa08f): behind the gate, and
   // ahead of both the test of what the body is (0x4aa094) and the TakeDamage
   // call, so the arm asks nothing about the body's life before it sounds.
