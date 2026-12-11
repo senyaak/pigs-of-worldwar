@@ -8,7 +8,7 @@
 // that rounding — a fraction of a degree at a rocket's speed.
 //
 // `[exe]` `weapons/fire/projectile-pose.md` (the disasm repo). A row whose
-// +0x26 is 1 — the missiles, the rockets and the shells
+// +0x26 is 1 — every kind but the grenades, the mines and the charges
 // (lib/game/projectilePose.ts, `TURNS_TO_FLIGHT`) —
 // has its body's 3×3 rewritten by the update every frame it moved
 // (0x4361F2..0x436297): from the frame's movement it takes

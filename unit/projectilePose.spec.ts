@@ -15,8 +15,8 @@
 import { test, expect } from '@playwright/test'
 import { Matrix4, Object3D, Vector3 } from 'three'
 
-import { AIRSHIP_BOMB, BOMBLET, SUB_SHELL, lob, lobOf } from '../src/lib/game/grenade'
-import { birthPose, turnsToFlight } from '../src/lib/game/projectilePose'
+import { AIRSHIP_BOMB, BOMBLET, DROPLET, FIRE_BOMB, SUB_SHELL, lob, lobOf } from '../src/lib/game/grenade'
+import { TURNS_TO_FLIGHT, birthPose, turnsToFlight } from '../src/lib/game/projectilePose'
 import type { LobShot } from '../src/lib/game/snapshot'
 import { facingRadians, flightFacing } from '../src/lib/game/flightFacing'
 import { poseLob, wearBirthPose } from '../src/renderer/src/three/lobPose'
@@ -101,6 +101,46 @@ test('R1: the mortar’s shell and every other rocket and shell turn to their fl
     const row = lobOf(skill)
     expect(row, `skill ${skill} has a row`).not.toBeNull()
     expect(turnsToFlight(row?.kind ?? -1), `skill ${skill}, kind ${row?.kind}`).toBe(false)
+  }
+})
+
+test('#624 R2: the rows that turn are the measured set — every kind of 0..54 but the grenades, mines and charges', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/projectile-pose.md § Which rows carry it, measured over
+  // all 55 rows by projectile-pose.py — row +0x26 (0x4C2030 + kind·40 + 0x26,
+  // copied to the projectile at 0x432000, read at 0x4361F2, compared with 1 at
+  // 0x436201) is 0 on kinds 24..33, 37..41, 52 and 53 and 1 on every other
+  // kind of 0..54.
+  const keeps = new Set([24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 37, 38, 39, 40, 41, 52, 53])
+  const measured = Array.from({ length: 55 }, (_, kind) => kind).filter((kind) => !keeps.has(kind))
+  expect([...TURNS_TO_FLIGHT].sort((a, b) => a - b)).toEqual(measured)
+  for (let kind = 0; kind < 55; kind++) expect(turnsToFlight(kind), `kind ${kind}`).toBe(!keeps.has(kind))
+  // exe: projectile-pose.py — the table has 55 rows; a kind past them is no row.
+  expect(turnsToFlight(55)).toBe(false)
+})
+
+test('#624 R1: the BIG_GUN’s shells and the FIRE BOMB fly nose first, as their rows’ +0x26 of 1 has it', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/projectile-pose.md § Which rows carry it
+  // (projectile-pose.py) — +0x26 is 1 on kinds 3..9 and 21; each skill's kind
+  // is its row's id less 388 (lib/game/grenade.ts).
+  for (const [skill, kind] of [
+    [FIRE_BOMB, 3], // 59's FIRE BOMB
+    [41, 4], // GAS SHELL
+    [42, 5], // FIRE RAIN SHELL
+    [39, 6], // LONG RANGE SHELL
+    [40, 7], // MINE SHELL
+    [44, 8], // SHOCK SHELL
+    [43, 9], // 1000 LBS SHELL
+    [DROPLET, 21] // the FIRE RAIN's droplet
+  ]) {
+    expect(lobOf(skill)?.kind, `skill ${skill}`).toBe(kind)
+    const v = { x: 300, y: -200, z: -120 }
+    const mesh = new Object3D()
+    // Born in a pose its movement is not: the turn is what it flies in.
+    poseLob(mesh, shotOf(skill, v, { pitch: 0x400, yaw: 0x200 }))
+    const length = Math.hypot(v.x, v.y, v.z)
+    const nose = NOSE_AXIS.clone().applyQuaternion(mesh.quaternion)
+    // exe: 0x4361F2..0x436297 — the nose exactly along the frame's movement.
+    expect(nose.dot(new Vector3(v.x / length, v.y / length, v.z / length)), `skill ${skill}`).toBeCloseTo(1, 5)
   }
 })
 
