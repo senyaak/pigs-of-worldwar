@@ -38,7 +38,7 @@ A carrier instead picks up, and only its own side
 team-mates" against the tank's "friend or foe".
 
 **And a ram is an ATTACK.** Play: "если наехать на когото — будет урон и конец
-хода — считается атакой." It spends the turn's one blow and ends the turn, the
+хода — считается атакой." It ends the turn, the
 way firing does — which had to be stated explicitly, because nothing about a
 ram goes through `attack.ts`: no skill in hand, no `used` answer, and the fire
 ladder never runs. `ram.ts`'s `ramWasAttack` is the rule and `battle.ts` reads

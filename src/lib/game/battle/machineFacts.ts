@@ -208,7 +208,7 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
         .filter((pig) => pig !== acting && !isDead(pig))
         .map(seen),
       swimming: state.loco.swimming,
-      swims: !drowns(acting.pigClass),
+      swims: !drowns(acting.pigClass, game.playerCount),
       // The jetpack's hold on the acting pig, the pack or its canopy
       // (lib/game/jetpack.ts).
       jet: (() => {

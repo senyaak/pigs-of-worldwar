@@ -321,7 +321,7 @@ export function createCore(parts: BattleParts): BattleCore {
       heading: game.currentPig.heading
     }),
     wet: swimAt,
-    swims: () => !drowns(game.currentPig.pigClass),
+    swims: () => !drowns(game.currentPig.pigClass, game.playerCount),
     walkSpeed: () => walkSpeed(walkGrantFor(game.currentPig.record)),
     aim: () => sights.angle(),
     // The barrel the computer's fire turns in a vehicle (`ai/fire.md` § 2,

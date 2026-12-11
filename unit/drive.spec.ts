@@ -420,7 +420,7 @@ test.describe("R1 A LEANING HULL'S STEP goes through its lean", () => {
       intent: { walk: 1, turn: 0 },
       emit: () => {},
       training: false,
-      state: { struck: false, spent: false }
+      state: { spent: false }
     } as unknown as BattleCore
     driveHull(core, driver, tank, frame)
     // exe: objects/vehicles.md, 0x49BB04..0x49BBBC — 32·cos 10° along x,
@@ -945,7 +945,7 @@ test.describe('R1 OFF A DROP — the hull is set down, it never falls', () => {
       intent: { walk: 1, turn: 0 },
       emit: (event: BattleEvent) => void heard.push(event),
       training: false,
-      state: { struck: false, spent: false }
+      state: { spent: false }
     } as unknown as BattleCore
     return { core, tank, driver, heard, flung }
   }
@@ -1132,7 +1132,7 @@ test.describe('R1 THE SECOND TEST IS OF THE LEANED BOX', () => {
       intent: { walk: 1, turn: 0 },
       emit: () => {},
       training: false,
-      state: { struck: false, spent: false }
+      state: { spent: false }
     } as unknown as BattleCore
     return { core, tank, driver, obstacles }
   }
@@ -1423,7 +1423,7 @@ test.describe("R1 R2 A HULL'S x, z AND HEIGHT ARE WHOLE NUMBERS", () => {
       intent: { walk: 1, turn: 0 },
       emit: () => {},
       training: false,
-      state: { struck: false, spent: false }
+      state: { spent: false }
     } as unknown as BattleCore
     const was = bodyOf(tank.box, shape)
     // The record's box is centred on 0, 384 high: the body 96 over its bottom.
@@ -1644,7 +1644,7 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
       intent: { walk: 1, turn: 0 },
       emit: (event: BattleEvent) => void heard.push(event),
       training: false,
-      state: { struck: false, spent: false }
+      state: { spent: false }
     } as unknown as BattleCore
     return { core, hull, driver, victim, heard, flung }
   }
@@ -1673,11 +1673,11 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
     expect(stop.z + 352).toBeLessThanOrEqual(face)
     expect(stop.z + 352).toBeGreaterThan(face - step)
     // …and the pig was run over on that same frame: twenty points, thrown,
-    // the turn's blow (exe: 0x4781A5 push 0xA00; ram.ts).
+    // the turn ended (exe: 0x4781A5 push 0xA00; ram.ts).
     expect(health - victim.health).toBe(RAM_DAMAGE / DAMAGE_UNIT)
     expect(flung).toEqual([victim.id])
     expect(heard.filter((event) => event.kind === 'damaged')).toHaveLength(1)
-    expect(core.state.struck).toBe(true)
+    expect(core.state.spent).toBe(true)
   })
 
   test('R1: a CARRIER driven at a chum stops where it was, and takes him aboard', { tag: '@nodata' }, () => {
@@ -1695,7 +1695,7 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
     expect(victim.health).toBe(health)
     expect(flung).toEqual([])
     // Picking a chum up is not a blow (lib/game/ram.ts, `ramWasAttack`).
-    expect(core.state.struck).toBe(false)
+    expect(core.state.spent).toBe(false)
   })
 
   test('R1: …and a CARRIER is stopped by an ENEMY too, who is neither taken nor hurt', { tag: '@nodata' }, () => {

@@ -40,6 +40,16 @@ export const viewOf = (core: BattleCore): BattleView => {
   }
 }
 
+/**
+ * **The skill menu does not open** (`turns/kept-turn.md` § The skill menu
+ * opens again): its opening asks 0x468B90, which refuses a pig whose frames
+ * in water `[pig+0x384]` are above 0 (0x492A29), and `[game+0x519]`, up from
+ * a planted charge's wait to the turn's end (0x492A36; `chargeWait`) — 37
+ * TNT, 38 SUPER TNT, and a mine whose wait was forced.
+ */
+export const menuShut = (core: BattleCore): boolean =>
+  core.drowning.soaked(core.game.currentPig) > 0 || core.state.chargeWait
+
 export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> => {
   const { game, grenades, jetpack, guided, homingAim, dropIn, computerTurn, sights, attack, state } = core
   return {
@@ -97,11 +107,8 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
       state.leaving !== null ||
       state.carry !== null,
     sights: layerSights(weaponLayer(game.currentPig.holding)) && !dropIn.running(),
-    // The skill menu's opening asks 0x468B90, which refuses a pig whose
-    // frames in water `[pig+0x384]` are above 0 (0x492A29,
-    // `turns/kept-turn.md` § The skill menu opens again): the input layer
-    // does not open it then (input/battleInput.ts).
-    wet: core.drowning.soaked(game.currentPig) > 0,
+    // The input layer does not open the skill menu then (input/battleInput.ts).
+    menuShut: menuShut(core),
     // The machine is playing: the input layer reads this and drives nothing
     // (input/battleInput.ts). ESCAPE still pauses — it never reaches the
     // rules to begin with.
