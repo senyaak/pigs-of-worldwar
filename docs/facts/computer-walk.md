@@ -46,7 +46,11 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   `objects/breakable-box.md`, 0x48D2CB). A mine that has gone off is ground
   to every grid built after it, and one a sapper bedded is a mine: the grid
   reads the live tile flag `Map::SetMine` writes (§ A mine that has gone off,
-  0x4A6F00). A floor or roof of the `S1` and `ST` sets is no obstacle as the
+  0x4A6F00). So do the choosers' tile tests, which read the same byte — the
+  lob's spot (0x449CDD), the high ground (0x447380, 0x44752E), the shot's
+  line (0x44876C) and the step back (0x44AA7F): a spent mine's tile is open
+  to them too (`lib/game/aiGround.ts`, `oraclesFor`;
+  `unit/searchField.spec.ts`, #592). A floor or roof of the `S1` and `ST` sets is no obstacle as the
   map places it, and rings once loose: more than 20 of its 60 points taken
   (0x48DBE7), or knocked loose (0x4A97EC); never on CAMP and DEMO, whose
   floors carry the fixed bit (§ Which floors and roofs are rings,

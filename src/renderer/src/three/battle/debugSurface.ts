@@ -10,6 +10,7 @@ import { AIM_UNITS } from '../../../../lib/game/aim'
 import { barrelOfRecord } from '../../../../lib/game/barrel'
 import { MODEL_SCALE } from '../../../../lib/game/scale'
 import { exposeBattleDebug } from '../debug'
+import { HEAD } from '../heldWeapon'
 import type { SceneCore } from './core'
 import { warp } from './jumps'
 import { blips, eye } from './mapReadout'
@@ -30,6 +31,7 @@ export const exposeDebug = (core: SceneCore): void => {
     weather,
     props,
     squad,
+    faces,
     link,
     engine,
     battle,
@@ -354,6 +356,15 @@ export const exposeDebug = (core: SceneCore): void => {
     paintPigs: (live) => {
       for (const soldier of squad.members) soldier.node.visible = live
     },
+    headAt: (id) => {
+      const head = squad.of(id)?.mesh.bones[HEAD]
+      if (!head) return null
+      root.updateMatrixWorld(true)
+      const { x, y, z } = head.getWorldPosition(new THREE.Vector3())
+      return { x, y, z }
+    },
+    pinFaceRolls: (roll) => faces.pin(roll),
+    paintFace: (id, eyes, mouth) => faces.paint(id, eyes, mouth),
     heldWeapon: () => {
       const soldier = squad.of(game.currentPig.id)
       if (!soldier) return null
