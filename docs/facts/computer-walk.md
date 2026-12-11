@@ -466,11 +466,12 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   only once the pig faces (`ai/fire.md` § 3; [computer-aim.md](computer-aim.md)
   § The fire). So a pig in a gun or a pillbox whose line is blocked gives the
   plan up with nothing new taken in hand.
-- `[gap]` The other three places that run these arms with a shot's record are
+- `[exe]` The fire runs these arms with a shot's record for a gun or a hull
+  that does not turn (0x448C72..0x448C94; [computer-aim.md](computer-aim.md)
+  § The fire).
+- `[gap]` The two other places that run these arms with a shot's record are
   not built: the roof test of a shot from inside a building or a vehicle
-  (0x44596B..0x445990, 0x4459B3..0x4459D7; senyaak/pigs-of-worldwar#897) and the fire's
-  get-out for a gun that does not turn (0x448C72..0x448C94;
-  [#574](https://github.com/senyaak/pigs-of-worldwar/issues/574)).
+  (0x44596B..0x445990, 0x4459B3..0x4459D7; senyaak/pigs-of-worldwar#897).
 - `[exe]` **The target once more, kind 0x10000** (0x4448A0..0x44491A;
   `ai/executor-arms.md` § The arms, kind 0x10000): the plan the turn's
   re-think makes the first time its list runs out
