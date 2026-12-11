@@ -56,6 +56,11 @@ export function registerIpc(): void {
 
   ipcMain.handle('game:getDir', () => getGameDir())
 
+  // Whether this launch plays the cold start (ui/coldStart.ts). Always, but
+  // for POW_COLD_START=0: the e2e suite sets it on every launch but the one
+  // spec about the chain, as POW_MUTE silences a run (e2e/launch.ts).
+  ipcMain.handle('app:coldStart', () => process.env['POW_COLD_START'] !== '0')
+
   // The dialog below is a native picker no e2e test can drive — this is the
   // test-reachable way to set the folder (docs/testing.md).
   ipcMain.handle('game:setDir', (_event, dir: string) => setGameDir(dir))

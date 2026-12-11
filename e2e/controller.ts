@@ -39,6 +39,9 @@ export type Action =
   // One of the player's sixteen bound keys, held: what leaves a film
   // (input/actions.ts, ui/film.ts).
   | 'boundControl'
+  // ESC's skip-the-rest flag, which the cold start hears besides the bound
+  // key ESC also is (input/actions.ts, ui/coldStart.ts).
+  | 'skipRest'
 
 /**
  * Drive one method, then WAIT OUT A FRAME before handing control back.

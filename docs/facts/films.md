@@ -4,10 +4,9 @@ The films under `Language/Streams` are RAD Game Tools' Bink. The reader is
 [`src/lib/formats/bink.ts`](../../src/lib/formats/bink.ts), its parts in
 [`src/lib/formats/bink/`](../../src/lib/formats/bink/); the specs are
 `e2e/000/bink.spec.ts` over the install and `unit/bink.spec.ts`. The player
-is [`src/renderer/src/ui/film.ts`](../../src/renderer/src/ui/film.ts), and the
-films after a won mission are the one place it plays yet; the cold start's are
-senyaak/pigs-of-worldwar#356 and the PRYING PIGS show's
-senyaak/pigs-of-worldwar#357.
+is [`src/renderer/src/ui/film.ts`](../../src/renderer/src/ui/film.ts). It
+plays the cold start's films and the films after a won mission; the PRYING
+PIGS show's are senyaak/pigs-of-worldwar#357.
 
 ## The files
 
@@ -99,6 +98,42 @@ Every film goes through one routine, 0x43EE10 `[exe]` (`pigmap/films.md`
 - **A mouse button ends no film**: the window procedure gives the buttons to
   the default handler (0x47EE14..0x47EE29) and 0x45D700 reads only the
   keyboard and the pad. A film is not a menu.
+
+## The cold start
+
+`[exe]` (`pigmap/films.md` § 1, 0x47DF14..0x47DF92; `lib/game/coldStart.ts`,
+`ui/coldStart.ts`; `unit/coldStart.spec.ts`, `e2e/001/coldStart.spec.ts`):
+once per launch, before the frontend opens, gated on the retail switch alone,
+which the shipped game always has set (`pigmap/notes.md` § The three
+globals):
+
+| step | what | address |
+| - | - | - |
+| 1 | `InfoLogo.bik`, 6.00 s | 0x47DF2B |
+| 2 | `Sheff.bik`, 3.52 s | 0x47DF41 |
+| 3 | `title\bruno1.bmp`, held 3000 ms | 0x47DF54, 0x47DF61 |
+| 4 | `FMV 01.bik`, 121.24 s | 0x47DF77 |
+| 5 | `FMV 02.bik`, the one-byte file: nothing | 0x47DF8D |
+
+- **The picture** is the install's 640×480 `Bruno1.BMP`, laid over the
+  640×480 screen one texel to a pixel, with no loading bar
+  (0x45CC00..0x45CE61). The hold draws nothing more, and ends on its time —
+  3000 ms — or the moment one of the ways a film is left comes: a bound
+  control, a counted key, quitting (0x45D540..0x45D5E9, 0x47ED8B;
+  `lib/game/timedHold.ts`). It is drawn on the film screen
+  (`ui/film/hold.ts`).
+- **ESC skips the rest.** Every ESC key-down raises the skip-the-rest flag,
+  latch or no latch (0x47EB5D..0x47EB62); the chain clears it first and
+  tests it after each of the first four steps (0x47DF25; 0x47DF3A, 0x47DF50,
+  0x47DF70, 0x47DF86), so ESC on any of them ends that step as a bound key
+  and opens the menus. Another key ends the step on the screen only, and the
+  chain goes on. In the remake ESC reaches the chain through the window's
+  look at the keyboard (`input/keyboard.ts`) as the controller's `skipRest`,
+  heard only while the chain plays.
+- **The chain is silent** besides the films' own soundtracks
+  (`pigmap/notes.md`).
+- The e2e suite launches with the chain off (`POW_COLD_START=0`,
+  [testing.md](../testing.md)); its own spec turns it on.
 
 ## After a won mission
 
