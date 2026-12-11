@@ -43,6 +43,7 @@ import type { Obstacle, ObstaclePose } from './obstacles'
 import type { MapObject } from '../formats/pog'
 import type { Pig } from './game'
 import type { Emit } from './events'
+import type { MotorAxis } from './gunMotor'
 
 /**
  * One thing on the map a pig can get into.
@@ -103,6 +104,17 @@ export interface Building {
    * climbs in after, for the rest of the battle.
    */
   magazine: Slot[]
+  /**
+   * Which of its motors' keys are up this exe frame: the turn's or the aim's
+   * (lib/game/gunMotor.ts). Raised by the battle's turn and tilt
+   * (lib/game/battle/gun.ts), cleared once the motor has read them.
+   *
+   * **The mount's**: `[exe]` a building's `[+0xEC]`, the bits 0x0F raised by
+   * its turn (0x4402F2) and 0x30 by `Building::ChangeAim` (0x44025C), cleared
+   * at the end of its update (0x43FDC7) (`objects/buildings.md` § The motor).
+   * Never raised on a vehicle, whose own keys are `[veh+0xC0]`.
+   */
+  motorKeys: Set<MotorAxis>
 }
 
 /**
@@ -317,7 +329,9 @@ export function createIndoors(
       // (`objects/hull-water-reach.md`).
       onGround: true,
       // …and fills its own magazine, full (lib/game/mounts.ts).
-      magazine: mountMagazine(mount, kind)
+      magazine: mountMagazine(mount, kind),
+      // No key up: the constructor zeroes `[+0xEC]` (0x43F22D).
+      motorKeys: new Set()
     })
   }
   const byId = new Map(buildings.map((one) => [one.id, one]))

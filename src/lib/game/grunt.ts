@@ -359,8 +359,12 @@ export function createGruntBrain(): Brain {
         // Out past 300 after the step back: the aimed flag `[ai+0x111]` is
         // cleared (0x448E29), and the shot's arm aims again from where the
         // pig now stands (0x445BE5, 0x445CFA): the gun's test flights fly
-        // once more.
-        if (world.previous === 'reaim') lined = null
+        // once more. Kind 0x20000's arm aims again too (0x445710..0x44574A):
+        // a throw it searched is searched again from there.
+        if (world.previous === 'reaim') {
+          lined = null
+          thrown = null
+        }
         shooting = null
       }
       // …and the jetpack's take-off carried out to its end: its FIRE
@@ -1176,12 +1180,6 @@ export function createGruntBrain(): Brain {
           freshEntry()
           return say('stand-again', { kind: 'watch' })
         }
-        // 52 HEALING HANDS is aimed as a grenade is lobbed and kept only when
-        // that throw would land within 256 of the friend (`ai/late-drop.md`
-        // § 52 HEALING HANDS through the aim): the lobbed branch
-        // (lib/game/lobSolver.ts) on the grenade's row, and the heal after
-        // it, are #611's.
-        if (skill === SKILL.HEALING_HANDS) throw new Error('52 HEALING HANDS from where the pig stands is not carried out yet (#611)')
       }
 
       // **A SHOT, kind 1, WALKS THE EXE'S WAY** (lib/game/shotWalk.ts): to the
@@ -1230,6 +1228,12 @@ export function createGruntBrain(): Brain {
 
       // What the remake's engine throws is a lob; the rest it shoots.
       const lobbed = lobOf(skill) !== null
+      // **What the throw search flies**: a lob its own row. 52 HEALING HANDS
+      // from where the pig stands is aimed by the same search on the
+      // grenade's row, its record's projectile id 412 (`ai/late-drop.md` § 52
+      // HEALING HANDS through the aim, 0x445724..0x445731, 0x446CF5..0x446D66;
+      // `dwords 4D8350 1`), and kept only when that throw lands.
+      const searched = lobbed ? skill : stand && skill === SKILL.HEALING_HANDS ? SKILL.GRENADE : null
 
       // Only a GUN's shot travels the flat line a friend can stand in; a lob
       // clears heads. Kind 0x20000 never steps aside: its arm has no walk.
@@ -1260,7 +1264,7 @@ export function createGruntBrain(): Brain {
       // answers −2 (0x445C93..0x445C9A) and the plan is dropped for the next.
       // Once a plan, from where the walk left the pig, before the fire asks
       // for the weapon (`ai/fire.md` § 3).
-      if (!lobbed && lined !== entry) {
+      if (searched === null && lined !== entry) {
         lined = entry
         if (gunLineClear(world, skill, me, target) === false) return dropPlan('gun-no-line')
       }
@@ -1272,15 +1276,17 @@ export function createGruntBrain(): Brain {
       // (0x445C7A..0x445C9A), and the plan is dropped for the next; kind
       // 0x20000's arm takes any answer of a lobbed skill as aimed and throws
       // the held aim (0x445766..0x445797; `ai/late-drop.md` § A list: the
-      // plan that runs).
-      if (lobbed && (thrown === null || thrown.entry !== entry)) {
+      // plan that runs); for 52, not lobbed, it answers −2 too
+      // (0x44576A..0x44577E), and the plan gives way to the next.
+      if (searched !== null && (thrown === null || thrown.entry !== entry)) {
         const inBuilding = me.inside !== null && me.inside.mount === 'building'
-        const solved = lobFrom(world, skill, me, target, inBuilding)
-        if (solved === null) throw new Error(`skill ${skill} has no throw to solve`)
+        const solved = lobFrom(world, searched, me, target, inBuilding)
+        if (solved === null) throw new Error(`skill ${searched} has no throw to solve`)
         thrown = { entry, solved }
         if (!solved.landed && !stand) return dropPlan('lob-no-landing')
+        if (!solved.landed && !lobbed) return dropPlan('hands-no-landing')
       }
-      const throwAim = lobbed && thrown !== null ? thrown.solved : null
+      const throwAim = searched !== null && thrown !== null ? thrown.solved : null
 
       // Kind 0x20000 aimed: until FIRE is pressed `[pig+0x80]` is the target
       // (0x4457F3..0x44580F; lib/game/walkMemory.ts).
@@ -1335,8 +1341,8 @@ export function createGruntBrain(): Brain {
       const charge = push === null ? Math.round(solvedCharge) : pushedCharge(Math.round(solvedCharge), push.charge)
       // A throw's press is PLANNED here, before the button goes down: the
       // search's last flight, stretched as the charge was.
-      if (throwAim !== null)
-        press = throwAim.last.frames * FRAME_SECONDS * (solvedCharge > 0 ? charge / solvedCharge : 1)
+      if (throwAim !== null && lobbed)
+        press =throwAim.last.frames * FRAME_SECONDS * (solvedCharge > 0 ? charge / solvedCharge : 1)
       const aimed = isAimed(skill)
       const wait = !stamped
       stamped = true
