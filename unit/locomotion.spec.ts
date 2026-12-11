@@ -45,7 +45,9 @@ import { Effort } from '../src/lib/game/exertion'
 import { Game } from '../src/lib/game/game'
 import { recordFor } from '../src/lib/game/classRecords'
 import { GRUNT_WALK_GRANT, walkGrantFor } from '../src/lib/game/walkGrant'
-import { EJECT_SECONDS, FRAME_SECONDS, RESTITUTION_FREE } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS, RESTITUTION_FREE, fromExeFrames } from '../src/lib/game/ballistics'
+import { EJECT_FRAMES } from '../src/lib/game/wedge'
+import { STEP_SECONDS } from '../src/lib/game/engine'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
@@ -460,7 +462,7 @@ test('a wall is not a ladder: the step-up envelope is all a pig ever gets', { ta
   // probed down in 32s — and refused beyond it. However long the key is
   // held, the pig scrabbles at the base and gains no more height.
   let highest = 0
-  run(s, face, { walk: 1 }, EJECT_SECONDS * 0.9, (t) => {
+  run(s, face, { walk: 1 }, fromExeFrames(EJECT_FRAMES) * 0.9, (t) => {
     if (t.airborne === null) highest = Math.min(highest, t.y)
     return false
   })
@@ -496,7 +498,7 @@ test('R1 #537: a MAD pig thrown out of a wall faces the throw', { tag: '@nodata'
   const face = wallFace()
   const s = createLocomotion(face, 0, 1024 - 256, NORTH)
   s.facesThrow = true
-  run(s, face, { walk: 1 }, EJECT_SECONDS + 1, (t) => t.airborne !== null)
+  run(s, face, { walk: 1 }, fromExeFrames(EJECT_FRAMES) + 1, (t) => t.airborne !== null)
   expect(s.airborne?.ejected, 'thrown out').toBe(true)
   // Downhill is south here: the throw's bearing, and the pig faces it — the
   // way its flight goes. Forward is (sin h, cos h).
@@ -582,7 +584,7 @@ test('a wall is scraped along, not oscillated at: the sidestep remembers its sid
   const face = wallFace()
   const lean = 0.3 // radians east of north
   const s = createLocomotion(face, 0, 1024 - 60, lean)
-  run(s, face, { walk: 1 }, EJECT_SECONDS * 0.8)
+  run(s, face, { walk: 1 }, fromExeFrames(EJECT_FRAMES) * 0.8)
   expect(s.x, 'scraped along the wall to the east').toBeGreaterThan(40)
 })
 
@@ -590,10 +592,41 @@ test('out of the wall, the counter forgets', { tag: '@nodata' }, () => {
   const face = wallFace()
   const s = createLocomotion(face, 0, lipOf(), NORTH)
   run(s, face, { walk: 1 }, 4 * FRAME_SECONDS)
-  expect(s.wedgedSeconds).toBeGreaterThan(0)
+  expect(s.wedgedFrames).toBeGreaterThan(0)
   run(s, face, { walk: -1 }, 8 * FRAME_SECONDS)
   expect(face.walkable(s.x, s.z)).toBe(true)
-  expect(s.wedgedSeconds).toBe(0)
+  expect(s.wedgedFrames).toBe(0)
+})
+
+test('R1 #238: a wedged pig is thrown out on its 26th frame in the wall, never its 25th', { tag: '@nodata' }, () => {
+  // Flat ground, every tile a whole-tile wall: the pig stands in it from the start.
+  const wall = terrain(
+    () => 0,
+    () => ({ type: 0x80, slip: 0 })
+  )
+  const still = { walk: 0, turn: 0, jump: false }
+
+  // At the engine's own step, a sixtieth (lib/game/engine.ts `STEP_SECONDS`): a
+  // frame is 2.4 steps (docs/facts/time.md), so the 25th frame ends on step 60
+  // and the 26th on step 62.4 — the count reaches 26 on step 63.
+  const stepped = createLocomotion(wall, 0, 0, NORTH)
+  for (let i = 0; i < 62; i++) updateLocomotion(stepped, wall, still, STEP_SECONDS)
+  // exe: movement/walls.md, 0x46d8a9..0x46d8b9 — `cmp eax,19h ; jle`: 25 is not past 25.
+  expect(stepped.airborne, 'thrown out before its 26th frame was up').toBeNull()
+  updateLocomotion(stepped, wall, still, STEP_SECONDS)
+  // exe: 0x46d8a9..0x46d8b9 — 26 is past 25, and `Pig::EjectFromWall` throws it.
+  expect(stepped.airborne?.ejected, 'not thrown out on its 26th frame').toBe(true)
+
+  // …and a frame at a time, by the count itself.
+  const framed = createLocomotion(wall, 0, 0, NORTH)
+  for (let i = 0; i < 25; i++) updateLocomotion(framed, wall, still, FRAME_SECONDS)
+  // exe: 0x46fe8a — one a frame; 0x46d8a9 — 25 is not past 25.
+  expect(framed.wedgedFrames, 'the count after 25 frames').toBe(25)
+  expect(framed.airborne, 'thrown out on its 25th frame').toBeNull()
+  updateLocomotion(framed, wall, still, FRAME_SECONDS)
+  expect(framed.airborne?.ejected, 'not thrown out on its 26th frame').toBe(true)
+  // exe: 0x46fc92 — the eject writes the count back to 1.
+  expect(framed.wedgedFrames).toBe(1)
 })
 
 test('a landing inside a wall never RESTS — the touch-down throws it out', { tag: '@nodata' }, () => {

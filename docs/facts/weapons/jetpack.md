@@ -169,9 +169,9 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   missiles at the step's end, once every projectile has taken its frame
   (`step` in `lib/game/engine.ts`; `e2e/002/blast-sets-off.spec.ts`). A gas
   or healing cloud, ids 0x5D..0x60, sets it off with no push (0x40A30E); only
-  ids 0x42..0x62 sweep at all (0x489493). In the engine only the heal's
-  sweep (`mend`) is handed to the pack: a gas cloud is swept by
-  `lib/game/gas.ts` itself, which emits no `blasted` ([#585](https://github.com/senyaak/pigs-of-worldwar/issues/585)). A pack in that state is no longer
+  ids 0x42..0x62 sweep at all (0x489493). Every gas cloud's sweep is handed
+  to the pack too, its row's radius and the cloud's id (`gasPuffed`,
+  `lib/game/flightSweeps.ts`; `unit/gasSetsOffInFlight.spec.ts`). A pack in that state is no longer
   let go of by a press (0x435BB3..0x435BC0), and a doused pack sinking is out
   of the physics and not reached (0x437D57..0x437D60, 0x406A3F). `lib/game/blastSweep.ts`,
   `blasted` in `lib/game/jetpack.ts`; every blast's `blasted` event carries

@@ -13,7 +13,7 @@ import { turnGun } from '../src/lib/game/battle/gun'
 import { carrierHeading } from '../src/lib/game/barrel'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import type { BattleState } from '../src/lib/game/battle/state'
-import { EJECT_SECONDS, FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { EJECT_FRAMES } from '../src/lib/game/wedge'
 import { INOUT_CLIP } from '../src/lib/game/buildings'
 import {
   DOOR_FRAMES,
@@ -370,7 +370,7 @@ test.describe('coming OUT of a VEHICLE onto a WALL tile', () => {
     // exe: objects/getting-inside.md, 0x47CA0E..0x47CA1E — IsBlocked at the spot, and
     // the wedge counter [pig+0x388] written 0x1A.
     expect(EXIT_WEDGE_FRAMES).toBe(26)
-    expect(scene.state.loco.wedgedSeconds).toBeCloseTo(26 * FRAME_SECONDS, 9)
+    expect(scene.state.loco.wedgedFrames).toBe(26)
     expect(scene.state.loco.airborne).toBeNull()
   })
 
@@ -384,7 +384,7 @@ test.describe('coming OUT of a VEHICLE onto a WALL tile', () => {
     expect(scene.state.loco.airborne?.ejected).toBe(true)
     expect(scene.state.loco.airborne?.vy, 'up').toBeLessThan(0)
     // exe: movement/walls.md, 0x46FC92 — the eject puts the count back to 1.
-    expect(scene.state.loco.wedgedSeconds).toBeCloseTo(FRAME_SECONDS, 9)
+    expect(scene.state.loco.wedgedFrames).toBe(1)
   })
 
   test('a pig that walked in waits the 25 frames', { tag: '@nodata' }, () => {
@@ -392,15 +392,16 @@ test.describe('coming OUT of a VEHICLE onto a WALL tile', () => {
     const scene = inside('TANK', 0)
     pressDoor(scene)
     run(scene, CLIP_SECONDS)
-    expect(scene.state.loco.wedgedSeconds).toBe(0)
-    expect(EJECT_SECONDS).toBeCloseTo(25 * FRAME_SECONDS, 9)
+    expect(scene.state.loco.wedgedFrames).toBe(0)
+    // exe: movement/walls.md, 0x46d8a9 — past 25 (`cmp eax,19h`).
+    expect(EJECT_FRAMES).toBe(25)
   })
 
   test('…only for a pig the toggle stood on the ground, and never out of a building', { tag: '@nodata' }, () => {
     // exe: objects/getting-inside.md, 0x47C95A — the IsBlocked test sits inside the
     // branch that stands him on the ground; the building's toggle (0x47CB13) has neither.
-    expect(wedgeOnLeaving('vehicle', 0, -15, true)).toBeCloseTo(26 * FRAME_SECONDS, 9)
-    expect(wedgeOnLeaving('vehicle', 0, 30, true), 'under it').toBeCloseTo(26 * FRAME_SECONDS, 9)
+    expect(wedgeOnLeaving('vehicle', 0, -15, true)).toBe(26)
+    expect(wedgeOnLeaving('vehicle', 0, 30, true), 'under it').toBe(26)
     expect(wedgeOnLeaving('vehicle', 0, -17, true), 'on something higher').toBe(0)
     expect(wedgeOnLeaving('vehicle', 0, -15, false), 'open ground').toBe(0)
     expect(wedgeOnLeaving('building', 0, 0, true), 'a building').toBe(0)
