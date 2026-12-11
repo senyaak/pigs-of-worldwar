@@ -41,7 +41,7 @@ function bench(
   const doors: number[] = []
 
   const actuator = createActuator({
-    at: () => ({ ...pig }),
+    at: () => ({ ...pig, y: 0 }),
     wet: options.wet ?? (() => false),
     swims: () => options.swims ?? false,
     walkSpeed: () => options.walk ?? WALK_SPEED,
@@ -70,7 +70,8 @@ function bench(
     door(skill) {
       doors.push(skill)
     },
-    doorNamed: () => (options.doorNamed ?? (() => false))(pig)
+    doorNamed: () => (options.doorNamed ?? (() => false))(pig),
+    cells: () => ({ flags: () => 0, height: () => 0 })
   })
 
   /** One engine step: the actuator writes, then the toy world answers. */

@@ -8,10 +8,13 @@
 // one row that leads anywhere today, to a battle with two real squads in it
 // (ui/multiPlayer.ts says what the others wait on).
 
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
 import type { Page } from '@playwright/test'
 
-import { PHASE_ENV } from '../launch'
+import { GAME_DIR, PHASE_ENV } from '../launch'
+import { existsForPlayers, parsePog } from '../../src/lib/formats/pog'
+import { isPlayerSpawn, isSpawnMarker, startsInsideAt } from '../../src/lib/game/spawns'
 import { recordFor } from '../../src/lib/game/classRecords'
 import { FAMILY_HEALTH } from '../../src/lib/game/health'
 import { FAMILY_KIT } from '../../src/lib/game/kits'
@@ -291,6 +294,64 @@ test('DONE s battle is for two players: every pig is built from its family', asy
       (FAMILY_KIT.get(family) ?? []).map(([skill, amount]) => ({ skill, amount }))
     )
   }
+
+  await leaveBattle(page)
+  await expect(page.locator('#menu')).toBeVisible()
+  expect(app.errors()).toEqual([])
+})
+
+test('DONE s battle fields LIBERATE s two-player records, and every player pig drops in', async ({ app }) => {
+  const { page } = app
+  await open(page)
+  await choose(page, 'DONE', 'multiPlayer')
+  await expect(page.locator('#battle')).toBeVisible()
+
+  // exe: 0x4a58cb — the loader builds a record only in the player counts its
+  // flags' low byte names, asked with the game's `[0x5206F0]`: two off DONE
+  // (frontend/multi-player-slots.md, 0x42BFB6). Measured over LIBERATE.POG,
+  // its one- and two-player sets are the same records, so this pins the
+  // count reaching the map; the unit spec (unit/twoPlayerBattle.spec.ts)
+  // pins the filter on a map where they differ.
+  const all = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', 'LIBERATE.POG')))
+  const forTwo = all.filter((object) => existsForPlayers(object, 2))
+  const ownMarkers = forTwo.filter((object) => isSpawnMarker(object) && isPlayerSpawn(object))
+  expect(ownMarkers).toHaveLength(5)
+  // …one of them starts inside with one player (field 28 bit 5, 0x4A5D0F).
+  expect(ownMarkers.filter((object) => startsInsideAt(object))).toHaveLength(1)
+
+  const debug = (): Promise<{
+    objects: number
+    squads: { pigs: { name: string }[] }[]
+    dropping: { name: string; canopy: boolean }[]
+  }> =>
+    page.evaluate(() => {
+      const pow = (
+        window as unknown as {
+          pow: {
+            debug: {
+              props(): { objects: number }
+              squads(): { pigs: { name: string }[] }[]
+              dropIn(): { pigs: { name: string; canopy: boolean }[] }
+            }
+          }
+        }
+      ).pow.debug
+      return { objects: pow.props().objects, squads: pow.squads(), dropping: pow.dropIn().pigs }
+    })
+  const seen = await debug()
+  expect(seen.objects).toBe(forTwo.length)
+
+  // exe: parachute/drop-heights.md § Who passes the gate, 0x4A6462 and
+  // 0x4A644C — with two players every pig of a player's side is added with
+  // the drop pushed as 1 and the start-inside as 0: all five come down under
+  // a canopy, the one whose marker says inside among them, and nobody is
+  // seated. The computer's markers carry no parachute bit (0x4A60C0), so its
+  // side stands.
+  const [own, other] = seen.squads
+  expect(own.pigs).toHaveLength(ownMarkers.length)
+  expect(seen.dropping.every((pig) => pig.canopy)).toBe(true)
+  expect(seen.dropping.map((pig) => pig.name).sort()).toEqual(own.pigs.map((pig) => pig.name).sort())
+  expect(seen.dropping.some((pig) => other.pigs.some((one) => one.name === pig.name))).toBe(false)
 
   await leaveBattle(page)
   await expect(page.locator('#menu')).toBeVisible()

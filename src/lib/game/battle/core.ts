@@ -4,6 +4,8 @@
 // takes it whole and reads what it needs.
 
 import { createActuator } from '../actuator'
+import { liveFlags } from '../aiGround'
+import { cellsOf } from '../mapCells'
 import type { Actuator } from '../actuator'
 import { createAttack } from '../attack'
 import type { Attack } from '../attack'
@@ -314,11 +316,12 @@ export function createCore(parts: BattleParts): BattleCore {
   const actuator = createActuator({
     at: () => ({
       x: game.currentPig.position.x,
+      y: game.currentPig.position.y,
       z: game.currentPig.position.z,
       heading: game.currentPig.heading
     }),
     wet: swimAt,
-    swims: () => !drowns(game.currentPig.pigClass),
+    swims: () => !drowns(game.currentPig.pigClass, game.playerCount),
     walkSpeed: () => walkSpeed(walkGrantFor(game.currentPig.record)),
     aim: () => sights.angle(),
     // The barrel the computer's fire turns in a vehicle (`ai/fire.md` § 2,
@@ -358,6 +361,13 @@ export function createCore(parts: BattleParts): BattleCore {
     // (lib/game/indoors.ts, `doorScan`). `core` is built below and only asked
     // inside a step.
     door: (skill) => askDoor(core, game.currentPig, skill),
+    // The ground the computer's step back looks at (lib/game/stepBack.ts):
+    // the live flag byte, mines as they now stand, as the brain's own
+    // (0x44AA7F; lib/game/aiGround.ts, `oraclesFor`).
+    cells() {
+      const map = cellsOf(query)
+      return { ...map, flags: liveFlags(map.flags, mines.bits()) }
+    },
     doorNamed(watch) {
       const scan = indoors.doorScan(game.currentPig)
       return (watch.mount === 'building' ? scan.building : scan.vehicle) === watch.id

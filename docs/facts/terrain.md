@@ -26,6 +26,12 @@
   poison then costs ten at each of the pig's own turns until a heal
   ([weapons/gas.md](weapons/gas.md)). `lib/game/drowning.ts`; spec
   `unit/poison.spec.ts`. `[exe]`
+- **The commando and the top ranks are spared the water only in a game of one
+  player.** Classes 4 and 14..16 take the exemption arm while `[0x5206F0]` is
+  at most 1 (0x47008d, `water/notes.md`): the campaign and the training ground.
+  In a MULTI-PLAYER battle, which is for two, they drown like anyone else.
+  `drowns` in `lib/game/drowning.ts`, asked with `Game.playerCount`; spec
+  `unit/twoPlayerBattle.spec.ts`. `[exe]`
 - `[gap]` **The water's bite on those 216 tiles.** The exe's water damage and
   its walk to shore ask `IsInWater` alone (0x46fff3, `water/notes.md`), so a pig
   on the wet art of one of them walks but still takes the water's bite; here
