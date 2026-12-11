@@ -395,6 +395,9 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // A pig heaving into a throw grunts: clip 19's event 22 (0x473C0A,
       // lib/game/heave.ts). The grenade itself leaves with no report.
       exerted: () => playCue(bank(), BATTLE_SOUNDS.exert),
+      // …and a winded pig pants on its clip's event 25, at the volume and
+      // pitch the arm worked out (0x473CE1, lib/game/panting.ts).
+      panted: ({ volume, pitch }) => playCue(bank(), { ...BATTLE_SOUNDS.pant, volume, pitch }),
       // …and a pig going through a door snorts first: clip 7's event 16
       // (0x473999, lib/game/doorRows.ts).
       snorted: () => playCue(bank(), BATTLE_SOUNDS.doorSnort),
