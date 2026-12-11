@@ -1,8 +1,10 @@
 // Water HURTS, and the longer a pig is in it the faster.
 //
-// The tail of the pig's own ground update, read at 0x46fff3-0x470133
-// (water/notes.md). A pig out of the water has its count of frames in it
-// cleared and nothing more happens (0x46fff3, 0x47013b); in it, the count goes
+// The tail of the pig's own ground update, read at 0x46ff97-0x470133
+// (water/notes.md). A pig out of the water — the masked tile type not 4 or 11
+// (0x46ff9b..0x46ffa3), or `IsInWater` saying dry (0x46fff3), the two
+// questions `TerrainQuery.isWater` asks — has its count of frames in it
+// cleared and nothing more happens (0x47013b); in it, the count goes
 // up by one each frame (0x470000). A pig riding, in the air or dead is left
 // there (0x470012). After more than 5 frames, with no status timer running and
 // either not the acting pig or the mode being 13, it makes for the shore

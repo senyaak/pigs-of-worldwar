@@ -32,11 +32,14 @@
   In a MULTI-PLAYER battle, which is for two, they drown like anyone else.
   `drowns` in `lib/game/drowning.ts`, asked with `Game.playerCount`; spec
   `unit/twoPlayerBattle.spec.ts`. `[exe]`
-- `[gap]` **The water's bite on those 216 tiles.** The exe's water damage and
-  its walk to shore ask `IsInWater` alone (0x46fff3, `water/notes.md`), so a pig
-  on the wet art of one of them walks but still takes the water's bite; here
-  the tick follows `isWater`, which says dry.
-  [#375](https://github.com/senyaak/pigs-of-worldwar/issues/375)
+- **The water bites only where a pig could swim.** The water's tick asks the
+  masked type under the pig for 4 or 11 (0x46FF9B..0x46FFA3) before it asks
+  `IsInWater` (0x46FFF3), and a tile of any other type leaves it at once
+  (0x47013B, `water/notes.md`): no bite, no count, no walk to shore. So a pig
+  on the wet art of one of the 216 water-flagged tiles of other types walks
+  and takes nothing, as here, where the tick follows `isWater` (`inWater` in
+  `lib/game/drowning.ts`). Spec `unit/swampWater.spec.ts`. `[exe]` The 216 are
+  counted by `e2e/002/tiles.spec.ts`, above. `[measured]`
 - `[gap]` **The swamp's water level and its drawing are not read** ("Fitting
   water." 0x451b20 seeds from type-11 vertices, `water/drawing.md`): its tiles
   are not open water here, and a pig swims there at the ground's own height.
