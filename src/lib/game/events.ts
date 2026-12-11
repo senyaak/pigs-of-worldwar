@@ -229,8 +229,11 @@ export type BattleEvent =
   /** …one little cloud let go — every 5th frame while the canister lives, and
    * once more at the pop (lib/game/gas.ts). The picture, not the touch;
    * `cloud` is which effect it is, the poison's green 0x5E or the freeze's
-   * cyan 0x5D. */
-  | { kind: 'gasPuffed'; at: Point; cloud: GasCloud }
+   * cyan 0x5D. `radius` and `force` are its phantom's, the row's +0x04 and
+   * +0x08, as a `blasted`'s are: what its one sweep reaches a projectile in
+   * flight with, and a force no gas phantom pushes with (lib/game/blastSweep.ts,
+   * `pushes`). */
+  | { kind: 'gasPuffed'; at: Point; cloud: GasCloud; radius: number; force: number }
   /** …and the canister's own end: one last puff and a pop — the exe plays
    * I_BULIT1 at half volume there (0x432d83) and there is NO blast. `skill`
    * says whose end it is: the GAS SHELL's is the shells' E_1000P instead

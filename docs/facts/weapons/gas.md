@@ -17,6 +17,15 @@
   `weapons/gas.md`), so on the pig being played they end its turn at any health
   (0x467c56, `turns/notes.md`); `lib/game/gas.ts`. The poison's own ten a turn
   are not a hit and leave the turn alone.
+- `[exe]` **A cloud sets off a flying jetpack pack, guided or homing
+  missile** in its reach at its first moment, with no push, as a blast does
+  (`weapons/projectile-contacts.md` § Meeting a blast, 0x489AAA..0x489AB3,
+  0x40A30E): its reach is its row's radius, 512 for a canister's cloud and
+  2048 for the GAS SHELL's pop, plus the body's corner radius. Every other
+  projectile it reaches is neither pushed nor set off. `gasPuffed` carries
+  the radius; `lib/game/flightSweeps.ts` hands it on
+  ([jetpack.md](jetpack.md), [guided-missile.md](guided-missile.md),
+  [homing-missile.md](homing-missile.md)).
 - `[exe]` **A poisoned pig sneezes at two moments.** The cloud's first touch of
   a throw plays clip 37 (0x477b6a..0x477b74, `lib/game/gas.ts`). And when the
   turn has played out, the pass over who was hurt (0x497760 -> 0x4976E0 ->
