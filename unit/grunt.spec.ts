@@ -225,6 +225,8 @@ const world = (over: {
     ...friends.map((one) => ({ ...listed(one, 0), maxHealth: over.friendCeiling ?? one.health })),
     ...foes.map((one) => listed(one, 1))
   ],
+  // No pig is off the map unless a test takes one off (`dying` below).
+  gone: [],
   wet: over.wet ?? (() => false),
   swimming: over.swimming ?? false,
   swims: over.swims ?? false,
@@ -2546,4 +2548,97 @@ test('#574 R1: a gun that will not turn sends the pig out through the door, or h
   expect(full.explain?.()?.rung).toBe('fire-get-out-wait')
   // …and the fire again on the next step.
   expect(full.decide(world({ ...scene, holding: 45, previous: 'done' })).kind).toBe('shoot')
+})
+
+// **#961: A TARGET THAT DIES IN THE COMPUTER'S TURN IS KEPT** (exe:
+// ai/dying-target.md). The battle shows the brain only the living
+// (lib/game/battle/machineFacts.ts), so the brain keeps the dead target's
+// last body itself.
+
+/**
+ * The world with pig `id` dead: off the field, the foes and the friends, as
+ * the battle shows it, and off the map as well when `gone` — the exe's state
+ * 8, against a corpse still lying, 6 or 7 (ai/dying-target.md, its head).
+ */
+const dying = (scene: AiWorld, id: number, gone: boolean): AiWorld => ({
+  ...scene,
+  field: scene.field.filter((pig) => pig.id !== id),
+  foes: scene.foes.filter((pig) => pig.id !== id),
+  friends: scene.friends.filter((pig) => pig.id !== id),
+  gone: gone ? [id] : []
+})
+
+test('#961 R1: the target its TNT killed is kept: the pig still steps back near the charge', { tag: '@nodata' }, () => {
+  // exe: ai/dying-target.md § What happens, by when the target dies (During a
+  // kept turn) — the arm 0x446010 has counted `[ai+0x45C]` with the press,
+  // so nothing re-plans; with bit 2 of the record set it steps back within
+  // 3072 of the spot (0x446260..0x44626C), whatever the blast did to its
+  // target, dying (6, 7) or gone (8). § What the player sees: it never turns
+  // to a new target because the old one died.
+  for (const gone of [false, true]) {
+    const brain = layingBy()
+    const after = world({ ...LAYER, at: LAID_AT, holding: SKILL.TNT })
+    expect(brain.decide(dying(after, FOE_IDS, gone))).toEqual({ kind: 'stepBack', turn: 0 })
+    expect(brain.explain?.()?.rung).toBe('lay-step-back')
+  }
+})
+
+test('#961 R1: the target its TNT killed is kept: farther out the pig stands while the charge’s wait runs', { tag: '@nodata' }, () => {
+  // exe: ai/dying-target.md § What happens, by when the target dies — farther
+  // than 3072 it stands until the turn runs out (0x44627B → 0x4463D5), with
+  // `[game+0x519]` up for the four seconds (turns/kept-turn.md).
+  for (const gone of [false, true]) {
+    const brain = layingBy()
+    const off = world({ ...LAYER, at: { x: 0, z: 3000 - 0xc00 }, holding: SKILL.TNT, chargeWait: true })
+    for (let step = 0; step < 3; step++) {
+      expect(brain.decide(dying(off, FOE_IDS, gone))).toEqual({ kind: 'watch' })
+      expect(brain.explain?.()?.rung).toBe('lay-stand')
+    }
+  }
+})
+
+test('#961 R2: carried 5120 or more, the re-think keeps its dead target and aims at its body', { tag: '@nodata' }, () => {
+  for (const gone of [false, true]) {
+    const brain = createGruntBrain()
+    // The turn's first think: B hidden, so the target is A (the long move's
+    // scene of #530).
+    expect(brain.decide(longMove({ timeLeft: 30 }, hiding(FOE_IDS + 1))).kind).toBe('walkPath')
+    // Carried 5200 up the axis, in the rifle's line of A, A dead and B in
+    // the open: the late drop's re-think with 0x20000 (ai/late-drop.md
+    // § The gate, 0x4416B4..0x4416BF).
+    const carried = dying(longMove({ at: { x: 0, z: 5200 }, timeLeft: 5 }, (pig) => pig), FOE_IDS, gone)
+    expect(brain.decide(carried)).toEqual({ kind: 'watch' })
+    expect(brain.explain?.()?.rung).toBe('late')
+    // exe: ai/rethink-long-move.md, 0x444632 — the picker answers nothing
+    // there, so the re-think goes on with the target it had, "dead or
+    // waiting (state 8, 1)" included; ai/dying-target.md, 0x468232 — the
+    // dead pig keeps its body, which the list and the aim read: A's.
+    expect(listedAt(brain)).toEqual([[Kind.Stand, SKILL.RIFLE, LONG_A.x, LONG_A.z]])
+    const order = brain.decide(carried)
+    expect(brain.explain?.()?.rung).toBe('shoot')
+    expect(order.kind === 'shoot' ? order.target : order.kind).toEqual({ x: LONG_A.x, y: LONG_A.y, z: LONG_A.z })
+  }
+})
+
+test('#961 R3: an empty list on a friend gone off the map gives the turn up; a friend’s corpse still lying is traded', { tag: '@nodata' }, () => {
+  // The medic's step back on a wall of its own re-thinks with the blows on
+  // the friend, which lists nothing (the scene of #505 above), and the friend
+  // has died.
+  const own: MapCells = { flags: (_tx, tz) => (tz === 33 ? 0x80 : 0), height: () => 0 }
+  const after = world({ ...MEDIC_HANDS, cells: own, at: STRUCK_AT, holding: SKILL.HEALING_HANDS })
+  // exe: ai/dying-target.md § Empty list on a dead target; 0x444782 — a target
+  // in state 8 fails the friend test, and the re-think gives up with 1
+  // (0x4447D2): 65 SKIP TURN for a MEDIC (ai/late-drop.md § An empty list).
+  const gone = healedBy({ cells: own })
+  expect(gone.decide(dying(after, FRIEND_IDS, true))).toEqual({ kind: 'watch' })
+  expect(gone.explain?.()?.rung).toBe('heal-step-back-rethink')
+  expect(gone.explain?.()?.candidates).toEqual([])
+  expect(gone.decide(dying(after, FRIEND_IDS, true))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+  // exe: ai/dying-target.md § Empty list on a dead target — a dying friend (6
+  // or 7) passes the test and is traded for the head of the enemy list
+  // (0x4447B0..0x4447CB), whose shot is listed.
+  const lying = healedBy({ cells: own })
+  expect(lying.decide(dying(after, FRIEND_IDS, false))).toEqual({ kind: 'watch' })
+  expect(lying.explain?.()?.rung).toBe('heal-step-back-rethink')
+  expect(lying.explain?.()?.candidates.map((one) => [one.kind, one.at?.z])).toEqual([[Kind.Shot, 5000]])
 })

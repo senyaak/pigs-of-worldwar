@@ -107,13 +107,10 @@ and a mistake in it stops it. The remake handles every defect the same way
   (0x4446E0). So the pig goes on with the target it had, whoever that pig
   now is. No patch is written: the call hands the picker the old target, not
   the computer's own pig (0x44462A), so the fix is not obvious. Source:
-  `ai/rethink-long-move.md` (senyaak/pigs-disasm#265); #530. Built as the
-  exe has it for a target still on the field: the brain keeps it through the
-  re-think, hidden or a friend alike (`lib/game/grunt.ts`,
-  `lib/game/walkMemory.ts`; [computer-target.md](computer-target.md) § The
-  give-up). A target that died is still given up by the remake's own rule;
-  keeping it as the exe does is
-  [#961](https://github.com/senyaak/pigs-of-worldwar/issues/961).
+  `ai/rethink-long-move.md` (senyaak/pigs-disasm#265); #530, #961. Built as
+  the exe has it: the brain keeps the target through the re-think, hidden, a
+  friend or dead alike (`lib/game/grunt.ts`, `lib/game/walkMemory.ts`;
+  [computer-target.md](computer-target.md) § The give-up).
 - **Possibly: the medicine ball for a friend is priced with the shot's side
   sense** (0x447640(1), 0x442E69): 1000 more for every enemy near the friend
   and 1000 less for every friend there. Source: senyaak/pigs-disasm#303; #441.
