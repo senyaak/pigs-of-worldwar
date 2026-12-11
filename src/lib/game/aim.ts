@@ -178,7 +178,9 @@ export const createAim = (
 
 /**
  * One frame of aiming. `direction` is -1 (down), 0 (nothing held) or +1 (up),
- * exactly as the two aim keys give it.
+ * exactly as the two aim keys give it. Answers the step it took before the
+ * clamp: the change `Pig::ChangeAimAngle` hands on to a mount whatever its own
+ * clamp did with it (`weapons/emplaced.md`, 0x46A8A4).
  */
 export function updateAim(
   aim: AimState,
@@ -195,14 +197,12 @@ export function updateAim(
   top = AIM_TOP,
   /** The mount's range, where the weapon is bolted to one (`clampAim`). */
   barrel: readonly [number, number] | null = null
-): void {
+): number {
   // Letting go drops the accumulator, so the next press starts slow again; a
   // fresh press is worth the step itself, not nothing, because the exe writes
   // the step into the accumulator on the frame the key goes down. Both live
   // in `rampedStep`, which the scope's sideways turn borrows.
-  aim.angle = clampAim(
-    skill,
-    aim.angle + scale(rampedStep(aim, direction, deltaSeconds, step, top)),
-    barrel
-  )
+  const taken = scale(rampedStep(aim, direction, deltaSeconds, step, top))
+  aim.angle = clampAim(skill, aim.angle + taken, barrel)
+  return taken
 }
