@@ -141,6 +141,7 @@ test('the skirmish table: the pills, the bonus under the outcome, the winner and
   expect(ink(drawn, backdrop, winnerLines), 'the winner and WINS!!').toBeGreaterThan(50)
   expect(ink(drawn, backdrop, awardLines), 'SPECIAL AWARD, the pig and its words').toBeGreaterThan(50)
   expect(app.errors()).toEqual([])
+  await page.evaluate(() => (window as unknown as { pow: Pow }).pow.results?.close())
 })
 
 test('the skirmish table: a shared top and no award leave the box empty', async ({ app }) => {
@@ -156,6 +157,7 @@ test('the skirmish table: a shared top and no award leave the box empty', async 
   // exe: 0x4840AF..0x4840B7 — no bonus with the outcome −1.
   expect(ink(drawn, backdrop, column(0, 181)) + ink(drawn, backdrop, column(1, 181)), 'no bonus').toBe(0)
   expect(app.errors()).toEqual([])
+  await page.evaluate(() => (window as unknown as { pow: Pow }).pow.results?.close())
 })
 
 test('the death match page: a row per team and the winner', async ({ app }) => {
@@ -184,6 +186,7 @@ test('the death match page: a row per team and the winner', async ({ app }) => {
   // exe: 0x48515C, 0x485184 — the leader's name and WINS!! centred on 316.
   expect(ink(drawn, backdrop, { x: 200, y: 322, width: 232, height: 50 }), 'the winner box').toBeGreaterThan(50)
   expect(app.errors()).toEqual([])
+  await page.evaluate(() => (window as unknown as { pow: Pow }).pow.results?.close())
 })
 
 test('the death match page shows no winner after an abort; SPACE goes to the level select', async ({ app }) => {
