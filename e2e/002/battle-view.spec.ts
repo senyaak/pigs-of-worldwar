@@ -11,10 +11,15 @@
 // Two PAINT checks (docs/testing.md), both the pixels with the acting pig's
 // model drawn against the same look with it taken off:
 //
-// 1. At the start of a turn the chase view has the acting pig wholly in frame.
+// 1. At the start of a turn the turn's opening view has the acting pig wholly
+//    in frame, and LOW in it. The turn opens in camera mode 4 on its blade row
+//    (`weapons/fire/empty-hand-camera.md`: `NextTurn` stamps the row, 0x48FB2E,
+//    and calls `SetMode(4, 1)`, 0x48FB51), and mode 4 looks 0xAC, 15.1°, above
+//    its subject (`weapons/fire/targeting-camera.md` item 5, 0x49FCED), where
+//    the remake's old chase drew the pig across the middle.
 // 2. The focal length MEASURED on the canvas is the canvas's height. From the
-//    chase's own eye, the look is tilted 12° up and then 12° down; how far the
-//    pig's drawn rows move, against where the chase's own look draws them,
+//    opening view's own eye, the look is tilted 8° up and then 8° down; how far
+//    the pig's drawn rows move, against where the view's own look draws them,
 //    gives `f` in pixels. At 53.13° that `f` is the height, at the old 45° it
 //    was 1.21 heights.
 
@@ -50,19 +55,20 @@ interface ViewDebug {
  * same thing drawn. */
 const SAME = 24
 
-/** How far the lens is turned above and below the pig, degrees. Well inside
- * both the old 45° and the new 53.13°, so the pig is drawn in both looks. */
-const TURN = 12
+/** How far the lens is turned above and below the pig, degrees. Mode 4's look
+ * draws the pig's soles about 15° under the axis, so 8° more keeps them inside
+ * the 26.6° half-height and the pig is drawn whole in all three looks. */
+const TURN = 8
 
 interface Frame {
   width: number
   height: number
   /** The projection's y factor: `1 / tan(fov/2)`. */
   yFactor: number
-  /** Where the pig is drawn in the chase's own look: the spots of a grid over
+  /** Where the pig is drawn in the view's own look: the spots of a grid over
    * the whole canvas that change with the pig taken off. */
   drawn: [number, number][]
-  /** The mean row of the pig's drawn pixels in the chase's own look… */
+  /** The mean row of the pig's drawn pixels in the view's own look… */
   level: number | null
   /** …the look turned up… */
   below: number | null
@@ -89,7 +95,7 @@ const frame = (page: Page, turn: number, same: number): Promise<Frame> =>
         return spots.filter((_, index) => differs(shown[index], hidden[index]))
       }
 
-      // 1. The chase's own look, a 64 × 48 grid over the whole canvas.
+      // 1. The view's own look, a 64 × 48 grid over the whole canvas.
       const grid: [number, number][] = []
       for (let across = 0; across < 64; across++) {
         for (let down = 0; down < 48; down++) {
@@ -99,8 +105,8 @@ const frame = (page: Page, turn: number, same: number): Promise<Frame> =>
       const drawn = changed(ahead, grid)
 
       // 2. The same eye, its look tilted `turn` degrees up and then down with
-      // no roll, and the chase's own look between them. Every row of a band
-      // of columns round where the pig is drawn in the chase's look.
+      // no roll, and the view's own look between them. Every row of a band
+      // of columns round where the pig is drawn in the view's look.
       const heading = Math.atan2(facing.x, facing.z)
       const pitch = Math.asin(facing.y)
       const look = (tilt: number): Spot => ({
@@ -132,32 +138,33 @@ test.beforeAll(() => {
   }
 })
 
-test('the battle is drawn 53.13° tall, and the chase view frames the acting pig', async ({ app }) => {
+test('the battle is drawn 53.13° tall, and the turn opens on mode 4 framing the acting pig low', async ({ app }) => {
   const { page } = app
   await openBattle(page, PROVING_GROUND)
 
-  // The look is taken once the chase lens has come to rest.
+  // The look is taken once the opening view, mode 4 on the blade row
+  // (`blade`, three/chase.ts), has come to rest.
   let before: Spot | null = null
   await expect
     .poll(
       async () => {
         const now = await page.evaluate(() => {
           const { debug } = (window as unknown as { pow: { debug: ViewDebug } }).pow
-          return debug.view() === 'chase' ? debug.camera() : null
+          return debug.view() === 'blade' ? debug.camera() : null
         })
         const last = before
         before = now
         if (now === null || last === null) return false
         return Math.hypot(now.x - last.x, now.y - last.y, now.z - last.z) < 2
       },
-      { timeout: 5000, intervals: [100], message: 'the chase lens to come to rest' }
+      { timeout: 5000, intervals: [100], message: 'the opening view, mode 4 on the blade row, to come to rest' }
     )
     .toBe(true)
 
   const seen = await frame(page, TURN, SAME)
 
   // 1. The acting pig is drawn, and nowhere near an edge of the picture.
-  expect(seen.drawn.length, 'the acting pig is not drawn in the chase view').toBeGreaterThan(1)
+  expect(seen.drawn.length, 'the acting pig is not drawn in the opening view').toBeGreaterThan(1)
   for (const [x, y] of seen.drawn) {
     expect(x, 'the pig against the left edge').toBeGreaterThan(seen.width * 0.05)
     expect(x, 'the pig against the right edge').toBeLessThan(seen.width * 0.95)
@@ -168,13 +175,18 @@ test('the battle is drawn 53.13° tall, and the chase view frames the acting pig
   // 2. The focal length on the canvas. exe: library/projection.md, dll
   // 0x10006709..0x10006731 — the focal is the screen's height at rest. A point
   // `a` below the axis is drawn `f·tan a` below the middle; tilting the look up
-  // and down by 12° puts it at `a + 12°` and `a − 12°`. The chase's look gives
+  // and down by 8° puts it at `a + 8°` and `a − 8°`. The view's look gives
   // `a` for a given `f`, the two tilts give `f` for a given `a`: a few rounds of
   // each settle both.
   if (seen.level === null || seen.below === null || seen.above === null) {
     throw new Error('the pig is not drawn in one of the three looks')
   }
   const middle = seen.height / 2
+  // 1b. …and LOW: mode 4 aims 0xAC above the pig (0x49FCED), so on flat ground
+  // his soles are drawn about f·tan 15.1°, 0.27 of the height, under the middle
+  // and his head a few degrees under it; the old chase, looking at him, drew
+  // him across the middle.
+  expect((seen.level - middle) / seen.height, 'the pig sits low: the view looks above him').toBeGreaterThan(0.08)
   const turn = (TURN * Math.PI) / 180
   let focal = seen.height
   for (let round = 0; round < 20; round++) {

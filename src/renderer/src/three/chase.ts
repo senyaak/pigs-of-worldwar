@@ -13,7 +13,7 @@ import { clearHeading } from '../../../lib/game/sightline'
 import type { Blocked } from '../../../lib/game/sightline'
 import { pressEase, pressLookFades, pressSpot } from '../../../lib/game/pressCamera'
 import { HAND_ROWS, HandRow, elevationOfColumn } from '../../../lib/game/handRow'
-import { HAND_LOOK, drawnLook, easeLook, lookRadians, restingLook } from '../../../lib/game/handLook'
+import { CHASE_LOOK, HAND_LOOK, drawnLook, easeLook, lookRadians, restingLook } from '../../../lib/game/handLook'
 import type { Look } from '../../../lib/game/handLook'
 import { JET_AHEAD, JET_PITCH, JET_RANGE, JET_TURN } from '../../../lib/game/jetCamera'
 import type { Spot } from '../../../lib/game/pressCamera'
@@ -581,8 +581,13 @@ export interface Stance {
 
 /** Which way the rig is pointing at the pig from. */
 export type View =
-  /** Over the shoulder — the ordinary battle camera. */
+  /** Over the shoulder, the exe's chase row: a pig the turn is not given to
+   * (the acting pig is watched in mode 4, `blade` or `lob`). */
   | 'chase'
+  /** Mode 4 on its BLADE row, 1500 out under 19.7°, aimed at the pig itself
+   * and looking 0xAC above him: what every turn opens on, and what empty
+   * hands, a blade and a gun are watched from (`HAND_VIEW`). */
+  | 'blade'
   /** In front, face on: what a pig under a canopy is watched from. */
   | 'face'
   /** Round to the side and close in: a hand-to-hand swing. */
@@ -645,11 +650,25 @@ const handRig = (
 }
 
 /** The look above the subject of a view whose mode's own is not built here:
- * the `0` every `SetMode` writes first (0x49F794). Mode 0's 0x46 (0x49FCF8) is
- * not built — the remake's `chase` stands in for what the exe holds in mode 4
- * (`weapons/fire/empty-hand-camera.md`); a `[gap]` owned by
- * senyaak/pigs-of-worldwar#577 (`docs/facts/camera.md`). */
+ * the `0` every `SetMode` writes first (0x49F794). Mode 4's is `HAND_LOOK`
+ * and mode 0's, on a crate the camera rides (`ride`), `CHASE_LOOK`. */
 const NO_LOOK = 0
+
+/**
+ * **THE ACTING PIG IS WATCHED IN MODE 4, on whichever row was stamped last.**
+ * Every turn opens on the blade row (`Game::NextTurn` stamps it, 0x48FB2E, and
+ * calls `SetMode(4, 1)`, 0x48FB51), and no call of `SetMode` leaves mode 0
+ * standing while the pig can be moved, in a player's turn or a computer's
+ * (`weapons/fire/empty-hand-camera.md`). So empty hands are the blade row, a
+ * blade taken or a skill put away stamps it again (0x493D2A,
+ * `weapons/fire/weapon-in-hand-stamp.md`), a thrown weapon stamps the thrown
+ * row, and a gun stamps nothing and leaves the view on the row it found. The
+ * battle keeps the row (lib/game/handRow.ts); this is the view each row is.
+ */
+export const HAND_VIEW: Record<HandRow, View> = {
+  [HandRow.Blade]: 'blade',
+  [HandRow.Thrown]: 'lob'
+}
 
 /**
  * Where each view stands on the one rig: how much of the chase's distance it
@@ -689,6 +708,9 @@ const RIG: Record<
   face: { close: -1, lift: FACE_LIFT, look: NO_LOOK, floor: true },
   melee: { close: MELEE_CLOSE, lift: LIFT, turn: MELEE_TURN, look: NO_LOOK, floor: true },
   rifle: { close: RIFLE_CLOSE, lift: LIFT, look: NO_LOOK, floor: true },
+  // Mode 4 on its BLADE row: 1500 out at up to 19.7° above level, aimed at the
+  // pig itself and looking 0xAC above him — the turn's opening view.
+  blade: handRig(HandRow.Blade),
   // Mode 4 on its THROWN row: 3500 out at up to 29.2° above level, aimed at
   // the pig itself and looking 0xAC above him. The `[play]` look 768 past
   // him is gone: the PC exe computes the thrown branch's 1536 and discards it
@@ -855,7 +877,11 @@ export interface Chase {
    *
    * `heading` is where the subject is going, so the camera sits behind it and
    * watches it fall away rather than side-on. Unlike `watch`, this one really
-   * does move: mode 0's arm is the full rig, springs and tail included.
+   * does move: mode 0's arm is the full rig, springs and tail included, and
+   * the tail aims it mode 0's 0x46 above the crate (`CHASE_LOOK`). When the
+   * crate is still the turn hands the camera back to mode 4 on the acting pig
+   * (`weapons/fire/empty-hand-camera.md`, 0x494614..0x494622,
+   * 0x49474F..0x49475E), whose look eases up from 0x46.
    */
   ride(at: { x: number; y: number; z: number }, heading: number, delta: number | null): void
   /**
@@ -988,6 +1014,25 @@ export function createChase(
   const wrapAngle = (a: number): number =>
     a - Math.PI * 2 * Math.round(a / (Math.PI * 2))
 
+  /** One frame of the look above the subject toward the mode's own `wanted`
+   * (lib/game/handLook.ts); `snap` puts it there outright. */
+  const lookToward = (wanted: number, delta: number | null, snap: boolean): void => {
+    above = snap ? restingLook(wanted) : easeLook(above, wanted, (delta ?? 0) / FRAME_SECONDS)
+  }
+
+  /** Aimed at the subject with the look added to the pitch, in the vertical
+   * plane through both (0x4A0E14..0x4A0E35): the common tail, which modes 0
+   * and 4 both end in (`scanner/plates-up.md`). The camera is already at `at`. */
+  const aimWithLook = (target: THREE.Vector3): void => {
+    const flat = Math.hypot(target.x - at.x, target.z - at.z)
+    const lean = lookRadians(drawnLook(above))
+    if (lean === 0 || flat === 0) camera.lookAt(target)
+    else
+      camera.lookAt(
+        new THREE.Vector3(target.x, at.y + flat * Math.tan(Math.atan2(target.y - at.y, flat) + lean), target.z)
+      )
+  }
+
   /**
    * The height the camera frames a pig at: its node, less the sink when it
    * is afloat.
@@ -1117,9 +1162,7 @@ export function createChase(
       const { position, target } = want(stance, nodeY, rise, view, aim, yaw, eye, pull)
       // The look above the subject: a snap has no old view to ease from, and
       // the scope, bolted to the hand, has none at all.
-      const wanted = RIG[view].look
-      if (delta === null || !snapped || view === 'scope') above = restingLook(wanted)
-      else above = easeLook(above, wanted, delta / FRAME_SECONDS)
+      lookToward(RIG[view].look, delta, delta === null || !snapped || view === 'scope')
       // The scope SNAPS. Easing a first-person view is motion sickness: the
       // whole point of it is that the barrel and the frame are the same thing.
       if (delta === null || !snapped || view === 'scope') {
@@ -1130,19 +1173,7 @@ export function createChase(
       }
       camera.position.copy(at)
       rattle(delta)
-      // Aimed at the subject with the look added to the pitch, in the vertical
-      // plane through both (0x4A0E14..0x4A0E35).
-      const flat = Math.hypot(target.x - at.x, target.z - at.z)
-      const lean = lookRadians(drawnLook(above))
-      if (lean === 0 || flat === 0) camera.lookAt(target)
-      else
-        camera.lookAt(
-          new THREE.Vector3(
-            target.x,
-            at.y + flat * Math.tan(Math.atan2(target.y - at.y, flat) + lean),
-            target.z
-          )
-        )
+      aimWithLook(target)
     },
     watch(point, delta = null) {
       chasing = false
@@ -1270,7 +1301,9 @@ export function createChase(
       chasing = false
       pressing = false
       barrelled = null
-      above = restingLook(NO_LOOK)
+      // Mode 0's look, 0x46 above the crate (0x49FCF8), eased from the old
+      // mode's (0x49F78C..0x49F790); the turn's mode 4 hands it the camera.
+      lookToward(CHASE_LOOK, delta, delta === null || !snapped)
       // Swing round whatever is in the way. THE REMAKE'S OWN — the original
       // has no line-of-sight test anywhere in its camera code, which was
       // checked (lib/game/sightline.ts says where) — and play asked for it
@@ -1297,7 +1330,7 @@ export function createChase(
       }
       camera.position.copy(at)
       rattle(delta)
-      camera.lookAt(target)
+      aimWithLook(target)
     },
     press(point, heading, inside, delta) {
       chasing = false
