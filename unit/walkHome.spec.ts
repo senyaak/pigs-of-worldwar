@@ -663,14 +663,17 @@ test('a wall ring costs it only the crawl: never wedged, never refused', { tag: 
   expect(home.walking(pig)).toBe(true)
 })
 
-test('ground falling away starts a fall, and the wait again', { tag: '@nodata' }, () => {
+test('walking off an object starts a fall, and the wait again', { tag: '@nodata' }, () => {
   const pig = pigAt(-13200, 0)
   pig.heading = Math.PI / 2
-  // A cliff across the walk: down 2000 over one tile, far past WALK_OFF_GRADE.
-  const query = terrain((x) => (x < -12900 ? 2000 : 0))
-  const { home, frames, adopted } = rig(query, [pig])
+  // A deck 400 over flat ground across the walk, ending at x = -12950: the walk
+  // home crosses its edge with the ground far more than 32 under the box.
+  pig.position.y = -400
+  const deck: Field = { ...NO_OBSTACLES, standOn: (x) => (x < -12950 ? -400 : null), live: () => [] }
+  const { home, frames, adopted } = rig(flat(), [pig], { obstacles: deck })
   frames(120)
-  // exe: terrain/boundary.md, 0x46B969 — TryMove's return of 2.
+  // exe: terrain/boundary.md, 0x46B969 — TryMove's return of 2; movement/walk-off.md,
+  // 0x4795B2 — reached walking off an object, never from the ground alone.
   expect(adopted).toHaveLength(1)
   expect(adopted[0].airborne).not.toBeNull()
   expect(adopted[0].goingHome).toBe(false)

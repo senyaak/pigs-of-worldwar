@@ -91,22 +91,15 @@
     dropped its subject by `SWIM_SINK` and lurched. `swimming` is one field on
     the locomotion state now, and `three/chase.ts` and `audio/battle.ts` read
     that one number.
-  - **the FALL look-ahead is the landscape's**, and it is wrong both ways over a
-    bridge, so `step` takes a `supported` predicate now (`lib/game/movement.ts`)
-    and the walk-off case is `locomotion`'s. Crossing the ditch the ground falls
-    away under every step, and the pig launched itself off a drop it was
-    standing over; walking off the far end the ground below reads level, and it
-    snapped 650 units down into the water without ever leaving its feet.
-
-    **The launch off the LIP is the one that survived a first pass**, and it is
-    worth knowing why: CAMP's abutment tops out at 1724 against a bank crest of
-    1722, so a pig stepping off the lip left the ground TWO units under the deck
-    — and a body in flight only lands on what is below it, so it sailed over the
-    abutment and into the ditch. It also only happens at the ENGINE's step: at
-    1/60 a stride is about 22 units and at the 1/25 the other locomotion specs
-    drive with it is 52, which steps clean over the two-unit window. Every walk in
-    `e2e/002/ramp.spec.ts` therefore runs at `STEP_SECONDS`, and the bridge one
-    fails without the fix.
+  - **walking OFF a walkway is `locomotion`'s fall**, which the landscape
+    cannot see: walking off the far end of CAMP's bridge the ground below reads
+    level, and without it the pig snapped 650 units down into the water without
+    ever leaving its feet. The test is the exe's step down, the moved box 32
+    lower meeting no ground under any of its four bottom corners
+    ([walls-and-slopes.md](walls-and-slopes.md), `lib/game/nothingUnder.ts`); the
+    ground itself never starts a fall, so crossing the ditch the deck is walked
+    like level ground. Every walk in `e2e/002/ramp.spec.ts` runs at
+    `STEP_SECONDS`, the engine's step.
 - `[exe]` **A BRIDGE has no sound of its own: a step on it is the tile's, or
   stone's.** `Pig::Footstep` (0x475010) reads the pig's TILE and its feet-down
   flag and nothing else (`anim/audio-events.md`, `effects/hoof-puff.md` § The
