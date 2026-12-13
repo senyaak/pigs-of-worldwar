@@ -25,6 +25,7 @@
 // the dashboard's (ui/battleMap.ts), and what the ground looks like is
 // lib/game/mapRaster.ts.
 
+import { FRAME_SECONDS } from './ballistics'
 import { skinOf } from './nations'
 import type { MapObject } from '../formats/pog'
 import type { Pig, Player } from './game'
@@ -32,27 +33,54 @@ import type { Pig, Player } from './game'
 /** Resting size — `afSetScannerSizeSmall(0)`, `[0x1002C680]` (0x1000FFA0). */
 export const SCANNER_SCALE = 0.151072
 /**
- * …and the SMALL size, which is **read and deliberately NOT APPLIED**.
+ * …and the SMALL size, `afSetScannerSizeSmall(1)` (dll 0x1000FFA0).
  *
- * Two things in the exe ask for `afSetScannerSizeSmall(1)`: a shot charging
- * (the skill's record `+0x14` turns on the power gauge and shrinks the map in
- * the same breath, 0x493CBD/0x493CC9, grown back at 0x493D74) and the MAP VIEW
- * camera, which the pause enters (`lib/game/mapView.ts`).
+ * Two things in the exe ask for it (`scanner/board.md` § The scale):
  *
- * `[play]`, 2026-08-19, on seeing it move: **"миникарта не должна отдаляться
- * вообще — у неё всегда 1 размер."** That overrides the reading, which is the
- * standing rule for how this remake settles a look. The number stays here
- * because it IS the library's and because a note that says only "we do not do
- * this" invites somebody to put it back without knowing it was a decision.
+ * - **the power gauge.** Drawing a weapon whose record has a gauge (`+0x14`)
+ *   raises the gauge and shrinks the map in the same breath (0x493CBD /
+ *   0x493CC9), and every writer that lowers the gauge grows the map back with
+ *   it — putting the weapon away (0x493D67 / 0x493D74), the shot, the end of
+ *   the turn (`scanner/chain.md`, `library/notes.md` § the dashboard);
+ * - **camera mode 7**, whose `SetMode` arm shrinks it (0x49FBF0 / 0x49FC16)
+ *   and whose leaving grows it back unless the gauge is up (0x49F851..
+ *   0x49F867). MAP VIEW is mode 7 and so is the PAUSE (`scanner/map-view.md`,
+ *   `frontend/pause-camera.md`; `lib/game/mapView.ts`).
  */
 export const SCANNER_SCALE_SMALL = 0.12106
+
 /**
- * How fast it WOULD get there: the library eases its live scale toward the
- * wanted one by this much a frame (0x10020110/0x10020118) against the engine's
- * 60 Hz step, so the resize takes about half a second. Unused while the size
- * is fixed — see `SCANNER_SCALE_SMALL`.
+ * The size the library is ASKED for: small while the gauge is up or the map
+ * view's camera is, resting otherwise. What is drawn eases toward it
+ * (`easeScannerScale`).
  */
-export const SCANNER_EASE_PER_SECOND = 0.0015 * 60
+export const scannerWanted = (gauge: boolean, mapView: boolean): number =>
+  gauge || mapView ? SCANNER_SCALE_SMALL : SCANNER_SCALE
+
+/**
+ * How far the drawn size moves toward the asked-for one each picture — the
+ * doubles ±0.0015 at dll 0x10020110 / 0x10020118, one step per `DrawScanner`
+ * call (dll 0x10009854, 0x10009879).
+ */
+export const SCANNER_EASE = 0.0015
+/**
+ * …in a second. `DrawScanner` runs once a picture, and the battle draws one
+ * picture per pass that ran a step: once every 40 ms (`scale/frame-rate.md`,
+ * 0x47FC49). So one size to the other is 21 pictures, 0.84 s.
+ */
+export const SCANNER_EASE_PER_SECOND = SCANNER_EASE / FRAME_SECONDS
+
+/**
+ * The drawn size, `seconds` later: a straight ramp toward `wanted` that lands
+ * on it exactly, from either side — the library copies the wanted scale in
+ * the moment a step would carry past it (dll 0x10009860..0x10009872 shrinking,
+ * 0x10009885..0x10009898 growing; `scanner/board.md` § The ease).
+ */
+export function easeScannerScale(live: number, wanted: number, seconds: number): number {
+  const step = SCANNER_EASE_PER_SECOND * Math.max(0, seconds)
+  if (live > wanted) return Math.max(wanted, live - step)
+  return Math.min(wanted, live + step)
+}
 
 /**
  * The entrance, frame by frame — the map slides UP into place over twenty
@@ -93,11 +121,10 @@ export const SCANNER_SLIDE_FROM = 200
 export const SCANNER_CENTRE = { left: 110, fromBottom: 75 }
 
 /**
- * How far the widget WOULD slide left as it shrinks — unused with the size
- * fixed, and zero at the resting scale in any case.
- *
  * How far the widget slides LEFT as it shrinks — `(0.151072 - scale) * -500`
- * (dll 0x10009A9E..0x10009B43), which is 15 pixels at the small scale.
+ * (dll 0x10009A9E..0x10009B43), which is 15 pixels at the small scale and
+ * nothing at rest. `scale` is the DRAWN size, the eased one (dll 0x10009A98
+ * reads `[0x1002C684]`), so the widget slides with the ramp.
  *
  * It is compensation, not decoration: the board's own half-width changes by
  * `480 * (0.151072 - 0.121060)` = 14.4, so the two nearly cancel and the
