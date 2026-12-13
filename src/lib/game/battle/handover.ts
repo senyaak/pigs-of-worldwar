@@ -138,6 +138,10 @@ export const handOver = (core: BattleCore): void => {
   // Before anybody is advanced: `endTurn` passes over the fallen, and a dummy
   // back on its feet is one who can be handed this very turn.
   if (core.proving) core.dummies.standUp()
+  // …and the ground the detectors lit goes back before the turn passes, a
+  // trodden mine's tile still wearing the stamp included (`Game::NextTurn`,
+  // 0x48F73C; scanner/visibility.md; lib/game/mines.ts, `restoreAll`).
+  core.mines.restoreAll()
   game.endTurn()
   focus(core, game.currentPig)
   // On the proving ground a crate taken last turn stands in its place again,
