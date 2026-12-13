@@ -28,7 +28,7 @@ are in [../history/](../history/README.md): a number without its argument gets
 remake's "differences from the original" turned out to be a crooked reading of
 the exe rather than a choice. Before building on one, re-read the address it
 cites; if it cites none, the reading is the first job. The genuine exceptions
-are play's own rulings, such as the mouse working every menu.
+are play's own rulings.
 
 A new statement cites its source: a disasm path and an exe address for
 `[exe]`, the script for `[measured]`, play's own words for `[play]`. Bare paths
@@ -72,7 +72,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [newspaper.md](newspaper.md) — the page a campaign win prints: the own front page opaque, the story and photo keyed on their own corner, no tint
 - [objectives.md](objectives.md) — a finished object's command: opcodes 1 and 13 make a supply or medical crate at its tile, and the sergeant says so
 - [pause.md](pause.md) — the pause, its flying camera, its menu and font, ABORT, a battle stepping only once shown
-- [pig-voices.md](pig-voices.md) — a shot and a swing say one line from one rotation; the swing does not wait for it; a pig's place in its lines is saved with the campaign; the press of 51..53 mutters; a poisoned pig makes P_SICK, never a cough; a winded pig pants P_BREAT2
+- [pig-voices.md](pig-voices.md) — a human's turn opens on its pig's line, the computer's on a hum and the music; a shot and a swing say one line from one rotation; the swing does not wait for it; a pig's place in its lines is saved with the campaign; the press of 51..53 mutters; a poisoned pig makes P_SICK, never a cough; a winded pig pants P_BREAT2
 - [pigmap.md](pigmap.md) — territories are grey masks added to the map
 - [proving-ground.md](proving-ground.md) — the remake's own test map: its layout, where its ground, records and models come from
 - [ranks.md](ranks.md) — a class's badge and stripes, the two rows past HERO, and what lies past the table

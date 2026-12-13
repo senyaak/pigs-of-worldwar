@@ -132,8 +132,9 @@ export interface BulletWorld {
   query: TerrainQuery
   /** The map's boxes, so it cannot fly through a wall either. */
   obstacles: Obstruction
-  /** What hides the 15 ROCKET from a blast's sweep (lib/game/blastSight.ts,
-   * `shoveRound`). Optional the way `BlastWorld.sight` is. */
+  /** What hides the 15 ROCKET or a flame from a blast's sweep
+   * (lib/game/blastSight.ts, `shoveRound`). Optional the way
+   * `BlastWorld.sight` is. */
   sight?: SightWorld
   /** What is buried in the ground: a round that meets the ground sets a mine
    * off the same way a foot does (lib/game/mines.ts). */
@@ -238,8 +239,9 @@ export interface Bullets {
    * touches no projectile.
    */
   cut(pig: PigId): void
-  /** A blast went off: its one sweep shoves the 15 ROCKET in flight, which
-   * flies on (lib/game/shellShove.ts, `shoveRound`). */
+  /** A blast went off: its one sweep shoves the 15 ROCKET and the flames in
+   * flight, which fly on, and never meets a gun's round or a dart
+   * (lib/game/shellShove.ts, `shoveRound`). */
   blasted(sweep: Sweep): void
   /** The balls among them that can cut a blast's sight line
    * (lib/game/blastSight.ts): the pillbox's flame round, kind 45, a ball of

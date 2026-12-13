@@ -139,7 +139,7 @@ test('Repro: a GRUNT that picked up two new skills and dies on land leaves two c
     { skill: SKILL.TNT, amount: 1, x: 1000, z: -2000 + QUARTER_OUT }
   ])
   // UNCHANGED: the boots and the land's own blast.
-  expect(heard.find((one) => one.kind === 'remains')).toMatchObject({ boots: true, death: DeathKind.Land })
+  expect(heard.find((one) => one.kind === 'remains')).toMatchObject({ boots: { x: 1000, z: -2000 }, death: DeathKind.Land })
   expect(death.charges).toEqual([DEATH_CHARGES[DeathKind.Land]])
 })
 

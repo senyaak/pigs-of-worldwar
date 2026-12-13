@@ -198,8 +198,10 @@ Within that, reads before the builds that need them.
 - **A visible change gets an e2e spec** when unit cannot see it, and a drawn
   subject is asserted on the canvas, not on a debug read
   ([../testing.md](../testing.md)).
-- **The mouse drives every menu**, however faithful a keyboard-only screen
-  would be ([../facts/menu.md](../facts/menu.md)).
+- **Until rc1 the menus are keyboard and pad**, as the exe's are: no new mouse
+  work, and no question of how the mouse should do something. The pointer
+  already written is switched off and comes back as a mod after rc1
+  ([../roadmap.md](../roadmap.md)).
 - **Failure reporters** (`.claude/rules/failures.md`,
   [../facts/failures.md](../facts/failures.md)): the renderer's is
   `reportFailure` in `src/renderer/src/failures/report.ts`, the main process's

@@ -166,12 +166,13 @@ export type BattleEvent =
    * `P_SICK` noise in place of its line (audio/pigNoise.ts). */
   | { kind: 'dying'; pig: PigId; player: number; voice: number; wet: boolean; poisoned: boolean }
   /** …and its body is DONE: the corpse has blown up (or been overkilled away)
-   * and, when `boots`, what is left on the spot is a pair of boots — a land
-   * death's alone (lib/game/corpses.ts, `leavesBoots`). `at` is the soles,
-   * `heading` the way the pig faced — where and which way the boots stand.
-   * `death` is the dispatcher's kind, whose arm makes the noise
-   * (lib/game/corpses.ts, `DeathKind`). The pig stops being drawn from here. */
-  | { kind: 'remains'; pig: PigId; at: Point; heading: number; boots: boolean; death: DeathKind }
+   * and, when `boots` is a point, a pair of boots is left there — a land
+   * death's alone, inside ±0x3000, its box's centre over the collision ground
+   * (lib/game/corpses.ts, `bootsAt`). `at` is the body's soles, `heading` the
+   * way the pig faced, which way the boots stand. `death` is the dispatcher's
+   * kind, whose arm makes the noise (lib/game/corpses.ts, `DeathKind`). The
+   * pig stops being drawn from here. */
+  | { kind: 'remains'; pig: PigId; at: Point; heading: number; boots: Point | null; death: DeathKind }
   /** …and on the proving ground its body is BACK: a dummy on its feet at the
    * start of a turn (lib/game/provingDummies.ts). `at` is the soles, `heading`
    * the way it faces. The boots stay where they were left. */
@@ -593,12 +594,13 @@ export type BattleEvent =
    * one moment two different noises hang off (audio/battleSound.ts).
    *
    * The mode's entry runs `Pig::React(7)` on the acting pig (0x4911f8) and
-   * then splits on whose controller it is (`cmp eax,2` at 0x49120b): the LOCAL
-   * HUMAN's pig only grunts, and the side's music steps instead; anybody
-   * else's SAYS a line, picked off its own health.
+   * then splits on the acting side's kind (`cmp eax,2` at 0x49120b;
+   * `army/team-kind.md`: 0 the local human, 1 a remote one, 2 the computer):
+   * the COMPUTER's pig only hums, and the side's music steps; a human's SAYS
+   * a line, picked off its own health.
    *
-   * `computer` is that split — whoever is not on the keyboard this turn — and
-   * `health` is the acting pig's, which is what chooses the line.
+   * `computer` is that split — the machine plays this turn — and `health` is
+   * the acting pig's, which is what chooses the line.
    *
    * `poisoned` is the gas's bit on the acting pig and `sheltered` whether it
    * is inside a vehicle or a building — the two things `Pig::React(7)` tests

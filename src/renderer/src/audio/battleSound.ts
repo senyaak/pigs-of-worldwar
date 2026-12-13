@@ -20,7 +20,7 @@ import type { Sarge } from './sarge'
 import type { PigVoice } from './pigVoice'
 import { createSoundConsole } from './console'
 import { createAmbience } from './ambience'
-import { createMusic, eventClip, trackFor, END_CLIP } from './music'
+import { createMusic, eventClip, trackFor, turnMusic, END_CLIP } from './music'
 import type { Music } from './music'
 import { playCue } from './battle'
 import { deathNoise, turnNoise } from './pigNoise'
@@ -28,7 +28,7 @@ import type { Cue } from './battle'
 import { handling } from '../../../lib/game/events'
 import type { BattleBus, PigId } from '../../../lib/game/events'
 import type { VoiceRotations } from '../../../lib/game/voiceRotations'
-import { skinOf, speechOf } from '../../../lib/game/nations'
+import { speechOf } from '../../../lib/game/nations'
 import type { SceneSound } from '../contracts/sound'
 
 /** The battle's sound bank — 99 numbered effects (lib/formats/srl.ts). */
@@ -83,7 +83,8 @@ export function createBattleSound(
    *
    * The battle's very first turn begins the frame the opening drop lands, and
    * on a slow load that is still inside the bank's own `await` — so the one
-   * noise the player's first turn makes would simply be lost. One slot, not a
+   * bank noise a first turn makes, the computer pig's hum (audio/pigNoise.ts),
+   * would simply be lost. One slot, not a
    * queue: nothing else here fires that early, and a backlog played all at
    * once the moment the bank lands would be worse than silence.
    */
@@ -154,38 +155,36 @@ export function createBattleSound(
 
   /**
    * THE TOP OF A TURN, which is one moment with two halves and a fork between
-   * them — the exe's `Pig::React(7)` (0x472320, case 7) splitting on whose
-   * controller the acting pig has:
+   * them — the exe's `Pig::React(7)` (0x472320, case 7) splitting on the
+   * acting side's kind (0x4724E2; `army/team-kind.md`: 0 the local human, 1 a
+   * remote one, 2 the computer):
    *
-   * - **anybody else's pig SPEAKS**, a line its own health picks out of
-   *   category 01 (audio/pigVoice.ts), at half volume from inside a vehicle
-   *   or a building (0x47255B, audio/pigNoise.ts);
-   * - **your own pig only GRUNTS** — P_HMMM, no words — and the side's MUSIC
-   *   steps instead, which is the one place a level's track is asked for
-   *   (0x491240, audio/music.ts).
+   * - **a human's pig SPEAKS**, a line its own health picks out of category
+   *   01 (audio/pigVoice.ts), at half volume from inside a vehicle or a
+   *   building (0x47255B, audio/pigNoise.ts);
+   * - **the computer's pig only HUMS** — P_HMMM, no words — and the side's
+   *   MUSIC steps, which is the one place a level's track is asked for
+   *   (0x491208 → 0x491240, audio/music.ts `turnMusic`).
    *
-   * So the thing you hear on your own turn is the music, and the thing you
-   * hear on theirs is a pig. Play expected the other way round ("only the
-   * player's own side says one") and the arm is not ambiguous, so this follows
-   * the arm — the report to play says which.
+   * So the thing you hear on your own turn is your pig, and the thing you
+   * hear on the computer's is a hum and the music.
    *
    * **A POISONED pig makes neither noise**: P_SICK in place of the line or
-   * the grunt (0x47262C, 0x4725B4), and its line's rotation is not stepped
+   * the hum (0x47262C, 0x4725B4), and its line's rotation is not stepped
    * (audio/pigNoise.ts). The music is the mode's, not the pig's, and steps
    * all the same.
    */
   bus.on(
     handling({
       turnBegan: (turn) => {
-        const { pig, player, computer, health, voice: who } = turn
+        const { pig, player, health, voice: who } = turn
         const noise = turnNoise(turn)
         if (noise.speaks) voice.turn(pig, who, health, noise.volume, tongue(player))
         else cue(noise.cue)
-        if (computer) return
         // The side's set is its nation's SKIN — read 2026-08-24
-        // (audio/music.ts, `setFor`): the theme YOUR turn opens on is your
-        // own nation's.
-        music.turn(player, skinOf(nations[player] ?? player))
+        // (audio/music.ts, `setFor`): the computer's own nation's theme.
+        const steps = turnMusic(turn, nations)
+        if (steps) music.turn(steps.side, steps.skin)
       },
       // **A SUPPLY CRATE COMING DOWN takes the seventh set** — the four
       // tracks no side owns, rolled `rand()&3` (0x496c25). Reinforcements

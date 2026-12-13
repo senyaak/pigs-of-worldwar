@@ -1,6 +1,6 @@
-// MODE 4'S LOOK ABOVE ITS SUBJECT: the weapon-in-hand camera does not aim
-// at the pig, or the missile, it rides, but a little above it, and it gets
-// there gradually.
+// A CAMERA MODE'S LOOK ABOVE ITS SUBJECT, mode 4's and mode 0's: the
+// weapon-in-hand camera does not aim at the pig, or the missile, it rides,
+// but a little above it, and it gets there gradually.
 //
 // Read in `weapons/fire/targeting-camera.md` item 5 (the disasm repo):
 // `[cam+0x7C]` is how far above the subject a camera mode looks, in 4096ths
@@ -18,11 +18,20 @@
 //   from the tilt in use, so a change in mid-ease jumps to where the old mode
 //   was going (`[cam+0x6C]` takes the old `[cam+0x7C]`, 0x49F78C..0x49F790).
 //
+// Mode 0, the chase the camera watches a crate from, has a look of its own,
+// 0x46 (0x49FCF8), and runs the same tail (its calls 0x4A10CF, 0x4A11C3,
+// `scanner/plates-up.md` § Which camera modes run the tail): a crate is
+// watched with the axis easing to 4.2° above it, and the camera coming back
+// to mode 4 eases up from there.
+//
 // Pure: 4096ths in, 4096ths out, one exe frame per step. The renderer draws
 // between the last whole step and the next (three/chase.ts).
 
 /** Mode 4's `[cam+0x7C]`: 0xAC 4096ths above the subject (0x49FCED). */
 export const HAND_LOOK = 0xac
+
+/** Mode 0's `[cam+0x7C]`: 0x46 4096ths above the subject (0x49FCF8). */
+export const CHASE_LOOK = 0x46
 
 /** The tail's share: the float 0x3EAA7EFA, stored at 0x4A0C60 and multiplied
  * in at 0x4A0DE6 — 0.333, not a third. */

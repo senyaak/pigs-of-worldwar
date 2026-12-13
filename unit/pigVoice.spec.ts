@@ -136,38 +136,69 @@ test('a DRAFTED pig, whose name is nobody\'s row, takes its slot', { tag: '@noda
   expect(squads[0].pigVoices).toEqual([1, 3])
 })
 
+// ——— the TURN's opening, by side: a human's pig speaks, the computer's hums ———
+
+/** Which side's turn it is: the exe splits on the side's kind, 2 the
+ * computer and 0 or 1 a human (army/team-kind.md, 0x4724E2). */
+enum Side {
+  Human,
+  Computer
+}
+
+const turn = (side: Side, poisoned: boolean, sheltered = false) =>
+  turnNoise({ computer: side === Side.Computer, poisoned, sheltered })
+
+test('#457 R1 a turn opens by its side: a human\'s pig speaks its line, the computer\'s hums P_HMMM', { tag: '@nodata' }, () => {
+  // exe: anim/idle.md row 7, 0x4724E2 (`army/team-kind.md`) — kind 2 goes to
+  // 0x4725BE, the computer's arm; 0 and 1, a human's, fall through to the line.
+  // A human's pig says its line at 100 in the open (0x47252A)…
+  expect(turn(Side.Human, false)).toEqual({ speaks: true, volume: 100 })
+  // …and 50 inside a vehicle or a building (0x4724FE, 0x47255B).
+  expect(turn(Side.Human, false, true)).toEqual({ speaks: true, volume: 50 })
+  // exe: anim/idle.md row 7, 0x4725FB..0x4725FF — the computer's pig: sound
+  // 0x45 P_HMMM at 60, pitched 90 + (rand & 15) (0x4725F6), and no line…
+  const hum = { speaks: false, cue: { sound: 'P_HMMM', volume: 60, pitch: 90, jitter: 15 } }
+  expect(turn(Side.Computer, false)).toEqual(hum)
+  // …with no test for inside: the same hum in a vehicle or a building.
+  expect(turn(Side.Computer, false, true)).toEqual(hum)
+  // exe: 0x472609 into 0x472613 — the computer's poisoned pig: P_SICK at 90.
+  expect(turn(Side.Computer, true)).toEqual({
+    speaks: false,
+    cue: { sound: 'P_SICK', volume: 90, pitch: 90, jitter: 15 }
+  })
+  // exe: 0x472628, 0x4725B0 — a human's poisoned pig: P_SICK at 90, 60 inside.
+  expect(turn(Side.Human, true)).toEqual({
+    speaks: false,
+    cue: { sound: 'P_SICK', volume: 90, pitch: 90, jitter: 15 }
+  })
+  expect(turn(Side.Human, true, true)).toEqual({
+    speaks: false,
+    cue: { sound: 'P_SICK', volume: 60, pitch: 90, jitter: 15 }
+  })
+})
+
 // ——— a POISONED pig: P_SICK in place of its voice, and never a cough ———
 
-const turn = (computer: boolean, poisoned: boolean, sheltered = false) =>
-  turnNoise({ computer, poisoned, sheltered })
-
 test('a poisoned pig\'s turn opens on P_SICK, the speaking arm\'s and the hum\'s', { tag: '@nodata' }, () => {
-  // Unpoisoned, unchanged: the speaking arm says its line, the other hums
-  // P_HMMM at 60 (exe: anim/idle.md, Pig::React(7) 0x4724DA; 0x4725FF).
-  expect(turn(true, false)).toEqual({ speaks: true, volume: 100 })
-  expect(turn(false, false)).toEqual({
-    speaks: false,
-    cue: { sound: 'P_HMMM', volume: 60, pitch: 90, jitter: 15 }
-  })
   // exe: anim/faces.md, 0x47262C — sound 0x52 P_SICK at 0x5A, pitch
-  // 0x5A + (rand & 0xF), in place of the line, in the open…
+  // 0x5A + (rand & 0xF), in place of the human's line, in the open…
   const sick = { speaks: false, cue: { sound: 'P_SICK', volume: 90, pitch: 90, jitter: 15 } }
-  expect(turn(true, true)).toEqual(sick)
-  // …and in place of the hum (the 0x4725CE test lands on the same call)…
-  expect(turn(false, true)).toEqual(sick)
-  // …which does not ask about a shelter: only the speaking arm does (0x4724FE).
-  expect(turn(false, true, true)).toEqual(sick)
-  // exe: anim/faces.md, 0x4725B4 — the speaking arm's pig inside a vehicle or
-  // a building plays it at 0x3C.
-  expect(turn(true, true, true)).toEqual({
+  expect(turn(Side.Human, true)).toEqual(sick)
+  // …and in place of the computer's hum (the 0x4725CE test lands on the same call)…
+  expect(turn(Side.Computer, true)).toEqual(sick)
+  // …which does not ask about a shelter: only the human's arm does (0x4724FE).
+  expect(turn(Side.Computer, true, true)).toEqual(sick)
+  // exe: anim/faces.md, 0x4725B4 — the human's pig inside a vehicle or a
+  // building plays it at 0x3C.
+  expect(turn(Side.Human, true, true)).toEqual({
     speaks: false,
     cue: { sound: 'P_SICK', volume: 60, pitch: 90, jitter: 15 }
   })
   // exe: anim/faces.md, 0x473A1B — P_COUGH1's only site is on no clip.
-  for (const computer of [true, false])
+  for (const side of [Side.Human, Side.Computer])
     for (const poisoned of [true, false])
       for (const sheltered of [true, false]) {
-        const noise = turn(computer, poisoned, sheltered)
+        const noise = turn(side, poisoned, sheltered)
         if (!noise.speaks) expect(noise.cue.sound).not.toBe('P_COUGH1')
       }
 })
@@ -178,24 +209,24 @@ test('a pig\'s turn line plays at 50 inside a vehicle or a building, 100 in the 
   // exe: speech/pigs.md and speech/pig-line-placing.md, 0x47255B — the
   // builder's volume, argument 6, is 50 for the turn's opening line while the
   // pig is inside a vehicle or a building (`[pig+0x2EC]` 3 or 4, 0x4724FE)…
-  expect(turn(true, false, true)).toEqual({ speaks: true, volume: 50 })
+  expect(turn(Side.Human, false, true)).toEqual({ speaks: true, volume: 50 })
   expect(SHELTERED_TURN_VOLUME).toBe(50)
   // …and 100 in the open (exe: 0x47252A), as at every other caller
   // (0x469439 the swing, 0x469491 the shot, 0x46F936 the death).
-  expect(turn(true, false, false)).toEqual({ speaks: true, volume: 100 })
+  expect(turn(Side.Human, false, false)).toEqual({ speaks: true, volume: 100 })
   expect(LINE_VOLUME).toBe(100)
-  // The hum's arm says no line and asks about no shelter (exe: anim/idle.md,
-  // 0x4725BE..0x4725FF): P_HMMM at 60 either way.
-  expect(turn(false, false, true)).toEqual(turn(false, false, false))
+  // The computer's arm says no line and asks about no shelter (exe:
+  // anim/idle.md, 0x4725BE..0x4725FF): P_HMMM at 60 either way.
+  expect(turn(Side.Computer, false, true)).toEqual(turn(Side.Computer, false, false))
   // UNCHANGED: a poisoned pig's P_SICK, 60 inside and 90 in the open
   // (exe: anim/faces.md, 0x4725B4, 0x47262C) — the test above.
 })
 
-/** The volume the speaking arm's turn line is asked at, as the battle's
- * sound asks it (audio/battleSound.ts, `turnBegan`). */
+/** The volume a human pig's turn line is asked at, as the battle's sound
+ * asks it (audio/battleSound.ts, `turnBegan`). */
 const turnVolume = (sheltered: boolean): number => {
-  const noise = turn(true, false, sheltered)
-  if (!noise.speaks) throw new Error('an unpoisoned speaking arm says no line')
+  const noise = turn(Side.Human, false, sheltered)
+  if (!noise.speaks) throw new Error('an unpoisoned human pig says no line')
   return noise.volume
 }
 
