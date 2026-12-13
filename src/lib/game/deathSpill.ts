@@ -52,14 +52,23 @@ export interface Spilled {
 const inside = (v: number): boolean => v > -SPILL_BOX && v < SPILL_BOX
 
 /**
+ * Whether a land death at (`x`, `z`) leaves anything at all: the body's x and
+ * z, each cut to a whole number (0x4AE390), strictly inside ±0x3000. The box
+ * guards the WHOLE kind-0 block, the crates and the boots alike — outside it
+ * the dispatcher jumps past both to 0x468837 (0x468362, 0x46838B, 0x4683B4,
+ * 0x4683DD; `damage/remains.md` § Kind 0 only).
+ */
+export const insideDropBox = (x: number, z: number): boolean => inside(Math.trunc(x)) && inside(Math.trunc(z))
+
+/**
  * The crates a land death at (`x`, `z`) makes of `slots`, in the order it
  * makes them. The position is cut to whole numbers first, as the dispatcher
  * cuts it (0x4AE390 at 0x468401, 0x468447).
  */
 export function spillOf(slots: readonly Slot[], x: number, z: number): Spilled[] {
+  if (!insideDropBox(x, z)) return []
   const bx = Math.trunc(x)
   const bz = Math.trunc(z)
-  if (!inside(bx) || !inside(bz)) return []
   const marked = slots.filter((slot) => slot.gained === true).sort((a, b) => a.skill - b.skill)
   const crates: Spilled[] = []
   let bearing = 0

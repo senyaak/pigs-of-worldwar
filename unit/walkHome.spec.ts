@@ -1047,7 +1047,7 @@ test('R1 the second death is tallied again, and the body comes apart', { tag: '@
   expect(corpses.live()).toBe(0)
   expect(theirs.gone).toBe(true)
   expect(heard.filter((event) => event.kind === 'remains')).toMatchObject([
-    { pig: theirs.id, death: DeathKind.Gibbed, boots: false }
+    { pig: theirs.id, death: DeathKind.Gibbed, boots: null }
   ])
 })
 
