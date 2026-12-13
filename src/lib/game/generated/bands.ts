@@ -16,8 +16,9 @@ import type { GenWork } from './work'
 const TILES = 64
 
 /**
- * The high ground: T = max − (max − min)/6 over the whole height grid
- * (0x451E5E..0x451EAC); a tile whose vertex (col, row) is over T and whose code
+ * The high ground: T = max − (max − min)/12 over the whole height grid
+ * (0x451E5E..0x451EAC: the multiply by 0x2AAAAAAB is a sixth and the `sar 1`
+ * after it halves that again; `terrain/gen-codes.md` says a sixth); a tile whose vertex (col, row) is over T and whose code
  * is still empty becomes code 0 with turn `rand % 8` (0x451EBE..0x451EF7).
  */
 export function highGround(work: GenWork, rand: CrtRand): void {
@@ -27,7 +28,7 @@ export function highGround(work: GenWork, rand: CrtRand): void {
     lo = Math.min(lo, work.words[i])
     hi = Math.max(hi, work.words[i])
   }
-  const top = hi - Math.trunc((hi - lo) / 6)
+  const top = hi - Math.trunc((hi - lo) / 12)
   for (let c = 0; c < TILES; c++) {
     for (let r = 0; r < TILES; r++) {
       if (work.height(c, r) > top && work.code(c, r) === Code.Empty) {
