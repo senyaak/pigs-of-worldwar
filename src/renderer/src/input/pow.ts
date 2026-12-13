@@ -181,8 +181,8 @@ export interface DebugHooks {
   charges(): { fuse: { x: number; y: number; z: number }; base: number }[]
   /** How many planted charges have a spark alight on the fuse (three/fuse.ts). */
   burning(): number
-  /** Where each burning fuse's tip lands in the picture, in clip space. */
-  fuseTips(): { x: number; y: number; z: number }[]
+  /** Where each burning fuse's flame stands in the picture, in clip space. */
+  fuseFlames(): { x: number; y: number; z: number }[]
   /** Every lob's mesh on the scene: the model's name off the drawn node,
    * where the node is and where its model −y (a rocket's nose) and its own +x
    * point, world space, and its geometry's extent in model units — which

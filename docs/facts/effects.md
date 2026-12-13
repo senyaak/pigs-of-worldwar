@@ -29,9 +29,13 @@
   at 90 so it never times out; gone two frames after the charge is
   (`effects/fuse.md`, 0x48B85C, 0x4892C8). Not the dark smoke of 0x48AD9D, which
   is effect 0x22's. `[play]` "в оригинале там не дым а искры когда он горит": it
-  is lit, adding to what is behind it, which the exe's additive draw agrees with;
-  and "искры идут из фитиля а не из самого динамита": it stands on the model's
-  fuse tip rather than at the exe's 0x3C up (`lib/game/fuse.ts`, `three/fuse.ts`).
+  is lit, adding to what is behind it, which the exe's additive draw agrees with.
+  `[exe]` Every renewed record starts 0x3C straight up off the charge's own
+  position, the centre of its box: the constructor hangs the effect with that
+  offset (`effects/fuse.md`, 0x432447), and the charge's matrix it is turned by is a
+  yaw alone, or none once it is down (`effects/system.md`, 0x48A3D0;
+  `weapons/laid-charge-rest.md`, 0x437FBD), so it stays vertical. 60 world units,
+  drawn 1:1 like the flame's flight (`lib/game/fuse.ts`, `fuseSeat`; `three/fuse.ts`).
   `[exe]` Each record is a flat quad with no map (`effects/cloud.md`, 0x489FED),
   5500/480 world units wide, about 11: the library divides the size by the
   depth and nothing else, while a position also goes through the focal length, 480
