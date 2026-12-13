@@ -1,7 +1,7 @@
 // Drawing a planted charge's burning fuse.
 //
 // The rules are pure and next door (`lib/game/fuse.ts`): ten of the cloud's
-// records, one renewed a frame. This file is the sprite pool, with the cloud's own
+// records, one renewed a frame, on a seat 0x3C over the charge. This file is the sprite pool, with the cloud's own
 // size and colour laws. It takes nothing else of the fireball's: a record is a flat
 // quad with no map and no alpha (`effects/cloud.md`, 0x489FED), at the exe's own
 // size (`lib/game/cloud.ts`, `cloudWidth`), added to what is behind it: flags 0x5A
@@ -25,10 +25,11 @@ import type { Fuse } from '../../../lib/game/fuse'
 import type { Point } from '../../../lib/game/pose'
 
 export interface FuseFlames {
-  /** This charge's fuse tip this frame. Call once a frame per burning charge,
+  /** Where this charge's flame stands this frame (lib/game/fuse.ts, `fuseSeat`).
+   * Call once a frame per burning charge,
    * before `update`; one not followed has gone, and its flame goes with it. Keyed
    * by the projectile's id, as `three/trailArt.ts` is and for the same reason. */
-  follow(who: number, tip: Point): void
+  follow(who: number, seat: Point): void
   /** Step whichever frames have come due, and lay the sprites out. */
   update(delta: number): void
   /** How many were followed last frame: what says a fuse is alight. */
@@ -38,9 +39,9 @@ export interface FuseFlames {
 }
 
 export function createFuseFlames(root: THREE.Object3D): FuseFlames {
-  /** One flame a charge, and the tip it stands on. The tip outlives the charge by
-   * the two frames the flame does. */
-  const flames = new Map<number, { fuse: Fuse; tip: Point }>()
+  /** One flame a charge, and the seat it stands on. The seat outlives the charge
+   * by the two frames the flame does. */
+  const flames = new Map<number, { fuse: Fuse; seat: Point }>()
   const sprites: THREE.Sprite[] = []
   /** Whichever charges were followed since the last `update`. */
   const followed = new Set<number>()
@@ -66,13 +67,13 @@ export function createFuseFlames(root: THREE.Object3D): FuseFlames {
 
   const redraw = (): void => {
     let n = 0
-    for (const { fuse, tip } of flames.values()) {
+    for (const { fuse, seat } of flames.values()) {
       const size = cloudWidth(fuse)
       fuse.blobs.forEach((record, i) => {
         const sprite = spriteAt(n++)
         const [r, g, b] = fuse.colours[i]
         sprite.visible = true
-        sprite.position.set(tip.x + record.x, tip.y + record.y, tip.z + record.z)
+        sprite.position.set(seat.x + record.x, seat.y + record.y, seat.z + record.z)
         sprite.scale.setScalar(size)
         setByteColour(sprite.material.color, [
           cloudChannel(r) / 255,
@@ -85,11 +86,11 @@ export function createFuseFlames(root: THREE.Object3D): FuseFlames {
   }
 
   return {
-    follow(who, tip) {
+    follow(who, seat) {
       followed.add(who)
       const flame = flames.get(who)
-      if (flame) flame.tip = { ...tip }
-      else flames.set(who, { fuse: beginFuse(Math.random), tip: { ...tip } })
+      if (flame) flame.seat = { ...seat }
+      else flames.set(who, { fuse: beginFuse(Math.random), seat: { ...seat } })
     },
     update(delta) {
       carry += delta / FRAME_SECONDS

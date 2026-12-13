@@ -279,6 +279,36 @@ test('a press lets go once the pack has armed — and not before', { tag: '@noda
   expect(events.some((event) => event.kind === 'pilotThrown')).toBe(false)
 })
 
+test('#660 R1 R2 a let-go canopy over an object in water lands on its top, dry', { tag: '@nodata' }, () => {
+  const { pig, pigs } = commando()
+  // Lake everywhere, and a deck 300 over the ground under the whole drop that
+  // touches nothing but what stands on it.
+  const LAKE = TILE_WATER | 4
+  const lake = terrain(
+    () => 0,
+    () => ({ type: LAKE })
+  )
+  const DECK = -300
+  const deck = {
+    ...NO_OBSTACLES,
+    roof: (_x: number, _z: number, footY: number) =>
+      footY <= DECK ? { top: DECK, normal: { x: 0, y: -1, z: 0 }, building: false } : null
+  }
+  const { jetpack, frame, events } = rig(pigs, { obstacles: deck }, lake)
+  jetpack.begin(pig, AIM_45)
+  for (let k = 0; k <= ARMING_FRAMES; k++) frame()
+  expect(jetpack.bail()).toBe(true)
+  for (let k = 0; k < 4000 && jetpack.state().pilot !== null; k++) frame()
+  // exe: parachute/object-landing.md § Landed, 0x4718B1 — on an object the
+  // body is not put at the ground's height but lifted clear of what it
+  // touches, here nothing: it stands on the deck.
+  expect(pig.position.y).toBe(DECK)
+  // exe: 0x4717D0, never the water's 0x471BE0 (0x477186 is the landscape's
+  // pick): the landing is dry, and the pilot keeps its bare back.
+  expect(events).toContainEqual(expect.objectContaining({ kind: 'dropLanded', pig: pig.id, wet: false }))
+  expect(events).toContainEqual({ kind: 'pilotLanded', pig: pig.id, wet: false })
+})
+
 test('the press ARMS like a gun, and the take-off is at the end of the fuse', { tag: '@nodata' }, () => {
   // exe: weapons/fire/gauge.md, 0x493f25 — the jetpack goes through
   // `Pig::Fire` with the full charge, so the battle cry and the ten-frame
@@ -488,7 +518,7 @@ test('R1 a box — a building, a vehicle, a prop — bursts it the same', { tag:
   // A wall across the flight, everything past z = 300.
   const WALL = 300
   const { jetpack, frame, events, knocked } = rig(pigs, {
-    obstacles: { stopper: (_x, _y, z) => (z > WALL ? 1 : null) }
+    obstacles: { ...NO_OBSTACLES, stopper: (_x, _y, z) => (z > WALL ? 1 : null) }
   })
   jetpack.begin(pig, AIM_45)
   for (let k = 0; k < 20 && jetpack.live(); k++) frame()

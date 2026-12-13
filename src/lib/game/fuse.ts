@@ -14,12 +14,18 @@
 // Records are the cloud's (`cloud.ts`): the same aim, the same step, the same size
 // and colour laws. Only the renewal is this effect's.
 //
-// Pure. Offsets from the fuse tip, Y-down, exe units a frame. The roll is the
+// Where it stands is this file's too (`fuseSeat`): 0x3C straight up off the
+// charge, the exe's own offset.
+//
+// Pure. Offsets from that seat, Y-down, exe units a frame. The roll is the
 // caller's, because a flame is drawn rather than played and `lib/game` never
 // reaches for `Math.random`.
 
 import { CLOUD_STEP, advanceCloud, aimBlob, cloudSpent } from './cloud'
 import type { Blob, CloudRecords } from './cloud'
+import { chargeCentre } from './laidCharge'
+import type { Point } from './pose'
+import type { ProjectileKind } from './waterContact'
 
 /** One channel triple, five bits each, as everywhere in the effect system. */
 export type FlameColour = [number, number, number]
@@ -64,9 +70,29 @@ export const FUSE_TRAIL: FuseRow = {
   blue: 0
 }
 
-/** How far above the charge the exe hangs the effect (0x43243F). The drawing
- * goes by the fuse tip instead, on play's word (`three/grenades.ts`, `tipOf`). */
+/** How far above the charge the exe hangs the effect: the y of the offset
+ * 0x487620 is handed at 0x432447 (`effects/fuse.md`, § The spawn). World units,
+ * drawn 1:1 like every effect's (docs/facts/space-and-scale.md): no `fromExeY`. */
 export const FUSE_LIFT = 0x3c
+
+/**
+ * **Where a charge's flame stands**: `FUSE_LIFT` straight up off the charge's own
+ * position, where every renewed record starts (`effects/fuse.md`, 0x48B892 re-seats
+ * a record on the effect's position, and 0x48A3D0 puts that position at the
+ * parent's plus the offset every frame the parent is found, `effects/system.md`).
+ *
+ * The charge's position is its BODY's, the centre of its box: `chargeCentre`, over
+ * the underside a laid charge is kept at (lib/game/laidCharge.ts). Straight up
+ * whatever way the charge faces: the constructor asks for the offset to be turned
+ * by the charge's matrix (0x487620's ninth argument, 1, `effects/system.md`), and
+ * that matrix is a yaw alone in the air and none once the charge has come down
+ * (lib/game/projectilePose.ts, 0x432371, 0x437FBD), so a vertical offset stays
+ * vertical. Y-down: up is a smaller y.
+ */
+export const fuseSeat = (at: Point, kind: ProjectileKind): Point => {
+  const centre = chargeCentre(at, kind)
+  return { x: centre.x, y: centre.y - FUSE_LIFT, z: centre.z }
+}
 
 /** One fuse alight: the cloud's records, each with a colour of its own. */
 export interface Fuse extends CloudRecords {
@@ -77,7 +103,7 @@ export interface Fuse extends CloudRecords {
 }
 
 /**
- * Light one. All ten start on the tip with no velocity (Init passes 0x489740 an
+ * Light one. All ten start on the seat with no velocity (Init passes 0x489740 an
  * up and an out of nothing) and only gravity moves them until each one's turn
  * comes round.
  */
@@ -96,7 +122,7 @@ export function beginFuse(random: () => number): Fuse {
 /**
  * One frame, in the engine's order: the cloud's step over all ten, then the arm
  * (`effects/fuse.md`, § The frame: 0x48A63B comes ahead of the arm's call at
- * 0x48A68F). So a renewed record is drawn on the tip the frame it is renewed and
+ * 0x48A68F). So a renewed record is drawn on the seat the frame it is renewed and
  * the age drawn is the pinned one.
  *
  * `alight` false is the charge gone: nothing renews and nothing pins the age

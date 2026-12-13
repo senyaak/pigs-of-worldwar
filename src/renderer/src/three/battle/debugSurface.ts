@@ -227,9 +227,9 @@ export const exposeDebug = (core: SceneCore): void => {
     grenades: () => grenades.at(),
     charges: () => grenadeArt.charges(),
     burning: () => grenadeArt.burning(),
-    fuseTips: () =>
-      grenadeArt.tips().map((tip) => {
-        const at = root.localToWorld(new THREE.Vector3(tip.x, tip.y, tip.z)).project(host.camera)
+    fuseFlames: () =>
+      grenadeArt.fuseFlames().map((seat) => {
+        const at = root.localToWorld(new THREE.Vector3(seat.x, seat.y, seat.z)).project(host.camera)
         return { x: at.x, y: at.y, z: at.z }
       }),
     lobMeshes: () =>

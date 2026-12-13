@@ -22,6 +22,7 @@ import { createLobMeshes } from './lobMeshes'
 import { NOSE_AXIS } from './noseAlong'
 import { poseLob } from './lobPose'
 import { createFuseFlames } from './fuse'
+import { fuseSeat } from '../../../lib/game/fuse'
 import { createDropletFlames } from './dropletFlames'
 import type { DrawnFlame } from './dropletFlames'
 import { FlameCue, flameCue } from '../../../lib/game/dropletFlame'
@@ -76,9 +77,10 @@ export interface GrenadeArt {
   /** …and how many fuses are alight: one per planted charge with its flame up
    * (three/fuse.ts). */
   burning(): number
-  /** Where each of those flames sits, in the root's game space: the fuse tip
-   * (`tipOf`). What a spec aims at to look at the canvas beside it. */
-  tips(): Point[]
+  /** Where each of those flames stands, in the root's game space: 0x3C over the
+   * charge (lib/game/fuse.ts, `fuseSeat`). What a spec aims at to look at the
+   * canvas beside it. */
+  fuseFlames(): Point[]
   /** Every particle of the fire-rain droplets' flames as last laid out
    * (three/dropletFlames.ts): all a droplet is on screen. */
   dropletFlames(): readonly DrawnFlame[]
@@ -151,19 +153,6 @@ const liftOf = (mesh: THREE.Mesh, skill: number): number => {
 }
 
 /**
- * **WHERE THE FUSE TIP IS**, as an offset from the mesh's own origin — the
- * posed box's HIGHEST point, which in Y-down is its least y.
- *
- * Play: "искры идут из фитиля а не из самого динамита." They were: the sparks
- * were laid `FUSE_LIFT` (0x3C, the exe's own offset) above the projectile's
- * ORIGIN, and the origin is where the bundle sits on the ground. Sixty units up
- * from there is the middle of the sticks. Standing, the model's highest point
- * IS the black stub the fuse is (`STAND` above measures the same model the
- * other way), so the art answers this rather than a number.
- */
-const tipOf = (mesh: THREE.Mesh): number => posedBox(mesh)?.min.y ?? 0
-
-/**
  * **Every model a lob flies as out of the HAND's archive** — each lobbed skill
  * with no projectile model of its own wired yet (lib/game/ammo.ts), TNT's
  * `WE_TNT` among them — asked for the moment the art is made.
@@ -206,9 +195,9 @@ export function createGrenadeArt(
   /** …and a fire-rain droplet's flame, effect 0x23, which is all of it that is
    * drawn (lib/game/dropletFlame.ts). */
   const droplets = createDropletFlames(root)
-  /** Where each fuse tip came out this frame, so the flame stands off the MESH's
-   * own origin rather than off the lob's ground point — the lift is counted once. */
-  const alight = new Map<number, { x: number; y: number; z: number }>()
+  /** Where each charge's flame stands this frame (lib/game/fuse.ts, `fuseSeat`),
+   * off the point being drawn. */
+  const alight = new Map<number, Point>()
 
   /** A fresh mesh of what flies for this skill. A projectile model the name
    * table gives comes off the MAP's archive and nowhere else, as the engine's
@@ -260,16 +249,12 @@ export function createGrenadeArt(
             fuse: { x: facing.x, y: facing.y, z: facing.z },
             base: mesh.position.y + lift
           })
-          // …and its flame stands on the FUSE TIP rather than on the bundle —
-          // the exe hangs effect 0x1D on the projectile with an offset of 0x3C
-          // (`FUSE_LIFT`), which is measured from the charge's own base and
-          // lands in the middle of the sticks. Play saw that and it is the art
-          // that answers it (`tipOf`).
-          alight.set(shot.id, {
-            x: mesh.position.x,
-            y: mesh.position.y + tipOf(mesh) * MODEL_SCALE,
-            z: mesh.position.z
-          })
+          // …and its flame stands 0x3C over the charge's own position, where
+          // the exe hangs effect 0x1D (`effects/fuse.md`, 0x432447): off the
+          // rules' point as it is drawn, never off the mesh, which is the art's.
+          const row = lobOf(shot.skill)
+          if (row !== null) alight.set(shot.id, fuseSeat(at, row.kind))
+          else console.warn(`grenades: a planted lob of skill ${shot.skill} has no row`)
         }
         // Nothing special for a SINKING one: open water is a hole in the ground,
         // so it is seen going down until it passes under the water grid
@@ -278,7 +263,7 @@ export function createGrenadeArt(
       // The trail follows what is still up; anything gone stops laying and its
       // last few fade out on their own. Keyed by the lob itself, and laid at the
       // point being DRAWN or the puffs would come off a stepping position. A
-      // planted charge has its flame instead, off the tip worked out above —
+      // planted charge has its flame instead, off the seat worked out above —
       // which is why this is the end of the frame and not the top of it.
       for (const shot of live) {
         if (isPlanted(shot.skill)) continue
@@ -298,14 +283,14 @@ export function createGrenadeArt(
         if (hang !== null) trails.follow(shot.id, where(shot), hang, row.arming)
       }
       trails.update(delta)
-      for (const [id, tip] of alight) flames.follow(id, tip)
+      for (const [id, seat] of alight) flames.follow(id, seat)
       flames.update(delta)
       droplets.update(delta)
     },
     charges: () => standing,
     trail: () => trails.live(),
     burning: () => flames.burning(),
-    tips: () => [...alight.values()],
+    fuseFlames: () => [...alight.values()],
     dropletFlames: () => droplets.drawn(),
     paintDropletFlames: (live) => droplets.paint(live),
     drawn: () =>

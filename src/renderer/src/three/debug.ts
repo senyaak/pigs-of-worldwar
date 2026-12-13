@@ -234,10 +234,11 @@ export interface DebugParts {
   /** How many planted charges have a FUSE alight (three/fuse.ts). A spark is a
    * sprite on a transparent quad, so nothing else can see one. */
   burning: () => number
-  /** Where each burning fuse's tip lands in the picture, in clip space: x and y
+  /** Where each burning fuse's flame stands in the picture, 0x3C over its charge
+   * (lib/game/fuse.ts, `fuseSeat`), in clip space: x and y
    * −1..1 across the canvas, y up, and z past 1 behind the far plane. What a paint
    * check needs to know where to look (e2e/002/fuse.spec.ts). */
-  fuseTips: () => { x: number; y: number; z: number }[]
+  fuseFlames: () => { x: number; y: number; z: number }[]
   /** Every lob's MESH on the scene: the model's name off the drawn node,
    * where the node is and where its model −y and its own +x point, WORLD
    * space, and its geometry's extent in model units (three/grenades.ts). */
@@ -679,7 +680,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * (three/fuse.ts). */
       burning: () => parts.burning(),
       /** …and where their tips land in the picture, for a paint check. */
-      fuseTips: () => parts.fuseTips(),
+      fuseFlames: () => parts.fuseFlames(),
       /** Which MODEL each lob is drawn as, read off the node: a grenade in the
        * air is `WE_GRE2`, not the hand's `WE_GREN` (lib/game/ammo.ts). */
       lobMeshes: () => parts.lobMeshes(),
