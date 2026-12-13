@@ -14,15 +14,19 @@ import {
   BLIP_WHITE,
   HIDDEN_CLASSES,
   SCANNER_CENTRE,
+  SCANNER_EASE,
+  SCANNER_EASE_PER_SECOND,
   SCANNER_REACH,
   SCANNER_SCALE,
   SCANNER_SCALE_SMALL,
   SCANNER_SLIDE,
   TILT_SIN,
+  easeScannerScale,
   objectBlips,
   pigBlips,
   projectScanner,
-  scannerShrink
+  scannerShrink,
+  scannerWanted
 } from '../src/lib/game/scanner'
 import { GROUND_PALETTE, MINE_TEXEL, RASTER_SIZE, RASTER_WORLD, mapRaster } from '../src/lib/game/mapRaster'
 import type { TerrainBlock } from '../src/lib/formats/pmg'
@@ -30,6 +34,7 @@ import { BLOCKS_PER_SIDE, TILES_PER_SIDE, TILE_MINE, TILE_STEP, TILE_WATER } fro
 import type { MapObject } from '../src/lib/formats/pog'
 import type { Pig, Player } from '../src/lib/game/game'
 import { LARD } from '../src/lib/game/nations'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 
 /** Nobody off the field (lib/game/game.ts, `waiting`). */
 const NONE_AWAY = (): boolean => false
@@ -153,16 +158,61 @@ test('the board is TILTED, not flat, and the camera faces UP it', { tag: '@nodat
   expect(far.y).toBeLessThan(near.y)
 })
 
-test('it sits bottom left, and it is ONE size', { tag: '@nodata' }, () => {
+test('it sits bottom left, and slides left as it shrinks', { tag: '@nodata' }, () => {
+  // exe: scanner/chain.md, 0x454597 / 0x4545AC — 0x6E in, 0x4B up.
   expect(SCANNER_CENTRE.left).toBe(110)
   expect(SCANNER_CENTRE.fromBottom).toBe(75)
-  // The library has a small size and two callers for it — a charging shot and
-  // the map view — and play ruled it out on sight: "у неё всегда 1 размер".
-  // The numbers stay READ, and stay unapplied; what pins that is the drawer
-  // holding `scale` as a `const` (ui/battleMap.ts), so this asserts only that
-  // the library's own compensation is what it was measured to be.
+  // exe: scanner/board.md § The ease, dll 0x10009A98..0x10009A9E —
+  // (0.151072 - live) * -500: nothing at rest, 15 left when small.
   expect(scannerShrink(SCANNER_SCALE)).toBeCloseTo(0, 6)
   expect(scannerShrink(SCANNER_SCALE_SMALL)).toBeCloseTo(-15, 1)
+})
+
+test('R1: the map is small while the power gauge is up, and rests again when it goes', { tag: '@nodata' }, () => {
+  // exe: scanner/board.md § The scale, dll 0x1000FFA0 — the two sizes.
+  expect(SCANNER_SCALE).toBe(0.151072)
+  expect(SCANNER_SCALE_SMALL).toBe(0.12106)
+  // exe: scanner/chain.md, 0x493CBD / 0x493CC9 — the gauge raised and the
+  // map shrunk in one branch…
+  expect(scannerWanted(true, false)).toBe(SCANNER_SCALE_SMALL)
+  // …and 0x493D67 / 0x493D74, both lowered together: the resting size.
+  expect(scannerWanted(false, false)).toBe(SCANNER_SCALE)
+})
+
+test('R2: the map is small while the map view is up, and grows back when it closes', { tag: '@nodata' }, () => {
+  // exe: scanner/map-view.md, 0x49FBF0 / 0x49FC16 — mode 7's SetMode arm.
+  expect(scannerWanted(false, true)).toBe(SCANNER_SCALE_SMALL)
+  // exe: frontend/pause-camera.md, 0x49F851..0x49F867 — leaving mode 7 puts
+  // it back to full size unless the gauge is up.
+  expect(scannerWanted(false, false)).toBe(SCANNER_SCALE)
+  expect(scannerWanted(true, true)).toBe(SCANNER_SCALE_SMALL)
+})
+
+test('the size ramps 0.0015 a picture and lands on the asked-for one exactly', { tag: '@nodata' }, () => {
+  // exe: scanner/board.md § The ease, the doubles at dll 0x10020110 / 0x10020118.
+  expect(SCANNER_EASE).toBe(0.0015)
+  // One picture per 40 ms step (scale/frame-rate.md, 0x47FC49).
+  expect(SCANNER_EASE_PER_SECOND).toBeCloseTo(0.0015 / FRAME_SECONDS, 9)
+
+  // Shrinking, a picture at a time: 20 steps of 0.0015 leave it 0.000012 short,
+  // the 21st lands on the small size (dll 0x10009860..0x10009872).
+  let live = SCANNER_SCALE
+  for (let picture = 0; picture < 20; picture++) live = easeScannerScale(live, SCANNER_SCALE_SMALL, FRAME_SECONDS)
+  expect(live).toBeCloseTo(SCANNER_SCALE - 20 * SCANNER_EASE, 9)
+  expect(live).toBeGreaterThan(SCANNER_SCALE_SMALL)
+  live = easeScannerScale(live, SCANNER_SCALE_SMALL, FRAME_SECONDS)
+  expect(live).toBe(SCANNER_SCALE_SMALL)
+  // …and it stays there: nothing overshoots.
+  expect(easeScannerScale(live, SCANNER_SCALE_SMALL, FRAME_SECONDS)).toBe(SCANNER_SCALE_SMALL)
+
+  // Growing back lands the same way (dll 0x10009885..0x10009898).
+  expect(easeScannerScale(SCANNER_SCALE_SMALL, SCANNER_SCALE, FRAME_SECONDS)).toBeCloseTo(
+    SCANNER_SCALE_SMALL + SCANNER_EASE,
+    9
+  )
+  expect(easeScannerScale(SCANNER_SCALE_SMALL, SCANNER_SCALE, 21 * FRAME_SECONDS)).toBe(SCANNER_SCALE)
+  // A frame of no time moves nothing.
+  expect(easeScannerScale(SCANNER_SCALE, SCANNER_SCALE_SMALL, 0)).toBe(SCANNER_SCALE)
 })
 
 test('twelve ground types have a colour', { tag: '@nodata' }, () => {
