@@ -38,8 +38,8 @@ export const announceTurn = (core: BattleCore): void => {
     kind: 'turnBegan',
     pig: game.currentPig.id,
     player: game.players.indexOf(game.currentPlayer),
-    // The exe splits on whose CONTROLLER the pig has (`cmp eax,2` at
-    // 0x4724e5), and this is that split: whoever is not on the keyboard.
+    // The exe splits on the side's kind (`cmp eax,2` at 0x4724e5): 2 is the
+    // COMPUTER (`army/team-kind.md`), and this is that split.
     computer: computerTurn(),
     health: game.currentPig.health,
     voice: game.currentPig.voice,

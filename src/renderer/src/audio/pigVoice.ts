@@ -141,10 +141,10 @@ export interface PigVoice {
   /**
    * …and the line at the TOP OF A TURN, which the pig's own health picks.
    *
-   * **Only a pig NOBODY is driving says one.** The exe's own arm splits on the
-   * controller before it gets here (`cmp eax,2` at 0x4724e5): the local human's
-   * pig gets a plain grunt instead, which is the bank's business rather than
-   * the voice's (audio/battleSound.ts).
+   * **Only a HUMAN's pig says one.** The exe's own arm splits on the side's
+   * kind before it gets here (`cmp eax,2` at 0x4724e5; `army/team-kind.md`):
+   * the computer's pig gets a plain hum instead, which is the bank's business
+   * rather than the voice's (audio/battleSound.ts).
    *
    * `volume` is `LINE_VOLUME`, or `SHELTERED_TURN_VOLUME` for a pig inside a
    * vehicle or a building (audio/pigNoise.ts, `turnNoise`).

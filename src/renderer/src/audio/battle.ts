@@ -216,11 +216,12 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   jump: { sound: 'P_SNORT1', volume: 60, pitch: 90, jitter: 15 },
   /**
-   * THE TOP OF YOUR OWN TURN. DECODED, and it is the whole of what your own
-   * pig says: `Pig::React(7)` splits on the controller (0x4724e5) and the
-   * LOCAL HUMAN's arm plays **69 P_HMMM** at volume 0x3C and a pitch of
-   * `0x5A + (rand & 0xF)` (0x4725be) — a thinking grunt and no voice line at
-   * all. Every OTHER side's pig speaks instead (audio/pigVoice.ts).
+   * THE TOP OF THE COMPUTER'S TURN. DECODED, and it is the whole of what
+   * its pig says: `Pig::React(7)` splits on the side's kind (0x4724e5) and
+   * the COMPUTER's arm, kind 2 (`army/team-kind.md`), plays **69 P_HMMM** at
+   * volume 0x3C and a pitch of `0x5A + (rand & 0xF)` (0x4725be) — a thinking
+   * hum and no voice line at all. A human's pig speaks instead
+   * (audio/pigVoice.ts).
    */
   ready: { sound: 'P_HMMM', volume: 60, pitch: 90, jitter: 15 },
   /**
