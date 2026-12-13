@@ -98,8 +98,10 @@ table is the reference; this file says what it found.
   0x465A28). It rolls 1, 2 or 3 of it at 7, 2 and 1 in ten.
 - `[exe]` **The generated level's crates.** Only on a generated level (map
   id 0x35 and up, 0x453F8A): up to ten crates from a 19-row weighted table,
-  holding 10, 11, 13, 15, 16, 18, 21, 24, 25, 26, 28, 31, 32, 34, 38, 50, 54,
-  58, 59 (0x4532B0).
+  holding 10, 11, 13, 15, 16, 18, 21, 24, 25, 26, 28, 31, 32, 34, 38, 50, 54
+  and 59 (0x4532B0). The table's last row, 58, is never drawn: the pick is off
+  by one (0x453569..0x453579, `objects/gen-objects.md` § The crates;
+  [../exe-fixes.md](../exe-fixes.md)).
 - `[exe]` **The skip-turn ladder — the AI's alone.** An AI pig that ends turn
   after turn with SKIP TURN is handed a crate at its feet: an unlimited 29
   after four, two 57 after three more, an unlimited 50 after three more, five

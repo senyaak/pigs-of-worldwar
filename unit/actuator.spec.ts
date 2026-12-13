@@ -262,12 +262,43 @@ test('#438: a walk watching a door ends the exe frame the door scan names it', {
     ],
     radius: 0,
     step: 52,
-    door: { mount: 'vehicle', id: 9 }
+    door: { mount: 'vehicle', id: 9 },
+    frames: null
   })
   // Stopped within the one exe frame after the scan named it, far short of 3000.
   expect(pig.z).toBeGreaterThanOrEqual(300)
   expect(pig.z).toBeLessThan(300 + WALK_SPEED * FRAME_SECONDS + 1)
   expect(last.walk).toBe(0)
+})
+
+test('#635: a walk the arm calls for one exe frame is that frame of its word, then done', { tag: '@nodata' }, () => {
+  // exe: ai/shot-arm.md § The heavy family's second try — the arm calls the
+  // walk 0x447A50 once (0x445D28) and answers −2 on the next step
+  // (0x445C8F..0x445C9A): the walk's word for one frame and no more
+  // (ai/walk/turn.md: the controller is asked once a fixed step, 0x490547).
+  // A leg straight ahead whose first waypoint is short of the pig, so its
+  // first frame walks (on its own start the first frame takes the waypoint and
+  // walks nothing, 0x444B33..0x444B6C).
+  const leg = { kind: 'walkPath' as const, points: [{ x: 0, z: 600 }, { x: 0, z: 3000 }], radius: 1, step: 52, door: null }
+  const once = bench()
+  once.actuator.take({ ...leg, frames: 1 })
+  once.tick()
+  // Facing the leg, the walk walks on its first frame (0x444C22..0x444C53).
+  expect(once.last.walk).toBeGreaterThan(0)
+  let ticks = 1
+  while (!once.actuator.idle()) {
+    once.tick()
+    ticks++
+  }
+  expect(once.actuator.outcome()).toBe('done')
+  // Spent with the frame: the next exe frame lets go of the keys.
+  expect(ticks).toBe(Math.ceil(FRAME_SECONDS / STEP - 1e-9))
+  expect(once.last.walk).toBe(0)
+  expect(once.pig.z).toBeLessThanOrEqual(WALK_SPEED * FRAME_SECONDS + 1)
+  // The same leg with no count is walked to its end.
+  const whole = bench()
+  whole.run({ ...leg, frames: null })
+  expect(whole.pig.z).toBeGreaterThan(2900)
 })
 
 test('#440: a keys order holds the arm’s word for one exe frame', { tag: '@nodata' }, () => {
