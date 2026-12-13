@@ -118,6 +118,10 @@ export const handOver = (core: BattleCore): void => {
   // The turn's weapon count starts over — from 1 or less, because 2 is what
   // the wasted-turn line writes and it must survive the handover (0x48F50C).
   if (core.training && state.weaponUses <= 1) state.weaponUses = 0
+  // The turn's kills fold into the acting pig's best turn before the game is
+  // asked whether it is over, so the last turn counts (0x48F6F7..0x48F717,
+  // lib/game/scoreboard.ts).
+  core.scoreboard.turnEnded()
   const outcome = outcomeOf(core.training, sidesUp[0] === true, othersUp, core.targetsLeft())
   if (outcome !== 'playing') {
     // The turn that has just been played is the count the closer is picked by —
@@ -134,6 +138,10 @@ export const handOver = (core: BattleCore): void => {
   // Before anybody is advanced: `endTurn` passes over the fallen, and a dummy
   // back on its feet is one who can be handed this very turn.
   if (core.proving) core.dummies.standUp()
+  // …and the ground the detectors lit goes back before the turn passes, a
+  // trodden mine's tile still wearing the stamp included (`Game::NextTurn`,
+  // 0x48F73C; scanner/visibility.md; lib/game/mines.ts, `restoreAll`).
+  core.mines.restoreAll()
   game.endTurn()
   focus(core, game.currentPig)
   // On the proving ground a crate taken last turn stands in its place again,

@@ -77,9 +77,18 @@
   and when the turn passes. `scanner/visibility.md`, 0x4768C0, 0x4A6E30, 0x4A55BF;
   `lib/game/mines.ts` `revealed`, `three/mineGround.ts`. `[exe]` Play: "видят
   жёлто-чёрные текстуры там где есть мины". `[play]` The art is 32×32, opaque, a
-  4×4 checkerboard of near-black and yellow. `[measured]` Clearing a trodden
-  mine's bit does not unstamp its tile in the exe, so it stays lit until the
-  detector's next restore; here the ground goes back at once. `[gap]`
+  4×4 checkerboard of near-black and yellow. `[measured]`
+- **A trodden mine's tile stays lit until its ground is put back.** The tread
+  clears the tile's bit and leaves the stamp, so a mine the side on turn had lit
+  goes on showing yellow-and-black after it has gone off. It goes plain when a
+  detector that had it in its 3×3 enters another tile (the 3×3 round the tile it
+  left is written back, and the stamp pass skips a tile with no bit), when a
+  pig of any class leaves the map, and when the turn passes. A detector that
+  treads the mine itself puts it back at once, since the step onto it is its
+  move into another tile; one blown off its tile by the bang does the same. A
+  detector that comes up after the tread never lights it. `scanner/visibility.md`,
+  0x4A6E30, 0x4A6F82, 0x47690B, 0x476B4A, 0x4A8AD8, 0x468229, 0x48F73C;
+  `lib/game/mines.ts` `lingering`, `restoreAll`. `[exe]`
 - **A mine's layer who is not a detector sees plain ground.** The reveal's test
   asks the pig's class and the tile's bit, and the bit has no owner
   (`scanner/visibility.md`, 0x4768ED, 0x476A49, 0x476B4A). `[exe]`

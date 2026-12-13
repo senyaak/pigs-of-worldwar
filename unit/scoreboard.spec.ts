@@ -46,3 +46,58 @@ test('a death of another side adds a kill and the health it died with', { tag: '
   board.killed(nobby, 0, 0, 0)
   expect(board.kills(nobby.id)).toBe(1)
 })
+
+test('a death of the acting pig’s own side is a friend killed, not a kill', { tag: '@nodata' }, () => {
+  const board = createScoreboard()
+  const [nobby] = game().players[0].pigs
+  // exe: debrief/skirmish-table.md, 0x467DD2..0x467DE0 — the kill handler
+  // adds one to the acting pig's [pig+0x1D1] when the dead pig is of its side.
+  board.killed(nobby, 0, 0, 0)
+  board.killed(nobby, 0, 0, 0)
+  expect(board.friends(nobby.id)).toBe(2)
+  expect(board.kills(nobby.id)).toBe(0)
+})
+
+test('the best turn is the most enemies killed in one turn handed on', { tag: '@nodata' }, () => {
+  const board = createScoreboard()
+  const [nobby] = game().players[0].pigs
+  // exe: 0x467E25..0x467E2D — each enemy death adds one to the acting pig's
+  // turn count [pig+0x1C7]; 0x48F6F7..0x48F717 — NextTurn keeps the larger of
+  // [pig+0x1C6] and it, then zeroes it.
+  board.killed(nobby, 0, 1, 0)
+  board.killed(nobby, 0, 1, 0)
+  expect(board.bestTurn(nobby.id), 'a turn not yet handed on is not folded').toBe(0)
+  board.turnEnded()
+  expect(board.bestTurn(nobby.id)).toBe(2)
+  board.killed(nobby, 0, 1, 0)
+  board.turnEnded()
+  expect(board.bestTurn(nobby.id), 'a smaller turn does not lower it').toBe(2)
+  board.killed(nobby, 0, 1, 0)
+  board.killed(nobby, 0, 1, 0)
+  board.killed(nobby, 0, 1, 0)
+  board.turnEnded()
+  expect(board.bestTurn(nobby.id)).toBe(3)
+  // A friend's death is not in the count.
+  board.killed(nobby, 0, 0, 0)
+  board.turnEnded()
+  expect(board.bestTurn(nobby.id)).toBe(3)
+})
+
+test('the score game: +2 to the acting side, −1 to the dead pig’s, never below 0', { tag: '@nodata' }, () => {
+  const board = createScoreboard()
+  const [nobby] = game().players[0].pigs
+  // exe: debrief/death-match-page.md, 0x467E4C..0x467E5B — an enemy's death
+  // gives the acting side 2 and takes 1 off the dead pig's side;
+  // 0x467DFF..0x467E07 — one of its own side takes 1 off that side;
+  // 0x499244..0x499254 — each change raised to 0 if below.
+  board.killed(nobby, 0, 1, 0)
+  expect(board.score(0)).toBe(2)
+  expect(board.score(1)).toBe(0)
+  board.killed(nobby, 0, 0, 0)
+  expect(board.score(0)).toBe(1)
+  board.killed(nobby, 0, 0, 0)
+  board.killed(nobby, 0, 0, 0)
+  expect(board.score(0), 'floored at 0').toBe(0)
+  board.killed(nobby, 0, 1, 0)
+  expect(board.score(0), 'the floor is applied each time, not at the end').toBe(2)
+})
