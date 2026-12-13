@@ -85,7 +85,7 @@
   wait after a blow (`lib/game/battle/aftermathBeat.ts`), and 27 (29 for the
   hurt) on everybody at the top of the turn's end. Through the walk-away and
   the pass after it, nobody is dressed again, except the pig reacting to the
-  sergeant (`lib/game/battle/turnEnd.ts`).
+  sergeant (`lib/game/battle/turnEnd.ts`). #599 keeps these two.
 - **A pig the acting pig comes near flinches.** Every frame, every other pig
   on the field within 0x400 of the acting pig on x and on z — not hidden, no
   status bit up, the game in a mode under 11 — is flagged; the rest are
