@@ -1,6 +1,5 @@
 // What the battle's screen SAYS: the gtext lines it picks by number, the
-// literal strings the exe prints, the remake's own two, and the weapon port's
-// lens.
+// literal strings the exe prints, and the weapon port's lens.
 
 import { weaponOf } from '../../../../lib/game/weapons'
 
@@ -20,15 +19,6 @@ export const FOUND_PROVISIONS = 172
  * crate pickup's "%u X%d" formats. */
 export const STEAL_NO_REACH = "Your arms don't reach that far..."
 export const STEAL_NOTHING = 'This pig has nothing left to steal....poor little porker.'
-
-/** …and the HEALING HANDS' two, which are the REMAKE'S OWN WORDS — the exe
- * prints nothing at all when a heal finds nobody (CLAUDE.md, `[deliberate]`;
- * lib/game/events.ts carries the read). Written in the pickpocket's voice
- * above, because that is the only refusal the game itself puts on this bar
- * and it is the register to match. Play asked for the first one: "если
- * полечить не получилось руками — то нет текста что нет цели". */
-export const HEAL_NOBODY = 'Nobody there to lay a trotter on...'
-export const HEAL_ALREADY_WELL = 'This pig is in the pink already....nothing to mend.'
 
 /**
  * "GET READY >S..." — `gtext 168`, and it is the game's own answer to the beat at
