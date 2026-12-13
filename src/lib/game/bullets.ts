@@ -48,6 +48,9 @@ import type { SphereBody } from './projectileBody'
 import { sightSphere } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import { shoveRound } from './shellShove'
+import { burst as explode } from './blast'
+import type { BlastWorld } from './blast'
+import { goesOffOnTouch, rocketCharge } from './rocket'
 
 /**
  * Where the muzzle sits, per weapon: the row of 0x4d0ee0 the shot's own byte
@@ -171,6 +174,11 @@ export interface BulletWorld {
    * `BlastWorld`'s `fling` is: a spec about the flight or the damage alone
    * needs no thrower. */
   knock?: Knock
+  /** What the 15 ROCKET's burst throws, spins, wakes and breaks besides the
+   * pigs and dummies above (lib/game/rocket.ts) — the blast's own optional
+   * seams (`BlastWorld`), optional here the way they are there: a bare spec's
+   * rocket still hurts what is in reach, and throws nobody. */
+  blast?: Pick<BlastWorld, 'fling' | 'spin' | 'groundNormal' | 'buildings' | 'wake'>
 }
 
 /**
@@ -385,6 +393,10 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   /** What a round meets standing on the landscape, where it now is: a box, a
    * pig, a dummy. */
   const meets = (shot: Shot): ShotEnd | null => {
+    /** A 15 ROCKET's touch hurts nothing: the box, the dummy and the pig it
+     * meets take only its burst (lib/game/rocket.ts, `goesOffOnTouch`). */
+    const own = projectileOf(shot.skill)
+    const touchHurts = own === null || !goesOffOnTouch(own.kind)
     /**
      * **…and whatever BOX stopped it takes the hit, if that box is something
      * that breaks.**
@@ -412,7 +424,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     const stopper = world.obstacles.stopper(shot.x, shot.y, shot.z)
     if (stopper !== null && !clearsCarrier(shot.carrier, stopper, shot.age)) {
       const at = standing.findIndex((one) => one.id === stopper)
-      if (at >= 0 && world.present(stopper)) breakInto(at, shot.skill)
+      if (at >= 0 && world.present(stopper) && touchHurts) breakInto(at, shot.skill)
       // A HULL takes the round's own row whole, if its kind hurts one
       // (`Projectile::OnHit` 0x43832D, lib/game/hullDamage.ts).
       if (world.hulls) world.hulls.shot(stopper, shot.skill)
@@ -447,6 +459,10 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       if (isDead(pig)) continue
       const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
       if (!inside(shot, body)) continue
+      // The ROCKET: `Pig::HitByProjectile` refuses kind 0x2E
+      // (0x47872F..0x478756), so no damage, no knock and no face from the
+      // touch; the object contact sets it off (0x43847B).
+      if (!touchHurts) return 'flesh'
       const row = projectileOf(shot.skill)
       // **THE MEDIC DART PUTS POINTS ON** — kind 0x24's own arm inside
       // `Pig::HitByProjectile` (0x4787F8): `min(deficit, 0x1400)` through
@@ -526,7 +542,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       const dummy = standing[i]
       if (!world.present(dummy.id)) continue
       if (!inside(shot, dummy)) continue
-      breakInto(i, shot.skill)
+      if (touchHurts) breakInto(i, shot.skill)
       return 'hard'
     }
     return null
@@ -564,6 +580,44 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     return world.pose.boneToWorld(pig, HAND_BONE, MUZZLE[skill] ?? { x: 0, y: 0, z: 0 })
   }
 
+  /**
+   * Whether this round goes off where it ended: a 15 ROCKET that met the
+   * ground, a box, a pig, a dummy or a droplet — never one the water put out
+   * (the douse's quiet flag, 0x4328C1) or one that ran out in the air
+   * (lib/game/rocket.ts). Its touch plays nothing of its own (0x438168,
+   * 0x438462): the sound is its burst's.
+   */
+  const goesOff = (shot: Shot, end: ShotEnd | 'air'): boolean => {
+    if (end === 'water' || end === 'air') return false
+    const row = projectileOf(shot.skill)
+    return row !== null && goesOffOnTouch(row.kind)
+  }
+
+  /** …and its burst (`explode`, lib/game/blast.ts `burst`: the name is the
+   * gun's BURST's here), where it ended — on the ground's face when it was the
+   * ground it met — credited to whoever fired it (0x433344). Called once it is
+   * off the list, so its own sweep does not find it: the burst is raised by
+   * the shot's destructor as the world step deletes it (0x4A8985), before the
+   * effect's sweep runs (0x48A579). */
+  const blowUp = (shot: Shot): void => {
+    const at = { x: shot.x, y: Math.min(shot.y, world.query.height(shot.x, shot.z)), z: shot.z }
+    explode(
+      at,
+      rocketCharge(),
+      {
+        pigs: world.pigs,
+        targets: world.targets,
+        present: world.present,
+        training: world.training,
+        soak: world.soak,
+        sight: world.sight,
+        ...world.blast
+      },
+      emit,
+      shot.owner
+    )
+  }
+
   /** Test a round where it is born — the muzzle, or a burst's point — and keep
    * it unless that already ended it (`loose` has why). */
   const launch = (shot: Shot): void => {
@@ -571,7 +625,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     if (landed) {
       flights.delete(shot.id)
       released.delete(shot.id)
-      emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: landed, ownSound: false })
+      const blows = goesOff(shot, landed)
+      emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: landed, ownSound: blows })
+      if (blows) blowUp(shot)
     }
     // …and one the water put out at birth stays, to sink.
     if (landed === 'water') douse(shot)
@@ -720,12 +776,14 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
           // Wherever it ended — a body, the ground, a box, thin air — the
           // camera's beat wants the spot, and the EAR wants to know which
           // (lib/game/battle.ts, audio/battleAudio.ts).
-          emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: done, ownSound })
+          const blows = goesOff(shot, done)
+          emit({ kind: 'shotLanded', at: { x: shot.x, y: shot.y, z: shot.z }, hit: done, ownSound: ownSound || blows })
           // The water does not end it: it sinks first.
           if (done === 'water') douse(shot)
           else {
             flying.splice(i, 1)
             released.delete(shot.id)
+            if (blows) blowUp(shot)
           }
         }
       }
