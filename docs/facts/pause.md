@@ -92,7 +92,11 @@ outcome word and falls into the same debrief call the ordinary end takes, and
 that page only ever asks `outcome == 0`. So the pause's ABORT leaves with the
 `lost` verdict and lands on the loss debrief — SPACE RETRY, ESCAPE EDIT SQUAD
 — while `aborted` keeps meaning the TOOLBAR's walk-out, which is the remake's
-own button and has no original to be faithful to.
+own button and has no original to be faithful to. The training ground is the
+exception: the level runner jumps past the debrief for map 10 before it asks
+how the battle ended, so an abort there lands on the squad screen with
+nothing settled ([debrief.md](debrief.md); `debrief/notes.md` § Position 0,
+0x47E61F, 0x47E7DC).
 
 **The abort row is ABORT MISSION in a game of one player and ABORT SKIRMISH in
 any other.** `[exe]` the draw switches on `[0x5206F0] == 1` (0x45B061,
