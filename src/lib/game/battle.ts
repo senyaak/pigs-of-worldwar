@@ -629,8 +629,8 @@ export function createBattle(parts: BattleParts): Battle {
     // driving code below carries those inputs out exactly as it would a
     // player's, so every clamp and speed holds, the pass is SKIP TURN fired
     // like any skill (`attack.begin` answers 'skip' and the one road through
-    // `endTurnBeat` stays one road), and the THINKING pose is the ordinary
-    // skill-in-hand rule further down. If the brain ever stalls, the clock
+    // `endTurnBeat` stays one road), and a pig with SKIP TURN in hand stands
+    // about like any other (battle/dress.ts). If the brain ever stalls, the clock
     // above still runs the turn out.
     if (computerTurn()) machineStep(core, acting, delta)
 

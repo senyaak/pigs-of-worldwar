@@ -14,6 +14,7 @@ import { mountBarrel } from '../mounts'
 import { isDummySide } from '../provingDummies'
 import { sargeAtTurnStart, sargeHint } from '../sergeant'
 import { pickupCap } from '../skipLadder'
+import { openingReact } from '../turnReact'
 import { letIn } from './arrival'
 import type { BattleCore } from './core'
 import { watchable } from './ending'
@@ -49,6 +50,11 @@ export const announceTurn = (core: BattleCore): void => {
     poisoned: poison.poisoned(game.currentPig),
     sheltered: indoors.inside(game.currentPig) !== null
   })
+  // …and the same arm's clip, by the same split: 0x37 on a human's pig, 0x1C
+  // on the computer's, one pass from the first frame (lib/game/turnReact.ts).
+  // The pig then stands about through the card (`startingBeat`).
+  const opening = openingReact(computerTurn())
+  core.anim.replay(game.currentPig, opening.clip, opening.passes)
   // …and the SERGEANT's own remark on the top of a turn (0x497F80): the goad
   // when the enemy is behind, the challenge when they are ahead, one turn in
   // four. It holds nothing up — unlike the end-of-turn remark there is no

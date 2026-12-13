@@ -57,13 +57,35 @@
   instead. `lib/game/idlePick.ts`, `idleCycle.ts`. `[exe]` `anim/idle.md`,
   0x472040, the standing state 0x46F332..0x46F4C7, the idle set 0x471FC0, the
   map byte 0x496878.
-- `[gap]` **The turn's own beats still stamp a clip on standing pigs.** The
-  exe asks the picker whenever a pig stands, whatever beat the battle is in
-  (0x46F332..0x46F4C7), and the turn's opening and end play the reaction
-  picker's clips (`anim/idle.md`, 0x472320). The remake puts 27 (29 for the
-  hurt) on at START OF TURN, in the aftermath's wait and at the turn's end,
-  and stands a pig with SKIP TURN in hand in THINKING, a `[play]` clip
-  ([#599](https://github.com/senyaak/pigs-of-worldwar/issues/599)).
+- **A turn opens on its side's clip.** The pig whose turn it is plays clip
+  0x37 from its first frame if a human's side plays it, clip 0x1C if the
+  computer's does, one pass, then stands about through START OF TURN and on
+  into the turn with the picker's clips. `lib/game/turnReact.ts`,
+  `announceTurn` in `lib/game/battle/handover.ts`, `startingBeat` in
+  `lib/game/battle/dress.ts`. `[exe]` `anim/idle.md` row 7, 0x4724E2,
+  0x472501, 0x4725D0, the tail 0x4727F8.
+- **The pig that took the turn reacts to the sergeant's remark at its end.**
+  After a praise, a coin gives clip 30 for three passes or 54 for one; after
+  a commiseration, 31 for one or 33 for three; with a model in the hand, 27
+  for three. If that pig is gone, its side's first pig still on the field
+  reacts instead. It says nothing (the line is the sergeant's), plays its
+  passes and stands about through the rest of the remark.
+  `lib/game/turnReact.ts`, `speak` and `sargeBeat` in
+  `lib/game/battle/sargeBeat.ts`. `[exe]` `anim/idle.md` rows 15 and 16,
+  0x47278E, 0x4727BE, 0x4978D7..0x49790B; `turns/turn-end-arm.md`, the
+  out-words.
+- **SKIP TURN in hand has no clip of its own.** Its record puts nothing in
+  the hand and does not aim, so the pig stands about as an empty-handed one
+  does, and pressing it puts it away with no attack clip.
+  `lib/game/battle/dress.ts`, `dressActing`. `[exe]` `weapons/melee.md`,
+  `Pig::Attack` 0x469610; the record 0x4D8750 (+0x0C, +0x15).
+- `[gap]` **The turn's end and the wait after a blow still put a stand on.**
+  The exe asks the picker whenever a pig stands, whatever beat the battle is
+  in (0x46F332..0x46F4C7). The remake puts 27 on the acting pig through the
+  wait after a blow (`lib/game/battle/aftermathBeat.ts`), and 27 (29 for the
+  hurt) on everybody at the top of the turn's end. Through the walk-away and
+  the pass after it, nobody is dressed again, except the pig reacting to the
+  sergeant (`lib/game/battle/turnEnd.ts`).
 - **A pig the acting pig comes near flinches.** Every frame, every other pig
   on the field within 0x400 of the acting pig on x and on z — not hidden, no
   status bit up, the game in a mode under 11 — is flagged; the rest are
