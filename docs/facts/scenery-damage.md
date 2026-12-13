@@ -14,6 +14,10 @@ and their health `lib/game/breakable.ts`.
   DEMO's floors carry it, and on the shipped maps 307 breakables do, most of
   them bridges (`objects/fixed-bit.py`). `isFixed` in `lib/formats/pog.ts`;
   spec `unit/pieceDamage.spec.ts`, R1 and R3.
+- `[measured]` **On CAMP every piece of the house but the door is fixed**:
+  the eleven walls and five floors carry the bit, the `STW04_D2` door (50
+  points of its own) does not, so a charge by the house hurts and breaks the
+  door alone. Spec `e2e/002/objects.spec.ts`, over CAMP.POG.
 - `[exe]` **A hit of nothing does nothing** (0x48D9A9).
 - `[exe]` **A hit that leaves a piece under a point breaks it** — 0x7F or
   less in 128ths (0x48DB20..0x48DBAB), before anything below. Spec
