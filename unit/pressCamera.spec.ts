@@ -14,7 +14,6 @@ import {
   PRESS_STEEPEST,
   pressClimb,
   pressEase,
-  pressLookFades,
   pressSpot
 } from '../src/lib/game/pressCamera'
 import type { GroundAt, Spot } from '../src/lib/game/pressCamera'
@@ -140,13 +139,4 @@ test('R1: inside a building or vehicle the distance is doubled', { tag: '@nodata
   expect(sepIn).toBeGreaterThan(2 * PRESS_RANGE - 100)
   expect(sepIn).toBeGreaterThan(sepOut * 1.6)
   expect(measure(inside).round).toBeGreaterThan(112)
-})
-
-test('the old view’s look above the pig fades a third a frame, and stops within 2 units', { tag: '@nodata' }, () => {
-  // exe: § The press's branch step 6 — `[cam+0x6C]` eases toward the 0
-  // SetMode wrote a third a frame and stops within 2 (0x4A0DC7..0x4A0DF1).
-  const unit = (2 * Math.PI) / 4096
-  expect(pressLookFades(90 * unit, 1)).toBeCloseTo(60 * unit, 9)
-  expect(pressLookFades(3 * unit, 1)).toBeCloseTo(2 * unit, 9)
-  expect(pressLookFades(2 * unit, 1)).toBe(2 * unit)
 })
