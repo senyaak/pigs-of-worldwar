@@ -20,6 +20,7 @@ import { createDropIn } from '../src/lib/game/dropIn'
 import type { DropIn } from '../src/lib/game/dropIn'
 import { Game } from '../src/lib/game/game'
 import { DropLift } from '../src/lib/game/parachute'
+import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { BattleEvent } from '../src/lib/game/events'
 import { terrain } from './fixture'
@@ -54,7 +55,7 @@ function opening(type: number): {
   })
   const pigs = game.players.flatMap((player) => player.pigs)
   const events: BattleEvent[] = []
-  const dropIn = createDropIn(pigs, ground, (event) => events.push(event), () => 0)
+  const dropIn = createDropIn(pigs, { query: ground, obstruction: NO_OBSTACLES }, (event) => events.push(event), () => 0)
   const hear = (batch: BattleEvent[]): Heard[] => {
     const played: Heard[] = []
     const bank: Bank = {

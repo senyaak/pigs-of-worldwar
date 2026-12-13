@@ -150,19 +150,20 @@ export function cutChute(drop: DropState): void {
  * drag — with the parachute's constants while the canopy is up and the
  * fall's own once it is cut. Swapping the constants IS what the exe does:
  * the two are force generators on the same body, and starting or cutting a
- * chute adds one and removes the other.
+ * chute adds one and removes the other. `floorY` is where it comes down.
  */
-export function updateDrop(drop: DropState, groundY: number, delta: number): void {
+export function updateDrop(drop: DropState, floorY: number, delta: number): void {
   if (drop.landed) return
   const terminal = drop.chute ? CHUTE_TERMINAL : TERMINAL_FALL
   const tau = drop.chute ? CHUTE_TAU : FALL_TAU
   drop.vy += ((terminal - drop.vy) / tau - drop.vy / DRAG_TAU) * delta
   drop.y += drop.vy * delta
-  if (drop.y < groundY) return
-  // Hitting the landscape is the whole of the landing — there is no bounce
-  // to ride out, because the exe's own handler turns parachuting off and
-  // snaps the pig to the ground under it.
-  drop.y = groundY
+  if (drop.y < floorY) return
+  // Meeting the floor is the whole of the landing — there is no bounce to
+  // ride out, because the exe's own handler turns parachuting off and puts
+  // the pig down where it met it. Which floor that is, for a pig, is
+  // lib/game/canopyLanding.ts's: the ground, or an object's top.
+  drop.y = floorY
   drop.vy = 0
   drop.landed = true
 }

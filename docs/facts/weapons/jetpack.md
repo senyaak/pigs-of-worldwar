@@ -127,9 +127,13 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   (`settling`, `lib/game/battle/waits.ts`). The let-go pack then bursts on its
   own, and with no pilot on it the burst does not end the turn (0x434F81).
   `unit/keptTurn.spec.ts`.
-- `[gap]` **A canopy that comes down on an object or a pig** is not built:
-  the engine lands it on the ground only. The exe's landing on an object goes
-  behind the gate 0x479AD0 (senyaak/pigs-disasm#127).
+- `[exe]` **The let-go canopy that comes down on an object's top stands on
+  it**, lifted clear and landing dry over water, as the drop-in's does
+  ([../turns.md](../turns.md); `parachute/object-landing.md` § Landed,
+  0x4718B1). `unit/jetpack.spec.ts` (#660).
+- `[gap]` **Which objects it lands on is not told apart** — a side or a
+  moving body losing the canopy, a pig landed on, the crates — behind the gate
+  0x479AD0: senyaak/pigs-of-worldwar#659.
 - `[exe]` **The doused pack sinks 32 a frame for 25 frames** (16 in this
   world, `fromExeY`) and is gone with no burst, no hit camera and no ground
   mark (0x435FA8..0x435FF0, 0x4357F9, 0x435975). The turn's wait holds for it

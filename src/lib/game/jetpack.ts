@@ -52,10 +52,10 @@ import { AIM_UNITS } from './aim'
 import { GAUGE_FULL } from './gauge'
 import { blastReach } from './grenade'
 import { amountOf } from './inventory'
-import { ANIM, restingY } from './locomotion'
+import { ANIM } from './locomotion'
 import { CANOPY_STILL, steerCanopy } from './canopySteer'
 import type { CanopyInput } from './canopySteer'
-import { updateDrop } from './parachute'
+import { Touchdown, descendPig } from './canopyLanding'
 import type { DropState } from './parachute'
 import { WORLD_LIMIT, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
@@ -70,6 +70,7 @@ import type { Bodies } from './bodyTouch'
 import { LOB_STEP } from './lobs'
 import type { Point } from './pose'
 import type { Mines } from './mines'
+import type { Obstruction } from './obstacles'
 import type { Pig } from './game'
 import type { Emit } from './events'
 import { SKILL } from './skills'
@@ -155,8 +156,9 @@ export interface JetpackWorld extends BlastWorld {
    * sets it off (0x437A50, lib/game/mines.ts). */
   mines: Pick<Mines, 'tread'>
   /** The map's boxes and its crates — what the pack meets besides the pigs
-   * (lib/game/bodyTouch.ts, `bodyMet`). */
-  obstacles: Bodies['obstacles']
+   * (lib/game/bodyTouch.ts, `bodyMet`) — and what the let-go canopy comes
+   * down on (lib/game/canopyLanding.ts). */
+  obstacles: Bodies['obstacles'] & Pick<Obstruction, 'roof' | 'blocks'>
   crates: Bodies['crates']
 }
 
@@ -532,15 +534,16 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       pig.position = { x: to.x, y: pig.position.y, z: to.z }
     }
     const { x, z } = pig.position
-    updateDrop(drop, restingY(world.query, x, z), delta)
+    const touchdown = descendPig(drop, { query: world.query, obstruction: world.obstacles }, x, z, delta)
     pig.position = { x, y: drop.y, z }
-    if (!drop.landed) return
+    if (touchdown === null) return
     // The touchdown is the drop-in's own routine on dry ground (0x4717D0),
     // the water's on a water tile (0x471BE0; the callback 0x477186 picks):
-    // the canopy goes and the pig gets up, clip 10 once.
+    // the canopy goes and the pig gets up, clip 10 once. On an object it is
+    // 0x4717D0 whatever is under it (`parachute/object-landing.md` § Landed).
     canopy = null
     canopyCarry = 0
-    const wet = world.query.isWater(x, z)
+    const wet = touchdown === Touchdown.Ground && world.query.isWater(x, z)
     // Both empty the back (0x471835, 0x471C12); the water puts the pack back
     // on when the jetpack is still drawn, in hand, with rounds left
     // (0x471CE2..0x471CFE).
