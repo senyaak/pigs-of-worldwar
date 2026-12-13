@@ -99,7 +99,7 @@ object is finished.
 - **Every carrier runs its command when it is finished**: a breakable broken
   (0x48D972), a building destroyed (0x43F68A) and a vehicle destroyed
   (0x49A1BA) on the break's step (`lib/game/battle/listeners.ts`, `broke` and
-  `wrecked`; [buildings.md](buildings.md), [vehicles.md](vehicles.md)), and a
+  `wrecked`; [buildings.md](buildings.md), [vehicles/wreck.md](vehicles/wreck.md)), and a
   PIG dying: the death dispatcher's shared tail, every kind it builds a corpse
   for (land, water, swamp, the gib; not the departed network side's kind 4),
   turns the camera on the dying pig (0x468AA8) and then runs the command its

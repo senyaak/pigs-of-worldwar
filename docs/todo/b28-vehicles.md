@@ -9,7 +9,7 @@ touched, plus the stat table at 0x4D94A0 that nothing had found).
 **What works.** A TANK, CARRY or AMLAUNCH record is a thing a pig gets into,
 with the shelter's own door and glide. A tank offers its own magazine — a
 TANK 47 TANK AIRBURST once and 48 TANK BAZOOKA unlimited, an AM_TANK 48 and
-49 TANK MORTAR once (`docs/facts/vehicles.md`) — and the turret elevates
+49 TANK MORTAR once (`docs/facts/vehicles/magazine-and-eject.md`) — and the turret elevates
 **0..1024**, twice a pillbox's reach and with no depression at all. `indoors.ts`
 holds both classes now and `mounts.ts` is the dispatch, so nothing can read a
 vehicle kind off the building table (kind 3 means M_TENT2 to one and TANK to
@@ -23,7 +23,7 @@ meets is on OASIS and there is nothing before it.
 
 **They DRIVE, at the exe's speeds**: a TANK or AM_TANK 32 a frame forward
 and 16 back, the carriers and the BOAT 64 and 32, half on water, and nothing
-once the key is let go ([../facts/vehicles.md](../facts/vehicles.md) § How
+once the key is let go ([../facts/vehicles/drive.md](../facts/vehicles/drive.md) § How
 fast it drives). The input reaches the hull through the pig's own walk and
 turn slots (`objects/vehicles.md` § Where the input reaches it); the turn is
 half a pig's (0x49B9E5).
@@ -32,7 +32,7 @@ The RAM is not invented: **twenty points and a shove of 120 at 45°**, straight
 out of 0x4780BB, dealt to a pig the hull's box touches on a frame its drive
 ran — the exe's own `[veh+0xC0]` test — and the touch takes the frame back as
 any body's does. A pig, a crate and another hull's own box stop a hull
-([../facts/vehicles.md](../facts/vehicles.md) § The hull against the world).
+([../facts/vehicles/hull-and-world.md](../facts/vehicles/hull-and-world.md) § The hull against the world).
 A carrier instead picks up, and only its own side
 (0x4781F9 compares `[pig+0x194]`), which is the manual's "one of your
 team-mates" against the tank's "friend or foe".
@@ -44,7 +44,7 @@ ram goes through `attack.ts`: no skill in hand, no `used` answer, and the fire
 ladder never runs. `ram.ts`'s `ramWasAttack` is the rule and `battle.ts` reads
 it.
 
-**EJECT is built** ([../facts/vehicles.md](../facts/vehicles.md) § A troop
+**EJECT is built** ([../facts/vehicles/magazine-and-eject.md](../facts/vehicles/magazine-and-eject.md) § A troop
 carrier's EJECT): the carrier's one cell, counted, and the last passenger put
 out by the vehicle's own door. **Picking a chum up is NOT a blow**, on the manual's own word: "picking up
 a group of your chums and driving them all across the map in one go" — a group,
@@ -53,7 +53,7 @@ in one go, so the first pickup cannot end the turn.
 **What is still NOT built:**
 
 - **A hull that touches a crate does not collect it**; it only stops at it (senyaak/pigs-disasm#258)
-  ([../facts/vehicles.md](../facts/vehicles.md) § Not built yet).
+  ([../facts/vehicles/hull-and-world.md](../facts/vehicles/hull-and-world.md) § Not built yet).
 
 **What reads as a bug and is not:**
 

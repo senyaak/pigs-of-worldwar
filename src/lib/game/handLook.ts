@@ -24,6 +24,12 @@
 // watched with the axis easing to 4.2° above it, and the camera coming back
 // to mode 4 eases up from there.
 //
+// The press view, mode 0x10, ends in the same tail (0x4A39F7..0x4A3A02,
+// `weapons/fire/press-camera.md` § The press's branch step 6) with a look of
+// none (0x49F794): the old mode's look fades out a third a frame, truncated,
+// and comes to rest 3 above the pig, not on it — 0xAC goes 115, 77, … 4, 3
+// (the replay `weapons/fire/press-camera.py`).
+//
 // Pure: 4096ths in, 4096ths out, one exe frame per step. The renderer draws
 // between the last whole step and the next (three/chase.ts).
 

@@ -422,7 +422,7 @@ test.describe("a leaning hull's round leaves along its leaning barrel", () => {
     // turns with the hull, 0x4A83EE, 0x4A850E). A pitch about the hull's own sideways axis is a turn
     // in the barrel's own plane, so a nose-up pitch p on a barrel at e is e + p,
     // along the hull. Two leans: 26, the most a parked OASIS tank keeps
-    // (docs/facts/vehicles.md, measured), and 300.
+    // (docs/facts/vehicles/set-down-and-lean.md, measured), and 300.
     for (const p of [26, 300]) {
       for (const e of [0, 0x100, 0x200]) {
         for (const turn of [0, 1, -2.5]) {
@@ -543,8 +543,9 @@ test.describe("a leaning hull's round is born at its leaning tip", () => {
   /** The tank's row, TANBAR (row 5 at 0x4C2D60). */
   const tank = (): BarrelRow => rowOf(barrelOf('vehicle', 3))
 
-  // The two leans: 26, the most a parked OASIS tank keeps (docs/facts/vehicles.md,
-  // measured), and 300; tilts level, 45° and the tank's 90° clamp
+  // The two leans: 26, the most a parked OASIS tank keeps
+  // (docs/facts/vehicles/set-down-and-lean.md, measured), and 300; tilts
+  // level, 45° and the tank's 90° clamp
   // (lib/game/vehicles.ts `turretRange`); turns of every quarter.
   const LEANS = [26, 300]
   const TILTS = [0, 0x200, 0x400]
