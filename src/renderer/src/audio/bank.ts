@@ -200,10 +200,11 @@ export function setSfxVolume(percent: number): void {
 /**
  * …and the MUSIC's own trim, which no menu writes.
  *
- * The exe passes 70 of 128 as the volume at every in-battle music site
- * (`push 0x46` before 0x43b4c0), so the track sits well under the effects
- * rather than level with them. `audio/music.ts` sets it once and leaves it;
- * the console can move it.
+ * Every CD play carries its own level on the exe's 0..100 scale (0x43C720):
+ * 70 at the in-battle music sites (`push 0x46` before 0x43b4c0), so the
+ * track sits well under the effects rather than level with them
+ * (`anim/cd-music.md` § The level). `audio/cdPlayer.ts` sets it as each
+ * track starts; the console can move it.
  */
 export function setMusicVolume(percent: number): void {
   const level = mixer()
