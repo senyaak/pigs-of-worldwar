@@ -68,18 +68,24 @@ test('DELETE drops the last character and SPACE adds one', { tag: '@nodata' }, (
 })
 
 test('ENTER refuses an empty name and otherwise hands it over', { tag: '@nodata' }, () => {
+  // exe: frontend/name-entry.md § The alphabet, 0x42AF50 — an empty buffer is
+  // refused with sound 21 (0x42B03B..0x42B050, frontend/level-code.md).
   expect(press(at(44), GRID, TEAM_NAME_MAX)).toMatchObject({ refused: true })
   expect(press({ name: 'TOMMY', cursor: 44 }, GRID, TEAM_NAME_MAX).accepted).toBe('TOMMY')
 })
 
-test('ENTER judges the name TRIMMED, and hands the trimmed one over', { tag: '@nodata' }, () => {
-  // `[deliberate]`: the exe tests the buffer's first byte, so a name of spaces
-  // passes it. Play asked for the trim.
-  expect(press({ name: ' ', cursor: 44 }, GRID, TEAM_NAME_MAX)).toMatchObject({ refused: true })
-  expect(press({ name: '   ', cursor: 44 }, GRID, TEAM_NAME_MAX)).toMatchObject({ refused: true })
-  expect(press({ name: ' TOMMY ', cursor: 44 }, GRID, TEAM_NAME_MAX).accepted).toBe('TOMMY')
-  // And the middle of a name is left alone.
-  expect(press({ name: ' A B ', cursor: 44 }, GRID, TEAM_NAME_MAX).accepted).toBe('A B')
+test('ENTER judges the name as typed, and hands it over as typed', { tag: '@nodata' }, () => {
+  // exe: frontend/name-entry.md § The alphabet, 0x42AF50 — ENTER refuses only
+  // an EMPTY buffer (0x42B03B..0x42B050, frontend/level-code.md) and SPACE
+  // appends byte 1, not 0, so a name of one SPACE is not empty: it passes.
+  const oneSpace = press({ name: ' ', cursor: 44 }, GRID, TEAM_NAME_MAX)
+  expect(oneSpace.refused).toBeUndefined()
+  expect(oneSpace.accepted).toBe(' ')
+  expect(press({ name: '   ', cursor: 44 }, GRID, TEAM_NAME_MAX).accepted).toBe('   ')
+  // exe: the same note, 0x42B052..0x42B083 — the buffer is copied whole to
+  // its destination, so spaces at either end stay.
+  expect(press({ name: 'TOMMY  ', cursor: 44 }, GRID, TEAM_NAME_MAX).accepted).toBe('TOMMY  ')
+  expect(press({ name: ' A B ', cursor: 44 }, GRID, TEAM_NAME_MAX).accepted).toBe(' A B ')
 })
 
 test('the cursor wraps both ways over the grid', { tag: '@nodata' }, () => {

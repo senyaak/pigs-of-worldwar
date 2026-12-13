@@ -105,7 +105,7 @@ export function moveCursor(entry: NameEntry, dx: number, dy: number, alphabet: A
 
 export interface Pressed {
   entry: NameEntry
-  /** The finished name, once ENTER has taken it — TRIMMED. */
+  /** The finished name, once ENTER has taken it — exactly as typed. */
   accepted?: string
   /** ENTER on a name with nothing in it, which the original answers with
    * sound 21. */
@@ -120,10 +120,12 @@ export interface Pressed {
  * `ASCII - 0x1F`); DELETE drops the last character; ENTER refuses a name with
  * nothing in it and otherwise hands it over.
  *
- * `[deliberate]` **ENTER judges the TRIMMED name, and hands over the trimmed
- * one.** The exe tests the buffer's first byte alone (0x42AF50), so a name of
- * one SPACE — byte 1, not 0 — passes it and a team ends up called nothing at
- * all. Play asked for the trim; it is a remake rule, not a reading.
+ * ENTER judges the name AS TYPED and hands it over as typed: the exe refuses
+ * only an empty buffer and otherwise copies the buffer whole to its
+ * destination (0x42AF50: the refusal 0x42B03B..0x42B050, the copy
+ * 0x42B052..0x42B083; `frontend/name-entry.md` § The alphabet,
+ * `frontend/level-code.md`). SPACE is byte 1, not 0, so a name of one SPACE
+ * is not empty and passes, and spaces at either end are kept.
  */
 export function press(entry: NameEntry, alphabet: Alphabet, max: number): Pressed {
   const key = keyAt(entry, alphabet)
@@ -131,9 +133,8 @@ export function press(entry: NameEntry, alphabet: Alphabet, max: number): Presse
     return { entry: { ...entry, name: entry.name.slice(0, -1) } }
   }
   if (key === 'enter') {
-    const settled = entry.name.trim()
-    if (settled.length === 0) return { entry, refused: true }
-    return { entry, accepted: settled }
+    if (entry.name.length === 0) return { entry, refused: true }
+    return { entry, accepted: entry.name }
   }
   const character = key === 'space' ? ' ' : letterAt(entry, alphabet)
   if (character === null || entry.name.length >= max) return { entry }
