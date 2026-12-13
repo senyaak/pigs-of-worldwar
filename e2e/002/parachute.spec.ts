@@ -284,3 +284,34 @@ test('on MEDIX two computer pigs come down, silently, and the player\'s squad st
 
   expect(app.errors()).toEqual([])
 })
+
+test('on MEDIX one press of the cut key cuts both computer pigs\' canopies', async ({ app }) => {
+  const { page } = app
+  await toBattle(page)
+  await landed(page)
+  // NOT the controller's `swapMap`, which waits the drop out.
+  const swapped = await page.evaluate(() => {
+    const pow = (window as unknown as { pow?: { swapMap?(name?: string): Promise<boolean> } }).pow
+    if (!pow?.swapMap) throw new Error('pow.swapMap is missing — is the battle module loaded?')
+    return pow.swapMap('MEDIX')
+  })
+  expect(swapped).toBe(true)
+  const coming = (): Promise<{ name: string; canopy: boolean }[]> =>
+    page.evaluate(() => window.pow!.debug!.dropIn().pigs)
+  const theirs = (await page.evaluate(() => window.pow!.debug!.squads()))[1].pigs.map((pig) => pig.name)
+  const under = await coming()
+  expect(under).toHaveLength(2)
+  for (const pig of under) expect(theirs).toContain(pig.name)
+  expect(under.every((pig) => pig.canopy)).toBe(true)
+
+  // exe: parachute/notes.md § The player can cut the canopy — the mode-1 cut
+  // walks the whole pig list with no test of side (0x490C14..0x490C2D): the
+  // player's one FIRE takes the computer's two canopies together.
+  await tap(page, 'jump')
+  await expect
+    .poll(async () => (await coming()).filter((pig) => pig.canopy).length, { message: 'both canopies to go' })
+    .toBe(0)
+  await landed(page)
+
+  expect(app.errors()).toEqual([])
+})

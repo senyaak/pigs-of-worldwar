@@ -14,7 +14,7 @@ binds its own map on the same `window` gated on being the view that is up, and
 that gate holds right until a view hands over SYNCHRONOUSLY — which the
 briefing does, showing the battle from inside the dispatch. So the same Space
 arrived twice: once as the briefing's `menuSelect`, once as the battle's
-`jump`, which cut the squad's parachutes on the drop-in's first frame. Two
+`jump`, which cut every canopy on the drop-in's first frame. Two
 guards, because the leak has two halves: `bindKeyboard` calls
 `stopImmediatePropagation` on any event it consumes, and `MENU_ACTIONS` keeps
 the frontend's verbs out of the battle's queue, which no event listener could
