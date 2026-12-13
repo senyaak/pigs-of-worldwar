@@ -28,7 +28,8 @@ import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { AIM_UNITS } from './aim'
 import type { Random } from './random'
 import type { Velocity } from './tumble'
-import { heal, hurt, hurtPig, isDead, maxHealthFor } from './health'
+import { heal, hurtPig, isDead, maxHealthFor } from './health'
+import { PieceHit, takeDamage } from './pieceDamage'
 import { originY } from './body'
 import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
@@ -300,9 +301,12 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   const breakInto = (at: number, skill: number): void => {
     const dummy = standing[at]
     const amount = damageOf(skill)
-    hurt(dummy, amount, false)
+    // The breakable's own TakeDamage (lib/game/pieceDamage.ts): a fixed piece
+    // refuses the round before its number is made (0x48D999).
+    const hit = takeDamage(dummy, amount)
+    if (hit === PieceHit.Refused) return
     emit({ kind: 'damaged', at: dummy, amount, structure: dummy.structure, metal: dummy.metal })
-    if (isDead(dummy)) {
+    if (hit === PieceHit.Broke) {
       standing.splice(at, 1)
       emit({ kind: 'broke', target: dummy.id, at: { x: dummy.x, y: dummy.y, z: dummy.z }, bog: dummy.bog })
     }

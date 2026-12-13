@@ -110,6 +110,9 @@ function fireOne(aim: number): {
     y,
     z,
     health: 100000,
+    fixed: false,
+    atRest: true,
+    healBack: null,
     structure: false,
     metal: false,
     bog: false
