@@ -18,6 +18,20 @@
   `lib/game/blastSweep.ts`); the pig's distance is the one its damage is measured on.
 - `[exe]` **The cluster's bomblet bursts over 1024 and throws with 1300** (row 0x4C2030
   + 33·40, +0x04 at 0x4C255C, +0x08 at 0x4C2560; `weapons/cluster.md` § The bomblet).
+- `[exe]` **A trodden anti-personnel tile throws two-thirds as hard as a plain one.**
+  Row 41, the anti-personnel tile's, carries a force of 2600 where row 40, the plain
+  tile's, carries 3900 (`weapons/mines/tripped-rows.md`, 0x4C26A0, 0x4C2678); both do
+  2560 of damage. The destructor arm reads the force off the row by the projectile's
+  kind (0x433D52), and the tread picks row 41 on bit 15 of the tile's word
+  (`weapons/mines/tread.md`, 0x46C08D), which a 36's plant sets, a 35's clears
+  (`weapons/mines/set-mine.md`, 0x4A6F48, 0x4A6F57), and the map's file may carry. A
+  laid mine refused its tile throws with 3900 either way: rows 38 and 39 both carry it
+  (`weapons/mines/laying.md`, 0x4C2628, 0x4C2650). `MINE_FORCE` and
+  `TRODDEN_AP_FORCE` in `lib/game/mines.ts`; `e2e/000/proving-bench-mines.spec.ts`
+  pins them. `[measured]` No tile of the 61 shipped PMGs has bit 15 set, by a
+  throwaway count over the files, so on a shipped map every anti-personnel tile is one
+  a 36 planted; the generated level's mine tiles are #544's
+  ([../generated-level.md](../generated-level.md)).
 - `[exe]` `[play]` **A blast's throw doubles its vertical.** The force vector's y is
   doubled unless a body bit that nothing sets is up (`weapons/fire/phantom-sweep.md`,
   0x40A500), so a blast always tosses up. The remake had left the term out, letting the
