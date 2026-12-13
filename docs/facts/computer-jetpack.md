@@ -56,9 +56,12 @@ jetpack itself, its ride, its let-go and its canopy are the player's
   flag and the flight (0x44455E, 0x444564). `lib/game/jetpackArm.ts`, its
   rung in `lib/game/grunt.ts`.
 - `[gap]` The skill just picked up, `[ai+0x4E4]`, that the landing's re-think
-  writes (0x446B16) is not kept, as after a crate
-  ([computer-walk.md](computer-walk.md) § A blow's walk and a crate's,
-  [#656](https://github.com/senyaak/pigs-of-worldwar/issues/656)).
+  writes (0x446B16) is not kept. 0x449DE0 compares the slots with the copy
+  the crate's arm last took, `[ai+0x49C]` (0x449D90 has that arm as its one
+  caller; [computer-walk.md](computer-walk.md) § A blow's walk and a crate's),
+  and what the copy holds where no crate plan ran first is not read: the
+  controller's constructor does not clear it (0x441370..0x44142F). #1242,
+  after the read senyaak/pigs-disasm#926.
 - `[gap]` A plan about a crate, in a game of several players, runs the arm the
   same; what the executor's head does with a crate as the plan's target is
   not read (`ai/scorer-kind-2000.md` § What is still open;
