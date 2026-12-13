@@ -160,6 +160,9 @@ function fire(skill: number, detonateAfter: number | null = null): Shot {
     y,
     z,
     health: 100000,
+    fixed: false,
+    atRest: true,
+    healBack: null,
     structure: false,
     metal: false,
     bog: false
