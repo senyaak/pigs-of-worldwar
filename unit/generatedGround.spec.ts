@@ -85,6 +85,12 @@ const LEVELS: Measured[] = [
     codes: [1352, 15, 35, 55, 1549, 583, 507, 0], sites: [[41, 36], [43, 45], [42, 20], [41, 28], [35, 47]],
     wet: 495, wetTyped: 495, turnsum: 16500, random: 1455853530
   },
+  // ZZZZZZZZZZZ GENDESRT
+  {
+    code: 'ZZZZZZZZZZZ', set: GroundSet.Desert, params: [6, 7, 4, 8, 4], seed: 1158147801, level: 2514, heights: 12032322,
+    codes: [2, 969, 15, 78, 1507, 719, 611, 195], sites: [],
+    wet: 2226, wetTyped: 2226, turnsum: 16853, random: 2598487005
+  },
   // GGGGGGGGGGG GENBRACK
   {
     code: 'GGGGGGGGGGG', set: GroundSet.Brack, params: [8, 6, 3, 13, 5], seed: 4031670172, level: 2540, heights: 12906628,
@@ -96,6 +102,18 @@ const LEVELS: Measured[] = [
     code: 'CCCCCCCCCCC', set: GroundSet.Mud, params: [7, 6, 2, 11, 4], seed: 1697960416, level: 3399, heights: 15924799,
     codes: [15, 1842, 49, 81, 114, 665, 1330, 0], sites: [],
     wet: 1273, wetTyped: 1273, turnsum: 17786, random: 2109953838
+  },
+  // PIGSOFWARXX GENCHALK
+  {
+    code: 'PIGSOFWARXX', set: GroundSet.Chalk, params: [9, 8, 2, 9, 4], seed: 2117460603, level: 3689, heights: 16698732,
+    codes: [589, 0, 2, 60, 1922, 657, 866, 0], sites: [],
+    wet: 2579, wetTyped: 2579, turnsum: 15963, random: 835512663
+  },
+  // TTTTTTTTTTT GENLAVA
+  {
+    code: 'TTTTTTTTTTT', set: GroundSet.Lava, params: [8, 8, 1, 8, 5], seed: 4100034111, level: 4237, heights: 19180239,
+    codes: [1320, 4, 16, 57, 751, 650, 1298, 0], sites: [],
+    wet: 2699, wetTyped: 2699, turnsum: 17915, random: 2000921729
   }
 ]
 
