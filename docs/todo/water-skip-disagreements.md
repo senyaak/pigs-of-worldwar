@@ -19,4 +19,4 @@ contact already rising ([../facts/water.md](../facts/water.md);
   the build. When it is built, `skipsOnWater` and `dousedByWater` give way to
   `waterArm` (the bullets ask `dousedByWater`; every gun's round but the
   darts' is a kind the arm douses before the rising test, so `waterArm`
-  answers them the same).
+  answers them the same). Owned by #1251.
