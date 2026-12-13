@@ -47,8 +47,17 @@
   `walkHome.waiting()`. In the exe a blow on the acting pig is mode 13 at once; here it
   is `spent`, cashed on the quiet after it, so the acting pig is left out of the count
   until the beat runs, or the quiet would wait for a walk only the beat can start.
-- `[deliberate]` **The search's accept is the remake's own `blocks`**, a pig's body at
-  the tile's centre. The exe's 0x478B80 sweeps a box of 256 by twice the pig's height.
+- `[exe]` **The search takes a tile only if nothing but the ground is in a box 256
+  across, 256 deep and the pig's height tall, standing on the tile's ground at its
+  centre.** For each tile a ray offers, the pig's box is made that size (0x472FA6..
+  0x472FFA, put back at 0x473078) and the probe 0x478B80 sweeps it there, at
+  `GetGroundY` (0x478BE0, 0x479860); a prop's box or another pig's in it refuses the
+  tile and the ray goes on (0x478C4C..0x478C61, 0x47300E). The sweep meets only what is
+  filed in the pig's own cell of the 2048 grid and the eight around it (0x406830), so a
+  prop on a tile farther from the pig than that never refuses it
+  ([exe-fixes.md](exe-fixes.md)). `terrain/boundary.md`, `movement/walk-off.md`,
+  `movement/sweep.md`. `probeAccepts`, `lib/game/homeProbe.ts`; a ramp is met as its
+  whole box, the remake's stand-in for the exe's plank (`lib/game/ramps.ts`).
 - `[exe]` **A pig standing in the water out there sets off after five frames.** The bite
   restarts the counter every frame, so the walk home starts from the water's own call of
   the same search: after more than five frames in it, not while mad, in any mode, and the
