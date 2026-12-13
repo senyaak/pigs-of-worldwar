@@ -356,7 +356,8 @@ const WORLD_AXES = [
 ] as const
 
 /**
- * **The walking pig, as a vehicle's body meets it**: a box never turned, as
+ * **The walking pig, as a vehicle's body and the way home's probe meet it**
+ * (lib/game/homeProbe.ts): a box never turned, as
  * the exe's pig's is (`movement/collision-box.md` § A pig's box is not turned,
  * the identity 3×3, 0x4065FA). Its size is the remake's, not yet the exe's
  * 160 × 320 × 160 (0x466F19): `PIG_RADIUS` each side of its middle, and its
@@ -364,7 +365,7 @@ const WORLD_AXES = [
  * over (`blocks`). Bringing `PIG_RADIUS` to the exe's 80 is #575
  * (docs/facts/vehicles/hull-and-world.md, the `[gap]`).
  */
-const walkingPig = (x: number, z: number, footY: number): Oriented => ({
+export const walkingPig = (x: number, z: number, footY: number): Oriented => ({
   centre: { x, y: footY - PIG_HEIGHT / 2, z },
   axes: WORLD_AXES,
   half: [PIG_RADIUS, PIG_HEIGHT / 2, PIG_RADIUS]

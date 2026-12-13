@@ -365,6 +365,16 @@ and a mistake in it stops it. The remake handles every defect the same way
   `offTheMap` in `lib/game/walkHome.ts`, `claim` in `lib/game/corpses.ts`,
   pinned by `unit/walkHome.spec.ts` and `unit/corpses.spec.ts`
   ([map-limit.md](map-limit.md)). No patch is written.
+- **Possibly: the way home's probe misses a prop on a tile far from the pig.**
+  `Pig::MakeForShore` moves the pig's body to each tile it tests and sweeps it there
+  (0x478B80), but the sweep's candidates are the objects filed in the cell of 2048 the
+  pig is filed in and the eight around it (0x406830, 0x40686D), not the tile's. A prop
+  or a pig on a tile beyond those cells is never met, and the tile is taken under it.
+  Source: `water/notes.md` § Where no ray finds a shore, `movement/sweep.md`
+  § The candidates; #646. Built as the exe has it: `probeAccepts` in
+  `lib/game/homeProbe.ts`, pinned by `unit/homeProbe.spec.ts`
+  ([map-limit.md](map-limit.md)). The value a patch would take: the cells around the
+  tile tested. No patch is written.
 - **Possibly: a generated level's large site found on the 201st draw is
   thrown away.** The site search counts its refusals and keeps a site that
   passes only while the count is under 200 (0x452AF5..0x452AFD), but it
