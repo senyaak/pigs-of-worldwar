@@ -37,7 +37,7 @@ import type { Anim } from './anim'
 import type { Emit } from './events'
 import type { Pig } from './game'
 import type { Slot } from './inventory'
-import { spillOf } from './deathSpill'
+import { insideDropBox, spillOf } from './deathSpill'
 import { SWAMP_TILE, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 
@@ -142,6 +142,38 @@ export const dispatchedAtOnce = (gibbed: boolean, crushed: boolean): DeathKind |
  * (`damage/remains.md`, 0x468335 → 0x468837).
  */
 export const leavesBoots = (kind: DeathKind): boolean => kind === DeathKind.Land
+
+/**
+ * The BOOTS' box half-height, `[shape+0x24]`, exe units: the constructor
+ * builds their box through `Object::MakeCollider(0, 0x80, 0x40, 0x40)`
+ * (0x48D2F6), whose resize halves the sides into the half-extents 32, 32 and
+ * 64 (0x4AA942..0x4AA990, 0x40568C..0x4056A9; `damage/remains.md` § The
+ * boots' body).
+ */
+export const BOOTS_HALF_HEIGHT = 32
+
+/**
+ * Where a death leaves the BOOTS, game space, or null for none. The point is
+ * the new body's, which is its box's centre:
+ *
+ * - only a land death leaves them (`leavesBoots`), and only with the body's x
+ *   and z strictly inside ±0x3000 (`insideDropBox`, lib/game/deathSpill.ts;
+ *   0x468362..0x4683DD);
+ * - they go at the body's whole x and z (0x4AE390 at 0x4685FD, 0x468611), on
+ *   `Map::SampleHeight` there (0x46861D) — the COLLISION ground, not the
+ *   body's height, so a body dying in the air over lower ground leaves them
+ *   down on it — and the new body's y is then raised by twice its
+ *   half-height, 64 exe units (0x46864E..0x4686AA): its centre 64 over the
+ *   ground, its underside 32 over it.
+ *
+ * The score game's no-boots (0x468525) is not here yet.
+ */
+export const bootsAt = (query: TerrainQuery, kind: DeathKind, x: number, z: number): Point | null => {
+  if (!leavesBoots(kind) || !insideDropBox(x, z)) return null
+  const bx = Math.trunc(x)
+  const bz = Math.trunc(z)
+  return { x: bx, y: query.height(bx, bz) - fromExeY(2 * BOOTS_HALF_HEIGHT), z: bz }
+}
 
 /** Each kind's own bang, the numbers above (`finish` carries the read).
  * Every one is QUIET: each arm of the dispatcher plays its own sounds and the
@@ -439,7 +471,7 @@ export function createCorpses(
       pig: pig.id,
       at: { ...pig.position },
       heading: pig.heading,
-      boots: leavesBoots(kind),
+      boots: bootsAt(world.query, kind, pig.position.x, pig.position.z),
       death: kind
     })
     // …and last of all, every kind, the pig's own command: the shared tail

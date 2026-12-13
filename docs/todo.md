@@ -28,7 +28,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 
 - [play/2026-08-11.md](todo/play/2026-08-11.md) — the first batch: the ending, the fade, the lens, the shot's timing, the door, TNT, the rocket, the thrown weapon's cameras, the eject
 - [play/2026-08-20.md](todo/play/2026-08-20.md) — the plate at 0.75, and the squad screen's right column
-- [play/2026-09-01.md](todo/play/2026-09-01.md) — TRENCH: tents, mortar, suicide, the grenade camera, the blast throw, super TNT, the crates
+- [play/2026-09-01.md](todo/play/2026-09-01.md) — TRENCH: tents, mortar, the grenade camera, the blast throw, super TNT, the crates
 - [play/2026-09-06.md](todo/play/2026-09-06.md) — the mine plant pass, the second pig opening, the throw's release, the cluster camera, the flight frame, the medicine ball, G with any hand, the refused heal, the freeze watchdog
 - [play/2026-09-07.md](todo/play/2026-09-07.md) — the brain in its own process, the cluster's first victim, the minimap blink
 

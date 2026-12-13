@@ -166,12 +166,13 @@ export type BattleEvent =
    * `P_SICK` noise in place of its line (audio/pigNoise.ts). */
   | { kind: 'dying'; pig: PigId; player: number; voice: number; wet: boolean; poisoned: boolean }
   /** …and its body is DONE: the corpse has blown up (or been overkilled away)
-   * and, when `boots`, what is left on the spot is a pair of boots — a land
-   * death's alone (lib/game/corpses.ts, `leavesBoots`). `at` is the soles,
-   * `heading` the way the pig faced — where and which way the boots stand.
-   * `death` is the dispatcher's kind, whose arm makes the noise
-   * (lib/game/corpses.ts, `DeathKind`). The pig stops being drawn from here. */
-  | { kind: 'remains'; pig: PigId; at: Point; heading: number; boots: boolean; death: DeathKind }
+   * and, when `boots` is a point, a pair of boots is left there — a land
+   * death's alone, inside ±0x3000, its box's centre over the collision ground
+   * (lib/game/corpses.ts, `bootsAt`). `at` is the body's soles, `heading` the
+   * way the pig faced, which way the boots stand. `death` is the dispatcher's
+   * kind, whose arm makes the noise (lib/game/corpses.ts, `DeathKind`). The
+   * pig stops being drawn from here. */
+  | { kind: 'remains'; pig: PigId; at: Point; heading: number; boots: Point | null; death: DeathKind }
   /** …and on the proving ground its body is BACK: a dummy on its feet at the
    * start of a turn (lib/game/provingDummies.ts). `at` is the soles, `heading`
    * the way it faces. The boots stay where they were left. */
