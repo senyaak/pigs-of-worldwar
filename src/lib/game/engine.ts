@@ -86,6 +86,9 @@ import type { Madness } from './madness'
 import { createMadRun } from './madRun'
 import type { MadRun } from './madRun'
 import { createReaction } from './reaction'
+import { createCowerBox } from './cowerBox'
+import type { InFlight } from './cowerBox'
+import { createFlinch } from './flinch'
 import { createTumbles } from './tumble'
 import type { Tumbles, Velocity } from './tumble'
 import { createCorpses, dispatchedAtOnce } from './corpses'
@@ -804,6 +807,11 @@ export function createEngine(parts: EngineParts): Engine {
     { pigs, afflicted, roll: () => Math.floor(random() * 0x8000) },
     bus.emit
   )
+  /** …and the flinch of a pig the acting pig comes near (lib/game/flinch.ts). */
+  const flinch = createFlinch({ pigs, afflicted })
+  /** …and the box round every projectile, which a pig cowers in until one
+   * goes off (lib/game/cowerBox.ts). */
+  const cowerBox = createCowerBox()
   /** …and the canister's stream itself (lib/game/gas.ts). */
   const gas = createGas({ pigs, training, poison, freeze, madness }, bus.emit)
   /** The crates as a flying round meets them: a crate still coming down is
@@ -1136,6 +1144,8 @@ export function createEngine(parts: EngineParts): Engine {
     poison,
     freeze,
     reaction,
+    flinch,
+    cowerBox,
     swings,
     heals,
     pockets,
@@ -1192,11 +1202,33 @@ export function createEngine(parts: EngineParts): Engine {
     patches: parts.patches ?? SHIPPED_PATCHES
   })
 
+  /** Every projectile in the world, each with what names it across steps: the
+   * rounds, the lobs (the strike airships' bombs among them), the two missiles,
+   * the jetpack's pack, the mines laid and not yet bedded and the ones counting
+   * down — each one an object of the exe's projectile class (vtable 0x4BC468;
+   * `weapons/laid-mine-draw.md`, `weapons/tripped-mine.md`). */
+  const inFlight = (): InFlight[] => {
+    const out: InFlight[] = []
+    for (const one of shots.live()) out.push({ key: one, x: one.x, y: one.y, z: one.z, sinking: one.sink !== null })
+    for (const one of grenades.all()) out.push({ key: one, x: one.x, y: one.y, z: one.z, sinking: one.sink !== null })
+    const missile = guided.state().missile
+    if (missile !== null) out.push({ key: 'guided', x: missile.x, y: missile.y, z: missile.z, sinking: missile.sinking })
+    const seeker = homing.state().missile
+    if (seeker !== null) out.push({ key: 'homing', x: seeker.x, y: seeker.y, z: seeker.z, sinking: seeker.sinking })
+    const pack = jetpack.state().pack
+    if (pack !== null) out.push({ key: 'pack', x: pack.x, y: pack.y, z: pack.z, sinking: pack.sinking > 0 })
+    for (const one of mines.laid()) out.push({ key: one, x: one.x, y: one.y, z: one.z, sinking: false })
+    for (const one of mines.at()) out.push({ key: one, x: one.x, y: one.y, z: one.z, sinking: false })
+    return out
+  }
+
   /** One STEP of the rules: the frame's own order of events first — it reads
    * the lists below to decide what the turn is still waiting on — and then
    * everything running burns down by the same amount. */
   const step = (): void => {
     battle.update(STEP_SECONDS)
+    // A frame whose beat dressed nobody has the flinch cleared (lib/game/flinch.ts).
+    flinch.settle()
     anim.update(STEP_SECONDS)
     // Straight after the clips, because it reads their cursors: the hooves
     // that landed during the step just taken (lib/game/footsteps.ts).
@@ -1222,6 +1254,9 @@ export function createEngine(parts: EngineParts): Engine {
     // burst once it is gone.
     strikeCamera.update(grenades)
     mines.update(STEP_SECONDS)
+    // …and the tail of every projectile's update: the box round it, cleared
+    // first if one has gone off (lib/game/cowerBox.ts).
+    cowerBox.update(inFlight(), pigs(), game.currentPig)
     // …and every TANK and CARRY on water loses its point a frame, at the end of
     // the hull's own update, after this step's drive (lib/game/hullWater.ts)…
     hullWater.update(STEP_SECONDS)

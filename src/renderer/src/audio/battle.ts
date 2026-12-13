@@ -454,6 +454,15 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    */
   pressMutter: { sound: 'P_MUTTER', volume: 100, pitch: 100 },
   /**
+   * A pig of the acting pig's own side, facing it close by, mutters as its
+   * clip 0x36 starts, one time in eight (lib/game/flinch.ts). DECODED:
+   * `Pig::React(9)` plays index **0x4E**, P_MUTTER, at a volume of
+   * `0x28 + (rand & 0xF)`, 40..55, and a pitch of `0x64 + (rand & 0xF)`,
+   * 100..115 (0x47267B..0x472699, `anim/idle.md`). The volume's spread is
+   * sixteen steps taken off its top.
+   */
+  flinchMutter: { sound: 'P_MUTTER', volume: 55, pitch: 100, jitter: 15, duck: 15 },
+  /**
    * The PRESS of 33 MEDICINE BALL: `Pig::Fire`'s arm for it, 0x4694C5, plays
    * index **0x56 at 100/100** at the pig (0x4694F4) and says no line
    * (`weapons/fire/throw-sounds.md`) — 86 of `Audio/sfxday.srl` is

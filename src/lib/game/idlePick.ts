@@ -10,10 +10,10 @@
 //      else clip 56 (0x4720C4);
 //   3. a weapon drawn that aims (`[pig+0x2FD]` and the record's +0x15): clip
 //      27 (0x472139);
-//   4. cowering (0x472180, 0x4721B7): clip 33 — NOT BUILT: what raises it
-//      (the box round a projectile in flight, `[pig+0x180]`; the flinch from
-//      the acting pig walking up, `[pig+0x178]`/`[pig+0x179]`) is not modelled
-//      here yet, so the test is skipped (docs/facts/animation.md);
+//   4. cowering: clip 33, for the flinch from the acting pig close by with
+//      its own side's mutter not had (`[pig+0x178]` up, `[pig+0x179]` clear,
+//      0x472180; lib/game/flinch.ts) or the box round a projectile
+//      (`[pig+0x180]`, 0x4721B7; lib/game/cowerBox.ts);
 //   5. something in hand (`[pig+0x58]`, the weapon's model): clip 27
 //      (0x4721CE);
 //   6. a status bit up (`[pig+0x3A4]`): clip 37 SNEEZE when `rand & 0xF` is 2
@@ -31,6 +31,9 @@ import type { Pig } from './game'
 /** Clip 27, STANDING AROUND 1 — what most picks come out as. */
 export const STAND = 27
 
+/** Clip 33, COWERING (0x4721AB, 0x4721C2). */
+export const COWER = 33
+
 /** One of the exe's `rand()`s: 0..0x7FFF. */
 export type Roll = () => number
 
@@ -42,6 +45,11 @@ export interface IdleFacts {
   thinking: boolean
   /** A weapon drawn whose record aims (lib/game/weapons.ts, `aims`). */
   aiming: boolean
+  /** The acting pig close by, its own side's mutter not had
+   * (lib/game/flinch.ts, `flinching`). */
+  flinching: boolean
+  /** In the box round a projectile (lib/game/cowerBox.ts). */
+  boxed: boolean
   /** A model in its hand (lib/game/weapons.ts, `model`). */
   inHand: boolean
   /** A status bit up: the poison, the freeze, the madness. */
@@ -78,6 +86,7 @@ export function pickIdle(facts: IdleFacts, roll: Roll): IdlePick {
   const clip = (): number => {
     if (facts.thinking) return facts.inHand ? STAND : 56
     if (facts.aiming) return STAND
+    if (facts.flinching || facts.boxed) return COWER
     if (facts.inHand) return STAND
     if (facts.afflicted) return (roll() & 0xf) <= 2 ? 37 : 32
     if (facts.wounded) return 29
