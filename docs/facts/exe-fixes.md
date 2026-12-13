@@ -76,6 +76,18 @@ and a mistake in it stops it. The remake handles every defect the same way
 
 ## Defects built as the exe has them
 
+- **A pig with no shore in reach takes its kind from the wrong tile.** The
+  first test reads bit 5 of the tile at `(x & 0x3F) − ((z & 0x3F) << 6)`, the
+  low six bits of the position, where the second reads the tile under the pig
+  through `((x − 0x4000) >> 9) & 0x3F` (0x473152..0x47317E against
+  0x4731B0..0x4731DB). So a pig stuck in open water dies the land death,
+  boots and crates included, unless that unrelated tile is water. Source:
+  `damage/remains.md` § The drowning with no way out, `water/notes.md` § Out
+  of the water; #548. Built as the exe has it: `noShoreKind` in
+  `lib/game/noShore.ts`, pinned by `unit/noShore.spec.ts`. The value a patch
+  would take: the tile under the pig, `((x + 0x4000) >> 9) & 0x3F` and the
+  same for z, in the first test too. No patch is written.
+
 - **The scorer's probe always reads one tile.**
   - The probe 0x447110 reads map tile (32,32) whatever it is asked. All
     three callers (0x4424B5, 0x442B72, 0x4479E0) hand it a tile index, which
