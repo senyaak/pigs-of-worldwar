@@ -307,6 +307,41 @@ export const GUIDED_EFFECT: HitEffect = {
 export const HOMING_EFFECT: HitEffect = { ...GUIDED_EFFECT, id: 0x49 }
 
 /**
+ * **The 15 ROCKET's burst is parameter row 13.** Its destructor arm (kind 46's,
+ * 0x433344, off the table at 0x435A6C) spawns effect **0x4B** at 0x433388
+ * (`weapons/missiles/destructors.md`), and 0x4B reads row 13
+ * (`effects/rows.md`, § Row 13 and the row's bytes from 0x4D692B).
+ *
+ * Six live stages and **no fireball**: three slowing rings in orange to amber,
+ * each with no lift, and three small bursts thrown neither up nor out, all on
+ * the first frame. The row's two clouds are authored with their enable bytes
+ * at 0.
+ *
+ * | stage | frame | |
+ * | ----- | ----- | - |
+ * | G | 1 | ring, radius 8, growth 85, drift −3, spread 21, step 4, (15,2,0) |
+ * | I | 1 | six puffs in 0x48c160's grey, jitter 25, step 5 |
+ * | K | 1 | four (12,9,0) particles, jitter 30, step 7 |
+ * | L | 1 | three grey particles, jitter 15, step 10 |
+ * | F | 3 | ring, radius 2, growth 75, drift −2, width 6, spread 25, step 4, (15,7,0) |
+ * | H | 6 | ring, radius 2, growth 70, drift −2, spread 30, step 4, (15,10,5) |
+ */
+export const ROCKET_EFFECT: HitEffect = {
+  id: 0x4b,
+  kind: 13,
+  rings: [
+    ring(1, 8, 85, -3, 0, 21, 4, [15, 2, 0]),
+    ring(3, 2, 75, -2, 6, 25, 4, [15, 7, 0]),
+    ring(6, 2, 70, -2, 0, 30, 4, [15, 10, 5])
+  ],
+  bursts: [
+    { at: 1, count: 6, colour: [16, 16, 16], out: 0, up: 0, jitter: 25, gravity: 0, step: 5 },
+    { at: 1, count: 4, colour: [12, 9, 0], out: 0, up: 0, jitter: 30, gravity: 0, step: 7 },
+    { at: 1, count: 3, colour: [16, 16, 16], out: 0, up: 0, jitter: 15, gravity: 0, step: 10 }
+  ]
+}
+
+/**
  * …and the JETPACK's pack coming down. Its destructor (0x434E48) spawns effect
  * **0x52** at 0x434F91 (`weapons/jetpack.md`), and 0x52 is one of the ids that
  * read parameter row 1 (`effects/parameters.md`, § Which ids read which row):

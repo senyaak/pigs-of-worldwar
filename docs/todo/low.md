@@ -5,11 +5,6 @@ Written down because they were raised in one sitting and answered in one:
 here is scheduled. Each carries what play said, because on several of them
 the ruling changes what the work IS.
 
-- **`wat01`/`wat02` and the DLL's 49×49 grid are WATER TEXTURES** — `[play]`:
-  "просто на пс1 их не было, на пк добавили - потом попробуем." So the open
-  question is closed, and what is left is an experiment rather than a read.
-  The remake draws one flat see-through sheet (CLAUDE.md); trying the two grey
-  TIMs on it is a session of its own and play wants it later.
 - **The tile turn's DIRECTION** — `[play]`: "плохо читал." The disassembly
   composes to a forward shift and the shipped maps say backward over 883 steep
   tiles, and the residual was blamed on an unfound v-convention flip in the

@@ -12,9 +12,10 @@
 //
 // The remake's order: the see-through faces are blended in three's OPAQUE
 // pass, so every model's faces are down before the transparent pass draws what
-// is blended and writes no depth — the water sheet (three/terrain.ts), the
-// effects' puffs, rings and trails — and that lands over a fir in front of
-// which it stands, as the original's does. In three's transparent pass the
+// is blended and writes no depth — the effects' puffs, rings and trails — and
+// that lands over a fir in front of which it stands, as the original's does.
+// (The water grid goes first of all, as the exe's does: three/waterGrid.ts.)
+// In three's transparent pass the
 // fir's faces would be sorted against those by renderOrder first, and the
 // props' fixed renderOrder (three/props.ts) put them after all of it, so the
 // leaves covered the smoke in front of them (#353, round 1).
