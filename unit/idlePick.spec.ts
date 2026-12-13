@@ -6,7 +6,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { isHero, pickIdle, STAND } from '../src/lib/game/idlePick'
+import { COWER, isHero, pickIdle, STAND } from '../src/lib/game/idlePick'
 import type { IdleFacts, Roll } from '../src/lib/game/idlePick'
 import { idleColdFor } from '../src/lib/game/sky'
 
@@ -15,6 +15,8 @@ const plain: IdleFacts = {
   hidden: false,
   thinking: false,
   aiming: false,
+  flinching: false,
+  boxed: false,
   inHand: false,
   afflicted: false,
   wounded: false,
@@ -132,4 +134,20 @@ test('the bush sneezes one pick in 32 and stands in clip 27', { tag: '@nodata' }
   let sneezes = 0
   for (let roll = 0; roll < 0x8000; roll++) if (pickIdle(hidden, rolls(roll)).sneeze) sneezes++
   expect(sneezes).toBe(0x8000 / 32)
+})
+
+test('a flinching or boxed pig cowers in clip 33, after the aim and before the hand', { tag: '@nodata' }, () => {
+  // exe: anim/idle.md, 0x472180..0x4721B2 — `[pig+0x178]` 1 and `[pig+0x179]` 0
+  // store 0x21 and go to the tail; 0x4721B7..0x4721C9 — `[pig+0x180]` 1 the
+  // same. No roll is drawn.
+  expect(COWER).toBe(33)
+  expect(pickIdle({ ...plain, flinching: true }, rolls()).clip).toBe(33)
+  expect(pickIdle({ ...plain, boxed: true }, rolls()).clip).toBe(33)
+  // exe: 0x4721CE comes after both: something in hand, sick or hurt, it still
+  // cowers.
+  expect(pickIdle({ ...plain, boxed: true, inHand: true, afflicted: true, wounded: true }, rolls()).clip).toBe(33)
+  // exe: 0x472139 comes before them: a weapon drawn that aims holds clip 27 …
+  expect(pickIdle({ ...plain, flinching: true, aiming: true, inHand: true }, rolls()).clip).toBe(27)
+  // … and 0x47204D before everything: the bush stands its pig in 27.
+  expect(pickIdle({ ...plain, boxed: true, hidden: true }, rolls(1))).toEqual({ clip: 27, sneeze: false })
 })

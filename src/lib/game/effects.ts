@@ -629,46 +629,34 @@ export const MADNESS_GAS_EFFECT: HitEffect = {
 }
 
 /**
- * The MEDICINE BALL going off — effect id **0x60**, parameter row **4**, read
- * out of the exe 2026-08-28 and validated by reproducing ROW_ZERO and
- * MINE_EFFECT from their own rows through the same accessor first
- * (`param(row, off) = s8[0x4D61E8 + row·143 + off] × u8[0x4D6C88 + off]` —
- * the scale table is BYTES, which corrects the notes' dword reading).
+ * The MEDICINE BALL going off — effect id **0x60**, parameter row **4**: the
+ * ball's destructor (kind 0x25's, 0x4331D1) spawns it, and id 0x60 alone reads
+ * the row at 0x4D6424 (`effects/rows.md`, § Row 4; `python effects/row4.py 4`
+ * prints it).
  *
- * Live stages F, K, L — exactly the set effects/notes.md:757 recorded — all
- * on frame 1, and **step 1 across the board**: the ring and both bursts live
- * the full 100 frames, four seconds, the longest-lived stages in any
- * row read so far. A slow blue-violet ring and twenty gently rising blue
- * motes on a whisper of gravity — visually the opposite of a blast, which is
- * what a heal should be. No clouds, no fireball. Row 4 also carries
- * authored-but-off stages (G, D, E, C, I, J hold data under flag 0); the
- * flags, not the data, decide, so nothing of them is built.
+ * Live stages F, K and L, all on frame 1, and **step 1 across the board**: the
+ * ring and both bursts live the full hundred frames, the longest-lived stages
+ * of any row read. No clouds, no fireball — the heal is a slow blue-violet
+ * ring and twenty gently rising blue motes.
  *
- * **THE RING IS OUT, AND A CLOUD IS IN — `[play]`, 2026-09-06.** "Лечащий шар
- * — анимация взрыва странная — вместо облака газа какой-то круг расходится
- * очень далеко." Built to the row, the ring is the one in the whole table
- * with age step 1, so it runs the full hundred frames at 75 a frame: 7520
- * units out, a band 6000 wide, three times past the field the ball heals
- * (`blastReach(2048)` = 1621). What play remembers of the original is a
- * CLOUD, and play's memory of the screen outranks a read whose picture
- * nobody has put beside the original's (CLAUDE.md, `[play]`). So the ring
- * stage is dropped and the burst gets the gas's own cloud grammar
- * (`GAS_EFFECT`): four stages of eight blobs five frames apart, MATTER, in
- * the row's own blue-violet, spread `out` 40 so that over a cloud's twenty
- * frames the blobs reach 800..1600 — the heal field, not the map — at the gas's
- * own size, carried to the exe's unit the same way (67.5). The two
- * mote bursts are the read and stay. `[CHECK — remake]` for the cloud's
- * numbers; `[play]` for there being one.
+ * | stage | frame | |
+ * | ----- | ----- | - |
+ * | F | 1 | ring, radius 20, growth 75, drift 0, width 20, spread 60, step 1, (4,2,10), lift +100 |
+ * | K | 1 | ten (4,1,16) motes, up 10, out 10, jitter 15, gravity 2, step 1 |
+ * | L | 1 | ten (4,1,9) motes, up 20, out 10, jitter 10, gravity 2, step 1 |
+ *
+ * The ring is the only one in the table with age step 1, so it grows a
+ * hundred frames, to 20 + 75 × 100 = 7520 units, far past the field the ball
+ * heals: that is the row. Its lift of +100 is above the burst, +y up, so −100
+ * in this Y-down space, flipped on the way in as `MINE_EFFECT`'s is. Row 4 also
+ * carries authored stages under an enable byte of 0 (G, D, E, C, I, J), which
+ * stay off: the flags, not the data, decide.
  */
 export const HEAL_EFFECT: HitEffect = {
   id: 0x60,
   kind: 4,
-  rings: [],
-  clouds: [
-    { at: 1, count: 8, colour: [12, 8, 28], up: 4, out: 40, gravity: 0, size: 67.5, matter: true },
-    { at: 6, count: 8, colour: [12, 8, 28], up: 4, out: 40, gravity: 0, size: 67.5, matter: true },
-    { at: 11, count: 8, colour: [12, 8, 28], up: 4, out: 40, gravity: 0, size: 67.5, matter: true },
-    { at: 16, count: 8, colour: [12, 8, 28], up: 4, out: 40, gravity: 0, size: 67.5, matter: true }
+  rings: [
+    { at: 1, radius: 20, growth: 75, drift: 0, width: 20, spread: 60, step: 1, colour: [4, 2, 10], lift: -100 }
   ],
   bursts: [
     { at: 1, count: 10, colour: [4, 1, 16], out: 10, up: 10, jitter: 15, gravity: 2, step: 1 },
