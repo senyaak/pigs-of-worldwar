@@ -286,8 +286,9 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   its side has been handed a crate since the turn's think (`[ai+0x4E0]`,
   0x4653F8, 0x4659F7) it is there without walking (0x4453DD). There, it takes
   a new target off the picker 0x448F70(pig, 0) and thinks again with every
-  kind but the crates, the mask 0xFFBF (0x44544B..0x445489). No path gives the
-  crate up for the next plan. `lib/game/crateWalk.ts`, the crate rungs of
+  kind but the crates, the mask 0xFFBF (0x44544B..0x445489); the re-think's
+  answer is the arm's, and its plan runs from the next step. No path gives the
+  crate up for the next plan. `lib/game/crateWalk.ts`, the crate rung of
   `lib/game/grunt.ts`.
 - `[exe]` Every walk is the walk 0x444920's own search to its point and the
   walk above (`lib/game/walkOrder.ts`); the remake's route and its corners
@@ -299,19 +300,24 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   and a crate leaves the field only by being collected
   (`lib/game/scenery.ts`), so a crate gone since the brain's last decision
   is one handed to its side (`handed`, `lib/game/grunt.ts`).
-- `[gap]` After a crate's arm the brain lists no crate again this turn —
-  the exe's give-up thinks again with crates in the mask (0x2043), and only
-  `[ai+0x4E0]` keeps it off one it has been handed — and the brain's flag
-  lasts to the turn's end, where the exe clears `[ai+0x4E0]` in the reset of
-  a fresh think (0x444380, at 0x44454C). With crates priced the difference
-  shows: after one crate the brain fetches no other that turn
-  ([#656](https://github.com/senyaak/pigs-of-worldwar/issues/656)).
+- `[exe]` Only that one re-think leaves the crates out: every later one
+  lists them by its own mask, the give-up's 0x2043 among them
+  (0x44519D..0x4451AD, 0x44532D..0x44533D; the give-up 0x449FC0), so a pig
+  may take a crate again after a plan gives up. A crate listed once the side
+  has been handed one is there at once, and re-thinks without walking
+  (0x4453DD). `[ai+0x4E0]` lasts until a fresh think clears it (0x444380, at
+  0x44454C).
 - `[exe]` There the crate's arm writes the new target into `[pig+0x80]`
   (0x445464), which the order of the shot's choosers reads (§ The walk to
-  shoot). `[gap]` It also writes the skill just picked up, `[ai+0x4E4]`
-  (0x445478), which the price of a shot reads ([computer-plan.md](computer-plan.md)),
-  and clears the shot's walk flag `[ai+0x47C]`; the brain does neither, and
-  hands the price none ([#656](https://github.com/senyaak/pigs-of-worldwar/issues/656)).
+  shoot), and clears the shot's walk flag `[ai+0x47C]` (0x44546C), so a shot
+  after it walks again though one walked earlier in the turn.
+- `[exe]` …and writes the skill just picked up, `[ai+0x4E4]` (0x445473..0x445478),
+  before its re-think, which already prices it ([computer-plan.md](computer-plan.md)):
+  0x449DE0 answers the skill of the first slot that differs from the copy
+  0x449D90 took on the arm's first call (0x4453D8), so a skill new to the pig
+  answers, one it already had answers nothing, and a crate there at once
+  answers nothing (`weapons/suicide.md` § `[ai+0x4E4]`). A fresh reset zeroes
+  it (0x444552). `lib/game/crateGain.ts`, `picked` in `lib/game/grunt.ts`.
 - `[exe]` **A heal, kind 0x10** (0x446BF0; `ai/executor-arms.md` § The
   arms): 17 MEDIC DART and 33 MEDICINE BALL run the shot's arm, walk and aim
   and all (0x446C5E..0x446CA7); 52 HEALING HANDS runs the blow's, walking up
