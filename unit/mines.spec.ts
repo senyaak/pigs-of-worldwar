@@ -23,13 +23,15 @@ import {
   ARM_FRAMES,
   LAID_FUSE_FRAMES,
   MINE_DAMAGE,
+  MINE_FORCE,
+  TRODDEN_AP_FORCE,
   createMines,
   isMine
 } from '../src/lib/game/mines'
 import { fromExeFrames } from '../src/lib/game/ballistics'
 import { GAUGE_FULL } from '../src/lib/game/gauge'
 import { ObstacleField } from '../src/lib/game/obstacles'
-import { TILE_MINE, TILE_WATER } from '../src/lib/formats/pmg'
+import { SLIP_AP_MINE, TILE_MINE, TILE_WATER } from '../src/lib/formats/pmg'
 import { RASTER_SIZE, mapRaster } from '../src/lib/game/mapRaster'
 import { TerrainQuery } from '../src/lib/game/terrain'
 import { NO_BODY } from '../src/lib/game/body'
@@ -303,6 +305,92 @@ test('an ANTI-PERSONNEL that could not plant hits harder than a trodden one', { 
   plain.mines.lay(other, MINE)
   plain.mines.bedAll()
   expect(plain.mines.at()[0].damage).toBe(MINE_DAMAGE)
+})
+
+/** The force of every blast the bus has heard, in order. */
+const forces = (heard: BattleEvent[]): number[] =>
+  heard.flatMap((one) => (one.kind === 'blasted' ? [one.force] : []))
+
+/** Laid by a sapper who then walks away, bedded at the turn's end, trodden on and
+ * burnt down: the forces of what went off. */
+const trodden = (skill: number): number[] => {
+  const { mines, pigs, heard } = field()
+  const sapper = pigAt(256, 256)
+  pigs.push(sapper)
+  mines.lay(sapper, skill)
+  sapper.position.x = 9000
+  mines.bedAll()
+  expect(mines.buried(256, 256), 'nobody near: it planted').toBe(true)
+  expect(mines.tread(256, 256)).toBe(true)
+  mines.update(1)
+  return forces(heard)
+}
+
+test('a trodden tile throws with its own flavour\'s row: 3900 for a 35, 2600 for a 36', { tag: '@nodata' }, () => {
+  // exe: weapons/mines/tripped-rows.md, 0x4C2678: row 40, the plain tile's, force 3900.
+  expect(trodden(MINE)).toEqual([MINE_FORCE])
+  expect(MINE_FORCE).toBe(3900)
+  // exe: weapons/mines/tripped-rows.md, 0x4C26A0: row 41, the anti-personnel tile's,
+  // force 2600; the destructor arm 0x433D1F reads it off the row by kind (0x433D52).
+  // `Map::SetMine` writes a 36's flavour into the tile (weapons/mines/set-mine.md,
+  // 0x4A6F48) and the tread picks row 41 on it (weapons/mines/tread.md, 0x46C08D).
+  expect(trodden(AP_MINE)).toEqual([TRODDEN_AP_FORCE])
+  expect(TRODDEN_AP_FORCE).toBe(2600)
+})
+
+test('a map\'s own anti-personnel tile throws with 2600, and a 35 bedded on it later with 3900', { tag: '@nodata' }, () => {
+  // Two of the map's own mines: an anti-personnel one at (256, 256), bit 15 of its
+  // word up, and a plain one a tile over.
+  const blocks = (x: number, z: number): { type?: number; slip?: number } =>
+    x === 0 && z === 0 ? { type: TILE_MINE, slip: SLIP_AP_MINE } : x === 512 && z === 0 ? { type: TILE_MINE } : {}
+  const pigs: Pig[] = []
+  const heard: BattleEvent[] = []
+  const mines = createMines(
+    {
+      pigs: () => pigs,
+      targets: [],
+      present: () => true,
+      training: false,
+      query: terrain(() => 0, blocks),
+      random: () => 0,
+      pose: NO_POSE
+    },
+    (event) => heard.push(event)
+  )
+  // exe: weapons/mines/tread.md, 0x46C08D: the word's bit 15 sets off row 41, whose
+  // force is 2600 (weapons/mines/tripped-rows.md, 0x4C26A0)…
+  expect(mines.tread(256, 256)).toBe(true)
+  mines.update(1)
+  // …and the plain tile beside it row 40's 3900 (0x4C2678).
+  expect(mines.tread(768, 256)).toBe(true)
+  mines.update(1)
+  expect(forces(heard)).toEqual([TRODDEN_AP_FORCE, MINE_FORCE])
+
+  // A 35 bedded into the spent anti-personnel tile writes flavour 0, which clears
+  // bit 15 (weapons/mines/set-mine.md, 0x4A6F57): the tread sets off row 40.
+  const sapper = pigAt(256, 256)
+  pigs.push(sapper)
+  mines.lay(sapper, MINE)
+  sapper.position.x = 9000
+  mines.bedAll()
+  expect(mines.tread(256, 256)).toBe(true)
+  mines.update(1)
+  expect(forces(heard)).toEqual([TRODDEN_AP_FORCE, MINE_FORCE, MINE_FORCE])
+})
+
+test('a REFUSED mine throws with 3900 whichever its flavour', { tag: '@nodata' }, () => {
+  // exe: weapons/mines/laying.md, 0x4C2628 and 0x4C2650: rows 38 and 39 both carry
+  // force 3900, and the destructor table sends them to the tiles' arms, which read
+  // the row by kind (weapons/mines/plant-pass.md, 0x435A6C; 0x433D52).
+  for (const skill of [MINE, AP_MINE]) {
+    const { mines, pigs, heard } = field()
+    const sapper = pigAt(256, 256)
+    pigs.push(sapper)
+    mines.lay(sapper, skill)
+    mines.bedAll()
+    mines.update(1)
+    expect(forces(heard), `skill ${skill}`).toEqual([MINE_FORCE])
+  }
 })
 
 test('a charge is laid IN FRONT, off the hand, and not under the soles', { tag: '@nodata' }, () => {

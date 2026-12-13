@@ -1,7 +1,16 @@
 // Terrain queries for the game: ground height at a world position and spawn
 // picking. Pure — works on the parsed PMG blocks (lib/formats/pmg.ts).
 
-import { BLOCKS_PER_SIDE, TILES_PER_SIDE, TILE_MINE, TILE_STEP, TILE_WALL, TILE_WATER, VERTS_PER_SIDE } from '../formats/pmg'
+import {
+  BLOCKS_PER_SIDE,
+  SLIP_AP_MINE,
+  TILES_PER_SIDE,
+  TILE_MINE,
+  TILE_STEP,
+  TILE_WALL,
+  TILE_WATER,
+  VERTS_PER_SIDE
+} from '../formats/pmg'
 import type { TerrainBlock, TerrainTile } from '../formats/pmg'
 import type { PigSpawn } from './game'
 import { headingOfYaw } from './targeting'
@@ -489,6 +498,18 @@ export class TerrainQuery {
   hasMine(x: number, z: number): boolean {
     const tile = this.tileAt(x, z)
     return tile !== null && (tile.type & TILE_MINE) !== 0
+  }
+
+  /**
+   * Is the map's own mine here the ANTI-PERSONNEL flavour? Bit 15 of the tile's
+   * word, the slip byte's top bit (`SLIP_AP_MINE`): a pig's tread reads it to
+   * pick row 41 over row 40 (`weapons/mines/tread.md`, 0x46C08D), and the two
+   * throw with different force (lib/game/mines.ts, `trodden`). Like `hasMine`,
+   * it answers what the FILE said.
+   */
+  antiPersonnel(x: number, z: number): boolean {
+    const tile = this.tileAt(x, z)
+    return tile !== null && (tile.slip & SLIP_AP_MINE) !== 0
   }
 
   /**

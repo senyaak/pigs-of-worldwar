@@ -27,6 +27,7 @@ import type { Engine } from '../../src/lib/game/engine'
 import { createBus } from '../../src/lib/game/events'
 import type { BattleBus, BattleEvent } from '../../src/lib/game/events'
 import { bodyExtent } from '../../src/lib/game/body'
+import type { AiFacts } from '../../src/lib/game/ai'
 import type { BrainPort, Decision } from '../../src/lib/game/brainPort'
 import type { Game, Pig } from '../../src/lib/game/game'
 import { passOrder } from '../../src/lib/game/orders'
@@ -40,11 +41,13 @@ const MAP = 'TRENCH'
 const FRAME = 1 / 15
 const GRUNT = 'pcgru_me'
 
-/** A brain that only ever passes (lib/game/orders.ts, `passOrder`). */
-const passing = (game: Game): BrainPort => {
+/** A brain that only ever passes (lib/game/orders.ts, `passOrder`), keeping
+ * the facts it was asked with. */
+const passing = (game: Game, asked: AiFacts[]): BrainPort => {
   let answer: Decision | null = null
   return {
-    ask() {
+    ask(facts) {
+      asked.push(facts)
       // A pass is no plan: nothing for the late drop to cut.
       answer = { order: passOrder(game.currentPig.holding), thought: null, lateDroppable: false }
     },
@@ -69,6 +72,7 @@ interface Built {
   game: Game
   bus: BattleBus
   heard: BattleEvent[]
+  asked: AiFacts[]
 }
 
 const build = async (): Promise<Built> => {
@@ -88,6 +92,7 @@ const build = async (): Promise<Built> => {
     bodyOf: () => bodyExtent(art.model.positions)
   })
   const heard: BattleEvent[] = []
+  const asked: AiFacts[] = []
   const bus = createBus()
   bus.on((event) => heard.push(event))
   const engine = createEngine({
@@ -106,10 +111,10 @@ const build = async (): Promise<Built> => {
     onChanged: () => {},
     bus,
     computer: () => true,
-    brain: passing(game)
+    brain: passing(game, asked)
   })
   while (engine.dropIn.running()) engine.update(FRAME)
-  return { engine, game, bus, heard }
+  return { engine, game, bus, heard, asked }
 }
 
 /** Step until `done` says so, at most `seconds` of battle; true if it did. */
@@ -321,4 +326,53 @@ test('a poisoned pig over ten points plays its turn, the ten taken', async () =>
   expect(heard.slice(from).some((event) => event.kind === 'turnMissed')).toBe(false)
   expect(game.currentPig.health).toBe(1)
   expect(engine.battle.view().missing).toBe(false)
+})
+
+test('a side all frozen loses its turn, the poison kills the pig passed over, and its corpse lies on into the next side\'s turn', async () => {
+  test.setTimeout(120_000)
+  const { engine, game, heard, asked } = await build()
+  // `turns/lost-turn-corpse.md`: every pig of side 1 frozen, so nobody on it
+  // can act (0x499120 at 0x48F830), and each poisoned on ten points.
+  const side = game.players[1]
+  for (const pig of side.pigs) {
+    engine.freeze.afflict(pig)
+    engine.poison.afflict(pig)
+    pig.health = POISON_PER_TURN
+  }
+  const from = heard.length
+  const missedAt = (): number => heard.findIndex((event, at) => at >= from && event.kind === 'turnMissed')
+  expect(stepUntil(engine, () => missedAt() >= 0, 60), 'side 1 missed a turn').toBe(true)
+  // exe: 0x48F946 — the pass runs on the pig the cursor moved to, and its
+  // poison kills it (0x470413..0x47041E); mode 3 is written after (0x48F95B):
+  // the card is up.
+  const pig = game.currentPig
+  expect(isDead(pig), 'the pass killed it').toBe(true)
+  expect(engine.battle.view().missing).toBe(true)
+
+  // exe: 0x4910A1 — the card's end hands over with no pass, so the next side's
+  // turn begins with the corpse still lying on dry ground, state 6: not dying,
+  // not gone (turns/lost-turn-corpse.md § The corpse stays).
+  const cardAt = missedAt()
+  const beganAt = (): number => heard.findIndex((event, at) => at >= cardAt && event.kind === 'turnBegan')
+  expect(stepUntil(engine, () => beganAt() >= 0, 10), 'the next side began').toBe(true)
+  const dyingOf = (event: BattleEvent): boolean => event.kind === 'dying' && event.pig === pig.id
+  expect(heard.slice(from).some(dyingOf), 'no dying through the card').toBe(false)
+  expect(pig.gone).toBe(false)
+
+  // exe: 0x44A803..0x44A82C — the enemy list's test skips states 8 and 1 only:
+  // the computer's first think of that turn has the corpse on its field.
+  const thinkAt = asked.length
+  expect(stepUntil(engine, () => asked.length > thinkAt, 10), 'the next side thought').toBe(true)
+  expect(asked[thinkAt].field.some((one) => one.id === pig.id), 'the corpse on the field').toBe(true)
+
+  // exe: 0x497760, 0x4976E0 — that turn ends the ordinary way, and its pass
+  // finds the corpse and marks it (0x49772F, 0x49778A): it dies then, before
+  // the turn after begins.
+  const nextAt = beganAt()
+  const remainsAt = (): number => heard.findIndex((event) => event.kind === 'remains' && event.pig === pig.id)
+  expect(stepUntil(engine, () => remainsAt() >= 0, 60), 'the corpse was cleared').toBe(true)
+  expect(heard.findIndex(dyingOf)).toBeGreaterThan(nextAt)
+  const after = heard.findIndex((event, at) => at > nextAt && event.kind === 'turnBegan')
+  expect(after < 0 || after > remainsAt(), 'cleared before the turn after').toBe(true)
+  expect(pig.gone).toBe(true)
 })

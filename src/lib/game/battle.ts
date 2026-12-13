@@ -88,6 +88,8 @@ import type { Freeze } from './freeze'
 import type { Madness } from './madness'
 import type { MadRun } from './madRun'
 import type { Reaction } from './reaction'
+import type { CowerBox } from './cowerBox'
+import type { Flinch } from './flinch'
 import type { Random } from './random'
 import type { Scenery } from './scenery'
 import type { Firing } from './shot'
@@ -185,6 +187,11 @@ export interface BattleParts {
   /** …and what a pig does about having been hurt, when the turn has played out
    * (lib/game/reaction.ts). */
   reaction: Reaction
+  /** …and the flinch of a pig the acting pig comes near (lib/game/flinch.ts). */
+  flinch: Flinch
+  /** …and the box round every projectile, which a pig cowers in
+   * (lib/game/cowerBox.ts). */
+  cowerBox: CowerBox
   /** Whether this is the TRAINING ground, whose mission ends on its own
    * condition rather than on the squads (lib/game/endOfGame.ts). */
   training: boolean

@@ -22,6 +22,7 @@
 // own state, held by the brain from the first think to the handover.
 
 import type { FieldPig } from './ai'
+import type { Pig } from './game'
 import { toExeY } from './terrain'
 
 /** The enemy list's room: fourteen entries (0x44A7D5..0x44A858). */
@@ -97,10 +98,19 @@ export interface EnemyList {
  */
 export type Aside = FieldPig['id'] | null
 
+/**
+ * Whether a pig of the pig list is on the FIELD the computer's loops walk
+ * (`AiFacts.field`): the enemy list's test skips states 8 (gone) and 1 (still
+ * off the field) and nothing else of the state (0x44A803..0x44A82C), and the
+ * picker's loops skip state 8 (`ai/dying-target.md`). So a corpse still
+ * lying, the exe's state 6 or 7, is on it — the one a lost turn leaves
+ * included (`turns/lost-turn-corpse.md` § The corpse stays).
+ */
+export const onField = (pig: { gone: Pig['gone'] }, offField: boolean): boolean => !pig.gone && !offField
+
 /** Whether `pig` is an enemy of `me` for every loop here (e.g.
  * 0x448FBE..0x448FF4): on another side, not hidden and not the pig set aside
- * (0x448FE9). The field holds only pigs alive on the map, so the exe's states
- * 8 and 1 are not in it. */
+ * (0x448FE9). The field holds no pig in state 8 or 1 (`onField`). */
 export const isEnemy = (pig: FieldPig, me: FieldPig, aside: Aside): boolean =>
   pig.side !== me.side && !pig.hidden && pig.id !== aside
 

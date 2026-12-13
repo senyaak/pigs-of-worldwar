@@ -23,6 +23,7 @@ import { layInterior } from './interior'
 import type { LevelParameters } from './levelCode'
 import { drawMineFields } from './mineFields'
 import type { MineField } from './mineFields'
+import { mineGrid } from './mineTiles'
 import { writePmg } from './pmgOut'
 import { siteLarge } from './sites'
 import type { Site } from './sites'
@@ -38,8 +39,10 @@ export interface GeneratedGround {
   level: number | null
   /** The work buffer at the end: the heights and the terrain codes. */
   work: GenWork
-  /** The mine fields drawn (their tiles are the mines' subject). */
+  /** The mine fields drawn. */
   mineFields: MineField[]
+  /** The tiles they cover, `64·row + col` (`mineTiles.ts`); the tile pass leaves off the wet ones. */
+  mines: Uint8Array
   /** The large sites found, in order. */
   sites: Site[]
   /** The stream as the tile pass leaves it, where the objects' names and yaws are drawn next (0x454150). */
@@ -64,6 +67,7 @@ export function generateGround(settings: GenSettings, parameters: LevelParameter
   const mineFields = drawMineFields(rand, parameters.mines)
   layInterior(work, rand, settings)
   const sites = siteLarge(work, rand, settings, parameters.large, pigsOnField)
-  const pmg = writePmg(work, rand, settings)
-  return { pmg, blocks: parsePmg(pmg), level, work, mineFields, sites, rand }
+  const mines = mineGrid(mineFields)
+  const pmg = writePmg(work, rand, settings, mines)
+  return { pmg, blocks: parsePmg(pmg), level, work, mineFields, mines, sites, rand }
 }

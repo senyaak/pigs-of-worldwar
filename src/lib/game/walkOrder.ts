@@ -12,7 +12,7 @@
 // Pure: the brain's world in, an order or nothing out.
 
 import type { AiWorld } from './ai'
-import type { DoorWatch, Order } from './orders'
+import type { DoorWatch, WalkPathOrder } from './orders'
 import type { WalkPoint } from './computerWalk'
 import type { SearchKeep } from './pathSearch'
 import { GRID_OFFSET } from './searchGrid'
@@ -30,7 +30,7 @@ export function walkOrder(
   radius: number,
   keep: SearchKeep,
   door: DoorWatch | null
-): Order | null {
+): WalkPathOrder | null {
   const path = found(world.pathObject().find(point, 4, true, keep))
   if (path === null) return null
   return {
@@ -38,6 +38,7 @@ export function walkOrder(
     points: path.waypoints.map((one) => ({ x: one.x - GRID_OFFSET, z: one.z - GRID_OFFSET })),
     radius,
     step: world.acting.walkStep,
-    door
+    door,
+    frames: null
   }
 }

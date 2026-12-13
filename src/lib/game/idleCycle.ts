@@ -9,8 +9,8 @@
 //   runs, and the frame the pass ends the picker is asked again (0x46F4C7).
 //   The same clip again only starts it over (0x4722E3: the count bumped and
 //   0x4735C0, the clip-start that also rolls the face);
-// - (in the box round a projectile, a pig not yet cowering is asked at once,
-//   0x46F457..0x46F46B — the box is not modelled yet, lib/game/idlePick.ts);
+// - in the box round a projectile (lib/game/cowerBox.ts), a pig wearing an
+//   idle clip that is not 33 COWERING is asked at once (0x46F457..0x46F46B);
 // - wearing anything else — the run it has just stopped, a get-up played out —
 //   its cursor stands still and one frame in eight (`rand & 0x31 == 0`,
 //   0x46F376..0x46F385) it picks "from scratch".
@@ -22,7 +22,7 @@ import type { Anim } from './anim'
 import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
 import type { Pig } from './game'
-import { pickIdle } from './idlePick'
+import { COWER, pickIdle } from './idlePick'
 import type { IdleFacts, Roll } from './idlePick'
 
 /** The clips the standing state counts as idle ones (0x471FC0): the stands,
@@ -45,18 +45,24 @@ export interface IdleCycleWorld {
   sneezed: (pig: Pig) => void
 }
 
+/** The picker asked now and its pick put on: the same clip again starts it
+ * over (0x4722E3), another one replaces it (0x4722D7). */
+export function pickNow(world: IdleCycleWorld, pig: Pig, facts: IdleFacts): void {
+  const { anim } = world
+  const picked = pickIdle(facts, world.roll)
+  if (picked.sneeze) world.sneezed(pig)
+  if (picked.clip === anim.wornBy(pig).index) anim.replay(pig, picked.clip)
+  else anim.setClip(pig, picked.clip)
+}
+
 /** One frame of a pig standing about. */
 export function standAbout(world: IdleCycleWorld, pig: Pig, facts: IdleFacts): void {
   const { anim } = world
   const worn = anim.wornBy(pig)
-  const pick = (): void => {
-    const picked = pickIdle(facts, world.roll)
-    if (picked.sneeze) world.sneezed(pig)
-    if (picked.clip === worn.index) anim.replay(pig, picked.clip)
-    else anim.setClip(pig, picked.clip)
-  }
+  const pick = (): void => pickNow(world, pig, facts)
   if (worn.index !== null && IDLE_CLIPS.has(worn.index)) {
-    if (worn.elapsed >= clipSeconds(world.clips[worn.index])) pick()
+    if (facts.boxed && worn.index !== COWER) pick()
+    else if (worn.elapsed >= clipSeconds(world.clips[worn.index])) pick()
     return
   }
   anim.hold(pig)

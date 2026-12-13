@@ -1,15 +1,16 @@
-// PHASE 002 (app) — the rocket stays IN FRAME.
+// PHASE 002 (app) — a rocket fired high climbs OUT of the top of the frame.
 //
-// Play, 2026-09-06: "снаряд базуки вообще улетает за экран — надо сделать
-// чтобы камера ехала за ним, скажем максимум 20% от верха или низа экрана."
-// The exe's flight camera aims a sixth a frame toward a third of the flight's
-// height (three/chase.ts, `AIM_LIFT`), which is what lets a lob climb out of
-// the middle of the frame — and lets a rocket fired high climb out of the
-// frame altogether. `FRAME_KEEP` is play's rule over that: the flight never
-// sits closer than a fifth of the screen's height to its top or bottom edge.
+// The exe's flight camera, mode 0x0D, never looks at the flight: it looks at
+// an aim point of its own that moves a sixth a frame toward a height a third
+// of the way up from the ground under the flight, and nothing bounds that
+// point vertically (weapons/fire/shot-camera-modes.md § …and the AIM POINT,
+// 0x4a3b69..0x4a3c17, 0x4a3ed1; § Mode 0x0D). So a rocket at 500 a frame,
+// fired steep, rises past the top edge while the lens is still pitched down
+// after it. No remake rule holds it inside the middle of the frame.
 //
 // A paint check, the way `grenade-aim.spec.ts` is: `pow.debug.facing()` is
-// where the lens actually points.
+// where the lens actually points. The rule itself is asserted frame by frame
+// in `unit/flightAim.spec.ts`.
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
@@ -26,15 +27,10 @@ const BAZOOKA = 29
 const DUMMIES = CAMP.filter((object) => object.name.toUpperCase() === DUMMY_MODEL)
 const FIRST = targetsOf(DUMMIES)[0]
 
-/** The band the flight is kept inside, as the elevation above the look axis
- * at which it would sit a fifth of the frame from the edge — the view is
- * 53.13° tall, its half-height over the focal a half (exe: library/projection.md,
- * dll 0x10006709), so tan⁻¹(0.6 · ½) ≈ 16.7° — plus two degrees of slack: the
- * lens is aimed at the flight as it was DRAWN last frame and the sampler reads
- * the engine's own position, and a rocket at 500 a frame moves ~1.7° at a
- * pursuit's distance in one 144 Hz frame (measured 15.3° against 14.0° when the
- * view was 45° tall). */
-const CEILING = (Math.atan(0.6 * 0.5) * 180) / Math.PI + 2
+/** The top edge of the frame, as degrees above the lens's axis at the middle
+ * of the screen: the view is 53.13° tall, its half-height over the focal a
+ * half (exe: library/projection.md, dll 0x10006709), so tan⁻¹(½) ≈ 26.6°. */
+const TOP = (Math.atan(0.5) * 180) / Math.PI
 
 type Page = import('@playwright/test').Page
 
@@ -64,7 +60,7 @@ const above = (page: Page): Promise<number | null> =>
     return ((Math.asin(to.y / len) - Math.asin(look.y)) * 180) / Math.PI
   })
 
-test('a rocket fired high never leaves the top fifth of the frame', async ({ app }) => {
+test('a rocket fired high climbs out of the top of the frame', async ({ app }) => {
   const { page } = app
   await openBattle(page)
   await warp(page, FIRST.x, FIRST.z - 2200, 0)
@@ -80,21 +76,27 @@ test('a rocket fired high never leaves the top fifth of the frame', async ({ app
   await release(page, 'fire')
 
   const seen: number[] = []
+  let pictured = false
   const until = Date.now() + 4000
   while (Date.now() < until) {
     const one = await above(page)
     if (one !== null) seen.push(one)
     else if (seen.length > 0) break
+    if (one !== null && one > TOP && !pictured) {
+      // A helper for `## Play`, never judged: the frame with the rocket gone.
+      pictured = true
+      await page.screenshot({ path: test.info().outputPath('rocket-out-of-frame.png') })
+    }
     await page.waitForTimeout(16)
   }
 
   expect(seen.length, 'the sampler actually saw the rocket in the air').toBeGreaterThan(10)
   const highest = Math.max(...seen)
-  const lowest = Math.min(...seen)
   console.log(
-    `rocket in frame: from ${lowest.toFixed(1)}° to ${highest.toFixed(1)}° about the axis over ${seen.length} samples (ceiling ${CEILING.toFixed(1)}°)`
+    `rocket against the axis: up to ${highest.toFixed(1)}° over ${seen.length} samples (top edge ${TOP.toFixed(1)}°)`
   )
-  expect(highest, `rose to ${highest.toFixed(1)}° above the axis`).toBeLessThan(CEILING)
-  expect(lowest, `fell to ${lowest.toFixed(1)}° below the axis`).toBeGreaterThan(-CEILING)
+  // exe: weapons/fire/shot-camera-modes.md § Mode 0x0D — the aim point has no
+  // vertical bound, so the rocket passes the top edge of the frame.
+  expect(highest, `rose only to ${highest.toFixed(1)}° above the axis`).toBeGreaterThan(TOP)
   expect(app.errors()).toEqual([])
 })

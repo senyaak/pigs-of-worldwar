@@ -6,14 +6,15 @@ SELECT LEVEL → GENERATE). The reading is in the disasm repo:
 `terrain/gen-ground.md` (the steps, the heights, the flood, the random),
 `terrain/gen-file.md` (the `.GEN` and the work buffer), `terrain/gen-codes.md`
 (the terrain codes, the fitting, the interior), `objects/hull-water-reach.md`
-§ The generated level makes its own ground (the tile pass, the large sites) and
-`frontend/level-code.md` (the code). `lib/game/generated/`; spec
-`unit/generatedGround.spec.ts`.
+§ The generated level makes its own ground (the tile pass, the large sites),
+`objects/gen-objects.md` (the objects, pigs, crates and mines) and
+`frontend/level-code.md` (the code). `lib/game/generated/`; specs
+`unit/generatedGround.spec.ts` and `unit/generatedObjects.spec.ts`.
 
-What is built is the ground as a pure engine module, from a code to the PMG
-buffer the exe would hold. Nothing opens a generated level yet: the GENERATE
-menu that gives the code is #545, and the objects, pigs, crates and mines are
-#544.
+What is built is a pure engine module: from a code to the PMG buffer the exe
+would hold, its mines included, and the object list it loads; then, on the
+loaded map, where the pigs drop and the crates stand. Nothing opens a
+generated level yet: the GENERATE menu and the load are #545.
 
 ## The code
 
@@ -61,25 +62,94 @@ menu that gives the code is #545, and the objects, pigs, crates and mines are
   water bit for type 4 off a multiple of ten, or type 0xB; the texture
   `4·slot + rand % 4`; the turn's low three bits as the tile's rotate-and-flip
   byte. 0x454350, 0x454300, 0x454240. `tileType.ts`, `pmgOut.ts`.
+- `[exe]` **The mines**: each field drawn is laid in turn on a 64×64 grid —
+  a disc of radius r/2, a ring of radius r with four gaps of 16 points, or a
+  line right across the map with four gaps of four tiles — a gap clearing
+  whatever is under it, an earlier field's mines too, and a point off the grid
+  dropped. The shapes are sines and cosines scaled by 4096 and cut, on the
+  exe's turn of 6.2831854, a hair over 2π: at a quarter turn the sine cuts to
+  4095, so a ring reaches r − 1 to the sides against r along the row, and a
+  disc h − 1. The tile pass gives a marked tile that is not wet the mine bit
+  and the texture `MINE_TEXTURES` + its drawn texture over four; no generated
+  mine is ever on a wet tile, and none is an anti-personnel mine.
+  `objects/gen-objects.md` § The mines, 0x4531F0, 0x452EF0, 0x454442..0x454475.
+  `mineFields.ts`, `mineTiles.ts`, `pmgOut.ts`.
 - `[exe]` **The PMG is never read**: the heights and tiles are written into
   a PMG-shaped buffer (0x4541A0, 0x454350) and the remake hands it to the same
   reader as a file's, `parsePmg`. `ground.ts`.
 - `[measured]` **One code, one ground, the exe's**: for one code of each set,
   the level, the heights, the codes by kind, the large sites, the water-bit
-  tiles, the turns and the random after the tile pass are what
-  `terrain/gen-level.py` prints from the exe run in `tools/xemu.py`.
+  tiles, the mined tiles, the textures' sum, the turns and the random after
+  the tile pass are what `terrain/gen-level.py` prints from the exe run in
+  `tools/xemu.py`.
+
+## The objects
+
+- `[exe]` **One copied template record per large site, nothing else.** In
+  the order the sites were found, each is named from the `.GEN`'s `LARGE`
+  list, `rand % N + 1` — TANK, AM_TANK, PILLBOX or BIG_GUN on every set, each
+  as likely — and the template POG's first record of that name (its last, if
+  none) is copied whole; x = (col − 32)·512, z = (32 − row)·512, y the site
+  vertex's height plus 32 × field 9, and the yaw `rand & 0xFFF`. Every other
+  field is the template's: on GENMUD the four carry 25 health, elsewhere 255.
+  A site the siting did not find gets no object. The `SMALL` list is never
+  read, so a generated level has no bushes, trees or other props.
+  `objects/gen-objects.md` § The object list, § Props; 0x454150, 0x452D30.
+  `largeObjects.ts`.
+- `[measured]` For one code of GENSNOW and one of GENMUD, the records' names,
+  x, y, z, yaws and health and the random after them are what
+  `terrain/gen-level.py` prints.
+
+## The pigs
+
+- `[exe]` **The drop's stream**: on one machine the clock's, reseeded before
+  the drop; in a network game the generator's, going on. So the same code
+  gives the same ground, objects and mines but other pig spots and crates
+  each time. 0x45398A..0x4539A2. `dropStream`.
+- `[exe]` **Busy tiles**: water, lava, a wall or a mine with the 3×3 round
+  it; a tile whose corners differ by more than 700 in the sampler's doubled
+  units; ten tiles on every side; the 2×2 of tiles meeting at each large
+  object. `objects/gen-objects.md` § The pigs, 0x4539DA..0x453CBF.
+  `busyGrid` in `pigDrop.ts`.
+- `[exe]` **Each pig**, in the list's order: a free tile at column, then row,
+  `rand % 44 + 10`, drawn up to 1001 times, then stepped on a tile at a time
+  (column first, wrapping into the next row), 4095 steps at most; its centre,
+  the body at the ground + 160; a turn of `rand % 4095`; its tile then busy.
+  The spawn point its side keeps is x, that height, z and the turn.
+  0x453D2C..0x453F64. `dropPigs`.
+- `[exe]` **A mirrored level** (CUSTOM's MIRRORED row): from the second team
+  on, the k-th pig of each team takes the k-th of the list's, its tile turned
+  over — the row for two teams; for more, the column for the second team, the
+  row for the third, both for the fourth — and is not tested against the busy
+  grid (a defect, [exe-fixes.md](exe-fixes.md)). 0x453CF0..0x453E66.
+- Putting the pigs there, turning them and keeping the spawn points are the
+  level load's (#545); so is the yaw a pig is made with before the turn,
+  which the reading leaves open (`objects/gen-objects.md` § Open).
+
+## The crates
+
+- `[exe]` **PICK-UPS × 5 crates** (SOME, 1, from the defaults when the level
+  comes from a code), each at a free tile of the pigs' busy grid drawn column
+  then row `rand % 44 + 10`, at its centre, 64 over the sampled ground, from a
+  19-row table weighing 30 (`skills/crate-makers.md` § The generated level's
+  crates). The grid is not marked, so two crates can share a tile. The busy
+  draws are one budget of 1000 for the whole level, and the weighted pick is
+  off by one, so 50 JETPACK comes out 4 times in 30 and 58 AIR STRIKE never
+  (both defects, [exe-fixes.md](exe-fixes.md)). 0x4532B0. `crates.ts`.
+- Making each a pickup is the level load's (#545): its skill goes to the
+  constructor as it stands, not through the crate byte table a map's records
+  take (`lib/game/pickups.ts`), and the network game's swap is the
+  constructor's.
 
 ## Not built yet
 
-- `[gap]` **The mines' tiles**: the fields are drawn (`mineFields.ts`, so the
-  stream after them is the exe's), but which tiles each covers, and the mine
-  bit and mine texture the tile pass gives them, are #544's.
-- `[gap]` **The objects**, pigs and crates on the ground: #544.
 - `[gap]` **Opening a generated level**: the GENERATE menu and the level load
-  that would call `generateGround` are #545.
-- `[gap]` **The mirrored level** (CUSTOM LEVEL OPTIONS' MIRRORED row): the
-  boxes' copies and the mines' second field are not built; a code never sets
-  it. `terrain/gen-ground.md` § The mirrored level.
+  that would call `generateGround`, `largeObjects`, `dropPigs` and
+  `placeCrates` are #545.
+- `[gap]` **The mirrored level's ground** (CUSTOM LEVEL OPTIONS' MIRRORED
+  row): the boxes' copies and the mines' second field are not built; a code
+  never sets it. `terrain/gen-ground.md` § The mirrored level. The pigs'
+  mirror is built.
 - **Open in the reading**: the bytes the generator never writes — each
   vertex's baked light among them — are what the game's heap held
   (`terrain/gen-ground.md` § Reads before writes); here they are 0, as in the

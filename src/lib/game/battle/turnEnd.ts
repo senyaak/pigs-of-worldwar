@@ -47,6 +47,11 @@ export const endTurnBeat = (core: BattleCore, carry?: WalkAway): void => {
   } = core
   // Mode 13: the line holds nobody from here on (`terrain/boundary.md`).
   state.loco.heldAtLimit = false
+  // …and this turn ends through the pass, which finds a corpse a lost turn
+  // left lying and marks it (0x49772F, 0x49778A): it dies inside this beat
+  // like any other, which holds for it (`walkAwayBeat`; lib/game/corpses.ts,
+  // `mark`).
+  core.corpses.mark()
   // …and `Game::EndTurn` raises the turn clock's hold (0x4944B0): the clock
   // stands through the beat (lib/game/clockHold.ts).
   state.clockHold = ClockHold.Up
