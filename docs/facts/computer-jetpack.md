@@ -60,7 +60,8 @@ jetpack itself, its ride, its let-go and its canopy are the player's
   the crate's arm last took, `[ai+0x49C]` (0x449D90 has that arm as its one
   caller; [computer-walk.md](computer-walk.md) § A blow's walk and a crate's),
   and what the copy holds where no crate plan ran first is not read: the
-  controller's constructor does not clear it (0x441370..0x44142F).
+  controller's constructor does not clear it (0x441370..0x44142F). #1242,
+  after the read senyaak/pigs-disasm#926.
 - `[gap]` A plan about a crate, in a game of several players, runs the arm the
   same; what the executor's head does with a crate as the plan's target is
   not read (`ai/scorer-kind-2000.md` § What is still open;
