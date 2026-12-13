@@ -29,7 +29,8 @@
 // nearest by squared distance in tiles wins (0x47321f); the pig is sent to that
 // tile's centre and walks there, in its walk-to-a-target state, keeping the
 // state it was in (0x4732c4..0x473302). With nothing found at all the pig
-// DROWNS on the spot, and the turn is handed on if it was the acting one
+// is removed on the spot, no dying clip, its kind off the wrong tile
+// (lib/game/noShore.ts), and the turn is handed on if it was the acting one
 // (0x4731f5).
 //
 // Pure: pigs, a terrain query and a clock in, positions out.
@@ -38,6 +39,7 @@ import { FRAME_SECONDS, fromExeFrames } from './ballistics'
 import { BEAT_QUIET_FRAMES } from './aftermath'
 import { ANIM, SWIM_SPEED, TURN_SPEED, inWater, restingY } from './locomotion'
 import { isDead } from './health'
+import { noShoreDeath } from './noShore'
 import { WORLD_LIMIT } from './terrain'
 import { TILE_STEP } from '../formats/pmg'
 import type { TerrainQuery } from './terrain'
@@ -179,12 +181,11 @@ export function beginWalkAway(
   /** How many were in the water on the last step. */
   let wet = 0
 
-  /** Nowhere to swim to: the exe kills the pig outright (0x4731f5) rather than
-   * damaging it. Which of the dying clips its kind argument picks is not read,
-   * so this takes the ordinary one the rest of the engine plays. */
+  /** Nowhere to swim to: the exe removes the pig outright (0x4731F5) rather than
+   * damaging it — no dying clip, its kind off the wrong tile, nobody's kill
+   * (lib/game/noShore.ts). */
   const drown = (pig: Pig): void => {
-    pig.health = 0
-    world.emit({ kind: 'killed', pig: pig.id, drowned: true })
+    world.emit(noShoreDeath(world.query, pig))
   }
 
   const swim = (pig: Pig, target: { x: number; z: number }, delta: number): void => {
