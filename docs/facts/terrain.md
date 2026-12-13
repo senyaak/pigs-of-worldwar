@@ -40,10 +40,13 @@
   and takes nothing, as here, where the tick follows `isWater` (`inWater` in
   `lib/game/drowning.ts`). Spec `unit/swampWater.spec.ts`. `[exe]` The 216 are
   counted by `e2e/002/tiles.spec.ts`, above. `[measured]`
-- `[gap]` **The swamp's water level and its drawing are not read** ("Fitting
-  water." 0x451b20 seeds from type-11 vertices, `water/drawing.md`): its tiles
-  are not open water here, and a pig swims there at the ground's own height.
-  [senyaak/pigs-disasm#184](https://github.com/senyaak/pigs-disasm/issues/184)
+- `[exe]` **The swamp is drawn as any water is**: its all-translucent tiles
+  left out of the ground, its mixed ones cut, and the grid under the map
+  showing through — green on a map with any swamp ([water.md](water.md)).
+  `water/drawing.md` § The swamp is green.
+- `[gap]` **A pig swims the swamp at the ground's own height**: gameplay's
+  water level (`waterLevelGrid`) leaves type-11 tiles out. Swimming on the bed
+  is [#793](https://github.com/senyaak/pigs-of-worldwar/issues/793).
 - **A block's world position is its PLACE in the file, and a file row runs −z.**
   `parsePmg` mirrors the row once so every consumer keeps "vertices run +x with
   the column and +z with the row". Proof: 0 of 4096 cells disagree with

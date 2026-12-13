@@ -31,6 +31,7 @@ import type { MineGround } from '../mineGround'
 import type { MapProps } from '../props'
 import type { RemainsArt } from '../remains'
 import type { ShadowArt } from '../shadowArt'
+import type { WaterGrid } from '../waterGrid'
 import type { SceneHost } from '../scene'
 import type { SkyArt } from '../sky'
 import type { Squad } from '../squad'
@@ -101,6 +102,8 @@ export interface SceneCore {
   mineGround: MineGround
   /** The spots under every pig, pickup and projectile (three/shadowArt.ts). */
   shadowArt: ShadowArt
+  /** The water grid under the map (three/waterGrid.ts). */
+  waterGrid: WaterGrid
   remainsArt: RemainsArt
   decoyArt: DecoyArt
   mountArt: MountArt

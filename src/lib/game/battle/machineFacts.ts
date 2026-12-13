@@ -31,7 +31,7 @@ const MINE_BIT = 0x40
 
 /** What the battle clock's sum of steps may fall short of a whole hundredth
  * by in floating point (`state.clock`). */
-const CLOCK_SLACK = 1e-6
+export const CLOCK_SLACK = 1e-6
 
 /**
  * **Every building and ground vehicle as the computer reads it**: its body's
