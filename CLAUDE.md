@@ -65,8 +65,12 @@ answers everything ([docs/fleet/project.md](docs/fleet/project.md) § Sources). 
 questions, not decisions (the legend is in
 [docs/facts/](docs/facts/README.md)).
 
-**The mouse works every menu**, however faithful a keyboard-only screen would
-be ([docs/facts/menu.md](docs/facts/menu.md)).
+**Until rc1 the menus are keyboard and pad, as the exe's are** (it ships
+`nomouse.com`): no new mouse work, and no question of how the mouse should do
+something. The pointer already written stays in the code switched off, the
+way a written fix does, and comes back as a mod after rc1 (the owner,
+2026-12-13; [docs/roadmap.md](docs/roadmap.md)). This overrides the mouse line
+of `.claude/rules/code.md` here.
 
 ## Traps worth knowing before touching the code
 

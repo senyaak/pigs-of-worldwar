@@ -28,7 +28,7 @@ are in [../history/](../history/README.md): a number without its argument gets
 remake's "differences from the original" turned out to be a crooked reading of
 the exe rather than a choice. Before building on one, re-read the address it
 cites; if it cites none, the reading is the first job. The genuine exceptions
-are play's own rulings, such as the mouse working every menu.
+are play's own rulings.
 
 A new statement cites its source: a disasm path and an exe address for
 `[exe]`, the script for `[measured]`, play's own words for `[play]`. Bare paths
