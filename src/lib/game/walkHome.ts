@@ -46,9 +46,10 @@ import type { Pig } from './game'
 import { isDead, woundBand } from './health'
 import { ANIM, createLocomotion, heightWord, inWater, restingY, swimClip, updateLocomotion } from './locomotion'
 import type { Intent, LocomotionState } from './locomotion'
+import { probeAccepts } from './homeProbe'
 import { noShoreDeath } from './noShore'
 import { withPigs } from './obstacles'
-import type { Obstruction } from './obstacles'
+import type { ObstacleField, Obstruction } from './obstacles'
 import { THROWN_LIMIT, WATER_TYPES, WORLD_LIMIT, clampToWorld } from './terrain'
 import type { TerrainQuery } from './terrain'
 import type { Tumbles } from './tumble'
@@ -235,8 +236,9 @@ export interface WalkHome {
 export function createWalkHome(world: {
   pigs: () => Pig[]
   query: TerrainQuery
-  /** The map's objects: what a pig cannot walk through, and a target must be clear of. */
-  obstacles: Obstruction
+  /** The map's objects: what a pig cannot walk through, and, as the boxes still in the
+   * world, what the search's probe meets (lib/game/homeProbe.ts). */
+  obstacles: Obstruction & Pick<ObstacleField, 'live'>
   training: boolean
   /** A pig inside a mount is riding, states 3 and 4 (0x46CE70): not out at all. */
   riding: (pig: Pig) => boolean
@@ -330,15 +332,18 @@ export function createWalkHome(world: {
     world.emit(noShoreDeath(query, pig))
   }
 
-  /** The search: `accepts` is 0x478B80, a pig's body clear of the map's objects and
-   * every other pig; the landscape it may touch. */
+  /** The search: `accepts` is the probe 0x478B80, a box 256 by the pig's height by 256
+   * on the tile's ground, clear of every prop and pig the sweep reaches from where the
+   * pig is filed; the landscape it may touch (lib/game/homeProbe.ts). */
   const setOff = (pig: Pig, record: Out): void => {
-    const clear = withPigs(world.obstacles, others(pig))
+    const filed = cells.get(pig.id) ?? { x: pig.position.x, z: pig.position.z }
+    const boxes = world.obstacles.live()
+    const bodies = others(pig)
     const target = homeFrom(
       query,
       pig.position.x,
       pig.position.z,
-      (x, z) => !clear.blocks(x, z, query.height(x, z), 0),
+      (x, z) => probeAccepts({ x, z }, query.height(x, z), filed, boxes, bodies),
       world.training && !swimClip(world.worn(pig))
     )
     if (target === null) {
