@@ -5,7 +5,7 @@
 // (effect 0x46, the grenade's row 0) and FIVE projectiles of id 421,
 // kind 33, at full charge — four pitched 0x3E8 with yaws a quarter turn
 // apart, one dead vertical — each an ordinary timed grenade of its own row:
-// fifteen points over 1300, bursting as effect 0x47 (row 6). The camera
+// fifteen points over 1024, bursting as effect 0x47 (row 6). The camera
 // re-seats on the vertical one, which is why it is pushed FIRST.
 
 import { test, expect } from '@playwright/test'
@@ -68,13 +68,17 @@ function field(): {
   }
 }
 
-test('the bomblet row is the read: id 421, kind 33, fifteen over 1300', { tag: '@nodata' }, () => {
+test('the bomblet row is the read: id 421, kind 33, fifteen over 1024', { tag: '@nodata' }, () => {
   const row = lobOf(BOMBLET)!
   expect(row.id).toBe(421)
   expect(row.kind).toBe(33)
   expect(row.speed).toBe(250)
   expect(row.damage).toBe(1920)
-  expect(row.blast).toBe(1300)
+  // exe: weapons/cluster.md § The bomblet, row 0x4C2030 + 33·40 — +0x04 the
+  // range 1024 (0x4C255C), +0x08 the force 1300 (0x4C2560). The row once
+  // carried the force in both.
+  expect(row.blast).toBe(1024)
+  expect(row.force).toBe(1300)
   expect(row.effect).toBe(0x47)
 })
 
