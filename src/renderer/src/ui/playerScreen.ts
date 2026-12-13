@@ -1210,12 +1210,9 @@ export function initPlayerScreen(handlers: {
       ])
     }
     // The counts: how many battles, how many kills, with the board's own wider
-    // gap between the pairs — **TWO pairs, which is what the original's board
-    // carries**. A third was added here for the deaths the remake counts, and
-    // play threw it out: "третья иконка не нужна — только сколько битв и
-    // сколько убил врагов". It was also what pushed this line past the board's
-    // own 200 px, which is the crowding play saw. The count itself stays on
-    // the roster (lib/game/roster.ts); nothing draws it now.
+    // gap between the pairs — the TWO counts the original prints, the slot's
+    // missions and score behind the `battle` and `kills` icons
+    // (`frontend/player-screen.md` § The BOARD's words, 0x428A59..0x428A8B).
     boardLine(context, sprites, font, rows.counts, [
       { icon: 'battle' },
       { text: String(pig.missions), after: gap + layout.board.spread },

@@ -124,17 +124,18 @@ export function gridMarks(objects: readonly MapObject[], loose: ReadonlySet<MapO
 }
 
 /**
- * **HIDE's decoys on the grid** — each a breakable the constructor built
- * during the battle, which the switch sends to 0x461DE4 like the rest of the
- * scenery, at the box its kind is built with rather than any record's
- * (`ai/path-search.md` § The other pigs; `objects/breakable-box.md`).
+ * **The breakables built during the battle, on the grid** — HIDE's decoys and
+ * a dead pig's boots, each made by the constructor 0x48D000, which the switch
+ * sends to 0x461DE4 like the rest of the scenery, at the box its kind is built
+ * with rather than any record's (`ai/path-search.md` § The other pigs;
+ * `objects/breakable-box.md`): the boots, kind 1, a ring of 1.4 × 64.
  */
-export function decoyMarks(decoys: readonly Pick<Decoy, 'model' | 'x' | 'z'>[]): GridMark[] {
-  return decoys.map((decoy) => ({
+export function builtMarks(pieces: readonly Pick<Decoy, 'model' | 'x' | 'z'>[]): GridMark[] {
+  return pieces.map((piece) => ({
     kind: 'ring',
-    x: Math.trunc(decoy.x) + GRID_OFFSET,
-    z: Math.trunc(decoy.z) + GRID_OFFSET,
-    radius: sceneryRadius(...builtHalves(decoy.model))
+    x: Math.trunc(piece.x) + GRID_OFFSET,
+    z: Math.trunc(piece.z) + GRID_OFFSET,
+    radius: sceneryRadius(...builtHalves(piece.model))
   }))
 }
 

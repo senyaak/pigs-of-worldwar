@@ -621,7 +621,7 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations]: Parameters<
     // holds those slots today.
     const shown = (pig: FoughtPig): Pig => ({
       name: pig.name, identity: pig.identity, rank: pig.rank,
-      missions: 0, score: 0, fell: -1, deaths: 0, rotations: freshRotations()
+      missions: 0, score: 0, fell: -1, rotations: freshRotations()
     })
     const bench = save.squad.filter((pig) => !replaySquad.some((one) => one.name === pig.name))
     const squad = [...replaySquad, ...bench].slice(0, SQUAD_SIZE).map(shown)

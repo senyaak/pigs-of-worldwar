@@ -433,14 +433,11 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * at 100/100** right at the charge's own decrement (0x47be0f) — index 67
    * of `Audio/sfxday.srl` is **P_HEAL**, "the heal SKILL, done by hand".
    *
-   * **The SECOND is the remake's, and this comment used to claim otherwise.**
-   * 0x47c6f0 is not in the heal arm at all (0x47B894..0x47BF48): it is eight
-   * bytes past the PICK POCKET arm's "Your arms don't reach that far..."
-   * (0x47c6c8 → the bar at 0x47c6cd → `push 79` → `Sound::Play`), and the
-   * heal arm's only `Sound::Play` is the P_HEAL above. A refused heal is
-   * SILENT in the original. The P_OWW is borrowed from the neighbour and
-   * kept — a press that does nothing must say something — and it is
-   * `[deliberate]` in CLAUDE.md beside the line the bar now prints.
+   * The SECOND is the arm's too: both of its failure exits jump into the
+   * piece it shares with PICK POCKET, which plays index **0x4F** — 79 of
+   * `Audio/sfxday.srl`, **P_OWW** — at the healer (nobody chosen 0x47C6D2,
+   * the one chosen unhurt and clean 0x47C6DC) and prints nothing
+   * (`weapons/healing-hands.md` § The arm 0x47B894).
    */
   healHands: { sound: 'P_HEAL', volume: 100, pitch: 100 },
   healRefused: { sound: 'P_OWW', volume: 100, pitch: 100 },
