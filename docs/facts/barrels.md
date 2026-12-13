@@ -57,7 +57,7 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   (`objects/barrels.md` § The round, 0x43EB70 at 0x47B7D2). A vehicle's three
   arms take both the heading and the elevation from the barrel's matrix times
   (4096, 0, 0): the hull's 3×3, which its lean writes
-  ([vehicles.md](vehicles.md) § The hull leans with the ground), times the
+  ([vehicles/set-down-and-lean.md](vehicles/set-down-and-lean.md) § The hull leans with the ground), times the
   barrel's tilt (attach 0x43E7B0). The elevation is the arctangent of that
   line's height over its level part, the heading the level part's own. So a
   hull pitched nose-up by p fires a barrel at e at e + p along the hull; one
@@ -75,7 +75,7 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   3×3 times the row (0x43E7B0), and the tip is down the barrel's own matrix,
   the hull's 3×3 times the tilt (0x43EAF6), times (tip, 0, 0); both hand the
   3×3 to the multiply as it is stored (0x43E916, 0x43ED2C), not transposed
-  the way the drive's step does ([vehicles.md](vehicles.md) § How fast it
+  the way the drive's step does ([vehicles/drive.md](vehicles/drive.md) § How fast it
   drives). So the tip goes through the hull's whole rotation, yaw and lean,
   the same as the round's way out above (`lib/game/barrel.ts` `barrelTip`;
   the exe's whole-number cuts are not kept). A tank's tip is inside its own
