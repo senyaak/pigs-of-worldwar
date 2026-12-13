@@ -39,7 +39,7 @@ import {
   updateLocomotion
 } from '../src/lib/game/locomotion'
 import type { Intent, LocomotionState } from '../src/lib/game/locomotion'
-import { WALK_REQUEST, lookAhead, walkBackSpeed, walkSpeed } from '../src/lib/game/movement'
+import { WALK_REQUEST, walkBackSpeed, walkSpeed } from '../src/lib/game/movement'
 import { createAnim } from '../src/lib/game/anim'
 import { Effort } from '../src/lib/game/exertion'
 import { Game } from '../src/lib/game/game'
@@ -49,6 +49,8 @@ import { FRAME_SECONDS, RESTITUTION_FREE, fromExeFrames } from '../src/lib/game/
 import { EJECT_FRAMES } from '../src/lib/game/wedge'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
+import type { Obstruction } from '../src/lib/game/obstacles'
+import { toExeY } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 
@@ -106,23 +108,71 @@ test('walking is kinematic: pinned to the ground, straight, at walking speed', {
   expect(s.clip).toBe(ANIM.RUN)
 })
 
-test('walking DOWNHILL is kinematic too — a grade is not a cliff', { tag: '@nodata' }, () => {
-  // The same 26.6° hillside, walked down instead of up. Play reported the
-  // descent as a stutter — "иду - падаю - иду - падаю" — because the fall
-  // look-ahead was a SLOPE test at 13° and half of every map is steeper. A
-  // hill is walked down pinned to the ground; only a face steeper than the
-  // feet can follow (lib/game/movement.ts, FACE_PROBE) is fallen off.
-  const hill = terrain((_x, z) => Math.max(0, z) * 0.5)
+/** Ground falling `degrees` toward −z (rising along +z), held inside what a
+ * vertex's 16 bits can carry. */
+const hillOf = (degrees: number): TerrainQuery => {
+  const grade = Math.tan((degrees * Math.PI) / 180)
+  return terrain((_x, z) => Math.max(-30000, Math.min(30000, z * grade)))
+}
+
+/**
+ * An object's top at `top` (game Y-down) under every spot up to z = `edge`, and
+ * nothing past it: the deck of a bridge, a roof, a crate's top
+ * (lib/game/obstacles.ts answers the same `standOn`).
+ */
+const deckTo = (top: number, edge: number): Obstruction => ({
+  ...NO_OBSTACLES,
+  standOn: (_x, z) => (z <= edge ? top : null)
+})
+
+/** Walk `state` forward over `query` and `deck` a frame at a time, until it is
+ * in the air or `frames` are up. */
+function walkOn(state: LocomotionState, query: TerrainQuery, deck: Obstruction, frames: number): void {
+  for (let i = 0; i < frames && state.airborne === null; i++) {
+    updateLocomotion(state, query, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS, deck)
+  }
+}
+
+// R1 (#647): a hill at any grade is walked down on the feet.
+test('R1 #647: down a hill at 20° or 80° the pig stays on its feet, on the ground under it, every step', { tag: '@nodata' }, () => {
   const south = Math.PI
-  const s = createLocomotion(hill, 0, 2000, south)
-  run(s, hill, { walk: 1 }, 1)
-  expect(s.z).toBeCloseTo(2000 - WALK_SPEED, 0)
-  expect(s.x).toBeCloseTo(0)
-  expect(s.y).toBeCloseTo(hill.height(s.x, s.z))
-  // Never airborne, never landing: the whole way down is a walk.
-  expect(s.airborne).toBeNull()
-  expect(s.getUp).toBe(0)
-  expect(s.clip).toBe(ANIM.RUN)
+  for (const degrees of [20, 80]) {
+    const hill = hillOf(degrees)
+    const s = createLocomotion(hill, 0, 2000, south)
+    for (let frame = 0; frame < 25; frame++) {
+      updateLocomotion(s, hill, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
+      // exe: movement/walk-off.md, 0x478B80 — the probe passes the landscape at
+      // any slope; 0x46B511 — y = GetGroundY, the ground under the centre + 160:
+      // the feet on the ground under the centre, every step.
+      expect(s.airborne, `${degrees}°, frame ${frame}`).toBeNull()
+      expect(s.y, `${degrees}°, frame ${frame}`).toBeCloseTo(hill.height(s.x, s.z), 6)
+    }
+    expect(s.z, `${degrees}°: a second of walking`).toBeCloseTo(2000 - WALK_SPEED, 0)
+    expect(s.getUp).toBe(0)
+    expect(s.clip).toBe(ANIM.RUN)
+  }
+})
+
+// R2 (#647): a cliff face of the ground is walked down in one step.
+test('R2 #647: off a cliff of the ground the pig is at its foot in the same frame, 504 down, not hurt', { tag: '@nodata' }, () => {
+  // A face 2482 high across the tile north of z = 512: one grunt's step of 52
+  // over its lip goes 252 down, 504 in the exe's units (the ground's own height
+  // space is the exe's halved, lib/game/terrain.ts `fromExeY`) — the deepest
+  // single step the shipped maps hold, ARTGUN's (movement/walk-off.md § Measured).
+  const cliff = terrain((_x, z) => (z <= 512 ? 2482 : 0))
+  const lip = createLocomotion(cliff, 0, 512, NORTH)
+  expect(lip.y, 'on the top').toBeCloseTo(-2482, 6)
+  updateLocomotion(lip, cliff, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS)
+  // exe: movement/walk-off.md, 0x46B52C — y written from GetGroundY in the same
+  // frame, however far down; nothing in the probe arm tests the drop (0x46B57F).
+  expect(lip.airborne, 'never in the air').toBeNull()
+  expect(lip.z).toBeCloseTo(512 + WALK_SPEED * FRAME_SECONDS, 6)
+  expect(lip.y, 'at the ground under it').toBeCloseTo(cliff.height(lip.x, lip.z), 6)
+  expect(toExeY(lip.y + 2482), 'down in one step, the exe units').toBeCloseTo(504, 0)
+  // …and never hurt: no landing for the fall damage to charge (lib/game/falling.ts
+  // reads `impact`).
+  expect(lip.impact).toBeNull()
+  expect(lip.getUp).toBe(0)
 })
 
 // R1 (#388): the exe's own numbers, spelled out rather than recomputed from
@@ -156,23 +206,16 @@ test('the walking speeds are the exe’s: 52 units a frame, half that back', { t
 
 // R2 (#388): what hangs off the stride is taken off the exe's own step, with
 // no scaled copy of it anywhere.
-test('what hangs off the stride is the exe’s step: look-ahead, running jump, fall', { tag: '@nodata' }, () => {
-  // exe: movement/step.md, steps 1 and 6 (0x478e12..0x478e69, 0x47956f) — the
-  // ground is tested one `nDist` on, and `nDist` is 64 × grant / 16
-  // (movement/walk-speed.md, 0x46ad0d): a grunt's 13 is 52, a 14 is 56, a 15 is 60
-  // (R1, #348; the grants are skills/class-records.md's)
-  expect(lookAhead(13)).toBeCloseTo(52, 6)
-  expect(lookAhead(14)).toBeCloseTo(56, 6)
-  expect(lookAhead(15)).toBeCloseTo(60, 6)
+test('what hangs off the stride is the exe’s step: running jump, fall', { tag: '@nodata' }, () => {
   const flat = terrain(() => 0)
   const runUp = createLocomotion(flat, 0, 0, NORTH)
   updateLocomotion(runUp, flat, { walk: 1, turn: 0, jump: true }, FRAME_SECONDS)
   // exe: movement/jump.md, 0x46c1e7 — |nDist| / 2 + 0x30: 26 + 48 = 74 a frame straight up
   expect(-runUp.airborne!.vy * FRAME_SECONDS).toBeCloseTo(74, 6)
-  const cliff = terrain((_x, z) => (z > 512 ? -4000 : 0))
-  const over = createLocomotion(cliff, 0, 400, NORTH)
-  run(over, cliff, { walk: 1 }, 2, (t) => t.airborne !== null)
-  // exe: movement/step.md, 0x46b8e6 — off a ledge at |nDist| * 3 / 2: 52 * 1.5 = 78 a frame
+  const deck = deckTo(-400, 512)
+  const over = createLocomotion(flat, 0, 500, NORTH, { y: -400, obstruction: deck })
+  walkOn(over, flat, deck, 2)
+  // exe: movement/walk-off.md, 0x46B945..0x46B959 — off an object at |nDist| * 3 / 2: 52 * 1.5 = 78 a frame
   expect(over.airborne!.vz * FRAME_SECONDS).toBeCloseTo(78, 6)
 })
 
@@ -849,16 +892,83 @@ test('no jump out of a wall — the ladder is closed', { tag: '@nodata' }, () =>
   expect(s.airborne).toBeNull()
 })
 
-test('walking off a drop keeps 1.5x the walking speed and hands over to ballistics', { tag: '@nodata' }, () => {
-  const cliff = terrain((_x, z) => (z > 512 ? -4000 : 0))
-  const s = createLocomotion(cliff, 0, 400, NORTH)
-  run(s, cliff, { walk: 1 }, 2, (t) => t.airborne !== null)
+// R3 (#647): the walk's one fall is walking off an object.
+test('R3 #647: off a deck more than 32 over the ground the pig leaves level at 1.5x its step and falls', { tag: '@nodata' }, () => {
+  const flat = terrain(() => 0)
+  const deck = deckTo(-400, 512)
+  const s = createLocomotion(flat, 0, 500, NORTH, { y: -400, obstruction: deck })
+  walkOn(s, flat, deck, 2)
+  // exe: movement/walk-off.md, 0x4795B2 — the moved box 32 lower meets nothing:
+  // TryMove's 2; 0x46B8E6..0x46B974 — pitch 0, the facing's bearing, speed
+  // |step| × 3 / 2, StartFalling, the speed zeroed so no jump push follows.
   expect(s.airborne).not.toBeNull()
-  expect(s.airborne!.ejected ?? false).toBe(false)
+  expect(s.airborne!.vy, 'level').toBe(0)
+  expect(s.airborne!.vx).toBeCloseTo(0, 6)
   expect(s.airborne!.vz).toBeCloseTo(WALK_SPEED * 1.5)
+  expect(s.airborne!.pushIn, 'no jump push (0x46B96E)').toBeNull()
+  expect(s.airborne!.ejected ?? false).toBe(false)
+  expect(s.airborne!.hurled ?? false, 'a plain fall, not a throw').toBe(false)
   expect(s.clip).toBe(ANIM.JUMP_MIDDLE)
+  // …backing off it, the bearing is the facing less half a turn (0x46B8E6..) at
+  // 1.5 × the backward step.
+  const back = createLocomotion(flat, 0, 500, Math.PI, { y: -400, obstruction: deck })
+  for (let i = 0; i < 3 && back.airborne === null; i++) {
+    updateLocomotion(back, flat, { walk: -1, turn: 0, jump: false }, FRAME_SECONDS, deck)
+  }
+  expect(back.airborne).not.toBeNull()
+  expect(back.airborne!.vz).toBeCloseTo(WALK_BACK_SPEED * 1.5)
 })
 
+test('R3 #647: off a deck with the ground within 32 under a corner of the box, the pig steps down, not off', { tag: '@nodata' }, () => {
+  // A deck 10 over flat ground: the box 32 lower meets the ground under all four
+  // corners. exe: movement/walk-off.md, 0x4795BC — the landscape alone met: y =
+  // GetGroundY (0x479612), return 3 — on the ground under the centre, no fall.
+  const flat = terrain(() => 0)
+  const low = deckTo(-10, 512)
+  const s = createLocomotion(flat, 0, 500, NORTH, { y: -10, obstruction: low })
+  walkOn(s, flat, low, 1)
+  expect(s.airborne).toBeNull()
+  expect(s.z).toBeGreaterThan(512)
+  expect(s.y).toBeCloseTo(0, 6)
+
+  // The end of a pier over rising ground: the deck 400 up to z = 600, the
+  // ground climbing to 400 at z = 512. One step takes the centre to 612, where
+  // the ground is 78 under the deck — but the box's two trailing corners stand
+  // at 532, where it is under 32 (exe units) below. exe: 0x47956F — it is the
+  // four bottom corners that are asked, not the centre.
+  const bank = (rise: number): TerrainQuery => terrain((_x, z) => (z <= 512 ? rise : 0))
+  const held = bank(400)
+  const pier = deckTo(-400, 600)
+  const onPier = createLocomotion(held, 0, 560, NORTH, { y: -400, obstruction: pier })
+  walkOn(onPier, held, pier, 1)
+  expect(onPier.airborne, 'a trailing corner over ground within 32').toBeNull()
+  expect(onPier.y, 'on the ground under its centre').toBeCloseTo(held.height(onPier.x, onPier.z), 6)
+  // …and with the bank 20 lower, the trailing corners are 34 over it too: off.
+  const lower = bank(380)
+  const offPier = createLocomotion(lower, 0, 560, NORTH, { y: -400, obstruction: pier })
+  walkOn(offPier, lower, pier, 1)
+  expect(offPier.airborne, 'every corner over ground more than 32 down').not.toBeNull()
+})
+
+test('R3 #647: past 25 frames in the air a walk-off fall becomes a flying, hurtable one', { tag: '@nodata' }, () => {
+  const flat = terrain(() => 0)
+  const fallFrom = (top: number): NonNullable<LocomotionState['impact']> => {
+    const deck = deckTo(top, 512)
+    const s = createLocomotion(flat, 0, 500, NORTH, { y: top, obstruction: deck })
+    walkOn(s, flat, deck, 2)
+    expect(s.airborne).not.toBeNull()
+    for (let i = 0; i < 400 && s.impact === null; i++) {
+      updateLocomotion(s, flat, { walk: 0, turn: 0, jump: false }, FRAME_SECONDS, deck)
+    }
+    expect(s.impact).not.toBeNull()
+    return s.impact!
+  }
+  // exe: movement/walk-off.md, 0x46E95D..0x46E992 (movement/falling.md) — past
+  // 25 frames in the air the plain fall's flag becomes the flying one, which the
+  // landing can hurt; under that it lands as a plain fall, `Pig::Land`.
+  expect(fallFrom(-400).flying, 'off a deck 400 up').toBe(false)
+  expect(fallFrom(-3000).flying, 'off a roof 3000 up').toBe(true)
+})
 
 test('a wound slows the stride and swaps the run cycle - the exe bands', { tag: '@nodata' }, () => {
   // Read 2026-08-24: Pig::Walk scales the forward step by absolute health

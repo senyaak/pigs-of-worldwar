@@ -31,7 +31,8 @@ import {
   groundMaterial
 } from './ballistics'
 import type { Bounciness } from './ballistics'
-import { FALL_SPEED_FACTOR, STEP_DOWN, WALK_BACK_REQUEST, WALK_REQUEST, step, walkBackSpeed, walkSpeed } from './movement'
+import { FALL_SPEED_FACTOR, WALK_BACK_REQUEST, WALK_REQUEST, step, walkBackSpeed, walkSpeed } from './movement'
+import { groundWithin } from './nothingUnder'
 import { MODEL_SCALE } from './scale'
 import { WORLD_LIMIT, clampToWorld, fromExeY, toExeY } from './terrain'
 import { BODY_OVER_FEET } from './aiGround'
@@ -1296,31 +1297,29 @@ function ground(
     // direction (0x46adfe, 0x46ae2c, 0x46ae44, 0x46af18).
     state.effort = swimming || wallSlot ? Effort.Hard : intent.walk > 0 ? Effort.Forward : Effort.Back
     // Straight ahead, as the original walks. Only the world edge and the
-    // step-up envelope refuse; a big enough drop turns the step into a
-    // fall; a wall is entered as far as the envelope reaches and scraped
-    // along past that, while the wedge counter runs toward the throw.
-    // A walkway is what the landscape's own look-ahead cannot see, both ways
-    // round — `step`'s `supported` handles the drop that is not there, and the
-    // branch below the one that is.
+    // step-up envelope refuse; no drop of the GROUND ends a step — a hill at
+    // any grade and a cliff face are walked down, the pig put on the ground
+    // under it in the same frame (`movement/walk-off.md`, 0x478B80, 0x46B511);
+    // a wall is entered as far as the envelope reaches and scraped along past
+    // that, while the wedge counter runs toward the throw.
     const holds = (x: number, z: number): boolean =>
       obstruction.standOn(x, z, footY, WALL_CLIMB) !== null
     // The slot's step is what `UpdateMovement` hands `TryMove` (0x46b26b), unscaled.
     const dist = wallSlot ? fromExeSpeed(slotStep) * delta : speed * delta * intent.walk
-    const move = step(query, state.x, state.z, state.heading, dist, state.walkGrant, holds, state.heldAtLimit)
-    // …and walking OFF a walkway is a fall the landscape cannot see either:
-    // over the far end of CAMP's bridge the ground below reads level all the
-    // way, so the pig snapped 650 units down into the water without ever
-    // leaving its feet.
-    let outcome = move.outcome
-    if (
+    const move = step(state.x, state.z, state.heading, dist, state.heldAtLimit)
+    // **The walk's one fall is walking OFF an object**: `TryMove` returning 2
+    // (0x4795B2), which a pig standing on something reaches with its feet up.
+    // The box moved to the candidate and put 32 lower meets nothing — no ground
+    // under any of its four bottom corners within 32 (0x47956F), and no object
+    // (lib/game/nothingUnder.ts). Over the far end of CAMP's bridge the ground
+    // below reads level all the way, so without this the pig snapped 650 units
+    // down into the water without ever leaving its feet.
+    const falling =
       onWalkway &&
-      outcome === 'moved' &&
+      move.outcome === 'moved' &&
       !holds(move.x, move.z) &&
-      restingY(query, move.x, move.z) - footY > STEP_DOWN
-    ) {
-      outcome = 'falling'
-    }
-    if (outcome === 'falling') {
+      !groundWithin((x, z) => query.height(x, z), move.x, move.z, footY)
+    if (falling) {
       state.x = move.x
       state.z = move.z
       state.airborne = {
@@ -1333,7 +1332,7 @@ function ground(
       state.clip = ANIM.JUMP_MIDDLE
       return
     }
-    if (outcome === 'moved') {
+    if (move.outcome === 'moved') {
       // Held at the base by the wall envelope, which is the remake's stand-in
       // for the pig the exe lets one step into the face (`WALL_CLIMB`) — so the
       // refusal IS that pig, already in the wall and pressing up it. An OBJECT
