@@ -401,22 +401,17 @@ export type BattleEvent =
    * `weapons/fire/throw-sounds.md`; lib/game/pressVoice.ts). `at` is the pig. */
   | { kind: 'sniffed'; pig: PigId; at: Point }
   /**
-   * …and a press with nothing to lay on. `reason` is which of the two: no
-   * body in the cone at all, or the nearest one already at its ceiling
-   * (lib/game/healing.ts) — the split the bar's line needs, and the same
-   * shape `stealFailed` already carries.
+   * …and a press with nothing to lay on: no body in the cone at all, or the
+   * nearest one at its ceiling with no status on it (lib/game/healing.ts).
    *
-   * **The exe says NOTHING here, by either road.** The skill-52 arm
-   * (0x47B894..0x47BF48) reaches the screen with no string and no sound on
-   * its failure exits: its one `Sound::Play` is P_HEAL on the SUCCESS path
-   * (0x47be11) and its one `.data` reference is a developer `printf`. The
-   * P_OWW this event plays and the line it prints are both the remake's
-   * (CLAUDE.md, `[deliberate]`), borrowed from the PICK POCKET arm next
-   * door, whose refusals do print and do complain (0x47c6cd / 0x47c6f0 —
-   * an address an earlier pass in this repo mis-filed as the heal's).
-   * `at` is the healer.
+   * The pig only says "oww": both of the skill-52 arm's failure exits play
+   * sound 0x4F, P_OWW, at the healer — nobody chosen 0x47C6D2, the one
+   * chosen unhurt and clean 0x47C6DC — and print no line
+   * (`weapons/healing-hands.md` § The arm 0x47B894). The two exits do the
+   * same thing, so the event does not say which was taken. `at` is the
+   * healer.
    */
-  | { kind: 'healFailed'; pig: PigId; at: Point; reason: 'nobody' | 'full' }
+  | { kind: 'healFailed'; pig: PigId; at: Point }
   /** …or had no room for: "THIS LITTLE PIG ALREADY HAS TOO MANY TOYS". */
   | { kind: 'refused'; skill: number | null; amount: number; pig: PigId }
   /**
