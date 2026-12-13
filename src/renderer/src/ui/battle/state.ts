@@ -97,6 +97,10 @@ export interface UiState {
   /** The engine's verdict, once it has given one. The LEAVE button before
    * that is an ABORT — the player walking out, not an outcome. */
   verdict: Extract<BattleExit, 'won' | 'lost'> | null
+  /** Whether the battle ENDED ITSELF — the game-over test's answer at a
+   * handover, not the pause menu's ABORT, which leaves a verdict too: the
+   * pages after a skirmish tell the two apart (lib/game/battleResults.ts). */
+  endedItself: boolean
   /** Side 0's dead, as roster slots in the order they went down — collected
    * off the bus's own `killed` and handed out with the verdict, because the
    * campaign's fall marks are exactly this list (lib/game/roster.ts). */
@@ -131,6 +135,7 @@ export const createUiState = (): UiState => ({
   paused: false,
   pause: null,
   verdict: null,
+  endedItself: false,
   fallen: [],
   points: [],
   lastScreen: null
