@@ -6,7 +6,8 @@ import { originY } from '../body'
 import { standsWounded } from '../exertion'
 import type { Pig } from '../game'
 import { isDead } from '../health'
-import { standAbout } from '../idleCycle'
+import { pickNow, standAbout } from '../idleCycle'
+import type { IdleCycleWorld } from '../idleCycle'
 import { isHero } from '../idlePick'
 import type { IdleFacts } from '../idlePick'
 import { ANIM, inWater } from '../locomotion'
@@ -14,6 +15,7 @@ import { SKILL } from '../skills'
 import { weaponOf } from '../weapons'
 import type { Weapon } from '../weapons'
 import type { BattleCore } from './core'
+import { flinchCalm, flinchStand } from './flinch'
 
 /** One of the exe's `rand()`s, 0..0x7FFF, off the battle's own stream. */
 const rollOf =
@@ -35,6 +37,8 @@ const idleFacts = (core: BattleCore, pig: Pig, acting: Pig): IdleFacts => {
     // mull, where the exe's AI has no plan yet (`[ai+0x10C]` clear, 0x4415AD).
     thinking: pig === acting && core.computerTurn() && core.actuator.idle(),
     aiming: holding !== null && weapon.aims,
+    flinching: core.flinch.flinching(pig),
+    boxed: core.cowerBox.boxed(pig),
     inHand: weapon.model !== 0,
     afflicted: core.afflicted(pig),
     wounded: standsWounded(pig),
@@ -43,23 +47,32 @@ const idleFacts = (core: BattleCore, pig: Pig, acting: Pig): IdleFacts => {
   }
 }
 
-/** One frame of a pig standing about, the bush's sneeze announced. */
+/** What the idle cycle needs: the clips, the battle's rolls, and the bush's
+ * sneeze announced. */
+const cycleOf = (core: BattleCore): IdleCycleWorld => ({
+  anim: core.anim,
+  clips: core.clips,
+  roll: rollOf(core),
+  sneezed: (one) =>
+    core.emit({
+      kind: 'bushSneezed',
+      pig: one.id,
+      at: { x: one.position.x, y: originY(one.position.y, one.body), z: one.position.z }
+    })
+})
+
+/** One frame of a pig standing about. */
 const idle = (core: BattleCore, pig: Pig, acting: Pig): void =>
-  standAbout(
-    {
-      anim: core.anim,
-      clips: core.clips,
-      roll: rollOf(core),
-      sneezed: (one) =>
-        core.emit({
-          kind: 'bushSneezed',
-          pig: one.id,
-          at: { x: one.position.x, y: originY(one.position.y, one.body), z: one.position.z }
-        })
-    },
-    pig,
-    idleFacts(core, pig, acting)
-  )
+  standAbout(cycleOf(core), pig, idleFacts(core, pig, acting))
+
+/** One frame of a bystander the acting pig has come near — true when the
+ * flinch took it (lib/game/flinch.ts). A pig inside a building or a vehicle
+ * is in states 3 and 4, whose arm is not the standing one (0x46E112). */
+const flinch = (core: BattleCore, pig: Pig, acting: Pig): boolean => {
+  if (core.indoors.inside(pig) !== null) return false
+  const pick = (one: Pig): void => pickNow(cycleOf(core), one, idleFacts(core, one, acting))
+  return core.flinch.stand(flinchStand(core, pick, rollOf(core)), pig, acting)
+}
 
 /** START OF TURN: the pig stands; true while the beat has the frame. */
 export const startingBeat = (core: BattleCore, acting: Pig): boolean => {
@@ -80,6 +93,9 @@ export const startingBeat = (core: BattleCore, acting: Pig): boolean => {
 /** Everybody not being driven, dressed for where they are. */
 export const dressBystanders = (core: BattleCore, acting: Pig): void => {
   const { query, anim, tumbles, walkHome, madRun, everyone } = core
+  // The acting pig's flinch raiser, which its own update runs every frame
+  // (0x46D54B, lib/game/flinch.ts).
+  core.flinch.raise(acting, flinchCalm(core))
   for (const pig of everyone()) {
     if (pig === acting) continue
     // A body that has fallen stays fallen: its dying clip was played once
@@ -102,6 +118,13 @@ export const dressBystanders = (core: BattleCore, acting: Pig): void => {
     // (lib/game/reaction.ts); nobody here is being driven, and only a driven
     // pig's gait replaces one.
     if (anim.animating(pig)) continue
+    // A pig the acting pig has come near turns to it and mutters or cowers:
+    // the flinch is the standing arm's first branch, ahead of the ground
+    // under it (0x46EE8C before 0x46F268, `anim/standing-arm.md`).
+    if (flinch(core, pig, acting)) {
+      anim.overlay(pig, -1, 0)
+      continue
+    }
     // A bystander IN THE WATER swims instead of standing on it: a blast
     // threw it there this turn, and this loop used to stamp the stand back
     // on every frame until the end-of-turn beat (play: "он сначала стоит

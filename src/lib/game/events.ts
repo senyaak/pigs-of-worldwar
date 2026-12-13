@@ -399,6 +399,11 @@ export type BattleEvent =
    * clip and whatever the skill's own arm then finds (lib/game/pressMutter.ts).
    * `at` is the pig. */
   | { kind: 'muttered'; pig: PigId; at: Point }
+  /** A pig of the acting pig's own side, facing it close by, mutters as its
+   * clip 0x36 starts: `Pig::React(9)`, one time in eight, sound 0x4E
+   * (0x47264A..0x472699, `anim/idle.md`; lib/game/flinch.ts). Played through
+   * the plain entry 0x43A9D0, unplaced, so it carries no point. */
+  | { kind: 'flinchMuttered'; pig: PigId }
   /** The PRESS of 33 MEDICINE BALL: `Pig::Fire`'s arm for it says no line and
    * plays sound 0x56 at 100/100 at the pig (0x4694F4,
    * `weapons/fire/throw-sounds.md`; lib/game/pressVoice.ts). `at` is the pig. */
