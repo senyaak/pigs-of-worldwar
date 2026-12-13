@@ -37,7 +37,6 @@ import { GAME_DIR } from '../launch'
 import { openBattle } from '../load'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseModel } from '../../src/lib/formats/model'
-import { parsePmg, TILE_STEP } from '../../src/lib/formats/pmg'
 import type { Model } from '../../src/lib/formats/model'
 import { modelRotationY, parsePog } from '../../src/lib/formats/pog'
 import type { MapObject } from '../../src/lib/formats/pog'
@@ -45,7 +44,7 @@ import { parseTim } from '../../src/lib/formats/tim'
 import type { Tim } from '../../src/lib/formats/tim'
 import { asDrawn } from '../../src/lib/game/buildingSets'
 import { MODEL_SCALE } from '../../src/lib/game/scale'
-import { HEIGHT_SCALE, openWaterMask, waterLevelGrid } from '../../src/lib/game/terrain'
+import { HEIGHT_SCALE } from '../../src/lib/game/terrain'
 import type { DebugHooks } from '../../src/renderer/src/input/pow'
 
 type Rgb = readonly [number, number, number]
@@ -401,8 +400,8 @@ test('R2 (#353) a fir\'s see-through edge fades into what is behind it', async (
 })
 
 // ---------------------------------------------------------------------------
-// R3 and R4 (#353, round 1): WHAT IS BLENDED AND WRITES NO DEPTH STILL LANDS
-// OVER A SEE-THROUGH MODEL IN FRONT OF IT.
+// R3 (#353, round 1): WHAT IS BLENDED AND WRITES NO DEPTH STILL LANDS OVER A
+// SEE-THROUGH MODEL IN FRONT OF IT.
 //
 // `[exe]` The library draws one model whole, its opaque faces and then its
 // keyed ones (library/coplanar-faces.md, dll 0x1000D6C7..0x1000D797), and the
@@ -412,8 +411,11 @@ test('R2 (#353) a fir\'s see-through edge fades into what is behind it', async (
 // after it and lands on it. The remake draws every model's faces first,
 // blended where the texture is see-through, and everything blended that
 // writes no depth after them (three/drawOrder.ts): the same picture for a
-// thing in front of the fir. These two checks fail if a fir's see-through
-// faces are drawn after such a thing — they would cover it.
+// thing in front of the fir. This check fails if a fir's see-through faces
+// are drawn after such a thing — they would cover it. (Its old R4, a fir in
+// CAMP's pond tinted by the water drawn over it, judged the remake's water
+// sheet; the exe's water grid is drawn first of the world, #550,
+// e2e/002/water-paint.spec.ts.)
 
 /** Every corner of a model, as three/props.ts places this record: world space. */
 function cornersOf(record: MapObject): Vector[] {
@@ -597,114 +599,4 @@ test('R3 (#353) a flame in front of a fir is drawn over it', async ({ app }) => 
     await expect.poll(() => burning(page), { timeout: 15_000, message: 'the flame burns out' }).toBe(0)
   }
   throw new Error(`from none of ${tried} sides did the flame stand in front of enough of the fir`)
-})
-
-/** The fir stands with its centre at the surface, so its lower half is under
- * the water, and — for the look without water in front — this much higher,
- * all of it over the surface. */
-const DRY_LIFT = 1000
-/** The eye: this far out from the fir along the water, and this far over the
- * surface; it looks at the fir this far under the surface. */
-const WATER_EYE_OUT = 700
-const WATER_EYE_UP = 150
-const UNDER = 400
-/** The look's square, world units either way of where it looks, read on a grid
- * this many a side. */
-const SQUARE = 150
-const SQUARE_GRID = 9
-/** At least this many pixels of the grid must be the fir. */
-const FIR_FLOOR = 20
-
-/** CAMP's open water, from the map's own ground: the cell farthest inside it,
- * game space, and the level of its region (lib/game/terrain.ts). */
-function widestWater(): { x: number; z: number; level: number; reach: number } {
-  const blocks = parsePmg(mapFile('CAMP.PMG'))
-  const open = openWaterMask(blocks)
-  const levels = waterLevelGrid(blocks)
-  const minX = Math.min(...blocks.map((block) => block.x))
-  const minZ = Math.min(...blocks.map((block) => block.z))
-  let best = { x: 0, z: 0, level: 0, reach: -1 }
-  for (let row = 0; row < open.length; row++) {
-    for (let col = 0; col < open[row].length; col++) {
-      const level = levels[row][col]
-      if (!open[row][col] || level === null) continue
-      let reach = 0
-      const ring = (r: number): boolean => {
-        for (let dr = -r; dr <= r; dr++) for (let dc = -r; dc <= r; dc++) if (!open[row + dr]?.[col + dc]) return false
-        return true
-      }
-      while (ring(reach + 1)) reach++
-      if (reach > best.reach) best = { x: minX + (col + 0.5) * TILE_STEP, z: minZ + (row + 0.5) * TILE_STEP, level, reach }
-    }
-  }
-  return best
-}
-
-const placeProp = (page: Page, id: MapObject['id'], at: { x: number; y: number; z: number }): Promise<void> =>
-  page.evaluate(
-    ({ id, at }) => {
-      const { pow } = window
-      if (!pow || !pow.debug) throw new Error('no battle scene is up')
-      pow.debug.placeProp(id, at)
-    },
-    { id, at }
-  )
-
-test('R4 (#353) the water over a fir\'s lower half is drawn over it', async ({ app }) => {
-  test.setTimeout(90_000)
-  const { page } = app
-  await ready(page)
-  const fir = CAMP.find((record) => record.name === 'TREEP')
-  if (!fir) throw new Error('CAMP has its firs')
-  // CAMP's firs all stand on dry ground, so one is stood in the pond for the
-  // look: what is judged is the draw order, not where the map puts the fir.
-  const water = widestWater()
-  expect(water.reach, 'CAMP has open water two tiles in every way').toBeGreaterThanOrEqual(2)
-
-  /** One look at the fir, its centre this far over the surface: the eye and
-   * the square move with it, so only what stands between them changes. */
-  const lookAt = async (lift: number, without: readonly MapObject['id'][]): Promise<Rgb[]> => {
-    const elevation = water.level + lift
-    // Game space is Y-down; world is (x, −y, −z) of it.
-    await placeProp(page, fir.id, { x: water.x, y: -elevation, z: water.z })
-    const look: Look = {
-      eye: { x: water.x + WATER_EYE_OUT, y: elevation + WATER_EYE_UP, z: -water.z },
-      at: { x: water.x, y: elevation - UNDER, z: -water.z }
-    }
-    const lens = await lensFrom(page, look)
-    const screen = (world: Vector): [number, number] => {
-      const clip = through(lens.projection, through(lens.view, [...world, 1]))
-      return [((clip[0] / clip[3] + 1) / 2) * lens.width, ((1 - clip[1] / clip[3]) / 2) * lens.height]
-    }
-    const centre = screen([look.at.x, look.at.y, look.at.z])
-    const top = screen([look.at.x, look.at.y + SQUARE, look.at.z])
-    const half = Math.abs(centre[1] - top[1])
-    const spots: [number, number][] = []
-    for (let row = 0; row < SQUARE_GRID; row++) {
-      for (let col = 0; col < SQUARE_GRID; col++) {
-        const f = (k: number): number => (k / (SQUARE_GRID - 1)) * 2 - 1
-        spots.push([Math.round(centre[0] + f(col) * half), Math.round(centre[1] + f(row) * half)])
-      }
-    }
-    return pixelsFrom(page, look, spots, without)
-  }
-
-  const dry = await lookAt(DRY_LIFT, [])
-  const dryBare = await lookAt(DRY_LIFT, [fir.id])
-  const wet = await lookAt(0, [])
-  // The fir: it changes the pixel over the surface. Under it, the same pixels
-  // with the water in front.
-  const firThere = dry.flatMap((pixel, i) => (moved(pixel, dryBare[i]) ? [i] : []))
-  const untinted = firThere.filter((i) => !moved(wet[i], dry[i]))
-  test.info().annotations.push({
-    type: 'water over a fir',
-    description: `record ${fir.id} in CAMP's water at (${water.x}, ${water.z}), level ${water.level}: ${firThere.length} pixels of the fir, ${untinted.length} of them untinted under the surface`
-  })
-  expect(firThere.length, 'the look takes in the fir').toBeGreaterThanOrEqual(FIR_FLOOR)
-  // The water sheet is blended and writes no depth (three/terrain.ts); drawn
-  // after every model's faces (three/drawOrder.ts), it tints what lies under
-  // it, a see-through fir's faces as much as the ground's.
-  expect(untinted.length, `the water is drawn over the fir: ${untinted.length} of ${firThere.length} pixels untinted`)
-    .toBeLessThanOrEqual(firThere.length * HIDDEN_SHARE)
-  expect(app.errors()).toEqual([])
 })

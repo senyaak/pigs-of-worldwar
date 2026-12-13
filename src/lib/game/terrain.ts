@@ -94,89 +94,16 @@ export const clampToWorld = (x: number, z: number): { x: number; z: number } => 
 const clampIndex = (value: number, last: number): number => Math.max(0, Math.min(value, last))
 
 /**
- * The map's water level, in elevation units (up-positive, HEIGHT_SCALE
- * applied), or null on a dry map.
+ * The remake's water level of each map cell's WATER REGION, `[row][col]` over
+ * the 64×64 tiles, in elevation units — null where there is no water region:
+ * each 4-connected region of water-flagged tiles at the mode of its corner
+ * heights, ties to the lower.
  *
- * The exe FITS it at load ("Setting Water Level.", 0x451c10): a binary
- * search over the vertex grid for the height that submerges about as many
- * tiles as carry the water flag, after which "Flattening water level: "
- * RAISES every vertex below it to exactly it (0x451d0c) — the water surface
- * the player sees IS the ground mesh, clamped. On every shipped map the
- * mapmakers already authored the water area flat at one height with only
- * scattered dips below (128 stored units on CAMP, ARCHI, BAY, ARTGUN…), so
- * the level that search finds is simply the height most of the water-tile
- * corners sit at — which is what is computed here, exactly and cheaply:
- * the MODE of the water-tile corner heights, ties to the lower.
- */
-export function fitWaterElevation(blocks: TerrainBlock[]): number | null {
-  const counts = new Map<number, number>()
-  for (const block of blocks) {
-    for (let tile = 0; tile < block.tiles.length; tile++) {
-      if ((block.tiles[tile].type & TILE_WATER) === 0) continue
-      const row = Math.floor(tile / TILES_PER_SIDE)
-      const col = tile % TILES_PER_SIDE
-      for (const [r, c] of [[row, col], [row, col + 1], [row + 1, col], [row + 1, col + 1]]) {
-        const h = block.heights[r * VERTS_PER_SIDE + c]
-        counts.set(h, (counts.get(h) ?? 0) + 1)
-      }
-    }
-  }
-  let level: number | null = null
-  let best = 0
-  for (const [h, n] of counts) {
-    if (n > best || (n === best && level !== null && h < level)) {
-      level = h
-      best = n
-    }
-  }
-  return level === null ? null : level * HEIGHT_SCALE
-}
-
-/**
- * Is this tile OPEN WATER — not drawn as ground at all, the translucent
- * water sheet showing in its place?
- *
- * The original decides by texture: the ground batcher skips every tile
- * whose texture the load-time analysis classed fully watery (kind 2 in the
- * table at dll 0x1004cfa0, tested at 0x10003892/0x10003b3d), and draws the
- * animated water grid where the ground now is not. The texel analysis is
- * not reproduced; the stand-in classes a tile open water when it CARRIES
- * the water flag and LIES at or under the water level — which is what a
- * fully-watery texture sits on — and never for the swamp type. That is
- * the drawing only, and a gap: a pig swims the swamp's wet art
- * (`TerrainQuery.isWater`), but how the exe fits and draws water over
- * type 11 ("Fitting water." seeds from type-11 vertices, 0x451b20,
- * water/drawing.md) is not read through, so its tiles stay ground here.
- * The read is https://github.com/senyaak/pigs-disasm/issues/184.
- */
-export function isOpenWaterTile(
-  block: TerrainBlock,
-  tileIndex: number,
-  waterElevation: number | null
-): boolean {
-  if (waterElevation === null) return false
-  const tile = block.tiles[tileIndex]
-  if ((tile.type & TILE_WATER) === 0) return false
-  if ((tile.type & 0x1f) === SWAMP_TILE) return false
-  const row = Math.floor(tileIndex / TILES_PER_SIDE)
-  const col = tileIndex % TILES_PER_SIDE
-  for (const [r, c] of [[row, col], [row, col + 1], [row + 1, col], [row + 1, col + 1]]) {
-    if (block.heights[r * VERTS_PER_SIDE + c] * HEIGHT_SCALE > waterElevation) return false
-  }
-  return true
-}
-
-/**
- * The water level of each map cell's WATER REGION, `[row][col]` over the
- * 64×64 tiles, in elevation units — null where there is no water region.
- *
- * A map's water is not one pool: CAMP keeps a raised channel a full 544
- * units above its pond, and one global level either floods the channel's
- * banks or drops its surface underground. The exe knows this — its
- * "Fitting water." pass (0x451b20) flood-fills water regions and scans
- * their JOINS — so the levels here are fitted the same way, per connected
- * region of water-flagged tiles: each region's level is the mode of ITS
- * corner heights, ties to the lower.
+ * The exe has no such level on a shipped map: nothing fits one or flattens
+ * the ground to it, and the water it DRAWS is one grid under the whole map
+ * (`water/drawing.md`, exe 0x4A5359..0x4A539C; lib/game/waterGrid.ts). What
+ * this still feeds is gameplay's `surface`, where a pig swims and a round
+ * meets the water; a swimming pig standing on the bed instead is #793.
  */
 export function waterLevelGrid(blocks: TerrainBlock[]): (number | null)[][] {
   const side = BLOCKS_PER_SIDE * TILES_PER_SIDE
@@ -234,31 +161,6 @@ export function waterLevelGrid(blocks: TerrainBlock[]): (number | null)[][] {
     }
   }
   return levels
-}
-
-/**
- * Which tiles of the whole map are open water — where the animated water
- * surface lives — as a map-grid boolean mask, `[row][col]` over the 64×64
- * tiles, each cell judged against ITS OWN region's level. The shore is NOT
- * excluded: the original runs its water right up to the shoreline and lets
- * the shore tiles' art MASK it — their watery texels are see-through.
- */
-export function openWaterMask(blocks: TerrainBlock[]): boolean[][] {
-  const levels = waterLevelGrid(blocks)
-  const side = BLOCKS_PER_SIDE * TILES_PER_SIDE
-  const open: boolean[][] = Array.from({ length: side }, () => Array(side).fill(false))
-  const minX = Math.min(...blocks.map((b) => b.x))
-  const minZ = Math.min(...blocks.map((b) => b.z))
-  for (const block of blocks) {
-    const colBase = Math.round((block.x - minX) / TILE_STEP)
-    const rowBase = Math.round((block.z - minZ) / TILE_STEP)
-    for (let tile = 0; tile < block.tiles.length; tile++) {
-      const row = rowBase + Math.floor(tile / TILES_PER_SIDE)
-      const col = colBase + (tile % TILES_PER_SIDE)
-      open[row][col] = isOpenWaterTile(block, tile, levels[row]?.[col] ?? null)
-    }
-  }
-  return open
 }
 
 /**
@@ -332,8 +234,6 @@ export class TerrainQuery {
   private readonly minZ: number
   /** Blocks indexed [row][col] on the world grid. */
   private readonly grid: TerrainBlock[][]
-  /** The fitted water level in elevation units, null on a dry map. */
-  readonly waterElevation: number | null
   /**
    * The map's HIGHEST ground, in game space — so the most negative `height`
    * anywhere on it, y being down.
@@ -357,7 +257,6 @@ export class TerrainQuery {
   ) {
     this.minX = Math.min(...blocks.map((b) => b.x))
     this.minZ = Math.min(...blocks.map((b) => b.z))
-    this.waterElevation = fitWaterElevation(blocks)
     let highest = 0
     for (const block of blocks) {
       for (const height of block.heights) if (height > highest) highest = height
@@ -382,11 +281,12 @@ export class TerrainQuery {
   }
 
   /**
-   * The VISIBLE ground at (x, z), game Y-down: `height` with everything
-   * below the LOCAL water region's level raised to it, exactly as the exe
-   * flattens its render grid at load — each region (CAMP's raised channel
-   * against its pond) carrying its own fitted level. Collision walks
-   * `height`; what the eye and a floating pig meet is this.
+   * The ground at (x, z) with everything below the LOCAL water region's
+   * level raised to it (`waterLevelGrid`), game Y-down: where gameplay puts
+   * the water's top — a swimming pig, a round meeting the water, the
+   * camera's floor. The remake's, not the exe's (`waterLevelGrid`); the
+   * drawn ground is `height` everywhere (three/terrain.ts). Collision walks
+   * `height`.
    */
   surface(x: number, z: number): number {
     const ground = this.height(x, z)

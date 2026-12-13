@@ -65,6 +65,7 @@ import { createMarkArt } from './projectileMarks'
 import { createMineGround } from './mineGround'
 import { castShadows } from './battle/shadows'
 import { createShadowArt } from './shadowArt'
+import { createWaterGrid } from './waterGrid'
 import { buildMapProps } from './props'
 import { createRemainsArt } from './remains'
 import type { SceneHost } from './scene'
@@ -90,6 +91,9 @@ export interface BattleAssets {
   /** `Mine.tim`, what a detector's mines show as (three/mineGround.ts). Null is
    * fine: a battle plays with its mines showing as plain ground. */
   mineGround: TerrainTexture | null
+  /** `wat02.tim`, the ripple the water grid wears (three/waterGrid.ts). Null is
+   * fine: a battle plays with no water grid under its ground. */
+  water: TerrainTexture | null
   /** `Shad_org` out of `EXPLTIMS.MAD`, the spot under a pig, a pickup and a
    * projectile (lib/game/shadow.ts). Null is fine: a battle plays without it. */
   shadow: TimImage | null
@@ -267,6 +271,9 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   // buildTerrain wraps in its own converted group; unwrap into ours. Its
   // one child is the inner game-space group — ground and water together.
   root.add(terrain.group.children[0])
+  /** …and the water the player sees through every tile the ground leaves out:
+   * the library's one grid under the whole map (three/waterGrid.ts). */
+  const waterGrid = createWaterGrid(root, assets.blocks, assets.terrainTextures, assets.water)
 
   // Whatever the map stands on its ground: trees, crates, bridges, and on
   // the training map the dummies and the gate.
@@ -292,7 +299,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   const chase = createChase(host.camera, query, (x, y, z) => {
     // What the projectile camera swings around: the map's boxes, and the
     // ground itself where it stands above the line. `surface` rather than
-    // `height` so a water sheet does not read as a wall (lib/game/terrain.ts).
+    // `height` so the water's top does not read as a wall (lib/game/terrain.ts).
     if (obstacles.solid(x, y, z)) return true
     // Y-DOWN, so underground is a LARGER y — and with a margin, because a
     // grenade lying still sits exactly on the surface and must not read as
@@ -488,6 +495,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     markArt,
     mineGround,
     shadowArt,
+    waterGrid,
     remainsArt,
     decoyArt,
     mountArt,
@@ -546,6 +554,8 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     // ONE reading of the battle, and everything below draws from it
     // (lib/game/snapshot.ts).
     state.now = engine.snapshot()
+    // …and the water drifts and sways on the battle clock (three/waterGrid.ts).
+    waterGrid.draw(state.now.clock)
     if (steps > 0) {
       state.after = stanceNow(core)
       if (state.before.pig !== state.after.pig) state.before = state.after
@@ -659,6 +669,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
       markArt.dispose()
       mineGround.dispose()
       shadowArt.dispose()
+      waterGrid.dispose()
       remainsArt.dispose()
       decoyArt.dispose()
       mountArt.dispose()

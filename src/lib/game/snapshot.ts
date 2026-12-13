@@ -230,6 +230,9 @@ export interface BattleSnapshot {
    * exe's mode 16, watched from camera mode 3's cut (lib/game/hurtWatch.ts,
    * lib/game/subjectCut.ts). Null when there is none. */
   hurtWatch: PigId | null
+  /** The battle clock `[0x520878]`, whole hundredths since the battle began
+   * (lib/game/battle.ts `BattleView`): what the water grid moves on. */
+  clock: number
   /** Whether a hand-to-hand swing is running — the camera goes side-on for it. */
   swinging: boolean
   /** Whether the PRESS VIEW is up: fire pressed with a mine, a charge or a
