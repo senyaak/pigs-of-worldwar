@@ -173,6 +173,17 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   its blow is woken and thrown like a living pig the blast kills, and takes no
   damage; a corpse whose dying clip plays is out of reach. `burst`
   (`lib/game/blast.ts`) asks `Corpses.wake`. Spec `unit/corpses.spec.ts`, R2.
+- `[exe]` **A lost turn's poison leaves its corpse lying on dry ground.** When
+  every pig of a side is frozen, the side loses its turn, and the pass at the
+  handover can kill the pig it passes over by the poison; the card's end hands
+  over with no pass to mark it (0x48F946, 0x48F95B, 0x4910A1). So it lies dead,
+  not yet dying, through the turns after, and only the next turn that ends the
+  ordinary way marks it and runs its dying (0x49772F, 0x49778A). In wet water
+  it marks itself as any corpse does (0x46F60D). The exe's defect, built as it
+  has it ([exe-fixes.md](exe-fixes.md)): `turns/lost-turn-corpse.md`;
+  `leave` and `mark` in `lib/game/corpses.ts`, `lib/game/battle/handover.ts`,
+  `lib/game/battle/turnEnd.ts`. Specs `unit/lostTurnCorpse.spec.ts`,
+  `e2e/002/freeze.spec.ts`.
 - `[gap]` **The cases `damage/dying-body.md` leaves open**, a bullet's or a
   blade's kill and a woken corpse on land. Their read is
   senyaak/pigs-disasm#299.

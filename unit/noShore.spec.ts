@@ -271,7 +271,7 @@ test('#548 the walk home’s no-shore death is nobody’s kill either', { tag: '
   const home = createWalkHome({
     pigs: () => [death.victim],
     query,
-    obstacles: NO_OBSTACLES,
+    obstacles: { ...NO_OBSTACLES, live: () => [] },
     training: false,
     riding: () => false,
     tumbles: { has: () => false, aloft: () => false, adopt: () => {}, flight: () => undefined, drop: () => {} },

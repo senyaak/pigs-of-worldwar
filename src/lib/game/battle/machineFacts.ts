@@ -12,6 +12,7 @@ import type { Lobbed } from '../grenade'
 import type { Lobs } from '../lobs'
 import { isDead, maxHealthFor } from '../health'
 import { SKILL } from '../skills'
+import { onField } from '../targetPick'
 import { walkGrantFor } from '../walkGrant'
 import { walkStep } from '../computerWalk'
 import { feetDownAt, swimClip } from '../locomotion'
@@ -173,14 +174,14 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
             // (0x44A803..0x44A82C, `objects/dead-pig-put-out.md`).
             player.pigs.filter((pig) => !isDead(pig) && !pig.hidden && !game.waiting(pig)).map(seen)
       ),
-      // The pig list in the exe's order, everyone alive on it, the hidden
+      // The pig list in the exe's order, everyone on the field, the hidden
       // too: the target pick counts them in a crowd and never targets one
-      // (lib/game/targetPick.ts). A pig off the field is no body on it
-      // (lib/game/game.ts, `onField`).
+      // (lib/game/targetPick.ts). A pig off the field or gone is no body on
+      // it; a corpse still lying is (`onField`, 0x44A803..0x44A82C).
       field: game.pigList.flatMap((id) => {
         const side = game.players.findIndex((player) => player.pigs.some((pig) => pig.id === id))
         const pig = game.players[side].pigs.find((one) => one.id === id)
-        if (pig === undefined || isDead(pig) || pig.gone || game.waiting(pig)) return []
+        if (pig === undefined || !onField(pig, game.waiting(pig))) return []
         const mount = core.indoors.inside(pig)
         return [
           {
