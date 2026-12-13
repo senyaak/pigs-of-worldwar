@@ -62,6 +62,22 @@ of each, and the order they are tried in. Whom it goes for is
   entry is the plan (`ai/walk.md` § The turn, 0x4416E4..0x441729). The kind-1
   arm gives a gun shot up when the aim's test flights fail
   ([computer-aim.md](computer-aim.md)).
+- `[exe]` **The heavy family tries once more before it gives a shot up.** A
+  GUNNER, BOMBARDIER or PYROTECH on foot in a game of one player whose aim
+  found no solution (`ai/shot-arm.md` § The heavy family's second try,
+  0x445CEE..0x445D9E; `lib/game/heavyFamily.ts`):
+  - not yet walked for this plan, it calls the walk once (0x445D28) and on the
+    next step drops the shot without aiming again (0x445C8F..0x445C9A), an
+    exe defect ([exe-fixes.md](exe-fixes.md)). With a path that is one frame
+    of the walk's keys, which leaves `[ai+0x47C]` clear, so the next shot
+    whose aim fails walks a frame again; with none, every walk on the PC, it
+    is a step with nothing, and a point chosen sets `[ai+0x47C]`
+    (0x447D48..0x447D7A);
+  - walked already, it aims again at once from the same place at the same
+    point, which answers the same, and drops the shot (0x445D37..0x445D88).
+
+  Any other pig drops the shot at once (0x445CEE → 0x445C8F). Pinned by
+  `unit/grunt.spec.ts` (#635 R1).
 - `[exe]` With the list run out, the second time in a turn the pig records
   its target as the one it last dealt with and gives it up for the next entry
   of its enemy list, thinking again on that one with kinds 1, 2, 0x40 and

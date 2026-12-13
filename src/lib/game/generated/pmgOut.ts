@@ -20,9 +20,12 @@ import type { CrtRand } from './crtRand'
 import type { GenSettings } from './genFile'
 import { tileTexture, tileType, wetCode } from './tileType'
 import type { GenWork } from './work'
+import { mineIndex } from './mineTiles'
 
 /** The water bit of a tile's flag byte (0x454431). */
 const WATER_BIT = 0x20
+/** The mine bit of a tile's flag byte (0x454463). */
+const MINE_BIT = 0x40
 /** Where a block's vertex words start, and its tiles (16 bytes each). */
 const VERTS_AT = 8
 const TILES_AT = 0x70
@@ -52,8 +55,14 @@ function writeHeights(work: GenWork, view: DataView): void {
  * first (0x4543E1), the word at +0xA the turn's low three bits with the
  * texture above them (0x4543D0, 0x454480), the word at +6 its type with the
  * water bit (0x45440A, 0x454437).
+ *
+ * The mines (`objects/gen-objects.md` § The mines, the tile pass): a tile
+ * given the water bit is cleared from the mine grid first (0x454442); a tile
+ * still marked (0x454455) gets the mine bit (0x454463) and wears
+ * `MINE_TEXTURES` plus the slot of the texture it drew, the texture over four
+ * (0x45445F..0x454475).
  */
-function writeTiles(work: GenWork, rand: CrtRand, settings: GenSettings, view: DataView): void {
+function writeTiles(work: GenWork, rand: CrtRand, settings: GenSettings, mines: Uint8Array, view: DataView): void {
   for (let R = 0; R < BLOCKS_PER_SIDE; R++) {
     for (let C = 0; C < BLOCKS_PER_SIDE; C++) {
       const block = (R * BLOCKS_PER_SIDE + C) * BLOCK_SIZE
@@ -62,19 +71,22 @@ function writeTiles(work: GenWork, rand: CrtRand, settings: GenSettings, view: D
         const row = 4 * R + Math.trunc(t / TILES_PER_SIDE)
         const code = work.code(col, row)
         const at = block + TILES_AT + 16 * t
-        const texture = tileTexture(settings, rand, code)
+        const drawn = tileTexture(settings, rand, code)
+        const wet = wetCode(settings, code)
+        const mined = !wet && mines[mineIndex(col, row)] === 1
+        const texture = mined ? settings.mineTextures + Math.trunc(drawn / 4) : drawn
         view.setUint16(at + 0xa, (work.turn(col, row) & 7) | ((texture & 0xff) << 8), true)
-        view.setUint16(at + 6, tileType(settings, code) | (wetCode(settings, code) ? WATER_BIT : 0), true)
+        view.setUint16(at + 6, tileType(settings, code) | (wet ? WATER_BIT : 0) | (mined ? MINE_BIT : 0), true)
       }
     }
   }
 }
 
-/** The PMG buffer of a generated level: its heights, then its tiles. */
-export function writePmg(work: GenWork, rand: CrtRand, settings: GenSettings): Uint8Array {
+/** The PMG buffer of a generated level: its heights, then its tiles, `mines` the mine grid (`mineTiles.ts`). */
+export function writePmg(work: GenWork, rand: CrtRand, settings: GenSettings, mines: Uint8Array): Uint8Array {
   const pmg = new Uint8Array(BLOCKS_PER_SIDE * BLOCKS_PER_SIDE * BLOCK_SIZE)
   const view = new DataView(pmg.buffer)
   writeHeights(work, view)
-  writeTiles(work, rand, settings, view)
+  writeTiles(work, rand, settings, mines, view)
   return pmg
 }

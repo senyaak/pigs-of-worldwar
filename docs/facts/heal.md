@@ -57,8 +57,16 @@
   heal path, 0x47B894..0x47BF43. `lib/game/healing.ts` (`healFailed`),
   `audio/battle.ts` (`healRefused`), `unit/healRefused.spec.ts`.
 
-- `[play]` **The MEDICINE BALL bursts as a CLOUD, not row 4's ring.** The row
-  is read and validated (`effects/notes.md`), and its ring — the only one with
-  age step 1 — runs a hundred frames to 7520 units, three times past the heal
-  field. Play remembers a gas-like cloud and threw the ring out; the cloud's
-  own numbers are `[CHECK — remake]`. `lib/game/effects.ts`, `HEAL_EFFECT`.
+- `[exe]` **The MEDICINE BALL bursts as effect row 4: a slow blue-violet ring
+  and twenty blue motes, and no cloud.** The ball's destructor spawns effect
+  0x60, which alone reads row 4 (VA 0x4D6424): stages F, K and L, all on frame
+  1, every one with age step 1. F is the ring, born 100 over the burst at
+  radius 20 and width 20, growing 75 and widening 60 a frame in (4,2,10) — the
+  only ring of the table with age step 1, so it runs a hundred frames, to 7520
+  units, far past the 2048 field the ball heals. K and L throw ten motes each,
+  (4,1,16) and (4,1,9). The row's other authored stages (G, D, E, C, I, J) sit
+  under an enable byte of 0 and stay off. `effects/rows.md` § Row 4
+  (`python effects/row4.py 4`); the destructor `weapons/medic.md`, 0x4331D1.
+  `lib/game/effects.ts` (`HEAL_EFFECT`), `unit/healBurst.spec.ts`,
+  `e2e/002/heal-ring.spec.ts`. What the ball heals, and how far, is
+  `lib/game/blast.ts` (`mend`).
