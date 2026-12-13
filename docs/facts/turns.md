@@ -87,6 +87,20 @@
   `damage/dying-body.md` (0x46F62B); `BEAT_QUIET_FRAMES` in
   `lib/game/aftermath.ts`, `WALK_AWAY_QUIET`, `DEATH_QUIET`. `[exe]`
 
+- **After a death the boots hold nothing.** Once the dying pig goes off, the
+  end of the turn waits the same fifteen quiet frames from the step its boots
+  appear, held only by the bodies its blast threw; the boots never move, are
+  never hurt and are no body any blast meets, so they add no wait.
+  `turns/aftermath.md` § After a death (0x495340, 0x49539C);
+  `damage/remains.md` § The boots' body (0x48D07C, 0x4A8D95, 0x48D2FE);
+  `lib/game/battle/turnEnd.ts`; `unit/bootsPause.spec.ts`. `[exe]`
+- `[gap]` **A running effect holds every beat.** The remake's waits also hold
+  while any effect is still drawn (`settling`, `lib/game/battle/waits.ts`),
+  the corpse's blast included, which keeps the end of a turn about 1.45 s
+  past a death's boots before the fifteen frames start. No test of the exe's
+  wait asks after an effect (`turns/aftermath.md` § After a death, the
+  blast's row).
+
 - **A map script's crate or medal holds the clock until that crate is down.**
   When a pig reaching its drop point makes a crate or a medal, the clock
   stops; it runs again when that crate lands, or the moment anything touches

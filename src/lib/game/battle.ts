@@ -572,11 +572,7 @@ export function createBattle(parts: BattleParts): Battle {
     // point, in every mode as the exe's world step asks (lib/game/battle/objectives.ts).
     watchObjectives(core)
 
-    // The boots' second runs down in EVERY mode, not only under the beat it
-    // holds — a death long before the turn's end has spent its second by the
-    // time the walk-away asks.
-    state.bootsFor = Math.max(0, state.bootsFor - delta)
-    // …and the battle clock runs, hundredths (`[0x520878]`).
+    // The battle clock runs, hundredths (`[0x520878]`).
     state.clock += delta * 100
     // …and so does the press view's hold: the beats below return early, and a
     // MEDIC's or a HIDE's view is held through the end-of-turn one.

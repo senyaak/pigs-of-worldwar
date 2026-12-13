@@ -9,8 +9,6 @@ import { SKILL } from '../skills'
 import type { BattleCore } from './core'
 import { beginWade, pilotDown } from './wade'
 
-const BOOTS_SECONDS = 1
-
 // The battle LISTENS to its own weapons for the two things that stop a turn.
 // A blow does not decide that a turn ends; the OBJECT breaking does, which is
 // where the exe hangs it too (0x48d750), and every weapon simply announces.
@@ -107,12 +105,6 @@ export const listen = (core: BattleCore): void => {
       crateFreedClock: () => {
         state.clockHold = ClockHold.Down
       },
-      // THE BOOTS GET THEIR SECOND. The walk-away beat holds while a corpse
-      // is playing out and could end the very frame the boots land — which
-      // yanked the camera to the shooter for the sergeant's praise with the
-      // boots barely on the ground. Play: "после смерти - ещё секунду видны
-      // сапоги - а не сразу возвращается к стрелявшему." `[play]` — the exe's
-      // own pacing here is not read.
       // **A JETPACK THE WATER PUT OUT KEEPS THE TURN**: no blast and no
       // `Game::EndTurn` in the douse; mode 13 goes on until the pilot lands
       // in the water, which hands it back to the player there
@@ -146,9 +138,6 @@ export const listen = (core: BattleCore): void => {
         if (skill !== SKILL.JETPACK) return
         core.jetpack.drawn(game.currentPig)
         state.handRow = drawnRow(skill, state.handRow)
-      },
-      remains: () => {
-        state.bootsFor = BOOTS_SECONDS
       },
       broke: ({ target, at }) => {
         // A different effect from the hit, and the one play remembers as smoke.
