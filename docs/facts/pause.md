@@ -33,11 +33,15 @@ The menu itself is
 through a five-entry jump table) drawn by `ui/pauseMenu.ts` on the HUD canvas,
 and it is driven by the battle's own keys because the exe reads one pad. Two
 things follow. **Escape is the battle's own action, never `menuBack`** — that
-one is in `MENU_ACTIONS`, which the battle deliberately drops. And **the pause
-is SINGLE-PLAYER only**: play's rule, "в мп вообще никаких остановок", and a
-lockstep battle cannot have one side stop the clock. What it is PRINTED in is
-`[play]` and the divergence list carries it: CHARS2, not the `FETEXT\small`
-the exe prints every line of this menu with.
+one is in `MENU_ACTIONS`, which the battle deliberately drops.
+
+- `[exe]` **Every battle of one machine pauses, MULTI-PLAYER on it
+  included.** Only the NETWORK game (`[game+0x320]` = 1) skips the pause:
+  there the button sets no mode and the panel is drawn over a running battle
+  (0x45BF43..0x45BF55, `frontend/network-pause.md`); in every other game the
+  button stops the battle with the ordinary pause
+  (`frontend/escape-and-pause.md`). The network game is not built, so no
+  battle here leaves the pause out. Spec `e2e/001/multiplayer.spec.ts`.
 
 **ALT-TAB IS NOT A PAUSE: the battle runs on, and every sound but the music
 goes silent and plays on.** `[exe]`, `library/window-focus.md`
@@ -111,13 +115,22 @@ no-op until the battle is the view. Without it the five-second drop-in runs
 under the loading screen and a player who reads the briefing lands before
 looking at it.
 
-- `[play]` **The PAUSE menu is printed in CHARS2**, and the exe prints it in
-  `FETEXT\small` — read twice, and not in doubt: every line of 0x45A9B0 goes
-  through the object at `[0x51BA54]`, thirty-nine times, and the big one at
-  `[0x51BA58]` is not touched once. SMALL is twelve pixels tall with a
-  four-pixel `I`, and play called it unreadable twice running — "шрифт гавно",
-  then "надо другой взять". CHARS2 is sixteen tall and is what every other
-  menu in the game is written in. **The volume BAR keeps SMALL**, because its
-  width is arithmetic rather than taste: the track is twenty `I ` pairs, `I`
-  is 4 wide and a space advances 8, so a cell is 12 and the track is exactly
-  240 across a panel of 260. `ui/pauseMenu.ts`.
+- `[exe]` **The PAUSE menu is printed in `FETEXT\small`, the battle's
+  way.** Every line of 0x45A9B0 — title, rows, the confirm and the volume
+  bars — goes through the text object at `[0x51BA54]`, thirty-nine times,
+  and the big one at `[0x51BA58]` not once (`frontend/escape-and-pause.md`).
+  The flag that picks the frontend's pipeline is clear in a mission, so the
+  letters carry no tracking, a space advances 8, and every glyph is drawn
+  twice its height: SMALL's 12 stands 24 (`afDrawText`, dll 0x1000DFB6,
+  `text/notes.md`). A volume's bar, written 0x19 under its row, sits one
+  pixel under the row's 24, and the bar's twenty `I ` cells of 12 make it
+  exactly 240 across a panel of 260. `ui/pauseMenu.ts`; spec
+  `e2e/002/pause.spec.ts`.
+- `[exe]` **A volume's bar shows no level.** The exe writes the red fill
+  first and the full track over it at the same point (0x45AE57, 0x45B0BF;
+  the unlit rows 0x45B16C, 0x45B232; `frontend/escape-and-pause.md` § The
+  bar's two passes and their colours), so every bar reads twenty ticks in
+  its row's colour whatever the volume. A defect of the exe, built as it is:
+  `barPasses` in `lib/game/pauseMenu.ts`; specs `unit/pauseMenu.spec.ts`,
+  `e2e/002/pause.spec.ts`. The fix is the patch `pauseBar`, switched off
+  ([exe-fixes.md](exe-fixes.md)).
