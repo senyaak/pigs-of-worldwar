@@ -74,6 +74,24 @@ and a mistake in it stops it. The remake handles every defect the same way
   advance as choosing no point and the pig as not turning to face it
   (`lib/game/leaveWalk.ts`).
 
+- **The pause menu's volume level never shows.** A volume's bar is written
+  twice at the same point: its red fill, one `I ` per five of the level,
+  then the full twenty-cell track in the row's own colour over it — 0x45AE57
+  then 0x45B0BF on the lit row, and the unlit rows' pair the same way,
+  (0x80,0x28,0x28) then grey 0x80 (0x45B16C, 0x45B232). The code works out
+  and colours the level only for the track to cover it, so in the shipped
+  game every bar shows twenty white or grey ticks whatever the volume
+  (`frontend/escape-and-pause.md` § The bar's two passes and their colours).
+
+  The core draws it as the exe has it: `barPasses` in
+  `lib/game/pauseMenu.ts`, drawn by `ui/pauseMenu.ts`, pinned by
+  `unit/pauseMenu.spec.ts` and `e2e/002/pause.spec.ts` (no red inside a bar
+  at a volume of 100).
+
+  The patch is built, switched off: `pauseBar` in `lib/game/patches.ts`.
+  `[exe-fix]` It draws the track first and the fill over it, so the level
+  shows red over its row's track.
+
 ## Defects built as the exe has them
 
 - **The water stays green after a swamp map.** The grid's colour byte is

@@ -122,3 +122,11 @@ looking at it.
   pixel under the row's 24, and the bar's twenty `I ` cells of 12 make it
   exactly 240 across a panel of 260. `ui/pauseMenu.ts`; spec
   `e2e/002/pause.spec.ts`.
+- `[exe]` **A volume's bar shows no level.** The exe writes the red fill
+  first and the full track over it at the same point (0x45AE57, 0x45B0BF;
+  the unlit rows 0x45B16C, 0x45B232; `frontend/escape-and-pause.md` § The
+  bar's two passes and their colours), so every bar reads twenty ticks in
+  its row's colour whatever the volume. A defect of the exe, built as it is:
+  `barPasses` in `lib/game/pauseMenu.ts`; specs `unit/pauseMenu.spec.ts`,
+  `e2e/002/pause.spec.ts`. The fix is the patch `pauseBar`, switched off
+  ([exe-fixes.md](exe-fixes.md)).

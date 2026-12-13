@@ -101,6 +101,44 @@ const titleInk = (page: Page): Promise<{ pixels: number; rows: number; columns: 
     }
   )
 
+/**
+ * The ink of one volume's bar, in its own box: how many pixels are RED (the
+ * fill's, (255,40,40) or (128,40,40) multiplied into the glyph's shading) and
+ * how many are the track's white or grey. The box is the bar's own off the
+ * layout, 0x19 under its row and twenty cells of 12 across from 0x75 left of
+ * the centre, as tall as the letters' 24.
+ */
+const barInk = (page: Page, row: number): Promise<{ red: number; track: number }> =>
+  page.evaluate(
+    ({ authored, left, top }) => {
+      const canvas = document.getElementById('battle-hud') as HTMLCanvasElement | null
+      const context = canvas?.getContext('2d')
+      if (!canvas || !context) return { red: -1, track: -1 }
+      const scale = canvas.height / authored
+      const x = Math.floor(canvas.width / 2 + left * scale)
+      const y = Math.floor(top * scale)
+      const pixels = context.getImageData(x, y, Math.ceil(240 * scale), Math.ceil(24 * scale)).data
+      let red = 0
+      let track = 0
+      for (let i = 0; i < pixels.length; i += 4) {
+        const [r, g, b, a] = [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]]
+        if (a < 200 || r < 60) continue
+        if (g * 2 < r && b * 2 < r) red++
+        else if (Math.abs(r - g) < 16 && Math.abs(r - b) < 16) track++
+      }
+      return { red, track }
+    },
+    {
+      authored: AUTHORED_HEIGHT,
+      left: PAUSE_LAYOUT.bar.left,
+      top:
+        PAUSE_LAYOUT.centreY -
+        PAUSE_LAYOUT.panel.halfHeight +
+        PAUSE_LAYOUT.rows[row] +
+        PAUSE_LAYOUT.bar.below
+    }
+  )
+
 const paused = (page: Page): Promise<boolean> =>
   page.evaluate(() => {
     const pow = (window as unknown as { pow?: { battle?: { paused(): boolean } } }).pow
@@ -197,6 +235,36 @@ test('the menu is printed in SMALL, the battle s way: no tracking, twice its hei
   // more than the whole of SMALL drawn once, and no more than drawn twice.
   expect(ink.rows).toBeGreaterThan(small.height)
   expect(ink.rows).toBeLessThanOrEqual(small.height * 2)
+  await tap(page, 'pause')
+  expect(app.errors()).toEqual([])
+})
+
+test('the volume bars draw the white track OVER the red fill, as the exe does', async ({ app }) => {
+  const { page } = app
+  await openBattle(page)
+  await tap(page, 'pause')
+  await expect
+    .poll(() => greenPixels(page), { message: 'the pause menu is not painted' })
+    .toBeGreaterThan(20)
+  // exe: frontend/escape-and-pause.md § The bar's two passes and their
+  // colours — the fill is drawn first (0x45AE57) and the full track second at
+  // the same point (0x45B0BF), the unlit rows' pair the same way (0x45B16C,
+  // 0x45B232), so the track covers the level: no red shows inside a bar, lit
+  // or not, though both volumes stand at 100 and their fill is all twenty
+  // cells. The fix, the track first, is a patch switched off
+  // (docs/facts/exe-fixes.md, lib/game/patches.ts `pauseBar`).
+  for (const row of [1, 2]) {
+    const ink = await barInk(page, row)
+    // Painted at all, whichever ink is on top: the bar's twenty cells.
+    expect(ink.red + ink.track, `row ${row}'s bar is not painted`).toBeGreaterThan(100)
+    expect(ink.red, `row ${row}'s red fill shows over its track`).toBe(0)
+  }
+  // …and on the lit row, whose fill is the bright red and whose track white.
+  await tap(page, 'walkBack')
+  expect(await menu(page)).toMatchObject({ row: 1 })
+  const lit = await barInk(page, 1)
+  expect(lit.red + lit.track).toBeGreaterThan(100)
+  expect(lit.red).toBe(0)
   await tap(page, 'pause')
   expect(app.errors()).toEqual([])
 })

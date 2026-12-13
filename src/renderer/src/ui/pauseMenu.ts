@@ -27,10 +27,14 @@ import {
   PAUSE_TITLE,
   SPEECH_OFF,
   SPEECH_ON,
+  BarPass,
   barCells,
+  barPasses,
   rowLabel
 } from '../../../lib/game/pauseMenu'
 import type { PauseState } from '../../../lib/game/pauseMenu'
+import { SHIPPED_PATCHES } from '../../../lib/game/patches'
+import type { Patches } from '../../../lib/game/patches'
 import { BATTLE_STRETCH, loadFont } from './font'
 import type { Font } from './font'
 import type { SpriteSet } from './sprites'
@@ -100,7 +104,7 @@ export const LAYOUT = {
  *
  * The title is green, the lit row white and every other grey (0x45B0CB writes
  * 0x80 for the dim pass); a volume's fill is red, bright on the lit row and
- * dark on an unlit one, over a track in the row's own colour.
+ * dark on an unlit one, under a track in the row's own colour.
  */
 const INK = {
   title: [0, 255, 0],
@@ -141,7 +145,9 @@ export interface PauseMenu {
   ): void
 }
 
-export function createPauseMenu(): PauseMenu {
+/** `patches` says which fixes of the exe's defects the draw runs; left out,
+ * the shipped set, the exe as it is (lib/game/patches.ts). */
+export function createPauseMenu(patches: Patches = SHIPPED_PATCHES): PauseMenu {
   /** The one font, painted once per ink. */
   const letters = new Map<Ink, Font>()
   let tiles: SpriteSet | null = null
@@ -250,17 +256,17 @@ export function createPauseMenu(): PauseMenu {
         // lib/game/pauseMenu.ts, `rowLabel`).
         centred(ink, say(strings, rowLabel(row, state.players)), y)
         if (row.kind !== 'master' && row.kind !== 'sfx') return
-        // …and under a volume, its bar: the track in the row's own colour and
-        // the fill over it, one cell per five.
+        // …and under a volume, its bar: the fill, one cell per five, and the
+        // track in the row's own colour, at the same point — the fill first
+        // and the track over it, as the exe has it, unless the patch is on
+        // (lib/game/pauseMenu.ts, `barPasses`).
         const level = row.kind === 'master' ? state.master : state.sfx
         const barX = cx + LAYOUT.bar.left
         const barY = y + LAYOUT.bar.below
-        // The track first and the fill OVER it, which is the one place this
-        // does not follow the exe: it draws the fill and then lays the full
-        // white track on top (0x45AE57 then 0x45B0BF), and the level would be
-        // invisible if we did.
-        write(ink, TRACK, barX, barY)
-        write(ink === 'lit' ? 'fillLit' : 'fillDim', 'I '.repeat(barCells(level)), barX, barY)
+        for (const pass of barPasses(patches)) {
+          if (pass === BarPass.Track) write(ink, TRACK, barX, barY)
+          else write(ink === 'lit' ? 'fillLit' : 'fillDim', 'I '.repeat(barCells(level)), barX, barY)
+        }
       })
     }
   }
