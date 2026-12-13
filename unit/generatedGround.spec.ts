@@ -79,7 +79,24 @@ interface Measured {
 
 // `[measured]` `terrain/gen-level.py`, one code per set, as a player types it.
 const LEVELS: Measured[] = [
-  /* MEASURED */
+  // ABCDEFGHIJK GENSNOW
+  {
+    code: 'ABCDEFGHIJK', set: GroundSet.Snow, params: [6, 8, 4, 11, 6], seed: 123341838, level: 2788, heights: 12989817,
+    codes: [1352, 15, 35, 55, 1549, 583, 507, 0], sites: [[41, 36], [43, 45], [42, 20], [41, 28], [35, 47]],
+    wet: 495, wetTyped: 495, turnsum: 16500, random: 1455853530
+  },
+  // GGGGGGGGGGG GENBRACK
+  {
+    code: 'GGGGGGGGGGG', set: GroundSet.Brack, params: [8, 6, 3, 13, 5], seed: 4031670172, level: 2540, heights: 12906628,
+    codes: [865, 18, 33, 84, 1099, 774, 1223, 0], sites: [],
+    wet: 1873, wetTyped: 1873, turnsum: 17262, random: 2761356987
+  },
+  // CCCCCCCCCCC GENMUD
+  {
+    code: 'CCCCCCCCCCC', set: GroundSet.Mud, params: [7, 6, 2, 11, 4], seed: 1697960416, level: 3399, heights: 15924799,
+    codes: [15, 1842, 49, 81, 114, 665, 1330, 0], sites: [],
+    wet: 1273, wetTyped: 1273, turnsum: 17786, random: 2109953838
+  }
 ]
 
 function ground(code: string): GeneratedGround {
@@ -140,9 +157,9 @@ test.describe('R2 the flood', () => {
     work.clearCodes()
     const level = flood(work, rand, settings, parameters.water, ceilingOf(parameters.height))
     if (level === null) throw new Error('TOTAL 105 floods')
-    // exe: water/drawing.md, 0x451D0C..0x451D33 — every vertex under the level raised to it.
+    // exe: terrain/gen-ground.md § The flood, 0x451D0C..0x451D33 — every vertex under the level raised to it.
     for (let r = 0; r < SIDE; r++) for (let c = 0; c < SIDE; c++) expect(work.height(c, r)).toBe(Math.max(level, before.height(c, r)))
-    // exe: water/drawing.md, 0x451C4A..0x451CF3 — the level is the search's last midpoint
+    // exe: terrain/gen-ground.md § The flood, 0x451C4A..0x451CF3 — the level is the search's last midpoint
     // between 1000 and the ceiling for water·2401/13 of the 49×49 tiles from (8, 8).
     const target = Math.trunc((parameters.water * 2401) / 13)
     const underAt = (l: number): number => {
@@ -156,7 +173,7 @@ test.describe('R2 the flood', () => {
     }
     expect(underAt(level + 1)).toBeGreaterThanOrEqual(target)
     expect(level).toBeGreaterThanOrEqual(FLOOR)
-    // exe: water/drawing.md, 0x451D57..0x451DD2 then gen-codes.md § Fitting water — a tile
+    // exe: terrain/gen-ground.md § The flood, 0x451D57..0x451DD2, then terrain/gen-codes.md § Fitting water — a tile
     // whose four corners are at the level is 0xB, or one of the flood's shore pieces 10..15.
     for (let c = 0; c < 65; c++) {
       for (let r = 0; r < 65; r++) {
@@ -168,7 +185,7 @@ test.describe('R2 the flood', () => {
   })
 
   test('no flood when the .GEN’s TOTAL is 24 or less', { tag: '@nodata' }, () => {
-    // exe: terrain/gen-file.md, 0x451C20..0x451C42 — the flood runs only over 24.
+    // exe: terrain/gen-ground.md § The flood, 0x451C20..0x451C42 — the flood runs only over 24.
     const { parameters, seed } = levelFromCode('ZZZZZZZZZZZ')
     const work = new GenWork()
     const rand = new CrtRand(seed)
@@ -193,8 +210,10 @@ test.describe('R3 the tiles', () => {
     const brack = SETS[GroundSet.Brack] // 1 grass, 1 grass, 4 water, 5 stone
     expect(tileType(brack, 10)).toBe(1) // TEXTINFO[2] is 4: one lower
     expect(tileType(brack, 11)).toBe(4)
-    const lava = SETS[GroundSet.Lava] // 5, 1, 11 lava, 11
-    expect(tileType(lava, 20)).toBe(11) // TEXTINFO[3] is 0xB: one lower, to TEXTINFO[2]
+    // A list of the remake's own, so that the entry below a lava one differs from it.
+    const lava: GenSettings = { ...SETS[GroundSet.Lava], textInfo: [5, 1, 7, 11] }
+    expect(tileType(lava, 20)).toBe(7) // TEXTINFO[3] is 0xB: one lower, to TEXTINFO[2]
+    expect(tileType(lava, 21)).toBe(11)
   })
 
   test('the water bit: type 4 and not a multiple of ten, or type 0xB', { tag: '@nodata' }, () => {
@@ -228,7 +247,7 @@ test.describe('R3 the tiles', () => {
   })
 
   test('the tile pass writes the turn’s low bits at +10 and the type with the water bit at +6', { tag: '@nodata' }, () => {
-    // exe: 0x4543D0 (the turn), 0x45440A and 0x454437 (the type and 0x20).
+    // exe: objects/hull-water-reach.md, 0x4543D0 (the turn), 0x45440A and 0x454431 (the type and 0x20).
     const made = ground('CCCCCCCCCCC')
     const bytes = tileBytes(made.pmg)
     const settings = SETS[GroundSet.Mud]

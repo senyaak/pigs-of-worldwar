@@ -52,7 +52,8 @@ menu that gives the code is #545, and the objects, pigs, crates and mines are
   the code grid is one buffer with the heights' copy before it and the turn
   grid after it, as the exe lays them (`work.ts`). `interior.ts`.
 - `[exe]` **The large sites**: up to `[0x520768]` sites, two fewer for each
-  pig over eight on the field, each drawn up to 201 times and kept off water,
+  pig over eight on the field, each drawn up to 201 times (a site passing on the 201st dropped, a defect
+  built as the exe has it, [exe-fixes.md](exe-fixes.md)) and kept off water,
   steep ground and earlier sites, its ground levelled to a 7×7 flat with the
   ground round it eased in. 0x452CC0, 0x452980, 0x452410. `sites.ts`.
 - `[exe]` **The tiles**: a code's type is `TEXTINFO[c / 10 + 1]` (code 0
