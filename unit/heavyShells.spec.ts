@@ -73,13 +73,26 @@ const heardOf = (event: BattleEvent): string[] => {
 /**
  * Let `skill`'s shell fall onto a pig from straight above, over flat ground,
  * and hear everything: it touches the body and goes off where the pig is.
- * The pig's health after, the blast, and the speed it was thrown at.
+ * The pig's health after, the blast, the speed it was thrown at with its up
+ * and across parts, and the burst's distance to the body's centre, whole and
+ * level.
  */
-function dropOnto(skill: number): { health: number; heard: BattleEvent[]; thrown: number; away: number } {
+function dropOnto(skill: number): {
+  health: number
+  heard: BattleEvent[]
+  thrown: number
+  up: number
+  across: number
+  away: number
+  level: number
+} {
   const heard: BattleEvent[] = []
   const target = pigAt(2000, 0, 3)
   let thrown = 0
+  let up = Number.NaN
+  let across = Number.NaN
   let away = Number.NaN
+  let level = Number.NaN
   const lobs = createLobs(
     {
       pigs: () => [target],
@@ -93,21 +106,26 @@ function dropOnto(skill: number): { health: number; heard: BattleEvent[]; thrown
       random: () => 0,
       fling: (_pig, velocity) => {
         thrown = Math.hypot(velocity.vx, velocity.vy, velocity.vz)
+        // Game space is Y-down: up is −vy.
+        up = -velocity.vy
+        across = Math.hypot(velocity.vx, velocity.vz)
       }
     },
     (event) => {
       heard.push(event)
       // How far the burst is from the body's centre (a pig of no body: its
-      // position), which is what the throw falls off over.
+      // position), which is what the throw falls off over, and how far of it
+      // is level, which is what the across runs along.
       if (event.kind === 'blasted') {
         const { x, y, z } = target.position
         away = Math.hypot(event.at.x - x, event.at.y - y, event.at.z - z)
+        level = Math.hypot(event.at.x - x, event.at.z - z)
       }
     }
   )
   expect(lobs.drop(skill, { x: 2000, y: -1500, z: 0 }, 0, 0, 0)).not.toBeNull()
   for (let i = 0; i < 1200 && !heard.some((one) => one.kind === 'blasted'); i++) lobs.update(1 / 60)
-  return { health: target.health, heard, thrown, away }
+  return { health: target.health, heard, thrown, up, across, away, level }
 }
 
 test.describe('the two rows', () => {
@@ -222,13 +240,23 @@ test.describe('where they land', () => {
     // exe: row 8's +0x0C, 1920 = fifteen points.
     expect(shock.health).toBe(150 - 15)
     // The throw is the force: 6500 against the 1000 LBS SHELL's 5200, each
-    // falling off from the burst over the rows' 2048 (exe:
-    // weapons/fire/blast-push-projectile.md, 0x40A726..0x40A7D5 —
-    // `M = F − 3·F·d / 4R`, over a pig's mass of 30).
+    // pushing with a strength falling off from the burst over the rows' 2048
+    // (exe: weapons/fire/blast-push-projectile.md, 0x40A726..0x40A7D5 —
+    // `M = F − 3·F·d / 4R`, over a pig's mass of 30, 0x40A356).
     const thousand = dropOnto(THOUSAND)
     const flung = (force: number, d: number): number => fromExeSpeed((force / 30) * (1 - (3 * d) / (4 * 2048)))
-    expect(shock.thrown).toBeCloseTo(flung(6500, shock.away), 6)
-    expect(thousand.thrown).toBeCloseTo(flung(5200, thousand.away), 6)
+    for (const [shell, force] of [
+      [shock, 6500],
+      [thousand, 5200]
+    ] as const) {
+      // exe: same note, 0x40A82A..0x40A83A — the push's vertical is REPLACED
+      // by 2M upward, whatever the bearing from the burst to the pig.
+      expect(shell.up).toBeCloseTo(2 * flung(force, shell.away), 6)
+      // exe: same note, 0x40A7DC..0x40A81F (0x40A5C0..0x40A629 for a burst on
+      // the centre) — across is M along the bearing: its level share of d.
+      const share = shell.away === 0 ? 0 : shell.level / shell.away
+      expect(shell.across).toBeCloseTo(flung(force, shell.away) * share, 6)
+    }
     expect(shock.thrown).toBeGreaterThan(thousand.thrown)
   })
 })

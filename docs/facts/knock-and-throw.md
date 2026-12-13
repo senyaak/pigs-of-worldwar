@@ -61,7 +61,9 @@
   it is where its second sight line starts, `weapons/fire/blast-sight-rays.md`,
   0x409F7E..0x409FA8),
   impulse `strength · (1 − 3d/4R)` along centre→body (25% at the rim),
-  VERTICAL DOUBLED, **divided by the body's mass (a pig's is 30)**, plus a
+  its VERTICAL REPLACED by twice that whatever the bearing
+  (`weapons/fire/blast-push-projectile.md`, 0x40A82A), **divided by the
+  body's mass (a pig's is 30)**, plus a
   coin-flip spin; `strength` is the effect's own field (weapon-row FORCE:
   grenade 2600, TNT 6500; the land death 3250) and does NOT scale with
   damage. Gas/fire/heal are built with the impulse flag off — damage, no
@@ -77,9 +79,10 @@
   ballistic, so 180 a frame against the exe's 86.7 is 4.3 times the ground.
   `flingSpeed(force, share)` in `lib/game/blast.ts` is `force × share / 30`,
   the share the sweep's own falloff from the burst with no core
-  (`sweepFalloff`, `lib/game/blastSweep.ts`; [weapons/blast.md](weapons/blast.md));
-  `Lob.force` is row +0x08 and the DIRECTION is still `hurlVelocity`'s, which
-  is what play tuned over four passes and is not about how hard.
+  (`sweepFalloff`, `lib/game/blastPush.ts`; [weapons/blast.md](weapons/blast.md));
+  `Lob.force` is row +0x08. The DIRECTION is the exe's too (`blastThrow`,
+  `lib/game/blast.ts`): across along the bearing, up a flat twice the push,
+  so a blast never throws a pig down ([weapons/blast.md](weapons/blast.md)).
   **A force of 0 throws nobody**, which is how the gases and the medicine ball
   are built — the shove no longer rides the damage, so a weapon that heals
   cannot shove.
