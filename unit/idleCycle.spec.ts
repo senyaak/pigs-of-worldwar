@@ -8,6 +8,8 @@ import { createAnim } from '../src/lib/game/anim'
 import { dressBystanders } from '../src/lib/game/battle/dress'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import { NO_BODY } from '../src/lib/game/body'
+import { createCowerBox } from '../src/lib/game/cowerBox'
+import { createFlinch } from '../src/lib/game/flinch'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { FROM_SCRATCH_MASK, IDLE_CLIPS, standAbout } from '../src/lib/game/idleCycle'
@@ -40,6 +42,8 @@ const plain: IdleFacts = {
   hidden: false,
   thinking: false,
   aiming: false,
+  flinching: false,
+  boxed: false,
   inHand: false,
   afflicted: false,
   wounded: false,
@@ -151,6 +155,9 @@ test('R2: a poisoned bystander with empty hands looks gormless or sneezes', { ta
     everyone: () => [acting, sick],
     random: () => roll,
     afflicted: (pig: Pig) => pig === sick,
+    flinch: createFlinch({ pigs: () => [acting, sick], afflicted: (pig: Pig) => pig === sick }),
+    cowerBox: createCowerBox(),
+    indoors: { inside: () => null },
     idleCold: false,
     computerTurn: () => false,
     state: { holding: 19 },
@@ -168,4 +175,28 @@ test('R2: a poisoned bystander with empty hands looks gormless or sneezes', { ta
   dressBystanders(core, acting)
   expect(anim.wornBy(sick).index).toBe(32)
   expect(heard).toEqual([])
+})
+
+test('R3: in the box round a projectile an idle clip gives way to the cower at once', { tag: '@nodata' }, () => {
+  const pig = pigAt(1)
+  const anim = createAnim(CLIPS)
+  const world = { anim, clips: CLIPS, roll: always(0x4000), sneezed: () => {} }
+  anim.setClip(pig, 27)
+  anim.update(0.2)
+  // exe: anim/standing-arm.md, 0x46F457..0x46F46B — an idle clip worn,
+  // `[pig+0x180]` 1 and the clip not 33: the picker at once, mid-pass, and it
+  // gives 0x21 (anim/idle.md, 0x4721B7).
+  standAbout(world, pig, { ...plain, boxed: true })
+  expect(anim.wornBy(pig)).toMatchObject({ index: 33, elapsed: 0 })
+  // …and the cower itself plays its pass out (0x46F475..0x46F4C7): not re-picked
+  // mid-pass while the box stays up.
+  const started = anim.wornBy(pig).revision
+  anim.update(0.5)
+  standAbout(world, pig, { ...plain, boxed: true })
+  expect(anim.wornBy(pig)).toMatchObject({ index: 33, revision: started })
+  // The box gone (a projectile went off), the pass ends into the ordinary pick:
+  // 0x4000 % 45 is 4, arm 3, clip 27 (0x47222D).
+  anim.update(0.5)
+  standAbout(world, pig, plain)
+  expect(anim.wornBy(pig).index).toBe(27)
 })

@@ -388,6 +388,9 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // The press of 51..53 mutters, at once and whatever the skill then
       // finds — `Pig::Fire`'s own arm for the three (audio/battle.ts).
       muttered: () => playCue(bank(), BATTLE_SOUNDS.pressMutter),
+      // …and a pig of the acting pig's own side mutters as it faces it close by,
+      // one time in eight (lib/game/flinch.ts).
+      flinchMuttered: () => playCue(bank(), BATTLE_SOUNDS.flinchMutter),
       // …and the press of 33 sniffs instead of saying a line (0x4694F4,
       // lib/game/pressVoice.ts).
       sniffed: () => playCue(bank(), BATTLE_SOUNDS.sniff),
