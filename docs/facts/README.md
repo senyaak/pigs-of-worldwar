@@ -68,6 +68,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [menu.md](menu.md) — the bar machine's layout and motion, the mouse, names
 - [moment-sounds.md](moment-sounds.md) — a skill chosen clicks twice on the right, a weapon drawn sounds S_UNHOLS, a promotion point whoops, a break is silent but for the outhouse, a bouncing grenade clicks, a parachute is heard only at the ground
 - [movement.md](movement.md) — contact softening and the turn ramp, both unmodelled; a flying pig's landing ladder
+- [music.md](music.md) — the CD plays one track a cue at its level; Track02 at 60 on the menus, kept going by the keeper; again at 100 on the debrief; stopped by leaving
 - [nations.md](nations.md) — nation against skin, the enemy's nation, hats, repaints
 - [newspaper.md](newspaper.md) — the page a campaign win prints: the own front page opaque, the story and photo keyed on their own corner, no tint
 - [objectives.md](objectives.md) — a finished object's command: opcodes 1 and 13 make a supply or medical crate at its tile, and the sergeant says so

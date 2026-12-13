@@ -1,0 +1,137 @@
+// The CD: one track at a time, at a level, from `MUSIC/TrackNN.ogg`.
+//
+// The install ships `MUSIC/Track02.ogg`..`Track32.ogg` — 31 Ogg Vorbis files,
+// stereo 44100, which Chromium decodes without help — and the game reaches
+// them through a CD: `warhogs_.exe` sends MCI `cdaudio` commands, and the
+// install's own `winmm.dll` (a MinGW shim, not Microsoft's) turns a track
+// number into `MUSIC\Track%02d.ogg`. So the disc the manual tells you to leave
+// in the drive is a folder, and nothing here needs a decoder of our own.
+//
+// **One play is one track.** The exe's play 0x43C5F0(from, to) asks MCI for
+// the start of track `from` up to the start of track `to`, and an MCI play
+// stops at its `to`: (n, n+1) is track n alone, to its end
+// (`anim/cd-music.md` § The range, 0x45FB10). Every play stops what was
+// playing first (0x43C5FC..0x43C605). The Steam shim plays one track more
+// (the same note, § The Steam build's `winmm.dll`); the exe is the spec.
+//
+// What asks for which track, and how loud, is the callers' business: the
+// battle's clips (audio/music.ts) and the front end's piece
+// (audio/frontMusic.ts). This only fetches, decodes, starts and stops.
+//
+// Nothing here throws. An install with no MUSIC folder is a quiet one, which
+// is the same rule the sample bank keeps.
+
+import { context, musicOut, setMusicVolume, wakeAudio } from './bank'
+import { reportFailure } from '../failures/report'
+
+/** A CD track's number: the install's disc is tracks 2..32
+ * (`anim/cd-music.md`, `tracks`). */
+export type CdTrack = number
+/** A level on the exe's 0..100 scale (0x43C720 clamps to it). */
+export type CdLevel = number
+
+/** Which file a CD track is: the shim's `%s\Track%02d.ogg`. */
+export const trackFile = (track: CdTrack): string => `MUSIC/Track${String(Math.trunc(track)).padStart(2, '0')}.ogg`
+
+export interface CdPlayer {
+  /** Stop what plays, then play `track` to its end at `level` (0..100). */
+  play(track: CdTrack, level: CdLevel): void
+  /** Cut the track, or the one still loading. */
+  stop(): void
+  /** The track asked for and not yet ended or stopped — loading included. */
+  asked(): CdTrack | null
+  /** The track actually sounding, or null. */
+  sounding(): CdTrack | null
+  dispose(): void
+}
+
+export function createCdPlayer(): CdPlayer {
+  const buffers = new Map<CdTrack, AudioBuffer | null>()
+  let source: AudioBufferSourceNode | null = null
+  let sounding: CdTrack | null = null
+  /** The play last asked for; a load that lands after a newer ask or a stop
+   * starts nothing. */
+  let wanted: { track: CdTrack; level: CdLevel } | null = null
+  let disposed = false
+
+  const cut = (): void => {
+    const going = source
+    source = null
+    sounding = null
+    // Cleared FIRST: `stop()` fires `onended`, and the handler must not take
+    // its own cut for a track running out.
+    if (going) going.stop()
+  }
+
+  const fetch = async (track: CdTrack): Promise<void> => {
+    if (buffers.has(track)) return
+    const file = await window.api.loadSound(trackFile(track))
+    if (!file.ok) {
+      reportFailure(`loading the music track ${track}`, file.error)
+      buffers.set(track, null)
+      return
+    }
+    const ctx = context()
+    if (!ctx || disposed) return
+    try {
+      // decodeAudioData detaches the buffer it is given, so it gets a copy.
+      const bytes = new Uint8Array(file.data)
+      buffers.set(track, await ctx.decodeAudioData(bytes.buffer as ArrayBuffer))
+    } catch (error) {
+      reportFailure(`decoding the music track ${track}`, error)
+      buffers.set(track, null)
+    }
+  }
+
+  const start = (ask: { track: CdTrack; level: CdLevel }): void => {
+    if (wanted !== ask || disposed) return
+    const ctx = context()
+    const buffer = buffers.get(ask.track)
+    // A track that will not load is simply a quiet cue.
+    if (!ctx || !buffer) {
+      wanted = null
+      return
+    }
+    // Chromium keeps the context suspended until the page has been clicked.
+    // Through the pause-aware wake (audio/bank.ts): a cue must not un-mute a pause.
+    wakeAudio()
+    setMusicVolume(ask.level)
+    cut()
+    const going = ctx.createBufferSource()
+    going.buffer = buffer
+    going.connect(musicOut() ?? ctx.destination)
+    going.onended = () => {
+      if (source !== going) return
+      source = null
+      sounding = null
+      if (wanted === ask) wanted = null
+      // …and NOTHING follows it: a play is one track. Whoever wants it again
+      // asks again.
+    }
+    going.start()
+    source = going
+    sounding = ask.track
+  }
+
+  return {
+    play(track, level) {
+      if (disposed) return
+      const ask = { track: Math.trunc(track), level }
+      wanted = ask
+      if (buffers.has(ask.track)) start(ask)
+      else void fetch(ask.track).then(() => start(ask))
+    },
+    stop() {
+      wanted = null
+      cut()
+    },
+    asked: () => (wanted === null ? null : wanted.track),
+    sounding: () => sounding,
+    dispose() {
+      disposed = true
+      wanted = null
+      cut()
+      buffers.clear()
+    }
+  }
+}
