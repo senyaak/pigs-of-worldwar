@@ -801,6 +801,16 @@ declare global {
         stop(): void
         now(): { clip: number | null; track: string | null; played: number[] }
       }
+      /** The FRONT END's music — Track02 on the menus and the debrief
+       * (audio/frontMusic.ts): every play asked with its level, the track
+       * asked and not yet ended or stopped, the one sounding, and the
+       * keeper's count. */
+      frontMusic?: {
+        played(): { track: number; level: number }[]
+        asked(): number | null
+        sounding(): number | null
+        count(): number
+      }
       /** Console command: restart the battle on another map —
        * `pow.swapMap('ARTGUN')`. No argument lists what ships. */
       swapMap?(name?: string): Promise<boolean>
