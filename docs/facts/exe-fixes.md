@@ -145,6 +145,27 @@ and a mistake in it stops it. The remake handles every defect the same way
   the exe has it: the brain keeps the target through the re-think, hidden, a
   friend or dead alike (`lib/game/grunt.ts`, `lib/game/walkMemory.ts`;
   [computer-target.md](computer-target.md) § The give-up).
+- **The heavy family's aim after its walk never runs.** A GUNNER, BOMBARDIER
+  or PYROTECH on foot in a game of one player whose aim found no solution,
+  and that has not walked for this plan, sets the aimed byte `[ai+0x111]`
+  (0x445D0A) and calls the walk once (0x445D28). On the next step that byte
+  skips the aim (0x445BE5) while `[ai+0x480]` still holds the failed answer,
+  so the arm answers −2 (0x445C8F..0x445C9A): the walk is one frame of its
+  keys and the shot is dropped, never aimed from where the walk was going.
+  Source: `ai/shot-arm.md` § The heavy family's second try
+  (senyaak/pigs-disasm#278); #635. Built as the exe has it: `afterFailedAim`
+  in `lib/game/heavyFamily.ts` and the arm in `lib/game/grunt.ts`, the walk
+  one frame long (`frames` of the walk order, `lib/game/orders.ts`), pinned
+  by `unit/grunt.spec.ts` (#635 R1) and `unit/actuator.spec.ts`. No patch is
+  written.
+- **The shot arm's close-lob test changes nothing.** The arm computes
+  `close` — the target under 0x1000 away, a lobbed skill, the heavy family,
+  not in a building (0x445C47..0x445C78) — but reads it only after an aim
+  that answered 0, and then `[ai+0x111]` is always set, so the path reaches
+  the fire as it would without it (0x445C84 → 0x445CEE → 0x445CFA →
+  0x445C8F). Source: `ai/shot-arm.md` § The heavy family's second try; #635.
+  Built as the exe has it: the remake computes no `close`. No patch is
+  written.
 - **Possibly: the medicine ball for a friend is priced with the shot's side
   sense** (0x447640(1), 0x442E69): 1000 more for every enemy near the friend
   and 1000 less for every friend there. Source: senyaak/pigs-disasm#303; #441.
