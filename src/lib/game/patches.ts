@@ -6,7 +6,8 @@
 // shipped game until the core can load patches as mods. This is the one place
 // that says which are on. The battle reads it (lib/game/engine.ts) and hands
 // it to the brain with every decision's facts (lib/game/ai.ts, `AiFacts`); the
-// pause menu's draw reads it for its bars (lib/game/pauseMenu.ts, `barPasses`).
+// pause menu's draw reads it for its bars (lib/game/pauseMenu.ts, `barPasses`);
+// the skirmish table for its awards (lib/game/skirmishTable.ts).
 
 /** Which patches are on. Every field is one patch of docs/facts/exe-fixes.md. */
 export interface Patches {
@@ -22,7 +23,13 @@ export interface Patches {
    * fill and then covers it with the track.
    */
   readonly pauseBar: boolean
+  /**
+   * **The second team wins the big awards** (lib/game/skirmishTable.ts): the
+   * skirmish table's three "is there a best pig" tests compare the side with
+   * −1, where the exe compares it with 1.
+   */
+  readonly awardSide: boolean
 }
 
 /** The shipped game: every patch off, the exe as it is. */
-export const SHIPPED_PATCHES: Patches = { walk: false, pauseBar: false }
+export const SHIPPED_PATCHES: Patches = { walk: false, pauseBar: false, awardSide: false }
