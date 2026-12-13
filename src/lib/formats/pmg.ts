@@ -16,6 +16,10 @@ export const TILE_STEP = 512
 export const TILE_WATER = 0x20
 export const TILE_MINE = 0x40
 export const TILE_WALL = 0x80
+/** Tile.slip's top bit, bit 15 of the tile's word: the mine on it is the
+ * ANTI-PERSONNEL flavour (`weapons/mines/tile-flags.md`, read at 0x46C08D and
+ * 0x437AE4; `Map::SetMine` writes it, 0x4A6F48). */
+export const SLIP_AP_MINE = 0x80
 
 /**
  * Tile.rotateFlip: bit 0 mirrors the texture, bits 1-2 are a 0..3 quarter-turn
