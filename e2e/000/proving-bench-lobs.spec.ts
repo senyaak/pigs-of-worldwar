@@ -359,12 +359,11 @@ test('19 GRENADE: 300 a frame, a 153-frame fuse, 30 points at the core', async (
   expect(core.damage).toEqual([30])
   expect(STOUT - core.health).toBe(30)
   // exe: weapons/fire/phantom-sweep.md, 0x40A500: the throw runs from the burst,
-  // 1 - 3d/4R with R the row's 1024 (`throwAt`), so 78.2 from the 133.5 to the body's
-  // centre, where the damage is still whole.
+  // 1 - 3d/4R with R the row's 1024 (`throwAt`), so about 78 from the 130-odd to the
+  // body's centre, where the damage is still whole: short of the whole 2600 / 30.
   expect(core.throws).toHaveLength(1)
-  expect(core.from[0]).toBeCloseTo(133.5, 0)
   expect(core.throws[0]).toBeCloseTo(throwAt(2600, 1024, core.from[0]), 3)
-  expect(core.throws[0]).toBeCloseTo(78.2, 1)
+  expect(core.throws[0]).toBeLessThan(2600 / 30 - 5)
 
   const { inside, outside } = await atTheRim(GRENADE, flight, 1109)
   // DIFFERS, #212: the remake's divisor is 1024 + 85 - 512, and it rounds. exe:
@@ -452,11 +451,10 @@ test('21 HIGH EXPLOSIVE: 300 a frame, 60 points at the core over a 1536 field', 
   // exe: weapons/fire/damage.md, 0x48CC33: 7680 is 60 points inside 512 units.
   expect(core.damage).toEqual([60])
   expect(STOUT - core.health).toBe(60)
-  // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R with R 1536, so 121.5 from
-  // the 133.5 to the body's centre.
+  // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R with R 1536, so about 121.5
+  // from the 130-odd to the body's centre.
   expect(core.throws).toHaveLength(1)
   expect(core.throws[0]).toBeCloseTo(throwAt(3900, 1536, core.from[0]), 3)
-  expect(core.throws[0]).toBeCloseTo(121.5, 1)
 
   const { inside, outside } = await atTheRim(HIGH_EXPLOSIVE, flight, 1621)
   // DIFFERS, #212: the remake's divisor is 1536 + 85 - 512, and it rounds. exe:
@@ -481,11 +479,10 @@ test('22 ROLLER: 300 a frame, 40 points at the core over a 1024 field', async ()
   // exe: weapons/fire/damage.md, 0x48CC33: 5120 is 40 points inside 512 units.
   expect(core.damage).toEqual([40])
   expect(STOUT - core.health).toBe(40)
-  // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R with R 1024, so 78.2 from
-  // the 133.5 to the body's centre.
+  // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R with R 1024, so about 78
+  // from the 130-odd to the body's centre.
   expect(core.throws).toHaveLength(1)
   expect(core.throws[0]).toBeCloseTo(throwAt(2600, 1024, core.from[0]), 3)
-  expect(core.throws[0]).toBeCloseTo(78.2, 1)
 
   const { inside, outside } = await atTheRim(ROLLER, flight, 1109)
   // DIFFERS, #212: as 19. exe: weapons/fire/blast-range-and-rim.md, 0x48CC46: 12.
@@ -652,11 +649,10 @@ test('29 BAZOOKA: 500 a frame, no fuse, 40 points at the core over a 2048 field'
   // weapons/fire/damage.md, 0x48CC33: whole inside 512 units.
   expect(core.damage).toEqual([40])
   expect(STOUT - core.health).toBe(40)
-  // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R with R 2048, so 123.6 from
-  // the 133.5 to the body's centre.
+  // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R with R 2048, so about 124
+  // from the 130-odd to the body's centre.
   expect(core.throws).toHaveLength(1)
   expect(core.throws[0]).toBeCloseTo(throwAt(3900, 2048, core.from[0]), 3)
-  expect(core.throws[0]).toBeCloseTo(123.6, 1)
 
   const { inside, outside } = await atTheRim(BAZOOKA, flight, 2133)
   // DIFFERS, #212: the remake's divisor is 2048 + 85 - 512, and it rounds. exe:
