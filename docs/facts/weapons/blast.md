@@ -29,9 +29,9 @@
   (`weapons/mines/laying.md`, 0x4C2628, 0x4C2650). `MINE_FORCE` and
   `TRODDEN_AP_FORCE` in `lib/game/mines.ts`; `e2e/000/proving-bench-mines.spec.ts`
   pins them. `[measured]` No tile of the 61 shipped PMGs has bit 15 set, by a
-  throwaway count over the files, so on a shipped map every anti-personnel tile is one
-  a 36 planted; the generated level's mine tiles are #544's
-  ([../generated-level.md](../generated-level.md)).
+  throwaway count over the files, and no generated mine is an anti-personnel one
+  ([../generated-level.md](../generated-level.md)), so every anti-personnel tile a
+  player meets is one a 36 planted.
 - `[exe]` `[play]` **A blast's throw doubles its vertical.** The force vector's y is
   doubled unless a body bit that nothing sets is up (`weapons/fire/phantom-sweep.md`,
   0x40A500), so a blast always tosses up. The remake had left the term out, letting the
