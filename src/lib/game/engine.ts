@@ -780,7 +780,10 @@ export function createEngine(parts: EngineParts): Engine {
       knock: {
         moving: (pig) => battle.motion(pig),
         fling: (pig, velocity) => fling(pig, velocity, false, true)
-      }
+      },
+      // …and the 15 ROCKET's burst throws, spins, wakes and breaks as every
+      // blast does (lib/game/rocket.ts).
+      blast: { fling, spin, groundNormal, buildings, wake }
     },
     bus.emit
   )
