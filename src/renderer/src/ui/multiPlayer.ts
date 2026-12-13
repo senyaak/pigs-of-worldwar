@@ -61,6 +61,14 @@ const SLOTS: Slots = [SlotState.Player, SlotState.Player, SlotState.Off, SlotSta
  */
 const DEFAULT_MAP = 'LIBERATE'
 
+/**
+ * Whether DONE's battle is a DEATH MATCH: no. The death match is record 28's
+ * item 3 (`[0x5207A9]`, 0x4282BC; senyaak/pigs-of-worldwar#694) and its score
+ * game is senyaak/pigs-of-worldwar#542; until then every game off this screen
+ * is a survival game, and ends on the skirmish table (ui/battleResults.ts).
+ */
+const DEATH_MATCH = false
+
 export type MultiPlayerScreen = KindTwoScreen
 
 /**
@@ -82,8 +90,8 @@ const read = (row: RowWords): string => {
 }
 
 export function initMultiPlayer(handlers: {
-  /** Start the battle on a map, for this many players. */
-  onStart: (map: string, players: number) => void
+  /** Start the battle on a map, for this many players, a death match or not. */
+  onStart: (map: string, players: number, deathMatch: boolean) => void
   /** Back to the main menu. */
   onBack: () => void
 }): MultiPlayerScreen {
@@ -102,7 +110,7 @@ export function initMultiPlayer(handlers: {
     underlay: () => {},
     onStep: () => {},
     // Only DONE leads anywhere yet; a TEAM row and NETWORK stay (the header).
-    choose: (row) => (row === MultiPlayerRow.Done ? () => handlers.onStart(DEFAULT_MAP, playersFielded()) : null),
+    choose: (row) => (row === MultiPlayerRow.Done ? () => handlers.onStart(DEFAULT_MAP, playersFielded(), DEATH_MATCH) : null),
     onBack: handlers.onBack
   })
 }

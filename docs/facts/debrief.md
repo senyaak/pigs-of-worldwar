@@ -53,6 +53,50 @@
   engine's scoreboard (`lib/game/scoreboard.ts`, `killsBySlot` in
   `lib/game/roster.ts`); `unit/kills.spec.ts`, R1 and R2.
 
+## After a battle that is not the campaign
+
+- `[exe]` **A survival skirmish ends on the SKIRMISH TABLE, BATTLE RESULTS**
+  over `multipl1.bmp`: a column per side under a pill (`dbpill.mtd`, 61 × 15
+  at 284 + 76·i, 95) tinted in its nation's colour, with ENEMY GRILLED
+  `+kills`, FRIENDS FRIED `-friends killed`, VICTORY BONUS `+3` under the
+  side left with the most health (none after an abort or a level end),
+  SPECIAL AWARDS and TOTAL, each centred on 313 + 76·i; the labels centred on
+  x 171 at y 121..241 (`debrief/skirmish-table.md`, 0x483CC0; the wrapper's
+  pick 0x482B6B..0x482B72). A hot-seat game ends with end code 3 whichever
+  side is left alone, so the bonus goes to that side, and to nobody when no
+  side is left (`turns/game-over-counters.md`, 0x496660, 0x4966A0).
+  `lib/game/skirmishTable.ts`, `lib/game/battleResults.ts`,
+  `ui/battleResults.ts`; `unit/skirmishTable.spec.ts`,
+  `unit/battleResults.spec.ts`, `e2e/001/battle-results.spec.ts`.
+- `[exe]` **One special award a battle**, the first that holds: THE
+  ANNIHLATOR!!! (4+ enemies in one turn, 5), TRIPLE RIP REAPER!!! (3, 3),
+  MASTER SADIST!!! (over 350 dealt, 3), DOUBLE DEATH DEALER! (2, 2), SADISM
+  AWARD! (over 175, 2), PIG OF THE BATTLE (1) for the pig that dealt most
+  (0x483E75..0x483FA5). The best turn is folded at each handover before the
+  game-over test (0x48F6F7..0x48F717); a tie keeps the first side, then the
+  first slot. The second team never gets the first four — a defect, in
+  [exe-fixes.md](exe-fixes.md). The box names the side with the highest TOTAL
+  with WINS!! (nobody when it is shared), and below it, on its own test,
+  SPECIAL AWARD, the pig's name and the award's words (0x484055, 0x4840FC).
+  `lib/game/scoreboard.ts` keeps the friends killed and the best turn.
+- `[exe]` **A death match ends on its own page** over `deathm1.bmp`: each
+  team's name (centred on 193) and score (on 450) at y 137 + 30·i; the score
+  is +2 for each enemy killed on its turns and −1 for each pig of its own
+  dead, never below 0 (0x499240; 0x467DFF..0x467E5B), and the box names the
+  highest, the first listed on a tie, with WINS!! unless the outcome is −1 or
+  −2 (`debrief/death-match-page.md`, 0x484F70). `lib/game/deathMatchPage.ts`;
+  `unit/deathMatchPage.spec.ts`, `e2e/001/battle-results.spec.ts`. No battle
+  is a death match yet: senyaak/pigs-of-worldwar#694 and #542.
+- `[exe]` **Both pages close the same way**: SPACE or FIRE held → the level
+  select; ESC or the pad's ACTION held → the same level again; BACKSPACE does
+  nothing and refuses ACTION for the rest of the page (`debrief/close-keys.md`,
+  0x47ED88, 0x485230; 0x4845AB, 0x4851FF). The teams are rolled back either
+  way (0x482B95..0x482BF0), which in the remake is nothing to do: a
+  skirmish's teams are mustered afresh for every battle. The level select,
+  record 28, is not built: the MULTI-PLAYER screen stands in
+  (senyaak/pigs-of-worldwar#694). `lib/game/resultsKeys.ts`;
+  `unit/resultsKeys.spec.ts`.
+
 ## The spinning tokens
 
 - `[exe]` **The tokens are the map's own PROPOINT model, drawn live in 3D over
