@@ -67,11 +67,9 @@ and death lines are written up where they are built,
   `turnMusic` in `src/renderer/src/audio/music.ts`, off the `turnBegan`
   event's `computer`. Specs: `unit/pigVoice.spec.ts`,
   `unit/turnMusic.spec.ts`; end to end in `e2e/002/audio.spec.ts`.
-- `[gap]` **The turn's opening clip is not yet the side's.** The same split
-  plays clip 0x37 on a human's pig and 0x1C on the computer's (`anim/idle.md`
-  row 7); the remake stamps 27 at the start of every turn
-  ([animation.md](animation.md),
-  [#599](https://github.com/senyaak/pigs-of-worldwar/issues/599)).
+- **The same split gives the turn's opening clip**: 0x37 on a human's pig,
+  0x1C on the computer's, one pass ([animation.md](animation.md)).
+  `[exe]` `anim/idle.md` row 7, 0x472501, 0x4725D0.
 
 ## A pig inside a vehicle or a building says its turn line at half volume
 

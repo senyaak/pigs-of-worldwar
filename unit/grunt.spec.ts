@@ -48,7 +48,7 @@ import { BUILDING_NEAR } from '../src/lib/game/scriptPoint'
 /** The walk's patch on (lib/game/walkPatch.ts): the worlds below pin the
  * walk the exe would take were its search allowed to run, unless a test
  * plays the shipped core. */
-const WALK_PATCH: Patches = { walk: true, pauseBar: false }
+const WALK_PATCH: Patches = { walk: true, pauseBar: false, awardSide: false }
 
 /** The computer's path object on an OPEN FIELD round the acting pig: no
  * tile flags, no objects, nobody ringed — the exe's own grid build and
@@ -2479,6 +2479,38 @@ test('#439 R3: farther with no wait, it sets the target aside, takes the head an
   expect(listedAt(brain)).toEqual([[Kind.Special, SKILL.TNT, 6000, 0]])
 })
 
+test('#662 R1: through the charge’s four seconds, 3072 or more from its goal, it stands every step and takes no new target', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x446010 — past 0xC00 (0x446265)
+  // with `[game+0x519]` up (0x44627B) the arm answers 0 (0x446285) instead
+  // of setting the target aside and re-thinking (0x446289..0x4462AD);
+  // turns/kept-turn.md § `[game+0x519]` — up from the plant to the turn's
+  // end, the wait's 400 hundredths (0x4945C9..0x4945F7): 100 steps of 40 ms.
+  // A second foe 6000 down +x, which the re-think would have taken.
+  const two = { ...LAYER, foes: [foe({ z: 3000 }), foe({ x: 6000, z: 0 })] }
+  const brain = layingBy(two)
+  for (const z of [3000 - 0xc00, 3000 - 9000]) {
+    const off = world({ ...two, at: { x: 0, z }, holding: SKILL.TNT, chargeWait: true })
+    for (let step = 0; step < 100; step++) {
+      expect(brain.decide(off), `at ${z}, step ${step}`).toEqual({ kind: 'watch' })
+      expect(brain.explain?.()?.rung).toBe('lay-stand')
+    }
+  }
+  // The plan kept: no think ran on the last step, where the wait down
+  // re-thinks and lists (#439 R3 above).
+  expect(listedAt(brain)).toEqual([])
+})
+
+test('#662 R2: through the charge’s four seconds, nearer than 3072 it steps back as the arm gives', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x446010 — the distance is compared
+  // before `[game+0x519]` is read (0x446260 before 0x44627B): under 0xC00 the
+  // step back 0x44A9E0(record, 1) (0x446267..0x44626C), the byte up or down.
+  const brain = layingBy()
+  for (const at of [LAID_AT, { x: 0, z: 3000 - 0xc00 + 1 }]) {
+    expect(brain.decide(world({ ...LAYER, at, holding: SKILL.TNT, chargeWait: true }))).toEqual({ kind: 'stepBack', turn: 0 })
+    expect(brain.explain?.()?.rung).toBe('lay-step-back')
+  }
+})
+
 // **#440: THE JETPACK, kind 0x2000's arm 0x446860** (lib/game/jetpackArm.ts).
 
 /** An empty BIG_GUN of 100 points 8192 up +z: the jetpack's spot. */
@@ -2891,4 +2923,144 @@ test('#961 R3: an empty list on a friend gone off the map gives the turn up; a f
   expect(lying.decide(dying(after, FRIEND_IDS, false))).toEqual({ kind: 'watch' })
   expect(lying.explain?.()?.rung).toBe('heal-step-back-rethink')
   expect(lying.explain?.()?.candidates.map((one) => [one.kind, one.at?.z])).toEqual([[Kind.Shot, 5000]])
+})
+
+/**
+ * **#656: a pig that takes a crate, and the turn after it.** A RIFLE in hand,
+ * two crates behind the pig (1024 and 2048 off) and two foes: the nearer up
+ * +z behind the box on its line (`ON_THE_LINE`), the other down +x. The near
+ * crate holds a SNIPER RIFLE, a skill new to the pig, and is gone on the step
+ * after the walk to it: collected, so the side has been handed a crate
+ * (`[ai+0x4E0]`; lib/game/grunt.ts, `handed`).
+ */
+const NEAR_CRATE = { x: 0, y: 0, z: -1024, skill: SKILL.SNIPER_RIFLE, amount: 5 }
+const FAR_CRATE = { x: 0, y: 0, z: -2048, skill: SKILL.RIFLE, amount: 5 }
+const CRATE_FOES = [foe({ z: 3000 }), foe({ x: 3500, z: 0 })]
+const BEFORE_CRATE = world({
+  carrying: [{ skill: SKILL.RIFLE, amount: UNLIMITED }],
+  foes: CRATE_FOES,
+  crates: [NEAR_CRATE, FAR_CRATE],
+  solids: [ON_THE_LINE]
+})
+const AFTER_CRATE = world({
+  carrying: [{ skill: SKILL.RIFLE, amount: UNLIMITED }, { skill: SKILL.SNIPER_RIFLE, amount: 5 }],
+  foes: CRATE_FOES,
+  crates: [FAR_CRATE],
+  solids: [ON_THE_LINE],
+  previous: 'done'
+})
+
+/** The kind and price of each entry of the brain's last list. */
+const pricedKinds = (brain: ReturnType<typeof createGruntBrain>): [number, number, number][] =>
+  (brain.explain?.()?.candidates ?? []).map((one) => [one.kind, one.skill, one.price])
+
+/** The turn of `NEAR_CRATE` from its think to the give-up on the near foe,
+ * each step's rung. */
+const crateTurn = (brain: ReturnType<typeof createGruntBrain>): string[] => {
+  const rungs: string[] = []
+  brain.decide(BEFORE_CRATE)
+  rungs.push(brain.explain?.()?.rung ?? '?')
+  for (let step = 0; step < 9; step++) {
+    brain.decide(AFTER_CRATE)
+    rungs.push(brain.explain?.()?.rung ?? '?')
+  }
+  return rungs
+}
+
+test('#656 R1: arriving at a crate re-thinks with no crate; a give-up after it lists the crates again', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  expect(crateTurn(brain)).toEqual([
+    // exe: ai/scorer-arms.md § Kind 0x40, 0x442F73 — 4600 and 4200 head the
+    // think's list; the walk to the near one (ai/executor-arms.md, 0x445434).
+    'walk-to-crate',
+    // exe: ai/executor-arms.md § The arms, 0x445350 — there: the re-think
+    // with 0xFFBF (0x445481..0x445489).
+    'crate-there',
+    // The sniper rifle and then the rifle at the near foe, neither with a
+    // line (ai/aim-solver.md, 0x41588F..0x4158C6): the list run out, the
+    // target once more (ai/walk.md § The turn, 0x441798), its walk and its
+    // re-think with 0x2003 (0x444901..0x444913), the two shots again.
+    'walk-to-shoot',
+    'gun-no-line',
+    'gun-no-line',
+    'walk-to-target',
+    'target-rethink',
+    'walk-to-shoot',
+    'gun-no-line',
+    // The list run out the second time: the give-up 0x449FC0, the next foe
+    // and its re-think with 0x2043 (ai/walk.md § The turn, 0x44174F..0x4417B1,
+    // 0x44A02E).
+    'gun-no-line'
+  ])
+  // exe: ai/executor-arms.md, 0x44519D..0x4451AD — the give-up's mask 0x2043
+  // holds the crates: the far crate is listed again, 200 × (25 − 2048 / 512)
+  // = 4200 (ai/scorer-arms.md § Kind 0x40, 0x442F73), and heads the list.
+  expect(pricedKinds(brain)[0]).toEqual([Kind.Crate, -1, 4200])
+})
+
+test('#656 R1: the re-think on arriving lists no crate, though one still lies within reach', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  brain.decide(BEFORE_CRATE)
+  expect(brain.explain?.()?.rung).toBe('walk-to-crate')
+  expect(brain.decide(AFTER_CRATE)).toEqual({ kind: 'watch' })
+  expect(brain.explain?.()?.rung).toBe('crate-there')
+  // exe: ai/executor-arms.md § The arms, 0x445481 — the mask 0xFFBF, every
+  // kind but 0x40: the far crate, 2048 off, is not listed.
+  expect(pricedKinds(brain).map(([kind]) => kind)).toEqual([Kind.Shot, Kind.Shot])
+})
+
+test('#656 R2: arriving clears the shot’s walk flag, so the next shot walks again', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  crateTurn(brain)
+  // The give-up's plan is the far crate. exe: ai/executor-arms.md § The arms,
+  // 0x4453DD — the side has been handed a crate since the turn's think, so it
+  // is there without walking, and re-thinks.
+  brain.decide(AFTER_CRATE)
+  expect(brain.explain?.()?.rung).toBe('crate-there')
+  // exe: 0x44546C — `[ai+0x47C]` = 0: the shot walks first again
+  // (ai/walk.md § The shot's walk, 0x445B53..0x445B70), though it walked
+  // already this turn.
+  expect(brain.decide(AFTER_CRATE).kind).toBe('walkPath')
+  expect(brain.explain?.()?.rung).toBe('walk-to-shoot')
+})
+
+test('#656 R2: the skill a crate gave is the one the re-think on arriving prices as just picked up', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  brain.decide(BEFORE_CRATE)
+  brain.decide(AFTER_CRATE)
+  /** The same re-think's list priced with no skill just picked up. */
+  const unpicked = thinkList({
+    world: AFTER_CRATE,
+    me: AFTER_CRATE.field[0],
+    target: AFTER_CRATE.field[1],
+    mask: 0xffbf,
+    picked: null,
+    cratesCounted: 0,
+    aside: null,
+    flown: false,
+    scriptPoint: false
+  }).list.map((entry) => [entry.deed.kind, entry.deed.skill, entry.price])
+  // exe: weapons/suicide.md § `[ai+0x4E4]` — 0x449DE0 answers the skill of
+  // the first slot that differs from the copy the arm took on its first call
+  // (0x4453D8), the SNIPER RIFLE's new slot, written to `[ai+0x4E4]` before
+  // the re-think (0x445478); ai/scorer.md, 0x442C1A..0x442C28 — a shot of the
+  // skill just picked up is worth 500 more.
+  expect(unpicked).toEqual([
+    [Kind.Shot, SKILL.SNIPER_RIFLE, 2280],
+    [Kind.Shot, SKILL.RIFLE, 1640]
+  ])
+  expect(pricedKinds(brain)).toEqual([
+    [Kind.Shot, SKILL.SNIPER_RIFLE, 2780],
+    [Kind.Shot, SKILL.RIFLE, 1640]
+  ])
+  // The far crate, there at once on the give-up's plan: the copy taken on
+  // that same call, nothing differs, and `[ai+0x4E4]` is 0 (0x449E19).
+  const again = createGruntBrain()
+  crateTurn(again)
+  again.decide(AFTER_CRATE)
+  expect(again.explain?.()?.rung).toBe('crate-there')
+  expect(pricedKinds(again)).toEqual([
+    [Kind.Shot, SKILL.SNIPER_RIFLE, 2280],
+    [Kind.Shot, SKILL.RIFLE, 1640]
+  ])
 })

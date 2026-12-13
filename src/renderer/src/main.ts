@@ -25,6 +25,9 @@ import { initPryingPigsShow } from './ui/pryingPigsShow'
 import { initTitleScreen } from './ui/titleScreen'
 import { FrontendEntry, titleShows } from '../../lib/game/titleScreen'
 import { initDebrief } from './ui/debrief'
+import { ResultsPage, initBattleResults } from './ui/battleResults'
+import type { BattleResults } from '../../lib/game/battleResults'
+import { PageExit } from '../../lib/game/resultsKeys'
 import { initLoadingPig } from './ui/loadingPig'
 import type { CrossingRequest } from './ui/loadingPig'
 import { loadSprites } from './ui/sprites'
@@ -44,7 +47,9 @@ import { animationFrames, filter, firstValueFrom } from 'rxjs'
 import { ActionName, runAction } from './actions/actions'
 import type { ActionEnd } from './actions/actions'
 import { SCREEN, feText } from './ui/barScreen'
-import { installSargeConsole } from './audio/sarge'
+import { installSargeConsole, sarge } from './audio/sarge'
+import { createFrontMusic } from './audio/frontMusic'
+import { MusicStage } from '../../lib/game/frontMusic'
 import { installSoundConsole } from './audio/console'
 import { engineMix, sharedBank } from './audio/bank'
 import { followFocus } from './audio/focus'
@@ -125,6 +130,7 @@ type View =
   | 'film'
   | 'title'
   | 'debrief'
+  | 'results'
   | 'crossing'
   | 'team'
   | 'name'
@@ -154,6 +160,7 @@ const panels: Record<View, HTMLElement[]> = {
   film: [byId('film')],
   title: [byId('title')],
   debrief: [byId('debrief')],
+  results: [byId('results')],
   crossing: [byId('loading-pig')],
   team: [byId('team')],
   name: [byId('name')],
@@ -172,6 +179,21 @@ let shownView: View | null = null
 let recordLeft = false
 let renameClosing = false
 
+/** The front end's Track02, on the menus and the debrief. The line that
+ * holds its keeper off is the sergeant's, the one voice the front end has
+ * (audio/frontMusic.ts). */
+const frontMusic = createFrontMusic(() => sarge().saying())
+
+/** Where a view stands for the front end's music: a record of the front
+ * end, its title screen, the debrief, the newspaper, or anywhere else. */
+const musicStage = (view: View): MusicStage => {
+  if (Object.hasOwn(screens, view)) return MusicStage.Record
+  if (view === 'title') return MusicStage.Title
+  if (view === 'debrief') return MusicStage.Debrief
+  if (view === 'paper') return MusicStage.Paper
+  return MusicStage.Elsewhere
+}
+
 function show(view: View): void {
   // A frontend RECORD left for this one — not a passage or a battle, which
   // in the exe are outside the frontend, and not the rename's name entry,
@@ -179,6 +201,9 @@ function show(view: View): void {
   recordLeft = shownView !== null && Object.hasOwn(screens, shownView) && !renameClosing
   renameClosing = false
   shownView = view
+  // The front end opening plays Track02, the debrief plays it again, and
+  // leaving them stops it (lib/game/frontMusic.ts).
+  frontMusic.arrive(musicStage(view))
   // Leaving the frontend tears its particle list down (0x426C40 → 0x4192E0).
   if (!Object.hasOwn(screens, view)) clearParticles()
   // THE ACTION THAT BROUGHT US HERE IS SPENT. A view change is nearly always
@@ -394,8 +419,10 @@ function crossAfterBattle(exit: BattleExit, then: () => void): void {
 }
 
 /** Back to the front end after the debrief, the films or none played
- * (0x47E7DC..0x47E809): the picture branch over `pigbkpc1`, then the squad. */
-function backToFrontend(): void {
+ * (0x47E7DC..0x47E809): the picture branch over `pigbkpc1`, then the squad —
+ * or, after a game of more than one side, the frontend's mode 2, the level
+ * select (0x47E82C), which `then` opens. */
+function backToFrontend(then: () => void = toSquad): void {
   const copy = screenCopy()
   void loadSprites([BACK_TO_FRONTEND_PICTURE])
     .then((art) => art.get(BACK_TO_FRONTEND_PICTURE).image)
@@ -406,14 +433,15 @@ function backToFrontend(): void {
             branch: CrossingBranch.Picture,
             copy,
             picture,
-            skin: pickSkin(rand(), ownSkin(), ALL_PRESENT),
+            // The player's own skin only in a one-player game (0x47FD08..0x47FD22).
+            skin: pickSkin(rand(), skirmishBattle ? null : ownSkin(), ALL_PRESENT),
             dim: false
           },
           false
         ),
       (error) => reportFailure('loading the load screen\'s picture', error)
     )
-    .then(() => toSquad())
+    .then(() => then())
 }
 
 /**
@@ -574,18 +602,27 @@ const briefing = initBriefing({
 // carries those words and has no reader anywhere in the executable. What is
 // left calling itself `aborted` is the toolbar's walk-out, which is the
 // remake's own button and has no original to be faithful to.
-const battle = initBattle((exit, fallen, kills, points, rotations) => {
+const battle = initBattle((exit, fallen, kills, points, rotations, results) => {
   // Every way out of a battle comes back into the frontend through the host's
   // between-missions call (0x47E82E, `frontend/level-source-reset.md` § Every
   // way out of a battle); the cold visit is over for this launch. The
   // remake's own doors — a map opened straight, the proving ground — have no
   // original and leave it as it was.
   if (campaignBattle || skirmishBattle) frontendVisit = FrontendVisit.BetweenMissions
-  crossAfterBattle(exit, () => afterTheBattle(exit, fallen, kills, points, rotations))
+  crossAfterBattle(exit, () => afterTheBattle(exit, fallen, kills, points, rotations, results))
 })
 
 /** Where a battle lands once the load screen after it has run. */
-function afterTheBattle(...[exit, fallen, kills, points, rotations]: Parameters<UiCore['onLeave']>): void {
+function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Parameters<UiCore['onLeave']>): void {
+  // A SKIRMISH ends on its own page: the death match's after a death match,
+  // the skirmish table after any other (the wrapper's pick, 0x482B6B..0x482B72;
+  // `debrief/notes.md` § The wrapper). The toolbar's walk-out has none.
+  if (skirmishBattle && lastSkirmish && results) {
+    battleResults.show(lastSkirmish.deathMatch ? ResultsPage.DeathMatch : ResultsPage.Skirmish, results)
+    show('results')
+    void battleResults.load()
+    return
+  }
   if (!campaignBattle || !campaign.current()) {
     show('menu')
     return
@@ -745,6 +782,30 @@ const debrief = initDebrief({
     replaying = null
     replaySquad = []
     backToFrontend()
+  }
+})
+
+// BATTLE RESULTS' two ways out (lib/game/resultsKeys.ts): ESC plays the same
+// level again from the teams as they were — nothing of a skirmish is kept, so
+// the same muster builds them again (the rollback, 0x482B95..0x482BF0), and a
+// game of more than one player opens with no load screen
+// (`beforeMission`, 0x47E8AC); SPACE goes back over `pigbkpc1` to the level
+// select. Record 28, MULTI-PLAYER SELECT LEVEL, is not built: MULTI-PLAYER,
+// whose DONE stands in for it, opens instead (senyaak/pigs-of-worldwar#694).
+/** Every way a results page was left, for the debug surface. */
+const resultsExits: PageExit[] = []
+const battleResults = initBattleResults({
+  onExit: (exit) => {
+    resultsExits.push(exit)
+    const again = lastSkirmish
+    if (exit === PageExit.Replay && again) {
+      startSkirmish(again)
+      return
+    }
+    backToFrontend(() => {
+      show('multiplayer')
+      void multiPlayer.load()
+    })
   }
 })
 
@@ -1074,12 +1135,24 @@ async function startCampaign(name: string, nation: number): Promise<void> {
   toSquad()
 }
 
+/** A skirmish as MULTI-PLAYER started it: what ESC on its page plays again. */
+interface Skirmish {
+  map: string
+  players: number
+  deathMatch: boolean
+}
+/** The last skirmish started, or null before one. */
+let lastSkirmish: Skirmish | null = null
+
+function startSkirmish(skirmish: Skirmish): void {
+  campaignBattle = false
+  skirmishBattle = true
+  lastSkirmish = skirmish
+  void battle.open(skirmish.map, true, [], undefined, skirmish.players).then((opened) => opened.ok && show('battle'))
+}
+
 const multiPlayer = initMultiPlayer({
-  onStart: (map, players) => {
-    campaignBattle = false
-    skirmishBattle = true
-    void battle.open(map, true, [], undefined, players).then((opened) => opened.ok && show('battle'))
-  },
+  onStart: (map, players, deathMatch) => startSkirmish({ map, players, deathMatch }),
   onBack: () => show('menu')
 })
 
@@ -1151,6 +1224,7 @@ const passages = {
   film: filmPlayer,
   title: titleScreen,
   debrief,
+  results: battleResults,
   crossing: loadingPig
 }
 byId<HTMLButtonElement>('browser-menu').addEventListener('click', () => show('menu'))
@@ -1187,6 +1261,12 @@ if (window.pow) {
   // carry no subtitles anywhere, and browsing them should not need a mission
   // open (audio/sarge.ts). `pow.sarge.list()` says what is known.
   installSargeConsole()
+  window.pow.frontMusic = {
+    played: frontMusic.played,
+    asked: frontMusic.asked,
+    sounding: frontMusic.sounding,
+    count: frontMusic.count
+  }
   window.pow.menu = view(menu)
   window.pow.onePlayer = view(onePlayer)
   window.pow.options = view(options)
@@ -1248,6 +1328,23 @@ if (window.pow) {
       await debrief.load()
     },
     paint: (angle, tokens) => debrief.paintAt(angle, tokens),
+    close: () => show('menu')
+  }
+  // BATTLE RESULTS over results a spec hands in, put up directly as a
+  // skirmish's end puts it up — on the last skirmish's map, or LIBERATE.
+  window.pow.results = {
+    open: async (page, results: BattleResults) => {
+      skirmishBattle = true
+      campaignBattle = false
+      lastSkirmish = lastSkirmish ?? { map: 'LIBERATE', players: results.sides.length, deathMatch: page === ResultsPage.DeathMatch }
+      resultsExits.length = 0
+      battleResults.show(page, results)
+      show('results')
+      await battleResults.load()
+    },
+    paint: () => battleResults.paint(),
+    drawn: () => battleResults.drawn(),
+    exits: () => [...resultsExits],
     close: () => show('menu')
   }
   // THE NEWSPAPER, put up directly the way the debrief's CONTINUE puts it up

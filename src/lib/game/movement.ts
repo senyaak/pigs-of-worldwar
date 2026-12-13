@@ -1,34 +1,25 @@
-// One step of ground movement, following the original's `Pig::TryMove`
-// (warhogs_.exe VA 0x478ca0). Pure: it takes a terrain query and a position,
-// and says where the pig ends up and in what state.
+// One step of ground movement, following the original's walk: `Pig::Walk`
+// (0x46AA10), its probe 0x478B80 and `UpdateMovement` (0x46B1E0). Pure: it
+// takes a position and a heading, and says where the pig ends up.
 //
-// A pig walks in a STRAIGHT LINE. The exe's collision dispatch decides that:
-// hitting the landscape is a success — the pig is simply pinned to the ground
-// height, however steep — and only hitting an OBJECT sends it down the
-// step-up-then-sidestep path. Terrain height never refuses a step. What stops
-// a pig is a wall tile (and the original blocks part of a tile, not all of
-// it) or the edge of the world; what makes it leave the ground is nothing
-// under its feet.
+// A pig walks in a STRAIGHT LINE, and the ground never refuses a step and
+// never ends one: the probe passes the landscape at any slope, and
+// `UpdateMovement` puts the pig on the ground under the candidate however far
+// that is down (0x46B511, written 0x46B52C) — `[exe]` movement/walk-off.md
+// § On open ground the walk never leaves the ground. What stops a pig is the
+// edge of the world; what makes it leave the ground is walking off an object
+// (lib/game/locomotion.ts, lib/game/nothingUnder.ts).
 //
 //   1. clamp the candidate to the world limits — nothing left, refuse
-//   2. a CLIFF FACE ahead — ground falling away steeper than WALK_OFF_GRADE
-//      within one FACE_PROBE — walk off and fall
-//   3. otherwise walk, and take the ground height with you
+//   2. otherwise walk; the caller takes the ground height with it
 //
-// NOTHING about the ground refuses a step — not its height and not the wall
-// flag. The exe pins a pig to the landscape however steep, and the wall flag
-// does not block at all: the landscape collider swaps in an almost
-// frictionless, almost perfectly elastic material and lets the physics deal
-// with it. Refusing at a wall was this remake's invention, and it walled
+// The wall flag does not block either: the landscape collider swaps in an
+// almost frictionless, almost perfectly elastic material and lets the physics
+// deal with it. Refusing at a wall was this remake's invention, and it walled
 // pigs IN on top of cliffs — the lip of a cliff is a wall tile too.
-//
-// Step-up and sidestep are deliberately absent: they belong to the object
-// collision path, and there are no objects in the scene yet. Their rules are
-// recorded in movement/notes.md for when there are.
 
-import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
+import { fromExeSpeed } from './ballistics'
 import { clampToWorld, fromExeY } from './terrain'
-import type { TerrainQuery } from './terrain'
 import type { WalkGrant } from './walkGrant'
 
 /**
@@ -56,8 +47,8 @@ export const WALK_REQUEST = 64
  * Health is absolute, not a fraction: the bands bite at 25 and 10 points
  * whatever the pig started with (lib/game/locomotion.ts, `WOUND_SPEED`).
  * Nothing stands over that distance: the frame's step is the exe's, and so
- * is everything taken off it — `lookAhead`, the running jump, the fall's
- * 1.5 (`movement/walk-speed.md`).
+ * is everything taken off it — the running jump and the fall's 1.5
+ * (`movement/walk-speed.md`).
  */
 export const walkSpeed = (grant: WalkGrant): number =>
   fromExeSpeed((WALK_REQUEST * grant) / 16)
@@ -74,48 +65,11 @@ export const walkBackSpeed = (grant: WalkGrant): number => fromExeSpeed((WALK_BA
  * -32 (`cmp ebx,0FFFFFFE0h` at 0x46aa1a, again at 0x46aa7e). */
 export const WALK_BACK_REQUEST = 32
 
-/** Drop the feet this far looking for ground before declaring a fall
- * (exe 0x4bd340, in its own vertical scale — see `fromExeY`). */
+/** How far under the feet a sweep looks for something to stand on before the
+ * pig is standing on nothing (exe 0x4BD340, 32.0, in its own vertical scale —
+ * see `fromExeY`; lib/game/nothingUnder.ts). */
 export const STEP_DOWN = fromExeY(32)
 
-/**
- * What tells a CLIFF from a HILLSIDE: a fall wants the ground to fall away
- * steeper than WALK_OFF_GRADE within one probe THIS long. Anything
- * shallower is a grade and is WALKED down, pinned to the ground the whole
- * way, the mirror of the climb (which has no limit at all).
- *
- * `[play]` — both numbers are the remake's own, and the grade is PLAY'S
- * DIAL. The exe starts a fall when the step's endpoint finds no ground
- * within 32 below the feet (`TryMove` step 6, movement/notes.md); naively
- * converted to this engine's halved heights that is a slope test at 17.1°,
- * and the first build compared terrain a whole look-ahead out instead of a
- * stride, which pushed it to 13.0° — under CAMP's own median slope of 14°,
- * so most descents were a stutter of launches ("спускаюсь с горки —
- * стукаюсь: падаю - иду - падаю - иду"). And there is no natural line to
- * move it to: a census of every shipped map's tile faces
- * (movement/slope-census.mjs, 2026-08-20) runs CONTINUOUSLY from flat to
- * ~88° — 12% of non-wall tiles are past 45°, and play confirms surfaces
- * past 45° are walked both ways. 60° is where cliff walls plausibly begin
- * in that census; a real walked surface found past it in play moves the
- * number, nothing else.
- */
-export const FACE_PROBE = STEP_DOWN
-
-/** The grade a fall wants the ground to exceed within one FACE_PROBE — 60°.
- * See FACE_PROBE for why it is a dial and not a fact. */
-export const WALK_OFF_GRADE = Math.tan((60 * Math.PI) / 180)
-
-/**
- * How far ahead the ground is checked for an edge: one of the original's
- * walking steps, the pig's OWN. Its `TryMove` takes the candidate spot one
- * `nDist` along the heading (step 1, 0x478E12..0x478E69) and drops the feet
- * looking for ground there (step 6, 0x47956F; movement/step.md), and `nDist`
- * is the request scaled by the pig's grant (0x46AD0D, `walkSpeed`), so the
- * check and the step were the same distance: 52 for a grunt's 13, 56 for a
- * 14, 60 for a 15. Ours must not shrink with the frame rate, so it is the
- * step of a whole logic frame.
- */
-export const lookAhead = (grant: WalkGrant): number => walkSpeed(grant) * FRAME_SECONDS
 /** A fall keeps this much of the walking speed horizontally
  * (exe `|nDist| * 3 / 2`). */
 export const FALL_SPEED_FACTOR = 1.5
@@ -123,8 +77,6 @@ export const FALL_SPEED_FACTOR = 1.5
 export type MoveOutcome =
   /** The world limits ate the whole step — the only refusal there is. */
   | 'limit'
-  /** Walked off an edge; the caller hands over to ballistics. */
-  | 'falling'
   /** Moved. */
   | 'moved'
 
@@ -139,25 +91,10 @@ export interface MoveResult {
  * `distance` is negative walking backwards, as in the original.
  */
 export function step(
-  query: TerrainQuery,
   x: number,
   z: number,
   heading: number,
   distance: number,
-  /** The pig's walk grant (lib/game/walkGrant.ts): how far ahead the edge is
-   * looked for (`lookAhead`). */
-  grant: WalkGrant,
-  /**
-   * Whether something OTHER than the landscape holds a pig up at (x, z) — a
-   * bridge deck or a ramp (lib/game/obstacles.ts). The look-ahead below is the
-   * landscape's, and a walkway is not on it: over a ditch the ground falls away
-   * ahead of every step, and a pig walking a bridge would launch itself off a
-   * drop it is standing over. Worse at the near END of one — CAMP's first
-   * bridge sits two units above the bank it starts from, so a pig stepping off
-   * the lip left the ground two units UNDER the deck, and a body in flight only
-   * lands on what is BELOW it: it sailed over the abutment and into the ditch.
-   */
-  supported: (x: number, z: number) => boolean = () => false,
   /**
    * Whether the line holds this step. The exe's test is compiled in behind one
    * gate: the pig is the acting one and the mode is not 13 (0x478D32,
@@ -169,48 +106,12 @@ export function step(
   const wantZ = z + Math.cos(heading) * distance
   const { x: toX, z: toZ } = heldAtLimit ? clampToWorld(wantX, wantZ) : { x: wantX, z: wantZ }
   if (toX !== wantX || toZ !== wantZ) return { outcome: 'limit', x, z }
-
-  // The edge is looked for a FIXED distance ahead, not at wherever this
-  // frame's step happened to land. The original tests the ground one
-  // `nDist` on — one whole walking step at its own frame rate — so a pig
-  // running at a drop launches off it. Testing our own step instead makes
-  // the look-ahead a function of the frame rate: at 60 Hz it is half as far,
-  // no single step ever clears STEP_DOWN, and the pig creeps over the lip
-  // and walks down the face while gravity does the work. It should leave the
-  // ground.
-  //
-  // …and what is looked FOR is a CLIFF FACE, not a hillside. One comparison
-  // across the whole reach is a slope test — it fired on every hillside
-  // steeper than 13° and turned a descent into a stutter of launches
-  // (FACE_PROBE has the derivation). So the reach is walked in probes
-  // instead: a fall is the ground falling away steeper than WALK_OFF_GRADE
-  // within ONE probe, which walked ground never does and a cliff wall always
-  // does — still a whole walking step out, so a running pig still leaves
-  // from the lip.
-  const reach = Math.max(Math.abs(distance), lookAhead(grant))
-  const dirX = Math.sin(heading) * Math.sign(distance)
-  const dirZ = Math.cos(heading) * Math.sign(distance)
-  if (!query.isWater(toX, toZ)) {
-    // Game-space heights grow DOWNWARD, so a bigger height is lower ground.
-    let last = query.height(x, z)
-    let lastAlong = 0
-    for (let at = FACE_PROBE; ; at += FACE_PROBE) {
-      const along = Math.min(at, reach)
-      const sx = x + dirX * along
-      const sz = z + dirZ * along
-      const there = query.height(sx, sz)
-      if (there - last > (along - lastAlong) * WALK_OFF_GRADE && !supported(sx, sz)) {
-        return { outcome: 'falling', x: toX, z: toZ }
-      }
-      last = there
-      lastAlong = along
-      if (along >= reach) break
-    }
-  }
-  // No wall refusal, because the original has none. `0x415590` turns the
-  // landscape into friction 0.01 / restitution 0.99 wherever
-  // `Map::IsBlocked` says yes, and that is the whole of it: the pig walks
-  // in, an almost perfectly elastic floor throws it about, and the wedge
+  // No drop ends the step: `UpdateMovement`'s probe arm takes a step 500 down
+  // like a level one, in the same frame (0x46B3F1..0x46B6B1,
+  // `movement/walk-off.md`). And no wall refusal, because the original has
+  // none. `0x415590` turns the landscape into friction 0.01 / restitution 0.99
+  // wherever `Map::IsBlocked` says yes, and that is the whole of it: the pig
+  // walks in, an almost perfectly elastic floor throws it about, and the wedge
   // counter ejects it. Refusing the step was this remake's own idea.
   return { outcome: 'moved', x: toX, z: toZ }
 }

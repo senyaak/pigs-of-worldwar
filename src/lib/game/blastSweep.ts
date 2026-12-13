@@ -40,6 +40,7 @@ import type { Point } from './pose'
 import { isNullPoint, projectileCollider } from './projectileCollider'
 import type { Collider } from './projectileCollider'
 import { hidden } from './blastSight'
+import { blastPush } from './blastPush'
 import type { Own, SightSphere, SightWorld } from './blastSight'
 import { toExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
@@ -174,34 +175,15 @@ export const reaches = (sweep: Sweep, body: Point, corner: number): boolean => {
 }
 
 /**
- * The share of its FORCE a blast's sweep pushes a body with, `distance` from
- * the burst to the body's centre: `1 − 3d/4R` over the phantom's radius `R`,
- * the row's +0x04 (`M = F − 3·F·d / 4R`, 0x40A726..0x40A7D5;
- * `weapons/fire/blast-push-projectile.md`). The whole force at the burst
- * itself and a quarter at the radius, with NO core: the damage's 512 of full
- * points (0x48CC33, `blastShare` in lib/game/grenade.ts) is not in it. Every
- * body the sweep pushes runs it — a projectile here (`sweepPush`) and a pig
- * (lib/game/blast.ts, `burst`).
- */
-export const sweepFalloff = (distance: number, radius: number): number => 1 - (3 * distance) / (4 * radius)
-
-/**
  * The push the sweep ADDS to a projectile's velocity, a distance a frame
- * (0x40A500, read whole; added at 0x40A41A..0x40A468): `M = F · (1 − 3d/4R)`
- * over the distance from the burst, across along the bearing from the burst
- * and up by `2M` whatever the side — the vertical is replaced, not scaled
- * (0x40A82A..0x40A83A) — each over the mass. The distance and the bearing are
- * the exe's (`fromBurst`). Nothing for a cloud that does not push (`pushes`),
- * and nothing across for a body on the burst itself, whose direction is
- * straight up (0x40A5C0..0x40A629). Y-down, so up is −y.
+ * (added at 0x40A41A..0x40A468): the force builder's (0x40A500,
+ * lib/game/blastPush.ts `blastPush`) over a projectile's mass, the distance
+ * and the bearing the exe's (`fromBurst`). Nothing for a cloud that does not
+ * push (`pushes`).
  */
 export function sweepPush(sweep: Sweep, body: Point): Velocity {
   if (!pushes(sweep.effect)) return { vx: 0, vy: 0, vz: 0 }
-  const off = fromBurst(sweep, body)
-  const d = Math.hypot(off.x, off.y, off.z)
-  const strength = sweep.force * sweepFalloff(d, sweep.radius)
-  const across = d === 0 ? 0 : strength / d / PROJECTILE_MASS
-  return { vx: off.x * across, vy: (-2 * strength) / PROJECTILE_MASS, vz: off.z * across }
+  return blastPush(sweep.force, sweep.radius, fromBurst(sweep, body), PROJECTILE_MASS)
 }
 
 /**

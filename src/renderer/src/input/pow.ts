@@ -19,6 +19,9 @@ import type { KindTwoMachinery } from '../ui/kindTwo'
 import type { FrontendUnits } from '../../../lib/game/credits'
 import type { MapObject } from '../../../lib/formats/pog'
 import type { Controller } from './controller'
+import type { ResultsDrawn, ResultsPage } from '../ui/battleResults'
+import type { BattleResults } from '../../../lib/game/battleResults'
+import type { PageExit } from '../../../lib/game/resultsKeys'
 
 type Spot = { x: number; y: number; z: number }
 
@@ -622,6 +625,17 @@ declare global {
         paint(angle: number, tokens: boolean): void
         close(): void
       }
+      /** BATTLE RESULTS after a battle that is not the campaign, put up
+       * directly over `results` (ui/battleResults.ts): `paint` draws it at
+       * once, `drawn` is what it says, `exits` the ways it was left since it
+       * was opened, `close` goes to the menu. */
+      results?: {
+        open(page: ResultsPage, results: BattleResults): Promise<void>
+        paint(): void
+        drawn(): ResultsDrawn | null
+        exits(): PageExit[]
+        close(): void
+      }
       /** THE NEWSPAPER a campaign win prints, put up directly for `nation`
        * with the win's numbers (ui/newspaper.ts); `ready` says whether its
        * three bitmaps are in and the next frame draws them. */
@@ -786,6 +800,16 @@ declare global {
         turn(side: number): number
         stop(): void
         now(): { clip: number | null; track: string | null; played: number[] }
+      }
+      /** The FRONT END's music — Track02 on the menus and the debrief
+       * (audio/frontMusic.ts): every play asked with its level, the track
+       * asked and not yet ended or stopped, the one sounding, and the
+       * keeper's count. */
+      frontMusic?: {
+        played(): { track: number; level: number }[]
+        asked(): number | null
+        sounding(): number | null
+        count(): number
       }
       /** Console command: restart the battle on another map —
        * `pow.swapMap('ARTGUN')`. No argument lists what ships. */

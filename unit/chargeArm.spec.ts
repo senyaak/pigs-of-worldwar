@@ -11,9 +11,10 @@ import { TurnBit } from '../src/lib/game/stepBack'
 
 const OPEN: MapCells = { flags: () => 0, height: () => 0 }
 
-/** 35 MINE and 36 AP MINE (lib/game/skills.ts names neither). */
+/** 35 MINE, 36 AP MINE and 38 SUPER TNT (lib/game/skills.ts names none of them). */
 const MINE = 35
 const AP_MINE = 36
+const SUPER_TNT = 38
 
 /** A pig at the origin facing +z, its goal a target 3000 up, nothing laid,
  * the walk behind it: there. */
@@ -110,4 +111,30 @@ test('#439 R3: laid, from 3072 it stands while the wait runs, else it thinks aga
   const far = { laid: true, presses: 1, goal: { x: 0, y: 0, z: 3072 } }
   expect(chargeStep(ask({ ...far, waiting: true }))).toEqual({ kind: 'stand' })
   expect(chargeStep(ask(far))).toEqual({ kind: 'rethinkHead' })
+})
+
+test('#662 R1: laid, with the charge’s wait up, 3072 or more from the goal it stands, however far', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x446010 — not under 0xC00
+  // (0x446260..0x446265), `[game+0x519]` read (0x44627B) and up: 0
+  // (0x446285), no input and the plan kept; turns/kept-turn.md § `[game+0x519]`
+  // — up from the planted charge's wait to the turn's end.
+  for (const z of [CHARGE_STEP_BACK, CHARGE_STEP_BACK + 1, 9000, 40000]) {
+    for (const skill of [MINE, AP_MINE, SKILL.TNT, SUPER_TNT]) {
+      expect(chargeStep(ask({ skill, laid: true, presses: 1, waiting: true, goal: { x: 0, y: 0, z } })), `${skill} at ${z}`).toEqual({
+        kind: 'stand'
+      })
+    }
+  }
+})
+
+test('#662 R2: laid, with the charge’s wait up, nearer than 3072 it steps back as the arm gives', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x446010 — the distance is compared
+  // first (0x446260) and under 0xC00 the step back 0x44A9E0(record, 1) runs
+  // (0x446267..0x44626C) without `[game+0x519]` being read: that byte is read
+  // only past it (0x44627B).
+  for (const z of [0, 1500, CHARGE_STEP_BACK - 1]) {
+    const near = { laid: true, presses: 1, goal: { x: 0, y: 0, z } }
+    expect(chargeStep(ask({ ...near, waiting: true })), `at ${z}`).toEqual({ kind: 'back', turn: null })
+    expect(chargeStep(ask({ ...near, waiting: true })), `at ${z}`).toEqual(chargeStep(ask(near)))
+  }
 })

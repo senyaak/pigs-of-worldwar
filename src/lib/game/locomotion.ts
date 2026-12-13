@@ -31,7 +31,8 @@ import {
   groundMaterial
 } from './ballistics'
 import type { Bounciness } from './ballistics'
-import { FALL_SPEED_FACTOR, STEP_DOWN, WALK_BACK_REQUEST, WALK_REQUEST, step, walkBackSpeed, walkSpeed } from './movement'
+import { FALL_SPEED_FACTOR, WALK_BACK_REQUEST, WALK_REQUEST, step, walkBackSpeed, walkSpeed } from './movement'
+import { groundWithin } from './nothingUnder'
 import { MODEL_SCALE } from './scale'
 import { WORLD_LIMIT, clampToWorld, fromExeY, toExeY } from './terrain'
 import { BODY_OVER_FEET } from './aiGround'
@@ -298,12 +299,6 @@ export const ANIM = {
    * is no property of the ground: `movement/clips.md`. */
   SCRAMBLE: 11,
   IDLE: 27,
-  /** Standing there working out what to do — clip **46** of the fifty-nine the exe
-   * names ("Thinking"). What a pig wears with SKIP TURN in hand: play named it when
-   * the skill got a use, and there is no doze or sleep clip in the table for it to
-   * have been instead — the menu's ICON is called `sleep`, which is where the
-   * memory of one came from. */
-  THINKING: 46,
   /**
    * **The victory dances — three real ones.** The name table's 41/42/43 are
    * "Celebration #1..#3" (44 "Salute" beside them), they sit BELOW the
@@ -311,7 +306,7 @@ export const ANIM = {
    * of ~30 frames each — everything a cheer should be. No call site in the
    * exe ever plays them; the remake spends them on the END OF GAME tour,
    * one per pig as the camera arrives (lib/game/battle.ts). `[deliberate]`
-   * — dead art put to the use its name declares. 46 stays THINKING.
+   * — dead art put to the use its name declares.
    */
   CELEBRATIONS: [41, 42, 43] as const,
   /** Thrown out of a wall — what `0x470c70` plays, and the only thing that
@@ -349,22 +344,6 @@ export const ANIM = {
    * name agree from both ends. Play rules a death in the water wears it and
    * bursts at the bottom (lib/game/corpses.ts). */
   DROWNING: 74,
-  /**
-   * **WELL DONE, and BAD LUCK** — what a pig wears while the sergeant makes his
-   * end-of-turn remark about it (lib/game/sergeant.ts).
-   *
-   * `Pig::React(15)` and `React(16)`, cases 0xF and 0x10 of the table at
-   * 0x47281C, and both are ANIMATION ONLY — neither says a word, which is the
-   * other half of the sergeant's line being the sergeant's. Each tosses a coin
-   * for one of two clips (`call rand ; test al,1`, 0x472789 and its twin):
-   * **30 or 54** on the good news, **31 or 33** on the bad.
-   *
-   * WHAT each of the four is, is the name table's business and the name table
-   * has been wrong before, so they are named for the moment rather than for
-   * the pose.
-   */
-  CHEERED: [30, 54] as const,
-  SLUMPED: [31, 33] as const,
   /** Hanging under a canopy — the level's opening drop (lib/game/parachute). */
   PARACHUTE: 82,
   /** Let go by a SPECIAL OPS airship: `Pig::DropFromAirship` puts clip 80 on
@@ -1318,31 +1297,29 @@ function ground(
     // direction (0x46adfe, 0x46ae2c, 0x46ae44, 0x46af18).
     state.effort = swimming || wallSlot ? Effort.Hard : intent.walk > 0 ? Effort.Forward : Effort.Back
     // Straight ahead, as the original walks. Only the world edge and the
-    // step-up envelope refuse; a big enough drop turns the step into a
-    // fall; a wall is entered as far as the envelope reaches and scraped
-    // along past that, while the wedge counter runs toward the throw.
-    // A walkway is what the landscape's own look-ahead cannot see, both ways
-    // round — `step`'s `supported` handles the drop that is not there, and the
-    // branch below the one that is.
+    // step-up envelope refuse; no drop of the GROUND ends a step — a hill at
+    // any grade and a cliff face are walked down, the pig put on the ground
+    // under it in the same frame (`movement/walk-off.md`, 0x478B80, 0x46B511);
+    // a wall is entered as far as the envelope reaches and scraped along past
+    // that, while the wedge counter runs toward the throw.
     const holds = (x: number, z: number): boolean =>
       obstruction.standOn(x, z, footY, WALL_CLIMB) !== null
     // The slot's step is what `UpdateMovement` hands `TryMove` (0x46b26b), unscaled.
     const dist = wallSlot ? fromExeSpeed(slotStep) * delta : speed * delta * intent.walk
-    const move = step(query, state.x, state.z, state.heading, dist, state.walkGrant, holds, state.heldAtLimit)
-    // …and walking OFF a walkway is a fall the landscape cannot see either:
-    // over the far end of CAMP's bridge the ground below reads level all the
-    // way, so the pig snapped 650 units down into the water without ever
-    // leaving its feet.
-    let outcome = move.outcome
-    if (
+    const move = step(state.x, state.z, state.heading, dist, state.heldAtLimit)
+    // **The walk's one fall is walking OFF an object**: `TryMove` returning 2
+    // (0x4795B2), which a pig standing on something reaches with its feet up.
+    // The box moved to the candidate and put 32 lower meets nothing — no ground
+    // under any of its four bottom corners within 32 (0x47956F), and no object
+    // (lib/game/nothingUnder.ts). Over the far end of CAMP's bridge the ground
+    // below reads level all the way, so without this the pig snapped 650 units
+    // down into the water without ever leaving its feet.
+    const falling =
       onWalkway &&
-      outcome === 'moved' &&
+      move.outcome === 'moved' &&
       !holds(move.x, move.z) &&
-      restingY(query, move.x, move.z) - footY > STEP_DOWN
-    ) {
-      outcome = 'falling'
-    }
-    if (outcome === 'falling') {
+      !groundWithin((x, z) => query.height(x, z), move.x, move.z, footY)
+    if (falling) {
       state.x = move.x
       state.z = move.z
       state.airborne = {
@@ -1355,7 +1332,7 @@ function ground(
       state.clip = ANIM.JUMP_MIDDLE
       return
     }
-    if (outcome === 'moved') {
+    if (move.outcome === 'moved') {
       // Held at the base by the wall envelope, which is the remake's stand-in
       // for the pig the exe lets one step into the face (`WALL_CLIMB`) — so the
       // refusal IS that pig, already in the wall and pressing up it. An OBJECT

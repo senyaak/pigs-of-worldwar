@@ -12,9 +12,9 @@ import * as THREE from 'three'
 import type { MapObject, MapProp } from '../api'
 import { buildModelGeometry, buildTextureMaterials, disposeMesh } from './modelMesh'
 import { signBoardLooks } from './signBoards'
-import { modelRotationY } from '../../../lib/formats/pog'
 import { asDrawn } from '../../../lib/game/buildingSets'
 import { tiltRadians } from '../../../lib/game/ramps'
+import { recordTurn } from '../../../lib/game/recordTurn'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import { HEIGHT_SCALE } from '../../../lib/game/terrain'
 
@@ -247,11 +247,12 @@ export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps 
     // the negation.
     mesh.position.set(object.x, -object.y * HEIGHT_SCALE, object.z)
     restingY.set(object.id, mesh.position.y)
-    // The yaw is about the vertical and outside everything else; a tilted
+    // The yaw is about the vertical and outside everything else, a vehicle's
+    // negated (lib/game/recordTurn.ts, the box's own turn); a tilted
     // piece is then turned about its OWN z, lifting its +x (lib/game/ramps.ts,
     // 0x4AAD65, drawn through 0x45E110). Game space is Y-down, so the lift is
     // a negative turn here.
-    mesh.quaternion.setFromAxisAngle(UP, modelRotationY(object.yaw))
+    mesh.quaternion.setFromAxisAngle(UP, recordTurn(object))
     const tilt = tiltRadians(object)
     if (tilt !== 0) mesh.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(OWN_Z, -tilt))
     // A VTX unit is half a world unit (lib/game/scale.ts). The record's
