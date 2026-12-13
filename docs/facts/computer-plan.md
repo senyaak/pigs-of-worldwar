@@ -22,8 +22,8 @@ of each, and the order they are tried in. Whom it goes for is
 - `[exe]` **No arm lists 53, 54, 55 or 56**, so the computer never uses
   SHOCKWAVE or its MEDIC kit (0x441D8C, 0x441F88, 0x442118, 0x44230E).
 - `[exe]` **Each deed is priced, and one priced above 0 is kept**, sixteen at
-  most: the first sixteen in the lister's order (`ai/scorer.md` § The list and
-  its order, 0x443F7F, 0x4423CE..0x4423D5). `lib/game/planList.ts`.
+  most: the first sixteen in the lister's order (`ai/plan-list.md` § The list
+  and its order, 0x443F7F, 0x4423CE..0x4423D5). `lib/game/planList.ts`.
 - `[exe]` **The list is sorted highest price first** by the C runtime's
   quicksort 0x4AEBE0 with the comparator `b − a` (0x441960). That sort keeps
   no order among equal prices: with every price equal the head is the second

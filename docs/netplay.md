@@ -206,6 +206,27 @@ Decoded from `Language/Text/fetext.bin`, so none of it is guessed:
 | 460–463 | `ENTER TARGET IP ADDRESS`, `- HOST GAME -`, `OK`, `PRESS TAB TO START` | connecting |
 | 782 | "…UP TO 4 HUMAN OR COMPUTER PLAYERS" | the ceiling is four |
 
+## The pause in a network game
+
+Read in `frontend/network-pause.md` (senyaak/pigs-disasm#268): the byte
+`[game+0x43C]`, 1 while the pause panel is open at this machine, set only in
+the battle MULTI-PLAYER's NETWORK item leads to (`frontend/network-game-flag.md`).
+Every single-machine game leaves it 0 ([facts/input.md](facts/input.md)). What
+the player sees there:
+
+- **The pause button never pauses.** It opens the pause panel at that machine
+  only, without the -GAME PAUSED- title, over a battle that runs on: no mode
+  is set, the step is not frozen and no sound stops (0x49208E..0x4920FC); the
+  card drawer draws the panel whenever the byte is 1 (0x45BF49), its title
+  skipped in a network game (0x45ACBF..0x45ACCB).
+- **On that player's own turn the pig gets no input while the panel is open**
+  (the acting word zeroed, 0x49057C), **and the others are sent an empty
+  input** (0x45DBC9).
+- **The turn clock keeps running**: it stops only in modes 7, 8 and 9
+  (`scale/frame-rate.md`), and opening the panel sets none.
+- **The panel shuts itself when that player's turn starts** (0x48FB82).
+- **ABORT ends the battle at that machine as a loss** (mode 17, 0x4922CD).
+
 ## A lead nobody has followed: which map is which ARENA
 
 Measured off the shipped `.POG`s, filtered by the player-count byte:
