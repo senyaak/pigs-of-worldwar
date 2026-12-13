@@ -15,7 +15,7 @@
   throws a pig 133.5 from it at 78.2, and one 1109 out at 16.3, where the damage is
   still whole at the first. The damage's 512 of full points is not in it. A pig, a
   corpse and a projectile in flight run the same law (`sweepFalloff`,
-  `lib/game/blastSweep.ts`); the pig's distance is the one its damage is measured on.
+  `lib/game/blastPush.ts`); the pig's distance is the one its damage is measured on.
 - `[exe]` **The cluster's bomblet bursts over 1024 and throws with 1300** (row 0x4C2030
   + 33·40, +0x04 at 0x4C255C, +0x08 at 0x4C2560; `weapons/cluster.md` § The bomblet).
 - `[exe]` **A trodden anti-personnel tile throws two-thirds as hard as a plain one.**

@@ -8,12 +8,12 @@
 // The DAMAGE's falloff stays in `grenade.ts` beside the exe reading it came
 // from (`blastShare`): a core of 512 units at full damage, then linear down to a
 // quarter at the rim. The THROW runs the sweep's own, which has no core
-// (`sweepFalloff`, lib/game/blastSweep.ts).
+// (`sweepFalloff`, lib/game/blastPush.ts).
 //
 // Pure, and game space (Y-down) like the rest of lib/game.
 
 import { blastRadius, blastShare } from './grenade'
-import { sweepFalloff } from './blastSweep'
+import { sweepFalloff } from './blastPush'
 import { hurlVelocity } from './tumble'
 import type { Velocity } from './tumble'
 import { DAMAGE_UNIT } from './projectile'
@@ -202,7 +202,7 @@ export interface BlastWorld {
  * twice that strength, so a blast always tosses UP (0x40A82A..0x40A83A); and
  * the whole is divided by the body's MASS, which for a pig is 30.
  *
- * The falloff is the sweep's own (`sweepFalloff`, lib/game/blastSweep.ts),
+ * The falloff is the sweep's own (`sweepFalloff`, lib/game/blastPush.ts),
  * the one the sweep pushes a projectile with too: it once borrowed the
  * damage's `blastShare`, whole inside 512 units, and threw a pig 133 units
  * from a grenade at 86.7 where the exe throws it at 78.2 (#213). The
@@ -236,7 +236,7 @@ export interface BlastWorld {
 export const PIG_MASS = 30
 
 /** How hard a blast of this FORCE throws a body at `share` of it — the
- * sweep's falloff from the burst, `sweepFalloff` (lib/game/blastSweep.ts).
+ * sweep's falloff from the burst, `sweepFalloff` (lib/game/blastPush.ts).
  * Force 0 throws nobody, which is how the heals and the gases are built. */
 export const flingSpeed = (force: number, share: number): number =>
   fromExeSpeed((force * share) / PIG_MASS)
