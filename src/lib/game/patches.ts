@@ -4,8 +4,9 @@
 // The core is the PC exe one to one, its defects included. A fix of a defect
 // is a patch over it: written, kept in the code, and switched off in the
 // shipped game until the core can load patches as mods. This is the one place
-// that says which are on; the battle reads it (lib/game/engine.ts) and hands
-// it to the brain with every decision's facts (lib/game/ai.ts, `AiFacts`).
+// that says which are on. The battle reads it (lib/game/engine.ts) and hands
+// it to the brain with every decision's facts (lib/game/ai.ts, `AiFacts`); the
+// pause menu's draw reads it for its bars (lib/game/pauseMenu.ts, `barPasses`).
 
 /** Which patches are on. Every field is one patch of docs/facts/exe-fixes.md. */
 export interface Patches {
@@ -15,7 +16,13 @@ export interface Patches {
    * the exe writes them given the values their readers and writers name.
    */
   readonly walk: boolean
+  /**
+   * **The pause menu's volume shows** (lib/game/pauseMenu.ts, `barPasses`): a
+   * bar's track drawn first and its red fill over it, where the exe draws the
+   * fill and then covers it with the track.
+   */
+  readonly pauseBar: boolean
 }
 
 /** The shipped game: every patch off, the exe as it is. */
-export const SHIPPED_PATCHES: Patches = { walk: false }
+export const SHIPPED_PATCHES: Patches = { walk: false, pauseBar: false }
