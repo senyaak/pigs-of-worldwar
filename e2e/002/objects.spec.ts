@@ -24,7 +24,7 @@ import { ObstacleField, PIG_RADIUS, boxOf } from '../../src/lib/game/obstacles'
 import { WALL_CLIMB } from '../../src/lib/game/locomotion'
 import { DUMMY_HEALTH, DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
 import { BREAKABLE_COUNT, breakableHealth } from '../../src/lib/game/breakable'
-import { hurt, isDead } from '../../src/lib/game/health'
+import { PieceHit, takeDamage } from '../../src/lib/game/pieceDamage'
 import { meleeOf } from '../../src/lib/game/melee'
 import { lobOf } from '../../src/lib/game/grenade'
 import { DAMAGE_UNIT } from '../../src/lib/game/projectile'
@@ -92,14 +92,13 @@ test('every dummy CAMP carries is a target, and one point flattens it', () => {
   // Anything that swings at all is enough: the weakest of the five carries
   // ten (lib/game/melee.ts), and a dummy has one.
   const target = dummies[0]
-  expect(hurt(target, meleeOf(3)!.damage, false)).toBe('died')
-  expect(isDead(target)).toBe(true)
+  expect(takeDamage(target, meleeOf(3)!.damage)).toBe(PieceHit.Broke)
   // Every target keeps its record's id, which is how the broken one is taken
   // off the map and out of the collision world.
   expect(new Set(targets.map((each) => each.id)).size).toBe(targets.length)
 })
 
-test('CAMP\'s HOUSE is breakable too, and a charge is what it takes', () => {
+test('CAMP\'s HOUSE is breakable, but the map fixes all of it but the door', () => {
   // Play: "тнт не дамажит дом." A house is not one object — CAMP builds it out of
   // eighteen wall, floor and roof pieces of the ST set — and every one of them is
   // sixty points out of the exe's own table (lib/game/breakable.ts).
@@ -122,14 +121,19 @@ test('CAMP\'s HOUSE is breakable too, and a charge is what it takes', () => {
   expect(doorTarget.health).toBe(50)
   const charge = lobOf(37)!.damage / DAMAGE_UNIT
   expect(charge).toBe(50)
-  expect(hurt(doorTarget, charge, false), 'one charge takes the door').toBe('died')
+  expect(takeDamage(doorTarget, charge), 'one charge takes the door').toBe(PieceHit.Broke)
 
-  const wall = pieces.find((piece) => piece.id !== door.id)!
+  // **AND EVERY OTHER PIECE IS FIXED.** exe: objects/fixed-bit.md — bit 6 of
+  // field 13 is [obj+0x28], and the breakable's TakeDamage returns at once on
+  // it (0x48D999): CAMP's house walls and floors carry it, the door does not
+  // (objects/fixed-bit.py lists them), so no charge brings the rest down.
+  const fixed = pieces.filter((piece) => piece.id !== door.id)
+  expect(fixed.every((piece) => piece.fixed), 'every piece but the door is fixed').toBe(true)
+  expect(doorTarget.fixed).toBe(false)
+  const wall = fixed[0]
   expect(wall.health, 'a wall takes the table figure').toBe(60)
-  expect(hurt(wall, charge, false)).toBe('hurt')
-  expect(wall.health).toBe(10)
-  expect(hurt(wall, charge, false)).toBe('died')
-  expect(isDead(wall)).toBe(true)
+  expect(takeDamage(wall, charge)).toBe(PieceHit.Refused)
+  expect(wall.health).toBe(60)
 
   // The 85 firs are eighty points and the dummies one, out of the same table —
   // which is the whole of what made a dummy special.

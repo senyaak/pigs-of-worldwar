@@ -8,6 +8,7 @@ import { switchedRow } from '../handRow'
 import { weaponOf } from '../weapons'
 import type { Weapon } from '../weapons'
 import type { BattleCore } from './core'
+import { readyBarrel } from './gun'
 import { committed } from './waits'
 
 /** The hands' frame; answers the weapon in hand. */
@@ -67,11 +68,15 @@ export const advanceHands = (
     // closes it (0x493BB0, lib/game/homingAim.ts). 34 stamps nothing, so the
     // row is the one the put-away left.
     core.homingAim.hand(acting, acting.holding, state.handRow)
+    const was = state.holding
     state.holding = acting.holding
     // A weapon comes up pointing where its own record says: a rifle level, a
     // grenade already lobbing at 45° — and no further than the mount it is
     // bolted to allows.
     sights.rearm(state.holding, barrel)
+    // …and a building's barrel jumps to it, which keys the gun's motor
+    // (lib/game/battle/gun.ts).
+    readyBarrel(core, acting, was)
     state.readying = weapon.readyClip > 0 ? clipSeconds(core.clips[weapon.readyClip]) : 0
     if (state.readying > 0) anim.playOnce(acting, weapon.readyClip)
   }

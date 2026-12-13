@@ -16,7 +16,8 @@ import { hurlVelocity } from './tumble'
 import type { Velocity } from './tumble'
 import { DAMAGE_UNIT } from './projectile'
 import { fromExeSpeed } from './ballistics'
-import { heal, hurt, hurtPig, isDead, maxHealthFor } from './health'
+import { heal, hurtPig, isDead, maxHealthFor } from './health'
+import { PieceHit, takeDamage } from './pieceDamage'
 import { originY } from './body'
 import type { Point } from './pose'
 import type { Pig } from './game'
@@ -351,9 +352,12 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
     if (unseen(dummy, dummy.id)) continue
     const amount = took(dummy.x - at.x, dummy.y - at.y, dummy.z - at.z)
     if (amount <= 0) continue
-    hurt(dummy, amount, false)
+    // The breakable's own TakeDamage (lib/game/pieceDamage.ts): a fixed piece
+    // refuses the hit before its number is made (0x48D999).
+    const hit = takeDamage(dummy, amount)
+    if (hit === PieceHit.Refused) continue
     emit({ kind: 'damaged', at: dummy, amount, structure: dummy.structure, metal: dummy.metal })
-    if (isDead(dummy)) {
+    if (hit === PieceHit.Broke) {
       standing.splice(i, 1)
       emit({ kind: 'broke', target: dummy.id, at: { x: dummy.x, y: dummy.y, z: dummy.z }, bog: dummy.bog })
     }

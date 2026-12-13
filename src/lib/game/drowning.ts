@@ -10,8 +10,8 @@
 // either not the acting pig or the mode being 13, it makes for the shore
 // (0x47004a). Then the class decides (0x470087): class 4 and classes 14..16,
 // while the global at 0x5206F0 is at most 1 (0x47008d), take nothing above
-// 0x7f of health (0x4700bc) and a single 128th of a point below it (0x4700c6);
-// every other class takes the frame count, capped at 0x40 (0x4700e5), and the
+// 0x7f of health (0x4700bc), and at it or under one `TakeDamage(1, 1)`, after
+// which the tick returns (0x4700c6..0x4700d8); every other class takes the frame count, capped at 0x40 (0x4700e5), and the
 // acting pig takes that same amount AGAIN when the mode is not 13 (0x470101,
 // 0x47011c).
 //
@@ -22,10 +22,15 @@
 //   half a point a frame over 64 frames and stays there;
 // * **the pig whose turn it is takes it TWICE** — unless the mode is 13, WALK
 //   AWAY, which is the phase at the end of a turn where nobody is driving;
-// * one class GROUP does not drown at all. Not built, and it cannot be from
-//   here: the damage is kind 1, and `Pig::TakeDamage` shows its floating number
-//   only above 0x7f (0x467b4b), which a cap of 0x40 never reaches. Water is
-//   silent and invisible; the health bar is the only thing that says it.
+// * one class GROUP does not drown, and `drowns()` below is it: class 4 and
+//   classes 14..16 are spared in a one-player game. The exe's one
+//   `TakeDamage(1, 1)` at 0x7f or under is that pig's death, paid once
+//   (water/notes.md, damage/dying-body.md); here no living pig is under a
+//   point (`DEAD_BELOW`, lib/game/health.ts), so it has nothing to meet.
+//
+// The bite is kind 1, and `Pig::TakeDamage` shows its floating number only
+// above 0x7f (0x467b4b), which a cap of 0x40 never reaches. Water is silent and
+// invisible; the health bar is the only thing that says it.
 //
 // And one thing more, on the SWAMP. Where the masked tile type under the pig is
 // 11 the tick skips the class test altogether (0x470082 jumps past it, to

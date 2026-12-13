@@ -51,11 +51,12 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   line (0x44876C) and the step back (0x44AA7F): a spent mine's tile is open
   to them too (`lib/game/aiGround.ts`, `oraclesFor`;
   `unit/searchField.spec.ts`, #592). A floor or roof of the `S1` and `ST` sets is no obstacle as the
-  map places it, and rings once loose: more than 20 of its 60 points taken
-  (0x48DBE7), or knocked loose (0x4A97EC); never on CAMP and DEMO, whose
-  floors carry the fixed bit (§ Which floors and roofs are rings,
+  map places it, and rings once loose: the hit that takes it under 40 of its
+  60 points and gives it 15 back (0x48DBE7, [scenery-damage.md](scenery-damage.md)),
+  or knocked loose (0x4A97EC); never on CAMP and DEMO, whose floors carry the
+  fixed bit and take no damage (§ Which floors and roofs are rings,
   0x461D28). The battle hands the brain all of it with every ask
-  (`lib/game/pathField.ts`); `unit/searchField.spec.ts`,
+  (`lib/game/pathField.ts`, the piece's own `atRest`); `unit/searchField.spec.ts`,
   `unit/pathField.spec.ts`.
 - `[gap]` Nothing in this engine knocks a piece of scenery loose (the wake
   0x4A9720, `objects/breakable-wake.md` § What wakes a piece at rest), so a

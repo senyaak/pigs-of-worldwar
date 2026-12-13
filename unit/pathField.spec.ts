@@ -14,6 +14,7 @@ import type { Pig } from '../src/lib/game/game'
 import { DISGUISE_MODELS } from '../src/lib/game/hide'
 import { createMines } from '../src/lib/game/mines'
 import { drawn, loose, pathFieldOf } from '../src/lib/game/pathField'
+import { takeDamage } from '../src/lib/game/pieceDamage'
 import { NO_POSE } from '../src/lib/game/pose'
 import { targetsOf } from '../src/lib/game/targets'
 import { terrain } from './fixture'
@@ -123,23 +124,27 @@ test('R2: a mine that goes off is a cleared bit; one bedded is a set one', { tag
 })
 
 test('R3: a floor or roof is loose past a third of its table health, never with the fixed bit', { tag: '@nodata' }, () => {
-  const floor = record('STF01PPP', 1)
-  // exe: objects/breakable-wake.md § Its writers — TakeDamage clears
-  // [obj+0x89] when a hit leaves the piece under 2·table/3 in 128ths,
-  // truncated (0x48DBB7..0x48DBD6): 2·7680/3 = 5120, 40 of a floor's 60
-  // points. At 40 it is still at rest; under it, loose.
-  expect(loose(floor, 40)).toBe(false)
-  expect(loose(floor, 39.9)).toBe(true)
-  // exe: the same note § The wake — bit 6 of field 13 is [obj+0x28], which
-  // TakeDamage (0x48D999) and the wake (0x4A97AE..0x4A97BB) both refuse: the
-  // byte stays 1 for good (CAMP's and DEMO's floors).
-  expect(loose(record('STF01PPP', 1, 0x40), 1)).toBe(false)
-
-  // The battle's targets carry the health (lib/game/targets.ts); only the
-  // floors and roofs the arm 0x461D28 asks are reported.
-  const objects = [floor, record('STR06PPP', 2), record('STW01PPP', 3)]
+  const objects = [record('STF01PPP', 1), record('STR06PPP', 2), record('STW01PPP', 3), record('STF01PPP', 4, 0x40)]
   const targets = targetsOf(objects)
-  for (const one of targets) one.health = 30
+  const [floor, roof, wall, fixed] = targets
+  // exe: objects/breakable-wake.md § The heal-back — TakeDamage clears
+  // [obj+0x89] when a hit leaves the piece under trunc(2·table/3) in 128ths,
+  // 2·7680/3 = 5120, 40 of a floor's 60 points (0x48DBB7..0x48DBE7). Left at
+  // 40 it is still at rest; under it, loose, though the same hit gives it 15
+  // back (0x48DBE1..0x48DBF8).
+  takeDamage(floor, 20)
+  expect(loose(floor)).toBe(false)
+  takeDamage(roof, 21)
+  expect(roof.health).toBe(54)
+  expect(loose(roof)).toBe(true)
+  takeDamage(wall, 30)
+  // exe: the same note § The wake — bit 6 of field 13 is [obj+0x28], which
+  // TakeDamage refuses at once (0x48D999): the byte stays 1 for good (CAMP's
+  // and DEMO's floors).
+  takeDamage(fixed, 59)
+  expect(loose(fixed)).toBe(false)
+
+  // Only the floors and roofs the arm 0x461D28 asks are reported: not the wall.
   const field = pathFieldOf({
     pigs: [],
     acting: fivePigs()[0],
@@ -149,5 +154,5 @@ test('R3: a floor or roof is loose past a third of its table health, never with 
     objects,
     targets
   })
-  expect(field.loose).toEqual([1, 2])
+  expect(field.loose).toEqual([2])
 })

@@ -54,7 +54,7 @@ test.describe('set down', () => {
 
   test('…and the box stands with its BOTTOM on that ground', { tag: '@nodata' }, () => {
     // The remake's stand, measured: every shipped flat placement has its
-    // record's box bottom on the ground (docs/facts/vehicles.md).
+    // record's box bottom on the ground (docs/facts/vehicles/set-down-and-lean.md).
     expect(setDownBox(here, level, tank, 384, () => -500, 0)).toEqual({ top: -500 - 384, bottom: -500 })
   })
 
@@ -267,7 +267,8 @@ test.describe('R1 (#518) the height under a probe is the exe’s whole number', 
     // exe: 0x49E52E — a signed word read: only the low 16 bits of the sampler's
     // answer, signed. A vertex 20000 up is 40000 of the exe's units, read as
     // 40000 − 65536 = −25536: the ground 12768 of ours DOWN, Y-down positive.
-    // No map that places a ground vehicle reaches it (docs/facts/vehicles.md).
+    // No map that places a ground vehicle reaches it
+    // (docs/facts/vehicles/set-down-and-lean.md).
     const probed = setDownGround(cellsOf(terrain(() => 20000)))
     expect(probed(0, 0)).toBe(12768)
     // Under the word, the answer is kept: 16000 up is 32000, −16000 of ours.

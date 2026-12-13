@@ -79,6 +79,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [remains.md](remains.md) — what a death leaves: the corpse's bang and noises by the tile it ends on, a pig dying in the swamp burns
 - [saves.md](saves.md) — an older save is brought up at the door; a save is repaired at the parser
 - [scanner.md](scanner.md) — the battle map: the library's scanner, tilt, colours, filtering, who shows, minefields
+- [scenery-damage.md](scenery-damage.md) — a hit on a breakable piece of scenery: a fixed piece takes none, a hard hit gives a quarter of its health back once, and who never gets it
 - [sergeant-multiplayer.md](sergeant-multiplayer.md) — what he says in a game of more than one player: the hurry-up pool of files 13 and 14 between ten and six seconds left, and praise or commiseration in the acting side's own nation's file, 15 + its skin
 - [sergeant-turn-start.md](sergeant-turn-start.md) — what he says as the player's turn starts: the two once-a-battle hints when the enemy is down to its last pig, files 11 and 12, then the goad
 - [shadow.md](shadow.md) — the round spot under a pig, a pickup and a projectile: its size, its shrink, its pieces on the terrain, who casts none

@@ -39,8 +39,9 @@ import { HULL_SHAPES } from '../src/lib/game/vehicles'
 import type { MapObject } from '../src/lib/formats/pog'
 import { terrain } from './fixture'
 
-/** Every shipped vehicle record's box is 384 high (docs/facts/vehicles.md,
- * measured over the 61 POGs); a TANK's is 640 long and 384 wide. */
+/** Every shipped vehicle record's box is 384 high
+ * (docs/facts/vehicles/hull-and-world.md, measured over the 61 POGs); a
+ * TANK's is 640 long and 384 wide. */
 const RECORD_BOX = { x: 640, y: 384, z: 384 }
 
 /** A record standing at (x, z), its box's own middle `y` up (up-positive). On

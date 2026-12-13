@@ -362,7 +362,7 @@ const WORLD_AXES = [
  * 160 × 320 × 160 (0x466F19): `PIG_RADIUS` each side of its middle, and its
  * feet to `PIG_HEIGHT` over them, the walking body every wall here is asked
  * over (`blocks`). Bringing `PIG_RADIUS` to the exe's 80 is #575
- * (docs/facts/vehicles.md, the `[gap]`).
+ * (docs/facts/vehicles/hull-and-world.md, the `[gap]`).
  */
 const walkingPig = (x: number, z: number, footY: number): Oriented => ({
   centre: { x, y: footY - PIG_HEIGHT / 2, z },

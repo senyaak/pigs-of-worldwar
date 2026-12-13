@@ -16,10 +16,13 @@
 //
 // Pure: records in, targets out, plus the reach test the melee shares.
 
+import { isFixed } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
 import { breakableHealth, isBog, isMetal, isStructure } from './breakable'
 import { caught, strikeGap } from './melee'
 import type { Point } from './melee'
+import { healBackOf } from './pieceDamage'
+import type { Piece } from './pieceDamage'
 import { HEIGHT_SCALE } from './terrain'
 
 /** What the training ground's dummies are called in a map's own `.MAD`. */
@@ -32,15 +35,15 @@ export const DUMMY_MODEL = 'DUMMY'
  * Named here because the whole training ground rests on it; every other
  * breakable's number comes out of `breakableHealth`.
  *
- * A target is hurt through `hurt` in lib/game/health.ts, which is the PIG's
- * rule. Two of its branches do not belong to one and neither can fire here: the
- * training floor is not passed (0x48d990 has no such test — the training ground
- * kills dummies, that is what they are for), and the gib needs sixty points past
- * dead, which nothing that swings comes near.
+ * A target is hurt through the breakable's own TakeDamage 0x48D990
+ * (lib/game/pieceDamage.ts), which has no training floor: the training ground
+ * kills dummies, that is what they are for.
  */
 export const DUMMY_HEALTH = 1
 
-export interface Target {
+/** A breakable piece standing on the map: what TakeDamage reads and writes
+ * (lib/game/pieceDamage.ts, `Piece`) and where and what it is. */
+export interface Target extends Piece {
   /** The POG record's own id — what identifies its art, so a broken one can
    * be taken off the map and out of the collision world. */
   id: number
@@ -58,7 +61,6 @@ export interface Target {
   x: number
   y: number
   z: number
-  health: number
   /** A piece of a building set — the only broken thing whose damage prints
    * a floating number (lib/game/breakable.ts, `isStructure`). */
   structure: boolean
@@ -84,12 +86,18 @@ export function targetsOf(objects: MapObject[]): Target[] {
   for (const object of objects) {
     const fromTable = breakableHealth(object.name)
     if (fromTable === null) continue
+    // The constructor puts the table's health in both `[obj+0x4C]` and the
+    // maximum `[obj+0xA8]`, and field 12 overrides both (0x4A619C, 0x4A619F).
+    const health = ownHealth(object) ?? fromTable
     out.push({
       id: object.id,
       x: object.x,
       y: -object.y * HEIGHT_SCALE,
       z: object.z,
-      health: ownHealth(object) ?? fromTable,
+      health,
+      fixed: isFixed(object),
+      atRest: true,
+      healBack: healBackOf(object.name, health),
       structure: isStructure(object.name),
       metal: isMetal(object.name),
       bog: isBog(object.name)
