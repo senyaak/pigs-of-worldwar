@@ -230,9 +230,6 @@ export interface BattleState {
   /** Whether the JETPACK had the acting pig as of the last frame — the frame
    * it stops is the frame the walk gets it back (lib/game/battle/ride.ts). */
   riding: boolean
-  /** Seconds the BOOTS still hold the end-of-turn beat — set by `remains`,
-   * play's own second (see the handler below). */
-  bootsFor: number
   /** The PRESS VIEW, camera mode 0x10, while it holds: a mine, a charge or a
    * hero or scout skill pressed, and the pig acting it out
    * (lib/game/pressView.ts). Null otherwise. */
@@ -297,7 +294,6 @@ export const createState = (
   sargeSpeaking: false,
   speechOn: true,
   riding: false,
-  bootsFor: 0,
   press: null,
   clock: 0
 })
