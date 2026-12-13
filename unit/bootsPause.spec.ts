@@ -24,6 +24,10 @@ import type { BattleBus, BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import { terrain, terrainBlocks } from './fixture'
 
+/** The boots' health: row 1 of the table at 0x4D6D18, 0x6400 in 128ths
+ * (`damage/remains.md`, 0x4D6D1C). */
+const BOOTS_POINTS = 0x6400 / 128
+
 /** Two pigs on side 0, one on side 1, far enough apart that no corpse's blast
  * reaches anybody: whatever holds the wait after the boots, it is not a body
  * the blast threw. On flat ground, the turn's card cut. */
@@ -124,13 +128,21 @@ test('R2: the boots are no body any blast meets: a second death on the spot leav
   const first = heard.find(({ event }) => event.kind === 'remains')?.event
   if (first?.kind !== 'remains' || first.boots === null) throw new Error('no boots from a land death')
   const boots = first.boots
+  // exe: damage/remains.md § Kind 0 only — the boots are built by the
+  // breakable class's own constructor, 0x48D000(0x1D, …) at 0x468634, so they
+  // join the one target list, with row 1 of 0x4D6D18's health, 200 points
+  // (0x4D6D1C; unit/bootsProp.spec.ts's R1).
+  expect(engine.targets.length, 'the boots joined the target list').toBe(targets + 1)
+  expect(engine.targets.find((one) => one.id === boots.id), 'the boots, by the id the remains carry').toMatchObject({
+    built: 'BOOTS',
+    health: BOOTS_POINTS
+  })
   // exe: damage/remains.md § The boots' body — kind 1 builds its box through
   // MakeCollider(0, 0x80, 0x40, 0x40) (0x48D2F6) and sets bit 1 of
   // `[body+0x44]` (0x48D2FE), which drops a body from a blast's candidates and
-  // its hits alike (0x406A44, 0x40A11B): nothing a blast can reach is made.
-  // The height itself, 32 under the box and its centre 64 over the ground
-  // (0x4686AA), is unit/corpses.spec.ts's R2.
-  expect(engine.targets.length, 'nothing a blast hurts was added').toBe(targets)
+  // its hits alike (0x406A44, 0x40A11B): on the list, but out of every blast's
+  // reach. The height itself, 32 under the box and its centre 64 over the
+  // ground (0x4686AA), is unit/corpses.spec.ts's R2.
   // A second pig dies standing on them, and its own land blast — twenty
   // points, force 3250 (lib/game/corpses.ts, DEATH_CHARGES) — goes off right
   // there.
@@ -144,6 +156,14 @@ test('R2: the boots are no body any blast meets: a second death on the spot leav
   const after = heard.slice(mark).map(({ event }) => event)
   expect(after.some((event) => event.kind === 'blasted'), 'the second blast went off').toBe(true)
   // exe: 0x48D2FE — hidden from the blast: nothing of the first death's is
-  // hurt, thrown or announced again: the boots stay where they were left.
+  // hurt, thrown or announced again: the boots stay where they were left,
+  // standing, with all their 200 points (0x4D6D1C).
   expect(after.filter((event) => 'pig' in event && event.pig === able.id)).toEqual([])
+  expect(after.filter((event) => event.kind === 'broke' && event.target === boots.id), 'the boots never broke').toEqual([])
+  expect(engine.targets.find((one) => one.id === boots.id), 'the boots still stand, untouched').toMatchObject({
+    x: boots.x,
+    y: boots.y,
+    z: boots.z,
+    health: BOOTS_POINTS
+  })
 })

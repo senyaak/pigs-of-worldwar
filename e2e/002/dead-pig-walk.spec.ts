@@ -13,7 +13,7 @@
 //
 // What is left on the spot of a land death in the exe is the BOOTS, a breakable
 // prop with a box of its own (`damage/remains.md` § The boots' body). This
-// engine keeps no boots as a body yet (#591); when it does, the walk across a
+// engine keeps no box for the boots yet (#1192); when it does, the walk across a
 // finished land death below meets the boots and not the pig, and moves its line
 // off them.
 

@@ -32,6 +32,7 @@ import { blastOnHull } from './hullDamage'
 import { blastSpin } from './spin'
 import type { Spin } from './spin'
 import type { Random } from './random'
+import { hiddenFromBlast } from './breakableBox'
 import { hiddenFrom } from './blastSight'
 import type { Seen, SightWorld } from './blastSight'
 
@@ -354,6 +355,10 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
   for (let i = standing.length - 1; i >= 0; i--) {
     const dummy = standing[i]
     if (!world.present(dummy.id)) continue
+    // A piece built with bit 1 of `[body+0x44]`, the boots, is out of every
+    // blast's sweep: no blast meets it, so none hurts it
+    // (lib/game/breakableBox.ts, `hiddenFromBlast`).
+    if (dummy.built !== undefined && hiddenFromBlast(dummy.built)) continue
     if (unseen(dummy, dummy.id)) continue
     const amount = took(dummy.x - at.x, dummy.y - at.y, dummy.z - at.z)
     if (amount <= 0) continue
