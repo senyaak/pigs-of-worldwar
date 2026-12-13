@@ -14,7 +14,7 @@ binds its own map on the same `window` gated on being the view that is up, and
 that gate holds right until a view hands over SYNCHRONOUSLY — which the
 briefing does, showing the battle from inside the dispatch. So the same Space
 arrived twice: once as the briefing's `menuSelect`, once as the battle's
-`jump`, which cut the squad's parachutes on the drop-in's first frame. Two
+`jump`, which cut every canopy on the drop-in's first frame. Two
 guards, because the leak has two halves: `bindKeyboard` calls
 `stopImmediatePropagation` on any event it consumes, and `MENU_ACTIONS` keeps
 the frontend's verbs out of the battle's queue, which no event listener could
@@ -59,9 +59,14 @@ never lets go of a key.
 - `[gap]` **The pad's 32 buttons are not built**: they give the keys' bits
   from FIRE up against twelve pad bindings (0x45DA47..0x45DB55), whose
   defaults are unread — senyaak/pigs-disasm#221.
-- `[gap]` **The second test of the flag, `[game+0x43C]` = 1, is not built**:
-  what that state is was not read (`frontend/analog-input.md` § Still open;
-  senyaak/pigs-disasm#268).
+- `[exe]` **The second test of the flag, `[game+0x43C]` = 1, is the network
+  game's pause panel, and no single-machine game reaches it**
+  (`frontend/network-pause.md`, senyaak/pigs-disasm#268): the byte is 1 only
+  while that panel is open at this machine (0x4920BF, under the network flag
+  `[game+0x320]`, 0x49208E), and then the stick is a d-pad in every mode
+  (0x4904BB). The campaign, a skirmish, MULTI-PLAYER on one machine, the
+  training ground and DEMO MODE all leave it 0. The panel belongs to the
+  network game, [netplay.md](../netplay.md) § The pause in a network game.
 - `[exe]` **In play the stick walks and turns, while no walk key is down**
   (`lib/game/stickDrive.ts`, through the battle set in
   `lib/game/controls.ts`; `frontend/analog-input.md` § The readers, axis by

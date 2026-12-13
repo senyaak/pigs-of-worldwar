@@ -19,7 +19,7 @@
 // a mission ends.
 
 import { fillEnemies } from './enemies'
-import { CAMPAIGN_LENGTH, fieldedAt, mapAt } from './missions'
+import { CAMPAIGN_LENGTH, fieldedAt, mapAt, showsDebrief } from './missions'
 import { seeded } from './random'
 import { regroup, SQUAD_SIZE, type Pig } from './roster'
 import { freshRotations, isRotations } from './voiceRotations'
@@ -129,12 +129,14 @@ export const medalCount = (medals: Medals | null): number =>
   medals ? (medals.completed ? 1 : 0) + (medals.survived ? 1 : 0) + medals.specials.length : 0
 
 /**
- * What one FINISHED run earned. The training ground pays nothing at all
- * (`paysPoints`), so it earns no medal either - the debrief it is shown
- * after is the remake's own page and must not promise one.
+ * What one FINISHED run earned. The training ground earns nothing at all:
+ * the exe sends it past the debrief, where the one adder lives, straight to
+ * `EndOfMission` (0x47E61F, 0x47E69A..0x47E6B1; `showsDebrief` in
+ * lib/game/missions.ts), so it has no medal to pay for. `losses` is the
+ * debrief's own count of the fallen (`fallenCount`, lib/game/roster.ts).
  */
 export function medalsWon(position: number, losses: number, specials: readonly number[]): Medals {
-  if (!paysPoints(position)) return { completed: false, survived: false, specials: [] }
+  if (!showsDebrief(position)) return { completed: false, survived: false, specials: [] }
   return {
     completed: true,
     survived: survivalBonus(position, losses),
@@ -268,18 +270,10 @@ export function missionReward(position: number, won: Medals): number {
   return medalCount(won) + fifth
 }
 
-/**
- * Whether a position pays points at all. The training ground does not: in the
- * exe it never even reaches the debrief (0x47E606 sends CAMP straight to
- * `EndOfMission`), and the one adder that exists lives inside that screen. The
- * remake DOES show the screen after boot camp — `[play]`, the roll call is
- * wanted — so the screen has to ask this before it draws a token, or it
- * promises what `missionReward` refuses to pay.
- */
-export const paysPoints = (position: number): boolean => position > 0
-
 /** The "all five through" half of the award, which the debrief also shows as
- * its SURVIVAL BONUS token — FINAL forgives two down (0x4848F1). */
+ * its SURVIVAL BONUS token — FINAL forgives two down (0x4848F1). `losses` is
+ * the page's count over the five front slots, an empty one counted fallen
+ * (`fallenCount`, lib/game/roster.ts, 0x484879..0x484897). */
 export const survivalBonus = (position: number, losses: number): boolean =>
   position === CAMPAIGN_LENGTH - 1 ? losses < 3 : losses === 0
 

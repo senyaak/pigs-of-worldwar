@@ -51,7 +51,7 @@ import type { Airships } from './airships'
 import { createStrikeCamera, strikeShot } from './strikeCamera'
 import { createBlastCamera } from './blastCamera'
 import { createJetpack, packBody } from './jetpack'
-import { crateTouching, lobBody } from './bodyTouch'
+import { crateTouching, lobBody, mineBox } from './bodyTouch'
 import type { CrateContact } from './bodyTouch'
 import type { Jetpack } from './jetpack'
 import { createGuided, guidedBody } from './guided'
@@ -965,12 +965,16 @@ export function createEngine(parts: EngineParts): Engine {
     bus.emit
   )
   /** Every projectile's body a missile can touch but the two missiles' own:
-   * the bullets and the lobs, flying or lying, and the jetpack's pack — none
-   * the water has put out, which is out of the physics while it sinks (bit 0
-   * of `[body+0x44]`, 0x437D57..0x437D60; `weapons/projectile-contacts.md`).
+   * the bullets and the lobs, flying or lying, the jetpack's pack, and the
+   * mines laid and lying still — none the water has put out, which is out of
+   * the physics while it sinks (bit 0 of `[body+0x44]`, 0x437D57..0x437D60;
+   * `weapons/projectile-contacts.md`). A laid mine is a projectile at rest,
+   * filed on the grid, and the step pairs it with a missile in flight like any
+   * two bodies (`movement/pairing.md`, 0x416B70: no type and no bit 1 tested).
    * Each is its own kind's collider where it is (lib/game/projectileBody.ts):
    * a gun's round turned to its flight, as every gun's row is (+0x26 is 1,
-   * `weapons/fire/projectile-pose.md`). */
+   * `weapons/fire/projectile-pose.md`); a laid mine its box of 64, seated
+   * (`mineBox`). */
   const shells = (): ProjectileBody[] => {
     const out: ProjectileBody[] = []
     for (const one of shots.live()) {
@@ -987,6 +991,7 @@ export function createEngine(parts: EngineParts): Engine {
     }
     const pack = jetpack.state().pack
     if (pack !== null && pack.sinking === 0) out.push(packBody(pack, { x: pack.vx, y: pack.vy, z: pack.vz }))
+    for (const mine of mines.laid()) out.push({ box: mineBox(mine) })
     return out
   }
 

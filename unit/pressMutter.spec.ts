@@ -69,14 +69,16 @@ test('52 HEALING HANDS: the press mutters once — even one that finds nobody', 
   const heals = createHealing({ pigs: () => pigs, clips, afflicted: () => false }, (event) => events.push(event))
   expect(heals.begin(medic)).toBe(true)
   // exe: weapons/fire/hero-five.md, 0x469547 — the press arm is `Pig::Fire`'s,
-  // ahead of the heal arm's P_HEAL (0x47be0f).
-  expect(events.map((one) => one.kind).slice(0, 2)).toEqual(['muttered', 'healBegan'])
-  expect(mutters(events)).toHaveLength(1)
+  // ahead of the heal arm's P_HEAL (0x47be0f), which waits for clip 78's
+  // event 65 (`weapons/fire/press-camera.md` § How long it lasts).
+  expect(events.map((one) => one.kind)).toEqual(['muttered'])
 
-  // A press inside the running clip is refused and says nothing.
+  // A press inside the running fuse and clip is refused and says nothing.
   expect(heals.begin(medic)).toBe(false)
   expect(mutters(events)).toHaveLength(1)
   heals.update(2, medic)
+  expect(events.map((one) => one.kind)).toContain('healBegan')
+  expect(mutters(events)).toHaveLength(1)
 
   // …and a press with nobody in the cone: the arm that searches runs AFTER
   // the press arm, so the press has already muttered (0x469518, then the heal

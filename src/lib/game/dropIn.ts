@@ -44,9 +44,12 @@ export interface DropIn {
    * One frame. Returns whether the phase is still going — while it is, the
    * battle does nothing else.
    *
-   * `cut` is the player asking for the canopy to go: the whole squad's, at
-   * once, which is what the exe's own button does — its handler walks the pig
-   * list (0x490c20).
+   * `cut` is the player asking for the canopies to go: every one still up, on
+   * every side, at once, which is what the exe's own button does — its
+   * handler walks the whole pig list with no test of side (0x490C14,
+   * 0x491154; `parachute/notes.md` § The player can cut the canopy). Whose
+   * press it is does not matter: the player's FIRE reaches it on the
+   * computer's turn too (lib/game/controls.ts, `machineTurnVerb`).
    */
   update(delta: number, cut: boolean): boolean
   /** Whether this pig is still on a canopy — the camera looks a pig on one in

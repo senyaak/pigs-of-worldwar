@@ -613,11 +613,12 @@ declare global {
         paint(skin: number, draw: CrossingDraw, pig: boolean): Promise<void>
         close(): void
       }
-      /** THE DEBRIEF of a won mission at `position`, put up directly with
-       * `earned` points picked up (ui/debrief.ts); `paint` draws it at once
-       * with the tokens at `angle`, or without them; `close` goes to the menu. */
+      /** THE DEBRIEF of a mission at `position`, put up directly — WON with
+       * `earned` points picked up, or lost when `won` is false
+       * (ui/debrief.ts); `paint` draws it at once with the tokens at
+       * `angle`, or without them; `close` goes to the menu. */
       debrief?: {
-        open(position: number, earned: number): Promise<void>
+        open(position: number, earned: number, won?: boolean): Promise<void>
         paint(angle: number, tokens: boolean): void
         close(): void
       }

@@ -496,3 +496,25 @@ export function verbOf(mode: ControlMode, action: string): Verb | null {
   if (action === 'endTurn') return 'holdSkipTurn'
   return null
 }
+
+/**
+ * What a one-shot key of the PLAYER's does while the MACHINE plays the turn:
+ * the canopy cut, and nothing else.
+ *
+ * The machine's turn is not the player's, so every other press is dropped
+ * (input/battleInput.ts). The cut is the exception, because the battle reads
+ * the player's own word beside the acting side's: while the computer acts it
+ * gathers the player's word into a second one (`[exe]`
+ * `parachute/cut-inputs.md` § 1, 0x4902FC..0x490325), and only a charge
+ * building stops that (0x4902F0) — never in START OF GAME or START OF TURN,
+ * where no charge ever builds (§ 2). Both arms test that second word for a
+ * fresh FIRE as well as the acting one (0x490BFA..0x490C12, 0x49113A..0x491152)
+ * and then cut every canopy on the pig list (0x490C14, 0x491154;
+ * `parachute/notes.md` § The player can cut the canopy). So the player cuts
+ * the canopies whichever side acts. The computer's own word never carries FIRE
+ * in those modes (0x4415E5, cut-inputs.md § 1): its canopies come down uncut
+ * unless the player presses.
+ */
+export function machineTurnVerb(mode: ControlMode, action: string): Verb | null {
+  return mode === 'dropping' ? verbOf(mode, action) : null
+}

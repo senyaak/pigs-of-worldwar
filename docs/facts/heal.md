@@ -10,16 +10,23 @@
   readers of `[pig+0x3A4]`), `weapons/gas.md`. `lib/game/healing.ts`,
   `unit/healing.spec.ts`.
 
-- `[exe]` **The HEALING HANDS' points go on at clip 78's key-frame event 65,
-  phase 1815 of 4096 — frame 33 of the clip's 74**, not at the press and not
-  at the clip's end; the clip then plays on to its end. Event 65's case in the
-  event switch is the call into the fire routine, which runs the skill's arm
-  (0x474DA8). `weapons/fire/press-camera.md` § How long it lasts.
-  `lib/game/healing.ts` (`HEAL_PHASE`), `unit/healing.spec.ts`. The exe runs
-  the whole arm there — the search, the debit and P_HEAL too — and starts
-  the clip only after `Pig::Fire`'s ten-frame fuse (0x46937B); the remake
-  still does those three at the press and starts the clip on it, both owned
-  by [#1001](https://github.com/senyaak/pigs-of-worldwar/issues/1001).
+- `[exe]` **A press of the HEALING HANDS lights `Pig::Fire`'s ten-frame fuse,
+  and clip 78 starts on the tenth step after it**: only when the fuse is out
+  does the pig update call `Pig::Attack`, which starts the clip (0x46937B,
+  0x46DBC3..0x46DBE2, 0x469676..0x469737). **The whole act waits for the
+  clip's key-frame event 65, phase 1815 of 4096 — frame 33 of the clip's 74,
+  43 steps after the press**: the search for the pig in reach and cone, from
+  where the pigs stand then (0x47B8C4), the charge (0x47BD70), P_HEAL
+  (0x47BE11) and the points (0x47BF40), all in that step; the clip then plays
+  on to its end. Event 65's case in the event switch is the call into the
+  fire routine, which runs the skill's arm (0x474DA8). A body that leaves the
+  cone, or is healed, before the event is not healed and nothing is spent.
+  `weapons/fire/press-camera.md` § How long it lasts, `weapons/healing-hands.md`
+  § The arm 0x47B894. `lib/game/healing.ts` (`HEAL_PHASE`),
+  `unit/healing.spec.ts`. The press still looks ahead and refuses at once
+  when the cone holds nobody to heal, with no clip; the exe plays the clip
+  and finds nobody at the event — owned by
+  [#341](https://github.com/senyaak/pigs-of-worldwar/issues/341).
 
 - `[exe]` **The MEDIC kit (53) heals the pig that uses it: up to fifty points,
   never past its ceiling, and at full health it still runs when a status is

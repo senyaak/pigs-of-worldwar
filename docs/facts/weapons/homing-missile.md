@@ -190,7 +190,10 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   projectile, flying or lying, which takes nothing from the touch
   (0x4382DE → 0x438401 → 0x438481, `weapons/projectile-contacts.md` §
   Meeting another projectile); the engine meets the bullets, the lobs, the
-  jetpack's pack and the guided missile, none the water has put out, each by
+  jetpack's pack, the guided missile and the mines laid and lying still, a
+  laid mine by its box of 64 seated on the ground, which stays (as for the
+  guided missile, [guided-missile.md](guided-missile.md)), none the water
+  has put out, each by
   its own kind's collider against the missile's box of 64 turned to its
   flight ([shell-contacts.md](shell-contacts.md); `lib/game/bodyTouch.ts`,
   `shellTouching`).
