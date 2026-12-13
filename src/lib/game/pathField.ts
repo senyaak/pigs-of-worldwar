@@ -1,9 +1,10 @@
 // WHAT THE COMPUTER'S PATH GRID READS OF THE FIELD AS IT STANDS NOW — the
 // part of a changed battle the brain is told with every ask, because its own
 // copy of the map is the file's (lib/game/aiGround.ts): the other pigs still
-// drawn, HIDE's decoys, the mine tiles the battle has changed, and the floors
-// and roofs no longer at rest (`ai/path-search.md` § The other pigs, § A mine
-// that has gone off, § Which floors and roofs are rings).
+// drawn, HIDE's decoys, the boots the dead left, the mine tiles the battle has
+// changed, and the floors and roofs no longer at rest (`ai/path-search.md`
+// § The other pigs, § A mine that has gone off, § Which floors and roofs are
+// rings).
 //
 // Pure: the battle's parts in, data out.
 
@@ -27,6 +28,9 @@ export interface PathField {
   pigs: FieldPig[]
   /** HIDE's decoys standing: the model and where (lib/game/hide.ts). */
   decoys: Pick<Decoy, 'model' | 'x' | 'z'>[]
+  /** The other breakables the battle built, still standing: a dead pig's
+   * boots, the model and where (lib/game/targets.ts, `bootsTarget`). */
+  built: Pick<Decoy, 'model' | 'x' | 'z'>[]
   /** The tiles whose mine bit the battle has changed (lib/game/mines.ts,
    * `Mines.bits`). */
   mines: MineBit[]
@@ -90,7 +94,12 @@ export interface FieldWorld {
 export function pathFieldOf(world: FieldWorld): PathField {
   const records = new Map(world.objects.map((one) => [one.id, one]))
   const floors: MapObject['id'][] = []
+  const built: PathField['built'] = []
   for (const target of world.targets) {
+    // A piece the battle built is on the object list as any record is, and
+    // marks when a grid is built from it (`ai/path-search.md` § The other
+    // pigs: the boots, 0x461DE4).
+    if (target.built !== undefined) built.push({ model: target.built, x: target.x, z: target.z })
     const object = records.get(target.id)
     if (object === undefined || !isFloor(object.name)) continue
     if (loose(object, target.health)) floors.push(target.id)
@@ -100,6 +109,7 @@ export function pathFieldOf(world: FieldWorld): PathField {
       .filter((pig) => pig !== world.acting && drawn(pig, world.away(pig)))
       .map((pig) => ({ id: pig.id, x: pig.position.x, z: pig.position.z })),
     decoys: world.decoys.map((one) => ({ model: one.model, x: one.x, z: one.z })),
+    built,
     mines: world.mines.map((one) => ({ ...one })),
     loose: floors
   }

@@ -40,6 +40,9 @@ import type { Slot } from './inventory'
 import { insideDropBox, spillOf } from './deathSpill'
 import { SWAMP_TILE, fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
+import { builtHalfHeight } from './breakableBox'
+import { BOOTS_MODEL } from './targets'
+import type { Target } from './targets'
 
 /**
  * **THE CORPSE'S OWN BLAST**, out of the death dispatcher's four arms
@@ -148,9 +151,9 @@ export const leavesBoots = (kind: DeathKind): boolean => kind === DeathKind.Land
  * builds their box through `Object::MakeCollider(0, 0x80, 0x40, 0x40)`
  * (0x48D2F6), whose resize halves the sides into the half-extents 32, 32 and
  * 64 (0x4AA942..0x4AA990, 0x40568C..0x4056A9; `damage/remains.md` § The
- * boots' body).
+ * boots' body) — the box lib/game/breakableBox.ts holds for them.
  */
-export const BOOTS_HALF_HEIGHT = 32
+export const BOOTS_HALF_HEIGHT = builtHalfHeight(BOOTS_MODEL)
 
 /**
  * Where a death leaves the BOOTS, game space, or null for none. The point is
@@ -393,6 +396,12 @@ export function createCorpses(
      */
     handOut: (skill: Slot['skill'], amount: Slot['amount'], at: Point) => void
     /**
+     * Stand a land death's BOOTS on the field at `at`, their box's centre
+     * (`bootsAt`), as the breakable prop they are, and answer with the id the
+     * battle gave them (lib/game/targets.ts, `bootsTarget`).
+     */
+    leaveBoots: (at: Point) => Target['id']
+    /**
      * Run the command this pig carries — the one its map marker hung on it
      * (0x4A62A7) — the way any finished object's runs (`Object::RunScript`,
      * 0x4AA170; lib/game/scenery.ts, `advance`). `fromY` is where the body
@@ -450,6 +459,13 @@ export function createCorpses(
         world.handOut(crate.skill, crate.amount, { x: crate.x, y: pig.position.y, z: crate.z })
       }
     }
+    // …then the BOOTS, still inside the kind-0 block and before the blast: the
+    // breakable constructor at 0x468634, after the crates' loop (0x468453..
+    // 0x468504) and ahead of the land arm's blast (0x4688AD), so they take the
+    // id after the crates'. That blast does not reach them, nor does any
+    // other (`damage/remains.md` § The boots' body).
+    const standing = bootsAt(world.query, kind, pig.position.x, pig.position.z)
+    const boots = standing === null ? null : { id: world.leaveBoots(standing), ...standing }
     // Centred on the body rather than its soles, where it lies or where its
     // fall has taken it (`CorpseFall`) — the dispatcher's `P`, the body's own
     // point (0x46824B). The wet death alone goes off deep under the bed instead
@@ -471,7 +487,7 @@ export function createCorpses(
       pig: pig.id,
       at: { ...pig.position },
       heading: pig.heading,
-      boots: bootsAt(world.query, kind, pig.position.x, pig.position.z),
+      boots,
       death: kind
     })
     // …and last of all, every kind, the pig's own command: the shared tail

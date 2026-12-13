@@ -135,6 +135,7 @@ const scene = (more: (spot: { x: number; z: number }) => MapObject[] = () => [])
       poisoned: () => false,
       blast: () => {},
       handOut: () => {},
+      leaveBoots: () => 0,
       runScript: () => {}
     },
     () => {}

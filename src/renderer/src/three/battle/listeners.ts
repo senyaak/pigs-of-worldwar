@@ -73,7 +73,12 @@ export const listen = (scene: SceneListeners): void => {
   bus.on(
     handling({
       shown: ({ id, visible }) => props.show(id, visible),
-      taken: ({ id }) => props.take(id),
+      // …and a broken pair of BOOTS is taken the same way, by the id the
+      // battle gave it (three/remains.ts).
+      taken: ({ id }) => {
+        props.take(id)
+        remainsArt().take(id)
+      },
       // A crate the script MADE out of nothing (lib/game/scriptDrop.ts): stood
       // like a record, and taken like one.
       crateMade: ({ id, name, at }) => props.add(id, name, at),

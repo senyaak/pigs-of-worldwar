@@ -19,7 +19,7 @@ import { buildWaterMask } from './watermask'
 import type { TerrainArt } from './watermask'
 import { isTrainingGround } from './tutorial'
 import { isProvingGround } from './provingGround'
-import { targetsOf } from './targets'
+import { bootsTarget, targetsOf } from './targets'
 import type { Target } from './targets'
 import { missionTargetIds } from './endOfGame'
 import { createScenery } from './scenery'
@@ -724,6 +724,15 @@ export function createEngine(parts: EngineParts): Engine {
       // …and the crates a land death spills (lib/game/deathSpill.ts) go on the
       // field the way every crate the battle makes does.
       handOut: (skill, amount, at) => scenery.handOut(skill, amount, at),
+      // …and its BOOTS are a breakable prop like any the map placed, numbered
+      // in the order the battle makes things and in the one target list the
+      // barrel, the blade and the blast share (lib/game/targets.ts,
+      // `bootsTarget`).
+      leaveBoots: (at) => {
+        const id = scenery.claimId()
+        targets.push(bootsTarget(id, at))
+        return id
+      },
       // …and its command is its marker's: the record it was built from
       // (`Game.recordOf`; the loader hangs the marker's command on the pig,
       // 0x4A62A7). A pig no map fielded carries none.

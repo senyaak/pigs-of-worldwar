@@ -68,6 +68,39 @@ export interface Target {
   /** …and whether it is the OUTHOUSE, whose break alone makes a noise
    * (lib/game/breakable.ts, `isBog`). */
   bog: boolean
+  /** The model of a piece the BATTLE built rather than the map — a dead pig's
+   * boots (`bootsTarget`) — which keeps the box its kind is built with
+   * (lib/game/breakableBox.ts); absent for a map's record. */
+  built?: string
+}
+
+/** The boots' model name, row 29 of the name table (`damage/remains.md`,
+ * model 0x1D at 0x468634). */
+export const BOOTS_MODEL = 'BOOTS'
+
+/**
+ * **A dead pig's BOOTS, as the prop they are**: the death dispatcher builds
+ * them with the breakable class's own constructor, 0x48D000(0x1D, …) at
+ * 0x468634, so they are an ordinary piece of scenery on the breakable list,
+ * with the health of their row of the table at 0x4D6D18, 200 points
+ * (0x4D6D1C; `damage/remains.md` § Kind 0 only). `id` is the next one the
+ * battle makes (lib/game/scenery.ts, `claimId`); `at` their body's point, the
+ * box's centre (lib/game/corpses.ts, `bootsAt`).
+ */
+export function bootsTarget(id: Target['id'], at: Point): Target {
+  const health = breakableHealth(BOOTS_MODEL)
+  if (health === null) throw new Error('the breakable table has no BOOTS row')
+  return {
+    id,
+    x: at.x,
+    y: at.y,
+    z: at.z,
+    health,
+    structure: isStructure(BOOTS_MODEL),
+    metal: isMetal(BOOTS_MODEL),
+    bog: isBog(BOOTS_MODEL),
+    built: BOOTS_MODEL
+  }
 }
 
 /**
