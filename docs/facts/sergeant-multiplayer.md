@@ -54,8 +54,8 @@ file is one higher (`lib/game/sergeant.ts`, `sargeFile`). The rules are
   - the side behind is commiserated when it killed none and lost a pig of
     its own on dry ground, else one turn in four when no foe was left hurt
     that way — lost anything or not;
-  - the acting pig cheers for the praise and slumps for the commiseration
-    while he speaks (react 15 or 16, 0x4946DD).
+  - the pig that took the turn reacts while he speaks, kind 15 for the praise
+    and 16 for the commiseration ([animation.md](animation.md); 0x49790B).
 
   `lib/game/battle/sargeBeat.ts`, `beginSarge`. `[exe]`
 

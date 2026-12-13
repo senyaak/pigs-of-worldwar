@@ -298,12 +298,6 @@ export const ANIM = {
    * is no property of the ground: `movement/clips.md`. */
   SCRAMBLE: 11,
   IDLE: 27,
-  /** Standing there working out what to do — clip **46** of the fifty-nine the exe
-   * names ("Thinking"). What a pig wears with SKIP TURN in hand: play named it when
-   * the skill got a use, and there is no doze or sleep clip in the table for it to
-   * have been instead — the menu's ICON is called `sleep`, which is where the
-   * memory of one came from. */
-  THINKING: 46,
   /**
    * **The victory dances — three real ones.** The name table's 41/42/43 are
    * "Celebration #1..#3" (44 "Salute" beside them), they sit BELOW the
@@ -311,7 +305,7 @@ export const ANIM = {
    * of ~30 frames each — everything a cheer should be. No call site in the
    * exe ever plays them; the remake spends them on the END OF GAME tour,
    * one per pig as the camera arrives (lib/game/battle.ts). `[deliberate]`
-   * — dead art put to the use its name declares. 46 stays THINKING.
+   * — dead art put to the use its name declares.
    */
   CELEBRATIONS: [41, 42, 43] as const,
   /** Thrown out of a wall — what `0x470c70` plays, and the only thing that
@@ -349,22 +343,6 @@ export const ANIM = {
    * name agree from both ends. Play rules a death in the water wears it and
    * bursts at the bottom (lib/game/corpses.ts). */
   DROWNING: 74,
-  /**
-   * **WELL DONE, and BAD LUCK** — what a pig wears while the sergeant makes his
-   * end-of-turn remark about it (lib/game/sergeant.ts).
-   *
-   * `Pig::React(15)` and `React(16)`, cases 0xF and 0x10 of the table at
-   * 0x47281C, and both are ANIMATION ONLY — neither says a word, which is the
-   * other half of the sergeant's line being the sergeant's. Each tosses a coin
-   * for one of two clips (`call rand ; test al,1`, 0x472789 and its twin):
-   * **30 or 54** on the good news, **31 or 33** on the bad.
-   *
-   * WHAT each of the four is, is the name table's business and the name table
-   * has been wrong before, so they are named for the moment rather than for
-   * the pose.
-   */
-  CHEERED: [30, 54] as const,
-  SLUMPED: [31, 33] as const,
   /** Hanging under a canopy — the level's opening drop (lib/game/parachute). */
   PARACHUTE: 82,
   /** Let go by a SPECIAL OPS airship: `Pig::DropFromAirship` puts clip 80 on
