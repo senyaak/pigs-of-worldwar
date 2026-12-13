@@ -29,7 +29,7 @@
   climbs in after; another pillbox still has its own.
 - `[exe]` **A spent cell stays on the menu with nothing in it**, and SELECT
   refuses it (0x469894; `skills/menu.md`, 0x468C74, 0x493333) — the same as a
-  tank's ([vehicles.md](vehicles.md) § A tank's magazine).
+  tank's ([vehicles/magazine-and-eject.md](vehicles/magazine-and-eject.md) § A tank's magazine).
 
 ## A big gun's shells
 

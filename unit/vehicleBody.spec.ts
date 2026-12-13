@@ -95,7 +95,7 @@ test.describe('R1 a pig meets a vehicle at its own kind\'s box', () => {
     const field = fieldWith(record('TANK', TANK_RECORD), ALONG_X, LEVEL)
     // exe: 0x499D1F — a TANK's box reaches 352 ahead. The pig it meets is the
     // remake's `PIG_RADIUS` each side, not yet the exe's 80 (0x466F19): #575,
-    // the `[gap]` in docs/facts/vehicles.md.
+    // the `[gap]` in docs/facts/vehicles/hull-and-world.md.
     expect(pigBlocked(field, 352 + PIG_RADIUS - 1, 0)).toBe(true)
     expect(pigBlocked(field, 352 + PIG_RADIUS + 1, 0)).toBe(false)
     // The record's box (320 ahead) would have let it stand 32 nearer.

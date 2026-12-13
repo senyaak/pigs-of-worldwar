@@ -68,8 +68,9 @@ test.describe('a hull is drawn at its body', () => {
 
   test('…which is NOT the middle of its box: 96 lower, a quarter of the box down', { tag: '@nodata' }, () => {
     const one = vehicle(TANK, box())
-    // The box stands on the ground, 384 high (docs/facts/vehicles.md, the
-    // remake's measured stand); its middle is 192 over the ground.
+    // The box stands on the ground, 384 high
+    // (docs/facts/vehicles/set-down-and-lean.md, the remake's measured stand);
+    // its middle is 192 over the ground.
     expect(mountCentre(one).y - (one.box.top + one.box.bottom) / 2).toBe(96)
   })
 
@@ -105,9 +106,10 @@ test.describe('anything else is drawn at its box’s middle', () => {
   })
 
   test('a flyer, which the remake never sets down', { tag: '@nodata' }, () => {
-    // exe: docs/facts/vehicles.md — the two flyers never lean (0x49A82C), and
-    // the remake sets down only a hull that leans (lib/game/hullLean.ts,
-    // `leans`), so a flyer's body is where its record placed it.
+    // exe: docs/facts/vehicles/set-down-and-lean.md — the two flyers never
+    // lean (0x49A82C), and the remake sets down only a hull that leans
+    // (lib/game/hullLean.ts, `leans`), so a flyer's body is where its record
+    // placed it.
     expect(mountCentre({ mount: 'vehicle', kind: AIRSHIP1, box: box() }).y).toBe(-692)
   })
 })
