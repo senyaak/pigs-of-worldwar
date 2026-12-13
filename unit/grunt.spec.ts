@@ -424,7 +424,8 @@ test('too far, the line walled off: the walk to shoot goes a third of the way al
     ],
     radius: 1,
     step: 52,
-    door: null
+    door: null,
+    frames: null
   })
   // Walked, the shot is fired from wherever the walk ended — out of the
   // rifle's reach or not (0x447D48..0x447D81): no second walk this plan.
@@ -1174,6 +1175,96 @@ test('#593 R3: a throw the lobbed branch cannot land is given up for the next pl
   expect(afterWalk(brain, scene)).toEqual({ kind: 'watch' })
   expect(brain.explain?.()?.rung).toBe('lob-no-landing')
   expect(brain.explain?.()?.chose?.skill).toBe(SKILL.GRENADE)
+})
+
+/** The heavy-weapons family: GUNNER, BOMBARDIER, PYROTECH
+ * (exe: ai/shot-arm.md § The head, `[pig+0x19C]` 1..3, 0x44586F..0x4458A7). */
+const HEAVY_RANKS = [1, 2, 3]
+
+/** The rifle behind the box on its line at 3000, the grenade next in the list
+ * (the spec of R3 above): the rifle's aim finds no solution. */
+const RIFLE_BLOCKED = { holding: SKILL.RIFLE, carrying: RIFLE_AND_GRENADE, foes: [foe({ z: 3000 })], solids: [ON_THE_LINE] }
+
+test('#635 R1: a heavy pig whose aim fails walks once, then drops the shot without aiming again', { tag: '@nodata' }, () => {
+  for (const rank of HEAVY_RANKS) {
+    const scene = { ...RIFLE_BLOCKED, rank }
+    const brain = createGruntBrain()
+    // exe: ai/shot-arm.md § The heavy family's second try — the aim answered
+    // a distance and `[ai+0x47C]` is clear (the family never walked first,
+    // 0x445B53..0x445B70): `[ai+0x111]` set and the walk 0x447A50 called once,
+    // its answer the arm's (0x445D0A..0x445D28). With the walk's patch on the
+    // line of the last shot finds its path (0x447B7D), and the walk answers
+    // that one exe frame's word.
+    const walk = brain.decide(world(scene))
+    expect(brain.explain?.()?.rung).toBe('gun-no-line-heavy-walk')
+    expect(walk).toMatchObject({ kind: 'walkPath', radius: 1, frames: 1 })
+    // exe: 0x445CEE..0x445D02 → 0x445C8F..0x445C9A — on the step after,
+    // `[ai+0x111]` set skips the aim (0x445BE5) and `[ai+0x480]` still holds
+    // the failed answer: −2, and the turn drops the plan (ai/walk/turn.md,
+    // 0x4416E4).
+    expect(brain.decide(world({ ...scene, previous: 'done' }))).toEqual({ kind: 'watch' })
+    expect(brain.explain?.()?.rung).toBe('heavy-walked')
+    // The next in the list, the grenade, from where the pig stands.
+    expect(shot(brain.decide(world(scene)))).toBe(SKILL.GRENADE)
+  }
+})
+
+test('#635 R1: with the walk patch off the heavy pig’s walk is refused and the shot dropped', { tag: '@nodata' }, () => {
+  for (const rank of HEAVY_RANKS) {
+    const scene = { ...RIFLE_BLOCKED, rank, patches: SHIPPED_PATCHES }
+    const brain = createGruntBrain()
+    // exe: ai/walk/refusal.md — every search on the PC answers no path, so the
+    // walk 0x447A50 answers −1 (0x447D07 → 0x447AB2 with no point chosen, the
+    // shot within 4096; 0x447D48..0x447D7A with one), a step with no input,
+    // and the step after it −2 (ai/shot-arm.md, 0x445C8F..0x445C9A).
+    expect(brain.decide(world(scene))).toEqual({ kind: 'watch' })
+    expect(brain.explain?.()?.rung).toBe('gun-no-line-heavy-no-walk')
+    expect(shot(brain.decide(world(scene)))).toBe(SKILL.GRENADE)
+  }
+})
+
+test('#635 R1: a heavy pig that has walked for this plan repeats the aim, and the shot is dropped', { tag: '@nodata' }, () => {
+  // The grenade heads the list at 10376 and cannot land there; the rifle is
+  // next and cannot make its test flight (the specs of #593 R3 above).
+  const scene = { holding: SKILL.GRENADE, carrying: RIFLE_AND_GRENADE, foes: [foe({ z: 10376 })], solids: [ON_THE_LINE] }
+  for (const rank of HEAVY_RANKS) {
+    const brain = createGruntBrain()
+    // The grenade's failed aim with the walk refused: beyond 4096 the advance
+    // chooses a point (ai/walk/shot-walk.md, 0x447CAC..0x447CF4) that the
+    // walk's search finds no path to, so the walk answers −1 with
+    // `[ai+0x47C]` set (exe: ai/walk/shot-walk.md, 0x447D48..0x447D7A).
+    brain.decide(world({ ...scene, rank, patches: SHIPPED_PATCHES }))
+    expect(brain.explain?.()?.rung).toBe('lob-no-landing-heavy-no-walk')
+    // The rifle's failed aim, `[ai+0x47C]` set and `[ai+0x111]` clear: the
+    // same aim again at once from the same start to the same point, the
+    // same answer, −2 (exe: ai/shot-arm.md § The heavy family's second try,
+    // 0x445D37..0x445D88 → 0x445C93). No walk, even with the walk's patch
+    // on for this step: a pig that had not walked would walk here.
+    expect(brain.decide(world({ ...scene, rank }))).toEqual({ kind: 'watch' })
+    expect(brain.explain?.()?.rung).toBe('gun-no-line-again')
+  }
+  // The same rifle with nothing walked before it walks its one frame.
+  const fresh = createGruntBrain()
+  fresh.decide(world({ ...scene, rank: 1 }))
+  expect(fresh.explain?.()?.rung).toBe('lob-no-landing-heavy-walk')
+  fresh.decide(world({ ...scene, rank: 1, previous: 'done' }))
+  expect(fresh.decide(world({ ...scene, rank: 1 }))).toMatchObject({ kind: 'walkPath', frames: 1 })
+  expect(fresh.explain?.()?.rung).toBe('gun-no-line-heavy-walk')
+})
+
+test('#635 R1: any other class, or the family in a game of two, drops the failed shot at once', { tag: '@nodata' }, () => {
+  // exe: ai/shot-arm.md § The walk, and the aim — not `heavy`: `[ai+0x111]`
+  // cleared and −2 at once (0x445CEE → 0x445C8F..0x445C9A), and the turn
+  // takes the next entry (0x4416E4).
+  const others = [0, ...Array.from({ length: 13 }, (_, at) => at + 4)].map((rank) => ({ rank, players: 1 }))
+  // …and the family is `heavy` only with `[0x5206F0]` = 1 (0x445893..0x4458A0).
+  const twoPlayers = HEAVY_RANKS.map((rank) => ({ rank, players: 2 }))
+  for (const { rank, players } of [...others, ...twoPlayers]) {
+    const brain = createGruntBrain()
+    expect(afterWalk(brain, world({ ...RIFLE_BLOCKED, rank, players }))).toEqual({ kind: 'watch' })
+    expect(brain.explain?.()?.rung).toBe('gun-no-line')
+    expect(shot(brain.decide(world({ ...RIFLE_BLOCKED, rank, players })))).toBe(SKILL.GRENADE)
+  }
 })
 
 test('#593 R3: kind 0x20000 throws the held aim with no landing', { tag: '@nodata' }, () => {

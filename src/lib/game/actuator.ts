@@ -237,6 +237,8 @@ export function createActuator(rig: Rig): Actuator {
    * (`ai/walk.md` § The turn: the input routine is asked once a fixed step). */
   let walk: WalkState | null = null
   let frame = 0
+  /** The exe frames of the walk stepped so far, against its `frames`. */
+  let walked = 0
   /** The step back's keys, or a `keys` order's, are down for this order. */
   let backing = false
   /** The fire's own fields (lib/game/fireStep.ts), its exe frames counted,
@@ -282,6 +284,14 @@ export function createActuator(rig: Rig): Actuator {
         frame -= delta
         if (frame > 0) return
         frame += FRAME_SECONDS
+        // The arm called the walk for its frames and no more: the next frame
+        // is the arm's own again (lib/game/heavyFamily.ts, 0x445D28).
+        if (order.frames !== null && walked >= order.frames) {
+          rig.intent(0, 0)
+          finish('done')
+          return
+        }
+        walked++
         // The arms of kinds 0x80 and 0x200 ask the door scan before the walk on
         // every exe frame (0x445065..0x445070, 0x445200..0x44520B): named, the
         // walk is over and the brain asks for the door.
@@ -547,6 +557,7 @@ export function createActuator(rig: Rig): Actuator {
     aligned = false
     walk = null
     frame = 0
+    walked = 0
     backing = false
     fire.stamp = null
     fire.held = false

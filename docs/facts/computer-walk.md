@@ -127,7 +127,10 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
 - `[exe]` A pig that means to shoot walks first only from outside a building,
   once a plan, and not as a GUNNER, BOMBARDIER or PYROTECH on foot in a game
   of one player (`ai/walk.md` § The shot's walk, 0x445B53..0x445B70, the flag
-  0x44586F..0x4458A7). `lib/game/shotWalk.ts`, `walksToShoot`.
+  0x44586F..0x4458A7). `lib/game/shotWalk.ts`, `walksToShoot`; the flag is
+  `isHeavyFamily` in `lib/game/heavyFamily.ts`. Neither skipped walk writes
+  the walked byte `[ai+0x47C]`: the family's walk after a failed aim reads it
+  ([computer-plan.md](computer-plan.md) § When a plan cannot be done).
 - `[exe]` Where it walks is the first of the exe's choosers to answer, in
   the exe's order (`ai/walk.md` § The shot's walk, 0x447B6A..0x447D07;
   `lib/game/shotWalk.ts`, `shotPoint`):
