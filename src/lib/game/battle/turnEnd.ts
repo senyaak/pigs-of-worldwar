@@ -153,12 +153,14 @@ export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
     // own DEATH_QUIET and this beat's quiet are the same fifteen frames counted
     // from the same stillness, and a beat that could finish first would
     // hand the turn over in the very step the dying was due to start.
-    // …and the BOOTS hold it one second past the corpse (`remains` above):
-    // the beat must not end — and the sergeant must not take the camera —
-    // in the very frame they landed.
+    // Once the corpse is gone this is the exe's mode 14 after the death:
+    // fifteen quiet steps from the step its boots appear, held only by what
+    // its blast threw. The BOOTS hold nothing — their update never runs and
+    // their body is born asleep (`turns/aftermath.md` § After a death,
+    // 0x495340, 0x49539C; `damage/remains.md` § The boots' body).
     const done = state.walkAway.update(
       delta,
-      settling(core) || state.pending.length > 0 || corpses.live() > 0 || state.bootsFor > 0
+      settling(core) || state.pending.length > 0 || corpses.live() > 0
     )
     // A pig thrown by the charge it planted is still in the air, and the beat is
     // waiting for it (`settling`). Its flight owns its position for as long as it

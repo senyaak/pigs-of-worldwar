@@ -1,16 +1,11 @@
-// PHASE 002 (domain) — the water level, against the exe's own load steps.
+// PHASE 002 (domain) — where gameplay meets the water: the art that says what
+// is wet, and the remake's per-region water level (`TerrainQuery.surface`).
 //
-// "Setting Water Level." (exe 0x451c10) fits a single height per map so the
-// flattened area matches the water-flagged tiles, and "Flattening water
-// level: " (0x451d0c) then raises every vertex under it to exactly it: the
-// visible water surface IS the ground mesh, clamped. The shipped maps
-// author their water flat at one height already — the mode of the
-// water-tile corner heights — with only scattered dips below, so that mode
-// is the level. 128 stored units on every map checked (CAMP, ARCHI, BAY,
-// ARTGUN).
-//
-// Swimming rides the SURFACE, not the seabed: a pig over a dip floats at
-// the same depth as everywhere else.
+// The level is the remake's, not the exe's: a shipped map has no water level
+// and its ground is drawn as read (`water/drawing.md`; the drawing's specs are
+// unit/waterGrid.spec.ts and e2e/002/water-drawing.spec.ts). What the level
+// still carries is gameplay's — a swimming pig rides it until #793 stands it
+// on the bed.
 
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -18,17 +13,10 @@ import path from 'node:path'
 import { test, expect } from '@playwright/test'
 
 import { GAME_DIR } from '../launch'
-import {
-  HEIGHT_SCALE,
-  TerrainQuery,
-  fitWaterElevation,
-  isOpenWaterTile,
-  openWaterMask
-} from '../../src/lib/game/terrain'
+import { TerrainQuery } from '../../src/lib/game/terrain'
 import { ANIM, SWIM_SINK, createLocomotion, updateLocomotion } from '../../src/lib/game/locomotion'
 import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
 import { parsePmg } from '../../src/lib/formats/pmg'
-import type { TerrainBlock } from '../../src/lib/formats/pmg'
 import { parsePtg } from '../../src/lib/formats/ptg'
 import { buildWaterMask, textureKind } from '../../src/lib/game/watermask'
 import type { TerrainArt } from '../../src/lib/game/watermask'
@@ -41,16 +29,6 @@ const lake = (): TerrainQuery =>
     (x, z) => (z > 0 ? (Math.hypot(x, z - 2000) < 700 ? 40 : 200) : 400),
     (_x, z) => (z > 0 ? { type: 0x24 } : {})
   )
-
-test('the water level is where the water-tile corners sit, dips notwithstanding', () => {
-  const wet = lake()
-  // `shape` in the fixture is already WORLD elevation — it divides by
-  // HEIGHT_SCALE on the way into the block, and the query multiplies back —
-  // so these are the shape's own numbers, with no scale on top.
-  expect(wet.waterElevation).toBe(200)
-  // A dry map has no level at all.
-  expect(terrain(() => 300).waterElevation).toBeNull()
-})
 
 test('the surface is the ground with everything under water raised to it', () => {
   const wet = lake()
@@ -70,11 +48,6 @@ test('a swimming pig floats at the surface — the seabed does not drag it down'
   expect(overFlat.clip).toBe(ANIM.SWIM)
   expect(overDip.y, 'same depth over the hole').toBeCloseTo(overFlat.y)
   expect(overDip.y).toBeCloseTo(-200 + SWIM_SINK)
-})
-
-test('CAMP: the fitted level is the 128 the mapmakers authored', () => {
-  const blocks = parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.PMG')))
-  expect(fitWaterElevation(blocks)).toBe(128 * HEIGHT_SCALE)
 })
 
 const TRANSLUCENT = 0x8000 | 0x1234
@@ -176,48 +149,4 @@ test('each water region gets ITS OWN level — a raised pool is not underground'
   expect(twoPools.surface(0, 6000)).toBe(-700)
   // The dry middle is untouched ground.
   expect(twoPools.surface(0, 0)).toBeCloseTo(twoPools.height(0, 0))
-})
-
-test('open water: flat-at-level water-flagged tiles, and nothing else', () => {
-  // The original classes water by texture (fully watery art = kind 2); the
-  // stand-in classes by geometry: at or under the level with the water
-  // flag. This predicate feeds the shimmer mask below.
-  const lakeShape = (x: number, z: number): number =>
-    z > 0 ? (Math.hypot(x, z - 2000) < 700 ? 40 : 200) : 400
-  const lakeTile = (_x: number, z: number): { type: number } | Record<string, never> =>
-    z > 0 ? { type: 0x24 } : {}
-  const blocks = terrainBlocks(lakeShape, lakeTile)
-  const level = fitWaterElevation(blocks)
-  const at = (x: number, z: number): [TerrainBlock, number] => {
-    const block = blocks.find(
-      (b) => x >= b.x && x < b.x + 2048 && z >= b.z && z < b.z + 2048
-    )
-    if (!block) throw new Error('off the fixture map')
-    return [block, Math.floor((z - block.z) / 512) * 4 + Math.floor((x - block.x) / 512)]
-  }
-  expect(isOpenWaterTile(...at(0, 3000), level), 'flat sea is the sheet').toBe(true)
-  expect(isOpenWaterTile(...at(0, 2000), level), 'the sunken dip too').toBe(true)
-  expect(isOpenWaterTile(...at(0, -3000), level), 'dry land is ground').toBe(false)
-
-  // Swamp banks are LAND here whatever the water bit says.
-  const mudBlocks = terrainBlocks(() => 0, () => ({ type: 0x2b }))
-  expect(isOpenWaterTile(mudBlocks[0], 0, fitWaterElevation(mudBlocks))).toBe(false)
-})
-
-test('the mask is exactly the flat water-flagged tiles — shore masking is art, not geometry', () => {
-  // The original runs its animated water right up to the shoreline and
-  // lets the shore tiles' ART mask it (watery texels see-through); the
-  // grid mask therefore excludes nothing but dry land. The fixture's
-  // water fills z > 0 — tiles are keyed by their origin corner, so the
-  // first water row starts one past the middle.
-  const blocks = terrainBlocks(
-    () => 0,
-    (_x, z) => (z > 0 ? { type: 0x24 } : {})
-  )
-  const mask = openWaterMask(blocks)
-  const side = mask.length
-  const firstWater = side / 2 + 1
-  expect(mask[firstWater][10], 'water starts at the water').toBe(true)
-  expect(mask[side - 1][10], 'out to the map edge').toBe(true)
-  expect(mask[firstWater - 1][10], 'dry land never').toBe(false)
 })

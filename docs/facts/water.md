@@ -115,23 +115,65 @@
   weapons/fire/static-contact-response.md (0x414010), 0x437ED6..0x437F0B,
   0x40778E, 0x437E70.
 
-- `[gap]` **Open water is punched, where the original blends it.** The library
-  punches water texels only out of MIXED art (kind 1); a kind-2 tile keeps its
-  texture and is drawn translucent over the water. `three/terrain.ts` cuts
-  every water texel out of every texture, so open water shows the flat sheet
-  colour and reads plainer than the original's. Not chased.
-- `[play]` **Water renders as: flatten + mask + one plain sheet.** Per water
-  REGION (flood-fill of water-flagged tiles — the exe's "Fitting water." JOINS)
-  a level is fitted (mode of the region's corner heights; 128 on every shipped
-  map's main water); render vertices below their region's level are raised to
-  it; shore art gets its water texels punched (cutout); one SEE-THROUGH sheet
-  of the map's averaged water colour sits a hair under each region's level
-  (`WATER_ALPHA`, 0.62 — it was opaque and play produced a screenshot of the
-  shipped game showing a submerged pig through the surface). NO wat01/wat02
-  pattern on the surface — the shipped game's footage shows smooth water, and
-  every patterned attempt read wrong. What those two grey TIMs and the DLL's
-  under-landscape 49×49 water grid are actually FOR is still open (play memory
-  says a sink/kill layer, not the visible water).
+- `[exe]` **A shipped map's ground is drawn as its PMG holds it, and open
+  water is a hole in it.** Nothing fits a water level to a shipped map or
+  flattens its ground: "Setting Water Level.", "Fitting water." and the
+  flattening run only for a generated level (`GEN`). The ground batcher skips
+  every tile whose art is all translucent (kind 2); a tile of mixed art (kind
+  1) is drawn with its translucent texels and its zero colour cut, every other
+  texel opaque. `buildTerrain`, `uploadedArt` in `three/terrain.ts`. Specs
+  `unit/waterGrid.spec.ts` R1, `e2e/002/water-drawing.spec.ts` (CAMP: 80
+  tiles left out, its raised channel a hole at 1216 between banks drawn at
+  1216). `water/drawing.md` § The water level is the level generator's, exe
+  0x4A5359..0x4A539C; § The water pass in the DLL, dll 0x10003892,
+  0x10003B3D; `water/mask.md`, dll 0x10007D79, 0x10007DA9.
+
+- `[exe]` **What shows through is ONE grid under the whole map.** 33×33
+  records 1024 apart, x −16384..16384 and z −16380..16388; its border ring at
+  the map's lowest vertex, its inside 256 under that in the exe's doubled
+  space (128 here); 32×32 quads, each wearing the whole of `wat02`
+  (`Language/Tims/wat02.tim`, never `wat01`), mirrored along x, times the
+  diffuse (132, 132, 255) at alpha 0x80, blended half over what lies behind.
+  It is drawn first of the world, after the sky, with its depth written, so
+  the ground always lies in front of it and whatever lies deeper than it is
+  not drawn. On most maps that is 384 under the water's bed in the exe's
+  space, on CAMP's raised channel 2560. `lib/game/waterGrid.ts`,
+  `three/waterGrid.ts`. Specs `unit/waterGrid.spec.ts` R2,
+  `e2e/002/water-paint.spec.ts` (the canvas: CAMP's pond and channel change
+  with the grid on and off, a dry bank does not). `water/drawing.md` § The
+  ripple TIMs, § The water pass in the DLL, § What the water hides; dll
+  0x1000B330, 0x1000B440, 0x1000B3DD..0x1000B3F2, 0x1000B557..0x1000B643,
+  0x10003505.
+
+- `[exe]` **The grid moves on the battle clock.** Its inside drifts +4 along
+  z a picture — one picture a 40 ms step — and is set back by 1020 every 255
+  pictures, seamless since every quad wears the same cell; every record sways
+  128 · cos((4t mod 4095) + x + 16384) across x and 100 · sin((2t mod 4095) +
+  x + 16384) across z, t the clock in hundredths, 4096 a turn; the height
+  never moves. `gridRecords` in `lib/game/waterGrid.ts`, off the snapshot's
+  `clock`. Spec `unit/waterGrid.spec.ts` R3. `water/drawing.md` § The drift,
+  § The wobble, dll 0x1000B4C2..0x1000B513, 0x10013F3A..0x10013FF0;
+  `scale/frame-rate.md`, 0x47FC49.
+
+- `[exe]` **On a map with any swamp the water is green** — (0, 255, 0)
+  instead of (132, 132, 255), all of it, swamp or not. And it stays green on
+  every later map of the run, and once a watery map has been played every
+  later map builds the grid, under its ground where it has no water: two
+  defects of the exe, built as it has them ([exe-fixes.md](exe-fixes.md)).
+  `enterMap` in `lib/game/waterGrid.ts`. Spec `unit/waterGrid.spec.ts` R4.
+  `water/drawing.md` § The swamp is green, dll 0x1000B3CB, 0x100027C1.
+
+- Not read yet, and so left as three draws it: what lies behind the grid on
+  the frame besides the sky (the flush's first draws, `water/drawing.md`
+  § Open) and whether the haze touches the grid (the grid takes the scene's
+  fog as the ground does).
+
+- `[gap]` **Gameplay still has a water level of the remake's**: one per
+  region of water-flagged tiles, at the mode of its corner heights
+  (`waterLevelGrid`, `TerrainQuery.surface` in `lib/game/terrain.ts`) — where
+  a pig swims, a round meets the water and the camera keeps its floor. The
+  exe has none; a swimming pig standing on the bed is
+  [#793](https://github.com/senyaak/pigs-of-worldwar/issues/793).
 
 - `[exe]` **A pig standing in the water fires nothing and opens no skill menu.**
   `Pig::MayAct` refuses every press while the pig's frames in water,
