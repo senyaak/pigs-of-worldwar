@@ -8,7 +8,14 @@
 // The assertion that matters most here is the FIRST one — that nothing
 // moves. (An alt-tab is not a pause and stops nothing: e2e/002/alt-tab.spec.ts.)
 
+import { readFileSync, readdirSync } from 'node:fs'
+import path from 'node:path'
+
 import { expect, test } from '../app'
+import { GAME_DIR } from '../launch'
+import { GLYPH_SHIFT, parseTab } from '../../src/lib/formats/tab'
+import { parseText } from '../../src/lib/formats/text'
+import { PAUSE_TITLE } from '../../src/lib/game/pauseMenu'
 import { passLoadingPig } from '../loadingPig'
 import { startGame } from '../menu'
 import { debugState, hud, press, release, tap } from '../controller'
@@ -53,15 +60,15 @@ const TITLE_HEIGHT = 30
 const greenPixels = (page: Page): Promise<number> => titleInk(page).then((ink) => ink.pixels)
 
 /**
- * The title's green in its own box: how many pixels, and how many ROWS of
- * the 640×480 layout they span from the first to the last.
+ * The title's green in its own box: how many pixels, and how many rows and
+ * columns of the 640×480 layout they span from the first to the last.
  */
-const titleInk = (page: Page): Promise<{ pixels: number; rows: number }> =>
+const titleInk = (page: Page): Promise<{ pixels: number; rows: number; columns: number }> =>
   page.evaluate(
     ({ authored, panel, title, height }) => {
       const canvas = document.getElementById('battle-hud') as HTMLCanvasElement | null
       const context = canvas?.getContext('2d')
-      if (!canvas || !context) return { pixels: -1, rows: -1 }
+      if (!canvas || !context) return { pixels: -1, rows: -1, columns: -1 }
       const scale = canvas.height / authored
       const width = Math.ceil(panel.halfWidth * 2 * scale)
       const left = Math.floor(canvas.width / 2 - panel.halfWidth * scale)
@@ -70,15 +77,21 @@ const titleInk = (page: Page): Promise<{ pixels: number; rows: number }> =>
       let green = 0
       let first = -1
       let last = -1
+      let west = width
+      let east = -1
       for (let i = 0; i < pixels.length; i += 4) {
         if (pixels[i] < 40 && pixels[i + 1] > 100 && pixels[i + 2] < 40 && pixels[i + 3] > 200) {
           green++
           const row = Math.floor(i / 4 / width)
+          const column = (i / 4) % width
           if (first < 0) first = row
           last = row
+          west = Math.min(west, column)
+          east = Math.max(east, column)
         }
       }
-      return { pixels: green, rows: first < 0 ? 0 : (last - first + 1) / scale }
+      if (green === 0) return { pixels: 0, rows: 0, columns: 0 }
+      return { pixels: green, rows: (last - first + 1) / scale, columns: (east - west + 1) / scale }
     },
     {
       authored: AUTHORED_HEIGHT,
@@ -141,23 +154,49 @@ test('escape freezes the mission, and nothing in it moves', async ({ app }) => {
   expect(app.errors()).toEqual([])
 })
 
-test('the menu is printed in SMALL, twice its height', async ({ app }) => {
+/** A file of the install's, found whatever case it is spelled in. */
+const installFile = (dir: string, name: string): Buffer => {
+  const found = readdirSync(dir).find((file) => file.toLowerCase() === name.toLowerCase())
+  if (!found) throw new Error(`no ${name} in ${dir}`)
+  return readFileSync(path.join(dir, found))
+}
+
+test('the menu is printed in SMALL, the battle s way: no tracking, twice its height', async ({ app }) => {
   const { page } = app
+  // What -GAME PAUSED- comes to in SMALL, glyph by glyph off SMALL.tab, a
+  // space advancing 8 and nothing added after a glyph — the battle's pen
+  // (exe: text/notes.md, 0x4316B2 the space, 0x430C28 the tracking left 0
+  // with [0x51F120] clear in a mission).
+  const text = parseText(
+    installFile(path.join(GAME_DIR, 'Language', 'Text'), 'gtext.bin'),
+    installFile(path.join(GAME_DIR, 'Language', 'Text'), 'gtext.ofs')
+  )[PAUSE_TITLE]
+  const small = parseTab(installFile(path.join(GAME_DIR, 'FEText'), 'SMALL.tab'))
+  const advance = [...text].reduce((sum, letter) => {
+    const glyph = small.glyphs[letter.charCodeAt(0) - GLYPH_SHIFT]
+    if (glyph === undefined) throw new Error(`SMALL has no glyph for ${letter}`)
+    return sum + (glyph.width > 0 ? glyph.width : 8)
+  }, 0)
+
   await openBattle(page)
   await tap(page, 'pause')
   await expect
     .poll(() => greenPixels(page), { message: 'the pause menu is not painted' })
     .toBeGreaterThan(20)
-  const { rows } = await titleInk(page)
-  console.log(`[measure] the title's ink spans ${rows} rows`)
+  const ink = await titleInk(page)
   // exe: frontend/escape-and-pause.md, 0x45A9B0 — every line goes through
-  // [0x51BA54], FETEXT\small (SMALL.tab: twelve tall), never the big
-  // [0x51BA58]; text/notes.md, afDrawText dll 0x1000DFB6 — in a mission each
-  // glyph is drawn twice its height, so a line stands 2 × 12 = 24. More than
-  // sixteen rows is past the whole of CHARS2 (sixteen tall, the frontend's,
-  // which this menu wore before) and past SMALL unstretched.
-  expect(rows).toBeGreaterThan(16)
-  expect(rows).toBeLessThanOrEqual(24)
+  // [0x51BA54], FETEXT\small, never the big [0x51BA58]. So the title's green
+  // spans SMALL's own advance, less at most the blank edge of its first and
+  // last glyph: CHARS2 with the frontend's 3 after every glyph, which this
+  // menu wore before, comes out tens of pixels wider. (One pixel over for the
+  // canvas's scaling to the window.)
+  expect(ink.columns).toBeLessThanOrEqual(advance + 1)
+  expect(ink.columns).toBeGreaterThan(advance - 6)
+  // exe: text/notes.md, afDrawText dll 0x1000DFB6 — in a mission each glyph is
+  // drawn twice its height, SMALL's 12 standing 24: the letters' ink spans
+  // more than the whole of SMALL drawn once, and no more than drawn twice.
+  expect(ink.rows).toBeGreaterThan(small.height)
+  expect(ink.rows).toBeLessThanOrEqual(small.height * 2)
   await tap(page, 'pause')
   expect(app.errors()).toEqual([])
 })
