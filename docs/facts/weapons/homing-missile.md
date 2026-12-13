@@ -172,9 +172,11 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   `e2e/002/target-marker.spec.ts` hold it to the note and the canvas. Its
   rolls take the renderer's `Math.random`, as every particle the scene keeps
   beside it does ([../effects.md](../effects.md)).
-- `[gap]` **The snap does not take a dead pig's boots or a crate's
-  canopy**, though both are breakables the second pass meets
-  (`objects/breakable-box.md`; senyaak/pigs-of-worldwar#1125).
+- `[gap]` **The snap does not take a crate's canopy**, though it is a
+  breakable the second pass meets (`objects/breakable-box.md`;
+  senyaak/pigs-of-worldwar#1125). A dead pig's boots are on the breakable
+  list the snap reads since #591 (`lib/game/targets.ts`, `bootsTarget`), with
+  no spec of the snap on them yet (#1125).
 - `[gap]` **The marker's puffs wear the remake's soft blob**, not
   `expltims.mad`'s `ptp1`, which type 7 names (`effects/marker.md`; senyaak/pigs-of-worldwar#944).
 - `[exe]` **The skill menu cannot open while the view is up**: it opens in
