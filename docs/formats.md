@@ -274,8 +274,10 @@ per-face normals over split vertices is exactly the faceted look the baked
 shade avoids — the remake draws the ground unlit, texture × shade.
 
 The slip byte is not slip: `Map::IsBlocked` (exe 0x4a7000) reads its low
-nibble as WHICH half or diagonal of a wall tile is solid, and nothing else
-reads it at all. Its fractions run +x and +z, so the exe's shapes apply
+nibble as WHICH half or diagonal of a wall tile is solid, and its top bit,
+bit 15 of the tile's word, is the flavour of the mine on it, set for the
+anti-personnel one (`weapons/mines/tile-flags.md`, 0x46C08D, 0x437AE4;
+`SLIP_AP_MINE` in `lib/formats/pmg.ts`). Its fractions run +x and +z, so the exe's shapes apply
 literally. Sliding ground is derived from the terrain gradient instead.
 
 **PTG — ground textures**: u32 count, then `count` equal-sized TIMs —

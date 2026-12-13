@@ -30,7 +30,7 @@
 // Pure: the brain's world and the walk's memory in, an order or nothing out.
 
 import type { AiWorld, FieldPig, Seen } from './ai'
-import type { Order } from './orders'
+import type { WalkPathOrder } from './orders'
 import type { PathObject, SearchKeep } from './pathSearch'
 import { pigKeep } from './pathSearch'
 import type { Fallback } from './fallbackSpot'
@@ -44,6 +44,7 @@ import { firstBearing } from './walkPatch'
 import { exeBodyY } from './aiGround'
 import { walkOrder } from './walkOrder'
 import { SKILL } from './skills'
+import { isHeavyFamily } from './heavyFamily'
 
 /** Within this of its target a shot that is not lobbed is fired from where
  * the pig stands, and a lobbed one takes the lob's spot (0x1000, the test
@@ -52,10 +53,6 @@ export const SHOT_RANGE = 0x1000
 
 /** The walk's radius for a walk to shoot (0x447D0D..0x447D41). */
 export const SHOT_RADIUS = 1
-
-/** The ranks of the heavy-weapons family: GUNNER, BOMBARDIER, PYROTECH
- * (`[pig+0x19C]` 1..3, 0x44586F..0x4458A7). */
-const HEAVY = new Set([1, 2, 3])
 
 /** The healing skills, 52 HEALING HANDS, 17 MEDIC DART and 33 MEDICINE BALL
  * (0x447BAF..0x447BC3). */
@@ -96,7 +93,7 @@ const isMedic = (rank: FieldPig['rank']): boolean => rank >= 11 && rank <= 13
 export function walksToShoot(world: AiWorld): boolean {
   const me = world.acting
   if (me.inside !== null && me.inside.mount === 'building') return false
-  return !(HEAVY.has(me.rank) && me.inside === null && world.players === 1)
+  return !isHeavyFamily(world)
 }
 
 /** 0x4A8800 from the acting pig to its target (lib/game/targetPick.ts,
@@ -163,7 +160,7 @@ export interface ShotChoice {
 
 /** The walk of 0x447A50 as an order (`shotWalk`). */
 export interface ShotWalk extends ShotChoice {
-  order: Order | null
+  order: WalkPathOrder | null
 }
 
 /**

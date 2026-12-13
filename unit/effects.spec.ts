@@ -64,7 +64,7 @@ interface RowWhens {
 }
 
 /**
- * Out of the table at 0x4D61E8, not out of the remake. Rows 0, 1, 2, 6 and 14 are
+ * Out of the table at 0x4D61E8, not out of the remake. Rows 0, 1, 2, 4, 6 and 14 are
  * `effects/rows.md`, and rows 9 to 12 are `effects/melee-and-breaking.md`;
  * `python effects/row4.py <rows>` prints the bytes of any of them.
  */
@@ -96,6 +96,18 @@ const ROW_WHENS: RowWhens[] = [
     rings: [1, 2, 4], // F, G, H
     clouds: [2], // A
     bursts: [{ when: 2, count: 10 }] // K
+  },
+  {
+    name: 'row 4, the heal',
+    effect: HEAL_EFFECT,
+    // exe: effects/rows.md, § Row 4, the table at 0x4D6424 — F, K and L, every
+    // `when` byte 0, ten particles each burst.
+    rings: [0], // F
+    clouds: [],
+    bursts: [
+      { when: 0, count: 10 }, // K
+      { when: 0, count: 10 } // L
+    ]
   },
   {
     name: 'row 6, a bomblet',
@@ -148,19 +160,6 @@ for (const row of ROW_WHENS) {
     }
   })
 }
-
-test('row 4, the heal: both mote bursts are born on when + 1', { tag: '@nodata' }, () => {
-  // Only the bursts: the row's ring is out and its clouds are the `[play]` staging,
-  // not the row's (docs/facts/heal.md).
-  const effect = beginEffect(HEAL_EFFECT, { x: 0, y: 0, z: 0 })
-  expect(effect.smoke).toHaveLength(0)
-  frames(effect, 1)
-  // exe: effects/rows.md, § Row 4, the table at 0x4D6424 — K and L, `when` byte 0 and
-  // ten particles each.
-  expect(effect.smoke).toHaveLength(20)
-  frames(effect, 1)
-  expect(effect.smoke).toHaveLength(20)
-})
 
 test("the prod's burst is row 9's K, and it shivers on the strike point", { tag: '@nodata' }, () => {
   // exe: effects/melee-and-breaking.md, row 9's K, the bytes from 0x4D6762 — fifteen,

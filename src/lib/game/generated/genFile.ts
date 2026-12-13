@@ -35,6 +35,8 @@ export interface GenSettings {
   interior: InteriorEntry[]
   /** The text holds `snow` (0x45299A..0x4529B4): a large site may not stand on code 0xB. */
   snow: boolean
+  /** The `LARGE` list, the names a large site's object is drawn from (`largeNames`). */
+  large: string[]
 }
 
 /** The C runtime's `strtol` in base 10 from `at`: spaces, a sign, digits; 0 when none. */
@@ -64,6 +66,32 @@ function after(text: string, from: number, keyword: string): number {
 function asRead(text: string): string {
   const end = text.indexOf('\0')
   return (end < 0 ? text : text.slice(0, end)).slice(0, 4095)
+}
+
+/**
+ * The `LARGE` list as 0x452C10 and 0x452B60 take it (`objects/gen-objects.md`
+ * § The object list): `LARGE` found past `OBJECTS` (0x4526D0), N the number
+ * after it (0x452C16..0x452C1F), and name p (1..N) the text after the p-th `+`
+ * from the keyword (0x4527A0) up to the next `/` (0x452B80..0x452BAD).
+ */
+function largeNames(text: string): string[] {
+  const objects = text.indexOf('OBJECTS')
+  const at = objects < 0 ? -1 : text.indexOf('LARGE', objects)
+  if (at < 0) throw new Error('a .GEN with no LARGE past OBJECTS')
+  const count = strtol(text, at + 'LARGE'.length)
+  const names: string[] = []
+  for (let p = 1; p <= count; p++) {
+    let from = at
+    for (let k = 0; k < p; k++) {
+      const plus = text.indexOf('+', from)
+      if (plus < 0) throw new Error(`a .GEN whose LARGE list has no name ${p}`)
+      from = plus + 1
+    }
+    const slash = text.indexOf('/', from)
+    if (slash < 0) throw new Error(`a .GEN whose LARGE name ${p} has no /`)
+    names.push(text.slice(from, slash))
+  }
+  return names
 }
 
 export function parseGen(source: string): GenSettings {
@@ -111,6 +139,7 @@ export function parseGen(source: string): GenSettings {
     textInfo,
     mineTextures: after(text, 0, 'MINE_TEXTURES'),
     interior,
-    snow: text.includes('snow')
+    snow: text.includes('snow'),
+    large: largeNames(text)
   }
 }
