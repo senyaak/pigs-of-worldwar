@@ -229,12 +229,13 @@ export interface AiFacts {
   centre: boolean
   /** Everybody alive on the other sides. */
   foes: Seen[]
-  /** Every pig alive on the map, in the pig list's order (`FieldPig`): what the
-   * target pick walks (lib/game/targetPick.ts). */
+  /** Every pig on the map, in the pig list's order (`FieldPig`), a corpse
+   * still lying (the exe's state 6 or 7) included: what the target pick walks
+   * (lib/game/targetPick.ts, `onField`). */
   field: FieldPig[]
   /** The pigs of the pig list whose body is off the map (`Pig.gone`): the
-   * exe's state 8, against a corpse still lying, 6 or 7. Neither is in
-   * `field`; the friend test on the computer's target tells them apart
+   * exe's state 8, against a corpse still lying, 6 or 7, which is in
+   * `field`. The friend test on the computer's target tells them apart
    * (0x4418D5, 0x444782; `ai/dying-target.md`; lib/game/grunt.ts). */
   gone: FieldPig['id'][]
   /** Everybody alive on this side, the acting pig excepted. */

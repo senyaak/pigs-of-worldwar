@@ -18,6 +18,14 @@ strays is [computer-aim.md](computer-aim.md).
   nearest first, measured flat from where the pig stands (`ai/walk-choice.md`
   § The enemy list, 0x44A7D0, 0x44A500). `enemyList` in
   `lib/game/targetPick.ts`.
+- `[exe]` The list's test skips only a pig gone from the battle and one still
+  off the field, nothing else of its state, so a corpse still lying is an
+  enemy like any other (0x44A803..0x44A82C). After a turn that ends the
+  ordinary way none is left; the corpse a lost turn's poison leaves is, and
+  the computer can pick it as the nearest (`turns/lost-turn-corpse.md`;
+  [exe-fixes.md](exe-fixes.md)). `onField` in `lib/game/targetPick.ts`, the
+  computer's field in `lib/game/battle/machineFacts.ts`; specs
+  `unit/lostTurnCorpse.spec.ts`, `e2e/002/freeze.spec.ts`.
 - `[gap]` The sort is the C runtime's `qsort` (0x4AEBE0), whose order for two
   enemies at exactly the same flat distance was not read; the remake keeps the
   pig list's order between them. The read is senyaak/pigs-disasm#264.

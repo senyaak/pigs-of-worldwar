@@ -33,6 +33,22 @@ export const POISONED_MISS_HEALTH = 0x500 / 128
 export const missesTurn = (frozen: boolean, poisoned: boolean, health: Pig['health']): boolean =>
   frozen || (poisoned && health <= POISONED_MISS_HEALTH)
 
+/**
+ * Whether NO PIG OF THE SIDE CAN ACT — 0x499120, asked at 0x48F830 before the
+ * side's next pig is: each is in state 8 (gone) or fails `Pig::CanTakeTurn`
+ * (0x46A7C0: frozen, or in state 1, still off the field). Mode 3 then comes
+ * the other way round: the pass on the pig the cursor moves to first
+ * (0x48F946), mode 3 written after it (0x48F95B), and mode 3 ends in
+ * `NextTurn` with no pass (0x4910A1), so a pig that pass's poison killed is
+ * left lying (`turns/lost-turn-corpse.md` § The lost turn; lib/game/corpses.ts,
+ * `leave`).
+ */
+export const nobodyCanAct = (
+  side: readonly Pig[],
+  frozen: (pig: Pig) => boolean,
+  offField: (pig: Pig) => boolean
+): boolean => side.every((pig) => pig.gone || frozen(pig) || offField(pig))
+
 /** How long the card stays up when nobody presses anything: 498 hundredths. */
 export const MISSED_TURN_SECONDS = 498 / 100
 

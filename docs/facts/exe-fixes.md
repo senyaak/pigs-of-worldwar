@@ -441,3 +441,20 @@ and a mistake in it stops it. The remake handles every defect the same way
   Source: `objects/gen-objects.md` § The mines; #544. Built as the exe has it:
   `siteLarge` in `lib/game/generated/sites.ts` reads no mines. No patch is
   written.
+- **A lost turn leaves a poison-killed corpse unswept.** When no pig of a
+  side can act (0x499120 at 0x48F830), `Game::NextTurn` runs the top-of-turn
+  pass on the pig it passes over (0x48F946) and writes mode 3 after it
+  (0x48F95B), over the mode 13 the poison's death asked for (0x494430 from
+  0x467D4F); mode 3 ends in `NextTurn` with neither the pass 0x497760 nor
+  0x494570 (0x4910A1). Every other turn hands over through that pass, which
+  marks a corpse and runs its dying to the end. So on dry ground the corpse
+  lies in state 6 through the turns after, until one ends the ordinary way,
+  and the computer's enemy list, which skips only states 8 and 1
+  (0x44A803..0x44A82C), counts it and can pick it as the nearest. Source:
+  `turns/lost-turn-corpse.md` (senyaak/pigs-disasm#264); #634. Built as the
+  exe has it: `nobodyCanAct` in `lib/game/missedTurn.ts`, `leave` and `mark`
+  in `lib/game/corpses.ts`, the branch in `lib/game/battle/handover.ts`, the
+  mark in `lib/game/battle/turnEnd.ts`, `onField` in
+  `lib/game/targetPick.ts`; pinned by `unit/lostTurnCorpse.spec.ts` and
+  `e2e/002/freeze.spec.ts` ([computer-target.md](computer-target.md),
+  [remains.md](remains.md)). No patch is written.

@@ -9,7 +9,7 @@ import { TURN_ROW } from '../handRow'
 import { isDead } from '../health'
 import { createLocomotion } from '../locomotion'
 import type { LocomotionState } from '../locomotion'
-import { missesTurn } from '../missedTurn'
+import { missesTurn, nobodyCanAct } from '../missedTurn'
 import { mountBarrel } from '../mounts'
 import { isDummySide } from '../provingDummies'
 import { sargeAtTurnStart, sargeHint } from '../sergeant'
@@ -148,6 +148,11 @@ export const handOver = (core: BattleCore): void => {
   // fewer (0x48F8F2..0x48F902): the card, and the pass below kills it.
   const next = game.currentPig
   const missing = missesTurn(freeze.frozen(next), poison.poisoned(next), next.health)
+  // …and whether NOBODY on the side can act, asked before the pig is
+  // (0x499120 at 0x48F830): then the pass below runs first and mode 3 is
+  // written after it (0x48F946, 0x48F95B), over the end of turn a death in it
+  // asks for, and the card's end hands over with no pass (0x4910A1).
+  const lost = nobodyCanAct(game.currentPlayer.pigs, freeze.frozen, (pig) => game.waiting(pig))
   // **THE DISGUISE DROPS AT THE TOP OF THE PIG'S OWN TURN** — the same
   // per-turn pass the poison rides (0x470425 in 0x4703A0): a round of
   // cover, no more (lib/game/hide.ts).
@@ -171,6 +176,11 @@ export const handOver = (core: BattleCore): void => {
   // `missing` has already decided on — the FAQ's "dies the moment it takes
   // its turn".
   poison.turnStarted(game.currentPig)
+  // **A LOST TURN'S POISON LEAVES ITS CORPSE LYING** — on land, through the
+  // turns after, until one ends the ordinary way (`turns/lost-turn-corpse.md`;
+  // lib/game/corpses.ts, `leave`). The exe's defect, built as it has it
+  // (docs/facts/exe-fixes.md).
+  if (lost && isDead(next)) core.corpses.leave(next)
   if (missing) {
     enterMissedTurn(core)
     return
