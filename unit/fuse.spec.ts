@@ -7,7 +7,8 @@
 import { test, expect } from '@playwright/test'
 
 import { cloudSize, cloudWidth } from '../src/lib/game/cloud'
-import { FUSE_LIFT, FUSE_TRAIL, advanceFuse, beginFuse, fuseSpent } from '../src/lib/game/fuse'
+import { FUSE_LIFT, FUSE_TRAIL, advanceFuse, beginFuse, fuseSeat, fuseSpent } from '../src/lib/game/fuse'
+import { fromExeY } from '../src/lib/game/terrain'
 
 /** A fixed roll, so a run is the same run every time. */
 const rolling = (): (() => number) => {
@@ -65,7 +66,27 @@ test('every record is its own orange, and keeps it', { tag: '@nodata' }, () => {
   expect(fuse.colours).toEqual(first)
 })
 
-test('one record a frame goes back to the tip, in turn', { tag: '@nodata' }, () => {
+test('R1 the flame stands 0x3C straight up off the charge, not on the fuse tip', { tag: '@nodata' }, () => {
+  // A laid charge is kept at its UNDERSIDE (lib/game/laidCharge.ts, `laidBirth`).
+  const at = { x: 1200, y: -340, z: -75 }
+  // exe: weapons/laid-charge-rest.md, 0x437FC0 — at rest the charge's body, its
+  // position, is its box's y half-extent over the ground: b = 64 for TNT (kind 53,
+  // 0x4322A2), 96 for skill 38's charge (kind 52, 0x432296), an exe height and so
+  // through `fromExeY` as every collider's is. exe: effects/fuse.md, 0x432447 — both
+  // kinds hang 0x1D with the offset (0, 0x3C, 0) off that position, and
+  // effects/system.md, 0x48A3D0 — the effect stands at the parent's position plus the
+  // offset, 60 world units drawn 1:1 (docs/facts/space-and-scale.md). Y-down: up is −.
+  expect(fuseSeat(at, 53)).toEqual({ x: 1200, y: -340 - fromExeY(64) - 60, z: -75 })
+  expect(fuseSeat(at, 52)).toEqual({ x: 1200, y: -340 - fromExeY(96) - 60, z: -75 })
+  // exe: effects/fuse.md, 0x48B892 — a renewed record starts on the effect's
+  // position, which the remake's records keep as the origin of their offsets.
+  const fuse = beginFuse(lowest)
+  advanceFuse(fuse, true, lowest)
+  const renewed = fuse.blobs[1]
+  expect({ x: renewed.x, y: renewed.y, z: renewed.z }).toEqual({ x: 0, y: 0, z: 0 })
+})
+
+test('one record a frame goes back to the seat, in turn', { tag: '@nodata' }, () => {
   const roll = rolling()
   const fuse = beginFuse(roll)
   // exe: effects/fuse.md, 0x48B85C — the counter [+0x9C] wrapped on ten, and § The
@@ -75,7 +96,7 @@ test('one record a frame goes back to the tip, in turn', { tag: '@nodata' }, () 
     advanceFuse(fuse, true, roll)
     const renewed = fuse.blobs[frame % 10]
     expect({ x: renewed.x, y: renewed.y, z: renewed.z }).toEqual({ x: 0, y: 0, z: 0 })
-    // Everything renewed since has flown, this one alone is on the tip.
+    // Everything renewed since has flown, this one alone is on the seat.
     if (frame >= 10) {
       const seated = fuse.blobs.filter((one) => one.x === 0 && one.y === 0 && one.z === 0)
       expect(seated).toHaveLength(1)
