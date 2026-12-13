@@ -2,23 +2,22 @@
 // read off the CANVAS (ui/battleResults.ts, issue #639).
 //
 // Each page is put up over results the spec hands in and held to the exe's
-// own draws: the backdrop `multipl1.bmp` or `deathm1.bmp` whole where nothing
-// is written, a pill in each side's nation colour at (284 + 76·i, 95), and
-// ink where the exe writes — the `+3` under the outcome's side at y 181, the
+// own draws. The baseline is the page itself, painted over no sides at all —
+// the backdrop, the heading and the row labels — and every box is counted as
+// the pixels the real results changed against it: none where the exe writes
+// nothing, a pill in each side's nation colour at (284 + 76·i, 95), and ink
+// where the exe writes — the `+3` under the outcome's side at y 181, the
 // box's WINS!! and award lines, the death match's rows at 137 + 30·i
 // (`debrief/skirmish-table.md`, `debrief/death-match-page.md` in the disasm
-// repo).
+// repo). No image file is read (docs/testing.md § A debug read is not a
+// paint check).
 
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 import { test } from '../app'
-import { GAME_DIR } from '../launch'
 import { tap } from '../controller'
-import { parseBmp } from '../../src/lib/formats/bmp'
-import { punchMagenta } from '../../src/lib/formats/alpha'
+import { ABORTED, NO_LEADER } from '../../src/lib/game/battleResults'
 import { nationColour } from '../../src/lib/game/pigmap'
 import type { BattleResults } from '../../src/lib/game/battleResults'
 import type { ResultsDrawn } from '../../src/renderer/src/ui/battleResults'
@@ -36,13 +35,7 @@ type Pow = {
 
 const WIDTH = 640
 
-type Picture = { width: number; height: number; rgba: Uint8Array }
 type Box = { x: number; y: number; width: number; height: number }
-
-const art = (name: string): Picture => {
-  const bmp = parseBmp(readFileSync(path.join(GAME_DIR, 'Language', 'Tims', 'debrief', `${name}.bmp`)))
-  return { width: bmp.width, height: bmp.height, rgba: punchMagenta(bmp) }
-}
 
 /** The page's canvas, every pixel. */
 async function canvasBytes(page: Page): Promise<Uint8Array> {
@@ -59,13 +52,13 @@ async function canvasBytes(page: Page): Promise<Uint8Array> {
   return new Uint8Array(Buffer.from(encoded, 'base64'))
 }
 
-/** How many pixels of `box` differ from the backdrop. */
-function ink(drawn: Uint8Array, backdrop: Picture, box: Box): number {
+/** How many pixels of `box` the results changed against the blank page. */
+function ink(drawn: Uint8Array, blank: Uint8Array, box: Box): number {
   let differ = 0
   for (let y = box.y; y < box.y + box.height; y++) {
     for (let x = box.x; x < box.x + box.width; x++) {
       const at = (y * WIDTH + x) * 4
-      if (drawn[at] !== backdrop.rgba[at] || drawn[at + 1] !== backdrop.rgba[at + 1] || drawn[at + 2] !== backdrop.rgba[at + 2]) differ++
+      if (drawn[at] !== blank[at] || drawn[at + 1] !== blank[at + 1] || drawn[at + 2] !== blank[at + 2]) differ++
     }
   }
   return differ
@@ -89,6 +82,15 @@ async function open(page: Page, kind: string, results: BattleResults): Promise<U
   return canvasBytes(page)
 }
 
+/** The page over `results`, and the same page over no sides. The results go
+ * up first, so their pills are tinted before the page is read. */
+async function openBoth(page: Page, kind: string, results: BattleResults): Promise<{ drawn: Uint8Array; blank: Uint8Array }> {
+  await open(page, kind, results)
+  const blank = await open(page, kind, { sides: [], outcome: NO_LEADER })
+  const drawn = await open(page, kind, results)
+  return { drawn, blank }
+}
+
 // exe: 0x4842C9..0x48452E — a side's column centred on 313 + 76·i; the pill
 // 61 × 15 at (284 + 76·i, 95) (0x48434C); the rows at 121..241.
 const column = (side: number, y: number): Box => ({ x: 313 + 76 * side - 24, y, width: 48, height: 20 })
@@ -105,13 +107,11 @@ test('the skirmish table: the pills, the bonus under the outcome, the winner and
     sides: [side('REDS', 0, { kills: 2 }), side('BLUES', 3, { dealt: 20 })],
     outcome: 0
   }
-  const drawn = await open(page, 'skirmish', results)
-  // exe: 0x483D2B — multipl1.bmp off the network.
-  const backdrop = art('multipl1')
+  const { drawn, blank } = await openBoth(page, 'skirmish', results)
   await page.locator('#results-screen').screenshot({ path: test.info().outputPath('skirmish-table.png') })
 
   // Between the heading and the pills nothing is written.
-  expect(ink(drawn, backdrop, { x: 0, y: 56, width: WIDTH, height: 36 }), 'the backdrop between heading and pills').toBe(0)
+  expect(ink(drawn, blank, { x: 0, y: 56, width: WIDTH, height: 36 }), 'nothing between heading and pills').toBe(0)
   // A pill for each side, in its nation's colour (0x4842C9..0x484348); none
   // over the two empty columns.
   for (const at of [0, 1]) {
@@ -123,23 +123,23 @@ test('the skirmish table: the pills, the bonus under the outcome, the winner and
       expect(Math.abs(drawn[centre + channel] - (want[channel] * 248) / 255), `side ${at}'s pill, channel ${channel}`).toBeLessThan(10)
     }
   }
-  expect(ink(drawn, backdrop, pill(2)) + ink(drawn, backdrop, pill(3)), 'no pill past the sides').toBe(0)
+  expect(ink(drawn, blank, pill(2)) + ink(drawn, blank, pill(3)), 'no pill past the sides').toBe(0)
   // exe: 0x4840F4 — `+3` under the outcome's side at y 181, not the other's.
-  expect(ink(drawn, backdrop, column(0, 181)), 'the bonus under side 0').toBeGreaterThan(20)
-  expect(ink(drawn, backdrop, column(1, 181)), 'no bonus under side 1').toBe(0)
+  expect(ink(drawn, blank, column(0, 181)), 'the bonus under side 0').toBeGreaterThan(20)
+  expect(ink(drawn, blank, column(1, 181)), 'no bonus under side 1').toBe(0)
   // exe: 0x4841BE — the award's points under its side at y 211: side 1's
   // PIG OF THE BATTLE.
-  expect(ink(drawn, backdrop, column(1, 211)), 'the award under side 1').toBeGreaterThan(20)
-  expect(ink(drawn, backdrop, column(0, 211)), 'no award under side 0').toBe(0)
+  expect(ink(drawn, blank, column(1, 211)), 'the award under side 1').toBeGreaterThan(20)
+  expect(ink(drawn, blank, column(0, 211)), 'no award under side 0').toBe(0)
   // Each side's kills, friends and total; the empty columns are blank.
   for (const y of [121, 151, 241]) {
-    expect(ink(drawn, backdrop, column(0, y)), `side 0 at y ${y}`).toBeGreaterThan(10)
-    expect(ink(drawn, backdrop, column(1, y)), `side 1 at y ${y}`).toBeGreaterThan(10)
-    expect(ink(drawn, backdrop, column(2, y)), `nothing in column 2 at y ${y}`).toBe(0)
+    expect(ink(drawn, blank, column(0, y)), `side 0 at y ${y}`).toBeGreaterThan(10)
+    expect(ink(drawn, blank, column(1, y)), `side 1 at y ${y}`).toBeGreaterThan(10)
+    expect(ink(drawn, blank, column(2, y)), `nothing in column 2 at y ${y}`).toBe(0)
   }
   // REDS 2 + 3 = 5 against BLUES 0 + 1: the box names a winner and an award.
-  expect(ink(drawn, backdrop, winnerLines), 'the winner and WINS!!').toBeGreaterThan(50)
-  expect(ink(drawn, backdrop, awardLines), 'SPECIAL AWARD, the pig and its words').toBeGreaterThan(50)
+  expect(ink(drawn, blank, winnerLines), 'the winner and WINS!!').toBeGreaterThan(50)
+  expect(ink(drawn, blank, awardLines), 'SPECIAL AWARD, the pig and its words').toBeGreaterThan(50)
   expect(app.errors()).toEqual([])
   await page.evaluate(() => (window as unknown as { pow: Pow }).pow.results?.close())
 })
@@ -147,15 +147,14 @@ test('the skirmish table: the pills, the bonus under the outcome, the winner and
 test('the skirmish table: a shared top and no award leave the box empty', async ({ app }) => {
   const { page } = app
   // Both killed one, nobody dealt a point, no leader: totals 1 and 1.
-  const drawn = await open(page, 'skirmish', {
+  const { drawn, blank } = await openBoth(page, 'skirmish', {
     sides: [side('REDS', 0, { kills: 1 }), side('BLUES', 3, { kills: 1 })],
-    outcome: -1
+    outcome: NO_LEADER
   })
-  const backdrop = art('multipl1')
   // exe: 0x484055, 0x4840FC — no winner, no award: nothing in the box.
-  expect(ink(drawn, backdrop, { x: 40, y: 290, width: 290, height: 135 }), 'the box').toBe(0)
+  expect(ink(drawn, blank, { x: 40, y: 290, width: 290, height: 135 }), 'the box').toBe(0)
   // exe: 0x4840AF..0x4840B7 — no bonus with the outcome −1.
-  expect(ink(drawn, backdrop, column(0, 181)) + ink(drawn, backdrop, column(1, 181)), 'no bonus').toBe(0)
+  expect(ink(drawn, blank, column(0, 181)) + ink(drawn, blank, column(1, 181)), 'no bonus').toBe(0)
   expect(app.errors()).toEqual([])
   await page.evaluate(() => (window as unknown as { pow: Pow }).pow.results?.close())
 })
@@ -166,16 +165,14 @@ test('the death match page: a row per team and the winner', async ({ app }) => {
     sides: [side('REDS', 0, {}, 4), side('BLUES', 3, {}, 6), side('GREENS', 5, {}, 1)],
     outcome: 1
   }
-  const drawn = await open(page, 'deathMatch', results)
-  // exe: 0x484F94 — deathm1.bmp.
-  const backdrop = art('deathm1')
+  const { drawn, blank } = await openBoth(page, 'deathMatch', results)
   await page.locator('#results-screen').screenshot({ path: test.info().outputPath('death-match.png') })
   // exe: 0x4850D3, 0x485104 — the name centred on 193 and the score on 450,
   // at y 137 + 30·i; the fourth row empty with three teams.
   for (let row = 0; row < 4; row++) {
     const y = 137 + 30 * row
-    const name = ink(drawn, backdrop, { x: 120, y, width: 146, height: 20 })
-    const score = ink(drawn, backdrop, { x: 430, y, width: 40, height: 20 })
+    const name = ink(drawn, blank, { x: 120, y, width: 146, height: 20 })
+    const score = ink(drawn, blank, { x: 430, y, width: 40, height: 20 })
     if (row < 3) {
       expect(name, `row ${row}'s name`).toBeGreaterThan(20)
       expect(score, `row ${row}'s score`).toBeGreaterThan(5)
@@ -184,20 +181,19 @@ test('the death match page: a row per team and the winner', async ({ app }) => {
     }
   }
   // exe: 0x48515C, 0x485184 — the leader's name and WINS!! centred on 316.
-  expect(ink(drawn, backdrop, { x: 200, y: 322, width: 232, height: 50 }), 'the winner box').toBeGreaterThan(50)
+  expect(ink(drawn, blank, { x: 200, y: 322, width: 232, height: 50 }), 'the winner box').toBeGreaterThan(50)
   expect(app.errors()).toEqual([])
   await page.evaluate(() => (window as unknown as { pow: Pow }).pow.results?.close())
 })
 
 test('the death match page shows no winner after an abort; SPACE goes to the level select', async ({ app }) => {
   const { page } = app
-  const drawn = await open(page, 'deathMatch', {
+  const { drawn, blank } = await openBoth(page, 'deathMatch', {
     sides: [side('REDS', 0, {}, 4), side('BLUES', 3, {}, 6)],
-    outcome: -2
+    outcome: ABORTED
   })
-  const backdrop = art('deathm1')
   // exe: 0x485122 — the box only when the outcome is a side.
-  expect(ink(drawn, backdrop, { x: 200, y: 322, width: 232, height: 50 }), 'no winner box').toBe(0)
+  expect(ink(drawn, blank, { x: 200, y: 322, width: 232, height: 50 }), 'no winner box').toBe(0)
   // exe: 0x47ED98..0x47EDB6 — SPACE closes the page; 0x4851FF..0x48522D —
   // anything but ESC returns 2, the level select (lib/game/resultsKeys.ts).
   await tap(page, 'menuSelect')
