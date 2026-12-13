@@ -18,9 +18,10 @@
 // foot that found it, and what it spawns is an ordinary projectile with no arming
 // and a 12-frame fuse — you hear the trigger, and then it goes off. The slip
 // byte's bit 7 picks 429 over 428 (`Map::SetMine`'s fourth argument writes it),
-// and the two rows are identical in everything this engine models: same speed,
-// same 2560 of damage, same 1024 of blast. Only the effect id differs, 0x55
-// against 0x4c, and the remake has neither.
+// and the two rows have the same speed, the same 2560 of damage and the same
+// 1024 of blast. They differ in the effect id, 0x55 against 0x4c, and in the
+// FORCE: 3900 for the plain tile, 2600 for the anti-personnel one
+// (`TRODDEN_AP_FORCE`).
 //
 // **A PROJECTILE IS THE SAME TRIGGER AS A FOOT.** The block above stands a second
 // time in `Projectile::OnHitLandscape` (0x437a50, inside 0x4377d0), the handler
@@ -86,8 +87,9 @@
 // for a rule, and the bytes say otherwise.
 //
 // 35 against 36 is a FLAVOUR (SetMine's fourth argument, the slip byte's bit
-// 7): trigger kinds 40/41, identical damage (2560) and blast (1024), only
-// the effect id apart (0x55 against 0x4c) — and both read parameter row 14,
+// 7): trigger kinds 40/41, identical damage (2560) and blast (1024), the
+// force (3900 against 2600) and the effect id apart (0x55 against 0x4c) —
+// and both effects read parameter row 14,
 // so the remake detonates both through `MINE_EFFECT_ID`. No shipped kit
 // carries 36 at all.
 //
@@ -116,10 +118,18 @@ import type { Emit } from './events'
  */
 export const MINE_DAMAGE = 2560
 export const MINE_BLAST = 1024
-/** …and its FORCE, row +0x08 of the same two rows: **3900**, half again the
- * grenade's 2600, which is why a mine throws harder than a grenade while
- * hurting less (lib/game/blast.ts, `flingSpeed`). */
+/** …and its FORCE, row +0x08: **3900** on row 40, the plain tile's
+ * (0x4C2678, `weapons/mines/tripped-rows.md`), and on rows 38 and 39, a laid
+ * mine refused its tile (0x4C2628, 0x4C2650, `weapons/mines/laying.md`). Half
+ * again the grenade's 2600, which is why a mine throws harder than a grenade
+ * while hurting less (lib/game/blast.ts, `flingSpeed`). */
 export const MINE_FORCE = 3900
+/** …and row 41's, the ANTI-PERSONNEL tile's: **2600**, a grenade's figure
+ * (0x4C26A0, `weapons/mines/tripped-rows.md`). Its destructor arm, 0x433D1F,
+ * reads the force off the row by the projectile's kind (0x433D52), so a
+ * trodden anti-personnel tile throws two-thirds as hard as a plain one and
+ * hurts as much. */
+export const TRODDEN_AP_FORCE = 2600
 /**
  * Row +0x18, in engine frames — and it is a FUSE rather than a delay before
  * anything is decided.
@@ -237,6 +247,9 @@ export interface Tripped {
   /** What it will take off — the tile's own 2560, or a refused mine's own
    * row (`laidDamage`). */
   damage: number
+  /** How hard it throws — the tile's row by its flavour, 3900 or 2600
+   * (`TRODDEN_AP_FORCE`), or a refused mine's 3900 (`MINE_FORCE`). */
+  force: number
 }
 
 export interface MineWorld extends BlastWorld {
@@ -378,6 +391,11 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
     const tile = liveTile(x, z)
     if (tile === null) return false
     const k = key(tile.col, tile.row)
+    // The FLAVOUR is bit 15 of the tile's word (0x46C08D picks row 41 on it):
+    // the one the plant wrote, set by a 36 and cleared by a 35 (`Map::SetMine`,
+    // 0x4A6F48, 0x4A6F57), or the map file's own.
+    const bedded = planted.get(k)
+    const antiPersonnel = bedded === undefined ? query.antiPersonnel(tile.x, tile.z) : bedded.skill === 36
     planted.delete(k)
     spent.set(k, { x: tile.x, z: tile.z })
     counting.push({
@@ -386,18 +404,19 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
       // On the ground at the tile's middle, which is where the exe samples it.
       y: query.height(tile.x, tile.z),
       fuse: fromExeFrames(MINE_FUSE_FRAMES + Math.floor(world.random() * (FUSE_JITTER + 1))),
-      damage: MINE_DAMAGE
+      damage: MINE_DAMAGE,
+      force: antiPersonnel ? TRODDEN_AP_FORCE : MINE_FORCE
     })
     return true
   }
 
-  /** A laid mine's own destructor: the blast at the MINE, on its row — the
-   * mine's effect 0x4c, which reads parameter row 14 (lib/game/effects.ts),
-   * not a grenade's. */
-  const blowLaid = (at: Point, damage: number): void => {
+  /** A mine's destructor: the blast where it is, on its row — the mine's
+   * effect 0x4c, which reads parameter row 14 (lib/game/effects.ts), not a
+   * grenade's. */
+  const blow = (at: Point, damage: number, force: number): void => {
     burst(
       at,
-      { damage, reach: blastReach(MINE_BLAST), effect: MINE_EFFECT_ID, force: MINE_FORCE },
+      { damage, reach: blastReach(MINE_BLAST), effect: MINE_EFFECT_ID, force },
       world,
       emit
     )
@@ -470,7 +489,8 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
         return
       }
       laid.splice(i, 1)
-      blowLaid({ x: mine.x, y: mine.y, z: mine.z }, laidDamage(mine.skill))
+      // Rows 38 and 39 both throw with 3900 (`MINE_FORCE`).
+      blow({ x: mine.x, y: mine.y, z: mine.z }, laidDamage(mine.skill), MINE_FORCE)
     },
     bedAll() {
       for (const mine of laid.splice(0, laid.length)) {
@@ -493,7 +513,9 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
             fuse: fromExeFrames(
               LAID_FUSE_FRAMES + Math.floor(world.random() * (FUSE_JITTER + 1))
             ),
-            damage: laidDamage(mine.skill)
+            damage: laidDamage(mine.skill),
+            // Rows 38 and 39 both carry 3900, the flavour aside.
+            force: MINE_FORCE
           })
           continue
         }
@@ -517,7 +539,7 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
         mine.fuse -= delta
         if (mine.fuse > 0) continue
         counting.splice(i, 1)
-        blowLaid({ x: mine.x, y: mine.y, z: mine.z }, mine.damage)
+        blow({ x: mine.x, y: mine.y, z: mine.z }, mine.damage, mine.force)
       }
     },
     revealed(watchers) {

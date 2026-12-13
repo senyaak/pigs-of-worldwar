@@ -10,6 +10,8 @@
 import { test, expect } from '@playwright/test'
 
 import { createAnim } from '../src/lib/game/anim'
+import { createCowerBox } from '../src/lib/game/cowerBox'
+import { createFlinch } from '../src/lib/game/flinch'
 import { dressBystanders } from '../src/lib/game/battle/dress'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import { NO_BODY } from '../src/lib/game/body'
@@ -271,6 +273,11 @@ test('a bystander plays a sneeze through; the stand comes back after it', { tag:
     clips: Array.from({ length: 83 }, () => ({ frameCount: 25 })),
     random: () => 0.5,
     afflicted: () => false,
+    // Nobody close enough to flinch, nothing in the air (lib/game/flinch.ts,
+    // lib/game/cowerBox.ts).
+    flinch: createFlinch({ pigs: () => [acting, bystander], afflicted: () => false }),
+    cowerBox: createCowerBox(),
+    indoors: { inside: () => null },
     idleCold: false,
     computerTurn: () => false,
     state: { holding: null },
