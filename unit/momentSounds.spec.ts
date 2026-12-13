@@ -49,7 +49,7 @@ const heard = (event: BattleEvent): Heard[] => {
 }
 
 const AT = { x: 0, y: 0, z: 0 }
-const remains = (death: DeathKind): BattleEvent => ({ kind: 'remains', pig: 1, at: AT, heading: 0, boots: false, death })
+const remains = (death: DeathKind): BattleEvent => ({ kind: 'remains', pig: 1, at: AT, heading: 0, boots: null, death })
 
 // ——— R1 choosing ———
 

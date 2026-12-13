@@ -830,13 +830,13 @@ test('the boots are a land death’s alone', { tag: '@nodata' }, () => {
   // that makes the boots (and the crates) to 0x468837.
   const land = dieOn(watered(SWAMP), pigAt(256, 0, -500))
   land.finish()
-  expect(remainsOf(land.events).boots, 'a land death').toBe(true)
+  expect(remainsOf(land.events).boots, 'a land death').not.toBeNull()
   const water = dieOn(watered(OPEN_WATER), pigAt(256, 0, 1500))
   water.finish()
-  expect(remainsOf(water.events).boots, 'a wet death, kind 1').toBe(false)
+  expect(remainsOf(water.events).boots, 'a wet death, kind 1').toBeNull()
   const swamp = dieOn(watered(SWAMP), pigAt(256, 0, 1500))
   swamp.finish()
-  expect(remainsOf(swamp.events).boots, 'the swamp’s, kind 2').toBe(false)
+  expect(remainsOf(swamp.events).boots, 'the swamp’s, kind 2').toBeNull()
   const events: BattleEvent[] = []
   const corpses = createCorpses(
     {
@@ -855,7 +855,78 @@ test('the boots are a land death’s alone', { tag: '@nodata' }, () => {
     (event) => events.push(event)
   )
   corpses.claim(pigAt(0, 0, 0), DeathKind.Gibbed, false)
-  expect(remainsOf(events).boots, 'an overkill, kind 3').toBe(false)
+  expect(remainsOf(events).boots, 'an overkill, kind 3').toBeNull()
+})
+
+/** A land death of `pig` over `query`, played out, with the crates it hands
+ * out recorded beside its events. */
+const landDeath = (query: TerrainQuery, pig: Pig): { events: BattleEvent[]; crates: Point[] } => {
+  const anim = stubAnim()
+  const events: BattleEvent[] = []
+  const crates: Point[] = []
+  const corpses = createCorpses(
+    {
+      anim,
+      query,
+      tumbling: () => false,
+      still: () => {},
+      cleared: () => true,
+      roll: () => 0,
+      sideOf: () => 0,
+      poisoned: () => false,
+      blast: () => {},
+      handOut: (_skill, _amount, at) => crates.push(at),
+      runScript: () => {}
+    },
+    (event) => events.push(event)
+  )
+  corpses.claim(pig, null, false)
+  for (let step = 0; step < QUIET_STEPS && anim.played.length === 0; step++) corpses.update(STEP_SECONDS)
+  anim.busy = false
+  corpses.update(STEP_SECONDS)
+  return { events, crates }
+}
+
+/** A pig carrying one slot it took in the battle, which a land death spills. */
+const carrierAt = (x: number, y: number, z: number): Pig => {
+  const pig = pigAt(x, y, z)
+  pig.carrying = [{ skill: 19, amount: 3, gained: true }]
+  return pig
+}
+
+test('R1 a land death on or past ±0x3000 leaves no boots and no crates; just inside, both', { tag: '@nodata' }, () => {
+  // exe: damage/remains.md, 0x468362..0x4683DD — the body's whole x and z must
+  // lie strictly inside ±0x3000, or the whole kind-0 block, the crates and the
+  // boots, is jumped over to 0x468837.
+  const flat = terrain(() => 0)
+  const onLine = landDeath(flat, carrierAt(0x3000, 0, 0))
+  expect(remainsOf(onLine.events).death, 'still a land death').toBe(DeathKind.Land)
+  expect(remainsOf(onLine.events).boots, 'x = 0x3000').toBeNull()
+  expect(onLine.crates, 'x = 0x3000').toEqual([])
+  const zLine = landDeath(flat, carrierAt(0, 0, -0x3000))
+  expect(remainsOf(zLine.events).boots, 'z = −0x3000').toBeNull()
+  expect(zLine.crates, 'z = −0x3000').toEqual([])
+  const inside = landDeath(flat, carrierAt(0x2fff, 0, 0))
+  expect(remainsOf(inside.events).boots, 'x = 0x2FFF').toMatchObject({ x: 0x2fff, z: 0 })
+  expect(inside.crates, 'x = 0x2FFF').toHaveLength(1)
+  // The cut toward zero comes first (0x4AE390): 0x2FFF.9 is 0x2FFF, inside.
+  expect(remainsOf(landDeath(flat, carrierAt(0x2fff + 0.9, 0, 0)).events).boots, 'x = 0x2FFF.9').not.toBeNull()
+})
+
+test('R2 the boots stand on the collision ground under the body, raised by twice their half-height', { tag: '@nodata' }, () => {
+  // Ground 100 up (game space is Y-down, so its height is −100), and the body
+  // dying 200 above it.
+  const ground = terrain(() => 100)
+  expect(ground.height(1000.7, -500.2), 'the fixture’s ground').toBe(-100)
+  const { events } = landDeath(ground, pigAt(1000.7, -300, -500.2))
+  // exe: damage/remains.md, 0x46861D — `Map::SampleHeight` at the body's whole
+  // x and z (0x4AE390 at 0x4685FD, 0x468611), not the body's y; then
+  // 0x46864E..0x4686AA — the new body's y += 2 × [shape+0x24], the half-height
+  // 32 of MakeCollider(0, 0x80, 0x40, 0x40) (0x48D2F6, 0x4AA942..0x4AA990):
+  // 64 exe units over the ground.
+  expect(remainsOf(events).boots).toEqual({ x: 1000, y: -100 - fromExeY(64), z: -500 })
+  // …and the body's own point is still where it was, for the bang (0x46824B).
+  expect(remainsOf(events).at).toEqual({ x: 1000.7, y: -300, z: -500.2 })
 })
 
 test('R1 a crushed pig dies the swamp’s death at once, on any ground, and leaves no boots', { tag: '@nodata' }, () => {
@@ -905,7 +976,7 @@ test('R1 a crushed pig dies the swamp’s death at once, on any ground, and leav
   expect(streamers.at).toEqual(blasted.at)
   expect(streamers.at).toEqual({ x: 0, y: originY(0, pig.body), z: 0 })
   // exe: damage/remains.md, 0x468335 — kind 2 jumps over the boots and the crates.
-  expect(remainsOf(events).boots).toBe(false)
+  expect(remainsOf(events).boots).toBeNull()
   expect(pig.gone).toBe(true)
   expect(corpses.live()).toBe(0)
 })
@@ -951,7 +1022,7 @@ test('R1 a corpse still riding its blow, killed past the bound, comes apart at o
   // exe: damage/remains.md, 0x468A5F — the gib's own charge, half a whole body's
   // damage over twice its reach.
   expect(bang.charges).toEqual([DEATH_CHARGES[DeathKind.Gibbed]])
-  expect(remainsOf(events)).toMatchObject({ pig: pig.id, death: DeathKind.Gibbed, boots: false })
+  expect(remainsOf(events)).toMatchObject({ pig: pig.id, death: DeathKind.Gibbed, boots: null })
   expect(pig.gone).toBe(true)
   expect(corpses.live()).toBe(0)
   // …and its ride is over: nothing of it plays later.

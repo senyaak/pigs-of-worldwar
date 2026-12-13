@@ -14,8 +14,8 @@ import { PIG_HEADING_OFFSET } from '../../../lib/game/skeleton'
 import type { SpawnModel } from './mineArt'
 
 export interface RemainsArt {
-  /** Stand a pair on this spot — `at.y` is the dead pig's SOLES, `heading`
-   * the way it faced. */
+  /** Stand a pair at this point — the boots' own, their box's centre
+   * (lib/game/corpses.ts, `bootsAt`) — `heading` the way the pig faced. */
   leave(at: { x: number; y: number; z: number }, heading: number): void
   /** How many pairs stand on the map — what a spec counts. */
   standing(): number
@@ -24,12 +24,6 @@ export interface RemainsArt {
 
 export function createRemainsArt(root: THREE.Object3D, spawn: SpawnModel): RemainsArt {
   const standing: THREE.Mesh[] = []
-
-  /** How far the model's own origin sits above its underside, model units —
-   * measured off the geometry rather than written down, because the geometry
-   * is right here. Game space is Y-DOWN, so the underside is the GREATEST
-   * local y, the same reading `three/mineArt.ts` pins for `WE_APMIN`. */
-  let lift: number | null = null
 
   return {
     leave(at, heading) {
@@ -41,13 +35,10 @@ export function createRemainsArt(root: THREE.Object3D, spawn: SpawnModel): Remai
       // missing for three days.
       const mesh = spawn(REMAINS_MODEL)
       if (!mesh) return
-      if (lift === null) {
-        const geometry = mesh.geometry
-        if (!geometry.boundingBox) geometry.computeBoundingBox()
-        lift = geometry.boundingBox?.max.y ?? 0
-      }
+      // The model's origin on the boots' point, as every breakable the map
+      // places is drawn on its record's point (three/props.ts).
       mesh.scale.setScalar(MODEL_SCALE)
-      mesh.position.set(at.x, at.y - lift * MODEL_SCALE, at.z)
+      mesh.position.set(at.x, at.y, at.z)
       // Facing the way the pig fell, with the model's own forward axis
       // corrected the way every pig's is (lib/game/skeleton.ts).
       mesh.rotation.y = heading + PIG_HEADING_OFFSET

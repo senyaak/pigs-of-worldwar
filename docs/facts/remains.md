@@ -23,9 +23,28 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
 - `[exe]` **Only a land death leaves the BOOTS.** Every kind but 0 jumps over
   the block that makes them and the crates (0x468335 → 0x468837): a death in
   the water or the swamp, a crush and an overkill leave nothing on the spot.
-  `leavesBoots` (`lib/game/corpses.ts`) sets `boots` on the `remains`, and the
-  scene stands a pair up only then (`three/battle/listeners.ts`). Specs
-  `unit/corpses.spec.ts`, `e2e/002/swamp-streamers.spec.ts`.
+  `leavesBoots` (`lib/game/corpses.ts`) is the kind's test, and the scene
+  stands a pair up only on a `remains` whose `boots` is a point
+  (`three/battle/listeners.ts`). Specs `unit/corpses.spec.ts`,
+  `e2e/002/swamp-streamers.spec.ts`.
+- `[exe]` **Nothing is left outside the ±0x3000 box.** The body's x and z,
+  each cut to a whole number, must lie strictly inside ±0x3000, or the whole
+  kind-0 block, the boots and the crates alike, is jumped over (0x468362,
+  0x46838B, 0x4683B4, 0x4683DD; `damage/remains.md` § Kind 0 only). So a land
+  death at x = 0x3000 leaves nothing, and one at 0x2FFF leaves both.
+  `insideDropBox` (`lib/game/deathSpill.ts`), used by `spillOf` and
+  `bootsAt` (`lib/game/corpses.ts`). Spec `unit/corpses.spec.ts`, R1.
+- `[exe]` **The boots stand on the collision ground, not at the body.** They
+  go at the body's whole x and z (0x4685FD, 0x468611), at `Map::SampleHeight`
+  there (0x46861D), and the new body's y is raised by twice its box's
+  half-height (0x46864E..0x4686AA): the half-height is 32, from
+  `MakeCollider(0, 0x80, 0x40, 0x40)` (0x48D2F6, 0x4AA942..0x4AA990). So their
+  box's centre is 64 exe units over the ground and its underside 32 over it,
+  however high the body died. `bootsAt` (`lib/game/corpses.ts`) puts that
+  point on the `remains`, and `three/remains.ts` draws the BOOTS model's
+  origin on it, the way every placed breakable is drawn on its record's point
+  (`three/props.ts`). How the art sits on that origin is not read
+  (`damage/remains.md` § Still open). Spec `unit/corpses.spec.ts`, R2.
 - `[exe]` **A land death spills, as crates, the first four slots the pig
   filled in the battle.** In the same kind-0 block, with the body strictly
   inside ±0x3000 on x and z (0x468362..0x4683DD), the dispatcher makes a crate
