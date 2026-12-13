@@ -6,11 +6,14 @@
 //
 // Every number here is `objects/buildings.md` § The motor in the disasm repo:
 // the building's update 0x43F970, kinds 0 and 3 only (0x43F99D), its turn ramp
-// 0x43F9A6..0x43FBCD and its aim ramp 0x43FBD0..0x43FDAA.
+// 0x43F9A6..0x43FBCD and its aim ramp 0x43FBD0..0x43FDAA. R2, the jump a weapon
+// taken up makes the barrel, is `objects/barrels.md` § What moves the angle
+// (0x46927C, 0x469281) and § The motor's key the jumps raise.
 
 import { test, expect } from '@playwright/test'
 
 import { tiltBarrel, turnGun } from '../src/lib/game/battle/gun'
+import { advanceHands } from '../src/lib/game/battle/hands'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -18,9 +21,11 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { MotorAxis, createGunMotors } from '../src/lib/game/gunMotor'
 import type { GunMotors } from '../src/lib/game/gunMotor'
+import { HandRow } from '../src/lib/game/handRow'
 import { createIndoors } from '../src/lib/game/indoors'
 import type { Building } from '../src/lib/game/indoors'
 import { createLocomotion } from '../src/lib/game/locomotion'
+import { mountBarrel } from '../src/lib/game/mounts'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { createSights } from '../src/lib/game/sights'
 import { SKILL } from '../src/lib/game/skills'
@@ -248,5 +253,112 @@ test.describe('R1 the motor', () => {
     // exe: weapons/emplaced.md, 0x4401F8..0x440200 — record +0x15 nought: the angle
     // levelled and no bit raised.
     expect(one.heard).toEqual([])
+  })
+})
+
+/** Every system the hands step that R2 does not watch: each of its methods
+ * answers null — nothing running, nothing settled, nothing firing. */
+const idle = new Proxy({}, { get: () => () => null })
+
+/** One exe frame of the battle's hands for the gunner holding `holding`, its
+ * aim keys pushing `push`: the real `advanceHands` (where a change of hand
+ * readies the barrel), then `tiltBarrel`, then the building's update. */
+const handsFrame = (one: Scene, holding: Pig['holding'], push = 0): void => {
+  const core = Object.assign(one.core, {
+    anim: idle,
+    swings: idle,
+    heals: idle,
+    pockets: idle,
+    hides: idle,
+    sacrifice: idle,
+    firstAid: idle,
+    shockwave: idle,
+    airStrike: idle,
+    attack: idle,
+    homingAim: idle,
+    grenades: idle,
+    shots: idle,
+    computerTurn: () => false,
+    clips: []
+  })
+  core.state.handRow = HandRow.Blade
+  core.state.readying = 0
+  one.gunner.holding = holding
+  one.sights.push(push)
+  advanceHands(core, one.gunner, FRAME_SECONDS, 0, mountBarrel(one.gun.mount, one.gun.kind))
+  tiltBarrel(core, one.gunner)
+  one.motors.update(FRAME_SECONDS)
+}
+
+/** The aim motor's last word: its volume and pitch, or null once stopped. */
+const aimLevel = (heard: readonly Motor[]): { volume: number; pitch: number } | null => {
+  const last = heard.filter((one) => one.axis === MotorAxis.Aim).at(-1)
+  if (last === undefined || !last.playing) return null
+  return { volume: last.volume, pitch: last.pitch }
+}
+
+test.describe('R2 the jump a weapon taken up makes', () => {
+  test('WHEN a BIG_GUN gunner takes up a shell THEN the barrel jumps and keys the motor for one frame: a silent loop the next frame stops', { tag: '@nodata' }, () => {
+    const one = scene()
+    handsFrame(one, null)
+    expect(one.heard, 'nothing in hand, nothing heard').toEqual([])
+    handsFrame(one, SKILL.LONG_RANGE_SHELL)
+    // exe: objects/barrels.md, 0x469281 — `Building::ChangeAim(0x200 − [+0xE2])`, the
+    // jump to 45° up; weapons/emplaced.md, 0x44025C — a positive change raises 0x10.
+    expect(one.gun.tilt, 'the barrel at 45° up').toBe(0x200)
+    // exe: objects/buildings.md, 0x43FCFB — the aim bits with nothing playing start
+    // EN_TANK at volume 0 and pitch 0x32.
+    expect(one.heard).toEqual([{ kind: 'gunMotor', gun: one.gun.id, axis: MotorAxis.Aim, playing: true, volume: 0, pitch: 0x32 }])
+    handsFrame(one, SKILL.LONG_RANGE_SHELL)
+    // exe: objects/buildings.md, 0x43F9C0..0x43F9F2 — released after a hold of 0 the
+    // fade counter is 25 − 0 = 25, and at 25 the loop is stopped (0x43FA10, 0x43FA1D).
+    expect(one.heard.at(-1)).toEqual({ kind: 'gunMotor', gun: one.gun.id, axis: MotorAxis.Aim, playing: false, volume: 0, pitch: 0x32 })
+    expect(one.heard.length, 'a start and a stop, nothing else').toBe(2)
+    expect(one.heard.some((event) => event.axis === MotorAxis.Turn)).toBe(false)
+  })
+
+  test('WHEN a PILLBOX gunner takes up 45 THEN the barrel stays level and nothing is keyed', { tag: '@nodata' }, () => {
+    const one = scene('PILLBOX')
+    // 45 HEAVY M-GUN, the pillbox's own (weapons/emplaced.md).
+    const heavyMGun = 45
+    handsFrame(one, null)
+    handsFrame(one, heavyMGun)
+    handsFrame(one, heavyMGun)
+    // exe: objects/barrels.md, 0x46927C — 45 and 46 jump to level, `ChangeAim(−[+0xE2])`;
+    // from level that hands 0, and ChangeAim returns at once on nought (0x4401D8).
+    expect(one.gun.tilt).toBe(0)
+    expect(one.heard).toEqual([])
+  })
+
+  test('WHEN the weapon is put away THEN the barrel levels and nothing is keyed', { tag: '@nodata' }, () => {
+    const one = scene()
+    handsFrame(one, SKILL.LONG_RANGE_SHELL)
+    for (let frame = 0; frame < 30; frame++) handsFrame(one, SKILL.LONG_RANGE_SHELL)
+    const before = one.heard.length
+    handsFrame(one, null)
+    // exe: objects/barrels.md § The motor's key the jumps raise — the acting pig's
+    // skill goes to 0 first (0x4944F0 at 0x469307), record 0 does not aim
+    // (0x4D7315), so the level at 0x46934E takes 0x440202: [+0xE2] = 0, no bit.
+    expect(one.gun.tilt).toBe(0)
+    expect(one.heard.length, 'the loop was already stopped; nothing new').toBe(before)
+  })
+
+  test('…and a shell taken up again while the aim loop fades lifts it for a frame', { tag: '@nodata' }, () => {
+    const one = scene()
+    handsFrame(one, SKILL.LONG_RANGE_SHELL)
+    // Aimed down for 30 frames: the aim keys held from the first, the loop at its top.
+    for (let frame = 0; frame < 30; frame++) handsFrame(one, SKILL.LONG_RANGE_SHELL, -1)
+    expect(aimLevel(one.heard)).toEqual({ volume: 100, pitch: 150 })
+    // Put away — silent — and 10 frames of fade: t = 9, volume 5 × 11, pitch 150 − 36.
+    for (let frame = 0; frame < 10; frame++) handsFrame(one, null)
+    expect(aimLevel(one.heard)).toEqual({ volume: 55, pitch: 114 })
+    handsFrame(one, SKILL.LONG_RANGE_SHELL)
+    // exe: objects/buildings.md, 0x43FAEF..0x43FB21 — the jump's key with the loop still
+    // sounding: held = 25 − min(9, 25) = 16, volume 5 × 16, pitch 0x32 + 4 × 16.
+    expect(aimLevel(one.heard)).toEqual({ volume: 80, pitch: 114 })
+    handsFrame(one, SKILL.LONG_RANGE_SHELL)
+    // exe: 0x43F9C0..0x43F9F2 — let go, the fade counter is 25 − 16 = 9 again.
+    expect(aimLevel(one.heard)).toEqual({ volume: 55, pitch: 114 })
+    expect(one.heard.filter((event) => event.playing && event.volume === 0).length, 'no second start').toBe(1)
   })
 })

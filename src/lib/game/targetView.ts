@@ -35,8 +35,10 @@
 
 import type { GroundAt, Spot } from './pressCamera'
 
-/** The double at 0x4BC710 the tables are filled with (0x44E131). */
-const TWO_PI_EXE = 6.2831852
+/** The double at 0x4BC710 the tables are filled with (0x44E131, multiplied
+ * in at 0x44E14B): 0x401921FB60000000, 2π rounded to a float and widened —
+ * a hair OVER 2π. */
+export const TWO_PI_EXE = 6.2831854820251465
 /** 4096 / 2π, 0x4BC720: radians to 4096ths in 0x44E8A0. */
 const TO_UNITS = 651.8986469044033
 
@@ -60,8 +62,9 @@ export const TARGET_ELEVATION = 50
 /** The distance spring's dead zone: an error of 5 or less moves nothing
  * (0x4A09EB). */
 export const SPRING_SLACK = 5
-/** The spring's share, the float 0x3EAA7EFA pushed at 0x4A2B73. */
-export const SPRING_SHARE = 0.33299997448921204
+/** The spring's share, the float 0x3EAA7EFA pushed at 0x4A2B73 — 0.333 as
+ * a float, a hair over 0.333. */
+export const SPRING_SHARE = 0.3330000042915344
 /** The climb's share, the double 0x4BD6C0 (0x4A2BB9). */
 export const CLIMB_SHARE = 0.166667
 /** The look-above's share and the settled slide's, the double 0x4BD6C8

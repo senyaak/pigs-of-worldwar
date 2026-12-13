@@ -1,8 +1,8 @@
 // THE MOUNT'S GUN: a BIG_GUN or a PILLBOX turned whole by the keys
 // (lib/game/gunTurn.ts), batting away the pigs it swings into and stopped by
 // anything else (lib/game/gunSweep.ts), and the barrel of whatever the acting
-// pig sits in tilted with its aim (lib/game/barrel.ts). Both raise the gun's
-// motor keys (lib/game/gunMotor.ts).
+// pig sits in tilted with its aim (lib/game/barrel.ts) or jumped by a weapon
+// taken up. All three raise the gun's motor keys (lib/game/gunMotor.ts).
 
 import { barrelOf, barrelTilt } from '../barrel'
 import { hullTurn } from '../drive'
@@ -11,6 +11,7 @@ import { MotorAxis } from '../gunMotor'
 import { gunTurnShare, gunTurnStep } from '../gunTurn'
 import { sweepTurn } from '../gunSweep'
 import type { Building } from '../indoors'
+import { weaponOf } from '../weapons'
 import { outOfPhysics } from './bodies'
 import type { BattleCore } from './core'
 
@@ -83,4 +84,37 @@ export const tiltBarrel = (core: BattleCore, acting: Pig): void => {
   if (!housing || !barrelOf(housing.mount, housing.kind)) return
   if (housing.mount === 'building' && core.sights.handed() !== 0) housing.motorKeys.add(MotorAxis.Aim)
   housing.tilt = barrelTilt(core.state.holding, core.sights.angle())
+}
+
+/**
+ * A weapon taken up or put away by the acting pig inside a building, `was`
+ * being what it held before — called where the hand changes, after the sights
+ * are rearmed and before `tiltBarrel` makes the jump.
+ *
+ * `Pig::ReadyWeapon` moves the barrel in one jump through `Building::ChangeAim`,
+ * handing it the ready angle less where the barrel stands (`objects/barrels.md`
+ * § What moves the angle: level for 45 and 46, 0x46927C; 45° up for anything
+ * else, 0x469281). ChangeAim raises the motor's aim key by the sign of what it
+ * is handed, and nothing for nought (`weapons/emplaced.md`, 0x4401D8,
+ * 0x440258..0x44026D) — one frame's key, so a silent loop the next frame
+ * stops, or a fading one lifted for a frame (lib/game/gunMotor.ts).
+ *
+ * Putting the weapon away levels the barrel and raises nothing: for the
+ * acting pig the skill is set to 0 first (0x4944F0 at 0x469307), whose record
+ * does not aim, so the level at 0x46934E takes ChangeAim's arm that zeroes the
+ * angle with no key (0x440202). A change of weapon puts the old one away
+ * before it takes the new one out (0x492A6E for a player, 0x49064F for the
+ * computer), so the new one jumps from level: a BIG_GUN's shell raises the key
+ * every time, the pillbox's 45 and 46 never.
+ */
+export const readyBarrel = (core: BattleCore, acting: Pig, was: Pig['holding']): void => {
+  const housing = core.indoors.inside(acting)
+  if (!housing || housing.mount !== 'building' || !barrelOf(housing.mount, housing.kind)) return
+  // The put-away: levelled, in silence — only a record that aims can have
+  // left it anywhere else.
+  if (weaponOf(was).aims) housing.tilt = 0
+  // The draw: only a record that aims jumps it (0x4691FF), by what it hands on.
+  const holding = core.state.holding
+  if (!weaponOf(holding).aims) return
+  if (barrelTilt(holding, core.sights.angle()) !== housing.tilt) housing.motorKeys.add(MotorAxis.Aim)
 }

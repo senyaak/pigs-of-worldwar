@@ -57,7 +57,7 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   (`objects/barrels.md` § The round, 0x43EB70 at 0x47B7D2). A vehicle's three
   arms take both the heading and the elevation from the barrel's matrix times
   (4096, 0, 0): the hull's 3×3, which its lean writes
-  ([vehicles.md](vehicles.md) § The hull leans with the ground), times the
+  ([vehicles/set-down-and-lean.md](vehicles/set-down-and-lean.md) § The hull leans with the ground), times the
   barrel's tilt (attach 0x43E7B0). The elevation is the arctangent of that
   line's height over its level part, the heading the level part's own. So a
   hull pitched nose-up by p fires a barrel at e at e + p along the hull; one
@@ -75,7 +75,7 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   3×3 times the row (0x43E7B0), and the tip is down the barrel's own matrix,
   the hull's 3×3 times the tilt (0x43EAF6), times (tip, 0, 0); both hand the
   3×3 to the multiply as it is stored (0x43E916, 0x43ED2C), not transposed
-  the way the drive's step does ([vehicles.md](vehicles.md) § How fast it
+  the way the drive's step does ([vehicles/drive.md](vehicles/drive.md) § How fast it
   drives). So the tip goes through the hull's whole rotation, yaw and lean,
   the same as the round's way out above (`lib/game/barrel.ts` `barrelTip`;
   the exe's whole-number cuts are not kept). A tank's tip is inside its own
@@ -127,10 +127,16 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   not nought, a blocked turn's included (0x4402DD..0x4402F2); the tilt's
   whenever the aim hands the building a change while the weapon in hand aims,
   held against a stop included (`Building::ChangeAim`, 0x440200,
-  0x440258..0x44026D). `lib/game/gunMotor.ts`, `lib/game/motorRamp.ts`.
-  Not built: the keys `Pig::ReadyWeapon` raises as it jumps the angle when a
-  weapon comes out or goes away inside (0x46927C, 0x469281), which start a
-  silent loop that stops the next frame, or lift a fading one for a frame.
+  0x440258..0x44026D). Taking a weapon up keys the tilt's loop for one frame
+  when the barrel jumps (`objects/barrels.md` § The motor's key the jumps
+  raise; 0x46927C, 0x469281, nothing for a jump of nought at 0x4401D8): a
+  silent loop the next frame stops, or a fading one lifted for a frame. A
+  BIG_GUN's shell jumps it from level to 45° up every time; the pillbox's 45
+  and 46 come up level and key nothing. Putting it away levels the barrel and
+  keys nothing, because the acting pig's skill is set to 0 first (0x4944F0 at
+  0x469307) and the level then takes the arm that raises no bit (0x440202).
+  `lib/game/gunMotor.ts`, `lib/game/motorRamp.ts`, `lib/game/battle/gun.ts`
+  (`readyBarrel`); spec `unit/gunMotor.spec.ts`.
   Heard without the fall-off and pan from the camera, like every battle sound
   but the ambience ([battle-sound.md](battle-sound.md), #711). Open: a gun
   gone while its loop sounds. Nothing in the building's class stops the loop

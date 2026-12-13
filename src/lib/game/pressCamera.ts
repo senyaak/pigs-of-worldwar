@@ -18,7 +18,9 @@
 // of the camera; the note's replay finds it at 1449 out and 764..772 up from
 // both weapon-in-hand views the press can start from (§ Where it settles).
 //
-// When the view holds is lib/game/pressView.ts; this is only WHERE.
+// When the view holds is lib/game/pressView.ts; this is only WHERE. The look
+// above the pig the old view leaves, which the same tail fades toward the
+// press view's none, is the common tail's and lives in lib/game/handLook.ts.
 //
 // Its own frame, so nothing here has to know which way a renderer's axes
 // run: x and z are the game's ground plane and **y is HEIGHT, up-positive**.
@@ -81,15 +83,6 @@ export const PRESS_STILL = 20
 export const PRESS_FLAT_SHARE = 1 / 6
 /** …and a fifth in height (−0.2 at 0x4BD6A0; 0x4A0CFD..0x4A0D67). */
 export const PRESS_RISE_SHARE = 1 / 5
-
-/**
- * The look above the pig the old view left: it eases toward none a third a
- * frame (the 0.333 at 0x4BD688, read at 0x4A0C60) and stops within 2 units
- * (0x4A0DC7..0x4A0DF1). `SetMode` set the press view's own to none
- * (0x49F794).
- */
-export const PRESS_LOOK_SHARE = 1 / 3
-export const PRESS_LOOK_STILL = 2 * UNIT
 
 /**
  * The distance the camera keeps from the pig: row 16's 1500, counted twice
@@ -187,8 +180,3 @@ export const pressEase = (camera: Spot, spot: Spot, frames: number): Spot => {
     z: camera.z + (spot.z - camera.z) * flat
   }
 }
-
-/** The old view's look above the pig after `frames` more of the fade: a
- * third a frame, and left where it is once it is within `PRESS_LOOK_STILL`. */
-export const pressLookFades = (tilt: number, frames: number): number =>
-  Math.abs(tilt) <= PRESS_LOOK_STILL ? tilt : tilt * (1 - PRESS_LOOK_SHARE) ** frames
