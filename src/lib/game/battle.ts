@@ -62,6 +62,7 @@ import type { BattleBus, Emit, PigId } from './events'
 import { chargeLanding } from './falling'
 import { crushWedged } from './crush'
 import type { Game, Pig } from './game'
+import type { ScoreboardTally } from './scoreboard'
 import type { Heals } from './healing'
 import type { Hides } from './hide'
 import type { Building, Indoors } from './indoors'
@@ -308,6 +309,10 @@ export interface Battle {
    * (lib/game/scoreboard.ts, 0x467E11) — what the debrief puts on its roster
    * slot (lib/game/roster.ts, `killsBySlot`). */
   kills(pig: Pig['id']): number
+  /** Everything the scoreboard keeps — kills, friends killed, best turn,
+   * damage dealt and the sides' scores — for the pages after a skirmish
+   * (lib/game/battleResults.ts). */
+  tally: ScoreboardTally
   /** Whether the stage is STILL — nothing in flight, nobody swimming for the
    * shore — the gate a death waits behind before it plays out
    * (lib/game/corpses.ts). */
@@ -665,6 +670,7 @@ export function createBattle(parts: BattleParts): Battle {
     stageStill: () => stageStill(core),
     view: () => viewOf(core),
     kills: (pig) => core.scoreboard.kills(pig),
+    tally: core.scoreboard,
     setIntent(walk, turn, walkKeys) {
       intent.walk = walk
       intent.turn = turn
