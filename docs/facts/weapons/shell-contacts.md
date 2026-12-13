@@ -91,8 +91,8 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
 - `[gap]` **A flame flies on past a laid mine.** The two flame throwers'
   flames (kinds 23, 45) end on a mine too (0x438429), but their body is a
   sphere of 64 (0x4322AE), which meets the mine's box by the box-against-sphere
-  test (`movement/collision-box.md` § Box and sphere, 0x404200); its face
-  routine 0x405C80 is unread: senyaak/pigs-disasm#324.
+  test (`movement/collision-box.md` § Box and sphere, 0x404200), read with its
+  face routine 0x405C80 by senyaak/pigs-disasm#324; the build is #632.
 - `[gap]` **A round meets only the mines still laid**, not one counting down
   after a trip: where a tripped mine's body (kinds 40, 41) sits after its
   birth at the tile is not read: senyaak/pigs-disasm#359.

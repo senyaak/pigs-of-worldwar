@@ -49,7 +49,7 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [campaign-leftovers.md](todo/campaign-leftovers.md) — what the 0A sessions left: AI pass 1, wound extras
 - [frontend-open-threads.md](todo/frontend-open-threads.md) — the campaign screens' loose threads
 - [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) — CONTROLLER SETUP's rest
-- [gas-family.md](todo/gas-family.md) — MADNESS's effects, FREEZE's edges, the AI and plumes
+- [gas-family.md](todo/gas-family.md) — MADNESS's effects, FREEZE's edges
 - [getting-inside.md](todo/getting-inside.md) — driving and EJECT
 - [objectives-machine.md](todo/objectives-machine.md) — how a drop point's crate is shown, what a made crate does not show yet
 - [projectile-mark-doused-lob.md](todo/projectile-mark-doused-lob.md) — a doused lob keeps its countdown, frozen, sinking with it for 24 steps
