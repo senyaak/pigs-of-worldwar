@@ -1,5 +1,6 @@
-// PHASE 002 (domain) — mode 4's look above its subject, and where the lob
-// view aims. lib/game/handLook.ts, three/chase.ts.
+// PHASE 002 (domain) — mode 4's look above its subject, where the lob view
+// aims, and how the press view fades the old look out (#578).
+// lib/game/handLook.ts, three/chase.ts.
 //
 // Every number is the disasm repo's: `weapons/fire/targeting-camera.md` item 5
 // (`[cam+0x7C]`, mode 4's 0xAC at 0x49FCED) and `weapons/fire/press-camera.md`
@@ -163,4 +164,44 @@ test('R2: a pig\'s lob is watched aimed at the pig itself, no look-ahead', { tag
   // …straight behind him, and the axis turned at him, not past or round him.
   expect(Math.atan2(out.x, out.z)).toBeCloseTo(0, 9)
   expect(lookOff(camera).round).toBeCloseTo(0, 9)
+})
+
+/** The press view's own look above the pig: none, the 0 every `SetMode`
+ * writes first (0x49F794), which mode 0x10's arm leaves standing. */
+const PRESS_LOOK = 0
+
+test('#578 R2: the press view fades mode 4\'s look a third a frame, truncated, and it rests 3 above the pig', { tag: '@nodata' }, () => {
+  // `SetMode(0x10)` puts mode 4's 0xAC in the tilt (0x49F78C..0x49F790); the
+  // tail steps it toward none by trunc(gap × 0.333) while the gap is over 2
+  // (0x4A0DC7..0x4A0DF1).
+  let look = restingLook(HAND_LOOK)
+  const seen: number[] = []
+  for (let frame = 0; frame < 20; frame++) {
+    look = easeLook(look, PRESS_LOOK, 1)
+    seen.push(look.tilt)
+  }
+  // measured: weapons/fire/press-camera.py, the tilt column of the replay from
+  // mode 4 — 115, 77, 52, 35, 24, 17, 12, 9, 7, 5, 4, 3, and 3 from then on.
+  expect(seen.slice(0, 12)).toEqual([115, 77, 52, 35, 24, 17, 12, 9, 7, 5, 4, 3])
+  // exe: 0x4A0DDD with 0x4A0DE6 — a gap of 3 is stepped, but trunc(3 × 0.333)
+  // is 0: the look stops at 3, not within 2.
+  expect(seen.slice(11)).toEqual(Array(9).fill(3))
+})
+
+test('#578 R2: on the rig, the press view\'s axis comes down off mode 4\'s look and rests 3 above the pig', { tag: '@nodata' }, () => {
+  const { camera, chase } = rig()
+  follow(chase, 'chase', null)
+  for (let frame = 0; frame < 40; frame++) follow(chase, 'lob', FRAME_SECONDS)
+  const press = (delta: number | null): void => chase.press({ x: 0, y: ORIGIN_Y, z: 0 }, 0, false, delta)
+  // exe: 0x49F78C..0x49F790 — the first frame starts from mode 4's 0xAC, not
+  // the 0xA9 in use, and steps it once: 172 − trunc(172 × 0.333) = 115.
+  press(FRAME_SECONDS)
+  expect(lookOff(camera).above).toBeCloseTo(lookRadians(115), 9)
+  // exe: 0x4A0DDD, 0x4A0DE6 — at rest 3 above the pig, 0.26°.
+  for (let frame = 0; frame < 40; frame++) press(FRAME_SECONDS)
+  expect(lookOff(camera).above).toBeCloseTo(lookRadians(3), 9)
+  // A press view with nothing to glide from has no old look: on the pig.
+  const fresh = rig()
+  fresh.chase.press({ x: 0, y: ORIGIN_Y, z: 0 }, 0, false, null)
+  expect(lookOff(fresh.camera).above).toBeCloseTo(0, 9)
 })
