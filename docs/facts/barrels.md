@@ -127,10 +127,16 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   not nought, a blocked turn's included (0x4402DD..0x4402F2); the tilt's
   whenever the aim hands the building a change while the weapon in hand aims,
   held against a stop included (`Building::ChangeAim`, 0x440200,
-  0x440258..0x44026D). `lib/game/gunMotor.ts`, `lib/game/motorRamp.ts`.
-  Not built: the keys `Pig::ReadyWeapon` raises as it jumps the angle when a
-  weapon comes out or goes away inside (0x46927C, 0x469281), which start a
-  silent loop that stops the next frame, or lift a fading one for a frame.
+  0x440258..0x44026D). Taking a weapon up keys the tilt's loop for one frame
+  when the barrel jumps (`objects/barrels.md` § The motor's key the jumps
+  raise; 0x46927C, 0x469281, nothing for a jump of nought at 0x4401D8): a
+  silent loop the next frame stops, or a fading one lifted for a frame. A
+  BIG_GUN's shell jumps it from level to 45° up every time; the pillbox's 45
+  and 46 come up level and key nothing. Putting it away levels the barrel and
+  keys nothing, because the acting pig's skill is set to 0 first (0x4944F0 at
+  0x469307) and the level then takes the arm that raises no bit (0x440202).
+  `lib/game/gunMotor.ts`, `lib/game/motorRamp.ts`, `lib/game/battle/gun.ts`
+  (`readyBarrel`); spec `unit/gunMotor.spec.ts`.
   Heard without the fall-off and pan from the camera, like every battle sound
   but the ambience ([battle-sound.md](battle-sound.md), #711). Open: a gun
   gone while its loop sounds. Nothing in the building's class stops the loop
