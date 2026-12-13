@@ -50,26 +50,35 @@ const menu = (
  * and it stops short of the plate, which starts at y 252 of a 716 canvas.
  */
 const TITLE_HEIGHT = 30
-const greenPixels = (page: Page): Promise<number> =>
+const greenPixels = (page: Page): Promise<number> => titleInk(page).then((ink) => ink.pixels)
+
+/**
+ * The title's green in its own box: how many pixels, and how many ROWS of
+ * the 640×480 layout they span from the first to the last.
+ */
+const titleInk = (page: Page): Promise<{ pixels: number; rows: number }> =>
   page.evaluate(
     ({ authored, panel, title, height }) => {
       const canvas = document.getElementById('battle-hud') as HTMLCanvasElement | null
       const context = canvas?.getContext('2d')
-      if (!canvas || !context) return -1
+      if (!canvas || !context) return { pixels: -1, rows: -1 }
       const scale = canvas.height / authored
+      const width = Math.ceil(panel.halfWidth * 2 * scale)
       const left = Math.floor(canvas.width / 2 - panel.halfWidth * scale)
       const top = Math.floor(title * scale)
-      const pixels = context.getImageData(
-        left,
-        top,
-        Math.ceil(panel.halfWidth * 2 * scale),
-        Math.ceil(height * scale)
-      ).data
+      const pixels = context.getImageData(left, top, width, Math.ceil(height * scale)).data
       let green = 0
+      let first = -1
+      let last = -1
       for (let i = 0; i < pixels.length; i += 4) {
-        if (pixels[i] < 40 && pixels[i + 1] > 100 && pixels[i + 2] < 40 && pixels[i + 3] > 200) green++
+        if (pixels[i] < 40 && pixels[i + 1] > 100 && pixels[i + 2] < 40 && pixels[i + 3] > 200) {
+          green++
+          const row = Math.floor(i / 4 / width)
+          if (first < 0) first = row
+          last = row
+        }
       }
-      return green
+      return { pixels: green, rows: first < 0 ? 0 : (last - first + 1) / scale }
     },
     {
       authored: AUTHORED_HEIGHT,
@@ -129,6 +138,27 @@ test('escape freezes the mission, and nothing in it moves', async ({ app }) => {
   await release(page, 'walkForward')
   const after = await debugState(page)
   expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(1)
+  expect(app.errors()).toEqual([])
+})
+
+test('the menu is printed in SMALL, twice its height', async ({ app }) => {
+  const { page } = app
+  await openBattle(page)
+  await tap(page, 'pause')
+  await expect
+    .poll(() => greenPixels(page), { message: 'the pause menu is not painted' })
+    .toBeGreaterThan(20)
+  const { rows } = await titleInk(page)
+  console.log(`[measure] the title's ink spans ${rows} rows`)
+  // exe: frontend/escape-and-pause.md, 0x45A9B0 — every line goes through
+  // [0x51BA54], FETEXT\small (SMALL.tab: twelve tall), never the big
+  // [0x51BA58]; text/notes.md, afDrawText dll 0x1000DFB6 — in a mission each
+  // glyph is drawn twice its height, so a line stands 2 × 12 = 24. More than
+  // sixteen rows is past the whole of CHARS2 (sixteen tall, the frontend's,
+  // which this menu wore before) and past SMALL unstretched.
+  expect(rows).toBeGreaterThan(16)
+  expect(rows).toBeLessThanOrEqual(24)
+  await tap(page, 'pause')
   expect(app.errors()).toEqual([])
 })
 
