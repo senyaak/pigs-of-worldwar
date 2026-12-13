@@ -229,7 +229,7 @@
   (`parachute/drop-heights.md`, 0x467016..0x46701B; 0x46789E for an
   arrival), and the engine adds them to the landscape's height. A marker on a
   deck higher than the lift, MEDIX's 26, starts its pig under the deck, and it
-  comes down on the ground beneath. #1249.
+  comes down on the ground beneath. #1248.
 - `[gap]` **Which objects a canopy lands on is not told apart**: a side or a
   moving body losing the canopy, a pig landed on and the crates passed through
   are senyaak/pigs-of-worldwar#659 (`parachute/object-landing.md`).
