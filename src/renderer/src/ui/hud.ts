@@ -265,9 +265,9 @@ export function createHud(canvas: HTMLCanvasElement): Hud {
       // on it that moves because the WORLD moves is handed a delta of zero: the
       // bar stops scrolling, the plates stop fading.
       //
-      // Nothing on the map needs the real one: its size never changes (play's
-      // ruling, `lib/game/scanner.ts`) and its entrance is twenty frames long
-      // and over before a pause can happen.
+      // The MAP is handed the real one: the pause still draws a picture every
+      // step, and the scanner's shrink ramps a step a picture, so it plays
+      // under the pause menu (`scanner/board.md` § The ease).
       const delta = state.paused ? 0 : state.delta
 
       // The bar runs on its own clock and its own art, so it neither waits
@@ -307,15 +307,19 @@ export function createHud(canvas: HTMLCanvasElement): Hud {
 
       // THE MAP, after the gauge and before anything modal — which is the
       // exe's own order round the HUD frame (0x4578D2 the gauge, 0x4578D9
-      // the map). It shrinks while a shot is charging, and `charge` is
-      // exactly the condition the original ties that to: the skill's record
-      // says it has a gauge, and the same branch turns both on (0x493CBD).
+      // the map). It shrinks while the gauge is up, and `charge` is exactly
+      // what the gauge is drawn on: the skill's record says it has a gauge,
+      // and the same branch turns both on (0x493CBD / 0x493CC9). It shrinks
+      // too while the camera is mode 7, which the PAUSE enters (0x49205F →
+      // 0x49FBF0) — the scene flies it on the same `paused` (three/battle.ts).
       context.save()
       context.scale(scale, scale)
       battleMap.draw(context, viewWidth, AUTHORED_HEIGHT, {
-        delta,
+        delta: state.delta,
         eye: state.eye,
         blips: state.blips,
+        gauge: state.charge !== null,
+        mapView: state.paused
       })
       context.restore()
 

@@ -171,7 +171,7 @@ test('the MELEE throws 45° UP along its bearing — the exe\'s own pitch', () =
   // column of its own.
   expect(flingSpeed(lobOf(19)!.force, 1)).toBeLessThan(flingSpeed(MINE_FORCE, 1))
   expect(flingSpeed(MINE_FORCE, 1)).toBeLessThan(flingSpeed(lobOf(37)!.force, 1))
-  // …and the falloff is the damage's own, so standing back saves the footing.
+  // …and it scales by the falloff it is handed, so standing back saves the footing.
   expect(flingSpeed(lobOf(19)!.force, 0.25)).toBeCloseTo(flingSpeed(lobOf(19)!.force, 1) / 4, 6)
   // A weapon with no force throws NOBODY: the gases and the medicine ball
   // carry a real zero in that column.
@@ -247,16 +247,16 @@ test('…and the pig NEXT to it is thrown too, away from the blast and less hard
     Math.hypot(other.vx, other.vz),
     4
   )
-  // …and by the share the damage took, which is what makes standing back worth
-  // doing: the one under it keeps the whole impulse.
-  const share = blastShare(apart, blastReach(1024))
-  expect(share).toBeLessThan(1)
-  // The impulse rides the row's FORCE through the SAME falloff the damage
-  // runs, so the far pig is thrown by the mine's own 3900 cut to its share.
-  // Under the flat-distance figure, because the falloff is measured in three
-  // dimensions from the blast to the body's own origin, which stands above the
-  // soles (lib/game/body.ts).
-  const flat = flingSpeed(MINE_FORCE, share)
+  // …and less hard the farther out, which is what makes standing back worth
+  // doing: the one under it keeps nearly the whole impulse.
+  // exe: weapons/fire/phantom-sweep.md, 0x40A500; weapons/fire/blast-push-projectile.md,
+  // 0x40A726..0x40A7D5 — the row's FORCE falls off from the burst itself,
+  // 1 − 3d/4R over the mine's radius 1024, with no core. Under the
+  // flat-distance figure, because the distance is measured in three dimensions
+  // from the blast to the body's own origin, which stands above the soles
+  // (lib/game/body.ts).
+  const share = 1 - (3 * apart) / (4 * 1024)
+  const flat = fromExeSpeed((MINE_FORCE / 30) * share)
   const got = Math.hypot(other.vx, other.vy, other.vz)
   // Within a normalisation's float dust: `hurlVelocity` scales a unit line.
   expect(got).toBeLessThanOrEqual(flat + 1e-6)

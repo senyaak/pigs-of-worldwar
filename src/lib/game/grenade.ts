@@ -724,8 +724,9 @@ const LOBS: Record<number, Lob> = {
   38: { id: 440, kind: 52, speed: 50, fuse: 125, arming: 50, damage: 25600, blast: 2048, force: 6500, friction: 409 / FIXED, restitution: 409 / FIXED, contact: false, handDetonate: false, effect: 0x59 },
   /** The CLUSTER's bomblet, keyed by the `BOMBLET` pseudo-skill (0x100,
    * declared below the table — a literal key because the table comes first).
-   * Kind 33's own row: fifteen points over 1300, a 0.40/0.80 material. */
-  0x100: { id: 421, kind: 33, speed: 250, fuse: 150, arming: 3, damage: 1920, blast: 1300, force: 1300, friction: 1638 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, effect: 0x47 },
+   * Kind 33's own row (0x4C2558): fifteen points over 1024, thrown with
+   * 1300, a 0.40/0.80 material (`weapons/cluster.md` § The bomblet). */
+  0x100: { id: 421, kind: 33, speed: 250, fuse: 150, arming: 3, damage: 1920, blast: 1024, force: 1300, friction: 1638 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, effect: 0x47 },
   /** …and the MORTAR's sub-shell, `SUB_SHELL` (0x101), on kind **11**'s row:
    * twenty points over 1024, the same 0.0999 material as the shell that made
    * it, and ONE frame of arming under no fuse at all — so it goes off on
