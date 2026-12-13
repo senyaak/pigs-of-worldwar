@@ -20,7 +20,11 @@ import { holding, tap, warp } from '../controller'
 import { openBattle } from '../load'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { parsePog } from '../../src/lib/formats/pog'
+import { parsePtg } from '../../src/lib/formats/ptg'
 import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
+import { JETPACK_EFFECT_ID } from '../../src/lib/game/blast'
+import type { BattleEvent } from '../../src/lib/game/events'
+import { buildQuery } from '../../src/lib/game/engine'
 import { Game } from '../../src/lib/game/game'
 import { createJetpack } from '../../src/lib/game/jetpack'
 import type { PackState } from '../../src/lib/game/jetpack'
@@ -34,12 +38,16 @@ const AIM_45 = 512
 /**
  * ESTU's west edge, facing south-east: measured (`_tmp/measure/douse-spot.ts`,
  * the engine's own jetpack over the map's own ground and boxes), the ride
- * comes down plunging into the estuary near (1649, −4721) — a douse. (The
- * map's edge is no good: the ride holds to the box there, 0x436412..0x436498,
- * and the app's world meets something on that line the measurement does not
- * carry: senyaak/pigs-of-worldwar#616.)
+ * comes down plunging into the estuary near (1649, −4721) — a douse.
  */
 const FROM = { x: -11264, z: 8192, heading: (3 / 4) * Math.PI }
+/**
+ * ESTU's west edge again, facing −z: the ride runs straight down x = −11264,
+ * held to the box's south side (0x436412..0x436498), and comes down on it at
+ * z = −12288 — on a tile of type 4 with the water bit whose art is DRY there,
+ * so the exe lands it (senyaak/pigs-of-worldwar#616).
+ */
+const CLAMP = { x: -11264, z: -8192, heading: Math.PI }
 
 type Spot = { x: number; y: number; z: number }
 type Part = 'worn' | 'exhaust' | 'pack'
@@ -56,6 +64,7 @@ interface Debug {
   paintJetpack(part: Part, live: boolean): void
   lensFrom(eye: Spot, at: Spot): { view: number[]; projection: number[]; width: number; height: number }
   pixelsFrom(eye: Spot, at: Spot, spots: readonly (readonly [number, number])[]): [number, number, number][]
+  sounds(): string[]
 }
 
 const drawn = (page: Page): Promise<Drawn> =>
@@ -63,6 +72,9 @@ const drawn = (page: Page): Promise<Drawn> =>
 
 const pack = (page: Page): Promise<PackState | null> =>
   page.evaluate(() => (window as unknown as { pow: { debug: Debug } }).pow.debug.jetpack())
+
+const sounds = (page: Page): Promise<string[]> =>
+  page.evaluate(() => (window as unknown as { pow: { debug: Debug } }).pow.debug.sounds())
 
 const give = (page: Page, skill: number): Promise<boolean> =>
   page.evaluate((s) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(s), skill)
@@ -121,16 +133,24 @@ const withAndWithout = (page: Page, part: Part, at: Spot, radius: number): Promi
     { part, at, radius }
   )
 
-test('from ESTU’s west edge the engine’s own ride comes down in the estuary and is doused', () => {
-  const maps = path.join(GAME_DIR, 'Maps')
-  const query = new TerrainQuery(parsePmg(readFileSync(path.join(maps, 'ESTU.PMG'))))
-  const field = new ObstacleField(parsePog(readFileSync(path.join(maps, 'ESTU.POG'))))
-  expect(query.isWater(FROM.x, FROM.z), 'the take-off is on dry ground').toBe(false)
-  const game = new Game({ players: [{ name: 'A', pigNames: ['pilot'] }], spawns: [{ x: FROM.x, z: FROM.z, heading: FROM.heading, pigClass: 4 }] })
+const MAPS = path.join(GAME_DIR, 'Maps')
+const estuTiles = () => parsePmg(readFileSync(path.join(MAPS, 'ESTU.PMG')))
+
+/** ESTU's ground as the engine builds it: the tiles AND the art, whose texels
+ * are the water test's verdict (lib/game/engine.ts `buildQuery`). */
+const estu = (): TerrainQuery => buildQuery(estuTiles(), parsePtg(readFileSync(path.join(MAPS, 'ESTU.PTG'))))
+
+/** The headless ride: the engine's own jetpack over the map's own ground and
+ * boxes, the pilot alone on it. Every event it says, in order. */
+const ride = (from: { x: number; z: number; heading: number }): BattleEvent[] => {
+  const query = estu()
+  const field = new ObstacleField(parsePog(readFileSync(path.join(MAPS, 'ESTU.POG'))))
+  expect(query.isWater(from.x, from.z), 'the take-off is on dry ground').toBe(false)
+  const game = new Game({ players: [{ name: 'A', pigNames: ['pilot'] }], spawns: [{ x: from.x, z: from.z, heading: from.heading, pigClass: 4 }] })
   const pig = game.players[0].pigs[0]
-  pig.position = { x: FROM.x, y: restingY(query, FROM.x, FROM.z), z: FROM.z }
-  pig.heading = FROM.heading
-  const kinds: string[] = []
+  pig.position = { x: from.x, y: restingY(query, from.x, from.z), z: from.z }
+  pig.heading = from.heading
+  const heard: BattleEvent[] = []
   const jetpack = createJetpack(
     {
       pigs: () => [pig],
@@ -143,12 +163,40 @@ test('from ESTU’s west edge the engine’s own ride comes down in the estuary 
       obstacles: field,
       crates: { touching: () => null, touched: () => {} }
     },
-    (event) => kinds.push(event.kind)
+    (event) => heard.push(event)
   )
   expect(jetpack.begin(pig, AIM_45)).toBe(true)
-  for (let k = 0; k < 400 && !kinds.includes('doused') && !kinds.includes('blasted'); k++) jetpack.update(FRAME_SECONDS)
+  const over = (): boolean => heard.some((event) => event.kind === 'doused' || event.kind === 'blasted')
+  for (let k = 0; k < 400 && !over(); k++) jetpack.update(FRAME_SECONDS)
+  return heard
+}
+
+test('from ESTU’s west edge the engine’s own ride comes down in the estuary and is doused', () => {
+  const kinds = ride(FROM).map((event) => event.kind)
   expect(kinds, 'the douse, 0x437CCE').toContain('doused')
   expect(kinds).not.toContain('blasted')
+})
+
+test('ridden to ESTU’s south clamp line, the headless pack bursts there, as the app’s does', () => {
+  // Why: the tile under the clamp line passes the type gate and carries the
+  // water bit, but its art is dry there, so IsInWater says no and the contact
+  // takes the land path. exe: weapons/fire/water-arm-types.md, 0x437BED (type
+  // 4) and 0x437C74..0x437C7E (IsInWater not wet → 0x437F1D); water/mask.md,
+  // 0x4A6FA0 and dll 0x10010210 (the bit a prefilter, the art the verdict).
+  const query = estu()
+  expect(query.tileType(CLAMP.x, -12288), 'the type gate passes').toBe(4)
+  // The tiles alone, with no art to ask: the water bit decides, and it is set.
+  expect(new TerrainQuery(estuTiles()).isWater(CLAMP.x, -12288), 'the water bit is set').toBe(true)
+  expect(query.isWater(CLAMP.x, -12288), 'the art is dry there').toBe(false)
+  const heard = ride(CLAMP)
+  expect(heard.map((event) => event.kind), 'no douse: the ground there is not water to the exe').not.toContain('doused')
+  const burst = heard.find((event) => event.kind === 'blasted')
+  if (burst === undefined || burst.kind !== 'blasted') throw new Error('the pack never burst')
+  // exe: weapons/jetpack.md, 0x434E48 — the landing's burst, effect 0x52.
+  expect(burst.effect).toBe(JETPACK_EFFECT_ID)
+  // exe: weapons/jetpack.md, 0x436412..0x436498 — held to the ±12288 box.
+  expect(burst.at.x).toBeCloseTo(CLAMP.x, 6)
+  expect(burst.at.z).toBe(-12288)
 })
 
 test('a pack ridden into the water is not drawn while it sinks, and its dark smoke is', async ({ app }) => {
@@ -189,5 +237,39 @@ test('a pack ridden into the water is not drawn while it sinks, and its dark smo
   // exe: 0x435FF0, 0x48A607 — the pack gone, 0x22 parks and its last smoke
   // ages out in twenty frames (0x48A780..0x48A791).
   await expect.poll(async () => (await drawn(page)).exhaust, { message: 'the smoke fades out', timeout: 10_000 }).toBeNull()
+  expect(app.errors()).toEqual([])
+})
+
+test('ridden to ESTU’s south clamp line in the app, the pack bursts there and is not doused', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  await openBattle(page, 'ESTU')
+  await warp(page, CLAMP.x, CLAMP.z, CLAMP.heading)
+  expect(await give(page, JETPACK)).toBe(true)
+  await expect.poll(() => holding(page)).toBe(JETPACK)
+  await tap(page, 'fire')
+  // Watched every 40 ms: a douse would hold the pack for 25 frames of
+  // sinking (0x437D34), a second, so it cannot slip between two reads.
+  const seen: { last: PackState | null; sank: boolean } = { last: null, sank: false }
+  await expect
+    .poll(
+      async () => {
+        const now = await pack(page)
+        if (now !== null) {
+          seen.last = now
+          if (now.sinking > 0) seen.sank = true
+        }
+        return seen.last !== null && now === null
+      },
+      { message: 'the pack came down', timeout: 20_000, intervals: [40] }
+    )
+    .toBe(true)
+  const last = seen.last
+  if (last === null) throw new Error('the pack was never seen')
+  expect(seen.sank, 'no douse: the art under the clamp line is dry (0x437C74 → 0x437F1D)').toBe(false)
+  // exe: weapons/jetpack.md, 0x436412..0x436498 — held to the ±12288 box.
+  expect(last.z).toBe(-12288)
+  // exe: weapons/jetpack.md, 0x434E66 — the landing's boom, sound 13 E_1000P.
+  expect(await sounds(page)).toContain('E_1000P')
   expect(app.errors()).toEqual([])
 })

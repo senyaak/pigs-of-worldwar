@@ -63,6 +63,14 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   takes (`lib/game/waterContact.ts`): slower than 150 or plunging, it is put
   out (`weapons/jetpack-doused.md`, 0x437C8C, 0x437C92). A pack coming down
   from its climb meets the water plunging.
+- `[exe]` **Water to the pack is water to a pig**: a tile of type 4 or 11, its
+  water bit, and art that is wet at the point (`weapons/fire/water-arm-types.md`,
+  0x437BED, 0x437C74 → `IsInWater` 0x4A6FA0, `water/mask.md`). Where the art
+  is dry the contact takes the land path and the pack bursts. On ESTU a ride
+  straight down x = −11264 to the box's south side comes down on such a tile
+  at z = −12288 and bursts there. A headless measurement builds its ground
+  with `buildQuery` (`lib/game/engine.ts`), tiles and art; the tiles alone let
+  the water bit decide, and douse it (#616).
 - `[exe]` **Doused, it does not burst**: the water sound and the splash on the
   surface (0x437CF3, 0x437D26), and the pilot lifted 180 and put into FLYING
   with no velocity (0x437D98, 0x437DDE), so it falls from rest from where the
