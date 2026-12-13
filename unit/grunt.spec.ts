@@ -2479,6 +2479,38 @@ test('#439 R3: farther with no wait, it sets the target aside, takes the head an
   expect(listedAt(brain)).toEqual([[Kind.Special, SKILL.TNT, 6000, 0]])
 })
 
+test('#662 R1: through the charge’s four seconds, 3072 or more from its goal, it stands every step and takes no new target', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x446010 — past 0xC00 (0x446265)
+  // with `[game+0x519]` up (0x44627B) the arm answers 0 (0x446285) instead
+  // of setting the target aside and re-thinking (0x446289..0x4462AD);
+  // turns/kept-turn.md § `[game+0x519]` — up from the plant to the turn's
+  // end, the wait's 400 hundredths (0x4945C9..0x4945F7): 100 steps of 40 ms.
+  // A second foe 6000 down +x, which the re-think would have taken.
+  const two = { ...LAYER, foes: [foe({ z: 3000 }), foe({ x: 6000, z: 0 })] }
+  const brain = layingBy(two)
+  for (const z of [3000 - 0xc00, 3000 - 9000]) {
+    const off = world({ ...two, at: { x: 0, z }, holding: SKILL.TNT, chargeWait: true })
+    for (let step = 0; step < 100; step++) {
+      expect(brain.decide(off), `at ${z}, step ${step}`).toEqual({ kind: 'watch' })
+      expect(brain.explain?.()?.rung).toBe('lay-stand')
+    }
+  }
+  // The plan kept: no think ran on the last step, where the wait down
+  // re-thinks and lists (#439 R3 above).
+  expect(listedAt(brain)).toEqual([])
+})
+
+test('#662 R2: through the charge’s four seconds, nearer than 3072 it steps back as the arm gives', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x446010 — the distance is compared
+  // before `[game+0x519]` is read (0x446260 before 0x44627B): under 0xC00 the
+  // step back 0x44A9E0(record, 1) (0x446267..0x44626C), the byte up or down.
+  const brain = layingBy()
+  for (const at of [LAID_AT, { x: 0, z: 3000 - 0xc00 + 1 }]) {
+    expect(brain.decide(world({ ...LAYER, at, holding: SKILL.TNT, chargeWait: true }))).toEqual({ kind: 'stepBack', turn: 0 })
+    expect(brain.explain?.()?.rung).toBe('lay-step-back')
+  }
+})
+
 // **#440: THE JETPACK, kind 0x2000's arm 0x446860** (lib/game/jetpackArm.ts).
 
 /** An empty BIG_GUN of 100 points 8192 up +z: the jetpack's spot. */

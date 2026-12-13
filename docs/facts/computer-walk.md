@@ -364,7 +364,9 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   Laid, under 3072 (0xC00) from the goal, measured in 3-D, it steps back,
   never testing its own tile (0x44624B..0x44626C); farther, while the
   charge's wait runs (`[game+0x519]`, from the plant to the turn's end,
-  `turns/kept-turn.md`) it stands (0x446275..0x446287); with none running it
+  `turns/kept-turn.md`) it stands (0x446275..0x446287), for the whole four
+  seconds; the distance is asked before the wait (0x446260 before 0x44627B),
+  so under 3072 it steps back with the wait running too; with none running it
   sets the target aside (`[ai+0x3C8]`), takes the head of the enemy list and
   thinks again with 0x2043 (0x446289..0x4462AD). `lib/game/chargeArm.ts`,
   its rung in `lib/game/grunt.ts`, `chargeWait` in
