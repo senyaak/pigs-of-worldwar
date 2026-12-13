@@ -47,7 +47,7 @@ const OWN_Z = new THREE.Vector3(0, 0, 1)
  * Where the fade draws in the transparent queue: every faded record's DEPTH
  * MASK first, then every faded record's art, after everything else that
  * blends — which is where the old single-pass ghosts already sat, their
- * record ids being far above the water sheet's 0 and the weather's 10.
+ * record ids being far above the weather's 10.
  */
 const FADE_MASK_ORDER = 10000
 const FADE_ART_ORDER = FADE_MASK_ORDER + 1

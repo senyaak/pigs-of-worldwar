@@ -603,8 +603,9 @@ export interface LocomotionState extends WedgeCount {
 /**
  * Where the feet rest at (x, z). On land, the ground. In water, the pig
  * FLOATS: the swim sink hangs off the water SURFACE (`TerrainQuery.surface`,
- * the exe's flattened render grid), not off the seabed — a dip in the
- * seabed must not drag a swimming pig down with it.
+ * the remake's per-region level), not off the seabed — a dip in the
+ * seabed must not drag a swimming pig down with it. The exe stands it on the
+ * bed instead: #793.
  */
 export const restingY = (query: TerrainQuery, x: number, z: number): number =>
   query.isWater(x, z) ? query.surface(x, z) + SWIM_SINK : query.height(x, z)

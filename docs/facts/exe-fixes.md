@@ -76,11 +76,22 @@ and a mistake in it stops it. The remake handles every defect the same way
 
 ## Defects built as the exe has them
 
+- **The water stays green after a swamp map.** The grid's colour byte is
+  written 0x1F only on a map with a tile of masked type 11 (dll 0x1000B3CB, its
+  one writer) and nothing clears it, the DLL living until the program ends:
+  every later map of the run draws green water (`water/drawing.md` § The swamp
+  is green). `enterMap` in `lib/game/waterGrid.ts`, the run kept in
+  `three/waterGrid.ts`; spec `unit/waterGrid.spec.ts` R4.
+- **The water grid is drawn on every map after a watery one.** `[0x1004D634]`
+  has one writer, which raises it on a map with art of kind 1 or 2
+  (dll 0x100027C1): every later map builds and draws the grid, hidden under
+  its ground where it has no water (`water/drawing.md` § The swamp is green).
+  The same `enterMap`; spec `unit/waterGrid.spec.ts` R4.
 - **A pig with no shore in reach takes its kind from the wrong tile.** The
   first test reads bit 5 of the tile at `(x & 0x3F) − ((z & 0x3F) << 6)`, the
   low six bits of the position, where the second reads the tile under the pig
-  through `((x − 0x4000) >> 9) & 0x3F` (0x473152..0x47317E against
-  0x4731B0..0x4731DB). So a pig stuck in open water dies the land death,
+  through `((x − 0x4000) >> 9) & 0x3F` (the first test 0x473170, in
+  0x473152..0x47317E, against 0x4731B0..0x4731DB). So a pig stuck in open water dies the land death,
   boots and crates included, unless that unrelated tile is water. Source:
   `damage/remains.md` § The drowning with no way out, `water/notes.md` § Out
   of the water; #548. Built as the exe has it: `noShoreKind` in
@@ -92,16 +103,27 @@ and a mistake in it stops it. The remake handles every defect the same way
   - The probe 0x447110 reads map tile (32,32) whatever it is asked. All
     three callers (0x4424B5, 0x442B72, 0x4479E0) hand it a tile index, which
     it converts again.
-  - On 22 of the 61 maps this gives lobs 20..22 and 27..32 +2100 and MADNESS
-    +350, whatever the target.
+  - That tile is water, lava, a wall or a mine on 20 of the 61 maps: ARTGUN,
+    BOOM, DBOWL, DEMO, DEMO2, DEVI, FJORDS, GENDESRT, HELL2, ICEFLOW, ISLAND,
+    KEEP, LAKE, LECPROD, LUNAR1, MEDIX, ROAD, SEPIA1, SUPLINE, TESTER (file
+    row 31, col 32; on BOOM and LECPROD until the map's mine on it goes off).
+    On those 20 this gives lobs 20..22 and 27..32 +2100 and MADNESS +350,
+    whatever the target.
   - From inside a building the shot arm moves a big gun's aim 512 against
-    the probe's ray (0x445AE7..0x445B4F). So on the 20 maps whose hazard
-    tile is the centre, a shell is aimed at the target's z − 512.
-  - Source: `ai/scorer.md`, `ai/inside.md` (senyaak/pigs-disasm#281, #304);
-    #441, #456. Built in the price of a shot: `centre` in
-    `lib/game/battle/machineFacts.ts`, read by `lib/game/shotPrice.ts`
-    ([computer-plan.md](computer-plan.md)). The aim's half, the shell one
-    tile off the target, is not built yet (senyaak/pigs-of-worldwar#905).
+    the probe's ray (0x445AE7..0x445B4F). So on those 20 maps a shell is
+    aimed at the target's z − 512.
+  - Kind 0x2000 prices the charges 35..38 off the head's probe too:
+    +1500 × (5 − step) when it finds (0x443769..0x44378E), so +7500 to each
+    charge on those 20 maps, whatever the target. A patch of the probe
+    changes their price as well.
+  - Source: `ai/scorer.md` § The probe 0x447110 reads the map's centre,
+    `ai/inside.md` item 8, `ai/scorer-kind-2000.md` § Case 1
+    (senyaak/pigs-disasm#229, #281, #304); #441, #456, #564. Built in the
+    price of a shot: `centre` in `lib/game/battle/machineFacts.ts`, read by
+    `lib/game/shotPrice.ts` ([computer-plan.md](computer-plan.md)), and in
+    the price of a charge: `CHARGE_PROBE` in `lib/game/specialPrice.ts`. The
+    aim's half, the shell one tile off the target, is not built yet
+    (senyaak/pigs-of-worldwar#905).
 - **The 50/57 spot search gives a big gun the crate's price.** A BIG_GUN
   found after a crate overwrites the crate's point but skips its own 4000
   (0x443D1F..0x443DA3), so the plan carries the crate's price aimed at the

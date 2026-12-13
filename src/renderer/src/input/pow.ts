@@ -308,6 +308,11 @@ export interface DebugHooks {
   shadows(): { of: string; x: number; y: number; z: number; side: number }[]
   /** Take every shadow off the picture, or put them back. */
   paintShadows(live: boolean): void
+  /** Whether this map built the water grid, and whether it is green — the
+   * library's memory of the run included (three/waterGrid.ts). */
+  water(): { drawn: boolean; green: boolean }
+  /** Take the water grid off the picture, or put it back. */
+  paintWater(live: boolean): void
   /** The tiles wearing the mine ground for the side whose turn it is — only a
    * nearby pig of the right class lights one (three/mineGround.ts). */
   mineGround(): { col: number; row: number }[]

@@ -271,8 +271,9 @@ export function createGrenadeArt(
             z: mesh.position.z
           })
         }
-        // Nothing special for a SINKING one: the water sheet is see-through, so
-        // it is simply visible under it (three/terrain.ts, `WATER_ALPHA`).
+        // Nothing special for a SINKING one: open water is a hole in the ground,
+        // so it is seen going down until it passes under the water grid
+        // (three/waterGrid.ts), which hides what lies deeper than it.
       }
       // The trail follows what is still up; anything gone stops laying and its
       // last few fade out on their own. Keyed by the lob itself, and laid at the
