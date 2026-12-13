@@ -50,8 +50,8 @@
   `e2e/002/dead-pig-walk.spec.ts`, on ESTU. While the clip plays nobody walks
   (the battle watches the dying pig), so the spec walks across a finished
   death. The BOOTS a land death leaves are a prop with a box of their own in
-  the exe (`damage/remains.md` § The boots' body), which this engine does not
-  keep yet ([#591](https://github.com/senyaak/pigs-of-worldwar/issues/591)).
+  the exe (`damage/remains.md` § The boots' body); this engine keeps them as a
+  breakable without a box, which no walker meets ([remains.md](remains.md)).
 
 - `[exe]` **Landing on blocked ground answers to the full arrival speed.**
   Under 50 exe units a frame the pig is thrown out on the landing frame; at 50 or

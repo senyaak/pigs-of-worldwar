@@ -27,7 +27,7 @@ import { createPathObject } from './pathSearch'
 import { boundsFor } from './walkPatch'
 import type { PathObject } from './pathSearch'
 import type { SearchClock } from './searchClock'
-import { PIG_CORNER, decoyMarks, gridMarks, searchRings } from './searchMarks'
+import { PIG_CORNER, builtMarks, gridMarks, searchRings } from './searchMarks'
 import type { PathField } from './pathField'
 
 /**
@@ -87,7 +87,8 @@ export function liveFlags(
 /**
  * **The computer's path object, built round the acting pig** (0x461A40,
  * `ai/path-search.md` § Building it): the records still on the map, where
- * they now stand, the floors and roofs knocked loose and HIDE's decoys; the
+ * they now stand, the floors and roofs knocked loose, HIDE's decoys and the
+ * boots standing when it is built (any left after it are not on it); the
  * map's tile flags with the mines as they now are; the pig's rank, the player
  * count and the vehicle it sits in. Every other pig drawn is ringed for the
  * length of each search (`facts.pathField.pigs`, lib/game/pathField.ts).
@@ -114,7 +115,7 @@ export function pathObjectFor(ground: AiGround, facts: AiFacts, clock: SearchClo
   const field = facts.pathField
   const grid = buildGrid(
     liveFlags(cellsOf(ground.query).flags, field.mines),
-    [...gridMarks(objects, new Set(field.loose)), ...decoyMarks(field.decoys)],
+    [...gridMarks(objects, new Set(field.loose)), ...builtMarks(field.decoys), ...builtMarks(field.built)],
     {
       ...start,
       y: exeBodyY(me.y),
