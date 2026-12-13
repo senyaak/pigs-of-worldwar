@@ -16,7 +16,9 @@ import { createMines } from '../src/lib/game/mines'
 import { drawn, loose, pathFieldOf } from '../src/lib/game/pathField'
 import { takeDamage } from '../src/lib/game/pieceDamage'
 import { NO_POSE } from '../src/lib/game/pose'
-import { targetsOf } from '../src/lib/game/targets'
+import { bootsTarget, targetsOf } from '../src/lib/game/targets'
+import { builtMarks } from '../src/lib/game/searchMarks'
+import { GRID_OFFSET } from '../src/lib/game/searchGrid'
 import { terrain } from './fixture'
 
 /** Skill 35, the plain MINE (lib/game/mines.ts, `isMine`). */
@@ -75,7 +77,8 @@ test('R1: a pig is drawn alive and while dying; not once gone, hidden or inside'
 test('R1: a decoy is ringed at the box its kind is built with', { tag: '@nodata' }, () => {
   // exe: objects/breakable-box.md, the switch at 0x48D2CB (bytes 0x48D638,
   // arms 0x48D5B8) — the sides each decoy model's arm hands 0x4AA830.
-  expect([...BUILT_SIDES.keys()].sort()).toEqual([...DISGUISE_MODELS].sort())
+  // …and the boots', the one other piece the battle builds (0x468634, arm 0x48D2EA).
+  expect([...BUILT_SIDES.keys()].sort()).toEqual([...DISGUISE_MODELS, 'BOOTS'].sort())
   expect(builtHalves('CRATE4')).toEqual([128, 96]) // 0x48D307: 0x100, 0xC0, 0xC0
   expect(builtHalves('BUSH1')).toEqual([96, 96]) // 0x48D32F: 0xC0, 0x140, 0xC0
   expect(builtHalves('BUSH2')).toEqual([224, 224]) // 0x48D31B: 0x1C0 each
@@ -87,6 +90,34 @@ test('R1: a decoy is ringed at the box its kind is built with', { tag: '@nodata'
   expect(builtHalves('TREEW')).toEqual([128, 128]) // 0x48D390: 0x100, 0x380, 0x100
   expect(builtHalves('CACTUS')).toEqual([64, 64]) // 0x48D3A4: 0x80, 0x140, 0x80
   expect(builtHalves('CACT2')).toEqual([64, 32]) // 0x48D3B8: 0x80, 0xC0, 0x40
+})
+
+test('#591 R2: a dead pig\'s boots standing are on the field, a ring of 1.4 × 64', { tag: '@nodata' }, () => {
+  const [acting] = fivePigs()
+  const tree = record('TREEB', 1)
+  const field = pathFieldOf({
+    pigs: [acting],
+    acting,
+    away: () => false,
+    decoys: [],
+    mines: [],
+    objects: [tree],
+    targets: [...targetsOf([tree]), bootsTarget(2, { x: 3000.6, y: -40, z: -700.2 })]
+  })
+  // exe: ai/path-search.md § The other pigs — what a death leaves is no pig:
+  // the boots are a breakable of kind 1 (0x48D000(0x1D, ...) at 0x468634),
+  // marked when a grid is built; the map's own records are the grid's already.
+  expect(field.built).toEqual([{ model: 'BOOTS', x: 3000.6, z: -700.2 }])
+  // exe: objects/breakable-box.md, arm 0x48D2EA — pushes 0x40, 0x40, 0x80:
+  // a box 64 × 64 × 128, half-extents 32 in x and 64 in z.
+  expect(builtHalves('BOOTS')).toEqual([64, 32])
+  // exe: ai/path-search.md § What marks a cell — kind 1 goes to 0x461DE4
+  // (kind − 2 below 0, ja at 0x461D13): a ring of 1.4 × the larger half-extent
+  // in x and z, truncated (0x461E14..0x461E36), ⌊1.4 × 64⌋ = 89, on the
+  // boots' whole x and z.
+  expect(builtMarks(field.built)).toEqual([
+    { kind: 'ring', x: 3000 + GRID_OFFSET, z: -700 + GRID_OFFSET, radius: 89 }
+  ])
 })
 
 test('R2: a mine that goes off is a cleared bit; one bedded is a set one', { tag: '@nodata' }, () => {

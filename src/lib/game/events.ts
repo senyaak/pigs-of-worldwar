@@ -20,6 +20,7 @@ import type { Outcome, Refusal } from './actuator'
 import type { HitBy } from './face/hit'
 import type { GasCloud } from './gasCloud'
 import type { DeathKind } from './corpses'
+import type { Target } from './targets'
 import type { MotorAxis } from './gunMotor'
 import type { Building } from './indoors'
 
@@ -181,11 +182,13 @@ export type BattleEvent =
   /** …and its body is DONE: the corpse has blown up (or been overkilled away)
    * and, when `boots` is a point, a pair of boots is left there — a land
    * death's alone, inside ±0x3000, its box's centre over the collision ground
-   * (lib/game/corpses.ts, `bootsAt`). `at` is the body's soles, `heading` the
+   * (lib/game/corpses.ts, `bootsAt`) — a breakable prop with the id the battle
+   * gave it, which a `taken` of that id takes off the map again once it is
+   * broken (lib/game/targets.ts, `bootsTarget`). `at` is the body's soles, `heading` the
    * way the pig faced, which way the boots stand. `death` is the dispatcher's
    * kind, whose arm makes the noise (lib/game/corpses.ts, `DeathKind`). The
    * pig stops being drawn from here. */
-  | { kind: 'remains'; pig: PigId; at: Point; heading: number; boots: Point | null; death: DeathKind }
+  | { kind: 'remains'; pig: PigId; at: Point; heading: number; boots: ({ id: Target['id'] } & Point) | null; death: DeathKind }
   /** …and on the proving ground its body is BACK: a dummy on its feet at the
    * start of a turn (lib/game/provingDummies.ts). `at` is the soles, `heading`
    * the way it faces. The boots stay where they were left. */
