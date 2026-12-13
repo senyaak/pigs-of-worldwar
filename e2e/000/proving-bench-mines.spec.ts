@@ -10,10 +10,11 @@
 // - **Damage at the core and at the rim**: row +0x0C over 128, whole inside 512 units
 //   (weapons/fire/damage.md, 0x48CC33), and a dummy a unit inside the remake's rim and
 //   one past it.
-// - **The throw of the dummy**: row +0x08 over a pig's mass of 30
-//   (weapons/fire/phantom-sweep.md, 0x40A500), as a speed in exe units a frame. The
-//   mine destructors read the row by the projectile's kind (0x433CF4, 0x433D3F:
-//   +0x04, +0x08, +0x0C), so it is the row of what went off.
+// - **The throw of the dummy**: row +0x08 over a pig's mass of 30, falling off from
+//   the burst itself with no core (weapons/fire/phantom-sweep.md, 0x40A500;
+//   `throwAt`), as a speed in exe units a frame. The mine destructors read the row by
+//   the projectile's kind (0x433CF4, 0x433D3F: +0x04, +0x08, +0x0C), so it is the row
+//   of what went off.
 //
 // **A laid charge does not move, and this bench does not assert it**: the shot arms
 // make all three with a charge of 0 and a pitch of 0, so each is born with no speed
@@ -42,6 +43,7 @@ import { expect, test } from '@playwright/test'
 import { OFF_THE_LINE_Z, benchInstalled, inHand, openBench, pressFire, standAt, standOff, stepUntil } from '../bench'
 import type { Bench } from '../bench'
 import { GAME_DIR } from '../launch'
+import { originY } from '../../src/lib/game/body'
 import { FRAME_SECONDS, fromExeSpeed } from '../../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../../src/lib/game/engine'
 import type { BattleEvent } from '../../src/lib/game/events'
@@ -65,12 +67,21 @@ const TNT_RIM = 2048 + 85
 const CLEAR_OF_A_MINE = 1000
 const CLEAR_OF_TNT = 3000
 
+/** A blast's throw of a body whose centre is `d` from the burst, in exe units a frame:
+ * the force falls off from the burst itself, with no core, over a pig's mass of 30.
+ * exe: weapons/fire/phantom-sweep.md, 0x40A500; weapons/fire/blast-push-projectile.md,
+ * 0x40A726..0x40A7D5: M = F − 3·F·d / 4R, R the row's +0x04. */
+const throwAt = (force: number, radius: number, d: number): number =>
+  (force / 30) * (1 - (3 * d) / (4 * radius))
+
 /** A skill, as a pig holds it. */
 type Skill = NonNullable<Pig['holding']>
 type Kind = BattleEvent['kind']
 
 /** What a dummy went through. */
 interface Struck {
+  /** For each throw, how far the burst was from the body's centre as it was thrown. */
+  from: number[]
   /** Each blow's points off it, in order. */
   damage: number[]
   /** The speed of each throw, in exe units a frame. */
@@ -101,9 +112,24 @@ function framesFrom(bench: Bench, kind: Kind, what: string): number {
   return framesTo(bench, kind, what) + STEP_SECONDS / FRAME_SECONDS
 }
 
+/** For each throw of this dummy, how far the burst before it was from the body's
+ * centre as it was thrown. */
+function throwsFrom(heard: Bench['heard'], dummy: Pig): number[] {
+  const from: number[] = []
+  let last: Point | null = null
+  for (const event of heard) {
+    if (event.kind === 'blasted') last = event.at
+    if (event.kind !== 'flung' || event.pig !== dummy.id || last === null) continue
+    const centre = originY(event.at.y, dummy.body)
+    from.push(Math.hypot(event.at.x - last.x, centre - last.y, event.at.z - last.z))
+  }
+  return from
+}
+
 /** What the bus says this dummy went through. */
 function reportOn({ heard }: Bench, dummy: Pig): Struck {
   return {
+    from: throwsFrom(heard, dummy),
     damage: heard.flatMap((event) =>
       event.kind === 'damaged' && event.pig === dummy.id && event.blow === true ? [event.amount] : []
     ),
@@ -204,20 +230,21 @@ test('35 MINE refused: clicks in 25 frames, blows 25 frames after the turn, 20 p
   // (weapons/fire/damage.md, 0x48CC33).
   expect(line.target.damage).toEqual([20])
   expect(STOUT - line.target.health).toBe(20)
-  // DIFFERS, #213: the remake's throw keeps the damage's core, so this is the whole
-  // 3900 / 30. exe: weapons/mines.md, 0x4C2628: force 3900; weapons/fire/phantom-sweep.md,
-  // 0x40A500: 1 - 3d/4R with R 1024, so 117.3 from the 133.5 to the body's centre.
+  // exe: weapons/mines.md, 0x4C2628: force 3900; weapons/fire/phantom-sweep.md,
+  // 0x40A500: 1 - 3d/4R with R 1024 (`throwAt`), so 117.3 from the 133.5 to the body's
+  // centre, short of the whole 3900 / 30.
   expect(line.target.throws).toHaveLength(1)
-  expect(line.target.throws[0]).toBeCloseTo(3900 / 30, 3)
+  expect(line.target.throws[0]).toBeCloseTo(throwAt(3900, 1024, line.target.from[0]), 3)
+  expect(line.target.throws[0]).toBeLessThan(3900 / 30 - 5)
 
   // DIFFERS, #212: the remake's divisor is 1024 + 85 - 512, and it rounds. exe:
   // weapons/fire/blast-range-and-rim.md, 0x48CC46, 0x405710: a pig's term is 147, so
   // 659; 0x477C4A: the points are cut, so 6 at this distance.
   expect(line.inside.damage).toEqual([5])
-  // DIFFERS, #213: the same falloff as the core's. exe: weapons/fire/phantom-sweep.md,
-  // 0x40A500: 24.5 at this distance.
+  // exe: weapons/fire/phantom-sweep.md, 0x40A500: the same falloff from the burst,
+  // about 24.5 at this distance.
   expect(line.inside.throws).toHaveLength(1)
-  expect(line.inside.throws[0]).toBeCloseTo(32.7, 0)
+  expect(line.inside.throws[0]).toBeCloseTo(throwAt(3900, 1024, line.inside.from[0]), 3)
   // The remake's rim. exe: weapons/fire/phantom-sweep.md, 0x409EF0: a sphere of the row's
   // radius; weapons/fire/blast-range-and-rim.md, 0x405710: a pig is 85 across its axes.
   expect(line.outside.damage).toEqual([])
@@ -234,10 +261,10 @@ test('35 MINE trodden: it plants at the turn end, and a foot on its tile sets of
   // exe: weapons/mines.md, 0x4C267C: row 40's 2560 is 20 points.
   expect(line.target.damage).toEqual([20])
   expect(STOUT - line.target.health).toBe(20)
-  // DIFFERS, #213: the whole 3900 / 30. exe: weapons/mines.md, 0x4C2678: force 3900;
-  // weapons/fire/phantom-sweep.md, 0x40A500: 117.3 from the 133.5 to the body's centre.
+  // exe: weapons/mines.md, 0x4C2678: row 40's force 3900; weapons/fire/phantom-sweep.md,
+  // 0x40A500: 117.3 from the 133.5 to the body's centre.
   expect(line.target.throws).toHaveLength(1)
-  expect(line.target.throws[0]).toBeCloseTo(3900 / 30, 3)
+  expect(line.target.throws[0]).toBeCloseTo(throwAt(3900, 1024, line.target.from[0]), 3)
 
   // DIFFERS, #212: as the refused one. exe: weapons/fire/blast-range-and-rim.md,
   // 0x48CC46: 6 at this distance.
@@ -258,10 +285,10 @@ test('36 ANTI-PERSONNEL refused: the same clicks, 25 points where a trodden tile
   // sends 39 to 0x433D1F, which reads the row by kind.
   expect(line.target.damage).toEqual([25])
   expect(STOUT - line.target.health).toBe(25)
-  // DIFFERS, #213: the whole 3900 / 30. exe: weapons/mines.md, 0x4C2650: force 3900;
+  // exe: weapons/mines.md, 0x4C2650: row 39's force 3900, as row 38's;
   // weapons/fire/phantom-sweep.md, 0x40A500: 117.3 from the 133.5 to the body's centre.
   expect(line.target.throws).toHaveLength(1)
-  expect(line.target.throws[0]).toBeCloseTo(3900 / 30, 3)
+  expect(line.target.throws[0]).toBeCloseTo(throwAt(3900, 1024, line.target.from[0]), 3)
 
   // DIFFERS, #212: the remake's divisor is 1024 + 85 - 512, and it rounds. exe:
   // weapons/fire/blast-range-and-rim.md, 0x48CC46: 659, cut, so 8 at this distance.
@@ -270,7 +297,7 @@ test('36 ANTI-PERSONNEL refused: the same clicks, 25 points where a trodden tile
   expect(line.outside.throws).toEqual([])
 })
 
-test('36 ANTI-PERSONNEL trodden: its own flavour of tile, 20 points, and a softer throw in the exe (#226)', async () => {
+test('36 ANTI-PERSONNEL trodden: its own flavour of tile, 20 points, and a softer throw', async () => {
   const { fuse, line } = await trodden(AP_MINE)
   // exe: weapons/mines.md, 0x46C0E3: the flavour bit sets off row 41; its arming 0
   // (0x4C26AC), its fuse 12 (0x4C26B0), and `rand & 7` on top.
@@ -280,11 +307,12 @@ test('36 ANTI-PERSONNEL trodden: its own flavour of tile, 20 points, and a softe
   // exe: weapons/mines.md, 0x4C26A4: row 41's 2560 is 20 points, as row 40's.
   expect(line.target.damage).toEqual([20])
   expect(STOUT - line.target.health).toBe(20)
-  // DIFFERS, #226: the remake throws every trodden tile with 3900. exe:
-  // weapons/mines.md, 0x4C26A0: row 41's force is 2600, read by kind at 0x433D52, so
-  // 2600 / 30 = 86.7 with the remake's whole core (#213), 78.2 with the exe's falloff.
+  // exe: weapons/mines.md, 0x4C26A0: row 41's force is 2600, read by kind at 0x433D52,
+  // so 78.2 from the 133.5 to the body's centre (weapons/fire/phantom-sweep.md,
+  // 0x40A500): two-thirds of the plain tile's 117.3.
   expect(line.target.throws).toHaveLength(1)
-  expect(line.target.throws[0]).toBeCloseTo(3900 / 30, 3)
+  expect(line.target.throws[0]).toBeCloseTo(throwAt(2600, 1024, line.target.from[0]), 3)
+  expect(line.target.throws[0]).toBeLessThan(throwAt(3900, 1024, line.target.from[0]) - 30)
 
   // DIFFERS, #212: as 35. exe: weapons/fire/blast-range-and-rim.md, 0x48CC46: 6.
   expect(line.inside.damage).toEqual([5])
@@ -321,19 +349,18 @@ test('37 TNT: a 175-frame fuse, 50 points over a 2048 field', async () => {
   // (weapons/fire/damage.md, 0x48CC33).
   expect(target.damage).toEqual([50])
   expect(STOUT - target.health).toBe(50)
-  // DIFFERS, #213: the whole 5200 / 30. exe: weapons/mines.md, 0x4C2880: force 5200
-  // (weapons/fire/phantom-sweep.md's table); 0x40A500: 1 - 3d/4R with R 2048, so 164.9
-  // from the 133.5 to the body's centre.
+  // exe: weapons/mines.md, 0x4C2880: force 5200 (weapons/fire/phantom-sweep.md's
+  // table); 0x40A500: 1 - 3d/4R with R 2048 (`throwAt`), short of the whole 5200 / 30.
   expect(target.throws).toHaveLength(1)
-  expect(target.throws[0]).toBeCloseTo(5200 / 30, 3)
+  expect(target.throws[0]).toBeCloseTo(throwAt(5200, 2048, target.from[0]), 3)
+  expect(target.throws[0]).toBeLessThan(5200 / 30 - 5)
 
   // exe: weapons/fire/blast-range-and-rim.md, 0x48CC46: 2048 + 147 - 512 is 1683, so 13
   // here; the remake's 1621, rounded, comes to the same 13.
   expect(inside.damage).toEqual([13])
-  // DIFFERS, #213: the remake's falloff for the throw too. exe:
-  // weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R from the burst, 38.0 here.
+  // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R from the burst, 38.0 here.
   expect(inside.throws).toHaveLength(1)
-  expect(inside.throws[0]).toBeCloseTo(43.4, 0)
+  expect(inside.throws[0]).toBeCloseTo(throwAt(5200, 2048, inside.from[0]), 3)
   expect(outside.damage).toEqual([])
   expect(outside.throws).toEqual([])
 })

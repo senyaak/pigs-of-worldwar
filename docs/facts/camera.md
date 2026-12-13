@@ -8,8 +8,7 @@
   4:3 resolution. The π/4 matrix the library hands Direct3D (0x100096FC) places
   no vertex. `library/projection.md`, `scale/notes.md`. Code:
   `three/fieldOfView.ts`, set on the battle's camera in `three/battle.ts`;
-  every per-mode position and distance is unchanged and `frameLimit` in
-  `three/chase.ts` takes the figure from the camera. Specs
+  every per-mode position and distance is unchanged. Specs
   `unit/fieldOfView.spec.ts`, `e2e/002/battle-view.spec.ts` (the focal length
   measured on the canvas). The canvas keeps the window's aspect, so at any
   other aspect than 4:3 the width differs; which resolution the battle runs at
@@ -223,10 +222,14 @@
   (senyaak/pigs-of-worldwar#990). SHOCKWAVE's own mode 2 is its own issue
   (senyaak/pigs-of-worldwar#917).
 
-- `[play]` **A FLIGHT is kept inside the middle 60% of the frame.** Mode
-  0x0D's aim point is the exe's (a sixth a frame toward a third of the
-  flight's height) and has no vertical bound of its own, so a rocket or a
-  steep lob climbs out of the top of the frame. Play ruled a fifth of the
-  screen from either edge; `FRAME_KEEP` in `three/chase.ts` lifts the aim
-  point that far and no further, and the ordinary grenade's 9° never
-  touches it. `e2e/002/bazooka-aim.spec.ts`.
+- `[exe]` **A FLIGHT MAY LEAVE THE TOP OF THE FRAME.** Mode 0x0D looks at an
+  aim point of its own, never at the flight: each frame it moves a third of
+  the way to the flight on the flat and a sixth of the way toward a height a
+  third of the way up from the ground under the flight, and nothing bounds it
+  vertically, so a rocket or a steep lob climbs out of the top of the frame
+  while the camera pans up after it (`weapons/fire/shot-camera-modes.md`
+  § …and the AIM POINT, 0x4a3b69..0x4a3c17, 0x4a3ed1; the mode's only
+  vertical limits are the elevation spring's and the map's ±12288, § Mode
+  0x0D). Code: `pursue` in `three/chase.ts` (`AIM_CHASE`, `AIM_RISE`,
+  `AIM_LIFT`); specs `unit/flightAim.spec.ts`, `e2e/002/bazooka-aim.spec.ts`,
+  `e2e/002/grenade-aim.spec.ts`.

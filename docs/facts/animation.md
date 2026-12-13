@@ -47,6 +47,7 @@
   pick, first test that holds: hidden in a bush, clip 27 and one pick in 32 a
   P_SNEEZE; the computer's acting pig before its brain has an order, clip 27
   with something in hand and 56 without; a weapon drawn that aims, 27;
+  flinching or in the box round a projectile (below), 33 COWERING;
   something in hand, 27; a status bit up (poison, freeze, madness), clip 37
   SNEEZE three times in sixteen and 32 LOOKING GORMLESS otherwise; ten points
   or fewer, or winded, 29; else `rand % 45`: 40 in 45 clip 27, three a hero's
@@ -63,13 +64,31 @@
   hurt) on at START OF TURN, in the aftermath's wait and at the turn's end,
   and stands a pig with SKIP TURN in hand in THINKING, a `[play]` clip
   ([#599](https://github.com/senyaak/pigs-of-worldwar/issues/599)).
-- `[gap]` **Nobody cowers yet.** The picker's fourth test, clip 33, is for a
-  pig in the box round a projectile in flight (`[pig+0x180]`, set by every
-  projectile's update and cleared when one goes off, 0x437650) or flinching
-  from the acting pig walking up (`[pig+0x178]`, 0x471D70, and the arm round
-  0x46EE8C, where the acting pig's own side mutters instead). Neither is
-  modelled, so the test is skipped
-  ([#598](https://github.com/senyaak/pigs-of-worldwar/issues/598)).
+- **A pig the acting pig comes near flinches.** Every frame, every other pig
+  on the field within 0x400 of the acting pig on x and on z — not hidden, no
+  status bit up, the game in a mode under 11 — is flagged; the rest are
+  cleared. A flagged pig standing about turns 0x20 of 4096 a frame toward the
+  acting pig, its clip standing still, until it faces it within 0x80. Then a
+  pig of the acting pig's own side (the acting pig on foot, in a building, or
+  in an AMLAUNCH or a CARRY) plays clip 0x36 once, with a P_MUTTER one time in
+  eight, and stands about after it; any other pig plays out its idle pass and
+  COWERS (clip 33), pass after pass, while the acting pig stays close. A pig
+  starting its mutter, or cowering off a clip that is not an idle one, holds
+  still for that pass, and turns to follow the acting pig after it. The flinch
+  comes before the stand, so a pig in the water flinches too.
+  `lib/game/flinch.ts`, `lib/game/battle/flinch.ts`. `[exe]` `anim/idle.md`
+  § The flinch, 0x471D70, the picker's 0x472180; `anim/standing-arm.md`
+  § The flinch, 0x46EE8C..0x46F232; the mutter's roll 0x47264F.
+- **A projectile boxes the pigs round it, and they cower until one goes
+  off.** Every projectile in the world — a round, a lob, a missile, the
+  jetpack's pack, a mine not yet bedded or counting down — boxes every pig
+  but the acting one within 0x400 of it on all three axes, each frame, unless
+  the water has put it out; a pig it has passed stays boxed. A projectile
+  going off, or removed, clears every pig. A boxed pig standing about in an
+  idle clip other than 33 re-picks at once, and the pick is 33 COWERING.
+  `lib/game/cowerBox.ts`. `[exe]` `anim/idle.md` § The box, 0x437650 from
+  0x436933 and 0x432822, the picker's 0x4721B7, the standing state's
+  0x46F457.
 
 - **A pig's FACE is two textures out of `Chars/FACES.MTD`, rolled by a
   picker.** The exe never draws the `eyes000`/`gobs000` a head bakes in on a
