@@ -4,7 +4,9 @@
 // `[exe]` `damage/remains.md` § Kind 0 only: the death dispatcher builds the
 // boots with the breakable class's own constructor, 0x48D000(0x1D, …) at
 // 0x468634, so they are an ordinary piece of scenery, with the health of row 1
-// of the table at 0x4D6D18, 200 points (0x4D6D1C). § The boots' body: their
+// of the table at 0x4D6D18, 200 points (0x4D6D1C), and the breakable's
+// heal-back once (`objects/breakable-wake.md` § The heal-back, "the boots"
+// named; lib/game/pieceDamage.ts). § The boots' body: their
 // shape arm, 0x48D2EA, sets bit 1 of `[body+0x44]` (0x48D2FE), which hides a
 // body from a blast's sweep and from nothing else (`movement/pairing.md` § The
 // bits a body carries, 0x406A44, 0x40A11B): no blast meets them, but a round
@@ -90,13 +92,20 @@ test('R1: a land death leaves its boots in the battle as a prop of 200 points', 
   })
 })
 
-test('R1: a round takes 200 points to break the boots', { tag: '@nodata' }, () => {
+/** What one rifle round does to the boots: the points it took, the health
+ * before and after, and whether it broke them. */
+interface RoundOnBoots {
+  before: number
+  amount: number
+  after: number
+  broke: boolean
+}
+
+/** A rifleman at the origin facing +z, his rounds flying level into the boots
+ * a tile down +z at the muzzle's height. */
+function rifleAt(boots: Target): { targets: Target[]; events: BattleEvent[]; shoot: () => RoundOnBoots } {
   const events: BattleEvent[] = []
-  // The boots a tile down +z, at the muzzle's height: every round flies level
-  // into them.
-  const targets: Target[] = [bootsTarget(7, { x: 0, y: ON_FLAT, z: 512 })]
-  // exe: damage/remains.md, 0x4D6D1C — 200 points.
-  expect(targets[0].health).toBe(BOOTS_POINTS)
+  const targets: Target[] = [boots]
   const shooter = { id: 99, holding: RIFLE, carrying: [], position: { x: 0, y: 0, z: 0 }, body: NO_BODY, heading: 0, gone: false } as unknown as Pig
   const bullets = createBullets(
     {
@@ -113,25 +122,77 @@ test('R1: a round takes 200 points to break the boots', { tag: '@nodata' }, () =
     },
     (event) => events.push(event)
   )
-  const taken: number[] = []
-  for (let shot = 0; shot < 100 && !events.some((one) => one.kind === 'broke'); shot++) {
+  const shoot = (): RoundOnBoots => {
+    const before = boots.health
+    const landed = events.filter((one) => one.kind === 'damaged').length
     expect(bullets.fire(shooter, 0)).toBe(true)
     for (let step = 0; step < 240 && bullets.busy(); step++) bullets.update(1 / 60)
     const hit = events.filter((one) => one.kind === 'damaged')
-    expect(hit, 'every round lands on the boots').toHaveLength(taken.length + 1)
+    expect(hit, 'every round lands on the boots').toHaveLength(landed + 1)
     const last = hit[hit.length - 1]
-    if (last.kind === 'damaged') taken.push(last.amount)
+    if (last.kind !== 'damaged') throw new Error('not a damaged event')
+    return { before, amount: last.amount, after: boots.health, broke: events.some((one) => one.kind === 'broke') }
   }
-  const total = taken.reduce((sum, one) => sum + one, 0)
-  const lastButOne = total - taken[taken.length - 1]
-  // exe: damage/remains.md, 0x4D6D1C — they stand until 200 points are taken,
-  // and the round that takes the 200th breaks them.
-  expect(lastButOne).toBeLessThan(BOOTS_POINTS)
-  expect(total).toBeGreaterThanOrEqual(BOOTS_POINTS)
-  expect(events.filter((one) => one.kind === 'broke')).toEqual([
-    { kind: 'broke', target: 7, at: { x: 0, y: ON_FLAT, z: 512 }, bog: false }
-  ])
+  return { targets, events, shoot }
+}
+
+/** The boots' heal-back line, `trunc(2·0x6400/3)` in 128ths — 133⅓ points
+ * (`objects/breakable-wake.md` § The heal-back, 0x48DBB7..0x48DBD6). */
+const BOOTS_HEAL_LINE = Math.trunc((2 * 0x6400) / 3) / 128
+
+test('R1: rounds wear the boots down; the hit that first leaves them under 133⅓ points gives 50 back, once', { tag: '@nodata' }, () => {
+  const at = { x: 0, y: ON_FLAT, z: 512 }
+  const boots = bootsTarget(7, at)
+  // exe: damage/remains.md, 0x4D6D1C — 200 points; objects/breakable-wake.md
+  // § Its writers — the constructor leaves every breakable at rest, "the
+  // boots" named (0x48D09B); § The heal-back — kind 1 is not one the
+  // constructor gives [obj+0xB2] = 0 (0x48D260..0x48D2B9), so the line is two
+  // thirds of the table's 200 and the gift a quarter of the maximum, 50
+  // (0x48DBAE..0x48DBF8). No map record, so no fixed bit (field 13).
+  expect(boots).toMatchObject({ health: BOOTS_POINTS, fixed: false, atRest: true, healBack: { below: BOOTS_HEAL_LINE, amount: 50 } })
+  const { targets, events, shoot } = rifleAt(boots)
+  const rounds: RoundOnBoots[] = []
+  for (let shot = 0; shot < 100 && !events.some((one) => one.kind === 'broke'); shot++) rounds.push(shoot())
+  const crossing = rounds.findIndex((one) => one.before - one.amount < BOOTS_HEAL_LINE)
+  expect(crossing, 'a round crosses the line before the boots break').toBeGreaterThanOrEqual(0)
+  expect(crossing).toBeLessThan(rounds.length - 1)
+  rounds.forEach((one, index) => {
+    if (index === crossing) {
+      // exe: objects/breakable-wake.md § The heal-back — the first hit to
+      // leave them under the line while at rest gives a quarter of the
+      // maximum back, and clears the rest byte it tests (0x48DBE7).
+      expect(one.after, 'the crossing round gives 50 back').toBe(one.before - one.amount + 50)
+    } else if (index < rounds.length - 1) {
+      // exe: the byte is cleared, so no later hit is given anything.
+      expect(one.after, `round ${index + 1} only takes its points`).toBe(one.before - one.amount)
+      expect(one.after).toBeGreaterThanOrEqual(1)
+    }
+  })
+  // exe: objects/breakable-wake.md § The heal-back — a hit that leaves 0x7F
+  // or less, under a point, breaks the piece (0x48DB23, 0x48DB2C..0x48DBAB).
+  const last = rounds[rounds.length - 1]
+  expect(last.before - last.amount).toBeLessThan(1)
+  expect(last.broke).toBe(true)
+  expect(events.filter((one) => one.kind === 'broke')).toEqual([{ kind: 'broke', target: 7, at, bog: false }])
   expect(targets, 'gone from the list once broken').toEqual([])
+  expect(boots.atRest, 'the heal-back was spent').toBe(false)
+})
+
+test('R1: boots whose heal-back is spent break at 0x7F or less, and stand at 0x80', { tag: '@nodata' }, () => {
+  const at = { x: 0, y: ON_FLAT, z: 512 }
+  const probe = rifleAt(bootsTarget(7, at)).shoot()
+  // A pair already given its 50: [obj+0x89] cleared (0x48DBE7).
+  const standing = { ...bootsTarget(7, at), atRest: false, health: probe.amount + 0x80 / 128 }
+  const one = rifleAt(standing)
+  // exe: objects/breakable-wake.md § The heal-back — the break is 0x7F or
+  // less left in 128ths (0x48DB23): 0x80, a whole point, stands.
+  expect(one.shoot()).toMatchObject({ after: 1, broke: false })
+  expect(one.targets).toHaveLength(1)
+  const breaking = { ...bootsTarget(8, at), atRest: false, health: probe.amount + 0x7f / 128 }
+  const two = rifleAt(breaking)
+  // exe: …and 0x7F left breaks it (0x48DB2C..0x48DBAB).
+  expect(two.shoot()).toMatchObject({ broke: true })
+  expect(two.targets).toEqual([])
 })
 
 test('R1: no blast hurts the boots; one hurts the tree beside them', { tag: '@nodata' }, () => {
@@ -139,7 +200,7 @@ test('R1: no blast hurts the boots; one hurts the tree beside them', { tag: '@no
   const boots = bootsTarget(7, at)
   // A map's breakable on the very same spot, 80 points: what the blast does to
   // a piece of scenery it meets.
-  const tree: Target = { id: 8, ...at, health: 80, structure: false, metal: false, bog: false }
+  const tree: Target = { id: 8, ...at, health: 80, fixed: false, atRest: true, healBack: null, structure: false, metal: false, bog: false }
   const events: BattleEvent[] = []
   burst(
     at,
@@ -159,7 +220,7 @@ test('R1: no blast hurts the boots; one hurts the tree beside them', { tag: '@no
 test('R1: the blade passes the boots by; it strikes the tree beside them', { tag: '@nodata' }, () => {
   const at = { x: 0, y: ON_FLAT, z: 200 }
   const boots = bootsTarget(7, at)
-  const tree: Target = { id: 8, ...at, health: 80, structure: false, metal: false, bog: false }
+  const tree: Target = { id: 8, ...at, health: 80, fixed: false, atRest: true, healBack: null, structure: false, metal: false, bog: false }
   const events: BattleEvent[] = []
   const swinger = {
     id: 1,

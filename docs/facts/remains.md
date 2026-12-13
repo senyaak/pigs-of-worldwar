@@ -68,7 +68,12 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   at 0x468634, after the crates and before the land death's blast, with the
   health of row 1 of the table at 0x4D6D18, 200 points (0x4D6D1C;
   `damage/remains.md` § Kind 0 only). A round wears them down and breaks
-  them like any piece of scenery; no blast meets them, their shape arm
+  them like any piece of scenery, the heal-back included: they are built at
+  rest (0x48D09B) and their kind 1 has `[obj+0xB2]` = 1, so the first hit
+  that leaves them under 133⅓ points gives 50 back, once, and they break at
+  0x7F or less (`objects/breakable-wake.md` § The heal-back, "the boots"
+  named; `lib/game/pieceDamage.ts`). No map record, so never fixed. No
+  blast meets them, their shape arm
   setting the bit that hides a body from a blast's sweep and from nothing
   else (0x48D2FE; `movement/pairing.md` § The bits a body carries); and no
   blade, whose pass over the breakables answers only the dummies' kinds
