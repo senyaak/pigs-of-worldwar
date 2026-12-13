@@ -111,7 +111,7 @@ const firstWalk = async (poll: boolean): Promise<WalkRun> => {
     // The app's seat: the machine plays every side but the player's
     // (three/battle.ts).
     computer: (side) => side > 0,
-    patches: { walk: true }
+    patches: { walk: true, pauseBar: false }
   })
   const { createBattleInput } = await loadInput()
   const input = createBattleInput({

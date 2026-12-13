@@ -105,25 +105,29 @@ function spun(
 }
 
 test('a grenade under the trotters spins the pig by twice its doubled push, the sign a coin', { tag: '@nodata' }, () => {
-  // The burst at the soles, the body centre 100 over it: inside the core, the
-  // whole force. The push is 2600/30 a frame; the exe's add puts TWICE that
-  // in the vertical whatever the direction (`weapons/fire/phantom-sweep.md`,
-  // 0x40A82A..0x40A83A), so its length is 173.3 and the spin twice the
-  // truncated 173 (`movement/flight-spin.md`, 0x40A3CF..0x40A3D6, 0x40A3F4..0x40A414).
-  const push = GRENADE_FORCE / PIG_MASS
-  expect(Math.trunc(push * 2)).toBe(173)
+  // The burst at the soles, the body centre 100 over it. The push falls off
+  // from the burst itself, `1 − 3d/4R` with R the row's 1024
+  // (`weapons/fire/blast-push-projectile.md`, 0x40A726..0x40A7D5), so it is
+  // 2600/30 · (1 − 300/4096) = 80.3 a frame; the exe's add puts TWICE that in
+  // the vertical whatever the direction (`weapons/fire/phantom-sweep.md`,
+  // 0x40A82A..0x40A83A), so its length is 160.6 and the spin twice the
+  // truncated 160 (`movement/flight-spin.md`, 0x40A3CF..0x40A3D6, 0x40A3F4..0x40A414).
+  const push = (GRENADE_FORCE / PIG_MASS) * (1 - (3 * 100) / (4 * 1024))
+  expect(Math.trunc(push * 2)).toBe(160)
   // exe: movement/flight-spin.md, 0x40A3EB — the coin's bit clear takes it away…
-  expect(spun({ x: 0, y: 0, z: 0 }, 0.25).spins).toEqual([-346])
+  expect(spun({ x: 0, y: 0, z: 0 }, 0.25).spins).toEqual([-320])
   // …and set adds it.
-  expect(spun({ x: 0, y: 0, z: 0 }, 0.75).spins).toEqual([346])
+  expect(spun({ x: 0, y: 0, z: 0 }, 0.75).spins).toEqual([320])
 })
 
 test('a burst beside the pig spins it by the length of the whole add, sideways and up', { tag: '@nodata' }, () => {
   // Level with the centre and 300 out: the unit line is along x, the add is
-  // (M, 2M, 0)/30, whose length is √5 × 86.67 = 193.8 — 386 a frame, about
-  // 34° (exe: weapons/fire/phantom-sweep.md, 0x40A500; movement/flight-spin.md,
-  // 0x40A3CF..0x40A414).
-  expect(spun({ x: -300, y: -100, z: 0 }, 0.75).spins).toEqual([386])
+  // (M, 2M, 0)/30 with M/30 = 86.67 · (1 − 900/4096) = 67.6, whose length is
+  // √5 × 67.6 = 151.2 — 302 a frame (exe: weapons/fire/phantom-sweep.md,
+  // 0x40A500; weapons/fire/blast-push-projectile.md, 0x40A726..0x40A7D5;
+  // movement/flight-spin.md, 0x40A3CF..0x40A414).
+  expect(spun({ x: -300, y: -100, z: 0 }, 0.75).spins).toEqual([302])
+  // …and the whole 2600's push sideways, √5 × 86.67 = 193.8, spins 386.
   expect(blastSpin(GRENADE_FORCE / PIG_MASS, { x: 300, y: 0, z: 0 }, 0.75)).toBe(386)
   // Straight up from a zero distance: the exe's direction is (0, 1, 0).
   expect(blastSpin(GRENADE_FORCE / PIG_MASS, { x: 0, y: 0, z: 0 }, 0.75)).toBe(346)

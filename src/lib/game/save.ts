@@ -354,10 +354,12 @@ export function parse(text: string): SaveGame | null {
   if (!Array.isArray(save.enemies) || !save.enemies.every(isCount)) return null
   if (!Array.isArray(save.squad) || save.squad.length !== SQUAD_SIZE) return null
   if (!save.squad.every(isPig)) return null
-  // `deaths` arrived after the shape shipped — the remake's own counter, the
-  // original keeps none — so a file from before it holds pigs that simply
-  // have not died yet. Repaired here, at the door, like `tutorial`.
-  for (const pig of save.squad) if (!isCount(pig.deaths)) pig.deaths = 0
+  // `deaths` was the remake's own count on the pig, and the exe keeps none
+  // (`debrief/notes.md` § The battle → roster writeback, 0x497930, names
+  // every field and none is one). A file written while it existed still
+  // loads; the number is dropped here, at the door, so the next write does
+  // not carry it on.
+  for (const pig of save.squad) delete (pig as { deaths?: unknown }).deaths
   // `tutorial` arrived after the shape shipped; a file without it is from
   // before the question existed, and the honest answer for it is "not played".
   if (typeof save.tutorial !== 'boolean') save.tutorial = false

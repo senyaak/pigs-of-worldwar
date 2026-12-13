@@ -5,8 +5,7 @@
 // the menu machine is torn down when a mission loads, and this is printed
 // straight over the 3D view (exe 0x45A9B0). So it belongs on the dashboard's
 // canvas beside the skill menu, which is the same kind of thing — an in-battle
-// mode with art of its own. Which LETTERS it is printed in is the one thing
-// here that is not the exe's; `MENU_FONT` says why.
+// mode with art of its own, printed in the battle's own letters (`MENU_FONT`).
 //
 // Every number here is read. The panel is the screen's centre ±130 by ±150
 // (0x454876), the rows are five offsets off the panel's top written out one
@@ -28,48 +27,44 @@ import {
   PAUSE_TITLE,
   SPEECH_OFF,
   SPEECH_ON,
+  BarPass,
   barCells,
+  barPasses,
   rowLabel
 } from '../../../lib/game/pauseMenu'
 import type { PauseState } from '../../../lib/game/pauseMenu'
-import { FRONTEND_METRICS, loadFont } from './font'
+import { SHIPPED_PATCHES } from '../../../lib/game/patches'
+import type { Patches } from '../../../lib/game/patches'
+import { BATTLE_STRETCH, loadFont } from './font'
 import type { Font } from './font'
 import type { SpriteSet } from './sprites'
 import { reportFailure } from '../failures/report'
 
 /**
- * The letters the menu is PRINTED in — and this one is `[play]`, over a
- * reading that is not in doubt.
+ * The letters the menu is PRINTED in: `FETEXT\small`, every line of it, the
+ * volume bars included.
  *
- * The exe prints every line of this menu with `FETEXT\small`: the whole draw
- * takes the object at `[0x51BA54]`, which `0x480D10` builds from that font,
- * and `[0x51BA58]` — the big one — is not touched once between 0x45A9B0 and
- * 0x45B560. That was read twice. But SMALL is twelve pixels tall with a
- * four-pixel `I`, and on a 260×300 panel play called it unreadable twice
- * running: "шрифт гавно", then "шрифт в esc меню ужасный - надо другой
- * взять". So the menu wears the frontend's CHARS2 — sixteen tall, the same
- * letters every other menu in the game is written in, tracked the way
- * `ui/barScreen.ts` tracks them.
+ * The whole draw takes the text object at `[0x51BA54]`, which `0x480D10`
+ * builds from that font, thirty-nine times, and the big one at `[0x51BA58]`
+ * not once between 0x45A9B0 and 0x45B560 (`frontend/escape-and-pause.md`).
+ *
+ * **It is printed the BATTLE's way, not the frontend's**, because the flag
+ * that picks the pipeline, `[0x51F120]`, is clear in a mission: it is the
+ * same flag that turns on the 1024→640 squeeze of every coordinate
+ * (0x41ADB0), and the pause writes its panel in plain 640-space pixels
+ * (±0x82 by ±0x96 of the screen centre, 0x454876). So the pen adds no
+ * tracking after a glyph (0x430C28) and a space advances 8 (0x4316B2) —
+ * `loadFont` with no metrics — and every glyph is drawn TWICE its height,
+ * SMALL's 12 standing 24 (`afDrawText`, dll 0x1000DFB6, `text/notes.md`;
+ * `BATTLE_STRETCH`, ui/font.ts). The layout agrees to the pixel: a volume's
+ * bar is written 0x19 under its row, one pixel past the row's 24, and its 24
+ * end one pixel above the next row (0x45A9CF).
+ *
+ * The bar's width follows from the same letters: its track is twenty `I `
+ * pairs (`0x4CFA1C`), `I` is 4 wide and a space 8, so a cell is 12 and the
+ * track exactly 240 in a panel 260 across.
  */
-const MENU_FONT = 'CHARS2'
-/**
- * …but the volume BAR keeps SMALL, because the bar is not writing.
- *
- * The exe's track is a string — twenty `I ` pairs (`0x4CFA1C`) with the fill
- * `I ` repeated `value/5` over it (0x45AE0F, 0x45AE61) — and its width is not
- * a matter of taste: `I` is 4 wide and a space advances 8, so a cell is 12 and
- * the track is exactly 240 in a panel 260 across. Any other font moves that.
- *
- * **And the spacing here is ZERO, which corrects what this file used to say.**
- * The 3 the text object adds after a glyph is written only when `[0x51F120]`
- * is set (0x430C28), and that same flag is what turns on the 1024→640 squeeze
- * of every coordinate (0x41ADB0). The pause writes its panel at ±0x82 by ±0x96
- * of the screen centre — 640-space pixels, unsqueezed — so the flag is CLEAR
- * in a mission and the battle's letters carry no tracking at all. `loadFont`
- * with no metrics is exactly that: tracking 0, and a space out of the `.tab`,
- * which for SMALL is the 8 the exe adds.
- */
-const BAR_FONT = 'SMALL'
+const MENU_FONT = 'SMALL'
 /** The frame's eight tiles, in the order the art itself puts them in. */
 const FRAME = ['pause1', 'pause2', 'pause3', 'pause4', 'pause5', 'pause6', 'pause7', 'pause8']
 const TILE = 16
@@ -109,7 +104,7 @@ export const LAYOUT = {
  *
  * The title is green, the lit row white and every other grey (0x45B0CB writes
  * 0x80 for the dim pass); a volume's fill is red, bright on the lit row and
- * dark on an unlit one, over a track in the row's own colour.
+ * dark on an unlit one, under a track in the row's own colour.
  */
 const INK = {
   title: [0, 255, 0],
@@ -121,10 +116,8 @@ const INK = {
 
 type Ink = keyof typeof INK
 
-/** Which inks each family is painted in — the words never go red, the ticks
- * never go green. */
-const TEXT_INKS: readonly Ink[] = ['title', 'lit', 'dim']
-const BAR_INKS: readonly Ink[] = ['lit', 'dim', 'fillLit', 'fillDim']
+/** Every ink the one font is painted in. */
+const INKS = Object.keys(INK) as Ink[]
 
 /**
  * How dark the panel's inside goes.
@@ -152,10 +145,11 @@ export interface PauseMenu {
   ): void
 }
 
-export function createPauseMenu(): PauseMenu {
-  /** The words, and the ticks — two fonts, for the reason `BAR_FONT` gives. */
+/** `patches` says which fixes of the exe's defects the draw runs; left out,
+ * the shipped set, the exe as it is (lib/game/patches.ts). */
+export function createPauseMenu(patches: Patches = SHIPPED_PATCHES): PauseMenu {
+  /** The one font, painted once per ink. */
   const letters = new Map<Ink, Font>()
-  const ticks = new Map<Ink, Font>()
   let tiles: SpriteSet | null = null
 
   /** `gtext`, or nothing at all — a stripped install draws an empty row rather
@@ -170,23 +164,17 @@ export function createPauseMenu(): PauseMenu {
       // try that decides whether the dashboard loaded at all — so a missing
       // font here must not take the gauge, the clock and the map down with
       // it. `draw` checks and does nothing.
-      const paint = async (
-        into: Map<Ink, Font>,
-        name: string,
-        inks: readonly Ink[],
-        metrics?: typeof FRONTEND_METRICS
-      ): Promise<void> => {
+      try {
         const painted = await Promise.all(
-          inks.map(async (ink) => [
+          INKS.map(async (ink) => [
             ink,
-            await loadFont(name, { colour: [...INK[ink]] as [number, number, number], metrics })
+            await loadFont(MENU_FONT, {
+              colour: [...INK[ink]] as [number, number, number],
+              stretch: BATTLE_STRETCH
+            })
           ])
         )
-        for (const [ink, font] of painted as [Ink, Font][]) into.set(ink, font)
-      }
-      try {
-        await paint(letters, MENU_FONT, TEXT_INKS, FRONTEND_METRICS)
-        await paint(ticks, BAR_FONT, BAR_INKS)
+        for (const [ink, font] of painted as [Ink, Font][]) letters.set(ink, font)
       } catch (error) {
         reportFailure('loading the pause menu', error)
       }
@@ -204,11 +192,6 @@ export function createPauseMenu(): PauseMenu {
         if (!font) return
         write(ink, text, cx - font.measure(text) / 2, y)
       }
-      /** One pass of the bar, in the font whose cell is 12 wide. */
-      const tickRow = (ink: Ink, text: string, x: number, y: number): void => {
-        ticks.get(ink)?.draw(context, text, Math.round(x), Math.round(y))
-      }
-
       /** The panel: one darkened quad, then the frame round it. */
       const panel = (box: { x: number; y: number; width: number; height: number }): void => {
         context.fillStyle = PANEL_SHADE
@@ -273,17 +256,17 @@ export function createPauseMenu(): PauseMenu {
         // lib/game/pauseMenu.ts, `rowLabel`).
         centred(ink, say(strings, rowLabel(row, state.players)), y)
         if (row.kind !== 'master' && row.kind !== 'sfx') return
-        // …and under a volume, its bar: the track in the row's own colour and
-        // the fill over it, one cell per five.
+        // …and under a volume, its bar: the fill, one cell per five, and the
+        // track in the row's own colour, at the same point — the fill first
+        // and the track over it, as the exe has it, unless the patch is on
+        // (lib/game/pauseMenu.ts, `barPasses`).
         const level = row.kind === 'master' ? state.master : state.sfx
         const barX = cx + LAYOUT.bar.left
         const barY = y + LAYOUT.bar.below
-        // The track first and the fill OVER it, which is the one place this
-        // does not follow the exe: it draws the fill and then lays the full
-        // white track on top (0x45AE57 then 0x45B0BF), and the level would be
-        // invisible if we did.
-        tickRow(ink, TRACK, barX, barY)
-        tickRow(ink === 'lit' ? 'fillLit' : 'fillDim', 'I '.repeat(barCells(level)), barX, barY)
+        for (const pass of barPasses(patches)) {
+          if (pass === BarPass.Track) write(ink, TRACK, barX, barY)
+          else write(ink === 'lit' ? 'fillLit' : 'fillDim', 'I '.repeat(barCells(level)), barX, barY)
+        }
       })
     }
   }

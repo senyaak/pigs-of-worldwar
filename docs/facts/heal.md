@@ -47,18 +47,26 @@
   0x4787F8, the rejoin 0x478970, the shove 0x478AA1, the clip 0x478AC4.
   `lib/game/bullets.ts` (`knockOver`), `unit/bullets.spec.ts`.
 
-- `[deliberate]` **A REFUSED HEAL says so — sound and words — and the
-  original says nothing.** The skill-52 arm's failure exits are blank: no
-  string, and its one `Sound::Play` is P_HEAL on the success path. The game
-  DOES have the machinery — the briefing bar — and its neighbour PICK POCKET
-  prints both of its refusals on it with a P_OWW, so the remake follows that
-  idiom rather than the heal arm's silence: P_OWW, and one of two lines of
-  the remake's own writing (`HEAL_NOBODY` / `HEAL_ALREADY_WELL` in
-  `ui/battle.ts`). Play asked for it. The 0x47c6f0 an earlier pass cited as
-  "the heal arm's failure exit" is pick pocket's; corrected in place.
+- `[exe]` **A REFUSED HEAL only says "oww": P_OWW at the healer, no line on
+  the bar, and no round of 52 spent.** Laid on nobody (nobody within 1024
+  and 45° of its facing), or on a pig at full health with no status, the
+  skill-52 arm plays sound 0x4F, P_OWW, at 100/100 at the healer and prints
+  nothing; its debit sits on the heal path alone, so the healing hands are
+  not used up. `weapons/healing-hands.md` § The arm 0x47B894: nobody chosen
+  0x47C6D2, unhurt and clean 0x47C6DC, the mix 0x47C6EC; no debit off the
+  heal path, 0x47B894..0x47BF43. `lib/game/healing.ts` (`healFailed`),
+  `audio/battle.ts` (`healRefused`), `unit/healRefused.spec.ts`.
 
-- `[play]` **The MEDICINE BALL bursts as a CLOUD, not row 4's ring.** The row
-  is read and validated (`effects/notes.md`), and its ring — the only one with
-  age step 1 — runs a hundred frames to 7520 units, three times past the heal
-  field. Play remembers a gas-like cloud and threw the ring out; the cloud's
-  own numbers are `[CHECK — remake]`. `lib/game/effects.ts`, `HEAL_EFFECT`.
+- `[exe]` **The MEDICINE BALL bursts as effect row 4: a slow blue-violet ring
+  and twenty blue motes, and no cloud.** The ball's destructor spawns effect
+  0x60, which alone reads row 4 (VA 0x4D6424): stages F, K and L, all on frame
+  1, every one with age step 1. F is the ring, born 100 over the burst at
+  radius 20 and width 20, growing 75 and widening 60 a frame in (4,2,10) — the
+  only ring of the table with age step 1, so it runs a hundred frames, to 7520
+  units, far past the 2048 field the ball heals. K and L throw ten motes each,
+  (4,1,16) and (4,1,9). The row's other authored stages (G, D, E, C, I, J) sit
+  under an enable byte of 0 and stay off. `effects/rows.md` § Row 4
+  (`python effects/row4.py 4`); the destructor `weapons/medic.md`, 0x4331D1.
+  `lib/game/effects.ts` (`HEAL_EFFECT`), `unit/healBurst.spec.ts`,
+  `e2e/002/heal-ring.spec.ts`. What the ball heals, and how far, is
+  `lib/game/blast.ts` (`mend`).

@@ -70,6 +70,49 @@ export interface Target extends Piece {
   /** …and whether it is the OUTHOUSE, whose break alone makes a noise
    * (lib/game/breakable.ts, `isBog`). */
   bog: boolean
+  /** The model of a piece the BATTLE built rather than the map — a dead pig's
+   * boots (`bootsTarget`) — which keeps the box its kind is built with
+   * (lib/game/breakableBox.ts); absent for a map's record. */
+  built?: string
+}
+
+/** The boots' model name, row 29 of the name table (`damage/remains.md`,
+ * model 0x1D at 0x468634). */
+export const BOOTS_MODEL = 'BOOTS'
+
+/**
+ * **A dead pig's BOOTS, as the prop they are**: the death dispatcher builds
+ * them with the breakable class's own constructor, 0x48D000(0x1D, …) at
+ * 0x468634, so they are an ordinary piece of scenery on the breakable list,
+ * with the health of their row of the table at 0x4D6D18, 200 points
+ * (0x4D6D1C; `damage/remains.md` § Kind 0 only). `id` is the next one the
+ * battle makes (lib/game/scenery.ts, `claimId`); `at` their body's point, the
+ * box's centre (lib/game/corpses.ts, `bootsAt`).
+ *
+ * The constructor leaves them at rest like every breakable (`[obj+0x89]` = 1
+ * at 0x48D09B, "the boots" named; `objects/breakable-wake.md` § Its writers),
+ * and their kind 1 is not one the constructor gives `[obj+0xB2]` = 0, so they
+ * get the heal-back once (0x48D260..0x48D2B9, 0x48DBAE..0x48DBF8; § The
+ * heal-back names "the boots"). They are never fixed: that bit is a map
+ * record's field 13, and the boots have no record.
+ */
+export function bootsTarget(id: Target['id'], at: Point): Target {
+  const health = breakableHealth(BOOTS_MODEL)
+  if (health === null) throw new Error('the breakable table has no BOOTS row')
+  return {
+    id,
+    x: at.x,
+    y: at.y,
+    z: at.z,
+    health,
+    fixed: false,
+    atRest: true,
+    healBack: healBackOf(BOOTS_MODEL, health),
+    structure: isStructure(BOOTS_MODEL),
+    metal: isMetal(BOOTS_MODEL),
+    bog: isBog(BOOTS_MODEL),
+    built: BOOTS_MODEL
+  }
 }
 
 /**

@@ -142,6 +142,7 @@ test('a death on land: the ride, THEN the clip, then the bang, then the boots', 
       poisoned: () => false,
       blast: bang.blast,
       handOut: () => {},
+      leaveBoots: () => 0,
       runScript: () => {}
     },
     (event) => events.push(event)
@@ -230,6 +231,7 @@ test('the falls are ROLLED off the battle stream — seventeen, exe range', { ta
       poisoned: () => false,
       blast: () => {},
       handOut: () => {},
+      leaveBoots: () => 0,
       runScript: () => {}
     },
     () => {}
@@ -260,6 +262,7 @@ test('an overkill skips the CLIP — and its bang is wider and weaker, and throw
       poisoned: () => false,
       blast: bang.blast,
       handOut: () => {},
+      leaveBoots: () => 0,
       runScript: () => {}
     },
     (event) => events.push(event)
@@ -310,6 +313,7 @@ test('R1 a gib throws the pig 1024 from it with force 0xFA0 over range 0x800', {
         shots.push({ at, charge })
       },
       handOut: () => {},
+      leaveBoots: () => 0,
       runScript: () => {}
     },
     () => {}
@@ -351,6 +355,7 @@ test('a death in the water lies still WHILE the clip plays and goes off under th
       poisoned: () => false,
       blast: bang.blast,
       handOut: () => {},
+      leaveBoots: () => 0,
       runScript: () => {}
     },
     (event) => events.push(event)
@@ -411,6 +416,7 @@ test('the dying carries the gas bit, for the noise it dies on', { tag: '@nodata'
       poisoned: (pig) => pig === sick,
       blast: () => {},
       handOut: () => {},
+      leaveBoots: () => 0,
       runScript: () => {}
     },
     (event) => events.push(event)
@@ -499,6 +505,7 @@ const dieOn = (
       poisoned: () => false,
       blast: bang.blast,
       handOut: () => {},
+      leaveBoots: () => 0,
       runScript: () => {}
     },
     (event) => events.push(event)
@@ -635,6 +642,7 @@ const unsettled = (
       poisoned: () => false,
       blast: () => {},
       handOut: () => {},
+      leaveBoots: () => 0,
       runScript: () => {}
     },
     (event) => events.push(event)
@@ -850,6 +858,7 @@ test('the boots are a land death’s alone', { tag: '@nodata' }, () => {
       poisoned: () => false,
       blast: () => {},
       handOut: () => {},
+      leaveBoots: () => 0,
       runScript: () => {}
     },
     (event) => events.push(event)
@@ -876,6 +885,7 @@ const landDeath = (query: TerrainQuery, pig: Pig): { events: BattleEvent[]; crat
       poisoned: () => false,
       blast: () => {},
       handOut: (_skill, _amount, at) => crates.push(at),
+      leaveBoots: () => 0,
       runScript: () => {}
     },
     (event) => events.push(event)
@@ -924,7 +934,7 @@ test('R2 the boots stand on the collision ground under the body, raised by twice
   // 0x46864E..0x4686AA — the new body's y += 2 × [shape+0x24], the half-height
   // 32 of MakeCollider(0, 0x80, 0x40, 0x40) (0x48D2F6, 0x4AA942..0x4AA990):
   // 64 exe units over the ground.
-  expect(remainsOf(events).boots).toEqual({ x: 1000, y: -100 - fromExeY(64), z: -500 })
+  expect(remainsOf(events).boots).toMatchObject({ x: 1000, y: -100 - fromExeY(64), z: -500 })
   // …and the body's own point is still where it was, for the bang (0x46824B).
   expect(remainsOf(events).at).toEqual({ x: 1000.7, y: -300, z: -500.2 })
 })
@@ -954,6 +964,7 @@ test('R1 a crushed pig dies the swamp’s death at once, on any ground, and leav
       poisoned: () => false,
       blast: bang.blast,
       handOut: () => {},
+      leaveBoots: () => 0,
       runScript: () => {}
     },
     (event) => events.push(event)
@@ -1003,6 +1014,7 @@ const onDryGround = (): {
       poisoned: () => false,
       blast: bang.blast,
       handOut: () => {},
+      leaveBoots: () => 0,
       runScript: () => {}
     },
     (event) => events.push(event)

@@ -50,15 +50,15 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [computer-plan.md](computer-plan.md) — which plan the computer makes: the exe's lister, the price of a shot, a blow, a heal and a crate, the list's order and what follows a plan given up
 - [computer-target.md](computer-target.md) — whom the computer goes for: the exe's picker, its enemy list, the give-up's next target, the kills and damage it reads
 - [computer-walk.md](computer-walk.md) — the computer's path search and walk, the walk to shoot, a blow's and a crate's, the turn's opening and its late drop
-- [debrief.md](debrief.md) — who the debrief lists, the training ground's debrief, the roster's deaths, whose turn a kill counts for
+- [debrief.md](debrief.md) — who the debrief lists, the training ground's debrief, the roster's missing deaths count, whose turn a kill counts for
 - [doors.md](doors.md) — the four door arms: the glide's window and steps, the way out of a building and of a vehicle
 - [effects.md](effects.md) — an explosion's sprites and puffs, an effect's collider
 - [exe-fixes.md](exe-fixes.md) — the exe's own defects: built as the exe has them, fixed by patches after rc1; the walk's patch already written
 - [failures.md](failures.md) — how a failure reaches the person: the strip, the log, the console, the reporters, the guard
 - [films.md](films.md) — the eleven Bink files: nine films and two one-byte placeholders, seven opening on black, the audio exactly each film's length; the decoder from the public description with binkw32.dll's own tables, FFmpeg's output to the bit; the player, how a film is left, and the films after a won mission
 - [frontend-particles.md](frontend-particles.md) — the frontend's one particle list, its art, the steam clouds on the menus and the squad, the machinery's sparks, the sparkles and the coin's trail
-- [generated-level.md](generated-level.md) — a GEN map's ground made from a level code as the exe's generator makes it: the heights, the flood, the bands, the interior, the large sites, the tiles
-- [heal.md](heal.md) — the first-aid kit heals and cures its user, a refused heal says why, the medicine ball's cloud
+- [generated-level.md](generated-level.md) — a GEN map made from a level code as the exe's generator makes it: the heights, the flood, the bands, the interior, the large sites, the tiles and mines, the objects, the pigs' drop, the crates
+- [heal.md](heal.md) — the first-aid kit heals and cures its user, a refused heal only says "oww", the medicine ball's ring
 - [hud.md](hud.md) — the name plates' font, the dashboard's own numbers, the gauge and icons
 - [input.md](input.md) — the controller, one keydown one action, an action spent by a view change, the joystick's stick
 - [knock-and-throw.md](knock-and-throw.md) — a flight bowls a pig over, a bullet's knock, damage throws

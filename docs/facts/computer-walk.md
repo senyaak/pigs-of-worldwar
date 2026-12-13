@@ -62,9 +62,15 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   0x4A9720, `objects/breakable-wake.md` § What wakes a piece at rest), so a
   floor or roof is loose only by damage
   ([#590](https://github.com/senyaak/pigs-of-worldwar/issues/590)).
-- `[gap]` The engine keeps no boots as an object, so a dead pig's boots, a
-  ring of 89 in the exe (`objects/breakable-box.md`), do not mark the grid
-  ([#591](https://github.com/senyaak/pigs-of-worldwar/issues/591)).
+- `[exe]` A dead pig's boots are a breakable of kind 1 that the object
+  switch sends to the scenery arm when the grid is built: a ring of
+  ⌊1.4 × 64⌋ = 89, the larger half-extent of the box 64 × 64 × 128 their kind
+  is built with; boots left after the grid is built are not on it
+  (`ai/path-search.md` § The other pigs, 0x461DE4; `objects/breakable-box.md`,
+  0x48D2EA..0x48D2F6). The battle hands the brain the boots standing with
+  every ask (`lib/game/pathField.ts`, `built`), and `builtMarks`
+  (`lib/game/searchMarks.ts`) rings them as it rings HIDE's decoys;
+  `unit/pathField.spec.ts`, `unit/searchField.spec.ts` (#591).
 - `[exe]` The search tries the straight line first; when it is blocked, a
   depth-first search of steps of two tiles (one beside a run of three deck
   tiles), at most 31 cells deep, for a route of at most two runs along the
@@ -121,7 +127,10 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
 - `[exe]` A pig that means to shoot walks first only from outside a building,
   once a plan, and not as a GUNNER, BOMBARDIER or PYROTECH on foot in a game
   of one player (`ai/walk.md` § The shot's walk, 0x445B53..0x445B70, the flag
-  0x44586F..0x4458A7). `lib/game/shotWalk.ts`, `walksToShoot`.
+  0x44586F..0x4458A7). `lib/game/shotWalk.ts`, `walksToShoot`; the flag is
+  `isHeavyFamily` in `lib/game/heavyFamily.ts`. Neither skipped walk writes
+  the walked byte `[ai+0x47C]`: the family's walk after a failed aim reads it
+  ([computer-plan.md](computer-plan.md) § When a plan cannot be done).
 - `[exe]` Where it walks is the first of the exe's choosers to answer, in
   the exe's order (`ai/walk.md` § The shot's walk, 0x447B6A..0x447D07;
   `lib/game/shotWalk.ts`, `shotPoint`):

@@ -57,7 +57,7 @@ const FACTS = {
   jet: null,
   clock: 0,
   crates: [],
-  pathField: { pigs: [], decoys: [], mines: [], loose: [] },
+  pathField: { pigs: [], decoys: [], built: [], mines: [], loose: [] },
   mounts: [],
   doors: { building: null, vehicle: null }
 } satisfies AiFacts

@@ -170,6 +170,7 @@ const field = (query: TerrainQuery, at: { x: number; z: number }): Death => {
       poisoned: () => false,
       blast: () => {},
       handOut: (skill) => void crates.push(skill),
+      leaveBoots: () => 0,
       runScript: () => {}
     },
     bus.emit

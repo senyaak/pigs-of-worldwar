@@ -3,27 +3,32 @@
 // off the map's own model set the way a trodden mine's `WE_APMIN` is
 // (three/mineArt.ts).
 //
-// The engine says WHERE and WHEN (`remains`, lib/game/corpses.ts); this
-// module only stands the art up. Game space (Y-down), under the battle's
-// converted root.
+// The engine says WHERE and WHEN (`remains`, lib/game/corpses.ts), and when a
+// pair is broken (`taken`, the id the battle gave it: they are a breakable
+// prop, lib/game/targets.ts `bootsTarget`); this module only stands the art up
+// and takes it down. Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
 import { REMAINS_MODEL } from '../../../lib/game/ammo'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import { PIG_HEADING_OFFSET } from '../../../lib/game/skeleton'
 import type { SpawnModel } from './mineArt'
+import type { Target } from '../../../lib/game/targets'
 
 export interface RemainsArt {
   /** Stand a pair at this point — the boots' own, their box's centre
    * (lib/game/corpses.ts, `bootsAt`) — `heading` the way the pig faced. */
-  leave(at: { x: number; y: number; z: number }, heading: number): void
+  leave(boots: { id: Target['id']; x: number; y: number; z: number }, heading: number): void
+  /** The pair of this id is broken: off the map. Any other id is not a pair
+   * of boots, and nothing happens. */
+  take(id: Target['id']): void
   /** How many pairs stand on the map — what a spec counts. */
   standing(): number
   dispose(): void
 }
 
 export function createRemainsArt(root: THREE.Object3D, spawn: SpawnModel): RemainsArt {
-  const standing: THREE.Mesh[] = []
+  const standing = new Map<Target['id'], THREE.Mesh>()
 
   return {
     leave(at, heading) {
@@ -43,14 +48,20 @@ export function createRemainsArt(root: THREE.Object3D, spawn: SpawnModel): Remai
       // corrected the way every pig's is (lib/game/skeleton.ts).
       mesh.rotation.y = heading + PIG_HEADING_OFFSET
       root.add(mesh)
-      standing.push(mesh)
+      standing.set(at.id, mesh)
     },
-    standing: () => standing.length,
+    take(id) {
+      const mesh = standing.get(id)
+      if (mesh === undefined) return
+      root.remove(mesh)
+      standing.delete(id)
+    },
+    standing: () => standing.size,
     dispose() {
       // The geometry and materials are the map's shared ones (three/props.ts
       // owns their teardown); only the meshes are this module's.
-      for (const mesh of standing) root.remove(mesh)
-      standing.length = 0
+      for (const mesh of standing.values()) root.remove(mesh)
+      standing.clear()
     }
   }
 }

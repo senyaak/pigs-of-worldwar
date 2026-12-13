@@ -43,7 +43,7 @@ const MIDDLE = 30
 const FROM = { x: centre(30), z: centre(25) }
 const TO = { x: centre(30), z: centre(35) }
 
-const NOTHING: PathField = { pigs: [], decoys: [], mines: [], loose: [] }
+const NOTHING: PathField = { pigs: [], decoys: [], built: [], mines: [], loose: [] }
 
 /** A record at the middle tile: half-extents 128, 32, 128 (fields 8..10 ×
  * 32), so its corner radius is ⌊√(128² + 32² + 128²)⌋ = 183 and its ring
@@ -66,7 +66,7 @@ const facts = (field: PathField, rank = 0, seen: { foes?: Seen[]; friends?: Seen
   wits: 0,
   mapId: 0,
   // The walk's patch on (lib/game/walkPatch.ts): the search runs.
-  patches: { walk: true },
+  patches: { walk: true, pauseBar: false },
   previous: null,
   mayAct: true,
   acting: {
@@ -166,6 +166,22 @@ test('R1: a pig hidden as a bush or a crate is in the way as that bush or crate'
     const hidden = facts({ ...NOTHING, decoys: [{ model, x: AT_MIDDLE.x, z: AT_MIDDLE.z }] })
     expect(straight(ground([]), hidden), model).toBe(false)
   }
+})
+
+test('#591 R2: a dead pig\'s boots on the field when the grid is built are in the way; boots left after it are not', { tag: '@nodata' }, () => {
+  // exe: ai/path-search.md § The other pigs — the boots are a breakable of
+  // kind 1 that the object switch sends to 0x461DE4 when the grid is built: a
+  // ring of ⌊1.4 × 64⌋ = 89 (the box 0x48D2EA..0x48D2F6), R = 89 + 0x80 = 217,
+  // under 512: the four axis points, all inside the boots' own tile.
+  const boots = { ...NOTHING, built: [{ model: 'BOOTS', x: AT_MIDDLE.x, z: AT_MIDDLE.z }] }
+  expect(straight(ground([]), facts(boots))).toBe(false)
+  // exe: the same section — the object marks are made once, at the build:
+  // boots left after it are not on that grid. A path object built before the
+  // death keeps its open line however the field has changed since.
+  const before = pathObjectFor(ground([]), facts(NOTHING), stillClock)
+  const answer = before.find(TO, 4, true, null)
+  if (typeof answer === 'string') throw new Error(`the search refused: ${answer}`)
+  expect(answer.found && answer.legs === 1).toBe(true)
 })
 
 test('R2: a spent mine is plain ground; a bedded one is a mine', { tag: '@nodata' }, () => {

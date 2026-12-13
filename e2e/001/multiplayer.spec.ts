@@ -19,7 +19,7 @@ import { recordFor } from '../../src/lib/game/classRecords'
 import { FAMILY_HEALTH } from '../../src/lib/game/health'
 import { FAMILY_KIT } from '../../src/lib/game/kits'
 import { expect, leaveBattle, test } from '../app'
-import { tap } from '../controller'
+import { beginTurn, debugState, hud, landed, press, release, tap } from '../controller'
 import { FIRST_ARMY, choose, doubleClick, labels, lightBar, opens, selection } from '../menu'
 
 test.beforeAll(() => {
@@ -353,6 +353,56 @@ test('DONE s battle fields LIBERATE s two-player records, and every player pig d
   expect(seen.dropping.map((pig) => pig.name).sort()).toEqual(own.pigs.map((pig) => pig.name).sort())
   expect(seen.dropping.some((pig) => other.pigs.some((one) => one.name === pig.name))).toBe(false)
 
+  await leaveBattle(page)
+  await expect(page.locator('#menu')).toBeVisible()
+  expect(app.errors()).toEqual([])
+})
+
+test('the pause button pauses a MULTI-PLAYER battle on one machine, as in single player', async ({ app }) => {
+  const { page } = app
+  await open(page)
+  await choose(page, 'DONE', 'multiPlayer')
+  await expect(page.locator('#battle')).toBeVisible()
+  await landed(page)
+  await beginTurn(page)
+
+  const paused = (): Promise<boolean> =>
+    page.evaluate(() => {
+      const pow = (window as unknown as { pow?: { battle?: { paused(): boolean } } }).pow
+      return pow?.battle?.paused() ?? false
+    })
+  const menu = (): Promise<{ row: number; players: number } | null> =>
+    page.evaluate(() => {
+      const pow = (window as unknown as { pow?: { battle?: { menu(): unknown } } }).pow
+      return (pow?.battle?.menu() ?? null) as { row: number; players: number } | null
+    })
+
+  const before = await debugState(page)
+  const clock = (await hud(page)).seconds
+  // exe: frontend/network-pause.md, 0x45BF43..0x45BF55 — only the NETWORK
+  // game ([game+0x320] = 1) skips the pause; every other game, MULTI-PLAYER
+  // on one machine included, pauses as single player does
+  // (frontend/escape-and-pause.md, the toggle 0x491F18).
+  await tap(page, 'pause')
+  expect(await paused()).toBe(true)
+  // …and it is the two-player battle the menu is opened over: DONE fields two
+  // (frontend/multi-player-slots.md, 0x42BFB6), on the menu's first row.
+  expect(await menu()).toMatchObject({ row: 0, players: 2 })
+
+  // The world is stopped: the pig does not walk and the turn clock stands
+  // (frontend/escape-and-pause.md: the tick and the world step are not run
+  // while paused, 0x47FA80, 0x47FBB2).
+  await press(page, 'walkForward')
+  await page.waitForTimeout(1200)
+  await release(page, 'walkForward')
+  const during = await debugState(page)
+  expect(during.x).toBeCloseTo(before.x, 3)
+  expect(during.z).toBeCloseTo(before.z, 3)
+  expect((await hud(page)).seconds).toBe(clock)
+
+  await tap(page, 'pause')
+  expect(await paused()).toBe(false)
+  expect(await menu()).toBeNull()
   await leaveBattle(page)
   await expect(page.locator('#menu')).toBeVisible()
   expect(app.errors()).toEqual([])

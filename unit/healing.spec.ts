@@ -107,11 +107,9 @@ test('a heal that lands spends the charge; a refused press spends nothing', { ta
   expect(heals.begin(medic)).toBe(false)
   expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(3)
   expect(heals.lastAttempt()?.amount).toBe(0)
-  // …and WHY it refused travels with it, because the bar prints a different
-  // line for each (ui/battle.ts). A body at its ceiling is `full`.
-  expect(events).toContainEqual(
-    expect.objectContaining({ kind: 'healFailed', pig: medic.id, reason: 'full' })
-  )
+  // exe: weapons/healing-hands.md, 0x47BD61..0x47BD6B → 0x47C6DC — the
+  // unhurt, clean body's exit plays P_OWW at the healer.
+  expect(events).toContainEqual(expect.objectContaining({ kind: 'healFailed', pig: medic.id }))
 
   grunt.health = 25
   events.length = 0
@@ -223,8 +221,8 @@ test('R2 the pig healed is the one in reach and cone where the pigs stand at eve
 
 test('R2 a cone empty by event 65 finds nobody there: nothing spent, no P_HEAL', { tag: '@nodata' }, () => {
   // exe: 0x47BD3C — nobody chosen by the search event 65 runs: no debit, no
-  // P_HEAL (`weapons/healing-hands.md` § The arm 0x47B894). The refusal's
-  // P_OWW and words ride `healFailed` (lib/game/events.ts).
+  // P_HEAL (`weapons/healing-hands.md` § The arm 0x47B894); its exit
+  // 0x47C6D2 plays P_OWW at the healer, which rides `healFailed`.
   const { medic, grunt, events, stepTo } = pressed()
   stepTo(20)
   grunt.position.z = -200
@@ -232,7 +230,7 @@ test('R2 a cone empty by event 65 finds nobody there: nothing spent, no P_HEAL',
   expect(grunt.health).toBe(25)
   expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(3)
   expect(events.some((one) => one.kind === 'healBegan')).toBe(false)
-  expect(events).toContainEqual(expect.objectContaining({ kind: 'healFailed', pig: medic.id, reason: 'nobody' }))
+  expect(events).toContainEqual(expect.objectContaining({ kind: 'healFailed', pig: medic.id }))
 })
 
 test('the last charge puts the hands away, and none of it spends the turn', { tag: '@nodata' }, () => {
@@ -280,7 +278,7 @@ test('a poisoned pig at full health is healed for nothing; a clean one is still 
   // exe: 0x47BD57 — no status bit, so the failure exit, which debits nothing.
   expect(heals.begin(medic)).toBe(false)
   expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(3)
-  expect(events).toContainEqual(expect.objectContaining({ kind: 'healFailed', reason: 'full' }))
+  expect(events).toContainEqual(expect.objectContaining({ kind: 'healFailed', pig: medic.id }))
 
   // Poisoned, at its ceiling: the hands go on and the charge is spent.
   // exe: 0x47BD57 — a status bit sends it to the heal path 0x47BD70, whose
@@ -297,27 +295,4 @@ test('a poisoned pig at full health is healed for nothing; a clean one is still 
   // clears the status (0x4680A6) — the engine cures on this `healed`.
   expect(grunt.health).toBe(maxHealthFor(0))
   expect(events).toContainEqual(expect.objectContaining({ kind: 'healed', amount: 0, pig: grunt.id }))
-})
-
-test('a press with NOBODY in the cone refuses for a different reason', { tag: '@nodata' }, () => {
-  // The other half of the split the bar reads: no body in front at all, as
-  // against one that is simply already well. The exe says nothing either way
-  // — the words are the remake's (CLAUDE.md, `[deliberate]`).
-  const pigs = field([
-    { x: 0, z: 0, pigClass: 11 },
-    // Well behind the healer, so the cone cannot reach: HEAL_ARC is 45° off
-    // the facing and this one is at 180°.
-    { x: 0, z: -3000, pigClass: 0 }
-  ])
-  pigs[1].health = 1
-  const events: BattleEvent[] = []
-  const clips = Array.from({ length: 83 }, () => ({ frameCount: 25 }))
-  const heals = createHealing({ pigs: () => pigs, clips, afflicted: () => false }, (event) => events.push(event))
-
-  expect(heals.begin(pigs[0])).toBe(false)
-  expect(amountOf(pigs[0].carrying, SKILL.HEALING_HANDS)).toBe(3)
-  expect(events).toContainEqual(
-    expect.objectContaining({ kind: 'healFailed', pig: pigs[0].id, reason: 'nobody' })
-  )
-  expect(events.some((one) => one.kind === 'healBegan')).toBe(false)
 })

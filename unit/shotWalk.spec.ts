@@ -56,7 +56,7 @@ const SPOT = { tx: 36, tz: 30 }
 const CORNER = { x: 2048, z: -1024 }
 
 /** The walk's patch on: the search runs. */
-const WALK_PATCH: Patches = { walk: true }
+const WALK_PATCH: Patches = { walk: true, pauseBar: false }
 
 const world = (over: {
   patches?: Patches
@@ -113,7 +113,7 @@ const world = (over: {
     jet: null,
     clock: 0,
     crates: [],
-    pathField: { pigs: [], decoys: [], mines: [], loose: [] },
+    pathField: { pigs: [], decoys: [], built: [], mines: [], loose: [] },
     mounts: [],
     doors: { building: null, vehicle: null },
     // The neutral roll: `rand` odd, the line turned the + way.

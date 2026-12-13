@@ -20,7 +20,8 @@
 
 import { test, expect } from '@playwright/test'
 
-import { burst, flingSpeed } from '../src/lib/game/blast'
+import { burst } from '../src/lib/game/blast'
+import { fromExeSpeed } from '../src/lib/game/ballistics'
 import { hurlVelocity } from '../src/lib/game/tumble'
 import type { Velocity } from '../src/lib/game/tumble'
 import { blastReach } from '../src/lib/game/grenade'
@@ -37,9 +38,17 @@ const BODY = { footOffset: 100, crownRise: 80 }
 // A GRENADE's own row: thirty points over 1024, thrown with its FORCE of
 // 2600 (lib/game/blast.ts — the throw is the force's, not the damage's).
 const GRENADE_FORCE = 2600
-const CHARGE = { damage: 30 * DAMAGE_UNIT, reach: blastReach(1024), force: GRENADE_FORCE }
-/** What that charge throws with at the core. */
-const CORE_FLING = flingSpeed(GRENADE_FORCE, 1)
+/** …and its radius, the row's +0x04: the phantom's `R`. */
+const GRENADE_RADIUS = 1024
+const CHARGE = { damage: 30 * DAMAGE_UNIT, reach: blastReach(GRENADE_RADIUS), force: GRENADE_FORCE }
+/**
+ * How hard that charge throws a body whose centre is `d` from the burst, as a
+ * speed. exe: weapons/fire/blast-push-projectile.md, 0x40A726..0x40A7D5 —
+ * `M = F − 3·F·d / 4R`, from the burst itself with no core; over a pig's mass
+ * of 30 (weapons/fire/phantom-sweep.md, 0x40A500).
+ */
+const flungAt = (d: number): number =>
+  fromExeSpeed((GRENADE_FORCE / 30) * (1 - (3 * d) / (4 * GRENADE_RADIUS)))
 
 /**
  * One pig standing at the origin (soles at y = 0, centre at y = −100), a
@@ -78,8 +87,8 @@ test('a charge UNDER the trotters throws the pig straight UP', { tag: '@nodata' 
   expect(v.vy).toBeLessThan(0)
   expect(Math.abs(v.vx)).toBeLessThan(1e-6)
   expect(Math.abs(v.vz)).toBeLessThan(1e-6)
-  // …and as hard as thirty points throw: the full core impulse.
-  expect(Math.hypot(v.vx, v.vy, v.vz)).toBeCloseTo(CORE_FLING, 6)
+  // …and as hard as the force a hundred from the burst throws.
+  expect(Math.hypot(v.vx, v.vy, v.vz)).toBeCloseTo(flungAt(100), 6)
 })
 
 test('OFFSET but still under the trotters: straight up all the same', { tag: '@nodata' }, () => {
@@ -92,7 +101,7 @@ test('OFFSET but still under the trotters: straight up all the same', { tag: '@n
   expect(v.vy).toBeLessThan(0)
   expect(Math.abs(v.vx)).toBeLessThan(1e-6)
   expect(Math.abs(v.vz)).toBeLessThan(1e-6)
-  expect(Math.hypot(v.vx, v.vy, v.vz)).toBeCloseTo(CORE_FLING, 6)
+  expect(Math.hypot(v.vx, v.vy, v.vz)).toBeCloseTo(flungAt(Math.hypot(50, 100)), 6)
 })
 
 test('just PAST the trotters: the full 45° knock away — no vertical window beyond the body', { tag: '@nodata' }, () => {
@@ -105,7 +114,7 @@ test('just PAST the trotters: the full 45° knock away — no vertical window be
   expect(v.vy).toBeLessThan(0)
   expect(Math.abs(v.vz)).toBeLessThan(1e-6)
   expect(-v.vy).toBeCloseTo(v.vx, 6)
-  expect(Math.hypot(v.vx, v.vy, v.vz)).toBeCloseTo(CORE_FLING, 6)
+  expect(Math.hypot(v.vx, v.vy, v.vz)).toBeCloseTo(flungAt(Math.hypot(120, 100)), 6)
 })
 
 test('a SHALLOW line takes the knock\'s own 45° — nothing is ever thrown flat', { tag: '@nodata' }, () => {
@@ -118,7 +127,7 @@ test('a SHALLOW line takes the knock\'s own 45° — nothing is ever thrown flat
   expect(v.vy).toBeLessThan(0)
   expect(Math.abs(v.vz)).toBeLessThan(1e-6)
   expect(-v.vy).toBeCloseTo(v.vx, 6)
-  expect(Math.hypot(v.vx, v.vy, v.vz)).toBeCloseTo(CORE_FLING, 6)
+  expect(Math.hypot(v.vx, v.vy, v.vz)).toBeCloseTo(flungAt(Math.hypot(300, 100)), 6)
 })
 
 test('level with the centre: the same 45° knock away', { tag: '@nodata' }, () => {
@@ -139,12 +148,12 @@ test('a charge ABOVE AND BEHIND knocks the pig 45° away — never swallowed', {
   expect(v.vx).toBeGreaterThan(0)
   expect(-v.vy).toBeCloseTo(v.vx, 6)
   expect(Math.abs(v.vz)).toBeLessThan(1e-6)
-  expect(Math.hypot(v.vx, v.vy, v.vz)).toBeCloseTo(CORE_FLING, 6)
+  expect(Math.hypot(v.vx, v.vy, v.vz)).toBeCloseTo(flungAt(Math.hypot(100, 300)), 6)
 })
 
 test('a charge DEAD OVERHEAD slams straight down — the landing does the rest', { tag: '@nodata' }, () => {
   const v = thrown({ x: 0, y: -400, z: 0 })!
-  expect(v.vy).toBeCloseTo(CORE_FLING, 6)
+  expect(v.vy).toBeCloseTo(flungAt(300), 6)
   expect(Math.abs(v.vx)).toBeLessThan(1e-6)
   expect(Math.abs(v.vz)).toBeLessThan(1e-6)
 })
@@ -154,7 +163,7 @@ test('…and OVERHEAD is the whole footprint, not the axis: offset above still s
   // BODY. Fifty off the axis, four hundred up: inside the trotters' circle,
   // so down it goes, on the spot.
   const v = thrown({ x: -50, y: -400, z: 0 })!
-  expect(v.vy).toBeCloseTo(CORE_FLING, 6)
+  expect(v.vy).toBeCloseTo(flungAt(Math.hypot(50, 300)), 6)
   expect(Math.abs(v.vx)).toBeLessThan(1e-6)
   expect(Math.abs(v.vz)).toBeLessThan(1e-6)
 })
@@ -166,7 +175,9 @@ test('a burst INSIDE the body has one way to send it: straight up', { tag: '@nod
   expect(v.vy).toBeLessThan(0)
   expect(Math.abs(v.vx)).toBeLessThan(1e-6)
   expect(Math.abs(v.vz)).toBeLessThan(1e-6)
-  expect(Math.hypot(v.vx, v.vy, v.vz)).toBeCloseTo(CORE_FLING, 6)
+  // …and with the whole force: at the burst itself the falloff takes nothing.
+  // exe: weapons/fire/blast-push-projectile.md, 0x40A726..0x40A7D5.
+  expect(Math.hypot(v.vx, v.vy, v.vz)).toBeCloseTo(fromExeSpeed(GRENADE_FORCE / 30), 6)
 })
 
 test('the farther pig is thrown slower — the impulse rides the falloff', { tag: '@nodata' }, () => {
@@ -192,7 +203,58 @@ test('the farther pig is thrown slower — the impulse rides the falloff', { tag
     createBus().emit
   )
   const [near, far] = pigs
-  expect(speeds.get(near.id)!).toBeCloseTo(CORE_FLING, 6)
+  expect(speeds.get(near.id)!).toBeCloseTo(flungAt(100), 6)
+  expect(speeds.get(far.id)!).toBeCloseTo(flungAt(Math.hypot(900, 100)), 6)
   expect(speeds.get(far.id)!).toBeGreaterThan(0)
   expect(speeds.get(far.id)!).toBeLessThan(speeds.get(near.id)!)
+})
+
+test('a blast\'s throw has NO CORE: it falls off from the burst itself', { tag: '@nodata' }, () => {
+  // Each burst level with the body's centre, `d` out along −x, so the distance
+  // to the centre is `d` exactly. exe: weapons/fire/blast-push-projectile.md,
+  // 0x40A726..0x40A7D5 — `M = F − 3·F·d / 4R`, R the row's 1024; over a pig's
+  // mass of 30 (weapons/fire/phantom-sweep.md, 0x40A500). The damage's 512 of
+  // full points (weapons/fire/damage.md, 0x48CC33) is not in it.
+  const speed = (d: number): number => {
+    const v = thrown({ x: -d, y: -BODY.footOffset, z: 0 })!
+    return Math.hypot(v.vx, v.vy, v.vz) / fromExeSpeed(1)
+  }
+  // At the burst itself, the whole 2600 / 30.
+  expect(speed(0)).toBeCloseTo(2600 / 30, 6)
+  // Inside the damage's core it already falls off: 78.2 at 133.5, where the
+  // damage is still whole (the issue's case, from the lob bench).
+  expect(speed(133.5)).toBeCloseTo(78.2, 1)
+  expect(speed(133.5)).toBeLessThan(2600 / 30)
+  // At the row's radius, a quarter: 3d/4R is three quarters.
+  expect(speed(GRENADE_RADIUS)).toBeCloseTo(2600 / 30 / 4, 6)
+  // …and 16.3 at 1109, the lob bench's last dummy inside the damage's rim.
+  expect(speed(1109)).toBeCloseTo(16.3, 1)
+})
+
+test('a blast of no force throws nobody, wherever the body stands', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/phantom-sweep.md, the force column — the gases carry 0,
+  // and M = 0 · (1 − 3d/4R) is nothing at any distance.
+  for (const d of [0, 133.5, 600]) {
+    let flung = 0
+    const game = new Game({
+      players: [{ name: 'Tommy', pigNames: ['Nobby'] }],
+      spawns: [{ x: 0, z: 0, y: 0, body: BODY }]
+    })
+    const pig = game.currentPig
+    burst(
+      { x: -d, y: -BODY.footOffset, z: 0 },
+      { ...CHARGE, force: 0 },
+      {
+        pigs: () => [pig],
+        targets: [],
+        present: () => true,
+        training: false,
+        fling: (_flung, given) => {
+          if (Math.hypot(given.vx, given.vy, given.vz) > 0) flung++
+        }
+      },
+      createBus().emit
+    )
+    expect(flung).toBe(0)
+  }
 })

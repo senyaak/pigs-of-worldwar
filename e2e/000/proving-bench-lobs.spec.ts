@@ -13,7 +13,9 @@
 //   the row's figure is what it pays.
 // - **Reach**: a dummy just inside the remake's rim and one just outside it.
 // - **The throw of the dummy**: row +0x08 over a pig's mass of 30
-//   (weapons/fire/phantom-sweep.md, 0x40A500), as a speed in exe units a frame. Its
+//   (weapons/fire/phantom-sweep.md, 0x40A500), falling off from the burst itself as
+//   1 − 3d/4R over the row's radius (weapons/fire/blast-push-projectile.md,
+//   0x40A726..0x40A7D5), as a speed in exe units a frame. Its
 //   DIRECTION is `[play]` and not asserted here (`hurlVelocity`, lib/game/tumble.ts;
 //   docs/facts/knock-and-throw.md), the vertical the exe doubles with it.
 //
@@ -79,6 +81,13 @@ const TOUCH = 0xaa / 2 + 0x23 / 2
 /** The points a dummy stands with, far past anything thrown here. */
 const STOUT = 1000
 
+/** A blast's throw of a body whose centre is `d` from the burst, in exe units a frame:
+ * the force falls off from the burst itself, with no core, over a pig's mass of 30.
+ * exe: weapons/fire/phantom-sweep.md, 0x40A500; weapons/fire/blast-push-projectile.md,
+ * 0x40A726..0x40A7D5: M = F − 3·F·d / 4R, R the row's +0x04. */
+const throwAt = (force: number, radius: number, d: number): number =>
+  (force / 30) * (1 - (3 * d) / (4 * radius))
+
 /** One burst of a throw. */
 interface Burst {
   at: Point
@@ -109,6 +118,8 @@ interface Struck {
   healed: number[]
   /** The speed of each throw, in exe units a frame. */
   throws: number[]
+  /** For each throw, how far the burst that threw it was from the body's centre. */
+  from: number[]
   health: number
   poisoned: boolean
   /** Clips it was put in by something thrown: the sneeze, here. */
@@ -213,9 +224,24 @@ async function flightOf(skill: Skill): Promise<Flight> {
   }
 }
 
+/** For each throw of this dummy, how far the burst before it was from the body's
+ * centre as it was thrown. */
+function throwsFrom(heard: Bench['heard'], dummy: Pig): number[] {
+  const from: number[] = []
+  let last: Point | null = null
+  for (const event of heard) {
+    if (event.kind === 'blasted') last = event.at
+    if (event.kind !== 'flung' || event.pig !== dummy.id || last === null) continue
+    const centre = originY(event.at.y, dummy.body)
+    from.push(Math.hypot(event.at.x - last.x, centre - last.y, event.at.z - last.z))
+  }
+  return from
+}
+
 /** What the bus says this dummy went through. */
 function reportOn({ engine, heard }: Bench, dummy: Pig): Struck {
   return {
+    from: throwsFrom(heard, dummy),
     damage: heard.flatMap((event) =>
       event.kind === 'damaged' && event.pig === dummy.id && event.blow === true ? [event.amount] : []
     ),
@@ -332,22 +358,23 @@ test('19 GRENADE: 300 a frame, a 153-frame fuse, 30 points at the core', async (
   // exe: weapons/fire/damage.md, 0x48CC33: 3840 is 30 points inside 512 units.
   expect(core.damage).toEqual([30])
   expect(STOUT - core.health).toBe(30)
-  // DIFFERS, #213: the remake has the throw's falloff keep the damage's core, so
-  // this is the whole 2600 / 30. exe: weapons/fire/phantom-sweep.md, 0x40A500: it runs
-  // from the burst, 1 - 3d/4R with R the row's 1024, so 78.2 from the 133.5 to the
-  // body's centre.
+  // exe: weapons/fire/phantom-sweep.md, 0x40A500: the throw runs from the burst,
+  // 1 - 3d/4R with R the row's 1024 (`throwAt`), so about 78 from the 130-odd to the
+  // body's centre, where the damage is still whole: short of the whole 2600 / 30.
   expect(core.throws).toHaveLength(1)
-  expect(core.throws[0]).toBeCloseTo(2600 / 30, 3)
+  expect(core.throws[0]).toBeCloseTo(throwAt(2600, 1024, core.from[0]), 3)
+  expect(core.throws[0]).toBeLessThan(2600 / 30 - 5)
 
   const { inside, outside } = await atTheRim(GRENADE, flight, 1109)
   // DIFFERS, #212: the remake's divisor is 1024 + 85 - 512, and it rounds. exe:
   // weapons/fire/blast-range-and-rim.md, 0x48CC46, 0x405710: a pig's term is 147, so
   // 659; 0x477C4A: the points are cut, so 9 at this distance.
   expect(inside.damage).toEqual([8])
-  // DIFFERS, #213: the same falloff as the core's. exe:
-  // weapons/fire/phantom-sweep.md, 0x40A500: 16.3 at this distance.
+  // exe: weapons/fire/phantom-sweep.md, 0x40A500: the same falloff from the burst,
+  // about 16.3 at this distance, where the whole force would be 86.7.
   expect(inside.throws).toHaveLength(1)
-  expect(inside.throws[0]).toBeCloseTo(21.8, 0)
+  expect(inside.throws[0]).toBeCloseTo(throwAt(2600, 1024, inside.from[0]), 3)
+  expect(inside.throws[0]).toBeLessThan(20)
   // The remake's rim. exe: weapons/fire/phantom-sweep.md, 0x409EF0: a sphere of the row's
   // radius; weapons/fire/blast-range-and-rim.md, 0x405710: a pig is 85 across its axes.
   // That the two add is inferred: the sweep's fine test is not read.
@@ -394,12 +421,14 @@ test('20 CLUSTER GRENADE: the grenade, then five bomblets of 15 points at 250 a 
   // "worst case on one body: 30 + 5×15".
   expect(core.damage).toEqual([30, 15, 15, 15, 15, 15])
   expect(STOUT - core.health).toBe(105)
-  // DIFFERS, #213: each the whole force / 30. exe: weapons/fire/phantom-sweep.md,
-  // 0x40A500: 1 - 3d/4R from the burst. Force: weapons/cluster.md, 0x43290E 2600;
-  // the bomblet's row (0x4C2030 + 33 × 40) carries 1300 in the same place.
+  // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R from the burst. Force and
+  // radius: weapons/cluster.md, 0x43290E 2600 over 1024; the bomblet's row
+  // (0x4C2030 + 33 × 40) 1300 over 1024.
   expect(core.throws).toHaveLength(6)
-  expect(core.throws[0]).toBeCloseTo(2600 / 30, 3)
-  for (const thrown of core.throws.slice(1)) expect(thrown).toBeCloseTo(1300 / 30, 3)
+  expect(core.throws[0]).toBeCloseTo(throwAt(2600, 1024, core.from[0]), 3)
+  core.throws.slice(1).forEach((thrown, i) => {
+    expect(thrown).toBeCloseTo(throwAt(1300, 1024, core.from[i + 1]), 3)
+  })
 
   const { inside, outside } = await atTheRim(CLUSTER_GRENADE, flight, 1109)
   // DIFFERS, #212: as 19. exe: weapons/fire/blast-range-and-rim.md, 0x48CC46: 9.
@@ -422,10 +451,10 @@ test('21 HIGH EXPLOSIVE: 300 a frame, 60 points at the core over a 1536 field', 
   // exe: weapons/fire/damage.md, 0x48CC33: 7680 is 60 points inside 512 units.
   expect(core.damage).toEqual([60])
   expect(STOUT - core.health).toBe(60)
-  // DIFFERS, #213: the whole 3900 / 30. exe: weapons/fire/phantom-sweep.md,
-  // 0x40A500: 1 - 3d/4R with R 1536, so 121.5 from the 133.5 to the body's centre.
+  // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R with R 1536, so about 121.5
+  // from the 130-odd to the body's centre.
   expect(core.throws).toHaveLength(1)
-  expect(core.throws[0]).toBeCloseTo(3900 / 30, 3)
+  expect(core.throws[0]).toBeCloseTo(throwAt(3900, 1536, core.from[0]), 3)
 
   const { inside, outside } = await atTheRim(HIGH_EXPLOSIVE, flight, 1621)
   // DIFFERS, #212: the remake's divisor is 1536 + 85 - 512, and it rounds. exe:
@@ -450,10 +479,10 @@ test('22 ROLLER: 300 a frame, 40 points at the core over a 1024 field', async ()
   // exe: weapons/fire/damage.md, 0x48CC33: 5120 is 40 points inside 512 units.
   expect(core.damage).toEqual([40])
   expect(STOUT - core.health).toBe(40)
-  // DIFFERS, #213: the whole 2600 / 30. exe: weapons/fire/phantom-sweep.md,
-  // 0x40A500: 78.2 from the 133.5 to the body's centre.
+  // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R with R 1024, so about 78
+  // from the 130-odd to the body's centre.
   expect(core.throws).toHaveLength(1)
-  expect(core.throws[0]).toBeCloseTo(2600 / 30, 3)
+  expect(core.throws[0]).toBeCloseTo(throwAt(2600, 1024, core.from[0]), 3)
 
   const { inside, outside } = await atTheRim(ROLLER, flight, 1109)
   // DIFFERS, #212: as 19. exe: weapons/fire/blast-range-and-rim.md, 0x48CC46: 12.
@@ -512,9 +541,9 @@ test('27 SUPER GRENADE: 300 a frame, 30 points at the core over a 1024 field', a
   // exe: weapons/fire/damage.md, 0x48CC33: 3840 is 30 points inside 512 units.
   expect(core.damage).toEqual([30])
   expect(STOUT - core.health).toBe(30)
-  // DIFFERS, #213: as 19.
+  // exe: weapons/fire/phantom-sweep.md, 0x40A500: as 19, the row's 2600 over 1024.
   expect(core.throws).toHaveLength(1)
-  expect(core.throws[0]).toBeCloseTo(2600 / 30, 3)
+  expect(core.throws[0]).toBeCloseTo(throwAt(2600, 1024, core.from[0]), 3)
 
   const { inside, outside } = await atTheRim(SUPER_GRENADE, flight, 1109)
   // DIFFERS, #212: as 19. exe: weapons/fire/blast-range-and-rim.md, 0x48CC46: 9.
@@ -559,12 +588,11 @@ test('28 MORTAR: no gauge, 45° at its floor, 50 points at the core, then three 
     // exe: weapons/cluster.md, 0x4339A6: 6400 is 50 points; 0x433249: 2560 is 20.
     expect(core.damage).toEqual([50, 20])
     expect(STOUT - core.health).toBe(70)
-    // DIFFERS, #213: each the whole force / 30. exe: weapons/fire/phantom-sweep.md,
-    // 0x40A500: 1 - 3d/4R from the burst. Force: weapons/cluster.md, 0x4C26C0 3900;
-    // 0x4C21E8 1300.
+    // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R from the burst. Force and
+    // radius: weapons/cluster.md, 0x4C26C0 3900 over 2048; 0x4C21E8 1300 over 1024.
     expect(core.throws).toHaveLength(2)
-    expect(core.throws[0]).toBeCloseTo(3900 / 30, 3)
-    expect(core.throws[1]).toBeCloseTo(1300 / 30, 3)
+    expect(core.throws[0]).toBeCloseTo(throwAt(3900, 2048, core.from[0]), 3)
+    expect(core.throws[1]).toBeCloseTo(throwAt(1300, 1024, core.from[1]), 3)
   }
 
   const { inside, outside } = await atTheRim(MORTAR, flight, 2133)
@@ -621,10 +649,10 @@ test('29 BAZOOKA: 500 a frame, no fuse, 40 points at the core over a 2048 field'
   // weapons/fire/damage.md, 0x48CC33: whole inside 512 units.
   expect(core.damage).toEqual([40])
   expect(STOUT - core.health).toBe(40)
-  // DIFFERS, #213: the whole 3900 / 30. exe: weapons/fire/phantom-sweep.md,
-  // 0x40A500: 1 - 3d/4R with R 2048, so 123.6 from the 133.5 to the body's centre.
+  // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R with R 2048, so about 124
+  // from the 130-odd to the body's centre.
   expect(core.throws).toHaveLength(1)
-  expect(core.throws[0]).toBeCloseTo(3900 / 30, 3)
+  expect(core.throws[0]).toBeCloseTo(throwAt(3900, 2048, core.from[0]), 3)
 
   const { inside, outside } = await atTheRim(BAZOOKA, flight, 2133)
   // DIFFERS, #212: the remake's divisor is 2048 + 85 - 512, and it rounds. exe:
