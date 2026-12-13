@@ -29,15 +29,18 @@
   Compaction) — so this is the exe's arithmetic, not a defect anything can
   show, and it is not in [exe-fixes.md](exe-fixes.md).
 
-- `[deliberate]` **The roster counts DEATHS, and nothing draws them.** The
-  exe has no deaths number at all — a death there is the fall order and the
-  slot emptying — and the remake keeps one on the roster pig (`deaths`,
-  counted by `regroup` when a pig gets up, so a replay counts nothing and a
-  pig gone for good takes its number with it). It was on the `pigpro` board
-  as a third pair beside battles and kills, and **play took it off again**:
-  "третья иконка не нужна — только сколько битв и сколько убил врагов". The
-  board is the original's two counts. `lib/game/roster.ts`,
-  `ui/playerScreen.ts`.
+- `[exe]` **The roster keeps no count of deaths.** The battle → roster
+  writeback names every field it hands the slot — the slot emptied, kills,
+  damage, PROPOINTs and the order of death `+0x2C` — and none is a number of
+  deaths (`debrief/notes.md` § The battle → roster writeback, 0x497930): a
+  death is the fall order and the slot emptying. The roster pig carries none
+  (`Pig` in `lib/game/roster.ts`), and a save written while the remake still
+  kept one loads with it dropped (`parse` in `lib/game/save.ts`);
+  `unit/kills.spec.ts` R1 and R2.
+- `[exe]` **The squad board prints two counts: battles and kills.** Its last
+  line for a lit pig is the slot's missions and score behind the `battle` and
+  `kills` icons (`frontend/player-screen.md` § The BOARD's words,
+  0x428A59..0x428A8B); `ui/playerScreen.ts`.
 - `[exe]` **A kill counts for the pig whose TURN it is, not the weapon's
   owner, and only for a victim of another side.** The slot's kills are the
   battle pig's `+0x1D0`, copied over by the roster writeback
