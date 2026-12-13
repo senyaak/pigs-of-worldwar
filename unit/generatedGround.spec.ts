@@ -11,7 +11,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { BLOCK_SIZE, TILE_WATER } from '../src/lib/formats/pmg'
+import { BLOCK_SIZE, TILE_MINE, TILE_WATER } from '../src/lib/formats/pmg'
 import { CrtRand } from '../src/lib/game/generated/crtRand'
 import { flood } from '../src/lib/game/generated/flood'
 import { parseGen } from '../src/lib/game/generated/genFile'
@@ -20,46 +20,12 @@ import { generateGround } from '../src/lib/game/generated/ground'
 import type { GeneratedGround } from '../src/lib/game/generated/ground'
 import { FLOOR, buildHeights, ceilingOf } from '../src/lib/game/generated/heights'
 import { GroundSet, levelFromCode } from '../src/lib/game/generated/levelCode'
+import { mineIndex } from '../src/lib/game/generated/mineTiles'
 import { tileTexture, tileType, wetCode } from '../src/lib/game/generated/tileType'
 import { Code, GenWork, SIDE } from '../src/lib/game/generated/work'
+import { PIGS_ON_FIELD, SETS } from './generatedSets'
 
-// `terrain/gen-file.md` § The six files: TOTAL, MINE_TEXTURES, JOINS (n→),
-// TEXTINFO 0..k, INTERIOR (terrain: TRIES, TARGET, SPREAD, WIGGLY); `snow` only
-// in GENSNOW's header line (§ Quirks of the search).
-const SETS: Record<GroundSet, GenSettings> = {
-  [GroundSet.Brack]: {
-    total: 80, mineTextures: 64, joins: [0, 0, 0, 0], textInfo: [1, 1, 4, 5], snow: false,
-    interior: [{ terrain: 3, tries: 8, target: 0, spread: 80, wiggly: 5 }]
-  },
-  [GroundSet.Chalk]: {
-    total: 80, mineTextures: 64, joins: [0, 0, 0, 0], textInfo: [1, 5, 4, 1], snow: false,
-    interior: [{ terrain: 3, tries: 8, target: 0, spread: 80, wiggly: 5 }]
-  },
-  [GroundSet.Desert]: {
-    total: 105, mineTextures: 84, joins: [0, 0, 1, 1, 3], textInfo: [7, 7, 4, 5, 5], snow: false,
-    interior: [
-      { terrain: 3, tries: 5, target: 1, spread: 100, wiggly: 2 },
-      { terrain: 4, tries: 4, target: 3, spread: 70, wiggly: 1 }
-    ]
-  },
-  [GroundSet.Lava]: {
-    total: 80, mineTextures: 64, joins: [0, 0, 0, 2], textInfo: [5, 1, 11, 11], snow: false,
-    interior: [{ terrain: 3, tries: 5, target: 2, spread: 80, wiggly: 5 }]
-  },
-  [GroundSet.Mud]: {
-    total: 80, mineTextures: 64, joins: [0, 0, 1, 2], textInfo: [5, 0, 10, 4], snow: false,
-    interior: [{ terrain: 3, tries: 10, target: 2, spread: 80, wiggly: 1 }]
-  },
-  [GroundSet.Snow]: {
-    total: 80, mineTextures: 64, joins: [0, 0, 0, 2], textInfo: [5, 9, 8, 4], snow: true,
-    interior: [{ terrain: 3, tries: 3, target: 2, spread: 50, wiggly: 1 }]
-  }
-}
-
-/** Two teams of four, as `terrain/gen-level.py` runs every level (`objects/hull-water-reach.py`). */
-const PIGS_ON_FIELD = 8
-
-/** What `terrain/gen-level.py` prints for a level, less the mines' tiles (#544). */
+/** What `terrain/gen-level.py` prints for a level, up to the random after the tile pass. */
 interface Measured {
   code: string
   set: GroundSet
@@ -73,6 +39,10 @@ interface Measured {
   sites: [number, number][]
   wet: number
   wetTyped: number
+  /** Tiles with the mine bit. */
+  mines: number
+  /** The tiles' texture bytes (+11) summed. */
+  texsum: number
   turnsum: number
   random: number
 }
@@ -83,37 +53,37 @@ const LEVELS: Measured[] = [
   {
     code: 'ABCDEFGHIJK', set: GroundSet.Snow, params: [6, 8, 4, 11, 6], seed: 123341838, level: 2788, heights: 12989817,
     codes: [1352, 15, 35, 55, 1549, 583, 507, 0], sites: [[41, 36], [43, 45], [42, 20], [41, 28], [35, 47]],
-    wet: 495, wetTyped: 495, turnsum: 16500, random: 1455853530
+    wet: 495, wetTyped: 495, mines: 395, texsum: 109269, turnsum: 16500, random: 1455853530
   },
   // ZZZZZZZZZZZ GENDESRT
   {
     code: 'ZZZZZZZZZZZ', set: GroundSet.Desert, params: [6, 7, 4, 8, 4], seed: 1158147801, level: 2514, heights: 12032322,
     codes: [2, 969, 15, 78, 1507, 719, 611, 195], sites: [],
-    wet: 2226, wetTyped: 2226, turnsum: 16853, random: 2598487005
+    wet: 2226, wetTyped: 2226, mines: 169, texsum: 127086, turnsum: 16853, random: 2598487005
   },
   // GGGGGGGGGGG GENBRACK
   {
     code: 'GGGGGGGGGGG', set: GroundSet.Brack, params: [8, 6, 3, 13, 5], seed: 4031670172, level: 2540, heights: 12906628,
     codes: [865, 18, 33, 84, 1099, 774, 1223, 0], sites: [],
-    wet: 1873, wetTyped: 1873, turnsum: 17262, random: 2761356987
+    wet: 1873, wetTyped: 1873, mines: 304, texsum: 135744, turnsum: 17262, random: 2761356987
   },
   // CCCCCCCCCCC GENMUD
   {
     code: 'CCCCCCCCCCC', set: GroundSet.Mud, params: [7, 6, 2, 11, 4], seed: 1697960416, level: 3399, heights: 15924799,
     codes: [15, 1842, 49, 81, 114, 665, 1330, 0], sites: [],
-    wet: 1273, wetTyped: 1273, turnsum: 17786, random: 2109953838
+    wet: 1273, wetTyped: 1273, mines: 327, texsum: 121553, turnsum: 17786, random: 2109953838
   },
   // PIGSOFWARXX GENCHALK
   {
     code: 'PIGSOFWARXX', set: GroundSet.Chalk, params: [9, 8, 2, 9, 4], seed: 2117460603, level: 3689, heights: 16698732,
     codes: [589, 0, 2, 60, 1922, 657, 866, 0], sites: [],
-    wet: 2579, wetTyped: 2579, turnsum: 15963, random: 835512663
+    wet: 2579, wetTyped: 2579, mines: 201, texsum: 130374, turnsum: 15963, random: 835512663
   },
   // TTTTTTTTTTT GENLAVA
   {
     code: 'TTTTTTTTTTT', set: GroundSet.Lava, params: [8, 8, 1, 8, 5], seed: 4100034111, level: 4237, heights: 19180239,
     codes: [1320, 4, 16, 57, 751, 650, 1298, 0], sites: [],
-    wet: 2699, wetTyped: 2699, turnsum: 17915, random: 2000921729
+    wet: 2699, wetTyped: 2699, mines: 157, texsum: 125620, turnsum: 17915, random: 2000921729
   }
 ]
 
@@ -132,6 +102,13 @@ function tileBytes(pmg: Uint8Array): { flag: number; turn: number }[] {
     }
   }
   return out
+}
+
+/** The tiles' texture bytes (+11) summed. */
+function textureSum(pmg: Uint8Array): number {
+  let sum = 0
+  for (let b = 0; b < 256; b++) for (let t = 0; t < 16; t++) sum += pmg[b * BLOCK_SIZE + 0x70 + 16 * t + 11]
+  return sum
 }
 
 function codeKinds(work: GenWork): number[] {
@@ -264,8 +241,9 @@ test.describe('R3 the tiles', () => {
     expect(at(20)).toBe(4 * 6) // JOINS[3] is 2: slot 5·2 − 4
   })
 
-  test('the tile pass writes the turn’s low bits at +10 and the type with the water bit at +6', { tag: '@nodata' }, () => {
-    // exe: objects/hull-water-reach.md, 0x4543D0 (the turn), 0x45440A and 0x454431 (the type and 0x20).
+  test('the tile pass writes the turn’s low bits at +10 and the type with the water and mine bits at +6', { tag: '@nodata' }, () => {
+    // exe: objects/hull-water-reach.md, 0x4543D0 (the turn), 0x45440A and 0x454431 (the type and
+    // 0x20); objects/gen-objects.md § The mines, 0x454442..0x454463 (0x40 on a dry tile still marked).
     const made = ground('CCCCCCCCCCC')
     const bytes = tileBytes(made.pmg)
     const settings = SETS[GroundSet.Mud]
@@ -276,7 +254,9 @@ test.describe('R3 the tiles', () => {
         const code = made.work.code(col, row)
         const { flag, turn } = bytes[b * 16 + t]
         expect(turn).toBe(made.work.turn(col, row) & 7)
-        expect(flag).toBe(tileType(settings, code) | (wetCode(settings, code) ? TILE_WATER : 0))
+        const wet = wetCode(settings, code)
+        const mined = !wet && made.mines[mineIndex(col, row)] === 1
+        expect(flag).toBe(tileType(settings, code) | (wet ? TILE_WATER : 0) | (mined ? TILE_MINE : 0))
       }
     }
   })
@@ -304,6 +284,8 @@ test.describe('R4 and R5 the heights, the interior and the tiles are the exe’s
       const bytes = tileBytes(made.pmg)
       expect(bytes.filter((b) => b.flag & TILE_WATER).length).toBe(level.wet)
       expect(bytes.filter((b) => b.flag & TILE_WATER && [4, 0xb].includes(b.flag & 0x1f)).length).toBe(level.wetTyped)
+      expect(bytes.filter((b) => b.flag & TILE_MINE).length).toBe(level.mines)
+      expect(textureSum(made.pmg)).toBe(level.texsum)
       expect(bytes.reduce((sum, b) => sum + b.turn, 0)).toBe(level.turnsum)
       expect(made.rand.state).toBe(level.random)
     })
@@ -344,7 +326,10 @@ test.describe('the level code and the .GEN text', () => {
       '+3:11 d',
       '+4:9 e',
       'INTERIOR 1',
-      '+3:TRIES 6, TARGET 1, SPREAD 40, WIGGLY 0,'
+      '+3:TRIES 6, TARGET 1, SPREAD 40, WIGGLY 0,',
+      'OBJECTS:',
+      'LARGE 1',
+      '+TANK/'
     ].join('\r\n')
     const settings = parseGen(text)
     // `+4` IS found past TEXTURES (on the TEXTINFO line), so it counts, and its JOINS is
