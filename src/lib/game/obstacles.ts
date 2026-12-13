@@ -18,7 +18,7 @@
 // a full stop either: its top is ground when it is within the envelope, and
 // a wall only above that.
 
-import { BOX_UNIT, SHAPE_BOX, modelRotationY } from '../formats/pog'
+import { BOX_UNIT, SHAPE_BOX } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
 import { colliderSpan } from './hullCollider'
 import type { Velocity } from './ballistics'
@@ -28,6 +28,7 @@ import { mountCentre } from './mountCentre'
 import { contains, overlap, turnedBox } from './orientedBox'
 import type { Oriented } from './orientedBox'
 import { isTilted, isWalkway } from './ramps'
+import { recordTurn } from './recordTurn'
 import { MODEL_SCALE } from './scale'
 import { isSpawnMarker } from './spawns'
 import { HEIGHT_SCALE, fromExeY } from './terrain'
@@ -192,9 +193,10 @@ export interface Obstacle {
   bottom: number
   halfX: number
   halfZ: number
-  /** How the box is turned about the vertical — `modelRotationY` of the
-   * stored yaw, which is the SAME turn the art gets. The model's +x then
-   * points along `(cos turn, −sin turn)` in game (x, z). */
+  /** How the box is turned about the vertical — `recordTurn` of the record,
+   * which is the SAME turn the art gets: the stored yaw less a quarter, a
+   * vehicle's yaw negated less a quarter (lib/game/recordTurn.ts). The model's
+   * +x then points along `(cos turn, −sin turn)` in game (x, z). */
   turn: number
   /**
    * A tilted piece's upper face is not level: it climbs from `bottom` at the
@@ -400,7 +402,7 @@ export function boxOf(object: MapObject): Obstacle {
     bottom: centre + object.box.y / 2,
     halfX: (across ? object.box.z : object.box.x) / 2,
     halfZ: (across ? object.box.x : object.box.z) / 2,
-    turn: modelRotationY(object.yaw),
+    turn: recordTurn(object),
     sloped: isTilted(object)
   }
 }

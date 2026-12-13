@@ -52,6 +52,10 @@ import type { TerrainTile } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
 
 const FRAME = 1 / 25
+/** BAY's AMLAUNCH, record 16, is stored at yaw 3008 of 4096
+ * (`objects/vehicle-yaws.py`, the table in `objects/vehicle-yaws.md`). */
+const BAY_AMLAUNCH_YAW = (3008 / 4096) * 2 * Math.PI
+
 /** Clip 7's length at the remake's flat 25, which is what `core.clips` holds. */
 const CLIP_SECONDS = 54 / 25
 
@@ -294,7 +298,7 @@ test.describe('coming OUT of a VEHICLE', () => {
     )
   })
 
-  test('is put 1024 units off, along +x for the yaw every shipped one has', { tag: '@nodata' }, () => {
+  test('is put 1024 units off, along +x for a hull stored at yaw zero', { tag: '@nodata' }, () => {
     // exe: objects/getting-inside.md, 0x469C9B and 0x469C8C through 0x44E620, on
     // 0x499C76 — at a stored yaw of zero the object's angle is −0x400, the arm's is
     // −0x400 less that, zero, and the polar helper is cosine into x, sine into z.
@@ -303,6 +307,35 @@ test.describe('coming OUT of a VEHICLE', () => {
     const east = exitSpot(mount, mountCentre(mount))
     expect(east.x).toBeCloseTo(1024, 6)
     expect(east.z).toBeCloseTo(0, 6)
+  })
+
+  test('R2 WHEN a pig gets out of BAY\'s AMLAUNCH THEN it lands off the turned hull\'s side', { tag: '@nodata' }, () => {
+    // exe: objects/vehicle-yaws.md § Every vehicle on the shipped maps — BAY's
+    // AMLAUNCH, record 16, is stored at yaw 3008; its matrix yaw is −0x400 − 3008
+    // (0x499C76), read back whole (`M' = M = 64`), so the arm's angle −0x400 − M is
+    // 3008 itself (0x469C87) and 0x44E620 carries him (−100, −1019) off the hull's
+    // centre (0x469C9B), all but straight along −z. The exe chops each step to a
+    // whole unit (0x44E637, 0x44E649), which the remake does not: within one.
+    const { mount } = inside('AMLAUNCH', BAY_AMLAUNCH_YAW)
+    const from = mountCentre(mount)
+    const spot = exitSpot(mount, from)
+    expect(Math.abs(spot.x - from.x - -100)).toBeLessThan(1)
+    expect(Math.abs(spot.z - from.z - -1019)).toBeLessThan(1)
+    // exe: objects/getting-inside.md, 0x469C8C — square to the hull's own axis,
+    // `(cos M, −sin M)` of its matrix yaw.
+    const axis = mount.box.turn
+    expect((spot.x - from.x) * Math.cos(axis) - (spot.z - from.z) * Math.sin(axis)).toBeCloseTo(0, 6)
+  })
+
+  test('…and the door carries him there', { tag: '@nodata' }, () => {
+    const scene = inside('AMLAUNCH', BAY_AMLAUNCH_YAW)
+    pressDoor(scene)
+    run(scene, CLIP_SECONDS)
+    // exe: objects/vehicle-yaws.md, the same (−100, −1019), and all three steps run
+    // a seventeenth over (objects/getting-inside.md, 0x46A2DA).
+    const over = DOOR_FRAMES / DOOR_STEPS
+    expect(Math.abs(scene.state.loco.x - -100 * over)).toBeLessThan(over)
+    expect(Math.abs(scene.state.loco.z - -1019 * over)).toBeLessThan(over)
   })
 
   test('…off the hull\'s side at every turn of it', { tag: '@nodata' }, () => {
@@ -334,7 +367,8 @@ test.describe('coming OUT of a VEHICLE', () => {
     expect(exitSpot(mount, mountCentre(mount)).x).toBe(EXIT_EDGE)
     const west = inside('TANK', Math.PI, -11900, 0).mount
     expect(exitSpot(west, mountCentre(west)).x).toBe(-EXIT_EDGE)
-    const north = inside('TANK', -Math.PI / 2, 0, 11900).mount
+    // A stored yaw of a quarter: the exit is along (cos F, sin F), +z (0x499C76).
+    const north = inside('TANK', Math.PI / 2, 0, 11900).mount
     expect(exitSpot(north, mountCentre(north)).z).toBe(EXIT_EDGE)
   })
 
@@ -362,7 +396,7 @@ test.describe('coming OUT of a VEHICLE', () => {
     expect(heightOnLeaving('vehicle', 0, -17), 'on something higher').toBe(-17)
   })
 
-  test('faces along +x for the yaw every shipped one has', { tag: '@nodata' }, () => {
+  test('faces along +x out of a hull stored at yaw zero', { tag: '@nodata' }, () => {
     const { mount } = inside('TANK', 0)
     // exe: objects/getting-inside.md, 0x469C23 on 0x499C76 — the constructor's −0x400
     // and the arm's +0x400 cancel, and a pig's angle of zero walks along cos, sin =
@@ -370,6 +404,16 @@ test.describe('coming OUT of a VEHICLE', () => {
     const heading = exitHeading(mount)
     expect(Math.sin(heading)).toBeCloseTo(1, 9)
     expect(Math.cos(heading)).toBeCloseTo(0, 9)
+  })
+
+  test('R2 …and out of BAY\'s AMLAUNCH faces a quarter on from its angle, back across it', { tag: '@nodata' }, () => {
+    const { mount } = inside('AMLAUNCH', BAY_AMLAUNCH_YAW)
+    // exe: objects/vehicle-yaws.md § What the player sees, 0x469C23..0x469C34 — the
+    // pig is turned to M + 0x400, which is −3008, and a pig's angle a walks along
+    // (cos a, sin a) (0x478CC6): (cos F, −sin F), on BAY (−100, 1019) of 1024.
+    const heading = exitHeading(mount)
+    expect(Math.sin(heading) * 1024).toBeCloseTo(-100, 0)
+    expect(Math.cos(heading) * 1024).toBeCloseTo(1019, 0)
   })
 })
 

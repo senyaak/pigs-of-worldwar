@@ -29,7 +29,7 @@ import type { Mines } from './mines'
 import { crushWedged } from './crush'
 import { fromExeSpeed } from './ballistics'
 import { halveSpin } from './spin'
-import { PIG_RADIUS, bodiesOverlap } from './obstacles'
+import { bodiesOverlap } from './obstacles'
 import type { Obstruction } from './obstacles'
 import type { Random } from './random'
 import { isDead } from './health'
@@ -82,7 +82,8 @@ export interface TumbleWorld {
 
 /** A throw, as the velocity it starts with — game space, up is −Y. Built by
  * the THROWER: the melee's is `flingVelocity` (the exe's own 45°), a blast's
- * is `hurlVelocity` (the line from the burst to the body's centre). */
+ * is `blastThrow` (lib/game/blast.ts: across along the bearing from the
+ * burst, up twice as hard). */
 export interface Velocity {
   vx: number
   vy: number
@@ -185,95 +186,6 @@ export const flingVelocity = (speed: number, bearing: number, pitch: number = PI
   vy: -Math.sin(pitch) * speed,
   vz: Math.cos(pitch) * speed * Math.cos(bearing)
 })
-
-/**
- * The velocity of a throw off a BLAST, from where the burst stood against
- * the body: `along` is the line from the burst point to the body's own
- * centre of gravity.
- *
- * **The exe's blast throw is READ now — the effect's own PHANTOM SWEEP**
- * (2026-08-26, chased to the end after play corrected two wrong
- * mechanisms in a row: "кидает - как он может не кидать?" and then "газ
- * не толкает вообще"). A combat effect stores RADIUS/FORCE/DAMAGE off
- * its weapon row (+0x14/+0x18/+0x1C — force was the unread field) and
- * fires ONE sweep in its life (0x409EF0): overlap query on a sphere of
- * the radius, two line-of-sight rays (a gas skips them — it reaches
- * around corners), the damage contact queued, and then — gated on the
- * phantom's PUSH flag, which a gas does not carry — a velocity ADD:
- * `normalize(body − burst) × F × (1 − 3d/4R) / mass`, the SAME falloff
- * law as the damage, **with the vertical component DOUBLED** — a blast
- * tosses up — plus a random-signed yaw spin on the pig. Grenade
- * F=2600 R=1024, TNT 6500/5200 R=2048, gases F=0 AND flag off (locked
- * twice), guns F=0 (their knock is `HitByProjectile`'s own add). A
- * pig's mass is 30. `weapons/fire.md`, "the phantom sweep", carries the
- * whole read.
- *
- * So the SHAPE below is the remake's stand-in, kept because play tuned
- * it — and the exe's own formula lands on the same three cases play
- * asked for: a burst under the body throws radially UP (doubled), one
- * above throws DOWN, one beside throws out-and-up. Swapping this for
- * the read formula is now possible whenever play wants it.
- *
- * The SHAPE is three cases, and the boundary between them is the body's
- * own FOOTPRINT (`PIG_RADIUS`):
- *
- * - **Under the body** (the burst inside the trotters' own circle, below
- *   the centre): straight UP — play's "поставить динамит под свина — он
- *   улетит вверх".
- * - **Over the body** (inside the circle, above): straight DOWN — the
- *   knockdown on the spot, "граната прям над свиньёй — падает на жопу".
- * - **Anywhere else: the engine's own 45° knock, at FULL speed along the
- *   flat bearing away from the burst.** Every knock either original ever
- *   throws is pitch 0x200 = 45° — the melee, the shove, the building
- *   blast (PC 0x44050c, PSX 0x800FAC84) — and nothing in either engine
- *   throws steeper. The 45° toss with its bounces and its roll is the
- *   "сдвинута — ещё и по земле откатывает" of play's spec.
- *
- * The first cut of this function interpolated instead — the centre line
- * won whenever it was STEEPER than 45° — and that window is a hundred
- * units wide off a centre 100 over the soles: half a pig. A grenade
- * landing at the trotters, visibly OFFSET, threw at 60..75° with almost
- * no horizontal, went up, came back down beside its crater and read as
- * broken — play, on a hillside: "должно было вверх по горе подвинуть, а
- * он на месте катился". The footprint is the boundary the spec actually
- * drew: под свином is under the PIG, not under a geometric ray.
- */
-export const hurlVelocity = (
-  speed: number,
-  along: { x: number; y: number; z: number },
-  /**
-   * The unit normal of the ground under the body, game space
-   * (`TerrainQuery.normal` — up is NEGATIVE y). Read only when the burst is
-   * inside the footprint, and only then because that is the case where the
-   * line itself says nothing about which way to go.
-   */
-  ground?: { x: number; y: number; z: number }
-): Velocity => {
-  const span = Math.hypot(along.x, along.y, along.z)
-  if (span < 1) return { vx: 0, vy: -speed, vz: 0 }
-  const flat = Math.hypot(along.x, along.z)
-  if (flat < PIG_RADIUS) {
-    // Y-DOWN: `along` runs burst → centre, so a burst BELOW the centre has
-    // along.y < 0 — up it goes; above, down onto its behind.
-    //
-    // **AND ON A SLOPE, "UP" IS THE HILL'S UP.** Play, 2026-08-25: "от
-    // динамита застрял свин на склоне, а не улетел." The log has the launch:
-    // `v 0,-3000,0 flat 0`, and the landing 185 units later — a charge laid
-    // under the trotters threw the pig straight into the sky and the same
-    // hillside caught it on the way down, which reads as stuck. A body
-    // resting on a slope is held by that slope, so what a charge under it
-    // does is throw it along the GROUND'S OWN NORMAL: flat ground still
-    // gives (0,-1,0) and the straight-up case is untouched, a thirty-degree
-    // face throws it thirty degrees down the hill, and the steeper the
-    // ground the further it goes.
-    if (ground && along.y < 0) {
-      return { vx: ground.x * speed, vy: ground.y * speed, vz: ground.z * speed }
-    }
-    return { vx: 0, vy: along.y < 0 ? -speed : speed, vz: 0 }
-  }
-  const run = (Math.cos(PITCH) * speed) / flat
-  return { vx: along.x * run, vy: -Math.sin(PITCH) * speed, vz: along.z * run }
-}
 
 export function createTumbles(world: TumbleWorld, emit: Emit): Tumbles {
   const { query } = world

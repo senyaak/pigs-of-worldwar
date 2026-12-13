@@ -96,16 +96,25 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   zero (0x46A150, 0x46A15E). `[play]` "должен прыгать в центр строения и выпрыгивать
   из центра строения наверх."
 - `[exe]` **OUT of a vehicle is 1024 units off its side** (0x469C9B, 0x469C8C through
-  0x44E620), held inside ±0x2FF6 when it would pass ±0x3000 (0x469CF9..0x469E31). At a
-  stored yaw of zero, which is every vehicle on every shipped map (`[measured]`,
-  `objects/vehicle-yaws.py`), that is along +x. At the clip's end a pig within 0x20 of
-  the ground, or under it, is stood on it (0x47C94D..0x47C9C1).
+  0x44E620), held inside ±0x2FF6 when it would pass ±0x3000 (0x469CF9..0x469E31). The
+  arm's angle is `−0x400` less the hull's matrix yaw (0x469C87), which for a hull
+  stored at yaw F is F itself (0x499C76): the pig goes along `(cos F, sin F)`, square
+  to the hull's own turned axis. No shipped vehicle is stored at yaw zero
+  (`[measured]`, `objects/vehicle-yaws.py`): out of BAY's AMLAUNCH that is (−100,
+  −1019) off its centre, all but straight along −z, and every other vehicle's is in
+  the table of `objects/vehicle-yaws.md`. `exitSpot` in `lib/game/doorway.ts`;
+  `unit/doorway.spec.ts` § coming OUT of a VEHICLE. At the clip's end a pig within
+  0x20 of the ground, or under it, is stood on it (0x47C94D..0x47C9C1).
 - `[exe]` **How high is the same question for both**: `0x479690` at the spot being
   gone to (0x46A1CF, 0x469EC3), the ground there raised 128 at a time (64 here, the
   exe's heights being doubled) until the pig's body is clear of every object.
 - `[exe]` **The pig comes out facing off the mount's own angle**, a quarter on from it
   (0x46A123, 0x469C23): the record's yaw as the pig's own angle for a building
-  (0x43F3A3), and +x for a vehicle at yaw zero (0x499C76).
+  (0x43F3A3), and the yaw negated for a vehicle (0x499C76), so a pig out of a vehicle
+  stored at yaw F faces `(cos F, −sin F)`, the way he was carried mirrored across the
+  x axis: out of BAY's AMLAUNCH (−100, 1019), back across the hull
+  (`objects/vehicle-yaws.md` § What the player sees). `exitHeading` in
+  `lib/game/doorway.ts`.
 - `[exe]` **Going in or out is settled when the clip ends**: 60 and 61 go from the
   end of the sequence (0x46E3E9, 0x473600) to the toggles in the fire table (0x47C8A6,
   0x47CB13). That is where a pig going in stops being drawn (`objects/inside-not-drawn.md`,
@@ -154,11 +163,16 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   a hull turned with a pig in it turns the pig with it. `seatHeading` in
   `lib/game/doorway.ts`, set by `indoors` on the way in and on every move of the
   mount; `unit/doorway.spec.ts` § sitting INSIDE.
-- `[gap]` A vehicle stored at any yaw but zero is turned by the yaw negated
-  (0x499C76), where `boxOf` turns every record by the yaw itself; no shipped map has
-  one.
-- `[exe]` Four simplifications of what is known: the steps are not truncated to whole
-  units, a pig coming out starts from the mount's exact position rather than the
+- `[exe]` **A vehicle stands at its yaw negated**, `objects/getting-inside.md` § What
+  `yaw` is differs by class: its constructor turns the record's field 5 into
+  `−0x400 − F` (0x499C76), where a building's turns it into `F − 0x400` (0x43F3A3).
+  Its art, its box and its hull all take that turn: `recordTurn` in
+  `lib/game/recordTurn.ts`, which `boxOf` and `three/props.ts` both go through;
+  `unit/recordTurn.spec.ts` on SNAKE's CARRY 20, stored at 2736.
+- `[exe]` Five simplifications of what is known: the steps are not truncated to whole
+  units, the exit's angle is the hull's own where the exe reads it back out of the
+  hull's matrix, one 4096th off on six shipped vehicles (`objects/vehicle-yaws.md`,
+  0x44EA30, about 1.5 units at the spot), a pig coming out starts from the mount's exact position rather than the
   seventeenth past it the glide in left it at, the glide moves the pig's soles
   where the exe moves its body's origin, and the wall-tile exit's "something changed"
   flag (0x47CA17, the one every wedged frame raises, 0x46FE83) is not raised: the

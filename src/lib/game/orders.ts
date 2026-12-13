@@ -38,7 +38,7 @@ export interface DoorWatch {
 /** One wish. The actuator carries it out over as many steps as it takes. */
 export type Order =
   /** Take a skill in hand (or put it away with null) — what the player's
-   * skill menu writes. SKIP TURN in hand is the THINKING pose. */
+   * skill menu writes. */
   | { kind: 'hold'; skill: number | null }
   /**
    * Walk to a point, steering with the tank controls on the way. Finishes
