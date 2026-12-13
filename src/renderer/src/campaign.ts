@@ -30,7 +30,7 @@ import {
 } from '../../lib/game/save'
 import { drawEnemies } from '../../lib/game/enemies'
 import { bootCampEnemy } from '../../lib/game/nations'
-import { credit, standingCount, SQUAD_SIZE, voiced, type Pig } from '../../lib/game/roster'
+import { credit, fallenCount, voiced, type Pig } from '../../lib/game/roster'
 import type { VoiceRotations } from '../../lib/game/voiceRotations'
 import { fieldedAt } from '../../lib/game/missions'
 import { SLOTS, slotForNewGame, type SaveName } from '../../lib/game/saveSlots'
@@ -146,7 +146,8 @@ export function missionWonResult(
   rotations: readonly VoiceRotations[] = []
 ): SaveGame | null {
   if (!save) return null
-  const losses = SQUAD_SIZE - standingCount(save.squad)
+  // The debrief's own count of the fallen (`fallenCount`, 0x484879).
+  const losses = fallenCount(save.squad)
   // WHAT was earned, medal by medal - one object answers both the tokens
   // paid and the record kept, so the two can no longer disagree.
   const medals = medalsWon(save.position, losses, points)

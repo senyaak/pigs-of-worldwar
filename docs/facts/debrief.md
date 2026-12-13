@@ -1,17 +1,33 @@
 # The debrief and the roster
 
-- `[play]` **The DEBRIEF lists only the pigs that FOUGHT** — one after boot
-  camp, three after the first mission, five from then on (`fieldedAt`). The
-  exe draws five rows always and uses that count only to swap a benched pig's
-  portrait for a plain one, its name and badge still printing. What makes this
-  play's call rather than a mistake: the exe never shows this page after boot
-  camp at all (0x47E61F), so the screen a player meets there is the remake's.
-- `[deliberate]` **The debrief SHOWS after the training ground and pays
-  nothing for it.** The exe sends CAMP straight to `EndOfMission`; here the
-  roll call is wanted, so `paysPoints` gates every token the page draws
-  against what `missionReward` actually hands out. The two must never be
-  allowed to disagree again — play caught the screen promising two points for
-  a mission worth none.
+- `[exe]` **The DEBRIEF draws five rows, always.** The row loop's bound is a
+  literal 5 (`debrief/notes.md` § How many are FIELDED, 0x484B77, back to
+  0x4849A7). The fielded count (`fieldedAt`, 0x450AB0, called per row at
+  0x4849C0, compared at 0x4849C5) changes only the PORTRAIT: a row past it
+  wears the pig's plain, unwounded face, and its uniform, name and class badge
+  are drawn as on any other row. So after the first mission (three fielded)
+  rows 4 and 5 are the bench, plain-faced, on the win page and the loss page
+  alike. `ui/debriefRows.ts`; `unit/debrief.spec.ts` R1,
+  `e2e/001/debrief-rows.spec.ts`. A replay's page lists the record's squad
+  and then the live roster's other pigs as its bench — the remake's own, as
+  the exe has no replay.
+- `[exe]` **The training ground never sees the debrief.** The level runner
+  compares the map id with 10 (CAMP, position 0) before the debrief call and
+  jumps past it, whatever the outcome (`debrief/notes.md` § Position 0,
+  0x47E61F). A win there runs `EndOfMission` with no award — boot camp is
+  worth zero points — and an abort settles nothing (0x47E69A..0x47E6B1);
+  either way the squad screen comes next, over the load picture (0x47E7DC,
+  0x47E809). `showsDebrief` in `lib/game/missions.ts`; `unit/debrief.spec.ts`
+  R2, `e2e/002/pause.spec.ts`.
+- `[exe]` **The survival bonus counts an EMPTY front slot as fallen.** The
+  page's count of the fallen walks slots 0..4 and adds every slot that holds
+  no pig, with no fielded gate (0x484879..0x484897), and that count is what
+  the bonus asks (0 needed; below 3 on FINAL, 0x4848F1) and what decides who
+  is gone for good (0x4848A2). `fallenCount` in `lib/game/roster.ts`;
+  `unit/debrief.spec.ts` R3. No campaign path leaves a front slot empty at a
+  win — the fill packs every hole first (`debrief/edit-squad.md` §
+  Compaction) — so this is the exe's arithmetic, not a defect anything can
+  show, and it is not in [exe-fixes.md](exe-fixes.md).
 
 - `[deliberate]` **The roster counts DEATHS, and nothing draws them.** The
   exe has no deaths number at all — a death there is the fall order and the

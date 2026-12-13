@@ -3,8 +3,9 @@
 // the loose BMPs in `Language/Tims/debrief/` with gtext's words
 // (`debrief/notes.md` in the disasm repo, read 2026-08-17).
 //
-// The five fielded slots each carry a FACE — the pig's own of the nine, its
-// WOUNDED twin if it went down but gets up, `r_i_p` if it is gone for good —
+// Five rows, always, each carrying a FACE — the pig's own of the nine, its
+// WOUNDED twin if it went down but gets up, `r_i_p` if it is gone for good,
+// the plain face for a pig that never took the field (ui/debriefRows.ts) —
 // with the team's uniform laid over the living, the name under, and the class
 // badge(s) under that. The right column is MISSION RESULTS over the verdict:
 // LEVEL COMPLETE with its token, SURVIVAL BONUS with a token or the word
@@ -35,10 +36,10 @@ import { createTokenScene } from '../three/tokenScene'
 import type { TokenScene } from '../three/tokenScene'
 import { skinOf } from '../../../lib/game/nations'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
-import { SQUAD_SIZE, standingCount } from '../../../lib/game/roster'
-import { Fate, fates } from './debriefRows'
+import { fallenCount } from '../../../lib/game/roster'
+import { RowFace, debriefRows } from './debriefRows'
 import type { SaveGame } from '../../../lib/game/save'
-import { paysPoints, survivalBonus } from '../../../lib/game/save'
+import { survivalBonus } from '../../../lib/game/save'
 import { bonusPoints, fieldedAt } from '../../../lib/game/missions'
 import { careerOf, stepOf } from '../../../lib/game/ranks'
 import { reportFailure } from '../failures/report'
@@ -249,31 +250,23 @@ export function initDebrief(handlers: {
     context.drawImage(sprites.get(won ? 'Pigbkpc1' : 'Pigbkpc2').image, 0, 0)
     write(context, big, save.name, layout.team.x, layout.team.y)
 
-    // ONE ROW PER PIG THAT FOUGHT — `[play]`, and a divergence worth its
-    // words. The exe draws five rows always (the loop's bound at 0x484B77 is
-    // a literal 5) and calls the fielded count per row (0x4849C0) only to
-    // swap the benched pigs' portrait for a plain one — their name and badge
-    // still print. But the exe never shows this screen after boot camp at all
-    // (0x47E61F sends map 10 straight to EndOfMission), so the screen a
-    // player meets after the training ground is the remake's own, and play
-    // ruled on it: "должен 1 свин быть показан а не 5". Rows follow the
-    // count — 1 on the training ground, 3 on the first mission, 5 after.
-    const fielded = fieldedAt(save.position)
-    const states = fates(save.squad, won, fielded)
+    // FIVE ROWS, ALWAYS, and the fielded count only picks the portrait
+    // (ui/debriefRows.ts, 0x484B77, 0x4849C0..0x4849C5): 3 on the first
+    // mission, 5 after — a pig past it is on the page with its plain face,
+    // uniform, name and badge.
     const uniform = sprites.get(UNIFORMS[skinOf(save.nation)] ?? UNIFORMS[0])
-    save.squad.slice(0, fielded).forEach((pig, i) => {
-      const state = states[i]
+    debriefRows(save.squad, won, fieldedAt(save.position)).forEach(({ pig, face: wears }, i) => {
       const faceTop = layout.rows.face.top + layout.rows.face.pitch * i
       const nameTop = layout.rows.name.top + layout.rows.name.pitch * i
       const face = pig.identity % 9
-      if (state === Fate.Gone) {
+      if (wears === RowFace.Rip) {
         context.drawImage(
           sprites.get(RIP).image,
           layout.rows.rip.x,
           faceTop - layout.rows.face.lift + layout.rows.rip.drop
         )
       } else {
-        const picture = state === Fate.Stood ? FACES[face] : WOUNDED[face]
+        const picture = wears === RowFace.Plain ? FACES[face] : WOUNDED[face]
         context.drawImage(
           sprites.get(picture).image,
           layout.rows.face.x,
@@ -314,11 +307,11 @@ export function initDebrief(handlers: {
       // MISSION FAILED! — and that is the whole failure column.
       write(context, big, gameText(FAILED_TEXT), centre, layout.column.failed)
     } else {
-      const losses = SQUAD_SIZE - standingCount(save.squad)
-      // A token is drawn only where one is PAID: boot camp is worth zero
-      // (`paysPoints`), so it completes its level and earns nothing for it.
-      const pays = paysPoints(save.position)
-      const survived = pays && survivalBonus(save.position, losses)
+      // The page's own count of the fallen, an empty slot among them
+      // (`fallenCount`, 0x484879..0x484897). Boot camp never reaches this
+      // page (`showsDebrief`, 0x47E61F), so every win drawn here pays its
+      // LEVEL COMPLETE token.
+      const survived = survivalBonus(save.position, fallenCount(save.squad))
       write(context, small, gameText(COMPLETE_TEXT), centre, layout.column.complete)
       write(context, small, gameText(SURVIVAL_TEXT), centre, layout.column.survival)
       if (!survived) write(context, small, gameText(NONE_TEXT), centre, layout.column.none)
@@ -335,7 +328,7 @@ export function initDebrief(handlers: {
       // The tokens stand in the page's 3D world, the unearned ones of the row
       // see-through, all turned by the page's one angle (ui/debriefTokens.ts).
       if (tokens && withTokens) {
-        const places = tokenPlaces({ finishing: pays, survival: survived, row: available, earned })
+        const places = tokenPlaces({ finishing: true, survival: survived, row: available, earned })
         context.drawImage(tokens.render(places, angle), 0, 0)
       }
     }

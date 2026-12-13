@@ -195,8 +195,12 @@ test('the volumes step in fives and stop at both ends', async ({ app }) => {
   expect(app.errors()).toEqual([])
 })
 
-test('confirming the abort ends the mission on the LOSS debrief', async ({ app }) => {
+test('confirming the abort on the training ground goes back to the squad, with no debrief', async ({ app }) => {
   const { page } = app
+  // The menu walk to the battle and the two load screens after it, each up
+  // to CROSSING_MS (e2e/loadingPig.ts), run past the 30 s default.
+  test.setTimeout(60_000)
+  // The suite's battles are the training ground (e2e/menu.ts, startMission).
   await startGame(page)
   await tap(page, 'pause')
   for (let i = 0; i < 4; i++) await tap(page, 'walkBack')
@@ -206,22 +210,17 @@ test('confirming the abort ends the mission on the LOSS debrief', async ({ app }
   await tap(page, 'turnLeft')
   await tap(page, 'fire')
 
-  // AND IT IS THE ORDINARY LOSS PAGE. There is no MISSION ABORTED screen:
-  // gtext 189 carries those words and nothing in the exe reads it. The abort
-  // writes −2 into the outcome word and falls into the same debrief call the
-  // normal end takes, and the page only ever asks `outcome == 0` — through
-  // the load screen every battle ends with (exe: 0x47E588).
-  await passLoadingPig(page)
-  await expect(page.locator('#debrief')).toBeVisible()
-  await expect(page.locator('#battle')).toBeHidden()
-  expect(await paused(page)).toBe(false)
-
-  // ESCAPE is EDIT SQUAD, which walks away with the mission still waiting —
-  // the exe's own second key on this page — and back to the front end
-  // through the load screen over `pigbkpc1` (exe: 0x47E809).
-  await tap(page, 'menuBack')
+  // BOOT CAMP NEVER SEES THE DEBRIEF: the level runner jumps past the page
+  // for map 10 before it asks how the battle ended (exe: debrief/notes.md
+  // § Position 0, 0x47E61F), and an abort there runs no EndOfMission and
+  // goes to the squad screen. The load screen every battle ends with
+  // (0x47E588) and the one over the load picture on the way to the front end
+  // (0x47E7DC, 0x47E809) run back to back, one load screen to the eye.
   await passLoadingPig(page)
   await expect(page.locator('#player')).toBeVisible()
+  await expect(page.locator('#debrief')).toBeHidden()
+  await expect(page.locator('#battle')).toBeHidden()
+  expect(await paused(page)).toBe(false)
   expect(app.errors()).toEqual([])
 })
 
