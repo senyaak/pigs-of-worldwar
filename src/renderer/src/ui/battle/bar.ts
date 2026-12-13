@@ -1,5 +1,5 @@
 // WHAT THE BRIEFING BAR SAYS when something is taken: a crate walked into, a
-// pocket picked, a heal that found nobody.
+// pocket picked.
 
 import { handling } from '../../../../lib/game/events'
 import type { BattleBus } from '../../../../lib/game/events'
@@ -10,8 +10,6 @@ import { armsMineLine, clipForPickup } from '../../../../lib/game/tutorial'
 import type { UiCore } from './core'
 import {
   FOUND_PROVISIONS,
-  HEAL_ALREADY_WELL,
-  HEAL_NOBODY,
   STEAL_NOTHING,
   STEAL_NO_REACH,
   TOO_MANY_TOYS
@@ -71,12 +69,9 @@ export const listenBar = (core: UiCore, bus: BattleBus): void => {
       stealFailed: ({ reason }) => {
         hud.say(reason === 'reach' ? STEAL_NO_REACH : STEAL_NOTHING)
       },
-      // …and the same courtesy for the HANDS, which the exe does not do
-      // (`HEAL_NOBODY`): a press that laid on nobody used to be a grunt of
-      // pain and no reason at all.
-      healFailed: ({ reason }) => {
-        hud.say(reason === 'nobody' ? HEAL_NOBODY : HEAL_ALREADY_WELL)
-      },
+      // A refused HEALING HANDS prints nothing: the skill-52 arm's failure
+      // exits only play P_OWW (0x47C6D2, 0x47C6DC; lib/game/events.ts,
+      // `healFailed`), so the bar has no line for it.
     })
   )
 }

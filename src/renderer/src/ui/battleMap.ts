@@ -15,6 +15,9 @@
 // - **it sits in the bottom-left corner**, 110 in from the left and 75 up from
 //   the bottom, and slides UP into that place over the battle's first twenty
 //   frames.
+// - **it SHRINKS** while the power gauge is up and while the map view's camera
+//   is, easing between its two sizes and sliding left as it goes so its left
+//   edge stays put (lib/game/scanner.ts, `scannerWanted`).
 //
 // One more thing, since play asked twice about the white on it: the WHITE is
 // the original's own arithmetic and the picture is right. `lib/game/mapRaster.ts`
@@ -29,11 +32,14 @@ import {
   BLIP_COLOURS,
   BLIP_OBJECTS,
   BLIP_WHITE,
+  SCANNER_CENTRE,
   SCANNER_REACH,
-  SCANNER_SCALE,
   SCANNER_SLIDE,
   SCANNER_SLIDE_FROM,
-  projectScanner
+  easeScannerScale,
+  projectScanner,
+  scannerShrink,
+  scannerWanted
 } from '../../../lib/game/scanner'
 import type { Blip, BlipIcon, Eye } from '../../../lib/game/scanner'
 import type { MapRaster } from '../../../lib/game/mapRaster'
@@ -65,6 +71,10 @@ export interface BattleMapState {
   delta: number
   eye: Eye | null
   blips: readonly Blip[]
+  /** Whether the power gauge is up — the dashboard draws it (ui/hud/instruments.ts). */
+  gauge: boolean
+  /** Whether the camera is the map view's, the exe's mode 7 (lib/game/mapView.ts). */
+  mapView: boolean
 }
 
 export interface BattleMap {
@@ -90,8 +100,13 @@ export function createBattleMap(): BattleMap {
   let loaded = false
   /** How far into the entrance, 0..SLIDE_FRAMES — the exe's own counter. */
   let entered = 0
-  /** The board's half-size on screen. One value: it never changes (play). */
-  const scale = SCANNER_SCALE
+  /**
+   * The board's half-size on screen as DRAWN, which eases toward the size
+   * asked for — the library's `[0x1002C684]`. Null until a battle's first
+   * frame, which takes the asked-for size whole: `afInitScanner` copies it in
+   * with no ramp (dll 0x1000A293, 0x1000A2CC; `scanner/board.md` § The ease).
+   */
+  let scale: number | null = null
 
   return {
     async load() {
@@ -135,6 +150,7 @@ export function createBattleMap(): BattleMap {
 
     reset() {
       entered = 0
+      scale = null
     },
 
     arrived: () => entered >= SLIDE_FRAMES && ground !== null,
@@ -147,11 +163,14 @@ export function createBattleMap(): BattleMap {
       const progress = SCANNER_SLIDE[Math.min(SLIDE_FRAMES - 1, Math.floor(entered))] / 100
       const slide = SCANNER_SLIDE_FROM * (1 - progress)
 
-      // **ONE SIZE, ALWAYS.** The library shrinks it for a charging shot and
-      // for the map view, and play ruled that out on sight — "у неё всегда 1
-      // размер" (lib/game/scanner.ts carries both numbers and the ruling).
-      const cx = 110
-      const cy = viewHeight - 75 + slide
+      // THE SIZE: small while the gauge or the map view is up, and the drawn
+      // size ramps toward it a step a picture (lib/game/scanner.ts).
+      const wanted = scannerWanted(state.gauge, state.mapView)
+      const live = scale === null ? wanted : easeScannerScale(scale, wanted, state.delta)
+      scale = live
+      // …and the widget slides left with it, so its left edge holds still.
+      const cx = SCANNER_CENTRE.left + scannerShrink(live)
+      const cy = viewHeight - SCANNER_CENTRE.fromBottom + slide
       const yaw = state.eye.heading
 
       if (ground) {
@@ -175,10 +194,10 @@ export function createBattleMap(): BattleMap {
         context.imageSmoothingEnabled = true
         for (let row = 0; row < CELLS; row++) {
           for (let column = 0; column < CELLS; column++) {
-            const px0 = at(row) * scale
-            const px1 = at(row + 1) * scale
-            const py0 = at(column) * scale
-            const py1 = at(column + 1) * scale
+            const px0 = at(row) * live
+            const px1 = at(row + 1) * live
+            const py0 = at(column) * live
+            const py1 = at(column + 1) * live
             // px runs along world x, which is the texture's ROW; py along z,
             // which is its COLUMN.
             const corners: [number, number, number, number][] = [
@@ -217,7 +236,7 @@ export function createBattleMap(): BattleMap {
       for (const blip of state.blips) {
         const marker = painted.get(key(blip.icon, blip.colour))
         if (!marker) continue
-        const point = projectScanner((blip.x * scale) / SCANNER_REACH, (blip.z * scale) / SCANNER_REACH, yaw)
+        const point = projectScanner((blip.x * live) / SCANNER_REACH, (blip.z * live) / SCANNER_REACH, yaw)
         context.drawImage(
           marker.image,
           Math.round(cx + point.x - BLIP_WIDTH / 2),

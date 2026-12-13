@@ -140,11 +140,11 @@ export interface Heals {
    * chosen, spent or played here — the arm that does all three runs at clip
    * 78's event 65 (HEAL_PHASE).
    *
-   * Refused — and says so — when nobody stands in the cone, or the nearest
-   * body is at its ceiling with no status on it (0x47bd57): the press comes
-   * to nothing and the CHARGE STAYS, which is the exe's own bookkeeping (the
-   * generic spend skips skill 52 outright, 0x469751, and the arm's own debit
-   * sits behind the missing-health test, 0x47bd70). That refusal is a look
+   * Refused — an "oww" and no line — when nobody stands in the cone, or
+   * the nearest body is at its ceiling with no status on it (0x47bd57): the
+   * press comes to nothing and the CHARGE STAYS, which is the exe's own
+   * bookkeeping (the generic spend skips skill 52 outright, 0x469751, and the
+   * arm's own debit sits behind the missing-health test, 0x47bd70). That refusal is a look
    * ahead of the arm, made at the press: the exe plays the clip and finds
    * nobody at its event 65 (`weapons/healing-hands.md` § The arm 0x47B894) —
    * the departure #341 owns.
@@ -223,13 +223,11 @@ export function createHealing(world: HealWorld, emit: Emit): Heals {
 
   const at = (pig: Pig) => ({ x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z })
 
-  /** Nothing is spent, and the press SAYS SO — which is the remake's own,
-   * not the arm's (lib/game/events.ts, `healFailed`). Play: "если полечить не
-   * получилось руками — то нет текста что нет цели." Which of the two
-   * refusals it was travels with the event, because "nobody there" and "he
-   * is already well" want different words on the bar. */
-  const fail = (healer: Pig, chosen: Pig | null): void => {
-    emit({ kind: 'healFailed', pig: healer.id, at: at(healer), reason: chosen ? 'full' : 'nobody' })
+  /** Nothing is spent and the healer says "oww": both failure exits play
+   * P_OWW at the healer and print no line (0x47C6D2, 0x47C6DC;
+   * lib/game/events.ts, `healFailed`). */
+  const fail = (healer: Pig): void => {
+    emit({ kind: 'healFailed', pig: healer.id, at: at(healer) })
   }
 
   /** The fuse is out: `Pig::Attack` puts clip 78 — "Heal", the record's own
@@ -255,7 +253,7 @@ export function createHealing(world: HealWorld, emit: Emit): Heals {
     emit({ kind: 'shot', pig: healer.id, skill: SKILL.HEALING_HANDS })
     const { chosen, amount } = search(healer)
     if (!chosen || passedOver(chosen, amount)) {
-      fail(healer, chosen)
+      fail(healer)
       return
     }
     spend(healer.carrying, SKILL.HEALING_HANDS)
@@ -284,7 +282,7 @@ export function createHealing(world: HealWorld, emit: Emit): Heals {
       pressMutter(pig, emit)
       const { chosen, amount } = search(pig)
       if (!chosen || passedOver(chosen, amount)) {
-        fail(pig, chosen)
+        fail(pig)
         return false
       }
       pending = { healer: pig, stage: Stage.Fuse, left: FIRE_FUSE, total: 0, acted: false }

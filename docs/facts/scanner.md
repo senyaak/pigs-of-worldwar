@@ -8,12 +8,21 @@
   frames when a battle starts and stays: its enable bit has exactly two writers
   in `.text`, a zero in the constructor and a one in the HUD setup, so the
   slide-out is dead code. It sits **110 in from the left and 75 up from the
-  bottom**. The library RESIZES it — smaller while a shot charges and while
-  the MAP VIEW camera is up, two callers of `afSetScannerSizeSmall` — and
-  **`[play]` overrides that: it is always one size.** "Миникарта не должна
-  отдаляться вообще." Both numbers stay read and unapplied in
-  `lib/game/scanner.ts`. `lib/game/mapView.ts`, `scanner/notes.md`. `[exe]`
-  for the widget, `[play]` for the size.
+  bottom**. `scanner/notes.md`. `[exe]`
+- **The map SHRINKS while the power gauge is up and while the camera is mode
+  7**, from 0.151072 to 0.121060: drawing a weapon whose record has a gauge
+  raises the gauge and shrinks the map together (0x493CBD / 0x493CC9), and
+  every writer that lowers the gauge grows it back with it (0x493D67 /
+  0x493D74, the shot, the turn's end); mode 7 — MAP VIEW, and the PAUSE,
+  which enters it — shrinks it on the way in (0x49FBF0 / 0x49FC16) and grows
+  it back on the way out unless the gauge is up (0x49F867). The drawn size
+  ramps 0.0015 a picture toward the asked-for one and lands on it exactly:
+  21 pictures, 0.84 s, from one size to the other, the widget sliding left
+  with it so its left edge holds still. The ramp plays under the pause menu,
+  which still draws, and a battle opens at whatever size is asked for, with
+  no ramp. `lib/game/scanner.ts` (`scannerWanted`, `easeScannerScale`),
+  `ui/battleMap.ts`. `[exe]` `scanner/board.md` § The scale and § The ease,
+  `scanner/chain.md`, `scanner/map-view.md`, `frontend/pause-camera.md`
 - **The map is TILTED, it does NOT follow the camera, and nothing about it is
   masked.** The board is a square of the WHOLE level seen through a camera
   28.125° above the ground (the library's Euler angles are `(0, 3776, yaw)`
