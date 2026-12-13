@@ -71,8 +71,8 @@
   clamped to ±12288, alive, and a flight flies on from there (0x46D087..0x46D17C).
 - `[exe]` **A search that finds no tile on any of its eight rays kills it on the spot**,
   the drowning's own end, with the turn handed on if it was acting (0x4730D5..0x47320F).
-  No training-ground test stands in that arm, so it kills there too. Which dying it gets
-  is not read; it takes the ordinary one, as the swim's no-shore death does.
+  No training-ground test stands in that arm, so it kills there too. It plays no dying,
+  takes its kind off the wrong tile and is nobody's kill ([remains.md](remains.md)).
   `noWayHome`, `lib/game/walkHome.ts`.
 - `[exe]` **A corpse thrown past ±15871 is killed again and comes apart.** The arm asks
   no health, and a corpse, riding its blow or playing its dying, is not among the states

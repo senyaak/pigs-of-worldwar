@@ -20,6 +20,24 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   `crushed`, and `dispatchedAtOnce` (`lib/game/corpses.ts`) hands the corpse
   the kind at once, as it hands an overkill kind 3. Spec
   `unit/corpses.spec.ts`, R1.
+- `[exe]` **A pig with no shore in reach dies on the spot, its kind off the
+  wrong tile.** `Pig::MakeForShore` with no candidate on any ray skips states 6
+  and 7 and sets no clip, and calls the dispatcher at once (0x4730D5..0x47321E;
+  `water/notes.md` § Out of the water, `damage/remains.md` § The drowning with
+  no way out). Its kind: 1 when bit 5 of the tile at index `(x & 0x3F) −
+  ((z & 0x3F) << 6)` is set, the low six bits of the position made whole and
+  not its tile (0x473152..0x47317E); else 2 when the tile really under it is
+  masked type 0x0B, its water bit not asked (0x4731B0..0x4731ED); else 0
+  (0x4731F1). So a pig stuck in type-4 water takes the wet death only when that
+  unrelated tile happens to be water, and the land death otherwise, boots and
+  crates included ([exe-fixes.md](exe-fixes.md)). The arm steps the side
+  counters and calls no kill handler: it is nobody's kill
+  (`damage/kill-handler.md` § The deaths that reach none of them). Both callers,
+  the end of a turn's swim (`lib/game/walkAway.ts`) and the walk home
+  (`lib/game/walkHome.ts`), raise `noShoreDeath` (`lib/game/noShore.ts`), whose
+  `killed` carries `noShore`, the kind: `dispatchedAtOnce` hands it to the
+  corpse list and the battle's listener credits no kill
+  (`lib/game/battle/listeners.ts`). Spec `unit/noShore.spec.ts`.
 - `[exe]` **Only a land death leaves the BOOTS.** Every kind but 0 jumps over
   the block that makes them and the crates (0x468335 → 0x468837): a death in
   the water or the swamp, a crush and an overkill leave nothing on the spot.
