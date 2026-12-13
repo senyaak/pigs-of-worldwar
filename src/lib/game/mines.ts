@@ -347,8 +347,19 @@ export interface Mines {
    * The caller says whose eyes: the side whose turn it is, the list the exe's
    * reveal walks (0x476A49), so an enemy engineer walking past does not light the
    * field up for the player (three/battle.ts). The tiles, for the ground to wear.
+   *
+   * …and every TRODDEN tile one of these eyes had lit when it went off, until the
+   * ground under it is put back (`restoreAll`, and `update`'s watch on the
+   * detectors' tiles).
    */
   revealed(watchers: readonly Pig[]): RevealedMine[]
+  /**
+   * The turn passes: every stamped tile goes back to its ground, a trodden one
+   * still wearing the stamp included — the exe's reveal with argument 0, which
+   * `Game::NextTurn` runs before the turn passes (scanner/visibility.md,
+   * 0x48F73C, 0x476BA5).
+   */
+  restoreAll(): void
   /** Every tile whose bit the battle has changed: what the computer's path
    * grid reads in place of the file's (lib/game/pathField.ts). */
   bits(): MineBit[]
@@ -368,8 +379,35 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
   /** …and the tiles the sapper's mines HAVE bedded into — the runtime half
    * of the map's own bit, key → where and what. */
   const planted = new Map<number, { x: number; z: number; skill: number }>()
+  /**
+   * **A TRODDEN MINE'S TILE STAYS LIT.** The exe's stamp is a texture swap the
+   * reveal makes and only its restore undoes, and the tread clears the tile's
+   * bit (`Map::SetMine`, 0x4A6F82) without touching the stamp — so a tile lit
+   * when it went off goes on wearing `MINE_GROUND_ART` until the ground under it
+   * is put back (scanner/visibility.md, 0x4A6E30, 0x4768C0). Each one is held
+   * here with the detectors that had it in their 3×3 when it went off: the side
+   * among them whose turn it is, is the side whose stamp it wears.
+   */
+  const lingering = new Map<number, { tile: RevealedMine; holders: readonly Pig[] }>()
+  /** Each detector's tile as the last step left it: the restore runs when a body
+   * enters another tile (`update`). */
+  const lastTile = new Map<Pig, { col: number; row: number }>()
+  /** The pigs whose bodies were on the map last step: one leaving it runs the
+   * restore of every tile (`update`). */
+  const onMap = new Set<Pig>()
 
   const key = (col: number, row: number): number => row * 64 + col
+
+  /** The tile a pig stands on, which is where the exe's 3×3 is centred
+   * (0x4767A0) — null off the map's grid. */
+  const eyeOf = (pig: Pig): { col: number; row: number } | null =>
+    query.tileCentre(pig.position.x, pig.position.z)
+  /** Whether (col, row) is in the 3×3 round `eye`: each axis −1..+1 (0x476B11). */
+  const inBlock = (eye: { col: number; row: number }, col: number, row: number): boolean =>
+    Math.abs(eye.col - col) <= DETECT_TILES && Math.abs(eye.row - row) <= DETECT_TILES
+  /** The pigs the reveal's gate passes: a detecting class, its body still on the
+   * map (state 8 refused, DEAD's 6 let through: 0x4768D5, 0x468232). */
+  const gated = (pig: Pig): boolean => detectsMines(pig.pigClass) && !pig.gone
 
   /** The tile under (x, z) with a LIVE bit — the map's less the spent ones,
    * or one the sapper bedded — or null. */
@@ -398,6 +436,16 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
     const antiPersonnel = bedded === undefined ? query.antiPersonnel(tile.x, tile.z) : bedded.skill === 36
     planted.delete(k)
     spent.set(k, { x: tile.x, z: tile.z })
+    // The bit goes and the stamp stays (`lingering`): whoever had this tile in
+    // their 3×3 keeps seeing it until their ground is put back.
+    const holders = world.pigs().filter((pig) => {
+      if (!gated(pig)) return false
+      const eye = eyeOf(pig)
+      return eye !== null && inBlock(eye, tile.col, tile.row)
+    })
+    if (holders.length > 0) {
+      lingering.set(k, { tile: { col: tile.col, row: tile.row, x: tile.x, z: tile.z }, holders })
+    }
     counting.push({
       x: tile.x,
       z: tile.z,
@@ -522,10 +570,37 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
         // …and one that CAN plant becomes the ground: a spent map tile is
         // live again under a fresh mine.
         spent.delete(k)
+        lingering.delete(k)
         planted.set(k, { x: tile.x, z: tile.z, skill: mine.skill })
       }
     },
     update(delta) {
+      // **THE RESTORES that put a trodden tile's ground back** (`lingering`),
+      // after the step has moved everybody: the exe re-files each object right
+      // after its own update (0x4A89A6), and a body that has entered another
+      // tile runs the reveal with argument 1 (0x4A7730, called at 0x4A8AD8),
+      // which writes back the 3×3 the detector saved round the tile it LEFT
+      // (scanner/visibility.md, 0x47690B..0x476A47). Its stamp pass then skips a
+      // tile whose bit is gone (0x476B4A), so a trodden tile in the old block is
+      // plain from then on. A pig of any class leaving the map restores every
+      // tile (0x468229).
+      for (const pig of world.pigs()) {
+        if (pig.gone) {
+          lastTile.delete(pig)
+          if (onMap.delete(pig)) lingering.clear()
+          continue
+        }
+        onMap.add(pig)
+        if (!gated(pig)) continue
+        const eye = eyeOf(pig)
+        if (eye === null) continue
+        const was = lastTile.get(pig)
+        lastTile.set(pig, { col: eye.col, row: eye.row })
+        if (was === undefined || (was.col === eye.col && was.row === eye.row)) continue
+        for (const [k, lit] of lingering) {
+          if (inBlock(was, lit.tile.col, lit.tile.row)) lingering.delete(k)
+        }
+      }
       // The laid mines' arming click — furniture until the turn ends.
       for (const mine of laid) {
         if (mine.arming <= 0) continue
@@ -546,17 +621,15 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
       // Gone, not dead: the exe's gate refuses state 8 and lets DEAD's 6 through
       // (0x4768D5), and only moves a pig to 8 when its body leaves the map
       // (0x468232), so a detector lying where it fell still lights its tiles.
-      const seeing = watchers.filter((pig) => detectsMines(pig.pigClass) && !pig.gone)
+      const seeing = watchers.filter(gated)
       if (seeing.length === 0) return []
       // The exe's reveal is a 3×3 of TILES round the detector's own
       // (0x4767a0), so the eyes are tile places, not a radius.
       const eyes = seeing
-        .map((pig) => query.tileCentre(pig.position.x, pig.position.z))
+        .map(eyeOf)
         .filter((tile): tile is NonNullable<typeof tile> => tile !== null)
       const nearTile = (col: number, row: number): boolean =>
-        eyes.some(
-          (eye) => Math.abs(eye.col - col) <= DETECT_TILES && Math.abs(eye.row - row) <= DETECT_TILES
-        )
+        eyes.some((eye) => inBlock(eye, col, row))
       const out: RevealedMine[] = []
       for (const tile of query.mineTiles()) {
         if (spent.has(key(tile.col, tile.row))) continue
@@ -568,7 +641,16 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
         const row = Math.floor(k / 64)
         if (nearTile(col, row)) out.push({ col, row, x: mine.x, z: mine.z })
       }
+      // …and the trodden ones still wearing these eyes' stamp (`lingering`):
+      // the stamp pass walks only the side whose turn it is (0x476A49), so a
+      // tile only the other side's detectors held was never lit for this one.
+      for (const lit of lingering.values()) {
+        if (lit.holders.some((pig) => seeing.includes(pig))) out.push(lit.tile)
+      }
       return out
+    },
+    restoreAll() {
+      lingering.clear()
     },
     bits() {
       const out: MineBit[] = [...planted.values()].map((mine) => ({ x: mine.x, z: mine.z, live: true }))
