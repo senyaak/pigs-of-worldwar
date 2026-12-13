@@ -82,7 +82,7 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
 - `[gap]` **The boots have no box in this engine**: the exe's 64 × 64 × 128
   (`objects/breakable-box.md`) stops a round at its faces and is bumped by a
   pig walking itself home; here a round meets them by the point test every
-  boxless target has (`lib/game/bullets.ts`), and nothing walks into them.
+  boxless target has (`lib/game/bullets.ts`), and nothing walks into them (#1192).
 - `[exe]` **A land death spills, as crates, the first four slots the pig
   filled in the battle.** In the same kind-0 block, with the body strictly
   inside ±0x3000 on x and z (0x468362..0x4683DD), the dispatcher makes a crate
