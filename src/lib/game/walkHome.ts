@@ -33,7 +33,8 @@
 //   the same arm clamps x and z to ±12288 instead and the pig lives (0x46D087).
 //   `offTheMap` below.
 // - no ray of the search finding a tile, the drowning's arm: dead on the spot
-//   (0x4730D5..0x47320F). `setOff` below.
+//   with no dying, its kind off the wrong tile, nobody's kill (0x4730D5..0x47320F;
+//   lib/game/noShore.ts). `setOff` below.
 //
 // Pure: pigs, a terrain query and a clock in, positions and deaths out.
 
@@ -45,6 +46,7 @@ import type { Pig } from './game'
 import { isDead, woundBand } from './health'
 import { ANIM, createLocomotion, heightWord, inWater, restingY, swimClip, updateLocomotion } from './locomotion'
 import type { Intent, LocomotionState } from './locomotion'
+import { noShoreDeath } from './noShore'
 import { withPigs } from './obstacles'
 import type { Obstruction } from './obstacles'
 import { THROWN_LIMIT, WATER_TYPES, WORLD_LIMIT, clampToWorld } from './terrain'
@@ -318,21 +320,19 @@ export function createWalkHome(world: {
 
   /**
    * No ray found a tile: `Pig::MakeForShore`'s own end, the drowning's arm
-   * (0x4730D5..0x47320F) — the kill tallies, the death dispatcher, and `Game::EndTurn` if
-   * it was the acting pig. No training-ground test stands in that arm. Which dying its
-   * kind picks is not read, so it takes the ordinary one, as the swim's own no-shore death
-   * does (lib/game/walkAway.ts), and is told drowned as that one is when it set out from
-   * the water.
+   * (0x4730D5..0x47320F) — no dying clip, the kind off the wrong tile, nobody's kill,
+   * and `Game::EndTurn` if it was the acting pig (lib/game/noShore.ts). No
+   * training-ground test stands in that arm, and it asks nothing of where the search
+   * was started from.
    */
-  const noWayHome = (pig: Pig, wet: boolean): void => {
+  const noWayHome = (pig: Pig): void => {
     out.delete(pig.id)
-    pig.health = 0
-    world.emit(wet ? { kind: 'killed', pig: pig.id, drowned: true } : { kind: 'killed', pig: pig.id })
+    world.emit(noShoreDeath(query, pig))
   }
 
   /** The search: `accepts` is 0x478B80, a pig's body clear of the map's objects and
    * every other pig; the landscape it may touch. */
-  const setOff = (pig: Pig, record: Out, wet: boolean): void => {
+  const setOff = (pig: Pig, record: Out): void => {
     const clear = withPigs(world.obstacles, others(pig))
     const target = homeFrom(
       query,
@@ -342,7 +342,7 @@ export function createWalkHome(world: {
       world.training && !swimClip(world.worn(pig))
     )
     if (target === null) {
-      noWayHome(pig, wet)
+      noWayHome(pig)
       return
     }
     const loco = createLocomotion(query, pig.position.x, pig.position.z, pig.heading, {
@@ -508,7 +508,7 @@ export function createWalkHome(world: {
         }
         const free = pig !== acting || walkAway
         if (record.walk === null && record.seconds > STAND_OUTSIDE && free) {
-          setOff(pig, record, false)
+          setOff(pig, record)
           if (!out.has(pig.id)) return
         }
         // …and the water's own search, in the ground update before the state switch
@@ -524,7 +524,7 @@ export function createWalkHome(world: {
           world.soaked(pig) > SOAK_BEFORE_SHORE &&
           !world.mad(pig)
         ) {
-          setOff(pig, record, true)
+          setOff(pig, record)
           if (!out.has(pig.id)) return
         }
         if (record.walk !== null) walkOn(pig, record, record.walk, delta, fall)

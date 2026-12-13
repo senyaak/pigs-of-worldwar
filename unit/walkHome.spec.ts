@@ -715,10 +715,13 @@ test('on the training ground a swimmer’s ray still ends at a wall', { tag: '@n
   frames(1)
   // exe: water/notes.md, 0x472F40 — on the training ground the wall ends the ray for
   // clips 5, 6 and 0x4A (0x470160): every ray in meets column 8, the rest skip tiles
-  // outside the box, and no ray found anything (0x4730D5..0x47320F).
+  // outside the box, and no ray found anything (0x4730D5..0x47320F). Its kind is the
+  // wrong tile's (damage/remains.md, 0x473170): x & 0x3F of −13000 is column 56, open
+  // ground with no water bit, and the tile really under it, column 6, is type 4, not
+  // 0x0B (0x4731E9) — the land death (0x4731F1; lib/game/noShore.ts).
   expect(isDead(pig)).toBe(true)
   expect(heard.filter((event) => event.kind === 'killed')).toEqual([
-    { kind: 'killed', pig: pig.id, drowned: true }
+    { kind: 'killed', pig: pig.id, noShore: DeathKind.Land }
   ])
 })
 
@@ -1009,9 +1012,9 @@ test('R1 the second death is tallied again, and the body comes apart', { tag: '@
   )
   bus.on(
     handling({
-      killed: ({ pig, gibbed, crushed, woken }) => {
+      killed: ({ pig, gibbed, crushed, woken, noShore }) => {
         const one = everyone().find((candidate) => candidate.id === pig)
-        if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true), woken === true)
+        if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true, noShore), woken === true)
       }
     })
   )

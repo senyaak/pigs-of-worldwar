@@ -64,7 +64,10 @@ strays is [computer-aim.md](computer-aim.md).
   one to its kills and the dead pig's health as it then stands to its damage
   (`damage/notes.md` § `Pig::TakeDamage`, 0x467C17..0x467C38,
   0x467E11..0x467E38). `lib/game/scoreboard.ts`, fed off the bus's `hurt`
-  and `killed` (`lib/game/battle/listeners.ts`).
+  and `killed` (`lib/game/battle/listeners.ts`). A pig with no shore in reach
+  is no kill: its arm calls no kill handler (`damage/kill-handler.md` § The
+  deaths that reach none of them, 0x4730D5..0x4731F5; `noShore` on its
+  `killed`, [remains.md](remains.md)).
 
 ## The give-up
 

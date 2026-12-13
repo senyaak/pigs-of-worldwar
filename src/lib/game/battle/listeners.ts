@@ -17,11 +17,15 @@ export const listen = (core: BattleCore): void => {
   const sideOf = (pig: Pig): number => game.players.findIndex((player) => player.pigs.includes(pig))
   core.bus.on(
     handling({
-      killed: ({ pig }) => {
+      killed: ({ pig, noShore }) => {
         const dead = everyone().find((one) => one.id === pig)
         if (!dead) return
         if (game.currentPlayer.pigs.includes(dead)) state.tally.losses++
         else state.tally.kills++
+        // A pig with no shore in reach steps the side counters alone: its arm calls
+        // no kill handler, so it is nobody's kill (`damage/kill-handler.md` § The
+        // deaths that reach none of them, 0x4730D5..0x4731F5; lib/game/noShore.ts).
+        if (noShore !== undefined) return
         // …and the acting pig's own kills and damage dealt
         // (lib/game/scoreboard.ts, 0x467E11..0x467E38).
         core.scoreboard.killed(game.currentPig, sideOf(game.currentPig), sideOf(dead), dead.health)
