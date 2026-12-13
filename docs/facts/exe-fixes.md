@@ -395,3 +395,39 @@ and a mistake in it stops it. The remake handles every defect the same way
   ground; #543. Built as the exe has it: `findSite` in
   `lib/game/generated/sites.ts` ([generated-level.md](generated-level.md)).
   No patch is written.
+- **A generated level's mirrored pigs are not kept off water, mines,
+  objects or slopes.** The drop tests a pig's tile against its busy grid only
+  on the road that draws the tile; a mirrored pig's tile, turned over from
+  its partner's, falls straight through to the placing (0x453E66 →
+  0x453E68), so it can stand in water, on a mine, next to an object or on a
+  slope. Source: `objects/gen-objects.md` § The pigs; #544. Built as the exe
+  has it: `dropPigs` in `lib/game/generated/pigDrop.ts`
+  ([generated-level.md](generated-level.md)). No patch is written.
+- **A two-team mirrored generated level turns its ground and its pigs
+  differently.** The ground's hills are mirrored through the middle, the
+  pigs only row for row (0x453E37..0x453E66), so the second team's spots are
+  not the mirror of the ground the first team stands on. Source:
+  `objects/gen-objects.md` § The pigs, `terrain/gen-ground.md` § The mirrored
+  level; #544. Built as the exe has it for the pigs, in `dropPigs`; the
+  mirrored ground is not built yet. No patch is written.
+- **A generated level's crates share one budget of busy draws.** The count
+  of draws that met a busy tile starts at 0 once for the whole level and is
+  never reset between crates (0x4532DE, 0x45351E, 0x4535DF); once it passes
+  1000, every crate left is skipped, a free first draw included
+  (0x453524..0x45352A). So on a crowded level the later crates never appear.
+  Source: `objects/gen-objects.md` § The crates; #544. Built as the exe has
+  it: `placeCrates` in `lib/game/generated/crates.ts`. No patch is written.
+- **A generated level's crate pick is off by one.** r is `rand % 30` and the
+  row the first whose weight, taken from r in turn, leaves it 0 or under
+  (0x453569..0x453579): the first row, 50 JETPACK, takes four values of r for
+  its weight of three, and the last, 58 AIR STRIKE, would need r = 30 and is
+  never drawn. Source: `objects/gen-objects.md` § The crates,
+  `skills/crate-makers.md` § The generated level's crates; #544. Built as the
+  exe has it: `crateRow` in `lib/game/generated/crates.ts`. No patch is
+  written.
+- **A generated level's tank or gun can stand on a minefield.** The large
+  sites are tested against water, slope and each other (0x452980), never
+  against the mine grid at `+0xDEE0`, which nothing but the tile pass reads.
+  Source: `objects/gen-objects.md` § The mines; #544. Built as the exe has it:
+  `siteLarge` in `lib/game/generated/sites.ts` reads no mines. No patch is
+  written.
