@@ -695,6 +695,10 @@ test('a 15 ROCKET fired fast and flat into water is put out, not skimmed', { tag
   expect(doused[0].y).toBeCloseTo(0, 6)
   expect(landed(events)).toEqual(['water'])
   expect(events.some((one) => one.kind === 'skimmed')).toBe(false)
+  // …and it does not go off: the douse sets the quiet flag `[+0x84]`, which
+  // the destructor tests before its kind's arm (0x4328C1;
+  // weapons/missiles/hits-nothing.md), so no effect 0x4B rises from the water.
+  expect(events.some((one) => one.kind === 'blasted')).toBe(false)
 })
 
 test('…and so is a round of skill 6, the same way', { tag: '@nodata' }, () => {
