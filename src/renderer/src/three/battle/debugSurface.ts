@@ -436,6 +436,8 @@ export const exposeDebug = (core: SceneCore): void => {
         return { of, x: world.x, y: world.y, z: world.z, side }
       }),
     paintShadows: (live) => core.shadowArt.show(live),
+    water: () => ({ drawn: core.waterGrid.mesh !== null, green: core.waterGrid.look.green }),
+    paintWater: (live) => core.waterGrid.show(live),
     mineGround: () => mineGround.stamped(),
     tileOnScreen: (col, row) => {
       const corners = mineGround.corners(col, row)

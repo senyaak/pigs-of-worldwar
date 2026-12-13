@@ -282,6 +282,10 @@ export interface BattleView {
   /** The MISSION being over, and which pig the tour is on — the exe's mode 2
    * (lib/game/endOfGame.ts). Null for as long as there is a game to play. */
   ending: EndOfGame | null
+  /** The battle clock `[0x520878]` in whole hundredths, as the exe reads it
+   * (lib/game/battle/machineFacts.ts): what the water grid drifts and sways
+   * on (lib/game/waterGrid.ts). */
+  clock: number
   /** The building the acting pig is standing in, or null. A pig inside one is
    * NOT DRAWN — the exe's own rule (lib/game/indoors.ts). */
   inside: Building | null

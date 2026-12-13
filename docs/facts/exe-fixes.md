@@ -76,6 +76,18 @@ and a mistake in it stops it. The remake handles every defect the same way
 
 ## Defects built as the exe has them
 
+- **The water stays green after a swamp map.** The grid's colour byte is
+  written 0x1F only on a map with a tile of masked type 11 (dll 0x1000B3CB, its
+  one writer) and nothing clears it, the DLL living until the program ends:
+  every later map of the run draws green water (`water/drawing.md` § The swamp
+  is green). `enterMap` in `lib/game/waterGrid.ts`, the run kept in
+  `three/waterGrid.ts`; spec `unit/waterGrid.spec.ts` R4.
+- **The water grid is drawn on every map after a watery one.** `[0x1004D634]`
+  has one writer, which raises it on a map with art of kind 1 or 2
+  (dll 0x100027C1): every later map builds and draws the grid, hidden under
+  its ground where it has no water (`water/drawing.md` § The swamp is green).
+  The same `enterMap`; spec `unit/waterGrid.spec.ts` R4.
+
 - **The scorer's probe always reads one tile.**
   - The probe 0x447110 reads map tile (32,32) whatever it is asked. All
     three callers (0x4424B5, 0x442B72, 0x4479E0) hand it a tile index, which
