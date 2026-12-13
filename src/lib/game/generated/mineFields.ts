@@ -10,9 +10,9 @@
 // (0x453139) and four gap starts `rand % 48 + 8` (0x45316B, 0x4531B8); a disc
 // (d 91..99) draws nothing more.
 //
-// Which tiles each field covers, and the mine bit and texture the tile pass
-// gives them, are the mines' own subject (#544); this module only draws the
-// fields, so that the stream the ground goes on with is the exe's.
+// This module only draws the fields, so that the stream the ground goes on
+// with is the exe's; which tiles each covers is `mineTiles.ts`, and the mine
+// bit and texture the tile pass gives them `pmgOut.ts`.
 //
 // Pure: the stream in, the fields out.
 

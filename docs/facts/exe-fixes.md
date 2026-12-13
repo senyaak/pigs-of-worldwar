@@ -163,6 +163,27 @@ and a mistake in it stops it. The remake handles every defect the same way
   the exe has it: the brain keeps the target through the re-think, hidden, a
   friend or dead alike (`lib/game/grunt.ts`, `lib/game/walkMemory.ts`;
   [computer-target.md](computer-target.md) § The give-up).
+- **The heavy family's aim after its walk never runs.** A GUNNER, BOMBARDIER
+  or PYROTECH on foot in a game of one player whose aim found no solution,
+  and that has not walked for this plan, sets the aimed byte `[ai+0x111]`
+  (0x445D0A) and calls the walk once (0x445D28). On the next step that byte
+  skips the aim (0x445BE5) while `[ai+0x480]` still holds the failed answer,
+  so the arm answers −2 (0x445C8F..0x445C9A): the walk is one frame of its
+  keys and the shot is dropped, never aimed from where the walk was going.
+  Source: `ai/shot-arm.md` § The heavy family's second try
+  (senyaak/pigs-disasm#278); #635. Built as the exe has it: `afterFailedAim`
+  in `lib/game/heavyFamily.ts` and the arm in `lib/game/grunt.ts`, the walk
+  one frame long (`frames` of the walk order, `lib/game/orders.ts`), pinned
+  by `unit/grunt.spec.ts` (#635 R1) and `unit/actuator.spec.ts`. No patch is
+  written.
+- **The shot arm's close-lob test changes nothing.** The arm computes
+  `close` — the target under 0x1000 away, a lobbed skill, the heavy family,
+  not in a building (0x445C47..0x445C78) — but reads it only after an aim
+  that answered 0, and then `[ai+0x111]` is always set, so the path reaches
+  the fire as it would without it (0x445C84 → 0x445CEE → 0x445CFA →
+  0x445C8F). Source: `ai/shot-arm.md` § The heavy family's second try; #635.
+  Built as the exe has it: the remake computes no `close`. No patch is
+  written.
 - **Possibly: the medicine ball for a friend is priced with the shot's side
   sense** (0x447640(1), 0x442E69): 1000 more for every enemy near the friend
   and 1000 less for every friend there. Source: senyaak/pigs-disasm#303; #441.
@@ -374,3 +395,39 @@ and a mistake in it stops it. The remake handles every defect the same way
   ground; #543. Built as the exe has it: `findSite` in
   `lib/game/generated/sites.ts` ([generated-level.md](generated-level.md)).
   No patch is written.
+- **A generated level's mirrored pigs are not kept off water, mines,
+  objects or slopes.** The drop tests a pig's tile against its busy grid only
+  on the road that draws the tile; a mirrored pig's tile, turned over from
+  its partner's, falls straight through to the placing (0x453E66 →
+  0x453E68), so it can stand in water, on a mine, next to an object or on a
+  slope. Source: `objects/gen-objects.md` § The pigs; #544. Built as the exe
+  has it: `dropPigs` in `lib/game/generated/pigDrop.ts`
+  ([generated-level.md](generated-level.md)). No patch is written.
+- **A two-team mirrored generated level turns its ground and its pigs
+  differently.** The ground's hills are mirrored through the middle, the
+  pigs only row for row (0x453E37..0x453E66), so the second team's spots are
+  not the mirror of the ground the first team stands on. Source:
+  `objects/gen-objects.md` § The pigs, `terrain/gen-ground.md` § The mirrored
+  level; #544. Built as the exe has it for the pigs, in `dropPigs`; the
+  mirrored ground is not built yet. No patch is written.
+- **A generated level's crates share one budget of busy draws.** The count
+  of draws that met a busy tile starts at 0 once for the whole level and is
+  never reset between crates (0x4532DE, 0x45351E, 0x4535DF); once it passes
+  1000, every crate left is skipped, a free first draw included
+  (0x453524..0x45352A). So on a crowded level the later crates never appear.
+  Source: `objects/gen-objects.md` § The crates; #544. Built as the exe has
+  it: `placeCrates` in `lib/game/generated/crates.ts`. No patch is written.
+- **A generated level's crate pick is off by one.** r is `rand % 30` and the
+  row the first whose weight, taken from r in turn, leaves it 0 or under
+  (0x453569..0x453579): the first row, 50 JETPACK, takes four values of r for
+  its weight of three, and the last, 58 AIR STRIKE, would need r = 30 and is
+  never drawn. Source: `objects/gen-objects.md` § The crates,
+  `skills/crate-makers.md` § The generated level's crates; #544. Built as the
+  exe has it: `crateRow` in `lib/game/generated/crates.ts`. No patch is
+  written.
+- **A generated level's tank or gun can stand on a minefield.** The large
+  sites are tested against water, slope and each other (0x452980), never
+  against the mine grid at `+0xDEE0`, which nothing but the tile pass reads.
+  Source: `objects/gen-objects.md` § The mines; #544. Built as the exe has it:
+  `siteLarge` in `lib/game/generated/sites.ts` reads no mines. No patch is
+  written.

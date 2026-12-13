@@ -60,9 +60,19 @@ export type Order =
    * when far off, slowed over the last `step` before each waypoint, given up
    * after five frames without headway. `radius` is how near a waypoint counts
    * (`ai/walk.md` § The walk: 0x444920). Always finishes `done`: the walk
-   * answers "there" wherever it stopped.
+   * answers "there" wherever it stopped. `frames` is how many exe frames the
+   * arm calls the walk for: null to its end, as every arm that walks does but
+   * one; the heavy family's second try calls it once (lib/game/heavyFamily.ts,
+   * 0x445D28), and the hands stop when that frame is spent.
    */
-  | { kind: 'walkPath'; points: { x: number; z: number }[]; radius: number; step: number; door: DoorWatch | null }
+  | {
+      kind: 'walkPath'
+      points: { x: number; z: number }[]
+      radius: number
+      step: number
+      door: DoorWatch | null
+      frames: number | null
+    }
   /**
    * **Ask for a door**: 61 BUILDING INOUT or 60 VEHICLE INOUT, the request the
    * computer's arms of kinds 0x80 and 0x200 answer with no walk and no FIRE
@@ -124,6 +134,9 @@ export type Order =
    * grenade rolling home) and wants asking again after the seat's mull.
    * Tactical, not theatre: the wait has a subject. */
   | { kind: 'watch' }
+
+/** The computer's own walk (lib/game/walkOrder.ts). */
+export type WalkPathOrder = Extract<Order, { kind: 'walkPath' }>
 
 /** The next order of a PASS: SKIP TURN taken in hand, then fired like any
  * skill — the one road through `endTurnBeat` (lib/game/battle/firing.ts). */
