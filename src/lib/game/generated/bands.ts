@@ -18,7 +18,7 @@ const TILES = 64
 /**
  * The high ground: T = max − (max − min)/12 over the whole height grid
  * (0x451E5E..0x451EAC: the multiply by 0x2AAAAAAB is a sixth and the `sar 1`
- * after it halves that again; `terrain/gen-codes.md` says a sixth); a tile whose vertex (col, row) is over T and whose code
+ * after it halves that again; `terrain/gen-codes.md` § The order of the code passes, 0x451E97..0x451E99); a tile whose vertex (col, row) is over T and whose code
  * is still empty becomes code 0 with turn `rand % 8` (0x451EBE..0x451EF7).
  */
 export function highGround(work: GenWork, rand: CrtRand): void {

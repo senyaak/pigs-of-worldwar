@@ -44,9 +44,9 @@ menu that gives the code is #545, and the objects, pigs, crates and mines are
   flood's edge pieces and the dry tiles touching it given `JOINS[2]`.
   `water/drawing.md`, 0x451C10, 0x451B20. `flood.ts`.
 - `[exe]` **The dry bands**: the high ground is every empty tile whose vertex
-  is over `max − (max − min)/12` — a twelfth, where `terrain/gen-codes.md`
-  says a sixth (0x451E97..0x451E99; the disasm PR of this change corrects
-  it); then blocking in and joining. 0x451E4E..0x451F3B. `bands.ts`, `fit.ts`.
+  is over `max − (max − min)/12` — a twelfth (`terrain/gen-codes.md` § The
+  order of the code passes, 0x451E97..0x451E99); then blocking in and
+  joining. 0x451E4E..0x451F3B. `bands.ts`, `fit.ts`.
 - `[exe]` **The interior**: seeds of a further terrain on one kind of tile,
   grown and edged as the `.GEN` says. 0x4518B0. The growth tests no bound, so
   the code grid is one buffer with the heights' copy before it and the turn
