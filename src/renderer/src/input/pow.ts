@@ -332,9 +332,6 @@ export interface DebugHooks {
   firing(): string | null
   /** Every voice line the pigs have said, in order (audio/pigVoice.ts). */
   barks(): string[]
-  /** Whether a pig's line is still playing: a new one does not start over it
-   * (audio/pigLines.ts). */
-  saying(): boolean
   /** Whether the game is holding on what a blow left behind — the clock is
    * stopped and the camera is on the spot or on the crate coming down
    * (lib/game/aftermath.ts). */

@@ -391,15 +391,8 @@ test('R1 a thrown grenade is heard as the pig: its line, a grunt, its steps — 
   const heard = (): Promise<string[]> => page.evaluate(() => window.pow!.debug!.sounds())
   const barks = (): Promise<number> => page.evaluate(() => window.pow!.debug!.barks().length)
   await warp(page, -4352, 8448, 0)
-  // The bank first, so the throw's noises are heard…
+  // The bank first, so the throw's noises are heard.
   await expect.poll(() => bankArrived(page)).toBe(true)
-  // …and the player's own turn line done: a human's turn opens on its pig's
-  // line (exe: anim/idle.md row 7, 0x4724E2; army/team-kind.md), and no line
-  // starts over one still playing (speech/line-handle.md § When no line
-  // starts, 0x43AF9B..0x43AFB0), so a press inside it would say nothing.
-  await expect
-    .poll(() => page.evaluate(() => window.pow!.debug!.saying()), { timeout: 15_000 })
-    .toBe(false)
   expect(await page.evaluate(() => window.pow!.give!(19))).toBe(true)
   await expect.poll(() => page.evaluate(() => window.pow!.debug!.holding())).toBe(19)
 
