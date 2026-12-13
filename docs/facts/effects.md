@@ -180,9 +180,7 @@
   0x48BC81..0x48BEE3; `effects/fuse.md`, 0x48A5D6). A stage's `at` in
   `lib/game/effects.ts` is that figure for every stage taken from a row: rows 0, 2,
   4, 6 and 14 are `effects/rows.md`, rows 9 to 12 `effects/melee-and-breaking.md`.
-  `unit/effects.spec.ts` holds those rows to it, all but one part: of row 4 it holds
-  the two bursts, since the heal's clouds are the `[play]` staging
-  ([heal.md](heal.md)).
+  `unit/effects.spec.ts` holds those rows to it.
 - **A ring an effect throws on its first frame is first drawn as it was made,
   and grows from the frame after.** `[exe]` A stage's child is a world object
   appended after every other (the constructor 0x4A7DB0), built inside its
