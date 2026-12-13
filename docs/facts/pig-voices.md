@@ -1,4 +1,4 @@
-# The pigs' own lines: the attack's, the press's mutter, the poisoned pig's noise and the winded pig's pant
+# The pigs' own lines: the turn's opening by side, the attack's, the press's mutter, the poisoned pig's noise and the winded pig's pant
 
 What a pig SAYS when it attacks — not the sergeant, the pig itself, in its own
 voice and its side's tongue. The file-name builder, the voices and the turn
@@ -49,6 +49,30 @@ and death lines are written up where they are built,
   `anim/pause-sound.md`, 0x4923E1..0x492406. Code: `pigLines.ts`, cut by
   `src/renderer/src/ui/battle/pause.ts`. Spec: `unit/pigVoice.spec.ts`.
 
+## A human's turn opens on its pig's line, the computer's on a hum and the music
+
+- **A human's pig, on its turn, says its turn line; the computer's pig only
+  hums `P_HMMM`, and the computer's turn is the only one the start-of-turn
+  music plays on.** `Pig::React(7)` splits on the acting side's kind: 0 the
+  local human, 1 a human at another machine, 2 the computer. Kind 2 takes the
+  hum, `P_HMMM` at volume 60 and a pitch of 90 plus a random 0..15, with no
+  line and no test for inside; 0 and 1 take the line, quieter inside (below).
+  A poisoned pig of either side makes `P_SICK` instead (below). The music's
+  three sites test the same kind and play only on 2, the acting computer
+  side's next clip of its set of four. So in a campaign battle the player
+  hears its own pig on its turn, and the hum and the music on the computer's.
+  `[exe]` `army/team-kind.md`; `anim/idle.md` row 7, 0x4724E2, 0x4725BE,
+  0x4725FB..0x4725FF; `speech/pigs.md` § The MUSIC, 0x491208, 0x490D9D,
+  0x48FC12. Code: `turnNoise` in `src/renderer/src/audio/pigNoise.ts` and
+  `turnMusic` in `src/renderer/src/audio/music.ts`, off the `turnBegan`
+  event's `computer`. Specs: `unit/pigVoice.spec.ts`,
+  `unit/turnMusic.spec.ts`; end to end in `e2e/002/audio.spec.ts`.
+- `[gap]` **The turn's opening clip is not yet the side's.** The same split
+  plays clip 0x37 on a human's pig and 0x1C on the computer's (`anim/idle.md`
+  row 7); the remake stamps 27 at the start of every turn
+  ([animation.md](animation.md),
+  [#599](https://github.com/senyaak/pigs-of-worldwar/issues/599)).
+
 ## A pig inside a vehicle or a building says its turn line at half volume
 
 - **A pig whose turn begins inside a TANK, a PILLBOX or a hut says its turn
@@ -56,8 +80,8 @@ and death lines are written up where they are built,
   line's volume, and the turn's opening passes 50 for it while the pig is
   inside a vehicle or a building (`[pig+0x2EC]` 3 or 4) and 100 otherwise;
   the swing's, the shot's and the death's callers always pass 100. It plays
-  as volume / 100, like every sound here. Only the arm that speaks asks about the shelter: the
-  arm that hums `P_HMMM` plays it at 60 wherever its pig is. `[exe]`
+  as volume / 100, like every sound here. Only the human's arm asks about the shelter: the
+  computer's, which hums `P_HMMM`, plays it at 60 wherever its pig is. `[exe]`
   `speech/pigs.md`, `speech/pig-line-placing.md`, `anim/idle.md`, 0x4724FE,
   0x47255B, 0x47252A; the other callers 0x469439, 0x469491, 0x46F936. Code:
   `turnNoise` in `src/renderer/src/audio/pigNoise.ts` says the volume, off the
@@ -128,8 +152,8 @@ and death lines are written up where they are built,
 - **Its turn opens on `P_SICK` instead of its line.** With the gas's bit up,
   `Pig::React(7)` plays sound 82 `P_SICK` in place of the voice line, at
   volume 90 in the open and 60 inside a vehicle or a building, at a pitch of
-  90 plus a random 0..15. The arm that hums `P_HMMM` instead of speaking plays
-  the same `P_SICK` at 90, wherever its pig is. The turn line's rotation is
+  90 plus a random 0..15. The computer's arm, which hums `P_HMMM` instead of
+  speaking, plays the same `P_SICK` at 90, wherever its pig is. The turn line's rotation is
   not stepped, so the line skipped is the one the pig says on its next
   healthy turn. `[exe]` `anim/faces.md` and `anim/idle.md`, 0x47262C,
   0x4725B4, 0x4725CE. Code: `src/renderer/src/audio/pigNoise.ts`

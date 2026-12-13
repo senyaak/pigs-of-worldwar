@@ -147,6 +147,7 @@ export const exposeDebug = (core: SceneCore): void => {
     weather: () => weather?.state() ?? null,
     sounds: () => sounds.played(),
     barks: () => sounds.spoken(),
+    saying: () => sounds.saying(),
     still: () => battle.view().still,
     missing: () => battle.view().missing,
     strings: () => assets.strings,
