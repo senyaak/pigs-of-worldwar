@@ -23,6 +23,7 @@ import { amountOf, spend } from './inventory'
 import { PHASE_UNITS, turnBetween } from './melee'
 import { SKILL } from './skills'
 import { weaponOf } from './weapons'
+import { FIRE_FUSE } from './shot'
 import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
 import type { Pig } from './game'
@@ -134,138 +135,187 @@ export interface HealWorld {
 
 export interface Heals {
   /**
-   * Lay the hands on whoever stands in the cone. Refused — and says so —
-   * when nobody does, or the nearest body is at its ceiling with no status on
-   * it (0x47bd57): the press comes
+   * The fire key, with skill 52 in hand: `Pig::Fire`'s mutter and its
+   * ten-frame fuse; the clip and the act come after (`update`). Nothing is
+   * chosen, spent or played here — the arm that does all three runs at clip
+   * 78's event 65 (HEAL_PHASE).
+   *
+   * Refused — and says so — when nobody stands in the cone, or the nearest
+   * body is at its ceiling with no status on it (0x47bd57): the press comes
    * to nothing and the CHARGE STAYS, which is the exe's own bookkeeping (the
    * generic spend skips skill 52 outright, 0x469751, and the arm's own debit
-   * sits behind the missing-health test, 0x47bd70).
+   * sits behind the missing-health test, 0x47bd70). That refusal is a look
+   * ahead of the arm, made at the press: the exe plays the clip and finds
+   * nobody at its event 65 (`weapons/healing-hands.md` § The arm 0x47B894) —
+   * the departure #341 owns.
    */
   begin(pig: Pig): boolean
-  /** Whether the Heal clip is still playing. The pig is held for the whole
-   * of it, the way `[pig+0x2FF]` holds one through any attack clip. */
+  /** Whether a laying-on is under way — the fuse or the Heal clip. The pig
+   * is held for the whole of it: `Pig::MayAct` refuses while the fuse burns
+   * (lib/game/shot.ts), and `[pig+0x2FF]` holds it through the attack clip. */
   running(): boolean
   /** One frame of it, for the pig doing the healing. */
   update(delta: number, actor: Pig): void
-  /** What the last press measured, or null before there has been one. */
+  /** What the last search measured, or null before there has been one. */
   lastAttempt(): HealReport | null
   /** Forget a heal in progress — a new turn, or a warp. */
   reset(): void
 }
 
 /**
- * Where in the Heal clip the points land, in the clip's own phase (of
+ * Where in the Heal clip the hands act, in the clip's own phase (of
  * `PHASE_UNITS`): clip 78's key-frame event 65 at phase 1815, whose case in
  * the event switch hands to the fire routine and so to this skill's arm
  * (0x474DA8, `weapons/fire/press-camera.md` § How long it lasts) — frame 33
  * of the clip's 74.
  *
- * The arm is one piece in the exe: the search, the debit, P_HEAL and the
- * heal all run off that event, and the clip starts only after `Pig::Fire`'s
- * ten-frame fuse (0x46937B). Here only the points wait for it; the search,
- * the debit and `healBegan` still happen at the press, and the clip starts
- * on it — both departures owned by #1001.
+ * The arm is one piece: the search for the target (0x47B8C4), the debit
+ * (0x47BD70), P_HEAL (0x47BE11) and the points (0x47BF40) all run off that
+ * event, and the clip itself starts only after `Pig::Fire`'s ten-frame fuse
+ * (0x46937B; `Pig::Attack` from the pig update, 0x46DBC3) — so the points go
+ * on 43 frames after the press.
  */
 export const HEAL_PHASE = 1815
 
+/** The fuse and the clip are counted in seconds a step at a time, and ten
+ * 40 ms steps do not sum to 0.4 exactly in floating point: what is left
+ * under this is the frame already run out, so the clip goes on at the tenth
+ * step and not the eleventh. */
+const ON_THE_FRAME = 1e-9
+
+/** Where a laying-on has got to: the fuse burning, or the Heal clip on. */
+enum Stage {
+  Fuse = 'fuse',
+  Clip = 'clip'
+}
+
 export function createHealing(world: HealWorld, emit: Emit): Heals {
-  /** Seconds left of the Heal clip, and its whole length. */
-  let playing = 0
-  let total = 0
-  /** The heal OWED — chosen and paid for at the press, landed at the
-   * clip's own beat (HEAL_PHASE). */
-  let pending: { healer: Pig; target: Pig; amount: number } | null = null
+  /**
+   * The laying-on under way: who presses, which stage it is in and the
+   * seconds left of it, the clip's whole length, and whether its event 65
+   * has run yet.
+   */
+  let pending: { healer: Pig; stage: Stage; left: number; total: number; acted: boolean } | null = null
   let report: HealReport | null = null
 
-  /** Put the owed points on: the number and the sigh ride the same `healed`
-   * event a crate's do (lib/game/damage.ts, audio/battleAudio.ts). */
-  const land = (): void => {
-    if (!pending) return
-    const { healer, target, amount } = pending
-    pending = null
-    // The hands landing are the skill's shot — event 65 of clip 78 calls
-    // `Pig::Shoot` (`weapons/fire/press-camera.md`), whose head lets the turn
-    // clock go (lib/game/clockHold.ts).
-    emit({ kind: 'shot', pig: healer.id, skill: SKILL.HEALING_HANDS })
-    heal(target, amount)
-    emit({
-      kind: 'healed',
-      at: {
-        x: target.position.x,
-        y: originY(target.position.y, target.body),
-        z: target.position.z
+  /** The search, as the arm walks it, written down for the debug read. */
+  const search = (healer: Pig): { chosen: Pig | null; amount: number } => {
+    const { chosen, candidates } = healTarget(healer, world.pigs())
+    const amount = chosen ? healableAmount(chosen) : 0
+    report = {
+      healer: {
+        name: healer.name,
+        x: healer.position.x,
+        z: healer.position.z,
+        heading: healer.heading
       },
-      amount,
-      pig: target.id
-    })
+      candidates,
+      chosen: chosen?.name ?? null,
+      amount
+    }
+    return { chosen, amount }
+  }
+
+  /** Whether the body a search chose is one the hands pass over: at its
+   * ceiling and CLEAN — a status sends it to the heal path anyway
+   * (0x47bd57 → 0x47bd70). */
+  const passedOver = (chosen: Pig, amount: number): boolean => amount <= 0 && !world.afflicted(chosen)
+
+  const at = (pig: Pig) => ({ x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z })
+
+  /** Nothing is spent, and the press SAYS SO — which is the remake's own,
+   * not the arm's (lib/game/events.ts, `healFailed`). Play: "если полечить не
+   * получилось руками — то нет текста что нет цели." Which of the two
+   * refusals it was travels with the event, because "nobody there" and "he
+   * is already well" want different words on the bar. */
+  const fail = (healer: Pig, chosen: Pig | null): void => {
+    emit({ kind: 'healFailed', pig: healer.id, at: at(healer), reason: chosen ? 'full' : 'nobody' })
+  }
+
+  /** The fuse is out: `Pig::Attack` puts clip 78 — "Heal", the record's own
+   * attack clip (lib/game/weapons.ts) — on, and spends nothing: its spend
+   * skips 52 (0x469751). The clip's length, seconds. */
+  const attack = (healer: Pig): number => {
+    const clip = weaponOf(SKILL.HEALING_HANDS).attackClip
+    emit({ kind: 'clip', pig: healer.id, index: clip, once: true })
+    return clipSeconds(world.clips[clip])
+  }
+
+  /**
+   * Event 65: the whole arm, in the step it lands. The hands landing are the
+   * skill's shot — the event calls `Pig::Shoot` (`weapons/fire/press-camera.md`),
+   * whose head lets the turn clock go before any arm runs (0x479FAF,
+   * lib/game/clockHold.ts) — and then the arm searches from where the pigs
+   * stand NOW (0x47B8C4), spends the charge (0x47BD70), plays P_HEAL
+   * (0x47BE11) and puts the points on (0x47BF40). A body that walked out of
+   * the cone, or was healed, while the fuse burned is refused here, with
+   * nothing spent.
+   */
+  const act = (healer: Pig): void => {
+    emit({ kind: 'shot', pig: healer.id, skill: SKILL.HEALING_HANDS })
+    const { chosen, amount } = search(healer)
+    if (!chosen || passedOver(chosen, amount)) {
+      fail(healer, chosen)
+      return
+    }
+    spend(healer.carrying, SKILL.HEALING_HANDS)
+    emit({ kind: 'healBegan', pig: healer.id, at: at(healer) })
+    // The number and the sigh ride the same `healed` event a crate's do
+    // (lib/game/damage.ts, audio/battleAudio.ts).
+    heal(chosen, amount)
+    emit({ kind: 'healed', at: at(chosen), amount, pig: chosen.id })
+  }
+
+  /** Run whatever is left of it, at once. */
+  const finish = (): void => {
+    if (!pending) return
+    const { healer, stage, acted } = pending
+    pending = null
+    if (stage === Stage.Fuse) attack(healer)
+    if (!acted) act(healer)
   }
 
   return {
     begin(pig) {
-      if (playing > 0) return false
+      if (pending) return false
       // The press mutters before anything is looked for: it is `Pig::Fire`'s,
       // and the cone is searched only by the skill's own arm after it, so a
       // press that finds nobody mutters too (lib/game/pressMutter.ts).
       pressMutter(pig, emit)
-      const { chosen, candidates } = healTarget(pig, world.pigs())
-      const amount = chosen ? healableAmount(chosen) : 0
-      report = {
-        healer: {
-          name: pig.name,
-          x: pig.position.x,
-          z: pig.position.z,
-          heading: pig.heading
-        },
-        candidates,
-        chosen: chosen?.name ?? null,
-        amount
-      }
-      const at = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
-      // A body at its ceiling is passed over only when it is clean: a status
-      // sends it to the heal path anyway (0x47bd57 → 0x47bd70).
-      if (!chosen || (amount <= 0 && !world.afflicted(chosen))) {
-        // Nothing is spent, and the press SAYS SO — which is the remake's
-        // own, not the arm's: the exe's failure exits are silent and blank
-        // (lib/game/events.ts, `healFailed`). Play: "если полечить не
-        // получилось руками — то нет текста что нет цели." Which of the two
-        // refusals it was travels with the event, because "nobody there" and
-        // "he is already well" want different words on the bar.
-        emit({ kind: 'healFailed', pig: pig.id, at, reason: chosen ? 'full' : 'nobody' })
+      const { chosen, amount } = search(pig)
+      if (!chosen || passedOver(chosen, amount)) {
+        fail(pig, chosen)
         return false
       }
-      spend(pig.carrying, SKILL.HEALING_HANDS)
-      // P_HEAL now, beside the charge's decrement (0x47be0f) — the exe plays
-      // both at clip 78's event 65 with the points; here only the points wait
-      // for it (HEAL_PHASE).
-      emit({ kind: 'healBegan', pig: pig.id, at })
-      // Clip 78 is "Heal" — the record's own attack clip (lib/game/weapons.ts).
-      const clip = weaponOf(SKILL.HEALING_HANDS).attackClip
-      emit({ kind: 'clip', pig: pig.id, index: clip, once: true })
-      total = clipSeconds(world.clips[clip])
-      playing = total
-      pending = { healer: pig, target: chosen, amount }
-      // A world with no clips to time (a bare spec) has no beat to wait for.
-      if (total <= 0) land()
+      pending = { healer: pig, stage: Stage.Fuse, left: FIRE_FUSE, total: 0, acted: false }
       return true
     },
-    running: () => playing > 0,
+    running: () => pending !== null,
     update(delta, actor) {
-      if (playing <= 0) return
-      playing -= delta
-      if (total - playing >= (total * HEAL_PHASE) / PHASE_UNITS) land()
-      if (playing > 0) return
-      playing = 0
+      if (!pending) return
+      pending.left -= delta
+      if (pending.stage === Stage.Fuse) {
+        if (pending.left > ON_THE_FRAME) return
+        // What overran the fuse comes off the clip, so the two add up.
+        const over = Math.max(0, -pending.left)
+        pending.stage = Stage.Clip
+        pending.total = attack(pending.healer)
+        pending.left = pending.total - over
+      }
+      const { total, left } = pending
+      if (!pending.acted && total - left >= (total * HEAL_PHASE) / PHASE_UNITS - ON_THE_FRAME) {
+        pending.acted = true
+        act(pending.healer)
+      }
+      if (left > ON_THE_FRAME) return
+      pending = null
       // The last charge puts the skill away, the way the last bayonet does
       // (lib/game/strikes.ts).
       if (amountOf(actor.carrying, SKILL.HEALING_HANDS) === 0) actor.holding = null
     },
     lastAttempt: () => report,
-    reset() {
-      // A heal cut short — the clock, a warp — still lands what was paid
-      // for: the charge went at the press, and the beat must not eat it.
-      land()
-      playing = 0
-      total = 0
-    }
+    // A heal cut short — the clock, a warp — still goes through: the press
+    // was answered, the rule the other gestures follow (lib/game/firstAid.ts).
+    reset: finish
   }
 }
