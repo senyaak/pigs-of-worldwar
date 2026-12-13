@@ -9,7 +9,6 @@
 // Pure: the battle's parts in, data out.
 
 import type { MapObject } from '../formats/pog'
-import { breakableHealth } from './breakable'
 import type { Pig } from './game'
 import type { Decoy } from './hide'
 import type { MineBit } from './mines'
@@ -50,29 +49,16 @@ export interface PathField {
  */
 export const drawn = (pig: Pig, away: boolean): boolean => !pig.gone && !pig.hidden && !away
 
-/** Bit 6 of a record's field 13, which the loader copies to `[obj+0x28]` for
- * anything not a pig (0x4A6162..0x4A616A): the piece is fixed, and both the
- * wake and TakeDamage refuse it, so its `[obj+0x89]` stays 1
- * (`objects/breakable-wake.md` § The wake 0x4A9720). CAMP's and DEMO's floors
- * carry it. */
-const FIXED = 0x40
-
 /**
- * **Whether a floor or roof is loose** — its `[obj+0x89]` at 0. TakeDamage
- * clears it the first time a hit leaves the piece under two thirds of its
- * TABLE health, `2·table / 3` in 128ths, truncated (0x48DBB7..0x48DBE7;
- * `objects/breakable-wake.md` § Its writers): for a floor's 7680, under 5120,
- * which is more than 20 of its 60 points taken. Nothing in this engine gives a
- * piece health back, so a piece under the line stays under it, as the byte
- * stays 0. The wake 0x4A9720 is the byte's other writer, and nothing in this
- * engine wakes a piece at rest.
+ * **Whether a floor or roof is loose** — its `[obj+0x89]` at 0, the piece's
+ * own `atRest` cleared (lib/game/pieceDamage.ts). TakeDamage clears it with
+ * the heal-back, the first time a hit leaves the piece under two thirds of its
+ * table health (0x48DBAE..0x48DBE7; `objects/breakable-wake.md` § The
+ * heal-back), and refuses a piece with the map's fixed bit, so CAMP's and
+ * DEMO's floors never are (0x48D999). The wake 0x4A9720 is the byte's other
+ * writer, and nothing in this engine wakes a piece at rest.
  */
-export function loose(object: MapObject, health: number): boolean {
-  if ((object.flags & FIXED) !== 0) return false
-  const table = breakableHealth(object.name)
-  if (table === null) return false
-  return health * 128 < Math.trunc((2 * table * 128) / 3)
-}
+export const loose = (target: Target): boolean => !target.atRest
 
 /** The battle's parts the field is read from. */
 export interface FieldWorld {
@@ -102,7 +88,7 @@ export function pathFieldOf(world: FieldWorld): PathField {
     if (target.built !== undefined) built.push({ model: target.built, x: target.x, z: target.z })
     const object = records.get(target.id)
     if (object === undefined || !isFloor(object.name)) continue
-    if (loose(object, target.health)) floors.push(target.id)
+    if (loose(target)) floors.push(target.id)
   }
   return {
     pigs: world.pigs

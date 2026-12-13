@@ -155,6 +155,30 @@ export const breakableHealth = (name: string): number | null =>
 export const BREAKABLE_COUNT = HEALTH.size
 
 /**
+ * The breakables whose `[obj+0xB2]` the constructor writes 0, and which so
+ * never get the heal-back (lib/game/pieceDamage.ts): the kinds 0x1F, 0x33..0x41
+ * but 0x36, 0x39, 0x3B and 0x3E, and 0x4C..0x6B (0x48D260..0x48D2B9; the kind
+ * is the name's first index less 0x1C). 44 names; every other breakable gets
+ * 1 (0x48D2B0). `objects/breakable-wake.md` § The heal-back, and
+ * `objects/breakable-wake.py --heal-back`, which decodes them from the exe.
+ */
+const NO_HEAL_BACK = new Set([
+  // 0x1F, the outhouse
+  'BOG',
+  // 0x33..0x41, the machine parts
+  'WIN_SH', 'WIN_SV', 'CHIM', 'WIND2H', 'WIND2V', 'SWILLARM', 'SW2ARM', 'PIST', 'WATWHE',
+  'CHIM2', 'RADAR',
+  // 0x4C..0x6B, the greenery
+  'BUSH1', 'BUSH2', 'BUSH3', 'STUMP1', 'STUMP2', 'TREEB', 'TREEG', 'TREEP', 'TREEPA', 'TREEW',
+  'CACTUS', 'CACT2', 'BUSH1H', 'BUSH2H', 'BUSH3H', 'TREEBH', 'TREEBH1', 'TREEGH', 'TREEGH1',
+  'TREEGH2', 'TREEPH', 'TREEPH1', 'TREEPH2', 'TREEPAH', 'TREEPAH1', 'TREEPAH2', 'TREEWH',
+  'TREEWH1', 'FLOWERS', 'FLOWERS2', 'FLOWERS3', 'GRASS',
+])
+
+/** Whether a breakable of this model gets the heal-back — its `[obj+0xB2]`. */
+export const healsBack = (name: string): boolean => !NO_HEAL_BACK.has(name.toUpperCase())
+
+/**
  * Whether this model is a piece of a BUILDING — one of the seven building
  * sets' floors (F), roofs (R), walls (W) or stairs (S). The sets share a
  * two-letter prefix and the piece letter follows it, and the pattern is

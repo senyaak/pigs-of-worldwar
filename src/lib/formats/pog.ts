@@ -218,8 +218,10 @@ export function existsForPlayers(object: MapObject, players: number): boolean {
   return (low >> (Math.min(players, MOST_PLAYERS) - 1)) % 2 === 1
 }
 
-/** The flags bit that says a spawn marker's pig DROPS IN under a canopy. */
-const PARACHUTES = 0x40
+/** Bit 6 of the flags' low byte: on a spawn marker its pig DROPS IN under a
+ * canopy (`parachutesIn`), on any other record the piece is FIXED
+ * (`isFixed`). */
+const BIT_6 = 0x40
 
 /**
  * Whether this record's pig parachutes into the level instead of standing
@@ -236,15 +238,27 @@ const PARACHUTES = 0x40
  * rather than per side, and four maps use that: GUNS lands 4 of 5, LIBERATE
  * 3 of 5, MEDIX 2 of 6, RIDGE 1 of 5.
  *
- * Only the spawn-marker branch of the loader reads it (record types
- * 0x1C5..0x1D0, gated at 0x4a5ce1), so the 315 ordinary records that carry
- * it are saying something else, or nothing.
+ * Only the spawn-marker branch of the loader reads it so (record types
+ * 0x1C5..0x1D0, gated at 0x4a5ce1); on the 315 ordinary records that carry
+ * it the same bit is the FIXED bit, `isFixed`.
  *
  * Full derivation and the proof over all 61 shipped maps:
  * `parachute/notes.md`.
  */
 export const parachutesIn = (object: MapObject): boolean =>
-  (object.flags & PARACHUTES) !== 0
+  (object.flags & BIT_6) !== 0
+
+/**
+ * **Whether the map marks this record FIXED** — the same bit 6 of field 13's
+ * low byte, which the loader copies into the object's `[obj+0x28]` for every
+ * record that does not build a pig (0x4A6162..0x4A616A; a pig gets 0 at
+ * 0x4A614C). A breakable with it takes no damage (lib/game/pieceDamage.ts),
+ * and the wake and the nudge refuse it (`objects/fixed-bit.md`). On the
+ * shipped maps 315 records carry it: 307 breakables, most of them bridges, on
+ * 35 maps, six PROPOINT, one CRATE1 and TWIN's PILLBOX (`objects/fixed-bit.py`).
+ */
+export const isFixed = (object: MapObject): boolean =>
+  (object.flags & BIT_6) !== 0
 
 /**
  * One record out of its two halves: the model's name and the 31 fields as

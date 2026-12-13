@@ -313,10 +313,11 @@ export function createAttack(parts: AttackParts): Attack {
       // …asked of the PIG rather than of the cached `holding`, which is only
       // synced further down the frame and is therefore a frame stale here.
       if (acting.holding === SKILL.SKIP_TURN) return 'skip'
-      // HEALING HANDS answers the press ITSELF: no fuse, no gauge, no flight —
-      // the exe's arm reads the pig list and puts the points back on the spot
-      // (lib/game/healing.ts). Refused — nobody in the cone, or a body already
-      // at its ceiling — the press comes to nothing and the charge stays.
+      // HEALING HANDS answers the press ITSELF: no gauge, no flight — its own
+      // fuse, then clip 78, whose event 65 runs the arm that reads the pig list
+      // and puts the points back on (lib/game/healing.ts). Refused — nobody in
+      // the cone, or a body already at its ceiling — the press comes to nothing
+      // and the charge stays.
       if (acting.holding === SKILL.HEALING_HANDS) {
         return parts.heals.begin(acting) ? 'used' : 'none'
       }

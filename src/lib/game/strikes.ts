@@ -17,7 +17,8 @@ import type { Velocity } from './tumble'
 import { advanceSwing, beginSwing, caught, meleeOf, strikeGap, strikeOffsets } from './melee'
 import type { StrikeGap, SwingState } from './melee'
 import { amountOf, spend } from './inventory'
-import { hurt, hurtPig, isDead } from './health'
+import { hurtPig, isDead } from './health'
+import { PieceHit, takeDamage } from './pieceDamage'
 import { originY } from './body'
 import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
@@ -225,11 +226,15 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
         hit: reached(blade, from, dummy)
       })
       if (!reached(blade, from, dummy)) continue
-      // One point, so anything at all flattens it (lib/game/targets.ts).
-      hurt(dummy, weapon.damage, false)
-      emit({ kind: 'damaged', at: dummy, amount: weapon.damage, structure: dummy.structure, metal: dummy.metal })
+      // Through the breakable's own TakeDamage (lib/game/pieceDamage.ts): a
+      // dummy's one point goes to anything at all (lib/game/targets.ts), and a
+      // fixed piece refuses the blow before its number is made (0x48D999).
+      const hit = takeDamage(dummy, weapon.damage)
+      if (hit !== PieceHit.Refused) {
+        emit({ kind: 'damaged', at: dummy, amount: weapon.damage, structure: dummy.structure, metal: dummy.metal })
+      }
       emit({ kind: 'struck', skill, at: dummy })
-      if (isDead(dummy)) {
+      if (hit === PieceHit.Broke) {
         standing.splice(i, 1)
         emit({ kind: 'broke', target: dummy.id, at: { x: dummy.x, y: dummy.y, z: dummy.z }, bog: dummy.bog })
       }
