@@ -28,7 +28,7 @@ import {
   skipOffWater,
   shardsOf
 } from './grenade'
-import { skipsOnWater } from './waterContact'
+import { WaterArm, contactSpeed, waterArm } from './waterContact'
 import { sinkFor } from './waterSink'
 import { LAUNCH_HOLD, lobBody, pigTouching, touchedPig } from './bodyTouch'
 import type { CrateContact } from './bodyTouch'
@@ -686,10 +686,12 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     emit({ kind: 'splashed', at: on })
     // FAST AND GRAZING: it SKIPS — 150 or more in all, and flatter than 45°
     // (0x437c8c, 0x437c92). The engine resolves the contact with the tile's
-    // own material and then kicks the thing straight up (0x4A9260 at an angle
-    // of 0x400 — a quarter turn), which is a stone off a pond; here the kick
-    // is a fifth of the travel and is paid for out of it, so the hops run
-    // down (lib/game/grenade.ts).
+    // own material and then ADDS a kick straight up (0x4A9260 at an angle of
+    // 0x400 — a quarter turn) of a fifth of the contact's speed, which is a
+    // stone off a pond (lib/game/grenade.ts, `skipOffWater`). FAST AND
+    // RISING, the arm jumps past the skim to 0x437F10 (0x437e68): the same
+    // response and the same landing after it, but no sound, no spray and no
+    // kick.
     // **A ROCKET SKIPS LIKE ANYTHING ELSE.** A first pass read play's "важно в
     // воде не взрывается, а тонет" as "a rocket never skims" and made it a
     // divergence; play corrected it on sight — "ракеты скачат! как и гранаты! я
@@ -698,8 +700,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // cannot skip it goes DOWN without going off. (The kinds the arm douses
     // whatever the speed are passed in with the row — none of the lobs is one:
     // lib/game/waterContact.ts.)
-    if (skipsOnWater(row.kind, shot)) {
+    const arm = waterArm(row.kind, shot)
+    if (arm !== WaterArm.Douse) {
       const speed = speedOf(shot)
+      const contact = contactSpeed(shot)
       if (box === null) {
         shot.y = level
         bounceLob(shot, levelTouch(row), world.query.tileType(shot.x, shot.z), lobBounce(row))
@@ -707,10 +711,12 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         const touch = { normal: UP, lever: box.lever }
         bounceLob(shot, touch, world.query.tileType(box.point.x, box.point.z), lobBounce(row))
       }
-      skipOffWater(shot)
-      emit({ kind: 'skimmed', at: on })
-      // …and the skip falls through into the landing's switch, whose bounce
-      // arm clicks a grenade (0x437F10 → 0x43804B → 0x438103).
+      if (arm === WaterArm.Skim) {
+        skipOffWater(shot, contact)
+        emit({ kind: 'skimmed', at: on })
+      }
+      // …and the skip, or the rise, falls through into the landing's switch,
+      // whose bounce arm clicks a grenade (0x437F10 → 0x43804B → 0x438103).
       clickOnBounce(shot, row, speed, emit)
       return 'settled'
     }

@@ -13,9 +13,20 @@
   its approach class (built at 0x407772, read at 0x437c92), where a fall at
   least as fast as the travel — steeper than 45° — douses whatever the speed.
   So a skim with 140 in the plane and 190 in all skips.
-  `skipsOnWater` in `lib/game/waterContact.ts`. `[exe]`
+  `waterArm` in `lib/game/waterContact.ts`. `[exe]`
   weapons/fire/contact-speed-and-class.md, 0x437c74. What is still off about
   the skip is in [../todo/water-skip-disagreements.md](../todo/water-skip-disagreements.md).
+
+- **The skim kicks a thing straight up by a fifth of its WHOLE speed, and
+  takes nothing for it.** After the tile's own response, the arm adds
+  `ftol(speed) / 5` units a frame straight up, divided as integers: met at
+  200 along and 60 down (208.8 in all) a thrown grenade goes up 41 on top of
+  what the response left, and keeps the travel the response left. So the hops
+  run down only by what the water tile's friction takes at each contact. A
+  contact already RISING gets no sound, no spray and no kick, and is not
+  doused either: it goes straight on. `skipOffWater` in
+  `lib/game/grenade.ts`, `waterArm` in `lib/game/waterContact.ts`. `[exe]`
+  weapons/fire/water-skip.md, 0x437ed6..0x437f0b, 0x4A9260, 0x437e68.
 
 - **Some kinds never skip: water puts them out however fast and flat they
   come.** Past the speed and the class the arm asks the kind: 0x0C..0x17,

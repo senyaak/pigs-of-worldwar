@@ -12,7 +12,13 @@ import { test, expect } from '@playwright/test'
 import { fromExeSpeed } from '../src/lib/game/ballistics'
 import { lobOf } from '../src/lib/game/grenade'
 import { projectileOf } from '../src/lib/game/projectile'
-import { dousedByWater, dousedWhateverTheSpeed, skipsOnWater } from '../src/lib/game/waterContact'
+import {
+  WaterArm,
+  dousedByWater,
+  dousedWhateverTheSpeed,
+  skipsOnWater,
+  waterArm
+} from '../src/lib/game/waterContact'
 import type { ProjectileKind } from '../src/lib/game/waterContact'
 
 /** 300 a frame, 20° below the level: fast in all and GRAZING, the contact
@@ -96,4 +102,27 @@ test('UNCHANGED: a grenade and a bazooka rocket still skim fast and flat', { tag
   // …and slow or steep they still go in (exe: 0x437c8c, 0x437c92).
   expect(skipsOnWater(lobKind(19), { vx: fromExeSpeed(100), vy: 0, vz: 0 })).toBe(false)
   expect(skipsOnWater(lobKind(19), { vx: SKIM.vy, vy: SKIM.vx, vz: 0 })).toBe(false)
+})
+
+test('R3: the arm in the exe order — a fast RISING contact neither skims nor douses', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/contact-speed-and-class.md § And the water arm reads both —
+  // under 150 douses (0x437c8c), a PLUNGING class douses (0x437c92), the kind
+  // lists douse (0x437C9D..0x437CC8), and a RISING class (vy up, 0x407772)
+  // jumps straight to 0x437F10 at 0x437e68: no sound, no spray, no kick.
+  const grenade = lobKind(19)
+  expect(waterArm(grenade, SKIM)).toBe(WaterArm.Skim)
+  // Rising and flat: past the gates, and then no skim.
+  const risingFlat = { vx: SKIM.vx, vy: -SKIM.vy, vz: 0 }
+  expect(waterArm(grenade, risingFlat)).toBe(WaterArm.Rise)
+  // Rising and steep: the class is RISING however steep (0x407772 tests vy
+  // against 0.0 first), so the plunge's douse does not take it.
+  const risingSteep = { vx: SKIM.vy, vy: -SKIM.vx, vz: 0 }
+  expect(waterArm(grenade, risingSteep)).toBe(WaterArm.Rise)
+  // UNCHANGED: slow douses whatever the class — the speed is tested first.
+  expect(waterArm(grenade, { vx: fromExeSpeed(100), vy: -fromExeSpeed(10), vz: 0 })).toBe(WaterArm.Douse)
+  // UNCHANGED: plunging douses however fast.
+  expect(waterArm(grenade, { vx: SKIM.vy, vy: SKIM.vx, vz: 0 })).toBe(WaterArm.Douse)
+  // UNCHANGED: a kind the arm douses whatever the speed is doused rising too —
+  // the kind lists come before the rising test (0x437C9D..0x437CC8, 0x437e68).
+  expect(waterArm(gunKind(15), risingFlat)).toBe(WaterArm.Douse)
 })
