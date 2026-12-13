@@ -4,6 +4,7 @@
 
 import type { Speech } from '../../audio/speech'
 import type { VoiceRotations } from '../../../../lib/game/voiceRotations'
+import type { BattleResults } from '../../../../lib/game/battleResults'
 import type { BattleInput } from '../../input/battleInput'
 import type { BattleExit } from '../battle'
 import type { Hud } from '../hud'
@@ -22,7 +23,8 @@ export interface UiCore {
     fallen: number[],
     kills: number[],
     points: number[],
-    rotations: VoiceRotations[]
+    rotations: VoiceRotations[],
+    results: BattleResults | null
   ) => void
   state: UiState
 }

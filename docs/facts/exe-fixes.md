@@ -92,6 +92,22 @@ and a mistake in it stops it. The remake handles every defect the same way
   `[exe-fix]` It draws the track first and the fill over it, so the level
   shows red over its row's track.
 
+- **The second team never wins the skirmish table's big awards.** Three of
+  the award tests ask "is there a best pig" by comparing its side with 1
+  instead of −1 — `cmp ebp,1` at 0x483E75, and the same at 0x483F0F (the
+  best turn's side) and 0x483ED4 (the most damage's side); the −1 test meant is
+  at 0x483F42 (`debrief/skirmish-table.md` § The special award). So team 1's
+  pigs never get THE ANNIHLATOR!!!, TRIPLE RIP REAPER!!!, MASTER SADIST!!! or
+  DOUBLE DEATH DEALER!, however well they did; teams 0, 2 and 3 are not
+  touched.
+
+  The core builds it as the exe has it: `skirmishTable` in
+  `lib/game/skirmishTable.ts`, pinned by `unit/skirmishTable.spec.ts`.
+
+  The patch is built, switched off: `awardSide` in `lib/game/patches.ts`.
+  `[exe-fix]` The three tests compare with −1, so the best pig of any side
+  can win them.
+
 ## Defects built as the exe has them
 
 - **The water stays green after a swamp map.** The grid's colour byte is
