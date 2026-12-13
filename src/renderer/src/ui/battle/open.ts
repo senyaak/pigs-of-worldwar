@@ -15,6 +15,7 @@ import { PAUSE_SOUND } from '../../../../lib/game/pauseMenu'
 import { PLAYERS, fieldMap, musterGame } from '../../../../lib/game/muster'
 import type { OwnSquad } from '../../../../lib/game/muster'
 import { killsBySlot } from '../../../../lib/game/roster'
+import { BattleEnd, battleResults } from '../../../../lib/game/battleResults'
 import {
   HAT_ARCHIVE,
   HAT_CLASSES,
@@ -114,6 +115,7 @@ export const start = async (
   state.cued = new Set()
   state.step = 0
   state.verdict = null
+  state.endedItself = false
   state.fallen = []
   state.points = []
   // A fresh level is the tutorial's first rung again, whoever asked for it —
@@ -359,6 +361,12 @@ export const leave = (core: UiCore): void => {
   // died on a pig's turn, whoever's weapon it was (lib/game/roster.ts,
   // `killsBySlot`).
   const kills = game && scene ? killsBySlot(game.players[0].pigs, scene.battle.kills) : []
+  // …and, for the page after a battle that is not the campaign, every side's
+  // tally and the outcome: a battle that ended itself or the pause menu's
+  // ABORT, which leaves its verdict without ending (./pause.ts). The
+  // toolbar's walk-out has no page (lib/game/battleResults.ts).
+  const end = state.endedItself ? BattleEnd.Itself : state.verdict === 'lost' ? BattleEnd.Aborted : null
+  const results = game && scene && end !== null ? battleResults(game.players, scene.battle.tally, end) : null
   // …and its last frame, before the scene that drew it is let go.
   state.lastScreen = captureScreen(core)
   controller.releaseAll()
@@ -370,5 +378,5 @@ export const leave = (core: UiCore): void => {
   state.painted = 0
   speech.stop()
   hud.clear()
-  onLeave(state.verdict ?? 'aborted', state.fallen, kills, state.points, rotations)
+  onLeave(state.verdict ?? 'aborted', state.fallen, kills, state.points, rotations, results)
 }

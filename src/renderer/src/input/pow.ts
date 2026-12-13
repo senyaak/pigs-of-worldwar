@@ -19,6 +19,9 @@ import type { KindTwoMachinery } from '../ui/kindTwo'
 import type { FrontendUnits } from '../../../lib/game/credits'
 import type { MapObject } from '../../../lib/formats/pog'
 import type { Controller } from './controller'
+import type { ResultsDrawn, ResultsPage } from '../ui/battleResults'
+import type { BattleResults } from '../../../lib/game/battleResults'
+import type { PageExit } from '../../../lib/game/resultsKeys'
 
 type Spot = { x: number; y: number; z: number }
 
@@ -620,6 +623,17 @@ declare global {
       debrief?: {
         open(position: number, earned: number, won?: boolean): Promise<void>
         paint(angle: number, tokens: boolean): void
+        close(): void
+      }
+      /** BATTLE RESULTS after a battle that is not the campaign, put up
+       * directly over `results` (ui/battleResults.ts): `paint` draws it at
+       * once, `drawn` is what it says, `exits` the ways it was left since it
+       * was opened, `close` goes to the menu. */
+      results?: {
+        open(page: ResultsPage, results: BattleResults): Promise<void>
+        paint(): void
+        drawn(): ResultsDrawn | null
+        exits(): PageExit[]
         close(): void
       }
       /** THE NEWSPAPER a campaign win prints, put up directly for `nation`
