@@ -942,11 +942,11 @@ test('R2 the boots stand on the collision ground under the body, raised by twice
 test('R1 a crushed pig dies the swamp’s death at once, on any ground, and leaves no boots', { tag: '@nodata' }, () => {
   // exe: damage/remains.md § Who calls it; movement/walls.md — the crush arm
   // pushes kind 2 (0x46D88A / 0x46D89C), the ground never asked.
-  expect(dispatchedAtOnce(false, true)).toBe(DeathKind.Swamp)
+  expect(dispatchedAtOnce(false, true, undefined)).toBe(DeathKind.Swamp)
   // exe: 0x467D10 — the overkill's own call, kind 3; and a death that plays out
   // takes its kind at the state-7 arm (0x46FAC3..0x46FB84).
-  expect(dispatchedAtOnce(true, false)).toBe(DeathKind.Gibbed)
-  expect(dispatchedAtOnce(false, false)).toBeNull()
+  expect(dispatchedAtOnce(true, false, undefined)).toBe(DeathKind.Gibbed)
+  expect(dispatchedAtOnce(false, false, undefined)).toBeNull()
 
   const anim = stubAnim()
   const events: BattleEvent[] = []
@@ -970,7 +970,7 @@ test('R1 a crushed pig dies the swamp’s death at once, on any ground, and leav
     (event) => events.push(event)
   )
   const pig = pigAt(0, 0, 0)
-  corpses.claim(pig, dispatchedAtOnce(false, true), false)
+  corpses.claim(pig, dispatchedAtOnce(false, true, undefined), false)
   // exe: movement/walls.md, 0x46D892 / 0x46D8A4 — `jmp` straight to the
   // dispatcher's call at 0x46FB86: no state 6 and no state 7, so no riding pose
   // and no dying clip, and the body is gone on the spot.

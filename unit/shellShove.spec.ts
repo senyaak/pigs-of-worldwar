@@ -1,5 +1,6 @@
-// PHASE 002 (domain) — a blast shoves a rocket or a grenade in flight, the
-// explosion-proof kinds stay as they fly, and two shells that touch. Pure.
+// PHASE 002 (domain) — a blast shoves a rocket, a flame or a grenade in
+// flight, never meets a gun's round or a dart, the explosion-proof kinds stay
+// as they fly, and two shells that touch. Pure.
 //
 // Read in `weapons/projectile-contacts.md` § Meeting a blast and § Meeting
 // another projectile, and `weapons/fire/blast-push-projectile.md` (the disasm
@@ -25,8 +26,8 @@ import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Point } from '../src/lib/game/pose'
 import { projectileOf } from '../src/lib/game/projectile'
 import type { Shot } from '../src/lib/game/projectile'
-import { projectileCollider } from '../src/lib/game/projectileCollider'
-import { ROCKET_KIND } from '../src/lib/game/shellShove'
+import { isNullPoint, projectileCollider } from '../src/lib/game/projectileCollider'
+import { ROCKET_KIND, shoveRound } from '../src/lib/game/shellShove'
 import { fromExeY } from '../src/lib/game/terrain'
 import type { Velocity } from '../src/lib/game/tumble'
 import { terrain } from './fixture'
@@ -34,6 +35,13 @@ import { terrain } from './fixture'
 const GRENADE = 19
 const ROCKET = 15
 const RIFLE = 7
+const FLAME_THROWER = 14
+const MEDIC_DART = 17
+const TRANQUILLISER_DART = 18
+/** The PILLBOX's own two guns: 45 HEAVY M-GUN (kind 44) and 46 FLAME THROWER
+ * (kind 45). */
+const PILLBOX_HMG = 45
+const PILLBOX_FLAME = 46
 /** 31 AIRBURST (kind 0) and 47, the tank's airburst (kind 48). */
 const AIRBURST = 31
 const TANK_AIRBURST = 47
@@ -291,6 +299,95 @@ test('R2 a blast neither sets off nor moves an airburst shell, a sub-shell, a bo
     expect(perFrame(shot.vz)).toBeCloseTo(100, 9)
     expect(lobs.all()).toEqual([shot])
     expect(events).toHaveLength(0)
+  }
+})
+
+/** The first round a press of `skill` looses: a single shot at once, a burst's
+ * after its wind-up (lib/game/projectile.ts, `cadence`). */
+const firstRound = (rig: ReturnType<typeof gunRig>, skill: number): Shot => {
+  const shot = rig.fire(skill)
+  if (shot !== undefined) return shot
+  for (let frame = 0; frame < 30 && rig.bullets.live().length === 0; frame++) rig.bullets.update(FRAME_SECONDS)
+  const live = rig.bullets.live()
+  if (live.length === 0) throw new Error(`skill ${skill} loosed no round`)
+  return live[0]
+}
+
+/** A TNT's blast (kind 53's row): radius 2048, force 5200
+ * (`weapons/fire/blast-push-projectile.md` § The push, the rows table). */
+const TNT_BLAST = { radius: 2048, force: 5200 }
+
+test('#626 R1 a blast never reaches a gun\'s round, the HMG\'s or a dart in flight', { tag: '@nodata' }, () => {
+  // The rifle's round (kind 13), the pillbox HMG's (44), the medic dart (36)
+  // and the tranquilliser dart (54).
+  for (const skill of [RIFLE, PILLBOX_HMG, MEDIC_DART, TRANQUILLISER_DART]) {
+    const row = projectileOf(skill)
+    if (row === null) throw new Error(`skill ${skill} has no row`)
+    // exe: weapons/fire/collider-by-kind.md, 0x432243 — kinds 12..19, 36, 44
+    // and 54 are the null point.
+    expect(isNullPoint(row.kind)).toBe(true)
+    for (const blast of [{ radius: RADIUS, force: FORCE }, TNT_BLAST]) {
+      // exe: weapons/fire/blast-push-projectile.md § A gun's round, a dart and
+      // a flame, 0x408AF7 — the blast's move has length zero, both roots of
+      // the point's swept test are 0, and `0 < 0` fails: no hit, no contact,
+      // no push, measured at 0, 1, 16, R/2 and R − 1 from the burst.
+      for (const across of [0, 1, 16, blast.radius / 2, blast.radius - 1]) {
+        const rig = gunRig(-160)
+        const shot = firstRound(rig, skill)
+        const before = { vx: shot.vx, vy: shot.vy, vz: shot.vz }
+        const burst: Sweep = { at: { x: shot.x - across, y: shot.y, z: shot.z }, effect: LOB_EFFECT_ID, ...blast }
+        expect(shoveRound(burst, shot)).toBe(false)
+        rig.bullets.blasted(burst)
+        expect({ vx: shot.vx, vy: shot.vy, vz: shot.vz }).toEqual(before)
+        expect(rig.landed()).toHaveLength(0)
+      }
+    }
+  }
+})
+
+test('#626 R2 a flame within the blast\'s radius and 64 is pushed once and flies on straight', { tag: '@nodata' }, () => {
+  // 14 FLAME THROWER (kind 23) and the pillbox's 46 FLAME THROWER (kind 45).
+  for (const skill of [FLAME_THROWER, PILLBOX_FLAME]) {
+    const row = projectileOf(skill)
+    if (row === null) throw new Error(`skill ${skill} has no row`)
+    // exe: weapons/fire/collider-by-kind.md, 0x4322AE — kinds 23 and 45 are a
+    // sphere of 64, `[shape+0xC]` 64.
+    expect(isNullPoint(row.kind)).toBe(false)
+    expect(colliderCorner(projectileCollider(row.kind))).toBe(64)
+    // exe: weapons/fire/blast-push-projectile.md § A gun's round, a dart and
+    // a flame — a flame's sphere is met out to R + 64, strictly
+    // (blast-push-round.py § 5): pushed at R + 63, not at R + 65.
+    for (const [across, reached] of [
+      [RADIUS + 63, true],
+      [RADIUS + 65, false]
+    ] as const) {
+      const rig = gunRig(-160)
+      const shot = firstRound(rig, skill)
+      const before = { vx: shot.vx, vy: shot.vy, vz: shot.vz }
+      rig.bullets.blasted(sweep({ x: shot.x - across, y: shot.y, z: shot.z }))
+      if (!reached) {
+        expect({ vx: shot.vx, vy: shot.vy, vz: shot.vz }).toEqual(before)
+        continue
+      }
+      // exe: 0x40A500 over the mass 30 (0x4321D7), added once
+      // (0x40A41A..0x40A468): away from the burst by `F · (1 − 3d / 4R)` / 30,
+      // up by twice it. Y-down: up is −y.
+      expect(perFrame(shot.vx - before.vx)).toBeCloseTo(pushAt(across), 9)
+      expect(perFrame(shot.vy - before.vy)).toBeCloseTo(-2 * pushAt(across), 9)
+      expect(perFrame(shot.vz - before.vz)).toBeCloseTo(0, 9)
+      // exe: row +0x24 is 0 (0x4C23EC, 0x4C275C) — no gravity — and state 2
+      // sets no velocity (0x436150); the handler does nothing with the blast
+      // (0x4383E6 → 0x438462 → 0x438495): it keeps v + Δv, a straight line,
+      // and does not go out on the blast.
+      const velocity = { vx: shot.vx, vy: shot.vy, vz: shot.vz }
+      const from = { x: shot.x, y: shot.y, z: shot.z }
+      for (let step = 0; step < 6; step++) rig.bullets.update(1 / 60)
+      expect(rig.bullets.live()).toContain(shot)
+      expect({ vx: shot.vx, vy: shot.vy, vz: shot.vz }).toEqual(velocity)
+      const moved = { x: shot.x - from.x, y: shot.y - from.y, z: shot.z - from.z }
+      expect(moved.x / velocity.vx).toBeCloseTo(moved.y / velocity.vy, 9)
+      expect(moved.x / velocity.vx).toBeCloseTo(moved.z / velocity.vz, 9)
+    }
   }
 })
 

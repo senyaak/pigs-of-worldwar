@@ -134,10 +134,17 @@ export const deathKind = (query: TerrainQuery, x: number, z: number, wet: boolea
  * - a CRUSH (lib/game/crush.ts) pushes kind 2 (0x46D88A / 0x46D89C) and jumps
  *   from the pig update's crush arm straight to the state-7 arm's call
  *   (0x46D892 / 0x46D8A4 → 0x46FB86), whatever the ground under it: a crushed
- *   pig dies the swamp's death, burning, with nothing left behind.
+ *   pig dies the swamp's death, burning, with nothing left behind;
+ * - a pig with NO SHORE in reach (lib/game/noShore.ts) calls it with the kind its
+ *   wrong tile picks, 0, 1 or 2 (0x4731F5), and nothing on that path sets a clip
+ *   (0x4730D5..0x47321E).
  */
-export const dispatchedAtOnce = (gibbed: boolean, crushed: boolean): DeathKind | null =>
-  gibbed ? DeathKind.Gibbed : crushed ? DeathKind.Swamp : null
+export const dispatchedAtOnce = (
+  gibbed: boolean,
+  crushed: boolean,
+  noShore: DeathKind | undefined
+): DeathKind | null =>
+  noShore !== undefined ? noShore : gibbed ? DeathKind.Gibbed : crushed ? DeathKind.Swamp : null
 
 /**
  * Whether a death of this kind leaves the BOOTS: kind 0 alone. Every other

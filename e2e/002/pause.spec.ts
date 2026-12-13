@@ -244,8 +244,10 @@ test('the pause hands the camera to the MAP VIEW, and it FLIES', async ({ app })
       }
     })
 
+  // The turn's own view: mode 4 on the blade row (`weapons/fire/
+  // empty-hand-camera.md`, 0x48FB2E, 0x48FB51).
   const chase = await eye()
-  expect(chase.view).toBe('chase')
+  expect(chase.view).toBe('blade')
 
   // A PAUSED MISSION IS NOT A STILL PICTURE. The exe puts the camera in mode 7
   // — the same MAP VIEW skill 63 enters — and mode 7 FLIES: a figure-eight
@@ -273,8 +275,9 @@ test('the pause hands the camera to the MAP VIEW, and it FLIES', async ({ app })
   // The world is still frozen under it — this is a camera, not a resumption.
   expect((await hud(page)).seconds).toBe(clock)
 
-  // Letting go puts the ordinary chase back.
+  // Letting go puts the turn's view back: the close restores the mode the
+  // open remembered, mode 4 (`frontend/pause-camera.md`, 0x492038, 0x491F61).
   await tap(page, 'pause')
-  await expect.poll(async () => (await eye()).view, { message: 'the chase did not come back' }).toBe('chase')
+  await expect.poll(async () => (await eye()).view, { message: 'the turn\'s view did not come back' }).toBe('blade')
   expect(app.errors()).toEqual([])
 })

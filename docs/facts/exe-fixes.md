@@ -76,6 +76,18 @@ and a mistake in it stops it. The remake handles every defect the same way
 
 ## Defects built as the exe has them
 
+- **A pig with no shore in reach takes its kind from the wrong tile.** The
+  first test reads bit 5 of the tile at `(x & 0x3F) − ((z & 0x3F) << 6)`, the
+  low six bits of the position, where the second reads the tile under the pig
+  through `((x − 0x4000) >> 9) & 0x3F` (0x473152..0x47317E against
+  0x4731B0..0x4731DB). So a pig stuck in open water dies the land death,
+  boots and crates included, unless that unrelated tile is water. Source:
+  `damage/remains.md` § The drowning with no way out, `water/notes.md` § Out
+  of the water; #548. Built as the exe has it: `noShoreKind` in
+  `lib/game/noShore.ts`, pinned by `unit/noShore.spec.ts`. The value a patch
+  would take: the tile under the pig, `((x + 0x4000) >> 9) & 0x3F` and the
+  same for z, in the first test too. No patch is written.
+
 - **The scorer's probe always reads one tile.**
   - The probe 0x447110 reads map tile (32,32) whatever it is asked. All
     three callers (0x4424B5, 0x442B72, 0x4479E0) hand it a tile index, which
@@ -172,6 +184,25 @@ and a mistake in it stops it. The remake handles every defect the same way
   values a patch would take: the direction made exactly unit, or the
   centre's distance from the line taken as the length of the offset itself
   (0x40921E..0x409600). No patch is written.
+- **Possibly: a blast never meets a gun's round or a dart.** The blast's
+  sweep is written to reach every body in its radius that does not carry the
+  blast-proof bit 1 of `[body+0x44]` (0x406A44, 0x40A11B), and the rounds
+  (kinds 12..19, 44) and the darts (36, 54) do not carry it
+  (0x4322D3..0x432307); its candidate builder even widens the reach for their
+  disabled shape (0x406979). The null point's pair test 0x4087B0 meets a
+  point within the radius when it is handed no move (0x408BC8), and the
+  sphere's own test meets a flame on the same sweep; but the blast hands it
+  a move of length zero, which goes down the swept arm, where both roots are
+  0 and the strict bound `root < a` fails (0x408AF7). Nothing in the code
+  says the rounds were meant to stay out, so the zero-length move meeting
+  the strict bound reads as the mistake. Source:
+  `weapons/fire/blast-push-projectile.md` § A gun's round, a dart and a
+  flame (senyaak/pigs-disasm#358); #626. Built as the exe has it:
+  `shoveRound` in `lib/game/shellShove.ts` never pushes one,
+  pinned by `unit/shellShove.spec.ts` ([weapons/shell-contacts.md](weapons/shell-contacts.md)).
+  The value a patch would take: a hit when the move has length zero and the
+  point lies strictly within the radius, as 0x408BD8 has it. No patch is
+  written.
 - **A dart sinking more than 32769 under the map is put at the top of the
   world**: the 16-bit height clamp at 0x435F6A. Source: #256.
 - **Possibly: the acting pig flown more than 32767 high is put under the

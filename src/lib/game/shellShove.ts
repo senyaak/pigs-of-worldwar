@@ -9,6 +9,10 @@
 //   not go off: the explosion shoves it away from the centre and up, and it
 //   flies on along its new path — the 15 ROCKET in a straight line, having no
 //   gravity (row +0x24 is 0, 0x4C2784), a grenade on its arc;
+// - a flame-thrower flame caught in an explosion veers away from it and
+//   sharply up, and flies straight on along that line;
+// - a bullet or a dart in flight is never touched by an explosion, however
+//   close (`shoveRound`, 0x408AF7);
 // - a grenade lying still is thrown back into the air;
 // - a laid TNT or skill 38's charge lying still is thrown too, and stilled
 //   again where it comes down (lib/game/lobs.ts, `layDown`), its countdown
@@ -39,7 +43,7 @@ import { lobCentre } from './lobFlight'
 import type { Point } from './pose'
 import { projectileOf } from './projectile'
 import type { Shot } from './projectile'
-import { projectileCollider } from './projectileCollider'
+import { isNullPoint, projectileCollider } from './projectileCollider'
 import type { Velocity } from './tumble'
 import type { ProjectileKind } from './waterContact'
 
@@ -102,19 +106,25 @@ export const bodyCentre = (shot: Lobbed, kind: ProjectileKind): Point => {
 }
 
 /**
- * The sweep over one ROUND of a gun, flying. True when it was shoved.
+ * The sweep over one ROUND of a gun, flying. True when it was shoved
+ * (`weapons/fire/blast-push-projectile.md` § A missile in flight and § A
+ * gun's round, a dart and a flame).
  *
- * Only the 15 ROCKET is: its flight is read — no gravity (row +0x24 is 0,
- * 0x4C2784) and an update that sets no velocity (state 2), so it keeps
- * `v + push` for good, a straight line on a new heading
- * (`weapons/fire/blast-push-projectile.md` § A missile in flight) — and its
- * box of 64 is a shape the sweep's reach takes whole. The guns' other rounds,
- * the darts and the flames are reached in the exe too — the rounds' and the
- * darts' null point a DISABLED shape whose reach the candidate builder cuts
- * by `[0x4BC0C4]` (`movement/sweep.md`, 0x406940), the flames spheres of 64
- * (0x4322AE) — but whether their rows give them gravity is not read; this engine flies them straight (lib/game/projectile.ts,
- * `advanceShot`), so they are left as they fly. A round the water put out is
- * out of the physics (0x437D57..0x437D60).
+ * - A gun's round (kinds 12..19, 44) or a DART (36, 54) is NEVER reached: its
+ *   body is the null point (0x432243), whose pair test 0x4087B0 takes the
+ *   blast's move, of length zero, down its swept arm, where both roots are 0
+ *   and the bound `root < 0` fails (0x408AF7): no hit, so no contact, no
+ *   push, at the blast's own centre included. It flies on as if no blast
+ *   were there.
+ * - The 15 ROCKET (a box of 64) and the two FLAMES (kinds 23, 45, spheres of
+ *   64, 0x4322AE) are reached within the blast's radius plus their own
+ *   `[shape+0xC]` (`shove`) and take the push once. None of them has gravity
+ *   (row +0x24 is 0: 0x4C2784, 0x4C23EC, 0x4C275C) and state 2 sets no
+ *   velocity (0x436150), so each keeps `v + push`, a straight line on a new
+ *   heading, which `advanceShot` flies (lib/game/projectile.ts); their
+ *   handler does nothing with the blast (0x4383E6 → 0x438462 → 0x438495).
+ *
+ * A round the water put out is out of the physics (0x437D57..0x437D60).
  */
 export function shoveRound(sweep: Sweep, shot: Shot, sight?: SightWorld): boolean {
   if (shot.sink !== null) return false
@@ -123,7 +133,7 @@ export function shoveRound(sweep: Sweep, shot: Shot, sight?: SightWorld): boolea
     console.warn(`shellShove: a round of skill ${shot.skill} is not a gun's`)
     return false
   }
-  if (row.kind !== ROCKET_KIND) return false
+  if (isNullPoint(row.kind)) return false
   const push = shove(sweep, row.kind, shot, sight, shot)
   if (push === null) return false
   add(shot, push)
