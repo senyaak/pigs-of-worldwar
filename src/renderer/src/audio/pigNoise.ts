@@ -6,12 +6,14 @@
 // (audio/battle.ts) is played INSTEAD — never both, and the line's rotation
 // is not stepped when it is skipped:
 //
-// - the turn's opening, `Pig::React(7)` (0x4724DA, `anim/idle.md`): the arm
-//   that hums plays P_HMMM, the arm that speaks says a line off the pig's
-//   health — and with the gas's bit up, either plays **P_SICK** instead
-//   (0x47262C at 90, or 0x4725B4 at 60 when the speaking arm's pig is inside
-//   a vehicle or a building). The same shelter test halves the LINE: 50
-//   rather than 100 (0x4724FE, 0x47255B, `speech/pigs.md`);
+// - the turn's opening, `Pig::React(7)` (0x4724DA, `anim/idle.md` row 7),
+//   split on the side's kind at 0x4724E2 (`army/team-kind.md`: 0 the local
+//   human, 1 a remote one, 2 the computer): a HUMAN's pig speaks a line off
+//   its health, the COMPUTER's hums P_HMMM — and with the gas's bit up,
+//   either plays **P_SICK** instead (0x47262C at 90, or 0x4725B4 at 60 when
+//   the human's pig is inside a vehicle or a building). The same shelter
+//   test halves the LINE: 50 rather than 100 (0x4724FE, 0x47255B,
+//   `speech/pigs.md`);
 // - the dying arm (0x46F840..0x46F965): a pig dying in the water gurgles
 //   P_DROWN (0x46f854) and skips the rest; otherwise the gas's bit (0x46F881)
 //   plays **P_SICK** (0x46F920) and jumps past the death line.
@@ -35,13 +37,14 @@ const speaks = (volume: Cue['volume']): PigNoise => ({ speaks: true, volume })
 const instead = (cue: Cue): PigNoise => ({ speaks: false, cue })
 
 /**
- * The top of a turn. `computer` is the battle's split between the arm that
- * speaks and the arm that hums (lib/game/events.ts, `turnBegan`); the poison
- * overrides both, and only the speaking arm tests the shelter (0x4724FE).
- * The table is read at the call, so a `pow.sfx` rebind is heard.
+ * The top of a turn. `computer` is the exe's split on the side's kind, 2
+ * against the rest (0x4724E2, lib/game/events.ts `turnBegan`): the computer's
+ * pig hums (0x4725BE), a human's speaks; the poison overrides both, and only
+ * the human's arm tests the shelter (0x4724FE). The table is read at the
+ * call, so a `pow.sfx` rebind is heard.
  */
 export function turnNoise(turn: Pick<TurnBegan, 'computer' | 'poisoned' | 'sheltered'>): PigNoise {
-  if (!turn.computer) return instead(turn.poisoned ? BATTLE_SOUNDS.sick : BATTLE_SOUNDS.ready)
+  if (turn.computer) return instead(turn.poisoned ? BATTLE_SOUNDS.sick : BATTLE_SOUNDS.ready)
   if (!turn.poisoned) return speaks(turn.sheltered ? SHELTERED_TURN_VOLUME : LINE_VOLUME)
   return instead(turn.sheltered ? BATTLE_SOUNDS.sickSheltered : BATTLE_SOUNDS.sick)
 }
