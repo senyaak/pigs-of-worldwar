@@ -28,7 +28,7 @@ import { DEBUG_ACTIONS, DRIVING_ACTIONS, HELD_ACTIONS, MENU_ACTIONS } from './ac
 import type { Action } from './actions'
 import { controller } from './controller'
 import { readPad } from './pad'
-import { modeOf, readControls, verbOf, wakes } from '../../../lib/game/controls'
+import { machineTurnVerb, modeOf, readControls, verbOf, wakes } from '../../../lib/game/controls'
 import type { ControlMode, Held } from '../../../lib/game/controls'
 import { SKILL } from '../../../lib/game/skills'
 import { PadBit, STILL_STICK, readStick, stickIsDpad } from '../../../lib/game/stick'
@@ -506,6 +506,14 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
         stilledFor = battle
       }
       stepped = { x: 0, y: 0 }
+      // …but the CANOPY CUT is the player's whoever acts: the battle reads the
+      // player's own word beside the computer's, so a FIRE while something
+      // comes down at the start of the battle or of a turn cuts every canopy
+      // in the air (lib/game/controls.ts, `machineTurnVerb`).
+      const live = ask(false)
+      for (const action of verbs) {
+        if (machineTurnVerb(live, action) !== null) runVerb(live, action)
+      }
       return
     }
     stilledFor = null

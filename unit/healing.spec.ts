@@ -3,7 +3,9 @@
 // The numbers are the exe's, read 2026-08-26: the nearest pig within 1024
 // units and ±45° of the healer's facing gets `min(missing, 20)` points back,
 // the charge goes only on a heal that LANDED, and the turn is not spent
-// (lib/game/healing.ts, lib/game/spend.ts).
+// (lib/game/healing.ts, lib/game/spend.ts). The press lights the ten-frame
+// fuse; the search, the charge, P_HEAL and the points all wait for clip 78's
+// event 65 (`weapons/fire/press-camera.md` § How long it lasts).
 
 import { test, expect } from '@playwright/test'
 
@@ -112,53 +114,125 @@ test('a heal that lands spends the charge; a refused press spends nothing', { ta
   )
 
   grunt.health = 25
+  events.length = 0
   expect(heals.begin(medic)).toBe(true)
-  expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(2)
-  // The press is the sound (`healBegan` → P_HEAL) and clip 78; the heal
-  // itself lands at the clip's event 65 (HEAL_PHASE, the R1 spec below),
-  // not on the press.
-  expect(events).toContainEqual(expect.objectContaining({ kind: 'healBegan', pig: medic.id }))
-  expect(events).toContainEqual(expect.objectContaining({ kind: 'clip', pig: medic.id, index: 78 }))
-  expect(grunt.health).toBe(25)
-  expect(events.some((one) => one.kind === 'healed')).toBe(false)
-  // …and the pig is held while the clip plays: a second press inside it is
-  // refused without touching anything.
+  // The press is the mutter and the fuse; the charge, P_HEAL and clip 78 all
+  // wait (the R1 and R2 specs below).
+  expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(3)
+  expect(events.map((one) => one.kind)).toEqual(['muttered'])
+  // …and the pig is held through the fuse and the clip: a second press
+  // inside it is refused without touching anything.
   expect(heals.running()).toBe(true)
   expect(heals.begin(medic)).toBe(false)
+  expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(3)
+  // Past the fuse and phase 1815 of the one-second clip the hands are laid
+  // on: the charge goes, and the number floats off the healed body.
+  heals.update(1, medic)
   expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(2)
-  // Past phase 1815 of the one-second clip the hands are laid on: the points
-  // land and the number floats off the healed body.
-  heals.update(0.6, medic)
   expect(grunt.health).toBe(45)
   expect(events).toContainEqual(expect.objectContaining({ kind: 'healed', amount: 20, pig: grunt.id }))
 })
 
-test('R1 the points go on at clip 78\'s event 65, phase 1815 — frame 33 of its 74', { tag: '@nodata' }, () => {
-  // Regression for #534: the heal landed at half the clip (frame 37).
-  // exe: `weapons/fire/press-camera.md` § How long it lasts — the skill's arm
-  // runs off clip 78's key-frame event 65 at phase 1815 of 4096 (the event
-  // switch's case, 0x474DA8), on frame 33 of the clip's 74.
-  const pigs = field([
-    { x: 0, z: 0, pigClass: 11 },
-    { x: 0, z: 200, pigClass: 0 }
-  ])
+/** An ORDERLY and a hurt grunt ahead of it, clip 78 at its 74 frames
+ * (`weapons/fire/press-camera.md`, the table), every event heard. */
+const pressed = (more: { x: number; z: number; pigClass?: number }[] = []) => {
+  const pigs = field([{ x: 0, z: 0, pigClass: 11 }, { x: 0, z: 200, pigClass: 0 }, ...more])
   const [medic, grunt] = [pigs[0], pigs[1]]
   grunt.health = 25
   const events: BattleEvent[] = []
-  // Clip 78 runs 74 frames (`weapons/fire/press-camera.md`, the table).
   const clips = Array.from({ length: 83 }, () => ({ frameCount: 74 }))
   const heals = createHealing({ pigs: () => pigs, clips, afflicted: () => false }, (event) => events.push(event))
   expect(heals.begin(medic)).toBe(true)
+  /** Run battle steps up to the `step`th after the press. */
+  let done = 0
+  const stepTo = (step: number): void => {
+    for (; done < step; done++) heals.update(FRAME_SECONDS, medic)
+  }
+  return { pigs, medic, grunt, events, heals, stepTo }
+}
 
-  // 1815/4096 of 74 frames is 32.8: on frame 32 the hands are not yet on…
-  for (let frame = 1; frame <= 32; frame++) heals.update(FRAME_SECONDS, medic)
+test('R1 clip 78 starts on the tenth battle step after the press, and the points land 43 steps after it', { tag: '@nodata' }, () => {
+  // Regression for #1001: the clip started on the press, with no fuse.
+  const { grunt, events, heals, stepTo } = pressed()
+  const clipOn = () => events.some((one) => one.kind === 'clip' && one.index === 78)
+  // exe: 0x46937B — `Pig::Fire` lights a ten-frame fuse (`[pig+0x231]` =
+  // 0x0A); only when it is out does the pig update call `Pig::Attack`, which
+  // starts clip 78 (0x46DBC3..0x46DBE2, 0x469676..0x469737;
+  // `weapons/fire/press-camera.md` § How long it lasts).
+  stepTo(9)
+  expect(clipOn()).toBe(false)
+  stepTo(10)
+  expect(clipOn()).toBe(true)
+
+  // exe: 0x474DA8 — the points go on at clip 78's event 65, phase 1815 of
+  // 4096: 1815/4096 of 74 frames is 32.8, so clip frame 33, 10 + 33 = 43
+  // steps after the press, and not on the 42nd.
+  stepTo(42)
   expect(grunt.health).toBe(25)
   expect(events.some((one) => one.kind === 'healed')).toBe(false)
-  // …and on frame 33 the points land, the clip still playing to its 74th.
-  heals.update(FRAME_SECONDS, medic)
+  stepTo(43)
   expect(grunt.health).toBe(45)
   expect(events).toContainEqual(expect.objectContaining({ kind: 'healed', amount: 20, pig: grunt.id }))
+  // UNCHANGED: the clip plays on to its 74th frame, and the pig with it.
   expect(heals.running()).toBe(true)
+  stepTo(10 + 73)
+  expect(heals.running()).toBe(true)
+  stepTo(10 + 74)
+  expect(heals.running()).toBe(false)
+})
+
+test('R2 no charge is spent and no P_HEAL plays until clip 78 reaches event 65 — then all of it, in that step', { tag: '@nodata' }, () => {
+  // Regression for #1001: the charge and `healBegan` went at the press.
+  const { medic, grunt, events, stepTo } = pressed()
+  // exe: 0x474DA8 — the debit (0x47BD70) and P_HEAL (0x47BE11) are in the arm
+  // event 65 runs (`weapons/healing-hands.md` § The arm 0x47B894), and
+  // `Pig::Attack`'s own spend skips 52 (0x469751).
+  stepTo(42)
+  expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(3)
+  expect(events.some((one) => one.kind === 'healBegan')).toBe(false)
+  events.length = 0
+  stepTo(43)
+  // exe: event 65 calls `Pig::Shoot`, whose head comes before the arm
+  // (0x479FAF, `turns/clock-hold.md`); the arm then debits, plays P_HEAL and
+  // heals (0x47BD70, 0x47BE11, 0x47BF40) — one step.
+  expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(2)
+  expect(events.map((one) => one.kind)).toEqual(['shot', 'healBegan', 'healed'])
+  expect(grunt.health).toBe(45)
+})
+
+test('R2 the pig healed is the one in reach and cone where the pigs stand at event 65', { tag: '@nodata' }, () => {
+  // exe: 0x47B8C4 — the arm walks the pig list when event 65 runs it, not at
+  // the press (`weapons/healing-hands.md` § The arm 0x47B894).
+  const { pigs, medic, grunt, events, heals, stepTo } = pressed([{ x: 0, z: -200, pigClass: 0 }])
+  const behind = pigs[2]
+  behind.health = 25
+  // At the press the grunt ahead is the one in the cone…
+  expect(heals.lastAttempt()?.chosen).toBe(grunt.name)
+  stepTo(30)
+  // …but during the clip it steps off behind the healer and the other comes
+  // round in front: the hands take the one in front at event 65.
+  grunt.position.z = -400
+  behind.position.z = 300
+  stepTo(43)
+  expect(behind.health).toBe(45)
+  expect(grunt.health).toBe(25)
+  expect(heals.lastAttempt()?.chosen).toBe(behind.name)
+  expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(2)
+  expect(events).toContainEqual(expect.objectContaining({ kind: 'healed', amount: 20, pig: behind.id }))
+})
+
+test('R2 a cone empty by event 65 finds nobody there: nothing spent, no P_HEAL', { tag: '@nodata' }, () => {
+  // exe: 0x47BD3C — nobody chosen by the search event 65 runs: no debit, no
+  // P_HEAL (`weapons/healing-hands.md` § The arm 0x47B894). The refusal's
+  // P_OWW and words ride `healFailed` (lib/game/events.ts).
+  const { medic, grunt, events, stepTo } = pressed()
+  stepTo(20)
+  grunt.position.z = -200
+  stepTo(43)
+  expect(grunt.health).toBe(25)
+  expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(3)
+  expect(events.some((one) => one.kind === 'healBegan')).toBe(false)
+  expect(events).toContainEqual(expect.objectContaining({ kind: 'healFailed', pig: medic.id, reason: 'nobody' }))
 })
 
 test('the last charge puts the hands away, and none of it spends the turn', { tag: '@nodata' }, () => {
@@ -214,9 +288,10 @@ test('a poisoned pig at full health is healed for nothing; a clean one is still 
   poisoned.add(grunt.id)
   events.length = 0
   expect(heals.begin(medic)).toBe(true)
-  expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(2)
   expect(events.some((one) => one.kind === 'healFailed')).toBe(false)
-  heals.update(0.6, medic)
+  // The fuse and phase 1815 of the clip: the debit is at event 65 (#1001).
+  heals.update(1, medic)
+  expect(amountOf(medic.carrying, SKILL.HEALING_HANDS)).toBe(2)
   // …for NOTHING: `min(missing, 20)` of no deficit is zero (0x47BF1F), and
   // `Pig::Heal` adds nothing for it (0x467FEF) but still runs its tail, which
   // clears the status (0x4680A6) — the engine cures on this `healed`.

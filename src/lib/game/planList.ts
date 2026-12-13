@@ -1,5 +1,5 @@
 // THE COMPUTER'S LIST OF PLANS — what its scorer keeps, in the order it sorts
-// them (`ai/scorer.md` § The list and its order).
+// them (`ai/plan-list.md` § The list and its order).
 //
 // Each deed the lister makes (lib/game/lister.ts) is priced; one priced above
 // 0 is kept, sixteen at most, the first sixteen in the lister's order
