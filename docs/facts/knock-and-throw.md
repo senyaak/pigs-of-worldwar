@@ -75,7 +75,9 @@
   the old damage-scaled model in the one unit that shows — "граната
   откидывает через чур далеко, раза в 3-4 дальше чем надо" — and a throw is
   ballistic, so 180 a frame against the exe's 86.7 is 4.3 times the ground.
-  `flingSpeed(force, share)` in `lib/game/blast.ts` is `force × share / 30`;
+  `flingSpeed(force, share)` in `lib/game/blast.ts` is `force × share / 30`,
+  the share the sweep's own falloff from the burst with no core
+  (`sweepFalloff`, `lib/game/blastSweep.ts`; [weapons/blast.md](weapons/blast.md));
   `Lob.force` is row +0x08 and the DIRECTION is still `hurlVelocity`'s, which
   is what play tuned over four passes and is not about how hard.
   **A force of 0 throws nobody**, which is how the gases and the medicine ball

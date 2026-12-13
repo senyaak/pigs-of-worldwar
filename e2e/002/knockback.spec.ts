@@ -33,12 +33,10 @@ import { fielded, mapSquads, musterGame } from '../../src/lib/game/muster'
 import { buildQuery, createEngine, STEP_SECONDS } from '../../src/lib/game/engine'
 import { createBus } from '../../src/lib/game/events'
 import type { BattleEvent } from '../../src/lib/game/events'
-import { bodyExtent } from '../../src/lib/game/body'
+import { bodyExtent, originY } from '../../src/lib/game/body'
 import { give } from '../../src/lib/game/inventory'
-import { flingSpeed } from '../../src/lib/game/blast'
-import { lobOf } from '../../src/lib/game/grenade'
-import { DAMAGE_UNIT } from '../../src/lib/game/projectile'
-import { PLAIN_GRAVITY } from '../../src/lib/game/ballistics'
+import { PLAIN_GRAVITY, fromExeSpeed } from '../../src/lib/game/ballistics'
+import type { Pig } from '../../src/lib/game/game'
 import { PIG_RADIUS } from '../../src/lib/game/obstacles'
 
 /** Skill 19 — the plain grenade (lib/game/grenade.ts). */
@@ -58,6 +56,14 @@ interface Loaded {
   query: ReturnType<typeof buildQuery>
 }
 
+/** How far `at` was from this pig's centre as the blast threw it, or null when it
+ * threw nobody (`flung` carries where the soles stood). */
+const apartOf = (heard: BattleEvent[], pig: Pig, at: { x: number; y: number; z: number } | null): number | null => {
+  const flung = heard.find((event) => event.kind === 'flung' && event.pig === pig.id)
+  if (at === null || flung === undefined || flung.kind !== 'flung') return null
+  return Math.hypot(flung.at.x - at.x, originY(flung.at.y, pig.body) - at.y, flung.at.z - at.z)
+}
+
 /**
  * One round: a battle of its own, the victim planted `offset` uphill of the
  * dip a thrown grenade funnels into, one grenade thrown, stepped until the
@@ -72,6 +78,9 @@ const round = async (
   moved: number
   burst: { x: number; z: number } | null
   stood: { x: number; z: number }
+  /** How far the burst was from the victim's centre as it was thrown, or null when
+   * it was not. */
+  apart: number | null
 }> => {
   const game = musterGame({
     squads: mapSquads(loaded.objects, loaded.teams, []),
@@ -134,7 +143,8 @@ const round = async (
       .map((event) => (event as { amount: number }).amount),
     moved: Math.hypot(victim.position.x - vx, victim.position.z - vz),
     burst: blasted ? { x: blasted.at.x, z: blasted.at.z } : null,
-    stood: { x: vx, z: vz }
+    stood: { x: vx, z: vz },
+    apart: apartOf(heard, victim, blasted === undefined ? null : blasted.at)
   }
 }
 
@@ -191,7 +201,7 @@ test('a grenade bursting at a hillside pig SENDS IT FLYING — displacement, not
   const spots = [0, 100, 200, 300, 400, 600, 800, 1000]
   let landed = 0
   for (const offset of spots) {
-    const { took, moved, burst, stood } = await round(loaded, {
+    const { took, moved, burst, stood, apart } = await round(loaded, {
       x: probe.burst!.x + (back.x / span) * offset,
       z: probe.burst!.z + (back.z / span) * offset
     })
@@ -211,10 +221,11 @@ test('a grenade bursting at a hillside pig SENDS IT FLYING — displacement, not
     landed++
 
     // **THE FLOOR IS DERIVED FROM THE THROW, and the throw is the row's
-    // FORCE.** `flingSpeed` is `force × share / 30` (lib/game/blast.ts) —
-    // it stopped riding the damage the day play measured the old model three
-    // or four times too long — and the share is what the damage already is:
-    // the points taken over the row's own core. Thrown at 45°, so the
+    // FORCE** falling off from the burst itself, `F · (1 − 3d/4R) / 30` over
+    // the row's 1024 (exe: weapons/fire/phantom-sweep.md, 0x40A500;
+    // weapons/fire/blast-push-projectile.md, 0x40A726..0x40A7D5) — it stopped
+    // riding the damage the day play measured the old model three or four
+    // times too long. Thrown at 45°, so the
     // flat-ground range it buys is `v²/g`. A FLAT floor cannot serve both ends of that: this line was one,
     // at 400, and it went red on a round that took nine points at the rim and
     // travelled 254 — its own arithmetic, called a failure.
@@ -228,12 +239,9 @@ test('a grenade bursting at a hillside pig SENDS IT FLYING — displacement, not
     // applied. The round that reported eight units of travel on thirty points
     // of damage — before the footprint split above was written — is two orders
     // of magnitude under it.
-    const row = lobOf(GRENADE)!
-    const core = row.damage / DAMAGE_UNIT
-    const bought = took.reduce(
-      (most, points) => Math.max(most, flingSpeed(row.force, points / core)),
-      0
-    )
+    if (apart === null) throw new Error(`a burst that took ${took.join('+')} points did not throw the victim`)
+    // exe: weapons/fire/phantom-sweep.md, the force column: the grenade burst is 2600 over 1024.
+    const bought = fromExeSpeed((2600 / 30) * (1 - (3 * apart) / (4 * 1024)))
     const floor = 0.15 * ((bought * bought) / PLAIN_GRAVITY)
     expect(
       moved,

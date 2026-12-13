@@ -10,9 +10,14 @@
   (`weapons/fire/blast-range-and-rim.md`, 0x477C4A; the heal the same, 0x47790A). The
   remake rounds (`lib/game/blast.ts`): open, #212.
 - `[exe]` **A blast's throw has no core.** It falls off from the burst itself, as
-  1 − 3d/4R over the row's radius (`weapons/fire/phantom-sweep.md`, 0x40A500). The remake
-  gives the throw the damage's share, whole inside 512 units (`lib/game/blast.ts`): open,
-  #213.
+  1 − 3d/4R over the row's radius, d to the body's centre (`weapons/fire/phantom-sweep.md`,
+  0x40A500; `weapons/fire/blast-push-projectile.md`, 0x40A726..0x40A7D5): a grenade
+  throws a pig 133.5 from it at 78.2, and one 1109 out at 16.3, where the damage is
+  still whole at the first. The damage's 512 of full points is not in it. A pig, a
+  corpse and a projectile in flight run the same law (`sweepFalloff`,
+  `lib/game/blastSweep.ts`); the pig's distance is the one its damage is measured on.
+- `[exe]` **The cluster's bomblet bursts over 1024 and throws with 1300** (row 0x4C2030
+  + 33·40, +0x04 at 0x4C255C, +0x08 at 0x4C2560; `weapons/cluster.md` § The bomblet).
 - `[exe]` `[play]` **A blast's throw doubles its vertical.** The force vector's y is
   doubled unless a body bit that nothing sets is up (`weapons/fire/phantom-sweep.md`,
   0x40A500), so a blast always tosses up. The remake had left the term out, letting the
