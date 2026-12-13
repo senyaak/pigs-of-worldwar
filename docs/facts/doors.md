@@ -108,7 +108,8 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   (0x43F3A3), and +x for a vehicle at yaw zero (0x499C76).
 - `[exe]` **Going in or out is settled when the clip ends**: 60 and 61 go from the
   end of the sequence (0x46E3E9, 0x473600) to the toggles in the fire table (0x47C8A6,
-  0x47CB13). That is where a pig going in stops being drawn (0x47CAB0, 0x47CB64).
+  0x47CB13). That is where a pig going in stops being drawn (`objects/inside-not-drawn.md`,
+  0x47CAB0, 0x47CB64).
 - `[exe]` **Stood on a wall tile, a pig is thrown off it on the next frame**: inside the
   same test that stands him on the ground, the vehicle's toggle asks whether the spot
   is wall (0x47CA0E) and sets the wedge count to 26 (0x47CA1E), one past the 25 the
