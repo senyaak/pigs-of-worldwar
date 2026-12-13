@@ -187,29 +187,40 @@ test('a mission on the record: the fielded count it, and the kills land by slot'
   expect(quiet[4].score).toBe(0)
 })
 
-test('a death is counted when the pig GETS UP — the remake\'s own third number', { tag: '@nodata' }, () => {
-  // Three down: the first to fall is gone for good, the last two return —
-  // and the RETURN is the count, so what leaves the roster takes its number
-  // with it and a squad of eight never carries a dead pig's total.
+test('R1: a pig that gets up after a mission carries no deaths count', { tag: '@nodata' }, () => {
+  // exe: debrief/notes.md § The battle → roster writeback, 0x497930 — every
+  // field the battle hands the roster slot is named there (the slot emptied,
+  // kills, damage, PROPOINTs, the ORDER OF DEATH `+0x2C`), and none is a
+  // count of deaths: a death is `fell` and the slot emptying, nothing more
+  // (§ What it draws, The five fielded slots, 0x48486F).
   const squad = newSquad(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], [])
   fall(squad, 0)
   fall(squad, 1)
   fall(squad, 2)
   const { squad: after } = regroup(squad, 0)
-  // A is gone; B and C are back, each one death the wiser.
+  // exe: debrief/notes.md § What it draws, 0x4848A2 (the complement of
+  // 0x4509F1) — with three down, a pig whose order is under fallen − 2 is
+  // gone, so the first to fall stays down and the last two get up.
   expect(after.map((pig) => pig.name).slice(0, 2)).toEqual(['B', 'C'])
-  expect(after[0].deaths).toBe(1)
-  expect(after[1].deaths).toBe(1)
-  // The untouched five and the draft all stand at zero.
-  expect(after.slice(2).every((pig) => pig.deaths === 0)).toBe(true)
+  // The two that got up, and everyone else, carry no count of it.
+  expect(after.every((pig) => !('deaths' in pig))).toBe(true)
+  // A fresh squad has no such field either.
+  expect(squad.every((pig) => !('deaths' in pig))).toBe(true)
 })
 
-test('a save from before the deaths counter is repaired at the door', { tag: '@nodata' }, () => {
+test('R2: a save written with the old deaths count loads, the count dropped', { tag: '@nodata' }, () => {
   const save = newGame('OLD', 0, newSquad(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], []), '2026-01-01')
-  // Strip the field the way an old file simply never had it.
+  // A file from before this change: every pig carries `deaths`, some above 0.
   const raw = JSON.parse(serialise(save)) as { squad: Record<string, unknown>[] }
-  for (const pig of raw.squad) delete pig.deaths
+  raw.squad.forEach((pig, slot) => {
+    pig.deaths = slot % 3
+  })
   const read = parse(JSON.stringify(raw))
   expect(read).not.toBeNull()
-  expect(read!.squad.every((pig) => pig.deaths === 0)).toBe(true)
+  // The rest of the pig comes through as it was written…
+  expect(read!.squad.map((pig) => pig.name)).toEqual(save.squad.map((pig) => pig.name))
+  // …and the number the exe does not have is gone, so the next write of the
+  // save does not carry it on (exe: debrief/notes.md, 0x497930, as R1).
+  expect(read!.squad.every((pig) => !('deaths' in pig))).toBe(true)
+  expect(serialise(read!)).not.toContain('deaths')
 })
