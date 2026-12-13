@@ -120,20 +120,26 @@
   `movement/walls.md` § Wedged in a wall; pinned in `unit/standingWedge.spec.ts`
   (R2 #238).
 
-- `[play]` **A hillside is walked DOWN, and only a face past WALK_OFF_GRADE
-  (60°) is fallen off — and that number is PLAY'S DIAL.** The first build's
-  fall test was a slope test at 13.0°, under CAMP's median slope of 14°, so
-  most descents were a stutter of launches ("спускаюсь с горки — падаю - иду
-  - падаю"). The look-ahead now hunts a CLIFF FACE — ground falling away
-  steeper than WALK_OFF_GRADE within one FACE_PROBE — so ordinary grades are
-  walked pinned to the ground (the climb has no limit at all) and a real
-  wall still launches a walking step ahead. The 60° is not measured from
-  anything: a census of every shipped map (`movement/slope-census.mjs`)
-  found tile faces run CONTINUOUSLY from flat to ~88° with no gap between
-  "hill" and "cliff", 12% of non-wall tiles past 45° — and play walks faces
-  past 45° both ways. A walked surface found past 60° in play moves the
-  number. `lib/game/movement.ts`; pinned in `unit/movement.spec.ts` and the
-  downhill walk in `unit/locomotion.spec.ts`.
+- `[exe]` **A hill at any grade and a cliff face are walked DOWN; the walk
+  leaves the ground only off an object.** The walk's probe 0x478B80 passes the
+  landscape at any slope, and `UpdateMovement` puts the pig on the ground under
+  the candidate, its centre at that ground + 160, however far down the step goes
+  (0x46B511, written 0x46B52C): a cliff face is walked down in one frame, up to
+  504 in a single step on the shipped maps (ARTGUN), and the pig is never hurt
+  by it. The walk's one fall is `TryMove` returning 2 (0x4795B2), which a pig
+  reaches standing on an object — a bridge deck, a roof, a crate — more than 32
+  over the ground: a step whose box, 32 lower, meets no ground under any of its
+  four bottom corners and no object (0x47956F). It leaves level, forward at 1.5
+  times its step (0x46B945..0x46B96E), and past 25 frames in the air it yelps
+  and the landing can hurt (0x46E95D..0x46E992). `movement/walk-off.md`.
+  `lib/game/movement.ts`, `lib/game/nothingUnder.ts`, `lib/game/locomotion.ts`;
+  pinned in `unit/locomotion.spec.ts` (R1..R3 #647) and `unit/nothingUnder.spec.ts`.
+- `[gap]` **A pig left on a knife-edge crest or a peak is not dropped at the
+  turn's end, nor when a plain fall lands** (0x47D800, `movement/walk-off.md`
+  § Thrown afterwards). Its throw is 0x470C70's, with no velocity, and here a
+  flying pig meets the ground at the point under its centre, not with its box's
+  corners, so it lands back on the peak at once and the turn end's wait throws
+  it again for ever — R4 of #647.
 - `[exe]` **The Scramble is the walk in a wall**, not a property of the ground.
   `Pig::Walk` puts a forward step in the wall slot when the feet are down, the
   spot a full request ahead holds nothing but landscape, the ground there is

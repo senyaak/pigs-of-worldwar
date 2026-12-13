@@ -1,11 +1,7 @@
-// The level's music.
+// The level's music: which CD track a battle asks for, and when.
 //
-// The install ships `MUSIC/Track02.ogg`..`Track32.ogg` — 31 Ogg Vorbis files,
-// stereo 44100, which Chromium decodes without help — and the game reaches
-// them through a CD: `warhogs_.exe` sends MCI `cdaudio` commands, and the
-// install's own `winmm.dll` (a MinGW shim, not Microsoft's) turns a track
-// number into `MUSIC\Track%02d.ogg`. So the disc the manual tells you to leave
-// in the drive is a folder, and nothing here needs a decoder of our own.
+// The disc itself — one track a play, fetched from `MUSIC/TrackNN.ogg` — is
+// audio/cdPlayer.ts. This is the battle's half: the clips and the turn.
 //
 // **What the exe asks for is a CLIP, 0..29.** `Sound::PlayMusicClip`
 // (0x43b4c0) clamps anything from 30 up to 29 — with a complaint of its own,
@@ -43,8 +39,7 @@
 // Nothing here throws. An install with no MUSIC folder is a quiet one, which
 // is the same rule the sample bank keeps.
 
-import { context, musicOut, setMusicVolume, wakeAudio } from './bank'
-import { reportFailure } from '../failures/report'
+import { createCdPlayer, trackFile } from './cdPlayer'
 import type { BattleEvent } from '../../../lib/game/events'
 import { skinOf } from '../../../lib/game/nations'
 
@@ -62,8 +57,7 @@ export const SET_SIZE = 4
 export const MUSIC_VOLUME = 0x46
 
 /** Which file a clip is. Pure, and the exe's own arithmetic. */
-export const trackFor = (clip: number): string =>
-  `MUSIC/Track${String(Math.max(0, Math.min(MUSIC_CLIPS - 1, clip)) + 3).padStart(2, '0')}.ogg`
+export const trackFor = (clip: number): string => trackFile(Math.max(0, Math.min(MUSIC_CLIPS - 1, clip)) + 3)
 
 /**
  * Which SET this SKIN plays — READ 2026-08-24, and the `[CHECK — remake]`
@@ -135,80 +129,21 @@ export interface Music {
 }
 
 export function createMusic(): Music {
-  const buffers = new Map<number, AudioBuffer | null>()
+  const cd = createCdPlayer()
   const heard: number[] = []
-  let source: AudioBufferSourceNode | null = null
-  let sounding: number | null = null
   /** `[game+0x106]`, one a side: which of the four is up next. */
   const counters = new Map<number, number>()
   let disposed = false
-  let trimmed = false
 
-  const stop = (): void => {
-    const going = source
-    source = null
-    sounding = null
-    // Cleared FIRST: `stop()` fires `onended`, and the handler must not take
-    // its own cut for a track running out.
-    if (going) going.stop()
-  }
-
-  const fetch = async (clip: number): Promise<void> => {
-    if (buffers.has(clip)) return
-    const file = await window.api.loadSound(trackFor(clip))
-    if (!file.ok) {
-      reportFailure(`loading the music ${clip}`, file.error)
-      buffers.set(clip, null)
-      return
-    }
-    const ctx = context()
-    if (!ctx || disposed) return
-    try {
-      // decodeAudioData detaches the buffer it is given, so it gets a copy.
-      const bytes = new Uint8Array(file.data)
-      buffers.set(clip, await ctx.decodeAudioData(bytes.buffer as ArrayBuffer))
-    } catch (error) {
-      reportFailure(`decoding the music ${clip}`, error)
-      buffers.set(clip, null)
-    }
-  }
-
-  const start = (clip: number): void => {
-    const ctx = context()
-    const buffer = buffers.get(clip)
-    // A track that will not load is simply a quiet turn: the next one steps
-    // the counter on regardless, exactly as a played one would.
-    if (!ctx || !buffer || disposed) return
-    // Chromium keeps the context suspended until the page has been clicked.
-    // Through the pause-aware wake (audio/bank.ts): a cue must not un-mute a pause.
-    wakeAudio()
-    if (!trimmed) {
-      setMusicVolume(MUSIC_VOLUME)
-      trimmed = true
-    }
-    stop()
-    const going = ctx.createBufferSource()
-    going.buffer = buffer
-    going.connect(musicOut() ?? ctx.destination)
-    going.onended = () => {
-      if (source !== going) return
-      source = null
-      sounding = null
-      // …and NOTHING follows it. The exe does not chase a finished track with
-      // the next one: the turn is what asks for music, and the rest of a turn
-      // is quiet.
-    }
-    going.start()
-    source = going
-    sounding = clip
-  }
-
+  // A track that will not load is simply a quiet turn: the next one steps
+  // the counter on regardless, exactly as a played one would. And NOTHING
+  // follows a finished one: the exe does not chase it with the next, the turn
+  // is what asks for music, and the rest of a turn is quiet.
   const play = (clip: number): void => {
     if (disposed) return
     const wanted = Math.max(0, Math.min(MUSIC_CLIPS - 1, Math.trunc(clip)))
     heard.push(wanted)
-    if (buffers.has(wanted)) start(wanted)
-    else void fetch(wanted).then(() => start(wanted))
+    cd.play(wanted + 3, MUSIC_VOLUME)
   }
 
   return {
@@ -218,13 +153,15 @@ export function createMusic(): Music {
       play(setFor(skin ?? side) * SET_SIZE + at)
     },
     play,
-    stop,
-    playing: () => sounding,
+    stop: () => cd.stop(),
+    playing: () => {
+      const track = cd.sounding()
+      return track === null ? null : track - 3
+    },
     played: () => [...heard],
     dispose() {
       disposed = true
-      stop()
-      buffers.clear()
+      cd.dispose()
     }
   }
 }

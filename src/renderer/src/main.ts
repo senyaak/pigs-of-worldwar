@@ -47,7 +47,9 @@ import { animationFrames, filter, firstValueFrom } from 'rxjs'
 import { ActionName, runAction } from './actions/actions'
 import type { ActionEnd } from './actions/actions'
 import { SCREEN, feText } from './ui/barScreen'
-import { installSargeConsole } from './audio/sarge'
+import { installSargeConsole, sarge } from './audio/sarge'
+import { createFrontMusic } from './audio/frontMusic'
+import { MusicStage } from '../../lib/game/frontMusic'
 import { installSoundConsole } from './audio/console'
 import { engineMix, sharedBank } from './audio/bank'
 import { followFocus } from './audio/focus'
@@ -177,6 +179,21 @@ let shownView: View | null = null
 let recordLeft = false
 let renameClosing = false
 
+/** The front end's Track02, on the menus and the debrief. The line that
+ * holds its keeper off is the sergeant's, the one voice the front end has
+ * (audio/frontMusic.ts). */
+const frontMusic = createFrontMusic(() => sarge().saying())
+
+/** Where a view stands for the front end's music: a record of the front
+ * end, its title screen, the debrief, the newspaper, or anywhere else. */
+const musicStage = (view: View): MusicStage => {
+  if (Object.hasOwn(screens, view)) return MusicStage.Record
+  if (view === 'title') return MusicStage.Title
+  if (view === 'debrief') return MusicStage.Debrief
+  if (view === 'paper') return MusicStage.Paper
+  return MusicStage.Elsewhere
+}
+
 function show(view: View): void {
   // A frontend RECORD left for this one — not a passage or a battle, which
   // in the exe are outside the frontend, and not the rename's name entry,
@@ -184,6 +201,9 @@ function show(view: View): void {
   recordLeft = shownView !== null && Object.hasOwn(screens, shownView) && !renameClosing
   renameClosing = false
   shownView = view
+  // The front end opening plays Track02, the debrief plays it again, and
+  // leaving them stops it (lib/game/frontMusic.ts).
+  frontMusic.arrive(musicStage(view))
   // Leaving the frontend tears its particle list down (0x426C40 → 0x4192E0).
   if (!Object.hasOwn(screens, view)) clearParticles()
   // THE ACTION THAT BROUGHT US HERE IS SPENT. A view change is nearly always
@@ -1241,6 +1261,12 @@ if (window.pow) {
   // carry no subtitles anywhere, and browsing them should not need a mission
   // open (audio/sarge.ts). `pow.sarge.list()` says what is known.
   installSargeConsole()
+  window.pow.frontMusic = {
+    played: frontMusic.played,
+    asked: frontMusic.asked,
+    sounding: frontMusic.sounding,
+    count: frontMusic.count
+  }
   window.pow.menu = view(menu)
   window.pow.onePlayer = view(onePlayer)
   window.pow.options = view(options)
