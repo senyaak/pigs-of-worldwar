@@ -212,10 +212,11 @@ test('a grenade bursting at a hillside pig SENDS IT FLYING — displacement, not
     // collision world, so it DEFLECTS the grenade: two rounds of the same
     // throw do not burst in the same place once there is something in the way,
     // and a victim planted a hundred units out can still end up standing on
-    // the thing. `hurlVelocity` splits on `flat < PIG_RADIUS` — inside the
-    // footprint the knock goes up the ground's own normal and the pig lands
-    // about where it stood, which is displacement but not the horizontal kind
-    // this spec is about (that case is `unit/blast.spec.ts`'s).
+    // the thing. Inside the footprint the push's across is a sliver of its
+    // climb (lib/game/blast.ts `blastThrow`: across along the bearing, up twice
+    // the strength) and the pig lands about where it stood, which is
+    // displacement but not the horizontal kind this spec is about (that case
+    // is `unit/blast.spec.ts`'s).
     const flat = Math.hypot(stood.x - burst.x, stood.z - burst.z)
     if (flat < PIG_RADIUS) continue
     landed++
@@ -225,15 +226,19 @@ test('a grenade bursting at a hillside pig SENDS IT FLYING — displacement, not
     // the row's 1024 (exe: weapons/fire/phantom-sweep.md, 0x40A500;
     // weapons/fire/blast-push-projectile.md, 0x40A726..0x40A7D5) — it stopped
     // riding the damage the day play measured the old model three or four
-    // times too long. Thrown at 45°, so the
-    // flat-ground range it buys is `v²/g`. A FLAT floor cannot serve both ends of that: this line was one,
+    // times too long. `v²/g` is what that strength buys thrown at 45°; the
+    // exe throws it across at `v` times the bearing's flat share and up at
+    // `2v` (weapons/fire/blast-push-projectile.md, 0x40A82A), which on the
+    // flat buys `4·share·v²/g`, more than the 45° figure whenever the share is
+    // over a quarter — so the floor below, written against the 45° figure,
+    // stays under it. A FLAT floor cannot serve both ends of that: this line was one,
     // at 400, and it went red on a round that took nine points at the rim and
     // travelled 254 — its own arithmetic, called a failure.
     //
     // The fraction is what a hillside leaves of the ideal. Measured across this
-    // sweep, the rounds that clear the footprint keep between 22% and 48% of
-    // `v²/g` — the pig is thrown along a SLOPE, it drags, and it stops where it
-    // lands. 15% sits under the whole spread with room to spare and still
+    // sweep on the 45° stand-in, the rounds that clear the footprint kept
+    // between 22% and 48% of `v²/g` — the pig is thrown along a SLOPE, it
+    // drags, and it stops where it lands. 15% sits under the whole spread with room to spare and still
     // catches every way this has actually failed: the settle discarding the
     // horizontal, a near-vertical launch, a blocked flight, a fling never
     // applied. The round that reported eight units of travel on thirty points

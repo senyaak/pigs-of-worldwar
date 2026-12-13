@@ -42,7 +42,6 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [b16-read-not-built.md](todo/b16-read-not-built.md) — the BIG_GUN's and the tank's shells drawn in flight
 - [b18-level2-dead-skills.md](todo/b18-level2-dead-skills.md) — the jetpack's burst camera, the AI's suicide
 - [b22-what-is-left-to-read.md](todo/b22-what-is-left-to-read.md) — the fire table's build list: small threads
-- [b24-blast-throw.md](todo/b24-blast-throw.md) — the blast's throw takes the exe's doubled vertical
 - [b27-pillbox.md](todo/b27-pillbox.md) — the emplaced guns' camera
 - [b28-vehicles.md](todo/b28-vehicles.md) — a hull collecting a crate
 - [bigger-things.md](todo/bigger-things.md) — the rest of the battle screen, gun damage rows
@@ -91,8 +90,9 @@ above; closed ones are records in [history/worklist/](history/worklist/).
 | A4 | closed: [facts/tutorial.md](facts/tutorial.md) |
 | A0 | [play/2026-08-11.md](todo/play/2026-08-11.md) |
 | B00, B1, B2, B4, B5, B14, B15, B20, B21, B25, B26 | closed: `history/worklist/b*.md` |
-| B0, B3, B6..B13, B16..B19, B22..B24, B27, B28 | the `b*` files above |
+| B0, B3, B6..B13, B16..B19, B22, B23, B27, B28 | the `b*` files above |
 | B4b | closed: [facts/pause.md](facts/pause.md) |
+| B24 | closed: [facts/weapons/blast.md](facts/weapons/blast.md) |
 | C | [getting-inside.md](todo/getting-inside.md) |
 | D | closed: `history/worklist/d-reads-2026-08-11.md`; open: [loose-ends-2026-08-11-sweep.md](todo/loose-ends-2026-08-11-sweep.md) |
 | E | closed: `history/worklist/e-built.md`; open: [bigger-things.md](todo/bigger-things.md) |

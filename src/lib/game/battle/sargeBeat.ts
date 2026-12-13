@@ -2,11 +2,14 @@
 // a turn, and the beat that remark holds before the handover
 // (lib/game/sergeant.ts).
 
-import { ANIM } from '../locomotion'
+import { isDead } from '../health'
 import { noPassTally } from '../sargeMultiplayer'
 import { SARGE_FLOOR, SARGE_WON, noTally, sargeAfterTurn, winOrLose } from '../sergeant'
 import type { SargeLine } from '../sergeant'
+import { RemarkWord, remarkPig, remarkReact } from '../turnReact'
+import { weaponOf } from '../weapons'
 import type { BattleCore } from './core'
+import { standIdle } from './dress'
 import { flyOn } from './flight'
 import { handOver } from './handover'
 import { nationAfterTurn } from './sargeMultiplayer'
@@ -71,19 +74,27 @@ const clearTally = ({ state }: BattleCore): void => {
   state.passTally = noPassTally()
 }
 
-/** The remark said: the beat held on it, the acting pig cheering for the
- * praise or slumping for the rest (the caller's out word, react 15 or 16,
- * 0x4946DD..0x4946F3). */
-const speak = (core: BattleCore, said: SargeLine, cheered: boolean): void => {
+/** The remark said: the beat held on it, and the pig that took the turn
+ * reacting to it — kind 15 for a praise, 16 for the rest: the out-word the
+ * speech hands back, asked at the end of the pass (0x4978F5..0x49790B;
+ * lib/game/turnReact.ts). */
+const speak = (core: BattleCore, said: SargeLine, praised: boolean): void => {
   const { game, anim, emit, state } = core
-  state.sarge = { floor: SARGE_FLOOR }
+  const reacting = remarkPig(game.currentPig, game.currentPlayer.pigs, (pig) => game.waiting(pig))
+  state.sarge = { floor: SARGE_FLOOR, reacting }
   // The camera comes off the blow and back to the pig that made it — which is
   // what `focus` would do at the handover anyway, only the remark happens
   // first and wants to be watched.
   state.aftermath = null
-  const acting = game.currentPig
-  const cheer = cheered ? ANIM.CHEERED : ANIM.SLUMPED
-  anim.playOnce(acting, cheer[core.random() < 0.5 ? 0 : 1])
+  if (reacting !== null) {
+    // A model in its hand (`[pig+0x58]`, 0x472784): the pig's own, since the
+    // hand was emptied at the top of the turn's end (lib/game/battle/turnEnd.ts).
+    const inHand = weaponOf(reacting.holding).model !== 0
+    const word = praised ? RemarkWord.Praise : RemarkWord.Commiseration
+    // The coin is one of the exe's `rand()`s off the battle's stream.
+    const react = remarkReact(word, inHand, () => Math.floor(core.random() * 0x8000))
+    anim.replay(reacting, react.clip, react.passes)
+  }
   emit({ kind: 'sergeant', section: said.section, line: said.line })
 }
 
@@ -99,6 +110,14 @@ export const sargeBeat = (core: BattleCore, delta: number): boolean => {
     // position for as long as it lasts, remark or no remark (the same
     // rule the walk-away beat holds above).
     flyOn(core, delta)
+    // The pig reacting stands about through the beat, as the standing state
+    // has it in mode 13: its reaction's passes, then the idle picker
+    // (0x46F3A6..0x46F4C7). Not in the air, which the flight owns, nor dead.
+    const { reacting } = state.sarge
+    const flying =
+      reacting !== null &&
+      (core.tumbles.has(reacting) || (reacting === core.game.currentPig && state.loco.airborne !== null))
+    if (reacting !== null && !flying && !isDead(reacting)) standIdle(core, reacting)
     state.sarge.floor = Math.max(0, state.sarge.floor - delta)
     if (state.sarge.floor <= 0 && !state.sargeSpeaking) {
       state.sarge = null

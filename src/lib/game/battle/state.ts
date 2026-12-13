@@ -217,8 +217,12 @@ export interface BattleState {
    * The camera is on the ACTING pig for it: `0x49EC20` takes the current
    * squad's own pig as its subject, which is the one that took the shot, and
    * `0x49F740(3, 1)` is a mode of its own — not the turn's 4.
+   *
+   * `reacting` is the pig wearing the remark's reaction and standing about
+   * through the beat (lib/game/turnReact.ts, `remarkPig`); null when nobody
+   * on the acting side is left to (0x4978F1).
    */
-  sarge: { floor: number } | null
+  sarge: { floor: number; reacting: Pig | null } | null
   /** Whether the SERGEANT is still talking — the scene's poll, the same road
    * the firing bark's takes (contracts/sound.ts). */
   sargeSpeaking: boolean

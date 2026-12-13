@@ -133,7 +133,9 @@ const bench = (objects: MapObject[], roll: () => number, standing = 1): Bench =>
     random: roll,
     state: createState(game, terrain(() => 0), computer),
     poison: { poisoned: () => false },
-    indoors: { inside: (pig: Pig) => (inside.has(pig) ? {} : null) }
+    indoors: { inside: (pig: Pig) => (inside.has(pig) ? {} : null) },
+    // The card's clip (lib/game/turnReact.ts) is not this spec's.
+    anim: { replay: () => undefined }
   } as unknown as BattleCore
   return { core, heard, ours, theirs, inside }
 }
