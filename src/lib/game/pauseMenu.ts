@@ -15,6 +15,7 @@
 // Pure: state in, state out. No canvas, no audio, no Electron.
 
 import type { Game } from './game'
+import type { Patches } from './patches'
 
 /** `-GAME PAUSED-`, drawn green above the rows (0x45ACD8). */
 export const PAUSE_TITLE = 173
@@ -60,6 +61,29 @@ export const VOLUME_MAX = 100
 export const BAR_CELLS = 20
 export const barCells = (value: number): number =>
   Math.max(0, Math.min(BAR_CELLS, Math.floor(value / VOLUME_STEP)))
+
+/** The two strings a volume's bar is written as, at the same point. */
+export enum BarPass {
+  /** The level: `I ` once per five, red. */
+  Fill = 'fill',
+  /** All twenty cells, in the row's own colour. */
+  Track = 'track'
+}
+
+/**
+ * The order a volume's bar is drawn in, first pass first.
+ *
+ * The exe writes the FILL first and the full TRACK second, at the same point:
+ * 0x45AE57 then 0x45B0BF on the lit row, and the unlit rows' pair the same way
+ * (0x45B16C, 0x45B232) — so in the shipped game the track covers the level
+ * and no red shows (`frontend/escape-and-pause.md` § The bar's two passes and
+ * their colours). A defect, built as the exe has it (docs/facts/exe-fixes.md).
+ *
+ * `[exe-fix]` The patch `pauseBar` draws the track first and the fill over
+ * it, so the level shows red in its row's track.
+ */
+export const barPasses = (patches: Patches): readonly BarPass[] =>
+  patches.pauseBar ? [BarPass.Track, BarPass.Fill] : [BarPass.Fill, BarPass.Track]
 
 /**
  * How the menu SOUNDS. Every noise it makes is one sample — id 0x61 in

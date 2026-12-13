@@ -81,6 +81,8 @@ import { candidatesOf, planEntry, thinkList } from './plan'
 import { hasPlan, nextPlan } from './planList'
 import type { Entry } from './planList'
 import { shotWalk, walksToShoot } from './shotWalk'
+import type { ShotWalk } from './shotWalk'
+import { FailedAim, afterFailedAim } from './heavyFamily'
 import { TARGET_SCRIPT_MASK, shotRethinkMask } from './scriptPoint'
 import { walkOrder } from './walkOrder'
 import { SKILL } from './skills'
@@ -221,6 +223,13 @@ export function createGruntBrain(): Brain {
   /** The shot's walk is out: the arm's next step is that walk's end, its −1
    * or −2 (0x445B7F..0x445B87). The plan entry's own. */
   let shotWalkOut = false
+  /** **The heavy family's walk after a failed aim is behind this plan**
+   * (lib/game/heavyFamily.ts): `[ai+0x111]` set by 0x445D0A with the aim's
+   * failed answer still in `[ai+0x480]`, so the arm's next step answers −2
+   * without aiming (0x445BE5 → 0x445C7A → 0x445CFA → 0x445C8F..0x445C9A).
+   * The plan entry's own: the next entry after a −2 clears `[ai+0x111]`
+   * (0x445C93). */
+  let triedAgain = false
   /** `[ai+0x4E8]`, the crates priced since the turn's think: the scorer
    * prices eight at most (lib/game/cratePrice.ts). Zeroed only by the turn's
    * first think, as `shotWalked` is (the reset 0x444380(0) at 0x444558). */
@@ -619,6 +628,7 @@ export function createGruntBrain(): Brain {
         arrived = false
         laid = false
         shotWalkOut = false
+        triedAgain = false
       }
 
       // **THE LATE DROP** (`ai/late-drop.md` § The gate, 0x44165C..0x4416CB),
@@ -1182,32 +1192,45 @@ export function createGruntBrain(): Brain {
         }
       }
 
+      /** **The walk of 0x447A50 for this shot** (lib/game/shotWalk.ts): the
+       * first of the exe's choosers to answer, and the walk's own search to
+       * its point. */
+      const walkForShot = (): ShotWalk => {
+        const engine = me.fallback
+        const walk = shotWalk(world, target, skill, {
+          aimed: memory.aimed.get(self.side) ?? null,
+          count: rethinks === null ? 0 : rethinks.count,
+          dealt: dealtBy(memory, me.id),
+          fallback: fallbackNow(engine, memory.taken.get(me.id))
+        })
+        // The map script's chooser took the spot (0x44851C..0x448525), and
+        // its answer is `[ai+0x4F8]` (0x447BDB).
+        if (walk.fallback.ended === -1) memory.taken.set(me.id, engine.ended)
+        scriptPoint = walk.scriptPoint
+        return walk
+      }
+
+      // **The heavy family's walk after a failed aim is behind it**: −2 on
+      // this step, no aim run again (lib/game/heavyFamily.ts, 0x445BE5 →
+      // 0x445C7A → 0x445CEE → 0x445CFA → 0x445C8F..0x445C9A).
+      if (!stand && triedAgain) return dropPlan('heavy-walked')
+
       // **A SHOT, kind 1, WALKS THE EXE'S WAY** (lib/game/shotWalk.ts): to the
       // first of the exe's choosers to answer, then it fires from wherever
-      // the walk ended. The walk comes first, wet or dry.
+      // the walk ended. The walk comes first, wet or dry. Not from inside a
+      // building and not by the heavy family, which leave `[ai+0x47C]` as it
+      // is (0x445B53..0x445B70).
       /** The walk's −1 or −2 reaches the arm on this step: at once when it
        * walks nowhere, else on the step after the walk (0x445B7F..0x445B87). */
       let walkEnded = false
-      if (!stand && !shotWalked) {
+      if (!stand && !shotWalked && walksToShoot(world)) {
         shotWalked = true
-        if (walksToShoot(world)) {
-          const engine = me.fallback
-          const walk = shotWalk(world, target, skill, {
-            aimed: memory.aimed.get(self.side) ?? null,
-            count: rethinks === null ? 0 : rethinks.count,
-            dealt: dealtBy(memory, me.id),
-            fallback: fallbackNow(engine, memory.taken.get(me.id))
-          })
-          // The map script's chooser took the spot (0x44851C..0x448525), and
-          // its answer is `[ai+0x4F8]` (0x447BDB).
-          if (walk.fallback.ended === -1) memory.taken.set(me.id, engine.ended)
-          scriptPoint = walk.scriptPoint
-          if (walk.order !== null) {
-            shotWalkOut = true
-            return say('walk-to-shoot', walk.order)
-          }
-          walkEnded = true
+        const walk = walkForShot()
+        if (walk.order !== null) {
+          shotWalkOut = true
+          return say('walk-to-shoot', walk.order)
         }
+        walkEnded = true
       } else if (shotWalkOut) {
         shotWalkOut = false
         walkEnded = true
@@ -1225,6 +1248,34 @@ export function createGruntBrain(): Brain {
 
       // A SWIMMER with no walk to make: nothing is done IN the water.
       if (world.swimming) return say('shore', shore(world))
+
+      /**
+       * **The kind-1 arm's aim found no solution** (lib/game/heavyFamily.ts):
+       * the shot dropped for the next plan, −2 (0x445C93..0x445C9A) — but the
+       * heavy family's second try first. Kind 0x20000's own arm has none.
+       */
+      const aimFailed = (rung: string): Order => {
+        const next = stand ? FailedAim.Drop : afterFailedAim(world, shotWalked)
+        if (next === FailedAim.Drop) return dropPlan(rung)
+        // Walked already: the same aim from the same start to the same point,
+        // the same answer, −2 (0x445D37..0x445D88).
+        if (next === FailedAim.AimAgain) return dropPlan(`${rung}-again`)
+        // Not walked yet: `[ai+0x111]` set and the walk called once, its
+        // answer the arm's (0x445D0A..0x445D28).
+        const walk = walkForShot()
+        if (walk.order !== null) {
+          // A path: one exe frame of the walk's keys, the walk answering 0
+          // and leaving `[ai+0x47C]` clear; −2 on the next step.
+          triedAgain = true
+          return say(`${rung}-heavy-walk`, { ...walk.order, frames: 1 })
+        }
+        // No path (every search on the PC, docs/facts/exe-fixes.md): −1 with
+        // `[ai+0x47C]` set (0x447D48..0x447D7A); no point chosen: −1 with the
+        // flag left as it was (0x447D07 → 0x447AB2). The −1 is a step with no
+        // input, and the next step's is −2: the shot dropped.
+        if (walk.point !== null) shotWalked = true
+        return dropPlan(`${rung}-heavy-no-walk`)
+      }
 
       // What the remake's engine throws is a lob; the rest it shoots.
       const lobbed = lobOf(skill) !== null
@@ -1266,7 +1317,7 @@ export function createGruntBrain(): Brain {
       // for the weapon (`ai/fire.md` § 3).
       if (searched === null && lined !== entry) {
         lined = entry
-        if (gunLineClear(world, skill, me, target) === false) return dropPlan('gun-no-line')
+        if (gunLineClear(world, skill, me, target) === false) return aimFailed('gun-no-line')
       }
 
       // **A THROW IS SEARCHED** by the aim solver's lobbed branch, once a
@@ -1283,7 +1334,7 @@ export function createGruntBrain(): Brain {
         const solved = lobFrom(world, searched, me, target, inBuilding)
         if (solved === null) throw new Error(`skill ${searched} has no throw to solve`)
         thrown = { entry, solved }
-        if (!solved.landed && !stand) return dropPlan('lob-no-landing')
+        if (!solved.landed && !stand) return aimFailed('lob-no-landing')
         if (!solved.landed && !lobbed) return dropPlan('hands-no-landing')
       }
       const throwAim = searched !== null && thrown !== null ? thrown.solved : null
@@ -1383,6 +1434,7 @@ export function createGruntBrain(): Brain {
       shotWalked = false
       scriptPoint = false
       shotWalkOut = false
+      triedAgain = false
       cratesCounted = 0
       dropped = false
       fired = false
