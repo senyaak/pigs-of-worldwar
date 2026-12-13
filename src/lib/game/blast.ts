@@ -5,13 +5,15 @@
 // pig and every dummy inside it takes its share (lib/game/mines.ts) — and the
 // only honest way to give it one was to stop the grenade owning it.
 //
-// The falloff itself stays in `grenade.ts` beside the exe reading it came from
-// (`blastShare`): a core of 512 units at full damage, then linear down to a
-// quarter at the rim.
+// The DAMAGE's falloff stays in `grenade.ts` beside the exe reading it came
+// from (`blastShare`): a core of 512 units at full damage, then linear down to a
+// quarter at the rim. The THROW runs the sweep's own, which has no core
+// (`sweepFalloff`, lib/game/blastSweep.ts).
 //
 // Pure, and game space (Y-down) like the rest of lib/game.
 
 import { blastRadius, blastShare } from './grenade'
+import { sweepFalloff } from './blastSweep'
 import { hurlVelocity } from './tumble'
 import type { Velocity } from './tumble'
 import { DAMAGE_UNIT } from './projectile'
@@ -192,16 +194,19 @@ export interface BlastWorld {
  * EFFECT's one-shot world sweep, not any arm of the pig's
  * (weapons/fire/phantom-sweep.md). Each body is pushed
  * straight away from the burst, or straight up when it sits on it; the push is
- * the row's FORCE scaled by the SAME falloff the damage runs, three quarters
- * of it gone at the rim; its vertical part is not the direction's at all but
+ * the row's FORCE scaled by `1 − 3d/4R` from the burst itself over the row's
+ * radius, three quarters of it gone at the rim — the damage's law with the
+ * damage's 512-unit core left out (0x40A726..0x40A7D5,
+ * `weapons/fire/blast-push-projectile.md`); its vertical part is not the direction's at all but
  * twice that strength, so a blast always tosses UP (0x40A82A..0x40A83A); and
  * the whole is divided by the body's MASS, which for a pig is 30.
  *
- * Two of those four steps were already here and stay: the falloff is
- * `blastShare`, which every blast already computes for the damage, and the
+ * The falloff is the sweep's own (`sweepFalloff`, lib/game/blastSweep.ts),
+ * the one the sweep pushes a projectile with too: it once borrowed the
+ * damage's `blastShare`, whole inside 512 units, and threw a pig 133 units
+ * from a grenade at 86.7 where the exe throws it at 78.2 (#213). The
  * DIRECTION is `hurlVelocity`'s — four passes of play shaped it (the paragraph
  * below) and none of what play tuned there is about how HARD the throw is.
- * What changes is the magnitude, and only that.
  *
  * **And it no longer rides the damage**, which is the second half of the exe's
  * shape. The force is a column of its own (row +0x08) and the two do not track:
@@ -229,9 +234,9 @@ export interface BlastWorld {
  */
 export const PIG_MASS = 30
 
-/** How hard a blast of this FORCE throws a body at `share` of the core — the
- * same 0..1 the damage is scaled by (`blastShare`). Force 0 throws nobody,
- * which is how the heals and the gases are built. */
+/** How hard a blast of this FORCE throws a body at `share` of it — the
+ * sweep's falloff from the burst, `sweepFalloff` (lib/game/blastSweep.ts).
+ * Force 0 throws nobody, which is how the heals and the gases are built. */
 export const flingSpeed = (force: number, share: number): number =>
   fromExeSpeed((force * share) / PIG_MASS)
 
@@ -282,13 +287,13 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
       // which wakes and pushes it as it would a living body (0x40A309,
       // `damage/dying-body.md`, `weapons/fire/phantom-sweep.md`). So it is
       // WOKEN, as the dead the blast makes are, and thrown the same way.
-      const share = blastShare(Math.hypot(dx, dy, dz), charge.reach)
+      const away = Math.hypot(dx, dy, dz)
       const wake = world.wake
-      if (share <= 0 || wake === undefined || !wake(pig)) continue
+      if (blastShare(away, charge.reach) <= 0 || wake === undefined || !wake(pig)) continue
       world.fling?.(
         pig,
         hurlVelocity(
-          flingSpeed(force, share),
+          flingSpeed(force, sweepFalloff(away, radius)),
           { x: dx, y: dy, z: dz },
           world.groundNormal?.(pig.position.x, pig.position.z)
         )
@@ -318,17 +323,17 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
     // under the trotters is along the GROUND'S OWN NORMAL (straight up on the
     // flat, down the hill on a slope), over the head is straight DOWN, and
     // everything past the footprint is the engine's 45° knock along the flat
-    // bearing (`hurlVelocity` says why) — as hard as the damage it just took
-    // (`flingSpeed`), which is what makes standing back save your footing as
-    // well as your health. A corpse flies too: the exe throws bodies about,
+    // bearing (`hurlVelocity` says why) — as hard as the FORCE at this
+    // distance from the burst (`flingSpeed`, `sweepFalloff`), which is what
+    // makes standing back save your footing as well as your health. A corpse flies too: the exe throws bodies about,
     // and a pig killed by the blast is a body from that instant.
-    const share = blastShare(Math.hypot(dx, dy, dz), charge.reach)
+    // The throw is the FORCE's, not the damage's, and so is its falloff: from
+    // the burst itself over the row's radius, no core (0x40A726..0x40A7D5,
+    // `sweepFalloff`).
+    const share = sweepFalloff(Math.hypot(dx, dy, dz), radius)
     world.fling?.(
       pig,
       hurlVelocity(
-        // The throw is the FORCE's, not the damage's — and it runs the same
-        // falloff, so standing back still saves your footing along with your
-        // health (`flingSpeed`).
         flingSpeed(force, share),
         { x: dx, y: dy, z: dz },
         world.groundNormal?.(pig.position.x, pig.position.z)
