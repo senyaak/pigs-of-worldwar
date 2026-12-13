@@ -6,7 +6,7 @@
 // near, models and sprites among each other (weapons/fire/mark-over-
 // projectile.md § The order, dll 0x10003BEF..0x10003C24): a puff nearer than
 // a fir is drawn after the fir and lands on it. The canvas is asserted in
-// e2e/002/model-filter-paint.spec.ts (R3, R4); here, three's own render list
+// e2e/002/model-filter-paint.spec.ts (R3); here, three's own render list
 // with the order the battle's renderer is given. Pure, no Electron.
 
 import { test, expect } from '@playwright/test'
@@ -27,8 +27,7 @@ function texture(holes: boolean): { name: string; width: number; height: number;
   return { name: holes ? 'leaf' : 'bark', width: SIZE, height: SIZE, rgba }
 }
 
-/** Blended and writing no depth, as the water sheet (three/terrain.ts) and the
- * effects' puffs (three/effects.ts) are. */
+/** Blended and writing no depth, as the effects' puffs (three/effects.ts) are. */
 const blendedLayer = (): THREE.Material => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })
 
 /** What three draws, in order: the opaque list, then the transparent one. */
@@ -41,7 +40,7 @@ function drawn(push: (list: WebGLRenderList) => void): THREE.Object3D[] {
   return [...list.opaque, ...list.transparent].map((item: RenderItem) => item.object)
 }
 
-test('R3 (#353) a fir is drawn before the water and the smoke in front of it', { tag: '@nodata' }, () => {
+test('R3 (#353) a fir is drawn before the smoke in front of it', { tag: '@nodata' }, () => {
   // The leaf material made FIRST, so its id is the lower: three's own sort
   // would put it ahead of the bark within the record.
   const leaf = textureMaterial(texture(true), false)
@@ -51,12 +50,10 @@ test('R3 (#353) a fir is drawn before the water and the smoke in front of it', {
   fir.renderOrder = 28
   const firLeaf = new THREE.Mesh()
   firLeaf.renderOrder = 28
-  const water = new THREE.Mesh()
   const smoke = new THREE.Sprite()
   const order = drawn((list) => {
-    // Nearest first, as the reviewer measured: smoke at 100, water at 150, the fir at 400.
+    // Nearest first, as the reviewer measured: smoke at 100, the fir at 400.
     list.push(smoke, null, blendedLayer(), 0, 100, null)
-    list.push(water, null, blendedLayer(), 0, 150, null)
     list.push(firLeaf, null, leaf, 0, 400, null)
     list.push(fir, null, bark, 0, 400, null)
   })
@@ -65,7 +62,6 @@ test('R3 (#353) a fir is drawn before the water and the smoke in front of it', {
   expect(order.indexOf(fir)).toBeLessThan(order.indexOf(firLeaf))
   // …weapons/fire/mark-over-projectile.md, 0x10003BEF — and what is nearer
   // than the fir after the whole of it.
-  expect(order.indexOf(firLeaf)).toBeLessThan(order.indexOf(water))
   expect(order.indexOf(firLeaf)).toBeLessThan(order.indexOf(smoke))
 })
 

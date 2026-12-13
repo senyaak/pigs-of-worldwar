@@ -114,19 +114,18 @@ every shipped map's `.POG`, `.MAD` and `.mtd`. The paint check is
   record order for the props (the fixed order of `three/props.ts`); within
   one record its see-through faces after its opaque ones (`opaqueOrder` in
   `three/drawOrder.ts`, on the battle's renderer, `three/scene.ts`). What is
-  blended and writes no depth — the water sheet, the effects' puffs, rings and
-  trails — is drawn after all of it, in three's transparent pass, so it lands
-  over a fir in front of which it stands, as in the original, and under the
-  water a see-through face is tinted as the ground is. Where the two orders
+  blended and writes no depth — the effects' puffs, rings and trails — is
+  drawn after all of it, in three's transparent pass, so it lands over a fir
+  in front of which it stands, as in the original. (The water grid is drawn
+  before all of it, as the exe's is: [water.md](water.md).) Where the two orders
   part: the original draws a nearer model's soft edge over a farther model or
   puff already down; the remake draws records in map order and puffs last, so
   a farther record drawn after a nearer one, or a puff behind a fir, is cut
   where the nearer soft edge wrote its depth (alpha 8/255 and up), and what
   was drawn before shows there instead. Specs `unit/drawOrder.spec.ts` (three's own
   render list) and `e2e/002/model-filter-paint.spec.ts` R3 (a fire-rain
-  flame in front of a CAMP fir is drawn on it) and R4 (a fir stood in CAMP's
-  pond is tinted under the surface); before round 1 of #353 a fir's blended
-  faces were sorted after the water and the effects and covered them.
+  flame in front of a CAMP fir is drawn on it); before round 1 of #353 a
+  fir's blended faces were sorted after the effects and covered them.
 
 - `[play]` "Всё ещё текстуры странно себя ведут на стыках дома." **It was the
   stones against their OWN wall**, two triangles in one plane each rounding its own

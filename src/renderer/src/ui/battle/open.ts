@@ -9,6 +9,7 @@ import type { PigId } from '../../../../lib/game/events'
 import type { VoiceRotations } from '../../../../lib/game/voiceRotations'
 import { mapRaster } from '../../../../lib/game/mapRaster'
 import { MINE_GROUND_ART } from '../../../../lib/game/mines'
+import { WATER_ART } from '../../../../lib/game/waterGrid'
 import { SHADOW_ARCHIVE, SHADOW_IMAGE } from '../../../../lib/game/shadow'
 import { PAUSE_SOUND } from '../../../../lib/game/pauseMenu'
 import { PLAYERS, fieldMap, musterGame } from '../../../../lib/game/muster'
@@ -223,6 +224,12 @@ export const start = async (
   const mineResult = await window.api.loadTim(MINE_GROUND_ART)
   if (!mineResult.ok) reportFailure(`opening ${name} without mine ground`, mineResult.error)
 
+  // …and the ripple the water grid wears, which the exe's map loader loads with
+  // the map's own textures (lib/game/waterGrid.ts). Failing it costs the water
+  // grid and nothing else.
+  const waterResult = await window.api.loadTim(WATER_ART)
+  if (!waterResult.ok) reportFailure(`opening ${name} without its water`, waterResult.error)
+
   // …and the spot laid under every pig, pickup and projectile (lib/game/shadow.ts).
   // Failing it costs the shadows and nothing else.
   const explTims = await window.api.loadTims(SHADOW_ARCHIVE)
@@ -301,6 +308,7 @@ export const start = async (
       blocks: terrainResult.blocks,
       terrainTextures: terrainResult.textures,
       mineGround: mineResult.ok ? mineResult.texture : null,
+      water: waterResult.ok ? waterResult.texture : null,
       shadow,
       soldiers,
       nations: squads.map((squad) => squad.nation),

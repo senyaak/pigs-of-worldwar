@@ -1057,10 +1057,10 @@ export function createChase(
    * Where the rig wants to be: behind the pig's shoulders, clamped above the
    * terrain so hills never swallow the view.
    *
-   * Both heights are held against the VISIBLE surface rather than the
-   * ground, so a shore whose seabed runs on under the water sheet neither
-   * drags the gaze below the waterline nor sinks the camera under it — from
-   * beneath, an opaque sheet is the whole view.
+   * Both heights are held against gameplay's water SURFACE rather than the
+   * ground (`TerrainQuery.surface`, the remake's level), so a shore whose
+   * seabed runs on under the water neither drags the gaze below the waterline
+   * nor sinks the camera under it.
    *
    * Every distance rides `MODEL_SCALE`, because this is a rig around the PIG
    * and not around the map: 2100 back and 900 up framed a 651-unit pig, so a
