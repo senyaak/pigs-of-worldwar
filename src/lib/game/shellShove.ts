@@ -47,9 +47,6 @@ import { isNullPoint, projectileCollider } from './projectileCollider'
 import type { Velocity } from './tumble'
 import type { ProjectileKind } from './waterContact'
 
-/** The 15 ROCKET's kind (its record's id 434, `lib/game/projectile.ts`). */
-export const ROCKET_KIND: ProjectileKind = 46
-
 /** Add a push of units a frame to a velocity of units a second. */
 const add = (shell: Velocity, push: Velocity): void => {
   shell.vx += fromExeSpeed(push.vx)

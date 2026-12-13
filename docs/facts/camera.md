@@ -24,10 +24,14 @@
   fifth in height and stops within 20; it climbs to see over ground rising
   between it and the pig, never steeper than 67.5° down; inside a building
   or vehicle it keeps twice the distance; it swings with the pig if the pig
-  turns; the old view's look above the pig fades out a third a frame.
+  turns; the old view's look above the pig fades out a third a frame — the
+  common tail's ease toward the press view's none, from the old mode's look
+  (mode 4's 0xAC), truncated, so it comes to rest 3 above the pig (0.26°),
+  not on it (0x49F794, 0x4A0DC7..0x4A0DF1; the replay `press-camera.py`).
   `weapons/fire/press-camera.md`, the handler 0x4A3620, its branch
   0x4A3895..0x4A3A10, § Where it settles. Code: `lib/game/pressCamera.ts`,
-  `three/chase.ts` `press`; specs `unit/pressCamera.spec.ts`,
+  `lib/game/handLook.ts`, `three/chase.ts` `press`; specs
+  `unit/pressCamera.spec.ts`, `unit/handLook.spec.ts`,
   `e2e/002/press-camera.spec.ts`.
 - `[exe]` **It holds through the ten-frame fuse and the skill's clip**:
   35..38 clip 77, 28 frames; 51, 53, 55, 56 clip 81, 53 frames; 52 clip 78,
@@ -160,8 +164,11 @@
   That point is the camera's sight line from the cursor, bisected onto the
   ground: on arrival it is on the pig. `weapons/fire/targeting-camera.md`
   (0x4A27B0, § Where it settles), `weapons/targeting.md` (0x49620A,
-  0x49EF50, 0x4A0380). Code: `lib/game/targetView.ts`, spec
-  `unit/targetView.spec.ts`. The battle opens it when 34 is taken in hand
+  0x49EF50, 0x4A0380). Its arithmetic is the exe's to the bit: the distance
+  spring's share is the float 0x3EAA7EFA pushed at 0x4A2B73 (0.333 as a
+  float), and the cos/sin tables are filled off the double at 0x4BC710,
+  6.2831854820251465 — 2π rounded to a float, a hair over 2π (0x44E14B).
+  Code: `lib/game/targetView.ts`, spec `unit/targetView.spec.ts`. The battle opens it when 34 is taken in hand
   and the renderer stands its camera where the engine's view is
   (`lib/game/homingAim.ts`, `three/chase.ts` `target`,
   `e2e/002/homing-view.spec.ts`).
