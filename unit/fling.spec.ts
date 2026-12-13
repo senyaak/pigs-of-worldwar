@@ -21,7 +21,6 @@ import type { LocomotionState } from '../src/lib/game/locomotion'
 import { burst, flingSpeed } from '../src/lib/game/blast'
 import { blastReach } from '../src/lib/game/grenade'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
-import { hurlVelocity } from '../src/lib/game/tumble'
 import type { Velocity } from '../src/lib/game/tumble'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { Game } from '../src/lib/game/game'
@@ -96,8 +95,8 @@ test('knocked INTO a rising slope, it still moves off the spot and comes to rest
 test('a BLAST up the hill of a pig on a slope sends it away DOWN the slope', { tag: '@nodata' }, () => {
   // Play's own case: "со склона всегда должен улетать, если в сторону склона
   // откидывает." A pig standing on a 30° hillside, the grenade bursting on
-  // the ground 300 up the slope of it — the whole chain: burst → share →
-  // hurlVelocity → the real flight.
+  // the ground 300 up the slope of it — the whole chain: burst → the push →
+  // the real flight.
   const hill = terrain((x) => -x * Math.tan(Math.PI / 6))
   const game = new Game({
     players: [{ name: 'Tommy', pigNames: ['Nobby'] }],
@@ -105,9 +104,10 @@ test('a BLAST up the hill of a pig on a slope sends it away DOWN the slope', { t
   })
   const pig = game.currentPig
   let velocity: Velocity | null = null
+  // On the ground 300 up the slope: higher ground is a SMALLER game y.
+  const at = { x: -300, y: -hill.height(-300, 0), z: 0 }
   burst(
-    // On the ground 300 up the slope: higher ground is a SMALLER game y.
-    { x: -300, y: -hill.height(-300, 0), z: 0 },
+    at,
     { damage: 30 * DAMAGE_UNIT, reach: blastReach(1024), force: GRENADE_FORCE },
     {
       pigs: () => [pig],
@@ -121,11 +121,21 @@ test('a BLAST up the hill of a pig on a slope sends it away DOWN the slope', { t
     createBus().emit
   )
   expect(velocity).not.toBeNull()
-  // Down the slope is +x, and the knock's floor makes the pitch 45°.
-  expect(velocity!.vx).toBeGreaterThan(0)
-  expect(-velocity!.vy).toBeCloseTo(velocity!.vx, 6)
-  const { rest } = flown(hill, velocity!)
-  // Measured 1347, against 1500-and-more on the old throw. The hill is what
-  // keeps this one long: the ground falls away under the arc.
+  if (velocity === null) return
+  const v: Velocity = velocity
+  // Down the slope is +x: across along the bearing from the burst, and up
+  // twice the push's strength whatever the bearing. exe:
+  // weapons/fire/blast-push-projectile.md, 0x40A500, 0x40A82A — across is
+  // M·(bearing), up is 2M, so the climb is twice the run over the bearing's
+  // flat share of the distance.
+  // Body − burst, to the centre 100 over the soles (lib/game/body.ts).
+  const off = { x: 0 - at.x, y: -100 - at.y, z: 0 }
+  expect(v.vx).toBeGreaterThan(0)
+  expect(-v.vy / 2).toBeCloseTo(v.vx / (off.x / Math.hypot(off.x, off.y)), 6)
+  const { rest } = flown(hill, v)
+  // Measured 12256 on this endless hill, against 1347 on the 45° stand-in:
+  // thrown up at twice the push, it comes down far below where it stood and
+  // skids on down the face. The hill is what keeps it long: the ground falls
+  // away under the arc.
   expect(rest).toBeGreaterThan(1000)
 })

@@ -137,9 +137,9 @@ function fielded(apart: number): {
 test('the MELEE throws 45° UP along its bearing — the exe\'s own pitch', () => {
   // `0x4a9100(speed, 0x200, bearing, 0)` at every DECODED site that throws a
   // pig about — the melee's knockback, one body shoving another — and 0x200
-  // of 4096 is 45°. A BLAST does not use this any more: its direction is the
-  // line from the burst to the body's centre of gravity, pinned in
-  // unit/blast.spec.ts (lib/game/tumble.ts `hurlVelocity`).
+  // of 4096 is 45°. A BLAST does not use this: its push is the force
+  // builder's, across along the bearing and up twice as hard, pinned in
+  // unit/blast.spec.ts (lib/game/blast.ts `blastThrow`).
   expect(PITCH).toBeCloseTo(Math.PI / 4, 10)
 
   const speed = fromExeSpeed(0x40)
@@ -189,10 +189,9 @@ test('a mine THROWS the pig that trod on it — straight UP, and down again', ()
   mines.update(1)
   expect(mines.live(), 'it went off').toBe(0)
 
-  // It is in the air THE SAME STEP the blast lands: a pig with a mine under its
-  // trotters is inside the core, so it takes the whole impulse — and a burst
-  // directly UNDER a body has nowhere to send it but UP. Play's own ask:
-  // "чтобы свинья летала если граната ниже центра тяжести."
+  // It is in the air THE SAME STEP the blast lands, thrown straight UP: the
+  // push's vertical is twice its strength whatever the bearing, and a burst
+  // on the body's own line has no across to give.
   expect(tumbles.live(), 'nothing was thrown').toBe(1)
   expect(tumbles.has(pig)).toBe(true)
   const launch = tumbles.at()[0]
@@ -200,8 +199,10 @@ test('a mine THROWS the pig that trod on it — straight UP, and down again', ()
   expect(Math.abs(launch.vx), 'a charge under the trotters has no sideways to give').toBeLessThan(1)
   expect(Math.abs(launch.vz)).toBeLessThan(1)
   // The mine's own FORCE at the core, over the pig's mass: 3900 / 30 = 130 a
-  // frame, and the twenty points it takes off do not come into it.
-  expect(Math.hypot(launch.vx, launch.vy, launch.vz)).toBeCloseTo(flingSpeed(MINE_FORCE, 1), 4)
+  // frame, and up twice that; the twenty points it takes off do not come into
+  // it. exe: weapons/fire/blast-push-projectile.md, 0x40A500, 0x40A82A — the
+  // vertical is 2M whatever the bearing.
+  expect(-launch.vy).toBeCloseTo(2 * flingSpeed(MINE_FORCE, 1), 4)
 
   // …and then it FLIES. Game space is Y-down, so off the ground is a smaller y.
   let highest = pig.position.y
@@ -238,15 +239,13 @@ test('…and the pig NEXT to it is thrown too, away from the blast and less hard
   const one = thrown.find((each) => each.pig === near.id)!
   const other = thrown.find((each) => each.pig === far.id)!
   // AWAY from it: the far pig sits at +x of the blast and goes on out that
-  // way — at the knock's own 45°, because at 800 units out the line from the
-  // burst to its centre is far shallower than the floor
-  // (lib/game/tumble.ts `hurlVelocity`).
+  // way, across along the bearing from the burst — and UP at twice the push's
+  // strength, so never more across than half its climb. exe:
+  // weapons/fire/blast-push-projectile.md, 0x40A500, 0x40A82A.
   expect(other.vx, 'it was thrown back into the blast').toBeGreaterThan(0)
   expect(Math.abs(other.vz)).toBeLessThan(Math.abs(other.vx))
-  expect(-other.vy, 'the knock rises at its own 45°').toBeCloseTo(
-    Math.hypot(other.vx, other.vz),
-    4
-  )
+  expect(other.vy, 'it was not thrown up').toBeLessThan(0)
+  expect(Math.hypot(other.vx, other.vz)).toBeLessThanOrEqual(-other.vy / 2 + 1e-6)
   // …and less hard the farther out, which is what makes standing back worth
   // doing: the one under it keeps nearly the whole impulse.
   // exe: weapons/fire/phantom-sweep.md, 0x40A500; weapons/fire/blast-push-projectile.md,
@@ -257,13 +256,11 @@ test('…and the pig NEXT to it is thrown too, away from the blast and less hard
   // (lib/game/body.ts).
   const share = 1 - (3 * apart) / (4 * 1024)
   const flat = fromExeSpeed((MINE_FORCE / 30) * share)
-  const got = Math.hypot(other.vx, other.vy, other.vz)
-  // Within a normalisation's float dust: `hurlVelocity` scales a unit line.
+  // The push's strength is half the climb (0x40A82A).
+  const got = -other.vy / 2
   expect(got).toBeLessThanOrEqual(flat + 1e-6)
   expect(got / flat).toBeGreaterThan(0.9)
-  expect(Math.hypot(one.vx, one.vy, one.vz)).toBeGreaterThan(
-    Math.hypot(other.vx, other.vy, other.vz)
-  )
+  expect(-one.vy).toBeGreaterThan(-other.vy)
 
   for (let i = 0; i < 600 && tumbles.live() > 0; i++) tumbles.update(STEP)
   expect(Math.hypot(far.position.x - from.x, far.position.z - from.z)).toBeGreaterThan(20)
