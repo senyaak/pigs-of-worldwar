@@ -12,13 +12,10 @@
 // the next frame (0x43FDC7).
 //
 // The keys are the building's own (`Building.motorKeys`, lib/game/indoors.ts),
-// raised by the battle's turn and tilt (lib/game/battle/gun.ts) and read here
-// once an exe frame.
-//
-// Not built: the keys `Pig::ReadyWeapon` raises by moving the angle in one jump
-// as a weapon comes out or goes away inside (0x46927C, 0x469281;
-// `objects/barrels.md` § What moves the angle). The remake's sights jump
-// without handing a change to the mount.
+// raised by the battle's turn and tilt, and by the jump `Pig::ReadyWeapon`
+// makes the barrel as a weapon comes out inside (0x46927C, 0x469281;
+// `objects/barrels.md` § What moves the angle) — all three in
+// lib/game/battle/gun.ts — and read here once an exe frame.
 //
 // Pure, seconds, like the rest of lib/game.
 
