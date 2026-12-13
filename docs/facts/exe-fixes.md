@@ -347,3 +347,12 @@ and a mistake in it stops it. The remake handles every defect the same way
   `offTheMap` in `lib/game/walkHome.ts`, `claim` in `lib/game/corpses.ts`,
   pinned by `unit/walkHome.spec.ts` and `unit/corpses.spec.ts`
   ([map-limit.md](map-limit.md)). No patch is written.
+- **Possibly: a generated level's large site found on the 201st draw is
+  thrown away.** The site search counts its refusals and keeps a site that
+  passes only while the count is under 200 (0x452AF5..0x452AFD), but it
+  draws on after the 200th refusal (0x452ADE..0x452AEF), so a site that
+  passes on the 201st draw is dropped and "Failed to find free site." logged.
+  Source: `objects/hull-water-reach.md` § The generated level makes its own
+  ground; #543. Built as the exe has it: `findSite` in
+  `lib/game/generated/sites.ts` ([generated-level.md](generated-level.md)).
+  No patch is written.
