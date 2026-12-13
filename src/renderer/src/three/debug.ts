@@ -357,6 +357,8 @@ export interface DebugParts {
   /** Take every shadow off the picture, or put them back; it stays until put
    * back (e2e/002/shadow.spec.ts). */
   paintShadows: (live: boolean) => void
+  water: () => { drawn: boolean; green: boolean }
+  paintWater: (live: boolean) => void
   /** The tiles wearing the mine ground: what the side whose turn it is can see of
    * the field (three/mineGround.ts). */
   mineGround: () => { col: number; row: number }[]
@@ -726,6 +728,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
       /** The spot under every pig, pickup and projectile (lib/game/shadow.ts). */
       shadows: () => parts.shadows(),
       paintShadows: (live: boolean) => parts.paintShadows(live),
+      water: () => parts.water(),
+      paintWater: (live: boolean) => parts.paintWater(live),
       /** …and the tiles wearing the mine ground for the side whose turn it is: a
        * mine is hidden unless a pig near it has the class to see one. */
       mineGround: () => parts.mineGround(),

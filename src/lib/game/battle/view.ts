@@ -4,6 +4,7 @@
 import type { Battle, BattleView } from '../battle'
 import { layerSights, weaponLayer } from '../controls'
 import type { BattleCore } from './core'
+import { CLOCK_SLACK } from './machineFacts'
 import { committed } from './waits'
 
 export const viewOf = (core: BattleCore): BattleView => {
@@ -34,6 +35,7 @@ export const viewOf = (core: BattleCore): BattleView => {
     missing: state.missed !== null,
     hurtWatch: state.hurtWatch === null ? null : state.hurtWatch.pig,
     ending: state.ending,
+    clock: Math.floor(state.clock + CLOCK_SLACK),
     inside,
     aboard: inside === null ? 0 : indoors.occupants(inside.id),
     doorway: indoors.reachable(game.currentPig)
