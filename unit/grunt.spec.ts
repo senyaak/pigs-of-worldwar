@@ -247,7 +247,7 @@ const world = (over: {
   jet: over.jet ?? null,
   clock: over.hundredths ?? 0,
   crates: over.crates ?? [],
-  pathField: { pigs: [], decoys: [], mines: [], loose: [] },
+  pathField: { pigs: [], decoys: [], built: [], mines: [], loose: [] },
   mounts: (() => {
     const mounts = over.mounts ?? []
     const inside = over.inside ?? null

@@ -47,15 +47,15 @@
   0x4787F8, the rejoin 0x478970, the shove 0x478AA1, the clip 0x478AC4.
   `lib/game/bullets.ts` (`knockOver`), `unit/bullets.spec.ts`.
 
-- `[deliberate]` **A REFUSED HEAL says so — sound and words — and the
-  original says nothing.** The skill-52 arm's failure exits are blank: no
-  string, and its one `Sound::Play` is P_HEAL on the success path. The game
-  DOES have the machinery — the briefing bar — and its neighbour PICK POCKET
-  prints both of its refusals on it with a P_OWW, so the remake follows that
-  idiom rather than the heal arm's silence: P_OWW, and one of two lines of
-  the remake's own writing (`HEAL_NOBODY` / `HEAL_ALREADY_WELL` in
-  `ui/battle.ts`). Play asked for it. The 0x47c6f0 an earlier pass cited as
-  "the heal arm's failure exit" is pick pocket's; corrected in place.
+- `[exe]` **A REFUSED HEAL only says "oww": P_OWW at the healer, no line on
+  the bar, and no round of 52 spent.** Laid on nobody (nobody within 1024
+  and 45° of its facing), or on a pig at full health with no status, the
+  skill-52 arm plays sound 0x4F, P_OWW, at 100/100 at the healer and prints
+  nothing; its debit sits on the heal path alone, so the healing hands are
+  not used up. `weapons/healing-hands.md` § The arm 0x47B894: nobody chosen
+  0x47C6D2, unhurt and clean 0x47C6DC, the mix 0x47C6EC; no debit off the
+  heal path, 0x47B894..0x47BF43. `lib/game/healing.ts` (`healFailed`),
+  `audio/battle.ts` (`healRefused`), `unit/healRefused.spec.ts`.
 
 - `[play]` **The MEDICINE BALL bursts as a CLOUD, not row 4's ring.** The row
   is read and validated (`effects/notes.md`), and its ring — the only one with

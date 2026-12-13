@@ -63,6 +63,31 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   origin on it, the way every placed breakable is drawn on its record's point
   (`three/props.ts`). How the art sits on that origin is not read
   (`damage/remains.md` § Still open). Spec `unit/corpses.spec.ts`, R2.
+- `[exe]` **The boots are a breakable prop of 200 points.** The dispatcher
+  builds them with the breakable class's own constructor, 0x48D000(0x1D, …)
+  at 0x468634, after the crates and before the land death's blast, with the
+  health of row 1 of the table at 0x4D6D18, 200 points (0x4D6D1C;
+  `damage/remains.md` § Kind 0 only). A round wears them down and breaks
+  them like any piece of scenery, the heal-back included: they are built at
+  rest (0x48D09B) and their kind 1 has `[obj+0xB2]` = 1, so the first hit
+  that leaves them under 133⅓ points gives 50 back, once, and they break at
+  0x7F or less (`objects/breakable-wake.md` § The heal-back, "the boots"
+  named; `lib/game/pieceDamage.ts`). No map record, so never fixed. No
+  blast meets them, their shape arm
+  setting the bit that hides a body from a blast's sweep and from nothing
+  else (0x48D2FE; `movement/pairing.md` § The bits a body carries); and no
+  blade, whose pass over the breakables answers only the dummies' kinds
+  0x43..0x45 and 0x4B (0x476319; `weapons/melee.md` § The training dummy gets
+  the same test), the boots being kind 1. The battle puts them on the one
+  target list the barrel, the blade and the blast share, with the next id it
+  makes (`bootsTarget`, `lib/game/targets.ts`; `hiddenFromBlast`,
+  `lib/game/breakableBox.ts`; the blade's skip, `lib/game/strikes.ts`), and
+  the `remains` carries that id, so the scene takes the pair down on the
+  break's `taken` (`three/remains.ts`). Spec `unit/bootsProp.spec.ts` (#591).
+- `[gap]` **The boots have no box in this engine**: the exe's 64 × 64 × 128
+  (`objects/breakable-box.md`) stops a round at its faces and is bumped by a
+  pig walking itself home; here a round meets them by the point test every
+  boxless target has (`lib/game/bullets.ts`), and nothing walks into them (#1192).
 - `[exe]` **A land death spills, as crates, the first four slots the pig
   filled in the battle.** In the same kind-0 block, with the body strictly
   inside ±0x3000 on x and z (0x468362..0x4683DD), the dispatcher makes a crate

@@ -50,11 +50,11 @@ import { engineMix, sharedBank } from './audio/bank'
 import { followFocus } from './audio/focus'
 import { GAME_SOUNDS } from './audio/battleSound'
 import { Refusal } from '../../lib/failures'
-import { fall, newSquad, SQUAD_SIZE, standingCount } from '../../lib/game/roster'
+import { fall, fallenCount, newSquad, SQUAD_SIZE, standingCount } from '../../lib/game/roster'
 import type { Pig } from '../../lib/game/roster'
 import { freshRotations } from '../../lib/game/voiceRotations'
 import type { VoiceRotations } from '../../lib/game/voiceRotations'
-import { fieldedAt, mapAt, mapId } from '../../lib/game/missions'
+import { fieldedAt, mapAt, mapId, showsDebrief } from '../../lib/game/missions'
 import { filmsAfterWin } from '../../lib/game/films'
 import type { Film } from '../../lib/game/filmNames'
 import { missionStep } from '../../lib/game/missionStep'
@@ -563,7 +563,9 @@ const briefing = initBriefing({
 // How a battle comes back decides where it lands: a walked-out mission goes
 // straight to the squad, a decided one goes through the debrief — where a WIN
 // is worked out (`campaign.missionWonResult`) and waits to be accepted or
-// replayed — nothing of it reaches the disk until CONTINUE does.
+// replayed — nothing of it reaches the disk until CONTINUE does. The one
+// exception is the training ground, which the exe never debriefs
+// (`showsDebrief`, 0x47E61F): its end goes straight to the squad.
 //
 // **The pause menu's ABORT is not `aborted` — it arrives as a LOSS**, because
 // that is what the exe makes it: it writes −2 into the outcome word and falls
@@ -612,19 +614,19 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations]: Parameters<
     // decides which of them are new (lib/game/save.ts).
     //
     // The pigs on its page are the squad the replay FIELDED — the same
-    // record, stood up as display pigs with the battle's fall marks. The
-    // LIVE roster is never stamped: the fallen slots name the record's pigs,
-    // not whoever holds those slots today.
-    const squad = Array.from({ length: SQUAD_SIZE }, (_, slot) => {
-      const pig = replaySquad[slot]
-      return pig
-        ? { name: pig.name, identity: pig.identity, rank: pig.rank,
-            missions: 0, score: 0, fell: -1, deaths: 0, rotations: freshRotations() }
-        : { name: '', identity: slot, rank: 0, missions: 0, score: 0, fell: -1, deaths: 0,
-            rotations: freshRotations() }
+    // record, stood up as display pigs with the battle's fall marks — and
+    // behind them the live roster's other pigs, the bench the page's five
+    // rows show past the fielded count (ui/debriefRows.ts). The LIVE roster
+    // is never stamped: the fallen slots name the record's pigs, not whoever
+    // holds those slots today.
+    const shown = (pig: FoughtPig): Pig => ({
+      name: pig.name, identity: pig.identity, rank: pig.rank,
+      missions: 0, score: 0, fell: -1, rotations: freshRotations()
     })
+    const bench = save.squad.filter((pig) => !replaySquad.some((one) => one.name === pig.name))
+    const squad = [...replaySquad, ...bench].slice(0, SQUAD_SIZE).map(shown)
     for (const slot of fallen) fall(squad, slot)
-    replayMedals = exit === 'won' ? medalsWon(replaying, fallen.length, points) : null
+    replayMedals = exit === 'won' ? medalsWon(replaying, fallenCount(squad), points) : null
     debrief.show(exit === 'won', { ...save, position: replaying, squad }, points.length)
     show('debrief')
     void debrief.load()
@@ -636,6 +638,20 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations]: Parameters<
   // Never written to disk here: CONTINUE settles it through `acceptMission`,
   // and every other way out stands the squad back up (`discardMission`).
   for (const slot of fallen) fall(save.squad, slot)
+  // BOOT CAMP NEVER SEES THE DEBRIEF (`showsDebrief`, 0x47E61F): a win is
+  // settled at once — `EndOfMission` and no award (0x47E69A..0x47E6B1) — and
+  // an abort settles nothing; either way the squad screen comes next, over
+  // the load picture (0x47E7DC, `debrief/notes.md` § Position 0).
+  if (!showsDebrief(save.position)) {
+    if (exit === 'won') {
+      campaign.missionWonResult(kills, points, rotations)
+      settleMission()
+    } else {
+      campaign.discardMission()
+      backToFrontend()
+    }
+    return
+  }
   if (exit === 'won') campaign.missionWonResult(kills, points, rotations)
   // The debrief reads the save AS THE MISSION FOUND IT — the position still
   // naming the played mission, the squad carrying its fell marks; the settled
@@ -643,6 +659,49 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations]: Parameters<
   debrief.show(exit === 'won', save, points.length)
   show('debrief')
   void debrief.load()
+}
+
+/**
+ * A campaign win is TAKEN: the settled result becomes the save, its tokens
+ * wait to fly in as coins, and a win past the training ground prints the
+ * NEWSPAPER and queues its films; boot camp goes straight back to the squad.
+ * The debrief's CONTINUE ends here, and so does boot camp, which skips the
+ * page (`showsDebrief`).
+ */
+function settleMission(): void {
+  const before = campaign.current()
+  void campaign.acceptMission().then((after) => {
+    // The mission's tokens fly onto the squad screen's pile as coins —
+    // the exe's own award flag, set by the debrief's accept and consumed
+    // when the squad stands (ui/playerScreen.ts, `award`).
+    if (before && after) pendingAward = Math.max(0, after.tokens - before.tokens)
+    if (before && after && before.position > 0 && after.position > before.position) {
+      // Of the pigs that actually FOUGHT — one on the training ground,
+      // three at ESTU, five from then on — how many came back.
+      const survivors = fieldedAt(before.position) - (SQUAD_SIZE - standingCount(before.squad))
+      // …and the FILMS the win earns wait behind the paper: chosen by the
+      // position and lap byte `Team::EndOfMission` steps to
+      // (lib/game/missionStep.ts). The fallen passed are only the pigs down
+      // now: the exe's count also takes a reserve pig back from an earlier
+      // battle (`army/campaign-lap.md` § 1, 0x4509F5), and building it is
+      // senyaak/pigs-of-worldwar#706's R6. The save keeps no lap byte yet,
+      // so every finish is a first one (#706 too). The training ground,
+      // which prints no paper, steps to position 1 and earns none either.
+      pendingFilms = filmsAfterWin(
+        missionStep({ position: before.position, lap: 0 }, SQUAD_SIZE - standingCount(before.squad))
+      )
+      newspaper.show(
+        after.nation,
+        survivors,
+        after.tokens - before.tokens,
+        after.position,
+        mapId(mapAt(before.position) ?? '')
+      )
+      show('paper')
+      return
+    }
+    backToFrontend()
+  })
 }
 
 // The keys are the backdrop's own, and each of the four words it paints ends
@@ -671,39 +730,7 @@ const debrief = initDebrief({
       })
       return
     }
-    const before = campaign.current()
-    void campaign.acceptMission().then((after) => {
-      // The mission's tokens fly onto the squad screen's pile as coins —
-      // the exe's own award flag, set by the debrief's accept and consumed
-      // when the squad stands (ui/playerScreen.ts, `award`).
-      if (before && after) pendingAward = Math.max(0, after.tokens - before.tokens)
-      if (before && after && before.position > 0 && after.position > before.position) {
-        // Of the pigs that actually FOUGHT — one on the training ground,
-        // three at ESTU, five from then on — how many came back.
-        const survivors = fieldedAt(before.position) - (SQUAD_SIZE - standingCount(before.squad))
-        // …and the FILMS the win earns wait behind the paper: chosen by the
-        // position and lap byte `Team::EndOfMission` steps to
-        // (lib/game/missionStep.ts). The fallen passed are only the pigs down
-        // now: the exe's count also takes a reserve pig back from an earlier
-        // battle (`army/campaign-lap.md` § 1, 0x4509F5), and building it is
-        // senyaak/pigs-of-worldwar#706's R6. The save keeps no lap byte yet,
-        // so every finish is a first one (#706 too). The training ground,
-        // which prints no paper, steps to position 1 and earns none either.
-        pendingFilms = filmsAfterWin(
-          missionStep({ position: before.position, lap: 0 }, SQUAD_SIZE - standingCount(before.squad))
-        )
-        newspaper.show(
-          after.nation,
-          survivors,
-          after.tokens - before.tokens,
-          after.position,
-          mapId(mapAt(before.position) ?? '')
-        )
-        show('paper')
-        return
-      }
-      backToFrontend()
-    })
+    settleMission()
   },
   onRetry: () => {
     campaign.discardMission()
@@ -1208,15 +1235,15 @@ if (window.pow) {
     },
     close: () => show('menu')
   }
-  // The DEBRIEF of a WON mission at any position, put up directly — a spec
-  // LOADS its state (docs/testing.md) — with the squad all standing and
-  // `earned` points picked up; `paint` draws it at a chosen angle, with the
-  // tokens or without, for a spec to read the canvas between the two.
+  // The DEBRIEF of a mission at any position, put up directly — a spec
+  // LOADS its state (docs/testing.md) — with the squad all standing: WON with
+  // `earned` points picked up, or LOST; `paint` draws it at a chosen angle,
+  // with the tokens or without, for a spec to read the canvas between the two.
   window.pow.debrief = {
-    open: async (position, earned) => {
+    open: async (position, earned, won = true) => {
       const squad = newSquad(Array.from({ length: SQUAD_SIZE }, (_, at) => `PIG ${at + 1}`), [])
       const save = { ...newGame('DEBRIEF', 0, squad, new Date().toISOString()), position }
-      debrief.show(true, save, earned)
+      debrief.show(won, save, earned)
       show('debrief')
       await debrief.load()
     },

@@ -20,7 +20,6 @@ import {
   medalsAt,
   medalsWon,
   missionReward,
-  paysPoints,
   newGame,
   nextMap,
   parse,
@@ -179,18 +178,6 @@ test('the award is the debrief adder: finish, five through, fifths - CAMP pays z
   // one twice over is one medal.
   expect(won(2, 0, [11, 12, 13])).toBe(5)
   expect(won(2, 0, [11, 11])).toBe(3)
-})
-
-test('the screen asks the same question the award answers', { tag: '@nodata' }, () => {
-  // The remake DOES show boot camp a debrief where the exe does not, so the
-  // page has to be told there is nothing to hand out — play found it printing
-  // two tokens for a mission that pays none.
-  expect(paysPoints(0)).toBe(false)
-  expect(missionReward(0, medalsWon(0, 0, []))).toBe(0)
-  for (let position = 1; position < 26; position++) {
-    expect(paysPoints(position)).toBe(true)
-    expect(missionReward(position, medalsWon(position, 0, []))).toBeGreaterThan(0)
-  }
 })
 
 test('the enemies are drawn at birth: balanced, never you, LARD last', { tag: '@nodata' }, () => {
