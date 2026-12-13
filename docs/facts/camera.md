@@ -95,9 +95,11 @@
   hidden, 0x492E5D, 0x49290C); its three other callers (0x48F597, 0x492018,
   0x493B8C) are not read. Not built.
 
-- `[exe]` **THE WEAPON-IN-HAND VIEW, mode 4**, which a thrown weapon in
-  the trotters raises (the `lob` view) and a ridden 16 GUIDED MISSILE rides
-  in (`rideBlade`, `rideThrown`). It stands the row's distance from the
+- `[exe]` **THE WEAPON-IN-HAND VIEW, mode 4**, which the acting pig is
+  watched in whenever it can be moved — on the blade row (the `blade` view)
+  or the thrown row a thrown weapon in the trotters stamps (the `lob` view)
+  — and a ridden 16 GUIDED MISSILE rides in (`rideBlade`, `rideThrown`). It
+  stands the row's distance from the
   subject ITSELF under the row's ceiling — 3500 under 692 (29.2°) for a
   thrown weapon — and aims at the subject's own position: the thrown
   branch's 1536 ahead is computed and discarded in the PC build
@@ -111,18 +113,37 @@
   0xAC, the old mode's look, not from the tilt in use (0x49F78C..0x49F790,
   the tail 0x4A0DC7..0x4A0E35). Code: `lib/game/handLook.ts`,
   `three/chase.ts` (`handRig`, `follow`); spec `unit/handLook.spec.ts`.
-- `[gap]` **Empty hands are not mode 4, and mode 0 has no look**
-  (senyaak/pigs-of-worldwar#577). With empty hands or a blade the exe holds
-  mode 4 on the blade row, looking 0xAC above the pig
-  (`weapons/fire/empty-hand-camera.md`, senyaak/pigs-disasm#327); the
-  remake's ordinary `chase` view stands in for it and draws no look, so the
-  look shows only on a thrown weapon and the ridden missile. Mode 0's own
-  look, 0x46 (0x49FCF8), is not built either: every view that is not mode 4
-  looks at its point with none, and leaving mode 4 eases down to none. What
-  the player sees of it: in the exe a pig taking a thrown weapon is already
-  in mode 4 with the look at 0xAC, so `SetMode(4, …)` returns at once
-  (0x49F755) and the camera only changes row; here the `lob` view eases its
-  look up from none, because the `chase` it leaves has none.
+- `[exe]` **Every turn opens in mode 4 on the blade row, and the pig is
+  never watched from the chase while it can be moved.** `NextTurn` stamps
+  the blade row and asks for mode 4 on the acting pig (0x48FB2E, 0x48FB51),
+  in a player's turn and a computer's; of every call of `SetMode`, the four
+  that take mode 0 each hand back to mode 4 before the pig can act
+  (`weapons/fire/empty-hand-camera.md`, senyaak/pigs-disasm#327). So empty
+  hands, a blade and a gun are watched from the blade row, 1500 out under
+  19.7°, looking 0xAC above the pig; a blade taken or a skill put away
+  stamps the blade row again (0x493D2A, `weapons/fire/weapon-in-hand-stamp.md`),
+  a thrown weapon, a mine or a charge the thrown row, and a gun stamps
+  nothing. Between the two rows only the row changes: mode 4 already
+  stands, so `SetMode(4, …)` returns at once (0x49F755) and the look stays
+  where it rests. Code: `HAND_VIEW` in `three/chase.ts`, chosen in
+  `three/battle/watch.ts` from the battle's row (`lib/game/handRow.ts`);
+  specs `unit/restCamera.spec.ts`, `e2e/002/battle-view.spec.ts` (the pig
+  drawn low in the opening view).
+- `[exe]` **A crate is watched from the chase, mode 0, looking 0x46 (4.2°)
+  above it** (`weapons/fire/targeting-camera.md` item 5, 0x49FCF8). Mode 0
+  runs the same tail as mode 4 (0x4A10CF, 0x4A11C3, `scanner/plates-up.md`),
+  so the look eases from mode 4's 0xAC down toward 0x46 a third of the gap a
+  frame and rests 3 above it, at 0x49; when the crate is still the turn
+  hands the camera back to mode 4 on the acting pig
+  (`weapons/fire/empty-hand-camera.md`, 0x494614..0x494622,
+  0x49474F..0x49475E), whose look eases up from 0x46. Code: `CHASE_LOOK`
+  in `lib/game/handLook.ts`, `ride` in `three/chase.ts`; spec
+  `unit/restCamera.spec.ts`. The remake watches the crate a blow sets down
+  this way (the aftermath); the crates the turn opens with, the random drop
+  and a map command's countdown crate have no camera of their own here.
+- **The `chase` view** is left only for a pig the turn is not given to,
+  such as the survivor the end of a mission looks at; which camera mode the
+  exe watches it in is not read here, and it draws no look.
 
 - `[exe]` **THE TARGETING VIEW, mode 9**, which 34 HOMING MISSILE opens
   the moment it comes into the trotters. The camera pulls back and up from

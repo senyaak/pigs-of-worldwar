@@ -9,7 +9,7 @@ import { weaponLayer } from '../../../../lib/game/controls'
 import { HandRow } from '../../../../lib/game/handRow'
 import { StrikeLook } from '../../../../lib/game/strikeCamera'
 import { cutSpot } from '../../../../lib/game/subjectCut'
-import { DYING_DRIFT, DYING_DRIFT_MAX } from '../chase'
+import { DYING_DRIFT, DYING_DRIFT_MAX, HAND_VIEW } from '../chase'
 import type { View } from '../chase'
 import type { Soldier } from '../squad'
 import type { SceneCore } from './core'
@@ -176,12 +176,12 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
     state.lastView = 'barrel'
     return
   }
-  // A THROWN weapon has a camera of its own, and two of them — BOTH the exe's
-  // (three/chase.ts). Taking one in HAND is what changes the view, which is
-  // 0x493BB0's own dispatch and mode 4; holding the VIEW key is the TR cam,
-  // mode 0x12. **The fire button has nothing to do with either of them**, and
-  // a gun changes nothing on either count — 0x493BB0 skips it outright.
-  const lobbing = acting && weaponLayer(pigShot(core, soldier.pig.id)?.holding ?? null) === 'lob'
+  // THE ACTING PIG IS WATCHED IN MODE 4, on the row stamped last — the blade
+  // row from the turn's start, the thrown row once a thrown weapon is taken in
+  // hand (0x493BB0's own dispatch; `HAND_VIEW`, three/chase.ts). Holding the
+  // VIEW key is the TR cam, mode 0x12. **The fire button has nothing to do
+  // with either of them**, and a gun changes neither — 0x493BB0 skips it
+  // outright, so it is watched from whichever row it found.
   // A pig the JETPACK has — on the pack, or under the canopy it let go into —
   // is watched in mode 0x0A: the fire arm asks for it on the pig (0x47C857)
   // and the let-go asks for nothing else (lib/game/jetCamera.ts). So is the
@@ -209,8 +209,8 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
           // (lib/game/sights.ts `sighting`).
           acting && state.now.sighting
           ? 'throw'
-          : lobbing
-            ? 'lob'
+          : acting
+            ? HAND_VIEW[state.now.handRow]
             : 'chase'
   if (acting) state.lastView = view
   chase.follow(
