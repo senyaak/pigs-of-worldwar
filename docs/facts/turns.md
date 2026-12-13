@@ -193,6 +193,22 @@
   `objects/dead-pig-put-out.md`), so clearing KEEP's field before handover 30
   wins it. `Game.letIn`, lib/game/battle/arrival.ts, `DropIn.arrive`.
 
+- **One FIRE of the player's cuts every canopy in the air, on every side,
+  whichever side's turn it is.** At the opening drop (mode 1 START OF GAME)
+  and while a pig arrives at a turn's start (mode 4 START OF TURN) the press
+  walks the whole pig list with no test of side, so on MEDIX it cuts the
+  computer's two (0x490C14, 0x491154; `parachute/notes.md` § The player can
+  cut the canopy). On the computer's turn the player's word is read beside
+  the computer's and tested for the same fresh press (0x4902FC..0x490325,
+  0x490BFA..0x490C12, 0x49113A..0x491152), and no charge ever stands in its
+  way there (0x4902F0; `parachute/cut-inputs.md` § 1 and § 2). The computer
+  itself never cuts a canopy: its word in those modes is 0 or 0x2000, never
+  FIRE (0x4415D0..0x4415E5), so its pigs come down under theirs unless the
+  player presses. `DropIn.update`, `machineTurnVerb` in lib/game/controls.ts.
+  The cut answers the key the exe binds FIRE to by default, SPACE; which
+  action that key is in the remake's bindings is
+  senyaak/pigs-of-worldwar#697's.
+
 - `[gap]` **What else the walker does for an arrival is not built**: it puts
   the camera on the arriving pig (0x4973FE, camera mode 3 at 0x49740C) and
   plays the event sting (0x49741D..0x49742F, `speech/pigs.md`).
