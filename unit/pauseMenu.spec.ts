@@ -18,7 +18,9 @@ import {
   SPEECH_ON,
   VOLUME_MAX,
   VOLUME_STEP,
+  BarPass,
   barCells,
+  barPasses,
   clickLevel,
   newPause,
   pausePress
@@ -33,6 +35,7 @@ import {
   easeOver,
   orbitPoint
 } from '../src/lib/game/mapView'
+import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 import type { PauseState, PauseVerb } from '../src/lib/game/pauseMenu'
 
 /** Walk a list of presses in, and hand back what the last one answered. */
@@ -89,6 +92,16 @@ test('the bar is twenty cells, one per five', { tag: '@nodata' }, () => {
   // It never runs off its own track, whatever it is handed.
   expect(barCells(1000)).toBe(20)
   expect(barCells(-5)).toBe(0)
+})
+
+test('a bar draws its fill first and the track over it; the patch turns them round', { tag: '@nodata' }, () => {
+  // exe: frontend/escape-and-pause.md § The bar's two passes and their
+  // colours — the fill is drawn at 0x45AE57 and the full track over it at
+  // 0x45B0BF, the unlit rows' pair the same way (0x45B16C, 0x45B232): the
+  // shipped game covers its own level (docs/facts/exe-fixes.md).
+  expect(barPasses(SHIPPED_PATCHES)).toEqual([BarPass.Fill, BarPass.Track])
+  // [exe-fix] the patch `pauseBar`: the track first, the level red over it.
+  expect(barPasses({ ...SHIPPED_PATCHES, pauseBar: true })).toEqual([BarPass.Track, BarPass.Fill])
 })
 
 test('SPEECH is written, not flipped — and turning it off cuts the line', { tag: '@nodata' }, () => {

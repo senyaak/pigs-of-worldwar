@@ -82,9 +82,10 @@ export interface UiState {
    *   half-spoken line exactly where it was (audio/bank.ts);
    * - the DASHBOARD keeps drawing but stops moving (ui/hud.ts).
    *
-   * Single player only. Play's rule, and it is not a detail: "в мп вообще
-   * никаких остановок" — a lockstep battle cannot have one side stop the
-   * clock, so the day multiplayer lands this is gated on being alone.
+   * EVERY battle of one machine pauses, MULTI-PLAYER on it included: only
+   * the NETWORK game's pause button sets no mode and leaves the battle
+   * running under the panel (0x45BF43..0x45BF55,
+   * `frontend/network-pause.md`), and that game is not built here.
    */
   paused: boolean
   /** The menu's own state while it is up, and nothing while it is not. The

@@ -193,7 +193,7 @@ test('a computer pig walks to shoot, then fires', async () => {
   test.setTimeout(180_000)
   if (!haveGame()) test.skip(true, `no game install at ${GAME_DIR}`)
   // The walk's patch on (lib/game/walkPatch.ts).
-  const { engine, game, heard } = await battleOn({ walk: true })
+  const { engine, game, heard } = await battleOn({ walk: true, pauseBar: false })
 
   // Turn after turn until a computer pig decides to walk to shoot.
   let walkAt = -1
