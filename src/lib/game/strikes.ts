@@ -214,6 +214,12 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
     for (let i = standing.length - 1; i >= 0; i--) {
       const dummy = standing[i]
       if (!world.present(dummy.id)) continue
+      // …but never a piece the battle built, the boots: the exe's pass answers
+      // only the dummies' kinds 0x43, 0x44, 0x45 and 0x4B (0x476319..,
+      // `weapons/melee.md` § The training dummy gets the same test), and the
+      // boots are kind 1 (`damage/remains.md`, 0x48D070). The map's other
+      // scenery the blade strikes here is the remake's own.
+      if (dummy.built !== undefined) continue
       report.dummies.push({
         id: dummy.id,
         gap: strikeGap(blade, from, dummy),

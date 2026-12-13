@@ -71,12 +71,6 @@ export interface Pig {
   /** How many had already fallen when this one did, or -1 while it stands —
    *  the original's `pig+0x2C`. */
   fell: number
-  /** How many times it has gone down and COME BACK — the remake's own
-   *  (`[deliberate]`): the original keeps no such number, a death there being
-   *  only `fell` and the slot emptying. Counted by `regroup`, so only a
-   *  settled mission counts one, and a pig gone for good takes its count off
-   *  the roster with it. */
-  deaths: number
   /** Where it stands in its three lines — the turn's, the attack's, the
    *  death's: the slot's `+0x04..+0x06`, stepped on the roster during a battle
    *  and saved with it (lib/game/voiceRotations.ts). */
@@ -88,6 +82,24 @@ export const standing = (pig: Pig): boolean => pig.fell < 0
 
 /** How many of the eight are still up (`team+0x01`, recounted at 0x450930). */
 export const standingCount = (squad: Pig[]): number => squad.filter(standing).length
+
+/**
+ * How many of the five front slots the DEBRIEF counts fallen — `[exe]`
+ * `debrief/notes.md` § How many are FIELDED, 0x484879..0x484897: the win
+ * page walks slots 0..4 and counts every one that holds no pig, with no
+ * fielded gate. A pig that went down is such a slot (the writeback empties
+ * it, 0x497930), and so is a slot that was EMPTY to begin with, which is
+ * why this counts a missing slot as well as a fallen pig. That one count
+ * decides the SURVIVAL BONUS (`survivalBonus`, 0x4848F1) and who is gone
+ * for good on the page (0x4848A2).
+ */
+export function fallenCount(squad: readonly Pig[]): number {
+  let fallen = 0
+  for (let slot = 0; slot < FIELDED; slot++) {
+    if (slot >= squad.length || !standing(squad[slot])) fallen++
+  }
+  return fallen
+}
 
 /** Mark a pig down, in the order it happened. */
 export function fall(squad: Pig[], slot: number): void {
@@ -114,7 +126,6 @@ export function newSquad(names: string[], identities: number[]): Pig[] {
     missions: 0,
     score: 0,
     fell: -1,
-    deaths: 0,
     rotations: freshRotations()
   }))
 }
@@ -210,10 +221,7 @@ export function regroup(squad: Pig[], drafts: number, word = 'DRAFT'): Regrouped
     }
     if (pig.fell < holes - RETURNING) continue
     returned.push(slot)
-    // …and getting up is when the death is COUNTED (`deaths` on the pig):
-    // only a settled mission reaches here, so a replay counts nothing, and
-    // the ones that stay down are off the roster before anyone could ask.
-    out.push({ ...pig, fell: -1, deaths: pig.deaths + 1 })
+    out.push({ ...pig, fell: -1 })
   }
 
   // …and a draft fills every place that left, at the BACK.
@@ -226,7 +234,6 @@ export function regroup(squad: Pig[], drafts: number, word = 'DRAFT'): Regrouped
       missions: 0,
       score: 0,
       fell: -1,
-      deaths: 0,
       // `Recruit` starts it off `Pig::Init`, which zeroes the rotations too
       // (0x48273B, lib/game/voiceRotations.ts).
       rotations: freshRotations()
