@@ -85,7 +85,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [shadow.md](shadow.md) — the round spot under a pig, a pickup and a projectile: its size, its shrink, its pieces on the terrain, who casts none
 - [sky.md](sky.md) — the sky dome, its size, snow and rain
 - [space-and-scale.md](space-and-scale.md) — Y-down models, rotations, half-size models, height scale, +X facing, +y up
-- [sprites.md](sprites.md) — sprite TIMs are trimmed of their alignment padding
+- [sprites.md](sprites.md) — a sprite TIM is drawn whole, its alignment padding included
 - [terrain.md](terrain.md) — tile type bits, block placement, baked light, triangles, wall halves, the turn byte
 - [time.md](time.md) — the battle's step: 40 ms, 25 a second, one clock
 - [turns.md](turns.md) — the second pig opens, a kept turn counts no uses, the skip-turn ladder hands a passing computer pig crates, two sides fielded, who drops in and from how high, the off-field computer pigs who arrive later, one FIRE cuts every canopy on every side

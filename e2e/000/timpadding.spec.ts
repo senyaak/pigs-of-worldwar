@@ -1,10 +1,17 @@
-// PHASE 000 (formats) — which SHIPPED sprites carry alignment padding, by
-// name. The rule is `spritePadding` (lib/formats/tim.ts, unit-tested in
-// unit/timPadding.spec.ts); this pins what it measures over the real
-// archives, because the whole point of the rule is to hit exactly the
-// garbage columns and nothing else — a broadened rule would eat real art
-// silently, and a narrowed one would put the white hairlines back on the
-// world map and the clock.
+// PHASE 000 (formats) — a sprite TIM is handed to the screen WHOLE, its
+// ALIGNMENT PADDING included, as the PC exe draws it.
+//
+// A TIM stores its width in 16-bit units, so an image off the unit's grain
+// carries filler columns the artist never painted. The PC exe draws them:
+// the composer writes −1 into the 2D record's size and the library swaps the
+// sentinel for the page-fitted TIM's own padded width and UVs (exe 0x483B83 /
+// 0x483B9C, again at 0x482D86; dll 0x1000F1DA, du/dv from 0x10012737;
+// `library/notes.md` § the 2D record's size −1). Four world-map territory
+// masks and the ten clock digits ship with one full opaque filler column, and
+// that column is on the screen there — so the sprite loader keeps it here.
+//
+// The width each sprite must come out at is read off the TIM's own pixel
+// header below, not off the parser, so the spec asserts the file and the exe.
 
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -12,41 +19,74 @@ import { expect, test } from '@playwright/test'
 
 import { GAME_DIR } from '../launch'
 import { parseArchive } from '../../src/lib/formats/mad'
-import { parseTim, spritePadding } from '../../src/lib/formats/tim'
+import { loadTims } from '../../src/main/assets'
+import type { TimImage } from '../../src/main/assets'
 
-const paddingByEntry = (relPath: string): Map<string, number> => {
+const PMAP = 'Language/Tims/PigMap/PMAPTIMS.MAD'
+const DASH = 'Language/Tims/dashtims.mad'
+
+/**
+ * Every TIM entry's PADDED width, straight from its header (docs/formats.md):
+ * the CLUT block's length at +8 skips to the pixel block, whose u16 at +8 is
+ * the width in 16-bit units — four texels a unit at 4 bits, two at 8.
+ */
+const storedWidths = (relPath: string): Map<TimImage['name'], number> => {
   const data = readFileSync(path.join(GAME_DIR, relPath))
-  const out = new Map<string, number>()
+  const out = new Map<TimImage['name'], number>()
   for (const entry of parseArchive(data).entries) {
-    try {
-      const tim = parseTim(data.subarray(entry.offset, entry.offset + entry.size))
-      out.set(entry.name.toLowerCase(), spritePadding(tim))
-    } catch {
-      // not a TIM — not this rule's business
-    }
+    if (!/\.tim$/i.test(entry.name)) continue
+    const view = new DataView(data.buffer, data.byteOffset + entry.offset, entry.size)
+    const mode = view.getUint32(4, true) & 7
+    const pixels = 8 + view.getUint32(8, true)
+    const units = view.getUint16(pixels + 8, true)
+    out.set(entry.name.replace(/\.tim$/i, '').toLowerCase(), units * (mode === 0 ? 4 : 2))
   }
   return out
 }
 
-test('the world map trims exactly its four garbage columns', () => {
-  const pmap = paddingByEntry('Language/Tims/PigMap/PMAPTIMS.MAD')
-  const trimmed = [...pmap.entries()].filter(([, pad]) => pad > 0).map(([name]) => name).sort()
-  // The four striped masks play reported — one filler column each — and
-  // nothing else: the flag, the pole, the marker parts and the other
-  // twenty-one masks keep their width.
-  expect(trimmed).toEqual(['hog2.tim', 'sau3.tim', 'sau4.tim', 'trot2.tim'])
-  expect(pmap.get('sau4.tim')).toBe(1)
-  expect(pmap.get('fpole.tim')).toBe(0)
-  expect(pmap.get('flag.tim')).toBe(0)
+const byName = async (relPath: string): Promise<Map<TimImage['name'], TimImage>> =>
+  new Map((await loadTims(path.join(GAME_DIR, relPath))).map((image) => [image.name, image]))
+
+/** Whether every texel of the sprite's LAST column is drawn (alpha 255). */
+const lastColumnOpaque = (image: TimImage): boolean => {
+  for (let y = 0; y < image.height; y++) {
+    if (image.rgba[(y * image.width + image.width - 1) * 4 + 3] !== 255) return false
+  }
+  return true
+}
+
+for (const relPath of [PMAP, DASH]) {
+  test(`every sprite of ${path.basename(relPath)} keeps its padded width`, async () => {
+    const stored = storedWidths(relPath)
+    const loaded = await byName(relPath)
+    expect(loaded.size).toBe(stored.size)
+    for (const [name, width] of stored) {
+      // exe: library/notes.md, the −1 size sentinel — the library draws the
+      // TIM's padded width (dll 0x1000F1DA, 0x10012737), so no column is cut.
+      expect(loaded.get(name)?.width, name).toBe(width)
+    }
+  })
+}
+
+test("the world map's four striped masks keep their filler column", async () => {
+  const loaded = await byName(PMAP)
+  for (const name of ['hog2', 'sau3', 'sau4', 'trot2']) {
+    const image = loaded.get(name)
+    if (!image) throw new Error(`no ${name} in PMAPTIMS.MAD`)
+    // exe: library/notes.md, the −1 size sentinel (0x483B83) — the full opaque
+    // filler column these four ship with is drawn, a hairline on the map.
+    expect(lastColumnOpaque(image), name).toBe(true)
+  }
 })
 
-test('the dashboard trims every clock digit and touches nothing else', () => {
-  const dash = paddingByEntry('Language/Tims/dashtims.mad')
-  const trimmed = [...dash.entries()].filter(([, pad]) => pad > 0).map(([name]) => name).sort()
-  // All ten digits ship 24 wide with a solid white filler column — the
-  // hairline on every digit of the clock — and the pause icons' own dark
-  // rims stay: `pause5`'s right edge is art an earlier rule wrongly ate.
-  expect(trimmed).toEqual(Array.from({ length: 10 }, (_, i) => `timer${i}.tim`))
-  expect(dash.get('timer0.tim')).toBe(1)
-  expect(dash.get('pause5.tim')).toBe(0)
+test('every clock digit is drawn 24 wide, its filler column included', async () => {
+  const loaded = await byName(DASH)
+  for (let digit = 0; digit <= 9; digit++) {
+    const image = loaded.get(`timer${digit}`)
+    if (!image) throw new Error(`no timer${digit} in dashtims.mad`)
+    // exe: library/notes.md, the −1 size sentinel — the ten digits ship 24
+    // wide with a solid filler column, and the PC draws all 24.
+    expect(image.width, `timer${digit}`).toBe(24)
+    expect(lastColumnOpaque(image), `timer${digit}`).toBe(true)
+  }
 })

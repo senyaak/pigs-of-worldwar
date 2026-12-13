@@ -116,7 +116,7 @@ const scene = (training = false): Scene => {
   const home = createWalkHome({
     pigs: () => pigs,
     query,
-    obstacles: NO_OBSTACLES,
+    obstacles: { ...NO_OBSTACLES, live: () => [] },
     training,
     riding: () => false,
     tumbles: {
