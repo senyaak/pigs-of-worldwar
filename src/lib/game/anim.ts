@@ -35,6 +35,10 @@ export interface WornClip {
   revision: number
   /** Seconds left of a committed clip; 0 when nothing is committed. */
   left: number
+  /** How many passes a looping clip is asked for before the standing state
+   * picks again — `SetAnim`'s repeat count, `[pig+0x364]`
+   * (lib/game/idleCycle.ts). 1 unless asked otherwise. */
+  passes: number
   /**
    * Seconds since it STARTED, and the reason this state is enough to pose a
    * pig with: the cursor was the mixer's, so the pose only existed once
@@ -52,7 +56,7 @@ export interface WornOverlay {
   phase: number
 }
 
-const NOTHING: WornClip = { index: null, once: false, revision: 0, left: 0, elapsed: 0 }
+const NOTHING: WornClip = { index: null, once: false, revision: 0, left: 0, elapsed: 0, passes: 1 }
 const NO_OVERLAY: WornOverlay = { index: -1, phase: 0 }
 
 export interface Anim {
@@ -60,8 +64,9 @@ export interface Anim {
    * free; asking for a different one CANCELS a committed clip. */
   setClip(pig: Pig, index: number | null): void
   /** Start a looping clip over from its first frame — the one already on
-   * included, which `setClip` leaves running. */
-  replay(pig: Pig, index: number): void
+   * included, which `setClip` leaves running — for `passes` passes before the
+   * standing state picks again (1 when not given). */
+  replay(pig: Pig, index: number, passes?: number): void
   /** Commit to a clip played through once, holding its last frame. */
   playOnce(pig: Pig, index: number, fromPhase?: number): void
   /** This frame the pig's cursor stands still: the next `update` leaves it
@@ -94,11 +99,11 @@ export function createAnim(clips: ClipTiming[]): Anim {
   const paced = new Map<Pig, number>()
   let revision = 0
 
-  const start = (pig: Pig, index: number | null, once: boolean, fromPhase = 0): void => {
+  const start = (pig: Pig, index: number | null, once: boolean, fromPhase = 0, passes = 1): void => {
     revision++
     const whole = once && index !== null ? clipSeconds(clips[index]) : 0
     const elapsed = (whole * fromPhase) / PHASE_UNITS
-    worn.set(pig, { index, once, revision, left: whole - elapsed, elapsed })
+    worn.set(pig, { index, once, revision, left: whole - elapsed, elapsed, passes })
   }
 
   return {
@@ -110,8 +115,8 @@ export function createAnim(clips: ClipTiming[]): Anim {
       if (now && now.index === index && !now.once) return
       start(pig, index, false)
     },
-    replay(pig, index) {
-      start(pig, index, false)
+    replay(pig, index, passes) {
+      start(pig, index, false, 0, passes)
     },
     playOnce(pig, index, fromPhase) {
       start(pig, index, true, fromPhase)

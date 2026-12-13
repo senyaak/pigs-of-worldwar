@@ -240,7 +240,7 @@ const bench = (players: number, roll: () => number): Bench => {
     state: createState(game, terrain(() => 0), computer),
     poison: { poisoned: () => false },
     indoors: { inside: () => null },
-    anim: { playOnce: () => undefined },
+    anim: { playOnce: () => undefined, replay: () => undefined },
     attack: { charging: () => false },
     scenery: { medalCommands: () => [], remaining: () => [] },
     scoreboard: { killed: () => undefined, hurt: () => undefined }

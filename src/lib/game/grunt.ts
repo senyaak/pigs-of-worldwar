@@ -61,7 +61,8 @@ import { boardArm } from './boardArm'
 import { OUT_MASK, leaveArm } from './leaveArm'
 import { bearingTo, leaveWalk } from './leaveWalk'
 import { AGAIN_MASK, targetWalk } from './targetArm'
-import { crateWalk } from './crateWalk'
+import { CRATE_THERE_MASK, crateWalk } from './crateWalk'
+import { copySlots, gainedSkill } from './crateGain'
 import { chargeGoal, chargeStep } from './chargeArm'
 import { JET_PITCH, LANDED_MASK, freshJetMemory, jetStep, keysOf } from './jetpackArm'
 import type { JetAsk, JetMemory } from './jetpackArm'
@@ -199,9 +200,14 @@ export function createGruntBrain(): Brain {
   /** …and the decision after it is the call the walk answered "there" on,
    * which a blow strikes on without facing first (0x444EF9). */
   let arrived = false
-  /** A crate's arm has been there this turn: the thinks after it list every
-   * kind but the crates (the mask 0xFFBF, 0x445481). */
-  let cratesOff = false
+  /** The slots as kind 0x40's arm copied them on its first call (0x449D90 at
+   * 0x4453D8; lib/game/crateGain.ts), or null before it: the plan entry's
+   * own, as the record's flag 8 that marks the first call is (0x4453D1). */
+  let crateCopy: ReturnType<typeof copySlots> | null = null
+  /** `[ai+0x4E4]`, the skill just picked up, which the scorer prices: written
+   * by the crate's arm on arriving (0x445478), zeroed only by a fresh reset
+   * (0x444552) — the turn's first think, or a re-think with no target. */
+  let picked: ReturnType<typeof gainedSkill> = null
   /** **The side has been handed a crate** this turn: the brain's
    * `[ai+0x4E0]`, which the exe's crate code sets (0x4653F8, 0x4659F7). Set
    * in `decide` when a crate is gone from what the brain saw the decision
@@ -451,8 +457,7 @@ export function createGruntBrain(): Brain {
 
       /** A think's list on the target with `mask` (lib/game/plan.ts): every
        * think is the turn's first or a re-think (`[ai+0x4FC]`,
-       * lib/game/walkMemory.ts). The crates are left out after a crate's arm
-       * has been there (0xFFBF, 0x445481). */
+       * lib/game/walkMemory.ts). */
       const listOn = (mask: number): Plan | null => {
         rethinks = rethought(rethinks, me)
         // The reset 0x444380 inside it clears the late drop's latch
@@ -473,8 +478,8 @@ export function createGruntBrain(): Brain {
           world,
           me: self,
           target: chosen,
-          mask: cratesOff ? mask & ~Kind.Crate : mask,
-          picked: null,
+          mask,
+          picked,
           cratesCounted,
           aside: asideOf(memory, self.side),
           flown,
@@ -546,8 +551,8 @@ export function createGruntBrain(): Brain {
        * turn's first think does (0x4444AA → 0x4444B8..0x444588) — the enemy
        * list built again from the pigs as they now are, the set-aside pig
        * cleared, the re-think count started again where the pig stands, the
-       * shot's walk flag, the crate handed, the crates priced and the
-       * run-outs cleared — and the lister's picker 0x448F70(pig, 0) takes the
+       * shot's walk flag, the crate handed, the skill just picked up
+       * (0x444552), the crates priced and the run-outs cleared — and the lister's picker 0x448F70(pig, 0) takes the
        * target before anything is listed (0x441A62..0x441A70). With no one to
        * pick the lister answers 0 and the re-think reads its target's state
        * through 0, where the exe faults (0x44477C, #822); the brain ends the
@@ -560,6 +565,7 @@ export function createGruntBrain(): Brain {
         shotWalked = false
         scriptPoint = false
         handed = false
+        picked = null
         cratesCounted = 0
         exhausted = 0
         jetTook = false
@@ -629,6 +635,7 @@ export function createGruntBrain(): Brain {
         laid = false
         shotWalkOut = false
         triedAgain = false
+        crateCopy = null
       }
 
       // **THE LATE DROP** (`ai/late-drop.md` § The gate, 0x44165C..0x4416CB),
@@ -652,20 +659,6 @@ export function createGruntBrain(): Brain {
         freshEntry()
         return say('late', { kind: 'watch' })
       }
-
-      // **AT THE CRATE** — kind 0x40's arm (lib/game/crateWalk.ts): its walk
-      // done, it is there, and it takes a new target off the picker
-      // (0x448F70(pig, 0), 0x44544B) and thinks again with every kind but the
-      // crates (0xFFBF, 0x445481).
-      const crateThere = (): void => {
-        chosen = pickOff(enemies, false)
-        // `[pig+0x7C]` = 1 and `[pig+0x80]` the new target (0x445454,
-        // 0x445464; lib/game/walkMemory.ts).
-        memory.dealt.set(me.id, chosen === null ? null : chosen.id)
-        cratesOff = true
-        plan = null
-      }
-      if (plan !== null && planEntry(plan).deed.kind === Kind.Crate && armWalked) crateThere()
 
       if (plan === null && !spent) {
         // **THE THINK** (0x441860): the list-and-sort with the full mask
@@ -779,14 +772,30 @@ export function createGruntBrain(): Brain {
       }
 
       // **A CRATE, kind 0x40** (lib/game/crateWalk.ts): the walk to it with
-      // radius 20 (0x445434), the pickup on the way (lib/game/scenery.ts), and
-      // its "there" above. With the side already handed a crate it is there
-      // without walking (`[ai+0x4E0]`, 0x4453DD). No path is −2.
+      // radius 20 (0x445434) and the pickup on the way (lib/game/scenery.ts).
+      // With the side already handed a crate it is there without walking
+      // (`[ai+0x4E0]`, 0x4453DD); past its walk the walk answers "there" at
+      // once (`[ai+0x43C]` below 0). No path is −2.
       if (entry.deed.kind === Kind.Crate) {
         const crate = entry.deed.crate
         if (crate === null) throw new Error('a crate plan names no crate')
-        if (handed) {
-          crateThere()
+        // The first call copies the slots (0x449D90 at 0x4453D8).
+        if (crateCopy === null) crateCopy = copySlots(me.carrying)
+        if (handed || armWalked) {
+          // **AT THE CRATE**: a new target off the picker 0x448F70(pig, 0)
+          // (0x44544B); `[pig+0x7C]` = 1 and `[pig+0x80]` that target
+          // (0x445454, 0x445464; lib/game/walkMemory.ts); the shot's walk
+          // flag `[ai+0x47C]` cleared, so a shot after it may walk again
+          // (0x44546C); the skill the slots gained since the copy,
+          // `[ai+0x4E4]` (0x449DE0 at 0x445473..0x445478), which this
+          // re-think already prices; and the re-think with every kind but
+          // the crates, 0xFFBF, its answer the arm's (0x445481..0x445489).
+          chosen = pickOff(enemies, false)
+          memory.dealt.set(me.id, chosen === null ? null : chosen.id)
+          shotWalked = false
+          picked = gainedSkill(crateCopy, me.carrying)
+          plan = armAnswer(rethink(CRATE_THERE_MASK))
+          freshEntry()
           return say('crate-there', { kind: 'watch' })
         }
         armWalked = true
@@ -1022,7 +1031,10 @@ export function createGruntBrain(): Brain {
           return say('jet-down', { kind: 'watch' })
         }
         // Down with the hand changed: a re-think with 0xC3 on the target. The
-        // skill just picked up it writes, `[ai+0x4E4]` (0x446B16), is #656's.
+        // skill just picked up it writes first, `[ai+0x4E4]` (0x446B16), is
+        // not: 0x449DE0 compares against the crate arm's last copy,
+        // `[ai+0x49C]`, which no reading follows outside a crate plan
+        // (docs/facts/computer-jetpack.md).
         plan = armAnswer(rethink(LANDED_MASK))
         freshEntry()
         return say('jet-rethink', { kind: 'watch' })
@@ -1428,7 +1440,8 @@ export function createGruntBrain(): Brain {
       thrown = null
       armWalked = false
       arrived = false
-      cratesOff = false
+      crateCopy = null
+      picked = null
       handed = false
       lastCrates = null
       shotWalked = false
