@@ -35,7 +35,7 @@ import {
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import { walkSpeed } from '../src/lib/game/movement'
 import { GRUNT_WALK_GRANT } from '../src/lib/game/walkGrant'
-import { NO_OBSTACLES } from '../src/lib/game/obstacles'
+import { NO_OBSTACLES, ObstacleField } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
 import { GRID_STEP, SIDE } from '../src/lib/game/pathgrid'
 import { seeded } from '../src/lib/game/random'
@@ -85,6 +85,13 @@ const pigAt = (x: number, z: number, id = 1): Pig =>
 
 const flat = (): TerrainQuery => terrain(() => 0)
 
+/** What the walk home is handed of the map's objects: the walking world, and the boxes
+ * still in it that the search's probe meets (lib/game/homeProbe.ts). */
+type Field = Obstruction & Pick<ObstacleField, 'live'>
+
+/** A map with no objects on it. */
+const OPEN: Field = { ...NO_OBSTACLES, live: () => [] }
+
 /** Terrain whose tiles are told apart by column. */
 const columns = (type: (col: number) => number, shape: (x: number, z: number) => number = () => 0): TerrainQuery =>
   terrain(shape, (x) => ({ type: type(tileOf(x)) }))
@@ -122,7 +129,7 @@ const thrown = (
   const home = createWalkHome({
     pigs: () => pigs,
     query,
-    obstacles: NO_OBSTACLES,
+    obstacles: OPEN,
     training,
     riding: () => false,
     tumbles,
@@ -168,11 +175,11 @@ const rig = (
   query: TerrainQuery,
   pigs: Pig[],
   {
-    obstacles = NO_OBSTACLES,
+    obstacles = OPEN,
     training = false,
     water = false,
     mad = false
-  }: { obstacles?: Obstruction; training?: boolean; water?: boolean; mad?: boolean } = {}
+  }: { obstacles?: Field; training?: boolean; water?: boolean; mad?: boolean } = {}
 ): Rig => {
   const worn = new Map<number, number>()
   const adopted: LocomotionState[] = []
@@ -441,6 +448,69 @@ test('a refused tile lets the ray go on', { tag: '@nodata' }, () => {
   // exe: water/notes.md, 0x473007..0x473031 — only success ends the ray.
   const refused = (x: number): boolean => tileOf(x) !== 8
   expect(homeFrom(flat(), -13000, 0, refused, false)).toEqual({ x: centreOf(9), z: centreOf(tileOf(0)) })
+})
+
+/** A rock standing on flat ground at (x, z), its box 100 across and deep and 200 tall:
+ * a .POG record with only the fields collision reads (formats/pog.ts). */
+const rockAt = (x: number, z: number): ObstacleField =>
+  new ObstacleField([
+    {
+      name: 'ROCK',
+      id: 1,
+      type: 0,
+      x,
+      y: 100,
+      z,
+      yaw: Math.PI / 2,
+      pitch: 0,
+      roll: 0,
+      shape: 0,
+      box: { x: 100, y: 200, z: 100 },
+      flags: 0x13f,
+      contents: null,
+      fields: new Int16Array(31)
+    }
+  ])
+
+test('#646 R1 a rock in the probe’s box refuses the tile, though the pig’s own body misses it', { tag: '@nodata' }, () => {
+  const pig = pigAt(-13000, ROW)
+  // 170 east of column 8's centre: its face 120 from the centre, inside the probe's 128
+  // and outside the walking pig's own side (85).
+  const { home, frames } = rig(flat(), [pig], { obstacles: rockAt(centreOf(8) + 170, ROW) })
+  frames(300)
+  // exe: terrain/boundary.md, 0x472FA6..0x472FFA — the probe 256 across refuses (8, row),
+  // so ray 2 goes on (0x47300E -> 0x473039) to (9, row) at 3² = 9, and ray 1's
+  // (8, row + 2) at 2² + 2² = 8 wins (0x47322D..0x473244): it walks home on the diagonal,
+  // and is out on the first step inside (0x46E0CB), short of that tile's centre.
+  expect(home.walking(pig)).toBe(false)
+  expect(pig.position.x).toBeGreaterThan(-WORLD_LIMIT)
+  expect(pig.position.z).toBeGreaterThan(ROW + 512)
+  expect(pig.position.z).toBeLessThan(centreOf(tileOf(ROW) + 2))
+})
+
+test('#646 R1 another pig in the probe’s box refuses the tile too', { tag: '@nodata' }, () => {
+  const pig = pigAt(-13000, ROW)
+  // 200 east of column 8's centre, its side 115 from it: in the probe, and further than
+  // two walking pigs' sides (170).
+  const there = pigAt(centreOf(8) + 200, ROW, 2)
+  const { home, frames } = rig(flat(), [pig, there])
+  frames(300)
+  // exe: movement/walk-off.md, 0x478B80 — another pig in the box is an answer of 0.
+  expect(home.walking(pig)).toBe(false)
+  expect(pig.position.x).toBeGreaterThan(-WORLD_LIMIT)
+  expect(pig.position.z).toBeGreaterThan(ROW + 512)
+})
+
+test('#646 R2 a rock clear of the probe leaves the tile its candidate', { tag: '@nodata' }, () => {
+  const pig = pigAt(-13000, ROW)
+  // 200 east of column 8's centre, its face 150 from it: past the probe's 128.
+  const { home, frames } = rig(flat(), [pig], { obstacles: rockAt(centreOf(8) + 200, ROW) })
+  frames(300)
+  // exe: terrain/boundary.md, 0x47300C — accepted, (8, row) is ray 2's at 2² = 4, the
+  // nearest: straight home along the row.
+  expect(home.walking(pig)).toBe(false)
+  expect(pig.position.x).toBeGreaterThan(-WORLD_LIMIT)
+  expect(pig.position.z).toBeCloseTo(ROW, 6)
 })
 
 test('the nearest wins, and the lower ray a tie', { tag: '@nodata' }, () => {
@@ -768,8 +838,9 @@ test('no ray finding a tile: it dies on the spot', { tag: '@nodata' }, () => {
 test('no ray finding a tile kills on the training ground too', { tag: '@nodata' }, () => {
   const pig = pigAt(-13000, 300)
   // On the training ground a wall is a candidate (0x472F40), so nothing is found only
-  // where the search refuses every tile it reaches.
-  const obstacles: Obstruction = { ...NO_OBSTACLES, blocks: () => true }
+  // where the probe refuses every tile it reaches: one box over all of them.
+  const slab = { id: 1, x: -12000, z: 0, top: -400, bottom: 0, halfX: 9000, halfZ: 9000, turn: 0, sloped: false }
+  const obstacles: Field = { ...NO_OBSTACLES, live: () => [slab] }
   const { frames, heard } = rig(flat(), [pig], { obstacles, training: true })
   frames(51)
   // exe: terrain/boundary.md, 0x4730D5..0x47320F asks nothing of `[0x5207A8]`.
@@ -820,7 +891,7 @@ test('on the training ground past 15871 it is put on the line, alive, flying on'
   const home = createWalkHome({
     pigs: () => pigs,
     query,
-    obstacles: NO_OBSTACLES,
+    obstacles: OPEN,
     training: true,
     riding: () => false,
     tumbles,
@@ -1029,7 +1100,7 @@ test('R1 the second death is tallied again, and the body comes apart', { tag: '@
   const home = createWalkHome({
     pigs: everyone,
     query,
-    obstacles: NO_OBSTACLES,
+    obstacles: OPEN,
     training: false,
     riding: () => false,
     tumbles: { has: () => false, aloft: () => false, adopt: () => {}, flight: () => undefined, drop: () => {} },
@@ -1059,9 +1130,10 @@ test('an object is sidestepped on the way home', { tag: '@nodata' }, () => {
   const pig = pigAt(-13000, ROW)
   pig.heading = Math.PI / 2
   // A prop on the straight line home, with open ground either side of it.
-  const obstacles: Obstruction = {
+  const obstacles: Field = {
     ...NO_OBSTACLES,
-    blocks: (x, z) => Math.hypot(x + 12700, z - ROW) < 100
+    blocks: (x, z) => Math.hypot(x + 12700, z - ROW) < 100,
+    live: () => []
   }
   const { home, frames, steps } = rig(flat(), [pig], { obstacles })
   let from = { ...pig.position }
@@ -1082,9 +1154,10 @@ test('an object is sidestepped on the way home', { tag: '@nodata' }, () => {
 
 /** A dead end across the only way home: a prop ahead and a wall of them either side, so
  * it can neither step up nor sidestep, and it looks again and never gets through. */
-const DEAD_END: Obstruction = {
+const DEAD_END: Field = {
   ...NO_OBSTACLES,
-  blocks: (x, z) => (x > -12900 && x < -12700) || (x > -13100 && Math.abs(z - ROW) > 5)
+  blocks: (x, z) => (x > -12900 && x < -12700) || (x > -13100 && Math.abs(z - ROW) > 5),
+  live: () => []
 }
 
 test('still out after 500 frames it dies where it stands, walk or no walk', { tag: '@nodata' }, () => {
