@@ -89,6 +89,24 @@ export const standing = (pig: Pig): boolean => pig.fell < 0
 /** How many of the eight are still up (`team+0x01`, recounted at 0x450930). */
 export const standingCount = (squad: Pig[]): number => squad.filter(standing).length
 
+/**
+ * How many of the five front slots the DEBRIEF counts fallen — `[exe]`
+ * `debrief/notes.md` § How many are FIELDED, 0x484879..0x484897: the win
+ * page walks slots 0..4 and counts every one that holds no pig, with no
+ * fielded gate. A pig that went down is such a slot (the writeback empties
+ * it, 0x497930), and so is a slot that was EMPTY to begin with, which is
+ * why this counts a missing slot as well as a fallen pig. That one count
+ * decides the SURVIVAL BONUS (`survivalBonus`, 0x4848F1) and who is gone
+ * for good on the page (0x4848A2).
+ */
+export function fallenCount(squad: readonly Pig[]): number {
+  let fallen = 0
+  for (let slot = 0; slot < FIELDED; slot++) {
+    if (slot >= squad.length || !standing(squad[slot])) fallen++
+  }
+  return fallen
+}
+
 /** Mark a pig down, in the order it happened. */
 export function fall(squad: Pig[], slot: number): void {
   const pig = squad[slot]

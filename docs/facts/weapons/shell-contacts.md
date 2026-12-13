@@ -35,7 +35,9 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   seated on the ground (`weapons/laid-charge-rest.md`, 0x437FA5); the round's
   body is the null point (0x432243), which meets it inside the box or on a
   face (`movement/collision-box.md` § Box and point, 0x403ED0). The rocket and
-  every other kind but the flames and the droplets pass on.
+  every other kind but the flames, the droplets and the two missiles pass on;
+  a guided or homing missile goes off on the mine by its own a2 test
+  (0x438481), and the mine stays ([guided-missile.md](guided-missile.md)).
 - `[exe]` **Each projectile touches with its own kind's collider.** Every
   projectile is born with a box of side 35, and its constructor at once gives
   it its kind's own collider instead (`weapons/fire/collider-by-kind.md`, the

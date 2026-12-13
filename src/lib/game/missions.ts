@@ -14,6 +14,8 @@
 // `lib/game/sky.ts` keys the same maps by NAME; this module is the only place
 // that knows their ids, and it is the only place that knows the campaign at all.
 
+import { TRAINING_MAP } from './tutorial'
+
 /**
  * All 59 maps, in the exe's own id order — the pointer table at 0x4D1990.
  *
@@ -103,6 +105,16 @@ export function missionNameIndex(name: string): number {
 export function fieldedAt(position: number): number {
   return position === 0 ? 1 : position === 1 ? 3 : 5
 }
+
+/**
+ * Whether a mission at this position ends on the DEBRIEF — `[exe]` every
+ * one but the training ground's. The level runner compares the map id with
+ * 10, CAMP, before it reaches the debrief call and jumps past it
+ * (0x47E61F, `debrief/notes.md` § Position 0): won or aborted, boot camp
+ * goes on to the squad screen without the page, and a win there runs
+ * `EndOfMission` with no award, so it is worth nothing (0x47E69A..0x47E6B1).
+ */
+export const showsDebrief = (position: number): boolean => CAMPAIGN[position] !== mapId(TRAINING_MAP)
 
 /**
  * How many bonus points a position's level HAS — the 26-entry table at
