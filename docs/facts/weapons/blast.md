@@ -32,13 +32,17 @@
   throwaway count over the files, and no generated mine is an anti-personnel one
   ([../generated-level.md](../generated-level.md)), so every anti-personnel tile a
   player meets is one a 36 planted.
-- `[exe]` `[play]` **A blast's throw doubles its vertical.** The force vector's y is
-  doubled unless a body bit that nothing sets is up (`weapons/fire/phantom-sweep.md`,
-  0x40A500), so a blast always tosses up. The remake had left the term out, letting the
-  45° pitch answer it. Play, asked whether the throw now reads too short, 2026-11-28:
-  "пока идём по екзе" — follow the exe for now, and judge the feel in play later
-  (senyaak/pigs-disasm#31). The remake does not double it (`lib/game/blast.ts`): open,
-  #223.
+- `[exe]` **A blast throws a pig up at twice its push, whatever the bearing.** The push
+  is M = F(1 − 3d/4R) (above); across, it runs along the bearing from the burst to the
+  body's centre, M times that unit line; up, it is a flat 2M, the direction's own
+  vertical replaced, not doubled — unless a body bit that nothing sets is up
+  (`weapons/fire/blast-push-projectile.md` § The push, 0x40A500, 0x40A82A). So a pig
+  beside the burst, under it or straight above it is thrown up alike, never down, and a
+  burst on the body's centre throws it straight up. The same routine pushes a
+  projectile. `blastPush` in `lib/game/blastPush.ts`, `blastThrow` in
+  `lib/game/blast.ts`; `unit/blast.spec.ts` and the benches pin it. It replaces the
+  remake's stand-in, the 45° knock past the pig's footprint and straight up or down
+  inside it (#223).
 - `[exe]` **A contact round goes off on a body it touches**, unless that body is a
   projectile or an effect (`weapons/cluster.md`, 0x438462). It touches a pig with its
   own kind's collider, a box of 64 × 128 × 64 for the bazooka's rocket and the mortar's

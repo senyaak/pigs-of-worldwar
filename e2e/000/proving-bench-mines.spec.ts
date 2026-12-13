@@ -12,7 +12,10 @@
 //   one past it.
 // - **The throw of the dummy**: row +0x08 over a pig's mass of 30, falling off from
 //   the burst itself with no core (weapons/fire/phantom-sweep.md, 0x40A500;
-//   `throwAt`), as a speed in exe units a frame. The mine destructors read the row by
+//   `throwAt`), as a speed in exe units a frame: up a flat twice that whatever the
+//   bearing, across that along the bearing from the burst
+//   (weapons/fire/blast-push-projectile.md, 0x40A82A; `expectThrow`). The mine
+//   destructors read the row by
 //   the projectile's kind (0x433CF4, 0x433D3F: +0x04, +0x08, +0x0C), so it is the row
 //   of what went off.
 //
@@ -74,6 +77,30 @@ const CLEAR_OF_TNT = 3000
 const throwAt = (force: number, radius: number, d: number): number =>
   (force / 30) * (1 - (3 * d) / (4 * radius))
 
+/** One throw of a dummy as the bus says it: its climb and its run, in exe units a
+ * frame. */
+interface Throw {
+  up: number
+  across: number
+}
+
+/** Where the burst that threw a dummy stood against the body's centre: the distance,
+ * and the flat part of it. */
+interface FromBurst {
+  d: number
+  flat: number
+}
+
+/** The throw is the exe's for a blast of `force` and `radius` from where it burst: up a
+ * flat twice `throwAt` whatever the bearing, across `throwAt` along the bearing.
+ * exe: weapons/fire/blast-push-projectile.md, 0x40A500, 0x40A82A..0x40A83A. */
+function expectThrow(thrown: Throw | undefined, from: FromBurst | undefined, force: number, radius: number): void {
+  if (thrown === undefined || from === undefined) throw new Error('no throw to measure')
+  const strength = throwAt(force, radius, from.d)
+  expect(thrown.up).toBeCloseTo(2 * strength, 3)
+  expect(thrown.across).toBeCloseTo(from.d === 0 ? 0 : (strength * from.flat) / from.d, 3)
+}
+
 /** A skill, as a pig holds it. */
 type Skill = NonNullable<Pig['holding']>
 type Kind = BattleEvent['kind']
@@ -81,11 +108,11 @@ type Kind = BattleEvent['kind']
 /** What a dummy went through. */
 interface Struck {
   /** For each throw, how far the burst was from the body's centre as it was thrown. */
-  from: number[]
+  from: FromBurst[]
   /** Each blow's points off it, in order. */
   damage: number[]
-  /** The speed of each throw, in exe units a frame. */
-  throws: number[]
+  /** Each throw: its climb and its run, in exe units a frame. */
+  throws: Throw[]
   health: number
 }
 
@@ -114,14 +141,17 @@ function framesFrom(bench: Bench, kind: Kind, what: string): number {
 
 /** For each throw of this dummy, how far the burst before it was from the body's
  * centre as it was thrown. */
-function throwsFrom(heard: Bench['heard'], dummy: Pig): number[] {
-  const from: number[] = []
+function throwsFrom(heard: Bench['heard'], dummy: Pig): FromBurst[] {
+  const from: FromBurst[] = []
   let last: Point | null = null
   for (const event of heard) {
     if (event.kind === 'blasted') last = event.at
     if (event.kind !== 'flung' || event.pig !== dummy.id || last === null) continue
     const centre = originY(event.at.y, dummy.body)
-    from.push(Math.hypot(event.at.x - last.x, centre - last.y, event.at.z - last.z))
+    from.push({
+      d: Math.hypot(event.at.x - last.x, centre - last.y, event.at.z - last.z),
+      flat: Math.hypot(event.at.x - last.x, event.at.z - last.z)
+    })
   }
   return from
 }
@@ -134,7 +164,7 @@ function reportOn({ heard }: Bench, dummy: Pig): Struck {
       event.kind === 'damaged' && event.pig === dummy.id && event.blow === true ? [event.amount] : []
     ),
     throws: heard.flatMap((event) =>
-      event.kind === 'flung' && event.pig === dummy.id ? [Math.hypot(event.vx, event.vy, event.vz) / fromExeSpeed(1)] : []
+      event.kind === 'flung' && event.pig === dummy.id ? [{ up: -event.vy / fromExeSpeed(1), across: Math.hypot(event.vx, event.vz) / fromExeSpeed(1) }] : []
     ),
     health: dummy.health
   }
@@ -234,8 +264,8 @@ test('35 MINE refused: clicks in 25 frames, blows 25 frames after the turn, 20 p
   // 0x40A500: 1 - 3d/4R with R 1024 (`throwAt`), so 117.3 from the 133.5 to the body's
   // centre, short of the whole 3900 / 30.
   expect(line.target.throws).toHaveLength(1)
-  expect(line.target.throws[0]).toBeCloseTo(throwAt(3900, 1024, line.target.from[0]), 3)
-  expect(line.target.throws[0]).toBeLessThan(3900 / 30 - 5)
+  expectThrow(line.target.throws[0], line.target.from[0], 3900, 1024)
+  expect(line.target.throws[0].up / 2).toBeLessThan(3900 / 30 - 5)
 
   // DIFFERS, #212: the remake's divisor is 1024 + 85 - 512, and it rounds. exe:
   // weapons/fire/blast-range-and-rim.md, 0x48CC46, 0x405710: a pig's term is 147, so
@@ -244,7 +274,7 @@ test('35 MINE refused: clicks in 25 frames, blows 25 frames after the turn, 20 p
   // exe: weapons/fire/phantom-sweep.md, 0x40A500: the same falloff from the burst,
   // about 24.5 at this distance.
   expect(line.inside.throws).toHaveLength(1)
-  expect(line.inside.throws[0]).toBeCloseTo(throwAt(3900, 1024, line.inside.from[0]), 3)
+  expectThrow(line.inside.throws[0], line.inside.from[0], 3900, 1024)
   // The remake's rim. exe: weapons/fire/phantom-sweep.md, 0x409EF0: a sphere of the row's
   // radius; weapons/fire/blast-range-and-rim.md, 0x405710: a pig is 85 across its axes.
   expect(line.outside.damage).toEqual([])
@@ -264,7 +294,7 @@ test('35 MINE trodden: it plants at the turn end, and a foot on its tile sets of
   // exe: weapons/mines.md, 0x4C2678: row 40's force 3900; weapons/fire/phantom-sweep.md,
   // 0x40A500: 117.3 from the 133.5 to the body's centre.
   expect(line.target.throws).toHaveLength(1)
-  expect(line.target.throws[0]).toBeCloseTo(throwAt(3900, 1024, line.target.from[0]), 3)
+  expectThrow(line.target.throws[0], line.target.from[0], 3900, 1024)
 
   // DIFFERS, #212: as the refused one. exe: weapons/fire/blast-range-and-rim.md,
   // 0x48CC46: 6 at this distance.
@@ -288,7 +318,7 @@ test('36 ANTI-PERSONNEL refused: the same clicks, 25 points where a trodden tile
   // exe: weapons/mines.md, 0x4C2650: row 39's force 3900, as row 38's;
   // weapons/fire/phantom-sweep.md, 0x40A500: 117.3 from the 133.5 to the body's centre.
   expect(line.target.throws).toHaveLength(1)
-  expect(line.target.throws[0]).toBeCloseTo(throwAt(3900, 1024, line.target.from[0]), 3)
+  expectThrow(line.target.throws[0], line.target.from[0], 3900, 1024)
 
   // DIFFERS, #212: the remake's divisor is 1024 + 85 - 512, and it rounds. exe:
   // weapons/fire/blast-range-and-rim.md, 0x48CC46: 659, cut, so 8 at this distance.
@@ -311,8 +341,8 @@ test('36 ANTI-PERSONNEL trodden: its own flavour of tile, 20 points, and a softe
   // so 78.2 from the 133.5 to the body's centre (weapons/fire/phantom-sweep.md,
   // 0x40A500): two-thirds of the plain tile's 117.3.
   expect(line.target.throws).toHaveLength(1)
-  expect(line.target.throws[0]).toBeCloseTo(throwAt(2600, 1024, line.target.from[0]), 3)
-  expect(line.target.throws[0]).toBeLessThan(throwAt(3900, 1024, line.target.from[0]) - 30)
+  expectThrow(line.target.throws[0], line.target.from[0], 2600, 1024)
+  expect(line.target.throws[0].up / 2).toBeLessThan(throwAt(3900, 1024, line.target.from[0].d) - 30)
 
   // DIFFERS, #212: as 35. exe: weapons/fire/blast-range-and-rim.md, 0x48CC46: 6.
   expect(line.inside.damage).toEqual([5])
@@ -352,15 +382,15 @@ test('37 TNT: a 175-frame fuse, 50 points over a 2048 field', async () => {
   // exe: weapons/mines.md, 0x4C2880: force 5200 (weapons/fire/phantom-sweep.md's
   // table); 0x40A500: 1 - 3d/4R with R 2048 (`throwAt`), short of the whole 5200 / 30.
   expect(target.throws).toHaveLength(1)
-  expect(target.throws[0]).toBeCloseTo(throwAt(5200, 2048, target.from[0]), 3)
-  expect(target.throws[0]).toBeLessThan(5200 / 30 - 5)
+  expectThrow(target.throws[0], target.from[0], 5200, 2048)
+  expect(target.throws[0].up / 2).toBeLessThan(5200 / 30 - 5)
 
   // exe: weapons/fire/blast-range-and-rim.md, 0x48CC46: 2048 + 147 - 512 is 1683, so 13
   // here; the remake's 1621, rounded, comes to the same 13.
   expect(inside.damage).toEqual([13])
   // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R from the burst, 38.0 here.
   expect(inside.throws).toHaveLength(1)
-  expect(inside.throws[0]).toBeCloseTo(throwAt(5200, 2048, inside.from[0]), 3)
+  expectThrow(inside.throws[0], inside.from[0], 5200, 2048)
   expect(outside.damage).toEqual([])
   expect(outside.throws).toEqual([])
 })

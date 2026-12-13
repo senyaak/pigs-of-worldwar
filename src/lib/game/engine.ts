@@ -676,10 +676,6 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
-  // What a blast under a pig's trotters throws ALONG — the slope's own up
-  // rather than the sky's (lib/game/tumble.ts, `hurlVelocity`).
-  const groundNormal = (x: number, z: number): { x: number; y: number; z: number } =>
-    query.normal(x, z)
   /** …and what hides a body from a blast's two sight lines: the ground, the
    * collision world's live boxes, less the props that never cut one, and the
    * balls in the air or lying about (lib/game/blastSight.ts). The lobs and the
@@ -723,7 +719,7 @@ export function createEngine(parts: EngineParts): Engine {
       // are one path; nobody is credited with the kill, because the exe
       // credits nobody either.
       blast: (at, charge) =>
-        burst(at, charge, { pigs, targets, present, training, fling, spin, groundNormal, sight, soak, buildings, wake }, bus.emit),
+        burst(at, charge, { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake }, bus.emit),
       // …and the crates a land death spills (lib/game/deathSpill.ts) go on the
       // field the way every crate the battle makes does.
       handOut: (skill, amount, at) => scenery.handOut(skill, amount, at),
@@ -752,7 +748,7 @@ export function createEngine(parts: EngineParts): Engine {
    * the guns and the grenades, because a bullet or a thrown thing sets one off
    * the same way a foot does. */
   const mines = createMines(
-    { pigs, targets, present, query, training, random, fling, spin, groundNormal, sight, soak, pose, buildings, wake },
+    { pigs, targets, present, query, training, random, fling, spin, sight, soak, pose, buildings, wake },
     bus.emit
   )
   /** The freeze's bit (lib/game/freeze.ts) — before the guns, because a
@@ -795,7 +791,7 @@ export function createEngine(parts: EngineParts): Engine {
       },
       // …and the 15 ROCKET's burst throws, spins, wakes and breaks as every
       // blast does (lib/game/rocket.ts).
-      blast: { fling, spin, groundNormal, buildings, wake }
+      blast: { fling, spin, buildings, wake }
     },
     bus.emit
   )
@@ -857,7 +853,6 @@ export function createEngine(parts: EngineParts): Engine {
       crates,
       fling,
       spin,
-      groundNormal,
       sight,
       soak,
       buildings,
@@ -903,7 +898,6 @@ export function createEngine(parts: EngineParts): Engine {
       training,
       fling,
       spin,
-      groundNormal,
       sight,
       soak,
       buildings,
@@ -926,7 +920,7 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the ACE's SHOCKWAVE, a blast with no projectile like the suicide's,
    * whose burst sweeps the pig that set it off (lib/game/shockwave.ts). */
   const shockwave = createShockwave(
-    { pigs, targets, present, training, fling, spin, groundNormal, sight, soak, buildings, wake, clips: world.clips },
+    { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, clips: world.clips },
     bus.emit
   )
 
@@ -960,7 +954,6 @@ export function createEngine(parts: EngineParts): Engine {
       training,
       fling,
       spin,
-      groundNormal,
       sight,
       soak,
       buildings,
@@ -1017,7 +1010,6 @@ export function createEngine(parts: EngineParts): Engine {
       training,
       fling,
       spin,
-      groundNormal,
       sight,
       soak,
       buildings,
@@ -1045,7 +1037,6 @@ export function createEngine(parts: EngineParts): Engine {
       training,
       fling,
       spin,
-      groundNormal,
       sight,
       soak,
       buildings,
@@ -1282,7 +1273,7 @@ export function createEngine(parts: EngineParts): Engine {
     // update: its pigs out, and its own blast after them (lib/game/hullWreck.ts).
     // Water's last point goes in the same update (0x49ABB9 follows 0x49C430).
     // Before the tumbles, so the pigs it throws fly on this step.
-    wreckHulls({ pigs, targets, present, training, fling, spin, groundNormal, sight, soak, buildings, wake }, bus.emit)
+    wreckHulls({ pigs, targets, present, training, fling, spin, sight, soak, buildings, wake }, bus.emit)
     // …and every pig a blast threw, which is a flight of its own for each of them
     // (lib/game/tumble.ts). After the mines, because a mine going off this step is
     // what launched them.

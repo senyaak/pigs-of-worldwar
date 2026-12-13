@@ -13,8 +13,7 @@
 // Pure, and game space (Y-down) like the rest of lib/game.
 
 import { blastRadius, blastShare } from './grenade'
-import { sweepFalloff } from './blastPush'
-import { hurlVelocity } from './tumble'
+import { blastPush, sweepFalloff } from './blastPush'
 import type { Velocity } from './tumble'
 import { DAMAGE_UNIT } from './projectile'
 import { fromExeSpeed } from './ballistics'
@@ -109,8 +108,8 @@ export interface BlastWorld {
   present: (id: number) => boolean
   training: boolean
   /**
-   * Throw a pig with this starting velocity (lib/game/tumble.ts,
-   * `hurlVelocity` builds the blast's). WHERE the velocity goes is the
+   * Throw a pig with this starting velocity (`blastThrow` builds the
+   * blast's). WHERE the velocity goes is the
    * caller's business — the acting pig has a locomotion state of its own and
    * everybody else has one made for the flight (lib/game/battle.ts).
    *
@@ -125,14 +124,6 @@ export interface BlastWorld {
    * `fling` is: a world that throws nobody spins nobody.
    */
   spin?: { coin: Random; add: (pig: Pig, amount: Spin) => void }
-  /**
-   * The unit normal of the ground under a point (`TerrainQuery.normal`, game
-   * space). Only the footprint case reads it — a burst under the trotters
-   * throws along the slope rather than straight up (`hurlVelocity`) — and a
-   * world without one keeps the flat answer, which is what the pure damage
-   * specs want.
-   */
-  groundNormal?: (x: number, z: number) => { x: number; y: number; z: number }
   /**
    * A hidden pig's DECOY takes the share first and hands back the remainder
    * (lib/game/hide.ts `absorb`) — the exe's decoy has its own effect arm
@@ -193,53 +184,56 @@ export interface BlastWorld {
  *
  * **The exe's own model** (`weapons/fire.md` §"phantom sweep", 0x40A500) is the
  * EFFECT's one-shot world sweep, not any arm of the pig's
- * (weapons/fire/phantom-sweep.md). Each body is pushed
- * straight away from the burst, or straight up when it sits on it; the push is
- * the row's FORCE scaled by `1 − 3d/4R` from the burst itself over the row's
- * radius, three quarters of it gone at the rim — the damage's law with the
- * damage's 512-unit core left out (0x40A726..0x40A7D5,
- * `weapons/fire/blast-push-projectile.md`); its vertical part is not the direction's at all but
- * twice that strength, so a blast always tosses UP (0x40A82A..0x40A83A); and
- * the whole is divided by the body's MASS, which for a pig is 30.
+ * (weapons/fire/phantom-sweep.md), and its push is the force builder's, the
+ * one routine it runs for every body (`blastPush`, lib/game/blastPush.ts;
+ * `weapons/fire/blast-push-projectile.md`): the row's FORCE scaled by
+ * `1 − 3d/4R` from the burst itself over the row's radius, three quarters of
+ * it gone at the rim — the damage's law with the damage's 512-unit core left
+ * out (0x40A726..0x40A7D5); across, along the bearing from the burst to the
+ * body; up, twice that strength WHATEVER the bearing, so a pig beside the
+ * burst, under it or straight above it is tossed up the same (0x40A82A); and
+ * the whole divided by the body's MASS, which for a pig is 30 (`blastThrow`).
  *
- * The falloff is the sweep's own (`sweepFalloff`, lib/game/blastPush.ts),
- * the one the sweep pushes a projectile with too: it once borrowed the
- * damage's `blastShare`, whole inside 512 units, and threw a pig 133 units
- * from a grenade at 86.7 where the exe throws it at 78.2 (#213). The
- * DIRECTION is `hurlVelocity`'s — four passes of play shaped it (the paragraph
- * below) and none of what play tuned there is about how HARD the throw is.
+ * The falloff is the sweep's own (`sweepFalloff`), the one the sweep pushes a
+ * projectile with too: it once borrowed the damage's `blastShare`, whole
+ * inside 512 units, and threw a pig 133 units from a grenade at 86.7 where the
+ * exe throws it at 78.2 (#213). The direction was once a stand-in play had
+ * shaped — the engine's 45° knock past the pig's footprint, straight up or
+ * straight down inside it, up the ground's own normal on a slope — and is the
+ * exe's now (#223).
  *
- * **And it no longer rides the damage**, which is the second half of the exe's
+ * **And it does not ride the damage**, which is the second half of the exe's
  * shape. The force is a column of its own (row +0x08) and the two do not track:
  * the MEDICINE BALL does forty points of healing at force **0**, the gases hurt
  * at force 0, and the mine throws harder than the grenade while hurting less.
  * A weapon that heals or poisons must not shove, and now it cannot.
  *
- * The cap is gone with the invention it bounded. The exe divides and does not
- * clamp, and nothing in a shipped kit reaches the old ceiling anyway — the
- * hardest force in the game is the SHOCKWAVE's 9750 (325 a frame), which is a
- * push weapon and is supposed to be.
- *
- * The DIRECTION is the engine's one throwing explosion borrowed: a BUILDING
- * going off (PC 0x44050c at 0x40, PSX 0x800FAC84, contact arm 0x78) throws
- * every pig around it along the bearing from its centre to the pig, and
- * `hurlVelocity` (lib/game/tumble.ts) is that knock — 45°, full speed, the
- * pitch both originals throw EVERYTHING at — with one exception the size of
- * the pig's own footprint: a burst under the body goes straight up, one
- * over it slams straight down. Four passes of play shaped it: the fixed 45°
- * alone ("странно отбрасывает" — no vertical from below), a flat shove for
- * downward lines that the landing swallowed whole ("он никуда не
- * сдвинулся"), a steep-centre-line rule whose vertical window was half a
- * pig wide ("должно было вверх по горе подвинуть, а он на месте катился"),
- * and the footprint boundary that answers all three.
+ * The exe divides and does not clamp, and nothing in a shipped kit reaches the
+ * old ceiling anyway — the hardest force in the game is the SHOCKWAVE's 9750
+ * (325 a frame), which is a push weapon and is supposed to be.
  */
 export const PIG_MASS = 30
 
-/** How hard a blast of this FORCE throws a body at `share` of it — the
- * sweep's falloff from the burst, `sweepFalloff` (lib/game/blastPush.ts).
- * Force 0 throws nobody, which is how the heals and the gases are built. */
+/** The STRENGTH of a blast's push on a pig, as a speed: the FORCE at `share`
+ * of it — the sweep's falloff from the burst, `sweepFalloff`
+ * (lib/game/blastPush.ts) — over a pig's mass. Across, a throw is this along
+ * the bearing; up, twice it (`blastThrow`). Force 0 throws nobody, which is
+ * how the heals and the gases are built. */
 export const flingSpeed = (force: number, share: number): number =>
   fromExeSpeed((force * share) / PIG_MASS)
+
+/**
+ * The velocity a blast of `force` and `radius` throws a pig with, `off` from
+ * the burst to the body's centre (body − burst, game space): the force
+ * builder's push over a pig's mass (`blastPush`, 0x40A500), as a speed. Up is
+ * twice the strength whatever the bearing (0x40A82A), so a burst under the
+ * trotters, beside them or overhead throws the pig up alike; across is the
+ * strength along the bearing, nothing for a burst on the centre itself.
+ */
+export const blastThrow = (force: number, radius: number, off: Point): Velocity => {
+  const push = blastPush(force, radius, off, PIG_MASS)
+  return { vx: fromExeSpeed(push.vx), vy: fromExeSpeed(push.vy), vz: fromExeSpeed(push.vz) }
+}
 
 /**
  * Set one off at `at`: announce it, and hurt everything within reach.
@@ -291,14 +285,7 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
       const away = Math.hypot(dx, dy, dz)
       const wake = world.wake
       if (blastShare(away, charge.reach) <= 0 || wake === undefined || !wake(pig)) continue
-      world.fling?.(
-        pig,
-        hurlVelocity(
-          flingSpeed(force, sweepFalloff(away, radius)),
-          { x: dx, y: dy, z: dz },
-          world.groundNormal?.(pig.position.x, pig.position.z)
-        )
-      )
+      world.fling?.(pig, blastThrow(force, radius, { x: dx, y: dy, z: dz }))
       continue
     }
     let amount = took(dx, dy, dz)
@@ -320,26 +307,16 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
     // (`damage/dying-body.md`, 0x40A309), so its dead are WOKEN dead.
     if (outcome === 'died' || outcome === 'gibbed')
       emit({ kind: 'killed', pig: pig.id, by, gibbed: outcome === 'gibbed', woken: true })
-    // …AND IT GOES FLYING. Where the burst stood against the body decides —
-    // under the trotters is along the GROUND'S OWN NORMAL (straight up on the
-    // flat, down the hill on a slope), over the head is straight DOWN, and
-    // everything past the footprint is the engine's 45° knock along the flat
-    // bearing (`hurlVelocity` says why) — as hard as the FORCE at this
-    // distance from the burst (`flingSpeed`, `sweepFalloff`), which is what
-    // makes standing back save your footing as well as your health. A corpse flies too: the exe throws bodies about,
-    // and a pig killed by the blast is a body from that instant.
-    // The throw is the FORCE's, not the damage's, and so is its falloff: from
-    // the burst itself over the row's radius, no core (0x40A726..0x40A7D5,
-    // `sweepFalloff`).
+    // …AND IT GOES FLYING: up at twice the push whatever the bearing, across
+    // along the bearing from the burst (`blastThrow`, 0x40A500, 0x40A82A) — as
+    // hard as the FORCE at this distance from the burst, which is what makes
+    // standing back save your footing as well as your health. A corpse flies
+    // too: the exe throws bodies about, and a pig killed by the blast is a
+    // body from that instant. The throw is the FORCE's, not the damage's, and
+    // so is its falloff: from the burst itself over the row's radius, no core
+    // (0x40A726..0x40A7D5, `sweepFalloff`).
     const share = sweepFalloff(Math.hypot(dx, dy, dz), radius)
-    world.fling?.(
-      pig,
-      hurlVelocity(
-        flingSpeed(force, share),
-        { x: dx, y: dy, z: dz },
-        world.groundNormal?.(pig.position.x, pig.position.z)
-      )
-    )
+    world.fling?.(pig, blastThrow(force, radius, { x: dx, y: dy, z: dz }))
     // …AND IT SPINS: a pig the sweep pushes takes twice the push's length as a
     // spin, its sign a coin (`weapons/fire/phantom-sweep.md`, 0x40A3B1..0x40A414;
     // lib/game/spin.ts). Only what the sweep PUSHES: a force of 0 is a gas's,
