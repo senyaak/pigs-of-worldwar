@@ -455,10 +455,12 @@
   letter or OK and seven for an icon (0x431650, `frontend/name-entry.md`
   § The layout); the remake draws it in the light shade and boxes a lit icon
   instead. senyaak/pigs-of-worldwar#862.
-- `[deliberate]` **A name is judged and kept TRIMMED.** The exe's ENTER tests
-  the buffer's first byte alone (0x42AF50), so a team called one SPACE passes;
-  `press` in `lib/game/nameEntry.ts` trims before it refuses and hands the
-  trimmed name over. Play's call.
+- `[exe]` **A name is judged and kept as typed.** ENTER refuses only an empty
+  buffer and otherwise copies the buffer whole to its destination (0x42AF50:
+  0x42B03B..0x42B050, 0x42B052..0x42B083; `frontend/name-entry.md`
+  § The alphabet, `frontend/level-code.md`). SPACE is byte 1, not 0, so a
+  name of one SPACE passes, and spaces at either end are kept: `press` in
+  `lib/game/nameEntry.ts`.
 - `[deliberate]` **The mouse works the menu, and the original's does not.**
   Hovering lights a bar, clicking chooses it. The original is keyboard and pad
   only (it even ships `nomouse.com`); this is the remake's convenience, and so
