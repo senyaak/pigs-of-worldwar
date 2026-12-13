@@ -7,7 +7,8 @@
 //
 // Pure, seconds and game space (Y-down), like the rest of lib/game.
 
-import { fromExeSpeed } from './ballistics'
+import { Approach, approachOf } from './approach'
+import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import type { Lob, Lobbed } from './grenade'
 import type { Projectile, Shot } from './projectile'
 
@@ -108,3 +109,43 @@ export const skipsOnWater = (kind: ProjectileKind, shot: Moving): boolean => {
 
 /** …and if it does not, water douses it: no blast, no damage. */
 export const dousedByWater = (kind: ProjectileKind, shot: Moving): boolean => !skipsOnWater(kind, shot)
+
+/**
+ * The contact's speed as the arm holds it: `[contact+0x14]`, the length of the
+ * whole velocity before the response (0x418310 at 0x407808), in the exe's
+ * units a frame, and truncated to a whole number where the arm reads it
+ * (`ftol`, 0x437C84 for the gate, 0x437EEA for the kick). The nudge keeps the
+ * trip from units a second back to units a frame from losing a whole unit to
+ * rounding.
+ */
+export const contactSpeed = (shot: Moving): number =>
+  Math.trunc(Math.hypot(shot.vx, shot.vy, shot.vz) * FRAME_SECONDS + 1e-9)
+
+/** Where the water arm sends a thrown thing. */
+export enum WaterArm {
+  /** Put out: the douse's sound and splash, and the sink (0x437cce..0x437d4b). */
+  Douse,
+  /** The skim: its sound, its spray and its kick (0x437e5d..0x437f0b). */
+  Skim,
+  /** Already RISING: none of the skim, straight on to 0x437F10. */
+  Rise
+}
+
+/**
+ * **The arm, in the exe's order** (0x437c74..0x437f10,
+ * `weapons/fire/contact-speed-and-class.md` § And the water arm reads both):
+ * under 150 in all douses (0x437c8c); a PLUNGING class douses (0x437c92); the
+ * kinds of `dousedWhateverTheSpeed` douse (0x437C9D..0x437CC8); and of what
+ * is left, a contact whose class is RISING — its velocity climbing as it
+ * touches — jumps straight to 0x437F10 (0x437e68): no sound, no spray, no
+ * kick, and not doused either. Only a GRAZING one skims.
+ *
+ * `skipsOnWater` above is the older gate, which the jetpack and the bullets
+ * still ask: it has no rising arm (`docs/todo/water-skip-disagreements.md`).
+ */
+export const waterArm = (kind: ProjectileKind, shot: Moving): WaterArm => {
+  if (Math.hypot(shot.vx, shot.vy, shot.vz) < WATER_DOUSE_SPEED) return WaterArm.Douse
+  const approach = approachOf({ x: shot.vx, y: shot.vy, z: shot.vz })
+  if (approach === Approach.Plunging || dousedWhateverTheSpeed(kind)) return WaterArm.Douse
+  return approach === Approach.Rising ? WaterArm.Rise : WaterArm.Skim
+}

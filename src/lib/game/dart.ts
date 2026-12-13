@@ -17,17 +17,17 @@
 // Pure, game space (Y-down), units a second like every speed in lib/game.
 
 import { Approach, approachOf } from './approach'
-import { FIXED, FRAME_SECONDS, PLAIN_GRAVITY, fromExeSpeed, groundMaterial } from './ballistics'
+import { FIXED, FRAME_SECONDS, PLAIN_GRAVITY, groundMaterial } from './ballistics'
 import type { Bounciness, Velocity } from './ballistics'
 import { dragSpin, respondToSurface } from './contactResponse'
-import { WATER_SKIP_KICK } from './grenade'
+import { waterSkipKick } from './grenade'
 import { surfaceCrossing } from './groundSegment'
 import { cellsOf } from './mapCells'
 import { advanceShot } from './projectile'
 import type { Projectile, Shot } from './projectile'
 import { fromExeY, toExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
-import { WATER_DOUSE_SPEED } from './waterContact'
+import { WATER_DOUSE_SPEED, contactSpeed } from './waterContact'
 import type { Mines } from './mines'
 import type { Point } from './pose'
 import type { Emit, ShotEnd } from './events'
@@ -134,9 +134,8 @@ export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, e
     const velocity = { x: shot.vx, y: shot.vy, z: shot.vz }
     // The contact's speed and class, built from the velocity before the
     // response (0x418310 at 0x407808, 0x407772).
-    // `ftol` truncates it (0x437C84); the nudge keeps the trip from units a
-    // second back to units a frame from losing a whole unit to rounding.
-    const speed = Math.trunc(Math.hypot(velocity.x, velocity.y, velocity.z) * FRAME_SECONDS + 1e-9)
+    // `ftol` truncates it (0x437C84; `contactSpeed`).
+    const speed = contactSpeed(shot)
     const approach = approachOf(velocity)
     // The physics' response runs first (0x4A8945 before 0x4A8955): the crossing
     // lies `(1 − f)` of the frame's travel behind the dart, whose step has
@@ -182,7 +181,7 @@ export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, e
       // fifth of the contact's speed ADDED straight up by 0x4A9260
       // (0x437ED6..0x437F0B). The dart is not ended: state 2 returns at
       // 0x437F10.
-      shot.vy -= fromExeSpeed(Math.trunc(speed / WATER_SKIP_KICK))
+      shot.vy -= waterSkipKick(speed)
       emit({ kind: 'skimmed', at: level })
     }
   }

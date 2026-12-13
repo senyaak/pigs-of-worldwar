@@ -14,14 +14,20 @@ import { BOUNCE_CUTOFF, TILE_MATERIALS, fromExeSpeed } from '../src/lib/game/bal
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import {
   advanceLob,
-  douseInWater,
   skipOffWater,
   bounceLob,
   lobBounce,
   lobOf,
   lobSurface
 } from '../src/lib/game/grenade'
-import { WATER_DOUSE_SPEED, dousedByWater, skipsOnWater } from '../src/lib/game/waterContact'
+import {
+  WATER_DOUSE_SPEED,
+  WaterArm,
+  contactSpeed,
+  dousedByWater,
+  skipsOnWater,
+  waterArm
+} from '../src/lib/game/waterContact'
 import type { Lobbed } from '../src/lib/game/grenade'
 import { lobLift } from '../src/lib/game/lobFlight'
 
@@ -109,21 +115,28 @@ test('a contact already leaving is not resolved twice', { tag: '@nodata' }, () =
   expect(shot.vy).toBe(-500)
 })
 
-test('thrown FLAT it skips off water — the frog, and it is the engine own', { tag: '@nodata' }, () => {
-  // 0x437e5d's last act is 0x4A9260(scalar/5, 0x400, 0, 0), and 0x400 of 4096 is
-  // a quarter turn: a kick straight UP of a fifth of the speed along the surface.
-  // Play insisted this existed and was right; the arm had been skimmed.
-  const shot = dropped(0, 4000)
-  expect(skipsOnWater(ROW.kind, shot)).toBe(true)
-  skipOffWater(shot)
-  // Up (negative here), a fifth of the travel…
-  expect(shot.vy).toBeCloseTo(-4000 / 5, 3)
-  // …and PAID FOR out of it. Leaving the travel alone is what play saw as a free
-  // ride: "прыжки дают будто буст", and "медленная граната на исходах сил
-  // пролетает весь водоём". The tile's own friction does not begin to cover it —
-  // water is terrain type 4 everywhere and Coulomb friction goes with the NORMAL
-  // approach, which on a flat skim is a fraction of the travel.
-  expect(shot.vx).toBeCloseTo(4000 * 0.8, 3)
+test('R1: thrown FLAT it skips off water, kicked up by a fifth of its WHOLE speed', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/water-skip.md, 0x437ed6..0x437f0b — the skim's last act
+  // is 0x4A9260(ftol([contact+0x14]) / 5, 0x400, 0, 0): `[contact+0x14]` is the
+  // TOTAL speed (weapons/fire/contact-speed-and-class.md, built at 0x418310),
+  // and 0x400 of 4096 is a quarter turn, straight UP. Play insisted the skip
+  // existed and was right; the arm had been skimmed.
+  // Met at 200 along and 60 down a frame: 208.8 in all, which the arm truncates
+  // to 208 (`ftol`, 0x437EEA) and divides as integers by five (0x437ef2) — 41,
+  // not the 40 a fifth of the travel along would give.
+  const shot = dropped(fromExeSpeed(60), fromExeSpeed(200))
+  expect(waterArm(ROW.kind, shot)).toBe(WaterArm.Skim)
+  const speed = contactSpeed(shot)
+  expect(speed).toBe(208)
+  // `skipOffWater` runs after the tile's response (0x4A8945 before 0x4A8955);
+  // the response is left out here, so what it adds to is the arrival itself.
+  skipOffWater(shot, speed)
+  // Up is negative here: the old vertical plus 41 up…
+  expect(shot.vy).toBeCloseTo(fromExeSpeed(60) - fromExeSpeed(41), 9)
+  // …and R2: nothing out of the travel for it, because 0x4A9260 ADDS to the
+  // body's velocity (0x4A9386..0x4A939E, movement/physics.md).
+  expect(shot.vx).toBe(fromExeSpeed(200))
+  expect(shot.vz).toBe(0)
 })
 
 test('the 150 gate is on the TOTAL speed — 140 along and 190 in all skips', { tag: '@nodata' }, () => {
@@ -159,41 +172,33 @@ test('and dropped straight DOWN it does not — it is PLUNGING', { tag: '@nodata
   expect(skipsOnWater(ROW.kind, dribbling)).toBe(false)
 })
 
-test('the hops RUN DOWN, and a spent grenade cannot cross a pond', { tag: '@nodata' }, () => {
-  // The whole of play's complaint in one measurement. Water is type 4 (0.90
-  // friction, 0.10 restitution — measured over CAMP, BAY and ARCHI, every wet
-  // sample), a grenade brings 0.30/0.80, and each hop pays a fifth of its travel
-  // for the kick that lifts it.
-  // The throw is stated against the speed at which a bounce STOPS being one,
-  // because that is what the hops run down to — and both ride `FRAME_SECONDS`.
-  // A flat 4000 here counted three hops at 1/15 and two at 1/20, purely because
-  // the cutoff had moved under it.
+test('R2: the kick costs nothing — a hop keeps the travel the water tile left', { tag: '@nodata' }, () => {
+  // exe: 0x4A9260 ADDS the kick (weapons/fire/water-skip.md, 0x4A9386..0x4A939E):
+  // what takes the travel down is the response with the water tile's material
+  // before the handler runs (0x4A8945 before 0x4A8955; static-contact-response.md,
+  // 0x414010) — water is type 4, 0.90 friction and 0.10 restitution
+  // (movement/physics.md), against the grenade's 0.30/0.80.
   const shot = dropped(0, BOUNCE_CUTOFF * 11)
   const hops: number[] = []
-  // At the ENGINE's step, not a hand-written 1/30. A grenade's path in world
-  // units does not care what `FRAME_SECONDS` is — speed rides 1/F and gravity
-  // 1/F², so the range cancels — but the TIME does, so a fixed delta integrates
-  // it more coarsely the faster the rate is set and hops start merging. A spec
-  // drives at the rate the engine runs at instead of guessing one.
-  for (let frame = 0; frame < 1600 && hops.length < 40; frame++) {
+  // At the ENGINE's step, not a hand-written 1/30: the time a hop takes rides
+  // `FRAME_SECONDS`, so a spec drives at the rate the engine runs at.
+  for (let frame = 0; frame < 1600 && hops.length < 8; frame++) {
     advanceLob(shot, STEP_SECONDS)
     if (shot.y < 0) continue
-    if (skipsOnWater(ROW.kind, shot)) {
-      bounceLob(shot, FLAT, 4, lobBounce(ROW))
-      skipOffWater(shot)
-      hops.push(Math.hypot(shot.vx, shot.vz))
-      continue
-    }
-    douseInWater(shot, 0)
-    break
+    shot.y = 0
+    expect(waterArm(ROW.kind, shot)).toBe(WaterArm.Skim)
+    const speed = contactSpeed(shot)
+    const before = Math.hypot(shot.vx, shot.vz)
+    bounceLob(shot, FLAT, 4, lobBounce(ROW))
+    const left = Math.hypot(shot.vx, shot.vz)
+    skipOffWater(shot, speed)
+    // The travel after the skip is what the response left it, to the last bit,
+    // and the response only ever takes travel away.
+    expect(Math.hypot(shot.vx, shot.vz)).toBe(left)
+    expect(left).toBeLessThanOrEqual(before)
+    hops.push(left)
   }
-  // A handful of hops, each markedly slower than the last, and then it goes in.
-  expect(hops.length).toBeGreaterThan(2)
-  expect(hops.length).toBeLessThan(10)
-  expect(hops[hops.length - 1]).toBeLessThan(hops[0] * 0.6)
-  // Nothing gains: a skip is an exchange, so the total speed never comes out of a
-  // contact higher than it went in.
-  expect(shot.doused).toBe(true)
+  expect(hops.length).toBe(8)
 })
 
 test('once it is in and slow, water DOUSES it — no blast', { tag: '@nodata' }, () => {

@@ -1258,60 +1258,53 @@ export function lob(
  * by FIVE (0x437ef2), and gives the body that speed at an angle of 0x400
  * (0x437f0b).
  *
- * `0x4A9260(speed, angleA, angleB, ?)` sets a body's velocity — `[body+0x64]`,
- * the same field the integrator advances — along a direction built from two
- * angles in the engine's 4096-per-turn units (`[0x4BD778]` is 2π/4096). And
+ * `0x4A9260(speed, angleA, angleB, ?)` ADDS to a body's velocity —
+ * `[body+0x64]`, the same field the integrator advances — along a direction
+ * built from two angles in the engine's 4096-per-turn units (`[0x4BD778]` is
+ * 2π/4096): it turns `(speed, 0, 0)` by the two and `fadd`s the result onto
+ * what the body already has (0x4A9386..0x4A939E, stored back at 0x4A9424). And
  * **0x400 is 1024 of 4096: exactly a quarter turn, straight UP.**
  *
  * The reading is pinned by `Pig::EjectFromWall`, which calls the pair one after
- * the other with the same speed — `0x4A9100(0x20, 0, bearing, 0)` for the
- * horizontal and `0x4A9260(0x20, 0x3B6, 0, 0)` for the near-vertical 83.5° that
+ * the other with the same speed — `0x4A9100(0x20, 0, bearing, 0)` SETS the
+ * horizontal and `0x4A9260(0x20, 0x3B6, 0, 0)` adds the near-vertical 83.5° that
  * pops the pig up and out (0x46fc65, 0x46fc77).
  *
  * So a fast contact with water gives the thing a kick straight up of **a fifth**
- * of the contact scalar, on top of the travel it keeps. That is a skipping stone,
- * and it decays by five each hop until it drops under the 150 and is doused.
+ * of the contact scalar — `[contact+0x14]`, the TOTAL speed, the same one the
+ * 150 gate reads — on top of whatever the contact's response left it. Nothing
+ * is taken out of the travel for it (`weapons/fire/water-skip.md`,
+ * 0x437ED6..0x437F0B).
  *
  * Play described the behaviour exactly: "если падает сверху быстро — нет
  * отпрыга; если летит от свиньи как камень — прыгает по воде." What makes the
  * drop go in is not the speed at all but the approach CLASS beside it — a
- * plunge douses however hard it arrives (0x437c92, `skipsOnWater` in
- * lib/game/waterContact.ts).
- *
- * The kick itself is a fifth of that same `[contact+0x14]`, the TOTAL speed;
- * `skipOffWater` still takes a fifth of the travel along the surface, which is
- * an open disagreement (docs/todo/water-skip-disagreements.md).
+ * plunge douses however hard it arrives, and a contact already rising gets no
+ * kick at all (0x437c92, 0x437e68; `waterArm` in lib/game/waterContact.ts).
  */
 export const WATER_SKIP_KICK = 5
 
+/** The kick, units a second: a fifth of the contact's speed in whole units a
+ * frame (`contactSpeed` in lib/game/waterContact.ts), divided as integers by
+ * the multiply-and-shift at 0x437ef2 before 0x4A9260 takes it. */
+export const waterSkipKick = (speedPerFrame: number): number =>
+  fromExeSpeed(Math.trunc(speedPerFrame / WATER_SKIP_KICK))
+
 /**
- * One skip: a fifth of the travel goes UP, and it is PAID FOR out of the travel.
+ * One skip: the kick ADDED straight up, and nothing else.
  *
- * The fifth is read. That it is paid for is the remake's, and it is what the
- * numbers force. This used to leave the travel alone on the reading that "the
- * solver has already taken the tile's own friction off it" — measure that and it
- * is nothing: water is terrain type **4** on every shipped map (CAMP, BAY and
- * ARCHI are type 4 throughout), so the pair is 0.30 × 0.90 friction and 0.80 ×
- * 0.10 restitution, and Coulomb friction is `mu * (1 + e) * |vn|` — on a FLAT
- * skim the normal approach is a fraction of the travel, so a hop lost about two
- * per cent. Seventeen hops, which is what play saw: "медленная граната на исходах
- * сил пролетает весь водоём", and "прыжки дают будто буст" for the same reason —
- * a free upward kick every time it touched.
- *
- * Paying for it costs a fifth of the travel a hop, so four or five hops, each
- * shorter and lower than the last, and then the speed is under
- * `WATER_DOUSE_SPEED` and the next contact douses it. Which is a stone off a
- * pond, and it is also what this repo's own note has claimed the behaviour is
- * since the arm was found — "it decays by five each hop until it drops under the
- * 150" — a sentence that was only ever true if the fifth came out of the travel.
+ * `speedPerFrame` is the contact's speed from before the response
+ * (`contactSpeed`); the response with the water tile's material has already
+ * run (0x4A8945 before 0x4A8955), and the travel keeps what it left. The skip
+ * used to set the upward speed to a fifth of the travel along the surface and
+ * take that fifth out of the travel — the remake's own, from play's "прыжки дают
+ * будто буст". The exe pays nothing for the kick (0x4A9260 adds), and until rc1
+ * the exe is the spec. So the hops run down only by what the tile's friction
+ * takes at each contact (`weapons/fire/water-skip.md`, 0x437ED6..0x437F0B).
  */
-export function skipOffWater(shot: Lobbed): void {
-  const along = Math.hypot(shot.vx, shot.vz)
-  const spent = 1 - 1 / WATER_SKIP_KICK
-  shot.vx *= spent
-  shot.vz *= spent
+export function skipOffWater(shot: Lobbed, speedPerFrame: number): void {
   // Y-down, so up is negative.
-  shot.vy = -along / WATER_SKIP_KICK
+  shot.vy -= waterSkipKick(speedPerFrame)
   shot.resting = false
 }
 
