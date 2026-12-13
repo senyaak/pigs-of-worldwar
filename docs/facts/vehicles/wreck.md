@@ -41,6 +41,9 @@
 - `[gap]` **A hull carried out of the map is not put back and wrecked**
   (0x49E190): what could carry one there — who wakes a hull's body — is not
   read (senyaak/pigs-disasm#291).
-- `[gap]` **Every hurt to a hull adds to the current pig's `[+0x1D4]`**
-  (0x49A2CD), whose meaning is not read; the remake keeps no such tally
-  (senyaak/pigs-disasm#291).
+- `[exe]` **Every hurt to a hull adds to the current pig's `[+0x1D4]`**
+  (0x49A2CD), a tally nothing shows: of damage to buildings, hulls,
+  breakables and decoys, copied to the roster's `+0x1C` at the battle's end
+  (0x4979ED) and read by nothing the player sees
+  (`debrief/object-damage-tally.md`, senyaak/pigs-disasm#100). The remake
+  keeps no such tally.

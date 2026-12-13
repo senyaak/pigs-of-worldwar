@@ -21,6 +21,3 @@ smallest first:
   ([senyaak/pigs-disasm#311](https://github.com/senyaak/pigs-disasm/issues/311)).
 - **FREEZE's edges**: the SELECT PIG arm waits on the option
   ([#495](https://github.com/senyaak/pigs-of-worldwar/issues/495)).
-- **The AI does not know a PLUME lingers**: it prices the gas throws as the
-  exe's scorer does (`docs/facts/computer-plan.md`) but never avoids walking
-  through a standing cloud, and never walks a poisoned friend toward a heal.

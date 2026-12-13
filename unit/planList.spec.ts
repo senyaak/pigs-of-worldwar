@@ -25,7 +25,7 @@ const sortedPlaces = (prices: number[]): number[] => {
 
 test('R2: equal prices fall where the C runtime’s quicksort leaves them', { tag: '@nodata' }, () => {
   // exe: ai/scorer-sort.py, "all prices equal" — 0x4AEBE0 with 0x441960
-  // (ai/scorer.md § The list and its order): up to 8 entries the short sort
+  // (ai/plan-list.md § The list and its order): up to 8 entries the short sort
   // 0x4AED90 puts the second listed first; past 8 the partition round the
   // middle entry (0x4AECA2) puts the middle there.
   const exe: Record<number, number[]> = {
@@ -63,7 +63,7 @@ test('R2: highest price first, and a tie at the top by the sort’s machinery', 
 })
 
 test('R2: a deed priced above 0 is kept, sixteen at most, the first sixteen listed', { tag: '@nodata' }, () => {
-  // exe: ai/scorer.md § The list and its order — 0 or below is not kept
+  // exe: ai/plan-list.md § The list and its order — 0 or below is not kept
   // (0x443F7F..0x443F85); the count refuses a record before it is priced once
   // it is 16 (0x4423CE..0x4423D5).
   const prices = [0, -5, 300, ...new Array(20).fill(0).map((_, i) => 100 + i)]
