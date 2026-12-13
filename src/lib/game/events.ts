@@ -607,12 +607,13 @@ export type BattleEvent =
    * one moment two different noises hang off (audio/battleSound.ts).
    *
    * The mode's entry runs `Pig::React(7)` on the acting pig (0x4911f8) and
-   * then splits on whose controller it is (`cmp eax,2` at 0x49120b): the LOCAL
-   * HUMAN's pig only grunts, and the side's music steps instead; anybody
-   * else's SAYS a line, picked off its own health.
+   * then splits on the acting side's kind (`cmp eax,2` at 0x49120b;
+   * `army/team-kind.md`: 0 the local human, 1 a remote one, 2 the computer):
+   * the COMPUTER's pig only hums, and the side's music steps; a human's SAYS
+   * a line, picked off its own health.
    *
-   * `computer` is that split — whoever is not on the keyboard this turn — and
-   * `health` is the acting pig's, which is what chooses the line.
+   * `computer` is that split — the machine plays this turn — and `health` is
+   * the acting pig's, which is what chooses the line.
    *
    * `poisoned` is the gas's bit on the acting pig and `sheltered` whether it
    * is inside a vehicle or a building — the two things `Pig::React(7)` tests

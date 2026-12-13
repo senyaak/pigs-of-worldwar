@@ -63,10 +63,23 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   collider: senyaak/pigs-of-worldwar#881.
 - `[exe]` **Two bullets pass through each other**: both shapes are disabled
   points, never paired (`movement/pairing.md`, 0x4073C2..0x4073DE, 0x406F43).
-- `[gap]` **The guns' other rounds, the darts and the flames are not
-  shoved.** The exe's sweep reaches them too, with a reach cut for their
-  disabled shape (`movement/sweep.md`, 0x406940), but whether their rows give
-  them gravity is not read, and the remake flies them straight: #626.
+- `[exe]` **An explosion never touches a bullet or a dart in flight**,
+  however close, its own centre included. A gun's round (kinds 12..19, 44)
+  and a dart (36, 54) are the null point (0x432243), and the point's pair test
+  takes the blast's move, of length zero, down its swept arm, where both
+  roots are 0 and `0 < 0` fails (`weapons/fire/blast-push-projectile.md`
+  § A gun's round, a dart and a flame, 0x408AF7): no contact, no push. It
+  flies on straight, as if no blast were there. Listed in
+  [../exe-fixes.md](../exe-fixes.md).
+- `[exe]` **A flame-thrower flame is shoved like a shell.** The two flames
+  (kinds 23, 45) are spheres of 64 (0x4322AE), reached out to the blast's
+  radius plus 64, and take the push once, the mass 30 and the push above
+  (0x40A500). Their rows give them no gravity (row +0x24 is 0, 0x4C23EC,
+  0x4C275C) and state 2 sets no velocity (0x436150), so a flame flies on
+  straight along `v + push`, veering away from the blast and sharply up: a
+  grenade's burst 256 to the side of one flying level turns it some 25° aside
+  and 40° up. Its handler does nothing with the blast (0x4383E6 → 0x438462 →
+  0x438495).
 - `[exe]` **An explosion throws a laid TNT or skill 38's charge lying
   still**, and never the plain MINE: see [laid-charge.md](laid-charge.md).
 - `[gap]` **A laid AP MINE is not thrown**: the remake keeps a hand-laid

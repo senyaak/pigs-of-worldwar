@@ -14,6 +14,8 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
+import type { Page } from '@playwright/test'
+
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
 import { parseSrl } from '../../src/lib/formats/srl'
@@ -24,6 +26,8 @@ import {
   SURFACE_SOUNDS
 } from '../../src/renderer/src/audio/battle'
 import { DEFAULT_ARM } from '../../src/lib/game/footsteps'
+import { turnSecondsFor } from '../../src/lib/game/turns'
+import { AI_START_SECONDS } from '../../src/lib/game/ai'
 import { parsePog } from '../../src/lib/formats/pog'
 import { boxOf } from '../../src/lib/game/obstacles'
 import { SKILL } from '../../src/lib/game/skills'
@@ -46,6 +50,17 @@ import { openBattle } from '../load'
 
 const bank = (relPath: string): ReturnType<typeof parseSrl> =>
   parseSrl(readFileSync(path.join(GAME_DIR, relPath)))
+
+/**
+ * Whether the battle's bank has arrived. It loads beside the scene, and a
+ * sound asked for before it lands is neither played nor heard
+ * (audio/battleSound.ts) — so a spec that slices what is heard waits for it
+ * first. Not on a turn's own noise: on the player's turn its pig SPEAKS
+ * (audio/pigNoise.ts), which is the voice's and not the bank's. Filtered to one
+ * name, the computer pig's hum, so the console lists one line, not ninety-nine.
+ */
+const bankArrived = (page: Page): Promise<boolean> =>
+  page.evaluate((name) => window.pow!.sfx!.list(name).length > 0, BATTLE_SOUNDS.ready.sound)
 
 test('the sound banks are numbered lists of files', () => {
   const battle = bank('Audio/sfxday.srl')
@@ -121,27 +136,15 @@ test('the pig is heard jumping and landing', async ({ app }) => {
   // `arrayContaining` over everything heard so far would be satisfied by the
   // drop's landing before this jump had even come down.
   //
-  // The turn's own grunt has to have landed FIRST. It goes down as the GET
-  // READY card does and it WAITS for the bank if the bank is still loading
-  // (audio/battleSound.ts), so on a slow load it arrives after the warp and
-  // lands inside the slice below.
-  await expect.poll(async () => (await heard()).includes(BATTLE_SOUNDS.ready.sound)).toBe(true)
+  // The bank has to have landed FIRST, or the jump is asked of a silent one.
+  // A turn handed over inside the slice adds nothing to it: CAMP fields one
+  // side, the player's, and a human pig's turn opens on its line, not on a
+  // bank sound (exe: anim/idle.md row 7, 0x4724E2; army/team-kind.md).
+  await expect.poll(() => bankArrived(page)).toBe(true)
   const beforeJump = (await heard()).length
   await tap(page, 'jump')
-  // …and the grunt is taken OUT of the slice as well as waited for, because
-  // waiting is not enough: the TURN CLOCK is real time, and a full-suite run
-  // under load can spend long enough between the battle opening and this jump
-  // that the turn hands over — which starts the next pig's turn and grunts
-  // again, inside the slice. Seen once in three full runs, on a slice that came
-  // back `[P_HMMM, jump, land]`: the jump and the landing were both there, in
-  // order, with a turn boundary sitting in front of them. This spec is about
-  // the two, so the third is filtered rather than raced.
   await expect
-    .poll(
-      async () =>
-        (await heard()).slice(beforeJump).filter((sound) => sound !== BATTLE_SOUNDS.ready.sound),
-      { message: 'the jump and the landing' }
-    )
+    .poll(async () => (await heard()).slice(beforeJump), { message: 'the jump and the landing' })
     .toEqual([BATTLE_SOUNDS.jump.sound, BATTLE_SOUNDS.land.sound])
 
   expect(app.errors()).toEqual([])
@@ -165,11 +168,8 @@ test('a walking pig sounds like the ground it is on', async ({ app }) => {
   // TURNING on the spot rather than walking off: clip 4 carries two footfalls
   // a lap the way the run cycle does (lib/game/footsteps.ts), and a pig that
   // stays on its own tile cannot walk onto a different material.
-  // The turn's own grunt (P_HMMM) goes down as the GET READY card does, and it
-  // WAITS for the bank if the bank is still loading (audio/battleSound.ts) —
-  // so it can land after the warp. Wait for it rather than slicing over it, or
-  // the footsteps below are read one out of step.
-  await expect.poll(async () => (await heard()).includes('P_HMMM')).toBe(true)
+  // The bank first, or the first hooves fall on a silent one and are not heard.
+  await expect.poll(() => bankArrived(page)).toBe(true)
   const before = (await heard()).length
   await press(page, 'turnLeft')
   await page.waitForTimeout(900)
@@ -213,11 +213,8 @@ test('…and up on a BRIDGE the feet are held off the ground: the default arm, s
 
   // And it is heard. Turning on the spot rather than walking on: clip 4 carries
   // two footfalls a lap (lib/game/footsteps.ts) and the pig stays on the deck.
-  // The turn's own grunt (P_HMMM) goes down as the GET READY card does, and it
-  // WAITS for the bank if the bank is still loading (audio/battleSound.ts) —
-  // so it can land after the warp. Wait for it rather than slicing over it, or
-  // the footsteps below are read one out of step.
-  await expect.poll(async () => (await heard()).includes('P_HMMM')).toBe(true)
+  // The bank first, or the first hooves fall on a silent one and are not heard.
+  await expect.poll(() => bankArrived(page)).toBe(true)
   const before = (await heard()).length
   await press(page, 'turnLeft')
   await page.waitForTimeout(900)
@@ -234,44 +231,61 @@ test('…and up on a BRIDGE the feet are held off the ground: the default arm, s
   expect(app.errors()).toEqual([])
 })
 
-test('a level plays MUSIC, and the TURN is what asks for it', async ({ app }) => {
+test('#457 R1 R2 the computer\'s turn opens on a hum and the MUSIC; the player\'s on neither', async ({ app }) => {
+  const machineTurn = (AI_START_SECONDS + turnSecondsFor('LIBERATE') + 15) * 1000
+  // The machine's whole turn is waited out below, past the default 30 s.
+  test.setTimeout(machineTurn + 60_000)
   // Play: nothing played at all, and nothing in the remake had ever opened the
   // MUSIC folder — so this asserts the whole road rather than one link: the
   // file is found, decoded, and sounding.
   //
-  // The exe's own arm is `0x491240`, in the START OF TURN mode and only on the
-  // arm the local human's controller takes: `clip = counter + 4·set`, volume
-  // 0x46, and then the counter steps 0..3. So a side owns four tracks, they
-  // come one A TURN, and a track running out is followed by quiet
-  // (audio/music.ts). Which SET a side owns was READ 2026-08-24 — the byte
-  // is the pig's LANGUAGE, `Team::SkinOf(nation)` — so the whole arithmetic
-  // is the exe's now, and that is what this pins.
+  // exe: speech/pigs.md § The MUSIC, 0x491208 (0x490D9D, 0x48FC12) — the
+  // start-of-turn music plays only when the acting side answers 2, the
+  // computer's kind (army/team-kind.md); 0x491240 plays clip counter + 4·set
+  // at volume 0x46, then steps the counter. The stepping, turn by turn, is
+  // unit/turnMusic.spec.ts's; this is the wiring, from the handover to the
+  // file. LIBERATE: side 0 the player's, side 1 the machine's.
   const { page } = app
-  await openBattle(page)
+  await openBattle(page, 'LIBERATE')
   await expect(page.locator('#battle')).toBeVisible()
 
   const music = (): Promise<{ clip: number | null; track: string | null; played: number[] }> =>
     page.evaluate(() => window.pow!.music!.now())
+  const heard = (): Promise<string[]> => page.evaluate(() => window.pow!.debug!.sounds())
+  await expect.poll(() => bankArrived(page)).toBe(true)
 
-  // The track is fetched and decoded before it sounds, so it lands a beat into
-  // the turn it belongs to.
-  await expect.poll(async () => (await music()).clip !== null, { timeout: 15_000 }).toBe(true)
-
-  const first = await music()
-  expect(first.clip, 'a clip of the thirty').toBeGreaterThanOrEqual(0)
-  expect(first.clip!).toBeLessThan(30)
-  // Clip N is the MCI pair (N+3, N+4), so the file is Track{N+3} — which is
-  // what lands the thirty clips on Track03..Track32 (0x43b4c0).
-  expect(first.track).toBe(`MUSIC/Track${String(first.clip! + 3).padStart(2, '0')}.ogg`)
-  // A side's first turn opens on the first of its four: the exe plays the
-  // counter's clip and THEN steps it.
-  expect(first.clip! % 4, 'the first of the set').toBe(0)
-
-  // …and the NEXT turn takes the next of the four rather than the same one.
+  // The player's turn: no music asked, and no hum (its pig speaks instead).
+  await expect.poll(() => hud(page)).toMatchObject({ turn: 1, side: "TOMMY'S TROTTERS" })
+  expect((await music()).played, 'no music on the player\'s turn').toEqual([])
+  const beforeMachine = (await heard()).length
   await skipTurn(page)
-  await expect.poll(async () => (await music()).played.length, { timeout: 20_000 }).toBeGreaterThan(1)
-  const asked = (await music()).played
-  expect(asked[1], 'the second of the set, in order').toBe(asked[0] + 1)
+
+  // The computer's turn: its pig hums (exe: anim/idle.md row 7, 0x4725FB —
+  // P_HMMM, kind 2's arm)…
+  await expect.poll(() => hud(page)).toMatchObject({ turn: 1, side: 'GARLIC GRUNTS' })
+  await expect
+    .poll(async () => (await heard()).slice(beforeMachine), { message: 'the computer\'s pig hums' })
+    .toContain(BATTLE_SOUNDS.ready.sound)
+  // …and its side's music steps. The track is fetched and decoded before it
+  // sounds, so it lands a beat into the turn it belongs to.
+  await expect.poll(async () => (await music()).clip !== null, { timeout: 15_000 }).toBe(true)
+  const first = await music()
+  // exe: speech/pigs.md § The MUSIC — the set is the skin: LIBERATE's enemy
+  // is the French (e2e/002/battle.spec.ts), skin 2, set 8..11; a side's first
+  // turn opens on the first of its four, since the exe plays the counter's
+  // clip and THEN steps it.
+  expect(first.played, 'the French computer\'s first of four, and nothing before it').toEqual([8])
+  expect(first.clip).toBe(8)
+  // Clip N is the MCI pair (N+3, N+4), so the file is Track{N+3} (0x43b4c0).
+  expect(first.track).toBe('MUSIC/Track11.ogg')
+
+  // …and the turn after, the player's again, asks for nothing more. Nothing is
+  // pressed: the machine ends its own turn, which may take the whole clock
+  // (e2e/002/battle.spec.ts says how long, and why).
+  await expect
+    .poll(() => hud(page), { timeout: machineTurn, message: 'the machine plays its own turn' })
+    .toMatchObject({ turn: 2, side: "TOMMY'S TROTTERS" })
+  expect((await music()).played, 'no music on the player\'s second turn').toEqual([8])
 
   expect(app.errors()).toEqual([])
 })
@@ -288,24 +302,21 @@ test('the bank SURVIVES a mission restart — the second battle still sounds', a
   await expect(page.locator('#battle')).toBeVisible()
 
   const heard = (): Promise<string[]> => page.evaluate(() => window.pow!.debug!.sounds())
-  // The first battle sounds — the turn's own grunt proves the bank arrived.
-  await expect.poll(async () => (await heard()).includes('P_HMMM')).toBe(true)
+  // The first battle's bank arrives.
+  await expect.poll(() => bankArrived(page)).toBe(true)
 
   // A RESTART: the same battle torn down and built again, which is what the
   // debrief's RETRY and a step back both do (ui/battle.ts `start`).
   expect(await swapMap(page, 'CAMP')).toBe(true)
   await beginTurn(page)
 
-  // The SECOND battle's own turn grunt — a fresh sound list (the debug
-  // surface was rebuilt with the scene), so hearing anything at all is the
-  // whole assertion. Before the fix this poll starved: the shared bank came
-  // back disposed and every play() returned early.
-  await expect.poll(async () => (await heard()).includes('P_HMMM')).toBe(true)
-
-  // …and a driven noise still lands end to end. CONTAINS rather than the
-  // first jump test's exact pair: a restarted battle has its own stragglers
-  // (a hoof, a late grunt) and which of them shares the slice is not what
-  // this spec is about — hearing anything at all is.
+  // The SECOND battle's own noise — a fresh sound list (the debug surface was
+  // rebuilt with the scene), so hearing a driven noise land end to end is the
+  // whole assertion. Before the fix it starved: the shared bank came back
+  // disposed and every play() returned early. CONTAINS rather than the first
+  // jump test's exact pair: a restarted battle has its own stragglers (a
+  // hoof) and which of them shares the slice is not what this spec is about —
+  // hearing anything at all is.
   await warp(page, -4352, 8448, 0)
   const before = (await heard()).length
   await tap(page, 'jump')
@@ -327,7 +338,7 @@ test('moving the highlight in the weapon menu CLICKS', async ({ app }) => {
   await expect(page.locator('#battle')).toBeVisible()
 
   const heard = (): Promise<string[]> => page.evaluate(() => window.pow!.debug!.sounds())
-  await expect.poll(async () => (await heard()).includes('P_HMMM')).toBe(true)
+  await expect.poll(() => bankArrived(page)).toBe(true)
 
   // Open the menu — its own noise — then step the cursor once.
   await press(page, 'skills')
@@ -353,7 +364,7 @@ test('#122 R1 a skill CHOSEN clicks twice, and the weapon comes out with S_UNHOL
   await expect(page.locator('#battle')).toBeVisible()
 
   const heard = (): Promise<string[]> => page.evaluate(() => window.pow!.debug!.sounds())
-  await expect.poll(async () => (await heard()).includes('P_HMMM')).toBe(true)
+  await expect.poll(() => bankArrived(page)).toBe(true)
 
   await press(page, 'skills')
   await expect.poll(async () => (await heard()).includes(BATTLE_SOUNDS.menuOpen.sound)).toBe(true)
@@ -380,8 +391,8 @@ test('R1 a thrown grenade is heard as the pig: its line, a grunt, its steps — 
   const heard = (): Promise<string[]> => page.evaluate(() => window.pow!.debug!.sounds())
   const barks = (): Promise<number> => page.evaluate(() => window.pow!.debug!.barks().length)
   await warp(page, -4352, 8448, 0)
-  // The turn's own grunt first, so it does not land inside the slice below.
-  await expect.poll(async () => (await heard()).includes(BATTLE_SOUNDS.ready.sound)).toBe(true)
+  // The bank first, so the throw's noises are heard.
+  await expect.poll(() => bankArrived(page)).toBe(true)
   expect(await page.evaluate(() => window.pow!.give!(19))).toBe(true)
   await expect.poll(() => page.evaluate(() => window.pow!.debug!.holding())).toBe(19)
 
@@ -420,10 +431,10 @@ test('#250 going into the shelter snorts, strains and scuffs; coming out snorts 
   const heard = (): Promise<string[]> => page.evaluate(() => window.pow!.debug!.sounds())
   const shelter = (): Promise<{ inside: number | null; doorway: number | null }> =>
     page.evaluate(() => window.pow!.debug!.shelter())
-  /** What the pig itself made since `from`: the turn's own grunt left out, as it
-   * lands wherever the handover falls. */
-  const since = async (from: number): Promise<string[]> =>
-    (await heard()).slice(from).filter((sound) => sound !== BATTLE_SOUNDS.ready.sound)
+  /** What the pig made since `from`. The turn skipped below hands back to
+   * the player's own pig, whose turn opens on its line and not on a bank
+   * sound (exe: anim/idle.md row 7, 0x4724E2; army/team-kind.md). */
+  const since = async (from: number): Promise<string[]> => (await heard()).slice(from)
   const snort = BATTLE_SOUNDS.doorSnort.sound
   const exert = BATTLE_SOUNDS.exert.sound
 
@@ -435,7 +446,7 @@ test('#250 going into the shelter snorts, strains and scuffs; coming out snorts 
   const x = box.x + Math.cos(box.turn) * (box.halfX + 40)
   const z = box.z - Math.sin(box.turn) * (box.halfX + 40)
   await warp(page, x, z, Math.atan2(box.x - x, box.z - z))
-  await expect.poll(async () => (await heard()).includes(BATTLE_SOUNDS.ready.sound)).toBe(true)
+  await expect.poll(() => bankArrived(page)).toBe(true)
   await expect.poll(async () => (await shelter()).doorway, { timeout: 4000 }).not.toBeNull()
 
   // IN: the snort, then the effort, then the scuff — 54 frames, two seconds.
