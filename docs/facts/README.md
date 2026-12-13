@@ -42,7 +42,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [battle-sound.md](battle-sound.md) — where a sound is: the speech duck, the falloff, the pan; the ambience's three counters, its plays, what cuts them
 - [bridges-and-ramps.md](bridges-and-ramps.md) — tilted ramps and roofs, walking them, bridges, their sound, CAMP's gap
 - [buildings.md](buildings.md) — the two hospitals among the six buildings, a pillbox's magazine (45 and 46, three rounds each), a building broken by a blast: its pigs put out, then its own blast
-- [camera.md](camera.md) — the press view of 35..38 and 51..56, a flight kept inside the middle 60% of the frame
+- [camera.md](camera.md) — the press view of 35..38 and 51..56, a flight's aim point, which may leave it out of the top of the frame
 - [class-records.md](class-records.md) — which record of the class table a pig is built from: its class with one player, its family 17..22 with more
 - [code-layout.md](code-layout.md) — the domains, fixed steps and one random stream, the brain's process, the snapshot, the bus
 - [computer-aim.md](computer-aim.md) — a gun aimed straight and taken only on the exe's clear line; no level to choose: the computer's one skill is its aim error, sized by rank tier, sides, range and map id
