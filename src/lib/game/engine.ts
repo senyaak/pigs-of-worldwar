@@ -1062,7 +1062,7 @@ export function createEngine(parts: EngineParts): Engine {
   /** The level's opening, and every pig that comes in from off the field
    * after it. A map whose squad has no canopy stands on its markers instead:
    * nobody opens the level under one. */
-  const dropIn = createDropIn(world.parachutes ? pigs() : [], query, bus.emit, random)
+  const dropIn = createDropIn(world.parachutes ? pigs() : [], { query, obstruction: obstacles }, bus.emit, random)
 
   /** What the water costs whoever stands in it (lib/game/drowning.ts). Its own
    * domain because it is nobody's turn in particular: the exe runs it over the

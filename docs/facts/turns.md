@@ -209,6 +209,31 @@
   action that key is in the remake's bindings is
   senyaak/pigs-of-worldwar#697's.
 
+- `[exe]` **A canopy that comes down on an object stands on it.** On the
+  top of a deck, a roof or a prop the landing is 0x4717D0's, but the pig is
+  not put at the ground's height under the object: it is lifted clear of
+  whatever its body touches, 32 at a time and at most 128 (16 and 64 in this
+  world, `fromExeY`), and stays at the first height that touches nothing
+  (`parachute/object-landing.md` § Landed, 0x471840, 0x4718B1;
+  `movement/collision-box.md` § Where the box stands, 0x4798B0). Over water
+  the landing is still the dry one: the water's 0x471BE0 is the landscape
+  callback's pick alone (0x477186, `parachute/notes.md` § Landing). So
+  ZULUS's pig on marker 45 comes down on its bridge deck
+  (`movement/born-off-height.md`). The object met is the one a falling body
+  lands on (`Obstruction.roof`). The same holds for 50 JETPACK's let-go canopy
+  ([weapons/jetpack.md](weapons/jetpack.md)). `descendPig` in
+  lib/game/canopyLanding.ts, `liftClear` in lib/game/liftClear.ts;
+  `unit/canopyLanding.spec.ts`, `e2e/002/canopy-on-deck.spec.ts`.
+- `[gap]` **A drop starts over the ground under its marker, not over the
+  marker**: the lifts add to the body's y, which is the marker's own
+  (`parachute/drop-heights.md`, 0x467016..0x46701B; 0x46789E for an
+  arrival), and the engine adds them to the landscape's height. A marker on a
+  deck higher than the lift, MEDIX's 26, starts its pig under the deck, and it
+  comes down on the ground beneath. #1248.
+- `[gap]` **Which objects a canopy lands on is not told apart**: a side or a
+  moving body losing the canopy, a pig landed on and the crates passed through
+  are senyaak/pigs-of-worldwar#659 (`parachute/object-landing.md`).
+
 - `[gap]` **What else the walker does for an arrival is not built**: it puts
   the camera on the arriving pig (0x4973FE, camera mode 3 at 0x49740C) and
   plays the event sting (0x49741D..0x49742F, `speech/pigs.md`).
