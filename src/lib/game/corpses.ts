@@ -301,6 +301,9 @@ interface Corpse {
   /** Its fall through the bed while the clip plays, or null when it lies
    * still (`CorpseFall`). Decided with `wet`. */
   fall: CorpseFall | null
+  /** Left by a lost turn with no pass to mark it (`leave`): on land it lies
+   * on, stillness or not, until a turn ends the ordinary way (`mark`). */
+  unmarked: boolean
 }
 
 export interface Corpses {
@@ -325,6 +328,26 @@ export interface Corpses {
    * the sweep, and anything else is not a corpse here: false.
    */
   wake(pig: Pig): boolean
+  /**
+   * **A LOST TURN LEAVES ITS CORPSE LYING** (`turns/lost-turn-corpse.md`).
+   * When no pig of a side can act, `Game::NextTurn` runs the top-of-turn pass
+   * on the pig it passes over (0x48F946) and only then writes mode 3
+   * (0x48F95B), over the mode 13 the poison's death asked for; mode 3 ends in
+   * `NextTurn` (0x4910A1) with neither the pass 0x497760 nor 0x494570. Nothing
+   * else marks a corpse (`[pig+0x233]`: the constructor, the score game's
+   * return, the water 0x46F60D and the pass 0x49778A), so on land it waits in
+   * state 6 (0x46F62B) through the turns after, however still the field is.
+   * In wet water it still marks itself, as any corpse does (0x46F60D).
+   * The exe's defect, built as it has it (docs/facts/exe-fixes.md).
+   */
+  leave(pig: Pig): void
+  /**
+   * **A TURN ENDS THE ORDINARY WAY**: its pass finds every corpse still lying
+   * and marks it (the walk's stop 0x49772F, the mark 0x49778A), so a corpse
+   * a lost turn left goes on like any other — the stillness and the quiet
+   * that stand for that pass here (DEATH_QUIET), then its dying.
+   */
+  mark(): void
   /** Burn the deaths down; once a step, after the tumbles — a corpse a blast
    * threw finishes its flight before it finishes its death. */
   update(delta: number): void
@@ -535,7 +558,16 @@ export function createCorpses(
       // blow does to it in the WOUNDED pose (the exe's state 6, clip 29),
       // and the dying starts in `update`, once the stage is still.
       world.anim.setClip(pig, ANIM.WOUNDED)
-      dying.push({ pig, wet: false, kind: DeathKind.Land, riding: true, quiet: DEATH_QUIET, woken, fall: null })
+      dying.push({
+        pig,
+        wet: false,
+        kind: DeathKind.Land,
+        riding: true,
+        quiet: DEATH_QUIET,
+        woken,
+        fall: null,
+        unmarked: false
+      })
     },
 
     update(delta) {
@@ -556,6 +588,12 @@ export function createCorpses(
           const drowning = !flying && feetDownAt(world.query, x, y, z) && inWater(world.query, x, z, y)
           if (drowning) {
             world.still(pig)
+          } else if (one.unmarked) {
+            // ON LAND a corpse a lost turn left waits for the pass's mark,
+            // which only a turn ended the ordinary way brings (`leave`,
+            // `mark`; 0x46F62B).
+            one.quiet = DEATH_QUIET
+            continue
           } else {
             // Still the blow's business — its own flight first, then the rest
             // of the world: the swimmers ashore, everything at rest. Anything
@@ -621,6 +659,15 @@ export function createCorpses(
       if (one === undefined || !one.riding) return false
       one.woken = true
       return true
+    },
+
+    leave(pig) {
+      const one = dying.find((corpse) => corpse.pig === pig)
+      if (one !== undefined && one.riding) one.unmarked = true
+    },
+
+    mark() {
+      for (const one of dying) one.unmarked = false
     },
 
     live: () => dying.length,
