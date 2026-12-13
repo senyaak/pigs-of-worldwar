@@ -18,8 +18,10 @@ import {
   openTargetView,
   padTargetView,
   restingCamera,
+  SPRING_SHARE,
   stepTargetView,
-  THROWN_REST
+  THROWN_REST,
+  TWO_PI_EXE
 } from '../src/lib/game/targetView'
 import type { Pad, TargetView } from '../src/lib/game/targetView'
 import type { Spot } from '../src/lib/game/pressCamera'
@@ -50,6 +52,28 @@ const arrive = (from: ReturnType<typeof oldCamera>): { view: TargetView; frames:
   }
   return { view, frames, yaws }
 }
+
+test.describe('#578 — the exe\'s two constants, bit for bit', () => {
+  test('R1: the distance spring\'s share is the float 0x3EAA7EFA', { tag: '@nodata' }, () => {
+    // exe: weapons/fire/targeting-camera.md § The approach step 2 — `push
+    // 0x3eaa7efa` at 0x4A2B73, the scale 0x4A0960 multiplies the error by.
+    expect(new Uint32Array(new Float32Array([SPRING_SHARE]).buffer)[0]).toBe(0x3eaa7efa)
+    // …and stored as a float it widens back to itself: nothing was rounded on
+    // the way in.
+    expect(Math.fround(SPRING_SHARE)).toBe(SPRING_SHARE)
+  })
+
+  test('R3: the tables\' 2π is the double at 0x4BC710, float 2π widened', { tag: '@nodata' }, () => {
+    // exe: 0x44E14B `fmul qword ptr [0x4bc710]` — the bytes there are
+    // 00 00 00 60 fb 21 19 40, the double 0x401921FB60000000.
+    const bytes = new DataView(new Float64Array([TWO_PI_EXE]).buffer)
+    expect(bytes.getUint32(4, true)).toBe(0x401921fb)
+    expect(bytes.getUint32(0, true)).toBe(0x60000000)
+    // That is 2π rounded to a float: a hair OVER 2π, not under.
+    expect(TWO_PI_EXE).toBe(Math.fround(2 * Math.PI))
+    expect(TWO_PI_EXE).toBeGreaterThan(2 * Math.PI)
+  })
+})
 
 test.describe('the approach — where camera mode 9 comes to rest', () => {
   test('from the chase it arrives on frame 17, 14904 over the pig and 1645 back', { tag: '@nodata' }, () => {
@@ -179,7 +203,7 @@ test.describe('the ground point — where the placing press puts the target', ()
     // (done under 5.0, 0x4BD664): 100 → 25 → 62.5 → 81.25 → 90.625 on ground
     // at 0, where the line is never under the ground before t = 100.
     const { view } = arrive(oldCamera(3072, 768, 0x46))
-    const reach = Math.trunc(view.camera.y * Math.sin((((view.pitch + 0x400) & 0xfff) * 6.2831852) / 4096))
+    const reach = Math.trunc(view.camera.y * Math.sin((((view.pitch + 0x400) & 0xfff) * TWO_PI_EXE) / 4096))
     const g = groundPoint(view, FLAT)
     expect(g.x - view.cursor.x).toBe(Math.trunc(Math.trunc(90.625 * reach * Math.fround(0.01))))
   })

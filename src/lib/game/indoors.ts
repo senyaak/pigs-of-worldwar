@@ -677,7 +677,7 @@ const KEPT_INSIDE: ReadonlySet<Slot['skill']> = new Set([
  * The exe walks the pig's slots twice, the ones not just handed over first and
  * then the ones that were (the slot's `gained`, lib/game/inventory.ts); this
  * list does not order by it yet, so the three follow the pig's slot order — the gap
- * is in docs/facts/vehicles.md, owned by #407.
+ * is in docs/facts/vehicles/magazine-and-eject.md, owned by #407.
  */
 export const choosableIn = (
   carrying: readonly Slot[],

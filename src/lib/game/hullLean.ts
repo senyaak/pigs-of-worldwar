@@ -32,7 +32,7 @@
 // the exe measures that object's top instead (0x49E970, the probe sphere);
 // the remake undoes every such frame, its lean with it (lib/game/drive.ts), so
 // only a hull BUILT on an object would ask, and no shipped one is
-// (docs/facts/vehicles.md).
+// (docs/facts/vehicles/set-down-and-lean.md).
 //
 // Pure, game space, Y-down.
 

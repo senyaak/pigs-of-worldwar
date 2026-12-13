@@ -25,6 +25,7 @@ import {
   GUIDED_EFFECT,
   HEAL_EFFECT,
   HOMING_EFFECT,
+  ROCKET_EFFECT,
   JETPACK_EFFECT,
   MINE_EFFECT,
   MORTAR_EFFECT,
@@ -63,6 +64,7 @@ export interface EffectField {
    * a near-black cloud and five jets of grey smoke, and both TNTs' 0x59 reads
    * row 15, a dim cloud under three rising rings, and the GUIDED and HOMING
    * MISSILES' 0x48 and 0x49 read row 16, seven grey smoke jets trailing rust and two bursts,
+   * and the 15 ROCKET's 0x4B reads row 13, three orange rings and three small bursts,
    * and the JETPACK's 0x52 reads the bazooka's row 1, and the MORTAR's 0x58 and
    * the AIRBURSTS' 0x5A read row 3, grey puffs and no fireball, and their
    * sub-shells' 0x4A the bomblet's row 6. Anything else falls back to the
@@ -127,6 +129,7 @@ const BLASTS: readonly HitEffect[] = [
   TNT_EFFECT,
   GUIDED_EFFECT,
   HOMING_EFFECT,
+  ROCKET_EFFECT,
   JETPACK_EFFECT,
   SHELL_EFFECT,
   SHOCK_SHELL_EFFECT,
