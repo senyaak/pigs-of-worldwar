@@ -9,8 +9,6 @@ import { SKILL } from '../skills'
 import type { BattleCore } from './core'
 import { beginWade, pilotDown } from './wade'
 
-const BOOTS_SECONDS = 1
-
 // The battle LISTENS to its own weapons for the two things that stop a turn.
 // A blow does not decide that a turn ends; the OBJECT breaking does, which is
 // where the exe hangs it too (0x48d750), and every weapon simply announces.
@@ -19,11 +17,15 @@ export const listen = (core: BattleCore): void => {
   const sideOf = (pig: Pig): number => game.players.findIndex((player) => player.pigs.includes(pig))
   core.bus.on(
     handling({
-      killed: ({ pig }) => {
+      killed: ({ pig, noShore }) => {
         const dead = everyone().find((one) => one.id === pig)
         if (!dead) return
         if (game.currentPlayer.pigs.includes(dead)) state.tally.losses++
         else state.tally.kills++
+        // A pig with no shore in reach steps the side counters alone: its arm calls
+        // no kill handler, so it is nobody's kill (`damage/kill-handler.md` § The
+        // deaths that reach none of them, 0x4730D5..0x4731F5; lib/game/noShore.ts).
+        if (noShore !== undefined) return
         // …and the acting pig's own kills and damage dealt
         // (lib/game/scoreboard.ts, 0x467E11..0x467E38).
         core.scoreboard.killed(game.currentPig, sideOf(game.currentPig), sideOf(dead), dead.health)
@@ -103,12 +105,6 @@ export const listen = (core: BattleCore): void => {
       crateFreedClock: () => {
         state.clockHold = ClockHold.Down
       },
-      // THE BOOTS GET THEIR SECOND. The walk-away beat holds while a corpse
-      // is playing out and could end the very frame the boots land — which
-      // yanked the camera to the shooter for the sergeant's praise with the
-      // boots barely on the ground. Play: "после смерти - ещё секунду видны
-      // сапоги - а не сразу возвращается к стрелявшему." `[play]` — the exe's
-      // own pacing here is not read.
       // **A JETPACK THE WATER PUT OUT KEEPS THE TURN**: no blast and no
       // `Game::EndTurn` in the douse; mode 13 goes on until the pilot lands
       // in the water, which hands it back to the player there
@@ -142,9 +138,6 @@ export const listen = (core: BattleCore): void => {
         if (skill !== SKILL.JETPACK) return
         core.jetpack.drawn(game.currentPig)
         state.handRow = drawnRow(skill, state.handRow)
-      },
-      remains: () => {
-        state.bootsFor = BOOTS_SECONDS
       },
       broke: ({ target, at }) => {
         // A different effect from the hit, and the one play remembers as smoke.

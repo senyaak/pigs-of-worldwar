@@ -22,6 +22,7 @@ import { clockBeat } from '../src/lib/game/battle/turnEnd'
 import { createState } from '../src/lib/game/battle/state'
 import { WADE_QUIET, wadeBeat, walkingAway } from '../src/lib/game/battle/wade'
 import { NO_BODY } from '../src/lib/game/body'
+import { DeathKind } from '../src/lib/game/corpses'
 import { createDrowning, soakDamage } from '../src/lib/game/drowning'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
@@ -327,10 +328,15 @@ test('#519 R1 …and with no dry tile in reach it drowns where it fell', { tag: 
     flyOn(core, STEP_SECONDS)
   }
   // exe: water/notes.md, 0x4731F5 → 0x4680E0 — no ray found a tile: dead on
-  // the spot, which hands the turn on (0x4731FA → 0x494430).
+  // the spot. Its kind is the wrong tile's (damage/remains.md, 0x473170): x & 0x3F
+  // of −600 and z & 0x3F of 0 are column 40, row 0, water like the rest of this
+  // sea, so the wet death (0x47317E; lib/game/noShore.ts).
   expect(isDead(pig)).toBe(true)
-  expect(heard).toContainEqual({ kind: 'killed', pig: pig.id, drowned: true })
+  expect(heard).toContainEqual({ kind: 'killed', pig: pig.id, noShore: DeathKind.Water })
   expect(pig.position.x).toBe(-600)
+  // #548 R3 — it was the acting pig: `Game::EndTurn` (0x4731FA..0x47320F), which the
+  // battle answers the moment its acting pig is dead (turnEnd.ts, `clockBeat`).
+  expect(clockBeat(core, STEP_SECONDS)).toBe(true)
 })
 
 // ---- the clock from the douse on, with the battle's own shot and pack ----
