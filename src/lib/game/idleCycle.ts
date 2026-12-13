@@ -6,7 +6,9 @@
 // 0x4722D7), so a standing pig re-picks at the end of every pass:
 //
 // - wearing one of the idle clips (the set 0x471FC0 answers for), its cursor
-//   runs, and the frame the pass ends the picker is asked again (0x46F4C7).
+//   runs, and the frame the pass ends the picker is asked again (0x46F4C7) —
+//   the last pass, for a clip a reaction put on with a repeat count of more
+//   than one (lib/game/turnReact.ts; the count drops at each wrap, 0x46F4C7).
 //   The same clip again only starts it over (0x4722E3: the count bumped and
 //   0x4735C0, the clip-start that also rolls the face);
 // - in the box round a projectile (lib/game/cowerBox.ts), a pig wearing an
@@ -62,7 +64,7 @@ export function standAbout(world: IdleCycleWorld, pig: Pig, facts: IdleFacts): v
   const pick = (): void => pickNow(world, pig, facts)
   if (worn.index !== null && IDLE_CLIPS.has(worn.index)) {
     if (facts.boxed && worn.index !== COWER) pick()
-    else if (worn.elapsed >= clipSeconds(world.clips[worn.index])) pick()
+    else if (worn.elapsed >= worn.passes * clipSeconds(world.clips[worn.index])) pick()
     return
   }
   anim.hold(pig)

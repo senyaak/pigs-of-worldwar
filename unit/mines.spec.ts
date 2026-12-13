@@ -201,9 +201,119 @@ test('the reveal is exactly the one tile either way, on both axes', { tag: '@nod
   expect(mines.revealed([pigAt(256 + 1024, 256, 2)])).toEqual([])
   expect(mines.revealed([pigAt(256, 256 + 1024, 2)])).toEqual([])
   // exe: scanner/visibility.md, 0x476B4A — it is the bit that is tested, so a
-  // spent mine lights nothing.
+  // spent mine lights nothing for a detector that comes to it after it went off.
   mines.tread(256, 256)
   expect(mines.revealed([pigAt(256 + 512, 256, 2)])).toEqual([])
+})
+
+/** A field with one bedded mine at (256, 256) — col 32, row 32 — and an
+ * ENGINEER beside it, on the next tile east, with the step's watch primed. */
+const litField = (): {
+  mines: ReturnType<typeof createMines>
+  pigs: Pig[]
+  engineer: Pig
+} => {
+  const { mines, pigs } = field()
+  const sapper = pigAt(256, 256)
+  pigs.push(sapper)
+  mines.lay(sapper, MINE)
+  sapper.position.x = 9000
+  mines.bedAll()
+  const engineer = pigAt(256 + 512, 256, 2)
+  engineer.pigClass = 6
+  pigs.push(engineer)
+  mines.update(0)
+  return { mines, pigs, engineer }
+}
+
+/** A GRUNT — no detector — standing on (x, z). */
+const gruntAt = (x: number, z: number, id: number): Pig => {
+  const pig = pigAt(x, z, id)
+  pig.pigClass = 0
+  return pig
+}
+
+test('a mine a detector sees stays lit after it is trodden, until that detector walks on', { tag: '@nodata' }, () => {
+  const { mines, pigs, engineer } = litField()
+  const grunt = gruntAt(256, 256, 3)
+  pigs.push(grunt)
+  expect(mines.tread(256, 256)).toBe(true)
+  // exe: scanner/visibility.md, 0x4A6E30, 0x4A6F82 — the stamp writes nothing into
+  // the tile and the tread's `Map::SetMine` clears only the bit, so the tile
+  // wears Mine.tim on after the bit has gone.
+  expect(mines.buried(256, 256)).toBe(false)
+  expect(mines.revealed([engineer])).toEqual([{ col: 32, row: 32, x: 256, z: 256 }])
+  // …through steps in which the engineer stays on its tile, and the grunt walks:
+  // the restore is the DETECTOR's (0x4A777E reaches the reveal only for classes
+  // 4..7 and 14), when its body enters another tile (0x4A8AD8).
+  grunt.position.x = 256 - 1024
+  mines.update(0.04)
+  engineer.position.x = 256 + 600
+  mines.update(0.04)
+  expect(mines.revealed([engineer]), 'a move inside the tile restores nothing').toHaveLength(1)
+  // exe: scanner/visibility.md, 0x47690B..0x476A47 — entering another tile writes
+  // back the 3×3 round the one it left, and the stamp pass skips a tile with no
+  // bit (0x476B4A): plain ground from here.
+  engineer.position.x = 256 + 1024
+  mines.update(0.04)
+  expect(mines.revealed([engineer])).toEqual([])
+  engineer.position.x = 256 + 512
+  mines.update(0.04)
+  expect(mines.revealed([engineer]), 'and it does not come back').toEqual([])
+})
+
+test('a trodden tile goes plain when the turn passes, or when a pig leaves the map', { tag: '@nodata' }, () => {
+  {
+    const { mines, pigs, engineer } = litField()
+    pigs.push(gruntAt(256, 256, 3))
+    mines.tread(256, 256)
+    expect(mines.revealed([engineer])).toHaveLength(1)
+    // exe: scanner/visibility.md, 0x48F73C — `Game::NextTurn` restores every
+    // gated pig's block before the turn passes.
+    mines.restoreAll()
+    expect(mines.revealed([engineer])).toEqual([])
+  }
+  {
+    const { mines, pigs, engineer } = litField()
+    const grunt = gruntAt(256, 256, 3)
+    pigs.push(grunt)
+    mines.update(0)
+    mines.tread(256, 256)
+    mines.update(0.04)
+    expect(mines.revealed([engineer])).toHaveLength(1)
+    // exe: scanner/visibility.md, 0x468229 — a body leaving the map, of any
+    // class, runs the restore of every tile.
+    grunt.gone = true
+    mines.update(0.04)
+    expect(mines.revealed([engineer])).toEqual([])
+  }
+})
+
+test('a detector that treads its mine itself puts its ground back at once', { tag: '@nodata' }, () => {
+  const { mines, engineer } = litField()
+  // exe: movement/body-position-writers.md, weapons/mines/tread.md — the walk and
+  // the tread are both `Pig::UpdateMovement` 0x46B1E0 (the step's writes at
+  // 0x46B4BA..0x46BABC, the tile test at 0x46C00C), and the world step re-files
+  // the pig right after its update (effects/child-first-update.md, 0x4A89A6 →
+  // 0x4A7730), which writes back the 3×3 round the tile it left
+  // (scanner/visibility.md, 0x47690B) — and that block holds the mine's tile.
+  engineer.position.x = 256
+  expect(mines.tread(256, 256)).toBe(true)
+  mines.update(0.04)
+  expect(mines.revealed([engineer])).toEqual([])
+})
+
+test('a trodden tile stays lit only for the eyes that had it lit when it went off', { tag: '@nodata' }, () => {
+  const { mines, pigs, engineer } = litField()
+  pigs.push(gruntAt(256, 256, 3))
+  mines.tread(256, 256)
+  // exe: scanner/visibility.md, 0x476B4A, 0x476A49 — a stamp is made only on a
+  // tile whose bit is set, by the side whose turn it is: a detector that comes
+  // up after the tread was never one the tile was lit for.
+  const other = pigAt(256 - 512, 256, 4)
+  pigs.push(other)
+  expect(mines.revealed([other])).toEqual([])
+  expect(mines.revealed([engineer, other])).toHaveLength(1)
 })
 
 test('bedded clear of everyone it waits in the ground, revealed to detectors', { tag: '@nodata' }, () => {

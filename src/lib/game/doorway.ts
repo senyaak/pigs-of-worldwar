@@ -159,7 +159,9 @@ export function clearHeight(ground: number, way: Obstruction, x: number, z: numb
  * A building leaves it where it is. A vehicle puts it 1024 units away, a quarter
  * turn back from its own angle negated (0x469C8C), which is off its side at every
  * turn of the hull: the exe's polar helper (0x44E620) is cosine into x and sine
- * into z, and `box.turn` stands for the object's angle (see `exitHeading`).
+ * into z, and `box.turn` stands for the object's angle (see `exitHeading`). For a
+ * vehicle stored at yaw F that angle is `−0x400 − F` (0x499C76), so the exit is
+ * along `(cos F, sin F)` (`objects/vehicle-yaws.md`).
  */
 export function exitSpot(mount: Building, from: Point): { x: number; z: number } {
   if (mount.mount === 'building') return { x: from.x, z: from.z }
@@ -174,12 +176,13 @@ export function exitSpot(mount: Building, from: Point): { x: number; z: number }
  * Which way the pig faces coming out: both arms give it the object's own angle and
  * a quarter (building 0x46A123, vehicle 0x469C23).
  *
- * `box.turn` is that angle: a building's constructor turns its record by the yaw
- * less a quarter (0x43F3A3), which is `modelRotationY`. A vehicle's turns it by the
- * yaw negated less a quarter (0x499C76), which is the same number for the only yaw
- * any shipped vehicle is stored at, zero. The exe's pig walks along cosine-x, sine-z
- * (0x478CC6) and this engine's along sine-x, cosine-z, so an angle a is a heading of
- * π/2 − a, and the quarter cancels.
+ * `box.turn` is that angle (lib/game/recordTurn.ts): a building's constructor turns
+ * its record by the yaw less a quarter (0x43F3A3), a vehicle's by the yaw negated
+ * less a quarter (0x499C76). The exe's pig walks along cosine-x, sine-z (0x478CC6)
+ * and this engine's along sine-x, cosine-z, so an angle a is a heading of π/2 − a,
+ * and the quarter cancels. Out of a vehicle stored at yaw F that leaves the pig
+ * facing `(cos F, −sin F)`, the way he was carried mirrored across the x axis
+ * (`objects/vehicle-yaws.md` § What the player sees).
  */
 export const exitHeading = (mount: Building): number => -mount.box.turn
 

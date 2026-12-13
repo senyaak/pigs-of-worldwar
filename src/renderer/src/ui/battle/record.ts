@@ -31,6 +31,7 @@ export const listenRecord = (core: UiCore, bus: BattleBus): void => {
       // engine holds the battle in.
       missionOver: ({ won, turns }) => {
         state.verdict = won ? 'won' : 'lost'
+        state.endedItself = true
         if (won) sergeant(core, clipForClosing(turns))
       },
       // …and that beat has run out: the battle goes away, exactly as the LEAVE

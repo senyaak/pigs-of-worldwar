@@ -75,7 +75,7 @@ function stubAnim(): Anim & {
     hold: () => {},
     pace: () => {},
     update: () => {},
-    wornBy: () => ({ index: null, once: false, revision: 0, left: 0, elapsed: 0 }),
+    wornBy: () => ({ index: null, once: false, revision: 0, left: 0, elapsed: 0, passes: 1 }),
     overlayOf: () => ({ index: -1, phase: 0 }),
     clear: () => {}
   }

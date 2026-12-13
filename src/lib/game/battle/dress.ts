@@ -11,7 +11,6 @@ import type { IdleCycleWorld } from '../idleCycle'
 import { isHero } from '../idlePick'
 import type { IdleFacts } from '../idlePick'
 import { ANIM, inWater } from '../locomotion'
-import { SKILL } from '../skills'
 import { weaponOf } from '../weapons'
 import type { Weapon } from '../weapons'
 import type { BattleCore } from './core'
@@ -65,6 +64,10 @@ const cycleOf = (core: BattleCore): IdleCycleWorld => ({
 const idle = (core: BattleCore, pig: Pig, acting: Pig): void =>
   standAbout(cycleOf(core), pig, idleFacts(core, pig, acting))
 
+/** One frame of this pig standing about while the turn is the current pig's —
+ * for a beat that dresses one pig of its own (lib/game/battle/sargeBeat.ts). */
+export const standIdle = (core: BattleCore, pig: Pig): void => idle(core, pig, core.game.currentPig)
+
 /** One frame of a bystander the acting pig has come near — true when the
  * flinch took it (lib/game/flinch.ts). A pig inside a building or a vehicle
  * is in states 3 and 4, whose arm is not the standing one (0x46E112). */
@@ -82,8 +85,12 @@ export const startingBeat = (core: BattleCore, acting: Pig): boolean => {
   // place in it: `starting` is a control SET whose whole rule is that any
   // press ends the turn's beat and is then read again in the set that
   // follows (input/battleInput.ts, which polls ahead of this every frame).
+  //
+  // It stands about like any pig: the opening's own clip, which the card put
+  // on (lib/game/turnReact.ts, `announceTurn`), plays its pass and the idle
+  // picker follows it (the standing state, 0x46F3A6..0x46F4C7).
   if (game.starting) {
-    anim.setClip(acting, ANIM.IDLE)
+    idle(core, acting, acting)
     anim.overlay(acting, -1, 0)
     return true
   }
@@ -163,14 +170,14 @@ export const dressActing = (core: BattleCore, acting: Pig, weapon: Weapon): void
     // a step to take, and that request starts the clip over — so a pig that lands
     // on the run does not get up, and a pig left alone does
     // (`animations/notes.md`). A driven pig's gait wins; nothing else does.
-  } else if (state.holding === SKILL.SKIP_TURN && state.loco.clip === ANIM.IDLE) {
-    // A pig with SKIP TURN in hand stands there THINKING about it — clip 46,
-    // which play named. It replaces the IDLE only.
-    anim.setClip(acting, ANIM.THINKING)
   } else if (state.loco.clip === ANIM.IDLE || state.loco.clip === ANIM.WOUNDED) {
     // Its legs say it STANDS — no walk, no turn, no swim — and a pig standing
     // about wears what the idle picker gives it, the hurt stand included
-    // (lib/game/idleCycle.ts).
+    // (lib/game/idleCycle.ts). SKIP TURN in hand is no exception: its record
+    // puts no model in the hand and does not aim (0x4D8750 +0x0C, +0x15), so
+    // the picker gives what it gives an empty-handed pig, and the skill's own
+    // arm of `Pig::Attack` plays nothing — it puts the weapon away and returns
+    // (`weapons/melee.md`, 0x469610).
     idle(core, acting, acting)
   } else {
     anim.setClip(acting, state.loco.clip)
