@@ -123,7 +123,7 @@ const round = async (
   // used to, off a dip at (7909, -8090) that a throw has not reached in a long
   // while, and it went on passing only because the thrower was being flung
   // about by its own bursts until one of them happened to land near enough.
-  const vx = spot ? spot.x : THROWN_FROM.x + 12_000
+  const vx = spot ? spot.x : THROWN_FROM.x - 12_000
   const vz = spot ? spot.z : THROWN_FROM.z + 12_000
   victim.position = { x: vx, y: loaded.query.height(vx, vz), z: vz }
   victim.health = 100

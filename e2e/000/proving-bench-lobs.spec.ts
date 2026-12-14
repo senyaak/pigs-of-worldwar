@@ -35,10 +35,15 @@ import { OFF_THE_LINE_Z, benchInstalled, inHand, openBench, standAt, standOff, s
 import type { Bench } from '../bench'
 import { GAME_DIR } from '../launch'
 import { AIM_LOB } from '../../src/lib/game/aim'
+import { GAUGE_FULL, launchSpeed } from '../../src/lib/game/gauge'
 import { FRAME_SECONDS, PLAIN_GRAVITY, fromExeSpeed } from '../../src/lib/game/ballistics'
 import { originY } from '../../src/lib/game/body'
+import { lobBody, pigTouching } from '../../src/lib/game/bodyTouch'
 import type { Pig } from '../../src/lib/game/game'
+import { lobOf } from '../../src/lib/game/grenade'
 import type { Lobbed } from '../../src/lib/game/grenade'
+import { framesFlown } from '../../src/lib/game/lobFlight'
+import { LOB_STEP } from '../../src/lib/game/lobs'
 import { maxHealthFor } from '../../src/lib/game/health'
 import { restingY } from '../../src/lib/game/locomotion'
 import type { Point } from '../../src/lib/game/pose'
@@ -74,9 +79,9 @@ const MORTAR_AIM = 888
 /** 4096 to a turn, the engine's angle (weapons/cluster.md, 0x433A48). */
 const TURN = 4096
 
-/** How near a body's centre a round goes off on it: a pig's semi-axis and a round's.
- * exe: movement/sweep.md, 0x4A8F02 (0xAA) and 0x4A8ED5 (0x23), each halved by 0x405710. */
-const TOUCH = 0xaa / 2 + 0x23 / 2
+/** The charge a scattered child is launched at, the row's own 0xFFF: its speed is
+ * `row × charge >> 12` like any lob's (weapons/cluster.md, 0x432159..0x432173). */
+const CHILD_CHARGE = 0xfff
 
 /** The points a dummy stands with, far past anything thrown here. */
 const STOUT = 1000
@@ -199,11 +204,15 @@ async function launchOf(skill: Skill): Promise<{ speed: number; pitch: number; f
   takeUp(bench, skill, false)
   throwIt(bench, FULL_GAUGE)
   const [shot] = bench.engine.grenades.all()
-  const vy = shot.vy - PLAIN_GRAVITY * shot.age
+  // A lob keeps its velocity through a frame and takes the frame's gravity at
+  // its end (lib/game/lobFlight.ts, 0x410F12), so the launch is the velocity
+  // with the ENDED frames' gravity taken back out, not `g · age`.
+  const vy = shot.vy - PLAIN_GRAVITY * FRAME_SECONDS * framesFlown(shot.age)
   return {
     speed: Math.hypot(shot.vx, vy, shot.vz) / fromExeSpeed(1),
     pitch: Math.atan2(-vy, Math.hypot(shot.vx, shot.vz)),
-    frames: (shot.fuse + shot.age) / FRAME_SECONDS
+    // The fuse is whole frames; the sum only drifts off one by the float.
+    frames: Math.round((shot.fuse + shot.age) / FRAME_SECONDS)
   }
 }
 
@@ -372,7 +381,7 @@ test.beforeEach(() => {
 test('19 GRENADE: 300 a frame, a 153-frame fuse, 30 points at the core', async () => {
   const { speed, frames } = await launchOf(GRENADE)
   // exe: weapons/gas.md, 0x4C2030: kind 24 runs at 300 a frame at a full charge.
-  expect(speed).toBeCloseTo(300, 6)
+  expect(speed).toBeCloseTo(launchSpeed(300, GAUGE_FULL), 6)
   // exe: weapons/gas.md, 0x436A62: arming 3 + fuse 150 + `rand & 7`.
   expect(frames).toBeGreaterThanOrEqual(153)
   expect(frames).toBeLessThanOrEqual(160)
@@ -412,7 +421,7 @@ test('19 GRENADE: 300 a frame, a 153-frame fuse, 30 points at the core', async (
 test('20 CLUSTER GRENADE: the grenade, then five bomblets of 15 points at 250 a frame', async () => {
   const { speed, frames } = await launchOf(CLUSTER_GRENADE)
   // exe: weapons/gas.md, 0x4C2030: kind 25 is kind 24's row.
-  expect(speed).toBeCloseTo(300, 6)
+  expect(speed).toBeCloseTo(launchSpeed(300, GAUGE_FULL), 6)
   expect(frames).toBeGreaterThanOrEqual(153)
   expect(frames).toBeLessThanOrEqual(160)
 
@@ -424,7 +433,7 @@ test('20 CLUSTER GRENADE: the grenade, then five bomblets of 15 points at 250 a 
   // each on its own fuse (0x4C2030 + 33 × 40: arming 3, fuse 150, `rand & 7`).
   expect(flight.children).toHaveLength(5)
   for (const child of flight.children) {
-    expect(Math.hypot(child.vx, child.vy, child.vz) / fromExeSpeed(1)).toBeCloseTo(250, 6)
+    expect(Math.hypot(child.vx, child.vy, child.vz) / fromExeSpeed(1)).toBeCloseTo(launchSpeed(250, CHILD_CHARGE), 6)
     expect(child.fuse / FRAME_SECONDS).toBeGreaterThanOrEqual(153)
     expect(child.fuse / FRAME_SECONDS).toBeLessThanOrEqual(160)
   }
@@ -443,19 +452,25 @@ test('20 CLUSTER GRENADE: the grenade, then five bomblets of 15 points at 250 a 
   const heights = flight.children.map((child) => flight.bursts[0].at.y - child.y).map(Math.round)
   expect(heights).toEqual([160, 0, 40, 80, 120])
 
-  const core = await atTheCore(CLUSTER_GRENADE, flight)
-  // exe: weapons/cluster.md, 0x43290E: the grenade's 30; 0x433038: 15 for each of five,
-  // "worst case on one body: 30 + 5×15".
-  expect(core.damage).toEqual([30, 15, 15, 15, 15, 15])
-  expect(STOUT - core.health).toBe(105)
-  // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R from the burst. Force and
-  // radius: weapons/cluster.md, 0x43290E 2600 over 1024; the bomblet's row
-  // (0x4C2030 + 33 × 40) 1300 over 1024.
-  expect(core.throws).toHaveLength(6)
-  expectThrow(core.throws[0], core.from[0], 2600, 1024)
-  core.throws.slice(1).forEach((thrown, i) => {
-    expectThrow(thrown, core.from[i + 1], 1300, 1024)
-  })
+  // Two of the five come down on one step a field apart, so no one spot is
+  // at the core of both: each is stood on in a battle of its own, as 28's sub-shells are.
+  const [grenade, ...bomblets] = flight.bursts
+  for (const bomblet of bomblets) {
+    const core = await atTheCore(CLUSTER_GRENADE, flight, STOUT, [[grenade], [bomblet]])
+    // exe: weapons/cluster.md, 0x43290E: the grenade's 30; 0x433038: 15 for each of five,
+    // "worst case on one body: 30 + 5×15".
+    expect(core.damage[0]).toBe(30)
+    // …and a neighbour coming down at its field's rim may add its own few.
+    expect(core.damage.slice(1), 'the bomblet it stands on').toContain(15)
+    // exe: weapons/fire/phantom-sweep.md, 0x40A500: 1 - 3d/4R from the burst. Force and
+    // radius: weapons/cluster.md, 0x43290E 2600 over 1024; the bomblet's row
+    // (0x4C2030 + 33 × 40) 1300 over 1024.
+    expect(core.throws.length).toBeGreaterThanOrEqual(2)
+    expectThrow(core.throws[0], core.from[0], 2600, 1024)
+    core.throws.slice(1).forEach((thrown, i) => {
+      expectThrow(thrown, core.from[i + 1], 1300, 1024)
+    })
+  }
 
   const { inside, outside } = await atTheRim(CLUSTER_GRENADE, flight, 1109)
   // DIFFERS, #212: as 19. exe: weapons/fire/blast-range-and-rim.md, 0x48CC46: 9.
@@ -466,7 +481,7 @@ test('20 CLUSTER GRENADE: the grenade, then five bomblets of 15 points at 250 a 
 test('21 HIGH EXPLOSIVE: 300 a frame, 60 points at the core over a 1536 field', async () => {
   const { speed, frames } = await launchOf(HIGH_EXPLOSIVE)
   // exe: weapons/gas.md, 0x4C2030: kind 29 runs at 300 a frame.
-  expect(speed).toBeCloseTo(300, 6)
+  expect(speed).toBeCloseTo(launchSpeed(300, GAUGE_FULL), 6)
   // exe: weapons/gas.md, 0x436A62: arming 3 + fuse 150 + `rand & 7`.
   expect(frames).toBeGreaterThanOrEqual(153)
   expect(frames).toBeLessThanOrEqual(160)
@@ -494,7 +509,7 @@ test('21 HIGH EXPLOSIVE: 300 a frame, 60 points at the core over a 1536 field', 
 test('22 ROLLER: 300 a frame, 40 points at the core over a 1024 field', async () => {
   const { speed, frames } = await launchOf(ROLLER)
   // exe: weapons/gas.md, 0x4C2030: kind 31 runs at 300 a frame.
-  expect(speed).toBeCloseTo(300, 6)
+  expect(speed).toBeCloseTo(launchSpeed(300, GAUGE_FULL), 6)
   // exe: weapons/gas.md, 0x436A62: arming 3 + fuse 150 + `rand & 7`.
   expect(frames).toBeGreaterThanOrEqual(153)
   expect(frames).toBeLessThanOrEqual(160)
@@ -521,7 +536,7 @@ test('22 ROLLER: 300 a frame, 40 points at the core over a 1024 field', async ()
 test('26 POISON: 300 a frame, a stream of clouds, 15 flat once a throw and the bit, nobody thrown', async () => {
   const { speed, frames } = await launchOf(POISON)
   // exe: weapons/gas.md, 0x4C2030: kind 28 runs at 300 a frame.
-  expect(speed).toBeCloseTo(300, 6)
+  expect(speed).toBeCloseTo(launchSpeed(300, GAUGE_FULL), 6)
   // exe: weapons/gas.md, 0x436A62: arming 3 + fuse 150 + `rand & 7`.
   expect(frames).toBeGreaterThanOrEqual(153)
   expect(frames).toBeLessThanOrEqual(160)
@@ -556,7 +571,7 @@ test('26 POISON: 300 a frame, a stream of clouds, 15 flat once a throw and the b
 test('27 SUPER GRENADE: 300 a frame, 30 points at the core over a 1024 field', async () => {
   const { speed, frames } = await launchOf(SUPER_GRENADE)
   // exe: weapons/gas.md, 0x4C2030: kind 32 runs at 300 a frame.
-  expect(speed).toBeCloseTo(300, 6)
+  expect(speed).toBeCloseTo(launchSpeed(300, GAUGE_FULL), 6)
   // exe: weapons/gas.md, 0x436A62: arming 3 + fuse 150 + `rand & 7`.
   expect(frames).toBeGreaterThanOrEqual(153)
   expect(frames).toBeLessThanOrEqual(160)
@@ -565,11 +580,15 @@ test('27 SUPER GRENADE: 300 a frame, 30 points at the core over a 1024 field', a
   expect(flight.bursts).toHaveLength(1)
 
   const core = await atTheCore(SUPER_GRENADE, flight)
-  // exe: weapons/fire/damage.md, 0x48CC33: 3840 is 30 points inside 512 units.
-  expect(core.damage).toEqual([30])
-  expect(STOUT - core.health).toBe(30)
-  // exe: weapons/fire/phantom-sweep.md, 0x40A500: as 19, the row's 2600 over 1024.
-  expect(core.throws).toHaveLength(1)
+  // exe: weapons/fire/damage.md, 0x48CC33: 3840 is 30 points inside 512 units; then
+  // the ten rounds of 6 PISTOL's row it lets go from its own place (0x432E7C,
+  // lib/game/bulletFan.ts), 2560 each, 20 points, every one born in the body stood
+  // on it: a round is a point, and a point inside a box meets it.
+  expect(core.damage).toEqual([30, ...Array<number>(10).fill(20)])
+  expect(STOUT - core.health).toBe(230)
+  // exe: weapons/fire/phantom-sweep.md, 0x40A500: as 19, the row's 2600 over 1024 —
+  // and each of the ten rounds knocks it again, as any round of a gun does.
+  expect(core.throws).toHaveLength(11)
   expectThrow(core.throws[0], core.from[0], 2600, 1024)
 
   const { inside, outside } = await atTheRim(SUPER_GRENADE, flight, 1109)
@@ -584,7 +603,7 @@ test('28 MORTAR: no gauge, 45° at its floor, 50 points at the core, then three 
   // `[play]`, docs/facts/weapons/mortar.md: the no-gauge lob flies at the row's own speed.
   // exe: weapons/cluster.md, 0x4C26C0: 500 a frame. That the charge becomes the full one is
   // the hole that note names: the press writes a 1 (0x493A98).
-  expect(speed).toBeCloseTo(500, 6)
+  expect(speed).toBeCloseTo(launchSpeed(500, GAUGE_FULL), 6)
   // exe: weapons/cluster.md, 0x46A86D: 0x200 is its floor.
   expect(pitch).toBeCloseTo((AIM_LOB / TURN) * 2 * Math.PI, 6)
   // exe: weapons/cluster.md, 0x43200C: arming 0 and a2 0 is state 2, nothing counts it.
@@ -597,7 +616,7 @@ test('28 MORTAR: no gauge, 45° at its floor, 50 points at the core, then three 
   // turn apart off the shell's own yaw, heights stepped 40, the camera's third first.
   expect(flight.children).toHaveLength(3)
   for (const child of flight.children) {
-    expect(Math.hypot(child.vx, child.vy, child.vz) / fromExeSpeed(1)).toBeCloseTo(250, 6)
+    expect(Math.hypot(child.vx, child.vy, child.vz) / fromExeSpeed(1)).toBeCloseTo(launchSpeed(250, CHILD_CHARGE), 6)
     expect(Math.atan2(-child.vy, Math.hypot(child.vx, child.vz))).toBeCloseTo((0x3b6 / TURN) * 2 * Math.PI, 6)
   }
   const [third, first, second] = flight.children
@@ -641,18 +660,36 @@ test('28 MORTAR and 29 BAZOOKA go off on a dummy in the way', async () => {
     // Where the round, coming down, is at the height of the body's centre.
     standAt(bench, target, flight.comeDown.x, flight.comeDown.z)
     target.health = STOUT
+    // Where it stands until the round comes: the blast throws it in the same step.
+    const standing: Pig = { ...target, position: { ...target.position } }
     takeUp(bench, skill, true)
     throwIt(bench, gaugeFor(skill))
-    stepUntil(bench, () => blastsHeard(bench).length > 0, `skill ${skill} goes off`)
+    // The round as the step that set it off found it: what its body is turned by.
+    let flying: Lobbed | null = null
+    stepUntil(bench, () => blastsHeard(bench).length > 0, `skill ${skill} goes off`, () => {
+      // Only before it goes off: after, the list holds what it scattered.
+      const [shot] = bench.engine.grenades.all()
+      if (shot !== undefined && blastsHeard(bench).length === 0) flying = { ...shot }
+    })
     const [burst] = blastsHeard(bench)
-    const centre = { x: target.position.x, y: originY(target.position.y, target.body), z: target.position.z }
+    const row = lobOf(skill)
+    if (flying === null || row === null) throw new Error(`skill ${skill} never flew`)
+    const last: Lobbed = flying
     // exe: weapons/cluster.md, 0x438462: state 2 goes to 6 on touching a body that is
-    // not a projectile or an effect. The touch is the two bodies' semi-axes end to end:
-    // movement/sweep.md, 0x4A8F02 a pig's 0xAA, 0x4A8ED5 a round's 0x23, each halved by
-    // 0x405710. The remake tests a round at most every 35 units (`LOB_STEP`).
-    const off = Math.hypot(burst.at.x - centre.x, burst.at.y - centre.y, burst.at.z - centre.z)
-    expect(off).toBeLessThanOrEqual(TOUCH)
-    expect(off).toBeGreaterThan(TOUCH - 35)
+    // not a projectile or an effect. The touch is the round's own kind's collider
+    // against the pig's box (weapons/fire/collider-by-kind.md; lib/game/bodyTouch.ts),
+    // and the remake tests a round at most every `LOB_STEP` along its flight: so it
+    // goes off touching the dummy, and one step back it did not.
+    const touches = (at: Point): boolean =>
+      pigTouching(lobBody({ ...last, ...at }, row), undefined, false, [standing]) !== null
+    expect(touches(burst.at), `skill ${skill}: it goes off touching the dummy`).toBe(true)
+    const speed = Math.hypot(last.vx, last.vy, last.vz)
+    const stepBack = {
+      x: burst.at.x - (last.vx / speed) * LOB_STEP,
+      y: burst.at.y - (last.vy / speed) * LOB_STEP,
+      z: burst.at.z - (last.vz / speed) * LOB_STEP
+    }
+    expect(touches(stepBack), `skill ${skill}: the touch found within one LOB_STEP`).toBe(false)
     // …short of where it lands with nobody there.
     const comeFrom = bench.pig.position
     const along = (at: Point): number => Math.hypot(at.x - comeFrom.x, at.z - comeFrom.z)
@@ -663,7 +700,7 @@ test('28 MORTAR and 29 BAZOOKA go off on a dummy in the way', async () => {
 test('29 BAZOOKA: 500 a frame, no fuse, 40 points at the core over a 2048 field', async () => {
   const { speed, frames } = await launchOf(BAZOOKA)
   // exe: weapons/fire/bazooka.md, 0x4C2030 + 10 × 40: 500 a frame at a full charge.
-  expect(speed).toBeCloseTo(500, 6)
+  expect(speed).toBeCloseTo(launchSpeed(500, GAUGE_FULL), 6)
   // exe: weapons/fire/bazooka.md, 0x43200C: arming 0 and low byte 0 is state 2, and
   // 0x436150 counts nothing down.
   expect(frames).toBe(Number.POSITIVE_INFINITY)
@@ -692,7 +729,7 @@ test('29 BAZOOKA: 500 a frame, no fuse, 40 points at the core over a 2048 field'
 test('33 MEDICINE BALL: 300 a frame, a 152-frame fuse, 40 points put back and nobody thrown', async () => {
   const { speed, frames } = await launchOf(MEDICINE_BALL)
   // exe: weapons/medic.md, 0x4C25F8: 300 a frame at a full charge.
-  expect(speed).toBeCloseTo(300, 6)
+  expect(speed).toBeCloseTo(launchSpeed(300, GAUGE_FULL), 6)
   // exe: weapons/medic.md, 0x4C25F8: arming 2 + fuse 150 + `rand & 7`.
   expect(frames).toBeGreaterThanOrEqual(152)
   expect(frames).toBeLessThanOrEqual(159)
