@@ -236,7 +236,7 @@ test('a computer pig walks to shoot, then fires', async () => {
   // wherever the walk ended (0x447D48..0x447D81).
   const target = heard
     .slice(walkAt)
-    .find((one) => one.kind === 'aiDecided' && one.pig === pig.id && one.order.kind === 'fire')
+    .find((one) => one.kind === 'aiDecided' && one.pig === pig.id && one.order.kind === 'shoot')
   expect(target, 'the shot was the brain\'s own fire order').toBeDefined()
   const gained =
     Math.hypot(goal.x - from.x, goal.z - from.z) - Math.hypot(goal.x - pig.position.x, goal.z - pig.position.z)
