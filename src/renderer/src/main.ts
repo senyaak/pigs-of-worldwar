@@ -1318,7 +1318,8 @@ if (window.pow) {
   // The DEBRIEF of a mission at any position, put up directly — a spec
   // LOADS its state (docs/testing.md) — with the squad all standing: WON with
   // `earned` points picked up, or LOST; `paint` draws it at a chosen angle,
-  // with the tokens or without, for a spec to read the canvas between the two.
+  // with the tokens or without and the rows or without, for a spec to read the
+  // canvas between the two; `drawn` names the rows the last paint blitted.
   window.pow.debrief = {
     open: async (position, earned, won = true) => {
       const squad = newSquad(Array.from({ length: SQUAD_SIZE }, (_, at) => `PIG ${at + 1}`), [])
@@ -1327,7 +1328,8 @@ if (window.pow) {
       show('debrief')
       await debrief.load()
     },
-    paint: (angle, tokens) => debrief.paintAt(angle, tokens),
+    paint: (angle, tokens, rows) => debrief.paintAt(angle, tokens, rows),
+    drawn: () => debrief.drawn(),
     close: () => show('menu')
   }
   // BATTLE RESULTS over results a spec hands in, put up directly as a
