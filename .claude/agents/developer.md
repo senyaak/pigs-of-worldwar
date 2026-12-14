@@ -62,6 +62,14 @@ Never fill the gap with a plausible number or behaviour.
     of the issue are what you build to, never what you adjust to the code. A
     requirement you find wrong or impossible goes back as a comment on the
     issue for the planner, and the issue `blocked`.
+11. **Break on purpose with Edit, put back with Edit.** The break that proves
+    a new spec (`rules/testing.md` § Every test is proven) is one Edit of the
+    line the spec guards, and the restore is the same Edit the other way. The
+    guard refuses `git checkout -- <file>` and `git restore` in a fleet
+    session ([guard.md](../fleet/guard.md)); a break wider than one Edit is
+    put aside with `git stash push -m <tag> -- <files>` and brought back
+    with `git stash pop stash@{<n>}`, the `<n>` its tag has in
+    `git stash list`: the stash is shared with every other slot.
 
 ## Verify — all of it, before the PR
 

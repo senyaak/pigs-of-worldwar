@@ -192,7 +192,11 @@ progress in the tree. The guard refuses the commands that break these rules.
    reason to commit.
 4. An action refused by a permission check or by the guard is reported as a
    `fleet-process` issue. **Never hand a refused action to another agent** to
-   do instead.
+   do instead, **and never do it another way**: not through another shell
+   (`powershell.exe` from Bash, `cmd /c`), a script that runs the command,
+   or a copy, move or rewrite of the files that gets the same result. Take
+   the way the refusal's reason names; when it names none that fits, the
+   work stops at the report.
 
 ## Open the PR
 
