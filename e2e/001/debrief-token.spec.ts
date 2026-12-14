@@ -24,7 +24,7 @@ type Box = { left: number; top: number; right: number; bottom: number }
 type Pixel = { x: number; y: number; under: number[]; over: number[] }
 /** The page's debug surface, as far as this spec reaches into it (input/pow.ts). */
 type Pow = {
-  debrief?: { open(position: number, earned: number): Promise<void>; paint(angle: number, tokens: boolean): void; close(): void }
+  debrief?: { open(position: number, earned: number): Promise<void>; paint(angle: number, tokens: boolean, rows: boolean): void; close(): void }
 }
 
 /** The model's corners, as the file has them. */
@@ -112,9 +112,9 @@ async function painted(
       const canvas = document.getElementById('debrief-screen') as HTMLCanvasElement
       const context = canvas.getContext('2d')
       if (!context) throw new Error('no 2d context')
-      debrief.paint(angle, false)
+      debrief.paint(angle, false, true)
       const under = context.getImageData(0, 0, canvas.width, canvas.height).data
-      debrief.paint(angle, true)
+      debrief.paint(angle, true, true)
       const over = context.getImageData(0, 0, canvas.width, canvas.height).data
       return boxes.map((wanted) => {
         let box: { left: number; top: number; right: number; bottom: number } | null = null

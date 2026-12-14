@@ -39,6 +39,7 @@ import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { fallenCount } from '../../../lib/game/roster'
 import { RowFace, debriefRows } from './debriefRows'
 import type { SaveGame } from '../../../lib/game/save'
+import type { Pig } from '../../../lib/game/roster'
 import { survivalBonus } from '../../../lib/game/save'
 import { bonusPoints, fieldedAt } from '../../../lib/game/missions'
 import { careerOf, stepOf } from '../../../lib/game/ranks'
@@ -139,6 +140,17 @@ const cloneLayout = (): DebriefLayout => ({
   column: { ...LAYOUT.column }
 })
 
+/** A picture of `Language/Tims/debrief/`, by its file name. */
+export type DebriefArt = string
+
+/** What one row of the last paint blitted: the face (or `r_i_p`), the
+ * uniform over it (none over `r_i_p`), the name under it. */
+export type DebriefRowDrawn = {
+  face: DebriefArt
+  uniform: DebriefArt | null
+  name: Pig['name']
+}
+
 export interface DebriefScreen {
   load(): Promise<void>
   leave(): void
@@ -146,9 +158,13 @@ export interface DebriefScreen {
   /** The mission's outcome and the save AS THE MISSION FOUND IT — position
    * still on the played mission, the squad carrying its `fell` marks. */
   show(won: boolean, save: SaveGame, earned: number): void
-  /** Draw the page now with the tokens at `angle`, or with none — a spec's
-   * way to read the tokens off the canvas against the page without them. */
-  paintAt(angle: number, tokens: boolean): void
+  /** Draw the page now with the tokens at `angle`, or with none, and with the
+   * five rows or without — a spec's way to read the tokens or the rows off
+   * the canvas against the page without them. */
+  paintAt(angle: number, tokens: boolean, rows: boolean): void
+  /** The rows the last paint blitted, in order (a debug read, not a paint
+   * check: the canvas says whether they landed). */
+  drawn(): DebriefRowDrawn[]
   layout: DebriefLayout
 }
 
@@ -240,7 +256,10 @@ export function initDebrief(handlers: {
     y: number
   ): void => font.draw(context, text, centredAt(font, text, centre), y)
 
-  const draw = (angle: number, withTokens: boolean): void => {
+  /** The rows the last paint blitted (`drawn`). */
+  let rowsDrawn: DebriefRowDrawn[] = []
+
+  const draw = (angle: number, withTokens: boolean, withRows: boolean): void => {
     const context = canvas.getContext('2d')
     if (!context || !art || !big || !small || !save) return
     const sprites = art
@@ -254,8 +273,10 @@ export function initDebrief(handlers: {
     // (ui/debriefRows.ts, 0x484B77, 0x4849C0..0x4849C5): 3 on the first
     // mission, 5 after — a pig past it is on the page with its plain face,
     // uniform, name and badge.
-    const uniform = sprites.get(UNIFORMS[skinOf(save.nation)] ?? UNIFORMS[0])
-    debriefRows(save.squad, won, fieldedAt(save.position)).forEach(({ pig, face: wears }, i) => {
+    const uniformName = UNIFORMS[skinOf(save.nation)] ?? UNIFORMS[0]
+    const uniform = sprites.get(uniformName)
+    rowsDrawn = []
+    if (withRows) debriefRows(save.squad, won, fieldedAt(save.position)).forEach(({ pig, face: wears }, i) => {
       const faceTop = layout.rows.face.top + layout.rows.face.pitch * i
       const nameTop = layout.rows.name.top + layout.rows.name.pitch * i
       const face = pig.identity % 9
@@ -265,6 +286,7 @@ export function initDebrief(handlers: {
           layout.rows.rip.x,
           faceTop - layout.rows.face.lift + layout.rows.rip.drop
         )
+        rowsDrawn.push({ face: RIP, uniform: null, name: pig.name })
       } else {
         const picture = wears === RowFace.Plain ? FACES[face] : WOUNDED[face]
         context.drawImage(
@@ -277,6 +299,7 @@ export function initDebrief(handlers: {
           layout.rows.uniform.x,
           faceTop - layout.rows.face.lift + layout.rows.uniform.drop
         )
+        rowsDrawn.push({ face: picture, uniform: uniformName, name: pig.name })
       }
       write(context, smallFont, pig.name, layout.rows.name.x, nameTop)
 
@@ -352,7 +375,7 @@ export function initDebrief(handlers: {
     const at = Math.floor(now)
     advanceSpin(spin, at - clock)
     clock = at
-    draw(spin.angle, true)
+    draw(spin.angle, true, true)
   }
   const run = (on: boolean): void => {
     if (on && loaded && frame === 0) {
@@ -404,7 +427,7 @@ export function initDebrief(handlers: {
       visible = true
       // Every opening starts the spin over (0x4845EE).
       spin = startSpin()
-      draw(spin.angle, true)
+      draw(spin.angle, true, true)
       run(true)
     },
     show(outcome, state, points) {
@@ -412,8 +435,11 @@ export function initDebrief(handlers: {
       save = state
       earned = points
     },
-    paintAt(angle, withTokens) {
-      draw(angle, withTokens)
+    paintAt(angle, withTokens, withRows) {
+      draw(angle, withTokens, withRows)
+    },
+    drawn() {
+      return rowsDrawn
     },
     layout
   }

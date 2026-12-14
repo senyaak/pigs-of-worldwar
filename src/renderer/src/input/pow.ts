@@ -20,6 +20,7 @@ import type { FrontendUnits } from '../../../lib/game/credits'
 import type { MapObject } from '../../../lib/formats/pog'
 import type { Controller } from './controller'
 import type { ResultsDrawn, ResultsPage } from '../ui/battleResults'
+import type { DebriefRowDrawn } from '../ui/debrief'
 import type { BattleResults } from '../../../lib/game/battleResults'
 import type { PageExit } from '../../../lib/game/resultsKeys'
 
@@ -619,10 +620,13 @@ declare global {
       /** THE DEBRIEF of a mission at `position`, put up directly — WON with
        * `earned` points picked up, or lost when `won` is false
        * (ui/debrief.ts); `paint` draws it at once with the tokens at
-       * `angle`, or without them; `close` goes to the menu. */
+       * `angle`, or without them, and the five rows or without them; `drawn`
+       * names the rows the last paint blitted (a debug read); `close` goes to
+       * the menu. */
       debrief?: {
         open(position: number, earned: number, won?: boolean): Promise<void>
-        paint(angle: number, tokens: boolean): void
+        paint(angle: number, tokens: boolean, rows: boolean): void
+        drawn(): DebriefRowDrawn[]
         close(): void
       }
       /** BATTLE RESULTS after a battle that is not the campaign, put up
