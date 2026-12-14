@@ -69,10 +69,16 @@ export const exposeDebug = (core: SceneCore): void => {
     // shove is measured against the same weapon a spec would use (lib/game/blast.ts)
     // — and the blast's SPIN on top when one is asked for, through the same seam
     // a blast's own goes (lib/game/blast.ts, `BlastWorld.spin`).
+    // Never a pig inside a building or a vehicle: a blast does not reach one there
+    // (lib/game/blast.ts, `buildings`), so throwing it stages what no blast does, and
+    // the walk home leaves a pig in a mount alone (lib/game/walkHome.ts, `riding`).
     flingOther: (speed = flingSpeed(lobOf(19)?.force ?? 0, 1), spin = 0) => {
+      const sheltered = new Set(
+        engine.snapshot().pigs.filter((one) => one.sheltered).map((one) => one.id)
+      )
       const other = game.players
         .flatMap((player) => player.pigs)
-        .find((pig) => pig !== game.currentPig && pig.health > 0)
+        .find((pig) => pig !== game.currentPig && pig.health > 0 && !sheltered.has(pig.id))
       if (!other) return null
       const from = { pig: other.id, x: other.position.x, z: other.position.z }
       battle.fling(other, flingVelocity(speed, 0))
