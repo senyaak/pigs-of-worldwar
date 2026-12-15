@@ -54,15 +54,10 @@ export const show = (core: SceneCore, delta: number): void => {
   sounds.ambient(state.now.step)
   const active = squad.of(state.now.acting)
   if (!active) return
-  if (!state.now.dropping && !state.now.starting && !state.now.over) {
-    // The acting pig stands where the locomotion state says, and the camera
-    // stops holding the moment the player drives (three/chase.ts).
-    chase.hold(
-      state.now.loco.airborne?.bouncing === true || state.now.loco.airborne?.ejected === true,
-      state.now.driving,
-      delta
-    )
-    sounds.follow(state.now.loco, state.now.loco.swimming)
+  // The acting pig stands where the locomotion state says, through the START OF
+  // TURN card too: a wall may throw it from under that (lib/game/battle/flight.ts,
+  // `wallAtTurnStart`). One still on its canopy is the drop's to draw.
+  if (!state.now.dropping && !state.now.over && pigShot(core, active.pig.id)?.arriving !== true) {
     // BETWEEN the last two steps. The rules move in fixed quanta and the
     // screen does not, so what is drawn is the pig partway from where it
     // stood to where it now stands (lib/game/engine.ts, STEP_SECONDS). The
@@ -70,6 +65,15 @@ export const show = (core: SceneCore, delta: number): void => {
     const at = stanceAt(core, engine.alpha())
     active.place(at.x, at.y, at.z, at.heading)
     marker.moveTo(at.x, query.height(at.x, at.z), at.z)
+  }
+  if (!state.now.dropping && !state.now.starting && !state.now.over) {
+    // The camera stops holding the moment the player drives (three/chase.ts).
+    chase.hold(
+      state.now.loco.airborne?.bouncing === true || state.now.loco.airborne?.ejected === true,
+      state.now.driving,
+      delta
+    )
+    sounds.follow(state.now.loco, state.now.loco.swimming)
     // The model is not in the hand until the getting-it-out clip has run.
     for (const soldier of squad.members) {
       const reaching = soldier === active && state.now.readying > 0

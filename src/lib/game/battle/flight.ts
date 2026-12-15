@@ -5,7 +5,8 @@
 import { PIG_DROP_SPEED } from '../airship'
 import { fromExeSpeed } from '../ballistics'
 import type { Pig } from '../game'
-import { updateLocomotion } from '../locomotion'
+import { isDead } from '../health'
+import { updateLocomotion, wedgedAt } from '../locomotion'
 import type { Point } from '../pose'
 import type { Spin } from '../spin'
 import type { Velocity } from '../tumble'
@@ -26,16 +27,52 @@ import type { BattleCore } from './core'
  * `tumble` follows for everybody else and the exe's own (0x46b205).
  */
 export const flyOn = (core: BattleCore, delta: number): void => {
-  const { game, query, scenery, anim, tumbles, state } = core
+  const { state } = core
   // …and the LANDING is part of the flight. This used to return the moment
   // `airborne` cleared — but `fly()` clears it on the very frame the pig
   // touches down, leaving `getUp` (0.44 s) with nobody to burn it: outside
   // the driving frame `ground()` was never reached, so a pig flung late in
   // a turn lay in the landing pose until the handover re-dressed it (play:
   // "остаётся в позе полёта на земле, пока ход не перейдёт к другому").
-  // The null intent below is exactly what `tumble.ts` feeds everybody
+  // The null intent of `stepUndriven` is what `tumble.ts` feeds everybody
   // else's get-up.
-  if (state.loco.airborne === null && state.loco.getUp <= 0) return
+  if (flying(core)) stepUndriven(core, delta)
+}
+
+/** Whether the acting pig is in the air or getting up after a landing. */
+const flying = ({ state }: BattleCore): boolean => state.loco.airborne !== null || state.loco.getUp > 0
+
+/**
+ * **THE WALL THROUGH START OF TURN**: one step of the acting pig while its card
+ * is up, when it is wedged or already thrown; true while it is in the air or
+ * getting up, and then the card does not stand it about.
+ *
+ * The exe's world step runs every pig's update in every mode (0x4A8982), so the
+ * wedge count goes on under the card and the throw past 25 comes then
+ * (`movement/walls.md`, 0x46D8A9..0x46D901). The walk that counts it here is the
+ * driving frame's, which the card holds off (lib/game/battle/dress.ts,
+ * `startingBeat`).
+ *
+ * Not a pig inside something, nor a dead one, whose count the update skips
+ * (0x46D755..0x46D77C), nor one whose own legs are stepping it
+ * (lib/game/madRun.ts, lib/game/walkHome.ts).
+ */
+export const wallAtTurnStart = (core: BattleCore, delta: number): boolean => {
+  const { game, query, scenery, indoors, madRun, walkHome, state } = core
+  const pig = game.currentPig
+  if (!game.starting || isDead(pig) || indoors.inside(pig) !== null) return false
+  if (madRun.running(pig) || walkHome.walking(pig)) return false
+  const { x, y, z } = state.loco
+  if (!flying(core) && !wedgedAt(query, scenery.obstacles, x, y, z)) return false
+  stepUndriven(core, delta)
+  return flying(core)
+}
+
+/** One step of the acting pig with nobody driving it, dressed for a flight or a
+ * get-up when it is in one. */
+const stepUndriven = (core: BattleCore, delta: number): void => {
+  const { game, query, scenery, anim, tumbles, state } = core
+  const wasFlying = flying(core)
   updateLocomotion(
     state.loco,
     query,
@@ -53,6 +90,8 @@ export const flyOn = (core: BattleCore, delta: number): void => {
   // this pig's flight is the only one that module does not step itself, so it
   // is the only one that has to ask (lib/game/tumble.ts `barge`).
   if (state.loco.airborne !== null) tumbles.barge(game.currentPig, state.loco)
+  // …and a pig only standing wedged keeps the clip it is standing in.
+  if (!wasFlying && !flying(core)) return
   // The driving frame's own rule (further down `update`): a COMMITTED clip
   // — the landing's get-up — is started once and left to play out; worn as
   // a loop it never reads as finished, which both froze the pose and let
