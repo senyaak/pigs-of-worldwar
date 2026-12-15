@@ -90,7 +90,9 @@ export function easeScannerScale(live: number, wanted: number, seconds: number):
  * `0x4582F0` steps a counter at `HUD+0xC74` up to 20 while the scanner is
  * enabled and reads the table at 0x4D1958 BACKWARDS with it, taking
  * `100 - T[i]` as the progress and `200 - 2·progress` as the offset. These
- * twenty numbers are that progress, straight out of the table.
+ * twenty numbers are that progress, straight out of the table. It is called
+ * once a picture, and the battle draws one picture every 40 ms step
+ * (`scale/frame-rate.md`, 0x47FC49), so the entrance takes 0.8 s.
  *
  * The counter also runs back DOWN when the enable bit clears — but nothing in
  * the executable ever clears it. `HUD+0xC69` has exactly two writers in the

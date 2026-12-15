@@ -6,9 +6,19 @@
 
 import { test, expect } from '@playwright/test'
 
-import { CAMPAIGN_LENGTH, fieldedAt, showsDebrief } from '../src/lib/game/missions'
+import { CAMPAIGN, CAMPAIGN_LENGTH, MAP_NAMES, fieldedAt, showsDebrief } from '../src/lib/game/missions'
 import { fall, fallenCount, newSquad } from '../src/lib/game/roster'
-import { medalsWon, missionReward, survivalBonus } from '../src/lib/game/save'
+import {
+  bankReplay,
+  finishMission,
+  medalsAt,
+  medalsWon,
+  missionReward,
+  newGame,
+  parse,
+  serialise,
+  survivalBonus
+} from '../src/lib/game/save'
 import { RowFace, debriefRows } from '../src/renderer/src/ui/debriefRows'
 
 const NAMES = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT']
@@ -52,6 +62,36 @@ test('R3: the survival bonus counts an empty front slot as fallen', { tag: '@nod
   const benchDown = squadOf()
   fall(benchDown, 6)
   expect(fallenCount(benchDown)).toBe(0)
+})
+
+test("R1 (#733): BAY's debrief starts its special bonus at one, every other map's at nought", { tag: '@nodata' }, () => {
+  // exe: debrief/notes.md § The award, 0x484846 — the page's sum of medals
+  // starts at 1 where the map id is 0x10, BAY, and at 0 anywhere else; nothing
+  // but the map id is asked.
+  const bay = CAMPAIGN.findIndex((map) => MAP_NAMES[map] === 'BAY')
+  // exe: army/notes.md, the order at 0x4D17F0 — BAY is position 15.
+  expect(bay).toBe(15)
+  for (let position = 1; position < CAMPAIGN_LENGTH; position++) {
+    expect(medalsWon(position, 0, []).specials.length, `position ${position}`).toBe(position === bay ? 1 : 0)
+  }
+  // What was picked up is added to it (0x48488B), and to nought elsewhere.
+  expect(medalsWon(bay, 0, [4, 7]).specials).toHaveLength(3)
+  expect(medalsWon(bay - 1, 0, [4, 7]).specials).toEqual([4, 7])
+  // exe: 0x484DF6..0x484EFF — the sum goes into the award: the level, nobody
+  // lost, the free one, and five for a fifth position. One down keeps it.
+  expect(missionReward(bay, medalsWon(bay, 0, []))).toBe(1 + 1 + 1 + 5)
+  expect(missionReward(bay, medalsWon(bay, 1, []))).toBe(1 + 1 + 5)
+})
+
+test("BAY's free medal is on the record once: a save keeps it, a replay is not paid it again", { tag: '@nodata' }, () => {
+  // The record and the replay are the remake's own (lib/game/save.ts); the
+  // medal in it is 0x484846's.
+  const at = '2026-12-15T00:00:00Z'
+  const save = { ...newGame('PIGS', 0, squadOf(), at), position: 15, tokens: 10 }
+  const won = medalsWon(15, 0, [])
+  const after = parse(serialise(finishMission(save, save.squad, 1, 18, at, won)))
+  expect(after && medalsAt(after, 15)).toEqual(won)
+  expect(after && bankReplay(after, 15, won, at)).toBeNull()
 })
 
 test('R1: five rows always, the benched in their plain face', { tag: '@nodata' }, () => {

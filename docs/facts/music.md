@@ -1,10 +1,10 @@
-# Music: the CD, and the front end's Track02
+# Music: the CD, the end of a battle, and the front end's Track02
 
 The music is CD audio: the exe plays a range of tracks through MCI, and the
 Steam install's `winmm.dll` reads the disc from `MUSIC/TrackNN.ogg`. Which
 clip a battle plays on a computer's turn is in
 [pig-voices.md](pig-voices.md) § A human's turn opens on its pig's line; this
-file holds the disc itself and the front end's piece.
+file holds the disc itself, the end of a battle and the front end's piece.
 
 ## The disc plays one track a cue
 
@@ -19,6 +19,27 @@ file holds the disc itself and the front end's piece.
 - **The Steam shim plays one track more** (2..3 is Track02 then Track03), always
   at full level. The remake follows the exe, not the shim. `[exe]`
   `anim/cd-music.md` § The Steam build's `winmm.dll`.
+
+## The end of a battle: Track31 for a win, silence for the rest
+
+- **A won battle plays Track31 at 80**, where a computer's sting plays at 70.
+  The training ground won plays no track: the sergeant signs off instead.
+  `[exe]` `anim/cd-music.md` § Every play, 0x48FB04, 0x48FB08;
+  `speech/pigs.md` § The MUSIC, 0x48FA81.
+- **Every other end stops the music and plays nothing**: the battle lost, a
+  game of several players with nobody left, and a target score reached. The
+  exe plays the range from track 2 to track 2, which is empty, and every play
+  first stops what was playing. The Steam shim plays Track02 there; the remake
+  follows the exe. `[exe]` `anim/cd-music.md` § Every play, § The Steam
+  build's `winmm.dll`; `turns/notes.md` § THE GAME ENDS AT THE HANDOVER;
+  0x48F9D8, 0x48FA6F, 0x43C605.
+- **In a game of several players a side left alone is a win, whichever it
+  is**, so Track31 plays for the second side as for the first. `[exe]`
+  `turns/game-over-counters.md`, 0x49676F..0x496784. Code: `endCodeOf` in
+  `src/lib/game/endOfGame.ts`, on the `missionOver` event, heard by
+  `src/renderer/src/audio/battleSound.ts`; `unit/endMusic.spec.ts`.
+- `[gap]` **No battle ends on a target score yet**: the death match is
+  senyaak/pigs-of-worldwar#542, and its end takes the same silence.
 
 ## Track02 on the menus and the debrief
 

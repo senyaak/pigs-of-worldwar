@@ -5,10 +5,12 @@
   object to pack two screen coordinates into, and the dispatcher keeps that
   object out of the world and hands the pair to `_d3d.dll`'s `DrawScanner`
   (0x454913/0x4582F0, dll 0x1000485C/0x10009810). It slides in over twenty
-  frames when a battle starts and stays: its enable bit has exactly two writers
-  in `.text`, a zero in the constructor and a one in the HUD setup, so the
-  slide-out is dead code. It sits **110 in from the left and 75 up from the
-  bottom**. `scanner/notes.md`. `[exe]`
+  pictures when a battle starts, one entry of its table each 40 ms step, so 0.8
+  s (0x4582F0; `scale/frame-rate.md`, 0x47FC49), and stays: its enable bit has
+  exactly two writers in `.text`, a zero in the constructor and a one in the
+  HUD setup, so the slide-out is dead code. It sits **110 in from the left and
+  75 up from the bottom**. `scanner/notes.md`, `scanner/chain.md`.
+  `unit/battleMap.spec.ts` pins the pace. `[exe]`
 - **The map SHRINKS while the power gauge is up and while the camera is mode
   7**, from 0.151072 to 0.121060: drawing a weapon whose record has a gauge
   raises the gauge and shrinks the map together (0x493CBD / 0x493CC9), and

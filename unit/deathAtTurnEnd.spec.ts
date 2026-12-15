@@ -18,10 +18,11 @@ import { createBus } from '../src/lib/game/events'
 import type { BattleBus, BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import type { MapObject } from '../src/lib/formats/pog'
 import { blastReach } from '../src/lib/game/grenade'
 import { crushWedged } from '../src/lib/game/crush'
 import { createDrowning } from '../src/lib/game/drowning'
-import { GIB_BELOW, hurtPig, isDead } from '../src/lib/game/health'
+import { GIB_BELOW, hurtPig, isDead, kill } from '../src/lib/game/health'
 import { THROWN_LIMIT, TerrainQuery } from '../src/lib/game/terrain'
 import { buildWaterMask } from '../src/lib/game/watermask'
 import { CRUSH_FRAMES } from '../src/lib/game/wedge'
@@ -385,4 +386,45 @@ test('a crushed pig credits its whole health', { tag: '@nodata' }, () => {
   expect(isDead(charlie)).toBe(true)
   // exe: damage/kill-handler.md § Its five callers, 0x46D85F — no hurt before it.
   expect(on.engine.battle.tally.dealt(able.id)).toBe(40)
+})
+
+test('#712 the training ground\'s one pig, crushed, is handed no turn again: its side misses every one', { tag: '@nodata' }, () => {
+  // The crush has no training floor (0x46D7BB; lib/game/crush.ts), and the
+  // training ground's game goes on while a dummy stands (tutorial/notes.md,
+  // 0x4966A0). exe: turns/lost-turn-corpse.md § The lost turn, way 2 — every
+  // pig of the side in state 8 is nobody who can act (0x499131..0x49915E), and
+  // `NextTurn` writes mode 3 (0x48F95B), which ends in `NextTurn` (0x4910A1).
+  const game = new Game({ players: [{ name: 'OURS', pigNames: ['ABLE'] }], spawns: [{ x: 2048, z: 2048 }] })
+  const bus = createBus()
+  const heard: BattleEvent['kind'][] = []
+  bus.on((event) => heard.push(event.kind))
+  const flat = (): number => 0
+  const dummy = {
+    name: 'DUMMY',
+    id: 7,
+    type: 0,
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    box: { x: 64, y: 64, z: 64 },
+    flags: 0x3f,
+    contents: null,
+    fields: new Int16Array(31)
+  } as unknown as MapObject
+  const engine = createEngine({
+    world: { game, blocks: terrainBlocks(flat), terrainArt: [], objects: [dummy], clips: [], skeleton: [], map: 'CAMP', parachutes: false },
+    bus,
+    onChanged: () => {},
+    query: terrain(flat)
+  })
+  engine.update(STEP_SECONDS)
+  game.cutTurnStart()
+  heard.length = 0
+  kill(game.players[0].pigs[0], bus.emit, { crushed: true })
+  for (let at = 0; at < 20 / STEP_SECONDS; at++) engine.update(STEP_SECONDS)
+  expect(heard).not.toContain('turnBegan')
+  expect(heard).not.toContain('missionOver')
+  // One card after another, each its 498 hundredths (0x491093).
+  expect(heard.filter((kind) => kind === 'turnMissed').length).toBeGreaterThan(1)
 })
