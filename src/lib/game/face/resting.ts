@@ -10,15 +10,14 @@
 //
 // Both bytes are the roster slot's (`speech/pigs.md`): the identity is the
 // name row's, the one the pig's voice is numbered by plus one, and the
-// language is `Team::SkinOf` of its nation. A Team Lard pig carries the
-// language of its name's ORIGIN nation in the exe; the remake's roster has no
-// origins and Lard speaks English instead (`[deliberate]`, lib/game/nations.ts,
-// `SKIN_SPEECH`), so its face reads the same English row its voice does.
+// language is `Team::SkinOf` of its nation. A Team Lard pig's nation here is
+// the one its NAME ROW carries, 0..5 and never Lard (lib/game/lardRoll.ts), so
+// its eyes are in the table like anyone's (`anim/faces.md` § A Lard pig's R).
 //
 // Pure.
 
 import type { Pig } from '../game'
-import { LARD } from '../nations'
+import { skinOf } from '../nations'
 import { Eyes } from './pick'
 
 const { Relaxed: R, Shut: S, Pained: P, Wide: W, Angry: A } = Eyes
@@ -43,7 +42,7 @@ export function restingEyes(language: number, identity: number): Eyes {
   return RESTING[language][identity]
 }
 
-/** A pig's resting eyes, from its voice (1..9, lib/game/game.ts) and the skin
- * it wears (lib/game/nations.ts, `skinOf`). */
-export const restingEyesOf = (voice: Pig['voice'], skin: number): Eyes =>
-  restingEyes(skin === LARD ? 0 : skin, voice - 1)
+/** A pig's resting eyes, from its voice and the nation its name comes from
+ * (lib/game/game.ts). */
+export const restingEyesOf = ({ voice, origin }: Pick<Pig, 'voice' | 'origin'>): Eyes =>
+  restingEyes(skinOf(origin), voice - 1)

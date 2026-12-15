@@ -822,7 +822,10 @@ export function exposeBattleDebug(parts: DebugParts): void {
           nation: player.nation,
           skin: skinOf(player.nation),
           pigs: player.pigs.map((pig) => ({
+            id: pig.id,
             name: pig.name,
+            voice: pig.voice,
+            origin: pig.origin,
             pigClass: pig.pigClass,
             record: pig.record,
             health: pig.health,
