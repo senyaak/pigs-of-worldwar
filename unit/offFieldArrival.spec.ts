@@ -20,6 +20,7 @@
 
 import { test, expect } from '@playwright/test'
 
+import { EndCode } from '../src/lib/game/endOfGame'
 import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
@@ -248,5 +249,7 @@ test('R2: a side whose only pigs left are off the field is down at the handover'
   const [, b] = pigs
   b.health = 0
   handOver(game, engine)
-  expect(events.filter((event) => event.kind === 'missionOver')).toEqual([{ kind: 'missionOver', won: true, turns: 1 }])
+  expect(events.filter((event) => event.kind === 'missionOver')).toEqual([
+    { kind: 'missionOver', won: true, end: EndCode.Won, turns: 1 }
+  ])
 })

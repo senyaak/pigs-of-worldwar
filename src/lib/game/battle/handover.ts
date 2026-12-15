@@ -3,7 +3,7 @@
 // focused, the opening drop that holds the first one off.
 
 import { ClockHold } from '../clockHold'
-import { beginEndOfGame, outcomeOf } from '../endOfGame'
+import { beginEndOfGame, endCodeOf, outcomeOf } from '../endOfGame'
 import type { Pig } from '../game'
 import { TURN_ROW } from '../handRow'
 import { isDead } from '../health'
@@ -138,7 +138,12 @@ export const handOver = (core: BattleCore): void => {
     // the tour owns the camera from here, and only `focus` would otherwise
     // clear it — which a battle that is over never reaches.
     state.aftermath = null
-    emit({ kind: 'missionOver', won: outcome === 'won', turns: game.turn })
+    emit({
+      kind: 'missionOver',
+      won: outcome === 'won',
+      end: endCodeOf(outcome, game.playerCount, sidesUp),
+      turns: game.turn
+    })
     return
   }
   // Before anybody is advanced: `endTurn` passes over the fallen, and a dummy
