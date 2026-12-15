@@ -520,9 +520,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       if (amount > 0) {
         const outcome = hurtPig(pig, amount, world.training, emit)
         emit({ kind: 'damaged', at: body, amount, pig: pig.id, blow: true })
-        if (outcome === 'died' || outcome === 'gibbed') {
-          emit({ kind: 'killed', pig: pig.id, by: shot.owner, gibbed: outcome === 'gibbed' })
-        }
+        if (outcome === 'gibbed') emit({ kind: 'killed', pig: pig.id, by: shot.owner, gibbed: true })
       } else if (covered) {
         return 'hard'
       }

@@ -29,6 +29,7 @@ import type { Engine } from '../../src/lib/game/engine'
 import { createBus } from '../../src/lib/game/events'
 import type { Emit } from '../../src/lib/game/events'
 import type { Game, Pig } from '../../src/lib/game/game'
+import { die } from '../../src/lib/game/health'
 import { fielded, mapSquads, musterGame } from '../../src/lib/game/muster'
 import { PIG_RADIUS } from '../../src/lib/game/obstacles'
 import { nations } from '../../src/lib/game/teams'
@@ -168,11 +169,13 @@ const openLine = (): { from: { x: number; z: number }; reach: number } => {
   throw new Error('ESTU has no open line to walk')
 }
 
-/** Kill `other` where it stands, by the engine's own death: the `killed` a
- * poison or a fall raises (lib/game/poison.ts, lib/game/falling.ts). */
+/** Kill `other` where it stands, by the engine's own death: what the turn-end
+ * pass does to a pig under a point, its mark included (lib/game/health.ts
+ * `bleedOut`, lib/game/battle/hurtWatch.ts), with no turn ended. */
 const kill = (one: Battle): void => {
-  one.other.health = 0
+  die(one.other)
   one.emit({ kind: 'killed', pig: one.other.id })
+  one.engine.corpses.mark(one.other)
 }
 
 /** Park the walker far from `spot`, kill `other` on it, and step until `until`. */

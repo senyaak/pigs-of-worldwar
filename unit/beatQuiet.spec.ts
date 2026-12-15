@@ -1,7 +1,7 @@
 // PHASE 002 (domain) — the beats' quiets: fifteen of the exe's frames.
 //
-// Every beat's wait — the end of a turn, the aftermath of a blow, and the
-// death the turn manager's pass marks after it — asks for fifteen QUIET frames
+// Every beat's wait — the end of a turn, each dying its pass marks, and the
+// aftermath of a blow — asks for fifteen QUIET frames
 // while `[game+0x518]` is up, and anything still moving starts the count over
 // (turns/aftermath.md, 0x4952BC, 0x415420). At the battle's step of 40 ms
 // (scale/frame-rate.md, 0x48F02B) that is 0.6 s.
@@ -10,7 +10,6 @@ import { test, expect } from '@playwright/test'
 
 import { BEAT_QUIET_FRAMES, SETTLE, advanceAftermath, beginAftermath } from '../src/lib/game/aftermath'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { DEATH_QUIET } from '../src/lib/game/corpses'
 import { WALK_AWAY_QUIET, beginWalkAway } from '../src/lib/game/walkAway'
 import { terrain } from './fixture'
 
@@ -64,13 +63,4 @@ test("R2: a blow's aftermath settles after fifteen quiet frames", { tag: '@nodat
   expect(framesUntilDone((busy) => advanceAftermath(aftermath, FRAME_SECONDS, busy))).toBe(15)
   const again = beginAftermath({ x: 0, y: 0, z: 0 })
   expect(framesUntilDone((busy) => advanceAftermath(again, FRAME_SECONDS, busy), 7)).toBe(15)
-})
-
-test('R2: a dead pig waits the same fifteen quiet frames before its dying', { tag: '@nodata' }, () => {
-  // exe: damage/dying-body.md, 0x46F62B — on land the dying starts once the
-  // turn manager's pass 0x497760 marks the corpse, which runs at the end of
-  // the beat's wait (turns/aftermath.md, 0x4952BC): 15 frames, 0.6 s (was a
-  // second). The count itself, reset by any interruption, is
-  // unit/corpses.spec.ts.
-  expect(DEATH_QUIET).toBe(BEAT_QUIET_FRAMES * FRAME_SECONDS)
 })

@@ -143,9 +143,10 @@ export type BattleEvent =
    * 0x467DB9..0x467DC5, 0x467E11) — lib/game/scoreboard.ts, fed from the
    * battle's own listener (lib/game/battle/listeners.ts). `gibbed` is the messier death — sixty points PAST dead
    * (lib/game/health.ts, GIB_BELOW): no dying clip, the body simply goes
-   * (lib/game/corpses.ts). `woken` is a kill by a blast: its phantom sweep woke
-   * the body before the damage landed (`damage/dying-body.md`, 0x40A309), and
-   * such a corpse falls through the bed if it dies in wet water. `crushed` is
+   * (lib/game/corpses.ts). A blow short of that kills nobody: the
+   * `killed` of a pig it brought to nothing comes later, from the turn-end
+   * pass (lib/game/health.ts, `bleedOut`) or the water's bite
+   * (`damage/dying-body.md`). `crushed` is
    * a pig wedged in a wall past 250 frames (lib/game/crush.ts): like `gibbed`,
    * no dying clip, and its death is the swamp's (`dispatchedAtOnce`). `noShore`
    * is a pig with no shore on any ray of `Pig::MakeForShore` (lib/game/noShore.ts):
@@ -158,7 +159,6 @@ export type BattleEvent =
       by?: PigId
       gibbed?: boolean
       drowned?: boolean
-      woken?: true
       crushed?: true
       noShore?: DeathKind
     }
@@ -170,10 +170,9 @@ export type BattleEvent =
    * at volume and pitch 100 at the pig, standing or flying (0x440531,
    * lib/game/gunSweep.ts). */
   | { kind: 'batted'; pig: PigId; at: Point }
-  /** …and now — everything at rest, everyone out of the water — its DYING
-   * CLIP has started (lib/game/corpses.ts). The moment is the exe's own state
-   * 6 → 7 edge: death at `killed` is a state change and a ragdoll, the dying
-   * is played out here, later. `wet` is the drowning clip's arm — what the
+  /** …and now its DYING CLIP has started (lib/game/corpses.ts). The moment is
+   * the exe's own state 6 → 7 edge: death at `killed` is a state change, and
+   * the dying is played out here, once the corpse is marked. `wet` is the drowning clip's arm — what the
    * audio hangs the drown gurgle on. The DEATH LINE is the pig's OWN
    * (`voice`), spoken in the tongue `player` picks — the same pair `bark`
    * carries (audio/pigVoice.ts). `poisoned` is the gas's bit, still up on the

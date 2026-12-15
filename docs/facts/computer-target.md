@@ -75,8 +75,14 @@ strays is [computer-aim.md](computer-aim.md).
 
 - `[exe]` Every hurt of a pig of another side is added to the ACTING pig's
   damage dealt, whatever did the hurting; a death of another side's pig adds
-  one to its kills and the dead pig's health as it then stands to its damage
-  (`damage/notes.md` § `Pig::TakeDamage`, 0x467C17..0x467C38,
+  one to its kills and the dead pig's health as it then stands to its damage,
+  before that health is zeroed (0x467D34, then 0x467D96): under nought in the
+  water, which takes the excess of the blow back off; nought on land, where the
+  pass has put it up first (0x467ECE..0x467EED); the whole of it for a pig
+  thrown off the map (0x46D044) or crushed (0x46D85F). `kill` in
+  `lib/game/health.ts`, spec `unit/deathAtTurnEnd.spec.ts`
+  (`damage/kill-handler.md`, `damage/notes.md` § `Pig::TakeDamage`,
+  0x467C17..0x467C38,
   0x467E11..0x467E38). `lib/game/scoreboard.ts`, fed off the bus's `hurt`
   and `killed` (`lib/game/battle/listeners.ts`). A pig with no shore in reach
   is no kill: its arm calls no kill handler (`damage/kill-handler.md` § The

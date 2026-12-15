@@ -20,7 +20,8 @@ export interface PigPlate {
   y: number
   name: string
   /** Points, not a percentage — the maximum is the pig's CLASS's
-   * (lib/game/health.ts). */
+   * (lib/game/health.ts). Nought or under for a living pig a blow brought
+   * there, whose plate says so in words (ui/hud/plates.ts). */
   health: number
   /** The TEAM's colour, by the pig's skin — the same table the exe paints its
    * markers from (lib/game/nations.ts, SKIN_COLOURS). The letters and the

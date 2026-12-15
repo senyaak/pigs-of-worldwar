@@ -22,6 +22,7 @@ import { createEffectField } from '../src/lib/game/effectField'
 import type { BattleEvent } from '../src/lib/game/events'
 import { chargeLanding, FALL_GATE } from '../src/lib/game/falling'
 import type { Pig } from '../src/lib/game/game'
+import { die } from '../src/lib/game/health'
 import {
   DUST_SPEED,
   THUD_QUIET_SECONDS,
@@ -366,7 +367,7 @@ test('a corpse is not hurt again, and still hits the ground', { tag: '@nodata' }
   // exe: movement/landing.md — the handler carries no TakeDamage and no test of
   // the pig's life. The damage arm is the part a dead pig skips.
   const pig = pigAt()
-  pig.health = 0
+  die(pig)
   const heard = ladder(FALL_GATE * FRAME_SECONDS + 1, pig)
   expect(heard).toHaveLength(1)
   expect(pig.health).toBe(0)

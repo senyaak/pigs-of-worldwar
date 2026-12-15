@@ -18,6 +18,7 @@ import { STEP_SECONDS } from '../src/lib/game/engine'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { DROPLET, FUSE_JITTER, MINE_LAYER, bounceLob, fuseSeconds, lobBounce, lobOf } from '../src/lib/game/grenade'
+import { die } from '../src/lib/game/health'
 import { lobLift } from '../src/lib/game/lobFlight'
 import { createLobs } from '../src/lib/game/lobs'
 import type { LobWorld, Lobs } from '../src/lib/game/lobs'
@@ -241,6 +242,7 @@ test('R2: a pig in the air or dead is not thrown', { tag: '@nodata' }, () => {
   expect(aloft.lobs.all()).toHaveLength(0)
   // exe: 0x467AC9 — TakeDamage does nothing to a pig in states 6..8.
   const dead = pigAt(0, 100, 1, 0)
+  die(dead)
   const corpse = battle([dead])
   corpse.lobs.drop(DROPLET, ORIGIN, 0, 0, 0)
   corpse.lobs.update(STEP_SECONDS)

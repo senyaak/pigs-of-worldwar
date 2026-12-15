@@ -22,7 +22,7 @@ import { createBus, handling } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
-import { isDead } from '../src/lib/game/health'
+import { die, isDead } from '../src/lib/game/health'
 import {
   ANIM,
   GRAVITY,
@@ -225,7 +225,7 @@ const rig = (
   const run = (where: { acting?: Pig; walkAway?: boolean }): void => {
     const { acting, walkAway = false } = where
     for (; taken < Math.round(asked); taken++) {
-      if (water) drowning.update(STEP_SECONDS, { acting: acting ?? null, walkAway, aloft: false })
+      if (water) drowning.update(STEP_SECONDS, { acting: acting ?? null, walkAway, aloft: () => false })
       home.update(STEP_SECONDS, {
         acting: acting ?? null,
         walkAway,
@@ -984,7 +984,7 @@ test('another pig dying past 15871 leaves the acting pig alone', { tag: '@nodata
 
 test('R1 a corpse thrown past 15871 comes apart at its own cell, killed again', { tag: '@nodata' }, () => {
   const pig = pigAt(THROWN_LIMIT - 400, 300)
-  pig.health = 0
+  die(pig)
   pig.position.y = -400
   const { heard, tumbles, cell, furthest } = thrown(pig, 3000)
   // exe: terrain/boundary.md, 0x46CEB6 — the states let out are 8, 3 and 4, not a
@@ -1003,7 +1003,7 @@ test('R1 a corpse thrown past 15871 comes apart at its own cell, killed again', 
 
 test('R1 a corpse lying past 15871 on z comes apart too', { tag: '@nodata' }, () => {
   const pig = pigAt(0, -(THROWN_LIMIT + 100))
-  pig.health = 0
+  die(pig)
   const { frames, heard } = rig(flat(), [pig])
   frames(1)
   // exe: terrain/boundary.md, 0x46CF10..0x46CFEC — x or z outside ±0x3DFF, whatever
@@ -1013,7 +1013,7 @@ test('R1 a corpse lying past 15871 on z comes apart too', { tag: '@nodata' }, ()
 
 test('a corpse inside 15871 lies where it is, however long', { tag: '@nodata' }, () => {
   const pig = pigAt(-13000, ROW)
-  pig.health = 0
+  die(pig)
   const { home, frames, heard } = rig(flat(), [pig])
   frames(600)
   // exe: terrain/boundary.md, 0x46CE66..0x46CEAA — states 6 and 7 zero the counter, so
@@ -1027,7 +1027,7 @@ test('a corpse inside 15871 lies where it is, however long', { tag: '@nodata' },
 
 test('on the training ground a corpse past 15871 is put on the line, still a corpse', { tag: '@nodata' }, () => {
   const pig = pigAt(THROWN_LIMIT + 100, 0)
-  pig.health = 0
+  die(pig)
   const { frames, heard, worn } = rig(flat(), [pig], { training: true })
   frames(1)
   // exe: terrain/boundary.md, 0x46D026 → 0x46D087..0x46D17C — on the training ground
@@ -1075,7 +1075,6 @@ test('R1 the second death is tallied again, and the body comes apart', { tag: '@
       query,
       tumbling: () => false,
       still: () => {},
-      cleared: () => false,
       roll: () => 0,
       sideOf: () => 1,
       poisoned: () => false,
@@ -1088,14 +1087,14 @@ test('R1 the second death is tallied again, and the body comes apart', { tag: '@
   )
   bus.on(
     handling({
-      killed: ({ pig, gibbed, crushed, woken, noShore }) => {
+      killed: ({ pig, gibbed, crushed, noShore }) => {
         const one = everyone().find((candidate) => candidate.id === pig)
-        if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true, noShore), woken === true)
+        if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true, noShore))
       }
     })
   )
-  // Its first death: it rides its blow out.
-  theirs.health = 0
+  // Its first death: it lies there unmarked.
+  die(theirs)
   bus.emit({ kind: 'killed', pig: theirs.id })
   expect(core.state.tally.kills).toBe(1)
   expect(corpses.live()).toBe(1)
@@ -1121,8 +1120,8 @@ test('R1 the second death is tallied again, and the body comes apart', { tag: '@
   // …and 0x46D044, the kill handler, which credits the acting pig
   // (damage/kill-handler.md, 0x467DB9..0x467DC5) a second time.
   expect(credited).toEqual([ours.id, ours.id])
-  // exe: 0x46D076 — the dispatcher's kind 3 on the corpse: it comes apart, its ride cut
-  // short.
+  // exe: 0x46D076 — the dispatcher's kind 3 on the corpse: it comes apart, its wait
+  // cut short.
   expect(corpses.live()).toBe(0)
   expect(theirs.gone).toBe(true)
   expect(heard.filter((event) => event.kind === 'remains')).toMatchObject([

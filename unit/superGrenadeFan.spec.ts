@@ -26,6 +26,7 @@ import { ObstacleField } from '../src/lib/game/obstacles'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
+import { GIB_BELOW } from '../src/lib/game/health'
 import type { Point } from '../src/lib/game/pose'
 import { terrain } from './fixture'
 import { pigOf } from './weapons/kit'
@@ -107,7 +108,7 @@ function burstOne(victimAt: number | null = null): {
       if (event.kind !== 'blasted') return
       blasts.push({ ...event, at: { ...event.at } })
       if (victimAt !== null && victim === null) {
-        victim = standing(77, { x: event.at.x, y: event.at.y, z: event.at.z + victimAt }, 10)
+        victim = standing(77, { x: event.at.x, y: event.at.y, z: event.at.z + victimAt }, GIB_BELOW)
       }
     }
   )
@@ -204,7 +205,8 @@ test('R1: a bullet of the fan that meets a pig hits it as the pistol’s does, c
   // the pig stood on +z
   expect(hurt.map((event) => (event.kind === 'damaged' ? event.amount : 0))).toEqual([20])
   // exe: weapons/missiles.md, 0x432FE9 — the round is the thrower's, so the
-  // kill is
+  // kill is: one past the overkill, the one a blow deals on the spot
+  // (damage/dying-body.md, 0x467CB1)
   expect(shotEvents).toContainEqual(expect.objectContaining({ kind: 'killed', pig: 77, by: thrower.id }))
   expect(victim?.health).toBeLessThanOrEqual(0)
 })

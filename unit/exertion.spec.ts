@@ -21,6 +21,7 @@ import {
   winded
 } from '../src/lib/game/exertion'
 import type { Pig } from '../src/lib/game/game'
+import { die } from '../src/lib/game/health'
 import { ANIM, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import type { Intent, LocomotionState } from '../src/lib/game/locomotion'
 import type { TerrainQuery } from '../src/lib/game/terrain'
@@ -120,6 +121,7 @@ test('a frame is the pig update’s: half a frame moves it half as far', { tag: 
 
 test('a dead pig is not tired', { tag: '@nodata' }, () => {
   const pig = pigAt(10, -1)
+  die(pig)
   tire(pig, Effort.Still)
   expect(pig.exertion).toBe(10)
 })

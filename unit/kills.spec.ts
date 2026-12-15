@@ -21,6 +21,7 @@ import type { Engine } from '../src/lib/game/engine'
 import { blastReach } from '../src/lib/game/grenade'
 import { createBus } from '../src/lib/game/events'
 import type { BattleBus, BattleEvent } from '../src/lib/game/events'
+import { die } from '../src/lib/game/health'
 import { credit, fall, killsBySlot, newSquad, regroup } from '../src/lib/game/roster'
 import { newGame, parse, serialise } from '../src/lib/game/save'
 import { terrain, terrainBlocks } from './fixture'
@@ -63,7 +64,7 @@ function battle(): { game: Game; engine: Engine; bus: BattleBus } {
 
 /** A pig dies of a blow `by` dealt: its health gone, and the bus told. */
 const dies = (bus: BattleBus, victim: Pig, by: Pig): void => {
-  victim.health = 0
+  die(victim)
   bus.emit({ kind: 'killed', pig: victim.id, by: by.id })
 }
 
@@ -140,11 +141,12 @@ test("a blast's kill names its attacker, and a mine's names nobody", { tag: '@no
   const bus = createBus()
   bus.on((event) => heard.push(event))
 
-  // A grenade's burst, owner threaded through — a hundred points on a grunt
-  // of fifty is a death, and the `killed` it announces carries the thrower.
+  // A burst, owner threaded through — a hundred and twenty points on a grunt
+  // of fifty is past the overkill, the one death a blow deals on the spot
+  // (exe: damage/dying-body.md, 0x467CB1), and its `killed` carries the thrower.
   burst(
     { x: victim.position.x, y: victim.position.y, z: victim.position.z },
-    { damage: 12800, reach: blastReach(1024) },
+    { damage: 15360, reach: blastReach(1024) },
     { pigs: () => [victim], targets: [], present: () => true, training: false },
     bus.emit,
     killer.id
@@ -162,7 +164,7 @@ test("a blast's kill names its attacker, and a mine's names nobody", { tag: '@no
   busMine.on((event) => heardMine.push(event))
   burst(
     { x: mined.position.x, y: mined.position.y, z: mined.position.z },
-    { damage: 12800, reach: blastReach(1024) },
+    { damage: 15360, reach: blastReach(1024) },
     { pigs: () => [mined], targets: [], present: () => true, training: false },
     busMine.emit
   )

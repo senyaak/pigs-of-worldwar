@@ -27,6 +27,7 @@ import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
 import { FIELD_CAP, Game } from '../src/lib/game/game'
 import type { Pig, PigSpawn } from '../src/lib/game/game'
+import { die } from '../src/lib/game/health'
 import { restingY } from '../src/lib/game/locomotion'
 import { mapSquads } from '../src/lib/game/muster'
 import { ARRIVAL_HEIGHT } from '../src/lib/game/parachute'
@@ -234,7 +235,7 @@ test('R2: a side with seven on the field keeps its off-field pig waiting until o
   expect(game.letIn()).toEqual([])
   expect(game.waiting(late)).toBe(true)
   const fallen = game.players[1].pigs[0]
-  fallen.health = 0
+  die(fallen)
   expect(game.letIn(), 'a body still on the map counts').toEqual([])
   fallen.gone = true
   expect(game.letIn()).toEqual([late])
@@ -247,7 +248,7 @@ test('R2: a side whose only pigs left are off the field is down at the handover'
   // it is asked before the walker lets anyone in.
   const { game, engine, events, pigs } = rig()
   const [, b] = pigs
-  b.health = 0
+  die(b)
   handOver(game, engine)
   expect(events.filter((event) => event.kind === 'missionOver')).toEqual([
     { kind: 'missionOver', won: true, end: EndCode.Won, turns: 1 }

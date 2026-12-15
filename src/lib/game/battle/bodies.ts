@@ -16,8 +16,8 @@ import type { BattleCore } from './core'
  * Whether this pig's DEATH has taken its body out of the physics: a corpse
  * whose dying plays (state 7, bit 0 of `[body+0x44]` set on the way in,
  * 0x46F6EF..0x46F6F9, `damage/dying-body.md`) and a pig gone from the map
- * (state 8, 0x4682D5, `damage/remains.md`). A corpse still riding its blow
- * (state 6) is in it, as a living pig is.
+ * (state 8, 0x4682D5, `damage/remains.md`). A corpse still lying (state 6),
+ * the one a lost turn left, is in it, as a living pig is.
  */
 export const outByDeath =
   (core: Pick<BattleCore, 'corpses'>) =>

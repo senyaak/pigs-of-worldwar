@@ -22,6 +22,7 @@ import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
 import type { BattleBus, BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
+import { die } from '../src/lib/game/health'
 import { terrain, terrainBlocks } from './fixture'
 
 /** The boots' health: row 1 of the table at 0x4D6D18, 0x6400 in 128ths
@@ -90,7 +91,7 @@ test('R1: the boots hold nothing: fifteen quiet steps after them, 0.6 s, and no 
   expect(game.currentPig).toBe(able)
   // The acting pig dies of a blow: its turn ends into the end-of-turn beat,
   // and its death plays out inside it.
-  able.health = 0
+  die(able)
   bus.emit({ kind: 'killed', pig: able.id })
   stepUntil(engine, clock, () => engine.battle.view().walkAway !== null)
   stepUntil(engine, clock, () => heard.some(({ event }) => event.kind === 'remains'))
@@ -122,7 +123,7 @@ test('R2: the boots are no body any blast meets: a second death on the spot leav
   const { game, engine, bus, heard, clock } = battle()
   const [able, baker] = game.players[0].pigs
   const targets = engine.targets.length
-  able.health = 0
+  die(able)
   bus.emit({ kind: 'killed', pig: able.id })
   stepUntil(engine, clock, () => heard.some(({ event }) => event.kind === 'remains'))
   const first = heard.find(({ event }) => event.kind === 'remains')?.event
@@ -149,7 +150,7 @@ test('R2: the boots are no body any blast meets: a second death on the spot leav
   const mark = heard.length
   baker.position.x = boots.x
   baker.position.z = boots.z
-  baker.health = 0
+  die(baker)
   bus.emit({ kind: 'killed', pig: baker.id })
   stepUntil(engine, clock, () => heard.slice(mark).some(({ event }) => event.kind === 'remains'))
   for (let i = 0; i < 60; i++) engine.update(STEP_SECONDS)

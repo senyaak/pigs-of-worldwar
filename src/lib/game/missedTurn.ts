@@ -40,8 +40,8 @@ export const missesTurn = (frozen: boolean, poisoned: boolean, health: Pig['heal
  * the other way round: the pass on the pig the cursor moves to first
  * (0x48F946), mode 3 written after it (0x48F95B), and mode 3 ends in
  * `NextTurn` with no pass (0x4910A1), so a pig that pass's poison killed is
- * left lying (`turns/lost-turn-corpse.md` § The lost turn; lib/game/corpses.ts,
- * `leave`).
+ * left lying, unmarked (`turns/lost-turn-corpse.md` § The lost turn;
+ * lib/game/corpses.ts, `mark`).
  */
 export const nobodyCanAct = (
   side: readonly Pig[],
@@ -62,9 +62,13 @@ export interface MissedTurn {
   seconds: number
   /** A key cut it short, past the floor. */
   cut: boolean
+  /** Whether the turn ends through the pass when the card goes: the poison
+   * killed the pig, and not on a LOST turn, so mode 13 is what the death left
+   * the game in (0x467D4F, 0x4944DA; `turns/lost-turn-corpse.md`, way 1). */
+  readonly died: boolean
 }
 
-export const missTurn = (pig: PigId): MissedTurn => ({ pig, seconds: 0, cut: false })
+export const missTurn = (pig: PigId, died = false): MissedTurn => ({ pig, seconds: 0, cut: false, died })
 
 /** Any key: true when it counts — past the floor — and the card is to go. */
 export const cutMissedTurn = (missed: MissedTurn): boolean => {

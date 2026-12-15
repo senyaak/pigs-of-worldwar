@@ -10,6 +10,7 @@
 import { test, expect } from '@playwright/test'
 
 import { Game, NO_CURSOR } from '../src/lib/game/game'
+import { die } from '../src/lib/game/health'
 
 const squads = (...sides: string[][]): Game =>
   new Game({
@@ -54,7 +55,7 @@ test('a squad of one is seated on that one, and a fallen first pig is stepped pa
   // The exe seats on the pig after the first LIVING one: b1 down, the first
   // living is b2, and the seat is the one after that.
   const fallen = squads(['a1'], ['b1', 'b2', 'b3'])
-  fallen.players[1].pigs[0].health = 0
+  die(fallen.players[1].pigs[0])
   fallen.endTurn()
   expect(fallen.currentPig.name).toBe('b3')
 })

@@ -13,7 +13,7 @@ import { createBullets, SHOT_SHOVE } from '../src/lib/game/bullets'
 import { createFreeze } from '../src/lib/game/freeze'
 import type { Freeze } from '../src/lib/game/freeze'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
-import { hurtPig } from '../src/lib/game/health'
+import { GIB_BELOW, isDead, hurtPig } from '../src/lib/game/health'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
@@ -480,11 +480,15 @@ test('R1: the machine gun\'s round of frame 24 adds its 48 to the speed the body
   expect(Math.hypot(vx, vy, vz)).not.toBeCloseTo(fromExeSpeed(96), 1)
 })
 
-test('a killing hit still shoves — a fresh corpse is a body', { tag: '@nodata' }, () => {
+test('R1 a hit that leaves a pig under a point kills nobody, and still shoves it', { tag: '@nodata' }, () => {
   const victim = pigAt(0, 512, 1, 5)
   const { fire, flung, events } = range(victim)
   fire()
-  expect(events.some((one) => one.kind === 'killed')).toBe(true)
+  // exe: damage/dying-body.md § No blow kills on the spot, 0x467D23 — cause 0
+  // is out with the pig alive, whatever the weapon.
+  expect(victim.health).toBeLessThan(1)
+  expect(isDead(victim)).toBe(false)
+  expect(events.some((one) => one.kind === 'killed')).toBe(false)
   expect(flung).toHaveLength(1)
 })
 
@@ -597,14 +601,16 @@ test('18 TRANQUILLISER DART: twenty points, the knock, and the FREEZE bit after 
   expect(order).toEqual(['damaged', 'frozen'])
 })
 
-test('…a pig the dart kills is frozen as it dies', { tag: '@nodata' }, () => {
+test('…a pig the dart brings to nothing is frozen all the same', { tag: '@nodata' }, () => {
   // exe: weapons/medic.md § 18 TRANQUILLISER DART — the damage is paid before
-  // the bit (0x478835, then 0x47893E), and nothing between tests for a death:
-  // a pig on twenty points or fewer dies of it and the bit lands all the same.
+  // the bit (0x478835, then 0x47893E), and nothing between tests the health: a
+  // pig on twenty points or fewer takes the bit all the same, and is alive
+  // until the turn-end pass (damage/dying-body.md, 0x467D23).
   const victim = pigAt(0, 512, 1, 20)
   const { fire, events, freeze } = range(victim, undefined, TRANQUILLISER_DART)
   fire()
-  expect(events.some((one) => one.kind === 'killed' && one.pig === victim.id)).toBe(true)
+  expect(victim.health).toBe(0)
+  expect(events.some((one) => one.kind === 'killed')).toBe(false)
   expect(freeze.frozen(victim)).toBe(true)
 })
 
@@ -635,8 +641,9 @@ test('an overkill body has left the world and is not shoved', { tag: '@nodata' }
   // The exe's one gate (state 8, 0x4789EF): the engine's `killed` listener
   // claims a gibbed pig synchronously and marks it gone (lib/game/engine.ts,
   // lib/game/corpses.ts) — by the time the shove runs there is nothing to
-  // throw. The listener here does what that one does.
-  const victim = pigAt(0, 512, 1, 5)
+  // throw. The listener here does what that one does. Left sixty under by an
+  // earlier blow, the round takes it past the overkill (exe: 0x467CB1).
+  const victim = pigAt(0, 512, 1, GIB_BELOW)
   const { fire, flung } = range(victim, () => {
     victim.gone = true
   })

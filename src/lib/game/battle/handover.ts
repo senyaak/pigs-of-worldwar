@@ -197,11 +197,10 @@ export const handOver = (core: BattleCore): void => {
   poison.turnStarted(game.currentPig)
   // **A LOST TURN'S POISON LEAVES ITS CORPSE LYING** — on land, through the
   // turns after, until one ends the ordinary way (`turns/lost-turn-corpse.md`;
-  // lib/game/corpses.ts, `leave`). The exe's defect, built as it has it
-  // (docs/facts/exe-fixes.md).
-  if (lost && isDead(next)) core.corpses.leave(next)
+  // lib/game/corpses.ts, `mark`): the card's end hands over with no pass. The
+  // exe's defect, built as it has it (docs/facts/exe-fixes.md).
   if (missing) {
-    enterMissedTurn(core)
+    enterMissedTurn(core, !lost && isDead(next))
     return
   }
   ladderAtTurnStart(core)

@@ -1,15 +1,13 @@
 // PHASE 002 (domain) — what becomes of a body. Pure, no Electron.
 //
-// The SHAPE is play's ruling and the exe's state machine both
-// (lib/game/corpses.ts): death is a state change, the body RIDES the blow out
-// in the wounded pose, and the dying clip starts only once the stage is still
-// — "сначала идёт урон, потом когда все остановились, выплыли из воды — тогда
-// только идёт анимация умирания." In wet water the exe does not wait: the
+// The SHAPE is the exe's state machine (lib/game/corpses.ts): death is a state
+// change, the body lies in the wounded pose, and on land the dying clip starts
+// only once the turn-end pass has marked it. In wet water it marks itself: the
 // dying starts once the feet are down (damage/dying-body.md). Then the clip
 // runs out where the body lies — no pig code moves it, though the physics
-// carries a woken one down through the bed — the corpse blows up, and on land
-// the boots go down; in the water it goes off deep under the bed. An overkill
-// and a crush skip the lot.
+// carries one a blast has woken since it died down through the bed — the corpse
+// blows up, and on land the boots go down; in the water it goes off deep under
+// the bed. An overkill and a crush skip the lot.
 
 import { test, expect } from '@playwright/test'
 
@@ -21,7 +19,6 @@ import {
   DeathKind,
   deathKind,
   SWAMP_DEATH_EFFECT,
-  DEATH_QUIET,
   LAND_DEATH_DAMAGE,
   LAND_DEATH_FORCE,
   LAND_DEATH_RANGE,
@@ -40,6 +37,7 @@ import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import type { Anim } from '../src/lib/game/anim'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
+import { die } from '../src/lib/game/health'
 import type { Point } from '../src/lib/game/pose'
 import { TerrainQuery, fromExeY } from '../src/lib/game/terrain'
 import { buildWaterMask } from '../src/lib/game/watermask'
@@ -82,10 +80,8 @@ function stubAnim(): Anim & {
   return stub
 }
 
-/** How many engine steps the DEATH_QUIET is — the last of them releases the
- * dying (quiet reaches exactly zero). Fifteen exe frames, 36 steps of 1/60
- * (exe: turns/aftermath.md, 0x4952BC; unit/beatQuiet.spec.ts). */
-const QUIET_STEPS = Math.round(DEATH_QUIET / STEP_SECONDS)
+/** Long past any wait of the turn's end: two seconds of steps. */
+const A_WHILE = Math.round(2 / STEP_SECONDS)
 
 const pigAt = (x: number, y: number, z: number, id = 1): Pig =>
   ({
@@ -125,18 +121,16 @@ const blaster = (
   }
 }
 
-test('a death on land: the ride, THEN the clip, then the bang, then the boots', { tag: '@nodata' }, () => {
+test('a death on land: it lies until the pass marks it, THEN the clip, then the bang, then the boots', { tag: '@nodata' }, () => {
   const anim = stubAnim()
   const events: BattleEvent[] = []
   const bang = blaster(events)
-  let still = false
   const corpses = createCorpses(
     {
       anim,
       query: terrain(() => 0),
       tumbling: () => false,
       still: () => {},
-      cleared: () => still,
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
@@ -148,40 +142,27 @@ test('a death on land: the ride, THEN the clip, then the bang, then the boots', 
     (event) => events.push(event)
   )
   const pig = pigAt(0, 0, 0)
-  corpses.claim(pig, null, false)
+  corpses.claim(pig, null)
   // Death is a STATE CHANGE: no dying clip yet — the body wears the WOUNDED
   // pose — and the aiming arms come down with it: the weapon overlay is
   // cleared on the way.
   expect(anim.played).toEqual([])
   expect(anim.worn).toEqual([ANIM.WOUNDED])
   expect(anim.overlays).toEqual([-1])
-  // Nothing happens while the stage is not still — the world is what the
-  // dying waits for.
-  corpses.update(STEP_SECONDS)
-  corpses.update(STEP_SECONDS)
+  // exe: damage/dying-body.md, 0x46F62B — on land state 6 waits for the byte
+  // `[pig+0x233]`, however long and however still the field.
+  for (let step = 0; step < A_WHILE; step++) corpses.update(STEP_SECONDS)
   expect(anim.played).toEqual([])
   expect(events).toEqual([])
   expect(corpses.live()).toBe(1)
   // Nobody's dying clip is on yet, so there is nothing for the camera to
-  // watch (the exe's mode 16 starts with the clip).
+  // watch (the exe's mode 15 waits on the clip's own flag).
   expect(corpses.watching()).toBeNull()
-  // The stage clears — and the dying still does NOT start: a beat of QUIET
-  // sits between the stillness and the clip (the beat's fifteen frames), so the first
-  // still step plays nothing.
-  still = true
-  corpses.update(STEP_SECONDS)
-  expect(anim.played).toEqual([])
-  // …and an INTERRUPTION starts the count over: half the quiet in, something
-  // moves again, and the seconds already counted are forfeit.
-  for (let step = 0; step < QUIET_STEPS / 2; step++) corpses.update(STEP_SECONDS)
-  still = false
-  corpses.update(STEP_SECONDS)
-  still = true
-  for (let step = 0; step < QUIET_STEPS - 1; step++) corpses.update(STEP_SECONDS)
-  expect(anim.played).toEqual([])
-  // The full quiet, uninterrupted: the dying starts — one of the SEVENTEEN
-  // falls, rolled (a roll of 0 is the first) — and it is announced with the
-  // side that fielded the pig, for the death line's voice.
+  // exe: damage/dying-body.md, 0x49778A — the turn-end pass writes it: the
+  // dying starts — one of the SEVENTEEN falls, rolled (a roll of 0 is the
+  // first) — and it is announced with the side that fielded the pig, for the
+  // death line's voice.
+  corpses.mark(pig)
   corpses.update(STEP_SECONDS)
   expect(anim.played).toEqual([ANIM.DEATHS[0]])
   expect(events.map((one) => one.kind)).toEqual(['dying'])
@@ -225,7 +206,6 @@ test('the falls are ROLLED off the battle stream — seventeen, exe range', { ta
       query: terrain(() => 0),
       tumbling: () => false,
       still: () => {},
-      cleared: () => true,
       roll: () => rolls[handed++ % rolls.length],
       sideOf: () => 0,
       poisoned: () => false,
@@ -236,10 +216,11 @@ test('the falls are ROLLED off the battle stream — seventeen, exe range', { ta
     },
     () => {}
   )
-  corpses.claim(pigAt(0, 0, 0, 3), null, false)
-  corpses.claim(pigAt(100, 0, 0, 4), null, false)
-  corpses.claim(pigAt(200, 0, 0, 5), null, false)
-  for (let step = 0; step < QUIET_STEPS; step++) corpses.update(STEP_SECONDS)
+  for (const pig of [pigAt(0, 0, 0, 3), pigAt(100, 0, 0, 4), pigAt(200, 0, 0, 5)]) {
+    corpses.claim(pig, null)
+    corpses.mark(pig)
+  }
+  corpses.update(STEP_SECONDS)
   expect(new Set(anim.played).size).toBe(3)
   expect(anim.played).toContain(57)
   expect(anim.played).toContain(73)
@@ -256,7 +237,6 @@ test('an overkill skips the CLIP — and its bang is wider and weaker, and throw
       query: terrain(() => 0),
       tumbling: () => false,
       still: () => {},
-      cleared: () => true,
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
@@ -268,7 +248,7 @@ test('an overkill skips the CLIP — and its bang is wider and weaker, and throw
     (event) => events.push(event)
   )
   const pig = pigAt(0, 0, 0)
-  corpses.claim(pig, DeathKind.Gibbed, false)
+  corpses.claim(pig, DeathKind.Gibbed)
   expect(anim.played).toEqual([])
   expect(anim.worn).toEqual([])
   // No dying clip, and the body goes at once — but the GIB has a blast of its
@@ -305,7 +285,6 @@ test('R1 a gib throws the pig 1024 from it with force 0xFA0 over range 0x800', {
       query: terrain(() => 0),
       tumbling: () => false,
       still: () => {},
-      cleared: () => true,
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
@@ -318,7 +297,7 @@ test('R1 a gib throws the pig 1024 from it with force 0xFA0 over range 0x800', {
     },
     () => {}
   )
-  corpses.claim(pigAt(0, 0, 0), DeathKind.Gibbed, false)
+  corpses.claim(pigAt(0, 0, 0), DeathKind.Gibbed)
   expect(shots).toHaveLength(1)
   for (const { at, charge } of shots) {
     const gib = flungBy(at, charge)
@@ -349,7 +328,6 @@ test('a death in the water lies still WHILE the clip plays and goes off under th
       query,
       tumbling: () => false,
       still: () => {},
-      cleared: () => true,
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
@@ -361,7 +339,7 @@ test('a death in the water lies still WHILE the clip plays and goes off under th
     (event) => events.push(event)
   )
   const pig = pigAt(0, 0, 0)
-  corpses.claim(pig, null, false)
+  corpses.claim(pig, null)
   // Where the body ENDED is what it dies in — the wet arm is decided when
   // the dying starts, not at the blow — and in the water that is its first
   // update with the feet down (exe: damage/dying-body.md, 0x46F5C7..0x46F614).
@@ -410,7 +388,6 @@ test('the dying carries the gas bit, for the noise it dies on', { tag: '@nodata'
       query: terrain(() => 0),
       tumbling: () => false,
       still: () => {},
-      cleared: () => true,
       roll: () => 0,
       sideOf: () => 0,
       poisoned: (pig) => pig === sick,
@@ -421,9 +398,11 @@ test('the dying carries the gas bit, for the noise it dies on', { tag: '@nodata'
     },
     (event) => events.push(event)
   )
-  corpses.claim(sick, null, false)
-  corpses.claim(well, null, false)
-  for (let step = 0; step < QUIET_STEPS; step++) corpses.update(STEP_SECONDS)
+  for (const pig of [sick, well]) {
+    corpses.claim(pig, null)
+    corpses.mark(pig)
+  }
+  corpses.update(STEP_SECONDS)
   const dying = events.filter(
     (event): event is Extract<BattleEvent, { kind: 'dying' }> => event.kind === 'dying'
   )
@@ -477,7 +456,8 @@ test('the kind of a death by the tile it ends on: type 4 wet, type 11 wet, else 
   expect(kindAt(swamp, 256, -500), 'plain ground').toBe(DeathKind.Land)
 })
 
-/** A corpse set going on `query`, with every blast it asks for recorded. */
+/** A corpse set going on `query`, with every blast it asks for recorded.
+ * `woken`: a blast has woken the body since it died (`wake`). */
 const dieOn = (
   query: TerrainQuery,
   pig: Pig,
@@ -499,7 +479,6 @@ const dieOn = (
       query,
       tumbling: () => false,
       still: () => {},
-      cleared: () => true,
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
@@ -510,10 +489,12 @@ const dieOn = (
     },
     (event) => events.push(event)
   )
-  corpses.claim(pig, null, woken)
-  // Up to the dying's start and no further: on land the quiet's last step, in
-  // the water the first (exe: damage/dying-body.md, 0x46F5C7..0x46F614).
-  for (let step = 0; step < QUIET_STEPS && anim.played.length === 0; step++) corpses.update(STEP_SECONDS)
+  corpses.claim(pig, null)
+  if (woken) corpses.wake(pig)
+  // Marked as the turn-end pass marks a corpse on land; in the water it marks
+  // itself on the same update (exe: damage/dying-body.md, 0x46F5C7..0x46F614).
+  corpses.mark(pig)
+  corpses.update(STEP_SECONDS)
   return {
     anim,
     events,
@@ -574,11 +555,11 @@ test('a pig that dies in the wet of the swamp BURNS: its own blast, not the spla
   expect(pig.gone).toBe(true)
 })
 
-test('a pig a blast killed in the wet of the swamp FALLS through the bed while its clip plays', { tag: '@nodata' }, () => {
+test('R4 a LOST TURN’s corpse a blast threw into the wet of the swamp FALLS through the bed while its clip plays', { tag: '@nodata' }, () => {
   const pig = pigAt(256, 0, 1500)
-  // `woken`: the blast's phantom sweep woke the body before the damage killed
-  // it (exe: damage/dying-body.md, 0x40A309), so it is awake, not flying, and
-  // nothing settles it.
+  // `woken`: the corpse lay in state 6 and a blast's sweep woke it there
+  // (exe: turns/lost-turn-corpse.md; damage/dying-body.md § The one awake
+  // corpse found, 0x40A309), so it is awake, not flying, and nothing settles it.
   const death = dieOn(watered(SWAMP), pig, true)
   expect(death.anim.played).toEqual([ANIM.DROWNING])
   // Clip 74 is 69 keyframes, one a frame (exe: damage/dying-body.md,
@@ -602,13 +583,14 @@ test('a pig a blast killed in the wet of the swamp FALLS through the bed while i
   expect(streamers.at).toEqual({ x: 256, y: originY(pig.position.y, pig.body), z: 1500 })
 })
 
-test('a pig a blast killed in open water falls too, and its bang stays under the bed', { tag: '@nodata' }, () => {
+test('R4 …and in open water it falls too, and its bang stays under the bed', { tag: '@nodata' }, () => {
   const pig = pigAt(256, 0, 1500)
   const query = watered(OPEN_WATER)
   const death = dieOn(query, pig, true)
   for (let frame = 0; frame < 69; frame++) death.step(FRAME_SECONDS)
   death.finish(FRAME_SECONDS)
-  // exe: damage/dying-body.md — the same fall in any wet water.
+  // exe: damage/dying-body.md § The one awake corpse found — the same fall in
+  // any wet water.
   expect(pig.position.y).toBeCloseTo(fromExeY(-fallen(70)), 6)
   // exe: damage/remains.md, 0x4688E0..0x4688EF — the wet arm's point is the
   // bed's, `SampleHeight − 0x3E8`, wherever the body went.
@@ -617,8 +599,7 @@ test('a pig a blast killed in open water falls too, and its bang stays under the
   expect(blasted.at).toEqual({ x: 256, y: query.height(256, 1500) + fromExeY(0x3e8), z: 1500 })
 })
 
-/** A corpse list over `query` whose field never settles, with the flights it
- * was told to stop recorded and `flying` the bodies still thrown. */
+/** A corpse list over `query` that nothing marks, with the flights it was told to stop recorded and `flying` the bodies still thrown. */
 const unsettled = (
   query: TerrainQuery,
   flying: Set<Pig>
@@ -635,8 +616,6 @@ const unsettled = (
         stilled.push(pig)
         flying.delete(pig)
       },
-      // The rest of the field is still moving the whole time.
-      cleared: () => false,
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
@@ -650,13 +629,14 @@ const unsettled = (
   return { corpses, anim, events, stilled }
 }
 
-test('R1 a woken corpse in wet water starts its dying at once, and falls from there', { tag: '@nodata' }, () => {
-  // A pig a blast killed, its feet on the bed of open water, still in its throw
-  // and the field still moving.
+test('R4 a woken corpse in wet water starts its dying at once, and falls from there', { tag: '@nodata' }, () => {
+  // A lost turn's corpse (exe: turns/lost-turn-corpse.md) a blast has woken and
+  // thrown, its feet on the bed of open water and still in that throw.
   const pig = pigAt(256, 0, 1500)
   const flying = new Set([pig])
   const { corpses, anim, events, stilled } = unsettled(watered(OPEN_WATER), flying)
-  corpses.claim(pig, null, true)
+  corpses.claim(pig, null)
+  corpses.wake(pig)
   corpses.update(STEP_SECONDS)
   // exe: damage/dying-body.md, 0x46F5C7..0x46F614 — the state-6 arm, finding the
   // feet down on a wet tile, marks the corpse itself (`[pig+0x233] = 1`,
@@ -675,13 +655,14 @@ test('R1 a woken corpse in wet water starts its dying at once, and falls from th
 })
 
 test('R1 the water waits for the feet to come down, and no longer', { tag: '@nodata' }, () => {
-  // Thrown up over the water by the blast that killed it: the feet are 0x40
+  // Thrown up over the water by the blast that woke it: the feet are 0x40
   // over the bed, past the 0x20 that counts as down (exe: 0x479B30,
   // movement/walls.md; `FEET_DOWN`).
   const pig = pigAt(256, -fromExeY(0x40), 1500)
   const flying = new Set([pig])
   const { corpses, anim, stilled } = unsettled(watered(OPEN_WATER), flying)
-  corpses.claim(pig, null, true)
+  corpses.claim(pig, null)
+  corpses.wake(pig)
   corpses.update(STEP_SECONDS)
   expect(anim.played).toEqual([])
   expect(stilled).toEqual([])
@@ -695,16 +676,16 @@ test('R1 the water waits for the feet to come down, and no longer', { tag: '@nod
 
 test('R1 any corpse in wet water: the water’s test asks nothing of the blast', { tag: '@nodata' }, () => {
   // exe: damage/dying-body.md, 0x46F5C7..0x46F614 — the water branch reads the
-  // feet and the tile and nothing else, so a body the blast did not wake (the
-  // gas's, the water's tick) starts at once too, and lies where it is.
+  // feet and the tile and nothing else, so a body no blast woke (the poison's,
+  // the water's tick) starts at once too, and lies where it is.
   const lying = pigAt(256, 0, 1500, 1)
   // …but a FLYING one is the flight's first: the arm returns while
   // `[pig+0x21C]` is up (0x46F4EF..0x46F4F7), and only a landing takes it down.
   const thrown = pigAt(300, 0, 1500, 2)
   const flying = new Set([thrown])
   const { corpses, anim, stilled } = unsettled(watered(OPEN_WATER), flying)
-  corpses.claim(lying, null, false)
-  corpses.claim(thrown, null, false)
+  corpses.claim(lying, null)
+  corpses.claim(thrown, null)
   corpses.update(STEP_SECONDS)
   expect(corpses.playingOut(lying)).toBe(true)
   expect(corpses.playingOut(thrown)).toBe(false)
@@ -721,27 +702,34 @@ test('R1 any corpse in wet water: the water’s test asks nothing of the blast',
   expect(thrown.position.y).toBe(0)
 })
 
-test('R1 on land the dying still waits for the field and the quiet', { tag: '@nodata' }, () => {
-  // UNCHANGED: the land edge waits for 0x497760's mark (exe: damage/dying-body.md,
-  // 0x46F62B; turns/aftermath.md, 0x4952BC), woken or not.
+test('R1 on land the dying waits for the pass’s mark, woken or not', { tag: '@nodata' }, () => {
+  // exe: damage/dying-body.md, 0x46F62B, 0x49778A — the land edge waits for
+  // 0x497760's mark.
   const pig = pigAt(256, 0, -500)
   const { corpses, anim } = unsettled(watered(OPEN_WATER), new Set())
-  corpses.claim(pig, null, true)
-  for (let step = 0; step < QUIET_STEPS * 2; step++) corpses.update(STEP_SECONDS)
+  corpses.claim(pig, null)
+  corpses.wake(pig)
+  for (let step = 0; step < A_WHILE; step++) corpses.update(STEP_SECONDS)
   expect(anim.played).toEqual([])
+  corpses.mark(pig)
+  corpses.update(STEP_SECONDS)
+  expect(anim.played).toEqual([ANIM.DEATHS[0]])
 })
 
 test('R2 a blast WAKES a corpse still lying, throws it, and hurts it no more', { tag: '@nodata' }, () => {
   const query = watered(OPEN_WATER)
   const flying = new Set<Pig>()
   const { corpses, anim, stilled } = unsettled(query, flying)
-  // On plain ground, the field still moving: state 6, not woken.
+  // On plain ground and unmarked, as a lost turn leaves it: state 6.
   const lying = pigAt(256, 0, -100, 1)
   // In the water: its dying starts at once, the state-7 edge.
   const playing = pigAt(256, 0, 1100, 2)
   // Out of the blast's reach.
   const far = pigAt(256, 0, -6000, 3)
-  for (const pig of [lying, playing, far]) corpses.claim(pig, null, false)
+  for (const pig of [lying, playing, far]) {
+    die(pig)
+    corpses.claim(pig, null)
+  }
   corpses.update(STEP_SECONDS)
   expect(corpses.playingOut(playing)).toBe(true)
   expect(corpses.playingOut(lying)).toBe(false)
@@ -852,7 +840,6 @@ test('the boots are a land death’s alone', { tag: '@nodata' }, () => {
       query: terrain(() => 0),
       tumbling: () => false,
       still: () => {},
-      cleared: () => true,
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
@@ -863,7 +850,7 @@ test('the boots are a land death’s alone', { tag: '@nodata' }, () => {
     },
     (event) => events.push(event)
   )
-  corpses.claim(pigAt(0, 0, 0), DeathKind.Gibbed, false)
+  corpses.claim(pigAt(0, 0, 0), DeathKind.Gibbed)
   expect(remainsOf(events).boots, 'an overkill, kind 3').toBeNull()
 })
 
@@ -879,7 +866,6 @@ const landDeath = (query: TerrainQuery, pig: Pig): { events: BattleEvent[]; crat
       query,
       tumbling: () => false,
       still: () => {},
-      cleared: () => true,
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
@@ -890,8 +876,9 @@ const landDeath = (query: TerrainQuery, pig: Pig): { events: BattleEvent[]; crat
     },
     (event) => events.push(event)
   )
-  corpses.claim(pig, null, false)
-  for (let step = 0; step < QUIET_STEPS && anim.played.length === 0; step++) corpses.update(STEP_SECONDS)
+  corpses.claim(pig, null)
+  corpses.mark(pig)
+  corpses.update(STEP_SECONDS)
   anim.busy = false
   corpses.update(STEP_SECONDS)
   return { events, crates }
@@ -958,7 +945,6 @@ test('R1 a crushed pig dies the swamp’s death at once, on any ground, and leav
       query: terrain(() => 0),
       tumbling: () => false,
       still: () => {},
-      cleared: () => true,
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
@@ -970,7 +956,7 @@ test('R1 a crushed pig dies the swamp’s death at once, on any ground, and leav
     (event) => events.push(event)
   )
   const pig = pigAt(0, 0, 0)
-  corpses.claim(pig, dispatchedAtOnce(false, true, undefined), false)
+  corpses.claim(pig, dispatchedAtOnce(false, true, undefined))
   // exe: movement/walls.md, 0x46D892 / 0x46D8A4 — `jmp` straight to the
   // dispatcher's call at 0x46FB86: no state 6 and no state 7, so no riding pose
   // and no dying clip, and the body is gone on the spot.
@@ -992,7 +978,7 @@ test('R1 a crushed pig dies the swamp’s death at once, on any ground, and leav
   expect(corpses.live()).toBe(0)
 })
 
-/** A corpse list on dry ground with the stage still, its bang recorded. */
+/** A corpse list on dry ground, its bang recorded. */
 const onDryGround = (): {
   anim: ReturnType<typeof stubAnim>
   events: BattleEvent[]
@@ -1008,7 +994,6 @@ const onDryGround = (): {
       query: terrain(() => 0),
       tumbling: () => false,
       still: () => {},
-      cleared: () => true,
       roll: () => 0,
       sideOf: () => 0,
       poisoned: () => false,
@@ -1022,14 +1007,14 @@ const onDryGround = (): {
   return { anim, events, bang, corpses }
 }
 
-test('R1 a corpse still riding its blow, killed past the bound, comes apart at once', { tag: '@nodata' }, () => {
+test('R1 a corpse still lying, killed past the bound, comes apart at once', { tag: '@nodata' }, () => {
   const { events, bang, corpses } = onDryGround()
   const pig = pigAt(0, 0, 0)
-  corpses.claim(pig, null, true)
+  corpses.claim(pig, null)
   expect(corpses.live()).toBe(1)
   // exe: terrain/boundary.md, 0x46CEB6 — a corpse in state 6 is not let out of the
   // bound's arm, which calls the dispatcher with kind 3 (0x46D076): the gib's bang.
-  corpses.claim(pig, DeathKind.Gibbed, false)
+  corpses.claim(pig, DeathKind.Gibbed)
   expect(events.map((one) => one.kind)).toEqual(['blasted', 'remains'])
   // exe: damage/remains.md, 0x468A5F — the gib's own charge, half a whole body's
   // damage over twice its reach.
@@ -1037,19 +1022,20 @@ test('R1 a corpse still riding its blow, killed past the bound, comes apart at o
   expect(remainsOf(events)).toMatchObject({ pig: pig.id, death: DeathKind.Gibbed, boots: null })
   expect(pig.gone).toBe(true)
   expect(corpses.live()).toBe(0)
-  // …and its ride is over: nothing of it plays later.
-  for (let step = 0; step < QUIET_STEPS + 1; step++) corpses.update(STEP_SECONDS)
+  // …and nothing of it plays later.
+  for (let step = 0; step < A_WHILE; step++) corpses.update(STEP_SECONDS)
   expect(events.map((one) => one.kind)).toEqual(['blasted', 'remains'])
 })
 
 test('R1 a corpse whose dying clip is on, killed past the bound, comes apart too', { tag: '@nodata' }, () => {
   const { anim, events, corpses } = onDryGround()
   const pig = pigAt(0, 0, 0)
-  corpses.claim(pig, null, false)
-  for (let step = 0; step < QUIET_STEPS; step++) corpses.update(STEP_SECONDS)
+  corpses.claim(pig, null)
+  corpses.mark(pig)
+  corpses.update(STEP_SECONDS)
   expect(corpses.playingOut(pig)).toBe(true)
   // exe: terrain/boundary.md, 0x46CEB6 — state 7 is not let out either; 0x46D076.
-  corpses.claim(pig, DeathKind.Gibbed, false)
+  corpses.claim(pig, DeathKind.Gibbed)
   expect(events.map((one) => one.kind)).toEqual(['dying', 'blasted', 'remains'])
   expect(remainsOf(events).death).toBe(DeathKind.Gibbed)
   expect(corpses.live()).toBe(0)
@@ -1062,8 +1048,8 @@ test('R1 a corpse whose dying clip is on, killed past the bound, comes apart too
 test('a body already dying is not claimed again by a death that plays out', { tag: '@nodata' }, () => {
   const { anim, events, corpses } = onDryGround()
   const pig = pigAt(0, 0, 0)
-  corpses.claim(pig, null, false)
-  corpses.claim(pig, null, false)
+  corpses.claim(pig, null)
+  corpses.claim(pig, null)
   expect(corpses.live()).toBe(1)
   expect(anim.worn).toEqual([ANIM.WOUNDED])
   expect(events).toEqual([])
