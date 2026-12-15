@@ -63,7 +63,11 @@ const HULL_AT = { x: 0, z: 0 }
 /** What a battle core needs for the bodies a hull meets besides the map's
  * boxes (lib/game/battle/bodies.ts): none of them here but the pigs. */
 const noCrates = { remaining: (): never[] => [] }
-const bodyParts = { airDrops: { live: (): never[] => [] }, corpses: { playingOut: (): boolean => false } }
+const bodyParts = {
+  airDrops: { live: (): never[] => [] },
+  corpses: { playingOut: (): boolean => false },
+  walkHome: { walking: (): boolean => false }
+}
 
 const NORTH = 0
 /** A hull that does not lean (lib/game/hullFrame.ts, `HullTilt`). */

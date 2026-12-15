@@ -40,6 +40,10 @@ export interface DebugHooks {
    * 4096ths of a turn a frame (lib/game/spin.ts). Returns who was thrown and
    * from where, or null on a one-pig map. */
   flingOther(speed?: number, spin?: number): { pig: number; x: number; z: number } | null
+  /** Stand this pig on the ground at (x, z), past the map's edge included. */
+  standPig(pig: Pig['id'], x: number, z: number): void
+  /** Park this hull at (x, z) at this box yaw, set down on the ground there. */
+  parkHull(id: number, x: number, z: number, turn: number): void
   /** Bring this pig down with nobody's blow behind it, and the turn unspent. */
   fell(pig: Pig['id']): void
   /** Take these points off this pig with nobody's blow behind it, as a fall
