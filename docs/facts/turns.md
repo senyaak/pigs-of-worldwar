@@ -17,7 +17,11 @@
 
 - **A battle ends only where a turn would have been handed on**, and one whose
   last pigs on every side go at once ends there too: lost in a game of one
-  player, won by nobody in a game of more. The turn's end plays out first.
+  player, won by nobody in a game of more. The turn's end plays out first,
+  whether they died in it or at the hit. The training ground carries on while
+  a dummy stands, so if its one pig is crushed the side misses turn after
+  turn (`turns/lost-turn-corpse.md` § The lost turn, 0x499131..0x49915E,
+  0x48F95B; `unit/deathAtTurnEnd.spec.ts`).
   `turns/notes.md` § THE GAME ENDS AT THE HANDOVER (0x48F490, 0x4966A0),
   `turns/game-over-counters.md` (0x496750..0x49675E);
   `lib/game/endOfGame.ts`, `lib/game/battle/handover.ts`;

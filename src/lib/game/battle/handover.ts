@@ -199,7 +199,11 @@ export const handOver = (core: BattleCore): void => {
   // turns after, until one ends the ordinary way (`turns/lost-turn-corpse.md`;
   // lib/game/corpses.ts, `mark`): the card's end hands over with no pass. The
   // exe's defect, built as it has it (docs/facts/exe-fixes.md).
-  if (missing) {
+  //
+  // A side with every pig gone loses its turn too (0x499131..0x49915E). The
+  // game is over before that everywhere but on the training ground, which
+  // carries on while a dummy stands: its one pig crushed is handed no turn.
+  if (missing || lost) {
     enterMissedTurn(core, !lost && isDead(next))
     return
   }

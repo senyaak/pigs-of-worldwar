@@ -616,12 +616,6 @@ export function createBattle(parts: BattleParts): Battle {
     if (walkAwayBeat(core, delta)) return
     if (hurtWatchBeat(core, delta)) return
     if (sargeBeat(core, delta)) return
-    // Nobody left standing: the battle stops where it is rather than handing
-    // a turn to a squad that cannot take one (lib/game/game.ts). Below the
-    // beats of the turn's end, which the last pigs die in and which hand the
-    // battle over to its ending; this is what is left if a squad is emptied
-    // some way that never hands a turn over.
-    if (game.over) return
     // A side missing its turn: the card, then the next side's handover.
     if (missedTurnBeat(core, delta)) return
     // A doused jetpack's pilot wading ashore: mode 13 with the turn kept.
