@@ -529,11 +529,6 @@ export function createBattle(parts: BattleParts): Battle {
     if (openingDrop(core, delta)) return
     // The mission over: the tour of the survivors (mode 2).
     if (endingBeat(core, delta)) return
-    // Nobody left standing: the battle stops where it is rather than handing
-    // a turn to a squad that cannot take one (lib/game/game.ts). The ending
-    // above is what a battle normally reaches instead; this is what is left if
-    // a squad is emptied some way that never hands a turn over.
-    if (game.over) return
 
     // WATER, before any of the branches below: it is the tail of the exe's own
     // per-pig ground update and that runs in every mode, so a pig goes on

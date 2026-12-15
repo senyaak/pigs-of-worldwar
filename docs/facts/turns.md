@@ -15,6 +15,14 @@
   another pig reaching the floor costs the acting pig nothing.
   `damage/training-floor.md`, 0x467c76; `lib/game/health.ts`, `hurtPig`. `[exe]`
 
+- **A battle ends only where a turn would have been handed on**, and one whose
+  last pigs on every side go at once ends there too: lost in a game of one
+  player, won by nobody in a game of more. The turn's end plays out first.
+  `turns/notes.md` § THE GAME ENDS AT THE HANDOVER (0x48F490, 0x4966A0),
+  `turns/game-over-counters.md` (0x496750..0x49675E);
+  `lib/game/endOfGame.ts`, `lib/game/battle/handover.ts`;
+  `unit/endMusic.spec.ts`. `[exe]`
+
 - **A blow on the pig being played ends its turn.** A bullet, a blade or a
   blast that lands on the acting pig hands the turn on once the world is quiet,
   on any number of points and whether or not it dies; a blow on any other pig
