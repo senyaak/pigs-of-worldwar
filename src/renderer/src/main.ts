@@ -664,7 +664,7 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Pa
     const squad = [...replaySquad, ...bench].slice(0, SQUAD_SIZE).map(shown)
     for (const slot of fallen) fall(squad, slot)
     replayMedals = exit === 'won' ? medalsWon(replaying, fallenCount(squad), points) : null
-    debrief.show(exit === 'won', { ...save, position: replaying, squad }, points.length)
+    debrief.show(exit === 'won', { ...save, position: replaying, squad }, points)
     show('debrief')
     void debrief.load()
     return
@@ -693,7 +693,7 @@ function afterTheBattle(...[exit, fallen, kills, points, rotations, results]: Pa
   // The debrief reads the save AS THE MISSION FOUND IT — the position still
   // naming the played mission, the squad carrying its fell marks; the settled
   // result waits in `campaign.afterMission()` for CONTINUE to take it.
-  debrief.show(exit === 'won', save, points.length)
+  debrief.show(exit === 'won', save, points)
   show('debrief')
   void debrief.load()
 }
@@ -1324,7 +1324,7 @@ if (window.pow) {
     open: async (position, earned, won = true) => {
       const squad = newSquad(Array.from({ length: SQUAD_SIZE }, (_, at) => `PIG ${at + 1}`), [])
       const save = { ...newGame('DEBRIEF', 0, squad, new Date().toISOString()), position }
-      debrief.show(won, save, earned)
+      debrief.show(won, save, Array.from({ length: earned }, (_, at) => at))
       show('debrief')
       await debrief.load()
     },
