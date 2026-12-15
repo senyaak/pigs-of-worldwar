@@ -19,7 +19,7 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
-import { beginTurn, holding, skipTurn, warp } from '../controller'
+import { beginTurn, holding, skipTurn, warp, weaponOut } from '../controller'
 import { openBattle } from '../load'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseModel } from '../../src/lib/formats/model'
@@ -192,7 +192,7 @@ test('a laid mine lies as WE_APMIN on the canvas, and is gone once it plants', a
     await page.evaluate((skill) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(skill), MINE)
   ).toBe(true)
   await expect.poll(() => holding(page)).toBe(MINE)
-  await page.waitForTimeout(800) // the getting-it-out clip, as e2e/002/mines.spec.ts gives TNT
+  await weaponOut(page)
 
   // One press: no gauge, the lay clip's key-frame puts it down.
   await page.evaluate(() => {

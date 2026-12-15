@@ -23,7 +23,7 @@ import { existsSync } from 'node:fs'
 
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
-import { beginTurn, press, release } from '../controller'
+import { beginTurn, press, release, weaponOut } from '../controller'
 import { openBattle } from '../load'
 
 type Page = import('@playwright/test').Page
@@ -236,6 +236,7 @@ test("a grenade's black smoke shows where its red went up", async ({ app }) => {
   await beginTurn(page)
   expect(await give(page, GRENADE)).toBe(true)
   await expect.poll(() => holding(page)).toBe(GRENADE)
+  await weaponOut(page)
 
   // A bare tap drops it at the pig's feet, and a second press sets it off where it
   // lies (e2e/002/grenade.spec.ts).

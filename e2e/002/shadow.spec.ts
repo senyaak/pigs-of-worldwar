@@ -20,7 +20,7 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
-import { beginTurn, chooseSkill, hold, holding, press, release, tap, warp } from '../controller'
+import { beginTurn, chooseSkill, hold, holding, press, release, tap, warp, weaponOut } from '../controller'
 import { openBattle } from '../load'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parsePmg } from '../../src/lib/formats/pmg'
@@ -248,7 +248,7 @@ test('a pig on flat ground has a disc 98 across under it, and so does a laid min
     await page.evaluate((skill) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(skill), MINE)
   ).toBe(true)
   await expect.poll(() => holding(page)).toBe(MINE)
-  await page.waitForTimeout(800) // the getting-it-out clip, as e2e/002/laid-mine-model.spec.ts waits
+  await weaponOut(page)
   await page.evaluate(() => {
     const c = (
       window as unknown as { pow: { controller: { press(a: string): void; release(a: string): void } } }

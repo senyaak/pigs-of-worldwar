@@ -13,6 +13,7 @@ import { ClockHold } from '../src/lib/game/clockHold'
 import type { Pig } from '../src/lib/game/game'
 import { HandRow } from '../src/lib/game/handRow'
 import { SKILL } from '../src/lib/game/skills'
+import { quietGate, standing } from './quietGate'
 
 const MINE = 35
 const SUPER_TNT = 38
@@ -27,25 +28,25 @@ const fresh = (): BattleState =>
     weaponUses: 0,
     spent: false,
     minesLaid: 0,
-    chargeWait: false
+    chargeWait: false,
+    ...standing()
   }) as unknown as BattleState
 
 /** Presses FIRE with `skill` in hand on a battle whose press goes off; the
  * seconds the clock was cut to, if it was. */
 const press = (state: BattleState, skill: number): number | null => {
   let hurried: number | null = null
+  const acting = { id: 1, holding: skill } as unknown as Pig
+  state.holding = skill
   const core = {
-    game: { hurryTurn: (seconds: number) => (hurried = seconds) },
-    grenades: { parked: () => false },
-    jetpack: { bailable: () => false, worn: () => true },
-    guided: { live: () => false },
+    ...quietGate(),
+    game: { currentPig: acting, hurryTurn: (seconds: number) => (hurried = seconds) },
     emit: () => {},
-    attack: { swallow: () => {}, begin: () => 'used' },
+    attack: { swallow: () => {}, begin: () => 'used', elsewhere: () => false, striking: () => false },
     state,
-    drowning: { soaked: () => 0 },
     skipLadder: { used: () => {} }
   } as unknown as BattleCore
-  fireButton(core, { id: 1, holding: skill } as unknown as Pig)
+  fireButton(core, acting)
   return hurried
 }
 

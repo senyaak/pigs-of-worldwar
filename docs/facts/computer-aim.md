@@ -251,12 +251,9 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   foot the draw holds it from the take to the clip's end
   (`weapons/fire/may-act.md`, 0x467A67..0x467A7C, 0x467A92..0x467AA2), so
   the second is counted from the end of the draw and nothing is pressed
-  inside it. `lib/game/mayAct.ts` answers the gate from what the engine
-  keeps — the hand, the air, the get-up, 50's pack, the draw clip on foot,
-  the water, a blow committed — and a filling gauge holds nothing, since no
-  test reads it and the shot pending rises at `Pig::Fire`, after the release
-  (0x469374). The brain's own `mayAct` fact (`lib/game/ai.ts`) is narrower:
-  it has no draw, water or pack test.
+  inside it. The gate is the player's own
+  ([weapons/may-act.md](weapons/may-act.md)), and a filling gauge holds
+  nothing.
 - `[exe]` **Then the pitch**: the aim keys while it is more than 16 off
   (0x448D99), on the engine's own accumulator, 2 up to 32 a frame
   (`lib/game/aim.ts`), and one exact analogue step 6..16 off

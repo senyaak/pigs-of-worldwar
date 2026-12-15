@@ -35,6 +35,7 @@ import { SILENT } from '../src/renderer/src/audio/bank'
 import type { Bank } from '../src/renderer/src/audio/bank'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain } from './fixture'
+import { quietGate, standing } from './quietGate'
 
 const record = (name: string): MapObject =>
   ({
@@ -89,7 +90,7 @@ const scene = (name = 'BIG_GUN'): Scene => {
     everyone: () => game.players.flatMap((player) => player.pigs),
     intent: { walk: 0, turn: 0 },
     sights,
-    state: { holding: null },
+    state: { holding: null, ...standing() },
     emit,
     training: false
   } as unknown as BattleCore
@@ -225,7 +226,7 @@ test.describe('R1 the motor', () => {
     one.sights.rearm(holding, [-0x200, 0x200])
     const aimFrame = (push: number): void => {
       one.sights.push(push)
-      one.sights.advance({ holding, committed: false, firing: false, turning: 0, delta: FRAME_SECONDS, barrel: [-0x200, 0x200] })
+      one.sights.advance({ holding, mayAct: true, firing: false, turning: 0, delta: FRAME_SECONDS, barrel: [-0x200, 0x200] })
       tiltBarrel(one.core, one.gunner)
       one.motors.update(FRAME_SECONDS)
     }
@@ -247,7 +248,7 @@ test.describe('R1 the motor', () => {
     const one = scene('PILLBOX')
     one.core.state.holding = SKILL.SKIP_TURN
     one.sights.push(1)
-    one.sights.advance({ holding: SKILL.SKIP_TURN, committed: false, firing: false, turning: 0, delta: FRAME_SECONDS })
+    one.sights.advance({ holding: SKILL.SKIP_TURN, mayAct: true, firing: false, turning: 0, delta: FRAME_SECONDS })
     tiltBarrel(one.core, one.gunner)
     one.motors.update(FRAME_SECONDS)
     // exe: weapons/emplaced.md, 0x4401F8..0x440200 — record +0x15 nought: the angle
@@ -265,6 +266,8 @@ const idle = new Proxy({}, { get: () => () => null })
  * readies the barrel), then `tiltBarrel`, then the building's update. */
 const handsFrame = (one: Scene, holding: Pig['holding'], push = 0): void => {
   const core = Object.assign(one.core, {
+    ...quietGate(),
+    indoors: one.core.indoors,
     anim: idle,
     swings: idle,
     heals: idle,

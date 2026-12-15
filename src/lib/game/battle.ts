@@ -27,7 +27,7 @@ import { dressActing, dressBystanders, startingBeat } from './battle/dress'
 import { countStill, drivePig } from './battle/driving'
 import { endingBeat } from './battle/ending'
 import { tireEveryone } from './battle/exertion'
-import { fireButton } from './battle/firing'
+import { fireButton, refuseCharge } from './battle/firing'
 import { pressTicks } from './pressView'
 import { airDrop, fling, motionOf, spin, still } from './battle/flight'
 import { tiltBarrel } from './battle/gun'
@@ -259,6 +259,9 @@ export interface BattleView {
   /** Seconds left of the getting-it-out clip — the model is not in the hand
    * until it has run (`[pig+0x2fd]`, exe 0x4702c3). */
   readying: number
+  /** Whether a press of FIRE would be the acting pig's now: `Pig::MayAct`
+   * (lib/game/battle/mayAct.ts). */
+  mayAct: boolean
   /** What the acting pig has chosen, as of this frame. */
   holding: number | null
   /** Seconds the acting pig has stood still: the name plates come back with
@@ -647,6 +650,9 @@ export function createBattle(parts: BattleParts): Battle {
     // START OF TURN, then everybody not being driven is dressed.
     if (startingBeat(core, acting)) return
     dressBystanders(core, acting)
+    // A charge the pig may no longer hold is lost, whichever beat has the
+    // frame (lib/game/battle/firing.ts).
+    refuseCharge(core)
     // The beat after a blow, then a weapon that has spent the turn.
     if (aftermathBeat(core, acting, delta)) return
     if (spentBeat(core, acting)) return
@@ -694,23 +700,7 @@ export function createBattle(parts: BattleParts): Battle {
     enterBuilding() {
       state.doorRequested = true
     },
-    setFiring(held, pressed) {
-      // **NOTHING IS FIRED FROM THE AIR.** Play: "можно во время прыжка начать
-      // заряжать оружие — баг." `Pig::MayAct` refuses it outright — `[pig+0x2EC]`
-      // is the pig's own mode and 5 is being airborne, the same value
-      // `UpdateMovement` returns on so that a flying pig is neither walked nor
-      // turned (0x467a28, 0x46b205). The whole press is dropped rather than the
-      // hold alone, or a gauge already filling would loose on the way up.
-      if (state.loco.airborne !== null) {
-        attack.swallow()
-        attack.hold(false)
-        return
-      }
-      // The PRESS is what a gun and a blade answer to; the gauge wants the
-      // whole hold, and the frame it ends.
-      if (pressed) attack.press()
-      attack.hold(held)
-    },
+    setFiring: attack.button,
     setAim(direction) {
       sights.push(direction)
       intent.aim = direction

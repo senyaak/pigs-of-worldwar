@@ -144,6 +144,15 @@ object is finished.
   signed words (0x48488B): that sum lights the SPECIAL BONUS row (0x484CEB)
   and goes into the award (0x484EFF). `debrief/notes.md`. `[exe]`
 
+- **BAY's sum starts at one**, and every other map's at nought: the debrief
+  seeds it by the map id alone (0x484846, `debrief/notes.md` § The award), so
+  nothing that happened in the battle is asked. The free medal lights the
+  token of BAY's SPECIAL BONUS row and pays a point. Only a win pays it, as
+  the five slots are added and the award is paid on a win alone. It is BAY's
+  only medal: its own PROPOINT is inert, field 14 being 0. `freeBonus` in
+  `lib/game/missions.ts`, `specialsWon` in `lib/game/save.ts`;
+  `unit/debrief.spec.ts`, `e2e/001/debrief-token.spec.ts`. `[exe]`
+
 - **Which shipped records carry it** (fields 14 = 2, 4, 14 or 16, over the 61
   POGs, every one with value 1): opcode 2 on KEEP's two BIG_GUN and LE_ME
   marker, MEDIX's two BIG_GUN, SNAKE's HV_ME, SUPLINE's three BOG and TESTER's
@@ -207,15 +216,14 @@ object is finished.
   (`lib/game/save.ts`, `Medals.specials`); a medal taken back has no record to
   name, and how it sits in that record is the remake's own question, since the
   exe has no replay. Until then the take-back moves the pig's tally and the
-  sergeant speaks, and the award is as if it had not happened.
+  sergeant speaks, and the award is as if it had not happened. BAY's roof is
+  the one shipped record that takes a medal back: with it blown up by the
+  player's pig the exe's sum is nought, and the remake still pays the free
+  medal (senyaak/pigs-of-worldwar#732).
 
 - `[gap]` **A computer pig's PROPOINT counts for the player.** The battle
   hands back every point any pig picked up (`ui/battle/record.ts`); the exe
   adds up the player's five alone.
-
-- `[gap]` **BAY's free bonus is not paid**: the debrief starts BAY's sum at one
-  (`[0x520700] == 0x10`, 0x484846; `debrief/notes.md`), which is what BAY's
-  take-back takes away — BAY's own PROPOINT is inert, field 14 being 0.
 
 - `[gap]` **A dead pig's crate made outside any wait waits for the next.**
   The maker's settle beat puts the game in mode 13 from any mode under 11

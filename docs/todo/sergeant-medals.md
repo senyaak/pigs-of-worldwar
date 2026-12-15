@@ -67,8 +67,7 @@ where the code is.
   medal TAKEN BACK is not subtracted from the award, because the remake's
   per-position medal record names each medal by its record and a take-back
   has none to name (the replay is the remake's own, so how it sits there is
-  not the exe's to say); BAY's free bonus (0x484846) is not paid; and a
-  computer pig's PROPOINT is credited to the player.
+  not the exe's to say); and a computer pig's PROPOINT is credited to the player.
 - **09 and 10 are BUILT**: the drop point's crate and medal, run by the
   re-file 0x4A7730 when a pig reaches its marker's tile
   ([../facts/objectives.md](../facts/objectives.md)); walking onto a PROPOINT

@@ -16,7 +16,7 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
-import { holding, tap, warp } from '../controller'
+import { holding, tap, warp, weaponOut } from '../controller'
 import { openBattle } from '../load'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { parsePog } from '../../src/lib/formats/pog'
@@ -207,6 +207,7 @@ test('a pack ridden into the water is not drawn while it sinks, and its dark smo
 
   expect(await give(page, JETPACK)).toBe(true)
   await expect.poll(() => holding(page)).toBe(JETPACK)
+  await weaponOut(page)
   await tap(page, 'fire')
   // Watch the ride go into the water: the douse sets the sink counter to 25
   // (0x437D34), a second of frames to catch it in.
@@ -247,6 +248,7 @@ test('ridden to ESTU’s south clamp line in the app, the pack bursts there and 
   await warp(page, CLAMP.x, CLAMP.z, CLAMP.heading)
   expect(await give(page, JETPACK)).toBe(true)
   await expect.poll(() => holding(page)).toBe(JETPACK)
+  await weaponOut(page)
   await tap(page, 'fire')
   // Watched every 40 ms: a douse would hold the pack for 25 frames of
   // sinking (0x437D34), a second, so it cannot slip between two reads.

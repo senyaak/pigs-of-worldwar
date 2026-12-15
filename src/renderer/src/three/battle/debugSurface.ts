@@ -503,6 +503,7 @@ export const exposeDebug = (core: SceneCore): void => {
     remains: () => remainsArt.standing(),
     decoys: () => decoyArt.standing(),
     charging: () => battle.charging(),
+    mayAct: () => battle.view().mayAct,
     firing: () => battle.view().firing?.phase ?? null,
 
     shelter: () => {

@@ -24,7 +24,7 @@ import { GAME_DIR } from '../launch'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { beginTurn, chooseSkill, press, warp } from '../controller'
+import { beginTurn, chooseSkill, press, warp, weaponOut } from '../controller'
 import { parsePog } from '../../src/lib/formats/pog'
 import { targetsOf } from '../../src/lib/game/targets'
 import { pickupsOf } from '../../src/lib/game/pickups'
@@ -221,7 +221,7 @@ test('BLOWING THE DOOR drops the bazooka, and the sergeant says so', async ({ ap
   await warp(page, record.x, record.z - 300, 0)
   await beginTurn(page)
   await give(page, TNT)
-  await page.waitForTimeout(900) // the getting-it-out clip
+  await weaponOut(page)
   await press(page, 'fire')
 
   // **THE STEP IS OWED BY THE BATTLE, not by the beat that is running.** TNT's

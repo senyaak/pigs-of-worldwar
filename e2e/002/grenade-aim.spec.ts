@@ -19,7 +19,7 @@ import { GAME_DIR } from '../launch'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { beginTurn, press, release, warp } from '../controller'
+import { beginTurn, press, release, warp, weaponOut } from '../controller'
 import { parsePog } from '../../src/lib/formats/pog'
 import { DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
 import { openBattle } from '../load'
@@ -86,6 +86,7 @@ test('a thrown grenade rides ABOVE the middle of the frame, not in it', async ({
   await warp(page, FIRST.x, FIRST.z - 900, 0)
   await beginTurn(page)
   expect(await give(page, GRENADE)).toBe(true)
+  await weaponOut(page)
 
   // A full charge, so the arc is high enough for the lag to show.
   await press(page, 'fire')

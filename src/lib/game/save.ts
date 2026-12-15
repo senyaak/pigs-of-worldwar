@@ -19,7 +19,7 @@
 // a mission ends.
 
 import { fillEnemies } from './enemies'
-import { CAMPAIGN_LENGTH, fieldedAt, mapAt, showsDebrief } from './missions'
+import { CAMPAIGN_LENGTH, fieldedAt, freeBonus, mapAt, showsDebrief } from './missions'
 import { seeded } from './random'
 import { regroup, SQUAD_SIZE, type Pig } from './roster'
 import { freshRotations, isRotations } from './voiceRotations'
@@ -53,7 +53,8 @@ export interface FoughtPig {
  * The three KINDS of medal a mission can yield, held apart rather than
  * counted: LEVEL COMPLETE, SURVIVAL BONUS, and the level's own SPECIAL
  * BONUS pickups. `specials` names the PROPOINTs by the map object's id, so
- * a replay knows which one is still lying out there.
+ * a replay knows which one is still lying out there, and BAY's free medal by
+ * `FREE_MEDAL`.
  */
 export interface Medals {
   completed: boolean
@@ -128,19 +129,32 @@ export const medalsAt = (save: SaveGame, position: number): Medals | null =>
 export const medalCount = (medals: Medals | null): number =>
   medals ? (medals.completed ? 1 : 0) + (medals.survived ? 1 : 0) + medals.specials.length : 0
 
+/** The name BAY's free medal has among `Medals.specials`: a map record's id is
+ * a signed 16-bit field (lib/formats/pog.ts), so none can hold this one. */
+const FREE_MEDAL = 0x8000
+
+/**
+ * The SPECIAL BONUS medals a win at `position` is paid, by name: the ones
+ * picked up, and on BAY the free one the debrief's sum starts from
+ * (`freeBonus`, lib/game/missions.ts, 0x484846).
+ */
+export const specialsWon = (position: number, points: readonly number[]): number[] =>
+  [...new Set(freeBonus(position) ? [...points, FREE_MEDAL] : points)].sort((a, b) => a - b)
+
 /**
  * What one FINISHED run earned. The training ground earns nothing at all:
  * the exe sends it past the debrief, where the one adder lives, straight to
  * `EndOfMission` (0x47E61F, 0x47E69A..0x47E6B1; `showsDebrief` in
  * lib/game/missions.ts), so it has no medal to pay for. `losses` is the
- * debrief's own count of the fallen (`fallenCount`, lib/game/roster.ts).
+ * debrief's own count of the fallen (`fallenCount`, lib/game/roster.ts) and
+ * `points` the PROPOINTs picked up.
  */
-export function medalsWon(position: number, losses: number, specials: readonly number[]): Medals {
+export function medalsWon(position: number, losses: number, points: readonly number[]): Medals {
   if (!showsDebrief(position)) return { completed: false, survived: false, specials: [] }
   return {
     completed: true,
     survived: survivalBonus(position, losses),
-    specials: [...new Set(specials)].sort((a, b) => a - b)
+    specials: specialsWon(position, points)
   }
 }
 
@@ -245,8 +259,8 @@ export function newGame(
  *
  *   1 for finishing, +1 for bringing all five through — and FINAL forgives
  *   two down (0x4848F1) — plus every PROPOINT the five picked up on the
- *   field, plus 5 on every fifth position. The training ground never sees
- *   the debrief and pays ZERO.
+ *   field, plus one on BAY for nothing (0x484846), plus 5 on every fifth
+ *   position. The training ground never sees the debrief and pays ZERO.
  *
  * The +5 is the ISLAND bonus in spirit — play: "+5 медалей за закрытие
  * острова вроде" — and the mechanism is literally `% 5`, which is the same
