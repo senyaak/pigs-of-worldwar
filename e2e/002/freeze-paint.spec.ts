@@ -1,5 +1,6 @@
 // PHASE 002 (app) — 24 FREEZE ON THE SCREEN: the frozen pig's blue heart, and the
-// card ">S MISSES A TURN!". The canister's cyan clouds are gas-cloud.spec.ts.
+// card ">S MISSES A TURN!", which a pig the poison kills does not get. The
+// canister's cyan clouds are gas-cloud.spec.ts.
 //
 // `weapons/gas.md` § FREEZE in the disasm repo. The rules are
 // unit/freeze.spec.ts, unit/gas.spec.ts and e2e/002/freeze.spec.ts; a debug
@@ -118,4 +119,56 @@ test('the side whose next pig is frozen misses its turn, and the card says so', 
     .toBe(false)
   await beginTurn(page)
   expect(app.errors()).toEqual([])
+})
+
+test('a pig the poison kills as its turn comes shows no card: the turn walks away', async ({ app }) => {
+  test.setTimeout(60_000)
+  const { page } = app
+  await openBattle(page, 'LIBERATE')
+  // Every pig of the other sides poisoned and brought to ten points, none
+  // frozen: whichever slot comes up next dies of the top-of-turn pass.
+  const ours = (await hud(page)).side
+  await page.evaluate((acting) => {
+    const debug = window.pow!.debug!
+    // Both lists go side by side, each side's pigs in its own order.
+    const health = debug.health()
+    const pigs = debug.squads().flatMap((side) => side.pigs.map(({ id }) => ({ id, side: side.name })))
+    pigs.forEach(({ id, side }, at) => {
+      if (side === acting) return
+      debug.poison(id)
+      debug.wound(id, health[at].health - 10)
+    })
+  }, ours)
+  await beginTurn(page)
+  const quiet = await cardInk(page)
+  // Every frame of the other side's turn, for a card of any kind.
+  await page.evaluate((acting) => {
+    const debug = window.pow!.debug!
+    const seen = { frames: 0, missing: 0, starting: 0, over: false }
+    Object.assign(window, { seenOfTurn: seen })
+    const look = (): void => {
+      const now = debug.hud()
+      if (now.side !== acting) {
+        seen.frames++
+        if (now.missing) seen.missing++
+        if (now.starting) seen.starting++
+      } else if (seen.frames > 0) {
+        seen.over = true
+        return
+      }
+      requestAnimationFrame(look)
+    }
+    look()
+  }, ours)
+  await skipTurn(page)
+  expect((await hud(page)).side, 'the other side\'s turn').not.toBe(ours)
+  // exe: turns/lost-turn-corpse.md § The lost turn, way 1 (0x467D4F, 0x4944DA),
+  // and turns/poison-death-turn-start.md (0x45B950) — mode 13, which draws no
+  // card: the band is as bare as it was in play.
+  const ink = await cardInk(page)
+  expect(ink, `the card's ink: ${ink} against ${quiet} in play`).toBeLessThanOrEqual(quiet)
+  const seen = (): Promise<{ frames: number; missing: number; starting: number; over: boolean }> =>
+    page.evaluate(() => (window as unknown as { seenOfTurn: { frames: number; missing: number; starting: number; over: boolean } }).seenOfTurn)
+  await expect.poll(async () => (await seen()).over, { timeout: 20_000, message: 'our turn again' }).toBe(true)
+  expect(await seen()).toMatchObject({ missing: 0, starting: 0 })
 })

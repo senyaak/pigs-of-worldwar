@@ -9,7 +9,7 @@
 // after, until one ends the ordinary way; meanwhile the enemy list, which
 // skips only states 8 and 1 (0x44A803..0x44A82C), takes it. The exe's defect,
 // built as it has it (docs/facts/exe-fixes.md). The wiring through a whole
-// battle is e2e/002/freeze.spec.ts.
+// battle is unit/poisonDeathTurn.spec.ts and e2e/002/freeze.spec.ts.
 
 import { test, expect } from '@playwright/test'
 

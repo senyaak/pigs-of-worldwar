@@ -474,7 +474,7 @@ and a mistake in it stops it. The remake handles every defect the same way
   and the computer's enemy list, which skips only states 8 and 1
   (0x44A803..0x44A82C), counts it and can pick it as the nearest. Source:
   `turns/lost-turn-corpse.md` (senyaak/pigs-disasm#264); #634. Built as the
-  exe has it: `nobodyCanAct` and `died` in `lib/game/missedTurn.ts`, `mark`
+  exe has it: `nobodyCanAct` in `lib/game/missedTurn.ts`, `mark`
   in `lib/game/corpses.ts`, the branch in `lib/game/battle/handover.ts`, the
   pass in `lib/game/battle/hurtWatch.ts`, `onField` in
   `lib/game/targetPick.ts`; pinned by `unit/lostTurnCorpse.spec.ts` and

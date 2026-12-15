@@ -118,12 +118,21 @@ for the whole side.
 - `[exe]` **Mode 3 also takes a poisoned pig on ten points or fewer**, though
   it can act: `Game::NextTurn` tests the poison's bit and then the pig's health
   against 0x500, ten points, and ten itself goes (0x48F8F2..0x48F902). The
-  card ">S MISSES A TURN!" goes up, the side loses the turn, and the pass mode
-  3 runs on the pig takes the poison's ten and kills it under the card — the
-  FAQ's "dies the moment it takes its turn". Over ten it plays its turn as
-  ever, the ten taken. `missesTurn` in `lib/game/missedTurn.ts`, the branch in
-  `lib/game/battle/handover.ts`; `unit/poison.spec.ts`,
-  `e2e/002/freeze.spec.ts`.
+  side loses the turn, and the pass run on the pig takes the poison's ten and
+  kills it — the FAQ's "dies the moment it takes its turn". Over ten it plays
+  its turn as ever, the ten taken. `missesTurn` in `lib/game/missedTurn.ts`;
+  `unit/poison.spec.ts`, `e2e/002/freeze.spec.ts`.
+- `[exe]` **A pig the poison kills there shows no card.** Mode 3 is written
+  before the pass (0x48F916, 0x48F91F), and the death calls `Game::EndTurn`,
+  which writes mode 13 over it (0x467D4F, 0x4944DA): neither ">S MISSES A
+  TURN!" nor GET READY is drawn, the world comes to rest, the pig's dying is
+  watched, and the next side plays. A frozen pig the poison kills goes the same
+  way. Only when nobody on the side can act is mode 3 written after the pass
+  (0x48F95B), and then the card is up over the body
+  ([remains.md](../remains.md)). `turns/lost-turn-corpse.md` § The lost turn,
+  `turns/poison-death-turn-start.md`; `lib/game/battle/handover.ts`;
+  `unit/poisonDeathTurn.spec.ts`, `e2e/002/freeze.spec.ts`,
+  `e2e/002/freeze-paint.spec.ts`.
 - `[exe]` **18 TRANQUILLISER DART sets the same bit**, and it is in shipped
   kits: the SURGEON's (class 13), class 15's, the ACE's and the medics' family
   record 21 (`lib/game/kits.ts`). Its round is the rifle's — level, no power

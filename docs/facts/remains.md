@@ -207,7 +207,7 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   ordinary way marks it and runs its dying (0x49772F, 0x49778A). In wet water
   it marks itself as any corpse does (0x46F60D). The exe's defect, built as it
   has it ([exe-fixes.md](exe-fixes.md)): `turns/lost-turn-corpse.md`;
-  `mark` in `lib/game/corpses.ts`, `died` in `lib/game/missedTurn.ts`,
+  `mark` in `lib/game/corpses.ts`, `nobodyCanAct` in `lib/game/missedTurn.ts`,
   `lib/game/battle/handover.ts`. Specs `unit/lostTurnCorpse.spec.ts`,
   `e2e/002/freeze.spec.ts`.
 - `[exe]` **A pig that dies in the swamp's wet BURNS.** Its dying is the
