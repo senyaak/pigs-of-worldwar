@@ -11,6 +11,7 @@
 import { test, expect } from '@playwright/test'
 
 import { createActuator } from '../src/lib/game/actuator'
+import { NO_VIEW } from './noView'
 import type { Order } from '../src/lib/game/orders'
 import { TURN_SPEED } from '../src/lib/game/locomotion'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
@@ -118,6 +119,7 @@ function bench(options: BenchOptions) {
     },
     door() {},
     doorNamed: () => false,
+    view: NO_VIEW,
     cells: () => options.cells ?? { flags: () => 0, height: () => 0 }
   })
 
@@ -497,6 +499,7 @@ test('#574 R4: at the engine’s 60 steps a second the shot still leaves on the 
       hold() {},
       door() {},
       doorNamed: () => false,
+      view: NO_VIEW,
       cells: () => ({ flags: () => 0, height: () => 0 })
     })
     actuator.take(shoot({ ...GRENADE, charge: wanted }))

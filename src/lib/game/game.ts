@@ -519,7 +519,9 @@ export class Game {
   }
 
   /**
-   * End the beat outright, floor and all — the SPEC's door, not the player's.
+   * End the beat outright, floor and all — not the player's door. The
+   * handover's, when the pig it reached dies there and no turn starts
+   * (lib/game/battle/handover.ts), and the SPECS':
    *
    * The same thing `cutTurnBeat` is for the beat at the END of a turn
    * (lib/game/battle.ts): a suite this size cannot pay ten seconds a turn for

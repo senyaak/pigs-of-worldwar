@@ -12,12 +12,11 @@
 // (lib/game/standPrice.ts), getting into a building or a vehicle
 // (lib/game/buildingPrice.ts, lib/game/vehiclePrice.ts) and getting out of one
 // (lib/game/leavePrice.ts) and the target once more (lib/game/targetArm.ts)
-// are priced, and of the special kit the charges 35..38 and 50 JETPACK
-// (lib/game/specialPrice.ts, `priceCharge`, `priceJetpack`), whose arms are
-// lib/game/chargeArm.ts and lib/game/jetpackArm.ts. The prices of the rest of
-// the special kit are 0 here, so none of them is kept — a kept plan with no
-// arm stops the brain — until their arms are built, each skill asked here
-// with its own arm (34 and 57..59 #687, 51's walk #976).
+// are priced, and the special kit (lib/game/specialPrice.ts): the charges
+// 35..38, 50 JETPACK, and 34 and 57..59, whose arms are lib/game/chargeArm.ts,
+// lib/game/jetpackArm.ts and lib/game/targetingArm.ts. 51 SUICIDE's price is 0
+// here, so it is never kept — a kept plan with no arm stops the brain — until
+// its walk is built (#976).
 
 import type { AiWorld, Candidate, FieldPig } from './ai'
 import type { MountFact } from './ai'
@@ -35,7 +34,7 @@ import type { Entry } from './planList'
 import { priceShot } from './shotPrice'
 import { exeRand } from './ambientAirship'
 import { SKILL } from './skills'
-import { isCharge, priceCharge, priceJetpack } from './specialPrice'
+import { isCharge, priceCharge, priceSpecial } from './specialPrice'
 import { priceStand } from './standPrice'
 import { TARGET_PRICE } from './targetArm'
 import type { Aside } from './targetPick'
@@ -155,15 +154,22 @@ export function thinkList(ask: ThinkAsk): Thinking {
       })
     }
     if (deed.kind === Kind.Heal) return priceHeal({ skill: deed.skill, me, target: deed.target, field: world.field })
-    // Kind 0x2000: the charges and the jetpack, the skills whose arm is built.
+    // Kind 0x2000: every skill whose arm is built.
     if (deed.kind === Kind.Special) {
       if (isCharge(deed.skill)) {
         return priceCharge({ skill: deed.skill, me, target: deed.target, centre: world.centre, picked: ask.picked })
       }
-      if (deed.skill !== SKILL.JETPACK) return 0
-      const spot = priceJetpack({
+      if (deed.skill === SKILL.SUICIDE) return 0
+      const spot = priceSpecial({
         skill: deed.skill,
         me,
+        target: deed.target,
+        field: world.field,
+        centre: world.centre,
+        // `[ai+0x509]`: the remake's campaign has no second lap
+        // (docs/facts/computer-aim.md).
+        secondLap: false,
+        airCalled: world.airCalled,
         round: world.round,
         players: world.players,
         picked: ask.picked,

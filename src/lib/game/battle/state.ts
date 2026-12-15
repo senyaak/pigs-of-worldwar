@@ -145,6 +145,11 @@ export interface BattleState {
    * lib/game/chargeArm.ts).
    */
   chargeWait: boolean
+  /** `[game+0x536]`: 58 or 59 has been fired this battle, by anybody
+   * (0x494208), or the skip-turn ladder has handed out its air strikes
+   * (0x4972F9); only a new game lowers it (`skills/crate-makers.md`). The
+   * computer's price for 58 and 59 reads it (lib/game/specialPrice.ts). */
+  airCalled: boolean
   /** Which of mode 4's two rows the turn has left in force — what a ridden
    * guided missile is watched from (lib/game/handRow.ts). */
   handRow: HandRow
@@ -280,6 +285,7 @@ export const createState = (
   clockHold: ClockHold.Down,
   minesLaid: 0,
   chargeWait: false,
+  airCalled: false,
   handRow: TURN_ROW,
   weaponUses: 0,
   readying: 0,

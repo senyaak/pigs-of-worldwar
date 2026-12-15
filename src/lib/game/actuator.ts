@@ -26,6 +26,10 @@ import type { MapCells } from './mapCells'
 import { WALK_REQUEST } from './movement'
 import { TurnBit, stepBack } from './stepBack'
 import { exeDistance } from './targetPick'
+import { exeBodyY } from './aiGround'
+import type { HomingAim } from './homingAim'
+import { HOMING_SKILL } from './targeting'
+import { freshTargetingMemory, targetingStep } from './targetingArm'
 
 /**
  * **The fire's own answers for the arm** (lib/game/fireStep.ts), which end a
@@ -96,6 +100,10 @@ export interface Rig {
   fire(held: boolean, pressed: boolean): void
   /** The skill menu's write: what the pig holds. */
   hold(skill: number | null): void
+  /** The targeting view while it is up (lib/game/homingAim.ts): where it looks
+   * and the strike's bearing, the cursor moved, and whether the view steps a
+   * frame of its own this engine step. */
+  view: Pick<HomingAim, 'sight' | 'slide' | 'due'>
   /** The map's cells, what the computer's step back looks at behind the pig
    * and under it (lib/game/stepBack.ts): the ground a player sees. */
   cells(): MapCells
@@ -202,6 +210,10 @@ const TURN_STEP = 0x20
  */
 const TURN_RAMP = 4
 
+/** One exe frame of the battle clock `[0x520878]`, hundredths
+ * (`scale/frame-rate.md`). */
+const FRAME_HUNDREDTHS = 4
+
 export const turnRadius = (walk: number): number => walk / TURN_SPEED
 
 
@@ -248,6 +260,13 @@ export function createActuator(rig: Rig): Actuator {
    * (0x44446B, 0x444475), as it clears the stamp, so they go with `wait`. */
   const fire: FireMemory = { stamp: null, held: false, lastYaw: null, still: 0, backing: false }
   let fireFrames = 0
+  /** The targeting arm's own fields and its exe frames counted
+   * (lib/game/targetingArm.ts). They outlive the order: only a think's reset
+   * clears them (0x4443F0, 0x4443FD). */
+  let targeting = freshTargetingMemory()
+  let targetingFrames = 0
+  /** The arm's press is down, to come up on the next engine step. */
+  let tapped = false
   let turnKey: TurnBit | null = null
   let turnRate = 0
 
@@ -441,6 +460,74 @@ export function createActuator(rig: Rig): Actuator {
         finish('done')
         return
       }
+      case 'target': {
+        // The press answered: the key comes up, and for 57..59 that is the arm
+        // done (0x44654D → 0x446824).
+        if (tapped) {
+          tapped = false
+          rig.fire(false, false)
+          if (order.skill !== HOMING_SKILL) {
+            finish('done')
+            return
+          }
+        }
+        // Once an exe frame: the view's own while it is up, so that each of
+        // its frames reads one word of the arm's.
+        frame -= delta
+        const view = rig.view.sight()
+        if (view === null ? frame > 0 : !rig.view.due(delta)) return
+        frame = view === null ? frame + FRAME_SECONDS : FRAME_SECONDS
+        targetingFrames++
+        const reading = rig.gauge()
+        const me = rig.at()
+        const word = targetingStep(
+          order.skill,
+          order.point,
+          {
+            holding: rig.holding(),
+            view,
+            clock: targetingFrames * FRAME_HUNDREDTHS,
+            me: { x: me.x, z: me.z, height: exeBodyY(me.y) },
+            aim: rig.aim(),
+            gauge: reading === null ? 0 : Math.round(reading * GAUGE_FULL),
+            mayAct: rig.mayAct()
+          },
+          targeting
+        )
+        rig.intent(0, 0)
+        rig.aimStep(word.kind === 'page' ? word.key : 0)
+        switch (word.kind) {
+          case 'take':
+            rig.hold(order.skill)
+            return
+          case 'slide':
+            rig.view.slide(word.x, word.z)
+            return
+          case 'press':
+            rig.fire(true, true)
+            tapped = true
+            return
+          case 'charge':
+            rig.fire(true, !pressed || reading === null)
+            pressed = true
+            return
+          case 'release':
+            // A charge that was never to be pressed leaves the arm answering
+            // nothing until the turn runs out (0x446638 → 0x446656).
+            if (!pressed) return
+            rig.fire(false, false)
+            finish('done')
+            return
+          case 'wait':
+          case 'page':
+            // `Pig::MayAct` refused in the middle of a charge, or an aim that
+            // drifted: FIRE is up, and the next one is a fresh press.
+            if (pressed) rig.fire(false, false)
+            pressed = false
+            return
+        }
+        return
+      }
       case 'shoot': {
         // Once an exe frame, as the exe asks its input routine (`ai/walk.md`
         // § The turn), the word held to the next.
@@ -564,6 +651,7 @@ export function createActuator(rig: Rig): Actuator {
     fire.held = false
     fire.backing = false
     fireFrames = 0
+    tapped = false
     turnKey = null
     turnRate = 0
   }
@@ -579,6 +667,8 @@ export function createActuator(rig: Rig): Actuator {
         fire.lastYaw = null
         fire.still = 0
       }
+      // The same reset clears the targeting arm's two (0x4443F0, 0x4443FD).
+      if (next.kind === 'target' && next.fresh) targeting = freshTargetingMemory()
       // Every order starts from still legs: the one that leaves them moving,
       // the step back's, is let go here (the next order's own step, the same
       // engine step, sets them again when it walks).

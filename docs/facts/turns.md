@@ -147,17 +147,14 @@
   side's kind, `army/team-kind.md`, 0x496ED6; the cap, 0x48F168 and
   0x430895. `lib/game/skipLadder.ts`. `[exe]`
 
-- `[gap]` **The fourth crate also frees every computer side to call down air
+- `[exe]` **The fourth crate also frees every computer side to call down air
   strikes.** With the air strikes handed out, the ladder raises a flag of the
   game's (0x4972F9) that only a new game lowers, and that firing a 58 or 59
   raises too (0x494208): from then on the computer's price for 58 AIR STRIKE
   and 59 CLUSTER AIR STRIKE no longer waits out the early rounds before it
   will drop one on a single pig (read at 0x44387D and 0x4438E9).
-  `skills/crate-makers.md` § The skip-turn ladder. The price reads it
-  (`airCalled` in `lib/game/specialPrice.ts`), but the think does not ask
-  that price until the air calls' arm is built, so nothing keeps the flag
-  yet: it goes with that arm,
-  [#687](https://github.com/senyaak/pigs-of-worldwar/issues/687).
+  `skills/crate-makers.md` § The skip-turn ladder. `airCalled` in `lib/game/battle/state.ts`, read by
+  `lib/game/specialPrice.ts`; `unit/airCalled.spec.ts`.
 
 - `[gap]` **Two sides, though a map offers up to six.** The spawn markers name
   six (FINAL uses all of them, the arenas four); the battle fields the first

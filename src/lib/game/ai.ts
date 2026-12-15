@@ -278,6 +278,10 @@ export interface AiFacts {
    * the turn's end (lib/game/battle/state.ts, `chargeWait`). The computer's
    * charge arm stands while it is up (lib/game/chargeArm.ts). */
   chargeWait: boolean
+  /** `[game+0x536]`: anybody has called 58 or 59 this battle (0x494208), or the
+   * skip-turn ladder has handed out its air strikes (0x4972F9). The price of 58
+   * and 59 reads it (lib/game/specialPrice.ts). */
+  airCalled: boolean
   /** The crates still on the ground: what walking over one would hand out —
    * a skill and rounds, or health when `skill` is null. `y` is the record's
    * own place, which the scorer's distance measures to (lib/game/cratePrice.ts). */

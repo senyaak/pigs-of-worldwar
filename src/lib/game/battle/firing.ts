@@ -10,6 +10,7 @@
 // press), a planted charge empties the hand (lib/game/attack.ts) and shuts the
 // skill menu for the rest of the turn (`chargeWait`, lib/game/battle/view.ts).
 
+import { STRIKE_CARGO } from '../airStrike'
 import { ClockHold } from '../clockHold'
 import type { Pig } from '../game'
 import { firedRow } from '../handRow'
@@ -52,19 +53,21 @@ export const useWeapon = (core: BattleCore, acting: Pig, pressed: Pig['holding']
   // The exe counts it here too — this is the arm its own fire dispatcher
   // increments `[gameMode+0x334]` from (0x493E7A).
   state.weaponUses++
+  // 58 or 59 called: `[game+0x536]` (0x494208).
+  if (STRIKE_CARGO.has(pressed)) state.airCalled = true
   // A weapon that WENT OFF spends the turn, unless it is one of the
   // thirteen that do not — the planted explosives and the skills that are not
-  // blows (lib/game/spend.ts). Asked of the PIG rather than of the cached
-  // `holding`, which is only synced further down the frame and is a frame stale
-  // here.
-  if (endsTurn(acting.holding)) state.spent = true
+  // blows (lib/game/spend.ts). Asked of the skill PRESSED, whose record the
+  // fire routine's tail copies (0x494315..0x494340): the hand is empty by now
+  // when the press spent its last slot, as 57's does.
+  if (endsTurn(pressed)) state.spent = true
   // A MINE keeps the turn, and the fire routine counts the mines laid this
   // turn, `[game+0x534]` (0x493ED9): from the SECOND on — or on any mine
   // laid with under four seconds left, which is #933's — the tail forces
   // the wait to 400 hundredths and `[game+0x516]` up (0x4942E6..0x494359):
   // four seconds, and the turn runs out at their end
   // (`turns/mine-four-seconds.md`).
-  else if (isMine(acting.holding)) {
+  else if (isMine(pressed)) {
     state.minesLaid++
     if (state.minesLaid >= 2) {
       game.hurryTurn(PLANTED_SECONDS)
@@ -76,8 +79,8 @@ export const useWeapon = (core: BattleCore, acting: Pig, pressed: Pig['holding']
   // instead: enough to get clear of the thing, and not enough to do anything
   // else with. TNT's own fuse is nearer six, so it goes off in the beat the
   // turn ends through (lib/game/walkAway.ts waits for it).
-  else if (hurryFor(acting.holding) > 0) {
-    game.hurryTurn(hurryFor(acting.holding))
+  else if (hurryFor(pressed) > 0) {
+    game.hurryTurn(hurryFor(pressed))
     // `[game+0x519]` goes up in the same arm as the clock's cut (0x494627).
     state.chargeWait = true
   }

@@ -236,6 +236,7 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
         }
       })(),
       chargeWait: state.chargeWait,
+      airCalled: state.airCalled,
       crates: scenery
         .remaining()
         .filter((one) => one.kind === 'crate')
