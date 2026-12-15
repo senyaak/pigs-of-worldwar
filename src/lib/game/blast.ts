@@ -6,13 +6,13 @@
 // only honest way to give it one was to stop the grenade owning it.
 //
 // The DAMAGE's falloff stays in `grenade.ts` beside the exe reading it came
-// from (`blastShare`): a core of 512 units at full damage, then linear down to a
-// quarter at the rim. The THROW runs the sweep's own, which has no core
+// from (`blastFalloff`): a core of 512 units at full damage, then linear down to a
+// quarter at 512 and its reach. The THROW runs the sweep's own, which has no core
 // (`sweepFalloff`, lib/game/blastPush.ts).
 //
 // Pure, and game space (Y-down) like the rest of lib/game.
 
-import { blastRadius, blastShare } from './grenade'
+import { blastCatches, blastFalloff, blastRadius } from './grenade'
 import { blastPush, sweepFalloff } from './blastPush'
 import type { Velocity } from './tumble'
 import { DAMAGE_UNIT } from './projectile'
@@ -195,7 +195,7 @@ export interface BlastWorld {
  * the whole divided by the body's MASS, which for a pig is 30 (`blastThrow`).
  *
  * The falloff is the sweep's own (`sweepFalloff`), the one the sweep pushes a
- * projectile with too: it once borrowed the damage's `blastShare`, whole
+ * projectile with too: it once borrowed the damage's falloff, whole
  * inside 512 units, and threw a pig 133 units from a grenade at 86.7 where the
  * exe throws it at 78.2 (#213). The direction was once a stand-in play had
  * shaped — the engine's 45° knock past the pig's footprint, straight up or
@@ -236,6 +236,17 @@ export const blastThrow = (force: number, radius: number, off: Point): Velocity 
 }
 
 /**
+ * **The points a blast comes to this far from it, CUT and not rounded**: the
+ * falloff's 128ths to whole points toward zero. `[exe]` a pig's hurt
+ * (0x477C3C..0x477C4D), its heal (0x477900..0x47790D) and a building's blow
+ * (0x4406F4) alike. Nothing for a body the blast does not catch.
+ */
+const pointsAt = (charge: Charge, distance: number): number =>
+  blastCatches(distance, charge.reach)
+    ? Math.trunc(blastFalloff(charge.damage, distance, charge.reach) / DAMAGE_UNIT)
+    : 0
+
+/**
  * Set one off at `at`: announce it, and hurt everything within reach.
  *
  * The announcement comes FIRST and unconditionally — the beat after a blow hangs
@@ -266,7 +277,7 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
   const sight = world.sight
   const unseen: Seen = sight === undefined ? () => false : hiddenFrom({ at, effect, radius }, sight)
   const took = (dx: number, dy: number, dz: number): number =>
-    Math.round((charge.damage * blastShare(Math.hypot(dx, dy, dz), charge.reach)) / DAMAGE_UNIT)
+    pointsAt(charge, Math.hypot(dx, dy, dz))
   for (const pig of world.pigs()) {
     // A pig INSIDE a building or a vehicle is out of every blast's sweep
     // (lib/game/wreck.ts, `Wrecks.sheltered`).
@@ -284,7 +295,7 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
       // WOKEN, as the dead the blast makes are, and thrown the same way.
       const away = Math.hypot(dx, dy, dz)
       const wake = world.wake
-      if (blastShare(away, charge.reach) <= 0 || wake === undefined || !wake(pig)) continue
+      if (!blastCatches(away, charge.reach) || wake === undefined || !wake(pig)) continue
       world.fling?.(pig, blastThrow(force, radius, { x: dx, y: dy, z: dz }))
       continue
     }
@@ -372,10 +383,10 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
   // and the clang on every blast that reaches one. A hull this leaves with
   // nothing goes on its own next update (lib/game/hullWreck.ts), not here.
   for (const one of buildings.hulls.standing()) {
-    const share = blastShare(Math.hypot(one.at.x - at.x, one.at.y - at.y, one.at.z - at.z), charge.reach)
-    if (share <= 0) continue
+    const away = Math.hypot(one.at.x - at.x, one.at.y - at.y, one.at.z - at.z)
+    if (!blastCatches(away, charge.reach)) continue
     if (unseen(one.at, one.hull.id)) continue
-    buildings.hulls.blasted(one, blastOnHull(charge.damage, share))
+    buildings.hulls.blasted(one, blastOnHull(blastFalloff(charge.damage, away, charge.reach)))
   }
   // Each one that went: off the map, its pigs put out, and THEN its own blast,
   // which catches them (`objects/buildings.md` § The order). Nobody's weapon,
@@ -399,8 +410,8 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
  * - **A hidden pig gets NOTHING**: the decoy's contact handler excludes the
  *   status band 0x5C..0x61 whole (lib/game/hide.ts) — a bush does not
  *   convalesce, and the pig under it is out of the physics.
- * - The amount is `min(deficit, falloff)` (0x4778C6): the same `blastShare`
- *   ramp every blast runs, clamped to what the body is actually missing —
+ * - The amount is `min(deficit, falloff)` (0x4778C6): the same
+ *   ramp every blast runs (`pointsAt`), clamped to what the body is actually missing —
  *   forty at the core, never past the ceiling. A body at its ceiling is
  *   passed over UNLESS it carries a status (`afflicted`), and then the zero
  *   heal goes through and the `healed` event's cure does the work
@@ -418,7 +429,7 @@ export function mend(at: Point, charge: Charge, world: BlastWorld, emit: Emit): 
     force: 0
   })
   const shareAt = (dx: number, dy: number, dz: number): number =>
-    Math.round((charge.damage * blastShare(Math.hypot(dx, dy, dz), charge.reach)) / DAMAGE_UNIT)
+    pointsAt(charge, Math.hypot(dx, dy, dz))
   for (const pig of world.pigs()) {
     if (isDead(pig)) continue
     if (pig.hidden) continue

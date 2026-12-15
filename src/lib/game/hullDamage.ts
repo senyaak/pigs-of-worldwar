@@ -47,13 +47,12 @@ export function hullHealthOf(object: MapObject, kind: Building['kind']): number 
 }
 
 /**
- * **A blast's share on a hull, cut to whole points.** `[exe]` 0x49C699..0x49C69E:
- * the falloff every body runs (0x48CBA0) — `damage` at `share` of the core — and
+ * **What a blast takes off a hull, cut to whole points.** `[exe]` 0x49C699..0x49C69E:
+ * the falloff every body runs (0x48CBA0; `blastFalloff`, lib/game/grenade.ts) and
  * then `cdq; and edx,7F; add; sar 7; shl 7`, which drops the fraction of a point
  * toward zero. In 128ths, as TakeDamage takes it.
  */
-export const blastOnHull = (damage: number, share: number): number =>
-  Math.trunc((damage * share) / DAMAGE_UNIT) * DAMAGE_UNIT
+export const blastOnHull = (falloff: number): number => Math.trunc(falloff / DAMAGE_UNIT) * DAMAGE_UNIT
 
 /**
  * **The projectile kinds whose round hurts a hull**: `[exe]` the other-body arm of

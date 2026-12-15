@@ -3,7 +3,7 @@
 // Read out of the exe 2026-08-28: kind 37's destructor spawns effect 0x60
 // with the row's own radius 2048, force 0 and amount 5120, and 0x60's arm in
 // `Pig::OnHit` (0x4778C6) is `min(deficit, falloff)` through `Pig::Heal` —
-// the same `blastShare` ramp a grenade runs, clamped to what each body is
+// the same falloff a grenade runs, clamped to what each body is
 // missing. Its phantom flags are the GAS group's (Init 0x489A00): no push,
 // no line of sight. The gate (0x4778D8) lets a ZERO heal through when the
 // status word is set — a full-health poisoned pig in the cloud is cured.
@@ -97,6 +97,18 @@ test('the falloff rides the same ramp a blast does: farther heals less', { tag: 
   expect(near).toBe(40)
   expect(far).toBeGreaterThan(0)
   expect(far).toBeLessThan(near)
+})
+
+test('a heal is cut to whole points, as a hurt is', { tag: '@nodata' }, () => {
+  // A hundred off the ground as the pig's body is, 2130 from its centre (`BODY`).
+  const pigs = squad([{ x: Math.sqrt(2130 ** 2 - BODY.footOffset ** 2), z: 0 }])
+  pigs[0].health = 1
+  const { events } = field(pigs)
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F — a pig's divisor is
+  // 2048 + 195.96 − 512 cut, 1731; 0x47790A — forty falls to 11.96 here, and the
+  // heal is the eleven.
+  expect(events.flatMap((one) => (one.kind === 'healed' ? [one.amount] : []))).toEqual([11])
+  expect(pigs[0].health).toBe(12)
 })
 
 test('a body at its ceiling is passed over — unless a status is on it', { tag: '@nodata' }, () => {

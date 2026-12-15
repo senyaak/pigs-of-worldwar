@@ -17,7 +17,7 @@ import { test, expect } from '@playwright/test'
 
 import { createAttack } from '../src/lib/game/attack'
 import { createLobs } from '../src/lib/game/lobs'
-import { SUB_SHELL, blastRange, lobOf, shardsOf, BLAST_CORE } from '../src/lib/game/grenade'
+import { SUB_SHELL, blastRange, blastRim, lobOf, shardsOf } from '../src/lib/game/grenade'
 import { AIM_UNITS } from '../src/lib/game/aim'
 import { weaponOf } from '../src/lib/game/weapons'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
@@ -136,11 +136,11 @@ function fireOne(aim: number): {
         // The blast is announced before it is dealt (lib/game/blast.ts
         // `burst`), so the dummies stood here now are what it hits.
         const row = lobOf(event.effect === 0x5a ? AIRBURST : SUB_SHELL)!
-        const rim = BLAST_CORE + blastRange(row)
+        const rim = blastRim(blastRange(row))
         const { x, y, z } = event.at
         // The rim dummy stands a hair INSIDE the rim: where a burst goes off
         // off the axis (a child at x 1457), `x + rim` rounds to a point
-        // 2·10⁻¹³ past it, and past the rim is nothing (`blastShare`).
+        // 2·10⁻¹³ past it, and past the rim is nothing (`blastCatches`).
         stood = { core: dummy(x, y, z), rim: dummy(x + rim - RIM_INSIDE, y, z), past: dummy(x + rim + 8, y, z) }
         targets.length = 0
         targets.push(stood.core, stood.rim, stood.past)
@@ -210,9 +210,10 @@ test('fired through the real attack, it bursts on CONTACT for 40 and its five ch
   expect(over).toBeLessThanOrEqual(Math.hypot(32, 128) - 1)
   // exe: weapons/cluster.md, row 0 damage 5120 = 40, row 11 damage 2560 = 20
   expect(blasts.map((one) => one.core)).toEqual([40, 20, 20, 20, 20, 20])
-  // exe: weapons/fire/damage.md, 0x48CC25 — a quarter of the core
-  // at the rim of the row's own reach (1536 for the shell, 1024 for a child)…
-  expect(blasts.map((one) => one.rim)).toEqual([10, 5, 5, 5, 5, 5])
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F, 0x477C4A — a hair inside the
+  // remake's rim (#677), over the row's own divisor, the points cut: 12.73 for the shell
+  // (1536, so 1219), 7.36 for a child (1024, so 707)…
+  expect(blasts.map((one) => one.rim)).toEqual([12, 7, 7, 7, 7, 7])
   // …and nothing past it
   expect(blasts.map((one) => one.past)).toEqual([0, 0, 0, 0, 0, 0])
   // The sequence ends once the last child is down.

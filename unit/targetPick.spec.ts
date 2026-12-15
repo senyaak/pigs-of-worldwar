@@ -401,6 +401,71 @@ test('R1: the list holds the first fourteen enemies of the pig list, nearest fir
   expect(list.entries.map((one) => one.id)).toEqual(enemies.map((one) => one.id).reverse())
 })
 
+/** The listed places of enemies at flat distances `far`, in the order the enemy
+ * list holds them — placed as the exe's run placed them, the odd places along
+ * x and the even ones along z, the computer's pig at the origin. */
+const listedPlaces = (far: number[]): number[] => {
+  const me = pig({ id: 99 })
+  const enemies = far.map((d, at) => pig({ id: at, side: 0, x: at % 2 ? d : 0, z: at % 2 ? 0 : d }))
+  return enemyList([me, ...enemies], me, null).entries.map((one) => one.id)
+}
+
+test('R1 (#633): of two enemies at one distance the computer goes for the later in the pig list', { tag: '@nodata' }, () => {
+  // exe: ai/qsort.md § The order of a tie, 0x4AED90..0x4AEDE8 — with only two
+  // enemies, tied, the later-listed comes first (ai/enemy-sort.py).
+  expect(listedPlaces([500, 500])).toEqual([1, 0])
+  // exe: 0x44A500, 0x4AE390 — the distance is taken in whole units, each
+  // coordinate cut toward zero, so 500.9 and 500.2 are a tie.
+  expect(listedPlaces([500.2, 500.9])).toEqual([1, 0])
+  expect(listedPlaces([500.9, 500.2])).toEqual([1, 0])
+  // A whole unit nearer is nearer, whichever is listed first (0x44A500).
+  expect(listedPlaces([500, 501])).toEqual([0, 1])
+  expect(listedPlaces([501, 500])).toEqual([1, 0])
+
+  // The picker answers the head with an enemy within 4144 (0x449007).
+  const me = pig({ id: 0 })
+  const field = [me, pig({ id: 1, side: 0, x: 500 }), pig({ id: 2, side: 0, x: -500 })]
+  const pick = pickTarget({
+    field,
+    me,
+    list: enemyList(field, me, null),
+    carrying: [],
+    players: ONE_PLAYER,
+    head: false,
+    aside: null
+  })
+  expect(pick?.target.id).toBe(2)
+})
+
+test('R1 (#633): a tie among more enemies falls where the exe\'s sort leaves it', { tag: '@nodata' }, () => {
+  // exe: ai/qsort.md — each order is what 0x4AEBE0 with 0x44A500 leaves,
+  // run on these distances through `exe_sort` of ai/enemy-sort.py.
+  const exe: [number[], number[]][] = [
+    // Up to 8 entries, the short sort alone (0x4AED90..0x4AEDE8).
+    [[500, 500, 900], [1, 0, 2]],
+    [[900, 500, 500], [1, 2, 0]],
+    [[500, 900, 500], [2, 0, 1]],
+    [[300, 500, 300, 500, 300, 300, 300, 500], [6, 2, 5, 4, 0, 3, 7, 1]],
+    // More than 8, split round the middle entry first (0x4AEC98..0x4AED80).
+    [[400, 400, 600, 600, 300, 500, 300, 600, 300], [4, 8, 6, 0, 1, 5, 7, 3, 2]],
+    [[600, 300, 300, 300, 300, 400, 600, 400, 400, 600], [1, 2, 3, 4, 5, 7, 8, 6, 9, 0]],
+    [[400, 500, 300, 400, 300, 600, 300, 600, 500, 500, 400], [6, 2, 4, 3, 0, 10, 9, 8, 1, 7, 5]],
+    [[600, 600, 600, 500, 500, 600, 600, 400, 400, 600, 400, 500], [8, 7, 10, 4, 3, 11, 2, 1, 9, 0, 5, 6]],
+    [[300, 500, 400, 600, 300, 400, 600, 500, 500, 600, 400, 600, 500], [0, 4, 10, 2, 5, 12, 1, 7, 8, 3, 11, 9, 6]],
+    [[500, 300, 500, 400, 300, 500, 400, 500, 400, 400, 400, 600, 300, 500], [12, 1, 4, 3, 10, 6, 8, 9, 0, 2, 5, 7, 13, 11]],
+    // The middle entry the nearest: the thirteen left are split again.
+    [[600, 500, 600, 500, 600, 500, 600, 300, 600, 500, 600, 500, 600, 500], [7, 1, 13, 3, 5, 9, 11, 4, 2, 10, 6, 8, 12, 0]]
+  ]
+  for (const [far, order] of exe) expect(listedPlaces(far), `distances ${far.join(' ')}`).toEqual(order)
+
+  // exe: ai/enemy-sort.py, "every enemy at the same distance" — the listed
+  // place that comes first, for 2..14 enemies.
+  const heads = [1, 1, 1, 1, 1, 1, 1, 4, 5, 5, 6, 6, 7]
+  for (const [at, head] of heads.entries()) {
+    expect(listedPlaces(new Array(at + 2).fill(500))[0], `${at + 2} equal`).toBe(head)
+  }
+})
+
 test('R2: the give-up takes the next nearest, passing over the target given up', { tag: '@nodata' }, () => {
   const me = pig({ id: 0 })
   const a = pig({ id: 1, side: 0, z: 3 * FAR })
