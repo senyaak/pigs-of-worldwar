@@ -51,7 +51,9 @@ is `objects/vehicles.md` § Water; where it can happen is
   CARRY left on water pressed against a pig, a crate or another hull does not
   sink**, however long it stays, until it is driven again with nothing in the
   way. The remake keeps the flag as `Building.onGround`
-  (`lib/game/indoors.ts`), written by the drive (`lib/game/battle/hull.ts`) and
-  the settle (`lib/game/battle/lean.ts`) on the pose the set-down and the lean
-  leave, its ground half `lib/game/hullGround.ts` (#562). A hull in the air does not reach
-  the sink at all (0x49A86D); the remake has no airborne hull yet (#658).
+  (`lib/game/indoors.ts`), written by the drive (`lib/game/battle/hull.ts`),
+  the settle (`lib/game/battle/lean.ts`) and a toss's flight
+  (`lib/game/battle/toss.ts`) on the pose each leaves, its ground half
+  `lib/game/hullGround.ts` (#562). A hull in the air does not reach
+  the sink at all (0x49A86D; [hull-and-world.md](hull-and-world.md) § Thrown by a
+  pig walking home).

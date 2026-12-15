@@ -18,6 +18,7 @@ import { mountCentre } from '../mountCentre'
 import { ramOver, ramWasAttack } from '../ram'
 import { hullOthers } from './bodies'
 import type { BattleCore } from './core'
+import { tossFrom } from './toss'
 
 /** One frame of the hull the acting pig is driving. */
 export const driveHull = (
@@ -129,7 +130,11 @@ export const driveHull = (
   // reaches here — a key down, the exe's own `[veh+0xC0]` (0x478092) — and
   // the settle's touches never do (lib/game/battle/lean.ts).
   for (const { contact, x, z } of met) {
-    const touched = everyone().filter((pig) => contact.pigs.includes(pig.id))
+    // **…but one on its way home from past the edge throws the HULL**, and is
+    // not run over: its `OnHit` takes the state-2 arm and returns before the ram
+    // (0x477539, lib/game/battle/toss.ts).
+    const tossed = tossFrom(core, driving, contact.pigs)
+    const touched = everyone().filter((pig) => contact.pigs.includes(pig.id) && !tossed.includes(pig))
     const over = ramOver(
       { x, z },
       driving.kind,

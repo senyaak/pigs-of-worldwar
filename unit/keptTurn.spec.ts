@@ -192,6 +192,7 @@ const scene = (query: TerrainQuery, jetpacks: number): Scene => {
     homing: { live: () => false },
     airships: { holding: () => false },
     hullWater: { holding: () => false },
+    indoors: { all: () => [] },
     ejects: { live: () => 0 },
     effects: { busy: () => false },
     shots: { busy: () => false },

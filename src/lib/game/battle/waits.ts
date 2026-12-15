@@ -3,6 +3,7 @@
 // enough for a death to start playing out.
 
 import type { BattleCore } from './core'
+import { hullsAloft } from './toss'
 
 /**
  * Whether a skill that answers the press itself is being acted out: its own
@@ -98,6 +99,7 @@ export const settling = ({
   homing,
   airships,
   hullWater,
+  indoors,
   ejects,
   state
 }: BattleCore): boolean =>
@@ -112,6 +114,9 @@ export const settling = ({
   // …and a TANK or a CARRY that lost a point to water this frame: every such
   // TakeDamage raises the same `[0x537FC0]` (0x49A2B7; lib/game/hullWater.ts).
   hullWater.holding() ||
+  // …and a hull a pig has tossed, on the awake list until it rests (0x415420's
+  // second test; lib/game/battle/toss.ts).
+  hullsAloft(indoors) ||
   // …and a passenger still on his way out of a carrier (lib/game/ejectPig.ts):
   // the door's glide is the pig's own, and a turn handed to him mid-air would
   // start from wherever it had got to.
@@ -198,10 +203,12 @@ export const stageStill = ({
   jetpack,
   guided,
   homing,
+  indoors,
   scenery,
   state
 }: BattleCore): boolean =>
   walkHome.waiting() === 0 &&
+  !hullsAloft(indoors) &&
   !madRun.holding() &&
   !jetpack.live() &&
   !guided.live() &&

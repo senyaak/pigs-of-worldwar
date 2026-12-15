@@ -98,6 +98,7 @@ const stillBut = (shots: Bullets, grenades: Lobs): BattleCore => {
     homing: { live: () => false },
     airships: no,
     hullWater: no,
+    indoors: { all: () => [] },
     ejects: no,
     state: {
       loco: { airborne: null, getUp: 0 },
