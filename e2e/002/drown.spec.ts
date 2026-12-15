@@ -20,7 +20,7 @@ import path from 'node:path'
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
-import { beginTurn, debugState, hud, press, release, tap, warp } from '../controller'
+import { beginTurn, debugState, hud, press, release, tap, warp, weaponOut } from '../controller'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import { TRAINING_FLOOR } from '../../src/lib/game/health'
@@ -39,6 +39,7 @@ type Page = import('@playwright/test').Page
  */
 const endTurn = async (page: Page): Promise<void> => {
   await tap(page, 'endTurn')
+  await weaponOut(page)
   await press(page, 'fire')
   await release(page, 'fire')
 }

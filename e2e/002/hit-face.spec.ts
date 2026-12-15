@@ -30,7 +30,7 @@ import { existsSync } from 'node:fs'
 
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
-import { beginTurn, holding, press, release, warp } from '../controller'
+import { beginTurn, holding, press, release, warp, weaponOut } from '../controller'
 import { openBattle } from '../load'
 import { DUMMIES_AT, PROVING_GROUND } from '../../src/lib/game/provingGround'
 import { SKILL } from '../../src/lib/game/skills'
@@ -257,6 +257,7 @@ const standBefore = async (page: Page, skill: number, away: number): Promise<voi
   await expect.poll(() => holding(page)).toBe(skill)
   await warp(page, DUMMY_SPOT.x - away, DUMMY_SPOT.z, DOWN_THE_STRIP)
   await beginTurn(page)
+  await weaponOut(page)
 }
 
 test("R1: a pig shot shows HitByProjectile's face on the canvas in the frame after the hit", async ({ app }) => {

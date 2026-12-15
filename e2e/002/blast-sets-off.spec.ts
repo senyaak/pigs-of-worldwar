@@ -89,8 +89,10 @@ const battle = async (skill: Skill): Promise<Built> => {
   give(pig.carrying, skill, 1)
   pig.holding = skill
   engine.battle.warp(FROM.x, FROM.z, 0)
-  // The getting-it-out clip, and the pig settled where it was put.
-  for (let frame = 0; frame < 60; frame++) engine.update(STEP_SECONDS)
+  // The getting-it-out clip, and the pig settled where it was put. Sixty
+  // steps are a second, and 16's draw is longer: a press inside it is lost
+  // (exe: weapons/fire/may-act.md, 0x467A92..0x467AA2).
+  for (let frame = 0; frame < 60 || engine.battle.view().readying > 0; frame++) engine.update(STEP_SECONDS)
   return { engine, heard }
 }
 

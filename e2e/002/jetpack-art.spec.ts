@@ -18,7 +18,7 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
-import { holding, tap, warp } from '../controller'
+import { holding, tap, warp, weaponOut } from '../controller'
 import { openBattle } from '../load'
 import { parseArchive } from '../../src/lib/formats/mad'
 
@@ -148,6 +148,7 @@ test('the pack on the back, its exhaust, the ride camera, and the pack let go ar
   // 0x4702E9 — RPACK on the spine as soon as 50 is out.
   await expect.poll(async () => (await drawn(page)).worn?.name ?? null, { message: 'RPACK on the back' }).toBe('RPACK')
   expect((await drawn(page)).worn?.bone).toBe(SPINE)
+  await weaponOut(page)
 
   // The press, the battle cry, the fuse and the take-off (weapons/jetpack.md, 0x47C70A).
   await tap(page, 'fire')

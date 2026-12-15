@@ -231,6 +231,14 @@ function countingBrain(): { port: BrainPort; asked: () => number } {
 function passOurTurn({ engine, game }: Stepped): void {
   game.cutTurnStart()
   game.currentPig.holding = SKILL.SKIP_TURN
+  // exe: weapons/fire/may-act.md — a pig still landing from the opening drop
+  // (0x467A35), or with 65's draw clip running (0x467A92..0x467AA2), answers
+  // no press.
+  engine.update(FRAME)
+  for (let frames = 0; engine.battle.view().readying > 0 || engine.battle.view().loco.getUp > 0; frames++) {
+    expect(frames, 'the pig is on its feet with 65 in hand').toBeLessThan(TURN_CAP)
+    engine.update(FRAME)
+  }
   engine.battle.setFiring(true, true)
   engine.update(FRAME)
   engine.battle.setFiring(false, false)

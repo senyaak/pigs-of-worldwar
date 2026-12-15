@@ -35,7 +35,7 @@ import { targetsOf } from '../../src/lib/game/targets'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import { GAME_DIR, PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
-import { beginTurn, press, release, warp } from '../controller'
+import { beginTurn, press, release, warp, weaponOut } from '../controller'
 import { openBattle } from '../load'
 
 type Page = import('@playwright/test').Page
@@ -383,6 +383,7 @@ test("a bazooka's blast throws five jets of smoke, and no red fireball", async (
 
   // It charges on a held fire key (e2e/002/bazooka.spec.ts); a part charge carries
   // it down the range, and it goes off where it first touches.
+  await weaponOut(page)
   await watchTheJets(page)
   await press(page, 'fire')
   await expect.poll(() => charging(page), { timeout: 4000 }).not.toBeNull()
