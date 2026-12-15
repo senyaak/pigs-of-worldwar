@@ -36,7 +36,7 @@ import { createAirDropArt } from './airDrop'
 import { createBrainLink, remoteBrainFor } from './battle/brainLink'
 import type { SceneCore } from './battle/core'
 import { exposeDebug } from './battle/debugSurface'
-import { drawnAt, marks, stanceNow } from './battle/drawn'
+import { drawnAt, marks, settle, stanceNow } from './battle/drawn'
 import { focus, trainingStep } from './battle/jumps'
 import { listen } from './battle/listeners'
 import { blips, eye } from './battle/mapReadout'
@@ -562,9 +562,12 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
     waterGrid.draw(state.now.clock)
     if (steps > 0) {
       state.after = stanceNow(core)
-      if (state.before.pig !== state.after.pig) state.before = state.after
       tween.to(marks(core))
     }
+    // A new acting pig is drawn where IT stands, never where the last one did —
+    // on a frame with no step in it too: a handover can come between two
+    // (`cutTurnBeat`), and this frame's `state.now` already names the new pig.
+    if (state.before.pig !== state.now.acting) settle(core)
     // …and then everything that SHOWS it. Every mixer is brought into line with
     // what the engine now says each pig wears (three/wear.ts).
     wear.apply(state.now.pigs, engine.alpha())

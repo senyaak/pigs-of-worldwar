@@ -36,7 +36,7 @@
   missile** in its reach at its first moment, with no push, as a blast does
   (`weapons/projectile-contacts.md` § Meeting a blast, 0x489AAA..0x489AB3,
   0x40A30E): its reach is its row's radius, 512 for a canister's cloud and
-  2048 for the GAS SHELL's pop, plus the body's corner radius. Every other
+  2048 for the GAS SHELL's pop, past the body's own box ([blast.md](blast.md)). Every other
   projectile it reaches is neither pushed nor set off. `gasPuffed` carries
   the radius; `lib/game/flightSweeps.ts` hands it on
   ([jetpack.md](jetpack.md), [guided-missile.md](guided-missile.md),

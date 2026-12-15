@@ -22,7 +22,8 @@ import { GasCloud } from '../src/lib/game/gasCloud'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { GAUGE_FULL } from '../src/lib/game/gauge'
-import { blastCatches, blastRange, blastRim, lobOf } from '../src/lib/game/grenade'
+import { catchesPig } from '../src/lib/game/blastCatch'
+import { lobOf } from '../src/lib/game/grenade'
 import type { Lob, Lobbed } from '../src/lib/game/grenade'
 import { createLobs } from '../src/lib/game/lobs'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
@@ -109,11 +110,13 @@ const count = (heard: BattleEvent[], kind: BattleEvent['kind']): number =>
 /** Where the canister's cloud no longer reaches and the shell's last one still
  * does: just past the 512-cloud's rim, which is where it stops catching. */
 const between = (): number => {
-  const small = blastRange(rowOf(SKILL.POISON_GAS))
-  const big = blastRange(rowOf(SHELL))
-  const at = blastRim(small) + 100
-  expect(blastCatches(at, small)).toBe(false)
-  expect(blastCatches(at, big)).toBe(true)
+  const small = rowOf(SKILL.POISON_GAS).blast
+  const big = rowOf(SHELL).blast
+  // exe: movement/box-sphere.md, 0x404200 — a pig's 80 past the radius.
+  const at = small + 80 + 100
+  const from = { x: 0, y: 0, z: 0 }
+  expect(catchesPig({ at: from, radius: small }, { position: { x: at, y: 0, z: 0 } })).toBe(false)
+  expect(catchesPig({ at: from, radius: big }, { position: { x: at, y: 0, z: 0 } })).toBe(true)
   return at
 }
 

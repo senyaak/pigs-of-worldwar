@@ -480,3 +480,13 @@ and a mistake in it stops it. The remake handles every defect the same way
   `lib/game/targetPick.ts`; pinned by `unit/lostTurnCorpse.spec.ts` and
   `e2e/002/freeze.spec.ts` ([computer-target.md](computer-target.md),
   [remains.md](remains.md)). No patch is written.
+- **A ball resting on a box's far edge is weighed as if it covered the whole
+  face.** The face routine of the box-against-sphere test cuts the ball's square
+  to the face on four sides, and the lower one along the face's first axis is
+  compared with the wrong edge of the two (0x405DF4; the second axis has it
+  right, 0x405D8A). So the area the test weighs is too large there, and it can
+  name another face as the one touched. Whether the two touch does not change,
+  so a blast catches exactly what it would have, and the player sees nothing of
+  it. Source: `movement/box-sphere.md` § The face routine, 0x405C80; #677. The
+  remake's test answers only whether they touch, so it has no area to get wrong:
+  `sphereTouches` in `lib/game/orientedBox.ts`. No patch is written.

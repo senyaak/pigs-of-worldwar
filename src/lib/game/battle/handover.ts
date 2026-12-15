@@ -286,6 +286,10 @@ export const focus = (core: BattleCore, pig: Pig): void => {
     state
   } = core
   state.loco = footingAt(core, pig)
+  // …on the wedge count the pig is already on: `[pig+0x388]` is the pig's own,
+  // and none of its writers is the turn's (`movement/walls.md` § What 250 needs;
+  // lib/game/standingWedge.ts).
+  Object.assign(state.loco, core.standingWedge.countOf(pig))
   // A climb belongs to the pig that started it, and `settling` waits on this —
   // so a turn handed over on top of one (a pig killed mid-clip) must not leave
   // it set, or nothing ever ends again.

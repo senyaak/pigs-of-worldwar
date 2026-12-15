@@ -121,6 +121,19 @@
   `movement/walls.md` § Wedged in a wall; pinned in `unit/standingWedge.spec.ts`
   (R2 #238).
 
+- `[exe]` **The wedge count is kept across a turn's handover, both ways.**
+  `[pig+0x388]` is the pig's own field and none of its writers is the turn's
+  (`movement/walls.md` § What 250 needs lists them all), so a pig wedged for n
+  frames while it stood by is thrown out 26 − n frames into its own turn, and the
+  pig whose turn is over goes on from its own count. The world step runs every
+  pig's update in every mode (0x4A8982), so the count goes on under the START OF
+  TURN card and the pig may be thrown out from under it. `focus` in
+  `lib/game/battle/handover.ts` takes the count over, `wallAtTurnStart` in
+  `lib/game/battle/flight.ts` steps the pig under the card; pinned in
+  `unit/wedgeHandover.spec.ts`. Not built (#1283): the beats that end a turn and
+  the card of a missed one do not count the acting pig's frames in a wall, where
+  the exe's update does.
+
 - `[exe]` **A hill at any grade and a cliff face are walked DOWN; the walk
   leaves the ground only off an object.** The walk's probe 0x478B80 passes the
   landscape at any slope, and `UpdateMovement` puts the pig on the ground under

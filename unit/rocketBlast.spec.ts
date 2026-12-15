@@ -24,6 +24,7 @@ import { createEffectField } from '../src/lib/game/effectField'
 import { ROCKET_EFFECT } from '../src/lib/game/effects'
 import { GIB_BELOW } from '../src/lib/game/health'
 import { terrain } from './fixture'
+import { standInBox } from './standInBox'
 
 /** exe: weapons/missiles/rows.md — skill 15's record +0x10 is id 434, kind 46. */
 const ROCKET = 15
@@ -155,7 +156,7 @@ test('R1: a 15 ROCKET into the ground goes off there, and reaches only as far as
 })
 
 test('R1: a 15 ROCKET into a dummy pays only its blast, not a round\'s 50 on top', { tag: '@nodata' }, () => {
-  const dummy: Target = { id: 7, x: 0, y: -160, z: 1024, health: 200, fixed: false, atRest: true, healBack: null, structure: false, metal: false, bog: false, bodiless: false }
+  const dummy: Target = { id: 7, x: 0, y: -160, z: 1024, health: 200, fixed: false, atRest: true, healBack: null, structure: false, metal: false, bog: false, bodiless: false, box: standInBox({ x: 0, y: -160, z: 1024 }) }
   const { events } = fireRocket([], 0, [dummy])
   // exe: 0x4382EB..0x43831C — the other-body arm hands TakeDamage only to the
   // guns' kinds, not 0x2E; then 0x438330 → 0x438462 sets state 6. One blow,

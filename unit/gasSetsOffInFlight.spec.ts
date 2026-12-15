@@ -27,9 +27,9 @@ import type { Gas } from '../src/lib/game/gas'
 import { GasCloud } from '../src/lib/game/gasCloud'
 import { GAUGE_FULL } from '../src/lib/game/gauge'
 import type { Lobbed } from '../src/lib/game/grenade'
-import { GUIDED_CORNER, createGuided } from '../src/lib/game/guided'
-import { HOMING_CORNER, createHoming } from '../src/lib/game/homing'
-import { PACK_CORNER, createJetpack } from '../src/lib/game/jetpack'
+import { createGuided } from '../src/lib/game/guided'
+import { createHoming } from '../src/lib/game/homing'
+import { createJetpack } from '../src/lib/game/jetpack'
 import { createFreeze } from '../src/lib/game/freeze'
 import { createMadness } from '../src/lib/game/madness'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
@@ -71,7 +71,6 @@ interface Flight {
 interface Rig {
   name: string
   effect: number
-  corner: number
   /** One exe frame of it. */
   frame(): void
   flight(): Flight | null
@@ -128,7 +127,6 @@ const RIGS: { name: string; launch(one: Battle): Rig }[] = [
       return {
         name: 'the jetpack',
         effect: JETPACK_EFFECT_ID,
-        corner: PACK_CORNER,
         frame: () => jetpack.update(FRAME_SECONDS),
         flight: () => jetpack.state().pack
       }
@@ -141,7 +139,6 @@ const RIGS: { name: string; launch(one: Battle): Rig }[] = [
       return {
         name: 'the guided missile',
         effect: GUIDED_EFFECT_ID,
-        corner: GUIDED_CORNER,
         frame: () => guided.update(FRAME_SECONDS),
         flight: () => guided.state().missile
       }
@@ -154,7 +151,6 @@ const RIGS: { name: string; launch(one: Battle): Rig }[] = [
       return {
         name: 'the homing missile',
         effect: HOMING_EFFECT_ID,
-        corner: HOMING_CORNER,
         frame: () => homing.update(FRAME_SECONDS),
         flight: () => homing.state().missile
       }
@@ -191,6 +187,11 @@ const canister = (skill: number, at: Point, age = 0): Lobbed => ({
   owner: 9
 })
 
+/** Half of each one's box across its flight, 64 over 2 (0x4322A2, 0x43225C). */
+const SIDE = 32
+/** …and half the longest of them along it, the pack's 128 over 2 (0x4322A2). */
+const PACK_AHEAD = 64
+
 /** `across` units to the −x side of `at`, level with it. */
 const beside = (at: Point, across: number): Point => ({ x: at.x - across, y: at.y, z: at.z })
 
@@ -199,12 +200,12 @@ const burstsOf = (heard: BattleEvent[], effect: number): Extract<BattleEvent, { 
 
 /** A flying one, a frame into its flight, and the gas popped beside it by
  * `pop`; then the step's end hands the sweeps over. */
-const poppedBeside = (make: (one: Battle) => Rig, pop: (gas: Gas, at: Flight, rig: Rig) => void) => {
+const poppedBeside = (make: (one: Battle) => Rig, pop: (gas: Gas, at: Flight) => void) => {
   const one = battle()
   const rig = make(one)
   rig.frame()
   const was = flying(rig)
-  pop(one.gas, was, rig)
+  pop(one.gas, was)
   one.seam.deliver()
   return { ...one, rig, was }
 }
@@ -254,19 +255,20 @@ test('#585 R1 a streamed cloud sets it off as the pop\'s does', { tag: '@nodata'
   }
 })
 
-test('#585 R1 the cloud reaches it out to its radius and the body\'s corner', { tag: '@nodata' }, () => {
+test('#585 R1 the cloud reaches it straight beside it out to its radius and the box\'s 32', { tag: '@nodata' }, () => {
   for (const { launch, name } of RIGS) {
-    // exe: movement/sweep.md, 0x406940..0x406A2D — a candidate while the two
-    // centres are within the phantom's radius, the row's 512, plus the body's
-    // corner radius.
-    const inside = poppedBeside(launch, (gas, at, rig) => {
-      gas.pop(canister(SKILL.POISON_GAS, beside(at, CLOUD_RADIUS + rig.corner - 1)))
+    // exe: movement/box-sphere.md § When it hits, 0x404200 — straight out from a
+    // face of its box, nearer than the phantom's radius, the row's 512, past it:
+    // the box is turned to its flight, and its side face is 32 out (0x4322A2,
+    // 0x43225C).
+    const inside = poppedBeside(launch, (gas, at) => {
+      gas.pop(canister(SKILL.POISON_GAS, beside(at, CLOUD_RADIUS + SIDE - 1)))
     })
     inside.rig.frame()
     expect(burstsOf(inside.heard, inside.rig.effect), name).toHaveLength(1)
 
-    const outside = poppedBeside(launch, (gas, at, rig) => {
-      gas.pop(canister(SKILL.POISON_GAS, beside(at, CLOUD_RADIUS + rig.corner + 1)))
+    const outside = poppedBeside(launch, (gas, at) => {
+      gas.pop(canister(SKILL.POISON_GAS, beside(at, CLOUD_RADIUS + SIDE + 1)))
     })
     outside.rig.frame()
     expect(burstsOf(outside.heard, outside.rig.effect), name).toHaveLength(0)
@@ -278,9 +280,10 @@ test('#585 R1 the GAS SHELL\'s pop reaches as far as its own row\'s 2048', { tag
   for (const { launch, name } of RIGS) {
     // exe: weapons/artillery.md § The six shells — the destructor 0x4344F4
     // spawns its 0x5E off the shell's own row, radius 2048: far past a
-    // canister's 512.
-    const { rig, heard } = poppedBeside(launch, (gas, at, flown) =>
-      gas.pop(canister(SKILL.GAS_SHELL, beside(at, SHELL_RADIUS + flown.corner - 1)))
+    // canister's 512. On the +x side, inside the nine cells its sweep looks in
+    // (0x40686D..0x4068C2).
+    const { rig, heard } = poppedBeside(launch, (gas, at) =>
+      gas.pop(canister(SKILL.GAS_SHELL, beside(at, 8 - SHELL_RADIUS)))
     )
     rig.frame()
     expect(burstsOf(heard, rig.effect), name).toHaveLength(1)
@@ -297,7 +300,7 @@ test('#585 R1 flying into the cloud after its first moment sets nothing off', { 
     // (heights doubled, `toExeY`); it flies into the sphere over the next
     // frames.
     const step = Math.hypot(was.vx, toExeY(was.vy), was.vz)
-    const ahead = (CLOUD_RADIUS + rig.corner + 1 + step) / step
+    const ahead = (CLOUD_RADIUS + PACK_AHEAD + 1 + step) / step
     const at = { x: was.x + was.vx * ahead, y: was.y + was.vy * ahead, z: was.z + was.vz * ahead }
     one.gas.pop(canister(SKILL.POISON_GAS, at))
     one.seam.deliver()
