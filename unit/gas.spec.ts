@@ -32,6 +32,7 @@ import type { Pig } from '../src/lib/game/game'
 import { createScoreboard } from '../src/lib/game/scoreboard'
 import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
+import { die } from '../src/lib/game/health'
 import { terrain } from './fixture'
 
 const GAS = 26
@@ -220,7 +221,7 @@ test('the cloud reaches exactly as far as the falloff gate — and not a corpse'
   const inside = pigAt(rim - 1, 0, 1)
   const outside = pigAt(rim + 2, 0, 2)
   const dead = pigAt(100, 0, 3)
-  dead.health = 0
+  die(dead)
   pigs.push(inside, outside, dead)
   gas.stream(canister(fromExeFrames(GAS_OPEN_FRAMES)))
   expect(inside.health).toBeLessThan(75)

@@ -22,10 +22,15 @@
 // next pass, which mode 16 runs once its watch is over (0x491A67) — so their
 // reaction plays then, not with the first one's.
 //
-// The walk also stops on a corpse, state 6 or 7 (0x49772F, 0x497734), for mode
-// 15. Nothing is dying by the time the remake's pass runs: the end-of-turn beat
-// holds until every corpse has played out (`corpses.live()`,
-// lib/game/battle/turnEnd.ts), so a dead pig is passed over here as before.
+// **And the pass is what KILLS the pigs a blow brought to nothing**
+// (`damage/dying-body.md` § Who kills it, and when): no blow kills on the spot,
+// and the wound pass's own `TakeDamage(0, 5)` takes every pig under a point
+// (0x467EF2..0x467F03; `bleedOut`, lib/game/health.ts). The walk stops on the
+// corpse, state 6 (0x49772F), which the pass marks for its dying (0x49778A),
+// and walks again once it is gone: so they die one at a time, in the walk's
+// order. A corpse a lost turn left lying is found the same way
+// (`turns/lost-turn-corpse.md`). A state-7 one never is: the waits the pass is
+// called from hold while a dying clip plays (`turns/pass-state-7.md`).
 //
 // That arm's other half, clip 27 for three passes when the pig has a model in
 // its hand (`[pig+0x58]`, 0x4727e4), is not built: no pig reaches the pass
@@ -35,7 +40,7 @@
 // Pure, like the rest of lib/game.
 
 import { SNEEZE_CLIP } from './gas'
-import { isDead } from './health'
+import { bleedOut, isDead } from './health'
 import type { Emit, PigId } from './events'
 import type { Pig } from './game'
 import type { Roll } from './idlePick'
@@ -61,16 +66,23 @@ export interface ReactionWorld {
   roll: Roll
 }
 
+/** What the walk stopped on: a corpse in state 6, for its dying (mode 15), or
+ * a living pig left badly hurt, for the camera (mode 16). */
+export interface Found {
+  pig: Pig
+  dead: boolean
+}
+
 export interface Reaction {
   /** This pig took damage; it has something to show at the next pass. */
   hurt(pig: PigId): void
   /**
    * The pass: each pig's damage is read and forgotten, in the walk's order,
-   * until a pig left under twenty points is found — that pig, or null when
-   * the walk got to the end. The pigs after the one found keep theirs for the
-   * next pass.
+   * and each one under a point dies, until a corpse or a pig left under twenty
+   * points is found — that pig, or null when the walk got to the end. The pigs
+   * after the one found are left for the next pass.
    */
-  settle(): PigId | null
+  settle(): Found | null
 }
 
 export function createReaction(world: ReactionWorld, emit: Emit): Reaction {
@@ -84,15 +96,16 @@ export function createReaction(world: ReactionWorld, emit: Emit): Reaction {
       for (const pig of world.pigs()) {
         // The walk skips state 8, gone (0x497709).
         if (pig.gone) continue
-        // The wound pass reads the damage and zeroes it (0x467ECA, 0x467EFD).
+        // The wound pass reads the damage and zeroes it (0x467ECA, 0x467EFD)…
         const hurt = hurtSinceLastPass.delete(pig.id)
+        // …and kills a pig under a point. A dead one plays no reaction
+        // (0x467f06), and the walk stops on it (0x49772F).
+        if (isDead(pig) || bleedOut(pig, emit)) return { pig, dead: true }
         if (!hurt) continue
-        // A dead pig's arm is the corpse's and plays no reaction (0x467f06).
-        if (isDead(pig)) continue
         const index = world.afflicted(pig) ? SNEEZE_CLIP : BRUSHOFF_CLIP + (world.roll() % BRUSHOFFS)
         emit({ kind: 'clip', pig: pig.id, index, once: true })
         // Hurt and under twenty points: the walk stops here (0x49771A..0x497739).
-        if (pig.health < WATCHED_BELOW) return pig.id
+        if (pig.health < WATCHED_BELOW) return { pig, dead: false }
       }
       hurtSinceLastPass.clear()
       return null

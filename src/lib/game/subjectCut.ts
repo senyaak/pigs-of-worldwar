@@ -19,8 +19,8 @@
 // 4. aimed at the body (0x44E8E0 at 0x4A1C11).
 //
 // A dying subject takes the same cut once and then drifts back (the settled
-// branch); that one is the remake's own death view for now (three/chase.ts,
-// `DYING_DRIFT`).
+// branch); the drift is the remake's own death view for now (three/chase.ts,
+// `DYING_DRIFT`, senyaak/pigs-of-worldwar#849).
 //
 // The extra distance `[cam+0x7A]` that the shared end grows by 0x19 a step for
 // a subject whose `[pig+0x225]` is up (0x4A1E31..0x4A1E5E) is a pig on a

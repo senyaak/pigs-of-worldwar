@@ -139,7 +139,7 @@ test('a pig a blast throws past the line stands, walks home, and the turn waits'
   for (let step = 0; step < stepsIn(50) - 2; step++) engine.update(STEP_SECONDS)
   expect(other.position.x, 'still standing where it landed').toBe(landed.x)
   expect(engine.walkHome.walking(other)).toBe(false)
-  expect(engine.battle.stageStill(), 'a pig out there is part of the wait').toBe(false)
+  expect(engine.walkHome.waiting(), 'a pig out there is part of the wait').toBe(1)
 
   for (let step = 0; step < stepsIn(2); step++) engine.update(STEP_SECONDS)
   expect(engine.walkHome.walking(other), 'the fifty-first frame').toBe(true)

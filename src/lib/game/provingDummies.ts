@@ -65,6 +65,7 @@ export function createProvingDummies(world: DummyWorld, emit: Emit): ProvingDumm
     pig.carrying = outfit(pig.record)
     pig.holding = null
     pig.gone = false
+    pig.dead = false
     poison.cure(pig.id)
     // It wore its dying clip's last frame, and the aiming arms came down with
     // the death. No getting-up clip is asked for: it is simply standing there.

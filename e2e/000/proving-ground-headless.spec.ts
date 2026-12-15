@@ -475,15 +475,17 @@ test('deaths not finished when a turn starts: nobody is up yet and nothing is wo
   intoTheTurn(battle)
 
   killWithACharge(battle, dummies)
-  // The beat waits for every corpse (lib/game/battle/turnEnd.ts), so a turn only
-  // starts on top of one through this door: all four down off their flights and
-  // still riding out the quiet before the dying (DEATH_QUIET, lib/game/corpses.ts).
+  // The end of a turn kills and clears its pigs one by one (lib/game/battle/
+  // hurtWatch.ts), so a turn only starts on top of one through this door, which
+  // runs the pass's deaths at once and unwatched: all four down off their
+  // flights, at nothing and alive (exe: damage/dying-body.md, 0x467D23).
   stepUntil(
     battle,
-    () => engine.battle.view().walkAway !== null && dummies.every(isDead) && engine.tumbles.live() === 0,
+    () =>
+      engine.battle.view().walkAway !== null && dummies.every((dummy) => dummy.health < 1) && engine.tumbles.live() === 0,
     'the charge has gone off inside the beat, and they have landed'
   )
-  expect(dummies.some((dummy) => dummy.gone)).toBe(false)
+  expect(dummies.some(isDead)).toBe(false)
   const begun = turnsBegun(heard).length
   engine.battle.cutTurnBeat()
 

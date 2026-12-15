@@ -97,7 +97,7 @@ const CAUSES: Record<Cause, (pig: Pig, emit: Emit) => void> = {
     const poison = createPoison({ training: true }, emit)
     const drowning = createDrowning({ pigs: () => [pig], query, training: true, poison, players: 1 }, emit)
     for (let frame = 0; frame < SOAK_FRAMES; frame++) {
-      drowning.update(FRAME_SECONDS, { acting: null, walkAway: false, aloft: false })
+      drowning.update(FRAME_SECONDS, { acting: null, walkAway: false, aloft: () => false })
     }
   },
   // exe: `damage/notes.md`, 0x470413 — cause 3, ten points at the top of a turn.
@@ -215,8 +215,8 @@ test('off the training ground there is no floor to reach', { tag: '@nodata' }, (
   const { acting, emit, state } = field()
   acting.health = NEARLY_OUT
   hurtPig(acting, 10, false, emit)
-  // exe: `damage/training-floor.md`, 0x467c76 — the flag gates the whole arm. A
-  // dead acting pig ends its turn by another road (lib/game/battle/turnEnd.ts).
-  expect(isDead(acting)).toBe(true)
+  // exe: `damage/training-floor.md`, 0x467c76 — the flag gates the whole arm, so
+  // the health goes on down past the floor.
+  expect(acting.health).toBe(NEARLY_OUT - 10)
   expect(state.spent).toBe(false)
 })

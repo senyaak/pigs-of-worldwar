@@ -43,7 +43,7 @@
   `TryMove`'s, step up and then sidestep (`movement/step.md`), and one it can do neither
   to ends the walk and it looks again; ground falling away is a fall.
 - `[exe]` **The end of a turn waits for it.** `[0x537FC0]` is the first test of the wait
-  (0x495288). `settling` and `stageStill`, `lib/game/battle/waits.ts`, ask
+  (0x495288). `settling`, `lib/game/battle/waits.ts`, asks
   `walkHome.waiting()`. In the exe a blow on the acting pig is mode 13 at once; here it
   is `spent`, cashed on the quiet after it, so the acting pig is left out of the count
   until the beat runs, or the quiet would wait for a walk only the beat can start.
@@ -84,10 +84,10 @@
   takes its kind off the wrong tile and is nobody's kill ([remains.md](remains.md)).
   `noWayHome`, `lib/game/walkHome.ts`.
 - `[exe]` **A corpse thrown past ±15871 is killed again and comes apart.** The arm asks
-  no health, and a corpse, riding its blow or playing its dying, is not among the states
+  no health, and a corpse, still lying or playing its dying, is not among the states
   let out (0x46CEB6): it is put back at its own cell, the kill is tallied a second time,
   the acting pig credited and the side's counters raised (0x46D044..0x46D06C), and the
-  gib's bang goes off there, its ride or its clip cut short (0x46D076). Its counter is at
+  gib's bang goes off there, its wait or its clip cut short (0x46D076). Its counter is at
   zero (0x46CE66..0x46CEAA), so a corpse inside ±15871 lies where it is however long, and
   raises no wait (0x46CE46). On the training ground it is put on the line and stays a
   corpse. `offTheMap`, `lib/game/walkHome.ts`; `claim`, `lib/game/corpses.ts`;

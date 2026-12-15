@@ -42,8 +42,9 @@
   0x406A3C..0x406A42). A death raises that bit on the way into the dying clip,
   state 7 (`damage/dying-body.md`, 0x46F6EF..0x46F6F9), and again on the way
   off the map, state 8 (`damage/remains.md`, 0x4682D5). So a corpse still
-  riding its blow (state 6) is gone round like a living pig, and once its
-  dying is on or over a pig walks straight across where it lay. The same
+  lying (state 6, the one a lost turn left: [remains.md](remains.md)) is gone
+  round like a living pig, and once its dying is on or over a
+  pig walks straight across where it lay. The same
   holds for the way out of a door and a carrier's eject. `outByDeath`
   (`lib/game/battle/bodies.ts`) in `lib/game/battle/driving.ts`,
   `lib/game/battle/doors.ts` and `lib/game/battle/core.ts`; spec

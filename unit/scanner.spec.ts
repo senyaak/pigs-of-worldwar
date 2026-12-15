@@ -35,6 +35,7 @@ import type { MapObject } from '../src/lib/formats/pog'
 import type { Pig, Player } from '../src/lib/game/game'
 import { LARD } from '../src/lib/game/nations'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { die } from '../src/lib/game/health'
 
 /** Nobody off the field (lib/game/game.ts, `waiting`). */
 const NONE_AWAY = (): boolean => false
@@ -62,7 +63,9 @@ test('a SCOUT, SNIPER or SPY is off the map on anybody else\'s turn', { tag: '@n
 })
 
 test('a dead pig has no blip', { tag: '@nodata' }, () => {
-  const squad = team('MINE', [pig('UP', 0), pig('DOWN', 0, 0, 0, 0)])
+  const down = pig('DOWN', 0, 0, 0, 0)
+  die(down)
+  const squad = team('MINE', [pig('UP', 0), down])
   expect(pigBlips([squad], 0, 0, NONE_AWAY)).toHaveLength(1)
 })
 

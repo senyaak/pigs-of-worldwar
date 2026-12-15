@@ -35,7 +35,7 @@ import type { SceneCore } from './core'
  */
 export const survey = (core: SceneCore, delta: number): void => {
   const { host, query, root, state } = core
-  const shown = state.now.pigs.filter((pig) => pig.health > 0 && !unseen(pig))
+  const shown = state.now.pigs.filter((pig) => !pig.dead && !unseen(pig))
   if (shown.length === 0) return
   const frames = delta / FRAME_SECONDS
   const first = !state.flying

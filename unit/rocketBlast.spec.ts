@@ -22,6 +22,7 @@ import type { BattleEvent } from '../src/lib/game/events'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { createEffectField } from '../src/lib/game/effectField'
 import { ROCKET_EFFECT } from '../src/lib/game/effects'
+import { GIB_BELOW } from '../src/lib/game/health'
 import { terrain } from './fixture'
 
 /** exe: weapons/missiles/rows.md — skill 15's record +0x10 is id 434, kind 46. */
@@ -166,7 +167,9 @@ test('R1: a 15 ROCKET into a dummy pays only its blast, not a round\'s 50 on top
 })
 
 test('R1: the blast is credited to whoever fired the rocket', { tag: '@nodata' }, () => {
-  const victim = pigAt(0, 1024, 1, 30)
+  // At the overkill's line already, so the blast's points take it past (exe:
+  // damage/dying-body.md, 0x467CB1): the one kill a blow deals on the spot.
+  const victim = pigAt(0, 1024, 1, GIB_BELOW)
   const { events } = fireRocket([victim], 0)
   // exe: the destructor's blast is the shooter's weapon as any other's is
   // (lib/game/blast.ts `burst`, `by`).

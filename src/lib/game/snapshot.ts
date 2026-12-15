@@ -43,6 +43,9 @@ export interface PigShot {
   id: number
   name: string
   health: number
+  /** Whether it has died (lib/game/health.ts, `isDead`): a living pig can be at
+   * nought or under. */
+  dead: boolean
   x: number
   y: number
   z: number

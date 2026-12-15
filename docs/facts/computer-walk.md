@@ -38,8 +38,8 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   § What marks a cell, 0x461D43, 0x461D82). `unit/searchGrid.spec.ts`, on a
   river with one piece over it.
 - `[exe]` On a field the battle has changed, a pig is in the way while it is
-  drawn: alive, and also while dying, the corpse riding its blow and then
-  playing out its death. Dead, gibbed, hidden, inside a vehicle or building
+  drawn: alive, and also while dying, the corpse lying until it is marked and
+  then playing out its death. Dead, gibbed, hidden, inside a vehicle or building
   or aboard the airship it is not; a hidden pig's decoy fences the grid like
   any scenery, at the box its kind is built with, and a dead pig's crates do
   not (`ai/path-search.md` § The other pigs, 0x462530, 0x4682C0;

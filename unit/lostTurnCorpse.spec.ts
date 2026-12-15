@@ -17,7 +17,7 @@ import type { FieldPig } from '../src/lib/game/ai'
 import type { Anim } from '../src/lib/game/anim'
 import { NO_BODY } from '../src/lib/game/body'
 import { ONE_PLAYER, recordFor } from '../src/lib/game/classRecords'
-import { createCorpses, DEATH_QUIET } from '../src/lib/game/corpses'
+import { createCorpses } from '../src/lib/game/corpses'
 import type { Corpses } from '../src/lib/game/corpses'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -29,11 +29,12 @@ import { NEAR_RANGE, enemyList, onField, pickTarget } from '../src/lib/game/targ
 import { TerrainQuery } from '../src/lib/game/terrain'
 import type { TerrainArt } from '../src/lib/game/watermask'
 import { buildWaterMask } from '../src/lib/game/watermask'
+import { WALK_AWAY_QUIET } from '../src/lib/game/walkAway'
 import { terrain, terrainBlocks } from './fixture'
 
-/** The engine steps the DEATH_QUIET takes (fifteen exe frames, exe:
+/** The engine steps of a beat's wait (fifteen exe frames, exe:
  * turns/aftermath.md, 0x4952BC). */
-const QUIET_STEPS = Math.round(DEATH_QUIET / STEP_SECONDS)
+const QUIET_STEPS = Math.round(WALK_AWAY_QUIET / STEP_SECONDS)
 
 const pigAt = (x: number, z: number, id = 1): Pig =>
   ({
@@ -75,8 +76,7 @@ const stubAnim = (): Anim & { busy: boolean; played: number[] } => {
   return stub
 }
 
-/** A corpse list over `query` on a field that is STILL the whole time: the
- * one gate a corpse that is not left waits behind is the quiet. */
+/** A corpse list over `query` on a field that is STILL the whole time. */
 const stillField = (query: TerrainQuery): { corpses: Corpses; anim: ReturnType<typeof stubAnim>; events: BattleEvent[] } => {
   const anim = stubAnim()
   const events: BattleEvent[] = []
@@ -86,7 +86,6 @@ const stillField = (query: TerrainQuery): { corpses: Corpses; anim: ReturnType<t
       query,
       tumbling: () => false,
       still: () => {},
-      cleared: () => true,
       roll: () => 0,
       sideOf: () => 1,
       poisoned: () => true,
@@ -149,6 +148,7 @@ test('R1 a side loses its turn the second way only when none of its pigs can act
   // A corpse still lying (state 6 or 7) is neither: `CanTakeTurn` tests only
   // the freeze's bit and state 1 (exe: weapons/gas.md, 0x46A7C0..0x46A7EC).
   c.health = 0
+  c.dead = true
   expect(ask(), 'a lying corpse is not one of 0x499120').toBe(false)
 })
 
@@ -157,10 +157,9 @@ test('R1 on land the corpse a lost turn left lies on, however still the field, u
   const pig = pigAt(0, 0)
   // The pass's poison killed it (exe: 0x470413..0x47041E, cause 3: state 6 at
   // 0x467D8C)…
-  corpses.claim(pig, null, false)
+  corpses.claim(pig, null)
   // …and mode 3, written after the pass (0x48F95B), hands over with no pass
   // to mark it (0x4910A1).
-  corpses.leave(pig)
   // exe: turns/lost-turn-corpse.md § The corpse stays, 0x46F62B — on land
   // state 6 waits for `[pig+0x233]`, which only the pass writes (0x49778A):
   // the card's whole 498 hundredths and the next side's turn go by, still.
@@ -171,11 +170,9 @@ test('R1 on land the corpse a lost turn left lies on, however still the field, u
   expect(corpses.live()).toBe(1)
   expect(corpses.playingOut(pig), 'still in state 6').toBe(false)
   // exe: 0x497760, 0x4976E0 — a turn ends the ordinary way: its pass finds the
-  // corpse (0x49772F) and marks it, and it goes on as any other: the quiet,
-  // then its dying (0x46F62B → 0x46F732).
-  corpses.mark()
-  for (let step = 0; step < QUIET_STEPS - 1; step++) corpses.update(STEP_SECONDS)
-  expect(anim.played).toEqual([])
+  // corpse (0x49772F) and marks it, and it goes on as any other: its dying
+  // starts (0x46F62B → 0x46F732).
+  corpses.mark(pig)
   corpses.update(STEP_SECONDS)
   expect(anim.played).toEqual([ANIM.DEATHS[0]])
   anim.busy = false
@@ -188,24 +185,13 @@ test('R1 on land the corpse a lost turn left lies on, however still the field, u
 test('R1 in wet water a left corpse still marks itself and dies at once', { tag: '@nodata' }, () => {
   const { corpses, anim } = stillField(watered())
   const pig = pigAt(256, 1500)
-  corpses.claim(pig, null, false)
-  corpses.leave(pig)
+  corpses.claim(pig, null)
   corpses.update(STEP_SECONDS)
   // exe: damage/dying-body.md, 0x46F5C7..0x46F614 — the state-6 arm, its feet
   // down on a wet tile, writes the mark itself (0x46F60D): no pass needed
   // (turns/lost-turn-corpse.md § The corpse stays, "In water").
   expect(anim.played).toEqual([ANIM.DROWNING])
   expect(corpses.playingOut(pig)).toBe(true)
-})
-
-test('R1 a corpse no lost turn left is not held: the quiet is its mark (UNCHANGED)', { tag: '@nodata' }, () => {
-  const { corpses, anim } = stillField(terrain(() => 0))
-  const pig = pigAt(0, 0)
-  corpses.claim(pig, null, false)
-  // exe: turns/aftermath.md, 0x4952BC — fifteen quiet frames, then the pass
-  // marks it (0x49778A) and its dying starts (damage/dying-body.md, 0x46F62B).
-  for (let step = 0; step < QUIET_STEPS; step++) corpses.update(STEP_SECONDS)
-  expect(anim.played).toEqual([ANIM.DEATHS[0]])
 })
 
 /** A pig of the computer's field: a GRUNT at the origin unless told. */
