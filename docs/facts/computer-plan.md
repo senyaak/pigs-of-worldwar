@@ -28,7 +28,8 @@ of each, and the order they are tried in. Whom it goes for is
   quicksort 0x4AEBE0 with the comparator `b − a` (0x441960). That sort keeps
   no order among equal prices: with every price equal the head is the second
   deed listed for 2..8 deeds, and the listed place 4, 5, 5, 6, 6, 7, 7, 8 for
-  9..16 (`ai/scorer-sort.py`). `crtSort` in `lib/game/planList.ts`.
+  9..16 (`ai/scorer-sort.py`). `lib/game/qsort.ts`, the sort the enemy list
+  shares ([computer-target.md](computer-target.md)).
 - `[exe]` **The head is the plan**; a head whose price word, its low 16 bits,
   is 0 is none (0x4419E2..0x4419E6).
 - `[exe]` An empty list with a pig of its own side as the target turns to the

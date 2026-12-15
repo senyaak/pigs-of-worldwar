@@ -23,6 +23,7 @@
 
 import type { FieldPig } from './ai'
 import type { Pig } from './game'
+import { qsort } from './qsort'
 import { toExeY } from './terrain'
 
 /** The enemy list's room: fourteen entries (0x44A7D5..0x44A858). */
@@ -122,18 +123,18 @@ const isFriend = (pig: FieldPig, me: FieldPig): boolean =>
 /**
  * **0x44A7D0**: the first fourteen enemies of the pig list in its order,
  * sorted nearest first by 0x44A500 (`ai/walk-choice.md` § The enemy list).
- * The sort is the C runtime's `qsort` (0x4AEBE0), whose order for two enemies
- * at exactly the same flat distance was not read; this one keeps the pig
- * list's.
+ * The sort is the C runtime's `qsort` (0x44A87B, lib/game/qsort.ts), which
+ * keeps no order between enemies at one distance: of two alone the later in
+ * the pig list comes first, and among more it depends on every other one's
+ * place and distance (`ai/qsort.md` § The order of a tie).
  */
 export function enemyList(field: readonly FieldPig[], me: FieldPig, aside: Aside): EnemyList {
   const entries = field
     .filter((pig) => isEnemy(pig, me, aside))
     .slice(0, LIST_ROOM)
     .map((pig) => ({ pig, key: flat(pig, me) }))
-    .sort((a, b) => a.key - b.key)
-    .map((one) => one.pig)
-  return { entries, cursor: 0, skip: null }
+  qsort(entries, (a, b) => a.key - b.key)
+  return { entries: entries.map((one) => one.pig), cursor: 0, skip: null }
 }
 
 /**
