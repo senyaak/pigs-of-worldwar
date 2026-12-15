@@ -8,62 +8,14 @@
 // foreground window every effect and every spoken line is silenced, and keeps
 // playing; the music is an MCI CD play, which that does not reach.
 //
-// The bank keeps ONE context for the app, made on first use, so this file
-// hands it a stand-in before anything asks for one. The stand-in stays the
-// bank's for the rest of the worker: a later spec in `unit/` that wants the
-// bank's real mixer has none to want — Node has no AudioContext — and would
-// find this one.
+// The context is the stand-in of `unit/standInAudio.ts`.
 
 import { test, expect } from '@playwright/test'
 
 import { audioClock, context, musicOut, resumeAudio, speechOut, sfxOut, suspendAudio, wakeAudio } from '../src/renderer/src/audio/bank'
 import { followFocus, setForeground } from '../src/renderer/src/audio/focus'
 import type { FocusSource } from '../src/renderer/src/audio/focus'
-
-/** A node of the stand-in graph: a gain, and where it goes. */
-class StandInGain {
-  gain = { value: 1 }
-  to: StandInGain | StandInDestination | null = null
-  connect<T extends StandInGain | StandInDestination>(next: T): T {
-    this.to = next
-    return next
-  }
-}
-
-class StandInDestination {}
-
-/** A context that keeps its state and builds a graph a test can walk. */
-class StandInContext {
-  state: AudioContextState = 'running'
-  currentTime = 0
-  destination = new StandInDestination()
-  createGain(): StandInGain {
-    return new StandInGain()
-  }
-  suspend(): Promise<void> {
-    this.state = 'suspended'
-    return Promise.resolve()
-  }
-  resume(): Promise<void> {
-    this.state = 'running'
-    return Promise.resolve()
-  }
-}
-
-;(globalThis as unknown as { AudioContext: unknown }).AudioContext = StandInContext
-
-/** How loud a sound sent into `node` reaches the speakers: every gain on its
- * way to the destination, multiplied. */
-function heard(node: AudioNode | null): number {
-  let at = node as unknown as StandInGain | StandInDestination | null
-  let level = 1
-  while (at instanceof StandInGain) {
-    level *= at.gain.value
-    at = at.to
-  }
-  if (!(at instanceof StandInDestination)) throw new Error('the path does not reach the speakers')
-  return level
-}
+import { heard } from './standInAudio'
 
 // The mixer is built on first use; every test starts with it built, so each
 // stands on its own in a worker Playwright has restarted.

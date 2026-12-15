@@ -21,6 +21,7 @@ import type { HitBy } from './face/hit'
 import type { GasCloud } from './gasCloud'
 import type { PuffId } from './colouredPuffs'
 import type { DeathKind } from './corpses'
+import type { EndCode } from './endOfGame'
 import type { Target } from './targets'
 import type { MotorAxis } from './gunMotor'
 import type { Building } from './indoors'
@@ -569,9 +570,11 @@ export type BattleEvent =
   /**
    * THE MISSION IS OVER — asked at the handover and nowhere else, which is where
    * the exe asks it (lib/game/endOfGame.ts). `turns` is how many were played, and
-   * the training ground's sergeant picks his closing line by it.
+   * the training ground's sergeant picks his closing line by it. `won` is side
+   * 0's own verdict; `end` is the exe's code, whose win is any player's left
+   * alone, and what the music goes by (audio/battleSound.ts).
    */
-  | { kind: 'missionOver'; won: boolean; turns: number }
+  | { kind: 'missionOver'; won: boolean; end: EndCode; turns: number }
   /** …and the beat that showed it has run out: put the battle away. */
   | { kind: 'missionEnded' }
   /**
