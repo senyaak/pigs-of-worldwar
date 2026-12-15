@@ -19,10 +19,6 @@
 //   whatever the bearing, across that along the bearing from the burst
 //   (weapons/fire/blast-push-projectile.md, 0x40A82A; `expectThrow`).
 //
-// **A case that says DIFFERS or KNOWN SHORT pins what the remake does today, with what
-// the exe does beside it and the issue that owns the gap.** When that issue lands the
-// case goes red, and whoever landed it writes the exe's number in.
-//
 // A dummy stands with far more points than a grunt has, or a blast that kills it would
 // hide the next one: what is on trial is what a blast takes off, not who survives it.
 //

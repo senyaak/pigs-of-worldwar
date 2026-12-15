@@ -31,10 +31,6 @@
 // at the turn's end, so it becomes the tile's bit, and a pig standing on the tile later
 // sets off row 40 or 41 at the tile's centre (0x46C00C, 0x46C0E3).
 //
-// **A case that says DIFFERS pins what the remake does today, with what the exe does
-// beside it and the issue that owns the gap.** When that issue lands the case goes red,
-// and whoever landed it writes the exe's number in.
-//
 // A dummy stands with far more points than a grunt has, as on the lob bench: what is on
 // trial is what a blast takes off, not who survives it.
 //
