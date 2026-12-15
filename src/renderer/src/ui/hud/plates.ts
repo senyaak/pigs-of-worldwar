@@ -3,6 +3,7 @@
 // or somebody is hurt.
 
 import { FRAME_SECONDS } from '../../../../lib/game/ballistics'
+import { AT_NOUGHT } from '../battle/lines'
 import { BATTLE_STRETCH, loadFont } from '../font'
 import type { Font } from '../font'
 import { stackPlates } from '../plateStack'
@@ -174,15 +175,20 @@ export const drawPlates = (core: HudCore, frame: DashFrame, base: Font, heart: S
     nameWidth: number
     health: string
     healthWidth: number
-    tint: HeartTint
+    /** Null for a pig at nought: its line is words, with no heart. */
+    tint: HeartTint | null
   }
   const blocks: Block[] = []
   for (const plate of state.pigs) {
     const at = { x: plate.x / scale, y: plate.y / scale }
     if (at.y > canvas.height / scale) continue
-    const health = String(plate.health)
+    // The heart and the number only above nought; under it the exe's one word
+    // (`scanner/name-plate.md`, 0x45A81B, 0x45A88E): a blow leaves a pig there
+    // alive until the turn-end pass (lib/game/health.ts).
+    const alive = plate.health > 0
+    const health = alive ? String(plate.health) : (state.strings[AT_NOUGHT] ?? '')
     const nameWidth = base.measure(plate.name) * factor
-    const healthWidth = heartSize.width + gap + base.measure(health) * factor
+    const healthWidth = (alive ? heartSize.width + gap : 0) + base.measure(health) * factor
     const width = Math.max(nameWidth, healthWidth)
     const height = line * 2 + PLATE.gap
     blocks.push({
@@ -200,7 +206,7 @@ export const drawPlates = (core: HudCore, frame: DashFrame, base: Font, heart: S
       nameWidth,
       health,
       healthWidth,
-      tint: heartTintOf(plate.frozen, plate.poisoned)
+      tint: alive ? heartTintOf(plate.frozen, plate.poisoned) : null
     })
   }
   // Stacked so none sits on another — a bounded pass of its own
@@ -210,6 +216,10 @@ export const drawPlates = (core: HudCore, frame: DashFrame, base: Font, heart: S
     letters(block.font, block.name, Math.round(block.x - block.nameWidth / 2), Math.round(block.top))
     const healthLeft = Math.round(block.x - block.healthWidth / 2)
     const healthTop = Math.round(block.top + line + PLATE.gap)
+    if (block.tint === null) {
+      letters(block.font, block.health, healthLeft, healthTop)
+      continue
+    }
     // The BEAT: a swell about the heart's own centre. The line is laid
     // out on the resting size, so the letters beside it hold still.
     const swell = 1 + PULSE_DEPTH * Math.sin(dash.heartBeat)

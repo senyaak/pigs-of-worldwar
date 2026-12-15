@@ -1,6 +1,5 @@
 // What the battle's waits ask: whether the acting pig has COMMITTED to a blow,
-// whether the WORLD is still doing something, and whether the STAGE is still
-// enough for a death to start playing out.
+// whether the WORLD is still doing something, and whether the STAGE is still.
 
 import type { BattleCore } from './core'
 
@@ -143,12 +142,9 @@ export const settling = ({
   // …and a DEATH whose dying is actually PLAYING — the clip, the sink, the
   // boots (lib/game/corpses.ts). The exe's list asks the same (`0x47D800`,
   // no pig still busy), and it is what keeps the camera on a kill until the
-  // body has finished coming apart. A RIDING corpse is deliberately NOT in
-  // it: it is motionless, and counting it here held the turn's wind-down —
-  // the aftermath beat, the spent turn, the WALK AWAY — hostage to a death
-  // that was itself waiting for the wind-down to finish. That circle is
-  // exactly why the dying used to start at the blow: the wind-down could
-  // only run AFTER the death, so the death could not wait for it.
+  // body has finished coming apart. A RIDING corpse is NOT in it: it lies
+  // still, and what it waits for is the turn-end pass that comes after this
+  // very wait (`damage/dying-body.md` § Who kills it, and when).
   corpses.playing() > 0 ||
   state.loco.airborne !== null ||
   // …and a pig part-way through climbing INTO a building: the clip runs 17
@@ -159,24 +155,14 @@ export const settling = ({
   airDrops.falling() > 0
 
 /**
- * Whether the STAGE IS STILL — nothing left in flight, nobody swimming for
- * the shore — which is the moment a death may start PLAYING OUT
- * (lib/game/corpses.ts). Play named the beat and the exe's turn-mode table
- * agrees with the order: "сначала идёт урон, потом когда все остановились,
- * выплыли из воды — тогда только идёт анимация умирания" — mode 13 WALK
- * AWAY, mode 14 WAITING FOR ALL OBJECTS TO STOP MOVING, and only then 16
- * WATCHING DYING PIG (0x4d72b0; the state-6 arm at 0x46f4ef rides the
- * physics body until then).
+ * Whether the STAGE IS STILL: nothing left in flight, nobody swimming for
+ * the shore. It is `settling`'s list LESS the deaths that are playing and the
+ * PICTURES — the smoke and the floating numbers are not motion — with the
+ * blow's own theatre in it: the swing, the firing clip, the crate a broken
+ * thing still owes.
  *
- * NOT `settling`: that list waits on the deaths that are PLAYING
- * (`corpses.playing()`), and a death that waited on it would deadlock the
- * beat. This is the same list LESS the deaths and the PICTURES — the smoke
- * and the floating numbers are not motion, and the exe's own hold is
- * `0x47D800`, a walk over the PIGS. The blow's own theatre — the swing,
- * the firing clip, the crate a broken thing still owes — IS in it, since
- * play's second report: with none of it counted a plain shot's stage read
- * still in the step of the hit. On top of the stillness the corpse then
- * waits out DEATH_QUIET (lib/game/corpses.ts), the beat's fifteen quiet frames.
+ * Nothing in the battle waits on it: a death waits for the turn-end pass
+ * (lib/game/battle/hurtWatch.ts). It is what the specs ask the field.
  */
 export const stageStill = ({
   game,

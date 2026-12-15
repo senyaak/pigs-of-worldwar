@@ -116,7 +116,7 @@ const wade = (stored: number, pig: Pig): { poison: ReturnType<typeof createPoiso
     () => ({ type: stored })
   )
   const drowning = createDrowning({ pigs: () => [pig], query, training: false, poison, players: 1 }, (event) => heard.push(event))
-  drowning.update(FRAME_SECONDS, { acting: null, walkAway: false, aloft: false })
+  drowning.update(FRAME_SECONDS, { acting: null, walkAway: false, aloft: () => false })
   return { poison, heard }
 }
 

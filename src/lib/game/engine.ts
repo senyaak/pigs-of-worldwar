@@ -92,6 +92,8 @@ import { createFlinch } from './flinch'
 import { createTumbles } from './tumble'
 import type { Tumbles, Velocity } from './tumble'
 import { createCorpses, dispatchedAtOnce } from './corpses'
+import type { Corpses } from './corpses'
+import { isDead } from './health'
 import { burst } from './blast'
 import type { BlastWorld } from './blast'
 import { createFlightSweeps } from './flightSweeps'
@@ -337,6 +339,7 @@ export interface Engine {
   readonly tumbles: Tumbles
   /** Who is past the line, and on the way back (lib/game/walkHome.ts). */
   readonly walkHome: WalkHome
+  readonly corpses: Corpses
   readonly swings: Strikes
   /** The healing hands (lib/game/healing.ts). */
   readonly heals: Heals
@@ -416,9 +419,9 @@ export function createEngine(parts: EngineParts): Engine {
       // all of it is the corpse list's business (lib/game/corpses.ts). Built
       // further down (it waits on the tumbles); nothing can be killed while
       // the engine is still assembling.
-      killed: ({ pig, gibbed, crushed, woken, noShore }) => {
+      killed: ({ pig, gibbed, crushed, noShore }) => {
         const one = pigOf(pig)
-        if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true, noShore), woken === true)
+        if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true, noShore))
         // Death sheds the disguise before the dying (the exe's 0x467D87).
         hides.reveal(pig)
       },
@@ -701,17 +704,14 @@ export function createEngine(parts: EngineParts): Engine {
       anim,
       query,
       tumbling: (pig) => tumbles.has(pig),
-      // …and the water's start stops the flight where it is, either kind; the
-      // same late binding as `cleared`.
+      // …and the water's start stops the flight where it is, either kind. The
+      // battle is built below and only stepped after it exists, so the late
+      // binding is safe.
       still: (pig) => battle.still(pig),
-      // The battle is built below and only stepped after it exists, so the
-      // late binding is safe; the answer is its `stageStill` — the walk-away's
-      // swimmers included — which is what the dying clip waits behind.
-      cleared: () => battle.stageStill(),
       roll: random,
       sideOf,
       // The poison is built below, and only asked once a body's dying starts —
-      // the same late binding as `cleared`.
+      // the same late binding as `still`.
       poisoned: (pig) => poison.poisoned(pig),
       // The corpse's bang is a REAL blast — the exe's own damage and range
       // (lib/game/corpses.ts carries the read). It goes through the same
@@ -771,7 +771,7 @@ export function createEngine(parts: EngineParts): Engine {
       laid: () => mines.laid(),
       // …and a round that touches a fire-rain droplet goes off there
       // (lib/game/droplet.ts). The lobs are built below and only asked once a
-      // round flies — the same late binding as the corpses' `cleared`.
+      // round flies — the same late binding as the corpses' `still`.
       droplets: () => dropletBodies(grenades.all()),
       training,
       pose,
@@ -1373,6 +1373,7 @@ export function createEngine(parts: EngineParts): Engine {
       id: pig.id,
       name: pig.name,
       health: pig.health,
+      dead: isDead(pig),
       x: pig.position.x,
       y: pig.position.y,
       z: pig.position.z,
@@ -1488,6 +1489,7 @@ export function createEngine(parts: EngineParts): Engine {
     airships,
     tumbles,
     walkHome,
+    corpses,
     effects,
     hurtSmoke,
     numbers,

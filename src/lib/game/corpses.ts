@@ -1,21 +1,20 @@
-// What becomes of a body: it RIDES the blow out first, the dying plays only
-// once the world is still, the corpse BLOWS UP, and on dry ground a pair of
-// boots stays on the spot, with crates of what it took in the battle round it.
+// What becomes of a body: it lies until it is MARKED, its dying plays, the
+// corpse BLOWS UP, and on dry ground a pair of boots stays on the spot, with
+// crates of what it took in the battle round it.
 //
-// The death is TWO phases, and the order is play's and the exe's both. Play:
-// "сначала идёт урон, потом когда все остановились, выплыли из воды — тогда
-// только идёт анимация умирания." The exe agrees in its state machine
-// (`weapons/fire.md`, `[pig+0x2EC]`): health hitting zero is a STATE CHANGE
-// and no clip at all — state 6, "dead, corpse still in the world", rides the
-// physics body wearing clip 29 while it still slides — and the dying clip is
-// set only at the 6 → 7 edge, once the body is at rest and the turn manager
-// has noticed (0x46f732; in water it is clip 74 there). WHEN the world
-// counts as still is the battle's answer (`stageStill`, lib/game/battle.ts —
-// the walk-away's swimmers included). In wet water the corpse does not wait
-// for it: its feet down are the edge (`damage/dying-body.md`, 0x46F5C7..0x46F614). Then the clip runs through where the
-// body lies — no pig code moves it while it plays — unless a blast woke the
-// body and it dies in wet water: then the physics carries it down through the
-// bed for the whole clip (`damage/dying-body.md`, `CorpseFall`). The corpse
+// No blow makes one (`damage/dying-body.md` § No blow kills on the spot): a pig
+// a blow brought to nothing flies, lands and stands there alive, and dies at
+// the turn-end pass (lib/game/reaction.ts) or at the water's bite
+// (lib/game/drowning.ts). Dying is a STATE CHANGE and no clip at all — the
+// exe's state 6 of `[pig+0x2EC]`, "dead, corpse still in the world", in clip 29
+// — and the dying clip is set only at the 6 → 7 edge, once the corpse is marked
+// (0x46F62B, 0x46F732). On land the mark is the turn-end pass's, which finds it
+// (`mark`, 0x49778A); in wet water the corpse marks itself the moment its feet
+// are down, and drowns in clip 74 (0x46F5C7..0x46F614). Then the clip runs
+// through where the body lies — no pig code moves it while it plays — unless
+// the body is AWAKE in wet water: then the physics carries it down through the
+// bed for the whole clip (`CorpseFall`). Only a corpse a lost turn left lying,
+// thrown in there by a blast, is (§ The one awake corpse found). The corpse
 // explodes, leaving the boots and its spilled crates (lib/game/deathSpill.ts);
 // a death in the water goes off deep under the bed, one in the swamp's wet
 // burns (`DeathKind.Swamp`), and neither leaves boots or crates
@@ -27,8 +26,7 @@
 // renderer's (three/remains.ts).
 
 import { ANIM, DRAG_TAU, FALL_TAU, TERMINAL_FALL, feetDownAt, inWater } from './locomotion'
-import { FRAME_SECONDS, fromExeFrames } from './ballistics'
-import { BEAT_QUIET_FRAMES } from './aftermath'
+import { FRAME_SECONDS } from './ballistics'
 import { blastReach } from './grenade'
 import { originY } from './body'
 import type { Charge } from './blast'
@@ -234,8 +232,11 @@ export const WET_DEATH_DEPTH = 0x3e8
  * but the physics integrates every body still on its awake list, and the
  * 6 → 7 edge takes the body out of the sweeps, so nothing stops it
  * (`damage/dying-body.md`: state 7 0x46F9ED..0x46FB88, the step
- * 0x4167DD..0x4167F5, bit 0 at 0x46F6F4). A pig the blast that killed it woke
- * is awake, not flying, and no landing settles it; in wet water its dying
+ * 0x4167DD..0x4167F5, bit 0 at 0x46F6F4). A corpse that dies where it stands is
+ * asleep, so it lies still; the one awake is a corpse lying in state 6, the one
+ * a LOST TURN left (`turns/lost-turn-corpse.md`), that a blast then wakes and
+ * throws (`wake`, 0x40A309). It does not fly and no landing settles it; in wet
+ * water its dying
  * starts on the first update with the feet down, the velocity zeroed
  * (0x46F614), and it falls under the pig's own force — `(−320 − v)/32` a
  * frame after the integrator's `v −= v/128` (0x410DE0, `TERMINAL_FALL`,
@@ -270,17 +271,6 @@ const sink = (pig: Pig, fall: CorpseFall, delta: number): void => {
   }
 }
 
-/**
- * The QUIET the dying waits out once the stage is still. On land the corpse
- * leaves state 6 for its dying clip only once the turn manager's pass
- * 0x497760 has marked it (`[pig+0x233]`, 0x46F62B; damage/dying-body.md), and
- * that pass runs at the end of the beat's wait: fifteen quiet frames with
- * `[game+0x518]` up (0x4952BC, `0x415420`; turns/aftermath.md), 0.6 s at the
- * battle's step. Any interruption — a late tumble, a swimmer — starts the
- * count afresh, exactly as that counter resets.
- */
-export const DEATH_QUIET = fromExeFrames(BEAT_QUIET_FRAMES)
-
 interface Corpse {
   pig: Pig
   /** Whether it is DYING in the water — the drowning clip. Decided at
@@ -289,39 +279,32 @@ interface Corpse {
   wet: boolean
   /** Which arm its bang takes (`deathKind`), decided with `wet`. */
   kind: DeathKind
-  /** Still riding the blow out — the exe's state 6. The dying clip has not
-   * started; the body wears the WOUNDED pose and the world has yet to
-   * settle. */
+  /** Lying dead with its dying clip not started — the exe's state 6, in the
+   * WOUNDED pose. */
   riding: boolean
-  /** Seconds of stage-still quiet still owed before the dying starts
-   * (DEATH_QUIET). Reset whenever anything moves again. */
-  quiet: number
-  /** Whether the blast that killed it woke the body (`claim`). */
+  /** Whether the pass has marked it: the exe's `[pig+0x233]`, without which a
+   * corpse on land lies on (0x46F62B). */
+  marked: boolean
+  /** Whether a blast has woken the body since it died (`wake`). */
   woken: boolean
   /** Its fall through the bed while the clip plays, or null when it lies
    * still (`CorpseFall`). Decided with `wet`. */
   fall: CorpseFall | null
-  /** Left by a lost turn with no pass to mark it (`leave`): on land it lies
-   * on, stillness or not, until a turn ends the ordinary way (`mark`). */
-  unmarked: boolean
 }
 
 export interface Corpses {
   /**
-   * This pig has just been killed: start its death playing out — or, for a body
-   * already playing its death out, end it at once when `atOnce` says so. `atOnce` is
+   * This pig has just died: it lies dead until its dying starts — or, for a body
+   * already playing its death out, it ends at once when `atOnce` says so. `atOnce` is
    * the kind of a death that skips the dying (`dispatchedAtOnce`: the
    * overkill, lib/game/health.ts GIB_BELOW, and the crush) — no clip, the
-   * bang and the body gone on the spot — or null for one that rides its blow
-   * out and dies by the ground it ends on. `woken` is a kill by a
-   * blast, whose phantom sweep woke the body first (`damage/dying-body.md`,
-   * 0x40A309): such a corpse falls through the bed if it dies in wet water.
+   * bang and the body gone on the spot — or null for one that dies by the
+   * ground it lies on.
    */
-  claim(pig: Pig, atOnce: DeathKind | null, woken: boolean): void
+  claim(pig: Pig, atOnce: DeathKind | null): void
   /**
    * A blast's sweep has reached this body: a corpse still RIDING (the exe's
-   * state 6) is woken like a living pig the blast kills, and the answer is
-   * true. The sweep's candidates are the bodies without bit 0 of
+   * state 6) is woken like a living pig, and the answer is true. The sweep's candidates are the bodies without bit 0 of
    * `[body+0x44]`, which only the 6 → 7 edge sets (0x46F6F4), and the sweep
    * wakes each (0x40A309) whatever the pig's state (`damage/dying-body.md`,
    * `weapons/fire/phantom-sweep.md`). A corpse whose dying is on is out of
@@ -329,25 +312,21 @@ export interface Corpses {
    */
   wake(pig: Pig): boolean
   /**
-   * **A LOST TURN LEAVES ITS CORPSE LYING** (`turns/lost-turn-corpse.md`).
-   * When no pig of a side can act, `Game::NextTurn` runs the top-of-turn pass
-   * on the pig it passes over (0x48F946) and only then writes mode 3
-   * (0x48F95B), over the mode 13 the poison's death asked for; mode 3 ends in
-   * `NextTurn` (0x4910A1) with neither the pass 0x497760 nor 0x494570. Nothing
-   * else marks a corpse (`[pig+0x233]`: the constructor, the score game's
-   * return, the water 0x46F60D and the pass 0x49778A), so on land it waits in
-   * state 6 (0x46F62B) through the turns after, however still the field is.
-   * In wet water it still marks itself, as any corpse does (0x46F60D).
-   * The exe's defect, built as it has it (docs/facts/exe-fixes.md).
+   * **THE TURN-END PASS HAS FOUND THIS CORPSE** and marks it (the walk's stop
+   * 0x49772F, the mark 0x49778A; lib/game/battle/hurtWatch.ts), so its dying
+   * starts on its next update.
+   *
+   * Nothing else marks one on land (`[pig+0x233]`: the constructor, the score
+   * game's return, the water 0x46F60D and the pass), so **a corpse a LOST TURN
+   * leaves lies on** in state 6 (0x46F62B), however still the field is, through
+   * the turns after until one ends in a pass (`turns/lost-turn-corpse.md`): when
+   * no pig of a side can act, `Game::NextTurn` runs the top-of-turn pass on the
+   * pig it passes over (0x48F946) and only then writes mode 3 (0x48F95B), over
+   * the mode 13 the poison's death asked for, and mode 3 ends in `NextTurn`
+   * (0x4910A1) with no pass. The exe's defect, built as it has it
+   * (docs/facts/exe-fixes.md).
    */
-  leave(pig: Pig): void
-  /**
-   * **A TURN ENDS THE ORDINARY WAY**: its pass finds every corpse still lying
-   * and marks it (the walk's stop 0x49772F, the mark 0x49778A), so a corpse
-   * a lost turn left goes on like any other — the stillness and the quiet
-   * that stand for that pass here (DEATH_QUIET), then its dying.
-   */
-  mark(): void
+  mark(pig: Pig): void
   /** Burn the deaths down; once a step, after the tumbles — a corpse a blast
    * threw finishes its flight before it finishes its death. */
   update(delta: number): void
@@ -355,11 +334,10 @@ export interface Corpses {
   live(): number
   /**
    * How many of those have their DYING actually ON — riding corpses excluded.
-   * The distinction is what breaks the deadlock between the death and the
-   * turn's wind-down: a RIDING corpse is motionless by definition and must
-   * not hold the beats that lead to the stillness it is itself waiting for
-   * (`settling`, lib/game/battle.ts), while a PLAYING one holds them exactly
-   * the way the exe's mode 15 does (0x4977FC, `turns/mode-machine.md`).
+   * A RIDING corpse is motionless by definition and waits for the pass, so it
+   * must not hold the beats that lead there (`settling`,
+   * lib/game/battle/waits.ts), while a PLAYING one holds them: the state-7 arm
+   * raises `[0x537FC0]` on every update (0x46FA64, `turns/pass-state-7.md`).
    */
   playing(): number
   /**
@@ -377,9 +355,9 @@ export interface Corpses {
    * mirrors this onto the aftermath camera every frame, the way it follows a
    * crate down (lib/game/battle.ts). The body lies where it came to rest
    * while its clip plays, or goes down with it when it falls (`CorpseFall`),
-   * and the watched point is the body's own either way. Several
-   * dying at once: the first claimed is the one watched — the exe's own
-   * 0x497760 is singular too, and all the clips run out together anyway.
+   * and the watched point is the body's own either way. The pass marks one at a
+   * time, as 0x497760 does; of several drowning at once the first claimed is
+   * the one watched.
    */
   watching(): { x: number; y: number; z: number } | null
   /** Drop everything: a new battle. */
@@ -396,10 +374,6 @@ export function createCorpses(
      * zero vectors (0x4A9EE0 at 0x46F614, `damage/dying-body.md`), the battle's
      * `still`. */
     still: (pig: Pig) => void
-    /** Whether the STAGE IS STILL — nothing in flight anywhere, nobody
-     * swimming for the shore — the battle's word (`stageStill`,
-     * lib/game/battle.ts), and the gate the dying clip waits behind. */
-    cleared: () => boolean
     /** The battle's one random stream (lib/game/random.ts) — the dying clip
      * is ROLLED, seventeen of them, the exe's own `rand() % 0x11 + 0x39`. */
     roll: () => number
@@ -529,7 +503,7 @@ export function createCorpses(
   }
 
   return {
-    claim(pig, atOnce, woken) {
+    claim(pig, atOnce) {
       if (pig.gone) return
       const already = dying.findIndex((one) => one.pig === pig)
       if (already >= 0) {
@@ -554,19 +528,18 @@ export function createCorpses(
       // upper body and nothing else clears it on a corpse — without this a
       // body fell over still sighting down its rifle.
       world.anim.overlay(pig, -1, 0)
-      // Death is a STATE CHANGE, not a clip: the body rides whatever the
-      // blow does to it in the WOUNDED pose (the exe's state 6, clip 29),
-      // and the dying starts in `update`, once the stage is still.
+      // Death is a STATE CHANGE, not a clip: the body lies in the WOUNDED pose
+      // (the exe's state 6, clip 29), and the dying starts in `update`, once
+      // it is marked.
       world.anim.setClip(pig, ANIM.WOUNDED)
       dying.push({
         pig,
         wet: false,
         kind: DeathKind.Land,
         riding: true,
-        quiet: DEATH_QUIET,
-        woken,
-        fall: null,
-        unmarked: false
+        marked: false,
+        woken: false,
+        fall: null
       })
     },
 
@@ -580,7 +553,7 @@ export function createCorpses(
           // feet down (`feetDownAt`, 0x479B30's flag) on a wet tile, sets
           // `[pig+0x233]` and hands the body zero vectors (0x46F5C7..0x46F614,
           // `damage/dying-body.md`), so the dying starts on that update,
-          // whatever the rest of the field is doing — no stillness, no quiet.
+          // whatever the rest of the field is doing.
           // A body still FLYING is the flight's first (the arm returns while
           // `[pig+0x21C]` is up, 0x46F4EF..0x46F4F7); a WOKEN one is not
           // flying, the physics carries it, so its flight here is no bar.
@@ -588,24 +561,10 @@ export function createCorpses(
           const drowning = !flying && feetDownAt(world.query, x, y, z) && inWater(world.query, x, z, y)
           if (drowning) {
             world.still(pig)
-          } else if (one.unmarked) {
-            // ON LAND a corpse a lost turn left waits for the pass's mark,
-            // which only a turn ended the ordinary way brings (`leave`,
-            // `mark`; 0x46F62B).
-            one.quiet = DEATH_QUIET
+          } else if (!one.marked || world.tumbling(pig)) {
+            // ON LAND it waits for the pass's mark (`mark`, 0x46F62B), and the
+            // corpse must be at rest (0x46F638..0x46F6E9).
             continue
-          } else {
-            // Still the blow's business — its own flight first, then the rest
-            // of the world: the swimmers ashore, everything at rest. Anything
-            // still moving starts the quiet over.
-            if (world.tumbling(pig) || !world.cleared()) {
-              one.quiet = DEATH_QUIET
-              continue
-            }
-            // …and then the beat of QUIET on top of the stillness, which is
-            // what separates the blow from the dying (DEATH_QUIET above).
-            one.quiet -= delta
-            if (one.quiet > 0) continue
           }
           one.riding = false
           // WHERE it ended is what it dies in: a body thrown off a deck
@@ -661,13 +620,10 @@ export function createCorpses(
       return true
     },
 
-    leave(pig) {
+    mark(pig) {
       const one = dying.find((corpse) => corpse.pig === pig)
-      if (one !== undefined && one.riding) one.unmarked = true
-    },
-
-    mark() {
-      for (const one of dying) one.unmarked = false
+      if (one === undefined) console.warn(`corpses: pig ${pig.id} marked with no corpse of its own`)
+      else one.marked = true
     },
 
     live: () => dying.length,

@@ -43,7 +43,7 @@ import { TILE_STEP, TILE_WALL, TILE_WATER } from '../formats/pmg'
 import type { Emit } from './events'
 import { standsWounded, winded } from './exertion'
 import type { Pig } from './game'
-import { isDead, woundBand } from './health'
+import { die, isDead, woundBand } from './health'
 import { ANIM, createLocomotion, heightWord, inWater, restingY, swimClip, updateLocomotion } from './locomotion'
 import type { Intent, LocomotionState } from './locomotion'
 import { probeAccepts } from './homeProbe'
@@ -316,7 +316,7 @@ export function createWalkHome(world: {
       return
     }
     flies()
-    pig.health = 0
+    die(pig)
     world.emit({ kind: 'killed', pig: pig.id, gibbed: true })
   }
 

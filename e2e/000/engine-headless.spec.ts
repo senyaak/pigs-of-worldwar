@@ -28,6 +28,7 @@ import { restingY } from '../../src/lib/game/locomotion'
 import type { BattleEvent } from '../../src/lib/game/events'
 import type { Engine } from '../../src/lib/game/engine'
 import type { Game } from '../../src/lib/game/game'
+import { die } from '../../src/lib/game/health'
 
 /** The training ground — one side of one pig, and a script that holds most of
  * its records back (lib/game/scenery.ts). */
@@ -455,7 +456,7 @@ test('THE SERGEANT says well done, and the turn waits for him', async () => {
 
   // …and a casualty among them, announced the way a weapon announces one.
   const victim = theirs.pigs[0]
-  victim.health = 0
+  die(victim)
   bus.emit({ kind: 'killed', pig: victim.id })
 
   // Run the clock out and take the beats: the WALK AWAY first, then his.

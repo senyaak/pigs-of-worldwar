@@ -23,10 +23,12 @@
 // * **the pig whose turn it is takes it TWICE** — unless the mode is 13, WALK
 //   AWAY, which is the phase at the end of a turn where nobody is driving;
 // * one class GROUP does not drown, and `drowns()` below is it: class 4 and
-//   classes 14..16 are spared in a one-player game. The exe's one
+//   classes 14..16 are spared in a one-player game. The one
 //   `TakeDamage(1, 1)` at 0x7f or under is that pig's death, paid once
-//   (water/notes.md, damage/dying-body.md); here no living pig is under a
-//   point (`DEAD_BELOW`, lib/game/health.ts), so it has nothing to meet.
+//   (water/notes.md, damage/dying-body.md): it meets a pig a blow left under a
+//   point (`DEAD_BELOW`, lib/game/health.ts);
+// * **a pig a blow brought to nothing dies here**, on its first bite with its
+//   feet down: no blow killed it, and cause 1 does (`Cause.Water`).
 //
 // The bite is kind 1, and `Pig::TakeDamage` shows its floating number only
 // above 0x7f (0x467b4b), which a cap of 0x40 never reaches. Water is silent and
@@ -41,7 +43,7 @@
 // Pure, like the rest of lib/game: pigs and a terrain query in, damage out.
 
 import { FRAME_SECONDS } from './ballistics'
-import { hurtPig, isDead } from './health'
+import { Cause, DEAD_BELOW, hurtPig, isDead } from './health'
 import { inWater } from './locomotion'
 import type { Emit } from './events'
 import type { Game, Pig } from './game'
@@ -103,10 +105,10 @@ export interface Drowning {
    * the ONE thing that takes the doubling off: the exe's mode 13, the beat at
    * the end of a turn where nobody is driving. Every other mode, the beat at
    * the top of a turn and the one after a blow included, pays it.
-   * `aloft` is whether the acting pig is in the air, which the exe skips
-   * outright (states 3, 4 and 5).
+   * `aloft` is whether a pig is in the air, which the exe skips outright
+   * (states 3, 4 and 5; 0x470012..0x47003F).
    */
-  update(delta: number, where: { acting: Pig | null; walkAway: boolean; aloft: boolean }): void
+  update(delta: number, where: { acting: Pig | null; walkAway: boolean; aloft: (pig: Pig) => boolean }): void
   /** How long this pig has been in the water — the exe's `[pig+0x384]`, as
    * time. What the shore swim waits on. */
   soaked(pig: Pig): number
@@ -130,12 +132,18 @@ export function createDrowning(
   /** Seconds in the water, per pig id. Gone the moment one is out of it. */
   const wet = new Map<number, number>()
 
+  /** The bite: cause 1, which kills a pig it leaves under a point. */
+  const bite = (pig: Pig, damage: number): void => {
+    if (hurtPig(pig, damage, world.training, emit, Cause.Water) === 'died')
+      emit({ kind: 'killed', pig: pig.id, drowned: true })
+  }
+
   return {
     update(delta, { acting, walkAway, aloft }) {
       for (const pig of world.pigs()) {
         const dry =
           isDead(pig) ||
-          (pig === acting && aloft) ||
+          aloft(pig) ||
           !inWater(world.query, pig.position.x, pig.position.z, pig.position.y)
         if (dry) {
           wet.delete(pig.id)
@@ -146,11 +154,13 @@ export function createDrowning(
         // The swamp: the bit, and no exemption (0x470082 -> 0x4700de). Masked,
         // because a shipped swamp tile stores 0x2b, never a bare 0x0b.
         if (world.query.tileType(pig.position.x, pig.position.z) === SWAMP_TILE) world.poison.afflict(pig)
-        else if (!drowns(pig.pigClass, world.players)) continue
-        const damage = soakDamage(seconds, pig === acting && !walkAway, delta)
-        const outcome = hurtPig(pig, damage, world.training, emit)
-        if (outcome === 'died' || outcome === 'gibbed')
-          emit({ kind: 'killed', pig: pig.id, drowned: true })
+        else if (!drowns(pig.pigClass, world.players)) {
+          // The token bite, and only under a point (0x4700BC..0x4700CE).
+          if (pig.health >= DEAD_BELOW) continue
+          bite(pig, HEALTH_UNIT)
+          continue
+        }
+        bite(pig, soakDamage(seconds, pig === acting && !walkAway, delta))
       }
     },
     soaked: (pig) => wet.get(pig.id) ?? 0,

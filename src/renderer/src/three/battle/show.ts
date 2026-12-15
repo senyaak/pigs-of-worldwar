@@ -110,7 +110,7 @@ export const show = (core: SceneCore, delta: number): void => {
   // steps), and a pig still on its parachute, which the drop draws.
   for (const one of state.now.pigs) {
     if (one.arriving) continue
-    if (one.id === state.now.acting && one.health > 0) continue
+    if (one.id === state.now.acting && !one.dead) continue
     squad.of(one.id)?.place(one.x, one.y, one.z, one.heading)
   }
   // A magnified view really is magnified. Where 0x1000 of `afSetZoom` puts a

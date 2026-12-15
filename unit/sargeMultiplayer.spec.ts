@@ -20,6 +20,7 @@ import { createBus } from '../src/lib/game/events'
 import type { BattleBus, BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import { die } from '../src/lib/game/health'
 import { skinOf } from '../src/lib/game/nations'
 import {
   CLOCK_LINE_CLOSES,
@@ -312,14 +313,14 @@ test('the end-of-turn arm keeps quiet with SPEECH off, or no foe left on the map
   // exe: 0x498361, 0x4984AA — no other side with a pig not yet gone.
   const won = bench(2, never)
   for (const pig of won.theirs) {
-    pig.health = 0
+    die(pig)
     pig.gone = true
   }
   won.core.state.tally.kills = 1
   expect(beginSarge(won.core)).toBe(false)
   // …while a foe whose death is still playing (not gone) keeps it open.
   const dying = bench(2, () => 0.5)
-  for (const pig of dying.theirs) pig.health = 0
+  for (const pig of dying.theirs) die(pig)
   dying.core.state.tally.kills = 1
   expect(beginSarge(dying.core)).toBe(true)
 })
@@ -355,7 +356,7 @@ test('an own pig counts as found only when its dying starts on dry ground', { ta
     const behind = bench(2, () => 0.5)
     behind.ours.health = 10
     const lost = behind.core.game.players[0].pigs[1]
-    lost.health = 0
+    die(lost)
     behind.bus.emit({ kind: 'killed', pig: lost.id, gibbed: end === 'gibbed' ? true : undefined })
     if (end !== 'gibbed') {
       behind.bus.emit({ kind: 'dying', pig: lost.id, player: 0, voice: 0, wet: end === 'water', poisoned: false })

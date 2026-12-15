@@ -86,9 +86,8 @@ export const maxHealthFor = (record: ClassRecord): number =>
 
 /**
  * How far past dead a pig comes apart (0x467cb1: `< -0x1e00`, −7680 in
- * 128ths). Only some kinds of damage can reach it and hand-to-hand is not
- * one of them, so nothing here produces it yet — it is written down because
- * it is the other half of the same test.
+ * 128ths), at the hit: the one way a blow kills on the spot
+ * (`damage/dying-body.md` § No blow kills on the spot).
  */
 export const GIB_BELOW = -60
 
@@ -113,13 +112,39 @@ export const DEAD_BELOW = 1
  */
 export const TRAINING_FLOOR = 1
 
+/**
+ * WHAT a hurt was dealt by: `Pig::TakeDamage`'s second argument, numbered as
+ * the exe numbers it. It decides whether a pig left under one point dies there
+ * (`damage/dying-body.md` § No blow kills on the spot, 0x467D15..0x467D28).
+ */
+export enum Cause {
+  /** Every weapon, blade, hull and blast. It kills nobody short of the
+   * overkill (0x467D23): the pig lives on at that health until the turn-end
+   * pass or the water takes it. */
+  Blow = 0,
+  /** The water's bite (0x4700CE, 0x4700FF, 0x470131). It kills. */
+  Water = 1,
+  /** The poison at the top of the pig's own turn (0x47041E). It kills. */
+  Poison = 3,
+  /** A hard landing (0x4AA0A4). It kills nobody, like a blow (0x467D1F). */
+  Landing = 4,
+  /** The turn-end pass's own, with an amount of 0 (0x467EF2..0x467F03). It
+   * kills every pig under a point. */
+  Pass = 5
+}
+
+/** Whether a hurt of this cause leaves a pig under one point ALIVE, the
+ * overkill aside: causes 0 and 4 (0x467D1F, 0x467D23). The same two are the
+ * only ones that can gib (0x467CA8). */
+const spares = (cause: Cause): boolean => cause === Cause.Blow || cause === Cause.Landing
+
 /** What happened to a body that was hit. */
 export type HitOutcome =
-  /** Still standing. */
+  /** Still alive, under one point or not. */
   | 'hurt'
-  /** Health ran out. */
+  /** It died of it, health gone. */
   | 'died'
-  /** Sixty points past it (GIB_BELOW) — a messier death, not reachable yet. */
+  /** Sixty points past it (GIB_BELOW): the body comes apart at the hit. */
   | 'gibbed'
   /** The training ground would not let it die. */
   | 'spared'
@@ -133,20 +158,18 @@ export interface Body {
  * Take `damage` points off, and say what became of it.
  *
  * The order is the exe's: subtract first, then the training floor, then the
- * two death tests. Health is left where it fell rather than clamped to zero —
- * `Pig::TakeDamage` only zeroes it on the way out through the death path
- * (0x467d96), and how far under it went is what tells the two deaths apart.
+ * two death tests. Health is left where it fell, under zero included, for a
+ * pig that lives on and for one that comes apart — the kill handler adds what
+ * is left to the acting pig's tally (0x467E33; lib/game/scoreboard.ts). Only
+ * the dying arm zeroes it (0x467d96).
  */
-export function hurt(body: Body, damage: number, training: boolean): HitOutcome {
+export function hurt(body: Body, damage: number, training: boolean, cause = Cause.Blow): HitOutcome {
   body.health -= damage
   if (training && body.health < TRAINING_FLOOR) {
     body.health = TRAINING_FLOOR
     return 'spared'
   }
-  if (body.health < GIB_BELOW) {
-    body.health = 0
-    return 'gibbed'
-  }
+  if (spares(cause)) return body.health < GIB_BELOW ? 'gibbed' : 'hurt'
   if (body.health < DEAD_BELOW) {
     body.health = 0
     return 'died'
@@ -169,15 +192,38 @@ export function hurt(body: Body, damage: number, training: boolean): HitOutcome 
  * `damage/hit-cancels-attack.md`).
  */
 export function hurtPig(
-  pig: Body & { id: PigId },
+  pig: Body & Mortal & { id: PigId },
   damage: number,
   training: boolean,
-  emit: Emit
+  emit: Emit,
+  cause = Cause.Blow
 ): HitOutcome {
   if (damage !== 0) emit({ kind: 'hurt', pig: pig.id, amount: damage })
-  const outcome = hurt(pig, damage, training)
+  const outcome = hurt(pig, damage, training, cause)
   if (outcome === 'spared') emit({ kind: 'spared', pig: pig.id })
+  if (outcome === 'died' || outcome === 'gibbed') pig.dead = true
   return outcome
+}
+
+/** Dead by an arm that is no `TakeDamage`: crushed, off the map, with no shore
+ * in reach. Its health goes with it. */
+export const die = (pig: Body & Mortal): void => {
+  pig.health = 0
+  pig.dead = true
+}
+
+/**
+ * THE WOUND PASS on one pig, as far as death goes (0x467EC0): a negative health
+ * is put up to 0 (0x467ECE..0x467EED), and a pig under one point dies of cause
+ * 5 (0x467EF2..0x467F03). True when it did. The rest of that routine, the
+ * damage it reads and the reaction it plays, is lib/game/reaction.ts's.
+ */
+export const bleedOut = (pig: Body & Mortal & { id: PigId }, emit: Emit): boolean => {
+  if (pig.health < 0) pig.health = 0
+  // No floor to ask: the training ground never leaves a pig under a point.
+  if (hurtPig(pig, 0, false, emit, Cause.Pass) !== 'died') return false
+  emit({ kind: 'killed', pig: pig.id })
+  return true
 }
 
 /**
@@ -193,9 +239,16 @@ export function heal(body: Body, amount: number): void {
   body.health += amount
 }
 
-/** Whether a body is out of it — under one whole point, which is the exe's own
- * `<= 0x7f` (see `DEAD_BELOW`). */
-export const isDead = (body: Body): boolean => body.health < DEAD_BELOW
+/** What can die: a pig, and not a prop, which breaks at its own line. */
+export interface Mortal {
+  /** Whether it has died: the exe's states 6, 7 and 8 of `[pig+0x2EC]`. Absent
+   * while it lives. NOT its health, which a blow can leave under a point on a
+   * living pig. */
+  dead?: boolean
+}
+
+/** Whether a pig has died (`Mortal`) — never a question about its health. */
+export const isDead = (pig: Mortal): boolean => pig.dead === true
 
 /**
  * The WOUND bands — the exe's own, read 2026-08-24 out of `Pig::Walk`

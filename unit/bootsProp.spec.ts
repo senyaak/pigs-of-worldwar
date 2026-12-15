@@ -25,6 +25,7 @@ import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { blastReach } from '../src/lib/game/grenade'
+import { die } from '../src/lib/game/health'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { bootsTarget } from '../src/lib/game/targets'
@@ -72,8 +73,10 @@ test('R1: a land death leaves its boots in the battle as a prop of 200 points', 
   const before = engine.targets.length
   const [able] = game.players[0].pigs
   const [charlie] = game.players[1].pigs
-  charlie.health = 0
+  die(charlie)
   bus.emit({ kind: 'killed', pig: charlie.id, by: able.id })
+  // Marked as the turn-end pass marks it (exe: damage/dying-body.md, 0x49778A).
+  engine.corpses.mark(charlie)
   for (let step = 0; step < 600 && !events.some((one) => one.kind === 'remains'); step++) engine.update(STEP_SECONDS)
   const remains = events.find((one) => one.kind === 'remains')
   if (remains === undefined || remains.kind !== 'remains') throw new Error('the death never played out')

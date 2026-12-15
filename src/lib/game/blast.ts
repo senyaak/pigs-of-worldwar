@@ -292,7 +292,7 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
       // 7 and 8 (0x467ac9) — but one still lying in state 6 is in the sweep,
       // which wakes and pushes it as it would a living body (0x40A309,
       // `damage/dying-body.md`, `weapons/fire/phantom-sweep.md`). So it is
-      // WOKEN, as the dead the blast makes are, and thrown the same way.
+      // WOKEN, and thrown the same way.
       const away = Math.hypot(dx, dy, dz)
       const wake = world.wake
       if (!blastCatches(away, charge.reach) || wake === undefined || !wake(pig)) continue
@@ -314,16 +314,13 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
     // after TakeDamage (0x477C91, lib/game/hurtSmoke.ts).
     const smoke = blastSmoke(amount)
     if (smoke > 0) emit({ kind: 'scorched', pig: pig.id, frames: smoke })
-    // A blast wakes the bodies its sweep finds before the damage lands
-    // (`damage/dying-body.md`, 0x40A309), so its dead are WOKEN dead.
-    if (outcome === 'died' || outcome === 'gibbed')
-      emit({ kind: 'killed', pig: pig.id, by, gibbed: outcome === 'gibbed', woken: true })
+    if (outcome === 'gibbed') emit({ kind: 'killed', pig: pig.id, by, gibbed: true })
     // …AND IT GOES FLYING: up at twice the push whatever the bearing, across
     // along the bearing from the burst (`blastThrow`, 0x40A500, 0x40A82A) — as
     // hard as the FORCE at this distance from the burst, which is what makes
-    // standing back save your footing as well as your health. A corpse flies
-    // too: the exe throws bodies about, and a pig killed by the blast is a
-    // body from that instant. The throw is the FORCE's, not the damage's, and
+    // standing back save your footing as well as your health. The pig it
+    // brings to nothing flies like any other: it is alive until the turn's end
+    // or the water (`damage/dying-body.md`). The throw is the FORCE's, not the damage's, and
     // so is its falloff: from the burst itself over the row's radius, no core
     // (0x40A726..0x40A7D5, `sweepFalloff`).
     const share = sweepFalloff(Math.hypot(dx, dy, dz), radius)

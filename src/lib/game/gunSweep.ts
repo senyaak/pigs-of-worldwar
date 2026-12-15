@@ -120,8 +120,7 @@ export function sweepTurn(swept: Obstacle, world: GunSweepWorld, emit: Emit): Ba
       // TakeDamage's second argument is 0 (0x440459), a blow; the squeal is
       // the bat's own, below.
       emit({ kind: 'damaged', at, amount: points, pig: pig.id, blow: true, ownSound: true })
-      if (outcome === 'died' || outcome === 'gibbed')
-        emit({ kind: 'killed', pig: pig.id, by: world.turner, gibbed: outcome === 'gibbed' })
+      if (outcome === 'gibbed') emit({ kind: 'killed', pig: pig.id, by: world.turner, gibbed: true })
     }
     // The bearing from the building's centre to the pig (0x4404F7), which is
     // `flingVelocity`'s: heading 0 faces +Z and x is its sine.

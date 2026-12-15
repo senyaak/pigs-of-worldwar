@@ -90,7 +90,7 @@ const afterTick = (query: TerrainQuery, x: Pig['position']['x'], z: Pig['positio
   const pig = pigAt(x, z)
   const poison = createPoison({ training: false }, () => {})
   const drowning = createDrowning({ pigs: () => [pig], query, training: false, poison, players: 1 }, () => {})
-  drowning.update(FRAME_SECONDS, { acting: null, walkAway: false, aloft: false })
+  drowning.update(FRAME_SECONDS, { acting: null, walkAway: false, aloft: () => false })
   return pig.health
 }
 

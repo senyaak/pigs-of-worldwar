@@ -92,6 +92,7 @@ import type { CowerBox } from './cowerBox'
 import type { Flinch } from './flinch'
 import type { Random } from './random'
 import type { Scenery } from './scenery'
+import { bleedOut, isDead } from './health'
 import type { Firing } from './shot'
 import type { Strikes } from './strikes'
 import { passStick } from './stick'
@@ -321,8 +322,7 @@ export interface Battle {
    * (lib/game/battleResults.ts). */
   tally: ScoreboardTally
   /** Whether the stage is STILL — nothing in flight, nobody swimming for the
-   * shore — the gate a death waits behind before it plays out
-   * (lib/game/corpses.ts). */
+   * shore (lib/game/battle/waits.ts). For the specs. */
   stageStill(): boolean
   /** Tank controls: walk -1|0|1 (back/stop/forward), turn -1|0|1, and
    * whether a walk key is down at all (`Intent['walkKeys']`). */
@@ -524,12 +524,6 @@ export function createBattle(parts: BattleParts): Battle {
     if (openingDrop(core, delta)) return
     // The mission over: the tour of the survivors (mode 2).
     if (endingBeat(core, delta)) return
-    // Nobody left standing: the battle stops where it is rather than handing
-    // a turn to a squad that cannot take one (lib/game/game.ts). The ending
-    // above is what a battle normally reaches instead; this is what is left if
-    // a squad is emptied some way that never hands a turn over.
-    if (game.over) return
-
     // WATER, before any of the branches below: it is the tail of the exe's own
     // per-pig ground update and that runs in every mode, so a pig goes on
     // drowning through the beat at the top of a turn and through the beat after
@@ -539,7 +533,7 @@ export function createBattle(parts: BattleParts): Battle {
     drowning.update(delta, {
       acting: game.currentPig,
       walkAway: walkingAway(state),
-      aloft: state.loco.airborne !== null
+      aloft: (pig) => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.aloft(pig))
     })
     // …and past the line, the same: on every frame of every pig, in every mode
     // (lib/game/walkHome.ts).
@@ -614,6 +608,12 @@ export function createBattle(parts: BattleParts): Battle {
     if (walkAwayBeat(core, delta)) return
     if (hurtWatchBeat(core, delta)) return
     if (sargeBeat(core, delta)) return
+    // Nobody left standing: the battle stops where it is rather than handing
+    // a turn to a squad that cannot take one (lib/game/game.ts). Below the
+    // beats of the turn's end, which the last pigs die in and which hand the
+    // battle over to its ending; this is what is left if a squad is emptied
+    // some way that never hands a turn over.
+    if (game.over) return
     // A side missing its turn: the card, then the next side's handover.
     if (missedTurnBeat(core, delta)) return
     // A doused jetpack's pilot wading ashore: mode 13 with the turn kept.
@@ -735,8 +735,12 @@ export function createBattle(parts: BattleParts): Battle {
     cutTurnBeat() {
       if (state.walkAway === null) return
       state.walkAway = null
-      // The same handover the beat's own end runs, mission check and all: a spec
-      // that skips the beat must not skip the ending with it.
+      // The pass's deaths, all at once and unwatched (lib/game/reaction.ts)…
+      for (const pig of core.everyone()) {
+        if (!pig.gone && (isDead(pig) || bleedOut(pig, emit))) core.corpses.mark(pig)
+      }
+      // …and the same handover the beat's own end runs, mission check and all: a
+      // spec that skips the beat must not skip the ending with it.
       handOver(core)
     },
     leaveMission() {

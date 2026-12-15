@@ -52,6 +52,7 @@ import {
 import { GAUGE_FULL } from '../src/lib/game/gauge'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { BattleEvent } from '../src/lib/game/events'
+import { die } from '../src/lib/game/health'
 import { HAND_BONE } from '../src/lib/game/pose'
 import type { Point } from '../src/lib/game/pose'
 import { terrain } from './fixture'
@@ -215,7 +216,7 @@ test.describe('the snap — 0x497B40', () => {
     // skip states 8 (removed) and 1, not 6 (dead).
     const pigs = field({ x: 900, z: 0 }, { x: 0, z: 400 }, { x: 100, z: 0 })
     pigs[2].gone = true
-    pigs[1].health = 0
+    die(pigs[1])
     const snapped = snapTarget({ x: 0, y: 0, z: 0 }, pigs, [])
     expect(snapped.pig).toBe(pigs[1])
   })

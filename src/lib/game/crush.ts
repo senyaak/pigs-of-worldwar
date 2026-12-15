@@ -25,7 +25,7 @@
 
 import type { Emit } from './events'
 import type { Pig } from './game'
-import { isDead } from './health'
+import { die, isDead } from './health'
 import { crushed } from './wedge'
 import type { WedgeCount } from './wedge'
 
@@ -34,7 +34,7 @@ export function crushWedged(pig: Pig, state: WedgeCount, emit: Emit): void {
   // A dead pig is not crushed again: the exe's update skips state 6 before it
   // reaches the clock (0x46d767).
   if (!crushed(state) || isDead(pig)) return
-  pig.health = 0
+  die(pig)
   emit({ kind: 'crushed', pig: pig.id, at: { ...pig.position } })
   emit({ kind: 'killed', pig: pig.id, crushed: true })
 }

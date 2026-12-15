@@ -147,7 +147,7 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
   fling(core, pig, { vx: 0, vy: 0, vz: 0 }, false, false, pig.position)
   bus.emit({ kind: 'pilotDoused', pig: pig.id })
   const step = (): boolean => {
-    drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(state), aloft: state.loco.airborne !== null })
+    drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(state), aloft: () => state.loco.airborne !== null })
     chargeLanding(pig, state.loco, false, bus.emit)
     return wadeBeat(core, STEP_SECONDS)
   }
@@ -243,7 +243,7 @@ test('#519 R1 handed back in the water, the pilot takes the water\'s bite twice'
   expect(core.state.wade).toBeNull()
   const soaked = core.drowning.soaked(pig)
   const before = heard.length
-  core.drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(core.state), aloft: false })
+  core.drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(core.state), aloft: () => false })
   const bites = heard.slice(before).filter((event) => event.kind === 'hurt')
   expect(bites).toHaveLength(1)
   // exe: water/notes.md, 0x470101..0x47011C — the bite again, the same
@@ -290,7 +290,7 @@ test('#519 R1 if the clock ran out before the pilot came down, it swims ashore b
   let k = 0
   let landed = false
   for (; k < 6000 && !done; k++) {
-    core.drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(core.state), aloft: core.state.loco.airborne !== null })
+    core.drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(core.state), aloft: () => core.state.loco.airborne !== null })
     done = walk.update(STEP_SECONDS, core.state.loco.airborne !== null)
     flyOn(core, STEP_SECONDS)
     if (!landed && core.state.loco.airborne === null) {
@@ -323,7 +323,7 @@ test('#519 R1 …and with no dry tile in reach it drowns where it fell', { tag: 
   const walk = core.state.walkAway
   if (walk === null) throw new Error('no walk')
   for (let k = 0; k < 6000 && !isDead(pig); k++) {
-    core.drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(core.state), aloft: core.state.loco.airborne !== null })
+    core.drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(core.state), aloft: () => core.state.loco.airborne !== null })
     walk.update(STEP_SECONDS, core.state.loco.airborne !== null)
     flyOn(core, STEP_SECONDS)
   }
@@ -459,7 +459,7 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
   // In the engine's order: the battle's frame, then the jetpack's
   // (lib/game/engine.ts).
   const step = (): boolean => {
-    drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(state), aloft: state.loco.airborne !== null })
+    drowning.update(STEP_SECONDS, { acting: pig, walkAway: walkingAway(state), aloft: () => state.loco.airborne !== null })
     chargeLanding(pig, state.loco, false, bus.emit)
     // The wade, and once the pilot is handed back the battle's own clock.
     const had = wadeBeat(battle, STEP_SECONDS) || clockBeat(battle, STEP_SECONDS)

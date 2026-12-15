@@ -28,6 +28,7 @@ import { buildQuery, createEngine, STEP_SECONDS } from '../../src/lib/game/engin
 import { createBus } from '../../src/lib/game/events'
 import type { BattleEvent } from '../../src/lib/game/events'
 import { bodyExtent } from '../../src/lib/game/body'
+import { die } from '../../src/lib/game/health'
 import { tileCentre } from '../../src/lib/game/scriptDrop'
 import { skillFromCrate } from '../../src/lib/game/skills'
 
@@ -89,7 +90,7 @@ test("killing a pig from one of SUPLINE's CO_ME markers drops its crate at the c
   expect(made()).toEqual([])
 
   // The engine's own death (lib/game/poison.ts, lib/game/falling.ts raise it).
-  victim.health = 0
+  die(victim)
   bus.emit({ kind: 'killed', pig: victim.id })
   const landed = (): boolean => heard.some((one) => one.kind === 'crateLanded')
   /** Every frame from the make to the switch-on: whether it was held, hidden. */

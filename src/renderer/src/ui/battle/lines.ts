@@ -62,6 +62,10 @@ export const lensFor = (holding: number | null): 1 | null => {
  * and also a line an invented one stood in for. */
 export const MISSES_TURN = 167
 
+/** What a plate says in place of the heart and the number while its living pig
+ * is at nought or under (`scanner/name-plate.md`, 0x45A88E): gtext 0x10F. */
+export const AT_NOUGHT = 0x10f
+
 /**
  * **What a finished mission says, and it is the game's own card.** Play: "при
  * выигрыше не написано победа."

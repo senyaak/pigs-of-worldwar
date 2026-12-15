@@ -164,7 +164,6 @@ const field = (query: TerrainQuery, at: { x: number; z: number }): Death => {
       query,
       tumbling: () => false,
       still: () => {},
-      cleared: () => true,
       roll: () => 0,
       sideOf: () => 1,
       poisoned: () => false,
@@ -178,9 +177,9 @@ const field = (query: TerrainQuery, at: { x: number; z: number }): Death => {
   // The engine's own wiring of a death to the corpse list (lib/game/engine.ts).
   bus.on(
     handling({
-      killed: ({ pig, gibbed, crushed, woken, noShore }) => {
+      killed: ({ pig, gibbed, crushed, noShore }) => {
         const one = everyone().find((candidate) => candidate.id === pig)
-        if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true, noShore), woken === true)
+        if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true, noShore))
       }
     })
   )
