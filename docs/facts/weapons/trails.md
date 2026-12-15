@@ -101,8 +101,9 @@ Read in `weapons/fire/flame-trail.md` (senyaak/pigs-disasm#865): Init
   (0x48A607, 0x48A9A4).
 - Not kept: the setter's `[+0x1F]` byte of a type-0x1A puff, which the draw
   does not read (`effects/fire-rain-flame.md`), and the art of `ptp0`, entry
-  0 of `expltims.mad`, which both types draw (0x489D36..0x489D58) and the
-  notes have not looked at: the puffs are the trails' soft blob, until
+  0 of `expltims.mad`, which both types draw (0x489D36..0x489D58), dark
+  red through orange to near white (`effects/particle-sprite.md` § The puff
+  textures): the puffs are the trails' soft blob, until
   senyaak/pigs-of-worldwar#910 draws `ptp0` for them.
 
 ## When a trail is made

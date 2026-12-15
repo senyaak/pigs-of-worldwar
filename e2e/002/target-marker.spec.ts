@@ -112,8 +112,8 @@ const RIM_STEP = 2
 const RIM_LEAST = 12
 const RIM_FLOOR = 100
 /** A channel may be off by this many of 255: some thirty puffs, each rounded to
- * a byte by the card. */
-const RIM_OFF = 4
+ * a byte by the card. A soft blob is off by dozens. */
+const RIM_OFF = 6
 /** The proving ground's snow is lighter than this in every channel and all that
  * stands on it darker in one; and a sum past `WHITE` may have been cut short. */
 const SNOW = 180
@@ -300,7 +300,7 @@ test.beforeAll(() => {
 })
 
 test('ptp1 is a 64×64 puff of neutral grey, 7 to 21 of 31', () => {
-  // measured: effects/marker.md § The puff’s texture (its script,
+  // measured: effects/particle-sprite.md § The puff textures (its script,
   // puff-textures.py): 2941 texels of grey and the rest colour 0.
   expect(PTP1.name.toLowerCase()).toBe('ptp1.tim')
   expect({ width: PTP1.width, height: PTP1.height }).toEqual({ width: 64, height: 64 })

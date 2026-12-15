@@ -7,8 +7,8 @@
 // it, as the exe draws it — flags 0x5A (0x489D9D; `effects/fire-rain-flame.md`
 // § Particle type 0x1C) — so it brightens the picture and fades away rather
 // than going black. Its texture is the soft blob every effect sprite wears
-// (three/effects.ts, `buildPuffTexture`); the exe's `ptp0` is not looked at
-// (the note's § Still open). This file is the sprite pool and nothing else.
+// (three/effects.ts, `buildPuffTexture`), not the exe's `ptp0`
+// (senyaak/pigs-of-worldwar#910). This file is the sprite pool and nothing else.
 //
 // The particles' jitter and age steps roll the renderer's own `Math.random`, as
 // the trails do (three/trailArt.ts): drawing never shifts the

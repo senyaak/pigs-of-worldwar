@@ -177,8 +177,17 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   senyaak/pigs-of-worldwar#1125). A dead pig's boots are on the breakable
   list the snap reads since #591 (`lib/game/targets.ts`, `bootsTarget`), with
   no spec of the snap on them yet (#1125).
-- `[gap]` **The marker's puffs wear the remake's soft blob**, not
-  `expltims.mad`'s `ptp1`, which type 7 names (`effects/marker.md`; senyaak/pigs-of-worldwar#944).
+- `[exe]` **The marker's puffs wear `ptp1`**, entry 1 of `EXPLTIMS.MAD`, which
+  type 7 names (0x486D1A): `[measured]` 64×64, 2941 texels of one neutral grey
+  each, 7 to 21 of 31, the rest colour 0 and adding nothing
+  (`effects/particle-sprite.md` § The puff textures, its `puff-textures.py`).
+  One puff adds at most 8 to 25 of 255, but all two hundred lie over the middle
+  of the circle, so the middle of the marker is white until its last half second
+  or so and only the rim shows the faint tint (`effects/marker.md` § What the
+  player sees). How it is added is every such sprite's
+  ([../effects.md](../effects.md)); `e2e/002/target-marker.spec.ts` holds the rim
+  to the sprite, pixel by pixel. With `EXPLTIMS.MAD` unreadable there is no
+  marker, and the failure is reported.
 - `[exe]` **The skill menu cannot open while the view is up**: it opens in
   the ordinary input handler alone (0x4929E3..0x492A81), which the battle
   skips while the view's flag is up (0x4916DA → 0x495690, whose mode-9 arm

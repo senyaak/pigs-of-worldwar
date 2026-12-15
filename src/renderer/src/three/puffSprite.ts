@@ -6,9 +6,9 @@
 // - **Texel times colour, byte by byte.** The library's stage 0 is the default
 //   MODULATE of the texture and the vertex's colour, with no gamma anywhere
 //   (§ What it adds to the screen). three.js multiplies in linear light and
-//   encodes the product to sRGB, which for a colour as low as a marker puff's
-//   comes out up to 40 % darker. So both go in as bare numbers and the encoding
-//   is taken out of the shader.
+//   encodes the product to sRGB, which for colours as low as a marker puff's
+//   comes out well darker than the exe's. So both go in as bare numbers and the
+//   encoding is taken out of the shader.
 // - **ONE : ONE** (0x1000ECD3..0x1000ED0E): the alpha plays no part, and a
 //   transparent texel is colour 0 and adds nothing.
 // - **No fog.** Every corner is handed rhw 15.0 (0x1000F40F), so the device's
