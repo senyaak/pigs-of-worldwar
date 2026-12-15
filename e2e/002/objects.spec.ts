@@ -10,7 +10,7 @@
 // CAMP is the training ground, so it carries the tutorial's own furniture:
 // dummies to shoot, crates to collect, a bridge in three pieces.
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 import { expect, test } from '../app'
@@ -20,7 +20,7 @@ import { BOX_UNIT, POG_RECORD_SIZE, modelRotationY, parsePog } from '../../src/l
 import type { MapObject } from '../../src/lib/formats/pog'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { HEIGHT_SCALE, TerrainQuery } from '../../src/lib/game/terrain'
-import { ObstacleField, PIG_RADIUS, boxOf } from '../../src/lib/game/obstacles'
+import { ObstacleField, PIG_RADIUS, boxOf, isSolid } from '../../src/lib/game/obstacles'
 import { WALL_CLIMB } from '../../src/lib/game/locomotion'
 import { DUMMY_HEALTH, DUMMY_MODEL, targetsOf } from '../../src/lib/game/targets'
 import { BREAKABLE_COUNT, breakableHealth } from '../../src/lib/game/breakable'
@@ -76,6 +76,29 @@ test('CAMP.POG: the record layout, and z exactly as stored', () => {
   const markers = CAMP.filter((object) => object.name.endsWith('_ME'))
   expect(markers).toHaveLength(1)
   expect(markers[0].type).toBe(0)
+})
+
+test('every record one unit square on the shipped maps: which kinds, how many', () => {
+  // [measured] over the 61 POGs, every record whose box is no more than one
+  // BOX_UNIT in x and in z — docs/facts/map-records.md has the maps.
+  const maps = readdirSync(path.join(GAME_DIR, 'Maps')).filter((name) => /^[A-Z0-9_]+\.POG$/.test(name))
+  expect(maps).toHaveLength(61)
+  const solid = new Map<string, number>()
+  const bodiless = new Map<string, number>()
+  for (const map of maps) {
+    for (const one of parsePog(mapFile(map))) {
+      if (one.name.endsWith('_ME') || one.box.x > BOX_UNIT || one.box.z > BOX_UNIT) continue
+      const into = isSolid(one) ? solid : bodiless
+      into.set(one.name, (into.get(one.name) ?? 0) + 1)
+    }
+  }
+  // Bodies: the sweep walks every box (exe: movement/sweep.md, 0x406BB0).
+  expect(Object.fromEntries(solid)).toEqual({ BRW01PPP: 2, CHIM: 2, LAMP: 2, PIST: 2, S1W01PPP: 10, WIND2V: 10 })
+  // None: out of the physics from birth (exe: objects/breakable-box.md,
+  // 0x48D46B; objects/animals.md, 0x4387A2).
+  expect(Object.fromEntries(bodiless)).toEqual({
+    FISH: 292, FLOWERS: 125, FLOWERS2: 50, FLOWERS3: 3, GRASS: 413, GRASS1: 77, GRASS2: 79
+  })
 })
 
 test('every dummy CAMP carries is a target, and one point flattens it', () => {
