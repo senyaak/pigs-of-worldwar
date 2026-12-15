@@ -62,7 +62,7 @@ export interface HullWaterWorld {
   hulls: Pick<Hulls, 'standing'>
   /** Every mount still on the map, its ground contact among it
    * (lib/game/indoors.ts, `Indoors.all`). */
-  mounts: () => readonly Pick<Building, 'id' | 'onGround'>[]
+  mounts: () => readonly Pick<Building, 'id' | 'onGround' | 'flight'>[]
   /** Whether a point is water a hull sinks in: type 4 or 0xB under the water
    * bit, with `IsInWater` agreeing (lib/game/terrain.ts). */
   query: Pick<TerrainQuery, 'isWater'>
@@ -86,7 +86,9 @@ export function createHullWater(world: HullWaterWorld): HullWater {
     for (const one of world.hulls.standing()) {
       // Off the ground at its last gather, or touching another body there:
       // nothing (0x49C4B7). `standing` lists only hulls among the mounts.
-      if (!mounts.some((mount) => mount.id === one.hull.id && mount.onGround)) continue
+      // …and in the air it never gets here: the routine's one caller is the drive
+      // wrapper, run only with the body asleep (0x49A86D, 0x49DF16).
+      if (!mounts.some((mount) => mount.id === one.hull.id && mount.onGround && mount.flight === null)) continue
       if (!sinksInWater(one.hull.kind)) continue
       if (!world.query.isWater(one.at.x, one.at.z)) continue
       // A wreck takes nothing and raises nothing (0x49A1F8 returns before

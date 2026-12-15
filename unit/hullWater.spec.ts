@@ -164,6 +164,7 @@ const coreOf = (one: Rig, walk: number): BattleCore =>
     corpses: { playingOut: (): boolean => false },
     indoors: one.indoors,
     tumbles: { fling: () => {} },
+    walkHome: { walking: (): boolean => false },
     everyone: () => one.game.players.flatMap((player) => player.pigs),
     intent: { walk, turn: 0 },
     emit: () => {},
@@ -296,7 +297,7 @@ test.describe('R3 The turn waits: while a hull loses points to water, the turn i
   const beatEnds = (one: Rig, limit: number, lost: (frame: number) => void): number | null => {
     const state = createState(one.game, one.query, () => false)
     state.aftermath = beginAftermath({ x: 0, y: 0, z: 0 })
-    const real = { game: one.game, state, emit: () => {}, hullWater: one.water }
+    const real = { game: one.game, state, emit: () => {}, hullWater: one.water, indoors: one.indoors }
     const core = new Proxy(real, {
       get: (target, key) => (Reflect.has(target, key) ? Reflect.get(target, key) : inert)
     }) as unknown as BattleCore

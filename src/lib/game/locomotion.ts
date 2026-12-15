@@ -1193,6 +1193,27 @@ function fly(
   state.commit = true
 }
 
+/** How fast it goes forward, units a second: the wound's share of its walk, or
+ * the swim's own. */
+const forwardSpeed = (state: LocomotionState, swimming: boolean): number =>
+  swimming ? SWIM_SPEED : walkSpeed(state.walkGrant) * WOUND_SPEED[state.wounded]
+
+/**
+ * Where a step straight ahead would put it, whatever is in the way: the spot
+ * `TryMove`'s first sweep is made at (0x478E73), the one whose contacts are told
+ * to what it met (`objects/hull-wake.md` § When a pig in state 2 meets a hull).
+ */
+export function stepAhead(
+  state: LocomotionState,
+  query: TerrainQuery,
+  obstruction: Obstruction,
+  delta: number
+): { x: number; z: number } {
+  const swimming = !standing(state, obstruction) && query.isWater(state.x, state.z)
+  const dist = forwardSpeed(state, swimming) * delta
+  return { x: state.x + Math.sin(state.heading) * dist, z: state.z + Math.cos(state.heading) * dist }
+}
+
 /** Walking, swimming, jumping off — the kinematic, pinned-to-ground state. */
 function ground(
   state: LocomotionState,
@@ -1248,11 +1269,7 @@ function ground(
   // is 26 to 30 walking, and the water cap of 16 swallows both directions
   // whatever the grant. Forward alone carries the wound (`WOUND_SPEED` —
   // backwards and the swim are the exe's own exemptions).
-  const speed = swimming
-    ? SWIM_SPEED
-    : intent.walk < 0
-      ? walkBackSpeed(state.walkGrant)
-      : walkSpeed(state.walkGrant) * WOUND_SPEED[state.wounded]
+  const speed = intent.walk < 0 && !swimming ? walkBackSpeed(state.walkGrant) : forwardSpeed(state, swimming)
   const forwardX = Math.sin(state.heading)
   const forwardZ = Math.cos(state.heading)
 

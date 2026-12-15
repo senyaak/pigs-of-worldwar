@@ -109,6 +109,54 @@
   hull's own box and no crate
   (`e2e/002/hull-lean.spec.ts`, "every shipped hull on flat ground…").
 
+## Thrown by a pig walking home
+
+`[exe]` throughout, `objects/hull-wake.md`; `lib/game/battle/toss.ts` and
+`lib/game/hullFlight.ts`, pinned by `unit/hullToss.spec.ts` and, on a shipped map,
+`e2e/002/hull-toss.spec.ts`.
+
+- **A hull that touches a pig on its way home from past the edge**
+  ([map-limit.md](../map-limit.md)) **is tossed away from it**: 64 units a frame,
+  45 degrees up, along the bearing from the pig to the hull, whatever speed it had
+  (0x47751F). The pig is neither thrown nor hurt: the arm returns before the ram
+  (0x47740A, 0x477539). No other touch moves a ground hull, and no blast does
+  (0x40A2C4).
+- **Each touch costs the hull one point**, its "1" floating over it (0x47752F,
+  0x49A20E); with a point left or less it is wrecked (0x49A2D8). Nothing counts
+  the touches, so a pig that catches it up takes another, and a frame on which the
+  world step finds the pig as well as the hull's own gather costs two (0x416896,
+  0x49E86B).
+- **It is the touch that counts, not who moves**: driven, or settling after a
+  stop, the hull finds the pig (0x49D5FA → 0x49D679); parked, the pig's own step
+  finds the hull, before the step's answer is read (0x46B753).
+- **The flight**: a frame is a drag of 1/128, the move, then 10 of gravity. A
+  set-down hull's box is 96 in the ground, so its first step lifts it out: about
+  95 in one frame (0x40E875..0x40E8C2). On flat ground it comes down on the ninth
+  step, 392 out, and slides by the tile: 392 in all on types 4 and 11, about 480 on
+  type 0, 782 on type 8. Against a building it keeps 0.16 of its closing speed.
+  It turns one to twenty-five 4096ths a frame, rolled on its first airborne frame
+  and kept (0x49A87D..0x49A895).
+- **It rests** on the thirteenth step running that moves it 40 or less
+  (0x4154C4..0x4154D0), its box's bottom on the ground and not set down, about 95
+  higher than a parked one stands; a hull that was driven then settles onto the
+  ground, and a parked one stays up until it is driven (0x49D5DA..0x49D602).
+- **In the air the drive does nothing, it does not sink, and the landing costs
+  nothing** (0x49A86D → 0x49A873). Every wait for the stage to stop moving waits
+  for it (0x415420, `battle/waits.ts`).
+- **Past ±15871 on x or z it is put back where it was and wrecked**, and the
+  acting pig inside loses its turn (0x49A8C3..0x49A9BA, 0x49E1A2).
+- **It happens near the edge only**: a hull standing where its map put it is met
+  only where the ground at the line is water or a wall tile, which the pig walks on
+  over; one driven up to the edge, on any ground (`objects/hull-wake.md` § Where the
+  two can meet).
+- `[gap]` **Whether a pig's own step meets a hull already in the air** hangs on
+  which of the two shapes was built later (0x406F2F..0x406F3D), not read
+  (`objects/hull-wake.md` § Open). The remake always meets it, a point; if the exe
+  does not, the hull's two sweeps find the pig, two points a frame.
+- `[gap]` **Two bodies in the air**, the hull and a flying pig or another hull,
+  pass through each other: the two-body answer between them is not worked in the
+  notes.
+
 ## Not built yet
 
 - `[gap]` **A hull that touches a crate does not collect it.** The crate's

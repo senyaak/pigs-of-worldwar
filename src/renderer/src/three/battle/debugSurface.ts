@@ -6,6 +6,9 @@ import { originY } from '../../../../lib/game/body'
 import { hurtPig } from '../../../../lib/game/health'
 import { DROPLET, lobOf } from '../../../../lib/game/grenade'
 import { flingVelocity } from '../../../../lib/game/tumble'
+import { colliderBox } from '../../../../lib/game/hullCollider'
+import { setDownGround, setDownInPlace } from '../../../../lib/game/hullSetDown'
+import { cellsOf } from '../../../../lib/game/mapCells'
 import { AIM_UNITS } from '../../../../lib/game/aim'
 import { barrelOfRecord } from '../../../../lib/game/barrel'
 import { MODEL_SCALE } from '../../../../lib/game/scale'
@@ -84,6 +87,21 @@ export const exposeDebug = (core: SceneCore): void => {
       battle.fling(other, flingVelocity(speed, 0))
       battle.spin(other, spin)
       return from
+    },
+    standPig: (id, x, z) => {
+      const pig = game.players.flatMap((player) => player.pigs).find((one) => one.id === id)
+      if (!pig) throw new Error(`no pig ${id} to stand`)
+      pig.position = { x, y: query.height(x, z), z }
+    },
+    // Set down as the build sets a hull down (lib/game/engine.ts), its body in the
+    // collision world with it.
+    parkHull: (id, x, z, turn) => {
+      const hull = engine.indoors.all().find((one) => one.id === id)
+      if (!hull) throw new Error(`no hull ${id} to park`)
+      const everyone = game.players.flatMap((player) => player.pigs)
+      engine.indoors.driveTo(hull, { ...hull.box, x, z, turn }, everyone)
+      engine.indoors.driveTo(hull, setDownInPlace(hull, setDownGround(cellsOf(query))), everyone)
+      engine.obstacles.moveTo(id, colliderBox(hull))
     },
     // Dead with nobody's blow behind it, so the acting pig's turn is not spent
     // and its camera comes back: the one way to see the spot with the body gone

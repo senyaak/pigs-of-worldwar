@@ -107,6 +107,7 @@ import { createWalkHome } from './walkHome'
 import type { WalkHome } from './walkHome'
 import type { DamageNumbers } from './damage'
 import { createIndoors } from './indoors'
+import type { Indoors } from './indoors'
 import { createWrecks } from './wreck'
 import { createHulls } from './hullDamage'
 import { wreckHulls } from './hullWreck'
@@ -311,6 +312,8 @@ export interface Engine {
   readonly query: TerrainQuery
   readonly scenery: Scenery
   readonly obstacles: ObstacleField
+  /** The buildings and the vehicles, and who is inside them (lib/game/indoors.ts). */
+  readonly indoors: Indoors
   readonly anim: Anim
   /** The pose the rules measured this frame — bone turns and all, for whoever
    * is drawing (lib/game/bonePose.ts). */
@@ -1163,6 +1166,7 @@ export function createEngine(parts: EngineParts): Engine {
     strikeCamera,
     blastCamera,
     hullWater,
+    hulls: buildings.hulls,
     jetpack,
     guided,
     homing,
@@ -1470,6 +1474,7 @@ export function createEngine(parts: EngineParts): Engine {
     query,
     scenery,
     obstacles,
+    indoors,
     anim,
     pose: bones,
     targets,
