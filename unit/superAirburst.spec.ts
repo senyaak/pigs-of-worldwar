@@ -156,7 +156,7 @@ function fireSuper(): {
   pig.holding = SUPER
   attack.press()
   attack.hold(true)
-  expect(attack.begin(pig, SUPER)).toBe('used')
+  expect(attack.begin(pig, SUPER)).toBe('charging')
   // Held the whole way: the gauge tops out and throws by itself.
   let settled = false
   for (let i = 0; i < 2400 && !settled; i++) {

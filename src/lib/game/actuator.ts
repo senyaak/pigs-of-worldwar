@@ -91,7 +91,8 @@ export interface Rig {
   /** The analogue aim byte for one frame: `ChangeAimAngle` by exactly
    * `units`, under the same clamps (lib/game/sights.ts, `nudge`). */
   aimBy(units: number): void
-  /** The fire button — `Battle.setFiring`, airborne guard included. */
+  /** The fire button — `Battle.setFiring`, the same press and the same gate
+   * (lib/game/battle/firing.ts). */
   fire(held: boolean, pressed: boolean): void
   /** The skill menu's write: what the pig holds. */
   hold(skill: number | null): void

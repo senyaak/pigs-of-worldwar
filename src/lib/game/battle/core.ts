@@ -24,7 +24,6 @@ import { createGruntBrain } from '../grunt'
 import { createHomingAim } from '../homingAim'
 import { TargetPress } from '../targeting'
 import type { HomingAim } from '../homingAim'
-import { mayAct } from '../mayAct'
 import { mountArmed } from '../mounts'
 import { mountCentre } from '../mountCentre'
 import { walkSpeed } from '../movement'
@@ -51,9 +50,9 @@ import type { SkipLadder } from '../skipLadder'
 import { walkGrantFor } from '../walkGrant'
 import { outByDeath } from './bodies'
 import { askDoor } from './doors'
+import { pigMayAct } from './mayAct'
 import { createState } from './state'
 import type { BattleState } from './state'
-import { committed } from './waits'
 
 export interface BattleCore extends BattleParts {
   /** The bus's emitter (`BattleParts.bus`). */
@@ -280,28 +279,6 @@ export function createCore(parts: BattleParts): BattleCore {
     shot: (pig, skill) => emit({ kind: 'shot', pig: pig.id, skill })
   })
   /**
-   * The FIRE button's one write, shared by the player's verb (`setFiring`)
-   * and the machine's rig below so both take the same refusal.
-   *
-   * **NOTHING IS FIRED FROM THE AIR.** Play: "можно во время прыжка начать
-   * заряжать оружие — баг." `Pig::MayAct` refuses it outright — `[pig+0x2EC]`
-   * is the pig's own mode and 5 is being airborne, the same value
-   * `UpdateMovement` returns on so that a flying pig is neither walked nor
-   * turned (0x467a28, 0x46b205). The whole press is dropped rather than the
-   * hold alone, or a gauge already filling would loose on the way up.
-   */
-  const applyFiring = (held: boolean, pressed: boolean): void => {
-    if (state.loco.airborne !== null) {
-      attack.swallow()
-      attack.hold(false)
-      return
-    }
-    // The PRESS is what a gun and a blade answer to; the gauge wants the
-    // whole hold, and the frame it ends.
-    if (pressed) attack.press()
-    attack.hold(held)
-  }
-  /**
    * Whether a pig HERE would be IN the water — the tile's word, overruled by
    * a DECK it could stand on. The path grid already walks bridges
    * (lib/game/pathgrid.ts asks `standOn` before the water probes), and the
@@ -340,23 +317,9 @@ export function createCore(parts: BattleParts): BattleCore {
       return { heading, aim }
     },
     holding: () => game.currentPig.holding,
-    // `Pig::MayAct` as the computer's fire asks it (lib/game/mayAct.ts;
-    // `ai/fire.md` § 3, 0x448CF4): the draw on foot is the clip the hands
-    // started when the skill in hand changed (lib/game/battle/hands.ts).
-    // `core` is built below and only asked inside a step.
-    mayAct() {
-      const pig = game.currentPig
-      return mayAct({
-        holding: pig.holding,
-        airborne: state.loco.airborne !== null,
-        gettingUp: state.loco.getUp > 0,
-        packOn: jetpack.worn(pig),
-        drawing: state.readying > 0 && indoors.inside(pig) === null,
-        soaked: core.drowning.soaked(pig) > 0,
-        committed: committed(core),
-        charging: attack.charging()
-      })
-    },
+    // `Pig::MayAct` as the computer's fire asks it (`ai/fire.md` § 3,
+    // 0x448CF4). `core` is built below and only asked inside a step.
+    mayAct: () => pigMayAct(core),
     gauge: () => attack.gauge(game.currentPig.holding),
     intent(walk, turn) {
       intent.walk = walk
@@ -367,7 +330,7 @@ export function createCore(parts: BattleParts): BattleCore {
     },
     aimStep: sights.push,
     aimBy: sights.nudge,
-    fire: applyFiring,
+    fire: attack.button,
     hold(skill) {
       game.currentPig.holding = skill
       // The computer's request takes the skill in hand every time, the one

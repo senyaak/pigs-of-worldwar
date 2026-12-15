@@ -177,7 +177,7 @@ function fireOne(aim: number): {
   const gaugeBefore = attack.gauge(AIRBURST)
   attack.press()
   attack.hold(true)
-  expect(attack.begin(pig, AIRBURST)).toBe('used')
+  expect(attack.begin(pig, AIRBURST)).toBe('charging')
   const gaugeAtPress = attack.gauge(AIRBURST)
   expect(attack.charging()).toBe(true)
   // Held down the whole way: the gauge tops out and throws by itself, so

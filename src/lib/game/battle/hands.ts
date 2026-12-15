@@ -2,14 +2,15 @@
 // the disguise, the last resort, the gauge and the fuse, the weapon coming out
 // and the sights — all of it after the move, because it comes off the HAND bone.
 
-import { clipSeconds } from '../clips'
 import type { Pig } from '../game'
 import { switchedRow } from '../handRow'
+import { drawSeconds } from '../weaponDraw'
 import { weaponOf } from '../weapons'
 import type { Weapon } from '../weapons'
 import type { BattleCore } from './core'
+import { useWeapon } from './firing'
 import { readyBarrel } from './gun'
-import { committed } from './waits'
+import { pigMayAct } from './mayAct'
 
 /** The hands' frame; answers the weapon in hand. */
 export const advanceHands = (
@@ -50,7 +51,9 @@ export const advanceHands = (
 
   // The gauge and the fuse, after the pig has been placed for the same reason
   // a swing is: the muzzle comes off the HAND bone (lib/game/attack.ts).
-  attack.update(delta, acting, state.holding)
+  // A gauge let go is the weapon used.
+  const used = acting.holding
+  if (attack.update(delta, acting, state.holding)) useWeapon(core, acting, used)
   // …and the sequence is over when there is nothing left in the air. The
   // camera comes back off the bullet by TELEPORTING behind the pig rather
   // than flying home from wherever it ended up.
@@ -77,7 +80,7 @@ export const advanceHands = (
     // …and a building's barrel jumps to it, which keys the gun's motor
     // (lib/game/battle/gun.ts).
     readyBarrel(core, acting, was)
-    state.readying = weapon.readyClip > 0 ? clipSeconds(core.clips[weapon.readyClip]) : 0
+    state.readying = drawSeconds(acting.holding, core.clips)
     if (state.readying > 0) anim.playOnce(acting, weapon.readyClip)
   }
   state.readying = Math.max(0, state.readying - delta)
@@ -86,7 +89,7 @@ export const advanceHands = (
   // fired above left along the angle the player last saw (lib/game/sights.ts).
   sights.advance({
     holding: state.holding,
-    committed: committed(core),
+    mayAct: pigMayAct(core),
     firing: attack.firing() !== null,
     turning,
     barrel,

@@ -233,7 +233,7 @@ function fire(skill: number, detonateAfter: number | null = null): Shot {
   pig.holding = skill
   attack.press()
   attack.hold(true)
-  expect(attack.begin(pig, skill)).toBe('used')
+  expect(attack.begin(pig, skill)).toBe('charging')
   let settled = false
   let grounded: number | null = null
   for (let frame = 0; frame < 1200 && !settled; frame++) {
