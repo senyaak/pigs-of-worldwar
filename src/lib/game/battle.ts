@@ -29,7 +29,7 @@ import { endingBeat } from './battle/ending'
 import { tireEveryone } from './battle/exertion'
 import { fireButton, refuseCharge } from './battle/firing'
 import { pressTicks } from './pressView'
-import { airDrop, fling, motionOf, spin, still } from './battle/flight'
+import { airDrop, fling, motionOf, spin, still, wallAtTurnStart } from './battle/flight'
 import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
@@ -641,7 +641,9 @@ export function createBattle(parts: BattleParts): Battle {
     // above still runs the turn out.
     if (computerTurn()) machineStep(core, acting, delta)
 
-    // START OF TURN, then everybody not being driven is dressed.
+    // START OF TURN, then everybody not being driven is dressed: a pig in a wall
+    // is on its wedge count under the card too, and thrown out from under it.
+    if (wallAtTurnStart(core, delta)) return
     if (startingBeat(core, acting)) return
     dressBystanders(core, acting)
     // A charge the pig may no longer hold is lost, whichever beat has the
