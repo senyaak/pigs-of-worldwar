@@ -145,6 +145,12 @@ export interface DebugHooks {
   /** …and each puff of a gas cloud as last drawn: WORLD space, its authored
    * colour, age and drawn width (three/effects.ts). */
   gasPuffs(): { x: number; y: number; z: number; colour: [number, number, number]; age: number; width: number }[]
+  /** Lay the coloured puffs — a mad pig's steam and snort, a fart — out as they
+   * are, or as if none were up (three/colouredPuffArt.ts). */
+  paintColouredPuffs(live: boolean): void
+  /** Each of their particles as last drawn: WORLD space, with its authored
+   * colour, age and drawn width (three/colouredPuffArt.ts). */
+  colouredPuffs(): { x: number; y: number; z: number; colour: [number, number, number]; age: number; width: number }[]
   /** Lay the hooves' puffs out as they are, or as if none were up
    * (three/hoofPuffs.ts). */
   paintHoofPuffs(live: boolean): void

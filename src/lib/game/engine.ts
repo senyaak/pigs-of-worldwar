@@ -29,6 +29,7 @@ import type { AirDrops } from './airDrop'
 import { createAnim } from './anim'
 import type { Anim } from './anim'
 import { createFootsteps } from './footsteps'
+import { createColouredPuffs } from './colouredPuffs'
 import { createDoorRows } from './doorRows'
 import { createHeave } from './heave'
 import { createPanting } from './panting'
@@ -403,6 +404,9 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the smoke a hurt pig gives off, on the same stream: the exe rolls its
    * gate and its spot from its one `rand` (lib/game/hurtSmoke.ts). */
   const hurtSmoke = createHurtSmoke({ pigs, random }, bus.emit)
+  /** …and the coloured puffs a mad pig steams and any pig farts, their particles
+   * jittering off it too (lib/game/colouredPuffs.ts). */
+  const puffs = createColouredPuffs(random)
 
   // The engine hears its OWN announcements before anything is built that can
   // make one — a record the script is holding back is announced hidden while
@@ -502,6 +506,8 @@ export function createEngine(parts: EngineParts): Engine {
       // A gas canister's little cloud — thirty green blobs where it stands
       // (lib/game/gas.ts announces, lib/game/effects.ts is the picture).
       gasPuffed: ({ at, cloud }) => effects.gas(at, cloud),
+      // A mad pig's steam and snort, and any fart (lib/game/colouredPuffs.ts).
+      puffed: ({ puff, at, drift }) => puffs.lay(puff, at, drift),
       // The splash is drawn on the WATER LINE however deep it gets, because
       // effect 0x0E snaps its own y there (0x488c19).
       skimmed: ({ at }) => effects.splash(at),
@@ -550,7 +556,10 @@ export function createEngine(parts: EngineParts): Engine {
   )
   /** …and the doorway's clip 7: its snort, its heave and its coin-flip fart,
    * one row a frame (lib/game/doorRows.ts). */
-  const doorRows = createDoorRows({ pigs, anim, clips: world.clips, pose, cold: idleColdFor(world.map) }, bus.emit)
+  const doorRows = createDoorRows(
+    { pigs, anim, clips: world.clips, pose, cold: idleColdFor(world.map), random },
+    bus.emit
+  )
   /** …and the draw clip's event 45, the weapon out of the holster
    * (lib/game/weaponDraw.ts). */
   const weaponDraw = createWeaponDraw({ pigs, anim, clips: world.clips }, bus.emit)
@@ -638,7 +647,10 @@ export function createEngine(parts: EngineParts): Engine {
   const pockets = createPockets({ pigs, clips: world.clips, random }, bus.emit)
   /** …and HIDE: the disguise, the decoy and every way it is shed
    * (lib/game/hide.ts). */
-  const hides = createHide({ pigs, objects, clips: world.clips, claimId: () => scenery.claimId() }, bus.emit)
+  const hides = createHide(
+    { pigs, objects, clips: world.clips, claimId: () => scenery.claimId(), pose, random },
+    bus.emit
+  )
   /** The decoy's soak, for the bullets: the cover takes a round first and
    * hands back what broke through (lib/game/hide.ts `absorb`). */
   const soak = (pig: Pig, amount: number): number => hides.absorb(pig, amount)
@@ -1126,6 +1138,7 @@ export function createEngine(parts: EngineParts): Engine {
     riding: (pig) => indoors.inside(pig) !== null,
     tumbles,
     random,
+    pose,
     wear: (pig, clip) => anim.setClip(pig, clip),
     emit: bus.emit
   })
@@ -1248,6 +1261,8 @@ export function createEngine(parts: EngineParts): Engine {
     weaponDraw.update()
     numbers.update(STEP_SECONDS)
     effects.update(STEP_SECONDS)
+    // …and the puffs, after the runs and the clips that let them go.
+    puffs.update(STEP_SECONDS)
     shots.update(STEP_SECONDS)
     grenades.update(STEP_SECONDS)
     // …and the jetpack's pack and pilot, which the battle reads back next
@@ -1467,6 +1482,7 @@ export function createEngine(parts: EngineParts): Engine {
           roll: one.lean.roll
         })),
         effects: [...effects.all()],
+        puffs: [...puffs.all()],
         numbers: [...numbers.all()],
         marks: projectileMarks(grenades.all(), mines.laid(), mines.at())
       }

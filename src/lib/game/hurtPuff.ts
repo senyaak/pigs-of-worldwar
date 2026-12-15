@@ -18,6 +18,9 @@
 // emitter 0x4754F0 hands the constructor a yaw, and every particle the effect
 // lays carries it (`puffDrift` below).
 //
+// Effects 0x11, 0x12 and 0x24 are the same five particles tinted, under an update
+// arm of their own: lib/game/colouredPuffs.ts, which lays and steps them here.
+//
 // So FIVE particles on five frames in a row, from one spot. Each rises faster
 // and faster, jitters a little, swells from nothing and fades out over seven
 // frames; the effect goes when its last particle does (0x48A796..0x48A7C6).
@@ -32,9 +35,10 @@
 
 import { advanceMotes } from './motes'
 import { ANGLE_UNITS } from './targeting'
-import type { Mote, MoteKind } from './motes'
+import type { ExeHeight, Mote, MoteKind } from './motes'
 import type { Point } from './pose'
 import type { Random } from './random'
+import { fromExeY } from './terrain'
 
 /** Type 0x12, setter 0x486E9C (`effects/hurt-smoke.md`, the table under § What
  * effect 0x26 is): the `ptp1` puff, born at size 0 and growing 2, age step 15
@@ -96,12 +100,14 @@ export interface HurtPuff {
   /** What every particle it lays sets off with, a frame: `NO_DRIFT` for a
    * hurt pig's, `puffDrift` for a breath (lib/game/snoutBreath.ts). */
   drift: Point
+  /** The particle it lays. */
+  kind: MoteKind
   /** `[+0x9C]`, the effect's tick. */
   tick: number
   motes: Mote[]
 }
 
-const moteAt = (at: Point, drift: Point): Mote => ({
+const moteAt = ({ at, drift, kind }: Pick<HurtPuff, 'at' | 'drift' | 'kind'>): Mote => ({
   x: at.x,
   y: at.y,
   z: at.z,
@@ -109,23 +115,25 @@ const moteAt = (at: Point, drift: Point): Mote => ({
   dy: drift.y,
   dz: drift.z,
   age: 0,
-  kind: HURT_PUFF_MOTE
+  kind
 })
 
-/** The effect built at `at`: Init's one particle. */
-export const beginHurtPuff = (at: Point, drift: Point): HurtPuff => ({
+/** The effect built at `at`: Init's one particle, the grey one unless another is
+ * asked for (lib/game/colouredPuffs.ts). */
+export const beginHurtPuff = (at: Point, drift: Point, kind: MoteKind = HURT_PUFF_MOTE): HurtPuff => ({
   at: { ...at },
   drift: { ...drift },
+  kind,
   tick: 0,
-  motes: [moteAt(at, drift)]
+  motes: [moteAt({ at, drift, kind })]
 })
 
 /** One exe frame: the tick, the arm's particle while the tick is under five, then
- * every particle's step. */
-export function advanceHurtPuff(puff: HurtPuff, random: Random): void {
+ * every particle's step, its vertical carried over by `up` (lib/game/motes.ts). */
+export function advanceHurtPuff(puff: HurtPuff, random: Random, up: ExeHeight = fromExeY): void {
   puff.tick++
-  if (puff.tick < HURT_PUFF_TICKS) puff.motes.push(moteAt(puff.at, puff.drift))
-  puff.motes = advanceMotes(puff.motes, random)
+  if (puff.tick < HURT_PUFF_TICKS) puff.motes.push(moteAt(puff))
+  puff.motes = advanceMotes(puff.motes, random, up)
 }
 
 /** Whether it has gone: no particle left, and the arm laying no more. */

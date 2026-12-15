@@ -47,6 +47,7 @@ export const exposeDebug = (core: SceneCore): void => {
     root,
     effects,
     effectArt,
+    colouredPuffArt,
     hoofPuffArt,
     hurtSmokeArt,
     targetMarkerArt,
@@ -214,6 +215,12 @@ export const exposeDebug = (core: SceneCore): void => {
       }),
     gasPuffs: () =>
       effectArt.gas().map(({ at, colour, age, width }) => {
+        const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
+        return { x, y, z, colour, age, width }
+      }),
+    paintColouredPuffs: (live) => colouredPuffArt.draw(live ? state.now.puffs : []),
+    colouredPuffs: () =>
+      colouredPuffArt.drawn().map(({ at, colour, age, width }) => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
         return { x, y, z, colour, age, width }
       }),
