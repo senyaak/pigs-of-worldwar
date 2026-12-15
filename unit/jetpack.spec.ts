@@ -21,7 +21,7 @@ import {
   LET_GO_JUMP,
   LET_GO_SPEED,
   PACK_BLAST,
-  PACK_CORNER,
+  JETPACK_KIND,
   PACK_DAMAGE,
   PACK_FORCE,
   PilotPhase,
@@ -55,6 +55,7 @@ import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { DROP_HEIGHT } from '../src/lib/game/parachute'
 import { terrain } from './fixture'
+import { colliderRadius } from '../src/lib/game/projectileCollider'
 
 /** 45° in the aim's own units, the jetpack's floor (lib/game/aim.ts). */
 const AIM_45 = 512
@@ -425,13 +426,14 @@ test('R1 an ARMED pack bursts on the pig it touches, as on landing', { tag: '@no
   expect(blasts(events)).toHaveLength(1)
   const [blast] = blasts(events)
   // exe: 0x434F91 — the burst is the landing's: effect 0x52, where it met
-  // the pig — the pack's box (0x4322A2, its corner radius `PACK_CORNER`,
+  // the pig — the pack's box (0x4322A2, its corner radius
   // 0x4056E2) on the pig's (lib/game/bodyTouch.ts `pigBox`), measured in the
   // exe's space, where heights are doubled.
   expect(blast.effect).toBe(0x52)
-  expect(Math.abs(blast.at.x - on.x)).toBeLessThanOrEqual(PIG_RADIUS + PACK_CORNER)
-  expect(Math.abs(toExeY(blast.at.y - on.y))).toBeLessThanOrEqual(toExeY(PIG_RADIUS) + PACK_CORNER)
-  expect(Math.abs(blast.at.z - on.z)).toBeLessThanOrEqual(PIG_RADIUS + PACK_CORNER)
+  const CORNER = colliderRadius(JETPACK_KIND)
+  expect(Math.abs(blast.at.x - on.x)).toBeLessThanOrEqual(PIG_RADIUS + CORNER)
+  expect(Math.abs(toExeY(blast.at.y - on.y))).toBeLessThanOrEqual(toExeY(PIG_RADIUS) + CORNER)
+  expect(Math.abs(blast.at.z - on.z)).toBeLessThanOrEqual(PIG_RADIUS + CORNER)
   // exe: 0x434F2D, 0x434F4E — the pilot lifted 180 (90 here) off the burst
   // and thrown, exactly as on landing.
   expect(knocked).toEqual([pig])

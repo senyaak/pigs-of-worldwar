@@ -19,11 +19,15 @@
 import type { MapObject } from '../formats/pog'
 import type { Emit } from './events'
 import type { Building } from './indoors'
+import { hullBoxOf } from './hullBody'
+import { colliderPose } from './hullCollider'
 import { mountCentre } from './mountCentre'
+import type { Oriented } from './orientedBox'
 import type { Point } from './pose'
 import { DAMAGE_UNIT, projectileOf } from './projectile'
+import { exeBox } from './projectileBody'
 import { ownHealth } from './targets'
-import { vehicleHealth, vehicleKind } from './vehicles'
+import { HULL_SHAPES, vehicleHealth, vehicleKind } from './vehicles'
 
 /**
  * Whether a vehicle of this kind is a GROUND hull — AMLAUNCH, AM_TANK, BOAT,
@@ -117,6 +121,10 @@ export interface StandingHull {
   /** The hull's body, where it is drawn from (lib/game/mountCentre.ts): what
    * a blast is measured against and where its own goes off. */
   at: Point
+  /** …and its collider as a blast's sweep meets it, in the exe's space: its
+   * kind's box about that body, turned and leaned with it
+   * (lib/game/hullCollider.ts). */
+  box: Oriented
 }
 
 /** Every ground hull's health, and the two weapon paths into it. */
@@ -150,7 +158,7 @@ export function createHulls(parts: HullParts, emit: Emit): Hulls {
     for (const hull of all) {
       const mount = parts.mounts().find((one) => one.id === hull.id)
       if (mount === undefined) continue
-      out.push({ hull, at: mountCentre(mount) })
+      out.push({ hull, at: mountCentre(mount), box: exeBox(hullBoxOf(colliderPose(mount), HULL_SHAPES[hull.kind])) })
     }
     return out
   }

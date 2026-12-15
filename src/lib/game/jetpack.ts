@@ -64,7 +64,7 @@ import { SINK_FRAMES, SINK_STEP } from './waterSink'
 import { bodyMet } from './bodyTouch'
 import { UNTURNED, boxBodyOf, flightAxes } from './projectileBody'
 import type { BoxBody } from './projectileBody'
-import { boxCorner, lastMove, strike } from './blastSweep'
+import { lastMove, strike } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import type { Bodies } from './bodyTouch'
 import { LOB_STEP } from './lobs'
@@ -110,12 +110,6 @@ export const LAUNCH_CLEARANCE = fromExeY(0x100)
 /** The box the pack holds its own x and z inside (0x436412..0x436498): the
  * walk's own line, 0x3000. */
 export const RIDE_LIMIT = WORLD_LIMIT
-
-/** The pack's collider: the box resized to 64 × 128 × 64 by the kind switch's
- * arm for kind 47 (0x4322A2, `(0, 0x40, 0x80, 0x40)`; `weapons/projectile-contacts.md`
- * § The projectile's body), whose corner radius, √6144 ≈ 78.4, is how far
- * past a blast's radius its sweep still finds the pack (lib/game/blastSweep.ts). */
-export const PACK_CORNER = boxCorner(0x40, 0x80, 0x40)
 
 /**
  * The pack's BODY at `at`, having moved by `move` this frame: that box, its
@@ -631,7 +625,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
       // The push lands whatever the state (`strike`), and the effect arm sets
       // state 6 in any state but 6, for kind 47 alone (0x4383E6..0x4383F6 →
       // 0x43845C).
-      if (strike(sweep, pack, PACK_CORNER, world.sight)) pack.struck = true
+      if (strike(sweep, pack, packBody(pack, { x: pack.vx, y: pack.vy, z: pack.vz }), world.sight)) pack.struck = true
     },
     steer(input) {
       if (canopy !== null) canopy.input = input

@@ -11,7 +11,7 @@
 // - **Damage at the core**: row +0x0C over 128, whole inside 512 units of the burst
 //   (weapons/fire/damage.md, 0x48CC33). The dummy stands where the thing goes off, so
 //   the row's figure is what it pays.
-// - **Reach**: a dummy just inside the remake's rim and one just outside it.
+// - **Reach**: a dummy just inside the sweep's edge and one just outside it.
 // - **The throw of the dummy**: row +0x08 over a pig's mass of 30
 //   (weapons/fire/phantom-sweep.md, 0x40A500), falling off from the burst itself as
 //   1 − 3d/4R over the row's radius (weapons/fire/blast-push-projectile.md,
@@ -88,6 +88,14 @@ const STOUT = 1000
  * 0x40A726..0x40A7D5: M = F − 3·F·d / 4R, R the row's +0x04. */
 const throwAt = (force: number, radius: number, d: number): number =>
   (force / 30) * (1 - (3 * d) / (4 * radius))
+
+/** The whole points a blast of `points` and `radius` takes off a pig whose centre is `d`
+ * from the burst: whole inside 512, then down to a quarter at 512 and the divisor, the
+ * row's radius + 195.96 − 512 cut to a whole number, and cut. The height in `d` is the
+ * remake's own, not the exe's doubled one: #1236.
+ * exe: weapons/fire/blast-range-and-rim.md, 0x466F19, 0x4056E2, 0x48CC4F, 0x477C4A. */
+const pointsAt = (points: number, radius: number, d: number): number =>
+  Math.floor(points * (1 - (0.75 * Math.max(0, Math.floor(d) - 512)) / Math.floor(radius + 195.96 - 512)))
 
 /** One throw of a dummy as the bus says it: its climb and its run, in exe units a
  * frame. */
@@ -343,6 +351,26 @@ async function atTheCore(
   return reportOn(bench, target)
 }
 
+/** One dummy at each of two spots off the first burst, across the ground. */
+async function offTheBurst(
+  skill: Skill,
+  flight: Flight,
+  spots: readonly [{ x: number; z: number }, { x: number; z: number }]
+): Promise<[Struck, Struck]> {
+  const bench = await openBench()
+  const [one, other] = bench.dummies
+  clearTheStrip(bench, [one, other])
+  const { at } = flight.bursts[0]
+  standAt(bench, one, at.x + spots[0].x, at.z + spots[0].z)
+  standAt(bench, other, at.x + spots[1].x, at.z + spots[1].z)
+  one.health = STOUT
+  other.health = STOUT
+  takeUp(bench, skill, true)
+  throwIt(bench, gaugeFor(skill))
+  stepUntil(bench, () => blastsHeard(bench).length > 0, `skill ${skill} goes off`)
+  return [reportOn(bench, one), reportOn(bench, other)]
+}
+
 /** One dummy a unit inside this rim, and one a unit outside it, at the first burst. */
 async function atTheRim(
   skill: Skill,
@@ -397,19 +425,38 @@ test('19 GRENADE: 300 a frame, a 153-frame fuse, 30 points at the core', async (
   expectThrow(core.throws[0], core.from[0], 2600, 1024)
   expect(core.throws[0].up / 2).toBeLessThan(2600 / 30 - 5)
 
-  const { inside, outside } = await atTheRim(GRENADE, flight, 1109)
-  // exe: weapons/fire/blast-range-and-rim.md, 0x466F19, 0x4056E2, 0x48CC4F: a pig's
-  // term is 195.96, so the divisor is 707; 0x477C4A: the points are cut, 11.04 to 11.
-  expect(inside.damage).toEqual([11])
+  const { inside, outside } = await atTheRim(GRENADE, flight, 1104)
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F (`pointsAt`).
+  expect(inside.damage).toEqual([pointsAt(30, 1024, inside.from[0].d)])
+  expect(inside.damage[0]).toBeGreaterThan(0)
   // exe: weapons/fire/phantom-sweep.md, 0x40A500: the same falloff from the burst,
   // about 16.3 at this distance, where the whole force would be 86.7.
   expect(inside.throws).toHaveLength(1)
   expectThrow(inside.throws[0], inside.from[0], 2600, 1024)
   expect(inside.throws[0].up / 2).toBeLessThan(20)
-  // The remake's rim, the row's radius and 85 past it: the exe's is a square of the
-  // radius and 80, #677.
+  // exe: movement/box-sphere.md, 0x404200: the sweep's square, the row's radius and the
+  // pig's 80 past it.
   expect(outside.damage).toEqual([])
   expect(outside.throws).toEqual([])
+})
+
+test('#677 19 GRENADE: a pig at the corner of the square is hurt and thrown, one as far off along an axis is not', async () => {
+  const flight = await flightOf(GRENADE)
+  // exe: movement/box-sphere.md § What the player sees, 0x404200: inside the square of
+  // 1104 both ways, though 1343 off; along an axis 1343 is past it.
+  const [corner, along] = await offTheBurst(GRENADE, flight, [
+    { x: -950, z: -950 },
+    { x: Math.hypot(950, 950), z: 0 }
+  ])
+  expect(corner.throws).toHaveLength(1)
+  expect(corner.from[0].flat).toBeGreaterThan(1340)
+  expect(corner.damage).toEqual([pointsAt(30, 1024, corner.from[0].d)])
+  expect(corner.damage[0]).toBeGreaterThan(0)
+  // exe: weapons/fire/blast-push-projectile.md, 0x40A726..0x40A7D5: 1 − 3d/4R is below
+  // nothing past 4R/3, 1365, and this one is short of it.
+  expectThrow(corner.throws[0], corner.from[0], 2600, 1024)
+  expect(along.damage).toEqual([])
+  expect(along.throws).toEqual([])
 })
 
 test('20 CLUSTER GRENADE: the grenade, then five bomblets of 15 points at 250 a frame', async () => {
@@ -466,9 +513,9 @@ test('20 CLUSTER GRENADE: the grenade, then five bomblets of 15 points at 250 a 
     })
   }
 
-  const { inside, outside } = await atTheRim(CLUSTER_GRENADE, flight, 1109)
-  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F, 0x477C4A: as 19, 11.
-  expect(inside.damage).toEqual([11])
+  const { inside, outside } = await atTheRim(CLUSTER_GRENADE, flight, 1104)
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: as 19.
+  expect(inside.damage).toEqual([pointsAt(30, 1024, inside.from[0].d)])
   expect(outside.damage).toEqual([])
 })
 
@@ -492,7 +539,7 @@ test('21 HIGH EXPLOSIVE: 300 a frame, 60 points at the core over a 1536 field', 
   expect(core.throws).toHaveLength(1)
   expectThrow(core.throws[0], core.from[0], 3900, 1536)
 
-  const { inside, outside } = await atTheRim(HIGH_EXPLOSIVE, flight, 1621)
+  const { inside, outside } = await atTheRim(HIGH_EXPLOSIVE, flight, 1616)
   // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: 1536 + 195.96 - 512 is 1219, cut;
   // 0x477C4A: 19.10 here, cut to 19.
   expect(inside.damage).toEqual([19])
@@ -520,7 +567,7 @@ test('22 ROLLER: 300 a frame, 40 points at the core over a 1024 field', async ()
   expect(core.throws).toHaveLength(1)
   expectThrow(core.throws[0], core.from[0], 2600, 1024)
 
-  const { inside, outside } = await atTheRim(ROLLER, flight, 1109)
+  const { inside, outside } = await atTheRim(ROLLER, flight, 1104)
   // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: 707, as 19; 0x477C4A: 14.71 here,
   // cut to 14.
   expect(inside.damage).toEqual([14])
@@ -554,11 +601,11 @@ test('26 POISON: 300 a frame, a stream of clouds, 15 flat once a throw and the b
   // exe: weapons/gas.md, 0x4C2030: force 0, and the phantom's flags let it push nobody.
   expect(core.throws).toEqual([])
 
-  const { inside, outside } = await atTheRim(POISON, flight, 597)
+  const { inside, outside } = await atTheRim(POISON, flight, 592)
   // exe: weapons/gas.md, 0x477B25: flat, whatever the distance: the falloff is the gate.
   expect(inside.damage).toEqual([15])
   expect(inside.poisoned).toBe(true)
-  // The remake's rim; the sweep's edge as in 19: the fine test is not read.
+  // exe: movement/box-sphere.md, 0x404200: the sweep's edge, as in 19.
   expect(outside.damage).toEqual([])
   expect(outside.poisoned).toBe(false)
 })
@@ -586,9 +633,9 @@ test('27 SUPER GRENADE: 300 a frame, 30 points at the core over a 1024 field', a
   expect(core.throws).toHaveLength(11)
   expectThrow(core.throws[0], core.from[0], 2600, 1024)
 
-  const { inside, outside } = await atTheRim(SUPER_GRENADE, flight, 1109)
-  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F, 0x477C4A: as 19, 11.
-  expect(inside.damage).toEqual([11])
+  const { inside, outside } = await atTheRim(SUPER_GRENADE, flight, 1104)
+  // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: as 19.
+  expect(inside.damage).toEqual([pointsAt(30, 1024, inside.from[0].d)])
   expect(outside.damage).toEqual([])
   expect(outside.throws).toEqual([])
 })
@@ -636,7 +683,7 @@ test('28 MORTAR: no gauge, 45° at its floor, 50 points at the core, then three 
     expectThrow(core.throws[1], core.from[1], 1300, 1024)
   }
 
-  const { inside, outside } = await atTheRim(MORTAR, flight, 2133)
+  const { inside, outside } = await atTheRim(MORTAR, flight, 2128)
   // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: 2048 + 195.96 - 512 is 1731, cut;
   // 0x477C4A: 14.91 here, cut to 14.
   expect(inside.damage).toEqual([14])
@@ -713,7 +760,7 @@ test('29 BAZOOKA: 500 a frame, no fuse, 40 points at the core over a 2048 field'
   expect(core.throws).toHaveLength(1)
   expectThrow(core.throws[0], core.from[0], 3900, 2048)
 
-  const { inside, outside } = await atTheRim(BAZOOKA, flight, 2133)
+  const { inside, outside } = await atTheRim(BAZOOKA, flight, 2128)
   // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: 1731, as 28; 0x477C4A: 11.93
   // here, cut to 11.
   expect(inside.damage).toEqual([11])
@@ -750,7 +797,7 @@ test('33 MEDICINE BALL: 300 a frame, a 152-frame fuse, 40 points put back and no
   expect(nearlyWhole.healed).toEqual([5])
   expect(nearlyWhole.health).toBe(ceiling)
 
-  const { inside, outside } = await atTheRim(MEDICINE_BALL, flight, 2133, 1)
+  const { inside, outside } = await atTheRim(MEDICINE_BALL, flight, 2128, 1)
   // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F: 1731, as 28; weapons/medic.md,
   // 0x4778C6: the falloff, cut to whole points at 0x47790A: 11.93 here, 11.
   expect(inside.healed).toEqual([11])

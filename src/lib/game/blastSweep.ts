@@ -31,14 +31,15 @@
 //
 // Pure, game space (Y-down), like the rest of lib/game — but the exe measures
 // body − burst in its own space, where heights are doubled, against a radius
-// and a corner radius that are its own numbers; so the height difference goes
+// that is its own number; so the height difference goes
 // through `toExeY` (lib/game/terrain.ts, docs/facts/space-and-scale.md) for
 // the distance and the bearing, as lib/game/targetPick.ts and
 // lib/game/aimError.ts do.
 
+import { catches } from './blastCatch'
 import type { Point } from './pose'
+import type { ProjectileBody } from './projectileBody'
 import { isNullPoint, projectileCollider } from './projectileCollider'
-import type { Collider } from './projectileCollider'
 import { hidden } from './blastSight'
 import { blastPush } from './blastPush'
 import type { Own, SightSphere, SightWorld } from './blastSight'
@@ -76,18 +77,6 @@ export const pushes = (effect: number): boolean => sweeps(effect) && !(effect >=
  * `weapons/fire/blast-push-projectile.md` § The mass). */
 export const PROJECTILE_MASS = 30
 
-/** The corner radius of a box collider of these SIZES — each halved into a
- * half-extent (0x405650 at 0x4AA990) and `sqrt(a² + b² + c²)` written to the
- * shape's `[+0xC]` (0x4056E2, `movement/collision-box.md`). It is what the
- * sweep's candidate builder adds to the blast's radius. */
-export const boxCorner = (x: number, y: number, z: number): number => Math.hypot(x / 2, y / 2, z / 2)
-
-/** The corner radius `[shape+0xC]` of a projectile's collider: a sphere's own
- * radius (0x4AAA95..0x4AAAC1), a box's `boxCorner`
- * (`weapons/fire/collider-by-kind.md` § What MakeCollider writes). */
-export const colliderCorner = (collider: Collider): number =>
-  'sphere' in collider ? collider.sphere : boxCorner(...collider.box)
-
 /**
  * The kinds no blast's sweep ever reaches: the constructor sets bit 1 of the
  * body's `[+0x44]` for these alone (the compares 0x4322D3..0x432302, the OR at
@@ -121,12 +110,11 @@ export function sightSphere(kind: ProjectileKind, centre: Point, key: SightSpher
 }
 
 /**
- * The sweep over a projectile of `kind` whose body is centred at `centre` and
+ * The sweep over a projectile of `kind` whose collider is `body`, centred at `centre`, and
  * whose own handler does NOT set it off — the 15 ROCKET, the grenades, every
  * kind but the jetpack's pack and the two missiles (`strike` is theirs): the
  * push it adds to the velocity, a distance a frame, or null when the sweep
- * does not reach it, blast-proof (`BLAST_PROOF`) or out of reach (`reaches`,
- * with its kind's own collider) — or reaches it with no push: a gas or
+ * does not reach it, blast-proof (`BLAST_PROOF`) or not caught (`reaches`) — or reaches it with no push: a gas or
  * healing cloud's phantom neither wakes nor pushes (`pushes`,
  * 0x40A2FA..0x40A30E), so a shell lying still stays still — or hides it from
  * the burst behind what `sight` holds (`hidden`, 0x40A272), its own ball
@@ -138,41 +126,31 @@ export function sightSphere(kind: ProjectileKind, centre: Point, key: SightSpher
 export function shove(
   sweep: Sweep,
   kind: ProjectileKind,
+  body: ProjectileBody,
   centre: Point,
   sight?: SightWorld,
   own?: Own
 ): Velocity | null {
   if (BLAST_PROOF.has(kind) || !pushes(sweep.effect)) return null
-  if (!reaches(sweep, centre, colliderCorner(projectileCollider(kind)))) return null
+  if (!reaches(sweep, body)) return null
   if (sight !== undefined && hidden(sweep, centre, sight, own)) return null
   return sweepPush(sweep, centre)
 }
 
-/** Body − burst as the exe takes it, in its own space: the candidate test
- * (0x406985..0x406A2D) and the force builder (0x40A539..0x40A5BB) both
- * subtract the two centres there, so the height difference is doubled back
- * (`toExeY`); across is the same in both spaces. */
+/** Body − burst as the exe takes it, in its own space: the force builder
+ * (0x40A539..0x40A5BB) subtracts the two centres there, so the height
+ * difference is doubled back (`toExeY`); across is the same in both spaces. */
 const fromBurst = (sweep: Sweep, body: Point): Point => ({
   x: body.x - sweep.at.x,
   y: toExeY(body.y - sweep.at.y),
   z: body.z - sweep.at.z
 })
 
-/**
- * Whether the sweep reaches a body centred at `body` whose shape's corner
- * radius is `corner`: an effect that sweeps, and the two centres no farther
- * apart, in the exe's space (`fromBurst`), than the blast's radius and the
- * corner radius together — the candidate builder's reach, `[col+0xC]` plus
- * the phantom's own `[+0xC]` (0x406940..0x406A2D, `movement/sweep.md` § The
- * candidates). The pair test that follows (the box against the sphere,
- * 0x404200) narrows that by at most the box's own size at the rim; its face
- * routine 0x405C80 is unread (`movement/collision-box.md` § Open), so the
- * reach stops here.
- */
-export const reaches = (sweep: Sweep, body: Point, corner: number): boolean => {
-  const off = fromBurst(sweep, body)
-  return sweeps(sweep.effect) && Math.hypot(off.x, off.y, off.z) <= sweep.radius + corner
-}
+/** Whether the sweep reaches a projectile's `body` (the exe's space,
+ * lib/game/projectileBody.ts): an effect that sweeps, and the pair test of its
+ * sphere against that collider, the one test of distance there is (`catches`,
+ * lib/game/blastCatch.ts). */
+export const reaches = (sweep: Sweep, body: ProjectileBody): boolean => sweeps(sweep.effect) && catches(sweep, body)
 
 /**
  * The push the sweep ADDS to a projectile's velocity, a distance a frame
@@ -188,7 +166,7 @@ export function sweepPush(sweep: Sweep, body: Point): Velocity {
 
 /**
  * The sweep over one projectile that its handler SETS OFF — the jetpack's
- * pack, the guided and the homing missile: true when it reaches it
+ * pack, the guided and the homing missile, `body` its collider where it is: true when it reaches it
  * (`reaches`) and it is not hidden from the burst behind what `sight` holds
  * (`hidden`, 0x40A272: no contact and no push), and then its push is already
  * on its velocity. The push lands
@@ -196,8 +174,8 @@ export function sweepPush(sweep: Sweep, body: Point): Velocity {
  * handler's; the handler's state 6 comes with the next frame's pump
  * (`weapons/projectile-contacts.md` § Meeting a blast).
  */
-export function strike(sweep: Sweep, one: Flying, corner: number, sight?: SightWorld): boolean {
-  if (!reaches(sweep, one, corner)) return false
+export function strike(sweep: Sweep, one: Flying, body: ProjectileBody, sight?: SightWorld): boolean {
+  if (!reaches(sweep, body)) return false
   if (sight !== undefined && hidden(sweep, one, sight)) return false
   const push = sweepPush(sweep, one)
   one.vx += push.vx

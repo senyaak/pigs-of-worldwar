@@ -10,8 +10,8 @@
 // damage past the falloff's zero, 0x48CBA0): the distance cut to a whole number
 // (0x48CC2A), 512 off it, the divisor the row's radius + 195.96 − 512 cut
 // (0x48CC4F), three quarters of the core lost over it (0x48CC5D), and what is
-// left cut to whole points (0x477C3C..0x477C4D). Where it stops, the row's radius
-// and the pig's 85 past it, is the remake's own edge: the exe's square is #677.
+// left cut to whole points (0x477C3C..0x477C4D). Where it stops is the sweep's square
+// (unit/blastCatch.spec.ts): the row's radius and 80 along x and along z.
 
 import { test, expect } from '@playwright/test'
 
@@ -22,7 +22,7 @@ import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
 import { createBus } from '../src/lib/game/events'
 
-const pigAt = (x: number, id: number): Pig =>
+const pigAt = (x: number, z: number, id: number): Pig =>
   ({
     id,
     name: `P${id}`,
@@ -30,7 +30,7 @@ const pigAt = (x: number, id: number): Pig =>
     health: 1000,
     carrying: [],
     holding: null,
-    position: { x, y: 0, z: 0 },
+    position: { x, y: 0, z },
     body: NO_BODY,
     heading: 0,
     pigClass: 0,
@@ -39,9 +39,9 @@ const pigAt = (x: number, id: number): Pig =>
     drop: null
   }) as unknown as Pig
 
-/** What one blast deals to a pig standing `x` away on the flat. */
-const dealt = (charge: { damage: number; reach: number }, x: number): number => {
-  const pig = pigAt(x, 1)
+/** What one blast deals to a pig standing at (x, z) from it on the flat. */
+const dealt = (charge: { damage: number; reach: number }, x: number, z = 0): number => {
+  const pig = pigAt(x, z, 1)
   burst(
     { x: 0, y: 0, z: 0 },
     charge,
@@ -61,10 +61,14 @@ test('a GRENADE falls off over 707, its points cut', { tag: '@nodata' }, () => {
   // exe: 0x477C4A — 24.02 is 24, and 20.84 is 20, not 21.
   expect(dealt(grenade, 700)).toBe(24)
   expect(dealt(grenade, 800)).toBe(20)
-  // exe: 0x48CC5D — 11.01 here: the quarter is at 512 + 707 = 1219, farther out.
-  expect(dealt(grenade, 1109)).toBe(11)
-  // The remake's edge, #677.
-  expect(dealt(grenade, 1110)).toBe(0)
+  // exe: 0x48CC5D — 11.20 here: the quarter is at 512 + 707 = 1219, farther out.
+  expect(dealt(grenade, 1103)).toBe(11)
+  // exe: movement/box-sphere.md, 0x404200 — the square's side, strictly inside 1104.
+  expect(dealt(grenade, 1104)).toBe(0)
+  // …and on a diagonal the hurt goes on past the radius, inside the square: 900 and
+  // 900 off is 1272 away, 5.83; 1000 and 1000 is 1414, 1.30.
+  expect(dealt(grenade, 900, 900)).toBe(5)
+  expect(dealt(grenade, 1000, -1000)).toBe(1)
 })
 
 test('TNT falls off over 1731: 50 at the core, 38 at two tiles, 22 at three and a half', { tag: '@nodata' }, () => {
@@ -77,9 +81,9 @@ test('TNT falls off over 1731: 50 at the core, 38 at two tiles, 22 at three and 
   expect(dealt(tnt, 1024)).toBe(38)
   // exe: 0x48CC5D — 22.84: play's honest twenty-odd at three and a half tiles.
   expect(dealt(tnt, 1766)).toBe(22)
-  // exe: 14.89 at the remake's edge (#677), and nothing past it.
-  expect(dealt(tnt, 2133)).toBe(14)
-  expect(dealt(tnt, 2134)).toBe(0)
+  // exe: 15.02 at the square's side (0x404200), and nothing past it.
+  expect(dealt(tnt, 2127)).toBe(15)
+  expect(dealt(tnt, 2128)).toBe(0)
 })
 
 test('the falloff is the exe\'s whole-number one: what it loses is cut first', { tag: '@nodata' }, () => {

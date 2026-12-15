@@ -33,6 +33,7 @@
 // sweep's push a distance a frame.
 
 import { fromExeSpeed } from './ballistics'
+import { lobBody } from './bodyTouch'
 import type { SightWorld } from './blastSight'
 import { shove } from './blastSweep'
 import type { Sweep } from './blastSweep'
@@ -43,6 +44,7 @@ import { lobCentre } from './lobFlight'
 import type { Point } from './pose'
 import { projectileOf } from './projectile'
 import type { Shot } from './projectile'
+import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
 import { isNullPoint, projectileCollider } from './projectileCollider'
 import type { Velocity } from './tumble'
 import type { ProjectileKind } from './waterContact'
@@ -82,7 +84,7 @@ export function shoveLob(sweep: Sweep, shot: Lobbed, sight?: SightWorld): boolea
     return false
   }
   // …its own ball never asked about its own line (0x40A16E).
-  const push = shove(sweep, row.kind, bodyCentre(shot, row.kind), sight, shot)
+  const push = shove(sweep, row.kind, lobBody(shot, row), bodyCentre(shot, row.kind), sight, shot)
   if (push === null) return false
   add(shot, push)
   shot.resting = false
@@ -113,9 +115,9 @@ export const bodyCentre = (shot: Lobbed, kind: ProjectileKind): Point => {
  *   and the bound `root < 0` fails (0x408AF7): no hit, so no contact, no
  *   push, at the blast's own centre included. It flies on as if no blast
  *   were there.
- * - The 15 ROCKET (a box of 64) and the two FLAMES (kinds 23, 45, spheres of
- *   64, 0x4322AE) are reached within the blast's radius plus their own
- *   `[shape+0xC]` (`shove`) and take the push once. None of them has gravity
+ * - The 15 ROCKET (a box of 64, turned to its flight) and the two FLAMES
+ *   (kinds 23, 45, spheres of 64, 0x4322AE) are reached by their own collider
+ *   (`shove`) and take the push once. None of them has gravity
  *   (row +0x24 is 0: 0x4C2784, 0x4C23EC, 0x4C275C) and state 2 sets no
  *   velocity (0x436150), so each keeps `v + push`, a straight line on a new
  *   heading, which `advanceShot` flies (lib/game/projectile.ts); their
@@ -131,7 +133,8 @@ export function shoveRound(sweep: Sweep, shot: Shot, sight?: SightWorld): boolea
     return false
   }
   if (isNullPoint(row.kind)) return false
-  const push = shove(sweep, row.kind, shot, sight, shot)
+  const body = bodyOf(row.kind, shot, flightAxes({ x: shot.vx, y: shot.vy, z: shot.vz }) ?? UNTURNED)
+  const push = shove(sweep, row.kind, body, shot, sight, shot)
   if (push === null) return false
   add(shot, push)
   return true
