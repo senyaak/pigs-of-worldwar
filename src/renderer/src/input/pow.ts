@@ -466,14 +466,26 @@ export interface DebugHooks {
   /** Every sound the battle has played, in order. */
   sounds(): string[]
   /** The squads as fielded: where each pig started, the class the map gave
-   * it, and the art it wears. */
+   * it, its voice and the nation its name comes from (lib/game/game.ts,
+   * `Pig`), and the art it wears. */
   squads(): {
     name: string
     /** Which nation this side wears, and the SKIN that picks its art — a
      * side's slot on the map says neither (lib/game/nations.ts). */
     nation: number
     skin: number
-    pigs: { name: string; pigClass: number; art: string; hat: boolean; x: number; z: number; heading: number }[]
+    pigs: {
+      id: Pig['id']
+      name: string
+      voice: Pig['voice']
+      origin: Pig['origin']
+      pigClass: number
+      art: string
+      hat: boolean
+      x: number
+      z: number
+      heading: number
+    }[]
   }[]
   /** What the map's .POG put on the ground: how many records were drawn out
    * of how many, and where each one landed (game space, Y-down). */

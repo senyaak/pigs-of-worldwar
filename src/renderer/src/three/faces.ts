@@ -106,7 +106,7 @@ export function createFaces(squad: Squad, art: readonly TimImage[], stream: Rand
         const soldier = squad.of(one.id)
         if (!soldier) continue
         let pig = kept.get(one.id)
-        const resting = pig ? pig.resting : restingEyesOf(soldier.pig.voice, skinOf(soldier.nation))
+        const resting = pig ? pig.resting : restingEyesOf(soldier.pig)
         const frame: FaceFrame = {
           pick: () => pickFace({ clip: one.clip, health: one.health, poisoned: one.poisoned, mad: one.mad, resting }, random),
           resting,
