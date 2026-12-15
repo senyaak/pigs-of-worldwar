@@ -39,19 +39,22 @@ test('R1 #1095: the mesh leaves the wall while the card is still up', async ({ a
         for (const { id } of others) debug.standPig(id, at.x, at.z)
         debug.hurryTurn(0.01)
         const placed = performance.now()
-        let stood: { id: number; x: number; z: number } | null = null
+        let next: number | null = null
+        let stood = false
         const look = (): void => {
           const now = performance.now()
-          if (now - placed > 4000) return reject(new Error('the mesh never left the wall'))
-          if (stood === null && now - placed > stoodBy) {
+          if (now - placed > 4000) return reject(new Error(`the mesh never left the wall (drawn in it: ${stood})`))
+          if (next === null && now - placed > stoodBy) {
             debug.cutTurnBeat()
-            const next = others.find((one) => one.name === debug.hud().pig)
-            const node = next === undefined ? null : debug.nodeAt(next.id)
-            if (next !== undefined && node !== null) stood = { id: next.id, x: node.x, z: node.z }
-          } else if (stood !== null) {
-            const node = debug.nodeAt(stood.id)
-            if (node !== null && Math.hypot(node.x - stood.x, node.z - stood.z) > 50) {
-              return resolve({ starting: debug.hud().starting, clip: debug.poseOf(stood.id).clip })
+            next = others.find((one) => one.name === debug.hud().pig)?.id ?? null
+          }
+          const node = next === null ? null : debug.nodeAt(next)
+          if (next !== null && node !== null) {
+            const away = Math.hypot(node.x - at.x, node.z - at.z)
+            // Drawn in the wall first: a mesh not yet moved there has left nothing.
+            if (away < 1) stood = true
+            if (stood && away > 50) {
+              return resolve({ starting: debug.hud().starting, clip: debug.poseOf(next).clip })
             }
           }
           requestAnimationFrame(look)
