@@ -1,5 +1,6 @@
 // PHASE 002 (domain) — the computer's list of plans: what the scorer keeps and
-// the order the C runtime's quicksort leaves it in (lib/game/planList.ts).
+// the order the C runtime's quicksort leaves it in (lib/game/planList.ts,
+// lib/game/qsort.ts).
 // Pure, no Electron.
 //
 // The orders below are the exe's own: `ai/scorer-sort.py` runs 0x4AEBE0 with
@@ -10,18 +11,18 @@ import { test, expect } from '@playwright/test'
 
 import { Kind, NO_SKILL } from '../src/lib/game/lister'
 import type { Deed } from '../src/lib/game/lister'
-import { LIST_ROOM, crtSort, hasPlan, listPlans, nextPlan } from '../src/lib/game/planList'
+import { LIST_ROOM, hasPlan, listPlans, nextPlan } from '../src/lib/game/planList'
 import type { Entry } from '../src/lib/game/planList'
 
 /** A deed whose skill is its listed place, so the sorted order reads it back. */
 const deedAt = (place: number): Deed => ({ kind: Kind.Shot, skill: place, target: null, crate: null, mount: null, point: null })
 
 /** The listed places of `prices` in the order the sort leaves them. */
-const sortedPlaces = (prices: number[]): number[] => {
-  const list: Entry[] = prices.map((price, place) => ({ deed: deedAt(place), price }))
-  crtSort(list)
-  return list.map((entry) => entry.deed.skill)
-}
+const sortedPlaces = (prices: number[]): number[] =>
+  listPlans(
+    prices.map((_, place) => deedAt(place)),
+    (deed) => prices[deed.skill]
+  ).map((entry) => entry.deed.skill)
 
 test('R2: equal prices fall where the C runtime’s quicksort leaves them', { tag: '@nodata' }, () => {
   // exe: ai/scorer-sort.py, "all prices equal" — 0x4AEBE0 with 0x441960
