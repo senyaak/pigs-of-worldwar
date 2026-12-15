@@ -381,7 +381,7 @@ export function createBattleAudio(bank: () => Bank): BattleAudio {
       // arrives beside the cheer the crate already made.
       healed: () => playCue(bank(), BATTLE_SOUNDS.healed),
       // The healing hands: P_HEAL as they go ON — the act, before any points
-      // move — and P_OWW for a press with nothing to lay on; both are the
+      // move — and P_OWW when they land on nothing to heal; both are the
       // skill-52 arm's (audio/battle.ts).
       healBegan: () => playCue(bank(), BATTLE_SOUNDS.healHands),
       healFailed: () => playCue(bank(), BATTLE_SOUNDS.healRefused),

@@ -40,7 +40,9 @@
   sergeant's beat or the handover; 35..38, 52 and 54 go back to the
   weapon-in-hand view. The fuse is the remake's own `FIRE_FUSE` and the
   clip's frames go at the engine's frame (`fromExeFrames`, `time.md`).
-  `lib/game/pressView.ts`, `unit/pressView.spec.ts`.
+  `lib/game/pressView.ts`, `unit/pressView.spec.ts`. A HEALING HANDS with
+  nobody to heal is held the same way: the view is asked for before anybody
+  is looked for (0x469522; [heal.md](heal.md)), `unit/healPress.spec.ts`.
 - `[deliberate]` **Which side of the pig it ends on** is not in the read
   (§ Still open, 0x4A3971: the handedness of the library's world). The
   remake takes the handedness its world already uses for the melee view
@@ -54,10 +56,6 @@
   unread, senyaak/pigs-disasm#153), not built; the 0x4000 button in mode 11
   may hand the view to the map view (senyaak/pigs-disasm#154), not built;
   the snap branch (0x4A36C0..0x4A3894) no caller is seen taking, not built.
-  A press the remake refuses on its own — a HEALING HANDS with nobody in the
-  cone, which plays no clip here (`lib/game/healing.ts`) — raises no press
-  view, though in the exe `Pig::Fire` has already asked for it
-  (senyaak/pigs-of-worldwar#341).
 
 - `[exe]` **THE CUT TO A HURT PIG, mode 3.** When the turn's end looks at a
   pig it left under twenty points ([turns.md](turns.md)), the camera is put

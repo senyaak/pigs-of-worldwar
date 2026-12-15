@@ -4,7 +4,7 @@
   is on it — poison, freeze or madness — and heal it for nothing, which takes
   the status off.** The charge is spent, no number floats, the pig sighs, and
   the bar does not say "already well". Only a CLEAN body at its ceiling is
-  refused, the charge kept. The deficit test (0x47BD53) is followed by a
+  passed over, the charge kept. The deficit test (0x47BD53) is followed by a
   status test (0x47BD57) into the heal path (0x47BD70), inside the 52 arm;
   `Pig::Heal`'s tail clears the status (0x4680A6). `weapons/medic.md` (the
   readers of `[pig+0x3A4]`), `weapons/gas.md`. `lib/game/healing.ts`,
@@ -23,10 +23,17 @@
   cone, or is healed, before the event is not healed and nothing is spent.
   `weapons/fire/press-camera.md` § How long it lasts, `weapons/healing-hands.md`
   § The arm 0x47B894. `lib/game/healing.ts` (`HEAL_PHASE`),
-  `unit/healing.spec.ts`. The press still looks ahead and refuses at once
-  when the cone holds nobody to heal, with no clip; the exe plays the clip
-  and finds nobody at the event — owned by
-  [#341](https://github.com/senyaak/pigs-of-worldwar/issues/341).
+  `unit/healing.spec.ts`.
+
+- `[exe]` **A press of the HEALING HANDS with nobody to heal is a press like
+  any other until the hands land.** Nothing is looked for at the press: the
+  pig mutters, the press view goes up ([camera.md](camera.md)) and clip 78
+  plays to its end, and only at event 65 does the search find nobody and the
+  pig say "oww". The turn goes on and 52 stays in hand, so it can be pressed
+  again. `Pig::Fire` 0x469518..0x469547 asks the pig list nothing;
+  `weapons/healing-hands.md` § From FIRE to the heal, § After the gesture.
+  `lib/game/healing.ts` (`begin`), `unit/healPress.spec.ts`,
+  `e2e/002/heal-nobody.spec.ts`.
 
 - `[exe]` **The MEDIC kit (53) heals the pig that uses it: up to fifty points,
   never past its ceiling, and at full health it still runs when a status is
@@ -47,15 +54,16 @@
   0x4787F8, the rejoin 0x478970, the shove 0x478AA1, the clip 0x478AC4.
   `lib/game/bullets.ts` (`knockOver`), `unit/bullets.spec.ts`.
 
-- `[exe]` **A REFUSED HEAL only says "oww": P_OWW at the healer, no line on
-  the bar, and no round of 52 spent.** Laid on nobody (nobody within 1024
-  and 45° of its facing), or on a pig at full health with no status, the
-  skill-52 arm plays sound 0x4F, P_OWW, at 100/100 at the healer and prints
-  nothing; its debit sits on the heal path alone, so the healing hands are
-  not used up. `weapons/healing-hands.md` § The arm 0x47B894: nobody chosen
-  0x47C6D2, unhurt and clean 0x47C6DC, the mix 0x47C6EC; no debit off the
-  heal path, 0x47B894..0x47BF43. `lib/game/healing.ts` (`healFailed`),
-  `audio/battle.ts` (`healRefused`), `unit/healRefused.spec.ts`.
+- `[exe]` **A HEAL WITH NOTHING TO HEAL only says "oww", when the hands land:
+  P_OWW at the healer, no line on the bar, and no round of 52 spent.** Laid
+  on nobody (nobody within 1024 and 45° of its facing), or on a pig at full
+  health with no status, the skill-52 arm plays sound 0x4F, P_OWW, at 100/100
+  at the healer and prints nothing; its debit sits on the heal path alone, so
+  the healing hands are not used up. `weapons/healing-hands.md` § The arm
+  0x47B894: nobody chosen 0x47C6D2, unhurt and clean 0x47C6DC, the mix
+  0x47C6EC; no debit off the heal path, 0x47B894..0x47BF43.
+  `lib/game/healing.ts` (`healFailed`), `audio/battle.ts` (`healRefused`),
+  `unit/healRefused.spec.ts`.
 
 - `[exe]` **The MEDICINE BALL bursts as effect row 4: a slow blue-violet ring
   and twenty blue motes, and no cloud.** The ball's destructor spawns effect

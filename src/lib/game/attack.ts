@@ -64,8 +64,8 @@ export interface AttackParts {
   shots: Bullets
   grenades: Lobs
   swings: Strikes
-  /** The healing hands — the one skill the press answers on the spot
-   * (lib/game/healing.ts). */
+  /** The healing hands — a press lights their fuse, and whom they heal is
+   * looked for when they land (lib/game/healing.ts). */
   heals: Heals
   /** The pickpocket's tiptoe — a press starts the clip and the verdict
    * lands at its end (lib/game/pickpocket.ts). */
@@ -363,9 +363,11 @@ export function createAttack(parts: AttackParts): Attack {
       if (acting.holding === SKILL.SKIP_TURN) return 'skip'
       // HEALING HANDS answers the press ITSELF: no gauge, no flight — its own
       // fuse, then clip 78, whose event 65 runs the arm that reads the pig list
-      // and puts the points back on (lib/game/healing.ts). Refused — nobody in
-      // the cone, or a body already at its ceiling — the press comes to nothing
-      // and the charge stays.
+      // and puts the points back on (lib/game/healing.ts). Nobody is looked
+      // for at the press (`weapons/healing-hands.md` § From FIRE to the heal,
+      // 0x469518..0x469547), so `begin` answers every one and is false only
+      // while a laying-on is already running. Nobody in the cone, or a clean
+      // body at its ceiling, is found at event 65, and the charge stays then.
       if (acting.holding === SKILL.HEALING_HANDS) {
         return parts.heals.begin(acting) ? 'used' : 'none'
       }
@@ -382,8 +384,8 @@ export function createAttack(parts: AttackParts): Attack {
       if (acting.holding === SKILL.HIDE) {
         return parts.hides.begin(acting) ? 'used' : 'none'
       }
-      // SUICIDE answers the press the same way, and it is the one skill that
-      // never refuses: there is no target to miss and no cone to be empty
+      // SUICIDE answers the press the same way, and there is nothing for it to
+      // come to nothing over: no target to miss and no cone to be empty
       // (lib/game/suicide.ts). A second press while the gesture runs is what
       // `begin` turns down.
       if (acting.holding === SKILL.SUICIDE) {
