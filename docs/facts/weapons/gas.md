@@ -7,12 +7,28 @@
   NO timer: ten points at every one of the pig's own turns, for ever, taken
   off by ANY heal. Its detonation is one last cloud and a half-volume pop —
   no 0x54, so do not "fix" the gas grenade to explode. `lib/game/gas.ts`,
-  `poison.ts`; the read is `weapons/gas.md` in the disasm repo. The cloud
-  stage's gentle rise and sprite size are not the exe's, `[CHECK — remake]` (the exe's type-0x20 particle is not this effect
-  system's shape). 23 CONFUSION shares the projectile id 416
-  in the PC exe and is not this weapon: below. The BIG_GUN's 41 GAS SHELL
+  `poison.ts`; the read is `weapons/gas.md` in the disasm repo. 23 CONFUSION
+  shares the projectile id 416 in the PC exe and is not this weapon: below. The BIG_GUN's 41 GAS SHELL
   streams the same clouds off the same numbers
   ([../buildings.md](../buildings.md) § A big gun's shells).
+- `[exe]` **A cloud is a ball of light that stays where it was made.** Effects
+  0x5E, 0x5D and 0x5F are nothing but puffs of particle types 0x20, 0x1F and
+  0x21 (`effects/gas-cloud.md`): five at birth (0x489083), one more a step while
+  the cloud's tick is under 20 (0x48B392), 24 in all. A puff has no velocity and
+  no gravity; it shivers −40..+39 a step on each axis (0x48A6D6..0x48A735), the
+  vertical in the map file's own unit, not halved. It is drawn for 12 pictures,
+  `12.5·(40 + age)` world units across at 640x480, so 600 growing to 1700, and
+  480 over the screen's height of that on a taller screen (0x4870E1, 0x4870DF;
+  `effects/particle-sprite.md` § The size); a channel fades as
+  `c·(15·(100 − age) >> 4) >> 4` of 255 (0x4870B1). It is ADDED (flags 0x5A,
+  0x489D9D): it lightens what is behind it and darkens nothing. A cloud is seen
+  for 30 pictures and gone in its 31st step; a stream's first cloud shows its
+  five puffs unstepped for one picture more (§ Its first picture). The shiver
+  rolls the battle's stream, as the exe's rolls its one `rand`.
+  `lib/game/gasPuffs.ts`, `three/gasSprite.ts`; `unit/gasCloud.spec.ts`,
+  `e2e/002/gas-cloud.spec.ts`. The puff wears the remake's soft blob, not the
+  exe's `ptp1` ([#944](https://github.com/senyaak/pigs-of-worldwar/issues/944)
+  is the target marker's).
 - `[exe]` **The touch is a weapon's hit.** Its fifteen pass cause 0 (0x477b54,
   `weapons/gas.md`), so on the pig being played they end its turn at any health
   (0x467c56, `turns/notes.md`); `lib/game/gas.ts`. The poison's own ten a turn
@@ -60,12 +76,11 @@ for the whole side.
   CYAN cloud.** Kind 26's arm (0x436628) streams effect 0x5D on the poison's
   beat, the destructor's slot 26 (0x435AD4) is one last 0x5D and the same pop,
   no blast and no push; 0x5D is particle type 0x1F, (0,15,20) five-bit
-  (0x48B3B4). The first touch of a throw is TWENTY points flat (0x477922,
-  2560 at 0x4C244C, no falloff call), cause 0 like the poison's, the Sneeze
+  (0x48B3B4, 0x487077..0x4870D2). The first touch of a throw is TWENTY points
+  flat (0x477922, 2560 at 0x4C244C, no falloff call), cause 0 like the poison's, the Sneeze
   and the squeal; every touch sets bit 2 of the status word (0x4779FA).
   `lib/game/gasCloud.ts`, `lib/game/gas.ts`, the row in `lib/game/grenade.ts`,
-  `FREEZE_GAS_EFFECT` in `lib/game/effects.ts`; `unit/gas.spec.ts`,
-  `e2e/002/freeze-paint.spec.ts`.
+  `lib/game/gasPuffs.ts`; `unit/gas.spec.ts`, `e2e/002/gas-cloud.spec.ts`.
 - `[exe]` **The bit does nothing to the body: the side MISSES the turn that
   pig's slot comes up on.** Its one deciding reader is `Pig::CanTakeTurn`
   (0x46A7C0), which `Game::NextTurn` asks of the side's next pig (0x48F8E0):
@@ -142,9 +157,9 @@ disasm repo.
   particle type 0x21, (22,3,0) five-bit (0x48B3B4). The first touch of a throw
   is FIFTEEN points flat (0x477A40, 1920 at 0x4C2474), cause 0, the squeal and
   NO clip; every touch writes the madness timer, 250 frames (0x477B09), after
-  the damage, so each cloud rewinds it. `MADNESS_GAS_EFFECT` in
-  `lib/game/effects.ts`, `lib/game/gas.ts`, `lib/game/madness.ts`;
-  `unit/gas.spec.ts`, `e2e/002/madness-paint.spec.ts`.
+  the damage, so each cloud rewinds it. `lib/game/gasPuffs.ts`,
+  `lib/game/gas.ts`, `lib/game/madness.ts`; `unit/gas.spec.ts`,
+  `e2e/002/gas-cloud.spec.ts`.
 - `[exe]` **A disguised pig is out of its reach.** The touch's own unhide
   (0x477A3B) is never met: a HIDE pig's body is out of every sweep and the
   decoy's arm excludes the gas ids (`weapons/espionage.md` § What reaches a

@@ -16,7 +16,11 @@ import { advanceCloud, cloudChannel, cloudSpent, spawnCloud } from './cloud'
 import type { Cloud, CloudStage } from './cloud'
 import { spawnJets } from './smokeJets'
 import type { JetStage } from './smokeJets'
+import { GasCloud } from './gasCloud'
+import { GAS_PUFFS, advanceGasPuffs, beginGasPuffs, gasPuffsSpent } from './gasPuffs'
+import type { GasPuffs } from './gasPuffs'
 import { MOTE_FLOOR, particleJitter } from './motes'
+import type { MoteKind } from './motes'
 import { STREAMERS_ID, advanceStreamer, streamerSpent } from './streamers'
 import type { Streamer } from './streamers'
 
@@ -115,6 +119,8 @@ export interface HitEffect {
   clouds?: CloudStage[]
   /** Stages D and E, the fans of smoke jets (`smokeJets.ts`). */
   jets?: JetStage[]
+  /** The puff a gas cloud lays (lib/game/gasPuffs.ts). */
+  gas?: MoteKind
 }
 
 const ring = (
@@ -559,73 +565,34 @@ export const SPLASH_EFFECT: HitEffect = {
   ]
 }
 
-/** The four stages of a gas cloud in one colour — the staging below. */
-function gasStages(colour: [number, number, number]): CloudStage[] {
-  return [1, 6, 11, 16].map((at) => ({ at, count: 8, colour, up: 1, out: 1, gravity: 0, size: 67.5, matter: true }))
-}
-
 /**
- * One little cloud of the POISON GAS — effect **0x5E**, whose init arm
- * (0x489083, shared with 0x5D FREEZE and 0x5F MADNESS) is its own and not the
- * twelve-stage table.
- *
- * The read (`weapons/gas.md` in the disasm repo): a 30-slot array, five blobs
- * at birth and one more a frame while the tick is under 20, particle type
- * 0x20 — colour **(2,22,0)** five-bit, bright GREEN where FREEZE is cyan and
- * MADNESS red — **no gravity, no drift**, a blob living ~12 frames, the whole
- * ~32. The canister spawns one of these every 5th frame of its flight
- * (lib/game/gas.ts), so the plume is a CHAIN of them, not this one grown big.
- *
- * The exe's trickle-in and its type-0x20 sprite sizing are not this system's
- * shapes, so the stage is the nearest the cloud spawner speaks: the full
- * thirty in all — but NOT at once: the exe TRICKLES its blobs, five at
- * birth and one a frame after, and the all-at-birth first cut read as
- * discrete bursts piling into a wall (play: "чаще выходить. не
- * накладываться"). Four stages of eight, five frames apart, is that trickle
- * in this system's own grammar. The SIZE rides the exe's own 15 for the
- * type-0x20 particle and a little over (play: "чуть побольше"); `up` 1 is
- * a whisper of rise so a standing plume breathes; `matter` keeps it a cloud
- * rather than a light — drawn additive its green SPARKLED — and matter's
- * own alpha is THIN (three/cloudSprite.ts, MATTER_ALPHA), because a cloud is
- * layers, not paint. The size is in the exe's own unit now, 480 of them to a
- * world unit (`cloudWidth`, lib/game/cloud.ts): 67.5 is the 18 play saw drawn
- * under the remake's old one (a sixty-fourth, halved by the model scale),
- * carried over so the drawn width play approved stays what it was.
- * `[CHECK — remake]` for the rise and the staging; the total, the colour and
- * the stillness are the read.
+ * One little cloud of the POISON GAS — effect **0x5E**, nothing but its puffs
+ * (lib/game/gasPuffs.ts): the id reads no parameter row (`[+0xDC]` keeps Init's
+ * −1, 0x4881DC), so no stage of it ever runs (`effects/gas-cloud.md`). The
+ * canister spawns one every 5th frame of its flight (lib/game/gas.ts), so the
+ * plume is a CHAIN of them, not this one grown big.
  */
 export const GAS_EFFECT: HitEffect = {
-  id: 0x5e,
-  kind: 28,
+  id: GasCloud.Poison,
+  kind: -1,
   rings: [],
-  clouds: gasStages([2, 22, 0])
+  gas: GAS_PUFFS[GasCloud.Poison]
 }
 
-/**
- * …and the FREEZE's — effect **0x5D**, the same init arm (0x489083) and the
- * same update (0x48b392), whose particle type is the id less 0x3E (0x48B3B4):
- * type **0x1F**, colour **(0,15,20)** five-bit, CYAN (`weapons/gas.md` §
- * FREEZE and § The cloud itself). Everything but the colour is the poison's,
- * staging and all.
- */
+/** …the FREEZE's, effect **0x5D**, and the MADNESS's, **0x5F**: the same two
+ * arms (0x489083, 0x48B392), a colour of their own each. */
 export const FREEZE_GAS_EFFECT: HitEffect = {
-  id: 0x5d,
-  kind: 26,
+  id: GasCloud.Freeze,
+  kind: -1,
   rings: [],
-  clouds: gasStages([0, 15, 20])
+  gas: GAS_PUFFS[GasCloud.Freeze]
 }
 
-/**
- * …and the MADNESS's — effect **0x5F**, the same init arm and update again,
- * particle type 0x5F − 0x3E = **0x21**, colour **(22,3,0)** five-bit, RED
- * (`weapons/gas.md` § The cloud itself and § MADNESS, 0x48B3B4). Everything
- * but the colour is the poison's.
- */
 export const MADNESS_GAS_EFFECT: HitEffect = {
-  id: 0x5f,
-  kind: 27,
+  id: GasCloud.Madness,
+  kind: -1,
   rings: [],
-  clouds: gasStages([22, 3, 0])
+  gas: GAS_PUFFS[GasCloud.Madness]
 }
 
 /**
@@ -825,6 +792,8 @@ export interface Effect {
   jets: Streamer[]
   /** The id-0x02 children effect 0x03 threw (lib/game/streamers.ts). */
   streamers: Streamer[]
+  /** A gas cloud's puffs (lib/game/gasPuffs.ts); null on every other effect. */
+  gas: GasPuffs | null
   at: { x: number; y: number; z: number }
 }
 
@@ -842,6 +811,7 @@ export function beginEffect(effect: HitEffect, at: { x: number; y: number; z: nu
     clouds: [],
     jets: [],
     streamers: [],
+    gas: effect.gas === undefined ? null : beginGasPuffs(effect.gas, at),
     at: { ...at }
   }
 }
@@ -856,7 +826,8 @@ export const spent = (effect: Effect): boolean =>
   effect.smoke.length === 0 &&
   effect.clouds.length === 0 &&
   effect.jets.length === 0 &&
-  effect.streamers.length === 0
+  effect.streamers.length === 0 &&
+  (effect.gas === null || gasPuffsSpent(effect.gas))
 
 /** Whether any child it built is still alive: in the exe each is a world object
  * of its own, appended after its parent (`effects/child-first-update.md`). */
@@ -996,6 +967,7 @@ export function advanceEffect(
     effect.jets = effect.jets.filter((one) => !streamerSpent(one))
     for (const one of effect.streamers) advanceStreamer(one, random)
     effect.streamers = effect.streamers.filter((one) => !streamerSpent(one))
+    if (effect.gas !== null) advanceGasPuffs(effect.gas, effect.frame, effect.at, random)
   }
 }
 
