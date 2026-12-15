@@ -17,6 +17,7 @@ import { hitFace, HitBy, wasHit } from '../src/lib/game/face/hit'
 import { pickLips } from '../src/lib/game/face/lips'
 import { BLINK_ODDS, clipStarted, firstRoll, stepFace } from '../src/lib/game/face/roll'
 import type { FaceFrame, FaceRoll } from '../src/lib/game/face/roll'
+import { LARD_ROWS } from '../src/lib/game/lardRoll'
 import { LARD } from '../src/lib/game/nations'
 import { seeded } from '../src/lib/game/random'
 import type { Random } from '../src/lib/game/random'
@@ -217,10 +218,33 @@ test.describe('a pig\'s own resting eyes', () => {
   test('the identity is the voice less one, the language the skin', { tag: '@nodata' }, () => {
     // speech/pigs.md: the builder reads [pig+0x1E8] + 1 for Pig01..Pig09 and
     // [pig+0x1E9] is Team::SkinOf. JONES, row 8 of the British, is voice 9.
-    expect(restingEyesOf(9, 0)).toBe(Eyes.Shut)
-    expect(restingEyesOf(1, 5)).toBe(Eyes.Relaxed)
-    // Lard reads the English row its remake voice speaks (lib/game/nations.ts).
-    expect(restingEyesOf(1, LARD)).toBe(Eyes.Wide)
+    expect(restingEyesOf({ voice: 9, origin: 0 })).toBe(Eyes.Shut)
+    // …of the NATION, so the table's row is not the nation's number: Japanese
+    // is nation 4 and row 5, German nation 5 and row 3.
+    expect(restingEyesOf({ voice: 1, origin: 4 })).toBe(Eyes.Relaxed)
+    expect(restingEyesOf({ voice: 1, origin: 5 })).toBe(Eyes.Angry)
+  })
+
+  // exe: 0x472860..0x472922 over Team Lard's twenty rows (anim/faces.md § A
+  // Lard pig's R, the R column, in the table's order).
+  const LARD_RESTING = [4, 3, 1, 3, 3, 2, 4, 2, 3, 0, 4, 0, 4, 0, 3, 4, 0, 3, 1, 0]
+
+  test('R1: a Lard pig rests in the eyes of its row\'s nation and identity', { tag: '@nodata' }, () => {
+    expect(LARD_ROWS.map(({ identity, nation }) => restingEyesOf({ voice: identity + 1, origin: nation }))).toEqual(
+      LARD_RESTING
+    )
+  })
+
+  test('R2: rows 9, 11, 13, 16 and 19 rest relaxed, which Lard is drawn angry in', { tag: '@nodata' }, () => {
+    // exe: the eyes setter, n 0 on skin 6 → eyes005 (0x441284); the other
+    // rows' eyes are drawn file for file, n + 1 (0x441240).
+    const drawn = LARD_ROWS.map(({ identity, nation }) => {
+      const eyes = restingEyesOf({ voice: identity + 1, origin: nation })
+      return faceFiles({ eyes, mouth: Mouth.Open }, wearerOf(0, LARD)).eyes
+    })
+    const angry = [9, 11, 13, 16, 19]
+    expect(drawn).toEqual(LARD_RESTING.map((n, row) => (angry.includes(row) ? 'eyes005' : `eyes00${n + 1}`)))
+    for (const row of angry) expect(LARD_RESTING[row]).toBe(0)
   })
 })
 

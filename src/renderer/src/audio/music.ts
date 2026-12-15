@@ -68,9 +68,10 @@ export const trackFor = (clip: number): string => trackFile(Math.max(0, Math.min
  * American 07-10, French 11-14, German 15-18, Russian 19-22, Japanese
  * 23-26 — and set 6 (Track27-30) is never a side's: it is the EVENT sting
  * (`rand&3 + 24` on a supply drop and on reinforcements, 0x496c25/0x49742f).
- * A remake LARD side lands on it through the wrap because our roster gives
- * Lard pigs no origin nation, where the exe's do carry one — `[deliberate]`
- * until origins exist. Wrapped so no ask reaches past the thirty clips.
+ * A remake LARD side lands on it through the wrap, because the set is still
+ * picked by the side's skin, where the exe's is the acting pig's own origin
+ * (lib/game/game.ts, `Pig.origin`) — `[gap]`, #704. Wrapped so no ask reaches
+ * past the thirty clips.
  */
 export const setFor = (skin: number): number =>
   Math.max(0, Math.trunc(skin)) % Math.floor(MUSIC_CLIPS / SET_SIZE)

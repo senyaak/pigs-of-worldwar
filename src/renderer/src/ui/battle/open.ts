@@ -133,8 +133,17 @@ export const start = async (
 
   // Only the records this many players get, and the squads off them: a map
   // does not place the same things in every game, and the count is the
-  // battle's own — two off MULTI-PLAYER (lib/game/muster.ts, `fieldMap`).
-  const { objects, squads } = fieldMap(objectsResult.ok ? objectsResult.objects : [], teams, wearing, own, players)
+  // battle's own — two off MULTI-PLAYER (lib/game/muster.ts, `fieldMap`). The
+  // roll is Team Lard's name rows, the campaign's last enemy and no one else's,
+  // so it needs no seed two machines share.
+  const { objects, squads } = fieldMap(
+    objectsResult.ok ? objectsResult.objects : [],
+    teams,
+    wearing,
+    own,
+    players,
+    Math.random
+  )
 
   // The map as the rules see it, built ONCE and handed to the scene, which
   // hands it to the engine — the water mask walks every texel of the ground
