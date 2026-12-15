@@ -63,11 +63,11 @@ where the code is.
   one takes back, on the pig's own tally `Pig.medals`, `[pig+0x1DE]`
   (`lib/game/scriptDrop.ts`, `lib/game/medalTally.ts`,
   [../facts/objectives.md](../facts/objectives.md)). What the tally still
-  does not do on the way to the debrief, each written as a `[gap]` there: a
+  does not do on the way to the debrief, written as a `[gap]` there: a
   medal TAKEN BACK is not subtracted from the award, because the remake's
   per-position medal record names each medal by its record and a take-back
   has none to name (the replay is the remake's own, so how it sits there is
-  not the exe's to say); and a computer pig's PROPOINT is credited to the player.
+  not the exe's to say).
 - **09 and 10 are BUILT**: the drop point's crate and medal, run by the
   re-file 0x4A7730 when a pig reaches its marker's tile
   ([../facts/objectives.md](../facts/objectives.md)); walking onto a PROPOINT

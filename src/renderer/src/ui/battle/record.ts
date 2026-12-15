@@ -1,8 +1,9 @@
 // WHAT THE BATTLE HANDS BACK when it is put away: the verdict, side 0's fallen
-// by roster slot, and the promotion points picked up.
+// by roster slot, and the promotion points side 0 picked up.
 
 import { handling } from '../../../../lib/game/events'
-import type { BattleBus } from '../../../../lib/game/events'
+import type { BattleBus, PigId } from '../../../../lib/game/events'
+import type { Pig } from '../../../../lib/game/game'
 import { clipForClosing } from '../../../../lib/game/tutorial'
 import type { UiCore } from './core'
 import { sergeant } from './tutorial'
@@ -12,6 +13,8 @@ import { sergeant } from './tutorial'
  * file loads without the screen. */
 export const listenRecord = (core: UiCore, bus: BattleBus, putAway: () => void): void => {
   const { state } = core
+  /** The pig, when it is one of side 0's: the player's, in the campaign. */
+  const ours = (id: PigId): Pig | undefined => state.game?.players[0]?.pigs.find((p) => p.id === id)
   bus.on(
     handling({
       // **A pig of OURS went down.** Its squad index is its slot in the
@@ -21,11 +24,15 @@ export const listenRecord = (core: UiCore, bus: BattleBus, putAway: () => void):
       // engine's scoreboard, read when the battle is put away (./open.ts,
       // `leave`).
       killed: ({ pig }) => {
-        const one = state.game?.players[0]?.pigs.find((p) => p.id === pig)
+        const one = ours(pig)
         if (one && !state.fallen.includes(one.index)) state.fallen.push(one.index)
       },
-      promotionPoint: ({ id }) => {
-        if (!state.points.includes(id)) state.points.push(id)
+      // **A point counts for the side of the pig that took it.** The exe
+      // writes each pig's tally into its own roster slot (0x497A0B) and the
+      // debrief adds up team 0's five alone (0x48486F..0x484897,
+      // `debrief/notes.md`): a computer pig's is off the map and paid to nobody.
+      promotionPoint: ({ pig, id }) => {
+        if (ours(pig) && !state.points.includes(id)) state.points.push(id)
       },
       // **THE LAST DUMMY IS DOWN.** The sergeant signs off — one of two lines,
       // by how many turns it took (lib/game/tutorial.ts) — over the beat the

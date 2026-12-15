@@ -144,6 +144,15 @@ object is finished.
   signed words (0x48488B): that sum lights the SPECIAL BONUS row (0x484CEB)
   and goes into the award (0x484EFF). `debrief/notes.md`. `[exe]`
 
+- **A computer pig's PROPOINT is not the player's.** Whichever side's pig walks
+  into it, it is taken, the pig whoops and its own tally goes up (0x4659D2,
+  0x4659DB); but the tally goes into that pig's own slot (0x497A0B), and the
+  debrief's sum walks team 0's five slots alone (0x48486F..0x484897). So the
+  medal is off the map and paid to nobody. The sum asks no slot whether it is
+  empty, so a pig of the player's that died after taking one still counts.
+  `debrief/notes.md`, `debrief/edit-squad.md`. `ui/battle/record.ts`,
+  `unit/battleRecord.spec.ts`. `[exe]`
+
 - **BAY's sum starts at one**, and every other map's at nought: the debrief
   seeds it by the map id alone (0x484846, `debrief/notes.md` § The award), so
   nothing that happened in the battle is asked. The free medal lights the
@@ -220,10 +229,6 @@ object is finished.
   the one shipped record that takes a medal back: with it blown up by the
   player's pig the exe's sum is nought, and the remake still pays the free
   medal (senyaak/pigs-of-worldwar#732).
-
-- `[gap]` **A computer pig's PROPOINT counts for the player.** The battle
-  hands back every point any pig picked up (`ui/battle/record.ts`); the exe
-  adds up the player's five alone.
 
 - `[gap]` **A dead pig's crate made outside any wait waits for the next.**
   The maker's settle beat puts the game in mode 13 from any mode under 11
