@@ -5,11 +5,12 @@ import { handling } from '../../../../lib/game/events'
 import type { BattleBus } from '../../../../lib/game/events'
 import { clipForClosing } from '../../../../lib/game/tutorial'
 import type { UiCore } from './core'
-import { leave } from './open'
 import { sergeant } from './tutorial'
 
-/** The deaths, the points and the end of the mission, off the bus. */
-export const listenRecord = (core: UiCore, bus: BattleBus): void => {
+/** The deaths, the points and the end of the mission, off the bus. `putAway`
+ * puts the battle away (./open.ts, `leave`); it is handed in, so that this
+ * file loads without the screen. */
+export const listenRecord = (core: UiCore, bus: BattleBus, putAway: () => void): void => {
   const { state } = core
   bus.on(
     handling({
@@ -42,7 +43,7 @@ export const listenRecord = (core: UiCore, bus: BattleBus): void => {
       // rest of that frame still draws the thing `leave` would have disposed.
       // A microtask runs as soon as the frame's stack is empty and before the
       // next one, which is exactly late enough.
-      missionEnded: () => queueMicrotask(() => leave(core))
+      missionEnded: () => queueMicrotask(putAway)
     })
   )
 }
