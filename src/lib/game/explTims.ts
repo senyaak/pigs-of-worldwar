@@ -1,0 +1,14 @@
+// `Language/Tims/EXPLTIMS.MAD`: the images the effects, the shadows and the
+// marks on the ground wear, and which of them an effect particle draws.
+//
+// `[exe]` A particle's setter names an entry of the archive (its a0,
+// `[p+0x16]`), and the draw adds it to the archive's base (0x489D36..0x489D58;
+// `effects/particle-setter.md`, `library/notes.md`). An image is asked for by
+// its NAME here, because the reader drops an entry it cannot parse and a count
+// would then slide. Names are as `loadTims` gives them, lower-cased.
+
+export const EXPLTIMS_ARCHIVE = 'Language/Tims/EXPLTIMS.MAD'
+
+/** Entry 1: the grey puff. `[measured]` 64×64, a neutral grey of 7..21 of 31 on
+ * a transparent field (`effects/puff-textures.py`). */
+export const PTP1 = 'ptp1'
