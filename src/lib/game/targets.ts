@@ -18,6 +18,7 @@
 
 import { isFixed } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
+import { isBodiless } from './bodiless'
 import { breakableHealth, isBog, isMetal, isStructure } from './breakable'
 import { caught, strikeGap } from './melee'
 import type { Point } from './melee'
@@ -70,6 +71,9 @@ export interface Target extends Piece {
   /** …and whether it is the OUTHOUSE, whose break alone makes a noise
    * (lib/game/breakable.ts, `isBog`). */
   bog: boolean
+  /** …and whether it has no BODY (lib/game/bodiless.ts): the flowers and the
+   * grass, which no blast and no round meets. */
+  bodiless: boolean
   /** The model of a piece the BATTLE built rather than the map — a dead pig's
    * boots (`bootsTarget`) — which keeps the box its kind is built with
    * (lib/game/breakableBox.ts); absent for a map's record. */
@@ -111,6 +115,7 @@ export function bootsTarget(id: Target['id'], at: Point): Target {
     structure: isStructure(BOOTS_MODEL),
     metal: isMetal(BOOTS_MODEL),
     bog: isBog(BOOTS_MODEL),
+    bodiless: isBodiless(BOOTS_MODEL),
     built: BOOTS_MODEL
   }
 }
@@ -143,7 +148,8 @@ export function targetsOf(objects: MapObject[]): Target[] {
       healBack: healBackOf(object.name, health),
       structure: isStructure(object.name),
       metal: isMetal(object.name),
-      bog: isBog(object.name)
+      bog: isBog(object.name),
+      bodiless: isBodiless(object.name)
     })
   }
   return out

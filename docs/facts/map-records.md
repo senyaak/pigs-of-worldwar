@@ -28,15 +28,31 @@
   carries it. `lib/game/spawns.ts`. `[exe]` for the branch, `[measured]` for the
   survey.
 
-- `[CHECK — remake]` **One line about solidity is still the remake's own.** The
-  record says most of it — field 11 picks the collision shape, kinds 0 and 1
+- **Every kind-0 record is a body, whatever its size, but for the flowers, the
+  grass and the animals.** Field 11 picks the collision shape, kinds 0 and 1
   are both boxes (`objects/pog-format.md` § Field 11; the bridge, ramp, step
   and roof pieces are kind 1, [bridges-and-ramps.md](bridges-and-ramps.md)),
-  and a crate is a pickup exactly when it carries something. What the data does NOT
-  say is whether grass belongs in the collision world at all — and the sweep
-  (0x406bb0, read 2026-09-15, `movement/sweep.md`) does not say either: every
-  kind-0 record gets its box and the sweep walks every box, so in the exe a
-  one-unit grass box IS a body, and `lib/game/obstacles.ts` still draws its own
-  line at a box two units across — which drops grass, flowers and the swimming
-  fish, each of which carries a box exactly one unit wide. Still the remake's
-  call; now a divergence from a known original rather than from an unread one.
+  and the sweep walks every box with no test of its size (0x406BB0,
+  `movement/sweep.md`). Two kinds of record are taken out of the physics at
+  birth, by bit 0 of `[body+0x44]`: `FLOWERS`, `FLOWERS2`, `FLOWERS3`, `GRASS`,
+  `GRASS1` and `GRASS2` (0x48D46B, `objects/breakable-box.md`), and the animals,
+  of which the maps place only `FISH` (0x4387A2, `objects/animals.md`). A pig, a
+  vehicle and a round pass through them and no blast hurts them (0x406A3F,
+  `movement/pairing.md`). `lib/game/bodiless.ts`. `[exe]`
+
+  `[measured]` over the 61 shipped maps, the records one unit square (64 × 64
+  of the world's units, `unit/bodiless.spec.ts`, `e2e/002/objects.spec.ts`):
+
+  | body | record | maps |
+  | - | - | - |
+  | yes | `S1W01PPP` 10 | BOOM 10 |
+  | yes | `WIND2V` 10 | DESVAL, DEVI, GUNS, ONEWAY, TESTER, TRENCH, TWIN, ZULUS 1 each, SNIPER 2 |
+  | yes | `BRW01PPP` 2 | RUMBLE 2 |
+  | yes | `CHIM` 2 | EYRIE, ROAD |
+  | yes | `LAMP` 2 | RUMBLE, ZULUS |
+  | yes | `PIST` 2 | FINAL 2 |
+  | no | the grass 569 | BRIDGE 112, DESVAL 88, DEVI 11, EYRIE 12, ROAD 56, RUMBLE 27, SEPIA1 12, TESTER 184, TRENCH 43, ZULUS 24 |
+  | no | the flowers 178 | BRIDGE 19, DEVI 4, EYRIE 44, MASHED 54, ROAD 26, RUMBLE 9, SEPIA1 3, TRENCH 19 |
+  | no | `FISH` 292 | the 13 maps of `objects/animals.md` |
+
+  A crate is a pickup exactly when it carries something.
