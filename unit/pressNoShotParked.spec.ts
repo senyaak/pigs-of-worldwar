@@ -123,7 +123,16 @@ function rig(): Rig {
   pig.holding = AIRBURST
   const state = createState(game, terrain(() => 0), () => false)
   state.holding = AIRBURST
-  const real = { game, grenades: lobs, attack, state, emit: () => {}, skipLadder: { used: () => {} } }
+  const real = {
+    game,
+    grenades: lobs,
+    attack,
+    state,
+    emit: () => {},
+    skipLadder: { used: () => {} },
+    // No hull on the map (lib/game/battle/toss.ts).
+    indoors: { all: () => [] }
+  }
   const core = new Proxy(real, {
     get: (target, key) => (Reflect.has(target, key) ? Reflect.get(target, key) : inert)
   }) as unknown as BattleCore

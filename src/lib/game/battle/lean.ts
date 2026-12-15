@@ -5,7 +5,7 @@
 // takes the frame back (lib/game/hullBody.ts) and is the hull's ground contact
 // (`Building.onGround`).
 
-import { hullBlocked } from '../hullBody'
+import { hullContacts } from '../hullBody'
 import { colliderBox, colliderPose } from '../hullCollider'
 import { boxOnGround } from '../hullGround'
 import { HULL_SHAPES } from '../vehicles'
@@ -16,6 +16,7 @@ import { cellsOf } from '../mapCells'
 import type { ObstaclePose } from '../obstacles'
 import { hullOthers } from './bodies'
 import type { BattleCore } from './core'
+import { tossFrom } from './toss'
 
 /** One frame of the settle, for every hull on the map. */
 export const leanHulls = (core: BattleCore, delta: number): void => {
@@ -30,7 +31,8 @@ export const leanHulls = (core: BattleCore, delta: number): void => {
     indoors.driveTo(one, pose, everyone())
   }
   for (const one of indoors.all()) {
-    if (!leans(one)) continue
+    // A hull in the air neither sets down nor settles (0x49A86D).
+    if (!leans(one) || one.flight !== null) continue
     const shape = HULL_SHAPES[one.kind]
     if (!settlesNow(one.lean)) {
       leanSettle(one.lean, one.box, shape, ground, delta)
@@ -54,7 +56,13 @@ export const leanHulls = (core: BattleCore, delta: number): void => {
     // Anything solid: a pig, a crate and another hull too (lib/game/hullBody.ts)
     // — and a pig touched here is not run over, the hull not being driven
     // (`[veh+0xC0]` is clear on a settle frame, 0x49D5DA; 0x478092).
-    const blocked = hullBlocked(scenery.obstacles, hullOthers(core), one.id, shape, colliderPose(one))
+    const { touched: blocked, pigs } = hullContacts(
+      scenery.obstacles,
+      hullOthers(core),
+      one.id,
+      shape,
+      colliderPose(one)
+    )
     if (blocked) {
       standAt(one, before)
       one.lean.pitch = pitch
@@ -72,5 +80,8 @@ export const leanHulls = (core: BattleCore, delta: number): void => {
     // now is: what a pig walks into and a round stops in (lib/game/obstacles.ts).
     // The test above passes its own record over, so it is moved once, here.
     scenery.obstacles.moveTo(one.id, colliderBox(one))
+    // A pig on its way home met by the settle's gather wakes it like any other
+    // touch: the gather pumps its contacts at once (0x49D679, 0x49E913).
+    tossFrom(core, one, pigs)
   }
 }
