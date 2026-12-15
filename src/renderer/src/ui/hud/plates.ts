@@ -3,7 +3,7 @@
 // or somebody is hurt.
 
 import { FRAME_SECONDS } from '../../../../lib/game/ballistics'
-import { AT_NOUGHT } from '../battle/lines'
+import { healthLine } from '../healthLine'
 import { BATTLE_STRETCH, loadFont } from '../font'
 import type { Font } from '../font'
 import { stackPlates } from '../plateStack'
@@ -182,13 +182,9 @@ export const drawPlates = (core: HudCore, frame: DashFrame, base: Font, heart: S
   for (const plate of state.pigs) {
     const at = { x: plate.x / scale, y: plate.y / scale }
     if (at.y > canvas.height / scale) continue
-    // The heart and the number only above nought; under it the exe's one word
-    // (`scanner/name-plate.md`, 0x45A81B, 0x45A88E): a blow leaves a pig there
-    // alive until the turn-end pass (lib/game/health.ts).
-    const alive = plate.health > 0
-    const health = alive ? String(plate.health) : (state.strings[AT_NOUGHT] ?? '')
+    const { words: health, heart: beats } = healthLine(plate.health, state.strings)
     const nameWidth = base.measure(plate.name) * factor
-    const healthWidth = (alive ? heartSize.width + gap : 0) + base.measure(health) * factor
+    const healthWidth = (beats ? heartSize.width + gap : 0) + base.measure(health) * factor
     const width = Math.max(nameWidth, healthWidth)
     const height = line * 2 + PLATE.gap
     blocks.push({
@@ -206,7 +202,7 @@ export const drawPlates = (core: HudCore, frame: DashFrame, base: Font, heart: S
       nameWidth,
       health,
       healthWidth,
-      tint: alive ? heartTintOf(plate.frozen, plate.poisoned) : null
+      tint: beats ? heartTintOf(plate.frozen, plate.poisoned) : null
     })
   }
   // Stacked so none sits on another — a bounded pass of its own
