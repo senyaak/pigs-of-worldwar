@@ -27,7 +27,8 @@ import { parsePmg } from '../../src/lib/formats/pmg'
 import { parsePog } from '../../src/lib/formats/pog'
 import { parseTim } from '../../src/lib/formats/tim'
 import { TerrainQuery } from '../../src/lib/game/terrain'
-import { PICKUP_MODELS, SHADOW_ALPHA, SHADOW_ARCHIVE } from '../../src/lib/game/shadow'
+import { EXPLTIMS_ARCHIVE } from '../../src/lib/game/explTims'
+import { PICKUP_MODELS, SHADOW_ALPHA } from '../../src/lib/game/shadow'
 import { PROVING_GROUND } from '../../src/lib/game/provingGround'
 import { SKILL } from '../../src/lib/game/skills'
 import { vehicleKind } from '../../src/lib/game/vehicles'
@@ -41,9 +42,9 @@ const OBJECTS = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.POG')))
 
 /** `Shad_org` as the repo's own reader decodes it. */
 const SHAD_ORG = (() => {
-  const data = readFileSync(path.join(GAME_DIR, SHADOW_ARCHIVE))
+  const data = readFileSync(path.join(GAME_DIR, EXPLTIMS_ARCHIVE))
   const entry = parseArchive(data).entries.find((one) => one.name.toLowerCase() === 'shad_org.tim')
-  if (!entry) throw new Error(`no Shad_org.tim in ${SHADOW_ARCHIVE}`)
+  if (!entry) throw new Error(`no Shad_org.tim in ${EXPLTIMS_ARCHIVE}`)
   return parseTim(data.subarray(entry.offset, entry.offset + entry.size))
 })()
 

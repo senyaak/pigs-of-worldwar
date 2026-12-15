@@ -5,8 +5,8 @@
 // goes through the setter's law (three/moteSprite.ts) ADDED to what is behind
 // it, as the exe draws every effect particle — flags 0x5A (0x489D9D;
 // `effects/marker.md` § How it is drawn) — so the marker only brightens the
-// picture, and fades on its colour. Its texture is the soft blob every effect
-// sprite wears (three/effects.ts, `buildPuffTexture`), not the exe's `ptp1`.
+// picture, and fades on its colour. It wears `ptp1`, the grey puff type 7 names
+// (0x486D1A), tinted and added as the library does it (three/puffSprite.ts).
 // This file is the sprite pool and nothing else.
 //
 // Kept beside the scene, as the hurt pig's puffs are (three/hurtSmokeArt.ts):
@@ -17,14 +17,14 @@
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
-import { setByteColour } from './byteColour'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { Mote } from '../../../lib/game/motes'
 import type { Point } from '../../../lib/game/pose'
 import { advanceMarker, markerSpent, placeMarker } from '../../../lib/game/targetMarker'
 import type { TargetMarker } from '../../../lib/game/targetMarker'
-import { buildPuffTexture } from './effects'
+import type { TimImage } from '../api'
 import { moteGlow } from './moteSprite'
+import { buildPuffMap, buildPuffMaterial, tintPuff } from './puffSprite'
 
 /** One particle as the last layout left it: where its sprite stands, game
  * space, its age, its drawn width and the colour it was drawn in, 0..1. */
@@ -49,24 +49,19 @@ export interface TargetMarkerArt {
   dispose(): void
 }
 
-export function createTargetMarkerArt(root: THREE.Object3D): TargetMarkerArt {
+/** `art` is `ptp1` out of `EXPLTIMS.MAD`; null is a battle that failed to load
+ * it, which draws no marker rather than anything standing in for one. */
+export function createTargetMarkerArt(root: THREE.Object3D, art: TimImage | null): TargetMarkerArt {
   const markers: TargetMarker[] = []
   const sprites: THREE.Sprite[] = []
-  const texture = buildPuffTexture()
+  const map = art ? buildPuffMap(art) : null
   let drawn: DrawnMarkerPuff[] = []
   /** Exe frames owed and not stepped yet. */
   let carry = 0
 
-  const spriteAt = (i: number): THREE.Sprite => {
+  const spriteAt = (map: THREE.Texture, i: number): THREE.Sprite => {
     while (sprites.length <= i) {
-      const sprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: texture,
-          transparent: true,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending
-        })
-      )
+      const sprite = new THREE.Sprite(buildPuffMaterial(map))
       root.add(sprite)
       sprites.push(sprite)
     }
@@ -76,19 +71,18 @@ export function createTargetMarkerArt(root: THREE.Object3D): TargetMarkerArt {
   const layout = (live: boolean): void => {
     let n = 0
     drawn = []
-    if (live) {
+    if (live && map) {
       for (const marker of markers) {
         for (const ring of marker.rings) {
           for (const one of ring.motes) {
             const shown = moteGlow(one)
             // A ring's particles are kept about the marker's point.
             const at = { x: marker.at.x + shown.x, y: marker.at.y + shown.y, z: marker.at.z + shown.z }
-            const sprite = spriteAt(n++)
+            const sprite = spriteAt(map, n++)
             sprite.visible = true
             sprite.position.set(at.x, at.y, at.z)
             sprite.scale.setScalar(shown.width)
-            setByteColour(sprite.material.color, shown.colour)
-            sprite.material.opacity = shown.opacity
+            tintPuff(sprite.material, shown.colour)
             drawn.push({ at, age: one.age, width: shown.width, colour: shown.colour })
           }
         }
@@ -117,7 +111,7 @@ export function createTargetMarkerArt(root: THREE.Object3D): TargetMarkerArt {
         root.remove(sprite)
         sprite.material.dispose()
       }
-      texture.dispose()
+      map?.dispose()
       sprites.length = 0
       markers.length = 0
       drawn = []

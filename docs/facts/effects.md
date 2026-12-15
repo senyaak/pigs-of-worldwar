@@ -13,10 +13,21 @@
   (`three/byteColour.ts`), as the sky's haze already was. The rings, the
   fireball and its smoke, the jets, the burst puffs, the streamers, the hoof
   puffs, the fuse, the hurt smoke, the jetpack's smoke and trails, the fire-rain
-  flame and the target marker all go through it; textures that declare sRGB
-  (terrain, models, sky, faces, weather) were already right.
+  flame all go through it, and the target marker's bytes go in bare (below);
+  textures that declare sRGB (terrain, models, sky, faces, weather) were already right.
   `e2e/002/bazooka-jets.spec.ts` and `e2e/002/black-smoke.spec.ts` read the bytes
   on the canvas.
+- **A particle's own art is added texel times colour, byte by byte.** `[exe]` The
+  library multiplies the image's texel by the particle's colour with no gamma and
+  adds the product whole, ONE : ONE (`effects/particle-sprite.md` § What it adds to
+  the screen); the square stands upright, takes the image half a texel inside its
+  edges (dll 0x1000EED2..0x1000EF39) and is never fogged (§ No fog on it).
+  `three/puffSprite.ts` is that material: both numbers go in bare and three.js's
+  sRGB encoding is taken out of the shader, since it multiplies in linear light.
+  `lib/game/explTims.ts` names the archive and its images. The target marker wears
+  `ptp1` so ([weapons/homing-missile.md](weapons/homing-missile.md)); every other
+  particle still wears the remake's soft blob (`three/effects.ts`,
+  `buildPuffTexture`; senyaak/pigs-of-worldwar#910, #1262).
 - **An explosion is 140 sprites and 14 puffs, not six.** Row 0 — which both id 0x54
   and id 0x3e resolve to, so a blast and a crate coming apart are the same picture
   — has five live stages. The two big ones go through `0x48bff0`, which is not a
@@ -320,8 +331,8 @@
   note and the canvas. Every setter particle's size divides `growth·age` by ten
   whole, cut toward zero (0x489CDA..0x489CF3), which `lib/game/motes.ts`,
   `moteSize`, does. Not built: the puff's texture is the remake's soft blob for
-  every effect sprite rather than `expltims.mad`'s `ptp0`, which nobody has looked
-  at (senyaak/pigs-of-worldwar#910); a second step the particle carries, which the draw does not read; and the effect
+  every effect sprite rather than `expltims.mad`'s `ptp0`, dark red through
+  orange to near white (`effects/particle-sprite.md` § The puff textures; senyaak/pigs-of-worldwar#910); a second step the particle carries, which the draw does not read; and the effect
   pool's fifty slots, of which each burning droplet keeps one
   (`effects/pool.md`), since the remake has no pool to run out of.
 - `[gap]` **Whether a pig in a vehicle or a building smokes is not read.** The

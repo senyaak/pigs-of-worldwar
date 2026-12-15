@@ -6,11 +6,12 @@ import { bodyExtent } from '../../../../lib/game/body'
 import { buildQuery } from '../../../../lib/game/engine'
 import { createBus } from '../../../../lib/game/events'
 import type { PigId } from '../../../../lib/game/events'
+import { EXPLTIMS_ARCHIVE, PTP1 } from '../../../../lib/game/explTims'
 import type { VoiceRotations } from '../../../../lib/game/voiceRotations'
 import { mapRaster } from '../../../../lib/game/mapRaster'
 import { MINE_GROUND_ART } from '../../../../lib/game/mines'
 import { WATER_ART } from '../../../../lib/game/waterGrid'
-import { SHADOW_ARCHIVE, SHADOW_IMAGE } from '../../../../lib/game/shadow'
+import { SHADOW_IMAGE } from '../../../../lib/game/shadow'
 import { PAUSE_SOUND } from '../../../../lib/game/pauseMenu'
 import { PLAYERS, fieldMap, musterGame } from '../../../../lib/game/muster'
 import type { OwnSquad } from '../../../../lib/game/muster'
@@ -26,7 +27,7 @@ import {
 import { skyArchiveFor, weatherFor } from '../../../../lib/game/sky'
 import { nations } from '../../../../lib/game/teams'
 import { isTrainingGround } from '../../../../lib/game/tutorial'
-import type { LoadModelResult, Model, Texture } from '../../api'
+import type { LoadModelResult, Model, Texture, TimImage } from '../../api'
 import { GAME_SOUNDS, createBattleSound } from '../../audio/battleSound'
 import { loadMenuClick } from '../../audio/menuClick'
 import { reportFailure } from '../../failures/report'
@@ -241,14 +242,20 @@ export const start = async (
   const waterResult = await window.api.loadTim(WATER_ART)
   if (!waterResult.ok) reportFailure(`opening ${name} without its water`, waterResult.error)
 
-  // …and the spot laid under every pig, pickup and projectile (lib/game/shadow.ts).
-  // Failing it costs the shadows and nothing else.
-  const explTims = await window.api.loadTims(SHADOW_ARCHIVE)
-  if (!explTims.ok) reportFailure(`opening ${name} without shadows`, explTims.error)
-  const shadow = explTims.ok ? (explTims.images.find((one) => one.name === SHADOW_IMAGE) ?? null) : null
-  if (explTims.ok && shadow === null) {
-    reportFailure(`opening ${name} without shadows`, new Error(`no ${SHADOW_IMAGE} in ${SHADOW_ARCHIVE}`))
+  // …and the spot laid under every pig, pickup and projectile (lib/game/shadow.ts)
+  // and the puff a target marker is made of, out of one archive
+  // (lib/game/explTims.ts). Failing an image costs what wears it and nothing else.
+  const explTims = await window.api.loadTims(EXPLTIMS_ARCHIVE)
+  if (!explTims.ok) reportFailure(`opening ${name} without shadows or a target marker`, explTims.error)
+  const explTim = (image: string, wearer: string): TimImage | null => {
+    if (!explTims.ok) return null
+    const found = explTims.images.find((one) => one.name === image)
+    if (found) return found
+    reportFailure(`opening ${name} without ${wearer}`, new Error(`no ${image} in ${EXPLTIMS_ARCHIVE}`))
+    return null
   }
+  const shadow = explTim(SHADOW_IMAGE, 'shadows')
+  const ptp1 = explTim(PTP1, 'a target marker')
 
   // The squads, standing (lib/game/muster.ts). All the renderer supplies is
   // the MEASUREMENT — how big a pig of this class is, off its own art
@@ -321,6 +328,7 @@ export const start = async (
       mineGround: mineResult.ok ? mineResult.texture : null,
       water: waterResult.ok ? waterResult.texture : null,
       shadow,
+      ptp1,
       soldiers,
       nations: squads.map((squad) => squad.nation),
       hats,

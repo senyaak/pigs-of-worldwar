@@ -29,11 +29,9 @@ import { HOMING_SKILL } from './targeting'
 import { fromExeY, toExeY } from './terrain'
 import type { ProjectileKind } from './waterContact'
 
-/** The archive the disc's art is in, and its entry: `Language/Tims/EXPLTIMS.MAD`
- * entry 15, `Shad_org.tim` (`library/shadow.md` § The texture; the base
- * `[[0x520668]+0x3F0]` plus 15, 0x44EBEA..0x44EBF0). By name, because the reader
- * drops an entry it cannot parse and a count would then slide. */
-export const SHADOW_ARCHIVE = 'Language/Tims/EXPLTIMS.MAD'
+/** The disc's art: entry 15 of `EXPLTIMS.MAD`, `Shad_org.tim`
+ * (`library/shadow.md` § The texture; the base `[[0x520668]+0x3F0]` plus 15,
+ * 0x44EBEA..0x44EBF0; lib/game/explTims.ts). */
 export const SHADOW_IMAGE = 'shad_org'
 
 /** How opaque the disc is drawn: every vertex's colour word carries alpha 0x40

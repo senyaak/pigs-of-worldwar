@@ -98,6 +98,9 @@ export interface BattleAssets {
   /** `Shad_org` out of `EXPLTIMS.MAD`, the spot under a pig, a pickup and a
    * projectile (lib/game/shadow.ts). Null is fine: a battle plays without it. */
   shadow: TimImage | null
+  /** `ptp1` out of the same archive, the puff the target marker wears
+   * (three/targetMarkerArt.ts). Null is fine: a battle plays with no marker. */
+  ptp1: TimImage | null
   /** Every model the squads need — one per class group on the map, per NATION
    * fielded. The first is the fallback for a class nothing loaded art for. */
   soldiers: SoldierArt[]
@@ -316,7 +319,7 @@ export function buildBattle(parts: BattleSceneParts): BattleScene {
   const hurtSmokeArt = createHurtSmokeArt(root)
   /** …and the marker a placed target leaves, heard off the engine's
    * `targetPlaced` (three/targetMarkerArt.ts). */
-  const targetMarkerArt = createTargetMarkerArt(root)
+  const targetMarkerArt = createTargetMarkerArt(root, assets.ptp1)
 
   /**
    * The SCENE's subscription: everything the engine announces that has to be
