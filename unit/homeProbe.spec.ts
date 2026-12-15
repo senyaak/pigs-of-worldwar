@@ -8,7 +8,8 @@
 
 import { expect, test } from '@playwright/test'
 
-import { FILING_CELL, PROBE_ACROSS, probeAccepts } from '../src/lib/game/homeProbe'
+import { FILING_CELL } from '../src/lib/game/filingGrid'
+import { PROBE_ACROSS, probeAccepts } from '../src/lib/game/homeProbe'
 import { PIG_HEIGHT, PIG_RADIUS } from '../src/lib/game/obstacles'
 import type { Obstacle, PigBody } from '../src/lib/game/obstacles'
 

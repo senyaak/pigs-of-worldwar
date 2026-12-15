@@ -231,8 +231,8 @@ test('a blast\'s throw has NO CORE: it falls off from the burst itself', { tag: 
   expect(strength(133.5)).toBeLessThan(2600 / 30)
   // At the row's radius, a quarter: 3d/4R is three quarters.
   expect(strength(GRENADE_RADIUS)).toBeCloseTo(2600 / 30 / 4, 6)
-  // …and 16.3 at 1109, the lob bench's last dummy inside the damage's rim.
-  expect(strength(1109)).toBeCloseTo(16.3, 1)
+  // …and 16.7 at 1103, the last step inside the sweep's square (0x404200).
+  expect(strength(1103)).toBeCloseTo(16.7, 1)
 })
 
 test('a blast of no force throws nobody, wherever the body stands', { tag: '@nodata' }, () => {

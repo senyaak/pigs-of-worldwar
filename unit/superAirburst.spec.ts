@@ -31,6 +31,7 @@ import type { Anim } from '../src/lib/game/anim'
 import type { Target } from '../src/lib/game/targets'
 import { terrain } from './fixture'
 import { pigOf } from './weapons/kit'
+import { standInBox } from './standInBox'
 
 const SUPER = 32
 const AIRBURST = 31
@@ -99,7 +100,7 @@ function fireSuper(): {
 } {
   const effects: number[] = []
   const fired: number[] = []
-  const body: Target = { id: 1000, x: 0, y: 0, z: 0, health: 100000, fixed: false, atRest: true, healBack: null, structure: false, metal: false, bog: false, bodiless: false }
+  const body: Target = { id: 1000, x: 0, y: 0, z: 0, health: 100000, fixed: false, atRest: true, healBack: null, structure: false, metal: false, bog: false, bodiless: false, box: null }
   const targets: Target[] = [body]
   let taken = 0
   let children: Lobbed[] = []
@@ -113,7 +114,9 @@ function fireSuper(): {
       query: terrain(() => 0),
       obstacles: new ObstacleField([]),
       mines: { tread: () => false } as never,
-      pose: { boneToWorld: () => ({ x: 0, y: -300, z: 0 }) },
+      // From the map's near end, so that all of it bursts on the map: a blast off the
+      // grid's 0x4000 finds nothing (exe: movement/sweep.md, 0x4A75B0, 0x406B01).
+      pose: { boneToWorld: () => ({ x: 0, y: -300, z: -12000 }) },
       random: () => 0
     },
     (event) => {
@@ -124,6 +127,7 @@ function fireSuper(): {
         body.x = event.at.x
         body.y = event.at.y
         body.z = event.at.z
+        body.box = standInBox(event.at)
         effects.push(event.effect)
         // The super's own blast: its children are born, and copied as they
         // leave, before a frame of flight moves them.

@@ -22,6 +22,7 @@ import { createStandingWedge } from '../src/lib/game/standingWedge'
 import type { StandingWedge } from '../src/lib/game/standingWedge'
 import { createTumbles } from '../src/lib/game/tumble'
 import type { Tumbles } from '../src/lib/game/tumble'
+import { countWedge, crushed } from '../src/lib/game/wedge'
 import { terrain } from './fixture'
 
 /** Flat ground, a whole-tile wall west of x = 1024 and open ground east of it. */
@@ -182,4 +183,24 @@ test('a count another steps goes on from where it was let go', { tag: '@nodata' 
   frame(s)
   // 26: past 25, thrown out (0x46d8a9).
   expect(s.tumbles.flight(s.other)?.airborne?.ejected).toBe(true)
+})
+
+test('R1 #1095: the count handed to the next to step the pig is the one the crush reads', { tag: '@nodata' }, () => {
+  const s = scene()
+  // exe: movement/walls.md, 0x46fe8a — one a frame, from nothing.
+  expect(s.wedge.countOf(s.other)).toEqual({ wedgedFrames: 0, wedgeCarry: 0 })
+  frames(s, 12)
+  expect(s.wedge.countOf(s.other)).toEqual({ wedgedFrames: 12, wedgeCarry: 0 })
+  frames(s, 14)
+  const flight = s.tumbles.flight(s.other)
+  if (flight === undefined) throw new Error('never thrown out')
+  flight.wedgedFrames = 250
+  // Its own turn comes: the walk starts on the flight's count…
+  const walk = createLocomotion(WALL_WEST, IN_WALL, 0, 0)
+  Object.assign(walk, s.wedge.countOf(s.other))
+  // exe: 0x46d7a4 — `cmp eax,0FAh ; jle`: 250 is not past it.
+  expect(crushed(walk)).toBe(false)
+  countWedge(walk, true, FRAME_SECONDS)
+  // …and one frame more is past 250, across the handover.
+  expect(crushed(walk)).toBe(true)
 })

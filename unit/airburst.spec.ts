@@ -17,7 +17,7 @@ import { test, expect } from '@playwright/test'
 
 import { createAttack } from '../src/lib/game/attack'
 import { createLobs } from '../src/lib/game/lobs'
-import { SUB_SHELL, blastRange, blastRim, lobOf, shardsOf } from '../src/lib/game/grenade'
+import { SUB_SHELL, lobOf, shardsOf } from '../src/lib/game/grenade'
 import { AIM_UNITS } from '../src/lib/game/aim'
 import { weaponOf } from '../src/lib/game/weapons'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
@@ -32,6 +32,7 @@ import type { BattleEvent } from '../src/lib/game/events'
 import { toExeY } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 import { pigOf } from './weapons/kit'
+import { standInBox } from './standInBox'
 
 const AIRBURST = 31
 const PYROTECH = 3
@@ -116,7 +117,8 @@ function fireOne(aim: number): {
     structure: false,
     metal: false,
     bog: false,
-    bodiless: false
+    bodiless: false,
+    box: standInBox({ x, y, z })
   })
   let stood: { core: Target; rim: Target; past: Target } | null = null
   const lobs = createLobs(
@@ -137,11 +139,13 @@ function fireOne(aim: number): {
         // The blast is announced before it is dealt (lib/game/blast.ts
         // `burst`), so the dummies stood here now are what it hits.
         const row = lobOf(event.effect === 0x5a ? AIRBURST : SUB_SHELL)!
-        const rim = blastRim(blastRange(row))
+        // exe: movement/box-sphere.md § When it hits, 0x404200 — straight out from
+        // a face the box is caught nearer than the radius past it: the row's, and 80.
+        const rim = row.blast + 80
         const { x, y, z } = event.at
         // The rim dummy stands a hair INSIDE the rim: where a burst goes off
         // off the axis (a child at x 1457), `x + rim` rounds to a point
-        // 2·10⁻¹³ past it, and past the rim is nothing (`blastCatches`).
+        // 2·10⁻¹³ past it, and the rim itself is nothing (lib/game/blastCatch.ts).
         stood = { core: dummy(x, y, z), rim: dummy(x + rim - RIM_INSIDE, y, z), past: dummy(x + rim + 8, y, z) }
         targets.length = 0
         targets.push(stood.core, stood.rim, stood.past)
@@ -194,7 +198,9 @@ function fireOne(aim: number): {
 }
 
 test('fired through the real attack, it bursts on CONTACT for 40 and its five children for 20 each', { tag: '@nodata' }, () => {
-  const { blasts, gaugeBefore, gaugeAtPress, settled } = fireOne(0x300)
+  // Steep, so that it all comes down on the map: a blast off the grid's 0x4000
+  // finds nothing at all (exe: movement/sweep.md, 0x4A75B0, 0x406B01).
+  const { blasts, gaugeBefore, gaugeAtPress, settled } = fireOne(0x380)
   // The gauge is shown empty in the hand and fills from the press on.
   expect(gaugeBefore).toBe(0)
   expect(gaugeAtPress).toBe(0)
@@ -212,8 +218,8 @@ test('fired through the real attack, it bursts on CONTACT for 40 and its five ch
   // exe: weapons/cluster.md, row 0 damage 5120 = 40, row 11 damage 2560 = 20
   expect(blasts.map((one) => one.core)).toEqual([40, 20, 20, 20, 20, 20])
   // exe: weapons/fire/blast-range-and-rim.md, 0x48CC4F, 0x477C4A — a hair inside the
-  // remake's rim (#677), over the row's own divisor, the points cut: 12.73 for the shell
-  // (1536, so 1219), 7.36 for a child (1024, so 707)…
+  // edge, over the row's own divisor, the points cut: 12.91 for the shell
+  // (1536, so 1219), 7.44 for a child (1024, so 707)…
   expect(blasts.map((one) => one.rim)).toEqual([12, 7, 7, 7, 7, 7])
   // …and nothing past it
   expect(blasts.map((one) => one.past)).toEqual([0, 0, 0, 0, 0, 0])

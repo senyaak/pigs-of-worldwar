@@ -49,7 +49,7 @@ import { FRAME_SECONDS } from './ballistics'
 import { HOMING_EFFECT_ID, burst } from './blast'
 import type { BlastWorld } from './blast'
 import { LAUNCH_HOLD, bodyMet, shellTouching } from './bodyTouch'
-import { boxCorner, lastMove, strike } from './blastSweep'
+import { lastMove, strike } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import type { Bodies } from './bodyTouch'
 import { UNTURNED, boxBodyOf, flightAxes } from './projectileBody'
@@ -93,13 +93,6 @@ export const ARRIVE = 0x200
  * squared (0x4AA0D0, `movement/physics.md`) — removed when the seek starts
  * (0x4AA100 at 0x436A36). */
 export const ARMING_GRAVITY = 10
-
-/** Its collider: the box resized to 64 on every side by the kind switch's
- * arm for the three missiles (0x43225C, `(0, 0x40, 0x40, 0x40)`;
- * `weapons/projectile-contacts.md` § The projectile's body), whose corner
- * radius, √3072 ≈ 55.4, is how far past a blast's radius its sweep still
- * finds it (lib/game/blastSweep.ts). */
-export const HOMING_CORNER = boxCorner(0x40, 0x40, 0x40)
 
 /**
  * The missile's BODY where it is: that box, turned to its flight — row
@@ -408,7 +401,7 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
       // Not one the water has put out, which is out of the physics while it
       // sinks (bit 0 of `[body+0x44]`, 0x437D57..0x437D60; the sweep's
       // candidates skip it, 0x406A3F).
-      if (missile !== null && missile.sink === null && strike(sweep, missile, HOMING_CORNER, world.sight)) {
+      if (missile !== null && missile.sink === null && strike(sweep, missile, homingBody(missile), world.sight)) {
         missile.struck = true
       }
     },

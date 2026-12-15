@@ -25,7 +25,6 @@ import {
   ARMING_GRAVITY,
   ARRIVE,
   HOMING_BLAST,
-  HOMING_CORNER,
   HOMING_DAMAGE,
   HOMING_FORCE,
   HOMING_KIND,
@@ -56,6 +55,7 @@ import { die } from '../src/lib/game/health'
 import { HAND_BONE } from '../src/lib/game/pose'
 import type { Point } from '../src/lib/game/pose'
 import { terrain } from './fixture'
+import { colliderRadius } from '../src/lib/game/projectileCollider'
 
 /** 45° up in the aim's own units. */
 const AIM_45 = 512
@@ -483,12 +483,13 @@ for (const [state, frame] of [
     const [blast] = blasts()
     // exe: 0x43614C → 0x433182 — the destructor's burst, effect 0x49, where
     // it met the pig: the missile's box of 64 (0x43225C, its corner radius
-    // `HOMING_CORNER`, 0x4056E2) on the pig's (lib/game/bodyTouch.ts
+    // 0x4056E2) on the pig's (lib/game/bodyTouch.ts
     // `pigBox`), measured in the exe's space, where heights are doubled.
     expect(blast.effect).toBe(HOMING_EFFECT_ID)
-    expect(Math.abs(blast.at.x - on.at.x)).toBeLessThanOrEqual(PIG_RADIUS + HOMING_CORNER)
-    expect(Math.abs(toExeY(blast.at.y - on.at.y))).toBeLessThanOrEqual(toExeY(PIG_RADIUS) + HOMING_CORNER)
-    expect(Math.abs(blast.at.z - on.at.z)).toBeLessThanOrEqual(PIG_RADIUS + HOMING_CORNER)
+    const CORNER = colliderRadius(HOMING_KIND)
+    expect(Math.abs(blast.at.x - on.at.x)).toBeLessThanOrEqual(PIG_RADIUS + CORNER)
+    expect(Math.abs(toExeY(blast.at.y - on.at.y))).toBeLessThanOrEqual(toExeY(PIG_RADIUS) + CORNER)
+    expect(Math.abs(blast.at.z - on.at.z)).toBeLessThanOrEqual(PIG_RADIUS + CORNER)
     // exe: 0x478735..0x478756 — `Pig::HitByProjectile` turns kind 0x23 away,
     // so the touch gives nothing: all the pig takes is the blast's, inside
     // its core the whole forty, 5120 / 128 (0x433182, row 35 +0x0C).

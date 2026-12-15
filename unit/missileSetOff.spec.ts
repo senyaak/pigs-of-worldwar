@@ -19,8 +19,8 @@ import type { Bodies } from '../src/lib/game/bodyTouch'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { GAUGE_FULL } from '../src/lib/game/gauge'
-import { GUIDED_CORNER, createGuided } from '../src/lib/game/guided'
-import { ARMING_FRAMES, HOMING_CORNER, createHoming } from '../src/lib/game/homing'
+import { GUIDED_KIND, createGuided } from '../src/lib/game/guided'
+import { ARMING_FRAMES, HOMING_KIND, createHoming } from '../src/lib/game/homing'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Point } from '../src/lib/game/pose'
 import { UNTURNED, bodyOf } from '../src/lib/game/projectileBody'
@@ -28,6 +28,7 @@ import type { ProjectileBody } from '../src/lib/game/projectileBody'
 import { toExeY } from '../src/lib/game/terrain'
 import type { BattleEvent } from '../src/lib/game/events'
 import { terrain } from './fixture'
+import { colliderRadius } from '../src/lib/game/projectileCollider'
 
 /** 45° up in the aim's own units. */
 const AIM_45 = 512
@@ -100,7 +101,7 @@ const guidedRig = (shells: () => readonly ProjectileBody[] = () => []): Rig => {
   return {
     name: 'guided',
     effect: GUIDED_EFFECT_ID,
-    corner: GUIDED_CORNER,
+    corner: colliderRadius(GUIDED_KIND),
     frame: () => guided.update(FRAME_SECONDS),
     flight: () => guided.state().missile,
     blasted: (sweep) => guided.blasted(sweep),
@@ -119,7 +120,7 @@ const homingRig = (shells: () => readonly ProjectileBody[] = () => []): Rig => {
   return {
     name: 'homing',
     effect: HOMING_EFFECT_ID,
-    corner: HOMING_CORNER,
+    corner: colliderRadius(HOMING_KIND),
     frame: () => homing.update(FRAME_SECONDS),
     flight: () => homing.state().missile,
     blasted: (sweep) => homing.blasted(sweep),
@@ -147,9 +148,8 @@ const beside = (at: Point, across: number, effect = LOB_EFFECT_ID): Sweep => ({
 test('R1 the numbers: the missiles\' box', { tag: '@nodata' }, () => {
   // exe: weapons/projectile-contacts.md, 0x43225C — kinds 34 and 35 get the
   // box resized (0, 0x40, 0x40, 0x40); movement/collision-box.md, 0x4056E2 —
-  // its corner radius sqrt(32² + 32² + 32²), what the sweep's candidate
-  // builder adds to the blast's radius (movement/sweep.md, 0x406940).
-  for (const corner of [GUIDED_CORNER, HOMING_CORNER]) {
+  // its corner radius sqrt(32² + 32² + 32²).
+  for (const corner of [colliderRadius(GUIDED_KIND), colliderRadius(HOMING_KIND)]) {
     expect(corner).toBeCloseTo(Math.sqrt(3072), 9)
     expect(corner).toBeCloseTo(55.43, 2)
   }
@@ -181,19 +181,20 @@ test('R1 an explosion beside it sets it off, one frame along its push', { tag: '
   }
 })
 
-test('R1 the sweep reaches it out to the blast\'s radius and the box\'s corner', { tag: '@nodata' }, () => {
+test('R1 the sweep reaches it straight beside it out to the blast\'s radius and the box\'s 32', { tag: '@nodata' }, () => {
   for (const make of RIGS) {
-    // exe: movement/sweep.md, 0x406940..0x406A2D — a candidate while the two
-    // centres are within the blast's radius plus the box's corner radius.
+    // exe: movement/box-sphere.md § When it hits, 0x404200 — straight out from a
+    // face of its box, nearer than the radius past it: the box is turned to its
+    // flight, so its side face looks at the burst.
     const inside = make()
     inside.frame()
-    inside.blasted(beside(flying(inside), GRENADE_RADIUS + inside.corner - 1))
+    inside.blasted(beside(flying(inside), GRENADE_RADIUS + MISSILE_HALF - 1))
     inside.frame()
     expect(inside.bursts(), inside.name).toHaveLength(1)
 
     const outside = make()
     outside.frame()
-    outside.blasted(beside(flying(outside), GRENADE_RADIUS + outside.corner + 1))
+    outside.blasted(beside(flying(outside), GRENADE_RADIUS + MISSILE_HALF + 1))
     outside.frame()
     expect(outside.bursts(), outside.name).toHaveLength(0)
     expect(outside.flight()).not.toBeNull()

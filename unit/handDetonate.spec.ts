@@ -36,6 +36,7 @@ import type { Target } from '../src/lib/game/targets'
 import { toExeY } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 import { pigOf } from './weapons/kit'
+import { standInBox } from './standInBox'
 
 const AIRBURST = 31
 const SUPER = 32
@@ -137,7 +138,7 @@ function fireAndPress(
   toChain = false
 ): { second: string; bursts: Burst[] } {
   const bursts: Burst[] = []
-  const body: Target = { id: 1000, x: 0, y: 0, z: 0, health: 100000, fixed: false, atRest: true, healBack: null, structure: false, metal: false, bog: false, bodiless: false }
+  const body: Target = { id: 1000, x: 0, y: 0, z: 0, health: 100000, fixed: false, atRest: true, healBack: null, structure: false, metal: false, bog: false, bodiless: false, box: null }
   const targets: Target[] = [body]
   let leftAt: number | null = null
   let frame = 0
@@ -161,6 +162,7 @@ function fireAndPress(
         body.x = event.at.x
         body.y = event.at.y
         body.z = event.at.z
+        body.box = standInBox(event.at)
         bursts.push({ effect: event.effect, after: frame - (leftAt ?? frame), y: event.at.y, core: 0 })
       }
       if (event.kind === 'damaged' && event.at === body && bursts.length > 0) {

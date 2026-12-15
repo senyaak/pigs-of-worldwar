@@ -12,7 +12,8 @@
 //
 // Pure, and game space (Y-down) like the rest of lib/game.
 
-import { blastCatches, blastFalloff, blastRadius } from './grenade'
+import { catches, catchesPig } from './blastCatch'
+import { blastFalloff, blastRadius } from './grenade'
 import { blastPush, sweepFalloff } from './blastPush'
 import type { Velocity } from './tumble'
 import { DAMAGE_UNIT } from './projectile'
@@ -31,7 +32,6 @@ import { blastOnHull } from './hullDamage'
 import { blastSpin } from './spin'
 import type { Spin } from './spin'
 import type { Random } from './random'
-import { hiddenFromBlast } from './breakableBox'
 import { hiddenFrom } from './blastSight'
 import type { Seen, SightWorld } from './blastSight'
 
@@ -239,12 +239,11 @@ export const blastThrow = (force: number, radius: number, off: Point): Velocity 
  * **The points a blast comes to this far from it, CUT and not rounded**: the
  * falloff's 128ths to whole points toward zero. `[exe]` a pig's hurt
  * (0x477C3C..0x477C4D), its heal (0x477900..0x47790D) and a building's blow
- * (0x4406F4) alike. Nothing for a body the blast does not catch.
+ * (0x4406F4) alike. Whether the blast catches the body at all is `catches`
+ * (lib/game/blastCatch.ts).
  */
 const pointsAt = (charge: Charge, distance: number): number =>
-  blastCatches(distance, charge.reach)
-    ? Math.trunc(blastFalloff(charge.damage, distance, charge.reach) / DAMAGE_UNIT)
-    : 0
+  Math.trunc(blastFalloff(charge.damage, distance, charge.reach) / DAMAGE_UNIT)
 
 /**
  * Set one off at `at`: announce it, and hurt everything within reach.
@@ -264,6 +263,7 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
   // flight (lib/game/blastSweep.ts).
   const radius = blastRadius(charge.reach)
   const force = charge.force ?? 0
+  const sphere = { at, radius }
   emit(
     charge.quiet === true
       ? { kind: 'blasted', at: { x: at.x, y: at.y, z: at.z }, effect, radius, force, quiet: true }
@@ -282,6 +282,7 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
     // A pig INSIDE a building or a vehicle is out of every blast's sweep
     // (lib/game/wreck.ts, `Wrecks.sheltered`).
     if (buildings !== undefined && buildings.sheltered(pig)) continue
+    if (!catchesPig(sphere, pig)) continue
     const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
     const dx = body.x - at.x
     const dy = body.y - at.y
@@ -293,9 +294,8 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
       // which wakes and pushes it as it would a living body (0x40A309,
       // `damage/dying-body.md`, `weapons/fire/phantom-sweep.md`). So it is
       // WOKEN, and thrown the same way.
-      const away = Math.hypot(dx, dy, dz)
       const wake = world.wake
-      if (!blastCatches(away, charge.reach) || wake === undefined || !wake(pig)) continue
+      if (wake === undefined || !wake(pig)) continue
       world.fling?.(pig, blastThrow(force, radius, { x: dx, y: dy, z: dz }))
       continue
     }
@@ -340,13 +340,10 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
   for (let i = standing.length - 1; i >= 0; i--) {
     const dummy = standing[i]
     if (!world.present(dummy.id)) continue
-    // A piece built with bit 1 of `[body+0x44]`, the boots, is out of every
-    // blast's sweep: no blast meets it, so none hurts it
-    // (lib/game/breakableBox.ts, `hiddenFromBlast`).
-    if (dummy.built !== undefined && hiddenFromBlast(dummy.built)) continue
     // The flowers and the grass are out of the physics, so no sweep finds them
     // (bit 0, 0x406A3F; lib/game/bodiless.ts).
     if (dummy.bodiless) continue
+    if (dummy.box === null || !catches(sphere, { box: dummy.box })) continue
     if (unseen(dummy, dummy.id)) continue
     const amount = took(dummy.x - at.x, dummy.y - at.y, dummy.z - at.z)
     if (amount <= 0) continue
@@ -366,6 +363,7 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
   const fallen: Wreckable[] = []
   for (let i = buildings.standing.length - 1; i >= 0; i--) {
     const building = buildings.standing[i]
+    if (!catches(sphere, { box: buildings.collider(building) })) continue
     if (unseen(building, building.id)) continue
     const amount = took(building.x - at.x, building.y - at.y, building.z - at.z)
     if (amount <= 0) continue
@@ -383,9 +381,9 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
   // and the clang on every blast that reaches one. A hull this leaves with
   // nothing goes on its own next update (lib/game/hullWreck.ts), not here.
   for (const one of buildings.hulls.standing()) {
-    const away = Math.hypot(one.at.x - at.x, one.at.y - at.y, one.at.z - at.z)
-    if (!blastCatches(away, charge.reach)) continue
+    if (!catches(sphere, { box: one.box })) continue
     if (unseen(one.at, one.hull.id)) continue
+    const away = Math.hypot(one.at.x - at.x, one.at.y - at.y, one.at.z - at.z)
     buildings.hulls.blasted(one, blastOnHull(blastFalloff(charge.damage, away, charge.reach)))
   }
   // Each one that went: off the map, its pigs put out, and THEN its own blast,
@@ -421,11 +419,12 @@ export function burst(at: Point, charge: Charge, world: BlastWorld, emit: Emit, 
  * the picture and the ear apart (HEAL_EFFECT_ID).
  */
 export function mend(at: Point, charge: Charge, world: BlastWorld, emit: Emit): void {
+  const radius = blastRadius(charge.reach)
   emit({
     kind: 'blasted',
     at: { x: at.x, y: at.y, z: at.z },
     effect: charge.effect ?? HEAL_EFFECT_ID,
-    radius: blastRadius(charge.reach),
+    radius,
     force: 0
   })
   const shareAt = (dx: number, dy: number, dz: number): number =>
@@ -433,9 +432,10 @@ export function mend(at: Point, charge: Charge, world: BlastWorld, emit: Emit): 
   for (const pig of world.pigs()) {
     if (isDead(pig)) continue
     if (pig.hidden) continue
+    // Out of the field entirely: not even the cure reaches it.
+    if (!catchesPig({ at, radius }, pig)) continue
     const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
     const reach = shareAt(body.x - at.x, body.y - at.y, body.z - at.z)
-    // Out of the field entirely: not even the cure reaches it.
     if (reach <= 0) continue
     const amount = Math.min(reach, Math.max(0, maxHealthFor(pig.record) - pig.health))
     if (amount <= 0 && !world.afflicted?.(pig)) continue
