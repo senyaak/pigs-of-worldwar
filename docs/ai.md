@@ -116,8 +116,8 @@ A think lists every deed the pig could do as the exe's lister does
 `lib/game/shotPrice.ts`, a blow's, a heal's and a crate's
 `lib/game/blowPrice.ts`, `lib/game/healPrice.ts` and `lib/game/cratePrice.ts`
 — keeps the priced ones and sorts them highest first with the C runtime's own
-quicksort (`lib/game/planList.ts`). The head is the plan; a plan its arm gives
-up is followed by the next in the list (`lib/game/plan.ts`,
+quicksort (`lib/game/planList.ts`, `lib/game/qsort.ts`). The head is the plan;
+a plan its arm gives up is followed by the next in the list (`lib/game/plan.ts`,
 `lib/game/grunt.ts`). Getting into a building or a vehicle is priced and carried
 out (`lib/game/buildingPrice.ts`, `lib/game/vehiclePrice.ts`,
 `lib/game/boardArm.ts`), and so is getting out (`lib/game/leavePrice.ts`,
