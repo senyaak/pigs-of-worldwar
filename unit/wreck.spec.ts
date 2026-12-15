@@ -191,6 +191,7 @@ const field = (name: string): {
       pigs,
       random: seeded(7),
       inside: (pig) => indoors.inside(pig) !== null,
+      mounts: () => indoors.all(),
       evict: (id) => indoors.remove(id),
       setDown: (pig, origin) => {
         pig.position = { x: origin.x, y: origin.y + pig.body.footOffset, z: origin.z }
@@ -212,6 +213,21 @@ test('a blast short of its health leaves it standing, its number printed', { tag
   expect(events.some((one) => one.kind === 'wrecked')).toBe(false)
   // exe: the gunner is out of the sweep (bit 0 of [body+0x44], 0x406A3F).
   expect(inside.health).toBe(100)
+})
+
+test('#677 a building is caught out to the radius past its own box', { tag: '@nodata' }, () => {
+  // exe: movement/box-sphere.md § When it hits, 0x404200 — the record's box, 512 a side:
+  // 1024 and 256 out along an axis, and on both axes at once, strictly.
+  const left = (x: number, z: number): number[] => {
+    const { world } = field('BIG_GUN')
+    burst({ x: 3000 - x, y: -100, z }, GRENADE, world, () => {})
+    return world.buildings!.standing.map((one) => one.health)
+  }
+  // 5.59 of the thirty at 1279 (0x4406EF, 0x4406F4).
+  expect(left(1279, 0)).toEqual([195])
+  expect(left(1280, 0)).toEqual([200])
+  // 1272 away on the diagonal, 5.80, and past no face by more than 644.
+  expect(left(900, 900)).toEqual([195])
 })
 
 test('at its health it goes: its pigs out, then its own quiet blast catches them', { tag: '@nodata' }, () => {
@@ -276,6 +292,7 @@ test('#438: a pig that went on from the building into a vehicle is put out from 
     pigs: () => [pig],
     random: seeded(7),
     inside: (one) => indoors.inside(one) !== null,
+    mounts: () => indoors.all(),
     evict: (id) => indoors.remove(id),
     setDown: (one, origin) => {
       one.position = { x: origin.x, y: origin.y + one.body.footOffset, z: origin.z }

@@ -31,17 +31,6 @@ export const BUILT_SIDES: ReadonlyMap<string, readonly [number, number, number]>
   ['BOOTS', [0x80, 0x40, 0x40]] // kind 1, arm 0x48D2EA, the call 0x48D2F6
 ])
 
-/**
- * The models whose arm also sets bit 1 of the body's `[body+0x44]`, which
- * hides it from a blast's sweep, its candidates and its hits alike, and from
- * nothing else (0x406A44, 0x40A11B; `movement/pairing.md` § The bits a body
- * carries): arm 0 alone, the boots' (0x48D2FE; `objects/breakable-box.md`).
- */
-const HIDDEN_FROM_BLAST = new Set(['BOOTS'])
-
-/** Whether no blast meets a piece of this model built during the battle. */
-export const hiddenFromBlast = (model: string): boolean => HIDDEN_FROM_BLAST.has(model.toUpperCase())
-
 /** The half-extents in x and z, `[shape+0x20]` and `[shape+0x28]`, of the box
  * this model is built with. Throws for a model the table does not hold: only
  * a decoy's or the boots' is ever asked. */

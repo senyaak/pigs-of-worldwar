@@ -13,7 +13,7 @@ import { test, expect } from '@playwright/test'
 import { createAttack } from '../src/lib/game/attack'
 import { createLobs } from '../src/lib/game/lobs'
 import type { Lobs } from '../src/lib/game/lobs'
-import { blastRange, blastRim, isLobbed, lobOf, lobSurface } from '../src/lib/game/grenade'
+import { isLobbed, lobOf, lobSurface } from '../src/lib/game/grenade'
 import { weaponOf } from '../src/lib/game/weapons'
 import { projectileModel } from '../src/lib/game/ammo'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
@@ -30,6 +30,7 @@ import type { Anim } from '../src/lib/game/anim'
 import type { Target } from '../src/lib/game/targets'
 import { terrain } from './fixture'
 import { pigOf, press } from './weapons/kit'
+import { standInBox } from './standInBox'
 
 const LAUNCHER = 30
 const BAZOOKA = 29
@@ -166,7 +167,8 @@ function fire(skill: number, detonateAfter: number | null = null): Shot {
     structure: false,
     metal: false,
     bog: false,
-    bodiless: false
+    bodiless: false,
+    box: standInBox({ x, y, z })
   })
   let stood: { core: Target; rim: Target; past: Target } | null = null
   let leftAt: number | null = null
@@ -197,9 +199,11 @@ function fire(skill: number, detonateAfter: number | null = null): Shot {
       if (event.kind === 'blasted') {
         if (shot.burstAfter === null && leftAt !== null) shot.burstAfter = now - leftAt
         const row = lobOf(skill)!
-        const rim = blastRim(blastRange(row))
+        // exe: movement/box-sphere.md § When it hits, 0x404200 — straight out from
+        // a face the box is caught nearer than the radius past it: the row's, and 80.
+        const rim = row.blast + 80
         const { x, y, z } = event.at
-        stood = { core: dummy(x, y, z), rim: dummy(x + rim, y, z), past: dummy(x + rim + 8, y, z) }
+        stood = { core: dummy(x, y, z), rim: dummy(x + rim - 1, y, z), past: dummy(x + rim + 8, y, z) }
         targets.length = 0
         targets.push(stood.core, stood.rim, stood.past)
         shot.bursts.push({ effect: event.effect, at: event.at, core: 0, rim: 0, past: 0 })
@@ -284,7 +288,7 @@ test('fired through the real attack: it leaves at the bazooka’s speed and burs
   // with the row's 1024, 2600 and 3840: one blast, thirty points at the core…
   expect(launcher.bursts.map((one) => one.effect)).toEqual([0x54])
   expect(launcher.bursts[0].core).toBe(30)
-  // …a share at the remake's rim of the 1024 field (#677), and nothing past it
+  // …a share a unit inside the edge of the 1024 field, and nothing past it
   // (exe: weapons/fire/damage.md, 0x48CC25 — it falls off with the distance).
   expect(launcher.bursts[0].rim).toBeGreaterThan(0)
   expect(launcher.bursts[0].rim).toBeLessThan(launcher.bursts[0].core)

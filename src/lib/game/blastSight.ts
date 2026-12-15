@@ -49,10 +49,10 @@ import type { Obstacle, ObstacleField } from './obstacles'
 import { contains, segmentMeets, sphereTouches } from './orientedBox'
 import type { Oriented, Vec } from './orientedBox'
 import type { Point } from './pose'
-import { exeSpace } from './projectileBody'
+import { exeBox, exeSpace } from './projectileBody'
 import { nearestOnTriangle } from './sphereGround'
 import { sphereCutsTravel } from './spherePoint'
-import { fromExeY, toExeY } from './terrain'
+import { fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 
 /** How far above the burst the second line starts, in the exe's units: the
@@ -121,25 +121,6 @@ export function sightWorld(
  * the gases' and the heal's, ids 0x5D..0x60, whose flags set `[ph+0x52]`
  * (0x489AAA..0x489AB3; read at 0x40A12B). */
 export const looks = (effect: Sweep['effect']): boolean => !(effect >= 0x5d && effect <= 0x60)
-
-/** A box taken into the exe's space, where heights are doubled: each axis
- * stretched and made a unit again, its half-extent stretched with it. Exact
- * for a box that stands upright; a leaning hull's comes out a hair off
- * square. */
-function exeBox(box: Oriented): Oriented {
-  const stretch = box.axes.map((axis) => ({ x: axis.x, y: toExeY(axis.y), z: axis.z }))
-  const lengths = stretch.map((axis) => Math.hypot(axis.x, axis.y, axis.z))
-  const unit = (i: number): Vec => ({
-    x: stretch[i].x / lengths[i],
-    y: stretch[i].y / lengths[i],
-    z: stretch[i].z / lengths[i]
-  })
-  return {
-    centre: exeSpace(box.centre),
-    axes: [unit(0), unit(1), unit(2)],
-    half: [box.half[0] * lengths[0], box.half[1] * lengths[1], box.half[2] * lengths[2]]
-  }
-}
 
 /**
  * Whether the blast's sphere reaches the ground, so that the landscape is in

@@ -14,6 +14,7 @@ import { mountBarrel } from '../mounts'
 import { isDummySide } from '../provingDummies'
 import { sargeAtTurnStart, sargeHint } from '../sergeant'
 import { pickupCap } from '../skipLadder'
+import { SKILL } from '../skills'
 import { openingReact } from '../turnReact'
 import { letIn } from './arrival'
 import type { BattleCore } from './core'
@@ -232,7 +233,10 @@ const ladderAtTurnStart = (core: BattleCore): void => {
   })
   // At the pig's own position (0x496F4A..0x496FA0 hand the constructor its
   // coordinates), its soles the ground the crate stands on.
-  if (rung !== null) scenery.handOut(rung.skill, rung.amount, pig.position)
+  if (rung === null) return
+  scenery.handOut(rung.skill, rung.amount, pig.position)
+  // The air strikes' rung raises `[game+0x536]` with its crate (0x4972F9).
+  if (rung.skill === SKILL.AIR_STRIKE) core.state.airCalled = true
 }
 
 /**
@@ -274,6 +278,10 @@ export const focus = (core: BattleCore, pig: Pig): void => {
     state
   } = core
   state.loco = footingAt(core, pig)
+  // …on the wedge count the pig is already on: `[pig+0x388]` is the pig's own,
+  // and none of its writers is the turn's (`movement/walls.md` § What 250 needs;
+  // lib/game/standingWedge.ts).
+  Object.assign(state.loco, core.standingWedge.countOf(pig))
   // A climb belongs to the pig that started it, and `settling` waits on this —
   // so a turn handed over on top of one (a pig killed mid-clip) must not leave
   // it set, or nothing ever ends again.

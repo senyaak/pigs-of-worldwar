@@ -328,7 +328,12 @@ export function createCore(parts: BattleParts): BattleCore {
       // its axis is off rest.
       intent.walkKeys = walk !== 0 || turn !== 0
     },
-    aimStep: sights.push,
+    // The aim keys, which the targeting view reads as PAGE UP and PAGE DOWN
+    // (0x49633F), as a player's are (`Battle.setAim`).
+    aimStep(direction) {
+      sights.push(direction)
+      intent.aim = direction
+    },
     aimBy: sights.nudge,
     fire: attack.button,
     hold(skill) {
@@ -343,6 +348,7 @@ export function createCore(parts: BattleParts): BattleCore {
         state.handRow = drawnRow(skill, state.handRow)
       }
     },
+    view: homingAim,
     // The computer's door request (lib/game/battle/doors.ts), and the door its
     // walk watches for: the same scan the door offers a player
     // (lib/game/indoors.ts, `doorScan`). `core` is built below and only asked

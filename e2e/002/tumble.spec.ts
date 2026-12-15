@@ -22,7 +22,8 @@ import { DAMAGE_UNIT } from '../../src/lib/game/projectile'
 import { PIG_MASS, burst, flingSpeed } from '../../src/lib/game/blast'
 import { BARGE_SPEED, PITCH, createTumbles, flingVelocity } from '../../src/lib/game/tumble'
 import { NO_OBSTACLES, PIG_RADIUS, withPigs } from '../../src/lib/game/obstacles'
-import { blastCatches, blastReach, lobOf } from '../../src/lib/game/grenade'
+import { catchesPig } from '../../src/lib/game/blastCatch'
+import { blastReach, lobOf } from '../../src/lib/game/grenade'
 import { fromExeSpeed } from '../../src/lib/game/ballistics'
 import { Game } from '../../src/lib/game/game'
 import type { Pig } from '../../src/lib/game/game'
@@ -270,14 +271,16 @@ test('THE RIM: past it a blast does nothing at all', () => {
   // Play, of TNT: "радиус слишком большой — я отхожу задом все 4 секунды, а меня
   // всё равно задевает на 4 урона." Measured, they were about 2400 units out.
   //
-  // The edge is the remake's: the row's radius and the pig's 85 past it. The exe's
-  // is a square of the radius and 80 (`weapons/fire/blast-range-and-rim.md`,
-  // 0x404200), #677. The damage on the way out is `unit/reach.spec.ts`.
-  const tnt = blastReach(2048)
-  expect(blastCatches(2048 + PIG_RADIUS, tnt)).toBe(true)
-  expect(blastCatches(2048 + PIG_RADIUS + 1, tnt)).toBe(false)
-  expect(blastCatches(2400, tnt), 'four seconds of backing away is out of it').toBe(false)
-  expect(blastCatches(1500, blastReach(1024)), 'and a grenade past its own rim is nothing').toBe(false)
+  // exe: movement/box-sphere.md § What the player sees, 0x404200 — a square of the
+  // row's radius and 80 along the world's axes, so half again as far on a diagonal. The
+  // damage on the way out is `unit/reach.spec.ts`, the rest `unit/blastCatch.spec.ts`.
+  const caught = (radius: number, x: number, z = 0): boolean =>
+    catchesPig({ at: { x: 0, y: 0, z: 0 }, radius }, { position: { x, y: 0, z } })
+  expect(caught(2048, 2048 + 79)).toBe(true)
+  expect(caught(2048, 2048 + 80)).toBe(false)
+  expect(caught(2048, 2400), 'four seconds of backing away is out of it').toBe(false)
+  expect(caught(1024, 1500), 'and a grenade past its own rim is nothing').toBe(false)
+  expect(caught(1024, 1060, 1060), '…but as far off on a diagonal it is caught').toBe(true)
 })
 
 test('a blast with nobody to throw it to still hurts — the fling is optional', () => {

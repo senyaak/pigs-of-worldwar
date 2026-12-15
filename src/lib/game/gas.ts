@@ -55,7 +55,8 @@
 //
 // Pure, game space (Y-down), like the rest of lib/game.
 
-import { blastCatches, blastRange, lobOf } from './grenade'
+import { catchesPig } from './blastCatch'
+import { lobOf } from './grenade'
 import type { Lob, Lobbed } from './grenade'
 import { GasCloud } from './gasCloud'
 import { fromExeFrames } from './ballistics'
@@ -165,12 +166,11 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
     emit({ kind: 'gasPuffed', at, cloud, radius: row.blast, force: row.force })
     const paid = serviced.get(shot.id) ?? new Set<number>()
     serviced.set(shot.id, paid)
-    const reach = blastRange(row)
     // Fifteen points FLAT for the poison and the madness, twenty for the
     // freeze — the row's damage over the health unit. The poison's falloff is only the gate, and
-    // the freeze's arm calls none at all; the sweep's own sphere, radius plus
-    // body, is where both stop, and that is the rim `blastCatches` ends on
-    // (lib/game/grenade.ts). So no share in the amount, and one gate for both.
+    // the freeze's arm calls none at all. Who the cloud catches is its
+    // sweep's, every blast's square (lib/game/blastCatch.ts). So no share in the
+    // amount; the poison's gate in the square's corners is #865's.
     const points = row.damage / DAMAGE_UNIT
     const status = statusOf(cloud)
     for (const pig of world.pigs()) {
@@ -184,9 +184,8 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
       // arm EXCLUDES the status-gas ids 0x5C..0x61 (0x48EB18). A bush does
       // not breathe. `weapons/espionage.md` in the disasm repo.
       if (pig.hidden) continue
+      if (!catchesPig({ at, radius: row.blast }, pig)) continue
       const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
-      const away = Math.hypot(body.x - at.x, body.y - at.y, body.z - at.z)
-      if (!blastCatches(away, reach)) continue
       // The points are paid once per throw…
       if (!paid.has(pig.id)) {
         paid.add(pig.id)

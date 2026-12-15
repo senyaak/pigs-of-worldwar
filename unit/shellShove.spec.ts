@@ -10,7 +10,7 @@ import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { LOB_EFFECT_ID } from '../src/lib/game/blast'
-import { BLAST_PROOF, PROJECTILE_MASS, colliderCorner } from '../src/lib/game/blastSweep'
+import { BLAST_PROOF, PROJECTILE_MASS } from '../src/lib/game/blastSweep'
 import type { Sweep } from '../src/lib/game/blastSweep'
 import { ENDS_ON_A_MINE, MEETS_A_MINE_AS_A_POINT, MINE_HALF } from '../src/lib/game/bodyTouch'
 import { createBullets } from '../src/lib/game/bullets'
@@ -26,7 +26,7 @@ import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Point } from '../src/lib/game/pose'
 import { projectileOf } from '../src/lib/game/projectile'
 import type { Shot } from '../src/lib/game/projectile'
-import { isNullPoint, projectileCollider } from '../src/lib/game/projectileCollider'
+import { colliderRadius, isNullPoint } from '../src/lib/game/projectileCollider'
 import { shoveRound } from '../src/lib/game/shellShove'
 import { ROCKET_KIND } from '../src/lib/game/rocket'
 import { fromExeY } from '../src/lib/game/terrain'
@@ -102,8 +102,8 @@ test('R1 the numbers: the bodies the sweep reaches, and the mass', { tag: '@noda
   // exe: weapons/fire/collider-by-kind.md, § Every kind — a grenade (kind 24)
   // is a sphere of 64, `[shape+0xC]` 64; the 15 ROCKET (kind 46) a box of 64,
   // 55.4.
-  expect(colliderCorner(projectileCollider(24))).toBe(64)
-  expect(colliderCorner(projectileCollider(ROCKET_KIND))).toBeCloseTo(55.4, 1)
+  expect(colliderRadius(24)).toBe(64)
+  expect(colliderRadius(ROCKET_KIND)).toBeCloseTo(55.4, 1)
   // exe: weapons/fire/blast-push-projectile.md, 0x4321D7 — 30, every kind.
   expect(PROJECTILE_MASS).toBe(30)
   // The 15 ROCKET's round is kind 46 (its record's id 434).
@@ -151,11 +151,11 @@ test('R1 a grenade lying still is thrown back into the air', { tag: '@nodata' },
 })
 
 test('R1 the sweep reaches a grenade out to its radius and the sphere\'s 64', { tag: '@nodata' }, () => {
-  // exe: movement/sweep.md, 0x406940..0x406A2D — a candidate while the two
-  // centres are within the blast's radius plus the body's `[shape+0xC]`.
+  // exe: weapons/fire/blast-push-projectile.md § 5, 0x408D60 — a sphere is met
+  // nearer than the two radii together, strictly.
   for (const [across, reached] of [
     [RADIUS + 64 - 1, true],
-    [RADIUS + 64 + 1, false]
+    [RADIUS + 64, false]
   ] as const) {
     const { lobs, one } = lobRig()
     const shot = one(GRENADE, { x: 0, y: -2000, z: 0 }, { vx: 0, vy: 0, vz: 0 })
@@ -354,7 +354,7 @@ test('#626 R2 a flame within the blast\'s radius and 64 is pushed once and flies
     // exe: weapons/fire/collider-by-kind.md, 0x4322AE — kinds 23 and 45 are a
     // sphere of 64, `[shape+0xC]` 64.
     expect(isNullPoint(row.kind)).toBe(false)
-    expect(colliderCorner(projectileCollider(row.kind))).toBe(64)
+    expect(colliderRadius(row.kind)).toBe(64)
     // exe: weapons/fire/blast-push-projectile.md § A gun's round, a dart and
     // a flame — a flame's sphere is met out to R + 64, strictly
     // (blast-push-round.py § 5): pushed at R + 63, not at R + 65.
@@ -406,7 +406,7 @@ test('R3 a gun\'s round that touches a laid mine ends there, and the mine stays'
   // the guns' rounds, the darts and the HMG's are the null point, met as a
   // point (movement/collision-box.md § Box and point, 0x403ED0). The flames,
   // kinds 23 and 45, are spheres of 64 (0x4322AE): their box-against-sphere
-  // touch (0x404200) waits on its face routine 0x405C80 (senyaak/pigs-disasm#324),
+  // touch (0x404200) is #632,
   // and the droplets 21 and 22 on #502.
   expect([...MEETS_A_MINE_AS_A_POINT].sort((a, b) => a - b)).toEqual([12, 13, 14, 15, 16, 17, 18, 19, 36, 44, 54])
   // exe: weapons/fire/collider-by-kind.md — kinds 38..41 a box of 64, 32 a

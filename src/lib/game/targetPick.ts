@@ -213,6 +213,20 @@ export const crowd = (field: readonly FieldPig[], me: FieldPig, enemy: FieldPig)
   return n
 }
 
+/**
+ * **The point 0x447640 packs for a skill of 19..34**: the middle of the enemy
+ * and every other pig not on the computer's side within 1536 of it, each axis
+ * the whole coordinates summed and divided with truncation; null when the enemy
+ * stands alone, and the record keeps its target (0x4478E0..0x447914;
+ * `ai/targeting-arm.md` § The point the arm aims at).
+ */
+export const crowdMiddle = (field: readonly FieldPig[], me: FieldPig, enemy: FieldPig): { x: number; z: number } | null => {
+  const group = field.filter((pig) => pig.side !== me.side && pig.id !== enemy.id && exeDistance(enemy, pig) < CROWD_RANGE)
+  if (group.length === 0) return null
+  const sum = [enemy, ...group].reduce((at, pig) => ({ x: at.x + Math.trunc(pig.x), z: at.z + Math.trunc(pig.z) }), { x: 0, z: 0 })
+  return { x: Math.trunc(sum.x / (group.length + 1)), z: Math.trunc(sum.z / (group.length + 1)) }
+}
+
 /** The whole percent of its maximum a pig has, `([+0x4C] >> 7) × 100 /
  * ([+0x3B8] >> 7)` (0x44984C..0x449865). */
 const percent = (pig: FieldPig): number =>

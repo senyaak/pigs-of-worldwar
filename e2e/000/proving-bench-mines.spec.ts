@@ -8,7 +8,7 @@
 //   `rand & 7` on top of its row's +0x18 (weapons/fire/projectile-class.md; the state
 //   machine at 0x436A62, weapons/cluster.md).
 // - **Damage at the core and at the rim**: row +0x0C over 128, whole inside 512 units
-//   (weapons/fire/damage.md, 0x48CC33), and a dummy a unit inside the remake's rim and
+//   (weapons/fire/damage.md, 0x48CC33), and a dummy a unit inside the sweep's edge and
 //   one past it.
 // - **The throw of the dummy**: row +0x08 over a pig's mass of 30, falling off from
 //   the burst itself with no core (weapons/fire/phantom-sweep.md, 0x40A500;
@@ -56,11 +56,11 @@ const SUPER_TNT = 38
 
 /** The points a dummy stands with, far past anything laid here. */
 const STOUT = 1000
-/** The remake's rim, the row's +0x04 and a pig's 85: 1024 for all four mine rows
- * (weapons/mines.md, 0x4C2624, 0x4C264C, 0x4C2674, 0x4C269C), 2048 for TNT (0x4C287C).
- * That the two add is the lob bench's inference: the sweep's fine test is not read. */
-const MINE_RIM = 1024 + 85
-const TNT_RIM = 2048 + 85
+/** The sweep's edge along an axis, the row's +0x04 and a pig's 80
+ * (movement/box-sphere.md, 0x404200): 1024 for all four mine rows
+ * (weapons/mines.md, 0x4C2624, 0x4C264C, 0x4C2674, 0x4C269C), 2048 for TNT (0x4C287C). */
+const MINE_RIM = 1024 + 80
+const TNT_RIM = 2048 + 80
 /** Far enough behind the head of the strip that the layer stands clear of his own
  * charge: past the 512 a mine's plant asks about, and past TNT's rim. */
 const CLEAR_OF_A_MINE = 1000
@@ -270,8 +270,8 @@ test('35 MINE refused: clicks in 25 frames, blows 25 frames after the turn, 20 p
   // about 24.5 at this distance.
   expect(line.inside.throws).toHaveLength(1)
   expectThrow(line.inside.throws[0], line.inside.from[0], 3900, 1024)
-  // The remake's rim, the row's radius and 85 past it: the exe's is a square of the
-  // radius and 80, #677.
+  // exe: movement/box-sphere.md, 0x404200: the sweep's square, the row's radius and the
+  // pig's 80 past it.
   expect(line.outside.damage).toEqual([])
   expect(line.outside.throws).toEqual([])
 })

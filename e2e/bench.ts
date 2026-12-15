@@ -20,7 +20,7 @@ import { GAME_DIR } from './launch'
 import { loadClips, loadGameText, loadModel } from '../src/main/assets'
 import { loadProvingGround } from '../src/main/provingGround'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
-import { bodyExtent, originY } from '../src/lib/game/body'
+import { bodyExtent } from '../src/lib/game/body'
 import { STEP_SECONDS, buildQuery, createEngine } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
@@ -152,21 +152,19 @@ export function standAt({ engine }: Bench, dummy: Pig, x: number, z: number): vo
   dummy.position = { x, y: restingY(engine.query, x, z), z }
 }
 
-/** How far this spot is from the nearest of what goes off. */
-const nearest = (from: Point[], x: number, y: number, z: number): number =>
-  Math.min(...from.map((at) => Math.hypot(x - at.x, y - at.y, z - at.z)))
+/** How far this spot is from the nearest of what goes off, as a blast's sweep reaches a
+ * pig over flat ground: the farther of the two along the world's axes.
+ * exe: movement/box-sphere.md § What the player sees, 0x404200 — a square. */
+const nearest = (from: Point[], x: number, z: number): number =>
+  Math.min(...from.map((at) => Math.max(Math.abs(x - at.x), Math.abs(z - at.z))))
 
 /**
- * Stand a dummy off to one side of `end`, as far along z as keeps its body's centre
+ * Stand a dummy off to one side of `end`, as far along z as keeps it
  * this far from the nearest of `from`, on whatever ground is there: how a bench puts
  * one just inside a blast's rim and one just outside it.
  */
 export function standOff(bench: Bench, dummy: Pig, from: Point[], end: Point, side: number, distance: number): void {
-  const { engine } = bench
-  const away = (off: number): number => {
-    const z = end.z + side * off
-    return nearest(from, end.x, originY(restingY(engine.query, end.x, z), dummy.body), z)
-  }
+  const away = (off: number): number => nearest(from, end.x, end.z + side * off)
   let off = 0
   while (away(off + 1) <= distance) off += 1
   standAt(bench, dummy, end.x, end.z + side * off)

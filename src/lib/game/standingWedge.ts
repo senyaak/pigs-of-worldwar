@@ -12,7 +12,10 @@
 // pig's walk, a flight, a mad pig's legs, the walk home. A pig none of them
 // steps — one standing still, not acting — is counted by this, on the same
 // count it had: while another steps it this holds that one's count, and when it
-// lets go the count goes on from there, as the exe's one field does.
+// lets go the count goes on from there, as the exe's one field does. A turn's
+// handover is one such change of hands: the next acting pig's walk starts on
+// `countOf` (lib/game/battle/handover.ts, `focus`), and the pig whose turn is
+// over is counted here from where its walk left it.
 //
 // The ladder is the pig update's, the crush first. Past 25 the pig is handed to
 // the flights (lib/game/tumble.ts) on its count, and their first step throws it
@@ -59,6 +62,9 @@ export interface StandingWedgeWorld {
 export interface StandingWedge {
   /** One step of every pig's count. `acting` is stepped on `loco`, the battle's. */
   update(delta: number, where: { acting: Pig; loco: LocomotionState }): void
+  /** The count this pig is on now, whoever steps it: what the next to step it
+   * goes on from. */
+  countOf(pig: Pig): WedgeCount
 }
 
 /** A pig's count, and whether it is this module's own or the state of whatever
@@ -78,7 +84,13 @@ export function createStandingWedge(world: StandingWedgeWorld, emit: Emit): Stan
     return world.tumbles.flight(pig) ?? world.madRun.legs(pig) ?? world.walkHome.legs(pig)
   }
 
+  const countOf = (pig: Pig): WedgeCount => {
+    const { wedgedFrames, wedgeCarry } = held.get(pig.id)?.count ?? { wedgedFrames: 0, wedgeCarry: 0 }
+    return { wedgedFrames, wedgeCarry }
+  }
+
   return {
+    countOf,
     update(delta, { acting, loco }) {
       for (const pig of world.pigs()) {
         if (isDead(pig) || pig.gone || world.riding(pig) || world.ejects.has(pig)) continue
@@ -89,12 +101,7 @@ export function createStandingWedge(world: StandingWedgeWorld, emit: Emit): Stan
         }
         // Let go of: the count goes on from where its stepper left it.
         const had = held.get(pig.id)
-        const count: WedgeCount =
-          had === undefined
-            ? { wedgedFrames: 0, wedgeCarry: 0 }
-            : had.own
-              ? had.count
-              : { wedgedFrames: had.count.wedgedFrames, wedgeCarry: had.count.wedgeCarry }
+        const count: WedgeCount = had?.own === true ? had.count : countOf(pig)
         held.set(pig.id, { count, own: true })
         const { x, y, z } = pig.position
         countWedge(count, wedgedAt(query, world.obstacles, x, y, z), delta)
