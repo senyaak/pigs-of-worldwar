@@ -155,5 +155,12 @@
   canvas in the frame the blow lands, for a rifle round and a bayonet, by
   `e2e/002/hit-face.spec.ts`. `[exe]` `anim/faces.md`, 0x4786D1, 0x4786E9;
   0x478AD9, 0x478AF1.
-- A Lard pig's resting eyes read the English row its voice speaks, where the
-  exe reads its origin nation's (`[deliberate]`, lib/game/nations.ts).
+- **A Lard pig rests in its own eyes, like anyone.** Its identity and its
+  nation come off the name row the launch rolls for it, one of Team Lard's
+  twenty (`lib/game/lardRoll.ts`), and that nation is 0..5, never Lard: one
+  rests wide-eyed, one pained, one with its eyes shut. Five of the rows (9, 11,
+  13, 16, 19) rest relaxed, which Lard is drawn angry in. `[exe]`
+  `anim/faces.md` § A Lard pig's R, 0x472860..0x472922, 0x4D33A0; the roll
+  0x482520, `army/final-army.md`.
+- `[gap]` A Lard pig's voice and its turn's sting still follow the side, not
+  the pig's origin: #699, #704.

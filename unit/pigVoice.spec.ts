@@ -65,8 +65,9 @@ test('a nation speaks its SKIN\'s row, and Lard falls back to English', { tag: '
   expect(speechOf(3)).toBe('RU')
   expect(speechOf(4)).toBe('JA')
   expect(speechOf(5)).toBe('GE')
-  // TL ships no files at all and the exe never selects it: Lard pigs carry an
-  // origin nation our roster has no room for. `[deliberate]`.
+  // TL ships no files at all and the exe never selects it: Lard pigs speak
+  // their own origin's. Asked by the side, the remake still says English
+  // (`[gap]`, #699, #704).
   expect(speechOf(LARD)).toBe('EN')
   expect(SKIN_SPEECH).not.toContain('TL')
 })
