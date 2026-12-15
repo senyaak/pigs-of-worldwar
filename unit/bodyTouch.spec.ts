@@ -29,7 +29,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import type { Point } from '../src/lib/game/pose'
 import type { BattleEvent } from '../src/lib/game/events'
-import { boxCorner } from '../src/lib/game/blastSweep'
+import { cornerRadius } from '../src/lib/game/projectileCollider'
 import { toExeY } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 
@@ -49,7 +49,7 @@ const BODY = { footOffset: 100, crownRise: 80 }
  * its length along its flight, and its corner radius, the farthest it reaches
  * any way (0x4056E2). */
 const ROUND_HALF_LENGTH = 64
-const ROUND_CORNER = boxCorner(0x40, 0x80, 0x40)
+const ROUND_CORNER = cornerRadius(0x40, 0x80, 0x40)
 /** The remake moves a round at most its own 35 between two tests (`LOB_STEP`,
  * lib/game/lobs.ts), so the first test that finds it touching is no further in
  * than that. The remake's, not the exe's: it is how finely this is sampled. */

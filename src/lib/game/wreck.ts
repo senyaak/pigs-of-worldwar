@@ -23,6 +23,9 @@ import { blastReach } from './grenade'
 import type { Pig } from './game'
 import type { Hulls } from './hullDamage'
 import type { Building, PutOut } from './indoors'
+import { orientedOf } from './obstacles'
+import type { Oriented } from './orientedBox'
+import { exeBox } from './projectileBody'
 import { originY } from './body'
 import type { Point } from './pose'
 import type { Random } from './random'
@@ -177,6 +180,9 @@ export interface WreckParts {
   /** Whether this pig's body is out of the physics: it sits inside a building or
    * a vehicle (lib/game/indoors.ts), or rides a jetpack (lib/game/jetpack.ts). */
   inside: (pig: Pig) => boolean
+  /** Every mount still on the map, where it now stands (lib/game/indoors.ts,
+   * `Indoors.all`): a big gun's box turns with it. */
+  mounts: () => readonly Building[]
   /** Take a building off the mounts and hand back every pig on its occupant
    * list, in the order they got in, and where each is now (`Indoors.remove`). */
   evict: (id: Wreckable['id']) => readonly PutOut[]
@@ -193,6 +199,10 @@ export interface WreckParts {
 export interface Wrecks {
   /** Every building still standing; a blast takes one off as it goes. */
   standing: Wreckable[]
+  /** A standing building's collider as a blast's sweep meets it
+   * (lib/game/blastCatch.ts), in the exe's space: its record's box, turned as it
+   * now is (0x440345, `objects/buildings.md`). */
+  collider(building: Wreckable): Oriented
   /**
    * Whether this pig is OUT of every blast because it sits inside a building or a
    * vehicle, or rides a jetpack. `[exe]` getting in sets bit 0 of the body's
@@ -216,6 +226,11 @@ export interface Wrecks {
 export function createWrecks(parts: WreckParts): Wrecks {
   return {
     standing: wreckablesOf(parts.objects),
+    collider: (building) => {
+      const mount = parts.mounts().find((one) => one.id === building.id)
+      if (mount === undefined) throw new Error(`wreck: building ${building.id} stands and is no mount`)
+      return exeBox(orientedOf(mount.box))
+    },
     sheltered: parts.inside,
     rings: (kind) => ringsMetal(kind, parts.random),
     hulls: parts.hulls,

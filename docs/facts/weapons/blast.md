@@ -14,14 +14,28 @@
 - `[exe]` **Blast points are cut to whole points, not rounded**
   (`weapons/fire/blast-range-and-rim.md`, 0x477C4A; the heal the same, 0x47790A; a
   building's blow, `objects/buildings.md`, 0x4406F4). `pointsAt` in `lib/game/blast.ts`.
-- **A blast catches a pig out to the row's radius + 85, in a circle**, 1109 for a
-  grenade, where it still deals eleven of its thirty (`blastRim`,
-  `lib/game/grenade.ts`). The exe's edge is a square of the radius and 80 (0x404200):
-  open, #677; what it does in that square's far corners, #865.
+- `[exe]` **A blast catches a pig in a square round the burst**, its sides along the
+  world's axes, 80 past the row's radius: 1104 for a grenade along x and along z, where
+  it still deals eleven of its thirty, and up to 1561 on a diagonal
+  (`movement/box-sphere.md` § What the player sees, 0x404200). The sweep has no test of
+  distance but that of its sphere against the body's own collider (0x40A0D1), and a
+  pig's is a box 160 × 320 × 160 that never turns (0x466F19, 0x4065FA). Every edge is
+  strict. `catches` and `catchesPig`, `lib/game/blastCatch.ts`; `unit/blastCatch.spec.ts`.
+  - A hull, a building, a breakable and a missile in flight are caught the same way
+    round their own box, turned as it stands; a ball nearer than the two radii together
+    (0x408D60); a bullet or a dart never (0x4087B0).
+  - Nothing is caught past the burst's own 2048 cell of the map's grid and the eight
+    round it (0x4A75B0, 0x40686D..0x4068C2; `lib/game/filingGrid.ts`): it cuts the far
+    side of a 2048 blast, by where in its cell the burst falls. A blast off the grid
+    catches nothing (0x406B01).
+  - `[gap]` Past the falloff's end, inside the square, the remake does nothing to what
+    it caught: the exe's pull, heal and gas there are #865.
+  - `[gap]` The struck body's own term in the divisor is #1260, and a ramp's, step's or
+    roof's turned plank in place of its record's whole box #393.
 - `[exe]` **A blast's throw has no core.** It falls off from the burst itself, as
   1 − 3d/4R over the row's radius, d to the body's centre (`weapons/fire/phantom-sweep.md`,
   0x40A500; `weapons/fire/blast-push-projectile.md`, 0x40A726..0x40A7D5): a grenade
-  throws a pig 133.5 from it at 78.2, and one 1109 out at 16.3, where the damage is
+  throws a pig 133.5 from it at 78.2, and one 1103 out at 16.7, where the damage is
   still whole at the first. The damage's 512 of full points is not in it. A pig, a
   corpse and a projectile in flight run the same law (`sweepFalloff`,
   `lib/game/blastPush.ts`); the pig's distance is the one its damage is measured on.

@@ -18,7 +18,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { blastReach } from '../src/lib/game/grenade'
 import { createHulls } from '../src/lib/game/hullDamage'
-import { ARMING_FRAMES, PACK_CORNER, PACK_DAMAGE, createJetpack } from '../src/lib/game/jetpack'
+import { ARMING_FRAMES, JETPACK_KIND, PACK_DAMAGE, createJetpack } from '../src/lib/game/jetpack'
 import type { PackState } from '../src/lib/game/jetpack'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Obstacle } from '../src/lib/game/obstacles'
@@ -28,9 +28,11 @@ import { seeded } from '../src/lib/game/random'
 import { createWrecks } from '../src/lib/game/wreck'
 import type { BattleEvent } from '../src/lib/game/events'
 import { TILE_WATER } from '../src/lib/formats/pmg'
-import { fromExeY } from '../src/lib/game/terrain'
+import { fromExeY, toExeY } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
+import type { Point } from '../src/lib/game/pose'
+import { colliderRadius, projectileCollider } from '../src/lib/game/projectileCollider'
 
 /** 45° in the aim's own units, the jetpack's floor (lib/game/aim.ts). */
 const AIM_45 = 512
@@ -96,10 +98,9 @@ const grenadeBeside = (pack: PackState, across: number, effect = LOB_EFFECT_ID):
 test('R3 the numbers: the pack\'s box and the mass', { tag: '@nodata' }, () => {
   // exe: weapons/projectile-contacts.md, 0x4322A2 — kind 47's collider is the
   // box resized (0, 0x40, 0x80, 0x40); movement/collision-box.md, 0x4056E2 —
-  // its corner radius sqrt(32² + 64² + 32²), what the candidate builder adds
-  // to the blast's radius (movement/sweep.md, 0x406940).
-  expect(PACK_CORNER).toBeCloseTo(Math.sqrt(6144), 9)
-  expect(PACK_CORNER).toBeCloseTo(78.38, 2)
+  // its corner radius sqrt(32² + 64² + 32²).
+  expect(projectileCollider(JETPACK_KIND)).toEqual({ box: [0x40, 0x80, 0x40] })
+  expect(colliderRadius(JETPACK_KIND)).toBeCloseTo(78.38, 2)
   // exe: weapons/fire/blast-push-projectile.md, 0x4321D7 — the mass is the
   // literal 30, every kind.
   expect(PROJECTILE_MASS).toBe(30)
@@ -137,23 +138,40 @@ test('R3 a blast sets the pack off in its first five frames, after one frame of 
   expect(knocked).toEqual([pig])
 })
 
-test('R3 the sweep reaches the pack out to its radius and the box\'s corner', { tag: '@nodata' }, () => {
-  // exe: movement/sweep.md, 0x406940..0x406A2D — a candidate while the two
-  // centres are within the blast's radius plus the pack's corner radius.
-  const inside = rig()
-  inside.jetpack.begin(inside.pig, AIM_45)
-  inside.frame()
-  inside.jetpack.blasted(grenadeBeside(inside.pack(), GRENADE_RADIUS + PACK_CORNER - 1))
-  inside.frame()
-  expect(inside.bursts()).toHaveLength(1)
+/** Whether a grenade going off at `off` from the pack, in the exe's space, sets
+ * it off; `off` is told from the pack's latest move. */
+const setOffFrom = (off: (pack: PackState) => Point): boolean => {
+  const { pig, jetpack, frame, pack, bursts } = rig()
+  jetpack.begin(pig, AIM_45)
+  frame()
+  const was = pack()
+  const at = off(was)
+  jetpack.blasted({
+    at: { x: was.x + at.x, y: was.y + fromExeY(at.y), z: was.z + at.z },
+    effect: LOB_EFFECT_ID,
+    radius: GRENADE_RADIUS,
+    force: GRENADE_FORCE
+  })
+  frame()
+  return bursts().length === 1
+}
 
-  const outside = rig()
-  outside.jetpack.begin(outside.pig, AIM_45)
-  outside.frame()
-  outside.jetpack.blasted(grenadeBeside(outside.pack(), GRENADE_RADIUS + PACK_CORNER + 1))
-  outside.frame()
-  expect(outside.bursts()).toHaveLength(0)
-  expect(outside.jetpack.state().pack).not.toBeNull()
+test('#677 R2 the sweep reaches the pack 64 past its radius along its flight and 32 beside it', { tag: '@nodata' }, () => {
+  // exe: movement/box-sphere.md § The flying jetpack's box, the table's R 1024:
+  // 1088.0 along the long axis, ahead and behind; 1056.0 across, face on.
+  const along = (distance: number) => (pack: PackState): Point => {
+    const move = { x: pack.vx, y: toExeY(pack.vy), z: pack.vz }
+    const share = distance / Math.hypot(move.x, move.y, move.z)
+    return { x: move.x * share, y: move.y * share, z: move.z * share }
+  }
+  // Its pose is whole angle units of 4096 to a turn, so the flight and the box's
+  // long axis are up to 1/1300 apart: a unit either side of the edge is clear of it.
+  for (const way of [1, -1]) {
+    expect(setOffFrom(along(way * 1086.5))).toBe(true)
+    expect(setOffFrom(along(way * 1089.5))).toBe(false)
+    expect(setOffFrom(() => ({ x: way * 1055, y: 0, z: 0 }))).toBe(true)
+    expect(setOffFrom(() => ({ x: way * 1057, y: 0, z: 0 }))).toBe(false)
+  }
 })
 
 /** A grenade's blast straight below the pack by `below` units of the EXE's
@@ -167,22 +185,22 @@ const grenadeBelow = (pack: PackState, below: number): Sweep => ({
 })
 
 test('R3 the sweep measures the height between them in the exe\'s space', { tag: '@nodata' }, () => {
-  // exe: movement/sweep.md, 0x406985..0x406A2D — body − burst is taken in the
-  // exe's own space, where heights are doubled, against the radius 1024 and
-  // the corner √6144 ≈ 78.4, both exe numbers: a burst 1100 below in the exe
-  // (550 here) is within 1102.4 and reaches; one 1200 below (600 here) is
-  // out, though 600 of our own height would be well inside.
+  // exe: movement/box-sphere.md § The test, 0x40438F — the burst is taken into
+  // the box's frame in the exe's own space, where heights are doubled, against
+  // the radius 1024: a burst 1000 below in the exe (500 here) reaches; one 1600
+  // below (800 here) is past every corner of the region, 1492.7, though 800 of
+  // our own height would be well inside.
   const near = rig()
   near.jetpack.begin(near.pig, AIM_45)
   near.frame()
-  near.jetpack.blasted(grenadeBelow(near.pack(), 1100))
+  near.jetpack.blasted(grenadeBelow(near.pack(), 1000))
   near.frame()
   expect(near.bursts()).toHaveLength(1)
 
   const far = rig()
   far.jetpack.begin(far.pig, AIM_45)
   far.frame()
-  far.jetpack.blasted(grenadeBelow(far.pack(), 1200))
+  far.jetpack.blasted(grenadeBelow(far.pack(), 1600))
   far.frame()
   expect(far.bursts()).toHaveLength(0)
   expect(far.jetpack.state().pack).not.toBeNull()
@@ -327,6 +345,7 @@ test('R3 the rider is not reached by the blast that sets the pack off', { tag: '
     pigs: () => pigs,
     random: seeded(7),
     inside: (one) => jetpack.rides(one),
+    mounts: () => [],
     evict: () => [],
     setDown: () => {},
     hulls: createHulls({ objects: [], mounts: () => [] }, emit)

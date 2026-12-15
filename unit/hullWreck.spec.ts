@@ -167,6 +167,7 @@ const field = (name: string, field12 = 255) => {
       pigs,
       random: seeded(7),
       inside: (pig) => indoors.inside(pig) !== null,
+      mounts: () => indoors.all(),
       evict: (id) => indoors.remove(id),
       setDown: (pig, origin) => {
         pig.position = { x: origin.x, y: origin.y + pig.body.footOffset, z: origin.z }
@@ -190,6 +191,19 @@ test('a blast short of its health: the number, the clang, nobody inside hurt', {
   expect(events.some((one) => one.kind === 'wrecked')).toBe(false)
   // exe: the driver is out of the sweep (bit 0 of [body+0x44], 0x46A0ED; 0x406A3F).
   expect(inside.health).toBe(100)
+})
+
+test('#677 a hull is caught out to the radius past its own box, along it and beside it', { tag: '@nodata' }, () => {
+  // exe: movement/box-sphere.md § When it hits, 0x404200 — the TANK's box, 352 along and
+  // 192 across by half (0x499D1F): its arm clangs on every blast that reaches it (0x49C744).
+  // A record of no yaw looks along z.
+  const reached = (x: number, z: number): boolean => {
+    const { world, events, centre } = field('TANK')
+    burst({ x: centre.x - x, y: centre.y, z: centre.z + z }, GRENADE, world, (event) => events.push(event))
+    return events.some((one) => one.kind === 'clanged')
+  }
+  const sides = [reached(0, 1024 + 351), reached(0, 1024 + 353), reached(1024 + 191, 0), reached(1024 + 193, 0)]
+  expect(sides).toEqual([true, false, true, false])
 })
 
 test('a gas or a heal reaches no hull, and a blast out of reach neither', { tag: '@nodata' }, () => {

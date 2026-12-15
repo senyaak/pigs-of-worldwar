@@ -23,9 +23,9 @@ import type { Flying, Sweep } from '../src/lib/game/blastSweep'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { blastReach } from '../src/lib/game/grenade'
-import { GUIDED_CORNER } from '../src/lib/game/guided'
-import { HOMING_CORNER } from '../src/lib/game/homing'
-import { PACK_CORNER } from '../src/lib/game/jetpack'
+import { guidedBody } from '../src/lib/game/guided'
+import { homingBody } from '../src/lib/game/homing'
+import { packBody } from '../src/lib/game/jetpack'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Obstacle } from '../src/lib/game/obstacles'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
@@ -168,13 +168,18 @@ test('R1 a pig hidden from both lines takes no damage and no push; one line clea
 test('R1 a flying jetpack, guided or homing missile hidden from both lines is neither pushed nor set off', { tag: '@nodata' }, () => {
   // exe: weapons/fire/phantom-sweep.md, 0x409EF0 — the sweep takes a flying
   // projectile like any body, so the same lines gate it (0x40A125..0x40A274).
-  for (const corner of [PACK_CORNER, GUIDED_CORNER, HOMING_CORNER]) {
+  const still = { vx: 0, vy: 0, vz: 0, mx: 0, my: 0, mz: 0 }
+  for (const body of [
+    packBody(PIG_CENTRE, { x: 0, y: 0, z: 0 }),
+    guidedBody({ ...PIG_CENTRE, ...still }),
+    homingBody({ ...PIG_CENTRE, ...still })
+  ]) {
     const flying = (): Flying => ({ ...PIG_CENTRE, vx: 0, vy: 0, vz: 0 })
     const hiddenOne = flying()
-    expect(strike(grenade(), hiddenOne, corner, world([wall(256)]))).toBe(false)
+    expect(strike(grenade(), hiddenOne, body, world([wall(256)]))).toBe(false)
     expect(hiddenOne).toEqual(flying())
     const overFence = flying()
-    expect(strike(grenade(), overFence, corner, world([wall(96)]))).toBe(true)
+    expect(strike(grenade(), overFence, body, world([wall(96)]))).toBe(true)
     expect(overFence.vx).toBeGreaterThan(0)
   }
 })

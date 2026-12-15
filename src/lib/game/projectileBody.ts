@@ -42,6 +42,25 @@ export type ProjectileBody = { point: Vec } | { sphere: Vec; radius: number } | 
 /** A point of game space in the exe's: the height doubled back (`toExeY`). */
 export const exeSpace = (at: Point): Vec => ({ x: at.x, y: toExeY(at.y), z: at.z })
 
+/** A box taken into the exe's space, where heights are doubled: each axis
+ * stretched and made a unit again, its half-extent stretched with it. Exact
+ * for a box that stands upright; a leaning hull's comes out a hair off
+ * square. */
+export function exeBox(box: Oriented): Oriented {
+  const stretch = box.axes.map((axis) => ({ x: axis.x, y: toExeY(axis.y), z: axis.z }))
+  const lengths = stretch.map((axis) => Math.hypot(axis.x, axis.y, axis.z))
+  const unit = (i: number): Vec => ({
+    x: stretch[i].x / lengths[i],
+    y: stretch[i].y / lengths[i],
+    z: stretch[i].z / lengths[i]
+  })
+  return {
+    centre: exeSpace(box.centre),
+    axes: [unit(0), unit(1), unit(2)],
+    half: [box.half[0] * lengths[0], box.half[1] * lengths[1], box.half[2] * lengths[2]]
+  }
+}
+
 /** No turn at all: the identity 3×3 (slot +0x48 handed (0, 0, 0)). */
 export const UNTURNED: Axes = [
   { x: 1, y: 0, z: 0 },

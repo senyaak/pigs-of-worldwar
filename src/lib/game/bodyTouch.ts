@@ -244,9 +244,8 @@ export const ENDS_ON_A_MINE: ReadonlySet<ProjectileKind> = new Set([
  * The kinds of `ENDS_ON_A_MINE` whose touch is built: those whose body is the
  * null point, which meets the mine's box as a point (`mineTouching`). The two
  * flames, kinds 23 and 45, are spheres of 64 (0x4322AE) and meet the box by
- * the box-against-sphere test 0x404200, whose face routine 0x405C80 is unread
- * (`movement/collision-box.md` § Open; senyaak/pigs-disasm#324): they fly on
- * past a mine for now. The fire-rain droplet (21) is a sphere too, and meets a
+ * the box-against-sphere test 0x404200 (`movement/box-sphere.md`): that touch is
+ * not built, so they fly on past a mine for now (#632). The fire-rain droplet (21) is a sphere too, and meets a
  * laid mine by its box (`mineBox`; lib/game/lobs.ts).
  */
 export const MEETS_A_MINE_AS_A_POINT: ReadonlySet<ProjectileKind> = new Set(

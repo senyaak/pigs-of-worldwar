@@ -132,6 +132,7 @@ function rig(
       pigs,
       random: seeded(7),
       inside: (pig) => indoors.inside(pig) !== null,
+      mounts: () => indoors.all(),
       evict: (id) => indoors.remove(id),
       setDown: () => {},
       hulls

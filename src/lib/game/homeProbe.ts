@@ -21,6 +21,7 @@
 //
 // Pure: boxes in, a verdict out. Game space, Y-down.
 
+import { filedIn, filedRound } from './filingGrid'
 import { PIG_HEIGHT, orientedOf, walkingPig } from './obstacles'
 import type { Obstacle, PigBody } from './obstacles'
 import { overlap } from './orientedBox'
@@ -29,27 +30,6 @@ import type { Oriented } from './orientedBox'
 /** The probe's box across and deep: 256.0 on both (`0x43800000`, 0x472FA6 and
  * 0x472FDB). */
 export const PROBE_ACROSS = 256
-
-/** The side of a cell of the map's object grid: 16 by 16 cells over −0x4000..0x3FFF,
- * `(x + 0x4000) >> 11` (0x4A75B0; `movement/sweep.md` § The candidates). */
-export const FILING_CELL = 2048
-const FILING_CELLS = 16
-const FILING_ORIGIN = 0x4000
-
-/** The grid cell a point is filed in, or null off the grid (0x4A75B0's 0x100). */
-function filedIn(x: number, z: number): { col: number; row: number } | null {
-  const col = Math.floor((x + FILING_ORIGIN) / FILING_CELL)
-  const row = Math.floor((z + FILING_ORIGIN) / FILING_CELL)
-  if (col < 0 || col >= FILING_CELLS || row < 0 || row >= FILING_CELLS) return null
-  return { col, row }
-}
-
-/** Whether something filed at (x, z) is among the sweep's candidates for a pig filed
- * at `pig`: its cell or one of the eight around it. */
-function withinReach(pig: { col: number; row: number }, x: number, z: number): boolean {
-  const cell = filedIn(x, z)
-  return cell !== null && Math.abs(cell.col - pig.col) <= 1 && Math.abs(cell.row - pig.row) <= 1
-}
 
 /** The probe's box at a spot whose landscape is at `ground`: never turned, as a pig's
  * box is not (`movement/collision-box.md` § A pig's box is not turned), its bottom
@@ -82,10 +62,10 @@ export function probeAccepts(
   if (home === null) return true
   const probe = probeBox(spot.x, ground, spot.z)
   for (const box of boxes) {
-    if (withinReach(home, box.x, box.z) && overlap(probe, orientedOf(box))) return false
+    if (filedRound(home, box.x, box.z) && overlap(probe, orientedOf(box))) return false
   }
   for (const pig of pigs) {
-    if (withinReach(home, pig.x, pig.z) && overlap(probe, walkingPig(pig.x, pig.z, pig.y))) return false
+    if (filedRound(home, pig.x, pig.z) && overlap(probe, walkingPig(pig.x, pig.z, pig.y))) return false
   }
   return true
 }
