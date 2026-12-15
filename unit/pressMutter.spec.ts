@@ -86,8 +86,10 @@ test('52 HEALING HANDS: the press mutters once — even one that finds nobody', 
   const alone = field(11)
   const lonely: BattleEvent[] = []
   const nobody = createHealing({ pigs: () => alone, clips, afflicted: () => false }, (event) => lonely.push(event))
-  expect(nobody.begin(alone[0])).toBe(false)
-  expect(mutters(lonely)).toEqual([{ kind: 'muttered', pig: alone[0].id, at: expect.anything() }])
+  expect(nobody.begin(alone[0])).toBe(true)
+  expect(lonely).toEqual([{ kind: 'muttered', pig: alone[0].id, at: expect.anything() }])
+  nobody.update(2, alone[0])
+  expect(mutters(lonely)).toHaveLength(1)
 })
 
 test('53 MEDIC: the press mutters once, before the fuse runs', { tag: '@nodata' }, () => {

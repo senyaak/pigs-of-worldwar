@@ -216,17 +216,18 @@ test('#250 R1 the effort is P_EXERT at the same 40..55, 90..121', { tag: '@nodat
   expect(low[0].rate).toBeCloseTo(1.21, 6)
 })
 
-test('#250 R1 the coin-flip fart: nothing half the time, else P_FART1..3 at 50..65, 100..115', { tag: '@nodata' }, () => {
+test('#250 R1 the coin-flip fart, its coin come up: P_FART1..3 at 50..65, 100..115', { tag: '@nodata' }, () => {
   const strain: BattleEvent = { kind: 'strained', pig: 1 }
-  // exe: anim/audio-events.md id 43, 0x474432..0x474439 — `rand & 1` set leaves the arm
-  expect(heardAt(strain, 0.25)).toEqual([])
+  // The coin (exe: 0x474432..0x474439) is the engine's, unit/colouredPuffs.spec.ts:
+  // a `strained` is a fart, whatever the sound rolls.
+  expect(heardAt(strain, 0.25)).toHaveLength(1)
   // exe: 0x474466..0x474497 — Sound::Play(0x3E + rand % 3, 0x32 + (rand & 0xF), 0x64 + (rand & 0xF))
   const loud = heardAt(strain, 0.9999)
   expect(loud.map(({ name }) => name)).toEqual(['P_FART3'])
   expect(loud[0].gain).toBeCloseTo(0.5, 6)
   expect(loud[0].rate).toBeCloseTo(1.15, 6)
   const random = Math.random
-  const rolls = [0.75, 0, 0, 0]
+  const rolls = [0, 0, 0]
   Math.random = () => rolls.shift() ?? 0
   try {
     const first = heard(strain)

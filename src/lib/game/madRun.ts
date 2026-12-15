@@ -31,9 +31,11 @@
 // the locomotion's; this writes the test onto the legs it steps and onto the
 // acting pig's state (`facesThrow`), and the tumbles onto every other flight.
 //
-// The two effects of the arm, 0x11 every frame and 0x12 off the head with the
-// shriek, and the fart's 0x24, are not built: what they look like is not read
-// (`weapons/gas.md` § Not established).
+// **And it steams**: the shriek's frame puffs red off the snout (0x46D440),
+// whether or not the shriek itself is heard, every frame both ears do (0x46D466)
+// and the fart puffs green off the rump (0x46D4A0) — lib/game/madPuffs.ts and
+// lib/game/fart.ts. The yaw they go by is the one `Pig::Turn` has just left: the
+// arm asks for it after the turn (0x46D2E1, 0x475521).
 //
 // The mechanism is ours, the walk home's (lib/game/walkHome.ts): a pig that
 // runs has a locomotion state of its own and takes the same step the driven pig
@@ -45,16 +47,19 @@
 
 import { FRAME_SECONDS } from './ballistics'
 import type { Emit } from './events'
+import { fartPuff } from './fart'
 import { standsWounded, winded } from './exertion'
 import type { Pig } from './game'
 import { isDead, woundBand } from './health'
 import { ANIM, TURN_REQUEST, createLocomotion, updateLocomotion } from './locomotion'
 import type { Intent, LocomotionState } from './locomotion'
+import { snortRed, steamEars } from './madPuffs'
 import type { Madness } from './madness'
 import { withPigs } from './obstacles'
 import type { Obstruction } from './obstacles'
-import type { Point } from './pose'
+import type { Point, Pose } from './pose'
 import type { Random } from './random'
+import { ANGLE_UNITS, yawOfHeading } from './targeting'
 import type { TerrainQuery } from './terrain'
 import type { Tumbles } from './tumble'
 import { walkGrantFor } from './walkGrant'
@@ -107,6 +112,8 @@ export function createMadRun(world: {
   riding: (pig: Pig) => boolean
   tumbles: Pick<Tumbles, 'has' | 'adopt'>
   random: Random
+  /** Where its ears, its snout and its rump are (lib/game/pose.ts). */
+  pose: Pose
   /** Put a clip on a pig. */
   wear: (pig: Pig, clip: number) => void
   emit: Emit
@@ -171,8 +178,14 @@ export function createMadRun(world: {
     // which is the key's own `TURN_REQUEST` scaled (lib/game/locomotion.ts).
     const jitter = Math.floor(world.random() * JITTER_SPAN) - JITTER_BIAS
     own.intent.turn = jitter / TURN_REQUEST
-    // The shriek, one frame in sixteen.
-    if (Math.floor(world.random() * ONE_IN) === 0) world.emit({ kind: 'madShriek', pig: pig.id })
+    // The yaw the turn leaves it on, which the stride below has still to take.
+    const h = yawOfHeading(pig.heading + (jitter * 2 * Math.PI) / ANGLE_UNITS)
+    // The shriek, one frame in sixteen, and the snort with it.
+    if (Math.floor(world.random() * ONE_IN) === 0) {
+      world.emit({ kind: 'madShriek', pig: pig.id })
+      snortRed(world.pose, pig, h, world.emit)
+    }
+    steamEars(world.pose, pig, h, world.emit)
     if (!world.madness.loose(pig)) {
       own.intent.walk = 0
       return
@@ -180,7 +193,7 @@ export function createMadRun(world: {
     own.intent.walk = RUN
     // …and released, the fart and the hop, one frame in sixteen.
     if (Math.floor(world.random() * ONE_IN) === 0) {
-      world.emit({ kind: 'madFart', pig: pig.id, at: { ...pig.position } })
+      world.emit({ kind: 'madFart', pig: pig.id, at: fartPuff(world.pose, pig, h, world.emit) })
       own.intent.jump = true
     }
   }

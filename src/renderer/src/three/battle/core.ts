@@ -22,6 +22,7 @@ import type { RocketArt } from '../rocketArt'
 import type { JetpackArt } from '../jetpackArt'
 import type { HeldWeapons } from '../heldWeapon'
 import type { HoofPuffArt } from '../hoofPuffs'
+import type { ColouredPuffArt } from '../colouredPuffArt'
 import type { HurtSmokeArt } from '../hurtSmokeArt'
 import type { TargetMarkerArt } from '../targetMarkerArt'
 import type { ActiveMarker } from '../marker'
@@ -75,6 +76,8 @@ export interface SceneCore {
   hoofPuffArt: HoofPuffArt
   /** …and the puffs a hurt pig lets go (three/hurtSmokeArt.ts). */
   hurtSmokeArt: HurtSmokeArt
+  /** …and a mad pig's steam and the farts (three/colouredPuffArt.ts). */
+  colouredPuffArt: ColouredPuffArt
   /** …and the marker a placed target leaves (three/targetMarkerArt.ts). */
   targetMarkerArt: TargetMarkerArt
   airDrops: Engine['airDrops']

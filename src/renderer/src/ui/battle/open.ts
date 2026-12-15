@@ -308,7 +308,7 @@ export const start = async (
   // and it comes straight off the bus rather than through the scene — the
   // collected line goes the long way round only because it shares the
   // briefing bar's wording with the pickup message.
-  listenRecord(core, bus)
+  listenRecord(core, bus, () => leave(core))
   listenBar(core, bus)
   listenTutorial(core, bus)
   listenTelemetry(core, bus)

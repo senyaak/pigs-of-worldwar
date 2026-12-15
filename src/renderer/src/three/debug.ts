@@ -187,6 +187,12 @@ export interface DebugParts {
   /** …and where each puff of a gas cloud was last drawn, WORLD space, with its
    * authored colour, age and drawn width (e2e/002/gas-cloud.spec.ts). */
   gasPuffs: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number; width: number }[]
+  /** Lay the coloured puffs out as they are, or as if none were up: in a pause,
+   * the same frozen world with them and without them (three/colouredPuffArt.ts). */
+  paintColouredPuffs: (live: boolean) => void
+  /** …and where each of their particles was last drawn, WORLD space, with its
+   * authored colour, age and drawn width (e2e/002/madness-puffs.spec.ts). */
+  colouredPuffs: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number; width: number }[]
   /** Lay the hooves' puffs out as they are, or as if none were up: in a pause,
    * the same frozen world with them and without them (three/hoofPuffs.ts). */
   paintHoofPuffs: (live: boolean) => void
@@ -632,7 +638,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * `gap.x`/`gap.z` against 170, `gap.y` against 360, `degrees` against
        * 67.5. Whichever is over is the reason nothing was hit. */
       strike: () => parts.strike(),
-      /** Who the healing hands measured on their last press, who they took
+      /** Who the healing hands measured when they last landed, who they took
        * and what went back on — `distance` against 1024, `degrees` against
        * 45, `amount` 0 for a body already at its ceiling. */
       heal: () => parts.heal(),
@@ -664,6 +670,10 @@ export function exposeBattleDebug(parts: DebugParts): void {
       /** The puffs of the gas clouds: up to seventeen a cloud
        * (lib/game/gasPuffs.ts). */
       gasPuffs: () => parts.gasPuffs(),
+      /** A mad pig's red steam and snort and the green of a fart
+       * (lib/game/colouredPuffs.ts). */
+      paintColouredPuffs: (live) => parts.paintColouredPuffs(live),
+      colouredPuffs: () => parts.colouredPuffs(),
       /** The puffs the hooves throw: twenty sprites a step on grass, sand,
        * water, snow or ice, for five frames (lib/game/hoofPuff.ts). */
       paintHoofPuffs: (live) => parts.paintHoofPuffs(live),

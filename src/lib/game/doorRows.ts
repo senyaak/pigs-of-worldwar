@@ -34,6 +34,8 @@ import type { ClipTiming } from './clips'
 import { DOOR_FROM } from './doorway'
 import type { Emit } from './events'
 import type { Pig } from './game'
+import { strain } from './fart'
+import type { StrainParts } from './fart'
 import { heave } from './heave'
 import { createRowPump } from './keyFrames'
 import type { KeyRow } from './keyFrames'
@@ -47,7 +49,7 @@ export enum DoorEvent {
   Snort = 16,
   /** 0x473BC1: the heave (lib/game/heave.ts). */
   Heave = 22,
-  /** 0x474432: half the time one of `P_FART1..3`. */
+  /** 0x474432: half the time one of `P_FART1..3` and a puff (lib/game/fart.ts). */
   Fart = 43,
   /** An empty arm, the epilogue 0x474ECB: where the glide starts. */
   Leap = 68
@@ -75,13 +77,13 @@ export interface DoorRows {
   update(): void
 }
 
-interface Parts extends BreathParts {
+interface Parts extends BreathParts, StrainParts {
   pigs: () => Pig[]
   anim: Anim
   clips: ClipTiming[]
 }
 
-export function createDoorRows({ pigs, anim, clips, pose, cold }: Parts, emit: Emit): DoorRows {
+export function createDoorRows({ pigs, anim, clips, pose, cold, random }: Parts, emit: Emit): DoorRows {
   const pump = createRowPump(anim, clips, doorRowsOf)
 
   const fire = (pig: Pig, row: DoorRow): void => {
@@ -95,7 +97,7 @@ export function createDoorRows({ pigs, anim, clips, pose, cold }: Parts, emit: E
         heave({ pose, cold }, pig, emit)
         return
       case DoorEvent.Fart:
-        emit({ kind: 'strained', pig: pig.id })
+        strain({ pose, random }, pig, emit)
         return
       case DoorEvent.Leap:
         return
