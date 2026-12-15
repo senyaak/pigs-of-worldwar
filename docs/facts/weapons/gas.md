@@ -27,8 +27,7 @@
   rolls the battle's stream, as the exe's rolls its one `rand`.
   `lib/game/gasPuffs.ts`, `three/gasSprite.ts`; `unit/gasCloud.spec.ts`,
   `e2e/002/gas-cloud.spec.ts`. The puff wears the remake's soft blob, not the
-  exe's `ptp1` ([#944](https://github.com/senyaak/pigs-of-worldwar/issues/944)
-  is the target marker's).
+  exe's `ptp1` ([#1262](https://github.com/senyaak/pigs-of-worldwar/issues/1262)).
 - `[exe]` **The touch is a weapon's hit.** Its fifteen pass cause 0 (0x477b54,
   `weapons/gas.md`), so on the pig being played they end its turn at any health
   (0x467c56, `turns/notes.md`); `lib/game/gas.ts`. The poison's own ten a turn
