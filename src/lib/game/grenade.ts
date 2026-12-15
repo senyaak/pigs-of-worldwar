@@ -286,7 +286,7 @@ export interface Lob {
    * Kind 37's destructor arm (0x4331D1) spawns effect **0x60** with the row's
    * own radius, force and amount, and 0x60's arm inside `Pig::OnHit`
    * (0x4778C6) is `min(deficit, falloff)` through `Pig::Heal` — the same
-   * falloff every blast runs (`blastShare`), the same quarter rim. Its force
+   * falloff every blast runs (`blastFalloff`). Its force
    * is 0 and the id sits in the GAS group's phantom flags (Init 0x489A00,
    * ids 0x5D..0x60): **no push, and no line of sight — it heals through
    * walls.** The arm's own gate (0x4778D8) lets a ZERO heal through when the
@@ -385,8 +385,8 @@ const LOBS: Record<number, Lob> = {
    * the exe's own row (kind 37, VA 0x4C25F8, 2026-08-28): a grenade's throw
    * (gauge, clip 19) on a BOUNCIER material (0.5/0.8 against the grenade's
    * 0.3/0.8), arming 2 under the same 150-frame fuse, and forty points over a
-   * 2048 field that HEAL (`heals` above) — full inside the 512 core, down to
-   * a quarter at the rim, clamped to each body's own deficit. */
+   * 2048 field that HEAL (`heals` above) — full inside the 512 core, falling
+   * off past it, clamped to each body's own deficit. */
   33: { id: 425, kind: 37, speed: 300, fuse: 150, arming: 2, damage: 5120, blast: 2048, force: 0, friction: 2048 / FIXED, restitution: 3276 / FIXED, contact: false, handDetonate: true, heals: true },
   /**
    * **37 TNT — PLANTED, not thrown**, and its row says so in three places: a
@@ -987,15 +987,9 @@ export const armed = (shot: Lobbed, row: Lob): boolean => shot.age >= fromExeFra
  * itself times that distance over the range (0x48cc5d..0x48cc6f).
  *
  * So: **a core of 512 units at full damage, then linear down to a QUARTER of
- * it at the rim** — never to nothing, which is why standing back helps and
- * hiding does not. Whether it hurts at all is the EFFECT's id, not the
- * projectile's: `0x41 < id < 0x63` (0x4778b4, and 0x489493 where the same
- * window stores the two fields). A grenade's blast is 0x54.
- *
- * Two terms of the exe's range are left out and this says so: it adds
- * something off the struck body at `[body+0x4C]+0x0C` and subtracts the
- * constant at `[0x4BD3FC]`, and neither has been chased. The row's own figure
- * is what stands here.
+ * it at 512 plus the range** (`blastReach`). Whether it hurts at all is the
+ * EFFECT's id, not the projectile's: `0x41 < id < 0x63` (0x4778b4, and 0x489493
+ * where the same window stores the two fields). A grenade's blast is 0x54.
  */
 export const BLAST_CORE = 512
 
@@ -1004,62 +998,64 @@ export const BLAST_CORE = 512
  *
  * `[0x4BD3FC]` reads 512.0 and 0x48cc49 subtracts it, so the exe's divisor is
  * `[effect+0x60] + [[body+0x18]+0x4C]+0x0C − 512`.
- *
- * **And that middle term is read now** (2026-08-11): `[body+0x18]` is the
- * struck body's own record and `+0x4C` its COLLIDER, whose `+0x0C` is the
- * radius the shape table wrote there (0x4A90A0). So it is "how big the thing
- * being hit is" — 0xAA for a pig, straight out of the same table its body comes
- * from — which is why it rides `MODEL_SCALE` here like every other body length
- * (`PIG_RADIUS`, lib/game/obstacles.ts).
  */
 export const BLAST_BIAS = 512
 
-/** How far the falloff runs for a blast of this size — the exe's own divisor,
- * measured against a PIG, which is what every blast in this engine is measured
- * against. A MINE has a blast and no row (lib/game/mines.ts), which is why the
- * number comes in on its own. */
+/**
+ * **A PIG's term in that divisor: 195.96, the corner radius of its box.**
+ *
+ * `[exe]` `[body+0x18]` is the struck body's own record, `+0x4C` its COLLIDER and
+ * `+0x0C` the collider's corner radius: "how big the thing being hit is".
+ * `Pig::Pig` gives the pig a box of 160 × 320 × 160 (0x466F19), and the corner
+ * radius is written with it, √(80² + 160² + 80²) (0x4056E2;
+ * `weapons/fire/blast-range-and-rim.md`). It is not the pig's walking radius
+ * (`PIG_RADIUS`, lib/game/obstacles.ts).
+ */
+export const BLAST_PIG_TERM = Math.hypot(80, 160, 80)
+
+/** How far the falloff runs for a blast of this size — the exe's own divisor, cut
+ * to a whole number (0x48CC4F), 707 for a grenade's 1024; measured against a PIG,
+ * which is what every blast in this engine is measured against. A MINE has a blast
+ * and no row (lib/game/mines.ts), which is why the number comes in on its own. */
 export const blastReach = (blast: number): number =>
-  Math.max(0, blast + PIG_RADIUS - BLAST_BIAS)
+  Math.max(0, Math.trunc(blast + BLAST_PIG_TERM - BLAST_BIAS))
 
 /** …and back: the RADIUS a reach was made from — the effect's phantom sphere,
  * `[eff+0x60]`, the row's +0x04 — which is what a blast's sweep reaches a
  * projectile with (lib/game/blastSweep.ts). It undoes `blastReach` exactly for
- * a radius of 427 or more, short of which the reach was clamped to nothing;
+ * a whole radius of 317 or more, short of which the reach was clamped to nothing;
  * every blast in the game is 512 or more. */
-export const blastRadius = (reach: number): number => reach - PIG_RADIUS + BLAST_BIAS
+export const blastRadius = (reach: number): number => reach - Math.floor(BLAST_PIG_TERM - BLAST_BIAS)
 
 /** …and the same, for a row that carries one. */
 export const blastRange = (row: Lob): number => blastReach(row.blast)
 
-/** The share of the core damage a body at this distance takes, 0..1 — and it
- * never falls below a quarter inside the range. */
-export function blastShare(distance: number, range: number): number {
-  if (range <= 0) return 1
-  const past = Math.max(0, distance - BLAST_CORE)
-  // **THE RIM IS THE RANGE, and past it there is nothing.** Play: "у динамита
-  // радиус слишком большой — я отхожу задом все 4 секунды, а меня всё равно
-  // задевает." Measured: they were about 2400 units out and took 4 points.
-  //
-  // The formula is a ramp from the core to a QUARTER at exactly `past = range`,
-  // which is the rim the exe designs — "never to nothing, which is why standing
-  // back helps and hiding does not". This engine went on evaluating it past its
-  // own divisor to where the line crosses zero, `512 + 4·range/3`, and used THAT
-  // as the reach. The gap between the two is the RANGE's own size, which is why
-  // only TNT was ever complained about: a grenade loses under a hundred units by
-  // this and TNT loses four hundred.
-  //
-  // **And the exe's own WHO is now READ, and it lands on this same rim.** The
-  // blast-push session (`weapons/fire.md` in the disasm repo, the force-column
-  // read) found the damage reaches a pig through the PHANTOM SWEEP at the
-  // row's own +0x04 radius, not through the 35-sphere body contact — and the
-  // sweep's edge, radius + the struck body's own, is EXACTLY where the
-  // falloff's quarter-rim sits (radius + body − 512 = the divisor, so
-  // `past = range` at the edge). The exe deals a quarter of the core at its
-  // last touchable point and nothing past it; this clamp is that limiter to
-  // the unit. `unit/reach.spec.ts` pins the table — asked for by play when a
-  // TNT's honest 21 points at three and a half tiles read as a bug.
-  if (past > range) return 0
-  return Math.max(0, 1 - (3 * past) / (4 * range))
+/**
+ * **How far from its burst a blast of this reach CATCHES a pig**: the row's radius
+ * and `PIG_RADIUS` past it. WHO is caught is the sweep's question and not the
+ * falloff's, which is still above its quarter here: a grenade stops at 1109, its
+ * quarter is at 1219.
+ *
+ * The exe's edge is a square of the radius and 80 each way
+ * (`weapons/fire/blast-range-and-rim.md`, 0x404200); this circle is the remake's
+ * until #677.
+ */
+export const blastRim = (reach: number): number => blastRadius(reach) + PIG_RADIUS
+
+/** Whether a body this far from the burst is caught by it at all. */
+export const blastCatches = (distance: number, reach: number): boolean => distance <= blastRim(reach)
+
+/**
+ * What is left of `damage` this far from the burst, in 128ths: the exe's own
+ * whole-number arithmetic (0x48CBA0). The distance is cut to a whole number
+ * (0x48CC2A) and so is what the hit loses, the division going toward zero
+ * (0x48CC5D..0x48CC6F). Whether the body is caught is `blastCatches`; the points
+ * are cut from this by whoever deals them (lib/game/blast.ts).
+ */
+export function blastFalloff(damage: number, distance: number, reach: number): number {
+  if (reach <= 0) return damage
+  const past = Math.max(0, Math.trunc(distance) - BLAST_CORE)
+  return damage - Math.trunc((3 * past * damage) / (4 * reach))
 }
 
 /**

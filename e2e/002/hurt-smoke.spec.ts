@@ -74,7 +74,7 @@ const GRENADE = 19
 const PUFF_GREY: Rgb = [16, 16, 16]
 
 /** How far from a neighbour the pig is put: well inside the grenade's 512 core,
- * so the neighbour takes the whole thirty (lib/game/grenade.ts, `blastShare`),
+ * so the neighbour takes the whole thirty (lib/game/grenade.ts, `blastFalloff`),
  * and far enough that the two bodies do not overlap. */
 const BESIDE = 220
 /** A neighbour counts as caught when it stands this near the spot. */

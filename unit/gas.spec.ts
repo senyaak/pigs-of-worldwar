@@ -17,7 +17,7 @@ import { createPoison } from '../src/lib/game/poison'
 import { createFreeze } from '../src/lib/game/freeze'
 import { MAD_FRAMES, createMadness } from '../src/lib/game/madness'
 import { GasCloud } from '../src/lib/game/gasCloud'
-import { blastRange, lobOf } from '../src/lib/game/grenade'
+import { blastRange, blastRim, lobOf } from '../src/lib/game/grenade'
 import type { Lobbed } from '../src/lib/game/grenade'
 import { createLobs } from '../src/lib/game/lobs'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
@@ -213,9 +213,10 @@ test('the touch on another pig leaves the turn alone', { tag: '@nodata' }, () =>
 test('the cloud reaches exactly as far as the falloff gate — and not a corpse', { tag: '@nodata' }, () => {
   const { gas, pigs, heard } = field()
   const row = lobOf(GAS)!
-  // The gate is `blastShare > 0`: a core of 512 and the row's own reach past
-  // it (lib/game/grenade.ts) — the rim is the range, measured, not guessed.
-  const rim = 512 + blastRange(row)
+  // The gate is `blastCatches` (lib/game/grenade.ts): the row's radius and the
+  // pig's 85 past it, the remake's edge until #677.
+  const rim = blastRim(blastRange(row))
+  expect(rim).toBe(512 + 85)
   const inside = pigAt(rim - 1, 0, 1)
   const outside = pigAt(rim + 2, 0, 2)
   const dead = pigAt(100, 0, 3)
@@ -329,8 +330,8 @@ test('FREEZE: the touch is TWENTY flat once per throw, the Sneeze and the bit �
 test('FREEZE reaches as far as the poison: the sweep\'s own sphere', { tag: '@nodata' }, () => {
   const { gas, pigs } = field()
   // exe: weapons/gas.md § FREEZE — kind 26's row: radius 512, as kind 28's;
-  // the sweep's edge is radius plus body, where `blastShare` ends.
-  const rim = 512 + blastRange(lobOf(FREEZE)!)
+  // the sweep's edge is radius plus body, where `blastCatches` ends.
+  const rim = blastRim(blastRange(lobOf(FREEZE)!))
   const inside = pigAt(rim - 1, 0, 1)
   const outside = pigAt(rim + 2, 0, 2)
   pigs.push(inside, outside)
