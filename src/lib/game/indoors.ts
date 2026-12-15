@@ -28,6 +28,7 @@ import { mountHeal, mountMagazine, mountRoom } from './mounts'
 import { mountCentre } from './mountCentre'
 import type { MountClass } from './mounts'
 import { vehicleKind } from './vehicles'
+import type { HullFlight } from './hullFlight'
 import { levelLean } from './hullLean'
 import type { HullLean } from './hullLean'
 import { ejectAmount } from './ejectPig'
@@ -94,6 +95,14 @@ export interface Building {
    * (`objects/hull-wake.md` § `[veh+0x105]` when it goes back to sleep).
    */
   onGround: boolean
+  /**
+   * Its hull's flight while a pig walking home has it in the air, or null while
+   * it stands (lib/game/hullFlight.ts, lib/game/battle/toss.ts). `[exe]` the
+   * body on the world's awake list, `[body+0x84]`: the update runs the airborne
+   * arm and none of the drive, the settle or the water (0x49A86D → 0x49A873,
+   * `objects/hull-wake.md`).
+   */
+  flight: HullFlight | null
   /**
    * Its own rounds, cell by cell — what the skill menu lists inside it and
    * what a shot fired from its seat is paid out of (lib/game/magazine.ts).
@@ -328,6 +337,8 @@ export function createIndoors(
       // water only by a drive, whose gathers write the flag first
       // (`objects/hull-water-reach.md`).
       onGround: true,
+      // Born asleep (0x4A8D2B).
+      flight: null,
       // …and fills its own magazine, full (lib/game/mounts.ts).
       magazine: mountMagazine(mount, kind),
       // No key up: the constructor zeroes `[+0xEC]` (0x43F22D).

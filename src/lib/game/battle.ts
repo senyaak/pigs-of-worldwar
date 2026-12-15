@@ -40,6 +40,7 @@ import { rideBeat } from './battle/ride'
 import { steerCanopy, steerMissile } from './battle/steer'
 import { aimHoming } from './battle/target'
 import { leanHulls } from './battle/lean'
+import { flyHulls, runIntoHull } from './battle/toss'
 import { listen } from './battle/listeners'
 import { machineStep } from './battle/machine'
 import { sargeBeat } from './battle/sargeBeat'
@@ -74,6 +75,7 @@ import type { Airships } from './airships'
 import type { StrikeCamera } from './strikeCamera'
 import type { BlastCamera } from './blastCamera'
 import type { HandRow } from './handRow'
+import type { Hulls } from './hullDamage'
 import type { HullWater } from './hullWater'
 import type { TargetPose } from './homingAim'
 import type { Lobs } from './lobs'
@@ -159,6 +161,9 @@ export interface BattleParts {
   /** What water costs a TANK or a CARRY resting on it, and whether that held
    * the turn this frame (lib/game/hullWater.ts). */
   hullWater: HullWater
+  /** Every ground hull's health (lib/game/hullDamage.ts): what a pig walking home
+   * takes a point off (lib/game/battle/toss.ts). */
+  hulls: Pick<Hulls, 'standing'>
   /** Pigs a blast has THROWN — every pig but the one being driven
    * (lib/game/tumble.ts). */
   tumbles: Tumbles
@@ -543,7 +548,8 @@ export function createBattle(parts: BattleParts): Battle {
       loco: state.loco,
       fall: (loco) => {
         state.loco = loco
-      }
+      },
+      stepsTo: (pig, at) => runIntoHull(core, pig, at)
     })
     // …and every MAD pig twitches or runs, the same way (lib/game/madRun.ts).
     parts.madRun.update(delta, { acting: game.currentPig, loco: state.loco })
@@ -558,6 +564,9 @@ export function createBattle(parts: BattleParts): Battle {
     // …and a passenger a carrier's EJECT put out glides off its side in every
     // mode, the turn's end included (lib/game/ejectPig.ts).
     core.ejects.update(delta)
+    // …and every hull a pig walking home has tossed flies on, in every mode: the
+    // world step moves it, whoever's turn it is (lib/game/battle/toss.ts).
+    flyHulls(core, delta)
     // …and every hull settles onto the ground it stopped on (lib/game/hullLean.ts).
     leanHulls(core, delta)
 

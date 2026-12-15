@@ -49,8 +49,10 @@
 - `[gap]` **A body on the exe's awake list is met with its own pair, and both
   take the impulse** (slots 8 and 10's awake arms, `movement/pig-contact.md`):
   a roof piece knocked loose and not yet at rest, a hull a pig walking home has
-  thrown. Nothing in the remake's obstacle world is awake (#590, #658), so every
-  object's top but a building's is met at rest. The two-body response, its
+  thrown. The remake meets every object's top but a building's at rest: no roof piece
+  is knocked loose yet (#590), and a thrown hull
+  ([hull-and-world.md](vehicles/hull-and-world.md) § Thrown by a pig walking home) is
+  a still box to a flying pig. The two-body response, its
   friction cap's defect included ([exe-fixes.md](exe-fixes.md)), is built
   (`respondPigToBody`) and nothing calls it yet: two pigs meeting in the air is
   #769.

@@ -72,7 +72,7 @@ export const hullReach = (shape: HullShape): number =>
 
 /** The hull's box in the world: its half-extents along its own axes, turned
  * by its yaw and lean. */
-const hullBox = (pose: HullPose, shape: HullShape): Oriented =>
+export const hullBoxOf = (pose: HullPose, shape: HullShape): Oriented =>
   turnedBox(pose, pose.turn, pose, [shape.along, shape.up, shape.across])
 
 /** One of the collision world's boxes: upright, turned about the vertical, its
@@ -107,7 +107,7 @@ const worldBox = (box: Obstacle): Oriented => {
  * to a hull the piece is a solid like any other (the read's own words).
  */
 export const hullTouches = (pose: HullPose, shape: HullShape, box: Obstacle): boolean =>
-  overlap(hullBox(pose, shape), worldBox(box))
+  overlap(hullBoxOf(pose, shape), worldBox(box))
 
 /**
  * **A pig's body: a cube 170 on a side, half-extent 85 — and never turned.**
@@ -176,6 +176,38 @@ const UNTURNED = { turn: 0, pitch: 0, roll: 0 }
 const within = (a: Vec, b: Vec, reach: number): boolean =>
   (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2 < reach * reach
 
+/** One body near the hull that is not a pig: its record's id, and its box. */
+export interface SolidNear {
+  id: Obstacle['id']
+  box: Oriented
+}
+
+/** Every solid body near enough for the hull's box to touch, but itself, the
+ * ground and the pigs: the map's boxes, the crates and the other vehicles. */
+export function solidsNear(
+  world: HullWorld,
+  others: HullOthers,
+  self: Obstacle['id'],
+  shape: HullShape,
+  at: Vec
+): SolidNear[] {
+  const reach = hullReach(shape)
+  const vehicles = new Set(others.hulls.map((one) => one.id))
+  const out: SolidNear[] = []
+  for (const box of world.around(at.x, at.z, reach)) {
+    if (box.id !== self && !vehicles.has(box.id)) out.push({ id: box.id, box: worldBox(box) })
+  }
+  for (const crate of others.crates) out.push({ id: crate.id, box: worldBox(crate) })
+  for (const other of others.hulls) {
+    if (other.id === self || !within(at, other.pose, reach + hullReach(other.shape))) continue
+    out.push({ id: other.id, box: hullBoxOf(other.pose, other.shape) })
+  }
+  return out
+}
+
+/** A pig's body as the hull meets it: its cube, turned by nothing (`PIG_BOX`). */
+export const pigBoxAt = (pig: PigAt): Oriented => hullBoxOf({ ...pig, ...UNTURNED }, PIG_BOX)
+
 /**
  * **Everything the hull's box touches at this pose** but itself and the
  * ground: the map's boxes, the other vehicles' own boxes, the crates and the
@@ -188,26 +220,13 @@ export function hullContacts(
   shape: HullShape,
   pose: HullPose
 ): HullContact {
-  const mine = hullBox(pose, shape)
+  const mine = hullBoxOf(pose, shape)
   const reach = hullReach(shape)
-  const vehicles = new Set(others.hulls.map((one) => one.id))
-  let touched = false
-  for (const box of world.around(pose.x, pose.z, reach)) {
-    if (box.id === self || vehicles.has(box.id)) continue
-    if (overlap(mine, worldBox(box))) touched = true
-  }
-  for (const crate of others.crates) {
-    if (overlap(mine, worldBox(crate))) touched = true
-  }
-  for (const other of others.hulls) {
-    if (other.id === self) continue
-    if (!within(mine.centre, other.pose, reach + hullReach(other.shape))) continue
-    if (overlap(mine, hullBox(other.pose, other.shape))) touched = true
-  }
+  const touched = solidsNear(world, others, self, shape, pose).some((one) => overlap(mine, one.box))
   const pigs: PigAt['id'][] = []
   for (const pig of others.pigs) {
     if (!within(mine.centre, pig, reach + hullReach(PIG_BOX))) continue
-    if (overlap(mine, hullBox({ ...pig, ...UNTURNED }, PIG_BOX))) pigs.push(pig.id)
+    if (overlap(mine, pigBoxAt(pig))) pigs.push(pig.id)
   }
   return { touched: touched || pigs.length > 0, pigs }
 }

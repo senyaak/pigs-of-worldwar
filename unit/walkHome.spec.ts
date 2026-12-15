@@ -146,7 +146,7 @@ const thrown = (
   for (let step = 0; step < 600 && deaths(heard).length === 0 && tumbles.has(pig); step++) {
     cell = now
     now = { x: pig.position.x, z: pig.position.z }
-    home.update(STEP_SECONDS, { acting: null, walkAway: false, loco: createLocomotion(query, 0, 0, 0), fall: () => {} })
+    home.update(STEP_SECONDS, { acting: null, walkAway: false, loco: createLocomotion(query, 0, 0, 0), fall: () => {}, stepsTo: () => {} })
     tumbles.update(STEP_SECONDS)
     furthest = Math.max(furthest, pig.position.x)
   }
@@ -230,7 +230,8 @@ const rig = (
         acting: acting ?? null,
         walkAway,
         loco: acting === undefined ? createLocomotion(query, 0, 0, 0) : groundState(query, acting),
-        fall: (loco) => adopted.push(loco)
+        fall: (loco) => adopted.push(loco),
+        stepsTo: () => {}
       })
     }
   }
@@ -908,7 +909,7 @@ test('on the training ground past 15871 it is put on the line, alive, flying on'
   let put = false
   for (let step = 0; step < 600 && !put; step++) {
     const past = pig.position.x > THROWN_LIMIT
-    home.update(STEP_SECONDS, { acting: null, walkAway: false, loco: createLocomotion(query, 0, 0, 0), fall: () => {} })
+    home.update(STEP_SECONDS, { acting: null, walkAway: false, loco: createLocomotion(query, 0, 0, 0), fall: () => {}, stepsTo: () => {} })
     if (past) {
       // exe: terrain/boundary.md, 0x46D087..0x46D17C — on the training ground x and z
       // are clamped to ±12288 (0x46D0F1, 0x46400000), and nothing stills the body.
@@ -938,7 +939,7 @@ test('the acting pig past 15871 dies, and its own flight ends', { tag: '@nodata'
   loco.y = pig.position.y
   loco.airborne = { vx: 3000, vy: 0, vz: 0, bouncing: true, pushIn: null, hurled: true }
   const { home, heard } = rig(query, [pig, other])
-  const where = { acting: pig, walkAway: false, loco, fall: () => {} }
+  const where = { acting: pig, walkAway: false, loco, fall: () => {}, stepsTo: () => {} }
   // Where the update last filed it: as it found it on the step before the last.
   let cell = { x: pig.position.x, z: pig.position.z }
   let now = cell
@@ -969,7 +970,7 @@ test('another pig dying past 15871 leaves the acting pig alone', { tag: '@nodata
   const loco = groundState(query, acting)
   const before = { x: loco.x, z: loco.z }
   const { home, heard } = rig(query, [pig, acting])
-  home.update(STEP_SECONDS, { acting, walkAway: false, loco, fall: () => {} })
+  home.update(STEP_SECONDS, { acting, walkAway: false, loco, fall: () => {}, stepsTo: () => {} })
   // exe: terrain/boundary.md, 0x46D02F..0x46D031 — `Game::EndTurn` only when the pig is
   // the acting one (`cmp ebp,esi`).
   expect(isDead(pig)).toBe(true)
@@ -1112,7 +1113,7 @@ test('R1 the second death is tallied again, and the body comes apart', { tag: '@
     mad: () => false,
     emit: bus.emit
   })
-  home.update(STEP_SECONDS, { acting: ours, walkAway: false, loco: groundState(query, ours), fall: () => {} })
+  home.update(STEP_SECONDS, { acting: ours, walkAway: false, loco: groundState(query, ours), fall: () => {}, stepsTo: () => {} })
   // exe: terrain/boundary.md, 0x46D049..0x46D06C — the counters again, 0x537F14 for a pig
   // of another side than the acting one's…
   expect(core.state.tally.kills).toBe(2)

@@ -44,7 +44,16 @@ import type { Emit } from './events'
 import { standsWounded, winded } from './exertion'
 import type { Pig } from './game'
 import { die, isDead, woundBand } from './health'
-import { ANIM, createLocomotion, heightWord, inWater, restingY, swimClip, updateLocomotion } from './locomotion'
+import {
+  ANIM,
+  createLocomotion,
+  heightWord,
+  inWater,
+  restingY,
+  stepAhead,
+  swimClip,
+  updateLocomotion
+} from './locomotion'
 import type { Intent, LocomotionState } from './locomotion'
 import { probeAccepts } from './homeProbe'
 import { noShoreDeath } from './noShore'
@@ -182,6 +191,9 @@ interface Walk {
   loco: LocomotionState
 }
 
+/** A pig on its way home about to step to `at`, its feet at the height it has. */
+export type StepsTo = (pig: Pig, at: { x: number; y: number; z: number }) => void
+
 export interface WalkHome {
   /**
    * One step, over every pig on the map, in every mode.
@@ -190,6 +202,9 @@ export interface WalkHome {
    * pig goes home in (0x46CE8D..0x46CE9F), and `loco` is its own state, which its
    * flight runs on. `fall` takes the state of an acting pig that has walked off an
    * edge: its flight is the battle's, where everybody else's goes to the tumbles.
+   * `stepsTo` hears where every step of a walk home is about to put the pig, feet
+   * at `y`, before anything in the way is asked: what it runs into there hears of
+   * it whatever becomes of the step (0x46B6B9, 0x46B753; lib/game/battle/toss.ts).
    */
   update(
     delta: number,
@@ -198,6 +213,7 @@ export interface WalkHome {
       walkAway: boolean
       loco: LocomotionState
       fall: (loco: LocomotionState) => void
+      stepsTo: StepsTo
     }
   ): void
   /**
@@ -373,7 +389,8 @@ export function createWalkHome(world: {
     walk: Walk,
     intent: Intent,
     delta: number,
-    fall: (loco: LocomotionState) => void
+    fall: (loco: LocomotionState) => void,
+    stepsTo: StepsTo
   ): void => {
     const { loco } = walk
     loco.x = pig.position.x
@@ -383,6 +400,7 @@ export function createWalkHome(world: {
     loco.walkGrant = walkGrantFor(pig.record)
     loco.winded = winded(pig)
     const inTheWay = withPigs(world.obstacles, others(pig), { ...pig.position })
+    if (intent.walk !== 0) stepsTo(pig, { ...stepAhead(loco, query, world.obstacles, delta), y: loco.y })
     updateLocomotion(loco, query, intent, delta, inTheWay)
     const stopped = intent.walk !== 0 && loco.x === pig.position.x && loco.z === pig.position.z
     pig.position = { x: loco.x, y: loco.y, z: loco.z }
@@ -408,14 +426,15 @@ export function createWalkHome(world: {
     record: Out,
     walk: Walk,
     delta: number,
-    fall: (loco: LocomotionState) => void
+    fall: (loco: LocomotionState) => void,
+    stepsTo: StepsTo
   ): void => {
     const toX = walk.target.x - pig.position.x
     const toZ = walk.target.z - pig.position.z
     walk.loco.heading = pig.heading
     if (Math.abs(toX) < ARRIVED && Math.abs(toZ) < ARRIVED) {
       // One more `Pig::Walk(0x40)` and out (0x46DDB1).
-      stride(pig, record, walk, { walk: 1, turn: 0, jump: false }, delta, fall)
+      stride(pig, record, walk, { walk: 1, turn: 0, jump: false }, delta, fall, stepsTo)
       if (record.walk !== null) stopWalking(pig, record)
       return
     }
@@ -427,7 +446,7 @@ export function createWalkHome(world: {
       if (Math.abs(off) > FACING_HOME) {
         // `Pig::Turn(±0x20)`, and that is the frame (0x46DEC8). The turn rate is the
         // driven pig's, the same routine's (`TURN_SPEED`).
-        stride(pig, record, walk, { walk: 0, turn: Math.sign(off), jump: false }, delta, fall)
+        stride(pig, record, walk, { walk: 0, turn: Math.sign(off), jump: false }, delta, fall, stepsTo)
         return
       }
       walk.moving = true
@@ -444,11 +463,11 @@ export function createWalkHome(world: {
     }
     // The yaw set to the bearing, and `Pig::Walk(0x40)` (0x46E0F0..0x46E10A).
     walk.loco.heading = bearing
-    stride(pig, record, walk, { walk: 1, turn: 0, jump: false }, delta, fall)
+    stride(pig, record, walk, { walk: 1, turn: 0, jump: false }, delta, fall, stepsTo)
   }
 
   return {
-    update(delta, { acting, walkAway, loco, fall: actingFalls }) {
+    update(delta, { acting, walkAway, loco, fall: actingFalls, stepsTo }) {
       waited = 0
       const step = (pig: Pig): void => {
         const fall =
@@ -532,7 +551,7 @@ export function createWalkHome(world: {
           setOff(pig, record)
           if (!out.has(pig.id)) return
         }
-        if (record.walk !== null) walkOn(pig, record, record.walk, delta, fall)
+        if (record.walk !== null) walkOn(pig, record, record.walk, delta, fall, stepsTo)
       }
       for (const pig of world.pigs()) {
         step(pig)
