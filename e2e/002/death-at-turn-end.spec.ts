@@ -1,0 +1,138 @@
+// PHASE 002 (app) — A PIG A BLOW BROUGHT TO NOTHING STANDS ALIVE, AND DIES AT
+// THE TURN'S END WITH THE CAMERA ON IT, on the canvas.
+//
+// exe: `damage/dying-body.md` in the disasm repo — no blow kills on the spot
+// (0x467D23); the turn-end pass kills the pig on a quiet field, marks it and
+// makes it the camera's subject (0x497760, 0x4976E0, 0x467EC0, 0x49778A; mode
+// 3). The rules are pinned headless (unit/deathAtTurnEnd.spec.ts); this is what
+// the player sees, on the proving ground's flat field with one dummy hurt.
+
+import { existsSync } from 'node:fs'
+
+import type { Page } from '@playwright/test'
+
+import { PHASE_ENV } from '../launch'
+import { expect, test } from '../app'
+import { hud } from '../controller'
+import { openBattle } from '../load'
+import { PROVING_GROUND } from '../../src/lib/game/provingGround'
+import { provingGroundBlocks } from '../../src/lib/game/provingTerrain'
+import { TerrainQuery } from '../../src/lib/game/terrain'
+import { PLATE_DELAY } from '../../src/renderer/src/ui/hud/layout'
+
+interface Spot {
+  x: number
+  y: number
+  z: number
+}
+
+/** What this spec asks of the app's own `pow.debug`. */
+interface DeathDebug {
+  view(): string
+  hud(): { pig: string }
+  faces(): { id: number; name: string }[]
+  squads(): { pigs: { name: string; health: number }[] }[]
+  plates(width: number, height: number): { name: string; health: number }[]
+  nodeAt(pig: number): Spot | null
+  camera(): Spot
+  facing(): Spot
+  wound(pig: number, points: number): void
+  hurryTurn(seconds: number): void
+  remains(): number
+}
+interface DeathWindow {
+  pow: { debug: DeathDebug }
+}
+
+/** What the scene shows of the pig, and whose turn it is. */
+const seen = (
+  page: Page,
+  pig: { id: number; name: string }
+): Promise<{ drawn: boolean; plate: number | null; acting: string; boots: number }> =>
+  page.evaluate((who) => {
+    const { debug } = (window as unknown as DeathWindow).pow
+    return {
+      drawn: debug.nodeAt(who.id) !== null,
+      plate: debug.plates(1, 1).find((one) => one.name === who.name)?.health ?? null,
+      acting: debug.hud().pig,
+      boots: debug.remains()
+    }
+  }, pig)
+
+test.beforeAll(() => {
+  if (!existsSync(PHASE_ENV)) {
+    throw new Error('phase 002 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
+  }
+})
+
+test('a pig brought to nothing stands with RIP over it until the turn ends, and dies there on camera', async ({ app }) => {
+  const { page } = app
+  await openBattle(page, PROVING_GROUND)
+  await expect.poll(async () => (await hud(page)).still, { message: 'the pig has stood still' }).toBeGreaterThan(PLATE_DELAY)
+
+  // The first dummy, hurt twenty points past what it had.
+  const victim = await page.evaluate(() => {
+    const { debug } = (window as unknown as DeathWindow).pow
+    const acting = debug.hud().pig
+    const one = debug
+      .squads()
+      .flatMap((side) => side.pigs)
+      .find((pig) => pig.name !== acting)
+    const id = debug.faces().find((face) => face.name === one?.name)?.id
+    if (one === undefined || id === undefined) throw new Error('no dummy is drawn')
+    debug.wound(id, one.health + 20)
+    return { id, name: one.name, acting }
+  })
+  // exe: damage/dying-body.md § No blow kills on the spot, 0x467D23 — it stands
+  // there, and goes on standing.
+  await page.waitForTimeout(2500)
+  const standing = await seen(page, victim)
+  expect(standing.drawn, 'it is still on the field').toBe(true)
+  expect(standing.plate, 'its plate is up, its health past nought').toBe(-20)
+  expect(standing.acting, 'and the turn runs on').toBe(victim.acting)
+  expect(standing.boots).toBe(0)
+  await page.screenshot({ path: test.info().outputPath('alive-at-nothing.png') })
+
+  // The clock runs out. The cut is one picture long, so the page itself looks
+  // at every picture for it.
+  const cut = await page.evaluate(
+    (id) =>
+      new Promise<{ eye: Spot; facing: Spot; body: Spot } | null>((resolve) => {
+        const { debug } = (window as unknown as DeathWindow).pow
+        const started = performance.now()
+        const look = (): void => {
+          const body = debug.nodeAt(id)
+          if (debug.view() === 'cut' && body !== null) resolve({ eye: debug.camera(), facing: debug.facing(), body })
+          else if (performance.now() - started > 15_000) resolve(null)
+          else requestAnimationFrame(look)
+        }
+        debug.hurryTurn(0.1)
+        requestAnimationFrame(look)
+      }),
+    victim.id
+  )
+  await page.screenshot({ path: test.info().outputPath('dying-at-turn-end.png') })
+  if (cut === null) throw new Error('the camera never cut to the dying pig')
+  // exe: damage/dying-camera.md § The cut, 0x4A1AB9 — 1000 out from the body and,
+  // on flat ground, 768 over it (0x4A1BDC..0x4A1BF2), looking at it. World space
+  // is the game's with y and z negated.
+  expect(Math.hypot(cut.eye.x - cut.body.x, cut.eye.z - cut.body.z), 'out from the pig').toBeCloseTo(1000, -1)
+  const ground = new TerrainQuery(provingGroundBlocks())
+  const up = cut.eye.y + ground.surface(cut.eye.x, -cut.eye.z)
+  expect(up, 'over the ground').toBeGreaterThan(768 - 2)
+  expect(up, 'over the ground').toBeLessThan(768 + 2)
+  const along = (cut.body.x - cut.eye.x) * cut.facing.x + (cut.body.z - cut.eye.z) * cut.facing.z
+  expect(along / 1000 / Math.hypot(cut.facing.x, cut.facing.z), 'looking at it').toBeGreaterThan(0.99)
+  const dying = await seen(page, victim)
+  expect(dying.plate, 'a dead pig carries no plate').toBeNull()
+  expect(dying.acting, 'the turn is not handed on yet').toBe(victim.acting)
+  await page.screenshot({ path: test.info().outputPath('dying-at-turn-end.png') })
+
+  await expect
+    .poll(async () => (await seen(page, victim)).boots, { timeout: 15_000, message: 'its boots are left' })
+    .toBe(1)
+  await expect
+    .poll(async () => (await seen(page, victim)).acting, { timeout: 15_000, message: 'the next turn' })
+    .not.toBe(victim.acting)
+  expect(app.errors()).toEqual([])
+})

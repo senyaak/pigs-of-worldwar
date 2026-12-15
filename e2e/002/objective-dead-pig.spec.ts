@@ -89,9 +89,11 @@ test("killing a pig from one of SUPLINE's CO_ME markers drops its crate at the c
   const made = (): BattleEvent[] => heard.filter((event) => event.kind === 'crateMade')
   expect(made()).toEqual([])
 
-  // The engine's own death (lib/game/poison.ts, lib/game/falling.ts raise it).
+  // The engine's own death: what the turn-end pass does to a pig under a point,
+  // its mark included (lib/game/battle/hurtWatch.ts).
   die(victim)
   bus.emit({ kind: 'killed', pig: victim.id })
+  engine.corpses.mark(victim)
   const landed = (): boolean => heard.some((one) => one.kind === 'crateLanded')
   /** Every frame from the make to the switch-on: whether it was held, hidden. */
   const waited: { held: boolean; hidden: boolean; waiting: boolean }[] = []
