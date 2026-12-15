@@ -14,7 +14,7 @@
 import { existsSync } from 'node:fs'
 
 import { expect, test } from '../app'
-import { press, release } from '../controller'
+import { press, release, weaponOut } from '../controller'
 import { PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
 
@@ -128,6 +128,7 @@ for (const { name, skill, colour } of GASES) {
     await openBattle(page, 'LIBERATE')
     expect(await page.evaluate((s) => window.pow!.give!(s), skill)).toBe(true)
     await expect.poll(() => page.evaluate(() => window.pow!.debug!.holding())).toBe(skill)
+    await weaponOut(page)
     // A bare tap drops it at the pig's feet; from frame 15 it streams.
     await press(page, 'fire')
     await release(page, 'fire')

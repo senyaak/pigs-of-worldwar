@@ -21,7 +21,7 @@ import { existsSync } from 'node:fs'
 
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
-import { beginTurn, holding, swapMap, tap, warp } from '../controller'
+import { beginTurn, holding, swapMap, tap, warp, weaponOut } from '../controller'
 import { openBattle } from '../load'
 import { hitEffectOf } from '../../src/lib/game/effects'
 import { PIG_HEIGHT } from '../../src/lib/game/obstacles'
@@ -194,6 +194,7 @@ test("a bayonet's ring is drawn as wide as the exe's, over half a pig at its wid
   expect(await swapMap(page, 'PROVING')).toBe(true)
   expect(await give(page, BAYONET)).toBe(true)
   await expect.poll(() => holding(page)).toBe(BAYONET)
+  await weaponOut(page)
 
   // The nearest dummy (lib/game/provingGround.ts), with the swinger at arm's length
   // behind it, facing it: heading 0 is game +z.

@@ -88,7 +88,7 @@ function fireFrom(seat: Building, skill: number, carrying: { skill: number; amou
   })
   attack.press()
   attack.hold(true)
-  expect(attack.begin(pig, skill)).toBe('used')
+  expect(attack.begin(pig, skill), 'the press is answered').not.toBe('none')
   for (let i = 0; i < 1200 && thrown === 0; i++) attack.update(1 / 60, pig, skill)
   expect(thrown).toBe(1)
 }

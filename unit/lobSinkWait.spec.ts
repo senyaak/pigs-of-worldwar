@@ -196,7 +196,7 @@ test('R1: the shot a doused grenade ends is not over until its sink is', { tag: 
   pig.holding = GRENADE
   attack.press()
   attack.hold(true)
-  expect(attack.begin(pig, GRENADE)).toBe('used')
+  expect(attack.begin(pig, GRENADE)).toBe('charging')
   for (let k = 0; lobs.all().length === 0; k++) {
     if (k > 600) throw new Error('it never left the hand')
     if (k === 30) attack.hold(false)

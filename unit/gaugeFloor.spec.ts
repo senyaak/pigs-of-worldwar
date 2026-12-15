@@ -122,7 +122,7 @@ function fireAfter(skill: number, frames: number): Fired {
   pig.holding = skill
   attack.press()
   attack.hold(true)
-  expect(attack.begin(pig, skill)).toBe('used')
+  expect(attack.begin(pig, skill), 'the press is answered').not.toBe('none')
   // The hold, an exe frame an update: the gauge adds `GAUGE_STEP` on each,
   // the press's own first (0x493812..0x493822, 0x493ad8..0x493ae1).
   for (let frame = 0; frame < frames; frame++) attack.update(FRAME_SECONDS, pig, skill)

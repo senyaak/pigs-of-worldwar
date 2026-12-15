@@ -1404,6 +1404,17 @@ const healedBy = (over: Parameters<typeof world>[0] = {}): ReturnType<typeof cre
   return brain
 }
 
+test('#666 R1: a blow waits while the pig may not act, and is struck on a later step', { tag: '@nodata' }, () => {
+  const brain = createGruntBrain()
+  expect(brain.decide(world(MEDIC_HANDS)).kind).toBe('walkPath')
+  const there = { ...MEDIC_HANDS, at: STRUCK_AT, holding: SKILL.HEALING_HANDS }
+  // exe: ai/executor-arms.md § The arms, 0x444CF0 — `Pig::MayAct` false
+  // answers no FIRE and changes nothing (0x444FA5..0x444FB8).
+  expect(brain.decide(world({ ...there, mayAct: false }))).toEqual({ kind: 'watch' })
+  expect(brain.decide(world({ ...there, mayAct: false }))).toEqual({ kind: 'watch' })
+  expect(brain.decide(world(there))).toEqual({ kind: 'fire' })
+})
+
 test('#505 R2: after the heal it steps back, BACK while the tile behind is open', { tag: '@nodata' }, () => {
   // exe: ai/executor-arms.md § The arms, 0x446BF0 — 52's FIRE counts
   // `[ai+0x45C]` (0x446C77..0x446C98); with it set, under 0x600 of the friend

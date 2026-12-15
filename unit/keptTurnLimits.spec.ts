@@ -17,6 +17,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { SKILL } from '../src/lib/game/skills'
 import { terrain } from './fixture'
+import { quietGate } from './quietGate'
 
 const MINE = 35
 const AP_MINE = 36
@@ -52,6 +53,7 @@ const turn = (): Turn => {
   let soaked = 0
   let swallowed = false
   const core = {
+    ...quietGate(),
     game: {
       get currentPig() {
         return pig
@@ -60,13 +62,14 @@ const turn = (): Turn => {
         hurried = seconds
       }
     },
-    jetpack: { worn: () => true },
     emit: () => {},
     attack: {
       swallow: () => {
         swallowed = true
       },
-      begin: () => (swallowed ? 'none' : 'used')
+      begin: () => (swallowed ? 'none' : 'used'),
+      elsewhere: () => false,
+      striking: () => false
     },
     state,
     drowning: { soaked: () => soaked },

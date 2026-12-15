@@ -18,7 +18,7 @@
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
-import { beginTurn, holding, press, release, tap, warp } from '../controller'
+import { beginTurn, holding, press, release, tap, warp, weaponOut } from '../controller'
 import { openBattle } from '../load'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -228,6 +228,7 @@ test('R2: a thrown GRENADE flies in its birth pose, Rx(pitch) · Ry(yaw) of its 
   await warp(page, FIRST.x, FIRST.z - 900, 0)
   expect(await give(page, GRENADE)).toBe(true)
   await expect.poll(() => holding(page)).toBe(GRENADE)
+  await weaponOut(page)
 
   // The aim and the heading it leaves on, read as the gauge fills: the throw
   // takes the pig's own (lib/game/lobs.ts `throwOne`).
