@@ -116,6 +116,6 @@ the pitch percentages of nominal. The corpse's own noises are
   of 11 (phase 2976), whose arm 0x474432 plays one of `P_FART1..3` half the
   time (`anim/moment-sounds.md` § …and the ground's cut is the landing,
   `anim/clip-event-sounds.js`). Clip 10 is every landing's get-up (0x470944),
-  so every jump landing owes it too. The remake rolls that coin for clip 81
-  alone (`strained`, `lib/game/hide.ts`), so no get-up farts yet:
+  so every jump landing owes it too. The remake rolls that coin for clips
+  7 and 81 alone (`strain`, `lib/game/fart.ts`), so no get-up farts yet:
   [#1098](https://github.com/senyaak/pigs-of-worldwar/issues/1098).

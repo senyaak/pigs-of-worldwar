@@ -199,10 +199,25 @@ disasm repo.
   bit 4 (0x45A6C1..0x45A6DB). Any status bit, madness's included, counts for
   the heals' gate and the end-of-turn sneeze (`afflicted` in
   `lib/game/engine.ts`).
-- `[gap]` **The run's three effects** — 0x11 on the body every frame, 0x12 off
-  the head with each shriek, the fart's 0x24 — are not read, so not drawn:
-  their Init arms 0x488C57 and 0x4890A6 are unfollowed
-  ([senyaak/pigs-disasm#309](https://github.com/senyaak/pigs-disasm/issues/309)).
+- `[exe]` **It steams red from its ears, snorts red and farts green.** Every
+  frame on the ground it lets an 0x11 go from each ear (0x46D466; bone 2,
+  (60, −90, ±70), 0x475644), released or not; with each shriek one 0x12 off the
+  snout (bone 2, (150, 0, 0), 0x46D3F0); with each fart one 0x24 off the rump
+  (bone 0, (−60, 60, 0), 0x46D4A0, 0x475682), none while the pig is hidden
+  (0x4755EE..0x4755FF), and the fart sounds where the puff left. Each is five
+  added sprites (0x488C57, recoloured at 0x48ABB8): (15,0,3), (15,0,0) and
+  (0,15,0) of five bits. They leave at 10 a frame, climb faster and faster, 380
+  in an ear's twenty frames and 42 in the others' seven, at the map file's own
+  unit, not halved, and swell to 237.5 and 225 at 640x480; each shivers
+  −5..+4 a frame on every axis, off the battle's stream. The snort goes
+  straight ahead (0x46D415); the ears' and the rump's go by the emitter's
+  mirrored yaw ([../exe-fixes.md](../exe-fixes.md), "The emitter's puffs drift
+  mirrored"). `effects/coloured-puffs.md`; `lib/game/madPuffs.ts`,
+  `lib/game/fart.ts`, `lib/game/colouredPuffs.ts`, `lib/game/emitter.ts`,
+  `three/colouredPuffArt.ts`; `unit/colouredPuffs.spec.ts`,
+  `e2e/002/madness.spec.ts`, `e2e/002/madness-puffs.spec.ts`. They wear the
+  remake's soft blob, not the exe's `ptp1`
+  ([#1262](https://github.com/senyaak/pigs-of-worldwar/issues/1262)).
 - `[exe]` **A mad pig thrown out of a wall faces the throw**:
   `Pig::EjectFromWall` turns a pig to the bearing it throws it along
   (0x46FCAB) only while its timer is up and it is released (0x46FC85,

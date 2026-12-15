@@ -74,10 +74,13 @@ OUT 0x46A0F6, building IN 0x46A228. `lib/game/doorway.ts`,
   `lib/game/footsteps.ts`; the cues `doorSnort`, `exert`, `fart1..3` in
   `audio/battle.ts`. Specs `unit/doorRows.spec.ts`, `unit/momentSounds.spec.ts`,
   `e2e/002/audio.spec.ts`.
-- `[gap]` **Event 43's puff is not drawn**: on its played half the arm calls
-  the emitter 0x4754F0(4, 0, 6) at 0x474451, effect 0x24 at the rump
-  (`effects/coloured-puffs.md` § Who makes them), before the fart; the remake
-  rolls the coin in the sound alone, for the disguise and the doorway alike.
+- `[exe]` **Event 43's fart lets a green puff go off the rump**, on the same
+  half of the coin, before the sound (0x4754F0(4, 0, 6) at 0x474451, effect
+  0x24; `effects/coloured-puffs.md` § Who makes them): for the doorway and the
+  disguise's clip 81 alike, and none from a hidden pig. The coin is the
+  battle's stream's. `lib/game/fart.ts`; what the puff looks like is
+  [weapons/gas.md](weapons/gas.md) § 25 MADNESS. Specs `unit/doorRows.spec.ts`,
+  `unit/colouredPuffs.spec.ts`.
 - `[exe]` **The glide runs between clip 7's events 68 and 69**, phases 1950 and
   3300 (0x4734B0; the test at 0x46E148). The same for all four arms.
 - `[exe]` **Each step is a seventeenth of the way, and eighteen of them land.** The
