@@ -130,8 +130,9 @@
   TURN card and the pig may be thrown out from under it. `focus` in
   `lib/game/battle/handover.ts` takes the count over, `wallAtTurnStart` in
   `lib/game/battle/flight.ts` steps the pig under the card; pinned in
-  `unit/wedgeHandover.spec.ts`. Not built: the beats that end a turn do
-  not count the acting pig's frames in a wall, where the exe's update does.
+  `unit/wedgeHandover.spec.ts`. Not built (#1283): the beats that end a turn and
+  the card of a missed one do not count the acting pig's frames in a wall, where
+  the exe's update does.
 
 - `[exe]` **A hill at any grade and a cliff face are walked DOWN; the walk
   leaves the ground only off an object.** The walk's probe 0x478B80 passes the
