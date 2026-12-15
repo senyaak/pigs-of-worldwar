@@ -86,6 +86,12 @@ export interface Pig {
    */
   voice: number
   /**
+   * The NATION its name comes from, 0..5 — the exe's `[slot+3]`, which holds
+   * it as a skin (`Team::SkinOf`, 0x48264C). The side's own for everyone but a
+   * Team Lard pig, whose name row says another (lib/game/lardRoll.ts).
+   */
+  origin: number
+  /**
    * Points, and its RECORD says how many it started with — a grunt fifty, a
    * heavy a hundred and twenty (lib/game/health.ts). A blow can leave a LIVING
    * pig at nought or under, so it says nothing of whether the pig is dead
@@ -219,6 +225,8 @@ export interface GameConfig {
      * the nation's name table). Short or absent, a pig takes its slot's —
      * which is what a battle assembled without a campaign gets. */
     pigVoices?: number[]
+    /** Each pig's `origin`; absent, the side's own nation. */
+    pigOrigins?: number[]
   }[]
   /** One spawn per pig, in player order then squad order. */
   spawns: PigSpawn[]
@@ -374,6 +382,7 @@ export class Game {
             name,
             index,
             voice: player.pigVoices?.[index] ?? (index % VOICE_COUNT) + 1,
+            origin: player.pigOrigins?.[index] ?? player.nation ?? side,
             health: maxHealthFor(record),
             exertion: 0,
             medals: 0,

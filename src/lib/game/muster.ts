@@ -11,6 +11,10 @@
 
 import { Game } from './game'
 import type { PigSpawn } from './game'
+import { rollLard } from './lardRoll'
+import { LARD } from './nations'
+import { DEFAULT_SEED, seeded } from './random'
+import type { Random } from './random'
 import { battleSides } from './spawns'
 import type { OffField, SpawnPoint } from './spawns'
 import type { Team } from './teams'
@@ -43,6 +47,9 @@ export interface Squad {
    * sounds the same, whoever is fielding it. A drafted pig, whose name is no
    * row of the table, falls back on its slot. `speech/pigs.md`. */
   pigVoices: number[]
+  /** The nation each pig's name comes from, where that is not the side's own:
+   * Team Lard's, off its name rows (lib/game/lardRoll.ts). */
+  pigOrigins?: number[]
   spawns: PigSpawn[]
 }
 
@@ -163,13 +170,17 @@ const opening = (
  *
  * `players` is how many the game is for: it decides who drops in as the level
  * opens (`opening`).
+ *
+ * `random` rolls a Team Lard side's name rows, as the launch does
+ * (0x41A423, lib/game/lardRoll.ts); nothing else here takes a roll.
  */
 export function mapSquads(
   objects: MapObject[],
   teams: Team[],
   nations: readonly number[],
   own?: OwnSquad,
-  players: number = PLAYERS
+  players: number = PLAYERS,
+  random: Random = seeded(DEFAULT_SEED)
 ): Squad[] {
   const sides = battleSides(objects, SIDES_FIELDED)
   return sides.map((side, index) => {
@@ -208,11 +219,13 @@ export function mapSquads(
     const team = teams[nation] ?? teams[index] ?? teams[0]
     const pigs = side.slice(0, team.pigNames.length)
     const names = team.pigNames.slice(0, pigs.length)
+    const lard = nation === LARD ? rollLard(random).slice(0, pigs.length) : null
     return {
       name: team.name,
       nation,
       pigNames: names,
-      pigVoices: voicesFor(names, team),
+      pigVoices: lard ? lard.map((row) => row.identity + 1) : voicesFor(names, team),
+      pigOrigins: lard?.map((row) => row.nation),
       spawns: pigs.map((at) => ({
         x: at.x,
         z: at.z,
@@ -240,10 +253,11 @@ export function fieldMap(
   teams: Team[],
   nations: readonly number[],
   own: OwnSquad | undefined,
-  players: number
+  players: number,
+  random?: Random
 ): { objects: MapObject[]; squads: Squad[] } {
   const placed = fielded(objects, players)
-  return { objects: placed, squads: mapSquads(placed, teams, nations, own, players) }
+  return { objects: placed, squads: mapSquads(placed, teams, nations, own, players, random) }
 }
 
 export interface MusterParts {
@@ -279,7 +293,8 @@ export function musterGame(parts: MusterParts, players: number = PLAYERS): Game 
       name: squad.name,
       nation: squad.nation,
       pigNames: squad.pigNames,
-      pigVoices: squad.pigVoices
+      pigVoices: squad.pigVoices,
+      pigOrigins: squad.pigOrigins
     })),
     spawns: squads.flatMap((squad) =>
       squad.spawns.map((at) => ({
