@@ -14,7 +14,7 @@
 //   There is no clipping of any kind in the original.
 // - **it sits in the bottom-left corner**, 110 in from the left and 75 up from
 //   the bottom, and slides UP into that place over the battle's first twenty
-//   frames.
+//   pictures, 0.8 s.
 // - **it SHRINKS** while the power gauge is up and while the map view's camera
 //   is, easing between its two sizes and sliding left as it goes so its left
 //   edge stays put (lib/game/scanner.ts, `scannerWanted`).
@@ -42,6 +42,7 @@ import {
   scannerWanted
 } from '../../../lib/game/scanner'
 import type { Blip, BlipIcon, Eye } from '../../../lib/game/scanner'
+import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { MapRaster } from '../../../lib/game/mapRaster'
 import { grow, texturedTriangle } from './affine'
 import { loadTims, tinted } from './sprites'
@@ -51,8 +52,6 @@ import { reportFailure } from '../failures/report'
 const MARKERS = 'Language/Tims/MAPICONS.MTD'
 /** The frames the entrance takes, which is the length of the exe's own table. */
 const SLIDE_FRAMES = SCANNER_SLIDE.length
-/** The clock those frames are counted on — the engine's fixed step. */
-const FRAMES_PER_SECOND = 60
 /**
  * How many cells the board is cut into, each way, before each is drawn with an
  * affine transform. The library uses 2 for the same reason; more is cheap here
@@ -157,10 +156,13 @@ export function createBattleMap(): BattleMap {
 
     draw(context, viewWidth, viewHeight, state) {
       if (!state.eye) return
-      // The entrance runs on frames because the table it reads is one entry
-      // per frame; the delta only says how many have gone by.
-      entered = Math.min(SLIDE_FRAMES, entered + state.delta * FRAMES_PER_SECOND)
-      const progress = SCANNER_SLIDE[Math.min(SLIDE_FRAMES - 1, Math.floor(entered))] / 100
+      // The entrance is STEPPED, one entry of its table a picture, and the
+      // battle draws one picture a step of 40 ms (`scale/frame-rate.md`,
+      // 0x47FC49); the delta only says how many have gone by. The counter goes
+      // up before the table is read (0x4582F0), so the first picture shows the
+      // first entry and the twentieth the last.
+      entered = Math.min(SLIDE_FRAMES, entered + state.delta / FRAME_SECONDS)
+      const progress = SCANNER_SLIDE[Math.max(0, Math.ceil(entered) - 1)] / 100
       const slide = SCANNER_SLIDE_FROM * (1 - progress)
 
       // THE SIZE: small while the gauge or the map view is up, and the drawn
